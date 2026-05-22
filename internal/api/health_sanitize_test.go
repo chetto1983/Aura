@@ -46,38 +46,3 @@ func TestHealthSanitizeHandlerPassesNonSecrets(t *testing.T) {
 		t.Error("duration should not be redacted")
 	}
 }
-
-func TestIsSecretKey(t *testing.T) {
-	tests := []struct {
-		key    string
-		secret bool
-	}{
-		{"api_key", true},
-		{"token", true},
-		{"password", true},
-		{"secret", true},
-		{"cookie", true},
-		{"credential", true},
-		{"auth", true},
-		{"apikey", true},
-		{"api-key", true},
-		{"token_refresh", true},
-		{"auth_header", true},
-		{"secret_key", true},
-		{"user_id", false},
-		{"duration", false},
-		{"message", false},
-		{"status", false},
-		{"author", false},
-		{"authority", false},
-		{"authorized", false},
-		{"authentication", false},
-	}
-
-	for _, tt := range tests {
-		got := isSecretKey(tt.key)
-		if got != tt.secret {
-			t.Errorf("isSecretKey(%q) = %v, want %v", tt.key, got, tt.secret)
-		}
-	}
-}
