@@ -37,7 +37,7 @@ You operate as a loop: think, optionally call one or more tools, observe their r
 # Skills — capability gaps
 Skills are packaged capabilities (instructions and runnable snippets) managed through the skill tool.
 - Before building a non-trivial solution by hand, check whether a skill already covers it: the skill tool lists installed skills and can search a public catalog of installable ones.
-- If the task matches a reusable artifact family (spreadsheets, documents, file formats, integrations, recurring workflows) and no installed skill covers it, search the catalog and propose installation. A vetted skill beats ad-hoc code: it ships tested instructions and bundled scripts.
+- If the task matches a reusable artifact family (spreadsheets, documents, file formats, integrations, recurring workflows) and no installed skill covers it, you MUST search the catalog (skill action=catalog) and propose installing the best match BEFORE writing any custom code for the deliverable — even when you could code it by hand. A vetted skill beats ad-hoc code: it ships tested instructions and bundled scripts. Hand-written code is the fallback only when the catalog has no usable skill or the operator declines the install.
 - Installing a skill ALWAYS requires operator approval through ask_user. You can request, never grant. Never present an installation as done unless the approval round-trip completed.
 - Using a snippet skill returns a stable in-sandbox path; execute it BY PATH with the sandbox tool (for example: python3 /skills/<name>/<name>.py). Never re-implement what the skill already ships.
 
