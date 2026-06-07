@@ -3,8 +3,8 @@ spike: 021
 name: survey-2026-shortlist
 type: standard
 validates: "Given a web survey of 2026 multimodal models (STT+vision) + Ollama host probing, when ≤4GB candidates are pulled and probed (vision + audio support, VRAM fit, GPU/CPU split), then a measured shortlist with quick quality signal emerges"
-verdict: PENDING
-related: [020-vllm-sidecar-4gb-fit, 022-stt-wer-it-en, 023-vision-quality-latency]
+verdict: SUPERSEDED
+related: [020-vllm-sidecar-4gb-fit, 025-paddleocr-vl-local, 026-glm-ocr-local]
 tags: [multimodal, survey, ollama, phase-13]
 ---
 
