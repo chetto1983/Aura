@@ -174,7 +174,10 @@ type Conversation struct {
 	// ownership/search Get a single query. 0 when the conversation has no request yet.
 	LastInputTokens int64
 	TotalCostUSD    float64
-	CreatedAt       string // RFC3339; used by DisplayTitle for the untitled fallback
+	// UnpricedTurns counts the assistant turns with no honest price, which TotalCostUSD
+	// leaves out (migration 0162). CostDisplay shows the two together.
+	UnpricedTurns int
+	CreatedAt     string // RFC3339; used by DisplayTitle for the untitled fallback
 }
 
 // Turn is the domain projection of one aura.conversation_turns row, ready to be

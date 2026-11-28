@@ -45,8 +45,8 @@ func writeDumpHeader(b *strings.Builder, conv Conversation, exportedAt time.Time
 	fmt.Fprintf(b, "- status: %s\n", conv.Status)
 	fmt.Fprintf(b, "- created: %s\n", conv.CreatedAt)
 	fmt.Fprintf(b, "- exported: %s\n", exportedAt.UTC().Format(time.RFC3339))
-	fmt.Fprintf(b, "- tokens: input %d · output %d · cached %d · cost $%.4f\n",
-		conv.TotalInputTokens, conv.TotalOutputTokens, conv.TotalCachedTokens, conv.TotalCostUSD)
+	fmt.Fprintf(b, "- tokens: input %d · output %d · cached %d · cost %s\n",
+		conv.TotalInputTokens, conv.TotalOutputTokens, conv.TotalCachedTokens, conv.CostDisplay())
 }
 
 // writeDumpTurn records each call's name in callNames so a later tool turn can say which

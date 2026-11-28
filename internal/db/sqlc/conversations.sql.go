@@ -93,7 +93,7 @@ VALUES ($1, $2, $3, 'active', $4)
 RETURNING id, title, identity_id, created_at, last_active_at, status, model,
           total_input_tokens, total_output_tokens, total_cached_tokens,
           total_cost_usd, metadata, snapshot_version, delete_reservation,
-          delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at
+          delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns
 `
 
 type CreateConversationParams struct {
@@ -130,6 +130,7 @@ func (q *Queries) CreateConversation(ctx context.Context, arg CreateConversation
 		&i.DeleteReservedAt,
 		&i.DeleteWorker,
 		&i.DeleteLeaseExpiresAt,
+		&i.UnpricedTurns,
 	)
 	return i, err
 }
@@ -213,7 +214,7 @@ const getConversation = `-- name: GetConversation :one
 SELECT id, title, identity_id, created_at, last_active_at, status, model,
        total_input_tokens, total_output_tokens, total_cached_tokens,
        total_cost_usd, metadata, snapshot_version, delete_reservation,
-       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at
+       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns
 FROM aura.conversations
 WHERE id = $1
 `
@@ -240,6 +241,7 @@ func (q *Queries) GetConversation(ctx context.Context, id pgtype.UUID) (AuraConv
 		&i.DeleteReservedAt,
 		&i.DeleteWorker,
 		&i.DeleteLeaseExpiresAt,
+		&i.UnpricedTurns,
 	)
 	return i, err
 }
@@ -248,7 +250,7 @@ const getConversationForIdentity = `-- name: GetConversationForIdentity :one
 SELECT id, title, identity_id, created_at, last_active_at, status, model,
        total_input_tokens, total_output_tokens, total_cached_tokens,
        total_cost_usd, metadata, snapshot_version, delete_reservation,
-       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at
+       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns
 FROM aura.conversations
 WHERE id = $1
   AND identity_id = $2
@@ -284,6 +286,7 @@ func (q *Queries) GetConversationForIdentity(ctx context.Context, arg GetConvers
 		&i.DeleteReservedAt,
 		&i.DeleteWorker,
 		&i.DeleteLeaseExpiresAt,
+		&i.UnpricedTurns,
 	)
 	return i, err
 }
@@ -367,7 +370,7 @@ const listConversations = `-- name: ListConversations :many
 SELECT id, title, identity_id, created_at, last_active_at, status, model,
        total_input_tokens, total_output_tokens, total_cached_tokens,
        total_cost_usd, metadata, snapshot_version, delete_reservation,
-       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at
+       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns
 FROM aura.conversations
 WHERE status <> 'deleted'
   AND ($1::boolean OR status = 'active')
@@ -402,6 +405,7 @@ func (q *Queries) ListConversations(ctx context.Context, includeArchived bool) (
 			&i.DeleteReservedAt,
 			&i.DeleteWorker,
 			&i.DeleteLeaseExpiresAt,
+			&i.UnpricedTurns,
 		); err != nil {
 			return nil, err
 		}
@@ -417,7 +421,7 @@ const listConversationsForIdentity = `-- name: ListConversationsForIdentity :man
 SELECT id, title, identity_id, created_at, last_active_at, status, model,
        total_input_tokens, total_output_tokens, total_cached_tokens,
        total_cost_usd, metadata, snapshot_version, delete_reservation,
-       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at
+       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns
 FROM aura.conversations
 WHERE identity_id = $1
   AND status <> 'deleted'
@@ -460,6 +464,7 @@ func (q *Queries) ListConversationsForIdentity(ctx context.Context, arg ListConv
 			&i.DeleteReservedAt,
 			&i.DeleteWorker,
 			&i.DeleteLeaseExpiresAt,
+			&i.UnpricedTurns,
 		); err != nil {
 			return nil, err
 		}
@@ -650,24 +655,29 @@ SET last_active_at = now(),
     total_input_tokens = total_input_tokens + $1,
     total_output_tokens = total_output_tokens + $2,
     total_cached_tokens = total_cached_tokens + $3,
-    total_cost_usd = total_cost_usd + $4
-WHERE id = $5
+    total_cost_usd = total_cost_usd + $4,
+    unpriced_turns = unpriced_turns + $5
+WHERE id = $6
 `
 
 type UpdateConversationAggregatesParams struct {
-	InputTokens  int64          `json:"input_tokens"`
-	OutputTokens int64          `json:"output_tokens"`
-	CachedTokens int64          `json:"cached_tokens"`
-	CostUsd      pgtype.Numeric `json:"cost_usd"`
-	ID           pgtype.UUID    `json:"id"`
+	InputTokens   int64          `json:"input_tokens"`
+	OutputTokens  int64          `json:"output_tokens"`
+	CachedTokens  int64          `json:"cached_tokens"`
+	CostUsd       pgtype.Numeric `json:"cost_usd"`
+	UnpricedTurns int32          `json:"unpriced_turns"`
+	ID            pgtype.UUID    `json:"id"`
 }
 
+// cost_usd is the turn's priced cost, 0 when it has none; unpriced_turns is 1 for an
+// assistant turn with no honest price (migration 0162), which total_cost_usd leaves out.
 func (q *Queries) UpdateConversationAggregates(ctx context.Context, arg UpdateConversationAggregatesParams) error {
 	_, err := q.db.Exec(ctx, updateConversationAggregates,
 		arg.InputTokens,
 		arg.OutputTokens,
 		arg.CachedTokens,
 		arg.CostUsd,
+		arg.UnpricedTurns,
 		arg.ID,
 	)
 	return err

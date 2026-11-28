@@ -418,8 +418,9 @@ func (r *Runner) persistAssistantAnswer(ctx context.Context, tr *turnTracker, ev
 	// at boot from /models (D-23, amendment #93) when the provider omits it, so a priced
 	// turn never persists $0 while the displayed footer (same llm.CostUSD precedence)
 	// shows the computed price. A turn with no honest price (an unresolved model, an
-	// unpriced Claude turn: llm.TurnCostUSD) stays 0.0 on the turn row and the conversation
-	// aggregate, and is NULL in cache_metrics, which the spend reads count as unpriced.
+	// unpriced Claude turn: llm.TurnCostUSD) adds nothing to the conversation's total and
+	// is counted in its unpriced_turns, and is NULL in cache_metrics: every spend read
+	// says what its sum leaves out.
 	cost, priced := llm.TurnCostUSD(runtime.Config.Provider, runtime.Config.Prices, runtime.Config.Model, u)
 	var metricCost *float64
 	if priced {
@@ -438,6 +439,7 @@ func (r *Runner) persistAssistantAnswer(ctx context.Context, tr *turnTracker, ev
 		OutputTokens:        u.CompletionTokens,
 		CachedTokens:        u.CachedTokens,
 		CostUSD:             cost,
+		CostUnknown:         !priced,
 		Reasoning:           reasoning,
 		ReasoningDurationMS: reasoningDurationMS,
 	}

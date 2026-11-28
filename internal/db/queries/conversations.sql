@@ -4,13 +4,13 @@ VALUES ($1, $2, $3, 'active', $4)
 RETURNING id, title, identity_id, created_at, last_active_at, status, model,
           total_input_tokens, total_output_tokens, total_cached_tokens,
           total_cost_usd, metadata, snapshot_version, delete_reservation,
-          delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at;
+          delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns;
 
 -- name: GetConversation :one
 SELECT id, title, identity_id, created_at, last_active_at, status, model,
        total_input_tokens, total_output_tokens, total_cached_tokens,
        total_cost_usd, metadata, snapshot_version, delete_reservation,
-       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at
+       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns
 FROM aura.conversations
 WHERE id = $1;
 
@@ -39,7 +39,7 @@ SELECT COALESCE((
 SELECT id, title, identity_id, created_at, last_active_at, status, model,
        total_input_tokens, total_output_tokens, total_cached_tokens,
        total_cost_usd, metadata, snapshot_version, delete_reservation,
-       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at
+       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns
 FROM aura.conversations
 WHERE status <> 'deleted'
   AND (sqlc.arg(include_archived)::boolean OR status = 'active')
@@ -63,12 +63,15 @@ WHERE id = $1
   AND title IS NULL;
 
 -- name: UpdateConversationAggregates :exec
+-- cost_usd is the turn's priced cost, 0 when it has none; unpriced_turns is 1 for an
+-- assistant turn with no honest price (migration 0162), which total_cost_usd leaves out.
 UPDATE aura.conversations
 SET last_active_at = now(),
     total_input_tokens = total_input_tokens + sqlc.arg(input_tokens),
     total_output_tokens = total_output_tokens + sqlc.arg(output_tokens),
     total_cached_tokens = total_cached_tokens + sqlc.arg(cached_tokens),
-    total_cost_usd = total_cost_usd + sqlc.arg(cost_usd)
+    total_cost_usd = total_cost_usd + sqlc.arg(cost_usd),
+    unpriced_turns = unpriced_turns + sqlc.arg(unpriced_turns)
 WHERE id = sqlc.arg(id);
 
 -- name: DeleteConversation :exec
@@ -83,7 +86,7 @@ WHERE id = $1
 SELECT id, title, identity_id, created_at, last_active_at, status, model,
        total_input_tokens, total_output_tokens, total_cached_tokens,
        total_cost_usd, metadata, snapshot_version, delete_reservation,
-       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at
+       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns
 FROM aura.conversations
 WHERE id = $1
   AND identity_id = $2;
@@ -94,7 +97,7 @@ WHERE id = $1
 SELECT id, title, identity_id, created_at, last_active_at, status, model,
        total_input_tokens, total_output_tokens, total_cached_tokens,
        total_cost_usd, metadata, snapshot_version, delete_reservation,
-       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at
+       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns
 FROM aura.conversations
 WHERE identity_id = sqlc.arg(identity_id)
   AND status <> 'deleted'

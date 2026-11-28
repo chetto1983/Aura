@@ -279,7 +279,8 @@ func signalTurnCtx(parent context.Context) (context.Context, context.CancelFunc,
 }
 
 // printConversationList renders the `aura chat list` table: id, title, model,
-// token totals, and the aggregated total_cost_usd (Req#9 / SC: non-zero cost).
+// token totals, and the aggregated total_cost_usd (Req#9 / SC: non-zero cost), partial or
+// unknown when it leaves unpriced turns out (Conversation.CostDisplay).
 func printConversationList(convs []conversations.Conversation) {
 	if len(convs) == 0 {
 		fmt.Println("ok: no conversations")
@@ -288,8 +289,8 @@ func printConversationList(convs []conversations.Conversation) {
 	w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
 	_, _ = fmt.Fprintln(w, "ID\tSTATUS\tTITLE\tTOKENS\tCOST_USD")
 	for _, c := range convs {
-		_, _ = fmt.Fprintf(w, "%s\t%s\t%s\t%d\t$%.4f\n",
-			c.ID, c.Status, c.DisplayTitle(), c.TotalInputTokens+c.TotalOutputTokens, c.TotalCostUSD)
+		_, _ = fmt.Fprintf(w, "%s\t%s\t%s\t%d\t%s\n",
+			c.ID, c.Status, c.DisplayTitle(), c.TotalInputTokens+c.TotalOutputTokens, c.CostDisplay())
 	}
 	_ = w.Flush()
 }

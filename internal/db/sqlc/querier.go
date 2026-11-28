@@ -941,6 +941,8 @@ type Querier interface {
 	UpdateAssetUploaded(ctx context.Context, arg UpdateAssetUploadedParams) (AuraAssets, error)
 	UpdateBoardCard(ctx context.Context, arg UpdateBoardCardParams) (AuraBoardCards, error)
 	UpdateBoardColumns(ctx context.Context, arg UpdateBoardColumnsParams) (AuraBoards, error)
+	// cost_usd is the turn's priced cost, 0 when it has none; unpriced_turns is 1 for an
+	// assistant turn with no honest price (migration 0162), which total_cost_usd leaves out.
 	UpdateConversationAggregates(ctx context.Context, arg UpdateConversationAggregatesParams) error
 	// Owner-scoped reasoning-effort persistence (Phase 37E WEBMODEL-01 / D-06): writes the
 	// chosen effort symbol into the EXISTING metadata jsonb — the column exists since
