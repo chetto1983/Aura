@@ -12,6 +12,7 @@ import (
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/llm"
 	"github.com/chetto1983/aura/internal/toolapprovals"
+	"github.com/chetto1983/aura/internal/utf8cut"
 )
 
 // recordBriefRunes is the CHECK bound of aura.tool_approvals.brief, in characters. Brief stays
@@ -65,7 +66,7 @@ func parkedCallRecord(identityID string, pause askuser.InsertParams, a *agent.Pa
 		IdentityID: identityID, ConversationID: pause.ConversationID, PauseToken: pause.Token,
 		ToolCallID: pause.ToolCallID, CallIndex: a.CallIndex, ToolName: a.ToolName,
 		Source: toolapprovals.Source(a.Source), ExecuteArgs: a.ExecuteArgs, Fingerprint: a.Fingerprint,
-		Brief:     headRunes(approvaltext.Brief(a.Presentation), recordBriefRunes),
+		Brief:     utf8cut.RunePrefix(approvaltext.Brief(a.Presentation), recordBriefRunes),
 		GrantTool: a.SubjectTool, GrantAction: a.SubjectAction,
 	}
 }

@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 
 	"github.com/chetto1983/aura/internal/askuser"
 	"github.com/chetto1983/aura/internal/conversations"
 	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/db/sqlc"
+	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/obs"
 	"github.com/chetto1983/aura/internal/toolapprovals"
 	"github.com/google/uuid"
@@ -46,6 +48,11 @@ type PoolResumeCommitter struct {
 // store, before anything is written: a parked call without its record could never run.
 var errToolApprovalsNotWired = errors.New("tool approval records need the committer's tool approval store")
 
+var errRecordsWithoutPauses = errors.New("tool approval records need the pauses that hold their cards")
+
+// errNoOpenRecord refuses a decision on a tool_approval pause no park round wrote (D10).
+var errNoOpenRecord = fmt.Errorf("%w: the parked call has no open record", ErrResumeDecisionNotAllowed)
+
 // NewPoolResumeCommitter builds the atomic committer over the shared pool + concrete
 // stores. The composition root (cmd/aura/chat_boot.go) injects it into runner.Deps.
 func NewPoolResumeCommitter(pool *pgxpool.Pool, conv *conversations.Store, pause *askuser.Store) *PoolResumeCommitter {
@@ -67,12 +74,24 @@ func (p *PoolResumeCommitter) HasToolApprovals() bool { return p.approvals != ni
 // claim.ExpectActionID (D-12, SWARM-06/51-06a) is honored: an empty fence resumes a
 // NULL-fenced pause exactly as before migration 0106, a non-empty one must match the
 // pause's stored pending_action_id or the claim reports ErrPauseNotFound.
+//
+// A claim on a parked call decides its record first (decideToolApprovalTx).
 func (p *PoolResumeCommitter) CommitResume(ctx context.Context, claim ResumeClaim) (err error) {
 	ctx, end := resumeCommitBoundary.Start(ctx)
 	defer end.PanicSafe(&err)
+	if err := p.refuseUnwiredClaims(claim); err != nil {
+		return err
+	}
 	return db.WithCallerIdentityTx(ctx, p.pool, func(q *sqlc.Queries) error {
+		open, err := p.decideToolApprovalTx(ctx, q, claim)
+		if err != nil {
+			return err
+		}
 		if err := p.pause.MarkResumedFencedTx(ctx, q, claim.Token, claim.Answer, claim.ExpectActionID); err != nil {
 			return err
+		}
+		if !open {
+			return errNoOpenRecord
 		}
 		return p.finishResumeTx(ctx, q, claim)
 	})
@@ -93,6 +112,9 @@ func (p *PoolResumeCommitter) CommitResumeBatch(ctx context.Context, claims []Re
 	if len(claims) == 0 {
 		return nil
 	}
+	if err := p.refuseUnwiredClaims(claims...); err != nil {
+		return err
+	}
 	answers := make(map[string]askuser.FencedResumeAnswer, len(claims))
 	for _, c := range claims {
 		answers[c.Token] = askuser.FencedResumeAnswer{Answer: c.Answer, ExpectActionID: c.ExpectActionID}
@@ -100,8 +122,19 @@ func (p *PoolResumeCommitter) CommitResumeBatch(ctx context.Context, claims []Re
 	ordered := append([]ResumeClaim(nil), claims...)
 	sort.Slice(ordered, func(i, j int) bool { return ordered[i].Token < ordered[j].Token })
 	return db.WithCallerIdentityTx(ctx, p.pool, func(q *sqlc.Queries) error {
+		allOpen := true
+		for _, c := range ordered {
+			open, err := p.decideToolApprovalTx(ctx, q, c)
+			if err != nil {
+				return err
+			}
+			allOpen = allOpen && open
+		}
 		if err := p.pause.MarkResumedBatchTx(ctx, q, answers); err != nil {
 			return err
+		}
+		if !allOpen {
+			return errNoOpenRecord
 		}
 		for _, c := range ordered {
 			if err := p.finishResumeTx(ctx, q, c); err != nil {
@@ -118,11 +151,46 @@ func (p *PoolResumeCommitter) finishResumeTx(ctx context.Context, q *sqlc.Querie
 			return err
 		}
 	}
-	if claim.OwningWorkerID != "" {
+	if !claim.appendsAnswer() {
 		return nil
 	}
 	_, err := p.appendAnswerTx(ctx, q, claim.Turn)
 	return err
+}
+
+// refuseUnwiredClaims refuses a claim on a parked call before anything is written when the
+// committer has no record store: resuming its pause would leave the record pending.
+func (p *PoolResumeCommitter) refuseUnwiredClaims(claims ...ResumeClaim) error {
+	if p.approvals == nil && slices.ContainsFunc(claims, func(c ResumeClaim) bool { return c.toolApproval != nil }) {
+		return errToolApprovalsNotWired
+	}
+	return nil
+}
+
+// decideToolApprovalTx answers the record of the claim's parked call, before its pause is
+// claimed: migration 0160's trigger refuses to resume a tool_approval pause whose record is
+// still pending. open is false when no pending record took the answer. Either a resolve that won
+// already decided it, and then it also resumed the pause, so the claim that follows reports
+// ErrPauseNotFound; or the pause has no record at all, a context no park wrote (D10), and the
+// claim succeeds only to show the pause is open before errNoOpenRecord rolls it back.
+func (p *PoolResumeCommitter) decideToolApprovalTx(ctx context.Context, q *sqlc.Queries, claim ResumeClaim) (open bool, err error) {
+	d := claim.toolApproval
+	if d == nil {
+		return true, nil
+	}
+	decision := toolapprovals.Decision{PauseToken: claim.Token, To: d.to, Scope: string(d.scope)}
+	if d.operator {
+		decision.OperatorID = identityctx.IdentityID(ctx)
+	}
+	rec, err := p.approvals.DecideTx(ctx, q, decision)
+	if errors.Is(err, toolapprovals.ErrUnavailable) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	d.decided = rec
+	return true, nil
 }
 
 // CommitPause writes the assistant tool_call turn + all N paused_states rows + the park
@@ -130,8 +198,8 @@ func (p *PoolResumeCommitter) finishResumeTx(ctx context.Context, q *sqlc.Querie
 // never visible without its wire-valid preceding history, and each record carries that
 // turn's seq. A tx failure leaves none of them.
 func (p *PoolResumeCommitter) CommitPause(ctx context.Context, assistantTurn conversations.AppendTurnParams, pauses []askuser.InsertParams, approvals []toolapprovals.Input) error {
-	if len(approvals) > 0 && p.approvals == nil {
-		return errToolApprovalsNotWired
+	if err := refuseParkRecords(pauses, approvals, p.approvals != nil); err != nil {
+		return err
 	}
 	if len(pauses) == 0 {
 		return nil
@@ -153,6 +221,34 @@ func (p *PoolResumeCommitter) CommitPause(ctx context.Context, assistantTurn con
 			}
 		}
 		return nil
+	})
+}
+
+// refuseParkRecords refuses a park round's records before anything is written: a record's card
+// lives on its pause, and only a committer with the record store can write it.
+func refuseParkRecords(pauses []askuser.InsertParams, approvals []toolapprovals.Input, hasStore bool) error {
+	switch {
+	case len(approvals) == 0:
+		return nil
+	case len(pauses) == 0:
+		return errRecordsWithoutPauses
+	case !hasStore:
+		return errToolApprovalsNotWired
+	}
+	return nil
+}
+
+// CommitParkedOutcome moves the record and appends the call's answer in one tx.
+func (p *PoolResumeCommitter) CommitParkedOutcome(ctx context.Context, recordID string, from, to toolapprovals.Status, turn conversations.AppendTurnParams) error {
+	if p.approvals == nil {
+		return errToolApprovalsNotWired
+	}
+	return db.WithCallerIdentityTx(ctx, p.pool, func(q *sqlc.Queries) error {
+		if err := p.approvals.TransitionTx(ctx, q, recordID, from, to); err != nil {
+			return err
+		}
+		_, err := p.appendAnswerTx(ctx, q, turn)
+		return err
 	})
 }
 
@@ -216,9 +312,21 @@ func newSplitResumeCommitter(conv ConversationStore, pause PauseStore) *splitRes
 	return &splitResumeCommitter{conv: conv, pause: pause}
 }
 
-func (s *splitResumeCommitter) CommitResume(ctx context.Context, claim ResumeClaim) error {
-	if claim.scheduledTask != nil {
+// refuse names the claims the split committer cannot honor: a scheduled task's decision and a
+// parked call's record both need the resume transaction.
+func (*splitResumeCommitter) refuse(claim ResumeClaim) error {
+	switch {
+	case claim.scheduledTask != nil:
 		return errScheduledTaskRequiresTx
+	case claim.toolApproval != nil:
+		return errToolApprovalsNotWired
+	}
+	return nil
+}
+
+func (s *splitResumeCommitter) CommitResume(ctx context.Context, claim ResumeClaim) error {
+	if err := s.refuse(claim); err != nil {
+		return err
 	}
 	if err := s.pause.MarkResumed(ctx, claim.Token, claim.Answer); err != nil {
 		return err
@@ -235,8 +343,8 @@ func (s *splitResumeCommitter) CommitResumeBatch(ctx context.Context, claims []R
 	}
 	answers := make(map[string]askuser.ResumeAnswer, len(claims))
 	for _, c := range claims {
-		if c.scheduledTask != nil {
-			return errScheduledTaskRequiresTx
+		if err := s.refuse(c); err != nil {
+			return err
 		}
 		answers[c.Token] = c.Answer
 	}
@@ -254,12 +362,16 @@ func (s *splitResumeCommitter) CommitResumeBatch(ctx context.Context, claims []R
 	return nil
 }
 
+func (*splitResumeCommitter) CommitParkedOutcome(context.Context, string, toolapprovals.Status, toolapprovals.Status, conversations.AppendTurnParams) error {
+	return errToolApprovalsNotWired
+}
+
 // HasToolApprovals is false: the split committer never holds the record store.
 func (*splitResumeCommitter) HasToolApprovals() bool { return false }
 
 func (s *splitResumeCommitter) CommitPause(ctx context.Context, assistantTurn conversations.AppendTurnParams, pauses []askuser.InsertParams, approvals []toolapprovals.Input) error {
-	if len(approvals) > 0 {
-		return errToolApprovalsNotWired
+	if err := refuseParkRecords(pauses, approvals, false); err != nil {
+		return err
 	}
 	if len(pauses) == 0 {
 		return nil

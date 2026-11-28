@@ -36,6 +36,22 @@ func Ellipsize(s string, max int) string {
 	return Prefix(s, max) + "…"
 }
 
+// RunePrefix returns the first n runes of s, the whole string when it is shorter. It is the cut
+// for a bound counted in characters, as Postgres length() counts them.
+func RunePrefix(s string, n int) string {
+	if n <= 0 {
+		return ""
+	}
+	count := 0
+	for i := range s {
+		if count == n {
+			return s[:i]
+		}
+		count++
+	}
+	return s
+}
+
 // ValidPrefix is Prefix over s with each invalid UTF-8 sequence replaced by U+FFFD first, so
 // the result is always valid UTF-8. It is for text Aura does not control, such as an MCP
 // server's descriptions and errors.

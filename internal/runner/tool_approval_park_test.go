@@ -94,7 +94,13 @@ type parkHarness struct {
 
 func newParkHarness(t *testing.T, extra []*parkFixtureTool, calls ...llm.ToolCall) *parkHarness {
 	t.Helper()
-	r, conv, pause := newTestRunner(t, agenttest.NewFakeClient(agenttest.ToolCallTurn(calls...)))
+	return newParkHarnessRounds(t, extra, agenttest.ToolCallTurn(calls...))
+}
+
+// newParkHarnessRounds is newParkHarness for a turn of several model rounds.
+func newParkHarnessRounds(t *testing.T, extra []*parkFixtureTool, rounds ...agenttest.FakeTurn) *parkHarness {
+	t.Helper()
+	r, conv, pause := newTestRunner(t, agenttest.NewFakeClient(rounds...))
 	h := &parkHarness{r: r, conv: conv, pause: pause, ledger: newFakeToolInvocationStore(), convID: newConvID(t)}
 	h.committer = &parkCommitter{splitResumeCommitter: newSplitResumeCommitter(conv, pause), conv: conv, pause: pause}
 	r.resumeCommitter = h.committer
@@ -309,24 +315,56 @@ func TestConsumerStopDuringASiblingAppendsNoInterruptedTurn(t *testing.T) {
 	}
 }
 
-// A call held behind a parked one in a write batch never started, so its synthetic result gets a
-// tool turn and no ledger row: an end row would close no start.
+// A park round's call that never started gets its synthetic result as a tool turn and no ledger
+// row, since an end row would close no start: a call held behind a parked one in a write batch,
+// and a sibling a dedup trip suppressed.
 func TestHeldCallBehindAParkedCallWritesNoLedgerRow(t *testing.T) {
-	h := newParkHarness(t, nil,
-		agenttest.MakeToolCall("G", "skill_manage", gatedDeleteArgs),
-		agenttest.MakeToolCall("W", "notes_write", `{"note":"x"}`),
-	)
-	if _, err := drain(h.r.Turn(context.Background(), h.convID, new("tidy up"))); err != nil {
-		t.Fatalf("turn: %v", err)
-	}
+	t.Run("held in a write batch", func(t *testing.T) {
+		h := newParkHarness(t, nil,
+			agenttest.MakeToolCall("G", "skill_manage", gatedDeleteArgs),
+			agenttest.MakeToolCall("W", "notes_write", `{"note":"x"}`),
+		)
+		if _, err := drain(h.r.Turn(context.Background(), h.convID, new("tidy up"))); err != nil {
+			t.Fatalf("turn: %v", err)
+		}
 
-	turns := h.turns()
-	parked := assertParkedTurnIsTheTail(t, turns, "G", "W")
-	if after := turns[parked+1:]; len(after) != 1 || after[0].ToolCallID != "W" || !strings.HasPrefix(after[0].Content, "Not run:") {
-		t.Fatalf("turns after the parked turn = %+v, want W's not-run result", after)
-	}
+		turns := h.turns()
+		parked := assertParkedTurnIsTheTail(t, turns, "G", "W")
+		if after := turns[parked+1:]; len(after) != 1 || after[0].ToolCallID != "W" || !strings.HasPrefix(after[0].Content, "Not run:") {
+			t.Fatalf("turns after the parked turn = %+v, want W's not-run result", after)
+		}
+		assertNoLedgerRow(t, h, "W")
+	})
+
+	// The default dedup window trips on the third identical call with a stable result.
+	t.Run("suppressed by a dedup trip", func(t *testing.T) {
+		read := `{"q":"same"}`
+		h := newParkHarnessRounds(t, nil,
+			agenttest.ToolCallTurn(agenttest.MakeToolCall("R1", "read_notes", read)),
+			agenttest.ToolCallTurn(agenttest.MakeToolCall("R2", "read_notes", read)),
+			agenttest.ToolCallTurn(agenttest.MakeToolCall("R3", "read_notes", read), agenttest.MakeToolCall("G", "skill_manage", gatedDeleteArgs)),
+		)
+		if _, err := drain(h.r.Turn(context.Background(), h.convID, new("tidy up"))); err != nil {
+			t.Fatalf("turn: %v", err)
+		}
+
+		turns := h.turns()
+		withCalls := assistantCallTurns(turns)
+		parked := withCalls[len(withCalls)-1]
+		if calls := decodeToolCallsForFake(turns[parked].ToolCalls); len(calls) != 2 || calls[0].ID != "R3" || calls[1].ID != "G" {
+			t.Fatalf("last assistant tool-call turn = %+v, want the park round's R3 and G", calls)
+		}
+		if after := turns[parked+1:]; len(after) != 1 || after[0].ToolCallID != "R3" || !strings.Contains(after[0].Content, "duplicate call suppressed") {
+			t.Fatalf("turns after the parked turn = %+v, want R3's suppression result", after)
+		}
+		assertNoLedgerRow(t, h, "R3")
+	})
+}
+
+func assertNoLedgerRow(t *testing.T, h *parkHarness, callID string) {
+	t.Helper()
 	for _, e := range h.ledger.events {
-		if e.ToolCallID == "W" {
+		if e.ToolCallID == callID {
 			t.Fatalf("ledger row %+v for a call that never started", e)
 		}
 	}

@@ -5,6 +5,8 @@ import (
 	"errors"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/chetto1983/aura/internal/utf8cut"
 )
 
 // ToolApprovalType is the resume-context type of a call the host parked for the operator. Only
@@ -60,14 +62,8 @@ func Brief(p Presentation) string {
 	case TaskCancelKey:
 		brief = "cancel of task " + p.Params["task"]
 	}
-	return clipRunes(brief, maxBriefRunes)
-}
-
-// clipRunes cuts s to at most limit runes, the last one an ellipsis when it cuts.
-func clipRunes(s string, limit int) string {
-	if utf8.RuneCountInString(s) <= limit {
-		return s
+	if utf8.RuneCountInString(brief) <= maxBriefRunes {
+		return brief
 	}
-	runes := []rune(s)
-	return string(runes[:limit-1]) + "…"
+	return utf8cut.RunePrefix(brief, maxBriefRunes-1) + "…"
 }

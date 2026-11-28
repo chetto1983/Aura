@@ -392,3 +392,67 @@ func assertReservedScope(t *testing.T, store *fakeStore, want string) {
 	}
 	t.Fatalf("no reservation carries approval_scope=%q: %+v", want, store.reserved)
 }
+
+// RecordGrant records only where gateway approvals exist: single_user_hardened. Under dev and
+// local_trusted nothing is gated, and under server_production nothing is approved (WR-01).
+func TestRecordGrantOnlyUnderSingleUserHardened(t *testing.T) {
+	t.Parallel()
+	for _, profile := range []config.RuntimeProfile{config.ProfileDev, config.ProfileLocalTrusted, config.ProfileServerProduction} {
+		grants := newFakeGrants()
+		g := New(profile, &fakeStore{})
+		g.SetGrantStore(grants)
+		for _, s := range []ApprovalScope{ScopeSession, ScopeAlways} {
+			got := g.RecordGrant(context.Background(), GrantRequest{
+				ConversationID: testKey().ConversationID, IdentityID: testIdentity, OperatorID: testIdentity,
+				Tool: "skill_manage", Action: "delete", Scope: s,
+			})
+			if got != ScopeOnce {
+				t.Fatalf("RecordGrant(%s) under %s = %q, want once", s, profile, got)
+			}
+		}
+		if _, ok := g.approvals.SessionGrant(testKey().ConversationID, grantSubject{Tool: "skill_manage", Action: "delete"}); ok || grants.granted != 0 {
+			t.Fatalf("RecordGrant under %s recorded a grant", profile)
+		}
+	}
+}
+
+// A grant is keyed on its conversation and its subject: without either, RecordGrant records
+// nothing and so reports no scope it did not record.
+func TestRecordGrantNeedsAConversationAndATool(t *testing.T) {
+	t.Parallel()
+	for name, r := range map[string]GrantRequest{
+		"no conversation": {IdentityID: testIdentity, OperatorID: testIdentity, Tool: "skill_manage", Action: "delete"},
+		"no tool":         {ConversationID: testKey().ConversationID, IdentityID: testIdentity, OperatorID: testIdentity, Action: "delete"},
+	} {
+		for _, s := range []ApprovalScope{ScopeSession, ScopeAlways} {
+			grants := newFakeGrants()
+			g := New(config.ProfileSingleUserHardened, &fakeStore{})
+			g.SetGrantStore(grants)
+			r.Scope = s
+			if got := g.RecordGrant(context.Background(), r); got != ScopeOnce {
+				t.Fatalf("%s: RecordGrant(%s) = %q, want once", name, s, got)
+			}
+			if _, ok := g.approvals.SessionGrant(r.ConversationID, grantSubject{Tool: r.Tool, Action: r.Action}); ok || grants.granted != 0 {
+				t.Fatalf("%s: RecordGrant(%s) recorded a grant", name, s)
+			}
+		}
+	}
+}
+
+// A scope read back from a record that is no scope this package knows grants nothing.
+func TestRecordGrantOfAnUnknownScopeIsOnce(t *testing.T) {
+	t.Parallel()
+	grants := newFakeGrants()
+	g := New(config.ProfileSingleUserHardened, &fakeStore{})
+	g.SetGrantStore(grants)
+	got := g.RecordGrant(context.Background(), GrantRequest{
+		ConversationID: testKey().ConversationID, IdentityID: testIdentity, OperatorID: testIdentity,
+		Tool: "skill_manage", Action: "delete", Scope: ApprovalScope("forever"),
+	})
+	if got != ScopeOnce || grants.granted != 0 {
+		t.Fatalf("RecordGrant(forever) = %q with %d durable grant(s), want once and none", got, grants.granted)
+	}
+	if _, ok := g.approvals.SessionGrant(testKey().ConversationID, grantSubject{Tool: "skill_manage", Action: "delete"}); ok {
+		t.Fatal("RecordGrant(forever) recorded a session grant")
+	}
+}

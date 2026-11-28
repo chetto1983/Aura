@@ -40,6 +40,10 @@ func (*scriptedExpiryCommitter) CommitPause(context.Context, conversations.Appen
 	return nil
 }
 
+func (*scriptedExpiryCommitter) CommitParkedOutcome(context.Context, string, toolapprovals.Status, toolapprovals.Status, conversations.AppendTurnParams) error {
+	return nil
+}
+
 func (*scriptedExpiryCommitter) HasToolApprovals() bool { return false }
 
 func TestExpirePendingApprovalsPersistsDistinctRefusalAndToolAnswer(t *testing.T) {

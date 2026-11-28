@@ -293,6 +293,7 @@ func New(d Deps) *Runner {
 		gateway:                   d.Gateway,
 		shareRevoker:              d.ShareRevoker,
 		resumeCommitter:           d.ResumeCommitter,
+		toolApprovals:             d.ToolApprovals,
 		steer:                     d.Steer,
 		backgroundCalls:           d.BackgroundCalls,
 		// stopDone starts nil: the first waitWorkers arms the wg-drain waiter, and each

@@ -85,9 +85,11 @@ type GrantRequest struct {
 
 // RecordGrant records the session or always grant an accept carries and returns the scope
 // that took effect. ScopeOnce, or any other value, records nothing: the accept itself covers
-// the one call. Like every approval path it records nothing under server_production (WR-01).
+// the one call. Gateway approvals exist only under single_user_hardened, so no other profile
+// records a grant, server_production included (WR-01). A grant is keyed on its conversation and
+// its subject, so a request without either records nothing and reports ScopeOnce.
 func (g *Gateway) RecordGrant(ctx context.Context, r GrantRequest) ApprovalScope {
-	if g == nil || g.profile == config.ProfileServerProduction {
+	if g == nil || g.profile != config.ProfileSingleUserHardened || r.ConversationID == "" || r.Tool == "" {
 		return ScopeOnce
 	}
 	subject := grantSubject{Tool: r.Tool, Action: r.Action}
