@@ -94,6 +94,10 @@ type Decision struct {
 // needs. Callers must not reveal which.
 var ErrUnavailable = errors.New("tool approval unavailable")
 
+// ErrInvalidDecision means DecideTx was asked for a state no decision reaches: a caller's bug,
+// never an answer about the record, so it is not ErrUnavailable.
+var ErrInvalidDecision = errors.New("tool approval decision to a state no decision reaches")
+
 // Store is the owner-scoped record store. The *Tx methods run in the caller's identity
 // transaction; the others open one through db.WithIdentityTx.
 type Store struct{ pool *pgxpool.Pool }
@@ -127,7 +131,7 @@ func (s *Store) InsertTx(ctx context.Context, q *sqlc.Queries, in Input) error {
 // DecideTx is the one-shot answer to a pending record; a second answer gets ErrUnavailable.
 func (s *Store) DecideTx(ctx context.Context, q *sqlc.Queries, d Decision) (Record, error) {
 	if !slices.Contains(decisions, d.To) {
-		return Record{}, ErrUnavailable
+		return Record{}, fmt.Errorf("%w: %q", ErrInvalidDecision, d.To)
 	}
 	token, err := parseKey(d.PauseToken)
 	if err != nil {

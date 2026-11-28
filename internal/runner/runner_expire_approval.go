@@ -35,13 +35,11 @@ func (r *Runner) ExpireApprovalPause(ctx context.Context, conversationID, taskID
 	if err != nil || !found {
 		return r.unpausedApproval(ctx, conversationID, taskID, err)
 	}
-	if !threadLockHeld(ctx) {
-		unlock, ok := r.TryLockThread(ctx, conversationID)
-		if !ok {
-			return cron.PauseNone, ErrThreadBusy
-		}
-		defer unlock()
+	unlock, err := r.tryLockUnlessHeld(ctx, conversationID)
+	if err != nil {
+		return cron.PauseNone, err
 	}
+	defer unlock()
 	pending, found, err := r.taskApprovalPause(ctx, conversationID, taskID)
 	if err != nil || !found {
 		return r.unpausedApproval(ctx, conversationID, taskID, err)

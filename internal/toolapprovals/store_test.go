@@ -24,10 +24,6 @@ func TestMalformedInputIsUnavailableBeforeAnyQuery(t *testing.T) {
 		},
 		"insert, malformed conversation": func() error { return store.InsertTx(ctx, nil, withConversation("x")) },
 		"insert, malformed pause":        func() error { return store.InsertTx(ctx, nil, withToken("x")) },
-		"decide to a state no decision reaches": func() error {
-			_, err := store.DecideTx(ctx, nil, Decision{PauseToken: token, To: StatusRunning})
-			return err
-		},
 		"decide, malformed pause": func() error {
 			_, err := store.DecideTx(ctx, nil, Decision{PauseToken: "x", To: StatusAccepted})
 			return err
@@ -53,6 +49,18 @@ func TestMalformedInputIsUnavailableBeforeAnyQuery(t *testing.T) {
 	} {
 		if err := call(); !errors.Is(err, ErrUnavailable) {
 			t.Errorf("%s: err = %v, want ErrUnavailable", name, err)
+		}
+	}
+}
+
+// A decision to a state no decision reaches is the caller's bug, refused before any query and
+// never confused with a record that is not there.
+func TestDecideToAStateNoDecisionReachesIsInvalid(t *testing.T) {
+	store := NewStore(nil)
+	for _, to := range []Status{StatusRunning, StatusDone, StatusUnknown, StatusPending, Status("")} {
+		_, err := store.DecideTx(context.Background(), nil, Decision{PauseToken: uuid.NewString(), To: to})
+		if !errors.Is(err, ErrInvalidDecision) || errors.Is(err, ErrUnavailable) {
+			t.Errorf("DecideTx to %q: err = %v, want ErrInvalidDecision and not ErrUnavailable", to, err)
 		}
 	}
 }

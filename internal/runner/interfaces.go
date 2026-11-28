@@ -123,6 +123,8 @@ type ResumeClaim struct {
 	// Only an operator decision changes the task. The expiry sweep closes the pause separately.
 	scheduledTask *scheduledTaskDecision
 	// The answer to the record of the call a tool_approval pause parked; nil for any other pause.
+	// It is also an out-parameter: the committer stores the record it decided in
+	// toolApproval.decided, which the Runner reads after the commit to record the grant.
 	toolApproval *toolApprovalDecision
 	// A durable worker owns its tool transcript; its answer must not be appended
 	// as an orphan tool result to the originating parent conversation.
@@ -130,10 +132,11 @@ type ResumeClaim struct {
 }
 
 // ResumeCommitter is the narrow cross-store HITL-durability seam the Runner consumes
-// (D-03/D-05). It owns BOTH the resume path (claim a pause + append its answer turn)
-// AND the pause-exposure path (append the assistant ask_user tool_call turn + insert
-// its paused_states rows), each as ONE db.WithTx so a claim and its answer — or an
-// assistant turn and its pauses — commit all-or-nothing. The pool-owning
+// (D-03/D-05). It owns the resume path (claim a pause + append its answer turn), the
+// pause-exposure path (append the assistant ask_user tool_call turn + insert its
+// paused_states rows) and the parked-outcome path (move an accepted record that will not
+// run + append its call's answer), each as ONE db.WithTx so a claim and its answer, an
+// assistant turn and its pauses, or a record and its answer commit all-or-nothing. The pool-owning
 // *PoolResumeCommitter (resume_committer.go) satisfies it in production; the pool-less
 // splitResumeCommitter is the non-atomic compatibility fallback runner.New defaults to.
 type ResumeCommitter interface {

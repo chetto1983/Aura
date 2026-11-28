@@ -78,6 +78,19 @@ func (r *Runner) TryLockThread(ctx context.Context, convID string) (func(), bool
 	return mu.Unlock, true
 }
 
+// tryLockUnlessHeld is TryLockThread for a caller that may already own the lock
+// (WithThreadLockHeld): it then returns a no-op unlock. A busy thread is ErrThreadBusy.
+func (r *Runner) tryLockUnlessHeld(ctx context.Context, convID string) (func(), error) {
+	if threadLockHeld(ctx) {
+		return func() {}, nil
+	}
+	unlock, ok := r.TryLockThread(ctx, convID)
+	if !ok {
+		return nil, ErrThreadBusy
+	}
+	return unlock, nil
+}
+
 // trackSession records the in-flight turn's ctx-cancel under the (identity, session) key so
 // the delete lifecycle can abort exactly this identity's live turn (MUSR-05 step 1) without
 // reaching another identity that presents the same session id (D-23). It returns the

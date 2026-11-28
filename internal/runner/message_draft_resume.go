@@ -80,13 +80,11 @@ func (r *Runner) ResolveMessageDraft(ctx context.Context, draftID, action string
 	if err != nil {
 		return MessageDraftResolution{}, err
 	}
-	if !threadLockHeld(ctx) {
-		unlock, ok := r.TryLockThread(ctx, draft.ConversationID)
-		if !ok {
-			return MessageDraftResolution{}, ErrThreadBusy
-		}
-		defer unlock()
+	unlock, err := r.tryLockUnlessHeld(ctx, draft.ConversationID)
+	if err != nil {
+		return MessageDraftResolution{}, err
 	}
+	defer unlock()
 	draft, err = r.messageDrafts.Reconcile(ctx, ownerID, draftID)
 	if err != nil {
 		return MessageDraftResolution{}, err
