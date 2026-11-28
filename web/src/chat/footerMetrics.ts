@@ -13,6 +13,8 @@ export interface SessionTotals {
   readonly costUsd: number;
   /** True once at least one live turn (or a seeded cost) contributes a cost figure. */
   readonly hasCost: boolean;
+  /** Assistant turns with no honest price, which costUsd leaves out (migration 0162). */
+  readonly unpricedTurns: number;
 }
 
 /** The reload seed off GET /api/conversations/{id} aggregates (Go field names). */
@@ -25,10 +27,12 @@ export interface ConversationAggregate {
    *  reload so it never renders the lifetime sum as fullness (BUG-8). */
   readonly LastInputTokens?: number;
   readonly TotalCostUSD?: number;
+  readonly UnpricedTurns?: number;
   readonly total_input_tokens?: number;
   readonly total_output_tokens?: number;
   readonly total_cached_tokens?: number;
   readonly total_cost_usd?: number;
+  readonly unpriced_turns?: number;
 }
 
 export const EMPTY_SESSION: SessionTotals = {
@@ -37,6 +41,7 @@ export const EMPTY_SESSION: SessionTotals = {
   cacheHitTokens: 0,
   costUsd: 0,
   hasCost: false,
+  unpricedTurns: 0,
 };
 
 /**
@@ -56,6 +61,7 @@ export function seedSession(agg: ConversationAggregate | undefined): SessionTota
     cacheHitTokens,
     costUsd,
     hasCost: costUsd > 0,
+    unpricedTurns: aggregateNumber(agg, 'UnpricedTurns', 'unpriced_turns'),
   };
 }
 
@@ -74,6 +80,7 @@ export function addTurn(base: SessionTotals, turn: TurnUsage): SessionTotals {
     cacheHitTokens: finiteNumber(base.cacheHitTokens, 0) + finiteNumber(turn.cacheHitTokens, 0),
     costUsd: finiteNumber(base.costUsd, 0) + turnCost,
     hasCost: base.hasCost || turn.costUsd !== undefined,
+    unpricedTurns: finiteNumber(base.unpricedTurns, 0),
   };
 }
 
@@ -117,11 +124,17 @@ function trim1(n: number): string {
 /**
  * Format the estimated cost. Returns undefined when no cost is known (provider
  * omitted it) so the caller renders the em-dash rather than "$NaN" / "$0.00".
+ * A total that leaves unpriced turns out is a lower bound, so it reads "≥ $x".
  */
-export function formatCost(costUsd: number, hasCost: boolean): string | undefined {
+export function formatCost(
+  costUsd: number,
+  hasCost: boolean,
+  unpricedTurns = 0,
+): string | undefined {
   if (!hasCost || !Number.isFinite(costUsd)) return undefined;
   // Sub-cent precision matters for per-turn costs (e.g. $0.0012).
-  return costUsd < 1 ? `$${costUsd.toFixed(4)}` : `$${costUsd.toFixed(2)}`;
+  const amount = costUsd < 1 ? `$${costUsd.toFixed(4)}` : `$${costUsd.toFixed(2)}`;
+  return unpricedTurns > 0 ? `≥ ${amount}` : amount;
 }
 
 /** Fill percent (0..100, clamped) of used tokens vs the model window, /0-guarded. */
