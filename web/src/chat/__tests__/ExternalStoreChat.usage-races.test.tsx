@@ -180,6 +180,7 @@ describe('ExternalStoreChat usage ownership races', () => {
         cacheHitTokens: 400,
         costUsd: 0.05,
         hasCost: true,
+        unpricedTurns: 0,
       },
     });
   });

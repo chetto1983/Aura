@@ -58,7 +58,7 @@ export function RuntimeFooter({
   const turnCachePct = turn ? cacheHitPercent(turn.cacheHitTokens, turn.promptTokens) : undefined;
   const turnCost = turn ? formatCost(turn.costUsd ?? 0, turn.costUsd !== undefined) : undefined;
   const sessionCachePct = cacheHitPercent(session.cacheHitTokens, session.promptTokens);
-  const sessionCost = formatCost(session.costUsd, session.hasCost);
+  const sessionCost = formatCost(session.costUsd, session.hasCost, session.unpricedTurns);
 
   const liveCluster = useMemo<NumericCluster>(
     () => ({

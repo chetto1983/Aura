@@ -129,6 +129,7 @@ function emptySession(): SessionTotals {
     cacheHitTokens: 0,
     costUsd: 0,
     hasCost: false,
+    unpricedTurns: 0,
   };
 }
 
@@ -139,6 +140,7 @@ function maximumTotals(left: SessionTotals, right: SessionTotals): SessionTotals
     cacheHitTokens: Math.max(left.cacheHitTokens, right.cacheHitTokens),
     costUsd: Math.max(left.costUsd, right.costUsd),
     hasCost: left.hasCost || right.hasCost,
+    unpricedTurns: Math.max(left.unpricedTurns, right.unpricedTurns),
   };
 }
 
@@ -148,7 +150,8 @@ function sameTotals(left: SessionTotals, right: SessionTotals): boolean {
     left.completionTokens === right.completionTokens &&
     left.cacheHitTokens === right.cacheHitTokens &&
     left.costUsd === right.costUsd &&
-    left.hasCost === right.hasCost
+    left.hasCost === right.hasCost &&
+    left.unpricedTurns === right.unpricedTurns
   );
 }
 

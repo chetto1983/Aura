@@ -122,6 +122,7 @@ describe('RuntimeFooter run/session ownership', () => {
       cacheHitTokens: 400,
       costUsd: 0.05,
       hasCost: true,
+      unpricedTurns: 0,
     };
     const { client, rerender } = renderUnseededFooter(event(1, 'settled', SETTLED_TURN), {
       runId: 1,
