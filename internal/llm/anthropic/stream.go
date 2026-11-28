@@ -38,12 +38,15 @@ func (c *Client) consume(ctx context.Context, stream *messageStream, firedIdle f
 			fail(fmt.Errorf("anthropic: %w", err))
 			return
 		}
+		// The SDK's event union fills Delta.Text only from a text_delta and Delta.Thinking
+		// only from a thinking_delta (BetaRawContentBlockDeltaUnion), so the field names the
+		// event; an empty one forwards nothing.
 		switch {
-		case event.Type == "content_block_delta" && event.Delta.Type == "text_delta" && event.Delta.Text != "":
+		case event.Delta.Text != "":
 			if !emit(llm.Chunk{Text: event.Delta.Text}) {
 				return
 			}
-		case event.Type == "content_block_delta" && event.Delta.Type == "thinking_delta" && event.Delta.Thinking != "":
+		case event.Delta.Thinking != "":
 			if !emit(llm.Chunk{Reasoning: event.Delta.Thinking}) {
 				return
 			}
