@@ -359,15 +359,16 @@ func TestApprovedCallNeedsTheResponder(t *testing.T) {
 	}
 }
 
-// A worker spawned during the prelude inherits its context, accept included. Its dispatch runs
-// under its own session, which the accept never names, so the same call is refused there: a
-// delegated dispatch never runs an approved call (Task 2 review).
+// A worker spawned during the prelude inherits its context, accept included. Even a worker whose
+// session and call id matched the accept is refused: a delegated dispatch never runs an approved
+// call (Task 2 review), whatever ids it carries.
 func TestDelegatedDispatchNeverRunsAnApprovedCall(t *testing.T) {
 	conv := uuid.Must(uuid.NewV7()).String()
 	approved := approvedCall("G", "skill_manage", gatedDeleteArgs)
 	approved.ConversationID = conv
 	f := newPreludeFixture(t, preludeOptions{
 		history:  []llm.Message{{Role: llm.RoleUser, Content: "delete the obsolete skill"}},
+		convID:   conv,
 		ledgerID: conv,
 	}, callsRound(toolCall("G", "skill_manage", gatedDeleteArgs)))
 	ctx := tools.WithApprovedCalls(tools.WithDelegatedDispatch(personCtx()), []tools.ApprovedCall{approved})

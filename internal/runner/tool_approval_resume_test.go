@@ -172,7 +172,13 @@ func (c *approvalCommitter) tokenOf(t *testing.T, callID string) string {
 // optionValue is the stored value of the pause's option whose scope code is scope.
 func optionValue(t *testing.T, pause PauseStore, token string, scope gateway.ApprovalScope) string {
 	t.Helper()
-	pending, err := pause.GetByToken(ownedCtx(), token)
+	return optionValueAs(t, ownedCtx(), pause, token, scope)
+}
+
+// optionValueAs is optionValue read as ctx's identity.
+func optionValueAs(t *testing.T, ctx context.Context, pause PauseStore, token string, scope gateway.ApprovalScope) string {
+	t.Helper()
+	pending, err := pause.GetByToken(ctx, token)
 	if err != nil {
 		t.Fatal(err)
 	}

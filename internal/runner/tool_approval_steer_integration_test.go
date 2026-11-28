@@ -39,7 +39,8 @@ func (c *continuation) steerExpiry(text string) pgtype.Timestamptz {
 func (c *continuation) modelCalls() int { return len(c.client.RecordedRequests()) }
 
 // landsAfter reports whether text comes after callID's result, in its message or a later one: a
-// runtime steer folds into the last tool message.
+// drained steer joins the last message when that is a tool result (llm_agent_steer.go,
+// "tool_result_append").
 func landsAfter(req llm.Request, callID, result, text string) bool {
 	for i, m := range req.Messages {
 		if m.Role != llm.RoleTool || m.ToolCallID != callID {
