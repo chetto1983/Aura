@@ -138,6 +138,9 @@ func (f *cmdConvFake) appendTurnFieldsLocked(p conversations.AppendTurnParams) {
 		c.TotalInputTokens += int64(p.InputTokens)
 		c.TotalOutputTokens += int64(p.OutputTokens)
 		c.TotalCostUSD += p.CostUSD
+		if p.CostUnknown {
+			c.UnpricedTurns++
+		}
 	}
 }
 

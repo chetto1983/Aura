@@ -243,3 +243,28 @@ func TestWriteDumpTurnNamesTheDecision(t *testing.T) {
 		t.Fatalf("a turn with no decision names one:\n%s", b.String())
 	}
 }
+
+// A total that leaves unpriced turns out says so: a lower bound beside a priced sum, and
+// unknown when nothing in it was priced, never $0.
+func TestCostDisplaySaysWhatTheTotalLeavesOut(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		cost     float64
+		unpriced int
+		want     string
+	}{
+		{0.0123, 0, "$0.0123"},
+		{0, 0, "$0.0000"},
+		{0.0123, 2, "≥ $0.0123 (2 unpriced turns)"},
+		{0, 3, "n/a (3 unpriced turns)"},
+	} {
+		if got := (Conversation{TotalCostUSD: tc.cost, UnpricedTurns: tc.unpriced}).CostDisplay(); got != tc.want {
+			t.Errorf("CostDisplay(%v, %d) = %q, want %q", tc.cost, tc.unpriced, got, tc.want)
+		}
+	}
+	conv := dumpConversation()
+	conv.UnpricedTurns = 2
+	if dump := string((Dump{}).Markdown(conv, nil, dumpT0)); !strings.Contains(dump, "cost ≥ $0.0123 (2 unpriced turns)") {
+		t.Fatalf("the dump header does not say the total is partial:\n%s", dump)
+	}
+}

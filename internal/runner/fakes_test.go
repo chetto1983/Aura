@@ -254,6 +254,9 @@ func (f *fakeConvStore) appendTurnFieldsLocked(p conversations.AppendTurnParams)
 		c.TotalOutputTokens += int64(p.OutputTokens)
 		c.TotalCachedTokens += int64(p.CachedTokens)
 		c.TotalCostUSD += p.CostUSD
+		if p.CostUnknown {
+			c.UnpricedTurns++
+		}
 	}
 }
 

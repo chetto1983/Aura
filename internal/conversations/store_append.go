@@ -61,6 +61,9 @@ type AppendTurnParams struct {
 	// answer for a reader that has no other way to tell them apart.
 	AttachmentIDs []string
 	CostUSD       float64
+	// CostUnknown marks an assistant turn with no honest price: CostUSD stays 0 and the turn
+	// is counted in unpriced_turns, which total_cost_usd leaves out (migration 0162).
+	CostUnknown bool
 	// Reasoning is the turn's accumulated chain-of-thought, persisted DISPLAY-ONLY
 	// on the final assistant answer turn (amendment #91 / fix-plan 1.12). "" maps to
 	// SQL NULL (mirrors ToolCallID/optionalText). It is bounded upstream by the
@@ -319,6 +322,9 @@ func (s *Store) appendTurnWrites(p AppendTurnParams) (sqlc.InsertConversationTur
 		CachedTokens: int64(p.CachedTokens),
 		CostUsd:      cost,
 		ID:           convID,
+	}
+	if p.CostUnknown {
+		agg.UnpricedTurns = 1
 	}
 
 	return turn, agg, nil

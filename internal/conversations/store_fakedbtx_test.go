@@ -156,6 +156,7 @@ func conversationRowValues(id, identity pgtype.UUID, status, model string, title
 		pgtype.Timestamptz{}, // DeleteReservedAt
 		pgtype.Text{},        // DeleteWorker
 		pgtype.Timestamptz{}, // DeleteLeaseExpiresAt
+		int32(2),             // UnpricedTurns
 	}
 }
 
@@ -185,6 +186,9 @@ func TestCreate_FakeSuccess(t *testing.T) {
 	}
 	if got.TotalCostUSD < 0.1233 || got.TotalCostUSD > 0.1235 {
 		t.Errorf("cost projection wrong: %v", got.TotalCostUSD)
+	}
+	if got.UnpricedTurns != 2 {
+		t.Errorf("unpriced turns projection wrong: %d", got.UnpricedTurns)
 	}
 	if got.CreatedAt != "2026-05-30T12:00:00Z" {
 		t.Errorf("created_at projection wrong: %q", got.CreatedAt)

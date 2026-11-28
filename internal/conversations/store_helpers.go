@@ -28,6 +28,7 @@ func conversationFromRow(r sqlc.AuraConversations) Conversation {
 		TotalOutputTokens: r.TotalOutputTokens,
 		TotalCachedTokens: r.TotalCachedTokens,
 		TotalCostUSD:      pgnumeric.FloatFromNumeric(r.TotalCostUsd),
+		UnpricedTurns:     int(r.UnpricedTurns),
 		SnapshotVersion:   r.SnapshotVersion,
 	}
 	if r.Title.Valid {
@@ -59,6 +60,21 @@ func reasoningEffortFromMetadata(raw []byte) string {
 		return ""
 	}
 	return meta.ReasoningEffort
+}
+
+// CostDisplay renders the conversation's total for a person. With no unpriced turn it is the
+// priced sum, as before. Beside unpriced turns the sum is a lower bound ("≥ $0.0123 (2
+// unpriced turns)"), and a zero sum is unknown ("n/a (3 unpriced turns)"): the count cannot
+// tell a priced turn that cost $0 from no priced turn at all, so it is never shown as $0.
+func (c Conversation) CostDisplay() string {
+	switch {
+	case c.UnpricedTurns == 0:
+		return fmt.Sprintf("$%.4f", c.TotalCostUSD)
+	case c.TotalCostUSD == 0:
+		return fmt.Sprintf("n/a (%d unpriced turns)", c.UnpricedTurns)
+	default:
+		return fmt.Sprintf("≥ $%.4f (%d unpriced turns)", c.TotalCostUSD, c.UnpricedTurns)
+	}
 }
 
 // DisplayTitle renders the title for the CLI list: the set title, or the SPEC

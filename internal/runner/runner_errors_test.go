@@ -197,7 +197,8 @@ func TestTurn_TerminalAnswerCostFromPriceTable(t *testing.T) {
 // TestTurn_AnthropicCostNeverFallsBackToThePriceTable: the Claude client prices every call
 // itself, cache writes included, so a turn whose calls all report no cost has no honest
 // price (spec §7.4, plan decision 6). The table cannot supply one: it knows no cache-write
-// rate and would bill the whole prompt as fresh input. The turn persists the unknown 0.
+// rate and would bill the whole prompt as fresh input. The turn adds nothing to the total
+// and is counted among the turns the total leaves out.
 func TestTurn_AnthropicCostNeverFallsBackToThePriceTable(t *testing.T) {
 	client := agenttest.NewFakeClient(
 		agenttest.WithUsage(
@@ -223,8 +224,9 @@ func TestTurn_AnthropicCostNeverFallsBackToThePriceTable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.TotalCostUSD != 0 {
-		t.Fatalf("persisted cost = %v, want the unknown 0, not a price-table figure", c.TotalCostUSD)
+	if c.TotalCostUSD != 0 || c.UnpricedTurns != 1 {
+		t.Fatalf("persisted cost = %v with %d unpriced turns, want 0 with the turn counted as unpriced, not a price-table figure",
+			c.TotalCostUSD, c.UnpricedTurns)
 	}
 }
 

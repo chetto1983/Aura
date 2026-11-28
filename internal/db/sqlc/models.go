@@ -239,6 +239,8 @@ type AuraConversations struct {
 	DeleteReservedAt     pgtype.Timestamptz `json:"delete_reserved_at"`
 	DeleteWorker         pgtype.Text        `json:"delete_worker"`
 	DeleteLeaseExpiresAt pgtype.Timestamptz `json:"delete_lease_expires_at"`
+	// Assistant turns with no honest price, left out of total_cost_usd (migration 0162).
+	UnpricedTurns int32 `json:"unpriced_turns"`
 }
 
 // One row per Go data upgrade that has run (migration 0159), written in the upgrade's own transaction so it runs once. Migrate role only.
