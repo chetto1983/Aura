@@ -96,7 +96,7 @@ func TestSubmitAnswer_AutoResolveErrorOnCancel(t *testing.T) {
 	}
 }
 
-// TestStop_ListPendingErrorSurfaces exercises Stop's resolveErr (injectCancelledAnswers
+// TestStop_ListPendingErrorSurfaces exercises Stop's resolveErr (cancelPauses
 // → ListPending) branch with a clean worker drain.
 func TestStop_ListPendingErrorSurfaces(t *testing.T) {
 	r, _, _ := newTestRunner(t, agenttest.NewFakeClient())

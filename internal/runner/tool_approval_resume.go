@@ -2,7 +2,6 @@ package runner
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"slices"
 
@@ -48,24 +47,29 @@ func toolApprovalDecisionFor(pending askuser.Pending, resp ResponseInput) *toolA
 	return d
 }
 
-// toolApprovalAnswer is the tool result a decline or an expiry gives the parked call (D12), and
-// "" for any other pause or answer: an accepted call gets its result when it runs.
-func toolApprovalAnswer(pending askuser.Pending, resp ResponseInput) string {
-	if !approvaltext.IsToolApproval(pending.ResumeContext) {
-		return ""
+// answerFromRecord gives a decline or an expiry of a parked call its D12 answer, naming the
+// tool and brief its record stores, the source closeParkedTurn reads too. A claim whose pause
+// has no open record keeps its generic answer: the committer refuses it before writing it.
+func (r *Runner) answerFromRecord(ctx context.Context, claim *ResumeClaim, pending askuser.Pending, resp ResponseInput) error {
+	owner := identityctx.IdentityID(ctx)
+	if claim.toolApproval == nil || r.toolApprovals == nil || owner == "" ||
+		(resp.Action != askuser.ActionDecline && resp.Action != askuser.ActionExpired) {
+		return nil
 	}
-	var fields map[string]json.RawMessage
-	_ = json.Unmarshal(pending.ResumeContext, &fields)
-	tool := approvaltext.RootString(fields, "tool")
-	card, _ := approvaltext.FromContext(pending.Question, pending.ResumeContext)
-	switch resp.Action {
-	case askuser.ActionDecline:
-		return declinedText(tool, approvaltext.Brief(card), resp.Content)
-	case askuser.ActionExpired:
-		return expiredText(tool, approvaltext.Brief(card))
-	default:
-		return ""
+	records, err := r.toolApprovals.Open(ctx, owner, pending.ConversationID)
+	if err != nil {
+		return fmt.Errorf("read the parked call's record: %w", err)
 	}
+	i := slices.IndexFunc(records, func(rec toolapprovals.Record) bool { return rec.PauseToken == claim.Token })
+	if i < 0 {
+		return nil
+	}
+	text := expiredText(records[i].ToolName, records[i].Brief)
+	if resp.Action == askuser.ActionDecline {
+		text = withVisibleReply(pending, resp, declinedText(records[i].ToolName, records[i].Brief, resp.Content))
+	}
+	claim.Turn.Content, claim.Answer.Content = text, text
+	return nil
 }
 
 // appendsAnswer reports whether committing the claim appends its answer turn. A durable worker
@@ -79,14 +83,10 @@ func (c ResumeClaim) appendsAnswer() bool {
 // continuation the live turn refuses and leave the record accepted. The pause type is the
 // discriminator because no pause row records whether its turn was a park round.
 func (r *Runner) lockParkRound(ctx context.Context, convID string, pendings ...askuser.Pending) (func(), error) {
-	if threadLockHeld(ctx) || !slices.ContainsFunc(pendings, isParkRoundPause) {
+	if !slices.ContainsFunc(pendings, isParkRoundPause) {
 		return func() {}, nil
 	}
-	unlock, ok := r.TryLockThread(ctx, convID)
-	if !ok {
-		return nil, ErrThreadBusy
-	}
-	return unlock, nil
+	return r.tryLockUnlessHeld(ctx, convID)
 }
 
 func isParkRoundPause(p askuser.Pending) bool {

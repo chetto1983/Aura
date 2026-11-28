@@ -27,6 +27,9 @@ func (r *Runner) ExpirePendingApprovals(ctx context.Context, cutoff time.Time, l
 	for _, pending := range due {
 		resp := ResponseInput{Action: askuser.ActionExpired, Content: expiredApprovalContent}
 		claim := r.resumeClaim(pending.Token, pending, resp)
+		if err := r.answerFromRecord(ctx, &claim, pending, resp); err != nil {
+			return expired, fmt.Errorf("expire pending approval %s: %w", pending.Token, err)
+		}
 		if err := r.resumeCommitter.CommitResume(ctx, claim); err != nil {
 			if errors.Is(err, askuser.ErrPauseNotFound) {
 				continue

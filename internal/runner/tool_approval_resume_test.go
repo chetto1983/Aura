@@ -136,8 +136,8 @@ func (*approvalCommitter) StaleAccepted(context.Context, string, time.Time) ([]t
 	return nil, nil
 }
 
-// newApprovalHarness runs a turn that parks the given calls (G, a gated skill_manage delete, by
-// default) with the record store wired on both the committer and the runner.
+// newApprovalHarness runs a turn over the given calls (G, a gated skill_manage delete, by
+// default) that parks at least one, with the record store wired on the committer and the runner.
 func newApprovalHarness(t *testing.T, calls ...llm.ToolCall) (*parkHarness, *approvalCommitter) {
 	t.Helper()
 	if len(calls) == 0 {
@@ -149,8 +149,8 @@ func newApprovalHarness(t *testing.T, calls ...llm.ToolCall) (*parkHarness, *app
 	if _, err := drain(h.r.Turn(ownedCtx(), h.convID, new("tidy up"))); err != nil {
 		t.Fatalf("turn: %v", err)
 	}
-	if len(c.records) != len(calls) {
-		t.Fatalf("records = %d, want one per parked call", len(c.records))
+	if len(c.records) == 0 {
+		t.Fatal("the turn parked no call")
 	}
 	return h, c
 }
@@ -168,9 +168,9 @@ func (c *approvalCommitter) tokenOf(t *testing.T, callID string) string {
 }
 
 // optionValue is the stored value of the pause's option whose scope code is scope.
-func optionValue(t *testing.T, h *parkHarness, token string, scope gateway.ApprovalScope) string {
+func optionValue(t *testing.T, pause PauseStore, token string, scope gateway.ApprovalScope) string {
 	t.Helper()
-	pending, err := h.pause.GetByToken(context.Background(), token)
+	pending, err := pause.GetByToken(ownedCtx(), token)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -201,7 +201,7 @@ func toolTurnsFor(h *parkHarness, callID string) []conversations.AppendTurnParam
 func TestAcceptOfAToolApprovalAppendsNoAnswer(t *testing.T) {
 	h, c := newApprovalHarness(t)
 	token := c.tokenOf(t, "G")
-	directive, err := h.r.SubmitAnswer(ownedCtx(), token, ResponseInput{Action: askuser.ActionAccept, Content: optionValue(t, h, token, gateway.ScopeOnce)})
+	directive, err := h.r.SubmitAnswer(ownedCtx(), token, ResponseInput{Action: askuser.ActionAccept, Content: optionValue(t, h.pause, token, gateway.ScopeOnce)})
 	if err != nil {
 		t.Fatalf("SubmitAnswer: %v", err)
 	}
@@ -268,15 +268,15 @@ func TestScopeFromTheStoredOptions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	foreign := strings.Replace(optionValue(t, h, token, gateway.ScopeAlways), "skill_manage delete", "task cancel", 1)
+	foreign := strings.Replace(optionValue(t, h.pause, token, gateway.ScopeAlways), "skill_manage delete", "task cancel", 1)
 	for answer, want := range map[string]gateway.ApprovalScope{
-		optionValue(t, h, token, gateway.ScopeOnce):    gateway.ScopeOnce,
-		optionValue(t, h, token, gateway.ScopeSession): gateway.ScopeSession,
-		optionValue(t, h, token, gateway.ScopeAlways):  gateway.ScopeAlways,
+		optionValue(t, h.pause, token, gateway.ScopeOnce):    gateway.ScopeOnce,
+		optionValue(t, h.pause, token, gateway.ScopeSession): gateway.ScopeSession,
+		optionValue(t, h.pause, token, gateway.ScopeAlways):  gateway.ScopeAlways,
 		foreign: gateway.ScopeOnce,
 		"yes":   gateway.ScopeOnce,
 	} {
-		claim, err := h.r.operatorResumeClaim(token, pending, ResponseInput{Action: askuser.ActionAccept, Content: answer})
+		claim, err := h.r.operatorResumeClaim(ownedCtx(), token, pending, ResponseInput{Action: askuser.ActionAccept, Content: answer})
 		if err != nil {
 			t.Fatalf("operatorResumeClaim(%q): %v", answer, err)
 		}
@@ -284,7 +284,7 @@ func TestScopeFromTheStoredOptions(t *testing.T) {
 			t.Fatalf("decision for %q = %+v, want accepted with scope %s", answer, claim.toolApproval, want)
 		}
 	}
-	if _, err := h.r.SubmitAnswer(ownedCtx(), token, ResponseInput{Action: askuser.ActionAccept, Content: optionValue(t, h, token, gateway.ScopeSession)}); err != nil {
+	if _, err := h.r.SubmitAnswer(ownedCtx(), token, ResponseInput{Action: askuser.ActionAccept, Content: optionValue(t, h.pause, token, gateway.ScopeSession)}); err != nil {
 		t.Fatalf("SubmitAnswer: %v", err)
 	}
 	if got := c.claims[len(c.claims)-1].toolApproval; got.scope != gateway.ScopeSession || got.decided.Scope != string(gateway.ScopeSession) {
@@ -306,7 +306,7 @@ func TestResolveWhileTheParkRoundRunsIsBusy(t *testing.T) {
 	h, c := newApprovalHarness(t)
 	token := c.tokenOf(t, "G")
 	holdThread(t, h)
-	accept := ResponseInput{Action: askuser.ActionAccept, Content: optionValue(t, h, token, gateway.ScopeOnce)}
+	accept := ResponseInput{Action: askuser.ActionAccept, Content: optionValue(t, h.pause, token, gateway.ScopeOnce)}
 	if _, err := h.r.SubmitAnswer(ownedCtx(), token, accept); !errors.Is(err, ErrThreadBusy) {
 		t.Fatalf("SubmitAnswer = %v, want ErrThreadBusy", err)
 	}
@@ -382,7 +382,7 @@ func TestResolveUnderAHeldLockProceeds(t *testing.T) {
 	h, c := newApprovalHarness(t)
 	token := c.tokenOf(t, "G")
 	holdThread(t, h)
-	accept := ResponseInput{Action: askuser.ActionAccept, Content: optionValue(t, h, token, gateway.ScopeOnce)}
+	accept := ResponseInput{Action: askuser.ActionAccept, Content: optionValue(t, h.pause, token, gateway.ScopeOnce)}
 	if _, err := h.r.SubmitAnswer(WithThreadLockHeld(ownedCtx()), token, accept); err != nil {
 		t.Fatalf("SubmitAnswer under the caller's lock: %v", err)
 	}
@@ -489,10 +489,13 @@ func TestCloseParkedTurnSettlesWhatHasNotRun(t *testing.T) {
 		agenttest.MakeToolCall("G2", "skill_manage", `{"action":"delete","name":"other-skill"}`),
 	)
 	first := c.tokenOf(t, "G1")
-	if _, err := h.r.SubmitAnswer(ownedCtx(), first, ResponseInput{Action: askuser.ActionAccept, Content: optionValue(t, h, first, gateway.ScopeOnce)}); err != nil {
+	if _, err := h.r.SubmitAnswer(ownedCtx(), first, ResponseInput{Action: askuser.ActionAccept, Content: optionValue(t, h.pause, first, gateway.ScopeOnce)}); err != nil {
 		t.Fatalf("accept G1: %v", err)
 	}
-	records, _ := c.Open(ownedCtx(), parkOwner, h.convID)
+	records, err := c.Open(ownedCtx(), parkOwner, h.convID)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := h.r.closeParkedTurn(ownedCtx(), h.convID, records, toolapprovals.StatusDeclined); err == nil {
 		t.Fatal("closeParkedTurn accepted declined, which an accepted record cannot reach")
 	}
@@ -524,5 +527,41 @@ func TestCommitPauseRefusesRecordsWithoutPauses(t *testing.T) {
 	}
 	if pause.inserts != 0 || len(conv.turns[convID]) != 0 {
 		t.Fatalf("pause inserts = %d, turns = %d, want nothing written", pause.inserts, len(conv.turns[convID]))
+	}
+}
+
+// T3-I1: W, held behind the parked G in a write batch, was answered with its synthetic "not run"
+// result in the park round. It has no record and no pause, so no way G ends answers it again.
+func TestHeldCallIsAnsweredOnceWhateverEndsItsParkedCall(t *testing.T) {
+	for name, end := range map[string]func(t *testing.T, h *parkHarness, token string){
+		"decline": func(t *testing.T, h *parkHarness, token string) {
+			if _, err := h.r.SubmitAnswer(ownedCtx(), token, ResponseInput{Action: askuser.ActionDecline}); err != nil {
+				t.Fatalf("decline: %v", err)
+			}
+		},
+		"expiry": func(t *testing.T, h *parkHarness, _ string) {
+			if n, err := h.r.ExpirePendingApprovals(ownedCtx(), time.Now(), 10); err != nil || n != 1 {
+				t.Fatalf("expiry = %d, %v; want G expired", n, err)
+			}
+		},
+		"cancel": func(t *testing.T, h *parkHarness, token string) {
+			if _, err := h.r.SubmitAnswer(ownedCtx(), token, ResponseInput{Action: askuser.ActionCancel}); err != nil {
+				t.Fatalf("cancel: %v", err)
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h, c := newApprovalHarness(t,
+				agenttest.MakeToolCall("G", "skill_manage", gatedDeleteArgs),
+				agenttest.MakeToolCall("W", "notes_write", `{"note":"x"}`),
+			)
+			end(t, h, c.tokenOf(t, "G"))
+			if got := toolTurnsFor(h, "W"); len(got) != 1 || !strings.HasPrefix(got[0].Content, "Not run:") {
+				t.Fatalf("tool turns for W = %+v, want only its synthetic result", got)
+			}
+			if got := toolTurnsFor(h, "G"); len(got) != 1 {
+				t.Fatalf("tool turns for G = %+v, want one answer", got)
+			}
+		})
 	}
 }

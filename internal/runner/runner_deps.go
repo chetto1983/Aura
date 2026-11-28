@@ -77,8 +77,8 @@ type Deps struct {
 	// pool-less splitResumeCommitter (unit tests, cache_audit) with no code change.
 	ResumeCommitter ResumeCommitter
 	// ToolApprovals is the record store of the calls a park round parked. A Runner given it
-	// needs a ResumeCommitter that holds the same store (HasToolApprovals): New refuses the
-	// pair otherwise, since such a committer refuses every record.
+	// needs a ResumeCommitter that holds the same store (HasToolApprovals), and such a
+	// committer needs it: New refuses either half alone.
 	ToolApprovals ToolApprovalStore
 	MessageDrafts *messagedrafts.Store
 	// MessageTasks settles the message task a scheduled draft's review answers. Nil leaves
@@ -307,6 +307,11 @@ func New(d Deps) *Runner {
 	}
 	if d.ToolApprovals != nil && !r.resumeCommitter.HasToolApprovals() {
 		panic("runner: Deps.ToolApprovals needs a ResumeCommitter wired with SetToolApprovals")
+	}
+	// A committer that writes records needs a Runner that reads them: a cancel without them
+	// closes no parked turn, and the bulk resolve after it fails on migration 0160's trigger.
+	if d.ToolApprovals == nil && r.resumeCommitter.HasToolApprovals() {
+		panic("runner: a ResumeCommitter wired with SetToolApprovals needs Deps.ToolApprovals")
 	}
 	// One process-lifetime breaker shared by every per-turn agent (B-05). A provider
 	// outage trips it once and short-circuits subsequent turns until cooldown — the

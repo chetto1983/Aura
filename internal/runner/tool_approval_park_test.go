@@ -400,11 +400,14 @@ func TestNewRefusesToolApprovalsWithoutTheCommitterStore(t *testing.T) {
 	wired.SetToolApprovals(store)
 	for name, tc := range map[string]struct {
 		committer ResumeCommitter
+		runner    ToolApprovalStore
 		refused   bool
 	}{
-		"default split committer":          {nil, true},
-		"pool committer without the store": {NewPoolResumeCommitter(nil, nil, nil), true},
-		"pool committer with the store":    {wired, false},
+		"default split committer":                     {nil, store, true},
+		"pool committer without the store":            {NewPoolResumeCommitter(nil, nil, nil), store, true},
+		"pool committer with the store":               {wired, store, false},
+		"committer with the store, runner without it": {wired, nil, true},
+		"neither holds the store":                     {NewPoolResumeCommitter(nil, nil, nil), nil, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			defer func() {
@@ -412,7 +415,7 @@ func TestNewRefusesToolApprovalsWithoutTheCommitterStore(t *testing.T) {
 					t.Fatalf("New refused = %v, want %v", refused, tc.refused)
 				}
 			}()
-			New(Deps{Conv: newFakeConvStore(), Pause: newFakePauseStore(), ResumeCommitter: tc.committer, ToolApprovals: store})
+			New(Deps{Conv: newFakeConvStore(), Pause: newFakePauseStore(), ResumeCommitter: tc.committer, ToolApprovals: tc.runner})
 		})
 	}
 }

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/chetto1983/aura/internal/agent/agenttest"
+	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/approvaltext"
 	"github.com/chetto1983/aura/internal/askuser"
 	"github.com/chetto1983/aura/internal/gateway"
@@ -69,26 +70,6 @@ func toolAnswers(t *testing.T, pool *pgxpool.Pool, convID, callID string) []stri
 	return answers
 }
 
-// scopeValue is the stored value of the pause's option for scope.
-func scopeValue(t *testing.T, r *Runner, token string, scope gateway.ApprovalScope) string {
-	t.Helper()
-	pending, err := r.pause.GetByToken(ownerCtx(), token)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var options []gateway.ScopeOption
-	if err := json.Unmarshal(pending.Options, &options); err != nil {
-		t.Fatalf("stored options %s: %v", pending.Options, err)
-	}
-	for _, o := range options {
-		if strings.HasPrefix(o.Value, "gateway_scope:"+string(scope)+":") {
-			return o.Value
-		}
-	}
-	t.Fatalf("no %s option in %s", scope, pending.Options)
-	return ""
-}
-
 // Two surfaces accept the same card at once. Under the thread lock the loser is told the thread
 // is busy; with each holding its own lock both reach the transaction, and the record's one-shot
 // decision lets one through.
@@ -98,7 +79,7 @@ func TestAcceptClaimsOnceAcrossSurfaces(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			r, convID, tokens := parkedForResolve(t, pool, agenttest.MakeToolCall("G", "skill_manage", gatedDeleteArgs))
 			token := tokens["G"]
-			accept := ResponseInput{Action: askuser.ActionAccept, Content: scopeValue(t, r, token, gateway.ScopeOnce)}
+			accept := ResponseInput{Action: askuser.ActionAccept, Content: optionValue(t, r.pause, token, gateway.ScopeOnce)}
 			ctx := ownerCtx()
 			if held {
 				ctx = WithThreadLockHeld(ctx)
@@ -181,7 +162,7 @@ func TestAcceptACancelBSettlesBoth(t *testing.T) {
 		agenttest.MakeToolCall("A", "skill_manage", gatedDeleteArgs),
 		agenttest.MakeToolCall("B", "skill_manage", `{"action":"delete","name":"other-skill"}`),
 	)
-	if _, err := r.SubmitAnswer(ownerCtx(), tokens["A"], ResponseInput{Action: askuser.ActionAccept, Content: scopeValue(t, r, tokens["A"], gateway.ScopeOnce)}); err != nil {
+	if _, err := r.SubmitAnswer(ownerCtx(), tokens["A"], ResponseInput{Action: askuser.ActionAccept, Content: optionValue(t, r.pause, tokens["A"], gateway.ScopeOnce)}); err != nil {
 		t.Fatalf("accept A: %v", err)
 	}
 	directive, err := r.SubmitAnswer(ownerCtx(), tokens["B"], ResponseInput{Action: askuser.ActionCancel})
@@ -219,7 +200,7 @@ func TestSessionScopeRecordsAGrantBeforeExecution(t *testing.T) {
 	if !review().Needed {
 		t.Fatal("the gated call needed nobody before the accept: the test proves nothing")
 	}
-	if _, err := r.SubmitAnswer(ownerCtx(), tokens["G"], ResponseInput{Action: askuser.ActionAccept, Content: scopeValue(t, r, tokens["G"], gateway.ScopeSession)}); err != nil {
+	if _, err := r.SubmitAnswer(ownerCtx(), tokens["G"], ResponseInput{Action: askuser.ActionAccept, Content: optionValue(t, r.pause, tokens["G"], gateway.ScopeSession)}); err != nil {
 		t.Fatalf("accept: %v", err)
 	}
 	if got := readRecord(t, pool, tokens["G"]); got.status != "accepted" || got.scope != "session" {
@@ -302,5 +283,88 @@ func TestDeclineAndExpiryAnswerTheParkedCallOnTheRealStores(t *testing.T) {
 	expiredText := "The approval for " + what + " expired before the operator decided; it was not run. Do not retry it unless the operator asks."
 	if answers := toolAnswers(t, pool, convID, "E"); len(answers) != 1 || answers[0] != expiredText {
 		t.Fatalf("tool turns for E = %q, want exactly the expired text", answers)
+	}
+}
+
+// M7: a retried resolve of an answered card, through the real committer. Its record is no longer
+// pending, so DecideTx answers ErrUnavailable and the claim that follows reports the pause
+// already resolved, not a decision refused.
+func TestARetriedResolveOfAnAnsweredCardIsNotFound(t *testing.T) {
+	pool := migratedRunnerPool(t)
+	r, convID, tokens := parkedForResolve(t, pool, agenttest.MakeToolCall("G", "skill_manage", gatedDeleteArgs))
+	pending, err := r.pause.GetByToken(ownerCtx(), tokens["G"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	claim, err := r.operatorResumeClaim(ownerCtx(), tokens["G"], pending, ResponseInput{Action: askuser.ActionDecline})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.resumeCommitter.CommitResume(ownerCtx(), claim); err != nil {
+		t.Fatalf("first resolve: %v", err)
+	}
+	err = r.resumeCommitter.CommitResume(ownerCtx(), claim)
+	if !errors.Is(err, askuser.ErrPauseNotFound) || errors.Is(err, ErrResumeDecisionNotAllowed) {
+		t.Fatalf("second resolve = %v, want ErrPauseNotFound", err)
+	}
+	if answers := toolAnswers(t, pool, convID, "G"); len(answers) != 1 {
+		t.Fatalf("tool turns for G = %q, want the first resolve's answer only", answers)
+	}
+}
+
+// parkingOpen is the runner's record store with a park round landing right after its first
+// Open: a cancel then reads the records before a record that its bulk resolve meets exists.
+type parkingOpen struct {
+	ToolApprovalStore
+	park func()
+}
+
+func (s *parkingOpen) Open(ctx context.Context, ownerID, conversationID string) ([]toolapprovals.Record, error) {
+	records, err := s.ToolApprovalStore.Open(ctx, ownerID, conversationID)
+	if park := s.park; park != nil {
+		s.park = nil
+		park()
+	}
+	return records, err
+}
+
+// I2: a park round commits G's pause and record between the cancel's close and its bulk resolve.
+// The trigger refuses the resolve, so the cancel appends nothing and fails; retried, it closes G
+// with exactly one answer.
+func TestCancelRacingAParkRoundAnswersTheParkedCallOnce(t *testing.T) {
+	pool := migratedRunnerPool(t)
+	r, _, convID := newParkIntegrationRunner(t, pool, nil)
+	store := &parkingOpen{ToolApprovalStore: toolapprovals.NewStore(pool)}
+	r.toolApprovals = store
+	question := newConvID(t)
+	if err := r.pause.Insert(ownerCtx(), askuser.InsertParams{
+		Token: question, ConversationID: convID, Kind: "approval", Question: "Go ahead?", ToolCallID: "Q",
+		ResumeContext: json.RawMessage(`{"allowed_decisions":["accept","decline","cancel"]}`),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	store.park = func() {
+		if err := r.persistEvent(ownerCtx(), &turnTracker{convID: convID}, parkedRoundEvent(tools.CallFingerprint(json.RawMessage(gatedDeleteArgs)))); err != nil {
+			t.Errorf("park round: %v", err)
+		}
+	}
+
+	if _, err := r.SubmitAnswer(ownerCtx(), question, ResponseInput{Action: askuser.ActionCancel}); err == nil {
+		t.Fatal("the cancel's bulk resolve passed over a pending record")
+	}
+	if n := countPersistedToolTurns(t, pool, convID); n != 0 {
+		t.Fatalf("tool turns after the refused cancel = %d, want none", n)
+	}
+	if _, err := r.SubmitAnswer(ownerCtx(), question, ResponseInput{Action: askuser.ActionCancel}); err != nil {
+		t.Fatalf("retried cancel: %v", err)
+	}
+	if answers := toolAnswers(t, pool, convID, "G"); len(answers) != 1 || !strings.HasPrefix(answers[0], "The request was cancelled before skill_manage") {
+		t.Fatalf("tool turns for G = %q, want exactly the cancelled text", answers)
+	}
+	if answers := toolAnswers(t, pool, convID, "Q"); len(answers) != 1 {
+		t.Fatalf("tool turns for Q = %q, want one cancelled answer", answers)
+	}
+	if n := countRows(t, pool, `SELECT count(*) FROM aura.tool_approvals WHERE conversation_id=$1 AND status='cancelled'`, convID); n != 1 {
+		t.Fatalf("cancelled records = %d, want G's", n)
 	}
 }

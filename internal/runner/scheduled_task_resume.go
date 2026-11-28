@@ -40,10 +40,13 @@ type scheduledTaskDecision struct {
 	pending askuser.Pending
 }
 
-func (r *Runner) operatorResumeClaim(token string, pending askuser.Pending, resp ResponseInput) (ResumeClaim, error) {
+func (r *Runner) operatorResumeClaim(ctx context.Context, token string, pending askuser.Pending, resp ResponseInput) (ResumeClaim, error) {
 	claim := r.resumeClaim(token, pending, resp)
 	if rc := scheduledApprovalContext(pending); rc != nil {
 		claim.scheduledTask = &scheduledTaskDecision{taskID: rc.TaskID, pending: pending}
+	}
+	if err := r.answerFromRecord(ctx, &claim, pending, resp); err != nil {
+		return ResumeClaim{}, err
 	}
 	return claim, askuser.ValidateResumeAnswer(claim.Answer)
 }

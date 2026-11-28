@@ -121,7 +121,7 @@ func (r *Runner) SubmitAnswer(ctx context.Context, token string, resp ResponseIn
 	// NULL so the user can retry. The WHERE resumed_at IS NULL conditional update IS the
 	// idempotency key (D-06), so the old claimed-without-answer residual is now
 	// structurally impossible — no more split MarkResumed → injectAnswer.
-	claim, err := r.operatorResumeClaim(token, pending, resp)
+	claim, err := r.operatorResumeClaim(ctx, token, pending, resp)
 	if err != nil {
 		return ResolveDirective{}, fmt.Errorf("submit answer: %w", err)
 	}
@@ -177,7 +177,7 @@ func (r *Runner) SubmitAnswers(ctx context.Context, answers map[string]ResponseI
 	// orphan RoleTool turns; the loser gets ErrPauseNotFound (D-04/D-06).
 	claims := make([]ResumeClaim, 0, len(answers))
 	for token, resp := range answers {
-		claim, err := r.operatorResumeClaim(token, pendings[token], resp)
+		claim, err := r.operatorResumeClaim(ctx, token, pendings[token], resp)
 		if err != nil {
 			return 0, fmt.Errorf("submit answers: %w", err)
 		}
@@ -242,21 +242,23 @@ func (r *Runner) answerTurn(pending askuser.Pending, resp ResponseInput) convers
 	if sc := scheduledApprovalAnswer(pending, resp); sc != "" {
 		content = sc
 	}
-	if ta := toolApprovalAnswer(pending, resp); ta != "" {
-		content = ta
+	return conversations.AppendTurnParams{
+		ConversationID: pending.ConversationID,
+		Role:           llm.RoleTool,
+		ToolCallID:     pending.ToolCallID,
+		Content:        withVisibleReply(pending, resp, content),
 	}
-	// Empty accepts must stay invalid rather than become valid through this instruction.
+}
+
+// withVisibleReply appends the visible-reply instruction to an interactive accept or decline.
+// Empty accepts must stay invalid rather than become valid through this instruction.
+func withVisibleReply(pending askuser.Pending, resp ResponseInput, content string) string {
 	if (resp.Action == askuser.ActionAccept || resp.Action == askuser.ActionDecline) &&
 		pending.OwningWorkerID == "" && strings.TrimSpace(content) != "" {
 		content += "\n\nAlways respond to the user with a visible assistant message explaining the outcome or next step. " +
 			"Do not end silently after tool calls. Do not claim success unless the requested action actually succeeded."
 	}
-	return conversations.AppendTurnParams{
-		ConversationID: pending.ConversationID,
-		Role:           llm.RoleTool,
-		ToolCallID:     pending.ToolCallID,
-		Content:        content,
-	}
+	return content
 }
 
 // scheduledApprovalAnswer returns the RoleTool content that tells a resumed model the
@@ -296,9 +298,8 @@ func scheduledApprovalAnswer(pending askuser.Pending, resp ResponseInput) string
 }
 
 // injectAnswer appends the RoleTool answer turn directly (NOT through the committer). It
-// serves only the cancel path (injectCancelledAnswers): each still-open ask_user
-// tool_call is answered so the rehydrated history stays wire-valid before
-// AutoResolveForConversation resolves the paused_states rows.
+// serves only the cancel path (cancelPauses): each ask_user tool_call the cancel resolved
+// is answered so the rehydrated history stays wire-valid.
 func (r *Runner) injectAnswer(ctx context.Context, pending askuser.Pending, resp ResponseInput) error {
 	if err := r.Conv.AppendTurn(ctx, r.answerTurn(pending, resp)); err != nil {
 		return fmt.Errorf("inject resume answer: %w", err)
@@ -306,20 +307,15 @@ func (r *Runner) injectAnswer(ctx context.Context, pending askuser.Pending, resp
 	return nil
 }
 
-// cancelConversation aborts the whole turn (D-A3-01): it injects a terminating
-// RoleTool answer keyed to EACH still-open ask_user tool_call (CR-01 — persistPause
+// cancelConversation aborts the whole turn (D-A3-01) through cancelPauses: the parked
+// turn's records close with their own answers, every other pause is auto-resolved, and each
+// ask_user tool_call it resolved gets a terminating RoleTool answer (CR-01 — persistPause
 // already wrote the assistant ask_user call(s), so each must be answered to keep the
-// rehydrated history wire-valid) and then auto-resolves every paused_states row. The
-// caller treats a cancel as a turn termination — it does NOT drive a fresh
-// Turn(convID, nil) afterward. Returns the remaining count (0 after auto-resolve).
+// rehydrated history wire-valid). The caller treats a cancel as a turn termination — it does
+// NOT drive a fresh Turn(convID, nil) afterward. Returns the remaining count (0 after
+// auto-resolve).
 func (r *Runner) cancelConversation(ctx context.Context, conversationID string) (ResolveDirective, error) {
-	if err := r.cancelParkedTurn(ctx, identityctx.IdentityID(ctx), conversationID); err != nil {
-		return ResolveDirective{}, fmt.Errorf("submit answer (cancel): %w", err)
-	}
-	if err := r.injectCancelledAnswers(ctx, conversationID); err != nil {
-		return ResolveDirective{}, fmt.Errorf("submit answer (cancel): %w", err)
-	}
-	if err := r.pause.AutoResolveForConversation(ctx, conversationID); err != nil {
+	if err := r.cancelPauses(ctx, conversationID); err != nil {
 		return ResolveDirective{}, fmt.Errorf("submit answer (cancel): %w", err)
 	}
 	remaining, err := r.remainingPending(ctx, conversationID)
@@ -329,9 +325,21 @@ func (r *Runner) cancelConversation(ctx context.Context, conversationID string) 
 	return ResolveDirective{Outcome: OutcomeTerminated, Remaining: remaining}, nil
 }
 
-func (r *Runner) injectCancelledAnswers(ctx context.Context, conversationID string) error {
+// cancelPauses ends every open pause of the conversation, in this order: the parked turn's
+// records (D4.6), the list of the other pending pauses, their bulk resolve, then their answers.
+// The answers come last so a resolve that migration 0160's trigger refuses, because a park
+// round committed a record after the close, appends nothing and the cancel can be retried.
+// An append that fails after the resolve leaves a resolved pause without its answer, which
+// the history loader answers with its crash stand-in.
+func (r *Runner) cancelPauses(ctx context.Context, conversationID string) error {
+	if err := r.cancelParkedTurn(ctx, identityctx.IdentityID(ctx), conversationID); err != nil {
+		return err
+	}
 	pendings, err := r.pause.ListPending(ctx, conversationID)
 	if err != nil {
+		return err
+	}
+	if err := r.pause.AutoResolveForConversation(ctx, conversationID); err != nil {
 		return err
 	}
 	for _, p := range pendings {
@@ -383,18 +391,13 @@ func (r *Runner) resumeClaim(token string, pending askuser.Pending, resp Respons
 		toolApproval: toolApprovalDecisionFor(pending, resp)}
 }
 
-// Stop terminates the conversation lifecycle (D-A1-06 / Req#11): it auto-resolves
-// every orphan pending (zero unresolved rows after), drains every accepted
-// memory capture through the current watermark, and joins the auto-title and teacher WaitGroup
-// with bounded waits so a hung worker cannot wedge shutdown (goleak-clean, D-A5-01).
+// Stop terminates the conversation lifecycle (D-A1-06 / Req#11): it closes the parked turn
+// and auto-resolves every orphan pending (cancelPauses; zero unresolved rows after), drains
+// every accepted memory capture through the current watermark, and joins the auto-title and
+// teacher WaitGroup with bounded waits so a hung worker cannot wedge shutdown (goleak-clean,
+// D-A5-01).
 func (r *Runner) Stop(ctx context.Context, convID string) error {
-	resolveErr := r.cancelParkedTurn(ctx, identityctx.IdentityID(ctx), convID)
-	if resolveErr == nil {
-		resolveErr = r.injectCancelledAnswers(ctx, convID)
-	}
-	if resolveErr == nil {
-		resolveErr = r.pause.AutoResolveForConversation(ctx, convID)
-	}
+	resolveErr := r.cancelPauses(ctx, convID)
 	r.evictSessionToolState(convID)
 	var captureErr error
 	if r.memoryCaptures != nil {
