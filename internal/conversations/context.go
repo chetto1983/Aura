@@ -199,10 +199,10 @@ func applyContextLadder(
 					"trigger_tokens", trigger,
 					"tokens_before", totalAfterL1,
 					"tokens_after", totalTokens(enc, compacted)+tailTokens)
-				return injectTransientContext(repairManagedToolMessagePairs(toMessages(compacted)), tail), nil
+				return injectTransientContext(toMessages(repairManagedTurns(compacted, cfg.OpenToolCalls)), tail), nil
 			}
 		}
-		return injectTransientContext(repairManagedToolMessagePairs(toMessages(l1)), tail), nil
+		return injectTransientContext(toMessages(repairManagedTurns(l1, cfg.OpenToolCalls)), tail), nil
 	}
 
 	// L2.4: LLM compaction. Summarize the historical rounds into one synthetic turn,
@@ -217,7 +217,7 @@ func applyContextLadder(
 			"conversation_id", redact.Line(conversationID),
 			"tokens_before", totalAfterL1,
 			"tokens_after", totalTokens(enc, compacted)+tailTokens)
-		return injectTransientContext(repairManagedToolMessagePairs(toMessages(compacted)), tail), nil
+		return injectTransientContext(toMessages(repairManagedTurns(compacted, cfg.OpenToolCalls)), tail), nil
 	}
 
 	// L2.5: drop oldest user/assistant PAIRs (preserve system L0 + keep an even
@@ -229,7 +229,7 @@ func applyContextLadder(
 		tailTokens = 0
 		ordinaryCap = hardCap
 		if tokensAfterL1 <= ordinaryCap {
-			return repairManagedToolMessagePairs(toMessages(l1)), nil
+			return toMessages(repairManagedTurns(l1, cfg.OpenToolCalls)), nil
 		}
 		reduced, pairsDropped = dropOldestPairs(enc, l1, ordinaryCap)
 		tokensAfter = totalTokens(enc, reduced)
@@ -250,7 +250,7 @@ func applyContextLadder(
 	// memory graph, so a drop that stays under the watermark leaves a pointer instead of
 	// a silence. See context_offload.go for why the claim is bounded.
 	reduced = withOffloadPointer(conversationID, l1, reduced, cfg.ProjectedThroughSeq)
-	return injectTransientContext(repairManagedToolMessagePairs(toMessages(reduced)), tail), nil
+	return injectTransientContext(toMessages(repairManagedTurns(reduced, cfg.OpenToolCalls)), tail), nil
 }
 
 // prepareTurns is everything both the ladder and an operator-requested compaction do to a
@@ -509,26 +509,29 @@ func totalTokens(enc *tiktoken.Tiktoken, turns []Turn) int {
 	return total
 }
 
-// toMessages projects the (post-ladder) turns onto loop messages. A malformed
-// tool_calls jsonb would have failed earlier in LoadHistory; here it is best-effort
-// (a decode error drops the tool_calls rather than failing the whole load).
+// toMessages projects the (post-ladder) turns onto loop messages.
 func toMessages(turns []Turn) []llm.Message {
 	out := make([]llm.Message, 0, len(turns))
 	for _, t := range turns {
-		// The synthetic always-block and compaction-summary turns carry an internal
-		// marker in ToolCallID for bookkeeping (isAlwaysBlock / isCompaction); strip it
-		// so the wire message is a clean user-role message (a user message must not
-		// carry a tool_call_id).
-		if isAlwaysBlock(t) || isCompaction(t) {
-			out = append(out, llm.Message{Role: llm.RoleUser, Content: modelContent(t)})
-			continue
-		}
-		msg, err := turnToMessage(t)
-		if err != nil {
-			msg = llm.Message{Role: t.Role, ToolCallID: t.ToolCallID}
-		}
-		msg.Content = modelContent(t)
-		out = append(out, msg)
+		out = append(out, turnMessage(t))
 	}
 	return out
+}
+
+// turnMessage is one turn as the model reads it. A malformed tool_calls jsonb would have
+// failed earlier in LoadHistory; here it is best-effort (a decode error drops the tool_calls
+// rather than failing the whole load).
+func turnMessage(t Turn) llm.Message {
+	// The synthetic always-block and compaction-summary turns carry an internal marker in
+	// ToolCallID for bookkeeping (isAlwaysBlock / isCompaction); strip it so the wire message
+	// is a clean user-role message (a user message must not carry a tool_call_id).
+	if isAlwaysBlock(t) || isCompaction(t) {
+		return llm.Message{Role: llm.RoleUser, Content: modelContent(t)}
+	}
+	msg, err := turnToMessage(t)
+	if err != nil {
+		msg = llm.Message{Role: t.Role, ToolCallID: t.ToolCallID}
+	}
+	msg.Content = modelContent(t)
+	return msg
 }

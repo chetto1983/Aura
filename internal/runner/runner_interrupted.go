@@ -63,6 +63,11 @@ func (r *Runner) recordInterruptedRound(ctx context.Context, tr *turnTracker, ro
 	if roundErr == nil && ctx.Err() == nil {
 		return nil
 	}
+	// A prelude stopped after its Starts leaves its records running; the next turn's recovery
+	// answers them right after the parked turn, where this turn would sit between them (D24).
+	if _, open, err := r.openParkedTurn(context.WithoutCancel(ctx), tr.convID); err != nil || open {
+		return err
+	}
 	cause := roundErr
 	if cause == nil {
 		cause = ctx.Err()

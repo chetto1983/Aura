@@ -22,6 +22,12 @@ func expiredText(tool, what string) string {
 	return "The approval for " + parkedCall(tool, what) + " expired before the operator decided; it was not run. Do not retry it unless the operator asks."
 }
 
+// unknownText answers an accepted call that started and left no result: a crash or a cancel
+// between its Start and its result (D4.1).
+func unknownText(tool, what string) string {
+	return "The approved call " + parkedCall(tool, what) + " was interrupted; its outcome is unknown. Check its effect before retrying it."
+}
+
 // settledText is the answer closeParkedTurn gives a record that ends in to; cancelled and not_run
 // are the only states both a pending and an accepted record can reach.
 func settledText(to toolapprovals.Status, tool, what string) (string, error) {

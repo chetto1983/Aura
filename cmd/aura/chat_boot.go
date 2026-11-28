@@ -495,6 +495,7 @@ func assembleChatEnv(
 		// a pause claim + its answer turn (and pause exposure) in ONE db.WithTx.
 		ResumeCommitter: resumeCommitter,
 		ToolApprovals:   toolApprovals,
+		Paths:           convStore,
 		MessageDrafts:   messagedrafts.NewStore(pool).WithSenders(newPIMSenders(cfg, reg)),
 		MessageTasks:    cron.New(pool),
 		Client:          client,
@@ -543,6 +544,7 @@ func assembleChatEnv(
 		// is boxed into the agent.SteerInbox interface Deps.Steer now carries (Phase 51
 		// plan 02) — avoids the classic Go nil-interface trap (D-06).
 		Steer:           runner.SteerInboxOrNil(steerInbox),
+		SteerHold:       runner.SteerHolderOrNil(steerInbox),
 		BackgroundCalls: toolHandles.BackgroundCalls,
 	}
 	wireChatReasoningMemory(&deps, reasoningMemory)

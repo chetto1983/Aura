@@ -129,6 +129,9 @@ func (r *Runner) SubmitAnswer(ctx context.Context, token string, resp ResponseIn
 		return ResolveDirective{}, fmt.Errorf("submit answer: %w", err)
 	}
 	r.recordToolApprovalGrants(ctx, claim)
+	if err := r.releaseAfterClaims(ctx, pending.ConversationID, claim); err != nil {
+		return ResolveDirective{}, fmt.Errorf("submit answer: %w", err)
+	}
 	if err := r.applyResumeHook(ctx, pending, resp); err != nil {
 		return ResolveDirective{}, fmt.Errorf("submit answer: %w", err)
 	}
@@ -187,6 +190,9 @@ func (r *Runner) SubmitAnswers(ctx context.Context, answers map[string]ResponseI
 		return 0, fmt.Errorf("submit answers: %w", err)
 	}
 	r.recordToolApprovalGrants(ctx, claims...)
+	if err := r.releaseAfterClaims(ctx, convID, claims...); err != nil {
+		return 0, fmt.Errorf("submit answers: %w", err)
+	}
 	for token, resp := range answers {
 		if err := r.applyResumeHook(ctx, pendings[token], resp); err != nil {
 			return 0, fmt.Errorf("submit answers: %w", err)

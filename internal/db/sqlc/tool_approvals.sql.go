@@ -348,6 +348,28 @@ func (q *Queries) ListToolApprovalsOfTurn(ctx context.Context, arg ListToolAppro
 	return items, nil
 }
 
+const setToolApprovalScope = `-- name: SetToolApprovalScope :execrows
+UPDATE aura.tool_approvals
+SET approval_scope = $1::text
+WHERE id = $2
+  AND status = 'accepted'
+`
+
+type SetToolApprovalScopeParams struct {
+	ApprovalScope string      `json:"approval_scope"`
+	ID            pgtype.UUID `json:"id"`
+}
+
+// The scope that took effect for an accepted call: a session or always grant can record less
+// than the operator chose (gateway.RecordGrant), and the call's reservation reports this one.
+func (q *Queries) SetToolApprovalScope(ctx context.Context, arg SetToolApprovalScopeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setToolApprovalScope, arg.ApprovalScope, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const transitionToolApproval = `-- name: TransitionToolApproval :execrows
 UPDATE aura.tool_approvals
 SET status = $1::text,

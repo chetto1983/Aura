@@ -21,6 +21,10 @@ import (
 // mirroring approval_expiry.go's errors.Is(err, askuser.ErrPauseNotFound) { continue }.
 var errRowAlreadyExpired = errors.New("steer: row already expired")
 
+// errRowHeld signals that expireOne held the row behind an open parked turn instead of
+// expiring it: not an error the sweep reports, and not an expiry it counts.
+var errRowHeld = errors.New("steer: row held behind an open parked turn")
+
 // Sweeper expires due aura.steer_queue rows (D-07/D-08): one sweep, two TTL knobs
 // already baked into each row's own expires_at at Push time (steer.PostgresStore.Push),
 // one readable conversation trace per expired row, written in the SAME transaction that
@@ -72,7 +76,7 @@ func (s *Sweeper) ExpireDue(ctx context.Context, now time.Time, limit int) (int,
 	var errs []error
 	for _, row := range due {
 		if err := s.expireOne(ctx, row); err != nil {
-			if errors.Is(err, errRowAlreadyExpired) {
+			if errors.Is(err, errRowAlreadyExpired) || errors.Is(err, errRowHeld) {
 				continue
 			}
 			errs = append(errs, fmt.Errorf("expire steer row %s: %w", row.ID.String(), err))
@@ -93,7 +97,15 @@ func (s *Sweeper) expireOne(ctx context.Context, row sqlc.AuraSteerQueue) error 
 		return fmt.Errorf("row carries no identity_id")
 	}
 	reason := expiryReasonFor(row.Kind)
-	return db.WithIdentityTx(ctx, s.pool, identityID, func(q *sqlc.Queries) error {
+	held := false
+	err := db.WithIdentityTx(ctx, s.pool, identityID, func(q *sqlc.Queries) error {
+		// A result pushed with no wake reaches no held site, so the sweep is the catch-all: behind
+		// an open parked turn it holds the row instead of expiring it, and writes no trace that
+		// would land after the parked turn (D24).
+		var err error
+		if held, err = holdBehindParkedTurn(ctx, q, row); err != nil || held {
+			return err
+		}
 		return markAndTrace(
 			func() (int64, error) {
 				return q.MarkSteerRowExpired(ctx, sqlc.MarkSteerRowExpiredParams{
@@ -121,6 +133,30 @@ func (s *Sweeper) expireOne(ctx context.Context, row sqlc.AuraSteerQueue) error 
 			},
 		)
 	})
+	if err == nil && held {
+		return errRowHeld
+	}
+	return err
+}
+
+// holdBehindParkedTurn holds row when its conversation has an open parked call. A worker's
+// row is never held, as PostgresStore.Hold never holds one.
+func holdBehindParkedTurn(ctx context.Context, q *sqlc.Queries, row sqlc.AuraSteerQueue) (bool, error) {
+	if row.TargetWorkerID.Valid {
+		return false, nil
+	}
+	conv, err := uuid.Parse(row.ConversationID)
+	if err != nil {
+		return false, fmt.Errorf("row conversation id %q: %w", row.ConversationID, err)
+	}
+	open, err := q.ConversationHasOpenToolApproval(ctx, pgtype.UUID{Bytes: conv, Valid: true})
+	if err != nil || !open {
+		return false, err
+	}
+	if _, err := q.HoldSteerRows(ctx, row.ConversationID); err != nil {
+		return false, fmt.Errorf("hold behind the parked turn: %w", err)
+	}
+	return true, nil
 }
 
 // markAndTrace is D-08's own load-bearing sequencing, pulled out of expireOne's

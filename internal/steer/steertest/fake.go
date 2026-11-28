@@ -14,6 +14,7 @@
 package steertest
 
 import (
+	"context"
 	"strings"
 	"sync"
 
@@ -88,3 +89,10 @@ func (f *Fake) Close() {
 	f.closed = true
 	f.mu.Unlock()
 }
+
+// Hold and Release are no-ops: the fake's rows never expire, so there is no clock to stop
+// behind an open parked turn or to restart after it.
+func (f *Fake) Hold(context.Context, string) error { return nil }
+
+// Release is Hold's no-op counterpart.
+func (f *Fake) Release(context.Context, string) error { return nil }

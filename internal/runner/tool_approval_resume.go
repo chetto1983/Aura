@@ -3,6 +3,7 @@ package runner
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"slices"
 
 	"github.com/chetto1983/aura/internal/approvaltext"
@@ -95,7 +96,10 @@ func isParkRoundPause(p askuser.Pending) bool {
 
 // recordToolApprovalGrants records the session or always grant of each accepted parked call,
 // after the resolve commit and before the continuation runs the call (D13). A grant answers only
-// the gateway's need; RecordGrant records nothing for a record without a grant subject.
+// the gateway's need; RecordGrant records nothing for a record without a grant subject. The record
+// then keeps the scope that took effect, which the call's reservation reports: an "always" that
+// degraded to session, or a scope no grant backs, is never reported as chosen (T5-Q3). A failed
+// write leaves the chosen scope, and is logged.
 func (r *Runner) recordToolApprovalGrants(ctx context.Context, claims ...ResumeClaim) {
 	identity := identityctx.IdentityID(ctx)
 	for _, c := range claims {
@@ -103,11 +107,27 @@ func (r *Runner) recordToolApprovalGrants(ctx context.Context, claims ...ResumeC
 			continue
 		}
 		rec := c.toolApproval.decided
-		r.gateway.RecordGrant(ctx, gateway.GrantRequest{
+		effective := r.gateway.RecordGrant(ctx, gateway.GrantRequest{
 			ConversationID: rec.ConversationID, IdentityID: identity, OperatorID: identity,
 			Tool: rec.GrantTool, Action: rec.GrantAction, Scope: gateway.ApprovalScope(rec.Scope),
 		})
+		if string(effective) == rec.Scope || r.toolApprovals == nil {
+			continue
+		}
+		if err := r.toolApprovals.SetScope(ctx, identity, rec.ID, string(effective)); err != nil {
+			slog.Warn("runner: the accepted call's record keeps the scope the operator chose",
+				"tool_call_id", rec.ToolCallID, "effective", effective, "err", err)
+		}
 	}
+}
+
+// releaseAfterClaims gives the held steers back once the claims closed the conversation's last
+// open record: a decline or an expiry of the turn's last card.
+func (r *Runner) releaseAfterClaims(ctx context.Context, convID string, claims ...ResumeClaim) error {
+	if !slices.ContainsFunc(claims, func(c ResumeClaim) bool { return c.toolApproval != nil }) {
+		return nil
+	}
+	return r.releaseIfClosed(ctx, convID)
 }
 
 // cancelParkedTurn closes the conversation's open records as cancelled before a cancel, a Stop
@@ -122,5 +142,8 @@ func (r *Runner) cancelParkedTurn(ctx context.Context, owner, convID string) err
 	if err != nil {
 		return fmt.Errorf("read the parked turn's records: %w", err)
 	}
-	return r.closeParkedTurn(ctx, convID, records, toolapprovals.StatusCancelled)
+	if err := r.closeParkedTurn(ctx, convID, records, toolapprovals.StatusCancelled); err != nil {
+		return err
+	}
+	return r.releaseIfClosed(ctx, convID)
 }

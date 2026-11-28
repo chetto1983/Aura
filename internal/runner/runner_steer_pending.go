@@ -24,6 +24,10 @@ func (r *Runner) PreparePendingSteer(ctx context.Context, convID string) (iter.S
 	if r.steer == nil {
 		return nil, false, nil
 	}
+	// The saved batch waits for the ready continuation of an open parked turn, untouched.
+	if _, open, err := r.openParkedTurn(ctx, convID); err != nil || open {
+		return nil, false, err
+	}
 	msgs := r.steer.Drain(convID)
 	if len(msgs) == 0 {
 		return nil, false, nil

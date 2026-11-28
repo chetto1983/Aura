@@ -205,22 +205,35 @@ func decodeToolCalls(raw []byte) ([]llm.ToolCall, error) {
 	return calls, nil
 }
 
-// repairManagedToolMessagePairs removes persisted tool-call fragments that would be
-// rejected by OpenAI-compatible providers on reload (LoadManagedHistory). It is
-// intentionally conservative: a valid assistant(tool_calls)->tool... group is preserved
-// byte-for-byte; orphan RoleTool turns are dropped from the model-visible history. A
-// dangling assistant tool-call group is repaired with synthetic RoleTool markers so a
-// crash after a mutating tool executed cannot make the model blindly re-issue the same
-// call on resume. L1 rewrites old tool turns to compact read_tool_output pointers;
-// preserving those pointers as plain assistant memory keeps the context contract without
-// emitting orphan tool messages to providers.
-func repairManagedToolMessagePairs(in []llm.Message) []llm.Message {
-	return repairToolPairs(in, managedMessagePairs)
+// repairManagedTurns removes persisted tool-call fragments that would be rejected by
+// OpenAI-compatible providers on reload (LoadManagedHistory). It is intentionally
+// conservative: a valid assistant(tool_calls)->tool... group is preserved byte-for-byte;
+// orphan RoleTool turns are dropped from the model-visible history. A dangling assistant
+// tool-call group is repaired with synthetic RoleTool markers so a crash after a mutating
+// tool executed cannot make the model blindly re-issue the same call on resume. L1 rewrites
+// old tool turns to compact read_tool_output pointers; preserving those pointers as plain
+// assistant memory keeps the context contract without emitting orphan tool messages to
+// providers.
+//
+// It runs over the turns, before toMessages, because an open call is a call of one assistant
+// turn (D20): call ids repeat across rounds, and only the turn's seq tells them apart. An
+// open call's result is still to come, so it gets no stand-in.
+func repairManagedTurns(turns []Turn, open map[OpenCall]struct{}) []Turn {
+	return repairToolPairs(turns, toolPairs[Turn]{
+		message:   turnMessage,
+		recovered: recoveredToolTurn,
+		pointer:   managedToolPointerTurn,
+		inSlot:    func(_, item Turn) Turn { return item },
+		open: func(assistant Turn, call llm.ToolCall) bool {
+			_, ok := open[OpenCall{AssistantSeq: assistant.Seq, ToolCallID: call.ID}]
+			return ok
+		},
+	})
 }
 
-// toolPairs says how repairToolPairs reads and builds what it repairs: a bare message for
-// the model context, or a message with its place in the conversation tree for the history
-// snapshot. One repair serves both, so the snapshot draws exactly the pairs the model sees.
+// toolPairs says how repairToolPairs reads and builds what it repairs: a turn of the model
+// context, or a message with its place in the conversation tree for the history snapshot.
+// One repair serves both, so the snapshot draws exactly the pairs the model sees.
 type toolPairs[T any] struct {
 	message func(T) llm.Message
 	// recovered stands in for the result a call of assistant never got.
@@ -229,13 +242,13 @@ type toolPairs[T any] struct {
 	pointer func(T) T
 	// inSlot puts the message of item at the position of slot, when a reorder moves turns.
 	inSlot func(slot, item T) T
+	// open reports a call of assistant whose result is still to come. Nil means none is.
+	open func(assistant T, call llm.ToolCall) bool
 }
 
-var managedMessagePairs = toolPairs[llm.Message]{message: bareMessage, recovered: recoveredToolResult, pointer: managedToolPointerMessage, inSlot: movedMessage}
-
-func bareMessage(m llm.Message) llm.Message { return m }
-
-func movedMessage(_, item llm.Message) llm.Message { return item }
+func recoveredToolTurn(_ Turn, call llm.ToolCall) Turn {
+	return Turn{Role: llm.RoleTool, ToolCallID: call.ID, Content: RecoveryToolResultContent(call)}
+}
 
 func recoveredToolResult(_ llm.Message, call llm.ToolCall) llm.Message {
 	return llm.Message{Role: llm.RoleTool, ToolCallID: call.ID, Content: RecoveryToolResultContent(call)}
@@ -314,6 +327,9 @@ func appendRecoveredToolResultGroup[T any](out, in []T, msgs []llm.Message, assi
 			out = append(out, in[result])
 			continue
 		}
+		if p.open != nil && p.open(in[assistantIdx], call) {
+			continue
+		}
 		out = append(out, p.recovered(in[assistantIdx], call))
 	}
 	return out, i
@@ -364,8 +380,10 @@ func compactedToolPointer(m llm.Message) bool {
 		(strings.HasPrefix(m.Content, "[") && strings.Contains(m.Content, evictedResultMarker))
 }
 
-func managedToolPointerMessage(m llm.Message) llm.Message {
-	return llm.Message{Role: llm.RoleAssistant, Content: m.Content}
+// managedToolPointerTurn keeps a compacted tool turn as assistant memory; toMessages then
+// gives it the model's content, as it gives every other turn.
+func managedToolPointerTurn(t Turn) Turn {
+	return Turn{Seq: t.Seq, ParentSeq: t.ParentSeq, Role: llm.RoleAssistant, Content: t.Content}
 }
 
 // outOfBandReorder finds an assistant's results when turns written outside the turn loop landed

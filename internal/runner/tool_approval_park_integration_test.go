@@ -28,10 +28,17 @@ import (
 // real ledger.
 func newParkIntegrationRunner(t *testing.T, pool *pgxpool.Pool, extra []tools.Tool, calls ...llm.ToolCall) (*Runner, *conversations.Store, string) {
 	t.Helper()
-	r, convStore, pauseStore := newIntegrationRunner(t, pool, agenttest.NewFakeClient(agenttest.ToolCallTurn(calls...)))
+	return newParkIntegrationRunnerFor(t, pool, agenttest.NewFakeClient(agenttest.ToolCallTurn(calls...)), extra)
+}
+
+// newParkIntegrationRunnerFor is newParkIntegrationRunner over a scripted client of any rounds.
+func newParkIntegrationRunnerFor(t *testing.T, pool *pgxpool.Pool, client llm.Client, extra []tools.Tool) (*Runner, *conversations.Store, string) {
+	t.Helper()
+	r, convStore, pauseStore := newIntegrationRunner(t, pool, client)
 	committer := NewPoolResumeCommitter(pool, convStore, pauseStore)
 	committer.SetToolApprovals(toolapprovals.NewStore(pool))
 	r.resumeCommitter = committer
+	r.paths = convStore
 	ledger := toolinvocations.New(pool)
 	r.toolInvocations = ledger
 	r.gateway = gateway.New(config.ProfileSingleUserHardened, ledger)

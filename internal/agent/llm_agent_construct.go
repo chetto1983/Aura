@@ -56,6 +56,7 @@ func NewLlmAgent(cfg LlmAgentConfig) *LlmAgent {
 		gateway:              cfg.Gateway,
 		messageDrafts:        cfg.MessageDrafts,
 		parkApprovals:        cfg.ParkApprovals,
+		approvedCalls:        cfg.ApprovedCalls,
 		steer:                cfg.Steer,
 		ledger:               cfg.Ledger,
 		ledgerConvID:         ledgerConvID,
@@ -142,6 +143,10 @@ type LlmAgentConfig struct {
 	// instead of dispatching it into the gateway's challenge (llm_agent_approval.go). Only
 	// the runner of an interactive conversation sets it; drafts and host review park without it.
 	ParkApprovals bool
+	// ApprovedCalls are the accepted calls of the parked turn this run continues, in the model's
+	// order. The run executes them as one dispatch batch before its first model call
+	// (llm_agent_approved.go); their accept authorizes that dispatch and nothing after it.
+	ApprovedCalls []tools.ApprovedCall
 	Steer         SteerInbox // optional mid-turn redirect inbox; nil means drain is a no-op
 	// Ledger is the optional verification evidence ledger the verify-on-stop gate
 	// reads. nil disables that gate (tests/standalone, and any deployment with no

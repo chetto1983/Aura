@@ -74,6 +74,8 @@ func (a *LlmAgent) dispatchCalls(ic InvocationContext, spanID [8]byte, requestID
 		call := calls[i]
 		if res, err := a.hooks.BeforeTool(ic.Ctx, call); err != nil {
 			return false, err
+		} else if approved, ok := a.approvedRun[call.ID]; ok && res != nil {
+			vetoResults[i] = approvedHookRefusal(approved)
 		} else if res != nil {
 			if res.Call != nil {
 				call = *res.Call
@@ -113,7 +115,9 @@ func (a *LlmAgent) dispatchCalls(ic InvocationContext, spanID [8]byte, requestID
 		execIndices := make([]int, 0, len(runnable))
 		for _, i := range runnable {
 			if res, ok := vetoResults[i]; ok {
-				runsByIndex[i] = hookToolRunResult(calls[i], startedAt, res)
+				run := hookToolRunResult(calls[i], startedAt, res)
+				_, run.Refused = a.approvedRun[calls[i].ID]
+				runsByIndex[i] = run
 				continue
 			}
 			execIndices = append(execIndices, i)

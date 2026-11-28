@@ -136,6 +136,8 @@ func (*approvalCommitter) StaleAccepted(context.Context, string, time.Time) ([]t
 	return nil, nil
 }
 
+func (*approvalCommitter) SetScope(context.Context, string, string, string) error { return nil }
+
 // newApprovalHarness runs a turn over the given calls (G, a gated skill_manage delete, by
 // default) that parks at least one, with the record store wired on the committer and the runner.
 func newApprovalHarness(t *testing.T, calls ...llm.ToolCall) (*parkHarness, *approvalCommitter) {

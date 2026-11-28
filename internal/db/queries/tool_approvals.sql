@@ -64,3 +64,11 @@ SELECT EXISTS (
       AND tool_call_id = sqlc.arg(tool_call_id)::text
       AND seq > sqlc.arg(after_seq)::integer
 )::boolean AS committed;
+
+-- name: SetToolApprovalScope :execrows
+-- The scope that took effect for an accepted call: a session or always grant can record less
+-- than the operator chose (gateway.RecordGrant), and the call's reservation reports this one.
+UPDATE aura.tool_approvals
+SET approval_scope = @approval_scope::text
+WHERE id = @id
+  AND status = 'accepted';
