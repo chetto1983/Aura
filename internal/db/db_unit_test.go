@@ -405,8 +405,9 @@ func TestMigrationHeadMatchesEmbeddedCatalog(t *testing.T) {
 	// 0159 adds aura.data_upgrades, so the PIM split's Go rewrite runs once.
 	// 0160 adds aura.tool_approvals, the parked tool call's record, and its revert guard.
 	// 0161 lets aura.cache_metrics.cost_usd hold NULL, a turn's unknown cost.
-	if head != 161 {
-		t.Fatalf("MigrationHead=%d, want embedded head 161", head)
+	// 0162 counts the unpriced turns a conversation's total_cost_usd leaves out.
+	if head != 162 {
+		t.Fatalf("MigrationHead=%d, want embedded head 162", head)
 	}
 }
 
