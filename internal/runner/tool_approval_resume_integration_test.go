@@ -271,3 +271,36 @@ func TestConversationDeleteWithAParkedCallLeavesNoWarning(t *testing.T) {
 		t.Fatalf("the delete logged a warning:\n%s", logs.String())
 	}
 }
+
+// A decline and an expiry each decide the record and answer the original call in the resume
+// transaction: the decline names its operator and keeps the visible-reply suffix, the expiry
+// names nobody and carries none.
+func TestDeclineAndExpiryAnswerTheParkedCallOnTheRealStores(t *testing.T) {
+	pool := migratedRunnerPool(t)
+	const what = "skill_manage (args: action, name)"
+	r, convID, tokens := parkedForResolve(t, pool,
+		agenttest.MakeToolCall("D", "skill_manage", gatedDeleteArgs),
+		agenttest.MakeToolCall("E", "skill_manage", `{"action":"delete","name":"other-skill"}`),
+	)
+	if _, err := r.SubmitAnswer(ownerCtx(), tokens["D"], ResponseInput{Action: askuser.ActionDecline, Content: "wait"}); err != nil {
+		t.Fatalf("decline D: %v", err)
+	}
+	if expired, err := r.ExpirePendingApprovals(ownerCtx(), time.Now().Add(time.Minute), 100); err != nil || expired != 1 {
+		t.Fatalf("ExpirePendingApprovals = %d, %v; want E expired", expired, err)
+	}
+
+	if got := readRecord(t, pool, tokens["D"]); got.status != "declined" || got.operator != localIdentityID || got.scope != "" {
+		t.Fatalf("record D = %+v, want declined by %s with no scope", got, localIdentityID)
+	}
+	declined := "The operator declined " + what + ". Do not retry this call unless the operator asks again.\nThe operator said: wait"
+	if answers := toolAnswers(t, pool, convID, "D"); len(answers) != 1 || !strings.HasPrefix(answers[0], declined+"\n\nAlways respond") {
+		t.Fatalf("tool turns for D = %q, want the decline text and the suffix", answers)
+	}
+	if got := readRecord(t, pool, tokens["E"]); got.status != "expired" || got.operator != "" {
+		t.Fatalf("record E = %+v, want expired by nobody", got)
+	}
+	expiredText := "The approval for " + what + " expired before the operator decided; it was not run. Do not retry it unless the operator asks."
+	if answers := toolAnswers(t, pool, convID, "E"); len(answers) != 1 || answers[0] != expiredText {
+		t.Fatalf("tool turns for E = %q, want exactly the expired text", answers)
+	}
+}
