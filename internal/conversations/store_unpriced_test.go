@@ -5,6 +5,8 @@ package conversations
 import (
 	"testing"
 
+	"github.com/chetto1983/aura/internal/db"
+	"github.com/chetto1983/aura/internal/db/sqlc"
 	"github.com/chetto1983/aura/internal/llm"
 )
 
@@ -37,6 +39,31 @@ func TestAppendTurnCountsTheUnpricedTurnTheTotalLeavesOut(t *testing.T) {
 		if c.UnpricedTurns != 1 || c.TotalCostUSD != 0.25 || c.TotalInputTokens != 40 {
 			t.Fatalf("%s = cost %v, unpriced %d, input %d; want 0.25, 1, 40", name, c.TotalCostUSD, c.UnpricedTurns, c.TotalInputTokens)
 		}
+	}
+}
+
+// The runner's own write, AppendAssistantTurnWithCacheMetric with an allocated seq, counts
+// the unpriced turn on the conversation in the same transaction that leaves its metric NULL.
+func TestAppendAssistantTurnWithCacheMetricCountsAnUnpricedTurn(t *testing.T) {
+	pool := migratedPool(t)
+	s := newStore(t, pool)
+	convID := newConversation(t, s)
+	ctx := ownerCtx()
+	id, err := db.ParseUUID("conversation_id", convID)
+	if err != nil {
+		t.Fatalf("parse conv id: %v", err)
+	}
+	if err := s.AppendAssistantTurnWithCacheMetric(ctx, AppendTurnParams{
+		ConversationID: convID, Role: llm.RoleAssistant, Content: "done", InputTokens: 7, CostUnknown: true,
+	}, sqlc.InsertCacheMetricParams{ConversationID: id, PromptTokens: 7}); err != nil {
+		t.Fatalf("AppendAssistantTurnWithCacheMetric: %v", err)
+	}
+	c, err := s.Get(ctx, convID)
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if c.UnpricedTurns != 1 || c.TotalCostUSD != 0 {
+		t.Fatalf("conversation = cost %v, unpriced %d; want 0 and 1", c.TotalCostUSD, c.UnpricedTurns)
 	}
 }
 
