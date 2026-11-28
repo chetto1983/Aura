@@ -141,6 +141,9 @@ type Runner struct {
 	// about (LlmAgentConfig.ParkApprovals). Only in-package tests set it so far; no option or
 	// environment variable reaches it.
 	parkApprovals bool
+	// toolApprovals reads the records of the calls a park round parked (Deps.ToolApprovals);
+	// nil leaves a cancel, a Stop and a delete with no parked turn to close.
+	toolApprovals ToolApprovalStore
 
 	// threadLocks + sessions are the two per-conversation in-memory maps, BOTH keyed by
 	// the composite (identity, session) sessionKey (D-23, runner_session.go): threadLocks

@@ -17,6 +17,7 @@ import (
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/redact"
 	"github.com/chetto1983/aura/internal/toolinvocations"
+	"github.com/chetto1983/aura/internal/utf8cut"
 	"github.com/google/uuid"
 )
 
@@ -258,7 +259,7 @@ func (b *ReasoningTraceBuilder) appendReasoning(delta string) string {
 		b.runes += count
 		return delta
 	}
-	kept := headRunes(delta, remaining)
+	kept := utf8cut.RunePrefix(delta, remaining)
 	b.summary.WriteString(kept)
 	b.runes += remaining
 	return kept
@@ -341,7 +342,7 @@ func reasoningObservation(observation string) string {
 	}
 	safe := strings.TrimSpace(toolinvocations.RedactForLedger(
 		trimmed, toolinvocations.ResultPreviewCapBytes))
-	return headRunes(safe, reasoningGraphObservationRunes)
+	return utf8cut.RunePrefix(safe, reasoningGraphObservationRunes)
 }
 
 func reasoningArtifactRefs(meta map[string]any) []string {

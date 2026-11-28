@@ -63,7 +63,8 @@ func (r *Runner) SetShareRevoker(sr ShareRevoker) { r.shareRevoker = sr }
 // Ordering (MUSR-05 / D-22), each keyed to the (identity, session) so it never reaches a
 // co-tenant:
 //  1. cancel active work   — fire the in-flight turn's ctx-cancel for (identity, session)
-//  2. expire pending pauses — askuser auto-resolve (best-effort; the cascade delete backstops it)
+//  2. expire pending pauses — close the parked turn, then askuser auto-resolve (best-effort;
+//     the cascade delete backstops both)
 //  3. evict session tools   — SessionEvictor.Evict + the gateway approval ledger
 //  4. terminate bg jobs     — the plan-03 owner-scoped kill of this session's live shells
 //     4.5. revoke shares       — drop each live share's Garage bytes before the row cascades (D-15)
@@ -176,9 +177,14 @@ func (r *Runner) teardownConversation(ctx context.Context, owner, convID string,
 	// idle). Its ctx cancels, so the round unwinds before the row it appends to is deleted.
 	r.cancelSession(owner, convID)
 
-	// 2. Expire pending pauses (askuser auto-resolve). Best-effort: the paused_states rows
-	// FK-cascade with the conversation on delete, so a transient failure here is a WARN, never
-	// a blocked delete — the mandated lifecycle step still runs first.
+	// 2. Close the parked turn, then expire pending pauses (askuser auto-resolve). Best-effort:
+	// the records and the paused_states rows FK-cascade with the conversation on delete, so a
+	// transient failure here is a WARN, never a blocked delete — the mandated lifecycle step
+	// still runs first. The close goes first because the bulk resolve fails on a pending record.
+	if err := r.cancelParkedTurn(ctx, owner, convID); err != nil {
+		slog.Warn("delete lifecycle: close parked turn failed (cascade delete will reconcile)",
+			"conv", convID, "err", err)
+	}
 	if err := r.pause.AutoResolveForConversation(ctx, convID); err != nil {
 		slog.Warn("delete lifecycle: expire pauses failed (cascade delete will reconcile)",
 			"conv", convID, "err", err)

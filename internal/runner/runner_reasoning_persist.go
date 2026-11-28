@@ -5,6 +5,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/chetto1983/aura/internal/agent"
+	"github.com/chetto1983/aura/internal/utf8cut"
 )
 
 // runner_reasoning_persist.go is the fix-plan 1.12 / amendment #91 accumulation
@@ -56,7 +57,7 @@ func (r *Runner) observeReasoning(tr *turnTracker, ev *agent.Event) {
 		tr.reasoningRunes += n
 		return
 	}
-	tr.reasoning.WriteString(headRunes(delta, remaining))
+	tr.reasoning.WriteString(utf8cut.RunePrefix(delta, remaining))
 	tr.reasoning.WriteString(reasoningTruncationMarker)
 	tr.reasoningRunes += remaining
 	tr.reasoningTruncated = true
@@ -86,19 +87,4 @@ func (t *turnTracker) persistedReasoning() (string, int64) {
 		// defensive: wall clocks can step backwards; never persist a negative duration
 		0)
 	return text, d
-}
-
-// headRunes returns the first n runes of s (the whole string when it is shorter).
-func headRunes(s string, n int) string {
-	if n <= 0 {
-		return ""
-	}
-	count := 0
-	for i := range s {
-		if count == n {
-			return s[:i]
-		}
-		count++
-	}
-	return s
 }

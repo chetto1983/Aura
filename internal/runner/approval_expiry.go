@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/chetto1983/aura/internal/askuser"
@@ -28,6 +29,12 @@ func (r *Runner) ExpirePendingApprovals(ctx context.Context, cutoff time.Time, l
 		claim := r.resumeClaim(pending.Token, pending, resp)
 		if err := r.resumeCommitter.CommitResume(ctx, claim); err != nil {
 			if errors.Is(err, askuser.ErrPauseNotFound) {
+				continue
+			}
+			// A tool_approval pause no park wrote (D10) is refused on every sweep; stopping on it
+			// would leave every due row behind it unexpired.
+			if errors.Is(err, errNoOpenRecord) {
+				slog.Warn("expire pending approvals: a tool approval pause has no open record; left pending", "token", pending.Token)
 				continue
 			}
 			return expired, fmt.Errorf("expire pending approval %s: %w", pending.Token, err)

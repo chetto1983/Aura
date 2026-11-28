@@ -81,3 +81,39 @@ func TestEllipsizeMarksOnlyACut(t *testing.T) {
 		t.Fatalf("Ellipsize = %q, want a rune-safe cut plus an ellipsis", got)
 	}
 }
+
+func TestRunePrefix(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		s    string
+		n    int
+		want string
+	}{
+		{"perché sì", 6, "perché"},
+		{"perché", 6, "perché"},
+		{"abc", 5, "abc"},
+		{"èèè", 1, "è"},
+		{"abc", 0, ""},
+		{"abc", -1, ""},
+		{"", 3, ""},
+	} {
+		if got := RunePrefix(tc.s, tc.n); got != tc.want {
+			t.Fatalf("RunePrefix(%q, %d) = %q, want %q", tc.s, tc.n, got, tc.want)
+		}
+	}
+}
+
+// For any string and any count, the output is a prefix of the input with at most n runes, and
+// every rune of the input when it has no more than n.
+func TestRunePrefixProperty(t *testing.T) {
+	rapid.Check(t, func(rt *rapid.T) {
+		content := rapid.String().Draw(rt, "content")
+		n := rapid.IntRange(-1, utf8.RuneCountInString(content)+4).Draw(rt, "n")
+		got := RunePrefix(content, n)
+		count := utf8.RuneCountInString(got)
+		if !strings.HasPrefix(content, got) || count > max(n, 0) ||
+			(count < n && got != content) {
+			rt.Fatalf("RunePrefix(%q, %d) = %q: not a prefix, too long, or cut short", content, n, got)
+		}
+	})
+}

@@ -122,6 +122,8 @@ type ResumeClaim struct {
 	ExpectActionID string
 	// Only an operator decision changes the task. The expiry sweep closes the pause separately.
 	scheduledTask *scheduledTaskDecision
+	// The answer to the record of the call a tool_approval pause parked; nil for any other pause.
+	toolApproval *toolApprovalDecision
 	// A durable worker owns its tool transcript; its answer must not be appended
 	// as an orphan tool result to the originating parent conversation.
 	OwningWorkerID string
@@ -150,6 +152,10 @@ type ResumeCommitter interface {
 	// with the assistant turn's seq; a committer without the record store refuses them
 	// before it writes anything.
 	CommitPause(ctx context.Context, assistantTurn conversations.AppendTurnParams, pauses []askuser.InsertParams, approvals []toolapprovals.Input) error
+	// CommitParkedOutcome moves a record whose pause is already resumed from one state to the
+	// next and appends the parked call's tool turn, in one tx: an accepted call that will not run
+	// gets its answer with its final state.
+	CommitParkedOutcome(ctx context.Context, recordID string, from, to toolapprovals.Status, turn conversations.AppendTurnParams) error
 	// HasToolApprovals reports whether the committer holds the record store.
 	HasToolApprovals() bool
 }

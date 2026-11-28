@@ -4,12 +4,15 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/askuser"
 	"github.com/chetto1983/aura/internal/conversations"
+	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/llm"
 	"github.com/chetto1983/aura/internal/obs"
 )
@@ -89,6 +92,9 @@ const cancelledContent = "user cancelled the request"
 //   - decline → a "user declined" RoleTool is injected so the model adapts.
 //   - cancel  → the turn is aborted via the Stop auto-resolve path (no injection);
 //     the caller should treat a cancel as a turn termination.
+//
+// A call the host parked (a tool_approval pause) is answered on its record in the same tx: an
+// accept injects nothing, since the continuation runs the call, and a decline injects D12's text.
 func (r *Runner) SubmitAnswer(ctx context.Context, token string, resp ResponseInput) (_ ResolveDirective, err error) {
 	ctx, end := resumeBoundary.Start(ctx)
 	defer end.PanicSafe(&err)
@@ -99,6 +105,11 @@ func (r *Runner) SubmitAnswer(ctx context.Context, token string, resp ResponseIn
 	if err := validatePendingResumeDecision(pending, resp.Action); err != nil {
 		return ResolveDirective{}, fmt.Errorf("submit answer: %w", err)
 	}
+	unlock, err := r.lockParkRound(ctx, pending.ConversationID, pending)
+	if err != nil {
+		return ResolveDirective{}, fmt.Errorf("submit answer: %w", err)
+	}
+	defer unlock()
 	if resp.Action == askuser.ActionCancel {
 		return r.cancelConversation(ctx, pending.ConversationID)
 	}
@@ -117,6 +128,7 @@ func (r *Runner) SubmitAnswer(ctx context.Context, token string, resp ResponseIn
 	if err := r.resumeCommitter.CommitResume(ctx, claim); err != nil {
 		return ResolveDirective{}, fmt.Errorf("submit answer: %w", err)
 	}
+	r.recordToolApprovalGrants(ctx, claim)
 	if err := r.applyResumeHook(ctx, pending, resp); err != nil {
 		return ResolveDirective{}, fmt.Errorf("submit answer: %w", err)
 	}
@@ -144,6 +156,11 @@ func (r *Runner) SubmitAnswers(ctx context.Context, answers map[string]ResponseI
 	if err != nil {
 		return 0, fmt.Errorf("submit answers: %w", err)
 	}
+	unlock, err := r.lockParkRound(ctx, convID, slices.Collect(maps.Values(pendings))...)
+	if err != nil {
+		return 0, fmt.Errorf("submit answers: %w", err)
+	}
+	defer unlock()
 	for token, resp := range answers {
 		if resp.Action != askuser.ActionCancel {
 			continue
@@ -169,6 +186,7 @@ func (r *Runner) SubmitAnswers(ctx context.Context, answers map[string]ResponseI
 	if err := r.resumeCommitter.CommitResumeBatch(ctx, claims); err != nil {
 		return 0, fmt.Errorf("submit answers: %w", err)
 	}
+	r.recordToolApprovalGrants(ctx, claims...)
 	for token, resp := range answers {
 		if err := r.applyResumeHook(ctx, pendings[token], resp); err != nil {
 			return 0, fmt.Errorf("submit answers: %w", err)
@@ -204,7 +222,7 @@ func (r *Runner) loadAndValidateResumeAnswers(ctx context.Context, answers map[s
 }
 
 func (r *Runner) applyResumeHook(ctx context.Context, pending askuser.Pending, resp ResponseInput) error {
-	if r.resumeHook == nil || len(pending.ResumeContext) == 0 || scheduledApprovalContext(pending) != nil {
+	if r.resumeHook == nil || len(pending.ResumeContext) == 0 || isParkRoundPause(pending) {
 		return nil
 	}
 	return r.resumeHook(ctx, pending, resp)
@@ -223,6 +241,9 @@ func (r *Runner) answerTurn(pending askuser.Pending, resp ResponseInput) convers
 	}
 	if sc := scheduledApprovalAnswer(pending, resp); sc != "" {
 		content = sc
+	}
+	if ta := toolApprovalAnswer(pending, resp); ta != "" {
+		content = ta
 	}
 	// Empty accepts must stay invalid rather than become valid through this instruction.
 	if (resp.Action == askuser.ActionAccept || resp.Action == askuser.ActionDecline) &&
@@ -292,6 +313,9 @@ func (r *Runner) injectAnswer(ctx context.Context, pending askuser.Pending, resp
 // caller treats a cancel as a turn termination — it does NOT drive a fresh
 // Turn(convID, nil) afterward. Returns the remaining count (0 after auto-resolve).
 func (r *Runner) cancelConversation(ctx context.Context, conversationID string) (ResolveDirective, error) {
+	if err := r.cancelParkedTurn(ctx, identityctx.IdentityID(ctx), conversationID); err != nil {
+		return ResolveDirective{}, fmt.Errorf("submit answer (cancel): %w", err)
+	}
 	if err := r.injectCancelledAnswers(ctx, conversationID); err != nil {
 		return ResolveDirective{}, fmt.Errorf("submit answer (cancel): %w", err)
 	}
@@ -355,7 +379,8 @@ func (r *Runner) resumeClaim(token string, pending askuser.Pending, resp Respons
 	answer := toResumeAnswer(resp)
 	answer.Content = turn.Content
 	return ResumeClaim{Token: token, Answer: answer, Turn: turn,
-		ExpectActionID: pending.PendingActionID, OwningWorkerID: pending.OwningWorkerID}
+		ExpectActionID: pending.PendingActionID, OwningWorkerID: pending.OwningWorkerID,
+		toolApproval: toolApprovalDecisionFor(pending, resp)}
 }
 
 // Stop terminates the conversation lifecycle (D-A1-06 / Req#11): it auto-resolves
@@ -363,7 +388,10 @@ func (r *Runner) resumeClaim(token string, pending askuser.Pending, resp Respons
 // memory capture through the current watermark, and joins the auto-title and teacher WaitGroup
 // with bounded waits so a hung worker cannot wedge shutdown (goleak-clean, D-A5-01).
 func (r *Runner) Stop(ctx context.Context, convID string) error {
-	resolveErr := r.injectCancelledAnswers(ctx, convID)
+	resolveErr := r.cancelParkedTurn(ctx, identityctx.IdentityID(ctx), convID)
+	if resolveErr == nil {
+		resolveErr = r.injectCancelledAnswers(ctx, convID)
+	}
 	if resolveErr == nil {
 		resolveErr = r.pause.AutoResolveForConversation(ctx, convID)
 	}
