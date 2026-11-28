@@ -35,10 +35,12 @@ func WithApprovedCalls(ctx context.Context, calls []ApprovedCall) context.Contex
 }
 
 // ApprovedCallFor returns the accepted call of the dispatch on ctx, matched on the
-// tool-call context's session and call id. A dispatch without both ids matches nothing.
+// tool-call context's session and call id. A dispatch without both ids matches nothing, and so
+// does a delegated one: a worker spawned by the approved call inherits its context, and the
+// operator accepted the call, not whatever the worker does.
 func ApprovedCallFor(ctx context.Context) (ApprovedCall, bool) {
 	sessionID, toolCallID := SessionIDFromContext(ctx), ToolCallIDFromContext(ctx)
-	if sessionID == "" || toolCallID == "" {
+	if sessionID == "" || toolCallID == "" || IsDelegatedDispatch(ctx) {
 		return ApprovedCall{}, false
 	}
 	calls, _ := ctx.Value(approvedCallsCtxKey{}).([]ApprovedCall)

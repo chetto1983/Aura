@@ -12,9 +12,11 @@ import (
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/askuser"
 	"github.com/chetto1983/aura/internal/conversations"
+	"github.com/chetto1983/aura/internal/gateway"
 	"github.com/chetto1983/aura/internal/llm"
 	"github.com/chetto1983/aura/internal/messagedrafts"
 	"github.com/chetto1983/aura/internal/toolapprovals"
+	"github.com/chetto1983/aura/internal/toolinvocations"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -262,5 +264,50 @@ func TestParkedTurnNoLongerTheTailDoesNotRun(t *testing.T) {
 	evs, reqs := c.next(c.r)
 	if len(evs) != 0 || len(reqs) != 0 || c.ran.Load() != 0 || c.status(tokens["G"]) != string(toolapprovals.StatusAccepted) {
 		t.Fatalf("events = %d, model calls = %d, ran = %d, record = %s", len(evs), len(reqs), c.ran.Load(), c.status(tokens["G"]))
+	}
+}
+
+// Task 5 review: the record and the call's reservation carry the scope that took effect. With no
+// durable grant store an "always" accept is a session grant, and neither reports "always".
+func TestAcceptedAlwaysRecordsTheScopeThatTookEffect(t *testing.T) {
+	c := newContinuation(t, migratedRunnerPool(t), nil, []llm.ToolCall{callG}, agenttest.TextChunks("stop", "ok"))
+	token := c.park()["G"]
+	always := optionValueAs(t, ownerCtx(), c.r.pause, token, gateway.ScopeAlways)
+	if _, err := c.r.SubmitAnswer(ownerCtx(), token, ResponseInput{Action: askuser.ActionAccept, Content: always}); err != nil {
+		t.Fatal(err)
+	}
+	if got := readRecord(t, c.pool, token).scope; got != string(gateway.ScopeSession) {
+		t.Fatalf("record scope = %q, want the session grant that took effect", got)
+	}
+	c.next(c.r)
+	rows, err := toolinvocations.New(c.pool).ListByConversation(ownerCtx(), c.convID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var scopes []any
+	for _, row := range rows {
+		if row.ToolCallID == "G" && row.Event == toolinvocations.EventStart {
+			scopes = append(scopes, row.Meta["approval_scope"])
+		}
+	}
+	if c.ran.Load() != 1 || len(scopes) != 1 || scopes[0] != string(gateway.ScopeSession) {
+		t.Fatalf("ran = %d, G's reservation scopes = %v; want one run reserved as session", c.ran.Load(), scopes)
+	}
+}
+
+// T3-I1: a write held behind the parked call already has its "not run" answer. The continuation
+// runs the accepted call and leaves the held one alone: not run, and answered once.
+func TestContinuationNeverRunsACallHeldBehindTheParkedOne(t *testing.T) {
+	c := newContinuation(t, migratedRunnerPool(t), nil,
+		[]llm.ToolCall{callG, agenttest.MakeToolCall("W", "notes_write", `{"note":"x"}`)}, agenttest.TextChunks("stop", "ok"))
+	var wrote int
+	held, _ := c.r.registry.Get("notes_write")
+	held.(*parkFixtureTool).onRun = func() { wrote++ }
+	c.answer(c.r, c.park()["G"], askuser.ActionAccept)
+	_, reqs := c.next(c.r)
+	assertRequestValid(t, reqs[0])
+	answers := toolAnswers(t, c.pool, c.convID, "W")
+	if c.ran.Load() != 1 || wrote != 0 || len(answers) != 1 || !strings.HasPrefix(answers[0], "Not run:") {
+		t.Fatalf("ran G %d, W %d, W's answers %q; want G once and W's one synthetic answer", c.ran.Load(), wrote, answers)
 	}
 }

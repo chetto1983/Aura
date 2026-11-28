@@ -51,6 +51,15 @@ func TestApprovedCallForMatchesSessionAndCallID(t *testing.T) {
 	}
 }
 
+func TestApprovedCallForMatchesNothingInADelegatedDispatch(t *testing.T) {
+	t.Parallel()
+	const conv = "11111111-1111-1111-1111-111111111111"
+	ctx := WithApprovedCalls(context.Background(), []ApprovedCall{{ConversationID: conv, ToolCallID: "call-1", ToolName: "skill_manage"}})
+	if _, ok := ApprovedCallFor(WithToolCallContext(WithDelegatedDispatch(ctx), conv, "call-1", "", 0)); ok {
+		t.Fatal("a delegated dispatch was authorized by an inherited accept")
+	}
+}
+
 func TestAuthorizesRequiresNameAndFingerprint(t *testing.T) {
 	t.Parallel()
 	args := json.RawMessage(`{"action":"delete","name":"obsolete-skill"}`)
