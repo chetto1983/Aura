@@ -21,6 +21,8 @@ type ApprovedCall struct {
 	ConversationID, ToolCallID, ToolName string
 	Arguments                            json.RawMessage
 	Fingerprint, OperatorID, Scope       string
+	// Brief is the card's short "what", which a refusal of the call names.
+	Brief string
 }
 
 type approvedCallsCtxKey struct{}

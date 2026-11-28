@@ -238,6 +238,28 @@ func (s *Store) Transition(ctx context.Context, ownerID, id string, from, to Sta
 
 func allowed(from, to Status) bool { return slices.Contains(transitions[from], to) }
 
+// SetScope stores the scope that took effect for an accepted record, which its reservation then
+// reports in place of the one the operator chose.
+func (s *Store) SetScope(ctx context.Context, ownerID, id, scope string) error {
+	key, err := parseKey(id)
+	if err != nil {
+		return err
+	}
+	if _, err := parseKey(ownerID); err != nil {
+		return err
+	}
+	return db.WithIdentityTx(ctx, s.pool, ownerID, func(q *sqlc.Queries) error {
+		n, err := q.SetToolApprovalScope(ctx, sqlc.SetToolApprovalScopeParams{ApprovalScope: scope, ID: key})
+		if err != nil {
+			return fmt.Errorf("set tool approval scope %s: %w", id, err)
+		}
+		if n == 0 {
+			return ErrUnavailable
+		}
+		return nil
+	})
+}
+
 // ResultCommitted is whether the record's call already has its tool turn after the parked turn.
 // An earlier turn with the same call id answered another round's call.
 func (s *Store) ResultCommitted(ctx context.Context, ownerID string, r Record) (bool, error) {

@@ -168,7 +168,9 @@ func (a *LlmAgent) runTool(ctx context.Context, budget *Budget, call llm.ToolCal
 	// this stays race-free while dispatch runs concurrently. The gate's own grant is the
 	// refusal text: tools.Registry.LoadedBy reads it back from the history, live and on
 	// reload, so the "now loaded" it says holds in every later turn too.
-	if a.isDeferredUnloaded(call.Function.Name) {
+	// An accepted call was reviewed with its schema loaded when it parked; the accept, not this
+	// run's manifest, is what grounds it.
+	if _, approved := a.approvedRun[call.ID]; !approved && a.isDeferredUnloaded(call.Function.Name) {
 		_, span := startToolSpan(ctx, call.Function.Name, false)
 		run.EndedAt = time.Now().UTC()
 		run.Preview = tools.NotLoadedRefusal(tool.Spec())

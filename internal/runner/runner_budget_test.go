@@ -23,7 +23,7 @@ func TestRunnerBudgetFollowsRuntimeLoopProfile(t *testing.T) {
 		LoopMaxSteps: 3, LoopMaxWallclockSec: 7,
 	})
 
-	_, ic, cancel, err := r.buildAgent(context.Background(), newConvID(t), uuid.New(), nil, agent.TurnReading{})
+	_, ic, cancel, err := r.buildAgent(context.Background(), newConvID(t), uuid.New(), nil, agent.TurnReading{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

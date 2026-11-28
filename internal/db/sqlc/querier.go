@@ -123,6 +123,9 @@ type Querier interface {
 	// A reservation cannot be replaced or released after teardown starts. Once its exact
 	// row is absent, the worker holding that reservation committed the terminal delete.
 	ConversationDeleteCompleted(ctx context.Context, arg ConversationDeleteCompletedParams) (bool, error)
+	// Whether a parked call of the conversation is still pending, accepted or running. Run in the
+	// row owner's identity transaction: aura.tool_approvals is RLS'd.
+	ConversationHasOpenToolApproval(ctx context.Context, conversationID pgtype.UUID) (bool, error)
 	// The disambiguation probe PushSteerRow's Go caller runs only when execrows was 0:
 	// NULL means "conv has no resolvable owner" (ErrConversationUnknown-shaped wiring
 	// error); a non-NULL result together with a 0-row insert means the queue was full
@@ -384,6 +387,11 @@ type Querier interface {
 	HasGatewayApprovalGrant(ctx context.Context, arg HasGatewayApprovalGrantParams) (bool, error)
 	HasToolResultAfterSeq(ctx context.Context, arg HasToolResultAfterSeqParams) (bool, error)
 	HeartbeatIngestionJob(ctx context.Context, arg HeartbeatIngestionJobParams) (AuraIngestionJobs, error)
+	// Holds the conversation's queued rows behind an open parked turn: a NULL expires_at never
+	// expires (the sweep skips it, Drain and the nudge queries read it as live), so a steer
+	// waits for the turn to close instead of lapsing while the operator decides. A worker's row
+	// is never held: its own runner reads its expiry (worker.go).
+	HoldSteerRows(ctx context.Context, conversationID string) (int64, error)
 	IncrementPasswordResetChallengeAttempts(ctx context.Context, id pgtype.UUID) error
 	IncrementPasswordResetTokenAttempts(ctx context.Context, tokenHash string) error
 	InsertBoardCard(ctx context.Context, arg InsertBoardCardParams) (AuraBoardCards, error)
@@ -814,6 +822,9 @@ type Querier interface {
 	RefreshPlannedRetentionOperation(ctx context.Context, arg RefreshPlannedRetentionOperationParams) (int64, error)
 	RejectAnsweredDelegation(ctx context.Context, arg RejectAnsweredDelegationParams) (bool, error)
 	ReleaseConversationDeleteLease(ctx context.Context, arg ReleaseConversationDeleteLeaseParams) (int64, error)
+	// Gives the conversation's held rows their kind's TTL back, counted from now. A kind with no
+	// expiry was NULL from its push and is passed NULL here, so it stays NULL.
+	ReleaseSteerRows(ctx context.Context, arg ReleaseSteerRowsParams) (int64, error)
 	// Moves the identity's row in one bucket from from_key to to_key, taking new_name when the
 	// move carries one. The file manager copies the object first and deletes the source after,
 	// so the row never names a key without bytes.
@@ -895,6 +906,9 @@ type Querier interface {
 	// Move a task into the conversation it answers in from now on, when the one it was
 	// scheduled from was deleted. A cancelled task's outbox already targets its origin.
 	SetTaskOriginRow(ctx context.Context, arg SetTaskOriginRowParams) (int64, error)
+	// The scope that took effect for an accepted call: a session or always grant can record less
+	// than the operator chose (gateway.RecordGrant), and the call's reservation reports this one.
+	SetToolApprovalScope(ctx context.Context, arg SetToolApprovalScopeParams) (int64, error)
 	// The durable intent of a delete. Stamping deleted_at hides the row from every identity-scoped
 	// read and every status write, so a job finishing on it later cannot bring it back;
 	// FinalizeAsset or MarkAssetDeleted then ends it once its object is gone.

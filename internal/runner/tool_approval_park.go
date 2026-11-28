@@ -49,10 +49,10 @@ func (r *Runner) commitParkedTurn(ctx context.Context, tr *turnTracker, turn *ag
 		return fmt.Errorf("persist parked turn: %w", err)
 	}
 	tr.paused, tr.parked = true, true
-	tr.persistedCalls = make(map[string]bool, len(turn.Calls))
+	tr.persistedCalls = make(map[string]persistedCall, len(turn.Calls))
 	for _, call := range turn.Calls {
 		if !parked[call.ID] {
-			tr.persistedCalls[call.ID] = false
+			tr.persistedCalls[call.ID] = persistedCall{}
 		}
 	}
 	r.recordTurnDecision(ctx, tr)
@@ -90,6 +90,6 @@ func withoutToolApprovalType(raw json.RawMessage) (json.RawMessage, error) {
 // started (a dedup trip's or a held call's synthetic result) closes no start, so its end is
 // skipped, as the plain dedup path writes none.
 func (t *turnTracker) recordsLedger(ti *agent.ToolInvocation) bool {
-	started, persisted := t.persistedCalls[ti.ToolCallID]
-	return ti.Event != agent.ToolInvocationEnd || !persisted || started
+	call, persisted := t.persistedCalls[ti.ToolCallID]
+	return ti.Event != agent.ToolInvocationEnd || !persisted || call.started
 }

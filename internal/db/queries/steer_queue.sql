@@ -173,3 +173,41 @@ WHERE identity_id = sqlc.arg(identity_id)
   AND expired_at IS NULL
   AND (expires_at IS NULL OR expires_at > now())
 RETURNING id, identity_id, conversation_id, body, fanout_key;
+
+-- name: HoldSteerRows :execrows
+-- Holds the conversation's queued rows behind an open parked turn: a NULL expires_at never
+-- expires (the sweep skips it, Drain and the nudge queries read it as live), so a steer
+-- waits for the turn to close instead of lapsing while the operator decides. A worker's row
+-- is never held: its own runner reads its expiry (worker.go).
+UPDATE aura.steer_queue
+SET expires_at = NULL
+WHERE conversation_id = sqlc.arg(conversation_id)
+  AND identity_id = aura.conversation_owner(sqlc.arg(conversation_id))
+  AND drained_at IS NULL
+  AND expired_at IS NULL
+  AND target_worker_id IS NULL
+  AND expires_at IS NOT NULL;
+
+-- name: ReleaseSteerRows :execrows
+-- Gives the conversation's held rows their kind's TTL back, counted from now. A kind with no
+-- expiry was NULL from its push and is passed NULL here, so it stays NULL.
+UPDATE aura.steer_queue
+SET expires_at = CASE kind WHEN 'steer' THEN sqlc.narg(steer_expires_at)::timestamptz
+                           ELSE sqlc.narg(delegation_result_expires_at)::timestamptz END
+WHERE conversation_id = sqlc.arg(conversation_id)
+  AND identity_id = aura.conversation_owner(sqlc.arg(conversation_id))
+  AND drained_at IS NULL
+  AND expired_at IS NULL
+  AND target_worker_id IS NULL
+  AND expires_at IS NULL
+  AND ((kind = 'steer' AND sqlc.narg(steer_expires_at)::timestamptz IS NOT NULL)
+    OR (kind = 'delegation_result' AND sqlc.narg(delegation_result_expires_at)::timestamptz IS NOT NULL));
+
+-- name: ConversationHasOpenToolApproval :one
+-- Whether a parked call of the conversation is still pending, accepted or running. Run in the
+-- row owner's identity transaction: aura.tool_approvals is RLS'd.
+SELECT EXISTS (
+    SELECT 1 FROM aura.tool_approvals
+    WHERE conversation_id = sqlc.arg(conversation_id)::uuid
+      AND status IN ('pending', 'accepted', 'running')
+)::boolean AS open;

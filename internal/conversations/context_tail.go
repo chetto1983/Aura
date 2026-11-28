@@ -13,6 +13,10 @@ import (
 type TransientContext struct {
 	Content           string
 	BeforeCurrentUser bool
+	// BeforeParkedTurn places it before the last assistant tool-call turn: a continuation whose
+	// prelude answers that turn's open calls appends their results after it, and a user-role
+	// message between the turn and its results is not a valid wire.
+	BeforeParkedTurn bool
 }
 
 func usableTransientContext(
@@ -36,9 +40,13 @@ func injectTransientContext(messages []llm.Message, item *TransientContext) []ll
 		return messages
 	}
 	index := len(messages)
-	if item.BeforeCurrentUser {
+	before := func(m llm.Message) bool { return m.Role == llm.RoleUser }
+	if item.BeforeParkedTurn {
+		before = func(m llm.Message) bool { return m.Role == llm.RoleAssistant && len(m.ToolCalls) > 0 }
+	}
+	if item.BeforeCurrentUser || item.BeforeParkedTurn {
 		for candidate, message := range slices.Backward(messages) {
-			if message.Role == llm.RoleUser {
+			if before(message) {
 				index = candidate
 				break
 			}

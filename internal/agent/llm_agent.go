@@ -81,6 +81,10 @@ type LlmAgent struct {
 	gateway       *gateway.Gateway
 	messageDrafts MessageDraftCreator
 	parkApprovals bool
+	// approvedCalls run before the first model call (llm_agent_approved.go); approvedRun holds
+	// them by call id only while that dispatch runs.
+	approvedCalls []tools.ApprovedCall
+	approvedRun   map[string]tools.ApprovedCall
 	steer         SteerInbox // nil means drainSteer is a no-op, like a nil gateway means Allow (D-12)
 	// ledgerConvID is the ORIGINATING conversation UUID the gateway ReservationKey is
 	// keyed on. It defaults to sessionID (the main runner path, where session_id ==
@@ -226,6 +230,22 @@ func (a *LlmAgent) Run(ic InvocationContext) iter.Seq2[*Event, error] {
 		var modelRoundOrdinal modelRoundOrdinal
 		var retryRequest *llm.Request
 		var retryRound modelRound
+		// Turn-scoped, NOT loop-scoped: every LLM call below folds into it, so the
+		// terminal Event reports what the whole turn cost instead of its last call.
+		var turnU turnUsage
+		// The accepted calls of the parked turn run first, as model round 1, ahead of the
+		// round loop's first steer drain (D3).
+		if len(a.approvedCalls) > 0 {
+			prelude := ic.WithContext(withModelRound(ic.Ctx, modelRoundOrdinal.next(ic.RequestID)))
+			if stop, infraErr := a.runApprovedCalls(prelude, spanID, requestID, &turnU, yield); infraErr != nil || stop {
+				turnReason = "approved_calls_stopped"
+				if infraErr != nil {
+					turnReason = "dispatch_infra_error"
+					yield(nil, infraErr)
+				}
+				return
+			}
+		}
 		// skipBudgetGate carries the one recovery turn PAST the budget gate without
 		// spending a step (Req#4, D-08): when a trip increments recoveryAttempts the
 		// budget is already exhausted, so re-entering the loop normally would just
@@ -235,9 +255,6 @@ func (a *LlmAgent) Run(ic InvocationContext) iter.Seq2[*Event, error] {
 		// by TestFinalizeOutsideBudget. It is loop-local (never on Budget) so a
 		// parallel branch cannot observe a sibling's bypass.
 		skipBudgetGate := false
-		// Turn-scoped, NOT loop-scoped: every LLM call below folds into it, so the
-		// terminal Event reports what the whole turn cost instead of its last call.
-		var turnU turnUsage
 		for {
 			// 1. Budget gate BEFORE each LLM call — a trip forces recovery-or-
 			// finalization (Req#2/#3). The recovery turn bypasses the gate via

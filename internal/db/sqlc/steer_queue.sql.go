@@ -11,6 +11,23 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const conversationHasOpenToolApproval = `-- name: ConversationHasOpenToolApproval :one
+SELECT EXISTS (
+    SELECT 1 FROM aura.tool_approvals
+    WHERE conversation_id = $1::uuid
+      AND status IN ('pending', 'accepted', 'running')
+)::boolean AS open
+`
+
+// Whether a parked call of the conversation is still pending, accepted or running. Run in the
+// row owner's identity transaction: aura.tool_approvals is RLS'd.
+func (q *Queries) ConversationHasOpenToolApproval(ctx context.Context, conversationID pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, conversationHasOpenToolApproval, conversationID)
+	var open bool
+	err := row.Scan(&open)
+	return open, err
+}
+
 const conversationOwner = `-- name: ConversationOwner :one
 SELECT aura.conversation_owner($1)::uuid AS identity_id
 `
@@ -119,6 +136,29 @@ func (q *Queries) DrainSteerRows(ctx context.Context, arg DrainSteerRowsParams) 
 		return nil, err
 	}
 	return items, nil
+}
+
+const holdSteerRows = `-- name: HoldSteerRows :execrows
+UPDATE aura.steer_queue
+SET expires_at = NULL
+WHERE conversation_id = $1
+  AND identity_id = aura.conversation_owner($1)
+  AND drained_at IS NULL
+  AND expired_at IS NULL
+  AND target_worker_id IS NULL
+  AND expires_at IS NOT NULL
+`
+
+// Holds the conversation's queued rows behind an open parked turn: a NULL expires_at never
+// expires (the sweep skips it, Drain and the nudge queries read it as live), so a steer
+// waits for the turn to close instead of lapsing while the operator decides. A worker's row
+// is never held: its own runner reads its expiry (worker.go).
+func (q *Queries) HoldSteerRows(ctx context.Context, conversationID string) (int64, error) {
+	result, err := q.db.Exec(ctx, holdSteerRows, conversationID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const listDueSteerRows = `-- name: ListDueSteerRows :many
@@ -471,6 +511,36 @@ func (q *Queries) PushSteerRow(ctx context.Context, arg PushSteerRowParams) (int
 		arg.ExpectedIdentityID,
 		arg.MaxQueue,
 	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const releaseSteerRows = `-- name: ReleaseSteerRows :execrows
+UPDATE aura.steer_queue
+SET expires_at = CASE kind WHEN 'steer' THEN $1::timestamptz
+                           ELSE $2::timestamptz END
+WHERE conversation_id = $3
+  AND identity_id = aura.conversation_owner($3)
+  AND drained_at IS NULL
+  AND expired_at IS NULL
+  AND target_worker_id IS NULL
+  AND expires_at IS NULL
+  AND ((kind = 'steer' AND $1::timestamptz IS NOT NULL)
+    OR (kind = 'delegation_result' AND $2::timestamptz IS NOT NULL))
+`
+
+type ReleaseSteerRowsParams struct {
+	SteerExpiresAt            pgtype.Timestamptz `json:"steer_expires_at"`
+	DelegationResultExpiresAt pgtype.Timestamptz `json:"delegation_result_expires_at"`
+	ConversationID            string             `json:"conversation_id"`
+}
+
+// Gives the conversation's held rows their kind's TTL back, counted from now. A kind with no
+// expiry was NULL from its push and is passed NULL here, so it stays NULL.
+func (q *Queries) ReleaseSteerRows(ctx context.Context, arg ReleaseSteerRowsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, releaseSteerRows, arg.SteerExpiresAt, arg.DelegationResultExpiresAt, arg.ConversationID)
 	if err != nil {
 		return 0, err
 	}

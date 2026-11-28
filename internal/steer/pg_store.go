@@ -125,10 +125,7 @@ func (s *PostgresStore) pushScoped(ctx context.Context, conv, source, text strin
 	if kind == KindDelegationResult {
 		ttl = s.cfg.DelegationResultTTL
 	}
-	var expiresAt pgtype.Timestamptz
-	if ttl > 0 {
-		expiresAt = pgtype.Timestamptz{Time: s.now().Add(ttl), Valid: true}
-	}
+	expiresAt := expiryAfter(s.now(), ttl)
 	var fanoutKeyArg pgtype.Text
 	if fanoutKey != "" {
 		fanoutKeyArg = pgtype.Text{String: fanoutKey, Valid: true}
@@ -243,6 +240,51 @@ func (s *PostgresStore) drain(ctx context.Context, conv string, scope workerScop
 		})
 	}
 	return msgs
+}
+
+// Hold keeps conv's queued rows from expiring while a parked turn of conv is open (D24): the
+// steer waits for the turn to close rather than lapsing, or being skipped by Drain, while the
+// operator decides. A worker's row keeps its expiry.
+func (s *PostgresStore) Hold(ctx context.Context, conv string) error {
+	if s == nil || s.pool == nil {
+		return fmt.Errorf("steer: hold: store is not configured")
+	}
+	if err := db.WithTx(ctx, s.pool, func(q *sqlc.Queries) error {
+		_, err := q.HoldSteerRows(ctx, conv)
+		return err
+	}); err != nil {
+		return fmt.Errorf("steer: hold %s: %w", conv, err)
+	}
+	return nil
+}
+
+// Release gives conv's held rows their own kind's TTL back, counted from now: a held steer's
+// clock starts when the parked turn closes. A kind whose TTL is off was never given an expiry.
+func (s *PostgresStore) Release(ctx context.Context, conv string) error {
+	if s == nil || s.pool == nil {
+		return fmt.Errorf("steer: release: store is not configured")
+	}
+	now := s.now()
+	params := sqlc.ReleaseSteerRowsParams{
+		ConversationID:            conv,
+		SteerExpiresAt:            expiryAfter(now, s.cfg.SteerTTL),
+		DelegationResultExpiresAt: expiryAfter(now, s.cfg.DelegationResultTTL),
+	}
+	if err := db.WithTx(ctx, s.pool, func(q *sqlc.Queries) error {
+		_, err := q.ReleaseSteerRows(ctx, params)
+		return err
+	}); err != nil {
+		return fmt.Errorf("steer: release %s: %w", conv, err)
+	}
+	return nil
+}
+
+// expiryAfter is the expires_at a row of a kind with ttl gets at now; NULL when ttl is off.
+func expiryAfter(now time.Time, ttl time.Duration) pgtype.Timestamptz {
+	if ttl <= 0 {
+		return pgtype.Timestamptz{}
+	}
+	return pgtype.Timestamptz{Time: now.Add(ttl), Valid: true}
 }
 
 // UnnudgedDelegationResult is one aura.steer_queue delegation_result row past

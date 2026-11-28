@@ -54,6 +54,14 @@ func SteerInboxOrNil(inbox *steer.PostgresStore) agent.SteerInbox {
 	return inbox
 }
 
+// SteerHolderOrNil is SteerInboxOrNil for Deps.SteerHold, with the same nil-interface reason.
+func SteerHolderOrNil(store *steer.PostgresStore) SteerHolder {
+	if store == nil {
+		return nil
+	}
+	return store
+}
+
 // persistSteerTurn appends every mid-run-drained steer in ev.Actions.SteerDelta
 // as its own RoleUser turn, in FIFO order, at the moment the drain Event
 // arrives — so persisted order equals model-visible order equals wire order
@@ -158,6 +166,14 @@ func (r *Runner) deliverLeftoverSteer(ctx context.Context, convID string, inner 
 			}
 		}
 		if r.steer == nil {
+			return
+		}
+		// A follow-on turn would land after a parked turn whose cards are open: the steer waits,
+		// held, for the ready continuation to deliver it (D24).
+		if held, err := r.holdBehindParkedTurn(ctx, convID); err != nil || held {
+			if err != nil {
+				yield(nil, err)
+			}
 			return
 		}
 		for range steerAutoDeliverMaxChain {

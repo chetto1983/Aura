@@ -36,6 +36,9 @@ type ContextConfig struct {
 	// would spend a recall and return nothing. Zero means unknown, which claims nothing —
 	// the honest failure of a watermark is to under-report.
 	ProjectedThroughSeq int
+	// OpenToolCalls are the calls of a parked turn the continuation is about to run (D20):
+	// their results are still to come, so the repair gives them no crash stand-in.
+	OpenToolCalls map[OpenCall]struct{}
 
 	// HistoryHardCapTurns is the retained environment name for the number of rows in
 	// one keyset page. Paging continues to the exact durable watermark or root; separate
@@ -158,6 +161,13 @@ func ValidateCompactionTrigger(enabled bool, contextWindow, triggerPercent, fixe
 		)
 	}
 	return nil
+}
+
+// OpenCall names one call of one assistant turn. Call ids repeat across rounds, so the turn's
+// seq is part of the key.
+type OpenCall struct {
+	AssistantSeq int
+	ToolCallID   string
 }
 
 // smallWindowHardCapFloor returns the positive L2 cap used when the SPEC Req#10

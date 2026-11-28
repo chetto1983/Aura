@@ -144,6 +144,10 @@ type Runner struct {
 	// toolApprovals reads the records of the calls a park round parked (Deps.ToolApprovals);
 	// nil leaves a cancel, a Stop and a delete with no parked turn to close.
 	toolApprovals ToolApprovalStore
+	// paths reads a parked turn's place on its path (Deps.Paths); steerHold stops the expiry of
+	// the steers queued behind an open parked turn (Deps.SteerHold), nil when steering is off.
+	paths     PathReader
+	steerHold SteerHolder
 
 	// threadLocks + sessions are the two per-conversation in-memory maps, BOTH keyed by
 	// the composite (identity, session) sessionKey (D-23, runner_session.go): threadLocks
@@ -245,6 +249,15 @@ func (r *Runner) turnLocked(ctx context.Context, convID string, input turnInput)
 			return
 		}
 		ctx = tools.WithRequestID(ctx, requestID.String())
+		var parked parkedTurnPlan
+		ctx, parked, err = r.prepareParkedTurn(ctx, convID, input)
+		if err != nil {
+			yield(nil, err)
+			return
+		}
+		if parked.outcome == parkedTurnNotReady {
+			return
+		}
 
 		// Persist the new user turn (if any) BEFORE rehydrating so the agent sees it. The
 		// turn the run loads its path from is that user turn, the fork it re-runs, or, for
@@ -278,7 +291,7 @@ func (r *Runner) turnLocked(ctx context.Context, convID string, input turnInput)
 			}
 		}
 
-		tr := &turnTracker{convID: convID, llmRuntime: turnRuntime, userTurnSeq: userTurnSeq}
+		tr := &turnTracker{convID: convID, llmRuntime: turnRuntime, userTurnSeq: userTurnSeq, persistedCalls: parked.persistedCalls()}
 		if input.visibleUserMsg == nil && r.messageDrafts != nil {
 			if head <= 0 {
 				head, err = r.Conv.LatestTurnSeq(ctx, convID)
@@ -289,7 +302,12 @@ func (r *Runner) turnLocked(ctx context.Context, convID string, input turnInput)
 			}
 			ctx = r.protectReviewedMessageTasks(ctx, convID, head, tr)
 		}
-		cfg := r.contextConfig(ctx, r.loadMemoryContext(ctx, input.visibleUserMsg))
+		memory := r.loadMemoryContext(ctx, input.visibleUserMsg)
+		if memory != nil && parked.outcome == parkedTurnReady {
+			memory.BeforeParkedTurn = true
+		}
+		cfg := r.contextConfig(ctx, memory)
+		cfg.OpenToolCalls = parked.openCalls()
 		// How far this conversation reached the memory graph. It bounds what an L2.5
 		// drop may tell the model is still readable there — see
 		// internal/conversations/context_offload.go.
@@ -305,7 +323,7 @@ func (r *Runner) turnLocked(ctx context.Context, convID string, input turnInput)
 		turn := readTurnContext(history, input, cfg, assets.TurnAttachments(ctx))
 		tr.contextKey, tr.userText = turn.key, turn.text
 		la, ic, cancelAgent, err := r.buildAgent(
-			ctx, convID, requestID, agentHistory, r.turnReading(ctx, tr, turn),
+			ctx, convID, requestID, agentHistory, r.turnReading(ctx, tr, turn), parked.approvedCalls(),
 		)
 		if err != nil {
 			r.persistAutoTitle(ctx, convID, conversations.FallbackTitle(input.titleSource()))
@@ -430,8 +448,11 @@ func (r *Runner) appendUserTurn(ctx context.Context, convID, content string) (in
 // not the agent's). When the loaded history already carries a leading system turn
 // (a persisted seq=1), it is dropped here so the agent's own system message is not
 // duplicated. reading binds the dispatched user turn to memory and to its decision
-// sink (runner_turn_recall.go); the zero value is a run without a dispatched turn.
-func (r *Runner) buildAgent(ctx context.Context, convID string, requestID uuid.UUID, history []llm.Message, reading agent.TurnReading) (*agent.LlmAgent, agent.InvocationContext, context.CancelFunc, error) {
+// sink (runner_turn_recall.go); the zero value is a run without a dispatched turn. approved are the
+// accepted calls of the parked turn the run continues, which it executes before its first model call.
+func (r *Runner) buildAgent(ctx context.Context, convID string, requestID uuid.UUID, history []llm.Message,
+	reading agent.TurnReading, approved []tools.ApprovedCall,
+) (*agent.LlmAgent, agent.InvocationContext, context.CancelFunc, error) {
 	runtime := r.llmSnapshot(ctx)
 	bud, err := agent.NewBudget(agent.BudgetOptionsFromConfig(runtime.Config))
 	if err != nil {
@@ -470,6 +491,7 @@ func (r *Runner) buildAgent(ctx context.Context, convID string, requestID uuid.U
 		BackgroundCalls:   r.backgroundCalls,
 		TurnReading:       reading,
 		ParkApprovals:     r.parkApprovals,
+		ApprovedCalls:     approved,
 	})
 	ic := agent.InvocationContext{
 		Ctx:       boundedCtx,

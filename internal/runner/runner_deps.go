@@ -80,6 +80,9 @@ type Deps struct {
 	// needs a ResumeCommitter that holds the same store (HasToolApprovals), and such a
 	// committer needs it: New refuses either half alone.
 	ToolApprovals ToolApprovalStore
+	// Paths reads where a parked turn stands on its path; a Runner with ToolApprovals needs it
+	// to continue a parked turn. The composition root passes the conversation store.
+	Paths         PathReader
 	MessageDrafts *messagedrafts.Store
 	// MessageTasks settles the message task a scheduled draft's review answers. Nil leaves
 	// a scheduled review unavailable.
@@ -190,6 +193,9 @@ type Deps struct {
 	// is off: buildAgent's r.steer stays nil and the per-turn agent's drain is a
 	// total no-op, exactly like a nil gateway means Allow.
 	Steer agent.SteerInbox
+	// SteerHold is the same store as Steer, seen as what holds a steer behind an open parked turn
+	// (D24) and releases it when the turn closes. nil with steering off; SteerHolderOrNil boxes it.
+	SteerHold SteerHolder
 	// BackgroundCalls is the process-wide registry a tool call still running after its
 	// window moves to (prd.md §15). Only interactive turns get it: their conversation is
 	// what the completion wakes. nil keeps every call in its turn.
@@ -294,7 +300,9 @@ func New(d Deps) *Runner {
 		shareRevoker:              d.ShareRevoker,
 		resumeCommitter:           d.ResumeCommitter,
 		toolApprovals:             d.ToolApprovals,
+		paths:                     d.Paths,
 		steer:                     d.Steer,
+		steerHold:                 d.SteerHold,
 		backgroundCalls:           d.BackgroundCalls,
 		// stopDone starts nil: the first waitWorkers arms the wg-drain waiter, and each
 		// clean drain resets it to nil so a later Stop re-arms (WR-02).

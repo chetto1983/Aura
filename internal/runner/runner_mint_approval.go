@@ -34,7 +34,17 @@ const approvalPauseKind = "approval"
 // ResumeHook decodes (e.g. {"type":"scheduled_task_approval","task_id":<id>}). Returns the
 // pause token the caller pushes to the channel and the operator resolves. allowedDecisions
 // is mandatory server-authored policy; an empty set deliberately permits no decision.
+//
+// While a parked turn of convID is open it mints nothing and returns ErrParkedTurnOpen: its
+// assistant turn would land after the parked one (D24). The reminder sweep retries on its next
+// cadence, after the turn closed.
 func (r *Runner) MintApprovalPause(ctx context.Context, convID, question string, resumeContext json.RawMessage, allowedDecisions []string) (string, error) {
+	if _, open, err := r.openParkedTurn(ctx, convID); err != nil || open {
+		if err == nil {
+			err = ErrParkedTurnOpen
+		}
+		return "", fmt.Errorf("mint approval pause: %w", err)
+	}
 	resumeContext, err := ResumeContextWithDecisionPolicy(resumeContext, allowedDecisions)
 	if err != nil {
 		return "", fmt.Errorf("mint approval pause: decision policy: %w", err)

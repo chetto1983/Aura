@@ -85,11 +85,10 @@ type turnTracker struct {
 	// parked records that a ParkedTurn committed the round's assistant turn and its pauses
 	// (D19): the round's pause events are then no-ops and flushPause writes nothing.
 	parked bool
-	// persistedCalls holds the park round's unparked calls, which that assistant turn already
-	// carries (D5): their Start adds no assistant turn and their End appends only the tool
-	// turn. The value is whether the call's Start was seen; an End without one is a synthetic
-	// result whose ledger end would close no start.
-	persistedCalls map[string]bool
+	// persistedCalls holds the calls an assistant turn already persisted carries (D5): a park
+	// round's unparked calls, or the accepted calls a continuation's prelude runs. Their Start
+	// adds no assistant turn and their End appends only the tool turn.
+	persistedCalls map[string]persistedCall
 
 	// Display-only CoT accumulation (amendment #91 / fix-plan 1.12): the turn's
 	// reasoning deltas joined in arrival order (interleaved spans across rounds),
@@ -198,8 +197,12 @@ func (r *Runner) persistToolTurnEvent(ctx context.Context, tr *turnTracker, ti *
 	}
 	switch ti.Event {
 	case agent.ToolInvocationStart:
-		if _, persisted := tr.persistedCalls[ti.ToolCallID]; persisted {
-			tr.persistedCalls[ti.ToolCallID] = true
+		if call, persisted := tr.persistedCalls[ti.ToolCallID]; persisted {
+			if err := r.startApprovedCall(ctx, call, ti.ToolCallID); err != nil {
+				return err
+			}
+			call.started = true
+			tr.persistedCalls[ti.ToolCallID] = call
 			return nil
 		}
 		tr.addPendingToolCall(ti)
@@ -218,9 +221,10 @@ func (r *Runner) persistToolTurnEvent(ctx context.Context, tr *turnTracker, ti *
 		if ti.HistoryContent == "" && ti.ResultPreview != "" {
 			return fmt.Errorf("persist tool result turn %s/%s: the event carries no model-facing content", ti.ToolName, ti.ToolCallID)
 		}
-		// A park round's call is already in its assistant turn (D5): neither the repair nor a
-		// flush may write a second one.
-		if _, persisted := tr.persistedCalls[ti.ToolCallID]; !persisted {
+		// A park round's or a prelude's call is already in its assistant turn (D5): neither the
+		// repair nor a flush may write a second one.
+		call, persisted := tr.persistedCalls[ti.ToolCallID]
+		if !persisted {
 			if _, ok := tr.openToolCalls[ti.ToolCallID]; !ok {
 				// Defensive repair for an end event observed without its start: synthesize
 				// the assistant call from the end payload so we never persist an orphan
@@ -244,6 +248,9 @@ func (r *Runner) persistToolTurnEvent(ctx context.Context, tr *turnTracker, ti *
 		delete(tr.openToolCalls, ti.ToolCallID)
 		if len(tr.openToolCalls) == 0 {
 			tr.openToolCalls = nil
+		}
+		if call.recordID != "" {
+			return r.settleApprovedCall(ctx, tr, call, ti.ToolCallID, ti.Refused)
 		}
 		return nil
 	default:

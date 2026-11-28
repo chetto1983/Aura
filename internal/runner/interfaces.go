@@ -171,6 +171,7 @@ type ToolApprovalStore interface {
 	Transition(ctx context.Context, ownerID, id string, from, to toolapprovals.Status) error
 	ResultCommitted(ctx context.Context, ownerID string, r toolapprovals.Record) (bool, error)
 	StaleAccepted(ctx context.Context, ownerID string, decidedBefore time.Time) ([]toolapprovals.Record, error)
+	SetScope(ctx context.Context, ownerID, id, scope string) error
 }
 
 // CacheMetricStore is the narrow aura.cache_metrics surface the Runner consumes
