@@ -151,8 +151,9 @@ func TestWakeBehindAPendingDraftRunsNothing(t *testing.T) {
 	}
 }
 
-// A draft that expired unanswered can send nothing: its card waits for the 48 h pause sweep, and
-// it holds no wake meanwhile.
+// A draft that expired unanswered can send nothing, while its card waits for the 48 h pause sweep.
+// A wake answers it as expired first, so the model reads that nothing was sent, not the crash
+// stand-in, and runs.
 func TestWakeBehindAnExpiredDraftRuns(t *testing.T) {
 	pool := migratedRunnerPool(t)
 	send := &parkFixtureTool{spec: tools.Spec{
@@ -175,6 +176,15 @@ func TestWakeBehindAnExpiredDraftRuns(t *testing.T) {
 	}
 	if n := c.modelCalls() - calls; n != 1 {
 		t.Fatalf("the wake made %d model calls behind an expired draft, want one", n)
+	}
+	reqs := c.client.RecordedRequests()
+	got := requestText(reqs[len(reqs)-1])
+	if !strings.Contains(got, "message review expired without sending") || !strings.Contains(got, "the export completed") ||
+		strings.Contains(got, "previous result unknown") {
+		t.Fatalf("request = %s, want the draft answered as expired and the steer", got)
+	}
+	if drafts, err := c.r.ListMessageDrafts(ownerCtx(), c.convID); err != nil || len(drafts) != 0 {
+		t.Fatalf("drafts = %+v, %v; want the card closed", drafts, err)
 	}
 }
 
