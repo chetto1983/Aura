@@ -24,6 +24,30 @@ On the lab VM, with `2026.10.23-629368e40`, three web searches in one turn came 
 - **Without DuckDuckGo, on `2026.11.29`.** Twelve queries ran in parallel batches of three:
   - general searches listed no unresponsive engine, except wikidata once;
   - news searches still saw google news and reuters time out.
+- **Correction, same evening, on the lab VM after the update.** "No unresponsive engine" did
+  not mean "results".
+  - In this image DuckDuckGo was the only general web engine enabled by default. Google, Bing,
+    Brave, Yahoo, Qwant and the rest ship `disabled: true`.
+  - After the removal, general searches had only wikipedia, wikidata, google cse and the
+    translation engines left. Three of four lab VM queries returned 0 results (meteo Torino,
+    cambio euro dollaro, ArcadeDB release), each after about 3.5 s of google cse and wikidata
+    timeouts. News searches still answered: 5 to 38 results.
+  - Probed one engine at a time from the lab VM, two queries each:
+
+    | Engine | Results | Time |
+    |---|---|---|
+    | bing | 10 / 10 | 0.6–0.7 s |
+    | brave | 20 / 19 | 1.4 s |
+    | yahoo | 7 / 7 | 1.0–1.5 s |
+    | yandex | 10 / 15 | 0.9 s |
+    | google | none: timed out, then suspended | |
+    | qwant | none: access denied | |
+    | mwmbl | none: timed out | |
+
+  - bing, brave and yahoo are now enabled in `searxng/settings.yml`. Eight workstation queries
+    in a row then returned 26–54 results each. Brave answered "too many requests" from the
+    fifth query on, and bing and yahoo carried those. wikidata timed out on most queries on
+    both networks; it adds one 3 s wait before it is suspended.
 - **The contact.**
   - Without `general.contact_url`, the new image refuses to load wikipedia, wikidata and
     openstreetmap. The log says `wikipedia engine requires general.contact_url
