@@ -46,9 +46,8 @@ func WithDeadline(parent context.Context, deadline time.Time, clock *Clock) (con
 	c.mu.Lock()
 	c.detach = detach
 	c.mu.Unlock()
-	if err := parent.Err(); err != nil {
-		c.cancel(err)
-	} else {
+	// A done parent's error wins over a deadline already past: inherit ends c on its first read.
+	if parent.Err() == nil {
 		c.arm()
 	}
 	return c, func() { c.cancel(context.Canceled) }
@@ -60,16 +59,12 @@ func WithTimeout(parent context.Context, d time.Duration) (context.Context, cont
 	return WithDeadline(parent, clock.now().Add(d), clock)
 }
 
-// Hold stops every pausable deadline above ctx until release runs. Clocks shared
-// by multiple deadlines are held once. release is idempotent.
+// Hold stops every pausable deadline above ctx until release runs. Holds nest, so a
+// clock shared by several of them is held once for each. release is idempotent.
 func Hold(ctx context.Context) (release func()) {
 	var releases []func()
-	seen := map[*Clock]bool{}
 	for c, _ := ctx.Value(ctxKey{}).(*deadlineCtx); c != nil; c = c.up {
-		if !seen[c.clock] {
-			seen[c.clock] = true
-			releases = append(releases, c.clock.hold())
-		}
+		releases = append(releases, c.clock.hold())
 	}
 	return func() {
 		for _, r := range releases {
