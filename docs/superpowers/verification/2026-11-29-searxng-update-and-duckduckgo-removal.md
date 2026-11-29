@@ -1,0 +1,51 @@
+# SearXNG 2026.11.29 and the DuckDuckGo removal (2026-11-29)
+
+Commits: `7cb1c2bcc` (pin `ghcr.io/searxng/searxng:2026.11.29-254cb8159`, `general.contact_url`),
+`20459eaac` (the seven DuckDuckGo engines removed), `d93204c55` (web_search reads
+`unresponsive_engines`).
+
+## Why
+
+On the lab VM, with `2026.10.23-629368e40`, three web searches in one turn came back
+`{"results":[]}` after about 3.2 s each. Every engine SearXNG asked was in
+`unresponsive_engines`, and the model read the empty list as "nothing was found".
+
+## What was measured
+
+- **Old image against new, same network.** Six queries ran in parallel batches of three,
+  against both images on the workstation:
+  - `2026.11.29` answered in 0.3–1.6 s;
+  - `2026.10.23` answered in 0.5–3.1 s;
+  - the new image listed fewer unresponsive engines.
+- **DuckDuckGo is suspended, whatever the version.** After a few queries DuckDuckGo
+  suspended the instance on both images. This happened on the lab VM and on the workstation
+  alike, so the cause is the network or DuckDuckGo's rate limit, not the version. The
+  engines only added timeouts.
+- **Without DuckDuckGo, on `2026.11.29`.** Twelve queries ran in parallel batches of three:
+  - general searches listed no unresponsive engine, except wikidata once;
+  - news searches still saw google news and reuters time out.
+- **The contact.**
+  - Without `general.contact_url`, the new image refuses to load wikipedia, wikidata and
+    openstreetmap. The log says `wikipedia engine requires general.contact_url
+    (SEARXNG_CONTACT_URL)`.
+  - With the project's address it boots with no engine load error.
+  - Re-run on the same image:
+    - `SEARXNG_CONTACT_URL=https://example.org/mine` boots clean;
+    - `SEARXNG_CONTACT_URL=` (empty) brings the refusal back;
+    - compose's bare `SEARXNG_CONTACT_URL:` leaves the variable unset in the container when
+      `.env` does not set it.
+- **The engine list.** The task review loaded the image's settings:
+  - 348 engines remain after the removal;
+  - none of them is ddg, duckduckgo, ahmia, torch or radio browser;
+  - wikipedia is loaded;
+  - the User-Agent reads `SearXNG/2026.11.29+254cb8159 https://github.com/chetto1983/Aura`.
+
+## What this does not show
+
+- **Latency.** The measurements are small samples on two networks, not a benchmark. They do
+  not predict the latency of another appliance's network.
+- **The model's reading.** The agent reading `engines_unresponsive` as "unavailable" on the
+  lab VM is a separate check, owed after this push.
+- **The JSON shape.** The shape of `unresponsive_engines` comes from the image's source
+  (`searx/webutils.py`), not from a captured response under real engine failures.
+- **The updater.** The updater pulling the new pin onto an appliance was not observed here.

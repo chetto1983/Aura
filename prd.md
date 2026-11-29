@@ -5354,6 +5354,20 @@ the new one over the same volumes (`docs/superpowers/verification/2026-10-24-com
 This does not measure the aura daemon or the agent against these images, the lab VM, or the
 updater applying them to an appliance.
 
+Moved on 2026-11-29 to SearXNG 2026.11.29-254cb8159, and its seven DuckDuckGo engines were
+removed (`docs/superpowers/verification/2026-11-29-searxng-update-and-duckduckgo-removal.md`).
+- Every engine of 2026.10.23 had timed out at once on the lab VM, and web searches came back
+  empty.
+- On the same network the new build answered in 0.3–1.6 s against 0.5–3.1 s.
+- DuckDuckGo suspended the instance after a few queries on both builds, so it only added
+  timeouts.
+- The new build loads wikipedia, wikidata and openstreetmap only with `general.contact_url`.
+  It is the project's address by default; `SEARXNG_CONTACT_URL` overrides it per install.
+- An empty result that SearXNG lists unresponsive engines for is `web_search_unavailable`
+  (`engines_unresponsive`), not "nothing found".
+
+This does not measure latency on another network, or the updater applying the pin.
+
 ## 17. Deployment, backup and recovery
 
 The appliance is Docker Compose. Installation validates target prerequisites, prepares

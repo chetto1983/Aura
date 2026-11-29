@@ -58,11 +58,22 @@ type searxResult struct {
 }
 
 // UnresponsiveEngines is SearXNG's list of [engine, reason] pairs for the engines that did not
-// answer (searx/webutils.py get_json_response). Only its length is read: the pair is backend
-// text that never reaches the model, and a shape change must not fail a search that worked.
+// answer (searx/webutils.py get_json_response). It stays raw and only its length is read: the
+// pair is backend text that never reaches the model, and a reshaped field must not fail a
+// search that answered.
 type searxResponse struct {
-	Results             []searxResult     `json:"results"`
-	UnresponsiveEngines []json.RawMessage `json:"unresponsive_engines"`
+	Results             []searxResult   `json:"results"`
+	UnresponsiveEngines json.RawMessage `json:"unresponsive_engines"`
+}
+
+// unresponsiveCount is how many engines SearXNG listed as not answering; a field that is
+// absent, null or no longer a list counts none, so the search reads as it did before the field.
+func (r searxResponse) unresponsiveCount() int {
+	var engines []json.RawMessage
+	if json.Unmarshal(r.UnresponsiveEngines, &engines) != nil {
+		return 0
+	}
+	return len(engines)
 }
 
 // auraCategoryToSearXNG is the enum→raw map (D-10/D-11). Only general and news are
@@ -117,8 +128,8 @@ func (c *Client) Search(ctx context.Context, params SearchParams) ([]Result, err
 	if err != nil {
 		return nil, &WebError{Code: CodeSearchUnavailable, Reason: ReasonSearxngUnreachable, Message: "search backend unavailable"}
 	}
-	if len(resp.Results) == 0 && len(resp.UnresponsiveEngines) > 0 {
-		return nil, &WebError{Code: CodeSearchUnavailable, Reason: ReasonEnginesUnresponsive, Message: "the search engines did not answer, so this is not an empty result; retry later"}
+	if len(resp.Results) == 0 && resp.unresponsiveCount() > 0 {
+		return nil, &WebError{Code: CodeSearchUnavailable, Reason: ReasonEnginesUnresponsive, Message: "some search engines did not answer and none returned a result, so this may not be an empty result; retry later"}
 	}
 
 	results := c.mapResults(resp, params)

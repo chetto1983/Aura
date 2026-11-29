@@ -379,3 +379,17 @@ func TestSearch_EmptyWithEveryEngineAnsweringIsASuccess(t *testing.T) {
 		t.Fatalf("Search = (%+v, %v), want an empty success", res, err)
 	}
 }
+
+// Only the length of unresponsive_engines is read, so a field SearXNG reshapes into something
+// other than a list must not turn a search that answered into searxng_unreachable.
+func TestSearch_UnresponsiveEnginesOfAnotherShapeDoNotFailTheSearch(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"query":"q","results":[{"title":"T","url":"https://example.org/","content":"c"}],"unresponsive_engines":{"google":"timeout"}}`))
+	}))
+	defer srv.Close()
+
+	res, err := testClient(t, srv.URL).Search(context.Background(), SearchParams{Query: "x"})
+	if err != nil || len(res) != 1 {
+		t.Fatalf("Search = (%+v, %v), want the one result", res, err)
+	}
+}
