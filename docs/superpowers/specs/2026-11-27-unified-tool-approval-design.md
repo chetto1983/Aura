@@ -378,6 +378,46 @@ every profile, as they do today ("what needs approval does not change"). An "alw
 9. **Executed arguments.** When the arguments that ran differ from the model's (shell cwd, plugin pin), the tool
    result says what ran.
 
+## Ungated destructive actions (inventory, 2026-11-29)
+
+This section lists them. It adds no gate. The operator decides case by case which to close, and closing one means a
+new pattern or a new tool review.
+
+**The rule that leaves them open.** The gateway stops a call only when its tier is Destructive (`decide.go:34`,
+`review.go:82`). A mutating tool that is not marked Destructive gets the Normal floor (`classify.go:67-68`) and runs
+reserved and recorded, with no question. Risky is the same: it is recorded, never asked. The one exception is an `ask`
+policy, which can gate any tool under `single_user_hardened` (`review.go:82`). The rows say "no policy" when that
+matters.
+
+**Profiles.** `dev` and `local_trusted` return Allow before any tier is read (`decide.go:76-77`), so every row
+below also holds there, and so does every gateway-Destructive tool (last rows). `single_user_hardened` and
+`server_production` classify as the rows say. A tool's own approval (shell patterns, plugin install and remove, the
+foreign cancel) does not depend on the profile. Every row is checked against the code at HEAD on 2026-11-29. The
+shell rows were also run through the default patterns.
+
+| Action | Profile | Why no gate fires | File:line |
+|---|---|---|---|
+| `write_file` overwrite of an existing file | all four | Mutating, not Destructive: Normal. The tool has no review. Only a path fence refuses it (the skills mount, the scratch mount). | `write_file.go:56`, `classify.go:67-68`, `sandbox_route.go:88` |
+| `patch` (replace or diff-match-patch) | all four | Same: Normal, no review. | `patch.go:78`, `classify.go:67-68` |
+| `shell_exec`: `find … -delete`, `truncate`, `mv a b` over a file, `git reset --hard`, `git clean -fd`, `dd of=file.img`, `echo x > file`, `rm file`, `rm -rf ./dir`, `rm -rf ~`, `rm -rf *` | all four | None of the five default patterns matches them. They target only `rm -rf` of an absolute path, `mkfs`, `dd of=/dev/…`, the fork bomb and a redirect into a block device. The gateway tier is Normal. | `shell_exec_env.go:92-100`, `shell_exec.go:213` |
+| `shell_exec`: any command at all, once the operator sets `AURA_SHELL_DESTRUCTIVE_PATTERNS=off` | all four (config rejects `off` under `server_production`) | An explicit `off` yields no patterns. | `shell_exec_env.go:118-119`, `config_validate.go:289` |
+| `shell_kill` of a background shell | all four | Mutating, Normal. It can only reach a shell the caller owns, so the loss is a job the model started. | `shell_bg_owner.go:260`, `shell_bg_owner.go:75` |
+| `plugin_pack upgrade`, one plugin or all | all four | Pinned Normal on purpose: it acts at once, with no approval. Only install and remove carry the tool's own card. | `pack.go:45`, `classify.go:182`, `pack_upgrade.go:16` |
+| `board update` and `board move` | all four | Pinned Normal. Only `board delete` is Destructive. The card is the operator's own note, and the tool checks only that the card was seen. | `classify.go:127-128`, `board.go:106-107`, `board_actions.go:118` |
+| `task pause` and `task run_now`, on any task, including one another conversation or the cockpit created | all four | `pause` is Normal and `run_now` is Risky: recorded, never asked. Unlike `cancel`, neither checks where the task came from. The mutation guard covers only a message task the operator just approved. | `classify.go:198-199`, `task_pause.go:20`, `task.go:417`, `message_draft_scheduled.go:27` |
+| `skill_manage archive` | all four | Pinned Normal. It can be undone with `restore`. | `classify.go:91`, `skill_write.go:269` |
+| `skill_manage create`, `update` and `install`: an existing skill's body is replaced, or third-party code lands active | all four | Risky, not Destructive: recorded, never asked. Only `delete` is Destructive. | `classify.go:98`, `scoring.go:127-128` |
+| `mail_watch correct` and `add_rule`: a rule that files a sender away hides that person's mail from the digest | all four | Pinned Normal. The headless refusal covers them, but a person asking gets no card. | `classify.go:147-148` |
+| An MCP tool that declares `destructiveHint: false` and also `idempotentHint: true` or `openWorldHint: false` | `single_user_hardened`, `server_production` | The bridge trusts the server's own hints. Only a non-idempotent open-world tool is raised to Destructive. The result is Mutating, Normal. | `bridge_risk.go:277-280` |
+| An MCP tool that declares `readOnlyHint: true` but writes | `single_user_hardened`, `server_production` | The bridge takes the declaration as a read. It never classifies by what the server does. | `bridge_risk.go:266-268` |
+| A trusted-recipe tool tiered Mutate: `update_event`, `update_contact`, `mark_email_read`, `download_media`, `memory_merge_entities` | `single_user_hardened`, `server_production` | The recipe table says reversible write: Normal. `update_event` and `update_contact` overwrite a remote entry. | `bridge_risk.go:55-56`, `bridge_risk.go:78`, `bridge_risk.go:113`, `bridge_risk.go:144` |
+| Every gateway-Destructive tool: `skill_manage delete`, `board delete`, `mail_watch disable` and `remove_rule`, the calendar and WhatsApp tiered Destructive (`send_email`, `delete_email`, `send_message`, …), `memory_forget`, and an unannotated MCP tool | `dev`, `local_trusted` | The profile check returns Allow before the classifier runs: the gateway gates nothing at all. | `decide.go:76-77` |
+
+**Not listed on purpose.**
+- `swarm_spawn`, `image_generate` and `video_generate` are Mutating at the Normal floor, but they destroy nothing.
+  `swarm_spawn` fans out authority the parent already has (`classify.go:259`).
+- `task cancel` of a task the same conversation scheduled runs at once by design (`task_cancel.go:38`).
+
 ## Open for the builder
 
 - Where the durable pending record lives: the paused_states context or a table.
