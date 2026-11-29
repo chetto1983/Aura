@@ -14,8 +14,8 @@ const maxApprovalLineRunes = 120
 const approvalStripped = "<>&\"`"
 
 // approvalLine is the one sanitizer for operator-visible approval text that comes from the
-// model or from stored data: argument keys and the scope labels in the request the model
-// relays, and a tool's description of its target, which only the operator sees. Line breaks
+// model or from stored data: argument keys and the scope labels on the parked call's card,
+// and a tool's description of its target, which only the operator sees. Line breaks
 // and other whitespace become single spaces, control and invisible format characters (bidi
 // overrides, zero-width and tag characters) and approvalStripped are removed, and the result
 // is cut to 120 runes. It folds with NFKC first, as the untrusted envelope does, so a

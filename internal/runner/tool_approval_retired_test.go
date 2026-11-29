@@ -11,8 +11,9 @@ import (
 const retiredText = "This approval came from an earlier version of Aura and was not carried over: the call was not run. Call the tool again if it is still needed."
 
 // D15, AD-M5: a gateway_approval pause minted before the upgrade has no challenge left to
-// answer, so whatever the operator chose it resolves expired with the legacy text, which the
-// model reads without the visible-reply suffix. The expiry sweep's claim reads the same.
+// answer, so whatever the operator answered it resolves expired with the legacy text, which the
+// model reads without the visible-reply suffix. The expiry sweep's claim reads the same. A
+// cancel is not an answer to the pause: it ends the turn.
 func TestRetiredGatewayChallengeResolvesExpired(t *testing.T) {
 	ctx := context.Background()
 	legacy := json.RawMessage(`{"type":"gateway_approval","tool":"skill_manage","tier":"destructive","args_sha256":"f4","tool_call_id":"call-g"}`)
@@ -41,6 +42,25 @@ func TestRetiredGatewayChallengeResolvesExpired(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run(askuser.ActionCancel, func(t *testing.T) {
+		// T8-Q2: a cancel ends the whole turn before any claim is built, so the retired pause's
+		// call reads the cancel text like every other pause the cancel ends, never the legacy text.
+		conv, pauses := newFakeConvStore(), newFakePauseStore()
+		r := &Runner{resumeCommitter: newSplitResumeCommitter(conv, pauses), pause: pauses, Conv: conv}
+		convID := newConvID(t)
+		token, err := r.MintApprovalPause(ctx, convID, question, legacy, allResumeDecisions())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := r.SubmitAnswer(ctx, token, ResponseInput{Action: askuser.ActionCancel}); err != nil {
+			t.Fatalf("submit cancel: %v", err)
+		}
+		turns := conv.turns[convID]
+		if last := turns[len(turns)-1]; last.Content != cancelledContent || last.ToolCallID == "" {
+			t.Fatalf("the model reads %+v, want the cancel text on the pause's call", last)
+		}
+	})
 
 	pending := askuser.Pending{Token: "tok-old", ConversationID: "conv-old", Kind: "approval", ToolCallID: "call-old", ResumeContext: legacy}
 	claim := (&Runner{}).resumeClaim(pending.Token, pending, ResponseInput{Action: askuser.ActionExpired, Content: expiredApprovalContent})

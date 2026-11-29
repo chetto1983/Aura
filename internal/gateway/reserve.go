@@ -3,8 +3,8 @@
 // ungated auto-allow branch in decide.go, an accepted parked call and a standing grant —
 // converges on this single reserve call before Decide returns Allow, taking exactly ONE
 // reservation `start` row before tool.Execute. The operator_id (when an accept or a grant
-// let the call through) rides that ONE
-// start's Meta as the executed marker — never a separate competing Insert (D-03 point 2).
+// let the call through) rides that ONE start's Meta as the executed marker — never a
+// separate competing Insert (D-03 point 2).
 package gateway
 
 import (

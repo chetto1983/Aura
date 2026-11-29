@@ -28,7 +28,7 @@ type responderCtxKey struct{}
 
 // WithResponder marks ctx as an interactive session with a live human responder. The
 // interactive composition root (the runner) sets it; the headless roots (cron
-// agent_job, swarm child) never do — so a gateway approve degrades to deny there.
+// agent_job, swarm child) never do — so a call that needs the operator is denied there.
 func WithResponder(ctx context.Context) context.Context {
 	return context.WithValue(ctx, responderCtxKey{}, true)
 }

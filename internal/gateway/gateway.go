@@ -48,9 +48,9 @@ const (
 )
 
 // Verdict carries the Decide outcome. OperatorID names who answered for the call: the
-// operator of an accept of the parked call or of a standing grant. Plan 35-04 folds it into the SINGLE reservation start Meta, so an operator-approved call is
-// recorded exactly once by its reservation — never by a second competing ledger write
-// (D-03 point 2).
+// operator of an accept of the parked call or of a standing grant. Plan 35-04 folds it into
+// the SINGLE reservation start Meta, so an operator-approved call is recorded exactly once by
+// its reservation — never by a second competing ledger write (D-03 point 2).
 type Verdict struct {
 	Decision   Decision
 	Tier       scoring.RiskTier
@@ -122,9 +122,9 @@ func (e *ErrDenied) Error() string {
 }
 
 // Gateway is the single in-process policy-enforcement point (GATE-01). It holds the
-// resolved runtime profile, the append-only ledger seam, and the session grants; the agent stays DB-free by delegating to it (mirroring how LlmAgent holds
-// *HookManager). A nil *Gateway is an Allow no-op — dev-parity for tests/standalone
-// construction.
+// resolved runtime profile, the append-only ledger seam, and the session grants; the agent
+// stays DB-free by delegating to it (mirroring how LlmAgent holds *HookManager). A nil
+// *Gateway is an Allow no-op — dev-parity for tests/standalone construction.
 type Gateway struct {
 	profile    config.RuntimeProfile
 	store      reservationStore
@@ -166,9 +166,9 @@ func (g *Gateway) SetOperationRegistry(registry idempotency.Registry) {
 }
 
 // EvictSession drops a conversation's session grants (R-41) so a long-running serve daemon
-// does not retain them across conversations. The gateway ledger lives OUTSIDE the tool registry, so the runner's
-// registry-ranging SessionEvictor loop cannot reach it — this explicit call is required.
-// A nil Gateway is a no-op.
+// does not retain them across conversations. The gateway ledger lives OUTSIDE the tool
+// registry, so the runner's registry-ranging SessionEvictor loop cannot reach it — this
+// explicit call is required. A nil Gateway is a no-op.
 func (g *Gateway) EvictSession(convID string) {
 	if g == nil {
 		return

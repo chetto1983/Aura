@@ -98,7 +98,7 @@ func TestApprovalsAPI_ListCanonicalBoundPresentation(t *testing.T) {
 	}}
 	resumeContext, err := approvaltext.ToolApprovalContext("calendar__calendar", card)
 	if err != nil {
-		t.Fatalf("Enrich approval context: %v", err)
+		t.Fatalf("ToolApprovalContext: %v", err)
 	}
 	if err := store.Insert(ownerCtx(), askuser.InsertParams{
 		Token:          token,
