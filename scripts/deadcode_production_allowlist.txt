@@ -8,6 +8,7 @@
 
 # Test-support packages: their whole surface exists for tests.
 github.com/chetto1983/aura/internal/agent/agenttest   fake LLM client, mocks and embedders for agent tests
+github.com/chetto1983/aura/internal/agent/agenttest/shellbox the workspace box double of the shell_exec tests in agent and runner
 github.com/chetto1983/aura/internal/agenteval         the agent eval harness, driven by live tests and scripts/musr_live_run_assert.go
 github.com/chetto1983/aura/internal/dbtest            disposable-database guards for db_integration tests
 github.com/chetto1983/aura/internal/steer/steertest   in-memory steer fake for tests in other packages
