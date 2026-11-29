@@ -329,3 +329,26 @@ func TestBackgroundCallsAnswerOnlyTheirOwnConversation(t *testing.T) {
 		t.Fatalf("the owner's tool_poll = %+v, %v", res, err)
 	}
 }
+
+// A completion says whether its result still waits to be read: one tool_poll already read needs
+// no wake (measured 2026-11-29: the wake fired after the read and the model wrote again).
+func TestBackgroundCallsCompletionKnowsItsResultWasRead(t *testing.T) {
+	calls := NewBackgroundCalls()
+	defer stopCalls(t, calls)
+	got := recordCompletions(calls)
+	turn, _ := backgroundTurn(t, "id-1", "sess-1")
+	tool := newGateTool("eleven__compose_music")
+
+	notice := promote(t, calls, turn, tool)
+	close(tool.release)
+	c := awaitCompletion(t, got)
+	if !c.Unread() {
+		t.Fatal("a result nobody read reports as read")
+	}
+	if _, err := pollTask(turn, calls, notice.TaskID, false); err != nil {
+		t.Fatal(err)
+	}
+	if c.Unread() {
+		t.Fatal("a read result still reports as unread")
+	}
+}

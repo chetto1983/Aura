@@ -250,3 +250,47 @@ func TestWakeWithSteerCanceledContextNeverPushes(t *testing.T) {
 		t.Fatalf("canceled wake called the model %d time(s)", client.CallCount())
 	}
 }
+
+type lateNotice struct {
+	*steertest.Fake
+	text string
+	due  bool
+}
+
+func (n lateNotice) Notice() (string, bool) { return n.text, n.due }
+
+// A wake asks a late notice for its text once it holds the conversation: it delivers that text,
+// and with nothing left to say it queues nothing and runs no turn.
+func TestWakeWithSteerAsksALateNoticeForItsText(t *testing.T) {
+	for name, due := range map[string]bool{"due": true, "nothing left": false} {
+		t.Run(name, func(t *testing.T) {
+			client := agenttest.NewFakeClient(agenttest.ToolCallTurn(textResponseCall("call-wake", "wake handled")))
+			r, _, _ := newTestRunner(t, client)
+			convID := newConvID(t)
+			mustCreate(t, r, convID)
+			inbox := steertest.New(steer.Config{Max: 8, MaxBytes: 1024})
+			r.steer = inbox
+			notice := lateNotice{Fake: inbox, text: "only the unread result", due: due}
+
+			if _, err := drain(r.WakeWithSteer(context.Background(), convID, notice, steer.SourceTool, "both results")); err != nil {
+				t.Fatalf("WakeWithSteer: %v", err)
+			}
+			if queued := inbox.Drain(convID); len(queued) != 0 {
+				t.Fatalf("the wake left %+v queued", queued)
+			}
+			if !due {
+				if n := client.CallCount(); n != 0 {
+					t.Fatalf("a wake with nothing to say called the model %d time(s)", n)
+				}
+				return
+			}
+			var request strings.Builder
+			for _, msg := range client.LastRequest().Messages {
+				request.WriteString(msg.Content)
+			}
+			if got := request.String(); !strings.Contains(got, "only the unread result") || strings.Contains(got, "both results") {
+				t.Fatalf("request = %s, want the notice's own text", got)
+			}
+		})
+	}
+}

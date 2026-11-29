@@ -6,6 +6,7 @@ import (
 	"iter"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -21,6 +22,7 @@ import (
 type recordedWake struct {
 	ctx                               context.Context
 	owner, conversation, source, text string
+	pusher                            runner.SteerPusher
 }
 
 // fakeBackgroundCompletionRunner records every wake and blocks each one until release
@@ -38,7 +40,7 @@ type fakeBackgroundCompletionRunner struct {
 func (f *fakeBackgroundCompletionRunner) WakeWithSteer(
 	ctx context.Context,
 	conversation string,
-	_ runner.SteerPusher,
+	pusher runner.SteerPusher,
 	source string,
 	text string,
 ) iter.Seq2[*agent.Event, error] {
@@ -46,6 +48,7 @@ func (f *fakeBackgroundCompletionRunner) WakeWithSteer(
 		f.mu.Lock()
 		f.wakes = append(f.wakes, recordedWake{
 			ctx: ctx, owner: identityctx.IdentityID(ctx), conversation: conversation, source: source, text: text,
+			pusher: pusher,
 		})
 		if f.active == nil {
 			f.active = make(map[string]int)
@@ -492,5 +495,38 @@ func TestBackgroundCompletionWakeRefusesAnOwnerThatIsNotAnIdentity(t *testing.T)
 	stopDispatcher(t, dispatcher)
 	if wakes := run.recorded(); len(wakes) != 0 {
 		t.Fatalf("wakes = %+v, want none: a wake without a valid root operation must not start", wakes)
+	}
+}
+
+// A result tool_poll read while the wake waited for the conversation is left out of it, and a
+// wake whose results were all read has nothing to deliver (measured 2026-11-29).
+func TestBackgroundCompletionWakeLeavesOutReadResults(t *testing.T) {
+	run := &fakeBackgroundCompletionRunner{started: make(chan struct{}, 8), release: make(chan struct{})}
+	dispatcher := newBackgroundCompletionDispatcher(context.Background(), run, acceptingSteerPusher{})
+	defer stopDispatcher(t, dispatcher)
+	var firstRead, secondRead atomic.Bool
+	toolDone := func(taskID string, read *atomic.Bool) tools.BackgroundCallCompletion {
+		return tools.BackgroundCallCompletion{
+			TaskID: taskID, OwnerID: testWakeOwner, SessionID: "conv-1", Tool: "slow", Status: "completed",
+			Unread: func() bool { return !read.Load() },
+		}
+	}
+
+	dispatcher.NotifyShell(shellDone("sh-1", "exited:0"))
+	waitStarted(t, run.started, "first wake")
+	dispatcher.NotifyTool(toolDone("task-read", &firstRead))
+	dispatcher.NotifyTool(toolDone("task-unread", &secondRead))
+	run.release <- struct{}{}
+	wake := run.waitForWakes(t, 2)[1]
+	run.release <- struct{}{}
+
+	firstRead.Store(true)
+	text, due := runner.WakeText(wake.pusher, wake.text)
+	if !due || !containsAll(text, "task-unread", "tool_poll") || strings.Contains(text, "task-read ") {
+		t.Fatalf("notice = %q, %v; want the unread call only", text, due)
+	}
+	secondRead.Store(true)
+	if text, due := runner.WakeText(wake.pusher, wake.text); due {
+		t.Fatalf("notice = %q, want none once every result was read", text)
 	}
 }

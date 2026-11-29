@@ -51,6 +51,11 @@ func (s *Server) WakeWithSteer(ctx context.Context, conv string, pusher runner.S
 			yield(nil, err)
 			return
 		}
+		// A run registered for a wake with nothing to say would be an empty one in an open cockpit.
+		if _, due := runner.WakeText(pusher, text); !due {
+			unlock()
+			return
+		}
 		ctx = runner.WithThreadLockHeld(ctx)
 		dctx, cancel := context.WithTimeout(ctx, s.runs.cfg.maxWallclock)
 		sess, err := s.runs.Start(runParams{
