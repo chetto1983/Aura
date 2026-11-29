@@ -524,7 +524,7 @@ func assembleChatEnv(
 		// Amendment #91 (fix-plan 1.12): bounded display-only CoT persistence cap.
 		ReasoningPersistMaxRunes: cfg.ReasoningPersistMaxRunes,
 		AlwaysBlock:              alwaysBlockProvider(cfg, newSharedSkillReader(cfg, pool)),
-		ResumeHook:               chainResumeHooks(newPluginResumeHook(toolHandles.Pack), newTaskCancelResumeHook(toolHandles.Task)),
+		ResumeHook:               chainResumeHooks(newTaskCancelResumeHook(toolHandles.Task)),
 		HookManager:              hookManager,
 		// The verify-on-stop evidence ledger (migration 0094). Built ONCE here because it
 		// holds the pool; the runner derives the per-turn read and write halves from it.

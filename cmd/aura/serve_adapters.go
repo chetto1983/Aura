@@ -289,7 +289,7 @@ func registerSkillTools(reg *tools.Registry, cfg *config.Config, writerPool *pgx
 	manageTool := &tools.SkillManageTool{Skills: skillTool}
 	reg.Register(skillTool)
 	reg.Register(manageTool)
-	pack := &tools.PackTool{Approvals: &tools.PluginApprovals{}}
+	pack := &tools.PackTool{}
 	reg.Register(pack)
 	return manageTool, pack
 }

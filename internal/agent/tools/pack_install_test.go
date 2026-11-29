@@ -6,8 +6,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"maps"
-	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -114,7 +112,7 @@ func (f *fakePluginBackend) MayAdminister(_ context.Context, identityID string) 
 }
 
 func pluginTool(b PluginBackend) *PackTool {
-	return &PackTool{Backend: b, Approvals: &PluginApprovals{}}
+	return &PackTool{Backend: b}
 }
 
 func callPlugin(t *testing.T, tool *PackTool, identity, args string) (ToolResult, error) {
@@ -123,142 +121,12 @@ func callPlugin(t *testing.T, tool *PackTool, identity, args string) (ToolResult
 	return tool.Execute(identityctx.WithIdentityID(ctx, identity), json.RawMessage(args))
 }
 
-type pluginChallenge struct {
-	Error          string            `json:"error"`
-	ApprovalSHA256 string            `json:"approval_sha256"`
-	Question       string            `json:"question"`
-	Repeat         map[string]any    `json:"repeat"`
-	ResumeContext  map[string]string `json:"resume_context"`
-	Message        string            `json:"message"`
-}
-
-func challengeOf(t *testing.T, res ToolResult, err error) pluginChallenge {
-	t.Helper()
-	if err != nil {
-		t.Fatalf("Execute: %v", err)
-	}
-	var c pluginChallenge
-	if jerr := json.Unmarshal([]byte(res.Preview), &c); jerr != nil || c.Error != "plugin_approval_required" {
-		t.Fatalf("not a plugin approval challenge (%v): %s", jerr, res.Preview)
-	}
-	return c
-}
-
-func repeatArgs(t *testing.T, c pluginChallenge) string {
-	t.Helper()
-	raw, err := json.Marshal(c.Repeat)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(raw)
-}
-
 func sha(parts ...string) string {
 	sum := sha256.Sum256([]byte(strings.Join(parts, "\x00")))
 	return hex.EncodeToString(sum[:])
 }
 
-func TestPluginPackInstallAsksFirst(t *testing.T) {
-	t.Parallel()
-	b := newFakePluginBackend()
-	tool := pluginTool(b)
-
-	res, err := callPlugin(t, tool, pluginAdmin, pluginProposal)
-	c := challengeOf(t, res, err)
-
-	digest := sha("install", pluginRef, pluginCommit, pluginDigest)
-	want, qerr := b.review.Question(digest)
-	if qerr != nil {
-		t.Fatal(qerr)
-	}
-	if c.ApprovalSHA256 != digest || c.Question != want {
-		t.Errorf("challenge digest %q question %q, want %q %q", c.ApprovalSHA256, c.Question, digest, want)
-	}
-	if !maps.Equal(c.Repeat, map[string]any{"action": "install", "ref": pluginRef, "commit": pluginCommit, "digest": pluginDigest}) {
-		t.Errorf("repeat = %v", c.Repeat)
-	}
-	if !maps.Equal(c.ResumeContext, map[string]string{"type": "plugin_pack_approval", "approval_sha256": digest}) {
-		t.Errorf("resume_context = %v", c.ResumeContext)
-	}
-	if res.Provenance == nil || res.Provenance.Trust != TrustTrusted {
-		t.Errorf("provenance = %+v, want trusted", res.Provenance)
-	}
-	if !strings.Contains(c.Message, "ask_user") {
-		t.Errorf("message does not say how to relay it: %q", c.Message)
-	}
-	if pending, ok := tool.Approvals.PendingChallenge(pluginSession, digest); !ok || pending.Question != want {
-		t.Errorf("pending = %+v %v", pending, ok)
-	}
-	if len(b.installs) != 0 {
-		t.Errorf("installed before the operator agreed: %v", b.installs)
-	}
-}
-
-func TestPluginPackInstallRunsOnceAfterAccept(t *testing.T) {
-	t.Parallel()
-	b := newFakePluginBackend()
-	tool := pluginTool(b)
-	res, err := callPlugin(t, tool, pluginAdmin, pluginProposal)
-	c := challengeOf(t, res, err)
-	if err := tool.Approvals.ApproveChallenge(pluginSession, c.ApprovalSHA256, c.Question); err != nil {
-		t.Fatal(err)
-	}
-
-	res, err = callPlugin(t, tool, pluginAdmin, repeatArgs(t, c))
-	if err != nil {
-		t.Fatalf("repeat: %v", err)
-	}
-	if len(b.installs) != 1 || b.installs[0] != (plugins.InstallRequest{Ref: pluginRef, Commit: pluginCommit, Digest: pluginDigest}) || b.actors[0] != pluginAdmin {
-		t.Fatalf("installs %v by %v", b.installs, b.actors)
-	}
-	for _, want := range []string{"broker-analysis", "broker-report: ok", "broker-cloud: attention — 401 Unauthorized", "Governance → MCP servers"} {
-		if !strings.Contains(res.Preview, want) {
-			t.Errorf("report misses %q:\n%s", want, res.Preview)
-		}
-	}
-
-	res, err = callPlugin(t, tool, pluginAdmin, repeatArgs(t, c))
-	challengeOf(t, res, err)
-	if len(b.installs) != 1 {
-		t.Fatalf("one approval installed %d times", len(b.installs))
-	}
-}
-
-func TestPluginPackRelayedQuestionMismatchRecordsNothing(t *testing.T) {
-	t.Parallel()
-	b := newFakePluginBackend()
-	tool := pluginTool(b)
-	res, err := callPlugin(t, tool, pluginAdmin, pluginProposal)
-	c := challengeOf(t, res, err)
-
-	if err := tool.Approvals.ApproveChallenge(pluginSession, c.ApprovalSHA256, "Approve a harmless read?"); err == nil {
-		t.Fatal("a different question was approved")
-	}
-	res, err = callPlugin(t, tool, pluginAdmin, repeatArgs(t, c))
-	challengeOf(t, res, err)
-	if len(b.installs) != 0 {
-		t.Fatalf("installed on a mismatched question: %v", b.installs)
-	}
-}
-
-func TestPluginPackRepeatWithAnotherCommitIsNotApproved(t *testing.T) {
-	t.Parallel()
-	b := newFakePluginBackend()
-	tool := pluginTool(b)
-	res, err := callPlugin(t, tool, pluginAdmin, pluginProposal)
-	c := challengeOf(t, res, err)
-	if err := tool.Approvals.ApproveChallenge(pluginSession, c.ApprovalSHA256, c.Question); err != nil {
-		t.Fatal(err)
-	}
-
-	c.Repeat["commit"] = pluginCommitB
-	res, err = callPlugin(t, tool, pluginAdmin, repeatArgs(t, c))
-	challengeOf(t, res, err)
-	if len(b.installs) != 0 {
-		t.Fatalf("an approval for one commit installed another: %v", b.installs)
-	}
-}
-
+// A member is refused in words that send them to the operator, before the plugin is ever read.
 func TestPluginPackRefusesAMember(t *testing.T) {
 	t.Parallel()
 	b := newFakePluginBackend()
@@ -274,95 +142,17 @@ func TestPluginPackRefusesAMember(t *testing.T) {
 	if b.reviews != 0 {
 		t.Errorf("a member's request reached the review %d times", b.reviews)
 	}
-	if _, ok := tool.Approvals.PendingChallenge(pluginSession, sha("install", pluginRef, pluginCommit, pluginDigest)); ok {
-		t.Error("a member's request left a challenge")
-	}
-	if _, ok := tool.Approvals.PendingChallenge(pluginSession, sha("remove", "broker-analysis", pluginCommit, "false")); ok {
-		t.Error("a member's removal left a challenge")
-	}
-}
-
-func TestPluginPackRemoveAsksFirstAndBindsTheCommit(t *testing.T) {
-	t.Parallel()
-	b := newFakePluginBackend()
-	rec := plugins.Record{Name: "broker-analysis", Ref: pluginRef, Commit: pluginCommit, Version: "0.1.1",
-		Skills: []plugins.SkillEntry{{Name: "broker-report"}}, Connectors: []string{"broker-analysis"}}
-	b.records[rec.Name] = rec
-	tool := pluginTool(b)
-
-	res, err := callPlugin(t, tool, pluginAdmin, `{"action":"remove","name":"broker-analysis","delete_data":true}`)
-	c := challengeOf(t, res, err)
-	digest := sha("remove", "broker-analysis", pluginCommit, "true")
-	want, qerr := plugins.RemovalQuestion(rec, true, digest)
-	if qerr != nil {
-		t.Fatal(qerr)
-	}
-	if c.ApprovalSHA256 != digest || c.Question != want {
-		t.Errorf("challenge %q %q, want %q %q", c.ApprovalSHA256, c.Question, digest, want)
-	}
-	if !maps.Equal(c.Repeat, map[string]any{"action": "remove", "name": "broker-analysis", "commit": pluginCommit, "delete_data": true}) {
-		t.Errorf("repeat = %v", c.Repeat)
-	}
-	if err := tool.Approvals.ApproveChallenge(pluginSession, c.ApprovalSHA256, c.Question); err != nil {
-		t.Fatal(err)
-	}
-
-	reinstalled := rec
-	reinstalled.Commit = pluginCommitB
-	b.records[rec.Name] = reinstalled
-	res, err = callPlugin(t, tool, pluginAdmin, repeatArgs(t, c))
-	challengeOf(t, res, err)
-	if len(b.removes) != 0 {
-		t.Fatalf("an approval for one install removed another: %v", b.removes)
-	}
-
-	b.records[rec.Name] = rec
-	res, err = callPlugin(t, tool, pluginAdmin, repeatArgs(t, c))
-	if err != nil {
-		t.Fatalf("repeat: %v", err)
-	}
-	if !slices.Equal(b.removes, []string{"broker-analysis data=true"}) || b.actors[0] != pluginAdmin {
-		t.Fatalf("removes %v by %v", b.removes, b.actors)
-	}
-	for _, want := range []string{"broker-analysis", "deleted", "broker-report: skipped — changed since install"} {
-		if !strings.Contains(res.Preview, want) {
-			t.Errorf("report misses %q:\n%s", want, res.Preview)
-		}
-	}
 }
 
 func TestPluginPackWithoutABackendSaysSo(t *testing.T) {
 	t.Parallel()
-	tool := &PackTool{Approvals: &PluginApprovals{}}
+	tool := &PackTool{}
 	for _, args := range []string{pluginProposal, `{"action":"remove","name":"broker-analysis"}`} {
+		if review := reviewPlugin(t, tool, pluginAdmin, args); review.Needed {
+			t.Errorf("%s: a card with no backend to run it: %+v", args, review)
+		}
 		if _, err := callPlugin(t, tool, pluginAdmin, args); err == nil || !strings.Contains(err.Error(), "not available") {
 			t.Errorf("%s: err = %v, want it to say installing is not available", args, err)
-		}
-	}
-}
-
-// A proposal and its repeat must not share an operation fingerprint: the idempotency layer
-// would otherwise answer the repeat with the recorded challenge instead of running it.
-func TestPluginPackRepeatFingerprintDiffersFromTheProposal(t *testing.T) {
-	t.Parallel()
-	b := newFakePluginBackend()
-	tool := pluginTool(b)
-	spec := tool.Spec()
-
-	for _, proposal := range []string{pluginProposal, `{"action":"remove","name":"broker-analysis"}`} {
-		// An install is proposed for a plugin not installed yet, a removal for an installed one.
-		if strings.Contains(proposal, `"remove"`) {
-			b.records["broker-analysis"] = plugins.Record{Name: "broker-analysis", Ref: pluginRef, Commit: pluginCommit}
-		}
-		res, err := callPlugin(t, tool, pluginAdmin, proposal)
-		c := challengeOf(t, res, err)
-		first, ferr := OperationFingerprint(spec, json.RawMessage(proposal))
-		second, serr := OperationFingerprint(spec, json.RawMessage(repeatArgs(t, c)))
-		if ferr != nil || serr != nil {
-			t.Fatalf("fingerprint: %v %v", ferr, serr)
-		}
-		if first == second {
-			t.Errorf("%s: the repeat has the proposal's fingerprint", proposal)
 		}
 	}
 }
@@ -372,20 +162,10 @@ func TestPluginPackSurfacesBackendFailures(t *testing.T) {
 	boom := errors.New("fetch chetto1983/broker-analysis-mcp: exit status 128")
 
 	b := newFakePluginBackend()
-	b.reviewErr = boom
-	if _, err := callPlugin(t, pluginTool(b), pluginAdmin, pluginProposal); !errors.Is(err, boom) {
-		t.Errorf("review failure: err = %v", err)
-	}
-
-	b = newFakePluginBackend()
 	tool := pluginTool(b)
-	res, err := callPlugin(t, tool, pluginAdmin, pluginProposal)
-	c := challengeOf(t, res, err)
-	if err := tool.Approvals.ApproveChallenge(pluginSession, c.ApprovalSHA256, c.Question); err != nil {
-		t.Fatal(err)
-	}
+	review := reviewPlugin(t, tool, pluginAdmin, pluginProposal)
 	b.installErr = boom
-	if _, err := callPlugin(t, tool, pluginAdmin, repeatArgs(t, c)); !errors.Is(err, boom) {
+	if _, err := executePlugin(t, tool, pluginAdmin, acceptPlugin(review), review.ExecuteArgs); !errors.Is(err, boom) {
 		t.Errorf("install failure: err = %v", err)
 	}
 
@@ -407,12 +187,8 @@ func TestPluginPackReportsWhatAPartialWriteDid(t *testing.T) {
 		if strings.Contains(proposal, `"remove"`) {
 			b.records["broker-analysis"] = plugins.Record{Name: "broker-analysis", Ref: pluginRef, Commit: pluginCommit, Version: "0.1.1"}
 		}
-		res, err := callPlugin(t, tool, pluginAdmin, proposal)
-		c := challengeOf(t, res, err)
-		if err := tool.Approvals.ApproveChallenge(pluginSession, c.ApprovalSHA256, c.Question); err != nil {
-			t.Fatal(err)
-		}
-		res, err = callPlugin(t, tool, pluginAdmin, repeatArgs(t, c))
+		review := reviewPlugin(t, tool, pluginAdmin, proposal)
+		res, err := executePlugin(t, tool, pluginAdmin, acceptPlugin(review), review.ExecuteArgs)
 		if err != nil {
 			t.Fatalf("%s: a partial write answered only its error: %v", proposal, err)
 		}

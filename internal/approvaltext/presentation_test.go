@@ -77,8 +77,8 @@ func TestEnrichFallsBackWhenBoundExceeded(t *testing.T) {
 	}
 }
 
-// The relayed challenges are retired (D15): a gateway_approval or shell_exec_approval context left
-// from an earlier version derives no card, and renders its canonical question. Whatever the
+// The relayed challenges are retired (D15): a gateway_approval, shell_exec_approval or
+// plugin_pack_approval context left from an earlier version derives no card, and renders its canonical question. Whatever the
 // context carries never reaches a surface.
 func TestRetiredContextsDeriveNoCard(t *testing.T) {
 	t.Parallel()
@@ -87,6 +87,9 @@ func TestRetiredContextsDeriveNoCard(t *testing.T) {
 			`{"type":"gateway_approval","tool":"board","tier":"destructive","target":"Fattura fornitore · Fatto"}`},
 		"shell": {"Approve shell_exec command?\ncwd: /srv/aura\ncommand:\nrm -rf build\nsha256: deadbeef",
 			`{"type":"shell_exec_approval","command_sha256":"deadbeef"}`},
+		"plugin": {"Approve plugin removal?\nplugin: \"acme-tools\" \"1.0.0\"\nsource: acme/plugins/acme-tools@0123456789abcdef0123456789abcdef01234567\n" +
+			"skills (0): none\nconnectors (0): none\nplugin data: kept\nsha256: deadbeef",
+			`{"type":"plugin_pack_approval","approval_sha256":"deadbeef"}`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			raw, err := Enrich(tc.question, json.RawMessage(tc.context))

@@ -37,10 +37,7 @@ func TestSkillsUsageDropsApprove(t *testing.T) {
 // resume context that is not theirs, and must not fail the resume for the operator.
 func TestResumeChainIgnoresSkillApproval(t *testing.T) {
 	t.Parallel()
-	chain := chainResumeHooks(
-		newPluginResumeHook(&tools.PackTool{Approvals: &tools.PluginApprovals{}}),
-		newTaskCancelResumeHook(&tools.TaskTool{CancelApprovals: &tools.TaskCancelApprovals{}}),
-	)
+	chain := chainResumeHooks(newTaskCancelResumeHook(&tools.TaskTool{CancelApprovals: &tools.TaskCancelApprovals{}}))
 	err := chain(context.Background(), askuser.Pending{
 		ConversationID: "conv-legacy",
 		Kind:           tools.KindApproval,

@@ -11,6 +11,15 @@ import (
 	"github.com/chetto1983/aura/internal/askuser"
 )
 
+func rawJSON(t *testing.T, v any) json.RawMessage {
+	t.Helper()
+	raw, err := json.Marshal(v)
+	if err != nil {
+		t.Fatalf("marshal json: %v", err)
+	}
+	return raw
+}
+
 type fakePauseLister struct {
 	pending []askuser.Pending
 	err     error

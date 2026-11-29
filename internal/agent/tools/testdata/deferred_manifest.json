@@ -4841,7 +4841,7 @@
     "name": "plugin_pack",
     "deferred": true,
     "summary": "Read, install, upgrade (update to the latest version) or remove a knowledge-work plugin pack — its skills, connectors and commands — as one unit.",
-    "description": "Read a knowledge-work plugin PACK from its repository, and install, upgrade or remove one as a unit: its skills, its MCP connectors, and its commands. The skills catalogue indexes a pack's skills individually and DROPS the grouping — `call-prep` is listed as `anthropics/knowledge-work-plugins/call-prep` with no sign that it belongs to `sales`, nor of the connectors that ship beside it. This puts the pack back together.\n\naction=list \u003cowner/repo\u003e summarizes every pack in a repository. action=show \u003cowner/repo/plugin\u003e gives one in full as the REPOSITORY holds it; its `installed here:` line is what this deployment runs.\n\naction=install \u003cowner/repo/plugin\u003e installs the plugin's skills and connectors together. action=remove name=\u003cplugin\u003e removes an installed plugin; delete_data=true also deletes its data in your box. Neither acts on the first call: it returns plugin_approval_required with the operator's question. Relay it with ask_user kind=\"approval\", copying question and resume_context exactly, and after the operator accepts call plugin_pack again with exactly the arguments in repeat.\n\naction=upgrade name=\u003cplugin\u003e updates an installed plugin to the latest version on its repository's default branch, and without a name updates every installed plugin. It acts at once, with no approval; if a new connector does not start, the old version stays. At the same version it puts back a connector that went missing. A plugin is upgraded only when the upgrade's report says so.\n\nOnly the operator may install, upgrade or remove plugins; anyone else is told to ask them.",
+    "description": "Read a knowledge-work plugin PACK from its repository, and install, upgrade or remove one as a unit: its skills, its MCP connectors, and its commands. The skills catalogue indexes a pack's skills individually and DROPS the grouping — `call-prep` is listed as `anthropics/knowledge-work-plugins/call-prep` with no sign that it belongs to `sales`, nor of the connectors that ship beside it. This puts the pack back together.\n\naction=list \u003cowner/repo\u003e summarizes every pack in a repository. action=show \u003cowner/repo/plugin\u003e gives one in full as the REPOSITORY holds it; its `installed here:` line is what this deployment runs.\n\naction=install \u003cowner/repo/plugin\u003e installs the plugin's skills and connectors together. action=remove name=\u003cplugin\u003e removes an installed plugin; delete_data=true also deletes its data in your box. Call either directly and never ask the operator beforehand: Aura shows the operator the plugin, the commit and what it installs or removes, and runs exactly that once they approve, setting commit and digest itself.\n\naction=upgrade name=\u003cplugin\u003e updates an installed plugin to the latest version on its repository's default branch, and without a name updates every installed plugin. It acts at once, with no approval; if a new connector does not start, the old version stays. At the same version it puts back a connector that went missing. A plugin is upgraded only when the upgrade's report says so.\n\nOnly the operator may install, upgrade or remove plugins; anyone else is told to ask them.",
     "parameters": {
       "type": "object",
       "properties": {
@@ -4866,11 +4866,11 @@
         },
         "commit": {
           "type": "string",
-          "description": "Only when repeating an approved install or removal: copy it from repeat."
+          "description": "Aura sets it on the install or removal the operator approved. Leave it out."
         },
         "digest": {
           "type": "string",
-          "description": "Only when repeating an approved install: copy it from repeat."
+          "description": "Aura sets it on the install the operator approved. Leave it out."
         },
         "delete_data": {
           "type": "boolean",

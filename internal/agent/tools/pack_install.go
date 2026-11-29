@@ -2,11 +2,11 @@ package tools
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/chetto1983/aura/internal/identityctx"
@@ -24,16 +24,6 @@ type PluginBackend interface {
 	Get(name string) (plugins.Record, bool, error)
 	MayAdminister(ctx context.Context, identityID string) (bool, error)
 }
-
-// PluginApprovals is the plugin approvals' own store. It is not the shell's: separate
-// instances keep the key spaces apart, so the shell's resume hook cannot approve a plugin. A
-// challenge carries no data: the repeat recomputes its digest from the plugin it acts on.
-type PluginApprovals = ApprovalStore[struct{}]
-
-// PluginApprovalContext is the resume_context type of a plugin approval.
-const PluginApprovalContext = "plugin_pack_approval"
-
-var pluginApprovalPrompt = approvalPrompt{tool: "plugin_pack", name: "plugin_approval", contextType: PluginApprovalContext}
 
 var (
 	errNoPluginBackend = errors.New("plugin_pack: installing, upgrading and removing plugins is not available here — " +
@@ -58,50 +48,34 @@ func (t *PackTool) operator(ctx context.Context) (string, error) {
 	return actor, nil
 }
 
-// install reviews the plugin and asks; the repeat of an approved review installs it once. A
-// repeat that is not approved — another commit, a replayed one, a refused question — is
-// answered with a fresh review and challenge.
-func (t *PackTool) install(ctx context.Context, a packArgs) (ToolResult, error) {
+// install runs the accepted call: the commit and digest on it are the ones the operator's card
+// showed (ReviewCall). Without the accept an install of an installed plugin still says how to
+// upgrade it, since the review gave it no card, and anything else is refused.
+func (t *PackTool) install(ctx context.Context, raw json.RawMessage, a packArgs) (ToolResult, error) {
 	actor, err := t.operator(ctx)
 	if err != nil {
 		return ToolResult{}, err
 	}
-	session := SessionIDFromContext(ctx)
-	if a.Commit != "" || a.Digest != "" {
-		if t.Approvals.Consume(session, approvalDigest("install", a.Ref, a.Commit, a.Digest)) {
-			report, err := t.Backend.Install(ctx, actor, plugins.InstallRequest{Ref: a.Ref, Commit: a.Commit, Digest: a.Digest})
-			if err != nil && !report.Started() {
-				return ToolResult{}, fmt.Errorf("plugin_pack install %s: %w", a.Ref, err)
-			}
-			return NewResult(ctx, installReport(report, err))
+	if err := t.requireOperatorAccept(ctx, raw, "install "+a.Ref); err != nil {
+		if _, unapproved := errors.AsType[*OperatorRequiredError](err); !unapproved {
+			return ToolResult{}, err
 		}
-	}
-	review, err := t.Backend.Review(ctx, a.Ref)
-	if err != nil {
+		if review, rec, installed, rerr := t.reviewRef(ctx, a.Ref); rerr == nil && installed {
+			return NewResult(ctx, fmt.Sprintf("Plugin %s is already installed at %s (%s). The repository's default branch has %s (%s). "+
+				"To move to it: plugin_pack action=upgrade name=%s.\n", rec.Name, rec.Version, rec.Commit, review.Version, review.Commit, rec.Name))
+		}
 		return ToolResult{}, err
 	}
-	// An install of an installed plugin can only be refused after the accept, so it gets no card.
-	if rec, installed, err := t.Backend.Get(review.Name); err != nil || installed {
-		if err != nil {
-			return ToolResult{}, fmt.Errorf("plugin_pack install %s: %w", review.Ref, err)
-		}
-		return NewResult(ctx, fmt.Sprintf("Plugin %s is already installed at %s (%s). The repository's default branch has %s (%s). "+
-			"To move to it: plugin_pack action=upgrade name=%s.\n", rec.Name, rec.Version, rec.Commit, review.Version, review.Commit, rec.Name))
+	report, err := t.Backend.Install(ctx, actor, plugins.InstallRequest{Ref: a.Ref, Commit: a.Commit, Digest: a.Digest})
+	if err != nil && !report.Started() {
+		return ToolResult{}, fmt.Errorf("plugin_pack install %s: %w", a.Ref, err)
 	}
-	digest := approvalDigest("install", review.Ref, review.Commit, review.Digest)
-	question, err := review.Question(digest)
-	if err != nil {
-		return ToolResult{}, fmt.Errorf("plugin_pack install %s: %w", review.Ref, err)
-	}
-	challenge := t.Approvals.CreateChallenge(session, digest, question, struct{}{})
-	return pluginApprovalPrompt.required(challenge.Digest, challenge.Question, map[string]any{
-		"action": "install", "ref": review.Ref, "commit": review.Commit, "digest": review.Digest,
-	}), nil
+	return NewResult(ctx, installReport(report, err))
 }
 
-// remove asks, then removes once. The approval is bound to the installed commit: a reinstall
-// at another commit since makes it count for nothing.
-func (t *PackTool) remove(ctx context.Context, a packArgs) (ToolResult, error) {
+// remove runs the accepted removal once, and only of the install its card named: a reinstall
+// at another commit since the review makes the accept run nothing.
+func (t *PackTool) remove(ctx context.Context, raw json.RawMessage, a packArgs) (ToolResult, error) {
 	actor, err := t.operator(ctx)
 	if err != nil {
 		return ToolResult{}, err
@@ -114,23 +88,18 @@ func (t *PackTool) remove(ctx context.Context, a packArgs) (ToolResult, error) {
 	if !ok {
 		return ToolResult{}, fmt.Errorf("plugin_pack: %q is not installed", name)
 	}
-	session := SessionIDFromContext(ctx)
-	digest := approvalDigest("remove", rec.Name, rec.Commit, strconv.FormatBool(a.DeleteData))
-	if a.Commit == rec.Commit && t.Approvals.Consume(session, digest) {
-		report, err := t.Backend.Remove(ctx, actor, rec.Name, a.DeleteData)
-		if err != nil && !report.Started() {
-			return ToolResult{}, fmt.Errorf("plugin_pack remove %s: %w", rec.Name, err)
-		}
-		return NewResult(ctx, removeReport(report, err))
+	if err := t.requireOperatorAccept(ctx, raw, "remove "+rec.Name); err != nil {
+		return ToolResult{}, err
 	}
-	question, err := plugins.RemovalQuestion(rec, a.DeleteData, digest)
-	if err != nil {
+	if a.Commit != rec.Commit {
+		return ToolResult{}, notRunError(fmt.Sprintf("The removal of plugin %s was approved at commit %s, but it was reinstalled at %s since: "+
+			"it was not run. Call it again if it is still needed.", rec.Name, a.Commit, rec.Commit))
+	}
+	report, err := t.Backend.Remove(ctx, actor, rec.Name, a.DeleteData)
+	if err != nil && !report.Started() {
 		return ToolResult{}, fmt.Errorf("plugin_pack remove %s: %w", rec.Name, err)
 	}
-	challenge := t.Approvals.CreateChallenge(session, digest, question, struct{}{})
-	return pluginApprovalPrompt.required(challenge.Digest, challenge.Question, map[string]any{
-		"action": "remove", "name": rec.Name, "commit": rec.Commit, "delete_data": a.DeleteData,
-	}), nil
+	return NewResult(ctx, removeReport(report, err))
 }
 
 // installReport is the account of an install. One that stopped part way says why first, then
