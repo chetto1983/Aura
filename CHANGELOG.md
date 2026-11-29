@@ -3,6 +3,35 @@
 Notable changes to Aura, newest first. Each section is also the text of its
 [GitHub release](https://github.com/chetto1983/Aura/releases); the full history is in git.
 
+## Unreleased
+
+### One approval card for a gated call
+
+- Under `single_user_hardened`, a call the gateway gates (a Destructive tool, or a tool an `ask`
+  policy names) no longer asks the model to relay an approval question. Aura holds the call
+  before it runs and shows one card with the scope options in the cockpit and on Telegram.
+  After an accept it runs the original call once, as the first step of the continuation. A
+  decline or an expiry answers the call with a text the model reads, and nothing runs.
+- An approval question left open by an earlier version resolves as expired, whatever the
+  answer, and the model reads that it came from an earlier version and was not run.
+
+### Reverting the unified approval
+
+- A release that reverts the unified approval must first close every open `tool_approval`
+  pause. A Go data upgrade (the `aura.data_upgrades` mechanism of migration 0159, run by
+  `aura db migrate`) moves each `pending` record to `expired` and each `accepted` record to
+  `not_run`, and appends a text written for the revert on its call id, before the reverted
+  binary serves. The legacy text does not fit, since it names an earlier version, and
+  `accepted` cannot move to `expired`.
+- If a revert forgets it, migration 0160's trigger still guards the pending records.
+  `CheckMigrationHead` refuses to boot a binary whose newest embedded migration is not the
+  database's version, so any reverting release that can boot keeps 0160 embedded, and with it
+  the trigger on `aura.paused_states`. The reverted binary's resolve of a parked call whose
+  record is still `pending` then fails (SQLSTATE 55000) and the record stays pending, instead
+  of answering the call as if it had run. Measured on a disposable database on 2026-11-29 by
+  `TestTriggerRefusesResumingAToolApprovalPauseWithAPendingRecord`. The trigger does not guard
+  an `accepted` record, whose pause is already resolved: only the data upgrade closes it.
+
 ## v1.2.0 — 2026-10-24
 
 About 780 commits since v1.1.0 of 2026-10-08. The documents get a workspace of their own,
