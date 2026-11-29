@@ -705,6 +705,39 @@ fact (`reason=message_review`). In every profile it is a `Refusal`, like the oth
 answers, so the chat shows it as refused rather than as an error. Not shown: the lab VM, and a
 reviewed send whose claim mismatches in a chat.
 
+**The host holds a gated call and asks; the model never relays an approval (2026-11-29).**
+Spec `docs/superpowers/specs/2026-11-27-unified-tool-approval-design.md`, plan
+`docs/superpowers/plans/2026-11-27-unified-tool-approval.md`, Phase 1. On a strict profile a
+call the gateway gates no longer comes back to the model as a challenge to copy into `ask_user`:
+- The host parks it before it runs. One transaction writes the assistant turn, the pause and a
+  `aura.tool_approvals` record (migration 0160).
+- The cockpit and Telegram show one card with the scopes.
+- An accept runs the original call once, as the first step of the continuation.
+- A decline or an expiry answers the call with a text the model reads.
+
+The gateway's model-relayed challenge is deleted. A gated call that reaches dispatch without being
+parked is refused (`approval_not_parked`). That covers no identity, a delegated dispatch, an unloaded
+deferred tool, and a call nested inside another tool's call, so a nested gated call cannot be approved
+today. A `gateway.Review` error refuses the call with its own text. In a batch that writes, the calls
+after the parked one do not run: each one reads that it is held and should be called again.
+
+Measured on the lab VM at `667ec3ff9`
+(`docs/superpowers/verification/2026-11-29-unified-approval-phase1-gateway.md`):
+- **Accept.** A `board delete` took 3 model calls and about 28 s, against 7 calls and about 80 s with
+  two approvals on 2026-11-27. The record went `pending → accepted → running → done` (`once`, with
+  the operator's id), the call ran once, and the ledger holds one `start` and one `end`.
+- **Decline.** It answered the specified text and ran nothing. The held search sibling ran nothing and
+  left no ledger row.
+- **Telegram.** The Italian card carried the scope keyboard.
+- **Phase 1 prompt.** The model calls a destructive `shell_exec` directly, with no pre-question. The
+  shell's own challenge is still relayed until Phase 2.
+
+Not shown:
+- the `conversation` and `always` scopes live;
+- a read-only batch whose siblings all run in the park round;
+- an actual revert release (only the 0160 trigger guard, see `CHANGELOG.md`);
+- a cockpit that labels a held call correctly: this run found it labelled as completed.
+
 ## 6. Model runtime and hot settings
 
 Provider, endpoint, model, supported reasoning settings, limits, credentials, loop
