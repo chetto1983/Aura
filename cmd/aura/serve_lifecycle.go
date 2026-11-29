@@ -70,6 +70,10 @@ func installBackgroundCompletions(
 // killing it first would wake its conversation with a completion that shutdown itself produced.
 // A backgrounded call reads its hook when it settles, and Stop drops what settles after it.
 func shutdownBackgroundWork(env *serveEnv) {
+	// The first shutdown step: the runner must know before any turn is canceled, a wake's included.
+	if env.chatEnv != nil && env.run != nil {
+		env.run.BeginShutdown()
+	}
 	env.mediaRecovery.Stop()
 	if env.mediaWatcher != nil {
 		stopBackground("video job watcher", env.mediaWatcher.Stop)

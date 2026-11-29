@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"iter"
 	"net"
 	"net/http"
 	"slices"
@@ -184,20 +185,33 @@ func TestDrainShutdownCancelsDetachedRunsBeforeJoiningChannels(t *testing.T) {
 	}
 }
 
-// The drain tells the runner first, so a turn it cancels from then on is not logged as a Stop.
-func TestDrainShutdownTellsTheRunnerBeforeItCancelsAnyTurn(t *testing.T) {
-	run := &runner.Runner{}
-	var toldBeforeTheWebTurns bool
-	env := &serveEnv{
-		chatEnv:          &chatEnv{run: run},
-		httpSrv:          &http.Server{},
-		channels:         channels.NewRegistry(),
-		beginWebShutdown: func() { toldBeforeTheWebTurns = run.ShuttingDown() },
+// shutdownProbeWake records, when the dispatcher cancels it, whether the runner already knew the
+// daemon was stopping.
+type shutdownProbeWake struct {
+	run     *runner.Runner
+	started chan struct{}
+	told    chan bool
+}
+
+func (p shutdownProbeWake) WakeWithSteer(ctx context.Context, _ string, _ runner.SteerPusher, _, _ string) iter.Seq2[*agent.Event, error] {
+	return func(func(*agent.Event, error) bool) {
+		p.started <- struct{}{}
+		<-ctx.Done()
+		p.told <- p.run.ShuttingDown()
 	}
+}
 
-	drainShutdown(context.Background(), env)
+// The first shutdown step tells the runner before it cancels any turn, a background wake's
+// included, so a turn canceled from then on is not logged as a Stop.
+func TestShutdownTellsTheRunnerBeforeItCancelsAWake(t *testing.T) {
+	probe := shutdownProbeWake{run: &runner.Runner{}, started: make(chan struct{}, 1), told: make(chan bool, 1)}
+	dispatcher := newBackgroundCompletionDispatcher(context.Background(), probe, acceptingSteerPusher{})
+	dispatcher.NotifyShell(shellDone("sh-1", "exited:0"))
+	waitStarted(t, probe.started, "the wake")
 
-	if !toldBeforeTheWebTurns {
-		t.Fatal("the web turns were cancelled before the runner knew the daemon was stopping")
+	shutdownBackgroundWork(&serveEnv{chatEnv: &chatEnv{run: probe.run}, backgroundCompletions: dispatcher})
+
+	if !<-probe.told {
+		t.Fatal("the wake was canceled before the runner knew the daemon was stopping")
 	}
 }
