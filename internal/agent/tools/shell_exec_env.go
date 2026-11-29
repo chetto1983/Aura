@@ -88,9 +88,13 @@ func destructiveShellMatch(command string) (bool, error) {
 // operator can replace the set with AURA_SHELL_DESTRUCTIVE_PATTERNS, or disable
 // the gate entirely with an explicit "off" (an empty value keeps the defaults).
 var defaultDestructivePatterns = []*regexp.Regexp{
-	// rm -rf of any absolute path (and -fr, optional sudo), quoted or not: whatever follows the
-	// slash, a glob and a variable included.
-	regexp.MustCompile(`(?i)\brm\s+(-[a-z]*\s+)*-?[rf]*\s*-?[rf]+[a-z]*\s+(--no-preserve-root\s+)?["']?/`),
+	// rm with a short option holding r or f, or --recursive or --force, followed in the same
+	// command by a word that starts, after an optional quote, at /, at ~ or at $HOME. Other
+	// options and targets may sit around both, and whatever follows the start counts, a glob and
+	// a variable included. The words stop at a space or tab, and at ; & | ( ) < > or a newline,
+	// so a path in the next command, a pipe or a redirect is not a target. A target built when
+	// the command runs ($(echo /)), find -delete and xargs rm are out of its reach.
+	regexp.MustCompile(`(?i)\brm([ \t]+[^\s;&|()<>]+)*?[ \t]+(-[a-z]*[rf][a-z]*|--recursive|--force)([ \t]+[^\s;&|()<>]+)*?[ \t]+["']?(/|~|\$\{?HOME\b)`),
 	// mkfs.* — formatting a filesystem onto a device.
 	regexp.MustCompile(`(?i)\bmkfs(\.[a-z0-9]+)?\b`),
 	// dd writing to a raw block device.

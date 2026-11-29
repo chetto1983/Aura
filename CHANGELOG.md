@@ -22,6 +22,9 @@ Notable changes to Aura, newest first. Each section is also the text of its
   directory. It holds in tasks too. The approval covers whatever the text points to when it runs:
   a variable, a `$(...)`, a glob or a script the command calls can reach other files on a later
   run. The card says so. A command written differently, or another directory, asks again.
+- More `rm` commands count as destructive, so they ask in a chat and are refused in a task:
+  with `--` or further options, with `--recursive` or `--force`, with an absolute target that is
+  not the first, and on the home directory (`$HOME`, `~`).
 - An `ask` or `deny` tool policy, `server_production`, and real deletions with no "Always
   approve" behave as before. Email and WhatsApp sends still go through their own message review,
   which an "Always approve" does not skip. WhatsApp `send_file`,

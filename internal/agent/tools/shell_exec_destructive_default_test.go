@@ -45,6 +45,23 @@ func TestDestructiveShellDefaultPatternsCoverConservativeSet(t *testing.T) {
 		"rm -rf /.cache",
 		`rm -rf "/workspace/documents"`,
 		"rm -rf '/'",
+		// Forms the peer review ran with no card (2026-11-29, I3): an end of options, more
+		// options, long options, an absolute target that is not first, and the home directory.
+		"rm -rf -- /",
+		"rm -rf -- /*",
+		"rm -rf -v /",
+		"rm -fr -v /",
+		"rm -rf --verbose /",
+		"rm -rf --one-file-system /workspace",
+		"rm --recursive --force /",
+		"rm --force -r /",
+		"rm -rf build /workspace/documents",
+		"rm -rf ./x /workspace",
+		"rm -rf $HOME",
+		`rm -rf "$HOME"`,
+		"rm -rf ${HOME}/",
+		"rm -rf ~",
+		"rm -rf ~/",
 		"mkfs.ext4 /dev/sda1",
 		"dd if=/dev/zero of=/dev/sda",
 		":(){ :|:& };:",
@@ -69,6 +86,17 @@ func TestDestructiveShellDefaultPatternsCoverConservativeSet(t *testing.T) {
 		`rm -rf "node_modules"`,
 		"git status",
 		"python3 build.py",
+		// Only a target of the rm itself counts: not a path below a relative one, nor one in
+		// the next command, a pipe or a redirect.
+		"rm -rf build/sub",
+		"rm -rf -- build",
+		"rm -rf build && ls /tmp",
+		"rm -rf build; cat /etc/hosts",
+		"rm -rf build | tee /tmp/log",
+		"rm -rf build > /tmp/log",
+		"rm -rf build\nls /tmp",
+		"rm -rf build~",
+		"rm -v /tmp/one-file.txt",
 	}
 	for _, cmd := range benign {
 		ok, err := destructiveShellMatch(cmd)
