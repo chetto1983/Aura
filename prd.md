@@ -739,6 +739,26 @@ Not shown:
 - the first pass showed a held call as completed; after migration 0163 (`conversation_turns.held`)
   the re-check at `24602e376` showed it as not run, live and after a reload. The run scores 9.85.
 
+**A person's `always` reaches runs without a person (2026-11-29).** Spec
+`docs/superpowers/specs/2026-11-29-approvals-without-a-person-design.md`. Read from the lab VM
+ledger, times UTC:
+- 09:52:34, an `always` grant was recorded for `broker-analysis__run_hooks`;
+- a scheduled `agent_job` naming that tool was then approved;
+- 09:54:20, the job's call was denied `no_approver`, tier `destructive`.
+
+The gateway refused before it read any grant, and the model rebuilt the task without the tool. The
+tier came from the bridge's precaution: the server declares the tool not destructive, and it is
+neither idempotent nor closed-world.
+
+The operator decided two rules, under `single_user_hardened`:
+- an `always` grant is read with or without a person; a session grant still needs a responder;
+- a tool that is Destructive only by that precaution runs where nobody can be asked.
+
+Real deletions and sends still need an `always`, an `ask` policy is still denied unattended,
+`server_production` is unchanged, and a chat with a person in it asks as before.
+
+Not shown: a job blocked on a tool that really destroys something; the VM run after the change.
+
 ## 6. Model runtime and hot settings
 
 Provider, endpoint, model, supported reasoning settings, limits, credentials, loop
