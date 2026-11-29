@@ -225,10 +225,12 @@ func TestNonOperatorAcceptStillRefused(t *testing.T) {
 	if _, err := executePlugin(t, tool, "member-1", acceptPlugin(review), review.ExecuteArgs); err == nil || !strings.Contains(err.Error(), "Governance → Plugins") {
 		t.Fatalf("a member's accepted call: err = %v, want the operator refusal", err)
 	}
-	byMember := acceptPlugin(review)
-	byMember.OperatorID = "member-1"
-	if _, err := executePlugin(t, tool, pluginAdmin, byMember, review.ExecuteArgs); err == nil || !strings.Contains(err.Error(), "Governance → Plugins") {
-		t.Fatalf("an accept by a member: err = %v, want the operator refusal", err)
+	for _, operator := range []string{"member-1", ""} {
+		accept := acceptPlugin(review)
+		accept.OperatorID = operator
+		if _, err := executePlugin(t, tool, pluginAdmin, accept, review.ExecuteArgs); err == nil || !strings.Contains(err.Error(), "Governance → Plugins") {
+			t.Fatalf("an accept by %q: err = %v, want the operator refusal", operator, err)
+		}
 	}
 	if len(b.installs) != 0 {
 		t.Fatalf("a non-operator's accept installed: %v", b.installs)
