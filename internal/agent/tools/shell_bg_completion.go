@@ -15,6 +15,9 @@ type BackgroundShellCompletion struct {
 	SessionID string
 	Status    string
 	Duration  time.Duration
+	// Unread reports whether the finished shell's output still waits for shell_poll: a read one
+	// needs no wake.
+	Unread func() bool
 }
 
 // BackgroundShellCompletionHook receives one terminal fact per background shell.
@@ -49,6 +52,7 @@ func (s *bgShell) notifyCompletion() {
 		SessionID: s.sessionID,
 		Status:    s.statusLocked(),
 		Duration:  time.Since(s.startedAt),
+		Unread:    s.unread,
 	}
 	s.mu.Unlock()
 
@@ -68,4 +72,10 @@ func (s *bgShell) notifyCompletion() {
 		}
 	}()
 	hook(completion)
+}
+
+func (s *bgShell) unread() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return !s.finalRead
 }
