@@ -1181,7 +1181,7 @@ services:
     # ghcr.io, not Docker Hub: same digest, no anonymous pull rate limit. The updater's
     # image cleanup compares repositories across registries, so the old Docker Hub tag
     # still goes (deploy/aura-image-update.sh image_repository).
-    image: ghcr.io/searxng/searxng:2026.10.23-629368e40
+    image: ghcr.io/searxng/searxng:2026.11.29-254cb8159
     container_name: aura-searxng
     restart: unless-stopped
     environment:
