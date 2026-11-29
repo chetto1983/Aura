@@ -17,6 +17,15 @@ use_default_settings:
       - ahmia
       - radio browser
       - torch
+      # DuckDuckGo suspends this instance after a few queries (measured 2026-11-29 on the lab
+      # VM and the workstation, old and new image alike), so it only adds timeouts.
+      - ddg definitions
+      - duckduckgo
+      - duckduckgo web
+      - duckduckgo images
+      - duckduckgo videos
+      - duckduckgo news
+      - duckduckgo weather
 
 general:
   instance_name: "Aura SearXNG"
