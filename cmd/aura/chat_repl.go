@@ -186,8 +186,8 @@ func renderAndAnswerPauses(ctx context.Context, d replDeps, reader *bufio.Reader
 }
 
 // promptForPause renders the pause inline per kind (D-A3-02) and reads the answer:
-// clarification = free-text; approval = [y/N] default No, or numbered 1..N when it offers
-// options; choice = numbered 1..N.
+// clarification = free-text; approval = [y/N] default No, or numbered 1..N plus Decline when it
+// offers options; choice = numbered 1..N.
 // It reads from the SHARED REPL reader (WR-01) — never a fresh bufio.Reader over the
 // same stdin, which would drop buffered scripted input.
 func promptForPause(d replDeps, p askuser.Pending, reader *bufio.Reader) runner.ResponseInput {
@@ -201,13 +201,19 @@ func promptForPause(d replDeps, p askuser.Pending, reader *bufio.Reader) runner.
 		}
 		return runner.ResponseInput{Action: askuser.ActionDecline}
 	// An approval that offers options is answered by one, as a choice is (T12-C4): its accept
-	// must name a stored option, and anything else declines.
+	// must name a stored option. It also lists the decline as the last choice, which anything
+	// else answers too.
 	case p.Kind == tools.KindApproval || p.Kind == tools.KindChoice:
 		_, _ = fmt.Fprintf(d.out, "\n\x1b[1m? %s\x1b[0m\n", p.Question)
 		for i, o := range opts {
 			_, _ = fmt.Fprintf(d.out, "  %d) %s\n", i+1, o.Label)
 		}
-		_, _ = fmt.Fprint(d.out, "select 1-", len(opts), ": ")
+		choices := len(opts)
+		if p.Kind == tools.KindApproval {
+			choices++
+			_, _ = fmt.Fprintf(d.out, "  %d) Decline\n", choices)
+		}
+		_, _ = fmt.Fprint(d.out, "select 1-", choices, ": ")
 		line, _ := reader.ReadString('\n')
 		if idx, ok := parseChoice(trimLine(line), len(opts)); ok {
 			return runner.ResponseInput{Action: askuser.ActionAccept, Content: opts[idx].Value}

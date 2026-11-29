@@ -140,8 +140,11 @@ func TestApprovalWithOptionsIsAnsweredByItsOption(t *testing.T) {
 		got.Content != "gateway_scope:once:shell_exec" {
 		t.Fatalf("answer = %+v, want the accept of the once option", got)
 	}
-	if !strings.Contains(out.String(), "1) Approve once") {
-		t.Fatalf("prompt = %q, want the option listed", out.String())
+	if !strings.Contains(out.String(), "1) Approve once\n  2) Decline\nselect 1-2: ") {
+		t.Fatalf("prompt = %q, want the option and an explicit decline listed", out.String())
+	}
+	if got := promptForPause(d, p, bufio.NewReader(strings.NewReader("2\n"))); got.Action != askuser.ActionDecline || got.Content != "" {
+		t.Fatalf("the decline choice = %+v, want a decline", got)
 	}
 	if got := promptForPause(d, p, bufio.NewReader(strings.NewReader("y\n"))); got.Action != askuser.ActionDecline {
 		t.Fatalf("a typed yes = %+v, want a decline", got)
