@@ -153,17 +153,18 @@ func (r *Runner) prepareParkedTurn(ctx context.Context, convID string, input tur
 // prepareForMessage is prepareParkedTurn for a turn with a message: steps 1 to 3, then the leaf
 // follows the answers they appended.
 func (r *Runner) prepareForMessage(ctx context.Context, convID string) (context.Context, parkedTurnPlan, error) {
-	leaf, preHead := branchLeaf(ctx), 0
-	if leaf > 0 {
-		var err error
-		if preHead, err = r.Conv.LatestTurnSeq(ctx, convID); err != nil {
-			return ctx, parkedTurnPlan{}, err
-		}
+	leaf := branchLeaf(ctx)
+	if leaf == 0 {
+		return ctx, parkedTurnPlan{}, r.closeParkedTurnForMessage(ctx, convID, 0)
+	}
+	preHead, err := r.Conv.LatestTurnSeq(ctx, convID)
+	if err != nil {
+		return ctx, parkedTurnPlan{}, err
 	}
 	if err := r.closeParkedTurnForMessage(ctx, convID, leaf); err != nil {
 		return ctx, parkedTurnPlan{}, err
 	}
-	if leaf == 0 || leaf != preHead {
+	if leaf != preHead {
 		return ctx, parkedTurnPlan{}, nil
 	}
 	head, err := r.Conv.LatestTurnSeq(ctx, convID)
@@ -226,7 +227,8 @@ func (r *Runner) settleParkedTurn(ctx context.Context, convID string, head int, 
 			return state, open, err
 		}
 	}
-	if _, err := r.closeLapsedAccepted(ctx, convID, state, now); err != nil {
+	closed, err := r.closeLapsedAccepted(ctx, convID, state, now)
+	if err != nil || closed == 0 {
 		return state, open, err
 	}
 	return r.openParkedTurnOn(ctx, convID, head)
