@@ -11,11 +11,17 @@ Notable changes to Aura, newest first. Each section is also the text of its
   running without you, not only in a chat. Grants you gave before this release apply there from
   the first run after the update: revoke any you do not want unattended, in the cockpit or with
   `aura gateway grants revoke`.
-- An MCP tool that its server declares not destructive, but neither idempotent nor closed-world,
-  still asks in a chat. Where nobody can be asked it now runs instead of being refused.
+- The card of a destructive shell command offers "Always approve" for that command in that
+  directory, and nothing else: a different target asks again. It holds in tasks too.
 - An `ask` or `deny` tool policy, `server_production`, and real deletions with no "Always
   approve" behave as before. Email and WhatsApp sends still go through their own message review,
-  which an "Always approve" does not skip.
+  which an "Always approve" does not skip. WhatsApp `send_file`,
+  `send_audio_message` and `send_reaction` have no such review: an "Always approve" on one lets a
+  task use it.
+- A background worker that fails after asking for a call that changes something (a shell command
+  included) is no longer started again: you get the failure, so the call cannot happen twice. A
+  worker that only read is retried as before. An Aura restart while a worker is running still
+  runs it again from the start.
 
 ### One approval card for a gated call
 

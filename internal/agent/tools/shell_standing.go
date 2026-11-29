@@ -1,0 +1,60 @@
+package tools
+
+import (
+	"context"
+	"path"
+	"strings"
+	"unicode"
+)
+
+// StandingApprovals answers whether the caller's identity holds an "always" for one subject.
+type StandingApprovals interface {
+	StandingApproval(ctx context.Context, tool, action string) bool
+}
+
+// The subject must fit the 120 runes an approval line shows: command, " in ", directory,
+// " #" and 32 hex digits.
+const (
+	standingCommandRunes = 54
+	standingDirRunes     = 28
+	standingDigestHex    = 32
+)
+
+// shellStandingAction is the subject an "always" on a destructive command is kept under. The
+// digest makes it that command in that directory and nothing else; the words before it are for
+// the person who reads the list and revokes it.
+func shellStandingAction(command, cwd string) string {
+	return clipLine(redactModelPreview(command), standingCommandRunes) +
+		" in " + clipLine(path.Clean(cwd), standingDirRunes) +
+		" #" + ShellApprovalDigest(command, cwd)[:standingDigestHex]
+}
+
+func clipLine(s string, limit int) string {
+	visible := strings.Map(func(r rune) rune {
+		switch {
+		case unicode.IsSpace(r):
+			return ' '
+		case unicode.IsControl(r), unicode.Is(unicode.Cf, r):
+			return -1
+		}
+		return r
+	}, s)
+	line := strings.Join(strings.Fields(visible), " ")
+	if runes := []rune(line); len(runes) > limit {
+		return string(runes[:limit-1]) + "…"
+	}
+	return line
+}
+
+// standingActionFor is the call's standing subject, or "" where no "always" applies: nothing
+// reads grants, or the call sets an environment, which can move the target of the same text.
+func (s *ShellExec) standingActionFor(command, cwd string, env map[string]string) string {
+	if s.Standing == nil || len(env) > 0 {
+		return ""
+	}
+	return shellStandingAction(command, cwd)
+}
+
+func (s *ShellExec) standing(ctx context.Context, action string) bool {
+	return action != "" && s.Standing.StandingApproval(ctx, "shell_exec", action)
+}

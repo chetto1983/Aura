@@ -9,16 +9,9 @@ import (
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/identityctx"
-	"github.com/chetto1983/aura/internal/scoring"
 )
 
 // The runs nobody is on (spec 2026-11-29-approvals-without-a-person-design.md).
-
-var hookArgs = json.RawMessage(`{}`)
-
-func precautionarySpec() tools.Spec {
-	return tools.Spec{Name: "broker__run_hooks", Mutating: true, Destructive: true, Precautionary: true}
-}
 
 func headlessContext() context.Context {
 	return identityctx.WithIdentityID(context.Background(), testIdentity)
@@ -103,54 +96,22 @@ func TestHeadlessGrantStoreErrorStaysDenied(t *testing.T) {
 	assertDenied(t, v, store)
 }
 
-func TestHeadlessPrecautionaryRuns(t *testing.T) {
+func TestHeadlessAskPolicyOutranksTheGrant(t *testing.T) {
 	t.Parallel()
-	v, store := unattended(t, headlessContext(), nil, precautionarySpec(), hookArgs)
-	if v.Decision != Allow || v.Tier != scoring.Destructive || v.OperatorID != "" || v.Scope != "" {
-		t.Fatalf("verdict = %+v, want an unattended allow at the destructive tier", v)
-	}
-	if n := len(store.reserves()); n != 1 {
-		t.Fatalf("%d reservations, want one", n)
-	}
-}
-
-func TestSyncWorkerPrecautionaryRuns(t *testing.T) {
-	t.Parallel()
-	g, store, ctx := approvedGateway()
-	v, err := g.Decide(WithDelegatedDispatch(ctx), precautionarySpec(), hookArgs, testKey())
-	if err != nil || v.Decision != Allow {
-		t.Fatalf("Decide = %+v, %v; want allow", v, err)
-	}
-	if n := len(store.reserves()); n != 1 {
-		t.Fatalf("%d reservations, want one", n)
-	}
-}
-
-func TestPersonPresentStillAsksForAPrecautionaryTool(t *testing.T) {
-	t.Parallel()
-	g, _, ctx := approvedGateway()
-	if !needsCard(t, g, ctx, precautionarySpec(), hookArgs) {
-		t.Fatal("a person in the chat lost the card")
-	}
-}
-
-func TestHeadlessAskPolicyOutranksGrantAndPrecaution(t *testing.T) {
-	t.Parallel()
-	spec := precautionarySpec()
+	subject := subjectFor(gatedSpec(), obsoleteSkillArgs)
 	v, store := unattended(t, headlessContext(), func(g *Gateway) {
-		g.SetPolicyStore(newFakePolicies(map[string]Policy{policyKey(spec.Name, ""): PolicyAsk}))
-		g.SetGrantStore(grantedFor(spec, hookArgs))
-	}, spec, hookArgs)
+		g.SetPolicyStore(newFakePolicies(map[string]Policy{policyKey(subject.Tool, subject.Action): PolicyAsk}))
+		g.SetGrantStore(grantedFor(gatedSpec(), obsoleteSkillArgs))
+	}, gatedSpec(), obsoleteSkillArgs)
 	assertDenied(t, v, store)
 }
 
-func TestProductionRefusesGrantAndPrecaution(t *testing.T) {
+func TestProductionRefusesAGrant(t *testing.T) {
 	t.Parallel()
-	spec := precautionarySpec()
 	store := &fakeStore{}
 	g := New(config.ProfileServerProduction, store)
-	g.SetGrantStore(grantedFor(spec, hookArgs))
-	v, err := g.Decide(headlessContext(), spec, hookArgs, testKey())
+	g.SetGrantStore(grantedFor(gatedSpec(), obsoleteSkillArgs))
+	v, err := g.Decide(headlessContext(), gatedSpec(), obsoleteSkillArgs, testKey())
 	if err != nil {
 		t.Fatalf("Decide: %v", err)
 	}

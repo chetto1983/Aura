@@ -429,6 +429,10 @@ func assembleChatEnv(
 	// identity store to the exact skill_manage instance before any turn can execute it;
 	// pool-free manifest paths retain a nil checker and therefore fail closed.
 	wireSkillManageCapability(&toolHandles, idStore)
+	// A destructive command the operator approved "always" is the gateway's to answer.
+	if toolHandles.ShellExec != nil {
+		toolHandles.ShellExec.Standing = gw
+	}
 	// Fail-loud boot wiring guard (D-02d): a mutating multiplexed tool the classifier
 	// cannot tier panics here rather than silently under-gating a live turn.
 	gateway.ValidateClassifiable(reg)

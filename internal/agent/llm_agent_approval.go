@@ -83,8 +83,9 @@ func hasTerminal(calls []llm.ToolCall) bool {
 //   - the tool source (a tools.CallReviewer) parks on every profile, server_production included,
 //     except a call the gateway would refuse at its dispatch (Review.Denied, L4): that call shows
 //     no card that could never run. Its card borrows the gateway's scope options and subject when
-//     the gateway asks too, so an ask policy still gives one card; otherwise its one option is
-//     once (T12-C4), so no surface offers a free reply where a choice belongs;
+//     the gateway asks too, so an ask policy still gives one card; otherwise it offers once, and
+//     "always" for the subject the tool names (T12-C4), so no surface offers a free reply where
+//     a choice belongs;
 //   - the gateway source is the gateway's reading (D7): a denied call, one a grant answers, and
 //     one the production profile refuses are not needed.
 //
@@ -135,7 +136,11 @@ func (a *LlmAgent) withholdForApproval(ctx context.Context, call llm.ToolCall, i
 		approval.Binding, approval.RanNote = own.Binding, own.RanNote
 		question, priority = own.Question, tools.ApprovalPriority(scoring.Destructive)
 		if !review.Needed {
-			review.Options = []gateway.ScopeOption{gateway.OnceOption(spec, raw)}
+			var standing bool
+			review.Options, standing = a.gateway.ToolCardOptions(reviewCtx, spec, raw, own.StandingAction)
+			if standing {
+				approval.SubjectTool, approval.SubjectAction = spec.Name, own.StandingAction
+			}
 		}
 	case review.Needed && !own.Needed:
 		approval.Source, approval.ExecuteArgs, approval.Presentation = approvalSourceGateway, raw, review.Presentation

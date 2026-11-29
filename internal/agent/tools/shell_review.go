@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	pathpkg "path"
 	"strings"
 
@@ -81,12 +82,16 @@ func (s *ShellExec) ReviewCall(ctx context.Context, raw json.RawMessage) (CallRe
 	if !explicit {
 		cwd = orStartDir(tracked)
 	}
+	action := s.standingActionFor(command, cwd, args.Env)
+	if s.standing(ctx, action) {
+		return CallReview{}, nil
+	}
 	card := shellCard(command, cwd)
 	if !approvaltext.Valid(card) {
 		return CallReview{}, errShellCardInvalid
 	}
 	review := CallReview{
-		Needed: true, Presentation: card, RanNote: "in " + cwd,
+		Needed: true, Presentation: card, RanNote: "in " + cwd, StandingAction: action,
 		Question: shellApprovalQuestion(command, cwd, card.Params["digest"]),
 	}
 	if !explicit {
@@ -103,14 +108,21 @@ func (s *ShellExec) ReviewCall(ctx context.Context, raw json.RawMessage) (CallRe
 	return review, nil
 }
 
-// requireReviewedCall stops a destructive command that the operator did not accept as reviewed:
-// no accept at all, or one whose directory is no longer the shell's.
-func (s *ShellExec) requireReviewedCall(ctx context.Context, raw json.RawMessage, command, cwd string) error {
+// requireReviewedCall stops a destructive command that the operator neither accepted as
+// reviewed nor holds an "always" for: no accept at all, or one whose directory is no longer
+// the shell's. The accept is read first, so an accepted call keeps its directory check.
+func (s *ShellExec) requireReviewedCall(ctx context.Context, raw json.RawMessage, command, cwd string, env map[string]string) error {
 	if destructive, err := destructiveShellMatch(command); err != nil || !destructive {
 		return err
 	}
-	if err := RequireApproval(ctx, "shell_exec", raw, approvaltext.Brief(shellCard(command, orStartDir(cwd)))); err != nil {
-		return err
+	dir := orStartDir(cwd)
+	if err := RequireApproval(ctx, "shell_exec", raw, approvaltext.Brief(shellCard(command, dir))); err != nil {
+		action := s.standingActionFor(command, dir, env)
+		if !s.standing(ctx, action) {
+			return err
+		}
+		slog.Info("shell_exec: destructive command run on a standing approval", "subject", action)
+		return nil
 	}
 	call, _ := ApprovedCallFor(ctx)
 	pinned, bound := strings.CutPrefix(call.Binding, trackedCwdBinding)
