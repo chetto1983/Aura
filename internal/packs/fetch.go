@@ -2,10 +2,12 @@ package packs
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os/exec"
 	"regexp"
 	"strings"
+	"time"
 )
 
 // gitHubHTTPS is where a `owner/repo` source resolves. It is the default and not a setting on
@@ -27,6 +29,24 @@ const gitHubHTTPS = "https://github.com/"
 // operator granted the first one.
 type GitFetcher struct {
 	BaseURL string
+	// Timeout bounds each git invocation; zero is defaultGitTimeout. A test shortens it.
+	Timeout time.Duration
+}
+
+// defaultGitTimeout bounds one git invocation. A plugin repository's shallow clone takes seconds,
+// and every review, install, upgrade check and pack read waits on it: a remote that stops
+// answering would otherwise hold the turn, the cockpit request or the upgrade behind it.
+const defaultGitTimeout = 2 * time.Minute
+
+// gitWaitDelay bounds the wait for git's output after it is killed: git's remote helper is a
+// child process that keeps the output pipe open, and Wait would block on it.
+const gitWaitDelay = 2 * time.Second
+
+func (g GitFetcher) timeout() time.Duration {
+	if g.Timeout > 0 {
+		return g.Timeout
+	}
+	return defaultGitTimeout
 }
 
 var commitShape = regexp.MustCompile(`^[0-9a-f]{40}$`)
@@ -62,11 +82,11 @@ func (g GitFetcher) Fetch(ctx context.Context, source, dir, commit string) (stri
 		}
 	}
 	for _, args := range runs {
-		if _, err := runGit(ctx, args); err != nil {
+		if _, err := g.run(ctx, args); err != nil {
 			return "", fmt.Errorf("fetch %s: %w", source, err)
 		}
 	}
-	head, err := runGit(ctx, []string{"-C", dir, "rev-parse", "HEAD"})
+	head, err := g.run(ctx, []string{"-C", dir, "rev-parse", "HEAD"})
 	if err != nil {
 		return "", fmt.Errorf("fetch %s: %w", source, err)
 	}
@@ -80,7 +100,7 @@ func (g GitFetcher) Head(ctx context.Context, source string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	out, err := runGit(ctx, args)
+	out, err := g.run(ctx, args)
 	if err != nil {
 		return "", fmt.Errorf("read the head of %s: %w", source, err)
 	}
@@ -108,11 +128,19 @@ func parseHead(out string) (string, error) {
 	return commit, nil
 }
 
-func runGit(ctx context.Context, args []string) (string, error) {
+func (g GitFetcher) run(ctx context.Context, args []string) (string, error) {
+	bound := g.timeout()
+	ctx, cancel := context.WithTimeout(ctx, bound)
+	defer cancel()
 	// #nosec G204 -- fixed argv built by cloneArgs/fetchAtCommitArgs/headArgs; the only interpolated
 	// values are a URL from a validated owner/repo pair, a caller-owned temporary directory and
 	// a commit id that passed ValidCommit.
-	out, err := exec.CommandContext(ctx, "git", args...).CombinedOutput()
+	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd.WaitDelay = gitWaitDelay
+	out, err := cmd.CombinedOutput()
+	if err != nil && errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return "", fmt.Errorf("git %s: the remote did not answer within %s: %w", args[0], bound, err)
+	}
 	if err != nil {
 		return "", fmt.Errorf("git %s: %w: %s", args[0], err, strings.TrimSpace(string(out)))
 	}
