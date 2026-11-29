@@ -84,6 +84,8 @@ interface StubOptions {
   readonly gates?: ReadonlyMap<string, Promise<void>>;
   /** The POST of these conversations waits for its gate. */
   readonly compactGates?: ReadonlyMap<string, Promise<void>>;
+  /** What a successful POST answers, by conversation (COMPACTED when it is not named). */
+  readonly compactAnswer?: Readonly<Record<string, unknown>>;
 }
 
 /** The chat lane's reads, the compaction routes by conversation and leaf, and one run. As the
@@ -94,6 +96,7 @@ function stubFetch({
   marks = {},
   gates = new Map(),
   compactGates = new Map(),
+  compactAnswer = {},
 }: StubOptions = {}) {
   const compacted = new Set<string>();
   const fetchMock = vi.fn((url: unknown, init?: RequestInit) => {
@@ -113,7 +116,7 @@ function stubFetch({
       return (compactGates.get(thread) ?? Promise.resolve()).then(() => {
         if (status !== 200) return json({}, status);
         compacted.add(`${thread}:${leaf}`);
-        return json(COMPACTED);
+        return json(compactAnswer[thread] ?? COMPACTED);
       });
     }
     if (pathname === '/agent/run') return Promise.resolve(sseResponse(answer('more', 3, 4)));
@@ -364,6 +367,23 @@ describe('ExternalStoreChat /compact', () => {
     expect(screen.queryByTestId('compaction-marker')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Previous branch' }));
     await screen.findByText('first answer');
+
+    await screen.findByTestId('compaction-marker');
+    expect(markerRevealed()).toBe(false);
+  });
+
+  // The POST's read-back of the position failed, so it answered none and no marker drew. The
+  // marker a later read draws was not answered by the command, and is not scrolled to.
+  it('does not reveal later a marker the command could not draw', async () => {
+    stubFetch({ compactAnswer: { 'conv-1': { ...COMPACTED, made_at_seq: 0 } } });
+    const view = renderChat(<ExternalStoreChat threadId="conv-1" />);
+    await screen.findByText('skill-creator');
+    send('/compact');
+    await view.settled();
+    expect(screen.queryByTestId('compaction-marker')).toBeNull();
+
+    view.switchTo('conv-2');
+    view.switchTo('conv-1');
 
     await screen.findByTestId('compaction-marker');
     expect(markerRevealed()).toBe(false);

@@ -93,7 +93,9 @@ export function useCompaction(threadId: string, branch: BranchOnScreen): Compact
       // than on a follow-up read: the summarizer call took seconds, and a second round-trip
       // to learn what we were just told would be visible.
       queryClient.setQueryData([COMPACTION_KEY, request.threadId, request.leaf ?? null], result);
-      settle(request, { phase: 'reveal', request });
+      // Without a position no marker draws, and a reveal left pending would scroll a later
+      // read's marker into view on some return, with no command behind it.
+      settle(request, result.made_at_seq > 0 ? { phase: 'reveal', request } : undefined);
     },
     onError: (error: unknown, request) => {
       const reason = error instanceof CompactionError ? error.reason : 'failed';
