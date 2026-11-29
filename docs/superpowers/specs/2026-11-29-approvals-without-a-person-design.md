@@ -115,6 +115,13 @@ Aura's five default patterns are all whole-tree or device wipes and have no floo
   `ShellApprovalDigest`, at most 120 runes. It is listed and revoked with the other grants.
 - A call that sets `env` neither offers nor spends an "always": the environment can move the
   target of the same text.
+- Nor does a call whose directory is not its own `path.Clean` form (amended 2026-11-29 after the
+  peer review, I1). The digest cleans the directory lexically and the box resolves `..` through
+  symlinks: with `/workspace/out/x` linked to `/workspace/documents/sub`, a grant for
+  `/workspace/out` would have run in `/workspace/documents` for `cwd: /workspace/out/x/..`. This
+  is checked when the card is offered and again when the grant is read. What remains: the granted
+  directory itself, or a directory above it, swapped for a symlink later. A grant keyed on a path
+  covers whatever that path names when the command runs.
 - A granted command runs with or without a person. An accept is still read first, so an accepted
   call keeps its tracked-directory check.
 

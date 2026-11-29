@@ -25,7 +25,7 @@ const (
 // the person who reads the list and revokes it.
 func shellStandingAction(command, cwd string) string {
 	return clipLine(redactModelPreview(command), standingCommandRunes) +
-		" in " + clipLine(path.Clean(cwd), standingDirRunes) +
+		" in " + clipLine(cwd, standingDirRunes) +
 		" #" + ShellApprovalDigest(command, cwd)[:standingDigestHex]
 }
 
@@ -47,9 +47,11 @@ func clipLine(s string, limit int) string {
 }
 
 // standingActionFor is the call's standing subject, or "" where no "always" applies: nothing
-// reads grants, or the call sets an environment, which can move the target of the same text.
+// reads grants, the call sets an environment, which can move the target of the same text, or the
+// directory is not in its clean form. The digest cleans it lexically while the box resolves `..`
+// through symlinks, so /workspace/out/x/.. can be another directory than /workspace/out.
 func (s *ShellExec) standingActionFor(command, cwd string, env map[string]string) string {
-	if s.Standing == nil || len(env) > 0 {
+	if s.Standing == nil || len(env) > 0 || cwd != path.Clean(cwd) {
 		return ""
 	}
 	return shellStandingAction(command, cwd)
