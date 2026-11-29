@@ -1,14 +1,13 @@
 // gateway.go holds the Gateway PEP's core types: the struct + constructor, the
 // narrow reservationStore ledger seam, and the Decision/Verdict/ReservationKey/
 // ErrDenied vocabulary. The enforcement logic lives in decide.go (the PEP) and
-// approve.go (responder-presence routing). This file is DB-free beyond the store
+// review.go (what a call needs). This file is DB-free beyond the store
 // seam; classification is delegated to classify.go (35-01), enforcement to the
 // profile branch in decide.go — kept separate per D-02d.
 package gateway
 
 import (
 	"context"
-	"fmt"
 
 	"go.opentelemetry.io/otel/metric"
 
@@ -46,17 +45,10 @@ const (
 	Allow Decision = "allow"
 	// Deny blocks the dispatch: execTool returns *ErrDenied instead of executing.
 	Deny Decision = "deny"
-	// Approve withholds the mutating dispatch pending an interactive operator decision;
-	// the gateway pairs it with Verdict.ApprovalRequest — a normal tool RESULT (mirroring
-	// shell_exec) the caller returns WITHOUT calling tool.Execute. It is NOT a pause
-	// sentinel: the gateway no longer mints a pause (D-03 point 2); the model relays the
-	// request via ask_user and retries the exact call after the operator accepts.
-	Approve Decision = "approve"
 )
 
 // Verdict carries the Decide outcome. OperatorID names who answered for the call: the
-// operator of an accept, of a standing grant, or of routeApprove's resolved re-drive. Plan
-// 35-04 folds it into the SINGLE reservation start Meta, so an operator-approved call is
+// operator of an accept of the parked call or of a standing grant. Plan 35-04 folds it into the SINGLE reservation start Meta, so an operator-approved call is
 // recorded exactly once by its reservation — never by a second competing ledger write
 // (D-03 point 2).
 type Verdict struct {
@@ -72,23 +64,14 @@ type Verdict struct {
 	// Scope is set on an Allow that a STANDING grant produced (amendment #127) — a
 	// ScopeSession or ScopeAlways the operator granted on an earlier accept — and on one an
 	// operator's accept of the parked call authorized (tools.ApprovedCall), with the scope that
-	// accept chose. It is empty on the challenge route's one-shot re-drive, whose authorization
-	// was spent on this call and left nothing standing. It rides the reservation start's Meta
-	// so the audit trail says which answer let the call through.
+	// accept chose. It rides the reservation start's Meta so the audit trail says which answer
+	// let the call through.
 	Scope ApprovalScope
 	// Replay is non-nil ONLY when Reserve found the (conv,req,toolCall) slot already
 	// held (rows==0): it carries the recorded outcome so execTool returns it WITHOUT
 	// re-invoking tool.Execute (GATE-04 idempotency — a duplicate/retried mutating call,
 	// approved or auto-allowed, applies its side effect exactly once).
 	Replay *tools.ToolResult
-	// ApprovalRequest is non-nil ONLY when Decision==Approve: it is the shell_exec-style
-	// approval-required tool RESULT (mirroring shellApprovalRequiredResult) that execTool
-	// returns as a NORMAL result (no error, tool.Execute withheld). Its Preview instructs
-	// the model to relay the request via ask_user (kind=approval, resume_context carrying
-	// args_sha256) and to retry the exact call after the operator accepts — keeping the
-	// REAL tool name + args in persisted history so the resume re-emits an args-matching
-	// call (D-03 point 2; the round-trip the pre-dispatch intercept could not achieve).
-	ApprovalRequest *tools.ToolResult
 	// OperationDecision records the shared registry outcome. Acquired tells the
 	// executor it owns completion/indeterminate transition responsibility.
 	OperationDecision idempotency.Decision
@@ -139,15 +122,14 @@ func (e *ErrDenied) Error() string {
 }
 
 // Gateway is the single in-process policy-enforcement point (GATE-01). It holds the
-// resolved runtime profile, the append-only ledger seam, and the cross-turn approval
-// ledger; the agent stays DB-free by delegating to it (mirroring how LlmAgent holds
+// resolved runtime profile, the append-only ledger seam, and the session grants; the agent stays DB-free by delegating to it (mirroring how LlmAgent holds
 // *HookManager). A nil *Gateway is an Allow no-op — dev-parity for tests/standalone
 // construction.
 type Gateway struct {
 	profile    config.RuntimeProfile
 	store      reservationStore
 	operations idempotency.Registry
-	approvals  *GatewayApprovals // cross-turn carrier for an operator's ResolvedApproval (D-03 point 2)
+	approvals  *GatewayApprovals // the in-memory ScopeSession grants (amendment #127)
 	grants     grantStore        // durable ScopeAlways grants (amendment #127); nil = the two in-memory scopes only
 	policies   policyStore       // durable ask/deny narrowing (prd.md §5, 2026-10-09); nil = no policy
 
@@ -157,7 +139,7 @@ type Gateway struct {
 // New builds a Gateway over the resolved runtime profile and the append-only tool
 // invocation ledger. The composition root constructs exactly one and injects it at
 // the three NewLlmAgent roots (runner, swarm, cron). It always owns a fresh
-// GatewayApprovals so the resume hook has a session ledger to write through.
+// GatewayApprovals, so a session grant has somewhere to live.
 func New(profile config.RuntimeProfile, store reservationStore) *Gateway {
 	return &Gateway{profile: profile, store: store, approvals: NewGatewayApprovals(), policyDecisions: policyDecisions}
 }
@@ -183,78 +165,8 @@ func (g *Gateway) SetOperationRegistry(registry idempotency.Registry) {
 	}
 }
 
-// RecordResolvedApproval is a LOW-LEVEL test-seed seam that records a resolved approval
-// straight into the cross-turn ledger, keyed on (convID, toolName, argsFingerprint) —
-// the parity analog of ShellApprovals.Approve. It bypasses the challenge/question binding,
-// so it is NOT the faithful production writer any more: the host-side newGatewayResumeHook
-// records through the challenge-gated ApproveChallenge (below). A nil Gateway is a no-op
-// (dev-parity); it REFUSES under ProfileServerProduction (WR-01 defense-in-depth: a
-// production run records no approval by any path); GatewayApprovals is nil-receiver-safe.
-func (g *Gateway) RecordResolvedApproval(convID, toolName, argsFingerprint string, r ResolvedApproval) {
-	if g == nil || g.profile == config.ProfileServerProduction {
-		return
-	}
-	g.approvals.Approve(convID, toolName, argsFingerprint, r)
-}
-
-// ApproveChallenge is the host-side, challenge-gated recorder newGatewayResumeHook calls to
-// record an operator's accept: it REFUSES under ProfileServerProduction (WR-01
-// defense-in-depth — a production run records no approval by any path) then delegates to
-// GatewayApprovals.ApproveChallenge, which moves pending→approved ONLY when routeApprove
-// previously issued a challenge for (convID, toolName, argsFingerprint) AND the
-// operator-visible question matches the gateway-generated one (CR-01 informed-consent). It
-// is the faithful production analog of ShellApprovals.ApproveChallenge; the model relaying
-// via ask_user does NOT grant approval (D-03c).
-//
-// It then acts on the scope the operator chose (amendment #127) and returns the scope that
-// actually took effect, which is NOT always the one they picked: a ScopeAlways with no
-// durable store or no authenticated identity degrades to ScopeSession. The returned scope is
-// what the caller may report; the requested one is not. A nil Gateway is a no-op returning
-// ScopeOnce and nil.
-func (g *Gateway) ApproveChallenge(ctx context.Context, a ApprovalAccept) (ApprovalScope, error) {
-	if g == nil {
-		return ScopeOnce, nil
-	}
-	if g.profile == config.ProfileServerProduction {
-		return ScopeOnce, fmt.Errorf("gateway approval refused under server_production")
-	}
-	resolved := ResolvedApproval{Approved: true, OperatorID: a.OperatorID}
-	scope, subject, err := g.approvals.ApproveChallenge(
-		a.ConversationID, a.Tool, a.ArgsFingerprint, a.Question, a.Answer, resolved)
-	if err != nil {
-		return ScopeOnce, err
-	}
-	return g.RecordGrant(ctx, GrantRequest{
-		ConversationID: a.ConversationID, IdentityID: a.IdentityID, OperatorID: a.OperatorID,
-		Tool: subject.Tool, Action: subject.Action, Scope: scope,
-	}), nil
-}
-
-// DiscardApprovalChallenge removes one unresolved challenge after its durable pause
-// expired. It never creates a grant and is nil-safe like the rest of the ledger surface.
-func (g *Gateway) DiscardApprovalChallenge(convID, toolName, argsFingerprint string) {
-	if g == nil {
-		return
-	}
-	g.approvals.DiscardChallenge(convID, toolName, argsFingerprint)
-}
-
-// ApprovalChallengeDetails returns what the pending challenge for one withheld call knows and
-// the request the model relays must not supply: the target its tool described, through
-// approvalLine, and the withheld call's tool_call_id. The runner stamps both on the pause it
-// saves (spec 2026-10-12). ok is false unless a challenge is pending under exactly this
-// conversation, tool and fingerprint. A nil Gateway has none.
-func (g *Gateway) ApprovalChallengeDetails(convID, toolName, argsFingerprint string) (target, toolCallID string, ok bool) {
-	if g == nil {
-		return "", "", false
-	}
-	ch, ok := g.approvals.pendingChallenge(convID, toolName, argsFingerprint)
-	return ch.target, ch.toolCallID, ok
-}
-
-// EvictSession drops a conversation's resolved-but-unconsumed approvals (R-41 parity
-// with ShellApprovals.Evict) so a long-running serve daemon does not retain them across
-// conversations. The gateway ledger lives OUTSIDE the tool registry, so the runner's
+// EvictSession drops a conversation's session grants (R-41) so a long-running serve daemon
+// does not retain them across conversations. The gateway ledger lives OUTSIDE the tool registry, so the runner's
 // registry-ranging SessionEvictor loop cannot reach it — this explicit call is required.
 // A nil Gateway is a no-op.
 func (g *Gateway) EvictSession(convID string) {

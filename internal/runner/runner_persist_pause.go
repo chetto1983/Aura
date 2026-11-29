@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"strings"
 
 	"github.com/chetto1983/aura/internal/agent"
 	"github.com/chetto1983/aura/internal/approvaltext"
@@ -51,7 +50,7 @@ func (r *Runner) pauseInsert(convID string, ai *agent.AwaitingInput) (askuser.In
 	if err != nil {
 		return askuser.InsertParams{}, err
 	}
-	resumeContext, err := r.pauseResumeContext(convID, ai)
+	resumeContext, err := pauseResumeContext(ai)
 	if err != nil {
 		return askuser.InsertParams{}, err
 	}
@@ -78,8 +77,8 @@ func (r *Runner) pauseInsert(convID string, ai *agent.AwaitingInput) (askuser.In
 // pauseResumeContext is the context a pause row stores. A call the host parked gets the
 // tool_approval context, written from its Approval and never from anything streamed (D10). Any
 // other context came from the model or a tool: it loses that reserved type, then gets the
-// server's decision policy, challenge stamp and derived card.
-func (r *Runner) pauseResumeContext(convID string, ai *agent.AwaitingInput) (json.RawMessage, error) {
+// server's decision policy and derived card.
+func pauseResumeContext(ai *agent.AwaitingInput) (json.RawMessage, error) {
 	if ai.Approval != nil {
 		parked, err := approvaltext.ToolApprovalContext(ai.Approval.ToolName, ai.Approval.Presentation)
 		if err != nil {
@@ -95,57 +94,11 @@ func (r *Runner) pauseResumeContext(convID string, ai *agent.AwaitingInput) (jso
 	if err != nil {
 		return nil, fmt.Errorf("persist pause decision policy: %w", err)
 	}
-	resumeContext, err = stampGatewayChallenge(resumeContext, convID, r.approvalChallenges)
-	if err != nil {
-		return nil, fmt.Errorf("persist pause challenge: %w", err)
-	}
 	resumeContext, err = approvaltext.Enrich(ai.Question, resumeContext)
 	if err != nil {
 		return nil, fmt.Errorf("persist pause presentation: %w", err)
 	}
 	return resumeContext, nil
-}
-
-// stampGatewayChallenge writes the gateway challenge's target and withheld tool_call_id into
-// a relayed gateway_approval resume context, replacing whatever the model copied there (spec
-// 2026-10-12). The model relays the coordinates; the server supplies what the operator reads
-// and which call a decline refuses. The lookup is keyed on the pause's own conversation, the
-// key the resume hook approves under, so a mismatch is a miss. A miss removes both fields: a
-// target the model wrote never reaches the cockpit or Telegram. The model's copies go under
-// any spelling, so no decoder that folds case can read one back. Other contexts pass through.
-func stampGatewayChallenge(raw json.RawMessage, conversationID string, lookup ApprovalChallengeLookup) (json.RawMessage, error) {
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &fields); err != nil {
-		return nil, fmt.Errorf("approval resume_context must be a JSON object: %w", err)
-	}
-	if approvaltext.RootString(fields, "type") != "gateway_approval" {
-		return raw, nil
-	}
-	for name := range fields {
-		if strings.EqualFold(name, "target") || strings.EqualFold(name, "tool_call_id") {
-			delete(fields, name)
-		}
-	}
-	var target, toolCallID string
-	found := false
-	if lookup != nil {
-		target, toolCallID, found = lookup(conversationID,
-			approvaltext.RootString(fields, "tool"), approvaltext.RootString(fields, "args_sha256"))
-	}
-	if found {
-		stamped := map[string]string{"tool_call_id": toolCallID}
-		if target != "" {
-			stamped["target"] = target
-		}
-		for name, value := range stamped {
-			encoded, err := json.Marshal(value)
-			if err != nil {
-				return nil, fmt.Errorf("stamp %s: %w", name, err)
-			}
-			fields[name] = encoded
-		}
-	}
-	return json.Marshal(fields)
 }
 
 // flushPause commits the round's pause exposure atomically (D-05/F-030): the SINGLE

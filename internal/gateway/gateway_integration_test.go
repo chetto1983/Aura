@@ -64,21 +64,14 @@ func (s *spyTool) Execute(_ context.Context, _ json.RawMessage) (tools.ToolResul
 }
 
 // gatedExec mirrors execTool's ordering exactly (llm_agent_retry.go): Decide first, then
-// Deny→typed error / Approve→the approval-required tool RESULT (no Execute) / Replay→
-// recorded outcome (no Execute) / Allow→Execute.
+// Deny→typed error / Replay→recorded outcome (no Execute) / Allow→Execute.
 func gatedExec(ctx context.Context, g *Gateway, tool tools.Tool, args json.RawMessage, key ReservationKey) (tools.ToolResult, Verdict, error) {
 	v, derr := g.Decide(ctx, tool.Spec(), args, key)
 	if derr != nil {
 		return tools.ToolResult{}, v, derr
 	}
-	switch v.Decision {
-	case Deny:
+	if v.Decision == Deny {
 		return tools.ToolResult{}, v, &ErrDenied{Reason: v.Reason, Tier: v.Tier}
-	case Approve:
-		if v.ApprovalRequest != nil {
-			return *v.ApprovalRequest, v, nil
-		}
-		return tools.ToolResult{}, v, nil
 	}
 	if v.Replay != nil {
 		return *v.Replay, v, nil
@@ -354,26 +347,20 @@ func TestReplayMissingSidecar(t *testing.T) {
 // drives the approval path against the live ledger.
 var skillDeleteArgs = json.RawMessage(`{"action":"delete","name":"obsolete-skill"}`)
 
-// TestGatewayApprovalResumeReentersAndReservesOnce proves D-03 point 2 through the
-// production carrier (the ledger the resume hook writes): an operator approval recorded
-// via RecordResolvedApproval lets the resumed re-drive
-// re-enter Decide -> routeApprove.Consume -> Verdict{Allow, OperatorID} -> the SINGLE 35-04
-// reservation, executing exactly once with operator_id in that one start's Meta and NO
-// competing executed row. A retry (re-recorded, same triple) replays idempotently (rows==0
-// -> Verdict.Replay) with no second Execute — the reservation, not the ledger, guarantees
-// exactly-once (the ledger is one-shot on Consume).
-func TestGatewayApprovalResumeReentersAndReservesOnce(t *testing.T) {
+// TestAcceptedParkedCallReservesOnce proves D8 against the live ledger: the operator's accept
+// of the parked call (tools.ApprovedCall on the continuation's dispatch context) lets Decide
+// through to the SINGLE 35-04 reservation, executing exactly once with operator_id in that one
+// start's Meta and NO competing executed row. A retry of the same triple replays idempotently
+// (rows==0 -> Verdict.Replay) with no second Execute: the reservation guarantees exactly-once.
+func TestAcceptedParkedCallReservesOnce(t *testing.T) {
 	pool := migratedPool(t)
 	store := toolinvocations.New(pool)
 	g := New(config.ProfileSingleUserHardened, store)
 	convID := seedConversation(t, pool)
 
 	mutatingSpec := tools.Spec{Name: "skill_manage", Mutating: true}
-	fp := tools.CallFingerprint(skillDeleteArgs)
 	key := newKey(convID, "call-resume-1")
-
-	// The host-side resume hook recorded the operator's accept (the production carrier).
-	g.RecordResolvedApproval(convID, "skill_manage", fp, ResolvedApproval{Approved: true, OperatorID: "op-1"})
+	ctx := withApprovedCall(WithResponder(ownerCtx()), key, "skill_manage", skillDeleteArgs, "op-1", ScopeOnce)
 
 	startAtExec := -1
 	spy := &spyTool{
@@ -382,42 +369,32 @@ func TestGatewayApprovalResumeReentersAndReservesOnce(t *testing.T) {
 		onExec: func() { startAtExec = startRowCount(t, pool, key) },
 	}
 
-	// (1) The resumed re-drive re-enters Decide via the ledger → Allow → reserve → Execute once.
-	// The resume is an INTERACTIVE turn: the runner marks its ctx with a live responder
-	// (runner.go:551 gateway.WithResponder), so the WR-01 deny-before-Consume gate
-	// (ProfileServerProduction || !responderPresent) is not tripped and the cross-turn Consume
-	// runs. A headless (no-responder) re-drive would correctly deny here (WR-01).
-	_, v, err := gatedExec(WithResponder(ownerCtx()), g, spy, skillDeleteArgs, key)
-	if err != nil || v.Decision != Allow {
-		t.Fatalf("resumed re-drive = (%+v, %v), want allow via the ledger", v, err)
-	}
-	if v.OperatorID != "op-1" {
-		t.Fatalf("resumed verdict operator id = %q, want op-1", v.OperatorID)
+	// (1) The accepted call → Allow → reserve → Execute once.
+	_, v, err := gatedExec(ctx, g, spy, skillDeleteArgs, key)
+	if err != nil || v.Decision != Allow || v.OperatorID != "op-1" {
+		t.Fatalf("accepted call = (%+v, %v), want allow for op-1", v, err)
 	}
 	if spy.count != 1 || startAtExec != 1 {
-		t.Fatalf("resumed call: Execute count = %d, start rows at Execute = %d; want 1/1", spy.count, startAtExec)
+		t.Fatalf("accepted call: Execute count = %d, start rows at Execute = %d; want 1/1", spy.count, startAtExec)
 	}
 
 	// The async observer records the real end fact for the executed call.
 	insertEnd(t, store, key, "swarm-launched", "")
 
-	// (2) A retry of the SAME triple (re-recorded approval) replays: rows==0 → Verdict.Replay,
-	// Execute NOT called again (the reservation is the exactly-once guarantee).
-	g.RecordResolvedApproval(convID, "skill_manage", fp, ResolvedApproval{Approved: true, OperatorID: "op-1"})
-	res, rv, rerr := gatedExec(WithResponder(ownerCtx()), g, spy, skillDeleteArgs, key)
+	// (2) A retry of the SAME triple replays: rows==0 → Verdict.Replay, Execute NOT called again.
+	res, rv, rerr := gatedExec(ctx, g, spy, skillDeleteArgs, key)
 	if rerr != nil {
-		t.Fatalf("resumed retry err: %v", rerr)
+		t.Fatalf("retry err: %v", rerr)
 	}
 	if rv.Replay == nil || spy.count != 1 {
-		t.Fatalf("resumed retry: replay=%v Execute count=%d, want replay + count 1", rv.Replay, spy.count)
+		t.Fatalf("retry: replay=%v Execute count=%d, want replay + count 1", rv.Replay, spy.count)
 	}
 	// A Layer A replay carries replayedMarker (HARN-03, D-10) appended to the recorded end.
 	if res.Preview != "swarm-launched"+replayedMarker {
 		t.Fatalf("replay preview = %q, want the recorded end plus the replay marker", res.Preview)
 	}
 
-	// Ledger shape: exactly ONE start (operator_id in Meta) + ONE end for the triple, NO
-	// competing executed row (the operator_id rides the single reservation start — D-03 point 2).
+	// Ledger shape: exactly ONE start (operator_id in Meta) + ONE end for the triple.
 	starts, ends := tripleEvents(t, store, key)
 	if len(starts) != 1 {
 		t.Fatalf("triple has %d start rows, want exactly 1 (no competing executed Insert)", len(starts))
@@ -430,31 +407,30 @@ func TestGatewayApprovalResumeReentersAndReservesOnce(t *testing.T) {
 	}
 }
 
-// TestGatewayApprovalDeclineStaysFailClosed proves fail-closed on every non-accept outcome:
-// with NO ledger entry (a decline records nothing), a hardened+responder mutating
-// GateRecommended call returns Approve + a non-nil ApprovalRequest (WITHHELD, Execute==0);
-// under server_production it Denies (Execute==0) and records the degraded_deny fact.
-func TestGatewayApprovalDeclineStaysFailClosed(t *testing.T) {
+// TestUnparkedGatedCallStaysFailClosed proves fail-closed without an accept: a
+// hardened+responder Destructive call that was not parked is refused (Execute==0) with a lone
+// approval_not_parked end row; under server_production it is refused with the degraded_deny
+// fact (Execute==0).
+func TestUnparkedGatedCallStaysFailClosed(t *testing.T) {
 	pool := migratedPool(t)
 	store := toolinvocations.New(pool)
 	convID := seedConversation(t, pool)
 	mutatingSpec := tools.Spec{Name: "skill_manage", Mutating: true}
 
-	// (a) hardened + responder, NO ledger approval → Approve + ApprovalRequest, WITHHELD.
+	// (a) hardened + responder, no accept → refused, nothing runs, one deny fact.
 	hardened := New(config.ProfileSingleUserHardened, store)
 	spy := &spyTool{spec: mutatingSpec, result: tools.ToolResult{Preview: "should-not-run"}}
-	res, v, err := gatedExec(WithResponder(ownerCtx()), hardened, spy, skillDeleteArgs, newKey(convID, "call-decline-1"))
-	if err != nil {
-		t.Fatalf("withheld approve must not error: %v", err)
-	}
-	if v.Decision != Approve || v.ApprovalRequest == nil {
-		t.Fatalf("no-ledger hardened verdict = %+v, want approve + approval request (withheld)", v)
-	}
-	if !strings.Contains(res.Preview, "gateway_approval_required") {
-		t.Fatalf("withheld result preview = %q, want the gateway_approval_required relay", res.Preview)
+	key := newKey(convID, "call-decline-1")
+	_, v, err := gatedExec(WithResponder(ownerCtx()), hardened, spy, skillDeleteArgs, key)
+	if _, ok := errors.AsType[*ErrDenied](err); !ok || v.Reason != approvalNotParkedReason {
+		t.Fatalf("unparked verdict = %+v, %v; want the approval_not_parked refusal", v, err)
 	}
 	if spy.count != 0 {
-		t.Fatalf("withheld call Execute count = %d, want 0 (fail-closed)", spy.count)
+		t.Fatalf("unparked call Execute count = %d, want 0 (fail-closed)", spy.count)
+	}
+	starts, ends := tripleEvents(t, store, key)
+	if len(starts) != 0 || len(ends) != 1 || ends[0].Meta["reason"] != "approval_not_parked" {
+		t.Fatalf("ledger = %d starts, ends %+v; want one approval_not_parked end", len(starts), ends)
 	}
 
 	// (b) server_production → Deny (even with a responder), Execute==0.

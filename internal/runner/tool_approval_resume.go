@@ -2,6 +2,7 @@ package runner
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -46,6 +47,21 @@ func toolApprovalDecisionFor(pending askuser.Pending, resp ResponseInput) *toolA
 		d.scope = gateway.ScopeForAnswer(pending.Options, resp.Content)
 	}
 	return d
+}
+
+// retiredChallengeTypes are the resume-context types of the challenges the model used to
+// relay, whose host-side half is gone (D15, AD-M5). A pause of one that exists at upgrade
+// resolves expired with legacyText: nothing is left to honour an accept.
+var retiredChallengeTypes = map[string]bool{"gateway_approval": true}
+
+// retiredChallengeType reports whether pending is a pause of a retired challenge, read by the
+// exact root key, as every resume-context reader does.
+func retiredChallengeType(pending askuser.Pending) bool {
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(pending.ResumeContext, &fields) != nil {
+		return false
+	}
+	return retiredChallengeTypes[approvaltext.RootString(fields, "type")]
 }
 
 // answerFromRecord gives a decline or an expiry of a parked call its D12 answer, naming the

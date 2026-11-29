@@ -28,13 +28,10 @@ func withApprovedCall(ctx context.Context, key ReservationKey, tool string, args
 	return tools.WithToolCallContext(ctx, key.ConversationID, key.ToolCallID, "", 0)
 }
 
-func assertReviewWroteNothing(t *testing.T, g *Gateway, store *fakeStore) {
+func assertReviewWroteNothing(t *testing.T, store *fakeStore) {
 	t.Helper()
 	if n := len(store.calls()) + len(store.reserves()); n != 0 {
 		t.Fatalf("Review wrote %d ledger rows, want none", n)
-	}
-	if n := g.approvals.PendingCountForTool(testKey().ConversationID, gatedSpec().Name); n != 0 {
-		t.Fatalf("Review left %d challenges, want none", n)
 	}
 }
 
@@ -72,7 +69,7 @@ func TestReviewNeedsADestructiveCallWithAPerson(t *testing.T) {
 	if r, err := g.Review(ctx, gatedSpec(), obsoleteSkillArgs, testKey(), failing); err == nil || r.Needed {
 		t.Fatalf("Review with a failing describer = %+v, %v; want the error and no card", r, err)
 	}
-	assertReviewWroteNothing(t, g, store)
+	assertReviewWroteNothing(t, store)
 }
 
 func TestReviewUnderAskPolicyOffersNoAlways(t *testing.T) {
@@ -160,7 +157,7 @@ func TestReviewIsNotNeededWhen(t *testing.T) {
 			if r.Tier != want {
 				t.Fatalf("tier = %q, want %q", r.Tier, want)
 			}
-			assertReviewWroteNothing(t, g, store)
+			assertReviewWroteNothing(t, store)
 		})
 	}
 }
@@ -193,7 +190,7 @@ func TestReviewReturnsOnlyAValidCard(t *testing.T) {
 	if r, err := g.Review(ctx, long, obsoleteSkillArgs, testKey(), nil); err == nil || r.Needed {
 		t.Fatalf("Review of a call whose card cannot be valid = %+v, %v; want an error and no card", r, err)
 	}
-	assertReviewWroteNothing(t, g, store)
+	assertReviewWroteNothing(t, store)
 }
 
 func TestReviewWritesNothing(t *testing.T) {
@@ -209,7 +206,7 @@ func TestReviewWritesNothing(t *testing.T) {
 			t.Fatalf("Review = %+v, %v; want needed", r, err)
 		}
 	}
-	assertReviewWroteNothing(t, g, store)
+	assertReviewWroteNothing(t, store)
 	if len(operations.begins) != 0 || grants.granted != 0 {
 		t.Fatalf("Review began %d operations and wrote %d grants, want none", len(operations.begins), grants.granted)
 	}
@@ -231,9 +228,6 @@ func TestDecideHonoursAnApprovedCall(t *testing.T) {
 	reserved := store.reserves()
 	if len(reserved) != 1 || reserved[0].Meta["operator_id"] != "op-resolver" || reserved[0].Meta["approval_scope"] != "once" {
 		t.Fatalf("reservations = %+v, want one with operator_id and approval_scope", reserved)
-	}
-	if g.approvals.PendingCountForTool(key.ConversationID, gatedSpec().Name) != 0 {
-		t.Fatal("an approved call was challenged again")
 	}
 }
 
@@ -374,13 +368,28 @@ func TestSyncWorkerWithoutAGrantIsDeniedNoApprover(t *testing.T) {
 	g, store, ctx := approvedGateway()
 
 	v, err := g.Decide(WithDelegatedDispatch(ctx), gatedSpec(), obsoleteSkillArgs, testKey())
-	if err != nil || v.Decision != Deny || v.ApprovalRequest != nil || !strings.Contains(v.Reason, "no interactive approver") {
-		t.Fatalf("Decide = %+v, %v; want the no-approver deny, not a challenge", v, err)
-	}
-	if g.approvals.PendingCountForTool(testKey().ConversationID, gatedSpec().Name) != 0 {
-		t.Fatal("a worker with nobody on it was challenged")
+	if err != nil || v.Decision != Deny || !strings.Contains(v.Reason, "no interactive approver") {
+		t.Fatalf("Decide = %+v, %v; want the no-approver deny", v, err)
 	}
 	assertDenyFactReason(t, store, "no_approver")
+}
+
+// D7.7.5: a call that needs the operator reaches its dispatch only when the park round did not
+// hold it. The gateway asks nobody there: it refuses the call and reserves nothing.
+func TestGatedCallThatWasNotParkedIsRefused(t *testing.T) {
+	t.Parallel()
+	g, store, ctx := approvedGateway()
+	operations := acquiringOperations()
+	g.SetOperationRegistry(operations)
+
+	v, err := g.Decide(ctx, gatedSpec(), obsoleteSkillArgs, testKey())
+	if err != nil || v.Decision != Deny || !v.Refusal || !strings.HasPrefix(v.Reason, "approval_not_parked: ") {
+		t.Fatalf("Decide = %+v, %v; want the approval_not_parked refusal", v, err)
+	}
+	if len(store.reserves()) != 0 || len(operations.begins) != 0 {
+		t.Fatal("an unparked gated call reached the reservation")
+	}
+	assertDenyFactReason(t, store, "approval_not_parked")
 }
 
 func TestAlwaysGrantRecordsTheIdentityAsOperator(t *testing.T) {

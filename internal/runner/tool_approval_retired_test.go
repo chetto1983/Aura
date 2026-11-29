@@ -1,0 +1,50 @@
+package runner
+
+import (
+	"context"
+	"encoding/json"
+	"testing"
+
+	"github.com/chetto1983/aura/internal/askuser"
+)
+
+const retiredText = "This approval came from an earlier version of Aura and was not carried over: the call was not run. Call the tool again if it is still needed."
+
+// D15, AD-M5: a gateway_approval pause minted before the upgrade has no challenge left to
+// answer, so whatever the operator chose it resolves expired with the legacy text, which the
+// model reads without the visible-reply suffix. The expiry sweep's claim reads the same.
+func TestRetiredGatewayChallengeResolvesExpired(t *testing.T) {
+	ctx := context.Background()
+	legacy := json.RawMessage(`{"type":"gateway_approval","tool":"skill_manage","tier":"destructive","args_sha256":"f4","tool_call_id":"call-g"}`)
+	question := "Approve skill_manage (risk=destructive)?\nThis mutating action is WITHHELD until you accept.\nargs: action, name"
+	for _, resp := range []ResponseInput{
+		{Action: askuser.ActionAccept, Content: "gateway_scope:session:skill_manage delete"},
+		{Action: askuser.ActionDecline, Content: "no"},
+	} {
+		t.Run(resp.Action, func(t *testing.T) {
+			conv, pauses := newFakeConvStore(), newFakePauseStore()
+			r := &Runner{resumeCommitter: newSplitResumeCommitter(conv, pauses), pause: pauses}
+			convID := newConvID(t)
+			token, err := r.MintApprovalPause(ctx, convID, question, legacy, allResumeDecisions())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := r.SubmitAnswer(ctx, token, resp); err != nil {
+				t.Fatalf("submit %s: %v", resp.Action, err)
+			}
+			if got := pauses.answers[token]; got.Action != askuser.ActionExpired || got.Content != retiredText {
+				t.Fatalf("resolved answer = %+v, want expired with the legacy text", got)
+			}
+			turns := conv.turns[convID]
+			if last := turns[len(turns)-1]; last.Content != retiredText {
+				t.Fatalf("the model reads %q, want the legacy text alone", last.Content)
+			}
+		})
+	}
+
+	pending := askuser.Pending{Token: "tok-old", ConversationID: "conv-old", Kind: "approval", ToolCallID: "call-old", ResumeContext: legacy}
+	claim := (&Runner{}).resumeClaim(pending.Token, pending, ResponseInput{Action: askuser.ActionExpired, Content: expiredApprovalContent})
+	if claim.Answer.Action != askuser.ActionExpired || claim.Answer.Content != retiredText || claim.Turn.Content != retiredText {
+		t.Fatalf("sweep claim = %+v / %q, want the legacy text", claim.Answer, claim.Turn.Content)
+	}
+}

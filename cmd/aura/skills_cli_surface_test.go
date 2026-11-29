@@ -39,7 +39,6 @@ func TestResumeChainIgnoresSkillApproval(t *testing.T) {
 	t.Parallel()
 	chain := chainResumeHooks(
 		newShellResumeHook(tools.NewShellApprovals()),
-		newGatewayResumeHook(nil),
 	)
 	err := chain(context.Background(), askuser.Pending{
 		ConversationID: "conv-legacy",

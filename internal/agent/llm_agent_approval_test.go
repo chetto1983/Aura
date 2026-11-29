@@ -327,8 +327,8 @@ func (askPolicies) Get(context.Context, string, string, string) (gateway.Policy,
 	return gateway.PolicyAsk, true, nil
 }
 
-// Every case dispatches as today: nothing parks, the call is answered in history, and the
-// gated tool does not run.
+// In every case nothing parks, the call is answered in history, and the gated tool does not
+// run: it is refused at its dispatch, or before it when the review fails.
 func TestNoParkWithout(t *testing.T) {
 	gated := toolCall("G", "skill_manage", gatedDeleteArgs)
 	cases := []struct {

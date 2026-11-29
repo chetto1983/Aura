@@ -3,8 +3,8 @@
 // server-generated option labels that carry the choice out to the operator and back.
 //
 // The labels are generated HERE, next to the question, for the same reason the question is
-// (CR-01): the model relays them, it does not author them. An answer that matches no label
-// resolves to ScopeOnce — the narrowest grant, never the widest.
+// (CR-01): the host writes them onto the card, and the model never authors them. An answer
+// that matches no label resolves to ScopeOnce — the narrowest grant, never the widest.
 package gateway
 
 import (
@@ -20,12 +20,12 @@ import (
 type ApprovalScope string
 
 const (
-	// ScopeOnce authorizes exactly this call: the ledger entry is consumed by the
-	// re-drive and the next call is withheld again. It is the pre-#127 behaviour and
-	// the fallback for any answer the label table does not recognise.
+	// ScopeOnce authorizes exactly the accepted call: the next call is parked again. It is
+	// the pre-#127 behaviour and the fallback for any answer the label table does not
+	// recognise.
 	ScopeOnce ApprovalScope = "once"
 	// ScopeSession authorizes the subject for the rest of the conversation. It lives in
-	// memory beside the one-shot ledger, so it dies with EvictSession and with the process.
+	// memory, so it dies with EvictSession and with the process.
 	ScopeSession ApprovalScope = "session"
 	// ScopeAlways authorizes the subject for the identity until an explicit revoke. It is
 	// the only scope that outlives the process, and the only one that needs a durable row.
@@ -78,12 +78,12 @@ type scopeLabel struct {
 }
 
 // scopeLabels is the server-generated label→scope table for one subject, narrowest first.
-// It is the SINGLE source for both the options the operator is shown and the mapping the
-// resume hook reads back, so a label can never be offered under one meaning and honoured
-// under another.
+// It is the SINGLE source for both the options the operator is shown and the options the
+// parked call's record stores for the accept to read back, so a label can never be offered
+// under one meaning and honoured under another.
 //
 // Under PolicyAsk the "always" entry is absent: the operator asked to be asked, so the
-// prompt cannot offer to stop asking, and an "always" answer relayed anyway resolves, like
+// card cannot offer to stop asking, and an "always" answer sent anyway resolves, like
 // any label this table did not generate, to ScopeOnce.
 func scopeLabels(s grantSubject, policy Policy) []scopeLabel {
 	labels := []scopeLabel{
@@ -101,10 +101,10 @@ func scopeLabels(s grantSubject, policy Policy) []scopeLabel {
 // already uses ("the runner is not locale-aware, so each surface renders its own copy").
 // Two things fall out of it: the cockpit and Telegram can render the choice in the
 // operator's language, and the string that travels the wire is stable, so a resume matches
-// on a code rather than on prose a model might reword.
+// on a code rather than on prose.
 const scopeOptionPrefix = "gateway_scope:"
 
-// ScopeOption is one relayed choice: the operator-visible fallback label, and the stable
+// ScopeOption is one card choice: the operator-visible fallback label, and the stable
 // value the answer comes back as.
 type ScopeOption struct {
 	Label string `json:"label"`
@@ -119,10 +119,9 @@ func scopeOptionValue(scope ApprovalScope, s grantSubject) string {
 	return scopeOptionPrefix + string(scope) + ":" + s.label()
 }
 
-// scopeOptions is the option list routeApprove hands the model to relay verbatim into
-// ask_user's options. ask_user accepts 2-4 distinct entries; these are two or three, distinct by
-// construction. The English label is the fallback for a surface that does not localize —
-// it is never the thing matched on resume.
+// scopeOptions is the option list a gateway card offers the operator: two or three entries,
+// distinct by construction. The English label is the fallback for a surface that does not
+// localize — it is never the thing matched on resume.
 func scopeOptions(s grantSubject, policy Policy) []ScopeOption {
 	entries := scopeLabels(s, policy)
 	out := make([]ScopeOption, len(entries))
@@ -132,22 +131,14 @@ func scopeOptions(s grantSubject, policy Policy) []ScopeOption {
 	return out
 }
 
-// scopeForAnswer maps the operator's answer back to a scope. It matches the subject's OWN
-// option values first — the stable, locale-free codes — and falls back to the English label
-// table for a surface that submitted the fallback text. An empty, unknown, or reworded
-// answer is ScopeOnce: an accept still stands (the operator did accept), but it authorizes
-// only the call in front of them.
-//
-// Matching the value against THIS subject's own encoding is what stops a replay: a code
-// minted for "calendar__delete_email" does not equal the one for "skill_manage delete", so
-// an answer lifted from another approval grants nothing here.
-func scopeForAnswer(s grantSubject, policy Policy, answer string) ApprovalScope {
-	return scopeFromOptions(scopeOptions(s, policy), answer)
-}
-
 // ScopeForAnswer resolves an operator's answer against the scope options a parked call's
 // record stored when it was parked, so the scope honoured is the one on the button they
-// pressed. Options that do not decode resolve, like any unmatched answer, to ScopeOnce.
+// pressed. It matches the option's value — the stable, locale-free code — or its English
+// label, for a surface that submitted the fallback text. An empty, unknown, or reworded
+// answer is ScopeOnce: the accept still stands, but it authorizes only the call in front of
+// the operator. A code minted for another subject matches none of these options, so an
+// answer lifted from another approval grants nothing here. Options that do not decode
+// resolve, like any unmatched answer, to ScopeOnce.
 func ScopeForAnswer(options json.RawMessage, answer string) ApprovalScope {
 	var stored []ScopeOption
 	if json.Unmarshal(options, &stored) != nil {

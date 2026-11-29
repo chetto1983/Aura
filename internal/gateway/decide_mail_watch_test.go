@@ -103,7 +103,7 @@ func TestALiveChatTeachesTheWatchWithNoPrompt(t *testing.T) {
 			if err != nil {
 				t.Fatalf("%s %s: %v", profile, name, err)
 			}
-			if v.Decision != Allow || v.ApprovalRequest != nil || v.Tier != scoring.Normal {
+			if v.Decision != Allow || v.Tier != scoring.Normal {
 				t.Fatalf("%s %s: verdict = %+v", profile, name, v)
 			}
 			if len(store.reserves()) != 1 {

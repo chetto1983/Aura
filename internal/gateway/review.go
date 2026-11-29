@@ -1,5 +1,5 @@
 // review.go is the decide-only half of the gateway: what Decide would conclude about a call,
-// read without acquiring an operation, reserving, recording a fact or issuing a challenge.
+// read without acquiring an operation, reserving or recording a fact.
 // Decide acts on that reading; Review turns it into the card a parked call shows.
 package gateway
 

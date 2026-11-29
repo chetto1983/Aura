@@ -48,7 +48,7 @@ func TestAHeadlessRunMayCountWhatAnErasureWouldTake(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Decide: %v", err)
 	}
-	if v.Decision != Allow || v.Tier != scoring.Safe || v.ApprovalRequest != nil {
+	if v.Decision != Allow || v.Tier != scoring.Safe {
 		t.Fatalf("verdict = %+v, want allow/safe with no approval", v)
 	}
 }
@@ -59,11 +59,8 @@ func TestAnInteractiveErasureAsksTheOperator(t *testing.T) {
 	args := json.RawMessage(`{"entity":"throwaway"}`)
 	g := New(config.ProfileSingleUserHardened, &fakeStore{})
 
-	v, err := g.Decide(WithResponder(context.Background()), spec, args, testKey())
-	if err != nil {
-		t.Fatalf("Decide: %v", err)
-	}
-	if v.Decision != Approve || v.ApprovalRequest == nil {
-		t.Fatalf("verdict = %+v, want an approval request", v)
+	r, err := g.Review(WithResponder(context.Background()), spec, args, testKey(), nil)
+	if err != nil || !r.Needed {
+		t.Fatalf("Review = %+v, %v; want the operator's card", r, err)
 	}
 }

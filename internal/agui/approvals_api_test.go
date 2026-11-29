@@ -84,19 +84,19 @@ func seedPause(t *testing.T, store *askuser.Store, pool *pgxpool.Pool, kind, que
 }
 
 // TestApprovalsAPI_ListCanonicalBoundPresentation proves the real persistence-to-HTTP seam used
-// by the browser and channel renderers. The localized prose is deliberately not stored: only the
-// stable key and data parameters cross the API, while Question remains the consent payload.
+// by the browser and channel renderers, for the card a parked gateway call stores. The localized
+// prose is deliberately not stored: only the stable key and data parameters cross the API, while
+// Question remains the consent payload.
 func TestApprovalsAPI_ListCanonicalBoundPresentation(t *testing.T) {
 	pool := migratedPool(t)
 	store := askuser.New(pool)
 	convID := seedConversationRow(t, pool)
 	token := uuid.Must(uuid.NewV7()).String()
-	question := "Approve calendar__calendar (risk=destructive)?\nThis mutating action is WITHHELD until you accept.\nargs: {\"action\":\"delete_event\"}"
-	resumeContext, err := approvaltext.Enrich(question, json.RawMessage(`{
-		"type":"gateway_approval",
-		"tool":"calendar__calendar",
-		"tier":"destructive"
-	}`))
+	question := "Approve calendar__calendar (risk=destructive)?\nThis mutating action is WITHHELD until you accept.\nargs: action"
+	card := approvaltext.Presentation{Key: approvaltext.GatewayKey, Params: map[string]string{
+		"tool": "calendar__calendar", "risk": "destructive", "args": "action",
+	}}
+	resumeContext, err := approvaltext.ToolApprovalContext("calendar__calendar", card)
 	if err != nil {
 		t.Fatalf("Enrich approval context: %v", err)
 	}
@@ -139,11 +139,8 @@ func TestApprovalsAPI_ListCanonicalBoundPresentation(t *testing.T) {
 		if item.Presentation == nil || item.Presentation.Key != approvaltext.GatewayKey {
 			t.Fatalf("presentation = %+v", item.Presentation)
 		}
-		want := map[string]string{
-			"tool": "calendar__calendar", "risk": "destructive", "args": `{"action":"delete_event"}`,
-		}
-		if !maps.Equal(item.Presentation.Params, want) {
-			t.Fatalf("presentation params = %#v, want %#v", item.Presentation.Params, want)
+		if !maps.Equal(item.Presentation.Params, card.Params) {
+			t.Fatalf("presentation params = %#v, want %#v", item.Presentation.Params, card.Params)
 		}
 		return
 	}
