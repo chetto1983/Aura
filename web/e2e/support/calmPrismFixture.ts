@@ -265,8 +265,9 @@ export async function installCalmPrismFixture(
   );
   await page.route('**/api/message-drafts?**', (route) => json(route, []));
   await page.route('**/api/approvals/*/resolve', (route) => route.fulfill({ status: 204 }));
+  // The route answers an already-resolved card with 404; 409 means the conversation is busy.
   await page.route(`**/api/approvals/${ERROR_TOKEN}/resolve`, (route) =>
-    json(route, { error: 'already resolved' }, 409),
+    json(route, { error: 'approval not found or already resolved' }, 404),
   );
   await page.route('**/agent/run', (route) => {
     matrixReady = true;

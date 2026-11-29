@@ -91,8 +91,9 @@ export function collectBrowserHealth(
             url.origin === expectedOrigin &&
             entry.pathname === url.pathname &&
             allowedObserved.has(`${entry.method} ${url.href} ${String(entry.status)}`) &&
-            problem.text ===
-              'Failed to load resource: the server responded with a status of 409 (Conflict)',
+            problem.text.startsWith(
+              `Failed to load resource: the server responded with a status of ${String(entry.status)} (`,
+            ),
         );
       });
       expect([
