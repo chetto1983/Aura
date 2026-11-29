@@ -134,8 +134,9 @@ var errInvalidCard = errors.New("gateway: the approval card for this call is not
 // Review reports whether the call needs the operator and, if so, the card to park it with.
 // It reserves nothing and records nothing; the call's dispatch decides again after the
 // accept. A send the message review owns is never the gateway's card. The describer is asked
-// only for a call that needs the operator; its error is not an approval, and the call goes to
-// its normal dispatch, and so is a call whose card would not be valid.
+// only for a call that needs the operator. Its error, like errInvalidCard for a call whose card
+// would not be valid, parks nothing: the caller refuses the call with the error's text, and the
+// call is never dispatched.
 func (g *Gateway) Review(ctx context.Context, spec tools.Spec, raw json.RawMessage, key ReservationKey, describer tools.ApprovalDescriber) (Review, error) {
 	if g == nil || !g.profile.Strict() {
 		return Review{}, nil
