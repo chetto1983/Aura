@@ -185,6 +185,10 @@ func TestScopeLabelsNameTheirSubject(t *testing.T) {
 			t.Errorf("%q scope label %q does not name its subject", e.Scope, e.Label)
 		}
 	}
+	// "Always" also holds in runs nobody is on, so the button says so.
+	if got := scopeLabels(subject, "")[2].Label; got != "Always approve task cancel, tasks included" {
+		t.Errorf("always label = %q", got)
+	}
 	if plain := (grantSubject{Tool: "shell_exec"}).String(); plain != "shell_exec" {
 		t.Fatalf("verb-less subject renders as %q, want the bare tool", plain)
 	}

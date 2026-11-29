@@ -57,7 +57,7 @@ export const approvalEn = {
     scope: {
       once: 'Approve once',
       session: 'Approve {{subject}} for this conversation',
-      always: 'Always approve {{subject}}',
+      always: 'Always approve {{subject}}, tasks included',
     },
     card: {
       freeText: 'Your answer',
@@ -137,7 +137,7 @@ export const approvalIt = {
     scope: {
       once: 'Approva una volta',
       session: 'Approva {{subject}} per questa conversazione',
-      always: 'Approva sempre {{subject}}',
+      always: 'Approva sempre, anche nei task: {{subject}}',
     },
     card: {
       freeText: 'La tua risposta',

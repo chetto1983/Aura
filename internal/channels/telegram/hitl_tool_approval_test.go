@@ -56,7 +56,7 @@ func TestToolApprovalWithOptionsShowsTheScopeKeyboard(t *testing.T) {
 		t.Fatalf("prompt = %+v, want the stored card in Italian", sends)
 	}
 	rows := sends[0].markup.InlineKeyboard
-	if len(rows) != 4 || rows[0][0].Text != "Approva una volta" || rows[2][0].Text != "Approva sempre skill_manage delete" || rows[3][0].Text != "Rifiuta" {
+	if len(rows) != 4 || rows[0][0].Text != "Approva una volta" || rows[2][0].Text != "Approva sempre, anche nei task: skill_manage delete" || rows[3][0].Text != "Rifiuta" {
 		t.Fatalf("keyboard = %+v, want three scopes and a refusal", rows)
 	}
 }

@@ -34,7 +34,7 @@ func TestApprovalScopeMarkupOffersTheScopesAndOneRefusal(t *testing.T) {
 	for i, want := range []string{
 		"Approva una volta",
 		"Approva calendar delete_event per questa conversazione",
-		"Approva sempre calendar delete_event",
+		"Approva sempre, anche nei task: calendar delete_event",
 		"Some other choice",
 	} {
 		if got := rows[i][0].Text; got != want {
