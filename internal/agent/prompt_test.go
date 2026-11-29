@@ -297,3 +297,19 @@ func TestPrompt_DocumentsGoToTheCraftServers(t *testing.T) {
 		}
 	}
 }
+
+func TestPrompt_HostOwnsApprovals(t *testing.T) {
+	for _, needle := range []string{
+		"never ask for approval before calling it",
+		"unless a tool's result tells you to relay its approval",
+		"unless they ask again",
+		"snapshot or back up",
+	} {
+		if !strings.Contains(SystemPrompt, needle) {
+			t.Errorf("system prompt is missing approval doctrine %q", needle)
+		}
+	}
+	if strings.Contains(SystemPrompt, "require operator approval first via ask_user") {
+		t.Error("system prompt still tells the model to ask approval via ask_user before a tool call")
+	}
+}

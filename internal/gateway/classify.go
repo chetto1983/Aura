@@ -52,8 +52,9 @@ var multiplexedClassifiers = map[string]func(json.RawMessage) scoring.RiskTier{
 // skill create/update -> Risky, task run_now -> Risky, an unparseable or unknown
 // multiplexed action -> Risky (fail-safe), swarm_spawn -> Normal — is reserved, recorded
 // and auditable, and the operator is not interrupted for it. That matches what the agent
-// is told (internal/agent/prompt.go: "Destructive or irreversible actions ... require
-// operator approval first"), which the old Risky-gates-everything rule contradicted.
+// is told (internal/agent/prompt.go: "never ask for approval before calling it ... When a
+// call needs the operator, Aura stops it, asks them on its own card"), which the old
+// Risky-gates-everything rule contradicted.
 func classify(spec tools.Spec, rawArgs json.RawMessage) scoring.RiskTier {
 	if fn, ok := multiplexedClassifiers[spec.Name]; ok {
 		return fn(rawArgs)
