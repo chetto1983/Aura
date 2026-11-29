@@ -46,7 +46,8 @@ type displaySnapshotMessage struct {
 	ToolCallID string     `json:"toolCallId,omitempty"`
 	IsError    bool       `json:"isError,omitempty"`
 	Refused    bool       `json:"refused,omitempty"`
-	// Held marks a tool result that answers a call held behind a parked one: it never ran.
+	// Held marks the result of a call that never ran: held behind a parked one, or a parked call
+	// that expired, was cancelled or was not run.
 	Held                bool                      `json:"held,omitempty"`
 	WorkerReport        bool                      `json:"workerReport,omitempty"`
 	ToolCalls           []displaySnapshotToolCall `json:"toolCalls,omitempty"`
@@ -91,7 +92,7 @@ type displaySnapshotToolCall struct {
 // call's outcome) and the calls the operator refused by declining their card, keyed by
 // their turn (D20). The turns keep their place in the conversation tree, which becomes each
 // message's id and parentId.
-func projectDisplaySnapshotWithFacts(turns []conversations.DisplayTurn, conversationID string, facts []toolinvocations.Event, declined map[toolapprovals.CallKey]struct{}) displaySnapshotEvent {
+func projectDisplaySnapshotWithFacts(turns []conversations.DisplayTurn, conversationID string, facts []toolinvocations.Event, closed map[toolapprovals.CallKey]toolapprovals.Status) displaySnapshotEvent {
 	hist := conversations.DisplayMessages(turns)
 	raw := rawToolResults(hist, conversationID, facts)
 	displays := rederiveDisplaysWithFacts(hist, conversationID, facts, raw)
@@ -117,12 +118,12 @@ func projectDisplaySnapshotWithFacts(turns []conversations.DisplayTurn, conversa
 		placeholder := isTool && knownCall && m.Content == recovery
 		outcome := outcomes[m.ToolCallID]
 		content := snapshotContent(m)
-		callSeq := 0
+		callSeq, neverRan := 0, false
 		if isTool {
 			content = shownToolResult(m, raw)
 			callSeq = answeredTurn(turn, bySeq)
-			if _, ok := declined[toolapprovals.CallKey{AssistantSeq: callSeq, ToolCallID: m.ToolCallID}]; ok {
-				outcome = callOutcome{failed: true, refused: true}
+			if status, ok := closed[toolapprovals.CallKey{AssistantSeq: callSeq, ToolCallID: m.ToolCallID}]; ok {
+				outcome, neverRan = closedOutcome(status, outcome)
 			}
 		}
 		msgs = append(msgs, displaySnapshotMessage{
@@ -135,6 +136,7 @@ func projectDisplaySnapshotWithFacts(turns []conversations.DisplayTurn, conversa
 			ToolCallID:          m.ToolCallID,
 			IsError:             placeholder || isTool && outcome.failed,
 			Refused:             isTool && outcome.refused,
+			Held:                neverRan,
 			ToolCalls:           projectDisplayToolCalls(m.ToolCalls, displays, views),
 			recoveryPlaceholder: placeholder,
 		})
@@ -160,6 +162,23 @@ func answeredTurn(t conversations.DisplayTurn, bySeq map[int]conversations.Displ
 		seq, child = parent.ParentSeq, seq
 	}
 	return 0
+}
+
+// closedOutcome is how a parked call that ended without completing replays, over what its ledger
+// row recorded. A decline is the operator's refusal. A call that expired, was cancelled or was not
+// run never ran, unless its row already says it was refused (a hook's veto of an accept, D22). An
+// unknown one may have run, so it reads as a failure, never as completed.
+func closedOutcome(status toolapprovals.Status, recorded callOutcome) (callOutcome, bool) {
+	switch {
+	case status == toolapprovals.StatusDeclined:
+		return callOutcome{failed: true, refused: true}, false
+	case status == toolapprovals.StatusUnknown:
+		return callOutcome{failed: true}, false
+	case recorded.refused:
+		return recorded, false
+	default:
+		return callOutcome{}, true
+	}
 }
 
 // callOutcome is what a reload knows of a call that did not succeed: failed when its end

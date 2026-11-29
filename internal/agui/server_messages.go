@@ -67,7 +67,7 @@ func (s *Server) handleMessages(w http.ResponseWriter, r *http.Request) {
 	// thread renders typed displays identically to live. The envelope is byte-compatible
 	// with the SDK MESSAGES_SNAPSHOT plus the additive per-tool-call `display` key the
 	// cockpit replay reads.
-	snap := projectDisplaySnapshotWithFacts(turns, id, facts, s.declinedToolCalls(ctx, id))
+	snap := projectDisplaySnapshotWithFacts(turns, id, facts, s.closedToolCalls(ctx, id))
 	// Amendment #91 (fix-plan 1.12) display rehydration: merge the persisted per-turn
 	// CoT onto the assistant answer messages so the ReasoningDrawer survives reload.
 	// Fail-soft: reasoning is additive display data — a read failure degrades to a
@@ -114,23 +114,25 @@ type ToolApprovalCalls interface {
 	OpenCalls(ctx context.Context, ownerID, conversationID string) ([]toolapprovals.CallKey, error)
 }
 
-// declinedToolCalls returns the calls of this thread the operator refused by declining their
+// closedToolCalls returns the parked calls of this thread that ended without completing, each
+// keyed by its turn (D20) with the state it ended in. Fail-soft like the pending read: without it
+// such a call replays as its answer, unmarked.
 // card (spec 2026-10-12), each keyed by its turn (D20). Fail-soft like the pending read: without
 // it such a call replays as its decline answer, unmarked.
-func (s *Server) declinedToolCalls(ctx context.Context, threadID string) map[toolapprovals.CallKey]struct{} {
+func (s *Server) closedToolCalls(ctx context.Context, threadID string) map[toolapprovals.CallKey]toolapprovals.Status {
 	if s.approvals == nil {
 		return nil
 	}
-	declined, err := s.approvals.ListDeclinedToolApprovalCallsForIdentity(ctx, threadID, scopedIdentityID(ctx))
+	closed, err := s.approvals.ListClosedToolApprovalCallsForIdentity(ctx, threadID, scopedIdentityID(ctx))
 	if err != nil {
-		warnSnapshotRead("agui: list declined approvals (serving snapshot without them)", threadID, err)
+		warnSnapshotRead("agui: list closed approvals (serving snapshot without them)", threadID, err)
 		return nil
 	}
-	keys := make([]toolapprovals.CallKey, len(declined))
-	for i, c := range declined {
-		keys[i] = toolapprovals.CallKey{AssistantSeq: c.AssistantSeq, ToolCallID: c.ToolCallID}
+	states := make(map[toolapprovals.CallKey]toolapprovals.Status, len(closed))
+	for _, c := range closed {
+		states[toolapprovals.CallKey{AssistantSeq: c.AssistantSeq, ToolCallID: c.ToolCallID}] = c.Status
 	}
-	return callSet(keys)
+	return states
 }
 
 // openToolCalls returns this thread's accepted and running parked calls, which wait for their

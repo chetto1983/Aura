@@ -120,7 +120,11 @@ func (a *LlmAgent) dispatchCalls(ic InvocationContext, spanID [8]byte, requestID
 				run := hookToolRunResult(calls[i], startedAt, res)
 				_, approved := a.approvedRun[calls[i].ID]
 				_, unparkable := a.unparkable[calls[i].ID]
-				run.Refused = approved || unparkable
+				// A vetoed approval call never ran: it ends as an error, so the ledger and the
+				// cockpit read a refusal, while the model reads the refusal text unchanged.
+				if approved || unparkable {
+					run.Refused, run.Err = true, res.Preview
+				}
 				runsByIndex[i] = run
 				continue
 			}

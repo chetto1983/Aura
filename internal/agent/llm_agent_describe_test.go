@@ -47,6 +47,9 @@ func TestInvalidCardCallIsRefusedWithItsReason(t *testing.T) {
 	if answer, ok := answerOf(f.agent.HistoryForTest(), "G"); !ok || answer != want {
 		t.Fatalf("answer = %q (found %v), want %q", answer, ok, want)
 	}
+	if end := endOf(t, evs, "G"); !end.Refused || end.Status != "error" {
+		t.Fatalf("the refused call ends %+v, want a refusal with status error", end)
+	}
 	if got := f.log.entries(); len(got) != 0 {
 		t.Fatalf("the refused call ran: %v", got)
 	}

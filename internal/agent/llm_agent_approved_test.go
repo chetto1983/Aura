@@ -310,7 +310,7 @@ func TestHookRewriteOfAnApprovedCallIsARefusal(t *testing.T) {
 	}
 	end := endOf(t, evs, "G")
 	want := "A hook stopped the approved call skill_manage (args: action, name); it was not run."
-	if !end.Refused || end.ResultPreview != want {
+	if !end.Refused || end.Status != "error" || end.ResultPreview != want {
 		t.Fatalf("G's result = %+v, want %q refused", end, want)
 	}
 }
@@ -371,7 +371,7 @@ func TestApprovedCallNeedsTheResponder(t *testing.T) {
 	if got := f.log.entries(); len(got) != 0 {
 		t.Fatalf("ran = %v, want nothing", got)
 	}
-	if end := endOf(t, evs, "G"); !end.Refused {
+	if end := endOf(t, evs, "G"); !end.Refused || end.Status != "error" {
 		t.Fatalf("G's result = %+v, want the no-approver refusal", end)
 	}
 }
@@ -393,7 +393,7 @@ func TestDelegatedDispatchNeverRunsAnApprovedCall(t *testing.T) {
 	if got := f.log.entries(); len(got) != 0 {
 		t.Fatalf("ran = %v in a worker, want nothing", got)
 	}
-	if end := endOf(t, evs, "G"); !end.Refused {
+	if end := endOf(t, evs, "G"); !end.Refused || end.Status != "error" {
 		t.Fatalf("G's result = %+v, want the no-approver refusal", end)
 	}
 }

@@ -510,6 +510,13 @@ type Querier interface {
 	ListBoardViews(ctx context.Context, identityID pgtype.UUID) ([]AuraBoardViews, error)
 	ListCacheMetricsSince(ctx context.Context, since pgtype.Timestamptz) ([]AuraCacheMetrics, error)
 	ListCapabilities(ctx context.Context, identityID pgtype.UUID) ([]AuraCapabilityGrants, error)
+	// The parked calls of one conversation that ended without completing: declined (the operator's
+	// rejection is a refusal, spec 2026-10-12), expired, not_run, cancelled or unknown. Each is keyed
+	// by its pause token and read through the record as (assistant_seq, tool_call_id), because call
+	// ids repeat across rounds (D20). It reads the record alone: a record outlives its pause row,
+	// which CleanupResumedOlderThan deletes, and a cleanup must not unpaint a refusal. Owner-scoped
+	// like ListAllPendingPausedStatesForIdentity: identity_id predicate, run in db.WithIdentityTx.
+	ListClosedToolApprovalCallsForIdentity(ctx context.Context, arg ListClosedToolApprovalCallsForIdentityParams) ([]ListClosedToolApprovalCallsForIdentityRow, error)
 	ListContextRotEvents(ctx context.Context, conversationID pgtype.UUID) ([]AuraContextRotEvents, error)
 	// Every branch's durable summary, for the raw export alongside ListTurnDump.
 	ListConversationCompactions(ctx context.Context, conversationID pgtype.UUID) ([]ListConversationCompactionsRow, error)
@@ -518,13 +525,6 @@ type Querier interface {
 	// Owner-scoped conversation list (Phase 36 MUSR-01): ListConversations restricted to one
 	// identity. identity_id is NOT NULL (0005) so every conversation is attributable.
 	ListConversationsForIdentity(ctx context.Context, arg ListConversationsForIdentityParams) ([]AuraConversations, error)
-	// The calls the operator refused in one conversation (spec 2026-10-12, "The operator's
-	// rejection is a refusal too"): each declined parked call, keyed by its pause token and read
-	// through the record as (assistant_seq, tool_call_id), because call ids repeat across rounds
-	// (D20). It reads the record alone: a record outlives its pause row, which
-	// CleanupResumedOlderThan deletes, and a cleanup must not unpaint a refusal. Owner-scoped like
-	// ListAllPendingPausedStatesForIdentity: identity_id predicate, run in db.WithIdentityTx.
-	ListDeclinedToolApprovalCallsForIdentity(ctx context.Context, arg ListDeclinedToolApprovalCallsForIdentityParams) ([]ListDeclinedToolApprovalCallsForIdentityRow, error)
 	// The conversation id lives in payload because D-01 reused the generic ingestion queue.
 	// identity_id provides tenant isolation; child_id is optional so targeted reads do
 	// not become false not-found results when the worker is older than the list cap.
