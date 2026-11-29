@@ -126,6 +126,9 @@ type ResumeClaim struct {
 	// It is also an out-parameter: the committer stores the record it decided in
 	// toolApproval.decided, which the Runner reads after the commit to record the grant.
 	toolApproval *toolApprovalDecision
+	// draftReview marks the claim of a message-draft review, whose resolve releases the steers
+	// the draft held.
+	draftReview bool
 	// A durable worker owns its tool transcript; its answer must not be appended
 	// as an orphan tool result to the originating parent conversation.
 	OwningWorkerID string

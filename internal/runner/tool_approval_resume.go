@@ -146,10 +146,10 @@ func (d *toolApprovalDecision) storedScope() string {
 	return string(gateway.ScopeOnce)
 }
 
-// releaseAfterClaims gives the held steers back once the claims closed the conversation's last
-// open record: a decline or an expiry of the turn's last card.
+// releaseAfterClaims gives the held steers back once the claims closed the last thing keeping
+// them waiting: a decline or an expiry of the turn's last card, or a draft's review.
 func (r *Runner) releaseAfterClaims(ctx context.Context, convID string, claims ...ResumeClaim) {
-	if slices.ContainsFunc(claims, func(c ResumeClaim) bool { return c.toolApproval != nil }) {
+	if slices.ContainsFunc(claims, func(c ResumeClaim) bool { return c.toolApproval != nil || c.draftReview }) {
 		r.releaseIfClosed(ctx, convID)
 	}
 }

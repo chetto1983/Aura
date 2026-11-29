@@ -105,8 +105,11 @@ func TestRuntimeLeftoverSteerDuringAPendingCardIsKept(t *testing.T) {
 	}
 }
 
-// A draft card has no record: a wake runs the model and delivers its steer, as before.
-func TestWakeWithOnlyADraftCardPendingDeliversItsSteer(t *testing.T) {
+// A draft card has no record, and a wake must still wait behind it (measured 2026-11-29, draft
+// proof D2/D3): the turn it would run answers the draft's call with the crash stand-in and drops
+// the send's own result. The steer waits held and lands after the review, whose claim gives it
+// its clock back.
+func TestWakeBehindAPendingDraftRunsNothing(t *testing.T) {
 	pool := migratedRunnerPool(t)
 	send := &parkFixtureTool{spec: tools.Spec{
 		Name: "whatsapp__send_message", Summary: "send", Description: "send", Parameters: json.RawMessage(`{"type":"object"}`),
@@ -125,9 +128,26 @@ func TestWakeWithOnlyADraftCardPendingDeliversItsSteer(t *testing.T) {
 	if _, err := drain(c.r.WakeWithSteer(ownerCtx(), c.convID, store, steer.SourceShell, "the export completed")); err != nil {
 		t.Fatal(err)
 	}
-	reqs := c.client.RecordedRequests()[calls:]
-	if len(reqs) != 1 || !strings.Contains(requestText(reqs[0]), "the export completed") {
-		t.Fatalf("the wake made %d model calls, want one that delivers the steer", len(reqs))
+	if n := c.modelCalls() - calls; n != 0 {
+		t.Fatalf("the wake made %d model calls with a draft waiting, want none", n)
+	}
+	if at := c.steerExpiry("the export completed"); at.Valid {
+		t.Fatalf("the steer expires at %v, want it held behind the draft", at.Time)
+	}
+	drafts, err := c.r.ListMessageDrafts(ownerCtx(), c.convID)
+	if err != nil || len(drafts) != 1 {
+		t.Fatalf("drafts = %+v, %v", drafts, err)
+	}
+	if _, err := c.r.ResolveMessageDraft(ownerCtx(), drafts[0].ID, "decline", nil); err != nil {
+		t.Fatal(err)
+	}
+	if at := c.steerExpiry("the export completed"); !at.Valid {
+		t.Fatal("the review released nothing: the steer still waits with no expiry")
+	}
+	_, reqs := c.next(c.r)
+	if len(reqs) != 1 || !strings.Contains(requestText(reqs[0]), "the export completed") ||
+		strings.Contains(requestText(reqs[0]), "previous result unknown") {
+		t.Fatalf("after the review: %d model calls, request %s; want the steer and the draft's own answer", len(reqs), requestText(reqs[0]))
 	}
 }
 

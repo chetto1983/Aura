@@ -344,6 +344,10 @@ func (r *Runner) cancelPauses(ctx context.Context, conversationID string) error 
 	if err := r.pause.AutoResolveForConversation(ctx, conversationID); err != nil {
 		return err
 	}
+	// The parked turn's close released nothing while a draft still waited.
+	if slices.ContainsFunc(pendings, isDraftReview) {
+		r.releaseIfClosed(ctx, conversationID)
+	}
 	for _, p := range pendings {
 		if p.OwningWorkerID != "" {
 			continue
@@ -396,7 +400,7 @@ func (r *Runner) resumeClaim(token string, pending askuser.Pending, resp Respons
 	answer.Content = turn.Content
 	return ResumeClaim{Token: token, Answer: answer, Turn: turn,
 		ExpectActionID: pending.PendingActionID, OwningWorkerID: pending.OwningWorkerID,
-		toolApproval: toolApprovalDecisionFor(pending, resp)}
+		toolApproval: toolApprovalDecisionFor(pending, resp), draftReview: isDraftReview(pending)}
 }
 
 // Stop terminates the conversation lifecycle (D-A1-06 / Req#11): it closes the parked turn

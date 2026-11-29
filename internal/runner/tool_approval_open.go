@@ -8,9 +8,11 @@ import (
 	"slices"
 	"time"
 
+	"github.com/chetto1983/aura/internal/askuser"
 	"github.com/chetto1983/aura/internal/conversations"
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/llm"
+	"github.com/chetto1983/aura/internal/messagedrafts"
 	"github.com/chetto1983/aura/internal/redact"
 	"github.com/chetto1983/aura/internal/toolapprovals"
 )
@@ -152,15 +154,31 @@ func lastDecision(records []toolapprovals.Record, anchor conversations.PathTurn,
 	return last
 }
 
-// holdBehindParkedTurn holds the conversation's queued steers while its parked turn is open and
-// reports whether it did: the caller then delivers nothing.
+// holdBehindParkedTurn holds the conversation's queued steers while they must wait
+// (steersMustWait) and reports whether it did: the caller then delivers nothing.
 func (r *Runner) holdBehindParkedTurn(ctx context.Context, convID string) (bool, error) {
-	_, open, err := r.openParkedTurn(ctx, convID)
-	if err != nil || !open {
-		return open, err
+	wait, err := r.steersMustWait(ctx, convID)
+	if err != nil || !wait {
+		return wait, err
 	}
 	return true, r.holdSteers(ctx, convID)
 }
+
+// steersMustWait reports an open parked turn, or a message draft waiting for its review. A
+// draft's pause has no record (D10), and a turn run before its review answers its call with the
+// crash stand-in, so the send's own result then lands as an orphan (measured 2026-11-29).
+func (r *Runner) steersMustWait(ctx context.Context, convID string) (bool, error) {
+	if _, open, err := r.openParkedTurn(ctx, convID); err != nil || open || r.pause == nil {
+		return open, err
+	}
+	pending, err := r.pause.ListPending(ctx, convID)
+	if err != nil {
+		return false, fmt.Errorf("read the conversation's cards: %w", err)
+	}
+	return slices.ContainsFunc(pending, isDraftReview), nil
+}
+
+func isDraftReview(p askuser.Pending) bool { return messagedrafts.IsReviewPause(p.ResumeContext) }
 
 // holdSteers stops the expiry of the conversation's queued steers behind its parked turn.
 func (r *Runner) holdSteers(ctx context.Context, convID string) error {
@@ -173,16 +191,16 @@ func (r *Runner) holdSteers(ctx context.Context, convID string) error {
 	return nil
 }
 
-// releaseIfClosed gives the held steers their clock back once no record of the conversation is
-// open. Every method that settles a record calls it after its commit. A failure is only logged: it
-// leaves the steers held, which the next run still drains, never lost, and the commit before it
-// must not read as failed.
+// releaseIfClosed gives the held steers their clock back once nothing keeps them waiting
+// (steersMustWait). Every method that settles a record or a draft calls it after its commit. A
+// failure is only logged: it leaves the steers held, which the next run still drains, never lost,
+// and the commit before it must not read as failed.
 func (r *Runner) releaseIfClosed(ctx context.Context, convID string) {
 	if r.steerHold == nil {
 		return
 	}
-	_, open, err := r.openParkedTurn(ctx, convID)
-	if err == nil && !open {
+	wait, err := r.steersMustWait(ctx, convID)
+	if err == nil && !wait {
 		err = r.steerHold.Release(ctx, convID)
 	}
 	if err != nil {
