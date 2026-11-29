@@ -12,15 +12,19 @@ Notable changes to Aura, newest first. Each section is also the text of its
   before it runs and shows one card with the scope options in the cockpit and on Telegram.
   After an accept it runs the original call once, as the first step of the continuation. A
   decline or an expiry answers the call with a text the model reads, and nothing runs.
-- An approval question left open by an earlier version resolves as expired, whatever the
-  answer, and the model reads that it came from an earlier version and was not run.
+- An approval question left open by an earlier version resolves as expired on any answer, and
+  the model reads that it came from an earlier version and was not run. A cancel still ends the
+  turn with the cancel text.
+- On the lab VM a Destructive call that had taken 7 model calls and about 80 s with two
+  approvals took 3 calls and about 28 s with one.
 
 ### Reverting the unified approval
 
 - A release that reverts the unified approval must first close every open `tool_approval`
   pause. A Go data upgrade (the `aura.data_upgrades` mechanism of migration 0159, run by
-  `aura db migrate`) moves each `pending` record to `expired` and each `accepted` record to
-  `not_run`, and appends a text written for the revert on its call id, before the reverted
+  `aura db migrate`) moves each `pending` record to `expired`, each `accepted` record to
+  `not_run` and each `running` record to `unknown`, and appends a text written for the revert
+  on its call id, before the reverted
   binary serves. The legacy text does not fit, since it names an earlier version, and
   `accepted` cannot move to `expired`.
 - If a revert forgets it, migration 0160's trigger still guards the pending records.
