@@ -54,9 +54,9 @@ func TestSearch_Live(t *testing.T) {
 	// condition, NOT an Aura defect, so it must not hard-gate CI. This asserts the
 	// contract Aura actually owns: SearXNG reachable + honoring the settings.yml
 	// `formats: [json]` contract, plus well-formed {title,url} for any result
-	// returned. Search returns ([],nil) ONLY when SearXNG sent a valid 2xx JSON body
-	// that decoded into searxResponse (decodeSearx) — so a nil error is positive
-	// proof the format contract held; a dropped json format / non-2xx / unreachable
+	// returned. Search returns ([],nil) or engines_unresponsive ONLY when SearXNG sent
+	// a valid 2xx JSON body that decoded into searxResponse (decodeSearx) — so either is
+	// positive proof the format contract held; a dropped json format / non-2xx / unreachable
 	// backend surfaces as an ERROR instead. A proven-valid-but-empty round-trip →
 	// PASS with a loud warning; a real break (every attempt errors) → hard FAIL.
 	// NO-SKIP-AS-GREEN: the live call runs, and unreachable/non-2xx/non-JSON still
@@ -72,6 +72,12 @@ func TestSearch_Live(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 			results, err := c.Search(ctx, q)
 			cancel()
+			// Rate-limited upstreams time out, and SearXNG says so in unresponsive_engines:
+			// Search reports that as engines_unresponsive, which still decoded a 2xx JSON body.
+			if we, ok := AsWebError(err); ok && we.Reason == ReasonEnginesUnresponsive {
+				contractProven = true
+				continue
+			}
 			if err != nil {
 				lastErr = err // unreachable / non-2xx / non-JSON — try the next query/attempt
 				continue
