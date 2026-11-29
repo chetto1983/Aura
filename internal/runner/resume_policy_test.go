@@ -6,7 +6,9 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/chetto1983/aura/internal/approvaltext"
 	"github.com/chetto1983/aura/internal/askuser"
+	"github.com/chetto1983/aura/internal/toolapprovals"
 )
 
 func TestValidatePendingResumeDecision(t *testing.T) {
@@ -27,7 +29,7 @@ func TestValidatePendingResumeDecision(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			err := validatePendingResumeDecision(askuser.Pending{ResumeContext: json.RawMessage(tc.ctx)}, tc.action)
+			err := validatePendingResumeDecision(askuser.Pending{ResumeContext: json.RawMessage(tc.ctx)}, ResponseInput{Action: tc.action})
 			if !errors.Is(err, tc.want) || (tc.want == nil && err != nil) {
 				t.Fatalf("validatePendingResumeDecision() error = %v, want %v", err, tc.want)
 			}
@@ -38,7 +40,7 @@ func TestValidatePendingResumeDecision(t *testing.T) {
 func TestValidatePendingResumeDecisionReportsInvalidPersistedPolicy(t *testing.T) {
 	err := validatePendingResumeDecision(
 		askuser.Pending{ResumeContext: json.RawMessage(`{"type":"approval"}`)},
-		askuser.ActionDecline,
+		ResponseInput{Action: askuser.ActionDecline},
 	)
 	const want = "resume decision not allowed: invalid persisted policy"
 	if err == nil || err.Error() != want {
@@ -129,5 +131,61 @@ func TestKnownResumeAction(t *testing.T) {
 		if knownResumeAction(action) {
 			t.Errorf("knownResumeAction(%q) = true", action)
 		}
+	}
+}
+
+// Ruling T12-C4: an accept of a parked call names one of the options its card stored, on every
+// resume path. A sentence, an empty reply or another card's option never accepts it; a decline
+// needs no option, and an ask_user approval keeps its free reply.
+func TestAnAcceptOfAParkedCallNamesAStoredOption(t *testing.T) {
+	resumeContext, err := approvaltext.ToolApprovalContext("shell_exec", approvaltext.Presentation{
+		Key: approvaltext.ShellKey, Params: map[string]string{"cwd": "/workspace", "command": "rm -rf build", "digest": "ab12"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resumeContext, err = ResumeContextWithDecisionPolicy(resumeContext, allResumeDecisions()); err != nil {
+		t.Fatal(err)
+	}
+	card := askuser.Pending{ResumeContext: resumeContext, Options: json.RawMessage(`[{"label":"Approve once","value":"gateway_scope:once:shell_exec"}]`)}
+	for _, tc := range []struct {
+		name   string
+		card   askuser.Pending
+		action string
+		answer string
+		want   error
+	}{
+		{name: "an empty accept", card: card, action: askuser.ActionAccept, want: askuser.ErrInvalidAnswer},
+		{name: "free text", card: card, action: askuser.ActionAccept, answer: "yes", want: askuser.ErrInvalidAnswer},
+		{name: "a refusal in words", card: card, action: askuser.ActionAccept, answer: "no", want: askuser.ErrInvalidAnswer},
+		{name: "a JSON refusal", card: card, action: askuser.ActionAccept, answer: `{"approved":false}`, want: askuser.ErrInvalidAnswer},
+		{name: "another card's option", card: card, action: askuser.ActionAccept, answer: "gateway_scope:once:skill_manage delete", want: askuser.ErrInvalidAnswer},
+		{name: "a card with unreadable options", card: askuser.Pending{ResumeContext: resumeContext, Options: json.RawMessage(`{}`)}, action: askuser.ActionAccept, answer: "gateway_scope:once:shell_exec", want: askuser.ErrInvalidAnswer},
+		{name: "the stored option", card: card, action: askuser.ActionAccept, answer: "gateway_scope:once:shell_exec"},
+		{name: "a decline", card: card, action: askuser.ActionDecline},
+		{name: "an ask_user approval", card: askuser.Pending{ResumeContext: json.RawMessage(`{"allowed_decisions":["accept","decline","cancel"]}`)}, action: askuser.ActionAccept, answer: "sì"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := validatePendingResumeDecision(tc.card, ResponseInput{Action: tc.action, Content: tc.answer})
+			if !errors.Is(err, tc.want) || (tc.want == nil && err != nil) {
+				t.Fatalf("error = %v, want %v", err, tc.want)
+			}
+		})
+	}
+}
+
+// The check sits in the Runner, so a resume that reaches no HTTP route is refused too, single or
+// batched, and the record stays pending.
+func TestEveryResumePathRefusesAnAcceptOutsideTheStoredOptions(t *testing.T) {
+	h, c := newApprovalHarness(t)
+	token := c.tokenOf(t, "G")
+	if _, err := h.r.SubmitAnswer(ownedCtx(), token, ResponseInput{Action: askuser.ActionAccept, Content: "no"}); !errors.Is(err, askuser.ErrInvalidAnswer) {
+		t.Fatalf("SubmitAnswer = %v, want ErrInvalidAnswer", err)
+	}
+	if _, err := h.r.SubmitAnswers(ownedCtx(), map[string]ResponseInput{token: {Action: askuser.ActionAccept, Content: "yes"}}); !errors.Is(err, askuser.ErrInvalidAnswer) {
+		t.Fatalf("SubmitAnswers = %v, want ErrInvalidAnswer", err)
+	}
+	if s := c.statusOf(token); s != toolapprovals.StatusPending || len(c.claims) != 0 {
+		t.Fatalf("record = %s, claims = %d; want the card still pending", s, len(c.claims))
 	}
 }

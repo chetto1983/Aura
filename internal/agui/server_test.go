@@ -278,7 +278,7 @@ func TestServer_ResumeMapsToSubmitAnswers(t *testing.T) {
 	run := &scriptedRunner{events: textTurn("ok")}
 	srv := newTestServer(t, run, &fakeConvStore{known: map[string]bool{tid: true}})
 
-	body := `{"threadId":"` + tid + `","messages":[{"id":"m1","role":"user","content":"x"}],` +
+	body := `{"threadId":"` + tid + `","messages":[],` +
 		`"resume":[{"interruptId":"tok-1","status":"resolved","payload":"yes"},` +
 		`{"interruptId":"tok-2","status":"cancelled"}]}`
 	resp := postRun(t, srv, body)

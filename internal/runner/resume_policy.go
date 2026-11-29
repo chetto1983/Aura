@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/chetto1983/aura/internal/approvaltext"
 	"github.com/chetto1983/aura/internal/askuser"
+	"github.com/chetto1983/aura/internal/gateway"
 	"github.com/chetto1983/aura/internal/messagedrafts"
 )
 
@@ -64,7 +66,12 @@ func normalizeAllowedDecisions(allowed []string) ([]string, error) {
 	return normalized, nil
 }
 
-func validatePendingResumeDecision(pending askuser.Pending, action string) error {
+// validatePendingResumeDecision checks one answer against the pause it resumes, on every resume
+// path (the resolve route, /agent/run resume[], Telegram, the REPL): the action against the
+// persisted policy, and the accept of a parked tool call against its card's stored options
+// (T12-C4), so a sentence, a "no" or an empty reply never runs the call.
+func validatePendingResumeDecision(pending askuser.Pending, resp ResponseInput) error {
+	action := resp.Action
 	if messagedrafts.IsReviewPause(pending.ResumeContext) {
 		return fmt.Errorf("%w: message draft requires its dedicated review route", ErrResumeDecisionNotAllowed)
 	}
@@ -75,10 +82,23 @@ func validatePendingResumeDecision(pending askuser.Pending, action string) error
 	if err != nil {
 		return fmt.Errorf("%w: invalid persisted policy", ErrResumeDecisionNotAllowed)
 	}
-	if slices.Contains(allowed, action) {
-		return nil
+	if !slices.Contains(allowed, action) {
+		return fmt.Errorf("%w: action %q", ErrResumeDecisionNotAllowed, action)
 	}
-	return fmt.Errorf("%w: action %q", ErrResumeDecisionNotAllowed, action)
+	if action == askuser.ActionAccept && approvaltext.IsToolApproval(pending.ResumeContext) &&
+		!namesStoredOption(pending.Options, resp.Content) {
+		return fmt.Errorf("%w: accept one of the card's options", askuser.ErrInvalidAnswer)
+	}
+	return nil
+}
+
+// namesStoredOption reports whether answer is the value of one of the options a card stored.
+func namesStoredOption(options json.RawMessage, answer string) bool {
+	var stored []gateway.ScopeOption
+	if answer == "" || json.Unmarshal(options, &stored) != nil {
+		return false
+	}
+	return slices.ContainsFunc(stored, func(o gateway.ScopeOption) bool { return o.Value == answer })
 }
 
 func persistedAllowedDecisions(raw json.RawMessage) ([]string, error) {

@@ -2,8 +2,10 @@ package agui
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -84,7 +86,7 @@ func TestServer_ResumeSubmitError(t *testing.T) {
 	run := &scriptedRunner{events: textTurn("ok"), answersErr: errors.New("postgresql://u:secret@h/db pause not found")}
 	srv := newTestServer(t, run, &fakeConvStore{known: map[string]bool{tid: true}})
 
-	body := `{"threadId":"` + tid + `","messages":[{"id":"m1","role":"user","content":"x"}],` +
+	body := `{"threadId":"` + tid + `","messages":[],` +
 		`"resume":[{"interruptId":"tok-1","status":"resolved","payload":"yes"}]}`
 	resp := postRun(t, srv, body)
 	defer resp.Body.Close()
@@ -225,6 +227,61 @@ func TestServer_RunBadRequests(t *testing.T) {
 			defer resp.Body.Close()
 			if resp.StatusCode != http.StatusBadRequest {
 				t.Fatalf("status = %d, want 400", resp.StatusCode)
+			}
+		})
+	}
+}
+
+// The AG-UI SDK accepts any status string, and only "resolved" may mean an accept: a missing or
+// unknown one is a 400 that reaches no runner.
+func TestServer_ResumeRejectsAnUnknownStatus(t *testing.T) {
+	const tid = "66666666-6666-6666-6666-666666666669"
+	for name, entry := range map[string]string{
+		"missing": `{"interruptId":"tok-1","payload":"yes"}`,
+		"unknown": `{"interruptId":"tok-1","status":"rejected","payload":"yes"}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			run := &scriptedRunner{events: textTurn("must not run")}
+			srv := newTestServer(t, run, &fakeConvStore{known: map[string]bool{tid: true}})
+			resp := postRun(t, srv, `{"threadId":"`+tid+`","messages":[],"resume":[`+entry+`]}`)
+			defer resp.Body.Close()
+			raw, _ := io.ReadAll(resp.Body)
+			if resp.StatusCode != http.StatusBadRequest || !strings.Contains(string(raw), "must be resolved or cancelled") {
+				t.Fatalf("status = %d (%s), want 400 naming the two statuses", resp.StatusCode, raw)
+			}
+			if run.gotAnswers != nil || run.turnCalled {
+				t.Fatalf("answers = %+v, turn = %v; want neither", run.gotAnswers, run.turnCalled)
+			}
+		})
+	}
+}
+
+// Final review B, I5: a run carrying a resume and a message would record the accept and then
+// close it as not run for the message. It is refused before either reaches the runner, on the
+// inline and the detached path.
+func TestServer_RunRefusesAResumeWithAMessage(t *testing.T) {
+	const tid = "66666666-6666-6666-6666-666666666670"
+	body := `{"threadId":"` + tid + `","messages":[{"id":"m1","role":"user","content":"x"}],` +
+		`"resume":[{"interruptId":"tok-1","status":"resolved","payload":"yes"}]}`
+	for _, detached := range []bool{false, true} {
+		t.Run(fmt.Sprintf("detached=%v", detached), func(t *testing.T) {
+			run := &detachLockRunner{}
+			run.events = textTurn("must not run")
+			conv := &fakeConvStore{known: map[string]bool{tid: true}}
+			var srv *httptest.Server
+			if detached {
+				_, srv = newDetachTestServer(t, run, conv, ServerConfig{})
+			} else {
+				srv = newTestServer(t, run, conv)
+			}
+			resp := postRun(t, srv, body)
+			defer resp.Body.Close()
+			if resp.StatusCode != http.StatusBadRequest {
+				raw, _ := io.ReadAll(resp.Body)
+				t.Fatalf("status = %d, want 400: %s", resp.StatusCode, raw)
+			}
+			if run.gotAnswers != nil || run.turnCalled || run.locked.Load() {
+				t.Fatalf("answers = %+v, turn = %v, locked = %v; want nothing", run.gotAnswers, run.turnCalled, run.locked.Load())
 			}
 		})
 	}

@@ -26,13 +26,20 @@ var ErrResumeDecisionNotAllowed = runner.ErrResumeDecisionNotAllowed
 // definitions; they are package-private and referenced only from server.go.
 
 // resumeAnswers maps the AG-UI protocol-native Resume[] onto the Runner's three-action
-// resume model and rejects malformed answers before they cross the wire boundary.
+// resume model and rejects malformed answers before they cross the wire boundary. Only the
+// protocol's two statuses are read: the SDK accepts any string, and an unknown or missing one
+// must not read as an accept.
 func resumeAnswers(entries []types.ResumeEntry) (map[string]runner.ResponseInput, error) {
 	out := make(map[string]runner.ResponseInput, len(entries))
 	for _, e := range entries {
-		action := askuser.ActionAccept
-		if e.Status == types.ResumeStatusCancelled {
+		var action string
+		switch e.Status {
+		case types.ResumeStatusResolved:
+			action = askuser.ActionAccept
+		case types.ResumeStatusCancelled:
 			action = askuser.ActionCancel
+		default:
+			return nil, fmt.Errorf("resume %q: %w: status %q must be resolved or cancelled", e.InterruptID, askuser.ErrInvalidAnswer, e.Status)
 		}
 		answer := runner.ResponseInput{Action: action, Content: payloadString(e.Payload)}
 		if err := askuser.ValidateResumeAnswer(askuser.ResumeAnswer(answer)); err != nil {

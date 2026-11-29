@@ -102,7 +102,7 @@ func (r *Runner) SubmitAnswer(ctx context.Context, token string, resp ResponseIn
 	if err != nil {
 		return ResolveDirective{}, fmt.Errorf("submit answer: %w", err)
 	}
-	if err := validatePendingResumeDecision(pending, resp.Action); err != nil {
+	if err := validatePendingResumeDecision(pending, resp); err != nil {
 		return ResolveDirective{}, fmt.Errorf("submit answer: %w", err)
 	}
 	unlock, err := r.lockParkRound(ctx, pending.ConversationID, pending)
@@ -214,7 +214,7 @@ func (r *Runner) loadAndValidateResumeAnswers(ctx context.Context, answers map[s
 		if err != nil {
 			return nil, "", err
 		}
-		if err := validatePendingResumeDecision(pending, resp.Action); err != nil {
+		if err := validatePendingResumeDecision(pending, resp); err != nil {
 			return nil, "", err
 		}
 		pendings[token] = pending

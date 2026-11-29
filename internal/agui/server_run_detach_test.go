@@ -313,7 +313,7 @@ func TestDetachedRun_SubmitAnswersErrorReleasesLock(t *testing.T) {
 	run.answersErr = errors.New("resume rejected")
 	s, srv := newDetachTestServer(t, run, &fakeConvStore{known: map[string]bool{tid: true}}, ServerConfig{})
 
-	body := `{"threadId":"` + tid + `","messages":[{"id":"m1","role":"user","content":"x"}],` +
+	body := `{"threadId":"` + tid + `","messages":[],` +
 		`"resume":[{"interruptId":"tok-1","status":"resolved","payload":"yes"}]}`
 	resp := postRun(t, srv, body)
 	defer resp.Body.Close()

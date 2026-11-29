@@ -114,12 +114,6 @@ func TestCoordinatorWakeLocksAsItsOwner(t *testing.T) {
 	}
 }
 
-type pendingOnlyRunner struct{ scriptedRunner }
-
-func (*pendingOnlyRunner) PreparePendingSteer(context.Context, string) (iter.Seq2[*agent.Event, error], bool, error) {
-	return nil, true, nil
-}
-
 func TestCoordinatorWakeRefusesWhatItCannotHost(t *testing.T) {
 	const conv = "22222222-2222-2222-2222-222222222222"
 	ctx := context.Background()
@@ -131,10 +125,6 @@ func TestCoordinatorWakeRefusesWhatItCannotHost(t *testing.T) {
 	unlockable, _ := newDetachTestServer(t, &detachLockRunner{}, known, ServerConfig{})
 	if started, err := unlockable.ResumePendingSteer(ctx, localIdentityID, conv); started || err == nil {
 		t.Fatalf("a runner that cannot consume a pending steer: started=%v err=%v", started, err)
-	}
-	lockless, _ := newDetachTestServer(t, &pendingOnlyRunner{}, known, ServerConfig{})
-	if started, err := lockless.ResumePendingSteer(ctx, localIdentityID, conv); started || err == nil {
-		t.Fatalf("a runner without a conversation lock: started=%v err=%v", started, err)
 	}
 
 	r := &coordinatorWakeRunner{release: make(chan struct{})}

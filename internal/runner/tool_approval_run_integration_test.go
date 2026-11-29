@@ -14,8 +14,10 @@ import (
 	"github.com/chetto1983/aura/internal/agent"
 	"github.com/chetto1983/aura/internal/agent/agenttest"
 	"github.com/chetto1983/aura/internal/agent/tools"
+	"github.com/chetto1983/aura/internal/approvaltext"
 	"github.com/chetto1983/aura/internal/askuser"
 	"github.com/chetto1983/aura/internal/conversations"
+	"github.com/chetto1983/aura/internal/gateway"
 	"github.com/chetto1983/aura/internal/llm"
 	"github.com/chetto1983/aura/internal/toolapprovals"
 	"github.com/jackc/pgx/v5"
@@ -80,7 +82,14 @@ func (c *continuation) park() map[string]string {
 
 func (c *continuation) answer(r *Runner, token, action string) ResolveDirective {
 	c.t.Helper()
-	directive, err := r.SubmitAnswer(ownerCtx(), token, ResponseInput{Action: action, Content: "yes"})
+	// An accept names a stored option, as every surface does (T12-C4).
+	content := "yes"
+	if action == askuser.ActionAccept {
+		if pending, err := r.pause.GetByToken(ownerCtx(), token); err == nil && approvaltext.IsToolApproval(pending.ResumeContext) {
+			content = optionValueAs(c.t, ownerCtx(), r.pause, token, gateway.ScopeOnce)
+		}
+	}
+	directive, err := r.SubmitAnswer(ownerCtx(), token, ResponseInput{Action: action, Content: content})
 	if err != nil {
 		c.t.Fatalf("%s %s: %v", action, token, err)
 	}
