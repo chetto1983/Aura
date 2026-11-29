@@ -144,7 +144,7 @@ func Translate(threadID, runID string, idgen IDGenerator, seq iter.Seq2[*agent.E
 				if !closeRuns() {
 					return
 				}
-				yield(events.NewRunErrorEvent(err.Error()), nil)
+				yield(events.NewRunErrorEvent(runErrorMessage(err)), nil)
 				return
 			}
 			if ev == nil {

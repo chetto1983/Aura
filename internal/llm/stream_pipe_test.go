@@ -61,8 +61,10 @@ func TestPipeNeverWaitsOnAReaderThatStopped(t *testing.T) {
 			}
 		}
 	})
-	for len(stream) < cap(stream) {
-		time.Sleep(time.Millisecond)
+	for deadline := time.Now().Add(5 * time.Second); len(stream) < cap(stream); time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("the buffer holds %d of %d chunks after 5s", len(stream), cap(stream))
+		}
 	}
 	cancel()
 	goleak.VerifyNone(t, before)

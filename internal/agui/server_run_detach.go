@@ -180,11 +180,24 @@ func (s *Server) runProducer(ctx context.Context, cancel context.CancelFunc, ses
 	// So the producer states the ending itself. RUN_ERROR rather than RUN_FINISHED: the turn
 	// did not complete, and a client that renders a cancelled run as finished would claim the
 	// work was done.
-	reason := "run cancelled"
+	reason := runCancelled
 	if err := ctx.Err(); err != nil && !errors.Is(err, context.Canceled) {
 		reason = sanitizeErr(err)
 	}
 	appendEnding(ctx, sess, events.NewRunErrorEvent(reason))
+}
+
+// runCancelled is the ending the cockpit reads for a run the operator stopped, whichever
+// way the stop arrives: a stream that just stops, or the agent's canceled error.
+const runCancelled = "run cancelled"
+
+// runErrorMessage is a RUN_ERROR's text. A canceled error is a stop, not a failure to
+// report in Go's words; a deadline keeps its own text.
+func runErrorMessage(err error) string {
+	if errors.Is(err, context.Canceled) {
+		return runCancelled
+	}
+	return err.Error()
 }
 
 // appendEnding appends a run's terminal frame. It outlives the run's cancellation long
