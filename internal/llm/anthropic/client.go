@@ -89,16 +89,11 @@ func (c *Client) open(ctx context.Context, key string, built builtRequest) (<-ch
 		c.logFailure(ctx, built, nil, err)
 		return nil, err
 	}
-	out := make(chan llm.Chunk, 16)
-	go func() {
-		defer close(out)
+	return llm.Pipe(ctx, func(emit func(llm.Chunk) error) error {
 		defer cleanup()
 		defer func() { _ = stream.Close() }()
-		if err := c.consume(ctx, stream, firedIdle, out, key, built); err != nil {
-			endWith(ctx, out, err)
-		}
-	}()
-	return out, nil
+		return c.consume(ctx, stream, firedIdle, emit, key, built)
+	}), nil
 }
 
 type messageStream = ssestream.Stream[anthropic.BetaRawMessageStreamEventUnion]

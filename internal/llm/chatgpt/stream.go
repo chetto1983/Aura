@@ -26,15 +26,10 @@ type ResponseError struct {
 
 func (e *ResponseError) Error() string { return fmt.Sprintf("chatgpt: %s: %s", e.Code, e.Message) }
 
-func consumeStream(ctx context.Context, stream *ssestream.Stream[responses.ResponseStreamEventUnion], firedIdle func() bool, out chan<- llm.Chunk, token string) {
-	emit := func(chunk llm.Chunk) bool {
-		select {
-		case out <- chunk:
-			return true
-		case <-ctx.Done():
-			return false
-		}
-	}
+// consumeStream forwards text and reasoning deltas as they arrive and the tool calls, the
+// finish reason and the usage once response.completed proves the answer whole. It returns
+// the error that ends the stream short of its finish reason, which llm.Pipe sends last.
+func consumeStream(ctx context.Context, stream *ssestream.Stream[responses.ResponseStreamEventUnion], firedIdle func() bool, emit func(llm.Chunk) error, token string) error {
 	calls := map[int64]responses.ResponseFunctionToolCall{}
 	order := []int64{}
 	remember := func(index int64, call responses.ResponseFunctionToolCall) {
@@ -47,70 +42,73 @@ func consumeStream(ctx context.Context, stream *ssestream.Stream[responses.Respo
 		event := stream.Current()
 		switch event.Type {
 		case "response.output_text.delta", "response.refusal.delta":
-			if !emit(llm.Chunk{Text: event.Delta}) {
-				return
+			if err := emit(llm.Chunk{Text: event.Delta}); err != nil {
+				return err
 			}
 		case "response.reasoning_summary_text.delta":
-			if !emit(llm.Chunk{Reasoning: event.Delta}) {
-				return
+			if err := emit(llm.Chunk{Reasoning: event.Delta}); err != nil {
+				return err
 			}
 		case "response.output_item.added", "response.output_item.done":
 			if event.Item.Type == "function_call" {
 				remember(event.OutputIndex, event.Item.AsFunctionCall())
 			}
-		case "response.function_call_arguments.delta":
+		case "response.function_call_arguments.delta", "response.function_call_arguments.done":
 			call, ok := calls[event.OutputIndex]
 			if !ok {
-				emit(llm.Chunk{Err: errors.New("chatgpt: tool arguments arrived before the function call")})
-				return
+				return errArgumentsBeforeCall
 			}
-			call.Arguments += event.Delta
-			calls[event.OutputIndex] = call
-		case "response.function_call_arguments.done":
-			call, ok := calls[event.OutputIndex]
-			if !ok {
-				emit(llm.Chunk{Err: errors.New("chatgpt: tool arguments arrived before the function call")})
-				return
+			if event.Type == "response.function_call_arguments.done" {
+				call.Arguments = event.Arguments
+			} else {
+				call.Arguments += event.Delta
 			}
-			call.Arguments = event.Arguments
 			calls[event.OutputIndex] = call
 		case "response.failed", "response.incomplete", "error":
-			emit(llm.Chunk{Err: terminalError(event, token)})
-			return
+			return terminalError(event, token)
 		case "response.completed":
 			for i, item := range event.Response.Output {
 				if item.Type == "function_call" {
 					remember(int64(i), item.AsFunctionCall())
 				}
 			}
-			for _, index := range order {
-				call := calls[index]
-				if call.CallID == "" || call.Name == "" || (call.Namespace != "" && call.Namespace != toolNamespace) {
-					emit(llm.Chunk{Err: errors.New("chatgpt: invalid tool call or namespace")})
-					return
-				}
-				translated := llm.ToolCall{ID: call.CallID, Type: "function"}
-				translated.Function.Name = strings.TrimPrefix(call.Name, toolNamespace+".")
-				translated.Function.Arguments = call.Arguments
-				if !emit(llm.Chunk{ToolCall: &translated}) {
-					return
-				}
-			}
-			finish := "stop"
-			if len(order) > 0 {
-				finish = "tool_calls"
-			}
-			if !emit(llm.Chunk{FinishReason: finish}) {
-				return
-			}
-			if event.Response.JSON.Usage.Valid() {
-				usage := event.Response.Usage
-				emit(llm.Chunk{Usage: &llm.Usage{PromptTokens: int(usage.InputTokens), CompletionTokens: int(usage.OutputTokens), CachedTokens: int(usage.InputTokensDetails.CachedTokens)}})
-			}
-			return
+			return complete(event.Response, order, calls, emit)
 		}
 	}
-	emit(llm.Chunk{Err: streamEndError(stream, firedIdle, token)})
+	return streamEndError(ctx, stream, firedIdle, token)
+}
+
+var errArgumentsBeforeCall = errors.New("chatgpt: tool arguments arrived before the function call")
+
+// complete emits the tool calls in arrival order, the finish reason, then the usage. It
+// returns the error that refuses the answer, or the context's when the caller's context
+// ended before the finish reason went out.
+func complete(response responses.Response, order []int64, calls map[int64]responses.ResponseFunctionToolCall, emit func(llm.Chunk) error) error {
+	for _, index := range order {
+		call := calls[index]
+		if call.CallID == "" || call.Name == "" || (call.Namespace != "" && call.Namespace != toolNamespace) {
+			return errors.New("chatgpt: invalid tool call or namespace")
+		}
+		translated := llm.ToolCall{ID: call.CallID, Type: "function"}
+		translated.Function.Name = strings.TrimPrefix(call.Name, toolNamespace+".")
+		translated.Function.Arguments = call.Arguments
+		if err := emit(llm.Chunk{ToolCall: &translated}); err != nil {
+			return err
+		}
+	}
+	finish := "stop"
+	if len(order) > 0 {
+		finish = "tool_calls"
+	}
+	if err := emit(llm.Chunk{FinishReason: finish}); err != nil {
+		return err
+	}
+	if response.JSON.Usage.Valid() {
+		usage := response.Usage
+		// The finish reason is out, so a context that ends now costs only the usage chunk.
+		_ = emit(llm.Chunk{Usage: &llm.Usage{PromptTokens: int(usage.InputTokens), CompletionTokens: int(usage.OutputTokens), CachedTokens: int(usage.InputTokensDetails.CachedTokens)}})
+	}
+	return nil
 }
 
 // terminalError is the provider's own account of a stream that ended without an answer.
@@ -125,10 +123,15 @@ func terminalError(event responses.ResponseStreamEventUnion, token string) *Resp
 	return safeResponseError(code, message, token)
 }
 
-// streamEndError names why a stream stopped before response.completed.
-func streamEndError(stream *ssestream.Stream[responses.ResponseStreamEventUnion], firedIdle func() bool, token string) error {
+// streamEndError names why a stream stopped before response.completed. The idle watchdog
+// cancels only the stream's own context, so it is asked first; a caller's context that is
+// done ended the stream whatever the body reports, a clean EOF over TLS included.
+func streamEndError(ctx context.Context, stream *ssestream.Stream[responses.ResponseStreamEventUnion], firedIdle func() bool, token string) error {
 	if firedIdle() {
 		return openai_compat.ErrStreamIdleTimeout
+	}
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	if err := stream.Err(); err != nil {
 		return sanitizeError(err, token)

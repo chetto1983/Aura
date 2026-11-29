@@ -75,7 +75,7 @@ func TestACallerThatStopsReadingReleasesTheStream(t *testing.T) {
 			done := make(chan struct{})
 			go func() {
 				defer close(done)
-				client.consume(ctx, stream, func() bool { return false }, make(chan llm.Chunk), houseKey, builtRequest{})
+				_ = client.consume(ctx, stream, func() bool { return false }, func(llm.Chunk) error { return ctx.Err() }, houseKey, builtRequest{})
 			}()
 			select {
 			case <-done:

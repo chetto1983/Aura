@@ -14,8 +14,6 @@ import (
 	"github.com/openai/openai-go/v3/option"
 )
 
-const chunkBuffer = 16
-
 var errStreamMissingFinishReason = errors.New("openai_compat: stream ended without finish_reason")
 
 // ErrStreamIdleTimeout marks a stream that opened cleanly but then stalled.
@@ -94,15 +92,12 @@ func (c *Client) Stream(ctx context.Context, req llm.Request) (<-chan llm.Chunk,
 		return nil, adaptSDKError(err)
 	}
 
-	out := make(chan llm.Chunk, chunkBuffer)
-	go func() {
-		defer close(out)
+	return llm.Pipe(ctx, func(emit func(llm.Chunk) error) error {
 		defer cancelStream()
 		defer idle.stop()
 		defer func() { _ = stream.Close() }()
-		consumeSDKStream(ctx, stream, idle, out)
-	}()
-	return out, nil
+		return consumeSDKStream(ctx, stream, idle, emit)
+	}), nil
 }
 
 func effectiveToolChoice(choice string) string {

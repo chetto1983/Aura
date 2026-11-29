@@ -60,12 +60,12 @@ func (c *Client) Describe(ctx context.Context, image []byte, mimeType, prompt st
 	}
 	defer cleanup()
 	defer func() { _ = stream.Close() }()
-	return readImageStream(stream, firedIdle, token)
+	return readImageStream(ctx, stream, firedIdle, token)
 }
 
 // readImageStream is consumeStream's twin for one image. It must see refusals, which the chat
 // shows as text, because a refusal indexed as what a page says would be memoized for good.
-func readImageStream(stream *ssestream.Stream[responses.ResponseStreamEventUnion], firedIdle func() bool, token string) (string, error) {
+func readImageStream(ctx context.Context, stream *ssestream.Stream[responses.ResponseStreamEventUnion], firedIdle func() bool, token string) (string, error) {
 	var text strings.Builder
 	refused := false
 	for stream.Next() {
@@ -84,5 +84,5 @@ func readImageStream(stream *ssestream.Stream[responses.ResponseStreamEventUnion
 			return text.String(), nil
 		}
 	}
-	return "", streamEndError(stream, firedIdle, token)
+	return "", streamEndError(ctx, stream, firedIdle, token)
 }

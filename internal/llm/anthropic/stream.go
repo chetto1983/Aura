@@ -18,18 +18,8 @@ var ErrStreamIncomplete = fmt.Errorf("anthropic: stream ended before message_sto
 // consume forwards text and thinking deltas as they arrive and everything else once
 // message_stop proves the response complete: the tool calls, the provider state, the
 // finish reason, then the usage. The SDK's Accumulate assembles the message. It returns
-// the error that ends the stream short of its finish reason, which open sends last: the
-// channel closes only after a finish reason or an error, because the agent takes a clean
-// close with text as a complete answer.
-func (c *Client) consume(ctx context.Context, stream *messageStream, firedIdle func() bool, out chan<- llm.Chunk, key string, built builtRequest) error {
-	emit := func(chunk llm.Chunk) error {
-		select {
-		case out <- chunk:
-			return nil
-		case <-ctx.Done():
-			return ctx.Err()
-		}
-	}
+// the error that ends the stream short of its finish reason, which llm.Pipe sends last.
+func (c *Client) consume(ctx context.Context, stream *messageStream, firedIdle func() bool, emit func(llm.Chunk) error, key string, built builtRequest) error {
 	var message anthropic.BetaMessage
 	fail := func(err error) error {
 		c.logFailure(ctx, built, &message, err)
@@ -60,31 +50,6 @@ func (c *Client) consume(ctx context.Context, stream *messageStream, firedIdle f
 		}
 	}
 	return fail(streamEndError(ctx, stream, firedIdle, key))
-}
-
-// endWith sends err as the stream's last chunk without waiting on a reader that stopped
-// reading. The reader gets the first chance; once ctx is done, the stream goroutine, out's
-// only sender, makes room by dropping the oldest unread chunk, which a failed stream's
-// reader may not keep anyway. A send that finds the buffer full is followed by a receive
-// that frees a slot or finds the reader already did, so the second send always succeeds.
-func endWith(ctx context.Context, out chan llm.Chunk, err error) {
-	chunk := llm.Chunk{Err: err}
-	select {
-	case out <- chunk:
-		return
-	case <-ctx.Done():
-	}
-	for {
-		select {
-		case out <- chunk:
-			return
-		default:
-		}
-		select {
-		case <-out:
-		default:
-		}
-	}
 }
 
 // finish emits a complete response. It returns the error that refuses one, or the
