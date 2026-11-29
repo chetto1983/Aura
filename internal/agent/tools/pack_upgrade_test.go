@@ -27,7 +27,11 @@ func TestPluginPackUpgradeRunsWithoutACard(t *testing.T) {
 	t.Parallel()
 	b := newFakePluginBackend()
 	b.upgrade = upgradedReport()
-	res, err := callPlugin(t, pluginTool(b), pluginAdmin, `{"action":"upgrade","name":"broker-analysis"}`)
+	const upgrade = `{"action":"upgrade","name":"broker-analysis"}`
+	if review := reviewPlugin(t, pluginTool(b), pluginAdmin, upgrade); review.Needed {
+		t.Fatalf("an upgrade needs a card: %+v", review)
+	}
+	res, err := callPlugin(t, pluginTool(b), pluginAdmin, upgrade)
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
@@ -39,9 +43,6 @@ func TestPluginPackUpgradeRunsWithoutACard(t *testing.T) {
 		if !strings.Contains(res.Preview, want) {
 			t.Errorf("result lacks %q:\n%s", want, res.Preview)
 		}
-	}
-	if strings.Contains(res.Preview, "plugin_approval_required") {
-		t.Errorf("an upgrade asked for approval:\n%s", res.Preview)
 	}
 	if !slices.Equal(b.upgrades, []string{"broker-analysis"}) || !slices.Equal(b.actors, []string{pluginAdmin}) {
 		t.Errorf("upgrades %v by %v", b.upgrades, b.actors)
@@ -137,6 +138,9 @@ func TestPluginPackInstallOfAnInstalledPluginPointsToUpgrade(t *testing.T) {
 	b.review.Commit, b.review.Version = pluginCommitB, "0.3.0"
 	b.records["broker-analysis"] = plugins.Record{Name: "broker-analysis", Version: "0.1.1", Commit: pluginCommit, Phase: plugins.PhaseInstalled}
 	tool := pluginTool(b)
+	if review := reviewPlugin(t, tool, pluginAdmin, pluginProposal); review.Needed {
+		t.Fatalf("an installed plugin got a card: %+v", review)
+	}
 	res, err := callPlugin(t, tool, pluginAdmin, pluginProposal)
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
@@ -149,9 +153,6 @@ func TestPluginPackInstallOfAnInstalledPluginPointsToUpgrade(t *testing.T) {
 		if !strings.Contains(res.Preview, want) {
 			t.Errorf("result lacks %q:\n%s", want, res.Preview)
 		}
-	}
-	if strings.Contains(res.Preview, "plugin_approval_required") {
-		t.Errorf("an installed plugin got a card:\n%s", res.Preview)
 	}
 }
 

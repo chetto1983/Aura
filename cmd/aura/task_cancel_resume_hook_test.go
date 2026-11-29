@@ -65,27 +65,25 @@ func TestTaskCancelResumeHookRecordsOnlyTheAcceptOfItsQuestion(t *testing.T) {
 	}
 }
 
-// The stores are separate instances, so the plugin hook cannot approve a cancel, and the cancel
-// hook cannot approve a plugin challenge.
-func TestTaskCancelAndPluginHooksCannotApproveEachOther(t *testing.T) {
-	task := &tools.TaskTool{CancelApprovals: &tools.TaskCancelApprovals{}}
-	pack := &tools.PackTool{Approvals: &tools.PluginApprovals{}, Backend: adminOnlyBackend{admin: ""}}
-	const question = "Approve?"
-	task.CancelApprovals.CreateChallenge("conv-task", taskCancelHookDigest, question, struct{}{})
-	pack.Approvals.CreateChallenge("conv-task", taskCancelHookDigest, question, struct{}{})
-	accept := runner.ResponseInput{Action: askuser.ActionAccept}
+func TestChainResumeHooksRunsAllHooks(t *testing.T) {
+	var calls []string
+	hook := chainResumeHooks(
+		func(context.Context, askuser.Pending, runner.ResponseInput) error {
+			calls = append(calls, "first")
+			return nil
+		},
+		nil,
+		func(context.Context, askuser.Pending, runner.ResponseInput) error {
+			calls = append(calls, "task cancel")
+			return nil
+		},
+	)
 
-	if err := newPluginResumeHook(pack)(t.Context(), taskCancelPending(t, question, tools.TaskCancelApprovalContext), accept); err != nil {
-		t.Fatalf("the plugin hook on a cancel context: %v", err)
+	if err := hook(context.Background(), askuser.Pending{}, runner.ResponseInput{}); err != nil {
+		t.Fatalf("hook: %v", err)
 	}
-	if task.CancelApprovals.Consume("conv-task", taskCancelHookDigest) {
-		t.Fatal("a cancel was approved by another hook")
-	}
-	if err := newTaskCancelResumeHook(task)(t.Context(), taskCancelPending(t, question, tools.PluginApprovalContext), accept); err != nil {
-		t.Fatalf("the cancel hook on a plugin context: %v", err)
-	}
-	if pack.Approvals.Consume("conv-task", taskCancelHookDigest) {
-		t.Fatal("the cancel hook approved a plugin challenge")
+	if len(calls) != 2 || calls[0] != "first" || calls[1] != "task cancel" {
+		t.Fatalf("hooks called in order = %#v, want first then task cancel", calls)
 	}
 }
 

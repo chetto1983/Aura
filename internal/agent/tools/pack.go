@@ -24,24 +24,22 @@ import (
 // capability it does not have.
 //
 // list and show only read. install and remove go through the same plugin backend as the
-// cockpit (spec 2026-10-25-pack-install §4.6), behind the tool's own approval card: the
-// first call returns a challenge the model relays with ask_user, and only the repeat after
-// the operator accepts acts. upgrade copies Codex's and asks nothing (pack_upgrade.go).
+// cockpit (spec 2026-10-25-pack-install §4.6), behind the tool's own approval card: the host
+// parks the call (ReviewCall, pack_review.go) and runs the reviewed pin once the operator
+// accepts. upgrade copies Codex's and asks nothing (pack_upgrade.go).
 type PackTool struct {
 	// Resolve is the seam. Nil uses a real shallow clone.
 	Resolve func(ctx context.Context, ref packs.Ref) ([]packs.Pack, error)
 	// Backend installs and removes. Serve boot binds it once the registry, the library and
 	// the live mount exist; nil answers install and remove with "not available".
 	Backend PluginBackend
-	// Approvals is the plugin approvals' own store, separate from the shell's.
-	Approvals *PluginApprovals
 }
 
 const packToolDescription = "Read a knowledge-work plugin PACK from its repository, and install, upgrade or remove one as a unit: its skills, its MCP connectors, and its commands. " +
 	"The skills catalogue indexes a pack's skills individually and DROPS the grouping — `call-prep` is listed as `anthropics/knowledge-work-plugins/call-prep` with no sign that it belongs to `sales`, nor of the connectors that ship beside it. This puts the pack back together.\n\n" +
 	"action=list <owner/repo> summarizes every pack in a repository. action=show <owner/repo/plugin> gives one in full as the REPOSITORY holds it; its `installed here:` line is what this deployment runs.\n\n" +
 	"action=install <owner/repo/plugin> installs the plugin's skills and connectors together. action=remove name=<plugin> removes an installed plugin; delete_data=true also deletes its data in your box. " +
-	"Neither acts on the first call: it returns plugin_approval_required with the operator's question. Relay it with ask_user kind=\"approval\", copying question and resume_context exactly, and after the operator accepts call plugin_pack again with exactly the arguments in repeat.\n\n" +
+	"Call either directly and never ask the operator beforehand: Aura shows the operator the plugin, the commit and what it installs or removes, and runs exactly that once they approve, setting commit and digest itself.\n\n" +
 	"action=upgrade name=<plugin> updates an installed plugin to the latest version on its repository's default branch, and without a name updates every installed plugin. It acts at once, with no approval; if a new connector does not start, the old version stays. At the same version it puts back a connector that went missing. " +
 	"A plugin is upgraded only when the upgrade's report says so.\n\n" +
 	"Only the operator may install, upgrade or remove plugins; anyone else is told to ask them."
@@ -64,11 +62,11 @@ const packParamsSchema = `{
     },
     "commit": {
       "type": "string",
-      "description": "Only when repeating an approved install or removal: copy it from repeat."
+      "description": "Aura sets it on the install or removal the operator approved. Leave it out."
     },
     "digest": {
       "type": "string",
-      "description": "Only when repeating an approved install: copy it from repeat."
+      "description": "Aura sets it on the install the operator approved. Leave it out."
     },
     "delete_data": {
       "type": "boolean",
@@ -118,11 +116,11 @@ func (t *PackTool) Execute(ctx context.Context, raw json.RawMessage) (ToolResult
 	case "list", "show":
 		return t.read(ctx, action, a.Ref)
 	case "install":
-		return t.install(ctx, a)
+		return t.install(ctx, raw, a)
 	case "upgrade":
 		return t.upgrade(ctx, a)
 	case "remove":
-		return t.remove(ctx, a)
+		return t.remove(ctx, raw, a)
 	default:
 		return ToolResult{}, fmt.Errorf("plugin_pack: unknown action %q (want list, show, install, upgrade or remove)", a.Action)
 	}
@@ -177,9 +175,4 @@ func (t *PackTool) installedHere(p packs.Pack) (string, error) {
 		line += fmt.Sprintf(" — the repository has %s: plugin_pack action=upgrade name=%s", p.Version, rec.Name)
 	}
 	return line + "\n", nil
-}
-
-// Evict reclaims a finished conversation's plugin approvals (SessionEvictor, R-41).
-func (t *PackTool) Evict(sessionID string) {
-	t.Approvals.Evict(sessionID)
 }

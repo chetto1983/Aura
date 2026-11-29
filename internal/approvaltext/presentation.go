@@ -101,10 +101,8 @@ func derive(question string, fields map[string]json.RawMessage) (Presentation, b
 	switch RootString(fields, "type") {
 	case "scheduled_task_approval":
 		return deriveScheduled(question, fields)
-	case "plugin_pack_approval":
-		return deriveCard(question, fields, pluginCards)
 	case "task_cancel_approval":
-		return deriveCard(question, fields, taskCancelCards)
+		return LineCard(TaskCancelKey, question, RootString(fields, "approval_sha256"))
 	default:
 		return Presentation{}, false
 	}

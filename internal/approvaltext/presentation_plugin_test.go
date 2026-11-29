@@ -12,15 +12,6 @@ import (
 
 const pluginApprovalDigest = "2222222222222222222222222222222222222222222222222222222222222222"
 
-func pluginResumeContext(t *testing.T) json.RawMessage {
-	t.Helper()
-	raw, err := json.Marshal(map[string]string{"type": "plugin_pack_approval", "approval_sha256": pluginApprovalDigest})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return raw
-}
-
 func pluginReview() plugins.Review {
 	return plugins.Review{
 		Ref: "chetto1983/broker-analysis-mcp/broker-analysis", Commit: "0123456789abcdef0123456789abcdef01234567",
@@ -35,13 +26,8 @@ func pluginReview() plugins.Review {
 	}
 }
 
-func derived(t *testing.T, question string) (Presentation, bool) {
-	t.Helper()
-	enriched, err := Enrich(question, pluginResumeContext(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return FromContext(question, enriched)
+func derived(key, question string) (Presentation, bool) {
+	return LineCard(key, question, pluginApprovalDigest)
 }
 
 // The card the plugin backend writes derives into one param per line, and only that card
@@ -52,7 +38,7 @@ func TestDerivePluginInstallAndRemove(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, ok := derived(t, install)
+	p, ok := derived(PluginInstallKey, install)
 	if !ok || p.Key != PluginInstallKey {
 		t.Fatalf("install card derived %+v %v", p, ok)
 	}
@@ -75,9 +61,12 @@ func TestDerivePluginInstallAndRemove(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, ok = derived(t, removal)
+	p, ok = derived(PluginRemoveKey, removal)
 	if !ok || p.Key != PluginRemoveKey {
 		t.Fatalf("removal card derived %+v %v", p, ok)
+	}
+	if p, ok := derived(PluginInstallKey, removal); ok {
+		t.Errorf("a removal card read as an install derived %+v", p)
 	}
 	if p.Params["data"] != "deleted in your box" || p.Params["connectors"] != `(1): "broker-analysis"` || p.Params["digest"] != pluginApprovalDigest {
 		t.Errorf("removal params = %#v", p.Params)
@@ -96,7 +85,7 @@ func TestDerivePluginInstallRejectsForgedLines(t *testing.T) {
 	otherDigest := strings.Replace(install, pluginApprovalDigest, strings.Repeat("3", 64), 1)
 	truncated := strings.Replace(install, "\nnotes (0): none", "\n… (truncated)", 1)
 	for name, question := range map[string]string{"two source lines": forged, "another digest": otherDigest, "a truncated card": truncated} {
-		if p, ok := derived(t, question); ok {
+		if p, ok := derived(PluginInstallKey, question); ok {
 			t.Errorf("%s derived %+v", name, p)
 		}
 	}
@@ -110,7 +99,7 @@ func TestRenderItalianPluginInstall(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, ok := derived(t, install)
+	p, ok := derived(PluginInstallKey, install)
 	if !ok {
 		t.Fatal("install card derived nothing")
 	}
@@ -137,7 +126,7 @@ func TestRenderItalianPluginInstall(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, ok = derived(t, install)
+	p, ok = derived(PluginInstallKey, install)
 	if !ok {
 		t.Fatal("the second install card derived nothing")
 	}
@@ -155,7 +144,7 @@ func TestRenderItalianPluginInstall(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		p, ok := derived(t, removal)
+		p, ok := derived(PluginRemoveKey, removal)
 		if !ok {
 			t.Fatal("removal card derived nothing")
 		}
@@ -166,8 +155,8 @@ func TestRenderItalianPluginInstall(t *testing.T) {
 	}
 }
 
-// The task cancel card derives one param per line and renders in Italian; the same lines under
-// another resume type, or with a line missing, derive nothing.
+// The task cancel card derives one param per line and renders in Italian; the same lines read
+// as another card, or with a line missing, derive nothing.
 func TestDeriveTaskCancelCard(t *testing.T) {
 	t.Parallel()
 	question := "Approve cancelling a task not scheduled in this chat?\ntask: 019f9349-e0e5-77cc-9639-804bcf88b968\nkind: reminder\n" +
@@ -189,8 +178,8 @@ func TestDeriveTaskCancelCard(t *testing.T) {
 	if got := RenderItalian(p, question); got != want {
 		t.Fatalf("italian =\n%s\nwant\n%s", got, want)
 	}
-	if p, ok := derived(t, question); ok {
-		t.Fatalf("a task card under the plugin type derived %+v", p)
+	if p, ok := derived(PluginInstallKey, question); ok {
+		t.Fatalf("a task card read as a plugin card derived %+v", p)
 	}
 	short := strings.Replace(question, "schedule: at\n", "", 1)
 	if enriched, err := Enrich(short, resume); err != nil {

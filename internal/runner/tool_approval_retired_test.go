@@ -31,6 +31,16 @@ func TestRetiredShellChallengeResolvesExpired(t *testing.T) {
 		"yes")
 }
 
+// D15, Task 13: plugin_pack's relayed challenge goes with its store and its resume hook, so an
+// old plugin_pack_approval pause resolves expired and grants nothing: the install never runs.
+func TestRetiredPluginChallengeResolvesExpired(t *testing.T) {
+	assertRetiredChallengeResolvesExpired(t,
+		json.RawMessage(`{"type":"plugin_pack_approval","approval_sha256":"e5"}`),
+		"Approve plugin install?\nplugin: \"acme-tools\" \"1.0.0\"\nsource: acme/plugins/acme-tools@0123456789abcdef0123456789abcdef01234567\n"+
+			"skills (0): none\nconnectors (0): none\nskipped (0): none\nmcp: enabled\nnotes (0): none\nsha256: e5",
+		"yes")
+}
+
 func assertRetiredChallengeResolvesExpired(t *testing.T, legacy json.RawMessage, question, acceptContent string) {
 	t.Helper()
 	ctx := context.Background()

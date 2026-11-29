@@ -1,7 +1,6 @@
 package approvaltext
 
 import (
-	"encoding/json"
 	"slices"
 	"strings"
 )
@@ -23,9 +22,7 @@ type lineCard struct {
 	lines                      []cardLine
 }
 
-// pluginCards mirror plugins.Review.Question and plugins.RemovalQuestion line by line. A
-// question that is not exactly one of them — a forged line, a card the backend cut short —
-// derives nothing and renders verbatim.
+// pluginCards mirror plugins.Review.Question and plugins.RemovalQuestion line by line.
 var pluginCards = []lineCard{
 	{
 		key: PluginInstallKey, header: "Approve plugin install?", italianHeader: "Approva l'installazione del plugin?",
@@ -74,28 +71,25 @@ func cardFor(key string) (lineCard, bool) {
 	return lineCard{}, false
 }
 
-func deriveCard(question string, fields map[string]json.RawMessage, cards []lineCard) (Presentation, bool) {
-	digest := RootString(fields, "approval_sha256")
-	if digest == "" {
+// LineCard is the presentation of the line card key names, read from the question its tool
+// wrote and bound to digest. A question that is not exactly that card (a forged line, another
+// digest, a card the backend cut short) has none.
+func LineCard(key, question, digest string) (Presentation, bool) {
+	card, ok := cardFor(key)
+	got := strings.Split(question, "\n")
+	if !ok || digest == "" || len(got) != len(card.lines)+2 || got[0] != card.header || got[len(got)-1] != "sha256: "+digest {
 		return Presentation{}, false
 	}
-	got := strings.Split(question, "\n")
-	for _, card := range cards {
-		if len(got) != len(card.lines)+2 || got[0] != card.header || got[len(got)-1] != "sha256: "+digest {
-			continue
+	params := map[string]string{"digest": digest}
+	for i, line := range card.lines {
+		value, ok := strings.CutPrefix(got[i+1], line.prefix)
+		if !ok {
+			return Presentation{}, false
 		}
-		params := map[string]string{"digest": digest}
-		for i, line := range card.lines {
-			value, ok := strings.CutPrefix(got[i+1], line.prefix)
-			if !ok {
-				return Presentation{}, false
-			}
-			params[line.param] = value
-		}
-		p := Presentation{Key: card.key, Params: params}
-		return p, Valid(p)
+		params[line.param] = value
 	}
-	return Presentation{}, false
+	p := Presentation{Key: card.key, Params: params}
+	return p, Valid(p)
 }
 
 func cardLimits(key string) map[string]int {

@@ -16,7 +16,7 @@ type runtimeToolHandles struct {
 	// checker to the exact process-global catalog writer registered for agent turns.
 	SkillManage *tools.SkillManageTool
 	// Pack is plugin_pack, retained so serve boot can bind its plugin backend once the live
-	// mount exists, and so the plugin resume hook reads that backend when it runs.
+	// mount exists.
 	Pack *tools.PackTool
 	// Task is the task tool, retained so its cancel resume hook records accepts into its own store.
 	Task          *tools.TaskTool

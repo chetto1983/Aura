@@ -1,0 +1,124 @@
+package tools
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+
+	"github.com/chetto1983/aura/internal/approvaltext"
+	"github.com/chetto1983/aura/internal/identityctx"
+	"github.com/chetto1983/aura/internal/plugins"
+)
+
+// errPluginCardInvalid refuses a call whose card the backend cut short (internal/plugins
+// card.go caps it at 3500 bytes): a card that does not show everything cannot be approved here.
+var errPluginCardInvalid = errors.New("plugin_pack: the approval card for this plugin is too long to show here, so it was not run. " +
+	"Ask the operator to do it in the cockpit, Governance → Plugins")
+
+// ReviewCall pins an install to the commit and content digest the review read, and a removal
+// to the commit installed now (map R1): the card shows exactly what runs, and the accept runs
+// only that. A call nobody can be asked about needs no card, and Execute answers it in its own
+// words: a caller who may not administer plugins, an installed plugin, the removal of one that
+// is not, any other action.
+func (t *PackTool) ReviewCall(ctx context.Context, raw json.RawMessage) (CallReview, error) {
+	var a packArgs
+	if json.Unmarshal(raw, &a) != nil {
+		return CallReview{}, nil
+	}
+	action := strings.TrimSpace(a.Action)
+	if action != "install" && action != "remove" {
+		return CallReview{}, nil
+	}
+	if _, err := t.operator(ctx); err != nil {
+		return CallReview{}, nil
+	}
+	if action == "install" {
+		return t.reviewInstall(ctx, a)
+	}
+	return t.reviewRemove(a)
+}
+
+func (t *PackTool) reviewInstall(ctx context.Context, a packArgs) (CallReview, error) {
+	review, _, installed, err := t.reviewRef(ctx, a.Ref)
+	if err != nil || installed {
+		return CallReview{}, err
+	}
+	digest := approvalDigest("install", review.Ref, review.Commit, review.Digest)
+	question, err := review.Question(digest)
+	if err != nil {
+		return CallReview{}, fmt.Errorf("plugin_pack install %s: %w", review.Ref, err)
+	}
+	return pluginCallReview(approvaltext.PluginInstallKey, question, digest, "at commit "+review.Commit, map[string]any{
+		"action": a.Action, "ref": review.Ref, "commit": review.Commit, "digest": review.Digest,
+	})
+}
+
+func (t *PackTool) reviewRemove(a packArgs) (CallReview, error) {
+	name := strings.TrimSpace(a.Name)
+	rec, installed, err := t.Backend.Get(name)
+	if err != nil {
+		return CallReview{}, fmt.Errorf("plugin_pack remove %q: %w", name, err)
+	}
+	if !installed {
+		return CallReview{}, nil
+	}
+	digest := approvalDigest("remove", rec.Name, rec.Commit, strconv.FormatBool(a.DeleteData))
+	question, err := plugins.RemovalQuestion(rec, a.DeleteData, digest)
+	if err != nil {
+		return CallReview{}, fmt.Errorf("plugin_pack remove %s: %w", rec.Name, err)
+	}
+	return pluginCallReview(approvaltext.PluginRemoveKey, question, digest, "", map[string]any{
+		"action": a.Action, "name": rec.Name, "commit": rec.Commit, "delete_data": a.DeleteData,
+	})
+}
+
+// pluginCallReview keeps the model's action as written: the gateway judges the call by it.
+func pluginCallReview(key, question, digest, ranNote string, executeArgs map[string]any) (CallReview, error) {
+	card, ok := approvaltext.LineCard(key, question, digest)
+	if !ok {
+		return CallReview{}, errPluginCardInvalid
+	}
+	args, err := json.Marshal(executeArgs)
+	if err != nil {
+		return CallReview{}, fmt.Errorf("plugin_pack: encode the reviewed call: %w", err)
+	}
+	return CallReview{Needed: true, Question: question, Presentation: card, ExecuteArgs: args, RanNote: ranNote}, nil
+}
+
+// reviewRef reviews the plugin ref names, and returns its record when it is installed already.
+func (t *PackTool) reviewRef(ctx context.Context, ref string) (plugins.Review, plugins.Record, bool, error) {
+	review, err := t.Backend.Review(ctx, ref)
+	if err != nil {
+		return plugins.Review{}, plugins.Record{}, false, err
+	}
+	rec, installed, err := t.Backend.Get(review.Name)
+	if err != nil {
+		return plugins.Review{}, plugins.Record{}, false, fmt.Errorf("plugin_pack install %s: %w", review.Ref, err)
+	}
+	return review, rec, installed, nil
+}
+
+// requireOperatorAccept lets an install or a removal run only on the accept of exactly this
+// call, and only when the identity that accepted may administer plugins, as the retired resume
+// hook ruled. operator() has already checked the caller, which is all an accept that names no
+// identity leaves to check.
+func (t *PackTool) requireOperatorAccept(ctx context.Context, raw json.RawMessage, what string) error {
+	if err := RequireApproval(ctx, "plugin_pack", raw, what); err != nil {
+		return err
+	}
+	call, _ := ApprovedCallFor(ctx)
+	if call.OperatorID == "" || call.OperatorID == identityctx.IdentityID(ctx) {
+		return nil
+	}
+	ok, err := t.Backend.MayAdminister(ctx, call.OperatorID)
+	if err != nil {
+		return fmt.Errorf("plugin_pack: check who approved: %w", err)
+	}
+	if !ok {
+		return errPluginNotOperator
+	}
+	return nil
+}

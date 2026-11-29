@@ -160,7 +160,7 @@ func TestPackToolSpecIsDeferredAndMutating(t *testing.T) {
 	if strings.Contains(spec.Description, "skill_manage") {
 		t.Error("the description still sends the model to skill_manage to install a pack's skills")
 	}
-	bound := (&PackTool{Backend: newFakePluginBackend(), Approvals: &PluginApprovals{}}).Spec()
+	bound := (&PackTool{Backend: newFakePluginBackend()}).Spec()
 	if bound.Description != spec.Description || string(bound.Parameters) != string(spec.Parameters) {
 		t.Error("the spec changes with the backend")
 	}
