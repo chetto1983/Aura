@@ -151,7 +151,8 @@ type ToolInvocation struct {
 	Status     string     `json:"status,omitempty"`
 	Error      string     `json:"error,omitempty"`
 	Refused    bool       `json:"refused,omitempty"`
-	// Held marks the synthetic answer of a call held behind a parked one: it never ran.
+	// Held marks the synthetic answer of a call that never ran: held behind a parked one, or not
+	// started because the run had stopped.
 	Held              bool           `json:"held,omitempty"`
 	ResultPreview     string         `json:"result_preview,omitempty"`
 	PreviewBytes      int            `json:"preview_bytes,omitempty"`

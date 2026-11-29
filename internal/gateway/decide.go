@@ -79,6 +79,11 @@ func (g *Gateway) Decide(ctx context.Context, spec tools.Spec, rawArgs json.RawM
 		return Verdict{Decision: Allow, Reason: "no-op (dev/local_trusted)"}, nil
 	}
 	n := g.needFor(ctx, spec, rawArgs, key)
+	// A run that ended before or during the reading decides nothing: no refusal, no fact, no
+	// reservation. Its lookups failed for that, not for the operator to answer.
+	if ctx.Err() != nil {
+		return Verdict{}, tools.ErrRunStopped
+	}
 	g.countPolicyDecision(ctx, n.policy)
 	spec, tier := n.spec, n.tier
 	switch n.kind {

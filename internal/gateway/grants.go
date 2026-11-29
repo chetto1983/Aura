@@ -44,8 +44,11 @@ func (g *Gateway) alwaysGranted(ctx context.Context, identityID string, subject 
 	}
 	ok, err := g.grants.Has(ctx, identityID, subject.Tool, subject.Action)
 	if err != nil {
-		slog.Warn("gateway: always-grant lookup failed; falling through to approval",
-			"identity_id", identityID, "tool", subject.Tool, "action", subject.Action, "err", err)
+		// A done ctx is the run ending, not a store failure: Decide answers the call as not run.
+		if ctx.Err() == nil {
+			slog.Warn("gateway: always-grant lookup failed; falling through to approval",
+				"identity_id", identityID, "tool", subject.Tool, "action", subject.Action, "err", err)
+		}
 		return false
 	}
 	return ok

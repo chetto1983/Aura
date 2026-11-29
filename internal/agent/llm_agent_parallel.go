@@ -110,6 +110,10 @@ func (a *LlmAgent) runToolRecovering(ctx context.Context, budget *Budget, call l
 			}
 		}
 	}()
+	// A stopped run dispatches nothing further: the rest of its batch is answered as not run.
+	if ctx.Err() != nil {
+		return stoppedToolRun(call, startedAt)
+	}
 	return a.runTool(ctx, budget, call, startedAt)
 }
 

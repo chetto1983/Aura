@@ -33,14 +33,14 @@ func (r *Runner) startApprovedCall(ctx context.Context, call persistedCall, tool
 }
 
 // settleApprovedCall ends an approved call's record once its tool turn is stored: done when it ran,
-// not_run when it was refused (a hook, D22, or the gateway) or never started. The last one releases
-// the steers held behind the parked turn.
-func (r *Runner) settleApprovedCall(ctx context.Context, tr *turnTracker, call persistedCall, toolCallID string, refused bool) error {
+// not_run when it was refused (a hook, D22, or the gateway), held because the run stopped, or
+// never started. The last one releases the steers held behind the parked turn.
+func (r *Runner) settleApprovedCall(ctx context.Context, tr *turnTracker, call persistedCall, toolCallID string, notRun bool) error {
 	from, to := toolapprovals.StatusRunning, toolapprovals.StatusDone
 	if !call.started {
 		from = toolapprovals.StatusAccepted
 	}
-	if refused || !call.started {
+	if notRun || !call.started {
 		to = toolapprovals.StatusNotRun
 	}
 	if err := r.toolApprovals.Transition(ctx, identityctx.IdentityID(ctx), call.recordID, from, to); err != nil {

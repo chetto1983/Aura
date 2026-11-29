@@ -73,6 +73,11 @@ func (g *Gateway) policyFor(ctx context.Context, identityID string, subject gran
 	}
 	policy, ok, err := g.policies.Get(ctx, identityID, subject.Tool, subject.Action)
 	if err != nil {
+		// A done ctx fails the lookup because the run ended, which is no question for the operator:
+		// Decide answers the call as not run.
+		if ctx.Err() != nil {
+			return ""
+		}
 		slog.Warn("gateway: tool policy lookup failed; asking the operator",
 			"identity_id", identityID, "tool", subject.Tool, "action", subject.Action, "err", err)
 		policy, ok = PolicyAsk, true

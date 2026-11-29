@@ -64,7 +64,7 @@ type AppendTurnParams struct {
 	// CostUnknown marks an assistant turn with no honest price: CostUSD stays 0 and the turn
 	// is counted in unpriced_turns, which total_cost_usd leaves out (migration 0162).
 	CostUnknown bool
-	// Held marks the tool turn that answers a call held behind a parked one: it never ran
+	// Held marks the tool turn of a call that never ran (held behind a parked one, or stopped)
 	// (migration 0163). Nothing else sets it.
 	Held bool
 	// Reasoning is the turn's accumulated chain-of-thought, persisted DISPLAY-ONLY

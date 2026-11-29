@@ -251,7 +251,7 @@ func (r *Runner) persistToolTurnEvent(ctx context.Context, tr *turnTracker, ti *
 			tr.openToolCalls = nil
 		}
 		if call.recordID != "" {
-			return r.settleApprovedCall(ctx, tr, call, ti.ToolCallID, ti.Refused)
+			return r.settleApprovedCall(ctx, tr, call, ti.ToolCallID, ti.Refused || ti.Held)
 		}
 		return nil
 	default:
