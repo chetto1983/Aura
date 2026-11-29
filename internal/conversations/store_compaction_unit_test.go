@@ -106,3 +106,16 @@ func TestCompactionRow_FakeDatabaseErrors(t *testing.T) {
 		t.Fatalf("LoadCompaction with no row = (%v, %v), want none and no error", ok, err)
 	}
 }
+
+func TestCompactionMadeAtSeq_FakeDatabase(t *testing.T) {
+	t.Parallel()
+	conv := uuid.Must(uuid.NewV7()).String()
+	boom := errors.New("turns unreadable")
+
+	if _, err := fakeStore(t, &fakeDBTX{queryRowVal: &fakeRow{scanErr: boom}}).compactionMadeAtSeq(context.Background(), conv, ""); !errors.Is(err, boom) {
+		t.Fatalf("compactionMadeAtSeq on a failing read = %v, want the error", err)
+	}
+	if _, err := fakeStore(t, &fakeDBTX{}).compactionMadeAtSeq(context.Background(), "not-a-uuid", ""); err == nil {
+		t.Fatal("compactionMadeAtSeq on a malformed id = nil, want a parse error")
+	}
+}
