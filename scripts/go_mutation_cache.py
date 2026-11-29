@@ -2,8 +2,8 @@
 """Runs go-mutesting on one file, or reuses the result measured on an identical input closure.
 
 go-mutesting has no cache of its own. A scope's result is a function of the mutated file, the
-test binary of its package and the toolchain, so it is reused when the sha256 over those inputs
-matches an earlier measurement. Anything unreadable in the cache means "run", never an error.
+test binary of its package, the tests selected to run against each mutant and the toolchain, so
+it is reused when the sha256 over those inputs matches an earlier measurement. Anything unreadable in the cache means "run", never an error.
 
 The test binary's inputs are the main-module files of the package's test closure, the
 (path, version, sum) of each non-main module that closure imports, the build-affecting
@@ -67,6 +67,13 @@ GO_MUTESTING_TIMEOUT_SECONDS = 1800
 SLOW_SUITE_PACKAGE = "internal/agui"
 SLOW_SUITE_EXEC_TIMEOUT_SECONDS = 90
 SLOW_SUITE_MUTATION_TIMEOUT_SECONDS = 7200
+# A scope listed here runs each mutant against only the tests that can observe its file, not the
+# whole package: the built-in exec's `go test` takes -run from GOFLAGS. The file records how each
+# list was derived. A subset never kills more than the full suite, so a stale list can only
+# understate a score, and the baseline refuses a list naming a test that no longer passes.
+TEST_SELECTION_PATH = pathlib.Path(__file__).with_name("go_mutation_test_selection.json")
+TEST_NAME = re.compile(r"Test[A-Za-z0-9_]*")
+TOP_LEVEL_PASS = re.compile(r"^--- PASS: (\S+) ", re.MULTILINE)
 HARD = "hard gate"
 ADVISORY = "advisory"
 
@@ -305,6 +312,45 @@ def go_toolchain(repo: pathlib.Path, executable: str) -> dict[str, str]:
     return {**toolchain, "runner": modules[0]}
 
 
+def test_selection(relative_path: str, path: pathlib.Path = TEST_SELECTION_PATH) -> tuple[str, ...]:
+    names = tuple(json.loads(path.read_text(encoding="utf-8"))["selections"].get(relative_path, ()))
+    malformed = [name for name in names if not TEST_NAME.fullmatch(name)]
+    if malformed or len(set(names)) != len(names):
+        raise ValueError(f"{relative_path}: malformed or repeated test selection {malformed}")
+    return names
+
+
+def run_pattern(names: tuple[str, ...]) -> str:
+    return "^(" + "|".join(names) + ")$"
+
+
+def selection_env(names: tuple[str, ...]) -> dict[str, str] | None:
+    if not names:
+        return None
+    inherited = os.environ.get("GOFLAGS", "")
+    return {**os.environ, "GOFLAGS": f"{inherited} -run={run_pattern(names)}".strip()}
+
+
+def check_baseline(repo: pathlib.Path, package: str, names: tuple[str, ...], env: dict[str, str] | None) -> None:
+    # The same env as the mutants: a -run that never reached `go test` would leave every name unseen.
+    command = ["go", "test", "-count=1", f"-timeout={SLOW_SUITE_EXEC_TIMEOUT_SECONDS}s"]
+    baseline = subprocess.run(
+        [*command, *(["-v"] if names else []), "./" + package],
+        cwd=repo,
+        env=env,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        check=False,
+        timeout=GO_MUTESTING_TIMEOUT_SECONDS,
+    )
+    if baseline.returncode != 0:
+        raise RuntimeError(f"unmutated {package} baseline failed: " + baseline.stdout[-4000:])
+    unseen = sorted(set(names) - set(TOP_LEVEL_PASS.findall(baseline.stdout)))
+    if unseen:
+        raise RuntimeError(f"unmutated {package} baseline ran no selected test named: " + ", ".join(unseen))
+
+
 def scope_measurer(
     relative_paths: Iterable[str],
     fingerprint_of: Callable[[str], str],
@@ -340,34 +386,30 @@ def measurer(
     def fingerprint_of(relative_path: str) -> str:
         package = package_of(relative_path)
         packages = decode_packages(go_output(repo, "list", "-deps", "-test", "-json", "./" + package))
-        scope_toolchain = toolchain
+        scope_toolchain = dict(toolchain)
         if package == SLOW_SUITE_PACKAGE:
-            scope_toolchain = {
-                **toolchain,
-                "mutation_exec_timeout_seconds": str(SLOW_SUITE_EXEC_TIMEOUT_SECONDS),
-            }
+            scope_toolchain["mutation_exec_timeout_seconds"] = str(SLOW_SUITE_EXEC_TIMEOUT_SECONDS)
+        selected = test_selection(relative_path)
+        if selected:
+            # A result measured under one selection says nothing about another.
+            scope_toolchain["mutation_test_run"] = run_pattern(selected)
         return fingerprint(repo, relative_path, scope_toolchain, packages)
 
     def mutate(relative_path: str) -> tuple[int, str]:
+        package = package_of(relative_path)
+        selected = test_selection(relative_path)
+        env = selection_env(selected)
         args = [executable, relative_path]
         timeout = GO_MUTESTING_TIMEOUT_SECONDS
-        if package_of(relative_path) == SLOW_SUITE_PACKAGE:
-            baseline = subprocess.run(
-                ["go", "test", "-count=1", f"-timeout={SLOW_SUITE_EXEC_TIMEOUT_SECONDS}s", "./" + SLOW_SUITE_PACKAGE],
-                cwd=repo,
-                text=True,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                check=False,
-                timeout=GO_MUTESTING_TIMEOUT_SECONDS,
-            )
-            if baseline.returncode != 0:
-                raise RuntimeError(f"unmutated {SLOW_SUITE_PACKAGE} baseline failed: " + baseline.stdout[-4000:])
+        if package == SLOW_SUITE_PACKAGE or selected:
+            check_baseline(repo, package, selected, env)
+        if package == SLOW_SUITE_PACKAGE:
             args = [executable, f"--exec-timeout={SLOW_SUITE_EXEC_TIMEOUT_SECONDS}", relative_path]
             timeout = SLOW_SUITE_MUTATION_TIMEOUT_SECONDS
         completed = subprocess.run(
             args,
             cwd=repo,
+            env=env,
             text=True,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
