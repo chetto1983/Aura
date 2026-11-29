@@ -1,1 +1,0 @@
-import{n as e}from"./rolldown-runtime-CK5xzyS1.js";function t(){return typeof navigator<`u`&&navigator.standalone===!0}function n(){return(n=e((()=>{})))()}export{t as n,n as t};
