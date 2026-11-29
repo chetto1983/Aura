@@ -1,0 +1,48 @@
+package tools
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+
+	"github.com/chetto1983/aura/internal/approvaltext"
+)
+
+// CallReviewer is a tool whose call can need the operator by its own reading, whatever the
+// gateway's: the host parks such a call before it runs (D6). The review runs on the call's own
+// context (WithToolCallContext), the one Execute will see, so it reads the same conversation state.
+type CallReviewer interface {
+	ReviewCall(ctx context.Context, raw json.RawMessage) (CallReview, error)
+}
+
+// CallReview is a tool's answer to "does this call need the operator?". When Needed it carries
+// the card and the arguments that will execute on accept, which may differ from the model's: the
+// card shows exactly what will run.
+type CallReview struct {
+	Needed       bool
+	Question     string
+	Presentation approvaltext.Presentation
+	ExecuteArgs  json.RawMessage
+	// Binding is state the tool re-checks at execution before it runs the accepted call; "" is none.
+	Binding string
+	// RanNote tells the model what ran, when ExecuteArgs differ from its own arguments (AM-9).
+	RanNote string
+}
+
+// OperatorRequiredError refuses a call that needs the operator's accept and has none: a run with
+// nobody to park it for (headless, delegated) dispatched it. It is a refusal, never an execution.
+type OperatorRequiredError struct{ Tool, What string }
+
+func (e *OperatorRequiredError) Error() string {
+	return strings.TrimSpace(e.Tool+" "+e.What) + " needs the operator's approval and the operator is not in this run: " +
+		"it was not run. Do not retry it; tell the operator what you would do."
+}
+
+// RequireApproval lets a call run only on the operator's accept of exactly this call: the
+// dispatch's accepted call for toolName with these arguments. what names the call for the model.
+func RequireApproval(ctx context.Context, toolName string, raw json.RawMessage, what string) error {
+	if call, ok := ApprovedCallFor(ctx); ok && call.Authorizes(toolName, raw) {
+		return nil
+	}
+	return &OperatorRequiredError{Tool: toolName, What: what}
+}

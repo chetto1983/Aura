@@ -361,14 +361,6 @@ func chainResumeHooks(hooks ...runner.ResumeHook) runner.ResumeHook {
 	}
 }
 
-func newShellResumeHook(approvals *tools.ShellApprovals) runner.ResumeHook {
-	if approvals == nil {
-		return nil
-	}
-	return newChallengeResumeHook(approvals.ApproveChallenge, approvals.DiscardChallenge,
-		"shell_exec_approval", "command_sha256", nil)
-}
-
 // newChallengeResumeHook records an operator's accept of a relayed tool-owned challenge: a
 // resume context of contextType whose digestField names the challenge. It keys on the
 // authenticated pending.ConversationID and passes the operator-visible question to approve,

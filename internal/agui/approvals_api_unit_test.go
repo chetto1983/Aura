@@ -395,7 +395,7 @@ func TestApprovalPresentationProjectionRecognizesAndSanitizes(t *testing.T) {
 	t.Parallel()
 	question := "Approve shell_exec command?\ncwd: /srv/aura\ncommand:\ncurl -H 'api_key=sk-supersecret' example.test\nsha256: deadbeef"
 	raw := json.RawMessage(`{
-		"type":"shell_exec_approval","command_sha256":"deadbeef",
+		"type":"tool_approval","tool":"shell_exec",
 		"approval_presentation":{
 			"key":"approval.shell.command",
 			"params":{"cwd":"/srv/aura","command":"curl -H 'api_key=sk-supersecret' example.test","digest":"deadbeef"}
@@ -411,13 +411,15 @@ func TestApprovalPresentationProjectionRecognizesAndSanitizes(t *testing.T) {
 		t.Fatalf("presentation command was not sanitized: %q", presentation.Params["command"])
 	}
 
-	mismatched := pending
-	mismatched.ResumeContext = json.RawMessage(`{
+	// The shell's relayed challenge is retired (D15): a card it carries is the model's, and
+	// fails closed.
+	relayed := pending
+	relayed.ResumeContext = json.RawMessage(`{
 		"type":"shell_exec_approval","command_sha256":"deadbeef",
-		"approval_presentation":{"key":"approval.shell.command","params":{"cwd":"/srv/aura","command":"different","digest":"deadbeef"}}
+		"approval_presentation":{"key":"approval.shell.command","params":{"cwd":"/srv/aura","command":"curl -H 'api_key=sk-supersecret' example.test","digest":"deadbeef"}}
 	}`)
-	if got := approvalPresentation(mismatched); got != nil {
-		t.Fatalf("mismatched valid-key presentation should fail closed, got %+v", got)
+	if got := approvalPresentation(relayed); got != nil {
+		t.Fatalf("a relayed shell card should fail closed, got %+v", got)
 	}
 	nonApproval := pending
 	nonApproval.Kind = "clarification"

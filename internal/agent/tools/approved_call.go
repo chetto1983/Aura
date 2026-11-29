@@ -23,6 +23,9 @@ type ApprovedCall struct {
 	Fingerprint, OperatorID, Scope       string
 	// Brief is the card's short "what", which a refusal of the call names.
 	Brief string
+	// Binding and RanNote are the tool review's (CallReview): the state the tool re-checks before
+	// it runs the call, and what the model is told ran.
+	Binding, RanNote string
 }
 
 type approvedCallsCtxKey struct{}

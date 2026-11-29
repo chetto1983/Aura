@@ -99,8 +99,6 @@ func FromContext(question string, raw json.RawMessage) (Presentation, bool) {
 
 func derive(question string, fields map[string]json.RawMessage) (Presentation, bool) {
 	switch RootString(fields, "type") {
-	case "shell_exec_approval":
-		return deriveShell(question, fields)
 	case "scheduled_task_approval":
 		return deriveScheduled(question, fields)
 	case "plugin_pack_approval":
@@ -110,30 +108,6 @@ func derive(question string, fields map[string]json.RawMessage) (Presentation, b
 	default:
 		return Presentation{}, false
 	}
-}
-
-func deriveShell(question string, fields map[string]json.RawMessage) (Presentation, bool) {
-	digest := RootString(fields, "command_sha256")
-	if digest == "" {
-		return Presentation{}, false
-	}
-	rest, ok := strings.CutPrefix(question, "Approve shell_exec command?\ncwd: ")
-	if !ok {
-		return Presentation{}, false
-	}
-	cwd, commandAndDigest, ok := strings.Cut(rest, "\ncommand:\n")
-	if !ok {
-		return Presentation{}, false
-	}
-	marker := "\nsha256: "
-	idx := strings.LastIndex(commandAndDigest, marker)
-	if idx < 0 || commandAndDigest[idx+len(marker):] != digest {
-		return Presentation{}, false
-	}
-	p := Presentation{Key: ShellKey, Params: map[string]string{
-		"cwd": cwd, "command": commandAndDigest[:idx], "digest": digest,
-	}}
-	return p, Valid(p)
 }
 
 func deriveScheduled(question string, fields map[string]json.RawMessage) (Presentation, bool) {

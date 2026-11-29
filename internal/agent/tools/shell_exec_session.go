@@ -2,6 +2,7 @@ package tools
 
 import (
 	"context"
+	"strings"
 )
 
 // Per-session working-directory tracking for ShellExec. The cwd map (keyed by the
@@ -27,6 +28,18 @@ func (s *ShellExec) storeCwd(ctx context.Context, dir string) {
 		s.cwd = map[string]string{}
 	}
 	s.cwd[SessionIDFromContext(ctx)] = dir
+}
+
+// trackedCwd is the session's tracked in-box $PWD, "" when none is tracked. Only an absolute POSIX
+// path counts: a host path is meaningless inside the box.
+func (s *ShellExec) trackedCwd(ctx context.Context) string {
+	s.mu.Lock()
+	tracked := s.cwd[SessionIDFromContext(ctx)]
+	s.mu.Unlock()
+	if strings.HasPrefix(tracked, "/") {
+		return tracked
+	}
+	return ""
 }
 
 // Evict reclaims a finished session's tracked working directory (SessionEvictor,

@@ -77,7 +77,7 @@ func (p parkedTurnPlan) approvedCalls() []tools.ApprovedCall {
 		out[i] = tools.ApprovedCall{
 			ConversationID: rec.ConversationID, ToolCallID: rec.ToolCallID, ToolName: rec.ToolName,
 			Arguments: rec.ExecuteArgs, Fingerprint: rec.Fingerprint, OperatorID: rec.OperatorID,
-			Scope: rec.Scope, Brief: rec.Brief,
+			Scope: rec.Scope, Brief: rec.Brief, Binding: rec.Binding, RanNote: rec.RanNote,
 		}
 	}
 	return out

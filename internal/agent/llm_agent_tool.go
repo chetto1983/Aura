@@ -220,6 +220,8 @@ func (a *LlmAgent) runTool(ctx context.Context, budget *Budget, call llm.ToolCal
 		run.Err = err.Error()
 		if denied, ok := errors.AsType[*gateway.ErrDenied](err); ok {
 			run.Refused = denied.Refusal
+		} else if _, ok := errors.AsType[*tools.OperatorRequiredError](err); ok {
+			run.Refused = true
 		}
 		recordToolError(call.Function.Name)
 		slog.Error("agent tool error", "tool", call.Function.Name, "tool_call_id", call.ID, "err", err)
@@ -231,10 +233,24 @@ func (a *LlmAgent) runTool(ctx context.Context, budget *Budget, call llm.ToolCal
 		endToolSpan(span, run.Err)
 		return run
 	}
-	run.Result = res
-	run.Preview = renderToolResultForPrompt(call.Function.Name, res)
+	run.Result = a.withRanNote(call.ID, res)
+	run.Preview = renderToolResultForPrompt(call.Function.Name, run.Result)
 	endToolSpan(span, "")
 	return run
+}
+
+// withRanNote tells the model what ran when an accepted call ran with other arguments than its
+// own (D23, AM-9): "[Aura ran it in /workspace/proj]". The note rides the result itself, inside
+// the untrusted frame the display unwraps, and is never on a result that did not run.
+func (a *LlmAgent) withRanNote(callID string, res tools.ToolResult) tools.ToolResult {
+	note := a.approvedRun[callID].RanNote
+	if note == "" || res.NotRun {
+		return res
+	}
+	prefix := "[Aura ran it " + note + "]\n"
+	res.Preview = prefix + res.Preview
+	res.Bytes += len(prefix)
+	return res
 }
 
 // appendToolError appends a RoleTool error message for a malformed terminal-tool

@@ -23,14 +23,6 @@ func boxShell(res usersandbox.ExecResult) (*ShellExec, *fakeBoxBackend) {
 	return &ShellExec{Router: newStrictBoxRouter(be)}, be
 }
 
-// echoingBoxRouter answers every exec by echoing the command back as stdout, so a test that cares
-// whether a command RAN (rather than what it printed) can see it did.
-func echoingBoxRouter() *usersandbox.SandboxRouter {
-	return routerWith(&fakeBox{respond: func(cmd string) usersandbox.ExecResult {
-		return usersandbox.ExecResult{Stdout: []byte(cmd)}
-	}})
-}
-
 // blockingBoxBackend blocks in Exec until the call's context is done, then reports the context
 // error the way a real backend does — the shape executeInBox classifies as timeout vs cancel.
 type blockingBoxBackend struct{ fakeBoxBackend }

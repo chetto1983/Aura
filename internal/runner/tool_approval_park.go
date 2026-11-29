@@ -15,9 +15,14 @@ import (
 	"github.com/chetto1983/aura/internal/utf8cut"
 )
 
-// recordBriefRunes is the CHECK bound of aura.tool_approvals.brief, in characters. Brief stays
-// far below it; the cut keeps a card from rolling the whole park round back.
-const recordBriefRunes = 2048
+// recordBriefRunes and recordNoteRunes are the CHECK bounds of aura.tool_approvals.brief, and of
+// review_binding and ran_note, in characters. What a review writes stays far below them; the cut
+// keeps a record from rolling the whole park round back, and a cut binding no longer matches, so
+// its accept refuses instead of running.
+const (
+	recordBriefRunes = 2048
+	recordNoteRunes  = 4096
+)
 
 // commitParkedTurn commits a park round before any of its siblings runs (D19, T3-I2): the
 // assistant turn with every call the model kept, every pause row of the round (drafts and host
@@ -66,7 +71,8 @@ func parkedCallRecord(identityID string, pause askuser.InsertParams, a *agent.Pa
 		IdentityID: identityID, ConversationID: pause.ConversationID, PauseToken: pause.Token,
 		ToolCallID: pause.ToolCallID, CallIndex: a.CallIndex, ToolName: a.ToolName,
 		Source: toolapprovals.Source(a.Source), ExecuteArgs: a.ExecuteArgs, Fingerprint: a.Fingerprint,
-		Brief:     utf8cut.RunePrefix(approvaltext.Brief(a.Presentation), recordBriefRunes),
+		Brief:   utf8cut.RunePrefix(approvaltext.Brief(a.Presentation), recordBriefRunes),
+		Binding: utf8cut.RunePrefix(a.Binding, recordNoteRunes), RanNote: utf8cut.RunePrefix(a.RanNote, recordNoteRunes),
 		GrantTool: a.SubjectTool, GrantAction: a.SubjectAction,
 	}
 }

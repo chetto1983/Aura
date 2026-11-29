@@ -442,9 +442,9 @@ func (r *Runner) Stop(ctx context.Context, convID string) error {
 // long-running `serve` daemon does not leak it as conversations come and go (audit
 // R-41 / AP-16). It ranges the tool registry and calls Evict(convID) on every tool
 // implementing tools.SessionEvictor (todo_write's list, shell_exec's tracked cwd,
-// the shell-approval ledger), THEN evicts the gateway approval ledger — which lives
-// OUTSIDE the tool registry, so the registry-ranging loop cannot reach it (Phase-35
-// R-41 parity with ShellApprovals.Evict). sessionID == conversationID per D-26. Each
+// plugin_pack's approvals), THEN evicts the gateway's session grants — which live
+// OUTSIDE the tool registry, so the registry-ranging loop cannot reach them (Phase-35
+// R-41). sessionID == conversationID per D-26. Each
 // Evict is idempotent, self-locked, and nil-safe, so this is safe on a conversation
 // with no tracked state.
 func (r *Runner) evictSessionToolState(convID string) {

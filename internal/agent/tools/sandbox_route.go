@@ -28,9 +28,9 @@ const (
 )
 
 // sandboxUnavailableResult is the fail-CLOSED deny result a tool returns when its per-identity box
-// could not be resolved or reached (D-09/GATE-01). It mirrors shellApprovalRequiredResult's inline
-// {error,message} shape so the model self-corrects on it. The invariant it encodes: a box failure
-// DENIES with guidance — there is no host os/exec or os.ReadFile path left to fall back to.
+// could not be resolved or reached (D-09/GATE-01). Its inline {error,message} shape lets the model
+// self-correct on it. The invariant it encodes: a box failure DENIES with guidance — there is no
+// host os/exec or os.ReadFile path left to fall back to.
 func sandboxUnavailableResult(tool string, cause error) ToolResult {
 	payload := map[string]string{
 		"error": "sandbox_unavailable",
@@ -46,7 +46,7 @@ func sandboxUnavailableResult(tool string, cause error) ToolResult {
 	if err != nil { // map[string]string never fails to marshal; defensive only.
 		raw = []byte(`{"error":"sandbox_unavailable"}`)
 	}
-	return ToolResult{Preview: string(raw), Bytes: len(raw)}
+	return ToolResult{Preview: string(raw), Bytes: len(raw), NotRun: true}
 }
 
 // ShellQuoteArg single-quotes a POSIX box path/argument so it is safe to paste into a `/bin/sh -c`

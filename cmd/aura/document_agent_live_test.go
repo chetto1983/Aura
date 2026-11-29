@@ -332,7 +332,6 @@ func TestDocumentCorpusAgentEval(t *testing.T) {
 	registry.Register(&tools.ReadFile{Router: sandboxRouter})
 	registry.Register(&tools.ShellExec{
 		Background: tools.NewBackgroundShells(sandboxRouter),
-		Approvals:  tools.NewShellApprovals(),
 		Router:     sandboxRouter,
 	})
 	// Keep the production privacy choice observable without making an external request:

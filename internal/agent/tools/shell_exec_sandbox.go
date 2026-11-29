@@ -193,11 +193,5 @@ func (s *ShellExec) boxWorkdir(ctx context.Context, cwd string) string {
 	if strings.TrimSpace(cwd) != "" {
 		return cwd
 	}
-	s.mu.Lock()
-	tracked := s.cwd[SessionIDFromContext(ctx)]
-	s.mu.Unlock()
-	if strings.HasPrefix(tracked, "/") {
-		return tracked
-	}
-	return ""
+	return s.trackedCwd(ctx)
 }

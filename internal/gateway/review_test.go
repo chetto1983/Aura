@@ -215,6 +215,61 @@ func TestReviewWritesNothing(t *testing.T) {
 	}
 }
 
+// L4, D7: Denied is exactly "Decide would refuse this call", which the tool source reads so it
+// never parks a call that can never run. A call Decide lets through, or one it would stop to
+// ask about, is not denied.
+func TestReviewDeniedIsWhatDecideRefuses(t *testing.T) {
+	t.Parallel()
+	shellArgs := json.RawMessage(`{"command":"rm -rf build"}`)
+	production := func(policies map[string]Policy) (*Gateway, context.Context) {
+		g := New(config.ProfileServerProduction, &fakeStore{})
+		g.SetPolicyStore(newFakePolicies(policies))
+		return g, identityctx.WithIdentityID(WithResponder(context.Background()), testIdentity)
+	}
+	cases := []struct {
+		name   string
+		build  func() (*Gateway, context.Context)
+		spec   tools.Spec
+		args   json.RawMessage
+		denied bool
+	}{
+		{"a deny policy", func() (*Gateway, context.Context) {
+			g, _, ctx := policyGateway(map[string]Policy{policyKey("shell_exec", ""): PolicyDeny})
+			return g, ctx
+		}, ordinaryWriteSpec(), shellArgs, true},
+		{"an ask policy under server_production", func() (*Gateway, context.Context) {
+			return production(map[string]Policy{policyKey("shell_exec", ""): PolicyAsk})
+		}, ordinaryWriteSpec(), shellArgs, true},
+		{"a gated tier under server_production", func() (*Gateway, context.Context) { return production(nil) }, gatedSpec(), obsoleteSkillArgs, true},
+		{"a gated call with no responder", func() (*Gateway, context.Context) {
+			return New(config.ProfileSingleUserHardened, &fakeStore{}), identityctx.WithIdentityID(context.Background(), testIdentity)
+		}, gatedSpec(), obsoleteSkillArgs, true},
+		{"an ungated write under server_production", func() (*Gateway, context.Context) { return production(nil) }, ordinaryWriteSpec(), shellArgs, false},
+		{"an ask policy with a person", func() (*Gateway, context.Context) {
+			g, _, ctx := policyGateway(map[string]Policy{policyKey("shell_exec", ""): PolicyAsk})
+			return g, ctx
+		}, ordinaryWriteSpec(), shellArgs, false},
+		{"the dev profile", func() (*Gateway, context.Context) {
+			g := New(config.ProfileDev, &fakeStore{})
+			g.SetPolicyStore(newFakePolicies(map[string]Policy{policyKey("shell_exec", ""): PolicyDeny}))
+			return g, identityctx.WithIdentityID(context.Background(), testIdentity)
+		}, ordinaryWriteSpec(), shellArgs, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			g, ctx := tc.build()
+			r, err := g.Review(ctx, tc.spec, tc.args, testKey(), nil)
+			if err != nil || r.Denied != tc.denied {
+				t.Fatalf("Review = %+v, %v; want Denied %v", r, err, tc.denied)
+			}
+			if v, _ := g.Decide(ctx, tc.spec, tc.args, testKey()); (v.Decision == Deny) != tc.denied && !r.Needed {
+				t.Fatalf("Decide = %+v, but Review.Denied = %v", v, r.Denied)
+			}
+		})
+	}
+}
+
 func TestDecideHonoursAnApprovedCall(t *testing.T) {
 	t.Parallel()
 	g, store, ctx := approvedGateway()

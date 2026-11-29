@@ -15,11 +15,27 @@ const retiredText = "This approval came from an earlier version of Aura and was 
 // model reads without the visible-reply suffix. The expiry sweep's claim reads the same. A
 // cancel is not an answer to the pause: it ends the turn.
 func TestRetiredGatewayChallengeResolvesExpired(t *testing.T) {
+	assertRetiredChallengeResolvesExpired(t,
+		json.RawMessage(`{"type":"gateway_approval","tool":"skill_manage","tier":"destructive","args_sha256":"f4","tool_call_id":"call-g"}`),
+		"Approve skill_manage (risk=destructive)?\nThis mutating action is WITHHELD until you accept.\nargs: action, name",
+		"gateway_scope:session:skill_manage delete")
+}
+
+// D15, Task 12: the shell's relayed challenge is retired with its store, so a
+// shell_exec_approval pause left from before the upgrade resolves the same way: nothing is left
+// to honour its accept.
+func TestRetiredShellChallengeResolvesExpired(t *testing.T) {
+	assertRetiredChallengeResolvesExpired(t,
+		json.RawMessage(`{"type":"shell_exec_approval","command_sha256":"d1"}`),
+		"Approve shell_exec command?\ncwd: /workspace\ncommand:\nrm -rf build\nsha256: d1",
+		"yes")
+}
+
+func assertRetiredChallengeResolvesExpired(t *testing.T, legacy json.RawMessage, question, acceptContent string) {
+	t.Helper()
 	ctx := context.Background()
-	legacy := json.RawMessage(`{"type":"gateway_approval","tool":"skill_manage","tier":"destructive","args_sha256":"f4","tool_call_id":"call-g"}`)
-	question := "Approve skill_manage (risk=destructive)?\nThis mutating action is WITHHELD until you accept.\nargs: action, name"
 	for _, resp := range []ResponseInput{
-		{Action: askuser.ActionAccept, Content: "gateway_scope:session:skill_manage delete"},
+		{Action: askuser.ActionAccept, Content: acceptContent},
 		{Action: askuser.ActionDecline, Content: "no"},
 	} {
 		t.Run(resp.Action, func(t *testing.T) {

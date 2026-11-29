@@ -52,7 +52,7 @@ func toolApprovalDecisionFor(pending askuser.Pending, resp ResponseInput) *toolA
 // retiredChallengeTypes are the resume-context types of the challenges the model used to
 // relay, whose host-side half is gone (D15, AD-M5). A pause of one that exists at upgrade
 // resolves expired with legacyText: nothing is left to honour an accept.
-var retiredChallengeTypes = map[string]bool{"gateway_approval": true}
+var retiredChallengeTypes = map[string]bool{"gateway_approval": true, "shell_exec_approval": true}
 
 // retiredChallengeType reports whether pending is a pause of a retired challenge, read by the
 // exact root key, as every resume-context reader does.

@@ -170,6 +170,9 @@ type ToolResult struct {
 	Truncated  bool   // true when the output was spilled to a sidecar
 	Meta       *ToolResultMeta
 	Provenance *ToolResultProvenance
+	// NotRun marks a refusal returned as a result rather than an error: the call did not run, so
+	// no note may say it did (an accepted call's ran note, D23).
+	NotRun bool
 }
 
 // ToolResultMeta carries tool-specific structured fields for audit. It is behind

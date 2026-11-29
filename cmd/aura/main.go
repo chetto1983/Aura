@@ -192,7 +192,6 @@ func buildBaseRegistryWithHandles(
 		// pool-free manifest paths) denies them like every other routed call.
 		BackgroundShells: tools.NewBackgroundShells(sandboxRouter),
 		BackgroundCalls:  tools.NewBackgroundCalls(),
-		ShellApprovals:   tools.NewShellApprovals(),
 	}
 	reg := tools.NewRegistry()
 	reg.Register(tools.TextResponse{})
@@ -236,7 +235,6 @@ func buildBaseRegistryWithHandles(
 	// of them resolves against the box's own /workspace, which is where the agent's files live.
 	reg.Register(&tools.ShellExec{
 		Background: handles.BackgroundShells,
-		Approvals:  handles.ShellApprovals,
 		Router:     sandboxRouter,
 		// A `npx skills add` typed here is answered by the SAME installer skill_manage uses,
 		// on the host, instead of succeeding into a box directory nothing loads (measured
