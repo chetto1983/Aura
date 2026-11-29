@@ -88,8 +88,9 @@ func destructiveShellMatch(command string) (bool, error) {
 // operator can replace the set with AURA_SHELL_DESTRUCTIVE_PATTERNS, or disable
 // the gate entirely with an explicit "off" (an empty value keeps the defaults).
 var defaultDestructivePatterns = []*regexp.Regexp{
-	// rm -rf / (and -fr, optional sudo, root or top-level path) — whole-tree wipe.
-	regexp.MustCompile(`(?i)\brm\s+(-[a-z]*\s+)*-?[rf]*\s*-?[rf]+[a-z]*\s+(--no-preserve-root\s+)?/(\s|$|\w)`),
+	// rm -rf of any absolute path (and -fr, optional sudo), quoted or not: whatever follows the
+	// slash, a glob and a variable included.
+	regexp.MustCompile(`(?i)\brm\s+(-[a-z]*\s+)*-?[rf]*\s*-?[rf]+[a-z]*\s+(--no-preserve-root\s+)?["']?/`),
 	// mkfs.* — formatting a filesystem onto a device.
 	regexp.MustCompile(`(?i)\bmkfs(\.[a-z0-9]+)?\b`),
 	// dd writing to a raw block device.

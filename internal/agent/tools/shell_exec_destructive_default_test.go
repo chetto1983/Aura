@@ -39,6 +39,12 @@ func TestDestructiveShellDefaultPatternsCoverConservativeSet(t *testing.T) {
 		"rm -rf /",
 		"rm -fr /usr",
 		"sudo rm -rf /var",
+		// A glob, a variable or a quote after the slash ran with no card (spike 2026-11-29).
+		"rm -rf /*",
+		"rm -rf /$TARGET",
+		"rm -rf /.cache",
+		`rm -rf "/workspace/documents"`,
+		"rm -rf '/'",
 		"mkfs.ext4 /dev/sda1",
 		"dd if=/dev/zero of=/dev/sda",
 		":(){ :|:& };:",
@@ -58,6 +64,9 @@ func TestDestructiveShellDefaultPatternsCoverConservativeSet(t *testing.T) {
 		"ls -la",
 		"go test ./...",
 		"rm /tmp/one-file.txt",
+		"rm -rf build",
+		"rm -rf ./dist",
+		`rm -rf "node_modules"`,
 		"git status",
 		"python3 build.py",
 	}
