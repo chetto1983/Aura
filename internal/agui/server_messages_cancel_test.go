@@ -46,3 +46,33 @@ func TestSnapshotApprovalReadsWarnOnlyOnRealFailures(t *testing.T) {
 		})
 	}
 }
+
+// The lab VM still logged "list turn attachments … context canceled" after the approval reads
+// stopped warning: every additive read of the snapshot shares the rule.
+func TestSnapshotTurnReadsWarnOnlyOnRealFailures(t *testing.T) {
+	for name, tc := range map[string]struct {
+		err      error
+		wantWarn bool
+	}{
+		"client cancelled": {err: context.Canceled},
+		"store failure":    {err: errors.New("connection reset"), wantWarn: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var buf bytes.Buffer
+			prev := slog.Default()
+			slog.SetDefault(slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug})))
+			t.Cleanup(func() { slog.SetDefault(prev) })
+
+			server := NewServer(nil, &fakeConvStore{
+				known:        map[string]bool{openCallThread: true},
+				turns:        map[string][]conversations.DisplayTurn{openCallThread: parkedThread("")},
+				reasoningErr: tc.err,
+			}, ServerConfig{})
+			servedSnapshotWire(t, server, openCallThread)
+
+			if warned := strings.Contains(buf.String(), "list turn reasoning"); warned != tc.wantWarn {
+				t.Errorf("reasoning read logged = %v, want %v\n%s", warned, tc.wantWarn, buf.String())
+			}
+		})
+	}
+}

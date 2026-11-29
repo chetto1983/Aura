@@ -56,7 +56,7 @@ func (s *Server) handleMessages(w http.ResponseWriter, r *http.Request) {
 	var facts []toolinvocations.Event
 	if s.toolInvocations != nil {
 		if listed, listErr := s.toolInvocations.ListByConversation(scopedCtx(ctx), id); listErr != nil {
-			slog.Warn("agui: list tool invocations (serving snapshot without MCP displays)", "thread", id, "err", listErr)
+			warnSnapshotRead("agui: list tool invocations (serving snapshot without MCP displays)", id, listErr)
 		} else {
 			facts = listed
 		}
@@ -73,7 +73,7 @@ func (s *Server) handleMessages(w http.ResponseWriter, r *http.Request) {
 	// Fail-soft: reasoning is additive display data — a read failure degrades to a
 	// drawer-less snapshot (the NULL-column posture), never a 500 for the whole thread.
 	if reasonings, rerr := s.conv.ListTurnReasoning(scopedCtx(ctx), id); rerr != nil {
-		slog.Warn("agui: list turn reasoning (serving snapshot without it)", "thread", id, "err", rerr)
+		warnSnapshotRead("agui: list turn reasoning (serving snapshot without it)", id, rerr)
 	} else {
 		attachTurnReasoning(&snap, reasonings)
 	}
@@ -81,14 +81,14 @@ func (s *Server) handleMessages(w http.ResponseWriter, r *http.Request) {
 	// reason reasoning is — it is additive display data, and the degrade is a transcript
 	// without its attachment cards rather than a 500 for the whole thread.
 	if attached, aErr := s.conv.ListTurnAttachments(scopedCtx(ctx), id); aErr != nil {
-		slog.Warn("agui: list turn attachments (serving snapshot without them)", "thread", id, "err", aErr)
+		warnSnapshotRead("agui: list turn attachments (serving snapshot without them)", id, aErr)
 	} else {
 		attachTurnAttachments(&snap, attached)
 	}
 	// Migration 0126: each agent file back on the call that delivered it. Fail-soft too.
 	if s.assets != nil {
 		if files, fErr := s.assets.ListForThread(ctx, scopedIdentityID(ctx), id); fErr != nil {
-			slog.Warn("agui: list thread assets (serving snapshot without artifact cards)", "thread", id, "err", fErr)
+			warnSnapshotRead("agui: list thread assets (serving snapshot without artifact cards)", id, fErr)
 		} else {
 			attachToolArtifacts(&snap, files)
 		}
