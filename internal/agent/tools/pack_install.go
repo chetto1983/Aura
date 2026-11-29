@@ -20,8 +20,9 @@ type PluginBackend interface {
 	Install(ctx context.Context, actor string, req plugins.InstallRequest) (plugins.Report, error)
 	Upgrade(ctx context.Context, actor, name string) (plugins.UpgradeReport, error)
 	UpgradeAll(ctx context.Context, actor string) ([]plugins.UpgradeReport, error)
-	Remove(ctx context.Context, actor, name string, deleteData bool) (plugins.RemoveReport, error)
+	RemoveAt(ctx context.Context, actor, name, commit string, deleteData bool) (plugins.RemoveReport, error)
 	Get(name string) (plugins.Record, bool, error)
+	List() ([]plugins.Record, error)
 	MayAdminister(ctx context.Context, identityID string) (bool, error)
 }
 
@@ -60,11 +61,15 @@ func (t *PackTool) install(ctx context.Context, raw json.RawMessage, a packArgs)
 		if _, unapproved := errors.AsType[*OperatorRequiredError](err); !unapproved {
 			return ToolResult{}, err
 		}
-		if review, rec, installed, rerr := t.reviewRef(ctx, a.Ref); rerr == nil && installed {
-			return NewResult(ctx, fmt.Sprintf("Plugin %s is already installed at %s (%s). The repository's default branch has %s (%s). "+
-				"To move to it: plugin_pack action=upgrade name=%s.\n", rec.Name, rec.Version, rec.Commit, review.Version, review.Commit, rec.Name))
+		rec, installed, ierr := t.installedFrom(a.Ref)
+		if ierr != nil {
+			return ToolResult{}, ierr
 		}
-		return ToolResult{}, err
+		if !installed {
+			return ToolResult{}, err
+		}
+		return NewResult(ctx, fmt.Sprintf("Plugin %s is already installed at %s (%s). "+
+			"To move to the latest version on its repository's default branch: plugin_pack action=upgrade name=%s.\n", rec.Name, rec.Version, rec.Commit, rec.Name))
 	}
 	report, err := t.Backend.Install(ctx, actor, plugins.InstallRequest{Ref: a.Ref, Commit: a.Commit, Digest: a.Digest})
 	if err != nil && !report.Started() {
@@ -73,8 +78,8 @@ func (t *PackTool) install(ctx context.Context, raw json.RawMessage, a packArgs)
 	return NewResult(ctx, installReport(report, err))
 }
 
-// remove runs the accepted removal once, and only of the install its card named: a reinstall
-// at another commit since the review makes the accept run nothing.
+// remove runs the accepted removal once, and only of the install its card named: the backend
+// refuses it, inside its lock, once a reinstall at another commit has landed since the review.
 func (t *PackTool) remove(ctx context.Context, raw json.RawMessage, a packArgs) (ToolResult, error) {
 	actor, err := t.operator(ctx)
 	if err != nil {
@@ -91,11 +96,11 @@ func (t *PackTool) remove(ctx context.Context, raw json.RawMessage, a packArgs) 
 	if err := t.requireOperatorAccept(ctx, raw, "remove "+rec.Name); err != nil {
 		return ToolResult{}, err
 	}
-	if a.Commit != rec.Commit {
-		return ToolResult{}, notRunError(fmt.Sprintf("The removal of plugin %s was approved at commit %s, but it was reinstalled at %s since: "+
-			"it was not run. Call it again if it is still needed.", rec.Name, a.Commit, rec.Commit))
+	report, err := t.Backend.RemoveAt(ctx, actor, rec.Name, a.Commit, a.DeleteData)
+	if errors.Is(err, plugins.ErrReinstalled) {
+		return ToolResult{}, notRunError(fmt.Sprintf("The removal of plugin %s was approved at commit %s, but it was not run: %v. "+
+			"Call it again if it is still needed.", rec.Name, a.Commit, err))
 	}
-	report, err := t.Backend.Remove(ctx, actor, rec.Name, a.DeleteData)
 	if err != nil && !report.Started() {
 		return ToolResult{}, fmt.Errorf("plugin_pack remove %s: %w", rec.Name, err)
 	}

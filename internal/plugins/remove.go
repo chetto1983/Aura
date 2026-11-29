@@ -16,6 +16,21 @@ import (
 // A failure stops it with the record rewritten to what remains, so a second Remove finishes the
 // job. It runs detached from ctx, as an install does.
 func (b *Backend) Remove(ctx context.Context, actor, name string, deleteData bool) (RemoveReport, error) {
+	return b.remove(ctx, actor, name, "", deleteData)
+}
+
+// RemoveAt removes the plugin only while it is installed at commit: what an operator approved
+// on a card naming that install. The commit is compared inside the lock, so an install that
+// lands while the removal waits is never the one removed.
+func (b *Backend) RemoveAt(ctx context.Context, actor, name, commit string, deleteData bool) (RemoveReport, error) {
+	if err := packs.ValidCommit(commit); err != nil {
+		return RemoveReport{}, invalid(err)
+	}
+	return b.remove(ctx, actor, name, commit, deleteData)
+}
+
+// remove is Remove and RemoveAt; an empty commit removes whatever is installed.
+func (b *Backend) remove(ctx context.Context, actor, name, commit string, deleteData bool) (RemoveReport, error) {
 	if err := packs.ValidPluginName(name); err != nil {
 		return RemoveReport{}, invalid(err)
 	}
@@ -30,6 +45,9 @@ func (b *Backend) Remove(ctx context.Context, actor, name string, deleteData boo
 	}
 	if !ok {
 		return RemoveReport{}, fmt.Errorf("%w: %s", ErrNotInstalled, name)
+	}
+	if commit != "" && rec.Commit != commit {
+		return RemoveReport{}, fmt.Errorf("%w: %s is now at commit %s", ErrReinstalled, name, rec.Commit)
 	}
 	ref, err := packs.ParseRef(rec.Ref)
 	if err != nil {

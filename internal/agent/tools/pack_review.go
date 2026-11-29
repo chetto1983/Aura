@@ -10,6 +10,7 @@ import (
 
 	"github.com/chetto1983/aura/internal/approvaltext"
 	"github.com/chetto1983/aura/internal/identityctx"
+	"github.com/chetto1983/aura/internal/packs"
 	"github.com/chetto1983/aura/internal/plugins"
 )
 
@@ -42,9 +43,20 @@ func (t *PackTool) ReviewCall(ctx context.Context, raw json.RawMessage) (CallRev
 }
 
 func (t *PackTool) reviewInstall(ctx context.Context, a packArgs) (CallReview, error) {
-	review, _, installed, err := t.reviewRef(ctx, a.Ref)
-	if err != nil || installed {
+	if _, installed, err := t.installedFrom(a.Ref); err != nil || installed {
 		return CallReview{}, err
+	}
+	review, err := t.Backend.Review(ctx, a.Ref)
+	if err != nil {
+		return CallReview{}, err
+	}
+	// Another repository's plugin holds the name, so the backend would refuse the accept.
+	if rec, taken, err := t.Backend.Get(review.Name); err != nil || taken {
+		if err != nil {
+			return CallReview{}, fmt.Errorf("plugin_pack install %s: %w", review.Ref, err)
+		}
+		return CallReview{}, fmt.Errorf("plugin_pack install %s: a plugin named %s is already installed from %s, so it was not run. "+
+			"To replace it, remove that one first: plugin_pack action=remove name=%s", review.Ref, rec.Name, rec.Ref, rec.Name)
 	}
 	digest := approvalDigest("install", review.Ref, review.Commit, review.Digest)
 	question, err := review.Question(digest)
@@ -70,7 +82,7 @@ func (t *PackTool) reviewRemove(a packArgs) (CallReview, error) {
 	if err != nil {
 		return CallReview{}, fmt.Errorf("plugin_pack remove %s: %w", rec.Name, err)
 	}
-	return pluginCallReview(approvaltext.PluginRemoveKey, question, digest, "", map[string]any{
+	return pluginCallReview(approvaltext.PluginRemoveKey, question, digest, "at commit "+rec.Commit, map[string]any{
 		"action": a.Action, "name": rec.Name, "commit": rec.Commit, "delete_data": a.DeleteData,
 	})
 }
@@ -88,17 +100,23 @@ func pluginCallReview(key, question, digest, ranNote string, executeArgs map[str
 	return CallReview{Needed: true, Question: question, Presentation: card, ExecuteArgs: args, RanNote: ranNote}, nil
 }
 
-// reviewRef reviews the plugin ref names, and returns its record when it is installed already.
-func (t *PackTool) reviewRef(ctx context.Context, ref string) (plugins.Review, plugins.Record, bool, error) {
-	review, err := t.Backend.Review(ctx, ref)
+// installedFrom returns the plugin installed from ref, read from the records alone: a record
+// keeps the canonical ref its review wrote, so no fetch is needed to know it.
+func (t *PackTool) installedFrom(ref string) (plugins.Record, bool, error) {
+	parsed, err := packs.ParseRef(ref)
 	if err != nil {
-		return plugins.Review{}, plugins.Record{}, false, err
+		return plugins.Record{}, false, err
 	}
-	rec, installed, err := t.Backend.Get(review.Name)
+	records, err := t.Backend.List()
 	if err != nil {
-		return plugins.Review{}, plugins.Record{}, false, fmt.Errorf("plugin_pack install %s: %w", review.Ref, err)
+		return plugins.Record{}, false, fmt.Errorf("plugin_pack install %s: %w", ref, err)
 	}
-	return review, rec, installed, nil
+	for _, rec := range records {
+		if rec.Ref == parsed.String() {
+			return rec, true, nil
+		}
+	}
+	return plugins.Record{}, false, nil
 }
 
 // requireOperatorAccept lets an install or a removal run only on the accept of exactly this
