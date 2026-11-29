@@ -116,7 +116,7 @@ func (s *Server) declinedToolCalls(ctx context.Context, threadID string) map[too
 	}
 	declined, err := s.approvals.ListDeclinedToolApprovalCallsForIdentity(ctx, threadID, scopedIdentityID(ctx))
 	if err != nil {
-		slog.Warn("agui: list declined approvals (serving snapshot without them)", "thread", threadID, "err", err)
+		warnSnapshotRead("agui: list declined approvals (serving snapshot without them)", threadID, err)
 		return nil
 	}
 	keys := make([]toolapprovals.CallKey, len(declined))
@@ -135,10 +135,20 @@ func (s *Server) openToolCalls(ctx context.Context, threadID string) map[toolapp
 	}
 	open, err := s.toolApprovalCalls.OpenCalls(ctx, scopedIdentityID(ctx), threadID)
 	if err != nil {
-		slog.Warn("agui: list open parked calls (serving snapshot without them)", "thread", threadID, "err", err)
+		warnSnapshotRead("agui: list open parked calls (serving snapshot without them)", threadID, err)
 		return nil
 	}
 	return callSet(open)
+}
+
+// warnSnapshotRead logs a failed additive read of the snapshot. The cockpit replaces its snapshot
+// request when a turn ends, which cancels the reads of the one it drops: that is no fault of the
+// store, so it logs nothing.
+func warnSnapshotRead(msg, threadID string, err error) {
+	if errors.Is(err, context.Canceled) {
+		return
+	}
+	slog.Warn(msg, "thread", threadID, "err", err)
 }
 
 func callSet(keys []toolapprovals.CallKey) map[toolapprovals.CallKey]struct{} {
@@ -158,7 +168,7 @@ func (s *Server) pendingToolCalls(ctx context.Context, threadID string) map[stri
 	}
 	pendings, err := s.approvals.ListPendingAllForIdentity(ctx, scopedIdentityID(ctx), defaultApprovalsLimit)
 	if err != nil {
-		slog.Warn("agui: list pending pauses (serving snapshot without them)", "thread", threadID, "err", err)
+		warnSnapshotRead("agui: list pending pauses (serving snapshot without them)", threadID, err)
 		return nil
 	}
 	out := make(map[string]struct{})
