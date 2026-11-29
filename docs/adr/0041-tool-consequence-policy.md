@@ -31,3 +31,17 @@ Unknown consequence or missing ownership fails closed.
   confirmed or withheld.
 - Scheduled/headless work cannot manufacture a human confirmation.
 - Gateway, policy, idempotency, and sandbox regression tests are release evidence.
+
+## Amendment 2026-11-29: runs without a person
+
+Measured on the lab VM: a scheduled job was denied a tool its owner had approved "always" two
+minutes earlier (`prd.md` §5, same date). Under `single_user_hardened`:
+
+- An `always` grant is a confirmation the person already gave, so it holds with or without a
+  responder. A session grant and an accept of a parked call still need one.
+- A tool that is destructive only because it is neither idempotent nor closed-world, while its
+  server declares `destructiveHint: false`, runs where nobody can be asked. With a person in the
+  chat it still asks.
+
+"Scheduled/headless work cannot manufacture a human confirmation" stands. Design:
+`docs/superpowers/specs/2026-11-29-approvals-without-a-person-design.md`.
