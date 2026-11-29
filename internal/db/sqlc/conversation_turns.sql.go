@@ -11,6 +11,31 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const compactionMadeAtSeq = `-- name: CompactionMadeAtSeq :one
+SELECT COALESCE(MAX(t.seq), 0)::int AS seq
+FROM aura.conversation_compactions c
+JOIN aura.conversation_turns t
+  ON t.conversation_id = c.conversation_id AND t.created_at <= c.updated_at
+WHERE c.conversation_id = $1 AND c.branch_id = $2
+`
+
+type CompactionMadeAtSeqParams struct {
+	ConversationID pgtype.UUID `json:"conversation_id"`
+	BranchID       pgtype.UUID `json:"branch_id"`
+}
+
+// The last turn of the conversation that existed when the branch's summary was written: where
+// the compaction happened in time, and where the cockpit draws its marker. updated_at, not
+// created_at: the upsert below keeps the row's first created_at when the watermark advances.
+// Seqs are allocated in write order (NextConversationTurnSeq), so the largest seq at or before
+// that instant is the last turn of any branch then. 0 when the branch has no summary.
+func (q *Queries) CompactionMadeAtSeq(ctx context.Context, arg CompactionMadeAtSeqParams) (int32, error) {
+	row := q.db.QueryRow(ctx, compactionMadeAtSeq, arg.ConversationID, arg.BranchID)
+	var seq int32
+	err := row.Scan(&seq)
+	return seq, err
+}
+
 const countTurns = `-- name: CountTurns :one
 SELECT count(*) AS turn_count
 FROM aura.conversation_turns

@@ -82,7 +82,7 @@ func TestCompactConversation_ReturnsWhatTheCompactionDid(t *testing.T) {
 	run := &compactingRunner{
 		scriptedRunner: &scriptedRunner{},
 		result: conversations.CompactionResult{
-			Summary: "the thread so far", CoversThroughSeq: 12, SourceTurns: 9,
+			Summary: "the thread so far", CoversThroughSeq: 12, SourceTurns: 9, MadeAtSeq: 14,
 			TokensBefore: 41000, TokensAfter: 2600,
 		},
 	}
@@ -100,7 +100,7 @@ func TestCompactConversation_ReturnsWhatTheCompactionDid(t *testing.T) {
 		t.Fatalf("compactor calls = %d for %q, want exactly one for the thread", run.calls, run.gotID)
 	}
 	want := compactionDTO{
-		CoversThroughSeq: 12, SourceTurns: 9, Summary: "the thread so far",
+		CoversThroughSeq: 12, SourceTurns: 9, MadeAtSeq: 14, Summary: "the thread so far",
 		TokensBefore: 41000, TokensAfter: 2600,
 	}
 	if dto != want {
@@ -219,7 +219,7 @@ func TestGetCompaction_ProjectsTheStoredSummary(t *testing.T) {
 		fakeConvStore: knownConv(),
 		present:       true,
 		stored: conversations.Compaction{
-			Summary: "condensed", CoversThroughSeq: 7, SourceTurns: 5,
+			Summary: "condensed", CoversThroughSeq: 7, SourceTurns: 5, MadeAtSeq: 9,
 		},
 	}
 	srv := newTestServer(t, &scriptedRunner{}, conv)
@@ -232,7 +232,7 @@ func TestGetCompaction_ProjectsTheStoredSummary(t *testing.T) {
 	if err := json.Unmarshal([]byte(body), &dto); err != nil {
 		t.Fatalf("decode: %v (%s)", err, body)
 	}
-	want := compactionDTO{CoversThroughSeq: 7, SourceTurns: 5, Summary: "condensed"}
+	want := compactionDTO{CoversThroughSeq: 7, SourceTurns: 5, MadeAtSeq: 9, Summary: "condensed"}
 	if dto != want {
 		t.Fatalf("dto = %+v, want %+v", dto, want)
 	}

@@ -271,6 +271,18 @@ SELECT conversation_id, branch_id, covers_through_seq, summary, model, source_tu
 FROM aura.conversation_compactions
 WHERE conversation_id = $1 AND branch_id = $2;
 
+-- name: CompactionMadeAtSeq :one
+-- The last turn of the conversation that existed when the branch's summary was written: where
+-- the compaction happened in time, and where the cockpit draws its marker. updated_at, not
+-- created_at: the upsert below keeps the row's first created_at when the watermark advances.
+-- Seqs are allocated in write order (NextConversationTurnSeq), so the largest seq at or before
+-- that instant is the last turn of any branch then. 0 when the branch has no summary.
+SELECT COALESCE(MAX(t.seq), 0)::int AS seq
+FROM aura.conversation_compactions c
+JOIN aura.conversation_turns t
+  ON t.conversation_id = c.conversation_id AND t.created_at <= c.updated_at
+WHERE c.conversation_id = $1 AND c.branch_id = $2;
+
 -- name: UpsertConversationCompaction :one
 -- Writes the branch's summary, advancing the watermark.
 --

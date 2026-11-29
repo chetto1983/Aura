@@ -35,10 +35,12 @@ type compactionReader interface {
 	LoadPathCompaction(ctx context.Context, conversationID string, leafSeq int) (conversations.Compaction, bool, error)
 }
 
-// compactionDTO is what the cockpit draws the in-chat marker from. covers_through_seq is the
-// position: it is a conversation_turns.seq, the same number the message snapshot carries as
-// backendSeq, so the client places the marker without a second lookup. ZERO means this
-// conversation has never been compacted — the absence is a value, not a 404, because "no
+// compactionDTO is what the cockpit draws the in-chat marker from. made_at_seq is the
+// position: the last turn that existed when the summary was written, a conversation_turns.seq
+// like the backendSeq the message snapshot carries, so the client places the marker where the
+// compaction happened without a second lookup. covers_through_seq is how far back the summary
+// speaks for, which the marker states rather than sits at. ZERO means this conversation has
+// never been compacted — the absence is a value, not a 404, because "no
 // marker" is the normal state of most threads and an error code would make the client treat
 // it as a failure.
 //
@@ -47,6 +49,7 @@ type compactionReader interface {
 type compactionDTO struct {
 	CoversThroughSeq int    `json:"covers_through_seq"`
 	SourceTurns      int    `json:"source_turns"`
+	MadeAtSeq        int    `json:"made_at_seq"`
 	Summary          string `json:"summary"`
 	TokensBefore     int    `json:"tokens_before,omitempty"`
 	TokensAfter      int    `json:"tokens_after,omitempty"`
@@ -149,6 +152,7 @@ func (s *Server) handleCompactConversation(w http.ResponseWriter, r *http.Reques
 	writeJSON(w, compactionDTO{
 		CoversThroughSeq: result.CoversThroughSeq,
 		SourceTurns:      result.SourceTurns,
+		MadeAtSeq:        result.MadeAtSeq,
 		Summary:          result.Summary,
 		TokensBefore:     result.TokensBefore,
 		TokensAfter:      result.TokensAfter,
@@ -186,6 +190,7 @@ func (s *Server) handleGetCompaction(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, compactionDTO{
 		CoversThroughSeq: stored.CoversThroughSeq,
 		SourceTurns:      stored.SourceTurns,
+		MadeAtSeq:        stored.MadeAtSeq,
 		Summary:          stored.Summary,
 	})
 }

@@ -12,6 +12,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
+
+	"github.com/chetto1983/aura/internal/redact"
 )
 
 var (
@@ -57,8 +60,10 @@ type CompactionResult struct {
 	Summary          string
 	CoversThroughSeq int
 	SourceTurns      int
-	TokensBefore     int
-	TokensAfter      int
+	// MadeAtSeq is where the compaction happened in time, as Compaction.MadeAtSeq.
+	MadeAtSeq    int
+	TokensBefore int
+	TokensAfter  int
 }
 
 // Compact condenses everything before the active round into this branch's durable summary
@@ -126,6 +131,14 @@ func (s *Store) Compact(ctx context.Context, conversationID string, leafSeq int,
 			return CompactionResult{}, ErrCompactionNotWorthwhile
 		}
 		storeCompaction(ctx, cache, conversationID, cfg.branchID, summary)
+	}
+	// Read back rather than taken from now: a reused summary was made when it was first
+	// written, and the marker must sit where the next reload of the thread will draw it.
+	// Best-effort like the save: the compaction is done, and failing the command over its
+	// marker would tell the operator nothing changed. Without a position no marker is drawn.
+	if result.MadeAtSeq, err = s.compactionMadeAtSeq(ctx, conversationID, cfg.branchID); err != nil {
+		slog.Warn("compaction position unreadable; the marker is not drawn until a reload",
+			"conversation_id", redact.Line(conversationID), "err", redact.Line(err.Error()))
 	}
 	return result, nil
 }
