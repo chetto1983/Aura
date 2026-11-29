@@ -82,6 +82,13 @@ func (r Ref) String() string {
 	return r.Source + "/" + r.Directory
 }
 
+// Same reports whether two refs name the same place. A source resolves on GitHub only
+// (gitHubHTTPS), which matches an owner and a repository whatever their case; a directory is a
+// path in git's tree, which is case-sensitive.
+func (r Ref) Same(o Ref) bool {
+	return strings.EqualFold(r.Source, o.Source) && r.Directory == o.Directory
+}
+
 // SourceMarker is what a plugin install writes into the Source field of every connector it
 // saves. The field is already persisted beside each managed server, so a removal finds a
 // plugin's connectors by filter, without a table of its own.

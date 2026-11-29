@@ -365,6 +365,31 @@ func TestRefStringRoundTrips(t *testing.T) {
 	}
 }
 
+// GitHub resolves an owner and a repository whatever their case; a path inside the repository
+// is git's, which is case-sensitive.
+func TestRefSameFoldsOnlyTheRepository(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		a, b string
+		same bool
+	}{
+		{"owner/repo/sales", "Owner/REPO/sales", true},
+		{"owner/repo", " owner/repo/ ", true},
+		{"owner/repo/sales", "owner/repo/Sales", false},
+		{"owner/repo/sales", "owner/repo", false},
+		{"owner/repo/sales", "owner/other/sales", false},
+	} {
+		a, errA := ParseRef(tc.a)
+		b, errB := ParseRef(tc.b)
+		if errA != nil || errB != nil {
+			t.Fatalf("ParseRef: %v %v", errA, errB)
+		}
+		if got := a.Same(b); got != tc.same || b.Same(a) != tc.same {
+			t.Errorf("%q Same %q = %v, want %v", tc.a, tc.b, got, tc.same)
+		}
+	}
+}
+
 // A plugin's connectors carry its reference behind the reserved prefix, which is how a
 // removal finds them.
 func TestSourceMarkerNamesThePlugin(t *testing.T) {

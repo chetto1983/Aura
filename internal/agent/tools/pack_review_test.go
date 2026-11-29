@@ -261,3 +261,24 @@ func TestPluginReviewRefusesANameAnotherPluginHolds(t *testing.T) {
 		t.Fatalf("err = %v, want a refusal naming the plugin that holds the name", err)
 	}
 }
+
+// When the repository's plugin turns out to hold an installed plugin's name, the review tells
+// the two cases apart: the same plugin named without its path gets the upgrade hint, and another
+// plugin of the same repository is refused as exactly that.
+func TestPluginReviewOfTheSameRepositoryTellsTheTwoCasesApart(t *testing.T) {
+	t.Parallel()
+	ctx := identityctx.WithIdentityID(ctxWith(t, pluginSession, pluginCallID), pluginAdmin)
+	for ref, want := range map[string][]string{
+		"Chetto1983/broker-analysis-mcp":       {"Plugin broker-analysis is already installed at 0.1.1 (" + pluginCommit + ")", "plugin_pack action=upgrade name=broker-analysis"},
+		"chetto1983/broker-analysis-mcp/other": {"another plugin of the same repository", pluginRef, "plugin_pack action=remove name=broker-analysis"},
+	} {
+		b := newFakePluginBackend()
+		b.records["broker-analysis"] = plugins.Record{Name: "broker-analysis", Version: "0.1.1", Ref: pluginRef, Commit: pluginCommit}
+		_, err := pluginTool(b).ReviewCall(ctx, json.RawMessage(`{"action":"install","ref":"`+ref+`"}`))
+		for _, w := range want {
+			if err == nil || !strings.Contains(err.Error(), w) {
+				t.Errorf("%s: err = %v, want it to say %q", ref, err, w)
+			}
+		}
+	}
+}
