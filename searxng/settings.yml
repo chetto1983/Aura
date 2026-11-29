@@ -27,6 +27,20 @@ use_default_settings:
       - duckduckgo news
       - duckduckgo weather
 
+# Since 2026.11 the image ships every general web engine disabled except DuckDuckGo, so the
+# removal above left general searches with wikipedia, wikidata and google cse alone: three of
+# four lab VM queries came back empty (2026-11-29). Probed one by one from the lab VM, bing,
+# brave and yahoo answered every query (google timed out, qwant was refused); with them on, eight
+# workstation queries in a row returned 26-54 results each. Brave rate-limits a burst after about
+# four queries, and bing and yahoo carried those.
+engines:
+  - name: bing
+    disabled: false
+  - name: brave
+    disabled: false
+  - name: yahoo
+    disabled: false
+
 general:
   instance_name: "Aura SearXNG"
   # Internal-only instance: no public donation surface. Since 2026.11 the wikipedia, wikidata
