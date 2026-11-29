@@ -165,8 +165,8 @@ func TestPrepareParkedTurnRunsOnlyAReadyTail(t *testing.T) {
 func TestPrepareParkedTurnReportsItsReadAndHoldFailures(t *testing.T) {
 	h := newOpenHarness(t)
 	h.record("rec-1", "G", toolapprovals.StatusAccepted, time.Now())
-	// With nothing to settle, settleParkedTurn reads the path twice; the plan's own read is the third.
-	h.r.paths = &failingAfter{paths: h.paths, ok: 2}
+	// With nothing to settle, settleParkedTurn reads the path once; the plan's own read is the second.
+	h.r.paths = &failingAfter{paths: h.paths, ok: 1}
 	if _, _, err := h.r.prepareParkedTurn(ownedCtx(), h.convID, turnInput{}); !errors.Is(err, errRead) {
 		t.Fatalf("path read fails: err = %v, want it", err)
 	}
