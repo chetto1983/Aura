@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { defineConfig, type Plugin, type ResolvedConfig } from 'vite';
+import { fileURLToPath } from 'node:url';
+import { defineConfig, normalizePath, type Plugin, type ResolvedConfig } from 'vite';
 import react, { reactCompilerPreset } from '@vitejs/plugin-react';
 import babel from '@rolldown/plugin-babel';
 import tailwindcss from '@tailwindcss/vite';
@@ -159,6 +160,13 @@ function auraCssCompatLintPlugin(): Plugin {
   };
 }
 
+// Vite realpaths its root (resolveConfig: safeRealpathSync, fs.realpathSync.native), which
+// on Windows restores the drive letter's true case, while import.meta.url keeps the cwd's.
+// An alias left on d:/ beside a root on D:/ gives every module behind `@/` a second id, and
+// rolldown then bundles a second React (24602e376 crashed on useMemoCache). Realpathing
+// the alias the same way keeps one id per file whatever case the shell's cwd has.
+const srcDir = normalizePath(realpathSync.native(fileURLToPath(new URL('./src', import.meta.url))));
+
 // Plugin order is load-bearing: the React Compiler babel pass MUST precede
 // react(), else only Oxc's JSX transform runs and the Compiler silently no-ops
 // (RESEARCH Correction #2 / Pitfall 1). @rolldown/plugin-babel exports the plugin
@@ -166,7 +174,7 @@ function auraCssCompatLintPlugin(): Plugin {
 // predates the shipped 0.2.3 API).
 export default defineConfig({
   resolve: {
-    alias: { '@': new URL('./src', import.meta.url).pathname },
+    alias: { '@': srcDir },
   },
   plugins: [
     babel({ include: /\.[jt]sx?$/, presets: [reactCompilerPreset()] }),
