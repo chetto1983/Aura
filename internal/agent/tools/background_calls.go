@@ -29,7 +29,7 @@ type BackgroundCallCompletion struct {
 	Tool      string
 	Status    string
 	Duration  time.Duration
-	// Unread reports whether the result still waits for tool_poll: a read one needs no wake.
+	// Unread reports that tool_poll never handed the result over: a read one needs no wake.
 	Unread func() bool
 }
 
@@ -106,6 +106,9 @@ type backgroundCall struct {
 	status    string
 	result    ToolResult
 	err       error
+	// read is set by the poll that handed the result over. An expired or terminated call
+	// leaves the registry without it.
+	read bool
 }
 
 // callOutcome is what a call's goroutine hands back. panicked carries a recovered panic,
@@ -307,16 +310,14 @@ func (b *BackgroundCalls) settle(task *backgroundCall, done <-chan callOutcome) 
 	notifyBackgroundCall(hook, BackgroundCallCompletion{
 		TaskID: task.id, OwnerID: task.ownerID, SessionID: task.sessionID,
 		Tool: task.tool, Status: status, Duration: time.Since(task.startedAt),
-		Unread: func() bool { return b.waiting(task.id) },
+		Unread: func() bool { return b.unread(task) },
 	})
 }
 
-// waiting reports whether the settled call id is still there to be read.
-func (b *BackgroundCalls) waiting(id string) bool {
+func (b *BackgroundCalls) unread(task *backgroundCall) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	_, ok := b.calls[id]
-	return ok
+	return !task.read
 }
 
 func notifyBackgroundResult(hook BackgroundCallResultHook, ctx context.Context, out callOutcome) {
@@ -406,6 +407,7 @@ func (b *BackgroundCalls) poll(ctx context.Context, id string, cancel bool) (bac
 		return state, true
 	}
 	delete(b.calls, id)
+	task.read = true
 	b.mu.Unlock()
 	task.call.handOverCleanup(ctx)
 	state.result, state.err = task.result, task.err

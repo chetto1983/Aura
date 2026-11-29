@@ -352,3 +352,25 @@ func TestBackgroundCallsCompletionKnowsItsResultWasRead(t *testing.T) {
 		t.Fatal("a read result still reports as unread")
 	}
 }
+
+// A result that expired before anyone read it is still unread: its wake is the only sign left
+// that the job ended.
+func TestBackgroundCallsAnExpiredResultIsStillUnread(t *testing.T) {
+	calls := NewBackgroundCalls()
+	defer stopCalls(t, calls)
+	calls.resultTTL = 20 * time.Millisecond
+	got := recordCompletions(calls)
+	turn, _ := backgroundTurn(t, "id-1", "sess-1")
+	tool := newGateTool("eleven__compose_music")
+
+	notice := promote(t, calls, turn, tool)
+	close(tool.release)
+	c := awaitCompletion(t, got)
+	eventually(t, "the unread result expires", tool.cleaned.Load)
+	if _, err := pollTask(turn, calls, notice.TaskID, false); err == nil {
+		t.Fatal("an expired result is still readable")
+	}
+	if !c.Unread() {
+		t.Fatal("an expired result nobody read reports as read, so its wake is dropped")
+	}
+}

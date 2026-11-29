@@ -158,3 +158,28 @@ func TestBackgroundJobOwnerDeny(t *testing.T) {
 		}
 	})
 }
+
+// Only the owning conversation's poll reads a finished shell: an administrator's look from
+// elsewhere leaves the wake its owner still needs.
+func TestShellPollByAnAdminLeavesTheOwnersOutputUnread(t *testing.T) {
+	const jobID = "job-finished"
+	sh := &bgShell{ownerID: "owner-id", sessionID: "sess-A", done: true, cancel: func() {}, bufCap: 1024}
+	bg := &BackgroundShells{shells: map[string]*bgShell{jobID: sh}}
+	args := mustJSON(t, map[string]string{"shell_id": jobID})
+	admin := &ShellPoll{Shells: bg, Caps: &stubCapabilityChecker{allow: true}}
+
+	for _, caller := range []struct{ session, identity string }{{"sess-admin", "admin-id"}, {"sess-other", "owner-id"}} {
+		if _, err := admin.Execute(ctxWithIdentity(t, caller.session, "call-a", caller.identity), args); err != nil {
+			t.Fatal(err)
+		}
+		if !sh.unread() {
+			t.Fatalf("a poll by %+v marked the owner's output read", caller)
+		}
+	}
+	if _, err := admin.Execute(ctxWithIdentity(t, "sess-A", "call-o", "owner-id"), args); err != nil {
+		t.Fatal(err)
+	}
+	if sh.unread() {
+		t.Fatal("the owner's poll left its own output unread")
+	}
+}

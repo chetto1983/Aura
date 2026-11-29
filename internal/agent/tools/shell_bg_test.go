@@ -182,7 +182,7 @@ func TestBackgroundShellReaperPanicRecoverMarksFailedDone(t *testing.T) {
 	if !cancelled {
 		t.Fatal("reaper must always cancel after wait exits or panics")
 	}
-	chunk, status := sh.snapshot(nil)
+	chunk, status := sh.snapshot(nil, true)
 	if status != "exited:1" {
 		t.Fatalf("status = %q, want exited:1", status)
 	}
@@ -203,7 +203,7 @@ func TestBackgroundShellBufferCapsAndDropsConsumed(t *testing.T) {
 	if n, err := sh.Write([]byte("123456")); err != nil || n != 6 {
 		t.Fatalf("write = (%d, %v), want (6,nil)", n, err)
 	}
-	chunk, status := sh.snapshot(nil)
+	chunk, status := sh.snapshot(nil, true)
 	if chunk != "123456" || status != "running" {
 		t.Fatalf("snapshot = (%q,%q), want (123456,running)", chunk, status)
 	}
@@ -214,7 +214,7 @@ func TestBackgroundShellBufferCapsAndDropsConsumed(t *testing.T) {
 	if n, err := sh.Write([]byte("abcdefghijk")); err != nil || n != 11 {
 		t.Fatalf("write long = (%d, %v), want (11,nil)", n, err)
 	}
-	chunk, _ = sh.snapshot(nil)
+	chunk, _ = sh.snapshot(nil, true)
 	if !strings.Contains(chunk, "background output truncated") || !strings.Contains(chunk, "defghijk") || strings.Contains(chunk, "abc") {
 		t.Fatalf("capped background output should report the retained tail only, got %q", chunk)
 	}

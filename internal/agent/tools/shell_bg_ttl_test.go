@@ -28,13 +28,13 @@ func TestBackgroundJobTTLExpiry(t *testing.T) {
 		t.Fatal("TTL expiry must cancel the process ctx (terminate the process group)")
 	}
 	sh, _ := bg.get("job-ttl")
-	if _, status := sh.snapshot(nil); status != "expired" {
+	if _, status := sh.snapshot(nil, true); status != "expired" {
 		t.Fatalf("status = %q, want expired", status)
 	}
 	// finish() (real process exit after our cancel) must PRESERVE the expired status,
 	// never overwrite it with an exit code.
 	sh.finish(nil)
-	if _, status := sh.snapshot(nil); status != "expired" {
+	if _, status := sh.snapshot(nil, true); status != "expired" {
 		t.Fatalf("post-finish status = %q, want expired preserved", status)
 	}
 	// Idempotent: a job already expired is not re-reaped.

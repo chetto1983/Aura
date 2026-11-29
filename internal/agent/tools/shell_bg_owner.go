@@ -69,22 +69,26 @@ func (s *bgShell) authorize(callerIdentity, callerSession string, hasAdmin bool)
 	return callerIdentity == s.ownerID && callerSession == s.sessionID
 }
 
+// ownedBy reports whether the ctx caller is the (identity, session) that started the job.
+func (s *bgShell) ownedBy(ctx context.Context) bool {
+	return ownerFromContext(ctx) == s.ownerID && SessionIDFromContext(ctx) == s.sessionID
+}
+
 // authorizeCaller resolves the ctx caller's (identity, session) and consults the admin
 // capability ONLY when the caller does not own the job (avoids an unnecessary store hit
 // on the common owner path). caps == nil ⇒ owner-only (fail-closed).
 func authorizeCaller(ctx context.Context, caps capabilityChecker, sh *bgShell) bool {
-	callerIdentity := ownerFromContext(ctx)
-	callerSession := SessionIDFromContext(ctx)
-	if callerIdentity == sh.ownerID && callerSession == sh.sessionID {
+	if sh.ownedBy(ctx) {
 		return true
 	}
+	callerIdentity := ownerFromContext(ctx)
 	hasAdmin := false
 	if caps != nil {
 		if ok, err := caps.HasCapability(ctx, callerIdentity, adminShellCapability); err == nil {
 			hasAdmin = ok
 		}
 	}
-	return sh.authorize(callerIdentity, callerSession, hasAdmin)
+	return sh.authorize(callerIdentity, SessionIDFromContext(ctx), hasAdmin)
 }
 
 // TerminateSession kills every RUNNING background shell owned by (ownerID, sessionID) and
@@ -208,7 +212,7 @@ func (p *ShellPoll) Execute(ctx context.Context, raw json.RawMessage) (ToolResul
 		}
 		filter = re
 	}
-	chunk, status := sh.snapshot(filter)
+	chunk, status := sh.snapshot(filter, sh.ownedBy(ctx))
 	ageMS := sh.age(time.Now()).Milliseconds() // MUSR-04 age metric (now - startedAt)
 	// AG-015: reclaim OTHER finished shells on this poll (not the one being polled —
 	// the model may re-poll it for a final read), so a long-lived daemon does not
