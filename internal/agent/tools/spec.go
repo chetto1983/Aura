@@ -62,6 +62,10 @@ type Spec struct {
 	// It is runtime-only. The gateway saturates it upward to Mutating so a
 	// contradictory descriptor cannot bypass the approval path.
 	Destructive bool
+	// Precautionary marks a Destructive tool whose server says it destroys nothing: the MCP
+	// bridge raised it only because it is neither idempotent nor closed-world. The gateway
+	// runs it where nobody can be asked. Runtime-only.
+	Precautionary bool `json:"-"`
 	// Foreground marks a tool whose call must finish inside the turn that made it: the
 	// agent loop never moves it to the background (BackgroundCalls). A tool with its own
 	// way to outlive a turn sets it -- shell_exec promotes itself at its own cap,

@@ -64,9 +64,9 @@ type need struct {
 
 // needFor reads policy, grants and the accept in Decide's order, and writes nothing.
 //
-// The hard deny comes first among the gated steps (WR-01): under server_production, or with
-// no responder, a gated call is refused before any authorization or grant is read, so neither
-// an accept nor an "always" grant lets a headless or production run through.
+// The hard deny comes first among the gated steps (WR-01): under server_production a gated
+// call is refused before any authorization or grant is read. A run with no responder reads
+// only the "always" grant (ADR 0041, amendment 2026-11-29).
 //
 // An ungated write still reads the accept, only to name the operator on its reservation: a
 // tool-sourced approval is for a call the tier does not gate. The accept never turns a refusal
@@ -101,31 +101,38 @@ func (g *Gateway) needFor(ctx context.Context, spec tools.Spec, rawArgs json.Raw
 
 // gatedNeed is step 7 of Decide's order for a call the tier or an ask policy gates.
 func (g *Gateway) gatedNeed(ctx context.Context, rawArgs json.RawMessage, key ReservationKey, n *need) {
-	if g.profile == config.ProfileServerProduction || !responderPresent(ctx) {
+	if g.profile == config.ProfileServerProduction {
 		n.kind = needNoApprover
 		return
 	}
-	if call, ok := approvedCall(ctx, n.spec, rawArgs, key); ok {
-		n.kind, n.operatorID, n.scope = needAllowed, call.OperatorID, ApprovalScope(call.Scope)
-		return
+	// An accept and a session grant are read only under a responder: a job's ledger key is its
+	// origin conversation, so a "this conversation" answer would reach every later job.
+	if responderPresent(ctx) {
+		if call, ok := approvedCall(ctx, n.spec, rawArgs, key); ok {
+			n.kind, n.operatorID, n.scope = needAllowed, call.OperatorID, ApprovalScope(call.Scope)
+			return
+		}
+		if r, ok := g.approvals.SessionGrant(key.ConversationID, n.subject); ok && r.Approved {
+			n.kind, n.operatorID, n.scope = needAllowed, r.OperatorID, ScopeSession
+			return
+		}
 	}
 	// Standing grants are keyed on the subject, never on the arguments, and reading one does
-	// not spend it. An "always" grant does not answer an ask: the operator who set the policy
-	// asked to be asked.
-	if r, ok := g.approvals.SessionGrant(key.ConversationID, n.subject); ok && r.Approved {
-		n.kind, n.operatorID, n.scope = needAllowed, r.OperatorID, ScopeSession
-		return
-	}
+	// not spend it. "Always" is the person's answer for every run, with or without them; it
+	// does not answer an ask, because who set that policy asked to be asked.
 	if identityID := identityctx.IdentityID(ctx); n.policy != PolicyAsk && g.alwaysGranted(ctx, identityID, n.subject) {
 		n.kind, n.operatorID, n.scope = needAllowed, identityID, ScopeAlways
 		return
 	}
 	// A synchronous swarm worker inherits the turn's responder and has nobody on it.
-	if !personPresent(ctx) {
+	switch {
+	case personPresent(ctx):
+		n.kind = needApproval
+	case n.spec.Precautionary && n.policy != PolicyAsk:
+		n.kind = needNone
+	default:
 		n.kind = needNoApprover
-		return
 	}
-	n.kind = needApproval
 }
 
 // approvedCall is the operator's accept of exactly this call: the reservation key's

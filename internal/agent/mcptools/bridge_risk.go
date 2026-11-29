@@ -320,6 +320,17 @@ func annotationOpenWorld(a *sdkmcp.ToolAnnotations) bool {
 	return *a.OpenWorldHint
 }
 
+// precautionaryRisk reports a tool classifyToolRisk calls Destructive only through
+// unsafeToRepeatBeyondAura while its server declares destructiveHint:false. A trusted recipe
+// is tiered by its table, and a tool that declares nothing is not covered.
+func precautionaryRisk(policy bridgePolicy, t *sdkmcp.Tool) bool {
+	a := t.Annotations
+	if policy.recipeSource != "" || a == nil || a.DestructiveHint == nil || *a.DestructiveHint {
+		return false
+	}
+	return unsafeToRepeatBeyondAura(a)
+}
+
 // This predicate names the condition the new escalation turns on: a tool that
 // writes (not read-only), whose repetition is not declared harmless (not
 // idempotent), and whose effect lands outside anything Aura can undo (open world).
