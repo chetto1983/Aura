@@ -43,6 +43,10 @@ func TestASweepInAnotherProcessLeavesTheCallOneAnswer(t *testing.T) {
 	if len(reqs) != 1 || c.ran.Load() != 1 || c.status(tokens["G"]) != string(toolapprovals.StatusUnknown) {
 		t.Fatalf("model calls = %d, ran = %d, record = %s; want 1, 1, unknown", len(reqs), c.ran.Load(), c.status(tokens["G"]))
 	}
+	// The REPL's own turn still reads what the call did.
+	if got := lastToolMessage(reqs[0], "G"); !strings.Contains(got, "ran skill_manage") {
+		t.Fatalf("G's message in the turn's request = %q, want the real result", got)
+	}
 }
 
 // An executed call's result can exceed the turn cap. It spills with its record's move, and a move
