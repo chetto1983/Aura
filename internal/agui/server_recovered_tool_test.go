@@ -248,7 +248,7 @@ func TestSnapshotReadsTheLedgerForAnUppercaseThreadID(t *testing.T) {
 // before.
 func TestSnapshotReplaysTheOperatorsRejectionAsRefused(t *testing.T) {
 	const convID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
-	approvals := &fakeApprovalStore{declined: []askuser.ClosedCall{{PauseToken: "p", ToolCallID: "withheld", AssistantSeq: 2, Status: toolapprovals.StatusDeclined}}}
+	approvals := &fakeApprovalStore{declined: []askuser.ClosedCall{{PauseToken: "p", ToolCallID: "withheld", AssistantSeq: 2, Status: string(toolapprovals.StatusDeclined)}}}
 	server := NewServer(nil, &fakeConvStore{
 		known:   map[string]bool{convID: true},
 		history: map[string][]llm.Message{convID: outcomeTurn("withheld", "other")},
@@ -288,7 +288,7 @@ func TestSnapshotReplaysAClosedParkedCallWithItsState(t *testing.T) {
 		{status: toolapprovals.StatusNotRun, end: "error", meta: map[string]any{"gateway_verdict": "deny"}, failed: true, refused: true},
 	} {
 		t.Run(string(tc.status)+tc.end, func(t *testing.T) {
-			approvals := &fakeApprovalStore{declined: []askuser.ClosedCall{{PauseToken: "p", ToolCallID: "parked", AssistantSeq: 2, Status: tc.status}}}
+			approvals := &fakeApprovalStore{declined: []askuser.ClosedCall{{PauseToken: "p", ToolCallID: "parked", AssistantSeq: 2, Status: string(tc.status)}}}
 			server := NewServer(nil, &fakeConvStore{
 				known:   map[string]bool{convID: true},
 				history: map[string][]llm.Message{convID: outcomeTurn("parked", "other")},
