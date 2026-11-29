@@ -23,6 +23,10 @@ type Compaction struct {
 	Model            string
 	CoversThroughSeq int
 	SourceTurns      int
+	// MadeAtSeq is the last turn of the conversation that existed when this summary was
+	// written: where the compaction happened in time, which is where the cockpit draws its
+	// marker. LoadPathCompaction fills it; SaveCompaction ignores it.
+	MadeAtSeq int
 }
 
 // LoadCompaction returns the branch's stored summary. The bool is false when the branch
@@ -117,7 +121,32 @@ func (s *Store) LoadPathCompaction(ctx context.Context, conversationID string, l
 	if err != nil || !ok || c.CoversThroughSeq > leafSeq {
 		return Compaction{}, false, err
 	}
+	c.MadeAtSeq, err = s.compactionMadeAtSeq(ctx, conversationID, branchID)
+	if err != nil {
+		return Compaction{}, false, err
+	}
 	return c, true, nil
+}
+
+// compactionMadeAtSeq reads Compaction.MadeAtSeq for the branch's stored summary, 0 when it
+// has none.
+func (s *Store) compactionMadeAtSeq(ctx context.Context, conversationID, branchID string) (int, error) {
+	conversation, branch, err := compactionKey(conversationID, branchID)
+	if err != nil {
+		return 0, fmt.Errorf("compaction position: %w", err)
+	}
+	var seq int32
+	err = s.scoped(ctx, func(q *sqlc.Queries) error {
+		var qErr error
+		seq, qErr = q.CompactionMadeAtSeq(ctx, sqlc.CompactionMadeAtSeqParams{
+			ConversationID: conversation, BranchID: branch,
+		})
+		return qErr
+	})
+	if err != nil {
+		return 0, fmt.Errorf("compaction position %s: %w", conversationID, err)
+	}
+	return int(seq), nil
 }
 
 // branchOfTurn names the branch a path belongs to: its leaf's own branch id, "" for the

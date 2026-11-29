@@ -325,3 +325,37 @@ func truncate(s string) string {
 	}
 	return s[:300] + "…"
 }
+
+// The marker is drawn where the compaction happened in time: after the last turn that existed
+// when the summary was written, not after the last turn it covers. Measured on the lab VM
+// 2026-11-29: a `/compact` covering through 72 on an 83-turn thread drew its marker after 72,
+// mid-history, while the operator was looking at 83. Later turns do not move it; a re-run that
+// reuses the summary does not either, because nothing new was written.
+func TestCompact_MarksTheLastTurnThatExistedWhenTheSummaryWasWritten(t *testing.T) {
+	pool := migratedPool(t)
+	store := newStore(t, pool)
+	convID := newConversation(t, store)
+	seedTurns(t, store, convID, append(verboseRound(convID, 1), verboseRound(convID, 3)...)...)
+	sum := &fakeSummarizer{summary: "Due domande verbose e le risposte di Aura."}
+
+	first, err := store.Compact(ownerCtx(), convID, 0, compactConfig(sum))
+	if err != nil || first.CoversThroughSeq != 2 || first.MadeAtSeq != 4 {
+		t.Fatalf("Compact = (%+v, %v), want it to cover through 2, made when 4 was the last turn", first, err)
+	}
+	seedTurns(t, store, convID, verboseRound(convID, 5)...)
+	if got, ok, err := store.LoadPathCompaction(ownerCtx(), convID, 6); err != nil || !ok || got.MadeAtSeq != 4 {
+		t.Fatalf("LoadPathCompaction(6) = (%+v, %v, %v), want it still made at 4", got, ok, err)
+	}
+
+	again, err := store.Compact(ownerCtx(), convID, 6, compactConfig(sum))
+	if err != nil || again.CoversThroughSeq != 4 || again.MadeAtSeq != 6 {
+		t.Fatalf("second Compact = (%+v, %v), want it to cover through 4, made at 6", again, err)
+	}
+	reused, err := store.Compact(ownerCtx(), convID, 6, compactConfig(sum))
+	if err != nil || reused.MadeAtSeq != 6 {
+		t.Fatalf("reused Compact = (%+v, %v), want the position of the summary it reused", reused, err)
+	}
+	if got, ok, err := store.LoadPathCompaction(ownerCtx(), convID, 6); err != nil || !ok || got.MadeAtSeq != 6 {
+		t.Fatalf("LoadPathCompaction(6) = (%+v, %v, %v), want what the POST answered", got, ok, err)
+	}
+}
