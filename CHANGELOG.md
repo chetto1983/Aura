@@ -13,8 +13,9 @@ Notable changes to Aura, newest first. Each section is also the text of its
   `aura gateway grants revoke`.
 - An MCP tool that its server declares not destructive, but neither idempotent nor closed-world,
   still asks in a chat. Where nobody can be asked it now runs instead of being refused.
-- An `ask` or `deny` tool policy, `server_production`, and real deletions or sends with no
-  "Always approve" behave as before.
+- An `ask` or `deny` tool policy, `server_production`, and real deletions with no "Always
+  approve" behave as before. Email and WhatsApp sends still go through their own message review,
+  which an "Always approve" does not skip.
 
 ### One approval card for a gated call
 
