@@ -56,10 +56,7 @@ func Brief(p Presentation) string {
 		}
 	case ShellKey:
 		first, _, _ := strings.Cut(p.Params["command"], "\n")
-		brief = "`" + first + "`"
-		if cwd := p.Params["cwd"]; cwd != "" {
-			brief += " in " + cwd
-		}
+		brief = "`" + first + "` in " + p.Params["cwd"]
 	case PluginInstallKey, PluginRemoveKey:
 		brief = "plugin " + p.Params["plugin"]
 	case TaskCancelKey:

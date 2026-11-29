@@ -48,9 +48,10 @@ func (s *replSkill) Execute(_ context.Context, raw json.RawMessage) (tools.ToolR
 	return tools.ToolResult{Preview: "deleted"}, nil
 }
 
-// The REPL answers a parked call's card with [y/N]. A yes is an accept, and the loop's next turn
-// is the continuation: it runs the approved call once, under its id, and the model answers on its
-// result. On the real stores, since the accept moves the record in the resume transaction.
+// The REPL answers a parked call's card by one of its options (T12-C4). Approve once is an accept,
+// and the loop's next turn is the continuation: it runs the approved call once, under its id, and
+// the model answers on its result. On the real stores, since the accept moves the record in the
+// resume transaction.
 func TestREPLAcceptOfParkedCallDrivesTheContinuation(t *testing.T) {
 	pool := mcpAuditMigratedPool(t)
 	owner := identityctx.LocalOperatorIdentity
@@ -94,7 +95,7 @@ func TestREPLAcceptOfParkedCallDrivesTheContinuation(t *testing.T) {
 	})
 	var out, errOut bytes.Buffer
 	d := replDeps{
-		in: strings.NewReader("remove the obsolete skill\ny\n"), out: &out, errOut: &errOut,
+		in: strings.NewReader("remove the obsolete skill\n1\n"), out: &out, errOut: &errOut,
 		run: run, cfg: cfg, convID: thread, newTurnCtx: plainTurnCtx,
 	}
 
@@ -108,7 +109,7 @@ func TestREPLAcceptOfParkedCallDrivesTheContinuation(t *testing.T) {
 		json.Unmarshal([]byte(deleteArgs), &want) != nil || !reflect.DeepEqual(ran, want) {
 		t.Fatalf("runs = %v, want the approved delete once", skill.ran)
 	}
-	if !strings.Contains(out.String(), "skill_manage") || !strings.Contains(out.String(), "[y/N]") ||
+	if !strings.Contains(out.String(), "skill_manage") || !strings.Contains(out.String(), "1) Approve once") ||
 		!strings.Contains(out.String(), "Deleted the obsolete skill.") {
 		t.Fatalf("REPL output lacks the card or the answer:\n%s\nstderr: %s", out.String(), errOut.String())
 	}

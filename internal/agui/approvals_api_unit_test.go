@@ -36,6 +36,8 @@ type fakeApprovalStore struct {
 	pendings []askuser.Pending
 	err      error
 	getErr   error
+	// got is the pause the resolve's ownership gate reads.
+	got askuser.Pending
 	// declined are the parked calls the operator declined; declinedFor records the
 	// conversation the snapshot asked about. open are the accepted and running ones.
 	declined    []askuser.DeclinedCall
@@ -49,14 +51,14 @@ func (f *fakeApprovalStore) ListPendingAll(_ context.Context, _ int) ([]askuser.
 
 // Phase 36 owner-scoped surface. ListPendingAllForIdentity mirrors ListPendingAll (the fake
 // models no ownership) so the list-projection/error branches stay covered. GetByTokenForIdentity
-// satisfy the resolve ownership-gate interface; the resolve suites wire approvals=nil (the
-// gate is skipped), so these are not exercised here — the real gate is db_integration.
+// satisfies the resolve ownership-gate interface and answers with got; most resolve suites wire
+// approvals=nil (the gate is skipped), and the real gate is db_integration.
 func (f *fakeApprovalStore) ListPendingAllForIdentity(_ context.Context, _ string, _ int) ([]askuser.Pending, error) {
 	return f.pendings, f.err
 }
 
 func (f *fakeApprovalStore) GetByTokenForIdentity(_ context.Context, _, _ string) (askuser.Pending, error) {
-	return askuser.Pending{}, f.getErr
+	return f.got, f.getErr
 }
 
 func (f *fakeApprovalStore) ListDeclinedToolApprovalCallsForIdentity(_ context.Context, conversationID, _ string) ([]askuser.DeclinedCall, error) {

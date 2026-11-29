@@ -61,6 +61,28 @@ func TestToolApprovalWithOptionsShowsTheScopeKeyboard(t *testing.T) {
 	}
 }
 
+// Ruling T12-C4: a tool's own card, such as a destructive shell command, carries exactly one
+// option, once, so the operator presses an explicit "Approva una volta" or "Rifiuta".
+func TestToolSourcedCardShowsApproveOnceAndRefuse(t *testing.T) {
+	t.Parallel()
+	shell := approvaltext.Presentation{Key: approvaltext.ShellKey, Params: map[string]string{
+		"cwd": "/workspace/proj", "command": "rm -rf build", "digest": "ab12",
+	}}
+	once := optsJSON(t, [2]string{"Approve once", "gateway_scope:once:shell_exec"})
+	bot := &hitlBot{}
+	newHitl(&fakeResume{pending: []askuser.Pending{parkedPause(t, shell, once)}}, nil).prompt(context.Background(), bot, 42, "conv")
+
+	sends := bot.recorded()
+	//nolint:misspell // "comando" is the correct Italian noun, not English "commando".
+	if len(sends) != 1 || !strings.HasPrefix(sends[0].text, "Approva il comando shell_exec?") {
+		t.Fatalf("prompt = %+v, want the shell card in Italian", sends)
+	}
+	rows := sends[0].markup.InlineKeyboard
+	if len(rows) != 2 || rows[0][0].Text != "Approva una volta" || rows[1][0].Text != "Rifiuta" {
+		t.Fatalf("keyboard = %+v, want Approva una volta and Rifiuta", rows)
+	}
+}
+
 // Every presentation key renders in Italian from the stored card (spec "Cards on every surface").
 func TestToolApprovalRendersItalian(t *testing.T) {
 	t.Parallel()

@@ -3,6 +3,7 @@
 package runner
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/chetto1983/aura/internal/agent/agenttest"
@@ -25,6 +26,18 @@ func TestToolSourcedAcceptRecordsTheOperator(t *testing.T) {
 	tokens := c.park()
 	if got := box.commands(); len(got) != 0 {
 		t.Fatalf("the park round ran %v", got)
+	}
+	// T12-C4: the card is a choice of exactly one scope, once, never a free reply.
+	var options []map[string]string
+	asOwner(t, pool, localIdentityID, func(tx pgx.Tx) error {
+		var raw []byte
+		if err := tx.QueryRow(ownerCtx(), `SELECT options FROM aura.paused_states WHERE token = $1`, tokens["R"]).Scan(&raw); err != nil {
+			return err
+		}
+		return json.Unmarshal(raw, &options)
+	})
+	if len(options) != 1 || options[0]["value"] != "gateway_scope:once:shell_exec" {
+		t.Fatalf("the card's options = %v, want exactly once", options)
 	}
 	c.answer(c.r, tokens["R"], askuser.ActionAccept)
 	c.next(c.r)

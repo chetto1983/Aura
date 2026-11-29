@@ -220,6 +220,12 @@ model-written string, so the "question must match exactly" checks (CR-01) disapp
 
 The Italian and English renderings stay in parity.
 
+**Amendment 2026-11-29 (ruling T12-C4).** A parked call's card is always a choice, never a free reply. When the tool
+source parks a call the gateway does not ask about, the record carries exactly one scope option, once; every surface
+shows it as "Approva una volta" next to Rifiuta (the cockpit's radio card, Telegram's keyboard, the REPL's numbered
+list, which replaces [y/N] for any approval that carries options). The cockpit's resolve route accepts a parked
+call only by the value of one of its stored options and refuses an empty or unknown accept with 400.
+
 ### Model doctrine
 
 - **System prompt.** The operator decided on 2026-11-27: "Mai, chiede l'host". `prompt.go:130` (and `:136` if
@@ -377,6 +383,15 @@ every profile, as they do today ("what needs approval does not change"). An "alw
    destructive `shell_exec` under the Phase 1 prompt.
 9. **Executed arguments.** When the arguments that ran differ from the model's (shell cwd, plugin pin), the tool
    result says what ran.
+   - **Amendment 2026-11-29 (ruling T12-C1, plan D23).** A shell call whose cwd the model did not write is always
+     bound to the shell's tracked directory, an empty one included: with nothing tracked, the card, the executed
+     `cwd` and the note name the box's starting directory, and the accept runs only while nothing is tracked yet.
+     The command runs where the card said, or it does not run. Why: unbound, `[cd proj, rm -rf build]` on a fresh
+     conversation showed a card with no directory and ran the accepted rm in `proj`.
+   - **Note 2026-11-29 (ruling T12-C2, plan D19 and N3).** The plan's "the converse is refused too" and its
+     `[rm (parked), ls build]` limit predate the ordering amendment above: a `shell_exec` sibling after a parked
+     shell call is held, so in a batch the accept runs where the card said. The refusal on a moved shell stays,
+     pinned at the tool, for a `cd` that does run between the review and the accept.
 
 ## Ungated destructive actions (inventory, 2026-11-29)
 

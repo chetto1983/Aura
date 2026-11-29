@@ -286,7 +286,8 @@ func (s *Server) handleResolveApproval(w http.ResponseWriter, r *http.Request) {
 	// (tests); the daemon always wires it via SetApprovalStore.
 	if s.approvals != nil {
 		identity := scopedIdentityID(r.Context())
-		if _, err := s.approvals.GetByTokenForIdentity(r.Context(), token, identity); err != nil {
+		pending, err := s.approvals.GetByTokenForIdentity(r.Context(), token, identity)
+		if err != nil {
 			if errors.Is(err, askuser.ErrPauseExpired) {
 				http.Error(w, "approval expired", http.StatusGone)
 				return
@@ -296,6 +297,11 @@ func (s *Server) handleResolveApproval(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			http.Error(w, sanitizeErr(err), http.StatusInternalServerError)
+			return
+		}
+		if action == askuser.ActionAccept && approvaltext.IsToolApproval(pending.ResumeContext) &&
+			!namesStoredOption(pending.Options, body.Content) {
+			http.Error(w, "invalid resume answer: accept one of the card's options", http.StatusBadRequest)
 			return
 		}
 	}
@@ -378,6 +384,24 @@ func resolveAction(verb string) (string, bool) {
 	default:
 		return "", false
 	}
+}
+
+// namesStoredOption reports whether an accept of a parked tool call names the value of one of the
+// options its card stored (T12-C4): the cockpit sends an empty reply as an accept, so a card that
+// is a choice is never accepted by free text, by nothing, or by another card's option.
+func namesStoredOption(options json.RawMessage, answer string) bool {
+	var stored []struct {
+		Value string `json:"value"`
+	}
+	if answer == "" || json.Unmarshal(options, &stored) != nil {
+		return false
+	}
+	for _, o := range stored {
+		if o.Value == answer {
+			return true
+		}
+	}
+	return false
 }
 
 // parseApprovalsLimit reads ?limit=, falling back to defaultApprovalsLimit when absent,
