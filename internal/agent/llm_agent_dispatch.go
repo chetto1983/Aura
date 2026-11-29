@@ -72,7 +72,9 @@ func (a *LlmAgent) dispatchCalls(ic InvocationContext, spanID [8]byte, requestID
 	vetoResults := make(map[int]tools.ToolResult)
 	for _, i := range runnable {
 		call := calls[i]
-		if res, err := a.hooks.BeforeTool(ic.Ctx, call); err != nil {
+		if refusal, ok := a.unparkable[call.ID]; ok {
+			vetoResults[i] = refusal
+		} else if res, err := a.hooks.BeforeTool(ic.Ctx, call); err != nil {
 			return false, err
 		} else if approved, ok := a.approvedRun[call.ID]; ok && res != nil {
 			vetoResults[i] = approvedHookRefusal(approved)
@@ -116,7 +118,9 @@ func (a *LlmAgent) dispatchCalls(ic InvocationContext, spanID [8]byte, requestID
 		for _, i := range runnable {
 			if res, ok := vetoResults[i]; ok {
 				run := hookToolRunResult(calls[i], startedAt, res)
-				_, run.Refused = a.approvedRun[calls[i].ID]
+				_, approved := a.approvedRun[calls[i].ID]
+				_, unparkable := a.unparkable[calls[i].ID]
+				run.Refused = approved || unparkable
 				runsByIndex[i] = run
 				continue
 			}

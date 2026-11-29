@@ -23,6 +23,9 @@ func (f *fakeConvStore) LatestTurnSeq(context.Context, string) (int, error) {
 	return f.latestSeq, f.latestErr
 }
 
+// CloseParkedTurnForEdit closes nothing: the fake has no parked turn.
+func (*scriptedRunner) CloseParkedTurnForEdit(context.Context, string, int) error { return nil }
+
 // TurnBranch records the selected leaf and replays the same scripted events as Turn, so
 // the branch re-run wiring is assertable through the fake (the path-walk fidelity is the
 // conversations integration test's concern).

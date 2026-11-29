@@ -127,25 +127,24 @@ WHERE resumed_at IS NULL
 ORDER BY priority DESC, created_at ASC, token ASC
 LIMIT $2;
 
--- name: ListDeclinedGatewayToolCallIDsForIdentity :many
+-- name: ListDeclinedToolApprovalCallsForIdentity :many
 -- The calls the operator refused in one conversation (spec 2026-10-12, "The operator's
--- rejection is a refusal too"): the root tool_call_id of each declined gateway_approval pause.
--- The decline lives only here. The withheld call's own end row is the approval request,
--- status 'ok', and the append-only ledger takes one end per call. Owner-scoped like
+-- rejection is a refusal too"): each declined parked call, keyed by its pause token and read
+-- through the record as (assistant_seq, tool_call_id), because call ids repeat across rounds
+-- (D20). It reads the record alone: a record outlives its pause row, which
+-- CleanupResumedOlderThan deletes, and a cleanup must not unpaint a refusal. Owner-scoped like
 -- ListAllPendingPausedStatesForIdentity: identity_id predicate, run in db.WithIdentityTx.
-SELECT (resume_context->>'tool_call_id')::text AS tool_call_id
-FROM aura.paused_states
+SELECT pause_token, tool_call_id, assistant_seq
+FROM aura.tool_approvals
 WHERE conversation_id = $1
   AND identity_id = $2
-  AND resumed_answer->>'action' = 'decline'
-  AND resume_context->>'type' = 'gateway_approval'
-  AND resume_context->>'tool_call_id' <> ''
-ORDER BY created_at ASC, token ASC;
+  AND status = 'declined'
+ORDER BY assistant_seq, call_index;
 
 -- name: HasAcceptedTaskApprovalForIdentity :one
 -- Whether the operator already accepted the approval of a task in this conversation: an approval
 -- in flight that the hook has not yet turned into an active task (decision 36). Owner-scoped like
--- ListDeclinedGatewayToolCallIDsForIdentity.
+-- ListDeclinedToolApprovalCallsForIdentity.
 SELECT EXISTS (
     SELECT 1 FROM aura.paused_states
     WHERE conversation_id = $1

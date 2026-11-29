@@ -174,10 +174,10 @@ type approvalItem struct {
 	Options        json.RawMessage            `json:"options,omitempty"`
 	Priority       int                        `json:"priority"`
 	Source         string                     `json:"source,omitempty"`
-	// WithheldToolCallID names the call a gateway approval withheld, so the cockpit that
-	// declines it can mark that call refused at once (spec 2026-10-12). It is not the pause's
-	// own tool_call_id, which is the ask_user call.
-	WithheldToolCallID string `json:"withheld_tool_call_id,omitempty"`
+	// ToolCallID names the call a tool approval parked, so the cockpit that declines it can mark
+	// that call refused at once (spec 2026-10-12). Only a tool_approval pause names one: any other
+	// pause's own call is the question, which a decline answers and never refuses.
+	ToolCallID string `json:"tool_call_id,omitempty"`
 }
 
 // handleListApprovals returns ListPendingAll(ctx, limit) projected to JSON — the
@@ -201,29 +201,22 @@ func (s *Server) handleListApprovals(w http.ResponseWriter, r *http.Request) {
 		if messagedrafts.IsReviewPause(p.ResumeContext) {
 			continue
 		}
-		items = append(items, approvalItem{
-			Token:              p.Token,
-			ConversationID:     p.ConversationID,
-			Kind:               p.Kind,
-			Question:           SanitizeString(p.Question), // V7: a question may echo a secret
-			Presentation:       approvalPresentation(p),
-			Options:            p.Options,
-			Priority:           p.Priority,
-			Source:             p.WorkerID(),
-			WithheldToolCallID: withheldToolCallID(p.ResumeContext),
-		})
+		item := approvalItem{
+			Token:          p.Token,
+			ConversationID: p.ConversationID,
+			Kind:           p.Kind,
+			Question:       SanitizeString(p.Question), // V7: a question may echo a secret
+			Presentation:   approvalPresentation(p),
+			Options:        p.Options,
+			Priority:       p.Priority,
+			Source:         p.WorkerID(),
+		}
+		if approvaltext.IsToolApproval(p.ResumeContext) {
+			item.ToolCallID = p.ToolCallID
+		}
+		items = append(items, item)
 	}
 	writeJSON(w, items)
-}
-
-// withheldToolCallID reads the root tool_call_id of a gateway_approval resume_context, and ""
-// for any other pause. It reads exact keys, as the runner's stamp and the declined-pause query do.
-func withheldToolCallID(resumeContext json.RawMessage) string {
-	var fields map[string]json.RawMessage
-	if json.Unmarshal(resumeContext, &fields) != nil || approvaltext.RootString(fields, "type") != "gateway_approval" {
-		return ""
-	}
-	return approvaltext.RootString(fields, "tool_call_id")
 }
 
 // approvalPresentation exposes only recognized metadata that still matches a fresh derivation
@@ -318,6 +311,12 @@ func (s *Server) handleResolveApproval(w http.ResponseWriter, r *http.Request) {
 		}
 		if errors.Is(err, runner.ErrResumeDecisionNotAllowed) {
 			http.Error(w, "approval decision not allowed", http.StatusForbidden)
+			return
+		}
+		// A card of a park round can be listed while its round still runs, and the resolve takes
+		// the thread lock (D2): the card stays open and the operator tries again, as with a draft.
+		if errors.Is(err, runner.ErrThreadBusy) {
+			http.Error(w, "conversation busy", http.StatusConflict)
 			return
 		}
 		// RESUME-01 (52-08, live-discovered): a malformed answer (e.g. an accept

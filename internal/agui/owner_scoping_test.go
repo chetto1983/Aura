@@ -171,7 +171,7 @@ func (o *ownerApprovalStore) ListPendingAllForIdentity(context.Context, string, 
 	return nil, nil
 }
 
-func (o *ownerApprovalStore) ListDeclinedGatewayToolCallIDsForIdentity(context.Context, string, string) ([]string, error) {
+func (o *ownerApprovalStore) ListDeclinedToolApprovalCallsForIdentity(context.Context, string, string) ([]askuser.DeclinedCall, error) {
 	return nil, nil
 }
 

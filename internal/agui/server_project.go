@@ -70,6 +70,9 @@ func resumeErrorStatus(err error) int {
 	if errors.Is(err, ErrResumeDecisionNotAllowed) {
 		return http.StatusForbidden
 	}
+	if errors.Is(err, runner.ErrThreadBusy) {
+		return http.StatusConflict
+	}
 	return http.StatusBadRequest
 }
 

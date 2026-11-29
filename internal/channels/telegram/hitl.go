@@ -84,6 +84,9 @@ type callbackOutcome struct {
 	rerenderMarkup *tele.ReplyMarkup
 	// stale is a press on a pause that is no longer pending: resolved elsewhere, or expired.
 	stale bool
+	// busy is a press the runner refused because a turn holds the conversation (D2): the pause
+	// is still pending and the same button can be pressed again.
+	busy bool
 }
 
 // newHitl builds the HITL surface over the Runner pause backend + the resume
@@ -188,7 +191,8 @@ func (h *hitl) handleCallbackResult(
 	directive, err := h.runner.SubmitAnswer(ctx, token, runner.ResponseInput{Action: action, Content: value})
 	if err != nil {
 		out.stale = errors.Is(err, askuser.ErrPauseNotFound) || errors.Is(err, askuser.ErrPauseExpired)
-		if !out.stale {
+		out.busy = errors.Is(err, runner.ErrThreadBusy)
+		if !out.stale && !out.busy {
 			slog.Warn("telegram hitl: submit answer failed", "conv", convID, "err", err)
 		}
 		return out
@@ -277,8 +281,9 @@ func (h *hitl) handleTextReply(ctx context.Context, convID, text string) (resume
 		return false, nil
 	}
 	// A typed reply never answers a review: the text is approved as written, or edited in the
-	// cockpit. The caller re-renders the card.
-	if messagedrafts.IsReviewPause(pending[0].ResumeContext) {
+	// cockpit. Nor a tool approval: an accept runs the parked call, so it takes a button, never a
+	// sentence that happens to be the next message. The caller re-renders the card.
+	if messagedrafts.IsReviewPause(pending[0].ResumeContext) || approvaltext.IsToolApproval(pending[0].ResumeContext) {
 		return false, nil
 	}
 	return h.submit(ctx, convID, pending[0].Token, askuser.ActionAccept, text)

@@ -381,7 +381,7 @@ type Querier interface {
 	GrantResourceToIdentity(ctx context.Context, arg GrantResourceToIdentityParams) error
 	// Whether the operator already accepted the approval of a task in this conversation: an approval
 	// in flight that the hook has not yet turned into an active task (decision 36). Owner-scoped like
-	// ListDeclinedGatewayToolCallIDsForIdentity.
+	// ListDeclinedToolApprovalCallsForIdentity.
 	HasAcceptedTaskApprovalForIdentity(ctx context.Context, arg HasAcceptedTaskApprovalForIdentityParams) (bool, error)
 	HasCapability(ctx context.Context, arg HasCapabilityParams) (bool, error)
 	HasGatewayApprovalGrant(ctx context.Context, arg HasGatewayApprovalGrantParams) (bool, error)
@@ -519,11 +519,12 @@ type Querier interface {
 	// identity. identity_id is NOT NULL (0005) so every conversation is attributable.
 	ListConversationsForIdentity(ctx context.Context, arg ListConversationsForIdentityParams) ([]AuraConversations, error)
 	// The calls the operator refused in one conversation (spec 2026-10-12, "The operator's
-	// rejection is a refusal too"): the root tool_call_id of each declined gateway_approval pause.
-	// The decline lives only here. The withheld call's own end row is the approval request,
-	// status 'ok', and the append-only ledger takes one end per call. Owner-scoped like
+	// rejection is a refusal too"): each declined parked call, keyed by its pause token and read
+	// through the record as (assistant_seq, tool_call_id), because call ids repeat across rounds
+	// (D20). It reads the record alone: a record outlives its pause row, which
+	// CleanupResumedOlderThan deletes, and a cleanup must not unpaint a refusal. Owner-scoped like
 	// ListAllPendingPausedStatesForIdentity: identity_id predicate, run in db.WithIdentityTx.
-	ListDeclinedGatewayToolCallIDsForIdentity(ctx context.Context, arg ListDeclinedGatewayToolCallIDsForIdentityParams) ([]string, error)
+	ListDeclinedToolApprovalCallsForIdentity(ctx context.Context, arg ListDeclinedToolApprovalCallsForIdentityParams) ([]ListDeclinedToolApprovalCallsForIdentityRow, error)
 	// The conversation id lives in payload because D-01 reused the generic ingestion queue.
 	// identity_id provides tenant isolation; child_id is optional so targeted reads do
 	// not become false not-found results when the worker is older than the list cap.

@@ -10,49 +10,58 @@ function turn(...ids: readonly string[]): ThreadMessageLike {
     content: ids.map((toolCallId) => ({
       type: 'tool-call' as const,
       toolCallId,
-      toolName: 'board',
+      toolName: 'skill_manage',
       argsText: '{"action":"delete"}',
+      awaitingInput: true,
     })),
   };
 }
 
-function resolution(action: ResolveAction, withheld: string): ApprovalResolution {
+function resolution(action: ResolveAction, parked: string): ApprovalResolution {
   const approval: Approval = {
-    token: 'gate-1',
+    token: 'park-1',
     conversation_id: 'c-1',
     kind: 'approval',
-    question: 'Approve board (risk=destructive)?',
-    priority: 0,
-    withheld_tool_call_id: withheld,
+    question: 'Approve skill_manage (risk=destructive)?',
+    priority: 80,
+    tool_call_id: parked,
   };
   return { approval, action, attemptId: 'attempt-1' };
 }
 
-function refusedIds(messages: readonly ThreadMessageLike[]): string[] {
+interface PaintedPart {
+  type: string;
+  toolCallId?: string;
+  refused?: boolean;
+  awaitingInput?: boolean;
+}
+
+function parts(messages: readonly ThreadMessageLike[]): PaintedPart[] {
   return messages.flatMap((message) =>
-    typeof message.content === 'string'
-      ? []
-      : message.content.flatMap((part) =>
-          part.type === 'tool-call' && (part as { refused?: boolean }).refused === true
-            ? [part.toolCallId ?? '']
-            : [],
-        ),
+    typeof message.content === 'string' ? [] : (message.content as readonly PaintedPart[]),
   );
 }
 
+function refusedIds(messages: readonly ThreadMessageLike[]): string[] {
+  return parts(messages)
+    .filter((part) => part.type === 'tool-call' && part.refused === true)
+    .map((part) => part.toolCallId ?? '');
+}
+
 describe('refuseDeclinedCall', () => {
-  it('marks the call a declined approval withheld, and nothing on an accept', () => {
+  it('marks the call a declined tool approval parked, and nothing on an accept', () => {
     const messages = [turn('call-a', 'call-b')];
-    expect(refusedIds(refuseDeclinedCall(messages, resolution('decline', 'call-b')))).toEqual([
-      'call-b',
-    ]);
+    const declined = refuseDeclinedCall(messages, resolution('decline', 'call-b'));
+    expect(refusedIds(declined)).toEqual(['call-b']);
+    // The refused call stops waiting: a parked call carries awaitingInput from the snapshot.
+    expect(parts(declined).map((part) => part.awaitingInput)).toEqual([true, false]);
     expect(refuseDeclinedCall(messages, resolution('accept', 'call-b'))).toBe(messages);
   });
 
-  // A blank provider id falls back to a hash of name, arguments and position, so the same call
-  // in two turns shares an id (spec 2026-10-12). A reload paints neither of them, and painting
-  // the wrong call is worse than painting none, so the live mark follows the same rule.
-  it('marks nothing when the withheld id names more than one call in the thread', () => {
+  // XS-G3: call ids repeat across rounds, and the fold has no turn seq to tell two carriers apart.
+  // A reload paints the right one from the server's keyed set; painting the wrong call live is
+  // worse than painting none.
+  it('paints nothing when two calls of the thread carry the declined id', () => {
     const messages = [turn('call_x'), turn('call-b', 'call_x')];
     expect(refuseDeclinedCall(messages, resolution('decline', 'call_x'))).toBe(messages);
   });

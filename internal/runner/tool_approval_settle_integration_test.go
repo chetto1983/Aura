@@ -224,7 +224,7 @@ func TestEditClosesTheParkedTurnOnItsOwnChain(t *testing.T) {
 	c.answer(c.r, tokens["G"], askuser.ActionAccept)
 	parkedTail := c.latestSeq()
 	locked := WithThreadLockHeld(ownerCtx())
-	if err := c.r.CloseParkedTurnForEdit(locked, c.convID); err != nil {
+	if err := c.r.CloseParkedTurnForEdit(locked, c.convID, 1); err != nil {
 		t.Fatal(err)
 	}
 	leaf, err := c.conv.ForkBranch(ownerCtx(), c.convID, 1, llm.RoleUser, "something else")
@@ -255,6 +255,21 @@ func TestEditClosesTheParkedTurnOnItsOwnChain(t *testing.T) {
 	}
 	if n, err := c.r.ExpirePendingApprovals(ownerCtx(), time.Now().Add(48*time.Hour), 10); err != nil || n != 0 {
 		t.Fatalf("expiry after the edit = %d, %v; want nothing to expire", n, err)
+	}
+}
+
+// T6-R1: an edit of a turn the conversation does not have is refused before it closes anything,
+// so the 404 the edit answers leaves the cards open.
+func TestEditOfAnUnknownTurnLeavesTheCardsOpen(t *testing.T) {
+	c := newContinuation(t, migratedRunnerPool(t), nil, []llm.ToolCall{callG, callG2}, agenttest.TextChunks("stop", "ok"))
+	tokens := c.park()
+	c.answer(c.r, tokens["G"], askuser.ActionAccept)
+	err := c.r.CloseParkedTurnForEdit(WithThreadLockHeld(ownerCtx()), c.convID, c.latestSeq()+50)
+	if !errors.Is(err, conversations.ErrTurnNotFound) {
+		t.Fatalf("close for an unknown turn = %v, want ErrTurnNotFound", err)
+	}
+	if c.status(tokens["G"]) != string(toolapprovals.StatusAccepted) || c.status(tokens["G2"]) != string(toolapprovals.StatusPending) {
+		t.Fatalf("records = %s, %s; want accepted and pending, untouched", c.status(tokens["G"]), c.status(tokens["G2"]))
 	}
 }
 

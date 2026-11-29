@@ -14,6 +14,10 @@ import (
 // 503 (the resolve route only needs the Runner and works regardless).
 func (s *Server) SetApprovalStore(store ApprovalStore) { s.approvals = store }
 
+// SetToolApprovalCalls wires the parked-call read the thread snapshot uses to show an accepted
+// call as waiting for its continuation (D20); until set, such a call keeps its placeholder.
+func (s *Server) SetToolApprovalCalls(calls ToolApprovalCalls) { s.toolApprovalCalls = calls }
+
 // SetRunRegistry wires the detached-run RunSession registry (fix-plan 1.3 Tier B,
 // AURA_AGUI_RUN_DETACH). It is set by the daemon composition root ONLY when the
 // detach flag is on; until set (nil), handleRun keeps today's byte-identical

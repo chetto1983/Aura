@@ -98,6 +98,7 @@ type Runner interface {
 	// owned → 403/404) so the DELETE route never performs a raw store delete. *runner.Runner
 	// satisfies it.
 	DeleteConversationLifecycle(ctx context.Context, identityID, convID string) (int64, error)
+	parkedTurnCloser
 }
 
 type threadTryLocker interface {
@@ -121,9 +122,9 @@ type ApprovalStore interface {
 	// 0089: no read can see another identity's pause, so the probe could only ever miss.
 	ListPendingAllForIdentity(ctx context.Context, identityID string, limit int) ([]askuser.Pending, error)
 	GetByTokenForIdentity(ctx context.Context, token, identityID string) (askuser.Pending, error)
-	// ListDeclinedGatewayToolCallIDsForIdentity names the calls the operator refused in one
+	// ListDeclinedToolApprovalCallsForIdentity names the calls the operator refused in one
 	// conversation, which the thread snapshot replays as refused (spec 2026-10-12).
-	ListDeclinedGatewayToolCallIDsForIdentity(ctx context.Context, conversationID, identityID string) ([]string, error)
+	ListDeclinedToolApprovalCallsForIdentity(ctx context.Context, conversationID, identityID string) ([]askuser.DeclinedCall, error)
 }
 
 // Server is the minimal AG-UI HTTP gateway (Slice 8b): POST /agent/run streams a
@@ -140,6 +141,7 @@ type Server struct {
 	// idempotencySecretKey hides a mailbox password in its operation's fingerprint (A9).
 	idempotencySecretKey []byte
 	approvals            ApprovalStore
+	toolApprovalCalls    ToolApprovalCalls
 	// approvalGrants serves the durable "always approve" grants (amendment #127). nil ⇒ the
 	// grant routes answer 503, exactly like the pending read without an ApprovalStore.
 	approvalGrants approvalGrantStore

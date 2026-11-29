@@ -273,6 +273,12 @@ func (t *Telegram) onCallback(daemonCtx context.Context) tele.HandlerFunc {
 				t.disarmCallbackKeyboard(c.Bot(), cb.Message)
 				return nil
 			}
+			if out.busy {
+				// The keyboard stays armed: the card is still pending, and the same tap works
+				// once the turn holding the conversation ends.
+				_ = c.Respond(&tele.CallbackResponse{Text: busyCallbackToast})
+				return nil
+			}
 			_ = c.Respond(callbackToast("", false))
 			return nil
 		}
@@ -340,6 +346,10 @@ func (t *Telegram) editApprovalOutcome(bot tele.API, msg *tele.Message, outcome 
 // staleCallbackToast answers a button whose pause is no longer pending. The expiry notice already
 // says what lapsed; the card itself is not edited at expiry, which would need its message id.
 const staleCallbackToast = "Non più attiva: già gestita o scaduta"
+
+// busyCallbackToast answers a button the runner refused because a turn still holds the
+// conversation (D2).
+const busyCallbackToast = "Conversazione occupata: riprova tra poco"
 
 func callbackToast(action string, valid bool) *tele.CallbackResponse {
 	return &tele.CallbackResponse{Text: callbackToastText(action, valid)}

@@ -36,14 +36,14 @@ func newParkIntegrationRunnerFor(t *testing.T, pool *pgxpool.Pool, client llm.Cl
 	t.Helper()
 	r, convStore, pauseStore := newIntegrationRunner(t, pool, client)
 	committer := NewPoolResumeCommitter(pool, convStore, pauseStore)
-	committer.SetToolApprovals(toolapprovals.NewStore(pool))
+	records := toolapprovals.NewStore(pool)
+	committer.SetToolApprovals(records)
 	r.resumeCommitter = committer
-	r.paths = convStore
+	r.toolApprovals, r.paths = records, convStore
 	ledger := toolinvocations.New(pool)
 	r.toolInvocations = ledger
 	r.gateway = gateway.New(config.ProfileSingleUserHardened, ledger)
 	r.gatewayOwnsToolStarts = r.gateway.OwnsToolStartRows()
-	r.parkApprovals = true
 	r.registry.Register(&parkFixtureTool{spec: parkFixtureSpec("skill_manage", true)})
 	r.registry.Register(&parkFixtureTool{spec: parkFixtureSpec("read_notes", false)})
 	r.registry.Register(&parkFixtureTool{spec: parkFixtureSpec("notes_write", true)})

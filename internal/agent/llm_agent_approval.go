@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"unicode/utf8"
 
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/gateway"
@@ -106,6 +107,10 @@ func (a *LlmAgent) withholdForApproval(ctx context.Context, call llm.ToolCall, i
 	if !review.Needed {
 		return pauseCall{}, false
 	}
+	if reason := unparkableReason(call.ID, raw, review.SubjectAction); reason != "" {
+		a.unparkable[call.ID] = unparkableRefusal(reason)
+		return pauseCall{}, false
+	}
 	options := make([]tools.Option, len(review.Options))
 	for i, o := range review.Options {
 		options[i] = tools.Option{Label: o.Label, Value: o.Value}
@@ -126,4 +131,34 @@ func (a *LlmAgent) withholdForApproval(ctx context.Context, call llm.ToolCall, i
 			CallIndex: index,
 		},
 	}, true
+}
+
+// recordFieldMaxRunes is the bound migration 0160 puts on tool_approvals.tool_call_id and
+// grant_action. Postgres length() counts characters, so the check counts runes.
+const recordFieldMaxRunes = 128
+
+// unparkableReason names the CHECK of aura.tool_approvals the call's record would break, or "".
+// Such a record would roll the whole park round back: the turn would error and show no card
+// (T4-C1). The call is refused instead, at dispatch, where the gateway would otherwise raise
+// its own challenge.
+func unparkableReason(callID string, raw json.RawMessage, action string) string {
+	var object map[string]json.RawMessage
+	switch {
+	case callID == "":
+		return "the call has no id"
+	case utf8.RuneCountInString(callID) > recordFieldMaxRunes:
+		return "the call id is longer than 128 characters"
+	case utf8.RuneCountInString(action) > recordFieldMaxRunes:
+		return "the action is longer than 128 characters"
+	case json.Unmarshal(raw, &object) != nil || object == nil:
+		return "the arguments are not a JSON object"
+	default:
+		return ""
+	}
+}
+
+func unparkableRefusal(reason string) tools.ToolResult {
+	text := "Refused: this call cannot be held for the operator's approval (" + reason +
+		"). Call it again with a shorter id or valid JSON object arguments."
+	return tools.ToolResult{Preview: text, Bytes: len(text)}
 }

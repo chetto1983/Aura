@@ -3,10 +3,13 @@ package agui
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/chetto1983/aura/internal/conversations"
 )
 
 type guardedScriptedRunner struct {
@@ -130,12 +133,14 @@ type closingRunner struct {
 	store         *fakeConvStore
 	closeErr      error
 	closed        int
+	divergeSeq    int
 	forksAtClose  int32
 	lockedAtClose bool
 }
 
-func (c *closingRunner) CloseParkedTurnForEdit(context.Context, string) error {
+func (c *closingRunner) CloseParkedTurnForEdit(_ context.Context, _ string, divergeSeq int) error {
 	c.closed++
+	c.divergeSeq = divergeSeq
 	c.forksAtClose, c.lockedAtClose = c.store.forks.Load(), c.busy
 	return c.closeErr
 }
@@ -167,6 +172,22 @@ func TestBranchEdit_ClosesTheParkedTurnBeforeTheFork(t *testing.T) {
 	if run.closed != 1 || run.forksAtClose != 0 || !run.lockedAtClose || store.forks.Load() != 1 {
 		t.Fatalf("closed %d (forks then %d, locked %v), forks %d; want one close under the lock before the one fork",
 			run.closed, run.forksAtClose, run.lockedAtClose, store.forks.Load())
+	}
+	if run.divergeSeq != 3 {
+		t.Fatalf("closed for diverge seq %d, want the edited turn 3, which the close checks first", run.divergeSeq)
+	}
+}
+
+// A diverge turn the conversation does not have is a 404 from the close, before any fork: the
+// runner checks the turn before it closes a card (T6-R1).
+func TestBranchEdit_AnUnknownTurnIs404AndForksNothing(t *testing.T) {
+	const tid = "18181818-1818-1818-1818-181818181818"
+	store := &fakeConvStore{known: map[string]bool{tid: true}, forkLeaf: 5}
+	run := &closingRunner{store: store, closeErr: fmt.Errorf("edit: %w", conversations.ErrTurnNotFound)}
+	srv := newTestServer(t, run, store)
+
+	if resp, raw := postEdit(t, srv.URL, tid); resp.StatusCode != http.StatusNotFound || store.forks.Load() != 0 {
+		t.Fatalf("edit status = %d, forks %d; want 404 and no fork: %s", resp.StatusCode, store.forks.Load(), raw)
 	}
 }
 
