@@ -23,8 +23,8 @@ STRICT_TESTS = {
     "TestInjectionSuiteOrdinaryMutationsRequireIdempotencyButNotApproval",
     "TestInjectionSuiteReadsRemainAvailableInProduction",
     "TestApproveProductionDenies",
-    "TestRouteApproveProductionDeniesEvenWithLedgerApproval",
-    "TestGatewayApproveChallengeRefusedUnderProduction",
+    "TestApprovedCallUnderProductionIsDenied",
+    "TestProductionRefusesEveryScope",
 }
 REQUIRED_CHECKS = ("codeql", "govulncheck", "workflow_pin", "strict_profile")
 
