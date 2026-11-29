@@ -636,6 +636,7 @@ type Querier interface {
 	// Every grant standing on one resource, for the operator asking "who can read this?" before
 	// deciding whether to revoke. Ordered so a listing is stable across calls.
 	ListResourceGrants(ctx context.Context, arg ListResourceGrantsParams) ([]AuraResourceAcl, error)
+	ListRunningToolApprovals(ctx context.Context, identityID pgtype.UUID) ([]AuraToolApprovals, error)
 	ListRunsForTask(ctx context.Context, arg ListRunsForTaskParams) ([]AuraAgentJobRuns, error)
 	ListSettings(ctx context.Context) ([]AuraSettings, error)
 	ListSkillAudit(ctx context.Context, arg ListSkillAuditParams) ([]AuraSkillAudit, error)

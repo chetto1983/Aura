@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/chetto1983/aura/internal/askuser"
+	"github.com/chetto1983/aura/internal/redact"
 )
 
 const expiredApprovalContent = "approval expired before a decision was made"
@@ -23,9 +24,11 @@ func (r *Runner) ExpirePendingApprovals(ctx context.Context, cutoff time.Time, l
 	if err != nil {
 		return 0, fmt.Errorf("expire pending approvals: %w", err)
 	}
-	expired, err := r.closeStaleAccepted(ctx, time.Now())
+	// A failure of the stale-record half is only logged: the pending expiry below has its own
+	// candidates, and one unreadable record list must not hold every due pause past its TTL.
+	expired, err := r.settleStaleRecords(ctx, time.Now())
 	if err != nil {
-		return expired, fmt.Errorf("expire pending approvals: %w", err)
+		slog.Warn("expire pending approvals: stale tool approval records were left", "err", redact.Line(err.Error()))
 	}
 	for _, pending := range due {
 		resp := ResponseInput{Action: askuser.ActionExpired, Content: expiredApprovalContent}

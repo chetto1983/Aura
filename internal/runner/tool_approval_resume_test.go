@@ -136,6 +136,10 @@ func (*approvalCommitter) StaleAccepted(context.Context, string, time.Time) ([]t
 	return nil, nil
 }
 
+func (*approvalCommitter) Running(context.Context, string) ([]toolapprovals.Record, error) {
+	return nil, nil
+}
+
 func (*approvalCommitter) SetScope(context.Context, string, string, string) error { return nil }
 
 // newApprovalHarness runs a turn over the given calls (G, a gated skill_manage delete, by

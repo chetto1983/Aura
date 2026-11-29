@@ -43,7 +43,7 @@ func TestLoadDumpReturnsEveryPersistedTurnUnrepaired(t *testing.T) {
 		{Seq: 3, Role: llm.RoleAssistant, ToolCalls: toolCalls, Reasoning: "create the event",
 			ReasoningDurationMS: 1500, InputTokens: 1200, OutputTokens: 40, CachedTokens: 900, ContextTokens: 20000},
 		{Seq: 4, Role: llm.RoleTool, Content: "created", ToolCallID: "call_1"},
-		{Seq: 5, Role: llm.RoleTool, Content: "orphaned", ToolCallID: "call_lost"},
+		{Seq: 5, Role: llm.RoleTool, Content: "orphaned", ToolCallID: "call_lost", Held: true},
 		{Seq: 6, Role: llm.RoleAssistant, Content: spilled, DeliveryKey: "job-1:terminal"},
 	} {
 		p.ConversationID = convID
@@ -81,6 +81,9 @@ func TestLoadDumpReturnsEveryPersistedTurnUnrepaired(t *testing.T) {
 	if answer.Reasoning != "create the event" || answer.ReasoningDurationMS != 1500 ||
 		answer.InputTokens != 1200 || answer.ContextTokens != 20000 || !strings.Contains(string(answer.ToolCalls), `"calendar__calendar"`) {
 		t.Errorf("tool-call turn lost a column: %+v", answer)
+	}
+	if d.Turns[3].Held || !d.Turns[4].Held {
+		t.Errorf("held = %v, %v; want only the held result marked", d.Turns[3].Held, d.Turns[4].Held)
 	}
 	if orphan := d.Turns[4]; orphan.ToolCallID != "call_lost" || orphan.Content != "orphaned" {
 		t.Errorf("orphaned result = %+v, want it kept verbatim", orphan)

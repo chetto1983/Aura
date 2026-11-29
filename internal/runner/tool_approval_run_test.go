@@ -9,7 +9,6 @@ import (
 
 	"github.com/chetto1983/aura/internal/askuser"
 	"github.com/chetto1983/aura/internal/conversations"
-	"github.com/chetto1983/aura/internal/identity"
 	"github.com/chetto1983/aura/internal/llm"
 	"github.com/chetto1983/aura/internal/toolapprovals"
 )
@@ -67,12 +66,6 @@ func (p *failingAfter) PathAfter(ctx context.Context, convID string, leaf, ancho
 	}
 	p.ok--
 	return p.paths.PathAfter(ctx, convID, leaf, anchor)
-}
-
-type failingIdentities struct{ IdentityStore }
-
-func (failingIdentities) ListIdentities(context.Context) ([]identity.Identity, error) {
-	return nil, errRead
 }
 
 func notRunText(t *testing.T) string {
@@ -359,13 +352,13 @@ func TestAnEditClosesTheParkedTurnFirst(t *testing.T) {
 func TestTheSweepClosesOnlyLapsedAcceptedCalls(t *testing.T) {
 	h := newOpenHarness(t)
 	h.record("lapsed", "G", toolapprovals.StatusAccepted, time.Now().Add(-time.Hour))
-	if n, err := h.r.closeStaleAccepted(ownedCtx(), time.Now()); err != nil || n != 1 || h.records.status("lapsed") != toolapprovals.StatusNotRun {
+	if n, err := h.r.settleStaleRecords(ownedCtx(), time.Now()); err != nil || n != 1 || h.records.status("lapsed") != toolapprovals.StatusNotRun {
 		t.Fatalf("closed %d, %v, record %s; want the lapsed call not_run", n, err, h.records.status("lapsed"))
 	}
 
 	h = newOpenHarness(t)
 	h.record("fresh", "G", toolapprovals.StatusAccepted, time.Now())
-	if n, err := h.r.closeStaleAccepted(ownedCtx(), time.Now()); err != nil || n != 0 {
+	if n, err := h.r.settleStaleRecords(ownedCtx(), time.Now()); err != nil || n != 0 {
 		t.Fatalf("a fresh accept: closed %d, %v; want none", n, err)
 	}
 
@@ -373,27 +366,60 @@ func TestTheSweepClosesOnlyLapsedAcceptedCalls(t *testing.T) {
 	h = newOpenHarness(t)
 	h.record("lapsed", "G", toolapprovals.StatusAccepted, time.Now().Add(-time.Hour))
 	h.r.paths = failingPaths{}
-	if n, err := h.r.closeStaleAccepted(ownedCtx(), time.Now()); err != nil || n != 0 || h.records.status("lapsed") != toolapprovals.StatusAccepted {
+	if n, err := h.r.settleStaleRecords(ownedCtx(), time.Now()); err != nil || n != 0 || h.records.status("lapsed") != toolapprovals.StatusAccepted {
 		t.Fatalf("an unreadable conversation: closed %d, %v; want it left", n, err)
 	}
 
 	h.r.paths = h.paths
 	h.r.toolApprovals = failingStale{h.records}
-	if _, err := h.r.closeStaleAccepted(ownedCtx(), time.Now()); !errors.Is(err, errRead) {
+	if _, err := h.r.settleStaleRecords(ownedCtx(), time.Now()); !errors.Is(err, errRead) {
 		t.Fatalf("stale read fails: err = %v, want it", err)
 	}
-	h.r.identity = failingIdentities{h.r.identity}
-	if _, err := h.r.closeStaleAccepted(ownedCtx(), time.Now()); !errors.Is(err, errRead) {
-		t.Fatalf("identity list fails: err = %v, want it", err)
+	h.r.toolApprovals = failingRunning{h.records}
+	if _, err := h.r.settleStaleRecords(ownedCtx(), time.Now()); !errors.Is(err, errRead) {
+		t.Fatalf("running read fails: err = %v, want it", err)
 	}
-	h.r.identity = nil
-	if n, err := h.r.closeStaleAccepted(ownedCtx(), time.Now()); err != nil || n != 0 {
-		t.Fatalf("without identities: closed %d, %v; want nothing", n, err)
+	h.r.toolApprovals = h.records
+	if n, err := h.r.settleStaleRecords(context.Background(), time.Now()); err != nil || n != 0 || h.records.status("lapsed") != toolapprovals.StatusAccepted {
+		t.Fatalf("without an identity: closed %d, %v; want nothing", n, err)
+	}
+}
+
+// A running record whose conversation runs no turn was left by a crash or a killed process: the
+// sweep answers it as unknown, and nothing runs it again (D4.1). A turn that holds the lock is
+// live and settles its own records.
+func TestTheSweepRecoversARunningCallOnlyWhileNoTurnRuns(t *testing.T) {
+	h := newOpenHarness(t)
+	h.record("rec-1", "G", toolapprovals.StatusRunning, time.Now())
+	unlock, ok := h.r.TryLockThread(ownedCtx(), h.convID)
+	if !ok {
+		t.Fatal("precondition: the thread lock is free")
+	}
+	if n, err := h.r.settleStaleRecords(ownedCtx(), time.Now()); err != nil || n != 0 || h.records.status("rec-1") != toolapprovals.StatusRunning {
+		t.Fatalf("while a turn holds the lock: closed %d, %v, record %s; want it left running", n, err, h.records.status("rec-1"))
+	}
+	unlock()
+	if n, err := h.r.settleStaleRecords(ownedCtx(), time.Now()); err != nil || n != 1 || h.records.status("rec-1") != toolapprovals.StatusUnknown {
+		t.Fatalf("with no turn: closed %d, %v, record %s; want it unknown", n, err, h.records.status("rec-1"))
+	}
+	if last := h.lastTurn(); last.ToolCallID != "G" || last.Content != unknownText("skill_manage", gatedBrief) {
+		t.Fatalf("last turn = %+v, want G's unknown answer", last)
+	}
+	if unlock, ok := h.r.TryLockThread(ownedCtx(), h.convID); !ok {
+		t.Fatal("the sweep kept the thread lock")
+	} else {
+		unlock()
 	}
 }
 
 type failingStale struct{ *recordStore }
 
 func (failingStale) StaleAccepted(context.Context, string, time.Time) ([]toolapprovals.Record, error) {
+	return nil, errRead
+}
+
+type failingRunning struct{ *recordStore }
+
+func (failingRunning) Running(context.Context, string) ([]toolapprovals.Record, error) {
 	return nil, errRead
 }
