@@ -55,6 +55,9 @@ func writeDumpTurn(b *strings.Builder, t DumpTurn, callNames map[string]string) 
 	fmt.Fprintf(b, "\n## #%d · %s · %s", t.Seq, t.Role, t.CreatedAt.UTC().Format(time.RFC3339))
 	if t.Role == llm.RoleTool {
 		b.WriteString(" · " + toolResultLabel(t.ToolCallID, callNames))
+		if t.Held {
+			b.WriteString(" · held, not run")
+		}
 	}
 	writeBranchPointers(b, t)
 	if t.InputTokens+t.OutputTokens+t.CachedTokens+t.ContextTokens > 0 {

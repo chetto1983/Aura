@@ -268,3 +268,18 @@ func TestCostDisplaySaysWhatTheTotalLeavesOut(t *testing.T) {
 		t.Fatalf("the dump header does not say the total is partial:\n%s", dump)
 	}
 }
+
+// A held result never ran: the export says so on its header line, where the result is named.
+func TestWriteDumpTurnMarksAHeldResult(t *testing.T) {
+	var b strings.Builder
+	calls := map[string]string{"call_2": "board"}
+	writeDumpTurn(&b, DumpTurn{Seq: 5, Role: llm.RoleTool, ToolCallID: "call_2", Content: "Not run", BranchID: uuid.Nil.String(), ParentSeq: 4, Held: true}, calls)
+	if !strings.Contains(b.String(), "result of `board` · id `call_2` · held, not run\n") {
+		t.Fatalf("a held result is not marked:\n%s", b.String())
+	}
+	b.Reset()
+	writeDumpTurn(&b, DumpTurn{Seq: 5, Role: llm.RoleTool, ToolCallID: "call_2", Content: "ran", BranchID: uuid.Nil.String(), ParentSeq: 4}, calls)
+	if strings.Contains(b.String(), "held") {
+		t.Fatalf("a result that ran is marked held:\n%s", b.String())
+	}
+}

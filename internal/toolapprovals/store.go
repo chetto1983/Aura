@@ -203,6 +203,17 @@ func (s *Store) StaleAccepted(ctx context.Context, ownerID string, decidedBefore
 	})
 }
 
+// Running returns the owner's running records, oldest start first.
+func (s *Store) Running(ctx context.Context, ownerID string) ([]Record, error) {
+	owner, err := parseKey(ownerID)
+	if err != nil {
+		return nil, err
+	}
+	return s.collect(ctx, ownerID, func(q *sqlc.Queries) ([]sqlc.AuraToolApprovals, error) {
+		return q.ListRunningToolApprovals(ctx, owner)
+	})
+}
+
 // TransitionTx moves one record from one state to the next, if the state table has that move
 // and the record is still in from.
 func (s *Store) TransitionTx(ctx context.Context, q *sqlc.Queries, id string, from, to Status) error {

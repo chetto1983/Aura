@@ -312,8 +312,8 @@ func TestAcceptedPastTheWindowIsClosedNotRun(t *testing.T) {
 			c.exec(`UPDATE aura.tool_approvals SET decided_at = now() - interval '31 minutes' WHERE pause_token=$1`, tokens["G"])
 			if by == "continuation" {
 				c.next(c.r)
-			} else if n, err := c.r.closeStaleAccepted(ownerCtx(), time.Now()); err != nil || n != 1 {
-				t.Fatalf("closeStaleAccepted = %d, %v; want one", n, err)
+			} else if n, err := c.r.settleStaleRecords(ownerCtx(), time.Now()); err != nil || n != 1 {
+				t.Fatalf("settleStaleRecords = %d, %v; want one", n, err)
 			}
 			answers := toolAnswers(t, pool, c.convID, "G")
 			if c.ran.Load() != 0 || c.status(tokens["G"]) != string(toolapprovals.StatusNotRun) ||
@@ -331,8 +331,8 @@ func TestSecondCardAfterTheWindowStillRunsTheFirst(t *testing.T) {
 	tokens := c.park()
 	c.answer(c.r, tokens["G"], askuser.ActionAccept)
 	c.exec(`UPDATE aura.tool_approvals SET decided_at = now() - interval '31 minutes' WHERE pause_token=$1`, tokens["G"])
-	if n, err := c.r.closeStaleAccepted(ownerCtx(), time.Now()); err != nil || n != 0 {
-		t.Fatalf("closeStaleAccepted while G2 is pending = %d, %v; want nothing", n, err)
+	if n, err := c.r.settleStaleRecords(ownerCtx(), time.Now()); err != nil || n != 0 {
+		t.Fatalf("settleStaleRecords while G2 is pending = %d, %v; want nothing", n, err)
 	}
 	c.answer(c.r, tokens["G2"], askuser.ActionAccept)
 	var order []string

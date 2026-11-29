@@ -493,7 +493,8 @@ SELECT seq, role, content, content_sidecar_path, tool_call_id, tool_calls,
        reasoning, reasoning_duration_ms, branch_id, parent_seq, attachment_ids,
        delivery_key, input_tokens, output_tokens, cached_tokens, context_tokens, created_at,
        recall_context_key, reasoning_effort, reasoning_effort_requested, reasoning_effort_source,
-       reasoning_effort_route_key, reasoning_effort_policy_version, reasoning_effort_origin_ref
+       reasoning_effort_route_key, reasoning_effort_policy_version, reasoning_effort_origin_ref,
+       held
 FROM aura.conversation_turns
 WHERE conversation_id = $1
 ORDER BY seq ASC
@@ -524,6 +525,7 @@ type ListTurnDumpRow struct {
 	ReasoningEffortRouteKey      pgtype.Text        `json:"reasoning_effort_route_key"`
 	ReasoningEffortPolicyVersion pgtype.Text        `json:"reasoning_effort_policy_version"`
 	ReasoningEffortOriginRef     pgtype.Text        `json:"reasoning_effort_origin_ref"`
+	Held                         bool               `json:"held"`
 }
 
 // The owner's raw export (prd.md §7): every persisted column of every turn, all branches,
@@ -564,6 +566,7 @@ func (q *Queries) ListTurnDump(ctx context.Context, conversationID pgtype.UUID) 
 			&i.ReasoningEffortRouteKey,
 			&i.ReasoningEffortPolicyVersion,
 			&i.ReasoningEffortOriginRef,
+			&i.Held,
 		); err != nil {
 			return nil, err
 		}

@@ -174,14 +174,49 @@ func TestReleaseAfterASweepCloseStartsTheClock(t *testing.T) {
 	}
 	c.exec(`UPDATE aura.tool_approvals SET decided_at = now() - interval '31 minutes' WHERE pause_token=$1`, tokens["G"])
 	calls := c.modelCalls()
-	if n, err := c.r.closeStaleAccepted(ownerCtx(), time.Now()); err != nil || n != 1 {
-		t.Fatalf("closeStaleAccepted = %d, %v; want one", n, err)
+	if n, err := c.r.settleStaleRecords(ownerCtx(), time.Now()); err != nil || n != 1 {
+		t.Fatalf("settleStaleRecords = %d, %v; want one", n, err)
 	}
 	if at := c.steerExpiry("and the logs"); !at.Valid || at.Time.Sub(time.Now().Add(time.Hour)).Abs() > time.Minute {
 		t.Fatalf("expiry after the close = %v, want about an hour from now", at)
 	}
 	if c.modelCalls() != calls || c.ran.Load() != 0 {
 		t.Fatalf("the close ran %d model calls and %d tools, want none", c.modelCalls()-calls, c.ran.Load())
+	}
+}
+
+// A record left running by a restart mid-call, with no turn coming, is recovered by one expiry
+// sweep: the call is answered as unknown, nothing runs it again, and the held steer gets its TTL
+// back (final review A, Important 1).
+func TestTheExpirySweepRecoversARunningCallNoTurnReaches(t *testing.T) {
+	c := newContinuation(t, migratedRunnerPool(t), nil, []llm.ToolCall{callG})
+	store := c.withSteer(time.Hour)
+	tokens := c.park()
+	c.answer(c.r, tokens["G"], askuser.ActionAccept)
+	if err := c.store.Transition(ownerCtx(), localIdentityID, c.recordOf("G").ID, toolapprovals.StatusAccepted, toolapprovals.StatusRunning); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Push(c.convID, "cockpit", "and the logs"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Hold(ownerCtx(), c.convID); err != nil {
+		t.Fatal(err)
+	}
+	calls := c.modelCalls()
+	if _, err := c.r.ExpirePendingApprovals(ownerCtx(), time.Now().Add(-48*time.Hour), 10); err != nil {
+		t.Fatal(err)
+	}
+	if got := c.status(tokens["G"]); got != string(toolapprovals.StatusUnknown) {
+		t.Fatalf("record = %s, want unknown", got)
+	}
+	if answers := toolAnswers(t, c.pool, c.convID, "G"); len(answers) != 1 || answers[0] != unknownText("skill_manage", gatedBrief) {
+		t.Fatalf("G's answers = %q, want the unknown text once", answers)
+	}
+	if at := c.steerExpiry("and the logs"); !at.Valid || at.Time.Sub(time.Now().Add(time.Hour)).Abs() > time.Minute {
+		t.Fatalf("expiry after the sweep = %v, want about an hour from now", at)
+	}
+	if c.modelCalls() != calls || c.ran.Load() != 0 {
+		t.Fatalf("the sweep ran %d model calls and %d tools, want none", c.modelCalls()-calls, c.ran.Load())
 	}
 }
 

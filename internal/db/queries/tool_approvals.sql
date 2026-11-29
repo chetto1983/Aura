@@ -56,6 +56,12 @@ WHERE identity_id = $1
   AND decided_at < $2
 ORDER BY decided_at, id;
 
+-- name: ListRunningToolApprovals :many
+SELECT * FROM aura.tool_approvals
+WHERE identity_id = $1
+  AND status = 'running'
+ORDER BY started_at, id;
+
 -- name: HasToolResultAfterSeq :one
 SELECT EXISTS (
     SELECT 1 FROM aura.conversation_turns

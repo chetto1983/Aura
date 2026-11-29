@@ -39,6 +39,8 @@ type DumpTurn struct {
 	ContextTokens       int
 	CreatedAt           time.Time
 	Decision            TurnDecision
+	// Held marks a tool result that answers a call held behind a parked one: it never ran.
+	Held bool
 }
 
 // DumpCompaction is one branch's durable summary of its earlier turns.
@@ -123,6 +125,7 @@ func dumpTurnFromRow(r sqlc.ListTurnDumpRow) DumpTurn {
 		Decision: turnDecisionFromColumns(r.RecallContextKey, r.ReasoningEffort, r.ReasoningEffortRequested,
 			r.ReasoningEffortSource, r.ReasoningEffortRouteKey, r.ReasoningEffortPolicyVersion,
 			r.ReasoningEffortOriginRef),
+		Held: r.Held,
 	}
 }
 

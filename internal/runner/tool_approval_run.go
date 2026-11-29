@@ -219,17 +219,25 @@ func (r *Runner) settleParkedTurn(ctx context.Context, convID string, head int, 
 	if err != nil || !open {
 		return state, open, err
 	}
+	return r.settleOpenTurn(ctx, convID, head, state, now)
+}
+
+// settleOpenTurn is settleParkedTurn once state, the open parked turn on the path ending at head,
+// has been read.
+func (r *Runner) settleOpenTurn(ctx context.Context, convID string, head int, state parkedTurnState, now time.Time) (parkedTurnState, bool, error) {
 	if slices.ContainsFunc(state.Records, func(rec toolapprovals.Record) bool { return rec.Status == toolapprovals.StatusRunning }) {
 		if err := r.recoverRunning(ctx, convID, head, state); err != nil {
-			return state, open, err
+			return state, true, err
 		}
+		var open bool
+		var err error
 		if state, open, err = r.openParkedTurnOn(ctx, convID, head); err != nil || !open {
 			return state, open, err
 		}
 	}
 	closed, err := r.closeLapsedAccepted(ctx, convID, state, now)
 	if err != nil || closed == 0 {
-		return state, open, err
+		return state, true, err
 	}
 	return r.openParkedTurnOn(ctx, convID, head)
 }
@@ -303,42 +311,70 @@ func (r *Runner) closeForMessage(ctx context.Context, convID string) error {
 	return nil
 }
 
-// closeStaleAccepted is the sweep's half of D21: an accepted call whose turn is fully decided and
-// whose window lapsed, with no turn coming to close it, is closed as not_run. StaleAccepted's
-// candidates are read by decision time; the turn's own state decides.
-func (r *Runner) closeStaleAccepted(ctx context.Context, now time.Time) (int, error) {
-	if r.toolApprovals == nil || r.identity == nil {
+// settleStaleRecords is the sweep's half of D21 and D4.1 for the context's identity: an accepted
+// call whose turn is fully decided and whose window lapsed is closed as not_run, and a running
+// call left by a crash or a killed process is recovered (done when its result landed, unknown
+// otherwise). It settles a conversation only while no turn holds its lock: a live turn's prelude
+// runs under that lock and settles its own records, so a free lock means nothing of the
+// conversation is running in this process. StaleAccepted's candidates are read by decision time;
+// the turn's own state decides.
+func (r *Runner) settleStaleRecords(ctx context.Context, now time.Time) (int, error) {
+	owner := identityctx.IdentityID(ctx)
+	if r.toolApprovals == nil || owner == "" {
 		return 0, nil
 	}
-	identities, err := r.identity.ListIdentities(ctx)
+	stale, err := r.toolApprovals.StaleAccepted(ctx, owner, now.Add(-acceptedRunWindow))
 	if err != nil {
-		return 0, fmt.Errorf("close stale accepted calls: %w", err)
+		return 0, fmt.Errorf("settle stale tool approval records: %w", err)
 	}
-	closed := 0
-	for _, id := range identities {
-		owned := identityctx.WithIdentityID(ctx, id.ID)
-		stale, err := r.toolApprovals.StaleAccepted(owned, id.ID, now.Add(-acceptedRunWindow))
+	running, err := r.toolApprovals.Running(ctx, owner)
+	if err != nil {
+		return 0, fmt.Errorf("settle stale tool approval records: %w", err)
+	}
+	var convs []string
+	for _, rec := range slices.Concat(stale, running) {
+		if !slices.Contains(convs, rec.ConversationID) {
+			convs = append(convs, rec.ConversationID)
+		}
+	}
+	settled := 0
+	for _, convID := range convs {
+		n, err := r.settleIdleConversation(ctx, convID, now)
+		settled += n
 		if err != nil {
-			return closed, fmt.Errorf("close stale accepted calls: %w", err)
-		}
-		var convs []string
-		for _, rec := range stale {
-			if !slices.Contains(convs, rec.ConversationID) {
-				convs = append(convs, rec.ConversationID)
-			}
-		}
-		for _, convID := range convs {
-			state, open, err := r.openParkedTurn(owned, convID)
-			if err == nil && open {
-				var n int
-				n, err = r.closeLapsedAccepted(owned, convID, state, now)
-				closed += n
-			}
-			if err != nil {
-				slog.Warn("close stale accepted calls: a conversation was left as it was",
-					"conv", redact.Line(convID), "err", redact.Line(err.Error()))
-			}
+			slog.Warn("settle stale tool approval records: a conversation was left as it was",
+				"conv", redact.Line(convID), "err", redact.Line(err.Error()))
 		}
 	}
-	return closed, nil
+	return settled, nil
+}
+
+// settleIdleConversation settles the conversation's open parked turn when no turn holds its
+// lock, and counts the records that left accepted or running.
+func (r *Runner) settleIdleConversation(ctx context.Context, convID string, now time.Time) (int, error) {
+	unlock, ok := r.TryLockThread(ctx, convID)
+	if !ok {
+		return 0, nil
+	}
+	defer unlock()
+	before, open, err := r.openParkedTurnOn(ctx, convID, 0)
+	if err != nil || !open {
+		return 0, err
+	}
+	after, _, err := r.settleOpenTurn(ctx, convID, 0, before, now)
+	if err != nil {
+		return 0, err
+	}
+	return unsettled(before) - unsettled(after), nil
+}
+
+// unsettled counts the turn's records an accept left to run or still running.
+func unsettled(s parkedTurnState) int {
+	n := 0
+	for _, rec := range s.Records {
+		if rec.Status == toolapprovals.StatusAccepted || rec.Status == toolapprovals.StatusRunning {
+			n++
+		}
+	}
+	return n
 }

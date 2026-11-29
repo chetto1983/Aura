@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/chetto1983/aura/internal/agent/agenttest"
+	"github.com/chetto1983/aura/internal/askuser"
 	"github.com/chetto1983/aura/internal/conversations"
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/llm"
@@ -106,7 +107,7 @@ func TestTheSweepCountsEveryConversationItCloses(t *testing.T) {
 	h := newOpenHarness(t)
 	h.record("first", "G", toolapprovals.StatusAccepted, lapsed)
 	h.parkedConversation(t, "second", lapsed)
-	if n, err := h.r.closeStaleAccepted(ownedCtx(), time.Now()); err != nil || n != 2 {
+	if n, err := h.r.settleStaleRecords(ownedCtx(), time.Now()); err != nil || n != 2 {
 		t.Fatalf("closed %d, %v; want both conversations' calls", n, err)
 	}
 	if h.records.status("first") != toolapprovals.StatusNotRun || h.records.status("second") != toolapprovals.StatusNotRun {
@@ -126,7 +127,7 @@ func TestTheSweepLogsAConversationItLeft(t *testing.T) {
 			h := newOpenHarness(t)
 			h.record("lapsed", "G", toolapprovals.StatusAccepted, lapsed)
 			wire(h)
-			if n, err := h.r.closeStaleAccepted(ownedCtx(), time.Now()); err != nil || n != 0 {
+			if n, err := h.r.settleStaleRecords(ownedCtx(), time.Now()); err != nil || n != 0 {
 				t.Fatalf("closed %d, %v; want 0 and no error", n, err)
 			}
 			if out := logs.String(); !strings.Contains(out, "a conversation was left as it was") || !strings.Contains(out, errRead.Error()) {
@@ -134,11 +135,26 @@ func TestTheSweepLogsAConversationItLeft(t *testing.T) {
 			}
 		})
 	}
+}
 
+// The sweep's stale-record half failing must not stop the pending expiry that follows it: the
+// error is logged, and every due pause still expires.
+func TestAStaleRecordFailureLeavesThePendingExpiryRunning(t *testing.T) {
+	logs := captureLogs(t)
 	h := newOpenHarness(t)
-	h.r.identity = failingIdentities{h.r.identity}
-	if n, err := h.r.closeStaleAccepted(ownedCtx(), time.Now()); !errors.Is(err, errRead) || n != 0 {
-		t.Fatalf("identity list fails: closed %d, %v; want 0 and the error", n, err)
+	h.r.toolApprovals = failingStale{h.records}
+	due := askuser.Pending{Token: "due", ConversationID: h.convID, ToolCallID: "call-due"}
+	committer := &scriptedExpiryCommitter{}
+	h.r.approvalExpiry = &scriptedApprovalExpiryStore{due: []askuser.Pending{due}}
+	h.r.resumeCommitter = committer
+	if n, err := h.r.ExpirePendingApprovals(ownedCtx(), time.Now(), 10); err != nil || n != 1 {
+		t.Fatalf("ExpirePendingApprovals = %d, %v; want the due pause expired", n, err)
+	}
+	if len(committer.claims) != 1 || committer.claims[0].Token != "due" {
+		t.Fatalf("claims = %+v, want the due pause's", committer.claims)
+	}
+	if out := logs.String(); !strings.Contains(out, "stale tool approval records") || !strings.Contains(out, errRead.Error()) {
+		t.Fatalf("log = %q, want the stale-record failure", out)
 	}
 }
 

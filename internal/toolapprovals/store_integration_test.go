@@ -359,6 +359,10 @@ func TestRecordsAreOwnerScoped(t *testing.T) {
 	if err != nil || len(stale) != 0 {
 		t.Fatalf("foreign stale = %+v, %v", stale, err)
 	}
+	f.walk(f.insert(f.input(4, 2, "call-r")), StatusAccepted, StatusRunning)
+	if running, err := f.store.Running(f.ctx, foreign); err != nil || len(running) != 0 {
+		t.Fatalf("foreign running = %+v, %v", running, err)
+	}
 	if err := f.store.Transition(f.ctx, foreign, rec.ID, StatusPending, StatusDeclined); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("foreign transition: err = %v", err)
 	}
@@ -385,6 +389,20 @@ func TestStaleAcceptedHonoursDecidedAt(t *testing.T) {
 	stale, err := f.store.StaleAccepted(f.ctx, f.owner, cutoff)
 	if err != nil || len(stale) != 1 || stale[0].ID != old.ID || !stale[0].DecidedAt.Before(cutoff) {
 		t.Fatalf("stale = %+v, %v; want only the record accepted an hour ago", stale, err)
+	}
+}
+
+func TestRunningListsOnlyRunningRecordsOldestFirst(t *testing.T) {
+	f := newFixture(t)
+	later := f.walk(f.insert(f.input(4, 0, "later")), StatusAccepted, StatusRunning)
+	earlier := f.walk(f.insert(f.input(4, 1, "earlier")), StatusAccepted, StatusRunning)
+	f.walk(f.insert(f.input(4, 2, "done")), StatusAccepted, StatusRunning, StatusDone)
+	f.walk(f.insert(f.input(4, 3, "accepted")), StatusAccepted)
+	f.insert(f.input(4, 4, "pending"))
+	f.exec(f.owner, `UPDATE aura.tool_approvals SET started_at = now() - interval '1 hour' WHERE id = $1::uuid`, earlier.ID)
+	running, err := f.store.Running(f.ctx, f.owner)
+	if err != nil || len(running) != 2 || running[0].ID != earlier.ID || running[1].ID != later.ID {
+		t.Fatalf("running = %+v, %v; want the two running records, the earlier start first", running, err)
 	}
 }
 

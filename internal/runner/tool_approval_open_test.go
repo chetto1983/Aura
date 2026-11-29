@@ -87,6 +87,10 @@ func (s *recordStore) StaleAccepted(_ context.Context, _ string, before time.Tim
 	}), nil
 }
 
+func (s *recordStore) Running(context.Context, string) ([]toolapprovals.Record, error) {
+	return s.list(func(rec toolapprovals.Record) bool { return rec.Status == toolapprovals.StatusRunning }), nil
+}
+
 func (*recordStore) SetScope(context.Context, string, string, string) error { return nil }
 
 // openCommitter closes a record and appends its call's answer in one step, as the pool committer
@@ -251,8 +255,8 @@ func TestLastDecidedAtReadsRecordsAndPauses(t *testing.T) {
 	if err != nil || !state.LastDecidedAt.Equal(decided.Add(15*time.Minute)) {
 		t.Fatalf("LastDecidedAt = %v, %v; want the draft's answer at %v", state.LastDecidedAt, err, decided.Add(15*time.Minute))
 	}
-	if n, err := h.r.closeStaleAccepted(ownedCtx(), time.Now()); err != nil || n != 0 {
-		t.Fatalf("closeStaleAccepted 25 minutes after the draft = %d, %v; want nothing closed", n, err)
+	if n, err := h.r.settleStaleRecords(ownedCtx(), time.Now()); err != nil || n != 0 {
+		t.Fatalf("settleStaleRecords 25 minutes after the draft = %d, %v; want nothing closed", n, err)
 	}
 }
 

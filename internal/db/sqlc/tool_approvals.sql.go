@@ -233,6 +233,57 @@ func (q *Queries) ListOpenToolApprovals(ctx context.Context, arg ListOpenToolApp
 	return items, nil
 }
 
+const listRunningToolApprovals = `-- name: ListRunningToolApprovals :many
+SELECT id, identity_id, conversation_id, pause_token, assistant_seq, call_index, tool_call_id, tool_name, source, execute_args, execute_fingerprint, review_binding, ran_note, brief, grant_tool, grant_action, status, approval_scope, operator_id, created_at, decided_at, started_at, finished_at FROM aura.tool_approvals
+WHERE identity_id = $1
+  AND status = 'running'
+ORDER BY started_at, id
+`
+
+func (q *Queries) ListRunningToolApprovals(ctx context.Context, identityID pgtype.UUID) ([]AuraToolApprovals, error) {
+	rows, err := q.db.Query(ctx, listRunningToolApprovals, identityID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AuraToolApprovals{}
+	for rows.Next() {
+		var i AuraToolApprovals
+		if err := rows.Scan(
+			&i.ID,
+			&i.IdentityID,
+			&i.ConversationID,
+			&i.PauseToken,
+			&i.AssistantSeq,
+			&i.CallIndex,
+			&i.ToolCallID,
+			&i.ToolName,
+			&i.Source,
+			&i.ExecuteArgs,
+			&i.ExecuteFingerprint,
+			&i.ReviewBinding,
+			&i.RanNote,
+			&i.Brief,
+			&i.GrantTool,
+			&i.GrantAction,
+			&i.Status,
+			&i.ApprovalScope,
+			&i.OperatorID,
+			&i.CreatedAt,
+			&i.DecidedAt,
+			&i.StartedAt,
+			&i.FinishedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listStaleAcceptedToolApprovals = `-- name: ListStaleAcceptedToolApprovals :many
 SELECT id, identity_id, conversation_id, pause_token, assistant_seq, call_index, tool_call_id, tool_name, source, execute_args, execute_fingerprint, review_binding, ran_note, brief, grant_tool, grant_action, status, approval_scope, operator_id, created_at, decided_at, started_at, finished_at FROM aura.tool_approvals
 WHERE identity_id = $1
