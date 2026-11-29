@@ -89,6 +89,7 @@ type parkTool struct {
 	spec        tools.Spec
 	log         *execLog
 	describeErr error
+	onDescribe  func()
 	described   []string // "<session id>/<tool call id>" per describe
 }
 
@@ -101,6 +102,9 @@ func (p *parkTool) Execute(_ context.Context, raw json.RawMessage) (tools.ToolRe
 
 func (p *parkTool) DescribeForApproval(ctx context.Context, _ json.RawMessage) (string, error) {
 	p.described = append(p.described, tools.SessionIDFromContext(ctx)+"/"+tools.ToolCallIDFromContext(ctx))
+	if p.onDescribe != nil {
+		p.onDescribe()
+	}
 	return "Skill obsoleta", p.describeErr
 }
 
