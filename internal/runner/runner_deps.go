@@ -80,8 +80,8 @@ type Deps struct {
 	// needs a ResumeCommitter that holds the same store (HasToolApprovals), and such a
 	// committer needs it: New refuses either half alone.
 	ToolApprovals ToolApprovalStore
-	// Paths reads where a parked turn stands on its path; a Runner with ToolApprovals needs it
-	// to continue a parked turn. The composition root passes the conversation store.
+	// Paths reads where a parked turn stands on its path; New refuses ToolApprovals without
+	// it. The composition root passes the conversation store.
 	Paths         PathReader
 	MessageDrafts *messagedrafts.Store
 	// MessageTasks settles the message task a scheduled draft's review answers. Nil leaves
@@ -320,6 +320,10 @@ func New(d Deps) *Runner {
 	// closes no parked turn, and the bulk resolve after it fails on migration 0160's trigger.
 	if d.ToolApprovals == nil && r.resumeCommitter.HasToolApprovals() {
 		panic("runner: a ResumeCommitter wired with SetToolApprovals needs Deps.ToolApprovals")
+	}
+	// Every predicate over an open parked turn reads its place on the path.
+	if d.ToolApprovals != nil && d.Paths == nil {
+		panic("runner: Deps.ToolApprovals needs Deps.Paths")
 	}
 	// One process-lifetime breaker shared by every per-turn agent (B-05). A provider
 	// outage trips it once and short-circuits subsequent turns until cooldown — the

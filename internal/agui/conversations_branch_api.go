@@ -1,6 +1,7 @@
 package agui
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -75,11 +76,19 @@ func (s *Server) handleEditBranch(w http.ResponseWriter, r *http.Request) {
 	s.forkAndRerun(w, r, id, body.DivergeSeq, role, body.Content)
 }
 
-// forkAndRerun takes the thread lock, forks, and re-runs over the fork, in that order. The
-// re-run chains every turn it writes to the turn before it, so the fork must be the turn
-// written last when it starts. Forked before the lock, a run that appended in between
-// became the fork's child (spec 2026-10-27, D10). The re-run streams exactly as handleRun
-// does; only the loaded history differs.
+// parkedTurnCloser closes a conversation's open parked turn before an edit forks it, as a new
+// message does; *runner.Runner satisfies it. It is read by type assertion, as threadTryLocker is.
+type parkedTurnCloser interface {
+	CloseParkedTurnForEdit(ctx context.Context, convID string) error
+}
+
+// forkAndRerun takes the thread lock, closes the parked turn, forks, and re-runs over the fork,
+// in that order. The re-run chains every turn it writes to the turn before it, so the fork must
+// be the turn written last when it starts. Forked before the lock, a run that appended in
+// between became the fork's child (spec 2026-10-27, D10). An edit is a new message, so it
+// dismisses the parked turn's cards first, while that turn's answers still land on its own
+// chain (spec 2026-11-27, amended 2026-11-29). The re-run streams exactly as handleRun does;
+// only the loaded history differs.
 func (s *Server) forkAndRerun(w http.ResponseWriter, r *http.Request, convID string, divergeSeq int, role, content string) {
 	ctx := r.Context()
 	var unlock func()
@@ -92,6 +101,12 @@ func (s *Server) forkAndRerun(w http.ResponseWriter, r *http.Request, convID str
 		}
 		defer unlock()
 		ctx = runner.WithThreadLockHeld(ctx)
+	}
+	if closer, ok := s.run.(parkedTurnCloser); ok {
+		if err := closer.CloseParkedTurnForEdit(scopedCtx(ctx), convID); err != nil {
+			writeStoreErr(w, err)
+			return
+		}
 	}
 	leaf, err := s.conv.ForkBranch(scopedCtx(ctx), convID, divergeSeq, role, content)
 	if err != nil {

@@ -71,6 +71,7 @@ func TestHeldSteerNeverExpiresUntilReleased(t *testing.T) {
 	if err := store.Push(convID, "cockpit", "held steer"); err != nil {
 		t.Fatal(err)
 	}
+	pastDue(t, pool, convID) // unheld, Drain would now skip it and the sweep expire it
 	if err := store.Hold(t.Context(), convID); err != nil {
 		t.Fatalf("Hold: %v", err)
 	}

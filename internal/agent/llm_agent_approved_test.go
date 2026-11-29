@@ -19,16 +19,20 @@ import (
 
 const preludeArchiveArgs = `{"action":"delete","name":"archived-skill"}`
 
-// recordingParkClient is parkClient that also keeps every request it was sent.
+// recordingParkClient is parkClient that also keeps every request it was sent, with the model
+// round its context carried.
 type recordingParkClient struct {
 	*parkClient
-	mu   sync.Mutex
-	reqs []llm.Request
+	mu     sync.Mutex
+	reqs   []llm.Request
+	rounds []uint32
 }
 
 func (c *recordingParkClient) Stream(ctx context.Context, req llm.Request) (<-chan llm.Chunk, error) {
+	round, _ := modelRoundFromContext(ctx)
 	c.mu.Lock()
 	c.reqs = append(c.reqs, req)
+	c.rounds = append(c.rounds, round.ordinal)
 	c.mu.Unlock()
 	return c.parkClient.Stream(ctx, req)
 }
@@ -37,6 +41,12 @@ func (c *recordingParkClient) requests() []llm.Request {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return slices.Clone(c.reqs)
+}
+
+func (c *recordingParkClient) requestRounds() []uint32 {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return slices.Clone(c.rounds)
 }
 
 // preludeFixture is a strict-profile continuation of a parked turn: the loaded history ends with
@@ -305,23 +315,30 @@ func TestHookRewriteOfAnApprovedCallIsARefusal(t *testing.T) {
 	}
 }
 
+// Without approved calls nothing runs before the model: no Start, the first request is model
+// round 1, and it carries the loaded history as loaded.
 func TestNoApprovedCallsNoPrelude(t *testing.T) {
 	history := parkedHistory([]llm.ToolCall{toolCall("A", "read_notes", readA)}, "A")
-	var first []llm.Request
-	for _, approved := range [][]tools.ApprovedCall{nil, {}} {
-		f := newPreludeFixture(t, preludeOptions{approved: approved, history: history})
-		f.convID = "fixed"
-		evs := f.run(t, personCtx())
-		assertKinds(t, evs, "final")
-		first = append(first, f.client.requests()[0])
-	}
-	first[0].Messages, first[1].Messages = stripSessionIDs(first[0].Messages), stripSessionIDs(first[1].Messages)
-	if !reflect.DeepEqual(first[0].Messages, first[1].Messages) || !reflect.DeepEqual(first[0].Tools, first[1].Tools) {
-		t.Fatalf("first requests differ:\n%+v\n%+v", first[0], first[1])
+	for name, approved := range map[string][]tools.ApprovedCall{"nil": nil, "empty": {}} {
+		t.Run(name, func(t *testing.T) {
+			f := newPreludeFixture(t, preludeOptions{approved: approved, history: history})
+			evs := f.run(t, personCtx())
+			assertKinds(t, evs, "final")
+			if len(f.log.entries()) != 0 || slices.ContainsFunc(evs, func(ev *Event) bool { return ev.Actions.ToolInvocation != nil }) {
+				t.Fatalf("ran %v with events %+v, want no call before the model", f.log.entries(), evs)
+			}
+			if rounds := f.client.requestRounds(); rounds[0] != 1 {
+				t.Fatalf("model rounds = %v, want the first request on round 1", rounds)
+			}
+			got := slices.DeleteFunc(slices.Clone(f.client.requests()[0].Messages), func(m llm.Message) bool {
+				return m.Role == llm.RoleSystem || strings.HasPrefix(m.Content, "<budget>")
+			})
+			if !reflect.DeepEqual(got, history) {
+				t.Fatalf("first request messages = %+v, want the loaded history %+v", got, history)
+			}
+		})
 	}
 }
-
-func stripSessionIDs(msgs []llm.Message) []llm.Message { return slices.Clone(msgs) }
 
 // The accept names the dispatch's conversation, which on the main path is both the context's
 // session and the reservation key's conversation. A headless root keys its ledger on another

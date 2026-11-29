@@ -3,10 +3,12 @@ package runner
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/chetto1983/aura/internal/agent/agenttest"
+	"github.com/chetto1983/aura/internal/approvaltext"
 	"github.com/chetto1983/aura/internal/askuser"
 	"github.com/chetto1983/aura/internal/conversations"
 	"github.com/chetto1983/aura/internal/llm"
@@ -145,4 +147,35 @@ func TestExpirePendingApprovalsErrorAndConflictPaths(t *testing.T) {
 			t.Fatalf("ExpirePendingApprovals = %d, %v; want 1 and wrapped hook error", expired, err)
 		}
 	})
+}
+
+// failingRelease holds the steers and never gives them back.
+type failingRelease struct{}
+
+func (failingRelease) Hold(context.Context, string) error { return nil }
+
+func (failingRelease) Release(context.Context, string) error {
+	return errors.New("the steer queue is unreachable")
+}
+
+// I3: the steer release after a committed resolve is log-only. A failure leaves the steers held,
+// and the resolve still runs its hook and the sweep the rest of its candidates.
+func TestAFailedReleaseAfterTheCommitStillRunsTheHook(t *testing.T) {
+	parked := askuser.Pending{Token: "parked", ConversationID: "conv", ToolCallID: "call-parked",
+		ResumeContext: []byte(`{"type":"` + approvaltext.ToolApprovalType + `"}`)}
+	hooked := askuser.Pending{Token: "hooked", ConversationID: "other", ToolCallID: "call-hooked", ResumeContext: []byte(`{}`)}
+	var hooks []string
+	r := &Runner{
+		approvalExpiry:  &scriptedApprovalExpiryStore{due: []askuser.Pending{parked, hooked}},
+		resumeCommitter: &scriptedExpiryCommitter{},
+		steerHold:       failingRelease{},
+		resumeHook: func(_ context.Context, p askuser.Pending, _ ResponseInput) error {
+			hooks = append(hooks, p.Token)
+			return nil
+		},
+	}
+	expired, err := r.ExpirePendingApprovals(context.Background(), time.Now(), 10)
+	if err != nil || expired != 2 || !slices.Equal(hooks, []string{"hooked"}) {
+		t.Fatalf("ExpirePendingApprovals = %d, %v, hooks %v; want both expired and the hook run", expired, err, hooks)
+	}
 }

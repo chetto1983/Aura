@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"time"
 
 	"github.com/chetto1983/aura/internal/conversations"
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/llm"
+	"github.com/chetto1983/aura/internal/redact"
 	"github.com/chetto1983/aura/internal/toolapprovals"
 )
 
@@ -76,13 +78,13 @@ func (r *Runner) openParkedTurn(ctx context.Context, convID string) (parkedTurnS
 	if r.paths == nil {
 		return parkedTurnState{}, true, errors.New("runner: an open parked turn needs Deps.Paths")
 	}
-	state := parkedTurnState{AssistantSeq: open[0].AssistantSeq}
+	seq, anchor, after, err := r.parkedTurnOnPath(ctx, convID, open)
+	if err != nil {
+		return parkedTurnState{}, true, err
+	}
+	state := parkedTurnState{AssistantSeq: seq}
 	if state.Records, err = r.toolApprovals.Decided(ctx, owner, convID, state.AssistantSeq); err != nil {
 		return parkedTurnState{}, true, fmt.Errorf("read the parked turn's records: %w", err)
-	}
-	anchor, after, _, err := r.paths.PathAfter(ctx, convID, 0, state.AssistantSeq)
-	if err != nil {
-		return parkedTurnState{}, true, fmt.Errorf("read the parked turn: %w", err)
 	}
 	pending, err := r.pause.ListPending(ctx, convID)
 	if err != nil {
@@ -95,6 +97,33 @@ func (r *Runner) openParkedTurn(ctx context.Context, convID string) (parkedTurnS
 	}
 	state.LastDecidedAt = lastDecision(state.Records, anchor, after)
 	return state, true, nil
+}
+
+// parkedTurnOnPath is the open records' parked turn on the run's path (the context's branch leaf,
+// or the turn written last), read with its place on that path. Records of a turn off the path
+// stay open only until the next close, so the first such turn answers when none is on it.
+func (r *Runner) parkedTurnOnPath(ctx context.Context, convID string, open []toolapprovals.Record) (int, conversations.PathTurn, []conversations.PathTurn, error) {
+	var seqs []int
+	for _, rec := range open {
+		if !slices.Contains(seqs, rec.AssistantSeq) {
+			seqs = append(seqs, rec.AssistantSeq)
+		}
+	}
+	var first conversations.PathTurn
+	var firstAfter []conversations.PathTurn
+	for i, seq := range seqs {
+		anchor, after, onPath, err := r.paths.PathAfter(ctx, convID, branchLeaf(ctx), seq)
+		if err != nil {
+			return 0, conversations.PathTurn{}, nil, fmt.Errorf("read the parked turn: %w", err)
+		}
+		if onPath {
+			return seq, anchor, after, nil
+		}
+		if i == 0 {
+			first, firstAfter = anchor, after
+		}
+	}
+	return seqs[0], first, firstAfter, nil
 }
 
 // lastDecision is when the turn's last card was decided (D21): the latest record decision, or the
@@ -122,25 +151,34 @@ func (r *Runner) holdBehindParkedTurn(ctx context.Context, convID string) (bool,
 	if err != nil || !open {
 		return open, err
 	}
-	if r.steerHold != nil {
-		if err := r.steerHold.Hold(ctx, convID); err != nil {
-			return true, fmt.Errorf("hold the steers behind the parked turn: %w", err)
-		}
-	}
-	return true, nil
+	return true, r.holdSteers(ctx, convID)
 }
 
-// releaseIfClosed gives the held steers their clock back once no record of the conversation is
-// open. Every method that settles a record calls it after its commit.
-func (r *Runner) releaseIfClosed(ctx context.Context, convID string) error {
+// holdSteers stops the expiry of the conversation's queued steers behind its parked turn.
+func (r *Runner) holdSteers(ctx context.Context, convID string) error {
 	if r.steerHold == nil {
 		return nil
 	}
-	if _, open, err := r.openParkedTurn(ctx, convID); err != nil || open {
-		return err
-	}
-	if err := r.steerHold.Release(ctx, convID); err != nil {
-		return fmt.Errorf("release the steers behind the parked turn: %w", err)
+	if err := r.steerHold.Hold(ctx, convID); err != nil {
+		return fmt.Errorf("hold the steers behind the parked turn: %w", err)
 	}
 	return nil
+}
+
+// releaseIfClosed gives the held steers their clock back once no record of the conversation is
+// open. Every method that settles a record calls it after its commit. A failure is only logged: it
+// leaves the steers held, which the next run still drains, never lost, and the commit before it
+// must not read as failed.
+func (r *Runner) releaseIfClosed(ctx context.Context, convID string) {
+	if r.steerHold == nil {
+		return
+	}
+	_, open, err := r.openParkedTurn(ctx, convID)
+	if err == nil && !open {
+		err = r.steerHold.Release(ctx, convID)
+	}
+	if err != nil {
+		slog.Warn("runner: the steers behind a closed parked turn stay held",
+			"conv", redact.Line(convID), "err", redact.Line(err.Error()))
+	}
 }

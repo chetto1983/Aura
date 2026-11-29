@@ -398,16 +398,19 @@ func TestNewRefusesToolApprovalsWithoutTheCommitterStore(t *testing.T) {
 	store := toolapprovals.NewStore(nil)
 	wired := NewPoolResumeCommitter(nil, nil, nil)
 	wired.SetToolApprovals(store)
+	paths := convPaths{}
 	for name, tc := range map[string]struct {
 		committer ResumeCommitter
 		runner    ToolApprovalStore
+		paths     PathReader
 		refused   bool
 	}{
-		"default split committer":                     {nil, store, true},
-		"pool committer without the store":            {NewPoolResumeCommitter(nil, nil, nil), store, true},
-		"pool committer with the store":               {wired, store, false},
-		"committer with the store, runner without it": {wired, nil, true},
-		"neither holds the store":                     {NewPoolResumeCommitter(nil, nil, nil), nil, false},
+		"default split committer":                     {nil, store, paths, true},
+		"pool committer without the store":            {NewPoolResumeCommitter(nil, nil, nil), store, paths, true},
+		"pool committer with the store":               {wired, store, paths, false},
+		"the store without the path reader":           {wired, store, nil, true},
+		"committer with the store, runner without it": {wired, nil, paths, true},
+		"neither holds the store":                     {NewPoolResumeCommitter(nil, nil, nil), nil, nil, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			defer func() {
@@ -415,7 +418,7 @@ func TestNewRefusesToolApprovalsWithoutTheCommitterStore(t *testing.T) {
 					t.Fatalf("New refused = %v, want %v", refused, tc.refused)
 				}
 			}()
-			New(Deps{Conv: newFakeConvStore(), Pause: newFakePauseStore(), ResumeCommitter: tc.committer, ToolApprovals: tc.runner})
+			New(Deps{Conv: newFakeConvStore(), Pause: newFakePauseStore(), ResumeCommitter: tc.committer, ToolApprovals: tc.runner, Paths: tc.paths})
 		})
 	}
 }
