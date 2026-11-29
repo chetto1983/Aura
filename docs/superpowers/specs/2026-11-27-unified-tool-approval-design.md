@@ -111,7 +111,7 @@ returns:
   today.
 
 Reviews run where the IO they need is available; shell needs the box routed. A review error is not an approval: the
-call proceeds to normal dispatch, where the tool or the gateway refuses it as today.
+call is refused at park time with the review's own error text and never dispatched (ruling T8-Q1).
 
 Deny policies are checked before any review, so a denied call is refused, never parked (map R12, for the four paths).
 

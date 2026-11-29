@@ -617,7 +617,7 @@ type CallReview struct {
     - `TestGatedCallParksInsteadOfExecuting`: `Approval.Fingerprint == CallFingerprint(args)`.
     - `TestSeveralParksInOneTurn`: `CallIndex` 0 and 1, model order.
     - `TestDraftsAndHostReviewParkFirst`.
-    - `TestNoParkWithout`, table-driven: switch off, no responder, delegated, no identity, deferred and unloaded, deny policy, review error, `text_response` in the batch. Every case dispatches as today.
+    - `TestNoParkWithout`, table-driven: switch off, no responder, delegated, no identity, deferred and unloaded, deny policy, review error, `text_response` in the batch. A review error is refused at park time with the review's text (ruling T8-Q1); every other case dispatches as today.
     - `TestReviewSeesTheCallContext` (AM-4): through `pauseCalls`, a session grant recorded for the conversation skips the park; the describer sees `SessionIDFromContext == a.sessionID`.
     - `TestIdenticalGatedCallsInOneTurnParkOnce`.
     - `TestAskUserWithAGatedCallKeepsAskUserPrecedence`: one ask_user pause; the gated call is dropped, unrun.

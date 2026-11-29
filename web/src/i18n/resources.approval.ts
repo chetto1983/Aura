@@ -75,6 +75,7 @@ export const approvalEn = {
       confirmCancelYes: 'Stop run',
       confirmCancelNo: 'Keep running',
       error: "Couldn't resume this run. It may have already been answered or cancelled.",
+      busy: 'Conversation busy: try again in a moment.',
     },
     terminal: {
       expired: 'Expired — auto-resolved.',
@@ -159,6 +160,7 @@ export const approvalIt = {
       confirmCancelNo: 'Continua',
       error:
         'Impossibile riprendere questa esecuzione. Potrebbe essere già stata gestita o annullata.',
+      busy: 'Conversazione occupata: riprova tra poco.',
     },
     terminal: {
       expired: 'Scaduta — risolta automaticamente.',

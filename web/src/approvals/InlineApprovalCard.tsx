@@ -17,6 +17,7 @@ import {
 } from './approvalState';
 import type { ApprovalResolution, ApprovalResolutionAttempt } from './useThreadApprovals';
 import {
+  isConversationBusy,
   useResolveApproval,
   type Approval,
   type ResolveAction,
@@ -274,7 +275,9 @@ export function InlineApprovalCard({
           variant="destructive"
           className="bg-surface"
         >
-          <AlertDescription>{t('approval.card.error')}</AlertDescription>
+          <AlertDescription>
+            {t(isConversationBusy(resolve.error) ? 'approval.card.busy' : 'approval.card.error')}
+          </AlertDescription>
         </Alert>
       ) : null}
     </>,

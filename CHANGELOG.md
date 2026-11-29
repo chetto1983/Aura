@@ -42,9 +42,8 @@ Notable changes to Aura, newest first. Each section is also the text of its
   pause. A Go data upgrade (the `aura.data_upgrades` mechanism of migration 0159, run by
   `aura db migrate`) moves each `pending` record to `expired`, each `accepted` record to
   `not_run` and each `running` record to `unknown`, and appends a text written for the revert
-  on its call id, before the reverted
-  binary serves. The legacy text does not fit, since it names an earlier version, and
-  `accepted` cannot move to `expired`.
+  on its call id, before the reverted binary serves. The legacy text does not fit, since it
+  names an earlier version, and `accepted` cannot move to `expired`.
 - If a revert forgets it, migration 0160's trigger still guards the pending records.
   `CheckMigrationHead` refuses to boot a binary whose newest embedded migration is not the
   database's version, so any reverting release that can boot keeps 0160 embedded, and with it

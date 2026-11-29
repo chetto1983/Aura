@@ -139,9 +139,9 @@ type LlmAgentConfig struct {
 	// (dev-parity). The composition roots inject the one process-wide *gateway.Gateway.
 	Gateway       *gateway.Gateway
 	MessageDrafts MessageDraftCreator
-	// ParkApprovals lets the agent park a call the gateway would ask the operator about,
-	// instead of dispatching it into the gateway's challenge (llm_agent_approval.go). Only
-	// the runner of an interactive conversation sets it; drafts and host review park without it.
+	// ParkApprovals lets the agent park a call the gateway would ask the operator about
+	// (llm_agent_approval.go); unparked, the gateway refuses it at its dispatch. Only the runner
+	// of an interactive conversation sets it; drafts and host review park without it.
 	ParkApprovals bool
 	// ApprovedCalls are the accepted calls of the parked turn this run continues, in the model's
 	// order. The run executes them as one dispatch batch before its first model call

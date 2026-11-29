@@ -10,6 +10,7 @@ import (
 	"github.com/chetto1983/aura/internal/agent"
 	"github.com/chetto1983/aura/internal/agent/agenttest"
 	"github.com/chetto1983/aura/internal/agent/tools"
+	"github.com/chetto1983/aura/internal/approvaltext"
 	"github.com/chetto1983/aura/internal/askuser"
 	"github.com/chetto1983/aura/internal/conversations"
 	"github.com/chetto1983/aura/internal/llm"
@@ -148,5 +149,33 @@ func TestApprovalWithOptionsIsAnsweredByItsOption(t *testing.T) {
 	}
 	if got := promptForPause(d, p, bufio.NewReader(strings.NewReader("y\n"))); got.Action != askuser.ActionDecline {
 		t.Fatalf("a typed yes = %+v, want a decline", got)
+	}
+}
+
+// The gateway card names what it acts on in its presentation, not in its question: the REPL
+// shows that line too, and lists the decline after every scope.
+func TestTheReplCardShowsItsTargetAndNumbersTheDeclineLast(t *testing.T) {
+	d, out, _ := testChatDeps(t, "", agenttest.NewFakeClient())
+	card, err := approvaltext.ToolApprovalContext("board__move", approvaltext.Presentation{
+		Key: approvaltext.GatewayKey, Params: map[string]string{
+			"tool": "board__move", "risk": "destructive", "args": "action, id", "target": "Fattura fornitore",
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := askuser.Pending{
+		Token: "tok", ToolCallID: "G", Kind: tools.KindApproval, Question: "Approve board__move?", ResumeContext: card,
+		Options: []byte(`[{"label":"Once","value":"a"},{"label":"This session","value":"b"},{"label":"Always","value":"c"}]`),
+	}
+
+	got := promptForPause(d, p, bufio.NewReader(strings.NewReader("4\n")))
+
+	if got.Action != askuser.ActionDecline {
+		t.Fatalf("answer to 4 = %+v, want the decline", got)
+	}
+	want := "Approve board__move?\ntarget: Fattura fornitore\x1b[0m\n  1) Once\n  2) This session\n  3) Always\n  4) Decline\nselect 1-4: "
+	if !strings.Contains(out.String(), want) {
+		t.Fatalf("prompt = %q, want %q", out.String(), want)
 	}
 }
