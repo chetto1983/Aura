@@ -102,3 +102,25 @@ func TestShellStandingActionIsBoundedExactAndRedacted(t *testing.T) {
 		t.Fatal("the subject does not say the command and where it runs")
 	}
 }
+
+// The digest pins a lexical directory, and the box resolves `..` through symlinks: an "always"
+// for /workspace/out must not run in /workspace/out/x/.., which may be another directory, and a
+// directory that is not in its clean form offers none.
+func TestAStandingApprovalNeedsADirectoryInItsCleanForm(t *testing.T) {
+	t.Setenv("AURA_SHELL_DESTRUCTIVE_PATTERNS", rmPattern)
+	box := markerBox()
+	s := &ShellExec{Router: routerWith(box), Standing: standingStub{shellStandingAction("rm -rf build", "/workspace/out"): true}}
+	for _, cwd := range []string{"/workspace/out/x/..", "/workspace/out/", "/workspace//out", "/workspace/./out"} {
+		call := map[string]any{"command": "rm -rf build", "cwd": cwd}
+		if review := reviewOf(t, s, "sess-clean", call); !review.Needed || review.StandingAction != "" {
+			t.Errorf("%s: review = %+v, want a card that offers no standing subject", cwd, review)
+		}
+		_, err := s.Execute(ctxWith(t, "sess-clean", "call-rm"), mustJSON(t, call))
+		if _, ok := errors.AsType[*OperatorRequiredError](err); !ok {
+			t.Errorf("%s: err = %v, want the operator-required refusal", cwd, err)
+		}
+	}
+	if ran := ranCommands(box); len(ran) != 0 {
+		t.Fatalf("the box ran %v", ran)
+	}
+}
