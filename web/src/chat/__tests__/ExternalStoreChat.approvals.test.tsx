@@ -326,69 +326,72 @@ describe('ExternalStoreChat approval gate', () => {
         "Approva l'annullamento di un'attività non pianificata in questa chat?",
       ],
     ],
-  ] as const)('renders every tool approval key in %s and locks the composer', async (language, lines) => {
-    await i18n.changeLanguage(language);
-    const parked = (key: string, params: Record<string, string>, call: string): Approval => ({
-      ...row(`park-${call}`, 'Approve this call?'),
-      kind: 'approval',
-      options: [],
-      priority: 80,
-      presentation: { key, params },
-      tool_call_id: call,
-    });
-    const plugin = {
-      plugin: 'broker',
-      source: 'github.com/acme/broker@1f2e',
-      skills: '(1): analyze',
-      connectors: '(0): none',
-      digest: 'cd34',
-    };
-    vi.stubGlobal(
-      'fetch',
-      approvalsFetch(
-        [
-          parked(
-            'approval.gateway.mutation',
-            { tool: 'skill_manage', risk: 'destructive', args: 'action, name' },
-            'g',
-          ),
-          parked(
-            'approval.shell.command',
-            { cwd: '/workspace', command: 'rm -rf build', digest: 'ab12' },
-            's',
-          ),
-          parked(
-            'approval.plugin.install',
-            { ...plugin, skipped: '(0): none', mcp: 'enabled', notes: '(0): none' },
-            'pi',
-          ),
-          parked('approval.plugin.remove', { ...plugin, data: 'kept' }, 'pr'),
-          parked(
-            'approval.task.cancel',
-            {
-              task: 'report',
-              kind: 'agent_job',
-              schedule: 'every day 07:00',
-              next: 'none',
-              payload: 'send the report',
-              digest: 'aa77',
-            },
-            't',
-          ),
-        ],
-        [],
-      ),
-    );
-    renderChat(<ExternalStoreChat threadId="c-1" />);
+  ] as const)(
+    'renders every tool approval key in %s and locks the composer',
+    async (language, lines) => {
+      await i18n.changeLanguage(language);
+      const parked = (key: string, params: Record<string, string>, call: string): Approval => ({
+        ...row(`park-${call}`, 'Approve this call?'),
+        kind: 'approval',
+        options: [],
+        priority: 80,
+        presentation: { key, params },
+        tool_call_id: call,
+      });
+      const plugin = {
+        plugin: 'broker',
+        source: 'github.com/acme/broker@1f2e',
+        skills: '(1): analyze',
+        connectors: '(0): none',
+        digest: 'cd34',
+      };
+      vi.stubGlobal(
+        'fetch',
+        approvalsFetch(
+          [
+            parked(
+              'approval.gateway.mutation',
+              { tool: 'skill_manage', risk: 'destructive', args: 'action, name' },
+              'g',
+            ),
+            parked(
+              'approval.shell.command',
+              { cwd: '/workspace', command: 'rm -rf build', digest: 'ab12' },
+              's',
+            ),
+            parked(
+              'approval.plugin.install',
+              { ...plugin, skipped: '(0): none', mcp: 'enabled', notes: '(0): none' },
+              'pi',
+            ),
+            parked('approval.plugin.remove', { ...plugin, data: 'kept' }, 'pr'),
+            parked(
+              'approval.task.cancel',
+              {
+                task: 'report',
+                kind: 'agent_job',
+                schedule: 'every day 07:00',
+                next: 'none',
+                payload: 'send the report',
+                digest: 'aa77',
+              },
+              't',
+            ),
+          ],
+          [],
+        ),
+      );
+      renderChat(<ExternalStoreChat threadId="c-1" />);
 
-    const cards = await screen.findByTestId('thread-approvals');
-    await waitFor(() => {
-      for (const line of lines) expect(cards.textContent).toContain(line);
-    });
-    expect(cards.textContent).not.toContain('Approve this call?');
-    const composer = await screen.findByTestId('chat-composer');
-    expect(composer.getAttribute('aria-disabled')).toBe('true');
-  });
+      const cards = await screen.findByTestId('thread-approvals');
+      await waitFor(() => {
+        for (const line of lines) expect(cards.textContent).toContain(line);
+      });
+      expect(cards.textContent).not.toContain('Approve this call?');
+      const composer = await screen.findByTestId('chat-composer');
+      expect(composer.getAttribute('aria-disabled')).toBe('true');
+    },
+  );
 
   // The operator's rejection is a refusal too (spec 2026-10-12): a decline marks the call the
   // tool approval parked Refused at once, before any reload, and it stops waiting. An accept
