@@ -1,0 +1,1 @@
+import{t as e}from"./web-DZv23Ur_.js";e();
