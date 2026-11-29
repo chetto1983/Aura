@@ -383,25 +383,6 @@ func TestApprovedCallUnderProductionIsDenied(t *testing.T) {
 	assertDenyFactReason(t, store, "no_approver")
 }
 
-func TestHeadlessWithAnAlwaysGrantStaysDenied(t *testing.T) {
-	t.Parallel()
-	store := &fakeStore{}
-	g := New(config.ProfileSingleUserHardened, store)
-	grants := newFakeGrants()
-	grants.rows[policyKey("skill_manage", "delete")] = testIdentity
-	g.SetGrantStore(grants)
-	ctx := identityctx.WithIdentityID(context.Background(), testIdentity)
-
-	v, err := g.Decide(ctx, gatedSpec(), obsoleteSkillArgs, testKey())
-	if err != nil || v.Decision != Deny || !strings.Contains(v.Reason, "no interactive approver") {
-		t.Fatalf("Decide = %+v, %v; want the no-approver deny", v, err)
-	}
-	if len(store.reserves()) != 0 {
-		t.Fatal("an always grant let a headless run through")
-	}
-	assertDenyFactReason(t, store, "no_approver")
-}
-
 func TestSyncWorkerWithASessionGrantIsAllowed(t *testing.T) {
 	t.Parallel()
 	g, store, ctx := approvedGateway()

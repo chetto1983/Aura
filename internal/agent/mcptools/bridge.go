@@ -87,6 +87,7 @@ func (b *bridgedTool) refreshSpec(t *sdkmcp.Tool) {
 	// reported by warnIfDeferralWouldFlip on the reconnect path, never applied.
 	spec.Deferred = b.policy.deferredTool(b.name)
 	spec.Mutating, spec.Destructive = mcpToolRisk(b.policy, t)
+	spec.Precautionary = precautionaryRisk(b.policy, t)
 	applyMCPOperationMetadata(&spec)
 	if oldMutating != spec.Mutating {
 		slog.Warn("mcp tool mutating flag changed on reconnect",
@@ -171,6 +172,7 @@ func specFromToolDefWithPolicy(namespace string, t *sdkmcp.Tool, policy bridgePo
 		Deferred:            policy.deferredTool(t.Name),
 		Mutating:            mutating,
 		Destructive:         destructive,
+		Precautionary:       precautionaryRisk(policy, t),
 		TrustedRecipeSource: policy.recipeSource,
 		TrustedRecipeTool:   t.Name,
 		MCPServer:           namespace,

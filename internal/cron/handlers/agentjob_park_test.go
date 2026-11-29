@@ -59,3 +59,38 @@ func TestAgentJobGatedCallIsRefusedNotParked(t *testing.T) {
 		t.Fatalf("ledger rows = %+v, want one no_approver deny fact", store.rows)
 	}
 }
+
+// alwaysGrants holds one standing grant, for one identity.
+type alwaysGrants struct{ identity, tool, action string }
+
+func (alwaysGrants) Grant(context.Context, string, string, string, string) error { return nil }
+
+func (a alwaysGrants) Has(_ context.Context, identity, tool, action string) (bool, error) {
+	return identity == a.identity && tool == a.tool && action == a.action, nil
+}
+
+// The job runs as the task's owner, so the owner's "always" answers it with nobody there.
+func TestAgentJobRunsAGatedCallItsOwnerAlwaysApproved(t *testing.T) {
+	t.Parallel()
+	store := &ledgerStore{}
+	skill := &scheduledMutationTool{}
+	registry := tools.NewRegistry()
+	registry.Register(skill)
+	fc := agenttest.NewFakeClient(
+		agenttest.ToolCallTurn(agenttest.MakeToolCall("g1", "skill_manage", `{"action":"delete","name":"obsolete-skill"}`)),
+		agenttest.ToolCallTurn(agenttest.MakeToolCall("final", "text_response", `{"text":"Deleted."}`)),
+	)
+	g := gateway.New(config.ProfileSingleUserHardened, store)
+	g.SetGrantStore(alwaysGrants{identity: identityctx.LocalOperatorIdentity, tool: "skill_manage", action: "delete"})
+	handler := AgentJobHandler{Deps: AgentDeps{Client: fc, Registry: registry, Gateway: g}}
+
+	if _, err := handler.Run(identityctx.WithIdentityID(context.Background(), identityctx.LocalOperatorIdentity), Job{
+		Payload: []byte(`{"goal":"remove the obsolete skill"}`), StepBudget: 10,
+		RunID: "run-granted", OriginConversationID: "11111111-1111-1111-1111-111111111111",
+	}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if skill.effects != 1 {
+		t.Fatalf("effects = %d, want the granted call to run once", skill.effects)
+	}
+}

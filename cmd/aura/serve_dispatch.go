@@ -282,7 +282,8 @@ func newCronAgentDeps(chat *chatEnv) handlers.AgentDeps {
 		// them mid-LLM-call (#53/D-42). Env-tunable: AURA_AGENT_JOB_MAX_DURATION_SEC.
 		MaxDuration: time.Duration(chat.cfg.AgentJobMaxDurationSec) * time.Second,
 		// The same policy PEP the interactive runner uses (GATE-01): a headless agent_job
-		// has no responder, so a mutating GateRecommended call degrades to deny-with-guidance.
+		// has no responder, so a gated call with no "always" grant and no precaution exemption
+		// is denied with guidance.
 		Gateway: chat.gateway,
 		// The job's clock: the identity's zone, then the deployment's, as an interactive turn.
 		Timezones: onboarding.NewProfileStore(chat.pool),
