@@ -14,6 +14,7 @@ import (
 	"github.com/chetto1983/aura/internal/agui"
 	"github.com/chetto1983/aura/internal/channels"
 	"github.com/chetto1983/aura/internal/identityctx"
+	"github.com/chetto1983/aura/internal/runner"
 	"github.com/google/uuid"
 )
 
@@ -180,5 +181,23 @@ func TestDrainShutdownCancelsDetachedRunsBeforeJoiningChannels(t *testing.T) {
 
 	if !slices.Equal(order, []string{"web", "detached runs", "channels"}) {
 		t.Fatalf("drain order = %v, want every web turn, detached ones included, cancelled before the channels are joined", order)
+	}
+}
+
+// The drain tells the runner first, so a turn it cancels from then on is not logged as a Stop.
+func TestDrainShutdownTellsTheRunnerBeforeItCancelsAnyTurn(t *testing.T) {
+	run := &runner.Runner{}
+	var toldBeforeTheWebTurns bool
+	env := &serveEnv{
+		chatEnv:          &chatEnv{run: run},
+		httpSrv:          &http.Server{},
+		channels:         channels.NewRegistry(),
+		beginWebShutdown: func() { toldBeforeTheWebTurns = run.ShuttingDown() },
+	}
+
+	drainShutdown(context.Background(), env)
+
+	if !toldBeforeTheWebTurns {
+		t.Fatal("the web turns were cancelled before the runner knew the daemon was stopping")
 	}
 }

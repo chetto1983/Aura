@@ -7,6 +7,7 @@ import (
 	"iter"
 	"log/slog"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/chetto1983/aura/internal/agent"
@@ -102,6 +103,7 @@ type Runner struct {
 	// gateway.OwnsToolStartRows for why a second writer of that row breaks GATE-03/04.
 	gatewayOwnsToolStarts bool
 
+	stopping       atomic.Bool // set by BeginShutdown
 	titleTimeout   time.Duration
 	titleFlights   sync.Map
 	teacherTimeout time.Duration

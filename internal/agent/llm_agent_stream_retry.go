@@ -161,11 +161,11 @@ func isTLSRecordCorruption(err error) bool {
 
 // reportLLMError logs and counts a failed LLM call and reports whether the run's caller
 // stopped it. A stop the caller asked for, a canceled error with the run's own context
-// done, is not an LLM failure: it logs at INFO and stays out of the error metric. A
-// deadline is a timeout and stays an error.
+// canceled, is not an LLM failure: it logs at INFO and stays out of the error metric. A
+// deadline, the run's own included, is a timeout and stays an error.
 func (a *LlmAgent) reportLLMError(ic InvocationContext, requestID, prefix string, err error) bool {
 	kind := llmErrorKind(prefix, err)
-	if errors.Is(err, context.Canceled) && ic.Ctx.Err() != nil {
+	if errors.Is(err, context.Canceled) && errors.Is(ic.Ctx.Err(), context.Canceled) {
 		slog.Info("agent llm call stopped by the caller", "request_id", redact.Line(requestID), "thread_id", redact.Line(a.sessionID), "kind", kind)
 		return true
 	}
