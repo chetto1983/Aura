@@ -5,18 +5,16 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
-	"path"
 	"slices"
 	"strings"
-	"sync"
 	"testing"
 
+	"github.com/chetto1983/aura/internal/agent/agenttest/shellbox"
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/approvaltext"
 	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/gateway"
 	"github.com/chetto1983/aura/internal/llm"
-	"github.com/chetto1983/aura/internal/sandbox/usersandbox"
 	"github.com/chetto1983/aura/internal/toolapprovals"
 	"github.com/google/uuid"
 )
@@ -28,60 +26,12 @@ const (
 
 var errDockerDown = errors.New("dockerd down")
 
-// shellBox is a workspace container double. It runs nothing: each wrapped command is logged as
-// "<dir>: <command>" and answered with the cwd marker the shell's tracking reads, a cd moving
-// the directory. A probe finds every directory.
-type shellBox struct {
-	mu         sync.Mutex
-	ran        []string
-	resolveErr error
-}
-
-func (b *shellBox) Resolve(_ context.Context, spec usersandbox.SandboxSpec) (usersandbox.BoxHandle, error) {
-	if b.resolveErr != nil {
-		return usersandbox.BoxHandle{}, b.resolveErr
-	}
-	return usersandbox.BoxHandle{ContainerID: "box-" + spec.IdentityID, IdentityID: spec.IdentityID}, nil
-}
-
-func (b *shellBox) Exec(_ context.Context, _ usersandbox.BoxHandle, req usersandbox.ExecRequest) (usersandbox.ExecResult, error) {
-	command, wrapped := strings.CutPrefix(req.Command, "{\n")
-	if !wrapped {
-		return usersandbox.ExecResult{}, nil
-	}
-	command, _, _ = strings.Cut(command, "\n}\n")
-	dir := req.Dir
-	if dir == "" {
-		dir = "/workspace"
-	}
-	b.mu.Lock()
-	b.ran = append(b.ran, dir+": "+command)
-	b.mu.Unlock()
-	if target, ok := strings.CutPrefix(command, "cd "); ok {
-		if !strings.HasPrefix(target, "/") {
-			target = path.Join(dir, target)
-		}
-		dir = target
-	}
-	return usersandbox.ExecResult{Stdout: []byte("done\n__AURA_CWD__ " + dir + "\n")}, nil
-}
-
-func (b *shellBox) Suspend(context.Context, usersandbox.BoxHandle) error { return nil }
-func (b *shellBox) Resume(context.Context, usersandbox.BoxHandle) error  { return nil }
-func (b *shellBox) Stop(context.Context, usersandbox.BoxHandle) error    { return nil }
-
-func (b *shellBox) commands() []string {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return slices.Clone(b.ran)
-}
-
-// shellFixture is one conversation with the real shell_exec over a shellBox. Every agent it
+// shellFixture is one conversation with the real shell_exec over a shellbox.Box. Every agent it
 // builds shares the session and the shell, so the tracked cwd carries from the park round to
 // the accept as it does in a running process.
 type shellFixture struct {
 	t         *testing.T
-	box       *shellBox
+	box       *shellbox.Box
 	shell     *tools.ShellExec
 	gw        *gateway.Gateway
 	sessionID string
@@ -91,10 +41,9 @@ type shellFixture struct {
 func newShellFixture(t *testing.T, profile config.RuntimeProfile) *shellFixture {
 	t.Helper()
 	t.Setenv("AURA_SHELL_DESTRUCTIVE_PATTERNS", shellRmPolicy)
-	box := &shellBox{}
-	router := usersandbox.NewSandboxRouter(box, config.SandboxConfig{Image: "aura-sandbox:test", CPULimit: 1, MemoryLimit: 1 << 30, PidsLimit: 128})
+	box := &shellbox.Box{}
 	return &shellFixture{
-		t: t, box: box, shell: &tools.ShellExec{Router: router}, gw: gateway.New(profile, &fakeReserveStore{}),
+		t: t, box: box, shell: box.Shell(), gw: gateway.New(profile, &fakeReserveStore{}),
 		sessionID: uuid.Must(uuid.NewV7()).String(), runDir: t.TempDir(),
 	}
 }
@@ -169,7 +118,7 @@ func TestShellReviewBindsTheTrackedBoxCwd(t *testing.T) {
 		approval.Source != approvalSourceTool || approval.ToolName != "shell_exec" {
 		t.Fatalf("approval = %+v", approval)
 	}
-	if got := f.box.commands(); !slices.Equal(got, []string{"/workspace: cd /workspace/proj"}) {
+	if got := f.box.Commands(); !slices.Equal(got, []string{"/workspace: cd /workspace/proj"}) {
 		t.Fatalf("the box ran %v, want only the cd", got)
 	}
 }
@@ -201,7 +150,7 @@ func TestToolSourceParksUnderServerProduction(t *testing.T) {
 			if review, err := f.gw.Review(personCtx(), f.shell.Spec(), json.RawMessage(rmBuildArgs), key, nil); err != nil || review.Needed {
 				t.Fatalf("the gateway's own review = %+v, %v; want it to park nothing", review, err)
 			}
-			if got := f.box.commands(); len(got) != 1 {
+			if got := f.box.Commands(); len(got) != 1 {
 				t.Fatalf("the box ran %v, want only the cd", got)
 			}
 		})
@@ -221,7 +170,7 @@ func TestToolSourceDoesNotParkWhatTheGatewayRefuses(t *testing.T) {
 	if end := toolEnd(t, evs, "R"); !end.Refused || !strings.Contains(end.Error, "no interactive approver") {
 		t.Fatalf("R = %+v, want the gateway's no_approver refusal", end)
 	}
-	if got := f.box.commands(); len(got) != 0 {
+	if got := f.box.Commands(); len(got) != 0 {
 		t.Fatalf("the box ran %v", got)
 	}
 }
@@ -261,7 +210,7 @@ func TestAskPolicyOnShellGivesOneCardWithOptions(t *testing.T) {
 // T8-Q1: a review the tool cannot complete refuses the call with its own words, and parks nothing.
 func TestShellReviewErrorRefusesTheCall(t *testing.T) {
 	f := newShellFixture(t, config.ProfileSingleUserHardened)
-	f.box.resolveErr = errDockerDown
+	f.box.ResolveErr = errDockerDown
 	evs := runAgent(t, f.agent(nil, nil, callsRound(toolCall("R", "shell_exec", rmBuildArgs))), personCtx())
 
 	if pauses := pausesIn(evs); len(pauses) != 0 || hasParkedTurn(evs) {
@@ -285,7 +234,7 @@ func TestDelegatedDestructiveShellIsRefusedAndParksNothing(t *testing.T) {
 	if end := toolEnd(t, evs, "R"); !end.Refused || !strings.Contains(end.Error, "the operator is not in this run") {
 		t.Fatalf("R = %+v, want the operator-required refusal", end)
 	}
-	if got := f.box.commands(); len(got) != 0 {
+	if got := f.box.Commands(); len(got) != 0 {
 		t.Fatalf("the box ran %v", got)
 	}
 }
@@ -306,7 +255,7 @@ func TestUnauthorizedDestructiveCommandIsRefused(t *testing.T) {
 			if !end.Refused || !strings.Contains(end.Error, want) {
 				t.Fatalf("R = %+v, want the refusal %q", end, want)
 			}
-			if got := f.box.commands(); len(got) != 0 {
+			if got := f.box.Commands(); len(got) != 0 {
 				t.Fatalf("the box ran %v", got)
 			}
 		})
@@ -317,5 +266,20 @@ func TestUnauthorizedDestructiveCommandIsRefused(t *testing.T) {
 func TestApprovalSourceIsTheRecordsToolSource(t *testing.T) {
 	if approvalSourceTool != string(toolapprovals.SourceTool) {
 		t.Fatalf("approvalSourceTool = %q, want %q", approvalSourceTool, toolapprovals.SourceTool)
+	}
+}
+
+// L4: a call the gateway would refuse at its dispatch gets no review of the tool's own: no box
+// is routed for nothing, and a box that cannot route does not replace the policy's reason.
+func TestADeniedShellCallIsNotReviewedByTheTool(t *testing.T) {
+	f := newShellFixture(t, config.ProfileSingleUserHardened)
+	f.gw.SetPolicyStore(denyPolicies{})
+	f.box.ResolveErr = errDockerDown
+	a := f.agent(nil, nil)
+
+	pauses, _ := a.pauseCalls(gateway.WithResponder(ownerCtx()), []llm.ToolCall{toolCall("G", "shell_exec", rmBuildArgs)})
+
+	if len(pauses) != 0 || len(a.unparkable) != 0 {
+		t.Fatalf("pauses = %+v, refusals = %+v; want the call left for the policy to refuse", pauses, a.unparkable)
 	}
 }

@@ -52,7 +52,7 @@ func TestAuthorizedDestructiveCommandRunsAndSaysWhere(t *testing.T) {
 			if !strings.Contains(end.HistoryContent, "[Aura ran it in /workspace/proj]") {
 				t.Fatalf("the model reads %q, without the ran note", end.HistoryContent)
 			}
-			if got := f.box.commands(); !slices.Equal(got, []string{"/workspace: cd /workspace/proj", "/workspace/proj: rm -rf build"}) {
+			if got := f.box.Commands(); !slices.Equal(got, []string{"/workspace: cd /workspace/proj", "/workspace/proj: rm -rf build"}) {
 				t.Fatalf("the box ran %v, want the rm once in the reviewed cwd", got)
 			}
 		})
@@ -65,7 +65,7 @@ func TestAnAcceptedCallThatDidNotRunHasNoRanNote(t *testing.T) {
 	f.track("cd /workspace/proj")
 	rm := toolCall("R", "shell_exec", rmBuildArgs)
 	_, p := f.park(rm)
-	f.box.resolveErr = errDockerDown
+	f.box.ResolveErr = errDockerDown
 	end := toolEnd(t, f.accept([]llm.ToolCall{rm}, p), "R")
 
 	if !strings.Contains(end.ResultPreview, "sandbox_unavailable") || strings.Contains(end.ResultPreview, "[Aura ran it") {
@@ -89,7 +89,7 @@ func TestShellReviewAfterACdSiblingDoesNotRunInTheOldCwd(t *testing.T) {
 	if end.Refused || !strings.Contains(end.Error, want) || strings.Contains(end.ResultPreview, "[Aura ran it") {
 		t.Fatalf("R = %+v, want the D23 refusal %q", end, want)
 	}
-	if got := f.box.commands(); !slices.Equal(got, []string{"/workspace: cd /workspace", "/workspace: cd proj"}) {
+	if got := f.box.Commands(); !slices.Equal(got, []string{"/workspace: cd /workspace", "/workspace: cd proj"}) {
 		t.Fatalf("the box ran %v, want no rm", got)
 	}
 }
@@ -110,7 +110,7 @@ func TestFirstShellCallsAfterACdSiblingDoNotRunInTheOldCwd(t *testing.T) {
 	if !strings.Contains(end.Error, want) {
 		t.Fatalf("R = %+v, want the D23 refusal %q", end, want)
 	}
-	if got := f.box.commands(); !slices.Equal(got, []string{"/workspace: cd proj"}) {
+	if got := f.box.Commands(); !slices.Equal(got, []string{"/workspace: cd proj"}) {
 		t.Fatalf("the box ran %v, want no rm", got)
 	}
 }
@@ -125,7 +125,7 @@ func TestFirstShellCallRunsInTheStartingDirectory(t *testing.T) {
 	if !strings.HasPrefix(end.ResultPreview, "[Aura ran it in /workspace]\n") {
 		t.Fatalf("R = %q, want it run in the starting directory", end.ResultPreview)
 	}
-	if got := f.box.commands(); !slices.Equal(got, []string{"/workspace: rm -rf build"}) {
+	if got := f.box.Commands(); !slices.Equal(got, []string{"/workspace: rm -rf build"}) {
 		t.Fatalf("the box ran %v", got)
 	}
 }
@@ -142,7 +142,7 @@ func TestCdAfterAParkedShellCallIsHeldAndTheAcceptRunsWhereTheCardSaid(t *testin
 		t.Fatalf("C = %+v, want it held behind the parked rm", held)
 	}
 	f.accept([]llm.ToolCall{rm, cd}, p, "C")
-	if got := f.box.commands(); !slices.Equal(got, []string{"/workspace: cd /workspace/proj", "/workspace/proj: rm -rf build"}) {
+	if got := f.box.Commands(); !slices.Equal(got, []string{"/workspace: cd /workspace/proj", "/workspace/proj: rm -rf build"}) {
 		t.Fatalf("the box ran %v, want the rm alone, in the card's directory", got)
 	}
 }
@@ -161,7 +161,7 @@ func TestExplicitCwdIsNotRebound(t *testing.T) {
 	if !strings.HasPrefix(end.ResultPreview, "[Aura ran it in /workspace/out]\n") {
 		t.Fatalf("R = %q, want it run in the model's cwd", end.ResultPreview)
 	}
-	if got := f.box.commands(); !slices.Equal(got, []string{"/workspace: cd /workspace", "/workspace: cd proj", "/workspace/out: rm -rf build"}) {
+	if got := f.box.Commands(); !slices.Equal(got, []string{"/workspace: cd /workspace", "/workspace: cd proj", "/workspace/out: rm -rf build"}) {
 		t.Fatalf("the box ran %v", got)
 	}
 }

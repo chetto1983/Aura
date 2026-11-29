@@ -4,59 +4,19 @@ import (
 	"context"
 	"encoding/json"
 	"strings"
-	"sync"
 	"testing"
 	"unicode/utf8"
 
 	"github.com/chetto1983/aura/internal/agent"
 	"github.com/chetto1983/aura/internal/agent/agenttest"
-	"github.com/chetto1983/aura/internal/agent/tools"
+	"github.com/chetto1983/aura/internal/agent/agenttest/shellbox"
 	"github.com/chetto1983/aura/internal/askuser"
-	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/identityctx"
-	"github.com/chetto1983/aura/internal/sandbox/usersandbox"
 	"github.com/chetto1983/aura/internal/toolapprovals"
 	"github.com/chetto1983/aura/internal/toolinvocations"
 )
 
 const rmBuildArgs = `{"command":"rm -rf build"}`
-
-// shellBox is a workspace container double: it runs nothing, logs each wrapped command and
-// answers with the cwd marker the shell's tracking reads.
-type shellBox struct {
-	mu  sync.Mutex
-	ran []string
-}
-
-func (b *shellBox) Resolve(_ context.Context, spec usersandbox.SandboxSpec) (usersandbox.BoxHandle, error) {
-	return usersandbox.BoxHandle{ContainerID: "box-" + spec.IdentityID, IdentityID: spec.IdentityID}, nil
-}
-
-func (b *shellBox) Exec(_ context.Context, _ usersandbox.BoxHandle, req usersandbox.ExecRequest) (usersandbox.ExecResult, error) {
-	if command, wrapped := strings.CutPrefix(req.Command, "{\n"); wrapped {
-		command, _, _ = strings.Cut(command, "\n}\n")
-		b.mu.Lock()
-		b.ran = append(b.ran, req.Dir+": "+command)
-		b.mu.Unlock()
-	}
-	return usersandbox.ExecResult{Stdout: []byte("done\n__AURA_CWD__ /workspace/proj\n")}, nil
-}
-
-func (b *shellBox) Suspend(context.Context, usersandbox.BoxHandle) error { return nil }
-func (b *shellBox) Resume(context.Context, usersandbox.BoxHandle) error  { return nil }
-func (b *shellBox) Stop(context.Context, usersandbox.BoxHandle) error    { return nil }
-
-func (b *shellBox) commands() []string {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return append([]string(nil), b.ran...)
-}
-
-func boxShell(box *shellBox) *tools.ShellExec {
-	return &tools.ShellExec{Router: usersandbox.NewSandboxRouter(box, config.SandboxConfig{
-		Image: "aura-sandbox:test", CPULimit: 1, MemoryLimit: 1 << 30, PidsLimit: 128,
-	})}
-}
 
 // A run with nobody to park for dispatches the destructive command, and the shell refuses it at
 // its own Execute. The refusal is a refusal on the ledger, as the gateway's own deny is.
@@ -67,8 +27,8 @@ func TestHeadlessShellRefusalIsARefusal(t *testing.T) {
 		agenttest.TextChunks("stop", "I could not run it."),
 	)
 	r, _, _ := newTestRunner(t, client)
-	box := &shellBox{}
-	r.registry.Register(boxShell(box))
+	box := &shellbox.Box{}
+	r.registry.Register(box.Shell())
 	ledger := newFakeToolInvocationStore()
 	r.toolInvocations = ledger
 	convID := newConvID(t)
@@ -88,7 +48,7 @@ func TestHeadlessShellRefusalIsARefusal(t *testing.T) {
 		!strings.Contains(end.Error, "needs the operator's approval and the operator is not in this run") {
 		t.Fatalf("R's end row = %+v, want the refusal with gateway_verdict=deny", end)
 	}
-	if got := box.commands(); len(got) != 0 {
+	if got := box.Commands(); len(got) != 0 {
 		t.Fatalf("the box ran %v", got)
 	}
 }

@@ -11,6 +11,10 @@ import (
 // CallReviewer is a tool whose call can need the operator by its own reading, whatever the
 // gateway's: the host parks such a call before it runs (D6). The review runs on the call's own
 // context (WithToolCallContext), the one Execute will see, so it reads the same conversation state.
+//
+// The gateway judges the model's arguments while an accepted call runs ExecuteArgs, so a review may
+// not change what the gateway reads from them: the call's subject (its tool and action) and its
+// risk tier.
 type CallReviewer interface {
 	ReviewCall(ctx context.Context, raw json.RawMessage) (CallReview, error)
 }
