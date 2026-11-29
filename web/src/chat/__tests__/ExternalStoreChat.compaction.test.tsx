@@ -28,6 +28,13 @@ const LINEAR = [
   { id: 'msg-2', role: 'assistant', content: 'skill-creator' },
 ];
 
+const FOUR_TURNS = [
+  { id: 'msg-1', role: 'user', content: 'first question' },
+  { id: 'msg-2', role: 'assistant', content: 'first answer' },
+  { id: 'msg-3', role: 'user', content: 'second question' },
+  { id: 'msg-4', role: 'assistant', content: 'second answer' },
+];
+
 // Two roots: the question as first asked (1, 2) and rewritten (3, 4), written last.
 const TWO_BRANCHES = [
   { id: 'msg-1', parentId: null, role: 'user', content: 'first question' },
@@ -39,6 +46,7 @@ const TWO_BRANCHES = [
 const COMPACTED = {
   covers_through_seq: 2,
   source_turns: 2,
+  made_at_seq: 2,
   summary: 'The operator asked about skills; Aura listed them.',
   tokens_before: 41000,
   tokens_after: 2600,
@@ -74,6 +82,8 @@ interface StubOptions {
   readonly marks?: Readonly<Record<string, unknown>>;
   /** A read of these leaves waits for its gate. */
   readonly gates?: ReadonlyMap<string, Promise<void>>;
+  /** The POST waits for this gate. */
+  readonly compactGate?: Promise<void>;
 }
 
 /** The chat lane's reads, the compaction routes by leaf, and one run. */
@@ -82,6 +92,7 @@ function stubFetch({
   compactStatus = 200,
   marks = {},
   gates = new Map(),
+  compactGate = Promise.resolve(),
 }: StubOptions = {}) {
   const fetchMock = vi.fn((url: unknown, init?: RequestInit) => {
     const raw = typeof url === 'string' ? url : '';
@@ -93,7 +104,9 @@ function stubFetch({
       return gate.then(() => json(marks[leaf] ?? NONE));
     }
     if (pathname.endsWith('/compact') && init?.method === 'POST') {
-      return Promise.resolve(compactStatus === 200 ? json(COMPACTED) : json({}, compactStatus));
+      return compactGate.then(() =>
+        compactStatus === 200 ? json(COMPACTED) : json({}, compactStatus),
+      );
     }
     if (pathname === '/agent/run') return Promise.resolve(sseResponse(answer('more', 3, 4)));
     if (pathname.startsWith('/api/assets')) return Promise.resolve(json([]));
@@ -105,7 +118,26 @@ function stubFetch({
 
 function renderChat(ui: ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+  const view = render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+  return {
+    ...view,
+    /** The same chat lane, switched to another conversation, as the sidebar does it. */
+    switchTo: (threadId: string) => {
+      view.rerender(
+        <QueryClientProvider client={client}>
+          <ExternalStoreChat threadId={threadId} />
+        </QueryClientProvider>,
+      );
+    },
+  };
+}
+
+const scrollIntoView = vi.fn();
+
+/** Whether the marker was scrolled into view. */
+function markerRevealed(): boolean {
+  const marker = screen.queryByTestId('compaction-marker');
+  return scrollIntoView.mock.contexts.some((el) => el === marker);
 }
 
 function send(text: string) {
@@ -133,7 +165,8 @@ function held(): { readonly gate: Promise<void>; readonly release: () => void } 
 describe('ExternalStoreChat /compact', () => {
   beforeEach(() => {
     // jsdom has no scrollIntoView; the '/' menu's active-option effect calls it on open.
-    Element.prototype.scrollIntoView = vi.fn();
+    scrollIntoView.mockClear();
+    Element.prototype.scrollIntoView = scrollIntoView;
   });
 
   afterEach(() => {
@@ -154,6 +187,10 @@ describe('ExternalStoreChat /compact', () => {
     const marker = await screen.findByTestId('compaction-marker');
     expect(marker.textContent).toContain('Context compacted');
     expect(marker.textContent).toContain('2 earlier turns');
+    // The operator is looking at the bottom of the chat, where they typed the command.
+    await waitFor(() => {
+      expect(markerRevealed()).toBe(true);
+    });
     // A command is a verb the composer performs, never a message the agent answers.
     expect(calledPaths(fetchMock)).not.toContain('/agent/run');
   });
@@ -244,7 +281,7 @@ describe('ExternalStoreChat /compact', () => {
     const other = held();
     stubFetch({
       history: TWO_BRANCHES,
-      marks: { '4': { ...COMPACTED, covers_through_seq: 4 } },
+      marks: { '4': { ...COMPACTED, covers_through_seq: 4, made_at_seq: 4 } },
       gates: new Map([['2', other.gate]]),
     });
     renderChat(<ExternalStoreChat threadId="conv-1" />);
@@ -255,5 +292,66 @@ describe('ExternalStoreChat /compact', () => {
 
     expect(screen.queryByTestId('compaction-marker')).toBeNull();
     other.release();
+  });
+
+  // Measured on the lab VM 2026-11-29: a summary covering through 72 on an 83-turn thread drew
+  // its marker after 72, mid-history. It belongs where the compaction happened in time.
+  it('draws the marker where the compaction was made, not at the watermark', async () => {
+    stubFetch({
+      history: FOUR_TURNS,
+      marks: { '4': { covers_through_seq: 2, source_turns: 2, summary: 's', made_at_seq: 4 } },
+    });
+    renderChat(<ExternalStoreChat threadId="conv-1" />);
+
+    const marker = await screen.findByTestId('compaction-marker');
+    const lastAnswer = screen.getByText('second answer');
+    expect(
+      lastAnswer.compareDocumentPosition(marker) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(marker.textContent).toContain('2 earlier turns');
+    // A marker read back on a reload is where the operator left it, not a place to jump to.
+    expect(markerRevealed()).toBe(false);
+  });
+
+  // A status belongs to the conversation it was asked in.
+  it('leaves a refusal behind when the operator switches conversation', async () => {
+    stubFetch({ compactStatus: 409 });
+    const view = renderChat(<ExternalStoreChat threadId="conv-1" />);
+    await screen.findByText('skill-creator');
+    send('/compact');
+    await screen.findByRole('alert');
+
+    view.switchTo('conv-2');
+
+    await waitFor(() => {
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+  });
+
+  it.each([
+    ['a refusal', 409],
+    ['a success', 200],
+  ])('keeps %s that lands after a switch on its own conversation', async (_, status) => {
+    const post = held();
+    stubFetch({ compactStatus: status, compactGate: post.gate });
+    const view = renderChat(<ExternalStoreChat threadId="conv-1" />);
+    await screen.findByText('skill-creator');
+    send('/compact');
+    await screen.findByText('Compacting the conversation…');
+
+    view.switchTo('conv-2');
+    await waitFor(() => {
+      expect(screen.queryByText('Compacting the conversation…')).toBeNull();
+    });
+    await act(async () => {
+      post.release();
+      await Promise.resolve();
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByText('Compacting the conversation…')).toBeNull();
+    });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByTestId('compaction-marker')).toBeNull();
   });
 });
