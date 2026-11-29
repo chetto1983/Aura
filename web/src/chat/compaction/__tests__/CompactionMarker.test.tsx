@@ -9,7 +9,6 @@ import type { CompactionState } from '../api';
 // no way to tell which part of it the model could still read.
 
 const COMPACTED: CompactionState = {
-  covers_through_seq: 12,
   source_turns: 9,
   made_at_seq: 14,
   summary: 'The operator asked about skills; Aura listed them.',
@@ -52,22 +51,14 @@ describe('CompactionMarker', () => {
   // The stored row does not remember the token counts, so a marker restored from a page
   // reload shows the boundary without inventing numbers for it.
   it('omits the token counts a re-read cannot know', () => {
-    render(
-      <CompactionMarker
-        state={{ covers_through_seq: 12, source_turns: 9, made_at_seq: 14, summary: 'condensed' }}
-      />,
-    );
+    render(<CompactionMarker state={{ source_turns: 9, made_at_seq: 14, summary: 'condensed' }} />);
 
     expect(screen.queryByText(/tokens/)).toBeNull();
     expect(screen.getByText(/9 earlier turns/)).toBeTruthy();
   });
 
   it('offers no disclosure when there is no summary text to disclose', () => {
-    render(
-      <CompactionMarker
-        state={{ covers_through_seq: 4, source_turns: 2, made_at_seq: 4, summary: '' }}
-      />,
-    );
+    render(<CompactionMarker state={{ source_turns: 2, made_at_seq: 4, summary: '' }} />);
 
     expect(screen.getByRole('button').hasAttribute('disabled')).toBe(true);
   });

@@ -44,7 +44,6 @@ const TWO_BRANCHES = [
 ];
 
 const COMPACTED = {
-  covers_through_seq: 2,
   source_turns: 2,
   made_at_seq: 2,
   summary: 'The operator asked about skills; Aura listed them.',
@@ -52,7 +51,7 @@ const COMPACTED = {
   tokens_after: 2600,
 };
 
-const NONE = { covers_through_seq: 0, source_turns: 0, summary: '' };
+const NONE = { source_turns: 0, summary: '' };
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -77,36 +76,45 @@ function answer(text: string, headSeq: number, leafSeq: number) {
 
 interface StubOptions {
   readonly history?: readonly Record<string, unknown>[];
-  readonly compactStatus?: number;
+  /** The POST's status, by conversation (200 when it is not named). */
+  readonly compactStatus?: Readonly<Record<string, number>>;
   /** The marker each read answers, by its leaf_seq ('' when it names none). */
   readonly marks?: Readonly<Record<string, unknown>>;
   /** A read of these leaves waits for its gate. */
   readonly gates?: ReadonlyMap<string, Promise<void>>;
-  /** The POST waits for this gate. */
-  readonly compactGate?: Promise<void>;
+  /** The POST of these conversations waits for its gate. */
+  readonly compactGates?: ReadonlyMap<string, Promise<void>>;
 }
 
-/** The chat lane's reads, the compaction routes by leaf, and one run. */
+/** The chat lane's reads, the compaction routes by conversation and leaf, and one run. As the
+ * server does, a read of a branch a POST compacted answers that compaction. */
 function stubFetch({
   history = LINEAR,
-  compactStatus = 200,
+  compactStatus = {},
   marks = {},
   gates = new Map(),
-  compactGate = Promise.resolve(),
+  compactGates = new Map(),
 }: StubOptions = {}) {
+  const compacted = new Set<string>();
   const fetchMock = vi.fn((url: unknown, init?: RequestInit) => {
     const raw = typeof url === 'string' ? url : '';
     const { pathname, searchParams } = new URL(raw, 'http://cockpit.test');
     const leaf = searchParams.get('leaf_seq') ?? '';
+    const thread = pathname.split('/')[3] ?? '';
     if (pathname.startsWith('/threads/')) return Promise.resolve(messagesSnapshotResponse(history));
     if (pathname.endsWith('/compaction')) {
       const gate = gates.get(leaf) ?? Promise.resolve();
-      return gate.then(() => json(marks[leaf] ?? NONE));
+      return gate.then(() =>
+        json(compacted.has(`${thread}:${leaf}`) ? COMPACTED : (marks[leaf] ?? NONE)),
+      );
     }
     if (pathname.endsWith('/compact') && init?.method === 'POST') {
-      return compactGate.then(() =>
-        compactStatus === 200 ? json(COMPACTED) : json({}, compactStatus),
-      );
+      const status = compactStatus[thread] ?? 200;
+      return (compactGates.get(thread) ?? Promise.resolve()).then(() => {
+        if (status !== 200) return json({}, status);
+        compacted.add(`${thread}:${leaf}`);
+        return json(COMPACTED);
+      });
     }
     if (pathname === '/agent/run') return Promise.resolve(sseResponse(answer('more', 3, 4)));
     if (pathname.startsWith('/api/assets')) return Promise.resolve(json([]));
@@ -121,6 +129,11 @@ function renderChat(ui: ReactElement) {
   const view = render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
   return {
     ...view,
+    /** Resolves once every `/compact` POST has answered and its outcome has been filed. */
+    settled: () =>
+      waitFor(() => {
+        expect(client.isMutating()).toBe(0);
+      }),
     /** The same chat lane, switched to another conversation, as the sidebar does it. */
     switchTo: (threadId: string) => {
       view.rerender(
@@ -198,7 +211,7 @@ describe('ExternalStoreChat /compact', () => {
   // The composer clears the command as it runs, so a failure that said nothing would look
   // exactly like a compaction that worked.
   it('says why a compaction did not happen', async () => {
-    stubFetch({ compactStatus: 409 });
+    stubFetch({ compactStatus: { 'conv-1': 409 } });
     renderChat(<ExternalStoreChat threadId="conv-1" />);
     await screen.findByText('skill-creator');
 
@@ -281,7 +294,7 @@ describe('ExternalStoreChat /compact', () => {
     const other = held();
     stubFetch({
       history: TWO_BRANCHES,
-      marks: { '4': { ...COMPACTED, covers_through_seq: 4, made_at_seq: 4 } },
+      marks: { '4': { ...COMPACTED, made_at_seq: 4 } },
       gates: new Map([['2', other.gate]]),
     });
     renderChat(<ExternalStoreChat threadId="conv-1" />);
@@ -299,7 +312,7 @@ describe('ExternalStoreChat /compact', () => {
   it('draws the marker where the compaction was made, not at the watermark', async () => {
     stubFetch({
       history: FOUR_TURNS,
-      marks: { '4': { covers_through_seq: 2, source_turns: 2, summary: 's', made_at_seq: 4 } },
+      marks: { '4': { source_turns: 2, summary: 's', made_at_seq: 4 } },
     });
     renderChat(<ExternalStoreChat threadId="conv-1" />);
 
@@ -313,27 +326,117 @@ describe('ExternalStoreChat /compact', () => {
     expect(markerRevealed()).toBe(false);
   });
 
-  // A status belongs to the conversation it was asked in.
-  it('leaves a refusal behind when the operator switches conversation', async () => {
-    stubFetch({ compactStatus: 409 });
+  // Reveal answers the command: once per command, not on every return to the marker.
+  it('reveals the marker once, not again on returning to the conversation', async () => {
+    stubFetch();
+    const view = renderChat(<ExternalStoreChat threadId="conv-1" />);
+    await screen.findByText('skill-creator');
+    send('/compact');
+    await waitFor(() => {
+      expect(markerRevealed()).toBe(true);
+    });
+    scrollIntoView.mockClear();
+
+    view.switchTo('conv-2');
+    await waitFor(() => {
+      expect(screen.queryByTestId('compaction-marker')).toBeNull();
+    });
+    view.switchTo('conv-1');
+
+    await screen.findByTestId('compaction-marker');
+    expect(markerRevealed()).toBe(false);
+  });
+
+  it('reveals the marker once, not again on returning to the branch', async () => {
+    stubFetch({ history: TWO_BRANCHES });
+    renderChat(<ExternalStoreChat threadId="conv-1" />);
+    await screen.findByText('answer to the rewrite');
+    fireEvent.click(screen.getByRole('button', { name: 'Previous branch' }));
+    await screen.findByText('first answer');
+    send('/compact');
+    await waitFor(() => {
+      expect(markerRevealed()).toBe(true);
+    });
+    scrollIntoView.mockClear();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next branch' }));
+    await screen.findByText('answer to the rewrite');
+    expect(screen.queryByTestId('compaction-marker')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Previous branch' }));
+    await screen.findByText('first answer');
+
+    await screen.findByTestId('compaction-marker');
+    expect(markerRevealed()).toBe(false);
+  });
+
+  // A status belongs to the conversation it was asked in, until it is resolved there.
+  it('keeps a refusal on its conversation while the operator compacts another', async () => {
+    stubFetch({ compactStatus: { 'conv-1': 409 } });
     const view = renderChat(<ExternalStoreChat threadId="conv-1" />);
     await screen.findByText('skill-creator');
     send('/compact');
     await screen.findByRole('alert');
 
     view.switchTo('conv-2');
-
     await waitFor(() => {
       expect(screen.queryByRole('alert')).toBeNull();
     });
+    send('/compact');
+    await screen.findByTestId('compaction-marker');
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    view.switchTo('conv-1');
+    expect(screen.getByRole('alert').textContent).toContain('Nothing to compact yet');
+  });
+
+  it('keeps a running compaction on its conversation while the operator compacts another', async () => {
+    const post = held();
+    stubFetch({ compactGates: new Map([['conv-1', post.gate]]) });
+    const view = renderChat(<ExternalStoreChat threadId="conv-1" />);
+    await screen.findByText('skill-creator');
+    send('/compact');
+    await screen.findByText('Compacting the conversation…');
+
+    view.switchTo('conv-2');
+    send('/compact');
+    await screen.findByTestId('compaction-marker');
+    expect(screen.queryByText('Compacting the conversation…')).toBeNull();
+    scrollIntoView.mockClear();
+
+    view.switchTo('conv-1');
+    expect(screen.getByText('Compacting the conversation…')).toBeTruthy();
+    expect(screen.queryByTestId('compaction-marker')).toBeNull();
+    post.release();
+
+    await screen.findByTestId('compaction-marker');
+    await waitFor(() => {
+      expect(markerRevealed()).toBe(true);
+    });
+    expect(screen.queryByText('Compacting the conversation…')).toBeNull();
   });
 
   it.each([
-    ['a refusal', 409],
-    ['a success', 200],
-  ])('keeps %s that lands after a switch on its own conversation', async (_, status) => {
+    [
+      'a refusal',
+      409,
+      () => {
+        expect(screen.getByRole('alert').textContent).toContain('Nothing to compact yet');
+      },
+    ],
+    [
+      'a success',
+      200,
+      () => {
+        expect(screen.getByTestId('compaction-marker')).toBeTruthy();
+        expect(markerRevealed()).toBe(true);
+      },
+    ],
+  ])('keeps %s that lands after a switch on its own conversation', async (_, status, expectIt) => {
     const post = held();
-    stubFetch({ compactStatus: status, compactGate: post.gate });
+    stubFetch({
+      compactStatus: { 'conv-1': status },
+      compactGates: new Map([['conv-1', post.gate]]),
+    });
     const view = renderChat(<ExternalStoreChat threadId="conv-1" />);
     await screen.findByText('skill-creator');
     send('/compact');
@@ -343,15 +446,17 @@ describe('ExternalStoreChat /compact', () => {
     await waitFor(() => {
       expect(screen.queryByText('Compacting the conversation…')).toBeNull();
     });
-    await act(async () => {
-      post.release();
-      await Promise.resolve();
-    });
+    post.release();
+    await view.settled();
 
-    await waitFor(() => {
-      expect(screen.queryByText('Compacting the conversation…')).toBeNull();
-    });
+    // Landed while conv-2 was on screen, and nothing of it shows there.
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.queryByTestId('compaction-marker')).toBeNull();
+    expect(markerRevealed()).toBe(false);
+
+    // conv-1 has it, as it stood when it landed.
+    view.switchTo('conv-1');
+    expect(screen.queryByText('Compacting the conversation…')).toBeNull();
+    expectIt();
   });
 });

@@ -17,8 +17,9 @@ export interface ThreadCompaction {
   readonly state: CompactionState;
   readonly running: boolean;
   readonly failure: CompactionFailure | undefined;
-  /** True while the marker shows what this tab's own `/compact` just answered. */
-  readonly justCompacted: boolean;
+  /** True until the marker of this tab's own `/compact` has been scrolled into view. */
+  readonly reveal: boolean;
+  readonly revealed: () => void;
   readonly dismissFailure: () => void;
   /** The id of the message the marker sits under; undefined ⇒ no marker. */
   readonly anchorId: string | undefined;
@@ -58,7 +59,8 @@ export function useThreadCompaction(
     state,
     running: compaction.running,
     failure: compaction.failure,
-    justCompacted: compaction.justCompacted,
+    reveal: compaction.reveal,
+    revealed: compaction.revealed,
     dismissFailure: compaction.dismissFailure,
     anchorId,
     runCommand,

@@ -19,12 +19,14 @@ export const COMPACTION_KEY = 'conversation-compaction';
 export interface CompactionHandle {
   /** The stored summary, or NO_COMPACTION while loading / when there is none. */
   readonly state: CompactionState;
-  /** True while a requested compaction is in flight — the summarizer takes seconds. */
+  /** True while this conversation's latest request is in flight — the summarizer takes seconds. */
   readonly running: boolean;
-  /** Why the last request did not happen; cleared when the next one starts. */
+  /** Why this conversation's last request did not happen; cleared when its next one starts. */
   readonly failure: CompactionFailure | undefined;
-  /** True while `state` is what this tab's own `/compact` answered for the leaf on screen. */
-  readonly justCompacted: boolean;
+  /** True until the marker of this conversation's own `/compact` has been scrolled into view. */
+  readonly reveal: boolean;
+  /** The marker calls it once it has scrolled into view. */
+  readonly revealed: () => void;
   readonly run: () => void;
   readonly dismissFailure: () => void;
 }
@@ -49,14 +51,14 @@ export interface BranchOnScreen {
  * the transcript on every run. After a switch the previous leaf is gone, and so is its marker.
  *
  * The command's outcome belongs to the conversation it was asked in. The chat lane is not
- * remounted when the operator switches conversation, so the request names its thread and only
- * that thread reports it: a refusal, a running line or a result landing after a switch stays
- * with the conversation that asked.
+ * remounted when the operator switches conversation, so each conversation keeps its own
+ * outcome until it is resolved: a running line, a refusal, or a marker still to reveal waits
+ * for the operator to come back, whatever was asked elsewhere meanwhile.
  */
 export function useCompaction(threadId: string, branch: BranchOnScreen): CompactionHandle {
   const { leafSeq, shows, drawn } = branch;
   const queryClient = useQueryClient();
-  const [failure, setFailure] = useState<ThreadFailure | undefined>(undefined);
+  const [outcomes, setOutcomes] = useState<ReadonlyMap<string, Outcome>>(() => new Map());
   const { data } = useQuery({
     queryKey: [COMPACTION_KEY, threadId, leafSeq ?? null],
     queryFn: ({ signal }) => fetchCompaction(threadId, leafSeq, signal),
@@ -72,8 +74,18 @@ export function useCompaction(threadId: string, branch: BranchOnScreen): Compact
     },
   });
 
+  // Only the conversation's latest request may settle its outcome: an earlier one answering
+  // late would otherwise replace the line of the one still running.
+  const settle = useCallback((request: CompactionRequest, outcome: Outcome | undefined) => {
+    setOutcomes((all) => {
+      if (all.get(request.threadId)?.request !== request) return all;
+      return withOutcome(all, request.threadId, outcome);
+    });
+  }, []);
+
   // The callbacks read the thread from the request, never from the render: a pending mutation
   // runs the options of the latest render, which after a switch name the other conversation.
+  // They are the hook's options rather than mutate()'s, which run for the latest call only.
   const mutation = useMutation({
     mutationFn: (request: CompactionRequest) => compactConversation(request.threadId, request.leaf),
     onSuccess: (result, request) => {
@@ -81,30 +93,41 @@ export function useCompaction(threadId: string, branch: BranchOnScreen): Compact
       // than on a follow-up read: the summarizer call took seconds, and a second round-trip
       // to learn what we were just told would be visible.
       queryClient.setQueryData([COMPACTION_KEY, request.threadId, request.leaf ?? null], result);
+      settle(request, { phase: 'reveal', request });
     },
     onError: (error: unknown, request) => {
       const reason = error instanceof CompactionError ? error.reason : 'failed';
-      setFailure({ threadId: request.threadId, reason });
+      settle(request, { phase: 'failed', request, reason });
     },
   });
 
   const { mutate } = mutation;
   const run = useCallback(() => {
     if (threadId.length === 0) return;
-    setFailure(undefined);
-    mutate({ threadId, leaf: leafSeq });
+    const request: CompactionRequest = { threadId, leaf: leafSeq };
+    setOutcomes((all) => withOutcome(all, threadId, { phase: 'running', request }));
+    mutate(request);
   }, [mutate, threadId, leafSeq]);
 
   const dismissFailure = useCallback(() => {
-    setFailure(undefined);
-  }, []);
+    setOutcomes((all) =>
+      all.get(threadId)?.phase === 'failed' ? withOutcome(all, threadId, undefined) : all,
+    );
+  }, [threadId]);
 
-  const askedHere = mutation.variables?.threadId === threadId;
+  const revealed = useCallback(() => {
+    setOutcomes((all) =>
+      all.get(threadId)?.phase === 'reveal' ? withOutcome(all, threadId, undefined) : all,
+    );
+  }, [threadId]);
+
+  const outcome = outcomes.get(threadId);
   return {
     state: data ?? NO_COMPACTION,
-    running: mutation.isPending && askedHere,
-    failure: failure?.threadId === threadId ? failure.reason : undefined,
-    justCompacted: mutation.isSuccess && askedHere && mutation.variables.leaf === leafSeq,
+    running: outcome?.phase === 'running',
+    failure: outcome?.phase === 'failed' ? outcome.reason : undefined,
+    reveal: outcome?.phase === 'reveal' && outcome.request.leaf === leafSeq,
+    revealed,
     run,
     dismissFailure,
   };
@@ -115,7 +138,23 @@ interface CompactionRequest {
   readonly leaf: number | undefined;
 }
 
-interface ThreadFailure {
-  readonly threadId: string;
-  readonly reason: CompactionFailure;
+/** A conversation's latest request, until the operator has seen how it ended. */
+type Outcome =
+  | { readonly phase: 'running'; readonly request: CompactionRequest }
+  | {
+      readonly phase: 'failed';
+      readonly request: CompactionRequest;
+      readonly reason: CompactionFailure;
+    }
+  | { readonly phase: 'reveal'; readonly request: CompactionRequest };
+
+function withOutcome(
+  all: ReadonlyMap<string, Outcome>,
+  threadId: string,
+  outcome: Outcome | undefined,
+): ReadonlyMap<string, Outcome> {
+  const next = new Map(all);
+  if (outcome === undefined) next.delete(threadId);
+  else next.set(threadId, outcome);
+  return next;
 }

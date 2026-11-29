@@ -8,12 +8,11 @@ import { HttpError, getJSON, postJSON } from '../../api/json';
 // nothing after the operator asked for the conversation to be condensed, so the POST throws
 // a typed reason the composer can put on screen.
 
-/** The server's compactionDTO. Its seqs are conversation_turns.seq values — the number the
+/** The server's compactionDTO. Its seq is a conversation_turns.seq value — the number the
  * message snapshot carries as `backendSeq` — so the marker is positioned without a second
  * lookup. Zero means this conversation has never been compacted. */
 export interface CompactionState {
-  /** How far back the summary speaks for: what the marker says. */
-  readonly covers_through_seq: number;
+  /** How many turns the summary stands for: what the marker says. */
   readonly source_turns: number;
   /** The last turn that existed when the summary was written: where the marker sits. */
   readonly made_at_seq: number;
@@ -24,7 +23,6 @@ export interface CompactionState {
 }
 
 export const NO_COMPACTION: CompactionState = {
-  covers_through_seq: 0,
   source_turns: 0,
   made_at_seq: 0,
   summary: '',

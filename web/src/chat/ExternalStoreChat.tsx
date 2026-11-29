@@ -462,7 +462,8 @@ export function ExternalStoreChat({
                       {message.id === compaction.anchorId ? (
                         <CompactionMarker
                           state={compaction.state}
-                          reveal={compaction.justCompacted}
+                          reveal={compaction.reveal}
+                          onRevealed={compaction.revealed}
                         />
                       ) : null}
                     </>

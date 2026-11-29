@@ -23,7 +23,6 @@ describe('compactConversation', () => {
       expect(url).toBe('/api/conversations/conv-1/compact');
       return Promise.resolve(
         jsonResponse(200, {
-          covers_through_seq: 12,
           source_turns: 9,
           made_at_seq: 14,
           summary: 'the thread so far',
@@ -35,8 +34,8 @@ describe('compactConversation', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     await expect(compactConversation('conv-1', undefined)).resolves.toMatchObject({
-      covers_through_seq: 12,
       source_turns: 9,
+      made_at_seq: 14,
     });
     expect(fetchMock).toHaveBeenCalledOnce();
   });
@@ -74,18 +73,18 @@ describe('fetchCompaction', () => {
       'fetch',
       vi.fn(() =>
         Promise.resolve(
-          jsonResponse(200, { covers_through_seq: 7, source_turns: 5, summary: 'condensed' }),
+          jsonResponse(200, { source_turns: 5, made_at_seq: 7, summary: 'condensed' }),
         ),
       ),
     );
 
     await expect(fetchCompaction('conv-1', undefined)).resolves.toMatchObject({
-      covers_through_seq: 7,
+      made_at_seq: 7,
     });
   });
 
   it('names the leaf of the branch on screen on both routes', async () => {
-    const fetchMock = vi.fn(() => Promise.resolve(jsonResponse(200, { covers_through_seq: 4 })));
+    const fetchMock = vi.fn(() => Promise.resolve(jsonResponse(200, { made_at_seq: 4 })));
     vi.stubGlobal('fetch', fetchMock);
 
     await fetchCompaction('conv-1', 6);
