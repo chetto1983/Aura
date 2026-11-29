@@ -213,10 +213,10 @@ export function useLiveRunAttach({
  * The attached turn is the last message and was rebuilt from the run's full replay, but the
  * snapshot already holds the rows the run persisted as it went: its tool calls and their
  * results. Seen in the paid media run of 2026-09-17 as tool_search and a delivered clip shown
- * twice. So every tool call the replay also carries goes from the earlier messages, and a message
- * left with nothing goes too. Only those parts go: a continuation replays the accepted call of a
- * parked turn under its own id, and that turn's declined calls and run siblings stay where the
- * snapshot drew them. Returns the same array when nothing changes.
+ * twice. So a row the run persisted goes whole, its preamble text with it. The parked turn is
+ * the one exception: a continuation replays its accepted call under its own id, but the turn
+ * belongs to the run before. Only the replayed calls leave it; its text, declined calls and run
+ * siblings stay where the snapshot drew them. Returns the same array when nothing changes.
  */
 export function withoutRowsReplayedByRun(messages: ThreadMessageLike[]): ThreadMessageLike[] {
   const replayed = messages.at(-1);
@@ -224,19 +224,34 @@ export function withoutRowsReplayedByRun(messages: ThreadMessageLike[]): ThreadM
   const replayedIds = toolCallIds(replayed);
   if (replayedIds.size === 0) return messages;
   const earlier = messages.slice(0, -1);
+  const isReplayed = (part: MessagePart) =>
+    part.type === 'tool-call' &&
+    typeof part.toolCallId === 'string' &&
+    replayedIds.has(part.toolCallId);
   const kept = earlier.flatMap((message) => {
-    if (typeof message.content === 'string') return [message];
-    const content = message.content.filter(
-      (part) =>
-        part.type !== 'tool-call' ||
-        typeof part.toolCallId !== 'string' ||
-        !replayedIds.has(part.toolCallId),
-    );
-    if (content.length === message.content.length) return [message];
+    if (typeof message.content === 'string' || !message.content.some(isReplayed)) return [message];
+    if (!isParkedTurn(message.content, isReplayed)) return [];
+    const content = message.content.filter((part) => !isReplayed(part));
     return content.length === 0 ? [] : [{ ...message, content }];
   });
   const unchanged = kept.length === earlier.length && kept.every((m, i) => m === earlier[i]);
   return unchanged ? messages : [...kept, replayed];
+}
+
+type MessagePart = Exclude<ThreadMessageLike['content'], string>[number];
+
+/** The run replays every call it made, so a row of its own has none left out and none waiting.
+ *  The parked turn has one or the other: siblings and declined calls from the run before, or the
+ *  accepted call the snapshot marks as waiting for this continuation (D20). */
+function isParkedTurn(
+  content: readonly MessagePart[],
+  isReplayed: (part: MessagePart) => boolean,
+): boolean {
+  return content.some(
+    (part) =>
+      part.type === 'tool-call' &&
+      (!isReplayed(part) || ('awaitingInput' in part && part.awaitingInput === true)),
+  );
 }
 
 function toolCallIds(message: ThreadMessageLike): Set<string> {

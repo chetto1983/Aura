@@ -7,6 +7,7 @@ interface CallPart {
   toolCallId: string;
   toolName: string;
   result?: string;
+  awaitingInput?: boolean;
 }
 
 function call(toolCallId: string, result?: string): CallPart {
@@ -58,6 +59,41 @@ describe('withoutRowsReplayedByRun', () => {
     const persisted: ThreadMessageLike = { role: 'assistant', content: [call('T', 'found')] };
     const replay: ThreadMessageLike = { role: 'assistant', content: [call('T', 'found')] };
     expect(withoutRowsReplayedByRun([persisted, replay])).toEqual([replay]);
+  });
+
+  // 2026-09-17: the run persisted this round as it went, preamble text included, and its replay
+  // draws the same round again. The whole persisted row goes, or the preamble shows twice.
+  it('drops a row the run persisted with its preamble text', () => {
+    const persisted: ThreadMessageLike = {
+      role: 'assistant',
+      content: [{ type: 'text', text: 'Looking for the tool.' }, call('T', 'found')],
+    };
+    const replay: ThreadMessageLike = {
+      role: 'assistant',
+      content: [{ type: 'text', text: 'Looking for the tool.' }, call('T', 'found')],
+    };
+    expect(withoutRowsReplayedByRun([persisted, replay])).toEqual([replay]);
+  });
+
+  // The parked turn is not the run's row: its accepted call waits for this continuation, which
+  // replays it. Only that call leaves; the turn keeps its text.
+  it('keeps the text of a parked turn whose single call is replayed', () => {
+    // The snapshot's own part shape (sseAdapter_snapshot ToolPart) carries the D20 mark.
+    const waiting: CallPart = { ...call('G'), awaitingInput: true };
+    const parkedTurn: ThreadMessageLike = {
+      role: 'assistant',
+      content: [{ type: 'text', text: 'I will delete the obsolete skill.' }, waiting],
+    };
+    const continuation: ThreadMessageLike = {
+      role: 'assistant',
+      content: [call('G', 'deleted'), { type: 'text', text: 'Done.' }],
+    };
+
+    const out = withoutRowsReplayedByRun([parkedTurn, continuation]);
+
+    expect(out).toHaveLength(2);
+    expect(out[0]?.content).toEqual([{ type: 'text', text: 'I will delete the obsolete skill.' }]);
+    expect(out[1]).toBe(continuation);
   });
 
   it('returns the same list when the replay carries no earlier call', () => {
