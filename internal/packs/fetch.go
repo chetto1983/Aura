@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/chetto1983/aura/internal/procgroup"
 )
 
 // gitHubHTTPS is where a `owner/repo` source resolves. It is the default and not a setting on
@@ -29,24 +31,34 @@ const gitHubHTTPS = "https://github.com/"
 // operator granted the first one.
 type GitFetcher struct {
 	BaseURL string
-	// Timeout bounds each git invocation; zero is defaultGitTimeout. A test shortens it.
+	// Timeout bounds one Fetch or Head, every git call of it together; zero is
+	// defaultGitTimeout. A test shortens it.
 	Timeout time.Duration
 }
 
-// defaultGitTimeout bounds one git invocation. A plugin repository's shallow clone takes seconds,
-// and every review, install, upgrade check and pack read waits on it: a remote that stops
-// answering would otherwise hold the turn, the cockpit request or the upgrade behind it.
+// defaultGitTimeout bounds one fetch. A plugin repository's shallow clone takes seconds, and
+// every review, install, upgrade check and pack read waits on it: a remote that stops answering
+// would otherwise hold the turn, the cockpit request or the upgrade behind it.
 const defaultGitTimeout = 2 * time.Minute
 
-// gitWaitDelay bounds the wait for git's output after it is killed: git's remote helper is a
-// child process that keeps the output pipe open, and Wait would block on it.
+// gitWaitDelay bounds the wait for git's output once its process group is killed, in case a
+// child left the group and still holds the pipe.
 const gitWaitDelay = 2 * time.Second
+
+// errNoAnswer is the cause a fetch's own bound ends it with, so a caller whose context ended
+// first is answered with its own error and the remote is not blamed.
+var errNoAnswer = errors.New("the remote did not answer")
 
 func (g GitFetcher) timeout() time.Duration {
 	if g.Timeout > 0 {
 		return g.Timeout
 	}
 	return defaultGitTimeout
+}
+
+// bounded is the one deadline a Fetch or a Head shares across its git calls.
+func (g GitFetcher) bounded(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeoutCause(ctx, g.timeout(), errNoAnswer)
 }
 
 var commitShape = regexp.MustCompile(`^[0-9a-f]{40}$`)
@@ -81,6 +93,8 @@ func (g GitFetcher) Fetch(ctx context.Context, source, dir, commit string) (stri
 			return "", err
 		}
 	}
+	ctx, cancel := g.bounded(ctx)
+	defer cancel()
 	for _, args := range runs {
 		if _, err := g.run(ctx, args); err != nil {
 			return "", fmt.Errorf("fetch %s: %w", source, err)
@@ -100,6 +114,8 @@ func (g GitFetcher) Head(ctx context.Context, source string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	ctx, cancel := g.bounded(ctx)
+	defer cancel()
 	out, err := g.run(ctx, args)
 	if err != nil {
 		return "", fmt.Errorf("read the head of %s: %w", source, err)
@@ -128,23 +144,28 @@ func parseHead(out string) (string, error) {
 	return commit, nil
 }
 
+// run runs one git call under ctx, the fetch's bounded context. git runs in its own process
+// group, which the cancel kills whole: its remote helper is a child that would otherwise
+// outlive it on the stalled socket.
 func (g GitFetcher) run(ctx context.Context, args []string) (string, error) {
-	bound := g.timeout()
-	ctx, cancel := context.WithTimeout(ctx, bound)
-	defer cancel()
 	// #nosec G204 -- fixed argv built by cloneArgs/fetchAtCommitArgs/headArgs; the only interpolated
 	// values are a URL from a validated owner/repo pair, a caller-owned temporary directory and
 	// a commit id that passed ValidCommit.
 	cmd := exec.CommandContext(ctx, "git", args...)
+	procgroup.SetProcessGroup(cmd)
+	cmd.Cancel = func() error { return procgroup.KillProcessGroup(cmd) }
 	cmd.WaitDelay = gitWaitDelay
 	out, err := cmd.CombinedOutput()
-	if err != nil && errors.Is(ctx.Err(), context.DeadlineExceeded) {
-		return "", fmt.Errorf("git %s: the remote did not answer within %s: %w", args[0], bound, err)
+	if err == nil {
+		return string(out), nil
 	}
-	if err != nil {
-		return "", fmt.Errorf("git %s: %w: %s", args[0], err, strings.TrimSpace(string(out)))
+	switch cause := context.Cause(ctx); {
+	case errors.Is(cause, errNoAnswer):
+		return "", fmt.Errorf("git %s: %w within %s", args[0], errNoAnswer, g.timeout())
+	case cause != nil:
+		return "", fmt.Errorf("git %s: %w", args[0], cause)
 	}
-	return string(out), nil
+	return "", fmt.Errorf("git %s: %w: %s", args[0], err, strings.TrimSpace(string(out)))
 }
 
 // cloneArgs builds the default-branch argv. It is separate from the exec so the flags — which
