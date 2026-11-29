@@ -754,8 +754,10 @@ The operator decided two rules, under `single_user_hardened`:
 - an `always` grant is read with or without a person; a session grant still needs a responder;
 - a tool that is Destructive only by that precaution runs where nobody can be asked.
 
-Real deletions and sends still need an `always`, an `ask` policy is still denied unattended,
-`server_production` is unchanged, and a chat with a person in it asks as before.
+A real deletion still needs an `always`. An outbound `send_email` or WhatsApp `send_message`
+call is not covered by either rule: the message review decides before the gate, so an `always`
+does not let a job send. An `ask` policy is still denied unattended, `server_production` is
+unchanged, and a chat with a person in it asks as before.
 
 Not shown: a job blocked on a tool that really destroys something; the VM run after the change.
 
