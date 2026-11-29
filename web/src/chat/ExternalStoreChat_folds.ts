@@ -137,9 +137,7 @@ export function refuseDeclinedCall(
     part.type === 'tool-call' && part.toolCallId === parked;
   const carriers = messages.reduce(
     (count, message) =>
-      typeof message.content === 'string'
-        ? count
-        : count + message.content.filter(isParked).length,
+      typeof message.content === 'string' ? count : count + message.content.filter(isParked).length,
     0,
   );
   if (carriers !== 1) {
