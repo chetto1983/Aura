@@ -315,7 +315,7 @@ func (t *Telegram) Start(ctx context.Context) error {
 		return nil
 	}
 
-	bot, err := tele.NewBot(botSettings(t.deps.Token, t.deps.Offline, defaultPollLimits))
+	bot, err := tele.NewBot(botSettings(t.deps.Token, t.deps.Offline, defaultPollLimits, slog.Default()))
 	if err != nil {
 		return fmt.Errorf("telegram start: construct bot: %w", err)
 	}
