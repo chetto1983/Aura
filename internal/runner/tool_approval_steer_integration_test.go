@@ -151,6 +151,33 @@ func TestWakeBehindAPendingDraftRunsNothing(t *testing.T) {
 	}
 }
 
+// A draft that expired unanswered can send nothing: its card waits for the 48 h pause sweep, and
+// it holds no wake meanwhile.
+func TestWakeBehindAnExpiredDraftRuns(t *testing.T) {
+	pool := migratedRunnerPool(t)
+	send := &parkFixtureTool{spec: tools.Spec{
+		Name: "whatsapp__send_message", Summary: "send", Description: "send", Parameters: json.RawMessage(`{"type":"object"}`),
+		TrustedRecipeSource: "recipe:whatsapp", TrustedRecipeTool: "send_message", Mutating: true, Destructive: true,
+	}}
+	c := newContinuation(t, pool, []tools.Tool{send},
+		[]llm.ToolCall{agenttest.MakeToolCall("S", "whatsapp__send_message", `{"recipient":"12345","message":"ciao"}`)},
+		agenttest.TextChunks("stop", "ok"))
+	c.r.messageDrafts = messagedrafts.NewStore(pool)
+	t.Cleanup(func() { c.exec(`DELETE FROM aura.message_drafts WHERE conversation_id=$1`, c.convID) })
+	store := c.withSteer(time.Hour)
+	if _, err := drain(c.r.Turn(ownerCtx(), c.convID, new("send it"))); err != nil {
+		t.Fatal(err)
+	}
+	c.exec(`UPDATE aura.message_drafts SET expires_at = now() - interval '1 minute' WHERE conversation_id=$1`, c.convID)
+	calls := c.modelCalls()
+	if _, err := drain(c.r.WakeWithSteer(ownerCtx(), c.convID, store, steer.SourceShell, "the export completed")); err != nil {
+		t.Fatal(err)
+	}
+	if n := c.modelCalls() - calls; n != 1 {
+		t.Fatalf("the wake made %d model calls behind an expired draft, want one", n)
+	}
+}
+
 // A steer that outlives its TTL behind the parked turn is held by the sweep, writes no trace, and
 // leaves the parked turn the tail; its clock restarts when the turn closes.
 func TestDeferredSteerOutlivingItsTTLDoesNotBreakTheParkedTurn(t *testing.T) {
