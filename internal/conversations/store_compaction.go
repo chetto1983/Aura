@@ -33,26 +33,14 @@ type Compaction struct {
 // has never been compacted -- the normal state of every conversation that fits its
 // window -- which is a fact, not an error.
 func (s *Store) LoadCompaction(ctx context.Context, conversationID, branchID string) (Compaction, bool, error) {
-	conversation, branch, err := compactionKey(conversationID, branchID)
-	if err != nil {
-		return Compaction{}, false, fmt.Errorf("load compaction: %w", err)
-	}
-	var row sqlc.AuraConversationCompactions
-	err = s.scoped(ctx, func(q *sqlc.Queries) error {
-		loaded, qErr := q.GetConversationCompaction(ctx, sqlc.GetConversationCompactionParams{
-			ConversationID: conversation, BranchID: branch,
+	row, ok, err := readCompaction(ctx, s, conversationID, branchID,
+		func(q *sqlc.Queries, conversation, branch pgtype.UUID) (sqlc.AuraConversationCompactions, error) {
+			return q.GetConversationCompaction(ctx, sqlc.GetConversationCompactionParams{
+				ConversationID: conversation, BranchID: branch,
+			})
 		})
-		if qErr != nil {
-			return qErr
-		}
-		row = loaded
-		return nil
-	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return Compaction{}, false, nil
-	}
-	if err != nil {
-		return Compaction{}, false, fmt.Errorf("load compaction %s: %w", conversationID, err)
+	if !ok {
+		return Compaction{}, false, err
 	}
 	return Compaction{
 		Summary:          row.Summary,
@@ -60,6 +48,51 @@ func (s *Store) LoadCompaction(ctx context.Context, conversationID, branchID str
 		CoversThroughSeq: int(row.CoversThroughSeq),
 		SourceTurns:      int(row.SourceTurns),
 	}, true, nil
+}
+
+// loadPlacedCompaction is LoadCompaction with MadeAtSeq filled, both read by one statement.
+func (s *Store) loadPlacedCompaction(ctx context.Context, conversationID, branchID string) (Compaction, bool, error) {
+	row, ok, err := readCompaction(ctx, s, conversationID, branchID,
+		func(q *sqlc.Queries, conversation, branch pgtype.UUID) (sqlc.GetConversationCompactionMadeAtRow, error) {
+			return q.GetConversationCompactionMadeAt(ctx, sqlc.GetConversationCompactionMadeAtParams{
+				ConversationID: conversation, BranchID: branch,
+			})
+		})
+	if !ok {
+		return Compaction{}, false, err
+	}
+	return Compaction{
+		Summary:          row.Summary,
+		Model:            row.Model,
+		CoversThroughSeq: int(row.CoversThroughSeq),
+		SourceTurns:      int(row.SourceTurns),
+		MadeAtSeq:        int(row.MadeAtSeq),
+	}, true, nil
+}
+
+// readCompaction runs one read of the branch's compaction row. The bool is false with a nil
+// error when the branch has none.
+func readCompaction[Row any](
+	ctx context.Context, s *Store, conversationID, branchID string,
+	read func(q *sqlc.Queries, conversation, branch pgtype.UUID) (Row, error),
+) (Row, bool, error) {
+	var row Row
+	conversation, branch, err := compactionKey(conversationID, branchID)
+	if err != nil {
+		return row, false, fmt.Errorf("load compaction: %w", err)
+	}
+	err = s.scoped(ctx, func(q *sqlc.Queries) error {
+		var qErr error
+		row, qErr = read(q, conversation, branch)
+		return qErr
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return row, false, nil
+	}
+	if err != nil {
+		return row, false, fmt.Errorf("load compaction %s: %w", conversationID, err)
+	}
+	return row, true, nil
 }
 
 // SaveCompaction stores the branch's summary, advancing the watermark.
@@ -117,36 +150,11 @@ func (s *Store) LoadPathCompaction(ctx context.Context, conversationID string, l
 	if err != nil {
 		return Compaction{}, false, err
 	}
-	c, ok, err := s.LoadCompaction(ctx, conversationID, branchID)
+	c, ok, err := s.loadPlacedCompaction(ctx, conversationID, branchID)
 	if err != nil || !ok || c.CoversThroughSeq > leafSeq {
 		return Compaction{}, false, err
 	}
-	c.MadeAtSeq, err = s.compactionMadeAtSeq(ctx, conversationID, branchID)
-	if err != nil {
-		return Compaction{}, false, err
-	}
 	return c, true, nil
-}
-
-// compactionMadeAtSeq reads Compaction.MadeAtSeq for the branch's stored summary, 0 when it
-// has none.
-func (s *Store) compactionMadeAtSeq(ctx context.Context, conversationID, branchID string) (int, error) {
-	conversation, branch, err := compactionKey(conversationID, branchID)
-	if err != nil {
-		return 0, fmt.Errorf("compaction position: %w", err)
-	}
-	var seq int32
-	err = s.scoped(ctx, func(q *sqlc.Queries) error {
-		var qErr error
-		seq, qErr = q.CompactionMadeAtSeq(ctx, sqlc.CompactionMadeAtSeqParams{
-			ConversationID: conversation, BranchID: branch,
-		})
-		return qErr
-	})
-	if err != nil {
-		return 0, fmt.Errorf("compaction position %s: %w", conversationID, err)
-	}
-	return int(seq), nil
 }
 
 // branchOfTurn names the branch a path belongs to: its leaf's own branch id, "" for the

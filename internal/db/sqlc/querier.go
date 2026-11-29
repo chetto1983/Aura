@@ -104,12 +104,6 @@ type Querier interface {
 	// An answer clears the last failure. It touches only a row that holds one, so a tick with nothing
 	// to clear writes nothing.
 	ClearPIMWatchDecideFailure(ctx context.Context, arg ClearPIMWatchDecideFailureParams) error
-	// The last turn of the conversation that existed when the branch's summary was written: where
-	// the compaction happened in time, and where the cockpit draws its marker. updated_at, not
-	// created_at: the upsert below keeps the row's first created_at when the watermark advances.
-	// Seqs are allocated in write order (NextConversationTurnSeq), so the largest seq at or before
-	// that instant is the last turn of any branch then. 0 when the branch has no summary.
-	CompactionMadeAtSeq(ctx context.Context, arg CompactionMadeAtSeqParams) (int32, error)
 	// The asset must be deliverable by BindMediaJobAssetDelivery when the job completes: owned,
 	// in the job's conversation, an accepted agent video that is not deleted.
 	CompleteMediaJob(ctx context.Context, arg CompleteMediaJobParams) (AuraMediaJob, error)
@@ -301,6 +295,15 @@ type Querier interface {
 	// Returns pgx.ErrNoRows when the branch has never been compacted, which is the normal
 	// state of every conversation short enough to fit its window.
 	GetConversationCompaction(ctx context.Context, arg GetConversationCompactionParams) (AuraConversationCompactions, error)
+	// The branch's summary together with made_at_seq, the last turn of the conversation that
+	// existed when it was written: where the compaction happened in time, and where the cockpit
+	// draws its marker. One statement, so a concurrent upsert cannot pair one summary with the
+	// next one's position. updated_at, not created_at: the upsert below keeps the row's first
+	// created_at when the watermark advances. Seqs are allocated in write order
+	// (NextConversationTurnSeq), so the largest seq at or before that instant is the last turn of
+	// any branch then. Returns pgx.ErrNoRows when the branch has never been compacted. The
+	// ladder's per-turn read stays GetConversationCompaction, which does not pay for the MAX.
+	GetConversationCompactionMadeAt(ctx context.Context, arg GetConversationCompactionMadeAtParams) (GetConversationCompactionMadeAtRow, error)
 	// Owner-scoped single-conversation read (Phase 36 MUSR-01 / D-06): GetConversation with
 	// an identity_id owner predicate. A miss is the caller's 404 (read hides existence).
 	// Routed through db.WithIdentityTx so the RLS owner policy backstops a forgotten filter.
