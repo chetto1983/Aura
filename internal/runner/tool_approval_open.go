@@ -155,8 +155,12 @@ func lastDecision(records []toolapprovals.Record, anchor conversations.PathTurn,
 }
 
 // holdBehindParkedTurn holds the conversation's queued steers while they must wait
-// (steersMustWait) and reports whether it did: the caller then delivers nothing.
+// (steersMustWait) and reports whether it did: the caller then delivers nothing. The caller holds
+// the conversation's lock.
 func (r *Runner) holdBehindParkedTurn(ctx context.Context, convID string) (bool, error) {
+	if err := r.answerExpiredDrafts(ctx, convID); err != nil {
+		return false, err
+	}
 	wait, err := r.steersMustWait(ctx, convID)
 	if err != nil || !wait {
 		return wait, err
@@ -164,7 +168,7 @@ func (r *Runner) holdBehindParkedTurn(ctx context.Context, convID string) (bool,
 	return true, r.holdSteers(ctx, convID)
 }
 
-// steersMustWait reports an open parked turn, or a message draft that can still be sent. A
+// steersMustWait reports an open parked turn, or a message draft waiting for its review. A
 // draft's pause has no record (D10), and a turn run before its review answers its call with the
 // crash stand-in, so the send's own result then lands as an orphan (measured 2026-11-29).
 func (r *Runner) steersMustWait(ctx context.Context, convID string) (bool, error) {
@@ -175,35 +179,40 @@ func (r *Runner) steersMustWait(ctx context.Context, convID string) (bool, error
 	if err != nil {
 		return false, fmt.Errorf("read the conversation's cards: %w", err)
 	}
-	for _, p := range pending {
-		if !isDraftReview(p) {
-			continue
-		}
-		if expired, err := r.draftExpired(ctx, p); err != nil || !expired {
-			return !expired, err
-		}
-	}
-	return false, nil
+	return slices.ContainsFunc(pending, isDraftReview), nil
 }
 
 func isDraftReview(p askuser.Pending) bool { return messagedrafts.IsReviewPause(p.ResumeContext) }
 
-// draftExpired reports a draft that expired unanswered: nothing will be sent for it, while its
-// pause waits for the 48 h sweep. Without the draft store the pause alone counts.
-func (r *Runner) draftExpired(ctx context.Context, p askuser.Pending) (bool, error) {
-	id, ok := messagedrafts.PauseDraftID(p.ResumeContext)
-	if !ok || r.messageDrafts == nil {
-		return false, nil
+// answerExpiredDrafts answers the review of each draft that expired unanswered: it can send
+// nothing, while its pause would hold the conversation until the 48 h sweep. The model then reads
+// that nothing was sent.
+func (r *Runner) answerExpiredDrafts(ctx context.Context, convID string) error {
+	if r.messageDrafts == nil || r.pause == nil {
+		return nil
 	}
-	draft, err := r.messageDrafts.Get(ctx, identityctx.IdentityID(ctx), id)
-	if errors.Is(err, messagedrafts.ErrUnavailable) {
-		return true, nil // no draft, nothing to send
-	}
+	pending, err := r.pause.ListPending(ctx, convID)
 	if err != nil {
-		return false, fmt.Errorf("read the card's draft: %w", err)
+		return fmt.Errorf("read the conversation's cards: %w", err)
 	}
-	return draft.Status == messagedrafts.StatusExpired ||
-		draft.Status == messagedrafts.StatusPending && !draft.ExpiresAt.After(time.Now()), nil
+	for _, p := range pending {
+		id, ok := messagedrafts.PauseDraftID(p.ResumeContext)
+		if !ok {
+			continue
+		}
+		draft, err := r.messageDrafts.Reconcile(ctx, identityctx.IdentityID(ctx), id)
+		if errors.Is(err, messagedrafts.ErrUnavailable) || err == nil && draft.Status != messagedrafts.StatusExpired {
+			continue
+		}
+		if err == nil {
+			// An expired review answers either verb the same way and sends nothing.
+			_, err = r.ResolveMessageDraft(ctx, id, "decline", nil)
+		}
+		if err != nil {
+			return fmt.Errorf("answer the expired draft %s: %w", id, err)
+		}
+	}
+	return nil
 }
 
 // holdSteers stops the expiry of the conversation's queued steers behind its parked turn.
