@@ -35,22 +35,27 @@ func (f *shellFixture) accept(calls []llm.ToolCall, p *AwaitingInput, answered .
 	return runAgent(f.t, f.agent(parkedHistory(calls, answered...), []tools.ApprovedCall{accepted}), personCtx())
 }
 
+// The tool source parks on every profile, so its accept runs on every profile too.
 func TestAuthorizedDestructiveCommandRunsAndSaysWhere(t *testing.T) {
-	f := newShellFixture(t, config.ProfileSingleUserHardened)
-	f.track("cd /workspace/proj")
-	rm := toolCall("R", "shell_exec", rmBuildArgs)
-	_, p := f.park(rm)
-	evs := f.accept([]llm.ToolCall{rm}, p)
+	for _, profile := range []config.RuntimeProfile{config.ProfileDev, config.ProfileSingleUserHardened, config.ProfileServerProduction} {
+		t.Run(string(profile), func(t *testing.T) {
+			f := newShellFixture(t, profile)
+			f.track("cd /workspace/proj")
+			rm := toolCall("R", "shell_exec", rmBuildArgs)
+			_, p := f.park(rm)
+			evs := f.accept([]llm.ToolCall{rm}, p)
 
-	end := toolEnd(t, evs, "R")
-	if end.Refused || !strings.HasPrefix(end.ResultPreview, "[Aura ran it in /workspace/proj]\n") {
-		t.Fatalf("R = %+v, want its preview to start with where Aura ran it", end)
-	}
-	if !strings.Contains(end.HistoryContent, "[Aura ran it in /workspace/proj]") {
-		t.Fatalf("the model reads %q, without the ran note", end.HistoryContent)
-	}
-	if got := f.box.commands(); !slices.Equal(got, []string{"/workspace: cd /workspace/proj", "/workspace/proj: rm -rf build"}) {
-		t.Fatalf("the box ran %v, want the rm once in the reviewed cwd", got)
+			end := toolEnd(t, evs, "R")
+			if end.Refused || !strings.HasPrefix(end.ResultPreview, "[Aura ran it in /workspace/proj]\n") {
+				t.Fatalf("R = %+v, want its preview to start with where Aura ran it", end)
+			}
+			if !strings.Contains(end.HistoryContent, "[Aura ran it in /workspace/proj]") {
+				t.Fatalf("the model reads %q, without the ran note", end.HistoryContent)
+			}
+			if got := f.box.commands(); !slices.Equal(got, []string{"/workspace: cd /workspace/proj", "/workspace/proj: rm -rf build"}) {
+				t.Fatalf("the box ran %v, want the rm once in the reviewed cwd", got)
+			}
+		})
 	}
 }
 
