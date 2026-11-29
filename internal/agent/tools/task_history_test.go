@@ -3,6 +3,7 @@ package tools
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -104,5 +105,55 @@ func TestTaskSpecNamesHistory(t *testing.T) {
 	spec := (&TaskTool{}).Spec()
 	if !strings.Contains(spec.Summary, "past runs") || !strings.Contains(spec.Description, "action=history") {
 		t.Fatalf("task spec does not name the history action:\nsummary %q", spec.Summary)
+	}
+}
+
+// Measured 2026-11-29 (VC6): history read right after run_now said "no runs" and the model told
+// the operator the outcome was unknown, while the scheduler had not started the run yet.
+func TestHistorySaysWhenARunIsQueuedAndNotStarted(t *testing.T) {
+	t.Parallel()
+	const queued = "A run of this task is queued and the scheduler has not started it yet, so its outcome is not available. Do not poll or sleep."
+	due := time.Now().Add(-time.Second)
+	older := TaskRun{StartedAt: time.Date(2026, 11, 28, 11, 0, 0, 0, time.UTC), Status: "completed", Summary: "all good"}
+	for name, tc := range map[string]struct {
+		task *ScheduledTask
+		runs []TaskRun
+		want bool
+	}{
+		"queued with no runs":    {task: &ScheduledTask{Status: "active", NextRunAt: due}, want: true},
+		"queued with older runs": {task: &ScheduledTask{Status: "active", NextRunAt: due}, runs: []TaskRun{older}, want: true},
+		"scheduled for later":    {task: &ScheduledTask{Status: "active", NextRunAt: time.Now().Add(time.Hour)}, runs: []TaskRun{older}},
+		"a one-shot already run": {task: &ScheduledTask{Status: "active"}, runs: []TaskRun{older}},
+		"paused":                 {task: &ScheduledTask{Status: "paused", NextRunAt: due}},
+		"awaiting approval":      {task: &ScheduledTask{Status: "pending_approval", NextRunAt: due}},
+		"already running":        {task: &ScheduledTask{Status: "active", NextRunAt: due}, runs: []TaskRun{{StartedAt: due, Status: "running"}}},
+		"cancelled, so unlisted": {runs: []TaskRun{older}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			store := &fakeTaskStore{runs: tc.runs, listRows: []ScheduledTask{{ID: "other", Status: "active", NextRunAt: due}}}
+			if tc.task != nil {
+				tc.task.ID = "t1"
+				store.listRows = append(store.listRows, *tc.task)
+			}
+			got, err := runHistory(t, store, `{"action":"history","task_id":"t1"}`)
+			if err != nil {
+				t.Fatalf("history: %v", err)
+			}
+			if strings.Contains(got, queued) != tc.want {
+				t.Fatalf("history = %q, queued line wanted %v", got, tc.want)
+			}
+			if tc.want && !strings.HasPrefix(got, queued) {
+				t.Fatalf("history = %q, want the queued run named before the older ones", got)
+			}
+		})
+	}
+}
+
+func TestHistoryReportsAFailedTaskRead(t *testing.T) {
+	t.Parallel()
+	_, err := runHistory(t, &fakeTaskStore{listErr: errors.New("db down")}, `{"action":"history","task_id":"t1"}`)
+	if err == nil || !strings.Contains(err.Error(), "db down") {
+		t.Fatalf("err = %v, want the read failure", err)
 	}
 }
