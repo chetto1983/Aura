@@ -37,6 +37,7 @@ var resumeCommitBoundary = obs.NewGlobalBoundary("github.com/chetto1983/aura/int
 // A3 invariant (resume/pause turns < turnCapBytes) by rejecting a would-be spill with
 // conversations.ErrContentSpillUnsupported before any sidecar is written, so an over-cap
 // answer rolls the whole tx back cleanly instead of orphaning a file (WR-01).
+// CommitParkedOutcome alone spills: it runs in the conversations store's own append tx.
 type PoolResumeCommitter struct {
 	pool      *pgxpool.Pool
 	conv      *conversations.Store
@@ -238,17 +239,16 @@ func refuseParkRecords(pauses []askuser.InsertParams, approvals []toolapprovals.
 	return nil
 }
 
-// CommitParkedOutcome moves the record and appends the call's answer in one tx.
+// CommitParkedOutcome moves the record and appends the call's answer in one tx, the record
+// first: when another process moved it already, toolapprovals.ErrUnavailable comes back and no
+// answer is written, so a call never holds two. The answer may be an executed call's whole
+// result, so it spills as any turn does.
 func (p *PoolResumeCommitter) CommitParkedOutcome(ctx context.Context, recordID string, from, to toolapprovals.Status, turn conversations.AppendTurnParams) error {
 	if p.approvals == nil {
 		return errToolApprovalsNotWired
 	}
-	return db.WithCallerIdentityTx(ctx, p.pool, func(q *sqlc.Queries) error {
-		if err := p.approvals.TransitionTx(ctx, q, recordID, from, to); err != nil {
-			return err
-		}
-		_, err := p.appendAnswerTx(ctx, q, turn)
-		return err
+	return p.conv.AppendTurnAfter(ctx, turn, func(ctx context.Context, q *sqlc.Queries) error {
+		return p.approvals.TransitionTx(ctx, q, recordID, from, to)
 	})
 }
 

@@ -242,7 +242,13 @@ func (r *Runner) persistToolTurnEvent(ctx context.Context, tr *turnTracker, ti *
 			ToolCallID:     ti.ToolCallID,
 			Held:           ti.Held,
 		}
-		if err := r.Conv.AppendTurn(ctx, turn); err != nil {
+		var err error
+		if call.recordID != "" {
+			err = r.settleApprovedCall(ctx, call, turn, ti.Refused || ti.Held)
+		} else {
+			err = r.Conv.AppendTurn(ctx, turn)
+		}
+		if err != nil {
 			return fmt.Errorf("persist tool result turn %s/%s: %w", ti.ToolName, ti.ToolCallID, err)
 		}
 		delete(tr.persistedCalls, ti.ToolCallID)
@@ -251,7 +257,7 @@ func (r *Runner) persistToolTurnEvent(ctx context.Context, tr *turnTracker, ti *
 			tr.openToolCalls = nil
 		}
 		if call.recordID != "" {
-			return r.settleApprovedCall(ctx, tr, call, ti.ToolCallID, ti.Refused || ti.Held)
+			r.releaseAfterPrelude(ctx, tr)
 		}
 		return nil
 	default:

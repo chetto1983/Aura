@@ -2,9 +2,13 @@ package runner
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"log/slog"
 
+	"github.com/chetto1983/aura/internal/conversations"
 	"github.com/chetto1983/aura/internal/identityctx"
+	"github.com/chetto1983/aura/internal/redact"
 	"github.com/chetto1983/aura/internal/toolapprovals"
 )
 
@@ -32,10 +36,11 @@ func (r *Runner) startApprovedCall(ctx context.Context, call persistedCall, tool
 	return nil
 }
 
-// settleApprovedCall ends an approved call's record once its tool turn is stored: done when it ran,
-// not_run when it was refused (a hook, D22, or the gateway), held because the run stopped, or
-// never started. The last one releases the steers held behind the parked turn.
-func (r *Runner) settleApprovedCall(ctx context.Context, tr *turnTracker, call persistedCall, toolCallID string, notRun bool) error {
+// settleApprovedCall stores an approved call's tool turn and ends its record in one commit: done
+// when it ran, not_run when it was refused (a hook, D22, or the gateway), held because the run
+// stopped, or never started. Another process that shares the database can settle the record while
+// the call runs here; its answer then stands and this one is not stored.
+func (r *Runner) settleApprovedCall(ctx context.Context, call persistedCall, turn conversations.AppendTurnParams, notRun bool) error {
 	from, to := toolapprovals.StatusRunning, toolapprovals.StatusDone
 	if !call.started {
 		from = toolapprovals.StatusAccepted
@@ -43,14 +48,25 @@ func (r *Runner) settleApprovedCall(ctx context.Context, tr *turnTracker, call p
 	if notRun || !call.started {
 		to = toolapprovals.StatusNotRun
 	}
-	if err := r.toolApprovals.Transition(ctx, identityctx.IdentityID(ctx), call.recordID, from, to); err != nil {
-		return fmt.Errorf("settle approved call %s as %s: %w", toolCallID, to, err)
+	err := r.resumeCommitter.CommitParkedOutcome(ctx, call.recordID, from, to, turn)
+	if errors.Is(err, toolapprovals.ErrUnavailable) {
+		slog.Warn("approved call was settled elsewhere while it ran here: its result was not stored",
+			"conv", redact.Line(turn.ConversationID), "call", redact.Line(turn.ToolCallID))
+		return nil
 	}
+	if err != nil {
+		return fmt.Errorf("settle approved call %s as %s: %w", turn.ToolCallID, to, err)
+	}
+	return nil
+}
+
+// releaseAfterPrelude releases the steers held behind the parked turn once the last approved call
+// of the batch is settled.
+func (r *Runner) releaseAfterPrelude(ctx context.Context, tr *turnTracker) {
 	for _, c := range tr.persistedCalls {
 		if c.recordID != "" {
-			return nil
+			return
 		}
 	}
 	r.releaseIfClosed(ctx, tr.convID)
-	return nil
 }
