@@ -200,8 +200,10 @@ func TestAFullBufferStillEndsOnTheContextsError(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for len(stream) < cap(stream) {
-		time.Sleep(time.Millisecond)
+	for deadline := time.Now().Add(5 * time.Second); len(stream) < cap(stream); time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("the buffer holds %d of %d chunks after 5s", len(stream), cap(stream))
+		}
 	}
 	cancel()
 	wantContextEnd(t, drainStream(stream), context.Canceled)

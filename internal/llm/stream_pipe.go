@@ -10,6 +10,8 @@ const streamBuffer = 16
 // ends the stream short of its finish reason, or nil once the finish reason went out. That
 // error is the channel's last chunk, so a stream closes only after a finish reason or an
 // error: the agent takes a clean close with text and no finish reason as a complete answer.
+// emit may be called only from produce itself, before it returns: Pipe closes the channel
+// once produce returns, and a send from another goroutine after that would panic.
 func Pipe(ctx context.Context, produce func(emit func(Chunk) error) error) <-chan Chunk {
 	out := make(chan Chunk, streamBuffer)
 	go func() {
