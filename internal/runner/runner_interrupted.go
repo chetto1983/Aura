@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 
+	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/conversations"
 	"github.com/chetto1983/aura/internal/llm"
 	"github.com/chetto1983/aura/internal/obs"
@@ -27,7 +28,7 @@ const interruptedRoundFormat = "[run interrupted before it produced an answer: %
 func interruptionReason(cause error) string {
 	switch obs.ErrorClass(cause) {
 	case "canceled":
-		return "the run was stopped"
+		return tools.RunStopped
 	case "timeout":
 		return "the model did not answer in time"
 	case "unavailable":

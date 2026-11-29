@@ -41,7 +41,8 @@ const ViewEventName = "aura.mcp_view"
 
 // ToolOutcomeEventName names a call that did not succeed, right behind its TOOL_CALL_RESULT,
 // which has no error field: {"tool_call_id", "outcome": "error" | "refused" | "held"}. A held
-// call never ran: it came after a parked one in a batch that runs in order.
+// call never ran: it came after a parked one in a batch that runs in order, or the run had
+// stopped.
 const ToolOutcomeEventName = "aura.tool_outcome"
 
 // SteerEventName is the stable AG-UI CUSTOM-event name the mid-turn steer

@@ -39,7 +39,7 @@ type DumpTurn struct {
 	ContextTokens       int
 	CreatedAt           time.Time
 	Decision            TurnDecision
-	// Held marks a tool result that answers a call held behind a parked one: it never ran.
+	// Held marks the result of a call that never ran: held behind a parked one, or stopped.
 	Held bool
 }
 

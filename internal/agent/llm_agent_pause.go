@@ -82,6 +82,11 @@ func (a *LlmAgent) pauseCalls(ctx context.Context, calls []llm.ToolCall) (pauses
 	if len(out) > 0 {
 		return out, true
 	}
+	// A stopped run parks no card for a person who already ended the turn: its calls are
+	// answered as not run at dispatch.
+	if ctx.Err() != nil {
+		return nil, false
+	}
 	return a.withheldCalls(ctx, calls), false
 }
 

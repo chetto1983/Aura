@@ -95,7 +95,8 @@ type toolRunResult struct {
 	Result     tools.ToolResult
 	Err        string
 	Refused    bool
-	// Held is the synthetic answer of a call held behind a parked one (parkRoundSiblings).
+	// Held marks the synthetic answer of a call that never ran: held behind a parked one
+	// (parkRoundSiblings), or not started because the run had stopped.
 	Held bool
 	// Mutating mirrors the dispatched tool's Spec().Mutating so dispatch can flag
 	// the run as side-effecting (D-43) without re-resolving the spec.
@@ -215,6 +216,10 @@ func (a *LlmAgent) runTool(ctx context.Context, budget *Budget, call llm.ToolCal
 		}
 	}
 	run.EndedAt = time.Now().UTC()
+	if errors.Is(err, tools.ErrRunStopped) {
+		endToolSpan(span, "")
+		return stoppedToolRun(call, startedAt)
+	}
 	if err != nil {
 		boundaryErr = err
 		run.Err = err.Error()
@@ -237,6 +242,17 @@ func (a *LlmAgent) runTool(ctx context.Context, budget *Budget, call llm.ToolCal
 	run.Preview = renderToolResultForPrompt(call.Function.Name, run.Result)
 	endToolSpan(span, "")
 	return run
+}
+
+// stoppedToolRun answers a call that did not start because its run had ended: held, since it
+// never ran, and neither an error nor a refusal of the tool.
+func stoppedToolRun(call llm.ToolCall, startedAt time.Time) toolRunResult {
+	text := tools.ErrRunStopped.Error()
+	return toolRunResult{
+		ToolCallID: call.ID, ToolName: call.Function.Name, Arguments: call.Function.Arguments,
+		StartedAt: startedAt, EndedAt: time.Now().UTC(), Held: true,
+		Preview: text, Result: tools.ToolResult{Preview: text, Bytes: len(text)},
+	}
 }
 
 // withRanNote tells the model what ran when an accepted call ran with other arguments than its
