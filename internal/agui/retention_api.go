@@ -39,49 +39,40 @@ func (s serverOwnerExportSource) Snapshot(ctx context.Context, ownerID, conversa
 	if s.server == nil || s.server.conv == nil || s.server.assets == nil {
 		return ExportSnapshot{}, errors.New("owner export source unavailable")
 	}
-	var release func()
-	if locker, ok := s.server.run.(threadTryLocker); ok {
-		var locked bool
-		release, locked = locker.TryLockThread(ctx, conversationID)
-		if !locked {
-			return ExportSnapshot{}, errors.New("conversation is active")
-		}
-	}
-	releaseOnError := func() {
-		if release != nil {
-			release()
-		}
+	release, locked := s.server.run.TryLockThread(ctx, conversationID)
+	if !locked {
+		return ExportSnapshot{}, errors.New("conversation is active")
 	}
 	conversation, err := s.server.conv.GetForIdentity(ctx, conversationID, ownerID)
 	if err != nil {
-		releaseOnError()
+		release()
 		return ExportSnapshot{}, ErrOwnerExportNotFound
 	}
 	conversationVersion := conversation.SnapshotVersion
 	history, err := s.server.conv.LoadHistory(scopedCtx(ctx), conversationID)
 	if err != nil {
-		releaseOnError()
+		release()
 		return ExportSnapshot{}, fmt.Errorf("load owner export history: %w", err)
 	}
 	assetRows, err := s.server.assets.ListForThread(ctx, ownerID, conversationID)
 	if err != nil {
-		releaseOnError()
+		release()
 		return ExportSnapshot{}, fmt.Errorf("list owner export artifacts: %w", err)
 	}
 	if versions, ok := s.server.conv.(ownerConversationVersionSource); ok {
 		currentVersion, versionErr := versions.VersionForIdentity(ctx, conversationID, ownerID)
 		if versionErr != nil {
-			releaseOnError()
+			release()
 			return ExportSnapshot{}, fmt.Errorf("load owner export version: %w", versionErr)
 		}
 		if conversationVersion <= 0 || currentVersion != conversationVersion {
-			releaseOnError()
+			release()
 			return ExportSnapshot{}, ErrOwnerExportConflict
 		}
 	}
 	data, err := json.Marshal(ownerConversationData{SchemaVersion: 1, Conversation: conversation, Turns: plainTurns(history)})
 	if err != nil {
-		releaseOnError()
+		release()
 		return ExportSnapshot{}, fmt.Errorf("marshal owner export snapshot: %w", err)
 	}
 	artifacts := make([]ExportArtifact, 0, len(assetRows))

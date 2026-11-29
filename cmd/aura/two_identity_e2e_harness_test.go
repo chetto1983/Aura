@@ -172,6 +172,8 @@ func (r musrStubRunner) TurnBranch(context.Context, string, int) iter.Seq2[*agen
 
 func (musrStubRunner) CloseParkedTurnForEdit(context.Context, string, int) error { return nil }
 
+func (musrStubRunner) TryLockThread(context.Context, string) (func(), bool) { return func() {}, true }
+
 func (r musrStubRunner) SubmitAnswers(context.Context, map[string]runner.ResponseInput) (int, error) {
 	return 0, nil
 }

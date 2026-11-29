@@ -77,6 +77,13 @@ func (s *Server) handleRun(w http.ResponseWriter, r *http.Request) {
 		// An attachment-only submission carries its operator input in the asset IDs.
 		userMsg = new("")
 	}
+	// A message closes the parked turn's accepted calls as not run (D4.3), so a run carrying both
+	// would record an accept and void it in the same request. The resume answers first; a message
+	// is its own run.
+	if len(in.Resume) > 0 && userMsg != nil {
+		http.Error(w, "a run cannot both resume and send a message", http.StatusBadRequest)
+		return
+	}
 	// Prepend per-turn context blocks (attachments + the thread's searchable-doc catalog)
 	// to the user turn; see buildTurnUserMessage (server_context.go).
 	ctx, modelUserMsg, code, emsg := s.buildTurnUserMessage(ctx, r, in.ThreadID, req.Aura.AttachmentIDs, userMsg)
@@ -108,17 +115,13 @@ func (s *Server) handleRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var unlock func()
-	if locker, ok := s.run.(threadTryLocker); ok {
-		var locked bool
-		unlock, locked = locker.TryLockThread(ctx, in.ThreadID)
-		if !locked {
-			http.Error(w, runner.ErrThreadBusy.Error(), http.StatusConflict)
-			return
-		}
-		defer unlock()
-		ctx = runner.WithThreadLockHeld(ctx)
+	unlock, locked := s.run.TryLockThread(ctx, in.ThreadID)
+	if !locked {
+		http.Error(w, runner.ErrThreadBusy.Error(), http.StatusConflict)
+		return
 	}
+	defer unlock()
+	ctx = runner.WithThreadLockHeld(ctx)
 	// Under the lock: no run can append or pause between the check and the turn.
 	var branchOK bool
 	if ctx, branchOK = s.continueBranch(ctx, w, in.ThreadID, req.Aura.ParentSeq); !branchOK {

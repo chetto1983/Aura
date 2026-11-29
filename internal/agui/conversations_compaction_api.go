@@ -20,7 +20,7 @@ import (
 // on this side of the wire.
 //
 // The two capabilities are read off s.run / s.conv by type assertion rather than being added
-// to the Runner / ConversationStore interfaces, the same shape threadTryLocker uses: a
+// to the Runner / ConversationStore interfaces: a
 // server wired with a driver that cannot compact answers "unavailable" instead of failing to
 // compile every scripted fake in the package.
 

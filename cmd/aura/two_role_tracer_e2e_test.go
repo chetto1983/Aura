@@ -170,6 +170,8 @@ func (tracerStubRunner) TurnBranch(context.Context, string, int) iter.Seq2[*agen
 
 func (tracerStubRunner) CloseParkedTurnForEdit(context.Context, string, int) error { return nil }
 
+func (tracerStubRunner) TryLockThread(context.Context, string) (func(), bool) { return func() {}, true }
+
 func (tracerStubRunner) SubmitAnswers(context.Context, map[string]runner.ResponseInput) (int, error) {
 	return 0, nil
 }

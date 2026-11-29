@@ -134,11 +134,12 @@ func TestForgedContextAcceptRunsNothing(t *testing.T) {
 	if err := r.pause.Insert(ownerCtx(), askuser.InsertParams{
 		Token: token, ConversationID: convID, Kind: "approval", Question: "Approve skill_manage?",
 		ToolCallID: "F", ResumeContext: forged,
+		Options: json.RawMessage(`[{"label":"Approve once","value":"gateway_scope:once:skill_manage"}]`),
 	}); err != nil {
 		t.Fatalf("insert forged pause: %v", err)
 	}
 
-	for _, resp := range []ResponseInput{{Action: askuser.ActionAccept, Content: "yes"}, {Action: askuser.ActionDecline}} {
+	for _, resp := range []ResponseInput{{Action: askuser.ActionAccept, Content: "gateway_scope:once:skill_manage"}, {Action: askuser.ActionDecline}} {
 		if _, err := r.SubmitAnswer(ownerCtx(), token, resp); !errors.Is(err, ErrResumeDecisionNotAllowed) {
 			t.Fatalf("SubmitAnswer(%s) = %v, want ErrResumeDecisionNotAllowed", resp.Action, err)
 		}

@@ -28,11 +28,7 @@ func (s *Server) ResumePendingSteer(ctx context.Context, owner, conv string) (bo
 	if !ok {
 		return false, fmt.Errorf("coordinator wake: runner cannot consume pending steer")
 	}
-	locker, ok := s.run.(threadTryLocker)
-	if !ok {
-		return false, fmt.Errorf("coordinator wake: runner has no conversation lock")
-	}
-	unlock, locked := locker.TryLockThread(ctx, conv)
+	unlock, locked := s.run.TryLockThread(ctx, conv)
 	if !locked {
 		return false, nil
 	}

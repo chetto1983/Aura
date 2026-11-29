@@ -99,9 +99,8 @@ type Runner interface {
 	// satisfies it.
 	DeleteConversationLifecycle(ctx context.Context, identityID, convID string) (int64, error)
 	parkedTurnCloser
-}
-
-type threadTryLocker interface {
+	// TryLockThread takes a conversation's run lock without blocking; a host answers 409 or
+	// defers when it is held.
 	TryLockThread(ctx context.Context, threadID string) (func(), bool)
 }
 

@@ -178,9 +178,10 @@ func (h *parkedHTTP) userRun(text string) string {
 func (h *parkedHTTP) continueRun() string { return `{"threadId":"` + h.convID + `","messages":[]}` }
 
 func (h *parkedHTTP) resumeRun(callIDs ...string) string {
+	cards := h.cards()
 	entries := make([]string, len(callIDs))
 	for i, id := range callIDs {
-		entries[i] = `{"interruptId":"` + id + `","status":"resolved","payload":"yes"}`
+		entries[i] = `{"interruptId":"` + id + `","status":"resolved","payload":"` + h.firstOption(cards[id]) + `"}`
 	}
 	return `{"threadId":"` + h.convID + `","messages":[],"resume":[` + strings.Join(entries, ",") + `]}`
 }

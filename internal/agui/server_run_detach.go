@@ -60,40 +60,31 @@ func (s *Server) handleRunDetached(w http.ResponseWriter, r *http.Request, ctx c
 		return
 	}
 
-	var unlock func()
-	if locker, ok := s.run.(threadTryLocker); ok {
-		var locked bool
-		unlock, locked = locker.TryLockThread(ctx, in.ThreadID)
-		if !locked {
-			http.Error(w, runner.ErrThreadBusy.Error(), http.StatusConflict)
-			return
-		}
-		// NO defer: on the detached path the lock is released by the session's
-		// terminal cleanup (turn end = stream drained = lock free, §1.2). Every
-		// pre-Start error return below must release it explicitly.
-		ctx = runner.WithThreadLockHeld(ctx)
+	unlock, locked := s.run.TryLockThread(ctx, in.ThreadID)
+	if !locked {
+		http.Error(w, runner.ErrThreadBusy.Error(), http.StatusConflict)
+		return
 	}
-	release := func() {
-		if unlock != nil {
-			unlock()
-		}
-	}
+	// NO defer: on the detached path the lock is released by the session's terminal cleanup
+	// (turn end = stream drained = lock free, §1.2). Every pre-Start error return below must
+	// release it explicitly.
+	ctx = runner.WithThreadLockHeld(ctx)
 	// Under the lock, as on the inline path.
 	var branchOK bool
 	if ctx, branchOK = s.continueBranch(ctx, w, in.ThreadID, parentSeq); !branchOK {
-		release()
+		unlock()
 		return
 	}
 
 	if len(in.Resume) > 0 {
 		answers, err := s.validateResumeEntries(ctx, in.ThreadID, in.Resume)
 		if err != nil {
-			release()
+			unlock()
 			http.Error(w, sanitizeErr(err), resumeErrorStatus(err))
 			return
 		}
 		if _, err := s.run.SubmitAnswers(ctx, answers); err != nil {
-			release()
+			unlock()
 			http.Error(w, sanitizeErr(err), resumeErrorStatus(err))
 			return
 		}
@@ -112,7 +103,7 @@ func (s *Server) handleRunDetached(w http.ResponseWriter, r *http.Request, ctx c
 		// Raced past the atCapacity pre-check (or the registry closed mid-shutdown):
 		// same 503 surface, lock released here because Start never took ownership.
 		dcancel()
-		release()
+		unlock()
 		w.Header().Set("Retry-After", detachRetryAfterSec)
 		http.Error(w, "too many live runs", http.StatusServiceUnavailable)
 		return

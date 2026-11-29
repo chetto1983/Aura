@@ -93,17 +93,13 @@ type parkedTurnCloser interface {
 // only the loaded history differs.
 func (s *Server) forkAndRerun(w http.ResponseWriter, r *http.Request, convID string, divergeSeq int, role, content string) {
 	ctx := r.Context()
-	var unlock func()
-	if locker, ok := s.run.(threadTryLocker); ok {
-		var locked bool
-		unlock, locked = locker.TryLockThread(ctx, convID)
-		if !locked {
-			http.Error(w, runner.ErrThreadBusy.Error(), http.StatusConflict)
-			return
-		}
-		defer unlock()
-		ctx = runner.WithThreadLockHeld(ctx)
+	unlock, locked := s.run.TryLockThread(ctx, convID)
+	if !locked {
+		http.Error(w, runner.ErrThreadBusy.Error(), http.StatusConflict)
+		return
 	}
+	defer unlock()
+	ctx = runner.WithThreadLockHeld(ctx)
 	if err := s.run.CloseParkedTurnForEdit(scopedCtx(ctx), convID, divergeSeq); err != nil {
 		writeForkErr(w, err)
 		return
