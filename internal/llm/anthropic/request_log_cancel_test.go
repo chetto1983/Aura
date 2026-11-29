@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/chetto1983/aura/internal/llm"
 )
 
 // streamUntilCanceled sends one request whose context the test controls: cancel is called
@@ -154,13 +156,7 @@ func TestAContextThatEndsTheBodyCleanlyNamesItself(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			for _, chunk := range drainStream(stream) {
-				// emit drops the error chunk when it loses the race to ctx.Done; one that
-				// arrives must be the context's.
-				if chunk.Err != nil && !errors.Is(chunk.Err, tc.want) {
-					t.Fatalf("stream ended on %v, want %v", chunk.Err, tc.want)
-				}
-			}
+			wantContextEnd(t, drainStream(stream), tc.want)
 			line := logged.String()
 			if tc.wantLine == "" {
 				if line != "" {
@@ -173,4 +169,40 @@ func TestAContextThatEndsTheBodyCleanlyNamesItself(t *testing.T) {
 			}
 		})
 	}
+}
+
+// wantContextEnd holds the stream's contract when the context ends it: the channel closes
+// only after an error, and that error is the context's. The agent takes a clean close with
+// text and no finish reason as a complete answer.
+func wantContextEnd(t *testing.T, chunks []llm.Chunk, want error) {
+	t.Helper()
+	for _, chunk := range chunks {
+		if chunk.FinishReason != "" || chunk.ToolCall != nil {
+			t.Fatalf("a stream the context ended still finished: %#v", chunk)
+		}
+	}
+	if len(chunks) == 0 || !errors.Is(chunks[len(chunks)-1].Err, want) {
+		t.Fatalf("stream closed after %d chunks without %v: %#v", len(chunks), want, chunks)
+	}
+}
+
+// A reader that has not kept up leaves the buffer full when its context ends: the stream
+// still closes on the context's error, without waiting for the reader to make room.
+func TestAFullBufferStillEndsOnTheContextsError(t *testing.T) {
+	events := []sseEvent{messageStart(10, 0, 0, "[]"), blockStart(0, `{"type":"text","text":""}`)}
+	for range 40 {
+		events = append(events, delta(0, "text_delta", "text", "x"))
+	}
+	client, _ := cleanEndClient(events...)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	stream, err := client.Stream(ctx, userRequest("hi"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for len(stream) < cap(stream) {
+		time.Sleep(time.Millisecond)
+	}
+	cancel()
+	wantContextEnd(t, drainStream(stream), context.Canceled)
 }

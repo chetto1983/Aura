@@ -94,7 +94,9 @@ func (c *Client) open(ctx context.Context, key string, built builtRequest) (<-ch
 		defer close(out)
 		defer cleanup()
 		defer func() { _ = stream.Close() }()
-		c.consume(ctx, stream, firedIdle, out, key, built)
+		if err := c.consume(ctx, stream, firedIdle, out, key, built); err != nil {
+			endWith(ctx, out, err)
+		}
 	}()
 	return out, nil
 }

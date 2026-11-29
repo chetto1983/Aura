@@ -17,52 +17,79 @@ var ErrStreamIncomplete = fmt.Errorf("anthropic: stream ended before message_sto
 
 // consume forwards text and thinking deltas as they arrive and everything else once
 // message_stop proves the response complete: the tool calls, the provider state, the
-// finish reason, then the usage. The SDK's Accumulate assembles the message.
-func (c *Client) consume(ctx context.Context, stream *messageStream, firedIdle func() bool, out chan<- llm.Chunk, key string, built builtRequest) {
-	emit := func(chunk llm.Chunk) bool {
+// finish reason, then the usage. The SDK's Accumulate assembles the message. It returns
+// the error that ends the stream short of its finish reason, which open sends last: the
+// channel closes only after a finish reason or an error, because the agent takes a clean
+// close with text as a complete answer.
+func (c *Client) consume(ctx context.Context, stream *messageStream, firedIdle func() bool, out chan<- llm.Chunk, key string, built builtRequest) error {
+	emit := func(chunk llm.Chunk) error {
 		select {
 		case out <- chunk:
-			return true
+			return nil
 		case <-ctx.Done():
-			return false
+			return ctx.Err()
 		}
 	}
 	var message anthropic.BetaMessage
-	fail := func(err error) {
+	fail := func(err error) error {
 		c.logFailure(ctx, built, &message, err)
-		emit(llm.Chunk{Err: err})
+		return err
 	}
 	for stream.Next() {
 		event := stream.Current()
 		if err := message.Accumulate(event); err != nil {
-			fail(fmt.Errorf("anthropic: %w", err))
-			return
+			return fail(fmt.Errorf("anthropic: %w", err))
 		}
 		// The SDK's event union fills Delta.Text only from a text_delta and Delta.Thinking
 		// only from a thinking_delta (BetaRawContentBlockDeltaUnion), so the field names the
 		// event; an empty one forwards nothing.
+		var err error
 		switch {
 		case event.Delta.Text != "":
-			if !emit(llm.Chunk{Text: event.Delta.Text}) {
-				return
-			}
+			err = emit(llm.Chunk{Text: event.Delta.Text})
 		case event.Delta.Thinking != "":
-			if !emit(llm.Chunk{Reasoning: event.Delta.Thinking}) {
-				return
-			}
+			err = emit(llm.Chunk{Reasoning: event.Delta.Thinking})
 		case event.Type == "message_stop":
 			if err := c.finish(&message, emit, built); err != nil {
-				fail(err)
+				return fail(err)
 			}
-			return
+			return nil
+		}
+		if err != nil {
+			return fail(err)
 		}
 	}
-	fail(streamEndError(ctx, stream, firedIdle, key))
+	return fail(streamEndError(ctx, stream, firedIdle, key))
 }
 
-// finish emits a complete response. It returns the error that refuses one, and nil when the
-// response went out or the caller stopped reading.
-func (c *Client) finish(message *anthropic.BetaMessage, emit func(llm.Chunk) bool, built builtRequest) error {
+// endWith sends err as the stream's last chunk without waiting on a reader that stopped
+// reading. The reader gets the first chance; once ctx is done, the stream goroutine, out's
+// only sender, makes room by dropping the oldest unread chunk, which a failed stream's
+// reader may not keep anyway. A send that finds the buffer full is followed by a receive
+// that frees a slot or finds the reader already did, so the second send always succeeds.
+func endWith(ctx context.Context, out chan llm.Chunk, err error) {
+	chunk := llm.Chunk{Err: err}
+	select {
+	case out <- chunk:
+		return
+	case <-ctx.Done():
+	}
+	for {
+		select {
+		case out <- chunk:
+			return
+		default:
+		}
+		select {
+		case <-out:
+		default:
+		}
+	}
+}
+
+// finish emits a complete response. It returns the error that refuses one, or the
+// context's when the caller's context ended before the finish reason went out.
+func (c *Client) finish(message *anthropic.BetaMessage, emit func(llm.Chunk) error, built builtRequest) error {
 	finish, err := finishReason(message.StopReason)
 	if err != nil {
 		return err
@@ -85,21 +112,24 @@ func (c *Client) finish(message *anthropic.BetaMessage, emit func(llm.Chunk) boo
 		}
 	}
 	for i := range calls {
-		if !emit(llm.Chunk{ToolCall: &calls[i]}) {
-			return nil
+		if err := emit(llm.Chunk{ToolCall: &calls[i]}); err != nil {
+			return err
 		}
 	}
-	if encoded != nil && !emit(llm.Chunk{ProviderState: encoded}) {
-		return nil
+	if encoded != nil {
+		if err := emit(llm.Chunk{ProviderState: encoded}); err != nil {
+			return err
+		}
 	}
-	if !emit(llm.Chunk{FinishReason: finish}) {
-		return nil
+	if err := emit(llm.Chunk{FinishReason: finish}); err != nil {
+		return err
 	}
 	usage := message.Usage
 	used := tokens{input: int(usage.InputTokens), read: int(usage.CacheReadInputTokens), write: int(usage.CacheCreationInputTokens), output: int(usage.OutputTokens)}
 	cost := callCost(c.cfg.Prices, built.params.Model, used)
 	c.logRequest(built, message, used, cost)
-	emit(llm.Chunk{Usage: &llm.Usage{PromptTokens: used.prompt(), CompletionTokens: used.output, CachedTokens: used.read, Cost: cost}})
+	// The finish reason is out, so a context that ends now costs only the usage chunk.
+	_ = emit(llm.Chunk{Usage: &llm.Usage{PromptTokens: used.prompt(), CompletionTokens: used.output, CachedTokens: used.read, Cost: cost}})
 	return nil
 }
 
