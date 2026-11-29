@@ -4,6 +4,7 @@ import contextlib
 import io
 import json
 import pathlib
+import re
 import subprocess
 import tempfile
 import unittest
@@ -13,6 +14,11 @@ from unittest import mock
 import critical_mutation_gate
 import go_mutation_cache
 
+REPO = pathlib.Path(__file__).resolve().parents[1]
+AGUI_SCOPE_FILES = tuple(
+    path for path in critical_mutation_gate.GO_SCOPES.values() if path.startswith("internal/agui/")
+)
+DECLARED_TEST = re.compile(r"^func (Test[A-Za-z0-9_]*)\(t \*testing\.T\)", re.MULTILINE)
 MODULE = {"Path": "example.com/m", "Main": True}
 TOOLCHAIN = {
     "GOFLAGS": "",
@@ -56,33 +62,83 @@ class SlowSuiteMutationExecutionTest(unittest.TestCase):
             measure("scope", path)
             return run.call_args_list, fingerprint.call_args
 
-    def test_every_agui_scope_passes_the_baseline_before_mutations_and_keys_the_timeout(self):
-        for path in ("internal/agui/signin_proxy.go", "internal/agui/connect_pim_account_api.go"):
+    def test_every_agui_scope_runs_its_selection_in_the_baseline_and_every_mutant_and_keys_both(self):
+        for path in AGUI_SCOPE_FILES:
             with self.subTest(path=path):
-                calls, fingerprint = self.run_measurement(
-                    path,
-                    [
-                        subprocess.CompletedProcess([], 0, "ok\n"),
-                        subprocess.CompletedProcess([], 0, mutesting_log()),
-                    ],
+                selected = go_mutation_cache.test_selection(path)
+                pattern = "^(" + "|".join(selected) + ")$"
+                passed = "".join(f"=== RUN   {name}\n--- PASS: {name} (0.01s)\n" for name in selected)
+                with mock.patch.dict(go_mutation_cache.os.environ, {"GOFLAGS": "-tags=x"}):
+                    calls, fingerprint = self.run_measurement(
+                        path,
+                        [
+                            subprocess.CompletedProcess([], 0, passed),
+                            subprocess.CompletedProcess([], 0, mutesting_log()),
+                        ],
+                    )
+                self.assertEqual(
+                    calls[0].args[0], ["go", "test", "-count=1", "-timeout=90s", "-v", "./internal/agui"]
                 )
-                self.assertEqual(calls[0].args[0], ["go", "test", "-count=1", "-timeout=90s", "./internal/agui"])
                 self.assertEqual(calls[1].args[0], ["go-mutesting", "--exec-timeout=90", path])
                 self.assertEqual(calls[1].kwargs["timeout"], 7200)
+                for call in calls:
+                    self.assertEqual(call.kwargs["env"]["GOFLAGS"], f"-tags=x -run={pattern}")
                 self.assertEqual(fingerprint.args[2]["mutation_exec_timeout_seconds"], "90")
+                self.assertEqual(fingerprint.args[2]["mutation_test_run"], pattern)
+
+    def test_a_selected_test_the_baseline_did_not_pass_never_starts_mutations(self):
+        path = "internal/agui/idempotency_pim.go"
+        first, *rest = go_mutation_cache.test_selection(path)
+        passed = "".join(f"--- PASS: {name} (0.01s)\n" for name in rest) + f"    --- PASS: {first}/sub (0.01s)\n"
+        with self.assertRaisesRegex(RuntimeError, f"ran no selected test named: {first}$"):
+            self.run_measurement(path, [subprocess.CompletedProcess([], 0, passed)])
 
     def test_a_scope_outside_agui_keeps_the_runner_defaults(self):
         path = "internal/pimwatch/service_repair.go"
         calls, fingerprint = self.run_measurement(path, [subprocess.CompletedProcess([], 0, mutesting_log())])
         self.assertEqual([call.args[0] for call in calls], [["go-mutesting", path]])
         self.assertEqual(calls[0].kwargs["timeout"], 1800)
+        self.assertIsNone(calls[0].kwargs["env"])
         self.assertNotIn("mutation_exec_timeout_seconds", fingerprint.args[2])
+        self.assertNotIn("mutation_test_run", fingerprint.args[2])
 
     def test_a_failed_unmutated_agui_suite_never_starts_mutations(self):
         with self.assertRaisesRegex(RuntimeError, "unmutated.*baseline"):
             self.run_measurement(
                 "internal/agui/idempotency_pim.go", [subprocess.CompletedProcess([], 1, "baseline failure\n")]
             )
+
+
+class TestSelectionTest(unittest.TestCase):
+    def test_every_agui_scope_has_a_selection_and_only_go_scopes_do(self):
+        selections = json.loads(go_mutation_cache.TEST_SELECTION_PATH.read_text(encoding="utf-8"))["selections"]
+        self.assertEqual(sorted(selections), sorted(AGUI_SCOPE_FILES))
+
+    def test_every_selected_name_is_a_test_the_untagged_package_declares(self):
+        # The CI baseline refuses a name that does not pass; this says so before a push.
+        for path in AGUI_SCOPE_FILES:
+            package = REPO / pathlib.PurePosixPath(path).parent
+            declared = set()
+            for test_file in package.glob("*_test.go"):
+                source = test_file.read_text(encoding="utf-8")
+                if "//go:build" not in source.split("package ", 1)[0]:
+                    declared.update(DECLARED_TEST.findall(source))
+            with self.subTest(path=path):
+                self.assertEqual(sorted(set(go_mutation_cache.test_selection(path)) - declared), [])
+
+    def test_a_malformed_or_repeated_name_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "selection.json"
+            for names in (["TestA", "TestA"], ["TestA|.*"], ["TestA -count=2"]):
+                path.write_text(json.dumps({"selections": {"x.go": names}}), encoding="utf-8")
+                with self.subTest(names=names), self.assertRaisesRegex(ValueError, "x.go: malformed or repeated"):
+                    go_mutation_cache.test_selection("x.go", path)
+            self.assertEqual(go_mutation_cache.test_selection("y.go", path), ())
+
+    def test_no_selection_leaves_the_environment_alone(self):
+        self.assertIsNone(go_mutation_cache.selection_env(()))
+        with mock.patch.dict(go_mutation_cache.os.environ, {}, clear=True):
+            self.assertEqual(go_mutation_cache.selection_env(("TestA", "TestB"))["GOFLAGS"], "-run=^(TestA|TestB)$")
 
 
 class FakeModule:
