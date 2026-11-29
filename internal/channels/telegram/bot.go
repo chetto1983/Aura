@@ -12,7 +12,6 @@ import (
 	"io"
 	"iter"
 	"log/slog"
-	"net/http"
 	"sync"
 	"time"
 
@@ -316,22 +315,7 @@ func (t *Telegram) Start(ctx context.Context) error {
 		return nil
 	}
 
-	settings := tele.Settings{
-		Token:   t.deps.Token,
-		Offline: t.deps.Offline,
-		// DisableKeepAlives on the poller's HTTP client so a getUpdates connection
-		// does not linger in the idle pool past Stop (the openai_compat goleak
-		// discipline — otherwise a kept-alive http2 conn outlives the poller).
-		Client: &http.Client{Transport: &http.Transport{DisableKeepAlives: true}},
-	}
-	if t.deps.Offline {
-		// Offline (unit tests): Settings.Offline only skips the construction-time
-		// getMe — Bot.Start still drives the default LongPoller against the live
-		// API. Inject a no-op poller that blocks on stop and returns cleanly, so
-		// Start/Stop is exercised end-to-end with zero network and goleak-clean.
-		settings.Poller = stopWaitPoller{}
-	}
-	bot, err := tele.NewBot(settings)
+	bot, err := tele.NewBot(botSettings(t.deps.Token, t.deps.Offline, defaultPollLimits))
 	if err != nil {
 		return fmt.Errorf("telegram start: construct bot: %w", err)
 	}
@@ -423,16 +407,4 @@ func (t *Telegram) sender(c tele.Context) botSender {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return t.bot
-}
-
-// stopWaitPoller is a Poller that performs zero network I/O: it blocks until the
-// bot signals stop, then returns. Used in Offline (unit-test) mode so Bot.Start /
-// Bot.Stop exercise the full start/join lifecycle without hitting the live API
-// (the default LongPoller would otherwise issue getUpdates HTTP calls).
-type stopWaitPoller struct{}
-
-// Poll blocks on stop and returns when it is closed (the telebot Poller contract:
-// listen for stop and exit promptly).
-func (stopWaitPoller) Poll(_ *tele.Bot, _ chan tele.Update, stop chan struct{}) {
-	<-stop
 }
