@@ -207,7 +207,10 @@ func Valid(p Presentation) bool {
 	case GatewayKey:
 		limits = map[string]int{"tool": maxShortParamBytes, "risk": maxShortParamBytes, "args": maxArgsBytes, "target": maxTargetBytes}
 	case ShellKey:
-		limits = map[string]int{"cwd": maxArgsBytes, "command": maxCommandBytes, "digest": maxShortParamBytes}
+		limits = map[string]int{
+			"cwd": maxArgsBytes, "command": maxCommandBytes, "digest": maxShortParamBytes,
+			"env": maxArgsBytes, "background": maxShortParamBytes, "timeout_ms": maxShortParamBytes,
+		}
 	case ScheduledKey:
 		limits = map[string]int{
 			"task": maxShortParamBytes, "kind": maxShortParamBytes, "schedule": maxArgsBytes, "risk": maxShortParamBytes,
@@ -266,7 +269,8 @@ func RenderItalian(p Presentation, fallback string) string {
 		return question
 	case ShellKey:
 		//nolint:misspell // "comando" is the correct Italian noun, not English "commando".
-		return fmt.Sprintf("Approva il comando shell_exec?\ndirectory: %s\ncomando:\n%s\nsha256: %s", p.Params["cwd"], p.Params["command"], p.Params["digest"])
+		return fmt.Sprintf("Approva il comando shell_exec?\ndirectory: %s\ncomando:\n%s\nsha256: %s", p.Params["cwd"], p.Params["command"], p.Params["digest"]) +
+			italianShellOptions(p.Params)
 	case ScheduledKey:
 		if p.Params["when"] != "" && p.Params["summary"] != "" {
 			schedule := p.Params["schedule"]
@@ -285,4 +289,18 @@ func RenderItalian(p Presentation, fallback string) string {
 	default:
 		return fallback
 	}
+}
+
+func italianShellOptions(params map[string]string) string {
+	var lines string
+	if env := params["env"]; env != "" {
+		lines += "\nvariabili d'ambiente: " + env
+	}
+	if params["background"] != "" {
+		lines += "\nin background: sì"
+	}
+	if timeout := params["timeout_ms"]; timeout != "" {
+		lines += "\ntimeout_ms: " + timeout
+	}
+	return lines
 }

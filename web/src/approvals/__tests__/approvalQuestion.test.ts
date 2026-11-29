@@ -72,6 +72,23 @@ describe('approvalQuestion', () => {
     );
     expect(shell.question).toBe('Canonical shell consent');
 
+    const shellWithOptions = approval({
+      presentation: {
+        key: 'approval.shell.command',
+        params: {
+          cwd: '/srv/aura',
+          command: 'rm example',
+          digest: 'deadbeef',
+          env: 'A, B',
+          background: 'true',
+          timeout_ms: '60000',
+        },
+      },
+    });
+    expect(approvalQuestion(shellWithOptions, i18n.t)).toBe(
+      "Approva il comando shell_exec?\ndirectory: /srv/aura\ncomando:\nrm example\nsha256: deadbeef\nvariabili d'ambiente: A, B\nin background: sì\ntimeout_ms: 60000",
+    );
+
     const scheduled = approval({
       presentation: {
         key: 'approval.scheduled.task',

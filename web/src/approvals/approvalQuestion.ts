@@ -60,10 +60,18 @@ export function approvalQuestion(approval: Approval, t: TFunction): string {
       const target = presentation.params.target;
       return target ? `${question}\n${t('approval.question.target', { target })}` : question;
     }
-    case SHELL_KEY:
-      return hasParams(presentation, 'cwd', 'command', 'digest')
-        ? t('approval.question.shell', presentation.params)
-        : approval.question;
+    case SHELL_KEY: {
+      if (!hasParams(presentation, 'cwd', 'command', 'digest')) return approval.question;
+      const { env, background, timeout_ms } = presentation.params;
+      return [
+        t('approval.question.shell', presentation.params),
+        env && t('approval.question.shellEnv', { env }),
+        background && t('approval.question.shellBackground'),
+        timeout_ms && t('approval.question.shellTimeout', { timeout: timeout_ms }),
+      ]
+        .filter(Boolean)
+        .join('\n');
+    }
     case SCHEDULED_KEY:
       if (!hasParams(presentation, 'task', 'kind')) return approval.question;
       if (hasParams(presentation, 'schedule', 'when', 'summary')) {

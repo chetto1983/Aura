@@ -29,6 +29,9 @@ export const approvalEn = {
       target: 'target: {{target}}',
       shell:
         'Approve the shell_exec command?\ndirectory: {{cwd}}\ncommand:\n{{command}}\nsha256: {{digest}}',
+      shellEnv: 'environment variables: {{env}}',
+      shellBackground: 'in the background: yes',
+      shellTimeout: 'timeout_ms: {{timeout}}',
       scheduled: 'Approve scheduled {{kind}} task {{task}}? It will not run until you approve.',
       scheduledDetailed:
         'Approve scheduled {{kind}} task {{task}} ({{schedule}}, risk={{risk}})? It will not run until you approve.',
@@ -110,6 +113,9 @@ export const approvalIt = {
       target: 'oggetto: {{target}}',
       shell:
         'Approva il comando shell_exec?\ndirectory: {{cwd}}\ncomando:\n{{command}}\nsha256: {{digest}}',
+      shellEnv: "variabili d'ambiente: {{env}}",
+      shellBackground: 'in background: sì',
+      shellTimeout: 'timeout_ms: {{timeout}}',
       scheduled:
         "Approva l'attività pianificata {{kind}} {{task}}? Non verrà eseguita finché non approvi.",
       scheduledDetailed:

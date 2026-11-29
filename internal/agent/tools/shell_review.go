@@ -8,7 +8,10 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	pathpkg "path"
+	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/chetto1983/aura/internal/approvaltext"
@@ -49,6 +52,28 @@ func shellCard(command, cwd string) approvaltext.Presentation {
 	}}
 }
 
+// addCallOptions adds to the card what the call carries besides its command: the environment it
+// sets, by name only since a value can be a secret, and a background run or a timeout of its own.
+// It returns the same lines for the canonical question.
+func addCallOptions(card approvaltext.Presentation, args shellExecArgs) string {
+	if len(args.Env) > 0 {
+		card.Params["env"] = strings.Join(slices.Sorted(maps.Keys(args.Env)), ", ")
+	}
+	if args.Background {
+		card.Params["background"] = "true"
+	}
+	if args.TimeoutMs > 0 {
+		card.Params["timeout_ms"] = strconv.FormatInt(args.TimeoutMs, 10)
+	}
+	var lines strings.Builder
+	for _, name := range []string{"env", "background", "timeout_ms"} {
+		if value := card.Params[name]; value != "" {
+			fmt.Fprintf(&lines, "\n%s: %s", name, value)
+		}
+	}
+	return lines.String()
+}
+
 // ReviewCall pins a destructive command to the box directory it will run in. The pattern is
 // matched before the box is routed (CR-M3), so a harmless command never starts a box at park
 // time; Execute routes first, and a box that cannot route refuses the call either way.
@@ -87,12 +112,13 @@ func (s *ShellExec) ReviewCall(ctx context.Context, raw json.RawMessage) (CallRe
 		return CallReview{}, nil
 	}
 	card := shellCard(command, cwd)
+	options := addCallOptions(card, args)
 	if !approvaltext.Valid(card) {
 		return CallReview{}, errShellCardInvalid
 	}
 	review := CallReview{
 		Needed: true, Presentation: card, RanNote: "in " + cwd, StandingAction: action,
-		Question: shellApprovalQuestion(command, cwd, card.Params["digest"]),
+		Question: shellApprovalQuestion(command, cwd, card.Params["digest"]) + options,
 	}
 	if !explicit {
 		review.Binding = trackedCwdBinding + tracked
@@ -140,6 +166,14 @@ func (s *ShellExec) requireReviewedCall(ctx context.Context, raw json.RawMessage
 		return notRunError(fmt.Sprintf("`%s` was approved for %s but the shell is now in %s: it was not run. "+
 			"Call it again if it is still needed.", command, orStartDir(pinned), tracked))
 	}
+}
+
+// cwdWasPinnedFromTracking reports an accepted call whose cwd the review took from the shell's
+// tracking: the model never wrote it, although the executed arguments carry it.
+func cwdWasPinnedFromTracking(ctx context.Context) bool {
+	call, ok := ApprovedCallFor(ctx)
+	pinned, bound := strings.CutPrefix(call.Binding, trackedCwdBinding)
+	return ok && bound && pinned != ""
 }
 
 // orStartDir names the box's starting directory for "": nothing tracked, and no cwd written, is

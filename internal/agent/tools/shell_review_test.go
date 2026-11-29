@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"strings"
 	"testing"
@@ -101,11 +102,13 @@ func TestShellReviewPinsTheCommandAndTheTrackedCwd(t *testing.T) {
 	digest := ShellApprovalDigest("rm -rf build\n", "/workspace/proj")
 	wantCard := approvaltext.Presentation{Key: approvaltext.ShellKey, Params: map[string]string{
 		"cwd": "/workspace/proj", "command": "rm -rf build\n", "digest": digest,
+		"env": "CI", "background": "true", "timeout_ms": "5000",
 	}}
 	if review.Presentation.Key != wantCard.Key || !maps.Equal(review.Presentation.Params, wantCard.Params) {
 		t.Fatalf("card = %+v, want %+v", review.Presentation, wantCard)
 	}
-	if review.Question != shellApprovalQuestion("rm -rf build\n", "/workspace/proj", digest) {
+	options := "\nenv: CI\nbackground: true\ntimeout_ms: 5000"
+	if review.Question != shellApprovalQuestion("rm -rf build\n", "/workspace/proj", digest)+options {
 		t.Fatalf("question = %q", review.Question)
 	}
 	args := executeArgs(t, review.ExecuteArgs)
@@ -138,6 +141,48 @@ func TestShellReviewRefusesWhatItCannotShowOrRun(t *testing.T) {
 				t.Fatalf("review = %+v, %v; want an error naming %q", review, err, tc.want)
 			}
 		})
+	}
+}
+
+// A run with nobody to park for dispatches straight to Execute, which must also refuse while the
+// pattern list cannot be read: nothing can tell whether the command is destructive.
+func TestExecuteRunsNothingWithAnInvalidPatternList(t *testing.T) {
+	t.Setenv("AURA_SHELL_DESTRUCTIVE_PATTERNS", "[")
+	box := markerBox()
+	s := &ShellExec{Router: routerWith(box)}
+	_, err := s.Execute(ctxWith(t, "sess-invalid", "call-ls"), mustJSON(t, map[string]string{"command": "ls"}))
+	if err == nil || !strings.Contains(err.Error(), "AURA_SHELL_DESTRUCTIVE_PATTERNS") {
+		t.Fatalf("Execute = %v, want the invalid list named", err)
+	}
+	if ran := ranCommands(box); len(ran) != 0 {
+		t.Fatalf("the box ran %v", ran)
+	}
+}
+
+// The operator sees what else the call carries: the environment it sets, by name only (a value
+// can be a secret), and a background run or a timeout of its own.
+func TestTheShellCardNamesEnvKeysBackgroundAndTimeout(t *testing.T) {
+	t.Setenv("AURA_SHELL_DESTRUCTIVE_PATTERNS", rmPattern)
+	s := &ShellExec{Router: routerWith(markerBox())}
+	review := reviewOf(t, s, "sess-env", map[string]any{
+		"command": `rm -rf "$TARGET"`, "env": map[string]string{"TARGET": "s3cret", "A_TOKEN": "s3cret"},
+		"background": true, "timeout_ms": 60000,
+	})
+	p := review.Presentation.Params
+	if p["env"] != "A_TOKEN, TARGET" || p["background"] != "true" || p["timeout_ms"] != "60000" {
+		t.Fatalf("card params = %v, want the env names, background and timeout", p)
+	}
+	for _, line := range []string{"\nenv: A_TOKEN, TARGET", "\nbackground: true", "\ntimeout_ms: 60000"} {
+		if !strings.Contains(review.Question, line) {
+			t.Fatalf("question = %q, want %q", review.Question, line)
+		}
+	}
+	if shown := review.Question + fmt.Sprint(p); strings.Contains(shown, "s3cret") {
+		t.Fatalf("the card shows an env value: %s", shown)
+	}
+	plain := reviewOf(t, s, "sess-env", map[string]any{"command": "rm -rf build"})
+	if _, set := plain.Presentation.Params["env"]; set || strings.Contains(plain.Question, "env:") {
+		t.Fatalf("a call without env shows one: %+v", plain)
 	}
 }
 
@@ -259,6 +304,22 @@ func TestAPinnedCwdThatIsGoneIsRefused(t *testing.T) {
 	_, err := executeAccepted(t, s, acceptOf("sess-gone", "call-rm", review))
 	if err == nil || !strings.Contains(err.Error(), `"/workspace/gone" is not a directory`) {
 		t.Fatalf("err = %v, want the missing cwd named", err)
+	}
+}
+
+// A tracked directory that is gone is the shell's, not the model's: the model is told so, and the
+// tracking is reset so the next call does not pin the dead directory again.
+func TestATrackedPinThatIsGoneResetsTheTracking(t *testing.T) {
+	t.Setenv("AURA_SHELL_DESTRUCTIVE_PATTERNS", rmPattern)
+	s := &ShellExec{Router: routerWith(&goneDirBox{})}
+	s.storeCwd(ctxWith(t, "sess-tracked", "call-cd"), "/workspace/gone")
+	review := reviewOf(t, s, "sess-tracked", map[string]any{"command": "rm -rf build"})
+	_, err := executeAccepted(t, s, acceptOf("sess-tracked", "call-rm", review))
+	if err == nil || !strings.Contains(err.Error(), "this session had cd'd into, no longer exists") {
+		t.Fatalf("err = %v, want the tracked directory reported gone", err)
+	}
+	if got := s.trackedCwd(ctxWith(t, "sess-tracked", "call-next")); got != "" {
+		t.Fatalf("tracked = %q after the refusal, want it reset", got)
 	}
 }
 
