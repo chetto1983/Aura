@@ -142,6 +142,20 @@ class GoMutationParserTest(unittest.TestCase):
                 self.assertEqual(critical_mutation_gate.GO_SCOPES.get(scope), relative)
                 self.assertIn(scope, critical_mutation_gate.REQUIRED_SCOPE_IDS)
 
+    def test_the_unified_approval_files_are_scoped(self) -> None:
+        # Whether a gated call needs the operator and its card, and when a parked turn's accepted
+        # calls run or close (plan 2026-11-27-unified-tool-approval, Task 11). Each is scored by
+        # its package's unit tests: the mutation job has no Postgres.
+        expected = {
+            "gateway_review": "internal/gateway/review.go",
+            "parked_turn_run": "internal/runner/tool_approval_run.go",
+            "parked_turn_open": "internal/runner/tool_approval_open.go",
+        }
+        for scope, relative in expected.items():
+            with self.subTest(scope=scope):
+                self.assertEqual(critical_mutation_gate.GO_SCOPES.get(scope), relative)
+                self.assertIn(scope, critical_mutation_gate.REQUIRED_SCOPE_IDS)
+
     def test_the_claude_route_files_are_scoped(self) -> None:
         # The request the Claude route sends, the stream it accepts as complete, and the
         # price and the log line each call leaves (plan 2026-11-27-anthropic-provider, Task 10).

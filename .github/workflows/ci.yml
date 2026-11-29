@@ -2017,6 +2017,14 @@ jobs:
     # takes a few seconds), so about 1200 s more, 4593 s for the group, 207 minutes at 2.7,
     # still under the 290 kept until a run says otherwise.
     #
+    # The unified approval's scopes (2026-11-29) are not measured yet. gateway_review rides with
+    # gateway, whose suite takes under a second: 174 lines, about 80 mutants at decide_tick's
+    # 2.4 s, about 200 s, so 4793 s and 216 minutes for elicitation-boundaries, under its 290.
+    # parked_turn_run and parked_turn_open ride with turn-reading, since internal/runner builds on
+    # internal/agent: 534 lines, about 250 mutants at about 6 s each (the runner's unit suite runs
+    # in 2 s and links in about 6), so about 1500 s, 3516 s for the group, 158 minutes at 2.7 and
+    # 160 set until a run says otherwise.
+    #
     # This is not the concurrency the Stryker job warns against: every scope still runs
     # alone — one go-mutesting, one `go test` per mutant at a time — on a runner of its own,
     # exactly as it did inside the single job, so a timeout-sensitive mutant sees the same
@@ -2029,10 +2037,10 @@ jobs:
       matrix:
         include:
           - group: turn-reading
-            scopes: turn_reading task_approval task_message message_fire lapsed_approval
-            timeout: 95
+            scopes: turn_reading task_approval task_message message_fire lapsed_approval parked_turn_run parked_turn_open
+            timeout: 160
           - group: elicitation-boundaries
-            scopes: elicitation_route gateway pausable sandbox identity_isolation profile_validation ssrf decide_floor decide_tick decide_wire mail_repair pim_account_relay pim_secret_fingerprint example_bank urgency_centroid shadow_report anthropic_request anthropic_stream anthropic_cost
+            scopes: elicitation_route gateway pausable sandbox identity_isolation profile_validation ssrf decide_floor decide_tick decide_wire mail_repair pim_account_relay pim_secret_fingerprint example_bank urgency_centroid shadow_report anthropic_request anthropic_stream anthropic_cost gateway_review
             timeout: 290
           - group: media
             scopes: media_clamp media_watcher signin_flow signin_options signin_proxy

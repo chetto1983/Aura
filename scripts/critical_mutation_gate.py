@@ -45,6 +45,9 @@ GO_SCOPES = {
     "anthropic_request": "internal/llm/anthropic/request.go",
     "anthropic_stream": "internal/llm/anthropic/stream.go",
     "anthropic_cost": "internal/llm/anthropic/cost.go",
+    "gateway_review": "internal/gateway/review.go",
+    "parked_turn_run": "internal/runner/tool_approval_run.go",
+    "parked_turn_open": "internal/runner/tool_approval_open.go",
 }
 # The generation cockpit is scored on its own denominator as well as inside the
 # aggregate: eight media files among thirty-odd others cannot carry survivors that a
@@ -96,6 +99,9 @@ REQUIRED_SCOPE_IDS = frozenset(
         "anthropic_request",
         "anthropic_stream",
         "anthropic_cost",
+        "gateway_review",
+        "parked_turn_run",
+        "parked_turn_open",
         "frontend",
         "media_frontend",
     }
