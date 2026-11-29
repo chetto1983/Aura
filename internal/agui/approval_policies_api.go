@@ -69,10 +69,11 @@ func (s *Server) handleListApprovalPolicies(w http.ResponseWriter, r *http.Reque
 	writeJSON(w, items)
 }
 
-// handleSetApprovalPolicy records ask or deny for one subject. Setting ask also revokes a
-// standing "always" grant on the same subject, AFTER the policy is written: the policy
-// already outranks the grant in the gateway, so a failure between the two writes leaves a
-// stale grant that changes nothing, and the revoke keeps the standing-approvals list honest.
+// handleSetApprovalPolicy records ask or deny for one subject. Setting ask also revokes the
+// standing "always" grants it suspends (revokeSuspendedGrants), AFTER the policy is written: the
+// policy already outranks them in the gateway, so a failure between the writes leaves stale
+// grants that change nothing while it stands, and the revoke keeps them from coming back when
+// the policy is cleared.
 func (s *Server) handleSetApprovalPolicy(w http.ResponseWriter, r *http.Request) {
 	if s.approvalPolicies == nil {
 		http.Error(w, "tool policies not available", http.StatusServiceUnavailable)
@@ -98,13 +99,39 @@ func (s *Server) handleSetApprovalPolicy(w http.ResponseWriter, r *http.Request)
 	}
 	revokedGrant := false
 	if policy == approvalpolicies.PolicyAsk && s.approvalGrants != nil {
-		revokedGrant, err = s.approvalGrants.Revoke(r.Context(), identityID, body.Tool, body.Action)
+		revokedGrant, err = s.revokeSuspendedGrants(r.Context(), identityID, body.Tool, body.Action)
 		if err != nil {
 			http.Error(w, sanitizeErr(err), http.StatusInternalServerError)
 			return
 		}
 	}
 	writeJSON(w, map[string]bool{"set": true, "revoked_grant": revokedGrant})
+}
+
+// revokeSuspendedGrants drops the grants an ask on (tool, action) suspends and reports whether
+// any went: the subject's own, and for an ask on the whole tool every grant of that tool, which
+// covers the command a shell "always" carries as its action (the gateway's canStand reads the
+// tool-wide policy for it).
+func (s *Server) revokeSuspendedGrants(ctx context.Context, identityID, tool, action string) (bool, error) {
+	revoked, err := s.approvalGrants.Revoke(ctx, identityID, tool, action)
+	if err != nil || action != "" {
+		return revoked, err
+	}
+	grants, err := s.approvalGrants.List(ctx, identityID)
+	if err != nil {
+		return revoked, err
+	}
+	for _, g := range grants {
+		if g.Tool != tool || g.Action == "" {
+			continue
+		}
+		removed, err := s.approvalGrants.Revoke(ctx, identityID, g.Tool, g.Action)
+		if err != nil {
+			return revoked, err
+		}
+		revoked = revoked || removed
+	}
+	return revoked, nil
 }
 
 func (s *Server) handleClearApprovalPolicy(w http.ResponseWriter, r *http.Request) {
