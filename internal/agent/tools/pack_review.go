@@ -50,13 +50,12 @@ func (t *PackTool) reviewInstall(ctx context.Context, a packArgs) (CallReview, e
 	if err != nil {
 		return CallReview{}, err
 	}
-	// Another repository's plugin holds the name, so the backend would refuse the accept.
 	if rec, taken, err := t.Backend.Get(review.Name); err != nil || taken {
 		if err != nil {
 			return CallReview{}, fmt.Errorf("plugin_pack install %s: %w", review.Ref, err)
 		}
-		return CallReview{}, fmt.Errorf("plugin_pack install %s: a plugin named %s is already installed from %s, so it was not run. "+
-			"To replace it, remove that one first: plugin_pack action=remove name=%s", review.Ref, rec.Name, rec.Ref, rec.Name)
+		requested, _ := packs.ParseRef(a.Ref) // installedFrom parsed it already
+		return CallReview{}, nameTakenError(requested, rec)
 	}
 	digest := approvalDigest("install", review.Ref, review.Commit, review.Digest)
 	question, err := review.Question(digest)
@@ -100,8 +99,33 @@ func pluginCallReview(key, question, digest, ranNote string, executeArgs map[str
 	return CallReview{Needed: true, Question: question, Presentation: card, ExecuteArgs: args, RanNote: ranNote}, nil
 }
 
+// nameTakenError refuses an install whose plugin carries an installed plugin's name, which the
+// backend would refuse after the accept. One ref of the pair naming no path inside the same
+// repository is that repository's one plugin, so it is the installed one and gets the upgrade
+// hint; another path of the same repository, or another repository, is a different plugin.
+func nameTakenError(requested packs.Ref, rec plugins.Record) error {
+	installed, err := packs.ParseRef(rec.Ref)
+	sameRepository := err == nil && strings.EqualFold(installed.Source, requested.Source)
+	switch {
+	case sameRepository && (requested.Directory == "" || installed.Directory == ""):
+		return notRunError(upgradeHint(rec))
+	case sameRepository:
+		return fmt.Errorf("plugin_pack install %s: this is another plugin of the same repository as the installed %s, and both are named %s, "+
+			"so it was not run. To replace that one, remove it first: plugin_pack action=remove name=%s", requested, rec.Ref, rec.Name, rec.Name)
+	default:
+		return fmt.Errorf("plugin_pack install %s: a plugin named %s is already installed from %s, so it was not run. "+
+			"To replace it, remove that one first: plugin_pack action=remove name=%s", requested, rec.Name, rec.Ref, rec.Name)
+	}
+}
+
+func upgradeHint(rec plugins.Record) string {
+	return fmt.Sprintf("Plugin %s is already installed at %s (%s). "+
+		"To move to the latest version on its repository's default branch: plugin_pack action=upgrade name=%s.", rec.Name, rec.Version, rec.Commit, rec.Name)
+}
+
 // installedFrom returns the plugin installed from ref, read from the records alone: a record
-// keeps the canonical ref its review wrote, so no fetch is needed to know it.
+// keeps the canonical ref its review wrote, so no fetch is needed to know it, and any spelling
+// of that ref matches (packs.Ref.Same).
 func (t *PackTool) installedFrom(ref string) (plugins.Record, bool, error) {
 	parsed, err := packs.ParseRef(ref)
 	if err != nil {
@@ -112,7 +136,7 @@ func (t *PackTool) installedFrom(ref string) (plugins.Record, bool, error) {
 		return plugins.Record{}, false, fmt.Errorf("plugin_pack install %s: %w", ref, err)
 	}
 	for _, rec := range records {
-		if rec.Ref == parsed.String() {
+		if installed, err := packs.ParseRef(rec.Ref); err == nil && installed.Same(parsed) {
 			return rec, true, nil
 		}
 	}

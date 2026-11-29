@@ -68,8 +68,7 @@ func (t *PackTool) install(ctx context.Context, raw json.RawMessage, a packArgs)
 		if !installed {
 			return ToolResult{}, err
 		}
-		return NewResult(ctx, fmt.Sprintf("Plugin %s is already installed at %s (%s). "+
-			"To move to the latest version on its repository's default branch: plugin_pack action=upgrade name=%s.\n", rec.Name, rec.Version, rec.Commit, rec.Name))
+		return NewResult(ctx, upgradeHint(rec)+"\n")
 	}
 	report, err := t.Backend.Install(ctx, actor, plugins.InstallRequest{Ref: a.Ref, Commit: a.Commit, Digest: a.Digest})
 	if err != nil && !report.Started() {

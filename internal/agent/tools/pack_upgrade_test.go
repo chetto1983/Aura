@@ -138,19 +138,22 @@ func TestPluginPackInstallOfAnInstalledPluginPointsToUpgrade(t *testing.T) {
 	b := newFakePluginBackend()
 	b.records["broker-analysis"] = plugins.Record{Name: "broker-analysis", Version: "0.1.1", Ref: pluginRef, Commit: pluginCommit, Phase: plugins.PhaseInstalled}
 	tool := pluginTool(b)
-	if review := reviewPlugin(t, tool, pluginAdmin, pluginProposal); review.Needed {
-		t.Fatalf("an installed plugin got a card: %+v", review)
-	}
-	res, err := callPlugin(t, tool, pluginAdmin, pluginProposal)
-	if err != nil {
-		t.Fatalf("Execute: %v", err)
-	}
-	for _, want := range []string{
-		"broker-analysis is already installed at 0.1.1 (" + pluginCommit + ")",
-		`plugin_pack action=upgrade name=broker-analysis`,
-	} {
-		if !strings.Contains(res.Preview, want) {
-			t.Errorf("result lacks %q:\n%s", want, res.Preview)
+	// GitHub resolves an owner and a repository whatever their case, so both spell this plugin.
+	for _, args := range []string{pluginProposal, `{"action":"install","ref":" Chetto1983/Broker-Analysis-MCP/broker-analysis/ "}`} {
+		if review := reviewPlugin(t, tool, pluginAdmin, args); review.Needed {
+			t.Fatalf("%s: an installed plugin got a card: %+v", args, review)
+		}
+		res, err := callPlugin(t, tool, pluginAdmin, args)
+		if err != nil {
+			t.Fatalf("%s: Execute: %v", args, err)
+		}
+		for _, want := range []string{
+			"broker-analysis is already installed at 0.1.1 (" + pluginCommit + ")",
+			`plugin_pack action=upgrade name=broker-analysis`,
+		} {
+			if !strings.Contains(res.Preview, want) {
+				t.Errorf("%s: result lacks %q:\n%s", args, want, res.Preview)
+			}
 		}
 	}
 	if b.reviews != 0 {
