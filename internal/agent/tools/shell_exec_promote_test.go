@@ -60,7 +60,7 @@ func TestShellExecPromotesOnTimeout(t *testing.T) {
 		if !ok {
 			t.Fatalf("promoted job %q is not in the registry", id)
 		}
-		chunk, status = sh.snapshot(nil)
+		chunk, status = sh.snapshot(nil, true)
 		if status != "running" {
 			break
 		}
@@ -94,7 +94,7 @@ func TestShellExecPromotionIsKillable(t *testing.T) {
 	sh.cancel()
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
-		if _, status := sh.snapshot(nil); status != "running" {
+		if _, status := sh.snapshot(nil, true); status != "running" {
 			return
 		}
 		time.Sleep(20 * time.Millisecond)

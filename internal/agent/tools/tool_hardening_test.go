@@ -114,19 +114,19 @@ func TestBackgroundShellIncrementalPagingByteExact(t *testing.T) {
 	if _, err := sh.Write([]byte("alpha")); err != nil {
 		t.Fatalf("write1: %v", err)
 	}
-	chunk, _ := sh.snapshot(nil)
+	chunk, _ := sh.snapshot(nil, true)
 	if chunk != "alpha" {
 		t.Fatalf("first snapshot = %q, want alpha", chunk)
 	}
 	if _, err := sh.Write([]byte("bravo")); err != nil {
 		t.Fatalf("write2: %v", err)
 	}
-	chunk, _ = sh.snapshot(nil)
+	chunk, _ = sh.snapshot(nil, true)
 	if chunk != "bravo" {
 		t.Fatalf("second snapshot = %q, want only the new bytes 'bravo'", chunk)
 	}
 	// An empty snapshot after a full drain returns no bytes and leaves state clean.
-	chunk, _ = sh.snapshot(nil)
+	chunk, _ = sh.snapshot(nil, true)
 	if chunk != "" || len(sh.buf) != 0 || sh.readOff != 0 {
 		t.Fatalf("drained snapshot = %q buf=%q readOff=%d, want empty/clean", chunk, sh.buf, sh.readOff)
 	}

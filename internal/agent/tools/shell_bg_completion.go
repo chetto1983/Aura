@@ -15,8 +15,8 @@ type BackgroundShellCompletion struct {
 	SessionID string
 	Status    string
 	Duration  time.Duration
-	// Unread reports whether the finished shell's output still waits for shell_poll: a read one
-	// needs no wake.
+	// Unread reports whether the finished shell's output still waits for its owner's shell_poll: a
+	// read one needs no wake.
 	Unread func() bool
 }
 

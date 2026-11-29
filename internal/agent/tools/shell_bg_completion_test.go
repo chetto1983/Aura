@@ -74,7 +74,7 @@ func TestBackgroundShellCompletionHookPanicDoesNotRewriteExit(t *testing.T) {
 	sh := bg.newShell(context.Background(), "shell-hook-panic")
 	runBackgroundShellReaper(sh, func() error { return &bgBoxExit{code: 7} }, func() {})
 
-	_, status := sh.snapshot(nil)
+	_, status := sh.snapshot(nil, true)
 	if status != "exited:7" {
 		t.Fatalf("status = %q, want exited:7 after hook panic", status)
 	}
@@ -84,7 +84,7 @@ func TestBackgroundShellCompletionHookPanicDoesNotRewriteExit(t *testing.T) {
 // no wake, while one made while it still ran does not count.
 func TestBackgroundShellCompletionKnowsItsOutputWasRead(t *testing.T) {
 	sh, got := completionTestShell(t, "")
-	sh.snapshot(nil)
+	sh.snapshot(nil, true)
 	runBackgroundShellReaper(sh, func() error { return &bgBoxExit{code: 0} }, func() {})
 	var completion BackgroundShellCompletion
 	select {
@@ -96,7 +96,7 @@ func TestBackgroundShellCompletionKnowsItsOutputWasRead(t *testing.T) {
 	if !completion.Unread() {
 		t.Fatal("an output nobody read since the shell finished reports as read")
 	}
-	sh.snapshot(nil)
+	sh.snapshot(nil, true)
 	if completion.Unread() {
 		t.Fatal("a read output still reports as unread")
 	}
