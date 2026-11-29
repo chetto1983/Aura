@@ -2038,9 +2038,13 @@ jobs:
     # to about 730 and elicitation-boundaries from 2130 to about 480, so turn-reading's 920 s is
     # the slowest group. On a cold push shaped like 667ec3ff9, turn-reading's 3023 s is the slowest,
     # against media's 4157 before. Moving scopes between groups shortens neither, so the groups
-    # stay. Timeouts follow the 2.7 rule on cold totals: media about 1850 s, so 85 minutes;
-    # elicitation-boundaries about 2680 s, so 120 minutes. Both groups still fit if the selection
-    # saved nothing (4157 and 3862 s measured).
+    # stay. Timeouts follow the 2.7 rule on cold totals. For media, the 466 s of media_clamp and
+    # media_watcher (cold on 667ec3ff9) plus about 680 s for signin_flow and signin_options
+    # (reused on 667ec3ff9; the rest of 2026-11-26's 4827 s) plus about 700 s for signin_proxy
+    # make about 1850 s, so 85 minutes. elicitation-boundaries takes 667ec3ff9's 3862 s, adds about
+    # 200 s for the four scopes it reused (pausable, identity_isolation, ssrf, decide_wire),
+    # and swaps the agui pair's 1826 s for its projected 440. That gives about 2680 s, so 121 minutes.
+    # Both groups still fit if the selection saved nothing (4157 and 3862 s measured).
     #
     # This is not the concurrency the Stryker job warns against: every scope still runs
     # alone — one go-mutesting, one `go test` per mutant at a time — on a runner of its own,
@@ -2058,7 +2062,7 @@ jobs:
             timeout: 160
           - group: elicitation-boundaries
             scopes: elicitation_route gateway pausable sandbox identity_isolation profile_validation ssrf decide_floor decide_tick decide_wire mail_repair pim_account_relay pim_secret_fingerprint example_bank urgency_centroid shadow_report anthropic_request anthropic_stream anthropic_cost gateway_review
-            timeout: 120
+            timeout: 121
           - group: media
             scopes: media_clamp media_watcher signin_flow signin_options signin_proxy
             timeout: 85

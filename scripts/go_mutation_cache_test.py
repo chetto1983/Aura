@@ -4,7 +4,6 @@ import contextlib
 import io
 import json
 import pathlib
-import re
 import subprocess
 import tempfile
 import unittest
@@ -12,13 +11,13 @@ from typing import ClassVar
 from unittest import mock
 
 import critical_mutation_gate
+import derive_mutation_test_selection
 import go_mutation_cache
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 AGUI_SCOPE_FILES = tuple(
     path for path in critical_mutation_gate.GO_SCOPES.values() if path.startswith("internal/agui/")
 )
-DECLARED_TEST = re.compile(r"^func (Test[A-Za-z0-9_]*)\(t \*testing\.T\)", re.MULTILINE)
 MODULE = {"Path": "example.com/m", "Main": True}
 TOOLCHAIN = {
     "GOFLAGS": "",
@@ -118,11 +117,7 @@ class TestSelectionTest(unittest.TestCase):
         # The CI baseline refuses a name that does not pass; this says so before a push.
         for path in AGUI_SCOPE_FILES:
             package = REPO / pathlib.PurePosixPath(path).parent
-            declared = set()
-            for test_file in package.glob("*_test.go"):
-                source = test_file.read_text(encoding="utf-8")
-                if "//go:build" not in source.split("package ", 1)[0]:
-                    declared.update(DECLARED_TEST.findall(source))
+            declared = derive_mutation_test_selection.declared_tests(sorted(package.glob("*_test.go")))
             with self.subTest(path=path):
                 self.assertEqual(sorted(set(go_mutation_cache.test_selection(path)) - declared), [])
 
@@ -130,7 +125,7 @@ class TestSelectionTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = pathlib.Path(tmp) / "selection.json"
             for names in (["TestA", "TestA"], ["TestA|.*"], ["TestA -count=2"]):
-                path.write_text(json.dumps({"selections": {"x.go": names}}), encoding="utf-8")
+                path.write_text(json.dumps({"selections": {"x.go": {"tests": names}}}), encoding="utf-8")
                 with self.subTest(names=names), self.assertRaisesRegex(ValueError, "x.go: malformed or repeated"):
                     go_mutation_cache.test_selection("x.go", path)
             self.assertEqual(go_mutation_cache.test_selection("y.go", path), ())
