@@ -79,12 +79,12 @@ func TestClosedToolApprovalsAreListed(t *testing.T) {
 		t.Fatalf("ListClosedToolApprovalCallsForIdentity: %v", err)
 	}
 	want := []ClosedCall{
-		{PauseToken: first, ToolCallID: "call-g", AssistantSeq: 4, Status: toolapprovals.StatusDeclined},
-		{PauseToken: expired, ToolCallID: "call-e", AssistantSeq: 6, Status: toolapprovals.StatusExpired},
-		{PauseToken: notRun, ToolCallID: "call-n", AssistantSeq: 6, Status: toolapprovals.StatusNotRun},
-		{PauseToken: cancelled, ToolCallID: "call-c", AssistantSeq: 7, Status: toolapprovals.StatusCancelled},
-		{PauseToken: unknown, ToolCallID: "call-u", AssistantSeq: 7, Status: toolapprovals.StatusUnknown},
-		{PauseToken: again, ToolCallID: "call-g", AssistantSeq: 9, Status: toolapprovals.StatusDeclined},
+		{PauseToken: first, ToolCallID: "call-g", AssistantSeq: 4, Status: string(toolapprovals.StatusDeclined)},
+		{PauseToken: expired, ToolCallID: "call-e", AssistantSeq: 6, Status: string(toolapprovals.StatusExpired)},
+		{PauseToken: notRun, ToolCallID: "call-n", AssistantSeq: 6, Status: string(toolapprovals.StatusNotRun)},
+		{PauseToken: cancelled, ToolCallID: "call-c", AssistantSeq: 7, Status: string(toolapprovals.StatusCancelled)},
+		{PauseToken: unknown, ToolCallID: "call-u", AssistantSeq: 7, Status: string(toolapprovals.StatusUnknown)},
+		{PauseToken: again, ToolCallID: "call-g", AssistantSeq: 9, Status: string(toolapprovals.StatusDeclined)},
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("closed calls = %+v, want %+v", got, want)

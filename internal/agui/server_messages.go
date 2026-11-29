@@ -130,7 +130,7 @@ func (s *Server) closedToolCalls(ctx context.Context, threadID string) map[toola
 	}
 	states := make(map[toolapprovals.CallKey]toolapprovals.Status, len(closed))
 	for _, c := range closed {
-		states[toolapprovals.CallKey{AssistantSeq: c.AssistantSeq, ToolCallID: c.ToolCallID}] = c.Status
+		states[toolapprovals.CallKey{AssistantSeq: c.AssistantSeq, ToolCallID: c.ToolCallID}] = toolapprovals.Status(c.Status)
 	}
 	return states
 }

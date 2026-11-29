@@ -8,7 +8,6 @@ import (
 
 	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/db/sqlc"
-	"github.com/chetto1983/aura/internal/toolapprovals"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -96,7 +95,9 @@ func (s *Store) GetByTokenForIdentity(ctx context.Context, token, identityID str
 type ClosedCall struct {
 	PauseToken, ToolCallID string
 	AssistantSeq           int
-	Status                 toolapprovals.Status
+	// Status is the record's state as toolapprovals spells it: a string, since that package's
+	// tests import this one.
+	Status string
 }
 
 // ListClosedToolApprovalCallsForIdentity returns the parked calls of one of identityID's
@@ -123,7 +124,7 @@ func (s *Store) ListClosedToolApprovalCallsForIdentity(ctx context.Context, conv
 		for _, r := range rows {
 			calls = append(calls, ClosedCall{
 				PauseToken: uuid.UUID(r.PauseToken.Bytes).String(), ToolCallID: r.ToolCallID, AssistantSeq: int(r.AssistantSeq),
-				Status: toolapprovals.Status(r.Status),
+				Status: r.Status,
 			})
 		}
 		return nil
