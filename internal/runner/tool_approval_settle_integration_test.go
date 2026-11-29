@@ -4,19 +4,16 @@ package runner
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/chetto1983/aura/internal/agent/agenttest"
-	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/askuser"
 	"github.com/chetto1983/aura/internal/conversations"
 	"github.com/chetto1983/aura/internal/gateway"
 	"github.com/chetto1983/aura/internal/llm"
-	"github.com/chetto1983/aura/internal/messagedrafts"
 	"github.com/chetto1983/aura/internal/toolapprovals"
 	"github.com/chetto1983/aura/internal/toolinvocations"
 	"github.com/jackc/pgx/v5"
@@ -186,15 +183,7 @@ func TestContinuationWithOnlyAnAskUserCardRunsTheModel(t *testing.T) {
 // continuation runs it once.
 func TestAcceptedGatedCallWaitsForADraftCardOfTheSameTurn(t *testing.T) {
 	pool := migratedRunnerPool(t)
-	send := &parkFixtureTool{spec: tools.Spec{
-		Name: "whatsapp__send_message", Summary: "send", Description: "send", Parameters: json.RawMessage(`{"type":"object"}`),
-		TrustedRecipeSource: "recipe:whatsapp", TrustedRecipeTool: "send_message", Mutating: true, Destructive: true,
-	}}
-	c := newContinuation(t, pool, []tools.Tool{send}, []llm.ToolCall{
-		agenttest.MakeToolCall("S", "whatsapp__send_message", `{"recipient":"12345","message":"ciao"}`), callG,
-	}, agenttest.TextChunks("stop", "ok"))
-	c.r.messageDrafts = messagedrafts.NewStore(pool)
-	t.Cleanup(func() { c.exec(`DELETE FROM aura.message_drafts WHERE conversation_id=$1`, c.convID) })
+	c := newDraftContinuation(t, pool, []llm.ToolCall{sendCall, callG}, agenttest.TextChunks("stop", "ok"))
 	tokens := c.park()
 	c.answer(c.r, tokens["G"], askuser.ActionAccept)
 	if evs, reqs := c.next(c.r); len(evs) != 0 || len(reqs) != 0 || c.ran.Load() != 0 {
