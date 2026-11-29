@@ -103,14 +103,14 @@ func (t *PackTool) reviewRef(ctx context.Context, ref string) (plugins.Review, p
 
 // requireOperatorAccept lets an install or a removal run only on the accept of exactly this
 // call, and only when the identity that accepted may administer plugins, as the retired resume
-// hook ruled. operator() has already checked the caller, which is all an accept that names no
-// identity leaves to check.
+// hook ruled. operator() has already checked the caller. An accept that names nobody is refused:
+// the record's row policy needs an identity to decide it (migration 0160), so it never happens.
 func (t *PackTool) requireOperatorAccept(ctx context.Context, raw json.RawMessage, what string) error {
 	if err := RequireApproval(ctx, "plugin_pack", raw, what); err != nil {
 		return err
 	}
 	call, _ := ApprovedCallFor(ctx)
-	if call.OperatorID == "" || call.OperatorID == identityctx.IdentityID(ctx) {
+	if call.OperatorID == identityctx.IdentityID(ctx) {
 		return nil
 	}
 	ok, err := t.Backend.MayAdminister(ctx, call.OperatorID)
