@@ -94,7 +94,7 @@ INSERT INTO aura.conversation_turns (
     conversation_id, seq, role, content, content_sidecar_path,
     tool_call_id, tool_calls, input_tokens, output_tokens, cached_tokens,
     reasoning, reasoning_duration_ms, context_tokens, parent_seq, branch_id, delivery_key,
-    attachment_ids
+    attachment_ids, held
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13,
     $14::int,
@@ -109,7 +109,7 @@ INSERT INTO aura.conversation_turns (
              WHERE parent.conversation_id = $1 AND parent.seq = $14::int),
             '00000000-0000-0000-0000-000000000000'::uuid)
     END,
-    $15, $16
+    $15, $16, $17::boolean
 )
 ON CONFLICT (conversation_id, delivery_key) WHERE delivery_key IS NOT NULL
 DO NOTHING
@@ -132,6 +132,7 @@ type InsertConversationTurnParams struct {
 	ParentSeq           pgtype.Int4   `json:"parent_seq"`
 	DeliveryKey         pgtype.Text   `json:"delivery_key"`
 	AttachmentIds       []pgtype.UUID `json:"attachment_ids"`
+	Held                bool          `json:"held"`
 }
 
 // parent_seq is the turn this one continues, and the caller always names it
@@ -162,6 +163,7 @@ func (q *Queries) InsertConversationTurn(ctx context.Context, arg InsertConversa
 		arg.ParentSeq,
 		arg.DeliveryKey,
 		arg.AttachmentIds,
+		arg.Held,
 	)
 	if err != nil {
 		return 0, err
@@ -272,6 +274,37 @@ func (q *Queries) ListConversationCompactions(ctx context.Context, conversationI
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listHeldToolTurns = `-- name: ListHeldToolTurns :many
+SELECT seq
+FROM aura.conversation_turns
+WHERE conversation_id = $1
+  AND held
+ORDER BY seq ASC
+`
+
+// Display-only read, separate from ListTurnsBySeq like the two above: the tool turns that
+// answer a call held behind a parked one (migration 0163), which the snapshot shows as not
+// run. Sparse: a thread with no held call costs no row.
+func (q *Queries) ListHeldToolTurns(ctx context.Context, conversationID pgtype.UUID) ([]int32, error) {
+	rows, err := q.db.Query(ctx, listHeldToolTurns, conversationID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int32{}
+	for rows.Next() {
+		var seq int32
+		if err := rows.Scan(&seq); err != nil {
+			return nil, err
+		}
+		items = append(items, seq)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

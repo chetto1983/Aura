@@ -159,6 +159,8 @@ export interface ToolPart {
   readonly isError?: boolean;
   /** The call was refused, a decision rather than a fault. A refused call is also isError. */
   readonly refused?: boolean;
+  /** The call was held behind a parked one and never ran. It is not isError: nothing failed. */
+  readonly held?: boolean;
 }
 export interface TextPart {
   readonly type: 'text';
@@ -211,6 +213,7 @@ export interface SnapshotMessage {
   readonly toolCallId?: unknown;
   readonly isError?: unknown;
   readonly refused?: unknown;
+  readonly held?: unknown;
   readonly toolCalls?: unknown;
   /** 1.12: optional reasoning decoration on answer-shaped assistant messages
    *  (no tool calls) — camelCase, omitempty on the Go side. */

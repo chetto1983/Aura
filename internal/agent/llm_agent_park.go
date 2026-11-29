@@ -74,7 +74,7 @@ func (a *LlmAgent) parkRound(ic InvocationContext, spanID [8]byte, requestID str
 	if len(held) > 0 {
 		notRun := heldBehindAParkedCall(pauses[0].call.Function.Name)
 		a.appendSyntheticToolResults(held, notRun)
-		if !a.yieldSyntheticResults(ic, spanID, held, notRun, yield) {
+		if !a.yieldSyntheticResults(ic, spanID, held, notRun, true, yield) {
 			return nil
 		}
 	}
@@ -119,9 +119,10 @@ func heldBehindAParkedCall(parkedTool string) string {
 }
 
 // yieldSyntheticResults streams the synthetic answer of each call as its result event, for a
-// batch that ends before running anything. It reports false once the consumer stops.
+// batch that ends before running anything; held marks the answers of calls a park round held
+// behind a parked one. It reports false once the consumer stops.
 func (a *LlmAgent) yieldSyntheticResults(ic InvocationContext, spanID [8]byte,
-	calls []llm.ToolCall, content string, yield func(*Event, error) bool,
+	calls []llm.ToolCall, content string, held bool, yield func(*Event, error) bool,
 ) bool {
 	now := time.Now().UTC()
 	for _, call := range calls {
@@ -130,7 +131,7 @@ func (a *LlmAgent) yieldSyntheticResults(ic InvocationContext, spanID [8]byte,
 		}
 		run := toolRunResult{
 			ToolCallID: call.ID, ToolName: call.Function.Name, Arguments: call.Function.Arguments,
-			StartedAt: now, EndedAt: now, Preview: content,
+			StartedAt: now, EndedAt: now, Preview: content, Held: held,
 			Result: tools.ToolResult{Preview: content, Bytes: len(content)},
 		}
 		if !yield(a.toolResultEvent(ic, spanID, run), nil) {

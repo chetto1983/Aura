@@ -136,19 +136,21 @@ const (
 // It is intentionally runtime-only shape, not a DB type: the Runner projects it
 // into the append-only tool invocation ledger.
 type ToolInvocation struct {
-	Event             string         `json:"event"`
-	ToolCallID        string         `json:"tool_call_id"`
-	ToolName          string         `json:"tool_name"`
-	Arguments         string         `json:"arguments,omitempty"`
-	ArgsBytes         int            `json:"args_bytes,omitempty"`
-	BatchIndex        int            `json:"batch_index,omitempty"`
-	BatchSize         int            `json:"batch_size,omitempty"`
-	StartedAt         *time.Time     `json:"started_at,omitempty"`
-	EndedAt           *time.Time     `json:"ended_at,omitempty"`
-	DurationMS        int64          `json:"duration_ms,omitempty"`
-	Status            string         `json:"status,omitempty"`
-	Error             string         `json:"error,omitempty"`
-	Refused           bool           `json:"refused,omitempty"`
+	Event      string     `json:"event"`
+	ToolCallID string     `json:"tool_call_id"`
+	ToolName   string     `json:"tool_name"`
+	Arguments  string     `json:"arguments,omitempty"`
+	ArgsBytes  int        `json:"args_bytes,omitempty"`
+	BatchIndex int        `json:"batch_index,omitempty"`
+	BatchSize  int        `json:"batch_size,omitempty"`
+	StartedAt  *time.Time `json:"started_at,omitempty"`
+	EndedAt    *time.Time `json:"ended_at,omitempty"`
+	DurationMS int64      `json:"duration_ms,omitempty"`
+	Status     string     `json:"status,omitempty"`
+	Error      string     `json:"error,omitempty"`
+	Refused    bool       `json:"refused,omitempty"`
+	// Held marks the synthetic answer of a call held behind a parked one: it never ran.
+	Held              bool           `json:"held,omitempty"`
 	ResultPreview     string         `json:"result_preview,omitempty"`
 	PreviewBytes      int            `json:"preview_bytes,omitempty"`
 	ResultBytes       int            `json:"result_bytes,omitempty"`

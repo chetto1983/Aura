@@ -40,7 +40,8 @@ const SwarmWorkerEventName = "aura.swarm.worker"
 const ViewEventName = "aura.mcp_view"
 
 // ToolOutcomeEventName names a call that did not succeed, right behind its TOOL_CALL_RESULT,
-// which has no error field: {"tool_call_id", "outcome": "error" | "refused"}.
+// which has no error field: {"tool_call_id", "outcome": "error" | "refused" | "held"}. A held
+// call never ran: it came after a parked one in a batch that runs in order.
 const ToolOutcomeEventName = "aura.tool_outcome"
 
 // SteerEventName is the stable AG-UI CUSTOM-event name the mid-turn steer
@@ -468,7 +469,7 @@ func (s *reasoningRunState) close(yield func(events.Event, error) bool) bool {
 
 // emitToolInvocation maps a ToolInvocation lifecycle Event onto AG-UI tool events:
 // start → TOOL_CALL_START (+ TOOL_CALL_ARGS when Arguments != ""); end →
-// TOOL_CALL_END + TOOL_CALL_RESULT, + the outcome of a call that did not succeed.
+// TOOL_CALL_END + TOOL_CALL_RESULT, + the outcome of a call that did not succeed or did not run.
 func emitToolInvocation(yield func(events.Event, error) bool, idgen IDGenerator, ti *agent.ToolInvocation) bool {
 	switch ti.Event {
 	case agent.ToolInvocationStart:
@@ -498,6 +499,8 @@ func emitToolInvocation(yield func(events.Event, error) bool, idgen IDGenerator,
 
 func toolOutcome(ti *agent.ToolInvocation) string {
 	switch {
+	case ti.Held:
+		return "held"
 	case ti.Status != "error":
 		return ""
 	case ti.Refused:

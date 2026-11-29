@@ -4,13 +4,16 @@
 import type { ToolCallMessagePartStatus } from '@assistant-ui/react';
 import type { DisplayPayload } from './displays/types';
 
-export type ToolStatus = 'running' | 'done' | 'error' | 'refused' | 'canceled' | 'interrupted';
+export type ToolStatus =
+  'running' | 'done' | 'error' | 'refused' | 'notRun' | 'canceled' | 'interrupted';
 
 export interface ToolStatusInput {
   readonly result?: string | undefined;
   readonly isError?: boolean | undefined;
   /** The call was refused, a decision rather than a fault; it outranks its isError. */
   readonly refused?: boolean | undefined;
+  /** The call was held behind a parked one and never ran: neither a refusal nor a fault. */
+  readonly held?: boolean | undefined;
   readonly display?: DisplayPayload | undefined;
   readonly partStatus?: ToolCallMessagePartStatus | undefined;
   /** The turn is paused on the person's answer to this call (snapshot `awaitingInput`). */
@@ -21,6 +24,7 @@ export interface ToolStatusInput {
  *  is paused waiting on the person: that call is still open, not lost. */
 export function toolStatus(input: ToolStatusInput): ToolStatus {
   if (input.awaitingInput === true && input.result === undefined) return 'running';
+  if (input.held === true) return 'notRun';
   if (input.refused === true) return 'refused';
   if (input.isError === true) return 'error';
   if (input.display?.type === 'code' && input.display.code?.cancelled === true) return 'canceled';

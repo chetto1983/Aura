@@ -44,6 +44,10 @@ func (e *errConvStore) LoadDisplayTurns(context.Context, string) ([]conversation
 	return nil, e.err
 }
 
+func (e *errConvStore) ListHeldToolTurns(context.Context, string) ([]int, error) {
+	return nil, e.err
+}
+
 func (e *errConvStore) ListTurnAttachments(context.Context, string) ([]conversations.TurnAttachments, error) {
 	return nil, e.err
 }

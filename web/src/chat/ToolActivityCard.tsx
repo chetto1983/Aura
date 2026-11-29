@@ -20,7 +20,8 @@ import { Button } from '@/components/ui/button';
 // (evidence types) or the structured ToolResultPanel (raw), inside the row.
 // Errors stay collapsed with a danger tint + a visible "Error" word (OQ-2). A refused
 // call is a decision, not a fault: it shows "Refused" in the neutral tone a cancel uses
-// (spec 2026-10-12).
+// (spec 2026-10-12). A call held behind a parked one shows "Not run" in the same tone: it was
+// not refused, it was not reached.
 //
 // SECURITY (T-25-11 / HARDEN-08): summaries and raw bodies are untrusted
 // tool/swarm output — they render as escaped React text (the panel's highlight
@@ -31,6 +32,7 @@ const DOT_CLASS: Record<ToolStatus, string> = {
   done: 'bg-success',
   error: 'bg-danger',
   refused: 'bg-text-faint',
+  notRun: 'bg-text-faint',
   canceled: 'bg-text-faint',
   interrupted: 'bg-text-faint',
 };
@@ -43,6 +45,7 @@ export interface ToolActivityCardProps {
   readonly result?: string;
   readonly isError?: boolean;
   readonly refused?: boolean;
+  readonly held?: boolean;
   /** The turn is paused on the person's answer to this call. */
   readonly awaitingInput?: boolean;
   readonly partStatus?: ToolCallMessagePartStatus;
@@ -63,6 +66,7 @@ export function ToolActivityCard({
   result,
   isError,
   refused,
+  held,
   awaitingInput,
   partStatus,
   startedAt,
@@ -75,7 +79,7 @@ export function ToolActivityCard({
   const bodyId = useId();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [expanded, setExpanded] = useState(false);
-  const status = toolStatus({ result, isError, refused, awaitingInput, display, partStatus });
+  const status = toolStatus({ result, isError, refused, held, awaitingInput, display, partStatus });
   const running = status === 'running';
   const elapsed = useElapsed(
     status === 'interrupted' && finishedAt === undefined ? undefined : startedAt,

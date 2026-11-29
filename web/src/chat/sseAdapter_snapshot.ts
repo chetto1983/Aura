@@ -158,10 +158,13 @@ function attachmentIDsFromSnapshot(message: SnapshotMessage): string[] {
 }
 
 /** The outcome the server read from the call's ledger row; absent keys for a success. */
-function toolOutcomeFromSnapshot(message: SnapshotMessage): Pick<ToolPart, 'isError' | 'refused'> {
+function toolOutcomeFromSnapshot(
+  message: SnapshotMessage,
+): Pick<ToolPart, 'isError' | 'refused' | 'held'> {
   return {
     ...(message.isError === true ? { isError: true } : {}),
     ...(message.refused === true ? { refused: true } : {}),
+    ...(message.held === true ? { held: true } : {}),
   };
 }
 
@@ -170,7 +173,7 @@ function mergeToolResult(
   card: ThreadMessageLike | undefined,
   toolCallId: string,
   result: string,
-  outcome: Pick<ToolPart, 'isError' | 'refused'>,
+  outcome: Pick<ToolPart, 'isError' | 'refused' | 'held'>,
 ): ThreadMessageLike | undefined {
   if (card?.role !== 'assistant' || typeof card.content === 'string') return undefined;
   const parts = [...card.content];

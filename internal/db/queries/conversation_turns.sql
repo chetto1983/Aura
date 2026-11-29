@@ -13,7 +13,7 @@ INSERT INTO aura.conversation_turns (
     conversation_id, seq, role, content, content_sidecar_path,
     tool_call_id, tool_calls, input_tokens, output_tokens, cached_tokens,
     reasoning, reasoning_duration_ms, context_tokens, parent_seq, branch_id, delivery_key,
-    attachment_ids
+    attachment_ids, held
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13,
     sqlc.narg(parent_seq)::int,
@@ -28,7 +28,7 @@ INSERT INTO aura.conversation_turns (
              WHERE parent.conversation_id = $1 AND parent.seq = sqlc.narg(parent_seq)::int),
             '00000000-0000-0000-0000-000000000000'::uuid)
     END,
-    sqlc.narg(delivery_key), sqlc.narg(attachment_ids)
+    sqlc.narg(delivery_key), sqlc.narg(attachment_ids), sqlc.arg(held)::boolean
 )
 ON CONFLICT (conversation_id, delivery_key) WHERE delivery_key IS NOT NULL
 DO NOTHING;
@@ -97,6 +97,16 @@ WHERE conversation_id = $1
   AND role = 'user'
   AND attachment_ids IS NOT NULL
   AND cardinality(attachment_ids) > 0
+ORDER BY seq ASC;
+
+-- name: ListHeldToolTurns :many
+-- Display-only read, separate from ListTurnsBySeq like the two above: the tool turns that
+-- answer a call held behind a parked one (migration 0163), which the snapshot shows as not
+-- run. Sparse: a thread with no held call costs no row.
+SELECT seq
+FROM aura.conversation_turns
+WHERE conversation_id = $1
+  AND held
 ORDER BY seq ASC;
 
 -- name: ListTurnDump :many

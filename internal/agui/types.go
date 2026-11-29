@@ -41,6 +41,9 @@ type ConversationStore interface {
 	// was sent with. Like the reasoning read it stays off the history rebuild, so an
 	// attachment can never re-enter the model context as a list of ids.
 	ListTurnAttachments(ctx context.Context, conversationID string) ([]conversations.TurnAttachments, error)
+	// ListHeldToolTurns is the migration-0163 DISPLAY-ONLY read: the tool turns that answer a
+	// call held behind a parked one, which never ran. Off the history rebuild like the two above.
+	ListHeldToolTurns(ctx context.Context, conversationID string) ([]int, error)
 	// LoadDump is the owner's raw export read (prd.md §7): every persisted turn,
 	// reasoning included, never pair-repaired. Only the export handler calls it.
 	LoadDump(ctx context.Context, conversationID string) (conversations.Dump, error)

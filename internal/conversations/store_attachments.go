@@ -60,3 +60,29 @@ func (s *Store) ListTurnAttachments(ctx context.Context, conversationID string) 
 	}
 	return out, nil
 }
+
+// ListHeldToolTurns returns the seq of every tool turn that answers a call held behind a
+// parked one (migration 0163), in seq order. Like the attachments it is a display-only read
+// off the history rebuild: the model reads the turn's text, the cockpit reads the flag.
+func (s *Store) ListHeldToolTurns(ctx context.Context, conversationID string) ([]int, error) {
+	id, err := db.ParseUUID("conversation_id", conversationID)
+	if err != nil {
+		return nil, fmt.Errorf("list held tool turns: %w", err)
+	}
+	var rows []int32
+	if err := s.scoped(ctx, func(q *sqlc.Queries) error {
+		listed, lErr := q.ListHeldToolTurns(ctx, id)
+		if lErr != nil {
+			return fmt.Errorf("list held tool turns %s: %w", conversationID, lErr)
+		}
+		rows = listed
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	seqs := make([]int, len(rows))
+	for i, seq := range rows {
+		seqs[i] = int(seq)
+	}
+	return seqs, nil
+}

@@ -406,8 +406,9 @@ func TestMigrationHeadMatchesEmbeddedCatalog(t *testing.T) {
 	// 0160 adds aura.tool_approvals, the parked tool call's record, and its revert guard.
 	// 0161 lets aura.cache_metrics.cost_usd hold NULL, a turn's unknown cost.
 	// 0162 counts the unpriced turns a conversation's total_cost_usd leaves out.
-	if head != 162 {
-		t.Fatalf("MigrationHead=%d, want embedded head 162", head)
+	// 0163 marks the tool turn of a call held behind a parked one, which never ran.
+	if head != 163 {
+		t.Fatalf("MigrationHead=%d, want embedded head 163", head)
 	}
 }
 

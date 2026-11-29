@@ -563,6 +563,10 @@ type Querier interface {
 	ListExpiredReplayBodies(ctx context.Context, arg ListExpiredReplayBodiesParams) ([]ListExpiredReplayBodiesRow, error)
 	ListGatewayApprovalGrants(ctx context.Context, identityID pgtype.UUID) ([]AuraGatewayApprovalGrants, error)
 	ListGatewayToolPolicies(ctx context.Context, identityID pgtype.UUID) ([]AuraGatewayToolPolicies, error)
+	// Display-only read, separate from ListTurnsBySeq like the two above: the tool turns that
+	// answer a call held behind a parked one (migration 0163), which the snapshot shows as not
+	// run. Sparse: a thread with no held call costs no row.
+	ListHeldToolTurns(ctx context.Context, conversationID pgtype.UUID) ([]int32, error)
 	ListIdentities(ctx context.Context) ([]AuraIdentities, error)
 	ListIdentityAudit(ctx context.Context, arg ListIdentityAuditParams) ([]AuraIdentityAudit, error)
 	// The names an identity has authorized, for `aura mcp login --status` and the cockpit's

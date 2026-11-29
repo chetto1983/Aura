@@ -64,6 +64,9 @@ type AppendTurnParams struct {
 	// CostUnknown marks an assistant turn with no honest price: CostUSD stays 0 and the turn
 	// is counted in unpriced_turns, which total_cost_usd leaves out (migration 0162).
 	CostUnknown bool
+	// Held marks the tool turn that answers a call held behind a parked one: it never ran
+	// (migration 0163). Nothing else sets it.
+	Held bool
 	// Reasoning is the turn's accumulated chain-of-thought, persisted DISPLAY-ONLY
 	// on the final assistant answer turn (amendment #91 / fix-plan 1.12). "" maps to
 	// SQL NULL (mirrors ToolCallID/optionalText). It is bounded upstream by the
@@ -315,6 +318,7 @@ func (s *Store) appendTurnWrites(p AppendTurnParams) (sqlc.InsertConversationTur
 		ParentSeq:           pgtype.Int4{Int32: int32(parent), Valid: parent > 0},
 		DeliveryKey:         db.OptionalText(p.DeliveryKey),
 		AttachmentIds:       attachmentUUIDs(p.AttachmentIDs),
+		Held:                p.Held,
 	}
 	agg := sqlc.UpdateConversationAggregatesParams{
 		InputTokens:  int64(p.InputTokens),
