@@ -131,7 +131,7 @@ func TestFirstShellCallRunsInTheStartingDirectory(t *testing.T) {
 }
 
 // The converse, [rm -rf build (parked), cd other]: shell_exec writes, so the batch runs in order
-// and the cd is held behind the parked rm (ruling VM-D1). It never moves the shell, and the
+// and the cd is held behind the parked rm (ruling T3-I1). It never moves the shell, and the
 // accept runs the rm where its card said.
 func TestCdAfterAParkedShellCallIsHeldAndTheAcceptRunsWhereTheCardSaid(t *testing.T) {
 	f := newShellFixture(t, config.ProfileSingleUserHardened)
