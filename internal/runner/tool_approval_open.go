@@ -164,7 +164,7 @@ func (r *Runner) holdBehindParkedTurn(ctx context.Context, convID string) (bool,
 	return true, r.holdSteers(ctx, convID)
 }
 
-// steersMustWait reports an open parked turn, or a message draft waiting for its review. A
+// steersMustWait reports an open parked turn, or a message draft that can still be sent. A
 // draft's pause has no record (D10), and a turn run before its review answers its call with the
 // crash stand-in, so the send's own result then lands as an orphan (measured 2026-11-29).
 func (r *Runner) steersMustWait(ctx context.Context, convID string) (bool, error) {
@@ -175,10 +175,36 @@ func (r *Runner) steersMustWait(ctx context.Context, convID string) (bool, error
 	if err != nil {
 		return false, fmt.Errorf("read the conversation's cards: %w", err)
 	}
-	return slices.ContainsFunc(pending, isDraftReview), nil
+	for _, p := range pending {
+		if !isDraftReview(p) {
+			continue
+		}
+		if expired, err := r.draftExpired(ctx, p); err != nil || !expired {
+			return !expired, err
+		}
+	}
+	return false, nil
 }
 
 func isDraftReview(p askuser.Pending) bool { return messagedrafts.IsReviewPause(p.ResumeContext) }
+
+// draftExpired reports a draft that expired unanswered: nothing will be sent for it, while its
+// pause waits for the 48 h sweep. Without the draft store the pause alone counts.
+func (r *Runner) draftExpired(ctx context.Context, p askuser.Pending) (bool, error) {
+	id, ok := messagedrafts.PauseDraftID(p.ResumeContext)
+	if !ok || r.messageDrafts == nil {
+		return false, nil
+	}
+	draft, err := r.messageDrafts.Get(ctx, identityctx.IdentityID(ctx), id)
+	if errors.Is(err, messagedrafts.ErrUnavailable) {
+		return true, nil // no draft, nothing to send
+	}
+	if err != nil {
+		return false, fmt.Errorf("read the card's draft: %w", err)
+	}
+	return draft.Status == messagedrafts.StatusExpired ||
+		draft.Status == messagedrafts.StatusPending && !draft.ExpiresAt.After(time.Now()), nil
+}
 
 // holdSteers stops the expiry of the conversation's queued steers behind its parked turn.
 func (r *Runner) holdSteers(ctx context.Context, convID string) error {
