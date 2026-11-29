@@ -384,7 +384,7 @@ func approvalScopeMarkup(token string, raw json.RawMessage) *tele.ReplyMarkup {
 var scopeGrammar = map[string]string{
 	"once":    "Approva una volta",
 	"session": "Approva %s per questa conversazione",
-	"always":  "Approva sempre %s",
+	"always":  "Approva sempre, anche nei task: %s",
 }
 
 // scopeButtonText renders one option's button. An option that is not a gateway scope, or a

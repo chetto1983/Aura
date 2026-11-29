@@ -93,7 +93,7 @@ func scopeLabels(s grantSubject, policy Policy) []scopeLabel {
 	if policy == PolicyAsk {
 		return labels
 	}
-	return append(labels, scopeLabel{Label: fmt.Sprintf("Always approve %s", s.label()), Scope: ScopeAlways})
+	return append(labels, scopeLabel{Label: fmt.Sprintf("Always approve %s, tasks included", s.label()), Scope: ScopeAlways})
 }
 
 // scopeOptionPrefix marks an option VALUE as a gateway scope choice. The value is a

@@ -43,7 +43,7 @@ export const settingsEn = {
     },
     standingApprovals: {
       heading: 'Standing approvals',
-      body: 'Actions you told Aura to always approve. Until you revoke one here, Aura runs it without stopping to ask.',
+      body: 'Actions you told Aura to always approve. Until you revoke one here, Aura runs it without stopping to ask. This includes scheduled tasks and workers running without you.',
       empty: 'No standing approvals. Aura asks before every destructive action.',
       error: 'Could not load your standing approvals.',
       revoke: 'Revoke',
@@ -297,7 +297,7 @@ export const settingsIt = {
     },
     standingApprovals: {
       heading: 'Approvazioni permanenti',
-      body: 'Azioni per cui hai detto ad Aura di approvare sempre. Finché non le revochi qui, Aura le esegue senza fermarsi a chiedere.',
+      body: 'Azioni per cui hai detto ad Aura di approvare sempre. Finché non le revochi qui, Aura le esegue senza fermarsi a chiedere. Vale anche per i task programmati e per i worker che girano senza di te.',
       empty: 'Nessuna approvazione permanente. Aura chiede prima di ogni azione distruttiva.',
       error: 'Non riesco a caricare le tue approvazioni permanenti.',
       revoke: 'Revoca',

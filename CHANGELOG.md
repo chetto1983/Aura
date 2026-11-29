@@ -5,6 +5,17 @@ Notable changes to Aura, newest first. Each section is also the text of its
 
 ## Unreleased
 
+### Scheduled tasks use what you already allow
+
+- Under `single_user_hardened`, an "Always approve" now holds in scheduled tasks and in workers
+  running without you, not only in a chat. Grants you gave before this release apply there from
+  the first run after the update: revoke any you do not want unattended, in the cockpit or with
+  `aura gateway grants revoke`.
+- An MCP tool that its server declares not destructive, but neither idempotent nor closed-world,
+  still asks in a chat. Where nobody can be asked it now runs instead of being refused.
+- An `ask` or `deny` tool policy, `server_production`, and real deletions or sends with no
+  "Always approve" behave as before.
+
 ### One approval card for a gated call
 
 - Under `single_user_hardened`, a call the gateway gates (a Destructive tool, or a tool an `ask`
