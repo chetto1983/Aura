@@ -228,9 +228,7 @@ func drain(ctx context.Context, worker *agent.LlmAgent, budget *agent.Budget, h 
 		if err := kept.record(ev); err != nil {
 			return res, err
 		}
-		for _, tool := range eventTools(ev) {
-			res.askedMutating = res.askedMutating || h.mutatingTool(tool)
-		}
+		res.askedMutating = res.askedMutating || ev.AsksForChange(h.Deps.Registry)
 		res.sendRefused = res.sendRefused || h.refusedOutboundSend(ev.Actions.ToolInvocation)
 		if ai := ev.Actions.AwaitingInput; ai != nil {
 			res.pause = ai
@@ -241,30 +239,6 @@ func drain(ctx context.Context, worker *agent.LlmAgent, budget *agent.Budget, h 
 		}
 	}
 	return res, nil
-}
-
-// eventTools names the tools an event announces: a call the model asked for, or one starting.
-func eventTools(ev *agent.Event) []string {
-	var names []string
-	if ev.LLMResponse != nil {
-		for _, call := range ev.LLMResponse.ToolCalls {
-			names = append(names, call.Function.Name)
-		}
-	}
-	if inv := ev.Actions.ToolInvocation; inv != nil {
-		names = append(names, inv.ToolName)
-	}
-	return names
-}
-
-// mutatingTool reports whether a tool may change state, by its spec. A name the registry does
-// not know counts as mutating: the retry must never assume a call left nothing behind.
-func (h AgentJobHandler) mutatingTool(name string) bool {
-	if h.Deps.Registry == nil {
-		return true
-	}
-	tool, ok := h.Deps.Registry.Get(name)
-	return !ok || tool.Spec().Mutating
 }
 
 // runFailure wraps a failed run. It marks the failure retryable when the model failed on a
