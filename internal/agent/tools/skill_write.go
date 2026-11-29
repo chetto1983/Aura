@@ -298,8 +298,8 @@ func (t *SkillTool) requireWriteName(raw json.RawMessage, action string) (string
 }
 
 // ApprovalPriority is the shared security-approval FIFO priority (single source of
-// truth, reused by the gateway PEP's routeApprove so the gateway does NOT re-derive
-// it): a Destructive gate outranks a Risky one, both ahead of routine clarifications.
+// truth, reused by the agent's park round for a gateway card so it is never re-derived):
+// a Destructive gate outranks a Risky one, both ahead of routine clarifications.
 func ApprovalPriority(tier scoring.RiskTier) int {
 	if tier == scoring.Destructive {
 		return 80

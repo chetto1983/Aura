@@ -60,78 +60,28 @@ func (s *spyMutatingTool) Execute(context.Context, json.RawMessage) (tools.ToolR
 	return tools.ToolResult{Preview: "executed"}, nil
 }
 
-// TestExecToolGatewayApprovalWithheldThenReEnters proves the Task-2 contract end-to-end
-// at the execTool seam: under single_user_hardened + a live responder, a mutating
-// GateRecommended call with NO ledger approval returns a NORMAL approval-required
-// ToolResult (no error, Execute count 0) carrying gateway_approval + args_sha256 + a
-// descriptive question; then, after RecordResolvedApproval records the operator's accept
-// for the SAME args fingerprint, a re-drive Consumes it and Execute runs EXACTLY ONCE.
-func TestExecToolGatewayApprovalWithheldThenReEnters(t *testing.T) {
-	gw := gateway.New(config.ProfileSingleUserHardened, &fakeReserveStore{})
-	a := &LlmAgent{gateway: gw, ledgerConvID: "conv-gw-1"}
-	spy := &spyMutatingTool{name: "skill_manage"}
-	ctx := gateway.WithResponder(context.Background())
-	args := json.RawMessage(`{"action":"delete","name":"obsolete-skill"}`)
+// P14: a gated call the park round did not hold (here, parking is off) is refused at its
+// dispatch with a result the model reads. It does not pause the turn, and the tool never runs.
+func TestGatedCallThatWasNotParkedReadsTheRefusal(t *testing.T) {
+	f := newParkFixture(t, false, callsRound(toolCall("G", "skill_manage", gatedDeleteArgs)))
+	evs := f.run(t, personCtx())
 
-	// (1) Withheld: a normal ToolResult, no error, Execute NOT called.
-	res, err := a.execTool(ctx, spy, true, args)
-	if err != nil {
-		t.Fatalf("withheld approve must return no error, got %v", err)
+	if pauses := pausesIn(evs); len(pauses) != 0 || hasParkedTurn(evs) {
+		t.Fatalf("an unparked call paused the turn: %+v", pauses)
 	}
-	if spy.count != 0 {
-		t.Fatalf("Execute count = %d, want 0 (mutating action withheld pending approval)", spy.count)
+	answer, ok := answerOf(f.agent.HistoryForTest(), "G")
+	if !ok || !strings.Contains(answer, "approval_not_parked: ") {
+		t.Fatalf("answer = %q (found %v), want the approval_not_parked refusal", answer, ok)
 	}
-	var preview map[string]any
-	if err := json.Unmarshal([]byte(res.Preview), &preview); err != nil {
-		t.Fatalf("approval-required preview not json: %v (%q)", err, res.Preview)
-	}
-	if preview["error"] != "gateway_approval_required" {
-		t.Fatalf("preview error = %v, want gateway_approval_required", preview["error"])
-	}
-	fp, _ := preview["args_sha256"].(string)
-	if fp == "" {
-		t.Fatal("preview must carry a non-empty args_sha256 the model relays via ask_user")
-	}
-	if q, _ := preview["question"].(string); q == "" {
-		t.Fatal("preview must carry a non-empty descriptive question")
-	}
-
-	// (2) Operator accepts (host-side ledger write — the model never writes it). The
-	// re-emit with the SAME args Consumes the approval and executes exactly once.
-	gw.RecordResolvedApproval("conv-gw-1", "skill_manage", fp,
-		gateway.ResolvedApproval{Approved: true, OperatorID: "op"})
-	res2, err := a.execTool(ctx, spy, true, args)
-	if err != nil {
-		t.Fatalf("approved re-emit err: %v", err)
-	}
-	if spy.count != 1 {
-		t.Fatalf("Execute count after approval = %d, want 1 (ran exactly once)", spy.count)
-	}
-	if res2.Preview != "executed" {
-		t.Fatalf("approved re-emit preview = %q, want the real tool output", res2.Preview)
+	if got := f.log.entries(); len(got) != 0 {
+		t.Fatalf("the unparked call ran: %v", got)
 	}
 }
 
-// The model copies question, options and resume_context verbatim, so a withheld call's
-// approval request reaches it as Aura's own text: no untrusted envelope, no &#34; to read
-// through (spec 2026-10-12, finding 5).
-func TestWithheldCallReachesTheModelUnescaped(t *testing.T) {
-	a := &LlmAgent{gateway: gateway.New(config.ProfileSingleUserHardened, &fakeReserveStore{}), ledgerConvID: "conv-gw-plain"}
-	spy := &spyMutatingTool{name: "skill_manage"}
-	res, err := a.execTool(gateway.WithResponder(context.Background()), spy, true, json.RawMessage(`{"action":"delete","name":"obsolete-skill"}`))
-	if err != nil || !containsGatewayApproval(res.Preview) {
-		t.Fatalf("withheld call = %q, %v; want an approval request", res.Preview, err)
-	}
-	text := renderToolResultForPrompt(spy.name, res)
-	if !strings.Contains(text, `"question"`) || strings.Contains(text, "&#34;") || strings.Contains(text, "<tool_output") {
-		t.Fatalf("model-facing approval request is wrapped or escaped: %q", text)
-	}
-}
-
-// TestExecToolGatewayNoApprovalRequiredPaths proves the non-approval arms are unchanged:
-// a dev-profile gateway and a read-only tool both dispatch normally (Execute runs, no
-// approval-required preview); a hardened+mutating call with NO responder DENIES
-// (fail-closed, Execute 0) — the model relaying via ask_user cannot manufacture a responder.
+// TestExecToolGatewayNoApprovalRequiredPaths proves the arms that ask nobody: a dev-profile
+// gateway and a read-only tool both dispatch normally (Execute runs); a hardened+mutating
+// call with NO responder DENIES (fail-closed, Execute 0) — the model cannot manufacture a
+// responder.
 func TestExecToolGatewayNoApprovalRequiredPaths(t *testing.T) {
 	args := json.RawMessage(`{"action":"delete","name":"x"}`)
 
@@ -142,8 +92,8 @@ func TestExecToolGatewayNoApprovalRequiredPaths(t *testing.T) {
 		if err != nil || spy.count != 1 {
 			t.Fatalf("dev profile: (count=%d, err=%v), want executed once", spy.count, err)
 		}
-		if res.Preview == "" || containsGatewayApproval(res.Preview) {
-			t.Fatalf("dev profile must not return an approval-required preview: %q", res.Preview)
+		if res.Preview != "executed" {
+			t.Fatalf("dev profile preview = %q, want the tool's own output", res.Preview)
 		}
 	})
 
@@ -180,14 +130,6 @@ func (s *spyReadOnlyTool) Spec() tools.Spec { return tools.Spec{Name: s.name, Mu
 func (s *spyReadOnlyTool) Execute(context.Context, json.RawMessage) (tools.ToolResult, error) {
 	s.count++
 	return tools.ToolResult{Preview: "read"}, nil
-}
-
-func containsGatewayApproval(preview string) bool {
-	var m map[string]any
-	if err := json.Unmarshal([]byte(preview), &m); err != nil {
-		return false
-	}
-	return m["error"] == "gateway_approval_required"
 }
 
 type replayingOperationRegistry struct {

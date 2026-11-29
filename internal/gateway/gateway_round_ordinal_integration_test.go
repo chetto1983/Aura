@@ -98,14 +98,8 @@ func gatedExecWithOperationLifecycle(ctx context.Context, g *Gateway, tool tools
 	if derr != nil {
 		return tools.ToolResult{}, v, derr
 	}
-	switch v.Decision {
-	case Deny:
+	if v.Decision == Deny {
 		return tools.ToolResult{}, v, &ErrDenied{Reason: v.Reason, Tier: v.Tier}
-	case Approve:
-		if v.ApprovalRequest != nil {
-			return *v.ApprovalRequest, v, nil
-		}
-		return tools.ToolResult{}, v, nil
 	}
 	if v.Replay != nil {
 		return *v.Replay, v, nil

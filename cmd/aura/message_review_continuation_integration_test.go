@@ -6,10 +6,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"iter"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/chetto1983/aura/internal/agent"
 	"github.com/chetto1983/aura/internal/agent/agenttest"
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/askuser"
@@ -253,4 +255,19 @@ func TestApprovedMessageSurvivesAutomaticContinuation(t *testing.T) {
 	if accepted, err := conv.MessageTaskAcceptedOnBranch(ctx, owner, thread, task.ID, copyLeaf); err != nil || accepted {
 		t.Fatalf("reused tool call ID on sibling was mistaken for a review: %t, %v", accepted, err)
 	}
+}
+
+// drainForPause ranges a Runner.Turn event stream, reporting whether any pause Event was
+// emitted. A stream error aborts.
+func drainForPause(seq iter.Seq2[*agent.Event, error]) (bool, error) {
+	paused := false
+	for ev, err := range seq {
+		if err != nil {
+			return paused, err
+		}
+		if ev != nil && ev.Actions.AwaitingInput != nil {
+			paused = true
+		}
+	}
+	return paused, nil
 }

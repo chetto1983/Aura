@@ -17,7 +17,6 @@ github.com/chetto1983/aura/internal/testenv           the skip-locally, fail-und
 # package do, through an API the type cannot otherwise expose.
 github.com/chetto1983/aura/internal/agent/tools.Registry.Adopt                         tests swap a mounted tool for a wrapped copy (agui, runner)
 github.com/chetto1983/aura/internal/agent/tools.ShellApprovals.PendingChallenge        the shell resume hook tests read the challenge they answer
-github.com/chetto1983/aura/internal/gateway.Gateway.RecordResolvedApproval             seeds a resolved approval; refuses under the production profile
 github.com/chetto1983/aura/internal/mcp.WaitForAbandonedCalls                          drains abandoned MCP calls so goleak sees none (mcptools tests)
 github.com/chetto1983/aura/internal/multimodal.STTClient.Cloud                         cmd/aura voice tests assert which STT route was wired
 github.com/chetto1983/aura/internal/obs.IsBoundedAttribute                             the attribute-catalog contract the idempotency telemetry test asserts

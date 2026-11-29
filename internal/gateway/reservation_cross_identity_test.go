@@ -3,9 +3,9 @@
 // concurrent identities' calls never merge, even when the tool name and the
 // argument fingerprint are byte-identical, because ConversationID differs —
 // the exact machinery a prior replay defect (F-1) lived in. Package gateway
-// (internal, white-box) like every other test file here, so it can assert on
-// gatewayApprovalContext directly — what a resume actually reads back — not
-// only on ReservationKey struct equality (01-05-PLAN.md Task 2).
+// (internal, white-box) like every other test file here, so it can drive the
+// reservation start the ledger stores directly — not only ReservationKey struct
+// equality (01-05-PLAN.md Task 2).
 package gateway
 
 import (
@@ -14,7 +14,6 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/scoring"
 	"github.com/chetto1983/aura/internal/toolinvocations"
@@ -64,7 +63,6 @@ func (s *uniqueKeyStore) GetEnd(_ context.Context, _, _, _ string) (*toolinvocat
 func TestReservationKeyCrossIdentityDoesNotMerge(t *testing.T) {
 	spec := ordinaryWriteSpec() // reused from decide_test.go: mutating, non-gated
 	args := json.RawMessage(`{"path":"/workspace/shared.txt","content":"byte-identical"}`)
-	fp := tools.CallFingerprint(args)
 
 	keyA := ReservationKey{
 		ConversationID: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
@@ -83,30 +81,6 @@ func TestReservationKeyCrossIdentityDoesNotMerge(t *testing.T) {
 		}
 		if keyA.RequestID != keyB.RequestID || keyA.ToolCallID != keyB.ToolCallID {
 			t.Fatal("test setup invalid: RequestID/ToolCallID must be identical so ConversationID is the ONLY differing field")
-		}
-	})
-
-	t.Run("approval_context_disjoint", func(t *testing.T) {
-		ctxA := gatewayApprovalContext(spec, scoring.Normal, keyA, fp)
-		ctxB := gatewayApprovalContext(spec, scoring.Normal, keyB, fp)
-		if string(ctxA) == string(ctxB) {
-			t.Fatalf("gatewayApprovalContext byte-identical for two different conversations: %s", ctxA)
-		}
-		var mA, mB map[string]any
-		if err := json.Unmarshal(ctxA, &mA); err != nil {
-			t.Fatalf("unmarshal ctxA: %v", err)
-		}
-		if err := json.Unmarshal(ctxB, &mB); err != nil {
-			t.Fatalf("unmarshal ctxB: %v", err)
-		}
-		if mA["conversation_id"] == mB["conversation_id"] {
-			t.Fatal("marshalled conversation_id matches across identities")
-		}
-		if mA["request_id"] != mB["request_id"] || mA["tool_call_id"] != mB["tool_call_id"] {
-			t.Fatal("test setup invalid: request_id/tool_call_id must match in the marshalled context too")
-		}
-		if mA["args_sha256"] != mB["args_sha256"] {
-			t.Fatalf("args_sha256 differs (%v vs %v) despite byte-identical arguments — the fingerprint is not purely argument-derived", mA["args_sha256"], mB["args_sha256"])
 		}
 	})
 

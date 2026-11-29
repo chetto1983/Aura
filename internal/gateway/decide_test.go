@@ -112,9 +112,6 @@ func TestDecideDevNoOp(t *testing.T) {
 		if v.Decision != Allow {
 			t.Fatalf("%s: decision = %q, want allow", profile, v.Decision)
 		}
-		if v.ApprovalRequest != nil {
-			t.Fatalf("%s: unexpected approval request", profile)
-		}
 		if got := len(store.calls()); got != 0 {
 			t.Fatalf("%s: wrote %d rows, want 0 (SC-4 no-op)", profile, got)
 		}
@@ -154,9 +151,6 @@ func TestDecideOrdinaryWriteIsNotGated(t *testing.T) {
 	if v.Tier != scoring.Normal {
 		t.Fatalf("tier = %q, want normal", v.Tier)
 	}
-	if v.ApprovalRequest != nil {
-		t.Fatal("an ordinary write must not mint an approval request")
-	}
 	// Allowed is not unrecorded: the call still takes its durable reservation, so the
 	// difference from the old behaviour is only that the operator is not interrupted.
 	reserved := store.reserves()
@@ -179,9 +173,6 @@ func TestDecideReadOnlyDecisionFact(t *testing.T) {
 	}
 	if v.Decision != Allow || v.Tier != scoring.Safe {
 		t.Fatalf("verdict = %+v, want allow/safe", v)
-	}
-	if v.ApprovalRequest != nil {
-		t.Fatal("read-only must not request approval")
 	}
 	rows := store.calls()
 	if len(rows) != 1 {
@@ -217,9 +208,6 @@ func TestDecideMutatingAutoAllowFact(t *testing.T) {
 	}
 	if v.Decision != Allow || v.Tier != scoring.Normal {
 		t.Fatalf("verdict = %+v, want allow/normal", v)
-	}
-	if v.ApprovalRequest != nil {
-		t.Fatal("normal mutating must not request approval")
 	}
 	if v.Replay != nil {
 		t.Fatal("rows==1 acquire must not carry a replay")
@@ -261,67 +249,70 @@ func TestDecideRiskyIsNotGated(t *testing.T) {
 	if v.Decision != Allow {
 		t.Fatalf("decision = %q, want allow (only Destructive stops the turn)", v.Decision)
 	}
-	if v.ApprovalRequest != nil {
-		t.Fatal("a Risky call must not mint an approval request")
-	}
 	// Not gated is not unrecorded: it still takes its durable reservation.
 	if reserved := store.reserves(); len(reserved) != 1 {
 		t.Fatalf("want exactly 1 reservation start for an allowed risky call, got %+v", reserved)
 	}
 }
 
-// TestDecideDestructiveGates is the other side of that line: skill/delete stops the turn.
+// TestDecideDestructiveGates is the other side of that line: skill/delete stops the turn. The
+// host parks it for the operator (Review is needed), and its dispatch alone refuses it.
 func TestDecideDestructiveGates(t *testing.T) {
 	g := New(config.ProfileSingleUserHardened, &fakeStore{})
-	v, err := g.Decide(WithResponder(context.Background()), gatedSpec(), gatedArgs(), testKey())
-	if err != nil {
-		t.Fatalf("Decide err: %v", err)
+	ctx := WithResponder(context.Background())
+	if r, err := g.Review(ctx, gatedSpec(), gatedArgs(), testKey(), nil); err != nil || !r.Needed || r.Tier != scoring.Destructive {
+		t.Fatalf("Review = %+v, %v; want a destructive card (deletion is the gated case)", r, err)
 	}
-	if v.Tier != scoring.Destructive {
-		t.Fatalf("tier = %q, want destructive", v.Tier)
-	}
-	if v.Decision != Approve || v.ApprovalRequest == nil {
-		t.Fatalf("verdict = %+v, want approve + approval request (deletion is the gated case)", v)
+	v, err := g.Decide(ctx, gatedSpec(), gatedArgs(), testKey())
+	if err != nil || v.Decision != Deny || v.Reason != approvalNotParkedReason {
+		t.Fatalf("Decide = %+v, %v; want the unparked call refused", v, err)
 	}
 }
 
 func TestDecideDestructiveMCPGatesWithoutBlockingOrdinaryMCPWrites(t *testing.T) {
 	tests := []struct {
-		name         string
-		spec         tools.Spec
-		wantDecision Decision
-		wantTier     scoring.RiskTier
+		name      string
+		spec      tools.Spec
+		wantGated bool
+		wantTier  scoring.RiskTier
 	}{
 		{
 			name: "external send",
 			spec: tools.Spec{
 				Name: "whatsapp__send_message", Mutating: true, Destructive: true,
 			},
-			wantDecision: Approve,
-			wantTier:     scoring.Destructive,
+			wantGated: true,
+			wantTier:  scoring.Destructive,
 		},
 		{
 			name: "reversible update",
 			spec: tools.Spec{
 				Name: "calendar__update_event", Mutating: true,
 			},
-			wantDecision: Allow,
-			wantTier:     scoring.Normal,
+			wantTier: scoring.Normal,
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			store := &fakeStore{}
 			g := New(config.ProfileSingleUserHardened, store)
-			v, err := g.Decide(WithResponder(context.Background()), tt.spec, json.RawMessage(`{}`), testKey())
+			ctx := WithResponder(context.Background())
+			r, err := g.Review(ctx, tt.spec, json.RawMessage(`{}`), testKey(), nil)
+			if err != nil || r.Needed != tt.wantGated || r.Tier != tt.wantTier {
+				t.Fatalf("Review = %+v, %v; want gated %v at %s", r, err, tt.wantGated, tt.wantTier)
+			}
+			v, err := g.Decide(ctx, tt.spec, json.RawMessage(`{}`), testKey())
 			if err != nil {
 				t.Fatalf("Decide: %v", err)
 			}
-			if v.Decision != tt.wantDecision || v.Tier != tt.wantTier {
-				t.Fatalf("verdict = %+v, want %s/%s", v, tt.wantDecision, tt.wantTier)
+			if tt.wantGated {
+				if v.Decision != Deny || len(store.reserves()) != 0 {
+					t.Fatalf("verdict = %+v with %d reservations, want the unparked send refused", v, len(store.reserves()))
+				}
+				return
 			}
-			if tt.wantDecision == Allow && len(store.reserves()) != 1 {
-				t.Fatalf("ordinary mutation reservations = %d, want 1", len(store.reserves()))
+			if v.Decision != Allow || len(store.reserves()) != 1 {
+				t.Fatalf("verdict = %+v with %d reservations, want the ordinary mutation allowed and reserved", v, len(store.reserves()))
 			}
 		})
 	}

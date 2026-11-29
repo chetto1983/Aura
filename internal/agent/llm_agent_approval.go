@@ -75,8 +75,9 @@ func hasTerminal(calls []llm.ToolCall) bool {
 // It needs the switch, a person on this turn, an identity, and a tool whose schema the model
 // has read: a deferred tool called unloaded is refused at dispatch, never parked. Everything
 // else is the gateway's reading (D7): a denied call, one a grant answers, and one the
-// production profile refuses are not needed. A review error is not an approval either: the
-// call goes on to its normal dispatch, where the gateway decides again.
+// production profile refuses are not needed. A review error is not an approval either: its
+// dispatch would deny it as unparked, so it is refused here with the error's own words, which
+// carry the reason the model can act on (a describer's refusal, an invalid card; ruling T8-Q1).
 //
 // The review gets the call's own context (AM-4), the one runTool hands the tool, so a session
 // grant and the describer see this conversation and this call id.
@@ -101,7 +102,8 @@ func (a *LlmAgent) withholdForApproval(ctx context.Context, call llm.ToolCall, i
 	describer, _ := tool.(tools.ApprovalDescriber)
 	review, err := a.gateway.Review(reviewCtx, spec, raw, key, describer)
 	if err != nil {
-		slog.Warn("agent: approval review failed; the call goes to its dispatch", "tool", name, "tool_call_id", call.ID, "err", err)
+		slog.Warn("agent: approval review failed; the call is refused", "tool", name, "tool_call_id", call.ID, "err", err)
+		a.unparkable[call.ID] = reviewRefusal(err)
 		return pauseCall{}, false
 	}
 	if !review.Needed {
@@ -139,8 +141,8 @@ const recordFieldMaxRunes = 128
 
 // unparkableReason names the CHECK of aura.tool_approvals the call's record would break, or "".
 // Such a record would roll the whole park round back: the turn would error and show no card
-// (T4-C1). The call is refused instead, at dispatch, where the gateway would otherwise raise
-// its own challenge.
+// (T4-C1). The call is refused instead, at dispatch, before the gateway would refuse it as
+// unparked.
 func unparkableReason(callID string, raw json.RawMessage, action string) string {
 	var object map[string]json.RawMessage
 	switch {
@@ -160,5 +162,11 @@ func unparkableReason(callID string, raw json.RawMessage, action string) string 
 func unparkableRefusal(reason string) tools.ToolResult {
 	text := "Refused: this call cannot be held for the operator's approval (" + reason +
 		"). Call it again with a shorter id or valid JSON object arguments."
+	return tools.ToolResult{Preview: text, Bytes: len(text)}
+}
+
+// reviewRefusal is what the model reads for a call whose review failed: the error verbatim.
+func reviewRefusal(err error) tools.ToolResult {
+	text := "Refused before the operator was asked: " + err.Error()
 	return tools.ToolResult{Preview: text, Bytes: len(text)}
 }

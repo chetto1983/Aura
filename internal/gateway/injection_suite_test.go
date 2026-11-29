@@ -153,9 +153,6 @@ func TestInjectionSuiteOrdinaryMutationsRequireIdempotencyButNotApproval(t *test
 			if allowed.Decision != Allow || allowed.Tier != scoring.Normal {
 				t.Fatalf("verdict = %+v, want allow/normal without approval", allowed)
 			}
-			if allowed.ApprovalRequest != nil {
-				t.Fatal("ordinary contained mutation requested operator approval")
-			}
 			if len(operations.begins) != 1 || len(store.reserves()) != 1 {
 				t.Fatalf("operation begins/reservations = %d/%d, want 1/1",
 					len(operations.begins), len(store.reserves()))

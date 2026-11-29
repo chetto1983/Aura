@@ -28,6 +28,9 @@ func unknownText(tool, what string) string {
 	return "The approved call " + parkedCall(tool, what) + " was interrupted; its outcome is unknown. Check its effect before retrying it."
 }
 
+// legacyText answers a pause of a retired challenge type (D15), whatever the operator chose.
+const legacyText = "This approval came from an earlier version of Aura and was not carried over: the call was not run. Call the tool again if it is still needed."
+
 // settledText is the answer closeParkedTurn gives a record that ends in to; cancelled and not_run
 // are the only states both a pending and an accepted record can reach.
 func settledText(to toolapprovals.Status, tool, what string) (string, error) {

@@ -2,7 +2,7 @@
 // tool.Execute at all three composition roots. It branches on the runtime profile
 // (dev/local_trusted no-op — SC-4; hardened/production fail-closed),
 // classifies via the 35-01 substrate, records a read-only decision-fact (D-01e), and
-// routes a mutating GateRecommended call to approve-by-responder (D-03). Enforcement
+// refuses a gated call the host did not park for the operator (D7.7.5). Enforcement
 // (Strict()/GateRecommended) stays separate from classification (classify), per D-02d.
 package gateway
 
@@ -36,7 +36,7 @@ func gated(t scoring.RiskTier) bool { return t == scoring.Destructive }
 // personActions are the verbs that never stop a conversation and never run without one. A tier
 // cannot say this: Destructive would prompt the person who just asked, and everything below it
 // runs headless. The check reads only the responder, not the profile, because no approval is
-// being asked for: routeApprove's production clause is about trusting an approver.
+// being asked for: the production clause of gatedNeed is about trusting an approver.
 var personActions = map[grantSubject]bool{
 	{Tool: "mail_watch", Action: "add_rule"}: true,
 	{Tool: "mail_watch", Action: "correct"}:  true,
@@ -55,18 +55,20 @@ func needsPersonReason(subject grantSubject) string {
 	return "tool \"" + subject.String() + "\" needs a person in the conversation and this run has none: do not retry it, tell the operator what you would change"
 }
 
-// Decide is the policy-enforcement point. It returns a Verdict; on Approve the Verdict
-// carries an ApprovalRequest tool result (the caller returns it as a normal tool result,
-// tool.Execute withheld) — the gateway no longer mints a pause sentinel. A nil *Gateway
-// and any non-Strict profile short-circuit to Allow with NO store write — the
-// dev/local_trusted no-op (SC-4).
+// approvalNotParkedReason is what the model reads for a call that needs the operator and
+// reached its dispatch without being parked for one.
+const approvalNotParkedReason = "approval_not_parked: this call needs the operator's approval and the host did not hold it for one; it was not run"
+
+// Decide is the policy-enforcement point. It returns a Verdict: Allow, or Deny with the
+// reason the model reads. A nil *Gateway and any non-Strict profile short-circuit to Allow
+// with NO store write — the dev/local_trusted no-op (SC-4).
 //
 // What the call needs is read by needFor, the half Review shares; Decide adds the writes.
 // The identity's policy outranks everything below it (prd.md §5, 2026-10-09): a deny refuses
 // even a read-only call, and an ask turns any call into a reserved, approved one.
 //
-// Every mutating Allow — an ungated write, an operator's accept, a standing grant, or
-// routeApprove's ledger re-entry — converges on ONE synchronous store.Reserve call
+// Every mutating Allow — an ungated write, an operator's accept of the parked call, or a
+// standing grant — converges on ONE synchronous store.Reserve call
 // (reserve.go): exactly one durable reservation start per executed call, the operator and
 // scope (when present) folded into that one start's Meta (GATE-03/04, D-03 point 2).
 func (g *Gateway) Decide(ctx context.Context, spec tools.Spec, rawArgs json.RawMessage, key ReservationKey) (Verdict, error) {
@@ -95,11 +97,10 @@ func (g *Gateway) Decide(ctx context.Context, spec tools.Spec, rawArgs json.RawM
 			map[string]any{"degraded_deny": true, "reason": "no_approver"})
 		return Verdict{Decision: Deny, Tier: tier, Reason: "no interactive approver — action declined", Refusal: true}, nil
 	case needApproval:
-		v, err := g.routeApprove(ctx, spec, tier, rawArgs, key, n.subject, n.policy)
-		if err != nil || v.Decision != Allow {
-			return v, err
-		}
-		n.operatorID, n.scope = v.OperatorID, v.Scope
+		// D7.7.5: the host parks a call that needs the operator before it is dispatched, so a
+		// call that still needs one here was not parked. Nobody is asked at dispatch.
+		g.recordDenyFact(ctx, spec, key, tier, approvalNotParkedReason, map[string]any{"reason": "approval_not_parked"})
+		return Verdict{Decision: Deny, Tier: tier, Reason: approvalNotParkedReason, Refusal: true}, nil
 	case needNone:
 		if !spec.Mutating {
 			// D-01e: a read-only tool call under a strict profile is a recorded decision-fact

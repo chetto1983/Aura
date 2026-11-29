@@ -59,7 +59,7 @@ func TestSameToolCallIDRetryReplaysViaLayerA(t *testing.T) {
 	key := newKey(convID, "call-same-id-retry")
 
 	// skillRestoreArgs (not gatedArgs): a Destructive-tier call routes through
-	// routeApprove's "no interactive approver" degraded-deny path instead of ever
+	// gatedNeed's "no interactive approver" degraded-deny path instead of ever
 	// reaching Layer A's reserve() — this test isolates Layer A, so it needs the
 	// Normal-tier auto-allow shape every other reservation test in this package uses.
 	spec := tools.Spec{Name: "skill_manage", Mutating: true}
@@ -243,7 +243,7 @@ func TestUnaccountedPriorDispatchStaysDeniedNeverFabricated(t *testing.T) {
 	key := newKey(convID, "call-unaccounted-1")
 
 	// skillRestoreArgs (not gatedArgs): a Destructive-tier second dispatch would route
-	// through routeApprove's "no interactive approver" degraded-deny path and never reach
+	// through gatedNeed's "no interactive approver" degraded-deny path and never reach
 	// Layer A's reserve() at all — that writes its OWN `end` row (Meta.degraded_deny) for
 	// a completely different reason, which would corrupt this test's SQL evidence. This
 	// test isolates reserve.go's fabricated-success prevention specifically, so it needs

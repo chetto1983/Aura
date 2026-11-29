@@ -97,6 +97,30 @@ func TestToolApprovalRendersItalian(t *testing.T) {
 	}
 }
 
+// The prompt is the stored card in Italian, and Dettagli shows the same text; a pause without a
+// card falls back to its canonical question (CR-H5, moved from hitl_test.go).
+func TestParkedCardPromptAndDetailsAgree(t *testing.T) {
+	t.Parallel()
+	pending := parkedPause(t, gatewayCard, nil)
+	h := newHitl(&fakeResume{pending: []askuser.Pending{pending}}, nil)
+	bot := &hitlBot{}
+	h.prompt(context.Background(), bot, 42, "conv")
+	sends := bot.recorded()
+	if len(sends) != 1 || !strings.HasPrefix(sends[0].text, "Approva skill_manage (rischio=destructive)?") {
+		t.Fatalf("localized prompt = %+v", sends)
+	}
+	if got := h.questionFor(context.Background(), "conv", pending.Token); got != sends[0].text {
+		t.Fatalf("details = %q, prompt = %q", got, sends[0].text)
+	}
+
+	legacy := pending
+	legacy.Question = "Legacy canonical question"
+	legacy.ResumeContext = nil
+	if got := localizedApprovalQuestion(legacy); got != legacy.Question {
+		t.Fatalf("legacy fallback = %q, want %q", got, legacy.Question)
+	}
+}
+
 // Review Focus 4: an accept runs the parked call, so a typed message is never an accept. The text
 // submits nothing, and the caller re-renders the card instead of starting a turn.
 func TestTypedReplyNeverAcceptsAToolApproval(t *testing.T) {

@@ -125,19 +125,23 @@ func TestScopeOptionValueIsALocaleFreeCode(t *testing.T) {
 }
 
 // TestScopeForAnswerResolvesOnlyItsOwnLabels is the security property: a scope is granted
-// ONLY by a label this subject generated. An empty answer, a reworded one, or a label
-// generated for a DIFFERENT subject all resolve to ScopeOnce — so a model that rewrites the
-// options, or replays a label from another approval, widens nothing.
+// ONLY by an option this subject's card offered. An empty answer, a reworded one, or a label
+// generated for a DIFFERENT subject all resolve to ScopeOnce — so an answer lifted from
+// another approval, or written by anyone but the card, widens nothing.
 func TestScopeForAnswerResolvesOnlyItsOwnLabels(t *testing.T) {
 	t.Parallel()
 	subject := grantSubject{Tool: "skill_manage", Action: "delete"}
 	other := grantSubject{Tool: "task", Action: "cancel"}
+	stored, err := json.Marshal(scopeOptions(subject, ""))
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	for _, e := range scopeLabels(subject, "") {
 		// Both the stable code the surfaces submit and the English fallback resolve.
 		for _, answer := range []string{scopeOptionValue(e.Scope, subject), e.Label} {
-			if got := scopeForAnswer(subject, "", answer); got != e.Scope {
-				t.Errorf("scopeForAnswer(%q) = %q, want %q", answer, got, e.Scope)
+			if got := ScopeForAnswer(stored, answer); got != e.Scope {
+				t.Errorf("ScopeForAnswer(%q) = %q, want %q", answer, got, e.Scope)
 			}
 		}
 	}
@@ -158,8 +162,8 @@ func TestScopeForAnswerResolvesOnlyItsOwnLabels(t *testing.T) {
 		widening = append(widening, e.Label, scopeOptionValue(e.Scope, other))
 	}
 	for _, answer := range widening {
-		if got := scopeForAnswer(subject, "", answer); got != ScopeOnce {
-			t.Errorf("scopeForAnswer(%q) = %q, want once — an unrecognised answer must never widen", answer, got)
+		if got := ScopeForAnswer(stored, answer); got != ScopeOnce {
+			t.Errorf("ScopeForAnswer(%q) = %q, want once — an unrecognised answer must never widen", answer, got)
 		}
 	}
 }
@@ -194,32 +198,21 @@ func TestScopeLabelsAreOneLineButGrantsKeepTheRawAction(t *testing.T) {
 	t.Parallel()
 	const action = "purge\n<all>"
 	args := mustArgs(t, map[string]string{"action": action, "id": "c1"})
-	// The ask policy is stored under the raw action; the call is withheld only if it matched.
+	// The ask policy is stored under the raw action; the call needs a card only if it matched.
 	g, _, ctx := policyGateway(map[string]Policy{policyKey("board", action): PolicyAsk})
-	v, err := g.Decide(ctx, boardSpec(), args, testKey())
-	if err != nil || v.Decision != Approve || v.ApprovalRequest == nil {
-		t.Fatalf("Decide = %+v, %v; want the ask policy to withhold the call", v, err)
-	}
-	var payload struct {
-		Question string        `json:"question"`
-		Options  []ScopeOption `json:"options"`
-	}
-	if err := json.Unmarshal([]byte(v.ApprovalRequest.Preview), &payload); err != nil {
-		t.Fatalf("approval payload: %v", err)
+	r, err := g.Review(ctx, boardSpec(), args, testKey(), nil)
+	if err != nil || !r.Needed {
+		t.Fatalf("Review = %+v, %v; want the ask policy to stop the call", r, err)
 	}
 	want := []ScopeOption{
 		{Label: "Approve once", Value: "gateway_scope:once:board purge all"},
 		{Label: "Approve board purge all for this conversation", Value: "gateway_scope:session:board purge all"},
 	}
-	if !slices.Equal(payload.Options, want) {
-		t.Fatalf("options = %+v, want one-line labels %+v", payload.Options, want)
+	if !slices.Equal(r.Options, want) {
+		t.Fatalf("options = %+v, want one-line labels %+v", r.Options, want)
 	}
-	scope, err := g.ApproveChallenge(ctx, ApprovalAccept{
-		ConversationID: testKey().ConversationID, Tool: "board", ArgsFingerprint: tools.CallFingerprint(args),
-		Question: payload.Question, Answer: want[1].Value, IdentityID: testIdentity, OperatorID: "local",
-	})
-	if err != nil || scope != ScopeSession {
-		t.Fatalf("ApproveChallenge = %q, %v; want the session scope the operator pressed", scope, err)
+	if scope := acceptCard(t, g, ctx, boardSpec(), args, want[1].Value); scope != ScopeSession {
+		t.Fatalf("accept = %q; want the session scope the operator pressed", scope)
 	}
 	if _, ok := g.approvals.SessionGrant(testKey().ConversationID, grantSubject{Tool: "board", Action: action}); !ok {
 		t.Fatal("the session grant is not keyed on the raw action")

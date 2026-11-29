@@ -98,26 +98,13 @@ func TestPolicyAskReservesAReadOnlyTool(t *testing.T) {
 	t.Parallel()
 	g, store, ctx := policyGateway(map[string]Policy{policyKey("read_file", ""): PolicyAsk})
 	args := json.RawMessage(`{"path":"notes.md"}`)
-	v, err := g.Decide(ctx, readOnlySpec(), args, testKey())
-	if err != nil || v.Decision != Approve || v.ApprovalRequest == nil {
-		t.Fatalf("first Decide = %+v, %v; want a withheld approve", v, err)
+	if !needsCard(t, g, ctx, readOnlySpec(), args) {
+		t.Fatal("an ask policy did not stop a read-only call for the operator")
 	}
-	var payload struct {
-		Question string `json:"question"`
-	}
-	if err := json.Unmarshal([]byte(v.ApprovalRequest.Preview), &payload); err != nil {
-		t.Fatalf("approval payload: %v", err)
-	}
-	if _, err := g.ApproveChallenge(ctx, ApprovalAccept{
-		ConversationID: testKey().ConversationID, Tool: "read_file",
-		ArgsFingerprint: tools.CallFingerprint(args), Question: payload.Question,
-		Answer: "Approve once", IdentityID: testIdentity, OperatorID: "local",
-	}); err != nil {
-		t.Fatalf("ApproveChallenge: %v", err)
-	}
-	v, err = g.Decide(ctx, readOnlySpec(), args, testKey())
+	accepted := withApprovedCall(ctx, testKey(), "read_file", args, testIdentity, ScopeOnce)
+	v, err := g.Decide(accepted, readOnlySpec(), args, testKey())
 	if err != nil || v.Decision != Allow {
-		t.Fatalf("re-drive = %+v, %v; want allow", v, err)
+		t.Fatalf("accepted call = %+v, %v; want allow", v, err)
 	}
 	reserved := store.reserves()
 	if len(reserved) != 1 || reserved[0].Meta["gateway_policy"] != "ask" {
@@ -132,63 +119,54 @@ func TestPolicyAskOutranksAStandingGrant(t *testing.T) {
 	_ = grants.Grant(context.Background(), testIdentity, "skill_manage", "delete", "local")
 	g, _, ctx := policyGateway(map[string]Policy{policyKey("skill_manage", "delete"): PolicyAsk})
 	g.SetGrantStore(grants)
-	v, err := g.Decide(ctx, gatedSpec(), gatedArgs(), testKey())
-	if err != nil || v.Decision != Approve {
-		t.Fatalf("Decide = %+v, %v; an always grant must not satisfy an ask", v, err)
+	if !needsCard(t, g, ctx, gatedSpec(), gatedArgs()) {
+		t.Fatal("an always grant satisfied an ask")
 	}
 }
 
-// The prompt under ask offers once and session, never always; an always answer relayed
-// anyway resolves to once and writes no durable grant.
+// The card under ask offers once and session, never always; an always answer sent anyway
+// resolves to once and writes no durable grant.
 func TestPolicyAskOffersNoAlways(t *testing.T) {
 	t.Parallel()
 	grants := newFakeGrants()
 	g, _, ctx := policyGateway(map[string]Policy{policyKey("skill_manage", "delete"): PolicyAsk})
 	g.SetGrantStore(grants)
-	v, err := g.Decide(ctx, gatedSpec(), gatedArgs(), testKey())
-	if err != nil || v.ApprovalRequest == nil {
-		t.Fatalf("Decide = %+v, %v; want a withheld approve", v, err)
+	r, err := g.Review(ctx, gatedSpec(), gatedArgs(), testKey(), nil)
+	if err != nil || !r.Needed {
+		t.Fatalf("Review = %+v, %v; want a card", r, err)
 	}
-	var payload struct {
-		Question string        `json:"question"`
-		Options  []ScopeOption `json:"options"`
+	if len(r.Options) != 2 {
+		t.Fatalf("options = %+v, want once and session only", r.Options)
 	}
-	if err := json.Unmarshal([]byte(v.ApprovalRequest.Preview), &payload); err != nil {
-		t.Fatalf("approval payload: %v", err)
-	}
-	if len(payload.Options) != 2 {
-		t.Fatalf("options = %+v, want once and session only", payload.Options)
-	}
-	for _, o := range payload.Options {
+	for _, o := range r.Options {
 		if strings.Contains(o.Value, ":always:") {
-			t.Fatalf("an ask prompt offered %q", o.Value)
+			t.Fatalf("an ask card offered %q", o.Value)
 		}
 	}
 	always := scopeOptionValue(ScopeAlways, subjectFor(gatedSpec(), gatedArgs()))
-	scope, err := g.ApproveChallenge(ctx, ApprovalAccept{
-		ConversationID: testKey().ConversationID, Tool: gatedSpec().Name,
-		ArgsFingerprint: tools.CallFingerprint(gatedArgs()), Question: payload.Question,
-		Answer: always, IdentityID: testIdentity, OperatorID: "local",
-	})
-	if err != nil || scope != ScopeOnce {
-		t.Fatalf("an always answer under ask = %q, %v; want once", scope, err)
+	if scope := accept(t, g, ctx, gatedArgs(), always); scope != ScopeOnce {
+		t.Fatalf("an always answer under ask = %q; want once", scope)
 	}
 	if grants.granted != 0 {
 		t.Fatalf("durable grants written = %d, want 0", grants.granted)
 	}
 }
 
-// A failing policy read prompts: never a silent run of a tool that may be denied.
-func TestPolicyLookupErrorFallsToThePrompt(t *testing.T) {
+// A failing policy read stops the call for the operator: never a silent run of a tool that may
+// be denied, and nothing reserved before the answer.
+func TestPolicyLookupErrorFallsToTheCard(t *testing.T) {
 	t.Parallel()
 	g, store, ctx := approvedGateway()
 	g.SetPolicyStore(&fakePolicies{err: errors.New("connection reset")})
-	v, err := g.Decide(ctx, readOnlySpec(), json.RawMessage(`{"path":"x"}`), testKey())
-	if err != nil || v.Decision != Approve {
-		t.Fatalf("Decide under a failing policy read = %+v, %v; want approve", v, err)
+	args := json.RawMessage(`{"path":"x"}`)
+	if !needsCard(t, g, ctx, readOnlySpec(), args) {
+		t.Fatal("a failing policy read let the call through without a card")
+	}
+	if v, err := g.Decide(ctx, readOnlySpec(), args, testKey()); err != nil || v.Decision != Deny {
+		t.Fatalf("unparked Decide = %+v, %v; want deny", v, err)
 	}
 	if n := len(store.reserves()); n != 0 {
-		t.Fatalf("a prompted call reserved %d slots before the answer", n)
+		t.Fatalf("a call awaiting the operator reserved %d slots", n)
 	}
 }
 

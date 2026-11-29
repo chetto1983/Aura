@@ -26,7 +26,6 @@ import (
 	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/conversations"
 	"github.com/chetto1983/aura/internal/cron"
-	"github.com/chetto1983/aura/internal/gateway"
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/messagedrafts"
 	"github.com/chetto1983/aura/internal/onboarding"
@@ -405,77 +404,6 @@ func newChallengeResumeHook(approve func(session, digest, question string) error
 			return nil
 		}
 		return approve(pending.ConversationID, digest, pending.Question)
-	}
-}
-
-// newGatewayResumeHook is the production ResumeHook that records an operator's accept of a
-// relayed gateway_approval ask_user pause into the gateway's cross-turn approval ledger —
-// the byte-for-byte analog of newShellResumeHook (challenge + question gated), and the SOLE
-// production writer of GatewayApprovals (D-03c: the model relaying via ask_user does NOT
-// grant approval). It runs host-side after the authenticated approval-center resolve
-// (SubmitAnswers -> applyResumeHook). It records ONLY IF routeApprove issued a challenge for
-// this digest AND the operator-visible pending.Question matches the gateway-generated one
-// (g.ApproveChallenge) — so a model relaying a benign/false question records NOTHING and the
-// re-drive stays withheld (CR-01 informed-consent binding). It keys on the AUTHENTICATED
-// pending.ConversationID (server-stored at pause creation), never the model-relayed
-// resume_context id, so an accept surfaced from conv-A cannot authorize a re-emit in conv-B
-// (WR-02). A decline/cancel/wrong-type records NOTHING (fail-closed). OperatorID is "local"
-// — single_user_hardened has exactly one principal (the owner); multi-identity operator
-// attribution is deferred to Phase 36 (D-03b).
-func newGatewayResumeHook(g *gateway.Gateway) runner.ResumeHook {
-	if g == nil {
-		return nil
-	}
-	return func(ctx context.Context, pending askuser.Pending, resp runner.ResponseInput) error {
-		if pending.Kind != tools.KindApproval || len(pending.ResumeContext) == 0 ||
-			(resp.Action != askuser.ActionAccept && resp.Action != askuser.ActionExpired) {
-			return nil
-		}
-		var rc struct {
-			Type       string `json:"type"`
-			Tool       string `json:"tool"`
-			ArgsSHA256 string `json:"args_sha256"`
-		}
-		if err := json.Unmarshal(pending.ResumeContext, &rc); err != nil {
-			return fmt.Errorf("gateway resume context: %w", err)
-		}
-		if rc.Type != "gateway_approval" {
-			return nil
-		}
-		if rc.Tool == "" || rc.ArgsSHA256 == "" {
-			return fmt.Errorf("gateway resume context: missing tool or args_sha256")
-		}
-		if resp.Action == askuser.ActionExpired {
-			g.DiscardApprovalChallenge(pending.ConversationID, rc.Tool, rc.ArgsSHA256)
-			return nil
-		}
-		// Record ONLY IF the gateway issued a challenge for this (authenticated conversation,
-		// tool, digest) AND the operator-visible pending.Question equals the gateway-generated
-		// one (ApproveChallenge — the CR-01 informed-consent binding, mirroring
-		// newShellResumeHook). The authenticated pending.ConversationID is the key (WR-02),
-		// never the model-relayed resume_context id. A mismatched/benign question or a missing
-		// challenge → error, nothing recorded → the re-drive re-issues the approval (withheld).
-		//
-		// resp.Content is the label the operator pressed. It is passed through as DATA, never
-		// trusted as an instruction: the gateway resolves it against the label table of the
-		// challenge it issued, so a value that matches nothing grants the narrowest scope
-		// (amendment #127). identityctx carries the authenticated principal a durable
-		// "always" grant belongs to; without one the accept degrades to this conversation.
-		scope, err := g.ApproveChallenge(ctx, gateway.ApprovalAccept{
-			ConversationID:  pending.ConversationID,
-			Tool:            rc.Tool,
-			ArgsFingerprint: rc.ArgsSHA256,
-			Question:        pending.Question,
-			Answer:          resp.Content,
-			IdentityID:      identityctx.IdentityID(ctx),
-			OperatorID:      "local",
-		})
-		if err != nil {
-			return err
-		}
-		slog.Info("gateway approval recorded",
-			"conversation_id", pending.ConversationID, "tool", rc.Tool, "scope", string(scope))
-		return nil
 	}
 }
 

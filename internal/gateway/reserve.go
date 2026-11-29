@@ -1,9 +1,9 @@
 // reserve.go is the gateway-side orchestration of the ONE synchronous, fatal-on-failure
 // pre-execution reservation (GATE-03 + GATE-04). EVERY mutating-Allow outcome — the
-// not-GateRecommended auto-allow branch in decide.go AND routeApprove's post-resume
-// Verdict{Allow, OperatorID} — converges on this single reserve call before Decide
-// returns Allow, taking exactly ONE reservation `start` row before tool.Execute. The
-// operator_id (when the Allow came from the approved-resume branch) rides that ONE
+// ungated auto-allow branch in decide.go, an accepted parked call and a standing grant —
+// converges on this single reserve call before Decide returns Allow, taking exactly ONE
+// reservation `start` row before tool.Execute. The operator_id (when an accept or a grant
+// let the call through) rides that ONE
 // start's Meta as the executed marker — never a separate competing Insert (D-03 point 2).
 package gateway
 

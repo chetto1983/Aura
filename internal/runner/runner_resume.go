@@ -384,7 +384,13 @@ func toResumeAnswer(resp ResponseInput) askuser.ResumeAnswer {
 	return askuser.ResumeAnswer{Action: resp.Action, Content: content}
 }
 
+// resumeClaim is the claim every resolve path commits: an operator's, a batch's and the
+// expiry sweep's. A pause of a retired challenge type resolves expired with the legacy text
+// whatever the answer (D15).
 func (r *Runner) resumeClaim(token string, pending askuser.Pending, resp ResponseInput) ResumeClaim {
+	if retiredChallengeType(pending) {
+		resp = ResponseInput{Action: askuser.ActionExpired, Content: legacyText}
+	}
 	turn := r.answerTurn(pending, resp)
 	answer := toResumeAnswer(resp)
 	answer.Content = turn.Content

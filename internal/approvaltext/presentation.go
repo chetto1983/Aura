@@ -99,8 +99,6 @@ func FromContext(question string, raw json.RawMessage) (Presentation, bool) {
 
 func derive(question string, fields map[string]json.RawMessage) (Presentation, bool) {
 	switch RootString(fields, "type") {
-	case "gateway_approval":
-		return deriveGateway(question, fields)
 	case "shell_exec_approval":
 		return deriveShell(question, fields)
 	case "scheduled_task_approval":
@@ -112,25 +110,6 @@ func derive(question string, fields map[string]json.RawMessage) (Presentation, b
 	default:
 		return Presentation{}, false
 	}
-}
-
-func deriveGateway(question string, fields map[string]json.RawMessage) (Presentation, bool) {
-	tool, risk := RootString(fields, "tool"), RootString(fields, "tier")
-	if tool == "" || risk == "" {
-		return Presentation{}, false
-	}
-	prefix := fmt.Sprintf("Approve %s (risk=%s)?\nThis mutating action is WITHHELD until you accept.\nargs: ", tool, risk)
-	args, ok := strings.CutPrefix(question, prefix)
-	if !ok {
-		return Presentation{}, false
-	}
-	p := Presentation{Key: GatewayKey, Params: map[string]string{"tool": tool, "risk": risk, "args": args}}
-	// The runner stamps target from the gateway's challenge when the tool described the call;
-	// the question the model relays never carries it.
-	if target := RootString(fields, "target"); target != "" {
-		p.Params["target"] = target
-	}
-	return p, Valid(p)
 }
 
 func deriveShell(question string, fields map[string]json.RawMessage) (Presentation, bool) {

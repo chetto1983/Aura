@@ -520,13 +520,8 @@ func assembleChatEnv(
 		// Amendment #91 (fix-plan 1.12): bounded display-only CoT persistence cap.
 		ReasoningPersistMaxRunes: cfg.ReasoningPersistMaxRunes,
 		AlwaysBlock:              alwaysBlockProvider(cfg, newSharedSkillReader(cfg, pool)),
-		// The gateway resume hook records an operator's accept of a relayed gateway_approval
-		// pause into the SAME gateway instance (gw) the runner's PEP reads (D-03 point 2).
-		ResumeHook: chainResumeHooks(newShellResumeHook(toolHandles.ShellApprovals), newPluginResumeHook(toolHandles.Pack), newTaskCancelResumeHook(toolHandles.Task), newGatewayResumeHook(gw)),
-		// The same gateway stamps a saved gateway pause with its challenge's target and
-		// withheld call id (spec 2026-10-12): the model relays neither.
-		ApprovalChallenges: gw.ApprovalChallengeDetails,
-		HookManager:        hookManager,
+		ResumeHook:               chainResumeHooks(newShellResumeHook(toolHandles.ShellApprovals), newPluginResumeHook(toolHandles.Pack), newTaskCancelResumeHook(toolHandles.Task)),
+		HookManager:              hookManager,
 		// The verify-on-stop evidence ledger (migration 0094). Built ONCE here because it
 		// holds the pool; the runner derives the per-turn read and write halves from it.
 		VerificationStore: agent.NewEvidenceStore(pool),
