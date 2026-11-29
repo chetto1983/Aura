@@ -12,6 +12,7 @@ import (
 	"github.com/chetto1983/aura/internal/askuser"
 	"github.com/chetto1983/aura/internal/conversations"
 	"github.com/chetto1983/aura/internal/llm"
+	"github.com/chetto1983/aura/internal/toolapprovals"
 	"github.com/chetto1983/aura/internal/toolinvocations"
 )
 
@@ -90,6 +91,7 @@ type replayedMessage struct {
 	ToolCallID string `json:"toolCallId"`
 	IsError    bool   `json:"isError"`
 	Refused    bool   `json:"refused"`
+	Held       bool   `json:"held"`
 }
 
 func replayed(t *testing.T, snap displaySnapshotEvent) []replayedMessage {
@@ -246,7 +248,7 @@ func TestSnapshotReadsTheLedgerForAnUppercaseThreadID(t *testing.T) {
 // before.
 func TestSnapshotReplaysTheOperatorsRejectionAsRefused(t *testing.T) {
 	const convID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
-	approvals := &fakeApprovalStore{declined: []askuser.DeclinedCall{{PauseToken: "p", ToolCallID: "withheld", AssistantSeq: 2}}}
+	approvals := &fakeApprovalStore{declined: []askuser.ClosedCall{{PauseToken: "p", ToolCallID: "withheld", AssistantSeq: 2, Status: toolapprovals.StatusDeclined}}}
 	server := NewServer(nil, &fakeConvStore{
 		known:   map[string]bool{convID: true},
 		history: map[string][]llm.Message{convID: outcomeTurn("withheld", "other")},
@@ -264,6 +266,48 @@ func TestSnapshotReplaysTheOperatorsRejectionAsRefused(t *testing.T) {
 	approvals.err = errors.New("db down")
 	if messages := servedSnapshot(t, server, convID); messages[2].IsError || messages[2].Refused {
 		t.Fatalf("a failed pause read still marked the call: %+v", messages[2])
+	}
+}
+
+// A reload reads every parked call that ended without completing with its real state, never as a
+// completed one (final review B, I1): a decline is refused; expired, not_run and cancelled never
+// ran; unknown is a failure; a not_run a hook vetoed keeps its ledger refusal.
+func TestSnapshotReplaysAClosedParkedCallWithItsState(t *testing.T) {
+	const convID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+	for _, tc := range []struct {
+		status                 toolapprovals.Status
+		end                    string
+		meta                   map[string]any
+		failed, refused, never bool
+	}{
+		{status: toolapprovals.StatusDeclined, failed: true, refused: true},
+		{status: toolapprovals.StatusExpired, never: true},
+		{status: toolapprovals.StatusNotRun, never: true},
+		{status: toolapprovals.StatusCancelled, never: true},
+		{status: toolapprovals.StatusUnknown, failed: true},
+		{status: toolapprovals.StatusNotRun, end: "error", meta: map[string]any{"gateway_verdict": "deny"}, failed: true, refused: true},
+	} {
+		t.Run(string(tc.status)+tc.end, func(t *testing.T) {
+			approvals := &fakeApprovalStore{declined: []askuser.ClosedCall{{PauseToken: "p", ToolCallID: "parked", AssistantSeq: 2, Status: tc.status}}}
+			server := NewServer(nil, &fakeConvStore{
+				known:   map[string]bool{convID: true},
+				history: map[string][]llm.Message{convID: outcomeTurn("parked", "other")},
+			}, ServerConfig{})
+			rows := ledgerRows{endRow(convID, "r1", "other", "ok", nil)}
+			if tc.end != "" {
+				rows = append(rows, endRow(convID, "r1", "parked", tc.end, tc.meta))
+			}
+			server.SetToolInvocationReader(rows)
+			server.SetApprovalStore(approvals)
+			messages := servedSnapshot(t, server, convID)
+			parked, other := messages[2], messages[3]
+			if parked.IsError != tc.failed || parked.Refused != tc.refused || parked.Held != tc.never {
+				t.Fatalf("the %s call replays %+v; want failed %v, refused %v, never ran %v", tc.status, parked, tc.failed, tc.refused, tc.never)
+			}
+			if other.IsError || other.Refused || other.Held {
+				t.Fatalf("the sibling was marked: %+v", other)
+			}
+		})
 	}
 }
 

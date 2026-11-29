@@ -50,6 +50,9 @@ func TestUnparkableGatedCallIsRefused(t *testing.T) {
 			if got := f.log.entries(); len(got) != 0 {
 				t.Fatalf("the unparkable call ran: %v", got)
 			}
+			if end := endOf(t, evs, tc.id); !end.Refused || end.Status != "error" {
+				t.Fatalf("the refused call ends %+v, want a refusal with status error", end)
+			}
 		})
 	}
 }

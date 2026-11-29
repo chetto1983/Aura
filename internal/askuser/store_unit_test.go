@@ -216,14 +216,14 @@ func TestStore_ParseFailWrapMessages(t *testing.T) {
 		{"autoresolve-parse", func() error {
 			return s.AutoResolveForConversation(ctx, bad)
 		}, "auto-resolve: invalid conversation_id"},
-		{"declined-conversation-parse", func() error {
-			_, err := s.ListDeclinedToolApprovalCallsForIdentity(ctx, bad, goodTok)
+		{"closed-conversation-parse", func() error {
+			_, err := s.ListClosedToolApprovalCallsForIdentity(ctx, bad, goodTok)
 			return err
-		}, "list declined tool approvals: invalid conversation_id"},
-		{"declined-identity-parse", func() error {
-			_, err := s.ListDeclinedToolApprovalCallsForIdentity(ctx, goodTok, bad)
+		}, "list closed tool approvals: invalid conversation_id"},
+		{"closed-identity-parse", func() error {
+			_, err := s.ListClosedToolApprovalCallsForIdentity(ctx, goodTok, bad)
 			return err
-		}, "list declined tool approvals: invalid identity_id"},
+		}, "list closed tool approvals: invalid identity_id"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -80,7 +80,7 @@ func TestRepeatedCallIDInAnOlderTurnIsNotMarked(t *testing.T) {
 		}
 	})
 	t.Run("declined", func(t *testing.T) {
-		approvals := &fakeApprovalStore{declined: []askuser.DeclinedCall{{PauseToken: "p", ToolCallID: "G", AssistantSeq: 9}}}
+		approvals := &fakeApprovalStore{declined: []askuser.ClosedCall{{PauseToken: "p", ToolCallID: "G", AssistantSeq: 9, Status: toolapprovals.StatusDeclined}}}
 		messages := servedParkedThread(t, "The operator declined skill_manage.", approvals)
 		if answer := messageByID(t, messages, "msg-11"); !answer.IsError || !answer.Refused {
 			t.Fatalf("the declined call's answer = %+v, want refused", answer)

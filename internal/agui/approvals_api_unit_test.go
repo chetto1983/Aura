@@ -38,9 +38,9 @@ type fakeApprovalStore struct {
 	getErr   error
 	// got is the pause the resolve's ownership gate reads.
 	got askuser.Pending
-	// declined are the parked calls the operator declined; declinedFor records the
+	// declined are the parked calls that ended without completing; declinedFor records the
 	// conversation the snapshot asked about. open are the accepted and running ones.
-	declined    []askuser.DeclinedCall
+	declined    []askuser.ClosedCall
 	declinedFor string
 	open        []toolapprovals.CallKey
 }
@@ -61,7 +61,7 @@ func (f *fakeApprovalStore) GetByTokenForIdentity(_ context.Context, _, _ string
 	return f.got, f.getErr
 }
 
-func (f *fakeApprovalStore) ListDeclinedToolApprovalCallsForIdentity(_ context.Context, conversationID, _ string) ([]askuser.DeclinedCall, error) {
+func (f *fakeApprovalStore) ListClosedToolApprovalCallsForIdentity(_ context.Context, conversationID, _ string) ([]askuser.ClosedCall, error) {
 	f.declinedFor = conversationID
 	return f.declined, f.err
 }

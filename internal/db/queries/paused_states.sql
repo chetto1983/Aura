@@ -127,18 +127,18 @@ WHERE resumed_at IS NULL
 ORDER BY priority DESC, created_at ASC, token ASC
 LIMIT $2;
 
--- name: ListDeclinedToolApprovalCallsForIdentity :many
--- The calls the operator refused in one conversation (spec 2026-10-12, "The operator's
--- rejection is a refusal too"): each declined parked call, keyed by its pause token and read
--- through the record as (assistant_seq, tool_call_id), because call ids repeat across rounds
--- (D20). It reads the record alone: a record outlives its pause row, which
--- CleanupResumedOlderThan deletes, and a cleanup must not unpaint a refusal. Owner-scoped like
--- ListAllPendingPausedStatesForIdentity: identity_id predicate, run in db.WithIdentityTx.
-SELECT pause_token, tool_call_id, assistant_seq
+-- name: ListClosedToolApprovalCallsForIdentity :many
+-- The parked calls of one conversation that ended without completing: declined (the operator's
+-- rejection is a refusal, spec 2026-10-12), expired, not_run, cancelled or unknown. Each is keyed
+-- by its pause token and read through the record as (assistant_seq, tool_call_id), because call
+-- ids repeat across rounds (D20). It reads the record alone: a record outlives its pause row,
+-- which CleanupResumedOlderThan deletes, and a cleanup must not unpaint a refusal. Owner-scoped
+-- like ListAllPendingPausedStatesForIdentity: identity_id predicate, run in db.WithIdentityTx.
+SELECT pause_token, tool_call_id, assistant_seq, status
 FROM aura.tool_approvals
 WHERE conversation_id = $1
   AND identity_id = $2
-  AND status = 'declined'
+  AND status IN ('declined', 'expired', 'not_run', 'cancelled', 'unknown')
 ORDER BY assistant_seq, call_index;
 
 -- name: HasAcceptedTaskApprovalForIdentity :one

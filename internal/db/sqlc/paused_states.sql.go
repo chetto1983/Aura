@@ -297,42 +297,48 @@ func (q *Queries) ListAllPendingPausedStatesForIdentity(ctx context.Context, arg
 	return items, nil
 }
 
-const listDeclinedToolApprovalCallsForIdentity = `-- name: ListDeclinedToolApprovalCallsForIdentity :many
-SELECT pause_token, tool_call_id, assistant_seq
+const listClosedToolApprovalCallsForIdentity = `-- name: ListClosedToolApprovalCallsForIdentity :many
+SELECT pause_token, tool_call_id, assistant_seq, status
 FROM aura.tool_approvals
 WHERE conversation_id = $1
   AND identity_id = $2
-  AND status = 'declined'
+  AND status IN ('declined', 'expired', 'not_run', 'cancelled', 'unknown')
 ORDER BY assistant_seq, call_index
 `
 
-type ListDeclinedToolApprovalCallsForIdentityParams struct {
+type ListClosedToolApprovalCallsForIdentityParams struct {
 	ConversationID pgtype.UUID `json:"conversation_id"`
 	IdentityID     pgtype.UUID `json:"identity_id"`
 }
 
-type ListDeclinedToolApprovalCallsForIdentityRow struct {
+type ListClosedToolApprovalCallsForIdentityRow struct {
 	PauseToken   pgtype.UUID `json:"pause_token"`
 	ToolCallID   string      `json:"tool_call_id"`
 	AssistantSeq int32       `json:"assistant_seq"`
+	Status       string      `json:"status"`
 }
 
-// The calls the operator refused in one conversation (spec 2026-10-12, "The operator's
-// rejection is a refusal too"): each declined parked call, keyed by its pause token and read
-// through the record as (assistant_seq, tool_call_id), because call ids repeat across rounds
-// (D20). It reads the record alone: a record outlives its pause row, which
-// CleanupResumedOlderThan deletes, and a cleanup must not unpaint a refusal. Owner-scoped like
-// ListAllPendingPausedStatesForIdentity: identity_id predicate, run in db.WithIdentityTx.
-func (q *Queries) ListDeclinedToolApprovalCallsForIdentity(ctx context.Context, arg ListDeclinedToolApprovalCallsForIdentityParams) ([]ListDeclinedToolApprovalCallsForIdentityRow, error) {
-	rows, err := q.db.Query(ctx, listDeclinedToolApprovalCallsForIdentity, arg.ConversationID, arg.IdentityID)
+// The parked calls of one conversation that ended without completing: declined (the operator's
+// rejection is a refusal, spec 2026-10-12), expired, not_run, cancelled or unknown. Each is keyed
+// by its pause token and read through the record as (assistant_seq, tool_call_id), because call
+// ids repeat across rounds (D20). It reads the record alone: a record outlives its pause row,
+// which CleanupResumedOlderThan deletes, and a cleanup must not unpaint a refusal. Owner-scoped
+// like ListAllPendingPausedStatesForIdentity: identity_id predicate, run in db.WithIdentityTx.
+func (q *Queries) ListClosedToolApprovalCallsForIdentity(ctx context.Context, arg ListClosedToolApprovalCallsForIdentityParams) ([]ListClosedToolApprovalCallsForIdentityRow, error) {
+	rows, err := q.db.Query(ctx, listClosedToolApprovalCallsForIdentity, arg.ConversationID, arg.IdentityID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ListDeclinedToolApprovalCallsForIdentityRow{}
+	items := []ListClosedToolApprovalCallsForIdentityRow{}
 	for rows.Next() {
-		var i ListDeclinedToolApprovalCallsForIdentityRow
-		if err := rows.Scan(&i.PauseToken, &i.ToolCallID, &i.AssistantSeq); err != nil {
+		var i ListClosedToolApprovalCallsForIdentityRow
+		if err := rows.Scan(
+			&i.PauseToken,
+			&i.ToolCallID,
+			&i.AssistantSeq,
+			&i.Status,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

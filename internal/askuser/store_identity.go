@@ -8,6 +8,7 @@ import (
 
 	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/db/sqlc"
+	"github.com/chetto1983/aura/internal/toolapprovals"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -89,37 +90,40 @@ func (s *Store) GetByTokenForIdentity(ctx context.Context, token, identityID str
 	return pending, nil
 }
 
-// DeclinedCall is a parked call the operator declined: the record its pause token names, read as
-// the call of one assistant turn, since call ids repeat across rounds (D20).
-type DeclinedCall struct {
+// ClosedCall is a parked call that ended without completing: the record its pause token names,
+// read as the call of one assistant turn, since call ids repeat across rounds (D20), with the
+// state it ended in.
+type ClosedCall struct {
 	PauseToken, ToolCallID string
 	AssistantSeq           int
+	Status                 toolapprovals.Status
 }
 
-// ListDeclinedToolApprovalCallsForIdentity returns the calls the operator refused in one of
-// identityID's conversations (spec 2026-10-12, "The operator's rejection is a refusal too"), in
-// the model's order. Owner-scoped like ListPendingAllForIdentity.
-func (s *Store) ListDeclinedToolApprovalCallsForIdentity(ctx context.Context, conversationID, identityID string) ([]DeclinedCall, error) {
+// ListClosedToolApprovalCallsForIdentity returns the parked calls of one of identityID's
+// conversations that ended declined, expired, not_run, cancelled or unknown, in the model's
+// order. Owner-scoped like ListPendingAllForIdentity.
+func (s *Store) ListClosedToolApprovalCallsForIdentity(ctx context.Context, conversationID, identityID string) ([]ClosedCall, error) {
 	conv, err := db.ParseUUID("conversation_id", conversationID)
 	if err != nil {
-		return nil, fmt.Errorf("list declined tool approvals: %w", err)
+		return nil, fmt.Errorf("list closed tool approvals: %w", err)
 	}
 	owner, err := db.ParseUUID("identity_id", identityID)
 	if err != nil {
-		return nil, fmt.Errorf("list declined tool approvals: %w", err)
+		return nil, fmt.Errorf("list closed tool approvals: %w", err)
 	}
-	var calls []DeclinedCall
+	var calls []ClosedCall
 	txErr := db.WithIdentityTx(ctx, s.pool, identityID, func(q *sqlc.Queries) error {
-		rows, lErr := q.ListDeclinedToolApprovalCallsForIdentity(ctx, sqlc.ListDeclinedToolApprovalCallsForIdentityParams{
+		rows, lErr := q.ListClosedToolApprovalCallsForIdentity(ctx, sqlc.ListClosedToolApprovalCallsForIdentityParams{
 			ConversationID: conv,
 			IdentityID:     owner,
 		})
 		if lErr != nil {
-			return fmt.Errorf("list declined tool approvals for %s: %w", conversationID, lErr)
+			return fmt.Errorf("list closed tool approvals for %s: %w", conversationID, lErr)
 		}
 		for _, r := range rows {
-			calls = append(calls, DeclinedCall{
+			calls = append(calls, ClosedCall{
 				PauseToken: uuid.UUID(r.PauseToken.Bytes).String(), ToolCallID: r.ToolCallID, AssistantSeq: int(r.AssistantSeq),
+				Status: toolapprovals.Status(r.Status),
 			})
 		}
 		return nil

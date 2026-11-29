@@ -122,9 +122,9 @@ type ApprovalStore interface {
 	// 0089: no read can see another identity's pause, so the probe could only ever miss.
 	ListPendingAllForIdentity(ctx context.Context, identityID string, limit int) ([]askuser.Pending, error)
 	GetByTokenForIdentity(ctx context.Context, token, identityID string) (askuser.Pending, error)
-	// ListDeclinedToolApprovalCallsForIdentity names the calls the operator refused in one
-	// conversation, which the thread snapshot replays as refused (spec 2026-10-12).
-	ListDeclinedToolApprovalCallsForIdentity(ctx context.Context, conversationID, identityID string) ([]askuser.DeclinedCall, error)
+	// ListClosedToolApprovalCallsForIdentity names the parked calls of one conversation that ended
+	// without completing, which the thread snapshot replays with that end (spec 2026-10-12).
+	ListClosedToolApprovalCallsForIdentity(ctx context.Context, conversationID, identityID string) ([]askuser.ClosedCall, error)
 }
 
 // Server is the minimal AG-UI HTTP gateway (Slice 8b): POST /agent/run streams a
