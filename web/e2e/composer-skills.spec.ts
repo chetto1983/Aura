@@ -142,7 +142,6 @@ async function installComposerRoutes(page: Page) {
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
-        covers_through_seq: 2,
         source_turns: 2,
         made_at_seq: 2,
         summary: 'The operator asked about skills; Aura listed them.',

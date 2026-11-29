@@ -17,7 +17,7 @@ export async function stubNoCompaction(page: Page): Promise<void> {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ covers_through_seq: 0, source_turns: 0, made_at_seq: 0, summary: '' }),
+      body: JSON.stringify({ source_turns: 0, made_at_seq: 0, summary: '' }),
     }),
   );
 }

@@ -21,15 +21,20 @@ export interface CompactionMarkerProps {
   /** Scroll the marker into view: it answers the command the operator just typed. A marker
    * read back on a reload is where the operator left it, not a place to jump to. */
   readonly reveal?: boolean;
+  /** Called once the marker has scrolled into view, so it does so once per command rather than
+   * on every remount — a switch away and back draws the same marker again. */
+  readonly onRevealed?: () => void;
 }
 
-export function CompactionMarker({ state, reveal = false }: CompactionMarkerProps) {
+export function CompactionMarker({ state, reveal = false, onRevealed }: CompactionMarkerProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const section = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (reveal) section.current?.scrollIntoView({ block: 'nearest' });
-  }, [reveal]);
+    if (!reveal) return;
+    section.current?.scrollIntoView({ block: 'nearest' });
+    onRevealed?.();
+  }, [reveal, onRevealed]);
   const before = state.tokens_before ?? 0;
   const after = state.tokens_after ?? 0;
   // Only the POST knows them, and the context gauge cannot show them before the next turn: it
@@ -54,10 +59,16 @@ export function CompactionMarker({ state, reveal = false }: CompactionMarkerProp
           }}
           aria-expanded={open}
           disabled={state.summary.length === 0}
-          className="group flex items-center gap-2 rounded-full border border-border bg-surface-2 px-3 py-1 text-[0.75rem] text-text-muted transition-colors hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-default disabled:hover:text-text-muted"
+          className="group flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 rounded-full border border-border bg-surface-2 px-3 py-1 text-[0.75rem] text-text-muted transition-colors hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-default disabled:hover:text-text-muted"
         >
-          <Scissors data-icon aria-hidden="true" className="size-3.5 text-accent-text" />
-          <span className="font-medium text-text">{t('chat.compaction.marker')}</span>
+          {/* A row that does not fit wraps between the parts, never inside the label: measured
+              on the lab VM 2026-11-29 at 1568 px, "Contesto compattato" broke onto two lines
+              once the token line joined it. The token line keeps to one line too, except on a
+              phone, where one line of it is wider than the pill can be. */}
+          <span className="flex items-center gap-2 whitespace-nowrap">
+            <Scissors data-icon aria-hidden="true" className="size-3.5 text-accent-text" />
+            <span className="font-medium text-text">{t('chat.compaction.marker')}</span>
+          </span>
           {state.source_turns > 0 ? (
             <span className="hidden sm:inline">
               ·{' '}
@@ -67,7 +78,7 @@ export function CompactionMarker({ state, reveal = false }: CompactionMarkerProp
             </span>
           ) : null}
           {showNextTurn ? (
-            <span className="font-mono [font-variant-numeric:tabular-nums]">
+            <span className="text-center [font-variant-numeric:tabular-nums] sm:whitespace-nowrap">
               ·{' '}
               {t('chat.compaction.nextTurn', {
                 before: formatTokens(before),
