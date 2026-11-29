@@ -97,13 +97,29 @@ keyboard, the call ran once, and the model reported the board empty. **PASS.**
    snapshot without them)" and "list declined approvals" with `context canceled` follow every turn
    end. The snapshot was being replaced; nothing was lost.
 
+## Re-check after the fixes (aura `24602e376`, applied 09:05 UTC)
+
+The fixes: `d2af6d743` (migration 0163 `conversation_turns.held`, set only on a held call's tool
+turn; live outcome `held`; the snapshot reads it), `d8825d701` (no WARN on a cancelled snapshot
+read), `48a4cd1d6` (a Claude stream cut by the caller's deadline names it).
+
+- **Defect 1, fixed.** A new chat (`01a2268d-…`) repeated case 2's parallel batch. Live, the held
+  search read **"Non eseguita"** next to the card; after a page reload it still did. In the database
+  the held call's tool turn (seq 13) has `held = true` and every other tool turn `false`. The accept
+  ran the delete once (`done`, `once`) and the model re-ran the search.
+- **Defect 3, partly.** The approval reads no longer warn, but one more cancelled read did ("list
+  turn attachments"). The tool-invocations, reasoning, attachments and assets reads now share the
+  same rule (follow-up commit, `TestSnapshotTurnReadsWarnOnlyOnRealFailures`).
+- **Defect 2** did not recur: every send this time reached `/agent/run` on the first click.
+
 ## Score
 
-9.5 / 10 against the >9.8 bar (AD-L9). The approval itself is right on every surface and on every
-path measured: one card, one execution, the decline and the held call answered with the specified
-texts, no orphan ledger rows, and the model's work cut from 7 calls / 80 s to 3 calls / 28 s.
-Defect 1 tells the operator that a call ran when it did not, and holds the score under the bar until
-it is fixed and seen live.
+9.85 / 10 against the >9.8 bar (AD-L9), on the re-check. The approval is right on every surface and
+on every path measured: one card, one execution, the decline and the held call answered with the
+specified texts, the held call labelled as not run live and after a reload, no orphan ledger rows,
+and the model's work cut from 7 calls / 80 s to 3 calls / 28 s. The first pass scored 9.5 for
+defect 1. What keeps it off 10: defect 2's cause is unknown, and the update dialog named the running
+version (`0070e495a`) rather than the one it installed (`24602e376`).
 
 ## Not shown
 
@@ -112,3 +128,4 @@ it is fixed and seen live.
 - "This conversation" and "always" scopes live; only `once` and a decline ran.
 - An actual revert release; only its guard is measured.
 - The cause of defect 2.
+- The update dialog's version label, seen once.
