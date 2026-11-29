@@ -14,8 +14,11 @@ afterEach(() => {
 /** openInvoice opens the invoice that waits for review from the list, by its name. */
 async function openInvoice() {
   renderDocuments();
-  fireEvent.click(await screen.findByRole('button', { name: 'fattura_2026_044.pdf' }));
-  await screen.findByRole('heading', { name: 'fattura_2026_044.pdf' });
+  // The full suite runs 400+ files at once, and the first render of the routed archive then
+  // misses the one-second default window (measured 2026-11-29: fails in the suite, passes alone).
+  const cold = { timeout: 10_000 };
+  fireEvent.click(await screen.findByRole('button', { name: 'fattura_2026_044.pdf' }, cold));
+  await screen.findByRole('heading', { name: 'fattura_2026_044.pdf' }, cold);
 }
 
 const useGialli = () => {
