@@ -38,7 +38,8 @@ func TestSkillsUsageDropsApprove(t *testing.T) {
 func TestResumeChainIgnoresSkillApproval(t *testing.T) {
 	t.Parallel()
 	chain := chainResumeHooks(
-		newShellResumeHook(tools.NewShellApprovals()),
+		newPluginResumeHook(&tools.PackTool{Approvals: &tools.PluginApprovals{}}),
+		newTaskCancelResumeHook(&tools.TaskTool{CancelApprovals: &tools.TaskCancelApprovals{}}),
 	)
 	err := chain(context.Background(), askuser.Pending{
 		ConversationID: "conv-legacy",

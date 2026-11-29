@@ -108,6 +108,10 @@ func TestBriefPerKey(t *testing.T) {
 		"shell": {Presentation{Key: ShellKey, Params: map[string]string{
 			"cwd": "/workspace/proj", "command": "rm -rf build\necho done", "digest": "abc",
 		}}, "`rm -rf build` in /workspace/proj"},
+		// Before the conversation's first shell call no directory is tracked: the card names none.
+		"shell with no cwd": {Presentation{Key: ShellKey, Params: map[string]string{
+			"cwd": "", "command": "rm -rf build", "digest": "abc",
+		}}, "`rm -rf build`"},
 		"plugin install": {Presentation{Key: PluginInstallKey, Params: cardParams(PluginInstallKey, "plugin", "acme-tools")}, "plugin acme-tools"},
 		"plugin remove":  {Presentation{Key: PluginRemoveKey, Params: cardParams(PluginRemoveKey, "plugin", "acme-tools")}, "plugin acme-tools"},
 		"task cancel":    {Presentation{Key: TaskCancelKey, Params: cardParams(TaskCancelKey, "task", "019f9349")}, "cancel of task 019f9349"},

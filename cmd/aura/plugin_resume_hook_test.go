@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"strings"
+	"encoding/json"
 	"testing"
 
 	"github.com/chetto1983/aura/internal/agent/tools"
@@ -49,26 +49,35 @@ func pluginPending(t *testing.T, question, contextType, digestField string) asku
 	}
 }
 
-// The two stores are separate instances, so the shell hook cannot approve a plugin
-// challenge: relayed as a shell context the digest is unknown to it, and relayed as its own
-// type the shell hook does not read it.
-func TestShellHookCannotApproveAPluginChallenge(t *testing.T) {
-	shell := tools.NewShellApprovals()
-	plugin := &tools.PluginApprovals{}
-	ch := plugin.CreateChallenge("conv-plugin", pluginHookDigest, "Approve plugin install?", struct{}{})
-	hook := newShellResumeHook(shell)
-	accept := runner.ResponseInput{Action: askuser.ActionAccept}
+func TestChainResumeHooksRunsAllHooks(t *testing.T) {
+	var calls []string
+	hook := chainResumeHooks(
+		func(context.Context, askuser.Pending, runner.ResponseInput) error {
+			calls = append(calls, "plugin")
+			return nil
+		},
+		nil,
+		func(context.Context, askuser.Pending, runner.ResponseInput) error {
+			calls = append(calls, "task cancel")
+			return nil
+		},
+	)
 
-	err := hook(t.Context(), pluginPending(t, ch.Question, "shell_exec_approval", "command_sha256"), accept)
-	if err == nil || !strings.Contains(err.Error(), "not found") {
-		t.Fatalf("shell hook on a plugin digest: err = %v, want not found", err)
+	if err := hook(context.Background(), askuser.Pending{}, runner.ResponseInput{}); err != nil {
+		t.Fatalf("hook: %v", err)
 	}
-	if err := hook(t.Context(), pluginPending(t, ch.Question, "plugin_pack_approval", "approval_sha256"), accept); err != nil {
-		t.Fatalf("shell hook on a plugin context: %v", err)
+	if len(calls) != 2 || calls[0] != "plugin" || calls[1] != "task cancel" {
+		t.Fatalf("hooks called in order = %#v, want plugin then task cancel", calls)
 	}
-	if plugin.Consume("conv-plugin", pluginHookDigest) || shell.Consume("conv-plugin", pluginHookDigest) {
-		t.Fatal("the shell hook approved a plugin challenge")
+}
+
+func rawJSON(t *testing.T, v any) json.RawMessage {
+	t.Helper()
+	raw, err := json.Marshal(v)
+	if err != nil {
+		t.Fatalf("marshal json: %v", err)
 	}
+	return raw
 }
 
 // Only an identity that may administer plugins counts as an accept, and a refused accept

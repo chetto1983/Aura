@@ -2,27 +2,33 @@ package tools
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
-	"strings"
 	"testing"
 )
 
 // B-10: the destructive-shell gate is an ADVISORY guardrail that must be ON by
 // default. With AURA_SHELL_DESTRUCTIVE_PATTERNS UNSET, a clearly-destructive
-// command (rm -rf /) must still trip the approval gate — the operator did not
-// have to opt in. (It is advisory, not a security boundary: a determined model
-// can phrase around it; the real boundary is the host/sandbox policy.)
+// command (rm -rf /) must still need the operator — the operator did not have to
+// opt in. Unaccepted, it is refused and never reaches the box. (It is advisory, not
+// a security boundary: a determined model can phrase around it; the real boundary
+// is the host/sandbox policy.)
 func TestDestructiveShellDefaultOnFlagsRmRf(t *testing.T) {
 	os.Unsetenv("AURA_SHELL_DESTRUCTIVE_PATTERNS")
-	tool := &ShellExec{Approvals: NewShellApprovals(), Router: newStrictBoxRouter(&fakeBoxBackend{})}
+	be := &fakeBoxBackend{}
+	tool := &ShellExec{Router: newStrictBoxRouter(be)}
 	ctx := ctxWith(t, "sess-default-gate", "call-default-gate")
+	raw := json.RawMessage(`{"command":"rm -rf /"}`)
 
-	res, err := tool.Execute(ctx, json.RawMessage(`{"command":"rm -rf /"}`))
-	if err != nil {
-		t.Fatalf("Execute should return a structured result, got error: %v", err)
+	if review, err := tool.ReviewCall(ctx, raw); err != nil || !review.Needed {
+		t.Fatalf("review = %+v, %v; the default gate must flag a clearly-destructive command without opt-in", review, err)
 	}
-	if !strings.Contains(res.Preview, "shell_approval_required") {
-		t.Fatalf("default gate must flag a clearly-destructive command without opt-in: %q", res.Preview)
+	_, err := tool.Execute(ctx, raw)
+	if _, refused := errors.AsType[*OperatorRequiredError](err); !refused {
+		t.Fatalf("unaccepted Execute = %v, want the operator-required refusal", err)
+	}
+	if len(be.execCalls) != 0 {
+		t.Fatalf("the refused command reached the box: %+v", be.execCalls)
 	}
 }
 

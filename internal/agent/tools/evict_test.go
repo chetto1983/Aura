@@ -58,32 +58,6 @@ func TestSessionEvictor_ShellExecCwd(t *testing.T) {
 	}
 }
 
-// TestSessionEvictor_ShellApprovals seeds two sessions' approval ledger entries
-// (approved + pending), evicts one, and asserts only that session's entries are
-// reclaimed while the other session's approval still consumes.
-func TestSessionEvictor_ShellApprovals(t *testing.T) {
-	a := NewShellApprovals()
-	const digest = "deadbeef"
-	a.Approve("sess-A", digest)
-	a.Approve("sess-B", digest)
-	a.CreateChallenge("sess-A", "rm -rf x", "/work")
-
-	var evictor SessionEvictor = a
-	evictor.Evict("sess-A")
-
-	if a.Consume("sess-A", digest) {
-		t.Fatal("sess-A approval should be evicted (Consume must return false)")
-	}
-	if _, ok := a.PendingChallenge("sess-A", ShellApprovalDigest("rm -rf x", "/work")); ok {
-		t.Fatal("sess-A pending challenge should be evicted")
-	}
-	if !a.Consume("sess-B", digest) {
-		t.Fatal("sess-B approval must remain consumable after evicting sess-A")
-	}
-
-	evictor.Evict("unknown") // no-op, must not panic
-}
-
 // TestSessionEvictor_PackTool: plugin_pack is the registered tool, so it is what the runner
 // evicts; its approvals go with the conversation, and a tool with no store is a no-op.
 func TestSessionEvictor_PackTool(t *testing.T) {

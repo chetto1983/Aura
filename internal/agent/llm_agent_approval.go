@@ -10,10 +10,15 @@ import (
 	"github.com/chetto1983/aura/internal/gateway"
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/llm"
+	"github.com/chetto1983/aura/internal/scoring"
 )
 
-// approvalSourceGateway is toolapprovals.SourceGateway, the value the Runner stores as is.
-const approvalSourceGateway = "gateway"
+// approvalSourceGateway and approvalSourceTool are toolapprovals.SourceGateway and SourceTool,
+// the values the Runner stores as they are.
+const (
+	approvalSourceGateway = "gateway"
+	approvalSourceTool    = "tool"
+)
 
 // withheldCalls is pass 2 of pause detection: the calls the host parks before they run, in
 // the model's order. One call has one card (spec decision 2), so the sources are asked in a
@@ -68,19 +73,26 @@ func hasTerminal(calls []llm.ToolCall) bool {
 	return false
 }
 
-// withholdForApproval parks a call the gateway would stop to ask the operator about, so the
-// host shows its own card and the model never relays one. index is the call's position in
-// the park round's assistant message.
+// withholdForApproval parks a call that needs the operator, so the host shows its own card and
+// the model never relays one. index is the call's position in the park round's assistant
+// message.
 //
 // It needs the switch, a person on this turn, an identity, and a tool whose schema the model
-// has read: a deferred tool called unloaded is refused at dispatch, never parked. Everything
-// else is the gateway's reading (D7): a denied call, one a grant answers, and one the
-// production profile refuses are not needed. A review error is not an approval either: its
-// dispatch would deny it as unparked, so it is refused here with the error's own words, which
-// carry the reason the model can act on (a describer's refusal, an invalid card; ruling T8-Q1).
+// has read: a deferred tool called unloaded is refused at dispatch, never parked. Two sources
+// read the call (spec decision 2), the tool's own first:
+//   - the tool source (a tools.CallReviewer) parks on every profile, server_production included,
+//     except a call the gateway would refuse at its dispatch (Review.Denied, L4): that call shows
+//     no card that could never run. Its card borrows the gateway's scope options and subject when
+//     the gateway asks too, so an ask policy still gives one card;
+//   - the gateway source is the gateway's reading (D7): a denied call, one a grant answers, and
+//     one the production profile refuses are not needed.
 //
-// The review gets the call's own context (AM-4), the one runTool hands the tool, so a session
-// grant and the describer see this conversation and this call id.
+// A review error is not an approval either: its dispatch would deny or refuse it, so it is
+// refused here with the error's own words, which carry the reason the model can act on (a
+// describer's refusal, an invalid card, an unreachable box; ruling T8-Q1).
+//
+// Both reviews get the call's own context (AM-4), the one runTool hands the tool, so a session
+// grant, the describer and the shell's tracked cwd see this conversation and this call id.
 func (a *LlmAgent) withholdForApproval(ctx context.Context, call llm.ToolCall, index int) (pauseCall, bool) {
 	if !a.parkApprovals || !gateway.HasResponder(ctx) || tools.IsDelegatedDispatch(ctx) || identityctx.IdentityID(ctx) == "" {
 		return pauseCall{}, false
@@ -98,18 +110,37 @@ func (a *LlmAgent) withholdForApproval(ctx context.Context, call llm.ToolCall, i
 	raw := json.RawMessage(call.Function.Arguments)
 	reviewCtx := tools.WithOriginConversationID(
 		tools.WithToolCallContext(ctx, a.sessionID, call.ID, a.runDir, a.previewCap), a.originConversationID)
+	var own tools.CallReview
+	if reviewer, ok := tool.(tools.CallReviewer); ok {
+		var err error
+		if own, err = reviewer.ReviewCall(reviewCtx, raw); err != nil {
+			return a.refuseUnreviewed(call, err)
+		}
+	}
 	key := gateway.ReservationKey{ConversationID: a.ledgerConvID, RequestID: tools.RequestIDFromContext(ctx), ToolCallID: call.ID}
 	describer, _ := tool.(tools.ApprovalDescriber)
 	review, err := a.gateway.Review(reviewCtx, spec, raw, key, describer)
 	if err != nil {
-		slog.Warn("agent: approval review failed; the call is refused", "tool", name, "tool_call_id", call.ID, "err", err)
-		a.unparkable[call.ID] = reviewRefusal(err)
+		return a.refuseUnreviewed(call, err)
+	}
+	approval := &ParkedApproval{ToolName: spec.Name, CallIndex: index}
+	if review.Needed {
+		approval.SubjectTool, approval.SubjectAction = review.SubjectTool, review.SubjectAction
+	}
+	question, priority := review.Question, tools.ApprovalPriority(review.Tier)
+	switch {
+	case own.Needed && !review.Denied:
+		approval.Source, approval.ExecuteArgs, approval.Presentation = approvalSourceTool, own.ExecuteArgs, own.Presentation
+		approval.Binding, approval.RanNote = own.Binding, own.RanNote
+		question, priority = own.Question, tools.ApprovalPriority(scoring.Destructive)
+	case review.Needed && !own.Needed:
+		approval.Source, approval.ExecuteArgs, approval.Presentation = approvalSourceGateway, raw, review.Presentation
+	default:
 		return pauseCall{}, false
 	}
-	if !review.Needed {
-		return pauseCall{}, false
-	}
-	if reason := unparkableReason(call.ID, raw, review.SubjectAction); reason != "" {
+	approval.ExecuteArgs = append(json.RawMessage(nil), approval.ExecuteArgs...)
+	approval.Fingerprint = tools.CallFingerprint(approval.ExecuteArgs)
+	if reason := unparkableReason(call.ID, approval.ExecuteArgs, approval.SubjectAction); reason != "" {
 		a.unparkable[call.ID] = unparkableRefusal(reason)
 		return pauseCall{}, false
 	}
@@ -122,17 +153,19 @@ func (a *LlmAgent) withholdForApproval(ctx context.Context, call llm.ToolCall, i
 		// No ResumeContext: it is streamed, and the Runner writes the tool_approval context
 		// from Approval, which never is (D10).
 		pause: &tools.ErrAwaitingUserInput{
-			Question: review.Question, Options: options, Kind: tools.KindApproval,
-			Priority: tools.ApprovalPriority(review.Tier), ToolCallID: call.ID,
+			Question: question, Options: options, Kind: tools.KindApproval, Priority: priority, ToolCallID: call.ID,
 		},
 		originalToolName: spec.Name, originalArguments: call.Function.Arguments,
-		approval: &ParkedApproval{
-			Source: approvalSourceGateway, ToolName: spec.Name,
-			ExecuteArgs: append(json.RawMessage(nil), raw...), Fingerprint: tools.CallFingerprint(raw),
-			Presentation: review.Presentation, SubjectTool: review.SubjectTool, SubjectAction: review.SubjectAction,
-			CallIndex: index,
-		},
+		approval: approval,
 	}, true
+}
+
+// refuseUnreviewed answers a call whose review failed with the error's own words, before it is
+// dispatched (T8-Q1).
+func (a *LlmAgent) refuseUnreviewed(call llm.ToolCall, err error) (pauseCall, bool) {
+	slog.Warn("agent: approval review failed; the call is refused", "tool", call.Function.Name, "tool_call_id", call.ID, "err", err)
+	a.unparkable[call.ID] = reviewRefusal(err)
+	return pauseCall{}, false
 }
 
 // recordFieldMaxRunes is the bound migration 0160 puts on tool_approvals.tool_call_id and

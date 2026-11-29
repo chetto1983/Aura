@@ -19,8 +19,11 @@ import (
 // Review is the gateway's answer to "does this call need the operator?". When Needed, it
 // carries the card: the question, its presentation and the scope options the operator
 // chooses from, and the subject a session or always answer is keyed on.
+//
+// Denied reports that Decide would refuse the call at its dispatch, so a tool's own review
+// never parks a call that could not run (L4).
 type Review struct {
-	Needed                     bool
+	Needed, Denied             bool
 	Tier                       scoring.RiskTier
 	Question                   string
 	Presentation               approvaltext.Presentation
@@ -42,6 +45,12 @@ const (
 	// needApproval: the operator must be asked.
 	needApproval
 )
+
+// refused reports the readings Decide answers with a refusal: a deny policy, a call that needs a
+// person this run has not, and a gated call nobody can approve.
+func (k needKind) refused() bool {
+	return k == needDeniedByPolicy || k == needPerson || k == needNoApprover
+}
 
 type need struct {
 	kind       needKind
@@ -146,7 +155,7 @@ func (g *Gateway) Review(ctx context.Context, spec tools.Spec, raw json.RawMessa
 	}
 	n := g.needFor(ctx, spec, raw, key)
 	if n.kind != needApproval {
-		return Review{Tier: n.tier}, nil
+		return Review{Tier: n.tier, Denied: n.kind.refused()}, nil
 	}
 	target, err := describeTarget(ctx, describer, raw)
 	if err != nil {

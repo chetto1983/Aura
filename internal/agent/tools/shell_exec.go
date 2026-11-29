@@ -27,10 +27,6 @@ type ShellExec struct {
 	// read and stop them across turns. Nil → background mode is unavailable.
 	Background *BackgroundShells
 
-	// Approvals is the one-shot ledger for commands matching
-	// AURA_SHELL_DESTRUCTIVE_PATTERNS. Nil fails closed for configured matches.
-	Approvals *ShellApprovals
-
 	// Router is the per-identity box routing seam (SBX-01, plan 37-07) and the ONLY execution
 	// path: Route returns a live box handle and Execute runs the command INSIDE the box via
 	// Router.Exec. A nil Router, or one whose backend is unavailable, DENIES every call — there
@@ -188,7 +184,7 @@ func (s *ShellExec) Execute(ctx context.Context, raw json.RawMessage) (ToolResul
 	// Models occasionally emit CRLF line endings inside command; under the POSIX
 	// shell a stray \r corrupts heredoc terminators and the cwd-tracking wrap
 	// (live run 9, amendment #53 / D-42). Normalize once and use the same command
-	// for destructive matching, approval digesting, and execution.
+	// for destructive matching, the reviewed call, and execution.
 	commandForGate := strings.ReplaceAll(a.Command, "\r\n", "\n")
 
 	// A skills install is answered by the HOST pipeline and never reaches the box: run in the
@@ -206,16 +202,11 @@ func (s *ShellExec) Execute(ctx context.Context, raw json.RawMessage) (ToolResul
 		return sandboxUnavailableResult("shell_exec", routeErr), nil
 	}
 
-	// The approval digest is bound to the directory the command ACTUALLY runs in — the box cwd.
-	// While a host arm existed this read a host resolver, so an operator approving `rm -rf …`
-	// approved it for a directory the command never entered.
+	// A destructive command runs only as the operator accepted it: in the box directory the
+	// review pinned, which is the directory it ACTUALLY runs in.
 	workdir := s.boxWorkdir(ctx, a.Cwd)
-	approvalRequired, err := s.requireShellApproval(ctx, commandForGate, workdir)
-	if err != nil {
+	if err := s.requireReviewedCall(ctx, raw, commandForGate, workdir); err != nil {
 		return ToolResult{}, err
-	}
-	if approvalRequired != nil {
-		return *approvalRequired, nil
 	}
 
 	if a.Background {

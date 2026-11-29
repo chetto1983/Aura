@@ -65,8 +65,8 @@ func TestTaskCancelResumeHookRecordsOnlyTheAcceptOfItsQuestion(t *testing.T) {
 	}
 }
 
-// The stores are separate instances, so neither the plugin hook nor the shell hook can approve
-// a cancel, and the cancel hook cannot approve a plugin challenge.
+// The stores are separate instances, so the plugin hook cannot approve a cancel, and the cancel
+// hook cannot approve a plugin challenge.
 func TestTaskCancelAndPluginHooksCannotApproveEachOther(t *testing.T) {
 	task := &tools.TaskTool{CancelApprovals: &tools.TaskCancelApprovals{}}
 	pack := &tools.PackTool{Approvals: &tools.PluginApprovals{}, Backend: adminOnlyBackend{admin: ""}}
@@ -75,9 +75,8 @@ func TestTaskCancelAndPluginHooksCannotApproveEachOther(t *testing.T) {
 	pack.Approvals.CreateChallenge("conv-task", taskCancelHookDigest, question, struct{}{})
 	accept := runner.ResponseInput{Action: askuser.ActionAccept}
 
-	chain := chainResumeHooks(newShellResumeHook(tools.NewShellApprovals()), newPluginResumeHook(pack))
-	if err := chain(t.Context(), taskCancelPending(t, question, tools.TaskCancelApprovalContext), accept); err != nil {
-		t.Fatalf("the other hooks on a cancel context: %v", err)
+	if err := newPluginResumeHook(pack)(t.Context(), taskCancelPending(t, question, tools.TaskCancelApprovalContext), accept); err != nil {
+		t.Fatalf("the plugin hook on a cancel context: %v", err)
 	}
 	if task.CancelApprovals.Consume("conv-task", taskCancelHookDigest) {
 		t.Fatal("a cancel was approved by another hook")

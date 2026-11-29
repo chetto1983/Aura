@@ -1,0 +1,304 @@
+package tools
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"maps"
+	"strings"
+	"testing"
+
+	"github.com/chetto1983/aura/internal/approvaltext"
+	"github.com/chetto1983/aura/internal/sandbox/usersandbox"
+)
+
+const rmPattern = `(?i)\brm\s+-rf\b`
+
+// markerBox answers every wrapped command with the cwd marker in the directory it ran in, and
+// every probe with exit 0, so the shell's tracking reads what a real box prints.
+func markerBox() *fakeBox {
+	return &fakeBox{respond: func(cmd string) usersandbox.ExecResult {
+		return usersandbox.ExecResult{Stdout: []byte("ok\n" + cwdMarker + " /workspace\n")}
+	}}
+}
+
+// ranCommands lists the commands the box ran as "<dir>: <command>", probes excluded.
+func ranCommands(box *fakeBox) []string {
+	box.mu.Lock()
+	defer box.mu.Unlock()
+	var out []string
+	for _, req := range box.execs {
+		if command, wrapped := strings.CutPrefix(req.Command, "{\n"); wrapped {
+			command, _, _ = strings.Cut(command, "\n}\n")
+			out = append(out, req.Dir+": "+command)
+		}
+	}
+	return out
+}
+
+func reviewOf(t *testing.T, s *ShellExec, sessionID string, args map[string]any) CallReview {
+	t.Helper()
+	review, err := s.ReviewCall(ctxWith(t, sessionID, "call-review"), mustJSON(t, args))
+	if err != nil {
+		t.Fatalf("ReviewCall: %v", err)
+	}
+	return review
+}
+
+// acceptOf is the operator's accept of a reviewed call, as the prelude carries it.
+func acceptOf(sessionID, callID string, review CallReview) ApprovedCall {
+	return ApprovedCall{
+		ConversationID: sessionID, ToolCallID: callID, ToolName: "shell_exec",
+		Arguments: review.ExecuteArgs, Fingerprint: CallFingerprint(review.ExecuteArgs),
+		Binding: review.Binding, RanNote: review.RanNote, Brief: approvaltext.Brief(review.Presentation),
+	}
+}
+
+func executeAccepted(t *testing.T, s *ShellExec, accept ApprovedCall) (ToolResult, error) {
+	t.Helper()
+	ctx := WithApprovedCalls(ctxWith(t, accept.ConversationID, accept.ToolCallID), []ApprovedCall{accept})
+	return s.Execute(ctx, accept.Arguments)
+}
+
+func executeArgs(t *testing.T, raw json.RawMessage) map[string]any {
+	t.Helper()
+	var out map[string]any
+	if err := json.Unmarshal(raw, &out); err != nil {
+		t.Fatalf("ExecuteArgs %s: %v", raw, err)
+	}
+	return out
+}
+
+// The review never routes the box for a command it does not stop: a harmless command and a
+// skills install (the host answers it) need nobody, even with the box unreachable.
+func TestShellReviewSkipsInstallsAndHarmlessCommands(t *testing.T) {
+	t.Setenv("AURA_SHELL_DESTRUCTIVE_PATTERNS", rmPattern)
+	box := &fakeBox{resolveE: errors.New("dockerd down")}
+	s := &ShellExec{Router: routerWith(box)}
+	for _, command := range []string{"ls -la", "npx skills add owner/repo --skill rm -rf"} {
+		if review := reviewOf(t, s, "sess-skip", map[string]any{"command": command}); review.Needed {
+			t.Errorf("%q needs the operator: %+v", command, review)
+		}
+	}
+	if len(box.execs) != 0 {
+		t.Fatalf("the review ran %d command(s) in the box", len(box.execs))
+	}
+}
+
+// What the operator reads is what will run: the command as normalized, the tracked box cwd the
+// model did not name, and every other argument the model wrote.
+func TestShellReviewPinsTheCommandAndTheTrackedCwd(t *testing.T) {
+	t.Setenv("AURA_SHELL_DESTRUCTIVE_PATTERNS", rmPattern)
+	s := &ShellExec{Router: routerWith(markerBox())}
+	s.storeCwd(ctxWith(t, "sess-pin", "call-cd"), "/workspace/proj")
+
+	review := reviewOf(t, s, "sess-pin", map[string]any{
+		"command": "rm -rf build\r\n", "background": true, "timeout_ms": 5000, "env": map[string]string{"CI": "1"},
+	})
+	if !review.Needed {
+		t.Fatal("a destructive command does not need the operator")
+	}
+	digest := ShellApprovalDigest("rm -rf build\n", "/workspace/proj")
+	wantCard := approvaltext.Presentation{Key: approvaltext.ShellKey, Params: map[string]string{
+		"cwd": "/workspace/proj", "command": "rm -rf build\n", "digest": digest,
+	}}
+	if review.Presentation.Key != wantCard.Key || !maps.Equal(review.Presentation.Params, wantCard.Params) {
+		t.Fatalf("card = %+v, want %+v", review.Presentation, wantCard)
+	}
+	if review.Question != shellApprovalQuestion("rm -rf build\n", "/workspace/proj", digest) {
+		t.Fatalf("question = %q", review.Question)
+	}
+	args := executeArgs(t, review.ExecuteArgs)
+	if args["command"] != "rm -rf build\n" || args["cwd"] != "/workspace/proj" || args["background"] != true ||
+		args["timeout_ms"] != float64(5000) || args["env"].(map[string]any)["CI"] != "1" {
+		t.Fatalf("ExecuteArgs = %v, want the model's call with its command normalized and the tracked cwd", args)
+	}
+	if review.Binding != "tracked-cwd:/workspace/proj" || review.RanNote != "in /workspace/proj" {
+		t.Fatalf("binding %q, ran note %q", review.Binding, review.RanNote)
+	}
+}
+
+func TestShellReviewRefusesWhatItCannotShowOrRun(t *testing.T) {
+	cases := map[string]struct {
+		patterns string
+		box      *fakeBox
+		command  string
+		want     string
+	}{
+		"an invalid pattern":        {patterns: "[", box: markerBox(), command: "rm -rf build", want: "AURA_SHELL_DESTRUCTIVE_PATTERNS"},
+		"a box that cannot route":   {patterns: rmPattern, box: &fakeBox{resolveE: errors.New("dockerd down")}, command: "rm -rf build", want: "dockerd down"},
+		"a card no surface renders": {patterns: rmPattern, box: markerBox(), command: "rm -rf " + strings.Repeat("b", 9000), want: "card"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("AURA_SHELL_DESTRUCTIVE_PATTERNS", tc.patterns)
+			s := &ShellExec{Router: routerWith(tc.box)}
+			review, err := s.ReviewCall(ctxWith(t, "sess-refuse", "call-refuse"), mustJSON(t, map[string]string{"command": tc.command}))
+			if err == nil || !strings.Contains(err.Error(), tc.want) || review.Needed {
+				t.Fatalf("review = %+v, %v; want an error naming %q", review, err, tc.want)
+			}
+		})
+	}
+}
+
+// A destructive command runs only on the operator's accept of exactly that call.
+func TestUnauthorizedDestructiveCallsAreRefused(t *testing.T) {
+	t.Setenv("AURA_SHELL_DESTRUCTIVE_PATTERNS", rmPattern)
+	box := markerBox()
+	s := &ShellExec{Router: routerWith(box), Background: NewBackgroundShells(routerWith(box))}
+	review := reviewOf(t, s, "sess-unauth", map[string]any{"command": "rm -rf build", "cwd": "/workspace/out"})
+	accept := acceptOf("sess-unauth", "call-rm", review)
+	other := acceptOf("sess-unauth", "call-rm", review)
+	other.Fingerprint = CallFingerprint(json.RawMessage(`{"command":"rm -rf other"}`))
+
+	for name, run := range map[string]func() (ToolResult, error){
+		"no accept": func() (ToolResult, error) {
+			return s.Execute(ctxWith(t, "sess-unauth", "call-rm"), review.ExecuteArgs)
+		},
+		"no accept, in the background": func() (ToolResult, error) {
+			return s.Execute(ctxWith(t, "sess-unauth", "call-rm"), mustJSON(t, map[string]any{"command": "rm -rf build", "background": true}))
+		},
+		"an accept of other arguments": func() (ToolResult, error) { return executeAccepted(t, s, other) },
+		"an accept read by a delegated dispatch": func() (ToolResult, error) {
+			ctx := WithDelegatedDispatch(WithApprovedCalls(ctxWith(t, "sess-unauth", "call-rm"), []ApprovedCall{accept}))
+			return s.Execute(ctx, review.ExecuteArgs)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			res, err := run()
+			if _, ok := errors.AsType[*OperatorRequiredError](err); !ok {
+				t.Fatalf("Execute = %+v, %v; want the operator-required refusal", res, err)
+			}
+		})
+	}
+	if ran := ranCommands(box); len(ran) != 0 {
+		t.Fatalf("the box ran %v", ran)
+	}
+}
+
+func TestOperatorRequiredErrorTellsTheModelNotToRetry(t *testing.T) {
+	err := RequireApproval(ctxWith(t, "sess-text", "call-text"), "shell_exec", json.RawMessage(`{"command":"rm -rf /"}`), "`rm -rf /` in /workspace")
+	want := "shell_exec `rm -rf /` in /workspace needs the operator's approval and the operator is not in this run: it was not run. Do not retry it; tell the operator what you would do."
+	if err == nil || err.Error() != want {
+		t.Fatalf("err = %v, want %q", err, want)
+	}
+}
+
+func TestAuthorizedDestructiveCommandRunsInItsPinnedCwd(t *testing.T) {
+	t.Setenv("AURA_SHELL_DESTRUCTIVE_PATTERNS", rmPattern)
+	box := markerBox()
+	s := &ShellExec{Router: routerWith(box)}
+	s.storeCwd(ctxWith(t, "sess-run", "call-cd"), "/workspace/proj")
+	res, err := executeAccepted(t, s, acceptOf("sess-run", "call-rm", reviewOf(t, s, "sess-run", map[string]any{"command": "rm -rf build"})))
+	if err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+	if ran := ranCommands(box); len(ran) != 1 || ran[0] != "/workspace/proj: rm -rf build" || res.Meta == nil {
+		t.Fatalf("ran %v, result %+v; want the command once in its pinned cwd", ran, res)
+	}
+}
+
+// N3: a cd that ran after the review moves the shell away from the directory the operator
+// approved, so the accept refuses instead of running there, and names both directories.
+func TestCdAfterAParkedShellCallRefusesTheAccept(t *testing.T) {
+	t.Setenv("AURA_SHELL_DESTRUCTIVE_PATTERNS", rmPattern)
+	box := markerBox()
+	s := &ShellExec{Router: routerWith(box)}
+	s.storeCwd(ctxWith(t, "sess-moved", "call-cd"), "/workspace/proj")
+	accept := acceptOf("sess-moved", "call-rm", reviewOf(t, s, "sess-moved", map[string]any{"command": "rm -rf build"}))
+	s.storeCwd(ctxWith(t, "sess-moved", "call-cd-2"), "/workspace/other")
+
+	_, err := executeAccepted(t, s, accept)
+	want := "`rm -rf build` was approved for /workspace/proj but the shell is now in /workspace/other: it was not run. Call it again if it is still needed."
+	if err == nil || err.Error() != want {
+		t.Fatalf("err = %v, want %q", err, want)
+	}
+	if ran := ranCommands(box); len(ran) != 0 {
+		t.Fatalf("the box ran %v", ran)
+	}
+}
+
+// N3, restart: the tracked map is in memory, so a restart empties it, and a cd that ran before
+// the restart is invisible. An empty tracked cwd is a difference.
+func TestEmptyTrackedCwdAtExecutionRefusesABoundCall(t *testing.T) {
+	t.Setenv("AURA_SHELL_DESTRUCTIVE_PATTERNS", rmPattern)
+	box := markerBox()
+	reviewer := &ShellExec{Router: routerWith(box)}
+	reviewer.storeCwd(ctxWith(t, "sess-restart", "call-cd"), "/workspace/proj")
+	accept := acceptOf("sess-restart", "call-rm", reviewOf(t, reviewer, "sess-restart", map[string]any{"command": "rm -rf build"}))
+
+	restarted := &ShellExec{Router: routerWith(box)}
+	_, err := executeAccepted(t, restarted, accept)
+	want := "`rm -rf build` was approved for /workspace/proj, but the shell's working directory was reset since: it was not run. Call it again if it is still needed."
+	if err == nil || err.Error() != want {
+		t.Fatalf("err = %v, want %q", err, want)
+	}
+	if ran := ranCommands(box); len(ran) != 0 {
+		t.Fatalf("the box ran %v", ran)
+	}
+}
+
+// goneDirBox is a box whose every directory is gone: the daemon refuses to chdir into one, and
+// the probe finds none.
+type goneDirBox struct{ fakeBox }
+
+func (b *goneDirBox) Exec(_ context.Context, _ usersandbox.BoxHandle, req usersandbox.ExecRequest) (usersandbox.ExecResult, error) {
+	if strings.HasPrefix(req.Command, "[ -d ") {
+		return usersandbox.ExecResult{ExitCode: 1}, nil
+	}
+	return usersandbox.ExecResult{}, errors.New("OCI runtime exec failed: chdir to cwd")
+}
+
+// AD-L7: the pinned directory is gone by the accept. The box refuses to enter it, and the
+// model reads the directory its card named.
+func TestAPinnedCwdThatIsGoneIsRefused(t *testing.T) {
+	t.Setenv("AURA_SHELL_DESTRUCTIVE_PATTERNS", rmPattern)
+	box := &goneDirBox{}
+	s := &ShellExec{Router: routerWith(box)}
+	review := reviewOf(t, s, "sess-gone", map[string]any{"command": "rm -rf build", "cwd": "/workspace/gone"})
+	_, err := executeAccepted(t, s, acceptOf("sess-gone", "call-rm", review))
+	if err == nil || !strings.Contains(err.Error(), `"/workspace/gone" is not a directory`) {
+		t.Fatalf("err = %v, want the missing cwd named", err)
+	}
+}
+
+// A cwd the model wrote is the one the operator approves: no binding, so a later cd does not
+// refuse it.
+func TestAnExplicitCwdHasNoBinding(t *testing.T) {
+	t.Setenv("AURA_SHELL_DESTRUCTIVE_PATTERNS", rmPattern)
+	box := markerBox()
+	s := &ShellExec{Router: routerWith(box)}
+	review := reviewOf(t, s, "sess-explicit", map[string]any{"command": "rm -rf build", "cwd": "/workspace/out"})
+	if review.Binding != "" || executeArgs(t, review.ExecuteArgs)["cwd"] != "/workspace/out" {
+		t.Fatalf("review = %+v, want the model's cwd and no binding", review)
+	}
+	s.storeCwd(ctxWith(t, "sess-explicit", "call-cd"), "/workspace/elsewhere")
+	if _, err := executeAccepted(t, s, acceptOf("sess-explicit", "call-rm", review)); err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+	if ran := ranCommands(box); len(ran) != 1 || ran[0] != "/workspace/out: rm -rf build" {
+		t.Fatalf("ran %v, want the command in the model's cwd", ran)
+	}
+}
+
+// Before the conversation's first shell call nothing is tracked: the card names no directory,
+// the call keeps no binding and no ran note (D23: "a call reviewed with no tracked cwd has no
+// binding either").
+func TestAReviewWithNothingTrackedHasNoBinding(t *testing.T) {
+	t.Setenv("AURA_SHELL_DESTRUCTIVE_PATTERNS", rmPattern)
+	s := &ShellExec{Router: routerWith(markerBox())}
+	review := reviewOf(t, s, "sess-fresh", map[string]any{"command": "rm -rf build"})
+	if _, named := executeArgs(t, review.ExecuteArgs)["cwd"]; named || review.Binding != "" || review.RanNote != "" ||
+		review.Presentation.Params["cwd"] != "" {
+		t.Fatalf("review = %+v, want no cwd, no binding and no ran note", review)
+	}
+}
+
+func TestShellApprovalDigestDoesNotTrimInputs(t *testing.T) {
+	if ShellApprovalDigest("echo trim", "") == ShellApprovalDigest(" echo trim", "") {
+		t.Fatal("command leading space must affect digest")
+	}
+	if ShellApprovalDigest("echo trim", "cwd") == ShellApprovalDigest("echo trim", " cwd") {
+		t.Fatal("cwd leading space must affect digest")
+	}
+}
