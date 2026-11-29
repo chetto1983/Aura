@@ -24,6 +24,12 @@ import (
 const interruptedRoundFormat = "[run interrupted before it produced an answer: %s; " +
 	"the question above is unanswered — send it again to retry]"
 
+// BeginShutdown marks that the daemon is stopping, before it cancels any turn.
+func (r *Runner) BeginShutdown() { r.stopping.Store(true) }
+
+// ShuttingDown reports whether BeginShutdown ran.
+func (r *Runner) ShuttingDown() bool { return r.stopping.Load() }
+
 // interruptionReason maps the bounded error class to a phrase a person can act on.
 func interruptionReason(cause error) string {
 	switch obs.ErrorClass(cause) {
@@ -74,9 +80,10 @@ func (r *Runner) recordInterruptedRound(ctx context.Context, tr *turnTracker, ro
 	if cause == nil {
 		cause = ctx.Err()
 	}
-	// A stop the caller asked for is still recorded, but it is not a failure to warn about.
+	// A stop the caller asked for is still recorded, but it is not a failure to warn about. A
+	// daemon shutting down cancels the same way, and does lose the answer.
 	log := slog.Warn
-	if errors.Is(cause, context.Canceled) && ctx.Err() != nil {
+	if errors.Is(cause, context.Canceled) && errors.Is(ctx.Err(), context.Canceled) && !r.ShuttingDown() {
 		log = slog.Info
 	}
 	log("runner: round ended with no answer; recording it in the conversation",

@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/llm"
@@ -35,10 +37,12 @@ func (c endingClient) Stream(context.Context, llm.Request) (<-chan llm.Chunk, er
 }
 
 // A Stop the operator asked for is not an LLM failure: it logs at INFO, stays out of the
-// LLM error metric and ends the turn as canceled. A deadline is a timeout and stays an error.
+// LLM error metric and ends the turn as canceled. A deadline is a timeout and stays an error,
+// and so does a canceled error that no Stop of the run explains.
 func TestAStopIsNotAnLLMError(t *testing.T) {
 	for name, tc := range map[string]struct {
 		stop      bool
+		runLasts  time.Duration
 		atOpen    bool
 		err       error
 		wantLog   string
@@ -49,6 +53,10 @@ func TestAStopIsNotAnLLMError(t *testing.T) {
 		"stop mid-stream": {stop: true, err: context.Canceled, wantLog: "agent llm call stopped by the caller", wantClass: "canceled", wantTurn: "canceled"},
 		"stop at open":    {stop: true, atOpen: true, err: context.Canceled, wantLog: "agent llm call stopped by the caller", wantClass: "canceled", wantTurn: "canceled"},
 		"deadline":        {err: context.DeadlineExceeded, wantLog: "agent llm call error", wantClass: "timeout", wantCount: 1, wantTurn: "stream_error"},
+		"canceled by the provider on a live run": {err: fmt.Errorf("upstream: %w", context.Canceled),
+			wantLog: "agent llm call error", wantClass: "canceled", wantCount: 1, wantTurn: "stream_error"},
+		"canceled after the run's own deadline": {runLasts: 200 * time.Millisecond, err: context.Canceled,
+			wantLog: "agent llm call error", wantClass: "canceled", wantCount: 1, wantTurn: "stream_error"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var logs bytes.Buffer
@@ -61,6 +69,11 @@ func TestAStopIsNotAnLLMError(t *testing.T) {
 			before := func() {}
 			if tc.stop {
 				before = cancel
+			}
+			if tc.runLasts > 0 {
+				ctx, cancel = context.WithTimeout(ctx, tc.runLasts)
+				defer cancel()
+				before = func() { <-ctx.Done() }
 			}
 			a := NewLlmAgent(LlmAgentConfig{
 				Client:     endingClient{before: before, atOpen: tc.atOpen, err: tc.err},
