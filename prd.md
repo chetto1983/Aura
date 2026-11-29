@@ -736,7 +736,8 @@ Not shown:
 - the `conversation` and `always` scopes live;
 - a read-only batch whose siblings all run in the park round;
 - an actual revert release (only the 0160 trigger guard, see `CHANGELOG.md`);
-- a cockpit that labels a held call correctly: this run found it labelled as completed.
+- the first pass showed a held call as completed; after migration 0163 (`conversation_turns.held`)
+  the re-check at `24602e376` showed it as not run, live and after a reload. The run scores 9.85.
 
 ## 6. Model runtime and hot settings
 
