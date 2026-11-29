@@ -57,7 +57,7 @@ func (c *Client) consume(ctx context.Context, stream *messageStream, firedIdle f
 			return
 		}
 	}
-	fail(streamEndError(stream, firedIdle, key))
+	fail(streamEndError(ctx, stream, firedIdle, key))
 }
 
 // finish emits a complete response. It returns the error that refuses one, and nil when the
@@ -121,10 +121,16 @@ func finishReason(reason anthropic.BetaStopReason) (string, error) {
 	}
 }
 
-// streamEndError names why a stream stopped before message_stop.
-func streamEndError(stream *messageStream, firedIdle func() bool, key string) error {
+// streamEndError names why a stream stopped before message_stop. The idle watchdog cancels
+// only the stream's own context, so it is asked first. A caller's context that is done
+// ended the stream whatever the body reports: over TLS the body can end on a clean EOF
+// after the transport's close, and that is not a cut stream to retry.
+func streamEndError(ctx context.Context, stream *messageStream, firedIdle func() bool, key string) error {
 	if firedIdle() {
 		return openai_compat.ErrStreamIdleTimeout
+	}
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	if err := stream.Err(); err != nil {
 		return providerError(err, key)

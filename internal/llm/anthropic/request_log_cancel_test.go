@@ -7,6 +7,8 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -80,6 +82,94 @@ func TestADeadlineStillLeavesAFailureLine(t *testing.T) {
 			line := streamUntilCanceled(t, ctx, nil, handler)
 			if !bytes.Contains([]byte(line), []byte(`level=WARN msg="anthropic request failed"`)) || !bytes.Contains([]byte(line), []byte("error_class=timeout")) {
 				t.Fatalf("a request past its deadline logged %q, want one timeout failure line", line)
+			}
+		})
+	}
+}
+
+// cleanEndBody serves the recorded events, then holds the body open until the request's
+// context is done and ends it with a clean io.EOF. Over a real TLS connection that end is a
+// race the deadline test above lost 4 runs in 200 (2026-11-29): the transport's close
+// sends close_notify first, and the server can finish its chunked body before the socket
+// closes. Here it is every run.
+type cleanEndBody struct {
+	events io.Reader
+	done   <-chan struct{}
+}
+
+func (b *cleanEndBody) Read(p []byte) (int, error) {
+	n, err := b.events.Read(p)
+	if errors.Is(err, io.EOF) {
+		<-b.done
+	}
+	return n, err
+}
+
+func (*cleanEndBody) Close() error { return nil }
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func cleanEndClient(events ...sseEvent) (*Client, *bytes.Buffer) {
+	recorded := httptest.NewRecorder()
+	writeEvents(recorded, events...)
+	hc := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Header:     recorded.Header().Clone(),
+			Body:       &cleanEndBody{events: bytes.NewReader(recorded.Body.Bytes()), done: r.Context().Done()},
+			Request:    r,
+		}, nil
+	})}
+	var buf bytes.Buffer
+	client := newClient(testConfig(), staticKey(houseKey), hc, "https://claude.invalid")
+	logger := slog.New(slog.NewTextHandler(&buf, nil))
+	client.logger = func() *slog.Logger { return logger }
+	return client, &buf
+}
+
+// A stream the context ended is the context's failure however the body reports its end:
+// the deadline is a timeout, the cancel leaves no line, and neither is a cut stream.
+func TestAContextThatEndsTheBodyCleanlyNamesItself(t *testing.T) {
+	for name, tc := range map[string]struct {
+		stop     func(context.Context) (context.Context, context.CancelFunc)
+		want     error
+		wantLine string
+	}{
+		"deadline": {func(ctx context.Context) (context.Context, context.CancelFunc) {
+			return context.WithTimeout(ctx, 50*time.Millisecond)
+		}, context.DeadlineExceeded, "error_class=timeout"},
+		"cancel": {func(ctx context.Context) (context.Context, context.CancelFunc) {
+			ctx, cancel := context.WithCancel(ctx)
+			time.AfterFunc(50*time.Millisecond, cancel)
+			return ctx, cancel
+		}, context.Canceled, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			client, logged := cleanEndClient(reply(textBlock(0, "partial"))...)
+			ctx, cancel := tc.stop(t.Context())
+			defer cancel()
+			stream, err := client.Stream(ctx, userRequest("hi"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, chunk := range drainStream(stream) {
+				// emit drops the error chunk when it loses the race to ctx.Done; one that
+				// arrives must be the context's.
+				if chunk.Err != nil && !errors.Is(chunk.Err, tc.want) {
+					t.Fatalf("stream ended on %v, want %v", chunk.Err, tc.want)
+				}
+			}
+			line := logged.String()
+			if tc.wantLine == "" {
+				if line != "" {
+					t.Fatalf("logged %q, want no line", line)
+				}
+				return
+			}
+			if !strings.Contains(line, `level=WARN msg="anthropic request failed"`) || !strings.Contains(line, tc.wantLine) {
+				t.Fatalf("logged %q, want one failure line with %s", line, tc.wantLine)
 			}
 		})
 	}
