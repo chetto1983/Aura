@@ -317,7 +317,8 @@ func TestApprovedDeferredToolStillRuns(t *testing.T) {
 }
 
 // AD-H3 scenario 4: the run is cancelled while the first of two accepted calls executes, as the
-// cockpit stop does. No record is left accepted, and nothing runs twice.
+// cockpit stop does. No record is left accepted, the second call never runs and says so, and
+// nothing runs twice.
 func TestRunCancelDuringThePreludeLeavesNoAcceptedRecord(t *testing.T) {
 	c := newContinuation(t, migratedRunnerPool(t), nil, []llm.ToolCall{callG, callG2}, agenttest.TextChunks("stop", "done"))
 	tokens := c.park()
@@ -334,16 +335,19 @@ func TestRunCancelDuringThePreludeLeavesNoAcceptedRecord(t *testing.T) {
 	}
 	ranAfterCancel := c.ran.Load()
 	c.next(c.r)
-	for id, token := range tokens {
-		if got := c.status(token); got != string(toolapprovals.StatusDone) && got != string(toolapprovals.StatusUnknown) {
-			t.Fatalf("%s = %s after the next turn, want done or unknown", id, got)
-		}
+	if got := c.status(tokens["G"]); got != string(toolapprovals.StatusDone) && got != string(toolapprovals.StatusUnknown) {
+		t.Fatalf("G = %s after the next turn, want done or unknown", got)
+	}
+	if got := c.status(tokens["G2"]); got != string(toolapprovals.StatusNotRun) {
+		t.Fatalf("G2 = %s after the next turn, want not_run", got)
+	}
+	for id := range tokens {
 		if n := len(toolAnswers(t, c.pool, c.convID, id)); n != 1 {
 			t.Fatalf("%s has %d tool turns, want 1", id, n)
 		}
 	}
-	if c.ran.Load() != ranAfterCancel || ranAfterCancel > 2 {
-		t.Fatalf("ran %d then %d, want nothing run again", ranAfterCancel, c.ran.Load())
+	if ranAfterCancel != 1 || c.ran.Load() != 1 {
+		t.Fatalf("ran %d then %d, want the first call once", ranAfterCancel, c.ran.Load())
 	}
 }
 
