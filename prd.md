@@ -5363,7 +5363,8 @@ removed (`docs/superpowers/verification/2026-11-29-searxng-update-and-duckduckgo
   timeouts.
 - DuckDuckGo was the image's only general web engine enabled by default, so bing, brave and
   yahoo are enabled in its place. They answered every one-engine probe from the lab VM. Brave
-  rate-limits a burst of about four queries, and the other two carry it.
+  rate-limits early, sometimes from the first query, and bing and yahoo carried every query.
+  All three are scraped, so a page change can break one without notice.
 - The new build loads wikipedia, wikidata and openstreetmap only with `general.contact_url`.
   It is the project's address by default; `SEARXNG_CONTACT_URL` overrides it per install.
 - An empty result that SearXNG lists unresponsive engines for is `web_search_unavailable`

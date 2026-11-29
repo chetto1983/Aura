@@ -45,9 +45,14 @@ On the lab VM, with `2026.10.23-629368e40`, three web searches in one turn came 
     | mwmbl | none: timed out | |
 
   - bing, brave and yahoo are now enabled in `searxng/settings.yml`. Eight workstation queries
-    in a row then returned 26–54 results each. Brave answered "too many requests" from the
-    fifth query on, and bing and yahoo carried those. wikidata timed out on most queries on
-    both networks; it adds one 3 s wait before it is suspended.
+    in a row then returned 26–54 results each.
+  - Brave rate-limits early. In that run it answered "too many requests" from the fifth query
+    on. In the review's run, minutes later, it did so from the first. bing and yahoo carried
+    every query both times. wikidata timed out on most queries on both networks, adding one
+    3 s wait before it is suspended.
+  - All three engines are scraped, not called through an API. A change to their pages can
+    break one without notice, which is why there are three. Every general search now goes to
+    these three third parties.
 - **The contact.**
   - Without `general.contact_url`, the new image refuses to load wikipedia, wikidata and
     openstreetmap. The log says `wikipedia engine requires general.contact_url
@@ -59,7 +64,7 @@ On the lab VM, with `2026.10.23-629368e40`, three web searches in one turn came 
     - compose's bare `SEARXNG_CONTACT_URL:` leaves the variable unset in the container when
       `.env` does not set it.
 - **The engine list.** The task review loaded the image's settings:
-  - 348 engines remain after the removal;
+  - 348 engine definitions remain after the removal, and `/config` lists 253 loaded;
   - none of them is ddg, duckduckgo, ahmia, torch or radio browser;
   - wikipedia is loaded;
   - the User-Agent reads `SearXNG/2026.11.29+254cb8159 https://github.com/chetto1983/Aura`.
