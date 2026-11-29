@@ -136,9 +136,11 @@ func (s *Store) Compact(ctx context.Context, conversationID string, leafSeq int,
 	// written, and the marker must sit where the next reload of the thread will draw it.
 	// Best-effort like the save: the compaction is done, and failing the command over its
 	// marker would tell the operator nothing changed. Without a position no marker is drawn.
-	if result.MadeAtSeq, err = s.compactionMadeAtSeq(ctx, conversationID, cfg.branchID); err != nil {
+	placed, _, err := s.loadPlacedCompaction(ctx, conversationID, cfg.branchID)
+	if err != nil {
 		slog.Warn("compaction position unreadable; the marker is not drawn until a reload",
 			"conversation_id", redact.Line(conversationID), "err", redact.Line(err.Error()))
 	}
+	result.MadeAtSeq = placed.MadeAtSeq
 	return result, nil
 }

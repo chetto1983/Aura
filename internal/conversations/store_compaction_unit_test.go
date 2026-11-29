@@ -107,15 +107,25 @@ func TestCompactionRow_FakeDatabaseErrors(t *testing.T) {
 	}
 }
 
-func TestCompactionMadeAtSeq_FakeDatabase(t *testing.T) {
+// The row and its position come from one statement, so the position is scanned with the row.
+func TestLoadPlacedCompaction_FakeDatabase(t *testing.T) {
 	t.Parallel()
 	conv := uuid.Must(uuid.NewV7()).String()
 	boom := errors.New("turns unreadable")
+	placed := &fakeRow{values: []any{int32(4), "condensed", "summarizer", int32(3), int32(9)}}
 
-	if _, err := fakeStore(t, &fakeDBTX{queryRowVal: &fakeRow{scanErr: boom}}).compactionMadeAtSeq(context.Background(), conv, ""); !errors.Is(err, boom) {
-		t.Fatalf("compactionMadeAtSeq on a failing read = %v, want the error", err)
+	got, ok, err := fakeStore(t, &fakeDBTX{queryRowVal: placed}).loadPlacedCompaction(context.Background(), conv, "")
+	want := Compaction{Summary: "condensed", Model: "summarizer", CoversThroughSeq: 4, SourceTurns: 3, MadeAtSeq: 9}
+	if err != nil || !ok || got != want {
+		t.Fatalf("loadPlacedCompaction = (%+v, %v, %v), want (%+v, true, nil)", got, ok, err, want)
 	}
-	if _, err := fakeStore(t, &fakeDBTX{}).compactionMadeAtSeq(context.Background(), "not-a-uuid", ""); err == nil {
-		t.Fatal("compactionMadeAtSeq on a malformed id = nil, want a parse error")
+	if _, ok, err := fakeStore(t, &fakeDBTX{queryRowVal: &fakeRow{scanErr: boom}}).loadPlacedCompaction(context.Background(), conv, ""); !errors.Is(err, boom) || ok {
+		t.Fatalf("loadPlacedCompaction on a failing read = (%v, %v), want the error", ok, err)
+	}
+	if got, ok, err := fakeStore(t, &fakeDBTX{}).loadPlacedCompaction(context.Background(), conv, ""); err != nil || ok || got != (Compaction{}) {
+		t.Fatalf("loadPlacedCompaction with no row = (%+v, %v, %v), want none and no error", got, ok, err)
+	}
+	if _, ok, err := fakeStore(t, &fakeDBTX{queryRowVal: placed}).loadPlacedCompaction(context.Background(), "not-a-uuid", ""); err == nil || ok {
+		t.Fatalf("loadPlacedCompaction on a malformed id = (%v, %v), want a parse error", ok, err)
 	}
 }
