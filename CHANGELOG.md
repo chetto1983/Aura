@@ -5,6 +5,12 @@ Notable changes to Aura, newest first. Each section is also the text of its
 
 ## Unreleased
 
+### Telegram no longer goes deaf after a network hiccup
+
+- A request for new messages that never got its answer blocked the bot for good: it kept sending
+  scheduled messages but read nothing, and logged nothing. Requests now time out and are asked
+  again, and the bot waits for messages with long polling instead of asking in a tight loop.
+
 ### Scheduled tasks use what you already allow
 
 - Under `single_user_hardened`, an "Always approve" now holds in scheduled tasks and in workers
