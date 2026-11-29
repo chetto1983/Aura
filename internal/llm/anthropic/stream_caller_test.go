@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -87,8 +88,9 @@ func TestACallerThatStopsReadingReleasesTheStream(t *testing.T) {
 	}
 }
 
-// finish hands over nothing after the first chunk the caller refuses, and a response the
-// caller abandoned leaves no request line, like a canceled one.
+// finish hands over nothing after the first chunk the caller refuses and returns the
+// refusal, so the stream ends on an error rather than a clean close; a response the caller
+// abandoned leaves no request line, like a canceled one.
 func TestFinishStopsAtTheFirstRefusedChunk(t *testing.T) {
 	for refusedAt, want := range map[int]string{1: "tool call", 2: "provider state", 3: "finish reason"} {
 		t.Run(want, func(t *testing.T) {
@@ -105,7 +107,8 @@ func TestFinishStopsAtTheFirstRefusedChunk(t *testing.T) {
 }
 
 // finishWithEmitRefusing runs finish over a one-call tool_use response, with an emit that
-// refuses its refusedAt-th chunk (0 refuses none), and returns the emits tried and the log.
+// refuses its refusedAt-th chunk with context.Canceled (0 refuses none), checks finish
+// returns that refusal, and returns the emits tried and the log.
 func finishWithEmitRefusing(t *testing.T, refusedAt int) (int, string) {
 	t.Helper()
 	var message anthropic.BetaMessage
@@ -120,12 +123,16 @@ func finishWithEmitRefusing(t *testing.T, refusedAt int) (int, string) {
 	logger := slog.New(slog.NewTextHandler(&buf, nil))
 	client.logger = func() *slog.Logger { return logger }
 	calls := 0
-	emit := func(llm.Chunk) bool {
+	emit := func(llm.Chunk) error {
 		calls++
-		return calls != refusedAt
+		if calls == refusedAt {
+			return context.Canceled
+		}
+		return nil
 	}
-	if err := client.finish(&message, emit, builtRequest{}); err != nil {
-		t.Fatalf("finish: %v", err)
+	err := client.finish(&message, emit, builtRequest{})
+	if refusedAt == 0 && err != nil || refusedAt > 0 && !errors.Is(err, context.Canceled) {
+		t.Fatalf("finish refusing emit %d: %v", refusedAt, err)
 	}
 	return calls, buf.String()
 }
