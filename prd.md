@@ -750,16 +750,32 @@ The gateway refused before it read any grant, and the model rebuilt the task wit
 tier came from the bridge's precaution: the server declares the tool not destructive, and it is
 neither idempotent nor closed-world.
 
-The operator decided two rules, under `single_user_hardened`:
-- an `always` grant is read with or without a person; a session grant still needs a responder;
-- a tool that is Destructive only by that precaution runs where nobody can be asked.
+The operator decided, under `single_user_hardened`, that an `always` grant is read with or
+without a person; a session grant still needs a responder. A second rule, decided the same day,
+let a tool that is Destructive only by that precaution run with nobody to ask. A review found it
+also covered honest third-party send and post tools, because `destructiveHint: false` means
+additive, not harmless. The operator withdrew it before it was pushed.
 
-A real deletion still needs an `always`. An outbound `send_email` or WhatsApp `send_message`
-call is not covered by either rule: the message review decides before the gate, so an `always`
-does not let a job send. An `ask` policy is still denied unattended, `server_production` is
-unchanged, and a chat with a person in it asks as before.
+A gated call still needs an `always`. An outbound `send_email` or WhatsApp `send_message`
+call is not covered: the message review decides before the gate, so an `always` does not let a
+job send. WhatsApp `send_file`, `send_audio_message` and `send_reaction` have no such review,
+and neither `memory_forget` nor `mail_watch disable` is refused to a job that holds an `always`
+for it; this supersedes the 2026-10-30 sentence that a run with no operator cannot erase
+memory. An `ask` policy is still denied unattended, `server_production` is unchanged, and a chat
+with a person in it asks as before.
 
 Not shown: a job blocked on a tool that really destroys something; the VM run after the change.
+
+**The shell's destructive command can be approved "always", that command only (2026-11-29).**
+The operator chose it over Hermes's pattern-family key, because Aura's patterns are all whole-tree
+or device wipes with no floor under them. The grant is keyed on the command and its directory and
+is listed with the other grants. Not shown: a live run; the VM ledger held one shell approval.
+
+**A background worker that asked for a change is not retried (2026-11-29).** Read from the code,
+not measured live: a failed delegation ran the whole worker again, up to 3 attempts, so a granted
+call could happen three times. The operator chose the scheduled task's rule: after a call that
+changes state, refused or not, the failure is delivered and the row ends `dead_letter`. Not
+covered: a reclaimed lease (crash, restart, failed heartbeat or write) still runs it again.
 
 ## 6. Model runtime and hot settings
 

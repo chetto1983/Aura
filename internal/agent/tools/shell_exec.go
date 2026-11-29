@@ -40,6 +40,10 @@ type ShellExec struct {
 	// shell_exec_install.go for why an install must never execute in the box).
 	InstallHook func(ctx context.Context, source string) (string, error)
 
+	// Standing answers whether the operator holds an "always" for a destructive command. Nil
+	// holds none, so every destructive command needs its own accept.
+	Standing StandingApprovals
+
 	// mu guards cwd: the per-session PERSISTENT working directory (Claude-Code
 	// Bash-tool parity — a `cd` in one call carries into the next). Keyed by the
 	// tool-call session id from WithToolCallContext ("" for bare-ctx callers). The
@@ -205,7 +209,7 @@ func (s *ShellExec) Execute(ctx context.Context, raw json.RawMessage) (ToolResul
 	// A destructive command runs only as the operator accepted it: in the box directory the
 	// review pinned, which is the directory it ACTUALLY runs in.
 	workdir := s.boxWorkdir(ctx, a.Cwd)
-	if err := s.requireReviewedCall(ctx, raw, commandForGate, workdir); err != nil {
+	if err := s.requireReviewedCall(ctx, raw, commandForGate, workdir, a.Env); err != nil {
 		return ToolResult{}, err
 	}
 

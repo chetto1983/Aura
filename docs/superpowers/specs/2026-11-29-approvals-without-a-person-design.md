@@ -1,6 +1,7 @@
 # Approvals in runs without a person
 
-Date: 2026-11-29. Status: approved by the operator ("1 più 2").
+Date: 2026-11-29. Status: approved by the operator ("1 più 2"); rule 2 withdrawn the same day,
+before any push (see the last amendment).
 
 ## Intent
 
@@ -96,3 +97,55 @@ Under `single_user_hardened`, with no responder:
 6. Under `server_production`, 1 and 4 are denied.
 7. On the lab VM, after the update: a scheduled job that calls `broker-analysis__run_hooks` runs
    it, and a job that calls an ungranted delete is still denied.
+
+## Amendment 2026-11-29: "always" for a destructive shell command
+
+The operator asked for Hermes's "always" on the shell, then chose the narrow form.
+
+| Approach | Trade-off |
+|---|---|
+| **Chosen: that command in that directory** | A command the model writes differently asks again, or is refused in a job |
+| The pattern family, as Hermes keys it | One answer on a temporary directory allows every `rm -rf` of an absolute path, unattended too |
+
+Aura's five default patterns are all whole-tree or device wipes and have no floor under them.
+
+- The card of a destructive command offers once and always, under `single_user_hardened` and with
+  no `ask` or `deny` policy on `shell_exec`; elsewhere once only.
+- The grant's action is the command and directory in words, then 32 hex digits of
+  `ShellApprovalDigest`, at most 120 runes. It is listed and revoked with the other grants.
+- A call that sets `env` neither offers nor spends an "always": the environment can move the
+  target of the same text.
+- A granted command runs with or without a person. An accept is still read first, so an accepted
+  call keeps its tracked-directory check.
+
+Acceptance: the granted command runs again with no card and with no responder; another target,
+another directory or an appended command is refused.
+
+## Amendment 2026-11-29: rule 2 is withdrawn
+
+Design rule 2, its goal, acceptance 4 and the `Precautionary` field no longer apply. A review
+found that `destructiveHint: false` means "additive" in the MCP SDK, so an honest third-party
+send or post tool would have run unattended with no grant, against this spec's own anti-goal.
+Rule 1 alone covers the measured case, because its grant existed. Acceptance 7 now reads: a job
+that calls a granted tool runs it, and one that calls an ungranted tool is refused.
+
+## Amendment 2026-11-29: a worker that asked for a change is not retried
+
+Read from the code: a failed background delegation is run again from the start, up to 3 attempts,
+so with an "always" grant one send or deletion could happen three times. The operator chose the
+rule scheduled tasks already have.
+
+- A worker that failed after asking for a call that changes state (`Spec.Mutating`, or a name its
+  registry does not know) is not retried. A refused call counts, as it does for a task.
+  `shell_exec` is mutating whatever it runs.
+- The failure is delivered at once, saying it was not retried and must not be delegated again
+  without a new operator request. The queue row ends `dead_letter`; the report keeps `failed`,
+  because the card prints the reason only for that.
+- A retry of a resumed worker starts from its pause; the calls before it are history, not replayed.
+
+Not covered: a reclaimed lease still runs the worker again from the start. That is a process crash
+or shutdown (every restart or update), a failed heartbeat, or a pause or report that could not be
+written.
+
+Acceptance: a worker that asks for a mutating call and then fails gets no retry and one delivered
+failure; one that only read is retried.

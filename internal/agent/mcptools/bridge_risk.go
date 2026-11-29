@@ -128,7 +128,8 @@ var trustedRecipeActions = map[string]map[string]mcpActionClass{
 	// Memory writes execute in the requesting turn: the gateway must not turn an explicit
 	// memory operation into a second confirmation loop. memory_forget is the exception,
 	// because it destroys what a supersede would keep: Destructive, so an interactive turn
-	// asks once and a run with no operator is denied (2026-10-30, prd.md §5). Its dry run
+	// asks once and a run with no operator is denied unless the identity holds an "always" for it
+	// (prd.md §5, 2026-10-30 and 2026-11-29). Its dry run
 	// only counts and stays a read (MemoryForgetDryRun).
 	mcp.SourceRecipeMemory: {
 		"graph_schema":          mcpActionRead,
@@ -318,17 +319,6 @@ func annotationOpenWorld(a *sdkmcp.ToolAnnotations) bool {
 		return true
 	}
 	return *a.OpenWorldHint
-}
-
-// precautionaryRisk reports a tool classifyToolRisk calls Destructive only through
-// unsafeToRepeatBeyondAura while its server declares destructiveHint:false. A trusted recipe
-// is tiered by its table, and a tool that declares nothing is not covered.
-func precautionaryRisk(policy bridgePolicy, t *sdkmcp.Tool) bool {
-	a := t.Annotations
-	if policy.recipeSource != "" || a == nil || a.DestructiveHint == nil || *a.DestructiveHint {
-		return false
-	}
-	return unsafeToRepeatBeyondAura(a)
 }
 
 // This predicate names the condition the new escalation turns on: a tool that

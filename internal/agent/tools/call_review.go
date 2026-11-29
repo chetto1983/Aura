@@ -27,6 +27,8 @@ type CallReview struct {
 	Binding string
 	// RanNote tells the model what ran, when ExecuteArgs differ from its own arguments (AM-9).
 	RanNote string
+	// StandingAction is the subject an "always" on this call is kept under; "" offers none.
+	StandingAction string
 }
 
 // OperatorRequiredError refuses a call that needs the operator's accept and has none: a run with

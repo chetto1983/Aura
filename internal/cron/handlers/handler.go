@@ -121,9 +121,9 @@ type AgentDeps struct {
 	// disables the soft wall budget (the Budget's own wallclock still applies).
 	MaxDuration time.Duration
 	// Gateway is the Phase-35 policy PEP the ephemeral agent_job agent runs under. A
-	// headless job has no interactive responder, so a gated call with no "always" grant and
-	// no precaution exemption is denied with guidance and leaves a durable decision-fact
-	// keyed on the originating conversation UUID (Open Q1). nil is an Allow no-op.
+	// headless job has no interactive responder, so a gated call with no "always" grant is
+	// denied with guidance and leaves a durable decision-fact keyed on the originating
+	// conversation UUID (Open Q1). nil is an Allow no-op.
 	Gateway *gateway.Gateway
 	// Timezones and Location give the job's clock the identity's zone, then the deployment's
 	// (AURA_TIMEZONE). Without them the clock is the process zone, UTC in the appliance.

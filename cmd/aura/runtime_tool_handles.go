@@ -28,6 +28,8 @@ type runtimeToolHandles struct {
 	// exists, making the admin cross-session poll/kill recovery exemption reachable.
 	ShellPoll *tools.ShellPoll
 	ShellKill *tools.ShellKill
+	// ShellExec is retained so chat boot can wire its .Standing to the gateway.
+	ShellExec *tools.ShellExec
 	// SendFile is retained so serve boot can wire its .Assets to the live *assets.Service
 	// (VERIF-7 / WEBART-01): the pool-free manifest / CLI paths construct it with a nil Assets
 	// (path-only degrade, D-02), and serve.go sets Assets = the asset service once buildAssetService

@@ -125,14 +125,11 @@ func (g *Gateway) gatedNeed(ctx context.Context, rawArgs json.RawMessage, key Re
 		return
 	}
 	// A synchronous swarm worker inherits the turn's responder and has nobody on it.
-	switch {
-	case personPresent(ctx):
-		n.kind = needApproval
-	case n.spec.Precautionary && n.policy != PolicyAsk:
-		n.kind = needNone
-	default:
+	if !personPresent(ctx) {
 		n.kind = needNoApprover
+		return
 	}
+	n.kind = needApproval
 }
 
 // approvedCall is the operator's accept of exactly this call: the reservation key's

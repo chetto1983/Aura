@@ -22,7 +22,8 @@ import (
 
 // responderCtxKey marks a ctx as an interactive session with a positively-known human
 // responder (a live CLI REPL / cockpit SSE subscriber / live Telegram chat). A cron run and a
-// background delegation never carry it, so responderPresent defaults to false → DENY (D-03a).
+// background delegation never carry it, so responderPresent defaults to false → a gated call
+// is denied there unless the identity holds an "always" grant for it (D-03a, ADR 0041).
 // A synchronous swarm worker inherits it from the turn that spawned it: see personPresent.
 type responderCtxKey struct{}
 

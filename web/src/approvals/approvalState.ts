@@ -69,8 +69,8 @@ const SCOPES: readonly ApprovalScope[] = ['once', 'session', 'always'];
 
 /**
  * Decode a gateway scope option value, or null when the option is an ordinary choice.
- * The subject is the whole remainder after the second colon: neither a tool name nor a
- * multiplexed action contains a colon, so it needs no unescaping.
+ * The subject is the whole remainder after the second colon, so a colon inside it (a shell
+ * command) needs no unescaping.
  */
 export function parseScopeChoice(value: string): ScopeChoice | null {
   if (!value.startsWith(SCOPE_PREFIX)) return null;

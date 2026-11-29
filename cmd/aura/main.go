@@ -233,14 +233,15 @@ func buildBaseRegistryWithHandles(
 	// shell_exec is the full terminal — THE execution surface — and it runs inside the caller's
 	// per-identity box, never on the host. No tool below is given the HOST workspace root: every one
 	// of them resolves against the box's own /workspace, which is where the agent's files live.
-	reg.Register(&tools.ShellExec{
+	handles.ShellExec = &tools.ShellExec{
 		Background: handles.BackgroundShells,
 		Router:     sandboxRouter,
 		// A `npx skills add` typed here is answered by the SAME installer skill_manage uses,
 		// on the host, instead of succeeding into a box directory nothing loads (measured
 		// 2026-08-31 and 2026-09-04 by driving the real agent).
 		InstallHook: skillInstallHook(handles.SkillManage),
-	})
+	}
+	reg.Register(handles.ShellExec)
 	// shell_poll / shell_kill mirror Claude Code's BashOutput / KillBash: read new
 	// output from, and terminate, a background shell_exec job. The pointers
 	// are retained on handles (VERIF-7) so serve boot can wire .Caps to the live capability
