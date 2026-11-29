@@ -13,31 +13,29 @@ import (
 	"github.com/openai/openai-go/v3/packages/ssestream"
 )
 
-func consumeSDKStream(ctx context.Context, stream *ssestream.Stream[openai.ChatCompletionChunk], idle *idleRequestControl, out chan<- llm.Chunk) {
-	emit := func(chunk llm.Chunk) bool {
-		select {
-		case out <- chunk:
-			return true
-		case <-ctx.Done():
-			return false
-		}
-	}
+// consumeSDKStream forwards text and reasoning deltas as they arrive and the tool calls, the
+// finish reason and the usage once the stream ends cleanly. It returns the error that ends
+// the stream short of its finish reason, which llm.Pipe sends last.
+func consumeSDKStream(ctx context.Context, stream *ssestream.Stream[openai.ChatCompletionChunk], idle *idleRequestControl, emit func(llm.Chunk) error) error {
 	var accumulator openai.ChatCompletionAccumulator
 	var usage *llm.Usage
 	finishReason, provider := "", ""
 	for stream.Next() {
 		chunk := stream.Current()
 		if !accumulator.AddChunk(chunk) {
-			emit(llm.Chunk{Err: errors.New("openai_compat: rejected invalid stream chunk")})
-			return
+			return errors.New("openai_compat: rejected invalid stream chunk")
 		}
 		for choiceIndex := range chunk.Choices {
 			choice := &chunk.Choices[choiceIndex]
-			if choice.Delta.Content != "" && !emit(llm.Chunk{Text: choice.Delta.Content}) {
-				return
+			if choice.Delta.Content != "" {
+				if err := emit(llm.Chunk{Text: choice.Delta.Content}); err != nil {
+					return err
+				}
 			}
-			if reasoning := sdkReasoningDelta(choice.Delta); reasoning != "" && !emit(llm.Chunk{Reasoning: reasoning}) {
-				return
+			if reasoning := sdkReasoningDelta(choice.Delta); reasoning != "" {
+				if err := emit(llm.Chunk{Reasoning: reasoning}); err != nil {
+					return err
+				}
 			}
 			if choice.FinishReason != "" {
 				finishReason = choice.FinishReason
@@ -54,13 +52,16 @@ func consumeSDKStream(ctx context.Context, stream *ssestream.Stream[openai.ChatC
 	if usage != nil {
 		usage.ResponseID, usage.Provider = accumulator.ID, provider
 	}
+	// The idle watchdog cancels only the stream's own context, so it is asked first; a
+	// caller's context that is done ended the stream whatever the body reports.
 	if idle.firedIdle() {
-		emit(llm.Chunk{Err: ErrStreamIdleTimeout})
-		return
+		return ErrStreamIdleTimeout
+	}
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	if err := stream.Err(); err != nil {
-		emit(llm.Chunk{Err: adaptStreamError(err)})
-		return
+		return adaptStreamError(err)
 	}
 	if len(accumulator.Choices) > 0 {
 		for _, call := range accumulator.Choices[0].Message.ToolCalls {
@@ -72,19 +73,21 @@ func consumeSDKStream(ctx context.Context, stream *ssestream.Stream[openai.ChatC
 			if translated.Type == "" {
 				translated.Type = "function"
 			}
-			if !emit(llm.Chunk{ToolCall: &translated}) {
-				return
+			if err := emit(llm.Chunk{ToolCall: &translated}); err != nil {
+				return err
 			}
 		}
 	}
 	if finishReason != "" {
-		if !emit(llm.Chunk{FinishReason: finishReason}) {
-			return
+		if err := emit(llm.Chunk{FinishReason: finishReason}); err != nil {
+			return err
 		}
 	}
+	// A stream with no finish reason still bills its usage before its error. Once the finish
+	// reason is out, a context that ends costs only the usage chunk.
 	if usage != nil {
-		if !emit(llm.Chunk{Usage: usage}) {
-			return
+		if err := emit(llm.Chunk{Usage: usage}); err != nil && finishReason == "" {
+			return err
 		}
 	}
 	reasoningtrace.Record("openai_compat_stream_done", map[string]any{
@@ -92,8 +95,9 @@ func consumeSDKStream(ctx context.Context, stream *ssestream.Stream[openai.ChatC
 		"has_usage":     usage != nil,
 	})
 	if finishReason == "" {
-		emit(llm.Chunk{Err: errStreamMissingFinishReason})
+		return errStreamMissingFinishReason
 	}
+	return nil
 }
 
 func sdkReasoningDelta(delta openai.ChatCompletionChunkChoiceDelta) string {

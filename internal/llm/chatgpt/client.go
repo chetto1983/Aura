@@ -74,14 +74,11 @@ func (c *Client) Stream(ctx context.Context, req llm.Request) (<-chan llm.Chunk,
 	if err != nil {
 		return nil, err
 	}
-	out := make(chan llm.Chunk, 16)
-	go func() {
-		defer close(out)
+	return llm.Pipe(ctx, func(emit func(llm.Chunk) error) error {
 		defer cleanup()
 		defer func() { _ = stream.Close() }()
-		consumeStream(ctx, stream, firedIdle, out, token)
-	}()
-	return out, nil
+		return consumeStream(ctx, stream, firedIdle, emit, token)
+	}), nil
 }
 
 // openStream starts a Responses stream under the idle watchdog. The caller closes the stream
