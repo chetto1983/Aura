@@ -124,12 +124,29 @@ func (s *Store) AppendTurnSeq(ctx context.Context, p AppendTurnParams) (int, err
 		return p.Seq, nil
 	}
 
-	// Seq is allocated inside the tx, so the sidecar (keyed by seq) is spilled there
-	// too; record the spilled path so a rollback removes the orphaned file.
+	return s.appendAllocated(ctx, p, nil)
+}
+
+// AppendTurnAfter is AppendTurn at the next seq, in a transaction that first runs claim: a state
+// change the turn must commit with, which also decides whether the turn is written at all. A claim
+// that fails rolls back before a row or a sidecar is written.
+func (s *Store) AppendTurnAfter(ctx context.Context, p AppendTurnParams, claim func(context.Context, *sqlc.Queries) error) error {
+	_, err := s.appendAllocated(ctx, p, claim)
+	return err
+}
+
+// appendAllocated allocates the seq inside the tx, so the sidecar (keyed by seq) is spilled
+// there too; the spilled path is recorded so a rollback removes the orphaned file.
+func (s *Store) appendAllocated(ctx context.Context, p AppendTurnParams, claim func(context.Context, *sqlc.Queries) error) (int, error) {
 	var spilledPath string
 	if err := cleanupSidecarOnTxError(
 		func() error {
 			return db.WithCallerIdentityTx(ctx, s.pool, func(q *sqlc.Queries) error {
+				if claim != nil {
+					if err := claim(ctx, q); err != nil {
+						return err
+					}
+				}
 				seq, err := s.allocateTurnSeq(ctx, q, p.ConversationID)
 				if err != nil {
 					return err

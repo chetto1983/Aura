@@ -159,8 +159,9 @@ type ResumeCommitter interface {
 	// before it writes anything.
 	CommitPause(ctx context.Context, assistantTurn conversations.AppendTurnParams, pauses []askuser.InsertParams, approvals []toolapprovals.Input) error
 	// CommitParkedOutcome moves a record whose pause is already resumed from one state to the
-	// next and appends the parked call's tool turn, in one tx: an accepted call that will not run
-	// gets its answer with its final state.
+	// next and appends the parked call's tool turn, in one tx, the move first: an approved call
+	// that ran gets its result with done, one that will not run its answer with its final state,
+	// and a move another process made first (toolapprovals.ErrUnavailable) appends nothing.
 	CommitParkedOutcome(ctx context.Context, recordID string, from, to toolapprovals.Status, turn conversations.AppendTurnParams) error
 	// HasToolApprovals reports whether the committer holds the record store.
 	HasToolApprovals() bool
