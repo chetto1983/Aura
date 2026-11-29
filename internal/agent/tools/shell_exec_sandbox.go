@@ -173,7 +173,7 @@ func (s *ShellExec) rejectMissingBoxDir(ctx context.Context, h usersandbox.BoxHa
 	if err != nil || res.ExitCode == 0 {
 		return nil
 	}
-	if strings.TrimSpace(cwdArg) != "" {
+	if strings.TrimSpace(cwdArg) != "" && !cwdWasPinnedFromTracking(ctx) {
 		return fmt.Errorf("shell_exec: cwd %q is not a directory in your workspace container; "+
 			"pass one that exists there, or create it first (mkdir -p)", dir)
 	}

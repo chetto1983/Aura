@@ -175,6 +175,16 @@ func TestRenderItalianRecognizedVariants(t *testing.T) {
 			want: "Approva il comando shell_exec?\ndirectory: /srv/aura\ncomando:\nrm example\nsha256: deadbeef",
 		},
 		{
+			name: "shell with env, background and timeout",
+			p: Presentation{Key: ShellKey, Params: map[string]string{
+				"cwd": "/srv/aura", "command": "rm example", "digest": "deadbeef",
+				"env": "A, B", "background": "true", "timeout_ms": "60000",
+			}},
+			//nolint:misspell // "comando" is the correct Italian noun, not English "commando".
+			want: "Approva il comando shell_exec?\ndirectory: /srv/aura\ncomando:\nrm example\nsha256: deadbeef" +
+				"\nvariabili d'ambiente: A, B\nin background: sì\ntimeout_ms: 60000",
+		},
+		{
 			name: "gateway with a target",
 			p: Presentation{Key: GatewayKey, Params: map[string]string{
 				"tool": "board", "risk": "destructive", "args": "action, id", "target": "Fattura fornitore · Fatto",
