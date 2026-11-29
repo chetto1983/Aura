@@ -101,6 +101,7 @@ func (d *backgroundCompletionDispatcher) NotifyShell(completion tools.Background
 		ConversationID: completion.SessionID,
 		Source:         steer.SourceShell,
 		Line:           formatShellCompletion(completion),
+		Unread:         completion.Unread,
 	})
 }
 

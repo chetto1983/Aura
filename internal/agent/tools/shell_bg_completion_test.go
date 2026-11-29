@@ -79,3 +79,25 @@ func TestBackgroundShellCompletionHookPanicDoesNotRewriteExit(t *testing.T) {
 		t.Fatalf("status = %q, want exited:7 after hook panic", status)
 	}
 }
+
+// A shell's completion says whether its final output was read: a poll of the finished shell needs
+// no wake, while one made while it still ran does not count.
+func TestBackgroundShellCompletionKnowsItsOutputWasRead(t *testing.T) {
+	sh, got := completionTestShell(t, "")
+	sh.snapshot(nil)
+	runBackgroundShellReaper(sh, func() error { return &bgBoxExit{code: 0} }, func() {})
+	var completion BackgroundShellCompletion
+	select {
+	case completion = <-got:
+	case <-time.After(time.Second):
+		t.Fatal("completion hook did not fire")
+	}
+
+	if !completion.Unread() {
+		t.Fatal("an output nobody read since the shell finished reports as read")
+	}
+	sh.snapshot(nil)
+	if completion.Unread() {
+		t.Fatal("a read output still reports as unread")
+	}
+}

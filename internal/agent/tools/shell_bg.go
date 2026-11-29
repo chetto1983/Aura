@@ -96,6 +96,8 @@ type bgShell struct {
 	killed   bool
 	expired  bool // TTL reaper terminated it (status "expired", MUSR-04)
 	exitCode *int
+	// finalRead is set by a poll of the finished shell: its last output has been read.
+	finalRead bool
 
 	// completionHook is the registry hook captured at start; completionSent is
 	// the exactly-once fence shared by normal, killed/expired and panic exits.
@@ -185,6 +187,7 @@ func (s *bgShell) snapshot(filter *regexp.Regexp) (chunk, status string) {
 		s.readOff = 0
 	}
 	status = s.statusLocked()
+	s.finalRead = s.finalRead || s.done
 	return chunk, status
 }
 
