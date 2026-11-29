@@ -186,20 +186,23 @@ func renderAndAnswerPauses(ctx context.Context, d replDeps, reader *bufio.Reader
 }
 
 // promptForPause renders the pause inline per kind (D-A3-02) and reads the answer:
-// clarification = free-text; approval = [y/N] default No; choice = numbered 1..N.
+// clarification = free-text; approval = [y/N] default No, or numbered 1..N when it offers
+// options; choice = numbered 1..N.
 // It reads from the SHARED REPL reader (WR-01) — never a fresh bufio.Reader over the
 // same stdin, which would drop buffered scripted input.
 func promptForPause(d replDeps, p askuser.Pending, reader *bufio.Reader) runner.ResponseInput {
-	switch p.Kind {
-	case tools.KindApproval:
+	opts := decodePauseOptions(p.Options)
+	switch {
+	case p.Kind == tools.KindApproval && len(opts) == 0:
 		_, _ = fmt.Fprintf(d.out, "\n\x1b[1m? %s\x1b[0m [y/N] ", p.Question)
 		line, _ := reader.ReadString('\n')
 		if isYes(trimLine(line)) {
 			return runner.ResponseInput{Action: askuser.ActionAccept, Content: "yes"}
 		}
 		return runner.ResponseInput{Action: askuser.ActionDecline}
-	case tools.KindChoice:
-		opts := decodePauseOptions(p.Options)
+	// An approval that offers options is answered by one, as a choice is (T12-C4): its accept
+	// must name a stored option, and anything else declines.
+	case p.Kind == tools.KindApproval || p.Kind == tools.KindChoice:
 		_, _ = fmt.Fprintf(d.out, "\n\x1b[1m? %s\x1b[0m\n", p.Question)
 		for i, o := range opts {
 			_, _ = fmt.Fprintf(d.out, "  %d) %s\n", i+1, o.Label)

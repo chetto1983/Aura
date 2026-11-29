@@ -175,7 +175,8 @@ func TestShellReviewBindsTheTrackedBoxCwd(t *testing.T) {
 }
 
 // D14 (spec at 6d5f72b4c): under server_production the gateway never parks, and the tool's own
-// need still reaches the operator, with no scope to choose: only the gateway grants one.
+// need still reaches the operator. Its card offers exactly one explicit choice, once: a grant is
+// only ever the gateway's, and no surface may answer a destructive card by free text (T12-C4).
 func TestToolSourceParksUnderServerProduction(t *testing.T) {
 	for _, profile := range []config.RuntimeProfile{config.ProfileServerProduction, config.ProfileDev} {
 		t.Run(string(profile), func(t *testing.T) {
@@ -192,8 +193,9 @@ func TestToolSourceParksUnderServerProduction(t *testing.T) {
 				!maps.Equal(p.Approval.Presentation.Params, card.Params) || p.Approval.SubjectTool != "" {
 				t.Fatalf("approval = %+v, want the shell's own card", p.Approval)
 			}
-			if p.Kind != tools.KindApproval || p.Priority != 80 || len(p.Options) != 0 || !strings.Contains(p.Question, "rm -rf build") {
-				t.Fatalf("pause = %+v, want an approval with no scope options", p)
+			if p.Kind != tools.KindApproval || p.Priority != 80 || !strings.Contains(p.Question, "rm -rf build") ||
+				len(p.Options) != 1 || p.Options[0].Value != "gateway_scope:once:shell_exec" || p.Options[0].Label != "Approve once" {
+				t.Fatalf("pause = %+v, want an approval whose one option is once", p)
 			}
 			key := gateway.ReservationKey{ConversationID: f.sessionID, ToolCallID: "R"}
 			if review, err := f.gw.Review(personCtx(), f.shell.Spec(), json.RawMessage(rmBuildArgs), key, nil); err != nil || review.Needed {
@@ -300,7 +302,7 @@ func TestUnauthorizedDestructiveCommandIsRefused(t *testing.T) {
 				t.Fatalf("a headless run parked %+v", pauses)
 			}
 			end := toolEnd(t, evs, "R")
-			want := "shell_exec `rm -rf build` needs the operator's approval and the operator is not in this run: it was not run."
+			want := "shell_exec `rm -rf build` in /workspace needs the operator's approval and the operator is not in this run: it was not run."
 			if !end.Refused || !strings.Contains(end.Error, want) {
 				t.Fatalf("R = %+v, want the refusal %q", end, want)
 			}

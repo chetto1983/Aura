@@ -94,6 +94,42 @@ func TestShellReviewAfterACdSiblingDoesNotRunInTheOldCwd(t *testing.T) {
 	}
 }
 
+// Ruling T12-C1: the conversation's first shell calls, nothing tracked yet. The card shows the
+// box's starting directory, and the cd that ran in the park round moved the shell, so the accept
+// refuses rather than delete proj/build.
+func TestFirstShellCallsAfterACdSiblingDoNotRunInTheOldCwd(t *testing.T) {
+	f := newShellFixture(t, config.ProfileSingleUserHardened)
+	cd, rm := toolCall("C", "shell_exec", `{"command":"cd proj"}`), toolCall("R", "shell_exec", rmBuildArgs)
+	_, p := f.park(cd, rm)
+	if p.Approval.Presentation.Params["cwd"] != "/workspace" || p.Approval.Binding != "tracked-cwd:" {
+		t.Fatalf("approval = %+v, want the starting directory on the card, bound to nothing tracked", p.Approval)
+	}
+	end := toolEnd(t, f.accept([]llm.ToolCall{cd, rm}, p, "C"), "R")
+
+	want := "`rm -rf build` was approved for /workspace but the shell is now in /workspace/proj: it was not run. Call it again if it is still needed."
+	if !strings.Contains(end.Error, want) {
+		t.Fatalf("R = %+v, want the D23 refusal %q", end, want)
+	}
+	if got := f.box.commands(); !slices.Equal(got, []string{"/workspace: cd proj"}) {
+		t.Fatalf("the box ran %v, want no rm", got)
+	}
+}
+
+// The same first call with no cd before it runs where its card said: the starting directory.
+func TestFirstShellCallRunsInTheStartingDirectory(t *testing.T) {
+	f := newShellFixture(t, config.ProfileSingleUserHardened)
+	rm := toolCall("R", "shell_exec", rmBuildArgs)
+	_, p := f.park(rm)
+	end := toolEnd(t, f.accept([]llm.ToolCall{rm}, p), "R")
+
+	if !strings.HasPrefix(end.ResultPreview, "[Aura ran it in /workspace]\n") {
+		t.Fatalf("R = %q, want it run in the starting directory", end.ResultPreview)
+	}
+	if got := f.box.commands(); !slices.Equal(got, []string{"/workspace: rm -rf build"}) {
+		t.Fatalf("the box ran %v", got)
+	}
+}
+
 // The converse, [rm -rf build (parked), cd other]: shell_exec writes, so the batch runs in order
 // and the cd is held behind the parked rm (ruling VM-D1). It never moves the shell, and the
 // accept runs the rm where its card said.

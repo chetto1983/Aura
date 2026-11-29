@@ -53,8 +53,11 @@ func shellCard(command, cwd string) approvaltext.Presentation {
 // time; Execute routes first, and a box that cannot route refuses the call either way.
 //
 // A cwd the model did not write comes from the shell's tracking, which a sibling cd changes
-// after this review: such a call is bound to it, and Execute refuses the accept once the shell
-// has moved. A cwd the model wrote is the one the operator approves, and runs there.
+// after this review: such a call is bound to the tracked directory, "" when nothing is tracked
+// yet (the conversation's first shell call, or the first after a restart), and Execute refuses
+// the accept once the shell is elsewhere (ruling T12-C1). The card and the executed call then
+// name the box's starting directory. A cwd the model wrote is the one the operator approves,
+// and runs there. Either way the command runs where the card said, or not at all.
 func (s *ShellExec) ReviewCall(ctx context.Context, raw json.RawMessage) (CallReview, error) {
 	var args shellExecArgs
 	var fields map[string]json.RawMessage
@@ -72,24 +75,26 @@ func (s *ShellExec) ReviewCall(ctx context.Context, raw json.RawMessage) (CallRe
 	if _, err := s.Router.Route(ctx); err != nil {
 		return CallReview{}, fmt.Errorf("shell_exec: your workspace container could not be reached, so the command was not run: %w", err)
 	}
-	cwd := s.boxWorkdir(ctx, args.Cwd)
+	explicit := strings.TrimSpace(args.Cwd) != ""
+	tracked := s.trackedCwd(ctx)
+	cwd := args.Cwd
+	if !explicit {
+		cwd = orStartDir(tracked)
+	}
 	card := shellCard(command, cwd)
 	if !approvaltext.Valid(card) {
 		return CallReview{}, errShellCardInvalid
 	}
 	review := CallReview{
-		Needed: true, Presentation: card,
+		Needed: true, Presentation: card, RanNote: "in " + cwd,
 		Question: shellApprovalQuestion(command, cwd, card.Params["digest"]),
+	}
+	if !explicit {
+		review.Binding = trackedCwdBinding + tracked
 	}
 	// The model's own arguments with what the card shows: a string always encodes.
 	fields["command"], _ = json.Marshal(command)
-	if cwd != "" {
-		fields["cwd"], _ = json.Marshal(cwd)
-		review.RanNote = "in " + cwd
-		if strings.TrimSpace(args.Cwd) == "" {
-			review.Binding = trackedCwdBinding + cwd
-		}
-	}
+	fields["cwd"], _ = json.Marshal(cwd)
 	executeArgs, err := json.Marshal(fields)
 	if err != nil {
 		return CallReview{}, fmt.Errorf("shell_exec: encode the reviewed call: %w", err)
@@ -104,7 +109,7 @@ func (s *ShellExec) requireReviewedCall(ctx context.Context, raw json.RawMessage
 	if destructive, err := destructiveShellMatch(command); err != nil || !destructive {
 		return err
 	}
-	if err := RequireApproval(ctx, "shell_exec", raw, approvaltext.Brief(shellCard(command, cwd))); err != nil {
+	if err := RequireApproval(ctx, "shell_exec", raw, approvaltext.Brief(shellCard(command, orStartDir(cwd)))); err != nil {
 		return err
 	}
 	call, _ := ApprovedCallFor(ctx)
@@ -121,8 +126,17 @@ func (s *ShellExec) requireReviewedCall(ctx context.Context, raw json.RawMessage
 			"it was not run. Call it again if it is still needed.", command, pinned))
 	default:
 		return notRunError(fmt.Sprintf("`%s` was approved for %s but the shell is now in %s: it was not run. "+
-			"Call it again if it is still needed.", command, pinned, tracked))
+			"Call it again if it is still needed.", command, orStartDir(pinned), tracked))
 	}
+}
+
+// orStartDir names the box's starting directory for "": nothing tracked, and no cwd written, is
+// where a box command runs, the container's WorkingDir (usersandbox's workspace mount).
+func orStartDir(dir string) string {
+	if dir == "" {
+		return boxWorkspaceRoot
+	}
+	return dir
 }
 
 // notRunError is a refusal the model reads verbatim, sentences and all. It is not

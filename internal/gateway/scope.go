@@ -131,6 +131,13 @@ func scopeOptions(s grantSubject, policy Policy) []ScopeOption {
 	return out
 }
 
+// OnceOption is the only choice on a card the tool's own review parks while the gateway
+// does not ask: the accept authorizes that call and nothing more, and the operator picks it
+// rather than typing a free reply (T12-C4).
+func OnceOption(spec tools.Spec, rawArgs json.RawMessage) ScopeOption {
+	return scopeOptions(subjectFor(spec, rawArgs), PolicyAsk)[0]
+}
+
 // ScopeForAnswer resolves an operator's answer against the scope options a parked call's
 // record stored when it was parked, so the scope honoured is the one on the button they
 // pressed. It matches the option's value — the stable, locale-free code — or its English

@@ -442,6 +442,31 @@ describe('InlineApprovalCard (APRV-02/03 / D-03/D-05/D-06)', () => {
     });
   });
 
+  // Ruling T12-C4: a tool's own card (a destructive shell command) carries one option, once, so
+  // it is a choice and never a free reply an empty answer could accept.
+  it('a tool-sourced shell card is an explicit once choice with no text field', async () => {
+    renderCard({
+      approval: approval({
+        token: 't-shell',
+        conversation_id: 'c-1',
+        kind: 'approval',
+        question: 'Approve shell_exec command?',
+        options: [{ label: 'Approve once', value: 'gateway_scope:once:shell_exec' }],
+        presentation: {
+          key: 'approval.shell.command',
+          params: { cwd: '/workspace/proj', command: 'rm -rf build', digest: 'ab12' },
+        },
+      }),
+    });
+    expect(screen.queryByRole('textbox')).toBeNull();
+    fireEvent.click(screen.getByRole('option', { name: 'Approve once' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    await waitFor(() => {
+      expect(calls).toHaveLength(1);
+    });
+    expect(calls[0]?.body).toEqual({ action: 'accept', content: 'gateway_scope:once:shell_exec' });
+  });
+
   it('a gateway approval graded destructive draws the destructive variant', () => {
     renderCard({
       approval: approval({

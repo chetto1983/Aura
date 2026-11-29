@@ -281,16 +281,37 @@ func TestAnExplicitCwdHasNoBinding(t *testing.T) {
 	}
 }
 
-// Before the conversation's first shell call nothing is tracked: the card names no directory,
-// the call keeps no binding and no ran note (D23: "a call reviewed with no tracked cwd has no
-// binding either").
-func TestAReviewWithNothingTrackedHasNoBinding(t *testing.T) {
+// Ruling T12-C1: before the conversation's first shell call, or after a restart, nothing is
+// tracked. The card and the executed call name the box's starting directory, and the call is
+// bound to "nothing tracked": it runs while that still holds, and refuses once a cd moved the
+// shell.
+func TestAReviewWithNothingTrackedBindsTheStartingDirectory(t *testing.T) {
 	t.Setenv("AURA_SHELL_DESTRUCTIVE_PATTERNS", rmPattern)
-	s := &ShellExec{Router: routerWith(markerBox())}
+	box := markerBox()
+	s := &ShellExec{Router: routerWith(box)}
 	review := reviewOf(t, s, "sess-fresh", map[string]any{"command": "rm -rf build"})
-	if _, named := executeArgs(t, review.ExecuteArgs)["cwd"]; named || review.Binding != "" || review.RanNote != "" ||
-		review.Presentation.Params["cwd"] != "" {
-		t.Fatalf("review = %+v, want no cwd, no binding and no ran note", review)
+	if executeArgs(t, review.ExecuteArgs)["cwd"] != "/workspace" || review.Binding != "tracked-cwd:" ||
+		review.RanNote != "in /workspace" || review.Presentation.Params["cwd"] != "/workspace" {
+		t.Fatalf("review = %+v, want the starting directory shown and run, bound to nothing tracked", review)
+	}
+	accept := acceptOf("sess-fresh", "call-rm", review)
+
+	moved := &ShellExec{Router: routerWith(box)}
+	moved.storeCwd(ctxWith(t, "sess-fresh", "call-cd"), "/workspace/proj")
+	_, err := executeAccepted(t, moved, accept)
+	want := "`rm -rf build` was approved for /workspace but the shell is now in /workspace/proj: it was not run. Call it again if it is still needed."
+	if err == nil || err.Error() != want {
+		t.Fatalf("after a cd: err = %v, want %q", err, want)
+	}
+	if ran := ranCommands(box); len(ran) != 0 {
+		t.Fatalf("the box ran %v after a cd", ran)
+	}
+
+	if _, err := executeAccepted(t, s, accept); err != nil {
+		t.Fatalf("with nothing tracked: %v", err)
+	}
+	if ran := ranCommands(box); len(ran) != 1 || ran[0] != "/workspace: rm -rf build" {
+		t.Fatalf("the box ran %v, want the rm once in the starting directory", ran)
 	}
 }
 

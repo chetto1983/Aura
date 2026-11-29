@@ -127,3 +127,23 @@ func TestPromptForPause_SharedReader_WR01(t *testing.T) {
 		t.Fatalf("second prompt over the SAME reader read %q, want 'second answer'", r2.Content)
 	}
 }
+
+// Ruling T12-C4: an approval that carries options, such as a destructive shell card's one
+// "once", is answered by picking one, never by a typed yes. Anything else declines.
+func TestApprovalWithOptionsIsAnsweredByItsOption(t *testing.T) {
+	d, out, _ := testChatDeps(t, "", agenttest.NewFakeClient())
+	p := askuser.Pending{
+		Token: "tok", ToolCallID: "R", Kind: tools.KindApproval, Question: "Approve shell_exec command?",
+		Options: []byte(`[{"label":"Approve once","value":"gateway_scope:once:shell_exec"}]`),
+	}
+	if got := promptForPause(d, p, bufio.NewReader(strings.NewReader("1\n"))); got.Action != askuser.ActionAccept ||
+		got.Content != "gateway_scope:once:shell_exec" {
+		t.Fatalf("answer = %+v, want the accept of the once option", got)
+	}
+	if !strings.Contains(out.String(), "1) Approve once") {
+		t.Fatalf("prompt = %q, want the option listed", out.String())
+	}
+	if got := promptForPause(d, p, bufio.NewReader(strings.NewReader("y\n"))); got.Action != askuser.ActionDecline {
+		t.Fatalf("a typed yes = %+v, want a decline", got)
+	}
+}

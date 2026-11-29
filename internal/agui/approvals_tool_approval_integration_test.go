@@ -210,8 +210,39 @@ func (h *parkedHTTP) cards() map[string]string {
 	return out
 }
 
+// resolve answers a card as the cockpit does: an accept sends its first stored option, which the
+// resolve route requires of a parked call (T12-C4).
 func (h *parkedHTTP) resolve(token, action string) (int, string) {
-	return h.post("/api/approvals/"+token+"/resolve", `{"action":"`+action+`","content":"yes"}`)
+	content := "yes"
+	if action == askuser.ActionAccept {
+		content = h.firstOption(token)
+	}
+	return h.post("/api/approvals/"+token+"/resolve", `{"action":"`+action+`","content":"`+content+`"}`)
+}
+
+// firstOption is the value of the card's first option, "" once it left the queue.
+func (h *parkedHTTP) firstOption(token string) string {
+	h.t.Helper()
+	resp, err := http.Get(h.srv.URL + "/api/approvals")
+	if err != nil {
+		h.t.Fatalf("GET /api/approvals: %v", err)
+	}
+	defer resp.Body.Close()
+	var items []struct {
+		Token   string `json:"token"`
+		Options []struct {
+			Value string `json:"value"`
+		} `json:"options"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&items); err != nil {
+		h.t.Fatalf("decode approvals: %v", err)
+	}
+	for _, item := range items {
+		if item.Token == token && len(item.Options) > 0 {
+			return item.Options[0].Value
+		}
+	}
+	return ""
 }
 
 // statuses maps each record of the conversation, open or closed, by call id.
