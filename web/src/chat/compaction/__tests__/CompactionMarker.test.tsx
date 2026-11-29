@@ -11,6 +11,7 @@ import type { CompactionState } from '../api';
 const COMPACTED: CompactionState = {
   covers_through_seq: 12,
   source_turns: 9,
+  made_at_seq: 14,
   summary: 'The operator asked about skills; Aura listed them.',
   tokens_before: 41000,
   tokens_after: 2600,
@@ -22,7 +23,10 @@ describe('CompactionMarker', () => {
 
     expect(screen.getByText('Context compacted')).toBeTruthy();
     expect(screen.getByText(/9 earlier turns/)).toBeTruthy();
-    expect(screen.getByText(/41k → 2.6k tokens/)).toBeTruthy();
+    // The context gauge reads the last request's input, so it cannot move until the next
+    // turn: the marker says what that turn will start from (lab VM 2026-11-29, 81.6k before
+    // and after /compact).
+    expect(screen.getByText(/next turn starts from 2.6k tokens instead of 41k/)).toBeTruthy();
   });
 
   // Machine-facing text, disclosed on demand: a page of summary rendered inline would bury
@@ -50,7 +54,7 @@ describe('CompactionMarker', () => {
   it('omits the token counts a re-read cannot know', () => {
     render(
       <CompactionMarker
-        state={{ covers_through_seq: 12, source_turns: 9, summary: 'condensed' }}
+        state={{ covers_through_seq: 12, source_turns: 9, made_at_seq: 14, summary: 'condensed' }}
       />,
     );
 
@@ -59,7 +63,11 @@ describe('CompactionMarker', () => {
   });
 
   it('offers no disclosure when there is no summary text to disclose', () => {
-    render(<CompactionMarker state={{ covers_through_seq: 4, source_turns: 2, summary: '' }} />);
+    render(
+      <CompactionMarker
+        state={{ covers_through_seq: 4, source_turns: 2, made_at_seq: 4, summary: '' }}
+      />,
+    );
 
     expect(screen.getByRole('button').hasAttribute('disabled')).toBe(true);
   });

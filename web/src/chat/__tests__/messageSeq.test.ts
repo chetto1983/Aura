@@ -91,15 +91,15 @@ describe('turnSeqsFromDelta', () => {
 describe('compactionAnchorId', () => {
   const thread = [persisted(1), persisted(2), persisted(3), persisted(4)];
 
-  it('anchors on the last message the summary speaks for', () => {
+  it('anchors on the last message that existed when the compaction was made', () => {
     expect(compactionAnchorId(thread, 2)).toBe('msg-2');
   });
 
-  it('anchors on the first message when the summary speaks for it alone', () => {
+  it('anchors on the first message when it was the only one then', () => {
     expect(compactionAnchorId(thread, 1)).toBe('msg-1');
   });
 
-  it('anchors on the last message when the watermark covers everything', () => {
+  it('anchors on the last message when every visible one existed then', () => {
     expect(compactionAnchorId(thread, 99)).toBe('msg-4');
   });
 
@@ -107,9 +107,9 @@ describe('compactionAnchorId', () => {
     expect(compactionAnchorId(thread, 0)).toBeUndefined();
   });
 
-  // A window that starts past the watermark draws nothing rather than a marker at the top
-  // claiming to describe turns that are not on screen.
-  it('draws no marker when the watermark falls before every visible message', () => {
+  // A window that starts past the compaction draws nothing rather than a marker at the top
+  // claiming to mark a moment that is not on screen.
+  it('draws no marker when the compaction falls before every visible message', () => {
     expect(compactionAnchorId([persisted(8), persisted(9)], 4)).toBeUndefined();
   });
 

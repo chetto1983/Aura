@@ -144,6 +144,7 @@ async function installComposerRoutes(page: Page) {
       body: JSON.stringify({
         covers_through_seq: 2,
         source_turns: 2,
+        made_at_seq: 2,
         summary: 'The operator asked about skills; Aura listed them.',
         tokens_before: 41000,
         tokens_after: 2600,
@@ -270,7 +271,7 @@ test.describe('cockpit composer / menu — open→filter→select→send carries
     await installComposerRoutes(page);
     // A two-turn transcript, so the marker has a message to sit under: the snapshot ids
     // (msg-1, msg-2) are what the client reads back as backendSeq, and the mocked POST
-    // answers covers_through_seq=2 — the second turn.
+    // answers made_at_seq=2 — the second turn, the last one when it was made.
     await page.route('**/threads/*/messages', (route) =>
       route.fulfill({
         status: 200,

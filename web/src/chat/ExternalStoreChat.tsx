@@ -460,7 +460,10 @@ export function ExternalStoreChat({
                       a synthetic entry in the list would be one the runtime could branch
                       from, edit, or hand to a re-run. */}
                       {message.id === compaction.anchorId ? (
-                        <CompactionMarker state={compaction.state} />
+                        <CompactionMarker
+                          state={compaction.state}
+                          reveal={compaction.justCompacted}
+                        />
                       ) : null}
                     </>
                   )}

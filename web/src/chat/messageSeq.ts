@@ -57,17 +57,18 @@ export function turnSeqsFromDelta(ops: readonly JSONPatchOp[]): {
   };
 }
 
-/** The id of the message the compaction marker belongs AFTER: the last one the summary
- * speaks for. Undefined when nothing is compacted, or when the watermark falls before the
- * first visible message — a thread scrolled to a window that starts past it draws no marker
- * rather than one at the top pretending to describe turns that are not there. */
+/** The id of the message the compaction marker belongs AFTER: the last one that existed when
+ * the compaction was made, the one at or before madeAtSeq. Undefined when nothing is
+ * compacted, or when that point falls before the first visible message — a thread scrolled to
+ * a window that starts past it draws no marker rather than one at the top pretending to mark
+ * a moment that is not on screen. */
 export function compactionAnchorId(
   messages: readonly ThreadMessageLike[],
-  coversThroughSeq: number,
+  madeAtSeq: number,
 ): string | undefined {
   for (let index = messages.length - 1; index >= 0; index--) {
     const seq = backendSeqAt(messages, index);
-    if (seq !== undefined && seq <= coversThroughSeq) return messages[index]?.id;
+    if (seq !== undefined && seq <= madeAtSeq) return messages[index]?.id;
   }
   return undefined;
 }

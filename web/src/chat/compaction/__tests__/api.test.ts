@@ -25,6 +25,7 @@ describe('compactConversation', () => {
         jsonResponse(200, {
           covers_through_seq: 12,
           source_turns: 9,
+          made_at_seq: 14,
           summary: 'the thread so far',
           tokens_before: 41000,
           tokens_after: 2600,

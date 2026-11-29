@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Scissors } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatTokens } from '../footerMetrics';
@@ -18,17 +18,27 @@ import type { CompactionState } from './api';
 
 export interface CompactionMarkerProps {
   readonly state: CompactionState;
+  /** Scroll the marker into view: it answers the command the operator just typed. A marker
+   * read back on a reload is where the operator left it, not a place to jump to. */
+  readonly reveal?: boolean;
 }
 
-export function CompactionMarker({ state }: CompactionMarkerProps) {
+export function CompactionMarker({ state, reveal = false }: CompactionMarkerProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (reveal) section.current?.scrollIntoView({ block: 'nearest' });
+  }, [reveal]);
   const before = state.tokens_before ?? 0;
   const after = state.tokens_after ?? 0;
-  const showSaved = before > 0 && after > 0;
+  // Only the POST knows them, and the context gauge cannot show them before the next turn: it
+  // reads the last request's input. So the marker says what that turn will start from.
+  const showNextTurn = before > 0 && after > 0;
 
   return (
     <section
+      ref={section}
       data-testid="compaction-marker"
       aria-label={t('chat.compaction.marker')}
       className="my-2 flex flex-col gap-2"
@@ -56,10 +66,10 @@ export function CompactionMarker({ state }: CompactionMarkerProps) {
               })}
             </span>
           ) : null}
-          {showSaved ? (
+          {showNextTurn ? (
             <span className="font-mono [font-variant-numeric:tabular-nums]">
               ·{' '}
-              {t('chat.compaction.saved', {
+              {t('chat.compaction.nextTurn', {
                 before: formatTokens(before),
                 after: formatTokens(after),
               })}

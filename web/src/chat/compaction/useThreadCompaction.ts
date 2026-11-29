@@ -17,6 +17,8 @@ export interface ThreadCompaction {
   readonly state: CompactionState;
   readonly running: boolean;
   readonly failure: CompactionFailure | undefined;
+  /** True while the marker shows what this tab's own `/compact` just answered. */
+  readonly justCompacted: boolean;
   readonly dismissFailure: () => void;
   /** The id of the message the marker sits under; undefined ⇒ no marker. */
   readonly anchorId: string | undefined;
@@ -48,14 +50,15 @@ export function useThreadCompaction(
   );
 
   const anchorId = useMemo(
-    () => compactionAnchorId(messages, state.covers_through_seq),
-    [messages, state.covers_through_seq],
+    () => compactionAnchorId(messages, state.made_at_seq),
+    [messages, state.made_at_seq],
   );
 
   return {
     state,
     running: compaction.running,
     failure: compaction.failure,
+    justCompacted: compaction.justCompacted,
     dismissFailure: compaction.dismissFailure,
     anchorId,
     runCommand,
