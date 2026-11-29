@@ -3,16 +3,13 @@
 package runner
 
 import (
-	"encoding/json"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/chetto1983/aura/internal/agent/agenttest"
-	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/askuser"
 	"github.com/chetto1983/aura/internal/llm"
-	"github.com/chetto1983/aura/internal/messagedrafts"
 	"github.com/chetto1983/aura/internal/steer"
 	"github.com/chetto1983/aura/internal/toolapprovals"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -111,15 +108,7 @@ func TestRuntimeLeftoverSteerDuringAPendingCardIsKept(t *testing.T) {
 // its clock back.
 func TestWakeBehindAPendingDraftRunsNothing(t *testing.T) {
 	pool := migratedRunnerPool(t)
-	send := &parkFixtureTool{spec: tools.Spec{
-		Name: "whatsapp__send_message", Summary: "send", Description: "send", Parameters: json.RawMessage(`{"type":"object"}`),
-		TrustedRecipeSource: "recipe:whatsapp", TrustedRecipeTool: "send_message", Mutating: true, Destructive: true,
-	}}
-	c := newContinuation(t, pool, []tools.Tool{send},
-		[]llm.ToolCall{agenttest.MakeToolCall("S", "whatsapp__send_message", `{"recipient":"12345","message":"ciao"}`)},
-		agenttest.TextChunks("stop", "ok"))
-	c.r.messageDrafts = messagedrafts.NewStore(pool)
-	t.Cleanup(func() { c.exec(`DELETE FROM aura.message_drafts WHERE conversation_id=$1`, c.convID) })
+	c := newDraftContinuation(t, pool, []llm.ToolCall{sendCall}, agenttest.TextChunks("stop", "ok"))
 	store := c.withSteer(time.Hour)
 	if _, err := drain(c.r.Turn(ownerCtx(), c.convID, new("send it"))); err != nil {
 		t.Fatal(err)
@@ -156,20 +145,12 @@ func TestWakeBehindAPendingDraftRunsNothing(t *testing.T) {
 // stand-in, and runs.
 func TestWakeBehindAnExpiredDraftRuns(t *testing.T) {
 	pool := migratedRunnerPool(t)
-	send := &parkFixtureTool{spec: tools.Spec{
-		Name: "whatsapp__send_message", Summary: "send", Description: "send", Parameters: json.RawMessage(`{"type":"object"}`),
-		TrustedRecipeSource: "recipe:whatsapp", TrustedRecipeTool: "send_message", Mutating: true, Destructive: true,
-	}}
-	c := newContinuation(t, pool, []tools.Tool{send},
-		[]llm.ToolCall{agenttest.MakeToolCall("S", "whatsapp__send_message", `{"recipient":"12345","message":"ciao"}`)},
-		agenttest.TextChunks("stop", "ok"))
-	c.r.messageDrafts = messagedrafts.NewStore(pool)
-	t.Cleanup(func() { c.exec(`DELETE FROM aura.message_drafts WHERE conversation_id=$1`, c.convID) })
+	c := newDraftContinuation(t, pool, []llm.ToolCall{sendCall}, agenttest.TextChunks("stop", "ok"))
 	store := c.withSteer(time.Hour)
 	if _, err := drain(c.r.Turn(ownerCtx(), c.convID, new("send it"))); err != nil {
 		t.Fatal(err)
 	}
-	c.exec(`UPDATE aura.message_drafts SET expires_at = now() - interval '1 minute' WHERE conversation_id=$1`, c.convID)
+	c.expireDrafts()
 	calls := c.modelCalls()
 	if _, err := drain(c.r.WakeWithSteer(ownerCtx(), c.convID, store, steer.SourceShell, "the export completed")); err != nil {
 		t.Fatal(err)

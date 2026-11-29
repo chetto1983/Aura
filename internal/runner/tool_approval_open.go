@@ -37,10 +37,11 @@ type PathReader interface {
 	PathAfter(ctx context.Context, conversationID string, leafSeq, anchorSeq int) (anchor conversations.PathTurn, after []conversations.PathTurn, onPath bool, err error)
 }
 
-// parkedTurnState is the open parked turn of a conversation (D24): its records, how many of its
-// other cards (drafts, host review) are still pending, and when its last card was decided.
+// parkedTurnState is the open parked turn of a conversation (D24): its calls and records, how many
+// of its other cards (drafts, host review) are still pending, and when its last card was decided.
 type parkedTurnState struct {
 	AssistantSeq  int
+	Calls         []string
 	Records       []toolapprovals.Record
 	PendingCards  int
 	LastDecidedAt time.Time
@@ -92,7 +93,7 @@ func (r *Runner) openParkedTurnOn(ctx context.Context, convID string, leaf int) 
 	if err != nil {
 		return parkedTurnState{}, true, err
 	}
-	state := parkedTurnState{AssistantSeq: seq}
+	state := parkedTurnState{AssistantSeq: seq, Calls: anchor.Calls}
 	if state.Records, err = r.toolApprovals.Decided(ctx, owner, convID, state.AssistantSeq); err != nil {
 		return parkedTurnState{}, true, fmt.Errorf("read the parked turn's records: %w", err)
 	}
@@ -101,7 +102,7 @@ func (r *Runner) openParkedTurnOn(ctx context.Context, convID string, leaf int) 
 		return parkedTurnState{}, true, fmt.Errorf("read the parked turn's cards: %w", err)
 	}
 	for _, p := range pending {
-		if slices.Contains(anchor.Calls, p.ToolCallID) {
+		if slices.Contains(state.Calls, p.ToolCallID) {
 			state.PendingCards++
 		}
 	}
@@ -179,17 +180,47 @@ func (r *Runner) steersMustWait(ctx context.Context, convID string) (bool, error
 	if err != nil {
 		return false, fmt.Errorf("read the conversation's cards: %w", err)
 	}
-	return slices.ContainsFunc(pending, isDraftReview), nil
+	for _, p := range pending {
+		if !isDraftReview(p) {
+			continue
+		}
+		if held, err := r.draftHolds(ctx, p); err != nil || held {
+			return held, err
+		}
+	}
+	return false, nil
 }
 
 func isDraftReview(p askuser.Pending) bool { return messagedrafts.IsReviewPause(p.ResumeContext) }
 
+// draftHolds reports a review pause whose draft is still there: a missing draft sends nothing.
+// Without a readable draft id or the draft store, the pause alone counts.
+func (r *Runner) draftHolds(ctx context.Context, p askuser.Pending) (bool, error) {
+	id, ok := messagedrafts.PauseDraftID(p.ResumeContext)
+	if !ok || r.messageDrafts == nil {
+		return true, nil
+	}
+	_, err := r.messageDrafts.Get(ctx, identityctx.IdentityID(ctx), id)
+	if errors.Is(err, messagedrafts.ErrUnavailable) {
+		return false, nil
+	}
+	if err != nil {
+		return true, fmt.Errorf("read the card's draft: %w", err)
+	}
+	return true, nil
+}
+
 // answerExpiredDrafts answers the review of each draft that expired unanswered: it can send
 // nothing, while its pause would hold the conversation until the 48 h sweep. The model then reads
-// that nothing was sent.
+// that nothing was sent. While a parked turn is open, only its own drafts are answered: an older
+// draft's answer would land after the parked turn, which would then never be ready.
 func (r *Runner) answerExpiredDrafts(ctx context.Context, convID string) error {
 	if r.messageDrafts == nil || r.pause == nil {
 		return nil
+	}
+	parked, open, err := r.openParkedTurn(ctx, convID)
+	if err != nil {
+		return err
 	}
 	pending, err := r.pause.ListPending(ctx, convID)
 	if err != nil {
@@ -197,7 +228,7 @@ func (r *Runner) answerExpiredDrafts(ctx context.Context, convID string) error {
 	}
 	for _, p := range pending {
 		id, ok := messagedrafts.PauseDraftID(p.ResumeContext)
-		if !ok {
+		if !ok || open && !slices.Contains(parked.Calls, p.ToolCallID) {
 			continue
 		}
 		draft, err := r.messageDrafts.Reconcile(ctx, identityctx.IdentityID(ctx), id)
