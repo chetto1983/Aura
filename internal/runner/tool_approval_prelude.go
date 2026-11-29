@@ -3,10 +3,8 @@ package runner
 import (
 	"context"
 	"fmt"
-	"log/slog"
 
 	"github.com/chetto1983/aura/internal/identityctx"
-	"github.com/chetto1983/aura/internal/redact"
 	"github.com/chetto1983/aura/internal/toolapprovals"
 )
 
@@ -36,7 +34,7 @@ func (r *Runner) startApprovedCall(ctx context.Context, call persistedCall, tool
 
 // settleApprovedCall ends an approved call's record once its tool turn is stored: done when it ran,
 // not_run when it was refused (a hook, D22, or the gateway) or never started. The last one releases
-// the steers held behind the parked turn; a failed release leaves them held, never lost.
+// the steers held behind the parked turn.
 func (r *Runner) settleApprovedCall(ctx context.Context, tr *turnTracker, call persistedCall, toolCallID string, refused bool) error {
 	from, to := toolapprovals.StatusRunning, toolapprovals.StatusDone
 	if !call.started {
@@ -53,9 +51,6 @@ func (r *Runner) settleApprovedCall(ctx context.Context, tr *turnTracker, call p
 			return nil
 		}
 	}
-	if err := r.releaseIfClosed(ctx, tr.convID); err != nil {
-		slog.Warn("runner: the steers behind a closed parked turn stay held",
-			"conv", redact.Line(tr.convID), "err", redact.Line(err.Error()))
-	}
+	r.releaseIfClosed(ctx, tr.convID)
 	return nil
 }

@@ -2,6 +2,7 @@ package agui
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -120,5 +121,62 @@ func TestBranchEdit_UnknownThread404(t *testing.T) {
 	if resp.StatusCode != http.StatusNotFound || store.forks.Load() != 0 {
 		raw, _ := io.ReadAll(resp.Body)
 		t.Fatalf("edit unknown thread status = %d (forks %d), want 404 and none: %s", resp.StatusCode, store.forks.Load(), raw)
+	}
+}
+
+// closingRunner records the forks the store had made when the edit closed the parked turn.
+type closingRunner struct {
+	guardedScriptedRunner
+	store         *fakeConvStore
+	closeErr      error
+	closed        int
+	forksAtClose  int32
+	lockedAtClose bool
+}
+
+func (c *closingRunner) CloseParkedTurnForEdit(context.Context, string) error {
+	c.closed++
+	c.forksAtClose, c.lockedAtClose = c.store.forks.Load(), c.busy
+	return c.closeErr
+}
+
+func postEdit(t *testing.T, srvURL, tid string) (*http.Response, string) {
+	t.Helper()
+	resp, err := http.Post(srvURL+"/api/conversations/"+tid+"/edit", "application/json",
+		strings.NewReader(`{"diverge_seq":3,"content":"edited"}`))
+	if err != nil {
+		t.Fatalf("POST edit: %v", err)
+	}
+	t.Cleanup(func() { resp.Body.Close() })
+	raw, _ := io.ReadAll(resp.Body)
+	return resp, string(raw)
+}
+
+// An edit is a new message: under the thread lock it closes the parked turn before it forks, so
+// the closing answers land on the parked turn's chain, not under the fork (2026-11-29).
+func TestBranchEdit_ClosesTheParkedTurnBeforeTheFork(t *testing.T) {
+	const tid = "16161616-1616-1616-1616-161616161616"
+	store := &fakeConvStore{known: map[string]bool{tid: true}, forkLeaf: 5}
+	run := &closingRunner{store: store}
+	run.events = textTurn("branch reply")
+	srv := newTestServer(t, run, store)
+
+	if resp, raw := postEdit(t, srv.URL, tid); resp.StatusCode != http.StatusOK {
+		t.Fatalf("edit status = %d, want 200: %s", resp.StatusCode, raw)
+	}
+	if run.closed != 1 || run.forksAtClose != 0 || !run.lockedAtClose || store.forks.Load() != 1 {
+		t.Fatalf("closed %d (forks then %d, locked %v), forks %d; want one close under the lock before the one fork",
+			run.closed, run.forksAtClose, run.lockedAtClose, store.forks.Load())
+	}
+}
+
+func TestBranchEdit_AFailedCloseDoesNotFork(t *testing.T) {
+	const tid = "17171717-1717-1717-1717-171717171717"
+	store := &fakeConvStore{known: map[string]bool{tid: true}, forkLeaf: 5}
+	run := &closingRunner{store: store, closeErr: errors.New("records unavailable")}
+	srv := newTestServer(t, run, store)
+
+	if resp, raw := postEdit(t, srv.URL, tid); resp.StatusCode != http.StatusInternalServerError || store.forks.Load() != 0 {
+		t.Fatalf("edit status = %d, forks %d; want 500 and no fork: %s", resp.StatusCode, store.forks.Load(), raw)
 	}
 }

@@ -96,10 +96,10 @@ func isParkRoundPause(p askuser.Pending) bool {
 
 // recordToolApprovalGrants records the session or always grant of each accepted parked call,
 // after the resolve commit and before the continuation runs the call (D13). A grant answers only
-// the gateway's need; RecordGrant records nothing for a record without a grant subject. The record
-// then keeps the scope that took effect, which the call's reservation reports: an "always" that
-// degraded to session, or a scope no grant backs, is never reported as chosen (T5-Q3). A failed
-// write leaves the chosen scope, and is logged.
+// the gateway's need; RecordGrant records nothing for a record without a grant subject. The accept
+// stored the narrowest scope (storedScope), and only the scope that took effect widens it, which
+// the call's reservation reports (T5-Q3). A failed widen, or a crash before it, under-reports the
+// scope and never reports one no grant backs; the failure is logged.
 func (r *Runner) recordToolApprovalGrants(ctx context.Context, claims ...ResumeClaim) {
 	identity := identityctx.IdentityID(ctx)
 	for _, c := range claims {
@@ -109,25 +109,33 @@ func (r *Runner) recordToolApprovalGrants(ctx context.Context, claims ...ResumeC
 		rec := c.toolApproval.decided
 		effective := r.gateway.RecordGrant(ctx, gateway.GrantRequest{
 			ConversationID: rec.ConversationID, IdentityID: identity, OperatorID: identity,
-			Tool: rec.GrantTool, Action: rec.GrantAction, Scope: gateway.ApprovalScope(rec.Scope),
+			Tool: rec.GrantTool, Action: rec.GrantAction, Scope: c.toolApproval.scope,
 		})
 		if string(effective) == rec.Scope || r.toolApprovals == nil {
 			continue
 		}
 		if err := r.toolApprovals.SetScope(ctx, identity, rec.ID, string(effective)); err != nil {
-			slog.Warn("runner: the accepted call's record keeps the scope the operator chose",
+			slog.Warn("runner: the accepted call's record keeps the narrowest scope",
 				"tool_call_id", rec.ToolCallID, "effective", effective, "err", err)
 		}
 	}
 }
 
+// storedScope is the scope the decide transaction writes: the narrowest for an accept, since the
+// grant that may widen it is recorded only after the commit (D13).
+func (d *toolApprovalDecision) storedScope() string {
+	if d.to != toolapprovals.StatusAccepted {
+		return ""
+	}
+	return string(gateway.ScopeOnce)
+}
+
 // releaseAfterClaims gives the held steers back once the claims closed the conversation's last
 // open record: a decline or an expiry of the turn's last card.
-func (r *Runner) releaseAfterClaims(ctx context.Context, convID string, claims ...ResumeClaim) error {
-	if !slices.ContainsFunc(claims, func(c ResumeClaim) bool { return c.toolApproval != nil }) {
-		return nil
+func (r *Runner) releaseAfterClaims(ctx context.Context, convID string, claims ...ResumeClaim) {
+	if slices.ContainsFunc(claims, func(c ResumeClaim) bool { return c.toolApproval != nil }) {
+		r.releaseIfClosed(ctx, convID)
 	}
-	return r.releaseIfClosed(ctx, convID)
 }
 
 // cancelParkedTurn closes the conversation's open records as cancelled before a cancel, a Stop
@@ -145,5 +153,6 @@ func (r *Runner) cancelParkedTurn(ctx context.Context, owner, convID string) err
 	if err := r.closeParkedTurn(ctx, convID, records, toolapprovals.StatusCancelled); err != nil {
 		return err
 	}
-	return r.releaseIfClosed(ctx, convID)
+	r.releaseIfClosed(ctx, convID)
+	return nil
 }

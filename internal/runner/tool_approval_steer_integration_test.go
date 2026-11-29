@@ -196,6 +196,9 @@ func TestPreparePendingSteerDefersBehindAnOpenParkedTurn(t *testing.T) {
 	if seq != nil || ok || err != nil {
 		t.Fatalf("PreparePendingSteer = %v, %v, %v; want nil, false, nil", seq != nil, ok, err)
 	}
+	if at := c.steerExpiry("a saved report"); at.Valid {
+		t.Fatalf("the deferred report expires at %v, want it held behind the parked turn (D4.5)", at.Time)
+	}
 	if got := store.Drain(c.convID); len(got) != 1 || got[0].Text != "a saved report" {
 		t.Fatalf("queue = %+v, want the report untouched", got)
 	}

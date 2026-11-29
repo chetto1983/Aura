@@ -178,7 +178,7 @@ func (p *PoolResumeCommitter) decideToolApprovalTx(ctx context.Context, q *sqlc.
 	if d == nil {
 		return true, nil
 	}
-	decision := toolapprovals.Decision{PauseToken: claim.Token, To: d.to, Scope: string(d.scope)}
+	decision := toolapprovals.Decision{PauseToken: claim.Token, To: d.to, Scope: d.storedScope()}
 	if d.operator {
 		decision.OperatorID = identityctx.IdentityID(ctx)
 	}

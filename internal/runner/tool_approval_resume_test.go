@@ -85,7 +85,7 @@ func (c *approvalCommitter) CommitResumeBatch(ctx context.Context, claims []Resu
 		if d := cl.toolApproval; d != nil {
 			c.status[cl.Token] = d.to
 			d.decided, _ = c.recordLocked(cl.Token)
-			d.decided.Scope = string(d.scope)
+			d.decided.Scope = d.storedScope()
 		}
 		if cl.appendsAnswer() {
 			if err := c.conv.AppendTurn(ctx, cl.Turn); err != nil {
@@ -295,8 +295,8 @@ func TestScopeFromTheStoredOptions(t *testing.T) {
 	if _, err := h.r.SubmitAnswer(ownedCtx(), token, ResponseInput{Action: askuser.ActionAccept, Content: optionValue(t, h.pause, token, gateway.ScopeSession)}); err != nil {
 		t.Fatalf("SubmitAnswer: %v", err)
 	}
-	if got := c.claims[len(c.claims)-1].toolApproval; got.scope != gateway.ScopeSession || got.decided.Scope != string(gateway.ScopeSession) {
-		t.Fatalf("committed decision = %+v, want the session scope", got)
+	if got := c.claims[len(c.claims)-1].toolApproval; got.scope != gateway.ScopeSession || got.decided.Scope != string(gateway.ScopeOnce) {
+		t.Fatalf("committed decision = %+v, want the session scope chosen and once stored until the widen", got)
 	}
 }
 

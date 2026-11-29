@@ -350,7 +350,20 @@ every profile, as they do today ("what needs approval does not change"). An "alw
    In every other case:
    - a background wake (a steer, a completion) never runs an accepted record;
    - a new user message closes the turn's pending and accepted records as "not run";
+   - an edit (a fork that re-runs from an earlier message) is a new message too. Under the thread lock, before
+     the fork, it closes the parked turn's pending and accepted records as "not run", exactly as a message does
+     (amended 2026-11-29);
    - an accepted record expires on a TTL the plan sets, and is then closed "not run".
+
+   **Amendment 2026-11-29 (Task 6 review, I2).** It replaces "a branch run whose path does not reach the parked
+   turn changes nothing" (plan D4.4).
+   - **Why.** A closing answer has no parent of its own: it continues the turn written last. With a record left
+     open off the run's path, a later close (a message, the window sweep, an expiry) wrote the answer under the
+     fork's tail. The fork then carried a tool message with no call, and the parked turn's call stayed unanswered.
+     Closing before the fork writes every answer while the parked turn's chain is still the turn written last.
+     After that, no record is ever open off the run's path.
+   - **Cost.** An edit dismisses the parked turn's cards: the operator who forks gives up the pending and accepted
+     calls of the turn they left, as a new message does.
 4. **Reviews get the call context.** A review receives the call's context (conversation and call id) at park time,
    exactly as the host-review seam does. Session grants, the foreign-cancel check and the shell's working directory
    depend on it.
