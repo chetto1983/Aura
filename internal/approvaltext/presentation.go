@@ -270,7 +270,8 @@ func RenderItalian(p Presentation, fallback string) string {
 	case ShellKey:
 		//nolint:misspell // "comando" is the correct Italian noun, not English "commando".
 		return fmt.Sprintf("Approva il comando shell_exec?\ndirectory: %s\ncomando:\n%s\nsha256: %s", p.Params["cwd"], p.Params["command"], p.Params["digest"]) +
-			italianShellOptions(p.Params)
+			italianShellOptions(p.Params) +
+			"\nL'approvazione vale per il testo di questo comando in questa directory, e per ciò a cui quel testo rimanda quando viene eseguito."
 	case ScheduledKey:
 		if p.Params["when"] != "" && p.Params["summary"] != "" {
 			schedule := p.Params["schedule"]

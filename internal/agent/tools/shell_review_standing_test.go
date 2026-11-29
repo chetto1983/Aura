@@ -8,7 +8,8 @@ import (
 	"unicode/utf8"
 )
 
-// An "always" on a shell command covers that command in that directory and nothing else.
+// An "always" on a shell command covers that command text in that directory: another text or
+// another directory asks again.
 
 type standingStub map[string]bool
 
@@ -29,7 +30,7 @@ func TestAStandingApprovalRunsThatCommandThereAndNothingElse(t *testing.T) {
 		t.Fatalf("the granted command: %v", err)
 	}
 	for name, err := range map[string]error{
-		"another target":    run("rm -rf docs", "/workspace/out"),
+		"another command":   run("rm -rf docs", "/workspace/out"),
 		"another directory": run("rm -rf build", "/workspace/other"),
 		"an extra command":  run("rm -rf build && rm -rf docs", "/workspace/out"),
 	} {

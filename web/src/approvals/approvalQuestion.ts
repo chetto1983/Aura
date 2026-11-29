@@ -68,6 +68,7 @@ export function approvalQuestion(approval: Approval, t: TFunction): string {
         env && t('approval.question.shellEnv', { env }),
         background && t('approval.question.shellBackground'),
         timeout_ms && t('approval.question.shellTimeout', { timeout: timeout_ms }),
+        t('approval.question.shellScope'),
       ]
         .filter(Boolean)
         .join('\n');
