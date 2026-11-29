@@ -16,6 +16,21 @@ type SteerPusher interface {
 	Push(conv, source, text string) error
 }
 
+// LateNotice is a SteerPusher whose text is settled only once the conversation is idle: what the
+// turn ahead of the wake already read is left out, and false means there is nothing to say.
+type LateNotice interface {
+	SteerPusher
+	Notice() (string, bool)
+}
+
+// WakeText is what a wake pushes through pusher. It is asked under the conversation's lock.
+func WakeText(pusher SteerPusher, text string) (string, bool) {
+	if late, ok := pusher.(LateNotice); ok {
+		return late.Notice()
+	}
+	return text, true
+}
+
 // WakeWithSteer serialises an internally-generated steer with the conversation's
 // ordinary Runner turns. The lock is acquired before Push: an ending foreground
 // turn therefore cannot drain this row and leave a separately scheduled empty
@@ -52,13 +67,17 @@ func (r *Runner) WakeWithSteer(
 			yield(nil, err)
 			return
 		}
+		notice, due := WakeText(pusher, text)
+		if !due {
+			return
+		}
 		// A wake settles what it can of an open parked turn, then leaves the steer held behind it:
 		// a background wake never runs an accepted call (D4.5).
 		if _, _, err := r.settleParkedTurn(lockedCtx, convID, 0, time.Now()); err != nil {
 			yield(nil, fmt.Errorf("wake with steer: %w", err))
 			return
 		}
-		if err := pusher.Push(convID, source, text); err != nil {
+		if err := pusher.Push(convID, source, notice); err != nil {
 			yield(nil, fmt.Errorf("wake with steer: push: %w", err))
 			return
 		}

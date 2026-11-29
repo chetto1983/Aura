@@ -29,6 +29,8 @@ type BackgroundCallCompletion struct {
 	Tool      string
 	Status    string
 	Duration  time.Duration
+	// Unread reports whether the result still waits for tool_poll: a read one needs no wake.
+	Unread func() bool
 }
 
 // BackgroundCallCompletionHook receives one completion per promoted call that settles
@@ -305,7 +307,16 @@ func (b *BackgroundCalls) settle(task *backgroundCall, done <-chan callOutcome) 
 	notifyBackgroundCall(hook, BackgroundCallCompletion{
 		TaskID: task.id, OwnerID: task.ownerID, SessionID: task.sessionID,
 		Tool: task.tool, Status: status, Duration: time.Since(task.startedAt),
+		Unread: func() bool { return b.waiting(task.id) },
 	})
+}
+
+// waiting reports whether the settled call id is still there to be read.
+func (b *BackgroundCalls) waiting(id string) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	_, ok := b.calls[id]
+	return ok
 }
 
 func notifyBackgroundResult(hook BackgroundCallResultHook, ctx context.Context, out callOutcome) {

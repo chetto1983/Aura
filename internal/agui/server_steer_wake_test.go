@@ -365,3 +365,26 @@ func lastFrameType(t *testing.T, sess *RunSession) string {
 	}
 	return string(last.Ev.Type())
 }
+
+type silentNotice struct{ acceptingPusher }
+
+func (silentNotice) Notice() (string, bool) { return "", false }
+
+// A wake with nothing left to say registers no run: an open cockpit would attach to an empty one.
+func TestSteerWakeWithNothingLeftToSayStartsNoRun(t *testing.T) {
+	r := &steerWakeTestRunner{}
+	s, _ := newDetachTestServer(t, r, knownWakeConv(), ServerConfig{})
+
+	for _, err := range s.WakeWithSteer(wakeOwnerCtx(), wakeConv, silentNotice{}, steer.SourceTool, "result read") {
+		t.Fatalf("wake = %v", err)
+	}
+	if calls := r.recorded(); len(calls) != 0 {
+		t.Fatalf("runner wakes = %+v, want none", calls)
+	}
+	if got := s.runs.coordinatorStatus(localIdentityID, wakeConv); got.RunID != "" {
+		t.Fatalf("the wake announced a run: %+v", got)
+	}
+	if r.locked.Load() {
+		t.Fatal("the wake kept the conversation locked")
+	}
+}

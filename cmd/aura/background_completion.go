@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"iter"
 	"log/slog"
+	"slices"
 	"sync"
 
 	"github.com/google/uuid"
@@ -30,6 +31,25 @@ type backgroundCompletionWakeRunner interface {
 
 type backgroundCompletion struct {
 	OwnerID, ConversationID, Source, Line string
+	// Unread, when set, reports whether the result still waits to be read.
+	Unread func() bool
+}
+
+// completionWake is one wake's steer. Its notice is built once the conversation is idle, so a
+// result the turn ahead of the wake read is left out of it.
+type completionWake struct {
+	runner.SteerPusher
+	group []backgroundCompletion
+}
+
+func (w completionWake) Notice() (string, bool) {
+	unread := slices.DeleteFunc(slices.Clone(w.group), func(c backgroundCompletion) bool {
+		return c.Unread != nil && !c.Unread()
+	})
+	if len(unread) == 0 {
+		return "", false
+	}
+	return formatBackgroundCompletions(unread), true
 }
 
 // backgroundCompletionRoute keys a conversation, never a source: two sources sharing the key is
@@ -92,6 +112,7 @@ func (d *backgroundCompletionDispatcher) NotifyTool(completion tools.BackgroundC
 		ConversationID: completion.SessionID,
 		Source:         steer.SourceTool,
 		Line:           formatToolCompletion(completion),
+		Unread:         completion.Unread,
 	})
 }
 
@@ -163,7 +184,8 @@ func (d *backgroundCompletionDispatcher) drainRoute(route backgroundCompletionRo
 				"source", source, "completions", len(group), "err", err)
 			continue
 		}
-		for _, err := range run.WakeWithSteer(ctx, route.conversationID, d.steer, source, text) {
+		wake := completionWake{SteerPusher: d.steer, group: group}
+		for _, err := range run.WakeWithSteer(ctx, route.conversationID, wake, source, text) {
 			if err != nil {
 				slog.Warn("aura serve: background completion wake failed",
 					"owner", route.ownerID, "conversation", route.conversationID,
