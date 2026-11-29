@@ -337,6 +337,8 @@ func TestNoParkWithout(t *testing.T) {
 		ctx    func() context.Context
 		batch  []llm.ToolCall
 		adjust func(*parkFixture)
+		// answered is text the call's answer must carry; "" asks only that it has one.
+		answered string
 	}{
 		{name: "switch off", park: false, ctx: personCtx},
 		{name: "no responder", park: true, ctx: ownerCtx},
@@ -344,7 +346,8 @@ func TestNoParkWithout(t *testing.T) {
 		{name: "no identity", park: true, ctx: func() context.Context { return gateway.WithResponder(context.Background()) }},
 		{name: "deferred and unloaded", park: true, ctx: personCtx, adjust: func(f *parkFixture) { f.gated.spec.Deferred = true }},
 		{name: "deny policy", park: true, ctx: personCtx, adjust: func(f *parkFixture) { f.gw.SetPolicyStore(denyPolicies{}) }},
-		{name: "review error", park: true, ctx: personCtx, adjust: func(f *parkFixture) { f.gated.describeErr = errors.New("card lookup failed") }},
+		{name: "review error", park: true, ctx: personCtx, adjust: func(f *parkFixture) { f.gated.describeErr = errors.New("card lookup failed") },
+			answered: "Refused before the operator was asked: card lookup failed"},
 		{name: "text_response in the batch", park: true, ctx: personCtx,
 			batch: []llm.ToolCall{gated, toolCall("F", terminalTool, `{"text":"Fatto."}`)}},
 	}
@@ -362,8 +365,9 @@ func TestNoParkWithout(t *testing.T) {
 			if pauses := pausesIn(evs); len(pauses) != 0 || hasParkedTurn(evs) {
 				t.Fatalf("parked: %+v", pauses)
 			}
-			if !slices.Contains(toolAnswers(f.agent.HistoryForTest()), "G") {
-				t.Fatal("the call was not dispatched: no tool message answers it")
+			answer := slices.IndexFunc(f.agent.HistoryForTest(), func(m llm.Message) bool { return m.ToolCallID == "G" })
+			if answer < 0 || !strings.Contains(f.agent.HistoryForTest()[answer].Content, tc.answered) {
+				t.Fatalf("history = %+v, want a tool message answering G with %q", f.agent.HistoryForTest(), tc.answered)
 			}
 			if got := f.log.entries(); len(got) != 0 {
 				t.Fatalf("the gated call ran: %v", got)

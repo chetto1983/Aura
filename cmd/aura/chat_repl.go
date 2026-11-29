@@ -20,6 +20,7 @@ import (
 
 	"github.com/chetto1983/aura/internal/agent"
 	"github.com/chetto1983/aura/internal/agent/tools"
+	"github.com/chetto1983/aura/internal/approvaltext"
 	"github.com/chetto1983/aura/internal/askuser"
 	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/conversations"
@@ -194,7 +195,7 @@ func promptForPause(d replDeps, p askuser.Pending, reader *bufio.Reader) runner.
 	opts := decodePauseOptions(p.Options)
 	switch {
 	case p.Kind == tools.KindApproval && len(opts) == 0:
-		_, _ = fmt.Fprintf(d.out, "\n\x1b[1m? %s\x1b[0m [y/N] ", p.Question)
+		_, _ = fmt.Fprintf(d.out, "\n\x1b[1m? %s\x1b[0m [y/N] ", pauseText(p))
 		line, _ := reader.ReadString('\n')
 		if isYes(trimLine(line)) {
 			return runner.ResponseInput{Action: askuser.ActionAccept, Content: "yes"}
@@ -204,7 +205,7 @@ func promptForPause(d replDeps, p askuser.Pending, reader *bufio.Reader) runner.
 	// must name a stored option. It also lists the decline as the last choice, which anything
 	// else answers too.
 	case p.Kind == tools.KindApproval || p.Kind == tools.KindChoice:
-		_, _ = fmt.Fprintf(d.out, "\n\x1b[1m? %s\x1b[0m\n", p.Question)
+		_, _ = fmt.Fprintf(d.out, "\n\x1b[1m? %s\x1b[0m\n", pauseText(p))
 		for i, o := range opts {
 			_, _ = fmt.Fprintf(d.out, "  %d) %s\n", i+1, o.Label)
 		}
@@ -224,6 +225,15 @@ func promptForPause(d replDeps, p askuser.Pending, reader *bufio.Reader) runner.
 		line, _ := reader.ReadString('\n')
 		return runner.ResponseInput{Action: askuser.ActionAccept, Content: trimLine(line)}
 	}
+}
+
+// pauseText is the card's question, plus the target its presentation names: the gateway's
+// question lists argument keys only.
+func pauseText(p askuser.Pending) string {
+	if card, ok := approvaltext.FromContext(p.Question, p.ResumeContext); ok && card.Params["target"] != "" {
+		return p.Question + "\ntarget: " + card.Params["target"]
+	}
+	return p.Question
 }
 
 // pauseRenderOption is the decoded {label, value} the choice renderer uses.

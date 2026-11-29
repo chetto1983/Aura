@@ -325,13 +325,19 @@ describe('InlineApprovalCard (APRV-02/03 / D-03/D-05/D-06)', () => {
     expect(screen.queryByRole('button', { name: 'Cancel run' })).toBeNull();
   });
 
-  it('a failed resolve renders the error in a persistent status region', async () => {
-    vi.stubGlobal('fetch', stubResolve(calls, true));
+  it.each([
+    [403, "Couldn't resume this run. It may have already been answered or cancelled."],
+    [409, 'Conversation busy: try again in a moment.'],
+  ])('a resolve refused with %i says why in a persistent status region', async (code, text) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response('refused', { status: code }))),
+    );
     renderCard({ approval: approval({ token: 't-1', conversation_id: 'c-1' }) });
     fireEvent.click(screen.getByRole('button', { name: 'Answer' }));
     await waitFor(() => {
       const status = screen.getByRole('status');
-      expect(status.textContent).toContain("Couldn't resume this run.");
+      expect(status.textContent).toBe(text);
       expect(status.getAttribute('data-tone')).toBe('danger');
     });
   });

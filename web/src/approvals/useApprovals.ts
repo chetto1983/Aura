@@ -89,6 +89,11 @@ export interface ResolveDirective {
   readonly remaining: number;
 }
 
+/** The server answers 409 while another turn holds the conversation: the card stays open. */
+export function isConversationBusy(error: Error | null): boolean {
+  return error?.message === 'HTTP 409';
+}
+
 // The resolve POST returns 200 with the ResolveDirective; a non-2xx (incl. the 403 capability
 // gate and the 404 already-resolved) is a thrown error the mutation surfaces.
 async function postResolve(vars: ResolveVars): Promise<ResolveDirective> {
