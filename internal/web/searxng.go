@@ -118,7 +118,7 @@ func (c *Client) Search(ctx context.Context, params SearchParams) ([]Result, err
 		return nil, &WebError{Code: CodeSearchUnavailable, Reason: ReasonSearxngUnreachable, Message: "search backend unavailable"}
 	}
 	if len(resp.Results) == 0 && len(resp.UnresponsiveEngines) > 0 {
-		return nil, &WebError{Code: CodeSearchUnavailable, Reason: ReasonEnginesUnresponsive, Message: "the search engines did not answer; nothing was searched, retry later"}
+		return nil, &WebError{Code: CodeSearchUnavailable, Reason: ReasonEnginesUnresponsive, Message: "the search engines did not answer, so this is not an empty result; retry later"}
 	}
 
 	results := c.mapResults(resp, params)
