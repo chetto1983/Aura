@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"testing"
 	"time"
 
@@ -93,5 +94,35 @@ func TestAStoppedRunParksNothing(t *testing.T) {
 
 	if len(pauses) != 0 || askUser {
 		t.Fatalf("pauses = %+v, ask_user = %v; want none on a stopped run", pauses, askUser)
+	}
+}
+
+// A Stop that lands while the park step reviews a call parks no card and refuses nothing: the
+// call is answered as not run, whether the review got through or failed for the Stop.
+func TestAStopDuringTheReviewParksNothing(t *testing.T) {
+	for name, reviewErr := range map[string]error{"the review succeeds": nil, "the review fails": context.Canceled} {
+		t.Run(name, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(personCtx())
+			defer cancel()
+			f := newParkFixture(t, true, callsRound(toolCall("G", "skill_manage", gatedDeleteArgs)))
+			f.gated.onDescribe, f.gated.describeErr = cancel, reviewErr
+
+			evs := f.run(t, ctx)
+
+			if len(f.gated.described) != 1 {
+				t.Fatalf("described = %v, want the Stop to land in the review", f.gated.described)
+			}
+			if pauses := pausesIn(evs); len(pauses) != 0 || hasParkedTurn(evs) {
+				t.Fatalf("parked on a stopped run: %+v", pauses)
+			}
+			history := f.agent.HistoryForTest()
+			answer := slices.IndexFunc(history, func(m llm.Message) bool { return m.ToolCallID == "G" })
+			if answer < 0 || history[answer].Content != tools.ErrRunStopped.Error() {
+				t.Fatalf("history = %+v, want G answered %q", history, tools.ErrRunStopped)
+			}
+			if got := f.log.entries(); len(got) != 0 {
+				t.Fatalf("the gated call ran: %v", got)
+			}
+		})
 	}
 }

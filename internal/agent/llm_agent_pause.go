@@ -82,12 +82,19 @@ func (a *LlmAgent) pauseCalls(ctx context.Context, calls []llm.ToolCall) (pauses
 	if len(out) > 0 {
 		return out, true
 	}
-	// A stopped run parks no card for a person who already ended the turn: its calls are
-	// answered as not run at dispatch.
+	// A stopped run parks no withheld call for a person who already ended the turn: its calls
+	// are answered as not run at dispatch.
 	if ctx.Err() != nil {
 		return nil, false
 	}
-	return a.withheldCalls(ctx, calls), false
+	out = a.withheldCalls(ctx, calls)
+	// The reviews read policies, grants, describers and the box on ctx: a Stop that landed in
+	// one leaves neither a card nor a review refusal.
+	if ctx.Err() != nil {
+		clear(a.unparkable)
+		return nil, false
+	}
+	return out, false
 }
 
 // pauseCall pairs a finalized tool call with its decoded pause sentinel. A withheld call

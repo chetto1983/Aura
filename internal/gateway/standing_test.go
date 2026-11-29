@@ -25,6 +25,37 @@ func standingGateway(profile config.RuntimeProfile, policy Policy) *Gateway {
 	return g
 }
 
+// stoppingPolicies stops the run during its lookup, which then fails for that.
+type stoppingPolicies struct{ stop context.CancelFunc }
+
+func (s stoppingPolicies) Get(ctx context.Context, _, _, _ string) (Policy, bool, error) {
+	s.stop()
+	return "", false, ctx.Err()
+}
+
+// A run that ended reads every policy as absent (policyFor), so nothing is offered or honoured
+// on it: the absence says nothing about an ask or a deny.
+func TestNothingStandsOnAStoppedRun(t *testing.T) {
+	t.Parallel()
+	spec, raw := tools.Spec{Name: "shell_exec", Mutating: true}, json.RawMessage(`{"command":"rm -rf build"}`)
+	stopping := func() (*Gateway, context.Context) {
+		ctx, cancel := context.WithCancel(identityctx.WithIdentityID(context.Background(), testIdentity))
+		t.Cleanup(cancel)
+		g := standingGateway(config.ProfileSingleUserHardened, "")
+		g.SetPolicyStore(stoppingPolicies{stop: cancel})
+		return g, ctx
+	}
+
+	g, ctx := stopping()
+	if g.StandingApproval(ctx, "shell_exec", shellAction) {
+		t.Fatal("an always was honoured on a run stopped during the policy read")
+	}
+	g, ctx = stopping()
+	if options, standing := g.ToolCardOptions(ctx, spec, raw, shellAction); standing || len(options) != 1 {
+		t.Fatalf("options = %+v standing=%v, want once only on a stopped run", options, standing)
+	}
+}
+
 func TestStandingApproval(t *testing.T) {
 	t.Parallel()
 	person := identityctx.WithIdentityID(context.Background(), testIdentity)

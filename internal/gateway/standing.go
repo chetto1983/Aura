@@ -14,10 +14,11 @@ import (
 // it and decides where it counts.
 
 // canStand reports whether an "always" may be offered and honoured for tool: only where grants
-// are recorded (RecordGrant), and never against an ask or deny policy on the tool.
+// are recorded (RecordGrant), and never against an ask or deny policy on the tool. On a done ctx
+// policyFor reads every policy as absent, so nothing stands there.
 func (g *Gateway) canStand(ctx context.Context, tool string) bool {
 	return g != nil && g.profile == config.ProfileSingleUserHardened &&
-		g.policyFor(ctx, identityctx.IdentityID(ctx), grantSubject{Tool: tool}) == ""
+		g.policyFor(ctx, identityctx.IdentityID(ctx), grantSubject{Tool: tool}) == "" && ctx.Err() == nil
 }
 
 // StandingApproval reports whether the caller's identity holds an "always" for this subject.
