@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -41,8 +42,37 @@ func (t *TaskTool) actionHistory(ctx context.Context, raw json.RawMessage) (Tool
 	if err != nil {
 		return ToolResult{}, fmt.Errorf("task history: %w", err)
 	}
+	queued, err := t.runQueued(ctx, id, runs)
+	if err != nil {
+		return ToolResult{}, fmt.Errorf("task history: %w", err)
+	}
 	s := renderTaskRuns(id, runs)
+	if queued {
+		s = queuedRunNotice + "\n" + s
+	}
 	return ToolResult{Preview: s, Bytes: len(s)}, nil
+}
+
+// queuedRunNotice keeps a history read right after run_now from reading as "nothing ran", or as
+// an older run's outcome (measured 2026-11-29).
+const queuedRunNotice = "A run of this task is queued and the scheduler has not started it yet, " +
+	"so its outcome is not available. Do not poll or sleep."
+
+// runQueued reports a run that is due and not started. The scheduler writes the run's row when it
+// claims a task, before it moves next_run_at on, so a due active task with no running run is one
+// it has not reached.
+func (t *TaskTool) runQueued(ctx context.Context, id string, runs []TaskRun) (bool, error) {
+	if slices.ContainsFunc(runs, func(r TaskRun) bool { return r.Status == "running" }) {
+		return false, nil
+	}
+	tasks, err := t.Store.ListScheduledTasks(ctx)
+	if err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(tasks, func(task ScheduledTask) bool {
+		return strings.EqualFold(task.ID, id) && task.Status == "active" &&
+			!task.NextRunAt.IsZero() && !task.NextRunAt.After(time.Now())
+	}), nil
 }
 
 func historyLimit(asked int) int {
