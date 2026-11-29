@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 	"errors"
+	"log/slog"
 	"net"
 	"net/url"
 	"slices"
@@ -14,6 +15,7 @@ import (
 	"github.com/chetto1983/aura/internal/llm"
 	"github.com/chetto1983/aura/internal/llm/openai_compat"
 	"github.com/chetto1983/aura/internal/reasoningtrace"
+	"github.com/chetto1983/aura/internal/redact"
 )
 
 const (
@@ -155,6 +157,21 @@ func isTLSRecordCorruption(err error) bool {
 		return slices.ContainsFunc(e.Unwrap(), isTLSRecordCorruption)
 	}
 	return isTLSRecordCorruption(errors.Unwrap(err))
+}
+
+// reportLLMError logs and counts a failed LLM call and reports whether the run's caller
+// stopped it. A stop the caller asked for, a canceled error with the run's own context
+// done, is not an LLM failure: it logs at INFO and stays out of the error metric. A
+// deadline is a timeout and stays an error.
+func (a *LlmAgent) reportLLMError(ic InvocationContext, requestID, prefix string, err error) bool {
+	kind := llmErrorKind(prefix, err)
+	if errors.Is(err, context.Canceled) && ic.Ctx.Err() != nil {
+		slog.Info("agent llm call stopped by the caller", "request_id", redact.Line(requestID), "thread_id", redact.Line(a.sessionID), "kind", kind)
+		return true
+	}
+	recordLLMError(kind)
+	slog.Error("agent llm call error", "request_id", redact.Line(requestID), "thread_id", redact.Line(a.sessionID), "kind", kind, "err", err)
+	return false
 }
 
 func llmErrorKind(prefix string, err error) string {
