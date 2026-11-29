@@ -1,1 +1,0 @@
-import{t as e}from"./web-1-sOMT1O.js";e();
