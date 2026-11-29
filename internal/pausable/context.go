@@ -152,9 +152,22 @@ func (c *deadlineCtx) Deadline() (time.Time, bool) {
 	return own, true
 }
 
-func (c *deadlineCtx) Done() <-chan struct{} { return c.done }
+func (c *deadlineCtx) Done() <-chan struct{} {
+	c.inherit()
+	return c.done
+}
+
+// inherit ends c when its parent has already ended. The AfterFunc that carries the parent's end
+// runs on its own goroutine, so without this a run that was just stopped still reads as live: its
+// batch dispatched the next call (measured 2026-11-29).
+func (c *deadlineCtx) inherit() {
+	if err := c.parent.Err(); err != nil {
+		c.cancel(err)
+	}
+}
 
 func (c *deadlineCtx) Err() error {
+	c.inherit()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.err

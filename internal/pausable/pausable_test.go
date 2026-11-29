@@ -297,3 +297,26 @@ func TestAfterFuncStopsBeforeTheEndAndRunsAfterIt(t *testing.T) {
 		t.Fatal("stop after the end must report false")
 	}
 }
+
+type wrapKey struct{}
+
+// A parent's cancel shows as soon as cancel returns, as it does through the standard contexts: a
+// gate that reads Err right after a Stop must not see a live run.
+func TestAParentCancelShowsAtOnce(t *testing.T) {
+	for range 200 {
+		parent, cancel := context.WithCancel(context.Background())
+		outer, releaseOuter := WithTimeout(parent, time.Hour)
+		inner, releaseInner := WithTimeout(context.WithValue(outer, wrapKey{}, 1), time.Hour)
+		cancel()
+		if err := inner.Err(); !errors.Is(err, context.Canceled) {
+			t.Fatalf("inner err = %v right after the parent's cancel, want Canceled", err)
+		}
+		select {
+		case <-outer.Done():
+		default:
+			t.Fatal("outer is still open right after the parent's cancel")
+		}
+		releaseInner()
+		releaseOuter()
+	}
+}
