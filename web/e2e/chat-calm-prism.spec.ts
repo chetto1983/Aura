@@ -199,7 +199,7 @@ test.describe('Calm Prism Chrome contracts', () => {
       {
         method: 'POST',
         pathname: `/api/approvals/${ERROR_TOKEN}/resolve`,
-        status: 409,
+        status: 404,
       },
     ]);
     await openMatrix(page, 'dark');
