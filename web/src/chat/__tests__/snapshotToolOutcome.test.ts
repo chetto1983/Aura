@@ -71,6 +71,31 @@ describe('persisted tool outcomes', () => {
     },
   );
 
+  // The server reads a held call from its tool turn's flag (migration 0163), never from the
+  // text: a reload shows "Not run" where the live stream showed it, not "Completed".
+  it('replays a held call as not run, neither failed nor refused', () => {
+    const result = 'Not run: this call comes after board in a batch that runs in order.';
+    const messages = snapshotToThreadMessages({
+      type: 'MESSAGES_SNAPSHOT',
+      messages: [
+        {
+          role: 'assistant',
+          toolCalls: [
+            { id: 'call-1', type: 'function', function: { name: 'board', arguments: '{}' } },
+          ],
+        },
+        { role: 'tool', toolCallId: 'call-1', content: result, held: true },
+      ],
+    });
+    const content = messages[0]?.content;
+    const part = typeof content === 'string' ? undefined : content?.[0];
+    if (part?.type !== 'tool-call') throw new Error('tool part missing');
+    const held = (part as { held?: unknown }).held === true;
+    expect(held).toBe(true);
+    expect(part.isError).toBeUndefined();
+    expect(toolStatus({ result, held })).toBe('notRun');
+  });
+
   // A turn paused on ask_user has no result for that call yet. The server marks it
   // awaitingInput instead of pairing it with the crash-recovery error, and the card
   // shows it still open rather than failed or interrupted.

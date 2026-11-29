@@ -15,6 +15,21 @@ func endedTool(status string, refused bool) *agent.Event {
 	return ev
 }
 
+// A call held behind a parked one never ran: its outcome says so, though its status is ok.
+func TestTranslatorNamesAHeldCall(t *testing.T) {
+	ended := endedTool("ok", false)
+	ended.Actions.ToolInvocation.Held = true
+	evs := collect(t, "thread-1", "run-1", &fixedIDGen{}, []*agent.Event{ended})
+	custom, ok := evs[3].(*events.CustomEvent)
+	if !ok || custom.Name != ToolOutcomeEventName {
+		t.Fatalf("event = %#v, want %s", evs[3], ToolOutcomeEventName)
+	}
+	value, _ := custom.Value.(map[string]any)
+	if value["outcome"] != "held" || value["tool_call_id"] != "call-1" {
+		t.Fatalf("outcome = %#v, want held on call-1", custom.Value)
+	}
+}
+
 // TOOL_CALL_RESULT has no error field, so a failed call streamed as a success until a
 // reload (spec 2026-10-12, finding 4). The outcome rides right behind the result.
 func TestTranslatorNamesTheOutcomeOfAFailedCall(t *testing.T) {

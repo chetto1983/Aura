@@ -95,6 +95,8 @@ type toolRunResult struct {
 	Result     tools.ToolResult
 	Err        string
 	Refused    bool
+	// Held is the synthetic answer of a call held behind a parked one (parkRoundSiblings).
+	Held bool
 	// Mutating mirrors the dispatched tool's Spec().Mutating so dispatch can flag
 	// the run as side-effecting (D-43) without re-resolving the spec.
 	Mutating bool

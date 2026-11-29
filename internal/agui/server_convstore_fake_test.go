@@ -29,6 +29,12 @@ type fakeConvStore struct {
 	// reasoningErr injects a read failure for the fail-soft snapshot test.
 	reasonings   map[string][]conversations.TurnReasoning
 	reasoningErr error
+	// held seeds ListHeldToolTurns: the seq of each held tool turn, by thread.
+	held map[string][]int
+}
+
+func (f *fakeConvStore) ListHeldToolTurns(_ context.Context, id string) ([]int, error) {
+	return f.held[id], nil
 }
 
 func (f *fakeConvStore) Get(_ context.Context, id string) (conversations.Conversation, error) {

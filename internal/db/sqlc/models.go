@@ -216,6 +216,8 @@ type AuraConversationTurns struct {
 	ReasoningEffortRouteKey      pgtype.Text `json:"reasoning_effort_route_key"`
 	ReasoningEffortPolicyVersion pgtype.Text `json:"reasoning_effort_policy_version"`
 	ReasoningEffortOriginRef     pgtype.Text `json:"reasoning_effort_origin_ref"`
+	// The tool turn answers a call that was held behind a parked one and never ran (migration 0163).
+	Held bool `json:"held"`
 }
 
 // Multi-thread persisted conversations (Slice 1.8). Aggregates token + USD totals per thread.

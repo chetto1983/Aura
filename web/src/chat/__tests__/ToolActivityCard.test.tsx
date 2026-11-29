@@ -156,6 +156,21 @@ describe('ToolActivityCard — compact row (AC-6/AC-7/AC-11)', () => {
     expect(i18n.t('chat.tool.status.refused', { lng: 'it' })).toBe('Negata');
   });
 
+  it('a held row says Not run in a neutral tone, in Italian Non eseguita, never Done', () => {
+    render(
+      <ToolActivityCard toolName="board" result="Not run: this call comes after board." held />,
+    );
+    expect(row().className).not.toContain('border-danger/40');
+    expect(row().querySelector('.bg-success')).toBeNull();
+    expect(row().querySelector('.bg-text-faint')).not.toBeNull();
+    const visible = within(row())
+      .getAllByText('Not run')
+      .find((w) => !w.className.includes('sr-only'));
+    expect(visible?.className).toContain('text-text-muted');
+    expect(within(row()).queryByText('Done')).toBeNull();
+    expect(i18n.t('chat.tool.status.notRun', { lng: 'it' })).toBe('Non eseguita');
+  });
+
   it('toolStatus puts a refusal ahead of the error it also is', () => {
     expect(toolStatus({ result: 'x', isError: true, refused: true })).toBe('refused');
     expect(toolStatus({ result: 'x', refused: true })).toBe('refused');

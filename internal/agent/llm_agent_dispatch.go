@@ -92,7 +92,7 @@ func (a *LlmAgent) dispatchCalls(ic InvocationContext, spanID [8]byte, requestID
 		if dedup, reason := ic.Budget.BeforeToolCall(call.Function.Name, c); dedup {
 			a.appendSyntheticToolResults(calls, dedupSuppressed)
 			if parkRound {
-				return !a.yieldSyntheticResults(ic, spanID, calls, dedupSuppressed, yield), nil
+				return !a.yieldSyntheticResults(ic, spanID, calls, dedupSuppressed, false, yield), nil
 			}
 			if a.maybeRecover(call.Function.Name) {
 				return false, nil

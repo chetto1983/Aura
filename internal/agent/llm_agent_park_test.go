@@ -169,6 +169,9 @@ func TestDraftInAWriteBatchHoldsTheCallsAfterIt(t *testing.T) {
 	if got := endOf(t, evs, "A").ResultPreview; got != heldBehindAParkedCall("calendar__send_email") {
 		t.Fatalf("A's result = %q, want the held text naming the send", got)
 	}
+	if !endOf(t, evs, "A").Held || endOf(t, evs, "W").Held {
+		t.Fatalf("held: A=%v W=%v, want A alone: only the call that never ran is held", endOf(t, evs, "A").Held, endOf(t, evs, "W").Held)
+	}
 	if f.send.calls != 0 || len(f.drafts.inputs) != 1 {
 		t.Fatalf("sends %d, drafts %d; want the draft and no send", f.send.calls, len(f.drafts.inputs))
 	}

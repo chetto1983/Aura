@@ -98,9 +98,9 @@ func TestRepeatedCallIDInAnOlderTurnIsNotMarked(t *testing.T) {
 }
 
 // T3-I1: a call held behind a parked one has a synthetic "Not run:" result and no record. It
-// replays as an ordinary tool result, never as a card: not awaiting, not failed, not refused,
-// while the parked call's card beside it is up.
-func TestHeldCallBehindAParkedOneIsAnOrdinaryResult(t *testing.T) {
+// replays as a result flagged held (migration 0163), never as a card: not awaiting, not failed,
+// not refused, while the parked call's card beside it is up.
+func TestHeldCallBehindAParkedOneReplaysAsHeld(t *testing.T) {
 	g, h := gatedCall("G"), gatedCall("H")
 	server := NewServer(nil, &fakeConvStore{
 		known: map[string]bool{openCallThread: true},
@@ -111,6 +111,7 @@ func TestHeldCallBehindAParkedOneIsAnOrdinaryResult(t *testing.T) {
 				Content: "Not run: this call comes after skill_manage in a batch that runs in order."}},
 			{Seq: 0, ParentSeq: 4, Message: llm.Message{Role: llm.RoleTool, ToolCallID: "G", Content: conversations.RecoveryToolResultContent(g)}},
 		}},
+		held: map[string][]int{openCallThread: {5}},
 	}, ServerConfig{})
 	server.SetApprovalStore(&fakeApprovalStore{pendings: []askuser.Pending{{Token: "p", Kind: "approval", ConversationID: openCallThread, ToolCallID: "G"}}})
 	messages := servedSnapshotWire(t, server, openCallThread)
@@ -118,8 +119,11 @@ func TestHeldCallBehindAParkedOneIsAnOrdinaryResult(t *testing.T) {
 	if parked := messageByID(t, messages, "msg-4"); !callAwaiting(parked, "G") || callAwaiting(parked, "H") {
 		t.Fatalf("calls = %+v, want only G awaiting", parked.ToolCalls)
 	}
-	if held := messageByID(t, messages, "msg-5"); held.IsError || held.Refused {
-		t.Fatalf("the held call's result = %+v, want an ordinary result", held)
+	if held := messageByID(t, messages, "msg-5"); held.IsError || held.Refused || !held.Held {
+		t.Fatalf("the held call's result = %+v, want held, neither failed nor refused", held)
+	}
+	if parkedAnswer := messageByID(t, messages, "msg-4"); parkedAnswer.Held {
+		t.Fatalf("the parked turn = %+v, want not held", parkedAnswer)
 	}
 }
 
@@ -129,6 +133,7 @@ type snapshotMessageWire struct {
 	ToolCallID string `json:"toolCallId"`
 	IsError    bool   `json:"isError"`
 	Refused    bool   `json:"refused"`
+	Held       bool   `json:"held"`
 	ToolCalls  []struct {
 		ID            string `json:"id"`
 		AwaitingInput bool   `json:"awaitingInput"`

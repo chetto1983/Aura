@@ -332,6 +332,8 @@ func TestHeldCallBehindAParkedCallWritesNoLedgerRow(t *testing.T) {
 		parked := assertParkedTurnIsTheTail(t, turns, "G", "W")
 		if after := turns[parked+1:]; len(after) != 1 || after[0].ToolCallID != "W" || !strings.HasPrefix(after[0].Content, "Not run:") {
 			t.Fatalf("turns after the parked turn = %+v, want W's not-run result", after)
+		} else if !after[0].Held {
+			t.Fatalf("W's not-run turn = %+v, want Held: the reload reads the flag, never the text", after[0])
 		}
 		assertNoLedgerRow(t, h, "W")
 	})
@@ -356,6 +358,8 @@ func TestHeldCallBehindAParkedCallWritesNoLedgerRow(t *testing.T) {
 		}
 		if after := turns[parked+1:]; len(after) != 1 || after[0].ToolCallID != "R3" || !strings.Contains(after[0].Content, "duplicate call suppressed") {
 			t.Fatalf("turns after the parked turn = %+v, want R3's suppression result", after)
+		} else if after[0].Held {
+			t.Fatalf("R3's suppression turn = %+v, want it not Held: a dedup trip is not a held call", after[0])
 		}
 		assertNoLedgerRow(t, h, "R3")
 	})

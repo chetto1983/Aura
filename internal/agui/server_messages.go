@@ -93,6 +93,13 @@ func (s *Server) handleMessages(w http.ResponseWriter, r *http.Request) {
 			attachToolArtifacts(&snap, files)
 		}
 	}
+	// Migration 0163: the calls that never ran. Fail-soft like the rest: without it such a
+	// call reads as the result it is stored as.
+	if held, hErr := s.conv.ListHeldToolTurns(scopedCtx(ctx), id); hErr != nil {
+		warnSnapshotRead("agui: list held tool turns (serving snapshot without them)", id, hErr)
+	} else {
+		markHeldToolTurns(&snap, held)
+	}
 	markAwaitingInput(&snap, s.pendingToolCalls(ctx, id), s.openToolCalls(ctx, id))
 	// After the reasoning merge: a placeholder is an empty answer with no reasoning (D6).
 	hideMessages(&snap, regeneratePlaceholder)

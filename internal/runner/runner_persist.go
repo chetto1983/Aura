@@ -240,6 +240,7 @@ func (r *Runner) persistToolTurnEvent(ctx context.Context, tr *turnTracker, ti *
 			Role:           llm.RoleTool,
 			Content:        ti.HistoryContent,
 			ToolCallID:     ti.ToolCallID,
+			Held:           ti.Held,
 		}
 		if err := r.Conv.AppendTurn(ctx, turn); err != nil {
 			return fmt.Errorf("persist tool result turn %s/%s: %w", ti.ToolName, ti.ToolCallID, err)

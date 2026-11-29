@@ -48,6 +48,22 @@ describe('sseAdapter — CUSTOM/aura.tool_outcome', () => {
     expect(toolStatus(part)).toBe('refused');
   });
 
+  it('marks a held call as not run: neither an error nor a refusal, so never Completed', () => {
+    const part = toolPart([
+      { type: 'TOOL_CALL_END', toolCallId: 't1' },
+      {
+        type: 'TOOL_CALL_RESULT',
+        toolCallId: 't1',
+        content: 'Not run: this call comes after board.',
+      },
+      outcome('t1', 'held'),
+    ]);
+    expect(part).toMatchObject({ held: true });
+    expect(part.isError).toBeUndefined();
+    expect(part.refused).toBeUndefined();
+    expect(toolStatus(part)).toBe('notRun');
+  });
+
   it('leaves a call without an outcome, an unknown outcome or a malformed payload alone', () => {
     for (const extra of [
       [],

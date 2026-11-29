@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 // ToolGroup (compact-chat spec §3.3): one 44px header for a run of ≥3
 // consecutive settled tool parts — deep-research turns fire 5-15 sequential
 // searches; the stack turns N rows into one. Rollup dot (danger when any
-// member errored, else neutral when any was refused or canceled: a failure
+// member errored, else neutral when any was refused, not run or canceled: a failure
 // needs the operator, a decision does not), "N tools" count, wall-clock span
 // (first member startedAt → last member finishedAt), chevron. Expanded: the
 // member rows stack (each still individually expandable — two-level
@@ -25,6 +25,7 @@ export interface ToolGroupMember {
   readonly result?: string | undefined;
   readonly isError?: boolean | undefined;
   readonly refused?: boolean | undefined;
+  readonly held?: boolean | undefined;
   readonly startedAt?: number | undefined;
   readonly finishedAt?: number | undefined;
   readonly display?: DisplayPayload | undefined;
@@ -45,7 +46,9 @@ export function ToolGroup({ members, onOpenSource }: ToolGroupProps) {
 
   const statuses = members.map((member) => toolStatus(member));
   const anyError = statuses.includes('error');
-  const anyNeutral = statuses.some((status) => status === 'refused' || status === 'canceled');
+  const anyNeutral = statuses.some(
+    (status) => status === 'refused' || status === 'notRun' || status === 'canceled',
+  );
   const startedAt = members[0]?.startedAt;
   const finishedAt = members[members.length - 1]?.finishedAt;
   const span =
@@ -108,6 +111,7 @@ export function ToolGroup({ members, onOpenSource }: ToolGroupProps) {
             {...(member.result !== undefined ? { result: member.result } : {})}
             {...(member.isError !== undefined ? { isError: member.isError } : {})}
             {...(member.refused === true ? { refused: true } : {})}
+            {...(member.held === true ? { held: true } : {})}
             {...(member.startedAt !== undefined ? { startedAt: member.startedAt } : {})}
             {...(member.finishedAt !== undefined ? { finishedAt: member.finishedAt } : {})}
             {...(member.display !== undefined

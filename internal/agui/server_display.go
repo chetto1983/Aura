@@ -40,12 +40,14 @@ type displaySnapshotEvent struct {
 type displaySnapshotMessage struct {
 	ID string `json:"id"`
 	// ParentID is the message this one continues, null at a root (server_display_tree.go).
-	ParentID            *string                   `json:"parentId"`
-	Role                types.Role                `json:"role"`
-	Content             string                    `json:"content,omitempty"`
-	ToolCallID          string                    `json:"toolCallId,omitempty"`
-	IsError             bool                      `json:"isError,omitempty"`
-	Refused             bool                      `json:"refused,omitempty"`
+	ParentID   *string    `json:"parentId"`
+	Role       types.Role `json:"role"`
+	Content    string     `json:"content,omitempty"`
+	ToolCallID string     `json:"toolCallId,omitempty"`
+	IsError    bool       `json:"isError,omitempty"`
+	Refused    bool       `json:"refused,omitempty"`
+	// Held marks a tool result that answers a call held behind a parked one: it never ran.
+	Held                bool                      `json:"held,omitempty"`
 	WorkerReport        bool                      `json:"workerReport,omitempty"`
 	ToolCalls           []displaySnapshotToolCall `json:"toolCalls,omitempty"`
 	Reasoning           string                    `json:"reasoning,omitempty"`
@@ -488,6 +490,16 @@ func projectDisplayToolCalls(calls []llm.ToolCall, displays map[string]*display.
 		})
 	}
 	return out
+}
+
+// markHeldToolTurns flags the messages of the tool turns that answer a call held behind a
+// parked one. A seq the snapshot does not draw is ignored.
+func markHeldToolTurns(snap *displaySnapshotEvent, seqs []int) {
+	for i := range snap.Messages {
+		if m := &snap.Messages[i]; m.seq > 0 && m.Role == types.RoleTool && slices.Contains(seqs, m.seq) {
+			m.Held = true
+		}
+	}
 }
 
 // attachTurnAttachments merges each user turn's attachment ids onto the message of the same
