@@ -3,7 +3,8 @@
 
 go-mutesting has no cache of its own. A scope's result is a function of the mutated file, the
 test binary of its package, the tests selected to run against each mutant and the toolchain, so
-it is reused when the sha256 over those inputs matches an earlier measurement. Anything unreadable in the cache means "run", never an error.
+it is reused when the sha256 over those inputs matches an earlier measurement. Anything
+unreadable in the cache means "run", never an error.
 
 The test binary's inputs are the main-module files of the package's test closure, the
 (path, version, sum) of each non-main module that closure imports, the build-affecting
@@ -68,9 +69,11 @@ SLOW_SUITE_PACKAGE = "internal/agui"
 SLOW_SUITE_EXEC_TIMEOUT_SECONDS = 90
 SLOW_SUITE_MUTATION_TIMEOUT_SECONDS = 7200
 # A scope listed here runs each mutant against only the tests that can observe its file, not the
-# whole package: the built-in exec's `go test` takes -run from GOFLAGS. The file records how each
-# list was derived. A subset never kills more than the full suite, so a stale list can only
-# understate a score, and the baseline refuses a list naming a test that no longer passes.
+# whole package: the built-in exec's `go test` takes -run from GOFLAGS.
+# derive_mutation_test_selection.py derives each list, and its drift() self-test fails once a
+# target or the tests declared next to it change. A subset never kills more than the full suite,
+# so a stale list can only understate a score, and the baseline refuses a list naming a test
+# that no longer passes.
 TEST_SELECTION_PATH = pathlib.Path(__file__).with_name("go_mutation_test_selection.json")
 TEST_NAME = re.compile(r"Test[A-Za-z0-9_]*")
 TOP_LEVEL_PASS = re.compile(r"^--- PASS: (\S+) ", re.MULTILINE)
@@ -313,7 +316,8 @@ def go_toolchain(repo: pathlib.Path, executable: str) -> dict[str, str]:
 
 
 def test_selection(relative_path: str, path: pathlib.Path = TEST_SELECTION_PATH) -> tuple[str, ...]:
-    names = tuple(json.loads(path.read_text(encoding="utf-8"))["selections"].get(relative_path, ()))
+    entry = json.loads(path.read_text(encoding="utf-8"))["selections"].get(relative_path, {})
+    names = tuple(entry.get("tests", ()))
     malformed = [name for name in names if not TEST_NAME.fullmatch(name)]
     if malformed or len(set(names)) != len(names):
         raise ValueError(f"{relative_path}: malformed or repeated test selection {malformed}")
