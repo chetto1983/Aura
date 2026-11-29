@@ -357,6 +357,7 @@ func runChild(ctx context.Context, rc RunConfig, budget *agent.Budget, idx int, 
 		}
 		staleness.Progress() // a worker that streams is a worker that is alive
 		_ = dumpTranscript(rc.Cfg.RunDir, rc.ConvID, childID, *ev)
+		report.askedForChange = report.askedForChange || ev.AsksForChange(registry)
 		if ai := ev.Actions.AwaitingInput; ai != nil {
 			report.Status = StatusNeedsUserInput
 			report.Question = ai.Question

@@ -321,8 +321,22 @@ func (l *DelegationClaimLoop) processJob(ctx context.Context, job documents.Inge
 		if msg == "" {
 			msg = "worker failed"
 		}
+		if report.askedForChange {
+			return l.failWithoutRetry(ctx, job, payload, report, msg)
+		}
 		return l.recordFailure(ctx, job, errors.New(msg))
 	}
+}
+
+// failWithoutRetry ends a job whose worker may already have acted: a retry runs the whole
+// worker again and could send or delete twice (prd.md §5, agent_job's rule). The report keeps
+// the worker's own failure status, because the card prints the reason only for those.
+func (l *DelegationClaimLoop) failWithoutRetry(ctx context.Context, job documents.IngestionJob, payload DelegationPayload, report ChildReport, cause string) error {
+	report.Error = "Not retried: the worker had already asked for a call that changes state. " +
+		"Do not delegate it again without a new operator request. Cause: " + cause
+	slog.Warn("swarm.delegation.not_retried", "job_id", job.ID, "attempts", job.AttemptCount, "err", cause)
+	return l.deliverWorkerReport(ctx, job, payload, report, "dead_letter", "handler_failed", report.Error,
+		"swarm_delegation.dead_letter", report.Error)
 }
 
 func (l *DelegationClaimLoop) maintainLease(ctx context.Context, cancel context.CancelFunc, job documents.IngestionJob) error {
@@ -353,11 +367,16 @@ func (l *DelegationClaimLoop) maintainLease(ctx context.Context, cancel context.
 	}
 }
 
-// deliverSuccess persists the terminal report under the active lease before
+func (l *DelegationClaimLoop) deliverSuccess(ctx context.Context, job documents.IngestionJob, payload DelegationPayload, report ChildReport) error {
+	return l.deliverWorkerReport(ctx, job, payload, report, "succeeded", "", "",
+		"swarm_delegation.succeeded", "delegation delivered")
+}
+
+// deliverWorkerReport persists a worker's terminal report under the active lease before
 // projecting it to the conversation and steer queues. Any projection or final
 // transition failure schedules a delivery-only retry; processJob detects the
 // staged payload on the next claim and never invokes the model again.
-func (l *DelegationClaimLoop) deliverSuccess(ctx context.Context, job documents.IngestionJob, payload DelegationPayload, report ChildReport) error {
+func (l *DelegationClaimLoop) deliverWorkerReport(ctx context.Context, job documents.IngestionJob, payload DelegationPayload, report ChildReport, targetStatus, errorCode, errorMessage, eventType, eventMessage string) error {
 	// Goal/Attempts/GoalIndex (51-11) travel from the payload/job row, not from
 	// runChild's own report -- a worker never sees its own dispatch metadata,
 	// only its goal text as a prompt, and runWithHeartbeat always calls
@@ -368,8 +387,8 @@ func (l *DelegationClaimLoop) deliverSuccess(ctx context.Context, job documents.
 	report.Goal = payload.Goal
 	report.GoalIndex = payload.GoalIndex
 	report.Attempts = job.AttemptCount
-	pending, err := l.stageTerminalDelivery(ctx, job, payload, report, "succeeded", "", "",
-		"swarm_delegation.succeeded", "delegation delivered")
+	pending, err := l.stageTerminalDelivery(ctx, job, payload, report, targetStatus, errorCode, errorMessage,
+		eventType, eventMessage)
 	if err != nil {
 		return err
 	}

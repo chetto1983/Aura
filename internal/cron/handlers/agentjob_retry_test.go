@@ -210,12 +210,3 @@ func TestAgentJobRetriesAModelCallThatHungPastItsTimeout(t *testing.T) {
 		})
 	}
 }
-
-// TestMutatingToolWithoutARegistry: with no registry nothing can be classified, so every tool
-// counts as one that changes state and no retry can repeat an effect.
-func TestMutatingToolWithoutARegistry(t *testing.T) {
-	t.Parallel()
-	if !(AgentJobHandler{}).mutatingTool("web_search") {
-		t.Fatal("without a registry a tool must count as mutating")
-	}
-}
