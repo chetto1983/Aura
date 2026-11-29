@@ -80,9 +80,6 @@ func drainWithGrace(drain func(), grace time.Duration) drainResult {
 // mid-stream can finalize while this joins it. The caller wraps this in
 // drainWithGrace and fires workCancel as the backstop only after the grace elapses.
 func drainShutdown(workCtx context.Context, env *serveEnv) {
-	if env.chatEnv != nil && env.run != nil {
-		env.run.BeginShutdown()
-	}
 	if env.beginWebShutdown != nil {
 		env.beginWebShutdown()
 	}
