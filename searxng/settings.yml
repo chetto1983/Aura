@@ -31,7 +31,9 @@ general:
   instance_name: "Aura SearXNG"
   # Internal-only instance: no public donation surface. Since 2026.11 the wikipedia, wikidata
   # and openstreetmap engines refuse to load without a contact (Wikimedia's User-Agent policy:
-  # https://meta.wikimedia.org/wiki/User-Agent_policy). The project's address, never a person's.
+  # https://meta.wikimedia.org/wiki/User-Agent_policy). The project's address, never a person's;
+  # an operator names their own with SEARXNG_CONTACT_URL (.env.example), which SearXNG reads
+  # over this file.
   donation_url: false
   contact_url: "https://github.com/chetto1983/Aura"
   # Do not leak engine/timing internals to the (model-driven) caller.

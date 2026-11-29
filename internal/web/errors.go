@@ -38,8 +38,9 @@ const (
 const (
 	ReasonSearxngNotConfigured = "searxng_not_configured"
 	ReasonSearxngUnreachable   = "searxng_unreachable"
-	// ReasonEnginesUnresponsive is SearXNG answering with no results because the engines
-	// it asked did not answer: the search was not made, so "nothing found" would be false.
+	// ReasonEnginesUnresponsive is SearXNG answering with no results while some engines it
+	// asked did not answer (a timeout, or a suspension lasting up to an hour): "nothing found"
+	// may be false.
 	ReasonEnginesUnresponsive = "engines_unresponsive"
 	ReasonPrivateOrMetadata   = "private_or_metadata_target"
 	ReasonRedirectToBlocked   = "redirect_to_blocked_target"

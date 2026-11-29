@@ -1186,6 +1186,9 @@ services:
     restart: unless-stopped
     environment:
       SEARXNG_SECRET: ${SEARXNG_SECRET:?SEARXNG_SECRET required in .env}
+      # Unset, it stays unset in the container and settings.yml's contact_url applies;
+      # SearXNG reads this name over the file (searx/settings_defaults.py).
+      SEARXNG_CONTACT_URL:
     entrypoint: ["/bin/sh", "-lc"]
     command:
       - |
