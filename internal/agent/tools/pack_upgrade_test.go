@@ -131,12 +131,12 @@ func TestPluginPackUpgradeRefusesAMember(t *testing.T) {
 
 // On 2026-10-25 an install of the installed broker plugin put a card with nothing on it in
 // front of the operator, and failed after the accept. It now says what is installed and how to
-// move to the repository's version, with no card.
+// upgrade it, with no card, read from the plugin records alone: neither the review nor the call
+// fetches the repository for it.
 func TestPluginPackInstallOfAnInstalledPluginPointsToUpgrade(t *testing.T) {
 	t.Parallel()
 	b := newFakePluginBackend()
-	b.review.Commit, b.review.Version = pluginCommitB, "0.3.0"
-	b.records["broker-analysis"] = plugins.Record{Name: "broker-analysis", Version: "0.1.1", Commit: pluginCommit, Phase: plugins.PhaseInstalled}
+	b.records["broker-analysis"] = plugins.Record{Name: "broker-analysis", Version: "0.1.1", Ref: pluginRef, Commit: pluginCommit, Phase: plugins.PhaseInstalled}
 	tool := pluginTool(b)
 	if review := reviewPlugin(t, tool, pluginAdmin, pluginProposal); review.Needed {
 		t.Fatalf("an installed plugin got a card: %+v", review)
@@ -147,12 +147,31 @@ func TestPluginPackInstallOfAnInstalledPluginPointsToUpgrade(t *testing.T) {
 	}
 	for _, want := range []string{
 		"broker-analysis is already installed at 0.1.1 (" + pluginCommit + ")",
-		"0.3.0 (" + pluginCommitB + ")",
 		`plugin_pack action=upgrade name=broker-analysis`,
 	} {
 		if !strings.Contains(res.Preview, want) {
 			t.Errorf("result lacks %q:\n%s", want, res.Preview)
 		}
+	}
+	if b.reviews != 0 {
+		t.Errorf("the repository was fetched %d times for the upgrade hint", b.reviews)
+	}
+}
+
+// Without an accept, an install reads the records once and is refused when nothing installed
+// matches; a records failure is said as itself, never as an operator who is not in the run.
+func TestUnapprovedInstallReadsOnlyTheRecords(t *testing.T) {
+	t.Parallel()
+	b := newFakePluginBackend()
+	if _, err := callPlugin(t, pluginTool(b), pluginAdmin, pluginProposal); !errors.As(err, new(*OperatorRequiredError)) {
+		t.Fatalf("err = %v, want the operator-required refusal", err)
+	}
+	b.listErr = errors.New("read the plugin records: permission denied")
+	if _, err := callPlugin(t, pluginTool(b), pluginAdmin, pluginProposal); !errors.Is(err, b.listErr) || errors.As(err, new(*OperatorRequiredError)) {
+		t.Fatalf("err = %v, want the records failure itself", err)
+	}
+	if b.reviews != 0 || len(b.installs) != 0 {
+		t.Fatalf("reviews %d, installs %v; want neither", b.reviews, b.installs)
 	}
 }
 

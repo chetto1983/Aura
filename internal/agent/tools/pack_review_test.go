@@ -100,7 +100,7 @@ func TestPluginReviewPinsTheReviewedCommitAndDigest(t *testing.T) {
 func TestPluginReviewNeedsNothingItCannotAsk(t *testing.T) {
 	t.Parallel()
 	b := newFakePluginBackend()
-	b.records["broker-analysis"] = plugins.Record{Name: "broker-analysis", Version: "0.1.1", Commit: pluginCommit}
+	b.records["broker-analysis"] = plugins.Record{Name: "broker-analysis", Version: "0.1.1", Ref: pluginRef, Commit: pluginCommit}
 	tool := pluginTool(b)
 	for _, args := range []string{
 		pluginProposal,
@@ -112,6 +112,9 @@ func TestPluginReviewNeedsNothingItCannotAsk(t *testing.T) {
 		if review := reviewPlugin(t, tool, pluginAdmin, args); review.Needed {
 			t.Errorf("%s: review = %+v, want none", args, review)
 		}
+	}
+	if b.reviews != 0 {
+		t.Errorf("an installed plugin was fetched %d times to learn it needs no card", b.reviews)
 	}
 
 	b = newFakePluginBackend()
@@ -152,6 +155,9 @@ func TestPluginRemoveReviewBindsTheInstalledCommit(t *testing.T) {
 	if want := map[string]any{"action": "remove", "name": "broker-analysis", "commit": pluginCommit, "delete_data": true}; !maps.Equal(decoded(t, review.ExecuteArgs), want) {
 		t.Errorf("ExecuteArgs = %s, want %v", review.ExecuteArgs, want)
 	}
+	if review.RanNote != "at commit "+pluginCommit {
+		t.Errorf("ran note %q, want the installed commit the card named", review.RanNote)
+	}
 
 	reinstalled := rec
 	reinstalled.Commit = pluginCommitB
@@ -185,7 +191,7 @@ func TestPluginRemoveReviewBindsTheInstalledCommit(t *testing.T) {
 func TestUnauthorizedInstallIsRefused(t *testing.T) {
 	t.Parallel()
 	b := newFakePluginBackend()
-	b.records["installed"] = plugins.Record{Name: "installed", Ref: pluginRef, Commit: pluginCommit}
+	b.records["installed"] = plugins.Record{Name: "installed", Ref: "example-org/other-plugins/installed", Commit: pluginCommit}
 	tool := pluginTool(b)
 	review := reviewPlugin(t, tool, pluginAdmin, pluginProposal)
 	pinned := review.ExecuteArgs
@@ -239,5 +245,19 @@ func TestNonOperatorAcceptStillRefused(t *testing.T) {
 	reviews := b.reviews
 	if member := reviewPlugin(t, tool, "member-1", pluginProposal); member.Needed || b.reviews != reviews {
 		t.Fatalf("a member's call was reviewed (%+v, %d reviews), want no card", member, b.reviews-reviews)
+	}
+}
+
+// A plugin of the same name installed from another repository would make the backend refuse the
+// install after the accept, so the call is refused before a card is shown, saying which one holds
+// the name.
+func TestPluginReviewRefusesANameAnotherPluginHolds(t *testing.T) {
+	t.Parallel()
+	b := newFakePluginBackend()
+	b.records["broker-analysis"] = plugins.Record{Name: "broker-analysis", Version: "2.0.0", Ref: "example-org/other-plugins/broker-analysis", Commit: pluginCommitB}
+	ctx := identityctx.WithIdentityID(ctxWith(t, pluginSession, pluginCallID), pluginAdmin)
+	_, err := pluginTool(b).ReviewCall(ctx, json.RawMessage(pluginProposal))
+	if err == nil || !strings.Contains(err.Error(), "example-org/other-plugins/broker-analysis") || !strings.Contains(err.Error(), "action=remove name=broker-analysis") {
+		t.Fatalf("err = %v, want a refusal naming the plugin that holds the name", err)
 	}
 }

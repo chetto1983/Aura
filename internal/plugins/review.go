@@ -15,13 +15,14 @@ import (
 	"github.com/chetto1983/aura/internal/skills"
 )
 
-// The install's refusals. ErrDigestChanged is never the repository moving: the install reads
+// The install's and the removal's refusals. ErrDigestChanged is never the repository moving: the install reads
 // the pinned commit.
 var (
 	// ErrInvalidRequest marks a ref, commit or name the caller can correct.
 	ErrInvalidRequest   = errors.New("invalid plugin request")
 	ErrAlreadyInstalled = errors.New("plugin already installed")
 	ErrNotInstalled     = errors.New("plugin not installed")
+	ErrReinstalled      = errors.New("plugin reinstalled since the review")
 	ErrDigestChanged    = errors.New("what this install would write changed since the review — a skill or connector " +
 		"name was taken in the meantime, or Aura was updated; the pinned commit did not move. Review the plugin again")
 )

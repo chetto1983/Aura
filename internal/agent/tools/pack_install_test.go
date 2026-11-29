@@ -6,6 +6,9 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -35,6 +38,7 @@ type fakePluginBackend struct {
 	// then says what was done. Otherwise a failure is a refusal, with an empty report.
 	partial    bool
 	records    map[string]plugins.Record
+	listErr    error
 	reviews    int
 	installs   []plugins.InstallRequest
 	removes    []string
@@ -77,7 +81,11 @@ func (f *fakePluginBackend) Install(_ context.Context, actor string, req plugins
 	}, f.installErr
 }
 
-func (f *fakePluginBackend) Remove(_ context.Context, actor, name string, deleteData bool) (plugins.RemoveReport, error) {
+// RemoveAt refuses another commit than the installed one, as the backend does inside its lock.
+func (f *fakePluginBackend) RemoveAt(_ context.Context, actor, name, commit string, deleteData bool) (plugins.RemoveReport, error) {
+	if rec := f.records[name]; rec.Commit != commit {
+		return plugins.RemoveReport{}, fmt.Errorf("%w: %s is now at commit %s", plugins.ErrReinstalled, name, rec.Commit)
+	}
 	f.removes = append(f.removes, name+" data="+strconv.FormatBool(deleteData))
 	f.actors = append(f.actors, actor)
 	if f.removeErr != nil && !f.partial {
@@ -105,6 +113,10 @@ func (f *fakePluginBackend) UpgradeAll(_ context.Context, actor string) ([]plugi
 func (f *fakePluginBackend) Get(name string) (plugins.Record, bool, error) {
 	rec, ok := f.records[name]
 	return rec, ok, nil
+}
+
+func (f *fakePluginBackend) List() ([]plugins.Record, error) {
+	return slices.Collect(maps.Values(f.records)), f.listErr
 }
 
 func (f *fakePluginBackend) MayAdminister(_ context.Context, identityID string) (bool, error) {
