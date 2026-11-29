@@ -57,8 +57,12 @@ type searxResult struct {
 	Thumbnail     string  `json:"thumbnail"`
 }
 
+// UnresponsiveEngines is SearXNG's list of [engine, reason] pairs for the engines that did not
+// answer (searx/webutils.py get_json_response). Only its length is read: the pair is backend
+// text that never reaches the model, and a shape change must not fail a search that worked.
 type searxResponse struct {
-	Results []searxResult `json:"results"`
+	Results             []searxResult     `json:"results"`
+	UnresponsiveEngines []json.RawMessage `json:"unresponsive_engines"`
 }
 
 // auraCategoryToSearXNG is the enum→raw map (D-10/D-11). Only general and news are
@@ -84,7 +88,8 @@ var errSearxUnreachable = errors.New("searxng unreachable")
 // by the requested domain set. It runs under the configured search deadline with
 // at most one retry on a transient/408/429/5xx failure (D-14/D-42). Missing
 // SEARXNG_URL → web_search_unavailable{searxng_not_configured}; an unreachable or
-// non-2xx backend → searxng_unreachable. The backend URL/body is never leaked.
+// non-2xx backend → searxng_unreachable. No results because engines did not answer →
+// engines_unresponsive, never cached. The backend URL/body is never leaked.
 func (c *Client) Search(ctx context.Context, params SearchParams) ([]Result, error) {
 	if strings.TrimSpace(c.cfg.SearxngURL) == "" {
 		return nil, &WebError{Code: CodeSearchUnavailable, Reason: ReasonSearxngNotConfigured, Message: "search backend not configured"}
@@ -111,6 +116,9 @@ func (c *Client) Search(ctx context.Context, params SearchParams) ([]Result, err
 	resp, err := c.searxGet(ctx, values)
 	if err != nil {
 		return nil, &WebError{Code: CodeSearchUnavailable, Reason: ReasonSearxngUnreachable, Message: "search backend unavailable"}
+	}
+	if len(resp.Results) == 0 && len(resp.UnresponsiveEngines) > 0 {
+		return nil, &WebError{Code: CodeSearchUnavailable, Reason: ReasonEnginesUnresponsive, Message: "the search engines did not answer; nothing was searched, retry later"}
 	}
 
 	results := c.mapResults(resp, params)

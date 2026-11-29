@@ -38,9 +38,12 @@ const (
 const (
 	ReasonSearxngNotConfigured = "searxng_not_configured"
 	ReasonSearxngUnreachable   = "searxng_unreachable"
-	ReasonPrivateOrMetadata    = "private_or_metadata_target"
-	ReasonRedirectToBlocked    = "redirect_to_blocked_target"
-	ReasonInvalidTarget        = "invalid_target"
+	// ReasonEnginesUnresponsive is SearXNG answering with no results because the engines
+	// it asked did not answer: the search was not made, so "nothing found" would be false.
+	ReasonEnginesUnresponsive = "engines_unresponsive"
+	ReasonPrivateOrMetadata   = "private_or_metadata_target"
+	ReasonRedirectToBlocked   = "redirect_to_blocked_target"
+	ReasonInvalidTarget       = "invalid_target"
 	// ReasonPeerResetStream is the peer tearing down an established HTTP/2 stream
 	// (RST_STREAM, typically INTERNAL_ERROR) after TLS completed and the request
 	// headers were sent — the shape a WAF uses to refuse a client it dislikes

@@ -309,3 +309,73 @@ func assertWebErr(t *testing.T, err error, code, reason string) {
 		t.Errorf("want %s/%s, got %s/%s", code, reason, we.Code, we.Reason)
 	}
 }
+
+// SearXNG answers 200 with an empty result list when every engine it asked timed out, and
+// names them in unresponsive_engines as [engine, reason] pairs. Measured on the lab VM
+// 2026-11-29: three searches returned {"results":[]} after 3.2 s, and the model read
+// "nothing was found", which was false.
+func TestSearch_UnresponsiveEngines(t *testing.T) {
+	unresponsive := [][]string{{"duckduckgo", "timeout"}, {"google", "Suspended: too many requests"}}
+	serve := func(results []map[string]any, calls *atomic.Int32) *httptest.Server {
+		return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			calls.Add(1)
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"query": "q", "results": results, "unresponsive_engines": unresponsive,
+			})
+		}))
+	}
+
+	t.Run("empty_is_unavailable_and_not_cached", func(t *testing.T) {
+		var calls atomic.Int32
+		srv := serve([]map[string]any{}, &calls)
+		defer srv.Close()
+		c := testClient(t, srv.URL)
+
+		_, err := c.Search(context.Background(), SearchParams{Query: "x"})
+		assertWebErr(t, err, CodeSearchUnavailable, ReasonEnginesUnresponsive)
+		we, _ := AsWebError(err)
+		for _, leak := range []string{"duckduckgo", "google", "Suspended"} {
+			if strings.Contains(we.Message, leak) {
+				t.Errorf("message %q leaks the backend's %q", we.Message, leak)
+			}
+		}
+		_, _ = c.Search(context.Background(), SearchParams{Query: "x"})
+		if calls.Load() != 2 {
+			t.Errorf("backend calls = %d, want 2: an unanswered search must not be cached", calls.Load())
+		}
+	})
+
+	t.Run("results_present_stay_a_success", func(t *testing.T) {
+		var calls atomic.Int32
+		srv := serve([]map[string]any{{"title": "T", "url": "https://example.org/", "content": "c"}}, &calls)
+		defer srv.Close()
+
+		res, err := testClient(t, srv.URL).Search(context.Background(), SearchParams{Query: "x"})
+		if err != nil || len(res) != 1 {
+			t.Fatalf("Search = (%+v, %v), want the one result", res, err)
+		}
+	})
+
+	t.Run("filtered_to_nothing_stays_a_success", func(t *testing.T) {
+		var calls atomic.Int32
+		srv := serve([]map[string]any{{"title": "T", "url": "https://example.org/", "content": "c"}}, &calls)
+		defer srv.Close()
+
+		res, err := testClient(t, srv.URL).Search(context.Background(), SearchParams{Query: "x", Domains: []string{"wikipedia.org"}})
+		if err != nil || len(res) != 0 {
+			t.Fatalf("Search = (%+v, %v), want an empty success: engines answered, none on domain", res, err)
+		}
+	})
+}
+
+func TestSearch_EmptyWithEveryEngineAnsweringIsASuccess(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"query":"q","results":[],"unresponsive_engines":[]}`))
+	}))
+	defer srv.Close()
+
+	res, err := testClient(t, srv.URL).Search(context.Background(), SearchParams{Query: "x"})
+	if err != nil || len(res) != 0 {
+		t.Fatalf("Search = (%+v, %v), want an empty success", res, err)
+	}
+}
