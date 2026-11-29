@@ -104,7 +104,7 @@ The operator asked for Hermes's "always" on the shell, then chose the narrow for
 
 | Approach | Trade-off |
 |---|---|
-| **Chosen: that command in that directory** | A command the model writes differently asks again, or is refused in a job |
+| **Chosen: that command text in that directory** | A command the model writes differently asks again, or is refused in a job |
 | The pattern family, as Hermes keys it | One answer on a temporary directory allows every `rm -rf` of an absolute path, unattended too |
 
 Aura's five default patterns are all whole-tree or device wipes and have no floor under them.
@@ -125,8 +125,14 @@ Aura's five default patterns are all whole-tree or device wipes and have no floo
 - A granted command runs with or without a person. An accept is still read first, so an accepted
   call keeps its tracked-directory check.
 
-Acceptance: the granted command runs again with no card and with no responder; another target,
-another directory or an appended command is refused.
+- The grant pins the command's text, not what it acts on (operator decision 2026-11-29, after
+  the peer review, I2: "senza limite"). It is offered for every destructive command, `$VAR`,
+  `$(...)` and globs included, and covers whatever the text points to when it runs: a granted
+  `rm -rf /tmp/$(cat /tmp/target)` follows the file, and a granted `./clean.sh` follows the script.
+  The card says this on every surface, for once and always alike.
+
+Acceptance: the granted command runs again with no card and with no responder; another command
+text, another directory or an appended command is refused.
 
 ## Amendment 2026-11-29: rule 2 is withdrawn
 

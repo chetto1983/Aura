@@ -108,7 +108,8 @@ func TestShellReviewPinsTheCommandAndTheTrackedCwd(t *testing.T) {
 		t.Fatalf("card = %+v, want %+v", review.Presentation, wantCard)
 	}
 	options := "\nenv: CI\nbackground: true\ntimeout_ms: 5000"
-	if review.Question != shellApprovalQuestion("rm -rf build\n", "/workspace/proj", digest)+options {
+	if review.Question != shellApprovalQuestion("rm -rf build\n", "/workspace/proj", digest)+options+
+		"\nApproving covers this command text in this directory, and whatever that text points to when it runs." {
 		t.Fatalf("question = %q", review.Question)
 	}
 	args := executeArgs(t, review.ExecuteArgs)

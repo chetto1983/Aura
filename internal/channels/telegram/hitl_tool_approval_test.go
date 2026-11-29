@@ -93,7 +93,8 @@ func TestToolApprovalRendersItalian(t *testing.T) {
 		{gatewayCard, "Approva skill_manage (rischio=destructive)?\nQuesta azione mutante resta BLOCCATA finché non accetti.\nargomenti: action, name\noggetto: Skill obsoleta"},
 		{approvaltext.Presentation{Key: approvaltext.ShellKey, Params: map[string]string{
 			"cwd": "/workspace", "command": "rm -rf build", "digest": "ab12",
-		}}, "Approva il comando shell_exec?\ndirectory: /workspace\ncomando:\nrm -rf build\nsha256: ab12"}, //nolint:misspell // "comando" is the Italian noun, not English "commando".
+		}}, "Approva il comando shell_exec?\ndirectory: /workspace\ncomando:\nrm -rf build\nsha256: ab12" + //nolint:misspell // "comando" is the Italian noun, not English "commando".
+			"\nL'approvazione vale per il testo di questo comando in questa directory, e per ciò a cui quel testo rimanda quando viene eseguito."}, //nolint:misspell // as above
 		{approvaltext.Presentation{Key: approvaltext.PluginInstallKey, Params: map[string]string{
 			"plugin": "broker", "source": "github.com/acme/broker@1f2e", "skills": "(1): analyze", "connectors": "(0): none",
 			"skipped": "(0): none", "mcp": "enabled", "notes": "(0): none", "digest": "cd34",

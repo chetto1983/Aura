@@ -21,8 +21,8 @@ const (
 )
 
 // shellStandingAction is the subject an "always" on a destructive command is kept under. The
-// digest makes it that command in that directory and nothing else; the words before it are for
-// the person who reads the list and revokes it.
+// digest pins that command text in that directory; the text covers whatever it points to when it
+// runs. The words before it are for the person who reads the list and revokes it.
 func shellStandingAction(command, cwd string) string {
 	return clipLine(redactModelPreview(command), standingCommandRunes) +
 		" in " + clipLine(cwd, standingDirRunes) +

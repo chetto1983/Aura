@@ -18,8 +18,10 @@ Notable changes to Aura, newest first. Each section is also the text of its
   running without you, not only in a chat. Grants you gave before this release apply there from
   the first run after the update: revoke any you do not want unattended, in the cockpit or with
   `aura gateway grants revoke`.
-- The card of a destructive shell command offers "Always approve" for that command in that
-  directory, and nothing else: a different target asks again. It holds in tasks too.
+- The card of a destructive shell command offers "Always approve" for that command text in that
+  directory. It holds in tasks too. The approval covers whatever the text points to when it runs:
+  a variable, a `$(...)`, a glob or a script the command calls can reach other files on a later
+  run. The card says so. A command written differently, or another directory, asks again.
 - An `ask` or `deny` tool policy, `server_production`, and real deletions with no "Always
   approve" behave as before. Email and WhatsApp sends still go through their own message review,
   which an "Always approve" does not skip. WhatsApp `send_file`,

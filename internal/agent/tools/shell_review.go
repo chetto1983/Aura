@@ -42,6 +42,11 @@ func ShellApprovalDigest(command, cwd string) string {
 	return hex.EncodeToString(sum[:])
 }
 
+// shellApprovalScope closes the card: an accept, once or always, pins the command's text and its
+// directory, never the files a variable, a substitution, a glob or a script it runs reaches when
+// it runs (operator decision 2026-11-29, "senza limite").
+const shellApprovalScope = "\nApproving covers this command text in this directory, and whatever that text points to when it runs."
+
 func shellApprovalQuestion(command, cwd, digest string) string {
 	return fmt.Sprintf("Approve shell_exec command?\ncwd: %s\ncommand:\n%s\nsha256: %s", cwd, command, digest)
 }
@@ -118,7 +123,7 @@ func (s *ShellExec) ReviewCall(ctx context.Context, raw json.RawMessage) (CallRe
 	}
 	review := CallReview{
 		Needed: true, Presentation: card, RanNote: "in " + cwd, StandingAction: action,
-		Question: shellApprovalQuestion(command, cwd, card.Params["digest"]) + options,
+		Question: shellApprovalQuestion(command, cwd, card.Params["digest"]) + options + shellApprovalScope,
 	}
 	if !explicit {
 		review.Binding = trackedCwdBinding + tracked

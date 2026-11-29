@@ -68,9 +68,14 @@ describe('approvalQuestion', () => {
       },
     });
     expect(approvalQuestion(shell, i18n.t)).toBe(
-      'Approva il comando shell_exec?\ndirectory: /srv/aura\ncomando:\nrm example\nsha256: deadbeef',
+      "Approva il comando shell_exec?\ndirectory: /srv/aura\ncomando:\nrm example\nsha256: deadbeef\nL'approvazione vale per il testo di questo comando in questa directory, e per ciò a cui quel testo rimanda quando viene eseguito.",
     );
     expect(shell.question).toBe('Canonical shell consent');
+    await i18n.changeLanguage('en');
+    expect(approvalQuestion(shell, i18n.t)).toBe(
+      'Approve the shell_exec command?\ndirectory: /srv/aura\ncommand:\nrm example\nsha256: deadbeef\nApproving covers this command text in this directory, and whatever that text points to when it runs.',
+    );
+    await i18n.changeLanguage('it');
 
     const shellWithOptions = approval({
       presentation: {
@@ -86,7 +91,7 @@ describe('approvalQuestion', () => {
       },
     });
     expect(approvalQuestion(shellWithOptions, i18n.t)).toBe(
-      "Approva il comando shell_exec?\ndirectory: /srv/aura\ncomando:\nrm example\nsha256: deadbeef\nvariabili d'ambiente: A, B\nin background: sì\ntimeout_ms: 60000",
+      "Approva il comando shell_exec?\ndirectory: /srv/aura\ncomando:\nrm example\nsha256: deadbeef\nvariabili d'ambiente: A, B\nin background: sì\ntimeout_ms: 60000\nL'approvazione vale per il testo di questo comando in questa directory, e per ciò a cui quel testo rimanda quando viene eseguito.",
     );
 
     const scheduled = approval({

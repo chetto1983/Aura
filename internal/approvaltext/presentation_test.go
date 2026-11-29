@@ -172,7 +172,8 @@ func TestRenderItalianRecognizedVariants(t *testing.T) {
 				"cwd": "/srv/aura", "command": "rm example", "digest": "deadbeef",
 			}},
 			//nolint:misspell // "comando" is the correct Italian noun, not English "commando".
-			want: "Approva il comando shell_exec?\ndirectory: /srv/aura\ncomando:\nrm example\nsha256: deadbeef",
+			want: "Approva il comando shell_exec?\ndirectory: /srv/aura\ncomando:\nrm example\nsha256: deadbeef" +
+				"\nL'approvazione vale per il testo di questo comando in questa directory, e per ciò a cui quel testo rimanda quando viene eseguito.",
 		},
 		{
 			name: "shell with env, background and timeout",
@@ -182,7 +183,8 @@ func TestRenderItalianRecognizedVariants(t *testing.T) {
 			}},
 			//nolint:misspell // "comando" is the correct Italian noun, not English "commando".
 			want: "Approva il comando shell_exec?\ndirectory: /srv/aura\ncomando:\nrm example\nsha256: deadbeef" +
-				"\nvariabili d'ambiente: A, B\nin background: sì\ntimeout_ms: 60000",
+				"\nvariabili d'ambiente: A, B\nin background: sì\ntimeout_ms: 60000" +
+				"\nL'approvazione vale per il testo di questo comando in questa directory, e per ciò a cui quel testo rimanda quando viene eseguito.",
 		},
 		{
 			name: "gateway with a target",

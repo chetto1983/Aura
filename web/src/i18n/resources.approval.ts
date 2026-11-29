@@ -32,6 +32,8 @@ export const approvalEn = {
       shellEnv: 'environment variables: {{env}}',
       shellBackground: 'in the background: yes',
       shellTimeout: 'timeout_ms: {{timeout}}',
+      shellScope:
+        'Approving covers this command text in this directory, and whatever that text points to when it runs.',
       scheduled: 'Approve scheduled {{kind}} task {{task}}? It will not run until you approve.',
       scheduledDetailed:
         'Approve scheduled {{kind}} task {{task}} ({{schedule}}, risk={{risk}})? It will not run until you approve.',
@@ -117,6 +119,8 @@ export const approvalIt = {
       shellEnv: "variabili d'ambiente: {{env}}",
       shellBackground: 'in background: sì',
       shellTimeout: 'timeout_ms: {{timeout}}',
+      shellScope:
+        "L'approvazione vale per il testo di questo comando in questa directory, e per ciò a cui quel testo rimanda quando viene eseguito.",
       scheduled:
         "Approva l'attività pianificata {{kind}} {{task}}? Non verrà eseguita finché non approvi.",
       scheduledDetailed:
