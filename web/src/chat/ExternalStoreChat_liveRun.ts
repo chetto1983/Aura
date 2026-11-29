@@ -213,19 +213,30 @@ export function useLiveRunAttach({
  * The attached turn is the last message and was rebuilt from the run's full replay, but the
  * snapshot already holds the rows the run persisted as it went: its tool calls and their
  * results. Seen in the paid media run of 2026-09-17 as tool_search and a delivered clip shown
- * twice. Every earlier message carrying a tool call the replay also carries is one of those rows,
- * so it goes; everything before the run is untouched. Returns the same array when nothing changes.
+ * twice. So every tool call the replay also carries goes from the earlier messages, and a message
+ * left with nothing goes too. Only those parts go: a continuation replays the accepted call of a
+ * parked turn under its own id, and that turn's declined calls and run siblings stay where the
+ * snapshot drew them. Returns the same array when nothing changes.
  */
-function withoutRowsReplayedByRun(messages: ThreadMessageLike[]): ThreadMessageLike[] {
+export function withoutRowsReplayedByRun(messages: ThreadMessageLike[]): ThreadMessageLike[] {
   const replayed = messages.at(-1);
   if (replayed === undefined) return messages;
   const replayedIds = toolCallIds(replayed);
   if (replayedIds.size === 0) return messages;
   const earlier = messages.slice(0, -1);
-  const kept = earlier.filter(
-    (message) => ![...toolCallIds(message)].some((id) => replayedIds.has(id)),
-  );
-  return kept.length === earlier.length ? messages : [...kept, replayed];
+  const kept = earlier.flatMap((message) => {
+    if (typeof message.content === 'string') return [message];
+    const content = message.content.filter(
+      (part) =>
+        part.type !== 'tool-call' ||
+        typeof part.toolCallId !== 'string' ||
+        !replayedIds.has(part.toolCallId),
+    );
+    if (content.length === message.content.length) return [message];
+    return content.length === 0 ? [] : [{ ...message, content }];
+  });
+  const unchanged = kept.length === earlier.length && kept.every((m, i) => m === earlier[i]);
+  return unchanged ? messages : [...kept, replayed];
 }
 
 function toolCallIds(message: ThreadMessageLike): Set<string> {

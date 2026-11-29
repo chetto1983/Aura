@@ -25,6 +25,7 @@ import (
 	"github.com/chetto1983/aura/internal/objectstore"
 	"github.com/chetto1983/aura/internal/readiness"
 	"github.com/chetto1983/aura/internal/swarm"
+	"github.com/chetto1983/aura/internal/toolapprovals"
 	"github.com/chetto1983/aura/internal/web"
 )
 
@@ -125,6 +126,7 @@ func wireAGUIServer(ctx context.Context, chat *chatEnv, store *cron.Store, sched
 	// shipped with s.approvals == nil. chat.pause is the same askuser.Store the Runner
 	// resumes through, so the badge/list read the identical pending set.
 	aguiServer.SetApprovalStore(chat.pause)
+	aguiServer.SetToolApprovalCalls(toolapprovals.NewStore(chat.pool))
 	// The standing "always approve" grants the approval prompt creates (amendment #127).
 	// Same pool, same owner-scoped posture as the pending read.
 	aguiServer.SetApprovalGrantStore(approvalgrants.New(chat.pool))

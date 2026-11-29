@@ -8,6 +8,7 @@ import (
 
 	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/db/sqlc"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -88,35 +89,45 @@ func (s *Store) GetByTokenForIdentity(ctx context.Context, token, identityID str
 	return pending, nil
 }
 
-// ListDeclinedGatewayToolCallIDsForIdentity returns the calls the operator refused in one of
-// identityID's conversations: the call each declined gateway_approval pause names (spec
-// 2026-10-12, "The operator's rejection is a refusal too"). Owner-scoped like
-// ListPendingAllForIdentity.
-func (s *Store) ListDeclinedGatewayToolCallIDsForIdentity(ctx context.Context, conversationID, identityID string) ([]string, error) {
+// DeclinedCall is a parked call the operator declined: the record its pause token names, read as
+// the call of one assistant turn, since call ids repeat across rounds (D20).
+type DeclinedCall struct {
+	PauseToken, ToolCallID string
+	AssistantSeq           int
+}
+
+// ListDeclinedToolApprovalCallsForIdentity returns the calls the operator refused in one of
+// identityID's conversations (spec 2026-10-12, "The operator's rejection is a refusal too"), in
+// the model's order. Owner-scoped like ListPendingAllForIdentity.
+func (s *Store) ListDeclinedToolApprovalCallsForIdentity(ctx context.Context, conversationID, identityID string) ([]DeclinedCall, error) {
 	conv, err := db.ParseUUID("conversation_id", conversationID)
 	if err != nil {
-		return nil, fmt.Errorf("list declined gateway approvals: %w", err)
+		return nil, fmt.Errorf("list declined tool approvals: %w", err)
 	}
 	owner, err := db.ParseUUID("identity_id", identityID)
 	if err != nil {
-		return nil, fmt.Errorf("list declined gateway approvals: %w", err)
+		return nil, fmt.Errorf("list declined tool approvals: %w", err)
 	}
-	var ids []string
+	var calls []DeclinedCall
 	txErr := db.WithIdentityTx(ctx, s.pool, identityID, func(q *sqlc.Queries) error {
-		var lErr error
-		ids, lErr = q.ListDeclinedGatewayToolCallIDsForIdentity(ctx, sqlc.ListDeclinedGatewayToolCallIDsForIdentityParams{
+		rows, lErr := q.ListDeclinedToolApprovalCallsForIdentity(ctx, sqlc.ListDeclinedToolApprovalCallsForIdentityParams{
 			ConversationID: conv,
 			IdentityID:     owner,
 		})
 		if lErr != nil {
-			return fmt.Errorf("list declined gateway approvals for %s: %w", conversationID, lErr)
+			return fmt.Errorf("list declined tool approvals for %s: %w", conversationID, lErr)
+		}
+		for _, r := range rows {
+			calls = append(calls, DeclinedCall{
+				PauseToken: uuid.UUID(r.PauseToken.Bytes).String(), ToolCallID: r.ToolCallID, AssistantSeq: int(r.AssistantSeq),
+			})
 		}
 		return nil
 	})
 	if txErr != nil {
 		return nil, txErr
 	}
-	return ids, nil
+	return calls, nil
 }
 
 // HasAcceptedTaskApprovalForIdentity reports whether the owner already accepted the approval of a

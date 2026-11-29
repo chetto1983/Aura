@@ -137,12 +137,10 @@ type Runner struct {
 	// backgroundCalls receives the tool calls that outlive their window in this runner's
 	// turns (Deps.BackgroundCalls); nil keeps every call in its turn.
 	backgroundCalls *tools.BackgroundCalls
-	// parkApprovals lets the turn's agent park a call the gateway would ask the operator
-	// about (LlmAgentConfig.ParkApprovals). Only in-package tests set it so far; no option or
-	// environment variable reaches it.
-	parkApprovals bool
 	// toolApprovals reads the records of the calls a park round parked (Deps.ToolApprovals);
-	// nil leaves a cancel, a Stop and a delete with no parked turn to close.
+	// nil leaves a cancel, a Stop and a delete with no parked turn to close. It is also the park
+	// switch: a turn's agent parks a call that needs the operator only when the record store
+	// is wired, because a parked call without its record could never be resolved (AD-M5).
 	toolApprovals ToolApprovalStore
 	// paths reads a parked turn's place on its path (Deps.Paths); steerHold stops the expiry of
 	// the steers queued behind an open parked turn (Deps.SteerHold), nil when steering is off.
@@ -490,7 +488,7 @@ func (r *Runner) buildAgent(ctx context.Context, convID string, requestID uuid.U
 		Steer:             r.steer,
 		BackgroundCalls:   r.backgroundCalls,
 		TurnReading:       reading,
-		ParkApprovals:     r.parkApprovals,
+		ParkApprovals:     r.toolApprovals != nil,
 		ApprovedCalls:     approved,
 	})
 	ic := agent.InvocationContext{

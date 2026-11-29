@@ -85,7 +85,9 @@ type LlmAgent struct {
 	// them by call id only while that dispatch runs.
 	approvedCalls []tools.ApprovedCall
 	approvedRun   map[string]tools.ApprovedCall
-	steer         SteerInbox // nil means drainSteer is a no-op, like a nil gateway means Allow (D-12)
+	// unparkable answers the calls of this round that need the operator but cannot be parked.
+	unparkable map[string]tools.ToolResult
+	steer      SteerInbox // nil means drainSteer is a no-op, like a nil gateway means Allow (D-12)
 	// ledgerConvID is the ORIGINATING conversation UUID the gateway ReservationKey is
 	// keyed on. It defaults to sessionID (the main runner path, where session_id ==
 	// conversation_id UUID); headless swarm/cron roots set it to the originating

@@ -168,6 +168,8 @@ func (tracerStubRunner) TurnBranch(context.Context, string, int) iter.Seq2[*agen
 	return func(func(*agent.Event, error) bool) {}
 }
 
+func (tracerStubRunner) CloseParkedTurnForEdit(context.Context, string, int) error { return nil }
+
 func (tracerStubRunner) SubmitAnswers(context.Context, map[string]runner.ResponseInput) (int, error) {
 	return 0, nil
 }

@@ -107,7 +107,7 @@ func newParkHarnessRounds(t *testing.T, extra []*parkFixtureTool, rounds ...agen
 	r.toolInvocations = h.ledger
 	r.gateway = gateway.New(config.ProfileSingleUserHardened, ledgerReserveStore{})
 	r.gatewayOwnsToolStarts = r.gateway.OwnsToolStartRows()
-	r.parkApprovals = true
+	r.toolApprovals = &recordStore{}
 	r.registry.Register(&parkFixtureTool{spec: parkFixtureSpec("skill_manage", true)})
 	r.registry.Register(&parkFixtureTool{spec: parkFixtureSpec("read_notes", false)})
 	r.registry.Register(&parkFixtureTool{spec: parkFixtureSpec("notes_write", true)})

@@ -136,7 +136,7 @@ type HasAcceptedTaskApprovalForIdentityParams struct {
 
 // Whether the operator already accepted the approval of a task in this conversation: an approval
 // in flight that the hook has not yet turned into an active task (decision 36). Owner-scoped like
-// ListDeclinedGatewayToolCallIDsForIdentity.
+// ListDeclinedToolApprovalCallsForIdentity.
 func (q *Queries) HasAcceptedTaskApprovalForIdentity(ctx context.Context, arg HasAcceptedTaskApprovalForIdentityParams) (bool, error) {
 	row := q.db.QueryRow(ctx, hasAcceptedTaskApprovalForIdentity, arg.ConversationID, arg.IdentityID, arg.TaskID)
 	var accepted bool
@@ -297,40 +297,45 @@ func (q *Queries) ListAllPendingPausedStatesForIdentity(ctx context.Context, arg
 	return items, nil
 }
 
-const listDeclinedGatewayToolCallIDsForIdentity = `-- name: ListDeclinedGatewayToolCallIDsForIdentity :many
-SELECT (resume_context->>'tool_call_id')::text AS tool_call_id
-FROM aura.paused_states
+const listDeclinedToolApprovalCallsForIdentity = `-- name: ListDeclinedToolApprovalCallsForIdentity :many
+SELECT pause_token, tool_call_id, assistant_seq
+FROM aura.tool_approvals
 WHERE conversation_id = $1
   AND identity_id = $2
-  AND resumed_answer->>'action' = 'decline'
-  AND resume_context->>'type' = 'gateway_approval'
-  AND resume_context->>'tool_call_id' <> ''
-ORDER BY created_at ASC, token ASC
+  AND status = 'declined'
+ORDER BY assistant_seq, call_index
 `
 
-type ListDeclinedGatewayToolCallIDsForIdentityParams struct {
+type ListDeclinedToolApprovalCallsForIdentityParams struct {
 	ConversationID pgtype.UUID `json:"conversation_id"`
 	IdentityID     pgtype.UUID `json:"identity_id"`
 }
 
+type ListDeclinedToolApprovalCallsForIdentityRow struct {
+	PauseToken   pgtype.UUID `json:"pause_token"`
+	ToolCallID   string      `json:"tool_call_id"`
+	AssistantSeq int32       `json:"assistant_seq"`
+}
+
 // The calls the operator refused in one conversation (spec 2026-10-12, "The operator's
-// rejection is a refusal too"): the root tool_call_id of each declined gateway_approval pause.
-// The decline lives only here. The withheld call's own end row is the approval request,
-// status 'ok', and the append-only ledger takes one end per call. Owner-scoped like
+// rejection is a refusal too"): each declined parked call, keyed by its pause token and read
+// through the record as (assistant_seq, tool_call_id), because call ids repeat across rounds
+// (D20). It reads the record alone: a record outlives its pause row, which
+// CleanupResumedOlderThan deletes, and a cleanup must not unpaint a refusal. Owner-scoped like
 // ListAllPendingPausedStatesForIdentity: identity_id predicate, run in db.WithIdentityTx.
-func (q *Queries) ListDeclinedGatewayToolCallIDsForIdentity(ctx context.Context, arg ListDeclinedGatewayToolCallIDsForIdentityParams) ([]string, error) {
-	rows, err := q.db.Query(ctx, listDeclinedGatewayToolCallIDsForIdentity, arg.ConversationID, arg.IdentityID)
+func (q *Queries) ListDeclinedToolApprovalCallsForIdentity(ctx context.Context, arg ListDeclinedToolApprovalCallsForIdentityParams) ([]ListDeclinedToolApprovalCallsForIdentityRow, error) {
+	rows, err := q.db.Query(ctx, listDeclinedToolApprovalCallsForIdentity, arg.ConversationID, arg.IdentityID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []string{}
+	items := []ListDeclinedToolApprovalCallsForIdentityRow{}
 	for rows.Next() {
-		var tool_call_id string
-		if err := rows.Scan(&tool_call_id); err != nil {
+		var i ListDeclinedToolApprovalCallsForIdentityRow
+		if err := rows.Scan(&i.PauseToken, &i.ToolCallID, &i.AssistantSeq); err != nil {
 			return nil, err
 		}
-		items = append(items, tool_call_id)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

@@ -309,3 +309,34 @@ func TestMintApprovalPauseWaitsForAnOpenParkedTurn(t *testing.T) {
 		t.Fatalf("MintApprovalPause after the close = %v", err)
 	}
 }
+
+// leafRecorder is a path reader that records the leaf of every read.
+type leafRecorder struct {
+	paths  PathReader
+	mu     sync.Mutex
+	leaves []int
+}
+
+func (l *leafRecorder) PathAfter(ctx context.Context, convID string, leafSeq, anchorSeq int) (conversations.PathTurn, []conversations.PathTurn, bool, error) {
+	l.mu.Lock()
+	l.leaves = append(l.leaves, leafSeq)
+	l.mu.Unlock()
+	return l.paths.PathAfter(ctx, convID, leafSeq, anchorSeq)
+}
+
+// T6-R1: a branch re-run carries its leaf in the turn's input, not on the context. The predicate
+// reads the path the turn loads, so every read of the parked turn ends at the fork's leaf: here
+// A's result, seq 3.
+func TestBranchRerunReadsTheParkedTurnOnTheForksLeaf(t *testing.T) {
+	const leaf = 3
+	h := newOpenHarness(t)
+	h.record("rec-1", "G", toolapprovals.StatusAccepted, time.Now())
+	recorder := &leafRecorder{paths: h.paths}
+	h.r.paths = recorder
+	if _, _, err := h.r.prepareParkedTurn(ownedCtx(), h.convID, turnInput{branchLeaf: leaf}); err != nil {
+		t.Fatalf("prepareParkedTurn: %v", err)
+	}
+	if len(recorder.leaves) == 0 || slices.ContainsFunc(recorder.leaves, func(l int) bool { return l != leaf }) {
+		t.Fatalf("path reads ended at %v, want every one at the fork's leaf %d", recorder.leaves, leaf)
+	}
+}

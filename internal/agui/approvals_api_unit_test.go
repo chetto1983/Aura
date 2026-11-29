@@ -13,6 +13,7 @@ import (
 	"github.com/chetto1983/aura/internal/askuser"
 	"github.com/chetto1983/aura/internal/redact"
 	"github.com/chetto1983/aura/internal/runner"
+	"github.com/chetto1983/aura/internal/toolapprovals"
 	"github.com/google/uuid"
 )
 
@@ -35,10 +36,11 @@ type fakeApprovalStore struct {
 	pendings []askuser.Pending
 	err      error
 	getErr   error
-	// declined are the calls the declined gateway approvals name; declinedFor records the
-	// conversation the snapshot asked about.
-	declined    []string
+	// declined are the parked calls the operator declined; declinedFor records the
+	// conversation the snapshot asked about. open are the accepted and running ones.
+	declined    []askuser.DeclinedCall
 	declinedFor string
+	open        []toolapprovals.CallKey
 }
 
 func (f *fakeApprovalStore) ListPendingAll(_ context.Context, _ int) ([]askuser.Pending, error) {
@@ -57,9 +59,13 @@ func (f *fakeApprovalStore) GetByTokenForIdentity(_ context.Context, _, _ string
 	return askuser.Pending{}, f.getErr
 }
 
-func (f *fakeApprovalStore) ListDeclinedGatewayToolCallIDsForIdentity(_ context.Context, conversationID, _ string) ([]string, error) {
+func (f *fakeApprovalStore) ListDeclinedToolApprovalCallsForIdentity(_ context.Context, conversationID, _ string) ([]askuser.DeclinedCall, error) {
 	f.declinedFor = conversationID
 	return f.declined, f.err
+}
+
+func (f *fakeApprovalStore) OpenCalls(context.Context, string, string) ([]toolapprovals.CallKey, error) {
+	return f.open, f.err
 }
 
 // newResolveTestServer builds a server over the scripted runner (optionally also a
@@ -273,6 +279,22 @@ func TestApprovalsAPI_ResolveDecisionNotAllowed(t *testing.T) {
 	}
 }
 
+// D2: a resolve of a park round's card waits for the thread lock, and a live turn holds it. The
+// route answers 409 "conversation busy" as the draft resolve does, so the card stays and the
+// operator tries again.
+func TestResolveOfABusyConversationIs409(t *testing.T) {
+	run := &scriptedRunner{answersErr: fmt.Errorf("resolve: %w", runner.ErrThreadBusy)}
+	srv := newResolveTestServer(t, run, nil)
+
+	code, body := postResolve(t, srv, uuid.Must(uuid.NewV7()).String(), `{"action":"accept","content":"yes"}`)
+	if code != http.StatusConflict || strings.TrimSpace(body) != "conversation busy" {
+		t.Fatalf("busy resolve = %d %q, want 409 conversation busy", code, body)
+	}
+	if got := resumeErrorStatus(fmt.Errorf("submit: %w", runner.ErrThreadBusy)); got != http.StatusConflict {
+		t.Fatalf("the AG-UI resume maps a busy conversation to %d, want 409", got)
+	}
+}
+
 // TestApprovalsAPI_ResolveInvalidAnswerReturns400 asserts a malformed answer (the
 // runner/askuser ErrInvalidAnswer sentinel — e.g. an accept carrying no content) is a
 // 400 caller-input error, not the generic 500 (RESUME-01, 52-08: this fell through to
@@ -404,15 +426,20 @@ func TestApprovalPresentationProjectionRecognizesAndSanitizes(t *testing.T) {
 	}
 }
 
-// A gateway approval names the call it withheld, so the cockpit that declines it can mark
-// that call refused at once (spec 2026-10-12). No other pause names one, and the pause's own
-// tool_call_id is the ask_user call, never the withheld one.
-func TestApprovalsAPI_ListNamesTheWithheldCall(t *testing.T) {
+// A tool approval's card is its parked call's: the item names that call, so the cockpit that
+// declines it marks it refused at once (spec 2026-10-12), and carries the stored card. No other
+// pause names a call: an ask_user's own call is the question, and a legacy gateway challenge
+// relayed a different call, which only the record-keyed snapshot would know (D20). The type is
+// read by its exact root key, as the D1 trigger reads it.
+func TestListApprovalsProjectsTheParkedCall(t *testing.T) {
+	card := `"approval_presentation":{"key":"approval.gateway.mutation","params":{"tool":"skill_manage","risk":"destructive","args":"action, name"}}`
 	store := &fakeApprovalStore{pendings: []askuser.Pending{
+		{Token: "parked", Kind: "approval", ToolCallID: "call-g", Question: "Approve skill_manage?",
+			ResumeContext: json.RawMessage(`{"type":"tool_approval","tool":"skill_manage",` + card + `}`)},
+		{Token: "forged", Kind: "approval", ToolCallID: "call-f",
+			ResumeContext: json.RawMessage(`{"TYPE":"tool_approval","tool":"skill_manage"}`)},
 		{Token: "gateway", Kind: "approval", ToolCallID: "ask-1",
 			ResumeContext: json.RawMessage(`{"type":"gateway_approval","tool":"board","tool_call_id":"call-board-1"}`)},
-		{Token: "shell", Kind: "approval", ToolCallID: "ask-2",
-			ResumeContext: json.RawMessage(`{"type":"shell_exec_approval","command_sha256":"ab","tool_call_id":"call-shell"}`)},
 		{Token: "question", Kind: "clarification", ToolCallID: "ask-3"},
 	}}
 	srv := newResolveTestServer(t, &scriptedRunner{}, store)
@@ -422,33 +449,21 @@ func TestApprovalsAPI_ListNamesTheWithheldCall(t *testing.T) {
 	}
 	defer resp.Body.Close()
 	var items []map[string]any
-	if err := json.NewDecoder(resp.Body).Decode(&items); err != nil || len(items) != 3 {
+	if err := json.NewDecoder(resp.Body).Decode(&items); err != nil || len(items) != 4 {
 		t.Fatalf("decode %v, items %v", err, items)
 	}
-	want := map[string]any{"gateway": "call-board-1", "shell": nil, "question": nil}
+	want := map[string]any{"parked": "call-g", "forged": nil, "gateway": nil, "question": nil}
 	for _, item := range items {
 		token, _ := item["token"].(string)
-		if got := item["withheld_tool_call_id"]; got != want[token] {
-			t.Errorf("%s: withheld_tool_call_id = %v, want %v", token, got, want[token])
+		if got := item["tool_call_id"]; got != want[token] {
+			t.Errorf("%s: tool_call_id = %v, want %v", token, got, want[token])
 		}
-	}
-}
-
-// The withheld id is read by exact key, as the runner's stamp and Postgres's ->> read it. A
-// struct tag would also match "TYPE" or "Tool_Call_ID", which the stamp never sees, and hand
-// the declining cockpit an id the model chose.
-func TestWithheldToolCallIDReadsExactKeys(t *testing.T) {
-	for _, resumeContext := range []string{
-		`{"TYPE":"gateway_approval","tool_call_id":"call-earlier"}`,
-		`{"type":"gateway_approval","tool":"board","Tool_Call_ID":"call-earlier"}`,
-		`{"type":"gateway_approval","tool_call_id":7}`,
-		`[]`,
-	} {
-		if got := withheldToolCallID(json.RawMessage(resumeContext)); got != "" {
-			t.Errorf("%s: withheld id = %q, want none", resumeContext, got)
+		if _, old := item["withheld_tool_call_id"]; old {
+			t.Errorf("%s still carries withheld_tool_call_id", token)
 		}
-	}
-	if got := withheldToolCallID(json.RawMessage(`{"type":"gateway_approval","tool_call_id":"call-withheld"}`)); got != "call-withheld" {
-		t.Errorf("withheld id = %q, want call-withheld", got)
+		presentation, _ := item["presentation"].(map[string]any)
+		if (token == "parked") != (presentation["key"] == "approval.gateway.mutation") {
+			t.Errorf("%s: presentation = %v, want the stored card on the parked call only", token, item["presentation"])
+		}
 	}
 }

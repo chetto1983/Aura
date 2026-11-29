@@ -64,6 +64,8 @@ var pauseBoundary = obs.NewGlobalBoundary(agentMeterName, obs.BoundaryConfig{
 // (or the dispatch must learn to surface tool sentinels) — never assume a tool
 // error pauses. Proven by TestAskUserOnlyPauseConstraint.
 func (a *LlmAgent) pauseCalls(ctx context.Context, calls []llm.ToolCall) (pauses []pauseCall, askUser bool) {
+	// Call ids repeat across rounds, so a refusal answers only the round that found it.
+	a.unparkable = make(map[string]tools.ToolResult)
 	var out []pauseCall
 	for i := range calls {
 		call := calls[i]

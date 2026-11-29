@@ -61,8 +61,16 @@ func (s parkedTurnState) accepted() []toolapprovals.Record {
 
 // openParkedTurn is the one predicate every site that would write after a parked turn reads: it
 // holds while any record of the conversation is pending, accepted or running. A context without
-// the conversation's owner is scoped to it first, as a turn is.
+// the conversation's owner is scoped to it first, as a turn is. The run's path ends at the
+// context's branch leaf.
 func (r *Runner) openParkedTurn(ctx context.Context, convID string) (parkedTurnState, bool, error) {
+	return r.openParkedTurnOn(ctx, convID, branchLeaf(ctx))
+}
+
+// openParkedTurnOn is openParkedTurn on the path ending at leaf (<= 0: the turn written last). A
+// turn passes the leaf it loads its own path from, which for a branch re-run is the fork's leaf
+// and not the context's.
+func (r *Runner) openParkedTurnOn(ctx context.Context, convID string, leaf int) (parkedTurnState, bool, error) {
 	if r.toolApprovals == nil {
 		return parkedTurnState{}, false, nil
 	}
@@ -78,7 +86,7 @@ func (r *Runner) openParkedTurn(ctx context.Context, convID string) (parkedTurnS
 	if r.paths == nil {
 		return parkedTurnState{}, true, errors.New("runner: an open parked turn needs Deps.Paths")
 	}
-	seq, anchor, after, err := r.parkedTurnOnPath(ctx, convID, open)
+	seq, anchor, after, err := r.parkedTurnOnPath(ctx, convID, leaf, open)
 	if err != nil {
 		return parkedTurnState{}, true, err
 	}
@@ -99,10 +107,10 @@ func (r *Runner) openParkedTurn(ctx context.Context, convID string) (parkedTurnS
 	return state, true, nil
 }
 
-// parkedTurnOnPath is the open records' parked turn on the run's path (the context's branch leaf,
-// or the turn written last), read with its place on that path. Records of a turn off the path
-// stay open only until the next close, so the first such turn answers when none is on it.
-func (r *Runner) parkedTurnOnPath(ctx context.Context, convID string, open []toolapprovals.Record) (int, conversations.PathTurn, []conversations.PathTurn, error) {
+// parkedTurnOnPath is the open records' parked turn on the run's path (the one ending at leaf),
+// read with its place on that path. Records of a turn off the path stay open only until the next
+// close, so the first such turn answers when none is on it.
+func (r *Runner) parkedTurnOnPath(ctx context.Context, convID string, leaf int, open []toolapprovals.Record) (int, conversations.PathTurn, []conversations.PathTurn, error) {
 	var seqs []int
 	for _, rec := range open {
 		if !slices.Contains(seqs, rec.AssistantSeq) {
@@ -112,7 +120,7 @@ func (r *Runner) parkedTurnOnPath(ctx context.Context, convID string, open []too
 	var first conversations.PathTurn
 	var firstAfter []conversations.PathTurn
 	for i, seq := range seqs {
-		anchor, after, onPath, err := r.paths.PathAfter(ctx, convID, branchLeaf(ctx), seq)
+		anchor, after, onPath, err := r.paths.PathAfter(ctx, convID, leaf, seq)
 		if err != nil {
 			return 0, conversations.PathTurn{}, nil, fmt.Errorf("read the parked turn: %w", err)
 		}

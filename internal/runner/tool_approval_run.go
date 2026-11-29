@@ -117,8 +117,11 @@ func (p parkedTurnPlan) persistedCalls() map[string]persistedCall {
 //     branch leaf that named the head before steps 1-3 then names the head after them, so the user
 //     turn continues every answer they appended;
 //  4. a turn without one runs the accepted calls only when every card of the parked turn is decided
-//     and the turn is its path's tail, followed by its own results only. A path that does not reach
-//     the parked turn runs as it would without it; anything else runs nothing.
+//     and the turn is its path's tail, followed by its own results only; anything else runs nothing.
+//     An edit closes the parked turn before it forks (CloseParkedTurnForEdit), so a branch re-run
+//     never meets an open record off its path. The predicate still reads the path the turn loads,
+//     the one ending at the fork's leaf for a branch re-run, and a path that does not reach the
+//     parked turn runs as it would without it.
 func (r *Runner) prepareParkedTurn(ctx context.Context, convID string, input turnInput) (context.Context, parkedTurnPlan, error) {
 	if r.toolApprovals == nil {
 		return ctx, parkedTurnPlan{}, nil
@@ -174,13 +177,20 @@ func (r *Runner) prepareForMessage(ctx context.Context, convID string) (context.
 // edit is a new message (D4.3, amended 2026-11-29). Closing it first, while the parked turn's chain
 // is still the turn written last, keeps the not_run answers on that chain; an answer appended after
 // the fork would land under the fork. The caller holds the thread lock.
-func (r *Runner) CloseParkedTurnForEdit(ctx context.Context, convID string) error {
+//
+// An edit of a turn the conversation does not have closes nothing: the path ending at divergeSeq
+// must reach divergeSeq, or the error wraps conversations.ErrTurnNotFound, so a failed edit
+// leaves the cards open.
+func (r *Runner) CloseParkedTurnForEdit(ctx context.Context, convID string, divergeSeq int) error {
 	if r.toolApprovals == nil {
 		return nil
 	}
 	ctx, err := r.scopeContextToConversation(ctx, convID)
 	if err != nil {
 		return err
+	}
+	if _, _, _, err := r.paths.PathAfter(ctx, convID, divergeSeq, divergeSeq); err != nil {
+		return fmt.Errorf("edit of turn %d: %w", divergeSeq, err)
 	}
 	return r.closeParkedTurnForMessage(ctx, convID, 0)
 }
@@ -201,9 +211,10 @@ func onlyItsOwnResults(anchor conversations.PathTurn, after []conversations.Path
 }
 
 // settleParkedTurn is steps 1 and 2 of prepareParkedTurn, which a wake also runs before it decides
-// whether to deliver its steer. It returns the state left once they ran.
+// whether to deliver its steer. It returns the state left once they ran, read on the path ending
+// at head, the one the turn loads.
 func (r *Runner) settleParkedTurn(ctx context.Context, convID string, head int, now time.Time) (parkedTurnState, bool, error) {
-	state, open, err := r.openParkedTurn(ctx, convID)
+	state, open, err := r.openParkedTurnOn(ctx, convID, head)
 	if err != nil || !open {
 		return state, open, err
 	}
@@ -211,14 +222,14 @@ func (r *Runner) settleParkedTurn(ctx context.Context, convID string, head int, 
 		if err := r.recoverRunning(ctx, convID, head, state); err != nil {
 			return state, open, err
 		}
-		if state, open, err = r.openParkedTurn(ctx, convID); err != nil || !open {
+		if state, open, err = r.openParkedTurnOn(ctx, convID, head); err != nil || !open {
 			return state, open, err
 		}
 	}
 	if _, err := r.closeLapsedAccepted(ctx, convID, state, now); err != nil {
 		return state, open, err
 	}
-	return r.openParkedTurn(ctx, convID)
+	return r.openParkedTurnOn(ctx, convID, head)
 }
 
 // recoverRunning is step 1 (D4.1): a call that started and has its result on the path is done; one

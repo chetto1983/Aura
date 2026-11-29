@@ -170,6 +170,8 @@ func (r musrStubRunner) TurnBranch(context.Context, string, int) iter.Seq2[*agen
 	return func(yield func(*agent.Event, error) bool) { yield(&agent.Event{}, nil) }
 }
 
+func (musrStubRunner) CloseParkedTurnForEdit(context.Context, string, int) error { return nil }
+
 func (r musrStubRunner) SubmitAnswers(context.Context, map[string]runner.ResponseInput) (int, error) {
 	return 0, nil
 }

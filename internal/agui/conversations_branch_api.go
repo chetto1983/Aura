@@ -77,9 +77,11 @@ func (s *Server) handleEditBranch(w http.ResponseWriter, r *http.Request) {
 }
 
 // parkedTurnCloser closes a conversation's open parked turn before an edit forks it, as a new
-// message does; *runner.Runner satisfies it. It is read by type assertion, as threadTryLocker is.
+// message does. It refuses a diverge turn the conversation does not have before closing anything,
+// so an edit that 404s leaves the cards open. It is part of Runner: a runner that could fork
+// without closing would leave a card open off the run's path.
 type parkedTurnCloser interface {
-	CloseParkedTurnForEdit(ctx context.Context, convID string) error
+	CloseParkedTurnForEdit(ctx context.Context, convID string, divergeSeq int) error
 }
 
 // forkAndRerun takes the thread lock, closes the parked turn, forks, and re-runs over the fork,
@@ -102,19 +104,13 @@ func (s *Server) forkAndRerun(w http.ResponseWriter, r *http.Request, convID str
 		defer unlock()
 		ctx = runner.WithThreadLockHeld(ctx)
 	}
-	if closer, ok := s.run.(parkedTurnCloser); ok {
-		if err := closer.CloseParkedTurnForEdit(scopedCtx(ctx), convID); err != nil {
-			writeStoreErr(w, err)
-			return
-		}
+	if err := s.run.CloseParkedTurnForEdit(scopedCtx(ctx), convID, divergeSeq); err != nil {
+		writeForkErr(w, err)
+		return
 	}
 	leaf, err := s.conv.ForkBranch(scopedCtx(ctx), convID, divergeSeq, role, content)
 	if err != nil {
-		if errors.Is(err, conversations.ErrTurnNotFound) {
-			http.Error(w, "turn not found", http.StatusNotFound)
-			return
-		}
-		writeStoreErr(w, err)
+		writeForkErr(w, err)
 		return
 	}
 
@@ -131,4 +127,12 @@ func (s *Server) forkAndRerun(w http.ResponseWriter, r *http.Request, convID str
 	// Cockpit reasoning-on (D-01), same as handleRun: the only viewer is the
 	// authenticated operator (whole-origin private), so the live CoT stream is surfaced.
 	s.streamSSE(ctx, w, Translate(convID, runID, s.idgen, turn, true))
+}
+
+func writeForkErr(w http.ResponseWriter, err error) {
+	if errors.Is(err, conversations.ErrTurnNotFound) {
+		http.Error(w, "turn not found", http.StatusNotFound)
+		return
+	}
+	writeStoreErr(w, err)
 }

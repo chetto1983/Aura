@@ -119,38 +119,39 @@ export function placeAssistant(
 }
 
 /**
- * The operator's rejection is a refusal too (spec 2026-10-12): once a gateway approval is
- * declined, the call it withheld shows Refused, before any reload. Any other resolution, or an
- * approval that names no call, leaves the list as it is. So does an id that more than one call
- * in the thread carries: a reload paints neither, and the wrong call painted is worse than none.
+ * The operator's rejection is a refusal too (spec 2026-10-12): once a tool approval is declined,
+ * the call it parked shows Refused, before any reload, and stops waiting. Any other resolution,
+ * or an approval that names no call, leaves the list as it is. So does an id that more than one
+ * call in the thread carries: the live list has no turn seq to tell them apart, and the wrong
+ * call painted is worse than none. The reload paints the right one from the server's keyed set.
  */
 export function refuseDeclinedCall(
   messages: ThreadMessageLike[],
   resolution: ApprovalResolution,
 ): ThreadMessageLike[] {
-  const withheld = resolution.approval.withheld_tool_call_id;
-  if (resolution.action !== 'decline' || withheld === undefined || withheld === '') {
+  const parked = resolution.approval.tool_call_id;
+  if (resolution.action !== 'decline' || parked === undefined || parked === '') {
     return messages;
   }
-  const isWithheld = (part: { readonly type: string; readonly toolCallId?: string }) =>
-    part.type === 'tool-call' && part.toolCallId === withheld;
+  const isParked = (part: { readonly type: string; readonly toolCallId?: string }) =>
+    part.type === 'tool-call' && part.toolCallId === parked;
   const carriers = messages.reduce(
     (count, message) =>
       typeof message.content === 'string'
         ? count
-        : count + message.content.filter(isWithheld).length,
+        : count + message.content.filter(isParked).length,
     0,
   );
   if (carriers !== 1) {
     return messages;
   }
   return messages.map((message) =>
-    typeof message.content === 'string' || !message.content.some(isWithheld)
+    typeof message.content === 'string' || !message.content.some(isParked)
       ? message
       : {
           ...message,
           content: message.content.map((part) =>
-            isWithheld(part) ? { ...part, isError: true, refused: true } : part,
+            isParked(part) ? { ...part, isError: true, refused: true, awaitingInput: false } : part,
           ),
         },
   );

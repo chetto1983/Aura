@@ -70,7 +70,7 @@ func TestPendingPauseIsAwaitingNotFailed(t *testing.T) {
 				{Role: llm.RoleAssistant, ToolCalls: []llm.ToolCall{call}},
 				{Role: llm.RoleTool, ToolCallID: call.ID, Content: conversations.RecoveryToolResultContent(call)},
 			}), "", nil, nil)
-			markAwaitingInput(&snap, tc.pending)
+			markAwaitingInput(&snap, tc.pending, nil)
 			if len(snap.Messages) != tc.wantMessages {
 				t.Fatalf("messages = %d, want %d", len(snap.Messages), tc.wantMessages)
 			}
@@ -155,10 +155,11 @@ func TestSnapshotReplaysTheLedgerOutcome(t *testing.T) {
 	}
 }
 
-// An id the snapshot cannot pin to one call gets no outcome, as matchingEndFacts gives it no
-// display, and a call it can pin keeps its own. Ids do repeat: a blank provider id becomes the
+// An id the snapshot cannot pin to one call gets no ledger outcome, as matchingEndFacts gives it
+// no display, and a call it can pin keeps its own. Ids do repeat: a blank provider id becomes the
 // same call_<sha> in every turn that repeats the call (uniquifyToolCallIDs), and the ledger
-// then holds one end row per turn.
+// then holds one end row per turn. A declined card is keyed by its turn instead, so it pins a
+// repeated id (TestRepeatedCallIDInAnOlderTurnIsNotMarked).
 func TestSnapshotDecoratesOnlyACallItCanPin(t *testing.T) {
 	const convID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
 	const id = "call_5e1f0c2ab4d7"
@@ -166,21 +167,18 @@ func TestSnapshotDecoratesOnlyACallItCanPin(t *testing.T) {
 	twice := append(outcomeTurn(id, "solo"), outcomeTurn(id)...)
 	solo := endRow(convID, "r1", "solo", "error", nil)
 	for name, tc := range map[string]struct {
-		history  []llm.Message
-		facts    []toolinvocations.Event
-		declined []string
+		history []llm.Message
+		facts   []toolinvocations.Event
 	}{
 		"end rows that disagree": {once, []toolinvocations.Event{solo,
-			endRow(convID, "r1", id, "error", nil), endRow(convID, "r2", id, "ok", nil)}, nil},
+			endRow(convID, "r1", id, "error", nil), endRow(convID, "r2", id, "ok", nil)}},
 		"refusals in two turns": {twice, []toolinvocations.Event{solo,
 			endRow(convID, "r1", id, "error", map[string]any{"gateway_verdict": "deny"}),
-			endRow(convID, "r2", id, "error", map[string]any{"gateway_verdict": "deny"})}, nil},
+			endRow(convID, "r2", id, "error", map[string]any{"gateway_verdict": "deny"})}},
 		"one end row for a call made twice": {twice, []toolinvocations.Event{solo,
-			endRow(convID, "r1", id, "error", nil)}, nil},
-		"a declined call made twice": {twice, []toolinvocations.Event{solo,
-			endRow(convID, "r1", id, "ok", nil), endRow(convID, "r2", id, "ok", nil)}, []string{id}},
+			endRow(convID, "r1", id, "error", nil)}},
 	} {
-		for _, m := range replayed(t, projectDisplaySnapshotWithFacts(linearTurns(tc.history), convID, tc.facts, tc.declined)) {
+		for _, m := range replayed(t, projectDisplaySnapshotWithFacts(linearTurns(tc.history), convID, tc.facts, nil)) {
 			if m.ToolCallID == "solo" && !m.IsError {
 				t.Errorf("%s: the call it can pin lost its failure: %+v", name, m)
 			}
@@ -199,7 +197,7 @@ func TestPendingPauseKeepsARealFailedResult(t *testing.T) {
 	history[1].ToolCalls[0].Function.Name = "ask_user"
 	snap := projectDisplaySnapshotWithFacts(linearTurns(history), convID, []toolinvocations.Event{
 		endRow(convID, "r1", "pause-call", "error", nil)}, nil)
-	markAwaitingInput(&snap, map[string]struct{}{"pause-call": {}})
+	markAwaitingInput(&snap, map[string]struct{}{"pause-call": {}}, nil)
 	if len(snap.Messages) != 3 || !snap.Messages[2].IsError || !snap.Messages[1].ToolCalls[0].AwaitingInput {
 		t.Fatalf("a pending call's real failed result was dropped: %+v", snap.Messages)
 	}
@@ -242,13 +240,13 @@ func TestSnapshotReadsTheLedgerForAnUppercaseThreadID(t *testing.T) {
 	}
 }
 
-// The operator's rejection is a refusal too (spec 2026-10-12). The withheld call's own end
-// row is the approval request, status 'ok', so a reload learns of the decline from the pause:
-// the snapshot reads the calls this thread's declined gateway approvals name. Without that
-// read the snapshot is served as before.
+// The operator's rejection is a refusal too (spec 2026-10-12). A declined call never ran, so a
+// reload learns of the decline from its record: the snapshot reads the calls this thread's
+// declined cards name, keyed by their turn (D20). Without that read the snapshot is served as
+// before.
 func TestSnapshotReplaysTheOperatorsRejectionAsRefused(t *testing.T) {
 	const convID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
-	approvals := &fakeApprovalStore{declined: []string{"withheld"}}
+	approvals := &fakeApprovalStore{declined: []askuser.DeclinedCall{{PauseToken: "p", ToolCallID: "withheld", AssistantSeq: 2}}}
 	server := NewServer(nil, &fakeConvStore{
 		known:   map[string]bool{convID: true},
 		history: map[string][]llm.Message{convID: outcomeTurn("withheld", "other")},

@@ -17,6 +17,7 @@ import (
 	"net/http"
 
 	"github.com/chetto1983/aura/internal/conversations"
+	"github.com/chetto1983/aura/internal/toolapprovals"
 	"github.com/chetto1983/aura/internal/toolinvocations"
 	"github.com/google/uuid"
 )
@@ -92,7 +93,7 @@ func (s *Server) handleMessages(w http.ResponseWriter, r *http.Request) {
 			attachToolArtifacts(&snap, files)
 		}
 	}
-	markAwaitingInput(&snap, s.pendingToolCalls(ctx, id))
+	markAwaitingInput(&snap, s.pendingToolCalls(ctx, id), s.openToolCalls(ctx, id))
 	// After the reasoning merge: a placeholder is an empty answer with no reasoning (D6).
 	hideMessages(&snap, regeneratePlaceholder)
 	if err := json.NewEncoder(w).Encode(snap); err != nil {
@@ -100,19 +101,52 @@ func (s *Server) handleMessages(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// ToolApprovalCalls reads a thread's accepted and running parked calls, keyed by their turn
+// (D20); *toolapprovals.Store satisfies it.
+type ToolApprovalCalls interface {
+	OpenCalls(ctx context.Context, ownerID, conversationID string) ([]toolapprovals.CallKey, error)
+}
+
 // declinedToolCalls returns the calls of this thread the operator refused by declining their
-// gateway approval (spec 2026-10-12). Fail-soft like the pending read: without it such a call
-// replays as the approval request it returned.
-func (s *Server) declinedToolCalls(ctx context.Context, threadID string) []string {
+// card (spec 2026-10-12), each keyed by its turn (D20). Fail-soft like the pending read: without
+// it such a call replays as its decline answer, unmarked.
+func (s *Server) declinedToolCalls(ctx context.Context, threadID string) map[toolapprovals.CallKey]struct{} {
 	if s.approvals == nil {
 		return nil
 	}
-	declined, err := s.approvals.ListDeclinedGatewayToolCallIDsForIdentity(ctx, threadID, scopedIdentityID(ctx))
+	declined, err := s.approvals.ListDeclinedToolApprovalCallsForIdentity(ctx, threadID, scopedIdentityID(ctx))
 	if err != nil {
 		slog.Warn("agui: list declined approvals (serving snapshot without them)", "thread", threadID, "err", err)
 		return nil
 	}
-	return declined
+	keys := make([]toolapprovals.CallKey, len(declined))
+	for i, c := range declined {
+		keys[i] = toolapprovals.CallKey{AssistantSeq: c.AssistantSeq, ToolCallID: c.ToolCallID}
+	}
+	return callSet(keys)
+}
+
+// openToolCalls returns this thread's accepted and running parked calls, which wait for their
+// continuation. Fail-soft like the pending read: without it such a call keeps the recovery
+// placeholder.
+func (s *Server) openToolCalls(ctx context.Context, threadID string) map[toolapprovals.CallKey]struct{} {
+	if s.toolApprovalCalls == nil {
+		return nil
+	}
+	open, err := s.toolApprovalCalls.OpenCalls(ctx, scopedIdentityID(ctx), threadID)
+	if err != nil {
+		slog.Warn("agui: list open parked calls (serving snapshot without them)", "thread", threadID, "err", err)
+		return nil
+	}
+	return callSet(open)
+}
+
+func callSet(keys []toolapprovals.CallKey) map[toolapprovals.CallKey]struct{} {
+	set := make(map[toolapprovals.CallKey]struct{}, len(keys))
+	for _, k := range keys {
+		set[k] = struct{}{}
+	}
+	return set
 }
 
 // pendingToolCalls returns the tool calls of this thread whose turn waits on a pending

@@ -5,6 +5,7 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
+	"slices"
 	"strings"
 
 	"github.com/ag-ui-protocol/ag-ui/sdks/community/go/pkg/core/events"
@@ -14,6 +15,7 @@ import (
 	"github.com/chetto1983/aura/internal/conversations"
 	"github.com/chetto1983/aura/internal/gateway"
 	"github.com/chetto1983/aura/internal/llm"
+	"github.com/chetto1983/aura/internal/toolapprovals"
 	"github.com/chetto1983/aura/internal/toolinvocations"
 )
 
@@ -55,6 +57,9 @@ type displaySnapshotMessage struct {
 	// seq is the turn behind the message, 0 for a result the repair synthesized. The
 	// display-only reads address it to merge their rows; it reaches the wire as the id.
 	seq int
+	// callSeq is, for a tool message, the seq of the assistant turn whose call it answers, 0 when
+	// none is drawn. Call ids repeat across rounds, so a parked call is matched by both (D20).
+	callSeq int
 	// recoveryPlaceholder marks the result the repair invented for a call with none
 	// (conversations.RecoveryToolResultContent). It never reaches the wire.
 	recoveryPlaceholder bool
@@ -81,19 +86,25 @@ type displaySnapshotToolCall struct {
 // mirroring the live per-run registry, so source RefIDs/Index match the live run.
 //
 // The thread's rows add the rest: the ledger's end rows (facts: MCP displays and each
-// call's outcome) and the calls the operator refused by declining their gateway
-// approval. The turns keep their place in the conversation tree, which becomes each
+// call's outcome) and the calls the operator refused by declining their card, keyed by
+// their turn (D20). The turns keep their place in the conversation tree, which becomes each
 // message's id and parentId.
-func projectDisplaySnapshotWithFacts(turns []conversations.DisplayTurn, conversationID string, facts []toolinvocations.Event, declined []string) displaySnapshotEvent {
+func projectDisplaySnapshotWithFacts(turns []conversations.DisplayTurn, conversationID string, facts []toolinvocations.Event, declined map[toolapprovals.CallKey]struct{}) displaySnapshotEvent {
 	hist := conversations.DisplayMessages(turns)
 	raw := rawToolResults(hist, conversationID, facts)
 	displays := rederiveDisplaysWithFacts(hist, conversationID, facts, raw)
 	views := replayMCPViews(hist, conversationID, facts)
-	outcomes := callOutcomes(hist, conversationID, facts, declined)
+	outcomes := callOutcomes(hist, conversationID, facts)
 	recoveryResults := make(map[string]string)
 	for _, m := range hist {
 		for _, call := range m.ToolCalls {
 			recoveryResults[call.ID] = conversations.RecoveryToolResultContent(call)
+		}
+	}
+	bySeq := make(map[int]conversations.DisplayTurn, len(turns))
+	for _, turn := range turns {
+		if turn.Seq > 0 {
+			bySeq[turn.Seq] = turn
 		}
 	}
 	msgs := make([]displaySnapshotMessage, 0, len(hist))
@@ -104,13 +115,19 @@ func projectDisplaySnapshotWithFacts(turns []conversations.DisplayTurn, conversa
 		placeholder := isTool && knownCall && m.Content == recovery
 		outcome := outcomes[m.ToolCallID]
 		content := snapshotContent(m)
+		callSeq := 0
 		if isTool {
 			content = shownToolResult(m, raw)
+			callSeq = answeredTurn(turn, bySeq)
+			if _, ok := declined[toolapprovals.CallKey{AssistantSeq: callSeq, ToolCallID: m.ToolCallID}]; ok {
+				outcome = callOutcome{failed: true, refused: true}
+			}
 		}
 		msgs = append(msgs, displaySnapshotMessage{
 			ID:                  snapshotID(turn),
 			ParentID:            snapshotParentID(turn),
 			seq:                 turn.Seq,
+			callSeq:             callSeq,
 			Role:                types.Role(m.Role),
 			Content:             content,
 			ToolCallID:          m.ToolCallID,
@@ -123,17 +140,37 @@ func projectDisplaySnapshotWithFacts(turns []conversations.DisplayTurn, conversa
 	return displaySnapshotEvent{Type: events.EventTypeMessagesSnapshot, Messages: msgs}
 }
 
+// answeredTurn is the seq of the assistant turn whose call the tool message t answers: its
+// nearest ancestor that made the call. A result the repair synthesized hangs from that turn; a
+// real one may follow its siblings' results. 0 when no drawn ancestor made it. A parent precedes
+// its child, so a pointer that does not go back is damaged and ends the walk.
+func answeredTurn(t conversations.DisplayTurn, bySeq map[int]conversations.DisplayTurn) int {
+	for seq, child := t.ParentSeq, t.Seq; seq > 0 && (child == 0 || seq < child); {
+		parent, ok := bySeq[seq]
+		if !ok {
+			return 0
+		}
+		if parent.Message.Role == llm.RoleAssistant && slices.ContainsFunc(parent.Message.ToolCalls, func(c llm.ToolCall) bool {
+			return c.ID == t.Message.ToolCallID
+		}) {
+			return seq
+		}
+		seq, child = parent.ParentSeq, seq
+	}
+	return 0
+}
+
 // callOutcome is what a reload knows of a call that did not succeed: failed when its end
 // row says status 'error', refused when that row carries the gateway's deny verdict
 // (recordDenyFact's row, or the runner's own stamped one), or when the operator declined
-// the gateway approval that withheld it. A refused call is failed too, as it is live.
+// its card. A refused call is failed too, as it is live.
 type callOutcome struct{ failed, refused bool }
 
-// callOutcomes reads each call's outcome from its end row and from the declined pauses
-// (spec 2026-10-12, finding 4). Like matchingEndFacts it decorates only an id it can pin to
-// one call. An id carried by two tool messages, or by two end rows (the ledger takes one per
-// call and request), repeats across turns, and gets nothing.
-func callOutcomes(hist []llm.Message, conversationID string, facts []toolinvocations.Event, declined []string) map[string]callOutcome {
+// callOutcomes reads each call's outcome from its end row (spec 2026-10-12, finding 4). Like
+// matchingEndFacts it decorates only an id it can pin to one call. An id carried by two tool
+// messages, or by two end rows (the ledger takes one per call and request), repeats across
+// turns, and gets nothing.
+func callOutcomes(hist []llm.Message, conversationID string, facts []toolinvocations.Event) map[string]callOutcome {
 	results := make(map[string]int)
 	for _, m := range hist {
 		if m.Role == llm.RoleTool {
@@ -150,9 +187,6 @@ func callOutcomes(hist []llm.Message, conversationID string, facts []toolinvocat
 		if fact.Status == "error" {
 			out[fact.ToolCallID] = callOutcome{failed: true, refused: fact.Meta["gateway_verdict"] == string(gateway.Deny)}
 		}
-	}
-	for _, id := range declined {
-		out[id] = callOutcome{failed: true, refused: true}
 	}
 	for id := range out {
 		if results[id] > 1 || ends[id] > 1 {
@@ -406,21 +440,29 @@ func attachTurnReasoning(snap *displaySnapshotEvent, rows []conversations.TurnRe
 // that as an error. For a pending call the placeholder is dropped and the call carries
 // AwaitingInput instead, which the cockpit renders as still running. Only the placeholder
 // goes: a real result the ledger marks failed stays.
-func markAwaitingInput(snap *displaySnapshotEvent, pending map[string]struct{}) {
-	if len(pending) == 0 {
+//
+// A pending pause names its call by the bare id. An accepted or running parked call waits for
+// its continuation the same way, and open names it with its turn (D20): only that turn's call
+// waits, and the same id in an older round keeps its own placeholder.
+func markAwaitingInput(snap *displaySnapshotEvent, pending map[string]struct{}, open map[toolapprovals.CallKey]struct{}) {
+	if len(pending) == 0 && len(open) == 0 {
 		return
 	}
+	awaiting := func(seq int, id string) bool {
+		_, paused := pending[id]
+		_, parked := open[toolapprovals.CallKey{AssistantSeq: seq, ToolCallID: id}]
+		return paused || parked
+	}
 	for i := range snap.Messages {
-		calls := snap.Messages[i].ToolCalls
-		for j := range calls {
-			if _, ok := pending[calls[j].ID]; ok {
-				calls[j].AwaitingInput = true
+		m := &snap.Messages[i]
+		for j := range m.ToolCalls {
+			if awaiting(m.seq, m.ToolCalls[j].ID) {
+				m.ToolCalls[j].AwaitingInput = true
 			}
 		}
 	}
 	hideMessages(snap, func(m *displaySnapshotMessage) bool {
-		_, ok := pending[m.ToolCallID]
-		return ok && m.recoveryPlaceholder
+		return m.recoveryPlaceholder && awaiting(m.callSeq, m.ToolCallID)
 	})
 }
 
