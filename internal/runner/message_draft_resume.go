@@ -119,6 +119,7 @@ func (r *Runner) ResolveMessageDraft(ctx context.Context, draftID, action string
 	if err := r.resumeCommitter.CommitResume(ctx, claim); err != nil {
 		return MessageDraftResolution{}, fmt.Errorf("commit message review answer: %w", err)
 	}
+	r.releaseAfterClaims(ctx, draft.ConversationID, claim)
 	remaining, err := r.remainingPending(ctx, draft.ConversationID)
 	if err != nil {
 		return MessageDraftResolution{}, err
