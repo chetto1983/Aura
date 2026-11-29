@@ -65,7 +65,7 @@ func TestAnAlwaysOnAShellCardCoversThatCommandOnly(t *testing.T) {
 	other := runAgent(t, f.agent(history, nil, callsRound(toolCall("R4", "shell_exec", `{"command":"rm -rf docs"}`))), ownerCtx())
 
 	want := []string{"/workspace: rm -rf build", "/workspace: rm -rf build"}
-	if got := f.box.commands(); !slices.Equal(got, want) {
+	if got := f.box.Commands(); !slices.Equal(got, want) {
 		t.Fatalf("the box ran %v, want %v", got, want)
 	}
 	if end := toolEnd(t, other, "R4"); !end.Refused {

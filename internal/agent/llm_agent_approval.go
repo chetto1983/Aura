@@ -78,16 +78,16 @@ func hasTerminal(calls []llm.ToolCall) bool {
 // message.
 //
 // It needs the switch, a person on this turn, an identity, and a tool whose schema the model
-// has read: a deferred tool called unloaded is refused at dispatch, never parked. Two sources
-// read the call (spec decision 2), the tool's own first:
-//   - the tool source (a tools.CallReviewer) parks on every profile, server_production included,
-//     except a call the gateway would refuse at its dispatch (Review.Denied, L4): that call shows
-//     no card that could never run. Its card borrows the gateway's scope options and subject when
-//     the gateway asks too, so an ask policy still gives one card; otherwise it offers once, and
-//     "always" for the subject the tool names (T12-C4), so no surface offers a free reply where
-//     a choice belongs;
-//   - the gateway source is the gateway's reading (D7): a denied call, one a grant answers, and
-//     one the production profile refuses are not needed.
+// has read: a deferred tool called unloaded is refused at dispatch, never parked. The gateway
+// reads the call first, and a call it would refuse at dispatch (Review.Denied, L4) is left to
+// that refusal, with no card that could never run. Two sources then park it (spec decision 2),
+// the tool's own winning:
+//   - the tool source (a tools.CallReviewer) parks on every profile, server_production included.
+//     Its card borrows the gateway's scope options and subject when the gateway asks too, so an
+//     ask policy still gives one card; otherwise it offers once, and "always" for the subject the
+//     tool names (T12-C4), so no surface offers a free reply where a choice belongs;
+//   - the gateway source is the gateway's reading (D7): a call a grant answers, and one the
+//     production profile refuses, are not needed.
 //
 // A review error is not an approval either: its dispatch would deny or refuse it, so it is
 // refused here with the error's own words, which carry the reason the model can act on (a
@@ -112,18 +112,22 @@ func (a *LlmAgent) withholdForApproval(ctx context.Context, call llm.ToolCall, i
 	raw := json.RawMessage(call.Function.Arguments)
 	reviewCtx := tools.WithOriginConversationID(
 		tools.WithToolCallContext(ctx, a.sessionID, call.ID, a.runDir, a.previewCap), a.originConversationID)
-	var own tools.CallReview
-	if reviewer, ok := tool.(tools.CallReviewer); ok {
-		var err error
-		if own, err = reviewer.ReviewCall(reviewCtx, raw); err != nil {
-			return a.refuseUnreviewed(call, err)
-		}
-	}
 	key := gateway.ReservationKey{ConversationID: a.ledgerConvID, RequestID: tools.RequestIDFromContext(ctx), ToolCallID: call.ID}
 	describer, _ := tool.(tools.ApprovalDescriber)
 	review, err := a.gateway.Review(reviewCtx, spec, raw, key, describer)
 	if err != nil {
 		return a.refuseUnreviewed(call, err)
+	}
+	// A call the gateway would refuse at its dispatch is not shown a card, and the tool does not
+	// route a box to review it (L4).
+	if review.Denied {
+		return pauseCall{}, false
+	}
+	var own tools.CallReview
+	if reviewer, ok := tool.(tools.CallReviewer); ok {
+		if own, err = reviewer.ReviewCall(reviewCtx, raw); err != nil {
+			return a.refuseUnreviewed(call, err)
+		}
 	}
 	approval := &ParkedApproval{ToolName: spec.Name, CallIndex: index}
 	if review.Needed {
@@ -131,7 +135,7 @@ func (a *LlmAgent) withholdForApproval(ctx context.Context, call llm.ToolCall, i
 	}
 	question, priority := review.Question, tools.ApprovalPriority(review.Tier)
 	switch {
-	case own.Needed && !review.Denied:
+	case own.Needed:
 		approval.Source, approval.ExecuteArgs, approval.Presentation = approvalSourceTool, own.ExecuteArgs, own.Presentation
 		approval.Binding, approval.RanNote = own.Binding, own.RanNote
 		question, priority = own.Question, tools.ApprovalPriority(scoring.Destructive)

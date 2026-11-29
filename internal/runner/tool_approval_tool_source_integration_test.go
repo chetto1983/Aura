@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/chetto1983/aura/internal/agent/agenttest"
+	"github.com/chetto1983/aura/internal/agent/agenttest/shellbox"
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/askuser"
 	"github.com/chetto1983/aura/internal/llm"
@@ -20,11 +21,11 @@ import (
 func TestToolSourcedAcceptRecordsTheOperator(t *testing.T) {
 	t.Setenv("AURA_SHELL_DESTRUCTIVE_PATTERNS", `(?i)\brm\s+-rf\b`)
 	pool := migratedRunnerPool(t)
-	box := &shellBox{}
-	c := newContinuation(t, pool, []tools.Tool{boxShell(box)},
+	box := &shellbox.Box{}
+	c := newContinuation(t, pool, []tools.Tool{box.Shell()},
 		[]llm.ToolCall{agenttest.MakeToolCall("R", "shell_exec", rmBuildArgs)}, agenttest.TextChunks("stop", "done"))
 	tokens := c.park()
-	if got := box.commands(); len(got) != 0 {
+	if got := box.Commands(); len(got) != 0 {
 		t.Fatalf("the park round ran %v", got)
 	}
 	// T12-C4: the card is a choice of exactly one scope, once, never a free reply.
@@ -55,7 +56,7 @@ func TestToolSourcedAcceptRecordsTheOperator(t *testing.T) {
 		t.Fatalf("ledger of R: starts %d, ends %d, operator %q, scope %q (record %q); want 1, 1, the resolver, the record's once",
 			starts, ends, operator, scope, record.scope)
 	}
-	if record.status != string(toolapprovals.StatusDone) || len(box.commands()) != 1 {
-		t.Fatalf("record %s, box ran %v; want done and the rm once", record.status, box.commands())
+	if record.status != string(toolapprovals.StatusDone) || len(box.Commands()) != 1 {
+		t.Fatalf("record %s, box ran %v; want done and the rm once", record.status, box.Commands())
 	}
 }
