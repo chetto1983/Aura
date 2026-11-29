@@ -2,6 +2,7 @@ package runner
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 
@@ -72,7 +73,12 @@ func (r *Runner) recordInterruptedRound(ctx context.Context, tr *turnTracker, ro
 	if cause == nil {
 		cause = ctx.Err()
 	}
-	slog.Warn("runner: round ended with no answer; recording it in the conversation",
+	// A stop the caller asked for is still recorded, but it is not a failure to warn about.
+	log := slog.Warn
+	if errors.Is(cause, context.Canceled) && ctx.Err() != nil {
+		log = slog.Info
+	}
+	log("runner: round ended with no answer; recording it in the conversation",
 		"conv", redact.Line(tr.convID), "cause", redact.Line(cause.Error()))
 	return r.Conv.AppendTurn(context.WithoutCancel(ctx), conversations.AppendTurnParams{
 		ConversationID: tr.convID,

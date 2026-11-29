@@ -26,7 +26,6 @@ import (
 	"github.com/chetto1983/aura/internal/llm"
 	"github.com/chetto1983/aura/internal/obs"
 	"github.com/chetto1983/aura/internal/reasoningtrace"
-	"github.com/chetto1983/aura/internal/redact"
 )
 
 // truncationNotice is appended to a finish_reason="length" final answer (D-21).
@@ -385,8 +384,7 @@ func (a *LlmAgent) Run(ic InvocationContext) iter.Seq2[*Event, error] {
 			ch, err := a.streamWithOpenRetry(llmCtx, req, requestID)
 			if err != nil {
 				endLLM(err)
-				recordLLMError(llmErrorKind("stream_open", err))
-				slog.Error("agent llm call error", "request_id", redact.Line(requestID), "thread_id", redact.Line(a.sessionID), "kind", llmErrorKind("stream_open", err), "err", err)
+				stopped := a.reportLLMError(ic, requestID, "stream_open", err)
 				span.End()
 				cancel()
 				if errors.Is(err, llm.ErrBreakerOpen) {
@@ -400,6 +398,9 @@ func (a *LlmAgent) Run(ic InvocationContext) iter.Seq2[*Event, error] {
 					return
 				}
 				turnReason = "stream_open_error"
+				if stopped {
+					turnReason = "canceled"
+				}
 				yield(nil, err) // REAL infra failure → error slot (D-15)
 				return
 			}
@@ -429,8 +430,7 @@ func (a *LlmAgent) Run(ic InvocationContext) iter.Seq2[*Event, error] {
 			}
 			if streamErr != nil {
 				endLLM(streamErr)
-				recordLLMError(llmErrorKind("stream", streamErr))
-				slog.Error("agent llm call error", "request_id", requestID, "thread_id", a.sessionID, "kind", llmErrorKind("stream", streamErr), "err", streamErr)
+				stopped := a.reportLLMError(ic, requestID, "stream", streamErr)
 				if !a.streamRetryUsed && retryableStreamOpenError(streamErr) {
 					a.streamRetryUsed = true
 					if a.breaker != nil {
@@ -454,6 +454,9 @@ func (a *LlmAgent) Run(ic InvocationContext) iter.Seq2[*Event, error] {
 					continue
 				}
 				turnReason = "stream_error"
+				if stopped {
+					turnReason = "canceled"
+				}
 				yield(nil, streamErr)
 				return
 			}
