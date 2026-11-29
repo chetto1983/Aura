@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -53,10 +54,15 @@ func (f *fakePolicyStore) Clear(_ context.Context, id, tool, action string) (boo
 	return false, nil
 }
 
-// fakeRevoker records the grant revokes an ask triggers.
-type fakeRevoker struct{ revoked []string }
+// fakeRevoker lists grants and records the revokes an ask triggers.
+type fakeRevoker struct {
+	grants  []approvalgrants.Grant
+	revoked []string
+}
 
-func (f *fakeRevoker) List(context.Context, string) ([]approvalgrants.Grant, error) { return nil, nil }
+func (f *fakeRevoker) List(context.Context, string) ([]approvalgrants.Grant, error) {
+	return f.grants, nil
+}
 
 func (f *fakeRevoker) Revoke(_ context.Context, id, tool, action string) (bool, error) {
 	f.revoked = append(f.revoked, id+"|"+tool+"|"+action)
@@ -160,5 +166,32 @@ func TestApprovalPolicyRefusesBadBodies(t *testing.T) {
 	rec := policyRequest(t, s, http.MethodPut, "/api/approvals/policies", `{"tool":"x","policy":"ask"}`, policyOwner)
 	if rec.Code != http.StatusInternalServerError || strings.Contains(rec.Body.String(), "supersecret") {
 		t.Fatalf("store error = %d %s, want a redacted 500", rec.Code, rec.Body)
+	}
+}
+
+// A shell "always" carries the command as its action, and a tool-wide ask suspends it (canStand):
+// the ask revokes it too, or clearing the policy would let it run unattended again.
+func TestApprovalPolicyAskOnAToolRevokesItsCommandGrants(t *testing.T) {
+	s := NewServer(nil, nil, ServerConfig{})
+	s.SetApprovalPolicyStore(newFakePolicyStore())
+	const command = "rm -rf build in /workspace/out #0123456789abcdef0123456789abcdef"
+	grants := &fakeRevoker{grants: []approvalgrants.Grant{
+		{Tool: "shell_exec", Action: command}, {Tool: "skill_manage", Action: "delete"}, {Tool: "calendar", Action: "delete_event"},
+	}}
+	s.SetApprovalGrantStore(grants)
+
+	rec := policyRequest(t, s, http.MethodPut, "/api/approvals/policies", `{"tool":"shell_exec","policy":"ask"}`, policyOwner)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"revoked_grant":true`) {
+		t.Fatalf("PUT ask = %d %s", rec.Code, rec.Body)
+	}
+	want := []string{policyOwner + "|shell_exec|", policyOwner + "|shell_exec|" + command}
+	if !slices.Equal(grants.revoked, want) {
+		t.Fatalf("revoked = %v, want %v", grants.revoked, want)
+	}
+
+	grants.revoked = nil
+	policyRequest(t, s, http.MethodPut, "/api/approvals/policies", `{"tool":"calendar","action":"send_email","policy":"ask"}`, policyOwner)
+	if len(grants.revoked) != 1 || grants.revoked[0] != policyOwner+"|calendar|send_email" {
+		t.Fatalf("an ask on one action revoked %v, want that action's grant only", grants.revoked)
 	}
 }
