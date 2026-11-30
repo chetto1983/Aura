@@ -78,8 +78,8 @@ Notable changes to Aura, newest first. Each section is also the text of its
   Telegram, the CLI and a resume sent to `/agent/run`. A "no", an empty reply or a request
   that both answers a card and sends a message no longer runs the call; it is refused.
 - In the cockpit a call that never ran says so after a reload: declined reads as refused;
-  expired, closed by a new message or cancelled reads "Non eseguita"; a call that may have run
-  but whose result never arrived reads "Interrotto" instead of "Errore". A tab that reconnects
+  expired, closed by a new message or cancelled reads "Not run"; a call that may have run but
+  whose result never arrived reads "Interrupted" instead of "Error". A tab that reconnects
   to a running continuation keeps the text of the turn whose call already ran.
 - After a Stop, the calls left in the same batch are answered "not run" and no card is shown
   for them, instead of an approval question. A call left running by a crash or a restart is

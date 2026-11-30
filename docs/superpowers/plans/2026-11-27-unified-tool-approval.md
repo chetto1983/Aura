@@ -221,7 +221,7 @@ The shape copies `0134_message_drafts` (RLS and grants at `:41-51`).
 
 Key and states:
 - **Key (AM-5).** `pause_token` is UNIQUE, with `UNIQUE (conversation_id, assistant_seq, call_index)`. `assistant_seq` is the seq the parked assistant turn gets inside `CommitPause`.
-- **States.** `pending → accepted | declined | expired | not_run | cancelled`; `accepted → running | not_run | cancelled`; `running → done | unknown | not_run` (`not_run` for a refusal of the approved call: a hook's, D22, or the gateway's at its dispatch; corrected 2026-11-30 from "only for a hook refusal" to match `settleApprovedCall`).
+- **States.** `pending → accepted | declined | expired | not_run | cancelled`; `accepted → running | not_run | cancelled`; `running → done | unknown | not_run` (`not_run` when the approved call does not complete: a hook's refusal, D22, the gateway's refusal at its dispatch, or a call held because its run was stopped; corrected 2026-11-30 from "only for a hook refusal" to match `settleApprovedCall`).
 
 The pause's context carries display data only:
 ```json
