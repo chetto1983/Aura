@@ -54,9 +54,10 @@ Notable changes to Aura, newest first. Each section is also the text of its
   `send_audio_message` and `send_reaction` have no such review: an "Always approve" on one lets a
   task use it.
 - A background worker that fails after asking for a call that changes something (a shell command
-  included) is no longer started again: you get the failure, so the call cannot happen twice. A
-  worker that only read is retried as before. An Aura restart while a worker is running still
-  runs it again from the start.
+  included) is no longer retried: you get the failure, so a retry cannot run the call a second
+  time. A worker that only read is retried as before. A worker whose lease is taken back still
+  runs again from the start: an Aura restart or update while it runs, a missed heartbeat, or a
+  pause or report it could not write.
 
 ### One approval card for a gated call
 
@@ -70,6 +71,26 @@ Notable changes to Aura, newest first. Each section is also the text of its
   turn with the cancel text.
 - On the lab VM a Destructive call that had taken 7 model calls and about 80 s with two
   approvals took 3 calls and about 28 s with one.
+
+### Approval cards after the first lab runs
+
+- An approval card is answered only by one of its own options, on every surface: the cockpit,
+  Telegram, the CLI and a resume sent to `/agent/run`. A "no", an empty reply or a request
+  that both answers a card and sends a message no longer runs the call; it is refused.
+- In the cockpit a call that never ran says so after a reload: declined reads as refused;
+  expired, closed by a new message or cancelled reads "Non eseguita"; a call that may have run
+  but whose result never arrived reads "Interrotto" instead of "Errore". A tab that reconnects
+  to a running continuation keeps the text of the turn whose call already ran.
+- After a Stop, the calls left in the same batch are answered "not run" and no card is shown
+  for them, instead of an approval question. A call left running by a crash or a restart is
+  closed by the approval-expiry sweep as "outcome unknown" and never run again.
+- A conversation is not woken for a background result it already read, and a wake waits while
+  a message draft waits for your review. When a card cannot be answered because its conversation
+  is busy, the cockpit says to try again.
+- Setting an `ask` policy with `aura gateway policy set` now revokes the "Always approve"
+  grants it suspends, as the cockpit already did.
+- Under `server_production` the standing-approvals panel says that the grants it lists are
+  saved but not applied.
 
 ### Reverting the unified approval
 
@@ -87,6 +108,11 @@ Notable changes to Aura, newest first. Each section is also the text of its
   of answering the call as if it had run. Measured on a disposable database on 2026-11-29 by
   `TestTriggerRefusesResumingAToolApprovalPauseWithAPendingRecord`. The trigger does not guard
   an `accepted` record, whose pause is already resolved: only the data upgrade closes it.
+- What else fails in a reverted binary while such a record is pending, read from its code: the
+  approval-expiry sweep stops at the first such pause past its expiry on every run, so the
+  approvals listed after it are never expired; and a Stop, a cancel or a delete of that
+  conversation fails, because each resolves the conversation's pauses all at once and the
+  trigger refuses the whole statement. The data upgrade avoids all of it.
 
 ## v1.2.0 — 2026-10-24
 
