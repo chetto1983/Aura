@@ -78,6 +78,12 @@ func TestMergeApprovedArgsNamesTheFieldsToChange(t *testing.T) {
 			[]string{`"toDate"`, `"topics"`, "subject"}},
 		{"missing subject", `{"to":["first@example.test"],"body":"Hi"}`, []string{`"subject"`}},
 		{"bad recipient", `{"to":["secret-not-an-address"],"subject":"Hello"}`, []string{`"to"`}},
+		// Re-review 2, Minor N1: a number jsonb cannot store is refused here, not by the insert.
+		{"a number numeric cannot hold",
+			`{"to":["first@example.test"],"subject":"Hello","body":"Hi","attachments":[{"name":1e131072}]}`,
+			[]string{"131072 digits before the decimal point", "write the number with fewer digits, or as a string"}},
+		{"keys that read as one", `{"to":["first@example.test"],"subject":"Hello","Subject":"secret"}`,
+			[]string{`"subject" and "Subject"`, "keep one of the two keys"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

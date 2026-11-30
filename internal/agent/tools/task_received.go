@@ -14,7 +14,11 @@ import (
 // refuseSchedule words a schedule refusal for the model: what is missing, the argument names that
 // arrived (never their values, which can be long or private) and where the fix goes. A provider
 // that drops an argument gives the model no other way to see it was dropped (measured 2026-11-25).
+// A payload that cannot be stored misses nothing, so its own refusal is returned as it is.
 func refuseSchedule(missing error, raw json.RawMessage) error {
+	if _, ok := errors.AsType[unstorablePayloadError](missing); ok {
+		return missing
+	}
 	return fmt.Errorf("%w. Received: %s. Put it in this same call; ask the operator only if their request does not already say it. No task was created",
 		missing, receivedArguments(raw))
 }

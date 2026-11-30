@@ -108,10 +108,14 @@ func (t *TaskTool) messageSchedule(a taskArgs, now time.Time) (resolvedSpec, mes
 }
 
 // validateSchedule is the prefix both paths run (decision 32): a refusal here is Execute's to
-// return, so a host review that fails it parks nothing.
+// return, so a host review that fails it parks nothing. A payload jsonb cannot store would fail the
+// scheduler_tasks insert, so it is refused here, before requireTaskPayload reads it.
 func validateSchedule(a taskArgs) error {
 	if a.Kind == "" {
 		return errors.New("task schedule: kind is required")
+	}
+	if err := storablePayload(a.Payload); err != nil {
+		return err
 	}
 	return requireTaskPayload(a.Kind, a.Payload)
 }

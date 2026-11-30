@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 	"unicode"
+
+	"github.com/chetto1983/aura/internal/storedjson"
 )
 
 // requireTaskPayload refuses a reminder with no text and an agent_job with no goal. A scheduled run
@@ -45,4 +47,23 @@ func flatText(text string, maxRunes int) string {
 		return string(runes[:maxRunes]) + "…"
 	}
 	return flat
+}
+
+// unstorablePayloadError is a payload the scheduler_tasks.payload jsonb column would refuse, or
+// would hand back to encoding/json read another way (storedjson.Check). It is whole as written:
+// nothing is missing, so it names what to change and no argument list.
+type unstorablePayloadError struct{ problem, fix string }
+
+func (e unstorablePayloadError) Error() string {
+	return "task schedule: the payload holds " + e.problem + ". Call it again and " + e.fix + ". No task was created"
+}
+
+func storablePayload(payload json.RawMessage) error {
+	if len(payload) == 0 {
+		return nil
+	}
+	if problem, fix := storedjson.Explain(storedjson.Check(payload, storedjson.MaxDepth)); problem != "" {
+		return unstorablePayloadError{problem: problem, fix: fix}
+	}
+	return nil
 }

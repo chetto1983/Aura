@@ -3,8 +3,6 @@ package agent
 import (
 	"context"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"log/slog"
 	"unicode/utf8"
 
@@ -156,8 +154,8 @@ func (a *LlmAgent) withholdForApproval(ctx context.Context, call llm.ToolCall, i
 	}
 	approval.ExecuteArgs = append(json.RawMessage(nil), approval.ExecuteArgs...)
 	approval.Fingerprint = tools.CallFingerprint(approval.ExecuteArgs)
-	if reason := unparkableReason(call.ID, approval.ExecuteArgs, approval.SubjectAction); reason != "" {
-		a.unparkable[call.ID] = unparkableRefusal(reason)
+	if reason, advice := unparkableReason(call.ID, approval.ExecuteArgs, approval.SubjectAction); reason != "" {
+		a.unparkable[call.ID] = unparkableRefusal(reason, advice)
 		return pauseCall{}, false
 	}
 	options := make([]tools.Option, len(review.Options))
@@ -188,55 +186,35 @@ func (a *LlmAgent) refuseUnreviewed(call llm.ToolCall, err error) (pauseCall, bo
 // grant_action. Postgres length() counts characters, so the check counts runes.
 const recordFieldMaxRunes = 128
 
-// unparkableReason names the CHECK of aura.tool_approvals the call's record would break, or "".
-// Such a record would roll the whole park round back: the turn would error and show no card
-// (T4-C1). The call is refused instead, at dispatch, before the gateway would refuse it as
-// unparked. Arguments the record's jsonb column would store differently are refused too, whatever
-// the source (storedArgsReason).
-func unparkableReason(callID string, raw json.RawMessage, action string) string {
+// unparkableReason names the CHECK of aura.tool_approvals the call's record would break, and the
+// advice that fits it, or "", "". Such a record would roll the whole park round back: the turn
+// would error and show no card (T4-C1). The call is refused instead, at dispatch, before the
+// gateway would refuse it as unparked. Arguments the record's jsonb column would store differently,
+// or cannot store, are refused too, whatever the source (storedjson.Check). Two keys that differ
+// only in letter case are refused in every object, a map's included: the check has no schema, so
+// it cannot tell a struct, where Go reads them as one field and the last wins, from a map, where
+// Go keeps them apart (task 14 review, Important-1, and re-review 1, Minor-A).
+func unparkableReason(callID string, raw json.RawMessage, action string) (reason, advice string) {
 	var object map[string]json.RawMessage
 	switch {
 	case callID == "":
-		return "the call has no id"
+		return "the call has no id", "Call it again with an id."
 	case utf8.RuneCountInString(callID) > recordFieldMaxRunes:
-		return "the call id is longer than 128 characters"
+		return "the call id is longer than 128 characters", "Call it again with a shorter id."
 	case utf8.RuneCountInString(action) > recordFieldMaxRunes:
-		return "the action is longer than 128 characters"
+		return "the action is longer than 128 characters", "Call it again with a shorter action."
 	case json.Unmarshal(raw, &object) != nil || object == nil:
-		return "the arguments are not a JSON object"
+		return "the arguments are not a JSON object", "Call it again with arguments that are one JSON object."
 	}
-	return storedArgsReason(raw)
+	problem, fix := storedjson.Explain(storedjson.Check(raw, storedjson.MaxDepth))
+	if problem == "" {
+		return "", ""
+	}
+	return "the arguments hold " + problem, "Call it again and " + fix + "."
 }
 
-// maxArgsDepth is encoding/json's own nesting limit, which json.Unmarshal has already applied.
-const maxArgsDepth = 10000
-
-// storedArgsReason refuses arguments a jsonb round trip would read back as another call, or that
-// jsonb cannot store (storedjson.Check). Two keys that differ only in letter case are refused in
-// every object, a map's included: the check has no schema, so it cannot tell a struct, where Go
-// reads them as one field and the last wins, from a map, where Go keeps them apart (task 14
-// review, Important-1, and re-review 1, Minor-A). The reason tells the model how to write the call.
-func storedArgsReason(raw json.RawMessage) string {
-	var repeated *storedjson.RepeatedKeyError
-	var unstorable *storedjson.UnstorableError
-	switch err := storedjson.Check(raw, maxArgsDepth); {
-	case err == nil:
-		return ""
-	case errors.As(err, &repeated) && repeated.Earlier == repeated.Later:
-		return fmt.Sprintf("the arguments write the key %q twice: keep one and drop the other", repeated.Earlier)
-	case errors.As(err, &repeated):
-		return fmt.Sprintf("the arguments write %q and %q, which differ only in letter case and count as one key, "+
-			"even inside a map: keep one and drop the other", repeated.Earlier, repeated.Later)
-	case errors.As(err, &unstorable):
-		return "the arguments hold " + unstorable.What + ", which cannot be stored: write the text without it"
-	default:
-		return "the arguments could not be read whole as one JSON object"
-	}
-}
-
-func unparkableRefusal(reason string) tools.ToolResult {
-	text := "Refused: this call cannot be held for the operator's approval (" + reason +
-		"). Call it again with a shorter id, or with arguments that are one JSON object writing each key once."
+func unparkableRefusal(reason, advice string) tools.ToolResult {
+	text := "Refused: this call cannot be held for the operator's approval (" + reason + "). " + advice
 	return tools.ToolResult{Preview: text, Bytes: len(text)}
 }
 
