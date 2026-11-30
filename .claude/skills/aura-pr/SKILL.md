@@ -1,5 +1,5 @@
 ---
-name: steward
+name: aura-pr
 description: How to drive a pull request in the Aura repo to green and mergeable — conventions, how proactive to be, what to validate before every push, and how to handle Dependabot PRs and a red master. Use when opening, watching, fixing or babysitting an Aura PR, or when a CI, review or merge-conflict event arrives on one. For job-by-job CI diagnosis see the babysit skill.
 ---
 
