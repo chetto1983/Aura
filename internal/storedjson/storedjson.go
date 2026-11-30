@@ -31,22 +31,24 @@ func (e *RepeatedKeyError) Error() string {
 	return fmt.Sprintf("the keys %q and %q read as one", e.Earlier, e.Later)
 }
 
-// UnstorableError names something in valid JSON text that a jsonb column refuses although
+// unstorableError names something in valid JSON text that a jsonb column refuses although
 // encoding/json accepts it; fix is how to write the value instead.
-type UnstorableError struct {
+type unstorableError struct {
 	What string
 	fix  string
 }
 
-func (e *UnstorableError) Error() string { return "jsonb cannot store " + e.What }
+func (e *unstorableError) Error() string { return "jsonb cannot store " + e.What }
 
 var (
-	errNotUTF8        = &UnstorableError{What: "bytes that are not UTF-8", fix: "send the text as UTF-8"}
-	errNUL            = &UnstorableError{What: `a \u0000 escape`, fix: "leave that escape out"}
-	unpairedSurrogate = &UnstorableError{What: "a UTF-16 surrogate that is not half of a pair",
+	errNotUTF8        = &unstorableError{What: "bytes that are not UTF-8", fix: "send the text as UTF-8"}
+	errNUL            = &unstorableError{What: `a \u0000 escape`, fix: "leave that escape out"}
+	unpairedSurrogate = &unstorableError{What: "a UTF-16 surrogate that is not half of a pair",
 		fix: "write the character itself, or both halves of its surrogate pair"}
-	errNumericRange = &UnstorableError{What: "a number with more than 131072 digits before the decimal point or 16383 after it",
+	errNumericRange = &unstorableError{What: "a number with more than 131072 digits before the decimal point or 16383 after it",
 		fix: "write the number with fewer digits, or as a string"}
+	errNumericExponent = &unstorableError{What: "a number whose exponent is beyond 1073741823 either way",
+		fix: "write the number with a smaller exponent, or as a string"}
 )
 
 // MaxDepth is encoding/json's own nesting limit: a value json.Unmarshal reads whole is never
@@ -65,7 +67,7 @@ const MaxDepth = 10000
 // every object, a map's keys included, where Go would keep the two apart.
 //
 // Numbers: jsonb stores each as a numeric, so one outside numeric's range is refused
-// (numericStorable). Numbers stay text (UseNumber), so a literal no float64 holds never stops the
+// (numericUnstorable). Numbers stay text (UseNumber), so a literal no float64 holds never stops the
 // scan, and any scan error is a refusal: nothing is read as clean that was not read whole.
 //
 // Text: bytes that are not UTF-8, a \u0000 escape, and a \u escape of a UTF-16 surrogate that is
@@ -90,8 +92,8 @@ func checkValue(dec *json.Decoder, depth, maxDepth int) error {
 	if err != nil {
 		return ErrNotJSON
 	}
-	if number, ok := token.(json.Number); ok && !numericStorable(string(number)) {
-		return errNumericRange
+	if number, ok := token.(json.Number); ok {
+		return numericUnstorable(string(number))
 	}
 	delim, ok := token.(json.Delim)
 	if !ok {
@@ -200,22 +202,27 @@ const (
 	maxNumericLeftmost = 131071
 )
 
-// numericStorable reports whether jsonb stores number, a literal encoding/json has accepted.
-func numericStorable(number string) bool {
+// numericUnstorable is why jsonb refuses number, a literal encoding/json has accepted, or nil when
+// it stores it. The exponent is refused on its own, before its digits are counted, as numeric.c
+// does.
+func numericUnstorable(number string) error {
 	mantissa, exponentText, _ := strings.Cut(strings.TrimPrefix(number, "-"), "e")
 	if i := strings.IndexByte(mantissa, 'E'); i >= 0 {
 		mantissa, exponentText = mantissa[:i], mantissa[i+1:]
 	}
 	exponent, ok := numericExponent(exponentText)
 	if !ok {
-		return false
+		return errNumericExponent
 	}
 	integer, fraction, _ := strings.Cut(mantissa, ".")
 	if len(fraction)-exponent > maxNumericScale {
-		return false
+		return errNumericRange
 	}
 	significant := strings.TrimLeft(integer+fraction, "0")
-	return significant == "" || len(significant)-len(fraction)-1+exponent <= maxNumericLeftmost
+	if significant != "" && len(significant)-len(fraction)-1+exponent > maxNumericLeftmost {
+		return errNumericRange
+	}
+	return nil
 }
 
 // numericExponent reads an exponent as numeric.c does, refusing it once its magnitude passes
@@ -242,7 +249,7 @@ func numericExponent(text string) (int, bool) {
 // change that makes it pass, as an imperative. Both are empty for nil.
 func Explain(err error) (problem, fix string) {
 	var repeated *RepeatedKeyError
-	var unstorable *UnstorableError
+	var unstorable *unstorableError
 	switch {
 	case err == nil:
 		return "", ""

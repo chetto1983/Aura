@@ -66,7 +66,7 @@ func TestCheckRefusesWhatJSONBCannotStore(t *testing.T) {
 		`{"a":"` + esc("d800") + esc("0041") + `"}`: "a UTF-16 surrogate that is not half of a pair",
 		"{\"a\":\"\xff\xfe\"}":                      "bytes that are not UTF-8",
 	} {
-		var unstorable *UnstorableError
+		var unstorable *unstorableError
 		if err := Check([]byte(raw), deep); !errors.As(err, &unstorable) || unstorable.What != want {
 			t.Errorf("Check(%q) = %v, want %q", raw, err, want)
 		}
@@ -85,20 +85,23 @@ func TestCheckRefusesNumbersNumericCannotStore(t *testing.T) {
 		"1e-16383", "0e-16383", "0.0e-16382", "1." + zeros(16383),
 		"0e131072", "0e1073741823", "123e-3", "1E+5", "-0.0", "0", "1e400",
 	}
-	refused := []string{
-		"1e131072", "10e131071", "-1e131072", "0.001e131075",
-		"1e-16384", "1.0e-16383", "0e-16384", "1." + zeros(16384), "0." + zeros(16384),
-		"0e1073741824", "0e-1073741823", "1e999999999999", "1e-999999999999", "0e999999999999",
+	refused := map[string]*unstorableError{
+		"1e131072": errNumericRange, "10e131071": errNumericRange, "-1e131072": errNumericRange,
+		"0.001e131075": errNumericRange, "1e-16384": errNumericRange, "1.0e-16383": errNumericRange,
+		"0e-16384": errNumericRange, "1." + zeros(16384): errNumericRange, "0." + zeros(16384): errNumericRange,
+		"0e-1073741823": errNumericRange,
+		"0e1073741824":  errNumericExponent, "1e999999999999": errNumericExponent,
+		"1e-999999999999": errNumericExponent, "0e999999999999": errNumericExponent,
 	}
 	for _, n := range stored {
 		if err := Check([]byte(`{"n":[`+n+`]}`), deep); err != nil {
 			t.Errorf("Check(%.24s) = %v, want none: jsonb stores it", n, err)
 		}
 	}
-	for _, n := range refused {
-		var unstorable *UnstorableError
-		if err := Check([]byte(`{"n":[`+n+`]}`), deep); !errors.As(err, &unstorable) || unstorable != errNumericRange {
-			t.Errorf("Check(%.24s) = %v, want the numeric range refusal", n, err)
+	for n, want := range refused {
+		var unstorable *unstorableError
+		if err := Check([]byte(`{"n":[`+n+`]}`), deep); !errors.As(err, &unstorable) || unstorable != want {
+			t.Errorf("Check(%.24s) = %v, want %q", n, err, want.What)
 		}
 	}
 }
@@ -117,6 +120,8 @@ func TestExplainSaysWhatToChange(t *testing.T) {
 		{"{\"a\":\"\xff\"}", "bytes that are not UTF-8, which cannot be stored", "send the text as UTF-8"},
 		{`{"n":1e131072}`, "a number with more than 131072 digits before the decimal point or 16383 after it, which cannot be stored",
 			"write the number with fewer digits, or as a string"},
+		{`{"n":0e1073741824}`, "a number whose exponent is beyond 1073741823 either way, which cannot be stored",
+			"write the number with a smaller exponent, or as a string"},
 		{`{"a":`, "text that is not one complete JSON value", "send one complete JSON value"},
 		{`[[[1]]]`, "values nested deeper than allowed", "nest them less deeply"},
 	}
