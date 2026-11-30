@@ -71,11 +71,17 @@ class GoMutationParserTest(unittest.TestCase):
             self.assertTrue((REPO / relative).is_file(), relative)
 
     def test_elicitation_boundaries_are_scoped(self) -> None:
-        # The held clock and the request routing are the two Go boundaries a form rests on.
+        # The held clock and the request routing are the Go boundaries a form rests on. The
+        # clock's half (hold accounting, expiry under its lock, the watch list) is its own file.
         self.assertEqual(
             critical_mutation_gate.GO_SCOPES["pausable"],
             "internal/pausable/context.go",
         )
+        self.assertEqual(
+            critical_mutation_gate.GO_SCOPES["pausable_clock"],
+            "internal/pausable/clock.go",
+        )
+        self.assertIn("pausable_clock", critical_mutation_gate.REQUIRED_SCOPE_IDS)
         self.assertEqual(
             critical_mutation_gate.GO_SCOPES["elicitation_route"],
             "internal/agent/mcptools/elicitation_route.go",
