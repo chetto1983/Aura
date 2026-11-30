@@ -807,7 +807,8 @@ covers those patterns only. This supersedes the "whole-tree" half of the 2026-11
     (`AURA_AGENT_COMMAND_HOOKS`) and other stdio MCP servers come from the operator's CLI or config.
 - **Not proven.** A future host bind mount, a host arm for `shell_exec`, or a model-writable hook
   or MCP command would reopen the risk. An `rm` still destroys what the box's volumes hold,
-  the workspace and the package caches included. No live run after the change.
+  the workspace and the package caches included. Live on 2026-11-30 (the next paragraph): an
+  `rm -rf` in the box ran with no card.
 
 **The scheduler's tier no longer grades `rm` as Destructive (2026-11-30).** The operator decided
 it the same day ("toglilo anche lì"). `internal/scoring`'s keyword graded an `agent_job` whose
@@ -817,6 +818,21 @@ and `truncate` stay, because a job can reach mail, calendar or a database outsid
 them. Such a job is still approved before it is scheduled: the task tool asks for every
 `agent_job` (AG-016, `taskNeedsApproval`), and the gateway grades it Risky. Not proven: no live
 run; a job's `rm` runs only through `shell_exec`, whose own review is the paragraph above.
+
+**Phase 2 closes on the lab VM (2026-11-30).** Measured live on `22e31d40d` with the real agent
+(`docs/superpowers/verification/2026-11-30-unified-approval-phase2-tool-paths.md`):
+- **Foreign `task cancel`.** One host card, no `ask_user`, one run on accept, about 3 model calls
+  and 6.1 s of model time, against 7 calls, two approvals and about 80 s on 2026-11-27.
+- **Destructive shell (`dd … of=/dev/…`).** One card with the cwd and the command, one run, and
+  a result that opens with `[Aura ran it in /workspace]`.
+- **`rm -rf` in the box.** It ran with no card, as the removal above decided.
+- **An `ask` policy on `shell_exec`.** One card with "once" and "this conversation", one run.
+  That card is the generic gateway one: it names the argument (`args: command`), not the command
+  text. An operator who sets `ask` on `shell_exec` approves blind, inside the box. Open, for the
+  operator to rule on.
+
+Not shown: `plugin_pack remove` (no disposable plugin was installed), the D23 `cd` sibling, a
+decline, Telegram, a restart while parked.
 
 **A background worker that asked for a change is not retried (2026-11-29).** Read from the code,
 not measured live: a failed delegation ran the whole worker again, up to 3 attempts, so a granted
