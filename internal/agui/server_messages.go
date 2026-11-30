@@ -198,7 +198,7 @@ func markParkedCalls(snap *displaySnapshotEvent, parked map[toolapprovals.CallKe
 // pendingToolCalls returns the tool calls of this thread whose turn waits on a pending
 // pause. Fail-soft like the rest of the additive snapshot data: without it a pending call
 // keeps the recovery placeholder. A parked call's card is left out: its record keys it by its
-// turn in openToolCalls, and its bare id would also mark the same id in an older round. When
+// turn in parkedToolCalls, and its bare id would also mark the same id in an older round. When
 // those records could not be read (withParked), the card's bare id marks its call after all:
 // an older round's same id then shows as waiting too, which is better than the crash
 // placeholder beside a card that is still up.

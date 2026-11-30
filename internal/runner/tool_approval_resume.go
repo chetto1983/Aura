@@ -113,11 +113,13 @@ func isParkRoundPause(p askuser.Pending) bool {
 }
 
 // recordToolApprovalGrants records the session or always grant of each accepted parked call,
-// after the resolve commit and before the continuation runs the call (D13). A grant answers only
-// the gateway's need; RecordGrant records nothing for a record without a grant subject. The accept
-// stored the narrowest scope (storedScope), and only the scope that took effect widens it, which
-// the call's reservation reports (T5-Q3). A failed widen, or a crash before it, under-reports the
-// scope and never reports one no grant backs; the failure is logged.
+// after the resolve commit and before the continuation runs the call (D13). A grant answers the
+// gateway's need, and a tool's own need only where the tool names a standing action (the shell's
+// destructive command, spec 2026-11-29 "always" amendment); RecordGrant records nothing for a
+// record without a grant subject. The accept stored the narrowest scope (storedScope), and only
+// the scope that took effect widens it, which the call's reservation reports (T5-Q3). A failed
+// widen, or a crash before it, under-reports the scope and never reports one no grant backs; the
+// failure is logged.
 func (r *Runner) recordToolApprovalGrants(ctx context.Context, claims ...ResumeClaim) {
 	identity := identityctx.IdentityID(ctx)
 	for _, c := range claims {
