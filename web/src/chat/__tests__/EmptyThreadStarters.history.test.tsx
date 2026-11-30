@@ -141,10 +141,9 @@ describe('empty-thread starter history readiness', () => {
   });
 
   it('shows starters for the intentional no-thread state without loading history', async () => {
-    const fetchSpy = vi.fn((input: RequestInfo | URL) => {
-      void input;
-      return Promise.resolve(json({}));
-    });
+    const fetchSpy = vi
+      .fn<(input: RequestInfo | URL) => Promise<Response>>()
+      .mockImplementation(() => Promise.resolve(json({})));
     vi.stubGlobal('fetch', fetchSpy);
 
     renderChat(<ExternalStoreChat threadId="" />);

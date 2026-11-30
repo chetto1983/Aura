@@ -164,10 +164,9 @@ export function useLiveRunAttach({
       const queryKey = [CONVERSATION_KEY, threadId] as const;
       await queryClient.cancelQueries({ queryKey, exact: true });
       queryClient.setQueryData<Conversation>(queryKey, (current) => {
-        if (current?.live_run_id !== runId) return current;
-        const { live_run_id: settledRunId, ...settled } = current;
-        void settledRunId;
-        return settled;
+        if (!current) return current;
+        const { live_run_id: liveRunId, ...settled } = current;
+        return liveRunId === runId ? settled : current;
       });
     },
     [
