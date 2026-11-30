@@ -2,6 +2,7 @@ package runner
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -111,5 +112,34 @@ func TestARecoveryThatLosesItsMoveLeavesTheRecordToItsWinner(t *testing.T) {
 				t.Fatalf("turns %d -> %d: the loser answered the call", before, h.turnCount())
 			}
 		})
+	}
+}
+
+// lostPauseClaims is a committer whose every pending claim finds its pause already resumed and,
+// as the pool committer's transaction does, rolls its decision back with it.
+type lostPauseClaims struct{ *closingCommitter }
+
+func (lostPauseClaims) CommitResume(context.Context, ResumeClaim) error {
+	return askuser.ErrPauseNotFound
+}
+
+// A record whose pause claim was lost and that still reads pending has no winner: its card is
+// still open, so the close fails instead of letting the message go on beside it.
+func TestALostClaimOnAStillPendingRecordFailsTheClose(t *testing.T) {
+	h, c := newClosingHarness(t)
+	h.r.resumeCommitter = lostPauseClaims{c}
+	h.record("rec-1", "G", toolapprovals.StatusPending, time.Time{})
+	h.pendingCard(t, "rec-1", "G")
+	stale := h.records.list(func(toolapprovals.Record) bool { return true })
+	before := h.turnCount()
+	err := h.r.closeParkedTurn(ownedCtx(), h.convID, stale, toolapprovals.StatusNotRun)
+	if err == nil || !strings.Contains(err.Error(), "G") {
+		t.Fatalf("close = %v, want an error naming the call", err)
+	}
+	if got := h.records.status("rec-1"); got != toolapprovals.StatusPending {
+		t.Fatalf("record = %s, want it left pending", got)
+	}
+	if h.turnCount() != before {
+		t.Fatalf("turns %d -> %d: the call was answered", before, h.turnCount())
 	}
 }

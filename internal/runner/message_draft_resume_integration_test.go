@@ -48,6 +48,13 @@ func TestMessageDraftReviewDeclineCommitsOneAnswer(t *testing.T) {
 	if err != nil || len(listed) != 0 {
 		t.Fatalf("orphan review exposed: %d drafts, error %v", len(listed), err)
 	}
+	// Nor is it sent: a send without its pause fails before the draft is claimed (FW1b P352a).
+	if _, err := r.ResolveMessageDraft(ctx, draft.ID, "send", nil); !errors.Is(err, messagedrafts.ErrUnavailable) {
+		t.Fatalf("send of an orphan review = %v, want ErrUnavailable", err)
+	}
+	if got, err := r.messageDrafts.Get(ctx, localIdentityID, draft.ID); err != nil || got.Status != messagedrafts.StatusPending {
+		t.Fatalf("orphan review after a send = %+v, %v; want it still pending", got, err)
+	}
 	if err := pauseStore.Insert(ctx, askuser.InsertParams{
 		Token: uuid.NewString(), ConversationID: conversationID, Kind: "approval",
 		Question: "Review before sending", Priority: 90, ToolCallID: input.ToolCallID,
