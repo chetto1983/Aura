@@ -8,7 +8,10 @@ import (
 	"github.com/chetto1983/aura/internal/llm"
 )
 
-const unparkablePrefix = "Refused: this call cannot be held for the operator's approval ("
+const (
+	unparkablePrefix = "Refused: this call cannot be held for the operator's approval ("
+	unparkableAdvice = "Call it again with a shorter id, or with arguments that are one JSON object writing each key once."
+)
 
 // answerOf is the unframed content of the tool message that answers id, and whether one does.
 func answerOf(history []llm.Message, id string) (string, bool) {
@@ -30,6 +33,11 @@ func TestUnparkableGatedCallIsRefused(t *testing.T) {
 		{name: "tool_call_id", id: strings.Repeat("c", 129), args: gatedDeleteArgs, reason: "the call id is longer than 128 characters"},
 		{name: "grant_action", id: "G", args: `{"action":"` + strings.Repeat("à", 129) + `","name":"obsolete-skill"}`, reason: "the action is longer than 128 characters"},
 		{name: "execute_args", id: "G", args: `["delete","obsolete-skill"]`, reason: "the arguments are not a JSON object"},
+		// Important-1 (Task 14 review): keys equal under encoding/json's case folding decode as one,
+		// the last winning, and the record's jsonb reorders them, so the accept would run another call.
+		{name: "case-variant keys", id: "G", args: `{"action":"list","Action":"delete","name":"obsolete-skill"}`, reason: `the arguments hold "action" and "Action", which decode as one key`},
+		{name: "nested repeat", id: "G", args: `{"action":"delete","name":"obsolete-skill","options":[{"force":true,"FORCE":false}]}`, reason: `the arguments hold "force" and "FORCE", which decode as one key`},
+		{name: "exact repeat", id: "G", args: `{"action":"delete","name":"kept","name":"obsolete-skill"}`, reason: `the arguments hold "name" and "name", which decode as one key`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -43,7 +51,7 @@ func TestUnparkableGatedCallIsRefused(t *testing.T) {
 				t.Fatalf("an unparkable call parked: %+v", pauses)
 			}
 			answer, ok := answerOf(f.agent.HistoryForTest(), tc.id)
-			want := unparkablePrefix + tc.reason + "). Call it again with a shorter id or valid JSON object arguments."
+			want := unparkablePrefix + tc.reason + "). " + unparkableAdvice
 			if !ok || answer != want {
 				t.Fatalf("answer = %q (found %v), want %q", answer, ok, want)
 			}

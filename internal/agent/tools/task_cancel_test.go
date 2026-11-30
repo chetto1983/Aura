@@ -109,8 +109,9 @@ func TestForeignCancelReviewNeedsTheOperator(t *testing.T) {
 }
 
 // A call the operator cannot be asked about gets no card, and Execute answers it in its own
-// words: the conversation's own task, any other action, a malformed call, a tool with no store,
-// and a target the store refuses.
+// words: the conversation's own task, any other action, a malformed call, a call with no task id
+// and a tool with no store. A target the store cannot read or refuses is a review error with the
+// store's words (Task 13's contract): no card, and no later refusal that names another cause.
 func TestCancelReviewNeedsNothingItCannotAsk(t *testing.T) {
 	tool, store := newCancelTool(cancelTask("t-own", cancelConversation))
 	worker := WithOriginConversationID(WithToolCallContext(context.Background(), "worker-session", cancelCallID, t.TempDir(), 4096), cancelConversation)
@@ -133,9 +134,10 @@ func TestCancelReviewNeedsNothingItCannotAsk(t *testing.T) {
 	if review := reviewCancel(t, &TaskTool{}, cancelCtx(t), cancelArgs("t-1")); review.Needed {
 		t.Errorf("no store: review = %+v, want none", review)
 	}
-	store.targetErr = errors.New("task t-1 is the mail watch")
-	if review := reviewCancel(t, tool, cancelCtx(t), cancelArgs("t-1")); review.Needed {
-		t.Errorf("a refused target: review = %+v, want none", review)
+	store.targetErr = errors.New("connection reset by peer")
+	if review, err := tool.ReviewCall(cancelCtx(t), cancelArgs("t-1")); review.Needed || err == nil ||
+		err.Error() != "task cancel: connection reset by peer" {
+		t.Errorf("a failed target read: review = %+v, err = %v; want the read's error", review, err)
 	}
 	if store.cancels != 0 {
 		t.Fatalf("a review cancelled %d tasks", store.cancels)
