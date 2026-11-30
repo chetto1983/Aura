@@ -1,7 +1,9 @@
 package agui
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -115,6 +117,33 @@ func TestRepeatedCallIDInAnOlderTurnIsNotMarked(t *testing.T) {
 			t.Fatalf("declined calls read for %q, want %q", approvals.declinedFor, openCallThread)
 		}
 	})
+}
+
+// failingOpenCalls is a record read that fails, as a store outage does.
+type failingOpenCalls struct{}
+
+func (failingOpenCalls) OpenCalls(context.Context, string, string) ([]toolapprovals.CallKey, error) {
+	return nil, errors.New("tool approval records unreachable")
+}
+
+// FW1b m-3: when the parked calls cannot be read, a pending card's call still waits. The pause
+// list marks it by its bare id, as before D20, rather than show the crash placeholder beside a
+// card that is still up.
+func TestAPendingParkedCallStillWaitsWhenItsRecordsCannotBeRead(t *testing.T) {
+	server := NewServer(nil, &fakeConvStore{
+		known: map[string]bool{openCallThread: true},
+		turns: map[string][]conversations.DisplayTurn{openCallThread: parkedThread("")},
+	}, ServerConfig{})
+	server.SetApprovalStore(&fakeApprovalStore{pendings: []askuser.Pending{{Token: "p", Kind: "approval", ConversationID: openCallThread, ToolCallID: "G",
+		ResumeContext: json.RawMessage(`{"type":"` + approvaltext.ToolApprovalType + `"}`)}}})
+	server.SetToolApprovalCalls(failingOpenCalls{})
+	messages := servedSnapshotWire(t, server, openCallThread)
+	if !callAwaiting(messageByID(t, messages, "msg-9"), "G") {
+		t.Fatal("the pending card's call does not show as awaiting")
+	}
+	if m, ok := findMessage(messages, "msg-9-G"); ok {
+		t.Fatalf("the pending card's call shows the crash placeholder: %+v", m)
+	}
 }
 
 // T3-I1: a call held behind a parked one has a synthetic "Not run:" result and no record. It
