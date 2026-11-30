@@ -317,15 +317,15 @@ func TestPendingToolCallsKeepsThisThreadsPauses(t *testing.T) {
 		{ConversationID: "thread-1", ToolCallID: ""},
 		{ConversationID: "thread-2", ToolCallID: "call-b"},
 	}}}
-	got := s.pendingToolCalls(context.Background(), "thread-1")
+	got := s.pendingToolCalls(context.Background(), "thread-1", false)
 	if _, ok := got["call-a"]; !ok || len(got) != 1 {
 		t.Fatalf("pending = %v, want only call-a", got)
 	}
-	if (&Server{}).pendingToolCalls(context.Background(), "thread-1") != nil {
+	if (&Server{}).pendingToolCalls(context.Background(), "thread-1", false) != nil {
 		t.Fatal("no approval store must yield no pending calls")
 	}
 	failing := &Server{approvals: &fakeApprovalStore{err: errors.New("db down")}}
-	if failing.pendingToolCalls(context.Background(), "thread-1") != nil {
+	if failing.pendingToolCalls(context.Background(), "thread-1", false) != nil {
 		t.Fatal("a failed read must yield no pending calls")
 	}
 }

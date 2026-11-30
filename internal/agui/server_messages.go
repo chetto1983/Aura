@@ -109,7 +109,8 @@ func (s *Server) handleMessages(w http.ResponseWriter, r *http.Request) {
 	} else {
 		markInterruptedTurns(&snap, interrupted)
 	}
-	markAwaitingInput(&snap, s.pendingToolCalls(ctx, id), s.openToolCalls(ctx, id))
+	open, recordsRead := s.openToolCalls(ctx, id)
+	markAwaitingInput(&snap, s.pendingToolCalls(ctx, id, !recordsRead), open)
 	// After the reasoning merge: a placeholder is an empty answer with no reasoning (D6).
 	hideMessages(&snap, regeneratePlaceholder)
 	if err := json.NewEncoder(w).Encode(snap); err != nil {
@@ -143,18 +144,18 @@ func (s *Server) closedToolCalls(ctx context.Context, threadID string) map[toola
 }
 
 // openToolCalls returns this thread's pending, accepted and running parked calls, which wait for
-// their card or their continuation. Fail-soft like the pending read: without it such a call keeps
-// the recovery placeholder.
-func (s *Server) openToolCalls(ctx context.Context, threadID string) map[toolapprovals.CallKey]struct{} {
+// their card or their continuation, and false when the read failed. Fail-soft like the pending
+// read: without it an accepted or running call keeps the recovery placeholder.
+func (s *Server) openToolCalls(ctx context.Context, threadID string) (map[toolapprovals.CallKey]struct{}, bool) {
 	if s.toolApprovalCalls == nil {
-		return nil
+		return nil, true
 	}
 	open, err := s.toolApprovalCalls.OpenCalls(ctx, scopedIdentityID(ctx), threadID)
 	if err != nil {
 		warnSnapshotRead("agui: list open parked calls (serving snapshot without them)", threadID, err)
-		return nil
+		return nil, false
 	}
-	return callSet(open)
+	return callSet(open), true
 }
 
 // warnSnapshotRead logs a failed additive read of the snapshot. The cockpit replaces its snapshot
@@ -178,8 +179,11 @@ func callSet(keys []toolapprovals.CallKey) map[toolapprovals.CallKey]struct{} {
 // pendingToolCalls returns the tool calls of this thread whose turn waits on a pending
 // pause. Fail-soft like the rest of the additive snapshot data: without it a pending call
 // keeps the recovery placeholder. A parked call's card is left out: its record keys it by its
-// turn in openToolCalls, and its bare id would also mark the same id in an older round.
-func (s *Server) pendingToolCalls(ctx context.Context, threadID string) map[string]struct{} {
+// turn in openToolCalls, and its bare id would also mark the same id in an older round. When
+// those records could not be read (withParked), the card's bare id marks its call after all:
+// an older round's same id then shows as waiting too, which is better than the crash
+// placeholder beside a card that is still up.
+func (s *Server) pendingToolCalls(ctx context.Context, threadID string, withParked bool) map[string]struct{} {
 	if s.approvals == nil {
 		return nil
 	}
@@ -190,7 +194,7 @@ func (s *Server) pendingToolCalls(ctx context.Context, threadID string) map[stri
 	}
 	out := make(map[string]struct{})
 	for _, p := range pendings {
-		if p.ConversationID == threadID && p.ToolCallID != "" && !approvaltext.IsToolApproval(p.ResumeContext) {
+		if p.ConversationID == threadID && p.ToolCallID != "" && (withParked || !approvaltext.IsToolApproval(p.ResumeContext)) {
 			out[p.ToolCallID] = struct{}{}
 		}
 	}
