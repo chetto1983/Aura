@@ -467,9 +467,9 @@ func attachTurnReasoning(snap *displaySnapshotEvent, rows []conversations.TurnRe
 // AwaitingInput instead, which the cockpit renders as still running. Only the placeholder
 // goes: a real result the ledger marks failed stays.
 //
-// A pending pause names its call by the bare id. An accepted or running parked call waits for
-// its continuation the same way, and open names it with its turn (D20): only that turn's call
-// waits, and the same id in an older round keeps its own placeholder.
+// A pending pause with no record names its call by the bare id. A parked call waits for its card
+// or its continuation the same way, and open names it with its turn (D20, T7-M1): only that
+// turn's call waits, and the same id in an older round keeps its own placeholder.
 func markAwaitingInput(snap *displaySnapshotEvent, pending map[string]struct{}, open map[toolapprovals.CallKey]struct{}) {
 	if len(pending) == 0 && len(open) == 0 {
 		return
@@ -519,8 +519,12 @@ func projectDisplayToolCalls(calls []llm.ToolCall, displays map[string]*display.
 // markHeldToolTurns flags the messages of the tool turns that answer a call held behind a
 // parked one. A seq the snapshot does not draw is ignored.
 func markHeldToolTurns(snap *displaySnapshotEvent, seqs []int) {
+	held := make(map[int]bool, len(seqs))
+	for _, seq := range seqs {
+		held[seq] = true
+	}
 	for i := range snap.Messages {
-		if m := &snap.Messages[i]; m.seq > 0 && m.Role == types.RoleTool && slices.Contains(seqs, m.seq) {
+		if m := &snap.Messages[i]; m.seq > 0 && m.Role == types.RoleTool && held[m.seq] {
 			m.Held = true
 		}
 	}
@@ -529,14 +533,14 @@ func markHeldToolTurns(snap *displaySnapshotEvent, seqs []int) {
 // markInterruptedTurns puts each interrupted round's reason code on its assistant message. A seq
 // the snapshot does not draw as an assistant message is ignored.
 func markInterruptedTurns(snap *displaySnapshotEvent, turns []conversations.InterruptedTurn) {
+	reasons := make(map[int]conversations.InterruptedReason, len(turns))
+	for _, turn := range turns {
+		reasons[turn.Seq] = turn.Reason
+	}
 	for i := range snap.Messages {
-		m := &snap.Messages[i]
-		if m.seq <= 0 || m.Role != types.RoleAssistant {
-			continue
-		}
-		for _, turn := range turns {
-			if turn.Seq == m.seq {
-				m.Interrupted = turn.Reason
+		if m := &snap.Messages[i]; m.seq > 0 && m.Role == types.RoleAssistant {
+			if reason, ok := reasons[m.seq]; ok {
+				m.Interrupted = reason
 			}
 		}
 	}

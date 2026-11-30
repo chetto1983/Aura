@@ -418,7 +418,7 @@ func TestOpenCallsKeysByAssistantSeq(t *testing.T) {
 	f.insert(f.input(9, 1, "call-p"))
 	f.walk(f.insert(f.input(9, 2, "call-r")), StatusAccepted, StatusRunning)
 	calls, err := f.store.OpenCalls(f.ctx, f.owner, f.conv)
-	want := []CallKey{{AssistantSeq: 4, ToolCallID: "call-k"}, {AssistantSeq: 9, ToolCallID: "call-r"}}
+	want := []CallKey{{AssistantSeq: 4, ToolCallID: "call-k"}, {AssistantSeq: 9, ToolCallID: "call-p"}, {AssistantSeq: 9, ToolCallID: "call-r"}}
 	if err != nil || !reflect.DeepEqual(calls, want) {
 		t.Fatalf("open calls = %+v, %v; want %+v", calls, err, want)
 	}

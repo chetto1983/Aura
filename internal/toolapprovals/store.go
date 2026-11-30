@@ -172,8 +172,8 @@ func (s *Store) Decided(ctx context.Context, ownerID, conversationID string, ass
 	})
 }
 
-// OpenCalls keys the conversation's accepted and running records by (assistant_seq, call id):
-// the calls whose result is still to come.
+// OpenCalls keys the conversation's pending, accepted and running records by (assistant_seq,
+// call id): the calls whose result is still to come.
 func (s *Store) OpenCalls(ctx context.Context, ownerID, conversationID string) ([]CallKey, error) {
 	owner, conv, err := ownerConversation(ownerID, conversationID)
 	if err != nil {

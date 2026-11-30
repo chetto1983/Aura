@@ -144,7 +144,7 @@ ORDER BY assistant_seq, call_index;
 -- name: HasAcceptedTaskApprovalForIdentity :one
 -- Whether the operator already accepted the approval of a task in this conversation: an approval
 -- in flight that the hook has not yet turned into an active task (decision 36). Owner-scoped like
--- ListDeclinedToolApprovalCallsForIdentity.
+-- ListClosedToolApprovalCallsForIdentity.
 SELECT EXISTS (
     SELECT 1 FROM aura.paused_states
     WHERE conversation_id = $1

@@ -14,8 +14,9 @@ import (
 // 503 (the resolve route only needs the Runner and works regardless).
 func (s *Server) SetApprovalStore(store ApprovalStore) { s.approvals = store }
 
-// SetToolApprovalCalls wires the parked-call read the thread snapshot uses to show an accepted
-// call as waiting for its continuation (D20); until set, such a call keeps its placeholder.
+// SetToolApprovalCalls wires the parked-call read the thread snapshot uses to show a parked call
+// as waiting, for its card or its continuation (D20); until set, such a call keeps its
+// placeholder.
 func (s *Server) SetToolApprovalCalls(calls ToolApprovalCalls) { s.toolApprovalCalls = calls }
 
 // SetRunRegistry wires the detached-run RunSession registry (fix-plan 1.3 Tier B,

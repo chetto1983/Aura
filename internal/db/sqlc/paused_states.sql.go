@@ -136,7 +136,7 @@ type HasAcceptedTaskApprovalForIdentityParams struct {
 
 // Whether the operator already accepted the approval of a task in this conversation: an approval
 // in flight that the hook has not yet turned into an active task (decision 36). Owner-scoped like
-// ListDeclinedToolApprovalCallsForIdentity.
+// ListClosedToolApprovalCallsForIdentity.
 func (q *Queries) HasAcceptedTaskApprovalForIdentity(ctx context.Context, arg HasAcceptedTaskApprovalForIdentityParams) (bool, error) {
 	row := q.db.QueryRow(ctx, hasAcceptedTaskApprovalForIdentity, arg.ConversationID, arg.IdentityID, arg.TaskID)
 	var accepted bool

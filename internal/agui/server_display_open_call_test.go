@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/chetto1983/aura/internal/approvaltext"
 	"github.com/chetto1983/aura/internal/askuser"
 	"github.com/chetto1983/aura/internal/conversations"
 	"github.com/chetto1983/aura/internal/llm"
@@ -72,6 +73,25 @@ func TestAcceptedCallShowsAwaitingNotCrashed(t *testing.T) {
 func TestRepeatedCallIDInAnOlderTurnIsNotMarked(t *testing.T) {
 	t.Run("accepted", func(t *testing.T) {
 		messages := servedParkedThread(t, "", &fakeApprovalStore{open: []toolapprovals.CallKey{{AssistantSeq: 9, ToolCallID: "G"}}})
+		if callAwaiting(messageByID(t, messages, "msg-4"), "G") {
+			t.Fatal("the older turn's call shows as awaiting")
+		}
+		if crashed := messageByID(t, messages, "msg-4-G"); !crashed.IsError {
+			t.Fatalf("the older turn's placeholder lost its failure: %+v", crashed)
+		}
+	})
+	// T7-M1: a pending card of a parked call is keyed by its record's turn too, never by the bare
+	// id its pause carries.
+	t.Run("pending", func(t *testing.T) {
+		approvals := &fakeApprovalStore{
+			open: []toolapprovals.CallKey{{AssistantSeq: 9, ToolCallID: "G"}},
+			pendings: []askuser.Pending{{Token: "p", Kind: "approval", ConversationID: openCallThread, ToolCallID: "G",
+				ResumeContext: json.RawMessage(`{"type":"` + approvaltext.ToolApprovalType + `"}`)}},
+		}
+		messages := servedParkedThread(t, "", approvals)
+		if !callAwaiting(messageByID(t, messages, "msg-9"), "G") {
+			t.Fatal("the pending card's own call does not show as awaiting")
+		}
 		if callAwaiting(messageByID(t, messages, "msg-4"), "G") {
 			t.Fatal("the older turn's call shows as awaiting")
 		}
