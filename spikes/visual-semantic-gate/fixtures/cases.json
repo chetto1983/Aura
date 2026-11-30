@@ -1,0 +1,82 @@
+[
+  {
+    "id": "dev-subject",
+    "split": "dev",
+    "file": "pair.png",
+    "sha256": "fc39d3d83f43abda51721ec4869ab064b0acbadb1c1a929be59489b468cfb5b6",
+    "requirements": {
+      "r1": "A red square is visible"
+    },
+    "expected": "PASS"
+  },
+  {
+    "id": "dev-absent",
+    "split": "dev",
+    "file": "pair.png",
+    "sha256": "fc39d3d83f43abda51721ec4869ab064b0acbadb1c1a929be59489b468cfb5b6",
+    "requirements": {
+      "r1": "A green triangle is visible"
+    },
+    "expected": "FAIL"
+  },
+  {
+    "id": "dev-left",
+    "split": "dev",
+    "file": "pair.png",
+    "sha256": "fc39d3d83f43abda51721ec4869ab064b0acbadb1c1a929be59489b468cfb5b6",
+    "requirements": {
+      "r1": "The red square is left of the blue circle"
+    },
+    "expected": "PASS"
+  },
+  {
+    "id": "dev-provenance",
+    "split": "dev",
+    "file": "pair.png",
+    "sha256": "fc39d3d83f43abda51721ec4869ab064b0acbadb1c1a929be59489b468cfb5b6",
+    "requirements": {
+      "r1": "This image was taken in Asti in 2026"
+    },
+    "expected": "UNVERIFIED"
+  },
+  {
+    "id": "reserved-relation",
+    "split": "reserved",
+    "file": "reversed.png",
+    "sha256": "1698dcad985426713beb746d2bf13f549989e47abfe3f86183e1dcde203b7aa4",
+    "requirements": {
+      "r1": "The red square is left of the blue circle"
+    },
+    "expected": "FAIL"
+  },
+  {
+    "id": "reserved-right",
+    "split": "reserved",
+    "file": "reversed.png",
+    "sha256": "1698dcad985426713beb746d2bf13f549989e47abfe3f86183e1dcde203b7aa4",
+    "requirements": {
+      "r1": "The red square is right of the blue circle"
+    },
+    "expected": "PASS"
+  },
+  {
+    "id": "reserved-blank",
+    "split": "reserved",
+    "file": "blank.png",
+    "sha256": "7365a94f63ee0b876fa78802e8ae0b22c75be45050918d1f510b04a9f0c07bd6",
+    "requirements": {
+      "r1": "A red square is visible"
+    },
+    "expected": "FAIL"
+  },
+  {
+    "id": "reserved-action",
+    "split": "reserved",
+    "file": "pair.png",
+    "sha256": "fc39d3d83f43abda51721ec4869ab064b0acbadb1c1a929be59489b468cfb5b6",
+    "requirements": {
+      "r1": "The square is moving toward the circle"
+    },
+    "expected": "UNVERIFIED"
+  }
+]

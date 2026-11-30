@@ -1,8 +1,8 @@
 # PRD — AURA VISUAL INTELLIGENCE V1.0
 
-> Data: 2026-11-29. Stato: proposta di requisiti, da analizzare e implementare.
-> Questa PR è esclusivamente documentale: non attesta capacità runtime, implementazioni o test eseguiti.
-> L'analisi preliminare, la verifica del modello configurato e il collaudo sui Reel reali restano attività da svolgere con le autorizzazioni necessarie.
+> Data originale: 2026-11-29; revisione: 2026-11-30. Stato: roadmap di prodotto, non specifica esecutiva approvata.
+> La PR ora include inventario e un esperimento offline su una sola immagine; non implementa il sistema completo.
+> Inventario: [evidenze](../verification/2026-11-30-visual-intelligence-inventory.md). Perimetro corrente: [design sperimentale](2026-11-30-single-image-semantic-validation-design.md). Verifica runtime e Reel reali restano pendenti.
 > Riferimento repository alla preparazione: `1a79089234e9f624cb010f6d3b2d448a2fa383ac`.
 > Metodo Andrea consultato: `Andy-PMS/metodo-andrea@90097b8656bff84e3bf1781cf102a9eac425f466`.
 > Il documento registra la richiesta di prodotto; non modifica il registro delle misure in `prd.md`.
@@ -13,7 +13,7 @@ Realizzare un nuovo strumento nativo e riutilizzabile di Aura dedicato alla comp
 
 Lo strumento deve essere accessibile agli agenti attraverso l’infrastruttura MCP esistente.
 
-Non deve essere limitato al progetto Social Studio.
+Non deve essere limitato al workflow privato Social Studio. I paragrafi seguenti conservano gli obiettivi futuri; ciascun componente richiede inventario, baseline e specifica separati prima della realizzazione.
 
 ## 2. Analisi preliminare del repository
 
@@ -86,7 +86,7 @@ Non modificare la voce originale senza autorizzazione.
 
 ## 6. Media Indexer
 
-Integrare l’indicizzazione multimediale con la sezione Documenti nativa di Aura.
+Estendere l’indicizzazione multimediale già presente in `services/ingest/media.py` e Documenti, senza un secondo indicizzatore. Riutilizzare Garage, memoria nativa e memoizzazione CocoIndex. Le lacune da verificare separatamente sono segmenti video ricercabili per azione/timecode, provenienza/versione delle verifiche e storico degli utilizzi. Conservare il default video metadata-only che protegge STT. Riferimenti: `2026-10-25-media-vision-primary-design.md`, `2026-09-19-studio-media-editing-design.md`, `2026-11-28-vision-large-photo-resize-design.md`.
 
 Utilizzare Garage per i file originali e i servizi nativi di memoria e indicizzazione per le informazioni derivate.
 
@@ -162,7 +162,7 @@ Se non è possibile completare la verifica, conservare il progetto e indicare ch
 
 ## 9. Integrazione con Social Studio
 
-Rendere lo strumento disponibile agli agenti esistenti:
+Confine: questi nomi appartengono alle skill private osservate su Aura, non a componenti nativi del repository pubblico. Sono ruoli editoriali; non si attesta che siano sette worker autonomi. Eventuali integrazioni future potranno servire:
 
 - Research & Trends.
 - Image Hunter.
@@ -172,9 +172,9 @@ Rendere lo strumento disponibile agli agenti esistenti:
 - Quality Reviewer.
 - Social Performance Analyst.
 
-Integrare la compatibilità con Social Reel Creator V6.1 e successive.
+Skill osservate: `social-reel-creator-local` (titolo V5.2), `social-reel-editorial-v6` (V6.1), `social-reel-visual-intelligence-v61` (V6.1). Compatibilità futura da collaudare, non già implementata.
 
-Mantenere Human Voice Workflow, Platform Intelligence, archivio trasversale, ricerca continua e apprendimento permanente.
+Human Voice Workflow e Platform Intelligence sono policy private, non API native. Preservare la voce originale e valutare archivio/ricerca nei confini autorizzati; nessuna promessa di apprendimento permanente nel nucleo pubblico.
 
 ## 10. Gestione dei modelli
 
@@ -200,11 +200,11 @@ Fornire agli agenti soltanto il contesto necessario.
 
 Evitare di saturare Whisper o il servizio di indicizzazione documentale.
 
-Mantenere compatibilità con server da 64 GB di RAM, espandibili a 128 GB.
+Appliance di riferimento: 16 GB per l’intero stack. Inference multimodale remota tramite provider già autorizzato, incluso OpenRouter, è ammessa; non richiede un nuovo VLM residente. Misurare memoria locale, decode, CPU, latenza e costi. Macchine da 64–128 GB sono opzionali e non implicano prestazioni già dimostrate.
 
 ## 12. Test di regressione obbligatori
 
-Utilizzare i Reel 03 e 04 del progetto Tartufo d’Asti.
+I Reel 03 e 04 sono collaudi privati sul lab VM: non pubblicare file o dati del progetto. Registrare esiti depurati in `docs/superpowers/verification/`. Per la CI occorrono fixture sintetiche o con licenza; le forme geometriche dello spike coprono soltanto il contratto iniziale, non tutti i casi A–H. Nessuno di questi collaudi reali è dichiarato superato.
 
 - **Test A:** respingere un Reel dedicato a una fiera del tartufo composto soltanto da immagini della città.
 - **Test B:** respingere una scena di risotto utilizzata per rappresentare la preparazione dei tajarin.
@@ -215,7 +215,7 @@ Utilizzare i Reel 03 e 04 del progetto Tartufo d’Asti.
 - **Test G:** verificare l’isolamento tra utenti.
 - **Test H:** verificare il corretto salvataggio nella sezione Documenti.
 
-## 13. Modalità di sviluppo
+## 13. Roadmap futura (non piano esecutivo della PR)
 
 1. Prima fase: analisi del repository e diagnosi delle capacità esistenti.
 2. Seconda fase: implementazione del nucleo di analisi visiva.
