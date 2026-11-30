@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/chetto1983/aura/internal/agent/tools"
+	"github.com/chetto1983/aura/internal/canonicaljson"
 	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/gateway"
 	"github.com/chetto1983/aura/internal/llm"
@@ -112,6 +113,39 @@ func TestANodeTimeoutDuringTheGatewayIsNotAStop(t *testing.T) {
 	if end.Held || end.Status != "error" || end.Error != errNodeTimeoutBeforeDecision.Error() ||
 		end.ResultPreview != "error: "+errNodeTimeoutBeforeDecision.Error() {
 		t.Fatalf("result = %+v, want the node-timeout error, not a stop", end)
+	}
+}
+
+// The dedup gate answers a whole batch when it trips. On a stopped run the terminal was already
+// answered as not run, so the trip answers only the other calls: one answer per call id.
+func TestAStoppedTerminalBatchThatTripsDedupAnswersTheTerminalOnce(t *testing.T) {
+	f := newParkFixture(t, true)
+	budget := testBudget(t)
+	canon := canonicaljson.CanonicalArgs(readA)
+	for range 3 {
+		budget.BeforeToolCall("read_notes", canon)
+		budget.AfterToolResult("read_notes", canon, []byte("same notes"))
+	}
+	ctx, cancel := context.WithCancel(personCtx())
+	cancel()
+	calls := []llm.ToolCall{toolCall("A", "read_notes", readA), toolCall("T", "text_response", `{"text":"done"}`)}
+
+	if _, err := f.agent.dispatchCalls(InvocationContext{Ctx: ctx, Budget: budget}, [8]byte{}, "req", calls, &turnUsage{},
+		func(*Event, error) bool { return true }, false); err != nil {
+		t.Fatalf("dispatch: %v", err)
+	}
+
+	answers := map[string][]string{}
+	for _, m := range f.agent.HistoryForTest() {
+		if m.Role == llm.RoleTool {
+			answers[m.ToolCallID] = append(answers[m.ToolCallID], m.Content)
+		}
+	}
+	if !slices.Equal(answers["A"], []string{dedupSuppressed}) {
+		t.Fatalf("A's answers = %q, want the dedup trip's one", answers["A"])
+	}
+	if !slices.Equal(answers["T"], []string{tools.ErrRunStopped.Error()}) {
+		t.Fatalf("T's answers = %q, want one %q", answers["T"], tools.ErrRunStopped)
 	}
 }
 
