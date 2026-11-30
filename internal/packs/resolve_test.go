@@ -378,6 +378,8 @@ func TestRefSameFoldsOnlyTheRepository(t *testing.T) {
 		{"owner/repo/sales", "owner/repo/Sales", false},
 		{"owner/repo/sales", "owner/repo", false},
 		{"owner/repo/sales", "owner/other/sales", false},
+		// GitHub names are ASCII: the Kelvin sign is not a K, whatever Unicode case folding says.
+		{"kowner/repo", "Kowner/repo", false},
 	} {
 		a, errA := ParseRef(tc.a)
 		b, errB := ParseRef(tc.b)

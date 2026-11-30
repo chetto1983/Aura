@@ -83,10 +83,31 @@ func (r Ref) String() string {
 }
 
 // Same reports whether two refs name the same place. A source resolves on GitHub only
-// (gitHubHTTPS), which matches an owner and a repository whatever their case; a directory is a
-// path in git's tree, which is case-sensitive.
+// (gitHubHTTPS), which matches an owner and a repository whatever their ASCII case (its names
+// are ASCII, gitHubName); a directory is a path in git's tree, which is case-sensitive.
 func (r Ref) Same(o Ref) bool {
-	return strings.EqualFold(r.Source, o.Source) && r.Directory == o.Directory
+	return SameRepository(r.Source, o.Source) && r.Directory == o.Directory
+}
+
+// SameRepository reports whether two owner/repo sources name one GitHub repository. Only ASCII
+// letters fold: strings.EqualFold would also match the Kelvin sign to a k, which GitHub does not.
+func SameRepository(a, b string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range len(a) {
+		if asciiLower(a[i]) != asciiLower(b[i]) {
+			return false
+		}
+	}
+	return true
+}
+
+func asciiLower(c byte) byte {
+	if 'A' <= c && c <= 'Z' {
+		return c + 'a' - 'A'
+	}
+	return c
 }
 
 // SourceMarker is what a plugin install writes into the Source field of every connector it
