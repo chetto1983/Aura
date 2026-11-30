@@ -28,6 +28,20 @@ describe('CompactionMarker', () => {
     expect(screen.getByText(/next turn starts from 2.6k tokens instead of 41k/)).toBeTruthy();
   });
 
+  // The separators are drawn, not read: the first one of every line is clipped, and none of
+  // them is part of what the button is called. jsdom computes no layout, so it does not space
+  // the parts as a browser does (each is a flex box); the pattern allows for that and nothing
+  // else.
+  it('names the button by its parts, without the separators', () => {
+    render(<CompactionMarker state={COMPACTED} />);
+
+    expect(
+      screen.getByRole('button', {
+        name: /^Context compacted\s*9 earlier turns condensed into a summary\s*next turn starts from 2\.6k tokens instead of 41k$/,
+      }),
+    ).toBeTruthy();
+  });
+
   // Machine-facing text, disclosed on demand: a page of summary rendered inline would bury
   // the turns the marker sits between.
   it('keeps the summary behind a disclosure', () => {
