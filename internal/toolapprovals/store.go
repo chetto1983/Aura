@@ -48,9 +48,10 @@ const (
 // resume transaction; a by-id Transition never does.
 var decisions = []Status{StatusAccepted, StatusDeclined, StatusExpired, StatusNotRun, StatusCancelled}
 
-// transitions is the by-id state table; not_run from running is a hook's refusal of an approved call.
+// transitions is the by-id state table; not_run from running is a refusal of an approved call.
+// No move leaves pending by id: a pending record is answered with its pause, in one resume
+// transaction (DecideTx), so a by-id move would leave the pause open with no record behind it.
 var transitions = map[Status][]Status{
-	StatusPending:  {StatusDeclined, StatusExpired, StatusNotRun, StatusCancelled},
 	StatusAccepted: {StatusRunning, StatusNotRun, StatusCancelled},
 	StatusRunning:  {StatusDone, StatusUnknown, StatusNotRun},
 }

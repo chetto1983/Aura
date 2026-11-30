@@ -40,8 +40,13 @@ func TestMalformedInputIsUnavailableBeforeAnyQuery(t *testing.T) {
 		// Refused before the identity transaction opens: the store has no pool here.
 		"transition, pending -> accepted": func() error { return store.Transition(ctx, owner, token, StatusPending, StatusAccepted) },
 		"transition, pending -> running":  func() error { return store.TransitionTx(ctx, nil, token, StatusPending, StatusRunning) },
-		"transition, done -> running":     func() error { return store.TransitionTx(ctx, nil, token, StatusDone, StatusRunning) },
-		"transition, malformed record":    func() error { return store.TransitionTx(ctx, nil, "x", StatusAccepted, StatusRunning) },
+		// Only DecideTx answers a pending record, with its pause (A4).
+		"transition, pending -> declined":  func() error { return store.Transition(ctx, owner, token, StatusPending, StatusDeclined) },
+		"transition, pending -> expired":   func() error { return store.TransitionTx(ctx, nil, token, StatusPending, StatusExpired) },
+		"transition, pending -> not_run":   func() error { return store.TransitionTx(ctx, nil, token, StatusPending, StatusNotRun) },
+		"transition, pending -> cancelled": func() error { return store.TransitionTx(ctx, nil, token, StatusPending, StatusCancelled) },
+		"transition, done -> running":      func() error { return store.TransitionTx(ctx, nil, token, StatusDone, StatusRunning) },
+		"transition, malformed record":     func() error { return store.TransitionTx(ctx, nil, "x", StatusAccepted, StatusRunning) },
 		"result committed, malformed owner": func() error {
 			_, err := store.ResultCommitted(ctx, "x", Record{Input: input})
 			return err
