@@ -3,39 +3,43 @@
 Project guidance for Claude Code (claude.ai/code) on this codebase.
 
 - **Spike findings for Aura** (implementation patterns, constraints, gotchas — skills self-extension, sandbox runtime, MCP live servers, AG-UI gateway, Telegram channel) → `Skill("spike-findings-Aura")`
-- **Consolidamento 2026-10-09 — Aura è l'ospite del lavoro dell'anno.** PMSync, StickyFlow,
-  wpt-iot, sacchi_agent, Market_MCP e le letture di OpenDots, SVAR e Rag_Full_Version cedono ad Aura
-  **comportamenti, mai codice**: inventario ordinato, con la misura che gata ogni atterraggio,
-  in `docs/superpowers/specs/2026-10-09-consolidation-best-of-design.md` (PRD §1).
+- **Consolidation 2026-10-09 — Aura hosts the year's work.** PMSync, StickyFlow, wpt-iot,
+  sacchi_agent, Market_MCP, and the readings of OpenDots, SVAR and Rag_Full_Version hand Aura
+  **behaviours, never code**: an ordered inventory, with the measurement that gates each
+  landing, in `docs/superpowers/specs/2026-10-09-consolidation-best-of-design.md` (prd.md §1).
 
-## PRD-first principle — misura, poi emenda, poi implementa
+## PRD-first principle — measure, then amend, then implement
 
-**Un PRD-amendment ha senso SOLO dopo un test reale.** Si misura sullo stack acceso, poi
-si scrive l'emendamento per **registrare** la misura, poi si implementa. Mai l'inverso:
-un emendamento scritto su una supposizione diventa un vincolo che nessuno ha verificato e
-che il codice poi eredita come se fosse un fatto.
+**A PRD amendment makes sense ONLY after a real test.** Measure on the running stack, then
+write the amendment to **record** the measurement, then implement. Never the reverse: an
+amendment written on an assumption becomes a constraint nobody verified, which the code then
+inherits as if it were a fact.
 
-Il PRD ([prd.md](prd.md)) resta il posto dove ogni decisione architettonica, file target,
-env var e open question è documentata — ma è un **registro di ciò che è stato misurato**,
-non un oracolo. Quando una misura contraddice il PRD, **vince la misura** e il PRD si
-corregge, citando data ed evidenza.
+The PRD ([prd.md](prd.md)) remains the place where every architectural decision, target file,
+env var and open question is documented — but it is a **record of what was measured**, not an
+oracle. When a measurement contradicts the PRD, **the measurement wins** and the PRD is
+corrected, citing date and evidence.
 
-Ogni emendamento dichiara anche **cosa la misura NON dimostra**: un numero senza il suo
-perimetro è un'altra supposizione travestita.
+Every amendment also states **what the measurement does NOT prove**: a number without its
+perimeter is another assumption in disguise.
 
-Prezzo misurato di non averlo fatto (2026-08-07, una sola sessione): il PRD pinnava un
-artefatto modello (`Qwen3-8B-Q4_K_M`, size + SHA-256) mai scaricato, sostituito a metà
-task; il catalogo env portava ancora `AURA_DOCUMENT_CHUNK_MAX_TOKENS=512` dell'era Docling
-mentre il tetto vero è **2048 token**, dichiarato dal GGUF di EmbeddingGemma; e il
-paragrafo provenance stava per congelare uno schema ArcadeDB invece di misurare cosa la
-pipeline scrive davvero.
+The PRD has been consolidated since 2026-09-07 into 19 numbered sections. An amendment is a
+dated bold paragraph in the right section, cited as `prd.md §N, YYYY-MM-DD`; never a new
+`amendment #NNN` (the historic numbers live in git and in code comments, and stay there).
 
-Corollario operativo: **una suite unitaria verde non chiude niente.** La prova è il test
-E2E vero sullo stack acceso, guidato dall'agente reale (vedi §DEFINITION OF DONE).
+Measured price of not doing it (2026-08-07, a single session): the PRD pinned a model
+artifact (`Qwen3-8B-Q4_K_M`, size + SHA-256) that was never downloaded and was replaced
+mid-task; the env catalog still carried `AURA_DOCUMENT_CHUNK_MAX_TOKENS=512` from the Docling
+era while the real ceiling is **2048 tokens**, declared by the EmbeddingGemma GGUF; and the
+provenance paragraph was about to freeze an ArcadeDB schema instead of measuring what the
+pipeline actually writes.
 
-## Frontend_aesthetics
+Operational corollary: **a green unit suite closes nothing.** The proof is the real E2E test
+on the running stack, driven by the real agent (see §DEFINITION OF DONE).
 
-You tend to converge toward generic, "on distribution" outputs. In frontend design,this creates what users call the "AI slop" aesthetic. Avoid this: make creative,distinctive frontends that surprise and delight.
+## Frontend aesthetics
+
+You tend to converge toward generic, "on distribution" outputs. In frontend design, this creates what users call the "AI slop" aesthetic. Avoid this: make creative, distinctive frontends that surprise and delight.
 
 Focus on:
 
@@ -53,57 +57,57 @@ Avoid generic AI-generated aesthetics:
 
 Interpret creatively and make unexpected choices that feel genuinely designed for the context. Vary between light and dark themes, different fonts, different aesthetics. You still tend to converge on common choices (Space Grotesk, for example) across generations. Avoid this: it is critical that you think outside the box!
 
-## Slice Q&A discipline (3 gate sequenziali, mandatory)
+## Q&A discipline (3 sequential gates, mandatory)
 
-Ogni slice attraversa 3 gate (formalizzati nel PRD §Slice Q&A discipline). Mapping alle skill
-superpowers (dal 2026-10-09; prima il workflow era GSD):
+Every piece of work passes 3 gates (the contract is prd.md §18, Engineering and acceptance).
+Mapping to the superpowers skills (since 2026-10-09; before that the workflow was GSD):
 
-| Gate | Cosa | Skill superpowers |
+| Gate | What | Superpowers skill |
 |---|---|---|
-| **Gate 1 — Definition of Ready** (PRE) | Pre-req completati, OQ chiuse, acceptance machine-checkable, smoke runnable, file targets ≤600 LOC, test plan, Risk tier, migration, env catalog, commit template | `brainstorming` → spec in `docs/superpowers/specs/` → `writing-plans` → piano in `docs/superpowers/plans/` |
-| **Gate 2 — Implementation Q&A** (DURANTE) | Dopo ogni edit Go: `go vet ./...`, `go build ./...`, `go test` e `go test -race` dei package toccati, verdi prima di andare avanti; refactor-on-touch, no asilo nido, no TODO orphan, no hard-coded env, 3-strike rule | `executing-plans` o `subagent-driven-development`, task per task con `test-driven-development`; `systematic-debugging` quando qualcosa è rosso |
-| **Gate 3 — Definition of Done** (POST pre-merge) | Acceptance ticked, smoke green, integration + regression passing, coverage ≥85% sulla matrice completa (vedi §COVERAGE FLOOR 85%), mutation testing ≥70% killed (in CI), no goroutine leak, no data race, PRD updated | `verification-before-completion`, `requesting-code-review`, poi il run live sul lab VM con il suo file in `docs/superpowers/verification/` |
+| **Gate 1 — Definition of Ready** (PRE) | Prerequisites done, open questions closed, machine-checkable acceptance, runnable smoke, target files ≤600 LOC, test plan, risk tier, migration, env catalog, commit template | `brainstorming` → spec in `docs/superpowers/specs/` → `writing-plans` → plan in `docs/superpowers/plans/` |
+| **Gate 2 — Implementation Q&A** (DURING) | After every Go edit: `go vet ./...`, `go build ./...`, `go test` and `go test -race` on the touched packages, green before moving on; refactor-on-touch, no deep nesting, no orphan TODO, no hard-coded env, 3-strike rule | `executing-plans` or `subagent-driven-development`, task by task with `test-driven-development`; `systematic-debugging` when something is red |
+| **Gate 3 — Definition of Done** (POST, pre-merge) | Acceptance ticked, smoke green, integration + regression passing, coverage ≥85% on the full matrix (see §COVERAGE FLOOR 85%), mutation ≥70% killed (in CI), no goroutine leak, no data race, PRD updated | `verification-before-completion`, `requesting-code-review`, then the live run on the lab VM with its file in `docs/superpowers/verification/` |
 
-**Niente shortcut.** Niente "lo aggiusto dopo". Niente "il PRD si capisce dal codice".
+**No shortcuts.** No "I'll fix it later". No "the PRD can be read from the code".
 
-## Superpowers (workflow ufficiale dal 2026-10-09)
+## Superpowers (official workflow since 2026-10-09)
 
-Il workflow è quello del plugin superpowers (`obra/superpowers`): una spec per decisione in
-`docs/superpowers/specs/YYYY-MM-DD-<tema>-design.md`, un piano per implementazione in
-`docs/superpowers/plans/YYYY-MM-DD-<tema>.md` con task a checkbox, passi TDD e comandi di
-verifica, l'esecuzione task per task con un commit atomico per task, e un file datato in
-`docs/superpowers/verification/` per ogni run di accettazione. Il formato dei piani esistenti
+The workflow is the superpowers plugin's (`obra/superpowers`): one spec per decision in
+`docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md`, one plan per implementation in
+`docs/superpowers/plans/YYYY-MM-DD-<topic>.md` with checkbox tasks, TDD steps and verification
+commands, task-by-task execution with one atomic commit per task, and a dated file in
+`docs/superpowers/verification/` for every acceptance run. The format of the existing plans
 (`Goal`, `Architecture`, `Tech Stack`, `Spec`, `Global Constraints`, `Review Focus`,
-`Decisions taken while writing this plan`, `File structure`, i task) è il modello: si copia
-quello, non si inventa un altro.
+`Decisions taken while writing this plan`, `File structure`, the tasks) is the model: copy it,
+do not invent another.
 
-**GSD è ritirato dal 2026-10-09** per decisione dell'utente; la sua storia è in git.
-`.planning/` resta tracciata come archivio (`git ls-files .planning` è l'inventario) ma nessun
-nuovo piano vi atterra, e il suo contenuto è un'asserzione datata, non stato corrente:
-confronta `last_updated` con `git log` (su un clone shallow, `git rev-parse
---is-shallow-repository` prima di concludere che un percorso non è mai stato tracciato). Un
-test non scrive evidenze dentro `.planning/`: le allega al risultato (`testInfo.attach`).
+**GSD has been retired since 2026-10-09** by the user's decision; its history is in git.
+`.planning/` stays tracked as an archive (`git ls-files .planning` is the inventory) but no new
+plan lands there, and its content is a dated assertion, not current state: compare
+`last_updated` with `git log` (on a shallow clone, run `git rev-parse --is-shallow-repository`
+before concluding that a path was never tracked). A test never writes evidence into
+`.planning/`: it attaches it to the result (`testInfo.attach`). "Slice" and "Phase" are that
+era's vocabulary: they appear in `.planning/`, in the spike-findings skill and in old commits,
+not in the consolidated PRD.
 
-> **Slice → Phase (Rosetta).** Il PRD numera per **Slice** (0.5, 0.7, 1, 3, 11a-e, 13 — vocabolario storico, tuttora in `prd.md`); `.planning/` e gli scope dei commit numerano per **Phase**. Le due sequenze NON coincidono. Per qualunque decisione di ordine/atterraggio (migrations su tutte) vale l'**ordine-fase**, mai l'ordine-slice.
+## Installed skills
 
-## Skills installate
-
-L'inventario vive in `.claude/skills/` e `~/.claude/skills/`: `ls` è la fonte, non questo file.
-Il modello sceglie la skill dal `description` nel frontmatter — nessun elenco qui la rende più
-raggiungibile. Per cercarne di nuove: `/find-skills`, o
+The inventory lives in `.claude/skills/` and `~/.claude/skills/`: `ls` is the source, not this
+file. The model picks a skill by the `description` in its frontmatter — no list here makes it
+more reachable. To find new ones: `/find-skills`, or
 `npx skills add <owner>/<repo> --skill <name> --agent claude-code -y --copy` (`--copy`
-materializza la skill in `.claude/skills/<name>/`; senza, è un symlink verso uno store
-`.agents/skills/` che non teniamo). `.claude/*` è in `.gitignore`: una skill da versionare
-si aggiunge con `git add -f`.
+materializes the skill in `.claude/skills/<name>/`; without it, it is a symlink into an
+`.agents/skills/` store we do not keep). `.claude/*` is in `.gitignore`: a skill meant to be
+versioned is added with `git add -f`.
 
-> Pulizia del 2026-11-30: delle 60 skill di progetto ne sono rimaste 11. Misurato su 377
-> transcript dal 2026-10-31: solo 5 skill di progetto erano mai state invocate. Il vecchio
-> elenco `skillOverrides` non esisteva più. Una skill di progetto non prende il nome di un
-> comando built-in: `steward` era nascosta dal `/steward` di Claude Code ed è diventata `aura-pr`.
+> Cleanup of 2026-11-30: 11 of the 60 project skills remain. Measured on 377 transcripts since
+> 2026-10-31: only 5 project skills had ever been invoked. The old `skillOverrides` list no
+> longer existed. A project skill never takes the name of a built-in command: `steward` was
+> hidden by Claude Code's `/steward` and became `aura-pr`.
 
 ## Behavioral rules (apply to every change)
 
-- **NEVER SUPPOSE.** Read code before editing. If uncertain about API contract, stop and ask.
+- **NEVER SUPPOSE.** Read code before editing. If uncertain about an API contract, stop and ask.
 - **READ THE DOCUMENTATION FIRST — ALWAYS.** Before writing a line against any external system (ArcadeDB, Postgres, LibreOffice, an MCP server, a library), read its documentation. Not after a failure, not "if the probe is unclear": first. Probing a live system to discover an API is guessing with extra steps, and it produces code that works by accident. Measured cost on 2026-08-01 alone: ArcadeDB's `vector.fuse` needs an options object, backticked names, and a `@rid, $score` full-text leg — all documented, all discovered by trial; `INT8` quantization was copied from the manual's production recommendation without reading the sentence that exempts corpora under 10K vectors; `LIST OF FLOAT` vs `ARRAY_OF_FLOATS` cost a failed write; and half an hour went into probing user management before the page said plainly that a user's databases CANNOT be widened after creation. Each was one page away. Cite the page in the code comment when the behaviour is surprising.
 - **INVENTORY BEFORE INVENTION. ALWAYS.** Before writing a component, enumerate what the
   engine, the library or the package you already depend on ALREADY DOES. Read its function
@@ -138,14 +142,14 @@ si aggiunge con `git add -f`.
   a LiveComponent, and is orthogonal to the source -- it does not appear in the connector
   docs or the connector table at all. One grep of the installed package's `__all__` would
   have found it before the design went the wrong way; the docs alone did not.
-- **NOT MY WORK.** If Bug or gap found fix on touch. Never Skip.
+- **NOT MY WORK.** If you find a bug or a gap, fix it on touch. Never skip it.
 - **READ BEFORE EDIT.** Re-read a file you haven't touched in the last 5 messages.
-- **3-STRIKE RULE.** Same failing approach max 3 times. On strike 3, stop and ask (or escalate via PRD-amendment, vedi PRD §Q&A escalation).
-- **NEVER MODIFY TESTS TO MAKE THEM PASS** unless the test itself is broken. Fix the code or rewrite the test with explicit justification in commit message.
+- **3-STRIKE RULE.** Same failing approach max 3 times. On strike 3, stop and ask (or, if the cause is a contract gap, measure and record it in the PRD: §PRD-first principle).
+- **NEVER MODIFY TESTS TO MAKE THEM PASS** unless the test itself is broken. Fix the code or rewrite the test with explicit justification in the commit message.
 - **SCOPE CONTROL.** Do exactly what was asked. No unrequested features, refactors, or improvements.
 - **FOLLOW EXISTING PATTERNS.** Never invent new approaches when codebase patterns exist.
-- **NO GOD CLASS.** Never create a file >600 LOC. Refactor on touch (split into `<name>_<concern>.go`). Legacy if forbidden too remove olde code and unused param. DARK CODE IS FORBIDDEN TOO.
-- **CODE BASE RULES.** Code base must be clean and readable. Remove unnecessary complex part. Code must be work on same way in simpler implementation. in case of doubt read:
+- **NO GOD CLASS.** Never create a file >600 LOC. Refactor on touch (split into `<name>_<concern>.go`). Legacy is forbidden too: remove old code and unused params. DARK CODE IS FORBIDDEN TOO.
+- **CODE BASE RULES.** The code base must be clean and readable. Remove unnecessarily complex parts: the code must work the same way in a simpler implementation. In case of doubt read:
 """
 Beautiful is better than ugly.
 Explicit is better than implicit.
@@ -168,19 +172,19 @@ If the implementation is easy to explain, it may be a good idea.
 """
 - **REUSABLE CODE.** Never duplicate; extract a helper.
 - **DEEP REFACTOR ON TOUCH.** Every file you edit gets dead-code removal + dupl-folding + LOC ≤600 + comments-updated in the SAME commit.
-- **GIT PUSH DISCIPLINE.**  `git push` (or any remote-mutating command) at the end of a phase or a competed job and check all CI are green. Push from WSL: `LEFTHOOK_BIN=$HOME/go/bin/lefthook git -c core.hooksPath=.git/hooks push origin master`. From Git Bash the pre-push gates run `*.test.exe` and cannot run the web gates; from WSL without the recipe no gate runs at all. Every pre-push job has a glob, so a documentation-only push skips the hook (measured 2026-10-09). `origin` fetches from the main GitHub repository, `https://github.com/chetto1983/Aura.git` (the chetto1983 account is back since 2026-10-21), and "CI green" means its GitHub Actions runs on the pushed SHA. It pushes to two URLs: that repository first, then the GitLab copy `git@gitlab.com:Chetto1983/aura.git`, whose SSH key exists only in WSL. Git runs the pre-push hook once per URL, but the gates run only on the first: lefthook lists a push's files as `git diff HEAD @{push}`, and the first URL's push has already advanced `origin/master` (measured 2026-10-14 on 379f41c06: 141 s, then 0.6 s with no job). If the first URL's gates fail, nothing advances, and the second URL runs them again. The URLs live in `.git/config`; on a fresh clone run `git remote set-url --add --push origin https://github.com/chetto1983/Aura.git`, then the same command with `git@gitlab.com:Chetto1983/aura.git`.
+- **GIT PUSH DISCIPLINE.** `git push` (or any remote-mutating command) at the end of a phase or a completed job, and check that all CI is green. Push from WSL: `LEFTHOOK_BIN=$HOME/go/bin/lefthook git -c core.hooksPath=.git/hooks push origin master`. From Git Bash the pre-push gates run `*.test.exe` and cannot run the web gates; from WSL without the recipe no gate runs at all. Every pre-push job has a glob, so a documentation-only push skips the hook (measured 2026-10-09). `origin` fetches from the main GitHub repository, `https://github.com/chetto1983/Aura.git` (the chetto1983 account is back since 2026-10-21), and "CI green" means its GitHub Actions runs on the pushed SHA. It pushes to two URLs: that repository first, then the GitLab copy `git@gitlab.com:Chetto1983/aura.git`, whose SSH key exists only in WSL. Git runs the pre-push hook once per URL, but the gates run only on the first: lefthook lists a push's files as `git diff HEAD @{push}`, and the first URL's push has already advanced `origin/master` (measured 2026-10-14 on 379f41c06: 141 s, then 0.6 s with no job). If the first URL's gates fail, nothing advances, and the second URL runs them again. The URLs live in `.git/config`; on a fresh clone run `git remote set-url --add --push origin https://github.com/chetto1983/Aura.git`, then the same command with `git@gitlab.com:Chetto1983/aura.git`.
 - **MERGE ON EVERY TASK CLOSE.** After implementation, required reviews, plan tracking, and the task's atomic commits are complete, merge the task branch/worktree into `master` and run fresh post-merge verification before starting the next task. A task is not closed while it exists only in a feature branch or linked worktree. Preserve unrelated dirty files during the merge; do not push unless the phase/job push rule or the user explicitly requires it.
-- **QUALITY SNAPSHOT IS MEASUREMENT-DRIVEN, NOT A DIFF GATE.** `docs/aura-quality-snapshot.md` remains the historical measurement ledger. Update a row only when its metric is actually measured, invalidated, superseded, or retired; never bump its date or prepend a metric-neutral re-attestation merely because a path glob matched. CI and pre-push do not gate on prose-ledger freshness (PRD amendment #177); the executable coverage, race, mutation, integration, and E2E gates remain authoritative.
+- **QUALITY SNAPSHOT IS MEASUREMENT-DRIVEN, NOT A DIFF GATE.** `docs/aura-quality-snapshot.md` remains the historical measurement ledger. Update a row only when its metric is actually measured, invalidated, superseded, or retired; never bump its date or prepend a metric-neutral re-attestation merely because a path glob matched. CI and pre-push do not gate on prose-ledger freshness; the executable coverage, race, mutation, integration, and E2E gates remain authoritative.
 - **NO COMMENTS UNLESS WHY IS NON-OBVIOUS.** Identifier names already explain what. Comments only for hidden constraints, workarounds, or surprising behavior.
-- **NO TEST BASY SITTING.** Tests must follow PRD §Test discipline rigorosa: realistic fixtures, goleak, race detector, property-based dove indicato, build tags integration, coverage threshold, mutation testing spot-check. Cita la tabella esempi per slice.
+- **NO TEST BABYSITTING.** Tests follow prd.md §18: realistic fixtures, goleak, race detector, property-based where indicated, integration build tags, coverage threshold, mutation in CI. A test exercises the affected real boundary; a unit test does not replace integration or mounted-MCP acceptance.
 - **NO SKIP-AS-GREEN IN CI.** Integration/smoke tests must actually run in the pipeline — a `t.Skip` that fires under `$CI` is a falsely-green job exercising nothing. (1) CI jobs export the exact env the tests read (composed DSNs `AURA_DB_URL`/`AURA_DB_MIGRATE_URL`, not just the `POSTGRES_*` primitives `config.Load` composes for the CLI). (2) A test learns that its environment is missing through `internal/testenv`: `Require` for a variable, `Executable`, `Symlink`, `Dockerd`, `EnforcingBridge`, and `Unavailable` for anything else. They skip locally and `t.Fatal` under `$CI`; a test does not read `$CI` itself. An opt-in flag (`AURA_SANDBOX_SOAK_REALHOST=1`, `AURA_OLLAMA_LIVE=1`) stays a plain skip. A sub-second "integration" runtime is a skip tell — verify execution, not just PASS.
-- **COVERAGE FLOOR 85%.** No phase/slice closes below 85% measured coverage across the full tag matrix (unit + integration + smoke). This overrides the PRD's ≥75% unit / ≥60% integration. A bare unit-only number under 85% is not an acceptable closing metric — report the combined figure.
-- **COVERAGE EVIDENCE IS TIERED AND PACKAGE-LOCAL.** `scripts/coverage_gate.sh` defaults to `db_integration`, runs in both `ci.yml` and `skills.yml`, and collects native covdata with `-coverpkg=./internal/...` from tests in `internal` plus `cmd/aura`. The aggregate owned-source floor remains exactly 85%. `scripts/coverage_package_policy.json` additionally classifies every filtered package: packages already compliant keep an exact 85% floor; named low packages keep an exact covered/total non-regression baseline and visible 85% target; inventory or denominator drift fails closed. Two packages delegate, each to a separately release-blocking report measuring the same 85% floor on a denominator this tier can execute: `internal/sandbox/usersandbox` to the native `docker_integration` coverage report, and `internal/arcadedb` to the live `arcadedb_integration` profile, whose `arcadedb_package_coverage` scenario is an Agent Memory hard gate re-checked by release readiness (amendment #203). Never concatenate or average these denominators. **When you add daemon/container-gated runtime code you MUST also write daemon-free unit tests for its pure logic** — spec/tar builders, path-traversal + symlink guards, nil/disabled early-return paths, structural-capability "not supported" errors. **Verify locally BEFORE pushing with `bash scripts/coverage_docker.sh`** — it provisions and drops only the disposable `aura_cov` database and refuses a local `db_integration` run against the live `aura` database unless the explicit danger override is set.
-- **DEFINITION OF DONE** Phase/Job are complete when is fully validate E2E at score >9.8 on real scenario.
-- **BASELINE OR DROP.** Un componente che impara (seed bank, recall, triage, briefing, stile) deve battere il suo baseline stupido su dati fuori campione, o si scarta. Nessuna eccezione. Regola misurata su Market_MCP (principio guida 3) e già praticata dal gate del turn recall: qui diventa obbligatoria per ogni pezzo appreso.
-- **SPIKE VERDICTS GATE SPECS.** Una spec usa liberamente un finding `VALIDATED`, un `PARTIAL` solo con i suoi vincoli dichiarati, e mai un `INVALIDATED` finché uno spike successivo non lo supera. Il vocabolario è quello di `Skill("spike-findings-Aura")`; prima del 2026-10-09 il gate non era scritto.
-- **VALIDATIONS ARE A DATED LEDGER.** Ogni run di accettazione sul lab VM lascia un file in `docs/superpowers/verification/`, nominato per data e scenario, che dice cosa ha misurato e cosa non dimostra. Una spec chiusa senza il suo file non è chiusa (pattern di sacchi_agent `docs/superpowers/validazioni/`).
-- **AUDIT** refer to `docs/audit/` for audit finding and improvement on codebase test and observability
+- **COVERAGE FLOOR 85%.** No job closes below 85% measured coverage across the full tag matrix (unit + integration + smoke), the floor prd.md §18 sets for each coverage authority. A bare unit-only number under 85% is not an acceptable closing metric — report the combined figure.
+- **COVERAGE EVIDENCE IS TIERED AND PACKAGE-LOCAL.** `scripts/coverage_gate.sh` defaults to `db_integration`, runs in both `ci.yml` and `skills.yml`, and collects native covdata with `-coverpkg=./internal/...` from tests in `internal` plus `cmd/aura`. The aggregate owned-source floor remains exactly 85%. `scripts/coverage_package_policy.json` additionally classifies every filtered package: packages already compliant keep an exact 85% floor; named low packages keep an exact covered/total non-regression baseline and visible 85% target; inventory or denominator drift fails closed. Two packages delegate, each to a separately release-blocking report measuring the same 85% floor on a denominator this tier can execute: `internal/sandbox/usersandbox` to the native `docker_integration` coverage report, and `internal/arcadedb` to the live `arcadedb_integration` profile, whose `arcadedb_package_coverage` scenario is an Agent Memory hard gate re-checked by release readiness. Never concatenate or average these denominators. **When you add daemon/container-gated runtime code you MUST also write daemon-free unit tests for its pure logic** — spec/tar builders, path-traversal + symlink guards, nil/disabled early-return paths, structural-capability "not supported" errors. **Verify locally BEFORE pushing with `bash scripts/coverage_docker.sh`** — it provisions and drops only the disposable `aura_cov` database and refuses a local `db_integration` run against the live `aura` database unless the explicit danger override is set.
+- **DEFINITION OF DONE.** A phase or job is complete when it is fully validated E2E, scoring >9.8 on a real scenario.
+- **BASELINE OR DROP.** A component that learns (seed bank, recall, triage, briefing, style) must beat its dumb baseline on out-of-sample data, or it is dropped. No exceptions. The rule was measured on Market_MCP (guiding principle 3) and already practised by the turn-recall gate: here it becomes mandatory for every learned piece.
+- **SPIKE VERDICTS GATE SPECS.** A spec uses a `VALIDATED` finding freely, a `PARTIAL` one only with its declared constraints, and never an `INVALIDATED` one until a later spike overturns it. The vocabulary is `Skill("spike-findings-Aura")`'s; before 2026-10-09 the gate was not written down.
+- **VALIDATIONS ARE A DATED LEDGER.** Every acceptance run on the lab VM leaves a file in `docs/superpowers/verification/`, named by date and scenario, saying what it measured and what it does not prove. A spec closed without its file is not closed (sacchi_agent's `docs/superpowers/validazioni/` pattern).
+- **AUDIT.** Refer to `docs/audit/` for audit findings and improvements on the codebase, tests and observability.
 
 ## Tool design — deferred-tool pattern (mandatory)
 
@@ -215,24 +219,24 @@ Convention:
 - `dupl` is enabled in `.golangci.yml` (threshold 100, `_test.go` excluded — table tests are intentionally repetitive).
 - Mutation ≥70% killed per critical boundary (`make critical-mutation`, no averaging), measured by CI; the CI run is the evidence and the verification file in `docs/superpowers/verification/` cites it.
 
-**No-skip-as-green** still governs: the coverage gate runs the tagged tiers, which `t.Fatal` under `$CI` when their env is unset — a skipped tier fails the gate, never passes it. Phase validation (deep) executes every tier live, never compile-checks — bring the stack up and run the real integration + smoke + mutation, do not trust a compile-check.
+**No-skip-as-green** still governs: the coverage gate runs the tagged tiers, which `t.Fatal` under `$CI` when their env is unset — a skipped tier fails the gate, never passes it. Deep validation executes every tier live, never compile-checks — bring the stack up and run the real integration + smoke + mutation, do not trust a compile-check.
 
 ## Commit discipline
 
-- **Un commit atomico per task del piano** (vedi §Superpowers). Commit message: imperative subject + body explaining *why*.
+- **One atomic commit per plan task** (see §Superpowers). Commit message: imperative subject + body explaining *why*.
 - Co-Authored-By trailer per project convention.
-- PRD-amendment commit prima del code commit se la slice ha rivelato un buco architettonico (vedi PRD §Q&A revision protocol).
+- The PRD commit precedes the code commit when the work revealed an architectural gap (§PRD-first principle).
 
 ## Persistence
 
-- **Postgres** primary (port `5432`): schema `aura.*`, sqlc-generated client, golang-migrate. Il conteggio/floor corrente si legge dalla directory, mai da una cifra hardcoded in questo documento.
-  - **Migration numbering — regola imperativa.** Il numero si assegna **all'atterraggio = prossimo intero libero quando la PHASE esegue** (ordine-fase, NON ordine-slice). **Prima di creare una migration esegui `ls internal/db/migrations/ | tail -1` e usa il successivo: il numero non si deduce, non si calcola dalla slice, non si copia da questo file** — questo file invecchia, la directory no. I numeri hardcodati nelle sezioni slice del PRD sono **indicativi** e superseduti da questa regola. Fonte di verità: prd.md §Persistence "Migration numbering — fonte di verità".
-- **ArcadeDB** (`compose.yaml`): memoria a lungo termine, **un database per identità** creato al provisioning con credenziale derivata per tenant (HMAC su `AURA_ARCADEDB_TENANT_SECRET`) — l'isolamento lo impone il server, non una WHERE che ci si può dimenticare. Fatti bitemporali (`valid_from`/`valid_to` + supersede), indice vettoriale nativo e full-text nello stesso motore. L'interfaccia LLM è `cmd/arcadedb-mcp`. Richiede ≥ 26.10.1: sotto 26.4.2 un database creato a runtime resta senza autorizzazione (CVE-2026-44221), e sotto 26.10.1 un filtro di `vector.neighbors` che non trova niente vale come nessun filtro (#8959). `TenantClients.For` lo verifica una volta per resolver con `VerifySecureVersion`, prima di consegnare il primo client tenant.
-- **Filesystem** per artifact: `$AURA_RUN_DIR/` (sidecar tool results + spillover content) + `$AURA_SKILLS_DIR/` (skill condivise) + `$AURA_SKILLS_IDENTITY_DIR/<id>/` (skill di ogni identità, #214). `~/.aura/agents/<id>/` (Agent.md), `~/.aura/mcp/<id>/` e `~/.aura/pyscripts/<id>/` sono ritirati (amendment #206/#207, `cmd/aura/serve_provisioning.go`): il registry MCP è una tabella Postgres e i pyscripts non avevano lettori.
-- **Backup**: Postgres `pg_dump` (vedi PRD §Backup strategy).
+- **Postgres** primary (port `5432`): schema `aura.*`, sqlc-generated client, golang-migrate. The current count/floor is read from the directory, never from a figure hard-coded in this document.
+  - **Migration numbering — imperative rule.** The number is assigned **at landing**: **before creating a migration run `ls internal/db/migrations/ | tail -1` and use the next one. The number is never deduced and never copied from a plan, a spec or this file** — documents age, the directory does not (prd.md §18).
+- **ArcadeDB** (`compose.yaml`): long-term memory, **one database per identity**, created at provisioning with a per-tenant derived credential (HMAC over `AURA_ARCADEDB_TENANT_SECRET`) — the server enforces isolation, not a WHERE clause someone can forget. Bitemporal facts (`valid_from`/`valid_to` + supersede), native vector index and full-text in the same engine. The LLM interface is `cmd/arcadedb-mcp`. Requires ≥ 26.10.1: below 26.4.2 a database created at runtime stays without authorization (CVE-2026-44221), and below 26.10.1 a `vector.neighbors` filter that matches nothing counts as no filter (#8959). `TenantClients.For` checks it once per resolver with `VerifySecureVersion`, before handing out the first tenant client.
+- **Filesystem** for artifacts: `$AURA_RUN_DIR/` (sidecar tool results + spillover content) + `$AURA_SKILLS_DIR/` (shared skills) + `$AURA_SKILLS_IDENTITY_DIR/<id>/` (each identity's skills). `~/.aura/agents/<id>/` (Agent.md), `~/.aura/mcp/<id>/` and `~/.aura/pyscripts/<id>/` are retired (`cmd/aura/serve_provisioning.go`): the MCP registry is a Postgres table and the pyscripts had no readers.
+- **Backup**: Postgres `pg_dump` (prd.md §17, Deployment, backup and recovery).
 
 ## Env vars
 
-Tutti gli env vars usano convenzione `AURA_<DOMAIN>_<UNIT>` (es. `AURA_SWARM_MAX_DEPTH`). Eccezioni: env per librerie/sidecar di terze parti (`TELEGRAM_BOT_TOKEN`, `OPENROUTER_API_KEY`, `MULTIMODAL_*`, `LLAMA_*`, `LMCACHE_*`) mantengono naming canonico upstream.
+All env vars use the `AURA_<DOMAIN>_<UNIT>` convention (e.g. `AURA_SWARM_MAX_DEPTH`). Exceptions: env for third-party libraries/sidecars (`TELEGRAM_BOT_TOKEN`, `OPENROUTER_API_KEY`, `MULTIMODAL_*`, `LLAMA_*`, `LMCACHE_*`) keep their canonical upstream naming.
 
-Catalogo operatore: `.env.example` (le voci commentate sono documentazione; la sezione finale elenca i knob che `compose.yaml` non inoltra). Il PRD non ha più un indice env: misurato 2026-10-26 (`git grep -ohw`), nomina 35 nomi `AURA_*` contro 297 nel Go non-test.
+Operator catalog: `.env.example` (the commented entries are documentation; the final section lists the knobs `compose.yaml` does not forward). The PRD no longer has an env index: measured 2026-10-26 (`git grep -ohw`), it names 35 `AURA_*` names against 297 in non-test Go.

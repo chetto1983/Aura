@@ -16,7 +16,8 @@ description: Job-by-job diagnosis of a red CI run on an Aura pull request — wh
 
 ## Reading logs
 
-Fetch a failed job's log with `mcp__github__get_job_logs` (`return_content: true`). Start
+Fetch a failed job's log with `gh run view <run-id> --log-failed` (locally) or
+`mcp__github__get_job_logs` (`return_content: true`, in a cloud session). Start
 with about 120 tail lines and widen if the first `--- FAIL` or `panic` is above them.
 A package that `FAIL`s at about 600 s hit the `go test` timeout. Read the goroutine dump for the
 blocked test: it is usually waiting on a retry loop whose error is permanent.
@@ -46,15 +47,15 @@ Go package lists come from `bash scripts/go_packages.sh`, never a bare `./...`
 | Race + leak DB tier | `make db-up`, `go run ./cmd/aura db migrate`, `go test -race -tags=db_integration -count=1 -p 1 ...` | goleak: a leaked goroutine fails it |
 | Owned-surface coverage gate | `bash scripts/coverage_docker.sh` | Floor 85%, package policy in `scripts/coverage_package_policy.json`; a test failure here shows as a missing report |
 | Sandbox docker_integration tier | `bash scripts/docker_coverage_gate.sh` | Needs native Linux dockerd |
-| Go mutation (turn-reading / elicitation-boundaries / media) | `go-mutesting` per `scripts/critical_mutation_gate.py` | Scopes and the 70% minimum live in that script |
-| Critical mutation testing (≥ 70% killed) | `PYTHONPATH=scripts python3 scripts/critical_mutation_gate.py` | Aggregates the matrix jobs; see secondary errors |
+| Go mutation (turn-reading / elicitation-boundaries / media) | none: mutation runs only in CI (CLAUDE.md) | Scopes and the 70% minimum live in `scripts/critical_mutation_gate.py`; read the job log for the surviving mutants |
+| Critical mutation testing (≥ 70% killed) | none: it aggregates the matrix jobs' artifacts | See secondary errors |
 | MUSR two-identity E2E | `make db-migrate memory-up-core && make musr-e2e` | Cross-identity deny is the contract |
 | Agent Memory MRS | `make db-migrate`, `docker compose up -d arcadedb`, `make agent-memory-eval` | Live ArcadeDB + EmbeddingGemma |
 | Ingestion sidecar / reconciliation | `make ingest-test` / `make ingest-image` with Garage | Live stores |
 | Web tools (SSRF + web_integration) | `bash scripts/ssrf_smoke.sh`, `go test -race -tags web_integration ./internal/web/` | Needs SearXNG |
 | WhatsApp / Calendar / Multimodal tiers | `go test -race -tags <tier>_integration ...` (see the job) | Under `$CI` a missing env var is `t.Fatal`, never a skip. Telegram only compiles in `ci.yml`; its live tier runs nightly in `live-outward.yml`, which fails without the `TELEGRAM_BOT_TOKEN` and `AURA_E2E_CHAT_ID` secrets |
 | Reasoning tier accuracy | `go test -tags reasoning_live -run TestReasoningClassifierLive ./internal/agent/prompt/` | Real embedder |
-| Web lint / unit / Stryker / E2E | `cd web && npm ci && npm run lint && npm run typecheck`, `npm run test`, `npm run mutation`; E2E boots `aura serve` | Playwright E2E needs Postgres + Garage |
+| Web lint / unit / Stryker / E2E | `cd web && npm ci && npm run lint && npm run typecheck`, `npm run test`; Stryker only in CI; E2E boots `aura serve` | Playwright E2E needs Postgres + Garage |
 | Skills gate / Skills mutation (`skills.yml`) | see `.github/workflows/skills.yml` | db_integration + fuzz + snippet exec |
 | CodeQL (`codeql.yml`) | none locally | Also runs weekly on schedule |
 | Test ledger | Download the run's `test-ledger-*` artifacts, one directory each, into DIR; link `/home/runner/work/Aura/Aura` to the checkout, since the reports name the runner's paths; then `go run ./cmd/testledger check --artifacts DIR --workspace /home/runner/work/Aura/Aura --report-only` | A violation is a declared test no job ran, a skip no entry in `.github/test_ledger_allow.txt` excuses, or a stale entry: wire or fix the test, or add an entry in one of the four classes |
