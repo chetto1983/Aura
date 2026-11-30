@@ -7,23 +7,41 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/chetto1983/aura/internal/messagedrafts"
 	"github.com/chetto1983/aura/internal/toolapprovals"
 )
 
-// unreachableDrafts is the draft store over a database that refuses every connection. pgxpool.New
-// is lazy, so the store's own guards (an id that is not a draft's) still answer, and any read that
-// reaches the wire fails at once on port 1.
+// errDraftStoreDown is what every read of unreachableDrafts' store fails with.
+var errDraftStoreDown = errors.New("draft store down")
+
+// unreachableDrafts is the draft store over a pool that refuses every connection before dialing:
+// pgxpool.NewWithConfig is lazy and BeforeConnect fails, so the store's own guards (an id that is
+// not a draft's) still answer, and any read that reaches the pool fails with errDraftStoreDown.
 func unreachableDrafts(t *testing.T) *messagedrafts.Store {
 	t.Helper()
-	pool, err := pgxpool.New(context.Background(), "postgres://u:p@127.0.0.1:1/nowhere?sslmode=disable&connect_timeout=2")
+	cfg, err := pgxpool.ParseConfig("postgres://u:p@127.0.0.1:1/nowhere?sslmode=disable")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.BeforeConnect = func(context.Context, *pgx.ConnConfig) error { return errDraftStoreDown }
+	pool, err := pgxpool.NewWithConfig(context.Background(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
 	return messagedrafts.NewStore(pool)
+}
+
+// wantDraftAnswerFailure fails t unless err is the store's failure to read reviewDraftID's draft
+// while answering the expired reviews.
+func wantDraftAnswerFailure(t *testing.T, err error) {
+	t.Helper()
+	if !errors.Is(err, errDraftStoreDown) || !strings.Contains(err.Error(), "answer the expired draft "+reviewDraftID) {
+		t.Fatalf("err = %v, want the store's failure answering the expired draft %s", err, reviewDraftID)
+	}
 }
 
 // A review whose draft the store does not know sends nothing: it neither holds the steers nor
@@ -54,11 +72,13 @@ func TestADraftStoreThatCannotBeReadKeepsTheSteersHeld(t *testing.T) {
 	h.reviewCard(t, "review-token", "G", reviewDraftID)
 
 	h.r.releaseIfClosed(ownedCtx(), h.convID)
-	if steers.releases != 0 || !strings.Contains(logs.String(), "read the card's draft") {
-		t.Fatalf("releases %d, log %q; want none and the draft read's failure logged", steers.releases, logs.String())
+	if got := logs.String(); steers.releases != 0 || !strings.Contains(got, "read the card's draft: "+errDraftStoreDown.Error()) {
+		t.Fatalf("releases %d, log %q; want none and the draft read's failure logged", steers.releases, got)
 	}
-	if _, err := h.r.holdBehindParkedTurn(ownedCtx(), h.convID); err == nil || steers.holds != 0 {
-		t.Fatalf("holdBehindParkedTurn: err %v, holds %d; want the store's error and no hold", err, steers.holds)
+	_, err := h.r.holdBehindParkedTurn(ownedCtx(), h.convID)
+	wantDraftAnswerFailure(t, err)
+	if steers.holds != 0 {
+		t.Fatalf("holds = %d, want none", steers.holds)
 	}
 }
 
@@ -78,8 +98,10 @@ func TestAnExpiredDraftScanReadsPastACard(t *testing.T) {
 			h.record("rec-1", "G", toolapprovals.StatusAccepted, time.Now())
 			before(t, h)
 			h.reviewCard(t, "b-review", "D", reviewDraftID)
-			if _, err := h.r.holdBehindParkedTurn(ownedCtx(), h.convID); err == nil || steers.holds != 0 {
-				t.Fatalf("holdBehindParkedTurn: err %v, holds %d; want the review read, the store's error and no hold", err, steers.holds)
+			_, err := h.r.holdBehindParkedTurn(ownedCtx(), h.convID)
+			wantDraftAnswerFailure(t, err)
+			if steers.holds != 0 {
+				t.Fatalf("holds = %d, want none", steers.holds)
 			}
 		})
 	}
@@ -94,8 +116,10 @@ func TestAParkedTurnsReviewOnADownStoreFailsTheWake(t *testing.T) {
 	h.r.steerHold = steers
 	h.record("rec-1", "G", toolapprovals.StatusAccepted, time.Now())
 	h.reviewCard(t, "review-token", "D", reviewDraftID)
-	if _, err := h.r.holdBehindParkedTurn(ownedCtx(), h.convID); err == nil || steers.holds != 0 {
-		t.Fatalf("holdBehindParkedTurn: err %v, holds %d; want the store's error and no hold", err, steers.holds)
+	_, err := h.r.holdBehindParkedTurn(ownedCtx(), h.convID)
+	wantDraftAnswerFailure(t, err)
+	if steers.holds != 0 {
+		t.Fatalf("holds = %d, want none", steers.holds)
 	}
 }
 

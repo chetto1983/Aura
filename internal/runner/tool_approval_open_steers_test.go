@@ -1,6 +1,7 @@
 package runner
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -81,6 +82,15 @@ func TestWithoutAPauseStoreNothingHoldsTheSteers(t *testing.T) {
 	}
 }
 
+// uncommittedRecords is the record store whose Open read its rows and then failed the commit after
+// them, as toolapprovals.Store.Open returns both when db.WithIdentityTx's commit fails.
+type uncommittedRecords struct{ *recordStore }
+
+func (s uncommittedRecords) Open(ctx context.Context, owner, convID string) ([]toolapprovals.Record, error) {
+	records, _ := s.recordStore.Open(ctx, owner, convID)
+	return records, errRead
+}
+
 // A wake that cannot read whether it must wait reports the failure and holds nothing: the steer
 // path delivers nothing on an error either.
 func TestAnUnreadableConversationFailsTheHold(t *testing.T) {
@@ -88,6 +98,10 @@ func TestAnUnreadableConversationFailsTheHold(t *testing.T) {
 		"cards": func(h *openHarness) { h.r.pause = failingPending{h.pause} },
 		"records": func(h *openHarness) {
 			h.r.toolApprovals = failingRecords{recordStore: h.records, openErr: errRead}
+		},
+		"records read, commit failed": func(h *openHarness) {
+			h.record("rec-1", "G", toolapprovals.StatusPending, time.Time{})
+			h.r.toolApprovals = uncommittedRecords{h.records}
 		},
 		"parked turn's path": func(h *openHarness) {
 			h.record("rec-1", "G", toolapprovals.StatusPending, time.Time{})
