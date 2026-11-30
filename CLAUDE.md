@@ -53,20 +53,16 @@ Avoid generic AI-generated aesthetics:
 
 Interpret creatively and make unexpected choices that feel genuinely designed for the context. Vary between light and dark themes, different fonts, different aesthetics. You still tend to converge on common choices (Space Grotesk, for example) across generations. Avoid this: it is critical that you think outside the box!
 
-
-
-Persistence: Postgres `aura.*` schema (control plane, documenti, catalogo) + ArcadeDB (memoria a lungo termine, un database per identità). **Il numero e il floor di una nuova migration NON si deducono mai né si copiano da questo file: `ls internal/db/migrations/ | tail -1` è l'unica fonte del prossimo slot libero.** L'interfaccia LLM alla memoria è `cmd/arcadedb-mcp`, l'MCP che Aura si scrive da sé.
-
 ## Slice Q&A discipline (3 gate sequenziali, mandatory)
 
 Ogni slice attraversa 3 gate (formalizzati nel PRD §Slice Q&A discipline). Mapping alle skill
-superpowers (dal 2026-10-09; prima il workflow era GSD, vedi sotto):
+superpowers (dal 2026-10-09; prima il workflow era GSD):
 
 | Gate | Cosa | Skill superpowers |
 |---|---|---|
 | **Gate 1 — Definition of Ready** (PRE) | Pre-req completati, OQ chiuse, acceptance machine-checkable, smoke runnable, file targets ≤600 LOC, test plan, Risk tier, migration, env catalog, commit template | `brainstorming` → spec in `docs/superpowers/specs/` → `writing-plans` → piano in `docs/superpowers/plans/` |
-| **Gate 2 — Implementation Q&A** (DURANTE) | `go vet + build + test + race` verdi, refactor-on-touch, no asilo nido, no TODO orphan, no hard-coded env, 3-strike rule | `executing-plans` o `subagent-driven-development`, task per task con `test-driven-development`; `systematic-debugging` quando qualcosa è rosso |
-| **Gate 3 — Definition of Done** (POST pre-merge) | Acceptance ticked, smoke green, integration + regression passing, coverage ≥75% unit / ≥60% integration, mutation testing ≥70% killed, no goroutine leak, no data race, PRD updated | `verification-before-completion`, `requesting-code-review`, poi il run live sul lab VM con il suo file in `docs/superpowers/verification/` |
+| **Gate 2 — Implementation Q&A** (DURANTE) | Dopo ogni edit Go: `go vet ./...`, `go build ./...`, `go test` e `go test -race` dei package toccati, verdi prima di andare avanti; refactor-on-touch, no asilo nido, no TODO orphan, no hard-coded env, 3-strike rule | `executing-plans` o `subagent-driven-development`, task per task con `test-driven-development`; `systematic-debugging` quando qualcosa è rosso |
+| **Gate 3 — Definition of Done** (POST pre-merge) | Acceptance ticked, smoke green, integration + regression passing, coverage ≥85% sulla matrice completa (vedi §COVERAGE FLOOR 85%), mutation testing ≥70% killed (in CI), no goroutine leak, no data race, PRD updated | `verification-before-completion`, `requesting-code-review`, poi il run live sul lab VM con il suo file in `docs/superpowers/verification/` |
 
 **Niente shortcut.** Niente "lo aggiusto dopo". Niente "il PRD si capisce dal codice".
 
@@ -81,52 +77,29 @@ verifica, l'esecuzione task per task con un commit atomico per task, e un file d
 `Decisions taken while writing this plan`, `File structure`, i task) è il modello: si copia
 quello, non si inventa un altro.
 
-**GSD è ritirato dal 2026-10-09** per decisione dell'utente. Le note che seguono sulla
-`.planning/` restano vere come storia: la directory esiste ancora ed è tracciata, ma i comandi
-`/gsd-*` non sono più il workflow e nessun nuovo piano vi atterra. Il ritiro delle copie
-project-local di GSD (2026-08-25 e 2026-08-27) è nella storia git di questo file.
+**GSD è ritirato dal 2026-10-09** per decisione dell'utente; la sua storia è in git.
+`.planning/` resta tracciata come archivio (`git ls-files .planning` è l'inventario) ma nessun
+nuovo piano vi atterra, e il suo contenuto è un'asserzione datata, non stato corrente:
+confronta `last_updated` con `git log` (su un clone shallow, `git rev-parse
+--is-shallow-repository` prima di concludere che un percorso non è mai stato tracciato). Un
+test non scrive evidenze dentro `.planning/`: le allega al risultato (`testInfo.attach`).
 
-> **`.planning/` ESISTE ed è tracciata in git.** Cancellata alla chiusura della milestone
-> v2.0.0, è stata **rigenerata il 2026-08-05** (`b1a95faf8`, apertura di v2.1.0
-> HERMES-CLAUDE_PARITY) dai comandi GSD `/gsd-ingest-docs`, `/gsd-map-codebase`,
-> `/gsd-graphify`. L'inventario è `git ls-files .planning`, non un elenco in questo file.
-> Gli unici percorsi non versionati sono `.planning/tmp/` e `.planning/graphs/*` (vedi
-> `.gitignore`).
->
-> **Le directory di fase vecchie non ci sono più.** `5bff1faa4` (2026-09-07) ha cancellato
-> tutte le fasi della milestone precedente, `32-quality-cleanup-dead-code-shared-helpers`
-> compresa: 193 file, raggiungibili solo dalla storia git (`git show 5bff1faa4^:<path>`).
-> `.planning/milestones/` e `MILESTONES.md` erano già stati rimossi in `9f9f2d974`
-> (2026-08-02). Misurato il 2026-10-03, `phases/` contiene solo le fasi della milestone
-> v1.1.0 *Production Launch — Multi-Tenant* (`01-…`, `02-…`, `03-…`, numerazione ripartita
-> da 01), e `STATE.md` dichiara la fase 02 `complete` con `last_updated` 2026-09-12. Un test
-> che scrive dentro `.planning/phases/<fase cancellata>/` ricrea una directory non tracciata:
-> le evidenze di test vanno allegate al risultato (`testInfo.attach`), non scritte nel tree.
->
-> **Il contenuto invecchia.** Prima di trattare un file di `.planning/` come stato corrente,
-> confronta il suo `last_updated` con `git log`: la data nel file è un'asserzione, non una
-> misura. Misurato 2026-10-09: `STATE.md` dava la fase 02 chiusa al 2026-09-12 mentre la
-> v1.1.0 è uscita l'8 ottobre (`CHANGELOG.md`); la roadmap non aveva seguito il rilascio. E su un clone shallow (il default delle sessioni cloud) `git log` su un percorso
-> mente per omissione: `git rev-parse --is-shallow-repository` prima di concludere che un
-> percorso "non è mai stato tracciato".
-
-> **Slice → Phase (Rosetta).** Il PRD numera per **Slice** (0.5, 0.7, 1, 3, 11a-e, 13 — vocabolario storico, tuttora in `prd.md`); `.planning/ROADMAP.md`, `.planning/phases/` e gli scope dei commit numerano per **Phase** (0-43). Le due sequenze NON coincidono: una Slice può atterrare in una Phase con numero diverso. Per qualunque decisione di ordine/atterraggio (migrations su tutte) vale l'**ordine-fase**, mai l'ordine-slice.
-
-Misura del codebase (`/gsd-map-codebase` non si usa più; il numero si rimisura con
-`git ls-files '*.go'`): v1.1.0 *Production Launch — Multi-Tenant* shippata 2026-10-08,
-**~212k LOC non-test su 99 package**, escluse le ~14k sqlc-generated, ~313k LOC di test
-(misurato 2026-10-09; la cifra precedente di ~98k era ferma a un'altra era).
+> **Slice → Phase (Rosetta).** Il PRD numera per **Slice** (0.5, 0.7, 1, 3, 11a-e, 13 — vocabolario storico, tuttora in `prd.md`); `.planning/` e gli scope dei commit numerano per **Phase**. Le due sequenze NON coincidono. Per qualunque decisione di ordine/atterraggio (migrations su tutte) vale l'**ordine-fase**, mai l'ordine-slice.
 
 ## Skills installate
 
 L'inventario vive in `.claude/skills/` e `~/.claude/skills/`: `ls` è la fonte, non questo file.
 Il modello sceglie la skill dal `description` nel frontmatter — nessun elenco qui la rende più
 raggiungibile. Per cercarne di nuove: `/find-skills`, o
-`npx skills add <owner>/<repo> --skill <name> --agent claude-code -y`.
+`npx skills add <owner>/<repo> --skill <name> --agent claude-code -y --copy` (`--copy`
+materializza la skill in `.claude/skills/<name>/`; senza, è un symlink verso uno store
+`.agents/skills/` che non teniamo). `.claude/*` è in `.gitignore`: una skill da versionare
+si aggiunge con `git add -f`.
 
-> Misurato 2026-08-25 su 69 avvii e 446 sessioni: 43 delle 49 skill di progetto non erano mai
-> state invocate una volta. Sono disattivate via `skillOverrides` in `.claude/settings.local.json`;
-> riattivarne una è rimuovere la sua riga.
+> Pulizia del 2026-11-30: delle 60 skill di progetto ne sono rimaste 12. Misurato su 377
+> transcript dal 2026-10-31: solo 5 skill di progetto erano mai state invocate. Il vecchio
+> elenco `skillOverrides` non esisteva più. Una skill di progetto non prende il nome di un
+> comando built-in: `steward` era nascosta dal `/steward` di Claude Code ed è diventata `aura-pr`.
 
 ## Behavioral rules (apply to every change)
 
@@ -207,7 +180,7 @@ If the implementation is easy to explain, it may be a good idea.
 - **BASELINE OR DROP.** Un componente che impara (seed bank, recall, triage, briefing, stile) deve battere il suo baseline stupido su dati fuori campione, o si scarta. Nessuna eccezione. Regola misurata su Market_MCP (principio guida 3) e già praticata dal gate del turn recall: qui diventa obbligatoria per ogni pezzo appreso.
 - **SPIKE VERDICTS GATE SPECS.** Una spec usa liberamente un finding `VALIDATED`, un `PARTIAL` solo con i suoi vincoli dichiarati, e mai un `INVALIDATED` finché uno spike successivo non lo supera. Il vocabolario è quello di `Skill("spike-findings-Aura")`; prima del 2026-10-09 il gate non era scritto.
 - **VALIDATIONS ARE A DATED LEDGER.** Ogni run di accettazione sul lab VM lascia un file in `docs/superpowers/verification/`, nominato per data e scenario, che dice cosa ha misurato e cosa non dimostra. Una spec chiusa senza il suo file non è chiusa (pattern di sacchi_agent `docs/superpowers/validazioni/`).
-- **AUDIT** refer to \docs\audit for audit finding and improvement on codebase test and observability
+- **AUDIT** refer to `docs/audit/` for audit finding and improvement on codebase test and observability
 
 ## Tool design — deferred-tool pattern (mandatory)
 
@@ -219,15 +192,6 @@ Convention:
 - Big tools: `Deferred: true`
 - Small tools (e.g. `text_response`, `ask_user`): `Deferred: false`
 
-## Post-edit validation (Gate 2 Implementation Q&A)
-
-After every Go file edit:
-- `go vet ./...`
-- `go build ./...`
-- `go test ./internal/<package>/` if tests exist
-- `go test -race ./internal/<package>/` per package toccati
-Fix issues before moving on.
-
 ## Quality tooling & gates (industrial)
 
 **WSL is the full primary dev environment** — it runs everything: `gcc` 15 + GNU `make` (build-essential), `CGO_ENABLED=1` so native `go test -race` works, and the Go quality toolchain in `~/go/bin` (`make tools` or `go install`): `golangci-lint` (v2.14.0, CI-pinned), `staticcheck`, `govulncheck`, `dupl`, `gotestsum`, `deadcode`, `goimports`, `go-mutesting`. The login shell does **not** put `~/go/bin` or `~/.local/bin` on PATH — prepend both (`export PATH="$HOME/.local/bin:$HOME/go/bin:$PATH"`) or invoke by full path. The whole `make quality-full` gate (incl. db integration coverage) passes natively in WSL.
@@ -236,27 +200,26 @@ Fix issues before moving on.
 
 | Task | Where | Notes |
 |------|-------|-----|
-| everything (`make quality-full`, race, integration, coverage, mutation, lint, vuln) | **WSL** (primary) or **CI Linux** | WSL reaches the Windows Docker stack via `127.0.0.1`; prepend `~/.local/bin:~/go/bin` to PATH and export the composed DSNs (see integration env below) |
+| everything else (`make quality-full`, race, integration, coverage, lint, vuln) | **WSL** (primary) or **CI Linux** | WSL reaches the Windows Docker stack via `127.0.0.1`; prepend `~/.local/bin:~/go/bin` to PATH and export the composed DSNs (see integration env below) |
 | `go test -race` on **Windows** (w64devkit) | alt only | prefix with `BASH_ENV=~/.aura-toolchain.sh` (binutils-shadow fix); WSL native race is simpler |
-| mutation (`go-mutesting`) | **WSL** | only fork supporting go1.26; for container-gated code add `GOFLAGS=-tags=db_integration` + the DSN env; `PASS`=killed, `FAIL`=survived, score=killed/total |
+| mutation (`go-mutesting`, Stryker, `make critical-mutation`) | **CI only** | never run locally, never ask an agent to; no source rewrite to prove a test can fail — a hand check that a new test fails is allowed. `PASS`=killed, `FAIL`=survived, score=killed/total |
 | integration env | any, **stack up** | derive `AURA_DB_URL`/`AURA_DB_MIGRATE_URL` from `POSTGRES_PASSWORD`; `.env` carries the ArcadeDB/embed vars |
 
 > WSL apt installs (build-essential, pipx) were done as root via `wsl -u root` (passwordless from the Windows host — interactive `sudo` is not available).
 
 **Gates (enforced in CI, runnable locally):**
-- `make quality` — pre-push, no containers: vet + file-size + lint(+dupl) + deadcode + test-race + vuln, then `go build $(GO_PACKAGES)` as the recipe body. (There is no standalone `build:` target — `build` is a recipe line here and a separate lefthook pre-push command; `Makefile:88-90` is the source of truth.)
+- `make quality` — no containers: the prerequisites of the `quality:` target in the `Makefile` (deadcode, vet, file-size, the capability/model contract checks, lint(+dupl), test-race, vuln), then `go build $(GO_PACKAGES)` as the recipe body. There is no standalone `build:` target — `build` is a recipe line there and a separate lefthook pre-push command. The `Makefile` is the source of truth, not this list.
 - `make quality-full` — `quality` + coverage gate (needs the stack up via `make db-migrate memory-up`).
-- `make coverage` → `scripts/coverage_gate.sh` — **owned-surface aggregate floor ≥85% plus package-local policy** (`internal/*` minus generated `sqlc`, `internal/agent/agenttest`, `internal/dbtest`, and the pre-rewrite `internal/llm/client.go`; `cmd/aura` tests contribute execution but its glue stays outside the denominator). Go native covdata supplies truthful cross-package attribution. `scripts/coverage_package_policy.json` is an explicit fail-closed inventory: target packages must remain ≥85%; below-target packages cannot regress below their pinned exact ratio or change denominator silently; `usersandbox` is checked by the independent Docker authority. **Current disposable full-matrix measurement: 27,671/31,839 = 86.9091% (2026-08-26)**; 58/71 packages are at target, 12 have named non-regression debt, and one is delegated. `internal/mcpregistry` is 71/75 = 94.6667%. The JSON release artifact carries all package results and release readiness recomputes their contract rather than trusting a self-attested boolean.
+- `make coverage` → `scripts/coverage_gate.sh` — **owned-surface aggregate floor ≥85% plus package-local policy** (`internal/*` minus generated `sqlc`, `internal/agent/agenttest`, `internal/dbtest`, and the pre-rewrite `internal/llm/client.go`; `cmd/aura` tests contribute execution but its glue stays outside the denominator). Go native covdata supplies truthful cross-package attribution. `scripts/coverage_package_policy.json` is an explicit fail-closed inventory: target packages must remain ≥85%; below-target packages cannot regress below their pinned exact ratio or change denominator silently; `usersandbox` is checked by the independent Docker authority. The current measurement lives in `docs/aura-quality-snapshot.md` and in the gate's JSON artifact, never in this file. The JSON release artifact carries all package results and release readiness recomputes their contract rather than trusting a self-attested boolean.
 - `make vuln` → `govulncheck ./...` — supply-chain CVE scan (CI `vulncheck` job).
 - `dupl` is enabled in `.golangci.yml` (threshold 100, `_test.go` excluded — table tests are intentionally repetitive).
-- Mutation spot-check ≥70% on each phase's critical file(s); documented in the phase `VALIDATION.md` Manual-Only table (recent: 37F-03 SC3 core 87.5% killed; the v0.0.0 examples db.go 82.8% + budget.go/budget_dedup.go 89.4% lived under `.planning/milestones/v0.0.0-phases/`, removed in `9f9f2d974` and readable only from git history).
+- Mutation ≥70% killed per critical boundary (`make critical-mutation`, no averaging), measured by CI; the CI run is the evidence and the verification file in `docs/superpowers/verification/` cites it.
 
 **No-skip-as-green** still governs: the coverage gate runs the tagged tiers, which `t.Fatal` under `$CI` when their env is unset — a skipped tier fails the gate, never passes it. Phase validation (deep) executes every tier live, never compile-checks — bring the stack up and run the real integration + smoke + mutation, do not trust a compile-check.
 
 ## Commit discipline
 
-- **One slice = one commit** (o N per sub-slice con atomicity nota nel PRD).
-- Atomic. Commit message: imperative subject + body explaining *why*.
+- **Un commit atomico per task del piano** (vedi §Superpowers). Commit message: imperative subject + body explaining *why*.
 - Co-Authored-By trailer per project convention.
 - PRD-amendment commit prima del code commit se la slice ha rivelato un buco architettonico (vedi PRD §Q&A revision protocol).
 
