@@ -214,7 +214,7 @@ Convention:
 
 - **One atomic commit per plan task** (see §Superpowers). Commit message: imperative subject + body explaining *why*.
 - Co-Authored-By trailer per project convention.
-- **From WSL, commit with `git -c core.hooksPath=.git/hooks commit …`.** `.git/config` sets `core.hooksPath` to the Windows path `D:Aura.githooks`, which WSL cannot open, so a plain commit there runs no pre-commit hook and nothing warns (measured 2026-11-30). The push recipe already carries the same override.
+- **From WSL, commit with `git -c core.hooksPath=.git/hooks commit …`.** `.git/config` sets `core.hooksPath` to the Windows path `D:\Aura\.git\hooks`, which WSL cannot open, so a plain commit there runs no pre-commit hook and nothing warns (measured 2026-11-30). The push recipe already carries the same override.
 - The PRD commit precedes the code commit when the work revealed an architectural gap (§PRD-first principle).
 
 ## Persistence
