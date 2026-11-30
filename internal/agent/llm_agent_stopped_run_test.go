@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -83,6 +84,37 @@ func TestAGatewayOnAStoppedRunAnswersTheCallAsNotRun(t *testing.T) {
 	assertStopped(t, a, run)
 }
 
+// hangingPolicies answers a policy lookup only once its ctx is done, as a store that hangs does.
+type hangingPolicies struct{}
+
+func (hangingPolicies) Get(ctx context.Context, _, _, _ string) (gateway.Policy, bool, error) {
+	<-ctx.Done()
+	return "", false, ctx.Err()
+}
+
+// The call's own node timeout ending a policy lookup is no Stop: the run goes on, so the model
+// reads a timeout, the call ends as an error, and the error path logs it (FW1 surfaces m1).
+func TestANodeTimeoutDuringTheGatewayIsNotAStop(t *testing.T) {
+	t.Setenv("AURA_LOOP_NODE_TIMEOUT_SEC", "1")
+	tool := &stoppingTool{name: "skill_manage"}
+	reg := tools.NewRegistry()
+	reg.Register(tool)
+	gw := gateway.New(config.ProfileSingleUserHardened, &fakeReserveStore{})
+	gw.SetPolicyStore(hangingPolicies{})
+	a := &LlmAgent{registry: reg, gateway: gw, ledgerConvID: "conv-node-timeout"}
+
+	run := a.runTool(personCtx(), testBudget(t), toolCall("c1", "skill_manage", gatedDeleteArgs), time.Now())
+
+	if tool.ran != 0 {
+		t.Fatalf("ran = %d, want nothing run", tool.ran)
+	}
+	end := a.toolResultEvent(InvocationContext{}, [8]byte{}, run).Actions.ToolInvocation
+	if end.Held || end.Status != "error" || end.Error != errNodeTimeoutBeforeDecision.Error() ||
+		end.ResultPreview != "error: "+errNodeTimeoutBeforeDecision.Error() {
+		t.Fatalf("result = %+v, want the node-timeout error, not a stop", end)
+	}
+}
+
 // A stopped run parks no card: a gated call on it is answered as not run, not held for a person
 // who already ended the turn.
 func TestAStoppedRunParksNothing(t *testing.T) {
@@ -124,5 +156,57 @@ func TestAStopDuringTheReviewParksNothing(t *testing.T) {
 				t.Fatalf("the gated call ran: %v", got)
 			}
 		})
+	}
+}
+
+// A Stop in a batch that carries the terminal answers every call, the terminal included, as not
+// run, once each: the person ended the turn, so the model is not told to replan (FW2-A m4). The
+// terminal never runs and, as on any batch, shows no tool result of its own. The draft drops the
+// terminal from the park step, so the gateway reviews G and the Stop lands there (the FW2-A probe).
+func TestAStopInABatchWithTheTerminalAnswersEveryCallAsNotRun(t *testing.T) {
+	ctx, cancel := context.WithCancel(personCtx())
+	defer cancel()
+	f := newParkFixture(t, true, callsRound(
+		toolCall("S", "calendar__send_email", `{"to":["anna@example.com"],"subject":"Fattura","body":"In allegato."}`),
+		toolCall("G", "skill_manage", gatedDeleteArgs),
+		toolCall("T", "text_response", `{"text":"the terminal ran"}`),
+	))
+	f.gated.onDescribe = cancel
+
+	evs := f.run(t, ctx)
+
+	if pauses := pausesIn(evs); len(pauses) != 0 || hasParkedTurn(evs) {
+		t.Fatalf("parked on a stopped run: %+v", pauses)
+	}
+	if len(f.gated.described) != 1 {
+		t.Fatalf("described = %v, want the Stop to land in G's review", f.gated.described)
+	}
+	history := f.agent.HistoryForTest()
+	for _, id := range []string{"S", "G", "T"} {
+		var answers []string
+		for _, m := range history {
+			if m.Role == llm.RoleTool && m.ToolCallID == id {
+				answers = append(answers, m.Content)
+			}
+		}
+		if !slices.Equal(answers, []string{tools.ErrRunStopped.Error()}) {
+			t.Fatalf("%s's answers = %q, want one %q", id, answers, tools.ErrRunStopped)
+		}
+	}
+	for _, id := range []string{"S", "G"} {
+		if end := endOf(t, evs, id); !end.Held || end.Refused || end.ResultPreview != tools.ErrRunStopped.Error() {
+			t.Fatalf("%s's result = %+v, want a held %q", id, end, tools.ErrRunStopped)
+		}
+	}
+	for _, ev := range evs {
+		if ti := ev.Actions.ToolInvocation; ti != nil && ti.ToolCallID == "T" {
+			t.Fatalf("the terminal surfaced as a tool: %+v", ti)
+		}
+		if ev.LLMResponse != nil && strings.Contains(ev.LLMResponse.Content, "the terminal ran") {
+			t.Fatalf("the terminal ran: %+v", ev.LLMResponse)
+		}
+	}
+	if got := f.log.entries(); len(got) != 0 || f.send.calls != 0 {
+		t.Fatalf("a call ran: %v, send %d", got, f.send.calls)
 	}
 }
