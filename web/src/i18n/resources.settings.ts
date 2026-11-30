@@ -51,6 +51,8 @@ export const settingsEn = {
       grantedAt: 'Granted {{date}}',
       notEnforced:
         'Tool policies and standing approvals below are saved but not applied on this profile (dev or local_trusted).',
+      grantsNotApplied:
+        'Standing approvals below are saved but not applied on this profile (server_production): no action runs on one of them. The tool policies still apply.',
     },
     toolPolicies: {
       heading: 'Tool policies',
@@ -305,6 +307,8 @@ export const settingsIt = {
       grantedAt: 'Concessa il {{date}}',
       notEnforced:
         'Le policy degli strumenti e le approvazioni permanenti qui sotto sono salvate ma non applicate su questo profilo (dev o local_trusted).',
+      grantsNotApplied:
+        'Le approvazioni permanenti qui sotto sono salvate ma non applicate su questo profilo (server_production): nessuna azione viene eseguita in base a una di esse. Le regole sugli strumenti restano valide.',
     },
     toolPolicies: {
       heading: 'Regole sugli strumenti',

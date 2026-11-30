@@ -170,13 +170,14 @@ func TestActiveContextWindowReadsHotRuntimeSnapshot(t *testing.T) {
 }
 
 // TestHandleMeReportsWhetherPoliciesAreEnforced: under dev and local_trusted gateway.Decide
-// returns before it reads a tool policy or a standing grant, and the cockpit learns it from
-// here. The field is present in both cases because false is the value the notice needs,
-// and an omitempty would drop exactly that one.
+// returns before it reads a tool policy or a standing grant, and under server_production it
+// reads policies but no grant; the cockpit learns both from here. The fields are present in
+// both cases because false is the value the notices need, and an omitempty would drop exactly
+// that one.
 func TestHandleMeReportsWhetherPoliciesAreEnforced(t *testing.T) {
 	for _, enforced := range []bool{true, false} {
 		t.Run(strconv.FormatBool(enforced), func(t *testing.T) {
-			s := NewServer(nil, nil, ServerConfig{PoliciesEnforced: enforced})
+			s := NewServer(nil, nil, ServerConfig{PoliciesEnforced: enforced, GrantsApplied: !enforced})
 			s.SetIdentityAdmin(&fakeIdentityAdmin{caps: map[string][]string{testLocalID: {"agent.run"}}})
 			rec := httptest.NewRecorder()
 			s.handleMe(rec, withPrincipal(httptest.NewRequest(http.MethodGet, "/api/me", nil), testLocalID))
@@ -190,6 +191,9 @@ func TestHandleMeReportsWhetherPoliciesAreEnforced(t *testing.T) {
 			got, present := out["policies_enforced"]
 			if !present || got != enforced {
 				t.Fatalf("policies_enforced = %v (present %v), want %v", got, present, enforced)
+			}
+			if got, present := out["grants_applied"]; !present || got != !enforced {
+				t.Fatalf("grants_applied = %v (present %v), want %v", got, present, !enforced)
 			}
 		})
 	}

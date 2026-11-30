@@ -61,13 +61,20 @@ type GrantRequest struct {
 	Scope                                                ApprovalScope
 }
 
+// GrantsApply reports whether a profile records and reads session and always grants. Gateway
+// approvals exist only under single_user_hardened: dev and local_trusted gate nothing, and
+// server_production refuses every gated call before a grant is read (WR-01).
+func GrantsApply(profile config.RuntimeProfile) bool {
+	return profile == config.ProfileSingleUserHardened
+}
+
 // RecordGrant records the session or always grant an accept carries and returns the scope
 // that took effect. ScopeOnce, or any other value, records nothing: the accept itself covers
-// the one call. Gateway approvals exist only under single_user_hardened, so no other profile
-// records a grant, server_production included (WR-01). A grant is keyed on its conversation and
-// its subject, so a request without either records nothing and reports ScopeOnce.
+// the one call. Only a profile where GrantsApply records one. A grant is keyed on its
+// conversation and its subject, so a request without either records nothing and reports
+// ScopeOnce.
 func (g *Gateway) RecordGrant(ctx context.Context, r GrantRequest) ApprovalScope {
-	if g == nil || g.profile != config.ProfileSingleUserHardened || r.ConversationID == "" || r.Tool == "" {
+	if g == nil || !GrantsApply(g.profile) || r.ConversationID == "" || r.Tool == "" {
 		return ScopeOnce
 	}
 	subject := grantSubject{Tool: r.Tool, Action: r.Action}

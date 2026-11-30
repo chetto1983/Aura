@@ -21,6 +21,7 @@ import (
 	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/cron"
 	"github.com/chetto1983/aura/internal/documents"
+	"github.com/chetto1983/aura/internal/gateway"
 	"github.com/chetto1983/aura/internal/identity"
 	"github.com/chetto1983/aura/internal/objectstore"
 	"github.com/chetto1983/aura/internal/readiness"
@@ -325,6 +326,7 @@ func aguiServerConfig(cfg *config.Config, scheduler *cron.Scheduler, readinessSt
 		RunMaxLive:         cfg.AGUIRun.MaxLive,
 		ReadinessState:     readinessState,
 		PoliciesEnforced:   cfg.Profile.Strict(),
+		GrantsApplied:      gateway.GrantsApply(cfg.Profile),
 		HealthDetails: func() map[string]any {
 			// WEB-04/D-07: the read-only health panel reads bind + build from this
 			// EXISTING /healthz body — no new backend endpoint. Both are non-secret
