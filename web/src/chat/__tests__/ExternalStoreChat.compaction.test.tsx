@@ -86,6 +86,8 @@ interface StubOptions {
   readonly compactGates?: ReadonlyMap<string, Promise<void>>;
   /** What a successful POST answers, by conversation (COMPACTED when it is not named). */
   readonly compactAnswer?: Readonly<Record<string, unknown>>;
+  /** A read of a branch a POST compacted waits for this gate. */
+  readonly rereadGate?: Promise<void>;
 }
 
 /** The chat lane's reads, the compaction routes by conversation and leaf, and one run. As the
@@ -97,6 +99,7 @@ function stubFetch({
   gates = new Map(),
   compactGates = new Map(),
   compactAnswer = {},
+  rereadGate = Promise.resolve(),
 }: StubOptions = {}) {
   const compacted = new Set<string>();
   const fetchMock = vi.fn((url: unknown, init?: RequestInit) => {
@@ -106,10 +109,9 @@ function stubFetch({
     const thread = pathname.split('/')[3] ?? '';
     if (pathname.startsWith('/threads/')) return Promise.resolve(messagesSnapshotResponse(history));
     if (pathname.endsWith('/compaction')) {
+      if (compacted.has(`${thread}:${leaf}`)) return rereadGate.then(() => json(COMPACTED));
       const gate = gates.get(leaf) ?? Promise.resolve();
-      return gate.then(() =>
-        json(compacted.has(`${thread}:${leaf}`) ? COMPACTED : (marks[leaf] ?? NONE)),
-      );
+      return gate.then(() => json(marks[leaf] ?? NONE));
     }
     if (pathname.endsWith('/compact') && init?.method === 'POST') {
       const status = compactStatus[thread] ?? 200;
@@ -372,20 +374,44 @@ describe('ExternalStoreChat /compact', () => {
     expect(markerRevealed()).toBe(false);
   });
 
-  // The POST's read-back of the position failed, so it answered none and no marker drew. The
-  // marker a later read draws was not answered by the command, and is not scrolled to.
-  it('does not reveal later a marker the command could not draw', async () => {
+  // The POST could not place its summary (a concurrent compaction won, or the position read
+  // failed), so it answered none. The read that follows draws what the branch holds, and that
+  // marker was not answered by the command: it is not scrolled to, then or on a later return.
+  it('does not reveal a marker the command could not place', async () => {
     stubFetch({ compactAnswer: { 'conv-1': { ...COMPACTED, made_at_seq: 0 } } });
     const view = renderChat(<ExternalStoreChat threadId="conv-1" />);
     await screen.findByText('skill-creator');
     send('/compact');
     await view.settled();
-    expect(screen.queryByTestId('compaction-marker')).toBeNull();
-
-    view.switchTo('conv-2');
-    view.switchTo('conv-1');
 
     await screen.findByTestId('compaction-marker');
+    view.switchTo('conv-2');
+    view.switchTo('conv-1');
+    await screen.findByTestId('compaction-marker');
+
+    expect(markerRevealed()).toBe(false);
+  });
+
+  it('keeps the marker on screen until the read says what the branch holds', async () => {
+    const reread = held();
+    stubFetch({
+      marks: { '2': { source_turns: 9, made_at_seq: 2, summary: 'an earlier summary' } },
+      compactAnswer: { 'conv-1': { ...COMPACTED, made_at_seq: 0 } },
+      rereadGate: reread.gate,
+    });
+    const view = renderChat(<ExternalStoreChat threadId="conv-1" />);
+    expect((await screen.findByTestId('compaction-marker')).textContent).toContain(
+      '9 earlier turns',
+    );
+
+    send('/compact');
+    await view.settled();
+    expect(screen.getByTestId('compaction-marker').textContent).toContain('9 earlier turns');
+
+    reread.release();
+    await waitFor(() => {
+      expect(screen.getByTestId('compaction-marker').textContent).toContain('2 earlier turns');
+    });
     expect(markerRevealed()).toBe(false);
   });
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { ChevronDown, Scissors } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatTokens } from '../footerMetrics';
@@ -15,9 +15,6 @@ import type { CompactionState } from './api';
 // It is a marker, not a message: the summary is disclosed on demand rather than rendered
 // inline, because it is machine-facing text and putting a page of it in the middle of the
 // conversation would bury the turns it sits between.
-
-/** One part of the pill, behind a separator one `-ml-4` wide. */
-const PART = "flex before:w-4 before:shrink-0 before:text-center before:content-['·']";
 
 export interface CompactionMarkerProps {
   readonly state: CompactionState;
@@ -62,7 +59,7 @@ export function CompactionMarker({ state, reveal = false, onRevealed }: Compacti
           }}
           aria-expanded={open}
           disabled={state.summary.length === 0}
-          className="group flex rounded-[0.875rem] border text-left border-border bg-surface-2 px-3.5 py-1 text-[0.75rem] text-text-muted transition-colors hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-default disabled:hover:text-text-muted"
+          className="group flex rounded-[0.875rem] border border-border bg-surface-2 text-left px-3.5 py-1 text-[0.75rem] text-text-muted transition-colors hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-default disabled:hover:text-text-muted"
         >
           {/* The parts wrap between each other, never inside the label: measured on the lab VM
               2026-11-29 at 1568 px, "Contesto compattato" broke onto two lines once the token
@@ -72,7 +69,7 @@ export function CompactionMarker({ state, reveal = false, onRevealed }: Compacti
               stays at a one-line pill's half height, so a second line is not cut by the curve. */}
           <span className="flex overflow-hidden">
             <span className="-ml-4 flex flex-wrap gap-y-0.5">
-              <span className={PART}>
+              <Part>
                 <span className="flex items-center gap-2 whitespace-nowrap">
                   <Scissors data-icon aria-hidden="true" className="size-3.5 text-accent-text" />
                   <span className="font-medium text-text">{t('chat.compaction.marker')}</span>
@@ -84,21 +81,21 @@ export function CompactionMarker({ state, reveal = false, onRevealed }: Compacti
                     />
                   ) : null}
                 </span>
-              </span>
+              </Part>
               {state.source_turns > 0 ? (
-                <span className={`hidden @sm:flex ${PART}`}>
+                <Part className="hidden @sm:flex">
                   {t('chat.compaction.markerDetail', {
                     count: state.source_turns,
                   })}
-                </span>
+                </Part>
               ) : null}
               {showNextTurn ? (
-                <span className={`[font-variant-numeric:tabular-nums] ${PART}`}>
+                <Part className="flex [font-variant-numeric:tabular-nums]">
                   {t('chat.compaction.nextTurn', {
                     before: formatTokens(before),
                     after: formatTokens(after),
                   })}
-                </span>
+                </Part>
               ) : null}
             </span>
           </span>
@@ -114,5 +111,20 @@ export function CompactionMarker({ state, reveal = false, onRevealed }: Compacti
         </div>
       ) : null}
     </section>
+  );
+}
+
+/** One part of the pill, behind its own separator: a box as wide as the row's `-ml-4`. The
+ * separator is decoration, hidden from the button's accessible name, which a browser spaces
+ * between the parts because each is a flex box. The class names the part's display, so a part
+ * can hide. */
+function Part({ className = 'flex', children }: { className?: string; children: ReactNode }) {
+  return (
+    <span className={className}>
+      <span aria-hidden="true" className="w-4 shrink-0 text-center">
+        ·
+      </span>
+      {children}
+    </span>
   );
 }

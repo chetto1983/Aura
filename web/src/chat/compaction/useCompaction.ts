@@ -89,13 +89,21 @@ export function useCompaction(threadId: string, branch: BranchOnScreen): Compact
   const mutation = useMutation({
     mutationFn: (request: CompactionRequest) => compactConversation(request.threadId, request.leaf),
     onSuccess: (result, request) => {
+      const queryKey = [COMPACTION_KEY, request.threadId, request.leaf ?? null];
+      if (result.made_at_seq <= 0) {
+        // The server could not place this summary (a concurrent compaction won, or the
+        // position read failed). The marker on screen stays until the read says what the
+        // branch holds now, and nothing is revealed: a reveal left pending would scroll that
+        // read's marker into view on some later return, with no command behind it.
+        void queryClient.invalidateQueries({ queryKey, exact: true });
+        settle(request, undefined);
+        return;
+      }
       // The POST already carries the new state, so the marker moves on the response rather
       // than on a follow-up read: the summarizer call took seconds, and a second round-trip
       // to learn what we were just told would be visible.
-      queryClient.setQueryData([COMPACTION_KEY, request.threadId, request.leaf ?? null], result);
-      // Without a position no marker draws, and a reveal left pending would scroll a later
-      // read's marker into view on some return, with no command behind it.
-      settle(request, result.made_at_seq > 0 ? { phase: 'reveal', request } : undefined);
+      queryClient.setQueryData(queryKey, result);
+      settle(request, { phase: 'reveal', request });
     },
     onError: (error: unknown, request) => {
       const reason = error instanceof CompactionError ? error.reason : 'failed';
