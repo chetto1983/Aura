@@ -17,6 +17,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/chetto1983/aura/internal/approvaltext"
 	"github.com/chetto1983/aura/internal/conversations"
 	"github.com/chetto1983/aura/internal/toolapprovals"
 	"github.com/chetto1983/aura/internal/toolinvocations"
@@ -116,7 +117,7 @@ func (s *Server) handleMessages(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// ToolApprovalCalls reads a thread's accepted and running parked calls, keyed by their turn
+// ToolApprovalCalls reads a thread's pending, accepted and running parked calls, keyed by their turn
 // (D20); *toolapprovals.Store satisfies it.
 type ToolApprovalCalls interface {
 	OpenCalls(ctx context.Context, ownerID, conversationID string) ([]toolapprovals.CallKey, error)
@@ -141,9 +142,9 @@ func (s *Server) closedToolCalls(ctx context.Context, threadID string) map[toola
 	return states
 }
 
-// openToolCalls returns this thread's accepted and running parked calls, which wait for their
-// continuation. Fail-soft like the pending read: without it such a call keeps the recovery
-// placeholder.
+// openToolCalls returns this thread's pending, accepted and running parked calls, which wait for
+// their card or their continuation. Fail-soft like the pending read: without it such a call keeps
+// the recovery placeholder.
 func (s *Server) openToolCalls(ctx context.Context, threadID string) map[toolapprovals.CallKey]struct{} {
 	if s.toolApprovalCalls == nil {
 		return nil
@@ -176,7 +177,8 @@ func callSet(keys []toolapprovals.CallKey) map[toolapprovals.CallKey]struct{} {
 
 // pendingToolCalls returns the tool calls of this thread whose turn waits on a pending
 // pause. Fail-soft like the rest of the additive snapshot data: without it a pending call
-// keeps the recovery placeholder.
+// keeps the recovery placeholder. A parked call's card is left out: its record keys it by its
+// turn in openToolCalls, and its bare id would also mark the same id in an older round.
 func (s *Server) pendingToolCalls(ctx context.Context, threadID string) map[string]struct{} {
 	if s.approvals == nil {
 		return nil
@@ -188,7 +190,7 @@ func (s *Server) pendingToolCalls(ctx context.Context, threadID string) map[stri
 	}
 	out := make(map[string]struct{})
 	for _, p := range pendings {
-		if p.ConversationID == threadID && p.ToolCallID != "" {
+		if p.ConversationID == threadID && p.ToolCallID != "" && !approvaltext.IsToolApproval(p.ResumeContext) {
 			out[p.ToolCallID] = struct{}{}
 		}
 	}

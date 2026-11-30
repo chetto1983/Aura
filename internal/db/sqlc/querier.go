@@ -390,7 +390,7 @@ type Querier interface {
 	GrantResourceToIdentity(ctx context.Context, arg GrantResourceToIdentityParams) error
 	// Whether the operator already accepted the approval of a task in this conversation: an approval
 	// in flight that the hook has not yet turned into an active task (decision 36). Owner-scoped like
-	// ListDeclinedToolApprovalCallsForIdentity.
+	// ListClosedToolApprovalCallsForIdentity.
 	HasAcceptedTaskApprovalForIdentity(ctx context.Context, arg HasAcceptedTaskApprovalForIdentityParams) (bool, error)
 	HasCapability(ctx context.Context, arg HasCapabilityParams) (bool, error)
 	HasGatewayApprovalGrant(ctx context.Context, arg HasGatewayApprovalGrantParams) (bool, error)

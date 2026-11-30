@@ -142,7 +142,7 @@ const listOpenToolApprovalCalls = `-- name: ListOpenToolApprovalCalls :many
 SELECT assistant_seq, tool_call_id FROM aura.tool_approvals
 WHERE identity_id = $1
   AND conversation_id = $2
-  AND status IN ('accepted', 'running')
+  AND status IN ('pending', 'accepted', 'running')
 ORDER BY assistant_seq, call_index
 `
 
