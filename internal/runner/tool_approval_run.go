@@ -61,7 +61,8 @@ func (r *Runner) closeParkedTurn(ctx context.Context, convID string, records []t
 }
 
 // closeRacedRecords closes the records whose pending claim another writer won and that it left
-// accepted; any other state already answers its call.
+// accepted; any other settled state already answers its call. One still pending has no winner:
+// its card stays open, so the close fails rather than let the turn go on beside it.
 func (r *Runner) closeRacedRecords(ctx context.Context, convID string, raced []string, to toolapprovals.Status) error {
 	if len(raced) == 0 {
 		return nil
@@ -69,6 +70,11 @@ func (r *Runner) closeRacedRecords(ctx context.Context, convID string, raced []s
 	open, err := r.toolApprovals.Open(ctx, identityctx.IdentityID(ctx), convID)
 	if err != nil {
 		return fmt.Errorf("read the parked turn's records: %w", err)
+	}
+	for _, rec := range open {
+		if rec.Status == toolapprovals.StatusPending && slices.Contains(raced, rec.ID) {
+			return fmt.Errorf("close parked call %s as %s: its pause was claimed while its record is still pending", rec.ToolCallID, to)
+		}
 	}
 	accepted := slices.DeleteFunc(open, func(rec toolapprovals.Record) bool {
 		return rec.Status != toolapprovals.StatusAccepted || !slices.Contains(raced, rec.ID)

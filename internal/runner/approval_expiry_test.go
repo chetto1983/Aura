@@ -163,3 +163,19 @@ func TestAFailedReleaseAfterTheCommitStillExpiresTheRest(t *testing.T) {
 		t.Fatalf("ExpirePendingApprovals = %d, %v, committed %v; want both expired", expired, err, tokens)
 	}
 }
+
+// The sweep reports the pauses it expired. The stale accepted records it settles on the way are
+// logged on their own line, never added to that count: "expired unanswered approvals" would
+// otherwise count a call the operator accepted.
+func TestTheExpiryCountsOnlyThePausesItExpired(t *testing.T) {
+	h := newOpenHarness(t)
+	h.record("lapsed", "G", toolapprovals.StatusAccepted, time.Now().Add(-time.Hour))
+	h.r.approvalExpiry = &scriptedApprovalExpiryStore{}
+	expired, err := h.r.ExpirePendingApprovals(ownedCtx(), time.Now(), 10)
+	if err != nil || expired != 0 {
+		t.Fatalf("ExpirePendingApprovals = %d, %v; want 0 and no error", expired, err)
+	}
+	if got := h.records.status("lapsed"); got != toolapprovals.StatusNotRun {
+		t.Fatalf("lapsed record = %s, want the sweep to have settled it not_run", got)
+	}
+}
