@@ -38,9 +38,11 @@ import type { GarageDocumentScope } from './composer/garageMentions';
 // The contract is the backend translator output (internal/agui/translator.go):
 //   RUN_STARTED                            → open a running assistant message
 //   TEXT_MESSAGE_START/CONTENT/END         → a single { type: "text" } part
-//   REASONING_START/MESSAGE_*/END          → a { type: "reasoning" } part (pill) + span timestamps
+//   REASONING_START/MESSAGE_*/END          → a { type: "reasoning" } part (pill) + span
+//                                            timestamps
 //   TOOL_CALL_START(name)/ARGS/END/RESULT  → a { type: "tool-call" } part (raw result)
-//   CUSTOM aura.tool_outcome               → isError (+ refused) on that tool part; held alone for a call that never ran
+//   CUSTOM aura.tool_outcome               → isError (+ refused) on that tool part; held alone
+//                                            for a call that never ran
 //   STATE_DELTA { tool_call_id }           → a tool-result marker → tool part (Pitfall 2)
 //   STATE_DELTA { usage keys }             → footer usage (NOT a message part)
 //   RUN_FINISHED(success)                  → status: complete
@@ -421,7 +423,8 @@ export interface StreamRunOptions {
   readonly documentScope?: readonly GarageDocumentScope[];
   /** 37D pinned skill name (a SkillPicker selection); folded into the same aura envelope. */
   readonly skill?: string;
-  readonly effort?: string; // 37E reasoning-effort symbol; folded into aura for fixed levels, omitted for 'auto'.
+  /** 37E reasoning-effort symbol; folded into aura for fixed levels, omitted for 'auto'. */
+  readonly effort?: string;
   /** The last turn of the branch on screen, which the run continues (aura.parent_seq). */
   readonly parentSeq?: number;
   /** Called after each frame folds into the turn (drives setMessages). */
