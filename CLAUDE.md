@@ -138,6 +138,7 @@ Code's `/steward` and became `aura-pr`.
 - **NEVER MODIFY TESTS TO MAKE THEM PASS** unless the test itself is broken. Fix the code or rewrite the test with explicit justification in the commit message.
 - **SCOPE CONTROL.** Do exactly what was asked. No unrequested features, refactors, or improvements.
 - **FOLLOW EXISTING PATTERNS.** Never invent new approaches when codebase patterns exist.
+- **THE BOX IS THE CONTAINMENT.** A model shell command runs in the identity's box, which has no host bind mount and no docker socket. Its mounts are only the identity's `/workspace` volume, a tmpfs and the caches (`internal/sandbox/usersandbox/translate.go`). Do not build regex or parse gates on command text to stop damage the box already contains. On 2026-11-30 the rm rule was removed after three review rounds each found a new fail-open hole. Keep the box invariants instead: `Binds: nil`, no host-side shell path for model calls, no docker socket. Breaking one needs the operator's word.
 - **NO GOD CLASS.** Never create a file >600 LOC. Refactor on touch (split into `<name>_<concern>.go`). Legacy is forbidden too: remove old code and unused params. DARK CODE IS FORBIDDEN TOO.
 - **CODE BASE RULES.** The code base must be clean and readable. Remove unnecessarily complex parts: the code must work the same way in a simpler implementation. In case of doubt read:
 """
