@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"runtime"
+	"sync/atomic"
 	"testing"
 	"time"
 	"weak"
@@ -167,46 +168,55 @@ func TestAnEndedCallIsNotKeptByItsRunOrItsClock(t *testing.T) {
 	t.Fatal("an ended call's context is still reachable from its run or its clock")
 }
 
-// collectedOnOneP reports whether p's context is collected once the runtime has dropped stopped
-// timers. A stopped timer leaves its P's heap lazily, when that P next runs its timers, so the test
-// keeps to one P and sleeps between collections: the sleep makes that P run them.
-func collectedOnOneP(t *testing.T, p weak.Pointer[deadlineCtx]) bool {
-	t.Helper()
-	for range 20 {
-		runtime.GC()
-		if p.Value() == nil {
-			return true
-		}
-		time.Sleep(time.Millisecond)
-	}
-	return false
+// countingNow is a frozen fake time source that counts its reads.
+type countingNow struct {
+	fake  *fakeNow
+	reads atomic.Int64
 }
 
-// endedArmedCall builds a call under run on the run's clock, an hour from its deadline, optionally
-// holds and releases it once so its first timer is replaced, then ends it.
-func endedArmedCall(run context.Context, clock *Clock, reHold bool) weak.Pointer[deadlineCtx] {
-	ctx, cancel := WithDeadline(run, time.Now().Add(time.Hour), clock)
+func (c *countingNow) now() time.Time {
+	c.reads.Add(1)
+	return c.fake.now()
+}
+
+// readsAfterTheEnd builds a call on its own counting clock, deadline away, optionally holds and
+// releases it once, ends it, and returns how often the clock was read during settle after the end.
+// ok is false when the host stalled long enough for the call's timer to fire before its end, which
+// would put a read in flight across the snapshot.
+func readsAfterTheEnd(reHold bool, deadline, settle time.Duration) (reads int64, ok bool) {
+	start := time.Now()
+	source := &countingNow{fake: newFakeNow()}
+	ctx, cancel := WithDeadline(context.Background(), source.fake.now().Add(deadline), NewClock(source.now))
 	if reHold {
 		Hold(ctx)()
 	}
 	cancel()
-	return weak.Make(ctx.(*deadlineCtx))
+	ended := source.reads.Load()
+	if time.Since(start) >= deadline {
+		return 0, false
+	}
+	time.Sleep(settle)
+	return source.reads.Load() - ended, true
 }
 
-// An ended call is not kept by the timer that would have expired it, nor by the timer a release
-// replaced: a call timeout is minutes away, and a background call's ceiling longer.
-func TestAnEndedCallIsNotKeptByItsTimers(t *testing.T) {
-	defer runtime.GOMAXPROCS(runtime.GOMAXPROCS(1))
+// An ended call leaves no live timer behind, neither the one that would have expired it nor one a
+// release replaced: a live timer keeps the context reachable until it fires, minutes later for a
+// call timeout. Firing reads the call's own clock, which nothing else in the binary reads, so the
+// count is independent of every other timer in the process.
+func TestAnEndedCallLeavesNoTimerBehind(t *testing.T) {
 	for name, reHold := range map[string]bool{"armed once": false, "re-armed by a release": true} {
 		t.Run(name, func(t *testing.T) {
-			shared := NewClock(nil)
-			run, cancelRun := WithDeadline(context.Background(), time.Now().Add(2*time.Hour), shared)
-			defer cancelRun()
-			for i := range 20 {
-				if !collectedOnOneP(t, endedArmedCall(run, shared, reHold)) {
-					t.Fatalf("ended call %d is still reachable", i)
+			for range 5 {
+				reads, ok := readsAfterTheEnd(reHold, 50*time.Millisecond, 150*time.Millisecond)
+				if !ok {
+					continue
 				}
+				if reads != 0 {
+					t.Fatalf("the ended call's clock was read %d times after its end: a timer outlived it", reads)
+				}
+				return
 			}
+			t.Fatal("the host stalled past the call's deadline in every attempt")
 		})
 	}
 }
