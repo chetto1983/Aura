@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-// useColumnResize — the drag-to-resize behind every left column that is NOT a chat panel:
-// the governance boards' master list and the SectionRail sidebar.
+export type ResizeAxis = 'horizontal' | 'vertical';
+
+// useColumnResize — the drag-to-resize behind every CSS-grid track that is NOT a chat panel:
+// the governance boards' master list, the SectionRail sidebar, the graph's filters column
+// (horizontal) and the graph's selected-path pane under the canvas (vertical).
 //
 // The chat rail uses react-resizable-panels, which is the right tool when panels must
 // negotiate space between three siblings. These columns have a second regime: below `lg` the
@@ -10,30 +13,34 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 // column stays a CSS track and this hook only moves the number: no wrapper, no remount, and
 // the mobile layout is untouched because the track is inert there.
 //
-// The width is measured from the resized element's OWN left edge, never from the viewport's:
-// a column with anything to its left (a rail, a gutter) would otherwise jump by that offset
-// on the first pointer move. It is persisted per browser and clamped on read, so a stored
-// value from a wider monitor cannot leave the pane beside it a sliver on a laptop.
+// The size is measured from the origin element's OWN edge, never from the viewport's: a
+// horizontal track from its left edge, a vertical (bottom) track from its bottom edge, so
+// dragging up grows it. A track with anything before it (a rail, a gutter) would otherwise
+// jump by that offset on the first pointer move. It is persisted per browser and clamped on
+// read, so a stored value from a bigger monitor cannot leave the pane beside it a sliver.
 
 export interface ColumnResizeOptions<T extends HTMLElement> {
   /**
-   * The element whose LEFT EDGE the width is measured from. The caller owns it: a ref handed
-   * BACK through a hook result travels through render, which is what `react-hooks/refs` forbids.
+   * The element whose left (horizontal) or bottom (vertical) edge the size is measured from.
+   * The caller owns it: a ref handed BACK through a hook result travels through render, which
+   * is what `react-hooks/refs` forbids.
    */
   readonly originRef: React.RefObject<T | null>;
-  /** localStorage key — one per column, or two columns would share a width. */
+  /** localStorage key — one per track, or two tracks would share a size. */
   readonly storageKey: string;
-  readonly defaultWidth: number;
+  readonly defaultSize: number;
   readonly min: number;
   readonly max: number;
+  readonly axis?: ResizeAxis;
 }
 
 /** What the drag handle needs — element-type-free, so one handle serves every column. */
 export interface ColumnResizeControl {
-  /** Current width in px, for the CSS track. */
-  readonly width: number;
+  /** Current width (horizontal) or height (vertical) in px, for the CSS track. */
+  readonly size: number;
   readonly min: number;
   readonly max: number;
+  readonly axis: ResizeAxis;
   /** Pointer-down on the handle starts the drag. */
   readonly onPointerDown: (event: React.PointerEvent<HTMLElement>) => void;
   /** Arrow keys nudge, Home/End jump to the bounds — the handle is a real control. */
@@ -43,47 +50,48 @@ export interface ColumnResizeControl {
 export function useColumnResize<T extends HTMLElement>({
   originRef,
   storageKey,
-  defaultWidth,
+  defaultSize,
   min,
   max,
+  axis = 'horizontal',
 }: ColumnResizeOptions<T>): ColumnResizeControl {
   const clamp = useCallback(
     (px: number) => Math.min(max, Math.max(min, Math.round(px))),
     [max, min],
   );
 
-  const [width, setWidth] = useState<number>(() => {
+  const [size, setSize] = useState<number>(() => {
     try {
       const raw = localStorage.getItem(storageKey);
       if (raw === null) {
-        return defaultWidth;
+        return defaultSize;
       }
       const parsed = Number(raw);
-      return Number.isFinite(parsed) ? clamp(parsed) : defaultWidth;
+      return Number.isFinite(parsed) ? clamp(parsed) : defaultSize;
     } catch {
-      return defaultWidth;
+      return defaultSize;
     }
   });
 
   const dragging = useRef(false);
-  // The live width, so pointer-up can persist the last dragged value without reaching for it
+  // The live size, so pointer-up can persist the last dragged value without reaching for it
   // through a setState updater (which React would double-invoke in strict mode).
-  const widthRef = useRef(width);
+  const sizeRef = useRef(size);
 
   const persist = useCallback(
     (next: number) => {
       try {
         localStorage.setItem(storageKey, String(next));
       } catch {
-        // Storage is optional; the live width still applies for this session.
+        // Storage is optional; the live size still applies for this session.
       }
     },
     [storageKey],
   );
 
   const apply = useCallback((next: number) => {
-    widthRef.current = next;
-    setWidth(next);
+    sizeRef.current = next;
+    setSize(next);
   }, []);
 
   // The move/up listeners live on the document, not the handle: a fast drag outruns a 6px
@@ -94,8 +102,12 @@ export function useColumnResize<T extends HTMLElement>({
         return;
       }
       event.preventDefault();
-      const originLeft = originRef.current?.getBoundingClientRect().left ?? 0;
-      apply(clamp(event.clientX - originLeft));
+      const origin = originRef.current?.getBoundingClientRect();
+      const size =
+        axis === 'horizontal'
+          ? event.clientX - (origin?.left ?? 0)
+          : (origin?.bottom ?? 0) - event.clientY;
+      apply(clamp(size));
     }
     function onUp() {
       if (!dragging.current) {
@@ -104,7 +116,7 @@ export function useColumnResize<T extends HTMLElement>({
       dragging.current = false;
       document.body.style.cursor = '';
       document.body.style.userSelect = '';
-      persist(widthRef.current);
+      persist(sizeRef.current);
     }
     document.addEventListener('pointermove', onMove);
     document.addEventListener('pointerup', onUp);
@@ -114,24 +126,37 @@ export function useColumnResize<T extends HTMLElement>({
       document.removeEventListener('pointerup', onUp);
       document.removeEventListener('pointercancel', onUp);
     };
-  }, [apply, clamp, originRef, persist]);
+  }, [apply, axis, clamp, originRef, persist]);
 
-  const onPointerDown = useCallback((event: React.PointerEvent<HTMLElement>) => {
-    event.preventDefault();
-    dragging.current = true;
-    document.body.style.cursor = 'col-resize';
-    document.body.style.userSelect = 'none';
-  }, []);
+  const onPointerDown = useCallback(
+    (event: React.PointerEvent<HTMLElement>) => {
+      event.preventDefault();
+      dragging.current = true;
+      document.body.style.cursor = axis === 'horizontal' ? 'col-resize' : 'row-resize';
+      document.body.style.userSelect = 'none';
+    },
+    [axis],
+  );
 
   const onKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLElement>) => {
       const step = event.shiftKey ? 48 : 16;
-      const next = {
-        ArrowLeft: () => widthRef.current - step,
-        ArrowRight: () => widthRef.current + step,
+      const directionalKeys =
+        axis === 'horizontal'
+          ? {
+              ArrowLeft: () => sizeRef.current - step,
+              ArrowRight: () => sizeRef.current + step,
+            }
+          : {
+              ArrowDown: () => sizeRef.current - step,
+              ArrowUp: () => sizeRef.current + step,
+            };
+      const keyActions: Record<string, () => number> = {
+        ...directionalKeys,
         Home: () => min,
         End: () => max,
-      }[event.key];
+      };
+      const next = keyActions[event.key];
       if (next === undefined) {
         return;
       }
@@ -140,8 +165,8 @@ export function useColumnResize<T extends HTMLElement>({
       apply(value);
       persist(value);
     },
-    [apply, clamp, max, min, persist],
+    [apply, axis, clamp, max, min, persist],
   );
 
-  return { width, min, max, onPointerDown, onKeyDown };
+  return { size, min, max, axis, onPointerDown, onKeyDown };
 }

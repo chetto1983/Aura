@@ -63,13 +63,13 @@ async function openGraphSurface(page: Page) {
   await page.getByRole('button', { name: 'Graph', exact: true }).first().click();
 }
 
-async function dragHandleBy(page: Page, handle: Locator, deltaX: number) {
+async function dragHandleBy(page: Page, handle: Locator, deltaX: number, deltaY = 0) {
   const box = await handle.boundingBox();
   if (box === null) throw new Error('resize handle has no bounding box');
   const y = box.y + box.height / 2;
   await page.mouse.move(box.x + box.width / 2, y);
   await page.mouse.down();
-  await page.mouse.move(box.x + box.width / 2 + deltaX, y, { steps: 10 });
+  await page.mouse.move(box.x + box.width / 2 + deltaX, y + deltaY, { steps: 10 });
   await page.mouse.up();
 }
 
@@ -138,6 +138,26 @@ test.describe('Phase 27 — Graph Explorer (desktop + mobile)', () => {
     const before = (await filters.boundingBox())?.width ?? 0;
     await dragHandleBy(page, handle, 90);
     const after = (await filters.boundingBox())?.width ?? 0;
+    expect(after).toBeGreaterThan(before + 60);
+    expect(after).toBeLessThan(before + 120);
+  });
+
+  test('the selected-path pane is vertically resizable on the wide layout', async ({
+    page,
+  }, testInfo) => {
+    await openGraphSurface(page);
+    const evidence = page.locator('.graph-workspace__evidence');
+    const handle = page.getByRole('separator', { name: 'Resize selected path' });
+
+    if (testInfo.project.name !== 'chrome') {
+      await expect(handle).toBeHidden();
+      return;
+    }
+
+    await expect(evidence).toBeVisible({ timeout: 20000 });
+    const before = (await evidence.boundingBox())?.height ?? 0;
+    await dragHandleBy(page, handle, 0, -90);
+    const after = (await evidence.boundingBox())?.height ?? 0;
     expect(after).toBeGreaterThan(before + 60);
     expect(after).toBeLessThan(before + 120);
   });

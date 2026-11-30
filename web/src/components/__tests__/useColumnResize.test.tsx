@@ -8,7 +8,14 @@ import { useColumnResize } from '../useColumnResize';
 // matters is the ORIGIN: a column with a rail to its left is not at viewport x=0, so a width
 // taken straight from `event.clientX` jumps by the rail's width on the first pointer move.
 
-const OPTIONS = { storageKey: 'aura.test.width', defaultWidth: 240, min: 208, max: 448 };
+const OPTIONS = { storageKey: 'aura.test.width', defaultSize: 240, min: 208, max: 448 };
+const VERTICAL_OPTIONS = {
+  storageKey: 'aura.test.height',
+  defaultSize: 240,
+  min: 144,
+  max: 480,
+  axis: 'vertical' as const,
+};
 
 function Harness() {
   const originRef = useRef<HTMLDivElement | null>(null);
@@ -16,6 +23,16 @@ function Harness() {
   return (
     <div ref={originRef} data-testid="origin">
       <ColumnResizeHandle resize={resize} label="Resize" />
+    </div>
+  );
+}
+
+function VerticalHarness() {
+  const originRef = useRef<HTMLDivElement | null>(null);
+  const resize = useColumnResize({ originRef, ...VERTICAL_OPTIONS });
+  return (
+    <div ref={originRef} data-testid="origin">
+      <ColumnResizeHandle resize={resize} label="Resize selected path" />
     </div>
   );
 }
@@ -34,9 +51,9 @@ function stubOriginLeft(left: number) {
   });
 }
 
-function drag(handle: HTMLElement, clientX: number) {
+function drag(handle: HTMLElement, clientX: number, clientY = 0) {
   fireEvent.pointerDown(handle);
-  fireEvent(document, new MouseEvent('pointermove', { clientX, bubbles: true }));
+  fireEvent(document, new MouseEvent('pointermove', { clientX, clientY, bubbles: true }));
 }
 
 describe('useColumnResize', () => {
@@ -91,5 +108,28 @@ describe('useColumnResize', () => {
     fireEvent(document, new MouseEvent('pointermove', { clientX: 400, bubbles: true }));
 
     expect(handle.getAttribute('aria-valuenow')).toBe('240');
+  });
+
+  it('measures a vertical drag upward from the origin bottom edge', () => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      right: 0,
+      bottom: 700,
+      width: 0,
+      height: 0,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+    render(<VerticalHarness />);
+    const handle = screen.getByRole('separator', { name: 'Resize selected path' });
+
+    drag(handle, 0, 420);
+
+    expect(handle.getAttribute('aria-orientation')).toBe('horizontal');
+    expect(handle.getAttribute('aria-valuenow')).toBe('280');
+    fireEvent.keyDown(handle, { key: 'ArrowDown' });
+    expect(handle.getAttribute('aria-valuenow')).toBe('264');
   });
 });

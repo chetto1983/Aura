@@ -38,7 +38,7 @@ export function BoardLayout({
   const masterWidth = useColumnResize({
     originRef: gridRef,
     storageKey: 'aura.governance.masterWidth',
-    defaultWidth: 320,
+    defaultSize: 320,
     min: 240,
     max: 640,
   });
@@ -87,7 +87,7 @@ export function BoardLayout({
     <div
       ref={gridRef}
       className="relative flex h-full min-h-0 flex-col lg:grid lg:grid-cols-[var(--board-master-w)_auto_minmax(0,1fr)]"
-      style={{ '--board-master-w': `${String(masterWidth.width)}px` } as React.CSSProperties}
+      style={{ '--board-master-w': `${String(masterWidth.size)}px` } as React.CSSProperties}
     >
       {/* MASTER list — dominant on mobile, the left column on lg. */}
       <div className="min-h-0 flex-1 overflow-y-auto lg:col-start-1">{master}</div>

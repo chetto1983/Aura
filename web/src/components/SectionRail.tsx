@@ -56,7 +56,7 @@ export function SectionRail({ id, label, groups, activeId, onSelect }: SectionRa
   const resize = useColumnResize({
     originRef: navRef,
     storageKey: `aura.rail.${id}.width`,
-    defaultWidth: RAIL_DEFAULT_WIDTH,
+    defaultSize: RAIL_DEFAULT_WIDTH,
     min: RAIL_MIN_WIDTH,
     max: RAIL_MAX_WIDTH,
   });
@@ -75,7 +75,7 @@ export function SectionRail({ id, label, groups, activeId, onSelect }: SectionRa
         // The width track is inert below `lg`, where the rail is a full-width strip — that is
         // what lets one tree serve both regimes instead of swapping (and remounting) at the
         // breakpoint.
-        style={{ '--rail-w': `${String(resize.width)}px` } as React.CSSProperties}
+        style={{ '--rail-w': `${String(resize.size)}px` } as React.CSSProperties}
         className={cn(
           'flex shrink-0 gap-1 overflow-x-auto border-b border-border bg-surface px-3 py-2',
           'lg:w-[var(--rail-w)] lg:flex-col lg:gap-3 lg:overflow-x-visible lg:overflow-y-auto lg:border-r lg:border-b-0 lg:py-3',

@@ -53,6 +53,7 @@ export const graphEn = {
     path: {
       label: 'Selected path',
       empty: 'No path selected',
+      resize: 'Resize selected path',
     },
     a11y: {
       nodeList: 'Nodes ({{count}}) — use arrow keys, Enter to inspect',
@@ -128,6 +129,7 @@ export const graphIt = {
     path: {
       label: 'Percorso selezionato',
       empty: 'Nessun percorso selezionato',
+      resize: 'Ridimensiona percorso selezionato',
     },
     a11y: {
       nodeList: 'Nodi ({{count}}) — usa le frecce, Invio per ispezionare',

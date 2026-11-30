@@ -119,9 +119,17 @@ export default function GraphExplorer() {
   const filtersWidth = useColumnResize({
     originRef: workspaceRef,
     storageKey: 'aura.graph.filtersWidth',
-    defaultWidth: 288,
+    defaultSize: 288,
     min: 208,
     max: 448,
+  });
+  const evidenceHeight = useColumnResize({
+    originRef: workspaceRef,
+    storageKey: 'aura.graph.evidenceHeight',
+    defaultSize: 240,
+    min: 144,
+    max: 480,
+    axis: 'vertical',
   });
 
   const loadSchemaOverview = useCallback(async () => {
@@ -364,8 +372,13 @@ export default function GraphExplorer() {
       <div
         ref={workspaceRef}
         data-testid="graph-workspace"
-        style={{ '--graph-filters-w': `${String(filtersWidth.width)}px` } as React.CSSProperties}
-        className="graph-workspace relative flex h-full min-h-0 flex-col overflow-hidden lg:grid lg:grid-cols-[var(--graph-filters-w)_auto_minmax(0,1fr)_20rem] lg:grid-rows-[minmax(0,1fr)_auto]"
+        style={
+          {
+            '--graph-filters-w': `${String(filtersWidth.size)}px`,
+            '--graph-evidence-h': `${String(evidenceHeight.size)}px`,
+          } as React.CSSProperties
+        }
+        className="graph-workspace relative flex h-full min-h-0 flex-col overflow-hidden lg:grid lg:grid-cols-[var(--graph-filters-w)_auto_minmax(0,1fr)_20rem] lg:grid-rows-[minmax(0,1fr)_auto_var(--graph-evidence-h)]"
       >
         {/* MOBILE control bar — keeps the canvas dominant; refresh + filters live here, not in an
           always-on top strip. */}
@@ -398,7 +411,7 @@ export default function GraphExplorer() {
         <aside
           aria-label={t('graph.filter.labels')}
           data-open={filtersOpen ? 'true' : 'false'}
-          className={`graph-workspace__filters min-h-0 lg:col-start-1 lg:row-start-1 lg:row-span-2 lg:flex lg:flex-col lg:border-r lg:border-border lg:bg-surface ${
+          className={`graph-workspace__filters min-h-0 lg:col-start-1 lg:row-start-1 lg:row-span-3 lg:flex lg:flex-col lg:border-r lg:border-border lg:bg-surface ${
             filtersOpen
               ? 'fixed inset-x-0 bottom-0 z-40 flex max-h-[80svh] flex-col rounded-t-2xl border-t border-border bg-surface shadow-2xl lg:inset-auto lg:z-auto lg:max-h-none lg:rounded-none lg:border-t-0 lg:shadow-none'
               : 'hidden lg:flex'
@@ -430,7 +443,7 @@ export default function GraphExplorer() {
         <ColumnResizeHandle
           resize={filtersWidth}
           label={t('graph.filter.resize')}
-          className="graph-workspace__resizer lg:col-start-2 lg:row-start-1 lg:row-span-2"
+          className="graph-workspace__resizer lg:col-start-2 lg:row-start-1 lg:row-span-3"
         />
 
         {/* CANVAS — the dominant element. Mobile: flex-1 with a real min-height. Desktop: center cell. */}
@@ -446,7 +459,7 @@ export default function GraphExplorer() {
         <aside
           aria-label={t('graph.inspector.emptyHeading')}
           data-open={inspectorOpen ? 'true' : 'false'}
-          className={`graph-workspace__inspector min-h-0 lg:col-start-4 lg:row-start-1 lg:row-span-2 lg:static lg:overflow-y-auto lg:border-l lg:border-border lg:bg-surface ${
+          className={`graph-workspace__inspector min-h-0 lg:col-start-4 lg:row-start-1 lg:row-span-3 lg:static lg:overflow-y-auto lg:border-l lg:border-border lg:bg-surface ${
             inspectorOpen
               ? 'fixed inset-x-0 bottom-0 z-40 max-h-[78svh] overflow-y-auto border-t border-border bg-surface shadow-2xl lg:inset-auto lg:z-auto lg:max-h-none lg:border-t-0 lg:shadow-none'
               : 'hidden lg:block'
@@ -464,8 +477,14 @@ export default function GraphExplorer() {
         </aside>
 
         {/* EVIDENCE — path strip + a11y parallel DOM. Mobile: a capped scroll region below the
-          canvas (canvas stays dominant). Desktop: the strip under the canvas (col 2). */}
-        <div className="graph-workspace__evidence max-h-[40svh] shrink-0 overflow-y-auto border-t border-border lg:col-start-3 lg:row-start-2 lg:max-h-[18vh] lg:shrink lg:overflow-y-auto">
+          canvas (canvas stays dominant). Desktop: the pane under the canvas (col 3, row 3), its
+          height dragged on the row-2 splitter like the filters column's width. */}
+        <ColumnResizeHandle
+          resize={evidenceHeight}
+          label={t('graph.path.resize')}
+          className="graph-workspace__evidence-resizer lg:col-start-3 lg:row-start-2"
+        />
+        <div className="graph-workspace__evidence max-h-[40svh] shrink-0 overflow-y-auto border-t border-border lg:col-start-3 lg:row-start-3 lg:max-h-none lg:min-h-0 lg:shrink lg:overflow-y-auto">
           <PathStrip
             nodes={view.result?.nodes ?? []}
             edges={view.result?.edges ?? []}
