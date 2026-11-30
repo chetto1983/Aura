@@ -462,5 +462,34 @@ shell rows were also run through the default patterns.
   with `approval_not_parked`, and no card is shown. Before this design a nested call reached the relay. Under
   `single_user_hardened` an "always" grant of the run's identity still lets such a call run, as it does in a
   headless run (approvals without a person, rule 1); only an approval asked for now is out of reach.
-- Phase 3's fold of `task schedule`.
 - Telegram's long-result rendering after an executed accept.
+
+## Phase 3 ruling (2026-11-30)
+
+**Ruling: fold.** The approval of `task schedule` becomes a parked call of the task tool in the
+unified mechanism, as part of a larger change the operator decided on 2026-11-30: scheduled tasks
+run on a consent given when they are made, LibreChat's model. That design is its own spec,
+`docs/superpowers/specs/2026-11-30-scheduled-task-consent-design.md`, and its own plan,
+`docs/superpowers/plans/2026-11-30-scheduled-task-consent.md`. It is not executed from this plan.
+
+**The two criteria (Task 17):**
+- **Fewer mechanisms.** One remains: a `CallReviewer` on the task tool parks the call, and the
+  accept runs the stored arguments.
+  - **Deleted:**
+    - the park-time row (`task_approval.go`, 125 lines in all);
+    - `scheduledTaskDecision` (`scheduled_task_resume.go`, 108);
+    - `deriveScheduled*` (`approvaltext/presentation.go:107-190`);
+    - the reminder sweep, mint and push (`deliver_approval.go` 178, `runner_mint_approval.go` 94,
+      `serve_scheduled_approval.go` 152);
+    - the one-shot lapse (`deliver_lapsed.go` 154, its `agent_job` part);
+    - their two env knobs;
+    - `HostReviewer`, if messages no longer need it.
+  - **Counted on 2026-11-30, whole files:** about 800 lines. The builder confirms each deletion
+    with a grep over callers.
+- **Reminders and lapses.** They change, by the operator's decision: a creation card waits like
+  any approval pause (24 h), with no reminder sweep and no lapse of its own. That is the consent
+  spec's ruling, not a side effect of the fold.
+
+**What the fold cannot remove**, per Task 17's measurement: the accept that creates the task inside
+the resume transaction, and a durable record of what was approved. The consent columns on
+`scheduler_tasks` become that record (consent spec, D1).
