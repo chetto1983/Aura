@@ -108,11 +108,6 @@ func acceptCard(t *testing.T, g *Gateway, ctx context.Context, spec tools.Spec, 
 	})
 }
 
-func accept(t *testing.T, g *Gateway, ctx context.Context, args json.RawMessage, answer string) ApprovalScope {
-	t.Helper()
-	return acceptCard(t, g, ctx, gatedSpec(), args, answer)
-}
-
 // TestSessionScopeCoversTheRestOfTheConversation is the measured friction amendment #127
 // removes: with ScopeOnce the SECOND delete needs a card again, and with ScopeSession it does
 // not — including for a DIFFERENT object, which the accept of one call could never cover.
@@ -124,7 +119,7 @@ func TestSessionScopeCoversTheRestOfTheConversation(t *testing.T) {
 	t.Run("once leaves the next call parked", func(t *testing.T) {
 		t.Parallel()
 		g, _, ctx := approvedGateway()
-		if got := accept(t, g, ctx, first, answerFor(first, ScopeOnce)); got != ScopeOnce {
+		if got := acceptCard(t, g, ctx, gatedSpec(), first, answerFor(first, ScopeOnce)); got != ScopeOnce {
 			t.Fatalf("scope = %q, want once", got)
 		}
 		if !needsCard(t, g, ctx, gatedSpec(), second) {
@@ -135,7 +130,7 @@ func TestSessionScopeCoversTheRestOfTheConversation(t *testing.T) {
 	t.Run("session covers the next call", func(t *testing.T) {
 		t.Parallel()
 		g, store, ctx := approvedGateway()
-		if got := accept(t, g, ctx, first, answerFor(first, ScopeSession)); got != ScopeSession {
+		if got := acceptCard(t, g, ctx, gatedSpec(), first, answerFor(first, ScopeSession)); got != ScopeSession {
 			t.Fatalf("scope = %q, want session", got)
 		}
 		v, err := g.Decide(ctx, gatedSpec(), second, testKey())
@@ -156,7 +151,7 @@ func TestSessionScopeDiesWithItsConversation(t *testing.T) {
 	t.Parallel()
 	args := json.RawMessage(`{"action":"delete","name":"probe"}`)
 	g, _, ctx := approvedGateway()
-	accept(t, g, ctx, args, answerFor(args, ScopeSession))
+	acceptCard(t, g, ctx, gatedSpec(), args, answerFor(args, ScopeSession))
 
 	g.EvictSession(testKey().ConversationID)
 
@@ -174,7 +169,7 @@ func TestAlwaysScopePersistsAcrossARestart(t *testing.T) {
 	g, _, ctx := approvedGateway()
 	g.SetGrantStore(grants)
 
-	if got := accept(t, g, ctx, args, answerFor(args, ScopeAlways)); got != ScopeAlways {
+	if got := acceptCard(t, g, ctx, gatedSpec(), args, answerFor(args, ScopeAlways)); got != ScopeAlways {
 		t.Fatalf("scope = %q, want always", got)
 	}
 	if grants.granted != 1 {
@@ -247,7 +242,7 @@ func TestAlwaysDegradesRatherThanLying(t *testing.T) {
 			if tc.unnamed {
 				ctx = WithResponder(context.Background())
 			}
-			if scope := accept(t, g, ctx, args, always); scope != ScopeSession {
+			if scope := acceptCard(t, g, ctx, gatedSpec(), args, always); scope != ScopeSession {
 				t.Fatalf("scope = %q, want session — an unpersistable always must degrade, not lie", scope)
 			}
 			// And the degraded grant must actually WORK for this conversation, or the

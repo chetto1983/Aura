@@ -144,7 +144,7 @@ func TestPolicyAskOffersNoAlways(t *testing.T) {
 		}
 	}
 	always := scopeOptionValue(ScopeAlways, subjectFor(gatedSpec(), gatedArgs()))
-	if scope := accept(t, g, ctx, gatedArgs(), always); scope != ScopeOnce {
+	if scope := acceptCard(t, g, ctx, gatedSpec(), gatedArgs(), always); scope != ScopeOnce {
 		t.Fatalf("an always answer under ask = %q; want once", scope)
 	}
 	if grants.granted != 0 {
