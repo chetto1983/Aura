@@ -211,6 +211,7 @@ type Telegram struct {
 
 	mu      sync.Mutex
 	bot     *tele.Bot
+	retry   *pollRetry // the bot's getUpdates retry, halted first at Stop
 	wg      sync.WaitGroup
 	started bool
 
@@ -315,7 +316,8 @@ func (t *Telegram) Start(ctx context.Context) error {
 		return nil
 	}
 
-	bot, err := tele.NewBot(botSettings(t.deps.Token, t.deps.Offline, defaultPollLimits, slog.Default()))
+	settings, retry := botSettings(t.deps.Token, t.deps.Offline, defaultPollLimits, slog.Default())
+	bot, err := tele.NewBot(settings)
 	if err != nil {
 		return fmt.Errorf("telegram start: construct bot: %w", err)
 	}
@@ -327,7 +329,7 @@ func (t *Telegram) Start(ctx context.Context) error {
 	t.registerHandlers(ctx, bot)
 	t.registerBotCommands(bot)
 
-	t.bot = bot
+	t.bot, t.retry = bot, retry
 	t.started = true
 	t.wg.Go(func() {
 		// Start blocks consuming updates until Stop gracefully shuts the poller
@@ -368,13 +370,14 @@ func botMenuCommands() []tele.Command {
 // drains). Idempotent: a Stop on a never-started channel is a clean no-op.
 func (t *Telegram) Stop(_ context.Context) error {
 	t.mu.Lock()
-	bot := t.bot
+	bot, retry := t.bot, t.retry
 	started := t.started
 	t.mu.Unlock()
 
 	if !started || bot == nil {
 		return nil
 	}
+	retry.halt()
 	bot.Stop()
 
 	// The poller is stopped, so no new handler starts. t.wg tracks the in-flight
@@ -385,7 +388,7 @@ func (t *Telegram) Stop(_ context.Context) error {
 
 	t.mu.Lock()
 	t.started = false
-	t.bot = nil
+	t.bot, t.retry = nil, nil
 	t.mu.Unlock()
 	return nil
 }

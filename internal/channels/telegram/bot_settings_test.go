@@ -1,6 +1,7 @@
 package telegram
 
 import (
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -39,7 +40,7 @@ func TestThePollerRecoversFromAGetUpdatesThatIsNeverAnswered(t *testing.T) {
 	}))
 	defer api.Close()
 
-	settings := botSettings("123:test", false, testPollLimits, slog.Default())
+	settings, _ := botSettings("123:test", false, testPollLimits, slog.Default())
 	settings.URL = api.URL
 	settings.Offline = true // skips getMe only; the poller still runs
 	bot, err := tele.NewBot(settings)
@@ -77,12 +78,40 @@ func TestThePollerRecoversFromAGetUpdatesThatIsNeverAnswered(t *testing.T) {
 }
 
 // telebot's LongPoller asks again at once after a failed getUpdates and reports it only when
-// verbose: measured at about 1,700 requests a second against a 500, all silent.
+// verbose: measured at about 1,700 requests a second against a 500, all silent, and at about
+// 4,000 a second against a 200 whose body is not the Bot API's (rereview-fw2a m7).
 func TestAFailingPollSlowsDownAndIsLoggedWithoutTheToken(t *testing.T) {
+	for name, tc := range map[string]struct {
+		answer  func(w http.ResponseWriter)
+		wantLog string
+	}{
+		"a 500": {
+			answer: func(w http.ResponseWriter) {
+				http.Error(w, `{"ok":false,"error_code":500,"description":"down"}`, http.StatusInternalServerError)
+			},
+			wantLog: "status 500",
+		},
+		"a 200 that is not the Bot API's": {
+			answer:  func(w http.ResponseWriter) { _, _ = io.WriteString(w, "<html>portale di accesso</html>") },
+			wantLog: "not the Bot API's answer",
+		},
+		"a 200 with no updates list": {
+			answer:  func(w http.ResponseWriter) { _, _ = io.WriteString(w, `{"ok":true}`) },
+			wantLog: "not the Bot API's answer",
+		},
+	} {
+		t.Run(name, func(t *testing.T) { pollFailingEndpoint(t, tc.answer, tc.wantLog) })
+	}
+}
+
+// pollFailingEndpoint polls an endpoint that answers every getUpdates with answer for 500 ms, and
+// checks the retries were spaced and logged with wantLog and without the token.
+func pollFailingEndpoint(t *testing.T, answer func(w http.ResponseWriter), wantLog string) {
+	t.Helper()
 	var polls atomic.Int32
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		polls.Add(1)
-		http.Error(w, `{"ok":false,"error_code":500,"description":"down"}`, http.StatusInternalServerError)
+		answer(w)
 	}))
 	defer api.Close()
 
@@ -91,7 +120,7 @@ func TestAFailingPollSlowsDownAndIsLoggedWithoutTheToken(t *testing.T) {
 	log := slog.New(slog.NewTextHandler(lockedWriter{&mu, &logged}, nil))
 	limits := testPollLimits
 	limits.retryFirst, limits.retryMax = 50*time.Millisecond, 100*time.Millisecond
-	settings := botSettings("123:secret-token", false, limits, log)
+	settings, _ := botSettings("123:secret-token", false, limits, log)
 	settings.URL = api.URL
 	settings.Offline = true
 	bot, err := tele.NewBot(settings)
@@ -113,11 +142,43 @@ func TestAFailingPollSlowsDownAndIsLoggedWithoutTheToken(t *testing.T) {
 	mu.Lock()
 	out := logged.String()
 	mu.Unlock()
-	if !strings.Contains(out, "telegram: getUpdates failed") || !strings.Contains(out, "status 500") {
-		t.Fatalf("log = %q, want the failed poll and its status", out)
+	if !strings.Contains(out, "telegram: getUpdates failed") || !strings.Contains(out, wantLog) {
+		t.Fatalf("log = %q, want the failed poll and %q", out, wantLog)
 	}
 	if strings.Contains(out, "secret-token") {
 		t.Fatalf("log carries the bot token: %q", out)
+	}
+}
+
+// failingTrip fails every request at once.
+type failingTrip struct{}
+
+func (failingTrip) RoundTrip(*http.Request) (*http.Response, error) {
+	return nil, errors.New("connection refused")
+}
+
+// A Stop that lands while a getUpdates waits out its retry ends the wait: telebot does not cancel
+// a request it sent after Stop cleared its stop channel, so the wait alone could hold Stop for up
+// to retryMax (rereview-fw2a m7).
+func TestAHaltEndsTheRetryWait(t *testing.T) {
+	retry := newPollRetry(failingTrip{}, time.Hour, time.Hour, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	req := httptest.NewRequest(http.MethodPost, "https://api.telegram.org/bot123:x/getUpdates", nil)
+	returned := make(chan struct{})
+	go func() {
+		defer close(returned)
+		_, _ = retry.RoundTrip(req) //nolint:bodyclose // a failed trip has no body
+	}()
+	time.Sleep(50 * time.Millisecond)
+	retry.halt()
+	retry.halt()
+	select {
+	case <-returned:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the retry wait outlived the halt")
+	}
+	start := time.Now()
+	if _, err := retry.RoundTrip(req); err == nil || time.Since(start) > time.Second { //nolint:bodyclose // a failed trip has no body
+		t.Fatalf("after the halt a failing trip = %v in %s, want its error at once", err, time.Since(start))
 	}
 }
 

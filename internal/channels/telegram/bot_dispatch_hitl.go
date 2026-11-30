@@ -8,9 +8,12 @@ package telegram
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 
 	tele "gopkg.in/telebot.v4"
+
+	"github.com/chetto1983/aura/internal/runner"
 )
 
 // hitlHandlesText routes a free-text message to HITL when a pause is pending for
@@ -30,7 +33,7 @@ func (t *Telegram) hitlHandlesText(daemonCtx context.Context, c tele.Context, ch
 	if serr != nil {
 		// The Runner submit failed: tell the user to retry instead of silently
 		// swallowing the answer while the pause stays open.
-		t.notifyHitlSubmitError(c, chatID)
+		t.notifyHitlSubmitError(c, chatID, serr)
 		return true
 	}
 	if !resumed {
@@ -77,7 +80,7 @@ func (t *Telegram) cancelPendingPause(daemonCtx context.Context, c tele.Context,
 		return false
 	}
 	if _, serr := t.hitlFor(c, chatID).cancel(ctx, convID(chatID), pending[0].Token); serr != nil {
-		t.notifyHitlSubmitError(c, chatID)
+		t.notifyHitlSubmitError(c, chatID, serr)
 		return true
 	}
 	if prompt := t.takePausePrompt(chatID); prompt != nil {
@@ -102,7 +105,7 @@ func (t *Telegram) hitlHandlesReply(daemonCtx context.Context, c tele.Context, c
 	t.markHitlReplyHandled(chatID, msgID)
 	resumed, serr := t.hitlFor(c, chatID).handleTextReply(ctx, convID(chatID), text)
 	if serr != nil {
-		t.notifyHitlSubmitError(c, chatID)
+		t.notifyHitlSubmitError(c, chatID, serr)
 		return true
 	}
 	if !resumed {
@@ -116,10 +119,19 @@ func (t *Telegram) hitlHandlesReply(daemonCtx context.Context, c tele.Context, c
 // staring at an unanswered pause.
 const hitlSubmitErrorMsg = "⚠️ Non sono riuscito a registrare la tua risposta, riprova."
 
-// notifyHitlSubmitError tells the user their HITL answer did not register. Best-
-// effort: a failed notice is logged, never fatal to the dispatch.
-func (t *Telegram) notifyHitlSubmitError(c tele.Context, chatID int64) {
-	if _, err := t.sender(c).Send(tele.ChatID(chatID), hitlSubmitErrorMsg); err != nil {
+// hitlBusyMsg is the notice for an answer the runner refused because a turn still holds the
+// conversation (D2): the same words as the buttons' toast and the cockpit, since the card is
+// still there and a retry works.
+const hitlBusyMsg = busyCallbackToast + "."
+
+// notifyHitlSubmitError tells the user their HITL answer did not register, and why when the
+// conversation was busy. Best-effort: a failed notice is logged, never fatal to the dispatch.
+func (t *Telegram) notifyHitlSubmitError(c tele.Context, chatID int64, submitErr error) {
+	text := hitlSubmitErrorMsg
+	if errors.Is(submitErr, runner.ErrThreadBusy) {
+		text = hitlBusyMsg
+	}
+	if _, err := t.sender(c).Send(tele.ChatID(chatID), text); err != nil {
 		slog.Warn("telegram hitl: submit-error notice send failed", "chat", chatID, "err", err)
 	}
 }

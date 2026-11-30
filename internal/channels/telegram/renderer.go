@@ -15,6 +15,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -54,6 +55,7 @@ type renderer struct {
 	sleep func(time.Duration)
 
 	buf       strings.Builder // accumulated content for the open text message
+	prior     []string        // the run's earlier answers, each sent as its own message
 	msg       *tele.Message   // msg #2 once first sent; edited in place thereafter
 	lastSend  time.Time       // last successful send/edit (throttle + rate-limit gate)
 	plain     bool            // once a 400 forced the plain-text fallback, stay plain for this message
@@ -91,6 +93,8 @@ func (r *renderer) consume(ctx context.Context, ch <-chan events.Event) {
 			return
 		}
 		switch e := ev.(type) {
+		case *events.TextMessageStartEvent:
+			r.startAnswer(ctx)
 		case *events.TextMessageContentEvent:
 			r.buf.WriteString(e.Delta)
 			r.flush(ctx, false)
@@ -124,12 +128,32 @@ func (r *renderer) consume(ctx context.Context, ch <-chan events.Event) {
 	r.flush(ctx, true)
 }
 
-// finalText returns the full accumulated answer text for this turn (the buffer the
-// content deltas streamed into). handleTurn reads it after consume returns to feed
-// the optional TTS-out path (ShouldSpeak); it is the rendered answer, not a
-// re-derivation. Empty when the turn produced no text content.
+// startAnswer opens a new message for a text message that follows another one of the same run
+// (a round after a tool call, or the answer to a steered message): appending it to the last one
+// glued the two with no separator, and that message's final flush was already spent. A start
+// with nothing buffered, the first one or one after a discard, keeps the open message.
+func (r *renderer) startAnswer(ctx context.Context) {
+	if r.buf.Len() == 0 {
+		return
+	}
+	r.flush(ctx, true)
+	if text := stripProtocolToolBlocks(r.buf.String()); text != "" {
+		r.prior = append(r.prior, text)
+	}
+	r.buf.Reset()
+	r.msg, r.plain, r.tableSent, r.textDone = nil, false, false, false
+}
+
+// finalText returns the run's whole answer text: each text message it sent, in order, one
+// paragraph apart. handleTurn reads it after consume returns to feed the optional TTS-out path
+// (ShouldSpeak); it is the rendered answer, not a re-derivation. Empty when the turn produced
+// no text content.
 func (r *renderer) finalText() string {
-	return stripProtocolToolBlocks(r.buf.String())
+	answers := r.prior
+	if text := stripProtocolToolBlocks(r.buf.String()); text != "" {
+		answers = append(slices.Clip(answers), text)
+	}
+	return strings.Join(answers, "\n\n")
 }
 
 // flush sends/edits msg #2 with the accumulated content. final forces a send even
