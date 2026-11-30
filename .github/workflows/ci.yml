@@ -2046,6 +2046,11 @@ jobs:
     # and swaps the agui pair's 1826 s for its projected 440. That gives about 2680 s, so 121 minutes.
     # Both groups still fit if the selection saved nothing (4157 and 3862 s measured).
     #
+    # pausable_clock (2026-11-30) rides with pausable in elicitation-boundaries. Measured in WSL on
+    # native disk, not on a runner: clock.go 611 s (52 mutants), and context.go 330 s, against
+    # pausable's 73 s before, since its suite now waits on real timers and collections. That adds
+    # about 870 s to the group's 2680, about 3550 s, so 160 minutes at 2.7.
+    #
     # This is not the concurrency the Stryker job warns against: every scope still runs
     # alone — one go-mutesting, one `go test` per mutant at a time — on a runner of its own,
     # exactly as it did inside the single job, so a timeout-sensitive mutant sees the same
@@ -2061,8 +2066,8 @@ jobs:
             scopes: turn_reading task_approval task_message message_fire lapsed_approval parked_turn_run parked_turn_open
             timeout: 160
           - group: elicitation-boundaries
-            scopes: elicitation_route gateway pausable sandbox identity_isolation profile_validation ssrf decide_floor decide_tick decide_wire mail_repair pim_account_relay pim_secret_fingerprint example_bank urgency_centroid shadow_report anthropic_request anthropic_stream anthropic_cost gateway_review
-            timeout: 121
+            scopes: elicitation_route gateway pausable pausable_clock sandbox identity_isolation profile_validation ssrf decide_floor decide_tick decide_wire mail_repair pim_account_relay pim_secret_fingerprint example_bank urgency_centroid shadow_report anthropic_request anthropic_stream anthropic_cost gateway_review
+            timeout: 160
           - group: media
             scopes: media_clamp media_watcher signin_flow signin_options signin_proxy
             timeout: 85
