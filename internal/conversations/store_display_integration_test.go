@@ -70,7 +70,7 @@ func TestLatestBranch_ANonPositiveLeafIsTheBranchWrittenLast(t *testing.T) {
 		t.Fatalf("ForkBranch: %v", err)
 	}
 
-	hist, err := s.LoadBranchHistory(ownerCtx(), convID, 0)
+	hist, _, err := s.LoadBranchHistory(ownerCtx(), convID, 0)
 	if err != nil {
 		t.Fatalf("LoadBranchHistory: %v", err)
 	}

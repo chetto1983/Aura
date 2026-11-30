@@ -7,7 +7,6 @@ import (
 
 	"github.com/chetto1983/aura/internal/agui"
 	"github.com/chetto1983/aura/internal/conversations"
-	"github.com/chetto1983/aura/internal/llm"
 	"github.com/chetto1983/aura/internal/objectstore"
 	"github.com/chetto1983/aura/internal/share"
 	"github.com/google/uuid"
@@ -68,8 +67,13 @@ func (a shareConvAdapter) GetForIdentity(ctx context.Context, convID, identityID
 	return share.ConvMeta{Title: conv.Title, Model: conv.Model, CreatedAt: createdAt}, nil
 }
 
-func (a shareConvAdapter) LoadLatestBranch(ctx context.Context, convID string) ([]llm.Message, error) {
-	return a.store.LoadBranchHistory(ctx, convID, 0)
+func (a shareConvAdapter) LoadLatestBranch(ctx context.Context, convID string) (share.Branch, error) {
+	msgs, reasons, err := a.store.LoadBranchHistory(ctx, convID, 0)
+	codes := make(map[int]string, len(reasons))
+	for i, reason := range reasons {
+		codes[i] = string(reason)
+	}
+	return share.Branch{Messages: msgs, Interrupted: codes}, err
 }
 
 // shareServiceAdapter satisfies agui.ShareService over the real *share.Service + *share.Store +

@@ -74,7 +74,7 @@ func TestBranchFork_ProductionAppendChainsParentSeq(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ForkBranch(seq 4): %v", err)
 	}
-	path, err := s.LoadBranchHistory(ctx, convID, newSeq)
+	path, _, err := s.LoadBranchHistory(ctx, convID, newSeq)
 	if err != nil {
 		t.Fatalf("LoadBranchHistory(new): %v", err)
 	}
@@ -106,7 +106,7 @@ func TestBranchFork_EditUserTurnCreatesSibling(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LatestTurnSeq: %v", err)
 	}
-	origPath, err := s.LoadBranchHistory(ctx, convID, origLeaf)
+	origPath, _, err := s.LoadBranchHistory(ctx, convID, origLeaf)
 	if err != nil {
 		t.Fatalf("LoadBranchHistory(orig): %v", err)
 	}
@@ -128,7 +128,7 @@ func TestBranchFork_EditUserTurnCreatesSibling(t *testing.T) {
 
 	// The NEW branch path: system (seq 1) + the edited user turn — the old user/assistant
 	// turns are NOT on this path (they belong to the original branch).
-	newPath, err := s.LoadBranchHistory(ctx, convID, newSeq)
+	newPath, _, err := s.LoadBranchHistory(ctx, convID, newSeq)
 	if err != nil {
 		t.Fatalf("LoadBranchHistory(new): %v", err)
 	}
@@ -143,7 +143,7 @@ func TestBranchFork_EditUserTurnCreatesSibling(t *testing.T) {
 	}
 
 	// The OLD branch is still fully queryable (full-tree: the original path is unchanged).
-	stillOrig, err := s.LoadBranchHistory(ctx, convID, origLeaf)
+	stillOrig, _, err := s.LoadBranchHistory(ctx, convID, origLeaf)
 	if err != nil {
 		t.Fatalf("LoadBranchHistory(orig after fork): %v", err)
 	}

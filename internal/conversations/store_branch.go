@@ -8,7 +8,6 @@ import (
 
 	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/db/sqlc"
-	"github.com/chetto1983/aura/internal/llm"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -97,12 +96,12 @@ func branchPathRowAsSeqRow(r sqlc.ListTurnsByBranchPathRow) sqlc.ListTurnsBySeqR
 	return sqlc.ListTurnsBySeqRow(r)
 }
 
-// LoadBranchHistory reconstructs the history of one path: the turns from leafSeq up to its
-// root, repaired exactly like LoadHistory. A leafSeq <= 0 is the branch written last, the one
-// a run continues when nothing names another, which is what a share shows (spec 2026-10-27,
-// D12). For a non-branched conversation the result is byte-identical to LoadHistory. The
-// returned slice is raw; the L1/L2/L2.5 ladder (context.go) is applied by the caller.
-func (s *Store) LoadBranchHistory(ctx context.Context, conversationID string, leafSeq int) ([]llm.Message, error) {
+// loadBranchDisplayTurns reconstructs the history of one path: the turns from leafSeq up to its
+// root, repaired exactly like LoadHistory, each keeping the seq of the turn it was rebuilt from. A
+// leafSeq <= 0 is the branch written last, the one a run continues when nothing names another,
+// which is what a share shows (spec 2026-10-27, D12). For a non-branched conversation its messages
+// are byte-identical to LoadHistory. The L1/L2/L2.5 ladder (context.go) is the caller's.
+func (s *Store) loadBranchDisplayTurns(ctx context.Context, conversationID string, leafSeq int) ([]DisplayTurn, error) {
 	if leafSeq <= 0 {
 		latest, err := s.LatestTurnSeq(ctx, conversationID)
 		if err != nil {
@@ -114,7 +113,7 @@ func (s *Store) LoadBranchHistory(ctx context.Context, conversationID string, le
 	if err != nil {
 		return nil, err
 	}
-	return rebuildMessages(conversationID, turns)
+	return rebuildDisplayTurns(conversationID, turns)
 }
 
 // ForkBranch appends a sibling of the turn at divergeSeq: a fresh turn that chains off the

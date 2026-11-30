@@ -4,6 +4,7 @@ package conversations
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -119,5 +120,38 @@ func TestSearchFindsOnlyTheTurnsTheThreadShows(t *testing.T) {
 	}
 	if got := fmt.Sprint(seqs); got != "[2 3]" && got != "[3 2]" {
 		t.Fatalf("hits in the conversation = %s, want the user (2) and assistant (3) turns only", got)
+	}
+}
+
+// TestSearchSkipsTheTurnOfAnInterruptedRound: the thread shows an interrupted round from its
+// reason code (migration 0164), never from its English content, so search does not return that
+// content either; the question before it and an ordinary answer with the same words are found.
+func TestSearchSkipsTheTurnOfAnInterruptedRound(t *testing.T) {
+	s := newStore(t, migratedPool(t))
+	convID := newConversation(t, s)
+	marker := searchMarker()
+	notice := "[run interrupted before it produced an answer: " + marker + "; the question above is unanswered — send it again to retry]"
+	turns := []AppendTurnParams{
+		{Role: llm.RoleUser, Content: longMessageWith(marker)},
+		{Role: llm.RoleAssistant, Content: notice, Interrupted: InterruptedUnavailable},
+		{Role: llm.RoleUser, Content: longMessageWith(marker)},
+		{Role: llm.RoleAssistant, Content: notice},
+	}
+	for i, turn := range turns {
+		turn.ConversationID, turn.Seq = convID, i+1
+		if err := s.AppendTurn(ownerCtx(), turn); err != nil {
+			t.Fatalf("AppendTurn %d: %v", i+1, err)
+		}
+	}
+
+	var seqs []int
+	for _, hit := range searchHits(t, s, marker) {
+		if hit.ConversationID == convID {
+			seqs = append(seqs, hit.Seq)
+		}
+	}
+	slices.Sort(seqs)
+	if got := fmt.Sprint(seqs); got != "[1 3 4]" {
+		t.Fatalf("hits in the conversation = %s, want [1 3 4]: every turn but the interrupted round's", got)
 	}
 }

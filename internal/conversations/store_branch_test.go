@@ -48,11 +48,11 @@ func TestBranchPath_DeterministicWalk(t *testing.T) {
 		t.Fatalf("canonical leaf: want 3, got %d", leaf)
 	}
 
-	h1, err := s.LoadBranchHistory(ctx, convID, leaf)
+	h1, _, err := s.LoadBranchHistory(ctx, convID, leaf)
 	if err != nil {
 		t.Fatalf("LoadBranchHistory#1: %v", err)
 	}
-	h2, err := s.LoadBranchHistory(ctx, convID, leaf)
+	h2, _, err := s.LoadBranchHistory(ctx, convID, leaf)
 	if err != nil {
 		t.Fatalf("LoadBranchHistory#2: %v", err)
 	}
@@ -102,7 +102,7 @@ func TestBranchPath_NonBranchedByteIdenticalToLinear(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LatestTurnSeq: %v", err)
 	}
-	branch, err := s.LoadBranchHistory(ctx, convID, leaf)
+	branch, _, err := s.LoadBranchHistory(ctx, convID, leaf)
 	if err != nil {
 		t.Fatalf("LoadBranchHistory: %v", err)
 	}
@@ -141,11 +141,11 @@ func TestBranchPath_ProtectedHeadByteIdenticalAcrossBranches(t *testing.T) {
 		}
 	}
 
-	histA, err := s.LoadBranchHistory(ctx, convID, 3)
+	histA, _, err := s.LoadBranchHistory(ctx, convID, 3)
 	if err != nil {
 		t.Fatalf("LoadBranchHistory A: %v", err)
 	}
-	histB, err := s.LoadBranchHistory(ctx, convID, 4)
+	histB, _, err := s.LoadBranchHistory(ctx, convID, 4)
 	if err != nil {
 		t.Fatalf("LoadBranchHistory B: %v", err)
 	}
@@ -183,7 +183,7 @@ func TestBranchPath_EmptyLeafYieldsEmpty(t *testing.T) {
 	if leaf != 0 {
 		t.Fatalf("empty conversation canonical leaf: want 0, got %d", leaf)
 	}
-	hist, err := s.LoadBranchHistory(ctx, convID, leaf)
+	hist, _, err := s.LoadBranchHistory(ctx, convID, leaf)
 	if err != nil {
 		t.Fatalf("LoadBranchHistory on empty: %v", err)
 	}

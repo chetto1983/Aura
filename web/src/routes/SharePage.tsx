@@ -17,6 +17,8 @@ import {
 import { PreviewLoading, type RendererProps } from '../chat/artifacts/renderers/PreviewStatus';
 import { PreviewByKind } from '../chat/artifacts/renderers/previewDispatch';
 import type { Snapshot, SnapshotArtifact, SnapshotTurn } from '../chat/share/shareTypes';
+import { isInterruptedReason } from '../chat/interruptedRound';
+import { InterruptedRoundNotice } from '../chat/InterruptedRoundNotice';
 
 // SharePage (WEBSHARE-02/03, ADR 0039): the read-only snapshot renderer for BOTH
 // share tiers at once — ONE component, TWO routes, never a forked pair. `tier` is
@@ -228,7 +230,12 @@ function TurnCard({ turn, index }: { readonly turn: SnapshotTurn; readonly index
       <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-accent-text">
         {isUser ? t('share.public.turn.user') : t('share.public.turn.assistant')}
       </span>
-      <p className="whitespace-pre-wrap break-words text-sm text-text">{turn.text}</p>
+      {isInterruptedReason(turn.interrupted) ? (
+        // A share's reader cannot send the question again, so the notice names the reason alone.
+        <InterruptedRoundNotice reason={turn.interrupted} retry={false} />
+      ) : (
+        <p className="whitespace-pre-wrap break-words text-sm text-text">{turn.text}</p>
+      )}
       {turn.tool_names !== undefined && turn.tool_names.length > 0 ? (
         <ul aria-label={t('share.public.turn.toolsUsed')} className="flex flex-wrap gap-1.5 pt-1">
           {turn.tool_names.map((name, toolIndex) => (

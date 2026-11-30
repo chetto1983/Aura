@@ -1,6 +1,7 @@
 package agui
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/chetto1983/aura/internal/conversations"
@@ -38,5 +39,24 @@ func TestSnapshotCarriesTheInterruptedReasonCodeOfAMarkedTurnOnly(t *testing.T) 
 		if m := messageByID(t, messages, id); m.Interrupted != "" {
 			t.Fatalf("%s = %+v, want no code: only the column marks a turn, never its text", id, m)
 		}
+	}
+}
+
+// A failed read of the codes serves the thread anyway: the interrupted turn reads as the English
+// text it is stored as, the fallback every other display-only decoration has.
+func TestSnapshotServesAnInterruptedTurnAsItsTextWhenTheCodesCannotBeRead(t *testing.T) {
+	server := NewServer(nil, &fakeConvStore{
+		known: map[string]bool{openCallThread: true},
+		turns: map[string][]conversations.DisplayTurn{openCallThread: {
+			{Seq: 1, ParentSeq: 0, Message: llm.Message{Role: llm.RoleUser, Content: "summarise the report"}},
+			{Seq: 2, ParentSeq: 1, Message: llm.Message{Role: llm.RoleAssistant, Content: interruptedNotice}},
+		}},
+		interrupted:    map[string][]conversations.InterruptedTurn{openCallThread: {{Seq: 2, Reason: conversations.InterruptedStopped}}},
+		interruptedErr: errors.New("connection reset"),
+	}, ServerConfig{})
+	messages := servedSnapshotWire(t, server, openCallThread)
+
+	if m := messageByID(t, messages, "msg-2"); m.Interrupted != "" || m.Content != interruptedNotice {
+		t.Fatalf("the interrupted turn = %+v, want its text and no code", m)
 	}
 }

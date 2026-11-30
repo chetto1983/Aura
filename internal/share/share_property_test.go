@@ -160,7 +160,7 @@ func TestPropertyRedactionTotality(t *testing.T) {
 			rt.Fatalf("anti-vacuity guard failed: generated history embedded zero secrets")
 		}
 
-		snap, err := BuildSnapshot(ConvMeta{Title: "prop-totality", Model: "m"}, msgs, nil, time.Now())
+		snap, err := BuildSnapshot(ConvMeta{Title: "prop-totality", Model: "m"}, Branch{Messages: msgs}, nil, time.Now())
 		if err != nil {
 			rt.Fatalf("BuildSnapshot: %v", err)
 		}
@@ -191,7 +191,7 @@ func TestPropertyRedactionTotality(t *testing.T) {
 func TestPropertyRedactionIdempotent(t *testing.T) {
 	rapid.Check(t, func(rt *rapid.T) {
 		msgs, _ := genHostileHistory(rt)
-		first, err := BuildSnapshot(ConvMeta{Title: "prop-idem", Model: "m"}, msgs, nil, time.Now())
+		first, err := BuildSnapshot(ConvMeta{Title: "prop-idem", Model: "m"}, Branch{Messages: msgs}, nil, time.Now())
 		if err != nil {
 			rt.Fatalf("BuildSnapshot: %v", err)
 		}
@@ -200,7 +200,7 @@ func TestPropertyRedactionIdempotent(t *testing.T) {
 		for _, turn := range first.Turns {
 			reprojected = append(reprojected, llm.Message{Role: turn.Role, Content: turn.Text})
 		}
-		second, err := BuildSnapshot(ConvMeta{Title: "prop-idem", Model: "m"}, reprojected, nil, first.SnapshotAt)
+		second, err := BuildSnapshot(ConvMeta{Title: "prop-idem", Model: "m"}, Branch{Messages: reprojected}, nil, first.SnapshotAt)
 		if err != nil {
 			rt.Fatalf("BuildSnapshot (second pass): %v", err)
 		}
@@ -231,7 +231,7 @@ func TestPropertyJSONRoundTrip(t *testing.T) {
 		title := rapid.StringN(0, 40, -1).Draw(rt, "title")
 		now := time.Now().UTC().Truncate(time.Second)
 
-		snap, err := BuildSnapshot(ConvMeta{Title: title, Model: "m", CreatedAt: now}, msgs, artifacts, now)
+		snap, err := BuildSnapshot(ConvMeta{Title: title, Model: "m", CreatedAt: now}, Branch{Messages: msgs}, artifacts, now)
 		if err != nil {
 			rt.Fatalf("BuildSnapshot: %v", err)
 		}

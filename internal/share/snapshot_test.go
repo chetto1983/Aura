@@ -69,7 +69,7 @@ func hostileHistory() []llm.Message {
 // dropped everything would pass a pure negative test — the positive
 // assertions below are the mutant that must not live.
 func TestSnapshotRedactsHostPaths(t *testing.T) {
-	snap, err := BuildSnapshot(ConvMeta{Title: "Report thread", Model: "deepseek-v4"}, hostileHistory(), nil, time.Now())
+	snap, err := BuildSnapshot(ConvMeta{Title: "Report thread", Model: "deepseek-v4"}, Branch{Messages: hostileHistory()}, nil, time.Now())
 	if err != nil {
 		t.Fatalf("BuildSnapshot: %v", err)
 	}
@@ -110,7 +110,7 @@ func TestSnapshotStripsSendFilePath(t *testing.T) {
 		},
 		{Role: llm.RoleTool, Content: "queued results.xlsx for delivery", ToolCallID: "call_send"},
 	}
-	snap, err := BuildSnapshot(ConvMeta{Title: "t", Model: "m"}, msgs, nil, time.Now())
+	snap, err := BuildSnapshot(ConvMeta{Title: "t", Model: "m"}, Branch{Messages: msgs}, nil, time.Now())
 	if err != nil {
 		t.Fatalf("BuildSnapshot: %v", err)
 	}
@@ -148,7 +148,7 @@ func TestSnapshotDropsToolRoleTurns(t *testing.T) {
 		{Role: llm.RoleTool, Content: "total 0", ToolCallID: "call_1"},
 		{Role: llm.RoleAssistant, Content: "done"},
 	}
-	snap, err := BuildSnapshot(ConvMeta{Title: "t", Model: "m"}, msgs, nil, time.Now())
+	snap, err := BuildSnapshot(ConvMeta{Title: "t", Model: "m"}, Branch{Messages: msgs}, nil, time.Now())
 	if err != nil {
 		t.Fatalf("BuildSnapshot: %v", err)
 	}
@@ -179,7 +179,7 @@ func TestSnapshotSpilledTurnNoSidecarPath(t *testing.T) {
 		},
 		{Role: llm.RoleAssistant, Content: "Here is a summary of what I found."},
 	}
-	snap, err := BuildSnapshot(ConvMeta{Title: "t", Model: "m"}, msgs, nil, time.Now())
+	snap, err := BuildSnapshot(ConvMeta{Title: "t", Model: "m"}, Branch{Messages: msgs}, nil, time.Now())
 	if err != nil {
 		t.Fatalf("BuildSnapshot: %v", err)
 	}
@@ -220,7 +220,7 @@ func TestSnapshotOmitsIdentity(t *testing.T) {
 		},
 		{Role: llm.RoleAssistant, Content: "done"},
 	}
-	snap, err := BuildSnapshot(ConvMeta{Title: "t", Model: "m"}, msgs, nil, time.Now())
+	snap, err := BuildSnapshot(ConvMeta{Title: "t", Model: "m"}, Branch{Messages: msgs}, nil, time.Now())
 	if err != nil {
 		t.Fatalf("BuildSnapshot: %v", err)
 	}
@@ -249,7 +249,7 @@ func TestSnapshotOmitsReasoning(t *testing.T) {
 		}
 	}
 	snap, err := BuildSnapshot(ConvMeta{Title: "t", Model: "m"},
-		[]llm.Message{{Role: llm.RoleUser, Content: "q"}, {Role: llm.RoleAssistant, Content: "a"}}, nil, time.Now())
+		Branch{Messages: []llm.Message{{Role: llm.RoleUser, Content: "q"}, {Role: llm.RoleAssistant, Content: "a"}}}, nil, time.Now())
 	if err != nil {
 		t.Fatalf("BuildSnapshot: %v", err)
 	}
@@ -283,7 +283,7 @@ func TestSnapshotRoleAllowlist(t *testing.T) {
 		}
 		t.Run(fmt.Sprintf("%d_%s", i, name), func(t *testing.T) {
 			msgs := []llm.Message{{Role: c.role, Content: "x"}}
-			snap, err := BuildSnapshot(ConvMeta{Title: "t", Model: "m"}, msgs, nil, time.Now())
+			snap, err := BuildSnapshot(ConvMeta{Title: "t", Model: "m"}, Branch{Messages: msgs}, nil, time.Now())
 			if err != nil {
 				t.Fatalf("BuildSnapshot: %v", err)
 			}
@@ -301,7 +301,7 @@ func TestSnapshotRoleAllowlist(t *testing.T) {
 // second pass over the re-expressed turns must leave Role and Text
 // unchanged and must not resurrect anything forbidden.
 func TestSnapshotRedactionIdempotent(t *testing.T) {
-	first, err := BuildSnapshot(ConvMeta{Title: "t", Model: "m"}, hostileHistory(), nil, time.Now())
+	first, err := BuildSnapshot(ConvMeta{Title: "t", Model: "m"}, Branch{Messages: hostileHistory()}, nil, time.Now())
 	if err != nil {
 		t.Fatalf("BuildSnapshot: %v", err)
 	}
@@ -309,7 +309,7 @@ func TestSnapshotRedactionIdempotent(t *testing.T) {
 	for _, turn := range first.Turns {
 		reprojected = append(reprojected, llm.Message{Role: turn.Role, Content: turn.Text})
 	}
-	second, err := BuildSnapshot(ConvMeta{Title: "t", Model: "m"}, reprojected, nil, first.SnapshotAt)
+	second, err := BuildSnapshot(ConvMeta{Title: "t", Model: "m"}, Branch{Messages: reprojected}, nil, first.SnapshotAt)
 	if err != nil {
 		t.Fatalf("BuildSnapshot (second pass): %v", err)
 	}
@@ -337,7 +337,7 @@ func TestSnapshotRedactionIdempotent(t *testing.T) {
 func TestSnapshotSchemaVersion(t *testing.T) {
 	snap, err := BuildSnapshot(
 		ConvMeta{Title: "Weekly sync", Model: "deepseek-v4"},
-		[]llm.Message{{Role: llm.RoleUser, Content: "hi"}},
+		Branch{Messages: []llm.Message{{Role: llm.RoleUser, Content: "hi"}}},
 		[]ArtifactMeta{{AssetID: "a", FileName: "f", MIMEType: "text/plain", SizeBytes: 1}},
 		time.Date(2026, 7, 17, 0, 0, 0, 0, time.UTC),
 	)

@@ -37,17 +37,18 @@ import (
 // unrecognized future role fails closed (never emitted) rather than falling
 // through. Seq is assigned from a dense counter over the EMITTED turns, not
 // from the input index, so it never reveals how many turns were dropped.
-func projectTurns(msgs []llm.Message) []SnapshotTurn {
-	turns := make([]SnapshotTurn, 0, len(msgs))
+func projectTurns(branch Branch) []SnapshotTurn {
+	turns := make([]SnapshotTurn, 0, len(branch.Messages))
 	seq := 0
-	for _, m := range msgs {
+	for i, m := range branch.Messages {
 		switch m.Role {
 		case llm.RoleUser, llm.RoleAssistant:
 			turns = append(turns, SnapshotTurn{
-				Seq:       seq,
-				Role:      m.Role,
-				Text:      turnText(m),
-				ToolNames: toolNames(m.ToolCalls),
+				Seq:         seq,
+				Role:        m.Role,
+				Text:        turnText(m),
+				ToolNames:   toolNames(m.ToolCalls),
+				Interrupted: branch.Interrupted[i],
 			})
 			seq++
 		default:

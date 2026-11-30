@@ -18,7 +18,7 @@ func TestAShareShowsAWatchRecordWithoutItsFrame(t *testing.T) {
 	framed := "Mail alert for work.\n" + agent.FrameUntrustedPromptContent(agent.WatchRecordSource, quoted)
 	msgs := []llm.Message{{Role: llm.RoleAssistant, Content: framed}, {Role: llm.RoleUser, Content: framed}}
 
-	snap, err := BuildSnapshot(ConvMeta{Title: "t", Model: "m"}, msgs, nil, time.Now())
+	snap, err := BuildSnapshot(ConvMeta{Title: "t", Model: "m"}, Branch{Messages: msgs}, nil, time.Now())
 	if err != nil {
 		t.Fatalf("BuildSnapshot: %v", err)
 	}
@@ -43,7 +43,7 @@ func TestSnapshotKeepsToolNamesDropsArgs(t *testing.T) {
 			},
 		},
 	}
-	snap, err := BuildSnapshot(ConvMeta{Title: "t", Model: "m"}, msgs, nil, time.Now())
+	snap, err := BuildSnapshot(ConvMeta{Title: "t", Model: "m"}, Branch{Messages: msgs}, nil, time.Now())
 	if err != nil {
 		t.Fatalf("BuildSnapshot: %v", err)
 	}
@@ -80,7 +80,7 @@ func TestSnapshotToolNamesOrderAndDuplicates(t *testing.T) {
 			},
 		},
 	}
-	snap, err := BuildSnapshot(ConvMeta{Title: "t", Model: "m"}, msgs, nil, time.Now())
+	snap, err := BuildSnapshot(ConvMeta{Title: "t", Model: "m"}, Branch{Messages: msgs}, nil, time.Now())
 	if err != nil {
 		t.Fatalf("BuildSnapshot: %v", err)
 	}
@@ -101,7 +101,7 @@ func TestSnapshotToolNamesOrderAndDuplicates(t *testing.T) {
 // (omitempty).
 func TestSnapshotToolNamesOmittedWhenEmpty(t *testing.T) {
 	msgs := []llm.Message{{Role: llm.RoleAssistant, Content: "no tools here"}}
-	snap, err := BuildSnapshot(ConvMeta{Title: "t", Model: "m"}, msgs, nil, time.Now())
+	snap, err := BuildSnapshot(ConvMeta{Title: "t", Model: "m"}, Branch{Messages: msgs}, nil, time.Now())
 	if err != nil {
 		t.Fatalf("BuildSnapshot: %v", err)
 	}
@@ -133,7 +133,7 @@ func TestSnapshotToolNamesNilWhenAllBlank(t *testing.T) {
 			ToolCalls: []llm.ToolCall{toolCall("call_1", "   ", `{}`)},
 		},
 	}
-	snap, err := BuildSnapshot(ConvMeta{Title: "t", Model: "m"}, msgs, nil, time.Now())
+	snap, err := BuildSnapshot(ConvMeta{Title: "t", Model: "m"}, Branch{Messages: msgs}, nil, time.Now())
 	if err != nil {
 		t.Fatalf("BuildSnapshot: %v", err)
 	}
@@ -151,7 +151,7 @@ func TestSnapshotArtifactAllowlist(t *testing.T) {
 	artifacts := []ArtifactMeta{
 		{AssetID: "asset-1", FileName: "results.xlsx", MIMEType: "application/vnd.ms-excel", SizeBytes: 4096},
 	}
-	snap, err := BuildSnapshot(ConvMeta{Title: "t", Model: "m"}, nil, artifacts, time.Now())
+	snap, err := BuildSnapshot(ConvMeta{Title: "t", Model: "m"}, Branch{}, artifacts, time.Now())
 	if err != nil {
 		t.Fatalf("BuildSnapshot: %v", err)
 	}
@@ -168,5 +168,43 @@ func TestSnapshotArtifactAllowlist(t *testing.T) {
 		if strings.EqualFold(field.Name, "path") {
 			t.Fatalf("ArtifactMeta must not have a Path field: found %s", field.Name)
 		}
+	}
+}
+
+// Migration 0164: an interrupted round's turn carries its reason code so the share page says it in
+// its reader's language; the code follows its message's index through the dropped tool and system
+// turns, and its English text stays beside it for the JSON and Markdown exports.
+func TestAShareCarriesTheReasonCodeOfAnInterruptedRound(t *testing.T) {
+	notice := "[run interrupted before it produced an answer: the run was stopped; the question above is unanswered — send it again to retry]"
+	branch := Branch{
+		Messages: []llm.Message{
+			{Role: llm.RoleSystem, Content: "you are aura"},
+			{Role: llm.RoleUser, Content: "summarise the report"},
+			{Role: llm.RoleAssistant, Content: notice},
+			{Role: llm.RoleUser, Content: "summarise the report"},
+			{Role: llm.RoleAssistant, Content: notice},
+		},
+		Interrupted: map[int]string{2: "stopped"},
+	}
+	snap, err := BuildSnapshot(ConvMeta{Title: "t", Model: "m"}, branch, nil, time.Now())
+	if err != nil {
+		t.Fatalf("BuildSnapshot: %v", err)
+	}
+	var got []string
+	for _, turn := range snap.Turns {
+		got = append(got, turn.Interrupted)
+	}
+	if want := []string{"", "stopped", "", ""}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("interrupted codes = %q, want %q", got, want)
+	}
+	if snap.Turns[1].Text != notice {
+		t.Fatalf("the marked turn's text = %q, want the stored sentence kept for the exports", snap.Turns[1].Text)
+	}
+	data, err := snap.JSON()
+	if err != nil {
+		t.Fatalf("JSON: %v", err)
+	}
+	if strings.Count(string(data), `"interrupted"`) != 1 {
+		t.Fatalf("JSON carries the code on other turns too, or not at all: %s", data)
 	}
 }

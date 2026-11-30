@@ -83,7 +83,7 @@ func TestLoadBranchHistory_FakeInlinePath(t *testing.T) {
 		turnRowValues(conv, 4, "tool", "ok", "", "call_1", nil),
 	}}}
 	s := fakeStore(t, fake)
-	hist, err := s.LoadBranchHistory(context.Background(), uuid.UUID(conv.Bytes).String(), 4)
+	hist, err := s.branchMessages(context.Background(), uuid.UUID(conv.Bytes).String(), 4)
 	if err != nil {
 		t.Fatalf("LoadBranchHistory: %v", err)
 	}
@@ -113,7 +113,7 @@ func TestLoadBranchHistory_FakeSidecarRehydration(t *testing.T) {
 		turnRowValues(conv, 2, "user", "", sidecar, "", nil), // content NULL, sidecar set
 	}}}).q
 
-	hist, err := s.LoadBranchHistory(context.Background(), convStr, 2)
+	hist, err := s.branchMessages(context.Background(), convStr, 2)
 	if err != nil {
 		t.Fatalf("LoadBranchHistory: %v", err)
 	}
@@ -131,7 +131,7 @@ func TestLoadBranchHistory_FakeSidecarMissing(t *testing.T) {
 		turnRowValues(conv, 1, "user", "", missing, "", nil),
 	}}}
 	s := fakeStore(t, fake)
-	if _, err := s.LoadBranchHistory(context.Background(), convStr, 1); err == nil || !strings.Contains(err.Error(), "read sidecar") {
+	if _, err := s.branchMessages(context.Background(), convStr, 1); err == nil || !strings.Contains(err.Error(), "read sidecar") {
 		t.Errorf("want read-sidecar error, got %v", err)
 	}
 }
@@ -144,7 +144,7 @@ func TestLoadBranchHistory_FakeBadToolCalls(t *testing.T) {
 		turnRowValues(conv, 1, "assistant", "", "", "", []byte("{not json")),
 	}}}
 	s := fakeStore(t, fake)
-	if _, err := s.LoadBranchHistory(context.Background(), convStr, 1); err == nil {
+	if _, err := s.branchMessages(context.Background(), convStr, 1); err == nil {
 		t.Fatal("LoadBranchHistory with bad tool_calls: want error, got nil")
 	}
 }
@@ -153,7 +153,7 @@ func TestLoadBranchHistory_FakeBadToolCalls(t *testing.T) {
 func TestLoadBranchHistory_FakeBadID(t *testing.T) {
 	t.Parallel()
 	s := fakeStore(t, &fakeDBTX{})
-	if _, err := s.LoadBranchHistory(context.Background(), "bad", 1); err == nil {
+	if _, err := s.branchMessages(context.Background(), "bad", 1); err == nil {
 		t.Fatal("LoadBranchHistory with bad id: want error, got nil")
 	}
 }
@@ -164,7 +164,7 @@ func TestLoadBranchHistory_FakeQueryError(t *testing.T) {
 	boom := errors.New("path query failed")
 	fake := &fakeDBTX{queryErr: boom}
 	s := fakeStore(t, fake)
-	if _, err := s.LoadBranchHistory(context.Background(), uuid.Must(uuid.NewV7()).String(), 1); !errors.Is(err, boom) {
+	if _, err := s.branchMessages(context.Background(), uuid.Must(uuid.NewV7()).String(), 1); !errors.Is(err, boom) {
 		t.Errorf("LoadBranchHistory query error must propagate: %v", err)
 	}
 }
@@ -190,4 +190,14 @@ func TestBranchPathRowAsSeqRow(t *testing.T) {
 		got.OutputTokens != src.OutputTokens || got.CachedTokens != src.CachedTokens {
 		t.Errorf("adapter lost a field: src=%+v got=%+v", src, got)
 	}
+}
+
+// branchMessages is the message half of LoadBranchHistory: the rebuild these fakes script, without
+// the interrupted-round read they do not.
+func (s *Store) branchMessages(ctx context.Context, conversationID string, leafSeq int) ([]llm.Message, error) {
+	turns, err := s.loadBranchDisplayTurns(ctx, conversationID, leafSeq)
+	if err != nil {
+		return nil, err
+	}
+	return DisplayMessages(turns), nil
 }

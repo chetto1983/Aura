@@ -51,8 +51,13 @@ func (a convReaderAdapter) GetForIdentity(ctx context.Context, conversationID, i
 	return ConvMeta{Title: conv.Title, Model: conv.Model, CreatedAt: createdAt}, nil
 }
 
-func (a convReaderAdapter) LoadLatestBranch(ctx context.Context, conversationID string) ([]llm.Message, error) {
-	return a.store.LoadBranchHistory(ctx, conversationID, 0)
+func (a convReaderAdapter) LoadLatestBranch(ctx context.Context, conversationID string) (Branch, error) {
+	msgs, reasons, err := a.store.LoadBranchHistory(ctx, conversationID, 0)
+	codes := make(map[int]string, len(reasons))
+	for i, reason := range reasons {
+		codes[i] = string(reason)
+	}
+	return Branch{Messages: msgs, Interrupted: codes}, err
 }
 
 // fakeShareArtifactLister is a test-only ArtifactLister keyed by conversation (thread) id.
@@ -189,6 +194,35 @@ func TestShareSnapshotIsTheBranchWrittenLast(t *testing.T) {
 	}
 	if len(texts) != 2 || texts[0] != "question rewritten" || texts[1] != "answer kept" {
 		t.Fatalf("shared turns = %q, want the rewritten question and the answer kept", texts)
+	}
+}
+
+// A share minted after migration 0164 carries the reason code of an interrupted round, so the
+// share page can say it in its reader's language (the reader adapter above is the production one's
+// stand-in).
+func TestShareSnapshotCarriesTheInterruptedReasonCode(t *testing.T) {
+	pool := migratedPool(t)
+	deps := newShareTestService(t, pool, true)
+	owner := seedIdentity(t, pool)
+	conv := seedConversation(t, pool, owner)
+	appendTurn(t, deps.convStore, owner, conv, llm.RoleUser, "summarise the report")
+	ownerCtx := identityctx.WithIdentityID(context.Background(), owner)
+	if err := deps.convStore.AppendTurn(ownerCtx, conversations.AppendTurnParams{
+		ConversationID: conv, Role: llm.RoleAssistant, Content: "[run interrupted]", Interrupted: conversations.InterruptedPermission,
+	}); err != nil {
+		t.Fatalf("append interrupted turn: %v", err)
+	}
+
+	res, err := deps.svc.Create(context.Background(), CreateRequest{ConversationID: conv, OwnerIdentityID: owner, Tier: TierInternal})
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	snap, _, err := deps.svc.ResolveInternal(context.Background(), res.Link.ID.String(), owner)
+	if err != nil {
+		t.Fatalf("resolve internal: %v", err)
+	}
+	if len(snap.Turns) != 2 || snap.Turns[0].Interrupted != "" || snap.Turns[1].Interrupted != "permission" {
+		t.Fatalf("shared turns = %+v, want the code on the interrupted answer alone", snap.Turns)
 	}
 }
 

@@ -23,7 +23,6 @@ import (
 	"time"
 
 	"github.com/chetto1983/aura/internal/assets"
-	"github.com/chetto1983/aura/internal/llm"
 	"github.com/chetto1983/aura/internal/objectstore"
 	"github.com/google/uuid"
 )
@@ -75,7 +74,8 @@ type ConversationReader interface {
 	// 2026-10-27, D12). The caller MUST have already run the owner gate via GetForIdentity —
 	// the read itself performs no ownership check, mirroring conversations.Store's own
 	// documented "Unscoped" contract.
-	LoadLatestBranch(ctx context.Context, conversationID string) ([]llm.Message, error)
+	// The Branch carries the reason code of each interrupted round in it (migration 0164).
+	LoadLatestBranch(ctx context.Context, conversationID string) (Branch, error)
 }
 
 // CreateRequest carries one Create call's inputs. An absent or unrecognized Tier resolves to
