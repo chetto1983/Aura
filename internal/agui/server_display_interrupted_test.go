@@ -88,3 +88,38 @@ func TestSnapshotPutsTheCodeOnTheNoticeTheReorderMoved(t *testing.T) {
 		t.Fatalf("the delivery at the notice's old place = %+v, want its text and no code", delivery)
 	}
 }
+
+// The 2026-11-28 lab VM shape with every display-only read on it (review round 2): a worker's
+// report and then a user turn with an attachment land while the second call of a batch still
+// waits, and that call's held result comes last. The reorder draws the result at the report's
+// place and moves the report and the user turn one place later. Each read names the persisted
+// turn, so each follows its own message: held on the result, the report's flag and reasoning on
+// the report, the attachment on the user turn. The slot join put each on the message before.
+func TestSnapshotJoinsEveryDisplayReadOnTheTurnAMovedMessageCameFrom(t *testing.T) {
+	calls := []llm.ToolCall{gatedCall("c1"), gatedCall("c2")}
+	server := NewServer(nil, &fakeConvStore{
+		known: map[string]bool{openCallThread: true},
+		turns: map[string][]conversations.DisplayTurn{openCallThread: {
+			{Seq: 1, ParentSeq: 0, Message: llm.Message{Role: llm.RoleUser, Content: "tidy up"}},
+			{Seq: 2, ParentSeq: 1, Message: llm.Message{Role: llm.RoleAssistant, ToolCalls: calls}},
+			{Seq: 3, ParentSeq: 2, Message: llm.Message{Role: llm.RoleTool, ToolCallID: "c1", Content: "done"}},
+			{Seq: 4, ParentSeq: 3, MovedFrom: 6, Message: llm.Message{Role: llm.RoleTool, ToolCallID: "c2", Content: "Not run"}},
+			{Seq: 5, ParentSeq: 4, MovedFrom: 4, Message: llm.Message{Role: llm.RoleAssistant, Content: "worker report"}},
+			{Seq: 6, ParentSeq: 5, MovedFrom: 5, Message: llm.Message{Role: llm.RoleUser, Content: "and this file"}},
+		}},
+		held:        map[string][]int{openCallThread: {6}},
+		reasonings:  map[string][]conversations.TurnReasoning{openCallThread: {{Seq: 4, Reasoning: "worker cot", WorkerReport: true}}},
+		attachments: map[string][]conversations.TurnAttachments{openCallThread: {{Seq: 5, IDs: []string{"asset-1"}}}},
+	}, ServerConfig{})
+	messages := servedSnapshotWire(t, server, openCallThread)
+
+	if held := messageByID(t, messages, "msg-4"); !held.Held || held.WorkerReport || held.Reasoning != "" {
+		t.Fatalf("the moved held result = %+v, want held and nothing of the report's", held)
+	}
+	if report := messageByID(t, messages, "msg-5"); !report.WorkerReport || report.Reasoning != "worker cot" || len(report.AttachmentIDs) != 0 {
+		t.Fatalf("the moved report = %+v, want its flag and reasoning and no attachment", report)
+	}
+	if user := messageByID(t, messages, "msg-6"); len(user.AttachmentIDs) != 1 || user.AttachmentIDs[0] != "asset-1" {
+		t.Fatalf("the moved user turn = %+v, want its attachment", user)
+	}
+}

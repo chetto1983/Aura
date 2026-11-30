@@ -129,14 +129,17 @@ func TestHeldCallBehindAParkedOneReplaysAsHeld(t *testing.T) {
 
 // snapshotMessageWire is a snapshot message as the cockpit reads it, with its id and calls.
 type snapshotMessageWire struct {
-	ID          string `json:"id"`
-	Content     string `json:"content"`
-	ToolCallID  string `json:"toolCallId"`
-	IsError     bool   `json:"isError"`
-	Refused     bool   `json:"refused"`
-	Held        bool   `json:"held"`
-	Interrupted string `json:"interrupted"`
-	ToolCalls   []struct {
+	ID            string   `json:"id"`
+	Content       string   `json:"content"`
+	ToolCallID    string   `json:"toolCallId"`
+	IsError       bool     `json:"isError"`
+	Refused       bool     `json:"refused"`
+	Held          bool     `json:"held"`
+	Interrupted   string   `json:"interrupted"`
+	WorkerReport  bool     `json:"workerReport"`
+	Reasoning     string   `json:"reasoning"`
+	AttachmentIDs []string `json:"attachmentIds"`
+	ToolCalls     []struct {
 		ID            string `json:"id"`
 		AwaitingInput bool   `json:"awaitingInput"`
 	} `json:"toolCalls"`
@@ -144,8 +147,14 @@ type snapshotMessageWire struct {
 
 func servedSnapshotWire(t *testing.T, server *Server, threadID string) []snapshotMessageWire {
 	t.Helper()
+	return snapshotWireFor(t, server, httptest.NewRequest(http.MethodGet, "/threads/"+threadID+"/messages", nil))
+}
+
+// snapshotWireFor serves one snapshot request, for a caller that has to put an owner on it.
+func snapshotWireFor(t *testing.T, server *Server, req *http.Request) []snapshotMessageWire {
+	t.Helper()
 	rec := httptest.NewRecorder()
-	server.Mux().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/threads/"+threadID+"/messages", nil))
+	server.Mux().ServeHTTP(rec, req)
 	var decoded struct {
 		Messages []snapshotMessageWire `json:"messages"`
 	}

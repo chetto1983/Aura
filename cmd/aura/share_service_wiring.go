@@ -54,9 +54,10 @@ func buildShareService(chat *chatEnv, objects objectstore.Store) (*share.Service
 
 // shareConvAdapter satisfies share.ConversationReader over the live *conversations.Store —
 // internal/share imports neither internal/agui nor internal/conversations (the IdentityPurger
-// pattern), so this adapter is built here at the composition root instead. Mirrors the
-// db_integration-only test double of the identical name in internal/agui/share_api_test.go
-// (that copy cannot be reused from production code — it lives behind a test build tag).
+// pattern), so this adapter is built here at the composition root instead. It passes the
+// branch's interrupted-round codes through (share_service_wiring_test.go); the db_integration
+// test doubles of share.ConversationReader in internal/agui and internal/runner drop them,
+// since nothing they test reads them.
 type shareConvAdapter struct{ store shareConvSource }
 
 // shareConvSource is the part of *conversations.Store the adapter reads.
