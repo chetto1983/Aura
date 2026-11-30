@@ -4,7 +4,9 @@ name: Weekly security scan
 # - every image master ships, through Trivy;
 # - the Go graph, through govulncheck;
 # - that Dependabot itself ran;
-# - the Craft apps' shipped dependency graphs.
+# - the Craft apps' shipped dependency graphs;
+# - the upstreams Dependabot cannot see (llama.cpp releases, the forks' parents), against the
+#   last review recorded in .github/upstream-watch.tsv.
 # A fixable finding Aura can act on, or a third-party CRITICAL, turns the run red. A red scheduled
 # run opens or updates an issue labelled security-scan (D3). The decisions live in
 # scripts/security_scan/, each with a test that ci.yml runs; this file holds only the wiring.
@@ -160,6 +162,21 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: bash scripts/security_scan/dependabot_fresh.sh .github/dependabot.yml | tee -a "$GITHUB_STEP_SUMMARY"
 
+  upstreams:
+    name: Upstreams reviewed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: No upstream moved past its last review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/security_scan/upstreams.sh .github/upstream-watch.tsv | tee -a "$GITHUB_STEP_SUMMARY"
+
   craft:
     name: Craft apps
     runs-on: ubuntu-latest
@@ -187,7 +204,7 @@ jobs:
 
   report:
     name: Open or update the issue
-    needs: [images, scan, go, dependabot, craft]
+    needs: [images, scan, go, dependabot, upstreams, craft]
     if: failure() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5
