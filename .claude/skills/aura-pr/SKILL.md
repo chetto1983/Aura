@@ -3,7 +3,7 @@ name: aura-pr
 description: How to drive a pull request in the Aura repo to green and mergeable — conventions, how proactive to be, what to validate before every push, and how to handle Dependabot PRs and a red master. Use when opening, watching, fixing or babysitting an Aura PR, or when a CI, review or merge-conflict event arrives on one. For job-by-job CI diagnosis see the babysit skill.
 ---
 
-# Steward: driving an Aura PR
+# Driving an Aura PR
 
 Repo-specific rules for a PR you opened or were asked to drive. They add to CLAUDE.md;
 where CLAUDE.md is stricter, CLAUDE.md wins. Job-level CI triage lives in `babysit`.
@@ -15,8 +15,8 @@ where CLAUDE.md is stricter, CLAUDE.md wins. Job-level CI triage lives in `babys
   in this PR. A defect elsewhere goes to its own PR, or to the user with a proposed patch.
   Do not widen the PR silently.
 - **Ask before** changing an API, schema, migration, env var, the PRD contract, or anything
-  architectural. Say what you measured and what you propose. These need a PRD amendment
-  first (CLAUDE.md, PRD-first principle).
+  architectural. Say what you measured and what you propose. These need a dated PRD
+  paragraph first (CLAUDE.md, PRD-first principle).
 - **Never** skip, disable or quarantine a test to get green. Never edit a test only to make
   it pass. A test changes only when it is wrong, and the commit body says why, as in
   `test(docs): pin the appliance docs contract where #129 moved it`.

@@ -101,6 +101,10 @@ If the user wants to proceed, you can install the skill for them:
 npx skills add <owner/repo@skill> -g -y
 ```
 
+In the Aura repo, install for the project instead, as a real copy (CLAUDE.md, Installed skills):
+`npx skills add <owner>/<repo> --skill <name> --agent claude-code -y --copy`.
+Never give a skill the name of a Claude Code built-in command: the built-in hides it.
+
 The `-g` flag installs globally (user-level) and `-y` skips confirmation prompts.
 
 ## Common Skill Categories
