@@ -126,34 +126,3 @@ func TestTransientContextGoesBeforeTheParkedTurn(t *testing.T) {
 		t.Fatalf("messages = %q, want %q", roles, want)
 	}
 }
-
-// The model context and the display draw the same pairs from the same turns when no call is
-// open: moving the managed repair before toMessages changed nothing it emits.
-func TestManagedAndDisplayRepairAgree(t *testing.T) {
-	t.Parallel()
-	turns := []Turn{
-		userTurn(1, "U1"),
-		assistantCallsTurn(t, 2, openCall("c1", "web_search"), openCall("c2", "web_fetch")),
-		toolTurn(3, "c2", "fetched"),
-		toolTurn(4, "stray", "orphan"),
-		userTurn(5, "U2"),
-		assistantCallsTurn(t, 6, openCall("c3", "run_python")),
-		assistantTurn(7, "scheduled run record"),
-		toolTurn(8, "c3", "ran"),
-	}
-	enc, err := encoder()
-	if err != nil {
-		t.Fatal(err)
-	}
-	managed, err := applyContextLadder(context.Background(), "conv", turns, ContextConfig{ContextWindow: 128_000}, enc, &fakeRotEmitter{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	display, err := rebuildDisplayTurns("conv", turns)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if shown := DisplayMessages(display); !reflect.DeepEqual(shown, managed) {
-		t.Fatalf("display and model context differ:\ndisplay %+v\n  model %+v", shown, managed)
-	}
-}

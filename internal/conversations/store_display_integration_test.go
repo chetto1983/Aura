@@ -7,6 +7,8 @@
 package conversations
 
 import (
+	"encoding/json"
+	"reflect"
 	"testing"
 
 	"github.com/chetto1983/aura/internal/llm"
@@ -76,5 +78,50 @@ func TestLatestBranch_ANonPositiveLeafIsTheBranchWrittenLast(t *testing.T) {
 	}
 	if len(hist) != 1 || hist[0].Content != "U1 rewritten" {
 		t.Fatalf("latest branch = %+v, want only the rewritten root", hist)
+	}
+}
+
+// TestManagedAndDisplayLoadersAgree: the model's context and the display draw the same pairs
+// from the same stored turns when no call is open. Both loaders run on one fixture: a call with
+// no result, a result with no call, and a record turn between a call and its result.
+func TestManagedAndDisplayLoadersAgree(t *testing.T) {
+	s := newStore(t, migratedPool(t))
+	convID := newConversation(t, s)
+	calls := func(c ...llm.ToolCall) []byte {
+		raw, err := json.Marshal(c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
+	for _, p := range []AppendTurnParams{
+		{Role: llm.RoleUser, Content: "U1"},
+		{Role: llm.RoleAssistant, ToolCalls: calls(openCall("c1", "web_search"), openCall("c2", "web_fetch"))},
+		{Role: llm.RoleTool, ToolCallID: "c2", Content: "fetched"},
+		{Role: llm.RoleTool, ToolCallID: "stray", Content: "orphan"},
+		{Role: llm.RoleUser, Content: "U2"},
+		{Role: llm.RoleAssistant, ToolCalls: calls(openCall("c3", "run_python"))},
+		{Role: llm.RoleAssistant, Content: "scheduled run record"},
+		{Role: llm.RoleTool, ToolCallID: "c3", Content: "ran"},
+	} {
+		p.ConversationID = convID
+		if _, err := s.AppendTurnSeq(ownerCtx(), p); err != nil {
+			t.Fatalf("append %+v: %v", p, err)
+		}
+	}
+	managed, err := s.LoadManagedHistory(ownerCtx(), convID, 0, ContextConfig{ContextWindow: 128_000})
+	if err != nil {
+		t.Fatalf("LoadManagedHistory: %v", err)
+	}
+	display, err := s.LoadDisplayTurns(ownerCtx(), convID)
+	if err != nil {
+		t.Fatalf("LoadDisplayTurns: %v", err)
+	}
+	shown := DisplayMessages(display)
+	if !reflect.DeepEqual(shown, managed) {
+		t.Fatalf("display and model context differ:\ndisplay %+v\n  model %+v", shown, managed)
+	}
+	if stand := toolMessagesFor(managed, "c1"); len(stand) != 1 || len(toolMessagesFor(managed, "stray")) != 0 {
+		t.Fatalf("model context %+v, want c1's stand-in and no stray result", managed)
 	}
 }
