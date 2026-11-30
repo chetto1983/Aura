@@ -12,7 +12,7 @@ run_url="${GITHUB_SERVER_URL:-https://github.com}/$GH_REPO/actions/runs/$RUN_ID"
 
 failed="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs" --paginate \
   --jq '.jobs[] | select(.conclusion == "failure") | "| \(.name) | \(.html_url) |"')"
-body="$(printf 'The weekly security scan of %s is red: %s\n\n| failed job | log |\n|---|---|\n%s\n\nEach job summary lists its findings. Fix the finding, or accept it with a dated reason in .trivyignore.yaml or .github/osv-scanner-craft.toml.\n' \
+body="$(printf 'The weekly security scan of %s is red: %s\n\n| failed job | log |\n|---|---|\n%s\n\nEach job summary lists its findings. Fix the finding, or accept it with a dated reason in .trivyignore.yaml or .github/osv-scanner-craft.toml. An upstream that moved is acknowledged by bumping its reviewed value in .github/upstream-watch.tsv once the move is reviewed.\n' \
   "$(date -u +%Y-%m-%d)" "$run_url" "$failed")"
 
 gh label create "$label" --repo "$GH_REPO" --force --color B60205 \

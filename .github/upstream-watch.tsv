@@ -1,0 +1,14 @@
+# Upstreams Dependabot cannot watch, checked every Monday by security-scan.yml
+# (scripts/security_scan/upstreams.sh). Tab-separated: name, repo, kind (commit|release), ref (the
+# branch for commit, - for release), reviewed (a full sha or a release tag). A moved row turns the
+# scan red until someone reviews the move and bumps `reviewed` here in a commit.
+#
+# pim-upstream: the parent of chetto1983/aura-pim-mcp. Reviewed through 3b2762b (2026-11-09).
+# whatsapp-upstream: the parent of chetto1983/whatsapp-mcp, unmoved since 2025-07-13.
+# whatsmeow: what that fork's whatsapp-bridge/go.mod pins (v0.0.0-20261017175727-b2b1e71d45e2).
+# llama.cpp: the release the compose bNNNN builds sit on (b11960 is v0.8.0, commit 8642541b). To
+#   move it, follow docs/dependency-updates.md.
+pim-upstream	MarimerLLC/adjutant	commit	main	3b2762b7bddde041219e0ab2dfc821b2db08cf3c
+whatsapp-upstream	lharries/whatsapp-mcp	commit	main	7d6a06dcdce1f01dfb24f60e1030d5efba9f3b88
+whatsmeow	tulir/whatsmeow	commit	main	b2b1e71d45e2ff171153b025b5a42f475bb30ef8
+llama.cpp	ggml-org/llama.cpp	release	-	v0.8.0
