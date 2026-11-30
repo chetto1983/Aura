@@ -298,10 +298,12 @@ func TestPrompt_DocumentsGoToTheCraftServers(t *testing.T) {
 	}
 }
 
+// The host parks a call that needs the operator and asks on its own card, so the prompt no
+// longer carries the exception that let a tool result route its approval through ask_user.
 func TestPrompt_HostOwnsApprovals(t *testing.T) {
 	for _, needle := range []string{
-		"never ask for approval before calling it",
-		"unless a tool's result tells you to relay its approval",
+		"never ask for approval before calling it.",
+		"Aura stops it, asks them on its own card",
 		"unless they ask again",
 		"snapshot or back up",
 	} {
@@ -309,7 +311,12 @@ func TestPrompt_HostOwnsApprovals(t *testing.T) {
 			t.Errorf("system prompt is missing approval doctrine %q", needle)
 		}
 	}
-	if strings.Contains(SystemPrompt, "require operator approval first via ask_user") {
-		t.Error("system prompt still tells the model to ask approval via ask_user before a tool call")
+	for _, stale := range []string{
+		"relay its approval through ask_user",
+		"require operator approval first via ask_user",
+	} {
+		if strings.Contains(SystemPrompt, stale) {
+			t.Errorf("system prompt still says %q", stale)
+		}
 	}
 }
