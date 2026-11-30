@@ -171,6 +171,26 @@ describe('ToolActivityCard — compact row (AC-6/AC-7/AC-11)', () => {
     expect(i18n.t('chat.tool.status.notRun', { lng: 'it' })).toBe('Non eseguita');
   });
 
+  it('an unknown-outcome row says Interrupted in a neutral tone, in Italian Interrotto, never Error', () => {
+    render(
+      <ToolActivityCard
+        toolName="skill_manage"
+        result="unknown: skill_manage may have run."
+        isError
+        outcomeUnknown
+      />,
+    );
+    expect(row().className).not.toContain('border-danger/40');
+    expect(row().querySelector('.bg-danger')).toBeNull();
+    expect(row().querySelector('.bg-text-faint')).not.toBeNull();
+    const visible = within(row())
+      .getAllByText('Interrupted')
+      .find((w) => !w.className.includes('sr-only'));
+    expect(visible?.className).toContain('text-text-muted');
+    expect(within(row()).queryByText('Error')).toBeNull();
+    expect(i18n.t('chat.tool.status.interrupted', { lng: 'it' })).toBe('Interrotto');
+  });
+
   it('toolStatus puts a refusal ahead of the error it also is', () => {
     expect(toolStatus({ result: 'x', isError: true, refused: true })).toBe('refused');
     expect(toolStatus({ result: 'x', refused: true })).toBe('refused');

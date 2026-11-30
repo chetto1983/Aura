@@ -46,6 +46,8 @@ export interface ToolActivityCardProps {
   readonly isError?: boolean;
   readonly refused?: boolean;
   readonly held?: boolean;
+  /** A parked call that may have run with no result recorded: shown interrupted. */
+  readonly outcomeUnknown?: boolean;
   /** The turn is paused on the person's answer to this call. */
   readonly awaitingInput?: boolean;
   readonly partStatus?: ToolCallMessagePartStatus;
@@ -67,6 +69,7 @@ export function ToolActivityCard({
   isError,
   refused,
   held,
+  outcomeUnknown,
   awaitingInput,
   partStatus,
   startedAt,
@@ -79,7 +82,16 @@ export function ToolActivityCard({
   const bodyId = useId();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [expanded, setExpanded] = useState(false);
-  const status = toolStatus({ result, isError, refused, held, awaitingInput, display, partStatus });
+  const status = toolStatus({
+    result,
+    isError,
+    refused,
+    held,
+    outcomeUnknown,
+    awaitingInput,
+    display,
+    partStatus,
+  });
   const running = status === 'running';
   const elapsed = useElapsed(
     status === 'interrupted' && finishedAt === undefined ? undefined : startedAt,

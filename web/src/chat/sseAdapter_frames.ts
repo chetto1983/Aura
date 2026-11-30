@@ -161,6 +161,8 @@ export interface ToolPart {
   readonly refused?: boolean;
   /** The call was held behind a parked one and never ran. It is not isError: nothing failed. */
   readonly held?: boolean;
+  /** Replay only: a parked call that may have run with no result recorded. It is also isError. */
+  readonly outcomeUnknown?: boolean;
 }
 export interface TextPart {
   readonly type: 'text';
@@ -214,6 +216,7 @@ export interface SnapshotMessage {
   readonly isError?: unknown;
   readonly refused?: unknown;
   readonly held?: unknown;
+  readonly outcomeUnknown?: unknown;
   /** Migration 0164: the reason code of an assistant turn written for a round that ended with
    *  no answer. Absent on every other turn, and on turns that predate the column. */
   readonly interrupted?: unknown;

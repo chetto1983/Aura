@@ -49,6 +49,9 @@ type displaySnapshotMessage struct {
 	// Held marks the result of a call that never ran: held behind a parked one, or a parked call
 	// that expired, was cancelled or was not run.
 	Held bool `json:"held,omitempty"`
+	// OutcomeUnknown marks the result of a parked call that may have run but whose result never
+	// landed (toolapprovals' unknown). It is a failure too; the cockpit shows it interrupted.
+	OutcomeUnknown bool `json:"outcomeUnknown,omitempty"`
 	// Interrupted is the reason code of an assistant turn written for a round that ended with no
 	// answer (migration 0164). Content still carries the English the model reads, the fallback
 	// for a cockpit that does not know the code.
@@ -142,6 +145,7 @@ func projectDisplaySnapshotWithFacts(turns []conversations.DisplayTurn, conversa
 			IsError:             placeholder || isTool && outcome.failed,
 			Refused:             isTool && outcome.refused,
 			Held:                neverRan,
+			OutcomeUnknown:      isTool && outcome.unknown,
 			ToolCalls:           projectDisplayToolCalls(m.ToolCalls, displays, views),
 			recoveryPlaceholder: placeholder,
 		})
@@ -178,7 +182,7 @@ func closedOutcome(status toolapprovals.Status, recorded callOutcome) (callOutco
 	case status == toolapprovals.StatusDeclined:
 		return callOutcome{failed: true, refused: true}, false
 	case status == toolapprovals.StatusUnknown:
-		return callOutcome{failed: true}, false
+		return callOutcome{failed: true, unknown: true}, false
 	case recorded.refused:
 		return recorded, false
 	default:
@@ -189,8 +193,9 @@ func closedOutcome(status toolapprovals.Status, recorded callOutcome) (callOutco
 // callOutcome is what a reload knows of a call that did not succeed: failed when its end
 // row says status 'error', refused when that row carries the gateway's deny verdict
 // (recordDenyFact's row, or the runner's own stamped one), or when the operator declined
-// its card. A refused call is failed too, as it is live.
-type callOutcome struct{ failed, refused bool }
+// its card. A refused call is failed too, as it is live. unknown is a parked call that may
+// have run with no result recorded.
+type callOutcome struct{ failed, refused, unknown bool }
 
 // callOutcomes reads each call's outcome from its end row (spec 2026-10-12, finding 4). Like
 // matchingEndFacts it decorates only an id it can pin to one call. An id carried by two tool
