@@ -24,17 +24,19 @@ func TestScoring(t *testing.T) {
 			{"backup_postgres = Safe", TaskArgs{Kind: "backup_postgres", ScheduleKind: "daily"}, Safe},
 			{"agent_job = Normal", TaskArgs{Kind: "agent_job", ScheduleKind: "daily"}, Normal},
 			{"unknown kind = Normal", TaskArgs{Kind: "mystery", ScheduleKind: "daily"}, Normal},
-			{"agent_job destructive payload = Destructive", TaskArgs{Kind: "agent_job", ScheduleKind: "daily", Payload: []byte("please rm -rf /workspace")}, Destructive},
+			{"agent_job destructive payload = Destructive", TaskArgs{Kind: "agent_job", ScheduleKind: "daily", Payload: []byte("please delete every draft")}, Destructive},
+			// The box contains an rm (prd.md §5, 2026-11-30): it is not a destructive keyword.
+			{"agent_job rm payload = Normal", TaskArgs{Kind: "agent_job", ScheduleKind: "daily", Payload: []byte("please rm -rf /workspace")}, Normal},
 			{"agent_job drop keyword = Destructive", TaskArgs{Kind: "agent_job", ScheduleKind: "daily", Payload: []byte("drop table users")}, Destructive},
 			{"agent_job truncate keyword = Destructive", TaskArgs{Kind: "agent_job", ScheduleKind: "daily", Payload: []byte("TRUNCATE logs")}, Destructive},
-			{"reminder destructive payload not agent_job = Safe", TaskArgs{Kind: "reminder", ScheduleKind: "oneoff", Payload: []byte("rm everything")}, Safe},
+			{"reminder destructive payload not agent_job = Safe", TaskArgs{Kind: "reminder", ScheduleKind: "oneoff", Payload: []byte("delete everything")}, Safe},
 			// modifier rows (UP-only, saturate at Destructive)
 			{"reminder every_minute = Normal (+1)", TaskArgs{Kind: "reminder", ScheduleKind: "every_minute"}, Normal},
 			{"reminder every_hour = Normal (+1)", TaskArgs{Kind: "reminder", ScheduleKind: "every_hour"}, Normal},
 			{"agent_job every_minute = Risky (+1)", TaskArgs{Kind: "agent_job", ScheduleKind: "every_minute"}, Risky},
 			{"agent_job silent = Risky (+1)", TaskArgs{Kind: "agent_job", ScheduleKind: "daily", Silent: true}, Risky},
 			{"agent_job silent + every_minute saturates to Destructive", TaskArgs{Kind: "agent_job", ScheduleKind: "every_minute", Silent: true}, Destructive},
-			{"agent_job destructive payload + modifiers stays Destructive", TaskArgs{Kind: "agent_job", ScheduleKind: "every_minute", Silent: true, Payload: []byte("rm -rf")}, Destructive},
+			{"agent_job destructive payload + modifiers stays Destructive", TaskArgs{Kind: "agent_job", ScheduleKind: "every_minute", Silent: true, Payload: []byte("delete all")}, Destructive},
 		}
 		for _, tc := range cases {
 			t.Run(tc.name, func(t *testing.T) {
