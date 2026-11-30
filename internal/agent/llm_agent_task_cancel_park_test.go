@@ -99,22 +99,38 @@ func TestOwnCancelNeedsNoReview(t *testing.T) {
 
 // Important-1 (Task 14 review): arguments whose action keys differ only by case read as cancel
 // here (the last key wins), while the record's jsonb sorts "Action" before "action", so the
-// accept would run run_now. Such a call gets no card: it is refused with a reason the model can
-// act on, and nothing reaches the store.
+// accept would run run_now. Such a call gets no card, with or without a number no float64 holds
+// between the two keys (re-review 1): it is refused with a reason the model can act on, and
+// nothing reaches the store.
 func TestCaseVariantCancelIsRefusedWithNoCard(t *testing.T) {
-	attack := toolCall("X", "task", `{"action":"run_now","Action":"cancel","task_id":"t-foreign"}`)
-	agent, store := newCancelAgent(t, callsRound(attack))
-	evs := runAgent(t, agent, personCtx())
+	for name, args := range map[string]string{
+		"adjacent":              `{"action":"run_now","Action":"cancel","task_id":"t-foreign"}`,
+		"overflow between keys": `{"action":"run_now","pad":1e400,"Action":"cancel","task_id":"t-foreign"}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			agent, store := newCancelAgent(t, callsRound(toolCall("X", "task", args)))
+			evs := runAgent(t, agent, personCtx())
 
-	if pauses := pausesIn(evs); len(pauses) != 0 || hasParkedTurn(evs) {
-		t.Fatalf("the case-variant call parked: %+v", pauses)
+			if pauses := pausesIn(evs); len(pauses) != 0 || hasParkedTurn(evs) {
+				t.Fatalf("the case-variant call parked: %+v", pauses)
+			}
+			answer, ok := answerOf(agent.HistoryForTest(), "X")
+			if want := unparkablePrefix + caseReason("action", "Action") + "). " + unparkableAdvice; !ok || answer != want {
+				t.Fatalf("answer = %q (found %v), want %q", answer, ok, want)
+			}
+			if store.cancels != 0 || store.fired != 0 {
+				t.Fatalf("the refused call reached the store: cancels %d, fired %d", store.cancels, store.fired)
+			}
+		})
 	}
-	answer, ok := answerOf(agent.HistoryForTest(), "X")
-	want := unparkablePrefix + `the arguments hold "action" and "Action", which decode as one key). ` + unparkableAdvice
-	if !ok || answer != want {
-		t.Fatalf("answer = %q (found %v), want %q", answer, ok, want)
-	}
-	if store.cancels != 0 || store.fired != 0 {
-		t.Fatalf("the refused call reached the store: cancels %d, fired %d", store.cancels, store.fired)
+}
+
+// A number no float64 holds, with no repeated key, still parks the foreign cancel as written.
+func TestForeignCancelWithAnOverflowingNumberStillParks(t *testing.T) {
+	agent, _ := newCancelAgent(t)
+	call := toolCall("F", "task", `{"action":"cancel","n":1e400,"task_id":"t-foreign"}`)
+	pauses, _ := agent.pauseCalls(personCtx(), []llm.ToolCall{call})
+	if len(pauses) != 1 || pauses[0].approval == nil || string(pauses[0].approval.ExecuteArgs) != call.Function.Arguments {
+		t.Fatalf("pauses = %+v, want the cancel parked as written", pauses)
 	}
 }

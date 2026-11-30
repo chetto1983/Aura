@@ -3,16 +3,15 @@
 package messagedrafts
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/mail"
 	"slices"
 	"strings"
 
 	"github.com/chetto1983/aura/internal/agent/tools"
+	"github.com/chetto1983/aura/internal/storedjson"
 )
 
 const maxDraftArgsBytes = 256 * 1024
@@ -142,18 +141,12 @@ func fieldSet(names ...string) map[string]bool {
 	return out
 }
 
-// strictObject rejects duplicate keys at every depth, including fixed attachment
-// and quote metadata, so the review UI and the sidecar cannot disagree over a
-// last-key-wins interpretation. It also rejects trailing JSON values.
+// strictObject rejects keys that read as one at every depth, including fixed
+// attachment and quote metadata, so the review UI and the sidecar cannot disagree
+// over a last-key-wins interpretation; it also rejects trailing JSON values and
+// text the draft's jsonb column cannot store (storedjson.Check).
 func strictObject(raw json.RawMessage) (map[string]json.RawMessage, error) {
-	if len(raw) == 0 || len(raw) > maxDraftArgsBytes {
-		return nil, errInvalidDraftArgs
-	}
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	if err := checkValue(dec, 0); err != nil {
-		return nil, errInvalidDraftArgs
-	}
-	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
+	if len(raw) == 0 || len(raw) > maxDraftArgsBytes || storedjson.Check(raw, maxDraftJSONDepth) != nil {
 		return nil, errInvalidDraftArgs
 	}
 	var object map[string]json.RawMessage
@@ -161,50 +154,6 @@ func strictObject(raw json.RawMessage) (map[string]json.RawMessage, error) {
 		return nil, errInvalidDraftArgs
 	}
 	return object, nil
-}
-
-func checkValue(dec *json.Decoder, depth int) error {
-	if depth > maxDraftJSONDepth {
-		return errInvalidDraftArgs
-	}
-	token, err := dec.Token()
-	if err != nil {
-		return err
-	}
-	delim, ok := token.(json.Delim)
-	if !ok {
-		return nil
-	}
-	switch delim {
-	case '{':
-		seen := map[string]bool{}
-		for dec.More() {
-			keyToken, err := dec.Token()
-			if err != nil {
-				return err
-			}
-			key, ok := keyToken.(string)
-			if !ok || seen[key] {
-				return errInvalidDraftArgs
-			}
-			seen[key] = true
-			if err := checkValue(dec, depth+1); err != nil {
-				return err
-			}
-		}
-		_, err = dec.Token()
-		return err
-	case '[':
-		for dec.More() {
-			if err := checkValue(dec, depth+1); err != nil {
-				return err
-			}
-		}
-		_, err = dec.Token()
-		return err
-	default:
-		return errInvalidDraftArgs
-	}
 }
 
 func validateEmail(base, edits map[string]json.RawMessage) error {
