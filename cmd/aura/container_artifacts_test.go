@@ -23,7 +23,10 @@ func TestProductionContainerArtifactsMatchFatImageContract(t *testing.T) {
 	for _, want := range []string{
 		"FROM golang:",
 		"FROM debian:bookworm-slim",
-		"FROM dxflrs/garage:v2.4.1 AS garagebin",
+		// The garage version is TestGarageBootstrapCLIMatchesTheServerPin's: a literal here
+		// turned every correct Dependabot bump red.
+		"FROM dxflrs/garage:",
+		" AS garagebin",
 		"postgresql-client-18",
 		"ghcr.io/astral-sh/uv:0.11.32",
 		// uv/uvx stay in the image — the agent reaches them from shell_exec — but nothing
@@ -113,7 +116,7 @@ func TestProductionContainerArtifactsMatchFatImageContract(t *testing.T) {
 		"healthcheck:",
 		"curl -fsS --max-time 3 http://127.0.0.1:9080/readyz >/dev/null",
 		"garage:",
-		"image: ${AURA_GARAGE_IMAGE:-dxflrs/garage:v2.4.1}",
+		"image: ${AURA_GARAGE_IMAGE:-dxflrs/garage:",
 		"GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:?GARAGE_RPC_SECRET required in .env}",
 		"CALENDAR_MCP_OAuth__Resource: ${AURA_PIM_MCP_OAUTH_RESOURCE:-http://127.0.0.1:8093,http://127.0.0.1:8093/,http://aura-pim-mcp:8080/,http://aura-pim-mcp:8080}",
 		"${AURA_PIM_MCP_DEV_IMAGE:-ghcr.io/chetto1983/aura-pim-mcp:",
@@ -147,8 +150,8 @@ func TestProductionContainerArtifactsMatchFatImageContract(t *testing.T) {
 		// startup and the in-process mount has no boot-retry — so both the healthcheck
 		// and the `aura` gate on it are part of the image contract, not incidental
 		// wiring.
+		// The ArcadeDB pin's shape is TestComposePinsDependabotCanMove's.
 		"arcadedb:",
-		"image: arcadedata/arcadedb:26.11.1@sha256:22a049898f34f01c256b56a1ba95fb01d32e5e14755d3c4367415c8e55ae5035",
 		"aura-arcadedb:/home/arcadedb/databases",
 		"arcadedb-mcp:",
 		// Built from THIS tree, not pulled from a registry. The sidecar is Aura's own

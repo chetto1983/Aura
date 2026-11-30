@@ -19,7 +19,6 @@ func TestThirdPartyImagesArePinnedWhereTheUpdaterDeliversThem(t *testing.T) {
 		files[rel] = readProjectFile(t, root, rel)
 	}
 
-	imageLine := regexp.MustCompile(`(?m)^\s+image:\s*(\S+)\s*$`)
 	// ggml-org stopped publishing server-*-vX.Y.Z images after v0.5.0, so a current pin is the
 	// bNNNN build a GitHub release sits on. Both forms are accepted -- and the single-version
 	// check below still holds CUDA, Vulkan, CPU and CI to ONE llama.cpp, which is the point.
@@ -28,7 +27,7 @@ func TestThirdPartyImagesArePinnedWhereTheUpdaterDeliversThem(t *testing.T) {
 	home, others := imageHomes(t, root)
 	homes := append([]string{home}, others...)
 	for rel, contents := range files {
-		for _, match := range imageLine.FindAllStringSubmatch(contents, -1) {
+		for _, match := range composeImageLine.FindAllStringSubmatch(contents, -1) {
 			ref := composeDefault(match[1])
 			if !isThirdPartyImage(ref, homes) {
 				continue
@@ -46,6 +45,62 @@ func TestThirdPartyImagesArePinnedWhereTheUpdaterDeliversThem(t *testing.T) {
 	if len(builds) != 1 {
 		t.Errorf("the stack runs more than one llama.cpp version, so CUDA, Vulkan, CPU and CI hosts do not test the same server: %v", builds)
 	}
+}
+
+// Dependabot proposes a newer image only for a tag it can compare (dependabot-core 198c21e0d,
+// docker/lib/dependabot/docker/tag.rb). A SearXNG date-hash tag whose hash starts with a digit
+// opens no PR at all, and an alpine3.NN suffix must match exactly, so a new Alpine stops
+// Postgres's PRs: both stalled for a month before (spec 2026-11-30-sidecar-update-tracking,
+// Q2). The shape is the contract, not the version, so a correct bump stays green.
+func TestComposePinsDependabotCanMove(t *testing.T) {
+	compose := readProjectFile(t, repoRootForTest(t), "compose.yaml")
+	for repo, shape := range map[string]string{
+		"ghcr.io/searxng/searxng": `^ghcr\.io/searxng/searxng:latest@sha256:[0-9a-f]{64}$`,
+		"postgres":                `^postgres:\d+\.\d+-alpine@sha256:[0-9a-f]{64}$`,
+		"arcadedata/arcadedb":     `^arcadedata/arcadedb:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$`,
+	} {
+		refs := composeImages(compose, repo)
+		if len(refs) == 0 {
+			t.Errorf("compose.yaml runs no %s image", repo)
+		}
+		for _, ref := range refs {
+			if !regexp.MustCompile(shape).MatchString(ref) {
+				t.Errorf("compose.yaml pins %s, which Dependabot cannot move (spec 2026-11-30-sidecar-update-tracking, Q2): want %s", ref, shape)
+			}
+		}
+	}
+}
+
+// Garage refuses RPC between mismatched versions (docker/aura/Dockerfile), so the bootstrap
+// CLI baked into the aura image is the server's version. Dependabot moves compose.yaml alone
+// (the docker entry ignores garage), and this is what turns that PR red until the Dockerfile
+// moves with it.
+func TestGarageBootstrapCLIMatchesTheServerPin(t *testing.T) {
+	root := repoRootForTest(t)
+	cli := regexp.MustCompile(`(?m)^FROM dxflrs/garage:(\S+) AS garagebin$`).
+		FindStringSubmatch(readProjectFile(t, root, "docker/aura/Dockerfile"))
+	server := regexp.MustCompile(`\$\{AURA_GARAGE_IMAGE:-dxflrs/garage:([^}\s]+)\}`).
+		FindStringSubmatch(readProjectFile(t, root, "compose.yaml"))
+	if cli == nil || server == nil {
+		t.Fatalf("want a garage tag in both files: compose.yaml %v, docker/aura/Dockerfile %v", server, cli)
+	}
+	if server[1] != cli[1] {
+		t.Errorf("garage server is %s in compose.yaml but the bootstrap CLI is %s in docker/aura/Dockerfile: move both in this PR", server[1], cli[1])
+	}
+}
+
+var composeImageLine = regexp.MustCompile(`(?m)^\s+image:\s*(\S+)\s*$`)
+
+// composeImages returns the default reference of every compose image line of repo.
+func composeImages(compose, repo string) []string {
+	var refs []string
+	for _, match := range composeImageLine.FindAllStringSubmatch(compose, -1) {
+		ref := composeDefault(match[1])
+		if strings.HasPrefix(ref, repo+":") || strings.HasPrefix(ref, repo+"@") {
+			refs = append(refs, ref)
+		}
+	}
+	return refs
 }
 
 // The update timer deletes RETIRED_ENV_KEYS from every appliance's .env. A compose file that
