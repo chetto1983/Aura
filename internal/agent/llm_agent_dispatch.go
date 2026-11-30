@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"slices"
 	"time"
 
 	"github.com/chetto1983/aura/internal/agent/tools"
@@ -53,7 +54,17 @@ func (a *LlmAgent) dispatchCalls(ic InvocationContext, spanID [8]byte, requestID
 	// appendSyntheticToolResults appends a RoleTool for every call id (the terminal
 	// included) so the wire stays valid before the retry/finalize, which also closes
 	// the latent double-terminal drop (D-01b).
-	if terminalIdx >= 0 && (len(runnable) > 0 || terminalCount > 1) {
+	//
+	// A stopped run has no replan to ask for: the person ended the turn. The terminal is
+	// answered as not run and never runs, and the other calls go on to the batch below, which
+	// answers each of them the same way, as on any stopped run (FW2-A m4).
+	mixed := terminalIdx >= 0 && (len(runnable) > 0 || terminalCount > 1)
+	if mixed && ic.Ctx.Err() != nil {
+		a.appendSyntheticToolResults(slices.DeleteFunc(slices.Clone(calls), func(c llm.ToolCall) bool {
+			return c.Function.Name != terminalTool
+		}), tools.ErrRunStopped.Error())
+		terminalIdx = -1
+	} else if mixed {
 		a.appendSyntheticToolResults(calls, "rejected: a terminal text_response cannot be combined with other tool calls or a second text_response; replan with a single final answer")
 		if a.maybeRecover(terminalTool) {
 			return false, nil

@@ -217,8 +217,13 @@ func (a *LlmAgent) runTool(ctx context.Context, budget *Budget, call llm.ToolCal
 	}
 	run.EndedAt = time.Now().UTC()
 	if errors.Is(err, tools.ErrRunStopped) {
-		endToolSpan(span, "")
-		return stoppedToolRun(call, startedAt)
+		if ctx.Err() != nil {
+			endToolSpan(span, "")
+			return stoppedToolRun(call, startedAt)
+		}
+		// The run goes on: only this call's node timeout ended toolCtx, which the gateway reads
+		// as a run that ended. It is a failure of this call, answered and logged as one.
+		err = errNodeTimeoutBeforeDecision
 	}
 	if err != nil {
 		boundaryErr = err
@@ -243,6 +248,10 @@ func (a *LlmAgent) runTool(ctx context.Context, budget *Budget, call llm.ToolCal
 	endToolSpan(span, "")
 	return run
 }
+
+// errNodeTimeoutBeforeDecision answers a call whose own time limit (AURA_LOOP_NODE_TIMEOUT_SEC)
+// ran out while the gateway was still deciding on it.
+var errNodeTimeoutBeforeDecision = errors.New("not run: this call's time limit ran out before Aura decided whether it may run")
 
 // stoppedToolRun answers a call that did not start because its run had ended: held, since it
 // never ran, and neither an error nor a refusal of the tool.

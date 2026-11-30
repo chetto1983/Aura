@@ -354,8 +354,9 @@ func TestApprovedCallRunsOnlyWhereSessionAndKeyAgree(t *testing.T) {
 	if got := f.log.entries(); len(got) != 0 {
 		t.Fatalf("ran = %v under a foreign ledger key, want nothing", got)
 	}
-	if end := endOf(t, evs, "G"); !strings.Contains(end.ResultPreview, "approval") && !end.Refused {
-		t.Fatalf("G's result = %+v, want the gateway's answer instead of a run", end)
+	end := endOf(t, evs, "G")
+	if !end.Refused || end.Status != "error" || !strings.Contains(end.ResultPreview, "approval_not_parked: ") {
+		t.Fatalf("G's result = %+v, want the gateway's approval_not_parked refusal instead of a run", end)
 	}
 }
 
