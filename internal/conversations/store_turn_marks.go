@@ -9,6 +9,7 @@ import (
 
 	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/db/sqlc"
+	"github.com/chetto1983/aura/internal/llm"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -59,6 +60,29 @@ func (s *Store) ListInterruptedTurns(ctx context.Context, conversationID string)
 		out[i] = InterruptedTurn{Seq: int(r.Seq), Reason: InterruptedReason(r.InterruptedReason)}
 	}
 	return out, nil
+}
+
+// LoadBranchHistory is the raw history of one path (loadBranchDisplayTurns), with the reason code
+// of every interrupted round on it keyed by the index of its message: a share shows the reason in
+// its reader's language from the code, where the model reads the text.
+func (s *Store) LoadBranchHistory(ctx context.Context, conversationID string, leafSeq int) ([]llm.Message, map[int]InterruptedReason, error) {
+	turns, err := s.loadBranchDisplayTurns(ctx, conversationID, leafSeq)
+	if err != nil {
+		return nil, nil, err
+	}
+	interrupted, err := s.ListInterruptedTurns(ctx, conversationID)
+	if err != nil {
+		return nil, nil, err
+	}
+	reasons := make(map[int]InterruptedReason, len(interrupted))
+	for _, mark := range interrupted {
+		for i, turn := range turns {
+			if turn.Seq == mark.Seq && turn.Message.Role == llm.RoleAssistant {
+				reasons[i] = mark.Reason
+			}
+		}
+	}
+	return DisplayMessages(turns), reasons, nil
 }
 
 // listConversationRows runs one display-only read over a conversation, in the identity-scoped

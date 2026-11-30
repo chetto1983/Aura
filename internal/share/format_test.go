@@ -24,7 +24,7 @@ func TestSnapshotJSONRoundTrip(t *testing.T) {
 	snapAt := time.Date(2026, 7, 17, 12, 30, 0, 0, time.UTC)
 	snap, err := BuildSnapshot(
 		ConvMeta{Title: "Round trip", Model: "deepseek-v4", CreatedAt: created},
-		hostileHistory(),
+		Branch{Messages: hostileHistory()},
 		[]ArtifactMeta{{AssetID: "a1", FileName: "report.pdf", MIMEType: "application/pdf", SizeBytes: 4096}},
 		snapAt,
 	)
@@ -54,7 +54,7 @@ func TestSnapshotJSONRoundTrip(t *testing.T) {
 func TestSnapshotJSONOmitsEmptyToolNames(t *testing.T) {
 	snap, err := BuildSnapshot(
 		ConvMeta{Title: "t", Model: "m"},
-		[]llm.Message{{Role: llm.RoleUser, Content: "hi, no tool calls here"}},
+		Branch{Messages: []llm.Message{{Role: llm.RoleUser, Content: "hi, no tool calls here"}}},
 		nil,
 		time.Now(),
 	)
@@ -75,7 +75,7 @@ func TestSnapshotJSONOmitsEmptyToolNames(t *testing.T) {
 func TestSnapshotJSONDeterministic(t *testing.T) {
 	snap, err := BuildSnapshot(
 		ConvMeta{Title: "t", Model: "m"},
-		hostileHistory(),
+		Branch{Messages: hostileHistory()},
 		[]ArtifactMeta{{AssetID: "a1", FileName: "f.txt", MIMEType: "text/plain", SizeBytes: 1}},
 		time.Now(),
 	)

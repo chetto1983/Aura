@@ -47,3 +47,38 @@ func TestListInterruptedTurnsReturnsTheCodeOfEachMarkedTurn(t *testing.T) {
 		t.Fatal("ListInterruptedTurns accepted a malformed conversation id")
 	}
 }
+
+// A share reads the branch with each interrupted round's code keyed by its message's index, so the
+// code lands on the message it was written for even though the history carries no seq.
+func TestLoadBranchHistoryKeysEachCodeByItsMessage(t *testing.T) {
+	pool := migratedPool(t)
+	s := newStore(t, pool)
+	convID := newConversation(t, s)
+	ctx := ownerCtx()
+	for _, p := range []AppendTurnParams{
+		{Seq: 1, Role: llm.RoleSystem, Content: "you are aura"},
+		{Seq: 2, Role: llm.RoleUser, Content: "summarise the report"},
+		{Seq: 3, Role: llm.RoleAssistant, Content: "[run interrupted]", Interrupted: InterruptedTimeout},
+		{Seq: 4, Role: llm.RoleUser, Content: "summarise the report"},
+		{Seq: 5, Role: llm.RoleAssistant, Content: "Here is the summary."},
+	} {
+		p.ConversationID = convID
+		if err := s.AppendTurn(ctx, p); err != nil {
+			t.Fatalf("AppendTurn seq %d: %v", p.Seq, err)
+		}
+	}
+
+	msgs, reasons, err := s.LoadBranchHistory(ctx, convID, 0)
+	if err != nil {
+		t.Fatalf("LoadBranchHistory: %v", err)
+	}
+	if len(msgs) != 5 || msgs[2].Content != "[run interrupted]" {
+		t.Fatalf("messages = %+v, want the five turns in order", msgs)
+	}
+	if want := map[int]InterruptedReason{2: InterruptedTimeout}; !reflect.DeepEqual(reasons, want) {
+		t.Fatalf("reasons = %v, want %v", reasons, want)
+	}
+	if _, _, err := s.LoadBranchHistory(ctx, "not-a-uuid", 0); err == nil {
+		t.Fatal("LoadBranchHistory accepted a malformed conversation id")
+	}
+}

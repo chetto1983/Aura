@@ -36,6 +36,10 @@ export interface SnapshotTurn {
    *  NEVER the call's parameters or its returned data (the D-08 hard redaction rule).
    *  Absent (not merely empty) when no tool was called. */
   readonly tool_names?: readonly string[];
+  /** Migration 0164: the reason code of an assistant turn written for a round that ended with no
+   *  answer. The page says the reason in its reader's language instead of `text`, the model's
+   *  English record. Absent on every other turn, and in a share minted before the column. */
+  readonly interrupted?: string;
 }
 
 /** Mirrors internal/share.SnapshotArtifact — the 4-key allowlist descriptor for one delivered,

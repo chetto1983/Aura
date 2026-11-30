@@ -2,6 +2,7 @@ import { act, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../i18n/i18n';
 import { ExternalStoreChat } from '../ExternalStoreChat';
+import { VoiceModeContext, type VoiceModeState } from '../voice/voiceModeContext';
 import { jsonResponse, messagesSnapshotResponse, renderChat } from './chatTestHarness';
 
 // The 2026-11-29 lab VM run: the Italian cockpit showed the English notice the runner writes
@@ -20,6 +21,18 @@ const ITALIAN: Record<string, string> = {
   internal: 'Un errore interno ha fermato l’esecuzione',
 };
 
+// Read aloud renders only with text-to-speech available, so the thread runs with it on: the
+// ordinary answer beside the notice shows it, which is what makes its absence on the notice mean
+// something.
+const TTS_ON: VoiceModeState = {
+  caps: { tts: true, stt: false },
+  voiceMode: false,
+  turnWasDictated: false,
+  toggleVoiceMode: () => undefined,
+  markTurnDictated: () => undefined,
+  clearTurnDictated: () => undefined,
+};
+
 function serveThread(assistant: Record<string, unknown>) {
   vi.stubGlobal(
     'fetch',
@@ -29,28 +42,42 @@ function serveThread(assistant: Record<string, unknown>) {
           ? messagesSnapshotResponse([
               { id: 'msg-1', role: 'user', content: 'riassumi il rapporto' },
               { id: 'msg-2', role: 'assistant', content: NOTICE, ...assistant },
+              { id: 'msg-3', role: 'user', content: 'riassumi il rapporto' },
+              { id: 'msg-4', role: 'assistant', content: 'Ecco il riassunto.' },
             ])
           : jsonResponse([]),
       ),
     ),
   );
-  renderChat(<ExternalStoreChat threadId="conv-1" />);
+  renderChat(
+    <VoiceModeContext.Provider value={TTS_ON}>
+      <ExternalStoreChat threadId="conv-1" />
+    </VoiceModeContext.Provider>,
+  );
+}
+
+async function switchTo(language: 'en' | 'it') {
+  await act(async () => {
+    await i18n.changeLanguage(language);
+  });
+}
+
+function turnOf(element: Element): Element {
+  const turn = element.closest('[data-message-role="assistant"]');
+  if (turn === null) throw new Error('not inside an assistant turn');
+  return turn;
 }
 
 describe('an interrupted round in the transcript', () => {
   afterEach(async () => {
     vi.unstubAllGlobals();
-    await act(async () => {
-      await i18n.changeLanguage('en');
-    });
+    await switchTo('en');
   });
 
   it.each(Object.entries(ITALIAN))(
-    'says the %s reason in Italian and keeps Regenerate',
+    'says the %s reason in Italian and keeps only Regenerate',
     async (code, italian) => {
-      await act(async () => {
-        await i18n.changeLanguage('it');
-      });
+      await switchTo('it');
       serveThread({ interrupted: code });
 
       const notice = (await screen.findByText(italian, { exact: false })).closest(
@@ -61,16 +88,29 @@ describe('an interrupted round in the transcript', () => {
       expect(notice.getAttribute('data-interrupted-reason')).toBe(code);
       expect(notice.textContent).toContain('rimandala per riprovare');
       expect(screen.queryByText(/run interrupted/)).toBeNull();
-      const turn = notice.closest('[data-message-role="assistant"]');
-      expect(turn?.querySelector('[aria-label="Rigenera"]')).not.toBeNull();
-      expect(turn?.querySelector('[aria-label="Copia"]')).toBeNull();
+      const turn = turnOf(notice);
+      expect(turn.querySelector('[aria-label="Rigenera"]')).not.toBeNull();
+      expect(turn.querySelector('[aria-label="Copia"]')).toBeNull();
+      expect(turn.querySelector('[aria-label="Leggi ad alta voce"]')).toBeNull();
+      const answer = turnOf(screen.getByText('Ecco il riassunto.'));
+      expect(answer.querySelector('[aria-label="Leggi ad alta voce"]')).not.toBeNull();
     },
   );
 
+  it('says it in English for an English reader', async () => {
+    serveThread({ interrupted: 'unavailable' });
+
+    const notice = (
+      await screen.findByText('The model provider was unavailable or overloaded.', { exact: false })
+    ).closest('[data-interrupted-reason]');
+    expect(notice?.textContent).toBe(
+      'The model provider was unavailable or overloaded. The question above is unanswered: send it again to retry.',
+    );
+    expect(screen.queryByText(/run interrupted/)).toBeNull();
+  });
+
   it('leaves an unmarked turn as it is, even with the same English sentence', async () => {
-    await act(async () => {
-      await i18n.changeLanguage('it');
-    });
+    await switchTo('it');
     serveThread({});
 
     expect(await screen.findByText(/run interrupted before it produced an answer/)).toBeTruthy();

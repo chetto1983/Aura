@@ -955,6 +955,7 @@ SELECT conversation_id, seq, content, word_similarity($1, content) AS sim
 FROM aura.conversation_turns
 WHERE $1 <% content
   AND role IN ('user', 'assistant')
+  AND interrupted_reason IS NULL
 ORDER BY sim DESC, created_at DESC
 LIMIT $2
 `
@@ -979,7 +980,9 @@ type SearchConversationTurnsRow struct {
 // answers it from the gin_trgm_ops index as `content %> query`.
 // Only user and assistant turns: the thread never shows a tool turn as a message (its text
 // is the result inside the assistant's tool card) nor a system turn, and tool output took
-// half the hits (prd.md §7). The filter stays here, before the LIMIT.
+// half the hits (prd.md §7). Nor the turn of an interrupted round (migration 0164): the thread
+// shows its reason code translated, never its text, which is the model's English record. A turn
+// that predates the column has NULL and stays searchable. The filters stay here, before the LIMIT.
 func (q *Queries) SearchConversationTurns(ctx context.Context, arg SearchConversationTurnsParams) ([]SearchConversationTurnsRow, error) {
 	rows, err := q.db.Query(ctx, searchConversationTurns, arg.Query, arg.MaxHits)
 	if err != nil {

@@ -47,6 +47,10 @@ type SnapshotTurn struct {
 	Role      string   `json:"role"`
 	Text      string   `json:"text"`
 	ToolNames []string `json:"tool_names,omitempty"`
+	// Interrupted is the reason code of an assistant turn written for a round that ended with no
+	// answer (migration 0164); the share page says the reason in its reader's language instead of
+	// Text, the model's English record of it.
+	Interrupted string `json:"interrupted,omitempty"`
 }
 
 // SnapshotArtifact is the 4-key allowlist descriptor for one delivered
@@ -72,6 +76,13 @@ type ConvMeta struct {
 	CreatedAt time.Time
 }
 
+// Branch is the shared branch as BuildSnapshot reads it: the owner-trusted message history, and
+// the reason code of each interrupted round in it keyed by its message's index.
+type Branch struct {
+	Messages    []llm.Message
+	Interrupted map[int]string
+}
+
 // ArtifactMeta is the narrow local input for one delivered artifact —
 // exactly the four fields projectArtifact allowlists into a
 // SnapshotArtifact. It deliberately has no path-shaped field: a caller
@@ -91,7 +102,7 @@ type ArtifactMeta struct {
 const schemaVersion1 = 1
 
 // BuildSnapshot is the ONLY function in the repo that accepts an
-// []llm.Message and returns share-bound data — the SC3 trust boundary. The
+// []llm.Message (in a Branch) and returns share-bound data — the SC3 trust boundary. The
 // recipient's browser is NOT a trust boundary (R-09: unlike the 37A
 // client-side path strip, which runs in the OWNER's own session); this
 // constructor is where redaction must complete before any byte leaves the
@@ -103,7 +114,7 @@ const schemaVersion1 = 1
 // Turns and Artifacts are built by the allowlist projections in redact.go
 // (projectTurns / projectArtifact) — this function never touches a message
 // or artifact field directly, so the allowlist boundary stays in one place.
-func BuildSnapshot(conv ConvMeta, msgs []llm.Message, artifacts []ArtifactMeta, snapshotAt time.Time) (Snapshot, error) {
+func BuildSnapshot(conv ConvMeta, branch Branch, artifacts []ArtifactMeta, snapshotAt time.Time) (Snapshot, error) {
 	snapArtifacts := make([]SnapshotArtifact, 0, len(artifacts))
 	for _, a := range artifacts {
 		snapArtifacts = append(snapArtifacts, projectArtifact(a))
@@ -114,7 +125,7 @@ func BuildSnapshot(conv ConvMeta, msgs []llm.Message, artifacts []ArtifactMeta, 
 		Model:         conv.Model,
 		CreatedAt:     conv.CreatedAt,
 		SnapshotAt:    snapshotAt,
-		Turns:         projectTurns(msgs),
+		Turns:         projectTurns(branch),
 		Artifacts:     snapArtifacts,
 	}, nil
 }

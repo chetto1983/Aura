@@ -13,9 +13,15 @@ Notable changes to Aura, newest first. Each section is also the text of its
   unavailable, refused or rejected the request, or an internal error stopped it, and that you
   can send the question again. Regenerate stays on that turn; Copy and Read aloud do not, since
   there is no answer to copy.
+- A shared conversation says the reason in its reader's language too, without the "send it
+  again" part, which a reader of a share cannot do. This holds for shares created or updated
+  from this release on. A share made before keeps the English line until its owner updates it.
+- Conversation search (in the cockpit, Telegram `/search` and the CLI) no longer returns that
+  line, since it is not something anyone wrote or would search for.
 - The reason is now stored as a code next to the turn (migration 0164). Turns written before
-  this release keep their English line, because the reason they record is only in that text.
-  The model still reads the English line in its history, unchanged.
+  this release keep their English line, in the chat, in shares and in search, because the
+  reason they record is only in that text. The model still reads the English line in its
+  history, unchanged.
 
 ### Telegram no longer goes deaf after a network hiccup
 

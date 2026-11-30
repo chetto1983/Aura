@@ -1,5 +1,5 @@
 // Unit tier (no build tag): the LOOP-05 / F-005 / D-08 sidecar fence. It drives
-// BOTH loadTurns (via LoadHistory) and loadBranchTurns (via LoadBranchHistory)
+// BOTH loadTurns (via LoadHistory) and loadBranchTurns (via loadBranchDisplayTurns)
 // through the in-memory sqlc.DBTX fake over a real tmpfs runDir, proving the
 // reconstruct-don't-trust reader (readTurnSidecar) never touches the DB
 // content_sidecar_path column value: a poisoned absolute path, a `..` traversal,
@@ -32,7 +32,7 @@ func fenceLoaders() []fenceLoader {
 			return s.LoadHistory(context.Background(), convID)
 		}},
 		{"loadBranchTurns", func(s *Store, convID string) ([]llm.Message, error) {
-			return s.LoadBranchHistory(context.Background(), convID, 2)
+			return s.branchMessages(context.Background(), convID, 2)
 		}},
 	}
 }
