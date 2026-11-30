@@ -110,7 +110,8 @@ async function expectGrownAround(page: Page, before: Positions) {
   const after = await settledPositions(page);
   expect(Object.keys(after).sort()).toEqual(['#1:0', '#1:1', '#1:2', '#1:3', '#1:4']);
   expectUnmoved(before, after);
-  const path = page.getByLabel('Selected path');
+  // Exact: the pane's splitter is labelled "Resize selected path", which a substring match also finds.
+  const path = page.getByLabel('Selected path', { exact: true });
   for (const caption of ['Alpha', 'Bravo', 'Delta', 'Echo'])
     await expect(path).toContainText(caption);
   await expect(path).not.toContainText('Charlie');
