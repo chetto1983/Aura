@@ -43,7 +43,7 @@ export const settingsEn = {
     },
     standingApprovals: {
       heading: 'Standing approvals',
-      body: 'Actions you told Aura to always approve. Until you revoke one here, Aura runs it without stopping to ask. This includes scheduled tasks and workers running without you.',
+      body: 'Actions you told Aura to always approve. Where this profile applies them, Aura runs each one without stopping to ask until you revoke it here, also in scheduled tasks and in workers running without you.',
       empty: 'No standing approvals. Aura asks before every destructive action.',
       error: 'Could not load your standing approvals.',
       revoke: 'Revoke',
@@ -52,7 +52,7 @@ export const settingsEn = {
       notEnforced:
         'Tool policies and standing approvals below are saved but not applied on this profile (dev or local_trusted).',
       grantsNotApplied:
-        'Standing approvals below are saved but not applied on this profile (server_production): no action runs on one of them. The tool policies still apply.',
+        'Standing approvals below are saved but not applied on this profile (server_production): none of them lets an action run. The tool policies still apply.',
     },
     toolPolicies: {
       heading: 'Tool policies',
@@ -299,7 +299,7 @@ export const settingsIt = {
     },
     standingApprovals: {
       heading: 'Approvazioni permanenti',
-      body: 'Azioni per cui hai detto ad Aura di approvare sempre. Finché non le revochi qui, Aura le esegue senza fermarsi a chiedere. Vale anche per i task programmati e per i worker che girano senza di te.',
+      body: 'Azioni per cui hai detto ad Aura di approvare sempre. Dove questo profilo le applica, Aura le esegue senza fermarsi a chiedere finché non le revochi qui, anche nei task programmati e nei worker che girano senza di te.',
       empty: 'Nessuna approvazione permanente. Aura chiede prima di ogni azione distruttiva.',
       error: 'Non riesco a caricare le tue approvazioni permanenti.',
       revoke: 'Revoca',
@@ -308,7 +308,7 @@ export const settingsIt = {
       notEnforced:
         'Le policy degli strumenti e le approvazioni permanenti qui sotto sono salvate ma non applicate su questo profilo (dev o local_trusted).',
       grantsNotApplied:
-        'Le approvazioni permanenti qui sotto sono salvate ma non applicate su questo profilo (server_production): nessuna azione viene eseguita in base a una di esse. Le regole sugli strumenti restano valide.',
+        'Le approvazioni permanenti qui sotto sono salvate ma non applicate su questo profilo (server_production): nessuna di esse lascia eseguire un’azione. Le regole sugli strumenti restano valide.',
     },
     toolPolicies: {
       heading: 'Regole sugli strumenti',
