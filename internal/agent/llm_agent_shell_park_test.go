@@ -207,6 +207,46 @@ func TestAskPolicyOnShellGivesOneCardWithOptions(t *testing.T) {
 	}
 }
 
+// F-1 (live, 2026-11-30): an ask policy on a harmless command showed the gateway's generic card,
+// which names the argument and not the command. The operator ruled that the shell's own card shows
+// it instead: command, cwd and digest, with the gateway's options and subject.
+func TestAskPolicyOnAHarmlessCommandShowsTheShellCard(t *testing.T) {
+	const echoArgs = `{"command":"echo hi"}`
+	f := newShellFixture(t, config.ProfileSingleUserHardened)
+	f.gw.SetPolicyStore(askPolicies{})
+	f.track("cd /workspace/proj")
+	evs := runAgent(t, f.agent(nil, nil, callsRound(toolCall("R", "shell_exec", echoArgs))), personCtx())
+
+	pauses := pausesIn(evs)
+	if len(pauses) != 1 || pauses[0].Approval == nil {
+		t.Fatalf("pauses = %+v, want one card", pauses)
+	}
+	p := pauses[0]
+	if p.Approval.Source != approvalSourceGateway || p.Approval.Presentation.Key != approvaltext.ShellKey ||
+		p.Approval.SubjectTool != "shell_exec" {
+		t.Fatalf("approval = %+v, want the shell's card on the gateway's source and subject", p.Approval)
+	}
+	if params := p.Approval.Presentation.Params; params["command"] != "echo hi" || params["cwd"] != "/workspace/proj" ||
+		params["digest"] != tools.ShellApprovalDigest("echo hi", "/workspace/proj") {
+		t.Fatalf("card params = %+v, want the command, its cwd and their digest", params)
+	}
+	if !strings.Contains(p.Question, "cwd: /workspace/proj\ncommand:\necho hi") {
+		t.Fatalf("question = %q, want the command and its cwd", p.Question)
+	}
+	var executed map[string]string
+	if err := json.Unmarshal(p.Approval.ExecuteArgs, &executed); err != nil || executed["cwd"] != "/workspace/proj" {
+		t.Fatalf("execute args = %s, %v; want the cwd the card shows", p.Approval.ExecuteArgs, err)
+	}
+	key := gateway.ReservationKey{ConversationID: f.sessionID, ToolCallID: "R"}
+	review, err := f.gw.Review(personCtx(), f.shell.Spec(), json.RawMessage(echoArgs), key, nil)
+	if err != nil || !review.Needed || len(p.Options) != len(review.Options) {
+		t.Fatalf("options = %+v, gateway review = %+v, %v; want the gateway's options", p.Options, review, err)
+	}
+	if got := f.box.Commands(); slices.Contains(got, "echo hi") {
+		t.Fatalf("the box ran %v before the accept", got)
+	}
+}
+
 // T8-Q1: a review the tool cannot complete refuses the call with its own words, and parks nothing.
 func TestShellReviewErrorRefusesTheCall(t *testing.T) {
 	f := newShellFixture(t, config.ProfileSingleUserHardened)

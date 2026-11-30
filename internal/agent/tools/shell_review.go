@@ -98,6 +98,20 @@ func addCallOptions(card approvaltext.Presentation, args shellExecArgs) string {
 // name the box's starting directory. A cwd the model wrote is the one the operator approves,
 // and runs there. Either way the command runs where the card said, or not at all.
 func (s *ShellExec) ReviewCall(ctx context.Context, raw json.RawMessage) (CallReview, error) {
+	return s.review(ctx, raw, true)
+}
+
+// GatewayCard is the card for a command the gateway asks about (an ask policy) and the shell's own
+// rule does not: the same command, cwd and digest, so the operator never approves a shell command
+// unseen (F-1, operator's ruling 2026-11-30). The gateway's options and subject stay, so it offers
+// no "always" of its own.
+func (s *ShellExec) GatewayCard(ctx context.Context, raw json.RawMessage) (CallReview, error) {
+	return s.review(ctx, raw, false)
+}
+
+// review builds the shell's card. ownRule applies the shell's destructive patterns and standing
+// grants first; without it every well-formed command gets a card.
+func (s *ShellExec) review(ctx context.Context, raw json.RawMessage, ownRule bool) (CallReview, error) {
 	var args shellExecArgs
 	var fields map[string]json.RawMessage
 	if json.Unmarshal(raw, &args) != nil || json.Unmarshal(raw, &fields) != nil || fields == nil ||
@@ -108,8 +122,10 @@ func (s *ShellExec) ReviewCall(ctx context.Context, raw json.RawMessage) (CallRe
 	if _, install := skillsInstallSource(command); install {
 		return CallReview{}, nil
 	}
-	if destructive, err := destructiveShellMatch(command); err != nil || !destructive {
-		return CallReview{}, err
+	if ownRule {
+		if destructive, err := destructiveShellMatch(command); err != nil || !destructive {
+			return CallReview{}, err
+		}
 	}
 	if _, err := s.Router.Route(ctx); err != nil {
 		return CallReview{}, fmt.Errorf("shell_exec: your workspace container could not be reached, so the command was not run: %w", err)
@@ -120,9 +136,11 @@ func (s *ShellExec) ReviewCall(ctx context.Context, raw json.RawMessage) (CallRe
 	if !explicit {
 		cwd = orStartDir(tracked)
 	}
-	action := s.standingActionFor(command, cwd, args.Env)
-	if s.standing(ctx, action) {
-		return CallReview{}, nil
+	action := ""
+	if ownRule {
+		if action = s.standingActionFor(command, cwd, args.Env); s.standing(ctx, action) {
+			return CallReview{}, nil
+		}
 	}
 	card := shellCard(command, cwd)
 	if strings.ContainsRune(command+cwd, 0) {

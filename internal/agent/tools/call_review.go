@@ -21,6 +21,14 @@ type CallReviewer interface {
 	ReviewCall(ctx context.Context, raw json.RawMessage) (CallReview, error)
 }
 
+// GatewayCardReviewer is a tool that shows a call the gateway asks about (an ask policy) on its
+// own card when its own review does not ask: the card's text, presentation, executed arguments,
+// binding and ran-note come from the tool, the options and subject from the gateway. A review
+// that is not Needed leaves the gateway's card.
+type GatewayCardReviewer interface {
+	GatewayCard(ctx context.Context, raw json.RawMessage) (CallReview, error)
+}
+
 // CallReview is a tool's answer to "does this call need the operator?". When Needed it carries
 // the card and the arguments that will execute on accept, which may differ from the model's: the
 // card shows exactly what will run.
