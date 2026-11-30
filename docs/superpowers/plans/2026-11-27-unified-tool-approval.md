@@ -789,7 +789,7 @@ type CallReview struct {
     - `TestRepairGivesNoStandInToAnOpenCall`: `assistant{A,G}, tool(A)` with `{seq, G}` open stays as is.
     - `TestRepairStillRecoversAClosedDanglingCall`.
     - `TestRepairKeysTheOpenCallByItsTurn` (XS-G3): `G` dangling at seq 4 and open at seq 9; seq 4 gets its stand-in, and seq 9 none.
-    - `TestManagedAndDisplayRepairAgree`: the same fixture through `LoadManagedHistory` and `LoadDisplayTurns` gives the same pairs.
+    - `TestManagedAndDisplayRepairAgree`: the same fixture through `LoadManagedHistory` and `LoadDisplayTurns` gives the same pairs. 4443340e7 replaced it with the db_integration `TestManagedAndDisplayLoadersAgree` in `store_display_integration_test.go`, which runs the fixture through the Store and both loaders.
   - `llm_agent_approved_test.go`:
     - `TestApprovedCallRunsBeforeTheFirstModelCall`.
     - `TestApprovedCallsRunAsOneBatch` (AD-H3 sc. 4): two accepted calls yield both Starts before either `Execute` runs.
