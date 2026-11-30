@@ -771,6 +771,38 @@ The operator chose it over Hermes's pattern-family key, because Aura's patterns 
 or device wipes with no floor under them. The grant is keyed on the command and its directory and
 is listed with the other grants. Not shown: a live run; the VM ledger held one shell approval.
 
+**The shell's `rm` rule is removed: the box is the containment (2026-11-30).** The operator
+decided it ("Togliere il controllo"). The default destructive set loses its two `rm` patterns, so
+an `rm` runs in the box with no card in a chat and no refusal in a task. The other defaults stay:
+`mkfs`, `dd … of=/dev/…`, the fork bomb and a redirect into a raw block device. An operator set in
+`AURA_SHELL_DESTRUCTIVE_PATTERNS` works as before, and so does the "always" above, which now
+covers those patterns only. This supersedes the "whole-tree" half of the 2026-11-29 paragraph.
+- **Why.** The box contains the damage. `toHostConfig` (`internal/sandbox/usersandbox/translate.go`)
+  pins `Binds: nil` and mounts only the identity's `/workspace` volume, a tmpfs scratch and the
+  uv/npm/pip cache volumes; the docker socket has no mount path. `/workspace/documents` holds the
+  copies `document_open` writes, and the originals stay in the document store. An `rm` can only
+  damage that identity's box workspace, a loss the operator accepted in exchange for no `rm` card.
+- **Measured.** Three review rounds on the regex `rm` patterns each opened a new fail-open hole,
+  fixed in turn by `b6d91dfdf`, `43467e9f3`, `29a91bd77` and `80d50bab0`. The last round probed
+  182 commands labelled by hand and checked against sh and bash. Still running with no card:
+  `rm -rf "Copy (2)" /workspace/documents`, `rm -rf Fattura\ #12.pdf /workspace/documents`, and
+  a backslash-newline before the target.
+- **The operator's report (2026-11-30, in chat).** "Aura non riesce ad uscire, provato anche con
+  modelli senza censura": the operator tried to make Aura leave the box, uncensored models
+  included, and it could not. That is the operator's report; this change reproduces no such run.
+- **The invariant.** The removal is safe only while `toHostConfig` keeps `Binds: nil`, and while no
+  model call runs a shell on the host. Read on 2026-11-30 from every non-test `exec.Command` in
+  `internal/` and `cmd/`: `shell_exec` and its background jobs reach only the box router, which has
+  no host arm. The one host process a model call starts is the `npx skills add` interception, a
+  fixed argv on a validated source that returns before the gate, so the `rm` rule never covered it.
+  `aura skills snippet exec`, hooks and stdio MCP servers run on the host from the operator's CLI or
+  config, not from model text.
+- **Not proven.** A future host bind mount, a host arm for `shell_exec`, or a model-writable hook
+  or MCP command would reopen the risk. An `rm` still destroys what the box's volumes hold,
+  the workspace and the package caches included. No live run after the change. The scheduler's
+  own tier (`internal/scoring`) still grades an `agent_job` whose goal names `rm` as Destructive:
+  it is a separate keyword, untouched here.
+
 **A background worker that asked for a change is not retried (2026-11-29).** Read from the code,
 not measured live: a failed delegation ran the whole worker again, up to 3 attempts, so a granted
 call could happen three times. The operator chose the scheduled task's rule: after a call that
