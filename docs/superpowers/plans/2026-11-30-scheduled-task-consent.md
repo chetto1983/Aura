@@ -52,6 +52,18 @@
 - `DBI <pkgs> -run <re>` = the db_integration tier on the **disposable** stack only (`scripts/lib/disposable_stack.sh`, `CI=true`, `-p 1`, torn down after). Never the live `aura` database, never the VM.
 - Web gates run from `D:/Aura/web`: `npx vitest run <files>`, `npm run lint`, `npm run typecheck`.
 
+**Execution rules** (operator's rule, 2026-11-30)
+- **Implementer model.** Tasks 2, 4, 6 and 9 get the strongest implementer model.
+- **Adversarial self-test before commit.** Every implementer attacks its own code with these cases before committing:
+  - fail closed on any error;
+  - boundary inputs;
+  - Go JSON → jsonb → Go round trips;
+  - two answers or two resumes racing;
+  - a restart in the middle.
+- **Reviews.** One review per task. A fix round opens only for a Critical or Important finding, or for spec ❌.
+- **Minors.** A Minor goes to the ledger and is fixed in the next task's commit that touches the same files, or in one sweep in Task 13. It never gets its own review round.
+- **Final review.** One whole-branch review before Task 13's push.
+
 **Test and coverage rules**
 - Realistic fixtures, `goleak` where the package has it, no skip-as-green (`internal/testenv`).
 - Coverage stays ≥85% on the full matrix. `internal/taskconsent` joins `scripts/coverage_package_policy.json` as `{"mode": "target"}`.
