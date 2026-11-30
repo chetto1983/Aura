@@ -41,13 +41,16 @@ func WithDeadline(parent context.Context, deadline time.Time, clock *Clock) (con
 		done:     make(chan struct{}),
 		afters:   map[*afterFunc]struct{}{},
 	}
-	clock.watch(c)
+	// The clock sees c only once its parent's end can reach it and detach is set: a release on a
+	// shared clock arms every context the clock watches, and an expiry before this point would
+	// beat a done parent's error or leave c registered on a live parent.
 	detach := context.AfterFunc(parent, func() { c.cancel(parent.Err()) })
 	c.mu.Lock()
 	c.detach = detach
 	c.mu.Unlock()
 	// A done parent's error wins over a deadline already past: inherit ends c on its first read.
 	if parent.Err() == nil {
+		clock.watch(c)
 		c.arm()
 	}
 	return c, func() { c.cancel(context.Canceled) }

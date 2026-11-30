@@ -82,10 +82,17 @@ func (c *Clock) release() {
 	}
 }
 
+// watch skips a context that has already ended: its forget may have run before this, and the
+// clock would then keep it. The lock order is the clock's, then the context's, as in expireAt.
 func (c *Clock) watch(ctx *deadlineCtx) {
 	c.mu.Lock()
-	c.waiting[ctx] = struct{}{}
-	c.mu.Unlock()
+	defer c.mu.Unlock()
+	ctx.mu.Lock()
+	ended := ctx.err != nil
+	ctx.mu.Unlock()
+	if !ended {
+		c.waiting[ctx] = struct{}{}
+	}
 }
 
 func (c *Clock) forget(ctx *deadlineCtx) {

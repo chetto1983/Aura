@@ -166,3 +166,47 @@ func TestAnEndedCallIsNotKeptByItsRunOrItsClock(t *testing.T) {
 	}
 	t.Fatal("an ended call's context is still reachable from its run or its clock")
 }
+
+// collectedOnOneP reports whether p's context is collected once the runtime has dropped stopped
+// timers. A stopped timer leaves its P's heap lazily, when that P next runs its timers, so the test
+// keeps to one P and sleeps between collections: the sleep makes that P run them.
+func collectedOnOneP(t *testing.T, p weak.Pointer[deadlineCtx]) bool {
+	t.Helper()
+	for range 20 {
+		runtime.GC()
+		if p.Value() == nil {
+			return true
+		}
+		time.Sleep(time.Millisecond)
+	}
+	return false
+}
+
+// endedArmedCall builds a call under run on the run's clock, an hour from its deadline, optionally
+// holds and releases it once so its first timer is replaced, then ends it.
+func endedArmedCall(run context.Context, clock *Clock, reHold bool) weak.Pointer[deadlineCtx] {
+	ctx, cancel := WithDeadline(run, time.Now().Add(time.Hour), clock)
+	if reHold {
+		Hold(ctx)()
+	}
+	cancel()
+	return weak.Make(ctx.(*deadlineCtx))
+}
+
+// An ended call is not kept by the timer that would have expired it, nor by the timer a release
+// replaced: a call timeout is minutes away, and a background call's ceiling longer.
+func TestAnEndedCallIsNotKeptByItsTimers(t *testing.T) {
+	defer runtime.GOMAXPROCS(runtime.GOMAXPROCS(1))
+	for name, reHold := range map[string]bool{"armed once": false, "re-armed by a release": true} {
+		t.Run(name, func(t *testing.T) {
+			shared := NewClock(nil)
+			run, cancelRun := WithDeadline(context.Background(), time.Now().Add(2*time.Hour), shared)
+			defer cancelRun()
+			for i := range 20 {
+				if !collectedOnOneP(t, endedArmedCall(run, shared, reHold)) {
+					t.Fatalf("ended call %d is still reachable", i)
+				}
+			}
+		})
+	}
+}
