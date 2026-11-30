@@ -7,7 +7,7 @@
 // from share_api_internal.go's D-10 bearer-within-auth handlers in the SAME package: read
 // that file's header before assuming this file's owner-gate-first shape generalises there.
 //
-// registerShareRoutes is the single entry point server.go's Mux() calls; it registers this
+// registerShareRoutes is the single entry point server_routes.go's Mux() calls; it registers this
 // file's four owner routes directly and delegates the remaining six (the plan's four plus the
 // two video stream siblings) to registerShareInternalRoutes (share_api_internal.go) and
 // registerSharePublicRoutes (share_api_public.go) — so every route string lives beside the
