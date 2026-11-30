@@ -14,6 +14,9 @@ export interface ToolStatusInput {
   readonly refused?: boolean | undefined;
   /** The call was held behind a parked one and never ran: neither a refusal nor a fault. */
   readonly held?: boolean | undefined;
+  /** A parked call that may have run but whose result was never recorded: shown interrupted,
+   *  ahead of the error it also is. */
+  readonly outcomeUnknown?: boolean | undefined;
   readonly display?: DisplayPayload | undefined;
   readonly partStatus?: ToolCallMessagePartStatus | undefined;
   /** The turn is paused on the person's answer to this call (snapshot `awaitingInput`). */
@@ -25,6 +28,7 @@ export interface ToolStatusInput {
 export function toolStatus(input: ToolStatusInput): ToolStatus {
   if (input.awaitingInput === true && input.result === undefined) return 'running';
   if (input.held === true) return 'notRun';
+  if (input.outcomeUnknown === true) return 'interrupted';
   if (input.refused === true) return 'refused';
   if (input.isError === true) return 'error';
   if (input.display?.type === 'code' && input.display.code?.cancelled === true) return 'canceled';

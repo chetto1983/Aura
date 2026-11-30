@@ -399,6 +399,7 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
     awaitingInput?: unknown;
     refused?: unknown;
     held?: unknown;
+    outcomeUnknown?: unknown;
     startedAt?: unknown;
     finishedAt?: unknown;
   };
@@ -473,6 +474,7 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
         isError?: unknown;
         refused?: unknown;
         held?: unknown;
+        outcomeUnknown?: unknown;
         startedAt?: unknown;
         finishedAt?: unknown;
         display?: unknown;
@@ -488,6 +490,7 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
           isError: p.isError === true ? true : undefined,
           refused: p.refused === true ? true : undefined,
           held: p.held === true ? true : undefined,
+          outcomeUnknown: p.outcomeUnknown === true ? true : undefined,
           startedAt: typeof p.startedAt === 'number' ? p.startedAt : undefined,
           finishedAt: typeof p.finishedAt === 'number' ? p.finishedAt : undefined,
           display: isDisplayPayload(p.display) ? p.display : undefined,
@@ -520,6 +523,7 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
         {...(isError !== undefined ? { isError } : {})}
         {...(part.refused === true ? { refused: true } : {})}
         {...(part.held === true ? { held: true } : {})}
+        {...(part.outcomeUnknown === true ? { outcomeUnknown: true } : {})}
         {...(part.awaitingInput === true ? { awaitingInput: true } : {})}
         {...(startedAt !== undefined ? { startedAt } : {})}
         {...(finishedAt !== undefined ? { finishedAt } : {})}

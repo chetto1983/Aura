@@ -89,6 +89,16 @@ describe('ToolGroup (AC-10)', () => {
     expect(header().querySelector('.bg-danger')).not.toBeNull();
   });
 
+  it('rolls an interrupted member up to the neutral dot, never a success', () => {
+    const unknown = member('b', { isError: true, outcomeUnknown: true });
+    render(<ToolGroup members={[member('a'), unknown, member('c')]} />);
+    const header = screen.getByRole('button', { name: 'Grouped tool activity' });
+    expect(screen.getByTestId('tool-group').className).not.toContain('border-danger/40');
+    expect(header.querySelector('.bg-danger')).toBeNull();
+    expect(header.querySelector('.bg-success')).toBeNull();
+    expect(header.querySelector('.bg-text-faint')).not.toBeNull();
+  });
+
   it('forwards a member display citation click to onOpenSource with that display', () => {
     const onOpenSource = vi.fn();
     const display = {

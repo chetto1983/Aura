@@ -92,6 +92,7 @@ type replayedMessage struct {
 	IsError    bool   `json:"isError"`
 	Refused    bool   `json:"refused"`
 	Held       bool   `json:"held"`
+	Unknown    bool   `json:"outcomeUnknown"`
 }
 
 func replayed(t *testing.T, snap displaySnapshotEvent) []replayedMessage {
@@ -271,7 +272,8 @@ func TestSnapshotReplaysTheOperatorsRejectionAsRefused(t *testing.T) {
 
 // A reload reads every parked call that ended without completing with its real state, never as a
 // completed one (final review B, I1): a decline is refused; expired, not_run and cancelled never
-// ran; unknown is a failure; a not_run a hook vetoed keeps its ledger refusal.
+// ran; unknown is a failure whose outcome is not known (shown as interrupted, FW1b P338d); a
+// not_run a hook vetoed keeps its ledger refusal.
 func TestSnapshotReplaysAClosedParkedCallWithItsState(t *testing.T) {
 	const convID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
 	for _, tc := range []struct {
@@ -279,12 +281,13 @@ func TestSnapshotReplaysAClosedParkedCallWithItsState(t *testing.T) {
 		end                    string
 		meta                   map[string]any
 		failed, refused, never bool
+		unknown                bool
 	}{
 		{status: toolapprovals.StatusDeclined, failed: true, refused: true},
 		{status: toolapprovals.StatusExpired, never: true},
 		{status: toolapprovals.StatusNotRun, never: true},
 		{status: toolapprovals.StatusCancelled, never: true},
-		{status: toolapprovals.StatusUnknown, failed: true},
+		{status: toolapprovals.StatusUnknown, failed: true, unknown: true},
 		{status: toolapprovals.StatusNotRun, end: "error", meta: map[string]any{"gateway_verdict": "deny"}, failed: true, refused: true},
 	} {
 		t.Run(string(tc.status)+tc.end, func(t *testing.T) {
@@ -301,10 +304,11 @@ func TestSnapshotReplaysAClosedParkedCallWithItsState(t *testing.T) {
 			server.SetApprovalStore(approvals)
 			messages := servedSnapshot(t, server, convID)
 			parked, other := messages[2], messages[3]
-			if parked.IsError != tc.failed || parked.Refused != tc.refused || parked.Held != tc.never {
-				t.Fatalf("the %s call replays %+v; want failed %v, refused %v, never ran %v", tc.status, parked, tc.failed, tc.refused, tc.never)
+			if parked.IsError != tc.failed || parked.Refused != tc.refused || parked.Held != tc.never || parked.Unknown != tc.unknown {
+				t.Fatalf("the %s call replays %+v; want failed %v, refused %v, never ran %v, outcome unknown %v",
+					tc.status, parked, tc.failed, tc.refused, tc.never, tc.unknown)
 			}
-			if other.IsError || other.Refused || other.Held {
+			if other.IsError || other.Refused || other.Held || other.Unknown {
 				t.Fatalf("the sibling was marked: %+v", other)
 			}
 		})
