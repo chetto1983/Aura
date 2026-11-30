@@ -81,6 +81,12 @@ commands, task-by-task execution with one atomic commit per task, and a dated fi
 `Decisions taken while writing this plan`, `File structure`, the tasks) is the model: copy it,
 do not invent another.
 
+**Review cadence (operator's rule, 2026-11-30).**
+- **Right the first time.** Risky tasks (gateway, approvals, runner, concurrency, security) get the strongest implementer model. Every implementer brief carries an adversarial self-test to run before committing: fail closed on any error, boundary inputs, Go JSON → jsonb → Go round trips, two answers or resumes racing, a restart in the middle.
+- **One review per task.** A fix round opens only for a Critical or Important finding, or for spec ❌.
+- **Minors never get their own round.** They go in the ledger and are fixed in the next commit that touches their files, or in one sweep at phase close. Every minor is still fixed.
+- **One final whole-branch review** before the push.
+
 **GSD has been retired since 2026-10-09** by the user's decision; its history is in git.
 `.planning/` stays tracked as an archive (`git ls-files .planning` is the inventory) but no new
 plan lands there, and its content is a dated assertion, not current state: compare
@@ -143,6 +149,11 @@ versioned is added with `git add -f`.
   a LiveComponent, and is orthogonal to the source -- it does not appear in the connector
   docs or the connector table at all. One grep of the installed package's `__all__` would
   have found it before the design went the wrong way; the docs alone did not.
+- **LIBRECHAT AND HERMES FIRST.** Before a spec, ruling or design, read how LibreChat (`danny-avila/LibreChat`) and Hermes Agent (`NousResearch/hermes-agent`) solve the same problem, and take the best of the two.
+  - **Where:** shallow clones in `D:/tmp/LibreChat` and `D:/tmp/hermes-agent`. `git pull` them when stale. Read only; never run their code.
+  - **In the spec:** a "LibreChat / Hermes" section with file paths, the commit read, and what Aura takes and why.
+  - **The 2026-11-30 instance:** LibreChat's consent-at-creation model for scheduled runs beat both Hermes's deny-at-once and Aura's own model (`docs/superpowers/specs/2026-11-30-scheduled-task-consent-design.md`).
+- **CLAUDE.md AND MEMORY STAY ALIGNED.** A standing rule given in chat lands in this file and in the session memory in the same step. When the two disagree, fix the wrong one at once. Personal facts (credentials, private details, machine paths) stay out of this public file.
 - **NOT MY WORK.** If you find a bug or a gap, fix it on touch. Never skip it. The one exception: a red that traces to code a live parallel session owns and is still working on is theirs — name the job and the file in one line, and wait for their commit.
 - **READ BEFORE EDIT.** Re-read a file you haven't touched in the last 5 messages.
 - **3-STRIKE RULE.** Same failing approach max 3 times. On strike 3, stop and ask (or, if the cause is a contract gap, measure and record it in the PRD: §PRD-first principle).
@@ -182,6 +193,7 @@ If the implementation is easy to explain, it may be a good idea.
 - **COVERAGE FLOOR 85%.** No job closes below 85% measured coverage across the full tag matrix (unit + integration + smoke), the floor prd.md §18 sets for each coverage authority. A bare unit-only number under 85% is not an acceptable closing metric — report each authority's figure over its full tag matrix (never an average across authorities, see below).
 - **COVERAGE EVIDENCE IS TIERED AND PACKAGE-LOCAL.** `scripts/coverage_gate.sh` defaults to `db_integration`, runs in both `ci.yml` and `skills.yml`, and collects native covdata with `-coverpkg=./internal/...` from tests in `internal` plus `cmd/aura`. The aggregate owned-source floor remains exactly 85%. `scripts/coverage_package_policy.json` additionally classifies every filtered package: packages already compliant keep an exact 85% floor; named low packages keep an exact covered/total non-regression baseline and visible 85% target; inventory or denominator drift fails closed. Two packages delegate, each to a separately release-blocking report measuring the same 85% floor on a denominator this tier can execute: `internal/sandbox/usersandbox` to the native `docker_integration` coverage report, and `internal/arcadedb` to the live `arcadedb_integration` profile, whose `arcadedb_package_coverage` scenario is an Agent Memory hard gate re-checked by release readiness. Never concatenate or average these denominators. **When you add daemon/container-gated runtime code you MUST also write daemon-free unit tests for its pure logic** — spec/tar builders, path-traversal + symlink guards, nil/disabled early-return paths, structural-capability "not supported" errors. **Verify locally BEFORE pushing with `bash scripts/coverage_docker.sh`** — it provisions and drops only the disposable `aura_cov` database and refuses a local `db_integration` run against the live `aura` database unless the explicit danger override is set.
 - **DEFINITION OF DONE.** A job is complete when it is fully validated E2E, scoring >9.8 on a real scenario.
+- **E2E TEST CARDS.** In an E2E run it drives, the agent may approve, decline or edit the approval cards that run raises, using the card's explicit buttons (operator, 2026-11-30). Its writes are `[aura-misura]` and deleted afterwards. An empty "Rispondi" records an accept, so it is never clicked by accident. A card that belongs to the operator's real work is still theirs. The verification file names every card the agent approved.
 - **BASELINE OR DROP.** A component that learns (seed bank, recall, triage, briefing, style) must beat its dumb baseline on out-of-sample data, or it is dropped. No exceptions. The rule was measured on Market_MCP (guiding principle 3) and already practised by the turn-recall gate: here it becomes mandatory for every learned piece.
 - **SPIKE VERDICTS GATE SPECS.** A spec uses a `VALIDATED` finding freely, a `PARTIAL` one only with its declared constraints, and never an `INVALIDATED` one until a later spike overturns it. The vocabulary is `Skill("spike-findings-Aura")`'s; before 2026-10-09 the gate was not written down.
 - **VALIDATIONS ARE A DATED LEDGER.** Every acceptance run on the lab VM leaves a file in `docs/superpowers/verification/`, named by date and scenario, saying what it measured and what it does not prove. A spec closed without its file is not closed (sacchi_agent's `docs/superpowers/validazioni/` pattern).
