@@ -164,7 +164,8 @@ Deny policies are checked before any review, so a denied call is refused, never 
   - **`ask_user`.** A turn that also calls `ask_user` keeps today's precedence (map R4).
 - **Who never parks.** Headless and delegated runs: no person (`personPresent` false), swarm workers, agent_job and
   background delegation. There:
-  - a gateway-sourced need is denied with `no_approver` as today;
+  - a gateway-sourced need is denied with `no_approver` as today, unless an "always" grant answers it (since
+    2026-11-29, approvals without a person, rule 1);
   - a tool-sourced need is refused with a tool result the model can read ("needs the operator, who is not in this
     run"), recorded as a deny fact.
 
@@ -225,6 +226,12 @@ source parks a call the gateway does not ask about, the record carries exactly o
 shows it as "Approva una volta" next to Rifiuta (the cockpit's radio card, Telegram's keyboard, the REPL's numbered
 list, which replaces [y/N] for any approval that carries options). The cockpit's resolve route accepts a parked
 call only by the value of one of its stored options and refuses an empty or unknown accept with 400.
+- **Note 2026-11-30 (FW1b).** The stored-option check is not the cockpit's alone: since FW1 (5d3f140f9) the Runner
+  checks every resume path (`validatePendingResumeDecision`: the resolve route, `/agent/run` `resume[]`, Telegram,
+  the REPL), and `/agent/run` answers 400 to a run that both resumes and sends a message. The REPL's copy is English:
+  it prints the stored English labels ("Approve once") and names the decline "Decline". Since the "always" amendment
+  of the approvals-without-a-person spec (2026-11-29), a destructive shell card is the one tool card that also
+  offers "always", under `single_user_hardened` with no `ask` or `deny` policy on `shell_exec`.
 
 ### Model doctrine
 
@@ -322,7 +329,9 @@ Then live on the VM, as dated files in `docs/superpowers/verification/`:
    gets host review's card only, and `send_email` gets the draft only. When the tool source parks a call that an
    `ask` policy also names, the single card is the tool's, and it shows the gateway's scope options too. Grants keep
    today's meaning: a session or always grant answers only the gateway's need, never a tool's own one-shot need.
-   What needs approval does not change.
+   What needs approval does not change. (Amended 2026-11-29 by the approvals-without-a-person spec's "always"
+   amendment: the shell's destructive command is a tool need an "always" grant answers, for that command text in
+   that directory.)
 3. **Gateway cards keep argument keys only**, plus the target, as today (`approve.go:237-246`), so that secrets and
    message bodies stay off the channel. "The card shows exactly what will run" applies to tool-sourced cards (shell
    command and cwd, plugin commit and digest, task). For a gateway card, what runs is pinned by the stored
@@ -346,9 +355,13 @@ The evidence is `.superpowers/sdd/approval-unify/plan-validation-{codereview,adv
    a call whose approval record is open, whether pending, accepted or running. The same holds for the display. On the
    accept path the model sees exactly one tool message per call id.
 2. **The hard deny stays first.** `server_production`, or no responder, is denied before any authorization or grant
-   is read, as today (WR-01). Under `server_production` the **gateway source** never parks. Tool-sourced approvals keep reaching the operator on
-every profile, as they do today ("what needs approval does not change"). An "always" grant never lets a
-   headless run through.
+   is read, as today (WR-01). Under `server_production` the **gateway source** never parks. Tool-sourced approvals
+   keep reaching the operator on every profile, as they do today ("what needs approval does not change"). An
+   "always" grant never lets a headless run through.
+   - **Superseded 2026-11-29** by the approvals-without-a-person spec, rule 1: under `single_user_hardened` an
+     "always" grant is read with or without a responder, so it lets a headless run (a scheduled job, a worker) through.
+     No responder still means no card, and no session grant or accept is read; `server_production` still refuses
+     before any grant.
 3. **When an accepted call runs.** An accepted call runs only when:
    - no card of the same parked assistant turn is still pending;
    - that turn is the last one on the conversation's path, followed only by its own tool results.
@@ -444,5 +457,10 @@ shell rows were also run through the default patterns.
 ## What this design does not settle
 
 - Message drafts' missing deny-policy check (map R12) is noted, not fixed here.
+- A gated call that is never parked can never be approved (ruling T8-W3, accepted): a call nested inside another
+  tool's call, a delegated dispatch, an unloaded deferred tool, or a call with no identity is refused at dispatch
+  with `approval_not_parked`, and no card is shown. Before this design a nested call reached the relay. Under
+  `single_user_hardened` an "always" grant of the run's identity still lets such a call run, as it does in a
+  headless run (approvals without a person, rule 1); only an approval asked for now is out of reach.
 - Phase 3's fold of `task schedule`.
 - Telegram's long-result rendering after an executed accept.
