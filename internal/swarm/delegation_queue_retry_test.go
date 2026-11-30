@@ -96,13 +96,27 @@ func runDelegation(t *testing.T, client llm.Client, setup func(*RunConfig)) *fak
 	return store
 }
 
-// hardenedWorker gives the worker the strict gateway, with grants when given.
-func hardenedWorker(grants *oneGrant) func(*RunConfig) {
-	return func(rc *RunConfig) {
-		rc.Gateway = gateway.New(config.ProfileSingleUserHardened, &denyFactStore{})
-		if grants != nil {
-			rc.Gateway.SetGrantStore(*grants)
+// hardenedWorker gives the worker the gated delete and the strict gateway, writing its facts to
+// facts, with grants when given.
+func hardenedWorker(rc *RunConfig, skill *gatedSkill, facts *denyFactStore, grants *oneGrant) {
+	rc.ParentRegistry.Register(skill)
+	rc.Gateway = gateway.New(config.ProfileSingleUserHardened, facts)
+	if grants != nil {
+		rc.Gateway.SetGrantStore(*grants)
+	}
+}
+
+// assertRefusals checks that the gateway refused the gated call n times for want of an approver.
+func assertRefusals(t *testing.T, facts *denyFactStore, n int) {
+	t.Helper()
+	var got int
+	for _, reason := range facts.reasons() {
+		if reason == "no_approver" {
+			got++
 		}
+	}
+	if got != n {
+		t.Fatalf("no_approver refusals = %d (facts %v), want %d", got, facts.reasons(), n)
 	}
 }
 
@@ -125,23 +139,22 @@ func TestDelegationRetriesOnlyAWorkerThatChangedNothing(t *testing.T) {
 		name        string
 		client      llm.Client
 		setup       func(*RunConfig)
-		skill       bool
+		refused     bool
 		wantRetries int
 		wantCause   string
 	}{
 		{name: "read only", client: failingAfter("echo", `{}`), wantRetries: 1},
 		{name: "changes state", client: failingAfter("send_note", `{}`), wantCause: "scripted model failure"},
-		{name: "a refused call", client: failingAfter("skill_manage", deleteSkillArgs), setup: hardenedWorker(nil),
-			skill: true, wantCause: "scripted model failure"},
+		{name: "a refused call", client: failingAfter("skill_manage", deleteSkillArgs), refused: true, wantCause: "scripted model failure"},
 		{name: "stalled after a read", client: stallingAfter("echo", `{}`), setup: stalls, wantRetries: 1},
 		{name: "stalled after a write", client: stallingAfter("send_note", `{}`), setup: stalls, wantCause: "stalled"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			defer goleak.VerifyNone(t)
-			skill := &gatedSkill{}
+			skill, facts := &gatedSkill{}, &denyFactStore{}
 			store := runDelegation(t, tc.client, func(rc *RunConfig) {
-				if tc.skill {
-					rc.ParentRegistry.Register(skill)
+				if tc.refused {
+					hardenedWorker(rc, skill, facts, nil)
 				}
 				if tc.setup != nil {
 					tc.setup(rc)
@@ -150,6 +163,9 @@ func TestDelegationRetriesOnlyAWorkerThatChangedNothing(t *testing.T) {
 
 			if skill.executions != 0 {
 				t.Fatalf("the refused call ran %d times", skill.executions)
+			}
+			if tc.refused {
+				assertRefusals(t, facts, 1)
 			}
 			if got := len(store.retriesSnapshot()); got != tc.wantRetries {
 				t.Fatalf("retries = %d, want %d", got, tc.wantRetries)
@@ -195,18 +211,16 @@ func TestABackgroundWorkerRunsOnlyAGrantedCall(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			defer goleak.VerifyNone(t)
-			skill := &gatedSkill{}
+			skill, facts := &gatedSkill{}, &denyFactStore{}
 			client := agenttest.NewFakeClient(
 				agenttest.ToolCallTurn(agenttest.MakeToolCall("g1", "skill_manage", deleteSkillArgs)),
 				agenttest.TextChunks("stop", "done"),
 			)
-			runDelegation(t, client, func(rc *RunConfig) {
-				rc.ParentRegistry.Register(skill)
-				hardenedWorker(tc.grants)(rc)
-			})
+			runDelegation(t, client, func(rc *RunConfig) { hardenedWorker(rc, skill, facts, tc.grants) })
 			if skill.executions != tc.wantRuns {
 				t.Fatalf("executions = %d, want %d", skill.executions, tc.wantRuns)
 			}
+			assertRefusals(t, facts, 1-tc.wantRuns)
 		})
 	}
 }
