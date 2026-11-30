@@ -29,8 +29,10 @@ import (
 )
 
 // fakeDBTX is an in-memory sqlc.DBTX. It scripts ONE result-set per kind (QueryRow,
-// Query, Exec) — enough for the single-statement Store methods under test. QueryRow
-// returns queryRowVal; Query returns queryRows (or queryErr); Exec returns execErr.
+// Query, Exec) — enough for the Store methods under test. QueryRow returns queryRowVal;
+// Query returns queryRows, or queryErr, or for the Nth call a non-nil queryErrs[N-1] (so a
+// method's second read can fail after its first succeeded); Exec returns execErr, with the
+// Nth call's tag from execTags.
 type fakeDBTX struct {
 	execErr   error
 	execTags  []pgconn.CommandTag

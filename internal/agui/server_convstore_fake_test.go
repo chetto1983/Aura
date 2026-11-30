@@ -35,6 +35,8 @@ type fakeConvStore struct {
 	// interruptedErr fails that read for the fail-soft snapshot test.
 	interrupted    map[string][]conversations.InterruptedTurn
 	interruptedErr error
+	// attachments seeds ListTurnAttachments, by thread.
+	attachments map[string][]conversations.TurnAttachments
 }
 
 func (f *fakeConvStore) ListHeldToolTurns(_ context.Context, id string) ([]int, error) {
@@ -75,7 +77,7 @@ func (f *fakeConvStore) LoadDisplayTurns(_ context.Context, id string) ([]conver
 }
 
 func (f *fakeConvStore) ListTurnAttachments(_ context.Context, id string) ([]conversations.TurnAttachments, error) {
-	return nil, nil
+	return f.attachments[id], nil
 }
 
 func (f *fakeConvStore) LoadDump(context.Context, string) (conversations.Dump, error) {
