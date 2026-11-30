@@ -22,12 +22,12 @@ const (
 	Normal RiskTier = "normal"
 	// Risky is irreversible OR broad blast radius OR persistent self-modification.
 	Risky RiskTier = "risky"
-	// Destructive is rm -rf, drop table, force push, send-to-third-party, etc.
+	// Destructive is drop table, force push, send-to-third-party, etc.
 	Destructive RiskTier = "destructive"
 )
 
-// TaskArgs is the scheduler-tier input. Built + unit-tested now (D-11) but has
-// NO runtime consumer in Phase 8 — the Scheduler (P10) wires it later (D-12).
+// TaskArgs is the scheduler-tier input: the task tool, the gateway's classifier, the cron
+// dispatcher and `aura task` grade a task with it.
 type TaskArgs struct {
 	Kind         string // reminder | agent_job | backup_postgres
 	ScheduleKind string // oneoff | daily | every_hour | every_minute | ...
@@ -74,11 +74,14 @@ func bumpTier(t RiskTier) RiskTier {
 	return tierOrder[next]
 }
 
-var destructiveKeyword = regexp.MustCompile(`(?i)\b(rm|delete|drop|purge|truncate)\b`)
+// destructiveKeyword names what a job can destroy outside the box: mail, calendar, a database.
+// rm is not in it (prd.md §5, 2026-11-30): a job's rm runs in the identity's box, which holds
+// nothing of the host.
+var destructiveKeyword = regexp.MustCompile(`(?i)\b(delete|drop|purge|truncate)\b`)
 
 // ComputeTaskTier classifies a scheduler task from its base kind, then applies
-// the UP-only modifier table (D-11; unwired in Phase 8 per D-12). An agent_job
-// whose payload matches a destructive keyword jumps straight to Destructive.
+// the UP-only modifier table (D-11). An agent_job whose payload matches a
+// destructive keyword jumps straight to Destructive.
 func ComputeTaskTier(a TaskArgs) RiskTier {
 	tier := baseTaskTier(a)
 	for range taskModifierBumps(a) {
@@ -116,7 +119,7 @@ func taskModifierBumps(a TaskArgs) int {
 	return bumps
 }
 
-// ComputeSkillTier classifies a skill mutation (D-11; unwired in Phase 8). The
+// ComputeSkillTier classifies a skill mutation (D-11). The
 // body is reserved for future content-based escalation; today the action alone
 // decides the tier, with delete the only Destructive (irreversible) action.
 func ComputeSkillTier(action SkillAction, body string) RiskTier {
@@ -136,7 +139,7 @@ func ComputeSkillTier(action SkillAction, body string) RiskTier {
 func GateRecommended(t RiskTier) bool { return t == Risky || t == Destructive }
 
 // RequiresImmediateAlert reports whether tier meets or exceeds the
-// caller-supplied threshold (D-11; unwired in Phase 8). The threshold is an
+// caller-supplied threshold (D-11). The threshold is an
 // argument, never an env read — config owns AURA_RISK_ALERT_THRESHOLD and an
 // unknown threshold value falls back to Risky via rank.
 func RequiresImmediateAlert(tier, threshold RiskTier) bool {

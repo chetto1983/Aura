@@ -142,7 +142,7 @@ func TestClassifyAgentJobDestructivePayload(t *testing.T) {
 	args := mustArgs(t, map[string]any{
 		"action":  "schedule",
 		"kind":    "agent_job",
-		"payload": map[string]string{"goal": "rm -rf /"},
+		"payload": map[string]string{"goal": "delete every contact"},
 	})
 	if got := classify(taskSpec(), args); got != scoring.Destructive {
 		t.Fatalf("destructive agent_job = %q, want %q", got, scoring.Destructive)
