@@ -59,6 +59,9 @@ func writeDumpTurn(b *strings.Builder, t DumpTurn, callNames map[string]string) 
 			b.WriteString(" · held, not run")
 		}
 	}
+	if t.Interrupted != "" {
+		b.WriteString(" · interrupted: " + string(t.Interrupted))
+	}
 	writeBranchPointers(b, t)
 	if t.InputTokens+t.OutputTokens+t.CachedTokens+t.ContextTokens > 0 {
 		fmt.Fprintf(b, " · tokens in %d · out %d · cached %d · context %d",

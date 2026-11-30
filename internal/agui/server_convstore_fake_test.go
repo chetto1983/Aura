@@ -31,10 +31,16 @@ type fakeConvStore struct {
 	reasoningErr error
 	// held seeds ListHeldToolTurns: the seq of each held tool turn, by thread.
 	held map[string][]int
+	// interrupted seeds ListInterruptedTurns: each round that ended with no answer, by thread.
+	interrupted map[string][]conversations.InterruptedTurn
 }
 
 func (f *fakeConvStore) ListHeldToolTurns(_ context.Context, id string) ([]int, error) {
 	return f.held[id], nil
+}
+
+func (f *fakeConvStore) ListInterruptedTurns(_ context.Context, id string) ([]conversations.InterruptedTurn, error) {
+	return f.interrupted[id], nil
 }
 
 func (f *fakeConvStore) Get(_ context.Context, id string) (conversations.Conversation, error) {

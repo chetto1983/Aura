@@ -41,6 +41,8 @@ type DumpTurn struct {
 	Decision            TurnDecision
 	// Held marks the result of a call that never ran: held behind a parked one, or stopped.
 	Held bool
+	// Interrupted is the reason code of a round that ended with no answer (migration 0164).
+	Interrupted InterruptedReason
 }
 
 // DumpCompaction is one branch's durable summary of its earlier turns.
@@ -125,7 +127,8 @@ func dumpTurnFromRow(r sqlc.ListTurnDumpRow) DumpTurn {
 		Decision: turnDecisionFromColumns(r.RecallContextKey, r.ReasoningEffort, r.ReasoningEffortRequested,
 			r.ReasoningEffortSource, r.ReasoningEffortRouteKey, r.ReasoningEffortPolicyVersion,
 			r.ReasoningEffortOriginRef),
-		Held: r.Held,
+		Held:        r.Held,
+		Interrupted: InterruptedReason(r.InterruptedReason.String),
 	}
 }
 

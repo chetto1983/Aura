@@ -583,6 +583,11 @@ type Querier interface {
 	// credentials into memory to render a name and an expiry.
 	ListIdentityMCPOAuthServers(ctx context.Context, identityID pgtype.UUID) ([]ListIdentityMCPOAuthServersRow, error)
 	ListInFlightToolInvocationsBefore(ctx context.Context, startedAt pgtype.Timestamptz) ([]AuraToolInvocations, error)
+	// Display-only read like ListHeldToolTurns: the assistant turns a round wrote when it ended with
+	// no answer, with the reason code the cockpit translates (migration 0164). The model reads the
+	// English content of the same rows through ListTurnsBySeq, which never selects the code. Sparse:
+	// a thread with no interrupted round costs no row.
+	ListInterruptedTurns(ctx context.Context, conversationID pgtype.UUID) ([]ListInterruptedTurnsRow, error)
 	ListLLMProviderRoutes(ctx context.Context) ([]AuraLlmProviderRoutes, error)
 	// A one-shot whose time passed while it waited for approval (spec 2026-11-05 Part 3, items 5-6).
 	// No age floor: a task stuck before this existed is taken on the first pass.

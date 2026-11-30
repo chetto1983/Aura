@@ -4,10 +4,11 @@ package agui
 //
 // Extracted from server.go on touch (600-LOC cap). It is one route, but it is the route
 // where every DISPLAY-ONLY decoration is merged back onto the history: the re-derived tool
-// displays, the per-turn reasoning, and what each user turn was sent with. All three are
-// deliberately absent from the llm.Message rebuild itself, so this is the only place they
-// meet — and each merges fail-soft, because a decoration that cannot be read is worth less
-// than the thread it would otherwise take down with it.
+// displays, the per-turn reasoning, what each user turn was sent with, and the marks of held
+// calls and interrupted rounds. All of them are deliberately absent from the llm.Message
+// rebuild itself, so this is the only place they meet — and each merges fail-soft, because a
+// decoration that cannot be read is worth less than the thread it would otherwise take down
+// with it.
 
 import (
 	"context"
@@ -100,6 +101,13 @@ func (s *Server) handleMessages(w http.ResponseWriter, r *http.Request) {
 	} else {
 		markHeldToolTurns(&snap, held)
 	}
+	// Migration 0164: why a round ended with no answer, as a code the cockpit translates.
+	// Fail-soft: without it such a turn reads as the English text it is stored as.
+	if interrupted, iErr := s.conv.ListInterruptedTurns(scopedCtx(ctx), id); iErr != nil {
+		warnSnapshotRead("agui: list interrupted turns (serving snapshot without them)", id, iErr)
+	} else {
+		markInterruptedTurns(&snap, interrupted)
+	}
 	markAwaitingInput(&snap, s.pendingToolCalls(ctx, id), s.openToolCalls(ctx, id))
 	// After the reasoning merge: a placeholder is an empty answer with no reasoning (D6).
 	hideMessages(&snap, regeneratePlaceholder)
@@ -117,8 +125,6 @@ type ToolApprovalCalls interface {
 // closedToolCalls returns the parked calls of this thread that ended without completing, each
 // keyed by its turn (D20) with the state it ended in. Fail-soft like the pending read: without it
 // such a call replays as its answer, unmarked.
-// card (spec 2026-10-12), each keyed by its turn (D20). Fail-soft like the pending read: without
-// it such a call replays as its decline answer, unmarked.
 func (s *Server) closedToolCalls(ctx context.Context, threadID string) map[toolapprovals.CallKey]toolapprovals.Status {
 	if s.approvals == nil {
 		return nil

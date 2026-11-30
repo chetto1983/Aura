@@ -407,8 +407,9 @@ func TestMigrationHeadMatchesEmbeddedCatalog(t *testing.T) {
 	// 0161 lets aura.cache_metrics.cost_usd hold NULL, a turn's unknown cost.
 	// 0162 counts the unpriced turns a conversation's total_cost_usd leaves out.
 	// 0163 marks the tool turn of a call held behind a parked one, which never ran.
-	if head != 163 {
-		t.Fatalf("MigrationHead=%d, want embedded head 163", head)
+	// 0164 records why a round ended with no answer, as a code the cockpit translates.
+	if head != 164 {
+		t.Fatalf("MigrationHead=%d, want embedded head 164", head)
 	}
 }
 

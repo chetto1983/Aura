@@ -1,0 +1,42 @@
+package agui
+
+import (
+	"testing"
+
+	"github.com/chetto1983/aura/internal/conversations"
+	"github.com/chetto1983/aura/internal/llm"
+)
+
+const interruptedNotice = "[run interrupted before it produced an answer: the run was stopped; " +
+	"the question above is unanswered — send it again to retry]"
+
+// Migration 0164: the snapshot carries the reason code of a round that ended with no answer on
+// that assistant message, read from the column, so the cockpit can say it in the reader's
+// language. The English content rides along unchanged for a cockpit that does not know the code.
+// A turn without a row is left alone even when its text is the same sentence, and a code the
+// store returns for a turn that is not an assistant answer marks nothing.
+func TestSnapshotCarriesTheInterruptedReasonCodeOfAMarkedTurnOnly(t *testing.T) {
+	server := NewServer(nil, &fakeConvStore{
+		known: map[string]bool{openCallThread: true},
+		turns: map[string][]conversations.DisplayTurn{openCallThread: {
+			{Seq: 1, ParentSeq: 0, Message: llm.Message{Role: llm.RoleUser, Content: "summarise the report"}},
+			{Seq: 2, ParentSeq: 1, Message: llm.Message{Role: llm.RoleAssistant, Content: interruptedNotice}},
+			{Seq: 3, ParentSeq: 2, Message: llm.Message{Role: llm.RoleUser, Content: "summarise the report"}},
+			{Seq: 4, ParentSeq: 3, Message: llm.Message{Role: llm.RoleAssistant, Content: interruptedNotice}},
+		}},
+		interrupted: map[string][]conversations.InterruptedTurn{openCallThread: {
+			{Seq: 2, Reason: conversations.InterruptedStopped},
+			{Seq: 3, Reason: conversations.InterruptedTimeout},
+		}},
+	}, ServerConfig{})
+	messages := servedSnapshotWire(t, server, openCallThread)
+
+	if marked := messageByID(t, messages, "msg-2"); marked.Interrupted != "stopped" || marked.Content != interruptedNotice {
+		t.Fatalf("the interrupted turn = %+v, want code stopped beside its unchanged content", marked)
+	}
+	for _, id := range []string{"msg-1", "msg-3", "msg-4"} {
+		if m := messageByID(t, messages, id); m.Interrupted != "" {
+			t.Fatalf("%s = %+v, want no code: only the column marks a turn, never its text", id, m)
+		}
+	}
+}

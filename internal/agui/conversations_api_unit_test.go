@@ -48,6 +48,10 @@ func (e *errConvStore) ListHeldToolTurns(context.Context, string) ([]int, error)
 	return nil, e.err
 }
 
+func (e *errConvStore) ListInterruptedTurns(context.Context, string) ([]conversations.InterruptedTurn, error) {
+	return nil, e.err
+}
+
 func (e *errConvStore) ListTurnAttachments(context.Context, string) ([]conversations.TurnAttachments, error) {
 	return nil, e.err
 }

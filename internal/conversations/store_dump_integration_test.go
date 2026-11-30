@@ -44,7 +44,7 @@ func TestLoadDumpReturnsEveryPersistedTurnUnrepaired(t *testing.T) {
 			ReasoningDurationMS: 1500, InputTokens: 1200, OutputTokens: 40, CachedTokens: 900, ContextTokens: 20000},
 		{Seq: 4, Role: llm.RoleTool, Content: "created", ToolCallID: "call_1"},
 		{Seq: 5, Role: llm.RoleTool, Content: "orphaned", ToolCallID: "call_lost", Held: true},
-		{Seq: 6, Role: llm.RoleAssistant, Content: spilled, DeliveryKey: "job-1:terminal"},
+		{Seq: 6, Role: llm.RoleAssistant, Content: spilled, DeliveryKey: "job-1:terminal", Interrupted: InterruptedTimeout},
 	} {
 		p.ConversationID = convID
 		if err := s.AppendTurn(ctx, p); err != nil {
@@ -84,6 +84,9 @@ func TestLoadDumpReturnsEveryPersistedTurnUnrepaired(t *testing.T) {
 	}
 	if d.Turns[3].Held || !d.Turns[4].Held {
 		t.Errorf("held = %v, %v; want only the held result marked", d.Turns[3].Held, d.Turns[4].Held)
+	}
+	if d.Turns[2].Interrupted != "" || d.Turns[5].Interrupted != InterruptedTimeout {
+		t.Errorf("interrupted = %q, %q; want only the interrupted answer coded", d.Turns[2].Interrupted, d.Turns[5].Interrupted)
 	}
 	if orphan := d.Turns[4]; orphan.ToolCallID != "call_lost" || orphan.Content != "orphaned" {
 		t.Errorf("orphaned result = %+v, want it kept verbatim", orphan)

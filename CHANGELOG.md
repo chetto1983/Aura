@@ -5,6 +5,18 @@ Notable changes to Aura, newest first. Each section is also the text of its
 
 ## Unreleased
 
+### An unanswered question says why in your language
+
+- Where a run ended with no answer, the cockpit showed an English line in brackets ("[run
+  interrupted before it produced an answer: …]") even in Italian. It now says why in the
+  cockpit's language: the run was stopped, the model did not answer in time, the provider was
+  unavailable, refused or rejected the request, or an internal error stopped it, and that you
+  can send the question again. Regenerate stays on that turn; Copy and Read aloud do not, since
+  there is no answer to copy.
+- The reason is now stored as a code next to the turn (migration 0164). Turns written before
+  this release keep their English line, because the reason they record is only in that text.
+  The model still reads the English line in its history, unchanged.
+
 ### Telegram no longer goes deaf after a network hiccup
 
 - A request for new messages that never got its answer blocked the bot for good: it kept sending

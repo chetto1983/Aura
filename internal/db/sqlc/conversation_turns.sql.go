@@ -139,7 +139,7 @@ INSERT INTO aura.conversation_turns (
     conversation_id, seq, role, content, content_sidecar_path,
     tool_call_id, tool_calls, input_tokens, output_tokens, cached_tokens,
     reasoning, reasoning_duration_ms, context_tokens, parent_seq, branch_id, delivery_key,
-    attachment_ids, held
+    attachment_ids, held, interrupted_reason
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13,
     $14::int,
@@ -154,7 +154,8 @@ INSERT INTO aura.conversation_turns (
              WHERE parent.conversation_id = $1 AND parent.seq = $14::int),
             '00000000-0000-0000-0000-000000000000'::uuid)
     END,
-    $15, $16, $17::boolean
+    $15, $16, $17::boolean,
+    $18
 )
 ON CONFLICT (conversation_id, delivery_key) WHERE delivery_key IS NOT NULL
 DO NOTHING
@@ -178,6 +179,7 @@ type InsertConversationTurnParams struct {
 	DeliveryKey         pgtype.Text   `json:"delivery_key"`
 	AttachmentIds       []pgtype.UUID `json:"attachment_ids"`
 	Held                bool          `json:"held"`
+	InterruptedReason   pgtype.Text   `json:"interrupted_reason"`
 }
 
 // parent_seq is the turn this one continues, and the caller always names it
@@ -209,6 +211,7 @@ func (q *Queries) InsertConversationTurn(ctx context.Context, arg InsertConversa
 		arg.DeliveryKey,
 		arg.AttachmentIds,
 		arg.Held,
+		arg.InterruptedReason,
 	)
 	if err != nil {
 		return 0, err
@@ -350,6 +353,43 @@ func (q *Queries) ListHeldToolTurns(ctx context.Context, conversationID pgtype.U
 			return nil, err
 		}
 		items = append(items, seq)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listInterruptedTurns = `-- name: ListInterruptedTurns :many
+SELECT seq, interrupted_reason::text AS interrupted_reason
+FROM aura.conversation_turns
+WHERE conversation_id = $1
+  AND interrupted_reason IS NOT NULL
+ORDER BY seq ASC
+`
+
+type ListInterruptedTurnsRow struct {
+	Seq               int32  `json:"seq"`
+	InterruptedReason string `json:"interrupted_reason"`
+}
+
+// Display-only read like ListHeldToolTurns: the assistant turns a round wrote when it ended with
+// no answer, with the reason code the cockpit translates (migration 0164). The model reads the
+// English content of the same rows through ListTurnsBySeq, which never selects the code. Sparse:
+// a thread with no interrupted round costs no row.
+func (q *Queries) ListInterruptedTurns(ctx context.Context, conversationID pgtype.UUID) ([]ListInterruptedTurnsRow, error) {
+	rows, err := q.db.Query(ctx, listInterruptedTurns, conversationID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListInterruptedTurnsRow{}
+	for rows.Next() {
+		var i ListInterruptedTurnsRow
+		if err := rows.Scan(&i.Seq, &i.InterruptedReason); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -539,7 +579,7 @@ SELECT seq, role, content, content_sidecar_path, tool_call_id, tool_calls,
        delivery_key, input_tokens, output_tokens, cached_tokens, context_tokens, created_at,
        recall_context_key, reasoning_effort, reasoning_effort_requested, reasoning_effort_source,
        reasoning_effort_route_key, reasoning_effort_policy_version, reasoning_effort_origin_ref,
-       held
+       held, interrupted_reason
 FROM aura.conversation_turns
 WHERE conversation_id = $1
 ORDER BY seq ASC
@@ -571,6 +611,7 @@ type ListTurnDumpRow struct {
 	ReasoningEffortPolicyVersion pgtype.Text        `json:"reasoning_effort_policy_version"`
 	ReasoningEffortOriginRef     pgtype.Text        `json:"reasoning_effort_origin_ref"`
 	Held                         bool               `json:"held"`
+	InterruptedReason            pgtype.Text        `json:"interrupted_reason"`
 }
 
 // The owner's raw export (prd.md §7): every persisted column of every turn, all branches,
@@ -612,6 +653,7 @@ func (q *Queries) ListTurnDump(ctx context.Context, conversationID pgtype.UUID) 
 			&i.ReasoningEffortPolicyVersion,
 			&i.ReasoningEffortOriginRef,
 			&i.Held,
+			&i.InterruptedReason,
 		); err != nil {
 			return nil, err
 		}

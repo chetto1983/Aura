@@ -1,6 +1,7 @@
 import type { ThreadMessageLike } from '@assistant-ui/react';
 import { isDisplayPayload } from './displays/types';
 import { isMcpViewDescriptor } from './mcpapps/hostProtocol';
+import { isInterruptedReason } from './interruptedRound';
 import {
   errorDetail,
   type ChatPart,
@@ -305,6 +306,18 @@ function drawnFromSnapshot(
     };
   }
   if (role !== 'assistant' || raw.workerReport === true) return undefined;
+  // Migration 0164: a round that ended with no answer says so from its reason code, in the
+  // reader's language (InterruptedRoundNotice). Its English content is the model's, so it is not
+  // drawn; a turn without a code this cockpit knows keeps its text.
+  if (isInterruptedReason(raw.interrupted)) {
+    return {
+      id,
+      role: 'assistant',
+      content: [{ type: 'text', text: '' }],
+      metadata: { custom: { interruptedReason: raw.interrupted } },
+      status: { type: 'complete', reason: 'stop' },
+    };
+  }
   // Reasoning first (live order: the CoT span precedes the answer text).
   const content: ChatPart[] = [
     ...reasoningPartFromSnapshot(raw),

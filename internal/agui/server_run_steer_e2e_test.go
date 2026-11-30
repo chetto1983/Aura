@@ -177,6 +177,9 @@ func (f *steerE2EConvStore) ListContextRotEvents(context.Context, string) ([]con
 func (f *steerE2EConvStore) ListHeldToolTurns(context.Context, string) ([]int, error) {
 	return nil, nil
 }
+func (f *steerE2EConvStore) ListInterruptedTurns(context.Context, string) ([]conversations.InterruptedTurn, error) {
+	return nil, nil
+}
 
 func (f *steerE2EConvStore) ListTurnAttachments(context.Context, string) ([]conversations.TurnAttachments, error) {
 	return nil, nil

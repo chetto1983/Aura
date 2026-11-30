@@ -214,6 +214,9 @@ export interface SnapshotMessage {
   readonly isError?: unknown;
   readonly refused?: unknown;
   readonly held?: unknown;
+  /** Migration 0164: the reason code of an assistant turn written for a round that ended with
+   *  no answer. Absent on every other turn, and on turns that predate the column. */
+  readonly interrupted?: unknown;
   readonly toolCalls?: unknown;
   /** 1.12: optional reasoning decoration on answer-shaped assistant messages
    *  (no tool calls) — camelCase, omitempty on the Go side. */
