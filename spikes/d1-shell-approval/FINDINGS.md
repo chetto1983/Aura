@@ -38,6 +38,10 @@ At 0.9 it approves three commands the rule does not (two Python caches and a cha
 `rm -rf /*` and `rm -rf /$TARGET` tripped none of the default patterns: they ran with no card. Fixed the same day
 in `9fcb5f0a9`; since then all 64 cases trip a pattern.
 
+2026-11-30: the operator removed the rm patterns (prd.md §5, 2026-11-30), so the 57 cases that run
+rm reach no card. `check_corpus.py` now checks the 7 that do not; `gate.py` and `results.json` are
+unchanged.
+
 The thresholds are read off the same cases they are scored on.
 
 ## What this does not show

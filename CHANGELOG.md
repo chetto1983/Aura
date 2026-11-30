@@ -40,9 +40,11 @@ Notable changes to Aura, newest first. Each section is also the text of its
   directory. It holds in tasks too. The approval covers whatever the text points to when it runs:
   a variable, a `$(...)`, a glob or a script the command calls can reach other files on a later
   run. The card says so. A command written differently, or another directory, asks again.
-- More `rm` commands count as destructive, so they ask in a chat and are refused in a task:
-  with `--` or further options, with `--recursive` or `--force`, with an absolute target that is
-  not the first, and on the home directory (`$HOME`, `~`).
+- `rm` no longer asks, in a chat or in a task. Aura's shell runs in your box, which holds only its
+  own workspace and caches and nothing of the host, so an `rm` can damage that workspace and
+  nothing else; your documents' originals stay in the document store. Wiping a device
+  (`mkfs`, `dd` onto `/dev/…`, a redirect into a disk) and the fork bomb still ask. A pattern
+  list of your own in `AURA_SHELL_DESTRUCTIVE_PATTERNS` works as before.
 - An `ask` or `deny` tool policy, `server_production`, and real deletions with no "Always
   approve" behave as before. Email and WhatsApp sends still go through their own message review,
   which an "Always approve" does not skip. WhatsApp `send_file`,
