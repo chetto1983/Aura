@@ -25,8 +25,12 @@ import (
 // whose Start won the race to running: its own result answers it.
 //
 // The pending claim is built from the record, not read back through the pause store, whose lazy
-// expiry would hide a pause past its TTL that the sweep has not reached yet.
+// expiry would hide a pause past its TTL that the sweep has not reached yet. A pending record
+// another writer decided first (the lock-free 48 h sweep, or an accept in another process) loses
+// its claim on the pause; it is read again, and closed as an accepted one when that is what it
+// became.
 func (r *Runner) closeParkedTurn(ctx context.Context, convID string, records []toolapprovals.Record, to toolapprovals.Status) error {
+	var raced []string
 	for _, rec := range records {
 		text, err := settledText(to, rec.ToolName, rec.Brief)
 		if err != nil {
@@ -39,6 +43,10 @@ func (r *Runner) closeParkedTurn(ctx context.Context, convID string, records []t
 				Token: rec.PauseToken, Answer: askuser.ResumeAnswer{Action: askuser.ActionExpired, Content: text},
 				Turn: turn, toolApproval: &toolApprovalDecision{to: to},
 			})
+			if errors.Is(err, askuser.ErrPauseNotFound) {
+				raced = append(raced, rec.ID)
+				continue
+			}
 		case toolapprovals.StatusAccepted:
 			err = r.resumeCommitter.CommitParkedOutcome(ctx, rec.ID, toolapprovals.StatusAccepted, to, turn)
 			if errors.Is(err, toolapprovals.ErrUnavailable) {
@@ -49,7 +57,23 @@ func (r *Runner) closeParkedTurn(ctx context.Context, convID string, records []t
 			return fmt.Errorf("close parked call %s as %s: %w", rec.ToolCallID, to, err)
 		}
 	}
-	return nil
+	return r.closeRacedRecords(ctx, convID, raced, to)
+}
+
+// closeRacedRecords closes the records whose pending claim another writer won and that it left
+// accepted; any other state already answers its call.
+func (r *Runner) closeRacedRecords(ctx context.Context, convID string, raced []string, to toolapprovals.Status) error {
+	if len(raced) == 0 {
+		return nil
+	}
+	open, err := r.toolApprovals.Open(ctx, identityctx.IdentityID(ctx), convID)
+	if err != nil {
+		return fmt.Errorf("read the parked turn's records: %w", err)
+	}
+	accepted := slices.DeleteFunc(open, func(rec toolapprovals.Record) bool {
+		return rec.Status != toolapprovals.StatusAccepted || !slices.Contains(raced, rec.ID)
+	})
+	return r.closeParkedTurn(ctx, convID, accepted, to)
 }
 
 // parkedTurnOutcome is what a turn does about its conversation's open parked turn (P12). The zero
@@ -134,6 +158,9 @@ func (r *Runner) prepareParkedTurn(ctx context.Context, convID string, input tur
 	if err != nil || !open {
 		return ctx, parkedTurnPlan{}, err
 	}
+	if state, open, err = r.answerOwnSettledDrafts(ctx, convID, head, state); err != nil || !open {
+		return ctx, parkedTurnPlan{}, err
+	}
 	anchor, after, onPath, err := r.paths.PathAfter(ctx, convID, head, state.AssistantSeq)
 	if err != nil {
 		return ctx, parkedTurnPlan{}, fmt.Errorf("read the parked turn's path: %w", err)
@@ -150,18 +177,35 @@ func (r *Runner) prepareParkedTurn(ctx context.Context, convID string, input tur
 	return ctx, parkedTurnPlan{outcome: parkedTurnReady, run: state.accepted()}, nil
 }
 
+// answerOwnSettledDrafts answers the parked turn's own drafts whose outcome is settled before the
+// turn asks whether every card is decided: an accept whose draft had already expired would
+// otherwise find the turn not ready, and run only on a later trigger. It returns the state read
+// again when it answered any.
+func (r *Runner) answerOwnSettledDrafts(ctx context.Context, convID string, head int, state parkedTurnState) (parkedTurnState, bool, error) {
+	if state.PendingCards == 0 {
+		return state, true, nil
+	}
+	answered, err := r.answerSettledDrafts(ctx, convID)
+	if err != nil || answered == 0 {
+		return state, true, err
+	}
+	return r.openParkedTurnOn(ctx, convID, head)
+}
+
 // prepareForMessage is prepareParkedTurn for a turn with a message: steps 1 to 3, then the leaf
-// follows the answers they appended.
+// follows the answers they appended. Steps 1 to 3 read the path written last, where the records
+// and their results live (T6-I2), never the message's leaf: a stale tab can name the parked turn
+// itself while its call's result already sits after it on the head.
 func (r *Runner) prepareForMessage(ctx context.Context, convID string) (context.Context, parkedTurnPlan, error) {
 	leaf := branchLeaf(ctx)
 	if leaf == 0 {
-		return ctx, parkedTurnPlan{}, r.closeParkedTurnForMessage(ctx, convID, 0)
+		return ctx, parkedTurnPlan{}, r.closeParkedTurnForMessage(ctx, convID)
 	}
 	preHead, err := r.Conv.LatestTurnSeq(ctx, convID)
 	if err != nil {
 		return ctx, parkedTurnPlan{}, err
 	}
-	if err := r.closeParkedTurnForMessage(ctx, convID, leaf); err != nil {
+	if err := r.closeParkedTurnForMessage(ctx, convID); err != nil {
 		return ctx, parkedTurnPlan{}, err
 	}
 	if leaf != preHead {
@@ -193,12 +237,12 @@ func (r *Runner) CloseParkedTurnForEdit(ctx context.Context, convID string, dive
 	if _, _, _, err := r.paths.PathAfter(ctx, convID, divergeSeq, divergeSeq); err != nil {
 		return fmt.Errorf("edit of turn %d: %w", divergeSeq, err)
 	}
-	return r.closeParkedTurnForMessage(ctx, convID, 0)
+	return r.closeParkedTurnForMessage(ctx, convID)
 }
 
-// closeParkedTurnForMessage is steps 1 to 3 for a message, or an edit, on the path ending at head.
-func (r *Runner) closeParkedTurnForMessage(ctx context.Context, convID string, head int) error {
-	if _, open, err := r.settleParkedTurn(ctx, convID, head, time.Now()); err != nil || !open {
+// closeParkedTurnForMessage is steps 1 to 3 for a message, or an edit, on the path written last.
+func (r *Runner) closeParkedTurnForMessage(ctx context.Context, convID string) error {
+	if _, open, err := r.settleParkedTurn(ctx, convID, 0, time.Now()); err != nil || !open {
 		return err
 	}
 	return r.closeForMessage(ctx, convID)
@@ -219,46 +263,52 @@ func (r *Runner) settleParkedTurn(ctx context.Context, convID string, head int, 
 	if err != nil || !open {
 		return state, open, err
 	}
-	return r.settleOpenTurn(ctx, convID, head, state, now)
+	state, open, _, err = r.settleOpenTurn(ctx, convID, head, state, now)
+	return state, open, err
 }
 
 // settleOpenTurn is settleParkedTurn once state, the open parked turn on the path ending at head,
-// has been read.
-func (r *Runner) settleOpenTurn(ctx context.Context, convID string, head int, state parkedTurnState, now time.Time) (parkedTurnState, bool, error) {
+// has been read. moved counts the records it took out of accepted or running itself.
+func (r *Runner) settleOpenTurn(ctx context.Context, convID string, head int, state parkedTurnState, now time.Time) (_ parkedTurnState, open bool, moved int, _ error) {
 	if slices.ContainsFunc(state.Records, func(rec toolapprovals.Record) bool { return rec.Status == toolapprovals.StatusRunning }) {
-		if err := r.recoverRunning(ctx, convID, head, state); err != nil {
-			return state, true, err
+		recovered, err := r.recoverRunning(ctx, convID, head, state)
+		moved += recovered
+		if err != nil {
+			return state, true, moved, err
 		}
-		var open bool
-		var err error
 		if state, open, err = r.openParkedTurnOn(ctx, convID, head); err != nil || !open {
-			return state, open, err
+			return state, open, moved, err
 		}
 	}
 	closed, err := r.closeLapsedAccepted(ctx, convID, state, now)
+	moved += closed
 	if err != nil || closed == 0 {
-		return state, true, err
+		return state, true, moved, err
 	}
-	return r.openParkedTurnOn(ctx, convID, head)
+	state, open, err = r.openParkedTurnOn(ctx, convID, head)
+	return state, open, moved, err
 }
 
 // recoverRunning is step 1 (D4.1): a call that started and has its result on the path is done; one
 // without it was interrupted, and its call is answered with the unknown text. Nothing runs it again.
 // The store's answer is conversation-wide, and call ids repeat across rounds, so when the run's path
-// reaches the parked turn the result must be on it.
-func (r *Runner) recoverRunning(ctx context.Context, convID string, head int, state parkedTurnState) error {
+// reaches the parked turn the result must be on it. A record another process moved between the
+// read and the move is that process's to answer, as in closeParkedTurn. It returns the number of
+// records it moved.
+func (r *Runner) recoverRunning(ctx context.Context, convID string, head int, state parkedTurnState) (int, error) {
 	owner := identityctx.IdentityID(ctx)
 	_, after, onPath, err := r.paths.PathAfter(ctx, convID, head, state.AssistantSeq)
 	if err != nil {
-		return fmt.Errorf("read the parked turn's path: %w", err)
+		return 0, fmt.Errorf("read the parked turn's path: %w", err)
 	}
+	moved := 0
 	for _, rec := range state.Records {
 		if rec.Status != toolapprovals.StatusRunning {
 			continue
 		}
 		committed, err := r.toolApprovals.ResultCommitted(ctx, owner, rec)
 		if err != nil {
-			return fmt.Errorf("read the result of parked call %s: %w", rec.ToolCallID, err)
+			return moved, fmt.Errorf("read the result of parked call %s: %w", rec.ToolCallID, err)
 		}
 		if committed && onPath {
 			committed = slices.ContainsFunc(after, func(t conversations.PathTurn) bool {
@@ -274,12 +324,16 @@ func (r *Runner) recoverRunning(ctx context.Context, convID string, head int, st
 					Content: unknownText(rec.ToolName, rec.Brief),
 				})
 		}
-		if err != nil {
-			return fmt.Errorf("recover parked call %s: %w", rec.ToolCallID, err)
+		if errors.Is(err, toolapprovals.ErrUnavailable) {
+			continue
 		}
+		if err != nil {
+			return moved, fmt.Errorf("recover parked call %s: %w", rec.ToolCallID, err)
+		}
+		moved++
 	}
 	r.releaseIfClosed(ctx, convID)
-	return nil
+	return moved, nil
 }
 
 // closeLapsedAccepted is step 2 (D21): once every card of the turn is decided, its accepted calls
@@ -350,31 +404,17 @@ func (r *Runner) settleStaleRecords(ctx context.Context, now time.Time) (int, er
 }
 
 // settleIdleConversation settles the conversation's open parked turn when no turn holds its
-// lock, and counts the records that left accepted or running.
+// lock, and counts the records it took out of accepted or running.
 func (r *Runner) settleIdleConversation(ctx context.Context, convID string, now time.Time) (int, error) {
 	unlock, ok := r.TryLockThread(ctx, convID)
 	if !ok {
 		return 0, nil
 	}
 	defer unlock()
-	before, open, err := r.openParkedTurnOn(ctx, convID, 0)
+	state, open, err := r.openParkedTurnOn(ctx, convID, 0)
 	if err != nil || !open {
 		return 0, err
 	}
-	after, _, err := r.settleOpenTurn(ctx, convID, 0, before, now)
-	if err != nil {
-		return 0, err
-	}
-	return unsettled(before) - unsettled(after), nil
-}
-
-// unsettled counts the turn's records an accept left to run or still running.
-func unsettled(s parkedTurnState) int {
-	n := 0
-	for _, rec := range s.Records {
-		if rec.Status == toolapprovals.StatusAccepted || rec.Status == toolapprovals.StatusRunning {
-			n++
-		}
-	}
-	return n
+	_, _, moved, err := r.settleOpenTurn(ctx, convID, 0, state, now)
+	return moved, err
 }

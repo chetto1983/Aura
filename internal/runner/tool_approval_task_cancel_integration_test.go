@@ -4,6 +4,7 @@ package runner
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -33,7 +34,13 @@ func (*cancelStore) CreateScheduledTask(context.Context, tools.CreateTaskInput) 
 func (*cancelStore) ListScheduledTasks(context.Context) ([]tools.ScheduledTask, error) {
 	return nil, nil
 }
-func (s *cancelStore) CancelTarget(context.Context, string) (tools.ScheduledTask, error) {
+
+// CancelTarget knows only the task it holds, so a task_id swapped between the card and the run
+// finds no task instead of the bound one.
+func (s *cancelStore) CancelTarget(_ context.Context, id string) (tools.ScheduledTask, error) {
+	if id != s.task.ID {
+		return tools.ScheduledTask{}, fmt.Errorf("task %s not found", id)
+	}
 	return s.task, nil
 }
 func (s *cancelStore) CancelScheduledTask(_ context.Context, id string) error {

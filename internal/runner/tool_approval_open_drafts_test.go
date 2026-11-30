@@ -36,10 +36,10 @@ func unreachableDrafts(t *testing.T) *messagedrafts.Store {
 }
 
 // wantDraftAnswerFailure fails t unless err is the store's failure to read reviewDraftID's draft
-// while answering the expired reviews.
+// while answering the settled reviews.
 func wantDraftAnswerFailure(t *testing.T, err error) {
 	t.Helper()
-	if !errors.Is(err, errDraftStoreDown) || !strings.Contains(err.Error(), "answer the expired draft "+reviewDraftID) {
+	if !errors.Is(err, errDraftStoreDown) || !strings.Contains(err.Error(), "answer the settled draft "+reviewDraftID) {
 		t.Fatalf("err = %v, want the store's failure answering the expired draft %s", err, reviewDraftID)
 	}
 }
