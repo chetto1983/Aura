@@ -49,6 +49,8 @@ GO_SCOPES = {
     "gateway_review": "internal/gateway/review.go",
     "parked_turn_run": "internal/runner/tool_approval_run.go",
     "parked_turn_open": "internal/runner/tool_approval_open.go",
+    "call_review": "internal/agent/tools/call_review.go",
+    "shell_review": "internal/agent/tools/shell_review.go",
 }
 # The generation cockpit is scored on its own denominator as well as inside the
 # aggregate: eight media files among thirty-odd others cannot carry survivors that a
@@ -104,6 +106,8 @@ REQUIRED_SCOPE_IDS = frozenset(
         "gateway_review",
         "parked_turn_run",
         "parked_turn_open",
+        "call_review",
+        "shell_review",
         "frontend",
         "media_frontend",
     }

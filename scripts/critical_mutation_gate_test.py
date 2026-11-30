@@ -150,12 +150,15 @@ class GoMutationParserTest(unittest.TestCase):
 
     def test_the_unified_approval_files_are_scoped(self) -> None:
         # Whether a gated call needs the operator and its card, and when a parked turn's accepted
-        # calls run or close (plan 2026-11-27-unified-tool-approval, Task 11). Each is scored by
+        # calls run or close (plan 2026-11-27-unified-tool-approval, Task 11), and the tool-side
+        # review that decides whether a call or a shell command parks (Task 16). Each is scored by
         # its package's unit tests: the mutation job has no Postgres.
         expected = {
             "gateway_review": "internal/gateway/review.go",
             "parked_turn_run": "internal/runner/tool_approval_run.go",
             "parked_turn_open": "internal/runner/tool_approval_open.go",
+            "call_review": "internal/agent/tools/call_review.go",
+            "shell_review": "internal/agent/tools/shell_review.go",
         }
         for scope, relative in expected.items():
             with self.subTest(scope=scope):
