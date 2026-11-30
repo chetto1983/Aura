@@ -160,3 +160,31 @@ func TestAHeadlessScheduleWaitsWithoutADirective(t *testing.T) {
 		t.Fatalf("preview = %q", res.Preview)
 	}
 }
+
+// Re-review 2: a payload jsonb cannot store would fail the scheduler_tasks insert, so the review
+// parks nothing and Execute refuses it with what to change; neither path creates a task.
+func TestAPayloadJSONBCannotStoreCreatesNoTask(t *testing.T) {
+	t.Parallel()
+	nul := string(rune(92)) + "u0000"
+	for name, tc := range map[string]struct{ kind, payload, want string }{
+		"a NUL escape in a gated job": {"agent_job", `{"goal":"drop table users` + nul + `"}`,
+			"task schedule: the payload holds a " + nul + " escape, which cannot be stored. Call it again and leave that escape out. No task was created"},
+		"a number numeric cannot hold": {"reminder", `{"text":"Buy bread","n":1e131072}`,
+			"task schedule: the payload holds a number with more than 131072 digits before the decimal point or 16383 after it, " +
+				"which cannot be stored. Call it again and write the number with fewer digits, or as a string. No task was created"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			tool, store := approvalTool()
+			raw := json.RawMessage(scheduleArgs(tc.kind, inTwoHours(), tc.payload))
+			if pause, ok := tool.HostReview(context.Background(), "conv-1", "call-1", raw); ok || pause != nil {
+				t.Fatalf("parked an unstorable payload: %+v", pause)
+			}
+			if _, err := tool.Execute(context.Background(), raw); err == nil || err.Error() != tc.want {
+				t.Fatalf("execute = %v\nwant      %s", err, tc.want)
+			}
+			if store.creates != 0 {
+				t.Fatal("a task was created")
+			}
+		})
+	}
+}

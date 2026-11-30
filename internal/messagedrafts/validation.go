@@ -144,10 +144,14 @@ func fieldSet(names ...string) map[string]bool {
 // strictObject rejects keys that read as one at every depth, including fixed
 // attachment and quote metadata, so the review UI and the sidecar cannot disagree
 // over a last-key-wins interpretation; it also rejects trailing JSON values and
-// text the draft's jsonb column cannot store (storedjson.Check).
+// text or numbers the draft's jsonb column cannot store (storedjson.Check). The
+// refusal says what to change; it names keys, never values.
 func strictObject(raw json.RawMessage) (map[string]json.RawMessage, error) {
-	if len(raw) == 0 || len(raw) > maxDraftArgsBytes || storedjson.Check(raw, maxDraftJSONDepth) != nil {
+	if len(raw) == 0 || len(raw) > maxDraftArgsBytes {
 		return nil, errInvalidDraftArgs
+	}
+	if problem, fix := storedjson.Explain(storedjson.Check(raw, maxDraftJSONDepth)); problem != "" {
+		return nil, fmt.Errorf("%w: the arguments hold %s; %s", errInvalidDraftArgs, problem, fix)
 	}
 	var object map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &object); err != nil || object == nil {

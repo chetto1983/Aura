@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-const deep = 10000
+const deep = MaxDepth
 
 // esc is the JSON escape \u<hex>, spelled out so no editor turns it into its rune.
 func esc(hex string) string { return string(rune(92)) + "u" + hex }
@@ -69,6 +69,60 @@ func TestCheckRefusesWhatJSONBCannotStore(t *testing.T) {
 		var unstorable *UnstorableError
 		if err := Check([]byte(raw), deep); !errors.As(err, &unstorable) || unstorable.What != want {
 			t.Errorf("Check(%q) = %v, want %q", raw, err, want)
+		}
+	}
+}
+
+// A jsonb number is a numeric: up to 131072 digits before the decimal point and up to 16383
+// after it (PostgreSQL 18 docs, Table 8.2), with an exponent of at most PG_INT32_MAX/2 in
+// magnitude (numeric.c set_var_from_str). Each pair below sits on the two sides of one bound,
+// every row measured on PostgreSQL 18.6.
+func TestCheckRefusesNumbersNumericCannotStore(t *testing.T) {
+	t.Parallel()
+	zeros := func(n int) string { return strings.Repeat("0", n) }
+	stored := []string{
+		"1e131071", "9.9e131071", "-1e131071", "1.5e131071", "0.001e131074",
+		"1e-16383", "0e-16383", "0.0e-16382", "1." + zeros(16383),
+		"0e131072", "0e1073741823", "123e-3", "1E+5", "-0.0", "0", "1e400",
+	}
+	refused := []string{
+		"1e131072", "10e131071", "-1e131072", "0.001e131075",
+		"1e-16384", "1.0e-16383", "0e-16384", "1." + zeros(16384), "0." + zeros(16384),
+		"0e1073741824", "0e-1073741823", "1e999999999999", "1e-999999999999", "0e999999999999",
+	}
+	for _, n := range stored {
+		if err := Check([]byte(`{"n":[`+n+`]}`), deep); err != nil {
+			t.Errorf("Check(%.24s) = %v, want none: jsonb stores it", n, err)
+		}
+	}
+	for _, n := range refused {
+		var unstorable *UnstorableError
+		if err := Check([]byte(`{"n":[`+n+`]}`), deep); !errors.As(err, &unstorable) || unstorable != errNumericRange {
+			t.Errorf("Check(%.24s) = %v, want the numeric range refusal", n, err)
+		}
+	}
+}
+
+// Explain names what a refused value holds and the one change that makes it pass, and only that:
+// a model reads both, so the advice must fit the problem.
+func TestExplainSaysWhatToChange(t *testing.T) {
+	t.Parallel()
+	cases := []struct{ raw, problem, fix string }{
+		{`{"a":1,"A":2}`, `the keys "a" and "A", which differ only in letter case and count as one key, even inside a map`,
+			"keep one of the two keys and drop the other"},
+		{`{"a":1,"a":2}`, `the key "a" written twice`, "write the key once"},
+		{`{"a":"x` + esc("0000") + `"}`, "a " + esc("0000") + " escape, which cannot be stored", "leave that escape out"},
+		{`{"a":"` + esc("d800") + `"}`, "a UTF-16 surrogate that is not half of a pair, which cannot be stored",
+			"write the character itself, or both halves of its surrogate pair"},
+		{"{\"a\":\"\xff\"}", "bytes that are not UTF-8, which cannot be stored", "send the text as UTF-8"},
+		{`{"n":1e131072}`, "a number with more than 131072 digits before the decimal point or 16383 after it, which cannot be stored",
+			"write the number with fewer digits, or as a string"},
+		{`{"a":`, "text that is not one complete JSON value", "send one complete JSON value"},
+		{`[[[1]]]`, "values nested deeper than allowed", "nest them less deeply"},
+	}
+	for _, tc := range cases {
+		if problem, fix := Explain(Check([]byte(tc.raw), 1)); problem != tc.problem || fix != tc.fix {
+			t.Errorf("Explain(Check(%q)) = %q, %q; want %q, %q", tc.raw, problem, fix, tc.problem, tc.fix)
 		}
 	}
 }

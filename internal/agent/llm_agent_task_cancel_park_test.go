@@ -115,7 +115,7 @@ func TestCaseVariantCancelIsRefusedWithNoCard(t *testing.T) {
 				t.Fatalf("the case-variant call parked: %+v", pauses)
 			}
 			answer, ok := answerOf(agent.HistoryForTest(), "X")
-			if want := unparkablePrefix + caseReason("action", "Action") + "). " + unparkableAdvice; !ok || answer != want {
+			if want := caseRefusal("action", "Action"); !ok || answer != want {
 				t.Fatalf("answer = %q (found %v), want %q", answer, ok, want)
 			}
 			if store.cancels != 0 || store.fired != 0 {
