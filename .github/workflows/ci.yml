@@ -2047,9 +2047,11 @@ jobs:
     # Both groups still fit if the selection saved nothing (4157 and 3862 s measured).
     #
     # pausable_clock (2026-11-30) rides with pausable in elicitation-boundaries. Measured in WSL on
-    # native disk, not on a runner: clock.go 611 s (52 mutants), and context.go 330 s, against
-    # pausable's 73 s before, since its suite now waits on real timers and collections. That adds
-    # about 870 s to the group's 2680, about 3550 s, so 160 minutes at 2.7.
+    # native disk at go-mutesting's default 10 s exec timeout, as this job runs them, not on a
+    # runner: context.go 130 s (48 mutants) and clock.go 162 s (52), of which 95 s are 9 mutants that
+    # never finish and run until the exec timeout. The unmutated suite takes 0.54 s. The two scopes
+    # replace pausable's 73 s with about 292 s, so the group takes about 2900 s, 135 minutes at 2.7,
+    # until a runner's cache entries give their durations.
     #
     # This is not the concurrency the Stryker job warns against: every scope still runs
     # alone — one go-mutesting, one `go test` per mutant at a time — on a runner of its own,
@@ -2067,7 +2069,7 @@ jobs:
             timeout: 160
           - group: elicitation-boundaries
             scopes: elicitation_route gateway pausable pausable_clock sandbox identity_isolation profile_validation ssrf decide_floor decide_tick decide_wire mail_repair pim_account_relay pim_secret_fingerprint example_bank urgency_centroid shadow_report anthropic_request anthropic_stream anthropic_cost gateway_review
-            timeout: 160
+            timeout: 135
           - group: media
             scopes: media_clamp media_watcher signin_flow signin_options signin_proxy
             timeout: 85
