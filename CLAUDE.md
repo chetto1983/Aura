@@ -101,7 +101,7 @@ materializes the skill in `.claude/skills/<name>/`; without it, it is a symlink 
 `.agents/skills/` store we do not keep). `.claude/*` is in `.gitignore`: a skill meant to be
 versioned is added with `git add -f`.
 
-> Cleanup of 2026-11-30: 11 of the 60 project skills remain. Measured on 377 transcripts since
+> Cleanup of 2026-11-30: 10 of the 60 project skills remain; the six third-party ones were refreshed to upstream the same day. Measured on 377 transcripts since
 > 2026-10-31: only 5 project skills had ever been invoked. The old `skillOverrides` list no
 > longer existed. A project skill never takes the name of a built-in command: `steward` was
 > hidden by Claude Code's `/steward` and became `aura-pr`.
