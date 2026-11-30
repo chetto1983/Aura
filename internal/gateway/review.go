@@ -10,7 +10,6 @@ import (
 
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/approvaltext"
-	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/messagedrafts"
 	"github.com/chetto1983/aura/internal/scoring"
@@ -100,8 +99,10 @@ func (g *Gateway) needFor(ctx context.Context, spec tools.Spec, rawArgs json.Raw
 }
 
 // gatedNeed is step 7 of Decide's order for a call the tier or an ask policy gates.
+// Both callers of needFor return on a profile that is not Strict, so here !GrantsApply is
+// server_production: the profile that trusts no approver.
 func (g *Gateway) gatedNeed(ctx context.Context, rawArgs json.RawMessage, key ReservationKey, n *need) {
-	if g.profile == config.ProfileServerProduction {
+	if !GrantsApply(g.profile) {
 		n.kind = needNoApprover
 		return
 	}
