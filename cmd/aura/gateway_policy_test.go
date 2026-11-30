@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/chetto1983/aura/internal/approvalgrants"
 	"github.com/chetto1983/aura/internal/approvalpolicies"
 )
 
@@ -43,11 +44,80 @@ func resolveAlice(name string) (string, error) {
 	return "", errors.New("identity not found: " + name)
 }
 
+// cliGrantStore holds standing grants and records each revoke; failRevoke makes every revoke fail.
+type cliGrantStore struct {
+	grants     []approvalgrants.Grant
+	revoked    []string
+	failRevoke error
+}
+
+func (f *cliGrantStore) List(context.Context, string) ([]approvalgrants.Grant, error) {
+	return f.grants, nil
+}
+
+func (f *cliGrantStore) Revoke(_ context.Context, _, tool, action string) (bool, error) {
+	if f.failRevoke != nil {
+		return false, f.failRevoke
+	}
+	for i, g := range f.grants {
+		if g.Tool == tool && g.Action == action {
+			f.grants = append(f.grants[:i], f.grants[i+1:]...)
+			f.revoked = append(f.revoked, approvalgrants.Subject(tool, action))
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 func runPolicy(t *testing.T, store *cliPolicyStore, args ...string) (string, error) {
 	t.Helper()
+	return runPolicyWithGrants(t, store, &cliGrantStore{}, args...)
+}
+
+func runPolicyWithGrants(t *testing.T, store *cliPolicyStore, grants *cliGrantStore, args ...string) (string, error) {
+	t.Helper()
 	var out bytes.Buffer
-	err := gatewayPolicyCommand(context.Background(), resolveAlice, store, args, &out)
+	err := gatewayPolicyCommand(context.Background(), resolveAlice, store, grants, args, &out)
 	return out.String(), err
+}
+
+// An ask set from the CLI revokes the standing grants it suspends, as the cockpit's route does:
+// the subject's own, and for an ask on the whole tool each of that tool's grants (a shell
+// "always" carries its command as the action). A deny revokes nothing, and a revoke that fails
+// is reported after the policy is written.
+func TestGatewayPolicyAskRevokesTheGrantsItSuspends(t *testing.T) {
+	grants := &cliGrantStore{grants: []approvalgrants.Grant{
+		{Tool: "shell_exec", Action: "mkfs.ext4 /dev/sdb in /workspace #ab12"},
+		{Tool: "calendar__send_email"},
+		{Tool: "task", Action: "cancel"},
+	}}
+	store := &cliPolicyStore{}
+	out, err := runPolicyWithGrants(t, store, grants, "set", "alice", "shell_exec", "ask")
+	if err != nil || !strings.Contains(out, `"shell_exec" is now ask`) || !strings.Contains(out, "revoked the standing approvals") {
+		t.Fatalf("set ask = %q, %v", out, err)
+	}
+	if strings.Join(grants.revoked, ",") != "shell_exec mkfs.ext4 /dev/sdb in /workspace #ab12" {
+		t.Fatalf("revoked = %v, want the shell grant only", grants.revoked)
+	}
+
+	out, err = runPolicyWithGrants(t, store, grants, "set", "alice", "calendar__send_email", "deny")
+	if err != nil || strings.Contains(out, "revoked") || len(grants.grants) != 2 {
+		t.Fatalf("a deny must revoke nothing: %q, %v, grants %v", out, err, grants.grants)
+	}
+
+	out, err = runPolicyWithGrants(t, store, grants, "set", "alice", "task", "pause", "ask")
+	if err != nil || strings.Contains(out, "revoked") || len(grants.grants) != 2 {
+		t.Fatalf("an ask with no grant to suspend must say nothing about one: %q, %v", out, err)
+	}
+
+	grants.failRevoke = errors.New("db down")
+	before := len(store.rows)
+	if _, err := runPolicyWithGrants(t, store, grants, "set", "alice", "task", "cancel", "ask"); err == nil || !strings.Contains(err.Error(), "db down") {
+		t.Fatalf("a failed revoke = %v, want it reported", err)
+	}
+	if len(store.rows) != before+1 {
+		t.Fatalf("the policy is written before the revoke: rows %d, want %d", len(store.rows), before+1)
+	}
 }
 
 func TestGatewayPolicySetListClear(t *testing.T) {
