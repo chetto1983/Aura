@@ -119,10 +119,10 @@ func TestRepeatedCallIDInAnOlderTurnIsNotMarked(t *testing.T) {
 	})
 }
 
-// failingOpenCalls is a record read that fails, as a store outage does.
-type failingOpenCalls struct{}
+// failingCalls is a record read that fails, as a store outage does.
+type failingCalls struct{}
 
-func (failingOpenCalls) OpenCalls(context.Context, string, string) ([]toolapprovals.CallKey, error) {
+func (failingCalls) Calls(context.Context, string, string) ([]toolapprovals.Call, error) {
 	return nil, errors.New("tool approval records unreachable")
 }
 
@@ -136,7 +136,7 @@ func TestAPendingParkedCallStillWaitsWhenItsRecordsCannotBeRead(t *testing.T) {
 	}, ServerConfig{})
 	server.SetApprovalStore(&fakeApprovalStore{pendings: []askuser.Pending{{Token: "p", Kind: "approval", ConversationID: openCallThread, ToolCallID: "G",
 		ResumeContext: json.RawMessage(`{"type":"` + approvaltext.ToolApprovalType + `"}`)}}})
-	server.SetToolApprovalCalls(failingOpenCalls{})
+	server.SetToolApprovalCalls(failingCalls{})
 	messages := servedSnapshotWire(t, server, openCallThread)
 	if !callAwaiting(messageByID(t, messages, "msg-9"), "G") {
 		t.Fatal("the pending card's call does not show as awaiting")
@@ -144,6 +144,30 @@ func TestAPendingParkedCallStillWaitsWhenItsRecordsCannotBeRead(t *testing.T) {
 	if m, ok := findMessage(messages, "msg-9-G"); ok {
 		t.Fatalf("the pending card's call shows the crash placeholder: %+v", m)
 	}
+}
+
+// FW1b P219: a parked call keeps its mark after it ran, when it no longer waits, so a tab that
+// reattaches to the continuation still knows the turn is the parked one and keeps its text. The
+// older round's same id and the sibling are not parked.
+func TestADoneParkedCallStaysMarkedParked(t *testing.T) {
+	done := toolapprovals.Call{AssistantSeq: 9, ToolCallID: "G", Status: toolapprovals.StatusDone}
+	messages := servedParkedThread(t, "deleted", &fakeApprovalStore{calls: []toolapprovals.Call{done}})
+	parked := messageByID(t, messages, "msg-9")
+	if !callParked(parked, "G") || callParked(parked, "S") || callAwaiting(parked, "G") {
+		t.Fatalf("parked turn calls = %+v, want only G parked and none awaiting", parked.ToolCalls)
+	}
+	if callParked(messageByID(t, messages, "msg-4"), "G") {
+		t.Fatal("the older turn's call shows as parked")
+	}
+}
+
+func callParked(m snapshotMessageWire, id string) bool {
+	for _, call := range m.ToolCalls {
+		if call.ID == id {
+			return call.Parked
+		}
+	}
+	return false
 }
 
 // T3-I1: a call held behind a parked one has a synthetic "Not run:" result and no record. It
@@ -191,6 +215,7 @@ type snapshotMessageWire struct {
 	ToolCalls     []struct {
 		ID            string `json:"id"`
 		AwaitingInput bool   `json:"awaitingInput"`
+		Parked        bool   `json:"parked"`
 	} `json:"toolCalls"`
 }
 

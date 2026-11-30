@@ -87,6 +87,9 @@ type displaySnapshotToolCall struct {
 	MCPView  map[string]any     `json:"mcpView,omitempty"`
 	// AwaitingInput marks a call whose turn is paused on a pending answer (markAwaitingInput).
 	AwaitingInput bool `json:"awaitingInput,omitempty"`
+	// Parked marks a call parked for the operator's approval, whatever its state since
+	// (markParkedCalls).
+	Parked bool `json:"parked,omitempty"`
 }
 
 // projectDisplaySnapshotWithFacts builds the display-aware MESSAGES_SNAPSHOT (D-06): it re-runs

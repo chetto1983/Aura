@@ -239,9 +239,10 @@ export function withoutRowsReplayedByRun(messages: ThreadMessageLike[]): ThreadM
 
 type MessagePart = Exclude<ThreadMessageLike['content'], string>[number];
 
-/** The run replays every call it made, so a row of its own has none left out and none waiting.
+/** The run replays every call it made, so a row of its own has none left out and none parked.
  *  The parked turn has one or the other: siblings and declined calls from the run before, or the
- *  accepted call the snapshot marks as waiting for this continuation (D20). */
+ *  accepted call the snapshot marks as waiting for this continuation (D20) or, once it ran, as
+ *  parked (FW1b P219). */
 function isParkedTurn(
   content: readonly MessagePart[],
   isReplayed: (part: MessagePart) => boolean,
@@ -249,7 +250,9 @@ function isParkedTurn(
   return content.some(
     (part) =>
       part.type === 'tool-call' &&
-      (!isReplayed(part) || ('awaitingInput' in part && part.awaitingInput === true)),
+      (!isReplayed(part) ||
+        ('awaitingInput' in part && part.awaitingInput === true) ||
+        ('parked' in part && part.parked === true)),
   );
 }
 

@@ -120,6 +120,7 @@ function toolCallsFromSnapshot(value: unknown): ToolPart[] {
       ...(isDisplayPayload(call.display) ? { display: call.display } : {}),
       ...(isMcpViewDescriptor(call.mcpView) ? { mcpView: call.mcpView } : {}),
       ...(call.awaitingInput === true ? { awaitingInput: true } : {}),
+      ...(call.parked === true ? { parked: true } : {}),
     });
   }
   return parts;

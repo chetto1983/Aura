@@ -172,22 +172,33 @@ func (s *Store) Decided(ctx context.Context, ownerID, conversationID string, ass
 	})
 }
 
-// OpenCalls keys the conversation's pending, accepted and running records by (assistant_seq,
-// call id): the calls whose result is still to come.
-func (s *Store) OpenCalls(ctx context.Context, ownerID, conversationID string) ([]CallKey, error) {
+// Call is one parked call of a conversation and where it stands.
+type Call struct {
+	CallKey
+	Status Status
+}
+
+// Open reports a call whose result is still to come: pending, accepted or running.
+func (c Call) Open() bool {
+	return c.Status == StatusPending || c.Status == StatusAccepted || c.Status == StatusRunning
+}
+
+// Calls keys every record of the conversation by (assistant_seq, call id), with its state, in
+// the turns' order.
+func (s *Store) Calls(ctx context.Context, ownerID, conversationID string) ([]Call, error) {
 	owner, conv, err := ownerConversation(ownerID, conversationID)
 	if err != nil {
 		return nil, err
 	}
-	var keys []CallKey
+	var calls []Call
 	err = db.WithIdentityTx(ctx, s.pool, ownerID, func(q *sqlc.Queries) error {
-		rows, err := q.ListOpenToolApprovalCalls(ctx, sqlc.ListOpenToolApprovalCallsParams{IdentityID: owner, ConversationID: conv})
+		rows, err := q.ListToolApprovalCalls(ctx, sqlc.ListToolApprovalCallsParams{IdentityID: owner, ConversationID: conv})
 		for _, row := range rows {
-			keys = append(keys, CallKey{AssistantSeq: int(row.AssistantSeq), ToolCallID: row.ToolCallID})
+			calls = append(calls, Call{AssistantSeq: int(row.AssistantSeq), ToolCallID: row.ToolCallID, Status: Status(row.Status)})
 		}
 		return err
 	})
-	return keys, err
+	return calls, err
 }
 
 // StaleAccepted returns the owner's accepted records decided before the cutoff, oldest first.

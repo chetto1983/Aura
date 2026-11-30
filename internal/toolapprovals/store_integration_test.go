@@ -349,9 +349,9 @@ func TestRecordsAreOwnerScoped(t *testing.T) {
 	if err != nil || len(open) != 0 {
 		t.Fatalf("foreign open = %+v, %v", open, err)
 	}
-	calls, err := f.store.OpenCalls(f.ctx, foreign, f.conv)
+	calls, err := f.store.Calls(f.ctx, foreign, f.conv)
 	if err != nil || len(calls) != 0 {
-		t.Fatalf("foreign open calls = %+v, %v", calls, err)
+		t.Fatalf("foreign calls = %+v, %v", calls, err)
 	}
 	turn, err := f.store.Decided(f.ctx, foreign, f.conv, 4)
 	if err != nil || len(turn) != 0 {
@@ -411,16 +411,32 @@ func TestRunningListsOnlyRunningRecordsOldestFirst(t *testing.T) {
 	}
 }
 
-func TestOpenCallsKeysByAssistantSeq(t *testing.T) {
+// Calls keys every record by its turn, whatever its state: the snapshot marks a done one as
+// parked too (FW1b P219), and only the pending, accepted and running ones as open.
+func TestCallsKeysEveryRecordByAssistantSeq(t *testing.T) {
 	f := newFixture(t)
 	f.walk(f.insert(f.input(4, 0, "call-k")), StatusAccepted)
 	f.walk(f.insert(f.input(9, 0, "call-k")), StatusAccepted, StatusRunning, StatusDone)
 	f.insert(f.input(9, 1, "call-p"))
 	f.walk(f.insert(f.input(9, 2, "call-r")), StatusAccepted, StatusRunning)
-	calls, err := f.store.OpenCalls(f.ctx, f.owner, f.conv)
-	want := []CallKey{{AssistantSeq: 4, ToolCallID: "call-k"}, {AssistantSeq: 9, ToolCallID: "call-p"}, {AssistantSeq: 9, ToolCallID: "call-r"}}
+	calls, err := f.store.Calls(f.ctx, f.owner, f.conv)
+	want := []Call{
+		{CallKey{AssistantSeq: 4, ToolCallID: "call-k"}, StatusAccepted},
+		{CallKey{AssistantSeq: 9, ToolCallID: "call-k"}, StatusDone},
+		{CallKey{AssistantSeq: 9, ToolCallID: "call-p"}, StatusPending},
+		{CallKey{AssistantSeq: 9, ToolCallID: "call-r"}, StatusRunning},
+	}
 	if err != nil || !reflect.DeepEqual(calls, want) {
-		t.Fatalf("open calls = %+v, %v; want %+v", calls, err, want)
+		t.Fatalf("calls = %+v, %v; want %+v", calls, err, want)
+	}
+	var open []CallKey
+	for _, c := range calls {
+		if c.Open() {
+			open = append(open, c.CallKey)
+		}
+	}
+	if wantOpen := []CallKey{want[0].CallKey, want[2].CallKey, want[3].CallKey}; !reflect.DeepEqual(open, wantOpen) {
+		t.Fatalf("open = %+v, want %+v", open, wantOpen)
 	}
 }
 

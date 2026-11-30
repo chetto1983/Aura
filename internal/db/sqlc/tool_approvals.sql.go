@@ -138,44 +138,6 @@ func (q *Queries) InsertToolApproval(ctx context.Context, arg InsertToolApproval
 	return err
 }
 
-const listOpenToolApprovalCalls = `-- name: ListOpenToolApprovalCalls :many
-SELECT assistant_seq, tool_call_id FROM aura.tool_approvals
-WHERE identity_id = $1
-  AND conversation_id = $2
-  AND status IN ('pending', 'accepted', 'running')
-ORDER BY assistant_seq, call_index
-`
-
-type ListOpenToolApprovalCallsParams struct {
-	IdentityID     pgtype.UUID `json:"identity_id"`
-	ConversationID pgtype.UUID `json:"conversation_id"`
-}
-
-type ListOpenToolApprovalCallsRow struct {
-	AssistantSeq int32  `json:"assistant_seq"`
-	ToolCallID   string `json:"tool_call_id"`
-}
-
-func (q *Queries) ListOpenToolApprovalCalls(ctx context.Context, arg ListOpenToolApprovalCallsParams) ([]ListOpenToolApprovalCallsRow, error) {
-	rows, err := q.db.Query(ctx, listOpenToolApprovalCalls, arg.IdentityID, arg.ConversationID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListOpenToolApprovalCallsRow{}
-	for rows.Next() {
-		var i ListOpenToolApprovalCallsRow
-		if err := rows.Scan(&i.AssistantSeq, &i.ToolCallID); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listOpenToolApprovals = `-- name: ListOpenToolApprovals :many
 SELECT id, identity_id, conversation_id, pause_token, assistant_seq, call_index, tool_call_id, tool_name, source, execute_args, execute_fingerprint, review_binding, ran_note, brief, grant_tool, grant_action, status, approval_scope, operator_id, created_at, decided_at, started_at, finished_at FROM aura.tool_approvals
 WHERE identity_id = $1
@@ -331,6 +293,46 @@ func (q *Queries) ListStaleAcceptedToolApprovals(ctx context.Context, arg ListSt
 			&i.StartedAt,
 			&i.FinishedAt,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listToolApprovalCalls = `-- name: ListToolApprovalCalls :many
+SELECT assistant_seq, tool_call_id, status FROM aura.tool_approvals
+WHERE identity_id = $1
+  AND conversation_id = $2
+ORDER BY assistant_seq, call_index
+`
+
+type ListToolApprovalCallsParams struct {
+	IdentityID     pgtype.UUID `json:"identity_id"`
+	ConversationID pgtype.UUID `json:"conversation_id"`
+}
+
+type ListToolApprovalCallsRow struct {
+	AssistantSeq int32  `json:"assistant_seq"`
+	ToolCallID   string `json:"tool_call_id"`
+	Status       string `json:"status"`
+}
+
+// Every parked call of the conversation with its state, keyed by its turn (D20): the snapshot
+// marks the open ones as waiting and every one as parked.
+func (q *Queries) ListToolApprovalCalls(ctx context.Context, arg ListToolApprovalCallsParams) ([]ListToolApprovalCallsRow, error) {
+	rows, err := q.db.Query(ctx, listToolApprovalCalls, arg.IdentityID, arg.ConversationID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListToolApprovalCallsRow{}
+	for rows.Next() {
+		var i ListToolApprovalCallsRow
+		if err := rows.Scan(&i.AssistantSeq, &i.ToolCallID, &i.Status); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

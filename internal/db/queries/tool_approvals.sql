@@ -35,11 +35,12 @@ WHERE identity_id = $1
   AND status IN ('pending', 'accepted', 'running')
 ORDER BY assistant_seq, call_index;
 
--- name: ListOpenToolApprovalCalls :many
-SELECT assistant_seq, tool_call_id FROM aura.tool_approvals
+-- name: ListToolApprovalCalls :many
+-- Every parked call of the conversation with its state, keyed by its turn (D20): the snapshot
+-- marks the open ones as waiting and every one as parked.
+SELECT assistant_seq, tool_call_id, status FROM aura.tool_approvals
 WHERE identity_id = $1
   AND conversation_id = $2
-  AND status IN ('pending', 'accepted', 'running')
 ORDER BY assistant_seq, call_index;
 
 -- name: ListToolApprovalsOfTurn :many

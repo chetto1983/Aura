@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -39,10 +40,11 @@ type fakeApprovalStore struct {
 	// got is the pause the resolve's ownership gate reads.
 	got askuser.Pending
 	// declined are the parked calls that ended without completing; declinedFor records the
-	// conversation the snapshot asked about. open are the accepted and running ones.
+	// conversation the snapshot asked about. open are accepted records; calls are any others.
 	declined    []askuser.ClosedCall
 	declinedFor string
 	open        []toolapprovals.CallKey
+	calls       []toolapprovals.Call
 }
 
 func (f *fakeApprovalStore) ListPendingAll(_ context.Context, _ int) ([]askuser.Pending, error) {
@@ -66,8 +68,12 @@ func (f *fakeApprovalStore) ListClosedToolApprovalCallsForIdentity(_ context.Con
 	return f.declined, f.err
 }
 
-func (f *fakeApprovalStore) OpenCalls(context.Context, string, string) ([]toolapprovals.CallKey, error) {
-	return f.open, f.err
+func (f *fakeApprovalStore) Calls(context.Context, string, string) ([]toolapprovals.Call, error) {
+	calls := slices.Clone(f.calls)
+	for _, key := range f.open {
+		calls = append(calls, toolapprovals.Call{CallKey: key, Status: toolapprovals.StatusAccepted})
+	}
+	return calls, f.err
 }
 
 // newResolveTestServer builds a server over the scripted runner (optionally also a
