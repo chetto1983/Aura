@@ -1,0 +1,77 @@
+# Dependency updates: what watches each pin
+
+Every version Aura pins is watched by one of three things: a Dependabot entry
+(`.github/dependabot.yml`), the upstream job of the weekly security scan
+(`.github/upstream-watch.tsv`, `scripts/security_scan/upstreams.sh`), or the manual checklist
+below, read at each release cut. Design:
+[2026-11-30-sidecar-update-tracking](superpowers/specs/2026-11-30-sidecar-update-tracking-design.md).
+
+A pin in none of the three goes stale in silence. SearXNG did, from 2026-10-24 to 2026-11-29.
+
+## Watchers
+
+| Pin | Where | Watched by |
+|---|---|---|
+| Go modules | `go.mod` | Dependabot `gomod` |
+| Web and installer npm packages | `web/`, `packages/create-aura/` | Dependabot `npm` |
+| aura-ingest and box Python packages | `docker/aura-ingest/requirements.txt`, `docker/aura-sandbox/requirements.txt` | Dependabot `pip` |
+| GitHub Actions | `.github/workflows/` | Dependabot `github-actions` |
+| Dockerfile bases, uv included (a named `FROM … AS uv` stage) | `docker/{aura,aura-sandbox,aura-egress,aura-ingest,arcadedb-mcp,caddy,cloudflared}` | Dependabot `docker`, majors ignored |
+| SearXNG (`latest@sha256`), Postgres (`N.N-alpine@sha256`, minors), ArcadeDB, Garage, kokoro, docker-socket-proxy, Prometheus, Tempo, Grafana, aura-stt | `compose.yaml` | Dependabot `docker-compose`, one PR each |
+| llama.cpp server builds | compose files, `.github/compose.ci-cache.yaml`, `ci.yml` | scan row `llama.cpp` |
+| aura-pim-mcp | `compose.yaml` (fork commit sha) | scan row `pim-upstream` (the fork's parent); the fork's own Dependabot for its dependencies |
+| whatsapp-mcp | `compose.yaml` (moving tag `latest`, `pull_policy: always`) | the fork's own publish; scan rows `whatsapp-upstream` and `whatsmeow` |
+| Postgres majors | `compose.yaml` | by hand: a major is a `pg_upgrade` of the volume |
+| Craft web build base | `docker/aura-craft-web` | by hand, when the Craft image is republished (`TestCraftWebImagePinMatchesItsInputs`) |
+| The rest | see the checklist | release cut |
+
+Two Dependabot PRs need a second file moved by hand, and a test says which:
+- **Garage:** move `FROM dxflrs/garage:… AS garagebin` in `docker/aura/Dockerfile` in the same PR
+  (`TestGarageBootstrapCLIMatchesTheServerPin`).
+- **A SearXNG digest PR:** re-check `searxng/settings.yml` against the new image.
+
+## Manual checklist, at each release cut
+
+For each row, look up the newest release, and move the pin in every file listed when it is behind.
+
+| Tool | Pin | Files | Newest |
+|---|---|---|---|
+| npm | 11.21.1 | `docker/aura/Dockerfile`, `docker/aura-sandbox/Dockerfile` | `npm view npm version` |
+| NodeSource | `setup_24.x` | both Dockerfiles above | the Node LTS line |
+| pnpm | 12.15.0 | `docker/aura-sandbox/Dockerfile` | `npm view pnpm version` |
+| parcel (+ `@parcel/config-default`, `parcel-resolver-tspaths`, `html-inline`) | 2.16.4 | `docker/aura-sandbox/Dockerfile` | `npm view parcel version` |
+| agent-browser | 0.38.2, tarball and per-arch binary sha256 | `docker/aura-sandbox/Dockerfile` | `npm view agent-browser version` |
+| landrun | v0.1.17 | `docker/aura-sandbox/Dockerfile` (twice) | `gh api repos/zouuup/landrun/releases/latest` |
+| golangci-lint | v2.14.0 | `Makefile`, `.github/workflows/ci.yml`, `.gitlab-ci.yml` | `gh api repos/golangci/golangci-lint/releases/latest` |
+| sqlc | v1.31.1 | `Makefile`, `.github/workflows/ci.yml` | `gh api repos/sqlc-dev/sqlc/releases/latest` |
+| govulncheck | v1.6.0 | `Makefile`, `.github/workflows/{ci,production-readiness,security-scan}.yml`, `.gitlab-ci.yml` | `go list -m -versions golang.org/x/vuln` |
+| Go directive | 1.27.4 | `go.mod`, `.gitlab-ci.yml` (`golang:1.27.4-bookworm`) | go.dev/dl |
+| Trivy | `aquasec/trivy` digest | `.github/workflows/security-scan.yml` `TRIVY_IMAGE` | the signature check in that file's comment |
+
+## Moving llama.cpp
+
+The scan's `llama.cpp` row goes red when `releases/latest` moves past the reviewed tag. The
+`bNNNN` builds are prereleases, which that endpoint skips.
+
+1. Pick the release, and the `bNNNN` build on the same commit:
+   `gh api repos/ggml-org/llama.cpp/git/ref/tags/<vX.Y.Z>` (an annotated tag: follow
+   `git/tags/<sha>` to the commit) equals `gh api repos/ggml-org/llama.cpp/git/ref/tags/<bNNNN>`.
+2. Move every reference, the CUDA, Vulkan and CPU variants alike:
+   - `compose.yaml` (4), `compose.cpu.yaml` (2), `compose.vulkan.yaml` (2),
+     `.github/compose.ci-cache.yaml` (2);
+   - `.github/workflows/ci.yml` (7). No test reads these, so `git grep` for the old build;
+   - `cmd/aura/container_decide_test.go` and the `internal/decide/decide.go` header, which name
+     the build.
+3. Commit, then `make payload-manifest` and commit the manifest.
+4. Bump the row's `reviewed` in `.github/upstream-watch.tsv` to the release tag.
+
+A reviewed move that is not taken (a major with a breaking change, say) is acknowledged the
+same way: bump `reviewed` in a commit that says why.
+
+## The forks
+
+`chetto1983/aura-pim-mcp` and `chetto1983/whatsapp-mcp` carry their own
+`.github/dependabot.yml`. On a fork, GitHub runs version updates only after the owner turns
+them on in the fork's settings: that switch is the operator's, and was turned on for both on
+2026-11-30. An upstream commit reaches a fork only by a reviewed merge, which is what the scan's
+`pim-upstream`, `whatsapp-upstream` and `whatsmeow` rows ask for; after the review, bump the row.
