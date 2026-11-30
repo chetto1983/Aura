@@ -359,3 +359,84 @@ func TestCompact_MarksTheLastTurnThatExistedWhenTheSummaryWasWritten(t *testing.
 		t.Fatalf("LoadPathCompaction(6) = (%+v, %v, %v), want what the POST answered", got, ok, err)
 	}
 }
+
+// racingSummarizer stores a further-reaching summary while this one is being written, as a
+// concurrent compaction of the same branch would.
+type racingSummarizer struct {
+	summary string
+	race    func()
+}
+
+func (r *racingSummarizer) Summarize(context.Context, []llm.Message) (string, error) {
+	r.race()
+	return r.summary, nil
+}
+
+// The forward-only upsert keeps the winner's row, so the read-back finds a summary this POST
+// did not write. Its position belongs to that summary: the POST answers none, and the next read
+// draws the winner where it was made.
+func TestCompact_AnswersNoPositionWhenAConcurrentCompactionWon(t *testing.T) {
+	pool := migratedPool(t)
+	store := newStore(t, pool)
+	convID := newConversation(t, store)
+	seedTurns(t, store, convID, append(verboseRound(convID, 1), verboseRound(convID, 3)...)...)
+	winner := Compaction{Summary: "il riassunto che ha vinto", CoversThroughSeq: 3, SourceTurns: 3}
+	sum := &racingSummarizer{
+		summary: "il riassunto arrivato secondo",
+		race: func() {
+			if err := store.SaveCompaction(ownerCtx(), convID, "", winner); err != nil {
+				t.Errorf("SaveCompaction(winner): %v", err)
+			}
+		},
+	}
+
+	result, err := store.Compact(ownerCtx(), convID, 0, compactConfig(sum))
+	if err != nil || result.Summary != sum.summary || result.MadeAtSeq != 0 {
+		t.Fatalf("Compact = (%+v, %v), want its own summary and no position", result, err)
+	}
+	got, ok, err := store.LoadPathCompaction(ownerCtx(), convID, 4)
+	if err != nil || !ok || got.Summary != winner.Summary || got.MadeAtSeq != 4 {
+		t.Fatalf("LoadPathCompaction(4) = (%+v, %v, %v), want the winner, made at 4", got, ok, err)
+	}
+}
+
+// An edit or a regenerate opens a branch, and its /compact files a row of its own. The
+// position is the last turn of ANY branch when the summary was written (seqs are global), so
+// a later compaction of the canonical branch is placed after the fork's turns; the cockpit
+// resolves that to the last turn of the canonical path at or before it.
+func TestCompact_PlacesTheMarkerOfABranchOnItsOwnRow(t *testing.T) {
+	pool := migratedPool(t)
+	store := newStore(t, pool)
+	convID := newConversation(t, store)
+	seedTurns(t, store, convID, append(verboseRound(convID, 1), verboseRound(convID, 3)...)...)
+	// Question 3 rewritten: the fork's path is 1, 2, 5, 6.
+	rewrite := verboseRound(convID, 5)
+	if forkSeq, err := store.ForkBranch(ownerCtx(), convID, 3, llm.RoleUser, rewrite[0].Content); err != nil || forkSeq != 5 {
+		t.Fatalf("ForkBranch = (%d, %v), want seq 5", forkSeq, err)
+	}
+	seedTurns(t, store, convID, rewrite[1])
+
+	fork, err := store.Compact(ownerCtx(), convID, 6, compactConfig(&fakeSummarizer{summary: "il ramo riscritto"}))
+	if err != nil || fork.CoversThroughSeq != 2 || fork.MadeAtSeq != 6 {
+		t.Fatalf("Compact(leaf 6) = (%+v, %v), want it to cover through 2, made at 6", fork, err)
+	}
+	if got, ok, err := store.LoadPathCompaction(ownerCtx(), convID, 6); err != nil || !ok || got.MadeAtSeq != 6 {
+		t.Fatalf("LoadPathCompaction(6) = (%+v, %v, %v), want the fork's row, made at 6", got, ok, err)
+	}
+	if got, ok, err := store.LoadPathCompaction(ownerCtx(), convID, 4); err != nil || ok {
+		t.Fatalf("LoadPathCompaction(4) = (%+v, %v, %v), want none: only the fork was compacted", got, ok, err)
+	}
+
+	canonical, err := store.Compact(ownerCtx(), convID, 4, compactConfig(&fakeSummarizer{summary: "il ramo originale"}))
+	if err != nil || canonical.CoversThroughSeq != 2 || canonical.MadeAtSeq != 6 {
+		t.Fatalf("Compact(leaf 4) = (%+v, %v), want it to cover through 2, made when the fork's 6 was last", canonical, err)
+	}
+	if got, ok, err := store.LoadPathCompaction(ownerCtx(), convID, 4); err != nil || !ok ||
+		got.Summary != "il ramo originale" || got.MadeAtSeq != 6 {
+		t.Fatalf("LoadPathCompaction(4) = (%+v, %v, %v), want the canonical row, made at 6", got, ok, err)
+	}
+	if got, ok, err := store.LoadPathCompaction(ownerCtx(), convID, 6); err != nil || !ok ||
+		got.Summary != "il ramo riscritto" || got.MadeAtSeq != 6 {
+		t.Fatalf("LoadPathCompaction(6) = (%+v, %v, %v): compacting the canonical branch moved the fork's row", got, ok, err)
+	}
+}

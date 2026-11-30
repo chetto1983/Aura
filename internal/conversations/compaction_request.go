@@ -141,6 +141,11 @@ func (s *Store) Compact(ctx context.Context, conversationID string, leafSeq int,
 		slog.Warn("compaction position unreadable; the marker is not drawn until a reload",
 			"conversation_id", redact.Line(conversationID), "err", redact.Line(err.Error()))
 	}
-	result.MadeAtSeq = placed.MadeAtSeq
+	// A concurrent compaction that went further wins the forward-only upsert, and the row read
+	// back is its summary, not this one: its position would mark a summary it does not belong
+	// to. No position, and the next read of the thread draws the winner.
+	if placed.Summary == result.Summary {
+		result.MadeAtSeq = placed.MadeAtSeq
+	}
 	return result, nil
 }
