@@ -42,6 +42,10 @@ RUN set -eu; \
 # CLI talks native RPC to the server and Garage wants matched versions.
 FROM dxflrs/garage:v2.4.1 AS garagebin
 
+# A named stage, not a COPY --from image: Dependabot parses FROM lines only. Same uv as the box
+# (docker/aura-sandbox/Dockerfile), so the daemon's and the box's shell work agree.
+FROM ghcr.io/astral-sh/uv:0.11.32@sha256:df4cae8f3a96d175e2e5f992e597550000edbe78fdc2594d5cd8de1a217f504c AS uv
+
 # The appliance payload -- compose files, the updater and its units, sidecar config -- travels
 # INSIDE this image so an edge machine converges on it with no operator:
 # deploy/aura-image-update.sh extracts it after every pull and installs whatever differs. The
@@ -143,7 +147,7 @@ RUN install -d /usr/share/postgresql-common/pgdg \
     && apt-get install -y --no-install-recommends postgresql-client-18 \
     && rm -rf /var/lib/apt/lists/*
 
-COPY --from=ghcr.io/astral-sh/uv:0.11.32 /uv /uvx /usr/local/bin/
+COPY --from=uv /uv /uvx /usr/local/bin/
 
 # uv/uvx stay, with Node and python3 above, for the work Aura itself runs in this container:
 # preparing a stdio MCP server's environment (cmd/aura/mcp_prepare.go, amendment #211) and

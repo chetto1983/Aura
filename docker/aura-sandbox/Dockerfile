@@ -13,11 +13,9 @@
 # has no shell → exit 127; read-only blocks self-extension; USER 65532 forces non-root).
 #
 # Digest-pinned (D-13) so the shared box image is reproducible. Both the debian base and
-# the astral uv image are @sha256-pinned. Dependabot (.github/dependabot.yml) refreshes the
-# debian digest when bookworm-slim moves: Hub can collect a superseded, untagged manifest, as
-# it did four times to aura-stt's whisper-server pin. The uv pin is a COPY --from, which
-# Dependabot does not parse; resolved 2026-07-27:
-#   ghcr.io/astral-sh/uv:0.11.32 -> sha256:df4cae8f3a96d175e2e5f992e597550000edbe78fdc2594d5cd8de1a217f504c
+# the astral uv stage are @sha256-pinned. Dependabot (.github/dependabot.yml) refreshes each
+# digest when its tag moves: Hub can collect a superseded, untagged manifest, as it did four
+# times to aura-stt's whisper-server pin. Its pip entry reads requirements.txt beside this file.
 #
 # landrun (MIT, github.com/zouuup/landrun) fences the Craft MCP servers' writes to /workspace with
 # Landlock (internal/mcp/manager/catalog_craft.go). It is built from its module, which the Go checksum
@@ -33,6 +31,10 @@ RUN set -e; \
       sleep $((attempt * 5)); \
     done; \
     cp "$(go env GOMODCACHE)/github.com/zouuup/landrun@v0.1.17/LICENSE" /out/LICENSE
+
+# A named stage, not a COPY --from image: Dependabot parses FROM lines only. Same uv as
+# docker/aura/Dockerfile, so the box's and the daemon's shell work agree.
+FROM ghcr.io/astral-sh/uv:0.11.32@sha256:df4cae8f3a96d175e2e5f992e597550000edbe78fdc2594d5cd8de1a217f504c AS uv
 
 FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
 
@@ -107,7 +109,7 @@ ENV PNPM_CONFIG_DANGEROUSLY_ALLOW_ALL_BUILDS=true
 # uv/uvx as static binaries from the DIGEST-PINNED astral image (sandbox-runtime finding:
 # COPY the binaries, never pip-install uv). uv drives the on-demand long-tail dep installs
 # into the identity's warm-cache volume (D-13).
-COPY --from=ghcr.io/astral-sh/uv@sha256:df4cae8f3a96d175e2e5f992e597550000edbe78fdc2594d5cd8de1a217f504c /uv /uvx /usr/local/bin/
+COPY --from=uv /uv /uvx /usr/local/bin/
 
 # Documents, photos and video are the Craft MCP servers' work (installed below,
 # docs/superpowers/specs/2026-10-18-craft-mcp-design.md), not a shell toolchain's: LibreOffice,
@@ -132,18 +134,14 @@ RUN apt-get update \
 # `python3 -m venv` remains available for anyone who wants one.
 ENV PIP_BREAK_SYSTEM_PACKAGES=1
 
-# Match the Python driver and browser revision; preinstall both so validation needs no downloads.
-# https://playwright.dev/python/docs/docker#build-your-own-image
+# Playwright and the data stack, pinned in requirements.txt (why each is there is in that file).
+# The browser revision matches the Python driver; both are preinstalled so validation needs no
+# downloads. https://playwright.dev/python/docs/docker#build-your-own-image
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/playwright-browsers
-RUN python3 -m pip install --no-cache-dir playwright==1.62.0 \
+COPY docker/aura-sandbox/requirements.txt /tmp/requirements.txt
+RUN python3 -m pip install --no-cache-dir -r /tmp/requirements.txt \
     && python3 -m playwright install --with-deps chromium \
-    && rm -rf /var/lib/apt/lists/*
-
-# The data stack: pandas computes over a table, openpyxl is how it reads an .xlsx (a spreadsheet is
-# EDITED by the gridcraft server), and defusedxml is what openpyxl's documentation asks for against
-# quadratic-blowup and billion-laughs XML. Pillow and lxml left with the Office libraries that needed them.
-RUN pip install --no-cache-dir --break-system-packages \
-        openpyxl pandas defusedxml \
+    && rm -rf /var/lib/apt/lists/* /tmp/requirements.txt \
     && find /usr/lib/python3 /usr/local/lib -depth -type d -name __pycache__ -exec rm -rf {} +
 
 # Mount points (documented — the ACTUAL mounts are set by the usersandbox translator, not
