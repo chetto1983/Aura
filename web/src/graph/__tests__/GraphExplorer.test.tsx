@@ -122,8 +122,13 @@ describe('GraphExplorer (renderer + graphApi mocked)', () => {
     expect(workspace.className).toContain(
       'lg:grid-cols-[var(--graph-filters-w)_auto_minmax(0,1fr)_20rem]',
     );
+    expect(workspace.className).toContain(
+      'lg:grid-rows-[minmax(0,1fr)_auto_var(--graph-evidence-h)]',
+    );
     expect(workspace.getAttribute('style')).toContain('--graph-filters-w: 288px');
+    expect(workspace.getAttribute('style')).toContain('--graph-evidence-h: 240px');
     expect(screen.getByRole('separator', { name: 'Resize the filters column' })).toBeTruthy();
+    expect(screen.getByRole('separator', { name: 'Resize selected path' })).toBeTruthy();
     // Chat sidebar chrome: the surface fill behind the border, which this column lacked.
     expect(screen.getByLabelText('Node types').className).toContain('lg:bg-surface');
     const canvas = workspace.querySelector('.graph-workspace__canvas');
