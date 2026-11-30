@@ -1,7 +1,8 @@
 # Approvals in runs without a person
 
 Date: 2026-11-29. Status: approved by the operator ("1 più 2"); rule 2 withdrawn the same day,
-before any push (see the last amendment).
+before any push (see "Amendment 2026-11-29: rule 2 is withdrawn"). Every text below that still
+names rule 2, precaution-tier tools or `Precautionary` is marked withdrawn where it stands.
 
 ## Intent
 
@@ -28,7 +29,8 @@ Not shown: a job blocked on a tool that really destroys something.
 ## Goals
 
 - A person's `always` holds in every run of that identity, with or without a person.
-- A tool that is Destructive only by Aura's precaution runs where nobody can be asked.
+- ~~A tool that is Destructive only by Aura's precaution runs where nobody can be asked.~~ Withdrawn
+  (rule 2).
 
 ## Non-goals and anti-goals
 
@@ -43,7 +45,7 @@ Not shown: a job blocked on a tool that really destroys something.
 |---|---|
 | The task's approval lists the tools it may use | Migration and UI; a tool the model forgets to list is denied again |
 | An approved task may use every tool | Nothing is denied; a hostile mail a job reads can delete mail or memory |
-| **Chosen: `always` holds unattended, and precaution-tier tools run unattended** | No migration; deletions need one `always` from the operator first |
+| **Chosen: `always` holds unattended** (its second half, "precaution-tier tools run unattended", was withdrawn) | No migration; deletions need one `always` from the operator first |
 
 Read for reference: Hermes Agent at `0e389af6` honours its permanent allowlist in cron
 (`tools/approval.py`, `_run_approval_gate`), and does not ask for MCP tools of a server at the
@@ -56,7 +58,7 @@ a responder or a person is present. A session grant and an accept of a parked ca
 only under a responder: a job's ledger key is its origin conversation, so reading session grants
 headless would let a "this conversation" answer reach every later job.
 
-**2. Precaution-tier tools run unattended.** The MCP bridge marks a spec `Precautionary` when the
+**2. Precaution-tier tools run unattended (withdrawn 2026-11-29: kept for the record, not built).** The MCP bridge marks a spec `Precautionary` when the
 only reason it is Destructive is the non-idempotent, open-world rule and the server declared
 `destructiveHint: false`. Where nobody can be asked (a scheduled job, a background or synchronous
 worker), such a call runs, reserved and recorded at its Destructive tier, with no operator id.
@@ -72,18 +74,19 @@ standing-approvals panel says the grants also apply to scheduled tasks.
 
 - `server_production` refuses every gated call with no approver; `dev` and `local_trusted` do not gate.
 - A `deny` policy refuses. An `ask` policy is denied unattended, with or without a grant.
-- Person-only verbs (`needs_person`), the outbound message review, and the shell's own
-  destructive-command approval.
+- Person-only verbs (`needs_person`) and the outbound message review. The shell's own
+  destructive-command approval was unchanged by the design above; the "always" amendment below
+  changes it.
 
 ## Consequences
 
 - `always` grants given before this change apply to jobs from the first run after the update.
   The operator revokes in the cockpit or with `aura gateway grants revoke`.
-- A chat can reach a precaution-tier tool without a card by handing it to a worker.
-- A third-party server that declares `destructiveHint: false` runs unattended. The same server
-  can already run ungated everywhere by declaring `readOnlyHint: true`.
+- Withdrawn with rule 2: "a chat can reach a precaution-tier tool without a card by handing it to
+  a worker" and "a third-party server that declares `destructiveHint: false` runs unattended".
+  A server can still run ungated everywhere by declaring `readOnlyHint: true`.
 - ADR 0041's "headless work cannot manufacture a human confirmation" stands: rule 1 reads a
-  confirmation the person gave, and rule 2 removes the requirement for one tier origin.
+  confirmation the person gave.
 
 ## Acceptance
 
@@ -92,9 +95,9 @@ Under `single_user_hardened`, with no responder:
 1. A Destructive call with an `always` grant is allowed, scope `always`.
 2. The same call without a grant is denied `no_approver`.
 3. With only a session grant on the origin conversation it is denied.
-4. A `Precautionary` call without a grant is allowed and reserved.
-5. Under an `ask` policy, 1 and 4 are denied.
-6. Under `server_production`, 1 and 4 are denied.
+4. ~~A `Precautionary` call without a grant is allowed and reserved.~~ Withdrawn (rule 2).
+5. Under an `ask` policy, 1 is denied.
+6. Under `server_production`, 1 is denied.
 7. On the lab VM, after the update: a scheduled job that calls `broker-analysis__run_hooks` runs
    it, and a job that calls an ungranted delete is still denied.
 
@@ -108,6 +111,9 @@ The operator asked for Hermes's "always" on the shell, then chose the narrow for
 | The pattern family, as Hermes keys it | One answer on a temporary directory allows every `rm -rf` of an absolute path, unattended too |
 
 Aura's five default patterns are all whole-tree or device wipes and have no floor under them.
+(Since 2026-11-30 the two `rm` patterns are gone, prd.md §5: `rm` runs in the box with no card,
+and the defaults left are device wipes and the fork bomb. The examples below that use `rm` show
+the grant's reach on a pattern an operator sets in `AURA_SHELL_DESTRUCTIVE_PATTERNS`.)
 
 - The card of a destructive command offers once and always, under `single_user_hardened` and with
   no `ask` or `deny` policy on `shell_exec`; elsewhere once only.

@@ -2,6 +2,16 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans (native). Steps use checkbox (`- [ ]`) syntax.
 
+> **Withdrawn in part (2026-11-29, before any push).** The spec's rule 2 was withdrawn the same day
+> (spec, "Amendment 2026-11-29: rule 2 is withdrawn"; commit 511a5f019): `destructiveHint: false`
+> means "additive" in the MCP SDK, so a third-party send would have run unattended. Everything
+> below that names `Precautionary`, `precautionaryRisk` or precaution-tier tools is not built and
+> must not be: the goal's second half, the Architecture's bridge sentence, the `Precautionary`
+> constraint and Review Focus line, the spec.go and bridge files, and the Task 2 cases and
+> implementation step that name it. Rule 1 (the `always` grant holds unattended) and Task 3's copy
+> stand. The shell approval, which the Global Constraints list as unchanged, was changed by the
+> spec's later "always" amendment (that command text in that directory).
+
 **Goal:** An `always` grant holds in runs with nobody on them, and a tool that is Destructive only by
 precaution runs there.
 
