@@ -8,6 +8,7 @@ interface CallPart {
   toolName: string;
   result?: string;
   awaitingInput?: boolean;
+  parked?: boolean;
 }
 
 function call(toolCallId: string, result?: string): CallPart {
@@ -83,6 +84,26 @@ describe('withoutRowsReplayedByRun', () => {
     const parkedTurn: ThreadMessageLike = {
       role: 'assistant',
       content: [{ type: 'text', text: 'I will delete the obsolete skill.' }, waiting],
+    };
+    const continuation: ThreadMessageLike = {
+      role: 'assistant',
+      content: [call('G', 'deleted'), { type: 'text', text: 'Done.' }],
+    };
+
+    const out = withoutRowsReplayedByRun([parkedTurn, continuation]);
+
+    expect(out).toHaveLength(2);
+    expect(out[0]?.content).toEqual([{ type: 'text', text: 'I will delete the obsolete skill.' }]);
+    expect(out[1]).toBe(continuation);
+  });
+
+  // FW1b P219: a reload after the accepted call ran reads it as done, no longer waiting. The
+  // snapshot's parked mark still tells the turn from the run's own rows, so its text stays.
+  it('keeps the text of a parked turn whose single call already ran', () => {
+    const ran: CallPart = { ...call('G', 'deleted'), parked: true };
+    const parkedTurn: ThreadMessageLike = {
+      role: 'assistant',
+      content: [{ type: 'text', text: 'I will delete the obsolete skill.' }, ran],
     };
     const continuation: ThreadMessageLike = {
       role: 'assistant',

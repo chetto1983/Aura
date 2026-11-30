@@ -37,7 +37,7 @@ func TestSnapshotApprovalReadsWarnOnlyOnRealFailures(t *testing.T) {
 			server.SetToolApprovalCalls(approvals)
 			servedSnapshotWire(t, server, openCallThread)
 
-			for _, read := range []string{"list closed approvals", "list open parked calls", "list pending pauses"} {
+			for _, read := range []string{"list closed approvals", "list parked calls", "list pending pauses"} {
 				warned := strings.Contains(buf.String(), read)
 				if warned != tc.wantWarn {
 					t.Errorf("%q logged = %v, want %v\n%s", read, warned, tc.wantWarn, buf.String())

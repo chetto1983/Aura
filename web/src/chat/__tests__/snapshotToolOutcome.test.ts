@@ -127,6 +127,31 @@ describe('persisted tool outcomes', () => {
     expect(toolStatus({ result, isError: part.isError, outcomeUnknown })).toBe('interrupted');
   });
 
+  // FW1b P219: the server marks every call parked for approval, whatever its state since; the
+  // part keeps the mark so a reattached tab can tell the parked turn from the run's own rows.
+  it('keeps the parked mark of a call parked for approval', () => {
+    const messages = snapshotToThreadMessages({
+      type: 'MESSAGES_SNAPSHOT',
+      messages: [
+        {
+          role: 'assistant',
+          toolCalls: [
+            {
+              id: 'call-1',
+              type: 'function',
+              function: { name: 'skill_manage', arguments: '{}' },
+              parked: true,
+            },
+            { id: 'call-2', type: 'function', function: { name: 'read_notes', arguments: '{}' } },
+          ],
+        },
+      ],
+    });
+    const content = messages[0]?.content;
+    if (typeof content === 'string' || content === undefined) throw new Error('parts missing');
+    expect(content.map((part) => (part as { parked?: unknown }).parked)).toEqual([true, undefined]);
+  });
+
   // A turn paused on ask_user has no result for that call yet. The server marks it
   // awaitingInput instead of pairing it with the crash-recovery error, and the card
   // shows it still open rather than failed or interrupted.

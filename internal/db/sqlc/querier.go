@@ -611,7 +611,6 @@ type Querier interface {
 	// mirrors ListTurnsBySeq so turnFromRow projects it unchanged.
 	ListManagedHistoryHead(ctx context.Context, conversationID pgtype.UUID) ([]ListManagedHistoryHeadRow, error)
 	ListMcpAudit(ctx context.Context, arg ListMcpAuditParams) ([]AuraMcpAudit, error)
-	ListOpenToolApprovalCalls(ctx context.Context, arg ListOpenToolApprovalCallsParams) ([]ListOpenToolApprovalCallsRow, error)
 	ListOpenToolApprovals(ctx context.Context, arg ListOpenToolApprovalsParams) ([]AuraToolApprovals, error)
 	ListPIMProviderApps(ctx context.Context) ([]ListPIMProviderAppsRow, error)
 	ListPIMWatchAccountVerdicts(ctx context.Context, arg ListPIMWatchAccountVerdictsParams) ([]AuraPimWatchVerdicts, error)
@@ -669,6 +668,9 @@ type Querier interface {
 	// previous page; an id the owner does not hold compares as NULL and yields an empty page.
 	ListStudioMediaJobs(ctx context.Context, arg ListStudioMediaJobsParams) ([]AuraMediaJob, error)
 	ListTelegramAccountsByIdentity(ctx context.Context, identityID pgtype.UUID) ([]AuraTelegramAccounts, error)
+	// Every parked call of the conversation with its state, keyed by its turn (D20): the snapshot
+	// marks the open ones as waiting and every one as parked.
+	ListToolApprovalCalls(ctx context.Context, arg ListToolApprovalCallsParams) ([]ListToolApprovalCallsRow, error)
 	ListToolApprovalsOfTurn(ctx context.Context, arg ListToolApprovalsOfTurnParams) ([]AuraToolApprovals, error)
 	ListToolInvocationsByConversation(ctx context.Context, conversationID pgtype.UUID) ([]AuraToolInvocations, error)
 	// The owner's raw export (prd.md §7): every persisted column of every turn, all branches,

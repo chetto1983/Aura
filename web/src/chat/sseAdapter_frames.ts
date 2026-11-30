@@ -155,6 +155,8 @@ export interface ToolPart {
   readonly mcpView?: McpViewDescriptor;
   /** Replay only: the turn is paused waiting on the person's answer to this call. */
   readonly awaitingInput?: boolean;
+  /** Replay only: the call was parked for the operator's approval, whatever its state since. */
+  readonly parked?: boolean;
   /** The call did not succeed: CUSTOM/aura.tool_outcome live, the snapshot's isError on replay. */
   readonly isError?: boolean;
   /** The call was refused, a decision rather than a fault. A refused call is also isError. */
@@ -202,6 +204,7 @@ export interface SnapshotToolCall {
   readonly display?: unknown;
   readonly mcpView?: unknown;
   readonly awaitingInput?: unknown;
+  readonly parked?: unknown;
 }
 
 export interface SnapshotMessage {

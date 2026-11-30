@@ -109,8 +109,9 @@ func (s *Server) handleMessages(w http.ResponseWriter, r *http.Request) {
 	} else {
 		markInterruptedTurns(&snap, interrupted)
 	}
-	open, recordsRead := s.openToolCalls(ctx, id)
+	open, parked, recordsRead := s.parkedToolCalls(ctx, id)
 	markAwaitingInput(&snap, s.pendingToolCalls(ctx, id, !recordsRead), open)
+	markParkedCalls(&snap, parked)
 	// After the reasoning merge: a placeholder is an empty answer with no reasoning (D6).
 	hideMessages(&snap, regeneratePlaceholder)
 	if err := json.NewEncoder(w).Encode(snap); err != nil {
@@ -118,10 +119,10 @@ func (s *Server) handleMessages(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// ToolApprovalCalls reads a thread's pending, accepted and running parked calls, keyed by their turn
-// (D20); *toolapprovals.Store satisfies it.
+// ToolApprovalCalls reads a thread's parked calls with their state, keyed by their turn (D20);
+// *toolapprovals.Store satisfies it.
 type ToolApprovalCalls interface {
-	OpenCalls(ctx context.Context, ownerID, conversationID string) ([]toolapprovals.CallKey, error)
+	Calls(ctx context.Context, ownerID, conversationID string) ([]toolapprovals.Call, error)
 }
 
 // closedToolCalls returns the parked calls of this thread that ended without completing, each
@@ -143,19 +144,28 @@ func (s *Server) closedToolCalls(ctx context.Context, threadID string) map[toola
 	return states
 }
 
-// openToolCalls returns this thread's pending, accepted and running parked calls, which wait for
-// their card or their continuation, and false when the read failed. Fail-soft like the pending
-// read: without it an accepted or running call keeps the recovery placeholder.
-func (s *Server) openToolCalls(ctx context.Context, threadID string) (map[toolapprovals.CallKey]struct{}, bool) {
+// parkedToolCalls returns every parked call of this thread, the open ones (pending, accepted and
+// running: they wait for their card or their continuation) apart, and false when the read
+// failed. Fail-soft like the pending read: without it an accepted or running call keeps the
+// recovery placeholder, and no call is marked parked.
+func (s *Server) parkedToolCalls(ctx context.Context, threadID string) (open, parked map[toolapprovals.CallKey]struct{}, read bool) {
 	if s.toolApprovalCalls == nil {
-		return nil, true
+		return nil, nil, true
 	}
-	open, err := s.toolApprovalCalls.OpenCalls(ctx, scopedIdentityID(ctx), threadID)
+	calls, err := s.toolApprovalCalls.Calls(ctx, scopedIdentityID(ctx), threadID)
 	if err != nil {
-		warnSnapshotRead("agui: list open parked calls (serving snapshot without them)", threadID, err)
-		return nil, false
+		warnSnapshotRead("agui: list parked calls (serving snapshot without them)", threadID, err)
+		return nil, nil, false
 	}
-	return callSet(open), true
+	open = make(map[toolapprovals.CallKey]struct{}, len(calls))
+	parked = make(map[toolapprovals.CallKey]struct{}, len(calls))
+	for _, c := range calls {
+		parked[c.CallKey] = struct{}{}
+		if c.Open() {
+			open[c.CallKey] = struct{}{}
+		}
+	}
+	return open, parked, true
 }
 
 // warnSnapshotRead logs a failed additive read of the snapshot. The cockpit replaces its snapshot
@@ -168,12 +178,21 @@ func warnSnapshotRead(msg, threadID string, err error) {
 	slog.Warn(msg, "thread", threadID, "err", err)
 }
 
-func callSet(keys []toolapprovals.CallKey) map[toolapprovals.CallKey]struct{} {
-	set := make(map[toolapprovals.CallKey]struct{}, len(keys))
-	for _, k := range keys {
-		set[k] = struct{}{}
+// markParkedCalls flags every call parked for the operator's approval, keyed by its turn (D20).
+// The mark outlives the wait: a tab that reattaches to the continuation after the accepted call
+// ran still tells the parked turn from the run's own rows, and keeps its text (FW1b P219).
+func markParkedCalls(snap *displaySnapshotEvent, parked map[toolapprovals.CallKey]struct{}) {
+	if len(parked) == 0 {
+		return
 	}
-	return set
+	for i := range snap.Messages {
+		m := &snap.Messages[i]
+		for j := range m.ToolCalls {
+			if _, ok := parked[toolapprovals.CallKey{AssistantSeq: m.seq, ToolCallID: m.ToolCalls[j].ID}]; ok {
+				m.ToolCalls[j].Parked = true
+			}
+		}
+	}
 }
 
 // pendingToolCalls returns the tool calls of this thread whose turn waits on a pending
