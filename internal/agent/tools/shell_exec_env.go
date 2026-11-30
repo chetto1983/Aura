@@ -87,21 +87,31 @@ func destructiveShellMatch(command string) (bool, error) {
 // wipe, NOT an ordinary `rm file.txt`, so legitimate work is never gated. The
 // operator can replace the set with AURA_SHELL_DESTRUCTIVE_PATTERNS, or disable
 // the gate entirely with an explicit "off" (an empty value keeps the defaults).
+// rmWord is one word of an rm command, rmOption an option that makes it recursive or forced, and
+// rmRootTarget the start of a word naming /, ~ or $HOME (defaultDestructivePatterns says how).
+const (
+	rmWord       = `(?:"[^"]*"|'[^']*'|[^\s;&|()<>#])(?:"[^"]*"|'[^']*'|[^\s;&|()<>])*`
+	rmOption     = `(-[a-z]*[rf][a-z]*|--recursive|--force)`
+	rmRootTarget = `\$?["']*\\?(/|~|\$\{?HOME\b)`
+)
+
 var defaultDestructivePatterns = []*regexp.Regexp{
 	// rm with a short option holding r or f, or --recursive or --force, and in the same command a
 	// word that starts at /, at ~ or at $HOME, after any quotes, a $ of $'...' or a backslash; the
 	// option may come before or after that word (GNU rm takes both). Other options and targets may
 	// sit around them, and whatever follows the start counts, a glob and a variable included. The
-	// words stop at a space or tab, and at ; & | ( ) < > or a newline, so a path in the next
-	// command, a pipe or a redirect is not a target, and a word starting with # begins a comment.
+	// words (rmWord) stop at a space or tab, and at ; & | ( ) < > or a newline, so a path in the
+	// next command, a pipe or a redirect is not a target, except inside a pair of quotes. A word
+	// that starts at an unquoted # begins a comment; a quoted # is literal ("a #b"). A quote that
+	// never closes counts as a plain character, so a quote can only add a match, never drop one.
 	// rm after a dash (docker run --rm) is an option, not the command.
 	//
 	// Out of its reach: a target built when the command runs ($(echo /), cd / && rm -rf *),
 	// find -delete and xargs rm. It also matches text that only mentions such a command inside
 	// quotes (echo "rm -rf /tmp", a commit message), since sh -c "rm -rf /" is the same text,
 	// and the rm subcommand of other tools (git rm -r /x): a card in a chat, a refusal in a task.
-	regexp.MustCompile(`(?i)(^|[^\w-])rm([ \t]+[^\s;&|()<>#][^\s;&|()<>]*)*?[ \t]+(-[a-z]*[rf][a-z]*|--recursive|--force)([ \t]+[^\s;&|()<>#][^\s;&|()<>]*)*?[ \t]+\$?["']*\\?(/|~|\$\{?HOME\b)`),
-	regexp.MustCompile(`(?i)(^|[^\w-])rm([ \t]+[^\s;&|()<>#][^\s;&|()<>]*)*?[ \t]+\$?["']*\\?(/|~|\$\{?HOME\b)[^\s;&|()<>]*([ \t]+[^\s;&|()<>#][^\s;&|()<>]*)*?[ \t]+(-[a-z]*[rf][a-z]*|--recursive|--force)\b`),
+	regexp.MustCompile(`(?i)(^|[^\w-])rm([ \t]+` + rmWord + `)*?[ \t]+` + rmOption + `([ \t]+` + rmWord + `)*?[ \t]+` + rmRootTarget),
+	regexp.MustCompile(`(?i)(^|[^\w-])rm([ \t]+` + rmWord + `)*?[ \t]+` + rmRootTarget + `[^\s;&|()<>]*([ \t]+` + rmWord + `)*?[ \t]+` + rmOption + `\b`),
 	// mkfs.* — formatting a filesystem onto a device.
 	regexp.MustCompile(`(?i)\bmkfs(\.[a-z0-9]+)?\b`),
 	// dd writing to a raw block device.
