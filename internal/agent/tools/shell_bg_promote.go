@@ -76,6 +76,7 @@ func (p *promotedShell) settle(output string, exitCode int, waitErr error) {
 		waitErr = &bgBoxExit{code: exitCode}
 	}
 	p.sh.finish(waitErr)
+	p.sh.notifyCompletion()
 }
 
 // promotionNotice is what the model reads INSTEAD of the old dead end. It states what
