@@ -119,7 +119,7 @@ func TestReviewIsNotNeededWhen(t *testing.T) {
 		{"always grant", func() (*Gateway, *fakeStore, context.Context) {
 			g, store, ctx := approvedGateway()
 			grants := newFakeGrants()
-			grants.rows[policyKey("skill_manage", "delete")] = testIdentity
+			grants.add(testIdentity, "skill_manage", "delete")
 			g.SetGrantStore(grants)
 			return g, store, ctx
 		}, gatedSpec(), obsoleteSkillArgs},
@@ -432,7 +432,7 @@ func TestAlwaysGrantRecordsTheIdentityAsOperator(t *testing.T) {
 	t.Parallel()
 	g, store, ctx := approvedGateway()
 	grants := newFakeGrants()
-	grants.rows[policyKey("skill_manage", "delete")] = testIdentity
+	grants.add(testIdentity, "skill_manage", "delete")
 	g.SetGrantStore(grants)
 
 	v, err := g.Decide(ctx, gatedSpec(), obsoleteSkillArgs, testKey())

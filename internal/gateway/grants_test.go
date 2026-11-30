@@ -14,11 +14,11 @@ import (
 
 const testIdentity = "00000000-0000-0000-0000-000000000001"
 
-// fakeGrants is an in-memory grantStore. grantErr/hasErr force the two failure paths that
-// must fall back rather than fail the turn.
+// fakeGrants is an in-memory grantStore, keyed on the identity as the real store's RLS is.
+// grantErr/hasErr force the two failure paths that must fall back rather than fail the turn.
 type fakeGrants struct {
 	mu       sync.Mutex
-	rows     map[string]string // "tool\x00action" -> grantedBy
+	rows     map[string]string // "identity\x00tool\x00action" -> grantedBy
 	grantErr error
 	hasErr   error
 	granted  int
@@ -26,24 +26,42 @@ type fakeGrants struct {
 
 func newFakeGrants() *fakeGrants { return &fakeGrants{rows: map[string]string{}} }
 
-func (f *fakeGrants) Grant(_ context.Context, _, tool, action, grantedBy string) error {
+func grantKey(identityID, tool, action string) string {
+	return identityID + "\x00" + tool + "\x00" + action
+}
+
+// add records an identity's own grant, as an accept by that identity would.
+func (f *fakeGrants) add(identityID, tool, action string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.rows[grantKey(identityID, tool, action)] = identityID
+}
+
+// revoke drops a grant, as `aura gateway grants revoke` or the cockpit does.
+func (f *fakeGrants) revoke(identityID, tool, action string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	delete(f.rows, grantKey(identityID, tool, action))
+}
+
+func (f *fakeGrants) Grant(_ context.Context, identityID, tool, action, grantedBy string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.grantErr != nil {
 		return f.grantErr
 	}
 	f.granted++
-	f.rows[tool+"\x00"+action] = grantedBy
+	f.rows[grantKey(identityID, tool, action)] = grantedBy
 	return nil
 }
 
-func (f *fakeGrants) Has(_ context.Context, _, tool, action string) (bool, error) {
+func (f *fakeGrants) Has(_ context.Context, identityID, tool, action string) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.hasErr != nil {
 		return false, f.hasErr
 	}
-	_, ok := f.rows[tool+"\x00"+action]
+	_, ok := f.rows[grantKey(identityID, tool, action)]
 	return ok, nil
 }
 
