@@ -192,6 +192,26 @@ func TestBranchPathRowAsSeqRow(t *testing.T) {
 	}
 }
 
+// TestLoadBranchHistory_FailsWhenTheCodesCannotBeRead: the branch loads, then the read of its
+// interrupted rounds' codes fails, and the whole load fails rather than freezing a share without
+// them.
+func TestLoadBranchHistory_FailsWhenTheCodesCannotBeRead(t *testing.T) {
+	t.Parallel()
+	convStr, conv := mustUUID(t)
+	boom := errors.New("interrupted turns read failed")
+	fake := &fakeDBTX{
+		queryRows: &fakeRows{rows: [][]any{turnRowValues(conv, 1, "user", "hi", "", "", nil)}},
+		queryErrs: []error{nil, boom},
+	}
+	s := fakeStore(t, fake)
+	if msgs, codes, err := s.LoadBranchHistory(context.Background(), convStr, 1); !errors.Is(err, boom) || msgs != nil || codes != nil {
+		t.Fatalf("LoadBranchHistory = %v, %v, %v; want the codes read's error and nothing else", msgs, codes, err)
+	}
+	if fake.queryCalls != 2 {
+		t.Fatalf("queries = %d, want the branch read then the codes read", fake.queryCalls)
+	}
+}
+
 // branchMessages is the message half of LoadBranchHistory: the rebuild these fakes script, without
 // the interrupted-round read they do not.
 func (s *Store) branchMessages(ctx context.Context, conversationID string, leafSeq int) ([]llm.Message, error) {

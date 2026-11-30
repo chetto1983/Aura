@@ -69,12 +69,12 @@ type ConversationReader interface {
 	// cases must be indistinguishable to the caller regardless (D-06 404-not-403), so there is
 	// nothing to gain by telling them apart here.
 	GetForIdentity(ctx context.Context, conversationID, identityID string) (ConvMeta, error)
-	// LoadLatestBranch reconstructs the RAW, UNSCOPED history of the branch written last:
-	// a reader of the share sees one conversation, not every attempt its owner made (spec
-	// 2026-10-27, D12). The caller MUST have already run the owner gate via GetForIdentity —
-	// the read itself performs no ownership check, mirroring conversations.Store's own
-	// documented "Unscoped" contract.
-	// The Branch carries the reason code of each interrupted round in it (migration 0164).
+	// LoadLatestBranch reconstructs the raw history (no context ladder applied) of the branch
+	// written last: a reader of the share sees one conversation, not every attempt its owner
+	// made (spec 2026-10-27, D12). The read is identity-scoped and needs the owner on the
+	// context (Create and Update set it); it performs no ownership check of its own, so the
+	// caller MUST have run the owner gate via GetForIdentity first. The Branch carries the
+	// reason code of each interrupted round in it (migration 0164).
 	LoadLatestBranch(ctx context.Context, conversationID string) (Branch, error)
 }
 

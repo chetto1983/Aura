@@ -11,13 +11,25 @@ import (
 	"github.com/chetto1983/aura/internal/llm"
 )
 
-// DisplayTurn is one message of the conversation with its place in the tree. Seq is the turn
-// behind it and ParentSeq the turn it continues, 0 at a root. A result the repair synthesizes
-// for a call that never got one has no turn: its Seq is 0 and it hangs from the assistant
-// turn whose call it answers.
+// DisplayTurn is one message of the conversation with its place in the tree. Seq is the place,
+// the turn it is drawn at, and ParentSeq the turn it continues, 0 at a root. A result the repair
+// synthesizes for a call that never got one has no turn: its Seq is 0 and it hangs from the
+// assistant turn whose call it answers.
 type DisplayTurn struct {
 	Seq, ParentSeq int
-	Message        llm.Message
+	// MovedFrom is the turn the message was rebuilt from when the repair moved it into another
+	// turn's place (outOfBandReorder), 0 when it sits at its own. SourceSeq reads both.
+	MovedFrom int
+	Message   llm.Message
+}
+
+// SourceSeq is the persisted turn behind the message, the one a display-only read (a mark, the
+// reasoning, the attachments) names: Seq, unless the repair moved the message elsewhere.
+func (t DisplayTurn) SourceSeq() int {
+	if t.MovedFrom > 0 {
+		return t.MovedFrom
+	}
+	return t.Seq
 }
 
 // LoadDisplayTurns returns every turn of the conversation in seq order, repaired as the model
@@ -58,9 +70,14 @@ var displayPairs = toolPairs[DisplayTurn]{
 		return DisplayTurn{ParentSeq: assistant.Seq, Message: recoveredToolResult(assistant.Message, call)}
 	},
 	// A moved message keeps the slot's place in the tree, so a reorder leaves the thread one
-	// chain instead of hanging the result before its own parent.
+	// chain instead of hanging the result before its own parent. It remembers its own turn, so a
+	// mark read by seq still lands on it and not on whatever now sits at its old place.
 	inSlot: func(slot, item DisplayTurn) DisplayTurn {
-		return DisplayTurn{Seq: slot.Seq, ParentSeq: slot.ParentSeq, Message: item.Message}
+		moved := DisplayTurn{Seq: slot.Seq, ParentSeq: slot.ParentSeq, Message: item.Message}
+		if source := item.SourceSeq(); source != slot.Seq {
+			moved.MovedFrom = source
+		}
+		return moved
 	},
 }
 

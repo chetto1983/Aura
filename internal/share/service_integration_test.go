@@ -52,12 +52,8 @@ func (a convReaderAdapter) GetForIdentity(ctx context.Context, conversationID, i
 }
 
 func (a convReaderAdapter) LoadLatestBranch(ctx context.Context, conversationID string) (Branch, error) {
-	msgs, reasons, err := a.store.LoadBranchHistory(ctx, conversationID, 0)
-	codes := make(map[int]string, len(reasons))
-	for i, reason := range reasons {
-		codes[i] = string(reason)
-	}
-	return Branch{Messages: msgs, Interrupted: codes}, err
+	msgs, interrupted, err := a.store.LoadBranchHistory(ctx, conversationID, 0)
+	return Branch{Messages: msgs, Interrupted: interrupted}, err
 }
 
 // fakeShareArtifactLister is a test-only ArtifactLister keyed by conversation (thread) id.
