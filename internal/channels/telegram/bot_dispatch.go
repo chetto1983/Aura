@@ -286,7 +286,7 @@ func (t *Telegram) onCallback(daemonCtx context.Context) tele.HandlerFunc {
 		// scheduler sweep push), which is the whole point of the consolidation.
 		switch out.outcome {
 		case runner.OutcomeApproved, runner.OutcomeRejected:
-			// The scheduled-task ResumeHook already activated/cancelled the task and no turn
+			// The resume transaction already activated or cancelled the scheduled task and no turn
 			// runs, so without this edit the press leaves only a transient toast — it reads as
 			// "nothing happened" (fix-plan 1.7 defect E).
 			t.editApprovalOutcome(c.Bot(), cb.Message, out.outcome)

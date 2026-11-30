@@ -46,9 +46,6 @@ type TaskTool struct {
 	// Defaults is the operator's default channel, applied when a schedule names no notify
 	// (task_default_notify.go). Nil, or nothing set, leaves the delivery choice directive.
 	Defaults taskDefaults
-	// CancelApprovals holds the operator's approvals to cancel a task this conversation did not
-	// schedule (task_cancel.go). Nil records none, so such a cancel only ever asks.
-	CancelApprovals *TaskCancelApprovals
 
 	routerOnce sync.Once
 	router     *ActionRouter
@@ -156,7 +153,7 @@ type taskArgs struct {
 const taskParamsSchema = `{
   "type": "object",
   "properties": {
-    "action": {"type": "string", "enum": ["schedule", "list", "cancel", "run_now", "pause", "resume", "history"], "description": "The scheduler operation: schedule (create a task), list (show active, paused and awaiting-approval tasks), cancel (stop a task for good by id; call it directly, the tool asks the operator itself when needed), run_now (fire a task immediately by id), pause (stop an active task from firing until resumed, by id), resume (reactivate a paused task from now, by id), history (read what a task's recent runs produced, by id: start time, status, summary, error)."},
+    "action": {"type": "string", "enum": ["schedule", "list", "cancel", "run_now", "pause", "resume", "history"], "description": "The scheduler operation: schedule (create a task), list (show active, paused and awaiting-approval tasks), cancel (stop a task for good by id; call it directly, Aura asks the operator itself when needed), run_now (fire a task immediately by id), pause (stop an active task from firing until resumed, by id), resume (reactivate a paused task from now, by id), history (read what a task's recent runs produced, by id: start time, status, summary, error)."},
     "schedule_kind": {"type": "string", "enum": ["at", "every", "cron"], "description": "Required when action=schedule. at=one-shot at a fixed instant; every=fixed interval in minutes; cron=a cron expression evaluated in the task timezone."},
     "cron": {"type": "string", "description": "Required when action=schedule and schedule_kind=cron. A standard 5-field cron expression, e.g. '30 9 * * 1-5'."},
     "at": {"type": "string", "description": "Required when action=schedule and schedule_kind=at. An RFC-3339 instant, e.g. '2030-01-01T09:30:00Z'."},
@@ -179,7 +176,7 @@ func (t *TaskTool) Spec() Spec {
 	return Spec{
 		Name:    "task",
 		Summary: "Your scheduler and timer (scheduling): schedule future, periodic or recurring work — a reminder or message to send the operator later on WhatsApp, Telegram or email (in 10 minutes, tomorrow at 9), agent_job wake-ups, every N minutes or on a cron; list, pause, resume, cancel, run one now, or read what its past runs produced.",
-		Description: "Aura's scheduler, timer and scheduling wake-up: manage scheduled work via a single action enum. action=schedule creates a one-shot (at), interval (every), or cron task of a kind (reminder|agent_job|backup_postgres); action=list shows active, paused and awaiting-approval tasks; action=cancel/run_now/pause/resume operate on a task_id; action=history reads a task's recent runs (start, status, summary, error) by task_id, so after run_now read the outcome there or let it arrive, never sleep to poll for it; call action=cancel directly and never ask the operator beforehand: for a task this conversation did not schedule, the tool itself returns task_cancel_approval_required with the question to relay." +
+		Description: "Aura's scheduler, timer and scheduling wake-up: manage scheduled work via a single action enum. action=schedule creates a one-shot (at), interval (every), or cron task of a kind (reminder|agent_job|backup_postgres); action=list shows active, paused and awaiting-approval tasks; action=cancel/run_now/pause/resume operate on a task_id; action=history reads a task's recent runs (start, status, summary, error) by task_id, so after run_now read the outcome there or let it arrive, never sleep to poll for it; call action=cancel directly and never ask the operator beforehand; for a task this conversation did not schedule, Aura asks the operator itself." +
 			"The scheduler pauses a task by itself after repeated failed runs; list marks it, and it should be resumed only once the cause is fixed. " +
 			"When the operator asks for recurring or future work (a daily summary, a morning digest, a periodic check, a reminder, something later or tomorrow), or when you need to wake up later to check on something, schedule it here instead of trying to do it now: a reminder delivers its payload text; an agent_job runs a fresh agent turn AT FIRE TIME with the goal in its payload, so you do NOT need the job's tools available now — the job resolves its own tools when it runs. Put the operator's intent in the payload goal and schedule it. An agent_job cannot send a message to anyone other than the operator; to send a fixed message later, use kind=message. " +
 			"notify reaches only the operator (their own sign-in email, WhatsApp or Telegram), never an address the request names: a result that only exists when the job runs (a summary, a report) cannot be sent to someone else; say so, and offer to deliver it to the operator or to send a fixed text with kind=message. " +

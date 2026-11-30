@@ -2,6 +2,8 @@ package tools
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"strings"
 
@@ -51,4 +53,10 @@ func RequireApproval(ctx context.Context, toolName string, raw json.RawMessage, 
 		return nil
 	}
 	return &OperatorRequiredError{Tool: toolName, What: what}
+}
+
+// approvalDigest hashes what a review's card names, its parts kept apart by NUL.
+func approvalDigest(parts ...string) string {
+	sum := sha256.Sum256([]byte(strings.Join(parts, "\x00")))
+	return hex.EncodeToString(sum[:])
 }

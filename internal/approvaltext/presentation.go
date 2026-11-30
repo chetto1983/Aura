@@ -98,14 +98,10 @@ func FromContext(question string, raw json.RawMessage) (Presentation, bool) {
 }
 
 func derive(question string, fields map[string]json.RawMessage) (Presentation, bool) {
-	switch RootString(fields, "type") {
-	case "scheduled_task_approval":
-		return deriveScheduled(question, fields)
-	case "task_cancel_approval":
-		return LineCard(TaskCancelKey, question, RootString(fields, "approval_sha256"))
-	default:
+	if RootString(fields, "type") != "scheduled_task_approval" {
 		return Presentation{}, false
 	}
+	return deriveScheduled(question, fields)
 }
 
 func deriveScheduled(question string, fields map[string]json.RawMessage) (Presentation, bool) {

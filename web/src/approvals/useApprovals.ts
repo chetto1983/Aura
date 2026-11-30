@@ -80,7 +80,8 @@ async function fetchApprovals(): Promise<Approval[]> {
  * The runner's verdict on a resolved pause (Go: runner.ResolveOutcome). It is a semantic code,
  * never display text — the runner is not locale-aware, so each surface renders its own copy.
  * Only 'continue' means the model has more work this turn; 'approved'/'rejected' are scheduled
- * gates whose ResumeHook already ran, so re-driving them would resume a turn that does not exist.
+ * gates their resume transaction already applied, so re-driving them would resume a turn that
+ * does not exist.
  */
 export type ResolveOutcome = 'continue' | 'approved' | 'rejected' | 'pending' | 'terminated';
 

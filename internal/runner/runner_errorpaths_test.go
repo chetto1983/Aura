@@ -280,47 +280,7 @@ func TestToolInvocationTimestamp(t *testing.T) {
 	}
 }
 
-// --- applyResumeHook + remainingPending error legs ---
-
-// errHookPauseStore lets a GetByToken return a pending carrying ResumeContext so the
-// applyResumeHook leg (which gates on len(ResumeContext) > 0) is reachable, and
-// otherwise delegates to the shared fake.
-func seedPendingWithContext(t *testing.T, p PauseStore, token, convID string) {
-	t.Helper()
-	if err := p.Insert(context.Background(), askuser.InsertParams{
-		Token: token, ConversationID: convID, Kind: "approval",
-		Question: "approve?", ToolCallID: "tc-" + token,
-		ResumeContext: []byte(`{"type":"skill_approval"}`),
-	}); err != nil {
-		t.Fatalf("seed pending: %v", err)
-	}
-}
-
-func TestSubmitAnswer_ResumeHookError(t *testing.T) {
-	convID := newConvID(t)
-	r, conv, pause := newTestRunner(t, agenttest.NewFakeClient())
-	mustCreate(t, r, convID)
-	_ = conv
-	seedPendingWithContext(t, pause, "tok-1", convID)
-	r.resumeHook = func(context.Context, askuser.Pending, ResponseInput) error { return errFake }
-	if _, err := r.SubmitAnswer(context.Background(), "tok-1", ResponseInput{Action: askuser.ActionAccept, Content: "yes"}); err == nil {
-		t.Fatal("expected the resume-hook error to surface from SubmitAnswer")
-	}
-}
-
-func TestSubmitAnswers_ResumeHookError(t *testing.T) {
-	convID := newConvID(t)
-	r, conv, pause := newTestRunner(t, agenttest.NewFakeClient())
-	mustCreate(t, r, convID)
-	_ = conv
-	seedPendingWithContext(t, pause, "tok-1", convID)
-	r.resumeHook = func(context.Context, askuser.Pending, ResponseInput) error { return errFake }
-	if _, err := r.SubmitAnswers(context.Background(), map[string]ResponseInput{
-		"tok-1": {Action: askuser.ActionAccept, Content: "yes"},
-	}); err == nil {
-		t.Fatal("expected the resume-hook error to surface from SubmitAnswers")
-	}
-}
+// --- remainingPending error legs ---
 
 func TestRemainingPending_ListError(t *testing.T) {
 	convID := newConvID(t)

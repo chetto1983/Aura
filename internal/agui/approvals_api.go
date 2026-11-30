@@ -256,7 +256,7 @@ type resolveBody struct {
 // false success). Returns 200 with the ResolveDirective projection: the React layer
 // re-drives the turn with a no-Resume POST /agent/run only for outcome "continue"
 // (continue-after-resume, plan 25-06) — a scheduled approval is already complete when its
-// ResumeHook fires, so re-driving it would resume a turn that no longer exists.
+// resume transaction commits, so re-driving it would resume a turn that no longer exists.
 func (s *Server) handleResolveApproval(w http.ResponseWriter, r *http.Request) {
 	token := r.PathValue("token")
 	if _, err := uuid.Parse(token); err != nil {

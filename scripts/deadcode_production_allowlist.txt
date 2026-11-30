@@ -17,7 +17,6 @@ github.com/chetto1983/aura/internal/testenv           the skip-locally, fail-und
 # Test seams in production packages: production never calls them, tests in this or another
 # package do, through an API the type cannot otherwise expose.
 github.com/chetto1983/aura/internal/agent/tools.Registry.Adopt                         tests swap a mounted tool for a wrapped copy (agui, runner)
-github.com/chetto1983/aura/internal/agent/tools.ApprovalStore.PendingChallenge         wired out in Task 14 (unified approval): its last production caller was shell_approval.go:83
 github.com/chetto1983/aura/internal/mcp.WaitForAbandonedCalls                          drains abandoned MCP calls so goleak sees none (mcptools tests)
 github.com/chetto1983/aura/internal/multimodal.STTClient.Cloud                         cmd/aura voice tests assert which STT route was wired
 github.com/chetto1983/aura/internal/obs.IsBoundedAttribute                             the attribute-catalog contract the idempotency telemetry test asserts

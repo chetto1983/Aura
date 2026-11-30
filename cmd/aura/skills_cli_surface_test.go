@@ -1,18 +1,12 @@
 package main
 
 import (
-	"context"
 	"strings"
 	"testing"
-
-	"github.com/chetto1983/aura/internal/agent/tools"
-	"github.com/chetto1983/aura/internal/askuser"
-	"github.com/chetto1983/aura/internal/runner"
 )
 
-// skills_cli_surface_test.go guards the two surfaces amendment #97 removed from the CLI
-// and the resume chain. Neither had a single test before it was deleted — which is the
-// finding, not an aside: the approve command and the skill resume hook could both be
+// skills_cli_surface_test.go guards the CLI surface amendment #97 removed. It had no test
+// before it was deleted — which is the finding, not an aside: the approve command could be
 // removed without reddening anything.
 
 // TestSkillsUsageDropsApprove pins the operator-facing usage line. `aura skills approve`
@@ -28,23 +22,5 @@ func TestSkillsUsageDropsApprove(t *testing.T) {
 		if !strings.Contains(skillsUsage, verb) {
 			t.Errorf("skills usage lost the %q verb:\n%s", verb, skillsUsage)
 		}
-	}
-}
-
-// TestResumeChainIgnoresSkillApproval proves a leftover skill_approval pause — one minted
-// by a pre-#97 daemon and still sitting in paused_states — resolves to a clean no-op
-// instead of an error. The skill hook is gone; the surviving hooks must not claim a
-// resume context that is not theirs, and must not fail the resume for the operator.
-func TestResumeChainIgnoresSkillApproval(t *testing.T) {
-	t.Parallel()
-	chain := chainResumeHooks(newTaskCancelResumeHook(&tools.TaskTool{CancelApprovals: &tools.TaskCancelApprovals{}}))
-	err := chain(context.Background(), askuser.Pending{
-		ConversationID: "conv-legacy",
-		Kind:           tools.KindApproval,
-		Question:       "Approve skill create \"ghost\"?",
-		ResumeContext:  rawJSON(t, map[string]string{"type": "skill_approval", "skill_name": "ghost"}),
-	}, runner.ResponseInput{Action: askuser.ActionAccept})
-	if err != nil {
-		t.Fatalf("a stale skill_approval resume must be a no-op, got %v", err)
 	}
 }

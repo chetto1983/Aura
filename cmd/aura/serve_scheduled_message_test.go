@@ -47,8 +47,8 @@ func TestAScheduledEmailRidesTheSendEmailTool(t *testing.T) {
 	}
 }
 
-// The agent parks only a registered tool that is a HostReviewer, and only the live tool has
-// somewhere to put a draft.
+// The agent parks only a registered tool that is a HostReviewer, or a CallReviewer for a
+// foreign cancel, and only the live tool has somewhere to put a draft.
 func TestTheRegisteredTaskToolIsHostReviewed(t *testing.T) {
 	t.Parallel()
 	reg := tools.NewRegistry()
@@ -63,6 +63,9 @@ func TestTheRegisteredTaskToolIsHostReviewed(t *testing.T) {
 	}
 	if _, ok := registered.(tools.HostReviewer); !ok {
 		t.Fatal("the registered task tool is not a HostReviewer")
+	}
+	if _, ok := registered.(tools.CallReviewer); !ok {
+		t.Fatal("the registered task tool is not a CallReviewer")
 	}
 	if got := newTaskTool(nil, nil, "", nil, nil); got.MessageDrafts != nil {
 		t.Fatal("the pool-free task tool carries a drafts seam")

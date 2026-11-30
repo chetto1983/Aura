@@ -307,8 +307,8 @@ func TestTaskPayloadPreviewIsSingleLineAndBounded(t *testing.T) {
 	}
 }
 
-// The cancel half cancels a task its own conversation scheduled: any other one asks first
-// (task_cancel_test.go).
+// The cancel half cancels a task its own conversation scheduled: any other one needs the
+// operator's accept (task_cancel_test.go).
 func TestTaskCancelRunNow(t *testing.T) {
 	store := &fakeTaskStore{targets: map[string]ScheduledTask{"c1": {ID: "c1", OriginConversationID: "conv-C"}}}
 	tool := &TaskTool{Store: store}

@@ -9,7 +9,7 @@ export interface ApprovalResolution {
   /**
    * The server's verdict, known only once the resolve succeeds (so it is absent on the
    * started/failed legs). Anything but 'continue'/'pending' settles the generation WITHOUT a
-   * re-drive: a scheduled gate's ResumeHook has already done the work.
+   * re-drive: a scheduled gate's resume transaction has already done the work.
    */
   readonly outcome?: ResolveOutcome;
 }
@@ -385,8 +385,8 @@ export function useThreadApprovals(
       const current = gate.current;
       const generation = owner.generation;
       // A terminal verdict settles exactly like a cancel does — clear the generation, refocus —
-      // but WITHOUT the re-drive: the scheduled gate's ResumeHook already activated or cancelled
-      // the task, so POSTing a continuation would resume a turn that no longer exists.
+      // but WITHOUT the re-drive: the scheduled gate's resume transaction already activated or
+      // cancelled the task, so POSTing a continuation would resume a turn that no longer exists.
       const noResume = owner.action === 'cancel' || isTerminalOutcome(attempt.outcome);
       if (owner.action === 'cancel') {
         current.cancelled = generation;

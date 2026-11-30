@@ -50,9 +50,6 @@ func (r *Runner) ExpirePendingApprovals(ctx context.Context, cutoff time.Time, l
 		}
 		expired++
 		r.releaseAfterClaims(ctx, pending.ConversationID, claim)
-		if err := r.applyResumeHook(ctx, pending, resp); err != nil {
-			return expired, fmt.Errorf("expire pending approval %s hook: %w", pending.Token, err)
-		}
 	}
 	return expired, nil
 }
