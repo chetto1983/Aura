@@ -148,8 +148,9 @@ updates:
         update-types: ["version-update:semver-major"]
 
   # Dockerfile base images. A digest-pinned FROM gets its digest refreshed when the tag moves,
-  # before Docker Hub can collect the superseded manifest. dxflrs/garage is left out: the aura
-  # image and compose.yaml must move it together (cmd/aura/container_artifacts_test.go).
+  # before Docker Hub can collect the superseded manifest. dxflrs/garage is left out: the
+  # docker-compose entry proposes it, and TestGarageBootstrapCLIMatchesTheServerPin keeps that
+  # PR red until docker/aura/Dockerfile moves with compose.yaml.
   # docker/aura-craft-web is left out too. Its rust base only builds WebAssembly that ships FROM
   # scratch. Any change to that Dockerfile changes the input hash that
   # TestCraftWebImagePinMatchesItsInputs checks, so the grouped PR would stay red until someone

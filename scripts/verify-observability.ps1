@@ -311,14 +311,16 @@ $grafanaBlock = Get-ComposeServiceBlock $composeText 'grafana'
 # The aura service owns the metrics listener; what keeps /metrics private is that its port
 # is never published, which is asserted below alongside the sidecar contracts.
 $auraBlock = Get-ComposeServiceBlock $composeText 'aura'
+# The shape, not the version: Dependabot moves these pins, and a literal turned each correct
+# bump red (spec 2026-11-30-sidecar-update-tracking).
 $imageContracts = @(
-    @{ Name = 'Prometheus'; Block = $prometheusBlock; Prefix = 'prom/prometheus:v3.13.5' },
-    @{ Name = 'Tempo'; Block = $tempoBlock; Prefix = 'grafana/tempo:3.1.1' },
-    @{ Name = 'Grafana'; Block = $grafanaBlock; Prefix = 'grafana/grafana:13.2.5' }
+    @{ Name = 'Prometheus'; Block = $prometheusBlock; Pattern = '^prom/prometheus:v\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$' },
+    @{ Name = 'Tempo'; Block = $tempoBlock; Pattern = '^grafana/tempo:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$' },
+    @{ Name = 'Grafana'; Block = $grafanaBlock; Pattern = '^grafana/grafana:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$' }
 )
 foreach ($contract in $imageContracts) {
     $imageMatch = [regex]::Match($contract.Block, '(?m)^    image:\s+(?<image>\S+)\s*$')
-    Assert-Observability ($imageMatch.Success -and $imageMatch.Groups['image'].Value -match "^$([regex]::Escape($contract.Prefix))@sha256:[0-9a-f]{64}$") "$($contract.Name) image must be digest-pinned"
+    Assert-Observability ($imageMatch.Success -and $imageMatch.Groups['image'].Value -match $contract.Pattern) "$($contract.Name) image must be digest-pinned"
 }
 Assert-Observability ($prometheusBlock -match 'profiles:\s+\[observability\]') 'Prometheus must be profile-gated'
 Assert-Observability ($tempoBlock -match 'profiles:\s+\[observability\]') 'Tempo must be profile-gated'
