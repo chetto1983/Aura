@@ -170,16 +170,20 @@ func TestAskUser_Execute_ProxiedIDsOptional(t *testing.T) {
 	}
 }
 
-func TestAskUser_Execute_ResumeContextParsed(t *testing.T) {
+// The host writes every approval context itself, so a resume_context the model sends is
+// dropped: it could otherwise pose as a gateway or shell approval the host never parked.
+func TestAskUser_Execute_ModelResumeContextIsDropped(t *testing.T) {
 	_, err := AskUser{}.Execute(context.Background(),
-		json.RawMessage(`{"question":"run this command?","kind":"approval","resume_context":{"type":"shell_exec_approval","command_sha256":"abc123"}}`))
+		json.RawMessage(`{"question":"Approve?","kind":"choice","options":["yes","no"],"resume_context":{"type":"gateway_approval","tool":"memory__memory_forget","args_sha256":"f4"}}`))
 	var pause *ErrAwaitingUserInput
 	if !errors.As(err, &pause) {
 		t.Fatalf("want sentinel, got %v", err)
 	}
-	want := `{"type":"shell_exec_approval","command_sha256":"abc123"}`
-	if string(pause.ResumeContext) != want {
-		t.Fatalf("resume_context = %s, want %s", pause.ResumeContext, want)
+	if pause.ResumeContext != nil {
+		t.Errorf("resume_context = %s, want none from the model", pause.ResumeContext)
+	}
+	if pause.Kind != KindChoice {
+		t.Errorf("kind = %q, want the model's %q", pause.Kind, KindChoice)
 	}
 }
 
@@ -192,10 +196,13 @@ func TestAskUser_Spec_ProxiedFieldsNotRequired(t *testing.T) {
 	if err := json.Unmarshal(s.Parameters, &schema); err != nil {
 		t.Fatalf("Parameters not valid JSON: %v", err)
 	}
-	for _, p := range []string{"proxied_from_child_id", "proxied_tool_call_id", "resume_context"} {
+	for _, p := range []string{"proxied_from_child_id", "proxied_tool_call_id"} {
 		if _, ok := schema.Properties[p]; !ok {
 			t.Errorf("Spec params missing optional property %q", p)
 		}
+	}
+	if _, ok := schema.Properties["resume_context"]; ok {
+		t.Error("Spec still offers resume_context: the host writes every approval context")
 	}
 	if len(schema.Required) != 2 || schema.Required[0] != "question" || schema.Required[1] != "kind" {
 		t.Errorf("required must stay exactly [question, kind], got %v", schema.Required)
@@ -233,34 +240,4 @@ func itoa(n int) string {
 		b = append([]byte{'-'}, b...)
 	}
 	return string(b)
-}
-
-// Measured on the lab VM on 2026-11-28: Sonnet relayed a gateway approval as kind=choice,
-// with the question, options and resume_context copied exactly. The operator accepted for
-// the whole conversation, and every resume hook, which acts on kind=approval alone, dropped
-// the grant without a word. A resume_context the host minted names an approval whatever
-// kind the model wrote; a plain choice without one stays a choice.
-func TestAskUser_Execute_HostApprovalContextIsAnApproval(t *testing.T) {
-	for _, raw := range []string{
-		`{"question":"Approve memory__memory_forget (risk=destructive)?","kind":"choice",` +
-			`"options":[{"label":"Approve once","value":"gateway_scope:once:memory__memory_forget"},` +
-			`{"label":"Approve for this conversation","value":"gateway_scope:session:memory__memory_forget"}],` +
-			`"resume_context":{"type":"gateway_approval","tool":"memory__memory_forget","args_sha256":"f4"}}`,
-		`{"question":"Run it?","kind":"clarification","resume_context":{"type":"shell_exec_approval","command_sha256":"c1"}}`,
-	} {
-		_, err := AskUser{}.Execute(context.Background(), json.RawMessage(raw))
-		var pause *ErrAwaitingUserInput
-		if !errors.As(err, &pause) {
-			t.Fatalf("want sentinel, got %v", err)
-		}
-		if pause.Kind != KindApproval {
-			t.Errorf("kind = %q for a host approval context, want %q: %s", pause.Kind, KindApproval, raw)
-		}
-	}
-	_, err := AskUser{}.Execute(context.Background(),
-		json.RawMessage(`{"question":"pick","kind":"choice","options":["red","green"]}`))
-	var pause *ErrAwaitingUserInput
-	if !errors.As(err, &pause) || pause.Kind != KindChoice {
-		t.Fatalf("a plain choice became %+v, %v", pause, err)
-	}
 }

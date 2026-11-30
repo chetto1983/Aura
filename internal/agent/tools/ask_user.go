@@ -4,8 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-
-	"github.com/chetto1983/aura/internal/approvaltext"
 )
 
 // AskUser is the non-deferred HITL pause primitive (PRD 1.5, SPEC Req#1). The
@@ -92,13 +90,12 @@ func (e *ErrAwaitingUserInput) Error() string { return "awaiting user input" }
 // are optional (D-05): the model fills them only when relaying a child's
 // needs_user_input report, never on a direct pause.
 type askUserArgs struct {
-	Question           string          `json:"question"`
-	Options            []Option        `json:"options"`
-	Kind               string          `json:"kind"`
-	Priority           *int            `json:"priority"`
-	ResumeContext      json.RawMessage `json:"resume_context"`
-	ProxiedFromChildID string          `json:"proxied_from_child_id"`
-	ProxiedToolCallID  string          `json:"proxied_tool_call_id"`
+	Question           string   `json:"question"`
+	Options            []Option `json:"options"`
+	Kind               string   `json:"kind"`
+	Priority           *int     `json:"priority"`
+	ProxiedFromChildID string   `json:"proxied_from_child_id"`
+	ProxiedToolCallID  string   `json:"proxied_tool_call_id"`
 }
 
 func (AskUser) Spec() Spec {
@@ -109,7 +106,6 @@ func (AskUser) Spec() Spec {
     "options": {"type": "array", "minItems": 2, "maxItems": 4, "items": {"anyOf": [{"type": "string"}, {"type": "object"}]}, "description": "For kind=choice: 2-4 distinct options, each a string or {label, value} object."},
     "kind": {"type": "string", "enum": ["clarification", "approval", "choice"], "description": "clarification = free-text answer; approval = yes/no for an action; choice = pick one of the supplied options."},
     "priority": {"type": "integer", "minimum": 0, "maximum": 100, "description": "Optional 0-100 ordering hint when several pauses are pending (higher = answered first). Defaults to 0."},
-    "resume_context": {"type": "object", "description": "Optional machine-readable resume payload for host-side approval handlers. Omit it unless a tool told you which payload to send — ordinary user questions never need one."},
     "proxied_from_child_id": {"type": "string", "description": "Optional, model-discretionary. Fill ONLY when relaying a child agent's needs_user_input report: the originating child's id (the flat worker id from the swarm report, e.g. \"w2\"). Omit on a direct question to the user."},
     "proxied_tool_call_id": {"type": "string", "description": "Optional, model-discretionary. Fill ONLY when relaying a child agent's needs_user_input report: the child's originating tool_call id (ground-truth from the swarm report). Omit on a direct question to the user."}
   },
@@ -154,36 +150,16 @@ func (AskUser) Execute(_ context.Context, raw json.RawMessage) (ToolResult, erro
 			return ToolResult{}, fmt.Errorf("ask_user: priority %d is outside 0-100", priority)
 		}
 	}
-	resumeContext := json.RawMessage(nil)
-	if len(a.ResumeContext) > 0 && string(a.ResumeContext) != "null" {
-		resumeContext = append(resumeContext, a.ResumeContext...)
-	}
-	kind := a.Kind
-	if relaysHostApproval(resumeContext) {
-		kind = KindApproval
-	}
+	// No resume context from the model: every approval context is host-written since the host
+	// parks the call itself, and one the model wrote could pose as a host approval.
 	return ToolResult{}, &ErrAwaitingUserInput{
 		Question:           a.Question,
 		Options:            a.Options,
-		Kind:               kind,
+		Kind:               a.Kind,
 		Priority:           priority,
-		ResumeContext:      resumeContext,
 		ProxiedFromChildID: a.ProxiedFromChildID,
 		ProxiedToolCallID:  a.ProxiedToolCallID,
 	}
-}
-
-// relaysHostApproval reports whether the model is relaying a resume_context a tool or the
-// gateway minted: each carries a root "type", and every one of them is an approval that only
-// a kind=approval pause resumes. The kind is the model's own word and the context is not, so
-// the context decides. Measured on the lab VM on 2026-11-28: Sonnet relayed a gateway
-// approval as kind=choice, the operator accepted, and the resume hooks dropped the grant.
-func relaysHostApproval(resumeContext json.RawMessage) bool {
-	var fields map[string]json.RawMessage
-	if json.Unmarshal(resumeContext, &fields) != nil {
-		return false
-	}
-	return approvaltext.RootString(fields, "type") != ""
 }
 
 // validateOptions enforces the options invariants: zero options is allowed (e.g.
