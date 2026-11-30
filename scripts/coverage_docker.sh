@@ -69,6 +69,10 @@ export AURA_SKILL_EXPORT_DIR="${AURA_SKILL_EXPORT_DIR:-/tmp/aura-skills-export}"
 export AURA_RUN_DIR="${AURA_RUN_DIR:-/tmp/aura-run}"
 mkdir -p "$AURA_SKILL_EXPORT_DIR" "$AURA_RUN_DIR"
 export CI=true
+# go_test_ledger.sh refuses to run under CI with no ledger directory. A run of its own, since
+# the ledger appends: a fixed directory would mix this run's events with an earlier one's.
+export AURA_TEST_LEDGER_DIR="${AURA_TEST_LEDGER_DIR:-$(mktemp -d /tmp/aura-test-ledger.XXXXXX)}"
+echo "==> test ledger: $AURA_TEST_LEDGER_DIR"
 
 # The disposable Postgres boots empty; lay down the schema before the gate. Uses
 # config.LoadDB() (keyless, no OPENROUTER_API_KEY) and reads the DSNs exported above.
