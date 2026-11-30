@@ -54,8 +54,10 @@ func evidenceContext(t *testing.T, tool tools.Tool, args json.RawMessage) contex
 }
 
 // dispatchWindow is when the tool itself ran, on the wall clock the ledger rows are stamped with.
-// The rows must bracket it. Elapsed milliseconds would instead depend on how the host's wall clock
-// moved meanwhile: a 12 ms sleep once read as 9 ms on a loaded WSL host.
+// The rows must bracket it. An elapsed-milliseconds floor depended on how the wall clock moved over
+// the whole 12 ms sleep, which once read as 9 ms on a loaded WSL host. The bracket compares stamps
+// taken microseconds apart, so only a backward step of the wall clock inside one of those two gaps
+// can still break it.
 type dispatchWindow struct{ entered, left time.Time }
 
 // enter marks the tool's start and checks that its start row is already written and its end row
