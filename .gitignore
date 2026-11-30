@@ -89,7 +89,7 @@ graphify-out/*
 # graphify knowledge graph: keep the human-readable report trackable, ignore the
 # heavy rebuildable machine artifacts (~30MB graph.json + snapshot). Rebuild with
 # the native graphify CLI: `pip install graphifyy` then `graphify update .`
-# (~/bin/graphify.exe; the auto_update PostToolUse hook runs it after commits).
+# (~/bin/graphify.exe, run by hand; the GSD auto-update hook is gone).
 .planning/graphs/*
 .agents/skills/*
 internal/channels/telegram/testdata/*
