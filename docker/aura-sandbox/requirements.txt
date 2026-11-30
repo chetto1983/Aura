@@ -1,0 +1,15 @@
+# The box's preinstalled Python packages, pinned so Dependabot's pip entry proposes each new
+# version (.github/dependabot.yml) and a rebuild never changes them in silence. The versions
+# are the ones aura-sandbox:edge shipped on 2026-11-30 (sha256:a125572a…), when they moved
+# here from unpinned `pip install` lines.
+#
+# playwright drives the box's Chromium; docker/aura-sandbox/Dockerfile installs the matching
+# browser right after this file.
+playwright==1.62.0
+# The data stack: pandas computes over a table, openpyxl is how it reads an .xlsx (a spreadsheet
+# is EDITED by the gridcraft server), and defusedxml is what openpyxl's documentation asks for
+# against quadratic-blowup and billion-laughs XML. Pillow and lxml left with the Office
+# libraries that needed them.
+pandas==3.1.1
+openpyxl==3.1.5
+defusedxml==0.7.1

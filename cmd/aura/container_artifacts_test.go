@@ -28,10 +28,9 @@ func TestProductionContainerArtifactsMatchFatImageContract(t *testing.T) {
 		"FROM dxflrs/garage:",
 		" AS garagebin",
 		"postgresql-client-18",
-		"ghcr.io/astral-sh/uv:0.11.32",
 		// uv/uvx stay in the image — the agent reaches them from shell_exec — but nothing
 		// warms a package for a recipe here any more (asserted below).
-		"COPY --from=ghcr.io/astral-sh/uv:",
+		"COPY --from=uv /uv /uvx /usr/local/bin/",
 		"ENV AURA_IN_CONTAINER=1",
 		"COPY --from=garagebin /garage /usr/local/bin/garage",
 		"aura-garage-bootstrap.sh",
@@ -42,6 +41,15 @@ func TestProductionContainerArtifactsMatchFatImageContract(t *testing.T) {
 		if !strings.Contains(dockerfile, want) {
 			t.Fatalf("docker/aura/Dockerfile missing %q:\n%s", want, dockerfile)
 		}
+	}
+	// uv is a named FROM stage because Dependabot parses FROM lines only, never a COPY --from
+	// image. The daemon and the box run one uv, or shell work differs between them.
+	uvStage := regexp.MustCompile(`(?m)^FROM (ghcr\.io/astral-sh/uv:\S+@sha256:[0-9a-f]{64}) AS uv$`)
+	uvDaemon := uvStage.FindStringSubmatch(dockerfile)
+	box := readProjectFile(t, root, "docker/aura-sandbox/Dockerfile")
+	uvBox := uvStage.FindStringSubmatch(box)
+	if uvDaemon == nil || uvBox == nil || uvDaemon[1] != uvBox[1] || !strings.Contains(box, "COPY --from=uv /uv /uvx /usr/local/bin/") {
+		t.Fatalf("want one digest-pinned `FROM ghcr.io/astral-sh/uv:<tag>@sha256:<digest> AS uv` stage, copied with COPY --from=uv, in both docker/aura and docker/aura-sandbox: got %v and %v", uvDaemon, uvBox)
 	}
 	for _, want := range []string{
 		"aura:",
