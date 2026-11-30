@@ -32,10 +32,13 @@ import (
 // Query, Exec) — enough for the single-statement Store methods under test. QueryRow
 // returns queryRowVal; Query returns queryRows (or queryErr); Exec returns execErr.
 type fakeDBTX struct {
-	execErr     error
-	execTags    []pgconn.CommandTag
-	execCalls   int
-	queryErr    error
+	execErr   error
+	execTags  []pgconn.CommandTag
+	execCalls int
+	queryErr  error
+	// queryErrs fails the Nth Query with its Nth entry, like execTags; nil falls through.
+	queryErrs   []error
+	queryCalls  int
 	queryRows   *fakeRows
 	queryRowVal *fakeRow
 }
@@ -49,6 +52,10 @@ func (f *fakeDBTX) Exec(context.Context, string, ...any) (pgconn.CommandTag, err
 }
 
 func (f *fakeDBTX) Query(_ context.Context, _ string, _ ...any) (pgx.Rows, error) {
+	f.queryCalls++
+	if f.queryCalls <= len(f.queryErrs) && f.queryErrs[f.queryCalls-1] != nil {
+		return nil, f.queryErrs[f.queryCalls-1]
+	}
 	if f.queryErr != nil {
 		return nil, f.queryErr
 	}

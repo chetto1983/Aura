@@ -7,6 +7,7 @@ import (
 
 	"github.com/chetto1983/aura/internal/agui"
 	"github.com/chetto1983/aura/internal/conversations"
+	"github.com/chetto1983/aura/internal/llm"
 	"github.com/chetto1983/aura/internal/objectstore"
 	"github.com/chetto1983/aura/internal/share"
 	"github.com/google/uuid"
@@ -56,7 +57,13 @@ func buildShareService(chat *chatEnv, objects objectstore.Store) (*share.Service
 // pattern), so this adapter is built here at the composition root instead. Mirrors the
 // db_integration-only test double of the identical name in internal/agui/share_api_test.go
 // (that copy cannot be reused from production code — it lives behind a test build tag).
-type shareConvAdapter struct{ store *conversations.Store }
+type shareConvAdapter struct{ store shareConvSource }
+
+// shareConvSource is the part of *conversations.Store the adapter reads.
+type shareConvSource interface {
+	GetForIdentity(ctx context.Context, conversationID, identityID string) (conversations.Conversation, error)
+	LoadBranchHistory(ctx context.Context, conversationID string, leafSeq int) ([]llm.Message, map[int]string, error)
+}
 
 func (a shareConvAdapter) GetForIdentity(ctx context.Context, convID, identityID string) (share.ConvMeta, error) {
 	conv, err := a.store.GetForIdentity(ctx, convID, identityID)
@@ -68,12 +75,8 @@ func (a shareConvAdapter) GetForIdentity(ctx context.Context, convID, identityID
 }
 
 func (a shareConvAdapter) LoadLatestBranch(ctx context.Context, convID string) (share.Branch, error) {
-	msgs, reasons, err := a.store.LoadBranchHistory(ctx, convID, 0)
-	codes := make(map[int]string, len(reasons))
-	for i, reason := range reasons {
-		codes[i] = string(reason)
-	}
-	return share.Branch{Messages: msgs, Interrupted: codes}, err
+	msgs, interrupted, err := a.store.LoadBranchHistory(ctx, convID, 0)
+	return share.Branch{Messages: msgs, Interrupted: interrupted}, err
 }
 
 // shareServiceAdapter satisfies agui.ShareService over the real *share.Service + *share.Store +

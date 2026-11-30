@@ -1,7 +1,8 @@
 package conversations
 
-// The marks a turn carries for display, read apart from the history rebuild: the model reads
-// each marked turn's text, the cockpit reads the mark.
+// The marks a turn carries for display, kept off the model's history rebuild: the model reads
+// each marked turn's text, the cockpit and a share read the mark. The marks are read on their
+// own and joined to the display rebuild by the seq of the turn behind each message.
 
 import (
 	"context"
@@ -64,8 +65,10 @@ func (s *Store) ListInterruptedTurns(ctx context.Context, conversationID string)
 
 // LoadBranchHistory is the raw history of one path (loadBranchDisplayTurns), with the reason code
 // of every interrupted round on it keyed by the index of its message: a share shows the reason in
-// its reader's language from the code, where the model reads the text.
-func (s *Store) LoadBranchHistory(ctx context.Context, conversationID string, leafSeq int) ([]llm.Message, map[int]InterruptedReason, error) {
+// its reader's language from the code, where the model reads the text. A failed read of the codes
+// fails the whole load, unlike the cockpit snapshot that serves the text without them, because a
+// share is frozen when it is made and would keep the English line with nobody told.
+func (s *Store) LoadBranchHistory(ctx context.Context, conversationID string, leafSeq int) ([]llm.Message, map[int]string, error) {
 	turns, err := s.loadBranchDisplayTurns(ctx, conversationID, leafSeq)
 	if err != nil {
 		return nil, nil, err
@@ -74,15 +77,21 @@ func (s *Store) LoadBranchHistory(ctx context.Context, conversationID string, le
 	if err != nil {
 		return nil, nil, err
 	}
-	reasons := make(map[int]InterruptedReason, len(interrupted))
-	for _, mark := range interrupted {
+	return DisplayMessages(turns), interruptedByIndex(turns, interrupted), nil
+}
+
+// interruptedByIndex keys each mark's reason code by the index of the assistant message rebuilt
+// from the marked turn.
+func interruptedByIndex(turns []DisplayTurn, marks []InterruptedTurn) map[int]string {
+	codes := make(map[int]string, len(marks))
+	for _, mark := range marks {
 		for i, turn := range turns {
-			if turn.Seq == mark.Seq && turn.Message.Role == llm.RoleAssistant {
-				reasons[i] = mark.Reason
+			if turn.SourceSeq() == mark.Seq && turn.Message.Role == llm.RoleAssistant {
+				codes[i] = string(mark.Reason)
 			}
 		}
 	}
-	return DisplayMessages(turns), reasons, nil
+	return codes
 }
 
 // listConversationRows runs one display-only read over a conversation, in the identity-scoped

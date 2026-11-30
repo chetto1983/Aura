@@ -92,3 +92,53 @@ func TestRepairDisplayTurns_Empty(t *testing.T) {
 		t.Fatalf("repair(nil) = %+v, want none", got)
 	}
 }
+
+// reviewReorderShapeB is shape B of the 2026-11-30 review: a delivery and then an interrupted
+// round's notice land while a call still waits for its result, so the out-of-band reorder draws the
+// result first and moves both records one place later.
+func reviewReorderShapeB() []Turn {
+	calls := []byte(`[{"id":"c1","type":"function","function":{"name":"web_search","arguments":"{}"}}]`)
+	return []Turn{
+		{Seq: 1, Role: llm.RoleUser, Content: "cerca il meteo"},
+		{Seq: 2, ParentSeq: 1, Role: llm.RoleAssistant, ToolCalls: calls},
+		{Seq: 3, ParentSeq: 2, Role: llm.RoleAssistant, Content: "DELIVERY Buongiorno, ecco il promemoria delle 9."},
+		{Seq: 4, ParentSeq: 3, Role: llm.RoleAssistant, Content: "NOTICE run interrupted"},
+		{Seq: 5, ParentSeq: 4, Role: llm.RoleTool, ToolCallID: "c1", Content: "sunny"},
+	}
+}
+
+// TestRebuildDisplayTurns_AMovedMessageKeepsItsOwnTurn: each moved message is drawn at the place it
+// lands in and still names the turn it was rebuilt from, so a mark read by seq follows it.
+func TestRebuildDisplayTurns_AMovedMessageKeepsItsOwnTurn(t *testing.T) {
+	t.Parallel()
+	got, err := rebuildDisplayTurns("conv", reviewReorderShapeB())
+	if err != nil {
+		t.Fatalf("rebuildDisplayTurns: %v", err)
+	}
+	type place struct{ seq, source int }
+	var places []place
+	for _, turn := range got {
+		places = append(places, place{turn.Seq, turn.SourceSeq()})
+	}
+	if want := []place{{1, 1}, {2, 2}, {3, 5}, {4, 3}, {5, 4}}; !reflect.DeepEqual(places, want) {
+		t.Fatalf("(place, source) = %v, want %v", places, want)
+	}
+	if got[4].Message.Content != "NOTICE run interrupted" {
+		t.Fatalf("the notice is drawn at %+v, want the last place", got)
+	}
+}
+
+// TestInterruptedByIndex_FollowsTheMovedNoticeAndOnlyAnAssistant: shape B's code lands on the
+// notice, not on the delivery now drawn at the notice's old place; a code on a user turn marks
+// nothing.
+func TestInterruptedByIndex_FollowsTheMovedNoticeAndOnlyAnAssistant(t *testing.T) {
+	t.Parallel()
+	turns, err := rebuildDisplayTurns("conv", reviewReorderShapeB())
+	if err != nil {
+		t.Fatalf("rebuildDisplayTurns: %v", err)
+	}
+	marks := []InterruptedTurn{{Seq: 4, Reason: InterruptedUnavailable}, {Seq: 1, Reason: InterruptedStopped}}
+	if got, want := interruptedByIndex(turns, marks), map[int]string{4: "unavailable"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("interruptedByIndex = %v, want %v (the notice's index alone)", got, want)
+	}
+}

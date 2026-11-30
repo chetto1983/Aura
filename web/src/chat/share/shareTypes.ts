@@ -12,8 +12,8 @@
 // invariant, not an independent design choice.
 
 /** Mirrors internal/share.Snapshot. The complete, recipient-safe projection of one shared
- *  conversation — the ONLY shape the Markdown export, the JSON export, and the public share
- *  page all render (three surfaces, one struct, per D-07). */
+ *  conversation — the ONLY shape the JSON export and the public share page both render (one
+ *  struct for every surface, per D-07). */
 export interface Snapshot {
   readonly schema_version: number;
   readonly title: string;

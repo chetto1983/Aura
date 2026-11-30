@@ -61,8 +61,9 @@ type displaySnapshotMessage struct {
 	// on every other role, and on user turns that predate the column — which is what
 	// lets the cockpit keep its old positional fold as the fallback for those alone.
 	AttachmentIDs []string `json:"attachmentIds,omitempty"`
-	// seq is the turn behind the message, 0 for a result the repair synthesized. The
-	// display-only reads address it to merge their rows; it reaches the wire as the id.
+	// seq is the persisted turn behind the message (DisplayTurn.SourceSeq), 0 for a result the
+	// repair synthesized. The display-only reads address it to merge their rows. The wire id is
+	// the message's place, which differs from seq for a message the repair moved.
 	seq int
 	// callSeq is, for a tool message, the seq of the assistant turn whose call it answers, 0 when
 	// none is drawn. Call ids repeat across rounds, so a parked call is matched by both (D20).
@@ -133,7 +134,7 @@ func projectDisplaySnapshotWithFacts(turns []conversations.DisplayTurn, conversa
 		msgs = append(msgs, displaySnapshotMessage{
 			ID:                  snapshotID(turn),
 			ParentID:            snapshotParentID(turn),
-			seq:                 turn.Seq,
+			seq:                 turn.SourceSeq(),
 			callSeq:             callSeq,
 			Role:                types.Role(m.Role),
 			Content:             content,

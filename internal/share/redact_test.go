@@ -173,7 +173,7 @@ func TestSnapshotArtifactAllowlist(t *testing.T) {
 
 // Migration 0164: an interrupted round's turn carries its reason code so the share page says it in
 // its reader's language; the code follows its message's index through the dropped tool and system
-// turns, and its English text stays beside it for the JSON and Markdown exports.
+// turns, and its English text stays beside it for the JSON export.
 func TestAShareCarriesTheReasonCodeOfAnInterruptedRound(t *testing.T) {
 	notice := "[run interrupted before it produced an answer: the run was stopped; the question above is unanswered — send it again to retry]"
 	branch := Branch{
