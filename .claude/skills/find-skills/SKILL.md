@@ -24,9 +24,8 @@ The Skills CLI (`npx skills`) is the package manager for the open agent skills e
 
 **Key commands:**
 
-- `npx skills find [query]` - Search for skills interactively or by keyword
+- `npx skills find [query] [--owner <owner>]` - Search for skills interactively or by keyword, optionally scoped to a GitHub owner
 - `npx skills add <package>` - Install a skill from GitHub or other sources
-- `npx skills check` - Check for skill updates
 - `npx skills update` - Update all installed skills
 
 **Browse skills at:** https://skills.sh/
@@ -54,7 +53,7 @@ For example, top skills for web development include:
 If the leaderboard doesn't cover the user's need, run the find command:
 
 ```bash
-npx skills find [query]
+npx skills find [query] [--owner <owner>]
 ```
 
 For example:
@@ -101,10 +100,6 @@ If the user wants to proceed, you can install the skill for them:
 npx skills add <owner/repo@skill> -g -y
 ```
 
-In the Aura repo, install for the project instead, as a real copy (CLAUDE.md, Installed skills):
-`npx skills add <owner>/<repo> --skill <name> --agent claude-code -y --copy`.
-Never give a skill the name of a Claude Code built-in command: the built-in hides it.
-
 The `-g` flag installs globally (user-level) and `-y` skips confirmation prompts.
 
 ## Common Skill Categories
@@ -144,3 +139,7 @@ I can still help you with this task directly! Would you like me to proceed?
 If this is something you do often, you could create your own skill:
 npx skills init my-xyz-skill
 ```
+
+In the Aura repo, install for the project instead, as a real copy (CLAUDE.md, Installed skills):
+`npx skills add <owner>/<repo> --skill <name> --agent claude-code -y --copy`.
+Never give a skill the name of a Claude Code built-in command: the built-in hides it.
