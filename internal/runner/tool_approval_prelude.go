@@ -50,8 +50,8 @@ func (r *Runner) settleApprovedCall(ctx context.Context, call persistedCall, tur
 	}
 	err := r.resumeCommitter.CommitParkedOutcome(ctx, call.recordID, from, to, turn)
 	if errors.Is(err, toolapprovals.ErrUnavailable) {
-		slog.Warn("approved call was settled elsewhere while it ran here: its result was not stored",
-			"conv", redact.Line(turn.ConversationID), "call", redact.Line(turn.ToolCallID))
+		slog.Warn("approved call's record had already left its state when the call ended: its result was not stored",
+			"conv", redact.Line(turn.ConversationID), "call", redact.Line(turn.ToolCallID), "expected", string(from))
 		return nil
 	}
 	if err != nil {

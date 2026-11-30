@@ -25,11 +25,16 @@ func (r *Runner) ExpirePendingApprovals(ctx context.Context, cutoff time.Time, l
 		return 0, fmt.Errorf("expire pending approvals: %w", err)
 	}
 	// A failure of the stale-record half is only logged: the pending expiry below has its own
-	// candidates, and one unreadable record list must not hold every due pause past its TTL.
-	expired, err := r.settleStaleRecords(ctx, time.Now())
+	// candidates, and one unreadable record list must not hold every due pause past its TTL. Its
+	// count is logged here, not returned: the caller reports expired pauses.
+	settled, err := r.settleStaleRecords(ctx, time.Now())
 	if err != nil {
 		slog.Warn("expire pending approvals: stale tool approval records were left", "err", redact.Line(err.Error()))
 	}
+	if settled > 0 {
+		slog.Info("expire pending approvals: settled stale tool approval records", "count", settled)
+	}
+	expired := 0
 	for _, pending := range due {
 		resp := ResponseInput{Action: askuser.ActionExpired, Content: expiredApprovalContent}
 		claim := r.resumeClaim(pending.Token, pending, resp)

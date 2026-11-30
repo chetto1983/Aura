@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -14,7 +15,8 @@ import (
 )
 
 // closingCommitter is openCommitter that also closes a pending record with its pause, as the
-// pool committer does in one resume transaction.
+// pool committer does in one resume transaction: a record another writer decided first leaves
+// the claim to fail on its pause.
 type closingCommitter struct {
 	*openCommitter
 	pause  *fakePauseStore
@@ -25,11 +27,15 @@ func (c *closingCommitter) CommitResume(ctx context.Context, claim ResumeClaim) 
 	if claim.toolApproval == nil {
 		return c.openCommitter.CommitResume(ctx, claim)
 	}
-	if err := c.records.Transition(ctx, "", claim.Token, toolapprovals.StatusPending, claim.toolApproval.to); err != nil {
+	err := c.records.Transition(ctx, "", claim.Token, toolapprovals.StatusPending, claim.toolApproval.to)
+	if err != nil && !errors.Is(err, toolapprovals.ErrUnavailable) {
 		return err
 	}
 	if err := c.pause.MarkResumed(ctx, claim.Token, claim.Answer); err != nil {
 		return err
+	}
+	if err != nil {
+		return errNoOpenRecord
 	}
 	c.claims = append(c.claims, claim)
 	return c.conv.AppendTurn(ctx, claim.Turn)
@@ -239,8 +245,13 @@ func TestClosingAParkedTurnAnswersEachCallThatHasNotRun(t *testing.T) {
 	if err := h.r.closeParkedTurn(ownedCtx(), h.convID, h.records.list(func(toolapprovals.Record) bool { return true }), toolapprovals.StatusCancelled); !errors.Is(err, errToolApprovalsNotWired) {
 		t.Fatalf("a failed close: err = %v, want the committer's error", err)
 	}
-	if err := h.r.closeParkedTurn(ownedCtx(), h.convID, h.records.list(func(toolapprovals.Record) bool { return true }), toolapprovals.StatusDone); err == nil {
-		t.Fatal("closing as done, a state a call that has not run never ends in, succeeded")
+	before = h.turnCount()
+	err := h.r.closeParkedTurn(ownedCtx(), h.convID, h.records.list(func(toolapprovals.Record) bool { return true }), toolapprovals.StatusDone)
+	if err == nil || !strings.Contains(err.Error(), "close a parked turn as done: not a state a call that has not run ends in") {
+		t.Fatalf("closing as done = %v, want the refusal of a state a call that has not run never ends in", err)
+	}
+	if h.records.status("rec-1") != toolapprovals.StatusPending || h.turnCount() != before {
+		t.Fatalf("record %s, turns %d -> %d; want nothing closed or answered", h.records.status("rec-1"), before, h.turnCount())
 	}
 }
 

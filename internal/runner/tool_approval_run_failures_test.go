@@ -311,9 +311,10 @@ func TestAnEditThatCannotStartClosesNothing(t *testing.T) {
 	}
 }
 
-// An edit, or a message without a fork, settles the parked turn on the path written last: a
+// An edit or a message, on a fork or not, settles the parked turn on the path written last: a
 // result the store committed but that path lacks is not a result, so the running call is unknown.
-// A message on a fork leaf short of the parked turn reads the store's answer alone.
+// The fork's leaf does not choose the path (A3): the records and their results live on the chain
+// written last.
 func TestAMessageOrAnEditRecoversARunningCallOnItsOwnPath(t *testing.T) {
 	msg := "something else"
 	for name, tc := range map[string]struct {
@@ -328,7 +329,7 @@ func TestAMessageOrAnEditRecoversARunningCallOnItsOwnPath(t *testing.T) {
 		"a message on a fork of turn 1": {close: func(h *openHarness) error {
 			_, _, err := h.r.prepareParkedTurn(WithBranchLeaf(ownedCtx(), 1), h.convID, turnInput{visibleUserMsg: &msg})
 			return err
-		}, want: toolapprovals.StatusDone},
+		}, want: toolapprovals.StatusUnknown},
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := newOpenHarness(t)

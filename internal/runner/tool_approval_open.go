@@ -159,7 +159,7 @@ func lastDecision(records []toolapprovals.Record, anchor conversations.PathTurn,
 // (steersMustWait) and reports whether it did: the caller then delivers nothing. The caller holds
 // the conversation's lock.
 func (r *Runner) holdBehindParkedTurn(ctx context.Context, convID string) (bool, error) {
-	if err := r.answerExpiredDrafts(ctx, convID); err != nil {
+	if _, err := r.answerSettledDrafts(ctx, convID); err != nil {
 		return false, err
 	}
 	wait, err := r.steersMustWait(ctx, convID)
@@ -194,7 +194,8 @@ func (r *Runner) steersMustWait(ctx context.Context, convID string) (bool, error
 func isDraftReview(p askuser.Pending) bool { return messagedrafts.IsReviewPause(p.ResumeContext) }
 
 // draftHolds reports a review pause whose draft is still there: a missing draft sends nothing.
-// Without a readable draft id or the draft store, the pause alone counts.
+// A pause that names no draft, or no draft store, counts on its own; an id that is not a draft's
+// key reads as a missing draft.
 func (r *Runner) draftHolds(ctx context.Context, p askuser.Pending) (bool, error) {
 	id, ok := messagedrafts.PauseDraftID(p.ResumeContext)
 	if !ok || r.messageDrafts == nil {
@@ -210,40 +211,74 @@ func (r *Runner) draftHolds(ctx context.Context, p askuser.Pending) (bool, error
 	return true, nil
 }
 
-// answerExpiredDrafts answers the review of each draft that expired unanswered: it can send
-// nothing, while its pause would hold the conversation until the 48 h sweep. The model then reads
-// that nothing was sent. While a parked turn is open, only its own drafts are answered: an older
-// draft's answer would land after the parked turn, which would then never be ready.
-func (r *Runner) answerExpiredDrafts(ctx context.Context, convID string) error {
+// answerSettledDrafts answers the review of each draft whose outcome is already settled while its
+// pause still waits: one that expired unanswered sends nothing, and one sent, failed, uncertain or
+// declined whose answer never committed has its outcome on the draft. Either pause would hold the
+// conversation until the 48 h sweep; the model now reads what happened. Resolving a settled draft
+// never dispatches it again. A claim another writer won first (the sweep, or another process) is
+// that writer's answer. While a parked turn is open, only its own drafts are answered: an older
+// draft's answer would land after the parked turn, which would then never be ready. It returns
+// how many it answered.
+func (r *Runner) answerSettledDrafts(ctx context.Context, convID string) (int, error) {
 	if r.messageDrafts == nil || r.pause == nil {
-		return nil
-	}
-	parked, open, err := r.openParkedTurn(ctx, convID)
-	if err != nil {
-		return err
+		return 0, nil
 	}
 	pending, err := r.pause.ListPending(ctx, convID)
 	if err != nil {
-		return fmt.Errorf("read the conversation's cards: %w", err)
+		return 0, fmt.Errorf("read the conversation's cards: %w", err)
 	}
+	if !slices.ContainsFunc(pending, isDraftReview) {
+		return 0, nil
+	}
+	parked, open, err := r.openParkedTurn(ctx, convID)
+	if err != nil {
+		return 0, err
+	}
+	answered := 0
 	for _, p := range pending {
 		id, ok := messagedrafts.PauseDraftID(p.ResumeContext)
 		if !ok || open && !slices.Contains(parked.Calls, p.ToolCallID) {
 			continue
 		}
 		draft, err := r.messageDrafts.Reconcile(ctx, identityctx.IdentityID(ctx), id)
-		if errors.Is(err, messagedrafts.ErrUnavailable) || err == nil && draft.Status != messagedrafts.StatusExpired {
+		if errors.Is(err, messagedrafts.ErrUnavailable) {
+			continue
+		}
+		verb, settled := settledDraftVerb(draft)
+		if err == nil && !settled {
 			continue
 		}
 		if err == nil {
-			// An expired review answers either verb the same way and sends nothing.
-			_, err = r.ResolveMessageDraft(ctx, id, "decline", nil)
+			_, err = r.ResolveMessageDraft(ctx, id, verb, nil)
+			if errors.Is(err, askuser.ErrPauseNotFound) || errors.Is(err, messagedrafts.ErrUnavailable) {
+				continue
+			}
 		}
 		if err != nil {
-			return fmt.Errorf("answer the expired draft %s: %w", id, err)
+			return answered, fmt.Errorf("answer the settled draft %s: %w", id, err)
 		}
+		answered++
 	}
-	return nil
+	return answered, nil
+}
+
+// settledDraftVerb is the resolve verb that answers a draft with the outcome it already has:
+// decline for one that sent nothing, send for one whose dispatch ended. A draft still waiting
+// for its review or still dispatching is not settled, and neither is a scheduled one past its
+// review: its decline would cancel its task again.
+func settledDraftVerb(draft messagedrafts.Draft) (string, bool) {
+	switch {
+	case draft.Status == messagedrafts.StatusExpired:
+		return "decline", true
+	case draft.Scheduled():
+		return "", false
+	case draft.Status == messagedrafts.StatusDeclined:
+		return "decline", true
+	case draft.Status == messagedrafts.StatusSent, draft.Status == messagedrafts.StatusFailed, draft.Status == messagedrafts.StatusUncertain:
+		return "send", true
+	default:
+		return "", false
+	}
 }
 
 // holdSteers stops the expiry of the conversation's queued steers behind its parked turn.

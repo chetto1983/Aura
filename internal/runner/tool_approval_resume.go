@@ -160,10 +160,13 @@ func (r *Runner) releaseAfterClaims(ctx context.Context, convID string, claims .
 // or a delete resolves its pauses in bulk (D4.6, P11): migration 0160's trigger refuses that
 // bulk resolve while a record is pending, and an accepted call must not run once the operator
 // ended the turn. A context without an identity sees none of the conversation's pauses either.
+// The records are read and closed as owner: a delete names the owner, and its context need not
+// carry that identity (a cockpit without a principal deletes as the local identity).
 func (r *Runner) cancelParkedTurn(ctx context.Context, owner, convID string) error {
 	if r.toolApprovals == nil || owner == "" {
 		return nil
 	}
+	ctx = identityctx.WithIdentityID(ctx, owner)
 	records, err := r.toolApprovals.Open(ctx, owner, convID)
 	if err != nil {
 		return fmt.Errorf("read the parked turn's records: %w", err)
