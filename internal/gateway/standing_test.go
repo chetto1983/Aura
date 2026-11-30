@@ -17,7 +17,7 @@ const shellAction = "rm -rf build in /workspace/out #0123456789abcdef0123456789a
 func standingGateway(profile config.RuntimeProfile, policy Policy) *Gateway {
 	g := New(profile, &fakeStore{})
 	grants := newFakeGrants()
-	grants.rows[policyKey("shell_exec", shellAction)] = testIdentity
+	grants.add(testIdentity, "shell_exec", shellAction)
 	g.SetGrantStore(grants)
 	if policy != "" {
 		g.SetPolicyStore(newFakePolicies(map[string]Policy{policyKey("shell_exec", ""): policy}))

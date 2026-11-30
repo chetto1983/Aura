@@ -20,7 +20,7 @@ func headlessContext() context.Context {
 func grantedFor(spec tools.Spec, args json.RawMessage) *fakeGrants {
 	grants := newFakeGrants()
 	subject := subjectFor(spec, args)
-	grants.rows[policyKey(subject.Tool, subject.Action)] = testIdentity
+	grants.add(testIdentity, subject.Tool, subject.Action)
 	return grants
 }
 
@@ -116,4 +116,68 @@ func TestProductionRefusesAGrant(t *testing.T) {
 		t.Fatalf("Decide: %v", err)
 	}
 	assertDenied(t, v, store)
+}
+
+// The anti-goals of the headless "always" (FW1 peer review, M7). A grant answers only its own
+// identity's gated call, and only while it exists; a person's verb and a trusted outbound send
+// keep their own review whatever is granted.
+
+func TestHeadlessGrantOfAnotherIdentityIsNotRead(t *testing.T) {
+	t.Parallel()
+	subject := subjectFor(gatedSpec(), obsoleteSkillArgs)
+	grants := newFakeGrants()
+	grants.add("00000000-0000-0000-0000-000000000002", subject.Tool, subject.Action)
+	v, store := unattended(t, headlessContext(), func(g *Gateway) { g.SetGrantStore(grants) }, gatedSpec(), obsoleteSkillArgs)
+	assertDenied(t, v, store)
+}
+
+func TestHeadlessRevokedGrantIsNotRead(t *testing.T) {
+	t.Parallel()
+	store := &fakeStore{}
+	g := New(config.ProfileSingleUserHardened, store)
+	grants := grantedFor(gatedSpec(), obsoleteSkillArgs)
+	g.SetGrantStore(grants)
+	if v, err := g.Decide(headlessContext(), gatedSpec(), obsoleteSkillArgs, testKey()); err != nil || v.Decision != Allow {
+		t.Fatalf("before the revoke: %+v, %v; want the grant to allow", v, err)
+	}
+	subject := subjectFor(gatedSpec(), obsoleteSkillArgs)
+	grants.revoke(testIdentity, subject.Tool, subject.Action)
+	key := testKey()
+	key.ToolCallID = "call-2"
+	v, err := g.Decide(headlessContext(), gatedSpec(), obsoleteSkillArgs, key)
+	if err != nil || v.Decision != Deny || !v.Refusal {
+		t.Fatalf("after the revoke: %+v, %v; want a refusal", v, err)
+	}
+	if n := len(store.reserves()); n != 1 {
+		t.Fatalf("%d reservations, want only the one made before the revoke", n)
+	}
+	var noApprover int
+	for _, fact := range store.calls() {
+		if fact.Meta["reason"] == "no_approver" {
+			noApprover++
+		}
+	}
+	if noApprover != 1 {
+		t.Fatalf("deny facts = %+v, want one no_approver", store.calls())
+	}
+}
+
+func TestHeadlessGrantDoesNotAnswerAPersonOnlyVerb(t *testing.T) {
+	t.Parallel()
+	spec, args := mailWatchSpec(), json.RawMessage(teachingCalls["add_rule"])
+	v, store := unattended(t, headlessContext(), func(g *Gateway) { g.SetGrantStore(grantedFor(spec, args)) }, spec, args)
+	if v.Decision != Deny || !v.Refusal || len(store.reserves()) != 0 {
+		t.Fatalf("verdict = %+v, reservations %d; want the needs-person refusal", v, len(store.reserves()))
+	}
+	assertDenyFactReason(t, store, "needs_person")
+}
+
+func TestHeadlessGrantDoesNotSendAnUnreviewedMessage(t *testing.T) {
+	t.Parallel()
+	spec, args := reviewedEmailSpec(), reviewedEmailArgs()
+	v, store := unattended(t, headlessContext(), func(g *Gateway) { g.SetGrantStore(grantedFor(spec, args)) }, spec, args)
+	if v.Decision != Deny || !v.Refusal || len(store.reserves()) != 0 {
+		t.Fatalf("verdict = %+v, reservations %d; want the message-review refusal", v, len(store.reserves()))
+	}
+	assertDenyFactReason(t, store, "message_review")
 }
