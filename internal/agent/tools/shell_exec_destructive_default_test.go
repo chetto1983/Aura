@@ -87,6 +87,9 @@ func TestDestructiveShellDefaultPatternsCoverConservativeSet(t *testing.T) {
 		`bash -c 'rm -rf "x #y" /'`,
 		// A quote that never closes still counts its words, as before quotes were read.
 		`rm -rf "a /`,
+		// A quoted # in the target word itself, with the option after it.
+		`rm "/x #y" -rf`,
+		`rm ~/"a #b" -rf`,
 		"mkfs.ext4 /dev/sda1",
 		"dd if=/dev/zero of=/dev/sda",
 		":(){ :|:& };:",
@@ -131,6 +134,11 @@ func TestDestructiveShellDefaultPatternsCoverConservativeSet(t *testing.T) {
 		"rm -rf #x /",
 		"rm -rf 'a b' #c /",
 		"foo-rm -rf /",
+		// A quoted word never reaches into the next command (29a91bd77's words did).
+		`rm -rf "build" && cp -r "dist" /workspace/out`,
+		`rm -f "$tmp"; mv "$new" /etc/x.conf`,
+		`rm -f "a"; echo "b" /`,
+		`rm -rf "build" | tee "/tmp/log"`,
 		"rm /tmp/one-file.txt -v",
 		"rm -rf build && ls -f /tmp",
 		"rm /tmp/a.txt | grep -r x",

@@ -76,6 +76,19 @@ func destructiveShellMatch(command string) (bool, error) {
 	return false, nil
 }
 
+// The parts of the rm patterns (defaultDestructivePatterns says how they read): rmQuoted a pair
+// of quotes that stays within one command, rmWord one word of the command, rmWordRest the rest of
+// a word, rmOption an option that makes rm recursive or forced, rmRoot the start of /, ~ or
+// $HOME, and rmRootTarget a word that starts there, bare or inside its own quotes.
+const (
+	rmQuoted     = `"[^"\n;&|()<>]*"|'[^'\n;&|()<>]*'`
+	rmWordRest   = `(?:` + rmQuoted + `|[^\s;&|()<>])*`
+	rmWord       = `(?:` + rmQuoted + `|[^\s;&|()<>#])` + rmWordRest
+	rmOption     = `(-[a-z]*[rf][a-z]*|--recursive|--force)`
+	rmRoot       = `(/|~|\$\{?HOME\b)`
+	rmRootTarget = `\$?(?:["']*\\?` + rmRoot + `|"\\?` + rmRoot + `[^"\n;&|()<>]*"|'\\?` + rmRoot + `[^'\n;&|()<>]*')`
+)
+
 // defaultDestructivePatterns is the conservative, on-by-default ADVISORY set
 // (B-10 / AP-15). It is NOT a security boundary: the matching is regex over the
 // raw command line, so a determined model can phrase around it (e.g. via a
@@ -87,31 +100,25 @@ func destructiveShellMatch(command string) (bool, error) {
 // wipe, NOT an ordinary `rm file.txt`, so legitimate work is never gated. The
 // operator can replace the set with AURA_SHELL_DESTRUCTIVE_PATTERNS, or disable
 // the gate entirely with an explicit "off" (an empty value keeps the defaults).
-// rmWord is one word of an rm command, rmOption an option that makes it recursive or forced, and
-// rmRootTarget the start of a word naming /, ~ or $HOME (defaultDestructivePatterns says how).
-const (
-	rmWord       = `(?:"[^"]*"|'[^']*'|[^\s;&|()<>#])(?:"[^"]*"|'[^']*'|[^\s;&|()<>])*`
-	rmOption     = `(-[a-z]*[rf][a-z]*|--recursive|--force)`
-	rmRootTarget = `\$?["']*\\?(/|~|\$\{?HOME\b)`
-)
-
 var defaultDestructivePatterns = []*regexp.Regexp{
 	// rm with a short option holding r or f, or --recursive or --force, and in the same command a
 	// word that starts at /, at ~ or at $HOME, after any quotes, a $ of $'...' or a backslash; the
 	// option may come before or after that word (GNU rm takes both). Other options and targets may
 	// sit around them, and whatever follows the start counts, a glob and a variable included. The
-	// words (rmWord) stop at a space or tab, and at ; & | ( ) < > or a newline, so a path in the
-	// next command, a pipe or a redirect is not a target, except inside a pair of quotes. A word
-	// that starts at an unquoted # begins a comment; a quoted # is literal ("a #b"). A quote that
-	// never closes counts as a plain character, so a quote can only add a match, never drop one.
-	// rm after a dash (docker run --rm) is an option, not the command.
+	// words stop at a space or tab outside quotes, and at ; & | ( ) < > or a newline anywhere, so a
+	// path in the next command, a pipe or a redirect is not a target, and no quoted word reaches
+	// into the next command. A word that starts at an unquoted # begins a comment; a quoted # is
+	// literal ("a #b", "/x #y"). A quote that never closes counts as a plain character, so reading
+	// quotes adds matches and drops none, except a quoted word holding one of ; & | ( ) < >, which
+	// ends there as it did before quotes were read. rm after a dash (docker run --rm) is an option,
+	// not the command.
 	//
 	// Out of its reach: a target built when the command runs ($(echo /), cd / && rm -rf *),
 	// find -delete and xargs rm. It also matches text that only mentions such a command inside
 	// quotes (echo "rm -rf /tmp", a commit message), since sh -c "rm -rf /" is the same text,
 	// and the rm subcommand of other tools (git rm -r /x): a card in a chat, a refusal in a task.
 	regexp.MustCompile(`(?i)(^|[^\w-])rm([ \t]+` + rmWord + `)*?[ \t]+` + rmOption + `([ \t]+` + rmWord + `)*?[ \t]+` + rmRootTarget),
-	regexp.MustCompile(`(?i)(^|[^\w-])rm([ \t]+` + rmWord + `)*?[ \t]+` + rmRootTarget + `[^\s;&|()<>]*([ \t]+` + rmWord + `)*?[ \t]+` + rmOption + `\b`),
+	regexp.MustCompile(`(?i)(^|[^\w-])rm([ \t]+` + rmWord + `)*?[ \t]+` + rmRootTarget + rmWordRest + `([ \t]+` + rmWord + `)*?[ \t]+` + rmOption + `\b`),
 	// mkfs.* — formatting a filesystem onto a device.
 	regexp.MustCompile(`(?i)\bmkfs(\.[a-z0-9]+)?\b`),
 	// dd writing to a raw block device.
