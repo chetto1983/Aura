@@ -113,18 +113,39 @@ updates:
           - minor
           - patch
 
-  # Third-party images in compose.yaml. Only aura-stt's GHCR copy for now: the mirror workflow
-  # publishes a dated tag for each new hwdsl2/whisper-server:latest, and this proposes it. The
-  # other images are pinned by hand (llama.cpp must move in four files at once).
+  # Every third-party image in compose.yaml, compose.cpu.yaml and compose.vulkan.yaml, one PR
+  # each: a red bump in a group would block the others. No `allow`: the allow-list of one image
+  # let SearXNG sit on one pin for a month (2026-10-24 to 2026-11-29). A dependency name is the
+  # image without its registry, and a ${VAR:-default} line is read by its default
+  # (dependabot-core 198c21e0d, docker/lib/dependabot/docker_compose/file_parser.rb).
+  # A tag the parser cannot compare opens no PR at all (docker/lib/dependabot/docker/tag.rb), so
+  # SearXNG and Postgres are pinned as `latest@sha256` and `18.N-alpine@sha256`
+  # (docs/superpowers/specs/2026-11-30-sidecar-update-tracking-design.md, Q2).
+  # Weekly: SearXNG's latest moves several times a day.
   - package-ecosystem: docker-compose
     directory: "/"
     schedule:
-      interval: daily
-    open-pull-requests-limit: 2
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 10
     commit-message:
       prefix: "build(deps)"
-    allow:
-      - dependency-name: "chetto1983/aura-whisper-server"
+    ignore:
+      # Built by this repo and published by its own pipeline; Dependabot would look them up on
+      # Docker Hub.
+      - dependency-name: "aura"
+      - dependency-name: "aura-caddy"
+      - dependency-name: "aura-cloudflared"
+      - dependency-name: "aura-arcadedb-mcp"
+      - dependency-name: "aura-ingest"
+      # server-cuda-bNNNN has no comparable version (the leading b), and the PIM's pin is a
+      # commit sha, not a version. The weekly security scan watches both upstreams instead
+      # (.github/upstream-watch.tsv).
+      - dependency-name: "ggml-org/llama.cpp"
+      - dependency-name: "chetto1983/aura-pim-mcp"
+      # A Postgres major is a data-directory upgrade (pg_upgrade of the volume), never a pin.
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
 
   # Dockerfile base images. A digest-pinned FROM gets its digest refreshed when the tag moves,
   # before Docker Hub can collect the superseded manifest. dxflrs/garage is left out: the aura
