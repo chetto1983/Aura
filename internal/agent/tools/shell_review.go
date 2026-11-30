@@ -25,10 +25,14 @@ import (
 // tracking: the accept runs only while the shell is still in that directory (D23, N3).
 const trackedCwdBinding = "tracked-cwd:"
 
+// The card refuses a NUL in any line, and bounds each line's length (approvaltext.Valid): each
+// refusal names which.
 var (
 	errShellCardInvalid = errors.New("shell_exec: the approval card for this command cannot be shown (the command or its directory is too long)")
+	errShellCardNUL     = errors.New("shell_exec: the approval card for this command cannot be shown (the command or its directory holds a NUL character)")
 	// The names alone are shown, joined, and only the env names can outgrow their line.
 	errShellEnvInvalid = errors.New("shell_exec: the approval card for this command cannot be shown (the environment variable names it sets are too long together: set fewer of them)")
+	errShellEnvNUL     = errors.New("shell_exec: the approval card for this command cannot be shown (an environment variable name it sets holds a NUL character: leave that variable out)")
 )
 
 // ShellApprovalDigest normalizes cwd before hashing (AG-018) so cosmetic variants (/tmp vs /tmp/)
@@ -121,8 +125,14 @@ func (s *ShellExec) ReviewCall(ctx context.Context, raw json.RawMessage) (CallRe
 		return CallReview{}, nil
 	}
 	card := shellCard(command, cwd)
+	if strings.ContainsRune(command+cwd, 0) {
+		return CallReview{}, errShellCardNUL
+	}
 	if !approvaltext.Valid(card) {
 		return CallReview{}, errShellCardInvalid
+	}
+	if slices.ContainsFunc(slices.Collect(maps.Keys(args.Env)), func(name string) bool { return strings.ContainsRune(name, 0) }) {
+		return CallReview{}, errShellEnvNUL
 	}
 	options := addCallOptions(card, args)
 	if !approvaltext.Valid(card) {

@@ -160,6 +160,26 @@ func TestAnUnshowableEnvironmentIsNamedAsTheReason(t *testing.T) {
 	}
 }
 
+// A NUL no card can show is named as the reason, not a length (FW1b wave-1 review, m-5): in an
+// environment variable name, and in the command itself.
+func TestANulOnTheShellCardIsNamedAsTheReason(t *testing.T) {
+	t.Setenv("AURA_SHELL_DESTRUCTIVE_PATTERNS", rmPattern)
+	s := &ShellExec{Router: routerWith(markerBox())}
+	for name, tc := range map[string]struct {
+		args map[string]any
+		want string
+	}{
+		"env name": {map[string]any{"command": "rm -rf build", "env": map[string]string{"A\x00B": "x"}},
+			"an environment variable name it sets holds a NUL character: leave that variable out"},
+		"command": {map[string]any{"command": "rm -rf build\x00"}, "the command or its directory holds a NUL character"},
+	} {
+		_, err := s.ReviewCall(ctxWith(t, "sess-nul", "call-nul"), mustJSON(t, tc.args))
+		if err == nil || !strings.Contains(err.Error(), tc.want) || strings.Contains(err.Error(), "too long") {
+			t.Errorf("%s: err = %v, want the refusal to say %q", name, err, tc.want)
+		}
+	}
+}
+
 // A run with nobody to park for dispatches straight to Execute, which must also refuse while the
 // pattern list cannot be read: nothing can tell whether the command is destructive.
 func TestExecuteRunsNothingWithAnInvalidPatternList(t *testing.T) {
