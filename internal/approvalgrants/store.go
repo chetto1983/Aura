@@ -1,12 +1,12 @@
 // Package approvalgrants is the durable half of the gateway's approval scopes (PRD
 // amendment #127): the per-identity "always approve this verb" rows an operator creates by
-// picking the widest scope on an approval prompt, and revokes with `aura gateway grants`.
+// picking the widest scope on an approval prompt, and revokes in the cockpit or with
+// `aura gateway grants`.
 //
-// It is a Store in the canonical shape internal/identity established (Store{pool,q}, no
-// interface declared here — the gateway declares the narrow one it needs). Every method
-// binds app.current_identity before touching the table, because aura.gateway_approval_grants
-// carries the fail-closed RLS pair from migration 0087: a connection that has not said whose
-// grants it means must see none.
+// Each consumer declares the narrow interface it needs over Store. Every method binds
+// app.current_identity before touching the table, because aura.gateway_approval_grants carries
+// the fail-closed RLS pair from migration 0099: a connection that has not said whose grants it
+// means must see none.
 package approvalgrants
 
 import (
@@ -19,15 +19,14 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// Store wraps a pgx pool and the generated Queries.
+// Store wraps a pgx pool; each method runs the generated Queries in an identity-bound transaction.
 type Store struct {
 	pool *pgxpool.Pool
-	q    *sqlc.Queries
 }
 
 // New builds a Store over an open pool.
 func New(pool *pgxpool.Pool) *Store {
-	return &Store{pool: pool, q: sqlc.New(pool)}
+	return &Store{pool: pool}
 }
 
 // Grant is one durable row: the identity has standing approval for tool+action.
@@ -53,12 +52,8 @@ func Subject(tool, action string) string {
 }
 
 // withIdentity runs fn with app.current_identity bound, satisfying the table's fail-closed
-// policies. A pool-less Store is the fake-DBTX construction the package's unit tests use;
-// it has no transaction to scope, so it runs fn on the injected Queries directly.
+// policies.
 func (s *Store) withIdentity(ctx context.Context, identityID string, fn func(*sqlc.Queries) error) error {
-	if s.pool == nil {
-		return fn(s.q)
-	}
 	return db.WithIdentityTx(ctx, s.pool, identityID, fn)
 }
 
