@@ -103,6 +103,35 @@ func TestRunePrefix(t *testing.T) {
 	}
 }
 
+// EllipsizeRunes is the cut for a bound counted in characters, the ellipsis included: a string
+// over n runes keeps n-1 of them and ends in "…".
+func TestEllipsizeRunes(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		s    string
+		n    int
+		want string
+	}{
+		{"perché sì", 9, "perché sì"},
+		{"perché sì", 8, "perché …"},
+		{"perché sì", 7, "perché…"},
+		{"èèè", 1, "…"},
+		{"", 3, ""},
+	} {
+		if got := EllipsizeRunes(tc.s, tc.n); got != tc.want {
+			t.Fatalf("EllipsizeRunes(%q, %d) = %q, want %q", tc.s, tc.n, got, tc.want)
+		}
+	}
+	rapid.Check(t, func(rt *rapid.T) {
+		content := rapid.String().Draw(rt, "content")
+		n := rapid.IntRange(1, utf8.RuneCountInString(content)+4).Draw(rt, "n")
+		got := EllipsizeRunes(content, n)
+		if utf8.RuneCountInString(got) > n || (got != content && !strings.HasSuffix(got, "…")) {
+			rt.Fatalf("EllipsizeRunes(%q, %d) = %q: over the bound, or cut with no ellipsis", content, n, got)
+		}
+	})
+}
+
 // For any string and any count, the output is a prefix of the input with at most n runes, and
 // every rune of the input when it has no more than n.
 func TestRunePrefixProperty(t *testing.T) {
