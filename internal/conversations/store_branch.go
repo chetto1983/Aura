@@ -99,10 +99,10 @@ func branchPathRowAsSeqRow(r sqlc.ListTurnsByBranchPathRow) sqlc.ListTurnsBySeqR
 // loadBranchDisplayTurns reconstructs the history of one path: the turns from leafSeq up to its
 // root, repaired exactly like LoadHistory. Each turn's Seq is its place; the turn it was rebuilt
 // from is SourceSeq(), which is what a display-only read joins on (they differ for a message the
-// out-of-band reorder moved). A
-// leafSeq <= 0 is the branch written last, the one a run continues when nothing names another,
-// which is what a share shows (spec 2026-10-27, D12). For a non-branched conversation its messages
-// are byte-identical to LoadHistory. The L1/L2/L2.5 ladder (context.go) is the caller's.
+// out-of-band reorder moved). A leafSeq <= 0 is the branch written last, the one a run continues
+// when nothing names another, which is what a share shows (spec 2026-10-27, D12). For a
+// non-branched conversation its messages are byte-identical to LoadHistory. The L1/L2/L2.5 ladder
+// (context.go) is the caller's.
 func (s *Store) loadBranchDisplayTurns(ctx context.Context, conversationID string, leafSeq int) ([]DisplayTurn, error) {
 	if leafSeq <= 0 {
 		latest, err := s.LatestTurnSeq(ctx, conversationID)
