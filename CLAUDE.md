@@ -37,26 +37,6 @@ pipeline actually writes.
 Operational corollary: **a green unit suite closes nothing.** The proof is the real E2E test
 on the running stack, driven by the real agent (see §DEFINITION OF DONE).
 
-## Frontend aesthetics
-
-You tend to converge toward generic, "on distribution" outputs. In frontend design, this creates what users call the "AI slop" aesthetic. Avoid this: make creative, distinctive frontends that surprise and delight.
-
-Focus on:
-
-- Typography: Choose fonts that are beautiful, unique, and interesting. Avoid generic fonts like Arial and Inter; opt instead for distinctive choices that elevate the frontend's aesthetics.
-- Color & Theme: Commit to a cohesive aesthetic. Use CSS variables for consistency. Dominant colors with sharp accents outperform timid, evenly-distributed palettes. Draw from IDE themes and cultural aesthetics for inspiration.
-- Motion: Use animations for effects and micro-interactions. Prioritize CSS-only solutions for HTML. Use Motion library for React when available. Focus on high-impact moments: one well-orchestrated page load with staggered reveals (animation-delay) creates more delight than scattered micro-interactions.
-- Backgrounds: Create atmosphere and depth rather than defaulting to solid colors. Layer CSS gradients, use geometric patterns, or add contextual effects that match the overall aesthetic.
-
-Avoid generic AI-generated aesthetics:
-
-- Overused font families (Inter, Roboto, Arial, system fonts)
-- Clichéd color schemes (particularly purple gradients on white backgrounds)
-- Predictable layouts and component patterns
-- Cookie-cutter design that lacks context-specific character
-
-Interpret creatively and make unexpected choices that feel genuinely designed for the context. Vary between light and dark themes, different fonts, different aesthetics. You still tend to converge on common choices (Space Grotesk, for example) across generations. Avoid this: it is critical that you think outside the box!
-
 ## Q&A discipline (3 sequential gates, mandatory)
 
 Every piece of work passes 3 gates (the contract is prd.md §18, Engineering and acceptance).
@@ -107,10 +87,8 @@ materializes the skill in `.claude/skills/<name>/`; without it, it is a symlink 
 `.agents/skills/` store we do not keep). `.claude/*` is in `.gitignore`: a skill meant to be
 versioned is added with `git add -f`.
 
-> Cleanup of 2026-11-30: 10 of the 60 project skills remain; the six third-party ones were refreshed to upstream the same day. Measured on 377 transcripts since
-> 2026-10-31: only 5 project skills had ever been invoked. The old `skillOverrides` list no
-> longer existed. A project skill never takes the name of a built-in command: `steward` was
-> hidden by Claude Code's `/steward` and became `aura-pr`.
+A project skill never takes the name of a built-in command: `steward` was hidden by Claude
+Code's `/steward` and became `aura-pr`.
 
 ## Behavioral rules (apply to every change)
 
@@ -227,9 +205,7 @@ Convention:
 **Gates (enforced in CI, runnable locally):**
 - `make quality` — no containers: the prerequisites of the `quality:` target in the `Makefile` (deadcode, vet, file-size, the capability/model contract checks, lint(+dupl), test-race, vuln), then `go build $(GO_PACKAGES)` as the recipe body. There is no standalone `build:` target — `build` is a recipe line there and a separate lefthook pre-push command. The `Makefile` is the source of truth, not this list.
 - `make quality-full` — `quality` + coverage gate (needs the stack up via `make db-migrate memory-up`).
-- `make coverage` → `scripts/coverage_gate.sh` — **owned-surface aggregate floor ≥85% plus package-local policy** (`internal/*` minus generated `sqlc`, `internal/agent/agenttest`, `internal/dbtest`, and the pre-rewrite `internal/llm/client.go`; `cmd/aura` tests contribute execution but its glue stays outside the denominator). Go native covdata supplies truthful cross-package attribution. `scripts/coverage_package_policy.json` is an explicit fail-closed inventory: target packages must remain ≥85%; below-target packages cannot regress below their pinned exact ratio or change denominator silently; `usersandbox` is checked by the independent Docker authority. The current measurement lives in `docs/aura-quality-snapshot.md` and in the gate's JSON artifact, never in this file. The JSON release artifact carries all package results and release readiness recomputes their contract rather than trusting a self-attested boolean.
-- `make vuln` → `govulncheck ./...` — supply-chain CVE scan (CI `vulncheck` job).
-- `dupl` is enabled in `.golangci.yml` (threshold 100, `_test.go` excluded — table tests are intentionally repetitive).
+- `make coverage` → `scripts/coverage_gate.sh`: the contract is §COVERAGE EVIDENCE above; the denominator's exclusions live in the script, the current measurement in `docs/aura-quality-snapshot.md` and the gate's JSON artifact, never in this file.
 - Mutation ≥70% killed per critical boundary (`make critical-mutation`, no averaging), measured by CI; the CI run is the evidence and the verification file in `docs/superpowers/verification/` cites it.
 
 **No-skip-as-green** still governs: the coverage gate runs the tagged tiers, which `t.Fatal` under `$CI` when their env is unset — a skipped tier fails the gate, never passes it. Deep validation executes every tier live, never compile-checks — bring the stack up and run the real integration + smoke tiers (mutation is CI's), do not trust a compile-check.
@@ -242,7 +218,7 @@ Convention:
 
 ## Persistence
 
-- **Postgres** primary (port `5432`): schema `aura.*`, sqlc-generated client, golang-migrate. The current count/floor is read from the directory, never from a figure hard-coded in this document.
+- **Postgres** primary, schema `aura.*`. The migration count/floor is read from the directory, never from a figure hard-coded in this document.
   - **Migration numbering — imperative rule.** The number is assigned **at landing**: **before creating a migration run `ls internal/db/migrations/ | tail -1` and use the next one. The number is never deduced and never copied from a plan, a spec or this file** — documents age, the directory does not (prd.md §18).
 - **ArcadeDB** (`compose.yaml`): long-term memory, **one database per identity**, created at provisioning with a per-tenant derived credential (HMAC over `AURA_ARCADEDB_TENANT_SECRET`) — the server enforces isolation, not a WHERE clause someone can forget. Bitemporal facts (`valid_from`/`valid_to` + supersede), native vector index and full-text in the same engine. The LLM interface is `cmd/arcadedb-mcp`. Requires ≥ 26.10.1: below 26.4.2 a database created at runtime stays without authorization (CVE-2026-44221), and below 26.10.1 a `vector.neighbors` filter that matches nothing counts as no filter (#8959). `TenantClients.For` checks it once per resolver with `VerifySecureVersion`, before handing out the first tenant client.
 - **Filesystem** for artifacts: `$AURA_RUN_DIR/` (sidecar tool results + spillover content) + `$AURA_SKILLS_DIR/` (shared skills) + `$AURA_SKILLS_IDENTITY_DIR/<id>/` (each identity's skills). `~/.aura/agents/<id>/` (Agent.md), `~/.aura/mcp/<id>/` and `~/.aura/pyscripts/<id>/` are retired (`cmd/aura/serve_provisioning.go`): the MCP registry is a Postgres table and the pyscripts had no readers.
