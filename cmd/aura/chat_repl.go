@@ -201,9 +201,9 @@ func promptForPause(d replDeps, p askuser.Pending, reader *bufio.Reader) runner.
 			return runner.ResponseInput{Action: askuser.ActionAccept, Content: "yes"}
 		}
 		return runner.ResponseInput{Action: askuser.ActionDecline}
-	// An approval that offers options is answered by one, as a choice is (T12-C4): its accept
-	// must name a stored option. It also lists the decline as the last choice, which anything
-	// else answers too.
+	// An approval that offers options is answered by one, as a choice is (ruling T12-C4, the
+	// unified-approval spec's "Cards on every surface" amendment): its accept must name a stored
+	// option. It also lists the decline as the last choice, which anything else answers too.
 	case p.Kind == tools.KindApproval || p.Kind == tools.KindChoice:
 		_, _ = fmt.Fprintf(d.out, "\n\x1b[1m? %s\x1b[0m\n", pauseText(p))
 		for i, o := range opts {
@@ -212,7 +212,7 @@ func promptForPause(d replDeps, p askuser.Pending, reader *bufio.Reader) runner.
 		choices := len(opts)
 		if p.Kind == tools.KindApproval {
 			choices++
-			_, _ = fmt.Fprintf(d.out, "  %d) Decline\n", choices)
+			_, _ = fmt.Fprintf(d.out, "  %d) %s\n", choices, replDeclineLabel)
 		}
 		_, _ = fmt.Fprint(d.out, "select 1-", choices, ": ")
 		line, _ := reader.ReadString('\n')
@@ -226,6 +226,11 @@ func promptForPause(d replDeps, p askuser.Pending, reader *bufio.Reader) runner.
 		return runner.ResponseInput{Action: askuser.ActionAccept, Content: trimLine(line)}
 	}
 }
+
+// replDeclineLabel names the decline on a numbered card. The REPL's copy is English: the
+// options above it print the stored labels, which are the gateway's English fallback ("Approve
+// once"), and the decline is the one choice a card does not store, so the REPL names it.
+const replDeclineLabel = "Decline"
 
 // pauseText is the card's question, plus the target its presentation names: the gateway's
 // question lists argument keys only.
