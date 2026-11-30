@@ -8,7 +8,9 @@
 #   https://docs.searxng.org/admin/settings/settings_server.html
 # verified against the pinned image entrypoint (Granian binds :8080) 2026-06-02.
 # Re-verified 2026-11-29 on ghcr.io/searxng/searxng:2026.11.29-254cb8159: boots with
-# these overrides and no engine load error, and answers format=json with 200.
+# these overrides and no engine load error, and answers format=json with 200. Since
+# 2026-11-30 compose pins that image as latest@sha256:ed612bca…, and Dependabot proposes
+# each newer latest digest: re-check these overrides on every such PR.
 use_default_settings:
   engines:
     remove:
