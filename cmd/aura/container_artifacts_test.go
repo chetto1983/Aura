@@ -103,11 +103,9 @@ func TestProductionContainerArtifactsMatchFatImageContract(t *testing.T) {
 		"aura-home:/var/lib/aura",
 		"127.0.0.1:${AURA_SETUP_PORT:-9081}:9081",
 		"whatsapp:",
-		// A moving tag with `always`, not a digest. Both sidecar pins went stale because
-		// a digest only advances when a human pastes a new one; nothing builds these
-		// locally, so a pull has no local image to discard.
-		"${AURA_WHATSAPP_MCP_IMAGE:-ghcr.io/chetto1983/whatsapp-mcp:latest}",
-		"pull_policy: ${AURA_WHATSAPP_MCP_PULL_POLICY:-always}",
+		// A release pin, like the PIM's (TestTheWhatsAppImageIsPinnedEverywhere checks its shape).
+		"${AURA_WHATSAPP_MCP_DEV_IMAGE:-ghcr.io/chetto1983/whatsapp-mcp:",
+		"pull_policy: ${AURA_WHATSAPP_MCP_PULL_POLICY:-missing}",
 		"MCP_OAUTH_TRUSTED_ISSUERS: ${AURA_WHATSAPP_MCP_TRUSTED_ISSUERS:-}",
 		"127.0.0.1:${AURA_WHATSAPP_MCP_PORT:-8092}:8080",
 		"127.0.0.1:${AURA_WHATSAPP_BRIDGE_PORT:-8094}:8081",

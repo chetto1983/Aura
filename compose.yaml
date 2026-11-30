@@ -1103,13 +1103,14 @@ services:
   # The existing volume mount is retained so startup can perform the explicit one-shot
   # singleton-to-tenant migration before launching any tenant runtime.
   whatsapp:
-    # A MOVING tag, deliberately, and `always` so it actually moves. Both sidecars were
-    # pinned by digest and both went stale: their own publish workflow header records
-    # "the deployed pin went stale", and a digest only updates when a human remembers to
-    # paste a new one. `always` is safe HERE in a way it is not for the `aura` service --
-    # nothing builds these locally, so there is no local image for a pull to discard.
-    image: ${AURA_WHATSAPP_MCP_IMAGE:-ghcr.io/chetto1983/whatsapp-mcp:latest}
-    pull_policy: ${AURA_WHATSAPP_MCP_PULL_POLICY:-always}
+    # Pinned to a fork release, like the PIM. It rode the moving `latest` with `always`, so a
+    # push to the fork reached appliances before any Aura release had run it, which is how the
+    # PIM broke on 2026-11-23. Dependabot proposes each new release, so the pin no longer goes
+    # stale the way a hand-pasted digest did (spec 2026-11-30-sidecar-update-tracking, Q3).
+    # AURA_WHATSAPP_MCP_DEV_IMAGE is for development only; the updater retires
+    # AURA_WHATSAPP_MCP_IMAGE from appliance .env files, where it would outrank the pin.
+    image: ${AURA_WHATSAPP_MCP_DEV_IMAGE:-ghcr.io/chetto1983/whatsapp-mcp:0.3.1@sha256:f2045e74de76a84c1250c1fd7a1b5efa4133ac2045e80449443df0b05219e9b7}
+    pull_policy: ${AURA_WHATSAPP_MCP_PULL_POLICY:-missing}
     container_name: aura-whatsapp
     restart: unless-stopped
     depends_on:

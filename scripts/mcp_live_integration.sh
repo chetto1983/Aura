@@ -77,7 +77,7 @@ done
 ARCADE_IMAGE="$(sed -nE 's/^    image: (arcadedata\/arcadedb:[^[:space:]]+)$/\1/p' compose.yaml | head -1)"
 [ -n "$ARCADE_IMAGE" ] || { echo "FATAL: no arcadedb image in compose.yaml" >&2; exit 1; }
 PIM_IMAGE="${AURA_PIM_MCP_DEV_IMAGE:-ghcr.io/chetto1983/aura-pim-mcp:68f8935ce8df6d8c18315d8e7ad617aac7768410}"
-WHATSAPP_IMAGE="${AURA_WHATSAPP_MCP_IMAGE:-ghcr.io/chetto1983/whatsapp-mcp:latest}"
+WHATSAPP_IMAGE="${AURA_WHATSAPP_MCP_DEV_IMAGE:-ghcr.io/chetto1983/whatsapp-mcp:0.3.1@sha256:f2045e74de76a84c1250c1fd7a1b5efa4133ac2045e80449443df0b05219e9b7}"
 random_hex() { od -An -tx1 -N"$1" /dev/urandom | tr -d ' \n'; }
 # A pulled image has a registry digest; a locally built override (AURA_PIM_MCP_DEV_IMAGE) has none,
 # and indexing its empty RepoDigests is a template error: report its image ID instead.

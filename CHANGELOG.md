@@ -15,6 +15,10 @@ Notable changes to Aura, newest first. Each section is also the text of its
 - SearXNG and Postgres run the same images as before under new pins, `latest@sha256` and
   `18.6-alpine@sha256`, which Dependabot can move. A Postgres major still needs a data-directory
   upgrade and is never proposed.
+- The WhatsApp sidecar runs a pinned fork release instead of the moving `latest`, as the PIM
+  does since November: a change to the fork reaches your appliance only with an Aura release
+  that ran it. An `AURA_WHATSAPP_MCP_IMAGE` line in `.env` is removed by the next update, so it
+  cannot hold the old tag.
 - The box's preinstalled Python packages (playwright, pandas, openpyxl, defusedxml) are pinned
   at the versions the box already ran, and uv is a pinned build stage, so Dependabot proposes
   both.

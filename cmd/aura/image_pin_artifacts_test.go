@@ -91,6 +91,38 @@ func TestGarageBootstrapCLIMatchesTheServerPin(t *testing.T) {
 
 var composeImageLine = regexp.MustCompile(`(?m)^\s+image:\s*(\S+)\s*$`)
 
+// WhatsApp rode the fork's moving `latest` with `pull_policy: always`, so a fork push reached
+// appliances before any Aura release had run it, the way the PIM's did on 2026-11-23 (spec
+// 2026-11-30-sidecar-update-tracking, Q3). It is one release digest now, which Dependabot moves,
+// and CI runs that same image. A Dependabot bump of compose.yaml alone goes red here by design:
+// its message names the file to move in the same PR.
+func TestTheWhatsAppImageIsPinnedEverywhere(t *testing.T) {
+	root := repoRootForTest(t)
+	refs := composeImages(readProjectFile(t, root, "compose.yaml"), "ghcr.io/chetto1983/whatsapp-mcp")
+	if len(refs) != 1 {
+		t.Fatalf("compose.yaml has %d whatsapp-mcp image lines, want 1: %v", len(refs), refs)
+	}
+	ref := refs[0]
+	if !regexp.MustCompile(`^ghcr\.io/chetto1983/whatsapp-mcp:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$`).MatchString(ref) {
+		t.Fatalf("compose.yaml runs WhatsApp as %q, want ghcr.io/chetto1983/whatsapp-mcp:<release>@sha256:<digest>", ref)
+	}
+	published := regexp.MustCompile(`ghcr\.io/chetto1983/whatsapp-mcp[:@][^\s"'}]+`)
+	for _, rel := range []string{".github/workflows/ci.yml", "scripts/mcp_live_integration.sh"} {
+		contents := readProjectFile(t, root, rel)
+		if !strings.Contains(contents, ref) {
+			t.Errorf("%s does not name the pinned WhatsApp image %s", rel, ref)
+		}
+		for _, used := range published.FindAllString(contents, -1) {
+			if used != ref {
+				t.Errorf("%s runs WhatsApp as %s: move %s to the compose pin %s in this PR", rel, used, rel, ref)
+			}
+		}
+	}
+	if strings.Contains(readProjectFile(t, root, "scripts/install_env.sh"), "AURA_WHATSAPP_MCP_IMAGE") {
+		t.Error("scripts/install_env.sh still writes AURA_WHATSAPP_MCP_IMAGE, which would outrank the pin on every edge appliance")
+	}
+}
+
 // composeImages returns the default reference of every compose image line of repo.
 func composeImages(compose, repo string) []string {
 	var refs []string

@@ -39,8 +39,9 @@ MCP_RECORD=mcp_sidecars.recorded
 # pins, the embedding model and the in-stack tracing endpoint moved into compose.yaml and its
 # overlays on 2026-09-14, where .env cannot outrank them and freeze a host on an old value.
 # AURA_PIM_EXTERNAL_BASE_URL went on 2026-09-23: Aura now tells the PIM sidecar the cockpit
-# origin on every Google connect and serves the callback itself.
-RETIRED_ENV_KEYS=(POSTGRES_IMAGE AURA_EMBED_IMAGE AURA_EMBED_MODEL_PATH AURA_EMBED_MODEL_URL AURA_EMBED_DIMENSIONS AURA_OTEL_ENDPOINT AURA_PIM_EXTERNAL_BASE_URL AURA_PIM_MCP_IMAGE)
+# origin on every Google connect and serves the callback itself. AURA_PIM_MCP_IMAGE and
+# AURA_WHATSAPP_MCP_IMAGE went when those sidecars moved to compose pins (2026-11-24, 2026-11-30).
+RETIRED_ENV_KEYS=(POSTGRES_IMAGE AURA_EMBED_IMAGE AURA_EMBED_MODEL_PATH AURA_EMBED_MODEL_URL AURA_EMBED_DIMENSIONS AURA_OTEL_ENDPOINT AURA_PIM_EXTERNAL_BASE_URL AURA_PIM_MCP_IMAGE AURA_WHATSAPP_MCP_IMAGE)
 # Repo-built services on the edge channel's moving tags, refreshed after aura.
 SIDECARS=(arcadedb-mcp aura-pim-mcp whatsapp caddy aura-ingest aura-cloudflared)
 # The ones aura mounts as MCP servers, internal/mcp/manager/catalog.go's HTTP recipes.
