@@ -8,12 +8,12 @@
 #   sudo systemctl enable --now aura-image-update.timer
 #   journalctl -u aura-image-update.service -f
 #
-# /opt/aura/.env must point the aura service at the edge channel, and each MCP
-# sidecar the machine runs at its moving tag (a SHA-pinned default is a no-op):
+# /opt/aura/.env must point the aura service at the edge channel, and each repo-built
+# sidecar at its moving tag (a SHA-pinned default is a no-op). The PIM and WhatsApp ride
+# their compose pins:
 #   AURA_IMAGE=ghcr.io/chetto1983/aura:edge
 #   AURA_PULL_POLICY=always
 #   AURA_ARCADEDB_MCP_IMAGE=ghcr.io/chetto1983/aura-arcadedb-mcp:edge  (+ AURA_ARCADEDB_MCP_PULL_POLICY=always)
-#   AURA_WHATSAPP_MCP_IMAGE=ghcr.io/chetto1983/whatsapp-mcp:latest
 #   AURA_CADDY_IMAGE=ghcr.io/chetto1983/aura-caddy:edge  (+ AURA_CADDY_PULL_POLICY=always)
 #   AURA_INGEST_IMAGE=ghcr.io/chetto1983/aura-ingest:edge  (+ AURA_INGEST_PULL_POLICY=always)
 
