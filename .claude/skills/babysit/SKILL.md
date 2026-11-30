@@ -1,6 +1,6 @@
 ---
 name: babysit
-description: Job-by-job diagnosis of a red CI run on an Aura pull request — what each ci.yml / skills.yml / codeql.yml job runs, how to reproduce it locally, and how to tell the root failure from the secondary errors it causes. Use when a CI check fails on an Aura PR or on master, or when watching a PR's checks. For conventions and push rules see the steward skill.
+description: Job-by-job diagnosis of a red CI run on an Aura pull request — what each ci.yml / skills.yml / codeql.yml job runs, how to reproduce it locally, and how to tell the root failure from the secondary errors it causes. Use when a CI check fails on an Aura PR or on master, or when watching a PR's checks. For conventions and push rules see the aura-pr skill.
 ---
 
 # Babysit: diagnosing Aura CI
