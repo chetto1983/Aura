@@ -12,6 +12,7 @@ import (
 
 	"github.com/chetto1983/aura/internal/board"
 	"github.com/chetto1983/aura/internal/identityctx"
+	"github.com/chetto1983/aura/internal/utf8cut"
 )
 
 // BoardTool is the agent's hand on the identity's work board (prd.md §16, "A work board for
@@ -190,7 +191,7 @@ func (t *BoardTool) DescribeForApproval(ctx context.Context, raw json.RawMessage
 	if err != nil {
 		return "", err
 	}
-	target := clipRunes(card.Label, boardTargetLabelRunes) + " · " + columnName(b, card.ColumnID)
+	target := utf8cut.EllipsizeRunes(card.Label, boardTargetLabelRunes) + " · " + columnName(b, card.ColumnID)
 	if a.Action == "move" {
 		to := a.Column
 		if to == "" {
@@ -211,7 +212,7 @@ func columnName(b board.Board, columnID string) string {
 			break
 		}
 	}
-	return clipRunes(name, boardTargetColumnRunes)
+	return utf8cut.EllipsizeRunes(name, boardTargetColumnRunes)
 }
 
 // Evict forgets the ids a finished session was shown (SessionEvictor, R-41), so a

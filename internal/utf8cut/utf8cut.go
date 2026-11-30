@@ -52,6 +52,15 @@ func RunePrefix(s string, n int) string {
 	return s
 }
 
+// EllipsizeRunes is RunePrefix plus "…" when anything was cut, within n runes in all: a string
+// longer than n keeps its first n-1 runes. It is for a label bounded in characters.
+func EllipsizeRunes(s string, n int) string {
+	if utf8.RuneCountInString(s) <= n {
+		return s
+	}
+	return RunePrefix(s, n-1) + "…"
+}
+
 // ValidPrefix is Prefix over s with each invalid UTF-8 sequence replaced by U+FFFD first, so
 // the result is always valid UTF-8. It is for text Aura does not control, such as an MCP
 // server's descriptions and errors.

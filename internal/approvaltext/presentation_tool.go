@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/chetto1983/aura/internal/utf8cut"
 )
@@ -62,8 +61,5 @@ func Brief(p Presentation) string {
 	case TaskCancelKey:
 		brief = "cancel of task " + p.Params["task"]
 	}
-	if utf8.RuneCountInString(brief) <= maxBriefRunes {
-		return brief
-	}
-	return utf8cut.RunePrefix(brief, maxBriefRunes-1) + "…"
+	return utf8cut.EllipsizeRunes(brief, maxBriefRunes)
 }

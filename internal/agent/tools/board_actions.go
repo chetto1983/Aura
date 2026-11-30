@@ -8,9 +8,9 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/chetto1983/aura/internal/board"
+	"github.com/chetto1983/aura/internal/utf8cut"
 )
 
 type boardArgs struct {
@@ -265,7 +265,7 @@ func countIn(cards []board.Card, only string) int {
 var priorityWords = map[int]string{1: "low", 2: "medium", 3: "high"}
 
 func writeCard(out *strings.Builder, c board.Card, withColumn bool) {
-	fmt.Fprintf(out, "- [%s] %s", c.ID, clipRunes(c.Label, boardSnapshotRunes))
+	fmt.Fprintf(out, "- [%s] %s", c.ID, utf8cut.EllipsizeRunes(c.Label, boardSnapshotRunes))
 	meta := []string{fmt.Sprintf("%.0f%% complete", math.Round(c.Progress*100))}
 	if withColumn {
 		meta = append(meta, "in "+c.ColumnID)
@@ -282,14 +282,6 @@ func writeCard(out *strings.Builder, c board.Card, withColumn bool) {
 	fmt.Fprintf(out, " (%s)", strings.Join(meta, ", "))
 	out.WriteString("\n")
 	if c.Description != "" {
-		fmt.Fprintf(out, "  %s\n", clipRunes(strings.ReplaceAll(c.Description, "\n", " "), boardSnapshotRunes))
+		fmt.Fprintf(out, "  %s\n", utf8cut.EllipsizeRunes(strings.ReplaceAll(c.Description, "\n", " "), boardSnapshotRunes))
 	}
-}
-
-func clipRunes(s string, n int) string {
-	if utf8.RuneCountInString(s) <= n {
-		return s
-	}
-	r := []rune(s)
-	return string(r[:n-1]) + "…"
 }

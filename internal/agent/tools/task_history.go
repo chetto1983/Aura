@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/chetto1983/aura/internal/utf8cut"
 )
 
 // The history page: a few runs by default, never more than the model can read at once, and each
@@ -96,7 +98,7 @@ func renderTaskRuns(id string, runs []TaskRun) string {
 	for _, r := range runs {
 		fmt.Fprintf(&b, "\n- %s %s\n", r.StartedAt.UTC().Format(time.RFC3339), r.Status)
 		if r.Summary != "" {
-			fmt.Fprintf(&b, "  summary: %s\n", clipRunes(r.Summary, historySummaryRune))
+			fmt.Fprintf(&b, "  summary: %s\n", utf8cut.EllipsizeRunes(r.Summary, historySummaryRune))
 		}
 		if r.LastError != "" {
 			fmt.Fprintf(&b, "  error: %s\n", r.LastError)
