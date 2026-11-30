@@ -55,7 +55,7 @@ func (t *PackTool) reviewInstall(ctx context.Context, a packArgs) (CallReview, e
 			return CallReview{}, fmt.Errorf("plugin_pack install %s: %w", review.Ref, err)
 		}
 		requested, _ := packs.ParseRef(a.Ref) // installedFrom parsed it already
-		return CallReview{}, nameTakenError(requested, rec)
+		return CallReview{}, nameTakenError(requested, review.Directory, rec)
 	}
 	digest := approvalDigest("install", review.Ref, review.Commit, review.Digest)
 	question, err := review.Question(digest)
@@ -100,21 +100,26 @@ func pluginCallReview(key, question, digest, ranNote string, executeArgs map[str
 }
 
 // nameTakenError refuses an install whose plugin carries an installed plugin's name, which the
-// backend would refuse after the accept. One ref of the pair naming no path inside the same
-// repository is that repository's one plugin, so it is the installed one and gets the upgrade
-// hint; another path of the same repository, or another repository, is a different plugin.
-func nameTakenError(requested packs.Ref, rec plugins.Record) error {
+// backend would refuse after the accept. Whether it is the installed plugin is read from where
+// the fetch found it (resolved, its directory in the repository), never from how the ref was
+// written. A record installed from a bare owner/repo does not say where its plugin sat, so a
+// named path gets both ways out; a bare request of that repository matched it before the fetch
+// (installedFrom).
+func nameTakenError(requested packs.Ref, resolved string, rec plugins.Record) error {
 	installed, err := packs.ParseRef(rec.Ref)
-	sameRepository := err == nil && strings.EqualFold(installed.Source, requested.Source)
 	switch {
-	case sameRepository && (requested.Directory == "" || installed.Directory == ""):
+	case err != nil || !packs.SameRepository(installed.Source, requested.Source):
+		return fmt.Errorf("plugin_pack install %s: a plugin named %s is already installed from %s, so it was not run. "+
+			"To replace it, remove that one first: plugin_pack action=remove name=%s", requested, rec.Name, rec.Ref, rec.Name)
+	case installed.Directory != "" && installed.Directory == resolved:
 		return notRunError(upgradeHint(rec))
-	case sameRepository:
+	case installed.Directory != "":
 		return fmt.Errorf("plugin_pack install %s: this is another plugin of the same repository as the installed %s, and both are named %s, "+
 			"so it was not run. To replace that one, remove it first: plugin_pack action=remove name=%s", requested, rec.Ref, rec.Name, rec.Name)
 	default:
-		return fmt.Errorf("plugin_pack install %s: a plugin named %s is already installed from %s, so it was not run. "+
-			"To replace it, remove that one first: plugin_pack action=remove name=%s", requested, rec.Name, rec.Ref, rec.Name)
+		return fmt.Errorf("plugin_pack install %s: a plugin named %s is already installed from %s, which names no path in it, so Aura "+
+			"cannot tell whether it is this one; it was not run. If it is, upgrade it: plugin_pack action=upgrade name=%s. "+
+			"If not, remove it first: plugin_pack action=remove name=%s", requested, rec.Name, rec.Ref, rec.Name, rec.Name)
 	}
 }
 

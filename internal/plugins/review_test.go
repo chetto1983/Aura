@@ -210,6 +210,36 @@ func TestReviewNamesThePluginOfAMarketplaceAndAcceptsARootPlugin(t *testing.T) {
 	}
 }
 
+// The review says where in the repository it found the plugin, whether the ref named that path
+// or not: a ref written as bare owner/repo still resolves to one directory, or to the root.
+func TestReviewSaysWhereItFoundThePlugin(t *testing.T) {
+	t.Parallel()
+	one := t.TempDir()
+	writeFile(t, filepath.Join(one, "only", ".claude-plugin", "plugin.json"), `{"name":"only"}`, 0o644)
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, ".claude-plugin", "plugin.json"), `{"name":"solo"}`, 0o644)
+	for dir, tc := range map[string]struct {
+		tree string
+		ref  packs.Ref
+	}{
+		"only": {one, packs.Ref{Source: "o/one"}},
+		"":     {root, packs.Ref{Source: "o/solo"}},
+	} {
+		pk, err := packs.ReadTree(tc.tree, tc.ref)
+		if err != nil {
+			t.Fatalf("ReadTree: %v", err)
+		}
+		r, err := BuildReview(packs.Checkout{Root: tc.tree, Commit: reviewCommit, Packs: pk}, tc.ref, nothingTaken(), nil, 32768)
+		if err != nil || r.Directory != dir || r.Ref != tc.ref.String() {
+			t.Fatalf("%s: review = (%+v, %v), want directory %q under ref %q", tc.ref, r, err, dir, tc.ref)
+		}
+	}
+	c, ref := claudePlugin(t, "p", "", nil)
+	if r := review(t, c, ref, nothingTaken()); r.Directory != "p" {
+		t.Fatalf("a named path reviews as directory %q, want p", r.Directory)
+	}
+}
+
 // The review refuses what Claim would refuse at install, so an approved plugin cannot fail on
 // its own tree.
 func TestReviewRefusesATreeTheStoreWouldRefuse(t *testing.T) {

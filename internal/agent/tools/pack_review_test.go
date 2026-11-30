@@ -263,21 +263,41 @@ func TestPluginReviewRefusesANameAnotherPluginHolds(t *testing.T) {
 }
 
 // When the repository's plugin turns out to hold an installed plugin's name, the review tells
-// the two cases apart: the same plugin named without its path gets the upgrade hint, and another
-// plugin of the same repository is refused as exactly that.
+// the cases apart by where the fetch found the plugin, never by how the ref was written: the
+// installed plugin gets the upgrade hint, another plugin of the same repository is refused as
+// exactly that, and an install recorded without its path says it cannot tell which one it is.
 func TestPluginReviewOfTheSameRepositoryTellsTheTwoCasesApart(t *testing.T) {
 	t.Parallel()
+	const repo = "chetto1983/broker-analysis-mcp"
+	hint := []string{"Plugin broker-analysis is already installed at 0.1.1 (" + pluginCommit + ")", "plugin_pack action=upgrade name=broker-analysis"}
+	another := []string{"another plugin of the same repository", "plugin_pack action=remove name=broker-analysis"}
 	ctx := identityctx.WithIdentityID(ctxWith(t, pluginSession, pluginCallID), pluginAdmin)
-	for ref, want := range map[string][]string{
-		"Chetto1983/broker-analysis-mcp":       {"Plugin broker-analysis is already installed at 0.1.1 (" + pluginCommit + ")", "plugin_pack action=upgrade name=broker-analysis"},
-		"chetto1983/broker-analysis-mcp/other": {"another plugin of the same repository", pluginRef, "plugin_pack action=remove name=broker-analysis"},
+	for _, tc := range []struct {
+		name, installed, ref, resolved string
+		want, not                      []string
+	}{
+		{"the installed plugin, named without its path", pluginRef, "Chetto1983/broker-analysis-mcp", "broker-analysis", hint, another},
+		{"another plugin, named without its path", pluginRef, repo, "elsewhere", another, []string{"action=upgrade"}},
+		{"another plugin, named by its path", pluginRef, repo + "/other", "other", another, []string{"action=upgrade"}},
+		{"recorded without a path, named by another", repo, repo + "/other", "other",
+			[]string{"cannot tell", "action=upgrade name=broker-analysis", "action=remove name=broker-analysis"}, nil},
 	} {
 		b := newFakePluginBackend()
-		b.records["broker-analysis"] = plugins.Record{Name: "broker-analysis", Version: "0.1.1", Ref: pluginRef, Commit: pluginCommit}
-		_, err := pluginTool(b).ReviewCall(ctx, json.RawMessage(`{"action":"install","ref":"`+ref+`"}`))
-		for _, w := range want {
-			if err == nil || !strings.Contains(err.Error(), w) {
-				t.Errorf("%s: err = %v, want it to say %q", ref, err, w)
+		b.review.Directory = tc.resolved
+		b.records["broker-analysis"] = plugins.Record{Name: "broker-analysis", Version: "0.1.1", Ref: tc.installed, Commit: pluginCommit}
+		_, err := pluginTool(b).ReviewCall(ctx, json.RawMessage(`{"action":"install","ref":"`+tc.ref+`"}`))
+		if err == nil {
+			t.Errorf("%s: no refusal", tc.name)
+			continue
+		}
+		for _, w := range tc.want {
+			if !strings.Contains(err.Error(), w) {
+				t.Errorf("%s: err = %v, want it to say %q", tc.name, err, w)
+			}
+		}
+		for _, w := range tc.not {
+			if strings.Contains(err.Error(), w) {
+				t.Errorf("%s: err = %v, must not say %q", tc.name, err, w)
 			}
 		}
 	}

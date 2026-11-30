@@ -67,6 +67,9 @@ type Review struct {
 	SkippedConnectors []packs.Skipped `json:"skipped_connectors"`
 	Notes             []string        `json:"notes"`
 	MCPDisabled       string          `json:"mcp_disabled"`
+	// Directory is where in the repository the checkout found the plugin, "" at its root, also
+	// when Ref names no path. It is not part of the digest or the API: the tree it names is.
+	Directory string `json:"-"`
 }
 
 // Taken answers whether a name is already in use. Skill covers active and archived skills, so
@@ -105,6 +108,7 @@ func BuildReview(c packs.Checkout, ref packs.Ref, taken Taken, blocklist []strin
 		Format:      pack.Format,
 		Notes:       pack.Notes,
 		MCPDisabled: pack.MCPDisabled,
+		Directory:   pack.Directory,
 	}
 	r.Skills, r.SkippedSkills = reviewSkills(root, pack, taken, blocklist, bodyCapBytes)
 	r.Connectors, r.SkippedConnectors = reviewConnectors(pack, ref, taken)
