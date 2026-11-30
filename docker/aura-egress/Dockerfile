@@ -13,7 +13,7 @@
 #
 # Digest-pinned base (D-13), the same pin as docker/aura-sandbox/Dockerfile. Dependabot
 # refreshes it when bookworm-slim moves, before Hub can collect the superseded manifest.
-FROM debian:bookworm-slim@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d96a961d3376b179bc
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
 
 # A cached RUN keeps the packages it installed: on 2026-10-26 aura-egress:edge still had the
 # libssl3 of 2026-10-24, deb12u1, while bookworm had deb12u2 (CVE-2026-84782, issue #189). The

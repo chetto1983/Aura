@@ -23,7 +23,7 @@
 # Landlock (internal/mcp/manager/catalog_craft.go). It is built from its module, which the Go checksum
 # database verifies, and statically: the release binary needs glibc 2.38 and bookworm has 2.36. The
 # fetch is retried for the reason docker/aura/Dockerfile gives at its `go mod download`.
-FROM --platform=$BUILDPLATFORM golang:1.27.4-bookworm@sha256:4fa7c968ba93f1635670522dbb01a2c78150443e1385746924566079f36570ea AS landrun
+FROM --platform=$BUILDPLATFORM golang:1.27.4-bookworm@sha256:ce59b41415e2524ae99926fe1f37ce48ba8c194dcbd2a56a65436cdcefa2bd34 AS landrun
 ARG TARGETARCH
 RUN set -e; \
     for attempt in 1 2 3; do \
@@ -34,7 +34,7 @@ RUN set -e; \
     done; \
     cp "$(go env GOMODCACHE)/github.com/zouuup/landrun@v0.1.17/LICENSE" /out/LICENSE
 
-FROM debian:bookworm-slim@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d96a961d3376b179bc
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
 
 # A cached RUN keeps the packages it installed: on 2026-10-26 aura-sandbox:edge still had the
 # libssl3 of 2026-10-24, deb12u1, while bookworm had deb12u2 (CVE-2026-84782, issue #189). The
