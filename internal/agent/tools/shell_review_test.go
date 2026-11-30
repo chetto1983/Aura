@@ -145,6 +145,21 @@ func TestShellReviewRefusesWhatItCannotShowOrRun(t *testing.T) {
 	}
 }
 
+// A card whose environment names no surface can show is refused for those names, not for a long
+// command or directory it does not have (FW1 surfaces review, m3).
+func TestAnUnshowableEnvironmentIsNamedAsTheReason(t *testing.T) {
+	t.Setenv("AURA_SHELL_DESTRUCTIVE_PATTERNS", rmPattern)
+	env := map[string]string{}
+	for i := range 40 {
+		env[fmt.Sprintf("VARIABLE_WITH_A_LONG_NAME_%02d", i)] = "x"
+	}
+	s := &ShellExec{Router: routerWith(markerBox())}
+	_, err := s.ReviewCall(ctxWith(t, "sess-env", "call-env"), mustJSON(t, map[string]any{"command": "rm -rf build", "env": env}))
+	if err == nil || !strings.Contains(err.Error(), "environment variable names") {
+		t.Fatalf("err = %v, want the refusal to name the environment variable names", err)
+	}
+}
+
 // A run with nobody to park for dispatches straight to Execute, which must also refuse while the
 // pattern list cannot be read: nothing can tell whether the command is destructive.
 func TestExecuteRunsNothingWithAnInvalidPatternList(t *testing.T) {

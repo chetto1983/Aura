@@ -25,7 +25,11 @@ import (
 // tracking: the accept runs only while the shell is still in that directory (D23, N3).
 const trackedCwdBinding = "tracked-cwd:"
 
-var errShellCardInvalid = errors.New("shell_exec: the approval card for this command cannot be shown (the command or its directory is too long)")
+var (
+	errShellCardInvalid = errors.New("shell_exec: the approval card for this command cannot be shown (the command or its directory is too long)")
+	// The names alone are shown, joined, and only the env names can outgrow their line.
+	errShellEnvInvalid = errors.New("shell_exec: the approval card for this command cannot be shown (the environment variable names it sets are too long together: set fewer of them)")
+)
 
 // ShellApprovalDigest normalizes cwd before hashing (AG-018) so cosmetic variants (/tmp vs /tmp/)
 // yield one digest. An empty cwd stays empty (Clean would yield ".").
@@ -117,9 +121,12 @@ func (s *ShellExec) ReviewCall(ctx context.Context, raw json.RawMessage) (CallRe
 		return CallReview{}, nil
 	}
 	card := shellCard(command, cwd)
-	options := addCallOptions(card, args)
 	if !approvaltext.Valid(card) {
 		return CallReview{}, errShellCardInvalid
+	}
+	options := addCallOptions(card, args)
+	if !approvaltext.Valid(card) {
+		return CallReview{}, errShellEnvInvalid
 	}
 	review := CallReview{
 		Needed: true, Presentation: card, RanNote: "in " + cwd, StandingAction: action,

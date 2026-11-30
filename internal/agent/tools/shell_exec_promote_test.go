@@ -74,6 +74,37 @@ func TestShellExecPromotesOnTimeout(t *testing.T) {
 	}
 }
 
+// A promoted command wakes its conversation when it exits, as the promotion notice tells the
+// model it will: its settle fired no completion hook, so the conversation was never told
+// (found by the FW1 surfaces review, probed: no hook for a promoted job, status exited:0).
+func TestAPromotedCommandWakesItsConversationWhenItExits(t *testing.T) {
+	be := &slowBoxBackend{delay: 100 * time.Millisecond}
+	reg := NewBackgroundShells(newStrictBoxRouter(be))
+	got := make(chan BackgroundShellCompletion, 2)
+	reg.SetCompletionHook(func(c BackgroundShellCompletion) { got <- c })
+	tool := &ShellExec{Router: newStrictBoxRouter(be), Background: reg}
+
+	raw, _ := json.Marshal(shellExecArgs{Command: "long-build", TimeoutMs: 20})
+	res, err := tool.Execute(ctxWith(t, "sess-promote-wake", "call-sh"), raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := promotedShellID(t, res.Preview)
+	select {
+	case c := <-got:
+		if c.ShellID != id || c.SessionID != "sess-promote-wake" || c.Status != "exited:0" || c.Unread == nil || !c.Unread() {
+			t.Fatalf("completion = %+v, want the promoted job's exit, unread, routed to its conversation", c)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the promoted command exited and its conversation was never woken")
+	}
+	select {
+	case c := <-got:
+		t.Fatalf("a second completion %+v, want exactly one", c)
+	case <-time.After(50 * time.Millisecond):
+	}
+}
+
 // TestShellExecPromotionIsKillable: promotion must not create a job nobody can stop.
 func TestShellExecPromotionIsKillable(t *testing.T) {
 	be := &slowBoxBackend{delay: 30 * time.Second}

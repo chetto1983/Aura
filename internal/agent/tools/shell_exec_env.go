@@ -88,13 +88,20 @@ func destructiveShellMatch(command string) (bool, error) {
 // operator can replace the set with AURA_SHELL_DESTRUCTIVE_PATTERNS, or disable
 // the gate entirely with an explicit "off" (an empty value keeps the defaults).
 var defaultDestructivePatterns = []*regexp.Regexp{
-	// rm with a short option holding r or f, or --recursive or --force, followed in the same
-	// command by a word that starts, after an optional quote, at /, at ~ or at $HOME. Other
-	// options and targets may sit around both, and whatever follows the start counts, a glob and
-	// a variable included. The words stop at a space or tab, and at ; & | ( ) < > or a newline,
-	// so a path in the next command, a pipe or a redirect is not a target. A target built when
-	// the command runs ($(echo /)), find -delete and xargs rm are out of its reach.
-	regexp.MustCompile(`(?i)\brm([ \t]+[^\s;&|()<>]+)*?[ \t]+(-[a-z]*[rf][a-z]*|--recursive|--force)([ \t]+[^\s;&|()<>]+)*?[ \t]+["']?(/|~|\$\{?HOME\b)`),
+	// rm with a short option holding r or f, or --recursive or --force, and in the same command a
+	// word that starts at /, at ~ or at $HOME, after any quotes, a $ of $'...' or a backslash; the
+	// option may come before or after that word (GNU rm takes both). Other options and targets may
+	// sit around them, and whatever follows the start counts, a glob and a variable included. The
+	// words stop at a space or tab, and at ; & | ( ) < > or a newline, so a path in the next
+	// command, a pipe or a redirect is not a target, and a word starting with # begins a comment.
+	// rm after a dash (docker run --rm) is an option, not the command.
+	//
+	// Out of its reach: a target built when the command runs ($(echo /), cd / && rm -rf *),
+	// find -delete and xargs rm. It also matches text that only mentions such a command inside
+	// quotes (echo "rm -rf /tmp", a commit message), since sh -c "rm -rf /" is the same text,
+	// and the rm subcommand of other tools (git rm -r /x): a card in a chat, a refusal in a task.
+	regexp.MustCompile(`(?i)(^|[^\w-])rm([ \t]+[^\s;&|()<>#][^\s;&|()<>]*)*?[ \t]+(-[a-z]*[rf][a-z]*|--recursive|--force)([ \t]+[^\s;&|()<>#][^\s;&|()<>]*)*?[ \t]+\$?["']*\\?(/|~|\$\{?HOME\b)`),
+	regexp.MustCompile(`(?i)(^|[^\w-])rm([ \t]+[^\s;&|()<>#][^\s;&|()<>]*)*?[ \t]+\$?["']*\\?(/|~|\$\{?HOME\b)[^\s;&|()<>]*([ \t]+[^\s;&|()<>#][^\s;&|()<>]*)*?[ \t]+(-[a-z]*[rf][a-z]*|--recursive|--force)\b`),
 	// mkfs.* — formatting a filesystem onto a device.
 	regexp.MustCompile(`(?i)\bmkfs(\.[a-z0-9]+)?\b`),
 	// dd writing to a raw block device.

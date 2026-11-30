@@ -12,8 +12,10 @@ type StandingApprovals interface {
 	StandingApproval(ctx context.Context, tool, action string) bool
 }
 
-// The subject must fit the 120 runes an approval line shows: command, " in ", directory,
-// " #" and 32 hex digits.
+// The subject is at most 120 runes, under the record's 128: command, " in ", directory, " #" and
+// 32 hex digits. A button shows it as "shell_exec <subject>" through approvalLine, which cuts that
+// line at 120 runes, so the label can lose the end of the digest; the grant keeps the whole
+// subject. Changing these lengths changes every subject, and so every recorded grant.
 const (
 	standingCommandRunes = 54
 	standingDirRunes     = 28

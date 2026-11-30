@@ -62,6 +62,23 @@ func TestDestructiveShellDefaultPatternsCoverConservativeSet(t *testing.T) {
 		"rm -rf ${HOME}/",
 		"rm -rf ~",
 		"rm -rf ~/",
+		// The command in any position a shell runs one (rereview-fw2a m1: narrowing the matcher
+		// must not lose these).
+		`sh -c "rm -rf /"`,
+		"/bin/rm -rf /",
+		`\rm -rf /`,
+		"env X=1 rm -rf /",
+		"ls\nrm -rf /",
+		"(rm -rf /)",
+		// Spellings of / the matcher missed (rereview-fw2a m3), and an option after the target.
+		"rm -rf ''/",
+		`rm -rf ""/`,
+		"rm -rf $'/'",
+		`rm -rf \/`,
+		"rm / -rf",
+		"rm /tmp/x -rf",
+		"rm /workspace/documents --recursive",
+		"rm -v / --force",
 		"mkfs.ext4 /dev/sda1",
 		"dd if=/dev/zero of=/dev/sda",
 		":(){ :|:& };:",
@@ -97,6 +114,15 @@ func TestDestructiveShellDefaultPatternsCoverConservativeSet(t *testing.T) {
 		"rm -rf build\nls /tmp",
 		"rm -rf build~",
 		"rm -v /tmp/one-file.txt",
+		// rm after a dash is an option, and a word starting with # begins a comment
+		// (rereview-fw2a m1).
+		`docker run --rm -v "$PWD":/app img pip install -r /app/requirements.txt`,
+		"podman run --rm -it -v /data:/data img",
+		"rm -rf build # see /docs",
+		"rm build # -rf /",
+		"rm /tmp/one-file.txt -v",
+		"rm -rf build && ls -f /tmp",
+		"rm /tmp/a.txt | grep -r x",
 	}
 	for _, cmd := range benign {
 		ok, err := destructiveShellMatch(cmd)
