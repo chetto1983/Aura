@@ -2,10 +2,8 @@ package conversations
 
 import (
 	"context"
-	"fmt"
 	"strings"
 
-	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/db/sqlc"
 	"github.com/google/uuid"
 )
@@ -28,19 +26,8 @@ type TurnReasoning struct {
 // branch-unfiltered scope LoadDisplayTurns reads — so a snapshot consumer can put each
 // row on the message of the same seq.
 func (s *Store) ListTurnReasoning(ctx context.Context, conversationID string) ([]TurnReasoning, error) {
-	id, err := db.ParseUUID("conversation_id", conversationID)
+	rows, err := listConversationRows(ctx, s, "turn reasoning", conversationID, (*sqlc.Queries).ListAssistantTurnReasoning)
 	if err != nil {
-		return nil, fmt.Errorf("list turn reasoning: %w", err)
-	}
-	var rows []sqlc.ListAssistantTurnReasoningRow
-	if err := s.scoped(ctx, func(q *sqlc.Queries) error {
-		listed, lErr := q.ListAssistantTurnReasoning(ctx, id)
-		if lErr != nil {
-			return fmt.Errorf("list turn reasoning %s: %w", conversationID, lErr)
-		}
-		rows = listed
-		return nil
-	}); err != nil {
 		return nil, err
 	}
 	out := make([]TurnReasoning, 0, len(rows))

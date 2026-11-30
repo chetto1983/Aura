@@ -28,6 +28,8 @@ import { SourcesButton } from './displays/SourcesButton';
 import { isDisplayPayload, type DisplayPayload } from './displays/types';
 import { isMcpViewDescriptor } from './mcpapps/hostProtocol';
 import { hasAnswerText } from './ExternalStoreChat_folds';
+import { messageInterruptedReason } from './interruptedRound';
+import { InterruptedRoundNotice } from './InterruptedRoundNotice';
 import { GenerationToolDisplay } from './generation/GenerationToolDisplay';
 import { generationState } from './generation/generationState';
 import { MarkdownText } from './MarkdownText';
@@ -164,6 +166,8 @@ export function AssistantMessage() {
     s.message.isLast ? turnBrowserSession(s.thread.messages) : null,
   );
   const { identityName } = useCapabilities();
+  const answered = hasAnswerText(message);
+  const interrupted = messageInterruptedReason(message);
   return (
     <MessagePrimitive.Root data-message-role="assistant" className="w-full min-w-0 space-y-2">
       {/* §4 spacing rhythm: machinery parts within one turn stack with 8px. */}
@@ -197,6 +201,8 @@ export function AssistantMessage() {
       ) : null}
       {/* Amendment #188: a turn the loop budget cut says so under its answer. */}
       <BudgetLimitNotice limit={messageBudgetLimit(message)} />
+      {/* Migration 0164: a round that ended with no answer says why, in the reader's language. */}
+      <InterruptedRoundNotice reason={interrupted} />
       <MessagePrimitive.Error>
         {/* CRED-05's refusal lands here rather than as a new component: the slot already
             renders on every errored turn and until now held nothing, so an identity out of
@@ -215,16 +221,19 @@ export function AssistantMessage() {
           Reload forks an assistant-turn branch. Rendered ONLY on messages that
           carry a real answer (non-empty text part): tool-card-only and
           reasoning-only turns show no Copy/Regenerate/TTS (operator directive —
-          the machinery rows are not copyable answers). */}
-      {hasAnswerText(message) ? (
+          the machinery rows are not copyable answers). An interrupted round has no answer
+          to copy or read aloud, but keeps Regenerate: it is the retry its notice asks for. */}
+      {answered || interrupted !== undefined ? (
         <ActionBarPrimitive.Root data-message-actions className={MESSAGE_ACTION_ROW_CLASS}>
-          <ActionBarPrimitive.Copy
-            aria-label={t('chat.action.copy')}
-            data-required-touch-target
-            className={MESSAGE_ACTION_CLASS}
-          >
-            {t('chat.action.copy')}
-          </ActionBarPrimitive.Copy>
+          {answered ? (
+            <ActionBarPrimitive.Copy
+              aria-label={t('chat.action.copy')}
+              data-required-touch-target
+              className={MESSAGE_ACTION_CLASS}
+            >
+              {t('chat.action.copy')}
+            </ActionBarPrimitive.Copy>
+          ) : null}
           {/* A regenerate forks at this turn's seq too, and without one it does nothing (D15). */}
           {backendSeqOf(message) !== undefined ? (
             <ActionBarPrimitive.Reload
@@ -235,7 +244,7 @@ export function AssistantMessage() {
               {t('chat.action.reload')}
             </ActionBarPrimitive.Reload>
           ) : null}
-          <AssistantSpeakerControl />
+          {answered ? <AssistantSpeakerControl /> : null}
           <BranchPicker />
         </ActionBarPrimitive.Root>
       ) : null}

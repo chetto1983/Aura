@@ -13,7 +13,7 @@ INSERT INTO aura.conversation_turns (
     conversation_id, seq, role, content, content_sidecar_path,
     tool_call_id, tool_calls, input_tokens, output_tokens, cached_tokens,
     reasoning, reasoning_duration_ms, context_tokens, parent_seq, branch_id, delivery_key,
-    attachment_ids, held
+    attachment_ids, held, interrupted_reason
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13,
     sqlc.narg(parent_seq)::int,
@@ -28,7 +28,8 @@ INSERT INTO aura.conversation_turns (
              WHERE parent.conversation_id = $1 AND parent.seq = sqlc.narg(parent_seq)::int),
             '00000000-0000-0000-0000-000000000000'::uuid)
     END,
-    sqlc.narg(delivery_key), sqlc.narg(attachment_ids), sqlc.arg(held)::boolean
+    sqlc.narg(delivery_key), sqlc.narg(attachment_ids), sqlc.arg(held)::boolean,
+    sqlc.narg(interrupted_reason)
 )
 ON CONFLICT (conversation_id, delivery_key) WHERE delivery_key IS NOT NULL
 DO NOTHING;
@@ -109,6 +110,17 @@ WHERE conversation_id = $1
   AND held
 ORDER BY seq ASC;
 
+-- name: ListInterruptedTurns :many
+-- Display-only read like ListHeldToolTurns: the assistant turns a round wrote when it ended with
+-- no answer, with the reason code the cockpit translates (migration 0164). The model reads the
+-- English content of the same rows through ListTurnsBySeq, which never selects the code. Sparse:
+-- a thread with no interrupted round costs no row.
+SELECT seq, interrupted_reason::text AS interrupted_reason
+FROM aura.conversation_turns
+WHERE conversation_id = $1
+  AND interrupted_reason IS NOT NULL
+ORDER BY seq ASC;
+
 -- name: ListTurnDump :many
 -- The owner's raw export (prd.md §7): every persisted column of every turn, all branches,
 -- in seq order. Separate from ListTurnsBySeq because that one feeds the llm.Message
@@ -119,7 +131,7 @@ SELECT seq, role, content, content_sidecar_path, tool_call_id, tool_calls,
        delivery_key, input_tokens, output_tokens, cached_tokens, context_tokens, created_at,
        recall_context_key, reasoning_effort, reasoning_effort_requested, reasoning_effort_source,
        reasoning_effort_route_key, reasoning_effort_policy_version, reasoning_effort_origin_ref,
-       held
+       held, interrupted_reason
 FROM aura.conversation_turns
 WHERE conversation_id = $1
 ORDER BY seq ASC;

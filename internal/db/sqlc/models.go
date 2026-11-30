@@ -218,6 +218,8 @@ type AuraConversationTurns struct {
 	ReasoningEffortOriginRef     pgtype.Text `json:"reasoning_effort_origin_ref"`
 	// The tool turn answers a call that was held behind a parked one and never ran (migration 0163).
 	Held bool `json:"held"`
+	// Why the round behind this assistant turn ended with no answer: stopped, timeout, unavailable, permission, invalid or internal. NULL = an ordinary turn, or one that predates migration 0164.
+	InterruptedReason pgtype.Text `json:"interrupted_reason"`
 }
 
 // Multi-thread persisted conversations (Slice 1.8). Aggregates token + USD totals per thread.

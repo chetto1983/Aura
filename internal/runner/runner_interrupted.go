@@ -13,14 +13,15 @@ import (
 	"github.com/chetto1983/aura/internal/redact"
 )
 
-// interruptedRoundFormat is what a person reads where the answer should have been.
+// interruptedRoundFormat is what the model reads where the answer should have been.
 //
 // Bracketed and machine-recognisable, in the shape readToolOutputPointer already uses for
 // text this system generated, rather than prose pretending to be the assistant. It names the
 // reason from a fixed vocabulary (interruptionReason) and never the upstream error text: a
 // conversation turn is exported, shared and shown, and an upstream error string is the wrong
 // thing to put somewhere that durable. The raw error goes to the log, where an operator can
-// read it and a reader of the conversation cannot.
+// read it and a reader of the conversation cannot. The cockpit shows a person the reason code
+// the turn also records, translated, instead of this English text (migration 0164).
 const interruptedRoundFormat = "[run interrupted before it produced an answer: %s; " +
 	"the question above is unanswered — send it again to retry]"
 
@@ -30,22 +31,33 @@ func (r *Runner) BeginShutdown() { r.stopping.Store(true) }
 // ShuttingDown reports whether BeginShutdown ran.
 func (r *Runner) ShuttingDown() bool { return r.stopping.Load() }
 
-// interruptionReason maps the bounded error class to a phrase a person can act on.
-func interruptionReason(cause error) string {
+// interruptionReason maps the bounded error class to the reason code the turn records.
+func interruptionReason(cause error) conversations.InterruptedReason {
 	switch obs.ErrorClass(cause) {
 	case "canceled":
-		return tools.RunStopped
+		return conversations.InterruptedStopped
 	case "timeout":
-		return "the model did not answer in time"
+		return conversations.InterruptedTimeout
 	case "unavailable":
-		return "the model provider was unavailable or overloaded"
+		return conversations.InterruptedUnavailable
 	case "permission":
-		return "the model provider refused the request"
+		return conversations.InterruptedPermission
 	case "invalid":
-		return "the model provider rejected the request"
+		return conversations.InterruptedInvalid
 	default:
-		return "an internal error stopped it"
+		return conversations.InterruptedInternal
 	}
+}
+
+// interruptionPhrases is each reason as the model reads it in the turn's content. The cockpit
+// says the same reason from the code, in the reader's language (migration 0164).
+var interruptionPhrases = map[conversations.InterruptedReason]string{
+	conversations.InterruptedStopped:     tools.RunStopped,
+	conversations.InterruptedTimeout:     "the model did not answer in time",
+	conversations.InterruptedUnavailable: "the model provider was unavailable or overloaded",
+	conversations.InterruptedPermission:  "the model provider refused the request",
+	conversations.InterruptedInvalid:     "the model provider rejected the request",
+	conversations.InterruptedInternal:    "an internal error stopped it",
 }
 
 // recordInterruptedRound writes the turn that a killed round never got to write.
@@ -88,9 +100,11 @@ func (r *Runner) recordInterruptedRound(ctx context.Context, tr *turnTracker, ro
 	}
 	log("runner: round ended with no answer; recording it in the conversation",
 		"conv", redact.Line(tr.convID), "cause", redact.Line(cause.Error()))
+	reason := interruptionReason(cause)
 	return r.Conv.AppendTurn(context.WithoutCancel(ctx), conversations.AppendTurnParams{
 		ConversationID: tr.convID,
 		Role:           llm.RoleAssistant,
-		Content:        fmt.Sprintf(interruptedRoundFormat, interruptionReason(cause)),
+		Content:        fmt.Sprintf(interruptedRoundFormat, interruptionPhrases[reason]),
+		Interrupted:    reason,
 	})
 }

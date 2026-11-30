@@ -283,3 +283,19 @@ func TestWriteDumpTurnMarksAHeldResult(t *testing.T) {
 		t.Fatalf("a result that ran is marked held:\n%s", b.String())
 	}
 }
+
+// An interrupted round's turn carries its reason code on the header line, beside the English
+// content that already says it in words; an ordinary answer carries none.
+func TestWriteDumpTurnNamesTheInterruptedReasonCode(t *testing.T) {
+	var b strings.Builder
+	writeDumpTurn(&b, DumpTurn{Seq: 3, Role: llm.RoleAssistant, Content: "[run interrupted before it produced an answer: the run was stopped; the question above is unanswered — send it again to retry]",
+		BranchID: uuid.Nil.String(), ParentSeq: 2, Interrupted: InterruptedStopped}, map[string]string{})
+	if !strings.Contains(b.String(), " · interrupted: stopped\n") {
+		t.Fatalf("an interrupted turn does not name its code:\n%s", b.String())
+	}
+	b.Reset()
+	writeDumpTurn(&b, DumpTurn{Seq: 3, Role: llm.RoleAssistant, Content: "done", BranchID: uuid.Nil.String(), ParentSeq: 2}, map[string]string{})
+	if strings.Contains(b.String(), "interrupted") {
+		t.Fatalf("an ordinary answer is marked interrupted:\n%s", b.String())
+	}
+}

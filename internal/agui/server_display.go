@@ -48,11 +48,15 @@ type displaySnapshotMessage struct {
 	Refused    bool       `json:"refused,omitempty"`
 	// Held marks the result of a call that never ran: held behind a parked one, or a parked call
 	// that expired, was cancelled or was not run.
-	Held                bool                      `json:"held,omitempty"`
-	WorkerReport        bool                      `json:"workerReport,omitempty"`
-	ToolCalls           []displaySnapshotToolCall `json:"toolCalls,omitempty"`
-	Reasoning           string                    `json:"reasoning,omitempty"`
-	ReasoningDurationMs int64                     `json:"reasoningDurationMs,omitempty"`
+	Held bool `json:"held,omitempty"`
+	// Interrupted is the reason code of an assistant turn written for a round that ended with no
+	// answer (migration 0164). Content still carries the English the model reads, the fallback
+	// for a cockpit that does not know the code.
+	Interrupted         conversations.InterruptedReason `json:"interrupted,omitempty"`
+	WorkerReport        bool                            `json:"workerReport,omitempty"`
+	ToolCalls           []displaySnapshotToolCall       `json:"toolCalls,omitempty"`
+	Reasoning           string                          `json:"reasoning,omitempty"`
+	ReasoningDurationMs int64                           `json:"reasoningDurationMs,omitempty"`
 	// AttachmentIDs are the assets this user turn was sent with (migration 0116). Absent
 	// on every other role, and on user turns that predate the column — which is what
 	// lets the cockpit keep its old positional fold as the fallback for those alone.
@@ -517,6 +521,22 @@ func markHeldToolTurns(snap *displaySnapshotEvent, seqs []int) {
 	for i := range snap.Messages {
 		if m := &snap.Messages[i]; m.seq > 0 && m.Role == types.RoleTool && slices.Contains(seqs, m.seq) {
 			m.Held = true
+		}
+	}
+}
+
+// markInterruptedTurns puts each interrupted round's reason code on its assistant message. A seq
+// the snapshot does not draw as an assistant message is ignored.
+func markInterruptedTurns(snap *displaySnapshotEvent, turns []conversations.InterruptedTurn) {
+	for i := range snap.Messages {
+		m := &snap.Messages[i]
+		if m.seq <= 0 || m.Role != types.RoleAssistant {
+			continue
+		}
+		for _, turn := range turns {
+			if turn.Seq == m.seq {
+				m.Interrupted = turn.Reason
+			}
 		}
 	}
 }

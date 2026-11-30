@@ -44,6 +44,9 @@ type ConversationStore interface {
 	// ListHeldToolTurns is the migration-0163 DISPLAY-ONLY read: the tool turns that answer a
 	// call held behind a parked one, which never ran. Off the history rebuild like the two above.
 	ListHeldToolTurns(ctx context.Context, conversationID string) ([]int, error)
+	// ListInterruptedTurns is the migration-0164 DISPLAY-ONLY read: the assistant turns of rounds
+	// that ended with no answer, with the reason code the cockpit translates.
+	ListInterruptedTurns(ctx context.Context, conversationID string) ([]conversations.InterruptedTurn, error)
 	// LoadDump is the owner's raw export read (prd.md §7): every persisted turn,
 	// reasoning included, never pair-repaired. Only the export handler calls it.
 	LoadDump(ctx context.Context, conversationID string) (conversations.Dump, error)

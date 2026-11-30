@@ -48,6 +48,9 @@ func TestRecordInterruptedRoundWritesTheTurnACancelledRoundNeverWrote(t *testing
 	if len(turns) != 1 || !strings.Contains(turns[0].Content, "interrupted") {
 		t.Fatalf("turn = %#v, want a marker naming the interruption", turns)
 	}
+	if turns[0].Interrupted != conversations.InterruptedStopped {
+		t.Fatalf("Interrupted = %q, want %q: the cockpit reads the code, never the text", turns[0].Interrupted, conversations.InterruptedStopped)
+	}
 	// Written BECAUSE the context died, so inheriting its cancellation would drop the only
 	// record of the failure — the same reason flushPause uses WithoutCancel.
 	if conv.sawCtxErr != nil {
@@ -115,7 +118,9 @@ func TestRecordInterruptedRoundIsInertWithoutATracker(t *testing.T) {
 }
 
 // The operator saw the marker on the VM and could not tell why. The reason comes from a
-// fixed vocabulary keyed on the error class; the upstream text must never reach the turn.
+// fixed vocabulary keyed on the error class; the upstream text must never reach the turn. The
+// English content is what the model reads and stays byte for byte; the code beside it is what
+// the cockpit translates (migration 0164).
 func TestRecordInterruptedRoundNamesTheReasonWithoutTheUpstreamText(t *testing.T) {
 	overloaded := errors.New(`received error while streaming: {"type":"service_unavailable_error",` +
 		`"code":"server_is_overloaded","message":"Our servers are currently overloaded."}`)
@@ -128,15 +133,16 @@ func TestRecordInterruptedRoundNamesTheReasonWithoutTheUpstreamText(t *testing.T
 	for name, test := range map[string]struct {
 		cause  error
 		reason string
+		code   conversations.InterruptedReason
 	}{
-		"overloaded provider": {cause: overloaded, reason: "the model provider was unavailable or overloaded"},
-		"rate limited":        {cause: rateLimited, reason: "the model provider was unavailable or overloaded"},
-		"key refused":         {cause: badKey, reason: "the model provider refused the request"},
-		"canceled":            {cause: context.Canceled, reason: "the run was stopped"},
-		"deadline":            {cause: context.DeadlineExceeded, reason: "the model did not answer in time"},
-		"unclassified":        {cause: errors.New("boom"), reason: "an internal error stopped it"},
-		"refused":             {cause: errors.New("401 unauthorized"), reason: "the model provider refused the request"},
-		"rejected":            {cause: errors.New("invalid request body"), reason: "the model provider rejected the request"},
+		"overloaded provider": {cause: overloaded, reason: "the model provider was unavailable or overloaded", code: conversations.InterruptedUnavailable},
+		"rate limited":        {cause: rateLimited, reason: "the model provider was unavailable or overloaded", code: conversations.InterruptedUnavailable},
+		"key refused":         {cause: badKey, reason: "the model provider refused the request", code: conversations.InterruptedPermission},
+		"canceled":            {cause: context.Canceled, reason: "the run was stopped", code: conversations.InterruptedStopped},
+		"deadline":            {cause: context.DeadlineExceeded, reason: "the model did not answer in time", code: conversations.InterruptedTimeout},
+		"unclassified":        {cause: errors.New("boom"), reason: "an internal error stopped it", code: conversations.InterruptedInternal},
+		"refused":             {cause: errors.New("401 unauthorized"), reason: "the model provider refused the request", code: conversations.InterruptedPermission},
+		"rejected":            {cause: errors.New("invalid request body"), reason: "the model provider rejected the request", code: conversations.InterruptedInvalid},
 	} {
 		t.Run(name, func(t *testing.T) {
 			runner, conv, tracker := interruptedFixture(t)
@@ -148,6 +154,9 @@ func TestRecordInterruptedRoundNamesTheReasonWithoutTheUpstreamText(t *testing.T
 			turns := conv.turns["conv-1"]
 			if len(turns) != 1 || turns[0].Content != want {
 				t.Fatalf("turn = %#v, want %q", turns, want)
+			}
+			if turns[0].Interrupted != test.code {
+				t.Fatalf("Interrupted = %q, want %q", turns[0].Interrupted, test.code)
 			}
 			for _, leaked := range []string{"server_is_overloaded", "Our servers", "service_unavailable_error",
 				"Rate limit reached", "Incorrect API key"} {

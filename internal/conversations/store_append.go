@@ -67,6 +67,10 @@ type AppendTurnParams struct {
 	// Held marks the tool turn of a call that never ran (held behind a parked one, or stopped)
 	// (migration 0163). Nothing else sets it.
 	Held bool
+	// Interrupted is the reason code of the assistant turn a round writes when it ends with no
+	// answer (migration 0164). Content keeps the English sentence the model reads; the cockpit
+	// translates the code. "" is an ordinary turn and leaves the column NULL.
+	Interrupted InterruptedReason
 	// Reasoning is the turn's accumulated chain-of-thought, persisted DISPLAY-ONLY
 	// on the final assistant answer turn (amendment #91 / fix-plan 1.12). "" maps to
 	// SQL NULL (mirrors ToolCallID/optionalText). It is bounded upstream by the
@@ -336,6 +340,7 @@ func (s *Store) appendTurnWrites(p AppendTurnParams) (sqlc.InsertConversationTur
 		DeliveryKey:         db.OptionalText(p.DeliveryKey),
 		AttachmentIds:       attachmentUUIDs(p.AttachmentIDs),
 		Held:                p.Held,
+		InterruptedReason:   db.OptionalText(string(p.Interrupted)),
 	}
 	agg := sqlc.UpdateConversationAggregatesParams{
 		InputTokens:  int64(p.InputTokens),
