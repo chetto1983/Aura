@@ -791,12 +791,15 @@ covers those patterns only. This supersedes the "whole-tree" half of the 2026-11
   modelli senza censura": the operator tried to make Aura leave the box, uncensored models
   included, and it could not. That is the operator's report; this change reproduces no such run.
 - **The invariant.** The removal is safe only while `toHostConfig` keeps `Binds: nil`, and while no
-  model call runs a shell on the host. Read on 2026-11-30 from every non-test `exec.Command` in
-  `internal/` and `cmd/`: `shell_exec` and its background jobs reach only the box router, which has
-  no host arm. The one host process a model call starts is the `npx skills add` interception, a
-  fixed argv on a validated source that returns before the gate, so the `rm` rule never covered it.
-  `aura skills snippet exec`, hooks and stdio MCP servers run on the host from the operator's CLI or
-  config, not from model text.
+  host process takes its command text from a model call. Read on 2026-11-30 from every non-test
+  `exec.Command` in `internal/` and `cmd/` (no `os.StartProcess` or `syscall.Exec` exists):
+  - `shell_exec` and its background jobs reach only the box router, which has no host arm;
+  - the host processes a model call can start run a fixed program on a fixed argv shape, and the
+    model supplies at most a validated value: `npx skills add` on an install source (intercepted
+    before the gate, so the `rm` rule never covered it), `git` on a `plugin_pack` ref, and
+    `pdftotext`/`pdftoppm` on a document file;
+  - a plugin's MCP connectors run in the box; `aura skills snippet exec`, command hooks
+    (`AURA_AGENT_COMMAND_HOOKS`) and other stdio MCP servers come from the operator's CLI or config.
 - **Not proven.** A future host bind mount, a host arm for `shell_exec`, or a model-writable hook
   or MCP command would reopen the risk. An `rm` still destroys what the box's volumes hold,
   the workspace and the package caches included. No live run after the change. The scheduler's
