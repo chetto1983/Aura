@@ -150,7 +150,7 @@ describe('InlineApprovalCard (APRV-02/03 / D-03/D-05/D-06)', () => {
   it('a scheduled approval renders the server verdict and carries it to the gate', async () => {
     // The server is authoritative: a DECLINE on a scheduled gate comes back "rejected", and the
     // verdict must reach the thread gate so it settles WITHOUT re-driving a turn that the
-    // ResumeHook already completed.
+    // resume transaction already completed.
     vi.stubGlobal('fetch', stubResolve(calls, false, 'rejected'));
     const onResolved = vi.fn();
     renderCard({ approval: approval({ token: 't-sched', conversation_id: 'c-1' }), onResolved });

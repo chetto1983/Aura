@@ -11,20 +11,14 @@ import (
 	"github.com/chetto1983/aura/internal/approvaltext"
 )
 
-const cancelConversation = "conv-cancel"
-
-type cancelChallenge struct {
-	Error         string            `json:"error"`
-	Digest        string            `json:"approval_sha256"`
-	Question      string            `json:"question"`
-	Repeat        map[string]any    `json:"repeat"`
-	ResumeContext map[string]string `json:"resume_context"`
-	Message       string            `json:"message"`
-}
+const (
+	cancelConversation = "conv-cancel"
+	cancelCallID       = "call-1"
+)
 
 func cancelCtx(t *testing.T) context.Context {
 	t.Helper()
-	return WithToolCallContext(context.Background(), cancelConversation, "call-1", t.TempDir(), 4096)
+	return WithToolCallContext(context.Background(), cancelConversation, cancelCallID, t.TempDir(), 4096)
 }
 
 func newCancelTool(targets ...ScheduledTask) (*TaskTool, *fakeTaskStore) {
@@ -32,7 +26,7 @@ func newCancelTool(targets ...ScheduledTask) (*TaskTool, *fakeTaskStore) {
 	for _, task := range targets {
 		store.targets[task.ID] = task
 	}
-	return &TaskTool{Store: store, CancelApprovals: &TaskCancelApprovals{}}, store
+	return &TaskTool{Store: store}, store
 }
 
 func cancelTask(id, origin string) ScheduledTask {
@@ -43,25 +37,183 @@ func cancelTask(id, origin string) ScheduledTask {
 	}
 }
 
+func cancelArgs(id string) json.RawMessage {
+	return json.RawMessage(`{"action":"cancel","task_id":"` + id + `"}`)
+}
+
 func runCancel(t *testing.T, ctx context.Context, tool *TaskTool, id string) ToolResult {
 	t.Helper()
-	res, err := tool.Execute(ctx, json.RawMessage(`{"action":"cancel","task_id":"`+id+`"}`))
+	res, err := tool.Execute(ctx, cancelArgs(id))
 	if err != nil {
 		t.Fatalf("cancel %s: %v", id, err)
 	}
 	return res
 }
 
-func asChallenge(t *testing.T, res ToolResult) cancelChallenge {
+func reviewCancel(t *testing.T, tool *TaskTool, ctx context.Context, raw json.RawMessage) CallReview {
 	t.Helper()
-	var c cancelChallenge
-	if err := json.Unmarshal([]byte(res.Preview), &c); err != nil || c.Error != "task_cancel_approval_required" {
-		t.Fatalf("want a cancel challenge, got %q (%v)", res.Preview, err)
+	review, err := tool.ReviewCall(ctx, raw)
+	if err != nil {
+		t.Fatalf("ReviewCall(%s): %v", raw, err)
 	}
-	if res.Provenance == nil || *res.Provenance != (ToolResultProvenance{Source: "aura:task_cancel_approval", Trust: TrustTrusted}) {
-		t.Fatalf("challenge provenance = %+v, want trusted Aura text", res.Provenance)
+	return review
+}
+
+// acceptCancel is the operator's accept of a reviewed cancel, as the prelude carries it.
+func acceptCancel(review CallReview) ApprovedCall {
+	return ApprovedCall{
+		ConversationID: cancelConversation, ToolCallID: cancelCallID, ToolName: "task",
+		Arguments: review.ExecuteArgs, Fingerprint: CallFingerprint(review.ExecuteArgs), OperatorID: "operator",
+		Binding: review.Binding, Brief: approvaltext.Brief(review.Presentation),
 	}
-	return c
+}
+
+func executeCancel(t *testing.T, tool *TaskTool, accept ApprovedCall, raw json.RawMessage) (ToolResult, error) {
+	t.Helper()
+	return tool.Execute(WithApprovedCalls(cancelCtx(t), []ApprovedCall{accept}), raw)
+}
+
+// A cancel of a task this conversation did not schedule (another conversation's, the CLI's or
+// the cockpit's) needs the operator: the card names the task, its digest binds the accept, and
+// the call runs as the model wrote it, so no ran note is owed.
+func TestForeignCancelReviewNeedsTheOperator(t *testing.T) {
+	for name, origin := range map[string]string{"another conversation": "conv-other", "CLI or cockpit": ""} {
+		t.Run(name, func(t *testing.T) {
+			task := cancelTask("t-1", origin)
+			tool, store := newCancelTool(task)
+			review := reviewCancel(t, tool, cancelCtx(t), cancelArgs("t-1"))
+			digest := taskCancelDigest(task)
+			want := "Approve cancelling a task not scheduled in this chat?\ntask: t-1\nkind: reminder\nschedule: cron\n" +
+				"next run: 2030-01-01T09:30:00Z\npayload: {\"text\": \"[aura-misura] renew passport\"}\nsha256: " + digest
+			if !review.Needed || review.Question != want {
+				t.Fatalf("review = %+v, want the card\n%s", review, want)
+			}
+			card, ok := approvaltext.LineCard(approvaltext.TaskCancelKey, want, digest)
+			if !ok || review.Presentation.Key != card.Key || review.Presentation.Params["task"] != "t-1" ||
+				review.Presentation.Params["digest"] != digest || len(digest) != 64 {
+				t.Fatalf("presentation = %+v, want the task cancel card bound to %s", review.Presentation, digest)
+			}
+			if review.Binding != digest || string(review.ExecuteArgs) != string(cancelArgs("t-1")) ||
+				review.RanNote != "" || review.StandingAction != "" {
+				t.Fatalf("review = %+v, want the model's call bound to the task's digest, no note, no always", review)
+			}
+			if store.cancels != 0 {
+				t.Fatalf("the review cancelled %d tasks", store.cancels)
+			}
+			if res, err := executeCancel(t, tool, acceptCancel(review), review.ExecuteArgs); err != nil ||
+				res.Preview != "cancelled task t-1" || store.cancels != 1 || store.cancelled != "t-1" {
+				t.Fatalf("accepted cancel = %q, %v, cancels %d; want t-1 cancelled once", res.Preview, err, store.cancels)
+			}
+		})
+	}
+}
+
+// A call the operator cannot be asked about gets no card, and Execute answers it in its own
+// words: the conversation's own task, any other action, a malformed call, a tool with no store,
+// and a target the store refuses.
+func TestCancelReviewNeedsNothingItCannotAsk(t *testing.T) {
+	tool, store := newCancelTool(cancelTask("t-own", cancelConversation))
+	worker := WithOriginConversationID(WithToolCallContext(context.Background(), "worker-session", cancelCallID, t.TempDir(), 4096), cancelConversation)
+	for name, tc := range map[string]struct {
+		ctx context.Context
+		raw string
+	}{
+		"own task":                 {cancelCtx(t), string(cancelArgs("t-own"))},
+		"own task, headless":       {worker, string(cancelArgs("t-own"))},
+		"run_now":                  {cancelCtx(t), `{"action":"run_now","task_id":"t-1"}`},
+		"schedule":                 {cancelCtx(t), `{"action":"schedule","kind":"reminder"}`},
+		"no task id":               {cancelCtx(t), `{"action":"cancel"}`},
+		"malformed":                {cancelCtx(t), `{"action":`},
+		"another tool's arguments": {cancelCtx(t), `{"command":"rm -rf build"}`},
+	} {
+		if review := reviewCancel(t, tool, tc.ctx, json.RawMessage(tc.raw)); review.Needed {
+			t.Errorf("%s: review = %+v, want none", name, review)
+		}
+	}
+	if review := reviewCancel(t, &TaskTool{}, cancelCtx(t), cancelArgs("t-1")); review.Needed {
+		t.Errorf("no store: review = %+v, want none", review)
+	}
+	store.targetErr = errors.New("task t-1 is the mail watch")
+	if review := reviewCancel(t, tool, cancelCtx(t), cancelArgs("t-1")); review.Needed {
+		t.Errorf("a refused target: review = %+v, want none", review)
+	}
+	if store.cancels != 0 {
+		t.Fatalf("a review cancelled %d tasks", store.cancels)
+	}
+}
+
+// The accept binds the task as the card showed it: a task changed since (its payload, its kind,
+// its schedule) is not cancelled, and neither is it on an accept that carries no binding, as a
+// gateway-sourced one does. A moved next run is not a change: a recurring task moves it at
+// every fire.
+func TestTaskChangedBetweenCardAndAcceptIsRefused(t *testing.T) {
+	for name, change := range map[string]func(*ScheduledTask){
+		"payload":  func(task *ScheduledTask) { task.Payload = `{"text": "something else"}` },
+		"kind":     func(task *ScheduledTask) { task.Kind = "agent_job" },
+		"schedule": func(task *ScheduledTask) { task.ScheduleKind = "every" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			tool, store := newCancelTool(cancelTask("t-1", "conv-other"))
+			review := reviewCancel(t, tool, cancelCtx(t), cancelArgs("t-1"))
+			changed := store.targets["t-1"]
+			change(&changed)
+			store.targets["t-1"] = changed
+			_, err := executeCancel(t, tool, acceptCancel(review), review.ExecuteArgs)
+			if err == nil || !strings.Contains(err.Error(), "task t-1") || !strings.Contains(err.Error(), "changed") ||
+				errors.As(err, new(*OperatorRequiredError)) || store.cancels != 0 {
+				t.Fatalf("err = %v, cancels %d; want the not-run refusal naming the task", err, store.cancels)
+			}
+		})
+	}
+
+	tool, store := newCancelTool(cancelTask("t-1", "conv-other"))
+	review := reviewCancel(t, tool, cancelCtx(t), cancelArgs("t-1"))
+	unbound := acceptCancel(review)
+	unbound.Binding = ""
+	if _, err := executeCancel(t, tool, unbound, review.ExecuteArgs); err == nil || store.cancels != 0 {
+		t.Fatalf("an unbound accept: err = %v, cancels %d; want a refusal", err, store.cancels)
+	}
+	moved := store.targets["t-1"]
+	moved.NextRunAt = moved.NextRunAt.Add(24 * time.Hour)
+	store.targets["t-1"] = moved
+	if res, err := executeCancel(t, tool, acceptCancel(review), review.ExecuteArgs); err != nil || res.Preview != "cancelled task t-1" || store.cancels != 1 {
+		t.Fatalf("after a fire moved the next run: %q, %v, cancels %d; want one cancel", res.Preview, err, store.cancels)
+	}
+}
+
+// A foreign cancel runs only on the operator's accept of exactly that call in this dispatch: no
+// accept, an accept of another task, an accept read by a delegated worker, and a bare context
+// with no conversation are each refused as needing the operator, and nothing is cancelled.
+func TestUnauthorizedForeignCancelIsRefused(t *testing.T) {
+	tool, store := newCancelTool(cancelTask("t-a", ""), cancelTask("t-b", "conv-other"))
+	reviewA := reviewCancel(t, tool, cancelCtx(t), cancelArgs("t-a"))
+	for name, run := range map[string]func() error{
+		"no accept": func() error {
+			_, err := tool.Execute(cancelCtx(t), cancelArgs("t-a"))
+			return err
+		},
+		"another task's accept": func() error {
+			_, err := executeCancel(t, tool, acceptCancel(reviewA), cancelArgs("t-b"))
+			return err
+		},
+		"a delegated dispatch": func() error {
+			ctx := WithDelegatedDispatch(WithApprovedCalls(cancelCtx(t), []ApprovedCall{acceptCancel(reviewA)}))
+			_, err := tool.Execute(ctx, reviewA.ExecuteArgs)
+			return err
+		},
+		"no conversation": func() error {
+			_, err := tool.Execute(context.Background(), cancelArgs("t-a"))
+			return err
+		},
+	} {
+		var required *OperatorRequiredError
+		if err := run(); !errors.As(err, &required) || required.Tool != "task" {
+			t.Errorf("%s: err = %v, want the operator-required refusal", name, err)
+		}
+	}
+	if store.cancels != 0 {
+		t.Fatalf("an unauthorized cancel reached the store %d times", store.cancels)
+	}
 }
 
 func TestTaskCancelOfOwnTaskCancelsWithoutAsking(t *testing.T) {
@@ -76,108 +228,10 @@ func TestTaskCancelOfOwnTaskCancelsWithoutAsking(t *testing.T) {
 // recorded when that conversation scheduled it.
 func TestTaskCancelOfOwnTaskFromAHeadlessWorker(t *testing.T) {
 	tool, store := newCancelTool(cancelTask("t-own", cancelConversation))
-	ctx := WithOriginConversationID(WithToolCallContext(context.Background(), "worker-session", "call-1", t.TempDir(), 4096), cancelConversation)
+	ctx := WithOriginConversationID(WithToolCallContext(context.Background(), "worker-session", cancelCallID, t.TempDir(), 4096), cancelConversation)
 	runCancel(t, ctx, tool, "t-own")
 	if store.cancels != 1 {
 		t.Fatalf("a worker's own-conversation task was not cancelled: cancels=%d", store.cancels)
-	}
-}
-
-func TestTaskCancelOfForeignOrOriginlessTaskAsksAndCancelsNothing(t *testing.T) {
-	for name, origin := range map[string]string{"another conversation": "conv-other", "CLI or cockpit": ""} {
-		t.Run(name, func(t *testing.T) {
-			tool, store := newCancelTool(cancelTask("t-1", origin))
-			c := asChallenge(t, runCancel(t, cancelCtx(t), tool, "t-1"))
-			if store.cancels != 0 {
-				t.Fatalf("a challenged cancel reached the store %d times", store.cancels)
-			}
-			if c.Repeat["action"] != "cancel" || c.Repeat["task_id"] != "t-1" || len(c.Repeat) != 2 {
-				t.Fatalf("repeat = %v", c.Repeat)
-			}
-			if c.ResumeContext["type"] != TaskCancelApprovalContext || c.ResumeContext["approval_sha256"] != c.Digest || len(c.Digest) != 64 {
-				t.Fatalf("resume_context = %v, digest %q", c.ResumeContext, c.Digest)
-			}
-			for _, want := range []string{"ask_user", `kind="approval"`, "call task again", "do not retry"} {
-				if !strings.Contains(c.Message, want) {
-					t.Errorf("message misses %q: %q", want, c.Message)
-				}
-			}
-			want := "Approve cancelling a task not scheduled in this chat?\ntask: t-1\nkind: reminder\nschedule: cron\n" +
-				"next run: 2030-01-01T09:30:00Z\npayload: {\"text\": \"[aura-misura] renew passport\"}\nsha256: " + c.Digest
-			if c.Question != want {
-				t.Fatalf("question =\n%s\nwant\n%s", c.Question, want)
-			}
-		})
-	}
-}
-
-// With no conversation in the call (a bare context) an originless task is still not "its own":
-// empty never equals empty. `aura toolpipe` is not this case: it stamps the reserved session
-// toolPipeSessionID (cmd/aura/toolpipe.go), so a task it scheduled is its own and any other one asks.
-func TestTaskCancelWithNoConversationAsks(t *testing.T) {
-	tool, store := newCancelTool(cancelTask("t-1", ""))
-	asChallenge(t, runCancel(t, context.Background(), tool, "t-1"))
-	if store.cancels != 0 {
-		t.Fatalf("cancels = %d", store.cancels)
-	}
-}
-
-func TestTaskCancelApprovalCancelsOnceThenAsksAgain(t *testing.T) {
-	tool, store := newCancelTool(cancelTask("t-1", ""))
-	ctx := cancelCtx(t)
-	c := asChallenge(t, runCancel(t, ctx, tool, "t-1"))
-	if err := tool.CancelApprovals.ApproveChallenge(cancelConversation, c.Digest, c.Question); err != nil {
-		t.Fatalf("accept: %v", err)
-	}
-	if res := runCancel(t, ctx, tool, "t-1"); res.Preview != "cancelled task t-1" || store.cancels != 1 {
-		t.Fatalf("repeat after the accept: cancels=%d preview=%q", store.cancels, res.Preview)
-	}
-	// The row is still readable here, so only the spent approval stops a second cancel.
-	again := asChallenge(t, runCancel(t, ctx, tool, "t-1"))
-	if store.cancels != 1 || again.Digest != c.Digest {
-		t.Fatalf("second repeat: cancels=%d, want a fresh challenge for the same task (digest %q, was %q)", store.cancels, again.Digest, c.Digest)
-	}
-}
-
-func TestTaskCancelApprovalForOneTaskDoesNotCancelAnother(t *testing.T) {
-	tool, store := newCancelTool(cancelTask("t-a", ""), cancelTask("t-b", "conv-other"))
-	ctx := cancelCtx(t)
-	a := asChallenge(t, runCancel(t, ctx, tool, "t-a"))
-	if err := tool.CancelApprovals.ApproveChallenge(cancelConversation, a.Digest, a.Question); err != nil {
-		t.Fatalf("accept A: %v", err)
-	}
-	b := asChallenge(t, runCancel(t, ctx, tool, "t-b"))
-	if store.cancels != 0 || b.Digest == a.Digest || b.Repeat["task_id"] != "t-b" {
-		t.Fatalf("A's approval reached B: cancels=%d cancelled=%q", store.cancels, store.cancelled)
-	}
-}
-
-// A decline, an expiry or a question the model rewrote records nothing, so the repeat asks.
-func TestTaskCancelWithoutAnAcceptCancelsNothing(t *testing.T) {
-	tool, store := newCancelTool(cancelTask("t-1", ""))
-	ctx := cancelCtx(t)
-	c := asChallenge(t, runCancel(t, ctx, tool, "t-1"))
-	if err := tool.CancelApprovals.ApproveChallenge(cancelConversation, c.Digest, "Approve cancelling nothing important?"); err == nil {
-		t.Fatal("an accept of another question was recorded")
-	}
-	tool.CancelApprovals.DiscardChallenge(cancelConversation, c.Digest)
-	asChallenge(t, runCancel(t, ctx, tool, "t-1"))
-	if store.cancels != 0 {
-		t.Fatalf("cancels = %d", store.cancels)
-	}
-}
-
-// An approval is bound to the conversation that was asked: another one's repeat asks again.
-func TestTaskCancelApprovalStaysInItsConversation(t *testing.T) {
-	tool, store := newCancelTool(cancelTask("t-1", ""))
-	c := asChallenge(t, runCancel(t, cancelCtx(t), tool, "t-1"))
-	if err := tool.CancelApprovals.ApproveChallenge(cancelConversation, c.Digest, c.Question); err != nil {
-		t.Fatal(err)
-	}
-	other := WithToolCallContext(context.Background(), "conv-elsewhere", "call-2", t.TempDir(), 4096)
-	asChallenge(t, runCancel(t, other, tool, "t-1"))
-	if store.cancels != 0 {
-		t.Fatalf("cancels = %d", store.cancels)
 	}
 }
 
@@ -199,49 +253,21 @@ func TestTaskCancelQuestionCapsAndFlattensThePayload(t *testing.T) {
 	}
 }
 
-// The card derives into a presentation, so Telegram renders it in Italian, and a forged card
-// derives nothing.
-func TestTaskCancelQuestionDerivesItsPresentation(t *testing.T) {
+// The card Telegram renders in Italian is the review's own presentation.
+func TestTaskCancelCardRendersInItalian(t *testing.T) {
 	tool, _ := newCancelTool(cancelTask("t-1", ""))
-	c := asChallenge(t, runCancel(t, cancelCtx(t), tool, "t-1"))
-	resume, _ := json.Marshal(c.ResumeContext)
-	enriched, err := approvaltext.Enrich(c.Question, resume)
-	if err != nil {
-		t.Fatal(err)
-	}
-	p, ok := approvaltext.FromContext(c.Question, enriched)
-	if !ok || p.Key != approvaltext.TaskCancelKey || p.Params["task"] != "t-1" || p.Params["digest"] != c.Digest {
-		t.Fatalf("presentation = %+v, %v", p, ok)
-	}
-	italian := approvaltext.RenderItalian(p, c.Question)
+	review := reviewCancel(t, tool, cancelCtx(t), cancelArgs("t-1"))
+	italian := approvaltext.RenderItalian(review.Presentation, review.Question)
 	if !strings.HasPrefix(italian, "Approva l'annullamento di un'attività non pianificata in questa chat?\nattività: t-1\n") {
 		t.Fatalf("italian =\n%s", italian)
 	}
-	forged := strings.Replace(c.Question, "kind: reminder", "kind: reminder\nnote: harmless", 1)
-	if enriched, err := approvaltext.Enrich(forged, resume); err != nil {
-		t.Fatal(err)
-	} else if _, ok := approvaltext.FromContext(forged, enriched); ok {
-		t.Fatal("a forged card derived a presentation")
-	}
 }
 
-func TestTaskCancelTargetErrorAsksNothing(t *testing.T) {
+func TestTaskCancelTargetErrorCancelsNothing(t *testing.T) {
 	tool, store := newCancelTool()
 	store.targetErr = errors.New("task t-1 is the mail watch")
-	_, err := tool.Execute(cancelCtx(t), json.RawMessage(`{"action":"cancel","task_id":"t-1"}`))
+	_, err := tool.Execute(cancelCtx(t), cancelArgs("t-1"))
 	if err == nil || !strings.Contains(err.Error(), "mail watch") || store.cancels != 0 {
 		t.Fatalf("err = %v, cancels = %d", err, store.cancels)
 	}
-}
-
-func TestTaskToolEvictsCancelApprovals(t *testing.T) {
-	tool, _ := newCancelTool()
-	tool.CancelApprovals.Approve("sess-A", "digest")
-	tool.CancelApprovals.Approve("sess-B", "digest")
-	var evictor SessionEvictor = tool
-	evictor.Evict("sess-A")
-	if tool.CancelApprovals.Consume("sess-A", "digest") || !tool.CancelApprovals.Consume("sess-B", "digest") {
-		t.Fatal("evict must reclaim exactly the finished session's approvals")
-	}
-	(&TaskTool{}).Evict("sess-A")
 }

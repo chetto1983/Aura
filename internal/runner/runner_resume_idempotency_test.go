@@ -48,19 +48,24 @@ func TestSubmitAnswerPreservesOriginalOperationThroughAtomicResume(t *testing.T)
 		t.Fatal(err)
 	}
 
-	var hookOperation idempotency.Operation
-	r.resumeHook = func(ctx context.Context, _ askuser.Pending, _ ResponseInput) error {
-		var ok bool
-		hookOperation, ok = idempotency.OperationFromContext(ctx)
-		if !ok {
-			t.Fatal("resume hook context lacks the original operation")
-		}
-		return nil
-	}
+	committer := &operationRecorder{ResumeCommitter: r.resumeCommitter}
+	r.resumeCommitter = committer
 	if _, err := r.SubmitAnswer(ctx, token, ResponseInput{Action: askuser.ActionAccept, Content: "yes"}); err != nil {
 		t.Fatalf("SubmitAnswer: %v", err)
 	}
-	if hookOperation != op {
-		t.Fatalf("resume operation = %+v, want %+v", hookOperation, op)
+	if !committer.seen || committer.operation != op {
+		t.Fatalf("resume operation = %+v (seen %v), want %+v", committer.operation, committer.seen, op)
 	}
+}
+
+// operationRecorder records the operation the resume transaction commits under.
+type operationRecorder struct {
+	ResumeCommitter
+	operation idempotency.Operation
+	seen      bool
+}
+
+func (o *operationRecorder) CommitResume(ctx context.Context, claim ResumeClaim) error {
+	o.operation, o.seen = idempotency.OperationFromContext(ctx)
+	return o.ResumeCommitter.CommitResume(ctx, claim)
 }

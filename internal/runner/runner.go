@@ -45,7 +45,7 @@ func threadLockHeld(ctx context.Context) bool {
 	return held
 }
 
-// Deps, ResumeHook, and New() live in runner_deps.go (52-05 refactor-on-touch
+// Deps and New() live in runner_deps.go (52-05 refactor-on-touch
 // split, 600-LOC ceiling).
 
 // Runner is the orchestration layer (D-A1-01): it drives the agent turn-by-turn,
@@ -108,7 +108,6 @@ type Runner struct {
 	titleFlights   sync.Map
 	teacherTimeout time.Duration
 	stopTimeout    time.Duration
-	resumeHook     ResumeHook
 
 	hookManager *agent.HookManager // optional per-turn LlmAgent hooks
 	// verificationStore is the process-wide evidence ledger (pool-owning); nil disables

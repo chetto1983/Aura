@@ -9,13 +9,12 @@ import (
 	"github.com/chetto1983/aura/internal/agent"
 	"github.com/chetto1983/aura/internal/agent/prompt"
 	"github.com/chetto1983/aura/internal/agent/tools"
-	"github.com/chetto1983/aura/internal/askuser"
 	"github.com/chetto1983/aura/internal/gateway"
 	"github.com/chetto1983/aura/internal/llm"
 	"github.com/chetto1983/aura/internal/messagedrafts"
 )
 
-// runner_deps.go carries the Runner's constructor surface — Deps, ResumeHook, and
+// runner_deps.go carries the Runner's constructor surface — Deps and
 // New() — split out of runner.go on the 52-05 refactor-on-touch touch (600-LOC
 // ceiling: runner.go was at 596/600 before this plan even added its own line,
 // per 52-04-SUMMARY.md's own headroom note). Nothing here changes behavior; it is
@@ -144,7 +143,6 @@ type Deps struct {
 	// always-on skills beside the deployment's. A context with no identity renders the
 	// deployment's alone, which is the pre-#214 block byte for byte.
 	AlwaysBlock func(context.Context) string
-	ResumeHook  ResumeHook
 	// Embedder wires the local embedding-based reasoning-tier classifier into
 	// each per-turn agent. nil => an adaptive turn is decided static low, and a dispatched
 	// one is labelled by the background teacher. The composition root passes
@@ -196,10 +194,6 @@ type Deps struct {
 	// what the completion wakes. nil keeps every call in its turn.
 	BackgroundCalls *tools.BackgroundCalls
 }
-
-// ResumeHook is called after a paused ask_user response is persisted and before
-// the runner resumes the pending turn.
-type ResumeHook func(ctx context.Context, pending askuser.Pending, resp ResponseInput) error
 
 // New builds a Runner over the supplied dependencies, applying the timeout
 // defaults when a caller leaves them zero.
@@ -278,7 +272,6 @@ func New(d Deps) *Runner {
 		titleTimeout:              titleTimeout,
 		teacherTimeout:            teacherTimeout,
 		stopTimeout:               stopTimeout,
-		resumeHook:                d.ResumeHook,
 		hookManager:               d.HookManager,
 		verificationStore:         d.VerificationStore,
 		verificationDetector:      d.VerificationDetector,

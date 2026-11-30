@@ -345,8 +345,9 @@ func TestHITLCallbackResumesWhenRemainingZero(t *testing.T) {
 
 // TestHITLCallbackScheduledApprovalRendersOutcomeWithoutResume is the Phase A behavioral pin:
 // a scheduled_task_approval resolves to a deterministic Approved/Rejected verdict, and the
-// channel must NOT drive a continuation turn for it — the ResumeHook activating the task IS the
-// whole intent, and resuming is what made the agent re-schedule in a loop (fix-plan 1.7 defect A).
+// channel must NOT drive a continuation turn for it — the resume transaction activating the task
+// IS the whole intent, and resuming is what made the agent re-schedule in a loop (fix-plan 1.7
+// defect A).
 func TestHITLCallbackScheduledApprovalRendersOutcomeWithoutResume(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

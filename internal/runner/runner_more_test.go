@@ -2,7 +2,6 @@ package runner
 
 import (
 	"context"
-	"encoding/json"
 	"strings"
 	"testing"
 
@@ -111,61 +110,6 @@ func TestSubmitAnswer_Decline(t *testing.T) {
 	}
 	if !sawDeclined {
 		t.Fatal("expected a 'user declined' RoleTool turn")
-	}
-}
-
-func TestSubmitAnswer_RunsResumeHookForContext(t *testing.T) {
-	r, _, pause := newTestRunner(t, agenttest.NewFakeClient())
-	convID := newConvID(t)
-	ctx := context.Background()
-	mustCreate(t, r, convID)
-
-	token := "pause-token"
-	resumeContext, err := ResumeContextWithDecisionPolicy(
-		json.RawMessage(`{"type":"skill_approval","skill_name":"calc"}`),
-		allResumeDecisions(),
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := pause.Insert(ctx, askuser.InsertParams{
-		Token:          token,
-		ConversationID: convID,
-		Kind:           "approval",
-		Question:       "approve skill?",
-		ToolCallID:     "tc1",
-		ResumeContext:  resumeContext,
-	}); err != nil {
-		t.Fatalf("seed pending: %v", err)
-	}
-
-	called := false
-	r.resumeHook = func(_ context.Context, p askuser.Pending, resp ResponseInput) error {
-		called = true
-		if p.Token != token || p.ConversationID != convID || string(p.ResumeContext) != string(resumeContext) {
-			t.Fatalf("hook pending = %+v, want token/context %s/%s", p, token, resumeContext)
-		}
-		if resp.Action != askuser.ActionAccept || resp.Content != "yes" {
-			t.Fatalf("hook response = %+v, want accept/yes", resp)
-		}
-		pause.mu.Lock()
-		_, resumed := pause.answers[token]
-		pause.mu.Unlock()
-		if !resumed {
-			t.Fatal("resume hook must run after the paused row is marked resumed")
-		}
-		return nil
-	}
-
-	directive, err := r.SubmitAnswer(ctx, token, ResponseInput{Action: askuser.ActionAccept, Content: "yes"})
-	if err != nil {
-		t.Fatalf("SubmitAnswer: %v", err)
-	}
-	if directive.Remaining != 0 {
-		t.Fatalf("remaining = %d, want 0", directive.Remaining)
-	}
-	if !called {
-		t.Fatal("resume hook was not called")
 	}
 }
 

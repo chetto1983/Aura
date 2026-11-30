@@ -41,6 +41,16 @@ func TestRetiredPluginChallengeResolvesExpired(t *testing.T) {
 		"yes")
 }
 
+// D15, Task 14: the task cancel's relayed challenge goes with the last approval store, so an old
+// task_cancel_approval pause resolves expired and the task stays scheduled.
+func TestRetiredCancelChallengeResolvesExpired(t *testing.T) {
+	assertRetiredChallengeResolvesExpired(t,
+		json.RawMessage(`{"type":"task_cancel_approval","approval_sha256":"f6"}`),
+		"Approve cancelling a task not scheduled in this chat?\ntask: t-1\nkind: reminder\nschedule: at\n"+
+			"next run: none\npayload: {\"text\": \"call Monica\"}\nsha256: f6",
+		"yes")
+}
+
 func assertRetiredChallengeResolvesExpired(t *testing.T, legacy json.RawMessage, question, acceptContent string) {
 	t.Helper()
 	ctx := context.Background()

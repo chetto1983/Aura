@@ -6,42 +6,52 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/chetto1983/aura/internal/approvaltext"
 )
 
 // A cancel stops a task for good, and the gateway lets it through at Normal tier. So the
 // model cancels at once only a task its own conversation scheduled; any other one — from
-// another conversation, the CLI or the cockpit — waits for the operator's approval
-// (docs/superpowers/specs/2026-11-26-task-cancel-foreign-approval-design.md). The challenge
-// copies plugin_pack's: a one-shot approval bound to the task, consumed by the repeat.
-
-// TaskCancelApprovals is the task cancel approvals' own store, apart from the shell's and
-// the plugins', so neither of their resume hooks can approve a cancel. A challenge carries no
-// data: the repeat recomputes its digest from the task it reads.
-type TaskCancelApprovals = ApprovalStore[struct{}]
-
-// TaskCancelApprovalContext is the resume_context type of a task cancel approval.
-const TaskCancelApprovalContext = "task_cancel_approval"
-
-var taskCancelApprovalPrompt = approvalPrompt{tool: "task", name: "task_cancel_approval", contextType: TaskCancelApprovalContext}
+// another conversation, the CLI or the cockpit — is parked behind the operator's card and runs
+// only on their accept of that task as the card showed it
+// (docs/superpowers/specs/2026-11-26-task-cancel-foreign-approval-design.md).
 
 const taskCancelPayloadRunes = 160
 
+// ReviewCall parks a cancel of a task this conversation did not schedule, read from the call's
+// own context (AM-4). The accept runs the model's call as written, bound to the task's digest:
+// Execute refuses it once the task has changed. Every other call needs no card, and Execute
+// answers it in its own words: another action, a malformed call, the conversation's own task, a
+// target the store refuses.
+func (t *TaskTool) ReviewCall(ctx context.Context, raw json.RawMessage) (CallReview, error) {
+	var a taskArgs
+	if t.Store == nil || json.Unmarshal(raw, &a) != nil || a.Action != "cancel" {
+		return CallReview{}, nil
+	}
+	task, own, err := t.cancelTarget(ctx, raw)
+	if err != nil || own {
+		return CallReview{}, nil
+	}
+	digest := taskCancelDigest(task)
+	question := taskCancelQuestion(task, digest)
+	card, ok := approvaltext.LineCard(approvaltext.TaskCancelKey, question, digest)
+	if !ok {
+		return CallReview{}, fmt.Errorf("task cancel: the approval card for task %s cannot be shown, so it was not run", task.ID)
+	}
+	return CallReview{
+		Needed: true, Question: question, Presentation: card,
+		ExecuteArgs: append(json.RawMessage(nil), raw...), Binding: digest,
+	}, nil
+}
+
 func (t *TaskTool) actionCancel(ctx context.Context, raw json.RawMessage) (ToolResult, error) {
-	id, err := requireTaskID(ctx, raw, "cancel")
+	task, own, err := t.cancelTarget(ctx, raw)
 	if err != nil {
 		return ToolResult{}, err
 	}
-	task, err := t.Store.CancelTarget(ctx, id)
-	if err != nil {
-		return ToolResult{}, fmt.Errorf("task cancel: %w", err)
-	}
-	if task.OriginConversationID == "" || task.OriginConversationID != callerConversationID(ctx) {
-		session := SessionIDFromContext(ctx)
-		digest := taskCancelDigest(task)
-		if !t.CancelApprovals.Consume(session, digest) {
-			challenge := t.CancelApprovals.CreateChallenge(session, digest, taskCancelQuestion(task, digest), struct{}{})
-			return taskCancelApprovalPrompt.required(challenge.Digest, challenge.Question,
-				map[string]any{"action": "cancel", "task_id": task.ID}), nil
+	if !own {
+		if err := requireCancelAccept(ctx, raw, task); err != nil {
+			return ToolResult{}, err
 		}
 	}
 	if err := t.Store.CancelScheduledTask(ctx, task.ID); err != nil {
@@ -51,6 +61,35 @@ func (t *TaskTool) actionCancel(ctx context.Context, raw json.RawMessage) (ToolR
 	return ToolResult{Preview: s, Bytes: len(s)}, nil
 }
 
+// cancelTarget reads the task a cancel would stop, as both the review and Execute see it, and
+// whether the calling conversation scheduled it. An originless task is never its own: empty
+// never equals empty.
+func (t *TaskTool) cancelTarget(ctx context.Context, raw json.RawMessage) (ScheduledTask, bool, error) {
+	id, err := requireTaskID(ctx, raw, "cancel")
+	if err != nil {
+		return ScheduledTask{}, false, err
+	}
+	task, err := t.Store.CancelTarget(ctx, id)
+	if err != nil {
+		return ScheduledTask{}, false, fmt.Errorf("task cancel: %w", err)
+	}
+	return task, task.OriginConversationID != "" && task.OriginConversationID == callerConversationID(ctx), nil
+}
+
+// requireCancelAccept lets a foreign cancel run only on the operator's accept of exactly this
+// call, and only while the task is the one its card showed. An accept with no binding (one the
+// gateway sourced) binds nothing, so it cancels nothing either.
+func requireCancelAccept(ctx context.Context, raw json.RawMessage, task ScheduledTask) error {
+	if err := RequireApproval(ctx, "task", raw, "cancel "+task.ID); err != nil {
+		return err
+	}
+	if call, _ := ApprovedCallFor(ctx); call.Binding != taskCancelDigest(task) {
+		return notRunError(fmt.Sprintf("The cancel of task %s was approved, but the task changed since the operator saw it: "+
+			"it was not run. Call it again if it is still needed.", task.ID))
+	}
+	return nil
+}
+
 // taskCancelDigest binds the approval to the task and what it does. The next fire is left out:
 // a recurring task moves it at every run, and an approval must survive the operator's pause.
 func taskCancelDigest(task ScheduledTask) string {
@@ -58,9 +97,7 @@ func taskCancelDigest(task ScheduledTask) string {
 }
 
 // taskCancelQuestion is the approval card, one value per line. The payload is the only text
-// someone else wrote: flatText keeps it on one line, so it cannot forge a line of the card. It is
-// not Go-quoted: the model copies the card verbatim into ask_user, and escaped JSON is where a
-// copy goes wrong.
+// someone else wrote: flatText keeps it on one line, so it cannot forge a line of the card.
 func taskCancelQuestion(task ScheduledTask, digest string) string {
 	next := "none"
 	if !task.NextRunAt.IsZero() {
@@ -84,9 +121,4 @@ func callerConversationID(ctx context.Context) string {
 		return id
 	}
 	return SessionIDFromContext(ctx)
-}
-
-// Evict reclaims a finished conversation's cancel approvals (SessionEvictor, R-41).
-func (t *TaskTool) Evict(sessionID string) {
-	t.CancelApprovals.Evict(sessionID)
 }

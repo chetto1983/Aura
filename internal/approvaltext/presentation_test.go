@@ -77,9 +77,9 @@ func TestEnrichFallsBackWhenBoundExceeded(t *testing.T) {
 	}
 }
 
-// The relayed challenges are retired (D15): a gateway_approval, shell_exec_approval or
-// plugin_pack_approval context left from an earlier version derives no card, and renders its canonical question. Whatever the
-// context carries never reaches a surface.
+// The relayed challenges are retired (D15): a gateway_approval, shell_exec_approval,
+// plugin_pack_approval or task_cancel_approval context left from an earlier version derives no
+// card, and renders its canonical question. Whatever the context carries never reaches a surface.
 func TestRetiredContextsDeriveNoCard(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct{ question, context string }{
@@ -90,6 +90,9 @@ func TestRetiredContextsDeriveNoCard(t *testing.T) {
 		"plugin": {"Approve plugin removal?\nplugin: \"acme-tools\" \"1.0.0\"\nsource: acme/plugins/acme-tools@0123456789abcdef0123456789abcdef01234567\n" +
 			"skills (0): none\nconnectors (0): none\nplugin data: kept\nsha256: deadbeef",
 			`{"type":"plugin_pack_approval","approval_sha256":"deadbeef"}`},
+		"task cancel": {"Approve cancelling a task not scheduled in this chat?\ntask: t-1\nkind: reminder\nschedule: at\n" +
+			"next run: none\npayload: {\"text\": \"call Monica\"}\nsha256: deadbeef",
+			`{"type":"task_cancel_approval","approval_sha256":"deadbeef"}`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			raw, err := Enrich(tc.question, json.RawMessage(tc.context))

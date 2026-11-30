@@ -204,8 +204,8 @@ func (h *hitl) handleCallbackResult(
 	}
 	// A continuation turn is driven ONLY for OutcomeContinue. Terminated (cancel — the Runner
 	// already injected the terminating answers), Pending (more FIFO pauses first), Approved and
-	// Rejected (the scheduled-task ResumeHook already activated/cancelled the task; there is no
-	// live turn to continue) are rendered by the caller instead.
+	// Rejected (the resume transaction already activated or cancelled the scheduled task; there
+	// is no live turn to continue) are rendered by the caller instead.
 	if directive.Outcome != runner.OutcomeContinue || h.resume == nil {
 		return out
 	}

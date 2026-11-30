@@ -31,7 +31,7 @@ const approvalPauseKind = "approval"
 // HITL prompt on the origin channel (Telegram Sì/No, WebUI in-thread) regardless of the model.
 //
 // Kind is always "approval". resumeContext is the caller's machine-readable payload the
-// ResumeHook decodes (e.g. {"type":"scheduled_task_approval","task_id":<id>}). Returns the
+// resume decodes (e.g. {"type":"scheduled_task_approval","task_id":<id>}). Returns the
 // pause token the caller pushes to the channel and the operator resolves. allowedDecisions
 // is mandatory server-authored policy; an empty set deliberately permits no decision.
 //

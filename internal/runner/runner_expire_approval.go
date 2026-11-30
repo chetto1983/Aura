@@ -21,10 +21,10 @@ type acceptedApprovalReader interface {
 
 // ExpireApprovalPause closes the pending approval of a task that will not run (its time passed
 // unapproved, or it was cancelled) with an answer the model reads, in the conversation the task
-// was scheduled from. A message review also has its draft expired. The resume hook never runs:
+// was scheduled from. A message review also has its draft expired. No scheduled-task decision runs:
 // the task is being cancelled, not approved.
 //
-// An approval the operator already accepted is left to the hook (PauseAnswered), and one resolved
+// An approval the operator already accepted is left to that decision (PauseAnswered), and one resolved
 // while the thread lock was awaited commits nothing (decision 36 of
 // docs/superpowers/plans/2026-11-05-scheduled-delivery-defaults-and-messages.md).
 func (r *Runner) ExpireApprovalPause(ctx context.Context, conversationID, taskID, answer string) (cron.PauseClosed, error) {

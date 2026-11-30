@@ -11,7 +11,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -19,8 +18,6 @@ import (
 	"time"
 
 	"github.com/chetto1983/aura/internal/agent/tools"
-	"github.com/chetto1983/aura/internal/approvaltext"
-	"github.com/chetto1983/aura/internal/askuser"
 	"github.com/chetto1983/aura/internal/board"
 	"github.com/chetto1983/aura/internal/channels/telegram"
 	"github.com/chetto1983/aura/internal/config"
@@ -29,7 +26,6 @@ import (
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/messagedrafts"
 	"github.com/chetto1983/aura/internal/onboarding"
-	"github.com/chetto1983/aura/internal/runner"
 	"github.com/chetto1983/aura/internal/skilladapters"
 	"github.com/chetto1983/aura/internal/skills"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -41,7 +37,7 @@ import (
 // manifest path lists the tool's Spec without a half-wired store that would panic on a
 // nil-pointer method call.
 func newTaskTool(ts *cronTaskStore, notifier cron.Notifier, deploymentZone string, reg *tools.Registry, senders messagedrafts.SenderDirectory) *tools.TaskTool {
-	t := &tools.TaskTool{DeploymentZone: deploymentZone, CancelApprovals: &tools.TaskCancelApprovals{}}
+	t := &tools.TaskTool{DeploymentZone: deploymentZone}
 	if ts != nil {
 		t.Store = ts
 		t.Destinations = notifier
@@ -339,64 +335,6 @@ func newSkillTool(cfg *config.Config, writerPool *pgxpool.Pool) *tools.SkillTool
 		tool.Writer = skilladapters.NewWriter(w, installer)
 	}
 	return tool
-}
-
-func chainResumeHooks(hooks ...runner.ResumeHook) runner.ResumeHook {
-	filtered := make([]runner.ResumeHook, 0, len(hooks))
-	for _, hook := range hooks {
-		if hook != nil {
-			filtered = append(filtered, hook)
-		}
-	}
-	if len(filtered) == 0 {
-		return nil
-	}
-	return func(ctx context.Context, pending askuser.Pending, resp runner.ResponseInput) error {
-		for _, hook := range filtered {
-			if err := hook(ctx, pending, resp); err != nil {
-				return err
-			}
-		}
-		return nil
-	}
-}
-
-// newChallengeResumeHook records an operator's accept of a relayed tool-owned challenge: a
-// resume context of contextType whose digestField names the challenge. It keys on the
-// authenticated pending.ConversationID and passes the operator-visible question to approve,
-// which records nothing unless it is the challenge's own. An expiry discards the challenge; a
-// decline, a cancel or another type records nothing.
-//
-// allow, when set, is asked on an accept only. A refused accept returns nil: the hook runs
-// after CommitResume, and an error would fail a resolve already persisted.
-func newChallengeResumeHook(approve func(session, digest, question string) error, discard func(session, digest string),
-	contextType, digestField string, allow func(context.Context) bool,
-) runner.ResumeHook {
-	return func(ctx context.Context, pending askuser.Pending, resp runner.ResponseInput) error {
-		if pending.Kind != tools.KindApproval || len(pending.ResumeContext) == 0 ||
-			(resp.Action != askuser.ActionAccept && resp.Action != askuser.ActionExpired) {
-			return nil
-		}
-		var fields map[string]json.RawMessage
-		if err := json.Unmarshal(pending.ResumeContext, &fields); err != nil {
-			return fmt.Errorf("%s resume context: %w", contextType, err)
-		}
-		if approvaltext.RootString(fields, "type") != contextType {
-			return nil
-		}
-		digest := approvaltext.RootString(fields, digestField)
-		if digest == "" {
-			return fmt.Errorf("%s resume context: missing %s", contextType, digestField)
-		}
-		if resp.Action == askuser.ActionExpired {
-			discard(pending.ConversationID, digest)
-			return nil
-		}
-		if allow != nil && !allow(ctx) {
-			return nil
-		}
-		return approve(pending.ConversationID, digest, pending.Question)
-	}
 }
 
 // snippetSweeperAdapter bridges the live *skills.Writer onto the handlers.SnippetSweeper

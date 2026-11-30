@@ -130,9 +130,6 @@ func (r *Runner) SubmitAnswer(ctx context.Context, token string, resp ResponseIn
 	}
 	r.recordToolApprovalGrants(ctx, claim)
 	r.releaseAfterClaims(ctx, pending.ConversationID, claim)
-	if err := r.applyResumeHook(ctx, pending, resp); err != nil {
-		return ResolveDirective{}, fmt.Errorf("submit answer: %w", err)
-	}
 	remaining, err := r.remainingPending(ctx, pending.ConversationID)
 	if err != nil {
 		return ResolveDirective{}, err
@@ -189,11 +186,6 @@ func (r *Runner) SubmitAnswers(ctx context.Context, answers map[string]ResponseI
 	}
 	r.recordToolApprovalGrants(ctx, claims...)
 	r.releaseAfterClaims(ctx, convID, claims...)
-	for token, resp := range answers {
-		if err := r.applyResumeHook(ctx, pendings[token], resp); err != nil {
-			return 0, fmt.Errorf("submit answers: %w", err)
-		}
-	}
 	return r.remainingPending(ctx, convID)
 }
 
@@ -221,13 +213,6 @@ func (r *Runner) loadAndValidateResumeAnswers(ctx context.Context, answers map[s
 		convID = pending.ConversationID
 	}
 	return pendings, convID, nil
-}
-
-func (r *Runner) applyResumeHook(ctx context.Context, pending askuser.Pending, resp ResponseInput) error {
-	if r.resumeHook == nil || len(pending.ResumeContext) == 0 || isParkRoundPause(pending) {
-		return nil
-	}
-	return r.resumeHook(ctx, pending, resp)
 }
 
 // answerTurn builds the RoleTool answer turn keyed by the pause's original tool_call_id
