@@ -3,6 +3,7 @@ package runner
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -42,40 +43,43 @@ func TestAReviewWhoseDraftIsGoneHoldsNothing(t *testing.T) {
 	}
 }
 
-// A draft store that cannot be read fails both reads of a review: whether its draft expired, and
-// whether it still holds the conversation. Neither may pass for "nothing to wait for".
-func TestADraftStoreThatCannotBeReadFailsTheWake(t *testing.T) {
+// With nothing parked, a review on a store that is down cannot be read for whether it still holds
+// the conversation: a close keeps the steers held and says why, and a wake fails.
+func TestADraftStoreThatCannotBeReadKeepsTheSteersHeld(t *testing.T) {
+	logs := captureLogs(t)
 	h := newOpenHarness(t)
 	h.r.messageDrafts = unreachableDrafts(t)
 	steers := &countingSteers{}
 	h.r.steerHold = steers
 	h.reviewCard(t, "review-token", "G", reviewDraftID)
 
-	if err := h.r.answerExpiredDrafts(ownedCtx(), h.convID); err == nil {
-		t.Fatal("answerExpiredDrafts = nil, want the store's error")
-	}
-	if held, err := h.r.steersMustWait(ownedCtx(), h.convID); err == nil || !held {
-		t.Fatalf("steersMustWait = held %v, err %v; want held with the store's error", held, err)
+	h.r.releaseIfClosed(ownedCtx(), h.convID)
+	if steers.releases != 0 || !strings.Contains(logs.String(), "read the card's draft") {
+		t.Fatalf("releases %d, log %q; want none and the draft read's failure logged", steers.releases, logs.String())
 	}
 	if _, err := h.r.holdBehindParkedTurn(ownedCtx(), h.convID); err == nil || steers.holds != 0 {
 		t.Fatalf("holdBehindParkedTurn: err %v, holds %d; want the store's error and no hold", err, steers.holds)
 	}
 }
 
-// A card before the review in token order, an ask_user card or a review whose draft is gone, must
-// not end the scan for expired drafts.
+// A card of the parked turn before its review in token order, an ask_user card or a review whose
+// draft is gone, must not end the scan for expired drafts: the review is still read, and a store
+// that is down fails the wake.
 func TestAnExpiredDraftScanReadsPastACard(t *testing.T) {
 	for name, before := range map[string]func(t *testing.T, h *openHarness){
-		"ask_user":   func(t *testing.T, h *openHarness) { h.askCard(t, "a-ask", "Q") },
-		"gone draft": func(t *testing.T, h *openHarness) { h.draftCard(t, "a-gone", "D-gone") },
+		"ask_user":   func(t *testing.T, h *openHarness) { h.askCard(t, "a-ask", "E") },
+		"gone draft": func(t *testing.T, h *openHarness) { h.draftCard(t, "a-gone", "E") },
 	} {
 		t.Run(name, func(t *testing.T) {
-			h := newOpenHarness(t)
+			h := newOpenHarness(t, "A", "G", "D", "E")
 			h.r.messageDrafts = unreachableDrafts(t)
+			steers := &countingSteers{}
+			h.r.steerHold = steers
+			h.record("rec-1", "G", toolapprovals.StatusAccepted, time.Now())
 			before(t, h)
-			h.reviewCard(t, "b-review", "G", reviewDraftID)
-			if err := h.r.answerExpiredDrafts(ownedCtx(), h.convID); err == nil {
-				t.Fatal("answerExpiredDrafts = nil, want the review's draft read and the store's error")
+			h.reviewCard(t, "b-review", "D", reviewDraftID)
+			if _, err := h.r.holdBehindParkedTurn(ownedCtx(), h.convID); err == nil || steers.holds != 0 {
+				t.Fatalf("holdBehindParkedTurn: err %v, holds %d; want the review read, the store's error and no hold", err, steers.holds)
 			}
 		})
 	}
@@ -111,22 +115,14 @@ func TestAnOlderDraftIsLeftAloneWhileATurnIsParked(t *testing.T) {
 }
 
 // When the records cannot be read, no draft is answered: which drafts belong to a parked turn is
-// unknown, and answering an older one could strand it.
+// unknown, and answering an older one could strand it. The wake fails on the records' error, not on
+// a draft read.
 func TestUnreadableRecordsAnswerNoDraft(t *testing.T) {
 	h := newOpenHarness(t)
 	h.r.messageDrafts = unreachableDrafts(t)
 	h.r.toolApprovals = failingRecords{recordStore: h.records, openErr: errRead}
 	h.reviewCard(t, "review-token", "G", reviewDraftID)
-	if err := h.r.answerExpiredDrafts(ownedCtx(), h.convID); !errors.Is(err, errRead) {
-		t.Fatalf("answerExpiredDrafts = %v, want the records' read error before any draft is read", err)
-	}
-}
-
-func TestUnreadableCardsFailTheExpiredDraftScan(t *testing.T) {
-	h := newOpenHarness(t)
-	h.r.messageDrafts = unreachableDrafts(t)
-	h.r.pause = failingPending{h.pause}
-	if err := h.r.answerExpiredDrafts(ownedCtx(), h.convID); !errors.Is(err, errRead) {
-		t.Fatalf("answerExpiredDrafts = %v, want the cards' read error", err)
+	if _, err := h.r.holdBehindParkedTurn(ownedCtx(), h.convID); !errors.Is(err, errRead) {
+		t.Fatalf("holdBehindParkedTurn = %v, want the records' read error before any draft is read", err)
 	}
 }

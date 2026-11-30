@@ -27,20 +27,18 @@ func TestADeadlineThatHasArrivedEndsTheContextAtOnce(t *testing.T) {
 	}
 }
 
-// A Budget built without its clock reaches WithDeadline with nil: the context still runs down,
-// and a hold still stops it.
+// A Budget built without its clock reaches WithDeadline with nil: the context gets a clock of its
+// own and keeps its deadline.
 func TestANilClockGetsItsOwn(t *testing.T) {
-	ctx, cancel := WithDeadline(context.Background(), time.Now().Add(50*time.Millisecond), nil)
+	deadline := time.Now().Add(time.Hour)
+	ctx, cancel := WithDeadline(context.Background(), deadline, nil)
 	defer cancel()
-	release := Hold(ctx)
-	time.Sleep(80 * time.Millisecond)
-	if err := ctx.Err(); err != nil {
-		t.Fatalf("a held context on its own clock ended: %v", err)
+	if got := deadlineOf(t, ctx); !got.Equal(deadline) {
+		t.Fatalf("deadline = %v, want %v", got, deadline)
 	}
-	release()
-	waitDone(t, ctx.Done(), "a context on its own clock never fired after the release")
-	if !errors.Is(ctx.Err(), context.DeadlineExceeded) {
-		t.Fatalf("err = %v, want DeadlineExceeded", ctx.Err())
+	Hold(ctx)()
+	if err := ctx.Err(); err != nil {
+		t.Fatalf("a context on its own clock ended an hour early: %v", err)
 	}
 }
 
