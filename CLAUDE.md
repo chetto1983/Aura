@@ -66,6 +66,12 @@ do not invent another.
 - **One review per task.** A fix round opens only for a Critical or Important finding, or for spec ❌.
 - **Minors never get their own round.** They go in the ledger and are fixed in the next commit that touches their files, or in one sweep at phase close. Every minor is still fixed.
 - **One final whole-branch review** before the push.
+- **Severity needs a concrete victim.** A reviewer rates a finding Critical or Important only with a concrete scenario in which a user or an identity suffers the harm on the real stack, checked against what already contains it (the box, RLS, the gateway). A finding with no such scenario is a Minor and reopens nothing.
+
+**Efficiency rules (operator's rule, 2026-11-30).** Measured cost: between 2026-11-26 and 2026-11-30 the approval subsystem was rebuilt several times (Task 14 deleted machinery from earlier tasks, 64 minors piled up, the rm gate took three review rounds for damage the box already contained).
+- **Threat before defence.** Before designing a check, gate or guard, write in three lines what it protects, from whom, and what already contains that harm. If something already contains it, the check is not built.
+- **Live before polish.** As soon as the first task of a plan works end to end, run a rough E2E on the lab VM, before the next tasks. Only what survives that run gets refined.
+- **Small plans.** A plan has at most 5-6 tasks, and each plan is pushed and checked live before the next one starts. A larger design is split into several plans.
 
 **GSD has been retired since 2026-10-09** by the user's decision; its history is in git.
 `.planning/` stays tracked as an archive (`git ls-files .planning` is the inventory) but no new
