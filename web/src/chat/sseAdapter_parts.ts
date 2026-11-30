@@ -89,7 +89,8 @@ export function isDiscardNotice(value: unknown): value is { readonly message_id:
 }
 
 /** The `aura.tool_outcome` CUSTOM payload (spec 2026-10-12): the call named by `tool_call_id`
- *  failed, the gateway refused it, or it never ran (held behind a parked call). TOOL_CALL_RESULT itself carries no error field. */
+ *  failed, the gateway refused it, or it never ran (held behind a parked call).
+ *  TOOL_CALL_RESULT itself carries no error field. */
 export function isToolOutcome(
   value: unknown,
 ): value is { readonly tool_call_id: string; readonly outcome: 'error' | 'refused' | 'held' } {
