@@ -53,7 +53,24 @@ func evidenceContext(t *testing.T, tool tools.Tool, args json.RawMessage) contex
 	return gateway.WithDelegatedDispatch(tools.WithToolCallContext(ctx, "worker", "call-evidence", "", 0))
 }
 
-func assertDispatchEvidence(t *testing.T, rows []toolinvocations.Event, args json.RawMessage, status, errText string) {
+// dispatchWindow is when the tool itself ran, on the wall clock the ledger rows are stamped with.
+// The rows must bracket it. Elapsed milliseconds would instead depend on how the host's wall clock
+// moved meanwhile: a 12 ms sleep once read as 9 ms on a loaded WSL host.
+type dispatchWindow struct{ entered, left time.Time }
+
+// enter marks the tool's start and checks that its start row is already written and its end row
+// not yet: the dispatch's start precedes the tool, and its end follows it.
+func (w *dispatchWindow) enter(t *testing.T, ledger *recordingLedger) {
+	t.Helper()
+	w.entered = time.Now().UTC()
+	if kinds := ledger.kinds(); len(kinds) != 1 || kinds[0] != toolinvocations.EventStart {
+		t.Errorf("ledger while the tool runs = %v, want only its start", kinds)
+	}
+}
+
+func (w *dispatchWindow) leave() { w.left = time.Now().UTC() }
+
+func assertDispatchEvidence(t *testing.T, rows []toolinvocations.Event, args json.RawMessage, status, errText string, ran dispatchWindow) {
 	t.Helper()
 	if len(rows) != 2 || rows[0].Event != toolinvocations.EventStart || rows[1].Event != toolinvocations.EventEnd {
 		t.Fatalf("dispatch rows = %+v, want exactly one start and one end", rows)
@@ -64,11 +81,11 @@ func assertDispatchEvidence(t *testing.T, rows []toolinvocations.Event, args jso
 			t.Errorf("%s arguments = %q/%d, want actual dispatch %q/%d", row.Event, row.Arguments, row.ArgsBytes, args, len(args))
 		}
 	}
-	if end.StartedAt.IsZero() || !end.StartedAt.Equal(start.StartedAt) || end.EndedAt.Before(start.StartedAt) {
-		t.Errorf("start/end timing = %s / %s -> %s", start.StartedAt, end.StartedAt, end.EndedAt)
+	if end.StartedAt.IsZero() || !end.StartedAt.Equal(start.StartedAt) || end.StartedAt.After(ran.entered) || end.EndedAt.Before(ran.left) {
+		t.Errorf("start/end timing = %s / %s -> %s, want them around the tool's run %s -> %s", start.StartedAt, end.StartedAt, end.EndedAt, ran.entered, ran.left)
 	}
-	if end.DurationMS < 10 || end.DurationMS != end.EndedAt.Sub(end.StartedAt).Milliseconds() {
-		t.Errorf("duration = %dms, want actual elapsed time >=10ms", end.DurationMS)
+	if end.DurationMS != end.EndedAt.Sub(end.StartedAt).Milliseconds() {
+		t.Errorf("duration = %dms, want the end row's own elapsed time %s", end.DurationMS, end.EndedAt.Sub(end.StartedAt))
 	}
 	if end.Status != status || end.Error != errText {
 		t.Errorf("outcome = %q/%q, want %q/%q", end.Status, end.Error, status, errText)
@@ -103,8 +120,11 @@ func TestExecToolPreservesDelegatedInvocationEvidence(t *testing.T) {
 			}
 			var cancel context.CancelFunc
 			executions := 0
+			var ran dispatchWindow
 			tool := evidenceTool{mutating: tc.mutating, execute: func(ctx context.Context) (tools.ToolResult, error) {
 				executions++
+				ran.enter(t, ledger)
+				defer ran.leave()
 				<-time.After(12 * time.Millisecond)
 				if tc.canceled {
 					cancel()
@@ -133,7 +153,7 @@ func TestExecToolPreservesDelegatedInvocationEvidence(t *testing.T) {
 			if tc.callErr != nil {
 				errText = tc.callErr.Error()
 			}
-			assertDispatchEvidence(t, ledger.rows, args, tc.status, errText)
+			assertDispatchEvidence(t, ledger.rows, args, tc.status, errText, ran)
 			if len(ledger.rows) == 2 && ledger.rows[1].ResultPreview != "partial or complete output" {
 				t.Error("actual result was lost")
 			}
@@ -153,27 +173,39 @@ func TestExecToolMeasuresOneDelegatedDispatchAcrossRetries(t *testing.T) {
 	ledger := &recordingLedger{}
 	a := &LlmAgent{gateway: gateway.New(config.ProfileSingleUserHardened, ledger), ledgerConvID: "11111111-1111-1111-1111-111111111111"}
 	attempts := 0
+	var ran dispatchWindow
 	tool := evidenceTool{execute: func(context.Context) (tools.ToolResult, error) {
 		attempts++
 		if attempts == 1 {
+			ran.enter(t, ledger)
 			return tools.ToolResult{}, timeoutErr{}
 		}
+		ran.leave()
 		return tools.ToolResult{Preview: "retried result"}, nil
 	}}
 	args := json.RawMessage(`{"period":"1y"}`)
 	if _, err := a.execTool(evidenceContext(t, tool, args), tool, false, args); err != nil {
 		t.Fatal(err)
 	}
-	assertDispatchEvidence(t, ledger.rows, args, "ok", "")
-	if attempts != 2 || ledger.rows[1].DurationMS < toolRetryBaseDelay.Milliseconds() {
-		t.Fatalf("attempts/duration = %d/%dms, want one dispatch including its retry backoff", attempts, ledger.rows[1].DurationMS)
+	// The window runs from the first attempt to the second, so one dispatch's rows around it
+	// include the retry's backoff.
+	assertDispatchEvidence(t, ledger.rows, args, "ok", "", ran)
+	if attempts != 2 {
+		t.Fatalf("attempts = %d, want one dispatch with its retry", attempts)
 	}
 }
 
 func TestExecToolClosesDelegatedCallCanceledDuringRetryBackoff(t *testing.T) {
 	ledger := &recordingLedger{}
 	a := &LlmAgent{gateway: gateway.New(config.ProfileSingleUserHardened, ledger), ledgerConvID: "11111111-1111-1111-1111-111111111111"}
-	tool := evidenceTool{execute: func(context.Context) (tools.ToolResult, error) { return tools.ToolResult{}, timeoutErr{} }}
+	var ran dispatchWindow
+	tool := evidenceTool{execute: func(context.Context) (tools.ToolResult, error) {
+		if ran.entered.IsZero() {
+			ran.enter(t, ledger)
+		}
+		ran.leave()
+		return tools.ToolResult{}, timeoutErr{}
+	}}
 	args := json.RawMessage(`{"period":"1y"}`)
 	ctx, cancel := context.WithCancel(evidenceContext(t, tool, args))
 	defer cancel()
@@ -183,14 +215,17 @@ func TestExecToolClosesDelegatedCallCanceledDuringRetryBackoff(t *testing.T) {
 	if !errors.Is(err, context.Canceled) {
 		t.Errorf("backoff error = %v, want cancellation", err)
 	}
-	assertDispatchEvidence(t, ledger.rows, args, "error", "context canceled")
+	assertDispatchEvidence(t, ledger.rows, args, "error", "context canceled", ran)
 }
 
 func TestExecToolRecordsDelegatedInlineFailure(t *testing.T) {
 	ledger := &recordingLedger{}
 	a := &LlmAgent{gateway: gateway.New(config.ProfileSingleUserHardened, ledger), ledgerConvID: "11111111-1111-1111-1111-111111111111"}
 	meta := tools.ToolResultMeta{tools.MetaToolError: "provider rejected period"}
+	var ran dispatchWindow
 	tool := evidenceTool{execute: func(context.Context) (tools.ToolResult, error) {
+		ran.enter(t, ledger)
+		defer ran.leave()
 		<-time.After(12 * time.Millisecond)
 		return tools.ToolResult{Meta: &meta}, nil
 	}}
@@ -198,13 +233,16 @@ func TestExecToolRecordsDelegatedInlineFailure(t *testing.T) {
 	if _, err := a.execTool(evidenceContext(t, tool, args), tool, false, args); err != nil {
 		t.Fatal(err)
 	}
-	assertDispatchEvidence(t, ledger.rows, args, "error", "provider rejected period")
+	assertDispatchEvidence(t, ledger.rows, args, "error", "provider rejected period", ran)
 }
 
 func TestExecToolRecordsDelegatedPanicAsFailure(t *testing.T) {
 	ledger := &recordingLedger{}
 	a := &LlmAgent{gateway: gateway.New(config.ProfileSingleUserHardened, ledger), ledgerConvID: "11111111-1111-1111-1111-111111111111"}
+	var ran dispatchWindow
 	tool := evidenceTool{execute: func(context.Context) (tools.ToolResult, error) {
+		ran.enter(t, ledger)
+		defer ran.leave()
 		<-time.After(12 * time.Millisecond)
 		panic("provider panic")
 	}}
@@ -213,7 +251,7 @@ func TestExecToolRecordsDelegatedPanicAsFailure(t *testing.T) {
 		if got := recover(); got != "provider panic" {
 			t.Errorf("panic = %v, want original panic", got)
 		}
-		assertDispatchEvidence(t, ledger.rows, args, "error", "tool panic: provider panic")
+		assertDispatchEvidence(t, ledger.rows, args, "error", "tool panic: provider panic", ran)
 	}()
 	_, _ = a.execTool(evidenceContext(t, tool, args), tool, false, args)
 }
