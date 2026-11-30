@@ -149,6 +149,17 @@ func (a *LlmAgent) withholdForApproval(ctx context.Context, call llm.ToolCall, i
 		}
 	case review.Needed && !own.Needed:
 		approval.Source, approval.ExecuteArgs, approval.Presentation = approvalSourceGateway, raw, review.Presentation
+		if carder, ok := tool.(tools.GatewayCardReviewer); ok {
+			shown, err := carder.GatewayCard(reviewCtx, raw)
+			if err != nil {
+				return a.refuseUnreviewed(call, err)
+			}
+			if shown.Needed {
+				approval.ExecuteArgs, approval.Presentation = shown.ExecuteArgs, shown.Presentation
+				approval.Binding, approval.RanNote = shown.Binding, shown.RanNote
+				question = shown.Question
+			}
+		}
 	default:
 		return pauseCall{}, false
 	}
