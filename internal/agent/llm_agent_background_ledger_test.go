@@ -56,7 +56,11 @@ func TestExecToolRecordsActualDelegatedBackgroundCompletion(t *testing.T) {
 			if tc.inline {
 				close(release)
 			}
+			ledger := &recordingLedger{}
+			var ran dispatchWindow
 			tool := evidenceTool{mutating: tc.mutating, execute: func(ctx context.Context) (tools.ToolResult, error) {
+				ran.enter(t, ledger)
+				defer ran.leave()
 				if tc.inline {
 					<-time.After(12 * time.Millisecond)
 				}
@@ -67,7 +71,6 @@ func TestExecToolRecordsActualDelegatedBackgroundCompletion(t *testing.T) {
 					return tools.ToolResult{}, ctx.Err()
 				}
 			}}
-			ledger := &recordingLedger{}
 			gw := gateway.New(config.ProfileSingleUserHardened, ledger)
 			registry := &countedCompletionRegistry{}
 			if tc.mutating {
@@ -119,7 +122,7 @@ func TestExecToolRecordsActualDelegatedBackgroundCompletion(t *testing.T) {
 				}
 				return
 			}
-			assertDispatchEvidence(t, rows, args, status, errText)
+			assertDispatchEvidence(t, rows, args, status, errText, ran)
 			if !tc.canceled && rows[1].ResultPreview != "actual late result" {
 				t.Errorf("recorded notice instead of terminal result: %q", rows[1].ResultPreview)
 			}
