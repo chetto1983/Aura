@@ -5,23 +5,23 @@ import (
 	"errors"
 	"os"
 	"testing"
+
+	"github.com/chetto1983/aura/internal/sandbox/usersandbox"
 )
 
 // B-10: the destructive-shell gate is an ADVISORY guardrail that must be ON by
-// default. With AURA_SHELL_DESTRUCTIVE_PATTERNS UNSET, a clearly-destructive
-// command (rm -rf /) must still need the operator — the operator did not have to
-// opt in. Unaccepted, it is refused and never reaches the box. (It is advisory, not
-// a security boundary: a determined model can phrase around it; the real boundary
-// is the host/sandbox policy.)
-func TestDestructiveShellDefaultOnFlagsRmRf(t *testing.T) {
+// default. With AURA_SHELL_DESTRUCTIVE_PATTERNS UNSET, a device wipe must still
+// need the operator — the operator did not have to opt in. Unaccepted, it is
+// refused and never reaches the box.
+func TestDestructiveShellDefaultOnFlagsDeviceWipe(t *testing.T) {
 	os.Unsetenv("AURA_SHELL_DESTRUCTIVE_PATTERNS")
 	be := &fakeBoxBackend{}
 	tool := &ShellExec{Router: newStrictBoxRouter(be)}
 	ctx := ctxWith(t, "sess-default-gate", "call-default-gate")
-	raw := json.RawMessage(`{"command":"rm -rf /"}`)
+	raw := json.RawMessage(`{"command":"dd if=/dev/zero of=/dev/sda"}`)
 
 	if review, err := tool.ReviewCall(ctx, raw); err != nil || !review.Needed {
-		t.Fatalf("review = %+v, %v; the default gate must flag a clearly-destructive command without opt-in", review, err)
+		t.Fatalf("review = %+v, %v; the default gate must flag a device wipe without opt-in", review, err)
 	}
 	_, err := tool.Execute(ctx, raw)
 	if _, refused := errors.AsType[*OperatorRequiredError](err); !refused {
@@ -32,68 +32,39 @@ func TestDestructiveShellDefaultOnFlagsRmRf(t *testing.T) {
 	}
 }
 
-// The default gate matches the conservative built-in set when unset.
+// The operator removed the rm rule (prd.md §5, 2026-11-30): the box is the containment, so an rm
+// on any target is reviewed by nobody and runs in the box.
+func TestDestructiveShellDefaultLetsRmRunInTheBox(t *testing.T) {
+	os.Unsetenv("AURA_SHELL_DESTRUCTIVE_PATTERNS")
+	for _, command := range []string{"rm -rf /workspace/documents", `rm -rf "Copy (2)" /`} {
+		be := &fakeBoxBackend{execResult: usersandbox.ExecResult{Stdout: []byte("\n__AURA_CWD__ /workspace\n")}}
+		tool := &ShellExec{Router: newStrictBoxRouter(be)}
+		ctx := ctxWith(t, "sess-rm", "call-rm")
+		raw := mustJSON(t, map[string]any{"command": command})
+
+		if review, err := tool.ReviewCall(ctx, raw); err != nil || review.Needed {
+			t.Fatalf("%q: review = %+v, %v; want no card", command, review, err)
+		}
+		if _, err := tool.Execute(ctx, raw); err != nil {
+			t.Fatalf("%q: unaccepted Execute = %v, want it run", command, err)
+		}
+		if len(be.execCalls) != 1 {
+			t.Fatalf("%q: box execs = %d, want the command run once", command, len(be.execCalls))
+		}
+	}
+}
+
+// The default conservative set when unset: device wipes and the fork bomb match, rm does not.
 func TestDestructiveShellDefaultPatternsCoverConservativeSet(t *testing.T) {
 	os.Unsetenv("AURA_SHELL_DESTRUCTIVE_PATTERNS")
 	destructive := []string{
-		"rm -rf /",
-		"rm -fr /usr",
-		"sudo rm -rf /var",
-		// A glob, a variable or a quote after the slash ran with no card (spike 2026-11-29).
-		"rm -rf /*",
-		"rm -rf /$TARGET",
-		"rm -rf /.cache",
-		`rm -rf "/workspace/documents"`,
-		"rm -rf '/'",
-		// Forms the peer review ran with no card (2026-11-29, I3): an end of options, more
-		// options, long options, an absolute target that is not first, and the home directory.
-		"rm -rf -- /",
-		"rm -rf -- /*",
-		"rm -rf -v /",
-		"rm -fr -v /",
-		"rm -rf --verbose /",
-		"rm -rf --one-file-system /workspace",
-		"rm --recursive --force /",
-		"rm --force -r /",
-		"rm -rf build /workspace/documents",
-		"rm -rf ./x /workspace",
-		"rm -rf $HOME",
-		`rm -rf "$HOME"`,
-		"rm -rf ${HOME}/",
-		"rm -rf ~",
-		"rm -rf ~/",
-		// The command in any position a shell runs one (rereview-fw2a m1: narrowing the matcher
-		// must not lose these).
-		`sh -c "rm -rf /"`,
-		"/bin/rm -rf /",
-		`\rm -rf /`,
-		"env X=1 rm -rf /",
-		"ls\nrm -rf /",
-		"(rm -rf /)",
-		// Spellings of / the matcher missed (rereview-fw2a m3), and an option after the target.
-		"rm -rf ''/",
-		`rm -rf ""/`,
-		"rm -rf $'/'",
-		`rm -rf \/`,
-		"rm / -rf",
-		"rm /tmp/x -rf",
-		"rm /workspace/documents --recursive",
-		"rm -v / --force",
-		// A # inside quotes is literal, so it begins no comment (FW1b wave-1 review, I-1).
-		`rm -rf "a #b" /`,
-		`rm "x #y" -rf ~`,
-		"rm -rf 'old #1' /workspace/documents",
-		`rm -rf a' #'b /`,
-		`bash -c 'rm -rf "x #y" /'`,
-		// A quote that never closes still counts its words, as before quotes were read.
-		`rm -rf "a /`,
-		// A quoted # in the target word itself, with the option after it.
-		`rm "/x #y" -rf`,
-		`rm ~/"a #b" -rf`,
 		"mkfs.ext4 /dev/sda1",
+		"sudo mkfs -t xfs /dev/nvme0n1",
 		"dd if=/dev/zero of=/dev/sda",
+		"dd if=/tmp/image.iso of=/dev/sdb",
 		":(){ :|:& };:",
 		"echo x > /dev/sda",
+		"cat /tmp/payload > /dev/nvme0n1",
 	}
 	for _, cmd := range destructive {
 		ok, err := destructiveShellMatch(cmd)
@@ -105,65 +76,58 @@ func TestDestructiveShellDefaultPatternsCoverConservativeSet(t *testing.T) {
 		}
 	}
 
-	benign := []string{
+	notGated := []string{
 		"ls -la",
 		"go test ./...",
-		"rm /tmp/one-file.txt",
-		"rm -rf build",
-		"rm -rf ./dist",
-		`rm -rf "node_modules"`,
 		"git status",
 		"python3 build.py",
-		// Only a target of the rm itself counts: not a path below a relative one, nor one in
-		// the next command, a pipe or a redirect.
-		"rm -rf build/sub",
-		"rm -rf -- build",
-		"rm -rf build && ls /tmp",
-		"rm -rf build; cat /etc/hosts",
-		"rm -rf build | tee /tmp/log",
-		"rm -rf build > /tmp/log",
-		"rm -rf build\nls /tmp",
-		"rm -rf build~",
-		"rm -v /tmp/one-file.txt",
-		// rm after a dash is an option, and a word starting with # begins a comment
-		// (rereview-fw2a m1).
+		"dd if=/dev/zero of=/tmp/blank.img bs=1M count=1",
+		"echo x > /tmp/sda",
+		// rm on any target runs with no card (prd.md §5, 2026-11-30). These rows were the rm
+		// rule's destructive rows until then.
+		"rm -rf /",
+		"rm -fr /usr",
+		"sudo rm -rf /var",
+		"rm -rf /*",
+		"rm -rf /$TARGET",
+		`rm -rf "/workspace/documents"`,
+		"rm -rf -- /",
+		"rm --recursive --force /",
+		"rm -rf build /workspace/documents",
+		"rm -rf $HOME",
+		"rm -rf ~/",
+		`sh -c "rm -rf /"`,
+		"/bin/rm -rf /",
+		"ls\nrm -rf /",
+		"rm / -rf",
+		`rm -rf "a #b" /`,
+		`rm -rf "Copy (2)" /workspace/documents`,
+		"rm -rf build",
+		"rm /tmp/one-file.txt",
 		`docker run --rm -v "$PWD":/app img pip install -r /app/requirements.txt`,
-		"podman run --rm -it -v /data:/data img",
-		"rm -rf build # see /docs",
-		"rm build # -rf /",
-		"rm -rf #x /",
-		"rm -rf 'a b' #c /",
-		"foo-rm -rf /",
-		// A quoted word never reaches into the next command (29a91bd77's words did).
-		`rm -rf "build" && cp -r "dist" /workspace/out`,
-		`rm -f "$tmp"; mv "$new" /etc/x.conf`,
-		`rm -f "a"; echo "b" /`,
-		`rm -rf "build" | tee "/tmp/log"`,
-		"rm /tmp/one-file.txt -v",
-		"rm -rf build && ls -f /tmp",
-		"rm /tmp/a.txt | grep -r x",
 	}
-	for _, cmd := range benign {
+	for _, cmd := range notGated {
 		ok, err := destructiveShellMatch(cmd)
 		if err != nil {
 			t.Fatalf("destructiveShellMatch(%q): %v", cmd, err)
 		}
 		if ok {
-			t.Errorf("default conservative set must not flag benign %q (would break legit commands)", cmd)
+			t.Errorf("default conservative set must not flag %q", cmd)
 		}
 	}
 }
 
-// The gate stays advisory + overridable: an explicit empty/off value disables it,
+// The gate stays advisory + overridable: an explicit off value disables it,
 // and an explicit custom set replaces the default (no merge surprises).
 func TestDestructiveShellDefaultIsOverridable(t *testing.T) {
+	const wipe = "mkfs.ext4 /dev/sda1"
 	t.Setenv("AURA_SHELL_DESTRUCTIVE_PATTERNS", "off")
-	if ok, err := destructiveShellMatch("rm -rf /"); err != nil || ok {
+	if ok, err := destructiveShellMatch(wipe); err != nil || ok {
 		t.Fatalf(`explicit "off" must disable the gate: ok=%v err=%v`, ok, err)
 	}
 
 	t.Setenv("AURA_SHELL_DESTRUCTIVE_PATTERNS", `(?i)\bcustom-danger\b`)
-	if ok, err := destructiveShellMatch("rm -rf /"); err != nil || ok {
+	if ok, err := destructiveShellMatch(wipe); err != nil || ok {
 		t.Fatalf("an explicit custom set must replace the default, not merge: ok=%v err=%v", ok, err)
 	}
 	if ok, err := destructiveShellMatch("run custom-danger now"); err != nil || !ok {
@@ -179,7 +143,10 @@ func TestDestructiveShellDefaultIsOverridable(t *testing.T) {
 // the gate by accident (success criterion #2). Only an explicit, case-insensitive
 // "off" opts out; any other non-empty value REPLACES the default set.
 func TestDestructiveShellPatterns(t *testing.T) {
-	const env = "AURA_SHELL_DESTRUCTIVE_PATTERNS"
+	const (
+		env  = "AURA_SHELL_DESTRUCTIVE_PATTERNS"
+		wipe = "dd if=/dev/zero of=/dev/sda"
+	)
 	cases := []struct {
 		name      string
 		value     string
@@ -187,14 +154,14 @@ func TestDestructiveShellPatterns(t *testing.T) {
 		probe     string
 		wantMatch bool
 	}{
-		{name: "unset_copied_sample", set: false, probe: "rm -rf /", wantMatch: true},
-		{name: "empty", value: "", set: true, probe: "rm -rf /", wantMatch: true},
-		{name: "whitespace", value: "   ", set: true, probe: "rm -rf /", wantMatch: true},
-		{name: "off_lower", value: "off", set: true, probe: "rm -rf /", wantMatch: false},
-		{name: "off_upper", value: "OFF", set: true, probe: "rm -rf /", wantMatch: false},
-		{name: "off_mixed", value: "Off", set: true, probe: "rm -rf /", wantMatch: false},
+		{name: "unset_copied_sample", set: false, probe: wipe, wantMatch: true},
+		{name: "empty", value: "", set: true, probe: wipe, wantMatch: true},
+		{name: "whitespace", value: "   ", set: true, probe: wipe, wantMatch: true},
+		{name: "off_lower", value: "off", set: true, probe: wipe, wantMatch: false},
+		{name: "off_upper", value: "OFF", set: true, probe: wipe, wantMatch: false},
+		{name: "off_mixed", value: "Off", set: true, probe: wipe, wantMatch: false},
 		{name: "custom_matches_own", value: `rm -rf /tmp/x,mkfs`, set: true, probe: "rm -rf /tmp/x", wantMatch: true},
-		{name: "custom_replaces_default", value: `rm -rf /tmp/x,mkfs`, set: true, probe: "rm -rf /", wantMatch: false},
+		{name: "custom_replaces_default", value: `rm -rf /tmp/x,mkfs`, set: true, probe: wipe, wantMatch: false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
