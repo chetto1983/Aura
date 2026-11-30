@@ -106,6 +106,23 @@ func TestRetiredContextsDeriveNoCard(t *testing.T) {
 	}
 }
 
+// A task_cancel_approval pause written before the upgrade carries the presentation the old Enrich
+// derived from its card, beside its decision policy. That stored card no longer derives, so a
+// surface renders the canonical question, never the stored params.
+func TestAPreUpgradeTaskCancelRowDerivesNoCard(t *testing.T) {
+	t.Parallel()
+	const digest = "5f1c0b7e2a9d4c6b8e3f1a2d4c6b8e0f1a3c5e7b9d1f3a5c7e9b1d3f5a7c9e1b"
+	question := "Approve cancelling a task not scheduled in this chat?\ntask: 019f9349-e0e5-77cc-9639-804bcf88b968\nkind: reminder\n" +
+		"schedule: at\nnext run: 2026-11-28T09:30:00Z\npayload: {\"text\": \"call Monica\"}\nsha256: " + digest
+	stored := `{"allowed_decisions":["accept","decline","cancel"],` +
+		`"approval_presentation":{"key":"approval.task.cancel","params":{"digest":"` + digest + `","kind":"reminder",` +
+		`"next":"2026-11-28T09:30:00Z","payload":"{\"text\": \"call Monica\"}","schedule":"at","task":"019f9349-e0e5-77cc-9639-804bcf88b968"}},` +
+		`"approval_sha256":"` + digest + `","type":"task_cancel_approval"}`
+	if p, ok := FromContext(question, json.RawMessage(stored)); ok {
+		t.Fatalf("a pre-upgrade task cancel row derived %+v, want its canonical question", p)
+	}
+}
+
 func TestFromContextRejectsValidButMismatchedMetadata(t *testing.T) {
 	t.Parallel()
 	question := "Scheduled agent_job task 019f9349 needs your approval. Approve or reject it below."

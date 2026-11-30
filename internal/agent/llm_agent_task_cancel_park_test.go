@@ -13,10 +13,10 @@ import (
 	"github.com/google/uuid"
 )
 
-// cancelTargets is a task store holding the tasks a cancel reads; nothing else is reached.
+// cancelTargets is a task store holding the tasks a cancel reads, counting what reaches it.
 type cancelTargets struct {
-	tasks   map[string]tools.ScheduledTask
-	cancels int
+	tasks          map[string]tools.ScheduledTask
+	cancels, fired int
 }
 
 func (s *cancelTargets) CreateScheduledTask(context.Context, tools.CreateTaskInput) (tools.ScheduledTask, error) {
@@ -32,18 +32,23 @@ func (s *cancelTargets) CancelScheduledTask(context.Context, string) error {
 	s.cancels++
 	return nil
 }
-func (*cancelTargets) RunScheduledTaskNow(context.Context, string) error { return nil }
-func (*cancelTargets) PauseScheduledTask(context.Context, string) error  { return nil }
-func (*cancelTargets) ResumeScheduledTask(context.Context, string) (time.Time, error) {
+func (s *cancelTargets) RunScheduledTaskNow(context.Context, string) error {
+	s.fired++
+	return nil
+}
+func (*cancelTargets) PauseScheduledTask(context.Context, string) error { return nil }
+func (s *cancelTargets) ResumeScheduledTask(context.Context, string) (time.Time, error) {
+	s.fired++
 	return time.Time{}, nil
 }
 func (*cancelTargets) ListTaskRuns(context.Context, string, int) ([]tools.TaskRun, error) {
 	return nil, nil
 }
 
-// AM-4: the cancel review runs in pauseCalls with the call's own context, so the conversation's
-// own task does not park, and another conversation's task parks with the task tool's own card.
-func TestOwnCancelNeedsNoReview(t *testing.T) {
+// newCancelAgent is a turn of a conversation that loaded task's schema, over the real task tool
+// and a store holding one task of this conversation (t-own) and one of another (t-foreign).
+func newCancelAgent(t *testing.T, rounds ...[]llm.Chunk) (*LlmAgent, *cancelTargets) {
+	t.Helper()
 	sessionID := uuid.Must(uuid.NewV7()).String()
 	store := &cancelTargets{tasks: map[string]tools.ScheduledTask{
 		"t-own":     {ID: "t-own", Kind: "reminder", ScheduleKind: "at", Payload: `{"text":"mine"}`, OriginConversationID: sessionID},
@@ -53,8 +58,8 @@ func TestOwnCancelNeedsNoReview(t *testing.T) {
 	registry := tools.NewRegistry()
 	registry.Register(tools.TextResponse{})
 	registry.Register(task)
-	agent := NewLlmAgent(LlmAgentConfig{
-		Client: &parkClient{}, LLM: llm.Config{Model: "m", Provider: "test", TotalTimeoutSec: 30},
+	return NewLlmAgent(LlmAgentConfig{
+		Client: &parkClient{rounds: rounds}, LLM: llm.Config{Model: "m", Provider: "test", TotalTimeoutSec: 30},
 		Registry: registry, PreviewCap: 2048, RunDir: t.TempDir(), SessionID: sessionID,
 		UserTurns: []llm.Message{
 			{Role: llm.RoleUser, Content: "cancel those reminders"},
@@ -62,8 +67,13 @@ func TestOwnCancelNeedsNoReview(t *testing.T) {
 			{Role: llm.RoleTool, ToolCallID: "s1", Content: tools.RenderSpec(task.Spec())},
 		},
 		Gateway: gateway.New(config.ProfileSingleUserHardened, &fakeReserveStore{}), ParkApprovals: true,
-	})
+	}), store
+}
 
+// AM-4: the cancel review runs in pauseCalls with the call's own context, so the conversation's
+// own task does not park, and another conversation's task parks with the task tool's own card.
+func TestOwnCancelNeedsNoReview(t *testing.T) {
+	agent, store := newCancelAgent(t)
 	own := toolCall("O", "task", `{"action":"cancel","task_id":"t-own"}`)
 	if pauses, _ := agent.pauseCalls(personCtx(), []llm.ToolCall{own}); len(pauses) != 0 {
 		t.Fatalf("the conversation's own task parked: %+v", pauses)
@@ -84,5 +94,27 @@ func TestOwnCancelNeedsNoReview(t *testing.T) {
 	}
 	if store.cancels != 0 {
 		t.Fatalf("the park cancelled %d tasks", store.cancels)
+	}
+}
+
+// Important-1 (Task 14 review): arguments whose action keys differ only by case read as cancel
+// here (the last key wins), while the record's jsonb sorts "Action" before "action", so the
+// accept would run run_now. Such a call gets no card: it is refused with a reason the model can
+// act on, and nothing reaches the store.
+func TestCaseVariantCancelIsRefusedWithNoCard(t *testing.T) {
+	attack := toolCall("X", "task", `{"action":"run_now","Action":"cancel","task_id":"t-foreign"}`)
+	agent, store := newCancelAgent(t, callsRound(attack))
+	evs := runAgent(t, agent, personCtx())
+
+	if pauses := pausesIn(evs); len(pauses) != 0 || hasParkedTurn(evs) {
+		t.Fatalf("the case-variant call parked: %+v", pauses)
+	}
+	answer, ok := answerOf(agent.HistoryForTest(), "X")
+	want := unparkablePrefix + `the arguments hold "action" and "Action", which decode as one key). ` + unparkableAdvice
+	if !ok || answer != want {
+		t.Fatalf("answer = %q (found %v), want %q", answer, ok, want)
+	}
+	if store.cancels != 0 || store.fired != 0 {
+		t.Fatalf("the refused call reached the store: cancels %d, fired %d", store.cancels, store.fired)
 	}
 }

@@ -11,7 +11,10 @@ import (
 	"github.com/chetto1983/aura/internal/identityctx"
 )
 
-func TestSubmitAnswerPreservesOriginalOperationThroughAtomicResume(t *testing.T) {
+// SubmitAnswer hands the resume transaction the context the ingress stamped, its operation
+// included. Nothing on the resume path reads the operation today (the resume hook that did is
+// gone), so this pins only the propagation: a context swapped for a fresh one fails it.
+func TestSubmitAnswerCarriesTheOperationIntoTheResumeTransaction(t *testing.T) {
 	t.Parallel()
 
 	r, _, pauses := newTestRunner(t, agenttest.NewFakeClient())
@@ -58,7 +61,7 @@ func TestSubmitAnswerPreservesOriginalOperationThroughAtomicResume(t *testing.T)
 	}
 }
 
-// operationRecorder records the operation the resume transaction commits under.
+// operationRecorder records the operation on the context the resume transaction is handed.
 type operationRecorder struct {
 	ResumeCommitter
 	operation idempotency.Operation

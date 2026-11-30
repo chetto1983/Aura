@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"unicode/utf8"
 
@@ -188,7 +189,8 @@ const recordFieldMaxRunes = 128
 // unparkableReason names the CHECK of aura.tool_approvals the call's record would break, or "".
 // Such a record would roll the whole park round back: the turn would error and show no card
 // (T4-C1). The call is refused instead, at dispatch, before the gateway would refuse it as
-// unparked.
+// unparked. Arguments with two keys that decode as one are refused too, whatever the source: the
+// record would run another call than the card showed (repeatedKey).
 func unparkableReason(callID string, raw json.RawMessage, action string) string {
 	var object map[string]json.RawMessage
 	switch {
@@ -200,14 +202,16 @@ func unparkableReason(callID string, raw json.RawMessage, action string) string 
 		return "the action is longer than 128 characters"
 	case json.Unmarshal(raw, &object) != nil || object == nil:
 		return "the arguments are not a JSON object"
-	default:
-		return ""
 	}
+	if earlier, later, found := repeatedKey(raw); found {
+		return fmt.Sprintf("the arguments hold %q and %q, which decode as one key", earlier, later)
+	}
+	return ""
 }
 
 func unparkableRefusal(reason string) tools.ToolResult {
 	text := "Refused: this call cannot be held for the operator's approval (" + reason +
-		"). Call it again with a shorter id or valid JSON object arguments."
+		"). Call it again with a shorter id, or with arguments that are one JSON object writing each key once."
 	return tools.ToolResult{Preview: text, Bytes: len(text)}
 }
 

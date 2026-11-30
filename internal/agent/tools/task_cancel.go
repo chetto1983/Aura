@@ -20,17 +20,19 @@ const taskCancelPayloadRunes = 160
 
 // ReviewCall parks a cancel of a task this conversation did not schedule, read from the call's
 // own context (AM-4). The accept runs the model's call as written, bound to the task's digest:
-// Execute refuses it once the task has changed. Every other call needs no card, and Execute
-// answers it in its own words: another action, a malformed call, the conversation's own task, a
-// target the store refuses.
+// Execute refuses it once the task has changed. Another action, a malformed call, a call with no
+// task id and the conversation's own task need no card, and Execute answers them in its own words.
+// A target the store cannot read or refuses is a review error, its words refusing the call before
+// the operator is asked, as pack_review's are: a read that fails here and succeeds at Execute
+// would otherwise be refused there for a cause that is not the real one.
 func (t *TaskTool) ReviewCall(ctx context.Context, raw json.RawMessage) (CallReview, error) {
 	var a taskArgs
-	if t.Store == nil || json.Unmarshal(raw, &a) != nil || a.Action != "cancel" {
+	if t.Store == nil || json.Unmarshal(raw, &a) != nil || a.Action != "cancel" || strings.TrimSpace(a.TaskID) == "" {
 		return CallReview{}, nil
 	}
 	task, own, err := t.cancelTarget(ctx, raw)
 	if err != nil || own {
-		return CallReview{}, nil
+		return CallReview{}, err
 	}
 	digest := taskCancelDigest(task)
 	question := taskCancelQuestion(task, digest)
