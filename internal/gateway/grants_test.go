@@ -335,6 +335,19 @@ func assertReservedScope(t *testing.T, store *fakeStore, want string) {
 	t.Fatalf("no reservation carries approval_scope=%q: %+v", want, store.reserved)
 }
 
+// GrantsApply is the one rule the cockpit's standing-approvals notice reads (FW1b G-M9).
+func TestGrantsApplyOnlyUnderSingleUserHardened(t *testing.T) {
+	t.Parallel()
+	for profile, want := range map[config.RuntimeProfile]bool{
+		config.ProfileDev: false, config.ProfileLocalTrusted: false,
+		config.ProfileSingleUserHardened: true, config.ProfileServerProduction: false,
+	} {
+		if got := GrantsApply(profile); got != want {
+			t.Fatalf("GrantsApply(%s) = %v, want %v", profile, got, want)
+		}
+	}
+}
+
 // RecordGrant records only where gateway approvals exist: single_user_hardened. Under dev and
 // local_trusted nothing is gated, and under server_production nothing is approved (WR-01).
 func TestRecordGrantOnlyUnderSingleUserHardened(t *testing.T) {

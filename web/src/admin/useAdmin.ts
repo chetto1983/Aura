@@ -57,6 +57,9 @@ export function useCapabilities() {
     // True only when the server said false: a notice that showed while loading or on an
     // error would flash on every strict deployment.
     policiesInert: query.data?.policies_enforced === false,
+    // The narrower notice: policies apply, standing approvals do not (server_production). Where
+    // neither applies, policiesInert already says so.
+    grantsInert: query.data?.policies_enforced === true && query.data.grants_applied === false,
   };
 }
 

@@ -7,23 +7,25 @@ import (
 )
 
 // TestAGUIServerConfigReportsWhetherPoliciesAreEnforced pins the wiring behind the
-// cockpit's notice: GET /api/me reports ServerConfig.PoliciesEnforced, and the daemon
-// sets it from the deployment profile, false exactly where gateway.Decide skips the
-// policies and the standing grants.
+// cockpit's notices: GET /api/me reports ServerConfig.PoliciesEnforced and GrantsApplied,
+// and the daemon sets them from the deployment profile. Policies are false exactly where
+// gateway.Decide skips the policies and the standing grants; grants are true only where the
+// gateway reads them, which server_production never does (FW1b G-M9).
 func TestAGUIServerConfigReportsWhetherPoliciesAreEnforced(t *testing.T) {
 	for _, tc := range []struct {
-		profile config.RuntimeProfile
-		want    bool
+		profile          config.RuntimeProfile
+		policies, grants bool
 	}{
-		{config.ProfileDev, false},
-		{config.ProfileLocalTrusted, false},
-		{config.ProfileSingleUserHardened, true},
-		{config.ProfileServerProduction, true},
+		{config.ProfileDev, false, false},
+		{config.ProfileLocalTrusted, false, false},
+		{config.ProfileSingleUserHardened, true, true},
+		{config.ProfileServerProduction, true, false},
 	} {
 		t.Run(string(tc.profile), func(t *testing.T) {
-			got := aguiServerConfig(&config.Config{Profile: tc.profile}, nil, nil, nil).PoliciesEnforced
-			if got != tc.want {
-				t.Fatalf("PoliciesEnforced = %v under %s, want %v", got, tc.profile, tc.want)
+			got := aguiServerConfig(&config.Config{Profile: tc.profile}, nil, nil, nil)
+			if got.PoliciesEnforced != tc.policies || got.GrantsApplied != tc.grants {
+				t.Fatalf("PoliciesEnforced, GrantsApplied = %v, %v under %s, want %v, %v",
+					got.PoliciesEnforced, got.GrantsApplied, tc.profile, tc.policies, tc.grants)
 			}
 		})
 	}

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 
 	"github.com/chetto1983/aura/internal/agent/tools"
-	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/identityctx"
 )
 
@@ -17,7 +16,7 @@ import (
 // are recorded (RecordGrant), and never against an ask or deny policy on the tool. On a done ctx
 // policyFor reads every policy as absent, so nothing stands there.
 func (g *Gateway) canStand(ctx context.Context, tool string) bool {
-	return g != nil && g.profile == config.ProfileSingleUserHardened &&
+	return g != nil && GrantsApply(g.profile) &&
 		g.policyFor(ctx, identityctx.IdentityID(ctx), grantSubject{Tool: tool}) == "" && ctx.Err() == nil
 }
 

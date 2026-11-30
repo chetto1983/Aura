@@ -38,6 +38,10 @@ export interface MeResponse {
   /** The deployment profile's Strict(): false under dev and local_trusted, where the gateway
    * applies neither tool policies nor standing approvals. Absent from a daemon that predates it. */
   readonly policies_enforced?: boolean;
+  /** Whether the gateway reads standing approvals: true only under single_user_hardened. Under
+   * server_production the policies apply but a gated call is refused before any grant is read.
+   * Absent from a daemon that predates it. */
+  readonly grants_applied?: boolean;
 }
 
 /** One row of GET /api/admin/identities — an identity + its current grants. */

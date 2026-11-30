@@ -11,6 +11,7 @@ import { StandingApprovalsPanel } from '../StandingApprovalsPanel';
 // deployment never sees it flash.
 
 const NOT_APPLIED = /saved but not applied/;
+const GRANTS_NOT_APPLIED = /^Standing approvals below are saved but not applied/;
 const ME = { identity_id: 'local', capabilities: [] };
 
 function urlOf(input: RequestInfo | URL): string {
@@ -79,6 +80,39 @@ describe('StandingApprovalsPanel', () => {
     });
     await screen.findByText(/No standing approvals/);
     expect(screen.queryByText(NOT_APPLIED)).toBeNull();
+  });
+
+  // server_production applies the tool policies but refuses a gated call before any standing
+  // approval is read (FW1b G-M9): only the approvals are said to be inert there.
+  it('says only the standing approvals are not applied where policies apply but grants do not', async () => {
+    stubFetch(answer({ ...ME, policies_enforced: true, grants_applied: false }));
+    renderPanel();
+    const notice = await screen.findByText(GRANTS_NOT_APPLIED);
+    expect(notice.closest('[role="status"]')).not.toBeNull();
+    expect(screen.queryByText(/Tool policies and standing approvals/)).toBeNull();
+  });
+
+  it('says that in Italian too', async () => {
+    await act(() => i18n.changeLanguage('it'));
+    stubFetch(answer({ ...ME, policies_enforced: true, grants_applied: false }));
+    renderPanel();
+    expect(await screen.findByText(/approvazioni permanenti qui sotto sono salvate/)).toBeTruthy();
+  });
+
+  it.each([
+    ['grants apply', answer({ ...ME, policies_enforced: true, grants_applied: true })],
+    [
+      'nothing applies, which the other notice says',
+      answer({ ...ME, policies_enforced: false, grants_applied: false }),
+    ],
+  ])('keeps the approvals notice off when %s', async (_case, me) => {
+    stubFetch(me);
+    const client = renderPanel();
+    await waitFor(() => {
+      expect(client.getQueryState(['me'])?.status).not.toBe('pending');
+    });
+    await screen.findByText(/No standing approvals/);
+    expect(screen.queryByText(GRANTS_NOT_APPLIED)).toBeNull();
   });
 
   it('does not show the notice while /api/me has not answered', async () => {

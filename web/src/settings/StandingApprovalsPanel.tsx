@@ -23,7 +23,7 @@ export function StandingApprovalsPanel() {
   const { t } = useTranslation();
   const grantsQuery = useApprovalGrants();
   const revoke = useRevokeApprovalGrant();
-  const { policiesInert } = useCapabilities();
+  const { policiesInert, grantsInert } = useCapabilities();
   const grants = grantsQuery.data ?? [];
 
   return (
@@ -37,13 +37,18 @@ export function StandingApprovalsPanel() {
         </p>
       </div>
 
-      {policiesInert ? (
+      {policiesInert || grantsInert ? (
         // Under dev and local_trusted the gateway returns before it reads a policy or a grant,
-        // so without this both lists below would look active.
+        // and under server_production it refuses a gated call before it reads a grant, so
+        // without this the lists below would look active.
         <Alert role="status" className="border-warning bg-warning/10 text-warning">
           <ShieldOff aria-hidden="true" />
           <AlertDescription className="text-warning">
-            {t('settings.standingApprovals.notEnforced')}
+            {t(
+              policiesInert
+                ? 'settings.standingApprovals.notEnforced'
+                : 'settings.standingApprovals.grantsNotApplied',
+            )}
           </AlertDescription>
         </Alert>
       ) : null}

@@ -101,14 +101,15 @@ func (s *Server) registerAuditRoutes(mux *http.ServeMux) {
 // and the profile document's display name is a different (optionally blank) field. It is
 // empty when the lookup fails, and the caller must not render a bare interpolation of it.
 //
-// PoliciesEnforced is ServerConfig.PoliciesEnforced. It has no omitempty: false is the
-// value the cockpit's notice reads, and omitempty would drop exactly that one.
+// PoliciesEnforced and GrantsApplied are ServerConfig's. They have no omitempty: false is the
+// value the cockpit's notices read, and omitempty would drop exactly that one.
 type meDTO struct {
 	IdentityID       string   `json:"identity_id"`
 	Name             string   `json:"name"`
 	Capabilities     []string `json:"capabilities"`
 	ContextWindow    int      `json:"context_window"`
 	PoliciesEnforced bool     `json:"policies_enforced"`
+	GrantsApplied    bool     `json:"grants_applied"`
 }
 
 // handleMe returns the authenticated caller's own name + capability set. In production RequireAuth
@@ -141,6 +142,7 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 		Capabilities:     caps,
 		ContextWindow:    s.activeContextWindow(),
 		PoliciesEnforced: s.cfg.PoliciesEnforced,
+		GrantsApplied:    s.cfg.GrantsApplied,
 	})
 }
 
