@@ -769,7 +769,10 @@ Not shown: a job blocked on a tool that really destroys something; the VM run af
 **The shell's destructive command can be approved "always", that command only (2026-11-29).**
 The operator chose it over Hermes's pattern-family key, because Aura's patterns are all whole-tree
 or device wipes with no floor under them. The grant is keyed on the command and its directory and
-is listed with the other grants. Not shown: a live run; the VM ledger held one shell approval.
+is listed with the other grants. It pins the command's text, not what the text acts on (operator
+decision 2026-11-29, "senza limite"): a variable, a `$(...)`, a glob or a script the command calls
+can reach other files on a later run, and the card says so on every surface. Not shown: a live
+run; the VM ledger held one shell approval.
 
 **The shell's `rm` rule is removed: the box is the containment (2026-11-30).** The operator
 decided it ("Togliere il controllo"). The default destructive set loses its two `rm` patterns, so
@@ -802,9 +805,16 @@ covers those patterns only. This supersedes the "whole-tree" half of the 2026-11
     (`AURA_AGENT_COMMAND_HOOKS`) and other stdio MCP servers come from the operator's CLI or config.
 - **Not proven.** A future host bind mount, a host arm for `shell_exec`, or a model-writable hook
   or MCP command would reopen the risk. An `rm` still destroys what the box's volumes hold,
-  the workspace and the package caches included. No live run after the change. The scheduler's
-  own tier (`internal/scoring`) still grades an `agent_job` whose goal names `rm` as Destructive:
-  it is a separate keyword, untouched here.
+  the workspace and the package caches included. No live run after the change.
+
+**The scheduler's tier no longer grades `rm` as Destructive (2026-11-30).** The operator decided
+it the same day ("toglilo anche lì"). `internal/scoring`'s keyword graded an `agent_job` whose
+payload names `rm` as Destructive, so the gateway gated its scheduling like a deletion: a second
+`rm` check on damage the box already contains (the paragraph above). `delete`, `drop`, `purge`
+and `truncate` stay, because a job can reach mail, calendar or a database outside the box with
+them. Such a job is still approved before it is scheduled: the task tool asks for every
+`agent_job` (AG-016, `taskNeedsApproval`), and the gateway grades it Risky. Not proven: no live
+run; a job's `rm` runs only through `shell_exec`, whose own review is the paragraph above.
 
 **A background worker that asked for a change is not retried (2026-11-29).** Read from the code,
 not measured live: a failed delegation ran the whole worker again, up to 3 attempts, so a granted
