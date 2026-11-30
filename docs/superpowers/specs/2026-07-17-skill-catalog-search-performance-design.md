@@ -33,7 +33,10 @@ that operational and security scope.
 
 1. A rapid multi-character input produces one catalog request, not one request per
    keystroke.
-2. A cold live `docx` result is visible within 1.5 seconds of the final keystroke.
+2. A cold live `docx` result is visible within 3 seconds of the final keystroke. It was
+   1.5 seconds until 2026-11-30. That day skills.sh alone answered `docx` in 0.66, 1.57
+   and 1.80 s, and the live E2E failed on its latency, not on Aura's. The operator raised
+   the budget to 3 seconds.
 3. A repeated query served from Aura's cache is visible within 500 ms of the final
    keystroke.
 4. Stale prefix results never replace the latest query.
@@ -185,7 +188,7 @@ Each item is worth one point; completion requires **10/10**, not an average:
 2. Typing one character emits zero catalog requests.
 3. Typing `docx` rapidly emits exactly one catalog request with `q=docx`.
 4. An accessible loading status appears before the result settles.
-5. The cold result appears within 1.5 seconds of the final keystroke.
+5. The cold result appears within 3 seconds of the final keystroke (Goal 2).
 6. The current top result is `anthropics/skills@docx`; its compact install count
    matches a same-run response from the official skills.sh endpoint.
 7. Selecting that result fills the source field with the exact installable spec.
