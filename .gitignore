@@ -74,8 +74,8 @@ cover_gate.out*
 /phase071_agent_llm
 docs/*-live-soak-*.log
 
-# Claude Code: GSD installation is committed (vedi CLAUDE.md §GSD tooling).
-# Local cache/sessions transient are excluded.
+# Claude Code: the project skills and settings.json are force-added (`git add -f`);
+# local settings, worktrees and session state stay out.
 .claude/*
 skills-lock.json
 nul
