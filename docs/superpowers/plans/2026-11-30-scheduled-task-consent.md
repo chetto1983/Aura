@@ -50,7 +50,9 @@
 - Per task, only the task's own tests: `go test -race -count=1 -run '<names>' ./<touched>/`. Then commit and read the pre-commit hook output.
 - No repo-wide sweep per task: pre-push and CI run those (CLAUDE.md Gate 2).
 - `DBI <pkgs> -run <re>` = the db_integration tier on the **disposable** stack only (`scripts/lib/disposable_stack.sh`, `CI=true`, `-p 1`, torn down after). Never the live `aura` database, never the VM.
-- Web gates run from `D:/Aura/web`: `npx vitest run <files>`, `npm run lint`, `npm run typecheck`.
+- **Web gates.** `npm run lint`, `npm run typecheck` and `npm run format:check` run in WSL from `/mnt/d/Aura/web`, after `export PATH="$HOME/.local/bin:$HOME/go/bin:$PATH"`, since node is `~/.local/bin/node`.
+- **vitest.** It runs on Windows as `node node_modules/vitest/vitest.mjs run <files> --maxWorkers=4` once the win32 bindings are junctioned. Otherwise it runs in WSL, or CI's web-unit job is the proof.
+- `web/node_modules` is a Linux install. Never `npm install` in `web/` from Windows.
 
 **Execution rules** (operator's rule, 2026-11-30)
 - **Implementer model.** Tasks 2, 4, 6 and 9 get the strongest implementer model.
