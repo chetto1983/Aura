@@ -781,8 +781,9 @@ an `rm` runs in the box with no card in a chat and no refusal in a task. The oth
 `AURA_SHELL_DESTRUCTIVE_PATTERNS` works as before, and so does the "always" above, which now
 covers those patterns only. This supersedes the "whole-tree" half of the 2026-11-29 paragraph.
 - **Why.** The box contains the damage. `toHostConfig` (`internal/sandbox/usersandbox/translate.go`)
-  pins `Binds: nil` and mounts only the identity's `/workspace` volume, a tmpfs scratch and the
-  uv/npm/pip cache volumes; the docker socket has no mount path. `/workspace/documents` holds the
+  pins `Binds: nil` and mounts only the identity's `/workspace` volume, a tmpfs scratch, the
+  uv/npm/pip cache volumes and the `-uv-data` volume holding uv's managed Pythons; the docker
+  socket has no mount path. `/workspace/documents` holds the
   copies `document_open` writes, and the originals stay in the document store. An `rm` can only
   damage that identity's box workspace, a loss the operator accepted in exchange for no `rm` card.
 - **Measured.** Three review rounds on the regex `rm` patterns each opened a new fail-open hole,
@@ -799,8 +800,9 @@ covers those patterns only. This supersedes the "whole-tree" half of the 2026-11
   - `shell_exec` and its background jobs reach only the box router, which has no host arm;
   - the host processes a model call can start run a fixed program on a fixed argv shape, and the
     model supplies at most a validated value: `npx skills add` on an install source (intercepted
-    before the gate, so the `rm` rule never covered it), `git` on a `plugin_pack` ref, and
-    `pdftotext`/`pdftoppm` on a document file;
+    before the gate, so the `rm` rule never covered it), `git` on a `plugin_pack` ref,
+    `pdftotext`/`pdftoppm` on a document file, and `pg_dump` for a `backup_postgres` task, whose
+    argv comes from `AURA_DB_MIGRATE_URL` and `AURA_BACKUP_DIR`, with nothing from the model;
   - a plugin's MCP connectors run in the box; `aura skills snippet exec`, command hooks
     (`AURA_AGENT_COMMAND_HOOKS`) and other stdio MCP servers come from the operator's CLI or config.
 - **Not proven.** A future host bind mount, a host arm for `shell_exec`, or a model-writable hook

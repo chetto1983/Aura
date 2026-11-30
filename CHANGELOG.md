@@ -45,9 +45,11 @@ Notable changes to Aura, newest first. Each section is also the text of its
   nothing else; your documents' originals stay in the document store. Wiping a device
   (`mkfs`, `dd` onto `/dev/…`, a redirect into a disk) and the fork bomb still ask. A pattern
   list of your own in `AURA_SHELL_DESTRUCTIVE_PATTERNS` works as before.
-- A scheduled job whose goal names `rm` is no longer graded as a deletion. It is still approved
-  before it is scheduled, as every scheduled job is. A goal that names delete, drop, purge or
-  truncate is graded as before.
+- A scheduled job whose goal names `rm` is no longer graded as a deletion. When Aura schedules
+  it, it still waits for your approval, as every agent job does. When you schedule it yourself
+  with `aura task schedule`, it starts active like any other job you schedule there, and its
+  completion notice can wait for the end of quiet hours. A goal that names delete, drop, purge
+  or truncate is graded as before.
 - An `ask` or `deny` tool policy, `server_production`, and real deletions with no "Always
   approve" behave as before. Email and WhatsApp sends still go through their own message review,
   which an "Always approve" does not skip. WhatsApp `send_file`,
