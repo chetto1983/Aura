@@ -7,6 +7,7 @@ import (
 	"io"
 	"text/tabwriter"
 
+	"github.com/chetto1983/aura/internal/approvalgrants"
 	"github.com/chetto1983/aura/internal/approvalpolicies"
 )
 
@@ -22,6 +23,13 @@ type policyCLIStore interface {
 	Clear(ctx context.Context, identityID, tool, action string) (bool, error)
 }
 
+// policyCLIGrants is the grant seam an ask needs to revoke what it suspends; *approvalgrants.Store
+// satisfies it.
+type policyCLIGrants interface {
+	List(ctx context.Context, identityID string) ([]approvalgrants.Grant, error)
+	Revoke(ctx context.Context, identityID, tool, action string) (bool, error)
+}
+
 // policyCLIActor is the attribution a CLI write records: the CLI runs as the root operator
 // on the host, not as a signed-in principal.
 const policyCLIActor = "cli"
@@ -32,7 +40,8 @@ var errGatewayPolicyUsage = errors.New(gatewayUsage)
 // its uuid. It returns an error instead of exiting so the verbs are testable without a
 // database; runGateway prints it and exits 1.
 func gatewayPolicyCommand(
-	ctx context.Context, resolve func(string) (string, error), store policyCLIStore, args []string, out io.Writer,
+	ctx context.Context, resolve func(string) (string, error), store policyCLIStore, grants policyCLIGrants,
+	args []string, out io.Writer,
 ) error {
 	if len(args) < 2 {
 		return errGatewayPolicyUsage
@@ -60,11 +69,7 @@ func gatewayPolicyCommand(
 		if err != nil {
 			return err
 		}
-		if err := store.Set(ctx, identityID, tool, action, policy, policyCLIActor); err != nil {
-			return err
-		}
-		_, err = fmt.Fprintf(out, "ok: %q is now %s for %s\n", approvalpoliciesSubject(tool, action), policy, name)
-		return err
+		return gatewayPolicySet(ctx, store, grants, identityID, name, tool, action, policy, out)
 	case "clear":
 		if len(rest) < 1 || len(rest) > 2 {
 			return errGatewayPolicyUsage
@@ -88,6 +93,32 @@ func gatewayPolicyCommand(
 		return err
 	}
 	return errGatewayPolicyUsage
+}
+
+// gatewayPolicySet writes the policy, then for an ask revokes the standing grants it suspends, as
+// the cockpit's route does: the policy already outranks them, so a failed revoke leaves grants
+// that change nothing while the ask stands, and is reported.
+func gatewayPolicySet(
+	ctx context.Context, store policyCLIStore, grants policyCLIGrants,
+	identityID, name, tool, action string, policy approvalpolicies.Policy, out io.Writer,
+) error {
+	if err := store.Set(ctx, identityID, tool, action, policy, policyCLIActor); err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintf(out, "ok: %q is now %s for %s\n", approvalpoliciesSubject(tool, action), policy, name); err != nil {
+		return err
+	}
+	if policy != approvalpolicies.PolicyAsk {
+		return nil
+	}
+	revoked, err := approvalgrants.RevokeSuspended(ctx, grants, identityID, tool, action)
+	if err != nil {
+		return fmt.Errorf("the policy is set, but the standing approvals it suspends were not revoked: %w", err)
+	}
+	if revoked {
+		_, err = fmt.Fprintln(out, "ok: revoked the standing approvals it suspends")
+	}
+	return err
 }
 
 func gatewayPolicyList(ctx context.Context, store policyCLIStore, identityID string, out io.Writer) error {

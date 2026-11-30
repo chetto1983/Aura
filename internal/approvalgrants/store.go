@@ -162,3 +162,37 @@ func (s *Store) Revoke(ctx context.Context, identityID, tool, action string) (bo
 	}
 	return affected > 0, nil
 }
+
+// suspendable is the part of a grant store RevokeSuspended reads and writes; *Store satisfies it,
+// and so does each caller's own narrow seam.
+type suspendable interface {
+	List(ctx context.Context, identityID string) ([]Grant, error)
+	Revoke(ctx context.Context, identityID, tool, action string) (bool, error)
+}
+
+// RevokeSuspended drops the grants an ask policy on (tool, action) suspends and reports whether
+// any went: the subject's own, and for an ask on the whole tool every grant of that tool, which
+// covers the command a shell "always" carries as its action (the gateway's canStand reads the
+// tool-wide policy for it). The cockpit's policy route and `aura gateway policy set … ask` both
+// call it after the policy is written, so a cleared ask does not bring the grants back.
+func RevokeSuspended(ctx context.Context, store suspendable, identityID, tool, action string) (bool, error) {
+	revoked, err := store.Revoke(ctx, identityID, tool, action)
+	if err != nil || action != "" {
+		return revoked, err
+	}
+	grants, err := store.List(ctx, identityID)
+	if err != nil {
+		return revoked, err
+	}
+	for _, g := range grants {
+		if g.Tool != tool || g.Action == "" {
+			continue
+		}
+		removed, err := store.Revoke(ctx, identityID, g.Tool, g.Action)
+		if err != nil {
+			return revoked, err
+		}
+		revoked = revoked || removed
+	}
+	return revoked, nil
+}

@@ -4,10 +4,10 @@
 // mirroring runIdentity/runDB, not cobra: go.mod has no spf13/cobra and this codebase
 // dispatches subcommands with nested switches.
 //
-// It is a CLI and not a cockpit panel, and that is a stated debt, not an oversight: the
-// operator who GRANTS from the browser revokes from the terminal. What makes it liveable in
-// the meantime is that a grant is never silent — every call a standing grant lets through
-// records approval_scope in its reservation, so the audit view shows which grant did it.
+// The cockpit's standing-approvals panel lists and revokes the signed-in operator's own grants;
+// this CLI reaches any identity by name. A grant is never silent: every call a standing grant
+// lets through records approval_scope in its reservation, so the audit view shows which grant
+// did it.
 package main
 
 import (
@@ -53,7 +53,7 @@ func runGateway(args []string) {
 			}
 			return idn.ID, nil
 		}
-		if err := gatewayPolicyCommand(ctx, resolve, approvalpolicies.New(pool), args[1:], os.Stdout); err != nil {
+		if err := gatewayPolicyCommand(ctx, resolve, approvalpolicies.New(pool), approvalgrants.New(pool), args[1:], os.Stdout); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
