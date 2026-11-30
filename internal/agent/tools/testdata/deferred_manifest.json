@@ -5046,7 +5046,7 @@
         },
         "payload": {
           "type": "object",
-          "description": "Optional when action=schedule. The task payload: for a reminder {\"text\": \"...\"}, for an agent_job {\"goal\": \"...\"}, for a message {\"channel\":\"whatsapp\",\"recipient\":\"\u003cJID or number\u003e\",\"text\":\"...\"} or {\"channel\":\"email\",\"account\":\"\u003caccountId\u003e\",\"to\":[\"...\"],\"subject\":\"...\",\"text\":\"...\"}. Scanned for destructive intent (rm/drop/delete) which gates the task to pending_approval."
+          "description": "Optional when action=schedule. The task payload: for a reminder {\"text\": \"...\"}, for an agent_job {\"goal\": \"...\"}, for a message {\"channel\":\"whatsapp\",\"recipient\":\"\u003cJID or number\u003e\",\"text\":\"...\"} or {\"channel\":\"email\",\"account\":\"\u003caccountId\u003e\",\"to\":[\"...\"],\"subject\":\"...\",\"text\":\"...\"}. An agent_job always waits for the operator's approval before it is scheduled."
         },
         "step_budget": {
           "type": "integer",
