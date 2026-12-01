@@ -9,9 +9,11 @@ Notable changes to Aura, newest first. Each section is also the text of its
 
 - Dependabot now proposes a new version of every third-party image the stack runs (SearXNG,
   Postgres minors, ArcadeDB, Garage, kokoro, docker-socket-proxy, Prometheus, Tempo, Grafana and
-  the speech-to-text server), one pull request each, every Monday. Before, it watched only the
-  speech-to-text server, and SearXNG stayed a month on one version until web searches came back
-  empty.
+  the speech-to-text server), one pull request each, every Monday. Its first run, on 2026-11-30,
+  opened one for each of the eight that had a newer release; ArcadeDB and Tempo were already on
+  theirs. Before, it watched only the speech-to-text server, and SearXNG stayed a month on one
+  version until web searches came back empty. A Garage major, like a Postgres one, is never
+  proposed.
 - SearXNG and Postgres run the same images as before under new pins, `latest@sha256` and
   `18.6-alpine@sha256`, which Dependabot can move. A Postgres major still needs a data-directory
   upgrade and is never proposed.
@@ -23,9 +25,9 @@ Notable changes to Aura, newest first. Each section is also the text of its
   at the versions the box already ran, and uv is a pinned build stage, so Dependabot proposes
   both.
 - The weekly security scan reports what Dependabot cannot see: a new llama.cpp release, and new
-  commits in the projects the PIM and WhatsApp sidecars are forked from. Checked on
-  2026-11-30, it lists llama.cpp v1.1.0 against the v0.8.0 the stack runs, new commits in the
-  PIM's parent, and a newer whatsmeow than the WhatsApp fork pins. `docs/dependency-updates.md`
+  commits in the projects the PIM and WhatsApp sidecars are forked from. Its first report
+  (2026-11-30, issue #330) listed llama.cpp v1.1.0 against the v0.8.0 the stack runs, new commits
+  in the PIM's parent, and a newer whatsmeow than the WhatsApp fork pinned. `docs/dependency-updates.md`
   lists what watches each pin, and the tools left to a check at each release.
 
 ### An unanswered question says why in your language

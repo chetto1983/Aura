@@ -1,0 +1,83 @@
+# Sidecar update tracking: Dependabot, the upstream watch and the lab VM (2026-11-30 / 12-01)
+
+**What was tested:** Task 6 of `docs/superpowers/plans/2026-11-30-sidecar-update-tracking.md`, against spec `2026-11-30-sidecar-update-tracking-design.md`. The goal was that every pin the stack runs has a watcher, and that the new pins reach an appliance.
+
+**Shipped by:** `7d3c49dff` and its parents. The lab VM ran its edge image from 2026-11-30 16:09 UTC, applied by its own updater.
+
+## Dependabot's first run under the widened entry
+
+The run went at 2026-11-30, 15:54 UTC, triggered by the push that changed `.github/dependabot.yml`.
+
+| PR | Image | Move |
+|---|---|---|
+| #318 | chetto1983/aura-whisper-server | 2026.11.27.0624 → 2026.11.30.0634 |
+| #319 | remsky/kokoro-fastapi-cpu | v0.9.2 → v0.10.0 |
+| #320 | postgres | 18.6-alpine → 18.7-alpine (a minor; majors ignored) |
+| #322 | ghcr.io/searxng/searxng | `latest` → `latest`, digest only |
+| #323 | grafana/grafana | 13.2.5 → 13.3.2 |
+| #324 | prom/prometheus | v3.13.5 → v3.16.0 |
+| #325 | tecnativa/docker-socket-proxy | v0.5.0 → 3.4 |
+| #326 | dxflrs/garage | v2.4.1 → v2.6.0 |
+
+- **Images with no PR.** ArcadeDB and Tempo got none. Docker Hub on 2026-12-01 had 26.11.1 and 3.1.1 as their newest releases, the versions already pinned.
+- **The same run's other PRs:**
+  - #321, the pip group, moved `docker/aura-ingest` and `docker/aura-sandbox` in one PR;
+  - #328, the docker-base group, moved the uv stage in both Dockerfiles in one PR.
+
+## The weekly scan's upstream job
+
+The scheduled run was 46459393804 on 2026-11-30.
+- **Timing.** It started at 16:13 UTC, 11 h 32 min after its 04:41 cron, and so ran the workflow pushed that afternoon.
+- **The issue.** It opened issue #330.
+- **`Upstreams reviewed`: failure.** It listed exactly the three rows the plan expected:
+
+| upstream | reviewed | now |
+|---|---|---|
+| pim-upstream | 3b2762b7 | 3f641b80 |
+| whatsmeow | b2b1e71d | f669d7f5 |
+| llama.cpp | v0.8.0 | v1.1.0 |
+
+- **`Dependabot ran`: success**, including the pip entry under its new title.
+- **This replaces Step 5's dispatch.** The plan asked for a dispatched run, which opens no issue. The scheduled run shows more: the red job, the green job and the issue.
+- **A red Monday is expected** (review M8). whatsmeow moves almost weekly, so the `security-scan` issue stays open until each row is reviewed and its `reviewed` value bumped. Read that as the job working, not as a scan regression.
+
+## Lab VM
+
+The checks were read-only, over SSH by key as `aura`. `/opt/aura/.env` is not read.
+
+| Check | Result |
+|---|---|
+| `aura-whatsapp` `.Config.Image` | `ghcr.io/chetto1983/whatsapp-mcp:0.3.1@sha256:f2045e74…`, healthy (2026-11-30 16:10 and 2026-12-01 07:38) |
+| `AURA_WHATSAPP_MCP_IMAGE` in `.env` | updater journal, 2026-11-30 16:09:22: `env: retired AURA_WHATSAPP_MCP_IMAGE removed from .env.` |
+| `aura-searxng` `.Config.Image` | `ghcr.io/searxng/searxng:latest@sha256:ed612bca…`, healthy |
+| `aura-postgres` `.Config.Image` | `postgres:18.6-alpine@sha256:9ba53c7d…`, healthy |
+| `web_search` through the agent | 53 results. The `[aura-misura]` conversation was deleted. |
+| `whatsapp__list_chats` through the agent | 3 chats, and the link status answered |
+
+- **A 502 during the edge restart.** One `/agent/run` returned 502 while the updater restarted the edge. The retry answered.
+
+## The WhatsApp fork moves through a release
+
+- **The bump.** The scan's whatsmeow row was handled in the fork with `fix(deps): update whatsmeow to f669d7f`: chetto1983/whatsapp-mcp#19, merged as `e1170779f`.
+- **Local checks.** go build, vet, `go test -race` and golangci-lint v2.14.0 were all green in WSL.
+- **A fork-only trap.** GitHub had disabled workflows on the fork ("Workflows on this fork have been disabled"), while the REST API still reported Actions as enabled. Nothing ran on the PR or on the merge push.
+  - The operator approved re-enabling them on 2026-12-01.
+  - CI and Release Please were then dispatched by hand.
+- **The release itself is not part of this file.** Release 0.3.2, Aura's Dependabot PR for the pin, and the `reviewed` bump of the whatsmeow row are tracked in the ledger.
+
+## Verdict
+
+- **Every pin has a watcher.**
+  - Dependabot proposed every third-party image that had a newer release.
+  - The upstream job reported the three upstreams Dependabot cannot read.
+  - The appliance runs the new pins, and the retired key is gone.
+- **Score: 9.8/10.**
+  - Every check the plan names was measured.
+  - The fork's release path depended on a GitHub setting the plan had not foreseen. It was found and fixed the same day.
+
+## What this does not prove
+
+- **Postgres and Garage majors held back.** Only the ignore rules and `TestComposePinsDependabotCanMove` assert this. No major was released in the window.
+- **That a `reviewed` bump clears its row on the next run.** No row has been bumped and re-scanned yet.
+- **The sidecar PRs themselves.** Each is measured as it merges: release notes first, then the container healthy and working on the VM.
+- **The cron's usual delay.** 11 h 32 min is one sample.
