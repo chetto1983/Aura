@@ -3,40 +3,39 @@
 # out. Measured with OSV-Scanner 2.7.0 on 2026-10-24: once ignoreUntil has passed, the finding
 # is reported again.
 
-# zip 3.0.0 in WordCraft, DeckCraft and GridCraft (fixed in zip 9.0.0, which their engines do not
-# use yet; on 2026-11-20 the pinned tags, v0.18.1, v0.18.1 and v0.19.1, still lock it as a
-# dependency of each engine crate).
+# zip 3.0.0 in DeckCraft (fixed in zip 9.0.0). On 2026-12-01 GridCraft v0.20.0 and WordCraft
+# v0.19.1 lock zip 9.x only; DeckCraft v0.20.0 still locks 3.0.0 for its engine, format, pptx and
+# cli crates, beside 9.1.0.
 # The operator approved the first two acceptances on 2026-10-24, the other three on 2026-11-03
-# (issue #212).
+# (issue #212), when WordCraft and GridCraft locked it too.
 # Every advisory concerns ZipArchive::extract() and ZipStreamReader::extract() writing to a
 # filesystem: SUID/SGID bits kept, permissions applied through symlinks, a symlink target buffer
 # sized from the declared length, file names taken from the local header instead of the central
-# directory. No source file of the three apps calls either: checked again on 2026-11-20 at the
-# pinned tags, whose web builds are now all official, they use only ZipArchive::new, by_name,
-# by_index and ZipWriter. On wasm32-unknown-unknown, the only target these builds ship, the
-# standard library has no filesystem to extract to, and zip 3.0.0 compiles the symlink branch only
-# for unix and windows.
+# directory. No source file of DeckCraft calls either: checked again on 2026-12-01 at v0.20.0
+# (84 ZipArchive::new sites, no extract, no ZipStreamReader). On wasm32-unknown-unknown, the only
+# target its web build ships, the standard library has no filesystem to extract to, and zip 3.0.0
+# compiles the symlink branch only for unix and windows.
 [[IgnoredVulns]]
 id = "RUSTSEC-2026-0367"
 ignoreUntil = 2027-01-22
-reason = "zip extract() to a filesystem: not called by WordCraft, DeckCraft or GridCraft, and wasm32-unknown-unknown has no filesystem"
+reason = "zip extract() to a filesystem: not called by DeckCraft, and wasm32-unknown-unknown has no filesystem"
 
 [[IgnoredVulns]]
 id = "RUSTSEC-2026-0369"
 ignoreUntil = 2027-01-22
-reason = "zip extract() to a filesystem: not called by WordCraft, DeckCraft or GridCraft, and wasm32-unknown-unknown has no filesystem"
+reason = "zip extract() to a filesystem: not called by DeckCraft, and wasm32-unknown-unknown has no filesystem"
 
 [[IgnoredVulns]]
 id = "RUSTSEC-2026-0429"
 ignoreUntil = 2027-02-01
-reason = "zip extract() symlink buffer: not called by WordCraft, DeckCraft or GridCraft, and not compiled for wasm32-unknown-unknown"
+reason = "zip extract() symlink buffer: not called by DeckCraft, and not compiled for wasm32-unknown-unknown"
 
 [[IgnoredVulns]]
 id = "GHSA-q7v9-x93c-xqv3"
 ignoreUntil = 2027-02-01
-reason = "zip extract() symlink buffer: not called by WordCraft, DeckCraft or GridCraft, and not compiled for wasm32-unknown-unknown"
+reason = "zip extract() symlink buffer: not called by DeckCraft, and not compiled for wasm32-unknown-unknown"
 
 [[IgnoredVulns]]
 id = "GHSA-m665-v7pm-7grj"
 ignoreUntil = 2027-02-01
-reason = "zip ZipStreamReader::extract() to a filesystem: not called by WordCraft, DeckCraft or GridCraft, and wasm32-unknown-unknown has no filesystem"
+reason = "zip ZipStreamReader::extract() to a filesystem: not called by DeckCraft, and wasm32-unknown-unknown has no filesystem"
