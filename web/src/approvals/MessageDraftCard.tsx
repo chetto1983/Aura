@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Mail, MessageCircle, ShieldCheck } from 'lucide-react';
+import { HtmlBodyField } from './HtmlBodyField';
 import type { MessageDraft, ResolveMessageDraft } from './useThreadMessageDrafts';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -52,7 +53,8 @@ export function MessageDraftCard({ draft, busy, onResolve }: MessageDraftCardPro
   const [message, setMessage] = useState(value(args.message));
   const [error, setError] = useState('');
   const email = draft.channel === 'email';
-  const multipart = value(args.bodyFormat).toLowerCase() === 'multipart';
+  const bodyFormat = value(args.bodyFormat).toLowerCase();
+  const multipart = bodyFormat === 'multipart';
   const editable = draft.status === 'pending';
   const destination = email ? splitAddresses(to).join(', ') : recipient.trim();
   const sendingAccount = draft.sender
@@ -186,18 +188,14 @@ export function MessageDraftCard({ draft, busy, onResolve }: MessageDraftCardPro
                       required
                     />
                   </div>
-                  <div className="space-y-1">
-                    <Label htmlFor={`draft-html-${draft.id}`}>{t('messageDraft.htmlBody')}</Label>
-                    <Textarea
-                      id={`draft-html-${draft.id}`}
-                      value={htmlBody}
-                      onChange={(event) => {
-                        setHtmlBody(event.target.value);
-                      }}
-                      required
-                    />
-                  </div>
+                  <HtmlBodyField
+                    label={t('messageDraft.htmlBody')}
+                    value={htmlBody}
+                    onChange={setHtmlBody}
+                  />
                 </>
+              ) : bodyFormat === 'html' ? (
+                <HtmlBodyField label={t('messageDraft.body')} value={body} onChange={setBody} />
               ) : (
                 <div className="space-y-1">
                   <Label htmlFor={`draft-body-${draft.id}`}>{t('messageDraft.body')}</Label>
