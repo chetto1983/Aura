@@ -1,5 +1,7 @@
 # Scheduled tasks run on a consent approved at creation. Implementation plan
 
+> **Superseded on 2026-12-01, never executed.** After the measurement in `docs/superpowers/verification/2026-12-01-scheduled-tasks-measured.md`, the operator chose a trial-based design: `docs/superpowers/specs/2026-12-01-scheduled-task-trial-consent-design.md`. Do not execute this plan.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** An `agent_job` carries the `(tool, action)` subjects it may use, with an ask-first subset. One card approves the subjects with the goal. Each run is a real chat turn in its own conversation. A call outside the consent is refused. An ask-first call parks with the chat's card for 24 h, with one Telegram push. The creation sweep, the reminders, the lapse and the `agentjob.go` loop are deleted.
