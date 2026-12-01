@@ -17,19 +17,22 @@ A pin in none of the three goes stale in silence. SearXNG did, from 2026-10-24 t
 | aura-ingest and box Python packages | `docker/aura-ingest/requirements.txt`, `docker/aura-sandbox/requirements.txt` | Dependabot `pip` |
 | GitHub Actions | `.github/workflows/` | Dependabot `github-actions` |
 | Dockerfile bases, uv included (a named `FROM … AS uv` stage) | `docker/{aura,aura-sandbox,aura-egress,aura-ingest,arcadedb-mcp,caddy,cloudflared}` | Dependabot `docker`, majors ignored |
-| SearXNG (`latest@sha256`), Postgres (`N.N-alpine@sha256`, minors), ArcadeDB, Garage, kokoro, docker-socket-proxy, Prometheus, Tempo, Grafana, aura-stt | `compose.yaml` | Dependabot `docker-compose`, one PR each |
+| SearXNG (`latest@sha256`), Postgres (`N.N-alpine@sha256`, minors), ArcadeDB, Garage (minors), kokoro, docker-socket-proxy, Prometheus, Tempo, Grafana, aura-stt | `compose.yaml` | Dependabot `docker-compose`, one PR each |
 | llama.cpp server builds | compose files, `.github/compose.ci-cache.yaml`, `ci.yml` | scan row `llama.cpp` |
 | aura-pim-mcp | `compose.yaml` (fork commit sha) | scan row `pim-upstream` (the fork's parent); the fork's own Dependabot for its dependencies |
 | whatsapp-mcp | `compose.yaml` (fork release `X.Y.Z@sha256`), `ci.yml`, `scripts/mcp_live_integration.sh` | Dependabot `docker-compose`, which moves compose alone: `TestTheWhatsAppImageIsPinnedEverywhere` names the other two files; scan rows `whatsapp-upstream` and `whatsmeow` |
 | Postgres majors | `compose.yaml` | by hand: a major is a `pg_upgrade` of the volume |
+| Garage majors | `compose.yaml`, `docker/aura/Dockerfile` | by hand: a major can need a layout or metadata migration, and both files move together |
 | Craft web build base | `docker/aura-craft-web` | by hand, when the Craft image is republished (`TestCraftWebImagePinMatchesItsInputs`) |
 | The rest | see the checklist | release cut |
 
-Three Dependabot PRs need more than compose moved by hand, and a test says which:
-- **Garage:** move `FROM dxflrs/garage:… AS garagebin` in `docker/aura/Dockerfile` in the same PR
+Three Dependabot PRs need more than compose moved, and a test says which. A `dependabot/*` branch
+is never pushed to: close the PR and move compose.yaml and the other files in one commit on master
+(CLAUDE.md, the Dependabot rule).
+- **Garage:** `FROM dxflrs/garage:… AS garagebin` in `docker/aura/Dockerfile`
   (`TestGarageBootstrapCLIMatchesTheServerPin`).
-- **WhatsApp:** move the pin in `.github/workflows/ci.yml` (two jobs) and
-  `scripts/mcp_live_integration.sh` in the same PR (`TestTheWhatsAppImageIsPinnedEverywhere`).
+- **WhatsApp:** the pin in `.github/workflows/ci.yml` (two jobs) and
+  `scripts/mcp_live_integration.sh` (`TestTheWhatsAppImageIsPinnedEverywhere`).
 - **A SearXNG digest PR:** re-check `searxng/settings.yml` against the new image.
 
 ## Manual checklist, at each release cut

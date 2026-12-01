@@ -5474,6 +5474,27 @@ or preview a layout. Measured 2026-10-27 on `dxflrs/garage:v2.4.1`:
 Aura's preflight refused the first cluster and booted on the second. A `server_production`
 deployment whose Garage keeps one copy no longer boots.
 
+**Garage v2.6.0 is a one-way move (2026-12-01).** Upstream's v2.5.0 says a node that ran it must
+never go back to an older version. The server pin and the bootstrap CLI moved from v2.4.1 to v2.6.0
+together.
+
+Measured on a throwaway volume with `docker/garage/garage.toml`:
+- v2.4.1 was bootstrapped with `scripts/garage_bootstrap.sh`'s commands, and an object was
+  written over S3;
+- v2.6.0 then started on the same volume:
+  - the bootstrap needed no role and created nothing;
+  - the object read back byte-identical;
+  - a new write succeeded.
+- **The admin port.** Since v2.6.0 the loopback-only admin port also serves a static web UI at
+  `/ui/` with no token (200). The admin API still answers 403 without the token.
+- **The lab VM's `garage-data`.** It was snapshotted (`garage meta snapshot --all`) and tarred
+  before the move.
+- **Rollback.** An image rollback across it already fails on the migration-head check.
+
+Not shown:
+- a two-node layout;
+- a volume of real size: the VM's is 4.9 MB.
+
 What this does not show:
 - a cluster of three or more nodes;
 - a layout in the middle of a rebalance (the count rounds down);
@@ -6031,8 +6052,9 @@ Measured:
   - `Dependabot ran` was green, with the pip entry's new title.
 
 Not shown:
-- a Postgres or Garage major being held back, which only the ignore rule and
-  `TestComposePinsDependabotCanMove` assert;
+- a Postgres or Garage major being held back. For Postgres only the ignore rule and
+  `TestComposePinsDependabotCanMove`'s `18.N` shape assert it; for Garage the ignore rule, and
+  `TestGarageBootstrapCLIMatchesTheServerPin` turns any compose-only Garage PR red;
 - that the `reviewed` bump clears the row on the next run.
 
 Evidence: `docs/superpowers/verification/2026-12-01-sidecar-update-tracking.md`.

@@ -71,13 +71,16 @@ The checks were read-only, over SSH by key as `aura`. `/opt/aura/.env` is not re
   - Dependabot proposed every third-party image that had a newer release.
   - The upstream job reported the three upstreams Dependabot cannot read.
   - The appliance runs the new pins, and the retired key is gone.
-- **Score: 9.8/10.**
+- **Score: 9.8/10, so this file does not close the plan** (the Definition of Done asks for more than 9.8).
   - Every check the plan names was measured.
   - The fork's release path depended on a GitHub setting the plan had not foreseen. It was found and fixed the same day.
+  - **What holds it at 9.8:** the acknowledge half of the loop has not run. A bumped `reviewed` value clearing its row on the next scheduled scan closes it: whatsmeow, once Aura pins the fork's 0.3.2.
 
 ## What this does not prove
 
-- **Postgres and Garage majors held back.** Only the ignore rules and `TestComposePinsDependabotCanMove` assert this. No major was released in the window.
+- **Postgres and Garage majors held back.** No major was released in the window.
+  - Postgres: only the ignore rule and `TestComposePinsDependabotCanMove`'s `18.N` shape assert it.
+  - Garage: the ignore rule, and `TestGarageBootstrapCLIMatchesTheServerPin` turns any compose-only Garage PR red.
 - **That a `reviewed` bump clears its row on the next run.** No row has been bumped and re-scanned yet.
 - **The sidecar PRs themselves.** Each is measured as it merges: release notes first, then the container healthy and working on the VM.
 - **The cron's usual delay.** 11 h 32 min is one sample.
