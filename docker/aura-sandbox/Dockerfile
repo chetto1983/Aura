@@ -127,8 +127,8 @@ RUN apt-get update \
 # had no way to learn otherwise except by burning a call on the failure. Measured 2026-09-07
 # on aura-sandbox:latest: rc=1, no network reached.
 #
-# The build below already passes --break-system-packages for exactly this reason; this makes
-# the same allowance true for the agent, which is the only user that matters at runtime. The
+# The ENV gives the build's pip below and the agent's pip the same allowance; the agent is the
+# only user that matters at runtime. The
 # usual objection to it -- do not let pip fight the system package manager on a real machine
 # -- does not apply here: this container IS the isolation boundary, it is disposable, and
 # `python3 -m venv` remains available for anyone who wants one.

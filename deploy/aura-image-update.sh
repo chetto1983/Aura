@@ -42,7 +42,8 @@ MCP_RECORD=mcp_sidecars.recorded
 # origin on every Google connect and serves the callback itself. AURA_PIM_MCP_IMAGE and
 # AURA_WHATSAPP_MCP_IMAGE went when those sidecars moved to compose pins (2026-11-24, 2026-11-30).
 RETIRED_ENV_KEYS=(POSTGRES_IMAGE AURA_EMBED_IMAGE AURA_EMBED_MODEL_PATH AURA_EMBED_MODEL_URL AURA_EMBED_DIMENSIONS AURA_OTEL_ENDPOINT AURA_PIM_EXTERNAL_BASE_URL AURA_PIM_MCP_IMAGE AURA_WHATSAPP_MCP_IMAGE)
-# Repo-built services on the edge channel's moving tags, refreshed after aura.
+# Services refreshed after aura: the repo-built ones on the edge channel's moving tags, and the
+# two forks (aura-pim-mcp, whatsapp) on compose.yaml's release pins.
 SIDECARS=(arcadedb-mcp aura-pim-mcp whatsapp caddy aura-ingest aura-cloudflared)
 # The ones aura mounts as MCP servers, internal/mcp/manager/catalog.go's HTTP recipes.
 MCP_SIDECARS=(arcadedb-mcp aura-pim-mcp whatsapp)

@@ -51,12 +51,14 @@ func TestThirdPartyImagesArePinnedWhereTheUpdaterDeliversThem(t *testing.T) {
 // docker/lib/dependabot/docker/tag.rb). A SearXNG date-hash tag whose hash starts with a digit
 // opens no PR at all, and an alpine3.NN suffix must match exactly, so a new Alpine stops
 // Postgres's PRs: both stalled for a month before (spec 2026-11-30-sidecar-update-tracking,
-// Q2). The shape is the contract, not the version, so a correct bump stays green.
+// Q2). The shape is the contract, not the version, so a correct bump stays green. Postgres is
+// held to 18: a major is a data-directory upgrade (pg_upgrade), never a pin change, and CI starts
+// on a fresh volume, so nothing else would turn a 19.x PR red if the dependabot.yml ignore missed.
 func TestComposePinsDependabotCanMove(t *testing.T) {
 	compose := readProjectFile(t, repoRootForTest(t), "compose.yaml")
 	for repo, shape := range map[string]string{
 		"ghcr.io/searxng/searxng": `^ghcr\.io/searxng/searxng:latest@sha256:[0-9a-f]{64}$`,
-		"postgres":                `^postgres:\d+\.\d+-alpine@sha256:[0-9a-f]{64}$`,
+		"postgres":                `^postgres:18\.\d+-alpine@sha256:[0-9a-f]{64}$`,
 		"arcadedata/arcadedb":     `^arcadedata/arcadedb:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$`,
 	} {
 		refs := composeImages(compose, repo)
