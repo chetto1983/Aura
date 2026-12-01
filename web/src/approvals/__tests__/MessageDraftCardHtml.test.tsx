@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '../../i18n/i18n';
 import { MessageDraftCard } from '../MessageDraftCard';
 import type { MessageDraft, ResolveMessageDraft } from '../useThreadMessageDrafts';
@@ -160,6 +160,65 @@ describe('MessageDraftCard with an HTML body', () => {
       expect(resolve).toHaveBeenCalled();
     });
     expect(sentOverrides(resolve)).toMatchObject({ textBody: 'Ciao', htmlBody: TABLE_HTML });
+  });
+
+  it('warns before an edit drops what the mail editor cannot keep, and only then', async () => {
+    renderDraft(htmlDraft());
+    expect(screen.queryByRole('note')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    await screen.findByRole('toolbar', { name: 'Formatting' });
+    expect(screen.getByRole('note').textContent).toBe(
+      'Editing removes the tables, images and styles the editor does not support from the message.',
+    );
+    cleanup();
+
+    renderDraft(
+      htmlDraft({
+        body: '<p>Ciao <b>Davide</b>, <a href="https://go.dev" target="_blank">go</a></p><ol start="2"><li>uno</li></ol>',
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    await screen.findByRole('toolbar', { name: 'Formatting' });
+    expect(screen.queryByRole('note')).toBeNull();
+  });
+
+  it.each([
+    ['an image', '<p>Ciao</p><img src="data:,">'],
+    ['an inline style', '<p style="color:red">Ciao</p>'],
+    ['a div', '<div>Ciao</div>'],
+    ['a link the editor refuses', '<p><a href="tel:+390000">chiama</a></p>'],
+  ])('warns for %s', async (_, body) => {
+    renderDraft(htmlDraft({ body }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    await screen.findByRole('toolbar', { name: 'Formatting' });
+    expect(screen.getByRole('note')).toBeTruthy();
+  });
+
+  it('refuses to send a blank HTML body, edited or not', async () => {
+    for (const draft of [
+      htmlDraft({ body: '' }),
+      htmlDraft({ body: '<p></p><p> </p>' }),
+      htmlDraft({ body: undefined, bodyFormat: 'multipart', textBody: 'Ciao', htmlBody: '' }),
+    ]) {
+      const resolve = renderDraft(draft);
+      const send = screen.getByRole('button', { name: 'Send message' });
+      expect(send.hasAttribute('disabled')).toBe(true);
+      // Enter in a field submits the form without the button: the send must refuse it too.
+      const form = send.closest('form');
+      if (form === null) throw new Error('the send button is outside its form');
+      fireEvent.submit(form);
+      expect(resolve).not.toHaveBeenCalled();
+      cleanup();
+    }
+
+    renderDraft(htmlDraft({ body: '<p></p>' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Bulleted list' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    expect(preview().getAttribute('srcdoc')).toContain('<ul><li><p></p></li></ul>');
+    expect(screen.getByRole('button', { name: 'Send message' }).hasAttribute('disabled')).toBe(
+      true,
+    );
   });
 
   it('keeps a plain-text body in a text area', () => {

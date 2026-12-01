@@ -4,6 +4,7 @@ import { CalendarClock, Check, TriangleAlert } from 'lucide-react';
 import type { ConsentSubject, ScheduledConsent } from './scheduledConsent';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { WarningNote } from '@/components/WarningNote';
 import { cn } from '@/lib/utils';
 
 // ScheduledConsentCard is the body of an agent_job's approval card: what the task does, when,
@@ -94,17 +95,11 @@ export function ScheduledConsentCard({ consent }: ScheduledConsentCardProps) {
         </div>
 
         {consent.open.length > 0 ? (
-          <div
-            role="note"
-            className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning"
-          >
-            <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-            <span className="wrap-anywhere">
-              {t('approval.question.scheduledConsent.openEgress', {
-                tools: consent.open.join(', '),
-              })}
-            </span>
-          </div>
+          <WarningNote>
+            {t('approval.question.scheduledConsent.openEgress', {
+              tools: consent.open.join(', '),
+            })}
+          </WarningNote>
         ) : null}
       </div>
     </section>

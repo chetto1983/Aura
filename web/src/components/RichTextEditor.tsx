@@ -3,6 +3,7 @@ import { EditorContent, useEditor, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { Markdown } from 'tiptap-markdown';
 import { useTranslation } from 'react-i18next';
+import { MAIL_HREF } from './mailHtml';
 import { RichTextLinkButton } from './RichTextLinkButton';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -103,10 +104,6 @@ const TOOLS: Record<RichTextFormat, readonly (Tool | typeof LINK)[]> = {
   ],
 };
 
-/** A mail's links reach the recipient's client: web and mail addresses only. The Link mark
- * applies it to the links it parses and to setLink alike. */
-const MAIL_HREF = /^(?:https?:\/\/\S|mailto:\S)/i;
-
 function extensions(format: RichTextFormat) {
   if (format === 'markdown') {
     return [
@@ -116,6 +113,7 @@ function extensions(format: RichTextFormat) {
       Markdown.configure({ html: false, breaks: false, transformPastedText: true }),
     ];
   }
+  // mailHtml.ts mirrors this set to warn before an edit drops what it cannot keep: change both.
   return [
     StarterKit.configure({
       blockquote: false,

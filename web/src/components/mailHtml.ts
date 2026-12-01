@@ -1,0 +1,43 @@
+// What the mail ('html') mode of RichTextEditor keeps of an HTML body, read off the extensions
+// it loads (StarterKit 3.35 without blockquote, code, codeBlock, heading, horizontalRule and
+// strike): the tags their parseHTML rules match and the attributes they read. Anything else
+// in a draft is dropped when the editor opens it.
+
+/** Links reach the recipient's client: web and mail addresses only. The Link mark applies it
+ * to the links it parses and to setLink alike. */
+export const MAIL_HREF = /^(?:https?:\/\/\S|mailto:\S)/i;
+
+const KEPT: Readonly<Record<string, readonly string[]>> = {
+  p: [],
+  br: [],
+  strong: [],
+  b: [],
+  em: [],
+  i: [],
+  u: [],
+  ul: [],
+  li: [],
+  ol: ['start', 'type'],
+  a: ['href', 'target', 'rel', 'class', 'title'],
+};
+
+/** The parser's own wrappers: their tags are not the draft's, their attributes are. */
+const WRAPPERS = new Set(['html', 'head', 'body']);
+
+/** True when opening `html` in the mail editor would lose a tag, an attribute or a link. */
+export function mailEditorDrops(html: string): boolean {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  return [...doc.querySelectorAll('*')].some((element) => {
+    const tag = element.localName;
+    const kept = WRAPPERS.has(tag) ? [] : KEPT[tag];
+    if (kept === undefined) return true;
+    if (element.getAttributeNames().some((name) => !kept.includes(name))) return true;
+    return tag === 'a' && !MAIL_HREF.test(element.getAttribute('href') ?? '');
+  });
+}
+
+/** True when `html` carries nothing to read: no text and no image, as an emptied editor. */
+export function blankHtml(html: string): boolean {
+  const body = new DOMParser().parseFromString(html, 'text/html').body;
+  return body.textContent.trim() === '' && body.querySelector('img') === null;
+}
