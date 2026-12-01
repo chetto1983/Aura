@@ -40,7 +40,7 @@ RUN set -eu; \
 
 # Keep in lockstep with the garage service pin in compose.yaml — the bootstrap
 # CLI talks native RPC to the server and Garage wants matched versions.
-FROM dxflrs/garage:v2.4.1 AS garagebin
+FROM dxflrs/garage:v2.6.0 AS garagebin
 
 # A named stage, not a COPY --from image: Dependabot parses FROM lines only. Same uv as the box
 # (docker/aura-sandbox/Dockerfile), so the daemon's and the box's shell work agree.
