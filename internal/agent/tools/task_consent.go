@@ -109,7 +109,10 @@ func (t *TaskTool) reviewAgentJob(ctx context.Context, raw json.RawMessage, a ta
 		return CallReview{}, errors.New("task schedule: the agent_job's approval card cannot be shown (its goal or tool list is too long for one card). " +
 			"Shorten the goal or the tools list and call it again. Nothing was scheduled")
 	}
-	return CallReview{Needed: true, Question: question, Presentation: card, ExecuteArgs: executeArgs, Binding: digest}, nil
+	return CallReview{
+		Needed: true, Question: question, Presentation: card, ExecuteArgs: executeArgs, Binding: digest,
+		RanNote: "with the tool list the operator approved on its card",
+	}, nil
 }
 
 // trialEvidence reads this conversation's last 24 hours. The marks inform the operator and never

@@ -19,22 +19,11 @@ const (
 	OpenEgress
 )
 
-func (d Destination) String() string {
-	switch d {
-	case Outbound:
-		return "outbound"
-	case Egress:
-		return "egress"
-	case OpenEgress:
-		return "open_egress"
-	default:
-		return "none"
-	}
-}
-
 // The three tables of the spec's §"The consent", read against the mounted schemas on
 // 2026-12-01: the PIM's SendEmailTool/CreateEventTool/UpdateEventTool (aura-pim-mcp 68f8935),
-// the WhatsApp recipe's send tools, the browser recipe's URL tools and web_fetch.
+// the WhatsApp send tools' `recipient` in the deployed manifest
+// (internal/agent/tools/testdata/deferred_manifest.json), the browser tools' `url`
+// (mcptools.browserArgumentFields) and web_fetch's.
 var (
 	// outboundFields are the argument fields that name an outbound subject's recipients. An
 	// event with no attendees reaches nobody.

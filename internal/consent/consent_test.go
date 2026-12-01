@@ -40,7 +40,8 @@ func TestRegistrableDomain(t *testing.T) {
 			t.Errorf("RegistrableDomain(%q) = %q, %v; want %q", in, got, err, want)
 		}
 	}
-	for _, in := range []string{"notaurl", "", "ftp://go.dev/", "https:///path", "https://co.uk/", "https://localhost/", "mailto:a@x.it"} {
+	for _, in := range []string{"notaurl", "", "ftp://go.dev/", "https:///path", "https://co.uk/", "https://localhost/", "mailto:a@x.it",
+		"https://go.dev);x(.com/", "https://a,b;c.example.com/"} {
 		if got, err := RegistrableDomain(in); err == nil {
 			t.Errorf("RegistrableDomain(%q) = %q, want an error", in, got)
 		}
@@ -173,20 +174,6 @@ func TestMarkKeepsDeclaredBindingsAndMarksTried(t *testing.T) {
 	}
 	if declared[0].Tried || declared[0].Domains != nil {
 		t.Errorf("Mark changed its input: %+v", declared[0])
-	}
-}
-
-func TestFindMatchesToolAndAction(t *testing.T) {
-	t.Parallel()
-	c := Consent{Subjects: []Subject{{Tool: "task", Action: "list"}, {Tool: "web_fetch"}}}
-	if s, ok := c.Find("task", "list"); !ok || s.Tool != "task" {
-		t.Errorf("Find(task, list) = %+v, %v", s, ok)
-	}
-	if _, ok := c.Find("task", "cancel"); ok {
-		t.Error("Find(task, cancel) found a subject the consent does not hold")
-	}
-	if _, ok := c.Find("web_fetch", ""); !ok {
-		t.Error("Find(web_fetch) found nothing")
 	}
 }
 

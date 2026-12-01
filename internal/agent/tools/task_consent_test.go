@@ -159,7 +159,7 @@ func TestAnAgentJobScheduleParksOneCardWithMarks(t *testing.T) {
 	if !review.Needed || review.Question != want {
 		t.Fatalf("review question:\n%s\nwant:\n%s", review.Question, want)
 	}
-	if review.Binding != digest || review.StandingAction != "" || review.RanNote != "" ||
+	if review.Binding != digest || review.StandingAction != "" || review.RanNote != "with the tool list the operator approved on its card" ||
 		review.Presentation.Key != approvaltext.ScheduledConsentKey || review.Presentation.Params["open"] != "shell_exec" {
 		t.Fatalf("review = %+v", review)
 	}
