@@ -45,17 +45,6 @@ export const skillsEn = {
     alwaysHint:
       'Enters the prompt every turn. It costs context — keep it for what is always needed.',
     bodyLabel: 'Skill body',
-    toolbarLabel: 'Formatting',
-    format: {
-      h2: 'Heading',
-      bold: 'Bold',
-      italic: 'Italic',
-      bulletList: 'Bulleted list',
-      orderedList: 'Numbered list',
-      code: 'Inline code',
-      codeBlock: 'Code block',
-      blockquote: 'Quote',
-    },
     markdownHint: 'markdown · what you write is what lands in SKILL.md',
     liveNote:
       'Takes effect on save. The skill is available to the agent immediately — no pending state, no approval. The audit row is written either way.',
@@ -170,17 +159,6 @@ export const skillsIt = {
     alwaysLabel: 'Sempre attiva',
     alwaysHint: 'Entra nel prompt a ogni turno. Costa contesto: tienila per ciò che serve sempre.',
     bodyLabel: 'Corpo della skill',
-    toolbarLabel: 'Formattazione',
-    format: {
-      h2: 'Titolo',
-      bold: 'Grassetto',
-      italic: 'Corsivo',
-      bulletList: 'Elenco puntato',
-      orderedList: 'Elenco numerato',
-      code: 'Codice inline',
-      codeBlock: 'Blocco di codice',
-      blockquote: 'Citazione',
-    },
     markdownHint: 'markdown · quello che scrivi è quello che finisce in SKILL.md',
     liveNote:
       "Effetto immediato. Salvando, la skill è subito disponibile all'agente: niente stato «in attesa», niente approvazione. La riga di audit viene scritta comunque.",

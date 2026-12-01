@@ -2,6 +2,7 @@ import { conversationsEn, conversationsIt } from './resources.conversations';
 import { adminEn, adminIt } from './resources.admin';
 import { chatReasoningEn, chatReasoningIt, chatToolEn, chatToolIt } from './resources.chatactivity';
 import { messageDraftEn, messageDraftIt } from './resources.messageDraft';
+import { richTextEn, richTextIt } from './resources.richText';
 import {
   chatCompactionEn,
   chatCompactionIt,
@@ -59,6 +60,7 @@ export const resources = {
       },
       ...loginEn,
       messageDraft: messageDraftEn,
+      richText: richTextEn,
       shell: {
         primaryNav: 'Primary',
         mobileModes: 'Modes',
@@ -321,6 +323,7 @@ export const resources = {
       },
       ...loginIt,
       messageDraft: messageDraftIt,
+      richText: richTextIt,
       shell: {
         primaryNav: 'Principale',
         mobileModes: 'Modalità',
