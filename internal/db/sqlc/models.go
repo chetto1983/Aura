@@ -799,6 +799,36 @@ type AuraRetentionOperations struct {
 	CompletedAt    pgtype.Timestamptz `json:"completed_at"`
 }
 
+// Append-only audit of a scheduled task's consent: grants, additions, suspensions, re-approvals, refusals and upgrade pauses.
+type AuraSchedulerTaskConsentEvents struct {
+	ID               pgtype.UUID        `json:"id"`
+	TaskID           pgtype.UUID        `json:"task_id"`
+	IdentityID       pgtype.UUID        `json:"identity_id"`
+	At               pgtype.Timestamptz `json:"at"`
+	Kind             string             `json:"kind"`
+	Tool             string             `json:"tool"`
+	Action           string             `json:"action"`
+	Recipients       []string           `json:"recipients"`
+	Domains          []string           `json:"domains"`
+	DefinitionDigest pgtype.Text        `json:"definition_digest"`
+	Tried            pgtype.Bool        `json:"tried"`
+	RunID            pgtype.UUID        `json:"run_id"`
+	Source           string             `json:"source"`
+	Actor            string             `json:"actor"`
+}
+
+// The consent in force of a scheduled agent_job: one row per (tool, action) its runs may call, with its recipients, domains, MCP definition pin and trial mark.
+type AuraSchedulerTaskConsents struct {
+	TaskID           pgtype.UUID `json:"task_id"`
+	IdentityID       pgtype.UUID `json:"identity_id"`
+	Tool             string      `json:"tool"`
+	Action           string      `json:"action"`
+	Recipients       []string    `json:"recipients"`
+	Domains          []string    `json:"domains"`
+	DefinitionDigest pgtype.Text `json:"definition_digest"`
+	Tried            bool        `json:"tried"`
+}
+
 // Scheduler task definitions (Slice 6 / Phase 10, amendment #46). Grammar triad at|every|cron with per-task IANA tz; next_run_at is UTC, recomputed in-zone (D-06/D-07).
 type AuraSchedulerTasks struct {
 	ID                   pgtype.UUID        `json:"id"`

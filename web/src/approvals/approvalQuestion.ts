@@ -7,6 +7,21 @@ const SCHEDULED_KEY = 'approval.scheduled.task';
 const PLUGIN_INSTALL_KEY = 'approval.plugin.install';
 const PLUGIN_REMOVE_KEY = 'approval.plugin.remove';
 const TASK_CANCEL_KEY = 'approval.task.cancel';
+const SCHEDULED_CONSENT_KEY = 'approval.scheduled.consent';
+
+// An agent_job's consent card lists its subjects on one line, `; ` apart, each with its mark and
+// its bindings (internal/approvaltext/presentation_plugin.go). A recipient or a domain holds no
+// space or parenthesis, so the card's own words are the only match.
+function consentTools(tools: string, t: TFunction): string {
+  return tools
+    .split('; ')
+    .map((line) =>
+      line
+        .replace(' (recipients: ', ` (${t('approval.question.scheduledConsent.recipients')}: `)
+        .replace(' (domains: ', ` (${t('approval.question.scheduledConsent.domains')}: `),
+    )
+    .join('\n');
+}
 
 function hasParams(presentation: ApprovalPresentation, ...names: readonly string[]): boolean {
   return names.every((name) => typeof presentation.params[name] === 'string');
@@ -116,6 +131,18 @@ export function approvalQuestion(approval: Approval, t: TFunction): string {
             ? t('approval.question.task.noNextRun')
             : presentation.params.next,
       });
+    case SCHEDULED_CONSENT_KEY: {
+      if (!hasParams(presentation, 'goal', 'schedule', 'when', 'tools', 'open', 'digest')) {
+        return approval.question;
+      }
+      const { schedule, tools, open } = presentation.params;
+      return t('approval.question.scheduledConsent.card', {
+        ...presentation.params,
+        schedule: schedule === 'once' ? t('approval.question.once') : schedule,
+        tools: consentTools(tools ?? '', t),
+        open: open === 'none' ? t('approval.question.scheduledConsent.none') : open,
+      });
+    }
     default:
       return approval.question;
   }

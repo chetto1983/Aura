@@ -60,6 +60,8 @@ func Brief(p Presentation) string {
 		brief = "plugin " + p.Params["plugin"]
 	case TaskCancelKey:
 		brief = "cancel of task " + p.Params["task"]
+	case ScheduledConsentKey:
+		brief = "scheduled agent_job: " + p.Params["goal"]
 	}
 	return utf8cut.EllipsizeRunes(brief, maxBriefRunes)
 }

@@ -56,6 +56,12 @@ export const approvalEn = {
           'Approve cancelling a task not scheduled in this chat?\ntask: {{task}}\nkind: {{kind}}\nschedule: {{schedule}}\nnext run: {{next}}\npayload: {{payload}}\nsha256: {{digest}}',
         noNextRun: 'none',
       },
+      scheduledConsent: {
+        card: 'Approve this scheduled agent_job and the tools its runs may use?\ngoal: {{goal}}\nschedule: {{schedule}}\nfirst run: {{when}}\ntools:\n{{tools}}\ncan send data to any site: {{open}}\nsha256: {{digest}}',
+        recipients: 'recipients',
+        domains: 'domains',
+        none: 'none',
+      },
     },
     // The gateway's approval scopes (amendment #127). It ships a stable code and an
     // English fallback; these are the words the cockpit puts on the buttons.
@@ -143,6 +149,12 @@ export const approvalIt = {
         cancel:
           "Approva l'annullamento di un'attività non pianificata in questa chat?\nattività: {{task}}\ntipo: {{kind}}\npianificazione: {{schedule}}\nprossima esecuzione: {{next}}\ncontenuto: {{payload}}\nsha256: {{digest}}",
         noNextRun: 'nessuna',
+      },
+      scheduledConsent: {
+        card: 'Approva questa attività pianificata e gli strumenti che le sue esecuzioni possono usare?\nobiettivo: {{goal}}\npianificazione: {{schedule}}\nprima esecuzione: {{when}}\nstrumenti:\n{{tools}}\npuò inviare dati a qualunque sito: {{open}}\nsha256: {{digest}}',
+        recipients: 'destinatari',
+        domains: 'domini',
+        none: 'nessuno',
       },
     },
     scope: {

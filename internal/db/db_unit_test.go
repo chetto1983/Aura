@@ -408,8 +408,9 @@ func TestMigrationHeadMatchesEmbeddedCatalog(t *testing.T) {
 	// 0162 counts the unpriced turns a conversation's total_cost_usd leaves out.
 	// 0163 marks the tool turn of a call held behind a parked one, which never ran.
 	// 0164 records why a round ended with no answer, as a code the cockpit translates.
-	if head != 164 {
-		t.Fatalf("MigrationHead=%d, want embedded head 164", head)
+	// 0165 adds a scheduled agent_job's consent and its append-only event log.
+	if head != 165 {
+		t.Fatalf("MigrationHead=%d, want embedded head 165", head)
 	}
 }
 

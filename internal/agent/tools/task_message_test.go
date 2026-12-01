@@ -261,10 +261,26 @@ func TestAMessageWithoutTextIsNeverParked(t *testing.T) {
 	}
 }
 
-func TestTheJobTextSaysItCannotWriteToOthers(t *testing.T) {
+// Since 2026-12-01 an agent_job reaches the recipients and sites its card names, and no other
+// (spec 2026-12-01 §"Prompts and descriptions"); a fixed message for later is still kind=message.
+func TestTheJobTextSaysItReachesOnlyWhatItsCardNames(t *testing.T) {
 	t.Parallel()
-	if !strings.Contains((&TaskTool{}).Spec().Description, "An agent_job cannot send a message to anyone other than the operator; to send a fixed message later, use kind=message. ") {
-		t.Fatal("the description does not say an agent_job cannot write to others")
+	description := (&TaskTool{}).Spec().Description
+	for _, want := range []string{
+		"do its work once now, in this chat",
+		"a run may use only those tools, and reach only those recipients and sites",
+		"tool_search loads tools and is never listed",
+		"A step that runs only sometimes (a send only when an alert fires) is listed anyway",
+		"to send a fixed message later, use kind=message",
+	} {
+		if !strings.Contains(description, want) {
+			t.Errorf("the description lacks %q", want)
+		}
+	}
+	for _, gone := range []string{"resolves its own tools", "anyone other than the operator", "reminded on their channel"} {
+		if strings.Contains(description, gone) {
+			t.Errorf("the description still says %q", gone)
+		}
 	}
 }
 

@@ -62,8 +62,23 @@ var taskCancelCards = []lineCard{{
 	},
 }}
 
+// scheduledConsentCards mirror the task tool's agent_job card (tools.consentQuestion): what the
+// task does, when, and the subjects its runs may use, each marked ✓ (the chat trial ran it) or ⚠.
+var scheduledConsentCards = []lineCard{{
+	key:           ScheduledConsentKey,
+	header:        "Approve this scheduled agent_job and the tools its runs may use?",
+	italianHeader: "Approva questa attività pianificata e gli strumenti che le sue esecuzioni possono usare?",
+	lines: []cardLine{
+		{"goal", "goal: ", "obiettivo: "},
+		{"schedule", "schedule: ", "pianificazione: "},
+		{"when", "first run: ", "prima esecuzione: "},
+		{"tools", "tools: ", "strumenti: "},
+		{"open", "can send data to any site: ", "può inviare dati a qualunque sito: "},
+	},
+}}
+
 func cardFor(key string) (lineCard, bool) {
-	for _, card := range slices.Concat(pluginCards, taskCancelCards) {
+	for _, card := range slices.Concat(pluginCards, taskCancelCards, scheduledConsentCards) {
 		if card.key == key {
 			return card, true
 		}
@@ -146,10 +161,28 @@ func italianCardValue(param, value string) string {
 		if value == "none" {
 			return "nessuna"
 		}
+	case "open":
+		if value == "none" {
+			return "nessuno"
+		}
+	case "schedule":
+		if value == "once" {
+			return "una volta"
+		}
+	case "tools":
+		return italianConsentTools(value)
 	case "skills", "connectors", "skipped", "notes":
 		if count, ok := strings.CutSuffix(value, "): none"); ok {
 			return count + "): nessuno"
 		}
 	}
 	return value
+}
+
+// italianConsentTools puts each subject of a consent card on its own line and translates the
+// words the card owns. A subject's recipients and domains are canonical (no space, no
+// parenthesis: tools.declaredSubjects refuses any other), so the card's words are the only match.
+func italianConsentTools(value string) string {
+	value = strings.NewReplacer(" (recipients: ", " (destinatari: ", " (domains: ", " (domini: ").Replace(value)
+	return "\n" + strings.ReplaceAll(value, "; ", "\n")
 }

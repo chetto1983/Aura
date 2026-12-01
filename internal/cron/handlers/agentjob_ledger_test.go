@@ -86,6 +86,40 @@ func TestAgentJobClosesEveryToolCallItOpens(t *testing.T) {
 	}
 }
 
+// A run writes its ledger rows into its task's origin conversation, where its chat trial ran:
+// every end row names the run, so the next trial's evidence leaves them out (spec 2026-12-01,
+// "Only chat rows count").
+func TestJobLedgerRowsNameTheirRun(t *testing.T) {
+	t.Parallel()
+
+	ledger := &ledgerStore{}
+	h := AgentJobHandler{Deps: AgentDeps{
+		Client:   agenttest.NewFakeClient(loopTurns(2)...),
+		Registry: jobRegistry(),
+		Gateway:  gateway.New(config.ProfileSingleUserHardened, ledger),
+	}}
+	if _, err := h.Run(context.Background(), Job{
+		Payload:              []byte(`{"goal":"look something up"}`),
+		RunID:                "run-named",
+		OriginConversationID: "11111111-1111-1111-1111-111111111111",
+	}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	ends := 0
+	for _, row := range ledger.rows {
+		if row.Event != toolinvocations.EventEnd {
+			continue
+		}
+		ends++
+		if row.Meta["scheduled_run_id"] != "run-named" {
+			t.Errorf("end row %s meta = %v, want scheduled_run_id run-named", row.ToolCallID, row.Meta)
+		}
+	}
+	if ends == 0 {
+		t.Fatal("the job wrote no end row")
+	}
+}
+
 // actorProbe records how a tool call's dispatch is marked when it executes.
 type actorProbe struct{ worker, unobserved bool }
 

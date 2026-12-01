@@ -46,6 +46,8 @@ func newTaskTool(ts *cronTaskStore, notifier cron.Notifier, deploymentZone strin
 		t.Timezones = profiles
 		t.Defaults = profiles
 		t.MessageDrafts = scheduledMessageDrafts{store: messagedrafts.NewStore(ts.pool).WithSenders(senders), reg: reg}
+		t.Tools = reg
+		t.Evidence = trialEvidence{pool: ts.pool, reg: reg}
 	}
 	return t
 }
@@ -141,7 +143,7 @@ func (s *cronTaskStore) CreateScheduledTask(ctx context.Context, in tools.Create
 	if identityID == "" {
 		return tools.ScheduledTask{}, errors.New("schedule task requires an identity")
 	}
-	created, err := s.store.CreateTask(ctx, cron.CreateTaskParams{
+	params := cron.CreateTaskParams{
 		Kind: cron.TaskKind(in.Kind),
 		Spec: cron.ScheduleSpec{
 			Kind:         cron.ScheduleKind(in.ScheduleKind),
@@ -159,7 +161,16 @@ func (s *cronTaskStore) CreateScheduledTask(ctx context.Context, in tools.Create
 		OriginConversationID: in.OriginConversationID,
 		TelegramRecipients:   in.TelegramRecipients,
 		OriginToolCallID:     in.OriginToolCallID,
-	})
+		GrantedBy:            in.ConsentGrantedBy,
+	}
+	var created cron.Task
+	var err error
+	if in.Consent != nil {
+		// An agent_job's accepted card: the task, its consent and their events in one transaction.
+		created, err = s.store.CreateTaskWithConsent(ctx, params, in.Consent, in.ConsentSource)
+	} else {
+		created, err = s.store.CreateTask(ctx, params)
+	}
 	if err != nil {
 		return tools.ScheduledTask{}, err
 	}

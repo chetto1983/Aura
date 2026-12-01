@@ -417,6 +417,7 @@ type Querier interface {
 	// accepted, undeleted agent image with no thread: the Studio's own result, never another
 	// identity's or a chat delivery.
 	InsertCompletedMediaJob(ctx context.Context, arg InsertCompletedMediaJobParams) (AuraMediaJob, error)
+	InsertConsentEvent(ctx context.Context, arg InsertConsentEventParams) error
 	InsertContextRotEvent(ctx context.Context, arg InsertContextRotEventParams) error
 	// parent_seq is the turn this one continues, and the caller always names it
 	// (appendTurnWrites is the one place that builds these params): seq - 1 for a run
@@ -452,6 +453,9 @@ type Querier interface {
 	InsertPendingNotification(ctx context.Context, arg InsertPendingNotificationParams) (AuraPendingNotifications, error)
 	InsertRun(ctx context.Context, arg InsertRunParams) (AuraAgentJobRuns, error)
 	InsertSkillAudit(ctx context.Context, arg InsertSkillAuditParams) (AuraSkillAudit, error)
+	// A scheduled agent_job's consent and its append-only events (migration 0165). Every statement
+	// runs in the task owner's identity transaction: both tables carry owner-isolation RLS.
+	InsertTaskConsent(ctx context.Context, arg InsertTaskConsentParams) error
 	InsertTelegramAccount(ctx context.Context, arg InsertTelegramAccountParams) (AuraTelegramAccounts, error)
 	InsertTelegramSetupPending(ctx context.Context, arg InsertTelegramSetupPendingParams) error
 	InsertToolApproval(ctx context.Context, arg InsertToolApprovalParams) error
@@ -526,6 +530,7 @@ type Querier interface {
 	// which CleanupResumedOlderThan deletes, and a cleanup must not unpaint a refusal. Owner-scoped
 	// like ListAllPendingPausedStatesForIdentity: identity_id predicate, run in db.WithIdentityTx.
 	ListClosedToolApprovalCallsForIdentity(ctx context.Context, arg ListClosedToolApprovalCallsForIdentityParams) ([]ListClosedToolApprovalCallsForIdentityRow, error)
+	ListConsentEvents(ctx context.Context, taskID pgtype.UUID) ([]AuraSchedulerTaskConsentEvents, error)
 	ListContextRotEvents(ctx context.Context, conversationID pgtype.UUID) ([]AuraContextRotEvents, error)
 	// Every branch's durable summary, for the raw export alongside ListTurnDump.
 	ListConversationCompactions(ctx context.Context, conversationID pgtype.UUID) ([]ListConversationCompactionsRow, error)
@@ -667,12 +672,21 @@ type Querier interface {
 	// One history page, newest first, optionally of one kind. before_id is the last row of the
 	// previous page; an id the owner does not hold compares as NULL and yields an empty page.
 	ListStudioMediaJobs(ctx context.Context, arg ListStudioMediaJobsParams) ([]AuraMediaJob, error)
+	ListTaskConsent(ctx context.Context, taskID pgtype.UUID) ([]ListTaskConsentRow, error)
 	ListTelegramAccountsByIdentity(ctx context.Context, identityID pgtype.UUID) ([]AuraTelegramAccounts, error)
 	// Every parked call of the conversation with its state, keyed by its turn (D20): the snapshot
 	// marks the open ones as waiting and every one as parked.
 	ListToolApprovalCalls(ctx context.Context, arg ListToolApprovalCallsParams) ([]ListToolApprovalCallsRow, error)
 	ListToolApprovalsOfTurn(ctx context.Context, arg ListToolApprovalsOfTurnParams) ([]AuraToolApprovals, error)
 	ListToolInvocationsByConversation(ctx context.Context, conversationID pgtype.UUID) ([]AuraToolInvocations, error)
+	// What a chat trial ran in a conversation since a time: the calls that ended ok, and the message
+	// drafts the operator resolved. A scheduled run writes its ledger rows into its origin
+	// conversation too, so rows whose meta names a scheduled run are left out. A draft with a send
+	// time belongs to a scheduled message, whose decline can be the system's (a task cancel, an
+	// identity deactivation), so only immediate drafts count; a declined draft never got effective
+	// arguments, so its original ones name its recipient. Arguments come back as text: args_raw is
+	// redacted and capped, and one unreadable row must not fail the read.
+	ListTrialEvidence(ctx context.Context, arg ListTrialEvidenceParams) ([]ListTrialEvidenceRow, error)
 	// The owner's raw export (prd.md §7): every persisted column of every turn, all branches,
 	// in seq order. Separate from ListTurnsBySeq because that one feeds the llm.Message
 	// rebuild, which must never select reasoning; and never pair-repaired, because the orphaned

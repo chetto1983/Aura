@@ -197,50 +197,36 @@ func TestTaskScheduleMissingNotifyRequiresChoiceBeforePersist(t *testing.T) {
 	}
 }
 
+// TestTaskScheduleDestructivePayloadGated: every agent_job, a destructive goal included, waits
+// for the operator's accept of its consent card (AG-016, spec 2026-12-01); its risk tier only
+// names it in the result.
 func TestTaskScheduleDestructivePayloadGated(t *testing.T) {
 	store := &fakeTaskStore{}
 	tool := &TaskTool{Store: store}
 
-	// An agent_job whose payload matches a destructive keyword jumps to Destructive,
-	// so scoring.GateRecommended routes it to pending_approval (T-10-12 / D-27).
-	args := json.RawMessage(`{"action":"schedule","schedule_kind":"every","every_minutes":10,"kind":"agent_job","payload":{"goal":"drop the staging database"},"notify":"stdout"}`)
-	res, err := tool.Execute(context.Background(), args)
-	if err != nil {
-		t.Fatalf("schedule destructive: %v", err)
+	args := withJobTools(t, `{"action":"schedule","schedule_kind":"every","every_minutes":10,"kind":"agent_job","payload":{"goal":"drop the staging database"},"notify":"stdout"}`)
+	if _, err := tool.Execute(context.Background(), args); !isOperatorRequired(err) || store.created.Kind != "" {
+		t.Fatalf("a destructive agent_job with no card = %v, created %+v", err, store.created)
 	}
-	if store.created.Status != "pending_approval" {
-		t.Fatalf("destructive payload must be pending_approval, got %q", store.created.Status)
-	}
-	if !strings.Contains(res.Preview, "approval") {
-		t.Errorf("preview must mention approval, got %q", res.Preview)
+	res, err := scheduleThroughCard(t, tool, trialCtx(t), args)
+	if err != nil || store.created.Status != "active" || !strings.Contains(res.Preview, "risk=destructive") {
+		t.Fatalf("through its card = %q, %v; created %+v", res.Preview, err, store.created)
 	}
 }
 
-// TestTaskScheduleApprovalDirective: with nobody in the chat (the agent parks the call in-turn
-// otherwise), a gated task waits pending_approval and the tool says so. It no longer hands the
-// model an ask_user relay: the host owns the question (spec 2026-11-05 Part 3, item 4).
+// TestTaskScheduleApprovalDirective: with nobody in the chat, an agent_job is refused, never left
+// waiting: nobody can accept its card in a headless run. It hands the model no ask_user relay.
 func TestTaskScheduleApprovalDirective(t *testing.T) {
-	const fullID = "019f9349-e0e5-77cc-9639-804bcf88b968" // a real 36-char UUID
-	store := &fakeTaskStore{createID: fullID}
+	store := &fakeTaskStore{}
 	tool := &TaskTool{Store: store}
 
-	// Every agent_job is gated to pending_approval (AG-016), independent of risk.
-	args := json.RawMessage(`{"action":"schedule","schedule_kind":"cron","cron":"30 9 * * *","kind":"agent_job","payload":{"goal":"summarize the news"},"notify":"telegram"}`)
-	res, err := tool.Execute(context.Background(), args)
-	if err != nil {
-		t.Fatalf("schedule agent_job: %v", err)
+	args := withJobTools(t, `{"action":"schedule","schedule_kind":"cron","cron":"30 9 * * *","kind":"agent_job","payload":{"goal":"summarize the news"},"notify":"telegram"}`)
+	_, err := tool.Execute(context.Background(), args)
+	if !isOperatorRequired(err) || store.created.Kind != "" {
+		t.Fatalf("a headless agent_job = %v, created %+v; want refused, nothing", err, store.created)
 	}
-	if store.created.Status != "pending_approval" || store.created.NotifyRoute != "telegram" {
-		t.Fatalf("created %+v, want pending_approval on telegram", store.created)
-	}
-	if !strings.HasPrefix(res.Preview, "scheduled task "+fullID+" (kind=agent_job, ") ||
-		!strings.Contains(res.Preview, "status=pending_approval). It needs the operator's approval and will not fire until they approve it; they are reminded on their channel. Do not call ask_user for it.") {
-		t.Fatalf("preview = %q", res.Preview)
-	}
-	for _, gone := range []string{"resume_context", "Call ask_user"} {
-		if strings.Contains(res.Preview, gone) {
-			t.Errorf("preview still holds %q", gone)
-		}
+	if !strings.Contains(err.Error(), "an agent_job is scheduled from its approval card") || strings.Contains(err.Error(), "ask_user") {
+		t.Fatalf("refusal = %q", err)
 	}
 }
 
