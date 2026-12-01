@@ -453,7 +453,7 @@ services:
   # neither starts it nor changes the dev stack — enable with `docker compose --profile sandbox
   # up -d` and set AURA_SANDBOX_DOCKER_HOST=tcp://docker-socket-proxy:2375.
   docker-socket-proxy:
-    image: ${AURA_DOCKER_SOCKET_PROXY_IMAGE:-tecnativa/docker-socket-proxy:v0.5.0}
+    image: ${AURA_DOCKER_SOCKET_PROXY_IMAGE:-tecnativa/docker-socket-proxy:3.4}
     container_name: aura-docker-socket-proxy
     profiles: [sandbox]
     restart: unless-stopped
