@@ -533,7 +533,8 @@
       "clustered",
       "stacked",
       "stacked100",
-      "markers"
+      "markers",
+      "stacked100Markers"
      ],
      "type": "string"
     },
