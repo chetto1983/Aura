@@ -1188,7 +1188,7 @@ services:
     # latest@sha256, not the date tag: Dependabot compares no date-hash tag whose hash starts
     # with a digit, which is 10 tags in 16, while it refreshes a pinned digest every week (spec
     # 2026-11-30-sidecar-update-tracking, Q2). The digest is 2026.11.29-254cb8159's.
-    image: ghcr.io/searxng/searxng:latest@sha256:ed612bcab7f48e67f0bb70c8aa0b9a8741cc2fa5d3b1ec21ad220441d7187c3f
+    image: ghcr.io/searxng/searxng:latest@sha256:7d1e975e820c560e7779ed6b6e60d813027211b43114f2cc2b41ce4b065f5f23
     container_name: aura-searxng
     restart: unless-stopped
     environment:
