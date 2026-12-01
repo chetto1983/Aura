@@ -80,7 +80,6 @@ Date: 2026-12-01.
   - The consent is per task, bound to recipients and domains, and cancel is one click; an expiry would need renewal machinery nothing measured asks for.
   - The task's step budget already bounds a sending loop.
 - **Network-layer egress filtering per run.** It is the real containment for the shell and the browser, but the box's FQDN allowlist was removed on 2026-11-25 (`egress.go:5-6`). This design labels open egress on the card and leaves the network layer to a later spec.
-- **MCP tool-definition pinning.** LibreChat's `binding_mismatch` is not built; the operator installs Aura's MCP mounts.
 - **Learning the operator's habits.** A later spec, after 2-3 weeks of this design's audit log on real tasks (see "Habits").
 - **Scheduled messages (`kind=message`), reminders and system tasks.** Unchanged.
 
@@ -139,6 +138,21 @@ They are ordinary subjects, but the card adds a line in Italian, in substance "p
 
 **One Go map** beside `mcptools/bridge_risk.go` holds the three tables. The builder re-reads the mounted schemas at implementation.
 
+**MCP servers added for the task (revision 2026-12-01, operator: "l'utente può aggiungere MCP all'esigenza").** The operator, or Aura through self-extension, can mount a new MCP server during the trial, precisely because the task needs it. The tables above cannot know its tools, and a tool's name does not identify its server. So every MCP subject, known or new, gets two more properties.
+- **A definition pin.** The bridge computes `Spec.DefinitionDigest`, a SHA-256 over:
+  - the mount namespace and the mount's endpoint or command identity, as the registry row gives it to the bridge;
+  - the tool's name, description, input schema (canonical JSON) and annotations.
+
+  It does so where it builds the spec (`specFromToolDefWithPolicy`, `mcptools/bridge.go:162`). The consent stores the digest of each MCP subject. A run whose tool's current digest differs is refused with reason `definition_changed`. The server may have been replaced, or the tool redefined: LibreChat's `binding_mismatch`.
+- **An honest destination label.** An MCP tool in none of the three tables is classified from its annotations:
+  - `readOnlyHint` false and `openWorldHint` true (the MCP default when absent, already read by `annotationOpenWorld`, `bridge_risk.go:310-318`) means it can carry data to destinations no argument names Aura knows: it is an **open-egress subject**, and the card shows its line;
+  - a read-only tool that is not open-world is an ordinary subject.
+
+  `Spec.OpenWorld` carries the bit from the bridge.
+- **Built-in tools are not pinned:** they change only with an Aura release, which is reviewed code.
+
+The three tables then stay a list of precise bindings for tools Aura knows. A new MCP is never silently "ordinary": either a table binds its destination, or the card says it is open.
+
 **Canonical form.** `messagedrafts` does not canonicalise (`validation.go:230-255`), so the consent defines it:
 - **email:** trimmed and lowercased;
 - **WhatsApp:** a phone number or `<digits>@s.whatsapp.net` reduces to its digits; other JIDs (`@g.us`, `@lid`) are kept verbatim, trimmed;
@@ -150,13 +164,14 @@ A call matches only if every recipient or domain it names, canonicalised, is in 
 - **`aura.scheduler_task_consents`,** the consent in force, one row per subject:
   - `task_id` (FK, cascade), `tool`, `action` (default `''`);
   - `recipients text[]` and `domains text[]`, NULL when not bound;
+  - `definition_digest text`, NULL for a built-in tool;
   - `tried boolean`, which records the card's ✓ or ⚠;
   - PK `(task_id, tool, action)`;
   - owner-isolation RLS like `gateway_approval_grants` (0099).
 - **`aura.scheduler_task_consent_events`,** the audit log, append-only with a trigger rejecting UPDATE, DELETE and TRUNCATE, like `tool_invocations` (0011/0016):
   - `id`, `task_id`, `identity_id`, `at`;
   - `kind`: `granted`, `added`, `suspended`, `reapproved`, `refused` or `upgraded_paused`;
-  - `tool`, `action`, `recipients`, `domains`, `tried`;
+  - `tool`, `action`, `recipients`, `domains`, `definition_digest`, `tried`;
   - `run_id` (nullable FK to `agent_job_runs`);
   - `source`: the approval pause token of the card, `button:<run id>|<index>`, `cli`, `migration`, or `run` for a refusal;
   - `actor`: the operator id, or `run`.
@@ -164,7 +179,7 @@ A call matches only if every recipient or domain it names, canonicalised, is in 
 
 The migration number is `ls internal/db/migrations | tail -1` plus one at landing (0165 on 2026-12-01).
 
-**The metric.** A refusal against a consent increments a counter labelled by reason (`outside_consent`, `recipient`, `domain`) on the existing metrics registry, named by the registry's conventions.
+**The metric.** A refusal against a consent increments a counter labelled by reason (`outside_consent`, `recipient`, `domain`, `definition_changed`) on the existing metrics registry, named by the registry's conventions.
 
 ### The trial and the card (`task schedule`, kind `agent_job`)
 
@@ -211,6 +226,7 @@ The migration number is `ls internal/db/migrations | tail -1` plus one at landin
 
 **The check in `Decide`.** It runs **before** the profile short-circuit (`decide.go:79-81`), as `decideReviewedMessage` already does, so it holds on every profile:
 1. **Subject not in the consent:** deny, recorded as a deny fact with `reason: outside_consent` and Refusal=true. The reason the model reads: "`<tool> <action>` is not in this scheduled task's consent: it was not run. Report it; do not retry."
+   - **An MCP subject whose current `Spec.DefinitionDigest` differs from the stored one** is denied the same way, with reason `definition_changed`. This step comes before the destination checks below.
 2. **Outbound subject in the consent:** allowed only if every recipient of the call, canonicalised, is in the set. Otherwise deny, with reason `recipient` naming it.
    - **The draft-reviewed targets** (`send_email`, `send_message`) skip `decideReviewedMessage`'s claim when allowed, and are reserved Destructive like a reviewed send (`message_draft.go:39-49`).
    - **The others** go through the ordinary reservation.
@@ -238,7 +254,9 @@ The migration number is `ls internal/db/migrations | tail -1` plus one at landin
   - The refusal is already in the drain (`ToolInvocation.Refused`, `agentjob.go:232`); settlement reads it instead of returning `nil`. This fixes finding 1.
   - It counts toward `AURA_SCHEDULER_PAUSE_AFTER_FAILURES`, so a task that keeps missing the same thing pauses itself (reason `failures`).
 - **The notice** is the existing failure notice on the task's notify route (`dispatch_tell.go` `failureText`).
-- **Telegram buttons.** The notice carries one **[Aggiungi al task]** inline button per refusal of kind `outside_consent`, `recipient` or `domain`, at most 3 and then "…in cockpit".
+- **Telegram buttons.** The notice carries one **[Aggiungi al task]** inline button per refusal of kind `outside_consent`, `recipient`, `domain` or `definition_changed`, at most 3 and then "…in cockpit".
+  - **For an MCP subject,** the notice repeats the open-egress line when it applies.
+  - **For `definition_changed`,** the button re-grants the tool at its current digest.
   - **The callback** uses a new unique `aura_task_add` with data `<run id>|<index>`, the index into that run's `refused` events in order (the 64-byte cap, `hitl.go:~455-466`).
   - **The handler** checks that the linked account owns the task, then upserts the consent row (a new subject, or a recipient or domain appended) and writes an `added` event with source `button:<run id>|<index>`.
   - **Other refusals** get no button: adding to the consent would not change them.
@@ -330,18 +348,21 @@ Measured on the running stack, then on the lab VM, with a file in `docs/superpow
    - a `web_fetch` to an unlisted domain;
    - a redirect from a listed domain to an unlisted one.
 5. **Open egress on the card.** A task declaring `shell_exec` shows the open-egress line on its card.
-6. **Edits.**
+6. **An MCP mounted for the task.** In the trial, an MCP server is mounted and one of its open-world tools used:
+   - the card lists the tool ✓ with the open-egress line, and the consent stores its digest;
+   - after the mount is replaced by a server whose tool definition differs, a run is refused with `definition_changed`, and the button re-grants it.
+7. **Edits.**
    - A goal edit pauses the task with reason `consent` and writes `suspended`.
    - Approve re-activates it and writes `reapproved`; resume is refused.
    - A cadence edit changes nothing.
-7. **Every profile.** The consent check holds on `dev` as on `single_user_hardened`: a unit test per profile.
-8. **Fail closed.** Tests pin it:
+8. **Every profile.** The consent check holds on `dev` as on `single_user_hardened`: a unit test per profile.
+9. **Fail closed.** Tests pin it:
    - a run of a task with zero consent rows refuses every call;
    - a subject whose only evidence is a row written by a scheduled run is shown ⚠, not ✓.
-9. **Audit.** The events table rejects UPDATE and DELETE: an integration test.
-10. **Upgrade.** The VM's existing agent_jobs come up paused with reason `consent` and an `upgraded_paused` event, and the operator is told once. Approve answers 409, resume refuses, and re-scheduling from a chat trial brings one back.
-11. **Deleted code.** A grep for the deleted symbols returns nothing.
-12. **Gates** (prd.md §18):
+10. **Audit.** The events table rejects UPDATE and DELETE: an integration test.
+11. **Upgrade.** The VM's existing agent_jobs come up paused with reason `consent` and an `upgraded_paused` event, and the operator is told once. Approve answers 409, resume refuses, and re-scheduling from a chat trial brings one back.
+12. **Deleted code.** A grep for the deleted symbols returns nothing.
+13. **Gates** (prd.md §18):
     - coverage ≥ 85% on the matrix;
     - mutation ≥ 70% on the new gateway rule, the canonical forms and settlement;
     - race clean, no goroutine leak.
@@ -384,3 +405,5 @@ The builder check asked 6 questions and found 2 claims the code contradicted. Bo
 - **Network-layer egress filtering** for the shell and the browser (a later spec; the box's FQDN allowlist was removed on 2026-11-25).
 - **Habits.** A later spec on the audit log's data, under the constraint above.
 - **Retention** of the audit log.
+- **An MCP server that changes behaviour without changing its definition.** The digest pins the declared interface and the mount's identity, not what the server does. An open-world MCP tool is labelled open egress on the card for that reason.
+- **Where the bridge gets the mount's endpoint identity.** The builder locates it. If the bridge holds only the namespace, the digest covers namespace and definition, and the plan records that a same-name re-install with an identical definition is accepted.
