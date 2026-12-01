@@ -1,12 +1,15 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SandboxedHtmlPreview } from './SandboxedHtmlPreview';
+import { mailEditorDrops } from '@/components/mailHtml';
 import { RichTextEditor } from '@/components/RichTextEditor';
+import { WarningNote } from '@/components/WarningNote';
 import { Button } from '@/components/ui/button';
 
 // HtmlBodyField is a mail draft's HTML body: a faithful preview first, and on request the rich
 // text editor. The editor calls onChange only for a real edit, so a draft the operator only
-// looked at keeps its HTML byte for byte; one Tiptap has re-serialized does not.
+// looked at keeps its HTML byte for byte; one Tiptap has re-serialized does not, and when the
+// draft holds what the editor cannot keep, the editor says so before the first edit.
 
 export interface HtmlBodyFieldProps {
   readonly label: string;
@@ -17,6 +20,8 @@ export interface HtmlBodyFieldProps {
 export function HtmlBodyField({ label, value, onChange }: HtmlBodyFieldProps) {
   const { t } = useTranslation();
   const [editing, setEditing] = useState(false);
+  // Read once, off the draft as it arrived: after an edit, value is the editor's own HTML.
+  const [lossy] = useState(() => mailEditorDrops(value));
 
   return (
     <div className="space-y-1">
@@ -35,15 +40,18 @@ export function HtmlBodyField({ label, value, onChange }: HtmlBodyFieldProps) {
         </Button>
       </div>
       {editing ? (
-        <div className="overflow-hidden rounded-md border border-border">
-          <RichTextEditor
-            format="html"
-            value={value}
-            onChange={onChange}
-            label={label}
-            contentClassName="min-h-40 px-3 py-2 [&_a]:text-text [&_a]:underline"
-          />
-        </div>
+        <>
+          {lossy ? <WarningNote>{t('messageDraft.editDrops')}</WarningNote> : null}
+          <div className="overflow-hidden rounded-md border border-border">
+            <RichTextEditor
+              format="html"
+              value={value}
+              onChange={onChange}
+              label={label}
+              contentClassName="min-h-40 px-3 py-2 [&_a]:text-text [&_a]:underline"
+            />
+          </div>
+        </>
       ) : (
         <SandboxedHtmlPreview html={value} title={label} />
       )}

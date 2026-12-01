@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Mail, MessageCircle, ShieldCheck } from 'lucide-react';
 import { HtmlBodyField } from './HtmlBodyField';
 import type { MessageDraft, ResolveMessageDraft } from './useThreadMessageDrafts';
+import { blankHtml } from '@/components/mailHtml';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -55,6 +56,9 @@ export function MessageDraftCard({ draft, busy, onResolve }: MessageDraftCardPro
   const email = draft.channel === 'email';
   const bodyFormat = value(args.bodyFormat).toLowerCase();
   const multipart = bodyFormat === 'multipart';
+  // An HTML body has no Textarea `required`: a blank one blocks the send like an empty address.
+  const blankBody =
+    email && (multipart ? blankHtml(htmlBody) : bodyFormat === 'html' && blankHtml(body));
   const editable = draft.status === 'pending';
   const destination = email ? splitAddresses(to).join(', ') : recipient.trim();
   const sendingAccount = draft.sender
@@ -79,7 +83,7 @@ export function MessageDraftCard({ draft, busy, onResolve }: MessageDraftCardPro
   }
 
   function submit() {
-    if (!editable || busy) return;
+    if (!editable || busy || blankBody) return;
     const overrides = email
       ? multipart
         ? { to: splitAddresses(to), cc: splitAddresses(cc), subject, textBody, htmlBody }
@@ -273,7 +277,7 @@ export function MessageDraftCard({ draft, busy, onResolve }: MessageDraftCardPro
             >
               {t('messageDraft.decline')}
             </Button>
-            <Button type="submit" disabled={busy || destination.length === 0}>
+            <Button type="submit" disabled={busy || destination.length === 0 || blankBody}>
               {busy
                 ? t('messageDraft.sending')
                 : sendAt !== undefined

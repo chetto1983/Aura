@@ -11,6 +11,8 @@ export const messageDraftEn = {
   htmlBody: 'HTML body',
   editBody: 'Edit',
   previewBody: 'Preview',
+  editDrops:
+    'Editing removes the tables, images and styles the editor does not support from the message.',
   recipient: 'Recipient',
   quoted: 'Replying to',
   quotedSender: 'Quoted sender',
@@ -50,6 +52,8 @@ export const messageDraftIt = {
   htmlBody: 'Corpo HTML',
   editBody: 'Modifica',
   previewBody: 'Anteprima',
+  editDrops:
+    'Modificando, tabelle, immagini e stili non supportati verranno rimossi dal messaggio.',
   recipient: 'Destinatario',
   quoted: 'In risposta a',
   quotedSender: 'Mittente del messaggio citato',
