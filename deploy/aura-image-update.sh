@@ -269,10 +269,11 @@ image_repository() {
 # A digest pin (repo:tag@sha256:...) is stored untagged, listed as repo <none>, and
 # `docker rmi repo:<none>` is an invalid reference, so an untagged image goes by its ID.
 # Measured on the lab VM (2026-10-11): 8 superseded pins, about 6 GB, the disk at 99%, every
-# removal refused in silence.
-# The box images are not compose services: their pins come from .env, and every box on a
-# superseded image is gone by now (refresh_boxes_and_mounts). Docker itself refuses to remove
-# an image a container still uses; the refusal is logged with docker's reason.
+# removal refused in silence. The box images are not compose services: their pins come from .env.
+# Docker refuses to remove an image a container still uses, and logs why, so this also runs when
+# a tick starts: a failed apply never reaches the end-of-apply reclaim, and on 2026-12-01 the next
+# pulls filled the lab VM's disk and every later tick failed the same way. Only this runs then:
+# it spares every image a pin names, whether or not the stack is up.
 remove_superseded_images() {
   local ref repo tag id target label err
   local -A pinned_repos=() pinned_ids=()
@@ -531,8 +532,8 @@ apply_update() {
 
   refresh_boxes_and_mounts
 
-  # Only a tick that got this far reclaims images -- tagged ones no pin names any more, then
-  # the untagged ones a moving tag left behind -- and orphaned volumes.
+  # The images this apply superseded, the untagged ones a moving tag left behind, and orphaned
+  # volumes, once the stack runs on the new pins.
   remove_superseded_images
   docker image prune --force >/dev/null
   remove_orphan_volumes
@@ -575,6 +576,7 @@ main() {
   # waits for the restart. aura, aura-migrate and garage-bootstrap share ${AURA_IMAGE}: the
   # migrator must run the binary it migrates for.
   local svc
+  remove_superseded_images
   pull_retrying docker compose pull aura aura-migrate garage-bootstrap
   for svc in "${SIDECARS[@]}"; do
     pull_sidecar "${svc}"
