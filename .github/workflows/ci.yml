@@ -1492,7 +1492,7 @@ jobs:
       CI: "true"
       # compose.yaml's pin, which appliances run, so this tier and web-e2e test the
       # production WhatsApp server (TestTheWhatsAppImageIsPinnedEverywhere).
-      AURA_WHATSAPP_MCP_IMAGE: ghcr.io/chetto1983/whatsapp-mcp:0.3.1@sha256:f2045e74de76a84c1250c1fd7a1b5efa4133ac2045e80449443df0b05219e9b7
+      AURA_WHATSAPP_MCP_IMAGE: ghcr.io/chetto1983/whatsapp-mcp:0.3.2@sha256:c0d32c108ff97375e06102dd8d53411d255ec196708d229c36375c54b658971b
       AURA_WHATSAPP_MCP_URL: http://127.0.0.1:18092/mcp
       AURA_WHATSAPP_GATEWAY_URL: http://127.0.0.1:18094/api/status
       AURA_WHATSAPP_BRIDGE_TOKEN: ci-whatsapp-bridge-token-2026
@@ -2256,7 +2256,7 @@ jobs:
       # .planning/debug/resolved/memory-recall-schema-stale.md.
       AURA_ARCADEDB_MCP_IMAGE: aura-arcadedb-mcp:web-e2e
       AURA_PIM_MCP_IMAGE: ghcr.io/chetto1983/aura-pim-mcp:68f8935ce8df6d8c18315d8e7ad617aac7768410
-      AURA_WHATSAPP_MCP_IMAGE: ghcr.io/chetto1983/whatsapp-mcp:0.3.1@sha256:f2045e74de76a84c1250c1fd7a1b5efa4133ac2045e80449443df0b05219e9b7
+      AURA_WHATSAPP_MCP_IMAGE: ghcr.io/chetto1983/whatsapp-mcp:0.3.2@sha256:c0d32c108ff97375e06102dd8d53411d255ec196708d229c36375c54b658971b
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
