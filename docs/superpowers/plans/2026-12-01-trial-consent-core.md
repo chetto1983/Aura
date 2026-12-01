@@ -33,6 +33,7 @@ Each plan is pushed and checked live before the next one is written.
   6. `docs/superpowers/verification/2026-12-NN-trial-consent-core.md` updated.
 
   The next task does not start on an unverified one.
+- **Stop after every task (operator, 2026-12-01: "ad ogni task possiamo fermarci e valutare assieme").** After a task's E2E, the controller stops, reports what the VM showed, and waits for the operator's go before dispatching the next task. This overrides subagent-driven-development's continuous execution for this plan. The operator presses "Aggiorna subito" at each stop.
 - **The shell helper.** `GO '<cmd>'` means `wsl -e bash -lc 'cd /mnt/d/Aura && export PATH="$HOME/.local/bin:$HOME/go/bin:$PATH" GODEBUG=goindex=0 GOTOOLCHAIN=local && <cmd>'`. Never run Go, Python, node or an `.exe` on the Windows host.
 - **Tests per task:** only the task's own, as `GO 'go test -race -count=1 -run "<names>" ./<pkg>/'`. Never `go build ./...` or a repo-wide sweep per task. Integration tests use `internal/testenv`, never `$CI`.
 - **Commit and push** from WSL: `LEFTHOOK_BIN=$HOME/go/bin/lefthook git -c core.hooksPath=.git/hooks commit …`, and the same prefix for `push origin master`. Pathspec commits. Never `--no-verify`, never amend.
