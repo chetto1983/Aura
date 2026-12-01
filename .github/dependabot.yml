@@ -84,7 +84,10 @@ updates:
           - patch
 
   # aura-ingest's Python pins. Only security updates reached them before (#157). The box's
-  # preinstalled packages joined on 2026-11-30, once they had a requirements.txt to read.
+  # preinstalled packages joined on 2026-11-30, once they had a requirements.txt to read, so one
+  # ingest-minor-patch PR can carry box bumps too; the group keeps its name, which the open PRs
+  # and the scan's run titles carry. Dependabot resolves on its own Python, not bookworm's 3.11:
+  # a release that drops 3.11 is still proposed, and the box build turns that PR red.
   - package-ecosystem: pip
     directories:
       - "/docker/aura-ingest"
@@ -148,6 +151,10 @@ updates:
       - dependency-name: "chetto1983/aura-pim-mcp"
       # A Postgres major is a data-directory upgrade (pg_upgrade of the volume), never a pin.
       - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
+      # A Garage major can need a cluster layout or metadata migration, like Postgres's
+      # pg_upgrade, and the bootstrap CLI in docker/aura/Dockerfile must move with it.
+      - dependency-name: "dxflrs/garage"
         update-types: ["version-update:semver-major"]
 
   # Dockerfile base images. A digest-pinned FROM gets its digest refreshed when the tag moves,
