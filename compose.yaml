@@ -452,8 +452,11 @@ services:
   # escalation surface). Gated behind `profiles: [sandbox]`, so the DEFAULT `docker compose up`
   # neither starts it nor changes the dev stack — enable with `docker compose --profile sandbox
   # up -d` and set AURA_SANDBOX_DOCKER_HOST=tcp://docker-socket-proxy:2375.
+  # 3.4@sha256: upstream deprecated its versioned tags (v0.5.0 is never rebuilt) and rebuilds 3.4
+  # weekly, telling users to pin a sha; Dependabot refreshes the digest. Its filter config and
+  # ENV defaults are byte-identical to v0.5.0's; HAProxy goes 3.4.2 -> 3.4.7 (Dependabot #325).
   docker-socket-proxy:
-    image: ${AURA_DOCKER_SOCKET_PROXY_IMAGE:-tecnativa/docker-socket-proxy:v0.5.0}
+    image: ${AURA_DOCKER_SOCKET_PROXY_IMAGE:-tecnativa/docker-socket-proxy:3.4@sha256:027f9fa5ee70be5836eeaa10ce889d7a83f34a8db16a7f412818b92997e0beab}
     container_name: aura-docker-socket-proxy
     profiles: [sandbox]
     restart: unless-stopped
