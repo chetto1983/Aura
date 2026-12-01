@@ -1,5 +1,7 @@
 # Scheduled tasks run on a consent: what they may use is approved when they are made
 
+> **Superseded on 2026-12-01, never implemented.** After the measurement in `docs/superpowers/verification/2026-12-01-scheduled-tasks-measured.md`, the operator chose a trial-based design: `2026-12-01-scheduled-task-trial-consent-design.md`. This file stays as the record of the earlier decision.
+
 Date: 2026-11-30.
 
 **Status.** The operator decided each point below in chat:
