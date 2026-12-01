@@ -1,0 +1,218 @@
+package consent
+
+import (
+	"encoding/json"
+	"slices"
+	"testing"
+)
+
+func TestCanonicalRecipient(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[string]string{
+		" Davide@Example.COM ":           "davide@example.com",
+		"+39 333 1234567":                "393331234567",
+		"393331234567@s.whatsapp.net":    "393331234567",
+		"1203630@g.us":                   "1203630@g.us",
+		" 98765@lid ":                    "98765@lid",
+		"(+39) 333-123.4567":             "393331234567",
+		"":                               "",
+		"+39 333 1234567@s.whatsapp.net": "393331234567",
+	} {
+		if got := CanonicalRecipient(in); got != want {
+			t.Errorf("CanonicalRecipient(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestRegistrableDomain(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[string]string{
+		"https://blog.go.dev/x":    "go.dev",
+		"http://WWW.ANSA.IT:443/":  "ansa.it",
+		"https://foo.co.uk":        "foo.co.uk",
+		"https://go.dev.":          "go.dev",
+		"https://93.184.216.34/a":  "93.184.216.34",
+		"https://[2001:db8::1]/":   "2001:db8::1",
+		"HTTPS://Sub.Example.Org/": "example.org",
+	} {
+		got, err := RegistrableDomain(in)
+		if err != nil || got != want {
+			t.Errorf("RegistrableDomain(%q) = %q, %v; want %q", in, got, err, want)
+		}
+	}
+	for _, in := range []string{"notaurl", "", "ftp://go.dev/", "https:///path", "https://co.uk/", "https://localhost/", "mailto:a@x.it"} {
+		if got, err := RegistrableDomain(in); err == nil {
+			t.Errorf("RegistrableDomain(%q) = %q, want an error", in, got)
+		}
+	}
+}
+
+func TestCanonicalDomainAcceptsABareHost(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[string]string{"go.dev": "go.dev", " Blog.Go.Dev ": "go.dev", "https://www.ansa.it/x": "ansa.it"} {
+		if got, err := CanonicalDomain(in); err != nil || got != want {
+			t.Errorf("CanonicalDomain(%q) = %q, %v; want %q", in, got, err, want)
+		}
+	}
+	for _, in := range []string{"", "co.uk", "not a host", "ftp://go.dev"} {
+		if got, err := CanonicalDomain(in); err == nil {
+			t.Errorf("CanonicalDomain(%q) = %q, want an error", in, got)
+		}
+	}
+}
+
+func TestClassify(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name                       string
+		target                     Target
+		openWorld, readOnly, isMCP bool
+		want                       Destination
+	}{
+		{"pim send_email", Target{"recipe:calendar", "send_email"}, true, false, true, Outbound},
+		{"whatsapp send_file", Target{"recipe:whatsapp", "send_file"}, true, false, true, Outbound},
+		{"pim create_event", Target{"recipe:calendar", "create_event"}, true, false, true, Outbound},
+		{"web_fetch", Target{"", "web_fetch"}, false, true, false, Egress},
+		{"browser open", Target{"recipe:browser", "agent_browser_open"}, true, false, true, Egress},
+		{"shell_exec", Target{"", "shell_exec"}, false, false, false, OpenEgress},
+		{"browser click", Target{"recipe:browser", "agent_browser_click"}, true, false, true, OpenEgress},
+		{"unknown MCP, open world, writes", Target{"recipe:acme", "push"}, true, false, true, OpenEgress},
+		{"unknown MCP, closed world, read-only", Target{"recipe:acme", "list"}, false, true, true, None},
+		{"unknown MCP, open world, read-only", Target{"recipe:acme", "search"}, true, true, true, OpenEgress},
+		{"unknown MCP, closed world, writes", Target{"recipe:acme", "save"}, false, false, true, OpenEgress},
+		{"ordinary built-in", Target{"", "write_file"}, false, false, false, None},
+		{"raw MCP tool named like a built-in", Target{"", "web_fetch"}, false, true, true, None},
+		{"raw MCP shell named like a built-in", Target{"", "shell_exec"}, true, false, true, OpenEgress},
+		{"respond_to_event is in no table, so its annotations decide", Target{"recipe:calendar", "respond_to_event"}, true, false, true, OpenEgress},
+	}
+	for _, tc := range cases {
+		if got := Classify(tc.target, tc.openWorld, tc.readOnly, tc.isMCP); got != tc.want {
+			t.Errorf("%s: Classify = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestRecipientsReadsEveryRecipientField(t *testing.T) {
+	t.Parallel()
+	email := Target{"recipe:calendar", "send_email"}
+	got, err := Recipients(email, json.RawMessage(`{"to":["B@x.it"," a@x.it"],"cc":["b@x.it"],"subject":"s"}`))
+	if err != nil || !slices.Equal(got, []string{"a@x.it", "b@x.it"}) {
+		t.Fatalf("send_email recipients = %v, %v; want [a@x.it b@x.it]", got, err)
+	}
+	got, err = Recipients(Target{"recipe:whatsapp", "send_message"}, json.RawMessage(`{"recipient":"+39 333 1234567","message":"hi"}`))
+	if err != nil || !slices.Equal(got, []string{"393331234567"}) {
+		t.Fatalf("whatsapp recipients = %v, %v", got, err)
+	}
+	got, err = Recipients(Target{"recipe:calendar", "create_event"}, json.RawMessage(`{"subject":"x"}`))
+	if err != nil || len(got) != 0 {
+		t.Fatalf("an event with no attendees = %v, %v; want none", got, err)
+	}
+	got, err = Recipients(Target{"", "web_fetch"}, json.RawMessage(`{"url":"https://go.dev"}`))
+	if err != nil || got != nil {
+		t.Fatalf("a non-outbound tool's recipients = %v, %v; want nil", got, err)
+	}
+	for _, raw := range []string{`not json`, `{"to":42}`, `{"to":[1]}`, `["a"]`} {
+		if got, err := Recipients(email, json.RawMessage(raw)); err == nil {
+			t.Errorf("Recipients(%s) = %v, want an error", raw, got)
+		}
+	}
+}
+
+func TestAnEventMayBindNoRecipient(t *testing.T) {
+	t.Parallel()
+	for target, want := range map[Target]bool{
+		{"recipe:calendar", "send_email"}:   true,
+		{"recipe:whatsapp", "send_file"}:    true,
+		{"recipe:calendar", "create_event"}: false,
+		{"", "web_fetch"}:                   false,
+	} {
+		if got := NeedsRecipients(target); got != want {
+			t.Errorf("NeedsRecipients(%v) = %v, want %v", target, got, want)
+		}
+	}
+}
+
+func TestDomainsReadsTheURL(t *testing.T) {
+	t.Parallel()
+	got, err := Domains(Target{"", "web_fetch"}, json.RawMessage(`{"url":"https://blog.go.dev/x"}`))
+	if err != nil || !slices.Equal(got, []string{"go.dev"}) {
+		t.Fatalf("web_fetch domains = %v, %v", got, err)
+	}
+	got, err = Domains(Target{"recipe:calendar", "send_email"}, json.RawMessage(`{"to":["a@x.it"]}`))
+	if err != nil || got != nil {
+		t.Fatalf("a non-egress tool's domains = %v, %v; want nil", got, err)
+	}
+	for _, raw := range []string{`{}`, `{"url":"notaurl"}`, `{"url":7}`, `nope`} {
+		if got, err := Domains(Target{"", "web_fetch"}, json.RawMessage(raw)); err == nil {
+			t.Errorf("Domains(%s) = %v, want an error", raw, got)
+		}
+	}
+}
+
+func TestMarkKeepsDeclaredBindingsAndMarksTried(t *testing.T) {
+	t.Parallel()
+	declared := []Subject{
+		{Tool: "web_fetch"},
+		{Tool: "calendar__send_email", Recipients: []string{"a@x.it"}},
+		{Tool: "task", Action: "list"},
+	}
+	evidence := []Evidence{
+		{Tool: "web_fetch", Domains: []string{"go.dev"}},
+		{Tool: "web_fetch", Domains: []string{"go.dev", "ansa.it"}},
+		{Tool: "task", Action: "history"},
+	}
+	got := Mark(declared, evidence)
+	if !got[0].Tried || !slices.Equal(got[0].Domains, []string{"ansa.it", "go.dev"}) {
+		t.Errorf("web_fetch = %+v, want tried with [ansa.it go.dev]", got[0])
+	}
+	if got[1].Tried || !slices.Equal(got[1].Recipients, []string{"a@x.it"}) {
+		t.Errorf("send_email = %+v, want untried with [a@x.it]", got[1])
+	}
+	if got[2].Tried {
+		t.Errorf("task list = %+v, want untried: only another action ran", got[2])
+	}
+	if declared[0].Tried || declared[0].Domains != nil {
+		t.Errorf("Mark changed its input: %+v", declared[0])
+	}
+}
+
+func TestFindMatchesToolAndAction(t *testing.T) {
+	t.Parallel()
+	c := Consent{Subjects: []Subject{{Tool: "task", Action: "list"}, {Tool: "web_fetch"}}}
+	if s, ok := c.Find("task", "list"); !ok || s.Tool != "task" {
+		t.Errorf("Find(task, list) = %+v, %v", s, ok)
+	}
+	if _, ok := c.Find("task", "cancel"); ok {
+		t.Error("Find(task, cancel) found a subject the consent does not hold")
+	}
+	if _, ok := c.Find("web_fetch", ""); !ok {
+		t.Error("Find(web_fetch) found nothing")
+	}
+}
+
+func TestSubjectRoundTripsThroughJSON(t *testing.T) {
+	t.Parallel()
+	in := []Subject{
+		{Tool: "web_fetch", Domains: []string{"go.dev"}, Tried: true},
+		{Tool: "calendar__send_email", Recipients: []string{"a@x.it"}, DefinitionDigest: "abc"},
+		{Tool: "task", Action: "list"},
+	}
+	raw, err := json.Marshal(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []Subject
+	if err := json.Unmarshal(raw, &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out) != len(in) {
+		t.Fatalf("round trip = %+v", out)
+	}
+	for i := range in {
+		if in[i].Tool != out[i].Tool || in[i].Action != out[i].Action || in[i].Tried != out[i].Tried ||
+			in[i].DefinitionDigest != out[i].DefinitionDigest ||
+			!slices.Equal(in[i].Recipients, out[i].Recipients) || !slices.Equal(in[i].Domains, out[i].Domains) {
+			t.Errorf("subject %d: %+v != %+v", i, out[i], in[i])
+		}
+	}
+}

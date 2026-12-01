@@ -1,0 +1,165 @@
+package consent
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+)
+
+// Destination is where a subject's call can carry data: nowhere a consent binds (None), to the
+// people its arguments name (Outbound), to the site its URL names (Egress), or to any public
+// host in a way no argument names (OpenEgress).
+type Destination int
+
+// The destinations Classify returns.
+const (
+	None Destination = iota
+	Outbound
+	Egress
+	OpenEgress
+)
+
+func (d Destination) String() string {
+	switch d {
+	case Outbound:
+		return "outbound"
+	case Egress:
+		return "egress"
+	case OpenEgress:
+		return "open_egress"
+	default:
+		return "none"
+	}
+}
+
+// The three tables of the spec's §"The consent", read against the mounted schemas on
+// 2026-12-01: the PIM's SendEmailTool/CreateEventTool/UpdateEventTool (aura-pim-mcp 68f8935),
+// the WhatsApp recipe's send tools, the browser recipe's URL tools and web_fetch.
+var (
+	// outboundFields are the argument fields that name an outbound subject's recipients. An
+	// event with no attendees reaches nobody.
+	outboundFields = map[Target][]string{
+		{"recipe:calendar", "send_email"}:         {"to", "cc"},
+		{"recipe:calendar", "create_event"}:       {"attendees"},
+		{"recipe:calendar", "update_event"}:       {"attendees"},
+		{"recipe:whatsapp", "send_message"}:       {"recipient"},
+		{"recipe:whatsapp", "send_file"}:          {"recipient"},
+		{"recipe:whatsapp", "send_audio_message"}: {"recipient"},
+		{"recipe:whatsapp", "send_reaction"}:      {"recipient"},
+	}
+	// eventTargets reach people only when a call names attendees, so their consent may bind none.
+	eventTargets = map[Target]bool{
+		{"recipe:calendar", "create_event"}: true,
+		{"recipe:calendar", "update_event"}: true,
+	}
+	// egressFields are the argument field that names an egress subject's URL.
+	egressFields = map[Target]string{
+		{"", "web_fetch"}:                           "url",
+		{"recipe:browser", "agent_browser_open"}:    "url",
+		{"recipe:browser", "agent_browser_read"}:    "url",
+		{"recipe:browser", "agent_browser_tab_new"}: "url",
+	}
+	// openEgress are the subjects that reach any public host: shell_exec, because the box has
+	// full public internet (usersandbox/egress.go), and the browser's in-page actions. No other
+	// built-in runs model-written code in the box: write_file, read_file, search_files and
+	// send_file run fixed host-written commands there.
+	openEgress = map[Target]bool{
+		{"", "shell_exec"}:                        true,
+		{"recipe:browser", "agent_browser_click"}: true,
+		{"recipe:browser", "agent_browser_fill"}:  true,
+		{"recipe:browser", "agent_browser_type"}:  true,
+		{"recipe:browser", "agent_browser_eval"}:  true,
+	}
+)
+
+// Classify places a tool in the tables. A raw MCP tool (isMCP with no recipe) never matches a
+// built-in's row, whatever its name. An MCP tool in none of the tables is open egress unless it
+// declares itself read-only and closed-world: a new MCP tool is never silently ordinary.
+func Classify(t Target, openWorld, readOnly, isMCP bool) Destination {
+	if !isMCP || t.Recipe != "" {
+		if _, ok := outboundFields[t]; ok {
+			return Outbound
+		}
+		if _, ok := egressFields[t]; ok {
+			return Egress
+		}
+		if openEgress[t] {
+			return OpenEgress
+		}
+	}
+	if isMCP && (openWorld || !readOnly) {
+		return OpenEgress
+	}
+	return None
+}
+
+// NeedsRecipients reports whether an outbound subject's consent must bind recipients: every
+// outbound tool but an event, whose attendees are optional.
+func NeedsRecipients(t Target) bool {
+	_, outbound := outboundFields[t]
+	return outbound && !eventTargets[t]
+}
+
+// Recipients reads the canonical recipients a call of an outbound tool names, sorted and unique;
+// nil for any other tool. Arguments that are not an object of strings or string lists are an
+// error, never an empty set.
+func Recipients(t Target, raw json.RawMessage) ([]string, error) {
+	fields, ok := outboundFields[t]
+	if !ok {
+		return nil, nil
+	}
+	var args map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &args); err != nil || args == nil {
+		return nil, errors.New("recipients: the arguments are not a JSON object")
+	}
+	var out []string
+	for _, field := range fields {
+		values, err := stringOrList(args[field])
+		if err != nil {
+			return nil, fmt.Errorf("recipients: %s %w", field, err)
+		}
+		for _, v := range values {
+			if c := CanonicalRecipient(v); c != "" {
+				out = append(out, c)
+			}
+		}
+	}
+	return sortedSet(out), nil
+}
+
+// Domains reads the registrable domain of a call of an egress tool; nil for any other tool. A
+// missing or unreadable URL is an error.
+func Domains(t Target, raw json.RawMessage) ([]string, error) {
+	field, ok := egressFields[t]
+	if !ok {
+		return nil, nil
+	}
+	var args map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &args); err != nil || args == nil {
+		return nil, errors.New("domains: the arguments are not a JSON object")
+	}
+	var u string
+	if err := json.Unmarshal(args[field], &u); err != nil {
+		return nil, fmt.Errorf("domains: %s is not a string", field)
+	}
+	domain, err := RegistrableDomain(u)
+	if err != nil {
+		return nil, err
+	}
+	return []string{domain}, nil
+}
+
+func stringOrList(raw json.RawMessage) ([]string, error) {
+	if len(raw) == 0 || string(raw) == "null" {
+		return nil, nil
+	}
+	var one string
+	if json.Unmarshal(raw, &one) == nil {
+		return []string{one}, nil
+	}
+	var many []string
+	if err := json.Unmarshal(raw, &many); err != nil {
+		return nil, errors.New("is neither a string nor a list of strings")
+	}
+	return many, nil
+}

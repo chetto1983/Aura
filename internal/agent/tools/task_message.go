@@ -121,11 +121,11 @@ func validateSchedule(a taskArgs) error {
 }
 
 // HostReview parks a scheduling call for the operator before the task can act: a message for the
-// review of its text, a task that needs approval for the approval naming what will run. Every
-// other call runs normally.
+// review of its text, a task that needs approval for the approval naming what will run. An
+// agent_job is the tool's own review's (ReviewCall, task_consent.go). Every other call runs normally.
 func (t *TaskTool) HostReview(ctx context.Context, conversationID, toolCallID string, raw json.RawMessage) (*ErrAwaitingUserInput, bool) {
 	var a taskArgs
-	if err := json.Unmarshal(raw, &a); err != nil || a.Action != "schedule" {
+	if err := json.Unmarshal(raw, &a); err != nil || a.Action != "schedule" || a.Kind == "agent_job" {
 		return nil, false
 	}
 	if a.Kind == "message" {

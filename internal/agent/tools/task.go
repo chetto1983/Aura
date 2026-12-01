@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/chetto1983/aura/internal/consent"
 	"github.com/chetto1983/aura/internal/cron"
 )
 
@@ -46,6 +47,12 @@ type TaskTool struct {
 	// Defaults is the operator's default channel, applied when a schedule names no notify
 	// (task_default_notify.go). Nil, or nothing set, leaves the delivery choice directive.
 	Defaults taskDefaults
+	// Tools is the registry an agent_job's declared tools are read from (task_consent.go). Nil
+	// refuses every agent_job.
+	Tools *Registry
+	// Evidence reads what the conversation's chat trial ran, for the card's ✓ and ⚠. Nil marks
+	// every subject ⚠.
+	Evidence TrialEvidence
 
 	routerOnce sync.Once
 	router     *ActionRouter
@@ -105,6 +112,11 @@ type CreateTaskInput struct {
 	// OriginToolCallID is the model call that parked the task; a second create for the same
 	// call returns the first row (migration 0155). "" for a task the tool created itself.
 	OriginToolCallID string
+	// Consent is what an agent_job's accepted card approved its runs to use, created with the
+	// task in one transaction; ConsentSource is the card's pause token and ConsentGrantedBy the
+	// operator who accepted it. Nil for every other task.
+	Consent                         []consent.Subject
+	ConsentSource, ConsentGrantedBy string
 }
 
 // taskStore is the consumer-declared seam the task tool dispatches against
@@ -143,6 +155,8 @@ type taskArgs struct {
 	Limit        int             `json:"limit"`
 	// TelegramRecipients is the operator's choice among the linked Telegram accounts.
 	TelegramRecipients []int64 `json:"telegram_recipients"`
+	// Tools is what an agent_job's runs will use, as the model declares it.
+	Tools []declaredTool `json:"tools"`
 }
 
 // taskParamsSchema is the OpenAI-wire-safe JSON schema (D-10). The root object's
@@ -160,7 +174,8 @@ const taskParamsSchema = `{
     "every_minutes": {"type": "integer", "description": "Required when action=schedule and schedule_kind=every. Interval in minutes (minimum 5)."},
     "tz": {"type": "string", "description": "Optional IANA timezone for a cron schedule, e.g. 'Europe/Rome'. Defaults to the operator's own timezone, then the deployment's."},
     "kind": {"type": "string", "enum": ["reminder", "agent_job", "backup_postgres", "message"], "description": "Required when action=schedule. The task kind: reminder (deliver text), agent_job (run an agent turn), backup_postgres (database dump), message (send one fixed message to someone else once, reviewed by the operator now)."},
-    "payload": {"type": "object", "description": "Optional when action=schedule. The task payload: for a reminder {\"text\": \"...\"}, for an agent_job {\"goal\": \"...\"}, for a message {\"channel\":\"whatsapp\",\"recipient\":\"<JID or number>\",\"text\":\"...\"} or {\"channel\":\"email\",\"account\":\"<accountId>\",\"to\":[\"...\"],\"subject\":\"...\",\"text\":\"...\"}. An agent_job always waits for the operator's approval before it is scheduled."},
+    "payload": {"type": "object", "description": "Optional when action=schedule. The task payload: for a reminder {\"text\": \"...\"}, for an agent_job {\"goal\": \"...\"}, for a message {\"channel\":\"whatsapp\",\"recipient\":\"<JID or number>\",\"text\":\"...\"} or {\"channel\":\"email\",\"account\":\"<accountId>\",\"to\":[\"...\"],\"subject\":\"...\",\"text\":\"...\"}."},
+    "tools": {"type": "array", "items": {"type": "object", "properties": {"tool": {"type": "string", "description": "The tool's name exactly as you call it."}, "action": {"type": "string", "description": "Only for a tool with an action field: the action the job calls."}, "recipients": {"type": "array", "items": {"type": "string"}, "description": "For a tool that sends to people: every address or number it sends to."}, "domains": {"type": "array", "items": {"type": "string"}, "description": "For a tool that opens a URL: every site's domain it opens, such as go.dev."}}, "required": ["tool"]}, "description": "Required when kind=agent_job. Every tool the job's runs will call, one entry per tool (and per action), with the recipients it sends to and the domains it opens. Its runs may use only these, and reach only these recipients and sites. Never list tool_search."},
     "step_budget": {"type": "integer", "description": "Optional when action=schedule and kind=agent_job. Maximum agent steps for the job run."},
     "notify": {"type": "string", "enum": ["none", "whatsapp", "email", "stdout", "telegram"], "description": "Optional when action=schedule. Where the task output is delivered. If the request names no channel, omit notify: the operator's default channel is applied, and when none is set a delivery_choice_required directive comes back. none keeps the outcome only in the run ledger; telegram is an intentional push to the linked Telegram accounts named in telegram_recipients; whatsapp/email are explicit external self-sends; stdout means the owning conversation when present or literal CLI/system output."},
     "telegram_recipients": {"type": "array", "items": {"type": "integer"}, "description": "Optional, only with notify=telegram. The Telegram user ids of the linked accounts the task reaches. With two or more linked and none named, nothing is persisted and a telegram_recipients_required choice directive comes back: relay it with ask_user(kind=choice)."},
@@ -178,13 +193,14 @@ func (t *TaskTool) Spec() Spec {
 		Summary: "Your scheduler and timer (scheduling): schedule future, periodic or recurring work — a reminder or message to send the operator later on WhatsApp, Telegram or email (in 10 minutes, tomorrow at 9), agent_job wake-ups, every N minutes or on a cron; list, pause, resume, cancel, run one now, or read what its past runs produced.",
 		Description: "Aura's scheduler, timer and scheduling wake-up: manage scheduled work via a single action enum. action=schedule creates a one-shot (at), interval (every), or cron task of a kind (reminder|agent_job|backup_postgres); action=list shows active, paused and awaiting-approval tasks; action=cancel/run_now/pause/resume operate on a task_id; action=history reads a task's recent runs (start, status, summary, error) by task_id, so after run_now read the outcome there or let it arrive, never sleep to poll for it; call action=cancel directly and never ask the operator beforehand; for a task this conversation did not schedule, Aura asks the operator itself." +
 			"The scheduler pauses a task by itself after repeated failed runs; list marks it, and it should be resumed only once the cause is fixed. " +
-			"When the operator asks for recurring or future work (a daily summary, a morning digest, a periodic check, a reminder, something later or tomorrow), or when you need to wake up later to check on something, schedule it here instead of trying to do it now: a reminder delivers its payload text; an agent_job runs a fresh agent turn AT FIRE TIME with the goal in its payload, so you do NOT need the job's tools available now — the job resolves its own tools when it runs. Put the operator's intent in the payload goal and schedule it. An agent_job cannot send a message to anyone other than the operator; to send a fixed message later, use kind=message. " +
-			"notify reaches only the operator (their own sign-in email, WhatsApp or Telegram), never an address the request names: a result that only exists when the job runs (a summary, a report) cannot be sent to someone else; say so, and offer to deliver it to the operator or to send a fixed text with kind=message. " +
+			"When the operator asks for recurring or future work (a daily summary, a morning digest, a periodic check, a reminder, something later or tomorrow), or when you need to wake up later to check on something, schedule it here: a reminder delivers its payload text; an agent_job runs a fresh agent turn at fire time with the goal in its payload. " +
+			"Before you schedule an agent_job, do its work once now, in this chat, so the operator sees it working, a send to its real recipient included (the operator reviews that send as a draft). Then schedule it with tools naming every tool the job will call, with the recipients each send reaches and the domains of the sites it opens: a run may use only those tools, and reach only those recipients and sites. tool_search loads tools and is never listed. A step that runs only sometimes (a send only when an alert fires) is listed anyway, with its recipients. The operator approves the list on a card before the task exists; to send a fixed message later, use kind=message. " +
+			"notify reaches only the operator (their own sign-in email, WhatsApp or Telegram), never an address the request names: a job whose result must reach someone else sends it itself, with a send tool listed in tools together with that recipient. " +
 			"Before scheduling, make sure the task has everything it will need when it fires: when (time or cadence), what (the reminder text or a self-contained job goal), and for a message the exact recipient and text; where it is delivered comes from an explicit notify, else the operator's default channel. A scheduled run starts in a fresh session and cannot ask anyone anything. If any of these is missing or ambiguous in the request, ask the operator one question about it, time first, and schedule only after the answer. Never invent a time or a recipient. " +
 			"A reminder or message the operator wants later on a channel (\"remind me on WhatsApp in 10 minutes\", \"email me tomorrow\", \"message me on Telegram in an hour\") is a reminder task with notify set to that channel: at fire time the scheduler delivers it to the operator's own WhatsApp, email or Telegram. Never send it now with a messaging tool, and never look up the operator's contact for it. " +
 			"For action=schedule always honor an explicit notify choice. If the request names no channel, omit notify: the operator's default channel is applied, and when none is set a delivery_choice_required directive comes back. " +
 			"kind=message sends one fixed message to someone else (WhatsApp or email) once, at most 23h45m ahead, with schedule_kind=at: resolve the exact recipient first and ask the operator now if two contacts match; an email also needs payload.account, the account it is sent from (calendar__list_accounts; ask the operator which when there is more than one); the operator reviews the recipient and the text before the task exists, and it is sent at its time with no model in between. " +
-			"A task that needs approval (every agent_job, and payloads scored destructive) is shown to the operator for approval in this chat before it can fire; with nobody in the chat it waits, and the operator is reminded on their channel.",
+			"An agent_job exists only once the operator accepts its card in this chat; with nobody in the chat, or from a scheduled run, it cannot be scheduled.",
 		Parameters: json.RawMessage(taskParamsSchema),
 		// Deferred: 795 token per una capacita' che entra in gioco solo quando l'operatore
 		// chiede lavoro ricorrente o futuro — una frazione dei turni.
@@ -225,7 +241,8 @@ func (t *TaskTool) actionRouter() *ActionRouter {
 // task as active or — when scoring recommends a gate (Risky/Destructive) — as
 // pending_approval so a destructive scheduled task can never fire before an
 // explicit approve (T-10-12, D-27). The cron expression is validated by
-// ParseSchedule (gronx) before any persist (T-10-14, V5).
+// ParseSchedule (gronx) before any persist (T-10-14, V5). A message is only ever parked
+// (task_message.go), and an agent_job is created only from its accepted card (task_consent.go).
 func (t *TaskTool) actionSchedule(ctx context.Context, raw json.RawMessage) (ToolResult, error) {
 	var a taskArgs
 	if err := json.Unmarshal(raw, &a); err != nil {
@@ -239,6 +256,9 @@ func (t *TaskTool) actionSchedule(ctx context.Context, raw json.RawMessage) (Too
 	}
 	if a.Kind == "message" {
 		return t.scheduleMessage(ctx, a)
+	}
+	if a.Kind == "agent_job" {
+		return t.scheduleAgentJob(ctx, a, raw)
 	}
 	if strings.TrimSpace(a.TZ) == "" {
 		a.TZ = t.scheduleZone(ctx)
@@ -286,16 +306,7 @@ func (t *TaskTool) actionSchedule(ctx context.Context, raw json.RawMessage) (Too
 	if status == "pending_approval" {
 		return awaitingApprovalResult(created.ID, a.Kind, spec.summary(), string(tier), plan.Note), nil
 	}
-	var b strings.Builder
-	fmt.Fprintf(&b, "scheduled task %s (kind=%s, %s, risk=%s, status=active)", created.ID, a.Kind, spec.summary(), tier)
-	if !next.IsZero() {
-		fmt.Fprintf(&b, "\nNext run at %s.", next.UTC().Format(time.RFC3339))
-	}
-	if plan.Note != "" {
-		b.WriteString("\n" + plan.Note)
-	}
-	s := b.String()
-	return ToolResult{Preview: s, Bytes: len(s)}, nil
+	return scheduledResult(created.ID, a.Kind, spec, tier, next, plan.Note), nil
 }
 
 // resolvedSpec is the validated grammar the tool persists. It mirrors the cron

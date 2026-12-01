@@ -33,6 +33,7 @@
     "github.com/chetto1983/aura/internal/cloudflareapi": {"mode": "target"},
     "github.com/chetto1983/aura/internal/cloudflaresupervisor": {"mode": "target"},
     "github.com/chetto1983/aura/internal/config": {"mode": "target"},
+    "github.com/chetto1983/aura/internal/consent": {"mode": "target"},
     "github.com/chetto1983/aura/internal/conversations": {"mode": "target"},
     "github.com/chetto1983/aura/internal/cron": {"mode": "target"},
     "github.com/chetto1983/aura/internal/cron/handlers": {"mode": "target"},

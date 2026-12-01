@@ -229,4 +229,42 @@ describe('approvalQuestion', () => {
       expect(approvalQuestion(row, i18n.t)).toBe(row.question);
     }
   });
+
+  it("lists an agent_job's consent one subject per line, with its open egress", async () => {
+    const params = {
+      goal: '[aura-misura] summarise go.dev',
+      schedule: 'once',
+      when: '02/12 07:30 (Europe/Rome)',
+      tools:
+        '✓ web_fetch (domains: go.dev); ⚠ calendar__send_email (recipients: a@x.it); ⚠ shell_exec',
+      open: 'shell_exec',
+      digest: 'abc',
+    };
+    const row = approval({ presentation: { key: 'approval.scheduled.consent', params } });
+
+    await i18n.changeLanguage('en');
+    const en = approvalQuestion(row, i18n.t);
+    expect(en).toContain(
+      'tools:\n✓ web_fetch (domains: go.dev)\n⚠ calendar__send_email (recipients: a@x.it)\n⚠ shell_exec',
+    );
+    expect(en).toContain('can send data to any site: shell_exec');
+
+    await i18n.changeLanguage('it');
+    const it_ = approvalQuestion(row, i18n.t);
+    expect(it_).toContain('pianificazione: una volta');
+    expect(it_).toContain(
+      '✓ web_fetch (domini: go.dev)\n⚠ calendar__send_email (destinatari: a@x.it)',
+    );
+    expect(it_).toContain('può inviare dati a qualunque sito: shell_exec');
+
+    const none = approval({
+      presentation: { key: 'approval.scheduled.consent', params: { ...params, open: 'none' } },
+    });
+    expect(approvalQuestion(none, i18n.t)).toContain('può inviare dati a qualunque sito: nessuno');
+
+    const partial = approval({
+      presentation: { key: 'approval.scheduled.consent', params: { goal: 'g' } },
+    });
+    expect(approvalQuestion(partial, i18n.t)).toBe(partial.question);
+  });
 });

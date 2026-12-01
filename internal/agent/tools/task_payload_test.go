@@ -48,7 +48,8 @@ func TestTaskScheduleAcceptsPayloadsThatSayWhatToDo(t *testing.T) {
 	} {
 		store := &fakeTaskStore{}
 		tool := &TaskTool{Store: store}
-		if _, err := tool.Execute(context.Background(), json.RawMessage(args)); err != nil {
+		// An agent_job is created only from its card (task_consent.go).
+		if _, err := scheduleThroughCard(t, tool, trialCtx(t), withJobTools(t, args)); err != nil {
 			t.Fatalf("%s: unexpected refusal: %v", args, err)
 		}
 		if store.created.Kind == "" {

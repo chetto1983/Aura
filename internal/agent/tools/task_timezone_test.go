@@ -2,7 +2,6 @@ package tools
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/chetto1983/aura/internal/identityctx"
@@ -38,7 +37,8 @@ func TestACronWithoutTZRunsInTheIdentitysZone(t *testing.T) {
 			t.Parallel()
 			store := &fakeTaskStore{}
 			tool := &TaskTool{Store: store, Timezones: tc.profiles, DeploymentZone: tc.deployment}
-			if _, err := tool.Execute(ctx, json.RawMessage(tc.args)); err != nil {
+			callCtx := WithToolCallContext(ctx, trialConversation, trialCall, t.TempDir(), 4096)
+			if _, err := scheduleThroughCard(t, tool, callCtx, withJobTools(t, tc.args)); err != nil {
 				t.Fatalf("schedule: %v", err)
 			}
 			if store.created.TZ != tc.want {

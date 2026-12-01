@@ -152,14 +152,16 @@ func TestAnInvalidStoredDefaultIsIgnored(t *testing.T) {
 
 func TestAGatedJobOnTheDefaultNamesItInTheApprovalDirective(t *testing.T) {
 	t.Parallel()
-	tool := &TaskTool{Defaults: fakeDefaults{defaultsIdentity: "stdout"}, Destinations: &fakeDestinations{}}
-	_, res, err := scheduleWithDefault(t, tool,
-		`{"action":"schedule","schedule_kind":"every","every_minutes":60,"kind":"agent_job","payload":{"goal":"check the inbox"}}`)
+	store := &fakeTaskStore{}
+	tool := &TaskTool{Store: store, Defaults: fakeDefaults{defaultsIdentity: "stdout"}, Destinations: &fakeDestinations{}}
+	ctx := WithToolCallContext(identityctx.WithIdentityID(context.Background(), defaultsIdentity), trialConversation, trialCall, t.TempDir(), 4096)
+	res, err := scheduleThroughCard(t, tool, ctx,
+		withJobTools(t, `{"action":"schedule","schedule_kind":"every","every_minutes":60,"kind":"agent_job","payload":{"goal":"check the inbox"}}`))
 	if err != nil {
 		t.Fatalf("schedule: %v", err)
 	}
-	if !strings.Contains(res.Preview, "status=pending_approval") || !strings.HasSuffix(res.Preview, "\nDelivers via stdout (your default channel).") {
-		t.Fatalf("preview = %q, want pending_approval naming the default", res.Preview)
+	if !strings.Contains(res.Preview, "status=active") || !strings.HasSuffix(res.Preview, "\nDelivers via stdout (your default channel).") {
+		t.Fatalf("preview = %q, want the accepted job naming the default", res.Preview)
 	}
 }
 

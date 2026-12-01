@@ -145,6 +145,9 @@ func (g *Gateway) closeUnobservedReservation(ctx context.Context, status, errTex
 		ResultSidecarPath: result.FullPath,
 		Meta:              map[string]any{"unobserved": true},
 	}
+	if runID := tools.ScheduledRunID(ctx); runID != "" {
+		end.Meta["scheduled_run_id"] = runID
+	}
 	end.EndedAt = time.Now().UTC()
 	end.Timestamp = end.EndedAt
 	end.DurationMS = end.EndedAt.Sub(end.StartedAt).Milliseconds()

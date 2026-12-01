@@ -28,6 +28,9 @@ const (
 	// TaskCancelKey identifies an approval to cancel a task another conversation, the CLI or the
 	// cockpit scheduled.
 	TaskCancelKey = "approval.task.cancel"
+	// ScheduledConsentKey identifies the card that creates a scheduled agent_job with the consent
+	// its chat trial produced.
+	ScheduledConsentKey = "approval.scheduled.consent"
 
 	maxShortParamBytes = 256
 	maxArgsBytes       = 1024
@@ -210,7 +213,7 @@ func Valid(p Presentation) bool {
 			"task": maxShortParamBytes, "kind": maxShortParamBytes, "schedule": maxArgsBytes, "risk": maxShortParamBytes,
 			"when": maxShortParamBytes, "summary": maxArgsBytes,
 		}
-	case PluginInstallKey, PluginRemoveKey, TaskCancelKey:
+	case PluginInstallKey, PluginRemoveKey, TaskCancelKey, ScheduledConsentKey:
 		limits = cardLimits(p.Key)
 	default:
 		return false
@@ -237,7 +240,7 @@ func requiredParams(key string) []string {
 		return []string{"cwd", "command", "digest"}
 	case ScheduledKey:
 		return []string{"task", "kind"}
-	case PluginInstallKey, PluginRemoveKey, TaskCancelKey:
+	case PluginInstallKey, PluginRemoveKey, TaskCancelKey, ScheduledConsentKey:
 		return cardRequired(key)
 	default:
 		return nil
@@ -279,7 +282,7 @@ func RenderItalian(p Presentation, fallback string) string {
 			return fmt.Sprintf("Approva l'attività pianificata %s %s (%s, rischio=%s)? Non verrà eseguita finché non approvi.", p.Params["kind"], p.Params["task"], p.Params["schedule"], p.Params["risk"])
 		}
 		return fmt.Sprintf("Approva l'attività pianificata %s %s? Non verrà eseguita finché non approvi.", p.Params["kind"], p.Params["task"])
-	case PluginInstallKey, PluginRemoveKey, TaskCancelKey:
+	case PluginInstallKey, PluginRemoveKey, TaskCancelKey, ScheduledConsentKey:
 		return renderCardItalian(p)
 	default:
 		return fallback

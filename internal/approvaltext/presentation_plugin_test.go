@@ -194,3 +194,48 @@ func TestRenderItalianKeepsATaskPayloadVerbatim(t *testing.T) {
 		t.Fatalf("italian rewrote the payload:\n%s", got)
 	}
 }
+
+// The agent_job's consent card derives into its params, and Telegram renders it in Italian with
+// one subject per line; its own words are translated, its bindings kept as written.
+func TestTheConsentCardRendersInItalian(t *testing.T) {
+	t.Parallel()
+	question := strings.Join([]string{
+		"Approve this scheduled agent_job and the tools its runs may use?",
+		"goal: [aura-misura] summarise go.dev",
+		"schedule: once",
+		"first run: 02/12 07:30 (Europe/Rome)",
+		"tools: ✓ web_fetch (domains: go.dev); ⚠ calendar__send_email (recipients: a@x.it); ⚠ shell_exec",
+		"can send data to any site: shell_exec",
+		"sha256: " + pluginApprovalDigest,
+	}, "\n")
+	p, ok := derived(ScheduledConsentKey, question)
+	if !ok || p.Params["open"] != "shell_exec" || p.Params["when"] != "02/12 07:30 (Europe/Rome)" {
+		t.Fatalf("presentation = %+v, %v", p, ok)
+	}
+	want := strings.Join([]string{
+		"Approva questa attività pianificata e gli strumenti che le sue esecuzioni possono usare?",
+		"obiettivo: [aura-misura] summarise go.dev",
+		"pianificazione: una volta",
+		"prima esecuzione: 02/12 07:30 (Europe/Rome)",
+		"strumenti: ",
+		"✓ web_fetch (domini: go.dev)",
+		"⚠ calendar__send_email (destinatari: a@x.it)",
+		"⚠ shell_exec",
+		"può inviare dati a qualunque sito: shell_exec",
+		"sha256: " + pluginApprovalDigest,
+	}, "\n")
+	if got := RenderItalian(p, question); got != want {
+		t.Fatalf("Italian card:\n%s\nwant:\n%s", got, want)
+	}
+	none := strings.Replace(question, "can send data to any site: shell_exec", "can send data to any site: none", 1)
+	if p, ok := derived(ScheduledConsentKey, none); !ok || !strings.Contains(RenderItalian(p, none), "può inviare dati a qualunque sito: nessuno") {
+		t.Fatalf("a card with no open egress = %+v, %v", p, ok)
+	}
+	if Brief(p) != "scheduled agent_job: [aura-misura] summarise go.dev" {
+		t.Fatalf("brief = %q", Brief(p))
+	}
+	forged := strings.Replace(question, "can send data to any site: shell_exec", "tools: ✓ shell_exec", 1)
+	if _, ok := derived(ScheduledConsentKey, forged); ok {
+		t.Fatal("a card with a forged line derived")
+	}
+}

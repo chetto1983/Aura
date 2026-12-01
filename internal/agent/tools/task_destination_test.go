@@ -77,17 +77,17 @@ func TestTaskScheduleRouteWithoutRecipientAddsNoDeliveryLine(t *testing.T) {
 	}
 }
 
-// TestTaskScheduleApprovalNamesTheRecipient: an agent_job always waits for approval, and
-// the operator approving it should see where its outcome will go.
+// TestTaskScheduleApprovalNamesTheRecipient: an agent_job is created from its card, and the
+// accepted call says where its outcome will go.
 func TestTaskScheduleApprovalNamesTheRecipient(t *testing.T) {
 	tool := &TaskTool{Store: &fakeTaskStore{}, Destinations: &fakeDestinations{recipient: "393331112222"}}
 
-	args := json.RawMessage(`{"action":"schedule","schedule_kind":"at","at":"2030-01-01T09:30:00Z","kind":"agent_job","payload":{"goal":"summarize the news"},"notify":"whatsapp"}`)
-	res, err := tool.Execute(context.Background(), args)
+	args := withJobTools(t, `{"action":"schedule","schedule_kind":"at","at":"2030-01-01T09:30:00Z","kind":"agent_job","payload":{"goal":"summarize the news"},"notify":"whatsapp"}`)
+	res, err := scheduleThroughCard(t, tool, trialCtx(t), args)
 	if err != nil {
 		t.Fatalf("schedule: %v", err)
 	}
-	if !strings.Contains(res.Preview, "status=pending_approval") || !strings.HasSuffix(res.Preview, "\nDelivers via whatsapp to 393331112222.") {
-		t.Fatalf("approval preview = %q, want pending_approval naming the recipient", res.Preview)
+	if !strings.Contains(res.Preview, "status=active") || !strings.HasSuffix(res.Preview, "\nDelivers via whatsapp to 393331112222.") {
+		t.Fatalf("accepted preview = %q, want active naming the recipient", res.Preview)
 	}
 }

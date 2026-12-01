@@ -24,7 +24,9 @@ func inTwoHours() string {
 	return fmt.Sprintf(`"schedule_kind":"at","at":%q`, time.Now().Add(2*time.Hour).UTC().Format(time.RFC3339))
 }
 
-// Decision 19: the gate before the call is the gate inside it.
+// Decision 19: the gate before the call is the gate inside it. An agent_job has left both since
+// 2026-12-01: it is created only from its consent card (task_consent.go), so HostReview parks
+// none and Execute refuses one with no accepted card, creating nothing.
 func TestTheGateBeforeTheCallIsTheGateInsideIt(t *testing.T) {
 	t.Parallel()
 	every30 := `"schedule_kind":"every","every_minutes":30`
@@ -41,19 +43,20 @@ func TestTheGateBeforeTheCallIsTheGateInsideIt(t *testing.T) {
 			if err := json.Unmarshal([]byte(raw), &a); err != nil {
 				t.Fatal(err)
 			}
-			_, needs := taskNeedsApproval(a)
 			reviewer, reviewed := approvalTool()
-			pause, parked := reviewer.HostReview(context.Background(), "conv-1", "call-1", json.RawMessage(raw))
+			if pause, parked := reviewer.HostReview(context.Background(), "conv-1", "call-1", json.RawMessage(raw)); parked || pause != nil || reviewed.creates != 0 {
+				t.Fatalf("HostReview parked %+v", pause)
+			}
 			executor, executed := approvalTool()
-			if _, err := executor.Execute(context.Background(), json.RawMessage(raw)); err != nil {
-				t.Fatalf("execute: %v", err)
+			_, err := executor.Execute(context.Background(), json.RawMessage(raw))
+			if a.Kind == "agent_job" {
+				if !isOperatorRequired(err) || executed.creates != 0 {
+					t.Fatalf("a headless agent_job = %v, %d created; want refused, none", err, executed.creates)
+				}
+				return
 			}
-			gatedInside := executed.inputs[0].Status == "pending_approval"
-			if parked != needs || gatedInside != needs {
-				t.Fatalf("needs %v, parked %v, gated inside %v", needs, parked, gatedInside)
-			}
-			if parked && (pause == nil || reviewed.inputs[0].Status != "pending_approval") {
-				t.Fatalf("parked without a pending task: %+v", reviewed.inputs)
+			if _, needs := taskNeedsApproval(a); err != nil || needs || executed.inputs[0].Status != "active" {
+				t.Fatalf("execute = %v, needs %v, inputs %+v", err, needs, executed.inputs)
 			}
 		})
 	}
@@ -101,26 +104,6 @@ func TestTheSummaryIsOneBoundedLine(t *testing.T) {
 	}
 }
 
-func TestAnAgentJobIsParkedInTheChatThatCreatesIt(t *testing.T) {
-	t.Parallel()
-	tool, store := approvalTool()
-	raw := scheduleArgs("agent_job", inTwoHours(), `{"goal":"Riassumi la posta"}`)
-	pause, ok := tool.HostReview(context.Background(), "conv-1", "call-1", json.RawMessage(raw))
-	if !ok || pause.ToolCallID != "call-1" || pause.Kind != KindApproval {
-		t.Fatalf("pause = %+v, %v", pause, ok)
-	}
-	var resume map[string]string
-	if err := json.Unmarshal(pause.ResumeContext, &resume); err != nil || resume["type"] != "scheduled_task_approval" || resume["task_id"] != "task-1" {
-		t.Fatalf("resume context = %s, %v", pause.ResumeContext, err)
-	}
-	if !strings.HasPrefix(pause.Question, "Approve scheduled agent_job task ") || !strings.Contains(pause.Question, "It runs: ") {
-		t.Fatalf("question = %q", pause.Question)
-	}
-	if created := store.inputs[0]; created.Status != "pending_approval" || created.OriginConversationID != "conv-1" {
-		t.Fatalf("created = %+v", created)
-	}
-}
-
 func TestAHarmlessTaskIsNotParked(t *testing.T) {
 	t.Parallel()
 	tool, store := approvalTool()
@@ -146,18 +129,6 @@ func TestAnAgentJobWithoutAGoalIsNeverParked(t *testing.T) {
 	}
 	if store.creates != 0 {
 		t.Fatal("a task was created")
-	}
-}
-
-func TestAHeadlessScheduleWaitsWithoutADirective(t *testing.T) {
-	t.Parallel()
-	tool, _ := approvalTool()
-	res, err := tool.Execute(context.Background(), json.RawMessage(scheduleArgs("agent_job", inTwoHours(), `{"goal":"g"}`)))
-	if err != nil {
-		t.Fatalf("execute: %v", err)
-	}
-	if !strings.Contains(res.Preview, "Do not call ask_user for it.") || strings.Contains(res.Preview, "resume_context") || strings.Contains(res.Preview, "Call ask_user") {
-		t.Fatalf("preview = %q", res.Preview)
 	}
 }
 

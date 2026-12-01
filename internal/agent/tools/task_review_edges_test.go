@@ -68,11 +68,6 @@ func TestTheReviewPausesRankAboveAnOrdinaryQuestion(t *testing.T) {
 	if !ok || pause.Priority != 90 || pause.Question != "Review this scheduled message before it is sent" {
 		t.Fatalf("pause = %+v", pause)
 	}
-	approval, _ := approvalTool()
-	pause, ok = approval.HostReview(context.Background(), "conv-1", "call-1", json.RawMessage(scheduleArgs("agent_job", inTwoHours(), `{"goal":"g"}`)))
-	if !ok || pause.Priority != 90 {
-		t.Fatalf("approval pause = %+v", pause)
-	}
 	if ScheduledMessageGrace != 15*time.Minute {
 		t.Fatalf("grace = %v", ScheduledMessageGrace)
 	}
@@ -135,38 +130,44 @@ func TestAMessageOutsideAReviewReturnsTheChoiceFirst(t *testing.T) {
 	}
 }
 
+// An agent_job's review writes nothing, and shows no card for a schedule it cannot create: the
+// call is refused in the step's own words, or, with no store, left to Execute's.
 func TestAnApprovalReviewWritesNothingWhenAStepFails(t *testing.T) {
 	t.Parallel()
+	job := func(schedule string) json.RawMessage {
+		return withJobTools(t, scheduleArgs("agent_job", schedule, `{"goal":"g"}`))
+	}
 	cases := map[string]struct {
-		args  string
-		setup func(*TaskTool, *messageTaskStore)
+		args    json.RawMessage
+		setup   func(*TaskTool)
+		refused bool
 	}{
-		"no store":                {scheduleArgs("agent_job", inTwoHours(), `{"goal":"g"}`), func(tool *TaskTool, _ *messageTaskStore) { tool.Store = nil }},
-		"the task is not written": {scheduleArgs("agent_job", inTwoHours(), `{"goal":"g"}`), func(_ *TaskTool, s *messageTaskStore) { s.createErr = errors.New("db down") }},
-		"the route cannot deliver": {strings.Replace(scheduleArgs("agent_job", inTwoHours(), `{"goal":"g"}`), `"stdout"`, `"whatsapp"`, 1), func(tool *TaskTool, _ *messageTaskStore) {
+		"no store": {job(inTwoHours()), func(tool *TaskTool) { tool.Store = nil }, false},
+		"the route cannot deliver": {json.RawMessage(strings.Replace(string(job(inTwoHours())), `"stdout"`, `"whatsapp"`, 1)), func(tool *TaskTool) {
 			tool.Destinations = &fakeDestinations{err: errors.New("no link")}
-		}},
-		"the schedule is invalid": {scheduleArgs("agent_job", `"schedule_kind":"cron","cron":"not a cron"`, `{"goal":"g"}`), func(*TaskTool, *messageTaskStore) {}},
+		}, true},
+		"the schedule is invalid": {job(`"schedule_kind":"cron","cron":"not a cron"`), func(*TaskTool) {}, true},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			tool, store := approvalTool()
-			c.setup(tool, store)
-			if pause, ok := tool.HostReview(context.Background(), "conv-1", "call-1", json.RawMessage(c.args)); ok || pause != nil {
-				t.Fatalf("parked: %+v", pause)
+			tool, store, _ := consentTool()
+			c.setup(tool)
+			review, err := tool.ReviewCall(trialCtx(t), c.args)
+			if review.Needed || (err != nil) != c.refused || store.creates != 0 {
+				t.Fatalf("review = %+v, %v; creates %d", review, err, store.creates)
 			}
 		})
 	}
 }
 
-// A schedule with no tz runs in the operator's zone, and the review stores it so.
+// A schedule with no tz runs in the operator's zone, and the accepted card stores it so.
 func TestTheReviewStoresTheOperatorsZone(t *testing.T) {
 	t.Parallel()
-	tool, store := approvalTool()
+	tool, store, _ := consentTool()
 	tool.DeploymentZone = "Asia/Tokyo"
-	raw := json.RawMessage(scheduleArgs("agent_job", `"schedule_kind":"cron","cron":"30 7 * * *"`, `{"goal":"g"}`))
-	if _, ok := tool.HostReview(context.Background(), "conv-1", "call-1", raw); !ok || store.inputs[0].TZ != "Asia/Tokyo" {
-		t.Fatalf("parked %v, inputs %+v", ok, store.inputs)
+	raw := withJobTools(t, scheduleArgs("agent_job", `"schedule_kind":"cron","cron":"30 7 * * *"`, `{"goal":"g"}`))
+	if _, err := scheduleThroughCard(t, tool, trialCtx(t), raw); err != nil || store.inputs[0].TZ != "Asia/Tokyo" {
+		t.Fatalf("schedule = %v, inputs %+v", err, store.inputs)
 	}
 }
 

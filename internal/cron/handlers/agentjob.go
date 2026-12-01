@@ -96,7 +96,7 @@ func (h AgentJobHandler) Run(ctx context.Context, job Job) (string, error) {
 		}()
 	}
 
-	runCtx, cancel := context.WithTimeout(ctx, h.Meta().MaxDuration)
+	runCtx, cancel := context.WithTimeout(tools.WithScheduledRun(ctx, job.RunID), h.Meta().MaxDuration)
 	defer cancel()
 	// The credential is resolved ONCE per run, before the retry loop, so every
 	// auto-reject re-Run within one job stays on the SAME client (mirrors the

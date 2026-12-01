@@ -171,6 +171,9 @@ type CreateTaskParams struct {
 	// OriginToolCallID is the model call that parked the task. A second create with the same
 	// call in the same conversation returns the first row (migration 0155, decision 30).
 	OriginToolCallID string
+	// GrantedBy is the operator who accepted a consent card: the actor of the `granted` events
+	// CreateTaskWithConsent writes. "" names the task's owner.
+	GrantedBy string
 }
 
 // CreateTask inserts a new task at its initial Status (default "active") and returns
@@ -179,8 +182,18 @@ type CreateTaskParams struct {
 // crash between two statements can no longer leave a destructive task claimable
 // (WR-03 atomic gate; the sqlc query already binds status as a parameter).
 func (s *Store) CreateTask(ctx context.Context, p CreateTaskParams) (Task, error) {
+	row, _, err := createTaskRow(ctx, s.q, p)
+	if err != nil {
+		return Task{}, err
+	}
+	return taskFromRow(row), nil
+}
+
+// createTaskRow inserts p through q and reports whether this call inserted the row: false means
+// an earlier create for the same origin call already holds it, and the row returned is that one.
+func createTaskRow(ctx context.Context, q *sqlc.Queries, p CreateTaskParams) (sqlc.AuraSchedulerTasks, bool, error) {
 	if !ValidNotifyRoute(p.NotifyRoute) {
-		return Task{}, fmt.Errorf("create task: notify route %q is not explicit", p.NotifyRoute)
+		return sqlc.AuraSchedulerTasks{}, false, fmt.Errorf("create task: notify route %q is not explicit", p.NotifyRoute)
 	}
 	identityID := p.IdentityID
 	if identityID == "" {
@@ -190,7 +203,7 @@ func (s *Store) CreateTask(ctx context.Context, p CreateTaskParams) (Task, error
 	if status == "" {
 		status = "active"
 	}
-	row, err := s.q.CreateTask(ctx, sqlc.CreateTaskParams{
+	row, err := q.CreateTask(ctx, sqlc.CreateTaskParams{
 		ID:                   newUUID(),
 		Kind:                 string(p.Kind),
 		ScheduleKind:         string(p.Spec.Kind),
@@ -208,17 +221,18 @@ func (s *Store) CreateTask(ctx context.Context, p CreateTaskParams) (Task, error
 		TelegramRecipients:   p.TelegramRecipients,
 		OriginToolCallID:     pgtype.Text{String: p.OriginToolCallID, Valid: p.OriginToolCallID != ""},
 	})
+	inserted := err == nil
 	if errors.Is(err, pgx.ErrNoRows) && p.OriginToolCallID != "" {
-		row, err = s.q.GetTaskByOriginCall(ctx, sqlc.GetTaskByOriginCallParams{
+		row, err = q.GetTaskByOriginCall(ctx, sqlc.GetTaskByOriginCallParams{
 			IdentityID:           identityID,
 			OriginConversationID: uuidOrNull(p.OriginConversationID),
 			OriginToolCallID:     pgtype.Text{String: p.OriginToolCallID, Valid: true},
 		})
 	}
 	if err != nil {
-		return Task{}, fmt.Errorf("create task: %w", err)
+		return sqlc.AuraSchedulerTasks{}, false, fmt.Errorf("create task: %w", err)
 	}
-	return taskFromRow(row), nil
+	return row, inserted, nil
 }
 
 // GetTask fetches one task by id. A missing row is ErrTaskNotFound (wrapped).
