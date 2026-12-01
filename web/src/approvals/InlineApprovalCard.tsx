@@ -7,6 +7,8 @@ import { QuestionCard } from '../questions/QuestionCard';
 import { QuestionOptions } from '../questions/QuestionOptions';
 import { QuestionReceipt, type ReceiptTone } from '../questions/QuestionReceipt';
 import { approvalQuestion } from './approvalQuestion';
+import { ScheduledConsentCard } from './ScheduledConsentCard';
+import { parseScheduledConsent } from './scheduledConsent';
 import {
   isDestructiveApproval,
   isTerminal,
@@ -156,6 +158,10 @@ export function InlineApprovalCard({
     }
   }
 
+  // An agent_job's consent card reads as a card; any other question, and a consent card whose
+  // params do not parse, stays the canonical text.
+  const consent = parseScheduledConsent(approval.presentation);
+
   function frame(children: ReactNode, footer?: ReactNode) {
     return (
       <QuestionCard
@@ -163,11 +169,12 @@ export function InlineApprovalCard({
         descriptionId={`${baseId}-question`}
         icon={<FrameIcon approval={isApproval} destructive={destructive} />}
         title={t(isApproval ? 'approval.frame.approval' : 'approval.frame.input')}
-        description={approvalQuestion(approval, t)}
+        {...(consent === null ? { description: approvalQuestion(approval, t) } : {})}
         variant={destructive ? 'destructive' : 'default'}
         dataAttributes={{ 'data-approval-token': approval.token }}
         {...(footer !== undefined ? { footer } : {})}
       >
+        {consent !== null ? <ScheduledConsentCard consent={consent} /> : null}
         {children}
       </QuestionCard>
     );
