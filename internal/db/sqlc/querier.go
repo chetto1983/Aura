@@ -530,7 +530,6 @@ type Querier interface {
 	// which CleanupResumedOlderThan deletes, and a cleanup must not unpaint a refusal. Owner-scoped
 	// like ListAllPendingPausedStatesForIdentity: identity_id predicate, run in db.WithIdentityTx.
 	ListClosedToolApprovalCallsForIdentity(ctx context.Context, arg ListClosedToolApprovalCallsForIdentityParams) ([]ListClosedToolApprovalCallsForIdentityRow, error)
-	ListConsentEvents(ctx context.Context, taskID pgtype.UUID) ([]AuraSchedulerTaskConsentEvents, error)
 	ListContextRotEvents(ctx context.Context, conversationID pgtype.UUID) ([]AuraContextRotEvents, error)
 	// Every branch's durable summary, for the raw export alongside ListTurnDump.
 	ListConversationCompactions(ctx context.Context, conversationID pgtype.UUID) ([]ListConversationCompactionsRow, error)
