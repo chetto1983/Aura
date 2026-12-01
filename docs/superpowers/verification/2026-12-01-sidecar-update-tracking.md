@@ -66,6 +66,43 @@ The checks were read-only, over SSH by key as `aura`. `/opt/aura/.env` is not re
 - **The release.** The release PR (chetto1983/whatsapp-mcp#20) passed CI and Security and was merged. Its publish run put `0.3.2@sha256:c0d32c10…` on ghcr.io from tag `v0.3.2`.
 - **Aura's side.** The pin moves in compose.yaml, both ci.yml jobs and `scripts/mcp_live_integration.sh` in one commit of Claude's own (the multi-file rule), not through a Dependabot PR. The whatsmeow row's `reviewed` moves to `f669d7f5` in the same commit.
 
+## The moved sidecars on the lab VM (`3c3f8e512`, 2026-12-01 09:00-09:45 UTC)
+
+**The garage-data backup.** Before the push, the v2.4.1 volume was snapshotted with `garage meta snapshot --all` and tarred (171 entries) into `/home/aura/backups/` on the VM. The identity bucket held 1 object (9.1 kB) and `aura-assets` 0.
+
+**The apply.** The first apply failed, and the updater was fixed in `acac3d0a9`.
+- **What failed.** It pulled about 17 GB of new images while the ones they replaced were still on the 57 GB disk, and the disk reached 100%:
+  - Prometheus v3.16.0 and Kokoro v0.10.0 restart-looped on `no space left on device`;
+  - Grafana waited on Prometheus;
+  - at 09:13 Postgres was unhealthy;
+  - the tick exited 1.
+- **Why it would never recover alone.** The reclaim ran only after a successful apply, so no later tick would ever have freed the space.
+- **Freeing it by hand.** With the operator's approval, `docker image prune -a` freed 19.67 GB.
+  - That also removed the sign-in browser image (`lscr.io/linuxserver/chromium`, 4.7 GB), which no container ran at that moment.
+  - Aura downloads it again on first use, and it was re-pulled at once.
+- **Completion.** The 09:24 tick then completed: "Aura image update completed; the appliance is healthy".
+
+**The fix.** `acac3d0a9` runs `remove_superseded_images` before every tick pulls anything. It spares every image a pin names, and Docker refuses an image a container uses. A new case in `scripts/aura_image_update_test.sh` failed before the change.
+
+| Sidecar | Check | Result |
+|---|---|---|
+| Garage v2.6.0 | `garage status`; bucket info; bootstrap log | v2.6.0; the same object counts (1 and 0); "bucket aura-assets key is ready" |
+| Garage v2.6.0 | the data blocks on the volume against the pre-upgrade tar | 2 blocks before and after, both byte-identical (`cmp`) |
+| Garage v2.6.0 | a new upload: presign, PUT, finalize, download | 200 at each step, and the same bytes back |
+| Garage v2.6.0 | the pre-existing asset rows | 17 rows, all `NoSuchKey` before the upgrade too: the bucket held 1 object. This is the known acked-write-loss case, not the upgrade |
+| Postgres 18.7 | healthy; `REINDEX INDEX CONCURRENTLY` on every GIN index, as the 18.7 notes advise | 2 GIN indexes (`conversation_turns_content_trgm` in 0.98 s, `mcp_server_profiles_idx` in 0.11 s); 0 invalid indexes |
+| Kokoro v0.10.0 | `POST /v1/audio/speech`, `if_sara`, opus | 200, `audio/opus`, 33 KB; 1.7 GiB RSS |
+| whisper 2026.11.30.0634 | the container's env | `WHISPER_DISABLE_USAGE_COUNTS=1` |
+| SearXNG 2026.11.30-ac80ddb03 | JSON search on the VM | general 51 results; news 24, and 3 for the last week (upstream engines, see the scheduled-tasks file) |
+| Grafana 13.3.2 / Prometheus v3.16.0 | `/api/health`; `/-/ready`; active targets | ok; ready; 3 of 3 up |
+| WhatsApp 0.3.2 | `whatsapp__list_chats` through the agent | link up, 63 chats |
+
+**What this does not prove:**
+- **Garage at larger scale:** a large volume and a two-node layout;
+- **Grafana:** whether its dashboards render;
+- **WhatsApp:** whether messages newer than 2026-11-24 reach the bridge;
+- **Kokoro:** a Telegram voice note through it.
+
 ## Verdict
 
 - **Every pin has a watcher.**
