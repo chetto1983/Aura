@@ -176,6 +176,15 @@ vulnerabilities:
     purls: *cloudflared-zlib
     statement: "zlib1g in cloudflared 2026.10.7's distroless base, the newest image; fixed upstream by a rebuild only"
     expired_at: 2027-02-08
+  # cloudflare/cloudflared:2026.11.2 (2026-11-23, the newest image): its distroless Debian 13.8
+  # base ships libzstd1 1.5.7+dfsg-1, fixed in +deb13u1; the package comes with the base, not with
+  # cloudflared or Aura's supervisor. Like zlib1g above, the OS purl also hides the same package in any other Debian 13.8
+  # image Aura scans. The operator approved it on 2026-12-01 (issue #330).
+  - id: CVE-2026-124851
+    purls:
+      - "pkg:deb/debian/libzstd1@1.5.7%2Bdfsg-1?arch=amd64&distro=debian-13.8"
+    statement: "libzstd1 in cloudflared 2026.11.2's distroless base, the newest image; fixed upstream by a rebuild only"
+    expired_at: 2027-03-01
 
   # aura-sandbox: gh from cli.github.com. The weekly scan of 2026-11-16 (issue #261) found gh
   # 2.104.0, the only version in the apt repo's stable index that day, built with go1.27.4 and
