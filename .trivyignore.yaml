@@ -11,10 +11,11 @@
 # zlib1g and x/net, with the same result on both, a path other than the binary's included.
 #
 # All entries below are third-party CRITICALs that only upstream can fix: each image is on its
-# newest release. The operator approved the first two on 2026-10-24, and brotli on 2026-11-03
-# (issue #212). Review each one by its expired_at.
+# newest release. The operator approved the first two on 2026-10-24 (a brotli entry approved on
+# 2026-11-03, issue #212, went when Postgres 18.7 shipped the fix). Review each one by its
+# expired_at.
 vulnerabilities:
-  # postgres:18.6-alpine3.24: gosu is built with Go 1.24.6.
+  # postgres:18.7-alpine: gosu 1.20 is still built with Go 1.24.6 (`gosu --version`, 2026-12-01).
   - id: CVE-2025-68121
     purls:
       - "pkg:golang/stdlib@v1.24.6"
@@ -28,16 +29,6 @@ vulnerabilities:
       - "pkg:maven/io.netty/netty-handler@4.1.136.Final"
     statement: "netty-handler shaded into ArcadeDB 26.11.1, the newest release; fixed upstream only"
     expired_at: 2027-01-22
-
-  # postgres:18.6-alpine3.24: its Alpine base still ships brotli-libs 1.2.0-r1 (fixed in
-  # 1.2.1-r0), and the tag was not rebuilt after 2026-10-26. ArcadeDB 26.11.1 no longer ships
-  # brotli-libs, which ArcadeDB 26.10.2 also carried.
-  - id: CVE-2026-111497
-    purls:
-      - "pkg:apk/alpine/brotli-libs@1.2.0-r1?arch=x86_64&distro=3.24.2"
-      - "pkg:apk/alpine/brotli-libs@1.2.0-r1?arch=x86_64&distro=3.24.3"
-    statement: "brotli-libs in the Alpine base of Postgres 18.6, the newest release; fixed upstream by a rebuild only"
-    expired_at: 2027-02-01
 
   # Aura's own images, where the vulnerable code sits inside a binary or package only upstream
   # ships. Each entry also carries the path, so the same version elsewhere in an image is still
