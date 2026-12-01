@@ -828,8 +828,10 @@ run; a job's `rm` runs only through `shell_exec`, whose own review is the paragr
 - **`rm -rf` in the box.** It ran with no card, as the removal above decided.
 - **An `ask` policy on `shell_exec`.** One card with "once" and "this conversation", one run.
   That card is the generic gateway one: it names the argument (`args: command`), not the command
-  text. An operator who sets `ask` on `shell_exec` approves blind, inside the box. Open, for the
-  operator to rule on.
+  text, so an operator who set `ask` on `shell_exec` approved blind, inside the box. Fixed by
+  the operator's choice on 2026-11-30 (`8b1ed4a3f`). When the gateway asks and the shell's own
+  rule does not, the shell's card shows the command, its cwd and their digest, with the gateway's
+  options. Re-run live on 2026-12-01 on `8b1ed4a3f`, with one card of that shape and one run.
 
 Not shown: `plugin_pack remove` (no disposable plugin was installed), the D23 `cd` sibling, a
 decline, Telegram, a restart while parked.

@@ -71,6 +71,16 @@
 - **How much it matters.** The box contains what the command can reach, so nothing outside the identity's box is at stake. It is still a real gap in what the operator reads.
 - **What happens next.** It goes to the needs-design list with the other FW1b rows, for the operator to decide.
 
+**F-1 closed (2026-12-01).**
+- **The fix.** The operator chose the shell's own card (option B). `8b1ed4a3f` gives `shell_exec` a `GatewayCard`, and the agent shows that card when the gateway asks and the shell's own rule does not.
+- **CI.** Green on `8b1ed4a3f`, every job. The new mutation scopes reached `call_review` 80.00% and `shell_review` 80.00% killed (critical-mutation-gate, at least 70%).
+- **Live re-run of case 4 on `8b1ed4a3f`** (VM `/healthz` `build_commit`):
+  - Setup: the same `ask` policy, then `echo aura-misura-ask-f1`.
+  - Card (`approval.shell.command`): "Approve shell_exec command? cwd: /workspace, command: echo aura-misura-ask-f1, sha256: 020db267…".
+  - Options: the gateway's two, "Approve once" and "Approve shell_exec for this conversation".
+  - Accept once: one run, `[Aura ran it in /workspace]`, exit 0.
+  - Cleanup: policy cleared, 8 grants unchanged, conversation deleted (204/404).
+
 ## Cleanup
 
 - **Conversations.** The four test conversations were deleted: 204 on delete, then 404 on read.
@@ -83,4 +93,6 @@
 - **Exact model-call counts.** They are read off the SSE event sequence, not from `aura.tool_invocations` or the aura logs. No SSH was used.
 - **Other surfaces.** Only the cockpit API answered the cards: no Telegram answer, no decline, no restart while parked.
 - **The two new mutation scopes.** `call_review` and `shell_review` are measured by CI on the push that carries `d83228b6a`, not by this run.
-- **Score.** The E2E score for this run is 9.0/10. Three of the four cases passed; case 3 was not run, and F-1 is open.
+- **Score.**
+  - On 2026-11-30 the E2E score was 9.0/10. Three of the four cases passed, case 3 was not run, and F-1 was open.
+  - After the F-1 re-run on 2026-12-01 it is 9.5/10: four cases of four shown passing, with case 3 still not run.
