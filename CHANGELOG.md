@@ -20,6 +20,9 @@ Notable changes to Aura, newest first. Each section is also the text of its
 - Garage, the object store, moves to v2.6.0. There is no way back: once it has run on your
   data, older Garage versions refuse that data, as upstream states. Your documents carry over
   unchanged.
+- An update that fails no longer leaves the replaced images on disk. Each update check now
+  removes them before it downloads anything new; before, only a successful update did, so a
+  large update on a nearly full disk could fill it and keep every later update failing.
 - The speech-to-text server no longer reports to its upstream's anonymous usage counter each
   time its version changes. It still looks up the appliance's public address at startup, only
   to print it in its log; that lookup has no switch.
