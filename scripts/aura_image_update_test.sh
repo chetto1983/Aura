@@ -117,6 +117,42 @@ LIB
   [[ "$(cat "$INSTALL_DIR/projection-sentinel")" == 'projection state' ]] || fail 'projection state changed'
 )
 
+# A tick that fails never reaches the reclaim at the end of its apply, so superseded images are
+# also reclaimed when a tick starts, before it pulls anything: on 2026-12-01 a failed apply left
+# them on the lab VM, the next pulls filled its disk, and every later tick failed the same way.
+# This tick only waits for an admin, and must still reclaim first.
+(
+  export INSTALL_DIR="$fixture/update-reclaim" AURA_IMAGE_UPDATE_LOCK="$fixture/reclaim.lock"
+  export AURA_DEFAULTS_FILE="$fixture/reclaim-defaults"
+  : >"$AURA_DEFAULTS_FILE"
+  mkdir -p "$INSTALL_DIR/deploy"
+  touch "$INSTALL_DIR/compose.yaml"
+  cat >"$INSTALL_DIR/deploy/aura-update-consent.sh" <<'LIB'
+update_dir() { printf '%s/update' "${INSTALL_DIR}"; }
+ensure_update_channel() { mkdir -p "$(update_dir)"; }
+decide_update() { return 1; }
+rerun_if_asked_meanwhile() { :; }
+LIB
+  cat >"$INSTALL_DIR/deploy/aura-image-home.sh" <<'LIB'
+fetch_image_homes() { :; }
+LIB
+  steps="$fixture/reclaim-steps"
+  remove_superseded_images() { echo reclaim >>"$steps"; }
+  pull_sidecar() { echo "pull $1" >>"$steps"; }
+  pull_sandbox_images() { echo 'pull sandbox' >>"$steps"; }
+  apply_update() { fail 'a tick waiting for an admin applied the update'; }
+  docker() {
+    case "$*" in
+      'compose pull aura aura-migrate garage-bootstrap') echo 'pull aura' >>"$steps" ;;
+      *) fail "unexpected Docker call before the decision: $*" ;;
+    esac
+  }
+  main
+  [[ "$(head -1 "$steps")" == reclaim ]] || fail "the tick pulled before reclaiming: $(tr '\n' ';' <"$steps")"
+  [[ "$(grep -c '^pull' "$steps")" -gt 1 ]] || fail "the tick did not pull after reclaiming: $(tr '\n' ';' <"$steps")"
+)
+echo "ok: every tick reclaims superseded images before it pulls, even one that applies nothing"
+
 # aura reports ready only once its memory MCP is mounted, and that sidecar starts after aura. On
 # a stack that is down, aura alone never turned healthy (lab VM, 2026-10-14: 600 s, then exit 1
 # before the stack came up), so the apply brings the whole stack up with it.
