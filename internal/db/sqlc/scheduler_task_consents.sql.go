@@ -94,49 +94,6 @@ func (q *Queries) InsertTaskConsent(ctx context.Context, arg InsertTaskConsentPa
 	return err
 }
 
-const listConsentEvents = `-- name: ListConsentEvents :many
-SELECT id, task_id, identity_id, at, kind, tool, action, recipients, domains, definition_digest,
-    tried, run_id, source, actor
-FROM aura.scheduler_task_consent_events
-WHERE task_id = $1
-ORDER BY at, id
-`
-
-func (q *Queries) ListConsentEvents(ctx context.Context, taskID pgtype.UUID) ([]AuraSchedulerTaskConsentEvents, error) {
-	rows, err := q.db.Query(ctx, listConsentEvents, taskID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []AuraSchedulerTaskConsentEvents{}
-	for rows.Next() {
-		var i AuraSchedulerTaskConsentEvents
-		if err := rows.Scan(
-			&i.ID,
-			&i.TaskID,
-			&i.IdentityID,
-			&i.At,
-			&i.Kind,
-			&i.Tool,
-			&i.Action,
-			&i.Recipients,
-			&i.Domains,
-			&i.DefinitionDigest,
-			&i.Tried,
-			&i.RunID,
-			&i.Source,
-			&i.Actor,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listTaskConsent = `-- name: ListTaskConsent :many
 SELECT tool, action, recipients, domains, definition_digest, tried
 FROM aura.scheduler_task_consents
