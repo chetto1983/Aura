@@ -1,4 +1,9 @@
 import type { TFunction } from 'i18next';
+import {
+  parseScheduledConsent,
+  SCHEDULED_CONSENT_KEY,
+  type ScheduledConsent,
+} from './scheduledConsent';
 import type { Approval, ApprovalPresentation } from './useApprovals';
 
 const GATEWAY_KEY = 'approval.gateway.mutation';
@@ -7,20 +12,31 @@ const SCHEDULED_KEY = 'approval.scheduled.task';
 const PLUGIN_INSTALL_KEY = 'approval.plugin.install';
 const PLUGIN_REMOVE_KEY = 'approval.plugin.remove';
 const TASK_CANCEL_KEY = 'approval.task.cancel';
-const SCHEDULED_CONSENT_KEY = 'approval.scheduled.consent';
 
-// An agent_job's consent card lists its subjects on one line, `; ` apart, each with its mark and
-// its bindings (internal/approvaltext/presentation_plugin.go). A recipient or a domain holds no
-// space or parenthesis, so the card's own words are the only match.
-function consentTools(tools: string, t: TFunction): string {
-  return tools
-    .split('; ')
-    .map((line) =>
-      line
-        .replace(' (recipients: ', ` (${t('approval.question.scheduledConsent.recipients')}: `)
-        .replace(' (domains: ', ` (${t('approval.question.scheduledConsent.domains')}: `),
-    )
-    .join('\n');
+// An agent_job's consent card as text, one subject per line: the list and the fallback of the
+// structured card (ScheduledConsentCard).
+function consentText(consent: ScheduledConsent, t: TFunction): string {
+  const tools = consent.subjects.map((subject) => {
+    let line = `${subject.tried ? '✓' : '⚠'} ${subject.label}`;
+    if (subject.recipients.length > 0) {
+      line += ` (${t('approval.question.scheduledConsent.recipients')}: ${subject.recipients.join(', ')})`;
+    }
+    if (subject.domains.length > 0) {
+      line += ` (${t('approval.question.scheduledConsent.domains')}: ${subject.domains.join(', ')})`;
+    }
+    return line;
+  });
+  return t('approval.question.scheduledConsent.card', {
+    goal: consent.goal,
+    schedule: consent.schedule === 'once' ? t('approval.question.once') : consent.schedule,
+    when: consent.when,
+    tools: tools.join('\n'),
+    open:
+      consent.open.length > 0
+        ? consent.open.join(', ')
+        : t('approval.question.scheduledConsent.none'),
+    digest: consent.digest,
+  });
 }
 
 function hasParams(presentation: ApprovalPresentation, ...names: readonly string[]): boolean {
@@ -132,16 +148,8 @@ export function approvalQuestion(approval: Approval, t: TFunction): string {
             : presentation.params.next,
       });
     case SCHEDULED_CONSENT_KEY: {
-      if (!hasParams(presentation, 'goal', 'schedule', 'when', 'tools', 'open', 'digest')) {
-        return approval.question;
-      }
-      const { schedule, tools, open } = presentation.params;
-      return t('approval.question.scheduledConsent.card', {
-        ...presentation.params,
-        schedule: schedule === 'once' ? t('approval.question.once') : schedule,
-        tools: consentTools(tools ?? '', t),
-        open: open === 'none' ? t('approval.question.scheduledConsent.none') : open,
-      });
+      const consent = parseScheduledConsent(presentation);
+      return consent === null ? approval.question : consentText(consent, t);
     }
     default:
       return approval.question;
