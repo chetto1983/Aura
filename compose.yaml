@@ -1276,7 +1276,7 @@ services:
   # aura-tts — Kokoro-82M (voice if_sara) → opus voice note. TTS_BASE_URL=
   # http://aura-tts:8880/v1, POST /audio/speech response_format=opus.
   aura-tts:
-    image: ${AURA_TTS_IMAGE:-ghcr.io/remsky/kokoro-fastapi-cpu:v0.9.2}
+    image: ${AURA_TTS_IMAGE:-ghcr.io/remsky/kokoro-fastapi-cpu:v0.10.0}
     container_name: aura-tts
     restart: unless-stopped
     ports:
