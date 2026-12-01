@@ -38,6 +38,13 @@ engines:
     disabled: false
   - name: yahoo
     disabled: false
+  # News: Google News answers this instance with a CAPTCHA and Reuters with an HTTP error, so a
+  # last-week news search rested on Bing News alone (about 10 results; 3 when it answered empty).
+  # ANSA filters by date and added 12 Italian results per query on the lab VM (2026-12-01): 12
+  # spaced queries all answered; a burst of 6 in 4 s timed out once, and SearXNG's short
+  # suspension after a failure covered the next few. Il Post was not added: no last-week filter.
+  - name: ansa
+    disabled: false
 
 general:
   instance_name: "Aura SearXNG"

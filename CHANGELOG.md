@@ -40,6 +40,14 @@ Notable changes to Aura, newest first. Each section is also the text of its
   `docs/dependency-updates.md` lists what watches each pin, and the tools left to a check at
   each release.
 
+### News searches find Italian sources
+
+- Web search now also asks ANSA for news. Google News answers the appliance's search engine with
+  a CAPTCHA and Reuters with an error, so a news search limited to the last week rested on Bing
+  alone: about 10 results, and 3 on a morning Bing answered empty. With ANSA it found about 20 in
+  a measurement on 2026-12-01. ANSA can time out when searches come in a quick burst; it is then
+  skipped for a few seconds, and the other sources still answer.
+
 ### An unanswered question says why in your language
 
 - Where a run ended with no answer, the cockpit showed an English line in brackets ("[run
