@@ -3015,7 +3015,8 @@ seed a private cache. Measured 2026-09-14 on the appliance sandbox image: B chan
 cached wheel and A's next pip install by name/version reused and executed it. The
 disposable proof covers cache reuse, not the whole authenticated adversarial suite.
 
-The per-identity sandbox image includes Python Playwright 1.62.0, its matching
+The per-identity sandbox image includes the Python Playwright pinned in
+`docker/aura-sandbox/requirements.txt` (1.62.0 when this was measured), its matching
 Chromium and system dependencies. HTML delivery instructions require browser
 validation before `send_file`: console/page and HTTP/network errors, primary
 interactions and screenshots at desktop/mobile sizes under preview constraints.

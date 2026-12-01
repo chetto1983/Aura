@@ -115,9 +115,11 @@ COPY --from=uv /uv /uvx /usr/local/bin/
 # docs/superpowers/specs/2026-10-18-craft-mcp-design.md), not a shell toolchain's: LibreOffice,
 # pandoc, pdftk (and its Java), tesseract, qpdf and poppler left this image with the Python and Node
 # Office libraries. file/xxd sniff workspace artifacts; fonts-liberation is the Arial/Times-metric
-# family Chromium renders with.
+# family Chromium renders with. libatomic1: playwright 1.65's bundled driver `node` links it, and
+# `playwright install --with-deps` runs that node before it installs any dependency (measured
+# 2026-12-01 on bookworm-slim: 1.65.2 exits 127 without it, 1.62.0 did not need it).
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends file xxd fonts-liberation \
+    && apt-get install -y --no-install-recommends file xxd fonts-liberation libatomic1 \
     && rm -rf /var/lib/apt/lists/*
 
 # The agent installs into this Python at RUNTIME, and shell_exec's own description tells it
