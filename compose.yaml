@@ -1263,6 +1263,10 @@ services:
       # this is explicitly empty. Aura talks to this loopback sidecar without an
       # Authorization header.
       WHISPER_API_KEY: ""
+      # run.sh otherwise fetches an anonymous deploy/upgrade counter from GitHub on every start
+      # after an image change, so each STT bump reported the whole fleet. Its public-IP lookup
+      # (icanhazip/ipify, banner only) has no switch.
+      WHISPER_DISABLE_USAGE_COUNTS: "1"
     volumes:
       # The image declares VOLUME /var/lib/whisper. Unnamed, aura.service's `compose down`
       # orphaned it on every stop and the next start downloaded the model into a fresh one.
