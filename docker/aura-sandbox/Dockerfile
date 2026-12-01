@@ -130,10 +130,10 @@ RUN apt-get update \
 # on aura-sandbox:latest: rc=1, no network reached.
 #
 # The ENV gives the build's pip below and the agent's pip the same allowance; the agent is the
-# only user that matters at runtime. The
-# usual objection to it -- do not let pip fight the system package manager on a real machine
-# -- does not apply here: this container IS the isolation boundary, it is disposable, and
-# `python3 -m venv` remains available for anyone who wants one.
+# only user that matters at runtime. The usual objection to it -- do not let pip fight the
+# system package manager on a real machine -- does not apply here: this container IS the
+# isolation boundary, it is disposable, and `python3 -m venv` remains available for anyone who
+# wants one.
 ENV PIP_BREAK_SYSTEM_PACKAGES=1
 
 # Playwright and the data stack, pinned in requirements.txt (why each is there is in that file).

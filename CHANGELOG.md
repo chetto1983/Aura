@@ -15,8 +15,14 @@ Notable changes to Aura, newest first. Each section is also the text of its
   version until web searches came back empty. A Garage major, like a Postgres one, is never
   proposed.
 - SearXNG and Postgres run under new pins, `latest@sha256` and `18.N-alpine@sha256`, which
-  Dependabot can move; the first moves took SearXNG to 2026.11.30-ac80ddb03 and Postgres to 18.7. A Postgres major still needs a data-directory
-  upgrade and is never proposed.
+  Dependabot can move; the first moves took SearXNG to 2026.11.30-ac80ddb03 and Postgres to
+  18.7. A Postgres major still needs a data-directory upgrade and is never proposed.
+- Garage, the object store, moves to v2.6.0. There is no way back: once it has run on your
+  data, older Garage versions refuse that data, as upstream states. Your documents carry over
+  unchanged.
+- The speech-to-text server no longer reports to its upstream's anonymous usage counter each
+  time its version changes. It still looks up the appliance's public address at startup, only
+  to print it in its log; that lookup has no switch.
 - The WhatsApp sidecar runs a pinned fork release instead of the moving `latest`, as the PIM
   does since November: a change to the fork reaches your appliance only with an Aura release
   that ran it. An `AURA_WHATSAPP_MCP_IMAGE` line in `.env` is removed by the next update, so it
@@ -27,8 +33,9 @@ Notable changes to Aura, newest first. Each section is also the text of its
 - The weekly security scan reports what Dependabot cannot see: a new llama.cpp release, and new
   commits in the projects the PIM and WhatsApp sidecars are forked from. Its first report
   (2026-11-30, issue #330) listed llama.cpp v1.1.0 against the v0.8.0 the stack runs, new commits
-  in the PIM's parent, and a newer whatsmeow than the WhatsApp fork pinned. `docs/dependency-updates.md`
-  lists what watches each pin, and the tools left to a check at each release.
+  in the PIM's parent, and a newer whatsmeow than the WhatsApp fork pinned.
+  `docs/dependency-updates.md` lists what watches each pin, and the tools left to a check at
+  each release.
 
 ### An unanswered question says why in your language
 
