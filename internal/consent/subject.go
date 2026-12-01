@@ -22,21 +22,6 @@ type Subject struct {
 	Tried            bool     `json:"tried"`
 }
 
-// Consent is a task's consent in force, as a run reads it.
-type Consent struct {
-	TaskID, RunID string
-	Subjects      []Subject
-}
-
-// Find returns the subject for tool and action.
-func (c Consent) Find(tool, action string) (Subject, bool) {
-	i := slices.IndexFunc(c.Subjects, func(s Subject) bool { return s.Tool == tool && s.Action == action })
-	if i < 0 {
-		return Subject{}, false
-	}
-	return c.Subjects[i], true
-}
-
 // Evidence is one call the trial made: its subject and the canonical recipients or domains it
 // reached.
 type Evidence struct {

@@ -78,6 +78,11 @@ func RegistrableDomain(rawURL string) (string, error) {
 	if ip := net.ParseIP(host); ip != nil {
 		return ip.String(), nil
 	}
+	// net/url accepts parentheses, commas and semicolons in a host; no domain holds them, and the
+	// approval card's words must be the only ones that do.
+	if strings.ContainsFunc(host, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '-' && r != '.' }) {
+		return "", fmt.Errorf("domain of %q: %w", rawURL, errNotAWebURL)
+	}
 	domain, err := publicsuffix.EffectiveTLDPlusOne(host)
 	if err != nil {
 		return "", fmt.Errorf("domain of %q: %w", rawURL, err)
