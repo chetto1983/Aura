@@ -71,6 +71,7 @@ do not invent another.
 **Efficiency rules (operator's rule, 2026-11-30).** Measured cost: between 2026-11-26 and 2026-11-30 the approval subsystem was rebuilt several times (Task 14 deleted machinery from earlier tasks, 64 minors piled up, the rm gate took three review rounds for damage the box already contained).
 - **Threat before defence.** Before designing a check, gate or guard, write in three lines what it protects, from whom, and what already contains that harm. If something already contains it, the check is not built.
 - **Live before polish.** As soon as the first task of a plan works end to end, run a rough E2E on the lab VM, before the next tasks. Only what survives that run gets refined.
+- **E2E on the VM at every step (operator, 2026-12-01).** Every task of a plan is a vertical slice that ends in something the running agent can do. Each task closes only after its own E2E on the lab VM: push, the VM updated, the behaviour driven through the real agent. Its verification file is then updated. A task that cannot be checked live on its own is merged into the task whose behaviour shows it. The next task does not start on an unverified one. This replaces building a subsystem layer by layer and finding on the VM, days later, that the layers do not fit: the 2026-11-26/30 loop.
 - **Small plans.** A plan has at most 5-6 tasks, and each plan is pushed and checked live before the next one starts. A larger design is split into several plans.
 
 **GSD has been retired since 2026-10-09** by the user's decision; its history is in git.
