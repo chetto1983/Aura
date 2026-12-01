@@ -63,7 +63,8 @@ The checks were read-only, over SSH by key as `aura`. `/opt/aura/.env` is not re
 - **A fork-only trap.** GitHub had disabled workflows on the fork ("Workflows on this fork have been disabled"), while the REST API still reported Actions as enabled. Nothing ran on the PR or on the merge push.
   - The operator approved re-enabling them on 2026-12-01.
   - CI and Release Please were then dispatched by hand.
-- **The release itself is not part of this file.** Release 0.3.2, Aura's Dependabot PR for the pin, and the `reviewed` bump of the whatsmeow row are tracked in the ledger.
+- **The release.** The release PR (chetto1983/whatsapp-mcp#20) passed CI and Security and was merged. Its publish run put `0.3.2@sha256:c0d32c10…` on ghcr.io from tag `v0.3.2`.
+- **Aura's side.** The pin moves in compose.yaml, both ci.yml jobs and `scripts/mcp_live_integration.sh` in one commit of Claude's own (the multi-file rule), not through a Dependabot PR. The whatsmeow row's `reviewed` moves to `f669d7f5` in the same commit.
 
 ## Verdict
 
