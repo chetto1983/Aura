@@ -48,6 +48,14 @@ Notable changes to Aura, newest first. Each section is also the text of its
   a measurement on 2026-12-01. ANSA can time out when searches come in a quick burst; it is then
   skipped for a few seconds, and the other sources still answer.
 
+### WhatsApp keeps receiving after an update
+
+- The WhatsApp sidecar connected your account only when Aura first used a WhatsApp tool, so each
+  update or reboot left it offline until then: on the lab appliance no message had been stored for
+  a week, and the first read after a restart showed old chats. From fork release 0.3.3 it
+  reconnects every paired account as soon as it starts, and checks every 5 minutes that each one
+  is still connected. Messages sent while it was offline still arrive when it reconnects.
+
 ### An unanswered question says why in your language
 
 - Where a run ended with no answer, the cockpit showed an English line in brackets ("[run
