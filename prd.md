@@ -6010,6 +6010,32 @@ Not shown:
 
 Evidence: `docs/superpowers/verification/2026-10-26-weekly-security-scan-first-run.md`.
 
+**Every pin has a watcher (2026-12-01).** Dependabot's `docker-compose` entry now reads every
+third-party image in `compose.yaml`; it ignores only own images, llama.cpp, the PIM's commit pin,
+and Postgres and Garage majors. SearXNG and Postgres moved to pins it can compare:
+`latest@sha256`, and `18.N-alpine@sha256`. What it cannot see is a row in
+`.github/upstream-watch.tsv`, read by the scan's `Upstreams reviewed` job: llama.cpp's
+`bNNNN` builds, and the commits of the PIM's and whatsmeow's upstreams. The rest is the manual
+list in `docs/dependency-updates.md`.
+
+Measured:
+- **Dependabot's first run under the new entry** (2026-11-30, 15:54 UTC) opened one PR for each
+  of the eight compose images with a newer release (#318-#320, #322-#326). SearXNG's (#322,
+  "latest to latest") moves only the digest. ArcadeDB 26.11.1 and Tempo 3.1.1 were already the
+  newest, so they got none.
+- **The scheduled scan of the same day** (run 46459393804) started 11 h 32 min after its cron and
+  opened issue #330:
+  - `Upstreams reviewed` went red with exactly the three moved rows: pim-upstream, whatsmeow and
+    llama.cpp v1.1.0;
+  - `Dependabot ran` was green, with the pip entry's new title.
+
+Not shown:
+- a Postgres or Garage major being held back, which only the ignore rule and
+  `TestComposePinsDependabotCanMove` assert;
+- that the `reviewed` bump clears the row on the next run.
+
+Evidence: `docs/superpowers/verification/2026-12-01-sidecar-update-tracking.md`.
+
 The CLI subprocess used for idempotent commands must inherit the caller's standard
 input. On 2026-09-14, `aura chat new` on the appliance printed its prompt and exited
 without a turn, with both piped input and a TTY. Its child executor omitted stdin;
