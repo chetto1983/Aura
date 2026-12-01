@@ -218,7 +218,8 @@ COPY --chmod=0755 docker/aura-sandbox/agent-browser.sh /usr/local/bin/agent-brow
 # photocraft and filmcraft recipes (internal/mcp/manager/catalog_craft.go). Official, unmodified
 # release builds (the ArtCraft brand terms allow those as they are), each tarball pinned by the SHA-256
 # its GitHub release publishes; only the CLI leaves it, with its licenses and font notices. PdfCraft's
-# is its CLI-only package: no OCR models, which the agent does not need (it reads a rendered page).
+# is its CLI-only package: no OCR models, which the agent does not need (it reads a rendered page),
+# at its web build's release, v0.22.0 (docker/aura/Dockerfile, storytold/pdfcraft#9005).
 # The CLI is the executable of that name: PhotoCraft 0.17.0 also ships a bash completion called
 # photocraft-cli, which a name-only match picked first.
 RUN set -eu; \
@@ -239,18 +240,18 @@ RUN set -eu; \
             -exec cp {} "/usr/local/share/licenses/$app/" \; ; \
         rm -rf /tmp/craft /tmp/craft.tgz; \
     }; \
-    craft gridcraft 0.19.1 gridcraft-0.19.1 \
-        8d97bba2d5bb00fd69ed55064852c1fd914de40d5ecd55ca01c8df81b828946d \
-        c05373a366e6dded3201380cb82b3a0a137569a1b122d37c1b0ecf01cbd46b75; \
-    craft pdfcraft 0.21.1 pdfcraft-cli-0.21.1 \
-        a97b2e789d214360424f19814bc66f3eaf6d04ef5e42e472b46f7b9ddceea5c8 \
-        e41fc6d757eb6e0b4b6f6d9115a3efa530785c092fc9a5be914893416da6c9f3; \
-    craft wordcraft 0.18.1 wordcraft-0.18.1 \
-        312a057d46dd80597c12dccfd1097ce25edea40baaaeb50bcb6f01ac1aebadb5 \
-        3f4afc0598357378ad8af9b2e37a2c171f6dd474c9206c9cf0cf56ea686259ed; \
-    craft deckcraft 0.18.1 deckcraft-0.18.1 \
-        5bae7d5566638624411ef968f2532ab3358dc280884144583e497c5631db8a26 \
-        3fbd005ce382c853ad056dca7b937802fc0ef6b8564eca5a99a52b670c159e94; \
+    craft gridcraft 0.20.0 gridcraft-0.20.0 \
+        c990bb81168d50382ac5194b09cb93db4cd37a21ccd517c190f5557f57233165 \
+        34afda8d11522185d13c54e2ca9d6d7d28d54be5c1e1894ab90fd928c36bcf53; \
+    craft pdfcraft 0.22.0 pdfcraft-cli-0.22.0 \
+        c9420654f839b9fb7a84923bf0fcf2fb13d2aa847dba39c305d9138c6961fcfb \
+        88bb4d5a08d112a54fb01713c0fafd2f746afd8c5ec92c30bc4d35bad63bfaa4; \
+    craft wordcraft 0.19.1 wordcraft-0.19.1 \
+        ec8d8cc2b9204ac03d1380cec910defdf2e8850d93e9b87d6184eafef61968b4 \
+        63d8b2e020d241000b565b386cd05bba22d0b97c484b5f11c09cc631e51749ca; \
+    craft deckcraft 0.20.0 deckcraft-0.20.0 \
+        3ba276cb994b598aa20dfc3d32aaa39a025deeac59aeaba2c55c120b07d920c8 \
+        f0a66c96490484d99cdcd1c2079ee378551e45171f12e1e54beb3b8387b8fea4; \
     craft photocraft 0.23.1 photocraft-0.23.1 \
         4383aef67a07cc370ad250a6ed60015205d3e6c463faf3ff4b0f67b8178ccfc8 \
         fcc81c38ae62c72fa9f4fd1ec3d18396493ba261662792d6995cc35905ce71d2; \
