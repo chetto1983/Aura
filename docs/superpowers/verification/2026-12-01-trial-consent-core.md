@@ -40,7 +40,7 @@
 - **Removed:** the test task was cancelled (200), and both conversations deleted (204, then 404).
 - **Kept:** the trial mail stays in the operator's inbox.
 
-**Found by the operator during the run.** The message-draft card shows the mail's HTML body as raw text. That card predates this plan: `web/src/approvals/MessageDraftCard.tsx`. The cockpit already has a sanitizing chokepoint (rehype-sanitize, HARDEN-08), so the body can render as formatted text safely. This is a separate fix.
+**Found by the operator during the run.** The draft card rendered well (its own component, `MessageDraftCard`). The new consent card did not: `InlineApprovalCard` shows every approval through `approvalQuestion()`, one text block, so goal, cadence and the ✓/⚠ tools read as raw text. It is fixed as a Task 1 fix round: a structured card body for `approval.scheduled.consent`, checked again on the VM.
 
 **What Task 1 does not prove:**
 - **Runs:** they are not yet held to the consent (Task 2).
