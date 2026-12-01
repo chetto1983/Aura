@@ -14,8 +14,8 @@ Notable changes to Aura, newest first. Each section is also the text of its
   theirs. Before, it watched only the speech-to-text server, and SearXNG stayed a month on one
   version until web searches came back empty. A Garage major, like a Postgres one, is never
   proposed.
-- SearXNG and Postgres run the same images as before under new pins, `latest@sha256` and
-  `18.6-alpine@sha256`, which Dependabot can move. A Postgres major still needs a data-directory
+- SearXNG and Postgres run under new pins, `latest@sha256` and `18.N-alpine@sha256`, which
+  Dependabot can move; the first moves took SearXNG to 2026.11.30-ac80ddb03 and Postgres to 18.7. A Postgres major still needs a data-directory
   upgrade and is never proposed.
 - The WhatsApp sidecar runs a pinned fork release instead of the moving `latest`, as the PIM
   does since November: a change to the fork reaches your appliance only with an Aura release
