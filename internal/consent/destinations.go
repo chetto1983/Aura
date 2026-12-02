@@ -180,9 +180,9 @@ func DomainsOutside(t Target, s Subject, raw json.RawMessage) ([]string, error) 
 }
 
 // bindsDomain reports whether s binds a registrable domain. s may store any spelling: a host, a
-// sub-host or a URL binds its registrable domain.
+// sub-host or a URL binds its registrable domain, and AnySite alone binds every domain.
 func bindsDomain(s Subject, domain string) bool {
-	return slices.ContainsFunc(s.Domains, func(bound string) bool {
+	return ReachesAnySite(s) || slices.ContainsFunc(s.Domains, func(bound string) bool {
 		canonical, err := CanonicalDomain(bound)
 		return err == nil && canonical == domain
 	})

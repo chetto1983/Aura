@@ -137,3 +137,17 @@ func TestARedirectLoopInsideTheConsentIsStillBounded(t *testing.T) {
 		t.Fatalf("the loop dialed %d times, want %d", n, maxRedirectHops)
 	}
 }
+
+// A subject declared for any site passes every hop's domain check; the SSRF guard still holds.
+func TestAnAnySiteSubjectFetchesAnyDomain(t *testing.T) {
+	p := newRedirectPair(t)
+	page, err := p.client.Fetch(inRun(consent.AnySite), "conv1", p.start)
+	if err != nil || page.Title != "The Real Title" || p.landing.Load() != 1 {
+		t.Fatalf("Fetch = %q, %v after %d landing calls; want the cross-domain redirect followed", page.Title, err, p.landing.Load())
+	}
+	c := fetchClient(t, map[string][]netip.Addr{"metadata.test": {netip.MustParseAddr("169.254.169.254")}})
+	_, err = c.Fetch(inRun(consent.AnySite), "conv1", "https://metadata.test/latest")
+	if we, ok := AsWebError(err); !ok || we.Code != CodeBlockedURL {
+		t.Fatalf("Fetch of a metadata host under any site = %v, want blocked_url", err)
+	}
+}

@@ -21,6 +21,9 @@ function consentText(consent: ScheduledConsent, t: TFunction): string {
     if (subject.recipients.length > 0) {
       line += ` (${t('approval.question.scheduledConsent.recipients')}: ${subject.recipients.join(', ')})`;
     }
+    if (subject.anySite) {
+      line += ` (${t('approval.question.scheduledConsent.anySite')})`;
+    }
     if (subject.domains.length > 0) {
       line += ` (${t('approval.question.scheduledConsent.domains')}: ${subject.domains.join(', ')})`;
     }

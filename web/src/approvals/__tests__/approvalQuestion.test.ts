@@ -257,6 +257,16 @@ describe('approvalQuestion', () => {
     );
     expect(it_).toContain('può inviare dati a qualunque sito: shell_exec');
 
+    const anySite = approval({
+      presentation: {
+        key: 'approval.scheduled.consent',
+        params: { ...params, tools: '✓ web_fetch (any site)', open: 'web_fetch' },
+      },
+    });
+    expect(approvalQuestion(anySite, i18n.t)).toContain(
+      'strumenti:\n✓ web_fetch (qualunque sito)\npuò inviare dati a qualunque sito: web_fetch',
+    );
+
     const none = approval({
       presentation: { key: 'approval.scheduled.consent', params: { ...params, open: 'none' } },
     });

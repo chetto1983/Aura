@@ -92,6 +92,26 @@ describe('ScheduledConsentCard', () => {
     expect(screen.queryByRole('note')).toBeNull();
   });
 
+  it('shows a subject declared for any site as qualunque sito, on the open-egress line', async () => {
+    await i18n.changeLanguage('it');
+    renderCard(
+      consentApproval({
+        ...PARAMS,
+        tools: '✓ web_fetch (any site); ⚠ shell_exec',
+        open: 'web_fetch, shell_exec',
+      }),
+    );
+    const card = screen.getByRole('region', { name: 'Attività pianificata' });
+    const [fetch] = within(card).getAllByRole('listitem') as [HTMLElement, HTMLElement];
+    expect(within(fetch).getByText('web_fetch')).toBeTruthy();
+    expect(within(fetch).getByText('qualunque sito')).toBeTruthy();
+    expect(within(fetch).queryByText('*')).toBeNull();
+    expect(within(fetch).queryByText('any site')).toBeNull();
+    expect(screen.getByRole('note').textContent).toBe(
+      'Può inviare dati a qualunque sito: web_fetch, shell_exec',
+    );
+  });
+
   it('clamps a long goal and expands it on request', () => {
     const goal = 'Read the news. '.repeat(30);
     renderCard(consentApproval({ ...PARAMS, goal }));
@@ -151,10 +171,29 @@ describe('parseScheduledConsent', () => {
   it('reads subjects, bindings and open egress as the server writes them', () => {
     const consent = parseScheduledConsent({ key: 'approval.scheduled.consent', params: PARAMS });
     expect(consent?.subjects).toEqual([
-      { tried: true, label: 'web_fetch', recipients: [], domains: ['go.dev', 'ansa.it'] },
-      { tried: true, label: 'calendar__send_email', recipients: ['a@x.it', 'b@y.it'], domains: [] },
-      { tried: false, label: 'shell_exec', recipients: [], domains: [] },
-      { tried: false, label: 'notes add', recipients: [], domains: [] },
+      {
+        tried: true,
+        label: 'web_fetch',
+        recipients: [],
+        domains: ['go.dev', 'ansa.it'],
+        anySite: false,
+      },
+      {
+        tried: true,
+        label: 'calendar__send_email',
+        recipients: ['a@x.it', 'b@y.it'],
+        domains: [],
+        anySite: false,
+      },
+      { tried: false, label: 'shell_exec', recipients: [], domains: [], anySite: false },
+      { tried: false, label: 'notes add', recipients: [], domains: [], anySite: false },
+    ]);
+    const anySite = parseScheduledConsent({
+      key: 'approval.scheduled.consent',
+      params: { ...PARAMS, tools: '⚠ web_fetch (any site)', open: 'web_fetch' },
+    });
+    expect(anySite?.subjects).toEqual([
+      { tried: false, label: 'web_fetch', recipients: [], domains: [], anySite: true },
     ]);
     expect(consent?.open).toEqual(['shell_exec']);
     expect(parseScheduledConsent(undefined)).toBeNull();

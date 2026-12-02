@@ -137,6 +137,14 @@ function SubjectRow({ subject }: { readonly subject: ConsentSubject }) {
         values={subject.recipients}
       />
       <Bindings label={t('approval.question.scheduledConsent.domains')} values={subject.domains} />
+      {subject.anySite ? (
+        <p className="text-xs text-text-muted">
+          {t('approval.question.scheduledConsent.domains')}:{' '}
+          <span className="font-medium text-text">
+            {t('approval.question.scheduledConsent.anySite')}
+          </span>
+        </p>
+      ) : null}
     </li>
   );
 }

@@ -181,6 +181,6 @@ func italianCardValue(param, value string) string {
 // words the card owns. A subject's recipients and domains are canonical (no space, no
 // parenthesis: tools.declaredSubjects refuses any other), so the card's words are the only match.
 func italianConsentTools(value string) string {
-	value = strings.NewReplacer(" (recipients: ", " (destinatari: ", " (domains: ", " (domini: ").Replace(value)
+	value = strings.NewReplacer(" (recipients: ", " (destinatari: ", " (domains: ", " (domini: ", " (any site)", " (qualunque sito)").Replace(value)
 	return "\n" + strings.ReplaceAll(value, "; ", "\n")
 }

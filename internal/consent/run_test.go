@@ -2,6 +2,7 @@ package consent
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -55,5 +56,23 @@ func TestTheConsentRidesTheContext(t *testing.T) {
 	c, ok := FromContext(WithContext(context.Background(), Consent{TaskID: "t"}))
 	if !ok || c.TaskID != "t" {
 		t.Fatalf("FromContext = %+v, %v; want the run's consent", c, ok)
+	}
+}
+
+func TestAnySiteBindsEveryDomainAndTheTrialDoesNotNarrowIt(t *testing.T) {
+	t.Parallel()
+	c := Consent{Subjects: []Subject{{Tool: "web_fetch", Domains: []string{AnySite}}}}
+	for _, host := range []string{"example.org", "news.ansa.it", "93.184.216.34"} {
+		if !DomainAllowed(c, "web_fetch", "", host) {
+			t.Errorf("any site refused %q", host)
+		}
+	}
+	if DomainAllowed(c, "web_fetch", "", "") || DomainAllowed(c, "agent_browser_open", "", "go.dev") {
+		t.Error("any site allowed a host with no domain, or a subject it does not list")
+	}
+	marked := Mark([]Subject{{Tool: "web_fetch", Domains: []string{AnySite}}, {Tool: "web_fetch", Action: "x", Domains: []string{"go.dev"}}},
+		[]Evidence{{Tool: "web_fetch", Domains: []string{"go.dev"}}, {Tool: "web_fetch", Action: "x", Domains: []string{"ansa.it"}}})
+	if !slices.Equal(marked[0].Domains, []string{AnySite}) || !marked[0].Tried || !slices.Equal(marked[1].Domains, []string{"ansa.it", "go.dev"}) {
+		t.Errorf("Mark = %+v, want * kept alone and a named subject merged", marked)
 	}
 }
