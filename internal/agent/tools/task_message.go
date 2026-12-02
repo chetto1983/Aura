@@ -120,18 +120,15 @@ func validateSchedule(a taskArgs) error {
 	return requireTaskPayload(a.Kind, a.Payload)
 }
 
-// HostReview parks a scheduling call for the operator before the task can act: a message for the
-// review of its text, a task that needs approval for the approval naming what will run. An
-// agent_job is the tool's own review's (ReviewCall, task_consent.go). Every other call runs normally.
+// HostReview parks a scheduling call for the operator before the task can act: a message, for the
+// review of its text. An agent_job is the tool's own review's (ReviewCall, task_consent.go), and
+// every other call runs normally.
 func (t *TaskTool) HostReview(ctx context.Context, conversationID, toolCallID string, raw json.RawMessage) (*ErrAwaitingUserInput, bool) {
 	var a taskArgs
-	if err := json.Unmarshal(raw, &a); err != nil || a.Action != "schedule" || a.Kind == "agent_job" {
+	if err := json.Unmarshal(raw, &a); err != nil || a.Action != "schedule" || a.Kind != "message" {
 		return nil, false
 	}
-	if a.Kind == "message" {
-		return t.hostReviewMessage(ctx, conversationID, toolCallID, a)
-	}
-	return t.hostReviewApproval(ctx, conversationID, toolCallID, a)
+	return t.hostReviewMessage(ctx, conversationID, toolCallID, a)
 }
 
 // hostReviewMessage persists a message task pending its review, with its draft, and returns the

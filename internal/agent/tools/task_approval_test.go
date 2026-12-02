@@ -26,7 +26,8 @@ func inTwoHours() string {
 
 // Decision 19: the gate before the call is the gate inside it. An agent_job has left both since
 // 2026-12-01: it is created only from its consent card (task_consent.go), so HostReview parks
-// none and Execute refuses one with no accepted card, creating nothing.
+// none and Execute refuses one with no accepted card, creating nothing. Every other kind but a
+// message is created active, whatever its payload says.
 func TestTheGateBeforeTheCallIsTheGateInsideIt(t *testing.T) {
 	t.Parallel()
 	every30 := `"schedule_kind":"every","every_minutes":30`
@@ -55,8 +56,8 @@ func TestTheGateBeforeTheCallIsTheGateInsideIt(t *testing.T) {
 				}
 				return
 			}
-			if _, needs := taskNeedsApproval(a); err != nil || needs || executed.inputs[0].Status != "active" {
-				t.Fatalf("execute = %v, needs %v, inputs %+v", err, needs, executed.inputs)
+			if err != nil || executed.creates != 1 || executed.inputs[0].Status != "active" {
+				t.Fatalf("execute = %v, inputs %+v; want one active task", err, executed.inputs)
 			}
 		})
 	}
@@ -83,6 +84,39 @@ func TestARecurringQuestionNamesItsCadence(t *testing.T) {
 		if got := approvalQuestion("agent_job", "id", spec, next, json.RawMessage(`{"goal":"g"}`)); !strings.Contains(got, want) {
 			t.Errorf("question %q lacks %q", got, want)
 		}
+	}
+}
+
+// The runner and the sweep rebuild the question from the stored row, so every column it reads must
+// reach the text: kind, id, schedule kind, cron expression, interval and zone.
+func TestTheQuestionIsRebuiltFromTheTaskRow(t *testing.T) {
+	t.Parallel()
+	next := time.Date(2026, 12, 2, 6, 30, 0, 0, time.UTC)
+	got := ApprovalQuestion("agent_job", "01a23212-abe3-7999-98a0-cede24d006b7", "cron", "30 7 * * *", 0, "Europe/Rome",
+		next, json.RawMessage(`{"goal":"Leggi go.dev"}`))
+	want := `Approve scheduled agent_job task 01a23212 (cron "30 7 * * *"), first run 02/12 07:30 (Europe/Rome)? ` +
+		"It runs: Leggi go.dev. It will not run until you approve."
+	if got != want {
+		t.Fatalf("question = %q\nwant       %q", got, want)
+	}
+	every := ApprovalQuestion("reminder", "r1", "every", "", 15, "UTC", next, json.RawMessage(`{"text":"Stretch"}`))
+	if !strings.Contains(every, "task r1 (every 15m), first run 02/12 06:30 (UTC)") || !strings.HasSuffix(every, "It runs: Stretch. It will not run until you approve.") {
+		t.Fatalf("interval question = %q", every)
+	}
+}
+
+func TestTheSweepReminderNamesKindAndShortID(t *testing.T) {
+	t.Parallel()
+	got := ApprovalReminderQuestion("message", "01a23212-abe3-7999-98a0-cede24d006b7")
+	if want := "Scheduled message task 01a23212 needs your approval. Approve or reject it below."; got != want {
+		t.Fatalf("reminder = %q, want %q", got, want)
+	}
+}
+
+func TestAnUnreadablePayloadSummarisesAsNoGoal(t *testing.T) {
+	t.Parallel()
+	if got := taskSummary("reminder", json.RawMessage(`not json`)); got != "(no goal)" {
+		t.Fatalf("summary = %q, want (no goal)", got)
 	}
 }
 

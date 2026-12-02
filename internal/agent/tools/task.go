@@ -10,6 +10,7 @@ import (
 
 	"github.com/chetto1983/aura/internal/consent"
 	"github.com/chetto1983/aura/internal/cron"
+	"github.com/chetto1983/aura/internal/scoring"
 )
 
 // TaskTool is the ONE scheduling verb the model sees (D-09/D-11). A single entry —
@@ -237,12 +238,12 @@ func (t *TaskTool) actionRouter() *ActionRouter {
 	return t.router
 }
 
-// actionSchedule validates the grammar, computes the risk tier, and persists the
-// task as active or — when scoring recommends a gate (Risky/Destructive) — as
-// pending_approval so a destructive scheduled task can never fire before an
-// explicit approve (T-10-12, D-27). The cron expression is validated by
-// ParseSchedule (gronx) before any persist (T-10-14, V5). A message is only ever parked
-// (task_message.go), and an agent_job is created only from its accepted card (task_consent.go).
+// actionSchedule validates the grammar, computes the risk tier the result reports, and persists
+// the task active. The cron expression is validated by ParseSchedule (gronx) before any persist
+// (T-10-14, V5). A message is only ever parked (task_message.go), and an agent_job is created only
+// from its accepted card (task_consent.go). No other kind reaches a gated tier: its base is Safe or
+// Normal, and the only bumps are a sub-hourly schedule kind resolveSchedule refuses and a Silent
+// flag the tool never sets.
 func (t *TaskTool) actionSchedule(ctx context.Context, raw json.RawMessage) (ToolResult, error) {
 	var a taskArgs
 	if err := json.Unmarshal(raw, &a); err != nil {
@@ -268,17 +269,13 @@ func (t *TaskTool) actionSchedule(ctx context.Context, raw json.RawMessage) (Too
 		return ToolResult{}, refuseResolve(a, err, raw)
 	}
 
-	tier, needsApproval := taskNeedsApproval(a)
+	tier := scoring.ComputeTaskTier(scoring.TaskArgs{Kind: a.Kind, ScheduleKind: a.ScheduleKind, Payload: a.Payload})
 	plan, directive, err := t.resolveDelivery(ctx, &a)
 	if err != nil {
 		return ToolResult{}, err
 	}
 	if directive != nil {
 		return *directive, nil
-	}
-	status := "active"
-	if needsApproval {
-		status = "pending_approval"
 	}
 
 	created, err := t.Store.CreateScheduledTask(ctx, CreateTaskInput{
@@ -291,20 +288,13 @@ func (t *TaskTool) actionSchedule(ctx context.Context, raw json.RawMessage) (Too
 		Payload:              payloadJSON(a.Payload),
 		StepBudget:           a.StepBudget,
 		NotifyRoute:          a.Notify,
-		Status:               status,
+		Status:               "active",
 		NextRunAt:            next,
 		OriginConversationID: callerConversationID(ctx),
 		TelegramRecipients:   TelegramRecipientIDs(plan.Recipients),
 	})
 	if err != nil {
 		return ToolResult{}, fmt.Errorf("task schedule: %w", err)
-	}
-
-	// With a person in the chat the agent parked this call behind the approval question
-	// (HostReview), so this branch runs only headless: the task waits, and the sweep reminds the
-	// operator on their channel (decision 24).
-	if status == "pending_approval" {
-		return awaitingApprovalResult(created.ID, a.Kind, spec.summary(), string(tier), plan.Note), nil
 	}
 	return scheduledResult(created.ID, a.Kind, spec, tier, next, plan.Note), nil
 }
