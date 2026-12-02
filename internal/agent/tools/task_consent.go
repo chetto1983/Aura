@@ -90,6 +90,9 @@ func (t *TaskTool) reviewAgentJob(ctx context.Context, raw json.RawMessage, a ta
 	if err != nil || directive != nil {
 		return CallReview{}, err
 	}
+	if err := checkGoalFits(job.args.Payload); err != nil {
+		return CallReview{}, err
+	}
 	declared, err := t.declaredSubjects(a.Tools)
 	if err != nil {
 		return CallReview{}, err
