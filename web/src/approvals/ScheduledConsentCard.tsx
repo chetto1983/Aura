@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CalendarClock, Check, TriangleAlert } from 'lucide-react';
 import type { ConsentSubject, ScheduledConsent } from './scheduledConsent';
+import { cadenceText } from './cadence';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { WarningNote } from '@/components/WarningNote';
@@ -20,12 +21,12 @@ export interface ScheduledConsentCardProps {
 }
 
 export function ScheduledConsentCard({ consent }: ScheduledConsentCardProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const goalId = useId();
   const [expanded, setExpanded] = useState(false);
   const long = consent.goal.length > GOAL_CLAMP_CHARS;
   const title = t('approval.question.scheduledConsent.title');
-  const schedule = consent.schedule === 'once' ? t('approval.question.once') : consent.schedule;
+  const cadence = cadenceText(consent.schedule, i18n.language, t);
 
   return (
     <section
@@ -75,7 +76,14 @@ export function ScheduledConsentCard({ consent }: ScheduledConsentCardProps) {
             <dt className="text-xs text-text-muted">
               {t('approval.question.scheduledConsent.schedule')}
             </dt>
-            <dd className="font-medium wrap-anywhere">{schedule}</dd>
+            <dd className="font-medium wrap-anywhere">
+              {cadence.text}
+              {cadence.expr ? (
+                <span className="mt-0.5 block font-mono text-xs font-normal text-text-muted">
+                  {cadence.expr}
+                </span>
+              ) : null}
+            </dd>
           </div>
           <div className="space-y-1">
             <dt className="text-xs text-text-muted">
