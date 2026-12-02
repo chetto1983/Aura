@@ -172,6 +172,27 @@ by digest, `GOFER_AUTH_MODE=managed`, a named volume, `GOFER_SECRET_KEY` from th
 secrets, no host port beyond loopback, reached by Aura as `http://gofer:8090`
 (`AURA_GOFER_URL`). The PIM is removed in the last plan.
 
+**Gofer's Host check, measured 2026-12-02 (plan 1, Task 1).** The service is `aura-gofer`, and Aura
+dials it as `http://aura-gofer:8090`. Gofer's guard trusts only the `GOFER_BASE_URL` origin, plus
+loopback names on the same port (`internal/httpguard/config.go`), so it answered that Host with 421.
+`GOFER_BASE_URL=http://aura-gofer:8090` cannot be used: in managed mode a plain-HTTP base URL must
+be an IP address, even with `GOFER_ALLOW_INSECURE_LAN`, so Gofer refused to start. Both were
+measured on the fork's own server in a test, not yet on the VM.
+
+The operator chose the fix on 2026-12-02. The fork adds `GOFER_TRUSTED_HOSTS`, extra `host:port`
+values that only the Host check accepts; the Origin and Referer checks still trust only the base
+URL. The deployment sets:
+- `GOFER_BASE_URL=http://127.0.0.1:8097`, the loopback published port, so
+  `GOFER_ALLOW_INSECURE_LAN` is not set;
+- `GOFER_TRUSTED_HOSTS=aura-gofer:8090`.
+
+**The threat.** The Host check defends Gofer's cookie sessions against DNS rebinding. A rebinding
+page cannot make a browser send `Host: aura-gofer`, a single-label name that is not in public DNS.
+The port is bound only to the VM's loopback.
+
+**What this does not prove:** which base URL a browser and Google's redirect need. That is settled by
+plans 2 and 5.
+
 ### 2. Aura's token is the identity
 
 Threat first (CLAUDE.md): the check protects every identity's mailbox from calls made as another
