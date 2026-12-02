@@ -44,7 +44,7 @@ func runFetchJob(t *testing.T, domains []string, url string) (*hopEngine, *taskC
 		agenttest.ToolCallTurn(agenttest.MakeToolCall("f1", "web_fetch", `{"url":"`+url+`"}`)),
 		agenttest.TextChunks("stop", "Fatto."),
 	)
-	h := AgentJobHandler{Deps: AgentDeps{Client: client, Registry: registry, Consents: consents}}
+	h := AgentJobHandler{Deps: AgentDeps{Client: client, Registry: registry, Consents: consents, RunDir: t.TempDir()}}
 	_, err := h.Run(context.Background(), consentJob())
 	return engine, consents, err
 }
