@@ -51,6 +51,15 @@ func CanonicalRecipient(s string) string {
 	}
 }
 
+// SafeRecipient reports whether a canonical recipient can be shown on a card, a run's report or
+// its consent log: it is not empty and holds nothing no address holds, nor anything that would let
+// it forge the card's own words (a space, a control, a list or group separator).
+func SafeRecipient(r string) bool {
+	return r != "" && !strings.ContainsFunc(r, func(c rune) bool {
+		return unicode.IsSpace(c) || unicode.IsControl(c) || strings.ContainsRune(",;()", c) || !unicode.IsPrint(c)
+	})
+}
+
 // phoneDigits reads a phone number written with a leading +, spaces, dashes or parentheses, and
 // returns its digits. A dot is not read past (CanonicalRecipient).
 func phoneDigits(s string) (string, bool) {

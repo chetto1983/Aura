@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"unicode"
 
 	"github.com/chetto1983/aura/internal/consent"
 )
@@ -64,7 +63,7 @@ func ConsentEvidence(reg *Registry, toolName, args string) (consent.Evidence, bo
 	target := ConsentTarget(spec)
 	var err error
 	if ev.Recipients, err = consent.Recipients(target, raw); err != nil ||
-		slices.ContainsFunc(ev.Recipients, func(r string) bool { return strings.ContainsFunc(r, unsafeRecipientRune) }) {
+		slices.ContainsFunc(ev.Recipients, func(r string) bool { return !consent.SafeRecipient(r) }) {
 		return consent.Evidence{}, false
 	}
 	if ev.Domains, err = consent.Domains(target, raw); err != nil {
@@ -172,18 +171,12 @@ func declaredRecipients(tool string, dest consent.Destination, values []string) 
 		if c == consent.AnySite {
 			return nil, fmt.Errorf("task schedule: a recipient is never \"*\": %s must name every address or number it sends to. Nothing was scheduled", tool)
 		}
-		if c == "" || strings.ContainsFunc(c, unsafeRecipientRune) {
+		if !consent.SafeRecipient(c) {
 			return nil, fmt.Errorf("task schedule: %q is not a recipient (an email address, a phone number or a WhatsApp id). Nothing was scheduled", v)
 		}
 		out = append(out, c)
 	}
 	return out, nil
-}
-
-// unsafeRecipientRune refuses what no address holds and what would let a recipient forge the
-// card's own words: space, a control, a list or group separator.
-func unsafeRecipientRune(r rune) bool {
-	return unicode.IsSpace(r) || unicode.IsControl(r) || strings.ContainsRune(",;()", r) || !unicode.IsPrint(r)
 }
 
 func declaredDomains(tool string, dest consent.Destination, values []string) ([]string, error) {

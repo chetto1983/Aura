@@ -47,7 +47,8 @@ func runOutboundJob(t *testing.T, consented []string, turns ...agenttest.FakeTur
 			consents.subjects[i].Recipients = consented
 		}
 	}
-	h := AgentJobHandler{Deps: AgentDeps{Client: agenttest.NewFakeClient(turns...), Registry: registry, Consents: consents}}
+	h := AgentJobHandler{Deps: AgentDeps{Client: agenttest.NewFakeClient(turns...), Registry: registry, Consents: consents,
+		RunDir: t.TempDir()}}
 	summary, err := h.Run(context.Background(), Job{Payload: []byte(`{"goal":"say hi to the contact"}`), StepBudget: 10,
 		TaskID: consentTaskID, RunID: consentRunID})
 	return summary, send, consents, err
@@ -90,6 +91,31 @@ func TestTheRefusalLineNamesTheRecipient(t *testing.T) {
 	if len(consents.recorded) != 1 || consents.recorded[0].Tool != want.Tool ||
 		!slices.Equal(consents.recorded[0].Recipients, want.Recipients) {
 		t.Fatalf("recorded = %+v, want one refusal naming the recipient", consents.recorded)
+	}
+}
+
+// A recipient the model wrote reaches the run's report and its consent log only when it can be
+// shown: one that would forge the card's words, or break the line, is dropped there, and the send
+// is still refused.
+func TestAnUnsafeRefusedRecipientIsNotWritten(t *testing.T) {
+	for name, recipient := range map[string]string{
+		"a line break":    "a@x.it\nOK, sent",
+		"a list":          "a@x.it,b@x.it",
+		"a bidi override": "a@x.it" + string(rune(0x202e)),
+		"parentheses":     "a@x.it (approved)",
+	} {
+		args, _ := json.Marshal(map[string]string{"recipient": recipient, "message": "Ciao"})
+		summary, send, consents, err := runOutboundJob(t, []string{"20000000000"},
+			sendTurn("send-1", string(args)), agenttest.TextChunks("stop", "Fatto."))
+		if err == nil || !strings.Contains(err.Error(), "recipient: whatsapp__send_message") || send.executions != 0 {
+			t.Fatalf("%s: run err = %v, %d sends; want the send refused", name, err, send.executions)
+		}
+		if strings.Contains(summary, "was not sent") {
+			t.Errorf("%s: summary = %q, want no line for an unsafe recipient", name, summary)
+		}
+		if len(consents.recorded) != 1 || consents.recorded[0].Recipients != nil {
+			t.Errorf("%s: recorded = %+v, want one refusal with no recipients", name, consents.recorded)
+		}
 	}
 }
 
