@@ -62,15 +62,39 @@ func TestAConsentedSendSkipsTheDraftClaim(t *testing.T) {
 
 // The draft's own validation still holds a consented send: a field no draft accepts, such as a
 // bcc, could reach someone the consent never named.
+// Nobody can review a run's send, so its refusal names the field and tells the run to stop.
 func TestAConsentedSendWithAFieldNoDraftAcceptsIsRefused(t *testing.T) {
 	t.Parallel()
-	ctx := consentRun(consentedSend())
-	send := json.RawMessage(`{"to":["davide@example.com"],"bcc":["x@example.com"],"subject":"s","body":"b"}`)
-	for _, profile := range allProfiles {
-		v, err := New(profile, &fakeStore{}).Decide(ctx, pimSendSpec(), send, testKey())
-		if err != nil || v.Decision != Deny || v.RefusalCode != RefusalMessageReview || !strings.Contains(v.Reason, `"bcc"`) {
-			t.Errorf("%s: send with a bcc = %+v, %v; want the message review's refusal naming bcc", profile, v, err)
+	whatsApp := tools.Spec{Name: "whatsapp__send_message", MCPServer: "whatsapp", Mutating: true,
+		TrustedRecipeSource: "recipe:whatsapp", TrustedRecipeTool: "send_message"}
+	for name, tc := range map[string]struct {
+		subject consent.Subject
+		spec    tools.Spec
+		args    string
+		field   string
+	}{
+		"email with a bcc": {consentedSend(), pimSendSpec(),
+			`{"to":["davide@example.com"],"bcc":["x@example.com"],"subject":"s","body":"b"}`, `"bcc"`},
+		"email with an unknown body format": {consentedSend(), pimSendSpec(),
+			`{"to":["davide@example.com"],"subject":"s","body":"b","bodyFormat":"rtf"}`, `"bodyFormat"`},
+		"whatsapp to a spaced number": {consent.Subject{Tool: "whatsapp__send_message", Recipients: []string{"393331234567"}}, whatsApp,
+			`{"recipient":"+39 333 1234567","message":"hi"}`, `"recipient"`},
+	} {
+		ctx := consentRun(tc.subject)
+		for _, profile := range allProfiles {
+			v, err := New(profile, &fakeStore{}).Decide(ctx, tc.spec, json.RawMessage(tc.args), testKey())
+			if err != nil || v.Decision != Deny || v.RefusalCode != RefusalMessageReview {
+				t.Fatalf("%s, %s: verdict = %+v, %v; want the message review's refusal", name, profile, v, err)
+			}
+			if !strings.Contains(v.Reason, tc.field) || !strings.Contains(v.Reason, "do not retry") ||
+				strings.Contains(v.Reason, "review required") {
+				t.Errorf("%s, %s: reason %q must name %s, say not to retry and ask for no review", name, profile, v.Reason, tc.field)
+			}
 		}
+	}
+	v, _ := unattended(t, headlessContext(), nil, whatsApp, json.RawMessage(`{"recipient":"+39 333 1234567","message":"hi"}`))
+	if v.RefusalCode != RefusalMessageReview || !strings.Contains(v.Reason, "message review required") || !strings.Contains(v.Reason, `"recipient"`) {
+		t.Errorf("outside a run: reason %q, want the review's wording naming the field", v.Reason)
 	}
 }
 

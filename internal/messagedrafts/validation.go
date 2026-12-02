@@ -179,12 +179,10 @@ func validateEmail(base, edits map[string]json.RawMessage) error {
 	}
 	format := "html"
 	if value, ok := base["bodyFormat"]; ok {
-		if json.Unmarshal(value, &format) != nil {
-			return errInvalidDraftArgs
-		}
+		err := json.Unmarshal(value, &format)
 		format = strings.ToLower(format)
-		if format != "html" && format != "text" && format != "multipart" {
-			return errInvalidDraftArgs
+		if err != nil || (format != "html" && format != "text" && format != "multipart") {
+			return fieldError("bodyFormat", `must be "html", "text" or "multipart"`)
 		}
 	}
 	for _, field := range []string{"body", "textBody", "htmlBody"} {
@@ -209,17 +207,18 @@ func validateEmail(base, edits map[string]json.RawMessage) error {
 	}
 	if attachments, ok := base["attachments"]; ok {
 		var items []map[string]json.RawMessage
+		invalid := fieldError("attachments", "must be a list of at most 20 objects with only name, contentType, base64Content and attachmentId")
 		if json.Unmarshal(attachments, &items) != nil || len(items) > 20 {
-			return errInvalidDraftArgs
+			return invalid
 		}
 		attachmentFields := fieldSet("name", "contentType", "base64Content", "attachmentId")
 		for _, item := range items {
 			if item == nil {
-				return errInvalidDraftArgs
+				return invalid
 			}
 			for key := range item {
 				if !attachmentFields[key] {
-					return errInvalidDraftArgs
+					return invalid
 				}
 			}
 		}
@@ -250,8 +249,11 @@ func emailList(base map[string]json.RawMessage, key string, required bool) ([]st
 
 func validateWhatsApp(base map[string]json.RawMessage) error {
 	recipient, err := requiredString(base, "recipient", 256)
-	if err != nil || strings.ContainsAny(recipient, " \t\r\n") {
-		return errInvalidDraftArgs
+	if err != nil {
+		return err
+	}
+	if strings.ContainsAny(recipient, " \t\r\n") {
+		return fieldError("recipient", "must have no spaces or line breaks, such as 393331234567")
 	}
 	if _, err := requiredString(base, "message", 64*1024); err != nil {
 		return err

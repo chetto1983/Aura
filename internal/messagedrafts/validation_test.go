@@ -73,6 +73,9 @@ func TestMergeApprovedArgsNamesTheFieldsToChange(t *testing.T) {
 		original string
 		want     []string
 	}{
+		{"unknown body format", `{"to":["first@example.test"],"subject":"Hello","bodyFormat":"secret"}`, []string{`"bodyFormat"`}},
+		{"body format not a string", `{"to":["first@example.test"],"subject":"Hello","bodyFormat":42}`, []string{`"bodyFormat"`}},
+		{"attachments not a list", `{"to":["first@example.test"],"subject":"Hello","attachments":"secret"}`, []string{`"attachments"`}},
 		{"unknown keys, all of them",
 			`{"to":["first@example.test"],"subject":"Hello","body":"Hi","topics":"secret-topic","toDate":null}`,
 			[]string{`"toDate"`, `"topics"`, "subject"}},
@@ -136,6 +139,21 @@ func TestMergeApprovedArgsRejectsUnapprovedOrInvalidFields(t *testing.T) {
 				t.Fatal("unsafe draft arguments accepted")
 			}
 		})
+	}
+}
+
+// A WhatsApp send names its recipient field too: a scheduled run's model reads it and stops.
+func TestWhatsAppArgsNameTheRecipientField(t *testing.T) {
+	whatsapp := Target{Recipe: "recipe:whatsapp", Tool: "send_message"}
+	for _, original := range []string{
+		`{"recipient":"+39 secret","message":"Hi"}`,
+		`{"recipient":"","message":"Hi"}`,
+		`{"message":"Hi"}`,
+	} {
+		_, err := MergeApprovedArgs(whatsapp, json.RawMessage(original), nil)
+		if !errors.Is(err, ErrInvalidArgs) || !strings.Contains(err.Error(), `"recipient"`) || strings.Contains(err.Error(), "secret") {
+			t.Errorf("%s: err = %v, want ErrInvalidArgs naming \"recipient\" and no value", original, err)
+		}
 	}
 }
 
