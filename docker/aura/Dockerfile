@@ -24,12 +24,14 @@ RUN npm run build
 # PdfCraft's, WordCraft's and DeckCraft's official web releases carry the `?host=parent` bridge and
 # need no change, so their zips go in as they are, pinned by version and SHA-256: nothing is fetched
 # at run time. The wasm and its glue are gzipped here because nothing in front of aura compresses: aura
-# sends the .gz to a browser that accepts it (internal/staticapp).
+# sends the .gz to a browser that accepts it (internal/staticapp). PdfCraft stays at v0.22.0: from
+# v0.23.0 a file the host opens is saved through the browser's save picker and never reaches the
+# host (storytold/pdfcraft#9005, docs/superpowers/verification/2026-12-01-craft-apps-upgrade.md).
 FROM alpine:3.24 AS craft-official
-ADD --checksum=sha256:48c5d1b101befebb3c5ba3b7a14914f01c3207934813ed07dc4251b7ae116a78 https://github.com/storytold/gridcraft/releases/download/v0.19.1/gridcraft-web-0.19.1.zip /tmp/gridcraft.zip
-ADD --checksum=sha256:fe9708d46af191aebb56f70eb32cf8b112b0b9452d17ae6ba3a8c4a8665fe748 https://github.com/storytold/pdfcraft/releases/download/v0.21.1/pdfcraft-web-0.21.1.zip /tmp/pdfcraft.zip
-ADD --checksum=sha256:3daa7c2d1f209a7eeb2527fcefa3fe31e875848fb1970d68f54edae55fe0bc9f https://github.com/storytold/wordcraft/releases/download/v0.18.1/wordcraft-web-0.18.1.zip /tmp/wordcraft.zip
-ADD --checksum=sha256:3196e537fcfab538aaa2e88584bc74e29bb584459b916ab584ac22fbafe32db5 https://github.com/storytold/deckcraft/releases/download/v0.18.1/deckcraft-web-0.18.1.zip /tmp/deckcraft.zip
+ADD --checksum=sha256:0ae1cc078775c692fcdb1f034367024d56f41cd143d9e47086f1b63796f07e4e https://github.com/storytold/gridcraft/releases/download/v0.20.0/gridcraft-web-0.20.0.zip /tmp/gridcraft.zip
+ADD --checksum=sha256:5da6db0d6d0d5ae517e9bb62c39eb57285f8befd81ef6555e9a807ccf5da5954 https://github.com/storytold/pdfcraft/releases/download/v0.22.0/pdfcraft-web-0.22.0.zip /tmp/pdfcraft.zip
+ADD --checksum=sha256:4124c4979e85619f00c12129b87164c841befeffafd752ab07cfe6ddc02a051a https://github.com/storytold/wordcraft/releases/download/v0.19.1/wordcraft-web-0.19.1.zip /tmp/wordcraft.zip
+ADD --checksum=sha256:43df09982a8472b7abf3519b9018c049f3b5024e77f7983ed7fd9644860e0551 https://github.com/storytold/deckcraft/releases/download/v0.20.0/deckcraft-web-0.20.0.zip /tmp/deckcraft.zip
 RUN set -eu; \
     mkdir /apps; \
     for app in gridcraft pdfcraft wordcraft deckcraft; do \
