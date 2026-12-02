@@ -39,6 +39,7 @@ db_duration|aura.db.call.duration|aura_db_call_duration_seconds|histogram|s|oper
 scheduler_runs|aura.scheduler.run|aura_scheduler_run_total|counter|1|operation,outcome,error_class|Total scheduler loop and job runs.|
 scheduler_duration|aura.scheduler.run.duration|aura_scheduler_run_duration_seconds|histogram|s|operation,outcome|Scheduler run duration.|0.001,0.005,0.01,0.025,0.05,0.1,0.25,0.5,1,2.5,5,10,30,60
 scheduler_transitions|aura.scheduler.transition|aura_scheduler_transition_total|counter|1|state,outcome|Total scheduler lifecycle transitions.|
+scheduler_consent_refusals|aura.scheduler.consent.refusal|aura_scheduler_consent_refusal_total|counter|1|outcome|Total scheduled-run tool calls refused against their task's consent, by reason.|
 listener_transitions|aura.listener.transition|aura_listener_transition_total|counter|1|state,outcome,error_class|Total serving listener lifecycle transitions.|
 idempotency_operations|aura.idempotency.operation|aura_idempotency_operation_total|counter|1|operation,state,outcome|Total idempotency registry outcomes.|
 retention_operations|aura.retention.operation|aura_retention_operation_total|counter|1|operation,state,outcome,error_class|Total retention policy operations.|

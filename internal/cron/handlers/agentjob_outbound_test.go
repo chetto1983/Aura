@@ -38,10 +38,16 @@ func runOutboundJob(t *testing.T, turns ...agenttest.FakeTurn) (string, *trusted
 	send := &trustedSend{}
 	registry := jobRegistry()
 	registry.Register(send)
-	h := AgentJobHandler{Deps: AgentDeps{Client: agenttest.NewFakeClient(turns...), Registry: registry}}
+	// The send is listed, and still refused by the message review until its recipients are bound
+	// (plan Task 3). That refusal is not one against the consent, so nothing is recorded.
+	consents := everyToolOf(registry)
+	h := AgentJobHandler{Deps: AgentDeps{Client: agenttest.NewFakeClient(turns...), Registry: registry, Consents: consents}}
 	summary, err := h.Run(context.Background(), Job{Payload: []byte(`{"goal":"say hi to the contact"}`), StepBudget: 10, RunID: "run-outbound"})
-	if err != nil {
-		t.Fatalf("run: %v", err)
+	if err == nil || !strings.Contains(err.Error(), "message_review: whatsapp__send_message") {
+		t.Fatalf("run err = %v, want it failed naming the refused send", err)
+	}
+	if len(consents.recorded) != 0 {
+		t.Fatalf("recorded %+v against the consent, want none", consents.recorded)
 	}
 	return summary, send
 }

@@ -153,7 +153,7 @@ func (a *LlmAgent) execTool(ctx context.Context, tool tools.Tool, mutating bool,
 			return tools.ToolResult{}, notExecuted(&gateway.ErrOperationRejected{Reason: reason})
 		}
 		if verdict.Decision == gateway.Deny {
-			denied := &gateway.ErrDenied{Reason: verdict.Reason, Tier: verdict.Tier, Refusal: verdict.Refusal}
+			denied := &gateway.ErrDenied{Reason: verdict.Reason, Tier: verdict.Tier, Refusal: verdict.Refusal, RefusalCode: verdict.RefusalCode}
 			if operationAcquired {
 				bctx, cancel := bookkeepingCtx(ctx)
 				defer cancel()

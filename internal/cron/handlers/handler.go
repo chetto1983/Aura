@@ -125,6 +125,9 @@ type AgentDeps struct {
 	// denied with guidance and leaves a durable decision-fact keyed on the originating
 	// conversation UUID (Open Q1). nil is an Allow no-op.
 	Gateway *gateway.Gateway
+	// Consents is the task's consent: a run may call only what its task was approved for, and a
+	// run with no consent source does not run (agentjob_consent.go).
+	Consents TaskConsents
 	// Timezones and Location give the job's clock the identity's zone, then the deployment's
 	// (AURA_TIMEZONE). Without them the clock is the process zone, UTC in the appliance.
 	Timezones jobTimezones

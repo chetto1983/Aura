@@ -21,7 +21,7 @@ func TestAgentJobExecutionContextSurvivesAutoReject(t *testing.T) {
 		agenttest.ToolCallTurn(agenttest.MakeToolCall("ask", "ask_user", `{"question":"schedule again?","kind":"clarification"}`)),
 		agenttest.TextChunks("stop", "sportello non aperto"),
 	)
-	h := AgentJobHandler{Deps: AgentDeps{Client: client, Registry: jobRegistry()}}
+	h := AgentJobHandler{Deps: AgentDeps{Client: client, Registry: jobRegistry(), Consents: jobConsent()}}
 	if _, err := h.Run(context.Background(), Job{Payload: payload, StepBudget: 12, RunID: "run-context"}); err != nil {
 		t.Fatal(err)
 	}

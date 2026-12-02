@@ -12,6 +12,7 @@ import (
 	"github.com/chetto1983/aura/internal/agent/agenttest"
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/config"
+	"github.com/chetto1983/aura/internal/consent"
 	"github.com/chetto1983/aura/internal/gateway"
 	"github.com/chetto1983/aura/internal/idempotency"
 	"github.com/chetto1983/aura/internal/identityctx"
@@ -146,7 +147,7 @@ func TestAgentJobBudgetInherit(t *testing.T) {
 	// Script far more turns than either budget so the budget gate — not the script —
 	// is what stops the run.
 	fc := agenttest.NewFakeClient(loopTurns(60)...)
-	h := AgentJobHandler{Deps: AgentDeps{Client: fc, Registry: jobRegistry()}}
+	h := AgentJobHandler{Deps: AgentDeps{Client: fc, Registry: jobRegistry(), Consents: jobConsent()}}
 
 	_, err := h.Run(context.Background(), Job{
 		Payload:    []byte(`{"goal":"do the thing"}`),
@@ -207,7 +208,8 @@ func TestAgentJobStrictMutationDerivesStableChildAndReplays(t *testing.T) {
 		RunID: "run-39", OriginConversationID: "11111111-1111-1111-1111-111111111111",
 	}
 	for attempt := range 2 {
-		handler := AgentJobHandler{Deps: AgentDeps{Client: turns(), Registry: registry, Gateway: policy}}
+		handler := AgentJobHandler{Deps: AgentDeps{Client: turns(), Registry: registry, Gateway: policy,
+			Consents: approved(consent.Subject{Tool: "skill_manage", Action: "restore"})}}
 		if _, err := handler.Run(ctx, job); err != nil {
 			t.Fatalf("agent_job attempt %d: %v", attempt+1, err)
 		}
@@ -229,7 +231,7 @@ func TestAgentJobBudgetDefaultWhenRowUnset(t *testing.T) {
 	// well more than the 13 calls the step_budget=10 case caps at, proving the row
 	// value (not a hardcoded 10) drives the budget.
 	fc := agenttest.NewFakeClient(loopTurns(60)...)
-	h := AgentJobHandler{Deps: AgentDeps{Client: fc, Registry: jobRegistry()}}
+	h := AgentJobHandler{Deps: AgentDeps{Client: fc, Registry: jobRegistry(), Consents: jobConsent()}}
 
 	if _, err := h.Run(context.Background(), Job{
 		Payload: []byte(`{"goal":"do the thing"}`),
@@ -252,7 +254,7 @@ func TestAskUserAutoReject(t *testing.T) {
 		agenttest.ToolCallTurn(askCall),
 		agenttest.ToolCallTurn(finalCall),
 	)
-	h := AgentJobHandler{Deps: AgentDeps{Client: fc, Registry: jobRegistry()}}
+	h := AgentJobHandler{Deps: AgentDeps{Client: fc, Registry: jobRegistry(), Consents: jobConsent()}}
 
 	done := make(chan struct{})
 	var summary string
@@ -294,7 +296,8 @@ func TestAgentJobTaskUsesOriginConversation(t *testing.T) {
 		agenttest.TextChunks("stop", "done"),
 	)
 	origin := "11111111-1111-1111-1111-111111111111"
-	h := AgentJobHandler{Deps: AgentDeps{Client: client, Registry: registry}}
+	h := AgentJobHandler{Deps: AgentDeps{Client: client, Registry: registry,
+		Consents: approved(consent.Subject{Tool: "task", Action: "schedule"})}}
 	if _, err := h.Run(context.Background(), Job{
 		Payload:              []byte(`{"goal":"schedule the audit"}`),
 		StepBudget:           10,
@@ -325,7 +328,7 @@ func TestChildRegistryDropsSwarmKeepsAskUser(t *testing.T) {
 func TestAgentJobMissingGoal(t *testing.T) {
 	t.Parallel()
 	fc := agenttest.NewFakeClient()
-	h := AgentJobHandler{Deps: AgentDeps{Client: fc, Registry: jobRegistry()}}
+	h := AgentJobHandler{Deps: AgentDeps{Client: fc, Registry: jobRegistry(), Consents: jobConsent()}}
 	if _, err := h.Run(context.Background(), Job{Payload: []byte(`{}`), RunID: "r"}); err == nil {
 		t.Fatal("expected an error for an agent_job payload with no goal")
 	}

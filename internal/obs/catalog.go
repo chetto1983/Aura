@@ -92,6 +92,7 @@ const (
 	IngestionJobsID              InstrumentID = "ingestion_jobs"
 	IngestionQueueDepthID        InstrumentID = "ingestion_queue_depth"
 	GatewayPolicyDecisionsID     InstrumentID = "gateway_policy_decisions"
+	SchedulerConsentRefusalsID   InstrumentID = "scheduler_consent_refusals"
 )
 
 // Descriptor defines one stable OTel instrument and its Prometheus projection.
@@ -142,6 +143,7 @@ var descriptors = []Descriptor{
 	count(SchedulerRunsID, "aura.scheduler.run", "aura_scheduler_run_total", []AttributeKey{AttributeOperation, AttributeOutcome, AttributeErrorClass}, "Total scheduler loop and job runs."),
 	histogram(SchedulerDurationID, "aura.scheduler.run.duration", "aura_scheduler_run_duration_seconds", []AttributeKey{AttributeOperation, AttributeOutcome}, "Scheduler run duration.", fastDurationBuckets),
 	count(SchedulerTransitionsID, "aura.scheduler.transition", "aura_scheduler_transition_total", []AttributeKey{AttributeState, AttributeOutcome}, "Total scheduler lifecycle transitions."),
+	count(SchedulerConsentRefusalsID, "aura.scheduler.consent.refusal", "aura_scheduler_consent_refusal_total", []AttributeKey{AttributeOutcome}, "Total scheduled-run tool calls refused against their task's consent, by reason."),
 	count(ListenerTransitionsID, "aura.listener.transition", "aura_listener_transition_total", []AttributeKey{AttributeState, AttributeOutcome, AttributeErrorClass}, "Total serving listener lifecycle transitions."),
 	count(IdempotencyOperationsID, "aura.idempotency.operation", "aura_idempotency_operation_total", []AttributeKey{AttributeOperation, AttributeState, AttributeOutcome}, "Total idempotency registry outcomes."),
 	count(RetentionOperationsID, "aura.retention.operation", "aura_retention_operation_total", []AttributeKey{AttributeOperation, AttributeState, AttributeOutcome, AttributeErrorClass}, "Total retention policy operations."),
@@ -213,7 +215,7 @@ var allowedAttributeValues = map[AttributeKey]map[string]struct{}{
 		"panic", "hook_error", "breaker_open", "consumer_stopped", "empty_response", "tool_args_truncated", "tool_call_leaked", "tool_terminal", "refused", "denied",
 		"accepted", "declined", "replayed", "conflict", "in_progress", "indeterminate", "skipped", "allow", "result", "fail_open",
 		"succeeded", "dead_letter", "retry_scheduled", "invalid",
-		"user", "teacher", "memory", "seeds", "greeting", "fallback", "undecided", "ask", ValueOther,
+		"user", "teacher", "memory", "seeds", "greeting", "fallback", "undecided", "ask", "outside_consent", ValueOther,
 	),
 	AttributeErrorClass: finiteSet("none", "canceled", "timeout", "unavailable", "invalid", "conflict", "permission", "panic", "internal", ValueOther),
 	AttributeState:      finiteSet("starting", "running", "ready", "degraded", "draining", "stopped", "pending", "in_progress", "completed", "failed", "indeterminate", "expired", ValueOther),

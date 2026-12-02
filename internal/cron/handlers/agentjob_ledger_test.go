@@ -49,8 +49,8 @@ func TestAgentJobClosesEveryToolCallItOpens(t *testing.T) {
 	ledger := &ledgerStore{}
 	h := AgentJobHandler{Deps: AgentDeps{
 		Client:   agenttest.NewFakeClient(loopTurns(2)...),
-		Registry: jobRegistry(),
-		Gateway:  gateway.New(config.ProfileSingleUserHardened, ledger),
+		Registry: jobRegistry(), Consents: jobConsent(),
+		Gateway: gateway.New(config.ProfileSingleUserHardened, ledger),
 	}}
 	if _, err := h.Run(context.Background(), Job{
 		Payload:              []byte(`{"goal":"look something up"}`),
@@ -88,17 +88,18 @@ func TestAgentJobClosesEveryToolCallItOpens(t *testing.T) {
 
 // A run writes its ledger rows into its task's origin conversation, where its chat trial ran:
 // every end row names the run, so the next trial's evidence leaves them out (spec 2026-12-01,
-// "Only chat rows count").
+// "Only chat rows count"). The dispatch marks every kind's run once (cmd/aura handlerAdapter);
+// the job carries the mark to the rows of each call it makes.
 func TestJobLedgerRowsNameTheirRun(t *testing.T) {
 	t.Parallel()
 
 	ledger := &ledgerStore{}
 	h := AgentJobHandler{Deps: AgentDeps{
 		Client:   agenttest.NewFakeClient(loopTurns(2)...),
-		Registry: jobRegistry(),
-		Gateway:  gateway.New(config.ProfileSingleUserHardened, ledger),
+		Registry: jobRegistry(), Consents: jobConsent(),
+		Gateway: gateway.New(config.ProfileSingleUserHardened, ledger),
 	}}
-	if _, err := h.Run(context.Background(), Job{
+	if _, err := h.Run(tools.WithScheduledRun(context.Background(), "run-named"), Job{
 		Payload:              []byte(`{"goal":"look something up"}`),
 		RunID:                "run-named",
 		OriginConversationID: "11111111-1111-1111-1111-111111111111",
@@ -160,6 +161,7 @@ func TestAgentJobToolOutputCanSpillToASidecar(t *testing.T) {
 	h := AgentJobHandler{Deps: AgentDeps{
 		Client:     agenttest.NewFakeClient(loopTurns(1)...),
 		Registry:   registry,
+		Consents:   everyToolOf(registry),
 		PreviewCap: 64,
 		RunDir:     t.TempDir(),
 	}}
@@ -179,7 +181,7 @@ func TestAgentJobIsUnobservedButNotAWorker(t *testing.T) {
 	probe := &actorProbe{}
 	registry := tools.NewRegistry()
 	registry.Register(probe)
-	h := AgentJobHandler{Deps: AgentDeps{Client: agenttest.NewFakeClient(loopTurns(1)...), Registry: registry}}
+	h := AgentJobHandler{Deps: AgentDeps{Client: agenttest.NewFakeClient(loopTurns(1)...), Registry: registry, Consents: everyToolOf(registry)}}
 	if _, err := h.Run(context.Background(), Job{Payload: []byte(`{"goal":"probe"}`), RunID: "run-actor"}); err != nil {
 		t.Fatalf("Run: %v", err)
 	}

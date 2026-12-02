@@ -39,7 +39,7 @@ func TestCronResolvesFromJobOwningIdentity(t *testing.T) {
 
 	h := AgentJobHandler{Deps: AgentDeps{
 		Runtime:  runtime,
-		Registry: jobRegistry(),
+		Registry: jobRegistry(), Consents: jobConsent(),
 		Resolver: &fakeAgentJobResolver{snapshots: map[string]llm.RuntimeSnapshot{
 			"identity-b": {Client: identityClient, Config: llm.Config{Model: "identity-b-model"}},
 		}},
@@ -67,7 +67,7 @@ func TestCronFallsBackToRuntimeWithNoIdentityOnContext(t *testing.T) {
 
 	h := AgentJobHandler{Deps: AgentDeps{
 		Runtime:  runtime,
-		Registry: jobRegistry(),
+		Registry: jobRegistry(), Consents: jobConsent(),
 		Resolver: &fakeAgentJobResolver{snapshots: map[string]llm.RuntimeSnapshot{}},
 	}}
 
@@ -84,7 +84,7 @@ func TestCronFallsBackToRuntimeWithNoIdentityOnContext(t *testing.T) {
 // with a nil client (T-02-08b) — the same fail-closed contract
 // internal/swarm's own TestNilRuntimePortFailsClosed asserts for RunConfig.
 func TestNilRuntimePortFailsClosed(t *testing.T) {
-	h := AgentJobHandler{Deps: AgentDeps{Registry: jobRegistry()}}
+	h := AgentJobHandler{Deps: AgentDeps{Registry: jobRegistry(), Consents: jobConsent()}}
 
 	_, err := h.Run(context.Background(), Job{Payload: []byte(`{"goal":"no credential source"}`), RunID: "run-refused"})
 	if err == nil {

@@ -42,7 +42,7 @@ func TestAScheduledAgentReadsTheClockInTheIdentitysZone(t *testing.T) {
 				t.Fatal(err)
 			}
 			client := agenttest.NewFakeClient(agenttest.TextChunks("stop", "briefing"))
-			h := AgentJobHandler{Deps: AgentDeps{Client: client, Registry: jobRegistry(), Timezones: tc.profiles, Location: tokyo}}
+			h := AgentJobHandler{Deps: AgentDeps{Client: client, Registry: jobRegistry(), Consents: jobConsent(), Timezones: tc.profiles, Location: tokyo}}
 			ctx := identityctx.WithIdentityID(context.Background(), "identity-ny")
 			if _, err := h.Run(ctx, Job{Payload: payload, StepBudget: 4, RunID: "run-clock"}); err != nil {
 				t.Fatal(err)

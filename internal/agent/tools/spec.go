@@ -34,6 +34,10 @@ var ErrNoNonDeferredTool = errors.New("registry: at least one non-deferred tool 
 // excluded from the Validate non-deferred count (it is never an actionable tool).
 const toolSearchName = "tool_search"
 
+// IsLoader reports whether name is tool_search, which loads tools and is never a capability: a
+// scheduled task's consent never lists it, and a run may always call it.
+func IsLoader(name string) bool { return name == toolSearchName }
+
 // MetaActivatedTools is the ToolResult.Meta key tool_search sets to the list of tool names it loaded, so the runner can promote them into the callable set.
 const MetaActivatedTools = "activated_tools"
 

@@ -59,7 +59,7 @@ var _ cron.ApprovalChannel = (*channels.Registry)(nil)
 // agent_job handler runs the parent registry minus swarm_spawn (childRegistry, owned
 // by the handlers package) over the live LLM client.
 func buildDispatch(chat *chatEnv, store *cron.Store, reg *channels.Registry, sweepers ...handlers.Sweeper) *cron.Dispatch {
-	agentDeps := newCronAgentDeps(chat)
+	agentDeps := newCronAgentDeps(chat, store)
 	var observabilityChecker handlers.ObservabilityChecker
 	if chat.cfg.ObservabilityCheckEnabled {
 		observabilityChecker = obs.NewSidecarChecker(
@@ -258,7 +258,7 @@ func scheduledReportRecord(author, report, note string) string {
 	return author + "\n" + agent.FrameUntrustedPromptContent(steer.SourceScheduler, report) + note
 }
 
-func newCronAgentDeps(chat *chatEnv) handlers.AgentDeps {
+func newCronAgentDeps(chat *chatEnv, store *cron.Store) handlers.AgentDeps {
 	// resolver is compared as its concrete *runner.IdentityLLMResolver type BEFORE
 	// it reaches the interface-typed AgentDeps.Resolver field: assigning a nil one
 	// of those directly would box it into a non-nil interface value (the same
@@ -282,8 +282,10 @@ func newCronAgentDeps(chat *chatEnv) handlers.AgentDeps {
 		// them mid-LLM-call (#53/D-42). Env-tunable: AURA_AGENT_JOB_MAX_DURATION_SEC.
 		MaxDuration: time.Duration(chat.cfg.AgentJobMaxDurationSec) * time.Second,
 		// The same policy PEP the interactive runner uses (GATE-01): a headless agent_job
-		// has no responder, so a gated call with no "always" grant is denied with guidance.
+		// has no responder, so its consent answers for what it lists and anything else is refused.
 		Gateway: chat.gateway,
+		// A run calls only what its task's consent lists, and records what it was refused.
+		Consents: cronConsents{store},
 		// The job's clock: the identity's zone, then the deployment's, as an interactive turn.
 		Timezones: onboarding.NewProfileStore(chat.pool),
 		Location:  tools.LocationOrUTC(chat.cfg.Timezone),
@@ -315,9 +317,12 @@ func (a handlerAdapter) Meta() cron.HandlerMeta {
 	}
 }
 
-// Run projects the cron.Job onto handlers.Job and delegates to the real handler.
+// Run projects the cron.Job onto handlers.Job and delegates to the real handler. Every kind's
+// run is marked with its run id here, the one place every dispatched job passes, so the ledger
+// rows a scheduled run writes into its origin conversation, a message's send included, never
+// count as a chat trial's evidence.
 func (a handlerAdapter) Run(ctx context.Context, job cron.Job) (string, error) {
-	return a.inner.Run(ctx, handlers.Job{
+	return a.inner.Run(tools.WithScheduledRun(ctx, job.RunID), handlers.Job{
 		TaskID:               job.TaskID,
 		Payload:              job.Payload,
 		StepBudget:           job.StepBudget,
