@@ -10,6 +10,8 @@ export interface ConsentSubject {
   readonly label: string;
   readonly recipients: readonly string[];
   readonly domains: readonly string[];
+  /** True when the task was declared for any site (tools.subjectLine writes "(any site)"). */
+  readonly anySite: boolean;
 }
 
 export interface ScheduledConsent {
@@ -24,10 +26,11 @@ export interface ScheduledConsent {
 }
 
 // The binding groups internal/approvaltext reads off the card (tools.subjectLine): recipients
-// first, then domains, each the last parenthesis of what precedes it. A binding holds no
-// parenthesis (tools.declaredSubjects and consent.RegistrableDomain refuse one).
+// first, then domains or "(any site)", each the last parenthesis of what precedes it. A binding
+// holds no parenthesis (tools.declaredSubjects and consent.RegistrableDomain refuse one).
 const DOMAINS = /^(.*) \(domains: ([^()]+)\)$/;
 const RECIPIENTS = /^(.*) \(recipients: ([^()]+)\)$/;
+const ANY_SITE = ' (any site)';
 
 function splitList(value: string): string[] {
   return value.split(', ');
@@ -39,8 +42,11 @@ function parseSubject(line: string): ConsentSubject | null {
   let rest = line.slice(2);
   let domains: string[] = [];
   let recipients: string[] = [];
+  const anySite = rest.endsWith(ANY_SITE);
   const domainMatch = DOMAINS.exec(rest);
-  if (domainMatch) {
+  if (anySite) {
+    rest = rest.slice(0, -ANY_SITE.length);
+  } else if (domainMatch) {
     rest = domainMatch[1] ?? '';
     domains = splitList(domainMatch[2] ?? '');
   }
@@ -50,7 +56,7 @@ function parseSubject(line: string): ConsentSubject | null {
     recipients = splitList(recipientMatch[2] ?? '');
   }
   if (rest === '' || /[()]/.test(rest)) return null;
-  return { tried, label: rest, recipients, domains };
+  return { tried, label: rest, recipients, domains, anySite };
 }
 
 /**

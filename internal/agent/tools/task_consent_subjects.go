@@ -101,6 +101,12 @@ func (t *TaskTool) declaredSubjects(declared []declaredTool) ([]consent.Subject,
 	if len(out) == 0 {
 		return nil, errNoDeclaredTool
 	}
+	for _, s := range out {
+		if slices.Contains(s.Domains, consent.AnySite) && slices.ContainsFunc(s.Domains, func(d string) bool { return d != consent.AnySite }) {
+			return nil, fmt.Errorf("task schedule: %s's domains mix \"*\" (any site) with named sites. "+
+				"Declare either [\"*\"] alone or only the sites' domains. Nothing was scheduled", subjectLabel(s))
+		}
+	}
 	return consent.Mark(out, nil), nil
 }
 
@@ -163,6 +169,9 @@ func declaredRecipients(tool string, dest consent.Destination, values []string) 
 	out := make([]string, 0, len(values))
 	for _, v := range values {
 		c := consent.CanonicalRecipient(v)
+		if c == consent.AnySite {
+			return nil, fmt.Errorf("task schedule: a recipient is never \"*\": %s must name every address or number it sends to. Nothing was scheduled", tool)
+		}
 		if c == "" || strings.ContainsFunc(c, unsafeRecipientRune) {
 			return nil, fmt.Errorf("task schedule: %q is not a recipient (an email address, a phone number or a WhatsApp id). Nothing was scheduled", v)
 		}
@@ -179,10 +188,14 @@ func unsafeRecipientRune(r rune) bool {
 
 func declaredDomains(tool string, dest consent.Destination, values []string) ([]string, error) {
 	if len(values) > 0 && dest != consent.Egress {
-		return nil, fmt.Errorf("task schedule: %s opens no URL, so it takes no domains in tools. Nothing was scheduled", tool)
+		return nil, fmt.Errorf("task schedule: %s opens no URL, so it takes no domains in tools, \"*\" (any site) included. Nothing was scheduled", tool)
 	}
 	out := make([]string, 0, len(values))
 	for _, v := range values {
+		if strings.TrimSpace(v) == consent.AnySite {
+			out = append(out, consent.AnySite)
+			continue
+		}
 		domain, err := consent.CanonicalDomain(v)
 		if err != nil {
 			return nil, fmt.Errorf("task schedule: %q is not a site's domain (such as go.dev). Nothing was scheduled", v)

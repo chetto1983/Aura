@@ -17,8 +17,9 @@ func FromContext(ctx context.Context) (Consent, bool) {
 }
 
 // DomainAllowed reports whether the consent's (tool, action) subject binds the registrable domain
-// of host, a URL's hostname: the check of each hop a run's fetch takes. A host with no
-// registrable domain, and a subject the consent does not list, are not allowed.
+// of host, a URL's hostname: the check of each hop a run's fetch takes. A subject bound to
+// AnySite allows every host that has a registrable domain. A host with none, and a subject the
+// consent does not list, are not allowed.
 func DomainAllowed(c Consent, tool, action, host string) bool {
 	s, listed := c.Find(tool, action)
 	domain, err := hostDomain(host)

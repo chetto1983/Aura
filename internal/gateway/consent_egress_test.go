@@ -103,3 +103,20 @@ func TestADomainRefusalIsCountedByReason(t *testing.T) {
 		t.Fatalf("one domain refusal counted %d times under domain", got)
 	}
 }
+
+func TestAnAnySiteCallPassesTheDomainCheck(t *testing.T) {
+	t.Parallel()
+	ctx := consentRun(consentedFetch(consent.AnySite))
+	for _, u := range []string{"https://example.org/", "https://news.ansa.it/x", "https://93.184.216.34/"} {
+		if v, _ := unattended(t, ctx, nil, webFetchSpec(), fetchURL(u)); v.Decision != Allow || v.Refusal {
+			t.Errorf("fetch %s under any site = %+v, want allowed", u, v)
+		}
+	}
+	if v, _ := unattended(t, ctx, nil, webFetchSpec(), fetchURL("https:///no-host")); v.RefusalCode != RefusalDomain {
+		t.Errorf("an unreadable URL under any site = %+v, want a domain refusal", v)
+	}
+	mixed := consentRun(consentedFetch(consent.AnySite, "go.dev"))
+	if v, _ := unattended(t, mixed, nil, webFetchSpec(), fetchURL("https://example.org/")); v.RefusalCode != RefusalDomain {
+		t.Errorf("* beside a named domain = %+v, want it read as no wildcard and refused", v)
+	}
+}

@@ -29,6 +29,15 @@ type Consent struct {
 	Subjects      []Subject
 }
 
+// AnySite is the one domain that binds every site: an egress subject declared for sites its task
+// cannot name in advance, such as the day's news. It is valid only alone.
+const AnySite = "*"
+
+// ReachesAnySite reports whether s is bound to any site: its domains are exactly {AnySite}.
+func ReachesAnySite(s Subject) bool {
+	return len(s.Domains) == 1 && s.Domains[0] == AnySite
+}
+
 // Find returns the subject the consent holds for (tool, action), if it holds one.
 func (c Consent) Find(tool, action string) (Subject, bool) {
 	i := slices.IndexFunc(c.Subjects, func(s Subject) bool { return s.Tool == tool && s.Action == action })
@@ -46,7 +55,8 @@ type Evidence struct {
 }
 
 // Mark returns the declared subjects with Tried set where the trial ran the same subject, and
-// the trial's recipients and domains merged into the declared ones. The input is not changed.
+// the trial's recipients and domains merged into the declared ones. The trial's domains do not
+// narrow a subject declared for any site, which keeps AnySite alone. The input is not changed.
 func Mark(declared []Subject, ev []Evidence) []Subject {
 	out := make([]Subject, len(declared))
 	for i, s := range declared {
@@ -57,7 +67,9 @@ func Mark(declared []Subject, ev []Evidence) []Subject {
 			}
 			s.Tried = true
 			s.Recipients = append(s.Recipients, e.Recipients...)
-			s.Domains = append(s.Domains, e.Domains...)
+			if !ReachesAnySite(s) {
+				s.Domains = append(s.Domains, e.Domains...)
+			}
 		}
 		s.Recipients, s.Domains = sortedSet(s.Recipients), sortedSet(s.Domains)
 		out[i] = s
