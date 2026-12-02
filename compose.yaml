@@ -1433,10 +1433,11 @@ services:
 
   # Gofer in managed mode (fork chetto1983/gofer, branch aura): mail, calendar and contacts for
   # every identity, the `mail` recipe. Its MCP accepts the identity token Aura mints, and the
-  # token's subject names the Gofer user, created the first time it is seen. Install-on-demand:
-  # the PIM above serves mail until Gofer replaces it. Pinned by digest like the two forks.
+  # token's subject names the Gofer user, created the first time it is seen. The service always
+  # runs; the `mail` recipe is installed per identity and is not default-on, because the PIM above
+  # serves mail until Gofer replaces it. Pinned to a fork tag and its digest.
   aura-gofer:
-    image: ${AURA_GOFER_DEV_IMAGE:-ghcr.io/chetto1983/gofer:0.25.0-aura.1@sha256:f9eb17ec2e297a2037c2716714ff9d444907d044143f0d142fe3c51e6ad96d4f}
+    image: ${AURA_GOFER_DEV_IMAGE:-ghcr.io/chetto1983/gofer:0.25.0-aura.2@sha256:a46fa1adada549f9671d23650b8f649520d5c3c6222b8b0d5567ab0b1c2ab293}
     pull_policy: ${AURA_GOFER_PULL_POLICY:-missing}
     container_name: aura-gofer
     restart: unless-stopped
