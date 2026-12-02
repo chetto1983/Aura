@@ -168,9 +168,37 @@ func TestDomainsReadsTheURL(t *testing.T) {
 	if err != nil || got != nil {
 		t.Fatalf("a non-egress tool's domains = %v, %v; want nil", got, err)
 	}
-	for _, raw := range []string{`{}`, `{"url":"notaurl"}`, `{"url":7}`, `nope`} {
+	for _, raw := range []string{`{}`, `{"url":"notaurl"}`, `{"url":"go.dev"}`, `{"url":7}`, `nope`} {
 		if got, err := Domains(Target{"", "web_fetch"}, json.RawMessage(raw)); err == nil {
 			t.Errorf("Domains(%s) = %v, want an error", raw, got)
+		}
+	}
+}
+
+// The browser reads a bare host as https and acts on its own tab when read or tab_new name no url.
+func TestDomainsReadsABrowserURLAsTheBrowserDoes(t *testing.T) {
+	t.Parallel()
+	read := Target{"recipe:browser", "agent_browser_read"}
+	for raw, want := range map[string][]string{
+		`{}`:                      nil,
+		`{"url":"Blog.Go.Dev/x"}`: {"go.dev"},
+		`{"url":" go.dev "}`:      {"go.dev"},
+		`{"url":"http://go.dev"}`: {"go.dev"},
+	} {
+		if got, err := Domains(read, json.RawMessage(raw)); err != nil || !slices.Equal(got, want) {
+			t.Errorf("Domains(read, %s) = %v, %v; want %v", raw, got, err, want)
+		}
+	}
+	if got, err := Domains(Target{"recipe:browser", "agent_browser_tab_new"}, json.RawMessage(`{}`)); err != nil || got != nil {
+		t.Errorf("a new tab with no url = %v, %v; want no domain", got, err)
+	}
+	if got, err := Domains(Target{"recipe:browser", "agent_browser_open"}, json.RawMessage(`{}`)); err == nil {
+		t.Errorf("an open with no url = %v, want an error", got)
+	}
+	for _, raw := range []string{`{"url":null}`, `{"url":""}`, `{"url":"a@go.dev"}`, `{"url":"mailto:a@go.dev"}`,
+		`{"url":"about:blank"}`, `{"url":"//go.dev"}`, `{"url":"co.uk"}`, `{"url":"go.dev:443"}`} {
+		if got, err := Domains(read, json.RawMessage(raw)); err == nil {
+			t.Errorf("Domains(read, %s) = %v, want an error", raw, got)
 		}
 	}
 }
