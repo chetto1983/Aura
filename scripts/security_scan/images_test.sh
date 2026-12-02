@@ -53,12 +53,13 @@ fi
 grep -q 'aura-newcomer:local' <<<"$err" || fail "the refusal does not name the image: $err"
 
 # The real file: the 20 images the baseline scanned (docs/superpowers/verification/
-# 2026-10-24-image-vulnerability-baseline.md), seven of them Aura's own builds at edge.
+# 2026-10-24-image-vulnerability-baseline.md), seven of them Aura's own builds at edge, plus the
+# Gofer fork aura-gofer runs (2026-12-02), which Aura builds and so holds to the own-image gate.
 real="$(bash "$here/images.sh" "$repo_root/compose.yaml" chetto1983)"
-[[ "$(jq length <<<"$real")" == 20 ]] || fail "compose.yaml gave $(jq length <<<"$real") images, want 20"
+[[ "$(jq length <<<"$real")" == 21 ]] || fail "compose.yaml gave $(jq length <<<"$real") images, want 21"
 edge="$(jq -r '[.[] | select(.image | endswith(":edge"))] | length' <<<"$real")"
 [[ "$edge" == 7 ]] || fail "compose.yaml gave $edge edge images, want 7"
 own="$(jq -r '[.[] | select(.kind == "own")] | length' <<<"$real")"
-[[ "$own" == 9 ]] || fail "compose.yaml gave $own own images, want 9 (seven at edge, two forks)"
+[[ "$own" == 10 ]] || fail "compose.yaml gave $own own images, want 10 (seven at edge, three forks)"
 
 echo "security-scan images test: pass"
