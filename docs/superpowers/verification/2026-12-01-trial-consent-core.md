@@ -154,3 +154,38 @@ The same deploy carries 2d (`f3e07f93d`, the dead approval path deleted) and 2e 
 - **WhatsApp:** no live WhatsApp send was made. The dotted-JID fix is proved by its unit tests and by reading the bridge and whatsmeow, not by a delivery.
 - **Calendar invites** bound to their attendees were not exercised live.
 - **The review's minors** are in the ledger: the `message_review` answer under a consent, unsanitised recipients in the summary, and the round-trip test.
+
+## Task 4a: a run's URL tools reach only their consented domains, redirects included (`3556c70f3`, 2026-12-02)
+
+**The stack.** The VM ran edge `3556c70f3` (`/healthz` `build_commit`, and the binary's `main.commit`), applied by its updater. Commits:
+- `e1516b454`: the domain binding, and the hop check in the fetcher before every redirect is resolved or dialled;
+- `c49d18b78`: any site, declared as `domains: ["*"]` and labelled on the card;
+- `d06995523`, then `3556c70f3`: the review's spec ❌, a hop refusal recorded and counted. In `d06995523` the deny fact was a second `end` row, which the ledger's `ON CONFLICT DO NOTHING` dropped behind the run's own `end` row, seen live on the 19:43 and 20:00 runs. In `3556c70f3` the run's one `end` row is the deny fact.
+
+**Scenario A: a redirect off the consent.** In a new `[aura-misura]` chat the request was to read `https://golang.org/` daily at 21:00 with `web_fetch` and summarise it, declaring only `golang.org`.
+
+| Step | What happened |
+|---|---|
+| The card | Cadenza "Alle 21:00, ogni giorno" (`0 21 * * *`); `✓ provato web_fetch`, domini `golang.org`. The model warned that the run could stop at the go.dev redirect |
+| The press | Claude approved its own test card; `granted` event `web_fetch {golang.org}` |
+| Run now (19:43, `d06995523` code) | `failed`, `last_error` = `refused calls: domain: web_fetch`; `refused` event `{go.dev}`; the summary explains the redirect in Italian; `go.dev` was never fetched |
+| The real 21:00 Rome slot (20:00 UTC, same code) | fired on time, refused the same way |
+| Run now on `3556c70f3` (20:35) | `failed` the same way; the `web_fetch` `end` row is status `error` with meta `{reason: domain, gateway_verdict: deny, gateway_tier: safe, unobserved: true, scheduled_run_id}`, one row for the key; `aura_scheduler_consent_refusal_total{outcome="domain"}` = 1 in that process |
+
+**Scenario B: any site.** In a new `[aura-misura]` chat the request was a daily 07:00 tech-news summary with `web_search` and `web_fetch` from whatever sites the news is on.
+
+| Step | What happened |
+|---|---|
+| The card | `✓ provato web_search`; `✓ provato web_fetch`, domini **qualunque sito**; the warning "Può inviare dati a qualunque sito: web_fetch". No `*` shown |
+| The press | Claude approved its own test card; `granted` `web_fetch {*}` |
+| Run now | `completed`; fetched futurism.com, msn.com, pcmag.com, fool.com, gadgetreview.com with no refusal. The four errors were site-side: `javascript_required` twice, a 403 bot challenge, SearXNG `engines_unresponsive` |
+
+**Cleanup.** Both tasks cancelled (200), both conversations deleted (204, then 404).
+
+**A measurement slip, recorded.** The first read after `3556c70f3` looked at the 20:00 run, which ran on the previous binary, and reported the deny fact missing. The wait loop counted two runs, and both existed before the run-now. The run-now's row, read by key, carried the markers. Fix round 3 (`b3afb5f06`) adds no code: it adds a test on the wiring `cmd/aura` gives a scheduled run (no background executor, strict profile, a ledger fake keeping one row per key).
+
+**What Task 4a does not prove.**
+- **Browser tools.** No live browser run. Their redirects are not checked per hop (spec), and a URL-less `agent_browser_read`/`tab_new` is refused in a run (ledger m-4a-3, m-4a-5).
+- **The trial's evidence.** A `✓` trial of `golang.org` binds only `golang.org`, so every run then stops at the `go.dev` hop. Adding the final page's domain is plan 2 (m-4a-4).
+- **The refused event's domain** falls back to the raw host when it has no registrable domain (m-4a-2), before any Add-to-task button exists.
+- **MCP definition changes** (4b) and the open-egress label for other tools (4c) are not in this task.
