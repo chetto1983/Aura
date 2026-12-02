@@ -122,13 +122,22 @@ func denyMarkers(tier scoring.RiskTier, marker map[string]any) map[string]any {
 	return meta
 }
 
+// stampScheduledRun names the scheduled run a ledger row belongs to, so a refusal in a run is
+// found by its run like the run's other rows, and a trial never reads a run's row as evidence.
+func stampScheduledRun(ctx context.Context, meta map[string]any) {
+	if runID := tools.ScheduledRunID(ctx); runID != "" {
+		meta["scheduled_run_id"] = runID
+	}
+}
+
 // recordDenyFact durably records a refusal as a TERMINAL `end` row (event_kind='end',
-// status='error') keyed on the ORIGINATING conversation UUID (D-03 point 1 / GATE-01). Five
+// status='error') keyed on the ORIGINATING conversation UUID (D-03 point 1 / GATE-01). These
 // refusals write it: the headless/production degraded deny (reason=no_approver), an
 // identity's deny policy (reason=policy), an outbound send no review covers
-// (reason=message_review), a person's verb in a run with no person (reason=needs_person) and a
-// call that needs the operator but was not parked for one (reason=approval_not_parked);
-// marker carries which. This is the only legal
+// (reason=message_review), a person's verb in a run with no person (reason=needs_person), a
+// call that needs the operator but was not parked for one (reason=approval_not_parked) and a
+// scheduled run's call its consent does not cover (reason=outside_consent, recipient or
+// domain); marker carries which, and a scheduled run's fact names its run. This is the only legal
 // terminal shape (migration 0011 event_kind ∈ {'start','end'}); because the call never
 // executes, a lone `end` row is correct — the 35-05 reconciler's start∧¬end anti-join never
 // flags it, and a denied triple never later executes (a model retry yields a fresh
@@ -139,6 +148,7 @@ func (g *Gateway) recordDenyFact(ctx context.Context, spec tools.Spec, key Reser
 		return
 	}
 	meta := denyMarkers(tier, marker)
+	stampScheduledRun(ctx, meta)
 	ev := toolinvocations.Event{
 		ConversationID: key.ConversationID,
 		RequestID:      key.RequestID,

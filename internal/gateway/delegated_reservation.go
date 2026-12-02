@@ -165,9 +165,7 @@ func (g *Gateway) closeUnobservedReservation(ctx context.Context, status, errTex
 	if refusal != "" {
 		maps.Copy(end.Meta, denyMarkers(classify(dispatch.spec, json.RawMessage(dispatch.arguments)), map[string]any{"reason": refusal}))
 	}
-	if runID := tools.ScheduledRunID(ctx); runID != "" {
-		end.Meta["scheduled_run_id"] = runID
-	}
+	stampScheduledRun(ctx, end.Meta)
 	end.EndedAt = time.Now().UTC()
 	end.Timestamp = end.EndedAt
 	end.DurationMS = end.EndedAt.Sub(end.StartedAt).Milliseconds()
