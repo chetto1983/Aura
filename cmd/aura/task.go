@@ -378,7 +378,7 @@ func requirePausable(ctx context.Context, store *cron.Store, verb, id string) {
 
 // exitCodeFor maps a task-state miss to a usage error and anything else to an infra error.
 func exitCodeFor(err error) int {
-	if errors.Is(err, cron.ErrTaskNotFound) || errors.Is(err, cron.ErrResumePastOneShot) {
+	if errors.Is(err, cron.ErrTaskNotFound) || errors.Is(err, cron.ErrResumePastOneShot) || errors.Is(err, cron.ErrResumeNeedsReapproval) {
 		return exitUsage
 	}
 	return exitInfra

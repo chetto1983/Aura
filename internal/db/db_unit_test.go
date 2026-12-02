@@ -409,8 +409,9 @@ func TestMigrationHeadMatchesEmbeddedCatalog(t *testing.T) {
 	// 0163 marks the tool turn of a call held behind a parked one, which never ran.
 	// 0164 records why a round ended with no answer, as a code the cockpit translates.
 	// 0165 adds a scheduled agent_job's consent and its append-only event log.
-	if head != 165 {
-		t.Fatalf("MigrationHead=%d, want embedded head 165", head)
+	// 0166 pauses every agent_job with no consent, for re-approval, and cancels the pending ones.
+	if head != 166 {
+		t.Fatalf("MigrationHead=%d, want embedded head 166", head)
 	}
 }
 

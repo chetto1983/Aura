@@ -401,6 +401,19 @@ describe('SchedulerBoard (GOV-03)', () => {
     expect(await screen.findByText('Paused: identity deactivated')).toBeTruthy();
   });
 
+  it('a task paused for its consent says it needs re-approval and offers no Resume', async () => {
+    fetchSchedulerTasks.mockResolvedValue([
+      { ...baseTask(), Kind: 'agent_job', Status: 'paused', PausedReason: 'consent' },
+    ]);
+
+    render(<SchedulerBoard />, {
+      wrapper: ({ children }) => <Wrapper qc={client()}>{children}</Wrapper>,
+    });
+
+    expect(await screen.findByText('Paused: needs re-approval')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Resume' })).toBeNull();
+  });
+
   it.each([
     ['pim_watch', 'Mail and calendar watch'],
     ['pim_digest', 'Mail and calendar digest'],

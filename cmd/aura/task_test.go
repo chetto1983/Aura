@@ -1,8 +1,12 @@
 package main
 
 import (
+	"errors"
+	"fmt"
 	"testing"
 	"time"
+
+	"github.com/chetto1983/aura/internal/cron"
 )
 
 func TestTriadToSpecCron(t *testing.T) {
@@ -89,5 +93,19 @@ func TestFmtTimePtr(t *testing.T) {
 	at := time.Date(2030, 1, 1, 9, 30, 0, 0, time.UTC)
 	if got := fmtTimePtr(&at); got != "2030-01-01T09:30:00Z" {
 		t.Errorf("time = %q, want RFC-3339", got)
+	}
+}
+
+// A resume the task's state refuses is the caller's usage, a consent pause included: only a
+// re-approval lifts it, so the CLI says so and exits as for any other state miss.
+func TestATaskStateMissIsAUsageExit(t *testing.T) {
+	t.Parallel()
+	for _, err := range []error{cron.ErrTaskNotFound, cron.ErrResumePastOneShot, cron.ErrResumeNeedsReapproval} {
+		if got := exitCodeFor(fmt.Errorf("resume task x: %w", err)); got != exitUsage {
+			t.Errorf("exitCodeFor(%v) = %d, want usage", err, got)
+		}
+	}
+	if got := exitCodeFor(errors.New("connection refused")); got != exitInfra {
+		t.Errorf("an infrastructure fault exits %d, want infra", got)
 	}
 }
