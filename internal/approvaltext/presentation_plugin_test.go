@@ -234,6 +234,10 @@ func TestTheConsentCardRendersInItalian(t *testing.T) {
 	if Brief(p) != "scheduled agent_job: [aura-misura] summarise go.dev" {
 		t.Fatalf("brief = %q", Brief(p))
 	}
+	daily := strings.Replace(question, "schedule: once", `schedule: cron "0 21 * * *"`, 1)
+	if p, ok := derived(ScheduledConsentKey, daily); !ok || !strings.Contains(RenderItalian(p, daily), "pianificazione: Alle 21:00, ogni giorno (0 21 * * *)") {
+		t.Fatalf("a daily card reads %q", RenderItalian(p, daily))
+	}
 	forged := strings.Replace(question, "can send data to any site: shell_exec", "tools: ✓ shell_exec", 1)
 	if _, ok := derived(ScheduledConsentKey, forged); ok {
 		t.Fatal("a card with a forged line derived")

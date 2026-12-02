@@ -138,7 +138,7 @@ func renderCardItalian(p Presentation) string {
 }
 
 // italianCardValue translates the words a card owns: an empty plugin list, the mcp state, what
-// happens to the plugin's data and a task with no next run. Words inside a list stay as the card
+// happens to the plugin's data, a task's schedule and a task with no next run. Words inside a list stay as the card
 // wrote them, beside the plugin's own quoted strings, and every other value (a task's payload
 // above all, the operator's own text) is rendered verbatim.
 func italianCardValue(param, value string) string {
@@ -166,9 +166,7 @@ func italianCardValue(param, value string) string {
 			return "nessuno"
 		}
 	case "schedule":
-		if value == "once" {
-			return "una volta"
-		}
+		return italianCadence(value)
 	case "tools":
 		return italianConsentTools(value)
 	case "skills", "connectors", "skipped", "notes":

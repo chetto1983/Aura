@@ -271,12 +271,8 @@ func RenderItalian(p Presentation, fallback string) string {
 			"\nL'approvazione vale per il testo di questo comando in questa directory, e per ciò a cui quel testo rimanda quando viene eseguito."
 	case ScheduledKey:
 		if p.Params["when"] != "" && p.Params["summary"] != "" {
-			schedule := p.Params["schedule"]
-			if schedule == "once" {
-				schedule = "una volta"
-			}
 			return fmt.Sprintf("Approva l'attività pianificata %s %s (%s), prima esecuzione %s?\nEsegue: %s\nNon verrà eseguita finché non approvi.",
-				p.Params["kind"], p.Params["task"], schedule, p.Params["when"], p.Params["summary"])
+				p.Params["kind"], p.Params["task"], italianCadence(p.Params["schedule"]), p.Params["when"], p.Params["summary"])
 		}
 		if p.Params["schedule"] != "" && p.Params["risk"] != "" {
 			return fmt.Sprintf("Approva l'attività pianificata %s %s (%s, rischio=%s)? Non verrà eseguita finché non approvi.", p.Params["kind"], p.Params["task"], p.Params["schedule"], p.Params["risk"])

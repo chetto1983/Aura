@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18n from '../../i18n/i18n';
 import { InlineApprovalCard } from '../InlineApprovalCard';
 import { parseScheduledConsent } from '../scheduledConsent';
+import { cadenceText } from '../cadence';
 import type { Approval } from '../useApprovals';
 
 const PARAMS = {
@@ -49,7 +50,8 @@ describe('ScheduledConsentCard', () => {
     renderCard(consentApproval());
     const card = screen.getByRole('region', { name: 'Attività pianificata' });
     expect(within(card).getByText(PARAMS.goal)).toBeTruthy();
-    expect(within(card).getByText(PARAMS.schedule)).toBeTruthy();
+    expect(within(card).getByText('Alle 07:30, ogni giorno')).toBeTruthy();
+    expect(within(card).getByText('30 7 * * *')).toBeTruthy();
     expect(within(card).getByText(PARAMS.when)).toBeTruthy();
     expect(screen.queryByText('Canonical consent question')).toBeNull();
 
@@ -124,6 +126,24 @@ describe('ScheduledConsentCard', () => {
       expect(screen.queryByRole('region', { name: 'Scheduled task' })).toBeNull();
       unmount();
     }
+  });
+});
+
+describe('cadenceText', () => {
+  it('reads each schedule the task tool writes in the card language, keeping an unreadable one as written', () => {
+    const t = i18n.getFixedT('en');
+    expect(cadenceText('cron "0 21 * * 1-5"', 'en', t)).toEqual({
+      text: 'At 21:00, Monday through Friday',
+      expr: '0 21 * * 1-5',
+    });
+    expect(cadenceText('cron "0 21 * * *"', 'it', i18n.getFixedT('it'))).toEqual({
+      text: 'Alle 21:00, ogni giorno',
+      expr: '0 21 * * *',
+    });
+    expect(cadenceText('every 30m', 'en', t)).toEqual({ text: 'Every 30 minutes' });
+    expect(cadenceText('every 1m', 'it', i18n.getFixedT('it'))).toEqual({ text: 'Ogni minuto' });
+    expect(cadenceText('once', 'it', i18n.getFixedT('it'))).toEqual({ text: 'una volta' });
+    expect(cadenceText('cron "not a cron"', 'en', t)).toEqual({ text: 'cron "not a cron"' });
   });
 });
 
