@@ -1,32 +1,18 @@
 package tools
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
-	"log/slog"
-	"strings"
 	"time"
-
-	"github.com/chetto1983/aura/internal/scoring"
 )
 
-// A task that needs approval is shown to the operator in the chat that creates it, before it can
-// fire (docs/superpowers/specs/2026-11-05-scheduled-delivery-defaults-and-messages-design.md,
-// Part 3). The agent parks the model's own call behind a host-authored question naming what will
-// run; with nobody in the chat the task waits and the approval sweep reminds the operator.
+// The words a scheduled task's approval shows the operator: the consent card of an agent_job
+// (task_consent.go), and the question and reminder of a task still pending_approval, which only
+// the CLI and a message's review create now (docs/superpowers/specs/2026-11-05-scheduled-delivery-
+// defaults-and-messages-design.md, Part 3). The model's own schedule call parks no approval:
+// an agent_job is created from its consent card, and every other kind's tier never reaches a gate.
 
 const taskSummaryMaxRunes = 160
-
-// taskNeedsApproval is the one gating rule (AG-016 plus the scorer), read before the call runs
-// and inside it. Both read only Kind, ScheduleKind and Payload, and the scorer is pure, so the
-// two cannot disagree (decision 19).
-func taskNeedsApproval(a taskArgs) (scoring.RiskTier, bool) {
-	tier := scoring.ComputeTaskTier(scoring.TaskArgs{Kind: a.Kind, ScheduleKind: a.ScheduleKind, Payload: a.Payload})
-	// AG-016: an agent_job runs a fresh full-tool agent turn at fire time, so a benign-looking
-	// goal can still drive any later action. The keyword score is necessary, not sufficient.
-	return tier, a.Kind == "agent_job" || scoring.GateRecommended(tier)
-}
 
 // approvalSchedule is the cadence the question names.
 func approvalSchedule(spec resolvedSpec) string {
@@ -78,48 +64,4 @@ func ApprovalReminderQuestion(kind, taskID string) string {
 func approvalQuestion(kind, taskID string, spec resolvedSpec, next time.Time, payload json.RawMessage) string {
 	return fmt.Sprintf("Approve scheduled %s task %s (%s), first run %s? It runs: %s. It will not run until you approve.",
 		kind, shortScheduledTaskID(taskID), approvalSchedule(spec), approvalWhen(next, LocationOrUTC(spec.TZ)), taskSummary(kind, payload))
-}
-
-// hostReviewApproval persists a task that needs approval pending_approval, keyed to the model's
-// call, and returns the approval pause naming what will run. Any refusal returns (nil, false), so
-// Execute gives the model the same refusal; a task that needs no approval is not parked.
-func (t *TaskTool) hostReviewApproval(ctx context.Context, conversationID, toolCallID string, a taskArgs) (*ErrAwaitingUserInput, bool) {
-	if validateSchedule(a) != nil || t.Store == nil {
-		return nil, false
-	}
-	if _, needs := taskNeedsApproval(a); !needs {
-		return nil, false
-	}
-	plan, directive, err := t.resolveDelivery(ctx, &a)
-	if err != nil || directive != nil {
-		return nil, false
-	}
-	if strings.TrimSpace(a.TZ) == "" {
-		a.TZ = t.scheduleZone(ctx)
-	}
-	spec, next, err := t.resolveSchedule(a)
-	if err != nil {
-		return nil, false
-	}
-	task, err := t.Store.CreateScheduledTask(ctx, CreateTaskInput{
-		Kind: a.Kind, ScheduleKind: spec.ScheduleKind, CronExpr: spec.CronExpr, EveryMinutes: spec.EveryMinutes,
-		RunAt: spec.RunAt, TZ: spec.TZ, Payload: payloadJSON(a.Payload), StepBudget: a.StepBudget,
-		NotifyRoute: a.Notify, Status: "pending_approval", NextRunAt: next,
-		OriginConversationID: conversationID, OriginToolCallID: toolCallID,
-		TelegramRecipients: TelegramRecipientIDs(plan.Recipients),
-	})
-	if err != nil {
-		slog.Warn("task: approval-gated task not created", "error_type", errorType(err))
-		return nil, false
-	}
-	// The delivery note rides the host-written context so the APPROVED answer can repeat where the
-	// result goes: the model once confirmed a third party's address the route never reaches.
-	resume, err := json.Marshal(map[string]string{"type": "scheduled_task_approval", "task_id": task.ID, "delivers": plan.Note})
-	if err != nil {
-		return nil, false
-	}
-	return &ErrAwaitingUserInput{
-		Question: approvalQuestion(a.Kind, task.ID, spec, next, a.Payload), Kind: KindApproval, Priority: 90,
-		ToolCallID: toolCallID, ResumeContext: resume,
-	}, true
 }

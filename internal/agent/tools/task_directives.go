@@ -51,17 +51,6 @@ func taskNotifyChoiceRequiredResult() ToolResult {
 	return ToolResult{Preview: string(raw), Bytes: len(raw)}
 }
 
-// awaitingApprovalResult is a task created pending_approval with nobody in the chat to ask: it
-// waits, and the approval sweep reminds the operator on their channel. The model is told not to
-// relay it, because the host already owns the question.
-func awaitingApprovalResult(taskID, kind, schedule, tier, delivery string) ToolResult {
-	s := fmt.Sprintf("scheduled task %s (kind=%s, %s, risk=%s, status=pending_approval). It needs the operator's approval and will not fire until they approve it; they are reminded on their channel. Do not call ask_user for it.", taskID, kind, schedule, tier)
-	if delivery != "" {
-		s += "\n" + delivery
-	}
-	return ToolResult{Preview: s, Bytes: len(s)}
-}
-
 // shortScheduledTaskID renders the first 8 chars of a task id for the operator-facing approval
 // prompt — a bounded, friendly handle instead of the raw 36-char UUID (the full id stays in the
 // machine-facing resume_context). Parity with the sweep push's shortTelegramTaskID.
