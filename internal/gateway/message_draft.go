@@ -37,13 +37,17 @@ func (g *Gateway) decideReviewedMessage(ctx context.Context, spec tools.Spec, ar
 		return Verdict{}, false
 	}
 	if protected && !present && check.covers() {
-		if _, err := messagedrafts.MergeApprovedArgs(target, args, nil); err == nil {
+		_, err := messagedrafts.MergeApprovedArgs(target, args, nil)
+		if err == nil {
 			return Verdict{}, false
 		}
+		// No one can review a run's send, so the reason is the run's: what to change, and stop.
+		return g.refuseUnreviewedMessage(ctx, spec, args, key, "`"+check.subject.String()+
+			"` was not run: its arguments cannot be sent ("+err.Error()+"). Report it; do not retry."), true
 	}
 	if !protected || !present || !claim.MatchesDispatch(identityctx.IdentityID(ctx), spec.Name, target, args) ||
 		key.ConversationID != claim.ConversationID || key.ToolCallID != claim.ToolCallID || key.RequestID != claim.ID {
-		return g.refuseUnreviewedMessage(ctx, spec, args, key), true
+		return g.refuseUnreviewedMessage(ctx, spec, args, key, unreviewedMessageReason(spec, args)), true
 	}
 	if g == nil || !g.profile.Strict() {
 		return Verdict{Decision: Allow, Reason: "reviewed message claim"}, true
@@ -78,9 +82,9 @@ func unreviewedMessageReason(spec tools.Spec, args json.RawMessage) string {
 // profile it is recorded like the other two refusals: a headless job has no Runner writing its
 // own row, so without the deny fact an injected send left no trace in the ledger (measured
 // 2026-10-31, docs/superpowers/verification/2026-10-31-briefing-model-in-the-loop.md).
-func (g *Gateway) refuseUnreviewedMessage(ctx context.Context, spec tools.Spec, args json.RawMessage, key ReservationKey) Verdict {
+func (g *Gateway) refuseUnreviewedMessage(ctx context.Context, spec tools.Spec, args json.RawMessage, key ReservationKey, reason string) Verdict {
 	tier := classify(spec, args)
-	verdict := Verdict{Decision: Deny, Tier: tier, Reason: unreviewedMessageReason(spec, args), Refusal: true, RefusalCode: RefusalMessageReview}
+	verdict := Verdict{Decision: Deny, Tier: tier, Reason: reason, Refusal: true, RefusalCode: RefusalMessageReview}
 	if g != nil && g.profile.Strict() {
 		g.recordDenyFact(ctx, spec, key, tier, verdict.Reason, map[string]any{"reason": RefusalMessageReview})
 	}
