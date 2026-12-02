@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -20,9 +21,16 @@ type ledgerStore struct {
 	rows []toolinvocations.Event
 }
 
+// Insert drops a second row for the same (conversation, request, tool_call, event), as the
+// ledger's ON CONFLICT DO NOTHING does (internal/db/queries/tool_invocations.sql).
 func (s *ledgerStore) Insert(_ context.Context, e toolinvocations.Event) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if slices.ContainsFunc(s.rows, func(r toolinvocations.Event) bool {
+		return r.ConversationID == e.ConversationID && r.RequestID == e.RequestID && r.ToolCallID == e.ToolCallID && r.Event == e.Event
+	}) {
+		return nil
+	}
 	s.rows = append(s.rows, e)
 	return nil
 }

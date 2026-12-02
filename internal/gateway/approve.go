@@ -112,6 +112,16 @@ func argKeySummary(rawArgs json.RawMessage) string {
 	return b.String()
 }
 
+// denyMarkers is the meta of a deny fact: the verdict, the call's tier and the refusal's markers.
+func denyMarkers(tier scoring.RiskTier, marker map[string]any) map[string]any {
+	meta := map[string]any{
+		"gateway_verdict": string(Deny),
+		"gateway_tier":    string(tier),
+	}
+	maps.Copy(meta, marker)
+	return meta
+}
+
 // recordDenyFact durably records a refusal as a TERMINAL `end` row (event_kind='end',
 // status='error') keyed on the ORIGINATING conversation UUID (D-03 point 1 / GATE-01). Five
 // refusals write it: the headless/production degraded deny (reason=no_approver), an
@@ -128,11 +138,7 @@ func (g *Gateway) recordDenyFact(ctx context.Context, spec tools.Spec, key Reser
 	if g.store == nil {
 		return
 	}
-	meta := map[string]any{
-		"gateway_verdict": string(Deny),
-		"gateway_tier":    string(tier),
-	}
-	maps.Copy(meta, marker)
+	meta := denyMarkers(tier, marker)
 	ev := toolinvocations.Event{
 		ConversationID: key.ConversationID,
 		RequestID:      key.RequestID,

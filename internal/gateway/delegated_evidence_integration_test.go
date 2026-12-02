@@ -34,7 +34,7 @@ func TestDelegatedInvocationPersistsArgumentsAndElapsedTime(t *testing.T) {
 			key := newKey(convID, tc.name)
 			args := json.RawMessage(`{"period":"1y","symbols":["AAPL"]}`)
 			startedAt := time.Now().UTC().Add(-12491 * time.Millisecond).Truncate(time.Microsecond)
-			ctx, cancel := context.WithCancel(WithDelegatedDispatch(WithReservationKey(ownerCtx(), key, "broker_analysis", args, startedAt)))
+			ctx, cancel := context.WithCancel(WithDelegatedDispatch(WithReservationKey(ownerCtx(), key, tools.Spec{Name: "broker_analysis"}, args, startedAt)))
 			defer cancel()
 			verdict, err := g.Decide(ctx, tools.Spec{Name: "broker_analysis", Mutating: tc.mutating}, args, key)
 			if err != nil || verdict.Decision != Allow || verdict.Replay != nil {
