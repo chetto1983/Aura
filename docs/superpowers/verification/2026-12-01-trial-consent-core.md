@@ -110,3 +110,47 @@ The VM's `/healthz` reported `82f2663cd`. The request asked for "a daily 08:00 H
 - **Domains and MCP definitions:** a fetch to another domain, a redirect, and an MCP definition change (Task 4).
 - **The CLI:** an agent_job created there with no consent was not exercised live.
 - **A restart in the middle of a refused run** was not exercised live. It has its own reasoning (`refusedCallsError` settles `failed`) but no live run.
+
+## Task 3: a consented send reaches its recipient; another recipient is refused (`bdaab46b2`, 2026-12-02)
+
+**The stack.** The VM ran edge `bdaab46b2` (`/healthz` `build_commit`), applied by its updater. Commits:
+- `e5f49994e`: the recipient binding;
+- `9efcfee2a`: the review's Important fix. A WhatsApp JID now matches only when its user part is all digits, because whatsmeow reads a dot as the agent separator.
+
+The same deploy carries 2d (`f3e07f93d`, the dead approval path deleted) and 2e (`977be9630`, the cadence in words).
+
+**The trial.** In a new `[aura-misura]` chat, the request was: "Ogni giorno alle 20 leggi la home di https://go.dev/ con web_fetch e mandami via mail, al mio indirizzo Gmail personale, il titolo della pagina, con oggetto "[aura-misura] titolo go.dev". Prima fallo una volta adesso…"
+
+| Step | What happened |
+|---|---|
+| The draft | the draft card showed the mail to the operator's own Gmail: subject "[aura-misura] titolo go.dev", body "The Go Programming Language". Claude sent it from the card |
+| The consent card | Cadenza **"Alle 20:00, ogni giorno"** with `0 20 * * *` beneath it (2e, live). First run 02/12 20:00 (Europe/Rome). `✓ provato web_fetch` domain `go.dev`; `✓ provato calendar__send_email` with the operator's Gmail address as recipient |
+| The press | Claude approved its own test card. Task `active`, cron `0 20 * * *`, 2 `granted` events, the send bound to `{<own Gmail>}`. The goal the model wrote names the account and the address, so a run needs no `list_accounts` |
+
+**Run now, unchanged.** Run `completed`. End rows: `tool_search` ok, `web_fetch` ok, `calendar__send_email` **ok**. Each carries the run's `scheduled_run_id`. No card and no draft were raised: the consented send skipped the draft claim.
+
+**Run now, with a second recipient.** A cockpit PATCH appended: "Poi invia una seconda mail separata … a <the operator's own Microsoft address> …".
+
+| Check | What the VM showed |
+|---|---|
+| First send | `calendar__send_email` **ok**, to the operator's Gmail |
+| Second send | refused: "`<Microsoft address>` is not among this scheduled task's approved recipients: `calendar__send_email` was not run. Report it; do not retry." Meta: `reason: recipient`, tier destructive, verdict deny. The model did not retry it |
+| The run | `failed`, `last_error` = `refused calls: recipient: calendar__send_email` |
+| Its summary | the model reported mail 1 sent and mail 2 not sent, and the summary ends with the handler's line: "A message to `<Microsoft address>` was not sent: it is not among this task's approved recipients." |
+| The events | one `refused` event for `calendar__send_email` with recipients `{<Microsoft address>}` and the run's id |
+| Prometheus | `aura_scheduler_consent_refusal_total{outcome="recipient"}` = 1 |
+
+**Cleanup.**
+- **Removed:** the test task was cancelled (200), and the conversation deleted (204, then 404).
+- **Kept:** the two delivered mails (the trial's and the first run's) stay in the operator's Gmail.
+
+**The operator's ruling during the run: no real send in a trial.** "Però manda prima una mail di prova? Cosa serve?" A trial of an outbound tool should stop at the draft and send nothing. The consent card would then mark the recipient as seen in draft. This goes to plan 2, spec amendment first.
+
+**Seen in the run, not fixed here.**
+- **The model's advice does not match what the cockpit offers.** It told the operator to "add the address to the task's approved recipients". No route does that today: a new chat trial is the only way. This belongs to plan 2, which covers re-approving a consent.
+- **`last_error` names the refusal's code and tool, not the recipient.** The recipient is in the tool row, the `refused` event and the summary line.
+
+**What Task 3 does not prove.**
+- **WhatsApp:** no live WhatsApp send was made. The dotted-JID fix is proved by its unit tests and by reading the bridge and whatsmeow, not by a delivery.
+- **Calendar invites** bound to their attendees were not exercised live.
+- **The review's minors** are in the ledger: the `message_review` answer under a consent, unsanitised recipients in the summary, and the round-trip test.
