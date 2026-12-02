@@ -218,6 +218,24 @@ func TestStrictManagedEgressAllowsOnlyExactTrustedRecipeAuthority(t *testing.T) 
 	}
 }
 
+// The mail recipe (the managed Gofer) dials a private Compose address like the PIM; the
+// allowance is its exact source, so a look-alike source gets none.
+func TestStrictManagedEgressAllowsTheMailRecipeAuthorityOnly(t *testing.T) {
+	res := fakeResolver{ips: map[string][]netip.Addr{"aura-gofer": mustAddrs(t, "172.18.0.7")}}
+	for source, want := range map[string]bool{"recipe:mail": true, "recipe:mail-relay": false, "recipe:mailbox": false} {
+		server := ManagedServer{
+			Type:   ServerTypeStreamableHTTP,
+			URL:    "http://aura-gofer:8090/mcp",
+			Source: source,
+			Trust:  ManagedTrust{Class: TrustTrustedRecipe},
+		}
+		_, err := guardEndpointWithPolicy(context.Background(), server.URL, EgressPolicyForManagedServer(true, server), res)
+		if (err == nil) != want {
+			t.Errorf("source %q: private Gofer authority allowed = %v, want %v (err %v)", source, err == nil, want, err)
+		}
+	}
+}
+
 func TestStrictManagedEgressRejectsMixedDNSAndMetadataEvenForRecipe(t *testing.T) {
 	server := ManagedServer{
 		Type:   ServerTypeStreamableHTTP,

@@ -66,3 +66,20 @@ mkdir "$fixture/duplicates"
   cmp -s .env before.env
 )
 echo 'ok: migration resolves duplicates, preserves other values, and refuses unknown profiles'
+
+mkdir "$fixture/gofer-key"
+(
+  cd "$fixture/gofer-key"
+  printf 'AURA_PROFILE=single_user_hardened\nAURA_GOFER_SECRET_KEY=\nKEEP=value\n' > .env
+  bash "$repo_root/scripts/appliance_posture.sh" .env >/dev/null
+  [[ "$(grep -c '^AURA_GOFER_SECRET_KEY=' .env)" == 1 ]]
+  grep -qE '^AURA_GOFER_SECRET_KEY=[0-9a-f]{64}$' .env
+  grep -qx 'KEEP=value' .env
+  cp .env before.env
+  bash "$repo_root/scripts/appliance_posture.sh" .env >/dev/null
+  cmp -s .env before.env || { echo 'FAIL: an update replaced the Gofer key' >&2; exit 1; }
+  printf 'AURA_GOFER_SECRET_KEY=kept-as-written\n' > .env
+  bash "$repo_root/scripts/appliance_posture.sh" .env >/dev/null
+  [[ "$(grep -c '^AURA_GOFER_SECRET_KEY=' .env)" == 1 ]] && grep -qx 'AURA_GOFER_SECRET_KEY=kept-as-written' .env
+)
+echo 'ok: an update gives Gofer a sealing key once and never replaces one'

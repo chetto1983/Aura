@@ -16,15 +16,15 @@ func TestCatalogIncludesTrustedRecipesAndCalendarHTTPRecipe(t *testing.T) {
 	for _, entry := range catalog {
 		names = append(names, entry.Name)
 	}
-	// The standalone mail recipe was retired — the calendar PIM sidecar subsumes it.
-	// The calculator recipe was retired too: it was the only one whose runtime depended on
+	// mail is the managed Gofer sidecar, which is to replace the calendar PIM.
+	// The calculator recipe was retired: it was the only one whose runtime depended on
 	// a uv cache warmed at image build time, and compose mounts a named volume over
 	// /root/.cache/uv, which is seeded once and never refreshed — so no later image could
 	// reach its own warm cache. See BuiltInCatalog.
 	// browser is agent-browser's MCP server, run in each identity's box (prd.md §12).
 	// The six Craft servers run in each identity's box too (docs/superpowers/specs/2026-10-18-craft-mcp-design.md).
-	wantNames := []string{"browser", "calendar", "deckcraft", "filmcraft", "gridcraft", "memory", "pdfcraft", "photocraft",
-		"whatsapp", "wordcraft"}
+	wantNames := []string{"browser", "calendar", "deckcraft", "filmcraft", "gridcraft", "mail", "memory", "pdfcraft",
+		"photocraft", "whatsapp", "wordcraft"}
 	if !reflect.DeepEqual(names, wantNames) {
 		t.Fatalf("catalog names = %#v, want %#v", names, wantNames)
 	}
@@ -116,6 +116,7 @@ func TestCatalogHTTPRecipeURLsUseComposeDNSInContainer(t *testing.T) {
 	t.Setenv("AURA_ARCADEDB_MCP_PORT", "9191")
 	t.Setenv("AURA_WHATSAPP_MCP_PORT", "9192")
 	t.Setenv("AURA_PIM_MCP_PORT", "9193")
+	t.Setenv("AURA_GOFER_PORT", "9194")
 
 	memory, ok := LookupCatalog("memory")
 	if !ok {
@@ -139,6 +140,37 @@ func TestCatalogHTTPRecipeURLsUseComposeDNSInContainer(t *testing.T) {
 	}
 	if calendar.Server.URL != "http://aura-pim-mcp:8080/" {
 		t.Fatalf("calendar Server.URL = %q, want stable Compose DNS URL", calendar.Server.URL)
+	}
+
+	mail, ok := LookupCatalog("mail")
+	if !ok {
+		t.Fatal("mail recipe missing from BuiltInCatalog")
+	}
+	if mail.Server.URL != "http://aura-gofer:8090/mcp" {
+		t.Fatalf("mail Server.URL = %q, want stable Compose DNS URL", mail.Server.URL)
+	}
+}
+
+// The mail recipe is the managed Gofer: an HTTP sidecar Aura ships, so trusted and local, and
+// reached at the URL Gofer lists among its token audiences.
+func TestCatalogIncludesMailStreamableHTTPRecipe(t *testing.T) {
+	t.Setenv("AURA_IN_CONTAINER", "")
+	t.Setenv("AURA_GOFER_PORT", "")
+	mail, ok := LookupCatalog("mail")
+	if !ok {
+		t.Fatal("mail recipe missing from BuiltInCatalog")
+	}
+	want := mcp.ManagedServer{
+		Type:   mcp.ServerTypeStreamableHTTP,
+		URL:    "http://127.0.0.1:8097/mcp",
+		Source: "recipe:mail",
+		Trust:  mcp.ManagedTrust{Class: mcp.TrustTrustedRecipe},
+	}
+	if !reflect.DeepEqual(mail.Server, want) {
+		t.Fatalf("mail Server = %#v, want %#v", mail.Server, want)
+	}
+	if mail.Source != "recipe:mail" || mail.TrustClass != mcp.TrustTrustedRecipe || mail.Runtime != "local" {
+		t.Fatalf("mail entry = %+v, want recipe:mail, trusted, local", mail)
 	}
 }
 

@@ -26,7 +26,7 @@ import (
 // `aura mcp add` cannot reach this at all: it hard-codes Source "manual".
 
 // FirstPartyRecipe reports whether server is, byte for byte, one of the MCP sidecars in
-// Aura's built-in catalog (calendar, memory, whatsapp) — the same recipe, at the same
+// Aura's built-in catalog (calendar, mail, memory, whatsapp) — the same recipe, at the same
 // address this deployment resolves for it.
 func FirstPartyRecipe(server mcp.ManagedServer) bool {
 	source := strings.TrimSpace(server.Source)

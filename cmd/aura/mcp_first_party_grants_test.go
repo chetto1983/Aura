@@ -354,7 +354,7 @@ func TestFirstPartyGrantsReplaceAStaleResourceURL(t *testing.T) {
 	}
 }
 
-// shippedSidecars is a registry holding the three sidecars Aura ships, each enabled.
+// shippedSidecars is a registry holding the four sidecars Aura ships, each enabled.
 func shippedSidecars(t *testing.T) mcp.ManagedConfig {
 	t.Helper()
 	enabled := true
@@ -363,7 +363,7 @@ func shippedSidecars(t *testing.T) mcp.ManagedConfig {
 		MCPServers: map[string]mcp.ManagedServer{},
 		Profiles:   map[string]mcp.ManagedProfile{},
 	}
-	for _, name := range []string{"memory", "calendar", "whatsapp"} {
+	for _, name := range []string{"memory", "calendar", "mail", "whatsapp"} {
 		recipe, ok := mcpmanager.LookupCatalog(name)
 		if !ok {
 			t.Fatalf("catalog lost the %s recipe", name)
@@ -401,7 +401,7 @@ func TestFirstPartyMCPServersRefusesEverythingButTheShippedRecipes(t *testing.T)
 		names = append(names, name)
 	}
 	sort.Strings(names)
-	if fmt.Sprint(names) != fmt.Sprint([]string{"calendar", "memory", "whatsapp"}) {
+	if fmt.Sprint(names) != fmt.Sprint([]string{"calendar", "mail", "memory", "whatsapp"}) {
 		t.Fatalf("self-issuable servers = %v, want exactly the shipped recipes", names)
 	}
 }

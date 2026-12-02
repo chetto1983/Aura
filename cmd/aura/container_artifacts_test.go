@@ -401,7 +401,7 @@ func TestGarageBootstrapCanReachIdempotencyRegistry(t *testing.T) {
 func TestMCPServicesOwnTheirNetworkLifecycleAndLoopbackPublishes(t *testing.T) {
 	root := repoRootForTest(t)
 	compose := readProjectFile(t, root, "compose.yaml")
-	for _, name := range []string{"arcadedb-mcp", "aura-pim-mcp", "whatsapp"} {
+	for _, name := range []string{"arcadedb-mcp", "aura-pim-mcp", "whatsapp", "aura-gofer"} {
 		service := composeServiceBlock(t, compose, name)
 		if strings.Contains(service, "network_mode:") {
 			t.Fatalf("%s must not share Aura's replaceable network namespace:\n%s", name, service)
@@ -433,6 +433,8 @@ func TestMCPServicesOwnTheirNetworkLifecycleAndLoopbackPublishes(t *testing.T) {
 		"127.0.0.1:${AURA_WHATSAPP_MCP_PORT:-8092}:8080",
 		"127.0.0.1:${AURA_WHATSAPP_BRIDGE_PORT:-8094}:8081",
 		"MCP_OAUTH_JWKS_URL: http://aura:9080/oauth/jwks",
+		"127.0.0.1:${AURA_GOFER_PORT:-8097}:8090", "GOFER_MCP_JWKS_URL: http://aura:9080/oauth/jwks",
+		"GOFER_MCP_AUDIENCES: http://127.0.0.1:8097/mcp,http://127.0.0.1:8097/mcp/,http://aura-gofer:8090/mcp,http://aura-gofer:8090/mcp/",
 	} {
 		if !strings.Contains(compose, want) {
 			t.Fatalf("compose.yaml missing stable MCP network contract %q", want)

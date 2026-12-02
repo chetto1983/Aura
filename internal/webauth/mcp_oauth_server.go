@@ -147,11 +147,15 @@ func allowedMCPResource(raw string) bool {
 		return true
 	case host == "aura-arcadedb-mcp" && parsed.Port() == "8096" && path == "/mcp":
 		return true
+	case host == "aura-gofer" && parsed.Port() == "8090" && path == "/mcp":
+		return true
 	case isLoopbackHost(host) && parsed.Port() == "8093" && path == "":
 		return true
 	case isLoopbackHost(host) && parsed.Port() == "8092" && path == "/mcp":
 		return true
 	case isLoopbackHost(host) && parsed.Port() == "8096" && path == "/mcp":
+		return true
+	case isLoopbackHost(host) && parsed.Port() == "8097" && path == "/mcp":
 		return true
 	default:
 		return false

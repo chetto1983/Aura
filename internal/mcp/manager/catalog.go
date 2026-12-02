@@ -16,6 +16,10 @@ func whatsappRecipeURL() string { return sidecarurl.WhatsAppMCP() + "/mcp/" }
 // calendarRecipeURL is the PIM sidecar's MCP-over-HTTP endpoint — the server root "/".
 func calendarRecipeURL() string { return sidecarurl.PIM() + "/" }
 
+// mailRecipeURL is the managed Gofer's MCP endpoint, spelled as Gofer lists it among its
+// token audiences (GOFER_MCP_AUDIENCES in compose.yaml).
+func mailRecipeURL() string { return sidecarurl.Gofer() + "/mcp" }
+
 // CatalogEntry describes a built-in managed MCP server recipe, pairing
 // LLM-facing metadata (summary, trust class, runtime) with the concrete
 // mcp.ManagedServer launch spec used to install it.
@@ -29,12 +33,10 @@ type CatalogEntry struct {
 	Server      mcp.ManagedServer `json:"server"`
 }
 
-// BuiltInCatalog returns the curated set of shipped MCP server recipes
-// (calendar, memory, whatsapp), sorted by name. The standalone mail recipe was
-// retired once the calendar recipe became the unified PIM sidecar (forked
-// calendar-mcp) — its send/search email tools subsume mail-mcp.
+// BuiltInCatalog returns the curated set of shipped MCP server recipes, sorted by name:
+// the four sidecars (calendar, mail, memory, whatsapp) and the box-run servers.
 //
-// The calculator recipe was retired too. It was the only recipe whose runtime
+// The calculator recipe was retired. It was the only recipe whose runtime
 // depended on a uv cache warmed at image build time, and that dependency could not
 // be made to hold: the aura service mounts a named volume over /root/.cache/uv, and a
 // named volume is seeded ONCE at creation and never refreshed, so the warmed cache was
@@ -64,6 +66,22 @@ func BuiltInCatalog() []CatalogEntry {
 				Type:   mcp.ServerTypeStreamableHTTP,
 				URL:    calendarRecipeURL(),
 				Source: "recipe:calendar",
+				Trust:  mcp.ManagedTrust{Class: mcp.TrustTrustedRecipe},
+			},
+		},
+		{
+			// The managed Gofer (chetto1983/gofer, branch aura): one Gofer user per Aura
+			// identity, named by the identity's own token. Install-on-demand until it
+			// replaces the calendar PIM, so an appliance never mounts two mail tool sets.
+			Name:       "mail",
+			Summary:    "Gofer mail, calendar and contacts, one Gofer user per Aura identity (streamable-HTTP)",
+			Source:     "recipe:mail",
+			TrustClass: mcp.TrustTrustedRecipe,
+			Runtime:    "local",
+			Server: mcp.ManagedServer{
+				Type:   mcp.ServerTypeStreamableHTTP,
+				URL:    mailRecipeURL(),
+				Source: "recipe:mail",
 				Trust:  mcp.ManagedTrust{Class: mcp.TrustTrustedRecipe},
 			},
 		},
