@@ -161,6 +161,43 @@ func TestADenyPolicyStillWinsOverTheConsent(t *testing.T) {
 	assertDenyFactReason(t, store, "policy")
 }
 
+// Every deny fact a scheduled run writes names the run, as the run's other ledger rows do, whatever
+// refused the call; outside a run none does.
+func TestADenyFactNamesItsScheduledRun(t *testing.T) {
+	t.Parallel()
+	denyShell := func(g *Gateway) {
+		g.SetPolicyStore(newFakePolicies(map[string]Policy{policyKey("shell_exec", ""): PolicyDeny}))
+	}
+	shell := json.RawMessage(`{"command":"ls"}`)
+	inRun := func(subject consent.Subject) context.Context {
+		return tools.WithScheduledRun(consentRun(subject), "run-7")
+	}
+	for name, tc := range map[string]struct {
+		ctx    context.Context
+		spec   tools.Spec
+		args   json.RawMessage
+		reason string
+		runID  string
+	}{
+		"consent refusal in a run":     {inRun(consent.Subject{Tool: "read_file"}), calendarListSpec(), json.RawMessage(`{}`), RefusalOutsideConsent, "run-7"},
+		"policy refusal in a run":      {inRun(consent.Subject{Tool: "shell_exec"}), ordinaryWriteSpec(), shell, RefusalPolicy, "run-7"},
+		"policy refusal outside a run": {headlessContext(), ordinaryWriteSpec(), shell, RefusalPolicy, ""},
+	} {
+		v, store := unattended(t, tc.ctx, denyShell, tc.spec, tc.args)
+		if v.Decision != Deny || v.RefusalCode != tc.reason {
+			t.Fatalf("%s: verdict = %+v, want a %s refusal", name, v, tc.reason)
+		}
+		assertDenyFactReason(t, store, tc.reason)
+		runID, stamped := store.calls()[0].Meta["scheduled_run_id"]
+		if tc.runID == "" && stamped {
+			t.Errorf("%s: deny fact names run %v outside a run", name, runID)
+		}
+		if tc.runID != "" && runID != tc.runID {
+			t.Errorf("%s: deny fact names run %v, want %s", name, runID, tc.runID)
+		}
+	}
+}
+
 // An ask policy is the operator asking to be asked for every call: a consent does not answer it,
 // as an "always" grant does not.
 func TestAnAskPolicyIsNotAnsweredByTheConsent(t *testing.T) {
