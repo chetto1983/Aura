@@ -63,6 +63,28 @@ approval card was raised.
 - **My own calls.** Two calls failed on argument names I guessed (`id` for `message_id`, `text_body`
   for `body`). The server's strict schema refused them clearly, which is the behaviour Aura wants.
 
+## Second run: fork fixes, and Aruba CalDAV and CardDAV
+
+Aruba's CalDAV and CardDAV were attached to the same account with `set_account_services`, using
+the URLs from Aruba's own guide. The first attempts found five defects in the fork. Each was fixed
+on `chetto1983/gofer` `mcp-calendar-contacts` (`03e7f26` to `5ed4595`, handler suite green) and
+measured again on the VM with image `5ed4595`:
+
+| Defect, first run | Fix | Measured after |
+|---|---|---|
+| Dates were display strings | `date` is RFC 3339 with the user's offset | `list_messages` gave `2026-11-27T14:09:54+01:00` |
+| Every token listed all 65 tools | `tools/list` filtered by the token's scopes | read-only token 14 tools (20,709 bytes), full token 34 (44,845), account token 22 |
+| A CalDAV event could not be edited or deleted after creation: Aruba rewrites the event, so the PUT's ETag does not match a later GET (RFC 4791 §5.3.4) | read the stored event and its ETag back after the PUT | `create_event` 0.34 s, `update_event` 0.48 s, `read_event`, `delete_event` 0.31 s |
+| With the read-back, creation failed on Aruba although the event was stored: Aruba also rewrites the UID (`<id>@gofer` to `<id>`) and drops Gofer's `X-` properties | the resource URL, written with `If-None-Match: *`, is the identity; the UID check went | as above |
+| A new contact could not be deleted (412), and the next sync duplicated it: Aruba files the vCard under `urn:uuid:<UID>`, not under the href Gofer sent | after a create, find the card by UID when the sent href answers 404 | `save_contact` to the account, an edit, `delete_contact`, then sync: no card left |
+| `sync_contacts_and_calendars` called the wrong handler, and a refusal answered 200 read as success | call the accounts' address-book sync; read `X-Gofer-Status: error` as an error | `0 imported or updated` after the delete |
+
+A direct `REPORT` on Aruba after the run, outside Gofer, found 0 `[aura-misura]` events and 0
+`[aura-misura]` cards. Every test item was deleted by its known ID.
+
+Aruba's DAV server refuses Python's default `User-Agent` with 403 on every request; with Go's it
+answers 207. A client of Aruba must send a common user agent.
+
 ## Aura cannot mount a Gofer at a private address without a code change
 
 Measured by reading the code, not live. The VM runs `AURA_PROFILE=single_user_hardened`, a strict
@@ -95,11 +117,16 @@ the listed annotations, not run through the gateway.
 
 ## What this does not prove
 
-- **Calendar and contact sync against a real server.** No CalDAV or CardDAV was attached. The
-  calendar tools ran only in the branch's handler tests, and contacts only as local contacts.
-- **Google and Microsoft accounts.** The OAuth flows of Gofer's own Google and Microsoft clients
-  were not run. My memory of 2026-12-01 says Outlook works by device code with Gofer's built-in
-  registration, which contradicts the map's "no device login". It was not checked today.
+- **CalDAV and CardDAV beyond Aruba.** One provider, one calendar, single events: no recurring
+  series, no guests or invitations, no shared address book. A retry after an uncertain create on
+  Aruba would read as a conflict, because Aruba drops the `X-GOFER-CREATE-HASH` the retry checks;
+  that path was not run.
+- **Google and Microsoft accounts.** Not run yet. Gofer's code does have a built-in Microsoft
+  client that signs in by device code (`internal/mailauth/service.go`, tenant `common` unless
+  `MICROSOFT_OAUTH_TENANT` is set), which corrects the map's "no device login". Both forms require
+  the account's exact address, and a mismatch with the signed-in account is refused. The PIM's
+  Google client was copied into the trial unprinted; the PIM keeps its secret in plaintext in
+  `appsettings.json`, while only IMAP passwords are encrypted.
 - **An agent driving the tools,** or tool selection from a 65-tool server through `tool_search`. No
   model was in the loop.
 - **Sending, approval cards and consent.** No send ran, and the gateway never saw a Gofer tool.
