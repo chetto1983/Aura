@@ -374,6 +374,39 @@ func TestAnAgentJobReviewRefusesAnIncompleteList(t *testing.T) {
 	}
 }
 
+// The card shows the goal whole or not at all: a goal longer than the card holds is refused, so the
+// operator never approves one cut short. Runes are counted after the goal is put on one line.
+func TestAGoalLongerThanTheCardIsRefused(t *testing.T) {
+	t.Parallel()
+	withGoal := func(goal string) json.RawMessage {
+		var fields map[string]any
+		if err := json.Unmarshal(agentJobArgs(`[{"tool":"lookup"}]`), &fields); err != nil {
+			t.Fatal(err)
+		}
+		fields["payload"] = map[string]string{"goal": goal}
+		raw, err := json.Marshal(fields)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
+	whole := strings.Repeat("🙂", consentGoalRunes-2) + " \n\t é"
+	tool, _, _ := consentTool()
+	review, err := tool.ReviewCall(trialCtx(t), withGoal(whole))
+	if err != nil || !review.Needed || !strings.Contains(review.Question, "\ngoal: "+strings.Repeat("🙂", consentGoalRunes-2)+" é\n") ||
+		strings.Contains(review.Question, "…") {
+		t.Fatalf("a goal of %d runes on one line: review = %+v, %v; want a card showing it whole", consentGoalRunes, review, err)
+	}
+	for _, goal := range []string{strings.Repeat("é", consentGoalRunes+1), strings.Repeat("a ", consentGoalRunes/2) + "b"} {
+		tool, store, _ := consentTool()
+		review, err := tool.ReviewCall(trialCtx(t), withGoal(goal))
+		if err == nil || !strings.Contains(err.Error(), "Shorten the goal") || !strings.Contains(err.Error(), "Nothing was scheduled") ||
+			review.Needed || store.creates != 0 {
+			t.Errorf("a goal of %d runes: review = %+v, %v; want it refused", len([]rune(goal)), review, err)
+		}
+	}
+}
+
 // An event with no attendees reaches nobody, so its subject may bind none; declared tools merge.
 func TestAnEventNeedsNoAttendeesAndDuplicatesMerge(t *testing.T) {
 	t.Parallel()

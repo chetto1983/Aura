@@ -2,13 +2,16 @@ package tools
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/chetto1983/aura/internal/consent"
 )
 
 // consentGoalRunes bounds the goal on the card: within one card line, and long enough that the
-// operator reads what the runs will do.
+// operator reads what the runs will do. A longer goal is refused, never cut: the operator approves
+// only a goal they saw whole.
 const consentGoalRunes = 1000
 
 // consentQuestion is the agent_job's approval card, one value per line, as
@@ -40,12 +43,25 @@ func (t *TaskTool) consentQuestion(job agentJob, subjects []consent.Subject, dig
 	}, "\n")
 }
 
+// taskGoal is the goal as the card shows it, on one line (flatLine).
 func taskGoal(payload []byte) string {
 	var fields struct {
 		Goal string `json:"goal"`
 	}
 	_ = json.Unmarshal(payload, &fields)
-	return flatText(fields.Goal, consentGoalRunes)
+	return flatLine(fields.Goal)
+}
+
+// errGoalTooLong is a goal the card cannot show whole.
+var errGoalTooLong = fmt.Errorf("task schedule: the agent_job's goal is longer than its approval card shows (%d characters). "+
+	"Shorten the goal and call it again. Nothing was scheduled", consentGoalRunes)
+
+// checkGoalFits refuses a goal longer than the card shows.
+func checkGoalFits(payload []byte) error {
+	if utf8.RuneCountInString(taskGoal(payload)) > consentGoalRunes {
+		return errGoalTooLong
+	}
+	return nil
 }
 
 // reachesAnySite reports whether a subject's runs can send data to any public host: an open-egress
