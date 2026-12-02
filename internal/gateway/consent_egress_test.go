@@ -120,3 +120,26 @@ func TestAnAnySiteCallPassesTheDomainCheck(t *testing.T) {
 		t.Errorf("* beside a named domain = %+v, want it read as no wildcard and refused", v)
 	}
 }
+
+func TestAHopRefusalIsCountedOnceUnderDomain(t *testing.T) {
+	t.Parallel()
+	reader := sdkmetric.NewManualReader()
+	provider := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader))
+	t.Cleanup(func() { _ = provider.Shutdown(t.Context()) })
+
+	store := &fakeStore{}
+	g := New(config.ProfileDev, store)
+	g.consentRefusals = newConsentRefusals(provider.Meter("gateway-hop-metric-test"))
+	ctx := consentRun(consentedFetch("golang.org"))
+	reason := consent.RefuseHost("web_fetch", "go.dev").Error()
+	g.RecordHopRefusal(ctx, webFetchSpec(), fetchURL("https://golang.org/doc/"), testKey(), reason)
+	if got := consentRefusalCount(t, reader, RefusalDomain); got != 1 {
+		t.Fatalf("one hop refusal counted %d times under domain", got)
+	}
+	assertDenyFactReason(t, store, RefusalDomain)
+	if facts := store.calls(); facts[0].Error != reason {
+		t.Fatalf("deny fact error = %q, want the refusal the model read", facts[0].Error)
+	}
+	var none *Gateway
+	none.RecordHopRefusal(ctx, webFetchSpec(), fetchURL("https://golang.org/doc/"), testKey(), reason)
+}

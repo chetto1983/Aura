@@ -85,6 +85,15 @@ func replayLayerAttributes(operationDecision idempotency.Decision, replay bool) 
 	return true, "reservation"
 }
 
+// reservationKey is the key the gateway records a dispatch under.
+func (a *LlmAgent) reservationKey(ctx context.Context) gateway.ReservationKey {
+	return gateway.ReservationKey{
+		ConversationID: a.ledgerConvID,
+		RequestID:      tools.RequestIDFromContext(ctx),
+		ToolCallID:     tools.ToolCallIDFromContext(ctx),
+	}
+}
+
 // execTool runs one tool, retrying a non-mutating transient failure with a small
 // linear backoff. It returns the last result/error once the tool succeeds, the
 // error is non-transient, the attempt budget is spent, the tool is mutating, or the
@@ -111,11 +120,7 @@ func (a *LlmAgent) execTool(ctx context.Context, tool tools.Tool, mutating bool,
 	operationAcquired := false
 	consulted := spec.Name != askUserToolName
 	if consulted {
-		key := gateway.ReservationKey{
-			ConversationID: a.ledgerConvID,
-			RequestID:      tools.RequestIDFromContext(ctx),
-			ToolCallID:     tools.ToolCallIDFromContext(ctx),
-		}
+		key := a.reservationKey(ctx)
 		// This is the one place that holds BOTH the key the gateway reserves under and
 		// the spec it reserves for, so it is where the gateway's terminal hooks get what
 		// they need to close the row they opened. Inert unless the dispatch is also

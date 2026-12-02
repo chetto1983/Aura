@@ -238,6 +238,8 @@ func (a *LlmAgent) runTool(ctx context.Context, budget *Budget, call llm.ToolCal
 			run.Refused, run.RefusalCode = denied.Refusal, denied.RefusalCode
 		} else if refusal, ok := errors.AsType[*consent.DomainRefusal](err); ok {
 			run.Refused, run.RefusalCode, run.RefusedDomain = true, gateway.RefusalDomain, refusal.Domain
+			a.gateway.RecordHopRefusal(toolCtx, tool.Spec(), json.RawMessage(call.Function.Arguments),
+				a.reservationKey(toolCtx), refusal.Error())
 		} else if _, ok := errors.AsType[*tools.OperatorRequiredError](err); ok {
 			run.Refused = true
 		}
