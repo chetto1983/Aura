@@ -61,8 +61,9 @@ type need struct {
 	scope      ApprovalScope
 }
 
-// needFor reads policy, a run's consent, grants and the accept in Decide's order, and writes
-// nothing. A deny policy and a call that needs a person still refuse a call the consent lists.
+// needFor reads policy, grants and the accept in Decide's order, and writes nothing. consented
+// is whether a run's consent covers the call (consentCheck.covers), read once by the caller. A
+// deny policy and a call that needs a person still refuse a call the consent lists.
 //
 // The hard deny comes first among the gated steps (WR-01): under server_production a gated
 // call is refused before any authorization or grant is read. A run with no responder reads
@@ -71,8 +72,7 @@ type need struct {
 // An ungated write still reads the accept, only to name the operator on its reservation: a
 // tool-sourced approval is for a call the tier does not gate. The accept never turns a refusal
 // into an allow.
-func (g *Gateway) needFor(ctx context.Context, spec tools.Spec, rawArgs json.RawMessage, key ReservationKey) need {
-	consented := consentAllows(ctx, spec, rawArgs)
+func (g *Gateway) needFor(ctx context.Context, spec tools.Spec, rawArgs json.RawMessage, key ReservationKey, consented bool) need {
 	if _, reviewed := messagedrafts.TrustedOutboundTarget(spec); consented && reviewed {
 		// A consented send stands in for a reviewed one and is reserved like it (message_draft.go).
 		spec.Destructive = true
@@ -168,7 +168,7 @@ func (g *Gateway) Review(ctx context.Context, spec tools.Spec, raw json.RawMessa
 	if _, outbound := messagedrafts.TrustedOutboundTarget(spec); outbound {
 		return Review{Tier: classify(spec, raw)}, nil
 	}
-	n := g.needFor(ctx, spec, raw, key)
+	n := g.needFor(ctx, spec, raw, key, readConsent(ctx, spec, raw).covers())
 	if n.kind != needApproval {
 		return Review{Tier: n.tier, Denied: n.kind.refused()}, nil
 	}

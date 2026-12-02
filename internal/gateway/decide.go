@@ -73,16 +73,17 @@ const approvalNotParkedReason = "approval_not_parked: this call needs the operat
 // (reserve.go): exactly one durable reservation start per executed call, the operator and
 // scope (when present) folded into that one start's Meta (GATE-03/04, D-03 point 2).
 func (g *Gateway) Decide(ctx context.Context, spec tools.Spec, rawArgs json.RawMessage, key ReservationKey) (Verdict, error) {
-	if verdict, handled := g.decideConsent(ctx, spec, rawArgs, key); handled {
+	check := readConsent(ctx, spec, rawArgs)
+	if verdict, handled := g.decideConsent(ctx, spec, rawArgs, key, check); handled {
 		return verdict, nil
 	}
-	if verdict, handled := g.decideReviewedMessage(ctx, spec, rawArgs, key); handled {
+	if verdict, handled := g.decideReviewedMessage(ctx, spec, rawArgs, key, check); handled {
 		return verdict, nil
 	}
 	if g == nil || !g.profile.Strict() {
 		return Verdict{Decision: Allow, Reason: "no-op (dev/local_trusted)"}, nil
 	}
-	n := g.needFor(ctx, spec, rawArgs, key)
+	n := g.needFor(ctx, spec, rawArgs, key, check.covers())
 	// A run that ended before or during the reading decides nothing: no refusal, no fact, no
 	// reservation. Its lookups failed for that, not for the operator to answer.
 	if ctx.Err() != nil {

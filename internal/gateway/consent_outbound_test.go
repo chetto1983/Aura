@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"context"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -187,21 +188,29 @@ func TestARecipientRefusalIsCountedByReason(t *testing.T) {
 	}
 }
 
-func TestRecipientsOutsideConsentNamesWhatTheRunWasRefused(t *testing.T) {
+func TestOutsideConsentNamesWhoTheRunWasRefused(t *testing.T) {
 	t.Parallel()
 	ctx := consentRun(consentedSend())
-	if got := RecipientsOutsideConsent(ctx, pimSendSpec(), mailTo("davide@example.com", "x@example.com")); len(got) != 1 || got[0] != "x@example.com" {
+	recipientsOf := func(ctx context.Context, spec tools.Spec, raw json.RawMessage) []string {
+		t.Helper()
+		recipients, domains := OutsideConsent(ctx, spec, raw)
+		if domains != nil {
+			t.Errorf("a send's domains = %v, want nil", domains)
+		}
+		return recipients
+	}
+	if got := recipientsOf(ctx, pimSendSpec(), mailTo("davide@example.com", "x@example.com")); len(got) != 1 || got[0] != "x@example.com" {
 		t.Errorf("listed send = %v, want [x@example.com]", got)
 	}
 	unlisted := tools.Spec{Name: "whatsapp__send_message", MCPServer: "whatsapp", Mutating: true,
 		TrustedRecipeSource: "recipe:whatsapp", TrustedRecipeTool: "send_message"}
-	if got := RecipientsOutsideConsent(ctx, unlisted, json.RawMessage(`{"recipient":"+39 333 1234567","message":"hi"}`)); len(got) != 1 || got[0] != "393331234567" {
+	if got := recipientsOf(ctx, unlisted, json.RawMessage(`{"recipient":"+39 333 1234567","message":"hi"}`)); len(got) != 1 || got[0] != "393331234567" {
 		t.Errorf("unlisted send = %v, want every recipient it names", got)
 	}
-	if got := RecipientsOutsideConsent(headlessContext(), pimSendSpec(), mailTo("x@example.com")); got != nil {
+	if got := recipientsOf(headlessContext(), pimSendSpec(), mailTo("x@example.com")); got != nil {
 		t.Errorf("no consent on ctx = %v, want nil", got)
 	}
-	if got := RecipientsOutsideConsent(ctx, pimSendSpec(), json.RawMessage(`{"to":42}`)); got != nil {
+	if got := recipientsOf(ctx, pimSendSpec(), json.RawMessage(`{"to":42}`)); got != nil {
 		t.Errorf("unreadable send = %v, want nil", got)
 	}
 }

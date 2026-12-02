@@ -71,8 +71,7 @@ func (h AgentJobHandler) refusedCallOf(ctx context.Context, inv *agent.ToolInvoc
 			spec, raw := tool.Spec(), json.RawMessage(inv.Arguments)
 			call.tool, call.action = gateway.ConsentSubject(spec, raw)
 			if gateway.IsConsentRefusal(call.code) {
-				call.recipients = gateway.RecipientsOutsideConsent(ctx, spec, raw)
-				call.domains = gateway.DomainsOutsideConsent(ctx, spec, raw)
+				call.recipients, call.domains = gateway.OutsideConsent(ctx, spec, raw)
 			}
 		}
 	}
