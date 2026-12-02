@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"slices"
+	"strings"
 )
 
 // Destination is where a subject's call can carry data: nowhere a consent binds (None), to the
@@ -48,6 +50,14 @@ var (
 		{"recipe:browser", "agent_browser_open"}:    "url",
 		{"recipe:browser", "agent_browser_read"}:    "url",
 		{"recipe:browser", "agent_browser_tab_new"}: "url",
+	}
+	// urlOptional are the egress tools whose url may be left out (browser-tools.json: "Omit to read
+	// the active tab"). Such a call reads or opens the box's own tab, whose navigation was checked
+	// when it happened, so it reaches no domain (operator ruling, 2026-12-02). agent_browser_open's
+	// url is optional too and was not ruled on: it stays refused without one.
+	urlOptional = map[Target]bool{
+		{"recipe:browser", "agent_browser_read"}:    true,
+		{"recipe:browser", "agent_browser_tab_new"}: true,
 	}
 	// openEgress are the subjects that reach any public host: shell_exec, because the box has
 	// full public internet (usersandbox/egress.go), and the browser's in-page actions. No other
@@ -140,8 +150,9 @@ func RecipientsOutside(t Target, s Subject, raw json.RawMessage) ([]string, erro
 	return outside, nil
 }
 
-// Domains reads the registrable domain of a call of an egress tool; nil for any other tool. A
-// missing or unreadable URL is an error.
+// Domains reads the registrable domain of a call of an egress tool; nil for any other tool, and
+// for a browser call that leaves out a url it may omit. A missing or unreadable URL is an error.
+// A browser tool's url is read as the browser reads it, a bare host as https (browserDomain).
 func Domains(t Target, raw json.RawMessage) ([]string, error) {
 	field, ok := egressFields[t]
 	if !ok {
@@ -151,15 +162,44 @@ func Domains(t Target, raw json.RawMessage) ([]string, error) {
 	if err := json.Unmarshal(raw, &args); err != nil || args == nil {
 		return nil, errors.New("domains: the arguments are not a JSON object")
 	}
+	value, present := args[field]
+	if !present && urlOptional[t] {
+		return nil, nil
+	}
 	var u string
-	if err := json.Unmarshal(args[field], &u); err != nil {
+	if err := json.Unmarshal(value, &u); err != nil {
 		return nil, fmt.Errorf("domains: %s is not a string", field)
 	}
-	domain, err := RegistrableDomain(u)
+	read := RegistrableDomain
+	if t.Recipe == browserRecipe {
+		read = browserDomain
+	}
+	domain, err := read(u)
 	if err != nil {
 		return nil, err
 	}
 	return []string{domain}, nil
+}
+
+const browserRecipe = "recipe:browser"
+
+// browserDomain reads a browser tool's url as the browser sidecar does: a bare host, with no
+// scheme, is https (browser-tools.json: "Bare hosts are normalized to https"). A url with any
+// other scheme is read as RegistrableDomain reads it, so only http and https pass. A bare value
+// with user info is refused: `javascript:x@go.dev` would read as user `javascript:x` at go.dev.
+func browserDomain(rawURL string) (string, error) {
+	rawURL = strings.TrimSpace(rawURL)
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return "", fmt.Errorf("domain of %q: %w", rawURL, err)
+	}
+	if u.Scheme != "" {
+		return RegistrableDomain(rawURL)
+	}
+	if bare, err := url.Parse("https://" + rawURL); err != nil || bare.User != nil {
+		return "", fmt.Errorf("domain of %q: %w", rawURL, errNotAWebURL)
+	}
+	return RegistrableDomain("https://" + rawURL)
 }
 
 // DomainsOutside returns the registrable domain a call of an egress tool reaches when s does not
