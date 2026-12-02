@@ -113,6 +113,13 @@ func (g *Gateway) refuseAgainstConsent(ctx context.Context, spec tools.Spec, raw
 	return Verdict{Decision: Deny, Tier: tier, Reason: reason, Refusal: true, RefusalCode: code}
 }
 
+// RecordHopRefusal records a run's fetch the fetcher refused at a hop its consent does not bind
+// (consent.DomainRefusal), as decideConsent records a call it refuses: the deny fact and the
+// `domain` count. The gateway allowed the call itself, so nothing else records it.
+func (g *Gateway) RecordHopRefusal(ctx context.Context, spec tools.Spec, raw json.RawMessage, key ReservationKey, reason string) {
+	g.refuseAgainstConsent(ctx, spec, raw, key, RefusalDomain, reason)
+}
+
 // ConsentSubject is the (tool, action) a run's consent is checked on for a call, so a refused call
 // is recorded under the subject the check refused.
 func ConsentSubject(spec tools.Spec, raw json.RawMessage) (tool, action string) {
