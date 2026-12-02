@@ -72,8 +72,12 @@ type need struct {
 // tool-sourced approval is for a call the tier does not gate. The accept never turns a refusal
 // into an allow.
 func (g *Gateway) needFor(ctx context.Context, spec tools.Spec, rawArgs json.RawMessage, key ReservationKey) need {
+	consented := consentAllows(ctx, spec, rawArgs)
+	if _, reviewed := messagedrafts.TrustedOutboundTarget(spec); consented && reviewed {
+		// A consented send stands in for a reviewed one and is reserved like it (message_draft.go).
+		spec.Destructive = true
+	}
 	n := need{tier: classify(spec, rawArgs), subject: subjectFor(spec, rawArgs)}
-	consented := consentAllows(ctx, spec, n.subject)
 	if spec.Destructive {
 		spec.Mutating = true
 	}
