@@ -2,14 +2,17 @@ package gateway
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/consent"
+	"github.com/chetto1983/aura/internal/toolinvocations"
 )
 
 // A run's URL tool reaches only the domains its task's card showed (spec 2026-12-01, §A run).
@@ -121,25 +124,38 @@ func TestAnAnySiteCallPassesTheDomainCheck(t *testing.T) {
 	}
 }
 
+// A hop refusal reaches the gateway only at FinishCall: the call was allowed. Its one `end` row
+// is its deny fact, on a strict profile beside the unobserved markers and on a dev one alone, and
+// it is counted once.
 func TestAHopRefusalIsCountedOnceUnderDomain(t *testing.T) {
 	t.Parallel()
-	reader := sdkmetric.NewManualReader()
-	provider := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader))
-	t.Cleanup(func() { _ = provider.Shutdown(t.Context()) })
+	for _, profile := range []config.RuntimeProfile{config.ProfileSingleUserHardened, config.ProfileDev} {
+		reader := sdkmetric.NewManualReader()
+		provider := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader))
+		t.Cleanup(func() { _ = provider.Shutdown(t.Context()) })
 
-	store := &fakeStore{}
-	g := New(config.ProfileDev, store)
-	g.consentRefusals = newConsentRefusals(provider.Meter("gateway-hop-metric-test"))
-	ctx := consentRun(consentedFetch("golang.org"))
-	reason := consent.RefuseHost("web_fetch", "go.dev").Error()
-	g.RecordHopRefusal(ctx, webFetchSpec(), fetchURL("https://golang.org/doc/"), testKey(), reason)
-	if got := consentRefusalCount(t, reader, RefusalDomain); got != 1 {
-		t.Fatalf("one hop refusal counted %d times under domain", got)
-	}
-	assertDenyFactReason(t, store, RefusalDomain)
-	if facts := store.calls(); facts[0].Error != reason {
-		t.Fatalf("deny fact error = %q, want the refusal the model read", facts[0].Error)
+		store := &fakeStore{}
+		g := New(profile, store)
+		g.consentRefusals = newConsentRefusals(provider.Meter("gateway-hop-metric-test"))
+		ctx := tools.WithScheduledRun(tools.WithUnobservedDispatch(consentRun(consentedFetch("golang.org"))), "run-1")
+		ctx = WithReservationKey(ctx, testKey(), webFetchSpec(), fetchURL("https://golang.org/doc/"), time.Now())
+		refusal := consent.RefuseHost("web_fetch", "go.dev")
+		g.FinishCall(ctx, tools.ToolResult{}, fmt.Errorf("web_fetch: %w", refusal))
+
+		if got := consentRefusalCount(t, reader, RefusalDomain); got != 1 {
+			t.Fatalf("%s: one hop refusal counted %d times under domain", profile, got)
+		}
+		rows := store.calls()
+		if len(rows) != 1 || rows[0].Event != toolinvocations.EventEnd || rows[0].ToolCallID != testKey().ToolCallID ||
+			rows[0].Status != "error" || !strings.Contains(rows[0].Error, refusal.Error()) {
+			t.Fatalf("%s: rows = %+v, want one end row carrying the refusal", profile, rows)
+		}
+		meta := rows[0].Meta
+		if meta["gateway_verdict"] != "deny" || meta["reason"] != RefusalDomain || meta["gateway_tier"] == nil ||
+			meta["unobserved"] != true || meta["scheduled_run_id"] != "run-1" {
+			t.Fatalf("%s: end row meta = %v, want the deny fact's markers beside the run's", profile, meta)
+		}
 	}
 	var none *Gateway
-	none.RecordHopRefusal(ctx, webFetchSpec(), fetchURL("https://golang.org/doc/"), testKey(), reason)
+	none.FinishCall(t.Context(), tools.ToolResult{}, consent.RefuseHost("web_fetch", "go.dev"))
 }
