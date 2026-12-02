@@ -71,9 +71,9 @@ func unreviewedMessageReason(spec tools.Spec, args json.RawMessage) string {
 // 2026-10-31, docs/superpowers/verification/2026-10-31-briefing-model-in-the-loop.md).
 func (g *Gateway) refuseUnreviewedMessage(ctx context.Context, spec tools.Spec, args json.RawMessage, key ReservationKey) Verdict {
 	tier := classify(spec, args)
-	verdict := Verdict{Decision: Deny, Tier: tier, Reason: unreviewedMessageReason(spec, args), Refusal: true}
+	verdict := Verdict{Decision: Deny, Tier: tier, Reason: unreviewedMessageReason(spec, args), Refusal: true, RefusalCode: RefusalMessageReview}
 	if g != nil && g.profile.Strict() {
-		g.recordDenyFact(ctx, spec, key, tier, verdict.Reason, map[string]any{"reason": "message_review"})
+		g.recordDenyFact(ctx, spec, key, tier, verdict.Reason, map[string]any{"reason": RefusalMessageReview})
 	}
 	return verdict
 }

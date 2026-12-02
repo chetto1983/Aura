@@ -7,6 +7,7 @@ import (
 
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/consent"
+	"github.com/chetto1983/aura/internal/cron"
 	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/db/sqlc"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -44,4 +45,23 @@ func (e trialEvidence) TrialEvidence(ctx context.Context, conversationID string,
 		}
 	}
 	return out, nil
+}
+
+// cronConsents is the scheduler store as the consent seam a scheduled agent_job reads: its task's
+// consent, and a `refused` event for each call a run was refused against it.
+type cronConsents struct{ *cron.Store }
+
+// TaskConsent is spelled out rather than promoted from the embedded store: deadcode does not
+// follow a promoted method called only through an interface, and failed its production gate.
+func (c cronConsents) TaskConsent(ctx context.Context, taskID string) ([]consent.Subject, error) {
+	return c.Store.TaskConsent(ctx, taskID)
+}
+
+func (c cronConsents) RecordRefusals(ctx context.Context, taskID, runID string, refused []consent.Subject) error {
+	events := make([]cron.ConsentEvent, len(refused))
+	for i, s := range refused {
+		events[i] = cron.ConsentEvent{Kind: cron.ConsentRefused, Tool: s.Tool, Action: s.Action,
+			Recipients: s.Recipients, Domains: s.Domains}
+	}
+	return c.RecordConsentEvents(ctx, taskID, runID, events)
 }

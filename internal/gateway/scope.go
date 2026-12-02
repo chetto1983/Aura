@@ -30,6 +30,9 @@ const (
 	// ScopeAlways authorizes the subject for the identity until an explicit revoke. It is
 	// the only scope that outlives the process, and the only one that needs a durable row.
 	ScopeAlways ApprovalScope = "always"
+	// ScopeConsent is a scheduled run's call its task's consent lists (consent.go). It is the
+	// operator's answer on the task's card, never an option a card offers.
+	ScopeConsent ApprovalScope = "consent"
 )
 
 // grantSubject is what a session/always grant is keyed on. Action is the verb of an

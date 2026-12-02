@@ -95,6 +95,8 @@ type toolRunResult struct {
 	Result     tools.ToolResult
 	Err        string
 	Refused    bool
+	// RefusalCode is the gateway's code for its refusal (gateway.Refusal*), "" for any other.
+	RefusalCode string
 	// Held marks the synthetic answer of a call that never ran: held behind a parked one
 	// (parkRoundSiblings), or not started because the run had stopped.
 	Held bool
@@ -229,7 +231,7 @@ func (a *LlmAgent) runTool(ctx context.Context, budget *Budget, call llm.ToolCal
 		boundaryErr = err
 		run.Err = err.Error()
 		if denied, ok := errors.AsType[*gateway.ErrDenied](err); ok {
-			run.Refused = denied.Refusal
+			run.Refused, run.RefusalCode = denied.Refusal, denied.RefusalCode
 		} else if _, ok := errors.AsType[*tools.OperatorRequiredError](err); ok {
 			run.Refused = true
 		}

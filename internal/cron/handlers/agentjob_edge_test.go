@@ -20,7 +20,7 @@ func TestAgentJobRunErrorPropagates(t *testing.T) {
 	t.Parallel()
 	boom := errors.New("upstream 503")
 	fc := agenttest.NewFakeClient(agenttest.FakeTurn{Err: boom})
-	h := AgentJobHandler{Deps: AgentDeps{Client: fc, Registry: jobRegistry()}}
+	h := AgentJobHandler{Deps: AgentDeps{Client: fc, Registry: jobRegistry(), Consents: jobConsent()}}
 
 	_, err := h.Run(context.Background(), Job{
 		Payload:    []byte(`{"goal":"fetch the report"}`),
@@ -46,7 +46,7 @@ func TestAgentJobRunErrorPropagates(t *testing.T) {
 func TestAgentJobBudgetError(t *testing.T) {
 	t.Setenv("AURA_LOOP_MAX_WALLCLOCK_SEC", "not-a-number")
 	fc := agenttest.NewFakeClient()
-	h := AgentJobHandler{Deps: AgentDeps{Client: fc, Registry: jobRegistry()}}
+	h := AgentJobHandler{Deps: AgentDeps{Client: fc, Registry: jobRegistry(), Consents: jobConsent()}}
 
 	_, err := h.Run(context.Background(), Job{
 		Payload:    []byte(`{"goal":"do something"}`),
@@ -79,7 +79,7 @@ func TestAgentJobBoundedOutOnRepeatedAskUser(t *testing.T) {
 		))
 	}
 	fc := agenttest.NewFakeClient(turns...)
-	h := AgentJobHandler{Deps: AgentDeps{Client: fc, Registry: jobRegistry()}}
+	h := AgentJobHandler{Deps: AgentDeps{Client: fc, Registry: jobRegistry(), Consents: jobConsent()}}
 
 	done := make(chan struct{})
 	var summary string
@@ -116,7 +116,7 @@ func TestAgentJobGoalMalformedJSON(t *testing.T) {
 		t.Fatalf("malformed payload must yield an empty goal, got %q", got)
 	}
 	fc := agenttest.NewFakeClient()
-	h := AgentJobHandler{Deps: AgentDeps{Client: fc, Registry: jobRegistry()}}
+	h := AgentJobHandler{Deps: AgentDeps{Client: fc, Registry: jobRegistry(), Consents: jobConsent()}}
 	if _, err := h.Run(context.Background(), Job{Payload: []byte(`garbage`), RunID: "r"}); err == nil {
 		t.Fatal("a malformed payload (no goal) must be a terminal error")
 	}

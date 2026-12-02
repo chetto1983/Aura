@@ -151,6 +151,9 @@ type ToolInvocation struct {
 	Status     string     `json:"status,omitempty"`
 	Error      string     `json:"error,omitempty"`
 	Refused    bool       `json:"refused,omitempty"`
+	// RefusalCode names the gateway's refusal (gateway.Refusal*). Only a scheduled run reads it,
+	// to name what it was refused, so it stays off the wire.
+	RefusalCode string `json:"-"`
 	// Held marks the synthetic answer of a call that never ran: held behind a parked one, or not
 	// started because the run had stopped.
 	Held              bool           `json:"held,omitempty"`

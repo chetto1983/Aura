@@ -17,7 +17,7 @@ func TestAgentJobUsesReplacementLLMRuntimeAtRunStart(t *testing.T) {
 		Client:   oldClient,
 		LLM:      llm.Config{Model: "old-model"},
 		Runtime:  runtime,
-		Registry: jobRegistry(),
+		Registry: jobRegistry(), Consents: jobConsent(),
 	}}
 
 	if _, err := h.Run(context.Background(), Job{Payload: []byte(`{"goal":"use replacement"}`), RunID: "run-hot"}); err != nil {

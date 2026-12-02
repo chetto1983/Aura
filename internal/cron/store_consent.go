@@ -11,8 +11,12 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// consentGranted is the event kind of a subject the operator approved on the task's card.
-const consentGranted = "granted"
+// The consent event kinds (migration 0165): a subject the operator approved on the task's card,
+// and a call a run was refused against the consent.
+const (
+	consentGranted = "granted"
+	ConsentRefused = "refused"
+)
 
 var errConsentIncomplete = errors.New("create task with consent: the consent needs subjects, a source and the origin call")
 
@@ -66,4 +70,89 @@ func (s *Store) CreateTaskWithConsent(ctx context.Context, p CreateTaskParams, s
 		return Task{}, fmt.Errorf("create task with consent: %w", err)
 	}
 	return task, nil
+}
+
+// ConsentEvent is what a run records against its task's consent: the kind (refused) and the
+// subject it concerns, with the recipients or domains a destination check refused.
+type ConsentEvent struct {
+	Kind, Tool, Action  string
+	Recipients, Domains []string
+}
+
+// consentByRun is the source and the actor of the events a run writes.
+const consentByRun = "run"
+
+// TaskConsent reads the consent of a task in its owner's identity, whose row-level security the
+// consent table enforces: read with no identity, it would answer an empty consent for every task.
+// A task with no consent rows answers an empty consent, which allows nothing.
+func (s *Store) TaskConsent(ctx context.Context, taskID string) ([]consent.Subject, error) {
+	task, err := s.consentTask(ctx, taskID)
+	if err != nil {
+		return nil, fmt.Errorf("task consent: %w", err)
+	}
+	var rows []sqlc.ListTaskConsentRow
+	err = db.WithIdentityTx(ctx, s.pool, task.identity, func(q *sqlc.Queries) error {
+		rows, err = q.ListTaskConsent(ctx, task.id)
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("task consent %s: %w", taskID, err)
+	}
+	out := make([]consent.Subject, len(rows))
+	for i, row := range rows {
+		out[i] = consent.Subject{Tool: row.Tool, Action: row.Action, Recipients: row.Recipients, Domains: row.Domains,
+			DefinitionDigest: row.DefinitionDigest.String, Tried: row.Tried}
+	}
+	return out, nil
+}
+
+// RecordConsentEvents appends a run's events to its task's consent log, all or none, in the
+// task owner's identity.
+func (s *Store) RecordConsentEvents(ctx context.Context, taskID, runID string, events []ConsentEvent) error {
+	if len(events) == 0 {
+		return nil
+	}
+	run, err := db.ParseUUID("run", runID)
+	if err != nil {
+		return fmt.Errorf("record consent events: %w", err)
+	}
+	task, err := s.consentTask(ctx, taskID)
+	if err != nil {
+		return fmt.Errorf("record consent events: %w", err)
+	}
+	return db.WithIdentityTx(ctx, s.pool, task.identity, func(q *sqlc.Queries) error {
+		for _, e := range events {
+			if err := q.InsertConsentEvent(ctx, sqlc.InsertConsentEventParams{
+				TaskID: task.id, IdentityID: task.owner, Kind: e.Kind, Tool: e.Tool, Action: e.Action,
+				Recipients: e.Recipients, Domains: e.Domains, RunID: run, Source: consentByRun, Actor: consentByRun,
+			}); err != nil {
+				return fmt.Errorf("record consent event %s %s %s: %w", e.Kind, e.Tool, e.Action, err)
+			}
+		}
+		return nil
+	})
+}
+
+// consentTask is a task's id and its owner, as the consent tables key them.
+type consentTask struct {
+	id, owner pgtype.UUID
+	identity  string
+}
+
+// consentTask reads a task's owner. Only an identity owns a consent: a task owned by the "local"
+// sentinel, or by no one, is an error, never an empty read.
+func (s *Store) consentTask(ctx context.Context, taskID string) (consentTask, error) {
+	id, err := db.ParseUUID("task", taskID)
+	if err != nil {
+		return consentTask{}, err
+	}
+	task, err := s.GetTask(ctx, taskID)
+	if err != nil {
+		return consentTask{}, err
+	}
+	owner, err := db.ParseUUID("task owner", task.IdentityID)
+	if err != nil {
+		return consentTask{}, err
+	}
+	return consentTask{id: id, owner: owner, identity: task.IdentityID}, nil
 }

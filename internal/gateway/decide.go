@@ -60,8 +60,9 @@ func needsPersonReason(subject grantSubject) string {
 const approvalNotParkedReason = "approval_not_parked: this call needs the operator's approval and the host did not hold it for one; it was not run"
 
 // Decide is the policy-enforcement point. It returns a Verdict: Allow, or Deny with the
-// reason the model reads. A nil *Gateway and any non-Strict profile short-circuit to Allow
-// with NO store write — the dev/local_trusted no-op (SC-4).
+// reason the model reads. A scheduled run's consent is checked first, on every profile and on a
+// nil *Gateway (consent.go). Past it, a nil *Gateway and any non-Strict profile short-circuit to
+// Allow with NO store write — the dev/local_trusted no-op (SC-4).
 //
 // What the call needs is read by needFor, the half Review shares; Decide adds the writes.
 // The identity's policy outranks everything below it (prd.md §5, 2026-10-09): a deny refuses
@@ -72,6 +73,9 @@ const approvalNotParkedReason = "approval_not_parked: this call needs the operat
 // (reserve.go): exactly one durable reservation start per executed call, the operator and
 // scope (when present) folded into that one start's Meta (GATE-03/04, D-03 point 2).
 func (g *Gateway) Decide(ctx context.Context, spec tools.Spec, rawArgs json.RawMessage, key ReservationKey) (Verdict, error) {
+	if verdict, handled := g.decideConsent(ctx, spec, rawArgs, key); handled {
+		return verdict, nil
+	}
 	if verdict, handled := g.decideReviewedMessage(ctx, spec, rawArgs, key); handled {
 		return verdict, nil
 	}
@@ -89,23 +93,24 @@ func (g *Gateway) Decide(ctx context.Context, spec tools.Spec, rawArgs json.RawM
 	switch n.kind {
 	case needDeniedByPolicy:
 		reason := policyDenyReason(n.subject)
-		g.recordDenyFact(ctx, spec, key, tier, reason, map[string]any{"gateway_policy": string(PolicyDeny), "reason": "policy"})
-		return Verdict{Decision: Deny, Tier: tier, Reason: reason, Refusal: true}, nil
+		g.recordDenyFact(ctx, spec, key, tier, reason, map[string]any{"gateway_policy": string(PolicyDeny), "reason": RefusalPolicy})
+		return Verdict{Decision: Deny, Tier: tier, Reason: reason, Refusal: true, RefusalCode: RefusalPolicy}, nil
 	case needPerson:
 		reason := needsPersonReason(n.subject)
-		g.recordDenyFact(ctx, spec, key, tier, reason, map[string]any{"reason": "needs_person"})
-		return Verdict{Decision: Deny, Tier: tier, Reason: reason, Refusal: true}, nil
+		g.recordDenyFact(ctx, spec, key, tier, reason, map[string]any{"reason": RefusalNeedsPerson})
+		return Verdict{Decision: Deny, Tier: tier, Reason: reason, Refusal: true, RefusalCode: RefusalNeedsPerson}, nil
 	case needNoApprover:
 		// D-03a/b: production identity is never interactive, and a run with nobody on it
 		// has no one to ask. It never pauses in place.
 		g.recordDenyFact(ctx, spec, key, tier, "gateway degraded_deny: no interactive approver",
-			map[string]any{"degraded_deny": true, "reason": "no_approver"})
-		return Verdict{Decision: Deny, Tier: tier, Reason: "no interactive approver — action declined", Refusal: true}, nil
+			map[string]any{"degraded_deny": true, "reason": RefusalNoApprover})
+		return Verdict{Decision: Deny, Tier: tier, Reason: "no interactive approver — action declined",
+			Refusal: true, RefusalCode: RefusalNoApprover}, nil
 	case needApproval:
 		// D7.7.5: the host parks a call that needs the operator before it is dispatched, so a
 		// call that still needs one here was not parked. Nobody is asked at dispatch.
-		g.recordDenyFact(ctx, spec, key, tier, approvalNotParkedReason, map[string]any{"reason": "approval_not_parked"})
-		return Verdict{Decision: Deny, Tier: tier, Reason: approvalNotParkedReason, Refusal: true}, nil
+		g.recordDenyFact(ctx, spec, key, tier, approvalNotParkedReason, map[string]any{"reason": RefusalNotParked})
+		return Verdict{Decision: Deny, Tier: tier, Reason: approvalNotParkedReason, Refusal: true, RefusalCode: RefusalNotParked}, nil
 	case needNone:
 		if !spec.Mutating {
 			// D-01e: a read-only tool call under a strict profile is a recorded decision-fact

@@ -61,7 +61,8 @@ type need struct {
 	scope      ApprovalScope
 }
 
-// needFor reads policy, grants and the accept in Decide's order, and writes nothing.
+// needFor reads policy, a run's consent, grants and the accept in Decide's order, and writes
+// nothing. A deny policy and a call that needs a person still refuse a call the consent lists.
 //
 // The hard deny comes first among the gated steps (WR-01): under server_production a gated
 // call is refused before any authorization or grant is read. A run with no responder reads
@@ -71,10 +72,11 @@ type need struct {
 // tool-sourced approval is for a call the tier does not gate. The accept never turns a refusal
 // into an allow.
 func (g *Gateway) needFor(ctx context.Context, spec tools.Spec, rawArgs json.RawMessage, key ReservationKey) need {
+	n := need{tier: classify(spec, rawArgs), subject: subjectFor(spec, rawArgs)}
+	consented := consentAllows(ctx, spec, n.subject)
 	if spec.Destructive {
 		spec.Mutating = true
 	}
-	n := need{tier: classify(spec, rawArgs), subject: subjectFor(spec, rawArgs)}
 	n.policy = g.policyFor(ctx, identityctx.IdentityID(ctx), n.subject)
 	if n.policy == PolicyAsk {
 		spec.Mutating = true
@@ -87,6 +89,10 @@ func (g *Gateway) needFor(ctx context.Context, spec tools.Spec, rawArgs json.Raw
 		n.kind = needPerson
 	case !spec.Mutating:
 		n.kind = needNone
+	case consented && n.policy != PolicyAsk:
+		// The operator approved this subject on the task's card, whatever its tier. An ask policy
+		// is them asking to be asked at every call, which a card answered once does not.
+		n.kind, n.scope = needAllowed, ScopeConsent
 	case !gated(n.tier) && n.policy != PolicyAsk:
 		n.kind = needNone
 		if call, ok := approvedCall(ctx, spec, rawArgs, key); ok {

@@ -61,6 +61,9 @@ type Verdict struct {
 	// bookkeeping. Only a refusal writes the deny fact, so it is the one deny a reload can tell
 	// apart.
 	Refusal bool
+	// RefusalCode names a refusal's reason, one of the Refusal* codes, the same word its deny
+	// fact records: a scheduled run names each refused call by it when it settles failed.
+	RefusalCode string
 	// Scope is set on an Allow that a STANDING grant produced (amendment #127) — a
 	// ScopeSession or ScopeAlways the operator granted on an earlier accept — and on one an
 	// operator's accept of the parked call authorized (tools.ApprovedCall), with the scope that
@@ -96,10 +99,21 @@ type ReservationKey struct {
 // ErrDenied is the typed error execTool returns when the gateway denies a dispatch.
 // The mutating tool is NOT executed — Decide returns before tool.Execute.
 type ErrDenied struct {
-	Reason  string
-	Tier    scoring.RiskTier
-	Refusal bool
+	Reason      string
+	Tier        scoring.RiskTier
+	Refusal     bool
+	RefusalCode string
 }
+
+// The refusal codes: the reason a deny fact records, and Verdict.RefusalCode.
+const (
+	RefusalPolicy         = "policy"
+	RefusalNeedsPerson    = "needs_person"
+	RefusalNoApprover     = "no_approver"
+	RefusalNotParked      = "approval_not_parked"
+	RefusalMessageReview  = "message_review"
+	RefusalOutsideConsent = "outside_consent"
+)
 
 // ErrOperationRejected is the replay of a terminal domain rejection.
 type ErrOperationRejected struct {
@@ -134,6 +148,7 @@ type Gateway struct {
 	policies   policyStore       // durable ask/deny narrowing (prd.md §5, 2026-10-09); nil = no policy
 
 	policyDecisions metric.Int64Counter
+	consentRefusals metric.Int64Counter
 }
 
 // New builds a Gateway over the resolved runtime profile and the append-only tool
@@ -141,7 +156,8 @@ type Gateway struct {
 // the three NewLlmAgent roots (runner, swarm, cron). It always owns a fresh
 // GatewayApprovals, so a session grant has somewhere to live.
 func New(profile config.RuntimeProfile, store reservationStore) *Gateway {
-	return &Gateway{profile: profile, store: store, approvals: NewGatewayApprovals(), policyDecisions: policyDecisions}
+	return &Gateway{profile: profile, store: store, approvals: NewGatewayApprovals(),
+		policyDecisions: policyDecisions, consentRefusals: consentRefusals}
 }
 
 // OwnsToolStartRows reports whether this gateway writes the ledger's `start` row for a tool

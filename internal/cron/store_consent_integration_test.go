@@ -236,3 +236,106 @@ func TestConsentEventsAreAppendOnly(t *testing.T) {
 		t.Fatalf("%d events outlived their task (%v), want 0", left, err)
 	}
 }
+
+// A run reads its task's consent as aura_app, in the task owner's identity: the round trip keeps
+// every subject as the card granted it, a task with no rows reads an empty consent, and a task no
+// identity owns is an error, never an empty read.
+func TestTaskConsentReadsInTheOwnersIdentity(t *testing.T) {
+	pool := migratedPool(t)
+	s := New(pool)
+	call := "call-" + uuid.NewString()
+	dropTaskAfter(t, pool, call)
+	task, err := s.CreateTaskWithConsent(consentCtx(t), consentTaskParams(call), consentSubjects(), "pause-token-1")
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	got, err := s.TaskConsent(consentCtx(t), task.ID)
+	if err != nil || len(got) != len(consentSubjects()) {
+		t.Fatalf("TaskConsent = %+v, %v; want the three subjects", got, err)
+	}
+	for _, want := range consentSubjects() {
+		i := slices.IndexFunc(got, func(s consent.Subject) bool { return s.Tool == want.Tool && s.Action == want.Action })
+		if i < 0 || got[i].Tried != want.Tried || !slices.Equal(got[i].Recipients, want.Recipients) ||
+			!slices.Equal(got[i].Domains, want.Domains) || got[i].DefinitionDigest != "" {
+			t.Errorf("subject %s %s read back as %+v", want.Tool, want.Action, got)
+		}
+	}
+
+	bare := "call-" + uuid.NewString()
+	dropTaskAfter(t, pool, bare)
+	empty, err := s.CreateTask(consentCtx(t), consentTaskParams(bare))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.TaskConsent(consentCtx(t), empty.ID); err != nil || len(got) != 0 {
+		t.Fatalf("TaskConsent of a task with no consent = %+v, %v; want empty", got, err)
+	}
+
+	local := "call-" + uuid.NewString()
+	dropTaskAfter(t, pool, local)
+	params := consentTaskParams(local)
+	params.IdentityID = "local"
+	unowned, err := s.CreateTask(consentCtx(t), params)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.TaskConsent(consentCtx(t), unowned.ID); err == nil {
+		t.Fatalf("TaskConsent of a task no identity owns = %+v, want an error", got)
+	}
+	if _, err := s.TaskConsent(consentCtx(t), uuid.NewString()); !errors.Is(err, ErrTaskNotFound) {
+		t.Fatalf("TaskConsent of a missing task = %v, want ErrTaskNotFound", err)
+	}
+}
+
+// A run's refusals land in its task's consent log, named by the run, in the owner's identity.
+func TestRecordConsentEventsWritesTheRunsRefusals(t *testing.T) {
+	pool := migratedPool(t)
+	s := New(pool)
+	call := "call-" + uuid.NewString()
+	dropTaskAfter(t, pool, call)
+	params := consentTaskParams(call)
+	task, err := s.CreateTaskWithConsent(consentCtx(t), params, consentSubjects(), "pause-token-1")
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	runID := uuid.NewString()
+	if _, err := pool.Exec(consentCtx(t), `INSERT INTO aura.agent_job_runs (id, task_id, status) VALUES ($1, $2, 'running')`, runID, task.ID); err != nil {
+		t.Fatalf("seed run: %v", err)
+	}
+	refused := []ConsentEvent{
+		{Kind: ConsentRefused, Tool: "calendar__list_events"},
+		{Kind: ConsentRefused, Tool: "task", Action: "cancel"},
+	}
+	if err := s.RecordConsentEvents(consentCtx(t), task.ID, runID, refused); err != nil {
+		t.Fatalf("RecordConsentEvents: %v", err)
+	}
+	if err := s.RecordConsentEvents(consentCtx(t), task.ID, runID, nil); err != nil {
+		t.Fatalf("no events: %v", err)
+	}
+	var rows [][2]string
+	err = pgx.BeginFunc(consentCtx(t), pool, func(tx pgx.Tx) error {
+		if err := db.SetTxIdentity(consentCtx(t), tx, params.IdentityID); err != nil {
+			return err
+		}
+		found, err := tx.Query(consentCtx(t), `SELECT tool, action FROM aura.scheduler_task_consent_events
+			WHERE task_id = $1 AND kind = 'refused' AND run_id = $2 AND source = 'run' AND actor = 'run' ORDER BY at, tool`, task.ID, runID)
+		if err != nil {
+			return err
+		}
+		defer found.Close()
+		for found.Next() {
+			var row [2]string
+			if err := found.Scan(&row[0], &row[1]); err != nil {
+				return err
+			}
+			rows = append(rows, row)
+		}
+		return found.Err()
+	})
+	if err != nil || len(rows) != 2 {
+		t.Fatalf("refused events = %v, %v; want the run's two", rows, err)
+	}
+	if err := s.RecordConsentEvents(consentCtx(t), task.ID, "not-a-run", refused); err == nil {
+		t.Fatal("an event with no run id was recorded")
+	}
+}

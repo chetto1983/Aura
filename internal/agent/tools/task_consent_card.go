@@ -20,7 +20,7 @@ func (t *TaskTool) consentQuestion(job agentJob, subjects []consent.Subject, dig
 	var open []string
 	for i, s := range subjects {
 		tools[i] = subjectLine(s)
-		if tool, ok := t.Tools.Get(s.Tool); ok && consentDestination(tool.Spec()) == consent.OpenEgress {
+		if tool, ok := t.Tools.Get(s.Tool); ok && ConsentDestination(tool.Spec()) == consent.OpenEgress {
 			open = append(open, subjectLabel(s))
 		}
 	}

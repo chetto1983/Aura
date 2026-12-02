@@ -96,8 +96,12 @@ func (h AgentJobHandler) Run(ctx context.Context, job Job) (string, error) {
 		}()
 	}
 
-	runCtx, cancel := context.WithTimeout(tools.WithScheduledRun(ctx, job.RunID), h.Meta().MaxDuration)
+	runCtx, cancel := context.WithTimeout(ctx, h.Meta().MaxDuration)
 	defer cancel()
+	runCtx, err := h.withConsent(runCtx, job)
+	if err != nil {
+		return "", err
+	}
 	// The credential is resolved ONCE per run, before the retry loop, so every
 	// auto-reject re-Run within one job stays on the SAME client (mirrors the
 	// pre-CRED-07 "one scheduled run retains one route even if the operator
@@ -127,21 +131,27 @@ func (h AgentJobHandler) Run(ctx context.Context, job Job) (string, error) {
 		}
 		return summary.String()
 	}
+	// settle ends the run on every return: a run in which any call was refused fails, naming each.
+	var refused []refusedCall
+	settle := func(err error) (string, error) {
+		return outcome(), h.settleRefused(ctx, job, refused, err)
+	}
 
 	for attempt := 0; attempt <= maxAutoRejects; attempt++ {
 		worker := newAgentWorker(h.Deps, client, cfg, loc, job.RunID, job.OriginConversationID, prior)
 		res, runErr := drain(runCtx, worker, budget, h, kept)
 		askedMutating = askedMutating || res.askedMutating
 		sendRefused = sendRefused || res.sendRefused
+		refused = append(refused, res.refused...)
 		if runErr != nil {
-			return outcome(), runFailure(runCtx, runErr, askedMutating)
+			return settle(runFailure(runCtx, runErr, askedMutating))
 		}
 		if res.content != "" {
 			appendLine(&summary, res.content)
 		}
 		pause := res.pause
 		if pause == nil {
-			return outcome(), nil
+			return settle(nil)
 		}
 		// D-25 inject-and-continue: synthesize the assistant ask_user turn + the
 		// auto-rejected RoleTool answer keyed to the pause's tool_call_id, then re-Run a
@@ -154,7 +164,7 @@ func (h AgentJobHandler) Run(ctx context.Context, job Job) (string, error) {
 		)
 	}
 	// Bounded out — the model kept asking; finalize with the marker trail (never block).
-	return outcome(), nil
+	return settle(nil)
 }
 
 // resolveLLM picks the client+config this run's worker(s) use, in priority
@@ -195,12 +205,13 @@ func (h AgentJobHandler) resolveLLM(ctx context.Context) (llm.Client, llm.Config
 
 // drainResult is what one LlmAgent invocation left: the final assistant content, the FIRST
 // ask_user pause (nil when the run finished without one), whether the model asked for a tool that
-// changes state, and whether a send to someone else was refused.
+// changes state, whether a send to someone else was refused, and every call that was refused.
 type drainResult struct {
 	content       string
 	pause         *agent.AwaitingInput
 	askedMutating bool
 	sendRefused   bool
+	refused       []refusedCall
 }
 
 // drain runs one LlmAgent invocation to completion. A pause stops the drain so the caller can
@@ -230,6 +241,9 @@ func drain(ctx context.Context, worker *agent.LlmAgent, budget *agent.Budget, h 
 		}
 		res.askedMutating = res.askedMutating || ev.AsksForChange(h.Deps.Registry)
 		res.sendRefused = res.sendRefused || h.refusedOutboundSend(ev.Actions.ToolInvocation)
+		if call, ok := h.refusedCallOf(ev.Actions.ToolInvocation); ok {
+			res.refused = append(res.refused, call)
+		}
 		if ai := ev.Actions.AwaitingInput; ai != nil {
 			res.pause = ai
 			return res, nil

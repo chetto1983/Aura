@@ -12,9 +12,12 @@ import (
 
 	"github.com/chetto1983/aura/internal/agent"
 	"github.com/chetto1983/aura/internal/agent/tools"
+	"github.com/chetto1983/aura/internal/config"
+	"github.com/chetto1983/aura/internal/gateway"
 	"github.com/chetto1983/aura/internal/idempotency"
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/messagedrafts"
+	"github.com/chetto1983/aura/internal/toolinvocations"
 )
 
 const messageOwner = "10000000-0000-4000-8000-000000000001"
@@ -361,5 +364,35 @@ func TestTheSentTimeIsInTheOperatorsZone(t *testing.T) {
 	summary, _ = h.Run(scheduledRunCtx(t), Job{TaskID: "task-1"})
 	if !strings.HasSuffix(summary, " at "+before+".") && !strings.HasSuffix(summary, " at "+time.Now().UTC().Format("15:04")+".") {
 		t.Fatalf("%q; want UTC", summary)
+	}
+}
+
+// A scheduled message's send writes its ledger rows into the conversation it was drafted in,
+// where a chat trial may run too: its end row names the run, so it never counts as a trial's
+// evidence (spec 2026-12-01, "Only chat rows count"). The dispatch marks every kind's run.
+func TestScheduledMessageLedgerRowsNameTheirRun(t *testing.T) {
+	ledger := &ledgerStore{}
+	drafts := &fakeMessageDrafts{draft: approvedDraft(t), claimOK: 1}
+	spy := &sendSpy{}
+	h := messageHandler(drafts, spy)
+	h.Gateway = gateway.New(config.ProfileSingleUserHardened, ledger)
+	if _, err := h.Run(tools.WithScheduledRun(scheduledRunCtx(t), "run-message"), Job{TaskID: "task-1", RunID: "run-message"}); err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	if spy.calls != 1 {
+		t.Fatalf("sent %d times", spy.calls)
+	}
+	ends := 0
+	for _, row := range ledger.rows {
+		if row.Event != toolinvocations.EventEnd {
+			continue
+		}
+		ends++
+		if row.Meta["scheduled_run_id"] != "run-message" {
+			t.Errorf("end row %s meta = %v, want scheduled_run_id run-message", row.ToolCallID, row.Meta)
+		}
+	}
+	if ends != 1 {
+		t.Fatalf("%d end rows, want the send's one", ends)
 	}
 }

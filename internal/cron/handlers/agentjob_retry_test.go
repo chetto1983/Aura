@@ -39,7 +39,7 @@ func runJob(t *testing.T, turns ...agenttest.FakeTurn) error {
 	reg.Register(sendTool{})
 	// A per-call timeout lets the agent's own stream retry wait its 750 ms; the zero config
 	// would expire the call before that wait and turn every failure into a deadline.
-	h := AgentJobHandler{Deps: AgentDeps{Client: fc, LLM: llm.Config{TotalTimeoutSec: 30}, Registry: reg}}
+	h := AgentJobHandler{Deps: AgentDeps{Client: fc, LLM: llm.Config{TotalTimeoutSec: 30}, Registry: reg, Consents: everyToolOf(reg)}}
 	_, err := h.Run(context.Background(), Job{Payload: []byte(`{"goal":"summarize the news"}`), StepBudget: 5, RunID: "run-retry"})
 	if err == nil {
 		t.Fatal("the scripted failure must fail the run")
@@ -198,7 +198,7 @@ func TestAgentJobRetriesAModelCallThatHungPastItsTimeout(t *testing.T) {
 			}}
 			h := AgentJobHandler{Deps: AgentDeps{
 				Client: client, LLM: llm.Config{TotalTimeoutSec: tc.callTimeout},
-				Registry: jobRegistry(), MaxDuration: tc.jobDuration,
+				Registry: jobRegistry(), Consents: jobConsent(), MaxDuration: tc.jobDuration,
 			}}
 			_, err := h.Run(context.Background(), Job{Payload: []byte(`{"goal":"summarize the news"}`), StepBudget: 5, RunID: "run-hang"})
 			if !errors.Is(err, context.DeadlineExceeded) {

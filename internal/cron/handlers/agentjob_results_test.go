@@ -16,7 +16,7 @@ import (
 func TestAJobAskedToKeepsItsToolResults(t *testing.T) {
 	t.Parallel()
 	runDir := t.TempDir()
-	h := AgentJobHandler{Deps: AgentDeps{Client: agenttest.NewFakeClient(loopTurns(2)...), Registry: jobRegistry(), RunDir: runDir}}
+	h := AgentJobHandler{Deps: AgentDeps{Client: agenttest.NewFakeClient(loopTurns(2)...), Registry: jobRegistry(), Consents: jobConsent(), RunDir: runDir}}
 	payload := []byte(`{"goal":"Write my daily briefing","keep_results":true}`)
 	if _, err := h.Run(t.Context(), Job{Payload: payload, StepBudget: 6, RunID: "run-kept"}); err != nil {
 		t.Fatal(err)
@@ -55,7 +55,7 @@ func TestAJobAskedToKeepsItsToolResults(t *testing.T) {
 func TestAJobNotAskedKeepsNothing(t *testing.T) {
 	t.Parallel()
 	runDir := t.TempDir()
-	h := AgentJobHandler{Deps: AgentDeps{Client: agenttest.NewFakeClient(loopTurns(1)...), Registry: jobRegistry(), RunDir: runDir}}
+	h := AgentJobHandler{Deps: AgentDeps{Client: agenttest.NewFakeClient(loopTurns(1)...), Registry: jobRegistry(), Consents: jobConsent(), RunDir: runDir}}
 	if _, err := h.Run(t.Context(), Job{Payload: []byte(`{"goal":"x"}`), StepBudget: 4, RunID: "run-plain"}); err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +69,7 @@ func TestAJobNotAskedKeepsNothing(t *testing.T) {
 func TestAJobThatCannotKeepItsResultsFails(t *testing.T) {
 	t.Parallel()
 	client := agenttest.NewFakeClient(loopTurns(1)...)
-	h := AgentJobHandler{Deps: AgentDeps{Client: client, Registry: jobRegistry()}}
+	h := AgentJobHandler{Deps: AgentDeps{Client: client, Registry: jobRegistry(), Consents: jobConsent()}}
 	if _, err := h.Run(t.Context(), Job{Payload: []byte(`{"goal":"x","keep_results":true}`), StepBudget: 4, RunID: "run-nodir"}); err == nil {
 		t.Fatal("keep_results with no run dir ran anyway")
 	}

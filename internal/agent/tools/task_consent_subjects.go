@@ -35,10 +35,10 @@ func ConsentTarget(spec Spec) consent.Target {
 	return consent.Target{Tool: spec.Name}
 }
 
-// consentDestination classifies a tool for its consent. Until the bridge carries the MCP
-// open-world hint, an MCP tool in none of the tables is taken as open-world: it is shown as open
-// egress, never as ordinary.
-func consentDestination(spec Spec) consent.Destination {
+// ConsentDestination classifies a tool for its consent, for the card and for a run's check alike.
+// Until the bridge carries the MCP open-world hint, an MCP tool in none of the tables is taken as
+// open-world: it is shown as open egress, never as ordinary.
+func ConsentDestination(spec Spec) consent.Destination {
 	return consent.Classify(ConsentTarget(spec), true, !spec.Mutating, spec.MCPServer != "")
 }
 
@@ -83,7 +83,7 @@ func (t *TaskTool) declaredSubjects(declared []declaredTool) ([]consent.Subject,
 	var out []consent.Subject
 	for _, d := range declared {
 		name, action := strings.TrimSpace(d.Tool), strings.TrimSpace(d.Action)
-		if name == toolSearchName {
+		if IsLoader(name) {
 			continue
 		}
 		subject, err := t.declaredSubject(name, action, d)
@@ -114,7 +114,7 @@ func (t *TaskTool) declaredSubject(name, action string, d declaredTool) (consent
 	if err := checkAction(spec, action); err != nil {
 		return consent.Subject{}, err
 	}
-	dest := consentDestination(spec)
+	dest := ConsentDestination(spec)
 	recipients, err := declaredRecipients(name, dest, d.Recipients)
 	if err != nil {
 		return consent.Subject{}, err
@@ -201,7 +201,7 @@ func (t *TaskTool) requireBindings(subjects []consent.Subject) error {
 			return fmt.Errorf("task schedule: %s is no longer one of your tools. Nothing was scheduled", s.Tool)
 		}
 		spec := tool.Spec()
-		switch consentDestination(spec) {
+		switch ConsentDestination(spec) {
 		case consent.Outbound:
 			if consent.NeedsRecipients(ConsentTarget(spec)) && len(s.Recipients) == 0 {
 				return fmt.Errorf("task schedule: %s sends to people, so tools must name its recipients. Nothing was scheduled", s.Tool)

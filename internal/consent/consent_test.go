@@ -203,3 +203,29 @@ func TestSubjectRoundTripsThroughJSON(t *testing.T) {
 		}
 	}
 }
+
+func TestFindMatchesToolAndActionExactly(t *testing.T) {
+	t.Parallel()
+	c := Consent{Subjects: []Subject{{Tool: "task", Action: "list"}, {Tool: "web_fetch", Domains: []string{"go.dev"}}}}
+	for _, tc := range []struct {
+		tool, action string
+		want         bool
+	}{
+		{"task", "list", true},
+		{"task", "cancel", false},
+		{"task", "", false},
+		{"web_fetch", "", true},
+		{"web_fetch", "get", false},
+		{"", "", false},
+	} {
+		if _, ok := c.Find(tc.tool, tc.action); ok != tc.want {
+			t.Errorf("Find(%q, %q) = %v, want %v", tc.tool, tc.action, ok, tc.want)
+		}
+	}
+	if s, ok := c.Find("web_fetch", ""); !ok || !slices.Equal(s.Domains, []string{"go.dev"}) {
+		t.Errorf("Find(web_fetch) = %+v, want its domains", s)
+	}
+	if _, ok := (Consent{}).Find("task", "list"); ok {
+		t.Error("an empty consent found a subject")
+	}
+}

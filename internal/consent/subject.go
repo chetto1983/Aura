@@ -22,6 +22,22 @@ type Subject struct {
 	Tried            bool     `json:"tried"`
 }
 
+// Consent is what a scheduled run of a task may call: the task's subjects, as its run loaded
+// them. An empty consent is still a consent, and it allows nothing.
+type Consent struct {
+	TaskID, RunID string
+	Subjects      []Subject
+}
+
+// Find returns the subject the consent holds for (tool, action), if it holds one.
+func (c Consent) Find(tool, action string) (Subject, bool) {
+	i := slices.IndexFunc(c.Subjects, func(s Subject) bool { return s.Tool == tool && s.Action == action })
+	if i < 0 {
+		return Subject{}, false
+	}
+	return c.Subjects[i], true
+}
+
 // Evidence is one call the trial made: its subject and the canonical recipients or domains it
 // reached.
 type Evidence struct {
