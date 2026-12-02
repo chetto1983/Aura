@@ -10,6 +10,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/chetto1983/aura/internal/consent"
 )
 
 // maxRedirectHops bounds the manual redirect loop (D-29 — "cap hops"; PRD suggests
@@ -67,9 +69,16 @@ func (c *Client) Fetch(ctx context.Context, convID, rawURL string) (Page, error)
 	if _, ok := allowedSchemes[strings.ToLower(u.Scheme)]; !ok {
 		return Page{}, &WebError{Code: CodeUnsupportedScheme, Message: "only http and https are supported"}
 	}
+	if err := consentHop(ctx, u); err != nil {
+		return Page{}, err
+	}
 
-	if cached, ok := c.fetchFromCache(rawURL); ok {
-		return cached, nil
+	// A scheduled run never reads the cache: a cached page may have come through a redirect its
+	// consent would refuse.
+	if _, inRun := consent.FromContext(ctx); !inRun {
+		if cached, ok := c.fetchFromCache(rawURL); ok {
+			return cached, nil
+		}
 	}
 
 	release, ok := c.hosts.acquire(ctx, u.Hostname())
@@ -202,6 +211,9 @@ func (c *Client) resolveRedirect(ctx context.Context, convID string, current *ur
 	if _, ok := allowedSchemes[strings.ToLower(next.Scheme)]; !ok {
 		return nil, &WebError{Code: CodeUnsupportedScheme, Message: "redirect to unsupported scheme"}
 	}
+	if err := consentHop(ctx, next); err != nil {
+		return nil, err
+	}
 	if _, reason := c.transport.guard.validateAndPin(ctx, convID, next.Hostname()); reason != "" {
 		return nil, &WebError{Code: CodeBlockedURL, Reason: ReasonRedirectToBlocked, Message: "redirect blocked"}
 	}
@@ -275,11 +287,15 @@ func classifyTransportErr(err error) error {
 }
 
 // classifyFetchErr is the terminal mapper: a *WebError or *internalError passes
-// through (the caller sanitizes), a leftover errRetryable becomes http_error, and
-// a deadline becomes timeout.
+// through (the caller sanitizes), a run's consent refusal passes through for the agent
+// to read as a refusal, a leftover errRetryable becomes http_error, and a deadline
+// becomes timeout.
 func (c *Client) classifyFetchErr(err error) error {
 	if we, ok := AsWebError(err); ok {
 		return we
+	}
+	if isConsentRefusal(err) {
+		return err
 	}
 	if errors.Is(err, context.DeadlineExceeded) || isNetTimeout(err) {
 		return &WebError{Code: CodeTimeout, Message: "fetch timed out"}

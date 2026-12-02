@@ -154,6 +154,9 @@ type ToolInvocation struct {
 	// RefusalCode names the gateway's refusal (gateway.Refusal*). Only a scheduled run reads it,
 	// to name what it was refused, so it stays off the wire.
 	RefusalCode string `json:"-"`
+	// RefusedDomain is the redirect hop a run's fetch was refused at, off the wire like
+	// RefusalCode: the call's arguments name only where the fetch started.
+	RefusedDomain string `json:"-"`
 	// Held marks the synthetic answer of a call that never ran: held behind a parked one, or not
 	// started because the run had stopped.
 	Held              bool           `json:"held,omitempty"`
