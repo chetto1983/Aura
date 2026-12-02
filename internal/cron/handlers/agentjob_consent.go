@@ -71,7 +71,9 @@ func (h AgentJobHandler) refusedCallOf(ctx context.Context, inv *agent.ToolInvoc
 			spec, raw := tool.Spec(), json.RawMessage(inv.Arguments)
 			call.tool, call.action = gateway.ConsentSubject(spec, raw)
 			if gateway.IsConsentRefusal(call.code) {
-				call.recipients, call.domains = gateway.OutsideConsent(ctx, spec, raw)
+				var recipients []string
+				recipients, call.domains = gateway.OutsideConsent(ctx, spec, raw)
+				call.recipients = safeRecipients(recipients)
 			}
 		}
 	}
@@ -79,6 +81,18 @@ func (h AgentJobHandler) refusedCallOf(ctx context.Context, inv *agent.ToolInvoc
 		call.domains = []string{inv.RefusedDomain}
 	}
 	return call, true
+}
+
+// safeRecipients keeps the refused recipients that can be shown: the model wrote them, and they
+// reach the run's report and its task's consent log. The refusal stands for every one dropped.
+func safeRecipients(recipients []string) []string {
+	var out []string
+	for _, r := range recipients {
+		if consent.SafeRecipient(r) {
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
 func (c refusedCall) String() string {
