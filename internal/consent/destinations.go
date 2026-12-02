@@ -162,6 +162,32 @@ func Domains(t Target, raw json.RawMessage) ([]string, error) {
 	return []string{domain}, nil
 }
 
+// DomainsOutside returns the registrable domain a call of an egress tool reaches when s does not
+// bind it; nil when s binds it, and for any other tool. A call whose URL cannot be read is an
+// error: a check that cannot read the call never lets it through.
+func DomainsOutside(t Target, s Subject, raw json.RawMessage) ([]string, error) {
+	called, err := Domains(t, raw)
+	if err != nil {
+		return nil, err
+	}
+	var outside []string
+	for _, d := range called {
+		if !bindsDomain(s, d) {
+			outside = append(outside, d)
+		}
+	}
+	return outside, nil
+}
+
+// bindsDomain reports whether s binds a registrable domain. s may store any spelling: a host, a
+// sub-host or a URL binds its registrable domain.
+func bindsDomain(s Subject, domain string) bool {
+	return slices.ContainsFunc(s.Domains, func(bound string) bool {
+		canonical, err := CanonicalDomain(bound)
+		return err == nil && canonical == domain
+	})
+}
+
 func stringOrList(raw json.RawMessage) ([]string, error) {
 	if len(raw) == 0 || string(raw) == "null" {
 		return nil, nil

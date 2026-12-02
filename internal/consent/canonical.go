@@ -78,9 +78,22 @@ func RegistrableDomain(rawURL string) (string, error) {
 		return "", fmt.Errorf("domain of %q: %w", rawURL, err)
 	}
 	scheme := strings.ToLower(u.Scheme)
-	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
-	if (scheme != "http" && scheme != "https") || host == "" {
+	if scheme != "http" && scheme != "https" {
 		return "", fmt.Errorf("domain of %q: %w", rawURL, errNotAWebURL)
+	}
+	domain, err := hostDomain(u.Hostname())
+	if err != nil {
+		return "", fmt.Errorf("domain of %q: %w", rawURL, err)
+	}
+	return domain, nil
+}
+
+// hostDomain is the registrable domain of a URL's hostname (url.URL.Hostname: no port, no IPv6
+// brackets), the one reduction RegistrableDomain and a redirect hop's check share.
+func hostDomain(hostname string) (string, error) {
+	host := strings.TrimSuffix(strings.ToLower(hostname), ".")
+	if host == "" {
+		return "", errNotAWebURL
 	}
 	if ip := net.ParseIP(host); ip != nil {
 		return ip.String(), nil
@@ -88,13 +101,9 @@ func RegistrableDomain(rawURL string) (string, error) {
 	// net/url accepts parentheses, commas and semicolons in a host; no domain holds them, and the
 	// approval card's words must be the only ones that do.
 	if strings.ContainsFunc(host, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '-' && r != '.' }) {
-		return "", fmt.Errorf("domain of %q: %w", rawURL, errNotAWebURL)
+		return "", errNotAWebURL
 	}
-	domain, err := publicsuffix.EffectiveTLDPlusOne(host)
-	if err != nil {
-		return "", fmt.Errorf("domain of %q: %w", rawURL, err)
-	}
-	return domain, nil
+	return publicsuffix.EffectiveTLDPlusOne(host)
 }
 
 // CanonicalDomain reads a domain a model declared, written as a bare host or as a URL.

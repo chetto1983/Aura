@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/chetto1983/aura/internal/agent/tools"
+	"github.com/chetto1983/aura/internal/consent"
 	"github.com/chetto1983/aura/internal/gateway"
 	"github.com/chetto1983/aura/internal/llm"
 	"github.com/chetto1983/aura/internal/pausable"
@@ -97,6 +98,9 @@ type toolRunResult struct {
 	Refused    bool
 	// RefusalCode is the gateway's code for its refusal (gateway.Refusal*), "" for any other.
 	RefusalCode string
+	// RefusedDomain is the redirect hop a run's fetch was refused at, which its arguments do not
+	// name (consent.DomainRefusal).
+	RefusedDomain string
 	// Held marks the synthetic answer of a call that never ran: held behind a parked one
 	// (parkRoundSiblings), or not started because the run had stopped.
 	Held bool
@@ -232,6 +236,8 @@ func (a *LlmAgent) runTool(ctx context.Context, budget *Budget, call llm.ToolCal
 		run.Err = err.Error()
 		if denied, ok := errors.AsType[*gateway.ErrDenied](err); ok {
 			run.Refused, run.RefusalCode = denied.Refusal, denied.RefusalCode
+		} else if refusal, ok := errors.AsType[*consent.DomainRefusal](err); ok {
+			run.Refused, run.RefusalCode, run.RefusedDomain = true, gateway.RefusalDomain, refusal.Domain
 		} else if _, ok := errors.AsType[*tools.OperatorRequiredError](err); ok {
 			run.Refused = true
 		}

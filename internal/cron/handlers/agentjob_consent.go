@@ -47,12 +47,13 @@ func (h AgentJobHandler) withConsent(ctx context.Context, job Job) (context.Cont
 }
 
 // refusedCall is one call of a run the gateway or a tool's own review refused, with the
-// recipients a send refused against the consent would have reached.
+// recipients a send, or the domain a fetch, refused against the consent would have reached.
 type refusedCall struct {
 	code       string
 	tool       string
 	action     string
 	recipients []string
+	domains    []string
 }
 
 // refusedCallOf reads a refused call from its end event; ok is false for any other event. ctx is
@@ -71,8 +72,12 @@ func (h AgentJobHandler) refusedCallOf(ctx context.Context, inv *agent.ToolInvoc
 			call.tool, call.action = gateway.ConsentSubject(spec, raw)
 			if gateway.IsConsentRefusal(call.code) {
 				call.recipients = gateway.RecipientsOutsideConsent(ctx, spec, raw)
+				call.domains = gateway.DomainsOutsideConsent(ctx, spec, raw)
 			}
 		}
+	}
+	if inv.RefusedDomain != "" {
+		call.domains = []string{inv.RefusedDomain}
 	}
 	return call, true
 }
@@ -122,7 +127,7 @@ func (h AgentJobHandler) recordRefusals(ctx context.Context, job Job, refused []
 	var subjects []consent.Subject
 	for _, c := range refused {
 		if gateway.IsConsentRefusal(c.code) {
-			subjects = append(subjects, consent.Subject{Tool: c.tool, Action: c.action, Recipients: c.recipients})
+			subjects = append(subjects, consent.Subject{Tool: c.tool, Action: c.action, Recipients: c.recipients, Domains: c.domains})
 		}
 	}
 	if len(subjects) == 0 {
