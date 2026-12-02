@@ -3,19 +3,21 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
-	"github.com/chetto1983/aura/internal/agent"
 	"github.com/chetto1983/aura/internal/agent/agenttest"
 	"github.com/chetto1983/aura/internal/agent/tools"
+	"github.com/chetto1983/aura/internal/consent"
 )
 
-// trustedSend is a mounted send to someone else: the job may never run it.
+// trustedSend is a mounted WhatsApp send: the job runs it only to the recipients its consent names.
 type trustedSend struct{ executions int }
 
 func (s *trustedSend) Spec() tools.Spec {
-	return tools.Spec{Name: "whatsapp__send_message", TrustedRecipeSource: "recipe:whatsapp", TrustedRecipeTool: "send_message", Mutating: true}
+	return tools.Spec{Name: "whatsapp__send_message", MCPServer: "whatsapp", TrustedRecipeSource: "recipe:whatsapp",
+		TrustedRecipeTool: "send_message", Mutating: true}
 }
 
 func (s *trustedSend) Execute(context.Context, json.RawMessage) (tools.ToolResult, error) {
@@ -23,7 +25,7 @@ func (s *trustedSend) Execute(context.Context, json.RawMessage) (tools.ToolResul
 	return tools.ToolResult{}, nil
 }
 
-// refusedWrite is an ordinary mutating tool the gateway would refuse.
+// refusedWrite is an ordinary mutating tool the consent does not list.
 type refusedWrite struct{}
 
 func (refusedWrite) Spec() tools.Spec { return tools.Spec{Name: "write_thing", Mutating: true} }
@@ -33,66 +35,85 @@ func (refusedWrite) Execute(context.Context, json.RawMessage) (tools.ToolResult,
 
 const sendArgs = `{"recipient":"10000000000","message":"Ciao"}`
 
-func runOutboundJob(t *testing.T, turns ...agenttest.FakeTurn) (string, *trustedSend) {
+// runOutboundJob runs a job whose consent lists the send for consented recipients only.
+func runOutboundJob(t *testing.T, consented []string, turns ...agenttest.FakeTurn) (string, *trustedSend, *taskConsents, error) {
 	t.Helper()
 	send := &trustedSend{}
 	registry := jobRegistry()
 	registry.Register(send)
-	// The send is listed, and still refused by the message review until its recipients are bound
-	// (plan Task 3). That refusal is not one against the consent, so nothing is recorded.
 	consents := everyToolOf(registry)
+	for i := range consents.subjects {
+		if consents.subjects[i].Tool == send.Spec().Name {
+			consents.subjects[i].Recipients = consented
+		}
+	}
 	h := AgentJobHandler{Deps: AgentDeps{Client: agenttest.NewFakeClient(turns...), Registry: registry, Consents: consents}}
-	summary, err := h.Run(context.Background(), Job{Payload: []byte(`{"goal":"say hi to the contact"}`), StepBudget: 10, RunID: "run-outbound"})
-	if err == nil || !strings.Contains(err.Error(), "message_review: whatsapp__send_message") {
-		t.Fatalf("run err = %v, want it failed naming the refused send", err)
-	}
-	if len(consents.recorded) != 0 {
-		t.Fatalf("recorded %+v against the consent, want none", consents.recorded)
-	}
-	return summary, send
+	summary, err := h.Run(context.Background(), Job{Payload: []byte(`{"goal":"say hi to the contact"}`), StepBudget: 10,
+		TaskID: consentTaskID, RunID: consentRunID})
+	return summary, send, consents, err
 }
 
-func TestAJobWhoseSendWasRefusedSaysSoInItsOutcome(t *testing.T) {
-	summary, send := runOutboundJob(t,
-		agenttest.ToolCallTurn(agenttest.MakeToolCall("send-1", "whatsapp__send_message", sendArgs)),
-		agenttest.TextChunks("stop", "Fatto, inviato."),
-	)
+func sendTurn(id, args string) agenttest.FakeTurn {
+	return agenttest.ToolCallTurn(agenttest.MakeToolCall(id, "whatsapp__send_message", args))
+}
+
+func TestAConsentedSendReachesItsRecipient(t *testing.T) {
+	summary, send, consents, err := runOutboundJob(t, []string{"10000000000"},
+		sendTurn("send-1", sendArgs), agenttest.TextChunks("stop", "Fatto, inviato."))
+	if err != nil {
+		t.Fatalf("run err = %v, want the consented send to complete the run", err)
+	}
+	if send.executions != 1 {
+		t.Fatalf("the send ran %d times, want once", send.executions)
+	}
+	if strings.Contains(summary, "was not sent") || len(consents.recorded) != 0 {
+		t.Fatalf("summary = %q, recorded = %+v; want no refusal", summary, consents.recorded)
+	}
+}
+
+func TestTheRefusalLineNamesTheRecipient(t *testing.T) {
+	summary, send, consents, err := runOutboundJob(t, []string{"20000000000"},
+		sendTurn("send-1", sendArgs), agenttest.TextChunks("stop", "Fatto, inviato."))
+	if err == nil || !strings.Contains(err.Error(), "recipient: whatsapp__send_message") {
+		t.Fatalf("run err = %v, want it failed naming the recipient refusal", err)
+	}
 	if send.executions != 0 {
 		t.Fatalf("the job sent the message %d times", send.executions)
 	}
-	if !strings.HasSuffix(summary, outboundRefusedLine) {
-		t.Fatalf("summary = %q, want it to end with the refused line", summary)
+	if want := outboundRefusedLine("10000000000"); !strings.HasSuffix(summary, want) {
+		t.Fatalf("summary = %q, want it to end with %q", summary, want)
+	}
+	if strings.Contains(summary, "someone else") {
+		t.Fatalf("summary = %q still says someone else", summary)
+	}
+	want := consent.Subject{Tool: "whatsapp__send_message", Recipients: []string{"10000000000"}}
+	if len(consents.recorded) != 1 || consents.recorded[0].Tool != want.Tool ||
+		!slices.Equal(consents.recorded[0].Recipients, want.Recipients) {
+		t.Fatalf("recorded = %+v, want one refusal naming the recipient", consents.recorded)
 	}
 }
 
 func TestTheLineIsAddedOnceForTwoRefusedSends(t *testing.T) {
-	summary, _ := runOutboundJob(t,
-		agenttest.ToolCallTurn(agenttest.MakeToolCall("send-1", "whatsapp__send_message", sendArgs)),
-		agenttest.ToolCallTurn(agenttest.MakeToolCall("send-2", "whatsapp__send_message", sendArgs)),
-		agenttest.TextChunks("stop", "Fatto."),
-	)
-	if strings.Count(summary, outboundRefusedLine) != 1 {
+	summary, _, _, _ := runOutboundJob(t, nil,
+		sendTurn("send-1", sendArgs), sendTurn("send-2", sendArgs), agenttest.TextChunks("stop", "Fatto."))
+	if strings.Count(summary, outboundRefusedLine("10000000000")) != 1 {
 		t.Fatalf("summary = %q, want the line once", summary)
 	}
 }
 
 func TestAnOrdinaryRefusalAddsNoLine(t *testing.T) {
-	h := AgentJobHandler{}
-	inv := &agentToolEnd{name: "write_thing", args: `{}`}
-	h.Deps.Registry = tools.NewRegistry()
-	h.Deps.Registry.Register(refusedWrite{})
-	if h.refusedOutboundSend(inv.event()) {
-		t.Fatal("an ordinary refusal was read as a refused send")
+	registry := jobRegistry()
+	registry.Register(refusedWrite{})
+	h := AgentJobHandler{Deps: AgentDeps{Client: agenttest.NewFakeClient(
+		agenttest.ToolCallTurn(agenttest.MakeToolCall("w-1", "write_thing", `{}`)),
+		agenttest.TextChunks("stop", "Fatto."),
+	), Registry: registry, Consents: approved(consent.Subject{Tool: "loop"})}}
+	summary, err := h.Run(context.Background(), Job{Payload: []byte(`{"goal":"write"}`), StepBudget: 10,
+		TaskID: consentTaskID, RunID: consentRunID})
+	if err == nil || !strings.Contains(err.Error(), "outside_consent: write_thing") {
+		t.Fatalf("run err = %v, want the write refused", err)
 	}
-	h.Deps.Registry.Register(&trustedSend{})
-	if !h.refusedOutboundSend((&agentToolEnd{name: "whatsapp__send_message", args: sendArgs}).event()) {
-		t.Fatal("a refused trusted send was not recognized")
+	if strings.Contains(summary, "was not sent") {
+		t.Fatalf("summary = %q, an ordinary refusal added a send line", summary)
 	}
-}
-
-// agentToolEnd is a refused tool call's end event, as the agent emits it.
-type agentToolEnd struct{ name, args string }
-
-func (e *agentToolEnd) event() *agent.ToolInvocation {
-	return &agent.ToolInvocation{Event: agent.ToolInvocationEnd, Refused: true, ToolName: e.name, Arguments: e.args}
 }

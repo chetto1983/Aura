@@ -46,15 +46,18 @@ func (h AgentJobHandler) withConsent(ctx context.Context, job Job) (context.Cont
 	return gateway.WithTaskConsent(ctx, consent.Consent{TaskID: job.TaskID, RunID: job.RunID, Subjects: subjects}), nil
 }
 
-// refusedCall is one call of a run the gateway or a tool's own review refused.
+// refusedCall is one call of a run the gateway or a tool's own review refused, with the
+// recipients a send refused against the consent would have reached.
 type refusedCall struct {
-	code   string
-	tool   string
-	action string
+	code       string
+	tool       string
+	action     string
+	recipients []string
 }
 
-// refusedCallOf reads a refused call from its end event; ok is false for any other event.
-func (h AgentJobHandler) refusedCallOf(inv *agent.ToolInvocation) (refusedCall, bool) {
+// refusedCallOf reads a refused call from its end event; ok is false for any other event. ctx is
+// the run's, which carries its consent.
+func (h AgentJobHandler) refusedCallOf(ctx context.Context, inv *agent.ToolInvocation) (refusedCall, bool) {
 	if inv == nil || inv.Event != agent.ToolInvocationEnd || !inv.Refused {
 		return refusedCall{}, false
 	}
@@ -64,7 +67,11 @@ func (h AgentJobHandler) refusedCallOf(inv *agent.ToolInvocation) (refusedCall, 
 	}
 	if h.Deps.Registry != nil {
 		if tool, ok := h.Deps.Registry.Get(inv.ToolName); ok {
-			call.tool, call.action = gateway.ConsentSubject(tool.Spec(), json.RawMessage(inv.Arguments))
+			spec, raw := tool.Spec(), json.RawMessage(inv.Arguments)
+			call.tool, call.action = gateway.ConsentSubject(spec, raw)
+			if gateway.IsConsentRefusal(call.code) {
+				call.recipients = gateway.RecipientsOutsideConsent(ctx, spec, raw)
+			}
 		}
 	}
 	return call, true
@@ -115,7 +122,7 @@ func (h AgentJobHandler) recordRefusals(ctx context.Context, job Job, refused []
 	var subjects []consent.Subject
 	for _, c := range refused {
 		if gateway.IsConsentRefusal(c.code) {
-			subjects = append(subjects, consent.Subject{Tool: c.tool, Action: c.action})
+			subjects = append(subjects, consent.Subject{Tool: c.tool, Action: c.action, Recipients: c.recipients})
 		}
 	}
 	if len(subjects) == 0 {

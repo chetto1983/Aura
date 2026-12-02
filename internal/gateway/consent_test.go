@@ -172,30 +172,6 @@ func TestAnAskPolicyIsNotAnsweredByTheConsent(t *testing.T) {
 	assertDenied(t, v, store)
 }
 
-// A listed send keeps today's path in this task: the message review refuses it with no reviewed
-// draft. The recipient check that lets it through comes with the recipients (plan Task 3).
-func TestAListedSendStillNeedsItsReview(t *testing.T) {
-	t.Parallel()
-	ctx := consentRun(consent.Subject{Tool: "calendar__send_email", Recipients: []string{"a@example.com"}})
-	send := json.RawMessage(`{"to":["a@example.com"],"subject":"s","body":"b"}`)
-	for _, profile := range allProfiles {
-		v, err := New(profile, &fakeStore{}).Decide(ctx, sendEmailSpec(), send, testKey())
-		if err != nil || v.Decision != Deny || v.RefusalCode != RefusalMessageReview || strings.Contains(v.Reason, "cannot be reviewed") {
-			t.Errorf("%s: listed send = %+v, %v; want the message review's refusal", profile, v, err)
-		}
-	}
-	// A listed invite, which no draft reviews, is not widened by the consent either: it is
-	// reserved as today, under its own tier, with no consent scope.
-	v, store := unattended(t, consentRun(consent.Subject{Tool: "calendar__create_event"}), nil,
-		createEventSpec(), json.RawMessage(`{"title":"x","attendees":["b@example.com"]}`))
-	if v.Decision != Allow || v.Scope == ScopeConsent {
-		t.Fatalf("listed invite = %+v, want today's ungated allow", v)
-	}
-	if n := len(store.reserves()); n != 1 {
-		t.Fatalf("%d reservations, want one", n)
-	}
-}
-
 func TestNoConsentOnContextKeepsTodaysPath(t *testing.T) {
 	t.Parallel()
 	g, store, ctx := approvedGateway()

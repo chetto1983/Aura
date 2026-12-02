@@ -26,11 +26,20 @@ func reviewedMessageClaim(ctx context.Context) (messagedrafts.Draft, bool) {
 // decideReviewedMessage checks the claimed draft before policy shortcuts. A
 // reviewed send skips generic standing approvals, but still enters the normal
 // operation registry and reservation ledger under a strict profile.
+//
+// A scheduled run's send its consent covers needs no claim: the operator saw its recipients on
+// the task's card, and needFor reserves it as a reviewed send. Its arguments must still be ones a
+// draft accepts, so a field no draft has, such as a bcc, cannot reach anyone the card did not show.
 func (g *Gateway) decideReviewedMessage(ctx context.Context, spec tools.Spec, args json.RawMessage, key ReservationKey) (Verdict, bool) {
 	target, protected := messagedrafts.TrustedOutboundTarget(spec)
 	claim, present := reviewedMessageClaim(ctx)
 	if !protected && !present {
 		return Verdict{}, false
+	}
+	if protected && !present && consentAllows(ctx, spec, args) {
+		if _, err := messagedrafts.MergeApprovedArgs(target, args, nil); err == nil {
+			return Verdict{}, false
+		}
 	}
 	if !protected || !present || !claim.MatchesDispatch(identityctx.IdentityID(ctx), spec.Name, target, args) ||
 		key.ConversationID != claim.ConversationID || key.ToolCallID != claim.ToolCallID || key.RequestID != claim.ID {

@@ -113,6 +113,7 @@ const (
 	RefusalNotParked      = "approval_not_parked"
 	RefusalMessageReview  = "message_review"
 	RefusalOutsideConsent = "outside_consent"
+	RefusalRecipient      = "recipient"
 )
 
 // ErrOperationRejected is the replay of a terminal domain rejection.

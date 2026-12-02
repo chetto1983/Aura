@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 )
 
 // Destination is where a subject's call can carry data: nowhere a consent binds (None), to the
@@ -114,6 +115,29 @@ func Recipients(t Target, raw json.RawMessage) ([]string, error) {
 		}
 	}
 	return sortedSet(out), nil
+}
+
+var errNoRecipient = errors.New("recipients: the call names no recipient")
+
+// RecipientsOutside returns the canonical recipients a call of an outbound tool names that s does
+// not bind, sorted; nil when s binds them all, and for any other tool. s may store any spelling.
+// A call whose recipients cannot be read, or a send that names nobody, is an error: a check that
+// cannot read the call never lets it through.
+func RecipientsOutside(t Target, s Subject, raw json.RawMessage) ([]string, error) {
+	called, err := Recipients(t, raw)
+	if err != nil {
+		return nil, err
+	}
+	if len(called) == 0 && NeedsRecipients(t) {
+		return nil, errNoRecipient
+	}
+	var outside []string
+	for _, r := range called {
+		if !slices.ContainsFunc(s.Recipients, func(bound string) bool { return CanonicalRecipient(bound) == r }) {
+			outside = append(outside, r)
+		}
+	}
+	return outside, nil
 }
 
 // Domains reads the registrable domain of a call of an egress tool; nil for any other tool. A

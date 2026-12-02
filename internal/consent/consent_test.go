@@ -229,3 +229,52 @@ func TestFindMatchesToolAndActionExactly(t *testing.T) {
 		t.Error("an empty consent found a subject")
 	}
 }
+
+// Review Focus 4 of plan 2026-12-01-trial-consent-core: a recipient matches whichever of its
+// spellings the card stored and the call names.
+func TestRecipientsMatchAcrossSpellings(t *testing.T) {
+	t.Parallel()
+	email := Target{"recipe:calendar", "send_email"}
+	whatsApp := Target{"recipe:whatsapp", "send_message"}
+	for _, tc := range []struct {
+		name    string
+		target  Target
+		bound   []string
+		call    string
+		outside []string
+	}{
+		{"mixed-case email", email, []string{"davide@example.com"}, `{"to":["Davide@Example.COM"]}`, nil},
+		{"email bound in another case", email, []string{"Davide@Example.COM"}, `{"to":["davide@example.com"]}`, nil},
+		{"number against its JID", whatsApp, []string{"393331234567@s.whatsapp.net"}, `{"recipient":"+39 333 1234567"}`, nil},
+		{"JID against its number", whatsApp, []string{"+39 333 1234567"}, `{"recipient":"393331234567@s.whatsapp.net"}`, nil},
+		{"a different number", whatsApp, []string{"393331234567@s.whatsapp.net"}, `{"recipient":"+39 333 7654321"}`, []string{"393337654321"}},
+		{"one of several outside", email, []string{"a@x.it"}, `{"to":["A@x.it","b@x.it"],"cc":["c@x.it"]}`, []string{"b@x.it", "c@x.it"}},
+		{"duplicates in two spellings", email, []string{"a@x.it"}, `{"to":["a@x.it"," A@X.IT "],"cc":["a@X.it"]}`, nil},
+		{"a subject bound to nobody", email, nil, `{"to":["a@x.it"]}`, []string{"a@x.it"}},
+	} {
+		outside, err := RecipientsOutside(tc.target, Subject{Recipients: tc.bound}, json.RawMessage(tc.call))
+		if err != nil || !slices.Equal(outside, tc.outside) {
+			t.Errorf("%s: RecipientsOutside = %v, %v; want %v", tc.name, outside, err, tc.outside)
+		}
+	}
+}
+
+// A send whose recipients cannot be read, or that names nobody, is an error, never an empty set
+// inside the consent. An event may name nobody: it reaches no one.
+func TestASendThatNamesNobodyIsNotInsideTheConsent(t *testing.T) {
+	t.Parallel()
+	bound := Subject{Recipients: []string{"a@x.it"}}
+	email := Target{"recipe:calendar", "send_email"}
+	for _, raw := range []string{`{}`, `{"to":[]}`, `{"to":[" "]}`, `{"to":42}`, `not json`, `null`} {
+		if outside, err := RecipientsOutside(email, bound, json.RawMessage(raw)); err == nil {
+			t.Errorf("RecipientsOutside(%s) = %v, want an error", raw, outside)
+		}
+	}
+	event := Target{"recipe:calendar", "create_event"}
+	if outside, err := RecipientsOutside(event, Subject{}, json.RawMessage(`{"title":"x"}`)); err != nil || outside != nil {
+		t.Errorf("an event with no attendees = %v, %v; want inside", outside, err)
+	}
+	if outside, err := RecipientsOutside(Target{"", "web_fetch"}, Subject{}, json.RawMessage(`{"url":"https://go.dev"}`)); err != nil || outside != nil {
+		t.Errorf("a tool that is not outbound = %v, %v; want nil", outside, err)
+	}
+}

@@ -120,28 +120,22 @@ func (h AgentJobHandler) Run(ctx context.Context, job Job) (string, error) {
 		{Role: llm.RoleUser, Content: goal},
 	}
 	var summary strings.Builder
-	askedMutating, sendRefused := false, false
+	askedMutating := false
 	loc := h.Deps.clockLocation(runCtx)
-	// outcome closes the summary on every return: a job whose send to someone else was refused
-	// says so once, after whatever the model claimed.
-	outcome := func() string {
-		if sendRefused {
-			appendLine(&summary, outboundRefusedLine)
-			sendRefused = false
-		}
-		return summary.String()
-	}
-	// settle ends the run on every return: a run in which any call was refused fails, naming each.
+	// settle ends the run on every return: a send refused against the consent is named after
+	// whatever the model claimed, and a run in which any call was refused fails, naming each.
 	var refused []refusedCall
 	settle := func(err error) (string, error) {
-		return outcome(), h.settleRefused(ctx, job, refused, err)
+		for _, line := range refusedRecipientLines(refused) {
+			appendLine(&summary, line)
+		}
+		return summary.String(), h.settleRefused(ctx, job, refused, err)
 	}
 
 	for attempt := 0; attempt <= maxAutoRejects; attempt++ {
 		worker := newAgentWorker(h.Deps, client, cfg, loc, job.RunID, job.OriginConversationID, prior)
 		res, runErr := drain(runCtx, worker, budget, h, kept)
 		askedMutating = askedMutating || res.askedMutating
-		sendRefused = sendRefused || res.sendRefused
 		refused = append(refused, res.refused...)
 		if runErr != nil {
 			return settle(runFailure(runCtx, runErr, askedMutating))
@@ -205,12 +199,11 @@ func (h AgentJobHandler) resolveLLM(ctx context.Context) (llm.Client, llm.Config
 
 // drainResult is what one LlmAgent invocation left: the final assistant content, the FIRST
 // ask_user pause (nil when the run finished without one), whether the model asked for a tool that
-// changes state, whether a send to someone else was refused, and every call that was refused.
+// changes state, and every call that was refused.
 type drainResult struct {
 	content       string
 	pause         *agent.AwaitingInput
 	askedMutating bool
-	sendRefused   bool
 	refused       []refusedCall
 }
 
@@ -240,8 +233,7 @@ func drain(ctx context.Context, worker *agent.LlmAgent, budget *agent.Budget, h 
 			return res, err
 		}
 		res.askedMutating = res.askedMutating || ev.AsksForChange(h.Deps.Registry)
-		res.sendRefused = res.sendRefused || h.refusedOutboundSend(ev.Actions.ToolInvocation)
-		if call, ok := h.refusedCallOf(ev.Actions.ToolInvocation); ok {
+		if call, ok := h.refusedCallOf(ctx, ev.Actions.ToolInvocation); ok {
 			res.refused = append(res.refused, call)
 		}
 		if ai := ev.Actions.AwaitingInput; ai != nil {
