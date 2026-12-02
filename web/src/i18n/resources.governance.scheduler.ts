@@ -26,6 +26,7 @@ export const schedulerEn = {
   pausedAfterFailures_one: 'Paused after {{count}} failed run',
   pausedAfterFailures_other: 'Paused after {{count}} failed runs',
   pausedIdentityDeactivated: 'Paused: identity deactivated',
+  pausedForConsent: 'Paused: needs re-approval',
   kind: {
     pim_watch: 'Mail and calendar watch',
     pim_digest: 'Mail and calendar digest',
@@ -101,6 +102,7 @@ export const schedulerIt = {
   pausedAfterFailures_one: 'In pausa dopo {{count}} esecuzione fallita',
   pausedAfterFailures_other: 'In pausa dopo {{count}} esecuzioni fallite',
   pausedIdentityDeactivated: 'In pausa: identità disattivata',
+  pausedForConsent: 'In pausa: serve una nuova approvazione',
   kind: {
     pim_watch: 'Controllo di posta e calendario',
     pim_digest: 'Riepilogo di posta e calendario',

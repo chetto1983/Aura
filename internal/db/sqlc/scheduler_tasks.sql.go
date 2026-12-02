@@ -840,7 +840,7 @@ const resumeTaskRow = `-- name: ResumeTaskRow :execrows
 UPDATE aura.scheduler_tasks
 SET status = 'active', paused_reason = NULL, consecutive_failures = 0, transient_retries = 0,
     next_run_at = $2, updated_at = now()
-WHERE id = $1 AND status = 'paused'
+WHERE id = $1 AND status = 'paused' AND paused_reason IS DISTINCT FROM 'consent'
 `
 
 type ResumeTaskRowParams struct {
@@ -850,7 +850,8 @@ type ResumeTaskRowParams struct {
 
 // Reactivate a paused task at the next fire the caller computed from now, clearing the
 // failure count that may have paused it and any retry it was waiting for. Returns rows
-// affected (a non-paused task misses).
+// affected: a task that is not paused misses, and so does one paused for its consent, which only
+// its operator's re-approval lifts (migration 0166).
 func (q *Queries) ResumeTaskRow(ctx context.Context, arg ResumeTaskRowParams) (int64, error) {
 	result, err := q.db.Exec(ctx, resumeTaskRow, arg.ID, arg.NextRunAt)
 	if err != nil {

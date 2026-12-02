@@ -416,6 +416,7 @@ func TestSchedulerResumeConflicts(t *testing.T) {
 	}{
 		{"not paused", fmt.Errorf("resume: %w", cron.ErrTaskNotFound), "not paused"},
 		{"one-shot in the past", fmt.Errorf("resume: %w", cron.ErrResumePastOneShot), "edit it to a new time"},
+		{"paused for its consent", fmt.Errorf("resume: %w", cron.ErrResumeNeedsReapproval), "needs re-approval"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			board := &scriptedSchedulerBoard{getTask: cron.Task{Kind: cron.KindReminder, Status: "paused"}, resumeErr: tc.err}

@@ -893,7 +893,8 @@ type Querier interface {
 	ResolveIngestionJobAwaitingInput(ctx context.Context, arg ResolveIngestionJobAwaitingInputParams) (int64, error)
 	// Reactivate a paused task at the next fire the caller computed from now, clearing the
 	// failure count that may have paused it and any retry it was waiting for. Returns rows
-	// affected (a non-paused task misses).
+	// affected: a task that is not paused misses, and so does one paused for its consent, which only
+	// its operator's re-approval lifts (migration 0166).
 	ResumeTaskRow(ctx context.Context, arg ResumeTaskRowParams) (int64, error)
 	RetellPIMWatchAlarm(ctx context.Context, arg RetellPIMWatchAlarmParams) error
 	RetellPIMWatchAlerts(ctx context.Context, arg RetellPIMWatchAlertsParams) error

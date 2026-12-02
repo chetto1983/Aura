@@ -79,7 +79,16 @@ function statusLabel(task: SchedulerTask, t: TFunction): string {
   if (task.PausedReason === 'identity_deactivated') {
     return t('governance.scheduler.pausedIdentityDeactivated');
   }
+  if (task.PausedReason === 'consent') {
+    return t('governance.scheduler.pausedForConsent');
+  }
   return t('governance.scheduler.paused');
+}
+
+// A task paused for its consent comes back only through a new chat trial: the server refuses
+// its resume (409), so the board does not offer one.
+function resumable(task: SchedulerTask): boolean {
+  return task.Cancellable && task.Status === 'paused' && task.PausedReason !== 'consent';
 }
 
 // kindLabel gives the mail watch's two kinds a readable name, because nobody typed them. Every
@@ -274,7 +283,7 @@ export function SchedulerBoard() {
                     )}
                   </Button>
                 )}
-                {task.Cancellable && task.Status === 'paused' && (
+                {resumable(task) && (
                   <Button
                     type="button"
                     size="icon"

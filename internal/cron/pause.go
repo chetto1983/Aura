@@ -25,6 +25,9 @@ const (
 	// PausedByIdentityDeactivated is a task whose owner was deactivated (migration 0150). The
 	// purge deletes it when the grace window ends.
 	PausedByIdentityDeactivated = "identity_deactivated"
+	// PausedByConsent is an agent_job held until its operator approves its consent again
+	// (migration 0166). A resume never lifts it.
+	PausedByConsent = "consent"
 )
 
 const defaultPauseAfterFailures = 3
@@ -32,6 +35,11 @@ const defaultPauseAfterFailures = 3
 // ErrResumePastOneShot is a paused one-shot whose fire time has passed: resuming cannot give
 // it a next fire, so it has to be edited to a new time instead.
 var ErrResumePastOneShot = errors.New("its one-shot time has passed; edit it to a new time instead of resuming it")
+
+// ErrResumeNeedsReapproval is a task paused for its consent: only its operator's re-approval of
+// the tools it may use brings it back, or a new chat trial that schedules it again.
+var ErrResumeNeedsReapproval = errors.New("this task needs re-approval of the tools it may use, not a resume; " +
+	"ask Aura in chat to do it once and schedule it again")
 
 // IsPausableKind reports whether a task of this kind may be paused, by the operator or by
 // the scheduler. It is the cancel rule: a task the operator may not stop may not be paused. A
@@ -98,14 +106,15 @@ func (s *Store) CancelIdentityMessageTasks(ctx context.Context, identityID strin
 
 // ResumeTask reactivates a paused task and returns its next fire, computed from now so the
 // windows it missed while paused are not replayed. A task that is not paused is
-// ErrTaskNotFound; a one-shot whose time has passed is ErrResumePastOneShot.
+// ErrTaskNotFound; one paused for its consent is ErrResumeNeedsReapproval; a one-shot whose time
+// has passed is ErrResumePastOneShot.
 func (s *Store) ResumeTask(ctx context.Context, id string, now time.Time) (time.Time, error) {
 	task, err := s.GetTask(ctx, id)
 	if err != nil {
 		return time.Time{}, fmt.Errorf("resume task: %w", err)
 	}
-	if task.Status != "paused" {
-		return time.Time{}, fmt.Errorf("resume task %q: %w", id, ErrTaskNotFound)
+	if err := resumable(task); err != nil {
+		return time.Time{}, fmt.Errorf("resume task %q: %w", id, err)
 	}
 	next, err := ResumeFire(task, now)
 	if err != nil {
@@ -120,9 +129,25 @@ func (s *Store) ResumeTask(ctx context.Context, id string, now time.Time) (time.
 		return time.Time{}, fmt.Errorf("resume task %q: %w", id, err)
 	}
 	if n == 0 {
-		return time.Time{}, fmt.Errorf("resume task %q: %w", id, ErrTaskNotFound)
+		// The row changed between the read and the update: say what it is now.
+		missed := ErrTaskNotFound
+		if current, err := s.GetTask(ctx, id); err == nil && current.PausedReason == PausedByConsent {
+			missed = ErrResumeNeedsReapproval
+		}
+		return time.Time{}, fmt.Errorf("resume task %q: %w", id, missed)
 	}
 	return next, nil
+}
+
+// resumable is why a task cannot be resumed, or nil.
+func resumable(task Task) error {
+	switch {
+	case task.Status != "paused":
+		return ErrTaskNotFound
+	case task.PausedReason == PausedByConsent:
+		return ErrResumeNeedsReapproval
+	}
+	return nil
 }
 
 // ResumeFire is the next fire of a resumed task: its own schedule evaluated from now.

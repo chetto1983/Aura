@@ -108,16 +108,19 @@ func (s *Server) handleSchedulerPause(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleSchedulerResume serves POST /api/governance/scheduler/{id}/resume: reactivates a paused
-// task at its next fire from now. A one-shot whose time has passed cannot resume → 409.
+// task at its next fire from now. A one-shot whose time has passed, and a task paused for its
+// consent, cannot resume → 409.
 func (s *Server) handleSchedulerResume(w http.ResponseWriter, r *http.Request) {
 	_, id, ok := s.schedulerMutable(w, r)
 	if !ok {
 		return
 	}
 	next, err := s.governance.Scheduler.ResumeTask(r.Context(), id, time.Now())
-	if errors.Is(err, cron.ErrResumePastOneShot) {
-		writeJSONStatus(w, http.StatusConflict, map[string]string{"error": cron.ErrResumePastOneShot.Error()})
-		return
+	for _, refused := range []error{cron.ErrResumePastOneShot, cron.ErrResumeNeedsReapproval} {
+		if errors.Is(err, refused) {
+			writeJSONStatus(w, http.StatusConflict, map[string]string{"error": refused.Error()})
+			return
+		}
 	}
 	if err != nil {
 		s.writeSchedulerMutateErr(w, err, "task is not paused")

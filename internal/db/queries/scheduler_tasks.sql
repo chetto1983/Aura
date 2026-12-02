@@ -222,11 +222,12 @@ DELETE FROM aura.scheduler_tasks WHERE identity_id = $1 AND kind = ANY(@kinds::t
 -- name: ResumeTaskRow :execrows
 -- Reactivate a paused task at the next fire the caller computed from now, clearing the
 -- failure count that may have paused it and any retry it was waiting for. Returns rows
--- affected (a non-paused task misses).
+-- affected: a task that is not paused misses, and so does one paused for its consent, which only
+-- its operator's re-approval lifts (migration 0166).
 UPDATE aura.scheduler_tasks
 SET status = 'active', paused_reason = NULL, consecutive_failures = 0, transient_retries = 0,
     next_run_at = $2, updated_at = now()
-WHERE id = $1 AND status = 'paused';
+WHERE id = $1 AND status = 'paused' AND paused_reason IS DISTINCT FROM 'consent';
 
 -- name: RecordTaskRunOutcome :one
 -- One finished run's effect on its task, in one statement: a success resets the failure count;
