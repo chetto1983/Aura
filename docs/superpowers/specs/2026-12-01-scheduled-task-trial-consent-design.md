@@ -129,6 +129,16 @@ Date: 2026-12-01.
 
 - **Redirects:** `web_fetch` re-checks every redirect hop's host against the set, so an open redirect on a consented site cannot leave it. The fetcher already refuses to auto-follow and revalidates each hop for SSRF (`internal/web/transport.go:44,80`); the domain check joins that hop check.
 - **`web_search` is not an egress subject.** Its query goes to SearXNG's engines, not to a host the content's author controls.
+- **Any site (operator, 2026-12-02).** The operator's case: "se chiediamo all'agente di riassumere tutte le notizie come fa?" A task whose goal needs sites the trial cannot list (the day's news, open research) would have every new site refused.
+  - **How it is declared:** such a task declares the egress subject with the single domain `*`, meaning any site.
+  - **What the card shows:** the subject reads "qualunque sito", and it is listed on the open-egress line ("può inviare dati a qualunque sito"), as `shell_exec` is. The operator approves it knowing that.
+  - **What it changes at run time:** the domain check and the redirect-hop check pass for any host. The other checks still apply: subject listed, SSRF, the run's other subjects.
+  - **What `*` may and may not be:**
+    - It is valid only alone, and only on an egress subject.
+    - A recipient is never `*`.
+    - The trial's fetched domains do not narrow a declared `*`.
+  - **The default stays bound:** an egress subject with no `*` keeps the domains of its trial and declaration.
+  - **Threat:** a run that reads private data (mail) and holds `web_fetch` on any site can carry that data out in a URL after an injected instruction. That is the harm the binding contains. The label makes the trade visible on the card instead of filtering it, as for every open-egress subject.
 
 **Open-egress subjects** can reach any public host in a way no argument names:
 - `shell_exec` and the other box tools: the box has full public internet;
