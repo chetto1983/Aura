@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"strings"
@@ -16,17 +17,21 @@ import (
 	"github.com/chetto1983/aura/internal/web"
 )
 
-// hopEngine stands for the fetcher: golang.org redirects to go.dev, which the run's consent may
-// not bind. It counts the fetches the gateway let through.
-type hopEngine struct{ fetches int }
+// hopEngine stands for the fetcher: golang.org redirects to its host, go.dev unless set, which
+// the run's consent may not bind. It counts the fetches the gateway let through.
+type hopEngine struct {
+	host    string
+	fetches int
+}
 
 func (e *hopEngine) Fetch(ctx context.Context, _, _ string) (web.Page, error) {
 	e.fetches++
+	host := cmp.Or(e.host, "go.dev")
 	c, _ := consent.FromContext(ctx)
-	if !consent.DomainAllowed(c, "web_fetch", "", "go.dev") {
-		return web.Page{}, consent.RefuseHost("web_fetch", "go.dev")
+	if !consent.DomainAllowed(c, "web_fetch", "", host) {
+		return web.Page{}, consent.RefuseHost("web_fetch", host)
 	}
-	return web.Page{Title: "Documentation", URL: "https://go.dev/doc/"}, nil
+	return web.Page{Title: "Documentation", URL: "https://" + host + "/doc/"}, nil
 }
 
 // loadedWebFetch is web_fetch already loaded, so the job's one call runs without a tool_search.
@@ -41,6 +46,12 @@ func (f loadedWebFetch) Spec() tools.Spec {
 func runFetchJob(t *testing.T, g *gateway.Gateway, domains []string, url string) (*hopEngine, *taskConsents, error) {
 	t.Helper()
 	engine := &hopEngine{}
+	consents, err := runFetchJobOn(t, engine, g, domains, url)
+	return engine, consents, err
+}
+
+func runFetchJobOn(t *testing.T, engine *hopEngine, g *gateway.Gateway, domains []string, url string) (*taskConsents, error) {
+	t.Helper()
 	registry := jobRegistry()
 	registry.Register(loadedWebFetch{&tools.WebFetch{Engine: engine}})
 	consents := approved(consent.Subject{Tool: "web_fetch", Domains: domains})
@@ -52,7 +63,21 @@ func runFetchJob(t *testing.T, g *gateway.Gateway, domains []string, url string)
 	// cmd/aura's dispatch marks a scheduled run's ctx before the handler runs it.
 	ctx := tools.WithScheduledRun(identityctx.WithIdentityID(context.Background(), messageOwner), consentRunID)
 	_, err := h.Run(ctx, consentJob())
-	return engine, consents, err
+	return consents, err
+}
+
+// A redirect to a host with no registrable domain is refused and recorded with no domain: the
+// host's words never reach the consent log as one.
+func TestARefusedHopWithNoDomainIsRecordedWithNone(t *testing.T) {
+	for _, host := range []string{"*", "go.dev,evil.org"} {
+		consents, err := runFetchJobOn(t, &hopEngine{host: host}, nil, []string{"golang.org"}, "https://golang.org/doc/")
+		if err == nil || !strings.Contains(err.Error(), "domain: web_fetch") {
+			t.Fatalf("%s: run err = %v, want it failed naming the domain refusal", host, err)
+		}
+		if len(consents.recorded) != 1 || consents.recorded[0].Tool != "web_fetch" || consents.recorded[0].Domains != nil {
+			t.Fatalf("%s: recorded = %+v, want one web_fetch refusal with no domain", host, consents.recorded)
+		}
+	}
 }
 
 func TestARefusedRedirectHopFailsTheRunNamingItsDomain(t *testing.T) {

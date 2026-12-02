@@ -30,16 +30,22 @@ func DomainAllowed(c Consent, tool, action, host string) bool {
 // is never dialed, and a redirect to it is not followed.
 type DomainRefusal struct{ Tool, Domain string }
 
-// RefuseHost names the refused hop by its registrable domain, or by its hostname when it has none.
+// RefuseHost names the refused hop by its registrable domain. A host with none (`*`, a host with
+// a comma, a public suffix) is named by no domain: its words would reach the run's consent log
+// as if they were one, as the gateway records no domain for a URL it cannot read.
 func RefuseHost(tool, host string) *DomainRefusal {
 	domain, err := hostDomain(host)
 	if err != nil {
-		domain = host
+		domain = ""
 	}
 	return &DomainRefusal{Tool: tool, Domain: domain}
 }
 
 func (e *DomainRefusal) Error() string {
+	if e.Domain == "" {
+		return "`" + e.Tool + "` did not reach a host that has no registrable domain, not even through a redirect: " +
+			"no approved domain can bind it. Report it; do not retry."
+	}
 	return "`" + e.Domain + "` is not among this scheduled task's approved domains: `" + e.Tool +
 		"` did not reach it, not even through a redirect. Report it; do not retry."
 }

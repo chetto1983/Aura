@@ -40,10 +40,24 @@ func TestDomainAllowedReducesAHostAsDomainsDoes(t *testing.T) {
 
 func TestARefusedHostIsNamedByItsDomain(t *testing.T) {
 	t.Parallel()
-	for host, want := range map[string]string{"Blog.Go.Dev": "go.dev", "localhost": "localhost"} {
-		if got := RefuseHost("web_fetch", host); got.Domain != want || !strings.Contains(got.Error(), "`"+want+"`") ||
+	if got := RefuseHost("web_fetch", "Blog.Go.Dev"); got.Domain != "go.dev" || !strings.Contains(got.Error(), "`go.dev`") ||
+		!strings.HasSuffix(got.Error(), "Report it; do not retry.") {
+		t.Errorf("RefuseHost(Blog.Go.Dev) = %+v %q, want it named go.dev", got, got.Error())
+	}
+}
+
+// A host with no registrable domain is refused naming no domain, so its words never reach the
+// run's consent log as one.
+func TestARefusedHostWithNoDomainIsNamedByNone(t *testing.T) {
+	t.Parallel()
+	for _, host := range []string{"localhost", "*", "go.dev,evil.org", "co.uk", "", "go.dev;x"} {
+		got := RefuseHost("web_fetch", host)
+		if got.Domain != "" || !strings.Contains(got.Error(), "no registrable domain") || strings.Contains(got.Error(), "``") ||
 			!strings.HasSuffix(got.Error(), "Report it; do not retry.") {
-			t.Errorf("RefuseHost(%q) = %+v %q, want it named %q", host, got, got.Error(), want)
+			t.Errorf("RefuseHost(%q) = %+v %q, want no domain and the no-domain reason", host, got, got.Error())
+		}
+		if host != "" && strings.Contains(got.Error(), host) {
+			t.Errorf("RefuseHost(%q): reason %q repeats the host", host, got.Error())
 		}
 	}
 }
