@@ -72,7 +72,8 @@ var scheduledConsentCards = []lineCard{{
 		{"goal", "goal: ", "obiettivo: "},
 		{"schedule", "schedule: ", "pianificazione: "},
 		{"when", "first run: ", "prima esecuzione: "},
-		{"tools", "tools: ", "strumenti: "},
+		// No space after the Italian label: italianConsentTools starts the subjects on their own line.
+		{"tools", "tools: ", "strumenti:"},
 		{"open", "can send data to any site: ", "può inviare dati a qualunque sito: "},
 	},
 }}
