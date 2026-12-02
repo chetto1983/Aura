@@ -217,7 +217,7 @@ func TestTheConsentCardRendersInItalian(t *testing.T) {
 		"obiettivo: [aura-misura] summarise go.dev",
 		"pianificazione: una volta",
 		"prima esecuzione: 02/12 07:30 (Europe/Rome)",
-		"strumenti: ",
+		"strumenti:",
 		"✓ web_fetch (domini: go.dev)",
 		"⚠ calendar__send_email (destinatari: a@x.it)",
 		"⚠ shell_exec",
@@ -226,6 +226,9 @@ func TestTheConsentCardRendersInItalian(t *testing.T) {
 	}, "\n")
 	if got := RenderItalian(p, question); got != want {
 		t.Fatalf("Italian card:\n%s\nwant:\n%s", got, want)
+	}
+	if got := RenderItalian(p, question); strings.Contains(got, " \n") {
+		t.Errorf("Italian card has a line ending in a space:\n%q", got)
 	}
 	none := strings.Replace(question, "can send data to any site: shell_exec", "can send data to any site: none", 1)
 	if p, ok := derived(ScheduledConsentKey, none); !ok || !strings.Contains(RenderItalian(p, none), "può inviare dati a qualunque sito: nessuno") {
