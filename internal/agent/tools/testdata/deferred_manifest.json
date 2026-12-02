@@ -4992,8 +4992,8 @@
   {
     "name": "task",
     "deferred": true,
-    "summary": "Your scheduler and timer (scheduling): schedule future, periodic or recurring work — a reminder or message to send the operator later on WhatsApp, Telegram or email (in 10 minutes, tomorrow at 9), agent_job wake-ups, every N minutes or on a cron; list, pause, resume, cancel, or run one now.",
-    "description": "Aura's scheduler, timer and scheduling wake-up: manage scheduled work via a single action enum. action=schedule creates a one-shot (at), interval (every), or cron task of a kind (reminder|agent_job|backup_postgres); action=list shows active, paused and awaiting-approval tasks; action=cancel/run_now/pause/resume operate on a task_id; call action=cancel directly and never ask the operator beforehand; for a task this conversation did not schedule, Aura asks the operator itself. The scheduler pauses a task by itself after repeated failed runs; list marks it, and it should be resumed only once the cause is fixed. When the operator asks for recurring or future work (a daily summary, a morning digest, a periodic check, a reminder, something later or tomorrow), or when you need to wake up later to check on something, schedule it here instead of trying to do it now: a reminder delivers its payload text; an agent_job runs a fresh agent turn AT FIRE TIME with the goal in its payload, so you do NOT need the job's tools available now — the job resolves its own tools when it runs. Put the operator's intent in the payload goal and schedule it. An agent_job cannot send a message to anyone other than the operator; to send a fixed message later, use kind=message. notify reaches only the operator (their own sign-in email, WhatsApp or Telegram), never an address the request names: a result that only exists when the job runs (a summary, a report) cannot be sent to someone else; say so, and offer to deliver it to the operator or to send a fixed text with kind=message. Before scheduling, make sure the task has everything it will need when it fires: when (time or cadence), what (the reminder text or a self-contained job goal), and for a message the exact recipient and text; where it is delivered comes from an explicit notify, else the operator's default channel. A scheduled run starts in a fresh session and cannot ask anyone anything. If any of these is missing or ambiguous in the request, ask the operator one question about it, time first, and schedule only after the answer. Never invent a time or a recipient. A reminder or message the operator wants later on a channel (\"remind me on WhatsApp in 10 minutes\", \"email me tomorrow\", \"message me on Telegram in an hour\") is a reminder task with notify set to that channel: at fire time the scheduler delivers it to the operator's own WhatsApp, email or Telegram. Never send it now with a messaging tool, and never look up the operator's contact for it. For action=schedule always honor an explicit notify choice. If the request names no channel, omit notify: the operator's default channel is applied, and when none is set a delivery_choice_required directive comes back. kind=message sends one fixed message to someone else (WhatsApp or email) once, at most 23h45m ahead, with schedule_kind=at: resolve the exact recipient first and ask the operator now if two contacts match; an email also needs payload.account, the account it is sent from (calendar__list_accounts; ask the operator which when there is more than one); the operator reviews the recipient and the text before the task exists, and it is sent at its time with no model in between. A task that needs approval (every agent_job, and payloads scored destructive) is shown to the operator for approval in this chat before it can fire; with nobody in the chat it waits, and the operator is reminded on their channel.",
+    "summary": "Your scheduler and timer (scheduling): schedule future, periodic or recurring work — a reminder or message to send the operator later on WhatsApp, Telegram or email (in 10 minutes, tomorrow at 9), agent_job wake-ups, every N minutes or on a cron; list, pause, resume, cancel, run one now, or read what its past runs produced.",
+    "description": "Aura's scheduler, timer and scheduling wake-up: manage scheduled work via a single action enum. action=schedule creates a one-shot (at), interval (every), or cron task of a kind (reminder|agent_job|backup_postgres); action=list shows active, paused and awaiting-approval tasks; action=cancel/run_now/pause/resume operate on a task_id; action=history reads a task's recent runs (start, status, summary, error) by task_id, so after run_now read the outcome there or let it arrive, never sleep to poll for it; call action=cancel directly and never ask the operator beforehand; for a task this conversation did not schedule, Aura asks the operator itself.The scheduler pauses a task by itself after repeated failed runs; list marks it, and it should be resumed only once the cause is fixed. When the operator asks for recurring or future work (a daily summary, a morning digest, a periodic check, a reminder, something later or tomorrow), or when you need to wake up later to check on something, schedule it here: a reminder delivers its payload text; an agent_job runs a fresh agent turn at fire time with the goal in its payload. Before you schedule an agent_job, do its work once now, in this chat, so the operator sees it working, a send to its real recipient included (the operator reviews that send as a draft). Then schedule it with tools naming every tool the job will call, with the recipients each send reaches and the domains of the sites it opens: a run may use only those tools, and reach only those recipients and sites. tool_search loads tools and is never listed. A step that runs only sometimes (a send only when an alert fires) is listed anyway, with its recipients. The operator approves the list on a card before the task exists; to send a fixed message later, use kind=message. notify reaches only the operator (their own sign-in email, WhatsApp or Telegram), never an address the request names: a job whose result must reach someone else sends it itself, with a send tool listed in tools together with that recipient. Before scheduling, make sure the task has everything it will need when it fires: when (time or cadence), what (the reminder text or a self-contained job goal), and for a message the exact recipient and text; where it is delivered comes from an explicit notify, else the operator's default channel. A scheduled run starts in a fresh session and cannot ask anyone anything. If any of these is missing or ambiguous in the request, ask the operator one question about it, time first, and schedule only after the answer. Never invent a time or a recipient. A reminder or message the operator wants later on a channel (\"remind me on WhatsApp in 10 minutes\", \"email me tomorrow\", \"message me on Telegram in an hour\") is a reminder task with notify set to that channel: at fire time the scheduler delivers it to the operator's own WhatsApp, email or Telegram. Never send it now with a messaging tool, and never look up the operator's contact for it. For action=schedule always honor an explicit notify choice. If the request names no channel, omit notify: the operator's default channel is applied, and when none is set a delivery_choice_required directive comes back. kind=message sends one fixed message to someone else (WhatsApp or email) once, at most 23h45m ahead, with schedule_kind=at: resolve the exact recipient first and ask the operator now if two contacts match; an email also needs payload.account, the account it is sent from (calendar__list_accounts; ask the operator which when there is more than one); the operator reviews the recipient and the text before the task exists, and it is sent at its time with no model in between. An agent_job exists only once the operator accepts its card in this chat; with nobody in the chat, or from a scheduled run, it cannot be scheduled.",
     "parameters": {
       "type": "object",
       "properties": {
@@ -5005,9 +5005,10 @@
             "cancel",
             "run_now",
             "pause",
-            "resume"
+            "resume",
+            "history"
           ],
-          "description": "The scheduler operation: schedule (create a task), list (show active, paused and awaiting-approval tasks), cancel (stop a task for good by id; call it directly, Aura asks the operator itself when needed), run_now (fire a task immediately by id), pause (stop an active task from firing until resumed, by id), resume (reactivate a paused task from now, by id)."
+          "description": "The scheduler operation: schedule (create a task), list (show active, paused and awaiting-approval tasks), cancel (stop a task for good by id; call it directly, Aura asks the operator itself when needed), run_now (fire a task immediately by id), pause (stop an active task from firing until resumed, by id), resume (reactivate a paused task from now, by id), history (read what a task's recent runs produced, by id: start time, status, summary, error)."
         },
         "schedule_kind": {
           "type": "string",
@@ -5046,7 +5047,41 @@
         },
         "payload": {
           "type": "object",
-          "description": "Optional when action=schedule. The task payload: for a reminder {\"text\": \"...\"}, for an agent_job {\"goal\": \"...\"}, for a message {\"channel\":\"whatsapp\",\"recipient\":\"\u003cJID or number\u003e\",\"text\":\"...\"} or {\"channel\":\"email\",\"account\":\"\u003caccountId\u003e\",\"to\":[\"...\"],\"subject\":\"...\",\"text\":\"...\"}. An agent_job always waits for the operator's approval before it is scheduled."
+          "description": "Optional when action=schedule. The task payload: for a reminder {\"text\": \"...\"}, for an agent_job {\"goal\": \"...\"}, for a message {\"channel\":\"whatsapp\",\"recipient\":\"\u003cJID or number\u003e\",\"text\":\"...\"} or {\"channel\":\"email\",\"account\":\"\u003caccountId\u003e\",\"to\":[\"...\"],\"subject\":\"...\",\"text\":\"...\"}."
+        },
+        "tools": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "tool": {
+                "type": "string",
+                "description": "The tool's name exactly as you call it."
+              },
+              "action": {
+                "type": "string",
+                "description": "Only for a tool with an action field: the action the job calls."
+              },
+              "recipients": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "For a tool that sends to people: every address or number it sends to."
+              },
+              "domains": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "For a tool that opens a URL: every site's domain it opens, such as go.dev. Declare [\"*\"] alone only when the goal needs sites you cannot name in advance (news, open research), and the card will show the tool as reaching any site."
+              }
+            },
+            "required": [
+              "tool"
+            ]
+          },
+          "description": "Required when kind=agent_job. Every tool the job's runs will call, one entry per tool (and per action), with the recipients it sends to and the domains it opens. Its runs may use only these, and reach only these recipients and sites. Never list tool_search."
         },
         "step_budget": {
           "type": "integer",
@@ -5072,7 +5107,11 @@
         },
         "task_id": {
           "type": "string",
-          "description": "Required when action=cancel, run_now, pause or resume. The id of the target task."
+          "description": "Required when action=cancel, run_now, pause, resume or history. The id of the target task."
+        },
+        "limit": {
+          "type": "integer",
+          "description": "Optional when action=history. How many recent runs to read; default 5, maximum 20."
         }
       },
       "required": [
