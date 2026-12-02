@@ -9,14 +9,21 @@ import (
 func TestCanonicalRecipient(t *testing.T) {
 	t.Parallel()
 	for in, want := range map[string]string{
-		" Davide@Example.COM ":           "davide@example.com",
-		"+39 333 1234567":                "393331234567",
-		"393331234567@s.whatsapp.net":    "393331234567",
-		"1203630@g.us":                   "1203630@g.us",
-		" 98765@lid ":                    "98765@lid",
-		"(+39) 333-123.4567":             "393331234567",
-		"":                               "",
-		"+39 333 1234567@s.whatsapp.net": "393331234567",
+		" Davide@Example.COM ":        "davide@example.com",
+		"+39 333 1234567":             "393331234567",
+		"393331234567@s.whatsapp.net": "393331234567",
+		"1203630@g.us":                "1203630@g.us",
+		" 98765@lid ":                 "98765@lid",
+		"(+39) 333-1234567":           "393331234567",
+		"":                            "",
+		// whatsmeow's ParseJID reads a dot in a JID's user part as its agent and a colon as its
+		// device, and the bridge sends a bare recipient as the user verbatim: only a JID user of
+		// digits alone, and a bare number with no dot, are reduced to their digits.
+		"(+39) 333-123.4567":             "(+39) 333-123.4567",
+		"393.331.234567":                 "393.331.234567",
+		"3933312345.67@s.whatsapp.net":   "3933312345.67@s.whatsapp.net",
+		"393331234567:5@s.whatsapp.net":  "393331234567:5@s.whatsapp.net",
+		"+39 333 1234567@s.whatsapp.net": "+39 333 1234567@s.whatsapp.net",
 	} {
 		if got := CanonicalRecipient(in); got != want {
 			t.Errorf("CanonicalRecipient(%q) = %q, want %q", in, got, want)
@@ -248,6 +255,8 @@ func TestRecipientsMatchAcrossSpellings(t *testing.T) {
 		{"number against its JID", whatsApp, []string{"393331234567@s.whatsapp.net"}, `{"recipient":"+39 333 1234567"}`, nil},
 		{"JID against its number", whatsApp, []string{"+39 333 1234567"}, `{"recipient":"393331234567@s.whatsapp.net"}`, nil},
 		{"a different number", whatsApp, []string{"393331234567@s.whatsapp.net"}, `{"recipient":"+39 333 7654321"}`, []string{"393337654321"}},
+		{"a JID whose dot whatsmeow reads as an agent", whatsApp, []string{"393331234567"}, `{"recipient":"3933312345.67@s.whatsapp.net"}`, []string{"3933312345.67@s.whatsapp.net"}},
+		{"a bare number with dots", whatsApp, []string{"393331234567"}, `{"recipient":"393.331.234567"}`, []string{"393.331.234567"}},
 		{"one of several outside", email, []string{"a@x.it"}, `{"to":["A@x.it","b@x.it"],"cc":["c@x.it"]}`, []string{"b@x.it", "c@x.it"}},
 		{"duplicates in two spellings", email, []string{"a@x.it"}, `{"to":["a@x.it"," A@X.IT "],"cc":["a@X.it"]}`, nil},
 		{"a subject bound to nobody", email, nil, `{"to":["a@x.it"]}`, []string{"a@x.it"}},

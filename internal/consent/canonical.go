@@ -21,8 +21,15 @@ var whatsAppServers = map[string]bool{
 }
 
 // CanonicalRecipient is the one spelling of a recipient a consent stores and a call is matched
-// by: an email trimmed and lowercased, a phone number or a WhatsApp user JID reduced to its
-// digits, another JID trimmed. messagedrafts keeps what the model wrote, so the consent owns it.
+// by: an email trimmed and lowercased, a phone number reduced to its digits, a WhatsApp user JID
+// whose user part is all digits reduced to it, any other JID trimmed. messagedrafts keeps what
+// the model wrote, so the consent owns it.
+//
+// Only spellings the WhatsApp bridge sends to that same number are reduced. whatsmeow's
+// types.ParseJID reads a dot in a JID's user part as its agent and a colon as its device, so
+// "3933312345.67@s.whatsapp.net" is user 3933312345; the bridge sends a bare recipient as the
+// JID user verbatim (whatsapp-bridge resolveRecipientJID), so a dot there is never dropped. Such
+// spellings stay verbatim and match no bound number.
 func CanonicalRecipient(s string) string {
 	s = strings.TrimSpace(s)
 	user, server, isAddress := strings.Cut(s, "@")
@@ -33,8 +40,8 @@ func CanonicalRecipient(s string) string {
 		}
 		return s
 	case strings.EqualFold(server, whatsAppUserServer):
-		if digits, ok := phoneDigits(user); ok {
-			return digits
+		if user != "" && strings.IndexFunc(user, func(r rune) bool { return r < '0' || r > '9' }) < 0 {
+			return user
 		}
 		return s
 	case whatsAppServers[strings.ToLower(server)]:
@@ -44,15 +51,15 @@ func CanonicalRecipient(s string) string {
 	}
 }
 
-// phoneDigits reads a phone number written with a leading +, spaces, dashes, dots or
-// parentheses, and returns its digits.
+// phoneDigits reads a phone number written with a leading +, spaces, dashes or parentheses, and
+// returns its digits. A dot is not read past (CanonicalRecipient).
 func phoneDigits(s string) (string, bool) {
 	var b strings.Builder
 	for _, r := range s {
 		switch {
 		case r >= '0' && r <= '9':
 			b.WriteRune(r)
-		case r == '+' || r == '-' || r == '.' || r == '(' || r == ')' || unicode.IsSpace(r):
+		case r == '+' || r == '-' || r == '(' || r == ')' || unicode.IsSpace(r):
 		default:
 			return "", false
 		}
