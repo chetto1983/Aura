@@ -47,11 +47,8 @@ func TestAWebFetchToAnotherDomainIsRefused(t *testing.T) {
 			t.Errorf("fetch %s = %+v, want allowed by the consent", u, v)
 		}
 	}
-	if got := DomainsOutsideConsent(ctx, webFetchSpec(), fetchURL("https://www.example.org/x")); len(got) != 1 || got[0] != "example.org" {
-		t.Errorf("DomainsOutsideConsent = %v, want [example.org]", got)
-	}
-	if got := RecipientsOutsideConsent(ctx, webFetchSpec(), fetchURL("https://example.org/")); got != nil {
-		t.Errorf("RecipientsOutsideConsent of a fetch = %v, want nil", got)
+	if recipients, domains := OutsideConsent(ctx, webFetchSpec(), fetchURL("https://www.example.org/x")); recipients != nil || len(domains) != 1 || domains[0] != "example.org" {
+		t.Errorf("OutsideConsent of a fetch = %v, %v; want no recipients and [example.org]", recipients, domains)
 	}
 	if !IsConsentRefusal(RefusalDomain) {
 		t.Error("a domain refusal is not recorded as a refusal against the consent")

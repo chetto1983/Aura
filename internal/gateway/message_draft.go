@@ -30,13 +30,13 @@ func reviewedMessageClaim(ctx context.Context) (messagedrafts.Draft, bool) {
 // A scheduled run's send its consent covers needs no claim: the operator saw its recipients on
 // the task's card, and needFor reserves it as a reviewed send. Its arguments must still be ones a
 // draft accepts, so a field no draft has, such as a bcc, cannot reach anyone the card did not show.
-func (g *Gateway) decideReviewedMessage(ctx context.Context, spec tools.Spec, args json.RawMessage, key ReservationKey) (Verdict, bool) {
+func (g *Gateway) decideReviewedMessage(ctx context.Context, spec tools.Spec, args json.RawMessage, key ReservationKey, check consentCheck) (Verdict, bool) {
 	target, protected := messagedrafts.TrustedOutboundTarget(spec)
 	claim, present := reviewedMessageClaim(ctx)
 	if !protected && !present {
 		return Verdict{}, false
 	}
-	if protected && !present && consentAllows(ctx, spec, args) {
+	if protected && !present && check.covers() {
 		if _, err := messagedrafts.MergeApprovedArgs(target, args, nil); err == nil {
 			return Verdict{}, false
 		}
