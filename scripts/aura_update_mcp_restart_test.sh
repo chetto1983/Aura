@@ -396,7 +396,7 @@ bad_record_case() {
 )
 (
   PAYLOAD=0 && new_case record-whole
-  printf '%s\n' 'arcadedb-mcp image-800' 'aura-pim-mcp image-800' 'whatsapp image-800' >"$record"
+  printf '%s\n' 'arcadedb-mcp image-800' 'aura-pim-mcp image-800' 'whatsapp image-800' 'aura-gofer image-800' >"$record"
   echo 950 >created-aura-pim-mcp
   apply
   expect_restarts 1 "a whole record that names the PIM's image before it moved"
@@ -404,7 +404,7 @@ bad_record_case() {
 )
 (
   PAYLOAD=0 && new_case record-whole-unmoved
-  printf '%s\n' 'arcadedb-mcp image-800' 'aura-pim-mcp image-950' 'whatsapp image-800' >"$record"
+  printf '%s\n' 'arcadedb-mcp image-800' 'aura-pim-mcp image-950' 'whatsapp image-800' 'aura-gofer image-800' >"$record"
   echo 950 >created-aura-pim-mcp
   apply
   expect_restarts 0 "a whole record that names the PIM's image as it runs now"

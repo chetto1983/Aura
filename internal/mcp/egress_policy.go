@@ -14,6 +14,7 @@ var (
 
 const (
 	sourceRecipeCalendar = "recipe:calendar"
+	sourceRecipeMail     = "recipe:mail"
 	sourceRecipeWhatsApp = "recipe:whatsapp"
 )
 
@@ -69,7 +70,7 @@ func isTrustedBuiltInHTTPRecipe(server ManagedServer) bool {
 		return false
 	}
 	switch strings.TrimSpace(server.Source) {
-	case SourceRecipeMemory, sourceRecipeCalendar, sourceRecipeWhatsApp:
+	case SourceRecipeMemory, sourceRecipeCalendar, sourceRecipeMail, sourceRecipeWhatsApp:
 		return true
 	default:
 		return false

@@ -125,7 +125,7 @@ func TestCalendarContainerDefaultOn_RespectsExplicitInstall(t *testing.T) {
 
 func TestAuraOwnedRecipesUseTheGenericRemoteOAuthPath(t *testing.T) {
 	clearMCPEnv(t)
-	for _, name := range []string{"calendar", "memory", "whatsapp"} {
+	for _, name := range []string{"calendar", "mail", "memory", "whatsapp"} {
 		recipe, ok := LookupCatalog(name)
 		if !ok {
 			t.Fatalf("LookupCatalog(%q) not found", name)
@@ -295,6 +295,17 @@ func TestSidecarRecipesNotDefaultOnOutsideContainer(t *testing.T) {
 	// Memory is the deliberate exception: a core capability on every host.
 	if _, ok := policies["memory"]; !ok {
 		t.Fatalf("memory must stay default-on everywhere: %#v", policies)
+	}
+}
+
+// The PIM still serves mail until Gofer replaces it, so the appliance must not mount two
+// mail tool sets at once: Gofer's recipe is installed from the catalog, never by default.
+func TestMailRecipeNotDefaultOnInTheContainer(t *testing.T) {
+	clearMCPEnv(t)
+	t.Setenv("AURA_IN_CONTAINER", "1")
+
+	if _, ok := runtimePolicies(t, mcp.ManagedConfig{})["mail"]; ok {
+		t.Fatal("mail mounted by default in the appliance container")
 	}
 }
 

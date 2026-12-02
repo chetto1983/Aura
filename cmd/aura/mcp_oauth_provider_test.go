@@ -46,7 +46,7 @@ func TestAuthorizationStateSaysARefusedGrantExpired(t *testing.T) {
 func TestAuthorizationStateSaysAuraSignsItsOwnSidecars(t *testing.T) {
 	withMemoryMCPRegistry(t)
 	seedMCPRegistry(t, shippedSidecars(t))
-	for _, name := range []string{"memory", "calendar", "whatsapp"} {
+	for _, name := range []string{"memory", "calendar", "mail", "whatsapp"} {
 		state, err := (&mcpAuthService{}).AuthorizationState(context.Background(), name)
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)

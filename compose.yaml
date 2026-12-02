@@ -1431,6 +1431,45 @@ services:
       retries: 12
       start_period: 20s
 
+  # Gofer in managed mode (fork chetto1983/gofer, branch aura): mail, calendar and contacts for
+  # every identity, the `mail` recipe. Its MCP accepts the identity token Aura mints, and the
+  # token's subject names the Gofer user, created the first time it is seen. Install-on-demand:
+  # the PIM above serves mail until Gofer replaces it. Pinned by digest like the two forks.
+  aura-gofer:
+    image: ${AURA_GOFER_DEV_IMAGE:-ghcr.io/chetto1983/gofer:0.25.0-aura.1@sha256:f9eb17ec2e297a2037c2716714ff9d444907d044143f0d142fe3c51e6ad96d4f}
+    pull_policy: ${AURA_GOFER_PULL_POLICY:-missing}
+    container_name: aura-gofer
+    restart: unless-stopped
+    depends_on:
+      aura:
+        condition: service_started
+    environment:
+      GOFER_AUTH_MODE: managed
+      GOFER_ADDR: 0.0.0.0:8090
+      GOFER_BASE_URL: http://127.0.0.1:8097
+      # Gofer answers 421 to a Host other than its base URL's; Aura dials the Compose name.
+      GOFER_TRUSTED_HOSTS: aura-gofer:8090
+      # Seals the stored mail credentials. Never blank on an appliance: the installer and the
+      # updater (scripts/appliance_posture.sh) write it before Gofer first starts, because with
+      # none Gofer keeps its own secret.key, which a key set later would silently outrank.
+      GOFER_SECRET_KEY: ${AURA_GOFER_SECRET_KEY:-}
+      GOFER_MCP_ISSUER: http://127.0.0.1:9080
+      GOFER_MCP_JWKS_URL: http://aura:9080/oauth/jwks
+      # Both spellings of the recipe URL, with and without the slash: the daemon's self-issued
+      # grant is pinned to the URL it dials, the Compose name here and the loopback on a host.
+      GOFER_MCP_AUDIENCES: http://127.0.0.1:8097/mcp,http://127.0.0.1:8097/mcp/,http://aura-gofer:8090/mcp,http://aura-gofer:8090/mcp/
+      TZ: ${AURA_SCHEDULER_TZ:-Europe/Rome}
+    volumes:
+      - aura-gofer-data:/data
+    ports:
+      - "127.0.0.1:${AURA_GOFER_PORT:-8097}:8090"
+    healthcheck:
+      test: ["CMD", "gofer", "healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
   # Optional LOCAL chat-LLM — run Aura fully offline on llama.cpp instead of OpenRouter.
   # Opt-in via profile, not via a fourth compose file:
   #   COMPOSE_PROFILES=localllm docker compose up -d
@@ -1730,6 +1769,7 @@ volumes:
   # faster-whisper model cache (~1.6 GB for large-v3-turbo), kept across stack restarts.
   aura-stt-models:
   aura-pim-data:
+  aura-gofer-data:
   aura-prometheus:
   aura-tempo:
   aura-grafana:

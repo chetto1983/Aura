@@ -439,6 +439,8 @@ ensure_internal_env_secrets() {
   ensure_generated_env_secret ARCADEDB_APP_PASSWORD 32
   ensure_generated_env_secret AURA_ARCADEDB_TENANT_SECRET 32
   ensure_generated_env_secret SEARXNG_SECRET 32
+  # Gofer seals stored mail credentials with it; appliance_posture.sh adds it on an update.
+  ensure_generated_env_secret AURA_GOFER_SECRET_KEY 32
   ensure_objectstore_env_secrets
   ensure_embed_provenance
   ensure_env_default ARCADEDB_APP_USER "aura_memory"
