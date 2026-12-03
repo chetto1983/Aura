@@ -282,9 +282,9 @@ func newCronAgentDeps(chat *chatEnv, store *cron.Store) handlers.AgentDeps {
 		// them mid-LLM-call (#53/D-42). Env-tunable: AURA_AGENT_JOB_MAX_DURATION_SEC.
 		MaxDuration: time.Duration(chat.cfg.AgentJobMaxDurationSec) * time.Second,
 		// The same policy PEP the interactive runner uses (GATE-01): a headless agent_job
-		// has no responder, so its consent answers for what it lists and anything else is refused.
+		// has no responder, so a destructive call its consent does not list is refused.
 		Gateway: chat.gateway,
-		// A run calls only what its task's consent lists, and records what it was refused.
+		// A run's destructive call is checked against its task's consent, and a refusal is recorded.
 		Consents: cronConsents{store},
 		// The job's clock: the identity's zone, then the deployment's, as an interactive turn.
 		Timezones: onboarding.NewProfileStore(chat.pool),

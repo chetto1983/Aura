@@ -15,10 +15,9 @@ import (
 	"github.com/chetto1983/aura/internal/llm"
 )
 
-// AD-M8: a scheduled job has nobody to ask, so a call its consent does not list is refused, even
-// a gated one its owner granted "always": since the consent (spec 2026-12-01) a run calls only
-// what its task's card listed. It never pauses, so the handler never auto-rejects a pause or
-// rebuilds an ask_user turn, and the run fails naming the refusal.
+// AD-M8: a scheduled job has nobody to ask, so a destructive call its consent does not list is
+// refused, even a gated one its owner granted "always". It never pauses, so the handler never
+// auto-rejects a pause or rebuilds an ask_user turn, and the run fails naming the refusal.
 func TestAgentJobCallOutsideItsConsentIsRefusedNotParked(t *testing.T) {
 	t.Parallel()
 	store := &ledgerStore{}

@@ -2,8 +2,10 @@ package tools
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/chetto1983/aura/internal/consent"
@@ -41,21 +43,33 @@ func consentQuestion(job agentJob, subjects []consent.Subject, digest string) st
 	}, "\n")
 }
 
-// taskGoal is the goal as the card shows it, on one line (flatLine).
-func taskGoal(payload []byte) string {
+// payloadGoal is the goal as the payload stores it.
+func payloadGoal(payload []byte) string {
 	var fields struct {
 		Goal string `json:"goal"`
 	}
 	_ = json.Unmarshal(payload, &fields)
-	return flatLine(fields.Goal)
+	return fields.Goal
 }
+
+// taskGoal is the goal as the card shows it, on one line (flatLine).
+func taskGoal(payload []byte) string { return flatLine(payloadGoal(payload)) }
 
 // errGoalTooLong is a goal the card cannot show whole.
 var errGoalTooLong = fmt.Errorf("task schedule: the agent_job's goal is longer than its approval card shows (%d characters). "+
 	"Shorten the goal and call it again. Nothing was scheduled", consentGoalRunes)
 
-// checkGoalFits refuses a goal longer than the card shows.
+// errGoalUnshowable is a goal holding a character the card drops when it renders the goal (a
+// control, a Unicode tag character, a bidi override): the run would read text the operator never saw.
+var errGoalUnshowable = errors.New("task schedule: the agent_job's goal holds characters its approval card cannot show " +
+	"(a control or invisible character). Rewrite the goal in plain text and call it again. Nothing was scheduled")
+
+// checkGoalFits refuses a goal the card cannot show whole: longer than it shows, or holding a
+// character it drops. Whitespace is kept apart from that: the card shows it as one space.
 func checkGoalFits(payload []byte) error {
+	if strings.ContainsFunc(payloadGoal(payload), func(r rune) bool { return !unicode.IsPrint(r) && !unicode.IsSpace(r) }) {
+		return errGoalUnshowable
+	}
 	if utf8.RuneCountInString(taskGoal(payload)) > consentGoalRunes {
 		return errGoalTooLong
 	}
