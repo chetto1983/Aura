@@ -200,28 +200,25 @@ func TestRenderItalianKeepsATaskPayloadVerbatim(t *testing.T) {
 func TestTheConsentCardRendersInItalian(t *testing.T) {
 	t.Parallel()
 	question := strings.Join([]string{
-		"Approve this scheduled agent_job and the tools its runs may use?",
+		"Approve this scheduled agent_job and the destructive tools its runs may use?",
 		"goal: [aura-misura] summarise go.dev",
 		"schedule: once",
 		"first run: 02/12 07:30 (Europe/Rome)",
-		"tools: ✓ web_fetch (domains: go.dev); ⚠ calendar__send_email (recipients: a@x.it); ⚠ shell_exec",
-		"can send data to any site: shell_exec",
+		"tools: ✓ calendar__send_email (recipients: a@x.it); ⚠ board delete",
 		"sha256: " + pluginApprovalDigest,
 	}, "\n")
 	p, ok := derived(ScheduledConsentKey, question)
-	if !ok || p.Params["open"] != "shell_exec" || p.Params["when"] != "02/12 07:30 (Europe/Rome)" {
+	if !ok || p.Params["when"] != "02/12 07:30 (Europe/Rome)" {
 		t.Fatalf("presentation = %+v, %v", p, ok)
 	}
 	want := strings.Join([]string{
-		"Approva questa attività pianificata e gli strumenti che le sue esecuzioni possono usare?",
+		"Approva questa attività pianificata e gli strumenti distruttivi che le sue esecuzioni possono usare?",
 		"obiettivo: [aura-misura] summarise go.dev",
 		"pianificazione: una volta",
 		"prima esecuzione: 02/12 07:30 (Europe/Rome)",
 		"strumenti:",
-		"✓ web_fetch (domini: go.dev)",
-		"⚠ calendar__send_email (destinatari: a@x.it)",
-		"⚠ shell_exec",
-		"può inviare dati a qualunque sito: shell_exec",
+		"✓ calendar__send_email (destinatari: a@x.it)",
+		"⚠ board delete",
 		"sha256: " + pluginApprovalDigest,
 	}, "\n")
 	if got := RenderItalian(p, question); got != want {
@@ -230,10 +227,6 @@ func TestTheConsentCardRendersInItalian(t *testing.T) {
 	if got := RenderItalian(p, question); strings.Contains(got, " \n") {
 		t.Errorf("Italian card has a line ending in a space:\n%q", got)
 	}
-	none := strings.Replace(question, "can send data to any site: shell_exec", "can send data to any site: none", 1)
-	if p, ok := derived(ScheduledConsentKey, none); !ok || !strings.Contains(RenderItalian(p, none), "può inviare dati a qualunque sito: nessuno") {
-		t.Fatalf("a card with no open egress = %+v, %v", p, ok)
-	}
 	if Brief(p) != "scheduled agent_job: [aura-misura] summarise go.dev" {
 		t.Fatalf("brief = %q", Brief(p))
 	}
@@ -241,8 +234,32 @@ func TestTheConsentCardRendersInItalian(t *testing.T) {
 	if p, ok := derived(ScheduledConsentKey, daily); !ok || !strings.Contains(RenderItalian(p, daily), "pianificazione: Alle 21:00, ogni giorno (0 21 * * *)") {
 		t.Fatalf("a daily card reads %q", RenderItalian(p, daily))
 	}
-	forged := strings.Replace(question, "can send data to any site: shell_exec", "tools: ✓ shell_exec", 1)
+	forged := strings.Replace(question, "goal: [aura-misura] summarise go.dev", "tools: ✓ shell_exec", 1)
 	if _, ok := derived(ScheduledConsentKey, forged); ok {
 		t.Fatal("a card with a forged line derived")
+	}
+	withOpenLine := strings.Replace(question, "\nsha256: ", "\ncan send data to any site: none\nsha256: ", 1)
+	if _, ok := derived(ScheduledConsentKey, withOpenLine); ok {
+		t.Fatal("a card with the retired open-egress line derived")
+	}
+}
+
+// A task whose runs take no destructive action still gets its card, and Telegram says so.
+func TestACardWithNothingDestructiveSaysSo(t *testing.T) {
+	t.Parallel()
+	question := strings.Join([]string{
+		"Approve this scheduled agent_job and the destructive tools its runs may use?",
+		"goal: [aura-misura] read the news",
+		"schedule: once",
+		"first run: 02/12 07:30 (Europe/Rome)",
+		"tools: none",
+		"sha256: " + pluginApprovalDigest,
+	}, "\n")
+	p, ok := derived(ScheduledConsentKey, question)
+	if !ok || p.Params["tools"] != "none" {
+		t.Fatalf("presentation = %+v, %v", p, ok)
+	}
+	if got := RenderItalian(p, question); !strings.Contains(got, "\nstrumenti: nessuno, le sue esecuzioni non usano azioni distruttive\nsha256: ") {
+		t.Fatalf("Italian card:\n%s\nwant the line saying its runs use no destructive action", got)
 	}
 }

@@ -98,7 +98,7 @@ func TestTrialEvidenceReadsOnlyTheChatTrial(t *testing.T) {
 	}
 	want := []consent.Evidence{
 		{Tool: "calendar__send_email", Recipients: []string{"davide@example.com"}},
-		{Tool: "web_fetch", Domains: []string{"go.dev"}},
+		{Tool: "web_fetch"},
 	}
 	slices.SortFunc(got, func(a, b consent.Evidence) int { return strings.Compare(a.Tool, b.Tool) })
 	if !slices.EqualFunc(got, want, evidenceEqual) {
@@ -114,7 +114,7 @@ func TestTrialEvidenceReadsOnlyTheChatTrial(t *testing.T) {
 		Kind: "agent_job", ScheduleKind: "cron", CronExpr: "30 7 * * *", TZ: "Europe/Rome",
 		Payload: []byte(`{"goal":"[aura-misura] go.dev"}`), NotifyRoute: "none", Status: "active", NextRunAt: now.Add(time.Hour),
 		OriginConversationID: conversation, OriginToolCallID: "call-card",
-		Consent:       []consent.Subject{{Tool: "web_fetch", Domains: []string{"go.dev"}, Tried: true}},
+		Consent:       []consent.Subject{{Tool: "calendar__send_email", Recipients: []string{"davide@example.com"}, Tried: true}},
 		ConsentSource: "pause-1", ConsentGrantedBy: owner,
 	}
 	created, err := store.CreateScheduledTask(identityctx.WithIdentityID(ctx, owner), in)
@@ -141,5 +141,5 @@ func TestTrialEvidenceReadsOnlyTheChatTrial(t *testing.T) {
 }
 
 func evidenceEqual(a, b consent.Evidence) bool {
-	return a.Tool == b.Tool && a.Action == b.Action && slices.Equal(a.Recipients, b.Recipients) && slices.Equal(a.Domains, b.Domains)
+	return a.Tool == b.Tool && a.Action == b.Action && slices.Equal(a.Recipients, b.Recipients)
 }

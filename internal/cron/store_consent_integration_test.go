@@ -166,12 +166,11 @@ func TestAnAcceptDeliveredTwiceCreatesOneTask(t *testing.T) {
 	}
 }
 
-// A consent needs a uuid owner (the RLS of 0165), subjects, a source and its origin call.
+// A consent needs a uuid owner (the RLS of 0165), a source and its origin call.
 func TestCreateTaskWithConsentRefusesAnIncompleteConsent(t *testing.T) {
 	pool := migratedPool(t)
 	s := New(pool)
 	for name, mutate := range map[string]func(*CreateTaskParams, *[]consent.Subject, *string){
-		"no subjects":      func(_ *CreateTaskParams, subjects *[]consent.Subject, _ *string) { *subjects = nil },
 		"no source":        func(_ *CreateTaskParams, _ *[]consent.Subject, source *string) { *source = "" },
 		"no origin call":   func(p *CreateTaskParams, _ *[]consent.Subject, _ *string) { p.OriginToolCallID = "" },
 		"a non-uuid owner": func(p *CreateTaskParams, _ *[]consent.Subject, _ *string) { p.IdentityID = "local" },
@@ -185,6 +184,27 @@ func TestCreateTaskWithConsentRefusesAnIncompleteConsent(t *testing.T) {
 				t.Fatalf("created %+v", task)
 			}
 		})
+	}
+}
+
+// A task whose runs take no destructive action is created with an empty consent: active, with no
+// consent row and no event, and its runs then load an empty consent.
+func TestATaskWithNoDestructiveActionHasAnEmptyConsent(t *testing.T) {
+	pool := migratedPool(t)
+	s := New(pool)
+	call := "call-" + uuid.NewString()
+	dropTaskAfter(t, pool, call)
+	params := consentTaskParams(call)
+	task, err := s.CreateTaskWithConsent(consentCtx(t), params, []consent.Subject{}, "pause-token-1")
+	if err != nil || task.ID == "" || task.Status != "active" {
+		t.Fatalf("CreateTaskWithConsent = %+v, %v; want an active task", task, err)
+	}
+	if rows, events := readConsent(t, pool, params.IdentityID, task.ID); len(rows) != 0 || events != 0 {
+		t.Fatalf("%d consent rows and %d granted events, want none", len(rows), events)
+	}
+	subjects, err := s.TaskConsent(consentCtx(t), task.ID)
+	if err != nil || len(subjects) != 0 {
+		t.Fatalf("TaskConsent = %+v, %v; want an empty consent", subjects, err)
 	}
 }
 

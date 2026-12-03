@@ -14,31 +14,29 @@ import (
 // only a goal they saw whole.
 const consentGoalRunes = 1000
 
+// noDestructiveTools is the card's tools line of a task whose runs take no destructive action.
+// No subject line can read so: each starts with its mark.
+const noDestructiveTools = "none"
+
 // consentQuestion is the agent_job's approval card, one value per line, as
-// approvaltext.ScheduledConsentKey parses it. Each subject carries its mark, ✓ when the trial ran
-// it and ⚠ when not, and its recipients or domains, or "any site"; the last line names the
-// subjects that can send data to any site. The goal is the only free text: flatText keeps it on
-// one line.
-func (t *TaskTool) consentQuestion(job agentJob, subjects []consent.Subject, digest string) string {
-	tools := make([]string, len(subjects))
-	var open []string
-	for i, s := range subjects {
-		tools[i] = subjectLine(s)
-		if tool, ok := t.Tools.Get(s.Tool); ok && reachesAnySite(tool.Spec(), s) {
-			open = append(open, subjectLabel(s))
+// approvaltext.ScheduledConsentKey parses it. It lists the destructive subjects its runs may take,
+// each with its mark, ✓ when the trial ran it and ⚠ when not, and the recipients of a send; a task
+// with none says so. The goal is the only free text: flatLine keeps it on one line.
+func consentQuestion(job agentJob, subjects []consent.Subject, digest string) string {
+	tools := noDestructiveTools
+	if len(subjects) > 0 {
+		lines := make([]string, len(subjects))
+		for i, s := range subjects {
+			lines[i] = subjectLine(s)
 		}
-	}
-	openLine := "none"
-	if len(open) > 0 {
-		openLine = strings.Join(open, ", ")
+		tools = strings.Join(lines, "; ")
 	}
 	return strings.Join([]string{
-		"Approve this scheduled agent_job and the tools its runs may use?",
+		"Approve this scheduled agent_job and the destructive tools its runs may use?",
 		"goal: " + taskGoal(job.args.Payload),
 		"schedule: " + approvalSchedule(job.spec),
 		"first run: " + approvalWhen(job.next, LocationOrUTC(job.spec.TZ)),
-		"tools: " + strings.Join(tools, "; "),
-		"can send data to any site: " + openLine,
+		"tools: " + tools,
 		"sha256: " + digest,
 	}, "\n")
 }
@@ -64,30 +62,14 @@ func checkGoalFits(payload []byte) error {
 	return nil
 }
 
-// reachesAnySite reports whether a subject's runs can send data to any public host: an open-egress
-// tool, or an egress tool its task declared for any site.
-func reachesAnySite(spec Spec, s consent.Subject) bool {
-	return ConsentDestination(spec) == consent.OpenEgress || consent.ReachesAnySite(s)
-}
-
-func subjectLabel(s consent.Subject) string {
-	return strings.TrimSpace(s.Tool + " " + s.Action)
-}
-
 func subjectLine(s consent.Subject) string {
 	mark := "⚠"
 	if s.Tried {
 		mark = "✓"
 	}
-	line := mark + " " + subjectLabel(s)
+	line := mark + " " + strings.TrimSpace(s.Tool+" "+s.Action)
 	if len(s.Recipients) > 0 {
 		line += " (recipients: " + strings.Join(s.Recipients, ", ") + ")"
-	}
-	switch {
-	case consent.ReachesAnySite(s):
-		line += " (any site)"
-	case len(s.Domains) > 0:
-		line += " (domains: " + strings.Join(s.Domains, ", ") + ")"
 	}
 	return line
 }

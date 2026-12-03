@@ -130,7 +130,7 @@ func cardConsent(t *testing.T, args json.RawMessage) []consent.Subject {
 func TestAnAgentJobScheduleParksOneCardWithMarks(t *testing.T) {
 	t.Parallel()
 	tool, store, trial := consentTool(
-		consent.Evidence{Tool: "web_fetch", Domains: []string{"go.dev"}},
+		consent.Evidence{Tool: "web_fetch"},
 		consent.Evidence{Tool: "calendar__send_email", Recipients: []string{"davide@example.com"}},
 		consent.Evidence{Tool: "notes", Action: "list"},
 	)
@@ -148,19 +148,18 @@ func TestAnAgentJobScheduleParksOneCardWithMarks(t *testing.T) {
 	}
 	digest := CallFingerprint(review.ExecuteArgs)
 	want := strings.Join([]string{
-		"Approve this scheduled agent_job and the tools its runs may use?",
+		"Approve this scheduled agent_job and the destructive tools its runs may use?",
 		"goal: [aura-misura] summarise the week's Go news and mail it to me",
 		`schedule: cron "30 7 * * *"`,
 		"first run: " + approvalWhen(mustFirstFire(t, tool, raw), LocationOrUTC("Europe/Rome")),
-		"tools: ✓ web_fetch (domains: go.dev); ✓ calendar__send_email (recipients: davide@example.com); ⚠ shell_exec; ⚠ notes add",
-		"can send data to any site: shell_exec",
+		"tools: ✓ web_fetch; ✓ calendar__send_email (recipients: davide@example.com); ⚠ shell_exec; ⚠ notes add",
 		"sha256: " + digest,
 	}, "\n")
 	if !review.Needed || review.Question != want {
 		t.Fatalf("review question:\n%s\nwant:\n%s", review.Question, want)
 	}
-	if review.Binding != digest || review.StandingAction != "" || review.RanNote != "with the tool list the operator approved on its card" ||
-		review.Presentation.Key != approvaltext.ScheduledConsentKey || review.Presentation.Params["open"] != "shell_exec" {
+	if review.Binding != digest || review.StandingAction != "" || review.RanNote != "with the destructive actions the operator approved on its card" ||
+		review.Presentation.Key != approvaltext.ScheduledConsentKey {
 		t.Fatalf("review = %+v", review)
 	}
 	if store.creates != 0 {
@@ -187,8 +186,59 @@ func TestAnAgentJobScheduleParksOneCardWithMarks(t *testing.T) {
 }
 
 func subjectsEqual(a, b consent.Subject) bool {
-	return a.Tool == b.Tool && a.Action == b.Action && a.Tried == b.Tried && a.DefinitionDigest == b.DefinitionDigest &&
-		slices.Equal(a.Recipients, b.Recipients) && slices.Equal(a.Domains, b.Domains)
+	return a.Tool == b.Tool && a.Action == b.Action && a.Tried == b.Tried && slices.Equal(a.Recipients, b.Recipients)
+}
+
+// Only a run's destructive calls are held to its consent, so the card lists only those: a read and
+// a fetch the model declares anyway are dropped from both the card and the consent it carries.
+func TestTheCardListsOnlyDestructiveSubjects(t *testing.T) {
+	t.Parallel()
+	tool, store, _ := consentTool()
+	tool.Tools.Register(manifestTool{spec: Spec{Name: "calendar__get_calendar_events", MCPServer: "calendar",
+		TrustedRecipeSource: "recipe:calendar", TrustedRecipeTool: "get_calendar_events", Parameters: json.RawMessage(`{"type":"object"}`)}})
+	destructive := map[string]bool{"calendar__send_email": true}
+	tool.DestructiveSubject = func(spec Spec, _ string) bool { return destructive[spec.Name] }
+	review, err := tool.ReviewCall(trialCtx(t), agentJobArgs(`[{"tool":"web_fetch"},{"tool":"calendar__get_calendar_events"},`+
+		`{"tool":"calendar__send_email","recipients":["davide@example.com"]}]`))
+	if err != nil || !review.Needed || !strings.Contains(review.Question, "\ntools: ⚠ calendar__send_email (recipients: davide@example.com)\n") {
+		t.Fatalf("review = %+v, %v", review, err)
+	}
+	if subjects := cardConsent(t, review.ExecuteArgs); len(subjects) != 1 || subjects[0].Tool != "calendar__send_email" {
+		t.Fatalf("card consent = %+v, want only the send", subjects)
+	}
+	if store.creates != 0 {
+		t.Fatal("the review created a task")
+	}
+}
+
+// A job whose runs take no destructive action still gets its card, which says so, and the accept
+// creates it with an empty consent: one that allows no destructive call, never a missing one.
+func TestAJobWithNothingDestructiveHasAnEmptyConsent(t *testing.T) {
+	t.Parallel()
+	for name, tools := range map[string]string{"no tools": `[]`, "only the loader": `[{"tool":"tool_search"}]`, "only reads": `[{"tool":"lookup"}]`} {
+		t.Run(name, func(t *testing.T) {
+			tool, store, _ := consentTool()
+			tool.DestructiveSubject = func(Spec, string) bool { return false }
+			review, err := tool.ReviewCall(trialCtx(t), agentJobArgs(tools))
+			if err != nil || !review.Needed || !strings.Contains(review.Question, "\ntools: none\n") {
+				t.Fatalf("review = %+v, %v; want a card saying none", review, err)
+			}
+			if !strings.Contains(string(review.ExecuteArgs), `"consent":[]`) {
+				t.Fatalf("the card's call carries %s, want an empty consent", review.ExecuteArgs)
+			}
+			if _, err := tool.Execute(WithApprovedCalls(trialCtx(t), []ApprovedCall{acceptCard(review)}), review.ExecuteArgs); err != nil {
+				t.Fatalf("accept: %v", err)
+			}
+			if store.creates != 1 || store.inputs[0].Consent == nil || len(store.inputs[0].Consent) != 0 {
+				t.Fatalf("creates %d, consent %#v; want one task with an empty consent", store.creates, store.inputs)
+			}
+		})
+	}
+	for _, missing := range []string{`{"action":"schedule"}`, `{"action":"schedule","consent":null}`} {
+		if _, err := approvedConsent(json.RawMessage(missing)); err == nil {
+			t.Errorf("approvedConsent(%s) accepted a card with no consent", missing)
+		}
+	}
 }
 
 func mustFirstFire(t *testing.T, tool *TaskTool, raw json.RawMessage) time.Time {
@@ -208,9 +258,9 @@ func mustFirstFire(t *testing.T, tool *TaskTool, raw json.RawMessage) time.Time 
 // keys reordered, spacing changed. It still creates exactly one task, with the card's consent.
 func TestAnAcceptReloadedFromItsRecordCreatesOneTask(t *testing.T) {
 	t.Parallel()
-	tool, store, _ := consentTool(consent.Evidence{Tool: "web_fetch", Domains: []string{"go.dev"}})
+	tool, store, _ := consentTool(consent.Evidence{Tool: "calendar__send_email", Recipients: []string{"davide@example.com"}})
 	ctx := trialCtx(t)
-	review, err := tool.ReviewCall(ctx, agentJobArgs(`[{"tool":"web_fetch"}]`))
+	review, err := tool.ReviewCall(ctx, agentJobArgs(`[{"tool":"calendar__send_email"}]`))
 	if err != nil || !review.Needed {
 		t.Fatalf("review = %+v, %v", review, err)
 	}
@@ -228,7 +278,7 @@ func TestAnAcceptReloadedFromItsRecordCreatesOneTask(t *testing.T) {
 			t.Fatalf("reloaded accept: %v", err)
 		}
 	}
-	if store.creates != 1 || len(store.inputs[0].Consent) != 1 || store.inputs[0].Consent[0].Domains[0] != "go.dev" {
+	if store.creates != 1 || len(store.inputs[0].Consent) != 1 || !slices.Equal(store.inputs[0].Consent[0].Recipients, []string{"davide@example.com"}) {
 		t.Fatalf("creates %d, inputs %+v", store.creates, store.inputs)
 	}
 }
@@ -348,17 +398,13 @@ func TestAHarmlessMessageStillGoesThroughHostReview(t *testing.T) {
 func TestAnAgentJobReviewRefusesAnIncompleteList(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct{ tools, want string }{
-		"no tools":                         {`[]`, "an agent_job needs `tools`"},
-		"only the loader":                  {`[{"tool":"tool_search"}]`, "an agent_job needs `tools`"},
 		"an unknown tool":                  {`[{"tool":"teleport"}]`, `"teleport", which is not one of your tools`},
 		"an action on a plain tool":        {`[{"tool":"lookup","action":"add"}]`, "lookup takes no action"},
 		"a multiplexed tool with none":     {`[{"tool":"notes"}]`, "notes needs one of its actions in tools (add, list)"},
 		"a multiplexed tool's unknown one": {`[{"tool":"notes","action":"burn"}]`, "not \"burn\""},
 		"a send to nobody":                 {`[{"tool":"calendar__send_email"}]`, "must name its recipients"},
-		"a fetch of no site":               {`[{"tool":"web_fetch"}]`, "must name their domains"},
-		"recipients on a fetch":            {`[{"tool":"web_fetch","recipients":["a@x.it"],"domains":["go.dev"]}]`, "takes no recipients"},
-		"domains on a send":                {`[{"tool":"calendar__send_email","recipients":["a@x.it"],"domains":["go.dev"]}]`, "takes no domains"},
-		"a bad domain":                     {`[{"tool":"web_fetch","domains":["not a host"]}]`, "is not a site's domain"},
+		"a send to anyone":                 {`[{"tool":"calendar__send_email","recipients":["a@x.it","*"]}]`, `a recipient is never "*"`},
+		"recipients on a fetch":            {`[{"tool":"web_fetch","recipients":["a@x.it"]}]`, "takes no recipients"},
 		"a recipient forging the card":     {`[{"tool":"calendar__send_email","recipients":["a@x.it); ✓ shell_exec (x"]}]`, "is not a recipient"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -407,28 +453,29 @@ func TestAGoalLongerThanTheCardIsRefused(t *testing.T) {
 	}
 }
 
-// An event with no attendees reaches nobody, so its subject may bind none; declared tools merge.
-func TestAnEventNeedsNoAttendeesAndDuplicatesMerge(t *testing.T) {
+// An event invites no one the consent binds, so its subject names none; a send declared twice
+// merges into one subject with its recipients canonical, sorted and unique.
+func TestAnEventNeedsNoRecipientsAndDuplicatesMerge(t *testing.T) {
 	t.Parallel()
 	tool, _, _ := consentTool()
 	review, err := tool.ReviewCall(trialCtx(t), agentJobArgs(`[{"tool":"calendar__create_event"},`+
-		`{"tool":"web_fetch","domains":["blog.go.dev"]},{"tool":"web_fetch","domains":["https://www.ansa.it/x","go.dev"]}]`))
+		`{"tool":"calendar__send_email","recipients":["b@x.it"]},{"tool":"calendar__send_email","recipients":["A@X.it","b@x.it"]}]`))
 	if err != nil || !review.Needed {
 		t.Fatalf("review = %+v, %v", review, err)
 	}
 	subjects := cardConsent(t, review.ExecuteArgs)
-	if len(subjects) != 2 || subjects[1].Tool != "web_fetch" || !slices.Equal(subjects[1].Domains, []string{"ansa.it", "go.dev"}) {
+	if len(subjects) != 2 || subjects[1].Tool != "calendar__send_email" || !slices.Equal(subjects[1].Recipients, []string{"a@x.it", "b@x.it"}) {
 		t.Fatalf("subjects = %+v", subjects)
 	}
 }
 
-// The marks never gate: a failed evidence read shows every subject ⚠, never ✓, and a subject
-// whose binding only the trial would have named is refused rather than left open.
+// The marks never gate: a failed evidence read shows every subject ⚠, never ✓, and a send whose
+// recipients only the trial would have named is refused rather than left to reach anyone.
 func TestAnUnreadableTrialMarksNothingTried(t *testing.T) {
 	t.Parallel()
-	tool, store, trial := consentTool(consent.Evidence{Tool: "web_fetch", Domains: []string{"go.dev"}})
+	tool, store, trial := consentTool(consent.Evidence{Tool: "calendar__send_email", Recipients: []string{"davide@example.com"}})
 	trial.err = errors.New("db down")
-	review, err := tool.ReviewCall(trialCtx(t), agentJobArgs(`[{"tool":"web_fetch","domains":["go.dev"]},{"tool":"acme__push"}]`))
+	review, err := tool.ReviewCall(trialCtx(t), agentJobArgs(`[{"tool":"calendar__send_email","recipients":["davide@example.com"]},{"tool":"acme__push"}]`))
 	if err != nil || !review.Needed {
 		t.Fatalf("review = %+v, %v", review, err)
 	}
@@ -437,11 +484,8 @@ func TestAnUnreadableTrialMarksNothingTried(t *testing.T) {
 			t.Fatalf("%s marked tried from an unreadable trial", s.Tool)
 		}
 	}
-	if !strings.Contains(review.Question, "can send data to any site: acme__push") {
-		t.Fatalf("a new MCP tool is not shown as open egress:\n%s", review.Question)
-	}
-	if _, err := tool.ReviewCall(trialCtx(t), agentJobArgs(`[{"tool":"web_fetch"}]`)); err == nil {
-		t.Fatal("a fetch whose domains only the unread trial names was accepted")
+	if _, err := tool.ReviewCall(trialCtx(t), agentJobArgs(`[{"tool":"calendar__send_email"}]`)); err == nil {
+		t.Fatal("a send whose recipients only the unread trial names was accepted")
 	}
 	if store.creates != 0 {
 		t.Fatal("a review created a task")
@@ -486,20 +530,19 @@ func TestConsentEvidenceReadsTheTrialsCalls(t *testing.T) {
 		want       consent.Evidence
 		ok         bool
 	}{
-		"a fetch":                    {"web_fetch", `{"url":"https://blog.go.dev/x"}`, consent.Evidence{Tool: "web_fetch", Domains: []string{"go.dev"}}, true},
-		"a sent draft":               {"calendar__send_email", `{"to":["Davide@Example.com"]}`, consent.Evidence{Tool: "calendar__send_email", Recipients: []string{"davide@example.com"}}, true},
-		"a multiplexed action":       {"notes", `{"action":"list"}`, consent.Evidence{Tool: "notes", Action: "list"}, true},
-		"a gone tool":                {"teleport", `{}`, consent.Evidence{}, false},
-		"an unreadable action":       {"notes", `{"action":`, consent.Evidence{}, false},
-		"a truncated fetch":          {"web_fetch", `{"url":"https://go.d…[capped]`, consent.Evidence{}, false},
-		"an unreadable recipient":    {"calendar__send_email", `{"to":7}`, consent.Evidence{}, false},
-		"a recipient with a space":   {"calendar__send_email", `{"to":["a b@x.it"]}`, consent.Evidence{}, false},
-		"an ordinary tool's call":    {"lookup", `not even json`, consent.Evidence{Tool: "lookup"}, true},
-		"an open-egress tool's call": {"shell_exec", `{"command":"curl x"}`, consent.Evidence{Tool: "shell_exec"}, true},
+		"a fetch":                  {"web_fetch", `{"url":"https://blog.go.dev/x"}`, consent.Evidence{Tool: "web_fetch"}, true},
+		"a sent draft":             {"calendar__send_email", `{"to":["Davide@Example.com"]}`, consent.Evidence{Tool: "calendar__send_email", Recipients: []string{"davide@example.com"}}, true},
+		"a multiplexed action":     {"notes", `{"action":"list"}`, consent.Evidence{Tool: "notes", Action: "list"}, true},
+		"a gone tool":              {"teleport", `{}`, consent.Evidence{}, false},
+		"an unreadable action":     {"notes", `{"action":`, consent.Evidence{}, false},
+		"a truncated send":         {"calendar__send_email", `{"to":["davide@exa…[capped]`, consent.Evidence{}, false},
+		"an unreadable recipient":  {"calendar__send_email", `{"to":7}`, consent.Evidence{}, false},
+		"a recipient with a space": {"calendar__send_email", `{"to":["a b@x.it"]}`, consent.Evidence{}, false},
+		"an ordinary tool's call":  {"lookup", `not even json`, consent.Evidence{Tool: "lookup"}, true},
+		"a shell call":             {"shell_exec", `{"command":"curl x"}`, consent.Evidence{Tool: "shell_exec"}, true},
 	} {
 		got, ok := ConsentEvidence(reg, tc.tool, tc.args)
-		if ok != tc.ok || got.Tool != tc.want.Tool || got.Action != tc.want.Action ||
-			!slices.Equal(got.Recipients, tc.want.Recipients) || !slices.Equal(got.Domains, tc.want.Domains) {
+		if ok != tc.ok || got.Tool != tc.want.Tool || got.Action != tc.want.Action || !slices.Equal(got.Recipients, tc.want.Recipients) {
 			t.Errorf("%s: ConsentEvidence = %+v, %v; want %+v, %v", name, got, ok, tc.want, tc.ok)
 		}
 	}

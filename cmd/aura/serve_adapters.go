@@ -23,6 +23,7 @@ import (
 	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/conversations"
 	"github.com/chetto1983/aura/internal/cron"
+	"github.com/chetto1983/aura/internal/gateway"
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/messagedrafts"
 	"github.com/chetto1983/aura/internal/onboarding"
@@ -48,6 +49,7 @@ func newTaskTool(ts *cronTaskStore, notifier cron.Notifier, deploymentZone strin
 		t.MessageDrafts = scheduledMessageDrafts{store: messagedrafts.NewStore(ts.pool).WithSenders(senders), reg: reg}
 		t.Tools = reg
 		t.Evidence = trialEvidence{pool: ts.pool, reg: reg}
+		t.DestructiveSubject = gateway.DeclaredBound
 	}
 	return t
 }
