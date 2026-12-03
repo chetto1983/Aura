@@ -30,9 +30,10 @@ func TestAuraWaitsForTheStoresItReachesBeforeListening(t *testing.T) {
 }
 
 // REGRESSION GUARD, the fourth outage of one kind. `docker compose up` gives up on a dependency
-// once and aura.service does not retry, so a service gated on aura's health turned any slow boot
-// into a dark cockpit, even with aura recovering behind it: a fresh install on 2026-09-10, the
+// once and aura.service then retried nothing, so a service gated on aura's health turned any slow
+// boot into a dark cockpit, even with aura recovering behind it: a fresh install on 2026-09-10, the
 // boots of 2026-09-24 and 2026-10-28, and on 2026-11-01 a hosted embedding route that went silent.
+// The unit retries every 30 s since 2026-12-03, which still leaves the door shut while aura is slow.
 // Readiness reports; it must not hold the front door or the telemetry shut.
 func TestNothingWaitsForAuraToBeHealthy(t *testing.T) {
 	compose := strings.ReplaceAll(readProjectFile(t, repoRootForTest(t), "compose.yaml"), "\r\n", "\n")
