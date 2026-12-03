@@ -185,10 +185,10 @@ The three tables then stay a list of precise bindings for tools Aura knows. A ne
 **The definition pin is dropped (operator, 2026-12-03: "allora non facciamolo").** Threat before defence, written out before Task 4b was built:
 - **What it would protect:** a mounted MCP server that redefines a tool between the card and a run (an MCP "rug pull").
 - **What it does not protect:** a server that changes what a tool *does* behind an unchanged definition, which is the harm that matters. This spec already said so (open items).
-- **What already contains the rest:** a run calls only the subjects on its card; a server that runs in the box is contained by the box; an MCP tool no table binds carries the open-egress line on its card (the honest label above, Task 4c).
+- **What already contains the rest:** a run's destructive calls run only for subjects on its card; a server that runs in the box is contained by the box. ~~An MCP tool no table binds carries the open-egress line on its card (Task 4c).~~ Struck 2026-12-03: the destructive-calls-only paragraph above removed that line, and a call that is not destructive is not held to the consent at all.
 - **What it would cost:** every update of a recipe sidecar (calendar, WhatsApp, browser, Gofer) changes tool descriptions, so every task using one would stop with `definition_changed` until plan 2's re-grant button exists.
 
-So there is no `Spec.DefinitionDigest`, no `definition_changed` refusal and no digest on the card; the honest destination label stays. The `definition_digest` columns that migration 0165 created, and `consent.Subject.DefinitionDigest`, have no writer and are removed. The bullets above and below that name the digest are kept as the design that was weighed, not built.
+So there is no `Spec.DefinitionDigest`, no `definition_changed` refusal and no digest on the card. ~~The honest destination label stays.~~ Struck 2026-12-03: the label went with the open-egress line (the destructive-calls-only paragraph above). The `definition_digest` columns that migration 0165 created, and `consent.Subject.DefinitionDigest`, have no writer and are removed. The bullets above and below that name the digest are kept as the design that was weighed, not built.
 
 **Canonical form.** `messagedrafts` does not canonicalise (`validation.go:230-255`), so the consent defines it:
 - **email:** trimmed and lowercased;
@@ -441,4 +441,4 @@ The builder check asked 6 questions and found 2 claims the code contradicted. Bo
 - **Network-layer egress filtering** for the shell and the browser (a later spec; the box's FQDN allowlist was removed on 2026-11-25).
 - **Habits.** A later spec on the audit log's data, under the constraint above.
 - **Retention** of the audit log.
-- **An MCP server that changes behaviour or definition after the card.** Not pinned (the definition pin was dropped on 2026-12-03). An open-world MCP tool is labelled open egress on the card for that reason.
+- **An MCP server that changes behaviour or definition after the card.** Not pinned (the definition pin was dropped on 2026-12-03). ~~An open-world MCP tool is labelled open egress on the card for that reason.~~ Struck 2026-12-03: there is no open-egress line. Only a destructive call is held to the consent, and the box contains the rest.
