@@ -73,6 +73,20 @@ describe('PasswordChangeGate', () => {
     expect(screen.queryByRole('form', { name: tr('title') })).toBeNull();
   });
 
+  it('renders the cockpit when /api/me cannot be read: the server gate still refuses its routes', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(
+          new Response(JSON.stringify({ error: 'account state unavailable' }), { status: 503 }),
+        ),
+      ),
+    );
+    renderGate();
+    expect(await screen.findByText('the cockpit')).toBeTruthy();
+    expect(screen.queryByRole('form', { name: tr('title') })).toBeNull();
+  });
+
   it('shows neither while /api/me is still loading', () => {
     vi.stubGlobal(
       'fetch',

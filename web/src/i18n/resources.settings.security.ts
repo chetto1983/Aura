@@ -42,6 +42,7 @@ export const securityEn = {
   },
   password: {
     title: 'Change your password',
+    description: 'Changing it signs you out everywhere, on this device too.',
     requiredTitle: 'Choose your own password',
     requiredDescription:
       'An administrator chose the password you signed in with. Choose your own before you continue.',
@@ -107,6 +108,7 @@ export const securityIt = {
   },
   password: {
     title: 'Cambia la password',
+    description: 'Cambiandola esci da ogni dispositivo, anche da questo.',
     requiredTitle: 'Scegli la tua password',
     requiredDescription:
       "La password che stai usando l'ha scelta un amministratore. Scegline una tua prima di continuare.",
