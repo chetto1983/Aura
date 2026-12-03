@@ -7,7 +7,16 @@ import (
 	"testing"
 
 	"github.com/chetto1983/aura/internal/agui"
+	"github.com/chetto1983/aura/internal/webauth"
 )
+
+// mcpOAuthAuthulaProvider mounts the MCP OAuth routes. Its server is never reached: the gate
+// refuses a marked session before the authorize handler runs.
+type mcpOAuthAuthulaProvider struct {
+	*fakeAuthulaProvider
+}
+
+func (mcpOAuthAuthulaProvider) MCPOAuth() *webauth.OAuthServer { return &webauth.OAuthServer{} }
 
 // A marked session through the daemon's own parent mux: the SPA shell still loads so the change
 // screen can render, the change screen's routes reach the AG-UI handler, and nothing else does.
@@ -23,7 +32,7 @@ func TestServeHandlerGivesAMarkedSessionOnlyTheChangeScreen(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	})
 	authula := &fakeAuthulaProvider{}
-	handler, err := newServeHandler(aguiHandler, auth, authula, "")
+	handler, err := newServeHandler(aguiHandler, auth, mcpOAuthAuthulaProvider{authula}, "")
 	if err != nil {
 		t.Fatalf("newServeHandler: %v", err)
 	}
@@ -49,6 +58,8 @@ func TestServeHandlerGivesAMarkedSessionOnlyTheChangeScreen(t *testing.T) {
 		{http.MethodGet, "/agent/runs/r1/events"},
 		{http.MethodGet, "/api/system/update"},
 		{http.MethodPost, "/"},
+		// The MCP authorize step would mint tokens from the marked session's cookie.
+		{http.MethodGet, "/oauth/authorize"},
 	} {
 		if rec := serve(tc.method, tc.path); rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "password_change_required") {
 			t.Errorf("%s %s = %d %s, want 403 password_change_required", tc.method, tc.path, rec.Code, rec.Body.String())
