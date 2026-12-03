@@ -62,6 +62,24 @@ Date: 2026-12-01.
   Goals 2-4, the anti-goals and the sections below that name domains, egress or open egress are superseded by this paragraph.
 - **What this does not prove:** five refusals on test tasks are not a miss rate. The audit log on real tasks remains the measure, as before.
 
+**Amended 2026-12-03 (operator: "questo è da fare adesso"): there is no trial.** The model schedules an agent_job directly, and the card is the control.
+- **Measured.**
+  - **The ⚠ told the operator nothing.** On the lab VM (2026-12-03, Task 4b's E2E) the weekly-report task was scheduled with no trial: the model went straight to `task schedule`, and its card showed `⚠ non provato calendar__send_email` with the recipient. Run now completed and sent. The ⚠ added nothing that the tool and recipient line did not already say.
+  - **The trial costs a real send.** On 2026-12-02 the operator asked "cazzo serve una mail di prova?": the trial sends a real mail, or a draft to review, before every task can exist.
+- **Reference:** Cowork and Claude Code ask once for the action and its target. They do not run it first.
+- **The rule from now on.**
+  - **The card:** the goal, the cadence, and the destructive subjects with their recipients. It carries no ✓/⚠ mark.
+  - **The recipients** of a send come only from the declaration, which `requireBindings` already demands.
+- **What it removes.** Everything the trial needed becomes dead code and is removed:
+  - the description's "do its work once now";
+  - the trial-evidence read: its sqlc query, the `cmd/aura` adapter, `consent.Evidence`, `consent.Mark` and the 24 h window;
+  - the merge of a trial's recipients into the declared ones;
+  - the `tried` columns of `aura.scheduler_task_consents` and `aura.scheduler_task_consent_events`, dropped by a migration;
+  - the ✓/⚠ marks on the Go card, on Telegram and in the cockpit card.
+
+  The sections below that describe the trial, its evidence or the marks ("The trial and the card", step 2; "What the description tells the model", first bullet) are superseded by this paragraph. The spec keeps its title, which matches its file name.
+- **What this does not prove:** one live run does not show whether operators approve cards more carelessly with no trial. The audit log on real tasks remains the measure.
+
 ## Why (measured)
 
 - **The summary to yourself cannot be sent.** A task cannot send the operator their own summary by email (T4); the refusal even says "a message to someone else" (finding 2).
