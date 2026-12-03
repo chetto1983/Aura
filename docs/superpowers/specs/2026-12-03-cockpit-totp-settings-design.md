@@ -98,8 +98,7 @@ their own (operator, 2026-12-03).
   They are never written to local storage or the URL, never logged, never sent to Aura's own API,
   and they are gone when the section is left.
 - **The dead marker.** `EnforceFirstLogin` stops writing `aura_totp_enrollment_required`. The
-  sibling marker `aura_must_change_password` is equally unread. Removing it, or enforcing it, is a
-  separate decision for the operator, and this work does not touch it.
+  sibling marker `aura_must_change_password` is enforced instead: see the addendum below.
 
 ## Calls made here (the operator can overturn them)
 
@@ -113,6 +112,60 @@ their own (operator, 2026-12-03).
 - **The verify step issues a fresh session.** The cockpit keeps working on whichever cookie the
   browser holds. The live run checks that the page does not sign the person out.
 
+## Addendum: the admin-set password must be changed at first sign-in (operator, 2026-12-03)
+
+The operator decided that `aura_must_change_password` is enforced, not removed ("da mettere").
+Today `EnforceFirstLogin` writes it on every identity an admin creates. Nothing reads it, so a person
+keeps the password the admin chose for as long as they like.
+
+**Threat before defence.**
+- **What it protects:** an identity whose initial password the admin knows, and which may have
+  travelled by chat or on paper.
+- **From whom:** anyone who saw that password, the admin included.
+- **What already contains it:** nothing. The password works until someone changes it, and nothing
+  asks anyone to.
+
+**What exists.**
+- Authula's `/email-password/change-password` takes an emailed reset token. Aura sends no mail, so
+  that route cannot serve here.
+- Aura already sets passwords through Authula's own services in
+  `cmd/aura/serve_password_reset.go` `authulaPasswordResetter.SetPassword`:
+  - argon2id through `PasswordService.Hash`;
+  - it refuses the same password;
+  - it deletes every session before it writes the account.
+
+**The design.**
+- **Marker read.** The marker is read from the Authula user's `Metadata`.
+- **`GET /api/me`** gains `password_change_required: bool`.
+- **The gate.** While the marker is true, Aura refuses every authenticated route with 403
+  `{"error":"password_change_required"}`. That covers the `/api/*` routes, the agent and the MCP
+  authorize step. Three routes stay open:
+  - `GET /api/me`;
+  - the new change route;
+  - Authula's own `/auth/*`, so sign-out still works.
+  - The check sits where `RequireAuth` already resolves the session, and fails closed: if the
+    marker cannot be read, the request is refused.
+- **The change route.** `POST /api/me/password` takes `{current_password, new_password}`. It:
+  - verifies the current password with `PasswordService.Verify`;
+  - sets the new one through the same `SetPassword` path the reset uses;
+  - clears the marker.
+- **Order of writes.** The marker is cleared only after the account write succeeds. `SetPassword`
+  deletes every session, so the person signs in again with the new password. The screen says so
+  before it sends them to the sign-in page.
+- **The forced screen.** While `password_change_required` is true, the cockpit shows one screen
+  in place of everything else: the current password, the new one twice, and a submit button.
+- **Settings.** The same change form lives in the "Sicurezza" section for anyone who simply wants a
+  new password.
+- **A completed reset also clears the marker.** A completed password reset
+  (`/api/auth/password-reset/complete`) is a change the person made themselves.
+- **Existing identities.** Any identity that already carries the marker, among them the plan's
+  temporary test identity, meets the screen at its next sign-in. The operator's identity is checked
+  on the VM before the update goes out. If the operator's identity carries the marker, the operator
+  is told before the update.
+
+**What it does not cover.** Telegram and the mini app authenticate by their link, not by the
+password, so they are outside this gate. This is noted in the verification file.
+
 ## Acceptance
 
 - **Unit:** `/api/me` reports `totp_enabled` true and false from Authula's state.
@@ -124,3 +177,12 @@ their own (operator, 2026-12-03).
   - It signs out and back in with the code.
   - It regenerates its codes and signs in with one backup code.
   - The operator's own section shows "off", and the operator confirms the screen.
+- **Password change:**
+  - **Integration:** a marked identity gets 403 `password_change_required` on an API route and 200 on
+    `/api/me`.
+  - **Integration:** `POST /api/me/password` with a wrong current password gets 400 and leaves the
+    marker set.
+  - **Integration:** with the right current password the route succeeds, the old password stops
+    working, the new one signs in, and the marker is gone.
+  - **Live:** the test identity is forced to the screen, changes its password, and signs in again
+    with the new one.
