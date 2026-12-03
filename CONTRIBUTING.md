@@ -6,6 +6,12 @@ working contract. Read both before a non-trivial change. Measure an architectura
 change first, then update the relevant section of the consolidated PRD before
 implementing it. Keep the rationale and the limits of the measurement together.
 
+Not sure where something belongs? A usage question or an idea that is not yet a
+concrete feature goes to [Discussions](https://github.com/chetto1983/Aura/discussions)
+(**Q&A** and **Ideas**); a reproducible bug or a scoped feature goes to
+[Issues](https://github.com/chetto1983/Aura/issues/new/choose). An idea that gathers
+agreement in Discussions becomes a feature request.
+
 ## Prerequisites
 
 - **Go** — the version in [`go.mod`](go.mod) (currently 1.27.x).

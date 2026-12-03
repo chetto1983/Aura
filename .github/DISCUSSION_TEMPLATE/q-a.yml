@@ -1,0 +1,52 @@
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ask anything about installing, configuring or using Aura.
+        A reproducible bug belongs in an [issue](https://github.com/chetto1983/Aura/issues/new/choose),
+        and a security problem goes through [SECURITY.md](https://github.com/chetto1983/Aura/blob/master/SECURITY.md), never here.
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+      description: What are you trying to do, and where are you stuck?
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: What you tried
+      description: Commands, settings or docs pages you already went through.
+    validations:
+      required: false
+  - type: input
+    id: version
+    attributes:
+      label: Aura version
+      description: Shown by `aura version`.
+      placeholder: v1.2.0
+    validations:
+      required: false
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: Deployment
+      options:
+        - Docker Compose appliance (Linux)
+        - Docker Desktop (Windows / macOS)
+        - Source build
+        - Other
+    validations:
+      required: false
+  - type: dropdown
+    id: model-route
+    attributes:
+      label: Model route
+      options:
+        - OpenRouter
+        - ChatGPT plan
+        - Local model (llama.cpp)
+        - Other / not sure
+    validations:
+      required: false

@@ -76,6 +76,7 @@ export const resources = {
         openRuntime: 'Open runtime status',
         closePanel: 'Close panel',
         logout: 'Sign out',
+        community: 'Questions and ideas — GitHub Discussions',
         modes: {
           chat: 'Chat',
           board: 'Board',
@@ -339,6 +340,7 @@ export const resources = {
         openRuntime: 'Apri stato runtime',
         closePanel: 'Chiudi pannello',
         logout: 'Disconnetti',
+        community: 'Domande e idee — GitHub Discussions',
         modes: {
           chat: 'Chat',
           board: 'Bacheca',
