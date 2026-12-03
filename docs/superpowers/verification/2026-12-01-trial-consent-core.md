@@ -271,10 +271,10 @@ Superseded on 2026-12-03 by Task 4b: domains are no longer bound.
 **Cleanup.** The cockpit task was cancelled (200). Its conversation was deleted (204, then 404). The Telegram messages stay in the operator's bot chat, tagged `[aura-misura]`. No open card is left, and every agent_job created on 2026-12-03 is cancelled. One report mail is in the operator's inbox ("Report settimanale – settimana del 30/11/2026").
 
 **CI on `68055c51a`.** Green except two jobs:
-- **Agent Memory MRS.** `TestAgentMemoryCLILiveSearchP95` measured p95 2203 ms against its hard 1000 ms budget on the shared runner, which also fails `suite_integrity`. The same job was green on `cad334f30`. Nothing between the two SHAs touches memory: they differ only in the cockpit card, docs, test comments and a peer's docs.
+- **Agent Memory MRS.** `TestAgentMemoryCLILiveSearchP95` measured p95 2203 ms against its hard 1000 ms budget, which also fails `suite_integrity`. The same job was green on `cad334f30`. Nothing between the two SHAs touches memory: they differ only in the cockpit card, docs, test comments and a peer's docs.
 - **Test ledger.** It fails as a consequence of that job.
 
-Both are open with the operator.
+**Corrected the same day.** I first blamed a slow shared runner, but the data says otherwise. Over 24 master runs the p95 was 54-160 ms. In this run p50 was 78 ms, and two of the 25 calls stalled for about 2.2 s. The next SHA, `8ec1ca03d`, measured 66 ms. The memory sidecar logs no per-request timing, so the cause was not found. With the operator's go, the ceiling became the setting `AURA_MEMORY_SEARCH_P95_MS`: 1000 ms by default, 3000 ms in the GitHub job (prd.md §18, 2026-12-03).
 
 **What Task 5 does not prove.**
 - **A conversation that loaded the old `task` description keeps following it** until it loads `task` again or the old turn leaves its context. On the VM that is the operator's Telegram chat. A fresh conversation schedules directly.
@@ -292,6 +292,6 @@ Both are open with the operator.
 
 **Score: 9.5, not above 9.8.** The gaps:
 1. **The stale description.** In a conversation that loaded the old `task` description, the model still runs a trial.
-2. **CI.** It is not all green on the pushed SHA: the shared-runner latency gate above.
+2. **CI.** It was not all green on `68055c51a`: two stalled memory calls broke the latency gate above, and their cause is unknown.
 3. **Gofer.** Its sends are not recipient-bound yet (handed to the Gofer session), so Gofer stays off.
 4. **An edit keeps the consent.** Not in this plan.

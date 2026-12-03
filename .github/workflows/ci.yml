@@ -557,7 +557,6 @@ jobs:
       # the required-secret vars above must be present (they are).
       COMPOSE_FILE: compose.yaml:.github/compose.ci-musr.yaml:.github/compose.ci-cache.yaml
       AURA_CI_LLAMA_CACHE_DIR: /tmp/aura-ci-cache/llama.cpp
-      AURA_SMOKE_P95_MS: "2000"
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -786,12 +785,6 @@ jobs:
       # persisting database/runtime state between hosted runners.
       COMPOSE_FILE: compose.yaml:.github/compose.ci-cache.yaml
       AURA_CI_LLAMA_CACHE_DIR: /tmp/aura-ci-cache/llama.cpp
-      # recall@5 = 5/5 is the hard, hardware-independent correctness gate. p95 is
-      # latency-sensitive: a shared runner with a cold HNSW index cannot meet the
-      # operator's 30ms SC#5 budget (measured 57ms cold vs 1-8ms warm), so it is
-      # bounded generously here — it reports without flaking CI. The strict 30ms
-      # default still gates on the operator's known hardware.
-      AURA_SMOKE_P95_MS: "2000"
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -881,6 +874,9 @@ jobs:
       AURA_CI_LLAMA_CACHE_DIR: /tmp/aura-ci-cache/llama.cpp
       AURA_EMBED_IMAGE: ghcr.io/ggml-org/llama.cpp:server-b11960
       AURA_EMBED_NGL: "0"
+      # The memory_search p95 ceiling. On a shared runner p95 sits at 54-160 ms, but one run
+      # had two calls stall for 2.2 s (prd.md §18, 2026-12-03); the default stays 1000 ms.
+      AURA_MEMORY_SEARCH_P95_MS: "3000"
       # arcadedb-mcp depends_on aura, so `compose up arcadedb-mcp` starts the daemon on
       # this workflow's sample object-store keys, which the strict default profile rejects:
       # measured 2026-10-08 on PR #132, aura restart-looped for ten minutes and the job
