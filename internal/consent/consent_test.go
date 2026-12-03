@@ -41,7 +41,7 @@ func TestSafeRecipient(t *testing.T) {
 	for r, want := range map[string]bool{
 		"davide@example.com": true, "393331234567": true, "1203630@g.us": true,
 		"": false, "a@x.it b@x.it": false, "a@x.it\nOK": false, "a@x.it,b@x.it": false, "a@x.it;b": false,
-		"a(b)@x.it": false, "a@x.it" + bidiOverride: false, "a@x.it" + zeroWidthSpace: false, "a@x.it\t": false,
+		"a(b)@x.it": false, "a`b@x.it": false, "a@x.it" + bidiOverride: false, "a@x.it" + zeroWidthSpace: false, "a@x.it\t": false,
 	} {
 		if got := SafeRecipient(r); got != want {
 			t.Errorf("SafeRecipient(%q) = %v, want %v", r, got, want)

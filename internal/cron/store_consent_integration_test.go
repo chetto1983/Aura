@@ -187,7 +187,8 @@ func TestCreateTaskWithConsentRefusesAnIncompleteConsent(t *testing.T) {
 }
 
 // A task whose runs take no destructive action is created with an empty consent: active, with no
-// consent row and no event, and its runs then load an empty consent.
+// consent row but one `granted` event with no tool, so the accepted card leaves a row in the log,
+// and its runs then load an empty consent.
 func TestATaskWithNoDestructiveActionHasAnEmptyConsent(t *testing.T) {
 	pool := migratedPool(t)
 	s := New(pool)
@@ -198,12 +199,24 @@ func TestATaskWithNoDestructiveActionHasAnEmptyConsent(t *testing.T) {
 	if err != nil || task.ID == "" || task.Status != "active" {
 		t.Fatalf("CreateTaskWithConsent = %+v, %v; want an active task", task, err)
 	}
-	if rows, events := readConsent(t, pool, params.IdentityID, task.ID); len(rows) != 0 || events != 0 {
-		t.Fatalf("%d consent rows and %d granted events, want none", len(rows), events)
+	if rows, events := readConsent(t, pool, params.IdentityID, task.ID); len(rows) != 0 || events != 1 {
+		t.Fatalf("%d consent rows and %d granted events, want none and one", len(rows), events)
 	}
 	subjects, err := s.TaskConsent(consentCtx(t), task.ID)
 	if err != nil || len(subjects) != 0 {
 		t.Fatalf("TaskConsent = %+v, %v; want an empty consent", subjects, err)
+	}
+	var bare int
+	err = pgx.BeginFunc(consentCtx(t), pool, func(tx pgx.Tx) error {
+		if err := db.SetTxIdentity(consentCtx(t), tx, params.IdentityID); err != nil {
+			return err
+		}
+		return tx.QueryRow(consentCtx(t), `SELECT count(*) FROM aura.scheduler_task_consent_events
+			WHERE task_id = $1 AND kind = 'granted' AND tool = '' AND action = '' AND recipients IS NULL
+			AND tried IS NULL AND run_id IS NULL AND code IS NULL`, task.ID).Scan(&bare)
+	})
+	if err != nil || bare != 1 {
+		t.Fatalf("subject-less granted events = %d, %v; want exactly one", bare, err)
 	}
 }
 
@@ -433,7 +446,8 @@ func TestARefusedEventRoundTripsItsRecipients(t *testing.T) {
 		t.Errorf("nil read back as %#v, want nil", got[2].recipients)
 	}
 	bogus := []ConsentEvent{{Kind: ConsentRefused, Code: "recipient"}, {Kind: ConsentRefused, Code: "refused", Tool: "x"}}
-	if err := s.RecordConsentEvents(consentCtx(t), task.ID, runID, bogus); err == nil {
-		t.Error("a refusal code the table does not know was recorded")
+	var pgErr *pgconn.PgError
+	if err := s.RecordConsentEvents(consentCtx(t), task.ID, runID, bogus); !errors.As(err, &pgErr) || pgErr.Code != "23514" {
+		t.Errorf("a refusal code the table does not know: error %v, want the CHECK violation 23514", err)
 	}
 }

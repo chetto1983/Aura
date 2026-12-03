@@ -96,11 +96,11 @@ func (t *TaskTool) declaredSubject(name, action string, d declaredTool) (consent
 			"Name each tool exactly as you call it. Nothing was scheduled", name)
 	}
 	spec := tool.Spec()
-	if err := checkAction(spec, action); err != nil {
-		return consent.Subject{}, false, err
-	}
 	if t.DestructiveSubject != nil && !t.DestructiveSubject(spec, action) {
 		return consent.Subject{}, false, nil
+	}
+	if err := checkAction(spec, action); err != nil {
+		return consent.Subject{}, false, err
 	}
 	recipients, err := declaredRecipients(name, consent.IsOutbound(ConsentTarget(spec)), d.Recipients)
 	if err != nil {

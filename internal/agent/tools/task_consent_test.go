@@ -451,6 +451,16 @@ func TestAGoalLongerThanTheCardIsRefused(t *testing.T) {
 			t.Errorf("a goal of %d runes: review = %+v, %v; want it refused", len([]rune(goal)), review, err)
 		}
 	}
+	// Text the card drops when it renders the goal is text the operator never saw: a tag character
+	// (U+E0041), a bidi override, a zero-width space and a control are refused, not shown without.
+	for _, goal := range []string{"check the inbox" + string(rune(0xE0041)), "a" + string(rune(0x202e)) + "b", "a" + string(rune(0x200b)), "a\x07b"} {
+		tool, store, _ := consentTool()
+		review, err := tool.ReviewCall(trialCtx(t), withGoal(goal))
+		if err == nil || !strings.Contains(err.Error(), "cannot show") || !strings.Contains(err.Error(), "Nothing was scheduled") ||
+			review.Needed || store.creates != 0 {
+			t.Errorf("goal %q: review = %+v, %v; want it refused as unshowable", goal, review, err)
+		}
+	}
 }
 
 // An event invites no one the consent binds, so its subject names none; a send declared twice

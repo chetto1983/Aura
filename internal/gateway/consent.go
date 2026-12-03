@@ -31,8 +31,10 @@ func WithTaskConsent(ctx context.Context, c consent.Consent) context.Context {
 // boundByConsent reports whether a run's consent is checked for a call: its tier is Destructive,
 // the call the chat would stop and ask a person about. Every other call runs as it would with no
 // consent. A multiplexed call whose arguments cannot be read has no action to decide on, and is
-// bound: fail closed. An empty action is read, and graded as its classifier grades it: swarm_spawn
-// has no action field at all, and its tool refuses an empty action anyway.
+// bound: fail closed. An empty action is read, and graded as its classifier grades it. That leaves
+// swarm_spawn (multiplexed, no action field) unbound, which is safe only because an agent_job's
+// registry has no swarm_spawn (handlers.childRegistry, pinned by the handlers package's
+// TestChildRegistryDropsSwarmKeepsAskUser): a delegated worker would lose the run's consent context.
 func boundByConsent(spec tools.Spec, raw json.RawMessage) bool {
 	if _, multiplexed := multiplexedClassifiers[spec.Name]; multiplexed {
 		var a struct {

@@ -52,8 +52,6 @@ func TestANonDestructiveCallRunsOutsideTheConsent(t *testing.T) {
 			TrustedRecipeSource: "recipe:memory", TrustedRecipeTool: "memory_upsert_fact"}, `{"subject":"operator","fact":"likes tea"}`},
 		{ordinaryWriteSpec(), `{"command":"curl https://example.org"}`},
 		{tools.Spec{Name: "tool_search"}, `{"query":"mail"}`},
-		// Multiplexed with no action field: its goals-only call is read, and graded Normal.
-		{tools.Spec{Name: "swarm_spawn", Mutating: true, Multiplexed: true}, `{"goals":["summarise the inbox"]}`},
 		{tools.Spec{Name: "mail_watch", Mutating: true, Multiplexed: true}, `{"action":"status"}`},
 	}
 	for _, profile := range allProfiles {
@@ -146,7 +144,6 @@ func TestDeclaredBoundAgreesWithTheRun(t *testing.T) {
 		TrustedRecipeSource: "recipe:memory", TrustedRecipeTool: "memory_forget"}
 	skill := tools.Spec{Name: "skill_manage", Mutating: true, Multiplexed: true}
 	board := tools.Spec{Name: "board", Mutating: true, Multiplexed: true}
-	swarm := tools.Spec{Name: "swarm_spawn", Mutating: true, Multiplexed: true}
 	task := tools.Spec{Name: "task", Mutating: true, Multiplexed: true}
 	for _, c := range []struct {
 		spec      tools.Spec
@@ -165,7 +162,6 @@ func TestDeclaredBoundAgreesWithTheRun(t *testing.T) {
 		{skill, "create", `{"action":"create","name":"new"}`, false, true},
 		{board, "delete", `{"action":"delete","id":"c1"}`, true, true},
 		{board, "add", `{"action":"add","title":"t"}`, false, true},
-		{swarm, "", `{"goals":["g"]}`, false, true},
 		{task, "cancel", `{"action":"cancel","task_id":"t1"}`, false, true},
 		// Kept with no arguments to grade; a run's plain reminder is not destructive.
 		{task, "schedule", `{"action":"schedule","kind":"reminder","payload":{"text":"hi"}}`, true, false},

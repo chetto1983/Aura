@@ -23,9 +23,10 @@ var errConsentIncomplete = errors.New("create task with consent: the consent nee
 // CreateTaskWithConsent creates a task, its consent rows and one `granted` event per subject in
 // one transaction bound to the task's owner, whose row-level security both consent tables
 // enforce (migration 0165). source is what granted it, the card's pause token. A task whose runs
-// take no destructive action has an empty consent: no row and no `granted` event. A create for an
-// origin call that already holds a task returns that task and writes nothing more, so an accept
-// delivered twice yields one task with one consent.
+// take no destructive action has an empty consent: no row, but one `granted` event with no tool, so
+// every accepted card leaves a row in the log, which a task made before consents never has. A
+// create for an origin call that already holds a task returns that task and writes nothing more,
+// so an accept delivered twice yields one task with one consent.
 func (s *Store) CreateTaskWithConsent(ctx context.Context, p CreateTaskParams, subjects []consent.Subject, source string) (Task, error) {
 	if source == "" || p.OriginToolCallID == "" {
 		return Task{}, errConsentIncomplete
@@ -46,6 +47,15 @@ func (s *Store) CreateTaskWithConsent(ctx context.Context, p CreateTaskParams, s
 		}
 		task = taskFromRow(row)
 		if !inserted {
+			return nil
+		}
+		if len(subjects) == 0 {
+			err := q.InsertConsentEvent(ctx, sqlc.InsertConsentEventParams{
+				TaskID: row.ID, IdentityID: owner, Kind: consentGranted, Source: source, Actor: actor,
+			})
+			if err != nil {
+				return fmt.Errorf("consent event for an empty consent: %w", err)
+			}
 			return nil
 		}
 		for _, subject := range subjects {
@@ -83,7 +93,8 @@ const consentByRun = "run"
 
 // TaskConsent reads the consent of a task in its owner's identity, whose row-level security the
 // consent table enforces: read with no identity, it would answer an empty consent for every task.
-// A task with no consent rows answers an empty consent, which allows nothing.
+// A task with no consent rows answers an empty consent: no destructive call is listed, so a run
+// is refused every one of them, and every other call runs.
 func (s *Store) TaskConsent(ctx context.Context, taskID string) ([]consent.Subject, error) {
 	task, err := s.consentTask(ctx, taskID)
 	if err != nil {
