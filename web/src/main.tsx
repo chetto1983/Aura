@@ -16,6 +16,9 @@ installMutationIdempotency();
 installSessionExpiryRedirect();
 
 const AppShell = lazy(() => import('./AppShell').then((mod) => ({ default: mod.AppShell })));
+const PasswordChangeGate = lazy(() =>
+  import('./auth/PasswordChangeGate').then((mod) => ({ default: mod.PasswordChangeGate })),
+);
 const LoginPage = lazy(() =>
   import('./routes/LoginPage').then((mod) => ({ default: mod.LoginPage })),
 );
@@ -36,12 +39,20 @@ const SignInPage = lazy(() =>
 // Re-assert them from localStorage BEFORE React mounts so there is no theme flash.
 applyTheme();
 
+// The shell mounts only once its password is the person's own: a marked session would get 403s
+// from every query the shell fires.
+const cockpit = (
+  <PasswordChangeGate>
+    <AppShell />
+  </PasswordChangeGate>
+);
+
 // Server authentication remains the boundary; the data router enables document leave guards.
 const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
-  { path: '/', element: <AppShell /> },
-  { path: '/c/:id', element: <AppShell /> },
-  { path: '/documents/*', element: <AppShell /> },
+  { path: '/', element: cockpit },
+  { path: '/c/:id', element: cockpit },
+  { path: '/documents/*', element: cockpit },
   { path: '/s/:token', element: <SharePage tier="public" /> },
   { path: '/shared/:id', element: <SharePage tier="internal" /> },
   { path: '/browser/:session', element: <BrowserLivePage /> },

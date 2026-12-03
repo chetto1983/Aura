@@ -6,9 +6,10 @@ package main
 // credit_api.go, deprovision_route.go, spend_overview_api.go, restart_api.go,
 // openrouter_reconcile.go, system_update_api.go).
 //
-// GET /api/me and GET /api/system/update are every identity's: the first so the SPA can
-// hide what the caller may not use, the second because a member must be warned before the
-// host updater restarts Aura under them.
+// GET /api/me, POST /api/me/password and GET /api/system/update are every identity's: the
+// first so the SPA can hide what the caller may not use, the second because each person
+// changes their own password, the third because a member must be warned before the host
+// updater restarts Aura under them.
 //
 // Everything else here administers the deployment or another identity — the roster and its
 // grants, the activity feed, credit caps, spend, restart, key minting, updates — so it takes
@@ -26,6 +27,7 @@ import (
 
 const (
 	meRoute                       = "GET /api/me"
+	mePasswordRoute               = "POST /api/me/password" // #nosec G101 -- a route pattern, not a credential.
 	adminIdentitiesRoute          = "GET /api/admin/identities"
 	adminGrantRoute               = "POST /api/admin/identities/{id}/capabilities"
 	adminRevokeRoute              = "DELETE /api/admin/identities/{id}/capabilities/{capability}"
@@ -47,6 +49,7 @@ const (
 // catch-all; the "/api/" fallback exclusion already returns them as backend routes.
 func registerMUSRRoutes(mux *http.ServeMux, aguiHandler http.Handler, auth agui.AuthDeps) {
 	mux.Handle(meRoute, aguiHandler)
+	mux.Handle(mePasswordRoute, aguiHandler)
 	for _, route := range []string{
 		adminIdentitiesRoute, adminGrantRoute, adminRevokeRoute, adminAuditRoute,
 		adminCreditGetRoute, adminCreditSetRoute, adminOpenRouterReconcileRoute,

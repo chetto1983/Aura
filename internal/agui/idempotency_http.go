@@ -33,6 +33,8 @@ type mutationRouteMeta struct {
 	KeyPolicy mutationKeyPolicy
 	// HidesPIMSecrets selects normalizePIMSecretMutation: the body carries a mailbox password.
 	HidesPIMSecrets bool
+	// HidesPasswords selects normalizePasswordMutation: the body carries a sign-in password.
+	HidesPasswords bool
 }
 
 // httpMutationRoutes inventories every state-changing AG-UI route. POST endpoints
@@ -123,7 +125,8 @@ var httpMutationRoutes = map[string]mutationRouteMeta{
 	"POST /api/auth/password-reset/start":                    httpMutationMeta("password_reset_start"),
 	"POST /api/auth/password-reset/question":                 httpMutationMeta("password_reset_question"),
 	"POST /api/auth/password-reset/verify":                   httpMutationMeta("password_reset_verify"),
-	"POST /api/auth/password-reset/complete":                 httpMutationMeta("password_reset_complete"),
+	"POST /api/auth/password-reset/complete":                 passwordMutationMeta("password_reset_complete"),
+	"POST /api/me/password":                                  passwordMutationMeta("me_password_change"),
 	"POST /api/connect/pim/accounts":                         pimSecretMutationMeta("pim_account_create"),
 	"DELETE /api/connect/pim/accounts/{id}":                  httpMutationMeta("pim_account_delete"),
 	"POST /api/connect/pim/accounts/{id}/verify":             httpMutationMeta("pim_account_verify"),
@@ -242,8 +245,11 @@ func (s *Server) idempotencyMutation(next http.Handler, meta mutationRouteMeta) 
 			return
 		}
 		normalize := normalizeHTTPMutation
-		if meta.HidesPIMSecrets {
+		switch {
+		case meta.HidesPIMSecrets:
 			normalize = normalizePIMSecretMutation(s.idempotencySecretKey)
+		case meta.HidesPasswords:
+			normalize = normalizePasswordMutation(s.idempotencySecretKey)
 		}
 		intent, err := normalize(r, meta)
 		if errors.Is(err, errNoIdempotencySecretKey) {

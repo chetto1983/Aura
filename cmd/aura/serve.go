@@ -415,7 +415,7 @@ func bootServe(ctx context.Context, channelOverride func(name string) (enabled, 
 	// constructs the Authula provider and wires its session validator into RequireAuth.
 	// GuardWebBind below keeps non-loopback binds behind Authula auth or an explicit
 	// trust-proxy deployment.
-	auth, authulaProvider, err := buildAuthDeps(ctx, chat, aguiServer)
+	auth, authulaProvider, err := buildAuthDeps(ctx, chat)
 	if err != nil {
 		chat.close()
 		return nil, fmt.Errorf("build auth deps: %w", err)
@@ -497,6 +497,7 @@ func bootServe(ctx context.Context, channelOverride func(name string) (enabled, 
 		}
 	}
 	wirePasswordResetService(aguiServer, chat.pool, reg, authulaProvider, resetTokenPepper)
+	wireAccountSecurity(aguiServer, auth, authulaProvider, chat.pool)
 	aguiServer.SetIdempotencySecretKey(idempotencySecretKey)
 	serveHandler, err := newServeHandler(aguiServer.Mux(), auth, authulaProvider, chat.cfg.AppsDir)
 	if err != nil {

@@ -314,6 +314,7 @@ func newServeHandler(aguiHandler http.Handler, auth agui.AuthDeps, authulaProvid
 	// the embedded-asset truth, so wire its predicate into the gate rather than letting
 	// the auth layer guess asset paths.
 	auth.PublicAsset = webui.IsPublicAsset
+	auth.ShellRoute = servedByShell(mux)
 	previousPublicRoute := auth.PublicRoute
 	auth.PublicRoute = func(r *http.Request) bool {
 		if isPublicMCPOAuthRoute(r) {
@@ -350,6 +351,18 @@ func newServeHandler(aguiHandler http.Handler, auth agui.AuthDeps, authulaProvid
 	// exceptions are handled inside RequireAuth; a no-op pass-through when no secret is
 	// configured keeps loopback dev unauthenticated.
 	return http.NewCrossOriginProtection().Handler(agui.RequireAuth(mux, auth)), nil
+}
+
+// servedByShell reports whether a GET lands on the "/" catch-all: the SPA shell, its assets,
+// or the fallback's 404. The mux decides, so every route registered above stays gated.
+func servedByShell(mux *http.ServeMux) func(*http.Request) bool {
+	return func(r *http.Request) bool {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			return false
+		}
+		_, pattern := mux.Handler(r)
+		return pattern == "/"
+	}
 }
 
 func isPublicBootstrapRoute(r *http.Request) bool {

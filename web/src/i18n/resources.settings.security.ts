@@ -1,5 +1,6 @@
 // The «Sicurezza» Settings pane: two-step sign-in (TOTP) through Authula's own routes. The key and
-// the backup codes are shown once, when Authula returns them, and never again.
+// the backup codes are shown once, when Authula returns them, and never again. The password change
+// is also the screen an identity created with an admin-set password meets before anything else.
 
 export const securityEn = {
   heading: 'Security',
@@ -38,6 +39,27 @@ export const securityEn = {
       download: 'Download .txt',
       fileHeader: 'Aura backup codes. Each code works once.',
     },
+  },
+  password: {
+    title: 'Change your password',
+    requiredTitle: 'Choose your own password',
+    requiredDescription:
+      'An administrator chose the password you signed in with. Choose your own before you continue.',
+    currentLabel: 'Current password',
+    newLabel: 'New password',
+    confirmLabel: 'Confirm the new password',
+    hint: 'At least {{min}} characters.',
+    submit: 'Change password',
+    submitting: 'Changing…',
+    currentRequired: 'Type your current password.',
+    newRequired: 'Type a new password.',
+    tooShort: 'The new password needs at least {{min}} characters.',
+    mismatch: 'The two new passwords do not match.',
+    wrongCurrent: 'The current password is not right.',
+    samePassword: 'That is already your password. Choose a different one.',
+    failed: "Couldn't change the password. Try again.",
+    changed: 'Password changed: sign in again',
+    signOut: 'Sign out',
   },
 } as const;
 
@@ -82,5 +104,26 @@ export const securityIt = {
       download: 'Scarica .txt',
       fileHeader: 'Codici di backup di Aura. Ogni codice vale una volta.',
     },
+  },
+  password: {
+    title: 'Cambia la password',
+    requiredTitle: 'Scegli la tua password',
+    requiredDescription:
+      "La password che stai usando l'ha scelta un amministratore. Scegline una tua prima di continuare.",
+    currentLabel: 'Password attuale',
+    newLabel: 'Nuova password',
+    confirmLabel: 'Conferma la nuova password',
+    hint: 'Almeno {{min}} caratteri.',
+    submit: 'Cambia password',
+    submitting: 'Modifica in corso…',
+    currentRequired: 'Inserisci la password attuale.',
+    newRequired: 'Inserisci una nuova password.',
+    tooShort: 'La nuova password deve avere almeno {{min}} caratteri.',
+    mismatch: 'Le due nuove password non coincidono.',
+    wrongCurrent: 'La password attuale non è corretta.',
+    samePassword: 'È già la tua password. Scegline una diversa.',
+    failed: 'Non è stato possibile cambiare la password. Riprova.',
+    changed: 'Password cambiata: accedi di nuovo',
+    signOut: 'Esci',
   },
 } as const;

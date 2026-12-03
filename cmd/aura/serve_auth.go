@@ -9,7 +9,7 @@
 //   - buildAuthDeps: constructs the embedded Authula framework on the isolated authula
 //     schema, binds the operator user ⇄ Aura identity, and injects a SessionValidator
 //     into AuthDeps so RequireAuth's cookie core validates the Authula session. The same
-//     validator reads the account facts /api/me reports.
+//     validator reads the account facts RequireAuth gates on and /api/me reports.
 package main
 
 import (
@@ -51,11 +51,10 @@ func (a identityCheckerAdapter) HasCapability(ctx context.Context, id, capabilit
 	return a.store.HasCapability(ctx, id, capability)
 }
 
-// buildAuthDeps assembles the WEB-03 auth bundle from the booted composition root, and
-// wires the validator's account reader into the server's /api/me.
+// buildAuthDeps assembles the WEB-03 auth bundle from the booted composition root.
 // Authula is the only web-auth provider: boot fails when its DB/secret configuration is
 // incomplete, and RequireAuth is always active through the Authula session validator.
-func buildAuthDeps(ctx context.Context, chat *chatEnv, server *agui.Server) (agui.AuthDeps, *webauth.Provider, error) {
+func buildAuthDeps(ctx context.Context, chat *chatEnv) (agui.AuthDeps, *webauth.Provider, error) {
 	if !authulaProvisioningConfigured(chat.cfg) {
 		return agui.AuthDeps{}, nil, fmt.Errorf("authula web auth misconfigured: set AURA_AUTHULA_SECRET and AURA_AUTHULA_DATABASE_URL or AURA_DB_URL")
 	}
@@ -67,10 +66,17 @@ func buildAuthDeps(ctx context.Context, chat *chatEnv, server *agui.Server) (agu
 	if err != nil {
 		return agui.AuthDeps{}, nil, err
 	}
-	deps := agui.AuthDeps{
+	deps := authulaSessionDeps(localIdentityID, identityCheckerAdapter{store: chat.identity}, provider, validator)
+	return withDenialRecorder(deps, chat.pool), provider, nil
+}
+
+// authulaSessionDeps binds RequireAuth to the Authula session: the validator resolves the
+// cookie, and reads the account facts the password-change gate and /api/me use.
+func authulaSessionDeps(localIdentityID string, identities identityCheckerAdapter, provider *webauth.Provider, validator *webauth.Validator) agui.AuthDeps {
+	return agui.AuthDeps{
 		SecretConfigured: true,
 		LocalIdentityID:  localIdentityID,
-		Identities:       identityCheckerAdapter{store: chat.identity},
+		Identities:       identities,
 		LoginPath:        "/login",
 		SessionValidator: func(r *http.Request) (string, bool) {
 			id, verr := validator.Validate(r)
@@ -81,9 +87,8 @@ func buildAuthDeps(ctx context.Context, chat *chatEnv, server *agui.Server) (agu
 		},
 		SessionRenewer:    provider.RenewSession,
 		SessionCookieName: webauth.SessionCookieName,
+		AccountState:      accountStateReader(validator),
 	}
-	server.SetAccountStateReader(accountStateReader(validator))
-	return withDenialRecorder(deps, chat.pool), provider, nil
 }
 
 func accountStateReader(validator *webauth.Validator) func(*http.Request) (agui.AccountState, error) {
