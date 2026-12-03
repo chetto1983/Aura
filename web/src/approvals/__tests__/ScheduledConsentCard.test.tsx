@@ -13,8 +13,7 @@ const PARAMS = {
   schedule: 'cron "30 7 * * *"',
   when: '02/12 07:30 (Europe/Rome)',
   tools:
-    '✓ web_fetch (domains: go.dev, ansa.it); ✓ calendar__send_email (recipients: a@x.it, b@y.it); ⚠ shell_exec; ⚠ notes add',
-  open: 'shell_exec',
+    '✓ memory_forget; ✓ calendar__send_email (recipients: a@x.it, b@y.it); ⚠ delete_email; ⚠ notes delete',
   digest: 'a'.repeat(64),
 };
 
@@ -57,59 +56,37 @@ describe('ScheduledConsentCard', () => {
 
     const rows = within(card).getAllByRole('listitem');
     expect(rows).toHaveLength(4);
-    const [fetch, mail, shell, notes] = rows as [
+    const [forget, mail, remove, notes] = rows as [
       HTMLElement,
       HTMLElement,
       HTMLElement,
       HTMLElement,
     ];
-    expect(within(fetch).getByText('provato')).toBeTruthy();
-    expect(within(fetch).getByText('web_fetch')).toBeTruthy();
-    expect(within(fetch).getByText('go.dev')).toBeTruthy();
-    expect(within(fetch).getByText('ansa.it')).toBeTruthy();
-    expect(within(fetch).getByText('domini:')).toBeTruthy();
+    expect(within(forget).getByText('provato')).toBeTruthy();
+    expect(within(forget).getByText('memory_forget')).toBeTruthy();
     expect(within(mail).getByText('a@x.it')).toBeTruthy();
     expect(within(mail).getByText('b@y.it')).toBeTruthy();
     expect(within(mail).getByText('destinatari:')).toBeTruthy();
-    expect(within(shell).getByText('non provato')).toBeTruthy();
-    expect(within(shell).queryByText('destinatari:')).toBeNull();
-    expect(within(notes).getByText('notes add')).toBeTruthy();
+    expect(within(remove).getByText('non provato')).toBeTruthy();
+    expect(within(remove).queryByText('destinatari:')).toBeNull();
+    expect(within(notes).getByText('notes delete')).toBeTruthy();
+    expect(
+      within(card).getByText('Strumenti distruttivi che le sue esecuzioni possono usare'),
+    ).toBeTruthy();
 
     // The approval's own controls are InlineApprovalCard's, unchanged.
     expect(screen.getByRole('button', { name: 'Rifiuta' })).toBeTruthy();
     expect(card.querySelector('[aria-invalid]')).toBeNull();
   });
 
-  it('warns about open egress only when a subject can send data to any site', () => {
-    const { unmount } = renderCard(consentApproval());
-    const note = screen.getByRole('note');
-    expect(note.textContent).toBe('Can send data to any site: shell_exec');
-    unmount();
-
-    renderCard(
-      consentApproval({ ...PARAMS, tools: '✓ web_fetch (domains: go.dev)', open: 'none' }),
-    );
-    expect(screen.queryByRole('note')).toBeNull();
-  });
-
-  it('shows a subject declared for any site as qualunque sito, on the open-egress line', async () => {
+  // The cockpit half of the Go test TestACardWithNothingDestructiveSaysSo, fed its literal.
+  it('says so when the runs take no destructive action', async () => {
     await i18n.changeLanguage('it');
-    renderCard(
-      consentApproval({
-        ...PARAMS,
-        tools: '✓ web_fetch (any site); ⚠ shell_exec',
-        open: 'web_fetch, shell_exec',
-      }),
-    );
+    renderCard(consentApproval({ ...PARAMS, tools: 'none' }));
     const card = screen.getByRole('region', { name: 'Attività pianificata' });
-    const [fetch] = within(card).getAllByRole('listitem') as [HTMLElement, HTMLElement];
-    expect(within(fetch).getByText('web_fetch')).toBeTruthy();
-    expect(within(fetch).getByText('qualunque sito')).toBeTruthy();
-    expect(within(fetch).queryByText('*')).toBeNull();
-    expect(within(fetch).queryByText('any site')).toBeNull();
-    expect(screen.getByRole('note').textContent).toBe(
-      'Può inviare dati a qualunque sito: web_fetch, shell_exec',
-    );
+    expect(within(card).queryByRole('list')).toBeNull();
+    expect(within(card).getByText('Le sue esecuzioni non usano azioni distruttive.')).toBeTruthy();
+    expect(screen.queryByText('Canonical consent question')).toBeNull();
   });
 
   it('clamps a long goal and expands it on request', () => {
@@ -137,8 +114,9 @@ describe('ScheduledConsentCard', () => {
 
   it('falls back to the canonical question when the card does not parse', () => {
     for (const params of [
-      { ...PARAMS, tools: 'web_fetch (domains: go.dev)' },
-      { ...PARAMS, tools: '✓ web_fetch (domains: go.dev' },
+      { ...PARAMS, tools: 'calendar__send_email (recipients: a@x.it)' },
+      { ...PARAMS, tools: '✓ calendar__send_email (recipients: a@x.it' },
+      { ...PARAMS, tools: '' },
       { goal: 'g' },
     ]) {
       const { unmount } = renderCard(consentApproval(params));
@@ -168,34 +146,19 @@ describe('cadenceText', () => {
 });
 
 describe('parseScheduledConsent', () => {
-  it('reads subjects, bindings and open egress as the server writes them', () => {
+  it('reads subjects and their recipients as the server writes them, and none as no subject', () => {
     const consent = parseScheduledConsent({ key: 'approval.scheduled.consent', params: PARAMS });
     expect(consent?.subjects).toEqual([
-      {
-        tried: true,
-        label: 'web_fetch',
-        recipients: [],
-        domains: ['go.dev', 'ansa.it'],
-        anySite: false,
-      },
-      {
-        tried: true,
-        label: 'calendar__send_email',
-        recipients: ['a@x.it', 'b@y.it'],
-        domains: [],
-        anySite: false,
-      },
-      { tried: false, label: 'shell_exec', recipients: [], domains: [], anySite: false },
-      { tried: false, label: 'notes add', recipients: [], domains: [], anySite: false },
+      { tried: true, label: 'memory_forget', recipients: [] },
+      { tried: true, label: 'calendar__send_email', recipients: ['a@x.it', 'b@y.it'] },
+      { tried: false, label: 'delete_email', recipients: [] },
+      { tried: false, label: 'notes delete', recipients: [] },
     ]);
-    const anySite = parseScheduledConsent({
+    const none = parseScheduledConsent({
       key: 'approval.scheduled.consent',
-      params: { ...PARAMS, tools: '⚠ web_fetch (any site)', open: 'web_fetch' },
+      params: { ...PARAMS, tools: 'none' },
     });
-    expect(anySite?.subjects).toEqual([
-      { tried: false, label: 'web_fetch', recipients: [], domains: [], anySite: true },
-    ]);
-    expect(consent?.open).toEqual(['shell_exec']);
+    expect(none?.subjects).toEqual([]);
     expect(parseScheduledConsent(undefined)).toBeNull();
     expect(parseScheduledConsent({ key: 'approval.task.cancel', params: PARAMS })).toBeNull();
   });

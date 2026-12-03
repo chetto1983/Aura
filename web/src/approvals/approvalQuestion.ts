@@ -13,19 +13,13 @@ const PLUGIN_INSTALL_KEY = 'approval.plugin.install';
 const PLUGIN_REMOVE_KEY = 'approval.plugin.remove';
 const TASK_CANCEL_KEY = 'approval.task.cancel';
 
-// An agent_job's consent card as text, one subject per line: the list and the fallback of the
-// structured card (ScheduledConsentCard).
+// An agent_job's consent card as text, one destructive subject per line, or the line saying its
+// runs use none: the list and the fallback of the structured card (ScheduledConsentCard).
 function consentText(consent: ScheduledConsent, t: TFunction): string {
   const tools = consent.subjects.map((subject) => {
     let line = `${subject.tried ? '✓' : '⚠'} ${subject.label}`;
     if (subject.recipients.length > 0) {
       line += ` (${t('approval.question.scheduledConsent.recipients')}: ${subject.recipients.join(', ')})`;
-    }
-    if (subject.anySite) {
-      line += ` (${t('approval.question.scheduledConsent.anySite')})`;
-    }
-    if (subject.domains.length > 0) {
-      line += ` (${t('approval.question.scheduledConsent.domains')}: ${subject.domains.join(', ')})`;
     }
     return line;
   });
@@ -33,11 +27,8 @@ function consentText(consent: ScheduledConsent, t: TFunction): string {
     goal: consent.goal,
     schedule: consent.schedule === 'once' ? t('approval.question.once') : consent.schedule,
     when: consent.when,
-    tools: tools.join('\n'),
-    open:
-      consent.open.length > 0
-        ? consent.open.join(', ')
-        : t('approval.question.scheduledConsent.none'),
+    tools:
+      tools.length > 0 ? tools.join('\n') : t('approval.question.scheduledConsent.noDestructive'),
     digest: consent.digest,
   });
 }
