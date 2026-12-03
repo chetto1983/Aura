@@ -20,7 +20,10 @@ export function BackupCodes({ codes }: { readonly codes: readonly string[] }) {
     link.href = url;
     link.download = BACKUP_CODES_FILE;
     link.click();
-    URL.revokeObjectURL(url);
+    // Revoking in the same tick can cancel the download the click just started in some browsers.
+    setTimeout(() => {
+      URL.revokeObjectURL(url);
+    });
   }
 
   return (

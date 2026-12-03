@@ -17,6 +17,9 @@ const uriFor = (secret: string) =>
   `otpauth://totp/Aura:ada@example.com?secret=${secret}&issuer=Aura&digits=6&period=30`;
 const codesFor = (secret: string) =>
   Array.from({ length: 10 }, (_, i) => `${secret.slice(0, 4).toLowerCase()}-${String(i)}000`);
+// Each regenerate replaces the set, as Authula's UpdateBackupCodes does.
+const regeneratedCodes = (round: number) =>
+  Array.from({ length: 10 }, (_, i) => `new${String(round)}-${String(i)}`);
 
 interface SentRequest {
   readonly url: string;
@@ -33,15 +36,30 @@ function json(body: unknown, status = 200): Promise<Response> {
   return Promise.resolve(new Response(JSON.stringify(body), { status }));
 }
 
-// fakeAuthula keeps the state Authula would: each enable replaces the pending secret, and a verify
-// passes only with the current secret's code (or answers the status a test forces).
+interface FakeOptions {
+  readonly enabled?: boolean;
+  readonly meStatus?: number;
+  readonly enableStatus?: number;
+  readonly verifyStatus?: number;
+}
+
+// fakeAuthula keeps the state Authula would: each enable replaces the pending secret, a verify
+// passes only with the current secret's code, regenerate and disable answer 400 when TOTP is off
+// (ErrTOTPNotEnabled). `server.refuse` forces a status on a route, as an expired session's 401.
 function fakeAuthula({
+  enabled = false,
   meStatus = 200,
   enableStatus = 200,
   verifyStatus,
-}: { meStatus?: number; enableStatus?: number; verifyStatus?: number } = {}) {
+}: FakeOptions = {}) {
   const sent: SentRequest[] = [];
-  const server = { enabled: false, enables: 0, current: '' };
+  const server = {
+    enabled,
+    enables: 0,
+    current: '',
+    regenerations: 0,
+    refuse: {} as Partial<Record<'regenerate' | 'disable', number>>,
+  };
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -82,14 +100,29 @@ function fakeAuthula({
         if (status === 200) server.enabled = true;
         return json(status === 200 ? { user: {}, session: {} } : { message: 'invalid' }, status);
       }
+      if (url === '/auth/totp/generate-backup-codes') {
+        const status = server.refuse.regenerate ?? (server.enabled ? 200 : 400);
+        if (status !== 200) return json({ message: 'refused' }, status);
+        server.regenerations += 1;
+        return json({ backup_codes: regeneratedCodes(server.regenerations) });
+      }
+      if (url === '/auth/totp/disable') {
+        const status = server.refuse.disable ?? (server.enabled ? 200 : 400);
+        if (status !== 200) return json({ message: 'refused' }, status);
+        server.enabled = false;
+        return json({ message: 'totp authentication disabled' });
+      }
       return json({}, 404);
     }),
   );
   return { sent, server };
 }
 
-function renderPanel() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function newClient() {
+  return new QueryClient({ defaultOptions: { queries: { retry: false } } });
+}
+
+function renderPanel(client = newClient()) {
   return render(
     <QueryClientProvider client={client}>
       <SecurityPanel />
@@ -104,6 +137,29 @@ const enableButton = () =>
 async function startActivation() {
   fireEvent.click(await enableButton());
   await screen.findByRole('img', { name: tr('settings.security.totp.qrLabel') });
+}
+
+// Every place a secret could leak from the page: storage, the URL, Aura's /api/* and the console.
+function watchForLeaks() {
+  const setItem = vi.spyOn(Storage.prototype, 'setItem');
+  const consoleSpies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((level) =>
+    vi.spyOn(console, level).mockImplementation(() => undefined),
+  );
+  const href = window.location.href;
+  return (sent: readonly SentRequest[], secrets: readonly string[]) => {
+    expect(setItem).not.toHaveBeenCalled();
+    expect(window.location.href).toBe(href);
+    for (const req of sent.filter((r) => r.url.includes('/api/'))) {
+      for (const secret of secrets) {
+        expect(req.url + req.body).not.toContain(secret);
+      }
+    }
+    for (const spy of consoleSpies) {
+      for (const secret of secrets) {
+        expect(JSON.stringify(spy.mock.calls)).not.toContain(secret);
+      }
+    }
+  };
 }
 
 function typeCode(code: string) {
@@ -231,29 +287,189 @@ describe('SecurityPanel two-step sign-in', () => {
   });
 
   it('keeps the key, the URI and the codes out of storage, the URL, /api/* and the console', async () => {
-    const setItem = vi.spyOn(Storage.prototype, 'setItem');
-    const consoleSpies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((level) =>
-      vi.spyOn(console, level).mockImplementation(() => undefined),
-    );
-    const href = window.location.href;
+    const expectNoLeak = watchForLeaks();
     const { sent } = fakeAuthula();
     renderPanel();
     await startActivation();
     typeCode('111111');
     await screen.findByText(tr('settings.security.totp.enabledNotice'));
 
-    const secrets = [SECRETS[0], uriFor(SECRETS[0]), ...codesFor(SECRETS[0]), '111111'];
-    expect(setItem).not.toHaveBeenCalled();
-    expect(window.location.href).toBe(href);
-    for (const req of sent.filter((r) => r.url.includes('/api/'))) {
-      for (const secret of secrets) {
-        expect(req.url + req.body).not.toContain(secret);
-      }
-    }
-    for (const spy of consoleSpies) {
-      for (const secret of secrets) {
-        expect(JSON.stringify(spy.mock.calls)).not.toContain(secret);
-      }
-    }
+    expectNoLeak(sent, [SECRETS[0], uriFor(SECRETS[0]), ...codesFor(SECRETS[0]), '111111']);
+  });
+});
+
+const regenerateButton = () =>
+  screen.findByRole('button', { name: tr('settings.security.totp.regenerate') });
+const backupList = () =>
+  screen.queryByRole('list', { name: tr('settings.security.totp.backup.title') });
+const requestsTo = (sent: readonly SentRequest[], route: string) =>
+  sent.filter((req) => req.url === `/auth/totp/${route}`);
+
+async function openTurnOff() {
+  fireEvent.click(
+    await screen.findByRole('button', { name: tr('settings.security.totp.disable') }),
+  );
+  return screen.findByRole('dialog');
+}
+
+function confirmTurnOff(dialog: HTMLElement) {
+  return within(dialog).getByRole('button', { name: tr('settings.security.totp.disable') });
+}
+
+async function expectStillOn() {
+  expect(await screen.findByText(tr('settings.security.totp.actionFailed'))).toBeTruthy();
+  expect(screen.getByText(tr('settings.security.totp.statusOn'))).toBeTruthy();
+  expect(screen.queryByText(tr('settings.security.totp.statusOff'))).toBeNull();
+  expect(screen.queryByRole('button', { name: tr('settings.security.totp.enable') })).toBeNull();
+}
+
+describe('SecurityPanel with two-step sign-in on', () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage('en');
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('offers new backup codes and turning it off, not turning it on', async () => {
+    fakeAuthula({ enabled: true });
+    renderPanel();
+
+    expect(await regenerateButton()).toBeTruthy();
+    expect(screen.getByRole('button', { name: tr('settings.security.totp.disable') })).toBeTruthy();
+    expect(screen.getByText(tr('settings.security.totp.statusOn'))).toBeTruthy();
+    expect(screen.queryByRole('button', { name: tr('settings.security.totp.enable') })).toBeNull();
+  });
+
+  it('shows the ten new codes from /auth/totp/generate-backup-codes, with copy and download', async () => {
+    const { sent } = fakeAuthula({ enabled: true });
+    renderPanel();
+    fireEvent.click(await regenerateButton());
+
+    expect(await screen.findByText(tr('settings.security.totp.regeneratedNotice'))).toBeTruthy();
+    const codes = screen.getByRole('list', { name: tr('settings.security.totp.backup.title') });
+    const items = within(codes).getAllByRole('listitem');
+    expect(items.map((item) => item.textContent)).toEqual(regeneratedCodes(1));
+    expect(
+      screen.getByRole('button', { name: tr('settings.security.totp.backup.copy') }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: tr('settings.security.totp.backup.download') }),
+    ).toBeTruthy();
+    const [regenerate] = requestsTo(sent, 'generate-backup-codes');
+    expect(regenerate?.method).toBe('POST');
+    expect(regenerate?.headers['X-AUTHULA-CSRF-TOKEN']).toBe(CSRF);
+  });
+
+  it('forgets the new codes when the section is left', async () => {
+    fakeAuthula({ enabled: true });
+    const client = newClient();
+    const first = renderPanel(client);
+    fireEvent.click(await regenerateButton());
+    await screen.findByText(tr('settings.security.totp.regeneratedNotice'));
+    first.unmount();
+
+    renderPanel(client);
+
+    expect(await regenerateButton()).toBeTruthy();
+    expect(backupList()).toBeNull();
+    expect(screen.queryByText(regeneratedCodes(1)[0] ?? '')).toBeNull();
+  });
+
+  it.each([401, 403])(
+    'keeps the earlier codes and shows the failure when regenerate answers %i',
+    async (status) => {
+      const { server } = fakeAuthula({ enabled: true });
+      renderPanel();
+      fireEvent.click(await regenerateButton());
+      await screen.findByText(regeneratedCodes(1)[0] ?? '');
+      server.refuse.regenerate = status;
+
+      fireEvent.click(await regenerateButton());
+
+      await expectStillOn();
+      expect(screen.getByText(regeneratedCodes(1)[0] ?? '')).toBeTruthy();
+    },
+  );
+
+  it('sends nothing when the turn-off confirm is cancelled', async () => {
+    const { sent } = fakeAuthula({ enabled: true });
+    renderPanel();
+    const dialog = await openTurnOff();
+    expect(within(dialog).getByText(tr('settings.security.totp.disableTitle'))).toBeTruthy();
+
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: tr('settings.security.totp.cancel') }),
+    );
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(requestsTo(sent, 'disable')).toHaveLength(0);
+    expect(screen.getByText(tr('settings.security.totp.statusOn'))).toBeTruthy();
+  });
+
+  it('turns it off after the confirm, forgets the new codes and reads /api/me again', async () => {
+    const { sent } = fakeAuthula({ enabled: true });
+    renderPanel();
+    fireEvent.click(await regenerateButton());
+    await screen.findByText(tr('settings.security.totp.regeneratedNotice'));
+    const meReads = sent.filter((req) => req.url.endsWith('/api/me')).length;
+
+    fireEvent.click(confirmTurnOff(await openTurnOff()));
+
+    expect(await screen.findByText(tr('settings.security.totp.disabledNotice'))).toBeTruthy();
+    expect(screen.getByText(tr('settings.security.totp.statusOff'))).toBeTruthy();
+    expect(
+      await screen.findByRole('button', { name: tr('settings.security.totp.enable') }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(backupList()).toBeNull();
+    const [disable] = requestsTo(sent, 'disable');
+    expect(disable?.method).toBe('POST');
+    expect(disable?.headers['X-AUTHULA-CSRF-TOKEN']).toBe(CSRF);
+    await waitFor(() => {
+      expect(sent.filter((req) => req.url.endsWith('/api/me')).length).toBeGreaterThan(meReads);
+    });
+  });
+
+  it('sends one disable however fast the confirm is pressed', async () => {
+    const { sent } = fakeAuthula({ enabled: true });
+    renderPanel();
+    const confirm = confirmTurnOff(await openTurnOff());
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+
+    await screen.findByText(tr('settings.security.totp.disabledNotice'));
+    expect(requestsTo(sent, 'disable')).toHaveLength(1);
+  });
+
+  it.each([400, 401, 403])(
+    'stays on and shows the failure when disable answers %i',
+    async (status) => {
+      const { server } = fakeAuthula({ enabled: true });
+      server.refuse.disable = status;
+      renderPanel();
+
+      fireEvent.click(confirmTurnOff(await openTurnOff()));
+
+      await expectStillOn();
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.queryByText(tr('settings.security.totp.disabledNotice'))).toBeNull();
+    },
+  );
+
+  it('keeps the new codes out of storage, the URL, /api/* and the console', async () => {
+    const expectNoLeak = watchForLeaks();
+    const { sent } = fakeAuthula({ enabled: true });
+    renderPanel();
+    fireEvent.click(await regenerateButton());
+    await screen.findByText(tr('settings.security.totp.regeneratedNotice'));
+    fireEvent.click(confirmTurnOff(await openTurnOff()));
+    await screen.findByText(tr('settings.security.totp.disabledNotice'));
+
+    expectNoLeak(sent, regeneratedCodes(1));
   });
 });
