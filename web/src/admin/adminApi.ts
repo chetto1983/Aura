@@ -42,6 +42,11 @@ export interface MeResponse {
    * server_production the policies apply but a gated call is refused before any grant is read.
    * Absent from a daemon that predates it. */
   readonly grants_applied?: boolean;
+  /** Whether the signed-in account has two-step sign-in on. The server answers 503 rather than
+   * a false it could not read. */
+  readonly totp_enabled?: boolean;
+  /** The account still carries the admin-set password it was created with. */
+  readonly password_change_required?: boolean;
 }
 
 /** One row of GET /api/admin/identities — an identity + its current grants. */

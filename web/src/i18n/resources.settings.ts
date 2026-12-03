@@ -1,12 +1,11 @@
 import { profileDefaultNotifyEn, profileDefaultNotifyIt } from './resources.profileDefaultNotify';
 import { mailEn, mailIt } from './resources.settings.mail';
+import { securityEn, securityIt } from './resources.settings.security';
 import { claudeEn, claudeIt, providerEn, providerIt } from './resources.settings.providers';
 
 export const settingsEn = {
   settings: {
-    rail: {
-      label: 'Settings sections',
-    },
+    rail: { label: 'Settings sections' },
     groups: {
       personal: 'Personal',
       runtime: 'Runtime',
@@ -255,14 +254,13 @@ export const settingsEn = {
       retry: 'Retry',
     },
     mail: mailEn,
+    security: securityEn,
   },
 } as const;
 
 export const settingsIt = {
   settings: {
-    rail: {
-      label: 'Sezioni impostazioni',
-    },
+    rail: { label: 'Sezioni impostazioni' },
     groups: {
       personal: 'Personale',
       runtime: 'Runtime',
@@ -512,6 +510,7 @@ export const settingsIt = {
       retry: 'Riprova',
     },
     mail: mailIt,
+    security: securityIt,
   },
 } as const;
 

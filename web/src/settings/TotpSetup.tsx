@@ -1,0 +1,125 @@
+import { useId, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { QRCodeSVG } from 'qrcode.react';
+import { BackupCodes } from './BackupCodes';
+import { CopyTextButton } from './CopyTextButton';
+import { AuthRequestError, totpSecret, verifyTotp, type TotpEnrollment } from './securityApi';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+
+const CODE_LENGTH = 6;
+
+type VerifyError = 'wrongCode' | 'actionFailed';
+
+// Authula answers 401 to a wrong or stale code (its pending secret was replaced by a later
+// enable), 422 to a malformed one and 400 to a refused request: the person retypes in each case.
+function verifyErrorOf(err: unknown): VerifyError {
+  return err instanceof AuthRequestError && [400, 401, 422].includes(err.status)
+    ? 'wrongCode'
+    : 'actionFailed';
+}
+
+function groupedKey(secret: string): string {
+  return (secret.match(/.{1,4}/g) ?? []).join(' ');
+}
+
+interface TotpSetupProps {
+  readonly enrollment: TotpEnrollment;
+  readonly onVerified: () => void;
+  readonly onCancel: () => void;
+}
+
+/** The activation step: scan or type the key, keep the backup codes, confirm with a first code. */
+export function TotpSetup({ enrollment, onVerified, onCancel }: TotpSetupProps) {
+  const { t } = useTranslation();
+  const codeId = useId();
+  const errorId = useId();
+  const [code, setCode] = useState('');
+  const [error, setError] = useState<VerifyError | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const secret = totpSecret(enrollment.totpUri);
+
+  async function submit() {
+    if (submitting || code.length !== CODE_LENGTH) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      await verifyTotp(code);
+      onVerified();
+    } catch (err) {
+      setError(verifyErrorOf(err));
+      setCode('');
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+        <div className="w-fit rounded-md bg-white p-3">
+          <QRCodeSVG
+            value={enrollment.totpUri}
+            size={168}
+            role="img"
+            aria-label={t('settings.security.totp.qrLabel')}
+          />
+        </div>
+        <div className="flex min-w-0 flex-col gap-2">
+          <p className="text-[15.5px] text-text">{t('settings.security.totp.scan')}</p>
+          <p className="text-[13px] text-text-muted">{t('settings.security.totp.keyLabel')}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <code className="rounded-md border border-border bg-surface-2 px-3 py-2 font-mono text-[13px] break-all text-text">
+              {groupedKey(secret)}
+            </code>
+            <CopyTextButton text={secret} label={t('settings.security.totp.copyKey')} />
+          </div>
+        </div>
+      </div>
+
+      <BackupCodes codes={enrollment.backupCodes} />
+
+      <form
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          void submit();
+        }}
+        className="flex flex-col gap-2"
+      >
+        <Label htmlFor={codeId}>{t('settings.security.totp.codeLabel')}</Label>
+        <div className="flex flex-wrap items-center gap-2">
+          <Input
+            id={codeId}
+            name="code"
+            value={code}
+            onChange={(event) => {
+              setCode(event.target.value.replace(/\D/g, '').slice(0, CODE_LENGTH));
+            }}
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={CODE_LENGTH}
+            className="w-40 font-mono tracking-[0.3em]"
+            aria-invalid={error === null ? undefined : true}
+            aria-describedby={error === null ? undefined : errorId}
+          />
+          <Button type="submit" disabled={submitting || code.length !== CODE_LENGTH}>
+            {submitting
+              ? t('settings.security.totp.confirming')
+              : t('settings.security.totp.confirm')}
+          </Button>
+          <Button type="button" variant="ghost" onClick={onCancel}>
+            {t('settings.security.totp.cancel')}
+          </Button>
+        </div>
+        {error === null ? null : (
+          <p id={errorId} role="alert" className="text-[13px] text-danger">
+            {error === 'wrongCode'
+              ? t('settings.security.totp.wrongCode')
+              : t('settings.security.totp.actionFailed')}
+          </p>
+        )}
+      </form>
+    </div>
+  );
+}

@@ -78,10 +78,9 @@ type AuthulaCore interface {
 	// CreateAccount attaches the hashed password as the email-provider account (Leg B
 	// step 2).
 	CreateAccount(ctx context.Context, userID, email, passwordHash string) error
-	// EnforceFirstLogin marks the created user so the admin-set initial password is
-	// single-use: first login FORCES a password change and requires TOTP enrollment
-	// (D-15), via Authula user metadata — no SMTP, no recovery-link swap. Idempotent, so a
-	// journaled re-run is safe. Called at Leg B step 3 (after CreateAccount).
+	// EnforceFirstLogin marks the created user, in its Authula metadata, as carrying an
+	// admin-set password that has not been changed yet — no SMTP, no recovery-link swap.
+	// Idempotent, so a journaled re-run is safe. Called at Leg B step 3 (after CreateAccount).
 	EnforceFirstLogin(ctx context.Context, userID string) error
 	// DeleteUser is COMP_B: it removes the Authula user (the account cascades). Used to
 	// compensate a failed Leg A/C.

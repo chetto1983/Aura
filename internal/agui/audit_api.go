@@ -78,6 +78,21 @@ func (s *Server) SetAuditStore(a auditReader) { s.audit = a }
 // identity/capability routes answer 503.
 func (s *Server) SetIdentityAdmin(a identityAdmin) { s.idAdmin = a }
 
+// AccountState is what /api/me reports about the signed-in person's own Authula account.
+// It is declared here so agui does not import internal/webauth; cmd/aura adapts it.
+type AccountState struct {
+	TOTPEnabled            bool
+	PasswordChangeRequired bool
+}
+
+type accountStateReader func(*http.Request) (AccountState, error)
+
+// SetAccountStateReader wires the session's account facts into /api/me. The daemon always
+// wires it (cmd/aura buildAuthDeps); unwired, as in auth-off loopback dev, both read false.
+func (s *Server) SetAccountStateReader(read func(*http.Request) (AccountState, error)) {
+	s.accountState = read
+}
+
 func (s *Server) registerAuditRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/me", s.handleMe)
 	mux.HandleFunc("GET /api/admin/identities", s.handleAdminIdentities)
@@ -101,15 +116,18 @@ func (s *Server) registerAuditRoutes(mux *http.ServeMux) {
 // and the profile document's display name is a different (optionally blank) field. It is
 // empty when the lookup fails, and the caller must not render a bare interpolation of it.
 //
-// PoliciesEnforced and GrantsApplied are ServerConfig's. They have no omitempty: false is the
-// value the cockpit's notices read, and omitempty would drop exactly that one.
+// PoliciesEnforced and GrantsApplied are ServerConfig's, and TOTPEnabled and
+// PasswordChangeRequired are the AccountState's. None has omitempty: false is a value the
+// cockpit reads, and omitempty would drop exactly that one.
 type meDTO struct {
-	IdentityID       string   `json:"identity_id"`
-	Name             string   `json:"name"`
-	Capabilities     []string `json:"capabilities"`
-	ContextWindow    int      `json:"context_window"`
-	PoliciesEnforced bool     `json:"policies_enforced"`
-	GrantsApplied    bool     `json:"grants_applied"`
+	IdentityID             string   `json:"identity_id"`
+	Name                   string   `json:"name"`
+	Capabilities           []string `json:"capabilities"`
+	ContextWindow          int      `json:"context_window"`
+	PoliciesEnforced       bool     `json:"policies_enforced"`
+	GrantsApplied          bool     `json:"grants_applied"`
+	TOTPEnabled            bool     `json:"totp_enabled"`
+	PasswordChangeRequired bool     `json:"password_change_required"`
 }
 
 // handleMe returns the authenticated caller's own name + capability set. In production RequireAuth
@@ -136,13 +154,26 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 	if idn, nameErr := s.idAdmin.GetIdentityByID(r.Context(), id); nameErr == nil {
 		name = idn.Name
 	}
+	// Unlike the name, a failed account read refuses the whole answer: a false totp_enabled
+	// would offer the security section's "turn on" over an enabled record.
+	var account AccountState
+	if s.accountState != nil {
+		account, err = s.accountState(r)
+		if err != nil {
+			slog.Warn("agui: /api/me could not read the account state", "identity_id", id, "err", err)
+			writeJSONStatus(w, http.StatusServiceUnavailable, map[string]string{"error": "account state unavailable"})
+			return
+		}
+	}
 	writeJSON(w, meDTO{
-		IdentityID:       id,
-		Name:             name,
-		Capabilities:     caps,
-		ContextWindow:    s.activeContextWindow(),
-		PoliciesEnforced: s.cfg.PoliciesEnforced,
-		GrantsApplied:    s.cfg.GrantsApplied,
+		IdentityID:             id,
+		Name:                   name,
+		Capabilities:           caps,
+		ContextWindow:          s.activeContextWindow(),
+		PoliciesEnforced:       s.cfg.PoliciesEnforced,
+		GrantsApplied:          s.cfg.GrantsApplied,
+		TOTPEnabled:            account.TOTPEnabled,
+		PasswordChangeRequired: account.PasswordChangeRequired,
 	})
 }
 

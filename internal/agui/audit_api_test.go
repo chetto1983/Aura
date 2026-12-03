@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -197,6 +198,50 @@ func TestHandleMeReportsWhetherPoliciesAreEnforced(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestHandleMeCarriesAccountState: the two account facts are on the wire whether true or
+// false, and a reader error refuses the whole read, because a false totp_enabled would
+// offer the security section's "turn on" over an enabled record.
+func TestHandleMeCarriesAccountState(t *testing.T) {
+	for _, state := range []AccountState{{}, {TOTPEnabled: true}, {PasswordChangeRequired: true}, {TOTPEnabled: true, PasswordChangeRequired: true}} {
+		t.Run(fmt.Sprintf("%+v", state), func(t *testing.T) {
+			s := NewServer(nil, nil, ServerConfig{})
+			s.SetIdentityAdmin(&fakeIdentityAdmin{caps: map[string][]string{testLocalID: {"agent.run"}}})
+			s.SetAccountStateReader(func(*http.Request) (AccountState, error) { return state, nil })
+			rec := httptest.NewRecorder()
+			s.handleMe(rec, withPrincipal(httptest.NewRequest(http.MethodGet, "/api/me", nil), testLocalID))
+			if rec.Code != http.StatusOK {
+				t.Fatalf("status = %d, want 200", rec.Code)
+			}
+			var out map[string]any
+			if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+				t.Fatalf("decode: %v", err)
+			}
+			if got, present := out["totp_enabled"]; !present || got != state.TOTPEnabled {
+				t.Errorf("totp_enabled = %v (present %v), want %v", got, present, state.TOTPEnabled)
+			}
+			if got, present := out["password_change_required"]; !present || got != state.PasswordChangeRequired {
+				t.Errorf("password_change_required = %v (present %v), want %v", got, present, state.PasswordChangeRequired)
+			}
+		})
+	}
+
+	t.Run("reader error", func(t *testing.T) {
+		s := NewServer(nil, nil, ServerConfig{})
+		s.SetIdentityAdmin(&fakeIdentityAdmin{caps: map[string][]string{testLocalID: {"agent.run"}}})
+		s.SetAccountStateReader(func(*http.Request) (AccountState, error) {
+			return AccountState{}, errors.New("authula down")
+		})
+		rec := httptest.NewRecorder()
+		s.handleMe(rec, withPrincipal(httptest.NewRequest(http.MethodGet, "/api/me", nil), testLocalID))
+		if rec.Code != http.StatusServiceUnavailable {
+			t.Fatalf("status = %d, want 503", rec.Code)
+		}
+		if strings.Contains(rec.Body.String(), "totp_enabled") {
+			t.Fatalf("a failed read still reported the account state: %s", rec.Body.String())
+		}
+	})
 }
 
 func TestHandleMeFallsBackToLocalWithoutPrincipal(t *testing.T) {

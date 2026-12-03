@@ -125,9 +125,15 @@ func (fakeSession) DeleteAllExpired(context.Context) error                  { re
 func (fakeSession) GetDistinctUserIDs(context.Context) ([]string, error)    { return nil, nil }
 func (fakeSession) DeleteOldestByUserID(context.Context, string, int) error { return nil }
 
-type fakeCore struct{ cs *authulaservices.CoreServices }
+type fakeCore struct {
+	cs      *authulaservices.CoreServices
+	totp    bool
+	totpErr error
+}
 
 func (f fakeCore) CoreServices() *authulaservices.CoreServices { return f.cs }
+
+func (f fakeCore) totpEnabled(context.Context, string) (bool, error) { return f.totp, f.totpErr }
 
 type fakeResolver struct {
 	byUser map[string]string

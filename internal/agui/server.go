@@ -221,6 +221,7 @@ type Server struct {
 	profiles      ProfileEditor
 	bootstrap     BootstrapService
 	passwordReset *PasswordResetService
+	accountState  accountStateReader
 	idgen         IDGenerator
 	// WhatsApp tenant gateway client. The proxy injects the authenticated principal as
 	// X-Tenant-ID; an unconfigured client leaves the routes at 503.
