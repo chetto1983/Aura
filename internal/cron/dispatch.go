@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/chetto1983/aura/internal/idempotency"
@@ -112,6 +113,11 @@ type ConversationRecorder interface {
 type Dispatch struct {
 	deps     DispatchDeps
 	handlers map[TaskKind]Handler
+	// upgradeSettled and upgradeCopied hold the ids of the tasks whose upgrade notice this
+	// process already pushed or settled, and already copied into its conversation, so a retry
+	// of the start's pass repeats neither (upgrade_notice.go).
+	upgradeSettled sync.Map
+	upgradeCopied  sync.Map
 }
 
 var _ Dispatcher = (*Dispatch)(nil)

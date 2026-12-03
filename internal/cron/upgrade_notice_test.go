@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -59,7 +60,7 @@ func TestTheUpgradeNoticeNamesTheGoalAndTheWayBack(t *testing.T) {
 }
 
 // Route none records the notice with nothing sent; a failed delivery records nothing, queues
-// nothing and is sent at the next start; one task's failure does not stop the others, and the
+// nothing and is sent by the retry; one task's failure does not stop the others, and the
 // pass returns.
 func TestTheUpgradeNoticeNeverBlocksTheBoot(t *testing.T) {
 	t.Parallel()
@@ -125,5 +126,46 @@ func TestTheUpgradeNoticeIsRecordedWhereTheTaskAnswers(t *testing.T) {
 	if len(recorder.appended) != 1 || recorder.appended[0].conversationID != "conv-1" ||
 		recorder.appended[0].text != "[Scheduled task agent_job task-1]\n"+upgradeNoticeText(task) {
 		t.Fatalf("recorded %+v", recorder.appended)
+	}
+}
+
+// A notice no push reached is still copied into its conversation, once however many times the
+// start tries again: a miss a retry may fix says Aura tries again, a permanent one carries the
+// note a run's record carries. Nothing is queued.
+func TestAFailedUpgradeNoticeIsCopiedOnceWithItsNote(t *testing.T) {
+	t.Parallel()
+	down := upgradedTask("down", string(RouteTelegram), "report settimanale")
+	down.OriginConversationID, down.TelegramRecipients = "conv-2", []int64{7}
+	gone := upgradedTask("gone", string(RouteTelegram), "report mensile")
+	gone.OriginConversationID, gone.TelegramRecipients = "conv-3", []int64{8}
+	channel := &accountChannel{results: map[int64]error{7: errors.New("telegram is down"), 8: permanentErr{"bot blocked"}}}
+	recorder := &fakeConversationRecorder{}
+	queue := &fakeNotificationStore{}
+	store := &fakeUpgradeNotices{tasks: []Task{down, gone}, recorded: map[string]int{}}
+	d := NewDispatch(nil, DispatchDeps{Store: queue, NotificationStore: queue, ChannelDeliverer: channel,
+		ConversationRecorder: recorder, UpgradeNotices: store})
+
+	if notified, err := d.NotifyConsentUpgrade(context.Background()); notified != 1 || err == nil {
+		t.Fatalf("first attempt = %d, %v; want the blocked account's notice recorded, the other owed", notified, err)
+	}
+	if notified, err := d.NotifyConsentUpgrade(context.Background()); notified != 0 || err == nil {
+		t.Fatalf("Telegram still down = %d, %v; want the notice owed", notified, err)
+	}
+	delete(channel.results, 7)
+	if notified, err := d.NotifyConsentUpgrade(context.Background()); notified != 1 || err != nil {
+		t.Fatalf("Telegram back = %d, %v; want the notice recorded", notified, err)
+	}
+	if store.recorded["down"] != 1 || store.recorded["gone"] != 1 {
+		t.Fatalf("recorded %v; want each notice once", store.recorded)
+	}
+	want := []string{
+		"[Scheduled task agent_job down]\n" + upgradeNoticeText(down) + "\n\nNot delivered via telegram yet, Aura will try again: telegram is down",
+		"[Scheduled task agent_job gone]\n" + upgradeNoticeText(gone) + "\n\nNot delivered via telegram: bot blocked",
+	}
+	if len(recorder.appended) != 2 || recorder.appended[0].text != want[0] || recorder.appended[1].text != want[1] {
+		t.Fatalf("copies %+v; want one per task, each saying how its push failed", recorder.appended)
+	}
+	if want := []string{"text 7", "text 8", "text 7", "text 7"}; !slices.Equal(channel.calls, want) || len(queue.inserted) != 0 {
+		t.Fatalf("pushes %v, queued %d; want %v and no queued row", channel.calls, len(queue.inserted), want)
 	}
 }

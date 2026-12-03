@@ -83,13 +83,7 @@ func (d *Dispatch) deliverToOrigin(ctx context.Context, task Task, runID, text s
 	if recipients := telegramRecipients(task); len(recipients) > 0 {
 		return d.deliverToRecipients(ctx, task, recipients, runID, text)
 	}
-	var delivered bool
-	var err error
-	if task.NotifyRoute == string(RouteTelegram) {
-		delivered, err = d.deps.ChannelDeliverer.DeliverToIdentity(ctx, task.IdentityID, text)
-	} else {
-		delivered, err = d.deps.ChannelDeliverer.DeliverToConversation(ctx, task.IdentityID, task.OriginConversationID, text)
-	}
+	delivered, err := d.pushToOrigin(ctx, task, text)
 	if err != nil {
 		// owns-but-failed → queue a failed pending row (the Step-2 sweep re-attempts
 		// the SAME channel, keyed on the persisted identity by 20-04) and stop. Do NOT
@@ -102,6 +96,15 @@ func (d *Dispatch) deliverToOrigin(ctx context.Context, task Task, runID, text s
 		return true, err
 	}
 	return delivered, nil
+}
+
+// pushToOrigin pushes to the identity's Telegram account seen last, or into the task's
+// conversation on the channel it lives on.
+func (d *Dispatch) pushToOrigin(ctx context.Context, task Task, text string) (bool, error) {
+	if task.NotifyRoute == string(RouteTelegram) {
+		return d.deps.ChannelDeliverer.DeliverToIdentity(ctx, task.IdentityID, text)
+	}
+	return d.deps.ChannelDeliverer.DeliverToConversation(ctx, task.IdentityID, task.OriginConversationID, text)
 }
 
 // sweepOutcome is the disposition of a swept row routed through the origin channel.

@@ -35,32 +35,58 @@ func telegramRecipients(task Task) []int64 {
 // them it returns handled=false, so the route chain handles it as for any Telegram push.
 // The joined errors name each account the push did not reach.
 func (d *Dispatch) deliverToRecipients(ctx context.Context, task Task, recipients []int64, runID, text string) (handled bool, undelivered error) {
-	var errs []error
-	var unowned []int64
-	for _, account := range recipients {
-		delivered, err := d.deps.ChannelDeliverer.DeliverToTelegramAccount(ctx, task.IdentityID, account, text)
-		switch {
-		case delivered:
-		case err == nil:
-			unowned = append(unowned, account)
-		case permanent(err):
-			errs = append(errs, err)
-		default:
-			errs = append(errs, err)
-			d.queueRecipientRetry(ctx, task, account, runID, text, err)
-		}
-	}
-	if len(unowned) == len(recipients) {
+	pushed := d.pushToEachRecipient(ctx, task, recipients, text)
+	if len(pushed.unowned) == len(recipients) {
 		return false, nil
+	}
+	var errs []error
+	for _, miss := range pushed.failed {
+		errs = append(errs, miss.err)
+		if !permanent(miss.err) {
+			d.queueRecipientRetry(ctx, task, miss.account, runID, text, miss.err)
+		}
 	}
 	// The channel stopped part way through (a token swap): retry the accounts it did not
 	// reach, never the ones it did.
-	for _, account := range unowned {
-		err := fmt.Errorf("telegram account %d: no channel could push", account)
+	for _, account := range pushed.unowned {
+		err := noChannelFor(account)
 		errs = append(errs, err)
 		d.queueRecipientRetry(ctx, task, account, runID, text, err)
 	}
 	return true, errors.Join(errs...)
+}
+
+// recipientPushes sorts one push to each recipient: how many landed, the accounts whose push
+// failed, and the accounts no channel could push to.
+type recipientPushes struct {
+	landed  int
+	failed  []failedPush
+	unowned []int64
+}
+
+type failedPush struct {
+	account int64
+	err     error
+}
+
+func (d *Dispatch) pushToEachRecipient(ctx context.Context, task Task, recipients []int64, text string) recipientPushes {
+	var pushed recipientPushes
+	for _, account := range recipients {
+		delivered, err := d.deps.ChannelDeliverer.DeliverToTelegramAccount(ctx, task.IdentityID, account, text)
+		switch {
+		case delivered:
+			pushed.landed++
+		case err == nil:
+			pushed.unowned = append(pushed.unowned, account)
+		default:
+			pushed.failed = append(pushed.failed, failedPush{account: account, err: err})
+		}
+	}
+	return pushed
+}
+
+func noChannelFor(account int64) error {
+	return fmt.Errorf("telegram account %d: no channel could push", account)
 }
 
 func (d *Dispatch) queueRecipientRetry(ctx context.Context, task Task, account int64, runID, text string, cause error) {
@@ -91,10 +117,8 @@ func (d *Dispatch) insertPendingNotification(ctx context.Context, task Task, run
 	return errors.Join(errs...)
 }
 
-// A push with no run, the upgrade notice, queues nothing: a queued row needs a run to own it
-// (migration 0109), and the notice's caller keeps it owed instead (upgrade_notice.go).
 func (d *Dispatch) insertPendingNotificationFor(ctx context.Context, task Task, telegramUserID int64, runID, body string, notifyAfter time.Time, status, lastErr string) error {
-	if d.deps.NotificationStore == nil || runID == "" {
+	if d.deps.NotificationStore == nil {
 		return nil
 	}
 	_, err := d.deps.NotificationStore.InsertPendingNotification(ctx, InsertPendingNotificationParams{
