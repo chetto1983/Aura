@@ -337,6 +337,36 @@ This does not establish that iOS plays the clip in the preview, or that the shee
 takes several files whose type is `application/octet-stream`; and each file is fetched whole
 before the sheet opens, so a selection of large files is held in memory at once.
 
+**An admin-set password is changed before anything else (2026-12-03).** Onboarding's
+`EnforceFirstLogin` writes `aura_must_change_password` into the Authula user's metadata, and
+until now nothing read it. `RequireAuth` now reads the session's whole account state (session,
+user, TOTP) after the identity re-check. A marked session reaches only what the change screen
+needs: the SPA shell, `GET /api/me`, `POST /api/me/password`, and Authula's own `/auth/*`,
+which is public before any session is read. Every other route answers 403
+`{"error":"password_change_required"}`. A state that cannot be read answers 503: the gate
+never opens on a failure. `/api/me` reports `totp_enabled` and `password_change_required`.
+`POST /api/me/password` takes the current password and the new one. It answers 204, or 400
+`wrong_current_password` or `same_password`, and a success ends every session of the account,
+the one it ran in included. A completed reset clears the marker too. Measured on the lab VM on
+2026-12-03 (`docs/superpowers/verification/2026-12-03-cockpit-totp-settings.md`, Tasks 3-4):
+- a marked test identity signed in onto the forced screen; `/api/me` answered 200 and
+  `/api/conversations` and `/api/settings` answered 403;
+- after the change: the marker gone, sessions 0, the new password signed in and the old one
+  was refused;
+- the same from Settings for an unmarked identity;
+- the request cost, with the operator's cookie, 60 sequential requests per route from WSL:
+  `/api/me` p50 21.3 ms, p95 50.4 ms; `/api/conversations` p50 31.9 ms, p95 71.7 ms.
+
+This does not establish:
+- the gate's own share of that cost: there is no run of the same build without the gate, so
+  the numbers bound the whole authenticated request;
+- an identity created by the real onboarding: the marker was set by hand, as
+  `EnforceFirstLogin` sets it;
+- the reset clearing the marker on the lab VM: only `TestPasswordResetCompleteClearsTheMarker`
+  (`db_integration`) covers it;
+- Telegram and the mini app: they sit outside the gate, so a marked identity's Telegram
+  channel is not refused by it.
+
 ## 4. Agent lifecycle, tools and completion
 
 The open `Agent` interface returns `iter.Seq2[*Event, error]`. Termination, budget
