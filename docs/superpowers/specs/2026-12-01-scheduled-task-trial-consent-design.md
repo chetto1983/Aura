@@ -44,6 +44,24 @@ Date: 2026-12-01.
 
 **Where arguments cannot bind the destination,** the card says so instead of pretending: a shell command in the box, and in-page browser actions.
 
+**Amended 2026-12-03 (operator: "io lascerei libero tutti i tool non distruttivi", then "Only destructive bound"): the consent binds destructive calls only.** The operator asked what is really needed "senza rendere aura una prigione per l'utente".
+- **Measured on the lab VM (2026-12-03, read-only):**
+  - 5 `refused` events had no listed subject. One was `calendar__get_calendar_events`, a read of the operator's own calendar: refusing it protects nobody.
+  - The other four were `web_fetch` (3) and `calendar__send_email` (1).
+  - All 25 agent_job tasks on the VM are cancelled, so no live task depends on the old rule.
+- **Reference:** Hermes denies, in a run with nobody present, only the calls that would need an approval (`tools/approval.py` `_unattended_deny`). Everything else runs.
+- **The rule from now on.** In a scheduled run the consent is checked only for a call whose gateway tier is Destructive: the call the chat would stop and ask a person about. That covers mail and WhatsApp sends, the reply to an invitation, deletes, moves, unsubscribing and `memory_forget`.
+  - **A destructive call:** it runs only if its subject is on the card, and a send only to the recipients on the card. Otherwise it is refused as before: `outside_consent` or `recipient`, the run fails, an event is written.
+  - **Every other call runs:** reads, writes to the operator's own data, `web_fetch`, the browser, `shell_exec`, an event with attendees. It needs no card entry.
+- **What the operator accepts by this:** a run steered by injected content can carry data out through a URL or the shell. The box contains the shell's damage, not its reach. Network-layer egress filtering stays a later spec (non-goals).
+- **What it removes.** The card lists only the destructive subjects, with ✓/⚠ and recipients. Everything else becomes dead code and is removed:
+  - domains: the egress subjects, the redirect-hop check (Task 4a), `*` "qualunque sito";
+  - the open-egress line (Task 4c);
+  - the `domain` refusal code;
+  - the `domains` and `definition_digest` columns.
+  Goals 2-4, the anti-goals and the sections below that name domains, egress or open egress are superseded by this paragraph.
+- **What this does not prove:** five refusals on test tasks are not a miss rate. The audit log on real tasks remains the measure, as before.
+
 ## Why (measured)
 
 - **The summary to yourself cannot be sent.** A task cannot send the operator their own summary by email (T4); the refusal even says "a message to someone else" (finding 2).
