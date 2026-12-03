@@ -61,6 +61,10 @@ type serveEnv struct {
 	// messageDraftRecovery closes the message drafts nobody reopens: reviews past their expiry and
 	// dispatches past the cutoff, per identity, at boot and every minute.
 	messageDraftRecovery *conversations.Sweeper
+	// consentUpgrade finishes migration 0166: it closes the creation pauses of the agent_jobs
+	// 0166 cancelled and tells the operator about each task 0166 paused. runServe runs it at
+	// every start, after the channels start; after the first it finds nothing to do.
+	consentUpgrade consentUpgradePass
 	// steerQueueSweeper expires due aura.steer_queue rows (D-07/D-08), writing a
 	// readable conversation trace per expired row. Unscoped across identities (the
 	// table carries no RLS, migration 0103); disabled when both configured TTLs are

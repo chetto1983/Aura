@@ -71,4 +71,7 @@ type DispatchDeps struct {
 	LapsedOrigin      LapsedOriginRecorder
 	LapsedPauseCloser LapsedPauseCloser
 	LapsedMessages    LapsedMessages
+	// UpgradeNotices backs the one notice per agent_job the consent upgrade paused
+	// (upgrade_notice.go). Nil → defaulted from Store in NewDispatch; still nil means no notice.
+	UpgradeNotices UpgradeNoticeStore
 }

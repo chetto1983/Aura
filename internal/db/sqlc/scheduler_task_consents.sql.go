@@ -83,6 +83,64 @@ func (q *Queries) InsertTaskConsent(ctx context.Context, arg InsertTaskConsentPa
 	return err
 }
 
+const listConsentPausedAgentJobs = `-- name: ListConsentPausedAgentJobs :many
+SELECT id, kind, schedule_kind, cron_expr, every_minutes, run_at, tz, payload,
+    step_budget, status, next_run_at, notify_route, identity_id, origin_conversation_id,
+    created_at, updated_at, approval_reminded_at, consecutive_failures, paused_reason, transient_retries,
+    telegram_recipients, origin_tool_call_id
+FROM aura.scheduler_tasks
+WHERE kind = 'agent_job' AND status = 'paused' AND paused_reason = 'consent'
+    AND identity_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+ORDER BY created_at, id
+`
+
+// The agent_jobs paused for their consent and owned by an identity: the tasks an upgrade notice
+// may be owed to. aura.scheduler_tasks has no row-level security, so this one read spans owners,
+// and whether a notice is owed is read in each owner's transaction (UpgradeNoticeOwed). A task
+// the 'local' sentinel owns has no upgraded_paused event (0166), so it is left out here.
+func (q *Queries) ListConsentPausedAgentJobs(ctx context.Context) ([]AuraSchedulerTasks, error) {
+	rows, err := q.db.Query(ctx, listConsentPausedAgentJobs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AuraSchedulerTasks{}
+	for rows.Next() {
+		var i AuraSchedulerTasks
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.ScheduleKind,
+			&i.CronExpr,
+			&i.EveryMinutes,
+			&i.RunAt,
+			&i.Tz,
+			&i.Payload,
+			&i.StepBudget,
+			&i.Status,
+			&i.NextRunAt,
+			&i.NotifyRoute,
+			&i.IdentityID,
+			&i.OriginConversationID,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.ApprovalRemindedAt,
+			&i.ConsecutiveFailures,
+			&i.PausedReason,
+			&i.TransientRetries,
+			&i.TelegramRecipients,
+			&i.OriginToolCallID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTaskConsent = `-- name: ListTaskConsent :many
 SELECT tool, action, recipients
 FROM aura.scheduler_task_consents
@@ -114,4 +172,40 @@ func (q *Queries) ListTaskConsent(ctx context.Context, taskID pgtype.UUID) ([]Li
 		return nil, err
 	}
 	return items, nil
+}
+
+const tryLockUpgradeNotice = `-- name: TryLockUpgradeNotice :one
+SELECT pg_try_advisory_xact_lock(
+    hashtext('aura.upgrade_notified'), hashtext($1::uuid::text)
+)::boolean AS locked
+`
+
+// The task's notice lock for the rest of the transaction, or false while another start holds it.
+// Two-key advisory locks live apart from the scheduler's one-key run claims (claim.go).
+func (q *Queries) TryLockUpgradeNotice(ctx context.Context, taskID pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, tryLockUpgradeNotice, taskID)
+	var locked bool
+	err := row.Scan(&locked)
+	return locked, err
+}
+
+const upgradeNoticeOwed = `-- name: UpgradeNoticeOwed :one
+SELECT EXISTS (
+    SELECT 1 FROM aura.scheduler_tasks AS t
+    WHERE t.id = $1 AND t.status = 'paused' AND t.paused_reason = 'consent'
+        AND EXISTS (SELECT 1 FROM aura.scheduler_task_consent_events AS e
+            WHERE e.task_id = t.id AND e.kind = 'upgraded_paused')
+        AND NOT EXISTS (SELECT 1 FROM aura.scheduler_task_consent_events AS e
+            WHERE e.task_id = t.id AND e.kind = 'upgrade_notified')
+)::boolean AS owed
+`
+
+// A notice is owed while the task is still paused for its consent, the upgrade paused it, and no
+// notice was recorded. Read after TryLockUpgradeNotice, in its own statement, so it sees a notice
+// another start committed before this one took the lock.
+func (q *Queries) UpgradeNoticeOwed(ctx context.Context, taskID pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, upgradeNoticeOwed, taskID)
+	var owed bool
+	err := row.Scan(&owed)
+	return owed, err
 }

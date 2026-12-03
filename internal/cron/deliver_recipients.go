@@ -91,8 +91,10 @@ func (d *Dispatch) insertPendingNotification(ctx context.Context, task Task, run
 	return errors.Join(errs...)
 }
 
+// A push with no run, the upgrade notice, queues nothing: a queued row needs a run to own it
+// (migration 0109), and the notice's caller keeps it owed instead (upgrade_notice.go).
 func (d *Dispatch) insertPendingNotificationFor(ctx context.Context, task Task, telegramUserID int64, runID, body string, notifyAfter time.Time, status, lastErr string) error {
-	if d.deps.NotificationStore == nil {
+	if d.deps.NotificationStore == nil || runID == "" {
 		return nil
 	}
 	_, err := d.deps.NotificationStore.InsertPendingNotification(ctx, InsertPendingNotificationParams{
