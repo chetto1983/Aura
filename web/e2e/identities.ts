@@ -92,7 +92,9 @@ async function chooseOwnPassword(page: Page, adminSet: string): Promise<string> 
   await form.getByLabel('New password', { exact: true }).fill(own);
   await form.getByLabel('Confirm the new password', { exact: true }).fill(own);
   await form.getByRole('button', { name: 'Change password' }).click();
-  await expect(page).toHaveURL(/\/login(?:[?#]|$)/, { timeout: 30_000 });
+  // Never `expired=1`: the change ended the session on purpose, and the page must say so.
+  await expect(page).toHaveURL(/\/login\?password_changed=1$/, { timeout: 30_000 });
+  await expect(page.getByRole('status')).toHaveText('Password changed: sign in with the new one');
   return own;
 }
 

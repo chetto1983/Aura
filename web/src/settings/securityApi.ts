@@ -1,16 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
-import { authulaPostHeaders, fetchAuthulaConfig } from '../auth/authConfig';
+import { AuthRequestError, authPost, fetchAuthulaConfig } from '../auth/authConfig';
 
 // The security section talks to Authula's own /auth/totp/* routes, never to Aura's /api: the key
 // and the backup codes go from Authula to this page's state and nowhere else.
-
-/** A refused `/auth/*` request; status 0 when it never reached Authula. */
-export class AuthRequestError extends Error {
-  constructor(readonly status: number) {
-    super(`auth request failed (${String(status)})`);
-    this.name = 'AuthRequestError';
-  }
-}
 
 export interface TotpEnrollment {
   readonly totpUri: string;
@@ -29,19 +21,6 @@ export function useAuthulaProvider(): boolean {
     staleTime: 60_000,
   });
   return query.data != null;
-}
-
-/** POSTs JSON to an Authula route (`path` under its base path) with the CSRF header. */
-export async function authPost(path: string, body: unknown): Promise<Response> {
-  const config = await fetchAuthulaConfig();
-  const headers = config === null ? null : authulaPostHeaders(config);
-  if (config === null || headers === null) throw new AuthRequestError(0);
-  return fetch(`${config.basePath}${path}`, {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers,
-    body: JSON.stringify(body),
-  });
 }
 
 async function postOrThrow(path: string, body: unknown): Promise<Response> {

@@ -10,6 +10,7 @@ export const loginEn = {
       network: "Couldn't reach Aura. Check the server is running and try again.",
     },
     sessionExpired: 'Your session expired. Sign in again to continue.',
+    passwordChanged: 'Password changed: sign in with the new one',
     authula: {
       emailLabel: 'Operator email',
       passwordLabel: 'Password',
@@ -93,6 +94,7 @@ export const loginIt = {
       network: 'Impossibile raggiungere Aura. Verifica che il server sia in esecuzione e riprova.',
     },
     sessionExpired: 'La sessione è scaduta. Accedi di nuovo per continuare.',
+    passwordChanged: 'Password cambiata: accedi con quella nuova',
     authula: {
       emailLabel: 'Email operatore',
       passwordLabel: 'Password',

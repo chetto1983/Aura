@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import '../i18n/i18n';
+import i18n from '../i18n/i18n';
 import { LoginPage } from '../routes/LoginPage';
 
 // Sign-out stays inside this SPA, so the query cache outlives the session that filled it: a
@@ -48,7 +48,8 @@ async function submitCredentials() {
   fireEvent.submit(screen.getByRole('form', { name: 'Sign in' }));
 }
 
-afterEach(() => {
+afterEach(async () => {
+  await i18n.changeLanguage('en');
   vi.unstubAllGlobals();
 });
 
@@ -142,5 +143,23 @@ describe('LoginPage return after an expired session', () => {
     await submitCredentials();
 
     await screen.findByText('cockpit home');
+  });
+});
+
+// A password change ends every session on purpose (auth/passwordChangeApi.ts), so the page says
+// so instead of calling it an expiry, even when a request that met the ended session added it.
+describe('LoginPage after a password change', () => {
+  it.each([
+    ['/login?password_changed=1', 'en', 'Password changed: sign in with the new one'],
+    ['/login?password_changed=1&expired=1', 'en', 'Password changed: sign in with the new one'],
+    ['/login?password_changed=1', 'it', 'Password cambiata: accedi con quella nuova'],
+  ])('%s in %s says the password changed', async (entry, language, notice) => {
+    await i18n.changeLanguage(language);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(authulaConfig()));
+    renderWithCachedAdmin(entry);
+
+    expect(screen.getByRole('status').textContent).toBe(notice);
+    expect(screen.queryByText(i18n.t('login.sessionExpired'))).toBeNull();
+    await screen.findByLabelText(i18n.t('login.authula.emailLabel'));
   });
 });

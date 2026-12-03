@@ -128,7 +128,7 @@ describe('PasswordChangeGate', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(3000);
     });
-    expect(assign).toHaveBeenCalledWith('/login');
+    expect(assign).toHaveBeenCalledWith('/login?password_changed=1');
     expect(calls).toContain('POST /api/me/password');
   });
 });

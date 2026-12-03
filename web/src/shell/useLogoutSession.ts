@@ -1,30 +1,12 @@
 import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { authulaPostHeaders, fetchAuthulaConfig } from '../auth/authConfig';
+import { authPost } from '../auth/authConfig';
 
 // Kept out of AppShell.tsx, which sits at the 600-line cap.
 
-interface LogoutTarget {
-  path: string;
-  headers: Record<string, string>;
-  body: string;
-}
-
-async function loadLogoutTarget(): Promise<LogoutTarget | null> {
-  const config = await fetchAuthulaConfig();
-  const headers = config === null ? null : authulaPostHeaders(config);
-  if (config === null || headers === null) return null;
-  return { path: `${config.basePath}/sign-out`, headers, body: '{}' };
-}
-
 // A 401 means the server holds no session for this cookie, so there is nothing left to end.
-async function endSession(target: LogoutTarget): Promise<boolean> {
-  const res = await fetch(target.path, {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: target.headers,
-    body: target.body,
-  });
+async function endSession(): Promise<boolean> {
+  const res = await authPost('/sign-out', {});
   return res.ok || res.status === 401;
 }
 
@@ -44,13 +26,12 @@ export function useLogoutSession(): LogoutSession {
     if (logoutPending) return;
     setLogoutPending(true);
     try {
-      const target = await loadLogoutTarget();
-      if (target !== null && (await endSession(target))) {
+      if (await endSession()) {
         void navigate('/login', { replace: true });
         return;
       }
     } catch {
-      // A network failure is a refused sign-out too.
+      // No Authula config, no CSRF token or a network failure: a refused sign-out too.
     }
     setLogoutPending(false);
   }, [logoutPending, navigate]);

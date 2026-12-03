@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { expiredLoginPath, installSessionExpiryRedirect, safeReturnPath } from './sessionExpiry';
+import {
+  expectSessionEnd,
+  expiredLoginPath,
+  installSessionExpiryRedirect,
+  safeReturnPath,
+} from './sessionExpiry';
 
 const originalFetch = window.fetch.bind(window);
 const originalLocation = window.location;
@@ -32,6 +37,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  // The reason is module state: withdraw it so no test inherits another's.
+  expectSessionEnd('password_changed')();
   window.fetch = originalFetch;
   Object.defineProperty(window, 'location', { configurable: true, value: originalLocation });
   vi.restoreAllMocks();
@@ -76,6 +83,33 @@ describe('installSessionExpiryRedirect', () => {
       expect(assign).not.toHaveBeenCalled();
     },
   );
+});
+
+describe('expectSessionEnd', () => {
+  it('sends a session ended by a password change to the password-changed notice', async () => {
+    answering(SESSION_ENDED);
+    const withdraw = expectSessionEnd('password_changed');
+    await window.fetch('/api/conversations');
+    expect(assign).toHaveBeenLastCalledWith('/login?password_changed=1');
+
+    withdraw();
+    await window.fetch('/api/conversations');
+    expect(assign).toHaveBeenLastCalledWith('/login?expired=1&next=%2Fc%2Fthread-1');
+  });
+
+  // The change's own 401 means the session was gone before it ran: it changed nothing.
+  it('treats the ending request own session refusal as an expiry', async () => {
+    answering(SESSION_ENDED);
+    expectSessionEnd('password_changed');
+    await window.fetch('/api/me/password', { method: 'POST' });
+    await window.fetch(
+      new Request(`${originalLocation.origin}/api/me/password`, { method: 'post' }),
+    );
+    expect(assign.mock.calls).toEqual([
+      ['/login?expired=1&next=%2Fc%2Fthread-1'],
+      ['/login?expired=1&next=%2Fc%2Fthread-1'],
+    ]);
+  });
 });
 
 describe('expiredLoginPath', () => {
