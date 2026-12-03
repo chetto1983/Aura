@@ -18,15 +18,16 @@ const (
 	ConsentRefused = "refused"
 )
 
-var errConsentIncomplete = errors.New("create task with consent: the consent needs subjects, a source and the origin call")
+var errConsentIncomplete = errors.New("create task with consent: the consent needs a source and the origin call")
 
 // CreateTaskWithConsent creates a task, its consent rows and one `granted` event per subject in
 // one transaction bound to the task's owner, whose row-level security both consent tables
-// enforce (migration 0165). source is what granted it, the card's pause token. A create for an
+// enforce (migration 0165). source is what granted it, the card's pause token. A task whose runs
+// take no destructive action has an empty consent: no row and no `granted` event. A create for an
 // origin call that already holds a task returns that task and writes nothing more, so an accept
 // delivered twice yields one task with one consent.
 func (s *Store) CreateTaskWithConsent(ctx context.Context, p CreateTaskParams, subjects []consent.Subject, source string) (Task, error) {
-	if len(subjects) == 0 || source == "" || p.OriginToolCallID == "" {
+	if source == "" || p.OriginToolCallID == "" {
 		return Task{}, errConsentIncomplete
 	}
 	owner, err := db.ParseUUID("task owner", p.IdentityID)

@@ -15,9 +15,9 @@ import (
 )
 
 // An agent_job is born from a trial: the model does the work once in the chat, then schedules it
-// naming the tools its runs will use. The operator approves that list on the task's own card,
-// each subject marked ✓ when this conversation's last 24 hours ran it, and the accept creates the
-// task with its consent in one transaction
+// naming the destructive actions its runs will take; everything else runs freely. The operator
+// approves that list on the task's own card, each subject marked ✓ when this conversation's last
+// 24 hours ran it, and the accept creates the task with its consent in one transaction
 // (docs/superpowers/specs/2026-12-01-scheduled-task-trial-consent-design.md).
 
 // TrialEvidence reads what a conversation's chat trial ran since a time: its calls that ended ok
@@ -106,7 +106,7 @@ func (t *TaskTool) reviewAgentJob(ctx context.Context, raw json.RawMessage, a ta
 		return CallReview{}, err
 	}
 	digest := CallFingerprint(executeArgs)
-	question := t.consentQuestion(job, subjects, digest)
+	question := consentQuestion(job, subjects, digest)
 	card, ok := approvaltext.LineCard(approvaltext.ScheduledConsentKey, question, digest)
 	if !ok {
 		return CallReview{}, errors.New("task schedule: the agent_job's approval card cannot be shown (its goal or tool list is too long for one card). " +
@@ -114,7 +114,7 @@ func (t *TaskTool) reviewAgentJob(ctx context.Context, raw json.RawMessage, a ta
 	}
 	return CallReview{
 		Needed: true, Question: question, Presentation: card, ExecuteArgs: executeArgs, Binding: digest,
-		RanNote: "with the tool list the operator approved on its card",
+		RanNote: "with the destructive actions the operator approved on its card",
 	}, nil
 }
 
@@ -145,6 +145,9 @@ func withConsent(raw json.RawMessage, subjects []consent.Subject) (json.RawMessa
 		if strings.EqualFold(key, consentField) {
 			delete(fields, key)
 		}
+	}
+	if subjects == nil {
+		subjects = []consent.Subject{}
 	}
 	encoded, err := json.Marshal(subjects)
 	if err != nil {
@@ -191,11 +194,12 @@ func (t *TaskTool) scheduleAgentJob(ctx context.Context, a taskArgs, raw json.Ra
 }
 
 // approvedConsent reads the consent an accepted card carries. Its subjects are what the operator
-// saw: nothing is re-read or widened at the accept.
+// saw: nothing is re-read or widened at the accept. A card whose runs take no destructive action
+// carries an empty list, never a missing or null one.
 func approvedConsent(raw json.RawMessage) ([]consent.Subject, error) {
 	var fields map[string]json.RawMessage
 	var subjects []consent.Subject
-	if json.Unmarshal(raw, &fields) != nil || json.Unmarshal(fields[consentField], &subjects) != nil || len(subjects) == 0 {
+	if json.Unmarshal(raw, &fields) != nil || json.Unmarshal(fields[consentField], &subjects) != nil || subjects == nil {
 		return nil, errors.New("task schedule: the approved card carries no consent, so nothing was scheduled. Call it again")
 	}
 	return subjects, nil

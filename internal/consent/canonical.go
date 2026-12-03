@@ -1,14 +1,8 @@
 package consent
 
 import (
-	"errors"
-	"fmt"
-	"net"
-	"net/url"
 	"strings"
 	"unicode"
-
-	"golang.org/x/net/publicsuffix"
 )
 
 // whatsAppUserServer is the JID server of a WhatsApp user, whose user part is a phone number.
@@ -74,52 +68,4 @@ func phoneDigits(s string) (string, bool) {
 		}
 	}
 	return b.String(), b.Len() > 0
-}
-
-var errNotAWebURL = errors.New("not an http or https URL with a host")
-
-// RegistrableDomain is the registrable domain (eTLD+1, golang.org/x/net/publicsuffix) of an http
-// or https URL's host, lowercased: blog.go.dev and www.go.dev are both go.dev. An IP address is
-// its own domain. A host that is itself a public suffix, or has none, is refused.
-func RegistrableDomain(rawURL string) (string, error) {
-	u, err := url.Parse(strings.TrimSpace(rawURL))
-	if err != nil {
-		return "", fmt.Errorf("domain of %q: %w", rawURL, err)
-	}
-	scheme := strings.ToLower(u.Scheme)
-	if scheme != "http" && scheme != "https" {
-		return "", fmt.Errorf("domain of %q: %w", rawURL, errNotAWebURL)
-	}
-	domain, err := hostDomain(u.Hostname())
-	if err != nil {
-		return "", fmt.Errorf("domain of %q: %w", rawURL, err)
-	}
-	return domain, nil
-}
-
-// hostDomain is the registrable domain of a URL's hostname (url.URL.Hostname: no port, no IPv6
-// brackets), the one reduction RegistrableDomain and a redirect hop's check share.
-func hostDomain(hostname string) (string, error) {
-	host := strings.TrimSuffix(strings.ToLower(hostname), ".")
-	if host == "" {
-		return "", errNotAWebURL
-	}
-	if ip := net.ParseIP(host); ip != nil {
-		return ip.String(), nil
-	}
-	// net/url accepts parentheses, commas and semicolons in a host; no domain holds them, and the
-	// approval card's words must be the only ones that do.
-	if strings.ContainsFunc(host, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '-' && r != '.' }) {
-		return "", errNotAWebURL
-	}
-	return publicsuffix.EffectiveTLDPlusOne(host)
-}
-
-// CanonicalDomain reads a domain a model declared, written as a bare host or as a URL.
-func CanonicalDomain(s string) (string, error) {
-	s = strings.TrimSpace(s)
-	if !strings.Contains(s, "://") {
-		s = "https://" + s
-	}
-	return RegistrableDomain(s)
 }

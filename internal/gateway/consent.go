@@ -44,6 +44,22 @@ func boundByConsent(spec tools.Spec, raw json.RawMessage) bool {
 	return classify(spec, raw) == scoring.Destructive
 }
 
+// DeclaredBound reports whether a (tool, action) declared on an agent_job's card will be held to
+// its consent in a run: the task tool's seam onto the gateway's tier, which it cannot import
+// (gateway imports tools). The declaration carries no arguments, so where the arguments and not
+// the action decide the tier (task schedule, scored from its kind and payload) the tier cannot be
+// decided and the subject is kept as bound: fail closed.
+func DeclaredBound(spec tools.Spec, action string) bool {
+	if spec.Name == "task" && taskScoredActions[action] {
+		return true
+	}
+	raw := json.RawMessage(`{}`)
+	if action != "" {
+		raw, _ = json.Marshal(map[string]string{"action": action})
+	}
+	return boundByConsent(spec, raw)
+}
+
 // consentRefusals is the process-wide counter every New gateway counts on.
 var consentRefusals = newConsentRefusals(otel.Meter("github.com/chetto1983/aura/internal/gateway"))
 
