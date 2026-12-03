@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router';
+import { expectSessionEnd, installSessionExpiryRedirect } from '../api/sessionExpiry';
 import i18n from '../i18n/i18n';
 import { LoginPage } from '../routes/LoginPage';
 
@@ -161,5 +162,50 @@ describe('LoginPage after a password change', () => {
     expect(screen.getByRole('status').textContent).toBe(notice);
     expect(screen.queryByText(i18n.t('login.sessionExpired'))).toBeNull();
     await screen.findByLabelText(i18n.t('login.authula.emailLabel'));
+  });
+});
+
+// Signing out during the change's notice keeps the person in this page (a router navigation),
+// so the reason the change set would otherwise outlive it: a real expiry of the NEXT session,
+// hours later, must still say "expired".
+describe('LoginPage after a sign-out during the password-change notice', () => {
+  const originalLocation = window.location;
+
+  afterEach(() => {
+    expectSessionEnd('password_changed')();
+    Object.defineProperty(window, 'location', { configurable: true, value: originalLocation });
+  });
+
+  it('forgets the password change once a new session starts in this page', async () => {
+    const assign = vi.fn();
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: {
+        origin: originalLocation.origin,
+        href: `${originalLocation.origin}/c/thread-1`,
+        pathname: '/c/thread-1',
+        search: '',
+        assign,
+      },
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(authulaConfig())
+        .mockResolvedValueOnce(new Response('{"session":{"id":"s1"}}', { status: 200 }))
+        .mockResolvedValueOnce(
+          new Response(null, { status: 401, headers: { 'WWW-Authenticate': 'Session' } }),
+        ),
+    );
+    installSessionExpiryRedirect();
+    expectSessionEnd('password_changed');
+    renderWithCachedAdmin();
+
+    await submitCredentials();
+    await screen.findByText('cockpit home');
+    await window.fetch('/api/conversations');
+
+    expect(assign.mock.calls).toEqual([['/login?expired=1&next=%2Fc%2Fthread-1']]);
   });
 });
