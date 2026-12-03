@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/chetto1983/aura/internal/askuser"
 	"github.com/chetto1983/aura/internal/cron"
@@ -54,13 +55,20 @@ func (f *fakeUpgradeCloser) ExpireApprovalPause(ctx context.Context, conversatio
 	return cron.PauseNone, nil
 }
 
+// fakeUpgradeNotifier answers errs in turn, then err.
 type fakeUpgradeNotifier struct {
 	calls int
+	errs  []error
 	err   error
 }
 
 func (f *fakeUpgradeNotifier) NotifyConsentUpgrade(context.Context) (int, error) {
 	f.calls++
+	if len(f.errs) > 0 {
+		err := f.errs[0]
+		f.errs = f.errs[1:]
+		return 0, err
+	}
 	return 0, f.err
 }
 
@@ -106,9 +114,35 @@ func TestTheStaleCreationPauseIsClosedWithItsReason(t *testing.T) {
 		t.Fatalf("the notices ran %d times; want once", notices.calls)
 	}
 
-	notices.err = errors.New("db down")
 	pass.run(context.Background())
 	if len(closer.closed) != 1 || notices.calls != 2 {
 		t.Fatalf("second pass closed %+v and ran the notices %d times; want nothing more closed", closer.closed, notices.calls)
+	}
+}
+
+// A failed attempt is tried again until one completes or the attempts run out, and a stopping
+// daemon ends the retries: a sidecar route mounts beside the boot, after the first attempt.
+func TestTheConsentUpgradeRetriesWhileTheNoticesFail(t *testing.T) {
+	notices := &fakeUpgradeNotifier{errs: []error{errors.New("no whatsapp tool yet"), errors.New("no whatsapp tool yet")}}
+	pass := consentUpgradePass{notices: notices, identities: fakeUpgradeIdentities{}, pauses: &fakeUpgradePauses{},
+		tasks: fakeUpgradeTasks{}, closer: &fakeUpgradeCloser{}, retryDelay: time.Millisecond}
+	pass.run(context.Background())
+	if notices.calls != 3 {
+		t.Fatalf("attempts = %d; want two failures, then the one that completes", notices.calls)
+	}
+
+	notices.calls, notices.err = 0, errors.New("db down")
+	pass.run(context.Background())
+	if notices.calls != consentUpgradeAttempts {
+		t.Fatalf("attempts = %d; want %d, then give up until the next start", notices.calls, consentUpgradeAttempts)
+	}
+
+	stopping, cancel := context.WithCancel(context.Background())
+	cancel()
+	notices.calls = 0
+	pass.retryDelay = time.Hour
+	pass.run(stopping)
+	if notices.calls != 1 {
+		t.Fatalf("attempts after the daemon stopped = %d; want the one already started", notices.calls)
 	}
 }

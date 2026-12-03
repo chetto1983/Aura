@@ -23,8 +23,17 @@ import (
 // reads it in the conversation the task was asked for in.
 const staleCreationPauseAnswer = "This task was cancelled when Aura was upgraded: an agent_job is now scheduled from its consent card. Ask the operator whether to schedule it again."
 
-// consentUpgradeTimeout bounds the whole pass: it runs beside the daemon and must end on its own.
+// consentUpgradeTimeout bounds one attempt of the pass: it runs beside the daemon and must end on
+// its own.
 const consentUpgradeTimeout = 2 * time.Minute
+
+// The pass tries again while an attempt fails, a minute apart, for about ten minutes. A WhatsApp or
+// email notice rides an MCP sidecar that StartReconnect mounts beside the boot, so the first
+// attempt can run before the route exists; at the next start it would lose the same race.
+const (
+	consentUpgradeAttempts   = 10
+	consentUpgradeRetryDelay = time.Minute
+)
 
 // staleCreationPauseScan bounds one owner's pending pauses read; an owner has a handful.
 const staleCreationPauseScan = 500
@@ -54,29 +63,45 @@ type consentUpgradePass struct {
 	pauses     ownerPauseLister
 	tasks      scheduledTaskReader
 	closer     approvalPauseExpirer
+	retryDelay time.Duration
 }
 
 func newConsentUpgradePass(chat *chatEnv, store *cron.Store, dispatch *cron.Dispatch) consentUpgradePass {
-	return consentUpgradePass{notices: dispatch, identities: chat.identity, pauses: chat.pause, tasks: store, closer: chat.run}
+	return consentUpgradePass{notices: dispatch, identities: chat.identity, pauses: chat.pause, tasks: store, closer: chat.run,
+		retryDelay: consentUpgradeRetryDelay}
 }
 
-// run is the pass. It logs what it could not do and returns: a later start retries it. The pauses
-// close first, ahead of the approval-expiry sweep that would close them with a generic answer.
+// run is the pass, tried again while an attempt fails. Both halves are idempotent by their data,
+// so a retry redoes only what is still owed. It logs what it could not do and returns; a later
+// start retries the rest.
 func (p consentUpgradePass) run(ctx context.Context) {
+	for attempt := 1; !p.attempt(ctx) && attempt < consentUpgradeAttempts; attempt++ {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(p.retryDelay):
+		}
+	}
+}
+
+// attempt reports whether both halves completed. The pauses close first, ahead of the
+// approval-expiry sweep that would close them with a generic answer.
+func (p consentUpgradePass) attempt(ctx context.Context) bool {
 	ctx, cancel := context.WithTimeout(ctx, consentUpgradeTimeout)
 	defer cancel()
-	closed, err := p.closeStaleCreationPauses(ctx)
-	if err != nil {
-		slog.Warn("aura serve: consent upgrade: stale creation pauses left open", "closed", closed, "err", err)
+	closed, pauseErr := p.closeStaleCreationPauses(ctx)
+	if pauseErr != nil {
+		slog.Warn("aura serve: consent upgrade: stale creation pauses left open", "closed", closed, "err", pauseErr)
 	} else if closed > 0 {
 		slog.Info("aura serve: consent upgrade: closed stale creation pauses", "count", closed)
 	}
-	notified, err := p.notices.NotifyConsentUpgrade(ctx)
-	if err != nil {
-		slog.Warn("aura serve: consent upgrade: notices left owed for the next start", "notified", notified, "err", err)
+	notified, noticeErr := p.notices.NotifyConsentUpgrade(ctx)
+	if noticeErr != nil {
+		slog.Warn("aura serve: consent upgrade: notices still owed", "notified", notified, "err", noticeErr)
 	} else if notified > 0 {
 		slog.Info("aura serve: consent upgrade: told the operator about paused tasks", "count", notified)
 	}
+	return pauseErr == nil && noticeErr == nil
 }
 
 // closeStaleCreationPauses closes every open scheduled_task_approval pause whose agent_job is
