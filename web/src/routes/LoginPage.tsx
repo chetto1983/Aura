@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
 import { ariaInvalid } from '../a11y/aria';
-import { safeReturnPath } from '../api/sessionExpiry';
+import { forgetSessionEnd, safeReturnPath } from '../api/sessionExpiry';
 import {
   authulaPostHeaders,
   booleanField,
@@ -182,9 +182,11 @@ export function LoginPage() {
   }
 
   // Sign-out stays inside this SPA, so the cache still holds the previous identity's `me`
-  // (fresh for 60 s) and lists; a new session must not render them.
+  // (fresh for 60 s) and lists, and the reason a password change set for its end; a new session
+  // must not inherit either.
   function enterCockpit(path: string) {
     queryClient.clear();
+    forgetSessionEnd();
     void navigate(path, { replace: path !== '/' });
   }
 

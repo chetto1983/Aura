@@ -31,6 +31,14 @@ export function expectSessionEnd(reason: SessionEndReason): () => void {
 }
 
 /**
+ * A new session started in this page. Whatever ended the previous one says nothing about it. A
+ * sign-out during the change's notice leaves by a router navigation, so the reason is still set.
+ */
+export function forgetSessionEnd(): void {
+  sessionEndReason = null;
+}
+
+/**
  * Sends the person to the login page as soon as the server says their session is gone.
  * Only the auth gate's 401 says that: it carries the session challenge. Other 401s
  * arrive while the session is valid (the calendar not yet authorized, an upstream
