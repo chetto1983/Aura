@@ -124,6 +124,31 @@ func TestExpireApprovalPauseClosesTheTasksPause(t *testing.T) {
 			t.Fatalf("draft %s, pending %d", got.Status, len(x.pending(t)))
 		}
 	})
+	// The consent upgrade's stale pass (cmd/aura/serve_consent_upgrade.go): 0166 cancelled the
+	// task and left its creation pause open.
+	t.Run("the creation pause of a cancelled agent_job", func(t *testing.T) {
+		x := newExpireRig(t)
+		id := x.task(t, cron.KindAgentJob, time.Now().Add(time.Hour))
+		if _, err := x.pool.Exec(context.Background(), `UPDATE aura.scheduler_tasks SET status = 'cancelled' WHERE id = $1`, id); err != nil {
+			t.Fatal(err)
+		}
+		token := x.pause(t, `{"type":"scheduled_task_approval","task_id":"`+id+`"}`)
+		const answer = "This task was cancelled when Aura was upgraded."
+		if closed, err := x.r.ExpireApprovalPause(ownerCtx(), x.conv, id, answer); err != nil || closed != cron.PauseClosedNow {
+			t.Fatalf("closed %v, %v", closed, err)
+		}
+		var action, content string
+		asOwner(t, x.pool, localIdentityID, func(tx pgx.Tx) error {
+			return tx.QueryRow(context.Background(), `SELECT resumed_answer->>'action', resumed_answer->>'content'
+				FROM aura.paused_states WHERE token = $1`, token).Scan(&action, &content)
+		})
+		if action != askuser.ActionDecline || content != answer || len(x.pending(t)) != 0 {
+			t.Fatalf("answer %s %q, pending %d; want a decline carrying the answer", action, content, len(x.pending(t)))
+		}
+		if closed, err := x.r.ExpireApprovalPause(ownerCtx(), x.conv, id, answer); err != nil || closed != cron.PauseNone {
+			t.Fatalf("second close: %v, %v; want nothing left to close", closed, err)
+		}
+	})
 	t.Run("no pause, then an accepted one", func(t *testing.T) {
 		x := newExpireRig(t)
 		id := x.task(t, cron.KindAgentJob, time.Now().Add(-time.Minute))
