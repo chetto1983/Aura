@@ -185,6 +185,14 @@ describe('AppShell', () => {
     expect(container.querySelector('.shell-main')).toBeTruthy();
   });
 
+  it('links the header to GitHub Discussions in a new tab', () => {
+    renderShell();
+    const link = screen.getByRole('link', { name: /GitHub Discussions/ });
+    expect(link.getAttribute('href')).toBe('https://github.com/chetto1983/Aura/discussions');
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+  });
+
   it('exposes an accessible conversation rail resizer on the chat surface', () => {
     renderShell();
 

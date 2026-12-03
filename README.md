@@ -14,7 +14,7 @@ jobs, and a web cockpit on infrastructure you control.
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Go](https://img.shields.io/badge/Go-1.27-00ADD8?logo=go)](go.mod)
 
-[What is Aura?](#what-is-aura) · [What it does](#what-it-does) · [Architecture](#architecture) · [Quick Start](#quick-start) · [Docs](#documentation) · [Development](#development)
+[What is Aura?](#what-is-aura) · [What it does](#what-it-does) · [Architecture](#architecture) · [Quick Start](#quick-start) · [Docs](#documentation) · [Development](#development) · [Community](#community)
 
 <a href="https://buymeacoffee.com/chetto983">
   <img src="https://media3.giphy.com/media/TDQOtnWgsBx99cNoyH/giphy.gif" alt="Buy me a coffee" width="60" height="60" />
@@ -160,6 +160,20 @@ make quality-full               # quality + coverage gate
 Source builds, the local image, make targets and the review discipline:
 [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities privately per
 [SECURITY.md](SECURITY.md), never in a public issue.
+
+## Community
+
+Questions, ideas and setups live in
+[GitHub Discussions](https://github.com/chetto1983/Aura/discussions); the cockpit
+header links there too.
+
+| Where | For |
+|---|---|
+| [Q&A](https://github.com/chetto1983/Aura/discussions/categories/q-a) | Install, configuration and "how do I…" questions |
+| [Ideas](https://github.com/chetto1983/Aura/discussions/categories/ideas) | Capabilities you would like, before they are a scoped feature request |
+| [Show and tell](https://github.com/chetto1983/Aura/discussions/categories/show-and-tell) | Your Aura deployment, skills and workflows |
+| [Announcements](https://github.com/chetto1983/Aura/discussions/categories/announcements) | Releases and changes worth knowing about |
+| [Issues](https://github.com/chetto1983/Aura/issues/new/choose) | A reproducible bug or a scoped feature request |
 
 ## License
 

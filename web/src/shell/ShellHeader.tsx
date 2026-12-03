@@ -1,4 +1,4 @@
-import { LogOut, PanelLeft } from 'lucide-react';
+import { LogOut, MessagesSquare, PanelLeft } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ApprovalBadge } from '../approvals/ApprovalBadge';
 import { ApprovalList } from '../approvals/ApprovalList';
@@ -9,6 +9,8 @@ import { ModeSwitcher } from './ModeSwitcher';
 import { RuntimeStatusChip } from './RuntimeStatusChip';
 import type { SurfaceIntent } from './modes';
 import { Button } from '@/components/ui/button';
+
+const COMMUNITY_URL = 'https://github.com/chetto1983/Aura/discussions';
 
 export function ShellHeader({
   activeMode,
@@ -36,6 +38,7 @@ export function ShellHeader({
 }) {
   const { t } = useTranslation();
   const logoutLabel = t('shell.logout');
+  const communityLabel = t('shell.community');
 
   return (
     <header className="shell-header grid min-h-16 grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-border bg-surface px-2 py-2 sm:px-3">
@@ -80,6 +83,22 @@ export function ShellHeader({
         </div>
         <ThemeSwitcher className="shell-header__wide-only hidden sm:flex" />
         <LanguageSwitcher className="shell-header__wide-only hidden sm:flex" />
+        <Button
+          asChild
+          variant="outline"
+          size="icon"
+          className="text-text-muted hover:border-border-strong hover:text-text"
+        >
+          <a
+            href={COMMUNITY_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={communityLabel}
+            title={communityLabel}
+          >
+            <MessagesSquare data-icon="icon" aria-hidden="true" focusable="false" />
+          </a>
+        </Button>
         <Button
           type="button"
           variant="outline"
