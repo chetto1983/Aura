@@ -104,6 +104,7 @@ func drainShutdown(workCtx context.Context, env *serveEnv) {
 	if env.messageDraftRecovery != nil {
 		env.messageDraftRecovery.Stop()
 	}
+	env.consentUpgrade.Stop()
 	if env.steerQueueSweeper != nil {
 		env.steerQueueSweeper.Stop()
 	}

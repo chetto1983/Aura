@@ -156,9 +156,10 @@ func runServe(args []string) {
 	// fail-soft siblings of the AG-UI gateway: a failed channel or a taken setup
 	// port is logged, never aborts the daemon (T-13-09-DaemonAbort).
 	startChannelSubsystems(ctx, env.channels, env.setupSrv)
-	// After the channels start, so the upgrade notices reach Telegram; beside the boot, so a
-	// failure never holds or stops it.
-	go env.consentUpgrade.run(ctx)
+	// The stale creation pauses close before the approval-expiry sweep below; the upgrade
+	// notices start after the channels, so they reach Telegram.
+	env.consentUpgrade.closeStalePauses(ctx)
+	env.consentUpgrade.Start(ctx)
 
 	// Periodic sidecar sweep (M-06 part 2): launched on the work ctx (NOT signal-
 	// derived) so a SIGTERM does not kill an in-flight filesystem walk mid-sweep; the

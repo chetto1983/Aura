@@ -82,6 +82,20 @@ func noticeDispatch(store *Store, channel *fakeChannelDeliverer) *Dispatch {
 	return NewDispatch(nil, DispatchDeps{Store: store, Notifier: &captureNotifier{}, ChannelDeliverer: channel})
 }
 
+// pushesFor is the text of each push that reached task's owner, across channels. Each seeded
+// task has its own owner, so a task an earlier run left owed in the database does not count.
+func pushesFor(task Task, channels ...*fakeChannelDeliverer) []string {
+	var texts []string
+	for _, channel := range channels {
+		for _, call := range channel.calls {
+			if call.identityID == task.IdentityID {
+				texts = append(texts, call.text)
+			}
+		}
+	}
+	return texts
+}
+
 // Two tasks the upgrade paused are told once each, and the record makes the next start send
 // nothing. Two starts at once tell each task once between them.
 func TestTheUpgradeNoticeIsSentOncePerTask(t *testing.T) {
@@ -92,42 +106,40 @@ func TestTheUpgradeNoticeIsSentOncePerTask(t *testing.T) {
 	channel := &fakeChannelDeliverer{delivered: true}
 	d := noticeDispatch(s, channel)
 
-	if notified, err := d.NotifyConsentUpgrade(consentCtx(t)); notified != 2 || err != nil {
-		t.Fatalf("first start = %d, %v; want 2", notified, err)
+	if _, err := d.NotifyConsentUpgrade(consentCtx(t)); err != nil {
+		t.Fatalf("first start: %v", err)
 	}
-	if len(channel.calls) != 2 || !strings.Contains(channel.calls[0].text, "«[aura-misura] primo»") ||
-		channel.calls[0].identityID != first.IdentityID || !strings.Contains(channel.calls[1].text, "«[aura-misura] secondo»") {
-		t.Fatalf("pushes = %+v", channel.calls)
-	}
-	for _, task := range []Task{first, second} {
+	for i, task := range []Task{first, second} {
+		goal := []string{"primo", "secondo"}[i]
+		if got := pushesFor(task, channel); len(got) != 1 || !strings.Contains(got[0], "«[aura-misura] "+goal+"»") {
+			t.Fatalf("pushes to %s = %q; want its notice once", task.ID, got)
+		}
 		if got := upgradeNotices(t, pool, task); len(got) != 1 || got[0] != "upgrade_notified/upgrade/aura" {
 			t.Fatalf("notices of %s = %v; want one upgrade_notified/upgrade/aura", task.ID, got)
 		}
 	}
-	if notified, err := d.NotifyConsentUpgrade(consentCtx(t)); notified != 0 || err != nil || len(channel.calls) != 2 {
-		t.Fatalf("second start = %d, %v with %d pushes; want nothing sent", notified, err, len(channel.calls))
+	if _, err := NewDispatch(nil, DispatchDeps{Store: s, ChannelDeliverer: channel}).NotifyConsentUpgrade(consentCtx(t)); err != nil {
+		t.Fatalf("second start: %v", err)
+	}
+	if len(pushesFor(first, channel)) != 1 || len(pushesFor(second, channel)) != 1 {
+		t.Fatalf("a second start pushed again: %+v", channel.calls)
 	}
 
 	racing := []Task{seedUpgraded(t, s, pool, string(RouteTelegram), "terzo"), seedUpgraded(t, s, pool, string(RouteTelegram), "quarto")}
 	channels := []*fakeChannelDeliverer{{delivered: true}, {delivered: true}}
-	counts := make([]int, len(channels))
 	ctx := consentCtx(t)
 	var wg sync.WaitGroup
 	for i, ch := range channels {
 		wg.Go(func() {
-			var err error
-			if counts[i], err = noticeDispatch(s, ch).NotifyConsentUpgrade(ctx); err != nil {
+			if _, err := noticeDispatch(s, ch).NotifyConsentUpgrade(ctx); err != nil {
 				t.Errorf("racing start %d: %v", i, err)
 			}
 		})
 	}
 	wg.Wait()
-	if sent := len(channels[0].calls) + len(channels[1].calls); sent != 2 || counts[0]+counts[1] != 2 {
-		t.Fatalf("two racing starts sent %d and recorded %d; want each task told once", sent, counts[0]+counts[1])
-	}
 	for _, task := range racing {
-		if got := upgradeNotices(t, pool, task); len(got) != 1 {
-			t.Fatalf("racing notices of %s = %v; want one", task.ID, got)
+		if pushed, got := pushesFor(task, channels...), upgradeNotices(t, pool, task); len(pushed) != 1 || len(got) != 1 {
+			t.Fatalf("two racing starts pushed %s %d times and recorded %v; want it told once", task.ID, len(pushed), got)
 		}
 	}
 }
@@ -138,10 +150,15 @@ func TestTheUpgradeNoticeIsSentOncePerTask(t *testing.T) {
 func TestTheUpgradeNoticeSkipsATaskNoLongerPausedForConsent(t *testing.T) {
 	pool := migratedPool(t)
 	s := New(pool)
-	setTaskState(t, pool, seedUpgraded(t, s, pool, string(RouteTelegram), "annullato").ID, "cancelled", "")
-	setTaskState(t, pool, seedUpgraded(t, s, pool, string(RouteTelegram), "attivo").ID, "active", "")
-	setTaskState(t, pool, seedUpgraded(t, s, pool, string(RouteTelegram), "in pausa").ID, "paused", "operator")
-	consentPausedTask(t, s, pool)
+	seeded := []Task{
+		seedUpgraded(t, s, pool, string(RouteTelegram), "annullato"),
+		seedUpgraded(t, s, pool, string(RouteTelegram), "attivo"),
+		seedUpgraded(t, s, pool, string(RouteTelegram), "in pausa"),
+		consentPausedTask(t, s, pool),
+	}
+	setTaskState(t, pool, seeded[0].ID, "cancelled", "")
+	setTaskState(t, pool, seeded[1].ID, "active", "")
+	setTaskState(t, pool, seeded[2].ID, "paused", "operator")
 	local := uuid.NewString()
 	if _, err := pool.Exec(consentCtx(t), `INSERT INTO aura.scheduler_tasks
 		(id, kind, schedule_kind, every_minutes, tz, payload, status, paused_reason, next_run_at, notify_route, identity_id)
@@ -154,13 +171,30 @@ func TestTheUpgradeNoticeSkipsATaskNoLongerPausedForConsent(t *testing.T) {
 	})
 
 	channel := &fakeChannelDeliverer{delivered: true}
-	if notified, err := noticeDispatch(s, channel).NotifyConsentUpgrade(consentCtx(t)); notified != 0 || err != nil || len(channel.calls) != 0 {
-		t.Fatalf("notify = %d, %v with pushes %+v; want nothing owed", notified, err, channel.calls)
+	notifier := &captureNotifier{}
+	d := NewDispatch(nil, DispatchDeps{Store: s, Notifier: notifier, ChannelDeliverer: channel})
+	if _, err := d.NotifyConsentUpgrade(consentCtx(t)); err != nil {
+		t.Fatalf("notify: %v", err)
+	}
+	for _, task := range append(seeded, Task{ID: local, IdentityID: "local"}) {
+		if pushed := pushesFor(task, channel); len(pushed) != 0 {
+			t.Fatalf("task %s was told: %q", task.ID, pushed)
+		}
+	}
+	for _, task := range seeded {
+		if got := upgradeNotices(t, pool, task); len(got) != 0 {
+			t.Fatalf("task %s recorded %v; want no notice owed", task.ID, got)
+		}
+	}
+	for i, owner := range notifier.identities {
+		if owner == "local" || strings.Contains(notifier.texts[i], "[aura-misura] local") {
+			t.Fatalf("the notifier told the local task: %q", notifier.texts[i])
+		}
 	}
 }
 
-// A notice that could not be delivered is not recorded and queues nothing: it stays owed, and the
-// next start sends it. A route-none task is recorded with nothing sent.
+// A notice no push reached, for a reason that may pass, is not recorded and queues nothing: it
+// stays owed, and the retry sends it. A route-none task is recorded with nothing sent.
 func TestAFailedUpgradeNoticeStaysOwed(t *testing.T) {
 	pool := migratedPool(t)
 	s := New(pool)
@@ -169,9 +203,8 @@ func TestAFailedUpgradeNoticeStaysOwed(t *testing.T) {
 	channel := &fakeChannelDeliverer{err: errors.New("telegram is down")}
 	d := noticeDispatch(s, channel)
 
-	notified, err := d.NotifyConsentUpgrade(consentCtx(t))
-	if notified != 1 || err == nil || !strings.Contains(err.Error(), phone.ID) {
-		t.Fatalf("first start = %d, %v; want the silent task recorded and the phone's failure", notified, err)
+	if _, err := d.NotifyConsentUpgrade(consentCtx(t)); err == nil || !strings.Contains(err.Error(), phone.ID) {
+		t.Fatalf("first start: %v; want the phone's failure", err)
 	}
 	if got := upgradeNotices(t, pool, phone); len(got) != 0 {
 		t.Fatalf("a failed notice was recorded: %v", got)
@@ -186,8 +219,14 @@ func TestAFailedUpgradeNoticeStaysOwed(t *testing.T) {
 	}
 
 	channel.err, channel.delivered = nil, true
-	if notified, err := d.NotifyConsentUpgrade(consentCtx(t)); notified != 1 || err != nil || len(upgradeNotices(t, pool, phone)) != 1 {
-		t.Fatalf("next start = %d, %v; want the phone told once", notified, err)
+	if _, err := d.NotifyConsentUpgrade(consentCtx(t)); err != nil {
+		t.Fatalf("retry: %v", err)
+	}
+	if pushed := pushesFor(phone, channel); len(pushed) != 2 || len(upgradeNotices(t, pool, phone)) != 1 {
+		t.Fatalf("pushes to the phone %d with notices %v; want the failed one, then one recorded", len(pushed), upgradeNotices(t, pool, phone))
+	}
+	if pushed := pushesFor(silent, channel); len(pushed) != 0 {
+		t.Fatalf("route none pushed %q", pushed)
 	}
 }
 

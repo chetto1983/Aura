@@ -41,15 +41,20 @@ func (d *Dispatch) recordToOrigin(ctx context.Context, task Task, summary string
 	if text == "" {
 		return
 	}
-	note := ""
-	if undelivered != nil {
-		note = fmt.Sprintf("\n\nNot delivered via %s: %v", task.NotifyRoute, undelivered)
-	}
+	note := undeliveredNote(task, undelivered)
 	if err := d.record(ctx, task, text, note); err != nil {
 		slog.Warn("cron: could not record the run outcome in its origin conversation",
 			"kind", task.Kind, "conversation", task.OriginConversationID, "err", err)
 	}
 	d.steerToOrigin(task, scheduledRecordText(task, text+note))
+}
+
+// undeliveredNote is Aura's line beside a record whose push failed; empty when it did not.
+func undeliveredNote(task Task, undelivered error) string {
+	if undelivered == nil {
+		return ""
+	}
+	return fmt.Sprintf("\n\nNot delivered via %s: %v", task.NotifyRoute, undelivered)
 }
 
 // record writes the outcome under its author, then Aura's delivery note. An agent_job's outcome

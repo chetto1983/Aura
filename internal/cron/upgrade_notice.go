@@ -2,8 +2,8 @@ package cron
 
 // upgrade_notice.go tells the operator once about each agent_job that migration 0166 paused for
 // its consent (spec docs/superpowers/specs/2026-12-01-scheduled-task-trial-consent-design.md,
-// narrowed 2026-12-03). `aura serve` runs it once at start. Whether a notice is owed lives in the
-// data, so a second start sends nothing.
+// narrowed 2026-12-03). `aura serve` runs it at start, again while a notice reached nobody.
+// Whether a notice is owed lives in the data, so a second start sends nothing.
 
 import (
 	"context"
@@ -11,7 +11,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/chetto1983/aura/internal/db"
@@ -30,6 +32,10 @@ const (
 // (tools.taskSummaryMaxRunes), which cron cannot import.
 const upgradeNoticeGoalRunes = 160
 
+// upgradeNoticePushTimeout bounds one task's push, so one hung channel cannot spend the whole
+// attempt; the push runs inside the owner's transaction that holds the task's notice lock.
+const upgradeNoticePushTimeout = 30 * time.Second
+
 var errNoNoticeRoute = errors.New("no notifier for the upgrade notice")
 
 // UpgradeNoticeStore finds the tasks an upgrade notice may be owed to and sends each one once;
@@ -42,10 +48,12 @@ type UpgradeNoticeStore interface {
 var _ UpgradeNoticeStore = (*Store)(nil)
 
 // NotifyConsentUpgrade sends each owed upgrade notice on its task's route and records it. It
-// returns how many it recorded. A notice that could not be delivered is not recorded and stays
-// owed for the next start: a pending notification needs a run or a steer row to own it (0109),
-// and a notice has neither. One task's error does not stop the others; the errors come back
-// joined.
+// returns how many it recorded. A notice is pushed, never queued: a pending notification needs
+// a run or a steer row to own it (0109), and a notice has neither. A notice that reached nobody
+// and may still reach someone stays owed and comes back as an error, for the caller to retry.
+// A task this process already pushed to is skipped even when its record failed, so a retry
+// never pushes twice and a later start sends one duplicate at most. One task's error does not
+// stop the others; the errors come back joined.
 func (d *Dispatch) NotifyConsentUpgrade(ctx context.Context) (notified int, err error) {
 	if d.deps.UpgradeNotices == nil {
 		return 0, nil
@@ -60,9 +68,16 @@ func (d *Dispatch) NotifyConsentUpgrade(ctx context.Context) (notified int, err 
 			errs = append(errs, err)
 			break
 		}
+		if _, settled := d.upgradeSettled.Load(task.ID); settled {
+			continue
+		}
 		owned := identityctx.WithIdentityID(ctx, task.IdentityID)
 		told, err := d.deps.UpgradeNotices.NotifyUpgradeOnce(owned, task, func(ctx context.Context) error {
-			return d.tellUpgrade(ctx, task)
+			if err := d.tellUpgrade(ctx, task); err != nil {
+				return err
+			}
+			d.upgradeSettled.Store(task.ID, true)
+			return nil
 		})
 		if err != nil {
 			errs = append(errs, err)
@@ -75,38 +90,85 @@ func (d *Dispatch) NotifyConsentUpgrade(ctx context.Context) (notified int, err 
 	return notified, errors.Join(errs...)
 }
 
-// tellUpgrade delivers the notice the way a run's outcome is delivered: the origin channel
-// first, then the task's route, and a copy in the conversation the task answers in. Route none
-// sends nothing.
+// tellUpgrade pushes the notice the way a run's outcome is pushed, the origin channel first and
+// then the task's route, and copies it into the conversation the task answers in. Route none
+// sends nothing and copies nothing. It returns an error only for a notice no push reached that a
+// retry could still deliver; a partial or permanent failure settles it, and is logged.
 func (d *Dispatch) tellUpgrade(ctx context.Context, task Task) error {
 	if task.NotifyRoute == string(RouteNone) {
 		return nil
 	}
 	text := upgradeNoticeText(task)
-	handled, undelivered := d.deliverToOrigin(ctx, task, "", text)
-	if undelivered != nil {
+	pushCtx, cancel := context.WithTimeout(ctx, upgradeNoticePushTimeout)
+	retry, undelivered := d.pushUpgradeNotice(pushCtx, task, text)
+	cancel()
+	d.copyUpgradeNotice(ctx, task, text, undelivered, retry)
+	if retry {
 		return undelivered
 	}
-	if !handled {
-		if d.deps.Notifier == nil {
-			return errNoNoticeRoute
-		}
-		if err := d.deps.Notifier.Notify(ctx, NotifyRoute(task.NotifyRoute), text); err != nil {
-			return err
-		}
+	if undelivered != nil {
+		slog.Warn("cron: upgrade notice recorded without reaching every account; the accounts it missed are not tried again",
+			"task", task.ID, "route", task.NotifyRoute, "err", undelivered)
 	}
-	d.recordUpgradeNotice(ctx, task, text)
 	return nil
 }
 
-// recordUpgradeNotice writes the notice into the task's conversation, where an operator who
-// scheduled it from the cockpit reads it: a stdout route pushes nowhere they look. It is Aura's
-// own text, so it is recorded plain, not in a report's envelope. Best-effort, like a run's record.
-func (d *Dispatch) recordUpgradeNotice(ctx context.Context, task Task, text string) {
+// pushUpgradeNotice pushes with no queue behind it. retry reports a notice that reached nobody
+// for a reason a later attempt can fix: a channel or a tool not up yet, a network error.
+func (d *Dispatch) pushUpgradeNotice(ctx context.Context, task Task, text string) (retry bool, undelivered error) {
+	if d.originGate(task.IdentityID, task.OriginConversationID, task.NotifyRoute) {
+		if recipients := telegramRecipients(task); len(recipients) > 0 {
+			pushed := d.pushToEachRecipient(ctx, task, recipients, text)
+			if len(pushed.unowned) < len(recipients) {
+				return pushed.landed == 0 && pushed.retryable(), pushed.misses()
+			}
+		} else if delivered, err := d.pushToOrigin(ctx, task, text); delivered || err != nil {
+			return err != nil && !permanent(err), err
+		}
+	}
+	if d.deps.Notifier == nil {
+		return true, errNoNoticeRoute
+	}
+	if err := d.deps.Notifier.Notify(ctx, NotifyRoute(task.NotifyRoute), text); err != nil {
+		return !permanent(err), err
+	}
+	return false, nil
+}
+
+// misses names each account the push did not reach.
+func (p recipientPushes) misses() error {
+	errs := make([]error, 0, len(p.failed)+len(p.unowned))
+	for _, miss := range p.failed {
+		errs = append(errs, miss.err)
+	}
+	for _, account := range p.unowned {
+		errs = append(errs, noChannelFor(account))
+	}
+	return errors.Join(errs...)
+}
+
+// retryable reports whether a retry could reach an account the push missed.
+func (p recipientPushes) retryable() bool {
+	return len(p.unowned) > 0 || slices.ContainsFunc(p.failed, func(miss failedPush) bool { return !permanent(miss.err) })
+}
+
+// copyUpgradeNotice writes the notice into the task's conversation once per process, where an
+// operator who scheduled it from the cockpit reads it: a stdout route pushes nowhere they look.
+// A failed push is said so beside it, as on a run's record; one a retry may still deliver says so
+// too, since the copy is not rewritten when it lands. It is Aura's own text, so it is recorded
+// plain, not in a report's envelope. Best-effort, like a run's record.
+func (d *Dispatch) copyUpgradeNotice(ctx context.Context, task Task, text string, undelivered error, retry bool) {
 	if d.deps.ConversationRecorder == nil || task.OriginConversationID == "" {
 		return
 	}
-	if err := d.deps.ConversationRecorder.AppendAssistantTurn(ctx, task.OriginConversationID, scheduledRecordText(task, text)); err != nil {
+	if _, copied := d.upgradeCopied.LoadOrStore(task.ID, true); copied {
+		return
+	}
+	note := undeliveredNote(task, undelivered)
+	if retry {
+		note = fmt.Sprintf("\n\nNot delivered via %s yet, Aura will try again: %v", task.NotifyRoute, undelivered)
+	}
+	if err := d.deps.ConversationRecorder.AppendAssistantTurn(ctx, task.OriginConversationID, scheduledRecordText(task, text+note)); err != nil {
 		slog.Warn("cron: could not record the upgrade notice in the task's conversation",
 			"task", task.ID, "conversation", task.OriginConversationID, "err", err)
 	}
