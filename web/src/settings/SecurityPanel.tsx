@@ -3,6 +3,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { ShieldCheck } from 'lucide-react';
 import { useCapabilities } from '../admin/useAdmin';
+import { PasswordChangeForm } from '../auth/PasswordChangeForm';
+import { goToSignIn } from '../auth/passwordChangeApi';
 import { BackupCodes } from './BackupCodes';
 import { TotpSetup } from './TotpSetup';
 import { disableTotp, enableTotp, regenerateBackupCodes, type TotpEnrollment } from './securityApi';
@@ -22,6 +24,29 @@ export function SecurityPanel() {
         {t('settings.security.heading')}
       </h2>
       <TwoStepSignIn />
+      <PasswordChange />
+    </section>
+  );
+}
+
+// A change ends every session of the account, this one included, so its end is the sign-in page.
+function PasswordChange() {
+  const { t } = useTranslation();
+  const headingId = useId();
+  return (
+    <section
+      aria-labelledby={headingId}
+      className="flex flex-col gap-4 rounded-md border border-border bg-surface px-4 py-4"
+    >
+      <div className="flex flex-col gap-1">
+        <h3 id={headingId} className="text-[15.5px] font-semibold text-text">
+          {t('settings.security.password.title')}
+        </h3>
+        <p className="text-[13px] text-text-muted">
+          {t('settings.security.password.description')}
+        </p>
+      </div>
+      <PasswordChangeForm onDone={goToSignIn} />
     </section>
   );
 }
@@ -45,8 +70,9 @@ function TwoStepSignIn() {
   // State alone lets a second click through before the re-render disables the button.
   const inFlight = useRef(false);
 
-  // A failed action changes nothing on screen but the error: an expired session's 401 must not
-  // read as "off".
+  // A failed action does not guess the state: it shows the error and reads /api/me again, since a
+  // refusal may mean another tab changed it. Only an answered re-read replaces what this page last
+  // turned it to; a failed one keeps everything, so an expired session's 401 never reads as "off".
   async function run(action: Action, step: () => Promise<void>) {
     if (inFlight.current) return;
     inFlight.current = true;
@@ -56,6 +82,12 @@ function TwoStepSignIn() {
       await step();
     } catch {
       setFailed(true);
+      queryClient.refetchQueries({ queryKey: ['me'] }, { throwOnError: true }).then(
+        () => {
+          setTurned(null);
+        },
+        () => undefined,
+      );
     } finally {
       inFlight.current = false;
       setBusy(null);

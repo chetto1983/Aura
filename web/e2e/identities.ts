@@ -63,12 +63,37 @@ export async function signInAs(
   await page.addInitScript(() => {
     window.localStorage.setItem('aura.language', 'en');
   });
+  await signInWith(page, email, password);
+  const me = await getJSON<{ password_change_required?: boolean }>(page, '/api/me');
+  if (me.password_change_required === true) {
+    await signInWith(page, email, await chooseOwnPassword(page, password));
+  }
+  return page;
+}
+
+async function signInWith(page: Page, email: string, password: string): Promise<void> {
   await page.goto('/login', { waitUntil: 'domcontentloaded' });
   await page.getByLabel('Operator email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).not.toHaveURL(/\/login(?:[?#]|$)/, { timeout: 30_000 });
-  return page;
+}
+
+/** An identity the admin wizard created signs in with the admin's password and meets the change
+ *  screen first. This goes through it, as the person would, and answers the password now in
+ *  force; the change ends the session, so the caller signs in again. */
+async function chooseOwnPassword(page: Page, adminSet: string): Promise<string> {
+  const own = `${adminSet}-own`;
+  await expect(page.getByRole('heading', { name: 'Choose your own password' })).toBeVisible({
+    timeout: 30_000,
+  });
+  const form = page.getByRole('form', { name: 'Change your password' });
+  await form.getByLabel('Current password', { exact: true }).fill(adminSet);
+  await form.getByLabel('New password', { exact: true }).fill(own);
+  await form.getByLabel('Confirm the new password', { exact: true }).fill(own);
+  await form.getByRole('button', { name: 'Change password' }).click();
+  await expect(page).toHaveURL(/\/login(?:[?#]|$)/, { timeout: 30_000 });
+  return own;
 }
 
 export async function skipFirstRunSetup(page: Page): Promise<void> {

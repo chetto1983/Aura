@@ -20,10 +20,12 @@ export interface TotpEnrollment {
 /** Whether the deployment signs in through Authula; false while unknown. */
 export function useAuthulaProvider(): boolean {
   // A failed config read comes back as null, not as an error, so a finite staleTime is what lets
-  // a transient failure recover on the next mount or focus instead of hiding the pane until reload.
+  // a transient failure recover on the next mount instead of hiding the pane until reload (focus
+  // refetches nothing: refetchOnWindowFocus is off app-wide).
   const query = useQuery({
     queryKey: ['auth', 'config'],
     queryFn: fetchAuthulaConfig,
+    retry: false,
     staleTime: 60_000,
   });
   return query.data != null;

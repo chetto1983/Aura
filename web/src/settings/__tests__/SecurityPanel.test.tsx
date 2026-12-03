@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18n from '../../i18n/i18n';
 import { SecurityPanel } from '../SecurityPanel';
@@ -55,6 +55,7 @@ function fakeAuthula({
   const sent: SentRequest[] = [];
   const server = {
     enabled,
+    meStatus,
     enables: 0,
     current: '',
     regenerations: 0,
@@ -72,7 +73,9 @@ function fakeAuthula({
         body,
       });
       if (url.endsWith('/api/me')) {
-        if (meStatus !== 200) return json({ error: 'account state unavailable' }, meStatus);
+        if (server.meStatus !== 200) {
+          return json({ error: 'account state unavailable' }, server.meStatus);
+        }
         return json({
           identity_id: 'ada',
           capabilities: ['agent.run'],
@@ -160,6 +163,15 @@ function watchForLeaks() {
       }
     }
   };
+}
+
+// Both clicks land before React re-renders, so the button is not yet disabled for the second:
+// only the in-flight guard stops it.
+function clickTwiceBeforeRender(button: HTMLElement) {
+  act(() => {
+    button.click();
+    button.click();
+  });
 }
 
 function typeCode(code: string) {
@@ -268,9 +280,7 @@ describe('SecurityPanel two-step sign-in', () => {
   it('starts one activation however fast "turn on" is pressed', async () => {
     const { sent } = fakeAuthula();
     renderPanel();
-    const button = await enableButton();
-    fireEvent.click(button);
-    fireEvent.click(button);
+    clickTwiceBeforeRender(await enableButton());
     await screen.findByRole('img', { name: tr('settings.security.totp.qrLabel') });
 
     expect(sent.filter((req) => req.url === '/auth/totp/enable')).toHaveLength(1);
@@ -438,9 +448,7 @@ describe('SecurityPanel with two-step sign-in on', () => {
   it('sends one disable however fast the confirm is pressed', async () => {
     const { sent } = fakeAuthula({ enabled: true });
     renderPanel();
-    const confirm = confirmTurnOff(await openTurnOff());
-    fireEvent.click(confirm);
-    fireEvent.click(confirm);
+    clickTwiceBeforeRender(confirmTurnOff(await openTurnOff()));
 
     await screen.findByText(tr('settings.security.totp.disabledNotice'));
     expect(requestsTo(sent, 'disable')).toHaveLength(1);
@@ -460,6 +468,48 @@ describe('SecurityPanel with two-step sign-in on', () => {
       expect(screen.queryByText(tr('settings.security.totp.disabledNotice'))).toBeNull();
     },
   );
+
+  it('follows /api/me when disable is refused because another tab turned it off', async () => {
+    const { server } = fakeAuthula({ enabled: true });
+    renderPanel();
+    const dialog = await openTurnOff();
+    server.enabled = false;
+
+    fireEvent.click(confirmTurnOff(dialog));
+
+    expect(await screen.findByText(tr('settings.security.totp.actionFailed'))).toBeTruthy();
+    expect(await screen.findByText(tr('settings.security.totp.statusOff'))).toBeTruthy();
+    expect(await enableButton()).toBeTruthy();
+  });
+
+  it('follows /api/me over what this page turned it to once a later action is refused', async () => {
+    const { server } = fakeAuthula();
+    renderPanel();
+    await startActivation();
+    typeCode('111111');
+    await screen.findByText(tr('settings.security.totp.enabledNotice'));
+    server.enabled = false;
+
+    fireEvent.click(await regenerateButton());
+
+    expect(await screen.findByText(tr('settings.security.totp.statusOff'))).toBeTruthy();
+    expect(screen.queryByText(tr('settings.security.totp.statusOn'))).toBeNull();
+  });
+
+  it('keeps what this page turned it to when the re-read after a refusal fails', async () => {
+    const { server } = fakeAuthula();
+    renderPanel();
+    await startActivation();
+    // /api/me fails from here on, so only this page knows it is on.
+    server.meStatus = 503;
+    typeCode('111111');
+    await screen.findByText(tr('settings.security.totp.enabledNotice'));
+    server.refuse.regenerate = 401;
+
+    fireEvent.click(await regenerateButton());
+
+    await expectStillOn();
+  });
 
   it('keeps the new codes out of storage, the URL, /api/* and the console', async () => {
     const expectNoLeak = watchForLeaks();

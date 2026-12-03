@@ -252,9 +252,7 @@ func TestMePasswordChangeRecoversAMarkerLeftSet(t *testing.T) {
 	defer cancel()
 	const adminSet, written, final = "admin-set-Secret1", "written-before-crash-Secret4", "after-restart-Secret5"
 	stack, provider, pool := newChangeTestStack(t, ctx, adminSet)
-	if err := (authulaPasswordResetter{core: provider.CoreServices(), pool: pool}).SetPassword(ctx, stack.identityID, written); err != nil {
-		t.Fatalf("write the password alone: %v", err)
-	}
+	writePasswordAlone(t, ctx, provider, pool, stack.identityID, written)
 	session := stack.signIn(t, written)
 	if session == nil {
 		t.Fatal("the written password does not sign in")
@@ -264,4 +262,48 @@ func TestMePasswordChangeRecoversAMarkerLeftSet(t *testing.T) {
 	if stack.marked(t, ctx) {
 		t.Fatal("the second change left the marker set")
 	}
+}
+
+// writePasswordAlone writes a password and stops before the marker clear, as a restart between
+// the two would.
+func writePasswordAlone(t *testing.T, ctx context.Context, provider *webauth.Provider, pool *pgxpool.Pool, identityID, password string) {
+	t.Helper()
+	resetter := authulaPasswordResetter{core: provider.CoreServices(), pool: pool}
+	userID, account, err := resetter.emailAccount(ctx, identityID)
+	if err != nil {
+		t.Fatalf("read the account: %v", err)
+	}
+	if err := resetter.replacePassword(ctx, userID, account, password); err != nil {
+		t.Fatalf("write the password alone: %v", err)
+	}
+}
+
+// With the marker left over a password the person already wrote, typing that password as both
+// the current and the new one finishes the change instead of asking for a third password.
+func TestMePasswordChangeFinishesAChangeWhoseMarkerWasLeftSet(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	const adminSet, written = "admin-set-Secret1", "written-before-crash-Secret4"
+	stack, provider, pool := newChangeTestStack(t, ctx, adminSet)
+	writePasswordAlone(t, ctx, provider, pool, stack.identityID, written)
+	session := stack.signIn(t, written)
+	if session == nil {
+		t.Fatal("the written password does not sign in")
+	}
+
+	requireAnswer(t, "the admin-set password as both", stack.change(session, adminSet, adminSet), http.StatusBadRequest, `{"error":"wrong_current_password"}`)
+	if !stack.marked(t, ctx) {
+		t.Fatal("a wrong current password cleared the marker")
+	}
+	requireAnswer(t, "the written password as both", stack.change(session, written, written), http.StatusNoContent, "")
+	if stack.marked(t, ctx) {
+		t.Fatal("the marker is still set")
+	}
+	requireAnswer(t, "the session the change ran in", stack.get("/api/me", session), http.StatusUnauthorized, "")
+	fresh := stack.signIn(t, written)
+	if fresh == nil {
+		t.Fatal("the written password no longer signs in")
+	}
+	requireAnswer(t, "an API route once finished", stack.get("/api/conversations", fresh), http.StatusOK, "")
+	requireAnswer(t, "the same password once unmarked", stack.change(fresh, written, written), http.StatusBadRequest, `{"error":"same_password"}`)
 }

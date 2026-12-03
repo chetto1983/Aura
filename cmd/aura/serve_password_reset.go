@@ -10,7 +10,6 @@ import (
 	"log/slog"
 	"time"
 
-	authulamodels "github.com/Authula/authula/models"
 	authulaservices "github.com/Authula/authula/services"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -415,66 +414,6 @@ func (m telegramRecoveryMessenger) SendRecoveryCode(ctx context.Context, identit
 
 func recoveryCodeMessage(code string) string {
 	return fmt.Sprintf("Aura recovery code: %s\nThis code expires in 10 minutes. If you did not request this, you can ignore this message.", code)
-}
-
-type authulaPasswordResetter struct {
-	core *authulaservices.CoreServices
-	pool *pgxpool.Pool
-}
-
-// errPasswordBackendUnavailable hides which Authula step failed: the caller answers 503 either way.
-var errPasswordBackendUnavailable = errors.New("password reset backend unavailable")
-
-func (r authulaPasswordResetter) SetPassword(ctx context.Context, identityID, password string) error {
-	userID, account, err := r.emailAccount(ctx, identityID)
-	if err != nil {
-		return err
-	}
-	return r.replacePassword(ctx, userID, account, password)
-}
-
-// emailAccount resolves the identity's Authula user and its email-and-password account.
-func (r authulaPasswordResetter) emailAccount(ctx context.Context, identityID string) (string, *authulamodels.Account, error) {
-	if r.core == nil || r.core.PasswordService == nil || r.core.AccountService == nil ||
-		r.core.SessionService == nil || r.pool == nil {
-		return "", nil, errPasswordBackendUnavailable
-	}
-	id, err := parsePasswordResetIdentityID(identityID)
-	if err != nil {
-		return "", nil, errPasswordBackendUnavailable
-	}
-	var authulaUserID string
-	if err := r.pool.QueryRow(ctx,
-		`SELECT authula_user_id FROM aura.identity_auth_links WHERE identity_id=$1`,
-		pgtype.UUID{Bytes: id, Valid: true},
-	).Scan(&authulaUserID); err != nil {
-		return "", nil, errPasswordBackendUnavailable
-	}
-	account, err := r.core.AccountService.GetByUserIDAndProvider(ctx, authulaUserID, authulamodels.AuthProviderEmail.String())
-	if err != nil || account == nil {
-		return "", nil, errPasswordBackendUnavailable
-	}
-	return authulaUserID, account, nil
-}
-
-// replacePassword refuses the account's own password, then ends every session before it
-// writes the new hash, so no session outlives the password it was opened with.
-func (r authulaPasswordResetter) replacePassword(ctx context.Context, userID string, account *authulamodels.Account, password string) error {
-	if account.Password != nil && r.core.PasswordService.Verify(password, *account.Password) {
-		return agui.ErrPasswordResetSamePassword
-	}
-	hash, err := r.core.PasswordService.Hash(password)
-	if err != nil {
-		return errPasswordBackendUnavailable
-	}
-	account.Password = &hash
-	if err := r.core.SessionService.DeleteAllByUserID(ctx, userID); err != nil {
-		return errPasswordBackendUnavailable
-	}
-	if _, err := r.core.AccountService.Update(ctx, account); err != nil {
-		return errPasswordBackendUnavailable
-	}
-	return nil
 }
 
 type passwordResetServer interface {
