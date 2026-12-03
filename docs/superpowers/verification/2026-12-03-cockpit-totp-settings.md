@@ -219,3 +219,20 @@ Spec: [2026-12-03-cockpit-totp-settings-design.md](../specs/2026-12-03-cockpit-t
   was not tried.
 - **The E2E helper fix** (`web/e2e/identities.ts`, which goes through the forced screen). It needs a
   completed CI Web E2E run.
+
+## Decisions recorded at the final review
+
+- **The gate reads the whole account state, not one primary-key read.** The plan's Decision 2 had the
+  gate read only the user's metadata. The build reads the same `AccountState` that `/api/me` reports
+  (session, user, TOTP) on every authenticated request. It was kept on M1's measurement (Task 3): with
+  the gate in the build, `/api/me` p50 21.3 ms and p95 50.4 ms, `/api/conversations` p50 31.9 ms and
+  p95 71.7 ms, over 60 sequential requests. There is no run without the gate, so this bounds the whole
+  request; it does not isolate the gate's share.
+- **M4's mechanism was removed (threat before defence).** Task 4 had added a way out for a marker left
+  set over a password the person had already written: that password typed as both the current and the
+  new one. The crash window it covered already has two exits: the change screen accepts any other
+  password, and a reset clears the marker. The same password while marked is now refused as
+  `same_password`, and the marker stays.
+- **M8: the change has no rate limit of its own.** `POST /api/me/password` needs a live session and
+  the current password. A live session is already full access to the account, so guessing the current
+  password through it gains the attacker nothing they do not already have.
