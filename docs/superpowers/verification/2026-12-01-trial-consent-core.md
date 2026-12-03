@@ -189,3 +189,26 @@ The same deploy carries 2d (`f3e07f93d`, the dead approval path deleted) and 2e 
 - **The trial's evidence.** A `✓` trial of `golang.org` binds only `golang.org`, so every run then stops at the `go.dev` hop. Adding the final page's domain is plan 2 (m-4a-4).
 - **The refused event's domain** falls back to the raw host when it has no registrable domain (m-4a-2), before any Add-to-task button exists.
 - **MCP definition changes** (4b) and the open-egress label for other tools (4c) are not in this task.
+
+## Minors sweep after Task 4a (`1e8276314`..`0e7cd03eb`, 2026-12-03)
+
+**The stack.** The VM ran edge `0e7cd03eb` (`/healthz` `build_commit`), applied by its own updater; migration head 167, `aura.scheduler_task_consent_events.code` present and nullable. Before the push the sweep ran on a disposable Postgres (`aura_cov`, never the live database): migration through 0167, the `db_integration` consent tests in `internal/cron` (the refused event's recipients and domains round-trip, empty vs nil), and the CLI migration test that steps the schema from head down to 42 and up again, so 0167's down and up both ran.
+
+**Scenario: a pre-call refusal and a hop refusal in one run.** In a new `[aura-misura]` chat the request was a daily 21:00 task reading `https://go.dev/blog` and then `https://golang.org/` with `web_fetch`, declaring only `golang.org`.
+
+| Step | What happened |
+|---|---|
+| The card (cockpit) | `✓ provato web_fetch`, domini `golang.org`; Claude approved its own test card; `granted` `web_fetch {golang.org}` |
+| Run now | `failed`, `last_error` = `refused calls: domain: web_fetch; domain: web_fetch` |
+| The pre-call refusal (`go.dev/blog`, "was not run") | its `end` row's meta is `{reason: domain, gateway_verdict: deny, gateway_tier: safe, scheduled_run_id}`: the run id the sweep adds (item 3) |
+| The hop refusal (`golang.org` → `go.dev`) | `{reason: domain, unobserved: true, gateway_verdict: deny, gateway_tier: safe, scheduled_run_id}`, as in 4a |
+| The refused events | two rows `refused`, `code = domain`, `{go.dev}`, the run's id (item 5) |
+
+**Scenario: the Italian card on Telegram.** Telegram now works from the VM (`curl https://api.telegram.org/` → `302`, `ssl_verify_result` 0). The same kind of request, sent from the operator's Aura_bot chat with `[aura-misura]`, brought the consent card to Telegram. In its text `strumenti:` is followed directly by a newline (char codes `58, 10`): no trailing space (item 2). Claude pressed "Approva una volta" on its own test card; the task was created.
+
+**Cleanup.** Both tasks cancelled (200), the cockpit conversation deleted (204, then 404). The Telegram messages stay in the operator's bot chat, tagged `[aura-misura]`.
+
+**What the sweep's live run does not prove.**
+- **Items 1, 4, 6, 7, 9, 10** (goal over 1000 runes, the draft-rejection shape, unsafe recipients dropped, one consent evaluation, a host with no domain, the manifest fixture) are pinned by unit tests only; nothing in this run reached them.
+- **Item 11's bare host** never reaches the gateway on the real stack: the browser bridge refuses a url with no http/https first (`internal/agent/mcptools/bridge_browser_arguments.go:73-77`). Ledger M1, the operator's decision. The URL-less browser exemption was not driven live.
+- **`definition_changed`** is not in 0167's CHECK yet; Task 4b widens it (ledger M2).
