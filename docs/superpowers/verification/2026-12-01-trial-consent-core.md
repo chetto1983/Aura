@@ -212,3 +212,33 @@ The same deploy carries 2d (`f3e07f93d`, the dead approval path deleted) and 2e 
 - **Items 1, 4, 6, 7, 9, 10** (goal over 1000 runes, the draft-rejection shape, unsafe recipients dropped, one consent evaluation, a host with no domain, the manifest fixture) are pinned by unit tests only; nothing in this run reached them.
 - **Item 11's bare host** never reaches the gateway on the real stack: the browser bridge refuses a url with no http/https first (`internal/agent/mcptools/bridge_browser_arguments.go:73-77`). Ledger M1, the operator's decision. The URL-less browser exemption was not driven live.
 - **`definition_changed`** is not in 0167's CHECK yet; Task 4b widens it (ledger M2).
+
+## Task 4b: a run's consent binds destructive calls only (`8c3f723c3`..`5a84816d3`, 2026-12-03)
+
+**The stack.** The VM ran edge `553abc3de` (`/healthz` `build_commit`), migration head 168: the consent tables no longer carry `domains` or `definition_digest`. The mail backend was the PIM (`calendar`, 29 tools); Gofer (`mail`) was turned off through the cockpit's governance API for this run, because its send tools are not yet in the consent's outbound table (ledger, final fix wave).
+
+**Scenario: a weekly report, sent only at its time.** In a new cockpit chat the request was a `[aura-misura]` report every Monday at 09:00: this week's events from the operator's Google calendar and the news on `https://go.dev/blog`, mailed to the operator's own address with `send_email`, "nothing now, only at its time".
+
+| Step | What happened |
+|---|---|
+| The model | `calendar__list_accounts` to find the address; a first `task schedule` refused before the card (goal over 1000 characters); the shortened goal reached the card |
+| The card (cockpit) | "Strumenti distruttivi che le sue esecuzioni possono usare": only `⚠ non provato calendar__send_email`, recipients the operator's address. The calendar read and `web_fetch` are not on it. First run 07/12 09:00 (Europe/Rome) |
+| The press | Claude approved its own test card. The task is `active`, `next_run_at` 2026-12-07 08:00 UTC; one consent row (`calendar__send_email`, that recipient) and one `granted` event. No `send_email` ran at creation |
+| Run now | `completed` in 20 s with no card: `calendar__get_calendar_events` ok, `web_fetch` ok (neither consented), `calendar__send_email` ok to the consented address |
+
+**Scenario: the same run to another recipient.** The goal was edited through `PATCH /api/governance/scheduler/{id}` to send to `aura-misura@example.invalid`, then run now.
+
+| Step | What happened |
+|---|---|
+| The reads | `calendar__get_calendar_events` ok, `web_fetch` ok |
+| The send | refused before it ran: no `send_email` invocation row; the run `failed`, `last_error` = `refused calls: recipient: calendar__send_email` |
+| The refused event | `refused`, `code = recipient`, `calendar__send_email` |
+| The model | told the operator the mail was not sent and why; tried no other recipient |
+
+**Cleanup.** The task cancelled (200); this chat and the earlier Gofer-era chat deleted (204); its pending card cancelled first. No open card and no active task from 2026-12-03 left. The one report mail stays in the operator's inbox (subject "Report settimanale - 2026-12-03").
+
+**What Task 4b's live run does not prove.**
+- **Gofer's sends.** `send_message`, `reply_to_message`, `forward_message`, `save_draft` are not in `consent.outboundFields`: a card cannot bind their recipients. The run used the PIM; Gofer stays off until the final fix wave adds them.
+- **An edit keeps the consent.** `UpdateTask` (`internal/cron/store_manage.go:181`) rewrites goal and schedule but not the consent, so the edited goal ran under the old card. The recipient check still held, which is what this run measured; voiding a consent on edit is not in this plan.
+- **A destructive call not on the card** (`outside_consent`, e.g. a delete) and the "no destructive action" card line were not driven live; they are pinned by `TestADestructiveCallOutsideTheConsentIsRefused` and `TestACardWithNothingDestructiveSaysSo`.
+- **`shell_exec` and the browser in a run** were not driven live.
