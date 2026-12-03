@@ -113,7 +113,7 @@ func argKeySummary(rawArgs json.RawMessage) string {
 }
 
 // stampScheduledRun names the scheduled run a ledger row belongs to, so a refusal in a run is
-// found by its run like the run's other rows, and a trial never reads a run's row as evidence.
+// found by its run like the run's other rows.
 func stampScheduledRun(ctx context.Context, meta map[string]any) {
 	if runID := tools.ScheduledRunID(ctx); runID != "" {
 		meta["scheduled_run_id"] = runID

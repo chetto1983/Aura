@@ -261,13 +261,14 @@ func TestAMessageWithoutTextIsNeverParked(t *testing.T) {
 	}
 }
 
-// Since 2026-12-03 an agent_job's card names only its destructive actions, and the sends'
-// recipients (spec 2026-12-01, amended 2026-12-03); a fixed message for later is still kind=message.
-func TestTheJobTextSaysItListsOnlyDestructiveActions(t *testing.T) {
+// Since 2026-12-03 the model schedules an agent_job directly, with no trial run first, and its
+// card names only its destructive actions and the sends' recipients (spec 2026-12-01, amended
+// 2026-12-03); a fixed message for later is still kind=message.
+func TestTheTaskDescriptionAsksForNoTrial(t *testing.T) {
 	t.Parallel()
 	description := (&TaskTool{}).Spec().Description
 	for _, want := range []string{
-		"do its work once now, in this chat",
+		"Schedule an agent_job directly, without running its work first",
 		"tools naming only the destructive actions its runs need",
 		"Everything else (reads, web pages, the shell, writes to the operator's own data) runs freely and is not listed",
 		"A run may take only the destructive actions listed, and send only to the recipients listed",
@@ -278,7 +279,8 @@ func TestTheJobTextSaysItListsOnlyDestructiveActions(t *testing.T) {
 			t.Errorf("the description lacks %q", want)
 		}
 	}
-	for _, gone := range []string{"resolves its own tools", "anyone other than the operator", "reminded on their channel", "domains", "tool_search loads tools"} {
+	for _, gone := range []string{"do its work once now", "reviews that send as a draft", "resolves its own tools", "anyone other than the operator",
+		"reminded on their channel", "domains", "tool_search loads tools"} {
 		if strings.Contains(description, gone) {
 			t.Errorf("the description still says %q", gone)
 		}

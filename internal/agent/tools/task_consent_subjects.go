@@ -29,35 +29,9 @@ func ConsentTarget(spec Spec) consent.Target {
 	return consent.Target{Tool: spec.Name}
 }
 
-// ConsentEvidence reads one call a trial made, as its ledger row or its resolved draft kept it.
-// A call whose tool is gone, whose multiplexed action is unreadable, or whose recipients cannot
-// be read marks nothing: unreadable arguments only ever turn a ✓ into ⚠.
-func ConsentEvidence(reg *Registry, toolName, args string) (consent.Evidence, bool) {
-	tool, ok := reg.Get(toolName)
-	if !ok {
-		return consent.Evidence{}, false
-	}
-	spec, raw := tool.Spec(), json.RawMessage(args)
-	ev := consent.Evidence{Tool: spec.Name}
-	if spec.Multiplexed {
-		var head struct {
-			Action string `json:"action"`
-		}
-		if json.Unmarshal(raw, &head) != nil || head.Action == "" {
-			return consent.Evidence{}, false
-		}
-		ev.Action = head.Action
-	}
-	var err error
-	if ev.Recipients, err = consent.Recipients(ConsentTarget(spec), raw); err != nil ||
-		slices.ContainsFunc(ev.Recipients, func(r string) bool { return !consent.SafeRecipient(r) }) {
-		return consent.Evidence{}, false
-	}
-	return ev, true
-}
-
 // declaredSubjects checks an agent_job's `tools` against the registry and returns its destructive
-// subjects, canonical and merged by (tool, action). An entry a run's consent would not bind needs
+// subjects, merged by (tool, action), each send's recipients canonical, sorted and unique (nil
+// when it names none, so the store writes NULL). An entry a run's consent would not bind needs
 // nothing and is left out with no error, tool_search among them; a tool the registry does not
 // hold, or an action its schema does not offer, is still an error the model can act on.
 func (t *TaskTool) declaredSubjects(declared []declaredTool) ([]consent.Subject, error) {
@@ -84,7 +58,10 @@ func (t *TaskTool) declaredSubjects(declared []declaredTool) ([]consent.Subject,
 		}
 		out[i].Recipients = append(out[i].Recipients, subject.Recipients...)
 	}
-	return consent.Mark(out, nil), nil
+	for i := range out {
+		out[i].Recipients = slices.Compact(slices.Sorted(slices.Values(out[i].Recipients)))
+	}
+	return out, nil
 }
 
 // declaredSubject reads one declared entry. bound is false for an entry a run's consent would not
@@ -157,8 +134,8 @@ func declaredRecipients(tool string, outbound bool, values []string) ([]string, 
 	return out, nil
 }
 
-// requireBindings refuses a consent whose send names no recipient, declared or found in the
-// trial: a run could reach nobody with it.
+// requireBindings refuses a consent whose send declares no recipient: a run could reach nobody
+// with it.
 func (t *TaskTool) requireBindings(subjects []consent.Subject) error {
 	for _, s := range subjects {
 		tool, ok := t.Tools.Get(s.Tool)

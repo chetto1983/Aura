@@ -11,7 +11,7 @@ import (
 // wired every entry is kept, so the action check still fails closed.
 func TestAMultiplexedToolWithNoActionEnumIsDroppedBeforeItsActionIsChecked(t *testing.T) {
 	t.Parallel()
-	tool, _, _ := consentTool()
+	tool, _ := consentTool()
 	tool.Tools.Register(manifestTool{spec: Spec{Name: "swarm_spawn", Mutating: true, Multiplexed: true,
 		Parameters: json.RawMessage(`{"type":"object"}`)}})
 	declared := []declaredTool{{Tool: "swarm_spawn"}}

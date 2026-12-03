@@ -319,8 +319,8 @@ func (a handlerAdapter) Meta() cron.HandlerMeta {
 
 // Run projects the cron.Job onto handlers.Job and delegates to the real handler. Every kind's
 // run is marked with its run id here, the one place every dispatched job passes, so the ledger
-// rows a scheduled run writes into its origin conversation, a message's send included, never
-// count as a chat trial's evidence.
+// rows a scheduled run writes into its origin conversation, a message's send included, are found
+// by their run.
 func (a handlerAdapter) Run(ctx context.Context, job cron.Job) (string, error) {
 	return a.inner.Run(tools.WithScheduledRun(ctx, job.RunID), handlers.Job{
 		TaskID:               job.TaskID,

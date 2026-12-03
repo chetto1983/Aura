@@ -29,7 +29,7 @@ const (
 	// cockpit scheduled.
 	TaskCancelKey = "approval.task.cancel"
 	// ScheduledConsentKey identifies the card that creates a scheduled agent_job with the consent
-	// its chat trial produced.
+	// its operator approves.
 	ScheduledConsentKey = "approval.scheduled.consent"
 
 	maxShortParamBytes = 256

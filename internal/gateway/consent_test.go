@@ -20,7 +20,7 @@ import (
 // only (spec 2026-12-01, §A run, amended 2026-12-03).
 
 func consentRun(subjects ...consent.Subject) context.Context {
-	return WithTaskConsent(headlessContext(), consent.Consent{TaskID: "task-1", RunID: "run-1", Subjects: subjects})
+	return WithTaskConsent(headlessContext(), consent.Consent{Subjects: subjects})
 }
 
 // calendarReadSpec is the PIM's get_calendar_events as the bridge mounts it: a read.

@@ -61,7 +61,7 @@ func trustTestServer(t *testing.T, c *Client, srv *httptest.Server) {
 func TestARedirectInARunIsFollowedAsInChat(t *testing.T) {
 	for name, fetchCtx := range map[string]context.Context{
 		"chat": t.Context(),
-		"run":  consent.WithContext(t.Context(), consent.Consent{TaskID: "task-1", RunID: "run-1"}),
+		"run":  consent.WithContext(t.Context(), consent.Consent{}),
 	} {
 		p := newRedirectPair(t)
 		page, err := p.client.Fetch(fetchCtx, "conv1", p.start)

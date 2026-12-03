@@ -5,8 +5,8 @@ import "context"
 type scheduledRunCtxKey struct{}
 
 // WithScheduledRun marks ctx as the dispatch of a scheduled task's run. A run writes its ledger
-// rows into its task's origin conversation, the chat its trial ran in, so the gateway stamps
-// the run id on them and a trial's evidence can leave them out.
+// rows into its task's origin conversation, beside that chat's own, so the gateway stamps the run
+// id on them and a run's calls and refusals are found by their run.
 func WithScheduledRun(ctx context.Context, runID string) context.Context {
 	return context.WithValue(ctx, scheduledRunCtxKey{}, runID)
 }

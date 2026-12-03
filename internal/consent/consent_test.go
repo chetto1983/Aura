@@ -87,33 +87,6 @@ func TestRecipientsReadsEveryRecipientField(t *testing.T) {
 	}
 }
 
-func TestMarkKeepsDeclaredBindingsAndMarksTried(t *testing.T) {
-	t.Parallel()
-	declared := []Subject{
-		{Tool: "whatsapp__send_message", Recipients: []string{"393331234567"}},
-		{Tool: "calendar__send_email", Recipients: []string{"a@x.it"}},
-		{Tool: "board", Action: "delete"},
-	}
-	evidence := []Evidence{
-		{Tool: "whatsapp__send_message", Recipients: []string{"393331234567"}},
-		{Tool: "whatsapp__send_message", Recipients: []string{"393337654321", "393331234567"}},
-		{Tool: "board", Action: "list"},
-	}
-	got := Mark(declared, evidence)
-	if !got[0].Tried || !slices.Equal(got[0].Recipients, []string{"393331234567", "393337654321"}) {
-		t.Errorf("send_message = %+v, want tried with both numbers", got[0])
-	}
-	if got[1].Tried || !slices.Equal(got[1].Recipients, []string{"a@x.it"}) {
-		t.Errorf("send_email = %+v, want untried with [a@x.it]", got[1])
-	}
-	if got[2].Tried {
-		t.Errorf("board delete = %+v, want untried: only another action ran", got[2])
-	}
-	if declared[0].Tried || len(declared[0].Recipients) != 1 {
-		t.Errorf("Mark changed its input: %+v", declared[0])
-	}
-}
-
 func TestSubjectRoundTripsThroughJSON(t *testing.T) {
 	t.Parallel()
 	in := []Subject{

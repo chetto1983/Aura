@@ -150,7 +150,7 @@ func TestAnApprovalReviewWritesNothingWhenAStepFails(t *testing.T) {
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			tool, store, _ := consentTool()
+			tool, store := consentTool()
 			c.setup(tool)
 			review, err := tool.ReviewCall(trialCtx(t), c.args)
 			if review.Needed || (err != nil) != c.refused || store.creates != 0 {
@@ -163,7 +163,7 @@ func TestAnApprovalReviewWritesNothingWhenAStepFails(t *testing.T) {
 // A schedule with no tz runs in the operator's zone, and the accepted card stores it so.
 func TestTheReviewStoresTheOperatorsZone(t *testing.T) {
 	t.Parallel()
-	tool, store, _ := consentTool()
+	tool, store := consentTool()
 	tool.DeploymentZone = "Asia/Tokyo"
 	raw := withJobTools(t, scheduleArgs("agent_job", `"schedule_kind":"cron","cron":"30 7 * * *"`, `{"goal":"g"}`))
 	if _, err := scheduleThroughCard(t, tool, trialCtx(t), raw); err != nil || store.inputs[0].TZ != "Asia/Tokyo" {
