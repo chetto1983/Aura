@@ -20,6 +20,8 @@ import (
 // one account would each act on the password they read and the later would win while both
 // answered success; serialized, the second meets the first's password (a change is then told its
 // current password is wrong). It also keeps the argon2id work (64 MiB a hash) to one at a time.
+// The lock is per process, which holds because a deployment runs one `aura serve`; a second
+// replica would need a database lock instead.
 var passwordWrites sync.Mutex
 
 type authulaPasswordResetter struct {
@@ -30,7 +32,10 @@ type authulaPasswordResetter struct {
 // errPasswordBackendUnavailable hides which Authula step failed: the caller answers 503 either way.
 var errPasswordBackendUnavailable = errors.New("password reset backend unavailable")
 
-// SetPassword is the reset's write, once the reset token has been claimed.
+// SetPassword is the reset's write, once the reset token has been claimed. The reset reaches it
+// holding the claim transaction (one pool connection and the token's row lock) while it waits for
+// passwordWrites. Those waiters are bounded: each holds a live reset token, earned with a code
+// delivered through Telegram, that lasts 10 minutes and is used once.
 func (r authulaPasswordResetter) SetPassword(ctx context.Context, identityID, password string) error {
 	passwordWrites.Lock()
 	defer passwordWrites.Unlock()
