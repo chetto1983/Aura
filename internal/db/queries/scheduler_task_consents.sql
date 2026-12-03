@@ -13,12 +13,12 @@ VALUES (
 -- name: InsertConsentEvent :exec
 INSERT INTO aura.scheduler_task_consent_events (
     task_id, identity_id, kind, tool, action, recipients, domains, definition_digest, tried,
-    run_id, source, actor
+    run_id, source, actor, code
 )
 VALUES (
     sqlc.arg(task_id), sqlc.arg(identity_id), sqlc.arg(kind), sqlc.arg(tool), sqlc.arg(action),
     sqlc.narg(recipients)::text[], sqlc.narg(domains)::text[], sqlc.narg(definition_digest),
-    sqlc.narg(tried), sqlc.narg(run_id), sqlc.arg(source), sqlc.arg(actor)
+    sqlc.narg(tried), sqlc.narg(run_id), sqlc.arg(source), sqlc.arg(actor), sqlc.narg(code)
 );
 
 -- name: ListTaskConsent :many

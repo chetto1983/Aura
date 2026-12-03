@@ -14,12 +14,12 @@ import (
 const insertConsentEvent = `-- name: InsertConsentEvent :exec
 INSERT INTO aura.scheduler_task_consent_events (
     task_id, identity_id, kind, tool, action, recipients, domains, definition_digest, tried,
-    run_id, source, actor
+    run_id, source, actor, code
 )
 VALUES (
     $1, $2, $3, $4, $5,
     $6::text[], $7::text[], $8,
-    $9, $10, $11, $12
+    $9, $10, $11, $12, $13
 )
 `
 
@@ -36,6 +36,7 @@ type InsertConsentEventParams struct {
 	RunID            pgtype.UUID `json:"run_id"`
 	Source           string      `json:"source"`
 	Actor            string      `json:"actor"`
+	Code             pgtype.Text `json:"code"`
 }
 
 func (q *Queries) InsertConsentEvent(ctx context.Context, arg InsertConsentEventParams) error {
@@ -52,6 +53,7 @@ func (q *Queries) InsertConsentEvent(ctx context.Context, arg InsertConsentEvent
 		arg.RunID,
 		arg.Source,
 		arg.Actor,
+		arg.Code,
 	)
 	return err
 }

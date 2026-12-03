@@ -3,6 +3,7 @@
 package cron
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -340,9 +341,9 @@ func TestRecordConsentEventsWritesTheRunsRefusals(t *testing.T) {
 	}
 }
 
-// A refused event's recipients and domains come back from text[] as the run wrote them: values
-// with the characters an array literal quotes stay whole, nil is NULL, and empty is an empty
-// array, never NULL.
+// A refused event's code, recipients and domains come back as the run wrote them: values with
+// the characters an array literal quotes stay whole, nil is NULL, empty is an empty array, never
+// NULL, and a recipient refusal that named nobody still carries its code.
 func TestARefusedEventRoundTripsItsRecipientsAndDomains(t *testing.T) {
 	pool := migratedPool(t)
 	s := New(pool)
@@ -358,16 +359,16 @@ func TestARefusedEventRoundTripsItsRecipientsAndDomains(t *testing.T) {
 		t.Fatalf("seed run: %v", err)
 	}
 	refused := []ConsentEvent{
-		{Kind: ConsentRefused, Tool: "a_send", Recipients: []string{"393331234567", `a"b@x.it`, "{c}@x.it", "d,e@x.it", "NULL", "ü@x.it"}},
-		{Kind: ConsentRefused, Tool: "b_fetch", Domains: []string{"go.dev", "93.184.216.34"}},
-		{Kind: ConsentRefused, Tool: "c_nil"},
+		{Kind: ConsentRefused, Code: "recipient", Tool: "a_send", Recipients: []string{"393331234567", `a"b@x.it`, "{c}@x.it", "d,e@x.it", "NULL", "ü@x.it"}},
+		{Kind: ConsentRefused, Code: "domain", Tool: "b_fetch", Domains: []string{"go.dev", "93.184.216.34"}},
+		{Kind: ConsentRefused, Code: "recipient", Tool: "c_nil"},
 		{Kind: ConsentRefused, Tool: "d_empty", Recipients: []string{}, Domains: []string{}},
 	}
 	if err := s.RecordConsentEvents(consentCtx(t), task.ID, runID, refused); err != nil {
 		t.Fatalf("RecordConsentEvents: %v", err)
 	}
 	type row struct {
-		tool                          string
+		tool, code                    string
 		recipients, domains           []string
 		recipientsNull, domainsNull   bool
 		recipientsCount, domainsCount int
@@ -377,7 +378,7 @@ func TestARefusedEventRoundTripsItsRecipientsAndDomains(t *testing.T) {
 		if err := db.SetTxIdentity(consentCtx(t), tx, params.IdentityID); err != nil {
 			return err
 		}
-		found, err := tx.Query(consentCtx(t), `SELECT tool, recipients, domains, recipients IS NULL, domains IS NULL,
+		found, err := tx.Query(consentCtx(t), `SELECT tool, COALESCE(code, '<null>'), recipients, domains, recipients IS NULL, domains IS NULL,
 			COALESCE(cardinality(recipients), -1), COALESCE(cardinality(domains), -1)
 			FROM aura.scheduler_task_consent_events WHERE task_id = $1 AND run_id = $2 ORDER BY tool`, task.ID, runID)
 		if err != nil {
@@ -386,7 +387,7 @@ func TestARefusedEventRoundTripsItsRecipientsAndDomains(t *testing.T) {
 		defer found.Close()
 		for found.Next() {
 			var r row
-			if err := found.Scan(&r.tool, &r.recipients, &r.domains, &r.recipientsNull, &r.domainsNull,
+			if err := found.Scan(&r.tool, &r.code, &r.recipients, &r.domains, &r.recipientsNull, &r.domainsNull,
 				&r.recipientsCount, &r.domainsCount); err != nil {
 				return err
 			}
@@ -402,6 +403,9 @@ func TestARefusedEventRoundTripsItsRecipientsAndDomains(t *testing.T) {
 		if r.tool != want.Tool || !slices.Equal(r.recipients, want.Recipients) || !slices.Equal(r.domains, want.Domains) {
 			t.Errorf("%s: read back %q / %q, want %q / %q", want.Tool, r.recipients, r.domains, want.Recipients, want.Domains)
 		}
+		if wantCode := cmp.Or(want.Code, "<null>"); r.code != wantCode {
+			t.Errorf("%s: code %q, want %q", want.Tool, r.code, wantCode)
+		}
 		if r.recipientsNull != (want.Recipients == nil) || r.domainsNull != (want.Domains == nil) {
 			t.Errorf("%s: NULL recipients %v, domains %v; want NULL exactly where the run wrote nil", want.Tool, r.recipientsNull, r.domainsNull)
 		}
@@ -411,5 +415,9 @@ func TestARefusedEventRoundTripsItsRecipientsAndDomains(t *testing.T) {
 	}
 	if got[2].recipients != nil || got[2].domains != nil {
 		t.Errorf("nil read back as %#v / %#v, want nil", got[2].recipients, got[2].domains)
+	}
+	bogus := []ConsentEvent{{Kind: ConsentRefused, Code: "recipient"}, {Kind: ConsentRefused, Code: "refused", Tool: "x"}}
+	if err := s.RecordConsentEvents(consentCtx(t), task.ID, runID, bogus); err == nil {
+		t.Error("a refusal code the table does not know was recorded")
 	}
 }
