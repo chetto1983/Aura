@@ -5875,6 +5875,20 @@ nothing forces a sweep. What this leaves unproven: Vulkan, real documents, a run
 new build, and `aura-ocr-vl` and `aura-llm`, which move with the stack on a flag check alone
 (`docs/superpowers/verification/2026-10-31-llama-cpp-b11960.md`).
 
+**The unit retries a failed start (2026-12-03).** On the lab VM at 13:31 an `aura.service`
+restart hit a cgroup/dbus error while starting `aura-stt`. The error aborted `compose up -d`, the
+unit ended `failed`, and the containers not yet started stayed Created, aura's memory sidecar among
+them, until someone ran `docker start` by hand at 14:17. Nothing retried. That was the fifth outage
+in which one start that failed once left the stack half up (see the 2026-11-01 boot in §19). The unit
+now has `Restart=on-failure` with `RestartSec=30`. `systemd-analyze verify` (systemd 259, WSL)
+accepts `on-failure` on `Type=oneshot` and refuses `always`. ExecStop's `compose down` runs only
+after a successful start, so a retry never takes the stack down first. With 30 s between tries,
+the default start limit (5 in 10 s) never trips, so a fault that persists retries every 30 s. The
+updater installs the changed unit on existing hosts and reloads systemd. What this does not prove:
+a retry on the VM, which this edit does not stage; a fault that outlasts the retries, which keeps
+retrying and logging; and an aura that started without its memory sidecar, which still mounts MCP
+servers only at boot.
+
 ## 18. Engineering and acceptance
 
 Measure dependency behavior on a disposable live stack before changing architecture.
