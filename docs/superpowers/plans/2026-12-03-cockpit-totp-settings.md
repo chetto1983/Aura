@@ -14,7 +14,7 @@
   - The QR is `qrcode.react`.
   - A forced screen replaces the shell while the marker is set.
 
-**Tech Stack:** Go 1.27; Authula v1.51.0; React 19 + TypeScript, vitest, shadcn components in `web/src/components/ui`, react-i18next (en + it); `qrcode.react` (new, MIT).
+**Tech Stack:** Go 1.27; Authula v1.51.0; React 19 + TypeScript, vitest, shadcn components in `web/src/components/ui`, react-i18next (en + it); `qrcode.react` (new, ISC).
 
 **Spec:** [docs/superpowers/specs/2026-12-03-cockpit-totp-settings-design.md](../specs/2026-12-03-cockpit-totp-settings-design.md), including its addendum (operator, 2026-12-03).
 
@@ -116,7 +116,7 @@
   - `meDTO.TOTPEnabled` (`json:"totp_enabled"`) and `meDTO.PasswordChangeRequired` (`json:"password_change_required"`). Both have no omitempty.
   - `securityApi.ts`: `authPost(path: string, body: unknown): Promise<Response>`, which adds the CSRF header from `/api/auth/config` as `useLogoutSession.ts` does; `enableTotp(): Promise<{totpUri: string; backupCodes: string[]}>`; `verifyTotp(code: string): Promise<void>`.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `TestAccountStateReportsTOTPAndMarker` (`db_integration`, `internal/webauth`):
     - a fresh user → `{false,false}`;
     - after enable+verify → `TOTPEnabled: true`;
@@ -133,20 +133,20 @@
     - "a stale enable shows the wrong-code error" (Review Focus 1);
     - nothing is written to `localStorage` or `sessionStorage` (spy on both).
   - `settingsSections.test.ts`: `security` is in the personal group and not admin-only.
-- [ ] **Step 2: Run them.** All fail: no reader, no fields, no panel.
-- [ ] **Step 3: Implement.**
+- [x] **Step 2: Run them.** All fail: no reader, no fields, no panel.
+- [x] **Step 3: Implement.**
   - The reader resolves the session as `SessionIdentity` does, then reads the user's metadata with `core.UserService.GetByID` and TOTP status with `repository.NewTOTPRepository(<Authula DB>).IsEnabled`. If `Provider` does not yet expose Authula's `DB()`, add `func (p *Provider) authDB() bun.IDB`.
   - Wire the reader into the agui `ServerConfig` following the setter or config pattern used for `SetPasswordResetService`.
   - Panel: the QR is `QRCodeSVG` from `qrcode.react` on `totpUri`; the key is the `secret` query parameter, shown grouped by 4 with a copy button; the backup codes have copy and download as `aura-backup-codes.txt` (Blob, as LibreChat does); the code field has `inputMode="numeric"`, `autoComplete="one-time-code"` and a maximum length of 6.
   - Run `npm install qrcode.react` in WSL.
-- [ ] **Step 4: Run.**
+- [x] **Step 4: Run.**
   - `go test -tags db_integration -race -count=1 -p 1 -run 'TestAccountState' ./internal/webauth/`
   - `go test -race -count=1 -run 'TestHandleMe' ./internal/agui/`
   - `npx vitest run src/settings/__tests__/SecurityPanel.test.tsx src/settings/__tests__/settingsSections.test.ts`
   - typecheck and oxlint on the touched files.
   - The coverage measure for `internal/webauth`, with the re-pin.
-- [ ] **Step 5: Commit**, with the title `feat(cockpit): turn two-step sign-in on from Settings`, plus the policy re-pin if the measure moved.
-- [ ] **Step 6: Live.**
+- [x] **Step 5: Commit**, with the title `feat(cockpit): turn two-step sign-in on from Settings`, plus the policy re-pin if the measure moved.
+- [x] **Step 6: Live.**
   - The test identity disables TOTP through the API (`/auth/totp/disable`, root script), so it starts from "off".
   - **Through the cockpit page,** driven headless in WSL Chromium as the test identity, or by the operator if they prefer:
     - the section shows "off";
@@ -165,16 +165,16 @@
 - Consumes: `authPost`, from Task 1.
 - Produces: `regenerateBackupCodes(): Promise<string[]>` and `disableTotp(): Promise<void>`.
 
-- [ ] **Step 1: Write the failing tests** in `SecurityPanel.test.tsx`:
+- [x] **Step 1: Write the failing tests** in `SecurityPanel.test.tsx`:
   - with `totp_enabled: true` the panel shows "Rigenera codici di backup" and "Disattiva";
   - "Rigenera" calls `/auth/totp/generate-backup-codes` and shows the new 10 once, with copy and download;
   - "Disattiva" opens `confirm-dialog`. Cancel sends nothing; confirm calls `/auth/totp/disable` and the panel returns to "off";
   - an error from either route shows `settings.security.totp.actionFailed` and leaves the state unchanged.
-- [ ] **Step 2: Run** → fail.
-- [ ] **Step 3: Implement**, reusing `BackupCodes` from Task 1 for the regenerated set.
-- [ ] **Step 4: Run** the panel tests, typecheck and oxlint.
-- [ ] **Step 5: Commit**, with the title `feat(cockpit): new backup codes and turning two-step sign-in off`.
-- [ ] **Step 6: Live.**
+- [x] **Step 2: Run** → fail.
+- [x] **Step 3: Implement**, reusing `BackupCodes` from Task 1 for the regenerated set.
+- [x] **Step 4: Run** the panel tests, typecheck and oxlint.
+- [x] **Step 5: Commit**, with the title `feat(cockpit): new backup codes and turning two-step sign-in off`.
+- [x] **Step 6: Live.**
   - The test identity regenerates its codes through the page.
   - It signs in with one new backup code (`/auth/totp/verify-backup-code`).
   - It turns TOTP off through the page, and its next sign-in needs no code.
@@ -197,10 +197,10 @@
   - `changePassword(current: string, next: string): Promise<void>`;
   - `<PasswordChangeForm onDone={...} />`, reused by Task 4.
 
-- [ ] **Step 1: Measure the operator's marker on the VM** (Review Focus 3).
+- [x] **Step 1: Measure the operator's marker on the VM** (Review Focus 3).
   - Use a root script that reads the operator's Authula user metadata with no secret printed.
   - If the marker is present, tell the operator before pushing.
-- [ ] **Step 2: Write the failing tests.**
+- [x] **Step 2: Write the failing tests.**
   - `TestRequireAuthRefusesAMarkedSession`:
     - with a stub `AccountState` returning the marker, `GET /api/conversations`, `POST /agent/run` and `GET /oauth/authorize` answer 403 `{"error":"password_change_required"}`;
     - `GET /api/me`, `POST /api/me/password` and `/auth/sign-out` pass;
@@ -216,15 +216,15 @@
     - a 400 `wrong_current_password` shows `settings.security.password.wrongCurrent`;
     - a 204 shows "Password cambiata: accedi di nuovo" and then navigates to sign-in.
   - `PasswordChangeGate.test.tsx`: with `password_change_required: true` only the form renders; with false, the children render.
-- [ ] **Step 3: Run** → fail.
-- [ ] **Step 4: Implement.**
+- [x] **Step 3: Run** → fail.
+- [x] **Step 4: Implement.**
   - The gate sits in `RequireAuth` after the identity-exists check. It exempts exactly `GET /api/me`, `POST /api/me/password` and the `AuthBasePath` subtree.
   - Read whether `/oauth/authorize` passes through `RequireAuth`. The MCP authorize step resolves the session itself in `internal/webauth/mcp_oauth_handlers.go:112`. If it bypasses `RequireAuth`, add the same marker check there, refusing with the same 403 body.
   - The change route verifies the current password with `PasswordService.Verify` against the account, then calls `SetPassword`, then clears the marker through `UserService.Update`. If the marker write fails after the password write, the route still answers 204 and logs the identity id; the next request's gate reads the marker again and the form says the password was already changed. Keep that edge out of the happy path's code.
   - The form submits only once the two new fields match and the new one is not empty.
-- [ ] **Step 5: Run** the new Go and web tests, the existing `RequireAuth` and password-reset tests, typecheck, oxlint, and the coverage measure with the re-pin if `internal/webauth` moved.
-- [ ] **Step 6: Commit**, with the title `feat(auth): an admin-set password is changed before anything else`.
-- [ ] **Step 7: Live.**
+- [x] **Step 5: Run** the new Go and web tests, the existing `RequireAuth` and password-reset tests, typecheck, oxlint, and the coverage measure with the re-pin if `internal/webauth` moved.
+- [x] **Step 6: Commit**, with the title `feat(auth): an admin-set password is changed before anything else`.
+- [x] **Step 7: Live.**
   - The test identity, which carries the marker from its creation, signs in. `/api/me` says `password_change_required: true`, and an API route answers 403.
   - Its new password is generated on the VM and stored in the root file.
   - It changes the password through the page, signs in with the new one (and its code), and the routes answer.
@@ -237,13 +237,13 @@
 **Interfaces:**
 - Consumes: `PasswordChangeForm`, `POST /api/me/password`, from Task 3.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `SecurityPanel.test.tsx`: the section shows "Cambia password" and the form inside it.
   - `TestPasswordResetCompleteClearsTheMarker`: a reset completed for a marked identity clears `aura_must_change_password`.
-- [ ] **Step 2: Run** → fail.
-- [ ] **Step 3: Implement**, reusing the marker-clear from Task 3. Do not write it a second time.
-- [ ] **Step 4: Run** the tests, typecheck and oxlint.
-- [ ] **Step 5: Commit**, with the title `feat(cockpit): change the password from Settings; a reset clears the first-login marker`.
+- [x] **Step 2: Run** → fail.
+- [x] **Step 3: Implement**, reusing the marker-clear from Task 3. Do not write it a second time.
+- [x] **Step 4: Run** the tests, typecheck and oxlint.
+- [x] **Step 5: Commit**, with the title `feat(cockpit): change the password from Settings; a reset clears the first-login marker`.
 - [ ] **Step 6: Live.**
   - The test identity changes its password again from Settings and signs in with the new one.
   - The operator sees the "Cambia password" form in their section without using it, and confirms the screen.

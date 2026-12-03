@@ -56,7 +56,7 @@ their own (operator, 2026-12-03).
   `client/src/components/Nav/SettingsTabs/Account/TwoFactorAuthentication.tsx` and
   `TwoFactorPhases/`.
   - The phases are setup → QR → verify → backup codes → done, and a disable phase when it is on.
-  - The QR is `qrcode.react` (MIT).
+  - The QR is `qrcode.react` (ISC).
   - The status comes from the user object (`user.twoFactorEnabled`).
   - Backup codes can be downloaded as a text file.
   - Its disable step keeps a token field it never sends.
@@ -107,7 +107,7 @@ their own (operator, 2026-12-03).
   - **What contains it:** that session already has full access to the account. And a later sign-in
     from elsewhere still needs the password.
   - **So:** there is no extra code check, which Authula does not offer anyway.
-- **`qrcode.react` is a new dependency.** It is MIT, it is what LibreChat uses, and the cockpit has no
+- **`qrcode.react` is a new dependency.** It is ISC, it is what LibreChat uses, and the cockpit has no
   QR code today.
 - **The verify step issues a fresh session.** The cockpit keeps working on whichever cookie the
   browser holds. The live run checks that the page does not sign the person out.
