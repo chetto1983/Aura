@@ -80,6 +80,17 @@ Date: 2026-12-01.
   The sections below that describe the trial, its evidence or the marks ("The trial and the card", step 2; "What the description tells the model", first bullet) are superseded by this paragraph. The spec keeps its title, which matches its file name.
 - **What this does not prove:** one live run does not show whether operators approve cards more carelessly with no trial. The audit log on real tasks remains the measure.
 
+**Narrowed 2026-12-03 (operator: "io farei 1,3,4").** Of the work this spec still had open, three items are built (plan `docs/superpowers/plans/2026-12-03-agent-job-consent-cleanup.md`) and the rest is dropped.
+- **The CLI refuses an agent_job** instead of taking `--tools`. `aura task schedule --kind agent_job` answers that an agent_job is scheduled from chat, the way it already refuses a message. §CLI is superseded.
+- **There is no re-approval, so approve goes.** Nothing creates a non-message `pending_approval` task once the CLI refuses agent_job, and an upgraded task comes back only by being scheduled again from its consent card. `aura task approve`, `POST …/{id}/approve` and the board's approve button are removed. The re-approval bullet of §Edits and re-approval, the `reapproved` writer and the last line of §CLI are superseded.
+- **The upgrade notice** replaces "ask Aura in chat to do it once" in §Upgrade. One notice per task that 0166 paused, on its notify route:
+  `Il task «<goal>» è fermo dall'aggiornamento di Aura: ora un task programmato fa solo le azioni che approvi sulla sua card. Per riattivarlo chiedi ad Aura in chat di programmarlo di nuovo, poi annulla questo.`
+  - It is owed while the task has an `upgraded_paused` event, no `upgrade_notified` event, and is still paused with reason `consent`. The step records it as an `upgrade_notified` event (source `upgrade`, actor `aura`), so a second start sends nothing.
+  - A notice whose delivery fails is not queued. `aura.pending_notifications` needs a run or a steer row as its owner (`num_nonnulls(run_id, steer_queue_id) = 1`, migration 0109), and a notice has neither. It stays owed, and the next start sends it again.
+  - The open creation pauses of the agent_jobs 0166 cancelled close with the model-facing answer `This task was cancelled when Aura was upgraded: an agent_job is now scheduled from its consent card. Ask the operator whether to schedule it again.`
+- **Dropped:** [Aggiungi al task] (§Settlement, notice and [Aggiungi al task]: its button, callback, handler and board action), the goal edit that suspends a task (§Edits and re-approval, first bullet), approve from the board, pause expiry, the job-context prompt line (§Prompts and descriptions, third bullet), and the trial send stopping at a draft.
+- **What this does not prove:** that operators read the notice, or that they schedule the tasks again. The count of `upgrade_notified` events against the tasks still paused for `consent` a week later is the measure.
+
 ## Why (measured)
 
 - **The summary to yourself cannot be sent.** A task cannot send the operator their own summary by email (T4); the refusal even says "a message to someone else" (finding 2).
