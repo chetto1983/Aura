@@ -5,11 +5,12 @@ import { useNavigate, useSearchParams } from 'react-router';
 import { ariaInvalid } from '../a11y/aria';
 import { safeReturnPath } from '../api/sessionExpiry';
 import {
+  authulaPostHeaders,
   booleanField,
-  readCookie,
+  defaultAuthulaConfig,
+  readAuthConfig,
   readJSON,
-  stringField,
-  valueOrFallback,
+  type AuthConfig,
 } from '../auth/authConfig';
 import { BootstrapPanel } from '../auth/BootstrapPanel';
 import { PasswordResetPanel } from '../auth/PasswordResetPanel';
@@ -44,21 +45,7 @@ interface ParticleLink {
   delay: string;
 }
 
-interface AuthConfig {
-  authBasePath: string;
-  csrfCookieName: string;
-  csrfHeaderName: string;
-  csrfToken: string;
-  bootstrapAvailable: boolean;
-}
-
-const defaultAuthConfig: AuthConfig = {
-  authBasePath: '/auth',
-  csrfCookieName: '__Host-authula_csrf_token',
-  csrfHeaderName: 'X-AUTHULA-CSRF-TOKEN',
-  csrfToken: '',
-  bootstrapAvailable: false,
-};
+const unreadAuthConfig: AuthConfig = { authula: null, bootstrapAvailable: false };
 
 const loginParticles = [
   { id: 'north-west', x: 8, y: 24, r: 0.58, delay: '-1s' },
@@ -97,51 +84,26 @@ function percent(value: number): string {
   return `${String(value)}%`;
 }
 
-async function loadAuthConfig(): Promise<AuthConfig> {
-  if (typeof fetch !== 'function') return defaultAuthConfig;
-  try {
-    const res = await fetch('/api/auth/config', {
-      headers: { Accept: 'application/json' },
-      credentials: 'same-origin',
-    });
-    if (!res.ok) return defaultAuthConfig;
-    const raw = await readJSON(res);
-    if (stringField(raw, 'provider') !== 'authula') return defaultAuthConfig;
-
-    const csrfHeaderName = valueOrFallback(
-      stringField(raw, 'csrf_header_name'),
-      defaultAuthConfig.csrfHeaderName,
-    );
-    return {
-      authBasePath: valueOrFallback(
-        stringField(raw, 'auth_base_path'),
-        defaultAuthConfig.authBasePath,
-      ),
-      csrfCookieName: valueOrFallback(
-        stringField(raw, 'csrf_cookie_name'),
-        defaultAuthConfig.csrfCookieName,
-      ),
-      csrfHeaderName,
-      csrfToken: valueOrFallback(
-        stringField(raw, 'csrf_token'),
-        res.headers.get(csrfHeaderName) ?? '',
-      ),
-      bootstrapAvailable: booleanField(raw, 'bootstrap_available'),
-    };
-  } catch {
-    return defaultAuthConfig;
-  }
-}
-
+// The sign-in is still tried on Authula's defaults when the config read fails.
 function authulaHeaders(config: AuthConfig): Record<string, string> {
-  const token = config.csrfToken || readCookie(config.csrfCookieName);
-  if (token === '') {
+  const headers = authulaPostHeaders(config.authula ?? defaultAuthulaConfig);
+  if (headers === null) {
     throw new Error('missing csrf token');
   }
-  return {
-    'Content-Type': 'application/json',
-    [config.csrfHeaderName]: token,
-  };
+  return headers;
+}
+
+function authulaPath(config: AuthConfig, path: string): string {
+  return `${(config.authula ?? defaultAuthulaConfig).basePath}${path}`;
+}
+
+type SignInNotice = 'login.passwordChanged' | 'login.sessionExpired';
+
+// A password change ended the session on purpose, so its notice wins over "expired".
+function signInNoticeOf(searchParams: URLSearchParams): SignInNotice | null {
+  if (searchParams.get('password_changed') === '1') return 'login.passwordChanged';
+  if (searchParams.get('expired') === '1') return 'login.sessionExpired';
+  return null;
 }
 
 export function LoginPage() {
@@ -149,11 +111,11 @@ export function LoginPage() {
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
   const { t } = useTranslation();
-  const sessionExpired = searchParams.get('expired') === '1';
+  const notice = signInNoticeOf(searchParams);
   const returnPath = safeReturnPath(searchParams.get('next'));
 
   const [state, setState] = useState<SubmitState>('idle');
-  const [authConfig, setAuthConfig] = useState<AuthConfig>(defaultAuthConfig);
+  const [authConfig, setAuthConfig] = useState<AuthConfig>(unreadAuthConfig);
   const [authulaStep, setAuthulaStep] = useState<AuthulaStep>('credentials');
   const [useBackupCode, setUseBackupCode] = useState(false);
   const [error, setError] = useState<LoginErrorKey | null>(null);
@@ -165,7 +127,7 @@ export function LoginPage() {
 
   useEffect(() => {
     let cancelled = false;
-    void loadAuthConfig().then((config) => {
+    void readAuthConfig().then((config) => {
       if (!cancelled) {
         setAuthConfig(config);
         if (config.bootstrapAvailable) {
@@ -200,7 +162,7 @@ export function LoginPage() {
     password: string,
     donePath: string,
   ): Promise<SubmitOutcome> {
-    const res = await fetch(`${authConfig.authBasePath}/email-password/sign-in`, {
+    const res = await fetch(authulaPath(authConfig, '/email-password/sign-in'), {
       method: 'POST',
       headers: authulaHeaders(authConfig),
       body: JSON.stringify({ email, password }),
@@ -231,7 +193,7 @@ export function LoginPage() {
     const code = data.get('code');
     const trustDevice = data.get('trust_device') === 'on';
     const path = useBackupCode ? '/totp/verify-backup-code' : '/totp/verify';
-    const res = await fetch(`${authConfig.authBasePath}${path}`, {
+    const res = await fetch(authulaPath(authConfig, path), {
       method: 'POST',
       headers: authulaHeaders(authConfig),
       body: JSON.stringify({
@@ -324,11 +286,11 @@ export function LoginPage() {
           <p className="text-sm text-text-muted">{t('login.subtitle')}</p>
         </div>
 
-        {sessionExpired ? (
+        {notice === null ? null : (
           <Alert role="status" className="mb-3">
-            <AlertDescription>{t('login.sessionExpired')}</AlertDescription>
+            <AlertDescription>{t(notice)}</AlertDescription>
           </Alert>
-        ) : null}
+        )}
 
         {resetOpen ? (
           <PasswordResetPanel

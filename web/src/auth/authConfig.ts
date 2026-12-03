@@ -1,6 +1,6 @@
-// Shared parsing helpers for the `/api/auth/config` response + CSRF cookie.
-// Used by the logout (useLogoutSession), LoginPage (sign-in flow) and the Settings security
-// section; kept in one module so the authula provider-detection logic is defined exactly once.
+// The `/api/auth/config` read, the CSRF cookie, and the POST to an Authula route. The logout
+// (useLogoutSession), LoginPage (sign-in flow) and the Settings security section all use it, so
+// the provider detection and the CSRF defaults are defined exactly once.
 
 import { isTrue } from '../api/json';
 
@@ -10,7 +10,7 @@ export async function readJSON(res: Response): Promise<unknown> {
   return JSON.parse(text) as unknown;
 }
 
-export function stringField(source: unknown, key: string): string {
+function stringField(source: unknown, key: string): string {
   if (source === null || typeof source !== 'object') return '';
   const value = (source as Record<string, unknown>)[key];
   return typeof value === 'string' ? value : '';
@@ -22,11 +22,11 @@ export function booleanField(source: unknown, key: string): boolean {
   return isTrue(value) || value === 'true';
 }
 
-export function valueOrFallback(value: string, fallback: string): string {
+function valueOrFallback(value: string, fallback: string): string {
   return value === '' ? fallback : value;
 }
 
-export function readCookie(name: string): string {
+function readCookie(name: string): string {
   const prefix = `${name}=`;
   return (
     document.cookie
@@ -39,49 +39,95 @@ export function readCookie(name: string): string {
 
 export interface AuthulaConfig {
   readonly basePath: string;
+  readonly csrfCookieName: string;
   readonly csrfHeaderName: string;
-  /** Empty when neither the config, its response header nor the cookie carries one. */
+  /** Empty when neither the config nor its response header carries one: the cookie is read at POST time. */
   readonly csrfToken: string;
 }
 
-const defaultAuthulaBasePath = '/auth';
-const defaultCSRFCookieName = '__Host-authula_csrf_token';
-const defaultCSRFHeaderName = 'X-AUTHULA-CSRF-TOKEN';
+/** Authula's own defaults, for a page that must still try a sign-in when the config read fails. */
+export const defaultAuthulaConfig: AuthulaConfig = {
+  basePath: '/auth',
+  csrfCookieName: '__Host-authula_csrf_token',
+  csrfHeaderName: 'X-AUTHULA-CSRF-TOKEN',
+  csrfToken: '',
+};
 
-/** Reads `/api/auth/config`; null when the provider is not Authula or the read fails. */
-export async function fetchAuthulaConfig(): Promise<AuthulaConfig | null> {
+export interface AuthConfig {
+  /** Null when the provider is not Authula or the read fails. */
+  readonly authula: AuthulaConfig | null;
+  /** The first-run bootstrap form is open: no operator exists yet. */
+  readonly bootstrapAvailable: boolean;
+}
+
+const unknownAuthConfig: AuthConfig = { authula: null, bootstrapAvailable: false };
+
+/** Reads `/api/auth/config`. */
+export async function readAuthConfig(): Promise<AuthConfig> {
   try {
     const res = await fetch('/api/auth/config', {
       headers: { Accept: 'application/json' },
       credentials: 'same-origin',
     });
-    if (!res.ok) return null;
+    if (!res.ok) return unknownAuthConfig;
     const raw = await readJSON(res);
-    if (stringField(raw, 'provider') !== 'authula') return null;
+    if (stringField(raw, 'provider') !== 'authula') return unknownAuthConfig;
 
-    const csrfCookieName = valueOrFallback(
-      stringField(raw, 'csrf_cookie_name'),
-      defaultCSRFCookieName,
-    );
     const csrfHeaderName = valueOrFallback(
       stringField(raw, 'csrf_header_name'),
-      defaultCSRFHeaderName,
+      defaultAuthulaConfig.csrfHeaderName,
     );
     return {
-      basePath: valueOrFallback(stringField(raw, 'auth_base_path'), defaultAuthulaBasePath),
-      csrfHeaderName,
-      csrfToken: valueOrFallback(
-        stringField(raw, 'csrf_token'),
-        res.headers.get(csrfHeaderName) ?? readCookie(csrfCookieName),
-      ),
+      authula: {
+        basePath: valueOrFallback(
+          stringField(raw, 'auth_base_path'),
+          defaultAuthulaConfig.basePath,
+        ),
+        csrfCookieName: valueOrFallback(
+          stringField(raw, 'csrf_cookie_name'),
+          defaultAuthulaConfig.csrfCookieName,
+        ),
+        csrfHeaderName,
+        csrfToken: valueOrFallback(
+          stringField(raw, 'csrf_token'),
+          res.headers.get(csrfHeaderName) ?? '',
+        ),
+      },
+      bootstrapAvailable: booleanField(raw, 'bootstrap_available'),
     };
   } catch {
-    return null;
+    return unknownAuthConfig;
   }
+}
+
+export async function fetchAuthulaConfig(): Promise<AuthulaConfig | null> {
+  return (await readAuthConfig()).authula;
 }
 
 /** The headers of a state-changing `/auth/*` request; null without a CSRF token. */
 export function authulaPostHeaders(config: AuthulaConfig): Record<string, string> | null {
-  if (config.csrfToken === '') return null;
-  return { 'Content-Type': 'application/json', [config.csrfHeaderName]: config.csrfToken };
+  const token = config.csrfToken || readCookie(config.csrfCookieName);
+  if (token === '') return null;
+  return { 'Content-Type': 'application/json', [config.csrfHeaderName]: token };
+}
+
+/** A refused `/auth/*` request; status 0 when it never reached Authula. */
+export class AuthRequestError extends Error {
+  constructor(readonly status: number) {
+    super(`auth request failed (${String(status)})`);
+    this.name = 'AuthRequestError';
+  }
+}
+
+/** POSTs JSON to an Authula route (`path` under its base path) with the CSRF header. */
+export async function authPost(path: string, body: unknown): Promise<Response> {
+  const config = await fetchAuthulaConfig();
+  const headers = config === null ? null : authulaPostHeaders(config);
+  if (config === null || headers === null) throw new AuthRequestError(0);
+  return fetch(`${config.basePath}${path}`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers,
+    body: JSON.stringify(body),
+  });
 }

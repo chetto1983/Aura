@@ -1,9 +1,10 @@
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { QRCodeSVG } from 'qrcode.react';
+import { AuthRequestError } from '../auth/authConfig';
 import { BackupCodes } from './BackupCodes';
 import { CopyTextButton } from './CopyTextButton';
-import { AuthRequestError, totpSecret, verifyTotp, type TotpEnrollment } from './securityApi';
+import { totpSecret, verifyTotp, type TotpEnrollment } from './securityApi';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';

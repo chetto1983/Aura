@@ -5,6 +5,31 @@ const PUBLIC_PAGE_PREFIXES = ['/login', '/s/', '/shared/'];
 // request has no live session (sessionChallenge, internal/agui/auth.go).
 const SESSION_CHALLENGE = 'Session';
 
+/** Why this page expects its session to end; the login page says so instead of "expired". */
+export type SessionEndReason = 'password_changed';
+
+// The request each reason's session end comes from. That request's own Session-401 means the
+// session was gone before it ran, so it ended nothing: the person is told it expired.
+const ENDED_BY: Record<SessionEndReason, string> = {
+  password_changed: 'POST /api/me/password',
+};
+
+// Module state, so it lives only in this page: another tab, or this one after a reload, never
+// inherits it.
+let sessionEndReason: SessionEndReason | null = null;
+
+/**
+ * Says the session is about to end on purpose, before the request that ends it is sent: the
+ * server ends it inside that request, so another request can meet the 401 first. Returns the
+ * function that withdraws the reason, for when the request fails.
+ */
+export function expectSessionEnd(reason: SessionEndReason): () => void {
+  sessionEndReason = reason;
+  return () => {
+    sessionEndReason = null;
+  };
+}
+
 /**
  * Sends the person to the login page as soon as the server says their session is gone.
  * Only the auth gate's 401 says that: it carries the session challenge. Other 401s
@@ -17,19 +42,36 @@ export function installSessionExpiryRedirect(): void {
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const response = await nativeFetch(input, init);
     if (endsSession(response) && isSameOrigin(input) && !onPublicPage()) {
-      window.location.assign(expiredLoginPath(window.location));
+      window.location.assign(loginPathAfter(input, init));
     }
     return response;
   };
+}
+
+function loginPathAfter(input: RequestInfo | URL, init?: RequestInit): string {
+  const reason = sessionEndReason;
+  if (reason === null || requestLine(input, init) === ENDED_BY[reason]) {
+    return expiredLoginPath(window.location);
+  }
+  return `/login?${reason}=1`;
 }
 
 function endsSession(response: Response): boolean {
   return response.status === 401 && response.headers.get('WWW-Authenticate') === SESSION_CHALLENGE;
 }
 
-function isSameOrigin(input: RequestInfo | URL): boolean {
+function requestURL(input: RequestInfo | URL): URL {
   const rawURL = input instanceof Request ? input.url : input instanceof URL ? input.href : input;
-  return new URL(rawURL, window.location.href).origin === window.location.origin;
+  return new URL(rawURL, window.location.href);
+}
+
+function requestLine(input: RequestInfo | URL, init?: RequestInit): string {
+  const method = init?.method ?? (input instanceof Request ? input.method : 'GET');
+  return `${method.toUpperCase()} ${requestURL(input).pathname}`;
+}
+
+function isSameOrigin(input: RequestInfo | URL): boolean {
+  return requestURL(input).origin === window.location.origin;
 }
 
 function onPublicPage(): boolean {
