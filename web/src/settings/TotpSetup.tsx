@@ -1,6 +1,8 @@
 import { useId, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { QRCodeSVG } from 'qrcode.react';
+import { ariaInvalid } from '../a11y/aria';
 import { AuthRequestError } from '../auth/authConfig';
 import { BackupCodes } from './BackupCodes';
 import { CopyTextButton } from './CopyTextButton';
@@ -21,6 +23,10 @@ function verifyErrorOf(err: unknown): VerifyError {
     : 'actionFailed';
 }
 
+function isUnauthorized(err: unknown): boolean {
+  return err instanceof AuthRequestError && err.status === 401;
+}
+
 function groupedKey(secret: string): string {
   return (secret.match(/.{1,4}/g) ?? []).join(' ');
 }
@@ -34,6 +40,7 @@ interface TotpSetupProps {
 /** The activation step: scan or type the key, keep the backup codes, confirm with a first code. */
 export function TotpSetup({ enrollment, onVerified, onCancel }: TotpSetupProps) {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const codeId = useId();
   const errorId = useId();
   const [code, setCode] = useState('');
@@ -49,6 +56,9 @@ export function TotpSetup({ enrollment, onVerified, onCancel }: TotpSetupProps) 
       await verifyTotp(code);
       onVerified();
     } catch (err) {
+      // Authula's 401 is also what a gone session gets, and it carries no session challenge.
+      // /api/me's does: re-reading it lets the global redirect take an ended session to sign-in.
+      if (isUnauthorized(err)) void queryClient.invalidateQueries({ queryKey: ['me'] });
       setError(verifyErrorOf(err));
       setCode('');
       setSubmitting(false);
@@ -101,7 +111,7 @@ export function TotpSetup({ enrollment, onVerified, onCancel }: TotpSetupProps) 
             autoComplete="one-time-code"
             maxLength={CODE_LENGTH}
             className="w-40 font-mono tracking-[0.3em]"
-            aria-invalid={error === null ? undefined : true}
+            aria-invalid={ariaInvalid(error !== null)}
             aria-describedby={error === null ? undefined : errorId}
           />
           <Button type="submit" disabled={submitting || code.length !== CODE_LENGTH}>

@@ -262,6 +262,24 @@ describe('SecurityPanel two-step sign-in', () => {
     },
   );
 
+  // A gone session also gets Authula's 401; /api/me's Session-401 is what reaches sign-in.
+  it.each([
+    [401, true],
+    [400, false],
+  ])('a verify %i re-reads /api/me: %s', async (status, rereads) => {
+    const { sent } = fakeAuthula({ verifyStatus: status });
+    renderPanel();
+    await startActivation();
+    const meReads = sent.filter((req) => req.url.endsWith('/api/me')).length;
+    typeCode('123456');
+
+    expect(await screen.findByText(tr('settings.security.totp.wrongCode'))).toBeTruthy();
+    await waitFor(() => {
+      const now = sent.filter((req) => req.url.endsWith('/api/me')).length;
+      expect(now > meReads).toBe(rereads);
+    });
+  });
+
   it('a stale enable shows the wrong-code error', async () => {
     const { server } = fakeAuthula();
     renderPanel();
