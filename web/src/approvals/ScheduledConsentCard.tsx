@@ -5,12 +5,11 @@ import type { ConsentSubject, ScheduledConsent } from './scheduledConsent';
 import { cadenceText } from './cadence';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { WarningNote } from '@/components/WarningNote';
 import { cn } from '@/lib/utils';
 
 // ScheduledConsentCard is the body of an agent_job's approval card: what the task does, when,
-// and each tool its runs may use, marked as the chat trial ran it or not, with whom and where it
-// reaches (spec 2026-12-01). It follows MessageDraftCard's layout; the approval's buttons stay
+// and each destructive tool its runs may use, marked as the chat trial ran it or not, with whom
+// it reaches, or a line saying its runs use none (spec 2026-12-01, amended 2026-12-03). It follows MessageDraftCard's layout; the approval's buttons stay
 // InlineApprovalCard's.
 
 /** A goal longer than this starts clamped to a few lines, with a control to read it whole. */
@@ -95,20 +94,18 @@ export function ScheduledConsentCard({ consent }: ScheduledConsentCardProps) {
 
         <div className="space-y-1">
           <p className="text-xs text-text-muted">{t('approval.question.scheduledConsent.tools')}</p>
-          <ul className="divide-y divide-border rounded-lg border border-border">
-            {consent.subjects.map((subject) => (
-              <SubjectRow key={subject.label} subject={subject} />
-            ))}
-          </ul>
+          {consent.subjects.length > 0 ? (
+            <ul className="divide-y divide-border rounded-lg border border-border">
+              {consent.subjects.map((subject) => (
+                <SubjectRow key={subject.label} subject={subject} />
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-text">
+              {t('approval.question.scheduledConsent.noDestructive')}
+            </p>
+          )}
         </div>
-
-        {consent.open.length > 0 ? (
-          <WarningNote>
-            {t('approval.question.scheduledConsent.openEgress', {
-              tools: consent.open.join(', '),
-            })}
-          </WarningNote>
-        ) : null}
       </div>
     </section>
   );
@@ -136,15 +133,6 @@ function SubjectRow({ subject }: { readonly subject: ConsentSubject }) {
         label={t('approval.question.scheduledConsent.recipients')}
         values={subject.recipients}
       />
-      <Bindings label={t('approval.question.scheduledConsent.domains')} values={subject.domains} />
-      {subject.anySite ? (
-        <p className="text-xs text-text-muted">
-          {t('approval.question.scheduledConsent.domains')}:{' '}
-          <span className="font-medium text-text">
-            {t('approval.question.scheduledConsent.anySite')}
-          </span>
-        </p>
-      ) : null}
     </li>
   );
 }

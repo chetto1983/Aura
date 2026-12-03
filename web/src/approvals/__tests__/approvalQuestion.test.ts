@@ -230,47 +230,34 @@ describe('approvalQuestion', () => {
     }
   });
 
-  it("lists an agent_job's consent one subject per line, with its open egress", async () => {
+  it("lists an agent_job's destructive subjects one per line, or says its runs use none", async () => {
     const params = {
       goal: '[aura-misura] summarise go.dev',
       schedule: 'once',
       when: '02/12 07:30 (Europe/Rome)',
-      tools:
-        '✓ web_fetch (domains: go.dev); ⚠ calendar__send_email (recipients: a@x.it); ⚠ shell_exec',
-      open: 'shell_exec',
+      tools: '✓ memory_forget; ⚠ calendar__send_email (recipients: a@x.it)',
       digest: 'abc',
     };
     const row = approval({ presentation: { key: 'approval.scheduled.consent', params } });
 
     await i18n.changeLanguage('en');
     const en = approvalQuestion(row, i18n.t);
+    expect(en).toContain('and the destructive tools its runs may use?');
     expect(en).toContain(
-      'tools:\n✓ web_fetch (domains: go.dev)\n⚠ calendar__send_email (recipients: a@x.it)\n⚠ shell_exec',
+      'tools:\n✓ memory_forget\n⚠ calendar__send_email (recipients: a@x.it)\nsha256: abc',
     );
-    expect(en).toContain('can send data to any site: shell_exec');
 
     await i18n.changeLanguage('it');
     const it_ = approvalQuestion(row, i18n.t);
     expect(it_).toContain('pianificazione: una volta');
-    expect(it_).toContain(
-      '✓ web_fetch (domini: go.dev)\n⚠ calendar__send_email (destinatari: a@x.it)',
-    );
-    expect(it_).toContain('può inviare dati a qualunque sito: shell_exec');
-
-    const anySite = approval({
-      presentation: {
-        key: 'approval.scheduled.consent',
-        params: { ...params, tools: '✓ web_fetch (any site)', open: 'web_fetch' },
-      },
-    });
-    expect(approvalQuestion(anySite, i18n.t)).toContain(
-      'strumenti:\n✓ web_fetch (qualunque sito)\npuò inviare dati a qualunque sito: web_fetch',
-    );
+    expect(it_).toContain('✓ memory_forget\n⚠ calendar__send_email (destinatari: a@x.it)');
 
     const none = approval({
-      presentation: { key: 'approval.scheduled.consent', params: { ...params, open: 'none' } },
+      presentation: { key: 'approval.scheduled.consent', params: { ...params, tools: 'none' } },
     });
-    expect(approvalQuestion(none, i18n.t)).toContain('può inviare dati a qualunque sito: nessuno');
+    expect(approvalQuestion(none, i18n.t)).toContain(
+      'strumenti:\nLe sue esecuzioni non usano azioni distruttive.\nsha256: abc',
+    );
 
     const partial = approval({
       presentation: { key: 'approval.scheduled.consent', params: { goal: 'g' } },
