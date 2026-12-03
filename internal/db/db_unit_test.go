@@ -411,8 +411,9 @@ func TestMigrationHeadMatchesEmbeddedCatalog(t *testing.T) {
 	// 0165 adds a scheduled agent_job's consent and its append-only event log.
 	// 0166 pauses every agent_job with no consent, for re-approval, and cancels the pending ones.
 	// 0167 names a refused consent event's refusal code.
-	if head != 167 {
-		t.Fatalf("MigrationHead=%d, want embedded head 167", head)
+	// 0168 drops the consent's domains and definition pin: it binds destructive calls only.
+	if head != 168 {
+		t.Fatalf("MigrationHead=%d, want embedded head 168", head)
 	}
 }
 

@@ -13,30 +13,27 @@ import (
 
 const insertConsentEvent = `-- name: InsertConsentEvent :exec
 INSERT INTO aura.scheduler_task_consent_events (
-    task_id, identity_id, kind, tool, action, recipients, domains, definition_digest, tried,
+    task_id, identity_id, kind, tool, action, recipients, tried,
     run_id, source, actor, code
 )
 VALUES (
     $1, $2, $3, $4, $5,
-    $6::text[], $7::text[], $8,
-    $9, $10, $11, $12, $13
+    $6::text[], $7, $8, $9, $10, $11
 )
 `
 
 type InsertConsentEventParams struct {
-	TaskID           pgtype.UUID `json:"task_id"`
-	IdentityID       pgtype.UUID `json:"identity_id"`
-	Kind             string      `json:"kind"`
-	Tool             string      `json:"tool"`
-	Action           string      `json:"action"`
-	Recipients       []string    `json:"recipients"`
-	Domains          []string    `json:"domains"`
-	DefinitionDigest pgtype.Text `json:"definition_digest"`
-	Tried            pgtype.Bool `json:"tried"`
-	RunID            pgtype.UUID `json:"run_id"`
-	Source           string      `json:"source"`
-	Actor            string      `json:"actor"`
-	Code             pgtype.Text `json:"code"`
+	TaskID     pgtype.UUID `json:"task_id"`
+	IdentityID pgtype.UUID `json:"identity_id"`
+	Kind       string      `json:"kind"`
+	Tool       string      `json:"tool"`
+	Action     string      `json:"action"`
+	Recipients []string    `json:"recipients"`
+	Tried      pgtype.Bool `json:"tried"`
+	RunID      pgtype.UUID `json:"run_id"`
+	Source     string      `json:"source"`
+	Actor      string      `json:"actor"`
+	Code       pgtype.Text `json:"code"`
 }
 
 func (q *Queries) InsertConsentEvent(ctx context.Context, arg InsertConsentEventParams) error {
@@ -47,8 +44,6 @@ func (q *Queries) InsertConsentEvent(ctx context.Context, arg InsertConsentEvent
 		arg.Tool,
 		arg.Action,
 		arg.Recipients,
-		arg.Domains,
-		arg.DefinitionDigest,
 		arg.Tried,
 		arg.RunID,
 		arg.Source,
@@ -61,23 +56,21 @@ func (q *Queries) InsertConsentEvent(ctx context.Context, arg InsertConsentEvent
 const insertTaskConsent = `-- name: InsertTaskConsent :exec
 
 INSERT INTO aura.scheduler_task_consents (
-    task_id, identity_id, tool, action, recipients, domains, definition_digest, tried
+    task_id, identity_id, tool, action, recipients, tried
 )
 VALUES (
     $1, $2, $3, $4,
-    $5::text[], $6::text[], $7, $8
+    $5::text[], $6
 )
 `
 
 type InsertTaskConsentParams struct {
-	TaskID           pgtype.UUID `json:"task_id"`
-	IdentityID       pgtype.UUID `json:"identity_id"`
-	Tool             string      `json:"tool"`
-	Action           string      `json:"action"`
-	Recipients       []string    `json:"recipients"`
-	Domains          []string    `json:"domains"`
-	DefinitionDigest pgtype.Text `json:"definition_digest"`
-	Tried            bool        `json:"tried"`
+	TaskID     pgtype.UUID `json:"task_id"`
+	IdentityID pgtype.UUID `json:"identity_id"`
+	Tool       string      `json:"tool"`
+	Action     string      `json:"action"`
+	Recipients []string    `json:"recipients"`
+	Tried      bool        `json:"tried"`
 }
 
 // A scheduled agent_job's consent and its append-only events (migration 0165). Every statement
@@ -89,27 +82,23 @@ func (q *Queries) InsertTaskConsent(ctx context.Context, arg InsertTaskConsentPa
 		arg.Tool,
 		arg.Action,
 		arg.Recipients,
-		arg.Domains,
-		arg.DefinitionDigest,
 		arg.Tried,
 	)
 	return err
 }
 
 const listTaskConsent = `-- name: ListTaskConsent :many
-SELECT tool, action, recipients, domains, definition_digest, tried
+SELECT tool, action, recipients, tried
 FROM aura.scheduler_task_consents
 WHERE task_id = $1
 ORDER BY tool, action
 `
 
 type ListTaskConsentRow struct {
-	Tool             string      `json:"tool"`
-	Action           string      `json:"action"`
-	Recipients       []string    `json:"recipients"`
-	Domains          []string    `json:"domains"`
-	DefinitionDigest pgtype.Text `json:"definition_digest"`
-	Tried            bool        `json:"tried"`
+	Tool       string   `json:"tool"`
+	Action     string   `json:"action"`
+	Recipients []string `json:"recipients"`
+	Tried      bool     `json:"tried"`
 }
 
 func (q *Queries) ListTaskConsent(ctx context.Context, taskID pgtype.UUID) ([]ListTaskConsentRow, error) {
@@ -125,8 +114,6 @@ func (q *Queries) ListTaskConsent(ctx context.Context, taskID pgtype.UUID) ([]Li
 			&i.Tool,
 			&i.Action,
 			&i.Recipients,
-			&i.Domains,
-			&i.DefinitionDigest,
 			&i.Tried,
 		); err != nil {
 			return nil, err

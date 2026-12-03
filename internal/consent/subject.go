@@ -11,15 +11,12 @@ import "slices"
 type Target struct{ Recipe, Tool string }
 
 // Subject is one destructive (tool, action) the consent allows, as the gateway's subjectFor
-// derives it. Recipients bind a send. Domains and DefinitionDigest have no writer left; migration
-// 0168 drops their columns. Tried records the card's ✓ (the trial ran it) or ⚠.
+// derives it. Recipients bind a send. Tried records the card's ✓ (the trial ran it) or ⚠.
 type Subject struct {
-	Tool             string   `json:"tool"`
-	Action           string   `json:"action,omitempty"`
-	Recipients       []string `json:"recipients,omitempty"`
-	Domains          []string `json:"domains,omitempty"`
-	DefinitionDigest string   `json:"definition_digest,omitempty"`
-	Tried            bool     `json:"tried"`
+	Tool       string   `json:"tool"`
+	Action     string   `json:"action,omitempty"`
+	Recipients []string `json:"recipients,omitempty"`
+	Tried      bool     `json:"tried"`
 }
 
 // Consent is what a scheduled run of a task may call: the task's subjects, as its run loaded

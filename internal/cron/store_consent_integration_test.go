@@ -25,7 +25,7 @@ import (
 
 func consentSubjects() []consent.Subject {
 	return []consent.Subject{
-		{Tool: "web_fetch", Domains: []string{"go.dev"}, Tried: true},
+		{Tool: "memory_forget", Tried: true},
 		{Tool: "calendar__send_email", Recipients: []string{"a@x.it"}, Tried: true},
 		{Tool: "task", Action: "list"},
 	}
@@ -156,8 +156,7 @@ func TestAnAcceptDeliveredTwiceCreatesOneTask(t *testing.T) {
 			t.Fatalf("subject %s %s was not stored", want.Tool, want.Action)
 		}
 		got := rows[i]
-		if got.Tried != want.Tried || !slices.Equal(got.Recipients, want.Recipients) ||
-			!slices.Equal(got.Domains, want.Domains) || got.DefinitionDigest.Valid {
+		if got.Tried != want.Tried || !slices.Equal(got.Recipients, want.Recipients) {
 			t.Errorf("stored %+v, want %+v", got, want)
 		}
 	}
@@ -276,8 +275,7 @@ func TestTaskConsentReadsInTheOwnersIdentity(t *testing.T) {
 	}
 	for _, want := range consentSubjects() {
 		i := slices.IndexFunc(got, func(s consent.Subject) bool { return s.Tool == want.Tool && s.Action == want.Action })
-		if i < 0 || got[i].Tried != want.Tried || !slices.Equal(got[i].Recipients, want.Recipients) ||
-			!slices.Equal(got[i].Domains, want.Domains) || got[i].DefinitionDigest != "" {
+		if i < 0 || got[i].Tried != want.Tried || !slices.Equal(got[i].Recipients, want.Recipients) {
 			t.Errorf("subject %s %s read back as %+v", want.Tool, want.Action, got)
 		}
 	}
@@ -361,10 +359,10 @@ func TestRecordConsentEventsWritesTheRunsRefusals(t *testing.T) {
 	}
 }
 
-// A refused event's code, recipients and domains come back as the run wrote them: values with
+// A refused event's code and recipients come back as the run wrote them: values with
 // the characters an array literal quotes stay whole, nil is NULL, empty is an empty array, never
 // NULL, and a recipient refusal that named nobody still carries its code.
-func TestARefusedEventRoundTripsItsRecipientsAndDomains(t *testing.T) {
+func TestARefusedEventRoundTripsItsRecipients(t *testing.T) {
 	pool := migratedPool(t)
 	s := New(pool)
 	call := "call-" + uuid.NewString()
@@ -380,26 +378,25 @@ func TestARefusedEventRoundTripsItsRecipientsAndDomains(t *testing.T) {
 	}
 	refused := []ConsentEvent{
 		{Kind: ConsentRefused, Code: "recipient", Tool: "a_send", Recipients: []string{"393331234567", `a"b@x.it`, "{c}@x.it", "d,e@x.it", "NULL", "ü@x.it"}},
-		{Kind: ConsentRefused, Code: "domain", Tool: "b_fetch", Domains: []string{"go.dev", "93.184.216.34"}},
+		{Kind: ConsentRefused, Code: "outside_consent", Tool: "b_delete"},
 		{Kind: ConsentRefused, Code: "recipient", Tool: "c_nil"},
-		{Kind: ConsentRefused, Tool: "d_empty", Recipients: []string{}, Domains: []string{}},
+		{Kind: ConsentRefused, Tool: "d_empty", Recipients: []string{}},
 	}
 	if err := s.RecordConsentEvents(consentCtx(t), task.ID, runID, refused); err != nil {
 		t.Fatalf("RecordConsentEvents: %v", err)
 	}
 	type row struct {
-		tool, code                    string
-		recipients, domains           []string
-		recipientsNull, domainsNull   bool
-		recipientsCount, domainsCount int
+		tool, code      string
+		recipients      []string
+		recipientsNull  bool
+		recipientsCount int
 	}
 	var got []row
 	err = pgx.BeginFunc(consentCtx(t), pool, func(tx pgx.Tx) error {
 		if err := db.SetTxIdentity(consentCtx(t), tx, params.IdentityID); err != nil {
 			return err
 		}
-		found, err := tx.Query(consentCtx(t), `SELECT tool, COALESCE(code, '<null>'), recipients, domains, recipients IS NULL, domains IS NULL,
-			COALESCE(cardinality(recipients), -1), COALESCE(cardinality(domains), -1)
+		found, err := tx.Query(consentCtx(t), `SELECT tool, COALESCE(code, '<null>'), recipients, recipients IS NULL, COALESCE(cardinality(recipients), -1)
 			FROM aura.scheduler_task_consent_events WHERE task_id = $1 AND run_id = $2 ORDER BY tool`, task.ID, runID)
 		if err != nil {
 			return err
@@ -407,8 +404,7 @@ func TestARefusedEventRoundTripsItsRecipientsAndDomains(t *testing.T) {
 		defer found.Close()
 		for found.Next() {
 			var r row
-			if err := found.Scan(&r.tool, &r.code, &r.recipients, &r.domains, &r.recipientsNull, &r.domainsNull,
-				&r.recipientsCount, &r.domainsCount); err != nil {
+			if err := found.Scan(&r.tool, &r.code, &r.recipients, &r.recipientsNull, &r.recipientsCount); err != nil {
 				return err
 			}
 			got = append(got, r)
@@ -420,21 +416,21 @@ func TestARefusedEventRoundTripsItsRecipientsAndDomains(t *testing.T) {
 	}
 	for i, want := range refused {
 		r := got[i]
-		if r.tool != want.Tool || !slices.Equal(r.recipients, want.Recipients) || !slices.Equal(r.domains, want.Domains) {
-			t.Errorf("%s: read back %q / %q, want %q / %q", want.Tool, r.recipients, r.domains, want.Recipients, want.Domains)
+		if r.tool != want.Tool || !slices.Equal(r.recipients, want.Recipients) {
+			t.Errorf("%s: read back %q, want %q", want.Tool, r.recipients, want.Recipients)
 		}
 		if wantCode := cmp.Or(want.Code, "<null>"); r.code != wantCode {
 			t.Errorf("%s: code %q, want %q", want.Tool, r.code, wantCode)
 		}
-		if r.recipientsNull != (want.Recipients == nil) || r.domainsNull != (want.Domains == nil) {
-			t.Errorf("%s: NULL recipients %v, domains %v; want NULL exactly where the run wrote nil", want.Tool, r.recipientsNull, r.domainsNull)
+		if r.recipientsNull != (want.Recipients == nil) {
+			t.Errorf("%s: NULL recipients %v; want NULL exactly where the run wrote nil", want.Tool, r.recipientsNull)
 		}
-		if want.Recipients != nil && r.recipientsCount != len(want.Recipients) || want.Domains != nil && r.domainsCount != len(want.Domains) {
-			t.Errorf("%s: cardinality %d / %d, want %d / %d", want.Tool, r.recipientsCount, r.domainsCount, len(want.Recipients), len(want.Domains))
+		if want.Recipients != nil && r.recipientsCount != len(want.Recipients) {
+			t.Errorf("%s: cardinality %d, want %d", want.Tool, r.recipientsCount, len(want.Recipients))
 		}
 	}
-	if got[2].recipients != nil || got[2].domains != nil {
-		t.Errorf("nil read back as %#v / %#v, want nil", got[2].recipients, got[2].domains)
+	if got[2].recipients != nil {
+		t.Errorf("nil read back as %#v, want nil", got[2].recipients)
 	}
 	bogus := []ConsentEvent{{Kind: ConsentRefused, Code: "recipient"}, {Kind: ConsentRefused, Code: "refused", Tool: "x"}}
 	if err := s.RecordConsentEvents(consentCtx(t), task.ID, runID, bogus); err == nil {

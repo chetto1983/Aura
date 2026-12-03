@@ -62,7 +62,7 @@ func (c cronConsents) RecordRefusals(ctx context.Context, taskID, runID string, 
 	events := make([]cron.ConsentEvent, len(refused))
 	for i, r := range refused {
 		events[i] = cron.ConsentEvent{Kind: cron.ConsentRefused, Code: r.Code, Tool: r.Tool, Action: r.Action,
-			Recipients: r.Recipients, Domains: r.Domains}
+			Recipients: r.Recipients}
 	}
 	return c.RecordConsentEvents(ctx, taskID, runID, events)
 }
