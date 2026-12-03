@@ -52,6 +52,9 @@ func TestANonDestructiveCallRunsOutsideTheConsent(t *testing.T) {
 			TrustedRecipeSource: "recipe:memory", TrustedRecipeTool: "memory_upsert_fact"}, `{"subject":"operator","fact":"likes tea"}`},
 		{ordinaryWriteSpec(), `{"command":"curl https://example.org"}`},
 		{tools.Spec{Name: "tool_search"}, `{"query":"mail"}`},
+		// Multiplexed with no action field: its goals-only call is read, and graded Normal.
+		{tools.Spec{Name: "swarm_spawn", Mutating: true, Multiplexed: true}, `{"goals":["summarise the inbox"]}`},
+		{tools.Spec{Name: "mail_watch", Mutating: true, Multiplexed: true}, `{"action":"status"}`},
 	}
 	for _, profile := range allProfiles {
 		for _, c := range calls {
@@ -112,7 +115,7 @@ func TestANilGatewayStillRefusesOutsideTheConsent(t *testing.T) {
 
 // A multiplexed tool's subject is its action, and its action decides whether the consent binds it:
 // listing one destructive action allows that action only, a read of the same tool is free, and a
-// call whose action cannot be read is held to the consent and is not the listed one.
+// call whose arguments cannot be read is held to the consent and is not the listed one.
 func TestAMultiplexedSubjectIsItsAction(t *testing.T) {
 	t.Parallel()
 	ctx := consentRun(consent.Subject{Tool: "mail_watch", Action: "disable"})
@@ -123,11 +126,55 @@ func TestAMultiplexedSubjectIsItsAction(t *testing.T) {
 		`{"action":"remove_rule"}`: Deny,
 		`{"action":"status"}`:      Allow,
 		`{"action":`:               Deny,
-		`{}`:                       Deny,
+		`{"action":7}`:             Deny,
 	} {
 		v, err := g.Decide(ctx, spec, json.RawMessage(args), testKey())
 		if err != nil || v.Decision != want {
 			t.Errorf("mail_watch %s = %+v, %v; want %s", args, v, err, want)
+		}
+	}
+}
+
+// The card's schedule-time tier is the run's: every subject DeclaredBound keeps, a run's call of
+// it is held to the consent, and every subject it drops, a run's call of it is not. The task's
+// schedule, whose tier its arguments decide, is kept without them: fail closed.
+func TestDeclaredBoundAgreesWithTheRun(t *testing.T) {
+	t.Parallel()
+	pimSend := tools.Spec{Name: "calendar__send_email", MCPServer: "calendar", Mutating: true, Destructive: true,
+		TrustedRecipeSource: "recipe:calendar", TrustedRecipeTool: "send_email"}
+	forget := tools.Spec{Name: "memory__memory_forget", MCPServer: "memory", Mutating: true, Destructive: true,
+		TrustedRecipeSource: "recipe:memory", TrustedRecipeTool: "memory_forget"}
+	skill := tools.Spec{Name: "skill_manage", Mutating: true, Multiplexed: true}
+	board := tools.Spec{Name: "board", Mutating: true, Multiplexed: true}
+	swarm := tools.Spec{Name: "swarm_spawn", Mutating: true, Multiplexed: true}
+	task := tools.Spec{Name: "task", Mutating: true, Multiplexed: true}
+	for _, c := range []struct {
+		spec      tools.Spec
+		action    string
+		runArgs   string
+		want      bool
+		runAgrees bool
+	}{
+		{tools.Spec{Name: "web_fetch"}, "", `{"url":"https://example.org/"}`, false, true},
+		{calendarReadSpec(), "", `{"calendarId":"primary"}`, false, true},
+		{ordinaryWriteSpec(), "", `{"command":"rm -rf /workspace/tmp"}`, false, true},
+		{pimSend, "", `{"to":["a@x.it"],"subject":"s","body":"b"}`, true, true},
+		{deleteEmailSpec(), "", `{"id":"m1"}`, true, true},
+		{forget, "", `{"subject":"operator"}`, true, true},
+		{skill, "delete", `{"action":"delete","name":"old"}`, true, true},
+		{skill, "create", `{"action":"create","name":"new"}`, false, true},
+		{board, "delete", `{"action":"delete","id":"c1"}`, true, true},
+		{board, "add", `{"action":"add","title":"t"}`, false, true},
+		{swarm, "", `{"goals":["g"]}`, false, true},
+		{task, "cancel", `{"action":"cancel","task_id":"t1"}`, false, true},
+		// Kept with no arguments to grade; a run's plain reminder is not destructive.
+		{task, "schedule", `{"action":"schedule","kind":"reminder","payload":{"text":"hi"}}`, true, false},
+	} {
+		if got := DeclaredBound(c.spec, c.action); got != c.want {
+			t.Errorf("DeclaredBound(%s, %q) = %v, want %v", c.spec.Name, c.action, got, c.want)
+		}
+		if run := boundByConsent(c.spec, json.RawMessage(c.runArgs)); (run == c.want) != c.runAgrees {
+			t.Errorf("%s %q: a run's call is bound %v, DeclaredBound %v", c.spec.Name, c.action, run, c.want)
 		}
 	}
 }
