@@ -16,40 +16,23 @@
 # is provisioned fresh, here, through `aura identity create` — the documented path (D-07), not
 # a raw insert.
 #
-# Identity B's first login is FORCED per D-15 (internal/agui/onboarding_provision.go:200-210,
-# EnforceFirstLogin): the admin-set password is single-use and TOTP enrollment is mandatory.
-# MEASURED THIS SESSION (2026-09-08), beyond what 01-AUTHULA-TOTP-CONTRACT.md covers — read
-# that document's own §6 first, then this: the metadata markers EnforceFirstLogin sets
-# (`aura_must_change_password`, `aura_totp_enrollment_required`) have NO consumer anywhere in
-# this codebase (`grep -rn aura_totp_enrollment_required --include=*.go .` returns only the
-# three lines that define/set it in cmd/aura/serve_onboarding.go); Authula's own sign-in
-# handler (email-password/handlers/sign_in_handler.go) never reads them; and the TOTP plugin's
-# login-intercept hook (plugins/totp/hooks.go:57-61) only pauses login for a user who ALREADY
-# has TOTP enabled — for a never-enrolled user it returns nil and login completes normally.
-# So: B's first login with the admin-set password succeeds directly, with no forced redirect
-# of any kind. This harness therefore does not wait for a server-forced redirect (there is
-# none to wait for) — it PROACTIVELY drives the two things D-15 requires of a first login:
+# Identity B's first login is FORCED per D-15 (EnforceFirstLogin): `aura identity create`
+# leaves the `aura_must_change_password` marker on her Authula user. Since 2026-12-03 the
+# marker has a consumer: RequireAuth's password-change gate (internal/agui/auth.go) answers 403
+# `password_change_required` to every route except the SPA shell, GET /api/me, POST
+# /api/me/password and Authula's /auth/* subtree. Sign-in itself is not refused, and Authula's
+# TOTP hook pauses it only for a user who ALREADY has TOTP enabled, so B's first login with the
+# admin-set password completes directly. Two-step sign-in is optional for the operator
+# (provisioning no longer writes `aura_totp_enrollment_required`); this harness enrols B anyway,
+# so the run signs her in through both factors. It drives, in order:
 #
 #   - TOTP enrollment: POST /totp/enable (real, on B's freshly-authenticated session) then
 #     POST /totp/verify with a code computed from the returned otpauth:// secret — the exact
 #     headlessly-automatable mechanism 01-AUTHULA-TOTP-CONTRACT.md measured (§5 verdict).
-#   - Password change: NO headless, plan-compliant path exists in this build. Measured three
-#     independent ways: (1) Authula's own /email-password/change-password requires a token
-#     from /email-password/request-password-reset, which is only EVER delivered by email —
-#     Aura wires zero mailer plugin (internal/webauth/authula.go buildPlugins: "no mailer
-#     plugin is wired... operator is provisioned out-of-band") so that token is generated,
-#     stored, and never surfaces anywhere reachable; (2) Aura's OWN security-question reset
-#     (internal/agui/password_reset.go) requires RecoveryRecord.canRecover(), which requires
-#     TelegramUserID != 0 — a COMPLETED Telegram link, which needs a human to open the deep
-#     link the provisioning saga mints and message the bot, not something this harness can do
-#     headlessly without either a manual step (E2E-02 forbids one) or a second Telegram
-#     message (D-08/this plan's own prohibitions forbid that — the bot is used exactly once,
-#     for the deep-link mint); (3) no admin plugin is wired at all (buildPlugins' own comment:
-#     access-control/oauth2/jwt/bearer "deliberately OMITTED"). This is recorded, not silently
-#     worked around: docs/runbooks/two-identity-live-run.md and 01-LIVE-RUN-EVIDENCE.md both
-#     state it under "what this run does not show." The plan's own escape valve for exactly
-#     this shape of gap ("Fail with a message naming that field... rather than looping on a
-#     verify that cannot succeed") is applied here to the password-change leg specifically.
+#   - Password change: POST /api/me/password with the admin-set password and a fresh one
+#     (musr_live_run_authula_helpers.sh, change_own_password). Anything but 204 fails the run.
+#     The change clears the marker and ends every session of B's, so B signs in again with the
+#     new password and a TOTP code before any /api call.
 #
 # Invoke (WSL — the primary dev environment; needs `go`, `python3`, a writable /tmp with a
 # real PTY, and Docker reachable):
@@ -371,23 +354,24 @@ echo "==> identity A authenticated"
 
 # ============================================================================================
 # section 5: authenticate identity B — the FORCED first-login leg this plan builds. Sign-in
-# succeeds directly (measured above: no server-side redirect exists), then this harness
-# PROACTIVELY drives the real TOTP enrollment (/totp/enable -> compute code -> /totp/verify,
-# verify called with ONLY the totp_pending cookie so reqCtx.Actor resolves to nil, satisfying
+# with the admin-set password succeeds directly (see the header comment), then this harness
+# drives the real TOTP enrollment (/totp/enable -> compute code -> /totp/verify, verify called
+# with ONLY the totp_pending cookie so reqCtx.Actor resolves to nil, satisfying
 # verify_totp_handler.go's "you're already authenticated" refusal for an actor-bearing
-# session — B's original full session cookie is untouched and reused afterward).
+# session — B's original full session cookie is untouched and reused afterward), then the
+# password change the gate requires, then a fresh sign-in with both factors.
 # ============================================================================================
 JAR_B="${WORK}/cookies-b.txt"
 : >"${JAR_B}"
 read -r B_AUTH_BASE_PATH B_CSRF_HEADER B_CSRF_COOKIE B_CSRF_TOKEN < <(fetch_auth_config "${JAR_B}")
-BODY_B="$(sign_in "${JAR_B}" "${IDENTITY_B_EMAIL}" "${IDENTITY_B_PASSWORD}" \
-  "${B_AUTH_BASE_PATH}" "${B_CSRF_HEADER}" "${B_CSRF_COOKIE}" "${B_CSRF_TOKEN}")"
+sign_in "${JAR_B}" "${IDENTITY_B_EMAIL}" "${IDENTITY_B_PASSWORD}" \
+  "${B_AUTH_BASE_PATH}" "${B_CSRF_HEADER}" "${B_CSRF_COOKIE}" "${B_CSRF_TOKEN}" >/dev/null
 COOKIE_B="$(cookie_header_from_jar "${JAR_B}")"
 if [[ "${COOKIE_B}" != *"__Host-authula_session="* ]]; then
   echo "FAIL: identity B first login did not yield a session (expected: it is not yet TOTP-enrolled, so login completes without a redirect)" >&2
   exit 1
 fi
-echo "==> identity B first login OK (no forced redirect exists to wait for — measured; see header comment)"
+echo "==> identity B first login OK with the admin-set password (sign-in is not refused; the gate acts on /api)"
 
 # The jar now correctly carries BOTH the CSRF cookie (from fetch_auth_config, merged forward
 # by sign_in's -b/-c pair — see musr_live_run_authula_helpers.sh) and the session cookie
@@ -449,7 +433,6 @@ if [[ "${VERIFY_B_CODE}" != "200" ]]; then
   exit 1
 fi
 echo "==> identity B TOTP enrollment complete (the mandatory leg of D-15's first login)"
-echo "==> identity B: no headless password-change path exists in this build (measured — see header comment); not exercised, recorded honestly"
 
 # MEASURED (2026-09-08): Aura's session config sets UpdateAge == ExpiresIn (both
 # sessionAbsoluteTTL, internal/webauth/authula.go's WithSession call) — a sliding renewal
@@ -457,9 +440,23 @@ echo "==> identity B: no headless password-change path exists in this build (mea
 # old session row, issues a new cookie) on EVERY request it runs for. My own RouteMappings
 # fix above is what makes it run for /totp/enable at all; the response's Set-Cookie rotated
 # COOKIE_B out from under the bash variable captured before that call. -c "${JAR_B}" already
-# wrote the new cookie to the jar (a live dry run caught the stale-variable 401 on the very
-# next authenticated call, /api/conversations); re-reading here is the fix.
+# wrote the new cookie to the jar, so the password change sends the jar, not COOKIE_B.
+echo "==> identity B: changing the admin-set password (until then every other /api route answers 403)"
+IDENTITY_B_NEW_PASSWORD="$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')"
+change_own_password "${JAR_B}" "${IDENTITY_B_PASSWORD}" "${IDENTITY_B_NEW_PASSWORD}"
+echo "==> identity B password changed (204); the change ended every session of hers"
+
+JAR_B="${WORK}/cookies-b-own-password.txt"
+: >"${JAR_B}"
+read -r B_AUTH_BASE_PATH B_CSRF_HEADER B_CSRF_COOKIE B_CSRF_TOKEN < <(fetch_auth_config "${JAR_B}")
+sign_in_with_totp "${JAR_B}" "${IDENTITY_B_EMAIL}" "${IDENTITY_B_NEW_PASSWORD}" "${B_TOTP_SECRET}" \
+  "${B_AUTH_BASE_PATH}" "${B_CSRF_HEADER}" "${B_CSRF_COOKIE}" "${B_CSRF_TOKEN}"
 COOKIE_B="$(cookie_header_from_jar "${JAR_B}")"
+if [[ "${COOKIE_B}" != *"__Host-authula_session="* ]]; then
+  echo "FAIL: identity B's sign-in with her own password and a TOTP code did not yield a session" >&2
+  exit 1
+fi
+echo "==> identity B signed in with her own password and a TOTP code"
 
 # ============================================================================================
 # section 6: one thread per identity, owned by her (D-06 owner-scoped resolution)

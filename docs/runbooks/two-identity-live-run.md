@@ -136,7 +136,10 @@ principle ("an amendment declares what it does NOT prove"):
   host's timing characteristics, or a colder/hotter cache state.
 - It says nothing about behaviour under load, under attack, or across a restart — those are
   Phases 3, 4, and 5 respectively.
-- Identity B's forced first login is measured to enrol TOTP for real; the forced PASSWORD
-  CHANGE half of D-15's own promise has no headless, plan-compliant path in this build
-  (measured — see `scripts/musr_live_run.sh`'s header comment for the three independent
-  reasons). This run does not exercise it and does not claim to.
+- Identity B's first login enrols TOTP for real, then changes the admin-set password through
+  `POST /api/me/password` and signs in again with the new password and a TOTP code. Since
+  2026-12-03 the change is not optional: the password-change gate answers 403
+  `password_change_required` to every other `/api` route until it lands, and the script fails
+  unless it answers 204. The run uses the API route, not the cockpit's change screen, so it says
+  nothing about that screen; and it never signs in to the mini app or Telegram, which sit
+  outside the gate.
