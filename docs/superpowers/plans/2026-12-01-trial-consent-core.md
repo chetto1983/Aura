@@ -261,6 +261,8 @@ These are the five inputs most likely to bite that no step's main path exercises
 
 ### Task 4: Domains for URL tools, MCP definition pins, and open-egress labels
 
+**Split and trimmed.** On 2026-12-02 this task was split into 4a (domains and redirect hops, live on `3556c70f3`), 4b (the MCP definition digest) and 4c (the open-egress label). On 2026-12-03 the operator dropped 4b ("allora non facciamolo"): the spec's "The definition pin is dropped" paragraph gives the threat, what contains it and the cost. The digest steps below are not built; the dead `definition_digest` columns and `Subject.DefinitionDigest` are removed instead.
+
 **Files:**
 - `internal/web/transport.go` (or the fetcher's hop check, `internal/web/fetcher_bytes.go:22`);
 - `internal/gateway/consent.go`, the egress and digest branches;
