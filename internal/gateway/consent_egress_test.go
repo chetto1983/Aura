@@ -91,8 +91,9 @@ func browserSpec(tool string) tools.Spec {
 }
 
 // A browser call with no url acts on the box's own tab, so read and tab_new pass the domain check
-// without one; a bare host is read as https, as the browser reads it. Every other url the check
-// cannot read still refuses (operator ruling, 2026-12-02).
+// without one (operator ruling, 2026-12-02). A url with no scheme is refused, as the browser
+// bridge refuses it before the call (operator ruling, 2026-12-03); so is every other url the check
+// cannot read. The consent holds on every profile.
 func TestABrowserCallIsReadAsTheBrowserReadsIt(t *testing.T) {
 	t.Parallel()
 	const allowed = ""
@@ -102,13 +103,14 @@ func TestABrowserCallIsReadAsTheBrowserReadsIt(t *testing.T) {
 		"read with no url":                  {"agent_browser_read", `{}`, allowed},
 		"read of the tab, other args":       {"agent_browser_read", `{"outline":true}`, allowed},
 		"new tab with no url":               {"agent_browser_tab_new", `{}`, allowed},
-		"read of a bare host":               {"agent_browser_read", `{"url":"go.dev"}`, allowed},
-		"read of a bare host and path":      {"agent_browser_read", `{"url":"blog.go.dev/doc"}`, allowed},
-		"new tab on a bare host":            {"agent_browser_tab_new", `{"url":"go.dev"}`, allowed},
-		"open of a bare host":               {"agent_browser_open", `{"url":"go.dev"}`, allowed},
 		"read of a URL":                     {"agent_browser_read", `{"url":"https://go.dev/doc"}`, allowed},
+		"new tab on a URL":                  {"agent_browser_tab_new", `{"url":"https://blog.go.dev/"}`, allowed},
+		"read of a bare host":               {"agent_browser_read", `{"url":"go.dev"}`, RefusalDomain},
+		"read of a bare host and path":      {"agent_browser_read", `{"url":"blog.go.dev/doc"}`, RefusalDomain},
+		"new tab on a bare host":            {"agent_browser_tab_new", `{"url":"go.dev"}`, RefusalDomain},
+		"open of a bare host":               {"agent_browser_open", `{"url":"go.dev"}`, RefusalDomain},
 		"open with no url":                  {"agent_browser_open", `{}`, RefusalDomain},
-		"read of another bare host":         {"agent_browser_read", `{"url":"example.org"}`, RefusalDomain},
+		"read of another URL":               {"agent_browser_read", `{"url":"https://example.org/"}`, RefusalDomain},
 		"read with a null url":              {"agent_browser_read", `{"url":null}`, RefusalDomain},
 		"read with an empty url":            {"agent_browser_read", `{"url":""}`, RefusalDomain},
 		"read with a url not a string":      {"agent_browser_read", `{"url":42}`, RefusalDomain},
@@ -125,14 +127,16 @@ func TestABrowserCallIsReadAsTheBrowserReadsIt(t *testing.T) {
 		"read of a URL that does not parse": {"agent_browser_read", `{"url":"go.dev/%zz"}`, RefusalDomain},
 	} {
 		ctx := consentRun(consent.Subject{Tool: "browser__" + tc.tool, Domains: []string{"go.dev"}})
-		v, err := New(config.ProfileDev, &fakeStore{}).Decide(ctx, browserSpec(tc.tool), json.RawMessage(tc.args), testKey())
-		switch {
-		case err != nil:
-			t.Errorf("%s: Decide: %v", name, err)
-		case tc.want == allowed && (v.Decision != Allow || v.Refusal):
-			t.Errorf("%s: verdict = %+v, want it allowed", name, v)
-		case tc.want != allowed && (v.Decision != Deny || v.RefusalCode != tc.want):
-			t.Errorf("%s: verdict = %+v, want a %s refusal", name, v, tc.want)
+		for _, profile := range allProfiles {
+			v, err := New(profile, &fakeStore{}).Decide(ctx, browserSpec(tc.tool), json.RawMessage(tc.args), testKey())
+			switch {
+			case err != nil:
+				t.Errorf("%s on %s: Decide: %v", name, profile, err)
+			case tc.want == allowed && (v.Decision != Allow || v.Refusal):
+				t.Errorf("%s on %s: verdict = %+v, want it allowed", name, profile, v)
+			case tc.want != allowed && (v.Decision != Deny || v.RefusalCode != tc.want):
+				t.Errorf("%s on %s: verdict = %+v, want a %s refusal", name, profile, v, tc.want)
+			}
 		}
 	}
 	if v, _ := unattended(t, consentRun(consentedFetch("go.dev")), nil, webFetchSpec(), fetchURL("go.dev")); v.RefusalCode != RefusalDomain {
