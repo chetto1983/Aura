@@ -46,6 +46,7 @@ func TestAnAcceptedConsentCardCreatesTheTaskOnceThroughTheRecord(t *testing.T) {
 	store := &consentStore{}
 	declared := tools.NewRegistry()
 	declared.Register(lookupTool{})
+	// No DestructiveSubject is wired, so the declared lookup is kept: a tier that cannot be decided binds.
 	task := &tools.TaskTool{Store: store, Tools: declared, DeploymentZone: "UTC"}
 	call := agenttest.MakeToolCall("J", "task", `{"action":"schedule","kind":"agent_job","schedule_kind":"cron","cron":"30 7 * * *",`+
 		`"payload":{"goal":"[aura-misura] look it up"},"notify":"none","tools":[{"tool":"lookup"}],"consent":[{"tool":"shell_exec"}]}`)
@@ -68,7 +69,7 @@ func TestAnAcceptedConsentCardCreatesTheTaskOnceThroughTheRecord(t *testing.T) {
 	c.answer(c.r, tokens["J"], askuser.ActionAccept)
 	_, reqs := c.next(c.r)
 	if len(reqs) != 1 || !strings.Contains(lastToolMessage(reqs[0], "J"), "status=active") ||
-		!strings.Contains(lastToolMessage(reqs[0], "J"), "[Aura ran it with the tool list the operator approved on its card]") {
+		!strings.Contains(lastToolMessage(reqs[0], "J"), "[Aura ran it with the destructive actions the operator approved on its card]") {
 		t.Fatalf("model calls %+v, want one call reading the created task", reqs)
 	}
 	if len(store.created) != 1 || store.created[0].ConsentSource != tokens["J"] || store.created[0].OriginToolCallID != "J" ||
