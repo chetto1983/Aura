@@ -85,8 +85,8 @@ function statusLabel(task: SchedulerTask, t: TFunction): string {
   return t('governance.scheduler.paused');
 }
 
-// A task paused for its consent comes back only through a new chat trial: the server refuses
-// its resume (409), so the board does not offer one.
+// A task paused for its consent comes back only through a new schedule from chat: the server
+// refuses its resume (409), so the board does not offer one.
 function resumable(task: SchedulerTask): boolean {
   return task.Cancellable && task.Status === 'paused' && task.PausedReason !== 'consent';
 }

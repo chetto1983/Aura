@@ -13,7 +13,7 @@ const PARAMS = {
   schedule: 'cron "30 7 * * *"',
   when: '02/12 07:30 (Europe/Rome)',
   tools:
-    '✓ memory_forget; ✓ calendar__send_email (recipients: a@x.it, b@y.it); ⚠ delete_email; ⚠ notes delete',
+    '- memory_forget; - calendar__send_email (recipients: a@x.it, b@y.it); - delete_email; - notes delete',
   digest: 'a'.repeat(64),
 };
 
@@ -44,7 +44,7 @@ afterEach(async () => {
 });
 
 describe('ScheduledConsentCard', () => {
-  it('shows the goal, cadence, first run and one row per subject with its mark and bindings', async () => {
+  it('shows the goal, cadence, first run and one row per subject with its bindings', async () => {
     await i18n.changeLanguage('it');
     renderCard(consentApproval());
     const card = screen.getByRole('region', { name: 'Attività pianificata' });
@@ -62,12 +62,10 @@ describe('ScheduledConsentCard', () => {
       HTMLElement,
       HTMLElement,
     ];
-    expect(within(forget).getByText('provato')).toBeTruthy();
     expect(within(forget).getByText('memory_forget')).toBeTruthy();
     expect(within(mail).getByText('a@x.it')).toBeTruthy();
     expect(within(mail).getByText('b@y.it')).toBeTruthy();
     expect(within(mail).getByText('destinatari:')).toBeTruthy();
-    expect(within(remove).getByText('non provato')).toBeTruthy();
     expect(within(remove).queryByText('destinatari:')).toBeNull();
     expect(within(notes).getByText('notes delete')).toBeTruthy();
     expect(
@@ -77,6 +75,24 @@ describe('ScheduledConsentCard', () => {
     // The approval's own controls are InlineApprovalCard's, unchanged.
     expect(screen.getByRole('button', { name: 'Rifiuta' })).toBeTruthy();
     expect(card.querySelector('[aria-invalid]')).toBeNull();
+  });
+
+  // The cockpit half of the Go test TestTheCardShowsNoMark, fed its literal: a send line has its
+  // recipients and neither ✓ nor ⚠.
+  it('TestTheCardShowsNoMark: shows each destructive subject with its recipients and no mark', async () => {
+    await i18n.changeLanguage('it');
+    renderCard(
+      consentApproval({
+        ...PARAMS,
+        tools: '- calendar__send_email (recipients: davide@example.com); - notes add',
+      }),
+    );
+    const card = screen.getByRole('region', { name: 'Attività pianificata' });
+    const [send, notes] = within(card).getAllByRole('listitem') as [HTMLElement, HTMLElement];
+    expect(within(send).getByText('calendar__send_email')).toBeTruthy();
+    expect(within(send).getByText('davide@example.com')).toBeTruthy();
+    expect(within(notes).getByText('notes add')).toBeTruthy();
+    expect(card.textContent).not.toMatch(/[✓⚠]|provato/);
   });
 
   // The cockpit half of the Go test TestACardWithNothingDestructiveSaysSo, fed its literal.
@@ -115,7 +131,9 @@ describe('ScheduledConsentCard', () => {
   it('falls back to the canonical question when the card does not parse', () => {
     for (const params of [
       { ...PARAMS, tools: 'calendar__send_email (recipients: a@x.it)' },
-      { ...PARAMS, tools: '✓ calendar__send_email (recipients: a@x.it' },
+      { ...PARAMS, tools: '- calendar__send_email (recipients: a@x.it' },
+      // A card parked before the marks were dropped (spec 2026-12-01, amended 2026-12-03).
+      { ...PARAMS, tools: '✓ memory_forget; ⚠ calendar__send_email (recipients: a@x.it)' },
       { ...PARAMS, tools: '' },
       { goal: 'g' },
     ]) {
@@ -149,10 +167,10 @@ describe('parseScheduledConsent', () => {
   it('reads subjects and their recipients as the server writes them, and none as no subject', () => {
     const consent = parseScheduledConsent({ key: 'approval.scheduled.consent', params: PARAMS });
     expect(consent?.subjects).toEqual([
-      { tried: true, label: 'memory_forget', recipients: [] },
-      { tried: true, label: 'calendar__send_email', recipients: ['a@x.it', 'b@y.it'] },
-      { tried: false, label: 'delete_email', recipients: [] },
-      { tried: false, label: 'notes delete', recipients: [] },
+      { label: 'memory_forget', recipients: [] },
+      { label: 'calendar__send_email', recipients: ['a@x.it', 'b@y.it'] },
+      { label: 'delete_email', recipients: [] },
+      { label: 'notes delete', recipients: [] },
     ]);
     const none = parseScheduledConsent({
       key: 'approval.scheduled.consent',

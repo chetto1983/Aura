@@ -235,7 +235,7 @@ describe('approvalQuestion', () => {
       goal: '[aura-misura] summarise go.dev',
       schedule: 'once',
       when: '02/12 07:30 (Europe/Rome)',
-      tools: '✓ memory_forget; ⚠ calendar__send_email (recipients: a@x.it)',
+      tools: '- memory_forget; - calendar__send_email (recipients: a@x.it)',
       digest: 'abc',
     };
     const row = approval({ presentation: { key: 'approval.scheduled.consent', params } });
@@ -244,13 +244,13 @@ describe('approvalQuestion', () => {
     const en = approvalQuestion(row, i18n.t);
     expect(en).toContain('and the destructive tools its runs may use?');
     expect(en).toContain(
-      'tools:\n✓ memory_forget\n⚠ calendar__send_email (recipients: a@x.it)\nsha256: abc',
+      'tools:\n- memory_forget\n- calendar__send_email (recipients: a@x.it)\nsha256: abc',
     );
 
     await i18n.changeLanguage('it');
     const it_ = approvalQuestion(row, i18n.t);
     expect(it_).toContain('pianificazione: una volta');
-    expect(it_).toContain('✓ memory_forget\n⚠ calendar__send_email (destinatari: a@x.it)');
+    expect(it_).toContain('- memory_forget\n- calendar__send_email (destinatari: a@x.it)');
 
     const none = approval({
       presentation: { key: 'approval.scheduled.consent', params: { ...params, tools: 'none' } },
@@ -263,5 +263,17 @@ describe('approvalQuestion', () => {
       presentation: { key: 'approval.scheduled.consent', params: { goal: 'g' } },
     });
     expect(approvalQuestion(partial, i18n.t)).toBe(partial.question);
+
+    // A card parked before the marks were dropped keeps its canonical question.
+    const marked = approval({
+      presentation: {
+        key: 'approval.scheduled.consent',
+        params: {
+          ...params,
+          tools: '✓ memory_forget; ⚠ calendar__send_email (recipients: a@x.it)',
+        },
+      },
+    });
+    expect(approvalQuestion(marked, i18n.t)).toBe(marked.question);
   });
 });
