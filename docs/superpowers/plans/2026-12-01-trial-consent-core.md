@@ -295,6 +295,25 @@ These are the five inputs most likely to bite that no step's main path exercises
     - after the mount is removed and re-added with a changed tool definition (or, if no such server is at hand, after the digest row is altered on a disposable stack instead of the VM), a run is refused with `definition_changed`.
   - **Record.** The verification file closes with the plan's verdict and score, and what it does not prove. Then clean up.
 
+### Task 5: No trial: the model schedules directly and the card carries no ✓/⚠
+
+**Added 2026-12-03** (operator: "questo è da fare adesso"). This task implements the spec's paragraph "there is no trial". The brief is `.superpowers/sdd/2026-12-01-trial-consent-core/task-5-brief.md`.
+
+**What it changes:**
+- **The description:** the `task` tool tells the model to schedule an agent_job directly. It names only the destructive actions its runs need, with the recipients of each send.
+- **The card:** each destructive subject is shown with its recipients and no mark, in Go, on Telegram and in the cockpit.
+- **The removals, with their tests:** the trial-evidence path, `consent.Evidence`/`Mark`, the recipient merge, and `Subject.Tried`.
+- **The migration:** it drops the `tried` columns. Its number is read at landing.
+- **The fixture:** `deferred_manifest.json`'s `task` entry is updated, parameters included.
+
+**E2E on the VM.**
+- **A new task.** A `[aura-misura]` task is asked for in the cockpit. Expected:
+  - no tool runs before `task schedule`;
+  - the card lists only the send with its recipient and no ✓/⚠;
+  - the Telegram card reads the same;
+  - run now completes.
+- **Record.** The verification file closes with the plan's verdict and score, and what it does not prove. Then clean up.
+
 ## After this plan
 
 1. Push.
