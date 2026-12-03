@@ -167,3 +167,55 @@ Spec: [2026-12-03-cockpit-totp-settings-design.md](../specs/2026-12-03-cockpit-t
 - **The gate's own latency** (see M1).
 - **Two tabs changing at once.** Only the `db_integration` race test covers it.
 - **The reset path.** A completed password reset that clears the marker is Task 4.
+
+## Task 4: changing the password from Settings, and a reset clears the marker
+
+### Build under test
+
+- **Aura `b4e5f9e68`.** It carries `2663975bc` (Task 4) and `36d2777b4` (its Prettier fix), and was
+  applied by the VM's updater on the operator's click. `GET /api/system/update` reported
+  `state: current` and that `running_rev`.
+- **The push.** The first push stopped at the pre-push web gate: `prettier --check` refused two Task 4
+  files, because the pre-commit hook does not run Prettier on web files. The other pre-push gates were
+  run by hand and passed. The formatted files went out in `36d2777b4`.
+- **CI.** The runs on `36d2777b4` and `b4e5f9e68` were cancelled by later pushes. The one failed job
+  that finished was the sandbox tier: a TLS error (curl exit 35) fetching `agent-browser` from the npm
+  registry. No completed run on a head carrying Task 4 is cited here yet.
+
+### How it ran
+
+- **Who:** Claude, through Claude in Chrome, as the plan's test identity (TOTP on, no marker). The
+  passwords are throwaways for that identity only (operator's choice, 2026-12-03, see Task 3), and the
+  TOTP codes were computed on the VM.
+- **The operator:** signed in with their own account and opened Settings → Sicurezza without using the
+  form.
+
+| Step | Result |
+|---|---|
+| Sign in with the password and a code; first-run wizard closed unfilled | cockpit |
+| Settings → Sicurezza | "Cambia la password" with current, new and confirm, under the TOTP block |
+| Form filled and "Cambia password" pressed | button "Modifica in corso…", then sessions 0 and the page on `/login` |
+| Sign in with the new password and a new code | cockpit; `/api/me` 200, `password_change_required: false`, `totp_enabled: true`; `/api/conversations` 200 |
+| Sign-in with the previous password (API) | 401 |
+| Sign-in with the new password (API) | 200, `totp_redirect: true` |
+| Sign-out of the test identity | 200, then `/api/me` 401; tab closed |
+| Operator's own Settings → Sicurezza | "Cambia la password" with its three fields (operator) |
+
+### What the run found
+
+- **The wrong notice after a change.** The page reached `/login?expired=1` and said "La sessione è
+  scaduta", not "Password changed: sign in again". The server ends every session at the change, so a
+  background request met a 401 before the form's notice timer fired. The password did change. The copy
+  is wrong, and the fix is in the final review's fix wave.
+
+### What Task 4 does not prove
+
+- **The reset clearing the marker.** It was not run live: the test identity carried no marker by then,
+  and a live reset needs a Telegram-delivered code. Only `TestPasswordResetCompleteClearsTheMarker`
+  (`db_integration`, against Postgres and Authula) covers it.
+- **Telegram and the mini app.** They sit outside the password gate. A marked identity's Telegram
+  channel is not refused by it.
+- **Trusted devices.** No device was trusted in these runs, and a trusted device's effect on the gate
+  was not tried.
+- **The E2E helper fix** (`web/e2e/identities.ts`, which goes through the forced screen). It needs a
+  completed CI Web E2E run.
