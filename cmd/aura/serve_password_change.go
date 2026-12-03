@@ -32,9 +32,6 @@ func (c authulaPasswordChanger) ChangePassword(ctx context.Context, identityID, 
 	if account.Password == nil || !c.resetter.core.PasswordService.Verify(current, *account.Password) {
 		return agui.ErrWrongCurrentPassword
 	}
-	if next == current {
-		return c.resetter.finishFirstChange(ctx, userID, account)
-	}
 	return c.resetter.writePassword(ctx, identityID, userID, account, next)
 }
 

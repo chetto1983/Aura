@@ -68,12 +68,13 @@ func (r authulaPasswordResetter) emailAccount(ctx context.Context, identityID st
 // writePassword replaces the password, then clears the admin-set-password marker. Never the
 // other way round: a failure in between leaves the marker over a password the person chose,
 // never cleared over the admin's. A failed clear is reported, not returned, because the password
-// stands either way; the next sign-in meets the change screen, which finishFirstChange settles.
+// stands either way: the next sign-in meets the change screen again, where the person chooses
+// another password, or a reset clears the marker.
 func (r authulaPasswordResetter) writePassword(ctx context.Context, identityID, userID string, account *authulamodels.Account, password string) error {
 	if err := r.replacePassword(ctx, userID, account, password); err != nil {
 		return err
 	}
-	if _, err := clearMustChangePassword(ctx, r.core.UserService, userID); err != nil {
+	if err := clearMustChangePassword(ctx, r.core.UserService, userID); err != nil {
 		slog.Error("aura auth: the password changed but the must-change marker is still set", "identity_id", identityID, "err", err)
 	}
 	return nil
@@ -99,48 +100,25 @@ func (r authulaPasswordResetter) replacePassword(ctx context.Context, userID str
 	return nil
 }
 
-// finishFirstChange settles a change whose password was written but whose marker clear failed:
-// the person types that password as both the current and the new one. Only an account rewritten
-// since it was created qualifies. Onboarding writes the admin-set password once, at creation, and
-// Authula's trigger moves updated_at on every later write (measured 2026-12-03: a sign-in leaves
-// it, a password write moves it), so the admin's password is still refused as the same password.
-// Like any change it ends every session, so the 204 means the same thing on both paths.
-func (r authulaPasswordResetter) finishFirstChange(ctx context.Context, userID string, account *authulamodels.Account) error {
-	if !account.UpdatedAt.After(account.CreatedAt) {
-		return agui.ErrPasswordResetSamePassword
-	}
-	cleared, err := clearMustChangePassword(ctx, r.core.UserService, userID)
-	if err != nil {
-		return err
-	}
-	if !cleared {
-		return agui.ErrPasswordResetSamePassword
-	}
-	if err := r.core.SessionService.DeleteAllByUserID(ctx, userID); err != nil {
-		slog.Warn("aura auth: the must-change marker is cleared but the sessions were not ended", "user_id", userID, "err", err)
-	}
-	return nil
-}
-
 // clearMustChangePassword removes webauth.MustChangePasswordKey from the Authula user's
-// metadata, the inverse of authulaCoreAdapter.EnforceFirstLogin, and says whether it was set.
-func clearMustChangePassword(ctx context.Context, users authulaservices.UserService, userID string) (bool, error) {
+// metadata, the inverse of authulaCoreAdapter.EnforceFirstLogin. An unmarked user is not written.
+func clearMustChangePassword(ctx context.Context, users authulaservices.UserService, userID string) error {
 	if users == nil {
-		return false, errors.New("clear the must-change marker: authula user service unavailable")
+		return errors.New("clear the must-change marker: authula user service unavailable")
 	}
 	user, err := users.GetByID(ctx, userID)
 	if err != nil {
-		return false, fmt.Errorf("clear the must-change marker: read authula user: %w", err)
+		return fmt.Errorf("clear the must-change marker: read authula user: %w", err)
 	}
 	if user == nil {
-		return false, fmt.Errorf("clear the must-change marker: authula user %q not found", userID)
+		return fmt.Errorf("clear the must-change marker: authula user %q not found", userID)
 	}
 	if _, marked := user.Metadata[webauth.MustChangePasswordKey]; !marked {
-		return false, nil
+		return nil
 	}
 	delete(user.Metadata, webauth.MustChangePasswordKey)
 	if _, err := users.Update(ctx, user); err != nil {
-		return false, fmt.Errorf("clear the must-change marker: update authula user: %w", err)
+		return fmt.Errorf("clear the must-change marker: update authula user: %w", err)
 	}
-	return true, nil
+	return nil
 }
