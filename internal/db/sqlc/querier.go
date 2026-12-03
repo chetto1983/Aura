@@ -530,6 +530,11 @@ type Querier interface {
 	// which CleanupResumedOlderThan deletes, and a cleanup must not unpaint a refusal. Owner-scoped
 	// like ListAllPendingPausedStatesForIdentity: identity_id predicate, run in db.WithIdentityTx.
 	ListClosedToolApprovalCallsForIdentity(ctx context.Context, arg ListClosedToolApprovalCallsForIdentityParams) ([]ListClosedToolApprovalCallsForIdentityRow, error)
+	// The agent_jobs paused for their consent and owned by an identity: the tasks an upgrade notice
+	// may be owed to. aura.scheduler_tasks has no row-level security, so this one read spans owners,
+	// and whether a notice is owed is read in each owner's transaction (UpgradeNoticeOwed). A task
+	// the 'local' sentinel owns has no upgraded_paused event (0166), so it is left out here.
+	ListConsentPausedAgentJobs(ctx context.Context) ([]AuraSchedulerTasks, error)
 	ListContextRotEvents(ctx context.Context, conversationID pgtype.UUID) ([]AuraContextRotEvents, error)
 	// Every branch's durable summary, for the raw export alongside ListTurnDump.
 	ListConversationCompactions(ctx context.Context, conversationID pgtype.UUID) ([]ListConversationCompactionsRow, error)
@@ -969,6 +974,9 @@ type Querier interface {
 	TouchTelegramLastSeen(ctx context.Context, telegramUserID int64) error
 	// A compare-and-set move; the Go side admits only the pairs of the state table.
 	TransitionToolApproval(ctx context.Context, arg TransitionToolApprovalParams) (int64, error)
+	// The task's notice lock for the rest of the transaction, or false while another start holds it.
+	// Two-key advisory locks live apart from the scheduler's one-key run claims (claim.go).
+	TryLockUpgradeNotice(ctx context.Context, taskID pgtype.UUID) (bool, error)
 	TryStartOperation(ctx context.Context, arg TryStartOperationParams) (int64, error)
 	// 51-06b (Task 2): the resume observer's un-park, once the worker's pause has been
 	// answered. The conditional UPDATE (status must still be 'awaiting_input') IS the
@@ -1020,6 +1028,10 @@ type Querier interface {
 	// (internal/cron/task_home.go). As with approval, a pending one-shot's deadline
 	// closes edits while it waits for the expiry scan.
 	UpdateTaskScheduleRow(ctx context.Context, arg UpdateTaskScheduleRowParams) (int64, error)
+	// A notice is owed while the task is still paused for its consent, the upgrade paused it, and no
+	// notice was recorded. Read after TryLockUpgradeNotice, in its own statement, so it sees a notice
+	// another start committed before this one took the lock.
+	UpgradeNoticeOwed(ctx context.Context, taskID pgtype.UUID) (bool, error)
 	UpsertBoardView(ctx context.Context, arg UpsertBoardViewParams) (AuraBoardViews, error)
 	// Writes the branch's summary, advancing the watermark.
 	//

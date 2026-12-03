@@ -170,6 +170,11 @@ func NewDispatch(handlers map[TaskKind]Handler, deps DispatchDeps) *Dispatch {
 			deps.TaskOrigins = store
 		}
 	}
+	if deps.UpgradeNotices == nil {
+		if store, ok := deps.Store.(UpgradeNoticeStore); ok {
+			deps.UpgradeNotices = store
+		}
+	}
 	return &Dispatch{deps: deps, handlers: handlers}
 }
 

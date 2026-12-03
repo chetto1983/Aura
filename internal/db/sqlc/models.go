@@ -799,7 +799,7 @@ type AuraRetentionOperations struct {
 	CompletedAt    pgtype.Timestamptz `json:"completed_at"`
 }
 
-// Append-only audit of a scheduled task's consent: grants, additions, suspensions, re-approvals, refusals and upgrade pauses.
+// Append-only audit of a scheduled task's consent: grants, additions, suspensions, re-approvals, refusals, upgrade pauses and their notices.
 type AuraSchedulerTaskConsentEvents struct {
 	ID         pgtype.UUID        `json:"id"`
 	TaskID     pgtype.UUID        `json:"task_id"`

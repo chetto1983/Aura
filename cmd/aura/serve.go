@@ -156,6 +156,9 @@ func runServe(args []string) {
 	// fail-soft siblings of the AG-UI gateway: a failed channel or a taken setup
 	// port is logged, never aborts the daemon (T-13-09-DaemonAbort).
 	startChannelSubsystems(ctx, env.channels, env.setupSrv)
+	// After the channels start, so the upgrade notices reach Telegram; beside the boot, so a
+	// failure never holds or stops it.
+	go env.consentUpgrade.run(ctx)
 
 	// Periodic sidecar sweep (M-06 part 2): launched on the work ctx (NOT signal-
 	// derived) so a SIGTERM does not kill an in-flight filesystem walk mid-sweep; the
@@ -326,65 +329,9 @@ func bootServe(ctx context.Context, channelOverride func(name string) (enabled, 
 		// cadence resumes. Reminder/agent_job/backup DO re-fire once (fix-plan 1.2).
 		ReschedulesOnRecovery: dispatch.ReschedulesOnRecovery,
 	})
-	// Seed the daily snippet TTL sweep (D-16) idempotently — only when no
-	// skill_ttl_sweep task already exists. The 0010-widened kind CHECK admits the row.
-	if err := seedSkillTTLSweep(ctx, store); err != nil {
-		slog.Warn("aura serve: seed skill TTL sweep", "err", err)
-	}
-	// Seed the D-27 grace-window identity purge sweep (VERIF-3/HI-01) idempotently — only
-	// when no identity_purge task already exists. The 0033-widened kind CHECK admits the row.
-	if err := seedIdentityPurgeSweep(ctx, store); err != nil {
-		slog.Warn("aura serve: seed identity purge sweep", "err", err)
-	}
-	// Seed the D-08 idle-suspend sandbox reap sweep (plan 37-05) idempotently — only when no
-	// sandbox_reap task already exists. The 0034-widened kind CHECK admits the row; the cadence
-	// tracks AURA_SANDBOX_IDLE_TTL_SEC. Safe even when the router is nil (disabled no-op reaper).
-	if err := seedSandboxReapSweep(ctx, store, chat.cfg.Sandbox.IdleTTLSec); err != nil {
-		slog.Warn("aura serve: seed sandbox reap sweep", "err", err)
-	}
-	// Seed the D-15/OQ3 share-link expiry sweep (0040's kind CHECK already admits it).
-	if err := seedShareExpirySweep(ctx, store); err != nil {
-		slog.Warn("aura serve: seed share expiry sweep", "err", err)
-	}
-	if err := seedRetentionSweep(ctx, store); err != nil {
-		slog.Warn("aura serve: seed retention sweep", "err", err)
-	}
-	// Seed the memory embedding backfill (0091's kind CHECK admits it), and run it now: a
-	// route change is a restart, and memory reads stay lexical until the pass has run.
-	if err := seedMemoryEmbedBackfillSweep(ctx, store); err != nil {
-		slog.Warn("aura serve: seed memory embed backfill sweep", "err", err)
-	}
-	if err := kickMemoryEmbedBackfill(ctx, store); err != nil {
-		slog.Warn("aura serve: kick memory embed backfill", "err", err)
-	}
+	seedSystemTasks(ctx, chat, store)
 	logEmbeddingSpace(slog.Default(), "memory", chat.memoryEmbedder, spaceBootTimeout)
 	logEmbeddingSpace(slog.Default(), "documents", chat.documentEmbedder, spaceBootTimeout)
-	// Seed the MENTIONS-edge rebuild (0114's kind CHECK admits it). A MENTIONS edge is only
-	// decidable against the whole corpus (the hub cap), so no single fact-write can evaluate
-	// one — without this sweep, facts written after the last run stay unreachable from their
-	// neighbours.
-	if err := seedMemoryMentionLinkSweep(ctx, store); err != nil {
-		slog.Warn("aura serve: seed memory mention link sweep", "err", err)
-	}
-	// Only Compose deployments that explicitly enable the observability profile seed
-	// this task. The handler probes private service-DNS endpoints directly; it never
-	// shells out to Docker or requires the Docker socket.
-	if chat.cfg.ObservabilityCheckEnabled {
-		if err := seedObservabilityCheckSweep(ctx, store); err != nil {
-			slog.Warn("aura serve: seed observability scrape check", "err", err)
-		}
-	}
-	// The nightly dump. It had no clock: the handler shipped, the dispatcher knew it, and
-	// no seed ever created the row — so a live appliance ran for weeks with an empty
-	// AURA_BACKUP_DIR (see seedPostgresBackup).
-	if err := seedPostgresBackup(ctx, store); err != nil {
-		slog.Warn("aura serve: seed postgres backup", "err", err)
-	}
-	// The objects' nightly copy (0142): the 2026-10-14 reinstall restored both databases and
-	// none of the files.
-	if err := seedObjectBackup(ctx, store); err != nil {
-		slog.Warn("aura serve: seed object backup", "err", err)
-	}
 	// The AG-UI gateway (Slice 8b) construction + its independent SetX wiring lives in
 	// wireAGUIServer (serve_agui.go, refactor-on-touch split when the SSE-heartbeat knob
 	// landed a new ServerConfig field — CLAUDE.md 600-LOC ceiling). The auth-dependent
@@ -586,6 +533,7 @@ func bootServe(ctx context.Context, channelOverride func(name string) (enabled, 
 		sweeper:                   sweeper,
 		approvalExpirySweeper:     approvalExpirySweeper,
 		messageDraftRecovery:      newMessageDraftRecoverySweeper(messagedrafts.NewStore(chat.pool), chat.identity),
+		consentUpgrade:            newConsentUpgradePass(chat, store, dispatch),
 		steerQueueSweeper:         steerQueueSweeper,
 		assetProcessingWorker:     assetProcessingWorker,
 		delegationWorker:          delegationWorker,
