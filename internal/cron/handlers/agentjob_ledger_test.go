@@ -94,10 +94,10 @@ func TestAgentJobClosesEveryToolCallItOpens(t *testing.T) {
 	}
 }
 
-// A run writes its ledger rows into its task's origin conversation, where its chat trial ran:
-// every end row names the run, so the next trial's evidence leaves them out (spec 2026-12-01,
-// "Only chat rows count"). The dispatch marks every kind's run once (cmd/aura handlerAdapter);
-// the job carries the mark to the rows of each call it makes.
+// A run writes its ledger rows into its task's origin conversation, beside that chat's own:
+// every end row names the run, so the run's calls are found by their run. The dispatch marks
+// every kind's run once (cmd/aura handlerAdapter); the job carries the mark to the rows of each
+// call it makes.
 func TestJobLedgerRowsNameTheirRun(t *testing.T) {
 	t.Parallel()
 

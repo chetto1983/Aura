@@ -24,8 +24,7 @@ func (p *runProbe) Run(ctx context.Context, _ handlers.Job) (string, error) {
 }
 
 // Every kind's run is marked with its run id where it is dispatched, so the ledger rows a
-// message's send writes into its conversation never count as a chat trial's evidence, as an
-// agent_job's do not (spec 2026-12-01, "Only chat rows count").
+// message's send writes into its conversation are found by their run, as an agent_job's are.
 func TestEveryDispatchedRunIsMarkedWithItsRun(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []handlers.TaskKind{handlers.KindAgentJob, handlers.KindMessage, handlers.KindReminder} {
