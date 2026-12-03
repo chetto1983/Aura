@@ -31,9 +31,14 @@ const (
 	passwordResetTokenMaxAttempts     = 3
 )
 
+var (
+	errPasswordStoreUnavailable    = errors.New("password reset store unavailable")
+	errRecoveryDeliveryUnavailable = errors.New("recovery delivery unavailable")
+)
+
 func (a recoveryStoreAdapter) LookupByEmail(ctx context.Context, email string) (agui.RecoveryRecord, error) {
 	if a.pool == nil {
-		return agui.RecoveryRecord{}, errors.New("password reset store unavailable")
+		return agui.RecoveryRecord{}, errPasswordStoreUnavailable
 	}
 	row, err := sqlc.New(a.pool).LookupRecoveryByEmail(ctx, email)
 	if err != nil {
@@ -59,7 +64,7 @@ func (a recoveryStoreAdapter) LookupByEmail(ctx context.Context, email string) (
 
 func (a recoveryStoreAdapter) StartChallenge(ctx context.Context, challenge agui.PasswordResetChallenge) error {
 	if a.pool == nil {
-		return errors.New("password reset store unavailable")
+		return errPasswordStoreUnavailable
 	}
 	identityID, err := parsePasswordResetIdentityID(challenge.IdentityID)
 	if err != nil {
@@ -78,7 +83,7 @@ func (a recoveryStoreAdapter) StartChallenge(ctx context.Context, challenge agui
 
 func (a recoveryStoreAdapter) PeekChallenge(ctx context.Context, identityID, code string) error {
 	if a.pool == nil {
-		return errors.New("password reset store unavailable")
+		return errPasswordStoreUnavailable
 	}
 	id, err := parsePasswordResetIdentityID(identityID)
 	if err != nil {
@@ -103,7 +108,7 @@ func (a recoveryStoreAdapter) PeekChallenge(ctx context.Context, identityID, cod
 
 func (a recoveryStoreAdapter) VerifyChallenge(ctx context.Context, identityID, code string) (string, error) {
 	if a.pool == nil {
-		return "", errors.New("password reset store unavailable")
+		return "", errPasswordStoreUnavailable
 	}
 	id, err := parsePasswordResetIdentityID(identityID)
 	if err != nil {
@@ -164,14 +169,14 @@ func (a recoveryStoreAdapter) VerifyChallenge(ctx context.Context, identityID, c
 
 func (a recoveryStoreAdapter) ResolveResetTokenHash(ctx context.Context, tokenHash string) (string, error) {
 	if a.pool == nil {
-		return "", errors.New("password reset store unavailable")
+		return "", errPasswordStoreUnavailable
 	}
 	return resolveResetTokenHash(ctx, sqlc.New(a.pool), tokenHash)
 }
 
 func (a recoveryStoreAdapter) ClaimResetTokenHash(ctx context.Context, tokenHash string) (agui.ResetTokenClaim, error) {
 	if a.pool == nil {
-		return nil, errors.New("password reset store unavailable")
+		return nil, errPasswordStoreUnavailable
 	}
 	tx, err := a.pool.Begin(ctx)
 	if err != nil {
@@ -195,14 +200,14 @@ func (a recoveryStoreAdapter) ClaimResetTokenHash(ctx context.Context, tokenHash
 
 func (a recoveryStoreAdapter) ConsumeResetTokenHash(ctx context.Context, tokenHash string) (string, error) {
 	if a.pool == nil {
-		return "", errors.New("password reset store unavailable")
+		return "", errPasswordStoreUnavailable
 	}
 	return consumeResetTokenHash(ctx, sqlc.New(a.pool), tokenHash)
 }
 
 func (a recoveryStoreAdapter) RecordChallengeAttempt(ctx context.Context, identityID string) error {
 	if a.pool == nil {
-		return errors.New("password reset store unavailable")
+		return errPasswordStoreUnavailable
 	}
 	id, err := parsePasswordResetIdentityID(identityID)
 	if err != nil {
@@ -221,7 +226,7 @@ func (a recoveryStoreAdapter) RecordChallengeAttempt(ctx context.Context, identi
 
 func (a recoveryStoreAdapter) RecordRecoveryEvent(ctx context.Context, event agui.RecoveryEvent) error {
 	if a.pool == nil {
-		return errors.New("password reset store unavailable")
+		return errPasswordStoreUnavailable
 	}
 	identityID := pgtype.UUID{}
 	if event.IdentityID != "" {
@@ -399,14 +404,11 @@ type telegramRecoveryMessenger struct {
 
 func (m telegramRecoveryMessenger) SendRecoveryCode(ctx context.Context, identityID, code string) error {
 	if m.deliverer == nil {
-		return errors.New("recovery delivery unavailable")
+		return errRecoveryDeliveryUnavailable
 	}
 	delivered, err := m.deliverer.DeliverToIdentity(ctx, identityID, recoveryCodeMessage(code))
-	if err != nil {
-		return errors.New("recovery delivery unavailable")
-	}
-	if !delivered {
-		return errors.New("recovery delivery unavailable")
+	if err != nil || !delivered {
+		return errRecoveryDeliveryUnavailable
 	}
 	return nil
 }
@@ -420,39 +422,57 @@ type authulaPasswordResetter struct {
 	pool *pgxpool.Pool
 }
 
+// errPasswordBackendUnavailable hides which Authula step failed: the caller answers 503 either way.
+var errPasswordBackendUnavailable = errors.New("password reset backend unavailable")
+
 func (r authulaPasswordResetter) SetPassword(ctx context.Context, identityID, password string) error {
+	userID, account, err := r.emailAccount(ctx, identityID)
+	if err != nil {
+		return err
+	}
+	return r.replacePassword(ctx, userID, account, password)
+}
+
+// emailAccount resolves the identity's Authula user and its email-and-password account.
+func (r authulaPasswordResetter) emailAccount(ctx context.Context, identityID string) (string, *authulamodels.Account, error) {
 	if r.core == nil || r.core.PasswordService == nil || r.core.AccountService == nil ||
 		r.core.SessionService == nil || r.pool == nil {
-		return errors.New("password reset backend unavailable")
+		return "", nil, errPasswordBackendUnavailable
 	}
 	id, err := parsePasswordResetIdentityID(identityID)
 	if err != nil {
-		return errors.New("password reset backend unavailable")
+		return "", nil, errPasswordBackendUnavailable
 	}
 	var authulaUserID string
 	if err := r.pool.QueryRow(ctx,
 		`SELECT authula_user_id FROM aura.identity_auth_links WHERE identity_id=$1`,
 		pgtype.UUID{Bytes: id, Valid: true},
 	).Scan(&authulaUserID); err != nil {
-		return errors.New("password reset backend unavailable")
+		return "", nil, errPasswordBackendUnavailable
 	}
 	account, err := r.core.AccountService.GetByUserIDAndProvider(ctx, authulaUserID, authulamodels.AuthProviderEmail.String())
 	if err != nil || account == nil {
-		return errors.New("password reset backend unavailable")
+		return "", nil, errPasswordBackendUnavailable
 	}
+	return authulaUserID, account, nil
+}
+
+// replacePassword refuses the account's own password, then ends every session before it
+// writes the new hash, so no session outlives the password it was opened with.
+func (r authulaPasswordResetter) replacePassword(ctx context.Context, userID string, account *authulamodels.Account, password string) error {
 	if account.Password != nil && r.core.PasswordService.Verify(password, *account.Password) {
 		return agui.ErrPasswordResetSamePassword
 	}
 	hash, err := r.core.PasswordService.Hash(password)
 	if err != nil {
-		return errors.New("password reset backend unavailable")
+		return errPasswordBackendUnavailable
 	}
 	account.Password = &hash
-	if err := r.core.SessionService.DeleteAllByUserID(ctx, authulaUserID); err != nil {
-		return errors.New("password reset backend unavailable")
+	if err := r.core.SessionService.DeleteAllByUserID(ctx, userID); err != nil {
+		return errPasswordBackendUnavailable
 	}
 	if _, err := r.core.AccountService.Update(ctx, account); err != nil {
-		return errors.New("password reset backend unavailable")
+		return errPasswordBackendUnavailable
 	}
 	return nil
 }

@@ -87,8 +87,9 @@ type AccountState struct {
 
 type accountStateReader func(*http.Request) (AccountState, error)
 
-// SetAccountStateReader wires the session's account facts into /api/me. The daemon always
-// wires it (cmd/aura buildAuthDeps); unwired, as in auth-off loopback dev, both read false.
+// SetAccountStateReader wires the session's account facts into /api/me: the daemon passes
+// the same AuthDeps.AccountState RequireAuth gates on. Unwired, as in auth-off loopback dev,
+// both read false.
 func (s *Server) SetAccountStateReader(read func(*http.Request) (AccountState, error)) {
 	s.accountState = read
 }

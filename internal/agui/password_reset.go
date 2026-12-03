@@ -313,7 +313,7 @@ func (s *PasswordResetService) Complete(ctx context.Context, in PasswordResetCom
 	if !s.readyForComplete() {
 		return PasswordResetCompleteResponse{}, errPasswordResetUnavailable
 	}
-	if len(in.Password) < 8 {
+	if len(in.Password) < passwordMinLength {
 		return PasswordResetCompleteResponse{}, errPasswordResetInvalid
 	}
 	if strings.TrimSpace(in.ResetToken) == "" {

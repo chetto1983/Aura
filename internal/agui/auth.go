@@ -105,6 +105,14 @@ type AuthDeps struct {
 	// gate must work before the composition root wires the store, matching
 	// SetAuditStore's 503-until-wired precedent.
 	DenialRecorder capabilityDenialRecorder
+	// AccountState reads the session's own account facts: RequireAuth refuses every route
+	// but the change screen's while PasswordChangeRequired holds, and /api/me reports them.
+	// nil turns the password-change gate off; the daemon always wires it (cmd/aura).
+	AccountState func(*http.Request) (AccountState, error)
+	// ShellRoute reports whether the request is served by the SPA shell's static catch-all
+	// (index.html and its assets, the same files the login page loads). A session that must
+	// change its password still needs the shell to render the change screen.
+	ShellRoute func(*http.Request) bool
 }
 
 // loginPath resolves the public login route, defaulting to "/login".
@@ -149,8 +157,9 @@ func (d AuthDeps) isPublicPath(p string) bool {
 //  4. validates the session (SessionValidator; none wired means none validates);
 //  5. confirms the bound identity still exists (a deleted identity invalidates the
 //     session);
-//  6. slides the session forward (SessionRenewer, when wired);
-//  7. stashes the principal on the request context and calls next.
+//  6. refuses a session whose admin-set password must be changed first (passwordChangeAllows);
+//  7. slides the session forward (SessionRenewer, when wired);
+//  8. stashes the principal on the request context and calls next.
 func RequireAuth(next http.Handler, deps AuthDeps) http.Handler {
 	if !deps.SecretConfigured {
 		return next // loopback dev — auth disabled, pass-through (boot guard confines this to loopback)
@@ -186,11 +195,45 @@ func RequireAuth(next http.Handler, deps AuthDeps) http.Handler {
 			deps.refuseSession(w, r, refusedIdentityGone)
 			return
 		}
+		if !deps.passwordChangeAllows(w, r, identityID) {
+			return
+		}
 		if deps.SessionRenewer != nil {
 			deps.SessionRenewer(w, r)
 		}
 		next.ServeHTTP(w, withPrincipal(r, identityID))
 	})
+}
+
+// passwordChangeAllows lets a request through unless the session still carries the
+// admin-set password. Only the change screen's own routes pass a marked session: the
+// shell that renders it, GET /api/me, the change itself, and Authula's /auth/* subtree,
+// which isPublicPath admitted before any session was read. A marker that cannot be read
+// refuses the request: the gate never opens on a failure.
+func (d AuthDeps) passwordChangeAllows(w http.ResponseWriter, r *http.Request, identityID string) bool {
+	if d.AccountState == nil || passwordChangeRoute(r) || (d.ShellRoute != nil && d.ShellRoute(r)) {
+		return true
+	}
+	state, err := d.AccountState(r)
+	if err != nil {
+		slog.Warn("aura auth: the password-change marker could not be read", "identity_id", identityID, "err", err)
+		writeJSONStatus(w, http.StatusServiceUnavailable, map[string]string{"error": "account state unavailable"})
+		return false
+	}
+	if state.PasswordChangeRequired {
+		writeJSONStatus(w, http.StatusForbidden, map[string]string{"error": "password_change_required"})
+		return false
+	}
+	return true
+}
+
+func passwordChangeRoute(r *http.Request) bool {
+	switch r.Method + " " + r.URL.Path {
+	case "GET /api/me", "POST /api/me/password":
+		return true
+	default:
+		return false
+	}
 }
 
 func isLoopbackRemoteAddr(remoteAddr string) bool {

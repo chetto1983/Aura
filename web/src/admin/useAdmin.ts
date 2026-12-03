@@ -63,6 +63,8 @@ export function useCapabilities() {
     // Undefined while loading, on an error, or from a daemon that predates the field, so the
     // security section offers nothing it has not read.
     totpEnabled: query.data?.totp_enabled,
+    // True only when the server said so; the server's own gate refuses the routes either way.
+    passwordChangeRequired: query.data?.password_change_required === true,
   };
 }
 

@@ -121,6 +121,9 @@ func (s *Server) Mux() http.Handler {
 	// their handlers; the parent-mux mount (RequireAuth on /api/me, RequireCapability(
 	// governance.write) on the admin routes) lives in cmd/aura/serve_webui_musr.go.
 	s.registerAuditRoutes(mux)
+	// POST /api/me/password: the caller's own password change, self-scoped like GET /api/me
+	// and mounted beside it in cmd/aura/serve_webui_musr.go.
+	s.registerMePasswordRoutes(mux)
 	// Phase 2 plan 07 (RBAC-05/CRED-03/CRED-06/CRED-09): the credit-cap read/write +
 	// identity-removal admin routes. Colocated with their handlers
 	// (credit_api.go/deprovision_route.go); the parent-mux mount (RequireCapability

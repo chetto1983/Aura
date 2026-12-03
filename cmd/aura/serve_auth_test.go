@@ -158,7 +158,7 @@ func TestBuildAuthDepsRequiresAuthulaConfig(t *testing.T) {
 	}()
 	_, provider, err := buildAuthDeps(context.Background(), &chatEnv{
 		cfg: &config.Config{},
-	}, nil)
+	})
 
 	if err == nil {
 		t.Fatal("buildAuthDeps succeeded without Authula DSN+secret, want boot failure")
@@ -171,12 +171,20 @@ func TestBuildAuthDepsRequiresAuthulaConfig(t *testing.T) {
 	}
 }
 
-// A refused session reaches /api/me as an error, never as an all-false account.
-func TestAccountStateReaderPassesTheRefusalThrough(t *testing.T) {
-	read := accountStateReader(webauth.NewValidator(nil, nil))
-	state, err := read(httptest.NewRequest(http.MethodGet, "/api/me", nil))
+// The daemon's auth bundle always carries the account reader the password-change gate needs
+// (a nil one turns the gate off), and a refused session reaches the gate and /api/me as an
+// error, never as an all-false account.
+func TestAuthulaSessionDepsWireTheAccountState(t *testing.T) {
+	deps := authulaSessionDeps("", identityCheckerAdapter{}, nil, webauth.NewValidator(nil, nil))
+	if deps.AccountState == nil {
+		t.Fatal("AccountState is nil: RequireAuth would run with no password-change gate")
+	}
+	state, err := deps.AccountState(httptest.NewRequest(http.MethodGet, "/api/me", nil))
 	if !errors.Is(err, webauth.ErrNoSession) {
 		t.Fatalf("read = %+v, %v; want ErrNoSession", state, err)
+	}
+	if _, ok := deps.SessionValidator(httptest.NewRequest(http.MethodGet, "/", nil)); ok {
+		t.Fatal("a request with no cookie validated")
 	}
 }
 

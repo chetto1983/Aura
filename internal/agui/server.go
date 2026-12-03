@@ -218,11 +218,12 @@ type Server struct {
 	onboardingStatus OnboardingStatusSource
 	// profiles is the operator profile read/write model (profile_api.go). The onboarding
 	// seed writes it once; this is how it gets edited afterwards.
-	profiles      ProfileEditor
-	bootstrap     BootstrapService
-	passwordReset *PasswordResetService
-	accountState  accountStateReader
-	idgen         IDGenerator
+	profiles        ProfileEditor
+	bootstrap       BootstrapService
+	passwordReset   *PasswordResetService
+	accountState    accountStateReader
+	passwordChanger PasswordChanger
+	idgen           IDGenerator
 	// WhatsApp tenant gateway client. The proxy injects the authenticated principal as
 	// X-Tenant-ID; an unconfigured client leaves the routes at 503.
 	whatsappBridge whatsappbridge.Client
