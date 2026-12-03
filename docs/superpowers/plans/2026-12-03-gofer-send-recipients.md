@@ -31,6 +31,11 @@ with the recipient fields declared by Gofer and read by Aura generically.
 - `forward_message`: `["to","cc"]`.
 - `reply_to_message`: `["recipients","cc"]`.
 - The new reply argument: `recipients`, required, `[]string`, each `"Name <a@b>"` or `"a@b"`.
+- **Calendar (spec amendment, 2026-12-03).**
+  - `create_event`: `["guests"]`.
+  - `update_event`, `delete_event` and `respond_to_event`: `["recipients"]`, required when the call
+    would email anyone. Gofer checks the field against everyone it will email, cancellations to
+    removed guests included.
 - The new Aura field: `tools.Spec.RecipientFields []string` with `json:"-"`.
 - The new consent field: `consent.Target.RecipientFields []string`.
 
@@ -71,9 +76,12 @@ with the recipient fields declared by Gofer and read by Aura generically.
    `TestMCPReplyRecipientsMatchReplyAll`.
 2. **Display names and case.** `"Ann <ANN@x.it>"` equals `ann@x.it`. → Task 1,
    `TestMCPReplyRecipientsCompareAddressesOnly`.
-3. **`send_message` with `draft_id` and no `to`.** Gofer refuses a send with no recipient, and Aura
-   refuses a send that names nobody (`errNoRecipient`). → Task 2,
-   `TestRecipientsOutsideDeclaredFieldsNoRecipient`.
+3. **A declared tool called with no recipient.** Examples: `send_message` with only `draft_id`, or
+   `delete_event` on an event with no guests. Gofer refuses any call that would email someone it
+   does not name, so for declared fields Aura reads "no recipient" as "nothing outside the card"
+   (spec amendment, 2026-12-03). The hand-written rows keep `errNoRecipient`. → Task 2,
+   `TestRecipientsOutsideDeclaredFieldsNoRecipient` and
+   `TestRecipientsOutsideTableRowNoRecipientStillRefused`.
 4. **A server that declares `recipient_fields` on a read tool.** That declaration must not make a
    read gate. Fields only bind a tool that is already Destructive. → Task 2,
    `TestDeclaredFieldsDoNotRaiseTier`.
@@ -172,19 +180,29 @@ with the recipient fields declared by Gofer and read by Aura generically.
     - `TestRecipientsReadsDeclaredFields`: Target `{recipe:mail, send_message, [to,cc,bcc]}`, args
       `{"to":["A <a@x.it>"],"bcc":"b@x.it"}` gives `["a@x.it","b@x.it"]`.
     - `TestIsOutboundDeclaredFields`.
-    - `TestRecipientsOutsideDeclaredFieldsNoRecipient`: args `{"draft_id":"d1"}` gives
-      `errNoRecipient`.
+    - `TestRecipientsOutsideDeclaredFieldsNoRecipient`: Target with fields `[recipients]` and args
+      `{"event_id":"e1"}` gives `nil, nil`.
+    - `TestRecipientsOutsideTableRowNoRecipientStillRefused`: the PIM's `send_email` with no `to`
+      still gives `errNoRecipient`.
     - The existing table tests stay green.
   - `internal/agent/tools`:
     - `TestTaskScheduleTakesRecipientsForDeclaredSend`: a registry tool with
-      `RecipientFields: [to]` accepts declared recipients and refuses an empty list.
+      `RecipientFields: [to]` accepts declared recipients.
+    - `TestTaskScheduleAcceptsDeclaredToolWithNoRecipients`: `delete_event` with fields
+      `[recipients]` and no recipients on the card is accepted. A run with that card can then make
+      only calls that email nobody, because any named recipient is outside the card.
+    - `requireBindings` keeps refusing an empty list for the hand-written rows.
 - [ ] **Step 2: Run them.** Expected: FAIL, because the fields do not exist.
 - [ ] **Step 3: Implement.**
   - Add the spec field.
   - In the bridge, read `t.Meta["recipient_fields"]` as `[]any` of non-empty strings, else nil.
   - Re-key `outboundFields`.
   - Add a `fieldsFor(t Target) []string` that uses the declared fields, else the table.
-  - Message aura-fc, then change `ConsentTarget` to copy `spec.RecipientFields`.
+  - Message aura-fc, then make two changes in `task_consent_subjects.go`:
+    - `ConsentTarget` copies `spec.RecipientFields`;
+    - `requireBindings` skips its empty-list refusal when the target has declared fields.
+    Both are in aura-fc's file, so agree them first.
+  - In `RecipientsOutside`, `errNoRecipient` applies only to table rows.
 - [ ] **Step 4: Run the tests** of the three packages, then the gateway consent tests
   (`go test -race -count=1 -run 'Consent' ./internal/gateway/`). Expected: PASS.
 - [ ] **Step 5: Tag and pin.**
