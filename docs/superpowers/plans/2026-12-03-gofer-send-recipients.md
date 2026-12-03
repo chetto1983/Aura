@@ -179,6 +179,11 @@ with the recipient fields declared by Gofer and read by Aura generically.
   - `internal/consent`:
     - `TestRecipientsReadsDeclaredFields`: Target `{recipe:mail, send_message, [to,cc,bcc]}`, args
       `{"to":["A <a@x.it>"],"bcc":"b@x.it"}` gives `["a@x.it","b@x.it"]`.
+    - `TestRecipientsParsesAddressLists`.
+      - `"Ann <ANN@x.it>, b@y.it"` in one entry gives `["ann@x.it","b@y.it"]`.
+      - An unparseable entry is an error, never an empty set.
+      - Today `CanonicalRecipient` only lower-cases, so a display-name form never matches the card
+        (found by the Task 1 review, 2026-12-03). Card recipients are canonicalised the same way.
     - `TestIsOutboundDeclaredFields`.
     - `TestRecipientsOutsideDeclaredFieldsNoRecipient`: Target with fields `[recipients]` and args
       `{"event_id":"e1"}` gives `nil, nil`.

@@ -103,9 +103,17 @@ that address in the call's arguments.
      would have used.
    - The field is required on every call, not only in runs. If it were optional, a call with only
      `cc` would leave the computed sender unchecked, and that is the attack.
-3. **`save_draft` carries `OpenWorldHint:false`.** A draft stays in the owner's mailbox, so Aura's
-   annotation fallback grades it Mutating, not Destructive. `reply_to_message` and
-   `forward_message` with `draft_only` keep their send annotation, and stay bound.
+3. **`save_draft` carries `OpenWorldHint:false`.** Aura's annotation fallback then grades it
+   Mutating, not Destructive. `reply_to_message` and `forward_message` with `draft_only` keep their
+   send annotation, and stay bound.
+   - **Corrected 2026-12-03 by the Task 1 review, measured in the fork.** "A draft stays in the
+     owner's mailbox" is false for a draft with a scheduled send. `save_draft` on the `draft_id` of a
+     `send_message` with `send_at` rewrites the queued envelope: `refreshPendingOutgoingSend`, and
+     the managed twin `user_compose.go`.
+   - So `save_draft` refuses a `draft_id` whose message has an outgoing send that is pending or
+     sending. To change the send, first cancel it (`get_send_status` with `cancel`), or send the
+     draft with `send_message`, whose recipients are bound. With that refusal, a draft really does
+     stay in the owner's mailbox, and the plain-write grade holds.
 
 **Aura**
 
