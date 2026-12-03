@@ -105,6 +105,18 @@ func TestAuraUnitStartsFromTheImagesOnDisk(t *testing.T) {
 	}
 }
 
+// REGRESSION GUARD, measured on the lab VM on 2026-12-03. A cgroup/dbus error starting aura-stt
+// aborted the unit's `compose up -d`: the unit failed, and aura's memory sidecar with the other
+// containers not yet started stayed Created until a hand ran `docker start` 46 minutes later.
+func TestAuraUnitRetriesAFailedStart(t *testing.T) {
+	unit := readProjectFile(t, repoRootForTest(t), "deploy/aura.service")
+	for _, want := range []string{`(?m)^Restart=on-failure$`, `(?m)^RestartSec=30$`} {
+		if !regexp.MustCompile(want).MatchString(unit) {
+			t.Errorf("deploy/aura.service must retry a failed start (%s):\n%s", want, unit)
+		}
+	}
+}
+
 // REGRESSION GUARD, measured on the lab VM on 2026-10-14. Stopping Docker stops aura.service
 // (Requires=), and its `compose down` removes every container. Nothing started the unit again when
 // Docker came back, so the stack stayed down until the next boot. Wanted by docker.service, the
