@@ -42,9 +42,7 @@ function PasswordChange() {
         <h3 id={headingId} className="text-[15.5px] font-semibold text-text">
           {t('settings.security.password.title')}
         </h3>
-        <p className="text-[13px] text-text-muted">
-          {t('settings.security.password.description')}
-        </p>
+        <p className="text-[13px] text-text-muted">{t('settings.security.password.description')}</p>
       </div>
       <PasswordChangeForm onDone={goToSignIn} />
     </section>

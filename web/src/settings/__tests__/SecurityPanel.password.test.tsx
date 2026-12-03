@@ -19,7 +19,9 @@ function stubServer() {
         const me = { identity_id: 'ada', capabilities: [], totp_enabled: false };
         return Promise.resolve(new Response(JSON.stringify(me), { status: 200 }));
       }
-      return Promise.resolve(new Response(null, { status: url === '/api/me/password' ? 204 : 404 }));
+      return Promise.resolve(
+        new Response(null, { status: url === '/api/me/password' ? 204 : 404 }),
+      );
     }),
   );
   return sent;
