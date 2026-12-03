@@ -182,6 +182,8 @@ func New(cfg Config) (_ *Provider, err error) {
 		// routes, /email-password/send-email-verification and request-email-change, stay off
 		// session.auth on purpose: Aura offers neither flow and wires no mailer. A path in
 		// two mappings gets both plugins (util.ConvertRouteMetadata merges them).
+		// Without totp.intercept on sign-in, a TOTP-enrolled user got a session from the
+		// password alone (measured on the lab VM, 2026-12-02).
 		authulaconfig.WithRouteMappings([]authulamodels.RouteMapping{
 			{
 				Paths: []string{
@@ -197,6 +199,10 @@ func New(cfg Config) (_ *Provider, err error) {
 			{
 				Paths:   csrfProtectedRoutes,
 				Plugins: []string{csrfplugin.HookIDCSRFProtect.String()},
+			},
+			{
+				Paths:   []string{"POST:/email-password/sign-in"},
+				Plugins: []string{totpplugin.HookIDTOTPIntercept.String()},
 			},
 		}),
 	)
