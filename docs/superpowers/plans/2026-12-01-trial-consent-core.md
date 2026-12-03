@@ -7,6 +7,8 @@
 - **During a run,** a call outside the consent is refused, and so is a recipient, a domain or an MCP definition the operator did not see.
 - **The summary mail** to the operator's own address works.
 
+**Re-scoped 2026-12-03, kept above as written.** Task 4b dropped the domains, the open-egress line and the MCP definition pin: a run's consent binds its destructive calls only. Task 5 removed the trial: the model schedules an agent_job directly, and the card lists the destructive subjects with their recipients and no ✓/⚠. The header, the acceptance list and Review Focus 5 below describe the plan as it was first written.
+
 **Architecture:**
 - **A leaf package `internal/consent`** holds the subject model, the destination tables, the canonical forms and the ✓/⚠ marking. It imports none of `tools`, `gateway` or `cron`, so all three can use it.
 - **Creation:** the `task` tool's `schedule` for `agent_job` becomes a `tools.CallReviewer`. Its accept creates the task, its consent rows and `granted` events in one transaction.

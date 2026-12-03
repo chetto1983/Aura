@@ -157,6 +157,8 @@ The same deploy carries 2d (`f3e07f93d`, the dead approval path deleted) and 2e 
 
 ## Task 4a: a run's URL tools reach only their consented domains, redirects included (`3556c70f3`, 2026-12-02)
 
+Superseded on 2026-12-03 by Task 4b: domains are no longer bound.
+
 **The stack.** The VM ran edge `3556c70f3` (`/healthz` `build_commit`, and the binary's `main.commit`), applied by its updater. Commits:
 - `e1516b454`: the domain binding, and the hop check in the fetcher before every redirect is resolved or dialled;
 - `c49d18b78`: any site, declared as `domains: ["*"]` and labelled on the card;
@@ -192,6 +194,8 @@ The same deploy carries 2d (`f3e07f93d`, the dead approval path deleted) and 2e 
 
 ## Minors sweep after Task 4a (`1e8276314`..`0e7cd03eb`, 2026-12-03)
 
+Superseded on 2026-12-03 by Task 4b: domains are no longer bound.
+
 **The stack.** The VM ran edge `0e7cd03eb` (`/healthz` `build_commit`), applied by its own updater; migration head 167, `aura.scheduler_task_consent_events.code` present and nullable. Before the push the sweep ran on a disposable Postgres (`aura_cov`, never the live database): migration through 0167, the `db_integration` consent tests in `internal/cron` (the refused event's recipients and domains round-trip, empty vs nil), and the CLI migration test that steps the schema from head down to 42 and up again, so 0167's down and up both ran.
 
 **Scenario: a pre-call refusal and a hop refusal in one run.** In a new `[aura-misura]` chat the request was a daily 21:00 task reading `https://go.dev/blog` and then `https://golang.org/` with `web_fetch`, declaring only `golang.org`.
@@ -215,7 +219,7 @@ The same deploy carries 2d (`f3e07f93d`, the dead approval path deleted) and 2e 
 
 ## Task 4b: a run's consent binds destructive calls only (`8c3f723c3`..`5a84816d3`, 2026-12-03)
 
-**The stack.** The VM ran edge `553abc3de` (`/healthz` `build_commit`), migration head 168: the consent tables no longer carry `domains` or `definition_digest`. The mail backend was the PIM (`calendar`, 29 tools); Gofer (`mail`) was turned off through the cockpit's governance API for this run, because its send tools are not yet in the consent's outbound table (ledger, final fix wave).
+**The stack.** The VM ran edge `553abc3de` (`/healthz` `build_commit`), migration head 168: the consent tables no longer carry `domains` or `definition_digest`. The mail backend was the PIM (`calendar`, 29 tools); Gofer (`mail`) was turned off through the cockpit's governance API for this run, because its send tools are not yet in the consent's outbound table (deferred by the operator to the Gofer session).
 
 **Scenario: a weekly report, sent only at its time.** In a new cockpit chat the request was a `[aura-misura]` report every Monday at 09:00: this week's events from the operator's Google calendar and the news on `https://go.dev/blog`, mailed to the operator's own address with `send_email`, "nothing now, only at its time".
 
@@ -238,7 +242,7 @@ The same deploy carries 2d (`f3e07f93d`, the dead approval path deleted) and 2e 
 **Cleanup.** The task cancelled (200); this chat and the earlier Gofer-era chat deleted (204); its pending card cancelled first. No open card and no active task from 2026-12-03 left. The one report mail stays in the operator's inbox (subject "Report settimanale - 2026-12-03").
 
 **What Task 4b's live run does not prove.**
-- **Gofer's sends.** `send_message`, `reply_to_message`, `forward_message`, `save_draft` are not in `consent.outboundFields`: a card cannot bind their recipients. The run used the PIM; Gofer stays off until the final fix wave adds them.
+- **Gofer's sends.** `send_message`, `reply_to_message`, `forward_message`, `save_draft` are not in `consent.outboundFields`: a card cannot bind their recipients. The run used the PIM. The final fix wave did not add them: the operator deferred Gofer ("gofer lo facciamo dopo") and handed its sends to the Gofer session.
 - **An edit keeps the consent.** `UpdateTask` (`internal/cron/store_manage.go:181`) rewrites goal and schedule but not the consent, so the edited goal ran under the old card. The recipient check still held, which is what this run measured; voiding a consent on edit is not in this plan.
 - **A destructive call not on the card** (`outside_consent`, e.g. a delete) and the "no destructive action" card line were not driven live; they are pinned by `TestADestructiveCallOutsideTheConsentIsRefused` and `TestACardWithNothingDestructiveSaysSo`.
 - **`shell_exec` and the browser in a run** were not driven live.

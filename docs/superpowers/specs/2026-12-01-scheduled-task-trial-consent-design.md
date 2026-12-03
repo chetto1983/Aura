@@ -219,13 +219,13 @@ A call matches only if every recipient or domain it names, canonicalised, is in 
 - **`aura.scheduler_task_consents`,** the consent in force, one row per subject:
   - `task_id` (FK, cascade), `tool`, `action` (default `''`);
   - `recipients text[]`, NULL when not bound (`domains text[]` and `definition_digest text` were dropped by migration 0168, 2026-12-03);
-  - `tried boolean`, which records the card's ✓ or ⚠;
+  - ~~`tried boolean`, which records the card's ✓ or ⚠;~~ dropped by migration 0169 with the trial (2026-12-03);
   - PK `(task_id, tool, action)`;
   - owner-isolation RLS like `gateway_approval_grants` (0099).
 - **`aura.scheduler_task_consent_events`,** the audit log, append-only with a trigger rejecting UPDATE, DELETE and TRUNCATE, like `tool_invocations` (0011/0016):
   - `id`, `task_id`, `identity_id`, `at`;
   - `kind`: `granted`, `added`, `suspended`, `reapproved`, `refused` or `upgraded_paused`;
-  - `tool`, `action`, `recipients`, `tried` (`domains` and `definition_digest` dropped by 0168);
+  - `tool`, `action`, `recipients` (`domains` and `definition_digest` dropped by 0168, `tried` by 0169);
   - `code` (migration 0167, 2026-12-02): on a `refused` event, the refusal's code (`outside_consent` or `recipient`; `domain` stays accepted for the rows written before 2026-12-03), NULL on other kinds;
   - `run_id` (nullable FK to `agent_job_runs`);
   - `source`: the approval pause token of the card, `button:<run id>|<index>`, `cli`, `migration`, or `run` for a refusal;
@@ -234,11 +234,11 @@ A call matches only if every recipient or domain it names, canonicalised, is in 
 
 The migration number is `ls internal/db/migrations | tail -1` plus one at landing (0165 on 2026-12-01).
 
-**The metric.** A refusal against a consent increments a counter labelled by reason (`outside_consent`, `recipient`, `domain`, `definition_changed`) on the existing metrics registry, named by the registry's conventions.
+**The metric.** A refusal against a consent increments a counter labelled by reason (`outside_consent`, `recipient`, ~~`domain`, `definition_changed`~~) on the existing metrics registry, named by the registry's conventions. Struck 2026-12-03: the domain binding and the definition pin were dropped (Task 4b), and the metric's catalog allows only `outside_consent` and `recipient` (`internal/obs/catalog.go:218`).
 
 ### The trial and the card (`task schedule`, kind `agent_job`)
 
-**The schema.** `task`'s schema gains `tools` for `kind=agent_job`: an array of `{tool, action?, recipients?, domains?}`, required for an agent_job. It stays a flat object property, with no root enum or oneOf (`task.go:148`, DeepSeek 400s on them).
+**The schema.** `task`'s schema gains `tools` for `kind=agent_job`: an array of `{tool, action?, recipients?, domains?}`, required for an agent_job. Amended 2026-12-03: `domains` is gone (Task 4b) and `tools` is optional; it lists only the destructive actions, and an empty or missing list makes the card that says its runs take none. It stays a flat object property, with no root enum or oneOf (`task.go:148`, DeepSeek 400s on them).
 
 **The review.** The `task` tool implements `tools.CallReviewer` (`call_review.go:20`) for `schedule` with kind `agent_job`. It replaces `hostReviewApproval` for agent_job, so the parked-call path carries it on every profile (`llm_agent_approval.go:86,128`). `ReviewCall`:
 1. **Validates** the schedule as today (`validateSchedule`, delivery, cadence), and the declared list:
@@ -276,7 +276,7 @@ The migration number is `ls internal/db/migrations | tail -1` plus one at landin
 ### A run
 
 **The consent on the context, always.** `AgentJobHandler.Run` loads the task's consent and puts it on the run's context: a new gateway ctx value carrying task id, run id and subjects, beside `WithResponder` and friends (`gateway/message_draft.go:13-19`).
-- **Every agent_job run carries one.** An empty consent is still a consent: every call is refused, `tool_search` excepted.
+- **Every agent_job run carries one.** An empty consent is still a consent: ~~every call is refused, `tool_search` excepted~~ every destructive call is refused, and every other call runs (amended 2026-12-03: the consent binds destructive calls only).
 - **A failed load fails the run** before the first model call.
 
 **The check in `Decide`.** It runs **before** the profile short-circuit (`decide.go:79-81`), as `decideReviewedMessage` already does, so it holds on every profile:
