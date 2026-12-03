@@ -194,6 +194,9 @@ func TestMePasswordChange(t *testing.T) {
 		t.Fatal("a refused change cleared the marker")
 	}
 	requireAnswer(t, "the same password", stack.change(session, adminSet, adminSet), http.StatusBadRequest, `{"error":"same_password"}`)
+	if !stack.marked(t, ctx) {
+		t.Fatal("a same-password refusal cleared the marker")
+	}
 	requireAnswer(t, "the change", stack.change(session, adminSet, chosen), http.StatusNoContent, "")
 
 	if stack.marked(t, ctx) {
@@ -246,7 +249,8 @@ func TestMePasswordChangeSerializesConcurrentChanges(t *testing.T) {
 }
 
 // A restart between the password write and the marker clear leaves the new password in force
-// and the marker set: the next sign-in meets the change screen and can change again.
+// and the marker set: the next sign-in meets the change screen, which refuses that password as
+// the new one and takes another.
 func TestMePasswordChangeRecoversAMarkerLeftSet(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
@@ -258,6 +262,10 @@ func TestMePasswordChangeRecoversAMarkerLeftSet(t *testing.T) {
 		t.Fatal("the written password does not sign in")
 	}
 	requireAnswer(t, "an API route with the marker left set", stack.get("/api/conversations", session), http.StatusForbidden, `{"error":"password_change_required"}`)
+	requireAnswer(t, "the written password as both", stack.change(session, written, written), http.StatusBadRequest, `{"error":"same_password"}`)
+	if !stack.marked(t, ctx) {
+		t.Fatal("a same-password refusal cleared the marker")
+	}
 	requireAnswer(t, "the change after the restart", stack.change(session, written, final), http.StatusNoContent, "")
 	if stack.marked(t, ctx) {
 		t.Fatal("the second change left the marker set")
@@ -276,34 +284,4 @@ func writePasswordAlone(t *testing.T, ctx context.Context, provider *webauth.Pro
 	if err := resetter.replacePassword(ctx, userID, account, password); err != nil {
 		t.Fatalf("write the password alone: %v", err)
 	}
-}
-
-// With the marker left over a password the person already wrote, typing that password as both
-// the current and the new one finishes the change instead of asking for a third password.
-func TestMePasswordChangeFinishesAChangeWhoseMarkerWasLeftSet(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
-	defer cancel()
-	const adminSet, written = "admin-set-Secret1", "written-before-crash-Secret4"
-	stack, provider, pool := newChangeTestStack(t, ctx, adminSet)
-	writePasswordAlone(t, ctx, provider, pool, stack.identityID, written)
-	session := stack.signIn(t, written)
-	if session == nil {
-		t.Fatal("the written password does not sign in")
-	}
-
-	requireAnswer(t, "the admin-set password as both", stack.change(session, adminSet, adminSet), http.StatusBadRequest, `{"error":"wrong_current_password"}`)
-	if !stack.marked(t, ctx) {
-		t.Fatal("a wrong current password cleared the marker")
-	}
-	requireAnswer(t, "the written password as both", stack.change(session, written, written), http.StatusNoContent, "")
-	if stack.marked(t, ctx) {
-		t.Fatal("the marker is still set")
-	}
-	requireAnswer(t, "the session the change ran in", stack.get("/api/me", session), http.StatusUnauthorized, "")
-	fresh := stack.signIn(t, written)
-	if fresh == nil {
-		t.Fatal("the written password no longer signs in")
-	}
-	requireAnswer(t, "an API route once finished", stack.get("/api/conversations", fresh), http.StatusOK, "")
-	requireAnswer(t, "the same password once unmarked", stack.change(fresh, written, written), http.StatusBadRequest, `{"error":"same_password"}`)
 }
