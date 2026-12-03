@@ -175,15 +175,16 @@ func TestDomainsReadsTheURL(t *testing.T) {
 	}
 }
 
-// The browser reads a bare host as https and acts on its own tab when read or tab_new name no url.
+// The browser acts on its own tab when read or tab_new name no url; a url with no scheme is
+// refused, as the browser bridge refuses it before the call (operator ruling, 2026-12-03).
 func TestDomainsReadsABrowserURLAsTheBrowserDoes(t *testing.T) {
 	t.Parallel()
 	read := Target{"recipe:browser", "agent_browser_read"}
 	for raw, want := range map[string][]string{
-		`{}`:                      nil,
-		`{"url":"Blog.Go.Dev/x"}`: {"go.dev"},
-		`{"url":" go.dev "}`:      {"go.dev"},
-		`{"url":"http://go.dev"}`: {"go.dev"},
+		`{}`:                              nil,
+		`{"url":"https://Blog.Go.Dev/x"}`: {"go.dev"},
+		`{"url":" https://go.dev "}`:      {"go.dev"},
+		`{"url":"http://go.dev"}`:         {"go.dev"},
 	} {
 		if got, err := Domains(read, json.RawMessage(raw)); err != nil || !slices.Equal(got, want) {
 			t.Errorf("Domains(read, %s) = %v, %v; want %v", raw, got, err, want)
@@ -196,7 +197,8 @@ func TestDomainsReadsABrowserURLAsTheBrowserDoes(t *testing.T) {
 		t.Errorf("an open with no url = %v, want an error", got)
 	}
 	for _, raw := range []string{`{"url":null}`, `{"url":""}`, `{"url":"a@go.dev"}`, `{"url":"mailto:a@go.dev"}`,
-		`{"url":"about:blank"}`, `{"url":"//go.dev"}`, `{"url":"co.uk"}`, `{"url":"go.dev:443"}`} {
+		`{"url":"about:blank"}`, `{"url":"//go.dev"}`, `{"url":"co.uk"}`, `{"url":"go.dev:443"}`,
+		`{"url":"go.dev"}`, `{"url":"Blog.Go.Dev/x"}`, `{"url":" go.dev "}`} {
 		if got, err := Domains(read, json.RawMessage(raw)); err == nil {
 			t.Errorf("Domains(read, %s) = %v, want an error", raw, got)
 		}

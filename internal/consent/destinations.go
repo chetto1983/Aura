@@ -4,9 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/url"
 	"slices"
-	"strings"
 )
 
 // Destination is where a subject's call can carry data: nowhere a consent binds (None), to the
@@ -151,8 +149,9 @@ func RecipientsOutside(t Target, s Subject, raw json.RawMessage) ([]string, erro
 }
 
 // Domains reads the registrable domain of a call of an egress tool; nil for any other tool, and
-// for a browser call that leaves out a url it may omit. A missing or unreadable URL is an error.
-// A browser tool's url is read as the browser reads it, a bare host as https (browserDomain).
+// for a browser call that leaves out a url it may omit. A missing or unreadable URL is an error,
+// and so is a url with no http or https scheme: the browser bridge refuses one before the call
+// (mcptools.publicBrowserURL), so a bare host such as go.dev never reaches the browser.
 func Domains(t Target, raw json.RawMessage) ([]string, error) {
 	field, ok := egressFields[t]
 	if !ok {
@@ -170,36 +169,11 @@ func Domains(t Target, raw json.RawMessage) ([]string, error) {
 	if err := json.Unmarshal(value, &u); err != nil {
 		return nil, fmt.Errorf("domains: %s is not a string", field)
 	}
-	read := RegistrableDomain
-	if t.Recipe == browserRecipe {
-		read = browserDomain
-	}
-	domain, err := read(u)
+	domain, err := RegistrableDomain(u)
 	if err != nil {
 		return nil, err
 	}
 	return []string{domain}, nil
-}
-
-const browserRecipe = "recipe:browser"
-
-// browserDomain reads a browser tool's url as the browser sidecar does: a bare host, with no
-// scheme, is https (browser-tools.json: "Bare hosts are normalized to https"). A url with any
-// other scheme is read as RegistrableDomain reads it, so only http and https pass. A bare value
-// with user info is refused: `javascript:x@go.dev` would read as user `javascript:x` at go.dev.
-func browserDomain(rawURL string) (string, error) {
-	rawURL = strings.TrimSpace(rawURL)
-	u, err := url.Parse(rawURL)
-	if err != nil {
-		return "", fmt.Errorf("domain of %q: %w", rawURL, err)
-	}
-	if u.Scheme != "" {
-		return RegistrableDomain(rawURL)
-	}
-	if bare, err := url.Parse("https://" + rawURL); err != nil || bare.User != nil {
-		return "", fmt.Errorf("domain of %q: %w", rawURL, errNotAWebURL)
-	}
-	return RegistrableDomain("https://" + rawURL)
 }
 
 // DomainsOutside returns the registrable domain a call of an egress tool reaches when s does not
