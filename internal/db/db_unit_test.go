@@ -412,8 +412,9 @@ func TestMigrationHeadMatchesEmbeddedCatalog(t *testing.T) {
 	// 0166 pauses every agent_job with no consent, for re-approval, and cancels the pending ones.
 	// 0167 names a refused consent event's refusal code.
 	// 0168 drops the consent's domains and definition pin: it binds destructive calls only.
-	if head != 168 {
-		t.Fatalf("MigrationHead=%d, want embedded head 168", head)
+	// 0169 drops the consent's trial mark: an agent_job is scheduled with no trial.
+	if head != 169 {
+		t.Fatalf("MigrationHead=%d, want embedded head 169", head)
 	}
 }
 

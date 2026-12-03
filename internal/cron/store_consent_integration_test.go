@@ -25,8 +25,8 @@ import (
 
 func consentSubjects() []consent.Subject {
 	return []consent.Subject{
-		{Tool: "memory_forget", Tried: true},
-		{Tool: "calendar__send_email", Recipients: []string{"a@x.it"}, Tried: true},
+		{Tool: "memory_forget"},
+		{Tool: "calendar__send_email", Recipients: []string{"a@x.it"}},
 		{Tool: "task", Action: "list"},
 	}
 }
@@ -53,10 +53,14 @@ func consentCtx(t *testing.T) context.Context {
 	return ctx
 }
 
+// dropTaskAfter deletes the task at cleanup and fails the test if the delete is refused: the
+// cascade through its consent rows and its append-only events must go through.
 func dropTaskAfter(t *testing.T, pool *pgxpool.Pool, call string) {
 	t.Helper()
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), `DELETE FROM aura.scheduler_tasks WHERE origin_tool_call_id = $1`, call)
+		if _, err := pool.Exec(context.Background(), `DELETE FROM aura.scheduler_tasks WHERE origin_tool_call_id = $1`, call); err != nil {
+			t.Errorf("delete task of %s: %v", call, err)
+		}
 	})
 }
 
@@ -156,7 +160,7 @@ func TestAnAcceptDeliveredTwiceCreatesOneTask(t *testing.T) {
 			t.Fatalf("subject %s %s was not stored", want.Tool, want.Action)
 		}
 		got := rows[i]
-		if got.Tried != want.Tried || !slices.Equal(got.Recipients, want.Recipients) {
+		if !slices.Equal(got.Recipients, want.Recipients) {
 			t.Errorf("stored %+v, want %+v", got, want)
 		}
 	}
@@ -213,7 +217,7 @@ func TestATaskWithNoDestructiveActionHasAnEmptyConsent(t *testing.T) {
 		}
 		return tx.QueryRow(consentCtx(t), `SELECT count(*) FROM aura.scheduler_task_consent_events
 			WHERE task_id = $1 AND kind = 'granted' AND tool = '' AND action = '' AND recipients IS NULL
-			AND tried IS NULL AND run_id IS NULL AND code IS NULL`, task.ID).Scan(&bare)
+			AND run_id IS NULL AND code IS NULL`, task.ID).Scan(&bare)
 	})
 	if err != nil || bare != 1 {
 		t.Fatalf("subject-less granted events = %d, %v; want exactly one", bare, err)
@@ -288,7 +292,7 @@ func TestTaskConsentReadsInTheOwnersIdentity(t *testing.T) {
 	}
 	for _, want := range consentSubjects() {
 		i := slices.IndexFunc(got, func(s consent.Subject) bool { return s.Tool == want.Tool && s.Action == want.Action })
-		if i < 0 || got[i].Tried != want.Tried || !slices.Equal(got[i].Recipients, want.Recipients) {
+		if i < 0 || !slices.Equal(got[i].Recipients, want.Recipients) {
 			t.Errorf("subject %s %s read back as %+v", want.Tool, want.Action, got)
 		}
 	}

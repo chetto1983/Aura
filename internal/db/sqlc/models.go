@@ -809,7 +809,6 @@ type AuraSchedulerTaskConsentEvents struct {
 	Tool       string             `json:"tool"`
 	Action     string             `json:"action"`
 	Recipients []string           `json:"recipients"`
-	Tried      pgtype.Bool        `json:"tried"`
 	RunID      pgtype.UUID        `json:"run_id"`
 	Source     string             `json:"source"`
 	Actor      string             `json:"actor"`
@@ -817,14 +816,13 @@ type AuraSchedulerTaskConsentEvents struct {
 	Code pgtype.Text `json:"code"`
 }
 
-// The consent in force of a scheduled agent_job: one row per destructive (tool, action) its runs may call, with the recipients a send may reach and its trial mark.
+// The consent in force of a scheduled agent_job: one row per destructive (tool, action) its runs may call, with the recipients a send may reach.
 type AuraSchedulerTaskConsents struct {
 	TaskID     pgtype.UUID `json:"task_id"`
 	IdentityID pgtype.UUID `json:"identity_id"`
 	Tool       string      `json:"tool"`
 	Action     string      `json:"action"`
 	Recipients []string    `json:"recipients"`
-	Tried      bool        `json:"tried"`
 }
 
 // Scheduler task definitions (Slice 6 / Phase 10, amendment #46). Grammar triad at|every|cron with per-task IANA tz; next_run_at is UTC, recomputed in-zone (D-06/D-07).

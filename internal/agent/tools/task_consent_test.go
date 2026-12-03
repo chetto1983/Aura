@@ -262,6 +262,32 @@ func TestAJobWithNothingDestructiveHasAnEmptyConsent(t *testing.T) {
 	}
 }
 
+// A card parked before migration 0169 carries the retired "tried" mark in its consent. Its accept
+// still creates the task, with the subjects and recipients the card showed.
+func TestACardParkedWithTheRetiredMarkStillCreatesItsTask(t *testing.T) {
+	t.Parallel()
+	tool, store := consentTool()
+	ctx := trialCtx(t)
+	review, err := tool.ReviewCall(ctx, agentJobArgs(`[{"tool":"calendar__send_email","recipients":["davide@example.com"]}]`))
+	if err != nil || !review.Needed {
+		t.Fatalf("review = %+v, %v", review, err)
+	}
+	parked := json.RawMessage(strings.Replace(string(review.ExecuteArgs), `"recipients":["davide@example.com"]}]`,
+		`"recipients":["davide@example.com"],"tried":true}]`, 1))
+	if string(parked) == string(review.ExecuteArgs) {
+		t.Fatalf("the card's arguments %s carry no consent to mark", review.ExecuteArgs)
+	}
+	accept := acceptCard(review)
+	accept.Arguments, accept.Fingerprint, accept.Binding = parked, CallFingerprint(parked), CallFingerprint(parked)
+	if _, err := tool.Execute(WithApprovedCalls(ctx, []ApprovedCall{accept}), parked); err != nil {
+		t.Fatalf("accept of a marked card: %v", err)
+	}
+	want := []consent.Subject{{Tool: "calendar__send_email", Recipients: []string{"davide@example.com"}}}
+	if store.creates != 1 || !slices.EqualFunc(store.inputs[0].Consent, want, subjectsEqual) {
+		t.Fatalf("created %+v, want %+v", store.inputs, want)
+	}
+}
+
 func mustFirstFire(t *testing.T, tool *TaskTool, raw json.RawMessage) time.Time {
 	t.Helper()
 	var a taskArgs
