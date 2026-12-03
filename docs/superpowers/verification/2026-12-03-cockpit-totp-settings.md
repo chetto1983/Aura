@@ -100,3 +100,70 @@ Spec: [2026-12-03-cockpit-totp-settings-design.md](../specs/2026-12-03-cockpit-t
   error and keeps "on" until it reloads. This is a minor in the ledger: on a failure the panel
   should re-read `/api/me`.
 - **The test identity.** Its record was left as it was.
+
+## Task 3: an admin-set password is changed before anything else
+
+### Build under test
+
+- **Aura `8ec1ca03d`.** It carries `5ac76bfc4` (Task 3) and was applied by the VM's updater on the
+  operator's click. `GET /api/system/update` reported `state: current` and that `running_rev`.
+- **CI on that SHA.** The lint job was red: `modernize` (`waitgroupgo`) flagged the new
+  `db_integration` test, which the pre-commit hook does not lint because it lints untagged files
+  only. Fixed in `01e94057d`. The tagged lint of `cmd/aura`, `internal/agui` and `internal/webauth`
+  then reported 0 issues, and the three `TestMePasswordChange*` tests passed with `-race` against a
+  disposable Postgres. The run on `8ec1ca03d` was cancelled by the next push. The CI that counts is
+  the one on the head that carries the fix.
+
+### How it ran
+
+- **Who:** Claude, through Claude in Chrome, as the plan's temporary test identity. It had TOTP on
+  from the Gofer plan's runs.
+- **Secrets (operator's choice, 2026-12-03).** A root script on the VM set a throwaway password on
+  the test identity through `POST /api/me/password`. It then set the admin-set marker again, as
+  onboarding's `EnforceFirstLogin` does. That password, the one chosen in the form, and the TOTP codes
+  passed through the chat. The codes were computed on the VM, one per 30 s step. Both passwords belong
+  only to this test identity, which is deleted at the end of the Gofer plan.
+- **First attempt.** A headless Playwright container on the VM did not start: the image ships the
+  browsers but not the Python package. It changed nothing, and the marker stayed set.
+
+| Step | Result |
+|---|---|
+| Throwaway set through the API, then the marker set again | marker `true`, sessions 0: the change ends every session |
+| Sign in on `/login` with the password and a TOTP code | "Scegli la tua password", the forced screen, with only the form and "Esci" |
+| `GET /api/me` from that tab | 200, `password_change_required: true` |
+| `GET /api/conversations` and `GET /api/settings` from that tab | 403 `password_change_required` |
+| Form: current password, new password, confirm, "Cambia password" | marker gone, sessions 0, the page went back to `/login` |
+| Sign in with the new password and a new code | the cockpit opened, on the profile's first-run wizard (left unfilled) |
+| `GET /api/me` after | 200, `password_change_required: false`, `totp_enabled: true` |
+| `GET /api/conversations` and `GET /api/settings` after | 200 |
+| Sign-in with the old password (API) | 401 |
+| Sign-in with the new password (API) | 200, `totp_redirect: true` |
+| Sign-out of the test identity from the tab | 200, then `/api/me` 401; tab closed |
+
+### Measurements the task review asked for
+
+- **M3: do marked identities hold MCP grants?** On the VM the only marked identity was the test
+  identity. Through its sessions it held 0 of the 15 Authula refresh tokens. No MCP grant could reach
+  the cockpit around the gate.
+- **M1: what the gate costs per request.** Measured with the operator's cookie, 60 sequential
+  requests per route from WSL to the VM, with the gate in the build:
+
+  | Route | p50 | p95 | max |
+  |---|---|---|---|
+  | `GET /api/me` | 21.3 ms | 50.4 ms | 131.1 ms |
+  | `GET /api/conversations` | 31.9 ms | 71.7 ms | 1110.1 ms |
+
+  There is no run of the same build without the gate, so this does not isolate the gate's share. It
+  bounds the whole authenticated request on the appliance. The single 1.1 s outlier was not
+  investigated.
+
+### What Task 3 does not prove
+
+- **The notice after the change.** The screenshot taken right after "Cambia password" came back grey
+  (Chrome withheld it). The page was next seen on `/login`. The "Password changed" notice and its
+  delay before the redirect were not seen live. They are covered by `PasswordChangeForm.test.tsx`.
+- **An identity created by the real onboarding.** The marker was set by hand on an identity that
+  already existed, as `EnforceFirstLogin` sets it. The onboarding path that writes it was not run.
+- **The gate's own latency** (see M1).
+- **Two tabs changing at once.** Only the `db_integration` race test covers it.
+- **The reset path.** A completed password reset that clears the marker is Task 4.
