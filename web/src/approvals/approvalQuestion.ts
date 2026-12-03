@@ -17,7 +17,7 @@ const TASK_CANCEL_KEY = 'approval.task.cancel';
 // runs use none: the list and the fallback of the structured card (ScheduledConsentCard).
 function consentText(consent: ScheduledConsent, t: TFunction): string {
   const tools = consent.subjects.map((subject) => {
-    let line = `${subject.tried ? '✓' : '⚠'} ${subject.label}`;
+    let line = `- ${subject.label}`;
     if (subject.recipients.length > 0) {
       line += ` (${t('approval.question.scheduledConsent.recipients')}: ${subject.recipients.join(', ')})`;
     }

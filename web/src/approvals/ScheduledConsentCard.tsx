@@ -1,15 +1,14 @@
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CalendarClock, Check, TriangleAlert } from 'lucide-react';
+import { CalendarClock } from 'lucide-react';
 import type { ConsentSubject, ScheduledConsent } from './scheduledConsent';
 import { cadenceText } from './cadence';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 // ScheduledConsentCard is the body of an agent_job's approval card: what the task does, when,
-// and each destructive tool its runs may use, marked as the chat trial ran it or not, with whom
-// it reaches, or a line saying its runs use none (spec 2026-12-01, amended 2026-12-03). It follows
+// and each destructive tool its runs may use, with whom it reaches, or a line saying its runs use
+// none (spec 2026-12-01, amended 2026-12-03: no trial, so no mark). It follows
 // MessageDraftCard's layout; the approval's buttons stay InlineApprovalCard's.
 
 /** A goal longer than this starts clamped to a few lines, with a control to read it whole. */
@@ -115,20 +114,7 @@ function SubjectRow({ subject }: { readonly subject: ConsentSubject }) {
   const { t } = useTranslation();
   return (
     <li className="flex flex-col gap-1.5 px-3 py-2">
-      <div className="flex flex-wrap items-center gap-2">
-        {subject.tried ? (
-          <Badge variant="success">
-            <Check aria-hidden="true" />
-            {t('approval.question.scheduledConsent.tried')}
-          </Badge>
-        ) : (
-          <Badge variant="warning">
-            <TriangleAlert aria-hidden="true" />
-            {t('approval.question.scheduledConsent.untried')}
-          </Badge>
-        )}
-        <span className="font-mono text-[0.8125rem] wrap-anywhere">{subject.label}</span>
-      </div>
+      <span className="font-mono text-[0.8125rem] wrap-anywhere">{subject.label}</span>
       <Bindings
         label={t('approval.question.scheduledConsent.recipients')}
         values={subject.recipients}

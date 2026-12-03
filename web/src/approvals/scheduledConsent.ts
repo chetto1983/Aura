@@ -4,8 +4,6 @@ export const SCHEDULED_CONSENT_KEY = 'approval.scheduled.consent';
 
 /** One destructive subject of an agent_job's consent: what its runs may call, and whom it reaches. */
 export interface ConsentSubject {
-  /** True when the chat trial ran it (✓), false when not (⚠). */
-  readonly tried: boolean;
   /** The tool, followed by its action for a multiplexed tool. */
   readonly label: string;
   readonly recipients: readonly string[];
@@ -24,15 +22,18 @@ export interface ScheduledConsent {
 // The tools line of a task whose runs take no destructive action (tools.noDestructiveTools).
 const NO_DESTRUCTIVE_TOOLS = 'none';
 
+// The marker that starts each subject on the card's tools line (tools.subjectMarker). A card
+// parked before it, whose subjects start with a ✓ or ⚠ mark, does not parse.
+const SUBJECT_MARKER = '- ';
+
 // The recipients internal/approvaltext reads off the card (tools.subjectLine), the last
 // parenthesis of the subject. A recipient holds no parenthesis (tools.declaredRecipients refuses
 // one).
 const RECIPIENTS = /^(.*) \(recipients: ([^()]+)\)$/;
 
 function parseSubject(line: string): ConsentSubject | null {
-  const tried = line.startsWith('✓ ') ? true : line.startsWith('⚠ ') ? false : null;
-  if (tried === null) return null;
-  let rest = line.slice(2);
+  if (!line.startsWith(SUBJECT_MARKER)) return null;
+  let rest = line.slice(SUBJECT_MARKER.length);
   let recipients: string[] = [];
   const recipientMatch = RECIPIENTS.exec(rest);
   if (recipientMatch) {
@@ -40,7 +41,7 @@ function parseSubject(line: string): ConsentSubject | null {
     recipients = (recipientMatch[2] ?? '').split(', ');
   }
   if (rest === '' || /[()]/.test(rest)) return null;
-  return { tried, label: rest, recipients };
+  return { label: rest, recipients };
 }
 
 /**
