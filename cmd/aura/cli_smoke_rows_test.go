@@ -94,6 +94,11 @@ var cliSmokeRows = []cliSmokeRow{
 		"--at", "2099-01-01T09:00:00Z", "--notify", "none", "--args", `{"text":"cli smoke"}`},
 		exit: exitUsage, stderr: "kind=message is scheduled from a conversation",
 		after: `SELECT NOT EXISTS (SELECT 1 FROM aura.scheduler_tasks WHERE kind = 'message')`},
+	// An agent_job's consent is its card in the conversation; a CLI row would have none.
+	{name: "task_schedule_never_schedules_an_agent_job", argv: []string{"task", "schedule", "--kind", "agent_job",
+		"--every", "60", "--notify", "none", "--args", `{"goal":"cli smoke"}`},
+		exit: exitUsage, stderr: "kind=agent_job is scheduled from a conversation",
+		after: `SELECT NOT EXISTS (SELECT 1 FROM aura.scheduler_tasks WHERE kind = 'agent_job')`},
 	{name: "task_list", argv: []string{"task", "list"}, stdout: "{task}"},
 	{name: "task_list_ignores_an_unknown_flag_C3", argv: []string{"task", "list", "--json"}, stdout: "KIND"},
 	{name: "task_pause", argv: []string{"task", "pause", "{task}"}, stdout: "paused",

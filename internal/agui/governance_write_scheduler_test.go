@@ -30,14 +30,12 @@ type scriptedSchedulerBoard struct {
 
 	getTask     cron.Task
 	getErr      error
-	approveErr  error
 	runErr      error
 	cancelErr   error
 	updateErr   error
 	pauseErr    error
 	resumeErr   error
 	resumeNext  time.Time
-	approvedID  string
 	ranID       string
 	pausedID    string
 	resumedID   string
@@ -52,11 +50,6 @@ func (b *scriptedSchedulerBoard) ListManageableTasks(context.Context) ([]cron.Ta
 
 func (b *scriptedSchedulerBoard) GetTask(context.Context, string) (cron.Task, error) {
 	return b.getTask, b.getErr
-}
-
-func (b *scriptedSchedulerBoard) ApproveTask(_ context.Context, id string) error {
-	b.approvedID = id
-	return b.approveErr
 }
 
 func (b *scriptedSchedulerBoard) RunTaskNow(_ context.Context, id string) error {
@@ -101,28 +94,19 @@ func doGovBody(t *testing.T, s *Server, method, target, body string) *httptest.R
 	return rec
 }
 
-func TestSchedulerApproveManageable(t *testing.T) {
-	board := &scriptedSchedulerBoard{getTask: cron.Task{Kind: cron.KindReminder, Status: "pending_approval"}}
-	s := govServer(GovernanceProviders{Scheduler: board})
-	rec := doGov(t, s, http.MethodPost, "/api/governance/scheduler/"+schedTaskID+"/approve")
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200: %s", rec.Code, rec.Body.String())
-	}
-	if board.approvedID != schedTaskID {
-		t.Fatalf("ApproveTask id = %q, want %q", board.approvedID, schedTaskID)
-	}
-}
-
-// A message is approved by reading it, on its card; the board never shows the text.
-func TestTheBoardSendsAMessageTaskToItsCard(t *testing.T) {
-	board := &scriptedSchedulerBoard{getTask: cron.Task{Kind: cron.KindMessage, Status: "pending_approval"}}
-	s := govServer(GovernanceProviders{Scheduler: board})
-	rec := doGov(t, s, http.MethodPost, "/api/governance/scheduler/"+schedTaskID+"/approve")
-	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "approve it from the message card") {
-		t.Fatalf("status = %d %s, want 409 pointing at the card", rec.Code, rec.Body.String())
-	}
-	if board.approvedID != "" {
-		t.Fatal("a message task reached ApproveTask")
+// The board has no approve verb: a message is approved from its draft card and an agent_job
+// from its consent card. An older cockpit build that still posts it gets 404 or 405 and
+// touches nothing.
+func TestTheSchedulerHasNoApproveVerb(t *testing.T) {
+	for _, status := range []string{"pending_approval", "active"} {
+		board := &scriptedSchedulerBoard{getTask: cron.Task{Kind: cron.KindMessage, Status: status}}
+		rec := doGov(t, govServer(GovernanceProviders{Scheduler: board}), http.MethodPost, "/api/governance/scheduler/"+schedTaskID+"/approve")
+		if rec.Code != http.StatusNotFound && rec.Code != http.StatusMethodNotAllowed {
+			t.Fatalf("%s: approve = %d %s, want 404 or 405", status, rec.Code, rec.Body.String())
+		}
+		if board.ranID+board.pausedID+board.resumedID+board.cancelledID+board.updatedID != "" {
+			t.Fatalf("%s: approve reached the store: %+v", status, board)
+		}
 	}
 }
 
@@ -187,50 +171,36 @@ func TestAMessageTaskCannotBeRunPausedOrEdited(t *testing.T) {
 }
 
 // A system-seeded sweep is never operator-mutable: the guard returns 403 BEFORE any mutate.
-func TestSchedulerApproveSystemKindForbidden(t *testing.T) {
+func TestSchedulerRunSystemKindForbidden(t *testing.T) {
 	board := &scriptedSchedulerBoard{getTask: cron.Task{Kind: cron.KindIdentityPurge, Status: "active"}}
 	s := govServer(GovernanceProviders{Scheduler: board})
-	rec := doGov(t, s, http.MethodPost, "/api/governance/scheduler/"+schedTaskID+"/approve")
+	rec := doGov(t, s, http.MethodPost, "/api/governance/scheduler/"+schedTaskID+"/run")
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("status = %d, want 403", rec.Code)
 	}
-	if board.approvedID != "" {
-		t.Fatal("a system task must not reach ApproveTask")
+	if board.ranID != "" {
+		t.Fatal("a system task must not reach RunTaskNow")
 	}
 }
 
-func TestSchedulerApproveNotFound(t *testing.T) {
+func TestSchedulerRunNotFound(t *testing.T) {
 	board := &scriptedSchedulerBoard{getErr: cron.ErrTaskNotFound}
 	s := govServer(GovernanceProviders{Scheduler: board})
-	rec := doGov(t, s, http.MethodPost, "/api/governance/scheduler/"+schedTaskID+"/approve")
+	rec := doGov(t, s, http.MethodPost, "/api/governance/scheduler/"+schedTaskID+"/run")
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want 404", rec.Code)
 	}
 }
 
-// Approve on a task that exists + is manageable but is no longer pending → 409 (the store
-// returns ErrTaskNotFound for the zero-rows UPDATE, mapped to conflict after the guard).
-func TestSchedulerApproveConflict(t *testing.T) {
-	board := &scriptedSchedulerBoard{
-		getTask:    cron.Task{Kind: cron.KindReminder, Status: "active"},
-		approveErr: cron.ErrTaskNotFound,
-	}
-	s := govServer(GovernanceProviders{Scheduler: board})
-	rec := doGov(t, s, http.MethodPost, "/api/governance/scheduler/"+schedTaskID+"/approve")
-	if rec.Code != http.StatusConflict {
-		t.Fatalf("status = %d, want 409", rec.Code)
-	}
-}
-
-func TestSchedulerApproveBadUUID(t *testing.T) {
+func TestSchedulerRunBadUUID(t *testing.T) {
 	board := &scriptedSchedulerBoard{getTask: cron.Task{Kind: cron.KindReminder}}
 	s := govServer(GovernanceProviders{Scheduler: board})
-	rec := doGov(t, s, http.MethodPost, "/api/governance/scheduler/not-a-uuid/approve")
+	rec := doGov(t, s, http.MethodPost, "/api/governance/scheduler/not-a-uuid/run")
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want 404 (non-uuid never reaches the store)", rec.Code)
 	}
-	if board.approvedID != "" {
-		t.Fatal("a non-uuid id must not reach ApproveTask")
+	if board.ranID != "" {
+		t.Fatal("a non-uuid id must not reach RunTaskNow")
 	}
 }
 
@@ -343,7 +313,7 @@ func TestSchedulerEditSystemKindForbidden(t *testing.T) {
 // An unwired scheduler provider answers the write verbs 503 (mirrors the read board).
 func TestSchedulerMutateUnwired(t *testing.T) {
 	s := govServer(GovernanceProviders{})
-	rec := doGov(t, s, http.MethodPost, "/api/governance/scheduler/"+schedTaskID+"/approve")
+	rec := doGov(t, s, http.MethodPost, "/api/governance/scheduler/"+schedTaskID+"/run")
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("status = %d, want 503", rec.Code)
 	}

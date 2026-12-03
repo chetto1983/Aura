@@ -3,11 +3,50 @@ package main
 import (
 	"errors"
 	"fmt"
+	"os"
+	"os/exec"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/chetto1983/aura/internal/cron"
 )
+
+// TestTaskScheduleRefusesAnAgentJob drives `aura task schedule --kind agent_job` in a
+// subprocess under every schedule flag combination. Postgres points at a closed port: a
+// refusal that reached the pool would exit as an infrastructure fault, not as usage, so the
+// usage exit with the exact refusal also proves no row could have been written.
+func TestTaskScheduleRefusesAnAgentJob(t *testing.T) {
+	if args := os.Getenv("AURA_TEST_TASK_SCHEDULE_ARGS"); args != "" {
+		runTask(append([]string{"schedule"}, strings.Split(args, "|")...))
+		return
+	}
+	const want = "aura task schedule: kind=agent_job is scheduled from a conversation, where the operator approves its card\n"
+	closed := "postgres://aura:x@127.0.0.1:1/aura?sslmode=disable&connect_timeout=1"
+	for name, args := range map[string]string{
+		"every":       `--kind|agent_job|--every|60|--args|{"goal":"x"}`,
+		"cron":        `--kind|agent_job|--cron|30 9 * * 1-5|--args|{"goal":"x"}`,
+		"at":          `--kind|agent_job|--at|2099-01-01T09:00:00Z|--args|{"goal":"x"}`,
+		"no schedule": `--kind|agent_job|--args|{"goal":"x"}`,
+		"bad notify":  `--kind|agent_job|--every|60|--notify|pigeon`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			cmd := exec.Command(os.Args[0], "-test.run", "^TestTaskScheduleRefusesAnAgentJob$") //nolint:gosec // re-exec self
+			cmd.Env = append(os.Environ(), "AURA_TEST_TASK_SCHEDULE_ARGS="+args,
+				"AURA_DB_URL="+closed, "POSTGRES_HOST=127.0.0.1", "POSTGRES_PORT=1", "POSTGRES_PASSWORD=x")
+			var stdout, stderr strings.Builder
+			cmd.Stdout, cmd.Stderr = &stdout, &stderr
+			err := cmd.Run()
+			var exit *exec.ExitError
+			if !errors.As(err, &exit) || exit.ExitCode() != exitUsage {
+				t.Fatalf("exit = %v, want %d\nstderr: %s", err, exitUsage, stderr.String())
+			}
+			if stderr.String() != want || stdout.String() != "" {
+				t.Fatalf("stderr = %q, stdout = %q; want only %q", stderr.String(), stdout.String(), want)
+			}
+		})
+	}
+}
 
 func TestTriadToSpecCron(t *testing.T) {
 	kind, runAt := triadToSpec("30 9 * * 1-5", "", 0)

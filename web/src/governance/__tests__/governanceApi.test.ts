@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  approveSchedulerTask,
   cancelSchedulerTask,
   editSchedulerTask,
   fetchMcpServers,
@@ -180,12 +179,6 @@ describe('governanceApi same-origin throwing fetch', () => {
   });
 
   it.each([
-    [
-      'approve',
-      'POST',
-      '/api/governance/scheduler/a%20b/approve',
-      () => approveSchedulerTask('a b'),
-    ],
     ['run', 'POST', '/api/governance/scheduler/a%20b/run', () => runSchedulerTask('a b')],
     ['pause', 'POST', '/api/governance/scheduler/a%20b/pause', () => pauseSchedulerTask('a b')],
     ['resume', 'POST', '/api/governance/scheduler/a%20b/resume', () => resumeSchedulerTask('a b')],

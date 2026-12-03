@@ -70,8 +70,8 @@ type schedulerRunRow struct {
 }
 
 // handleSchedulerList serves GET /api/governance/scheduler (GOV-03): the manageable
-// tasks (active + pending_approval) ordered by next fire via ListManageableTasks, so the
-// cockpit can approve a gated task on-screen. Read-only — mutates nothing. An unwired
+// tasks (active + pending_approval + paused) ordered by next fire via ListManageableTasks.
+// Read-only — mutates nothing. An unwired
 // provider → 503; a backend error → sanitized 502; no tasks → 200 {tasks: []}.
 func (s *Server) handleSchedulerList(w http.ResponseWriter, r *http.Request) {
 	if s.governance.Scheduler == nil {

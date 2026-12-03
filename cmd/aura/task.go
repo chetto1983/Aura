@@ -1,4 +1,4 @@
-// task subcommand dispatcher for `aura task {schedule|list|cancel|run_now|pause|resume|approve|runs|doctor}`
+// task subcommand dispatcher for `aura task {schedule|list|cancel|run_now|pause|resume|runs|doctor}`
 // (D-14 full triad CLI parity + D-17 doctor verb). Lives in package main alongside
 // cmd/aura/main.go's switch case "task". It mirrors runWeb/runWebDoctor: a hand-parsed
 // switch (no cobra — repo convention), config.LoadDB so no OPENROUTER_API_KEY is needed,
@@ -6,10 +6,10 @@
 // operator-testable without an LLM (SC#1 + the chaos/smoke scripts).
 //
 // The schedule path uses the shipped cron.ParseSchedule (gronx.IsValid before persist,
-// T-10-14) + DST-safe cron.NextRunAt, and scoring.ComputeTaskTier to route a
-// destructive payload to pending_approval (D-27). Persistence is raw parameterized SQL
-// over the pool (the status-aware INSERT + approve/runs/doctor aggregates that the
-// 10-02 store does not yet expose) — never string-concatenated, T-10-01.
+// T-10-14) + DST-safe cron.NextRunAt, and writes the row active: a message and an agent_job
+// are scheduled from a conversation, where the operator reviews or approves their card.
+// Persistence is raw parameterized SQL over the pool (the INSERT + runs/doctor aggregates
+// the store does not expose) — never string-concatenated, T-10-01.
 package main
 
 import (
@@ -28,13 +28,12 @@ import (
 	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/messagedrafts"
-	"github.com/chetto1983/aura/internal/scoring"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-const taskUsage = "usage: aura task {schedule|list|cancel|run_now|pause|resume|approve|runs|doctor}"
+const taskUsage = "usage: aura task {schedule|list|cancel|run_now|pause|resume|runs|doctor}"
 
 func runTask(args []string) {
 	if len(args) < 1 {
@@ -57,8 +56,6 @@ func runTask(args []string) {
 		taskPause(ctx, cfg, args[1:])
 	case "resume":
 		taskResume(ctx, cfg, args[1:])
-	case "approve":
-		taskApprove(ctx, cfg, args[1:])
 	case "runs":
 		taskRuns(ctx, cfg, args[1:])
 	case "doctor":
@@ -79,16 +76,14 @@ func openTaskPool(ctx context.Context, cfg *config.Config) *pgxpool.Pool {
 	return pool
 }
 
-// taskSchedule parses the full at|every|cron triad (D-14) plus --max-steps
-// (amendment #19), validates via cron.ParseSchedule, computes the first fire and the
-// risk tier, and inserts the row as active or pending_approval (D-27).
+// taskSchedule parses the full at|every|cron triad (D-14), validates via cron.ParseSchedule,
+// computes the first fire, and inserts the row as active.
 func taskSchedule(ctx context.Context, cfg *config.Config, args []string) {
 	fs := flag.NewFlagSet("task schedule", flag.ExitOnError)
 	cronExpr := fs.String("cron", "", "cron expression (5 fields), e.g. '30 9 * * 1-5'")
 	at := fs.String("at", "", "one-shot RFC-3339 instant, e.g. 2030-01-01T09:30:00Z")
 	every := fs.Int("every", 0, "recurring interval in minutes (minimum 5)")
-	maxSteps := fs.Int("max-steps", 0, "agent step budget (kind=agent_job)")
-	kind := fs.String("kind", "", "reminder|agent_job|backup_postgres")
+	kind := fs.String("kind", "", "reminder|backup_postgres")
 	argsJSON := fs.String("args", "", "JSON payload, e.g. '{\"text\":\"...\"}'")
 	notify := fs.String("notify", "", "none|whatsapp|email|stdout|telegram")
 	telegramRecipients := fs.String("telegram-recipients", "", "with --notify=telegram: comma-separated Telegram user ids of linked accounts, or all")
@@ -102,6 +97,11 @@ func taskSchedule(ctx context.Context, cfg *config.Config, args []string) {
 	// A CLI row has no review and no draft (decision 38).
 	if *kind == string(cron.KindMessage) {
 		fmt.Fprintln(os.Stderr, "aura task schedule: kind=message is scheduled from a conversation, where the operator reviews it")
+		os.Exit(exitUsage)
+	}
+	// An agent_job's consent is the card its operator approves in the conversation; a CLI row has none.
+	if *kind == string(cron.KindAgentJob) {
+		fmt.Fprintln(os.Stderr, "aura task schedule: kind=agent_job is scheduled from a conversation, where the operator approves its card")
 		os.Exit(exitUsage)
 	}
 	if !cron.ValidNotifyRoute(*notify) {
@@ -120,12 +120,6 @@ func taskSchedule(ctx context.Context, cfg *config.Config, args []string) {
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "aura task schedule:", err)
 		os.Exit(exitUsage)
-	}
-
-	tier := scoring.ComputeTaskTier(scoring.TaskArgs{Kind: *kind, ScheduleKind: scheduleKind, Payload: payload})
-	status := "active"
-	if scoring.GateRecommended(tier) {
-		status = "pending_approval"
 	}
 
 	pool := openTaskPool(ctx, cfg)
@@ -156,8 +150,7 @@ func taskSchedule(ctx context.Context, cfg *config.Config, args []string) {
 		ScheduleKind: scheduleKind,
 		Spec:         spec,
 		Payload:      payload,
-		StepBudget:   *maxSteps,
-		Status:       status,
+		Status:       "active",
 		NextRunAt:    next,
 		NotifyRoute:  *notify,
 		IdentityID:   identityID,
@@ -167,10 +160,8 @@ func taskSchedule(ctx context.Context, cfg *config.Config, args []string) {
 		os.Exit(exitInfra)
 	}
 
-	fmt.Printf("scheduled %s (kind=%s, schedule=%s, risk=%s, status=%s)\n", id, *kind, scheduleKind, tier, status)
-	if status == "pending_approval" {
-		fmt.Printf("awaiting approval — run: aura task approve %s\n", id)
-	} else if !next.IsZero() {
+	fmt.Printf("scheduled %s (kind=%s, schedule=%s, status=active)\n", id, *kind, scheduleKind)
+	if !next.IsZero() {
 		fmt.Printf("next run: %s\n", next.UTC().Format(time.RFC3339))
 	}
 }
@@ -185,7 +176,6 @@ type scheduledTaskRow struct {
 	ScheduleKind string
 	Spec         cron.ScheduleSpec
 	Payload      []byte
-	StepBudget   int
 	Status       string
 	NextRunAt    time.Time
 	NotifyRoute  string
@@ -198,11 +188,11 @@ func insertScheduledTask(ctx context.Context, pool *pgxpool.Pool, row scheduledT
 	_, err := pool.Exec(ctx, `
 		INSERT INTO aura.scheduler_tasks
 			(id, kind, schedule_kind, cron_expr, every_minutes, run_at, tz, payload,
-			 step_budget, status, next_run_at, notify_route, identity_id, telegram_recipients)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
+			 status, next_run_at, notify_route, identity_id, telegram_recipients)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
 		row.ID, row.Kind, row.ScheduleKind,
 		nullableText(row.Spec.CronExpr), nullableInt(row.Spec.EveryMinutes), nullableTime(row.Spec.RunAt),
-		row.Spec.TZ, row.Payload, nullableInt(row.StepBudget), row.Status, nullableTime(row.NextRunAt),
+		row.Spec.TZ, row.Payload, row.Status, nullableTime(row.NextRunAt),
 		nullableText(row.NotifyRoute), row.IdentityID, row.Recipients)
 	return err
 }
@@ -302,8 +292,8 @@ func taskCancel(ctx context.Context, cfg *config.Config, args []string) {
 }
 
 // taskRunNow flips an active task's next_run_at to now() so the next tick claims it
-// immediately. A pending_approval task is refused (D-13: approval is the only path
-// out of pending_approval; run_now must not bypass it).
+// immediately. A pending_approval task is refused: only its message card's approval takes it
+// out of pending_approval, and run_now must not bypass it (D-13).
 func taskRunNow(ctx context.Context, cfg *config.Config, args []string) {
 	id := requireID("run_now", args)
 	pool := openTaskPool(ctx, cfg)
@@ -382,24 +372,6 @@ func exitCodeFor(err error) int {
 		return exitUsage
 	}
 	return exitInfra
-}
-
-// taskApprove is the only transition out of pending_approval (T-10-13). It flips
-// status to active so the gated task can fire.
-func taskApprove(ctx context.Context, cfg *config.Config, args []string) {
-	id := requireID("approve", args)
-	pool := openTaskPool(ctx, cfg)
-	defer pool.Close()
-
-	if err := cron.New(pool).ApproveTask(ctx, id); err != nil {
-		if errors.Is(err, cron.ErrTaskNotFound) {
-			fmt.Fprintf(os.Stderr, "aura task approve: %s is not awaiting approval (a scheduled message is approved from its message card)\n", id)
-			os.Exit(exitUsage)
-		}
-		fmt.Fprintln(os.Stderr, "aura task approve:", err)
-		os.Exit(exitInfra)
-	}
-	fmt.Printf("approved %s (now active)\n", id)
 }
 
 // taskRuns lists the agent_job_runs audit ledger, optionally filtered by --task.

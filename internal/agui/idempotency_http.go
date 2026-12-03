@@ -152,7 +152,6 @@ var httpMutationRoutes = map[string]mutationRouteMeta{
 	"POST /api/governance/plugins":                           httpMutationMeta("plugin_install"),
 	"POST /api/governance/plugins/{name}/upgrade":            httpMutationMeta("plugin_upgrade"),
 	"DELETE /api/governance/plugins/{name}":                  httpMutationMeta("plugin_remove"),
-	"POST /api/governance/scheduler/{id}/approve":            httpMutationMeta("scheduler_approve"),
 	"POST /api/governance/scheduler/{id}/run":                httpMutationMeta("scheduler_run"),
 	"POST /api/governance/scheduler/{id}/pause":              httpMutationMeta("scheduler_pause"),
 	"POST /api/governance/scheduler/{id}/resume":             httpMutationMeta("scheduler_resume"),

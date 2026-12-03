@@ -16,7 +16,7 @@ func TestCLIMutationCoverageHasCompleteIdempotencyMetadata(t *testing.T) {
 	}
 	for _, command := range []string{
 		"chat new", "chat resume", "chat archive", "chat delete", "chat rename",
-		"task schedule", "task cancel", "task run_now", "task approve",
+		"task schedule", "task cancel", "task run_now",
 		"identity grant", "identity revoke", "mcp install", "mcp remove", "skills create", "skills delete",
 	} {
 		if _, ok := cliMutationCommands[command]; !ok {
