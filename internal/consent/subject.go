@@ -11,12 +11,11 @@ import "slices"
 type Target struct{ Recipe, Tool string }
 
 // Subject is one destructive (tool, action) the consent allows, as the gateway's subjectFor
-// derives it. Recipients bind a send. Tried is the retired trial mark: migration 0169 drops it.
+// derives it. Recipients bind a send.
 type Subject struct {
 	Tool       string   `json:"tool"`
 	Action     string   `json:"action,omitempty"`
 	Recipients []string `json:"recipients,omitempty"`
-	Tried      bool     `json:"tried"`
 }
 
 // Consent is what a scheduled run of a task may call: the task's subjects, as its run loaded

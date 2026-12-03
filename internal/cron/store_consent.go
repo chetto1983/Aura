@@ -61,14 +61,13 @@ func (s *Store) CreateTaskWithConsent(ctx context.Context, p CreateTaskParams, s
 		for _, subject := range subjects {
 			if err := q.InsertTaskConsent(ctx, sqlc.InsertTaskConsentParams{
 				TaskID: row.ID, IdentityID: owner, Tool: subject.Tool, Action: subject.Action,
-				Recipients: subject.Recipients, Tried: subject.Tried,
+				Recipients: subject.Recipients,
 			}); err != nil {
 				return fmt.Errorf("consent %s %s: %w", subject.Tool, subject.Action, err)
 			}
 			if err := q.InsertConsentEvent(ctx, sqlc.InsertConsentEventParams{
 				TaskID: row.ID, IdentityID: owner, Kind: consentGranted, Tool: subject.Tool, Action: subject.Action,
-				Recipients: subject.Recipients, Tried: pgtype.Bool{Bool: subject.Tried, Valid: true},
-				Source: source, Actor: actor,
+				Recipients: subject.Recipients, Source: source, Actor: actor,
 			}); err != nil {
 				return fmt.Errorf("consent event %s %s: %w", subject.Tool, subject.Action, err)
 			}
@@ -110,7 +109,7 @@ func (s *Store) TaskConsent(ctx context.Context, taskID string) ([]consent.Subje
 	}
 	out := make([]consent.Subject, len(rows))
 	for i, row := range rows {
-		out[i] = consent.Subject{Tool: row.Tool, Action: row.Action, Recipients: row.Recipients, Tried: row.Tried}
+		out[i] = consent.Subject{Tool: row.Tool, Action: row.Action, Recipients: row.Recipients}
 	}
 	return out, nil
 }

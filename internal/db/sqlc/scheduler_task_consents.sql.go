@@ -13,12 +13,12 @@ import (
 
 const insertConsentEvent = `-- name: InsertConsentEvent :exec
 INSERT INTO aura.scheduler_task_consent_events (
-    task_id, identity_id, kind, tool, action, recipients, tried,
+    task_id, identity_id, kind, tool, action, recipients,
     run_id, source, actor, code
 )
 VALUES (
     $1, $2, $3, $4, $5,
-    $6::text[], $7, $8, $9, $10, $11
+    $6::text[], $7, $8, $9, $10
 )
 `
 
@@ -29,7 +29,6 @@ type InsertConsentEventParams struct {
 	Tool       string      `json:"tool"`
 	Action     string      `json:"action"`
 	Recipients []string    `json:"recipients"`
-	Tried      pgtype.Bool `json:"tried"`
 	RunID      pgtype.UUID `json:"run_id"`
 	Source     string      `json:"source"`
 	Actor      string      `json:"actor"`
@@ -44,7 +43,6 @@ func (q *Queries) InsertConsentEvent(ctx context.Context, arg InsertConsentEvent
 		arg.Tool,
 		arg.Action,
 		arg.Recipients,
-		arg.Tried,
 		arg.RunID,
 		arg.Source,
 		arg.Actor,
@@ -56,11 +54,11 @@ func (q *Queries) InsertConsentEvent(ctx context.Context, arg InsertConsentEvent
 const insertTaskConsent = `-- name: InsertTaskConsent :exec
 
 INSERT INTO aura.scheduler_task_consents (
-    task_id, identity_id, tool, action, recipients, tried
+    task_id, identity_id, tool, action, recipients
 )
 VALUES (
     $1, $2, $3, $4,
-    $5::text[], $6
+    $5::text[]
 )
 `
 
@@ -70,7 +68,6 @@ type InsertTaskConsentParams struct {
 	Tool       string      `json:"tool"`
 	Action     string      `json:"action"`
 	Recipients []string    `json:"recipients"`
-	Tried      bool        `json:"tried"`
 }
 
 // A scheduled agent_job's consent and its append-only events (migration 0165). Every statement
@@ -82,13 +79,12 @@ func (q *Queries) InsertTaskConsent(ctx context.Context, arg InsertTaskConsentPa
 		arg.Tool,
 		arg.Action,
 		arg.Recipients,
-		arg.Tried,
 	)
 	return err
 }
 
 const listTaskConsent = `-- name: ListTaskConsent :many
-SELECT tool, action, recipients, tried
+SELECT tool, action, recipients
 FROM aura.scheduler_task_consents
 WHERE task_id = $1
 ORDER BY tool, action
@@ -98,7 +94,6 @@ type ListTaskConsentRow struct {
 	Tool       string   `json:"tool"`
 	Action     string   `json:"action"`
 	Recipients []string `json:"recipients"`
-	Tried      bool     `json:"tried"`
 }
 
 func (q *Queries) ListTaskConsent(ctx context.Context, taskID pgtype.UUID) ([]ListTaskConsentRow, error) {
@@ -110,12 +105,7 @@ func (q *Queries) ListTaskConsent(ctx context.Context, taskID pgtype.UUID) ([]Li
 	items := []ListTaskConsentRow{}
 	for rows.Next() {
 		var i ListTaskConsentRow
-		if err := rows.Scan(
-			&i.Tool,
-			&i.Action,
-			&i.Recipients,
-			&i.Tried,
-		); err != nil {
+		if err := rows.Scan(&i.Tool, &i.Action, &i.Recipients); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

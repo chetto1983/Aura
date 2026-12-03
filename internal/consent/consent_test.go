@@ -90,7 +90,7 @@ func TestRecipientsReadsEveryRecipientField(t *testing.T) {
 func TestSubjectRoundTripsThroughJSON(t *testing.T) {
 	t.Parallel()
 	in := []Subject{
-		{Tool: "calendar__send_email", Recipients: []string{"a@x.it"}, Tried: true},
+		{Tool: "calendar__send_email", Recipients: []string{"a@x.it"}},
 		{Tool: "task", Action: "list"},
 	}
 	raw, err := json.Marshal(in)
@@ -105,7 +105,7 @@ func TestSubjectRoundTripsThroughJSON(t *testing.T) {
 		t.Fatalf("round trip = %+v", out)
 	}
 	for i := range in {
-		if in[i].Tool != out[i].Tool || in[i].Action != out[i].Action || in[i].Tried != out[i].Tried ||
+		if in[i].Tool != out[i].Tool || in[i].Action != out[i].Action ||
 			!slices.Equal(in[i].Recipients, out[i].Recipients) {
 			t.Errorf("subject %d: %+v != %+v", i, out[i], in[i])
 		}
