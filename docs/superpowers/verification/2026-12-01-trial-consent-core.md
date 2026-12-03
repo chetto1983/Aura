@@ -246,3 +246,52 @@ Superseded on 2026-12-03 by Task 4b: domains are no longer bound.
 - **An edit keeps the consent.** `UpdateTask` (`internal/cron/store_manage.go:181`) rewrites goal and schedule but not the consent, so the edited goal ran under the old card. The recipient check still held, which is what this run measured; voiding a consent on edit is not in this plan.
 - **A destructive call not on the card** (`outside_consent`, e.g. a delete) and the "no destructive action" card line were not driven live; they are pinned by `TestADestructiveCallOutsideTheConsentIsRefused` and `TestACardWithNothingDestructiveSaysSo`.
 - **`shell_exec` and the browser in a run** were not driven live.
+
+## Task 5: no trial; the card carries no ✓/⚠ (`6009c62e2`..`2e046538d`, 2026-12-03)
+
+**The stack.** The VM ran edge `68055c51a` (`/healthz` `build_commit`; the updater reported `current`), applied through the cockpit's update API with the operator's go. Migration head 169: neither consent table has a `tried` column. Mounted: `calendar` (PIM, 29 tools), `memory`, `whatsapp`; Gofer stays off.
+
+**Scenario: a new cockpit chat.** The request was the weekly `[aura-misura]` report: this week's events from the operator's Google calendar and the news on `https://go.dev/blog`, mailed to the operator's own address. The request did not say "nothing now".
+
+| Step | What happened |
+|---|---|
+| Before `task schedule` | Only `tool_search` (twice) and `calendar__list_accounts`, to find the address. No calendar read, no `web_fetch`, no send, no draft |
+| The card (cockpit) | "Strumenti distruttivi …": `calendar__send_email`, destinatari the operator's address, with no ✓/⚠. The canonical text reads `tools: - calendar__send_email (recipients: …)` |
+| The press | Claude approved its own test card. The task is `active` with first run 07/12 09:00 (Europe/Rome), one consent row and one `granted` event |
+| Run now | `completed` in 35 s with no card: `calendar__get_calendar_events` ok twice, `web_fetch` ok, `calendar__send_email` ok to the consented address |
+
+**Scenario: the operator's Telegram chat (Aura_bot).** The same request was sent in the long-lived Telegram conversation.
+
+| Step | What happened |
+|---|---|
+| The turn | `web_fetch go.dev/blog`, `calendar__list_accounts` and `calendar__get_calendar_events` ran, then a draft to the operator: "Ora mando l'email di prova a te". **The trial was still run.** Claude declined the draft, and the model stopped before scheduling ("hai rifiutato l'invio dell'email di prova") |
+| Why | That turn never loaded `task` through `tool_search`. The conversation's turn 43 (07:56 that morning, before the upgrade) holds the old `task` description with "do its work once now", and the new description never reached the conversation. Measured with a read-only query on `aura.conversation_turns`: the old text is at seq 43, the new one is absent |
+| The card on Telegram | Asked "Crea comunque l'attività, senza email di prova", the model scheduled. The Telegram card reads `strumenti:` then `- calendar__send_email (destinatari: …)`, with no ✓/⚠. Claude declined it, and nothing was created |
+
+**Cleanup.** The cockpit task was cancelled (200). Its conversation was deleted (204, then 404). The Telegram messages stay in the operator's bot chat, tagged `[aura-misura]`. No open card is left, and every agent_job created on 2026-12-03 is cancelled. One report mail is in the operator's inbox ("Report settimanale – settimana del 30/11/2026").
+
+**CI on `68055c51a`.** Green except two jobs:
+- **Agent Memory MRS.** `TestAgentMemoryCLILiveSearchP95` measured p95 2203 ms against its hard 1000 ms budget on the shared runner, which also fails `suite_integrity`. The same job was green on `cad334f30`. Nothing between the two SHAs touches memory: they differ only in the cockpit card, docs, test comments and a peer's docs.
+- **Test ledger.** It fails as a consequence of that job.
+
+Both are open with the operator.
+
+**What Task 5 does not prove.**
+- **A conversation that loaded the old `task` description keeps following it** until it loads `task` again or the old turn leaves its context. On the VM that is the operator's Telegram chat. A fresh conversation schedules directly.
+- **The cockpit's old-card fallback** (a card parked with ✓/⚠ before the upgrade) was not driven live, because there was none to drive. It is pinned by `ScheduledConsentCard.test.tsx` and `TestACardParkedWithTheRetiredMarkStillCreatesItsTask`.
+
+## The plan's verdict (2026-12-03)
+
+**What holds live, on the lab VM:**
+- an agent_job exists only after the operator accepts its card;
+- the card lists only the destructive actions with their recipients, the same in the cockpit and on Telegram;
+- a run's reads, `web_fetch` and calendar calls run freely;
+- a consented send reaches its recipient;
+- a send to another recipient is refused `recipient` before it leaves, the run fails, and a `refused` event is written;
+- tasks from before the consent were paused at upgrade (Task 2).
+
+**Score: 9.5, not above 9.8.** The gaps:
+1. **The stale description.** In a conversation that loaded the old `task` description, the model still runs a trial.
+2. **CI.** It is not all green on the pushed SHA: the shared-runner latency gate above.
+3. **Gofer.** Its sends are not recipient-bound yet (handed to the Gofer session), so Gofer stays off.
+4. **An edit keeps the consent.** Not in this plan.
