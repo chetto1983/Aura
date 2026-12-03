@@ -5,6 +5,7 @@ import { IdentityAccessPanel } from './IdentityAccessPanel';
 import { ModelSettingsPanel } from './ModelSettingsPanel';
 import { ChatGPTPlanConnection } from './ChatGPTPlanConnection';
 import { ProfilePanel } from './ProfilePanel';
+import { SecurityPanel } from './SecurityPanel';
 import { SettingsRail } from './SettingsRail';
 import { SharedLinksSection } from './SharedLinksSection';
 import { TelegramLinkedAccounts } from './TelegramLinkedAccounts';
@@ -12,6 +13,7 @@ import { TelegramSettingsPanel } from './TelegramSettingsPanel';
 import { TELEGRAM_ACCOUNTS_KEY } from './settingsApi';
 import { MailAccountsSection } from './mail/MailAccountsSection';
 import { RemoteAccessPanel } from './remoteAccess/RemoteAccessPanel';
+import { useAuthulaProvider } from './securityApi';
 import { visibleSections, type SettingsSectionId } from './settingsSections';
 import { useSettingsSection } from './useSettingsSection';
 
@@ -24,12 +26,16 @@ interface SettingsWorkspaceProps {
 // firing at once. It is a rail + pane now: the rail is the map, and only the selected pane mounts,
 // so opening Settings no longer costs a roster fetch, a Telegram availability probe and a settings
 // read nobody asked for. A member's rail carries only the personal sections (profile, mail and
-// calendar); the runtime and access panes are the administrator's, dropped from the rail here and
-// gated server-side by RequireCapability on every route.
+// calendar, security); the runtime and access panes are the administrator's, dropped from the rail here and
+// gated server-side by RequireCapability on every route. The security pane drives Authula's own
+// routes, so it is on the rail only when the deployment signs in through Authula.
 export default function SettingsWorkspace({ onCreateIdentity }: SettingsWorkspaceProps) {
   const { t } = useTranslation();
   const { isAdmin, isLoading } = useCapabilities();
-  const sections = visibleSections(isAdmin);
+  const authula = useAuthulaProvider();
+  const sections = visibleSections(isAdmin).filter(
+    (candidate) => candidate.id !== 'security' || authula,
+  );
   const { section, setSection } = useSettingsSection(sections);
 
   if (isLoading) {
@@ -67,6 +73,8 @@ function SettingsPane({
       return isAdmin ? <ProfilePanel /> : <MemberProfile />;
     case 'mail':
       return <MailAccountsSection />;
+    case 'security':
+      return <SecurityPanel />;
     case 'model':
       return <ModelSettingsPanel groups={['routing']} />;
     case 'budget':

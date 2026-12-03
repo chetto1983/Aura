@@ -111,6 +111,17 @@ func enrollPasswordUser(t *testing.T, ctx context.Context, provider *Provider, s
 // the cockpit's security page does, and returns the base32 secret.
 func enrollTOTP(t *testing.T, handler http.Handler, session *http.Cookie) string {
 	t.Helper()
+	secret, pending := enableTOTP(t, handler, session)
+	confirm := serve(handler, cockpitTOTPVerify(pending, totpCode(t, secret, time.Now())))
+	if confirm.Code != http.StatusOK {
+		t.Fatalf("/totp/verify at enrolment answered %d %s, want 200", confirm.Code, strings.TrimSpace(confirm.Body.String()))
+	}
+	return secret
+}
+
+// enableTOTP starts an enrolment and returns its base32 secret and the pending cookie.
+func enableTOTP(t *testing.T, handler http.Handler, session *http.Cookie) (string, *http.Cookie) {
+	t.Helper()
 	enableReq := cockpitAuthPost("/auth/totp/enable", "{}")
 	enableReq.AddCookie(session)
 	enable := serve(handler, enableReq)
@@ -127,14 +138,7 @@ func enrollTOTP(t *testing.T, handler http.Handler, session *http.Cookie) string
 	if err != nil || uri.Query().Get("secret") == "" {
 		t.Fatalf("/totp/enable returned no secret in %q (err %v)", body.TotpURI, err)
 	}
-	secret := uri.Query().Get("secret")
-
-	pending := requireSetCookie(t, enable, totpconstants.CookieTOTPPending)
-	confirm := serve(handler, cockpitTOTPVerify(pending, totpCode(t, secret, time.Now())))
-	if confirm.Code != http.StatusOK {
-		t.Fatalf("/totp/verify at enrolment answered %d %s, want 200", confirm.Code, strings.TrimSpace(confirm.Body.String()))
-	}
-	return secret
+	return uri.Query().Get("secret"), requireSetCookie(t, enable, totpconstants.CookieTOTPPending)
 }
 
 func signInBody(email, password string) string {

@@ -41,12 +41,19 @@ type coreServicesProvider interface {
 	CoreServices() *authulaservices.CoreServices
 }
 
+// validatorBackend is what the Validator reads: the session services, and for
+// AccountState the TOTP record, which no CoreServices member exposes.
+type validatorBackend interface {
+	coreServicesProvider
+	totpEnabled(ctx context.Context, userID string) (bool, error)
+}
+
 // Validator is the cookie-validation core the agui boundary injects in place of the
 // HMAC verifySession when the provider is authula. It owns no HTTP semantics — it
 // returns the Aura identity UUID or ErrNoSession; the agui layer keeps the redirect /
 // 401 / existence-recheck behaviour.
 type Validator struct {
-	provider coreServicesProvider
+	provider validatorBackend
 	resolver userResolver
 }
 
@@ -59,7 +66,7 @@ type SessionIdentity struct {
 
 // NewValidator binds the validate core to the constructed provider + the identity link
 // resolver. Both must be non-nil at the authula composition root.
-func NewValidator(p coreServicesProvider, r userResolver) *Validator {
+func NewValidator(p validatorBackend, r userResolver) *Validator {
 	return &Validator{provider: p, resolver: r}
 }
 

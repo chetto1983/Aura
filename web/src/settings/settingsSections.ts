@@ -1,7 +1,18 @@
-import { Cloud, Gauge, Link2, Mail, Send, Server, UserRound, Users, Waypoints } from 'lucide-react';
+import {
+  Cloud,
+  Gauge,
+  Link2,
+  Mail,
+  Send,
+  Server,
+  ShieldCheck,
+  UserRound,
+  Users,
+  Waypoints,
+} from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
-// The Settings rail (Material's "15+ settings belong on their own screens"): nine panes in
+// The Settings rail (Material's "15+ settings belong on their own screens"): ten panes in
 // three groups instead of one scroll, of which a member sees only the personal group.
 // `labelKey` is deliberately the PANE'S OWN heading key, not a rail-only string — the entry that
 // opens a section and the section's title are then the same string by construction and cannot
@@ -9,6 +20,7 @@ import type { LucideIcon } from 'lucide-react';
 export type SettingsSectionId =
   | 'profile'
   | 'mail'
+  | 'security'
   | 'model'
   | 'budget'
   | 'backends'
@@ -43,6 +55,13 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDef[] = [
     group: 'personal',
     icon: Mail,
     labelKey: 'settings.mail.heading',
+    adminOnly: false,
+  },
+  {
+    id: 'security',
+    group: 'personal',
+    icon: ShieldCheck,
+    labelKey: 'settings.security.heading',
     adminOnly: false,
   },
   {

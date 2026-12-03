@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -156,7 +158,7 @@ func TestBuildAuthDepsRequiresAuthulaConfig(t *testing.T) {
 	}()
 	_, provider, err := buildAuthDeps(context.Background(), &chatEnv{
 		cfg: &config.Config{},
-	})
+	}, nil)
 
 	if err == nil {
 		t.Fatal("buildAuthDeps succeeded without Authula DSN+secret, want boot failure")
@@ -166,6 +168,15 @@ func TestBuildAuthDepsRequiresAuthulaConfig(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "authula") {
 		t.Fatalf("error = %q, want authula configuration context", err)
+	}
+}
+
+// A refused session reaches /api/me as an error, never as an all-false account.
+func TestAccountStateReaderPassesTheRefusalThrough(t *testing.T) {
+	read := accountStateReader(webauth.NewValidator(nil, nil))
+	state, err := read(httptest.NewRequest(http.MethodGet, "/api/me", nil))
+	if !errors.Is(err, webauth.ErrNoSession) {
+		t.Fatalf("read = %+v, %v; want ErrNoSession", state, err)
 	}
 }
 

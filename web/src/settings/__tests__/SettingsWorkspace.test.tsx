@@ -47,11 +47,16 @@ const ADMIN = [
 // Every identity holds governance.write; what a member lacks is identity.create.
 const MEMBER = ['agent.run', 'governance.read', 'governance.write', 'share.public'];
 
-function stubFetch(capabilities: readonly string[]) {
+function stubFetch(capabilities: readonly string[], { authula = false } = {}) {
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (authula && url.includes('/api/auth/config')) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ provider: 'authula' }), { status: 200 }),
+        );
+      }
       if (url.includes('/api/me')) {
         return Promise.resolve(
           new Response(JSON.stringify({ identity_id: 'local', capabilities }), { status: 200 }),
@@ -168,6 +173,22 @@ describe('SettingsWorkspace', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Mail and calendar' }));
     expect(screen.getByText('Mail accounts panel')).toBeTruthy();
+  });
+
+  it('adds the security pane to a member rail when the deployment signs in through Authula', async () => {
+    stubFetch(MEMBER, { authula: true });
+    renderWorkspace();
+
+    const security = await screen.findByRole('button', { name: 'Security' });
+    const rail = screen.getByRole('navigation', { name: 'Settings sections' });
+    expect(
+      within(rail)
+        .getAllByRole('button')
+        .map((button) => button.textContent.trim()),
+    ).toEqual(['Your profile', 'Mail and calendar', 'Security']);
+
+    fireEvent.click(security);
+    expect(screen.getByRole('heading', { name: 'Security' })).toBeTruthy();
   });
 
   it('keeps the ChatGPT account on the profile pane for a member, not for an admin', async () => {

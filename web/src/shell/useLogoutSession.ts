@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { readCookie, readJSON, stringField, valueOrFallback } from '../auth/authConfig';
+import { authulaPostHeaders, fetchAuthulaConfig } from '../auth/authConfig';
 
 // Kept out of AppShell.tsx, which sits at the 600-line cap.
 
@@ -10,49 +10,11 @@ interface LogoutTarget {
   body: string;
 }
 
-const defaultAuthulaBasePath = '/auth';
-const defaultCSRFCookieName = '__Host-authula_csrf_token';
-const defaultCSRFHeaderName = 'X-AUTHULA-CSRF-TOKEN';
-
 async function loadLogoutTarget(): Promise<LogoutTarget | null> {
-  try {
-    const res = await fetch('/api/auth/config', {
-      headers: { Accept: 'application/json' },
-      credentials: 'same-origin',
-    });
-    if (!res.ok) return null;
-    const raw = await readJSON(res);
-    if (stringField(raw, 'provider') !== 'authula') return null;
-
-    const authBasePath = valueOrFallback(
-      stringField(raw, 'auth_base_path'),
-      defaultAuthulaBasePath,
-    );
-    const csrfCookieName = valueOrFallback(
-      stringField(raw, 'csrf_cookie_name'),
-      defaultCSRFCookieName,
-    );
-    const csrfHeaderName = valueOrFallback(
-      stringField(raw, 'csrf_header_name'),
-      defaultCSRFHeaderName,
-    );
-    const csrfToken = valueOrFallback(
-      stringField(raw, 'csrf_token'),
-      res.headers.get(csrfHeaderName) ?? readCookie(csrfCookieName),
-    );
-    if (csrfToken === '') return null;
-
-    return {
-      path: `${authBasePath}/sign-out`,
-      headers: {
-        'Content-Type': 'application/json',
-        [csrfHeaderName]: csrfToken,
-      },
-      body: '{}',
-    };
-  } catch {
-    return null;
-  }
+  const config = await fetchAuthulaConfig();
+  const headers = config === null ? null : authulaPostHeaders(config);
+  if (config === null || headers === null) return null;
+  return { path: `${config.basePath}/sign-out`, headers, body: '{}' };
 }
 
 // A 401 means the server holds no session for this cookie, so there is nothing left to end.

@@ -60,6 +60,9 @@ export function useCapabilities() {
     // The narrower notice: policies apply, standing approvals do not (server_production). Where
     // neither applies, policiesInert already says so.
     grantsInert: query.data?.policies_enforced === true && query.data.grants_applied === false,
+    // Undefined while loading, on an error, or from a daemon that predates the field, so the
+    // security section offers nothing it has not read.
+    totpEnabled: query.data?.totp_enabled,
   };
 }
 
