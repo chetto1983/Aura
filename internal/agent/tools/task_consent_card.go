@@ -17,13 +17,17 @@ import (
 const consentGoalRunes = 1000
 
 // noDestructiveTools is the card's tools line of a task whose runs take no destructive action.
-// No subject line can read so: each starts with its mark.
+// No subject line can read so: each starts with subjectMarker.
 const noDestructiveTools = "none"
+
+// subjectMarker starts each subject on the card's tools line: the cockpit reads a subject only
+// with it (web/src/approvals/scheduledConsent.ts), and Telegram shows each one as a list item.
+const subjectMarker = "- "
 
 // consentQuestion is the agent_job's approval card, one value per line, as
 // approvaltext.ScheduledConsentKey parses it. It lists the destructive subjects its runs may take,
-// each with its mark, ✓ when the trial ran it and ⚠ when not, and the recipients of a send; a task
-// with none says so. The goal is the only free text: flatLine keeps it on one line.
+// each with the recipients of a send; a task with none says so. The goal is the only free text:
+// flatLine keeps it on one line.
 func consentQuestion(job agentJob, subjects []consent.Subject, digest string) string {
 	tools := noDestructiveTools
 	if len(subjects) > 0 {
@@ -77,11 +81,7 @@ func checkGoalFits(payload []byte) error {
 }
 
 func subjectLine(s consent.Subject) string {
-	mark := "⚠"
-	if s.Tried {
-		mark = "✓"
-	}
-	line := mark + " " + strings.TrimSpace(s.Tool+" "+s.Action)
+	line := subjectMarker + strings.TrimSpace(s.Tool+" "+s.Action)
 	if len(s.Recipients) > 0 {
 		line += " (recipients: " + strings.Join(s.Recipients, ", ") + ")"
 	}

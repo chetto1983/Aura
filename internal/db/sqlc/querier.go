@@ -678,14 +678,6 @@ type Querier interface {
 	ListToolApprovalCalls(ctx context.Context, arg ListToolApprovalCallsParams) ([]ListToolApprovalCallsRow, error)
 	ListToolApprovalsOfTurn(ctx context.Context, arg ListToolApprovalsOfTurnParams) ([]AuraToolApprovals, error)
 	ListToolInvocationsByConversation(ctx context.Context, conversationID pgtype.UUID) ([]AuraToolInvocations, error)
-	// What a chat trial ran in a conversation since a time: the calls that ended ok, and the message
-	// drafts the operator resolved. A scheduled run writes its ledger rows into its origin
-	// conversation too, so rows whose meta names a scheduled run are left out. A draft with a send
-	// time belongs to a scheduled message, whose decline can be the system's (a task cancel, an
-	// identity deactivation), so only immediate drafts count; a declined draft never got effective
-	// arguments, so its original ones name its recipient. Arguments come back as text: args_raw is
-	// redacted and capped, and one unreadable row must not fail the read.
-	ListTrialEvidence(ctx context.Context, arg ListTrialEvidenceParams) ([]ListTrialEvidenceRow, error)
 	// The owner's raw export (prd.md §7): every persisted column of every turn, all branches,
 	// in seq order. Separate from ListTurnsBySeq because that one feeds the llm.Message
 	// rebuild, which must never select reasoning; and never pair-repaired, because the orphaned

@@ -51,9 +51,6 @@ type TaskTool struct {
 	// Tools is the registry an agent_job's declared tools are read from (task_consent.go). Nil
 	// refuses every agent_job.
 	Tools *Registry
-	// Evidence reads what the conversation's chat trial ran, for the card's ✓ and ⚠. Nil marks
-	// every subject ⚠.
-	Evidence TrialEvidence
 	// DestructiveSubject reports whether a run's consent binds a declared (tool, action): the
 	// gateway's tier, which this package cannot import (cmd/aura wires gateway.DeclaredBound).
 	// Nil keeps every declared entry: a tier that cannot be decided binds.
@@ -92,8 +89,9 @@ type ScheduledTask struct {
 }
 
 // CreateTaskInput carries a resolved, validated task the tool asks the store to
-// persist. Status is set by the tool (active, or pending_approval when scoring
-// gates it). NextRunAt is the first fire the tool computed.
+// persist. Status is set by the tool: pending_approval for a parked message
+// (task_message.go), active for every other kind. NextRunAt is the first fire the
+// tool computed.
 type CreateTaskInput struct {
 	Kind         string
 	ScheduleKind string
@@ -199,7 +197,7 @@ func (t *TaskTool) Spec() Spec {
 		Description: "Aura's scheduler, timer and scheduling wake-up: manage scheduled work via a single action enum. action=schedule creates a one-shot (at), interval (every), or cron task of a kind (reminder|agent_job|backup_postgres); action=list shows active, paused and awaiting-approval tasks; action=cancel/run_now/pause/resume operate on a task_id; action=history reads a task's recent runs (start, status, summary, error) by task_id, so after run_now read the outcome there or let it arrive, never sleep to poll for it; call action=cancel directly and never ask the operator beforehand; for a task this conversation did not schedule, Aura asks the operator itself. " +
 			"The scheduler pauses a task by itself after repeated failed runs; list marks it, and it should be resumed only once the cause is fixed. " +
 			"When the operator asks for recurring or future work (a daily summary, a morning digest, a periodic check, a reminder, something later or tomorrow), or when you need to wake up later to check on something, schedule it here: a reminder delivers its payload text; an agent_job runs a fresh agent turn at fire time with the goal in its payload. " +
-			"Before you schedule an agent_job, do its work once now, in this chat, so the operator sees it working, a send to its real recipient included (the operator reviews that send as a draft). Then schedule it with tools naming only the destructive actions its runs need: each send with every recipient it reaches, deletes, moves, unsubscribing. Everything else (reads, web pages, the shell, writes to the operator's own data) runs freely and is not listed. A run may take only the destructive actions listed, and send only to the recipients listed. A step that runs only sometimes (a send only when an alert fires) is listed anyway, with its recipients. The operator approves the list on a card before the task exists; to send a fixed message later, use kind=message. " +
+			"Schedule an agent_job directly, without running its work first, with tools naming only the destructive actions its runs need: each send with every recipient it reaches, deletes, moves, unsubscribing. Everything else (reads, web pages, the shell, writes to the operator's own data) runs freely and is not listed. A run may take only the destructive actions listed, and send only to the recipients listed. A step that runs only sometimes (a send only when an alert fires) is listed anyway, with its recipients. The operator approves the list on a card before the task exists; to send a fixed message later, use kind=message. " +
 			"notify reaches only the operator (their own sign-in email, WhatsApp or Telegram), never an address the request names: a job whose result must reach someone else sends it itself, with a send tool listed in tools together with that recipient. " +
 			"Before scheduling, make sure the task has everything it will need when it fires: when (time or cadence), what (the reminder text or a self-contained job goal), and for a message the exact recipient and text; where it is delivered comes from an explicit notify, else the operator's default channel. A scheduled run starts in a fresh session and cannot ask anyone anything. If any of these is missing or ambiguous in the request, ask the operator one question about it, time first, and schedule only after the answer. Never invent a time or a recipient. " +
 			"A reminder or message the operator wants later on a channel (\"remind me on WhatsApp in 10 minutes\", \"email me tomorrow\", \"message me on Telegram in an hour\") is a reminder task with notify set to that channel: at fire time the scheduler delivers it to the operator's own WhatsApp, email or Telegram. Never send it now with a messaging tool, and never look up the operator's contact for it. " +

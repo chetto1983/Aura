@@ -63,8 +63,8 @@ var taskCancelCards = []lineCard{{
 }}
 
 // scheduledConsentCards mirror the task tool's agent_job card (tools.consentQuestion): what the
-// task does, when, and the destructive subjects its runs may use, each marked ✓ (the chat trial ran
-// it) or ⚠, or "none" when its runs take no destructive action.
+// task does, when, and the destructive subjects its runs may use, each a "- " line with the
+// recipients of a send, or "none" when its runs take no destructive action.
 var scheduledConsentCards = []lineCard{{
 	key:           ScheduledConsentKey,
 	header:        "Approve this scheduled agent_job and the destructive tools its runs may use?",

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"strings"
 	"time"
 
@@ -14,20 +13,10 @@ import (
 	"github.com/chetto1983/aura/internal/scoring"
 )
 
-// An agent_job is born from a trial: the model does the work once in the chat, then schedules it
-// naming the destructive actions its runs will take; everything else runs freely. The operator
-// approves that list on the task's own card, each subject marked ✓ when this conversation's last
-// 24 hours ran it, and the accept creates the task with its consent in one transaction
-// (docs/superpowers/specs/2026-12-01-scheduled-task-trial-consent-design.md).
-
-// TrialEvidence reads what a conversation's chat trial ran since a time: its calls that ended ok
-// and the message drafts the operator resolved, never a scheduled run's rows.
-type TrialEvidence interface {
-	TrialEvidence(ctx context.Context, conversationID string, since time.Time) ([]consent.Evidence, error)
-}
-
-// trialWindow is how far back a card looks for the trial that marks a subject ✓.
-const trialWindow = 24 * time.Hour
+// The model schedules an agent_job directly, naming the destructive actions its runs will take
+// and the recipients of each send; everything else runs freely. The operator approves that list on
+// the task's own card, and the accept creates the task with its consent in one transaction
+// (docs/superpowers/specs/2026-12-01-scheduled-task-trial-consent-design.md, amended 2026-12-03).
 
 // consentField is the top-level argument an accepted card adds to the model's call. The schema
 // does not offer it, and Execute reads it only from a call the operator accepted.
@@ -93,11 +82,10 @@ func (t *TaskTool) reviewAgentJob(ctx context.Context, raw json.RawMessage, a ta
 	if err := checkGoalFits(job.args.Payload); err != nil {
 		return CallReview{}, err
 	}
-	declared, err := t.declaredSubjects(a.Tools)
+	subjects, err := t.declaredSubjects(a.Tools)
 	if err != nil {
 		return CallReview{}, err
 	}
-	subjects := consent.Mark(declared, t.trialEvidence(ctx))
 	if err := t.requireBindings(subjects); err != nil {
 		return CallReview{}, err
 	}
@@ -116,21 +104,6 @@ func (t *TaskTool) reviewAgentJob(ctx context.Context, raw json.RawMessage, a ta
 		Needed: true, Question: question, Presentation: card, ExecuteArgs: executeArgs, Binding: digest,
 		RanNote: "with the destructive actions the operator approved on its card",
 	}, nil
-}
-
-// trialEvidence reads this conversation's last 24 hours. The marks inform the operator and never
-// gate the schedule, so a read that fails marks every subject ⚠, and never ✓.
-func (t *TaskTool) trialEvidence(ctx context.Context) []consent.Evidence {
-	conversation := callerConversationID(ctx)
-	if t.Evidence == nil || conversation == "" {
-		return nil
-	}
-	evidence, err := t.Evidence.TrialEvidence(ctx, conversation, time.Now().Add(-trialWindow))
-	if err != nil {
-		slog.Warn("task: trial evidence unreadable; every subject is shown untried", "error_type", errorType(err))
-		return nil
-	}
-	return evidence
 }
 
 // withConsent is the call the accept runs: the model's arguments plus the top-level consent. A

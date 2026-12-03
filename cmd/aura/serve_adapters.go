@@ -38,7 +38,7 @@ import (
 // manifest path lists the tool's Spec without a half-wired store that would panic on a
 // nil-pointer method call.
 func newTaskTool(ts *cronTaskStore, notifier cron.Notifier, deploymentZone string, reg *tools.Registry, senders messagedrafts.SenderDirectory) *tools.TaskTool {
-	t := &tools.TaskTool{DeploymentZone: deploymentZone}
+	t := &tools.TaskTool{DeploymentZone: deploymentZone, DestructiveSubject: gateway.DeclaredBound}
 	if ts != nil {
 		t.Store = ts
 		t.Destinations = notifier
@@ -48,8 +48,6 @@ func newTaskTool(ts *cronTaskStore, notifier cron.Notifier, deploymentZone strin
 		t.Defaults = profiles
 		t.MessageDrafts = scheduledMessageDrafts{store: messagedrafts.NewStore(ts.pool).WithSenders(senders), reg: reg}
 		t.Tools = reg
-		t.Evidence = trialEvidence{pool: ts.pool, reg: reg}
-		t.DestructiveSubject = gateway.DeclaredBound
 	}
 	return t
 }

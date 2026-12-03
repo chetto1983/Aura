@@ -10,7 +10,7 @@ import (
 // lists only the calls a run's consent binds. Losing the wiring would keep every declared entry.
 func TestTheTaskToolDropsANonDestructiveDeclaration(t *testing.T) {
 	t.Parallel()
-	tool := newTaskTool(newCronTaskStore(nil, nil), nil, "UTC", tools.NewRegistry(), nil)
+	tool := newTaskTool(nil, nil, "UTC", nil, nil)
 	if tool.DestructiveSubject == nil {
 		t.Fatal("the task tool has no destructive classifier: every declared entry would be kept")
 	}

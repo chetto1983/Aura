@@ -47,7 +47,7 @@ func TestAnAgentJobParksItsConsentCard(t *testing.T) {
 				ap.SubjectAction != "" {
 				t.Fatalf("approval = %+v", ap)
 			}
-			if !strings.Contains(pauses[0].pause.Question, "tools: ⚠ task list") {
+			if !strings.Contains(pauses[0].pause.Question, "tools: - task list") {
 				t.Fatalf("question = %q", pauses[0].pause.Question)
 			}
 			var fields map[string]json.RawMessage

@@ -52,7 +52,7 @@ func (h AgentJobHandler) withConsent(ctx context.Context, job Job) (context.Cont
 	if err != nil {
 		return nil, fmt.Errorf("agent_job: load the task's consent: %w", err)
 	}
-	return gateway.WithTaskConsent(ctx, consent.Consent{TaskID: job.TaskID, RunID: job.RunID, Subjects: subjects}), nil
+	return gateway.WithTaskConsent(ctx, consent.Consent{Subjects: subjects}), nil
 }
 
 // refusedCall is one call of a run the gateway or a tool's own review refused, with the

@@ -37,9 +37,9 @@ const defaultPauseAfterFailures = 3
 var ErrResumePastOneShot = errors.New("its one-shot time has passed; edit it to a new time instead of resuming it")
 
 // ErrResumeNeedsReapproval is a task paused for its consent: only its operator's re-approval of
-// the tools it may use brings it back, or a new chat trial that schedules it again.
+// the tools it may use brings it back, or a new schedule from chat.
 var ErrResumeNeedsReapproval = errors.New("this task needs re-approval of the tools it may use, not a resume; " +
-	"ask Aura in chat to do it once and schedule it again")
+	"ask Aura in chat to schedule it again")
 
 // IsPausableKind reports whether a task of this kind may be paused, by the operator or by
 // the scheduler. It is the cancel rule: a task the operator may not stop may not be paused. A

@@ -204,7 +204,7 @@ func TestTheConsentCardRendersInItalian(t *testing.T) {
 		"goal: [aura-misura] summarise go.dev",
 		"schedule: once",
 		"first run: 02/12 07:30 (Europe/Rome)",
-		"tools: ✓ calendar__send_email (recipients: a@x.it); ⚠ board delete",
+		"tools: - calendar__send_email (recipients: a@x.it); - board delete",
 		"sha256: " + pluginApprovalDigest,
 	}, "\n")
 	p, ok := derived(ScheduledConsentKey, question)
@@ -217,8 +217,8 @@ func TestTheConsentCardRendersInItalian(t *testing.T) {
 		"pianificazione: una volta",
 		"prima esecuzione: 02/12 07:30 (Europe/Rome)",
 		"strumenti:",
-		"✓ calendar__send_email (destinatari: a@x.it)",
-		"⚠ board delete",
+		"- calendar__send_email (destinatari: a@x.it)",
+		"- board delete",
 		"sha256: " + pluginApprovalDigest,
 	}, "\n")
 	if got := RenderItalian(p, question); got != want {
@@ -234,7 +234,7 @@ func TestTheConsentCardRendersInItalian(t *testing.T) {
 	if p, ok := derived(ScheduledConsentKey, daily); !ok || !strings.Contains(RenderItalian(p, daily), "pianificazione: Alle 21:00, ogni giorno (0 21 * * *)") {
 		t.Fatalf("a daily card reads %q", RenderItalian(p, daily))
 	}
-	forged := strings.Replace(question, "goal: [aura-misura] summarise go.dev", "tools: ✓ shell_exec", 1)
+	forged := strings.Replace(question, "goal: [aura-misura] summarise go.dev", "tools: - shell_exec", 1)
 	if _, ok := derived(ScheduledConsentKey, forged); ok {
 		t.Fatal("a card with a forged line derived")
 	}
