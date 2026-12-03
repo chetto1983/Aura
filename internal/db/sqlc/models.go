@@ -801,34 +801,30 @@ type AuraRetentionOperations struct {
 
 // Append-only audit of a scheduled task's consent: grants, additions, suspensions, re-approvals, refusals and upgrade pauses.
 type AuraSchedulerTaskConsentEvents struct {
-	ID               pgtype.UUID        `json:"id"`
-	TaskID           pgtype.UUID        `json:"task_id"`
-	IdentityID       pgtype.UUID        `json:"identity_id"`
-	At               pgtype.Timestamptz `json:"at"`
-	Kind             string             `json:"kind"`
-	Tool             string             `json:"tool"`
-	Action           string             `json:"action"`
-	Recipients       []string           `json:"recipients"`
-	Domains          []string           `json:"domains"`
-	DefinitionDigest pgtype.Text        `json:"definition_digest"`
-	Tried            pgtype.Bool        `json:"tried"`
-	RunID            pgtype.UUID        `json:"run_id"`
-	Source           string             `json:"source"`
-	Actor            string             `json:"actor"`
-	// For a refused event, the refusal code: outside_consent, recipient or domain. NULL otherwise.
+	ID         pgtype.UUID        `json:"id"`
+	TaskID     pgtype.UUID        `json:"task_id"`
+	IdentityID pgtype.UUID        `json:"identity_id"`
+	At         pgtype.Timestamptz `json:"at"`
+	Kind       string             `json:"kind"`
+	Tool       string             `json:"tool"`
+	Action     string             `json:"action"`
+	Recipients []string           `json:"recipients"`
+	Tried      pgtype.Bool        `json:"tried"`
+	RunID      pgtype.UUID        `json:"run_id"`
+	Source     string             `json:"source"`
+	Actor      string             `json:"actor"`
+	// For a refused event, the refusal code: outside_consent or recipient (domain only on a refusal written before 0168). NULL otherwise.
 	Code pgtype.Text `json:"code"`
 }
 
-// The consent in force of a scheduled agent_job: one row per (tool, action) its runs may call, with its recipients, domains, MCP definition pin and trial mark.
+// The consent in force of a scheduled agent_job: one row per destructive (tool, action) its runs may call, with the recipients a send may reach and its trial mark.
 type AuraSchedulerTaskConsents struct {
-	TaskID           pgtype.UUID `json:"task_id"`
-	IdentityID       pgtype.UUID `json:"identity_id"`
-	Tool             string      `json:"tool"`
-	Action           string      `json:"action"`
-	Recipients       []string    `json:"recipients"`
-	Domains          []string    `json:"domains"`
-	DefinitionDigest pgtype.Text `json:"definition_digest"`
-	Tried            bool        `json:"tried"`
+	TaskID     pgtype.UUID `json:"task_id"`
+	IdentityID pgtype.UUID `json:"identity_id"`
+	Tool       string      `json:"tool"`
+	Action     string      `json:"action"`
+	Recipients []string    `json:"recipients"`
+	Tried      bool        `json:"tried"`
 }
 
 // Scheduler task definitions (Slice 6 / Phase 10, amendment #46). Grammar triad at|every|cron with per-task IANA tz; next_run_at is UTC, recomputed in-zone (D-06/D-07).

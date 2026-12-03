@@ -51,15 +51,13 @@ func (s *Store) CreateTaskWithConsent(ctx context.Context, p CreateTaskParams, s
 		for _, subject := range subjects {
 			if err := q.InsertTaskConsent(ctx, sqlc.InsertTaskConsentParams{
 				TaskID: row.ID, IdentityID: owner, Tool: subject.Tool, Action: subject.Action,
-				Recipients: subject.Recipients, Domains: subject.Domains,
-				DefinitionDigest: db.OptionalText(subject.DefinitionDigest), Tried: subject.Tried,
+				Recipients: subject.Recipients, Tried: subject.Tried,
 			}); err != nil {
 				return fmt.Errorf("consent %s %s: %w", subject.Tool, subject.Action, err)
 			}
 			if err := q.InsertConsentEvent(ctx, sqlc.InsertConsentEventParams{
 				TaskID: row.ID, IdentityID: owner, Kind: consentGranted, Tool: subject.Tool, Action: subject.Action,
-				Recipients: subject.Recipients, Domains: subject.Domains,
-				DefinitionDigest: db.OptionalText(subject.DefinitionDigest), Tried: pgtype.Bool{Bool: subject.Tried, Valid: true},
+				Recipients: subject.Recipients, Tried: pgtype.Bool{Bool: subject.Tried, Valid: true},
 				Source: source, Actor: actor,
 			}); err != nil {
 				return fmt.Errorf("consent event %s %s: %w", subject.Tool, subject.Action, err)
@@ -74,10 +72,10 @@ func (s *Store) CreateTaskWithConsent(ctx context.Context, p CreateTaskParams, s
 }
 
 // ConsentEvent is what a run records against its task's consent: the kind (refused), the refusal
-// code, and the subject it concerns, with the recipients or domains a destination check refused.
+// code, and the subject it concerns, with the recipients a send was refused.
 type ConsentEvent struct {
 	Kind, Code, Tool, Action string
-	Recipients, Domains      []string
+	Recipients               []string
 }
 
 // consentByRun is the source and the actor of the events a run writes.
@@ -101,8 +99,7 @@ func (s *Store) TaskConsent(ctx context.Context, taskID string) ([]consent.Subje
 	}
 	out := make([]consent.Subject, len(rows))
 	for i, row := range rows {
-		out[i] = consent.Subject{Tool: row.Tool, Action: row.Action, Recipients: row.Recipients, Domains: row.Domains,
-			DefinitionDigest: row.DefinitionDigest.String, Tried: row.Tried}
+		out[i] = consent.Subject{Tool: row.Tool, Action: row.Action, Recipients: row.Recipients, Tried: row.Tried}
 	}
 	return out, nil
 }
@@ -125,7 +122,7 @@ func (s *Store) RecordConsentEvents(ctx context.Context, taskID, runID string, e
 		for _, e := range events {
 			if err := q.InsertConsentEvent(ctx, sqlc.InsertConsentEventParams{
 				TaskID: task.id, IdentityID: task.owner, Kind: e.Kind, Tool: e.Tool, Action: e.Action,
-				Recipients: e.Recipients, Domains: e.Domains, RunID: run, Source: consentByRun, Actor: consentByRun,
+				Recipients: e.Recipients, RunID: run, Source: consentByRun, Actor: consentByRun,
 				Code: db.OptionalText(e.Code),
 			}); err != nil {
 				return fmt.Errorf("record consent event %s %s %s: %w", e.Kind, e.Tool, e.Action, err)
