@@ -125,6 +125,29 @@ that address in the call's arguments.
 6. **The image pin.** `compose.yaml` moves Gofer to the new fork tag and its digest, and
    `scripts/payload_manifest.txt` is regenerated.
 
+**Calendar tools email people too (measured 2026-12-03, operator's decision the same day).**
+- **What was measured.** Task 1 found that Gofer's calendar tools send mail to people:
+  - On CalDAV and JMAP without server scheduling, Gofer queues iTIP REQUEST and CANCEL over its
+    own SMTP (`calendar_meeting_caldav.go`, `calendar_notification.go`).
+  - On Google and Outlook, Gofer asks the provider to send.
+- **Where the recipients are.**
+  - `create_event` and `update_event` name the people in `guests`.
+  - Three calls email people their arguments do not name:
+    - `delete_event` cancels to every guest;
+    - `respond_to_event` answers the organizer, who can be an attacker who sent the invitation;
+    - `update_event` without `guests` notifies the existing guests.
+- **The operator chose the reply's pattern** ("Campo 'recipients'").
+  - Each calendar call that would email anyone takes a `recipients` field. Gofer computes everyone
+    it will email, cancellations to removed guests included, and refuses on any difference.
+  - `create_event` declares `["guests"]`.
+  - `update_event`, `delete_event` and `respond_to_event` declare `["recipients"]`.
+  - A calendar call that emails nobody (an event with no guests) needs no `recipients`.
+- **Aura's side changes with it.** For a tool with declared fields, a call that names no recipient
+  is not an error. The server has already refused any call that would email someone not named.
+  The `errNoRecipient` refusal stays for the hand-written rows (PIM, WhatsApp).
+- **The user's own addresses** may appear in `recipients` without being refused. The reply does
+  not go to them, so naming one widens nothing.
+
 ## Calls made here (the operator can overturn them)
 
 - **The `_meta` key is `recipient_fields`, with no prefix.** The MCP spec allows unprefixed
