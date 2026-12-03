@@ -200,16 +200,15 @@ A call matches only if every recipient or domain it names, canonicalised, is in 
 **Storage.** New tables, created in one migration:
 - **`aura.scheduler_task_consents`,** the consent in force, one row per subject:
   - `task_id` (FK, cascade), `tool`, `action` (default `''`);
-  - `recipients text[]` and `domains text[]`, NULL when not bound;
-  - `definition_digest text`, NULL for a built-in tool;
+  - `recipients text[]`, NULL when not bound (`domains text[]` and `definition_digest text` were dropped by migration 0168, 2026-12-03);
   - `tried boolean`, which records the card's ✓ or ⚠;
   - PK `(task_id, tool, action)`;
   - owner-isolation RLS like `gateway_approval_grants` (0099).
 - **`aura.scheduler_task_consent_events`,** the audit log, append-only with a trigger rejecting UPDATE, DELETE and TRUNCATE, like `tool_invocations` (0011/0016):
   - `id`, `task_id`, `identity_id`, `at`;
   - `kind`: `granted`, `added`, `suspended`, `reapproved`, `refused` or `upgraded_paused`;
-  - `tool`, `action`, `recipients`, `domains`, `definition_digest`, `tried`;
-  - `code` (migration 0167, 2026-12-02): on a `refused` event, the refusal's code (`outside_consent`, `recipient` or `domain`), NULL on other kinds;
+  - `tool`, `action`, `recipients`, `tried` (`domains` and `definition_digest` dropped by 0168);
+  - `code` (migration 0167, 2026-12-02): on a `refused` event, the refusal's code (`outside_consent` or `recipient`; `domain` stays accepted for the rows written before 2026-12-03), NULL on other kinds;
   - `run_id` (nullable FK to `agent_job_runs`);
   - `source`: the approval pause token of the card, `button:<run id>|<index>`, `cli`, `migration`, or `run` for a refusal;
   - `actor`: the operator id, or `run`.
