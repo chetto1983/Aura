@@ -215,7 +215,7 @@ var allowedAttributeValues = map[AttributeKey]map[string]struct{}{
 		"panic", "hook_error", "breaker_open", "consumer_stopped", "empty_response", "tool_args_truncated", "tool_call_leaked", "tool_terminal", "refused", "denied",
 		"accepted", "declined", "replayed", "conflict", "in_progress", "indeterminate", "skipped", "allow", "result", "fail_open",
 		"succeeded", "dead_letter", "retry_scheduled", "invalid",
-		"user", "teacher", "memory", "seeds", "greeting", "fallback", "undecided", "ask", "outside_consent", "recipient", "domain", ValueOther,
+		"user", "teacher", "memory", "seeds", "greeting", "fallback", "undecided", "ask", "outside_consent", "recipient", ValueOther,
 	),
 	AttributeErrorClass: finiteSet("none", "canceled", "timeout", "unavailable", "invalid", "conflict", "permission", "panic", "internal", ValueOther),
 	AttributeState:      finiteSet("starting", "running", "ready", "degraded", "draining", "stopped", "pending", "in_progress", "completed", "failed", "indeterminate", "expired", ValueOther),

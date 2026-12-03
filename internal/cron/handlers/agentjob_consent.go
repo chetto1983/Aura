@@ -27,9 +27,9 @@ type TaskConsents interface {
 }
 
 // ConsentRefusal is one call a run was refused against its consent: the refusal code
-// (gateway.IsConsentRefusal), and the subject with the recipients or domains it would have
-// reached. The code tells a recipient or domain refusal whose arguments could not be read, which
-// names none, from a subject the consent does not list.
+// (gateway.IsConsentRefusal), and the subject with the recipients a send would have reached. The
+// code tells a recipient refusal whose arguments could not be read, which names none, from a
+// subject the consent does not list.
 type ConsentRefusal struct {
 	Code string
 	consent.Subject
@@ -56,13 +56,12 @@ func (h AgentJobHandler) withConsent(ctx context.Context, job Job) (context.Cont
 }
 
 // refusedCall is one call of a run the gateway or a tool's own review refused, with the
-// recipients a send, or the domain a fetch, refused against the consent would have reached.
+// recipients a send refused against the consent would have reached.
 type refusedCall struct {
 	code       string
 	tool       string
 	action     string
 	recipients []string
-	domains    []string
 }
 
 // refusedCallOf reads a refused call from its end event; ok is false for any other event. ctx is
@@ -80,14 +79,9 @@ func (h AgentJobHandler) refusedCallOf(ctx context.Context, inv *agent.ToolInvoc
 			spec, raw := tool.Spec(), json.RawMessage(inv.Arguments)
 			call.tool, call.action = gateway.ConsentSubject(spec, raw)
 			if gateway.IsConsentRefusal(call.code) {
-				var recipients []string
-				recipients, call.domains = gateway.OutsideConsent(ctx, spec, raw)
-				call.recipients = safeRecipients(recipients)
+				call.recipients = safeRecipients(gateway.OutsideConsent(ctx, spec, raw))
 			}
 		}
-	}
-	if inv.RefusedDomain != "" {
-		call.domains = []string{inv.RefusedDomain}
 	}
 	return call, true
 }
@@ -150,7 +144,7 @@ func (h AgentJobHandler) recordRefusals(ctx context.Context, job Job, refused []
 	for _, c := range refused {
 		if gateway.IsConsentRefusal(c.code) {
 			refusals = append(refusals, ConsentRefusal{Code: c.code, Tool: c.tool, Action: c.action,
-				Recipients: c.recipients, Domains: c.domains})
+				Recipients: c.recipients})
 		}
 	}
 	if len(refusals) == 0 {

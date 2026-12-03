@@ -112,16 +112,6 @@ func argKeySummary(rawArgs json.RawMessage) string {
 	return b.String()
 }
 
-// denyMarkers is the meta of a deny fact: the verdict, the call's tier and the refusal's markers.
-func denyMarkers(tier scoring.RiskTier, marker map[string]any) map[string]any {
-	meta := map[string]any{
-		"gateway_verdict": string(Deny),
-		"gateway_tier":    string(tier),
-	}
-	maps.Copy(meta, marker)
-	return meta
-}
-
 // stampScheduledRun names the scheduled run a ledger row belongs to, so a refusal in a run is
 // found by its run like the run's other rows, and a trial never reads a run's row as evidence.
 func stampScheduledRun(ctx context.Context, meta map[string]any) {
@@ -136,8 +126,8 @@ func stampScheduledRun(ctx context.Context, meta map[string]any) {
 // identity's deny policy (reason=policy), an outbound send no review covers
 // (reason=message_review), a person's verb in a run with no person (reason=needs_person), a
 // call that needs the operator but was not parked for one (reason=approval_not_parked) and a
-// scheduled run's call its consent does not cover (reason=outside_consent, recipient or
-// domain); marker carries which, and a scheduled run's fact names its run. This is the only legal
+// scheduled run's call its consent does not cover (reason=outside_consent or recipient);
+// marker carries which, and a scheduled run's fact names its run. This is the only legal
 // terminal shape (migration 0011 event_kind ∈ {'start','end'}); because the call never
 // executes, a lone `end` row is correct — the 35-05 reconciler's start∧¬end anti-join never
 // flags it, and a denied triple never later executes (a model retry yields a fresh
@@ -147,7 +137,11 @@ func (g *Gateway) recordDenyFact(ctx context.Context, spec tools.Spec, key Reser
 	if g.store == nil {
 		return
 	}
-	meta := denyMarkers(tier, marker)
+	meta := map[string]any{
+		"gateway_verdict": string(Deny),
+		"gateway_tier":    string(tier),
+	}
+	maps.Copy(meta, marker)
 	stampScheduledRun(ctx, meta)
 	ev := toolinvocations.Event{
 		ConversationID: key.ConversationID,

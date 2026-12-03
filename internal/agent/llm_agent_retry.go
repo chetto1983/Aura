@@ -121,7 +121,7 @@ func (a *LlmAgent) execTool(ctx context.Context, tool tools.Tool, mutating bool,
 		// they need to close the row they opened. Inert unless the dispatch is also
 		// marked delegated (a swarm worker, a scheduled job): a Runner-observed call keeps
 		// the Runner's richer end.
-		ctx = gateway.WithReservationKey(ctx, key, spec, args, time.Now())
+		ctx = gateway.WithReservationKey(ctx, key, spec.Name, args, time.Now())
 		verdict, derr := a.gateway.Decide(ctx, spec, args, key)
 		// Read the claim BEFORE the error check: Decide can acquire the operation and then
 		// fail on the policy reservation that follows it, and returning early here left that

@@ -57,17 +57,18 @@ func everyToolOf(reg *tools.Registry) *taskConsents {
 	return c
 }
 
-// calendarList is a mounted read the consent of the tests below does not list.
-type calendarList struct{ executions int }
+// calendarDelete is a mounted destructive call the consent of the tests below does not list: a run's
+// consent binds only destructive calls.
+type calendarDelete struct{ executions int }
 
-func (*calendarList) Spec() tools.Spec {
-	return tools.Spec{Name: "calendar__list_events", MCPServer: "calendar", Parameters: json.RawMessage(`{"type":"object"}`),
-		TrustedRecipeSource: "recipe:calendar", TrustedRecipeTool: "list_events"}
+func (*calendarDelete) Spec() tools.Spec {
+	return tools.Spec{Name: "calendar__delete_email", MCPServer: "calendar", Parameters: json.RawMessage(`{"type":"object"}`),
+		Mutating: true, Destructive: true, TrustedRecipeSource: "recipe:calendar", TrustedRecipeTool: "delete_email"}
 }
 
-func (c *calendarList) Execute(context.Context, json.RawMessage) (tools.ToolResult, error) {
+func (c *calendarDelete) Execute(context.Context, json.RawMessage) (tools.ToolResult, error) {
 	c.executions++
-	return tools.ToolResult{Preview: "no events"}, nil
+	return tools.ToolResult{Preview: "deleted"}, nil
 }
 
 const consentTaskID, consentRunID = "33333333-3333-4333-8333-333333333333", "44444444-4444-4444-8444-444444444444"
@@ -108,37 +109,75 @@ func TestARunWithARefusedCallSettlesFailed(t *testing.T) {
 	for name, g := range gateways {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			calendar := &calendarList{}
+			calendar := &calendarDelete{}
 			registry := jobRegistry()
 			registry.Register(calendar)
 			consents := approved(consent.Subject{Tool: "loop"})
 			client := agenttest.NewFakeClient(
 				agenttest.ToolCallTurn(agenttest.MakeToolCall("c1", "loop", `{"n":1}`)),
-				agenttest.ToolCallTurn(agenttest.MakeToolCall("c2", "calendar__list_events", `{}`)),
-				agenttest.TextChunks("stop", "I could not read the calendar."),
+				agenttest.ToolCallTurn(agenttest.MakeToolCall("c2", "calendar__delete_email", `{}`)),
+				agenttest.TextChunks("stop", "I could not delete the mail."),
 			)
 			h := AgentJobHandler{Deps: AgentDeps{Client: client, Registry: registry, Gateway: g, Consents: consents}}
 			ctx := identityctx.WithIdentityID(context.Background(), messageOwner)
 			summary, err := h.Run(ctx, consentJob())
-			if _, ok := errors.AsType[refusedCallsError](err); !ok || !strings.Contains(err.Error(), "outside_consent: calendar__list_events") {
-				t.Fatalf("Run err = %v, want the run failed naming outside_consent: calendar__list_events", err)
+			if _, ok := errors.AsType[refusedCallsError](err); !ok || !strings.Contains(err.Error(), "outside_consent: calendar__delete_email") {
+				t.Fatalf("Run err = %v, want the run failed naming outside_consent: calendar__delete_email", err)
 			}
 			if calendar.executions != 0 {
 				t.Fatal("the call outside the consent ran")
 			}
-			if !strings.Contains(summary, "I could not read the calendar.") {
+			if !strings.Contains(summary, "I could not delete the mail.") {
 				t.Errorf("summary = %q, want the model's own words kept", summary)
 			}
 			consents.mu.Lock()
 			defer consents.mu.Unlock()
-			if len(consents.recorded) != 1 || consents.recorded[0].Tool != "calendar__list_events" ||
+			if len(consents.recorded) != 1 || consents.recorded[0].Tool != "calendar__delete_email" ||
 				len(consents.runs) != 1 || consents.runs[0] != consentTaskID+"/"+consentRunID {
-				t.Fatalf("recorded = %+v for %v, want one refused calendar__list_events for this run", consents.recorded, consents.runs)
+				t.Fatalf("recorded = %+v for %v, want one refused calendar__delete_email for this run", consents.recorded, consents.runs)
 			}
 			if len(consents.loaded) != 1 || consents.loaded[0] != consentTaskID {
 				t.Fatalf("consent loaded for %v, want the job's task once", consents.loaded)
 			}
 		})
+	}
+}
+
+// calendarRead is a mounted read: the consent does not bind it, so a run calls it unlisted.
+type calendarRead struct{ executions int }
+
+func (*calendarRead) Spec() tools.Spec {
+	return tools.Spec{Name: "calendar__get_calendar_events", MCPServer: "calendar", Parameters: json.RawMessage(`{"type":"object"}`),
+		TrustedRecipeSource: "recipe:calendar", TrustedRecipeTool: "get_calendar_events"}
+}
+
+func (c *calendarRead) Execute(context.Context, json.RawMessage) (tools.ToolResult, error) {
+	c.executions++
+	return tools.ToolResult{Preview: "no events"}, nil
+}
+
+// The 2026-12-03 VM case: a run read the operator's own calendar and was refused. A call that is
+// not destructive runs under an empty consent, on every profile, and the run completes.
+func TestARunReadsWhatItsConsentDoesNotList(t *testing.T) {
+	t.Parallel()
+	for name, g := range map[string]*gateway.Gateway{
+		"dev":      gateway.New(config.ProfileDev, &ledgerStore{}),
+		"hardened": gateway.New(config.ProfileSingleUserHardened, &ledgerStore{}),
+	} {
+		calendar := &calendarRead{}
+		registry := jobRegistry()
+		registry.Register(calendar)
+		consents := approved()
+		client := agenttest.NewFakeClient(
+			agenttest.ToolCallTurn(agenttest.MakeToolCall("r1", "calendar__get_calendar_events", `{}`)),
+			agenttest.TextChunks("stop", "No events today."),
+		)
+		h := AgentJobHandler{Deps: AgentDeps{Client: client, Registry: registry, Gateway: g, Consents: consents}}
+		summary, err := h.Run(identityctx.WithIdentityID(context.Background(), messageOwner), consentJob())
+		if err != nil || calendar.executions != 1 || len(consents.recorded) != 0 || !strings.Contains(summary, "No events today.") {
+			t.Fatalf("%s: Run = %q, %v after %d reads, recorded %+v; want the read run and the run completed",
+				name, summary, err, calendar.executions, consents.recorded)
+		}
 	}
 }
 
@@ -168,10 +207,10 @@ func TestARefusedMultiplexedCallNamesItsAction(t *testing.T) {
 func TestARefusedCallIsNotRetriedAsTransient(t *testing.T) {
 	t.Parallel()
 	registry := jobRegistry()
-	registry.Register(&calendarList{})
+	registry.Register(&calendarDelete{})
 	bad := &openai_compat.HTTPError{StatusCode: 502}
 	client := agenttest.NewFakeClient(
-		agenttest.ToolCallTurn(agenttest.MakeToolCall("c1", "calendar__list_events", `{}`)),
+		agenttest.ToolCallTurn(agenttest.MakeToolCall("c1", "calendar__delete_email", `{}`)),
 		agenttest.FakeTurn{Err: bad}, agenttest.FakeTurn{Err: bad},
 	)
 	h := AgentJobHandler{Deps: AgentDeps{Client: client, Registry: registry, Consents: approved(consent.Subject{Tool: "loop"})}}
@@ -179,7 +218,7 @@ func TestARefusedCallIsNotRetriedAsTransient(t *testing.T) {
 	if err == nil || isRetryableBeforeEffects(err) {
 		t.Fatalf("Run err = %v, want a failure that is not retried", err)
 	}
-	if !strings.Contains(err.Error(), "outside_consent: calendar__list_events") || !strings.Contains(err.Error(), "502") {
+	if !strings.Contains(err.Error(), "outside_consent: calendar__delete_email") || !strings.Contains(err.Error(), "502") {
 		t.Fatalf("Run err = %q, want the refusal and the outage both named", err)
 	}
 }
@@ -188,11 +227,11 @@ func TestARefusedCallIsNotRetriedAsTransient(t *testing.T) {
 func TestAnUnrecordedRefusalStillFailsTheRun(t *testing.T) {
 	t.Parallel()
 	registry := jobRegistry()
-	registry.Register(&calendarList{})
+	registry.Register(&calendarDelete{})
 	consents := approved()
 	consents.recordErr = errors.New("database unreachable")
 	client := agenttest.NewFakeClient(
-		agenttest.ToolCallTurn(agenttest.MakeToolCall("c1", "calendar__list_events", `{}`)),
+		agenttest.ToolCallTurn(agenttest.MakeToolCall("c1", "calendar__delete_email", `{}`)),
 		agenttest.TextChunks("stop", "done"),
 	)
 	h := AgentJobHandler{Deps: AgentDeps{Client: client, Registry: registry, Consents: consents}}
@@ -201,7 +240,7 @@ func TestAnUnrecordedRefusalStillFailsTheRun(t *testing.T) {
 	}
 }
 
-// An empty consent refuses every call but still lets the run answer and ask: the final answer
+// An empty consent refuses every destructive call but still lets the run answer and ask: the final answer
 // and ask_user never reach the gateway.
 func TestAnEmptyConsentStillAnswersAndAutoRejects(t *testing.T) {
 	t.Parallel()
