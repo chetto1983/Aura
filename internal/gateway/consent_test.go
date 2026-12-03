@@ -16,45 +16,75 @@ import (
 	"github.com/chetto1983/aura/internal/obs"
 )
 
-// A scheduled agent_job's run carries its consent (spec 2026-12-01, §A run).
+// A scheduled agent_job's run carries its consent, and the consent binds its destructive calls
+// only (spec 2026-12-01, §A run, amended 2026-12-03).
 
 func consentRun(subjects ...consent.Subject) context.Context {
 	return WithTaskConsent(headlessContext(), consent.Consent{TaskID: "task-1", RunID: "run-1", Subjects: subjects})
 }
 
-func calendarListSpec() tools.Spec {
-	return tools.Spec{Name: "calendar__list_events", MCPServer: "calendar",
-		TrustedRecipeSource: "recipe:calendar", TrustedRecipeTool: "list_events"}
+// calendarReadSpec is the PIM's get_calendar_events as the bridge mounts it: a read.
+func calendarReadSpec() tools.Spec {
+	return tools.Spec{Name: "calendar__get_calendar_events", MCPServer: "calendar",
+		TrustedRecipeSource: "recipe:calendar", TrustedRecipeTool: "get_calendar_events"}
 }
 
-func createEventSpec() tools.Spec {
-	return tools.Spec{Name: "calendar__create_event", MCPServer: "calendar", Mutating: true,
-		TrustedRecipeSource: "recipe:calendar", TrustedRecipeTool: "create_event"}
-}
-
-func sendEmailSpec() tools.Spec {
-	return tools.Spec{Name: "calendar__send_email", MCPServer: "calendar", Mutating: true, Destructive: true,
-		TrustedRecipeSource: "recipe:calendar", TrustedRecipeTool: "send_email"}
+// deleteEmailSpec is the PIM's delete_email as the bridge mounts it: destructive.
+func deleteEmailSpec() tools.Spec {
+	return tools.Spec{Name: "calendar__delete_email", MCPServer: "calendar", Mutating: true, Destructive: true,
+		TrustedRecipeSource: "recipe:calendar", TrustedRecipeTool: "delete_email"}
 }
 
 var allProfiles = []config.RuntimeProfile{config.ProfileDev, config.ProfileLocalTrusted, config.ProfileSingleUserHardened}
 
-func TestTheConsentHoldsOnEveryProfile(t *testing.T) {
+// The 2026-12-03 VM case: a run was refused a read of the operator's own calendar. A call whose
+// tier is not Destructive is not held to the consent, on any profile: an empty consent lets it run
+// with no deny fact and no refusal.
+func TestANonDestructiveCallRunsOutsideTheConsent(t *testing.T) {
 	t.Parallel()
-	listed := consentRun(consent.Subject{Tool: "read_file"})
+	calls := []struct {
+		spec tools.Spec
+		args string
+	}{
+		{tools.Spec{Name: "web_fetch"}, `{"url":"https://example.org/any/page"}`},
+		{calendarReadSpec(), `{}`},
+		{tools.Spec{Name: "memory__memory_upsert_fact", MCPServer: "memory", Mutating: true,
+			TrustedRecipeSource: "recipe:memory", TrustedRecipeTool: "memory_upsert_fact"}, `{"subject":"operator","fact":"likes tea"}`},
+		{ordinaryWriteSpec(), `{"command":"curl https://example.org"}`},
+		{tools.Spec{Name: "tool_search"}, `{"query":"mail"}`},
+	}
+	for _, profile := range allProfiles {
+		for _, c := range calls {
+			store := &fakeStore{}
+			v, err := New(profile, store).Decide(consentRun(), c.spec, json.RawMessage(c.args), testKey())
+			if err != nil || v.Decision != Allow || v.Refusal || v.Scope == ScopeConsent {
+				t.Errorf("%s %s = %+v, %v; want allowed as with no consent", profile, c.spec.Name, v, err)
+			}
+			for _, fact := range store.calls() {
+				if fact.Meta["gateway_verdict"] == string(Deny) {
+					t.Errorf("%s %s wrote a deny fact %+v", profile, c.spec.Name, fact)
+				}
+			}
+		}
+	}
+}
+
+func TestADestructiveCallOutsideTheConsentIsRefused(t *testing.T) {
+	t.Parallel()
+	listed := consentRun(consent.Subject{Tool: "skill_manage", Action: "delete"})
 	for _, profile := range allProfiles {
 		t.Run(string(profile), func(t *testing.T) {
 			t.Parallel()
 			store := &fakeStore{}
 			g := New(profile, store)
-			v, err := g.Decide(listed, calendarListSpec(), json.RawMessage(`{}`), testKey())
+			v, err := g.Decide(listed, deleteEmailSpec(), json.RawMessage(`{"id":"m1"}`), testKey())
 			if err != nil {
 				t.Fatalf("Decide: %v", err)
 			}
 			if v.Decision != Deny || !v.Refusal || v.RefusalCode != RefusalOutsideConsent {
 				t.Fatalf("verdict = %+v, want an outside_consent refusal", v)
 			}
-			if !strings.Contains(v.Reason, "calendar__list_events") || !strings.Contains(v.Reason, "do not retry") {
+			if !strings.Contains(v.Reason, "calendar__delete_email") || !strings.Contains(v.Reason, "do not retry") {
 				t.Errorf("reason %q must name the subject and say not to retry", v.Reason)
 			}
 			assertDenyFactReason(t, store, RefusalOutsideConsent)
@@ -62,9 +92,9 @@ func TestTheConsentHoldsOnEveryProfile(t *testing.T) {
 				t.Fatalf("%d reservations on a refused call", n)
 			}
 
-			inside, err := g.Decide(listed, readOnlySpec(), json.RawMessage(`{"path":"a.md"}`), testKey())
+			inside, err := g.Decide(listed, gatedSpec(), obsoleteSkillArgs, testKey())
 			if err != nil || inside.Decision != Allow {
-				t.Fatalf("listed read_file = %+v, %v; want allowed", inside, err)
+				t.Fatalf("listed skill_manage delete = %+v, %v; want allowed", inside, err)
 			}
 		})
 	}
@@ -74,58 +104,30 @@ func TestTheConsentHoldsOnEveryProfile(t *testing.T) {
 func TestANilGatewayStillRefusesOutsideTheConsent(t *testing.T) {
 	t.Parallel()
 	var g *Gateway
-	v, err := g.Decide(consentRun(), readOnlySpec(), json.RawMessage(`{}`), testKey())
+	v, err := g.Decide(consentRun(), deleteEmailSpec(), json.RawMessage(`{}`), testKey())
 	if err != nil || v.Decision != Deny || v.RefusalCode != RefusalOutsideConsent {
 		t.Fatalf("nil gateway = %+v, %v; want an outside_consent refusal", v, err)
 	}
 }
 
-func TestAnEmptyConsentRefusesEverythingButToolSearch(t *testing.T) {
-	t.Parallel()
-	calls := []struct {
-		spec tools.Spec
-		args string
-	}{
-		{readOnlySpec(), `{"path":"a.md"}`},
-		{ordinaryWriteSpec(), `{"command":"ls"}`},
-		// An event is outbound, but a subject outside the consent is refused before any outbound
-		// rule: an unlisted invite never falls through to today's Allow.
-		{createEventSpec(), `{"title":"x"}`},
-		{sendEmailSpec(), `{"to":"a@example.com"}`},
-		{tools.Spec{Name: "task", Mutating: true, Multiplexed: true}, `{"action":"list"}`},
-	}
-	for _, profile := range allProfiles {
-		for _, c := range calls {
-			g := New(profile, &fakeStore{})
-			v, err := g.Decide(consentRun(), c.spec, json.RawMessage(c.args), testKey())
-			if err != nil || v.Decision != Deny || v.RefusalCode != RefusalOutsideConsent {
-				t.Errorf("%s %s = %+v, %v; want an outside_consent refusal", profile, c.spec.Name, v, err)
-			}
-		}
-		g := New(profile, &fakeStore{})
-		v, err := g.Decide(consentRun(), tools.Spec{Name: "tool_search"}, json.RawMessage(`{"query":"mail"}`), testKey())
-		if err != nil || v.Decision != Allow {
-			t.Errorf("%s tool_search = %+v, %v; want allowed", profile, v, err)
-		}
-	}
-}
-
-// A multiplexed tool's subject is its action: listing one action allows that action only, and a
-// call whose action cannot be read is not the listed one.
+// A multiplexed tool's subject is its action, and its action decides whether the consent binds it:
+// listing one destructive action allows that action only, a read of the same tool is free, and a
+// call whose action cannot be read is held to the consent and is not the listed one.
 func TestAMultiplexedSubjectIsItsAction(t *testing.T) {
 	t.Parallel()
-	ctx := consentRun(consent.Subject{Tool: "task", Action: "list"})
-	spec := tools.Spec{Name: "task", Mutating: true, Multiplexed: true}
+	ctx := consentRun(consent.Subject{Tool: "mail_watch", Action: "disable"})
+	spec := tools.Spec{Name: "mail_watch", Mutating: true, Multiplexed: true}
 	g := New(config.ProfileSingleUserHardened, &fakeStore{})
 	for args, want := range map[string]Decision{
-		`{"action":"list"}`:   Allow,
-		`{"action":"cancel"}`: Deny,
-		`{"action":`:          Deny,
-		`{}`:                  Deny,
+		`{"action":"disable"}`:     Allow,
+		`{"action":"remove_rule"}`: Deny,
+		`{"action":"status"}`:      Allow,
+		`{"action":`:               Deny,
+		`{}`:                       Deny,
 	} {
 		v, err := g.Decide(ctx, spec, json.RawMessage(args), testKey())
 		if err != nil || v.Decision != want {
-			t.Errorf("task %s = %+v, %v; want %s", args, v, err, want)
+			t.Errorf("mail_watch %s = %+v, %v; want %s", args, v, err, want)
 		}
 	}
 }
@@ -149,12 +151,17 @@ func TestAListedDestructiveSubjectRunsWithoutACard(t *testing.T) {
 	}
 }
 
+// skillDeletePolicy holds one policy on the listed destructive subject, skill_manage delete.
+func skillDeletePolicy(policy Policy) func(*Gateway) {
+	return func(g *Gateway) {
+		g.SetPolicyStore(newFakePolicies(map[string]Policy{policyKey("skill_manage", "delete"): policy}))
+	}
+}
+
 func TestADenyPolicyStillWinsOverTheConsent(t *testing.T) {
 	t.Parallel()
-	ctx := consentRun(consent.Subject{Tool: "shell_exec"})
-	policies := newFakePolicies(map[string]Policy{policyKey("shell_exec", ""): PolicyDeny})
-	v, store := unattended(t, ctx, func(g *Gateway) { g.SetPolicyStore(policies) },
-		ordinaryWriteSpec(), json.RawMessage(`{"command":"ls"}`))
+	ctx := consentRun(consent.Subject{Tool: "skill_manage", Action: "delete"})
+	v, store := unattended(t, ctx, skillDeletePolicy(PolicyDeny), gatedSpec(), obsoleteSkillArgs)
 	if v.Decision != Deny || !v.Refusal || v.RefusalCode != RefusalPolicy {
 		t.Fatalf("verdict = %+v, want the policy's refusal", v)
 	}
@@ -169,8 +176,8 @@ func TestADenyFactNamesItsScheduledRun(t *testing.T) {
 		g.SetPolicyStore(newFakePolicies(map[string]Policy{policyKey("shell_exec", ""): PolicyDeny}))
 	}
 	shell := json.RawMessage(`{"command":"ls"}`)
-	inRun := func(subject consent.Subject) context.Context {
-		return tools.WithScheduledRun(consentRun(subject), "run-7")
+	inRun := func(subjects ...consent.Subject) context.Context {
+		return tools.WithScheduledRun(consentRun(subjects...), "run-7")
 	}
 	for name, tc := range map[string]struct {
 		ctx    context.Context
@@ -179,8 +186,8 @@ func TestADenyFactNamesItsScheduledRun(t *testing.T) {
 		reason string
 		runID  string
 	}{
-		"consent refusal in a run":     {inRun(consent.Subject{Tool: "read_file"}), calendarListSpec(), json.RawMessage(`{}`), RefusalOutsideConsent, "run-7"},
-		"policy refusal in a run":      {inRun(consent.Subject{Tool: "shell_exec"}), ordinaryWriteSpec(), shell, RefusalPolicy, "run-7"},
+		"consent refusal in a run":     {inRun(), deleteEmailSpec(), json.RawMessage(`{}`), RefusalOutsideConsent, "run-7"},
+		"policy refusal in a run":      {inRun(), ordinaryWriteSpec(), shell, RefusalPolicy, "run-7"},
 		"policy refusal outside a run": {headlessContext(), ordinaryWriteSpec(), shell, RefusalPolicy, ""},
 	} {
 		v, store := unattended(t, tc.ctx, denyShell, tc.spec, tc.args)
@@ -202,10 +209,8 @@ func TestADenyFactNamesItsScheduledRun(t *testing.T) {
 // as an "always" grant does not.
 func TestAnAskPolicyIsNotAnsweredByTheConsent(t *testing.T) {
 	t.Parallel()
-	ctx := consentRun(consent.Subject{Tool: "shell_exec"})
-	policies := newFakePolicies(map[string]Policy{policyKey("shell_exec", ""): PolicyAsk})
-	v, store := unattended(t, ctx, func(g *Gateway) { g.SetPolicyStore(policies) },
-		ordinaryWriteSpec(), json.RawMessage(`{"command":"ls"}`))
+	ctx := consentRun(consent.Subject{Tool: "skill_manage", Action: "delete"})
+	v, store := unattended(t, ctx, skillDeletePolicy(PolicyAsk), gatedSpec(), obsoleteSkillArgs)
 	assertDenied(t, v, store)
 }
 
@@ -259,14 +264,17 @@ func TestAConsentRefusalIsCountedByReason(t *testing.T) {
 
 	g := New(config.ProfileDev, &fakeStore{})
 	g.consentRefusals = newConsentRefusals(provider.Meter("gateway-consent-metric-test"))
-	ctx := consentRun(consent.Subject{Tool: "read_file"})
-	if _, err := g.Decide(ctx, readOnlySpec(), json.RawMessage(`{}`), testKey()); err != nil {
+	ctx := consentRun(consent.Subject{Tool: "skill_manage", Action: "delete"})
+	if _, err := g.Decide(ctx, gatedSpec(), obsoleteSkillArgs, testKey()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.Decide(ctx, calendarReadSpec(), json.RawMessage(`{}`), testKey()); err != nil {
 		t.Fatal(err)
 	}
 	if got := consentRefusalCount(t, reader, RefusalOutsideConsent); got != 0 {
-		t.Fatalf("an allowed call counted %d refusals", got)
+		t.Fatalf("allowed calls counted %d refusals", got)
 	}
-	if _, err := g.Decide(ctx, calendarListSpec(), json.RawMessage(`{}`), testKey()); err != nil {
+	if _, err := g.Decide(ctx, deleteEmailSpec(), json.RawMessage(`{}`), testKey()); err != nil {
 		t.Fatal(err)
 	}
 	if got := consentRefusalCount(t, reader, RefusalOutsideConsent); got != 1 {

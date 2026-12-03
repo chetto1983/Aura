@@ -94,7 +94,7 @@ func (g *Gateway) needFor(ctx context.Context, spec tools.Spec, rawArgs json.Raw
 	case !spec.Mutating:
 		n.kind = needNone
 	case consented && n.policy != PolicyAsk:
-		// The operator approved this subject on the task's card, whatever its tier. An ask policy
+		// The operator approved this destructive subject on the task's card. An ask policy
 		// is them asking to be asked at every call, which a card answered once does not.
 		n.kind, n.scope = needAllowed, ScopeConsent
 	case !gated(n.tier) && n.policy != PolicyAsk:

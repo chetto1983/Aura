@@ -1,7 +1,6 @@
 package gateway
 
 import (
-	"context"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -16,9 +15,9 @@ import (
 // A consented outbound call reaches only the recipients its task's card showed (spec 2026-12-01,
 // §A run, step 2).
 
-// pimSendSpec is the PIM's send_email as the bridge mounts it: mutating, not marked destructive.
+// pimSendSpec is the PIM's send_email as the bridge mounts it: destructive (mcptools bridge_risk.go).
 func pimSendSpec() tools.Spec {
-	return tools.Spec{Name: "calendar__send_email", MCPServer: "calendar", Mutating: true,
+	return tools.Spec{Name: "calendar__send_email", MCPServer: "calendar", Mutating: true, Destructive: true,
 		TrustedRecipeSource: "recipe:calendar", TrustedRecipeTool: "send_email"}
 }
 
@@ -65,7 +64,7 @@ func TestAConsentedSendSkipsTheDraftClaim(t *testing.T) {
 // Nobody can review a run's send, so its refusal names the field and tells the run to stop.
 func TestAConsentedSendWithAFieldNoDraftAcceptsIsRefused(t *testing.T) {
 	t.Parallel()
-	whatsApp := tools.Spec{Name: "whatsapp__send_message", MCPServer: "whatsapp", Mutating: true,
+	whatsApp := tools.Spec{Name: "whatsapp__send_message", MCPServer: "whatsapp", Mutating: true, Destructive: true,
 		TrustedRecipeSource: "recipe:whatsapp", TrustedRecipeTool: "send_message"}
 	for name, tc := range map[string]struct {
 		subject consent.Subject
@@ -98,7 +97,7 @@ func TestAConsentedSendWithAFieldNoDraftAcceptsIsRefused(t *testing.T) {
 	}
 }
 
-func TestASendToAnotherRecipientIsRefusedNamingIt(t *testing.T) {
+func TestASendToAnUnlistedRecipientIsStillRefused(t *testing.T) {
 	t.Parallel()
 	ctx := consentRun(consentedSend())
 	for _, profile := range allProfiles {
@@ -138,32 +137,6 @@ func TestASendTheConsentCannotCheckIsRefused(t *testing.T) {
 	v, err := New(config.ProfileDev, &fakeStore{}).Decide(unbound, pimSendSpec(), mailTo("davide@example.com"), testKey())
 	if err != nil || v.Decision != Deny || v.RefusalCode != RefusalRecipient {
 		t.Errorf("a subject bound to nobody = %+v, %v; want a recipient refusal", v, err)
-	}
-}
-
-func TestACalendarInviteIsBoundToItsAttendees(t *testing.T) {
-	t.Parallel()
-	ctx := consentRun(consent.Subject{Tool: "calendar__create_event", Recipients: []string{"b@example.com"}})
-	for args, want := range map[string]string{
-		`{"title":"x","attendees":["B@Example.com"]}`: "",
-		`{"title":"x"}`: "",
-		`{"title":"x","attendees":["b@example.com","c@example.com"]}`: RefusalRecipient,
-		`{"title":"x","attendees":"c@example.com"}`:                   RefusalRecipient,
-		`{"title":"x","attendees":[7]}`:                               RefusalRecipient,
-	} {
-		v, store := unattended(t, ctx, nil, createEventSpec(), json.RawMessage(args))
-		switch {
-		case want == "" && (v.Decision != Allow || v.Scope != ScopeConsent || len(store.reserves()) != 1):
-			t.Errorf("invite %s = %+v, want allowed by the consent and reserved once", args, v)
-		case want != "" && (v.Decision != Deny || v.RefusalCode != want):
-			t.Errorf("invite %s = %+v, want a %s refusal", args, v, want)
-		case want != "" && strings.Contains(args, "c@example.com") && !strings.Contains(v.Reason, "c@example.com"):
-			t.Errorf("invite %s: reason %q must name c@example.com", args, v.Reason)
-		}
-	}
-	unbound := consentRun(consent.Subject{Tool: "calendar__create_event"})
-	if v, _ := unattended(t, unbound, nil, createEventSpec(), json.RawMessage(`{"title":"x","attendees":["b@example.com"]}`)); v.RefusalCode != RefusalRecipient {
-		t.Errorf("an invite whose consent binds no attendee = %+v, want a recipient refusal", v)
 	}
 }
 
@@ -215,18 +188,11 @@ func TestARecipientRefusalIsCountedByReason(t *testing.T) {
 func TestOutsideConsentNamesWhoTheRunWasRefused(t *testing.T) {
 	t.Parallel()
 	ctx := consentRun(consentedSend())
-	recipientsOf := func(ctx context.Context, spec tools.Spec, raw json.RawMessage) []string {
-		t.Helper()
-		recipients, domains := OutsideConsent(ctx, spec, raw)
-		if domains != nil {
-			t.Errorf("a send's domains = %v, want nil", domains)
-		}
-		return recipients
-	}
+	recipientsOf := OutsideConsent
 	if got := recipientsOf(ctx, pimSendSpec(), mailTo("davide@example.com", "x@example.com")); len(got) != 1 || got[0] != "x@example.com" {
 		t.Errorf("listed send = %v, want [x@example.com]", got)
 	}
-	unlisted := tools.Spec{Name: "whatsapp__send_message", MCPServer: "whatsapp", Mutating: true,
+	unlisted := tools.Spec{Name: "whatsapp__send_message", MCPServer: "whatsapp", Mutating: true, Destructive: true,
 		TrustedRecipeSource: "recipe:whatsapp", TrustedRecipeTool: "send_message"}
 	if got := recipientsOf(ctx, unlisted, json.RawMessage(`{"recipient":"+39 333 1234567","message":"hi"}`)); len(got) != 1 || got[0] != "393331234567" {
 		t.Errorf("unlisted send = %v, want every recipient it names", got)

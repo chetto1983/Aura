@@ -23,7 +23,7 @@ func delegatedLifecycleContext(t *testing.T, delegated bool) context.Context {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx = WithReservationKey(ctx, testKey(), tools.Spec{Name: "shell_exec"}, json.RawMessage(`{"command":"ls"}`), time.Now())
+	ctx = WithReservationKey(ctx, testKey(), "shell_exec", json.RawMessage(`{"command":"ls"}`), time.Now())
 	if delegated {
 		ctx = WithDelegatedDispatch(ctx)
 	}
@@ -198,7 +198,7 @@ func TestDelegatedCloseSurvivesALedgerFailure(t *testing.T) {
 // decision fact: the reservation key, no operation claim, and the delegated marker when no
 // Runner observes the stream.
 func readOnlyCallContext(delegated bool) context.Context {
-	ctx := WithReservationKey(context.Background(), testKey(), tools.Spec{Name: "web_search"}, json.RawMessage(`{"query":"AAPL"}`), time.Now())
+	ctx := WithReservationKey(context.Background(), testKey(), "web_search", json.RawMessage(`{"query":"AAPL"}`), time.Now())
 	if delegated {
 		ctx = WithDelegatedDispatch(ctx)
 	}
@@ -279,7 +279,7 @@ func TestFinishCallClosesAnUnobservedDecisionFact(t *testing.T) {
 	t.Parallel()
 
 	ledger := &fakeStore{}
-	ctx := tools.WithUnobservedDispatch(WithReservationKey(context.Background(), testKey(), tools.Spec{Name: "web_search"}, nil, time.Now()))
+	ctx := tools.WithUnobservedDispatch(WithReservationKey(context.Background(), testKey(), "web_search", nil, time.Now()))
 	New(config.ProfileSingleUserHardened, ledger).FinishCall(ctx, tools.ToolResult{Preview: "x"}, nil)
 
 	ends := endRows(ledger.calls())

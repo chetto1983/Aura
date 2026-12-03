@@ -1,9 +1,11 @@
 package gateway
 
 // consent.go holds a scheduled agent_job's consent (spec
-// docs/superpowers/specs/2026-12-01-scheduled-task-trial-consent-design.md, §A run): a run may
-// call only the subjects the operator approved on its task's card. The check runs first in
-// Decide, before the profile shortcut, so it holds on every profile.
+// docs/superpowers/specs/2026-12-01-scheduled-task-trial-consent-design.md, §A run, amended
+// 2026-12-03): a run's destructive call runs only if the operator approved its subject on the
+// task's card, and a send only to the recipients the card showed. Every other call is not held
+// to the consent. The check runs first in Decide, before the profile shortcut, so it holds on
+// every profile.
 
 import (
 	"context"
@@ -17,12 +19,29 @@ import (
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/consent"
 	"github.com/chetto1983/aura/internal/obs"
+	"github.com/chetto1983/aura/internal/scoring"
 )
 
-// WithTaskConsent puts a scheduled run's consent on ctx, where the gateway and the fetcher's
-// redirect hops read it (consent.WithContext). An empty one refuses every call but tool_search.
+// WithTaskConsent puts a scheduled run's consent on ctx, where the gateway reads it
+// (consent.WithContext). An empty one refuses every destructive call.
 func WithTaskConsent(ctx context.Context, c consent.Consent) context.Context {
 	return consent.WithContext(ctx, c)
+}
+
+// boundByConsent reports whether a run's consent is checked for a call: its tier is Destructive,
+// the call the chat would stop and ask a person about. Every other call runs as it would with no
+// consent. A multiplexed call whose action cannot be read has no tier to decide on, and is bound:
+// fail closed.
+func boundByConsent(spec tools.Spec, raw json.RawMessage) bool {
+	if _, multiplexed := multiplexedClassifiers[spec.Name]; multiplexed {
+		var a struct {
+			Action string `json:"action"`
+		}
+		if json.Unmarshal(raw, &a) != nil || a.Action == "" {
+			return true
+		}
+	}
+	return classify(spec, raw) == scoring.Destructive
 }
 
 // consentRefusals is the process-wide counter every New gateway counts on.
@@ -39,76 +58,61 @@ func newConsentRefusals(meter metric.Meter) metric.Int64Counter {
 	return counter
 }
 
-// consentCheck is what a run's consent says of one call: whether its subject is listed, and the
-// recipients or the domain it reaches that the subject does not bind (every one, for an unlisted
-// subject). Decide and Review read it once per call (readConsent) and hand it to each step.
+// consentCheck is what a run's consent says of one call: whether the call is held to it, whether
+// its subject is listed, and the recipients a send names that the subject does not bind (every
+// one, for an unlisted subject). Decide and Review read it once per call (readConsent) and hand
+// it to each step.
 type consentCheck struct {
-	// inRun is false outside a scheduled run: there is no consent to hold the call to.
-	inRun   bool
+	// bound is false outside a scheduled run and for a call whose tier is not Destructive: there
+	// is no consent to hold the call to.
+	bound   bool
 	subject grantSubject
 	listed  bool
-	// code is the refusal a call outside its subject's binding gets: RefusalDomain for an egress
-	// call, RefusalRecipient for any other.
-	code    string
 	outside []string
-	// err is set when the call's recipients or URL cannot be read, or a send names nobody.
+	// err is set when a send's recipients cannot be read, or it names nobody.
 	err error
 }
 
-// readConsent checks a call against the consent of the run ctx belongs to; outside a run it is
-// the zero check, which covers nothing.
+// readConsent checks a call against the consent of the run ctx belongs to; outside a run, and for
+// a call the consent does not bind, it is the zero check, which covers nothing.
 func readConsent(ctx context.Context, spec tools.Spec, raw json.RawMessage) consentCheck {
 	c, ok := consent.FromContext(ctx)
-	if !ok {
+	if !ok || !boundByConsent(spec, raw) {
 		return consentCheck{}
 	}
-	return checkConsent(c, spec, raw)
-}
-
-func checkConsent(c consent.Consent, spec tools.Spec, raw json.RawMessage) consentCheck {
-	check := consentCheck{inRun: true, subject: subjectFor(spec, raw), code: RefusalRecipient}
+	check := consentCheck{bound: true, subject: subjectFor(spec, raw)}
 	var bound consent.Subject
 	bound, check.listed = c.Find(check.subject.Tool, check.subject.Action)
-	target := tools.ConsentTarget(spec)
-	if tools.ConsentDestination(spec) == consent.Egress {
-		check.code = RefusalDomain
-		check.outside, check.err = consent.DomainsOutside(target, bound, raw)
-		return check
-	}
-	check.outside, check.err = consent.RecipientsOutside(target, bound, raw)
+	check.outside, check.err = consent.RecipientsOutside(tools.ConsentTarget(spec), bound, raw)
 	return check
 }
 
-// boundBy names what a refusal code binds, in the model's refusal reason.
-var boundBy = map[string]string{RefusalRecipient: "recipients", RefusalDomain: "domains"}
-
-// covers reports whether a run's consent covers the call: its subject is listed and it binds every
-// recipient an outbound call names, or the domain an egress call reaches.
+// covers reports whether a run's consent covers the call: it is bound, its subject is listed and
+// the subject binds every recipient a send names.
 func (k consentCheck) covers() bool {
-	return k.inRun && k.listed && k.err == nil && len(k.outside) == 0
+	return k.bound && k.listed && k.err == nil && len(k.outside) == 0
 }
 
-// decideConsent refuses a run's call its consent does not cover: a subject it does not list, and
-// an outbound call to a recipient its subject does not bind. A covered call is not handled here:
+// decideConsent refuses a run's destructive call its consent does not cover: a subject it does not
+// list, and a send to a recipient its subject does not bind. A covered call is not handled here:
 // needFor lets it through with no card, and a covered send skips the draft claim
 // (decideReviewedMessage).
 func (g *Gateway) decideConsent(ctx context.Context, spec tools.Spec, raw json.RawMessage, key ReservationKey, check consentCheck) (Verdict, bool) {
-	if !check.inRun || tools.IsLoader(spec.Name) {
+	if !check.bound {
 		return Verdict{}, false
 	}
 	name := "`" + check.subject.String() + "`"
-	bound := boundBy[check.code]
 	switch {
 	case !check.listed:
 		return g.refuseAgainstConsent(ctx, spec, raw, key, RefusalOutsideConsent,
 			name+" is not in this scheduled task's consent: it was not run. Report it; do not retry."), true
 	case check.err != nil:
-		return g.refuseAgainstConsent(ctx, spec, raw, key, check.code,
-			name+" was not run: its "+bound+" could not be checked against this scheduled task's approved "+bound+" ("+
+		return g.refuseAgainstConsent(ctx, spec, raw, key, RefusalRecipient,
+			name+" was not run: its recipients could not be checked against this scheduled task's approved recipients ("+
 				check.err.Error()+"). Report it; do not retry."), true
 	case len(check.outside) > 0:
-		return g.refuseAgainstConsent(ctx, spec, raw, key, check.code,
-			"`"+strings.Join(check.outside, "`, `")+"` is not among this scheduled task's approved "+bound+": "+
+		return g.refuseAgainstConsent(ctx, spec, raw, key, RefusalRecipient,
+			"`"+strings.Join(check.outside, "`, `")+"` is not among this scheduled task's approved recipients: "+
 				name+" was not run. Report it; do not retry."), true
 	}
 	return Verdict{}, false
@@ -121,15 +125,10 @@ func (g *Gateway) refuseAgainstConsent(ctx context.Context, spec tools.Spec, raw
 	tier := classify(spec, raw)
 	if g != nil {
 		g.recordDenyFact(ctx, spec, key, tier, reason, map[string]any{"reason": code})
-		g.countConsentRefusal(ctx, code)
+		g.consentRefusals.Add(ctx, 1, metric.WithAttributes(attribute.String(
+			string(obs.AttributeOutcome), obs.NormalizeAttribute(obs.AttributeOutcome, code))))
 	}
 	return Verdict{Decision: Deny, Tier: tier, Reason: reason, Refusal: true, RefusalCode: code}
-}
-
-// countConsentRefusal counts one refusal against a run's consent, by its code.
-func (g *Gateway) countConsentRefusal(ctx context.Context, code string) {
-	g.consentRefusals.Add(ctx, 1, metric.WithAttributes(attribute.String(
-		string(obs.AttributeOutcome), obs.NormalizeAttribute(obs.AttributeOutcome, code))))
 }
 
 // ConsentSubject is the (tool, action) a run's consent is checked on for a call, so a refused call
@@ -139,23 +138,20 @@ func ConsentSubject(spec tools.Spec, raw json.RawMessage) (tool, action string) 
 	return s.Tool, s.Action
 }
 
-// OutsideConsent names what a run's call reaches that its consent does not bind, so a refused call
-// is reported and recorded by whom or where it would have reached: the canonical recipients of an
-// outbound call, or the registrable domain of an egress call. Both are nil with no consent on ctx,
-// for a call that is neither, and for one whose recipients or URL cannot be read.
-func OutsideConsent(ctx context.Context, spec tools.Spec, raw json.RawMessage) (recipients, domains []string) {
+// OutsideConsent names the canonical recipients a run's send reaches that its consent does not
+// bind, so a refused send is reported and recorded by whom it would have reached. It is nil with
+// no consent on ctx, for a call the consent does not bind, and for a send whose recipients cannot
+// be read.
+func OutsideConsent(ctx context.Context, spec tools.Spec, raw json.RawMessage) []string {
 	check := readConsent(ctx, spec, raw)
-	switch {
-	case !check.inRun || check.err != nil:
-		return nil, nil
-	case check.code == RefusalDomain:
-		return nil, check.outside
+	if check.err != nil {
+		return nil
 	}
-	return check.outside, nil
+	return check.outside
 }
 
 // IsConsentRefusal reports whether a refusal code is one against a run's consent, which the run
 // records in its task's consent log.
 func IsConsentRefusal(code string) bool {
-	return code == RefusalOutsideConsent || code == RefusalRecipient || code == RefusalDomain
+	return code == RefusalOutsideConsent || code == RefusalRecipient
 }

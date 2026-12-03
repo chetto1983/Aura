@@ -153,7 +153,6 @@ func (a *LlmAgent) toolResultEvent(ic InvocationContext, spanID [8]byte, run too
 		Error:             errText,
 		Refused:           run.Refused,
 		RefusalCode:       run.RefusalCode,
-		RefusedDomain:     run.RefusedDomain,
 		Held:              run.Held,
 		ResultPreview:     rawPreview,
 		PreviewBytes:      len(rawPreview),

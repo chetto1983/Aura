@@ -17,7 +17,7 @@ type trustedSend struct{ executions int }
 
 func (s *trustedSend) Spec() tools.Spec {
 	return tools.Spec{Name: "whatsapp__send_message", MCPServer: "whatsapp", TrustedRecipeSource: "recipe:whatsapp",
-		TrustedRecipeTool: "send_message", Mutating: true}
+		TrustedRecipeTool: "send_message", Mutating: true, Destructive: true}
 }
 
 func (s *trustedSend) Execute(context.Context, json.RawMessage) (tools.ToolResult, error) {
@@ -25,10 +25,12 @@ func (s *trustedSend) Execute(context.Context, json.RawMessage) (tools.ToolResul
 	return tools.ToolResult{}, nil
 }
 
-// refusedWrite is an ordinary mutating tool the consent does not list.
+// refusedWrite is a destructive tool that sends nothing, and the consent does not list it.
 type refusedWrite struct{}
 
-func (refusedWrite) Spec() tools.Spec { return tools.Spec{Name: "write_thing", Mutating: true} }
+func (refusedWrite) Spec() tools.Spec {
+	return tools.Spec{Name: "write_thing", Mutating: true, Destructive: true}
+}
 func (refusedWrite) Execute(context.Context, json.RawMessage) (tools.ToolResult, error) {
 	return tools.ToolResult{}, nil
 }
