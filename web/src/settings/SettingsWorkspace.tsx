@@ -26,9 +26,9 @@ interface SettingsWorkspaceProps {
 // firing at once. It is a rail + pane now: the rail is the map, and only the selected pane mounts,
 // so opening Settings no longer costs a roster fetch, a Telegram availability probe and a settings
 // read nobody asked for. A member's rail carries only the personal sections (profile, mail and
-// calendar, security); the runtime and access panes are the administrator's, dropped from the rail here and
-// gated server-side by RequireCapability on every route. The security pane drives Authula's own
-// routes, so it is on the rail only when the deployment signs in through Authula.
+// calendar, security); the runtime and access panes are the administrator's, dropped from the
+// rail here and gated server-side by RequireCapability on every route. The security pane drives
+// Authula's own routes, so it is on the rail only when the deployment signs in through Authula.
 export default function SettingsWorkspace({ onCreateIdentity }: SettingsWorkspaceProps) {
   const { t } = useTranslation();
   const { isAdmin, isLoading } = useCapabilities();
