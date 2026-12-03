@@ -19,11 +19,12 @@ export interface TotpEnrollment {
 
 /** Whether the deployment signs in through Authula; false while unknown. */
 export function useAuthulaProvider(): boolean {
+  // A failed config read comes back as null, not as an error, so a finite staleTime is what lets
+  // a transient failure recover on the next mount or focus instead of hiding the pane until reload.
   const query = useQuery({
     queryKey: ['auth', 'config'],
     queryFn: fetchAuthulaConfig,
-    retry: false,
-    staleTime: Infinity,
+    staleTime: 60_000,
   });
   return query.data != null;
 }
@@ -52,22 +53,40 @@ async function postOrThrow(path: string, body: unknown): Promise<Response> {
   return res;
 }
 
-export async function enableTotp(): Promise<TotpEnrollment> {
-  const res = await postOrThrow('/totp/enable', {});
+async function jsonFields(res: Response): Promise<Record<string, unknown>> {
   const raw: unknown = await res.json().catch(() => null);
-  const { totp_uri: totpUri, backup_codes: backupCodes } = (raw ?? {}) as Record<string, unknown>;
-  if (
-    typeof totpUri !== 'string' ||
-    !Array.isArray(backupCodes) ||
-    !backupCodes.every((code): code is string => typeof code === 'string')
-  ) {
+  return raw !== null && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+}
+
+function backupCodesOf(value: unknown): string[] {
+  if (!Array.isArray(value) || !value.every((code): code is string => typeof code === 'string')) {
     throw new AuthRequestError(0);
   }
-  return { totpUri, backupCodes };
+  return value;
+}
+
+export async function enableTotp(): Promise<TotpEnrollment> {
+  const { totp_uri: totpUri, backup_codes: codes } = await jsonFields(
+    await postOrThrow('/totp/enable', {}),
+  );
+  if (typeof totpUri !== 'string') throw new AuthRequestError(0);
+  return { totpUri, backupCodes: backupCodesOf(codes) };
 }
 
 export async function verifyTotp(code: string): Promise<void> {
   await postOrThrow('/totp/verify', { code, trust_device: false });
+}
+
+/** A new set of backup codes; Authula replaces the old set, which stops working. */
+export async function regenerateBackupCodes(): Promise<string[]> {
+  const { backup_codes: codes } = await jsonFields(
+    await postOrThrow('/totp/generate-backup-codes', {}),
+  );
+  return backupCodesOf(codes);
+}
+
+export async function disableTotp(): Promise<void> {
+  await postOrThrow('/totp/disable', {});
 }
 
 /** The base32 key of an `otpauth://` URI, for apps that cannot scan; empty when absent. */

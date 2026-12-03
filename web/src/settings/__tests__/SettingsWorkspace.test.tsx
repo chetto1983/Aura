@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '../../i18n/i18n';
 import SettingsWorkspace from '../SettingsWorkspace';
@@ -47,12 +47,17 @@ const ADMIN = [
 // Every identity holds governance.write; what a member lacks is identity.create.
 const MEMBER = ['agent.run', 'governance.read', 'governance.write', 'share.public'];
 
-function stubFetch(capabilities: readonly string[], { authula = false } = {}) {
+function stubFetch(capabilities: readonly string[], { authula = false, configFailures = 0 } = {}) {
+  let failuresLeft = configFailures;
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
       if (authula && url.includes('/api/auth/config')) {
+        if (failuresLeft > 0) {
+          failuresLeft -= 1;
+          return Promise.resolve(new Response('', { status: 502 }));
+        }
         return Promise.resolve(
           new Response(JSON.stringify({ provider: 'authula' }), { status: 200 }),
         );
@@ -72,8 +77,10 @@ function stubFetch(capabilities: readonly string[], { authula = false } = {}) {
   );
 }
 
-function renderWorkspace(onCreateIdentity = vi.fn()) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function renderWorkspace(
+  onCreateIdentity = vi.fn(),
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   return render(
     <QueryClientProvider client={client}>
       <SettingsWorkspace onCreateIdentity={onCreateIdentity} />
@@ -88,6 +95,7 @@ describe('SettingsWorkspace', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it('gives an admin a rail of every section and opens the profile pane first', async () => {
@@ -189,6 +197,24 @@ describe('SettingsWorkspace', () => {
 
     fireEvent.click(security);
     expect(screen.getByRole('heading', { name: 'Security' })).toBeTruthy();
+  });
+
+  it('brings the security pane back once a failed config read succeeds', async () => {
+    stubFetch(MEMBER, { authula: true, configFailures: 1 });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const first = renderWorkspace(vi.fn(), client);
+    await waitFor(() => {
+      expect(client.getQueryState(['auth', 'config'])?.status).toBe('success');
+    });
+    expect(screen.queryByRole('button', { name: 'Security' })).toBeNull();
+    first.unmount();
+
+    // A minute later the null answer is stale, so the next visit reads the config again.
+    const later = Date.now() + 61_000;
+    vi.spyOn(Date, 'now').mockReturnValue(later);
+    renderWorkspace(vi.fn(), client);
+
+    expect(await screen.findByRole('button', { name: 'Security' })).toBeTruthy();
   });
 
   it('keeps the ChatGPT account on the profile pane for a member, not for an admin', async () => {

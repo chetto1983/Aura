@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import i18n from '../../i18n/i18n';
 import { BackupCodes } from '../BackupCodes';
 
@@ -30,12 +30,11 @@ describe('BackupCodes', () => {
 
   it('downloads the codes as aura-backup-codes.txt and releases the object URL', async () => {
     let blob: Blob | undefined;
-    const createObjectURL = vi.fn((value: Blob) => {
-      blob = value;
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((value) => {
+      blob = value as Blob;
       return 'blob:backup-codes';
     });
-    const revokeObjectURL = vi.fn();
-    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL, revokeObjectURL }));
+    const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
     let downloaded = '';
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
       this: HTMLAnchorElement,
@@ -49,7 +48,11 @@ describe('BackupCodes', () => {
     );
 
     expect(downloaded).toBe('aura-backup-codes.txt');
-    expect(revokeObjectURL).toHaveBeenCalledWith('blob:backup-codes');
+    // Revoked only after the click's download has started, not in the same tick.
+    expect(revokeObjectURL).not.toHaveBeenCalled();
+    await waitFor(() => {
+      expect(revokeObjectURL).toHaveBeenCalledWith('blob:backup-codes');
+    });
     const text = await blob?.text();
     for (const code of CODES) expect(text).toContain(code);
   });

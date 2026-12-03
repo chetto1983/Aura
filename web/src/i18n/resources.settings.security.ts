@@ -1,5 +1,5 @@
 // The «Sicurezza» Settings pane: two-step sign-in (TOTP) through Authula's own routes. The key and
-// the backup codes are shown once, at activation, and never again.
+// the backup codes are shown once, when Authula returns them, and never again.
 
 export const securityEn = {
   heading: 'Security',
@@ -23,6 +23,14 @@ export const securityEn = {
     wrongCode: 'That code is not right. Check the app and try again.',
     actionFailed: "Couldn't complete the request. Try again.",
     enabledNotice: 'Two-step sign-in is on. Your next sign-in asks for a code.',
+    regenerate: 'Regenerate backup codes',
+    regenerating: 'Generating…',
+    regeneratedNotice: 'These are your new backup codes. The old ones no longer work.',
+    disable: 'Turn off',
+    disableTitle: 'Turn off two-step sign-in?',
+    disableDescription:
+      'Your next sign-in asks only for your password. Your backup codes and trusted devices stop working.',
+    disabledNotice: 'Two-step sign-in is off. Your next sign-in asks only for your password.',
     backup: {
       title: 'Backup codes',
       help: 'Each code signs you in once if you lose your phone. Save them now: Aura will not show them again.',
@@ -57,6 +65,16 @@ export const securityIt = {
     actionFailed: 'Non è stato possibile completare la richiesta. Riprova.',
     enabledNotice:
       'La verifica in due passaggi è attiva. Al prossimo accesso ti chiederà un codice.',
+    regenerate: 'Rigenera codici di backup',
+    regenerating: 'Generazione…',
+    regeneratedNotice:
+      'Questi sono i tuoi nuovi codici di backup. Quelli vecchi non funzionano più.',
+    disable: 'Disattiva',
+    disableTitle: 'Vuoi disattivare la verifica in due passaggi?',
+    disableDescription:
+      'Al prossimo accesso ti basterà la password. I tuoi codici di backup e i dispositivi attendibili smetteranno di funzionare.',
+    disabledNotice:
+      'La verifica in due passaggi è disattivata. Al prossimo accesso ti basterà la password.',
     backup: {
       title: 'Codici di backup',
       help: 'Ogni codice ti fa entrare una volta se perdi il telefono. Salvali ora: Aura non te li mostrerà più.',
