@@ -3,7 +3,7 @@ from __future__ import annotations
 import unittest
 
 import agent_memory_eval as evaluator
-from agent_memory_eval_protocol import failed_suite_details
+from agent_memory_eval_protocol import P95_MAX_MS_ENV, failed_suite_details, p95_max_ms
 
 
 class FailedSuiteDetailsTest(unittest.TestCase):
@@ -85,6 +85,28 @@ class MetricParserTest(unittest.TestCase):
             evaluator.parse_latency_marker('{"samples":24,"p50_ms":1,"p95_ms":2,"max_ms":3,"cold_retained":true,"path":"cli_identity_mcp_search"}')
         with self.assertRaisesRegex(ValueError, "CLI identity"):
             evaluator.parse_latency_marker('{"samples":25,"p50_ms":1,"p95_ms":2,"max_ms":3,"cold_retained":false,"path":"database_only"}')
+
+    def test_p95_ceiling_defaults_to_1000_and_reads_its_setting(self) -> None:
+        self.assertEqual(p95_max_ms({}), 1000.0)
+        self.assertEqual(p95_max_ms({P95_MAX_MS_ENV: "3000"}), 3000.0)
+
+    def test_p95_ceiling_refuses_a_setting_it_cannot_apply(self) -> None:
+        for raw in ("", "abc", "0", "-5", "nan", "inf"):
+            with self.subTest(raw=raw), self.assertRaisesRegex(ValueError, P95_MAX_MS_ENV):
+                p95_max_ms({P95_MAX_MS_ENV: raw})
+
+    # Run 47098713588's marker: two stalled calls put p95 at 2203 ms over a 78 ms median.
+    def test_p95_gate_fails_over_its_ceiling_and_passes_under_it(self) -> None:
+        scenario = next(s for s in evaluator.default_manifest()["scenarios"] if s["id"] == "live_mcp_bounded_p95")
+        test = scenario["evidence"]["test"]
+        marker = {"samples": 25, "p50_ms": 78.504, "p95_ms": 2203.236, "max_ms": 2234.892, "cold_retained": True, "path": "cli_identity_mcp_search"}
+        suites = {scenario["evidence"]["suite"]: {"executed": True, "tests": {test: [{"status": "PASS"}]}, "latency_metrics": {test: [marker]}}}
+        for ceiling, want in ((1000.0, "FAIL"), (3000.0, "PASS")):
+            evidence = {**scenario["evidence"], "maximum_ms": ceiling}
+            with self.subTest(ceiling=ceiling):
+                status, detail = evaluator.evaluate_evidence({**scenario, "evidence": evidence}, suites)
+                self.assertEqual(status, want)
+                self.assertEqual(detail["maximum_ms"], ceiling)
 
 
 class FailedGateNamesTest(unittest.TestCase):

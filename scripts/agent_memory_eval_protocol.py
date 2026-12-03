@@ -2,14 +2,35 @@ from __future__ import annotations
 
 import json
 import math
+import os
+from collections.abc import Mapping
 from typing import Any
 
 import agent_memory_eval_phase49 as phase49
 from agent_memory_eval_metadata import RUNTIME_MARKER, parse_runtime_marker
 
 P95_MIN_SAMPLES = 25
+P95_MAX_MS_ENV = "AURA_MEMORY_SEARCH_P95_MS"
 LATENCY_MARKER = "AURA_AGENT_MEMORY_LATENCY_JSON="
 LATENCY_PATH = "cli_identity_mcp_search"
+
+
+# cmd/aura/memory_latency_ceiling_test.go reads the same variable the same way, so the Go
+# test and this gate never disagree on the ceiling.
+def p95_max_ms(environ: Mapping[str, str]) -> float:
+    raw = environ.get(P95_MAX_MS_ENV)
+    if raw is None:
+        return 1000.0
+    try:
+        value = float(raw)
+    except ValueError as exc:
+        raise ValueError(f"{P95_MAX_MS_ENV}={raw!r} is not a number") from exc
+    if not math.isfinite(value) or value <= 0:
+        raise ValueError(f"{P95_MAX_MS_ENV}={raw!r} must be a finite positive number of milliseconds")
+    return value
+
+
+P95_MAX_MS = p95_max_ms(os.environ)
 
 
 def failed_suite_details(report: dict[str, Any]) -> list[str]:

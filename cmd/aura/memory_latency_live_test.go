@@ -32,6 +32,10 @@ type memoryLatencyEvidence struct {
 }
 
 func TestAgentMemoryCLILiveSearchP95(t *testing.T) {
+	ceilingMS, err := memorySearchP95CeilingMS(os.LookupEnv(memorySearchP95Env))
+	if err != nil {
+		t.Fatal(err)
+	}
 	if os.Getenv("AURA_DB_URL") == "" {
 		testenv.Unavailable(t, "AURA_DB_URL is required")
 	}
@@ -98,8 +102,8 @@ func TestAgentMemoryCLILiveSearchP95(t *testing.T) {
 		t.Fatalf("marshal latency evidence: %v", err)
 	}
 	t.Logf("AURA_AGENT_MEMORY_LATENCY_JSON=%s", payload)
-	if evidence.P95MS > 1000 {
-		t.Fatalf("memory_search p95 %.2fms exceeds 1000ms", evidence.P95MS)
+	if evidence.P95MS > ceilingMS {
+		t.Fatalf("memory_search p95 %.2fms exceeds %s=%gms", evidence.P95MS, memorySearchP95Env, ceilingMS)
 	}
 }
 

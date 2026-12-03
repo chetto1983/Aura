@@ -20,6 +20,7 @@ from agent_memory_eval_metadata import (
 from agent_memory_eval_protocol import (
     LATENCY_MARKER,
     LATENCY_PATH,
+    P95_MAX_MS,
     P95_MIN_SAMPLES,
     failed_suite_details,
     parse_go_test_json,
@@ -30,7 +31,6 @@ SCHEMA_ID = "aura.agent-memory-eval/v1"
 REVISION = 2
 TOTAL_POINTS = 100.0
 PASS_THRESHOLD = 96.5
-P95_MAX_MS = 1000.0
 DIMENSIONS = {
     "isolation_security": 25.0,
     "fact_provenance": 25.0,
