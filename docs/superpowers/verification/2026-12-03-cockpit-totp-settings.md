@@ -58,3 +58,45 @@ Spec: [2026-12-03-cockpit-totp-settings-design.md](../specs/2026-12-03-cockpit-t
 - **The session that verify replaced.** Earlier sessions of the operator stayed valid: Claude's
   API helper kept working on its older cookie. Authula issues a fresh session at verify, but it does
   not end the others, and Aura does not reap sessions (`AutoCleanup` unset). Nothing here changes that.
+
+## Task 2: new backup codes, and turning it off
+
+### Build under test
+
+- **Aura `cad334f30`.** It carries `95de2d208` (Task 2) and was applied by the VM's updater on the
+  operator's click. `GET /api/system/update` reported `state: current` and that `running_rev`.
+
+### How it ran
+
+- **Who:** the operator, on their own account, through Settings → Sicurezza, with two-step sign-in
+  on from Task 1's run.
+- **What Claude did:** read the server's state afterwards. Claude never saw a code.
+
+| Step | Result |
+|---|---|
+| "Rigenera codici di backup" | a new set shown once, with copy and download (operator) |
+| Sign out, then password and one of the new backup codes | signed in (operator) |
+| "Disattiva", then confirm | the section returned to "off" without a sign-out (operator) |
+| Sign out, then password only | signed in with no code (operator) |
+| Operator's `GET /api/me` after | `totp_enabled: false` |
+| Authula's TOTP record and trusted devices for the operator | none: disable deletes both |
+
+### Tests and review
+
+- **The implementer's evidence.** Five vitest files and 40 tests pass: `SecurityPanel`,
+  `BackupCodes`, `SettingsWorkspace`, and the i18n parity and usage checks. Typecheck, oxlint and
+  prettier are clean.
+- **The task review.** It found Spec ✅ and no Critical or Important finding.
+- **Task 1's minors fixed in this commit:**
+  - **m1:** the config read recovers after a failure.
+  - **m5:** the download's object URL is revoked after a delay.
+  - **m6:** the test no longer mutates the global `URL`.
+
+### What Task 2 does not prove
+
+- **That an old backup code stops working.** The operator signed in with a new code. A sign-in
+  with a code from the previous set was not tried.
+- **Disabling from a second tab.** If another tab has already turned it off, the panel shows an
+  error and keeps "on" until it reloads. This is a minor in the ledger: on a failure the panel
+  should re-read `/api/me`.
+- **The test identity.** Its record was left as it was.
