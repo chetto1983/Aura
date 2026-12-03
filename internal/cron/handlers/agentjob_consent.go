@@ -23,7 +23,16 @@ import (
 // call, and the record of each call a run was refused against it. cmd/aura adapts *cron.Store.
 type TaskConsents interface {
 	TaskConsent(ctx context.Context, taskID string) ([]consent.Subject, error)
-	RecordRefusals(ctx context.Context, taskID, runID string, refused []consent.Subject) error
+	RecordRefusals(ctx context.Context, taskID, runID string, refused []ConsentRefusal) error
+}
+
+// ConsentRefusal is one call a run was refused against its consent: the refusal code
+// (gateway.IsConsentRefusal), and the subject with the recipients or domains it would have
+// reached. The code tells a recipient or domain refusal whose arguments could not be read, which
+// names none, from a subject the consent does not list.
+type ConsentRefusal struct {
+	Code string
+	consent.Subject
 }
 
 // errAgentJobNoConsent is the fail-closed case of a composition root that wired no consent
@@ -137,18 +146,19 @@ func (h AgentJobHandler) settleRefused(ctx context.Context, job Job, refused []r
 // recordRefusals writes a `refused` event for each call refused against the consent. A failed
 // write is logged: the run already fails naming every refusal, so its last error keeps them.
 func (h AgentJobHandler) recordRefusals(ctx context.Context, job Job, refused []refusedCall) {
-	var subjects []consent.Subject
+	var refusals []ConsentRefusal
 	for _, c := range refused {
 		if gateway.IsConsentRefusal(c.code) {
-			subjects = append(subjects, consent.Subject{Tool: c.tool, Action: c.action, Recipients: c.recipients, Domains: c.domains})
+			refusals = append(refusals, ConsentRefusal{Code: c.code, Tool: c.tool, Action: c.action,
+				Recipients: c.recipients, Domains: c.domains})
 		}
 	}
-	if len(subjects) == 0 {
+	if len(refusals) == 0 {
 		return
 	}
 	writeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), refusalRecordTimeout)
 	defer cancel()
-	if err := h.Deps.Consents.RecordRefusals(writeCtx, job.TaskID, job.RunID, subjects); err != nil {
+	if err := h.Deps.Consents.RecordRefusals(writeCtx, job.TaskID, job.RunID, refusals); err != nil {
 		slog.Warn("agent_job.consent.refusals_not_recorded", "task", job.TaskID, "run", job.RunID, "err", err)
 	}
 }

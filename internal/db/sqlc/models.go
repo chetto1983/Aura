@@ -815,6 +815,8 @@ type AuraSchedulerTaskConsentEvents struct {
 	RunID            pgtype.UUID        `json:"run_id"`
 	Source           string             `json:"source"`
 	Actor            string             `json:"actor"`
+	// For a refused event, the refusal code: outside_consent, recipient or domain. NULL otherwise.
+	Code pgtype.Text `json:"code"`
 }
 
 // The consent in force of a scheduled agent_job: one row per (tool, action) its runs may call, with its recipients, domains, MCP definition pin and trial mark.

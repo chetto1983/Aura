@@ -72,11 +72,11 @@ func (s *Store) CreateTaskWithConsent(ctx context.Context, p CreateTaskParams, s
 	return task, nil
 }
 
-// ConsentEvent is what a run records against its task's consent: the kind (refused) and the
-// subject it concerns, with the recipients or domains a destination check refused.
+// ConsentEvent is what a run records against its task's consent: the kind (refused), the refusal
+// code, and the subject it concerns, with the recipients or domains a destination check refused.
 type ConsentEvent struct {
-	Kind, Tool, Action  string
-	Recipients, Domains []string
+	Kind, Code, Tool, Action string
+	Recipients, Domains      []string
 }
 
 // consentByRun is the source and the actor of the events a run writes.
@@ -125,6 +125,7 @@ func (s *Store) RecordConsentEvents(ctx context.Context, taskID, runID string, e
 			if err := q.InsertConsentEvent(ctx, sqlc.InsertConsentEventParams{
 				TaskID: task.id, IdentityID: task.owner, Kind: e.Kind, Tool: e.Tool, Action: e.Action,
 				Recipients: e.Recipients, Domains: e.Domains, RunID: run, Source: consentByRun, Actor: consentByRun,
+				Code: db.OptionalText(e.Code),
 			}); err != nil {
 				return fmt.Errorf("record consent event %s %s %s: %w", e.Kind, e.Tool, e.Action, err)
 			}

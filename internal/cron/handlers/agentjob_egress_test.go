@@ -74,7 +74,8 @@ func TestARefusedHopWithNoDomainIsRecordedWithNone(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), "domain: web_fetch") {
 			t.Fatalf("%s: run err = %v, want it failed naming the domain refusal", host, err)
 		}
-		if len(consents.recorded) != 1 || consents.recorded[0].Tool != "web_fetch" || consents.recorded[0].Domains != nil {
+		if len(consents.recorded) != 1 || consents.recorded[0].Tool != "web_fetch" || consents.recorded[0].Domains != nil ||
+			consents.recorded[0].Code != gateway.RefusalDomain {
 			t.Fatalf("%s: recorded = %+v, want one web_fetch refusal with no domain", host, consents.recorded)
 		}
 	}

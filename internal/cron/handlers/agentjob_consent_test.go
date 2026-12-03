@@ -25,7 +25,7 @@ type taskConsents struct {
 
 	mu       sync.Mutex
 	loaded   []string
-	recorded []consent.Subject
+	recorded []ConsentRefusal
 	runs     []string
 }
 
@@ -36,7 +36,7 @@ func (c *taskConsents) TaskConsent(_ context.Context, taskID string) ([]consent.
 	return c.subjects, c.loadErr
 }
 
-func (c *taskConsents) RecordRefusals(_ context.Context, taskID, runID string, refused []consent.Subject) error {
+func (c *taskConsents) RecordRefusals(_ context.Context, taskID, runID string, refused []ConsentRefusal) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.runs = append(c.runs, taskID+"/"+runID)
@@ -157,7 +157,8 @@ func TestARefusedMultiplexedCallNamesItsAction(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "outside_consent: skill_manage delete") {
 		t.Fatalf("Run err = %v, want outside_consent: skill_manage delete", err)
 	}
-	if len(consents.recorded) != 1 || consents.recorded[0].Tool != "skill_manage" || consents.recorded[0].Action != "delete" {
+	if len(consents.recorded) != 1 || consents.recorded[0].Tool != "skill_manage" || consents.recorded[0].Action != "delete" ||
+		consents.recorded[0].Code != gateway.RefusalOutsideConsent {
 		t.Fatalf("recorded = %+v, want skill_manage delete", consents.recorded)
 	}
 }

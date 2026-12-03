@@ -8,6 +8,7 @@ import (
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/consent"
 	"github.com/chetto1983/aura/internal/cron"
+	"github.com/chetto1983/aura/internal/cron/handlers"
 	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/db/sqlc"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -57,11 +58,11 @@ func (c cronConsents) TaskConsent(ctx context.Context, taskID string) ([]consent
 	return c.Store.TaskConsent(ctx, taskID)
 }
 
-func (c cronConsents) RecordRefusals(ctx context.Context, taskID, runID string, refused []consent.Subject) error {
+func (c cronConsents) RecordRefusals(ctx context.Context, taskID, runID string, refused []handlers.ConsentRefusal) error {
 	events := make([]cron.ConsentEvent, len(refused))
-	for i, s := range refused {
-		events[i] = cron.ConsentEvent{Kind: cron.ConsentRefused, Tool: s.Tool, Action: s.Action,
-			Recipients: s.Recipients, Domains: s.Domains}
+	for i, r := range refused {
+		events[i] = cron.ConsentEvent{Kind: cron.ConsentRefused, Code: r.Code, Tool: r.Tool, Action: r.Action,
+			Recipients: r.Recipients, Domains: r.Domains}
 	}
 	return c.RecordConsentEvents(ctx, taskID, runID, events)
 }

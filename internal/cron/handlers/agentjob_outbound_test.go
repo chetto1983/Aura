@@ -113,8 +113,32 @@ func TestAnUnsafeRefusedRecipientIsNotWritten(t *testing.T) {
 		if strings.Contains(summary, "was not sent") {
 			t.Errorf("%s: summary = %q, want no line for an unsafe recipient", name, summary)
 		}
-		if len(consents.recorded) != 1 || consents.recorded[0].Recipients != nil {
-			t.Errorf("%s: recorded = %+v, want one refusal with no recipients", name, consents.recorded)
+		if len(consents.recorded) != 1 || consents.recorded[0].Recipients != nil || consents.recorded[0].Code != "recipient" {
+			t.Errorf("%s: recorded = %+v, want one recipient refusal with no recipients", name, consents.recorded)
+		}
+	}
+}
+
+// A send whose recipients cannot be read is refused as a recipient refusal, and recorded as one:
+// the code says what was refused though no recipient could be named, so the event never reads as a
+// subject the consent does not list.
+func TestAnUnreadableSendIsRecordedAsARecipientRefusal(t *testing.T) {
+	for name, args := range map[string]string{
+		"no recipient":            `{"message":"Ciao"}`,
+		"recipient not a string":  `{"recipient":42,"message":"Ciao"}`,
+		"arguments not an object": `["10000000000"]`,
+	} {
+		summary, send, consents, err := runOutboundJob(t, []string{"10000000000"},
+			sendTurn("send-1", args), agenttest.TextChunks("stop", "Fatto."))
+		if err == nil || !strings.Contains(err.Error(), "recipient: whatsapp__send_message") || send.executions != 0 {
+			t.Fatalf("%s: run err = %v, %d sends; want a recipient refusal", name, err, send.executions)
+		}
+		if len(consents.recorded) != 1 || consents.recorded[0].Code != "recipient" ||
+			consents.recorded[0].Tool != "whatsapp__send_message" || consents.recorded[0].Recipients != nil {
+			t.Errorf("%s: recorded = %+v, want one recipient refusal naming no recipient", name, consents.recorded)
+		}
+		if strings.Contains(summary, "was not sent") {
+			t.Errorf("%s: summary = %q, want no recipient line", name, summary)
 		}
 	}
 }
