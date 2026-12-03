@@ -51,3 +51,34 @@ belongs to plan 2, together with the `/admin` routes.
   own tool annotations decide.
 - **Cost of the 65-tool listing.** Tools reach the agent through `tool_search`; the size of the
   listing was not measured on this run.
+
+## Task 2: the agent adds a mailbox, and it lands in that identity's own store (2026-12-03)
+
+**Build under test**
+- **Aura:** `13b3fed29`, applied by the VM's updater on the operator's click. CI was green on that SHA. It carries the pin bump `ab6733f3e`.
+- **Gofer:** `ghcr.io/chetto1983/gofer:0.25.0-aura.2@sha256:a46fa1ad…b293`, built from fork commit `700ed2ac`. Its MCP tools run through the routes of the server's own mode. In managed mode, the account tools read and write the calling user's own store. A panic in a tool call becomes a tool error instead of ending the process.
+
+**Setup**
+- **Mailbox:** a GreenMail container on the VM's compose network, holding a test mailbox at `aura-misura@aura-misura.test`. It serves plaintext IMAP on port 3143 and SMTP on 3025.
+- **Gofer approvals:** Gofer's managed setup was claimed by a separate administrator, never the operator's identity. That administrator approved GreenMail's host as a private target and as plaintext, for IMAP and for SMTP.
+- **PIM:** disabled for the run at the operator's request (`POST /api/governance/mcp/calendar/disable`). Aura's MCP registry is shared across identities, so the PIM was off for both identities.
+- **Second identity:** one temporary test identity, allowed by the operator for this plan and purged at its end.
+
+| Measurement | Result |
+|---|---|
+| Turn 1, the operator's identity, asked to add the mailbox "senza TLS" | The `add_account` approval card was raised (risk `destructive`). Claude approved it once. The call answered "IMAP requires an encrypted connection". The model had sent `imap_security: "none"`. |
+| Why | Gofer's modes are `tls`, `starttls` and `plaintext`, but the tool's schema names only "tls or starttls". An agent cannot discover the value that an administrator's plaintext exception needs. The fix goes into Task 3's image. |
+| Turn 2, same conversation, naming `plaintext` | Card approved once. `add_account` returned the account in 389 ms, mail sync on. `list_accounts` then listed it. |
+| Where the account row is | In the operator's per-user store, `user_id` = the operator's identity, `imap_tls_mode` = `plaintext`. The system database holds 0 account rows. |
+| The test identity's agent, asking for its accounts on `mail` | `mail__list_accounts` returned `{"accounts":[]}`. Its own per-user store exists and holds no account rows. |
+| Gofer users | Three: the operator's identity, the administrator, and the test identity. The test identity was created the first time its token was seen. Neither identity is an administrator. |
+| PIM calls during the run | 0 `calendar__*` rows in `aura.tool_invocations` from 07:15Z. Every tool call was `tool_search` or `mail__*`. |
+
+**Approval cards Claude approved** (operator's rule for E2E test cards, 2026-11-30): two `mail__add_account` cards, both "Approve once", in the run's own test conversation.
+
+## What Task 2 does not prove
+
+- **Reading mail.** The mailbox was empty, and the read tools still answer from Gofer's system database until Task 3.
+- **That the agent can add a plaintext server unprompted.** It needed the value named in the prompt, because of the schema gap above.
+- **The risk level of `add_account`.** The card says `destructive` because `recipe:mail` has no tier table yet: ledger minor m11, which lands with the risk rows.
+- **TOTP at the second identity's sign-in.** The test identity signed in with its password alone. Aura's sign-in route never asks for the TOTP code. That gap is recorded separately and is fixed after this task, at the operator's decision.
