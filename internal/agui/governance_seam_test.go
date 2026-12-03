@@ -50,9 +50,8 @@ func (fakeSchedulerBoard) ListRunsForTask(context.Context, string, int, int) ([]
 func (fakeSchedulerBoard) GetTask(context.Context, string) (cron.Task, error) {
 	return cron.Task{}, nil
 }
-func (fakeSchedulerBoard) ApproveTask(context.Context, string) error { return nil }
-func (fakeSchedulerBoard) RunTaskNow(context.Context, string) error  { return nil }
-func (fakeSchedulerBoard) PauseTask(context.Context, string) error   { return nil }
+func (fakeSchedulerBoard) RunTaskNow(context.Context, string) error { return nil }
+func (fakeSchedulerBoard) PauseTask(context.Context, string) error  { return nil }
 func (fakeSchedulerBoard) ResumeTask(context.Context, string, time.Time) (time.Time, error) {
 	return time.Time{}, nil
 }

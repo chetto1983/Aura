@@ -1,8 +1,8 @@
 package agui
 
 // governance_write_scheduler.go is the GOV-03 write adapter over the SchedulerBoardProvider
-// seam: the operator management verbs for a scheduled task — approve a gated task, run it
-// now, pause or resume it, cancel it, or reschedule/re-payload it. Every handler resolves the
+// seam: the operator management verbs for a scheduled task — run it now, pause or resume it,
+// cancel it, or reschedule/re-payload it. Every handler resolves the
 // task the caller may manage (schedulerTask: their own, or any for an admin; another
 // identity's task answers 404 like a missing one), enforces the system-kind guard (a
 // system-seeded sweep is never operator-mutable → 403, and neither backup is ever paused
@@ -30,10 +30,11 @@ const schedulerEditBodyCap = 8 << 10
 
 // registerGovernanceSchedulerWriteRoutes mounts the GOV-03 write verbs on the supplied mux
 // using Go 1.22 method-pattern routing — SPECIFIC method+path siblings under the /api/
-// carve-out. The {id}/approve, {id}/run, {id}/pause and {id}/resume action routes are more
-// specific than the {id} cancel/edit routes, so longest-pattern precedence keeps them distinct.
+// carve-out. The {id}/run, {id}/pause and {id}/resume action routes are more specific than
+// the {id} cancel/edit routes, so longest-pattern precedence keeps them distinct. There is no
+// approve verb: a scheduled message is approved from its draft card, an agent_job from its
+// consent card in the conversation, and nothing else is ever pending approval.
 func (s *Server) registerGovernanceSchedulerWriteRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("POST /api/governance/scheduler/{id}/approve", s.handleSchedulerApprove)
 	mux.HandleFunc("POST /api/governance/scheduler/{id}/run", s.handleSchedulerRun)
 	mux.HandleFunc("POST /api/governance/scheduler/{id}/pause", s.handleSchedulerPause)
 	mux.HandleFunc("POST /api/governance/scheduler/{id}/resume", s.handleSchedulerResume)
@@ -54,25 +55,6 @@ func (s *Server) schedulerMutable(w http.ResponseWriter, r *http.Request) (cron.
 		return cron.Task{}, "", false
 	}
 	return task, id, true
-}
-
-// handleSchedulerApprove serves POST /api/governance/scheduler/{id}/approve: flips a
-// pending_approval task to active (the cockpit parity of the on-channel HITL accept).
-func (s *Server) handleSchedulerApprove(w http.ResponseWriter, r *http.Request) {
-	task, id, ok := s.schedulerMutable(w, r)
-	if !ok {
-		return
-	}
-	// A message is approved by reviewing its text, which this route never shows.
-	if task.Kind == cron.KindMessage {
-		writeJSONStatus(w, http.StatusConflict, map[string]string{"error": "approve it from the message card"})
-		return
-	}
-	if err := s.governance.Scheduler.ApproveTask(r.Context(), id); err != nil {
-		s.writeSchedulerMutateErr(w, err, "task is not awaiting approval")
-		return
-	}
-	writeJSON(w, map[string]string{"status": "active"})
 }
 
 // handleSchedulerRun serves POST /api/governance/scheduler/{id}/run: advances an active
@@ -255,7 +237,7 @@ func resolveEditSchedule(b schedulerEditBody) (cron.ScheduleSpec, time.Time, err
 
 // writeSchedulerMutateErr maps a store mutate failure: ErrTaskNotFound AFTER the
 // schedulerMutable guard means the task exists but its status no longer permits the verb
-// (e.g. approve on an already-active task) → 409 with the verb-specific message; anything
+// (e.g. pause on an already-paused task) → 409 with the verb-specific message; anything
 // else is a sanitized 502.
 func (s *Server) writeSchedulerMutateErr(w http.ResponseWriter, err error, conflictMsg string) {
 	if errors.Is(err, cron.ErrTaskNotFound) {

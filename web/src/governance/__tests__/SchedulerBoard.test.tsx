@@ -12,7 +12,6 @@ import type { SchedulerRun, SchedulerTask } from '../governanceApi';
 
 const fetchSchedulerTasks = vi.fn();
 const fetchSchedulerRuns = vi.fn();
-const approveSchedulerTask = vi.fn<(id: string) => Promise<void>>(() => Promise.resolve());
 const runSchedulerTask = vi.fn<(id: string) => Promise<void>>(() => Promise.resolve());
 const cancelSchedulerTask = vi.fn<(id: string) => Promise<void>>(() => Promise.resolve());
 const pauseSchedulerTask = vi.fn<(id: string) => Promise<void>>(() => Promise.resolve());
@@ -26,7 +25,6 @@ vi.mock('../governanceApi', () => ({
     fetchSchedulerTasks(...a) as Promise<readonly SchedulerTask[]>,
   fetchSchedulerRuns: (...a: unknown[]) =>
     fetchSchedulerRuns(...a) as Promise<readonly SchedulerRun[]>,
-  approveSchedulerTask: (id: string) => approveSchedulerTask(id),
   runSchedulerTask: (id: string) => runSchedulerTask(id),
   cancelSchedulerTask: (id: string) => cancelSchedulerTask(id),
   pauseSchedulerTask: (id: string) => pauseSchedulerTask(id),
@@ -95,7 +93,6 @@ describe('SchedulerBoard (GOV-03)', () => {
   beforeEach(() => {
     fetchSchedulerTasks.mockReset();
     fetchSchedulerRuns.mockReset();
-    approveSchedulerTask.mockClear();
     runSchedulerTask.mockClear();
     cancelSchedulerTask.mockClear();
     editSchedulerTask.mockClear();
@@ -278,19 +275,23 @@ describe('SchedulerBoard (GOV-03)', () => {
     expect(screen.getAllByText('—').length).toBeGreaterThan(0);
   });
 
-  it('a pending_approval task shows Approve and clicking it calls the approve API', async () => {
-    const pending: SchedulerTask = { ...baseTask(), ID: 'pend', Status: 'pending_approval' };
+  // A message awaiting review is approved from its draft card, never from the board.
+  it('a pending_approval message shows its badge and no Approve or Run now', async () => {
+    const pending: SchedulerTask = {
+      ...baseTask(),
+      ID: 'pend',
+      Kind: 'message',
+      Status: 'pending_approval',
+    };
     fetchSchedulerTasks.mockResolvedValue([pending]);
 
     render(<SchedulerBoard />, {
       wrapper: ({ children }) => <Wrapper qc={client()}>{children}</Wrapper>,
     });
 
-    const approveBtn = await screen.findByRole('button', { name: 'Approve' });
-    fireEvent.click(approveBtn);
-    await waitFor(() => {
-      expect(approveSchedulerTask).toHaveBeenCalledWith('pend');
-    });
+    expect(await screen.findByText('Awaiting approval')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Run now' })).toBeNull();
   });
 
   it('an active task shows Run now and clicking it calls the run API', async () => {

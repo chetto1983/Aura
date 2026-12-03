@@ -23,7 +23,6 @@ func TestSchedulerWriteRoutesReachTheHandler(t *testing.T) {
 	}
 	const task = "/api/governance/scheduler/01a0e1f6-c8c1-7776-8b86-4432da6d3a56"
 	for _, route := range []struct{ method, path string }{
-		{http.MethodPost, task + "/approve"},
 		{http.MethodPost, task + "/run"},
 		{http.MethodPost, task + "/pause"},
 		{http.MethodPost, task + "/resume"},
@@ -38,5 +37,16 @@ func TestSchedulerWriteRoutesReachTheHandler(t *testing.T) {
 		if hits != 1 {
 			t.Errorf("%s %s = %d without reaching the handler", route.method, route.path, rec.Code)
 		}
+	}
+
+	// The board's approve verb is gone: an older cockpit build that still calls it gets a 404 or
+	// 405 from the parent mux, never the handler and never a 5xx.
+	hits = 0
+	req := httptest.NewRequest(http.MethodPost, task+"/approve", nil)
+	addAuthulaSession(req)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if hits != 0 || (rec.Code != http.StatusNotFound && rec.Code != http.StatusMethodNotAllowed) {
+		t.Errorf("POST %s/approve = %d (handler hits %d), want 404 or 405 without reaching it", task, rec.Code, hits)
 	}
 }

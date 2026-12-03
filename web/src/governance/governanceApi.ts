@@ -279,16 +279,11 @@ export async function fetchSchedulerRuns(
   return body.runs ?? [];
 }
 
-// === GOV-03 scheduler write surface (approve / run / pause / resume / cancel / reschedule) ===
+// === GOV-03 scheduler write surface (run / pause / resume / cancel / reschedule) ===
 // Owner verbs over a scheduled task, each behind RequireCapability(governance.write). A
 // non-200 THROWS `Error("HTTP <n>")` so the row surfaces a visible error, never a silent
 // no-op: 403 = a system-seeded sweep, or a backup delete or pause, 404 = gone, 409 = wrong
-// status (e.g. approve on an already-active task), 400 = an invalid reschedule grammar.
-
-/** POST /api/governance/scheduler/{id}/approve — flip a pending_approval task to active. */
-export async function approveSchedulerTask(id: string): Promise<void> {
-  await postJSON<unknown>(`${GOV_SCHEDULER_PATH}/${encodeURIComponent(id)}/approve`);
-}
+// status (e.g. pause on an already-paused task), 400 = an invalid reschedule grammar.
 
 /** POST /api/governance/scheduler/{id}/run — run an active task now (next fire → now). */
 export async function runSchedulerTask(id: string): Promise<void> {

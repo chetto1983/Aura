@@ -49,7 +49,6 @@ func TestSchedulerRefusesAMemberAnotherIdentitysTask(t *testing.T) {
 	}{
 		{http.MethodGet, target + "/runs", ""},
 		{http.MethodPost, target + "/run", ""},
-		{http.MethodPost, target + "/approve", ""},
 		{http.MethodPost, target + "/pause", ""},
 		{http.MethodPost, target + "/resume", ""},
 		{http.MethodDelete, target, ""},
@@ -62,7 +61,7 @@ func TestSchedulerRefusesAMemberAnotherIdentitysTask(t *testing.T) {
 		if rec.Code != http.StatusNotFound {
 			t.Errorf("%s %s = %d, want 404", tc.method, tc.path, rec.Code)
 		}
-		if board.ranID+board.approvedID+board.pausedID+board.resumedID+board.cancelledID+board.updatedID != "" || board.runsReached {
+		if board.ranID+board.pausedID+board.resumedID+board.cancelledID+board.updatedID != "" || board.runsReached {
 			t.Errorf("%s %s reached the store: %+v", tc.method, tc.path, board)
 		}
 	}

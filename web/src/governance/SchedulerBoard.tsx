@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Check, CirclePlay, Pause, Pencil, Play, Trash2 } from 'lucide-react';
+import { CirclePlay, Pause, Pencil, Play, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Spinner } from '../components/Spinner';
@@ -11,7 +11,6 @@ import { SchedulerEditDialog } from './SchedulerEditDialog';
 import { payloadText } from './schedulerPayload';
 import {
   SCHEDULER_QUERY_KEY,
-  useApproveTask,
   useCancelTask,
   usePauseTask,
   useResumeTask,
@@ -24,7 +23,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 // SchedulerBoard (GOV-03) is the mission-control scheduler: a dense, monospace task strip
 // where each row is a channel — a status LED (green=active, amber pulsing=awaiting approval,
 // steady amber=paused), the kind, the schedule + next fire as first-class monospace literals,
-// and the operator verbs (approve / run / pause / resume / edit / delete) as a compact 44px icon
+// and the operator verbs (run / pause / resume / edit / delete) as a compact 44px icon
 // rail on the trailing edge — a
 // dense-list pattern that keeps the body wide enough for the schedule literal to stay readable
 // in the ~300px master panel. The server leaves system-seeded sweeps out of the list and marks
@@ -108,7 +107,6 @@ export function SchedulerBoard() {
   const restoreFocusRef = useRef<HTMLElement | null>(null);
   const dash = t('governance.scheduler.field.none');
 
-  const approve = useApproveTask();
   const run = useRunTask();
   const pause = usePauseTask();
   const resume = useResumeTask();
@@ -217,28 +215,6 @@ export function SchedulerBoard() {
                   confirm-gated. An always-visible rail (not a hover-reveal) avoids the reflow that
                   makes a row's own click target move out from under a tap on a touch viewport. */}
               <div className="flex items-center gap-0.5 justify-self-end">
-                {task.Status === 'pending_approval' && (
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="default"
-                    aria-label={
-                      approve.isPending
-                        ? t('governance.scheduler.actions.approving')
-                        : t('governance.scheduler.actions.approve')
-                    }
-                    disabled={approve.isPending}
-                    onClick={() => {
-                      approve.mutate(task.ID);
-                    }}
-                  >
-                    {approve.isPending ? (
-                      <Spinner />
-                    ) : (
-                      <Check data-icon aria-hidden="true" className="size-4" />
-                    )}
-                  </Button>
-                )}
                 {task.Status === 'active' && (
                   <Button
                     type="button"

@@ -91,7 +91,6 @@ var cliMutationCommands = map[string]cliMutationMeta{
 	"skills create":             cliMutationMetaFor("skill_create"),
 	"skills delete":             cliMutationMetaFor("skill_delete"),
 	"skills update":             cliMutationMetaFor("skill_update"),
-	"task approve":              cliMutationMetaFor("task_approve"),
 	"task cancel":               cliMutationMetaFor("task_cancel"),
 	"task run_now":              cliMutationMetaFor("task_run_now"),
 	"task schedule":             cliMutationMetaFor("task_schedule"),
