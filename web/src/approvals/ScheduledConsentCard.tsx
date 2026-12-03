@@ -9,8 +9,8 @@ import { cn } from '@/lib/utils';
 
 // ScheduledConsentCard is the body of an agent_job's approval card: what the task does, when,
 // and each destructive tool its runs may use, marked as the chat trial ran it or not, with whom
-// it reaches, or a line saying its runs use none (spec 2026-12-01, amended 2026-12-03). It follows MessageDraftCard's layout; the approval's buttons stay
-// InlineApprovalCard's.
+// it reaches, or a line saying its runs use none (spec 2026-12-01, amended 2026-12-03). It follows
+// MessageDraftCard's layout; the approval's buttons stay InlineApprovalCard's.
 
 /** A goal longer than this starts clamped to a few lines, with a control to read it whole. */
 const GOAL_CLAMP_CHARS = 180;
