@@ -76,9 +76,25 @@ The spike's external `leidenalg` job is not needed.
 
 ## LibreChat / Hermes
 
-**Owed, not done.** The shallow clones live in `D:/tmp` on the operator's host, not in this
-container. This section is filled before the spec is approved (CLAUDE.md, LIBRECHAT AND HERMES
-FIRST).
+Read 2026-12-04 from fresh shallow clones: LibreChat `danny-avila/LibreChat@7b580c4` and Hermes
+`NousResearch/hermes-agent@a3976518`. Read only, nothing run. The cited paths were spot-checked.
+
+| Topic | LibreChat | Hermes | Aura takes |
+|---|---|---|---|
+| Trash | Files only. `trashedAt` + `purgeAfter` are set at trash time (`packages/data-schemas/src/schema/file.ts:68-70`, indexed with `trashedAt` at :294). `fileTrashRetentionDays` defaults to 30, range 1–3650 (`packages/data-provider/src/config.ts:5834`). `startTrashPurge` leases each file (`claimTrashedFile`) and retries a storage delete that failed on the next run (`packages/api/src/files/trash.ts`). Restore and purge routes, plus an undo toast | "Delete" means archive for skills (`tools/skill_usage.py:653` `archive_skill`, :683 `restore_skill`). Sessions auto-archive and prune after `retention_days`. Memory and files are deleted for good | **LibreChat's model.** `purge_after` is written when the document is trashed, so a later change of retention does not move it. The purge leases each document and retries a Garage delete that fails. Undo toast plus a trash view |
+| Duplicates | Client side only, `name-size-type` (`client/src/utils/files.ts:169` `getFileSignature`). The file is skipped with "Skipped duplicate file(s): {names}" | sha256-addressed attachments (`gateway/session_ingress_media.py`). Exact match on memory entries | Exact match on `original_sha256`, server side, as Hermes does. A **warning that names the files**, as LibreChat does, but not a skip: paperless's default is to accept the duplicate with a warning |
+| Highlighting | None: Meilisearch hits are rendered without `_formatted` | Server side, FTS5 `snippet(t, -1, '>>>', '<<<', '...', 40)` (`persistence/sqlite/conversation/_store/search.py:466`). `SnippetHighlight` parses the markers into `<mark>` (`web/src/pages/SessionsPage.tsx:91`). The client-side `HighlightMatches` covers lists | **Hermes's client half.** ArcadeDB has no `snippet()`, so the passage is already the snippet (retrieval returns it with `chars=`). The client splits the text on the query terms and wraps them as React nodes, never as HTML |
+| Shortcuts | Registry of about 30 actions with label, group and Mac/other display (`client/src/hooks/useKeyboardShortcuts.ts`). `KeyboardShortcutsDialog` with rebinding and conflict detection, stored in localStorage | `KEYBIND_ACTIONS` registry (`apps/desktop/src/lib/keybinds/actions.ts`). Panel on `mod+/` (:331), searchable, shows conflicts | **One registry of actions (id, label, group, default keys) and a read-only help sheet.** Rebinding is left out of this spec, since neither shows it is needed for a document list |
+| Similar documents | None | None. Memory→skill edges by token overlap only (`agent/learning_graph.py:192`) | Nothing to take. ArcadeDB MLT plus the dense leg (§A1) |
+| Notes | None (message `feedback.text` is a rating comment) | None (`cron_notepad` and kanban `task_comments` are elsewhere) | paperless's behaviour; nothing to take from either |
+| Versions | None for files | Skills: a JSONL ledger with before/after blobs and a one-edit `rollback_entry`. Directory checkpoints | Later spec. Hermes's ledger shape (one entry per mutation, rollback of a single one) is the reference beside the bitemporal pattern |
+| Auto-labelling | None (tags are manual bookmarks) | Titles: an instant deterministic title, upgraded by one LLM call, with precedence `derived < llm < user` (`agent/title_generator.py`) | **Hermes's precedence for every suggestion.** A suggester never overwrites an operator value (`set_by: operator` wins); the precedence is stated, not implied |
+| Graph | Memory is flat key/value with no provenance | A "learning graph" (d3-force star map). Clusters are a `Counter` by category; there are density stats. Memory writes carry `write_origin`, `session_id` and `tool_name` | Graphify stays the reference: neither has communities, hubs or edge confidence. Hermes's density stats are `algo.graphSummary`, which Aura already calls |
+
+**What neither does better than Aura already:**
+- **File list:** LibreChat's server facets and keyset paging match `internal/docfields/library.go`.
+- **Linking documents to entities:** neither does it in-tree. Hermes leaves it to external
+  memory plugins (`plugin-catalog/*.yaml`).
 
 ## What ArcadeDB 26.11.1 already ships
 
@@ -116,22 +132,30 @@ inside the document write (memory-graph spike, "What to Avoid").
 2. **Duplicate warning on upload.**
    - **Exact:** on `original_sha256`.
    - **Near-duplicate:** MLT `$similarity` above a floor that is measured, not guessed.
-   - **What the operator sees:** a warning on upload. Nothing is rejected.
+   - **What the operator sees:** a warning on upload that names the existing files
+     (LibreChat's message). Nothing is rejected or skipped.
 3. **Notes on a document.**
    - **Storage:** a `Note` vertex with a `HAS_NOTE` edge to `IndexedDocument`, under a FULL_TEXT
      index, so a note is searchable with the document. It lives in the docfields store, which is
      already per identity.
 4. **Trash.**
-   - **Storage:** a `trashed_at` property on `IndexedDocument`. Every list and search filters it
-     out. Aura's scheduler purges after 30 days.
+   - **Storage:** `trashed_at` and `purge_after` are written on `IndexedDocument` at trash time
+     (LibreChat's model). Every list and search filters trashed documents out.
+   - **Purge:** a scheduled job leases each due document and deletes it from ArcadeDB and Garage.
+     A failed delete is retried on the next run.
+   - **What the operator sees:** a trash view with restore, and an undo toast after delete.
    - **Threat:** deletion is irreversible today. The trash replaces a confirm-to-delete with an
      undo. It adds no gate (CLAUDE.md, "Not a prison").
 5. **Search-term highlighting.**
    - **Where:** the client marks `exact_terms` and the query words inside the passages retrieval
-     already returns.
+     already returns. They are wrapped as React nodes, never injected as HTML (Hermes's
+     `HighlightMatches` half).
    - **Bespoke because:** ArcadeDB has no highlighter. This is the one bespoke piece; the operator
      approved it on 2026-12-04.
-6. **Keyboard shortcuts** with a `Shift+?` sheet.
+6. **Keyboard shortcuts:** one registry of actions (id, label, group, default keys) and a
+   read-only help sheet on `?`. Rebinding is left out.
+7. **Suggestion precedence, stated:** a suggester never overwrites a value the operator set
+   (Hermes's `derived < llm < user`, on `set_by`).
 
 **Later, one spec each:**
 - **Versions:** the bitemporal supersede pattern applied to `IndexedDocument`.
@@ -207,7 +231,7 @@ exactly.
 
 ## Plans (each ≤ 6 tasks, each task closed by its own E2E on the lab VM)
 
-1. **Plan 1, documents:** A1 to A6, in that order. A1 and A2 are measured first.
+1. **Plan 1, documents:** A1 to A6, in that order; A7 is a rule each task respects. A1 and A2 are measured first.
 2. **Plan 2, graph:** B1, B2, then B3 once its data question is answered.
 3. **Plan 3, fusion:** C, after plans 1 and 2 are live.
 
@@ -220,7 +244,6 @@ Each behaviour is driven through the real agent and the web UI, with its file in
 
 ## Owed before code (CLAUDE.md, PRD-first)
 
-- The LibreChat / Hermes section.
 - Read the second halves of paperless's `usage.md` and `advanced_usage.md`.
 - Read the `vector.mmr` docs if MLT diversity is wanted.
 - Re-measure the hybrid floors on code (§Measured, last row) before they shape any similar-documents
