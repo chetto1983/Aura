@@ -134,7 +134,7 @@ func newAgentMemoryLiveMCPWithOptions(
 	verifier := newArcadeTokenVerifier(oauthConfig, authFixture.server.Client())
 	mux := http.NewServeMux()
 	mux.Handle("/mcp/", protectedArcadeMCP(oauthConfig, verifier.Verify,
-		officialmcp.NewStreamableHTTPHandler(func(*http.Request) *officialmcp.Server { return server }, nil)))
+		memoryMCPHandler(server)))
 	mux.Handle("/.well-known/oauth-protected-resource/mcp/", arcadeProtectedResourceMetadata(oauthConfig))
 	httpServer.Config.Handler = mux
 	httpServer.Start()
