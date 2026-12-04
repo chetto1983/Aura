@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { Search, SearchX } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { highlightSegments, searchSnippet } from './searchHighlight';
@@ -24,30 +25,31 @@ export interface SearchPanelProps {
   readonly onQueryChange: (query: string) => void;
 }
 
+// The input id comes from useId: the desktop sidebar and the mobile drawer can both mount a
+// SearchPanel, and a fixed id would appear twice.
 export function SearchPanel({ query, onQueryChange }: SearchPanelProps) {
   const { t } = useTranslation();
+  const inputId = useId();
   return (
-    <div className="flex flex-col gap-2">
-      <label htmlFor="conversation-search" className="sr-only">
+    <div className="relative">
+      <label htmlFor={inputId} className="sr-only">
         {t('conversations.search.label')}
       </label>
-      <div className="relative">
-        <Search
-          data-icon
-          aria-hidden="true"
-          className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-faint"
-        />
-        <Input
-          id="conversation-search"
-          type="search"
-          value={query}
-          onChange={(event) => {
-            onQueryChange(event.target.value);
-          }}
-          placeholder={t('conversations.search.placeholder')}
-          className="bg-surface-2 pl-9 text-sm"
-        />
-      </div>
+      <Search
+        data-icon
+        aria-hidden="true"
+        className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-faint"
+      />
+      <Input
+        id={inputId}
+        type="search"
+        value={query}
+        onChange={(event) => {
+          onQueryChange(event.target.value);
+        }}
+        placeholder={t('conversations.search.placeholder')}
+        className="bg-surface-2 pl-9 text-sm"
+      />
     </div>
   );
 }

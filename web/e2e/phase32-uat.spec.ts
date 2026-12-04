@@ -7,7 +7,8 @@ import { gotoAuthenticated } from './auth';
 //       McpLifecycleCluster RemoveDialog — Tab/Shift+Tab cycle through every focusable
 //       element and wrap at the edges, focus never escapes the dialog; and
 //   (2) the rich SkeletonBlock CSS-wave loading visuals in the three migrated consumers
-//       (ConversationSidebar, SearchPanel, governanceView), proving the retired shadcn
+//       (ConversationSidebar, ConversationSidebar's search (SearchPending), governanceView),
+//       proving the retired shadcn
 //       `animate-pulse` ui/skeleton is gone (no `.animate-pulse` survives anywhere).
 // Runs on desktop Chrome against the already-running serve (AURA_E2E_ORIGIN reuses the
 // container on 127.0.0.1:9080). The /api/* surface is mocked at the page-network layer so
@@ -216,7 +217,7 @@ test.describe('Phase 32 UAT — SkeletonBlock CSS-wave loading visuals (3 migrat
     });
   });
 
-  test('SearchPanel renders the rich skeleton while a search is in flight', async ({
+  test('the conversation search renders the rich skeleton while a search is in flight', async ({
     page,
   }, testInfo) => {
     test.skip(
@@ -234,7 +235,9 @@ test.describe('Phase 32 UAT — SkeletonBlock CSS-wave loading visuals (3 migrat
 
     await gotoAuthenticated(page, '/');
 
-    const input = page.locator('#conversation-search');
+    const input = page
+      .getByRole('searchbox', { name: 'Search conversations' })
+      .filter({ visible: true });
     await expect(input).toBeVisible({ timeout: 15000 });
     await input.fill('engineering');
 

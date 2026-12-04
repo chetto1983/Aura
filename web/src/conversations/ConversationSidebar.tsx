@@ -137,14 +137,7 @@ export function ConversationSidebar({
   }
 
   function renderList() {
-    if (isError) {
-      return (
-        <Alert variant="destructive" className="bg-surface">
-          <AlertCircle data-icon aria-hidden="true" className="size-4" />
-          <AlertDescription>{t('conversations.loadError')}</AlertDescription>
-        </Alert>
-      );
-    }
+    if (isError) return <ListError message={t('conversations.loadError')} />;
     if (searching) {
       if (matches.length > 0) {
         return (
@@ -153,11 +146,10 @@ export function ConversationSidebar({
           </ul>
         );
       }
-      return isPending || search.isFetching ? (
-        <SearchPending />
-      ) : (
-        <SearchNoMatches query={trimmed} />
-      );
+      if (isPending || search.isFetching) return <SearchPending />;
+      // A failed search must not read as "no matches".
+      if (search.isError) return <ListError message={t('conversations.search.error')} />;
+      return <SearchNoMatches query={trimmed} />;
     }
     if (isPending) return <ConversationListSkeleton label={t('conversations.loading')} />;
     if (conversations.length === 0) {
@@ -251,6 +243,15 @@ function firstHitPerConversation(
     if (conv && !matches.has(conv.ID)) matches.set(conv.ID, { conv, hit });
   }
   return [...matches.values()];
+}
+
+function ListError({ message }: { readonly message: string }) {
+  return (
+    <Alert variant="destructive" className="bg-surface">
+      <AlertCircle data-icon aria-hidden="true" className="size-4" />
+      <AlertDescription>{message}</AlertDescription>
+    </Alert>
+  );
 }
 
 function ConversationListSkeleton({ label }: { readonly label: string }) {

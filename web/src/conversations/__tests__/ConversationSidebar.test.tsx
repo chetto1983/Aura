@@ -456,14 +456,47 @@ describe('ConversationSidebar search (the query filters the list)', () => {
     });
   });
 
+  it('marks the active result aria-current and describes it by its snippet', async () => {
+    renderSidebar({ activeId: 'c-older' });
+    search('meteo');
+    const row = await screen.findByRole('button', { name: 'Older run' });
+    expect(row.getAttribute('aria-current')).toBe('true');
+    const snippetId = row.getAttribute('aria-describedby');
+    expect(snippetId).toBeTruthy();
+    expect(document.getElementById(snippetId ?? '')?.textContent).toMatch(
+      /meteo report says sunny$/,
+    );
+  });
+
   it('select all while searching takes only the listed results', async () => {
     renderSidebar();
     search('meteo');
     await screen.findByRole('button', { name: 'Older run' });
     fireEvent.click(screen.getByRole('button', { name: 'Select conversations' }));
+    expect(
+      screen
+        .getAllByRole('checkbox', { name: /^Select .* run$/ })
+        .map((c) => c.getAttribute('aria-label')),
+    ).toEqual(['Select Archived run', 'Select Older run']);
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select all listed conversations' }));
     expect(screen.getByText('2 selected')).toBeTruthy();
     expect(screen.queryByRole('checkbox', { name: 'Select Latest run' })).toBeNull();
+  });
+
+  it('shows an error, not No matches, when the search fails', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) =>
+        urlOf(input).includes('/api/conversations/search')
+          ? Promise.resolve(new Response('boom', { status: 500 }))
+          : Promise.resolve(new Response(JSON.stringify(ROWS), { status: 200 })),
+      ),
+    );
+    renderSidebar();
+    search('meteo');
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain("The search didn't run. Try again.");
+    expect(screen.queryByText('No matches')).toBeNull();
   });
 
   it('restores the grouped list when the query is cleared', async () => {

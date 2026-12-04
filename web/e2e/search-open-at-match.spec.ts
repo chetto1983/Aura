@@ -81,7 +81,9 @@ test.describe('a search hit opens its thread on the match', () => {
     page,
   }) => {
     // On a phone the search lives in the navigation drawer.
-    const search = page.locator('#conversation-search:visible');
+    const search = page
+      .getByRole('searchbox', { name: 'Search conversations' })
+      .filter({ visible: true });
     const openNavigation = page.getByRole('button', { name: 'Open navigation' });
     await expect(search.or(openNavigation)).toBeVisible();
     if (await openNavigation.isVisible()) await openNavigation.click();
