@@ -1,0 +1,200 @@
+# Documents like paperless-ngx, the graph like Graphify, both on what ArcadeDB already ships — design
+
+**Status:** draft, written 2026-12-04 for the operator's review. Not approved; no plan derives from
+it yet. Operator's ask: "prendi le funzionalità UI e UX di paperless-ngx", then Graphify, then
+"guarda cosa ArcadeDB può già offrire e fondiamo tutto assieme".
+
+## Why
+
+paperless-ngx and Graphify are two halves of the same thing Aura already stores in one place.
+Each identity has one ArcadeDB database. It holds the documents (`IndexedDocument`, `Passage`),
+the operator's document fields (`internal/docfields`), and the memory graph (entities, `FACT`,
+`MENTIONS`).
+- **paperless-ngx** is the document manager. Its UX is lists, views, labels, suggestions,
+  similar documents, notes, trash and versions.
+- **Graphify** turns a corpus into a graph you explore. Its UX is communities, hubs, paths, and
+  how sure each edge is.
+
+The fusion is this. Each feature becomes a query on the database the identity already owns, with
+an engine function wherever ArcadeDB 26.11.1 has one, and the documents join the entity graph so
+both UIs read one model.
+
+## Goals, non-goals, anti-goals
+
+- **Goals:**
+  - The paperless behaviours Aura lacks, each on an ArcadeDB primitive where one exists.
+  - Graphify's graph views in `web/src/graph`.
+  - Documents linked into the identity's entity graph.
+- **Non-goals:**
+  - paperless's users, groups and per-object permissions. Isolation in Aura is a database per
+    identity.
+  - Mail rules, which the PIM covers.
+  - Document chat, which is Aura's chat.
+  - Storage paths: files live in Garage.
+- **Anti-goals:**
+  - No code from either project. paperless-ngx is GPL-3.0. Graphify is Apache-2.0/MIT, but the
+    CLAUDE.md rule is behaviours, never code.
+  - No engine feature re-implemented in Go when ArcadeDB ships it (CLAUDE.md, INVENTORY BEFORE
+    INVENTION).
+
+## Measured before this design (2026-12-04, local stack, HEAD `14089fc`)
+
+Measured on ArcadeDB `arcadedata/arcadedb:26.11.1@sha256:22a04989…`, EmbeddingGemma-300M on
+:8081, and the ingest image `aura-ingest:edge` at the same revision.
+
+| Measurement | Result |
+|---|---|
+| Documents, 54 questions, hybrid vs lexical only | r@1 0.852 vs 0.759, MRR 0.910 vs 0.835; p50 37 ms vs 6 ms (idle) |
+| Code, 24 Italian questions | r@1 0.458 vs 0.083 |
+| Code, 24 English questions | r@1 0.625 vs **0.667**, MRR 0.737 vs **0.778** (6 better, 7 worse: noise at n=24) |
+| Memory, 40 facts and 42 questions (self-written fixture) | r@1 0.905 vs 0.571; 8 out-of-memory questions: hybrid abstains on 7, lexical on 2 |
+| `SEARCH_INDEX_MORE('IndexedDocument[card]', [#10:5], {minTermFreq:1, minDocFreq:1})` | Runs. A supply contract returns `capitolato_fornitura_linea3.pdf` at 1.0, then four at a flat 0.5: the card index is too short to rank |
+| `CALL algo.leiden() YIELD nodeId, community` over HTTP/Cypher | Runs. It gives singletons on a document-only identity, because there are no edges |
+| `MENTIONS` / `FACT` edges in the two bench identities | 0 and 0: no document is linked to any entity |
+| Hybrid on code: `no-vision-route` (it and en), `degradation-log` (it) | Returns 0 passages where lexical finds the gold file; the floors look tuned on prose |
+
+**What this does not prove:**
+- It ran on a CPU container, not the lab VM.
+- The memory fixture and its questions are mine.
+- The question sets are small.
+- The `SEARCH_INDEX_MORE` probe is a single source document.
+- Leiden ran on a graph with no edges, so it proves the call path, not the quality of the
+  communities.
+
+**It overturns a dated finding.** Spike 068 (`LEIDEN-AND-RERANK.md`, 2026-06-20) says ArcadeDB's
+Leiden is "Java-API-only", with "no SQL/HTTP/Cypher invocation". On 26.11.1, `CALL algo.leiden`
+answers over the HTTP Cypher endpoint, and Aura already calls `algo.degree`, `algo.wcc`,
+`algo.kcore` and `algo.graphSummary` the same way (`internal/arcadedb/memory_graph_diagnostics.go`).
+The spike's external `leidenalg` job is not needed.
+
+## Ecosystem search (2026-12-04)
+
+| Project | Licence, activity | Read | Taken |
+|---|---|---|---|
+| `paperless-ngx/paperless-ngx` | GPL-3.0, ~49k stars, Angular + Django | README and `docs/{usage,index,advanced_usage}.md` on `dev`. docs.paperless-ngx.com answers 403 to automated reads. The second halves of `usage.md` and `advanced_usage.md` were read only as a model summary and must be re-read before a plan | Behaviours in §Design |
+| `Graphify-Labs/graphify` | Apache-2.0 + MIT, ~157k stars (page figure) | README (v8) and docs.graphify.com/quickstart | Communities, hubs and edge confidence. Its benchmark claims (LOCOMO recall@10 0.497 vs mem0 0.048) are not reproduced and not relied on |
+
+## LibreChat / Hermes
+
+**Owed, not done.** The shallow clones live in `D:/tmp` on the operator's host, not in this
+container. This section is filled before the spec is approved (CLAUDE.md, LIBRECHAT AND HERMES
+FIRST).
+
+## What ArcadeDB 26.11.1 already ships
+
+Sources: the running jar (`arcadedb-engine-26.11.1.jar`: 178 SQL functions, about 70
+`algo.*` procedures, 9 vector function classes) and docs.arcadedb.com. The pages read were the
+full-text index page, graph-algorithms (chapter, community detection, centrality, similarity,
+statistics), extended functions (vector, text) and vector search.
+
+| Need | Engine primitive | Status in Aura |
+|---|---|---|
+| Similar documents | `SEARCH_INDEX_MORE(index, [rids], {minTermFreq, minDocFreq, maxDocFreqPercent, maxQueryTerms, minWordLen, maxWordLen, boostByScore, excludeSource, maxSourceDocs})`, returns `$similarity`. Dense: `vector.neighbors`, fused with `vector.fuse` | MLT unused. **`web/src/documents/documentNeighbors.ts` is prev/next navigation, not similarity** |
+| Near-duplicates | `text.sorensenDiceSimilarity`, `text.levenshteinSimilarity`, MLT `$similarity` | Exact identity exists (`original_sha256`) |
+| Communities | `algo.leiden([relTypes, maxIterations, resolution]) YIELD nodeId, community`; `algo.louvain`, `algo.labelpropagation` | Unused |
+| Hubs | `algo.degree`, `algo.pagerank`, `algo.betweenness` | `algo.degree` used for diagnostics only |
+| Related through shared entities | `algo.jaccard`, `algo.adamicAdar`, `algo.knn` (Jaccard), `algo.sameCommunity` | Unused |
+| Graph overview | `algo.graphSummary` | Used for diagnostics |
+| Diversified results | `vector.mmr` (in the jar; signature not documented on the pages read) | Unused; docs owed before use |
+| Match highlighting | **None.** There is no Lucene highlighter jar in `lib/`, and the docs do not mention one | Must be Aura's own. Retrieval already returns passages with `chars=` locators and `exact_terms` |
+| Record history, soft delete, versions | **None documented** | Memory's bitemporal `valid_from`/`valid_to` plus supersede is Aura's own pattern |
+
+Every `algo.*` procedure only streams rows through YIELD; none is documented to write a property.
+A community id is therefore computed per request, or stored by Aura after ingest settles, never
+inside the document write (memory-graph spike, "What to Avoid").
+
+## The design
+
+### A. Documents (paperless behaviours)
+
+1. **Similar documents** on the detail page.
+   - **Engine:** `SEARCH_INDEX_MORE` over `Passage[text]`, not `IndexedDocument[card]`: the
+     measured card ranking is flat. It is fused with `vector.neighbors` over the passage
+     embeddings through `vector.fuse`, the RRF the retrieval already uses. Grouped by document.
+   - **Gate:** a small bench of document pairs the operator calls related. It must beat MLT
+     alone, and beat dense alone (BASELINE OR DROP).
+2. **Duplicate warning on upload.**
+   - **Exact:** on `original_sha256`.
+   - **Near-duplicate:** MLT `$similarity` above a floor that is measured, not guessed.
+   - **What the operator sees:** a warning on upload. Nothing is rejected.
+3. **Notes on a document.**
+   - **Storage:** a `Note` vertex with a `HAS_NOTE` edge to `IndexedDocument`, under a FULL_TEXT
+     index, so a note is searchable with the document. It lives in the docfields store, which is
+     already per identity.
+4. **Trash.**
+   - **Storage:** a `trashed_at` property on `IndexedDocument`. Every list and search filters it
+     out. Aura's scheduler purges after 30 days.
+   - **Threat:** deletion is irreversible today. The trash replaces a confirm-to-delete with an
+     undo. It adds no gate (CLAUDE.md, "Not a prison").
+5. **Search-term highlighting.**
+   - **Where:** the client marks `exact_terms` and the query words inside the passages retrieval
+     already returns.
+   - **Bespoke because:** ArcadeDB has no highlighter. **STOP BEFORE BESPOKE:** this is the one
+     bespoke piece and needs the operator's yes.
+6. **Keyboard shortcuts** with a `Shift+?` sheet.
+
+**Later, one spec each:**
+- **Versions:** the bitemporal supersede pattern applied to `IndexedDocument`.
+- **Learned auto-labelling:** the labels of the k nearest labelled documents through
+  `vector.neighbors`, with no training. It must beat the `fuzzy`/`any` rules on held-out
+  documents.
+- **Page operations, ASN and barcodes, share links.** Share links are an outward send, so they go
+  through approval.
+- **Workflows:** these overlap with the scheduler, and that overlap is to be resolved first.
+
+### B. The graph (Graphify behaviours, in `web/src/graph`)
+
+1. **Communities.**
+   - **What:** a "colour by community" mode next to colour-by-label, from `algo.leiden` over
+     `FACT` and `MENTIONS`, with a legend of communities.
+   - **At scale:** above a node budget, an aggregated view with one node per community.
+   - **When:** computed on demand per view, since the procedure only streams. Persisting the ids
+     waits for a measured need.
+2. **Hubs as the entry point.** A "most connected" list from `algo.degree`, with `algo.pagerank`
+   as the alternative to measure. A click on a hub opens its neighbourhood.
+3. **Edge provenance.**
+   - **The label:** each fact edge shown as *from a source* (it carries `sources`) or *inferred*
+     (written by reasoning with no source).
+   - **The rule:** a path is as sure as its weakest edge, and the `PathStrip` shows that.
+   - **Open question:** whether the inferred case exists in today's data must be measured first.
+
+### C. The fusion: documents join the entity graph
+
+Today a document is linked to nothing: the bench identities hold 0 `MENTIONS` and 0 `FACT`. The
+cheapest link already exists as data. The docfields counterparty, and the people and
+organisations the operator sets or accepts, become edges from `IndexedDocument` to the entity of
+the same name. They are written when the field is accepted, never by guessing.
+
+With those edges:
+- **The explorer:** documents become nodes among the memory entities.
+- **Relatedness by shared entities:** "documents related to this one" gains a third leg,
+  `algo.jaccard` / `algo.adamicAdar`, beside the MLT and dense legs.
+- **Communities:** they group documents with the people and suppliers they concern.
+
+**Open questions for the operator:**
+- Are the counterparty values entity names or free text?
+- Is a link from an operator-accepted field enough provenance, or must a document-to-entity edge
+  carry the passage it was read from?
+
+## Plans (each ≤ 6 tasks, each task closed by its own E2E on the lab VM)
+
+1. **Plan 1, documents:** A1 to A6, in that order. A1 and A2 are measured first.
+2. **Plan 2, graph:** B1, B2, then B3 once its data question is answered.
+3. **Plan 3, fusion:** C, after plans 1 and 2 are live.
+
+## Acceptance (lab VM, per task)
+
+Each behaviour is driven through the real agent and the web UI, with its file in
+`docs/superpowers/verification/`. Two gates are measured, not asserted:
+- **Similar documents:** the related-pairs bench beats each single leg.
+- **Duplicate floor:** zero false warnings on the fixture corpus.
+
+## Owed before code (CLAUDE.md, PRD-first)
+
+- The LibreChat / Hermes section.
+- Read the second halves of paperless's `usage.md` and `advanced_usage.md`.
+- Read the `vector.mmr` docs if MLT diversity is wanted.
+- Re-measure the hybrid floors on code (§Measured, last row) before they shape any similar-documents
+  floor.
+- A dated paragraph in prd.md for the Leiden finding that overturns spike 068, citing this
+  measurement.
