@@ -137,6 +137,9 @@ func (s *Server) Mux() http.Handler {
 	// advisory). A read, deliberately NOT in httpMutationRoutes (idempotency_http.go); the
 	// parent-mux mount lives in cmd/aura/serve_webui_musr.go.
 	s.registerSpendOverviewRoutes(mux)
+	// GET /api/admin/sidecars, the local model sidecars' state; mounted behind identity.create
+	// in cmd/aura/serve_webui_musr.go.
+	s.registerSidecarRoutes(mux)
 	// POST /api/admin/openrouter/reconcile mints the keys the deployment is missing; the
 	// parent-mux mount (identity.create) lives in cmd/aura/serve_webui_musr.go.
 	s.registerOpenRouterKeysRoutes(mux)

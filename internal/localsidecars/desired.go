@@ -1,0 +1,33 @@
+// Package localsidecars runs a local model sidecar only while the cockpit routes its backend to
+// it: the container is stopped while the backend is in the cloud, and started again when it comes
+// back (docs/superpowers/specs/2026-12-04-cloud-sidecars-off-design.md). Aura only starts and
+// stops containers Compose created; it never creates or removes one.
+package localsidecars
+
+import "github.com/chetto1983/aura/internal/config"
+
+// Backend is a model backend the cockpit routes either locally or to the cloud.
+type Backend string
+
+// STT is speech-to-text, served locally by aura-stt.
+const STT Backend = "stt"
+
+// Sidecar is a local container and the backend it serves.
+type Sidecar struct {
+	Name    string
+	Backend Backend
+}
+
+// DefaultSidecars is every container Aura may start or stop. The names are fixed here: none
+// comes from a request, a setting or the model.
+func DefaultSidecars() []Sidecar {
+	return []Sidecar{{Name: "aura-stt", Backend: STT}}
+}
+
+// Wanted says which backends route to their local sidecar under cfg. The rule is the speech
+// clients' own (multimodal.STTConfigFrom): a cloud model wins over the local URL.
+func Wanted(cfg *config.Config) map[Backend]bool {
+	return map[Backend]bool{
+		STT: cfg.STTCloudModel == "" && cfg.STTBaseURL != "",
+	}
+}
