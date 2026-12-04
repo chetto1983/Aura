@@ -51,32 +51,35 @@ func TestSafeRecipient(t *testing.T) {
 
 func TestIsOutbound(t *testing.T) {
 	t.Parallel()
-	for target, want := range map[Target]bool{
-		{"recipe:calendar", "send_email"}:   true,
-		{"recipe:whatsapp", "send_file"}:    true,
-		{"recipe:calendar", "create_event"}: false,
-		{"recipe:calendar", "delete_email"}: false,
-		{"", "send_email"}:                  false,
-		{"", "web_fetch"}:                   false,
+	for _, tc := range []struct {
+		target Target
+		want   bool
+	}{
+		{Target{Recipe: "recipe:calendar", Tool: "send_email"}, true},
+		{Target{Recipe: "recipe:whatsapp", Tool: "send_file"}, true},
+		{Target{Recipe: "recipe:calendar", Tool: "create_event"}, false},
+		{Target{Recipe: "recipe:calendar", Tool: "delete_email"}, false},
+		{Target{Tool: "send_email"}, false},
+		{Target{Tool: "web_fetch"}, false},
 	} {
-		if got := IsOutbound(target); got != want {
-			t.Errorf("IsOutbound(%v) = %v, want %v", target, got, want)
+		if got := IsOutbound(tc.target); got != tc.want {
+			t.Errorf("IsOutbound(%v) = %v, want %v", tc.target, got, tc.want)
 		}
 	}
 }
 
 func TestRecipientsReadsEveryRecipientField(t *testing.T) {
 	t.Parallel()
-	email := Target{"recipe:calendar", "send_email"}
+	email := Target{Recipe: "recipe:calendar", Tool: "send_email"}
 	got, err := Recipients(email, json.RawMessage(`{"to":["B@x.it"," a@x.it"],"cc":["b@x.it"],"subject":"s"}`))
 	if err != nil || !slices.Equal(got, []string{"a@x.it", "b@x.it"}) {
 		t.Fatalf("send_email recipients = %v, %v; want [a@x.it b@x.it]", got, err)
 	}
-	got, err = Recipients(Target{"recipe:whatsapp", "send_message"}, json.RawMessage(`{"recipient":"+39 333 1234567","message":"hi"}`))
+	got, err = Recipients(Target{Recipe: "recipe:whatsapp", Tool: "send_message"}, json.RawMessage(`{"recipient":"+39 333 1234567","message":"hi"}`))
 	if err != nil || !slices.Equal(got, []string{"393331234567"}) {
 		t.Fatalf("whatsapp recipients = %v, %v", got, err)
 	}
-	got, err = Recipients(Target{"", "web_fetch"}, json.RawMessage(`{"url":"https://go.dev"}`))
+	got, err = Recipients(Target{Tool: "web_fetch"}, json.RawMessage(`{"url":"https://go.dev"}`))
 	if err != nil || got != nil {
 		t.Fatalf("a non-outbound tool's recipients = %v, %v; want nil", got, err)
 	}
@@ -142,8 +145,8 @@ func TestFindMatchesToolAndActionExactly(t *testing.T) {
 // spellings the card stored and the call names.
 func TestRecipientsMatchAcrossSpellings(t *testing.T) {
 	t.Parallel()
-	email := Target{"recipe:calendar", "send_email"}
-	whatsApp := Target{"recipe:whatsapp", "send_message"}
+	email := Target{Recipe: "recipe:calendar", Tool: "send_email"}
+	whatsApp := Target{Recipe: "recipe:whatsapp", Tool: "send_message"}
 	for _, tc := range []struct {
 		name    string
 		target  Target
@@ -174,13 +177,13 @@ func TestRecipientsMatchAcrossSpellings(t *testing.T) {
 func TestASendThatNamesNobodyIsNotInsideTheConsent(t *testing.T) {
 	t.Parallel()
 	bound := Subject{Recipients: []string{"a@x.it"}}
-	email := Target{"recipe:calendar", "send_email"}
+	email := Target{Recipe: "recipe:calendar", Tool: "send_email"}
 	for _, raw := range []string{`{}`, `{"to":[]}`, `{"to":[" "]}`, `{"to":42}`, `not json`, `null`} {
 		if outside, err := RecipientsOutside(email, bound, json.RawMessage(raw)); err == nil {
 			t.Errorf("RecipientsOutside(%s) = %v, want an error", raw, outside)
 		}
 	}
-	if outside, err := RecipientsOutside(Target{"recipe:calendar", "delete_email"}, Subject{}, json.RawMessage(`{"id":"m1"}`)); err != nil || outside != nil {
+	if outside, err := RecipientsOutside(Target{Recipe: "recipe:calendar", Tool: "delete_email"}, Subject{}, json.RawMessage(`{"id":"m1"}`)); err != nil || outside != nil {
 		t.Errorf("a tool that is not outbound = %v, %v; want nil", outside, err)
 	}
 }

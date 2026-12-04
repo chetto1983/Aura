@@ -8,7 +8,11 @@ import "slices"
 
 // Target names a tool the way its destination is known: a managed MCP recipe's raw tool under
 // its recipe source (messagedrafts.TrustedOutboundTarget), a built-in by its name with Recipe "".
-type Target struct{ Recipe, Tool string }
+// RecipientFields are the argument fields the tool declares as naming its recipients.
+type Target struct {
+	Recipe, Tool    string
+	RecipientFields []string
+}
 
 // Subject is one destructive (tool, action) the consent allows, as the gateway's subjectFor
 // derives it. Recipients bind a send.

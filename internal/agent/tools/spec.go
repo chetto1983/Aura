@@ -90,6 +90,10 @@ type Spec struct {
 	// for every server. Its tools share one process and its state (an open document, the
 	// active sheet), so the agent loop never runs two of them at once. Runtime-only.
 	MCPServer string `json:"-"`
+	// RecipientFields are the argument fields a Destructive MCP tool declares as naming the
+	// people it sends to (_meta.recipient_fields, set by the bridge), which a scheduled run's
+	// consent binds. Runtime-only.
+	RecipientFields []string `json:"-"`
 	// OperationScope, OperationNormalizer, and ReplayPolicy are Aura-owned
 	// mutation metadata. They are runtime-only and never exposed to the model.
 	OperationScope      idempotency.Scope

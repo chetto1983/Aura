@@ -7,12 +7,15 @@ import (
 	"slices"
 )
 
-// outboundFields are the argument fields that name a send's recipients, read against the mounted
-// schemas on 2026-12-01: the PIM's SendEmailTool (aura-pim-mcp 68f8935) and the WhatsApp send
-// tools' `recipient` in the deployed manifest
+// toolKey names a table row; Target cannot, since it holds a slice.
+type toolKey struct{ recipe, tool string }
+
+// outboundFields are the argument fields that name a send's recipients, for the servers that do not
+// declare them, read against the mounted schemas on 2026-12-01: the PIM's SendEmailTool
+// (aura-pim-mcp 68f8935) and the WhatsApp send tools' `recipient` in the deployed manifest
 // (internal/agent/tools/testdata/deferred_manifest.json). Every one is Destructive at the bridge
 // (mcptools bridge_risk.go), so a run's consent binds it.
-var outboundFields = map[Target][]string{
+var outboundFields = map[toolKey][]string{
 	{"recipe:calendar", "send_email"}:         {"to", "cc"},
 	{"recipe:whatsapp", "send_message"}:       {"recipient"},
 	{"recipe:whatsapp", "send_file"}:          {"recipient"},
@@ -20,19 +23,29 @@ var outboundFields = map[Target][]string{
 	{"recipe:whatsapp", "send_reaction"}:      {"recipient"},
 }
 
+// fieldsFor are the argument fields that name a call's recipients: the ones the tool declares, else
+// its row in the table.
+func fieldsFor(t Target) []string {
+	if len(t.RecipientFields) > 0 {
+		return t.RecipientFields
+	}
+	return outboundFields[toolKey{t.Recipe, t.Tool}]
+}
+
 // IsOutbound reports whether a tool sends to the people its arguments name, so its consent binds
-// recipients. A raw MCP tool (no recipe) never matches: every row is a managed recipe's.
+// recipients. A raw MCP tool (no recipe) matches only by declaring its fields: every row is a
+// managed recipe's.
 func IsOutbound(t Target) bool {
-	_, ok := outboundFields[t]
-	return ok
+	return len(fieldsFor(t)) > 0
 }
 
 // Recipients reads the canonical recipients a call of an outbound tool names, sorted and unique;
-// nil for any other tool. Arguments that are not an object of strings or string lists are an
+// nil for any other tool. An element may be an email address list (canonicalRecipients). Arguments
+// that are not an object of strings or string lists, or an element that cannot be read, are an
 // error, never an empty set.
 func Recipients(t Target, raw json.RawMessage) ([]string, error) {
-	fields, ok := outboundFields[t]
-	if !ok {
+	fields := fieldsFor(t)
+	if len(fields) == 0 {
 		return nil, nil
 	}
 	var args map[string]json.RawMessage
@@ -46,9 +59,11 @@ func Recipients(t Target, raw json.RawMessage) ([]string, error) {
 			return nil, fmt.Errorf("recipients: %s %w", field, err)
 		}
 		for _, v := range values {
-			if c := CanonicalRecipient(v); c != "" {
-				out = append(out, c)
+			addresses, err := canonicalRecipients(v)
+			if err != nil {
+				return nil, fmt.Errorf("recipients: %s: %w", field, err)
 			}
+			out = append(out, addresses...)
 		}
 	}
 	return sortedSet(out), nil
@@ -58,8 +73,10 @@ var errNoRecipient = errors.New("recipients: the call names no recipient")
 
 // RecipientsOutside returns the canonical recipients a call of an outbound tool names that s does
 // not bind, sorted; nil when s binds them all, and for any other tool. s may store any spelling.
-// A call whose recipients cannot be read, or a send that names nobody, is an error: a check that
-// cannot read the call never lets it through.
+// A call whose recipients cannot be read is an error: a check that cannot read the call never lets
+// it through. So is a table row's send that names nobody. A declared tool's call that names nobody
+// is not: its server refuses any call that would email someone it does not name
+// (docs/superpowers/specs/2026-12-03-gofer-send-recipients-design.md, calendar tools).
 func RecipientsOutside(t Target, s Subject, raw json.RawMessage) ([]string, error) {
 	if !IsOutbound(t) {
 		return nil, nil
@@ -69,6 +86,9 @@ func RecipientsOutside(t Target, s Subject, raw json.RawMessage) ([]string, erro
 		return nil, err
 	}
 	if len(called) == 0 {
+		if len(t.RecipientFields) > 0 {
+			return nil, nil
+		}
 		return nil, errNoRecipient
 	}
 	var outside []string
