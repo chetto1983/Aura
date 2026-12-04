@@ -129,8 +129,8 @@ inside the document write (memory-graph spike, "What to Avoid").
 5. **Search-term highlighting.**
    - **Where:** the client marks `exact_terms` and the query words inside the passages retrieval
      already returns.
-   - **Bespoke because:** ArcadeDB has no highlighter. **STOP BEFORE BESPOKE:** this is the one
-     bespoke piece and needs the operator's yes.
+   - **Bespoke because:** ArcadeDB has no highlighter. This is the one bespoke piece; the operator
+     approved it on 2026-12-04.
 6. **Keyboard shortcuts** with a `Shift+?` sheet.
 
 **Later, one spec each:**
@@ -160,10 +160,40 @@ inside the document write (memory-graph spike, "What to Avoid").
 
 ### C. The fusion: documents join the entity graph
 
-Today a document is linked to nothing: the bench identities hold 0 `MENTIONS` and 0 `FACT`. The
-cheapest link already exists as data. The docfields counterparty, and the people and
-organisations the operator sets or accepts, become edges from `IndexedDocument` to the entity of
-the same name. They are written when the field is accepted, never by guessing.
+Today a document is linked to nothing: the bench identities hold 0 `MENTIONS` and 0 `FACT`.
+
+**What a counterparty is today (read 2026-12-04).** A counterparty is neither a memory entity
+nor free text:
+- **What it is:** a `DocumentLabel` of kind `counterparty` (`internal/docfields/labels.go`), a
+  name in the operator's own list with an optional matching rule.
+- **How the extractor proposes one:** it reads `cliente:` / `fornitore:` pairs
+  (`internal/docfields/pass.go`). A name that is not yet on the list comes back as a `proposed:`
+  value for the operator.
+- **What each value carries** (`internal/docfields/values.go`): `set_by` (operator, extractor,
+  copied, classifier), `accepted`, `set_at`, and an `evidence` string. The evidence is the pair's
+  text, not a position in the document.
+- **The gap:** the labels and the memory's entities are two separate name sets, and no edge
+  joins them.
+
+**The link, industrial form (operator, 2026-12-04: "guardiamo la cosa più industriale").** This
+is the pattern of the graph RAG builders: an entity hangs off the chunk it was read from, and the
+document relation is derived. `neo4j-labs/llm-graph-builder`, audited in spike 031: "connect
+chunks to entities". In Aura:
+1. **One canonical entity.** A counterparty label points to a memory entity. Resolution is by
+   exact `NameKey`. Anything ambiguous becomes a proposal for the operator and is never an
+   automatic merge: the memory-graph spike measured semantic dedup over-merging at 0.95–0.997.
+2. **The edge starts at the passage, not the document.** It runs from `Passage` to the entity
+   and carries its provenance:
+   - the citation token retrieval already emits (`document:<id>@<sha>#chars=a-b`);
+   - `set_by`, `accepted` and `set_at`.
+   The extractor's `evidence` is located inside the passage by exact match to get `chars=`. If it
+   cannot be located, no passage edge is written.
+3. **A value with no passage is still linked.** A value the operator set by hand has no passage,
+   so it becomes a document-level edge whose provenance is the actor (`set_by: operator`), not a
+   citation.
+4. **Only accepted values make edges.** A proposal never does.
+5. **The document-to-entity relation is a traversal** (`Passage → IndexedDocument`), never a
+   second stored copy that could drift.
 
 With those edges:
 - **The explorer:** documents become nodes among the memory entities.
@@ -171,10 +201,9 @@ With those edges:
   `algo.jaccard` / `algo.adamicAdar`, beside the MLT and dense legs.
 - **Communities:** they group documents with the people and suppliers they concern.
 
-**Open questions for the operator:**
-- Are the counterparty values entity names or free text?
-- Is a link from an operator-accepted field enough provenance, or must a document-to-entity edge
-  carry the passage it was read from?
+**Still open:** do the extractor's accepted values locate in their passage often enough? This is
+measured on the fixture corpus before plan 3, by counting how many `evidence` strings match
+exactly.
 
 ## Plans (each ≤ 6 tasks, each task closed by its own E2E on the lab VM)
 
