@@ -23,17 +23,6 @@ type DispatchDeps struct {
 	// ChannelDeliverer projects stdout to its exact origin conversation and explicit
 	// telegram to the linked identity. The composition root adapts the channel registry.
 	ChannelDeliverer ChannelDeliverer
-	// ApprovalReminderStore backs the per-tick pending-approval reminder sweep (fix-plan
-	// 1.7 / Amendment #92). Nil → no sweep (defaulted from Store in NewDispatch when the
-	// concrete *Store is supplied, mirroring NotificationStore).
-	ApprovalReminderStore ApprovalReminderStore
-	// ApprovalPauseEnsurer + ApprovalChannel back the on-channel HITL re-surface of a
-	// pending_approval task (Amendment #92 revised): the sweep ensures a real ask_user pause
-	// exists on the task's origin conversation, then pushes the actionable prompt to the origin
-	// channel. Nil (either) → the approval sweep no-ops. The composition root wires them; cron
-	// imports neither askuser nor channels (import-cycle constraint).
-	ApprovalPauseEnsurer ApprovalPauseEnsurer
-	ApprovalChannel      ApprovalChannel
 	// ConversationRecorder writes a finished run's outcome back into the conversation
 	// the task was scheduled from. It is the cron-LOCAL consumer-declared interface the
 	// composition root adapts *conversations.Store onto, mirroring ChannelDeliverer —

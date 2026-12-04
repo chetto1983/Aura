@@ -46,11 +46,6 @@ const nanoCPUsPerCPU = 1_000_000_000
 // assertion lives in cmd/aura, NOT in cron (cron must not import channels).
 var _ cron.ChannelDeliverer = (*channels.Registry)(nil)
 
-// *channels.Registry ALSO satisfies the cron-local ApprovalChannel seam (via DeliverApproval,
-// Amendment #92 revised): the approval-reminder sweep pushes the actionable on-channel HITL
-// prompt through it. Assertion lives here, not in cron (cron must not import channels).
-var _ cron.ApprovalChannel = (*channels.Registry)(nil)
-
 // buildDispatch assembles the cron Dispatcher from the live runtime (D-15/10-05): the
 // real per-TaskKind handlers adapted onto the cron-local Handler seam, the composite
 // Notifier over the mounted MCP self-send registry, the scheduler's quiet-hours
@@ -138,13 +133,6 @@ func buildDispatch(chat *chatEnv, store *cron.Store, reg *channels.Registry, swe
 		QuietHoursEnd: quietScheduler.QuietHoursEnd,
 		// The registry satisfies both exact-conversation and explicit Telegram delivery.
 		ChannelDeliverer: reg,
-		// On-channel HITL re-surface of a pending_approval task (Amendment #92 revised): the
-		// sweep ensures a real scheduled_task_approval pause on the task's origin conversation
-		// (reused from the model relay, else minted host-side via the Runner) and pushes the
-		// actionable prompt to the origin channel. chat.pause + chat.run are always non-nil once
-		// serve boots (assembleChatEnv), so the sweep is live here (kill-switch is the cadence env).
-		ApprovalPauseEnsurer: approvalPauseEnsurer{pauses: chat.pause, minter: chat.run},
-		ApprovalChannel:      reg,
 		// A one-shot whose time passed unapproved is cancelled and reported, its pause closed
 		// in the conversation it was asked in (spec 2026-11-05 Part 3).
 		LapsedPauseCloser: lapsedPauseCloser{runner: chat.run},
@@ -195,7 +183,7 @@ func schedulerSteerOrNil(store *steer.PostgresStore, run *runner.Runner) cron.Re
 }
 
 // conversationRecorder adapts the conversation store onto cron's two conversation seams,
-// the same consumer-declared-interface idiom as approvalPauseEnsurer, so cron imports no
+// the same consumer-declared-interface idiom as lapsedPauseCloser, so cron imports no
 // conversation package: ConversationRecorder writes a run's outcome where it was asked
 // for, TaskConversations lets a task whose conversation was deleted open its own. Seq 0
 // lets AppendTurn allocate the next sequence under the conversation's row lock, which is

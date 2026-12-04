@@ -45,20 +45,12 @@ func (c *accountChannel) DeliverToTelegramAccount(_ context.Context, _ string, a
 	return c.push("text", account)
 }
 
-func (c *accountChannel) DeliverApprovalToTelegramAccount(_ context.Context, _ string, account int64, _, _, _ string) (bool, error) {
-	return c.push("approval", account)
-}
-
 func (c *accountChannel) DeliverToIdentity(context.Context, string, string) (bool, error) {
 	return c.push("identity", 0)
 }
 
 func (c *accountChannel) DeliverToConversation(context.Context, string, string, string) (bool, error) {
 	return c.push("conversation", 0)
-}
-
-func (c *accountChannel) DeliverApproval(context.Context, string, string, string, string) (bool, error) {
-	return c.push("identity approval", 0)
 }
 
 type recipientsRun struct {
@@ -237,37 +229,6 @@ func TestSweptTelegramRowReachesItsAccount(t *testing.T) {
 	}
 	if len(notifier.texts) != 0 {
 		t.Fatalf("the route notifier was asked %v, want nothing", notifier.texts)
-	}
-}
-
-// The approval prompt the sweep mints goes to each recipient once; a failed one is not retried
-// and the reminder is stamped (spec §4).
-func TestApprovalPromptReachesEachTelegramRecipient(t *testing.T) {
-	t.Setenv("AURA_SCHEDULER_APPROVAL_REMINDER_SEC", "3600")
-	t.Setenv("AURA_SCHEDULER_APPROVAL_GRACE_SEC", "0")
-	const taskID = "aaaaaaaa-1111-1111-1111-111111111111"
-	for name, c := range map[string]struct {
-		route string
-		want  []string
-	}{
-		"telegram":      {string(RouteTelegram), []string{"approval 1", "approval 2"}},
-		"another route": {string(RouteStdout), []string{"identity approval 0"}},
-	} {
-		channel := &accountChannel{results: map[int64]error{1: errors.New("telegram: network down")}}
-		store := &fakeApprovalReminderStore{tasks: []Task{{
-			ID: taskID, Kind: KindAgentJob, IdentityID: "id-R", OriginConversationID: "conv-R",
-			NotifyRoute: c.route, TelegramRecipients: []int64{1, 2, 1},
-		}}}
-		d := NewDispatch(nil, DispatchDeps{ApprovalReminderStore: store, ApprovalPauseEnsurer: &fakeEnsurer{}, ApprovalChannel: channel})
-		if err := d.sweepApprovalReminders(context.Background()); err != nil {
-			t.Fatalf("%s: sweepApprovalReminders: %v", name, err)
-		}
-		if !slices.Equal(channel.calls, c.want) {
-			t.Fatalf("%s: pushes = %v, want %v", name, channel.calls, c.want)
-		}
-		if !slices.Equal(store.reminded, []string{taskID}) {
-			t.Fatalf("%s: stamped %v, want the task", name, store.reminded)
-		}
 	}
 }
 

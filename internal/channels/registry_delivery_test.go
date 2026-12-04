@@ -63,11 +63,6 @@ func (d *fakeTelegramAccountDeliverer) DeliverToTelegramAccount(_ context.Contex
 	return d.delivered, nil
 }
 
-func (d *fakeTelegramAccountDeliverer) DeliverApprovalToTelegramAccount(_ context.Context, identityID string, telegramUserID int64, token, _, _ string) (bool, error) {
-	d.calls = append(d.calls, fmt.Sprintf("approval %s %d %s", identityID, telegramUserID, token))
-	return d.delivered, nil
-}
-
 // A push to one Telegram account goes through the started channel that can make it, and with
 // none started it is "not mine" so the caller falls back to its route.
 func TestRegistryTelegramAccountDelivery(t *testing.T) {
@@ -75,9 +70,6 @@ func TestRegistryTelegramAccountDelivery(t *testing.T) {
 	empty := NewRegistry()
 	if ok, err := empty.DeliverToTelegramAccount(ctx, "id-1", 42, "hi"); ok || err != nil {
 		t.Fatalf("no channel: text = (%v, %v), want (false, nil)", ok, err)
-	}
-	if ok, err := empty.DeliverApprovalToTelegramAccount(ctx, "id-1", 42, "tok", "task", "agent_job"); ok || err != nil {
-		t.Fatalf("no channel: approval = (%v, %v), want (false, nil)", ok, err)
 	}
 
 	identityOnly := &fakeDeliverer{name: "a-identity", delivered: true}
@@ -91,10 +83,7 @@ func TestRegistryTelegramAccountDelivery(t *testing.T) {
 	if ok, err := reg.DeliverToTelegramAccount(ctx, "id-1", 42, "hi"); !ok || err != nil {
 		t.Fatalf("text = (%v, %v), want (true, nil)", ok, err)
 	}
-	if ok, err := reg.DeliverApprovalToTelegramAccount(ctx, "id-1", 43, "tok", "task", "agent_job"); !ok || err != nil {
-		t.Fatalf("approval = (%v, %v), want (true, nil)", ok, err)
-	}
-	if want := []string{"text id-1 42", "approval id-1 43 tok"}; !slices.Equal(telegram.calls, want) {
+	if want := []string{"text id-1 42"}; !slices.Equal(telegram.calls, want) {
 		t.Fatalf("telegram calls = %v, want %v", telegram.calls, want)
 	}
 	if identityOnly.delivers() != 0 {

@@ -204,8 +204,8 @@ func (h *hitl) handleCallbackResult(
 	}
 	// A continuation turn is driven ONLY for OutcomeContinue. Terminated (cancel — the Runner
 	// already injected the terminating answers), Pending (more FIFO pauses first), Approved and
-	// Rejected (the resume transaction already activated or cancelled the scheduled task; there
-	// is no live turn to continue) are rendered by the caller instead.
+	// Rejected (a worker-owned approval: the worker continues on its own; there is no live turn
+	// here) are rendered by the caller instead.
 	if directive.Outcome != runner.OutcomeContinue || h.resume == nil {
 		return out
 	}
@@ -318,12 +318,13 @@ func (h *hitl) cancel(ctx context.Context, convID, token string) (resumed bool, 
 
 // actionDetails is a channel-local action carried in callback_data that reveals the pause's full
 // bounded question. It is NOT an askuser action: it never reaches SubmitAnswer and never resolves
-// the pause — the keyboard stays armed so the operator reads, then decides.
+// the pause — the keyboard stays armed so the operator reads, then decides. Only the bounded
+// reminder push carried it; that push is gone (2026-12-04), and the handler stays for the cards
+// it already left in chats.
 const actionDetails = "details"
 
-// approvalDecisionRow is the accept/decline pair every approval keyboard carries. Both keyboards
-// below build on it and on the SAME callback endpoint, so a rendering fix can no longer land on
-// one leg of the approval surface and miss the other (Phase A consolidation).
+// approvalDecisionRow is the accept/decline pair every approval keyboard carries, on the SAME
+// callback endpoint (Phase A consolidation).
 func approvalDecisionRow(token string) []tele.InlineButton {
 	return []tele.InlineButton{
 		{Unique: callbackUnique, Text: "Approva", Data: callbackData(token, askuser.ActionAccept, "yes")},
@@ -338,19 +339,6 @@ func approvalDecisionRow(token string) []tele.InlineButton {
 func approvalMarkup(token string) *tele.ReplyMarkup {
 	mk := &tele.ReplyMarkup{}
 	mk.InlineKeyboard = [][]tele.InlineButton{approvalDecisionRow(token)}
-	return mk
-}
-
-// approvalPushMarkup is the keyboard for the sweep push, whose copy is deliberately bounded (kind
-// + short id, never the payload): there Dettagli reveals the question the text withholds. One tap
-// consumes it — the reveal re-arms with approvalMarkup, so a second tap cannot re-edit identical
-// content.
-func approvalPushMarkup(token string) *tele.ReplyMarkup {
-	mk := &tele.ReplyMarkup{}
-	mk.InlineKeyboard = [][]tele.InlineButton{
-		approvalDecisionRow(token),
-		{{Unique: callbackUnique, Text: "Dettagli", Data: callbackData(token, actionDetails, "")}},
-	}
 	return mk
 }
 

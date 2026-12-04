@@ -414,8 +414,9 @@ func TestMigrationHeadMatchesEmbeddedCatalog(t *testing.T) {
 	// 0168 drops the consent's domains and definition pin: it binds destructive calls only.
 	// 0169 drops the consent's trial mark: an agent_job is scheduled with no trial.
 	// 0170 lets the consent log record the upgrade notice, upgrade_notified.
-	if head != 170 {
-		t.Fatalf("MigrationHead=%d, want embedded head 170", head)
+	// 0171 drops the agent_job approval reminder's throttle stamp, approval_reminded_at.
+	if head != 171 {
+		t.Fatalf("MigrationHead=%d, want embedded head 171", head)
 	}
 }
 

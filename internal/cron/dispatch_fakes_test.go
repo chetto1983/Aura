@@ -54,7 +54,3 @@ type noTelegramAccounts struct{}
 func (noTelegramAccounts) DeliverToTelegramAccount(context.Context, string, int64, string) (bool, error) {
 	return false, nil
 }
-
-func (noTelegramAccounts) DeliverApprovalToTelegramAccount(context.Context, string, int64, string, string, string) (bool, error) {
-	return false, nil
-}

@@ -21,10 +21,6 @@ import (
 // last decision of its parked turn (D21): the drafts' review window.
 const acceptedRunWindow = 30 * time.Minute
 
-// ErrParkedTurnOpen refuses a write that would land after a parked turn whose cards are not all
-// settled: MintApprovalPause's caller retries on its next cadence.
-var ErrParkedTurnOpen = errors.New("conversation has an open parked turn")
-
 // SteerHolder stops and restarts the expiry of a conversation's queued steers (D24). A steer
 // queued behind an open parked turn waits for it without lapsing; its clock starts at the close.
 type SteerHolder interface {

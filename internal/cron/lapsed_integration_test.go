@@ -166,24 +166,6 @@ func TestOnlyLapsedOneShotsAreListed(t *testing.T) {
 			t.Fatalf("task %s was listed", id)
 		}
 	}
-	// A failed expiry remains pending for the next tick. It must never mint a fresh
-	// approval prompt when the reminder pass runs later in the same tick.
-	for _, id := range append(others, lapsed) {
-		if err := s.SetTaskOrigin(context.Background(), id, uuid.NewString()); err != nil {
-			t.Fatal(err)
-		}
-	}
-	reminders, err := s.ListDueApprovalReminders(context.Background(), time.Now(), 500)
-	if err != nil {
-		t.Fatal(err)
-	}
-	reminded := make(map[string]bool)
-	for _, task := range reminders {
-		reminded[task.ID] = true
-	}
-	if reminded[lapsed] || !reminded[others[0]] || !reminded[others[1]] {
-		t.Fatalf("approval reminders after expiry rollback: %v", reminded)
-	}
 }
 
 // Part 3 item 6: a task stuck since before the pass existed expires on its first run.

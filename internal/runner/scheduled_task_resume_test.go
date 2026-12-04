@@ -11,7 +11,7 @@ import (
 )
 
 // schedApprovalPending builds a scheduled_task_approval ask_user pause like the model
-// relay (or the sweep mint) created — kind=approval + resume_context carrying the task id.
+// relay (or the removed reminder sweep) created — kind=approval + resume_context carrying the task id.
 func schedApprovalPending(taskID string) askuser.Pending {
 	rc, _ := json.Marshal(map[string]string{"type": "scheduled_task_approval", "task_id": taskID})
 	return askuser.Pending{
@@ -60,7 +60,7 @@ func TestAStaleCreationCardClosesWithTheUpgradeAnswer(t *testing.T) {
 			conv, pauses := newFakeConvStore(), newFakePauseStore()
 			r := &Runner{resumeCommitter: newSplitResumeCommitter(conv, pauses), pause: pauses, Conv: conv}
 			id := newConvID(t)
-			token, err := r.MintApprovalPause(context.Background(), id, "Approve?", schedApprovalPending("task-99").ResumeContext, allResumeDecisions())
+			token, err := seedApprovalPause(context.Background(), r, id, "Approve?", schedApprovalPending("task-99").ResumeContext, allResumeDecisions())
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -15,7 +15,7 @@ import (
 	"github.com/chetto1983/aura/internal/cron"
 )
 
-// creationPause mints the scheduled_task_approval pause an agent_job carried before the consent
+// creationPause seeds the scheduled_task_approval pause an agent_job carried before the consent
 // card replaced it, the way the old approval sweep minted it.
 func creationPause(t *testing.T, x expireRig, taskID string) string {
 	t.Helper()
@@ -23,7 +23,7 @@ func creationPause(t *testing.T, x expireRig, taskID string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	token, err := x.r.MintApprovalPause(ownerCtx(), x.conv, "Scheduled agent_job task "+taskID[:8]+
+	token, err := seedApprovalPause(ownerCtx(), x.r, x.conv, "Scheduled agent_job task "+taskID[:8]+
 		" needs your approval. Approve or reject it below.", rc, allResumeDecisions())
 	if err != nil {
 		t.Fatal(err)

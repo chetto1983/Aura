@@ -48,8 +48,8 @@ func IsPausableKind(k TaskKind) bool {
 	return IsCancellableKind(k) && k != KindMessage
 }
 
-// pauseAfterFailures resolves AURA_SCHEDULER_PAUSE_AFTER_FAILURES. Like the approval reminder
-// interval, a valid value <= 0 disables auto-pause (returns 0); empty or invalid is the default.
+// pauseAfterFailures resolves AURA_SCHEDULER_PAUSE_AFTER_FAILURES: a valid value <= 0 disables
+// auto-pause (returns 0); empty or invalid is the default.
 func pauseAfterFailures() int {
 	v := os.Getenv("AURA_SCHEDULER_PAUSE_AFTER_FAILURES")
 	if v == "" {

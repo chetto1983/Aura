@@ -250,32 +250,6 @@ func (r *Registry) startedSnapshot() ([]string, map[string]Channel) {
 	return slices.Sorted(maps.Keys(snap)), snap
 }
 
-// DeliverApproval fans an ACTIONABLE approval prompt out to the started channel that owns
-// identityID, in the SAME deterministic sorted-by-name order and tri-state contract as
-// DeliverToIdentity (Amendment #92 revised): a started Channel that does not implement
-// ApprovalDeliverer is skipped; the first channel to deliver wins; an owning channel that fails
-// stops the fan-out (no sibling double-delivery); no owner → (false, nil) so the caller falls
-// back (for an approval that means the WebUI pull surface handles it, not an error). The token
-// binds the inline buttons to the pending ask_user pause the operator resolves; taskID/kind feed
-// the bounded, secret-safe prompt.
-func (r *Registry) DeliverApproval(ctx context.Context, identityID, token, taskID, kind string) (bool, error) {
-	names, snap := r.startedSnapshot()
-	for _, n := range names {
-		d, ok := snap[n].(ApprovalDeliverer)
-		if !ok {
-			continue // channel can't render an actionable approval → skip
-		}
-		delivered, err := d.DeliverApproval(ctx, identityID, token, taskID, kind)
-		if err != nil {
-			return false, err // owns-but-failed → stop, no siblings
-		}
-		if delivered {
-			return true, nil // first-delivers-wins
-		}
-	}
-	return false, nil // not-my-user across all → caller falls back (WebUI pulls the pause)
-}
-
 // DeliverToTelegramAccount pushes to one Telegram account through the started channel that can;
 // with none started it returns (false, nil), so the caller falls back to its route.
 func (r *Registry) DeliverToTelegramAccount(ctx context.Context, identityID string, telegramUserID int64, text string) (bool, error) {
@@ -284,15 +258,6 @@ func (r *Registry) DeliverToTelegramAccount(ctx context.Context, identityID stri
 		return false, nil
 	}
 	return d.DeliverToTelegramAccount(ctx, identityID, telegramUserID, text)
-}
-
-// DeliverApprovalToTelegramAccount is DeliverToTelegramAccount for an approval prompt.
-func (r *Registry) DeliverApprovalToTelegramAccount(ctx context.Context, identityID string, telegramUserID int64, token, taskID, kind string) (bool, error) {
-	d, ok := r.telegramAccountDeliverer()
-	if !ok {
-		return false, nil
-	}
-	return d.DeliverApprovalToTelegramAccount(ctx, identityID, telegramUserID, token, taskID, kind)
 }
 
 func (r *Registry) telegramAccountDeliverer() (TelegramAccountDeliverer, bool) {

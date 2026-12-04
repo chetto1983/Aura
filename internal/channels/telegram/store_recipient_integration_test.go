@@ -67,7 +67,7 @@ func TestIdentityDeliveryWithSeveralLinksReachesTheOneSeenLast(t *testing.T) {
 			t.Fatalf("%d links: account=%+v err=%v, want %d", count, account, err, seenLast)
 		}
 
-		for _, route := range []string{"text", "conversation", "approval"} {
+		for _, route := range []string{"text", "conversation"} {
 			t.Run(route, func(t *testing.T) {
 				bot := &sendRecorder{}
 				tg := NewChannel(Deps{Offline: true})
@@ -81,8 +81,6 @@ func TestIdentityDeliveryWithSeveralLinksReachesTheOneSeenLast(t *testing.T) {
 				case "conversation":
 					want = firstID
 					sent, sendErr = tg.DeliverConversation(ctx, identityID, convID(firstID), "synthetic result")
-				case "approval":
-					sent, sendErr = tg.DeliverApproval(ctx, identityID, "synthetic-token", "synthetic-task", "reminder")
 				}
 				wantSent := count > 0
 				if sent != wantSent || sendErr != nil {

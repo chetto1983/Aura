@@ -147,11 +147,6 @@ func NewDispatch(handlers map[TaskKind]Handler, deps DispatchDeps) *Dispatch {
 			deps.NotificationStore = store
 		}
 	}
-	if deps.ApprovalReminderStore == nil {
-		if store, ok := deps.Store.(ApprovalReminderStore); ok {
-			deps.ApprovalReminderStore = store
-		}
-	}
 	if deps.LapsedApprovals == nil {
 		if store, ok := deps.Store.(LapsedApprovalStore); ok {
 			deps.LapsedApprovals = store

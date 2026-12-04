@@ -75,14 +75,6 @@ func TestTheCardNamesEachCadence(t *testing.T) {
 	}
 }
 
-func TestTheSweepReminderNamesKindAndShortID(t *testing.T) {
-	t.Parallel()
-	got := ApprovalReminderQuestion("message", "01a23212-abe3-7999-98a0-cede24d006b7")
-	if want := "Scheduled message task 01a23212 needs your approval. Approve or reject it below."; got != want {
-		t.Fatalf("reminder = %q, want %q", got, want)
-	}
-}
-
 func TestAHarmlessTaskIsNotParked(t *testing.T) {
 	t.Parallel()
 	tool, store := approvalTool()

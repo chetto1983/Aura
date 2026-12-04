@@ -92,8 +92,9 @@ func (s *Store) DeleteIdentityTasks(ctx context.Context, identityID string) erro
 	return nil
 }
 
-// ListManageableTasks returns the active + pending_approval tasks of operator-managed kinds
-// (the cockpit board), so a message awaiting its draft review shows beside the running tasks.
+// ListManageableTasks returns the active, pending_approval and paused tasks of operator-managed
+// kinds (the cockpit board), so a message awaiting its draft review shows beside the running
+// tasks and a paused one can be resumed.
 // System sweeps are left out: the board has nothing to offer for them.
 func (s *Store) ListManageableTasks(ctx context.Context) ([]Task, error) {
 	rows, err := s.q.ListManageableTasks(ctx)
