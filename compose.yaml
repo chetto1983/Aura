@@ -1286,6 +1286,9 @@ services:
 
   # aura-tts — Kokoro-82M (voice if_sara) → opus voice note. TTS_BASE_URL=
   # http://aura-tts:8880/v1, POST /audio/speech response_format=opus.
+  # aura stops this container while the cockpit routes TTS to the cloud, and starts it again
+  # when TTS comes back (internal/localsidecars). A `docker compose up -d` starts it; aura
+  # stops it again within 60 s.
   aura-tts:
     image: ${AURA_TTS_IMAGE:-ghcr.io/remsky/kokoro-fastapi-cpu:v0.10.0}
     container_name: aura-tts

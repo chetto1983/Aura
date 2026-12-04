@@ -13,7 +13,7 @@ function stateLabel(t: TFunction, sidecar: Sidecar): string {
   if (sidecar.state === 'running' && sidecar.health === 'unhealthy') {
     return t('settings.sidecars.state.unhealthy');
   }
-  return t(`settings.sidecars.state.${sidecar.state}`, { defaultValue: sidecar.state });
+  return t(`settings.sidecars.state.${sidecar.state}`);
 }
 
 function tone(sidecar: Sidecar): string {
@@ -50,9 +50,7 @@ export function SidecarStatus() {
         <li key={sidecar.name} className="flex items-center gap-2 text-text-muted">
           <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', tone(sidecar))} />
           {t('settings.sidecars.line', {
-            backend: t(`settings.sidecars.backend.${sidecar.backend}`, {
-              defaultValue: sidecar.backend.toUpperCase(),
-            }),
+            backend: t(`settings.sidecars.backend.${sidecar.backend}`),
             route: t(
               sidecar.wanted ? 'settings.sidecars.route.local' : 'settings.sidecars.route.cloud',
             ),
