@@ -138,3 +138,79 @@ belongs to plan 2, together with the `/admin` routes.
 - **The install path.** Only the enable path ran; install goes through the same `MountNow`.
 - **More than two people.** Only two identities exist on the VM.
 - **A failure for one identity.** When one identity's renewal fails, the mount should still go ahead, with a warning in the log. The review traced that in code; it was not reproduced live.
+
+## Task 4: every tool answers in managed mode, and the plan's closing run (2026-12-04)
+
+**Build under test**
+- **Aura:** `602f00e33`.
+- **Gofer:** `0.25.0-aura.4@sha256:a472f0e61aee4b0d93e9a91a3b64434e1d16f1eee09c04b21eeb87cbe0ab0b38`, fork `aura` at `42a74c06`.
+- **The update:** applied by the VM's updater, done at 16:03Z. The build has no schema change, so there was no dry run.
+
+**How it ran**
+- **The operator's identity:** turns over `/agent/run` in one conversation. Claude approved each card once, with its explicit button. Model `claude-sonnet-5-5`.
+- **The mailbox:** the GreenMail account the operator's agent added in Task 2.
+- **The calendar:** a disposable Radicale (`tomsquest/docker-radicale:3.5.4.0`, auth `none`) on the compose network, outside `/opt/aura`. It was reached through `set_account_services` with `caldav_url`. Its host was approved in Gofer as a private target and for HTTP plaintext, as an administrator would approve it.
+- **Seeded by Claude:**
+  - a short plain-text message;
+  - a three-day invitation series, organized by another GreenMail user;
+  - in Radicale, one event of the operator's own.
+- **Mailbox folders:** GreenMail has no Drafts or Sent folder until one is created over IMAP. The first `save_draft` answered "This account has no Drafts folder", so Claude created both folders over IMAP.
+
+| Measurement | Result |
+|---|---|
+| `sync_accounts`, `list_messages`, `read_message` | the body `Prova breve T4, codice FWD-4417.` |
+| `save_draft` then `discard_draft` | `saved`, then `discarded` |
+| `tag_messages` with `aura-misura` | `updated: 1`; the IMAP keyword is on the server's copy. `[aura-misura]` was refused, because brackets are not allowed in an IMAP keyword. |
+| `save_contact` (local), then `delete_contact` | created, `deleted: true`; a search then returns nothing |
+| `send_message` to the account's own address | `sent`; it arrived in INBOX, with its copy in Sent |
+| `forward_message` of the short message (I1) | `sent`. The INBOX and Sent copies carry `Prova breve T4, codice FWD-4417.` under the "Forwarded message" header. Before the fix, a message whose text equalled its preview was forwarded with the header alone. |
+| `set_account_services` calendar on, `list_calendars`, `list_events` | the `aura-misura` calendar; the series' three dates, `needsAction` |
+| `update_event` on the operator's event, from 10:00 to 11:00 Rome | `saved: true`. In aura.3 this tool refused in managed mode. |
+| `respond_to_event` accepting the whole series, without `recipients` | refused: "recipients must be exactly the addresses this change emails: organizer@…" |
+| The same call, with the organizer in `recipients` | `delivery: email`. All three dates show `accepted`; Radicale's copy has `PARTSTAT=ACCEPTED`; the organizer's mailbox received `Accepted: [aura-misura] serie invito`, `METHOD:REPLY`, with the series UID. |
+| `delete_event` on the operator's event | `deleted: true`; the day is empty |
+| `create_event` on the Radicale calendar | refused, before any request reached Radicale, with "Could not create the event. Check the calendar permissions". This is an upstream bug; see below. |
+
+**The test identity, with the same ids (through its own agent)**
+
+| Call | Result |
+|---|---|
+| `list_accounts` | only its own account, `51a59b24…`, on the same GreenMail mailbox; it was added during the recipients plan's run. The operator's account `1c4047a2…` is absent. |
+| `read_message "2"` | "no message with that ID" |
+| `read_event` with the series id | "no such event" |
+| `list_events`, 9-16 December | empty |
+| `list_tags`, `search_contacts` | an `aura-misura` tag and two contacts, all on its own account. They come from its own sync of the same external mailbox, where the keyword lives on the server. |
+
+**Approval cards Claude approved, each once:**
+- `mail__discard_draft`;
+- `mail__save_contact`, after one malformed call was declined;
+- `mail__delete_contact`;
+- `mail__send_message`;
+- `mail__forward_message`;
+- `mail__set_account_services`;
+- `mail__create_event`, which then failed as described;
+- `mail__update_event`;
+- `mail__respond_to_event`;
+- `mail__delete_event`.
+
+**Cleanup.** Every `[aura-misura]` message was deleted from both GreenMail mailboxes. The operator's event was deleted by the agent. `mail` was disabled again afterwards.
+
+### Findings from the closing run
+
+- **Upstream Gofer bug: managed-mode `create_event` on a CalDAV collection whose path holds a percent-escape (`%40`, as Radicale's email logins have).**
+  - **Cause:** `createCalDAVCalendarEvent` clears `RawPath` when it appends the new resource, so `%40` becomes `@`. The managed request guard then compares the escaped path with the collection's and denies the request.
+  - **Evidence:** measured with a Go probe; both lines are on upstream master.
+  - **Next step:** a fix goes upstream as its own pull request.
+- **Aura: deferred tools loaded in an earlier run lose their schema.**
+  - **What happens:** a tool loaded by `tool_search` in an earlier run, and never called, is admitted by `everLoaded`, but is not declared in the API manifest. The model then calls it without a schema, and sends arrays as strings.
+  - **Evidence:** `tag_messages` failed three times this way and `save_contact` once, each with "has type string, want null, array". The same calls passed after a `tool_search` in the same run.
+  - **Containment:** it fails closed; the schema validation refuses the call.
+- **Aura: `recipe:mail` has no tool tiering of its own.** Gofer's writes are open-world and not idempotent, so rule D-107 puts a card on `save_contact`, `set_account_services` and `create_event`. That is stricter than "gate only destructive" asks. It fails safe. It belongs to the plan that makes Gofer the default.
+
+### What Task 4 does not prove
+
+- **OAuth accounts.** No Gmail or Microsoft account ran through MCP. The R2 Microsoft case stays open.
+- **The cockpit's connect flows, the day view, and the risk rows.** These belong to plans 2-4.
+- **`create_event` in managed mode,** because of the upstream bug above. Its fix is verified by tests only until a later image carries it.
+- **A guest-bearing `update_event` live.** The live event had no guests; the fork's tests cover the recipients check for guests.
+- **Isolation between identities on different external mailboxes.** Both identities used the same GreenMail mailbox. The store-level isolation (ids, events) held, while server-side state, such as IMAP keywords, is shared by design.
