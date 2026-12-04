@@ -218,8 +218,7 @@ COPY --chmod=0755 docker/aura-sandbox/agent-browser.sh /usr/local/bin/agent-brow
 # photocraft and filmcraft recipes (internal/mcp/manager/catalog_craft.go). Official, unmodified
 # release builds (the ArtCraft brand terms allow those as they are), each tarball pinned by the SHA-256
 # its GitHub release publishes; only the CLI leaves it, with its licenses and font notices. PdfCraft's
-# is its CLI-only package: no OCR models, which the agent does not need (it reads a rendered page),
-# at its web build's release, v0.22.0 (docker/aura/Dockerfile, storytold/pdfcraft#9005).
+# is its CLI-only package: no OCR models, which the agent does not need (it reads a rendered page).
 # The CLI is the executable of that name: PhotoCraft 0.17.0 also ships a bash completion called
 # photocraft-cli, which a name-only match picked first.
 RUN set -eu; \
@@ -243,12 +242,12 @@ RUN set -eu; \
     craft gridcraft 0.20.0 gridcraft-0.20.0 \
         c990bb81168d50382ac5194b09cb93db4cd37a21ccd517c190f5557f57233165 \
         34afda8d11522185d13c54e2ca9d6d7d28d54be5c1e1894ab90fd928c36bcf53; \
-    craft pdfcraft 0.22.0 pdfcraft-cli-0.22.0 \
-        c9420654f839b9fb7a84923bf0fcf2fb13d2aa847dba39c305d9138c6961fcfb \
-        88bb4d5a08d112a54fb01713c0fafd2f746afd8c5ec92c30bc4d35bad63bfaa4; \
-    craft wordcraft 0.19.1 wordcraft-0.19.1 \
-        ec8d8cc2b9204ac03d1380cec910defdf2e8850d93e9b87d6184eafef61968b4 \
-        63d8b2e020d241000b565b386cd05bba22d0b97c484b5f11c09cc631e51749ca; \
+    craft pdfcraft 0.23.2 pdfcraft-cli-0.23.2 \
+        39a39bffa0509b3579639c6588024a7bc3b5e749d7701a41ec41ddcc95b7e4d1 \
+        ded1d375cf279804524f76d2f1b5f5efd9303d5829231a01e54e5e57517d6ed6; \
+    craft wordcraft 0.20.0 wordcraft-0.20.0 \
+        f6087e7b4ae3b1ecd4ef9fe9e32db107ca23717cece1a11b7b6140d41ea716af \
+        4f7551cf638783dc551d13f7743ec3f05a93017e035654771f12982bb932991e; \
     craft deckcraft 0.20.0 deckcraft-0.20.0 \
         3ba276cb994b598aa20dfc3d32aaa39a025deeac59aeaba2c55c120b07d920c8 \
         f0a66c96490484d99cdcd1c2079ee378551e45171f12e1e54beb3b8387b8fea4; \
