@@ -13,10 +13,10 @@ type DocumentRef struct {
 	FileName string `json:"file_name"`
 }
 
-// duplicatesPredicate keeps the documents whose bytes another document also holds. ArcadeDB
-// 26.11.1 refuses GROUP BY … HAVING (measured 2026-12-04: "mismatched input 'HAVING'"), so the
-// count is filtered one query out. A document with no hash is never a duplicate: the outer guard
-// keeps the empty group out.
+// duplicatesPredicate keeps the documents whose bytes another document also holds. ArcadeDB's
+// SELECT has no HAVING clause (https://docs.arcadedb.com/arcadedb/reference/sql/sql-select; 26.11.1
+// answers "mismatched input 'HAVING'", measured 2026-12-04), so the count is filtered one query
+// out. A document with no hash is never a duplicate: the outer guard keeps the empty group out.
 const duplicatesPredicate = "raw_sha256 IS NOT NULL AND raw_sha256 <> '' AND raw_sha256 IN " +
 	"(SELECT raw_sha256 FROM (SELECT raw_sha256, count(*) AS n FROM IndexedDocument GROUP BY raw_sha256) WHERE n > 1)"
 

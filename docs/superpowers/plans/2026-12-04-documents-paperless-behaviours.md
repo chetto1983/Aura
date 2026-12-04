@@ -109,24 +109,36 @@ tasks after it.
 - `ListQuery.DuplicatesOnly bool`: rows whose `raw_sha256` appears on more than one
   `IndexedDocument`.
 
-- [ ] **Measure first:** does ArcadeDB 26.11.1 run
+- [x] **Measure first:** does ArcadeDB 26.11.1 run
   `SELECT raw_sha256 FROM IndexedDocument GROUP BY raw_sha256 HAVING count(*) > 1` on the local
   stack? If it refuses, write the subquery form that it accepts, cite the docs page, and pin the
   form with a live test.
-- [ ] **Tests (red):**
+- [x] **Tests (red):**
   - `TestDocumentDetailListsTheSameBytesUnderAnotherName`: two keys, the same text, so the same
     hash. Each lists the other, not itself.
   - `TestDuplicatesOnlyKeepsRowsThatShareAHash`.
   - `TestADocumentWithoutAHashHasNoDuplicates`.
   - Web: the detail section, the filter chip, and the upload-queue warning that names the
     existing files.
-- [ ] **Green, then commit:** `feat(documents): show the duplicates of a document`.
-- [ ] **E2E (local Docker):**
+- [x] **Green, then commit:** `feat(documents): show the duplicates of a document`.
+- [x] **E2E (local Docker):**
   1. Upload `fattura_2026_003.xlsx` twice, the second time renamed. Both are accepted.
   2. The queue warns and names the first file.
   3. Each detail page lists the other.
   4. The "Duplicati" filter shows exactly the two.
   - Record it in `docs/superpowers/verification/2026-12-0X-documents-duplicates.md`.
+**As built (2026-12-04, `327443b`):**
+- **HAVING:** refused, as the docs' `SELECT` grammar has no such clause. The subquery form is in
+  `internal/docfields/duplicates.go`.
+- **Wire name:** the filter is `duplicates=true`, like `needs_review=true`, not `duplicates=only`.
+- **Upload warning:** `useDocumentUploads.ts` is unchanged. `DocumentDuplicates.tsx` reads the
+  detail query that the queue item already names.
+- **Tests:** they landed in `duplicates_integration_test.go`, `DocumentDuplicates.test.tsx` and the
+  existing filter-contract tests.
+- **E2E fixture:** a generated PDF instead of `fattura_2026_003.xlsx`. The spec is
+  `web/e2e/documents-duplicates-live.spec.ts`, and CI's live documents step now runs it.
+- **Verification:** `docs/superpowers/verification/2026-12-04-documents-duplicates.md`.
+
 - [ ] **Stop and evaluate with the operator.**
 
 ### Task 2: similar documents (A1), measured first
