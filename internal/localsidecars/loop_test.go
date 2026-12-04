@@ -141,7 +141,7 @@ func TestLoopStartedContainerReportsItsHealth(t *testing.T) {
 	}{
 		{HealthStarting, StateStarting, settleInterval},
 		// A first STT boot on a slow line downloads past its start_period: unhealthy, still running.
-		{HealthUnhealthy, StateRunning, interval},
+		{HealthUnhealthy, StateRunning, settleInterval},
 		{HealthHealthy, StateRunning, interval},
 	} {
 		engine.observed["aura-stt"] = Observed{Exists: true, Running: true, Health: tc.health}
@@ -154,6 +154,58 @@ func TestLoopStartedContainerReportsItsHealth(t *testing.T) {
 	}
 	if len(engine.starts) != 1 {
 		t.Fatalf("starts = %v, want exactly one", engine.starts)
+	}
+}
+
+// A container the loop started, that ran and was then stopped by hand, is stopped: it did start.
+// The loop does not start it again in this process.
+func TestLoopStartedThenStoppedIsStopped(t *testing.T) {
+	engine := &fakeEngine{observed: map[string]Observed{"aura-stt": {Exists: true, Health: HealthNone}}}
+	l := newTestLoop(engine, true)
+	l.tick(context.Background())
+	engine.observed["aura-stt"] = Observed{Exists: true, Running: true, Health: HealthHealthy}
+	l.tick(context.Background())
+	engine.observed["aura-stt"] = Observed{Exists: true, Health: HealthNone}
+	for range 2 {
+		l.tick(context.Background())
+		if got := onlyStatus(t, l); got.State != StateStopped || !got.Wanted {
+			t.Fatalf("status = %+v, want stopped and wanted", got)
+		}
+	}
+	if len(engine.starts) != 1 {
+		t.Fatalf("starts = %v, want exactly one", engine.starts)
+	}
+}
+
+// `docker compose up -d --wait` (scripts/install.sh) fails when a container it waits on exits
+// before it is healthy (measured 2026-12-04: "container aura-tts exited (137)"). An unwanted
+// container that is starting is left to finish, and stopped one settle tick after it settles.
+func TestLoopLetsAnUnwantedStartingContainerSettle(t *testing.T) {
+	for _, settled := range []string{HealthHealthy, HealthUnhealthy} {
+		engine := &fakeEngine{observed: map[string]Observed{"aura-stt": {Exists: true, Running: true, Health: HealthStarting}}}
+		l := newTestLoop(engine, false)
+		for _, step := range []struct {
+			health    string
+			wantState string
+			wantNext  time.Duration
+			wantStops int
+		}{
+			{HealthStarting, StateStarting, settleInterval, 0},
+			{HealthStarting, StateStarting, settleInterval, 0},
+			{settled, StateStarting, settleInterval, 0},
+			{settled, StateStopped, interval, 1},
+		} {
+			engine.observed["aura-stt"] = Observed{Exists: true, Running: true, Health: step.health}
+			if next := l.tick(context.Background()); next != step.wantNext {
+				t.Fatalf("%s, health %s: next = %v, want %v", settled, step.health, next, step.wantNext)
+			}
+			if got := onlyStatus(t, l); got.State != step.wantState {
+				t.Fatalf("%s, health %s: status = %+v, want %s", settled, step.health, got, step.wantState)
+			}
+			if len(engine.stops) != step.wantStops {
+				t.Fatalf("%s, health %s: stops = %v, want %d", settled, step.health, engine.stops, step.wantStops)
+			}
+		}
 	}
 }
 

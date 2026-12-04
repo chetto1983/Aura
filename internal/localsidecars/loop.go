@@ -9,10 +9,11 @@ import (
 )
 
 const (
-	// interval is how soon a sidecar that `docker compose up -d` started again is stopped.
+	// interval is how soon a sidecar that `docker compose up -d` started again is stopped once it
+	// has settled.
 	interval = 60 * time.Second
-	// settleInterval follows a container through its start, so the cockpit sees it become
-	// ready within seconds instead of a minute.
+	// settleInterval follows a container until it is ready (starting or unhealthy), so the
+	// cockpit sees the change within seconds instead of a minute.
 	settleInterval = 5 * time.Second
 	// callTimeout bounds one sidecar's Docker calls: a stop waits up to the container's own
 	// stop timeout, 10 s by default.
@@ -109,12 +110,13 @@ func (l *Loop) Snapshot() []Status {
 func (l *Loop) tick(ctx context.Context) time.Duration {
 	next := interval
 	status := make([]Status, 0, len(l.sidecars))
-	for _, sc := range l.sidecars {
+	for i, sc := range l.sidecars {
 		callCtx, cancel := context.WithTimeout(ctx, callTimeout)
-		st, action, err := l.reconcile(callCtx, sc)
+		// l.status is written only by this goroutine, so it is read here without the lock.
+		st, action, err := l.reconcile(callCtx, sc, l.status[i])
 		cancel()
 		l.log(st, action, err)
-		if st.State == StateStarting {
+		if st.State == StateStarting || st.Health == HealthUnhealthy {
 			next = settleInterval
 		}
 		status = append(status, st)
@@ -133,8 +135,9 @@ const (
 
 // reconcile stops an unwanted running container and starts a wanted stopped one, at most once
 // per process: a sidecar that cannot start is reported, never cycled, and a restart of Aura
-// tries again. A daemon that does not answer changes nothing. It returns the action it took.
-func (l *Loop) reconcile(ctx context.Context, sc Sidecar) (Status, string, error) {
+// tries again. A daemon that does not answer changes nothing. prev is the sidecar's status at
+// the last tick. It returns the action it took.
+func (l *Loop) reconcile(ctx context.Context, sc Sidecar, prev Status) (Status, string, error) {
 	st := l.newStatus(sc, StateUnknown)
 	obs, err := l.engine.Observe(ctx, sc.Name)
 	switch {
@@ -145,6 +148,12 @@ func (l *Loop) reconcile(ctx context.Context, sc Sidecar) (Status, string, error
 		return st, "", nil
 	case obs.Running && st.Wanted:
 		return running(st, obs), "", nil
+	case obs.Running && (obs.Health == HealthStarting || prev.Health == HealthStarting):
+		// `compose up -d --wait` (scripts/install.sh) fails when a container it waits on exits
+		// before it is healthy (measured 2026-12-04). A starting container is left to finish and
+		// stopped one settle tick after it settles, once Compose has seen it.
+		st.State, st.Health = StateStarting, obs.Health
+		return st, "", nil
 	case obs.Running:
 		if err := l.engine.Stop(ctx, sc.Name); err != nil {
 			return running(st, obs), actionStop, err
@@ -155,7 +164,11 @@ func (l *Loop) reconcile(ctx context.Context, sc Sidecar) (Status, string, error
 		st.State = StateStopped
 		return st, "", nil
 	case l.started[sc.Name]:
+		// A container that ran after the start and was then stopped did start.
 		st.State = StateStartFailed
+		if prev.State == StateRunning || prev.State == StateStopped {
+			st.State = StateStopped
+		}
 		return st, "", nil
 	}
 	l.started[sc.Name] = true
