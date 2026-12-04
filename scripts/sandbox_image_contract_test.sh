@@ -127,14 +127,21 @@ agent-browser --session kept close >/dev/null
 echo "ok: agent-browser refuses without the Aura key, and with it runs Chromium offline without announcing automation or signing Chrome in, and keeps a session's cookies across restarts"
 
 # The Craft MCP servers the gridcraft, pdfcraft, wordcraft, deckcraft, photocraft and filmcraft recipes
-# launch (internal/mcp/manager/catalog_craft.go): each CLI answers an MCP initialize, offline. The office
-# toolchain they replaced must be gone, so nothing quietly keeps depending on it; pandas and openpyxl stay
-# to compute over a table.
+# launch (internal/mcp/manager/catalog_craft.go): each CLI, started with its recipe's arguments
+# (craftArgs), answers an MCP initialize, offline. From WordCraft 0.20.0 a server refuses to start without
+# its roots. The office toolchain they replaced must be gone, so nothing quietly keeps depending on it;
+# pandas and openpyxl stay to compute over a table.
 docker run --rm --network none --entrypoint bash "$img" -c '
 set -e
 init="{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"contract\",\"version\":\"0\"}}}"
+roots="--automation-read-root /workspace --automation-write-root /workspace"
 for app in gridcraft pdfcraft wordcraft deckcraft photocraft filmcraft; do
-  reply="$(printf "%s\n" "$init" | timeout 20 "$app-cli" mcp | head -1)"
+  case "$app" in
+    gridcraft|filmcraft) args="mcp" ;;
+    pdfcraft) args="mcp --compact $roots" ;;
+    *) args="mcp $roots" ;;
+  esac
+  reply="$(printf "%s\n" "$init" | timeout 20 "$app-cli" $args | head -1)"
   case "$reply" in *protocolVersion*) ;; *) echo "FAIL: $app-cli mcp did not initialize: $reply" >&2; exit 1 ;; esac
 done
 for gone in soffice pandoc pdftk tesseract qpdf pdftotext java; do

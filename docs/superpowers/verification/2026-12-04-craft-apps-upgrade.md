@@ -70,6 +70,15 @@ the harness served. No run logged a Content-Security-Policy violation.
 
 ## The MCP CLIs
 
+- **WordCraft's server now needs its roots.** From v0.20.0, `wordcraft-cli mcp` without
+  `--automation-read-root` and `--automation-write-root` refuses to start ("give both
+  --automation-read-root DIR and --automation-write-root DIR"). The recipe in
+  `internal/mcp/manager/catalog_craft.go` always passes both, so the mount is unaffected.
+  `scripts/sandbox_image_contract_test.sh`, though, started every server as a bare `<app>-cli mcp`.
+  On this PR's first CI run the sandbox job failed there: "FAIL: wordcraft-cli mcp did not
+  initialize". The contract now starts each server with its recipe's arguments, as its comment
+  says it does. Reproduced in a no-network box with the six pinned CLIs: the old loop fails on
+  wordcraft, the new one initializes all six.
 - **`tools/list`, offline.** Each new CLI answered `initialize` and `tools/list` in a
   `python:3.12-slim-bookworm` container with `--network none`, with the recipes' arguments. No tool
   was added or removed, so `bridge_risk_craft.go` is unchanged.
