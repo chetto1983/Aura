@@ -114,8 +114,7 @@ func run(logger *slog.Logger) error {
 		os.Getenv("AURA_MEMORY_OPERATOR_DISPLAY_NAME"))
 	oauth := oauthResourceConfigFromEnv()
 	verifier := newArcadeTokenVerifier(oauth, nil)
-	handler := protectedArcadeMCP(oauth, verifier.Verify, cappedBodyHandler(bodyMaxBytes,
-		mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, nil)))
+	handler := protectedArcadeMCP(oauth, verifier.Verify, cappedBodyHandler(bodyMaxBytes, memoryMCPHandler(server)))
 	metadata := arcadeProtectedResourceMetadata(oauth)
 
 	mux := http.NewServeMux()
@@ -202,6 +201,17 @@ func newServer(tenants *tenants, now clock, operatorDisplayName string) *mcp.Ser
 	// a second document_search over ArcadeDB would give the model two tools with
 	// one name and a store that holds nothing.
 	return server
+}
+
+// memoryMCPHandler is stateless because go-sdk v1.9.0 serves protocol 2026-07-28 only
+// on a stateless handler (mcp/streamable.go, the stateful branch answers -32022 with
+// the legacy versions). Measured 2026-12-04: the stateful handler left this server the
+// only first-party sidecar on 2025-11-25. Nothing here needs a session: identity and
+// actor come from each request's token and headers, no tool sends a server-to-client
+// request, and the tool set never changes at runtime. Legacy clients still work.
+func memoryMCPHandler(server *mcp.Server) http.Handler {
+	return mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server },
+		&mcp.StreamableHTTPOptions{Stateless: true})
 }
 
 func configFromEnv() (arcadedb.Config, string, error) {
