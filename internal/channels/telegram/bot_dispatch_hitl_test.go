@@ -71,11 +71,11 @@ func TestOnCallbackToastsAndDisarmsPromptKeyboard(t *testing.T) {
 	}
 }
 
-// TestOnCallbackScheduledApprovalEditsOutcome replaces the deleted aura_sappr dispatch tests:
-// the SAME unified callback now renders the scheduled-approval verdict as a persistent in-chat
-// confirmation (a transient toast alone read as "nothing happened" — fix-plan 1.7 defect E) and
-// drives no continuation turn.
-func TestOnCallbackScheduledApprovalEditsOutcome(t *testing.T) {
+// TestOnCallbackWorkerApprovalEditsOutcome: the unified callback renders a worker-owned approval's
+// verdict as a persistent in-chat confirmation (a transient toast alone read as "nothing
+// happened" — fix-plan 1.7 defect E) and drives no continuation turn: the worker continues on
+// its own.
+func TestOnCallbackWorkerApprovalEditsOutcome(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name    string
@@ -110,70 +110,9 @@ func TestOnCallbackScheduledApprovalEditsOutcome(t *testing.T) {
 				t.Errorf("want exactly one %q outcome edit, got %d (edits=%+v)", tc.want, outcomeEdits, bot.recordedEdits())
 			}
 			if calls, _ := rt.snapshot(); calls != 0 {
-				t.Errorf("a scheduled approval must NOT drive a continuation turn, got %d", calls)
+				t.Errorf("a worker-owned approval must NOT drive a continuation turn, got %d", calls)
 			}
 		})
-	}
-}
-
-// TestOnCallbackDetailsRevealsQuestionKeepingKeyboard proves the Dettagli tap edits the prompt to
-// the pause's full question and leaves the keyboard armed — the operator reads, then decides —
-// without resolving anything.
-func TestOnCallbackDetailsRevealsQuestionKeepingKeyboard(t *testing.T) {
-	t.Parallel()
-	const question = "Attivo il job giornaliero delle 7:00 che invia il report?"
-	rs := &fakeResume{pending: []askuser.Pending{{Token: "tok-1", Kind: "approval", Question: question}}}
-	rt := &recordingTurn{}
-	tg := dispatchChannel(t, rt, func(d *Deps) { d.Resume = rs })
-
-	bot := &dispatchBot{}
-	cb := &tele.Callback{Message: chatMsg(41), Data: callbackData("tok-1", actionDetails, "")}
-	if err := tg.onCallback(context.Background())(tele.NewContext(bot, tele.Update{Callback: cb})); err != nil {
-		t.Fatalf("onCallback: %v", err)
-	}
-	if calls := rs.calls(); len(calls) != 0 {
-		t.Fatalf("details must submit nothing, got %+v", calls)
-	}
-	edits := bot.recordedEdits()
-	if len(edits) != 1 {
-		t.Fatalf("want exactly one reveal edit, got %d (%+v)", len(edits), edits)
-	}
-	if s, _ := edits[0].what.(string); s != question {
-		t.Errorf("reveal text = %q, want the pause question", s)
-	}
-	// Decision buttons stay armed; Dettagli is consumed — the question is on screen now, so a
-	// second tap would re-edit identical content (a 400 from Telegram, seen live 2026-07-25).
-	if edits[0].markup == nil || len(edits[0].markup.InlineKeyboard) != 1 {
-		t.Errorf("reveal must re-arm with the decision row only, got %+v", edits[0].markup)
-	}
-	if calls, _ := rt.snapshot(); calls != 0 {
-		t.Errorf("details must not drive a turn, got %d", calls)
-	}
-}
-
-// TestOnCallbackDetailsOnAlreadyShownQuestionDoesNotEdit is the live-found regression: the in-turn
-// relay renders the pause question as the message text, so a Dettagli tap there would edit the
-// message to exactly what it already says. Telegram rejects that with
-// "message is not modified (400)" — the guard must skip the edit instead of provoking it.
-func TestOnCallbackDetailsOnAlreadyShownQuestionDoesNotEdit(t *testing.T) {
-	t.Parallel()
-	const question = "Attivo il job giornaliero delle 7:00 che invia il report?"
-	rs := &fakeResume{pending: []askuser.Pending{{Token: "tok-1", Kind: "approval", Question: question}}}
-	rt := &recordingTurn{}
-	tg := dispatchChannel(t, rt, func(d *Deps) { d.Resume = rs })
-
-	bot := &dispatchBot{}
-	msg := chatMsg(41)
-	msg.Text = question // the relay prompt already shows it
-	cb := &tele.Callback{Message: msg, Data: callbackData("tok-1", actionDetails, "")}
-	if err := tg.onCallback(context.Background())(tele.NewContext(bot, tele.Update{Callback: cb})); err != nil {
-		t.Fatalf("onCallback: %v", err)
-	}
-	if edits := bot.recordedEdits(); len(edits) != 0 {
-		t.Errorf("must not edit a message that already shows the question, got %+v", edits)
-	}
-	if len(rs.calls()) != 0 {
-		t.Errorf("details must submit nothing, got %+v", rs.calls())
 	}
 }
 

@@ -246,13 +246,7 @@ func (t *Telegram) onCallback(daemonCtx context.Context) tele.HandlerFunc {
 			_ = c.Respond(callbackToast("", false))
 			return nil
 		}
-		token, action, _, valid := parseCallback(cb.Data)
-		// Dettagli reveals the full question and leaves the pause open — it must not reach
-		// handleCallbackResult's resolve path at all.
-		if valid && action == actionDetails {
-			t.revealApprovalDetails(ctx, c, chatID, token)
-			return nil
-		}
+		_, action, _, valid := parseCallback(cb.Data)
 		// The toast follows the verdict, never precedes it: measured 2026-11-12, a press on an
 		// expired card answered "Confermato ✓" while nothing was resolved. A successful press is
 		// acknowledged before any continuation turn starts rendering.
@@ -299,41 +293,17 @@ func (t *Telegram) onCallback(daemonCtx context.Context) tele.HandlerFunc {
 	}
 }
 
-// revealApprovalDetails answers a Dettagli tap by editing the prompt to the pause's full bounded
-// question with the keyboard left armed, so the operator reads first and decides after. It is a
-// pure render over the pending read the channel already performs — no new data source, and the
-// question is the server-sanitized one. A stale token (pause already resolved) leaves the message
-// untouched rather than blanking it.
-func (t *Telegram) revealApprovalDetails(ctx context.Context, c tele.Context, chatID int64, token string) {
-	_ = c.Respond(&tele.CallbackResponse{Text: "Dettagli"})
-	cb := c.Callback()
-	if cb == nil || cb.Message == nil || c.Bot() == nil {
-		return
-	}
-	question := t.hitlFor(c, chatID).questionFor(ctx, convID(chatID), token)
-	// Nothing to reveal (stale token) or already revealed: editing a message to its own content
-	// is a 400 from Telegram, not a no-op, so guard rather than let the API reject it.
-	if question == "" || question == cb.Message.Text {
-		return
-	}
-	// Re-arm WITHOUT Dettagli: the question is now on screen, so the button has nothing left to
-	// show and a second tap would be that same rejected edit.
-	if _, err := c.Bot().Edit(cb.Message, question, approvalMarkup(token)); err != nil {
-		slog.Warn("telegram approval: details reveal failed", "err", err)
-	}
-}
-
-// editApprovalOutcome replaces a resolved approval prompt with its outcome and clears the inline
-// keyboard in one edit. The copy is channel-owned Italian: the runner emits a semantic code only
-// (it is not locale-aware). Best-effort — on failure it still disarms the keyboard so a resolved
-// prompt is never left tappable.
+// editApprovalOutcome replaces a resolved worker-owned approval prompt with its outcome and clears
+// the inline keyboard in one edit. The copy is channel-owned Italian: the runner emits a semantic
+// code only (it is not locale-aware). Best-effort — on failure it still disarms the keyboard so a
+// resolved prompt is never left tappable.
 func (t *Telegram) editApprovalOutcome(bot tele.API, msg *tele.Message, outcome runner.ResolveOutcome) {
 	if bot == nil || msg == nil {
 		return
 	}
-	text := "✅ Task pianificato approvato — è attivo e partirà all'orario previsto."
+	text := "✅ Approvato — il lavoro delegato prosegue."
 	if outcome == runner.OutcomeRejected {
-		text = "❌ Task pianificato rifiutato — annullato."
+		text = "❌ Rifiutato — il lavoro delegato non userà questa azione."
 	}
 	if _, err := bot.Edit(msg, text, &tele.ReplyMarkup{}); err != nil {
 		slog.Warn("telegram approval: outcome edit failed", "err", err)

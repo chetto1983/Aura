@@ -120,9 +120,9 @@ func TestToolApprovalRendersItalian(t *testing.T) {
 	}
 }
 
-// The prompt is the stored card in Italian, and Dettagli shows the same text; a pause without a
-// card falls back to its canonical question (CR-H5, moved from hitl_test.go).
-func TestParkedCardPromptAndDetailsAgree(t *testing.T) {
+// The prompt is the stored card in Italian; a pause without a card falls back to its canonical
+// question (CR-H5, moved from hitl_test.go).
+func TestParkedCardPromptIsTheItalianCard(t *testing.T) {
 	t.Parallel()
 	pending := parkedPause(t, gatewayCard, nil)
 	h := newHitl(&fakeResume{pending: []askuser.Pending{pending}}, nil)
@@ -131,9 +131,6 @@ func TestParkedCardPromptAndDetailsAgree(t *testing.T) {
 	sends := bot.recorded()
 	if len(sends) != 1 || !strings.HasPrefix(sends[0].text, "Approva skill_manage (rischio=destructive)?") {
 		t.Fatalf("localized prompt = %+v", sends)
-	}
-	if got := h.questionFor(context.Background(), "conv", pending.Token); got != sends[0].text {
-		t.Fatalf("details = %q, prompt = %q", got, sends[0].text)
 	}
 
 	legacy := pending
