@@ -5986,16 +5986,24 @@ servers only at boot.
   plan Task 4). One fresh start earlier that day took 90 s. It did not come back, and its cause is
   not known.
 
+**On the lab VM, after the merge (2026-12-04).** aura ran in its own container on the raw
+socket, from the `361ece3` edge image (`docs/superpowers/verification/2026-12-04-cloud-sidecars-off.md`).
+- **Cloud saved and restarted:** each sidecar was stopped at the boot tick.
+- **"Ripristina" with no restart:** the next tick started it again, 32–33 s after the delete.
+  Whisper turned healthy 68 s after the start on this CPU.
+- **Freed:** STT −1.70 GiB, TTS −0.78 GiB.
+- **The cloud route with a real key.** STT through `deepgram/nova-3` transcribed a 4.7 s clip in
+  1.2 s, word for word.
+
 **What this does not prove:**
-- the lab VM or a client host;
-- aura inside its own container, whether on the raw socket or behind the socket proxy;
-- cloud STT or TTS with a real key. With no key, cloud TTS answered 401 from OpenRouter: that
-  proves the routing, not the voice;
+- a client host;
+- aura behind the socket proxy;
+- cloud TTS with a real key. With no key, cloud TTS answered 401 from OpenRouter: that proves
+  the routing, not the voice;
 - Telegram voice;
 - the RAM a sidecar holds during the up to 60 s it runs after a `compose up`;
 - Kokoro's memory after long use. In the spec's measurement it grew from 1.00 to 1.26 GiB after
   one request;
-- the saved route live for TTS, or a row removed with "Ripristina": unit tests cover both;
 - ingest's own retry of a file that failed in the window, which was not driven: the runs were
   `aura-media-index` by hand.
 
