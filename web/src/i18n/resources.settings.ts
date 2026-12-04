@@ -1,5 +1,6 @@
 import { mailEn, mailIt } from './resources.settings.mail';
 import { securityEn, securityIt } from './resources.settings.security';
+import { sidecarsEn, sidecarsIt } from './resources.settings.sidecars';
 import { claudeEn, claudeIt, providerEn, providerIt } from './resources.settings.providers';
 
 export const settingsEn = {
@@ -256,6 +257,7 @@ export const settingsEn = {
     },
     mail: mailEn,
     security: securityEn,
+    sidecars: sidecarsEn,
   },
 } as const;
 
@@ -514,5 +516,6 @@ export const settingsIt = {
     },
     mail: mailIt,
     security: securityIt,
+    sidecars: sidecarsIt,
   },
 } as const;

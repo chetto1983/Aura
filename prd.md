@@ -5940,6 +5940,65 @@ a retry on the VM, which this edit does not stage; a fault that outlasts the ret
 retrying and logging; and an aura that started without its memory sidecar, which still mounts MCP
 servers only at boot.
 
+**The speech sidecars stop while the cockpit routes speech to the cloud (2026-12-04).**
+- **What aura does.** In the appliance (`AURA_IN_CONTAINER=1`), aura stops `aura-stt` while
+  `AURA_STT_CLOUD_MODEL` is set, and `aura-tts` while `AURA_TTS_MODEL` is set. It starts each one
+  again once the cockpit routes it back to local (`internal/localsidecars`,
+  `docs/superpowers/specs/2026-12-04-cloud-sidecars-off-design.md`).
+- **Both the boot route and the saved setting count (2026-12-04, plan Task 4).** A sidecar runs
+  while either sends its backend locally.
+  - **Why.** `aura` reads the setting at boot, and `aura-media-index` on each run. Following
+    only the boot route kept `aura-stt` stopped from the save to the restart, and ingest's
+    transcriptions failed in between.
+  - **Measured, STT saved back to local without a restart:**
+    - the loop started `aura-stt` 22 s after the save, and it was healthy at 37 s;
+    - `aura-media-index` transcribed a note at 48 s;
+    - a run 0.07 s after the save failed with "connection refused". Ingest retries such a file.
+  - **Saved back to the cloud:** stopped 41 s later.
+  - **Booted local, cloud saved, no restart:** `aura-stt` stayed up, because `aura` still
+    routes to it. The restart stopped it.
+- **What it never does.** It never creates or removes a container.
+- **Compose still starts them.** `compose up -d`, run by the updater, by a host boot and by
+  `aura.service` after its `compose down`, starts them again. Aura stops them within its 60 s tick.
+- **A sidecar still starting is left to finish.** It is stopped one 5 s tick after it turns
+  healthy.
+  - **Why.** The installer's `compose up -d --wait` fails when a container it waits on exits
+    before it is healthy.
+  - **Measured 2026-12-04, before the fix.** "container aura-tts exited (137)", exit 1.
+  - **After the fix.** `up --wait` exited 0 at 10.9 s, and aura stopped the container 11 s later.
+- **The embedding sidecar stays on** (operator, 2026-12-04). It costs about 0.4 GiB, against
+  15–17 ms per turn locally and 1.4–2.1 s in the cloud.
+
+**Measured 2026-12-04** in the cloud dev container: CPU only, 15.7 GiB. aura ran natively with
+`AURA_IN_CONTAINER=1`, against the real sidecar images, and the cockpit was driven by Playwright.
+
+| | STT | TTS |
+|---|---|---|
+| Host memory in use, local → cloud | 3639 → 1903 MiB (−1.70 GiB) | 2954 → 1788 MiB (−1.14 GiB) |
+| Container stopped, after the restart click | 9.9 s | 10.9 s |
+| Back to local, cockpit shows "attivo" | 26.6 s | 26.6 s |
+| Restarted with `compose up -d`, stopped again after | 43 s | 10 s |
+
+- **Total.** STT and TTS together free about 2.8 GiB. That falls inside the spec's 2.7–3.2 GiB,
+  which was read per container.
+- **The "attivo" times are warm starts.** A freshly created `aura-tts` turned healthy in 15.4,
+  15.4 and 16.6 s over three runs, because the Kokoro model is in the image (corrected 2026-12-04,
+  plan Task 4). One fresh start earlier that day took 90 s. It did not come back, and its cause is
+  not known.
+
+**What this does not prove:**
+- the lab VM or a client host;
+- aura inside its own container, whether on the raw socket or behind the socket proxy;
+- cloud STT or TTS with a real key. With no key, cloud TTS answered 401 from OpenRouter: that
+  proves the routing, not the voice;
+- Telegram voice;
+- the RAM a sidecar holds during the up to 60 s it runs after a `compose up`;
+- Kokoro's memory after long use. In the spec's measurement it grew from 1.00 to 1.26 GiB after
+  one request;
+- the saved route live for TTS, or a row removed with "Ripristina": unit tests cover both;
+- ingest's own retry of a file that failed in the window, which was not driven: the runs were
+  `aura-media-index` by hand.
+
 ## 18. Engineering and acceptance
 
 Measure dependency behavior on a disposable live stack before changing architecture.
