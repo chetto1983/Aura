@@ -48,8 +48,8 @@ func (r *SandboxRouter) CopyArtifactOut(ctx context.Context, h BoxHandle, boxPat
 //
 // The distinction is load-bearing and was paid for. The probe first resolved a synthetic
 // identity's box, on the argument that only a real Resolve proves image pulls, the egress
-// sidecar and the cgroup caps all work. True, and far too expensive: /readyz is the aura
-// container's compose healthcheck, three services gate on it, and Resolve bumps lastUsed — so a
+// sidecar and the cgroup caps all work. True, and far too expensive: /readyz was then the aura
+// container's compose healthcheck, three services gated on it, and Resolve bumps lastUsed — so a
 // 30-second poll pinned a phantom box, its egress sidecar and its volume alive forever, per
 // deployment, and could never be idle-reaped.
 type runtimeChecker interface {

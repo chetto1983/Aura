@@ -385,26 +385,6 @@ install_systemd_unit() {
   esac
 }
 
-# Records, under the names the updater reads (deploy/aura-image-update.sh), the aura image the
-# stack runs and the payload it was brought up with -- but only when that payload is the one
-# the image carries. Without the record the first tick took the installed build for a new one
-# and restarted every service that mounts a payload file (lab VM, 2026-10-14); with a payload
-# the image does not carry, an apply is exactly what the tick owes, so any record goes.
-record_applied_update() {
-  rm -f update/applied-image payload_manifest.applied
-  image_manifest="$(mktemp)"
-  if container="$(docker create "$1" 2>/dev/null)"; then
-    if docker cp "$container:/usr/share/aura/payload/payload_manifest.txt" "$image_manifest" >/dev/null 2>&1 \
-      && sha256sum --check --quiet --strict "$image_manifest" >/dev/null 2>&1; then
-      install -m 0644 "$image_manifest" payload_manifest.txt
-      install -m 0644 "$image_manifest" payload_manifest.applied
-      docker image inspect --format '{{.Id}}' "$1" > update/applied-image
-    fi
-    docker rm -f "$container" >/dev/null 2>&1 || true
-  fi
-  rm -f "$image_manifest"
-}
-
 trust_caddy_local_ca() {
   cert_dir="$(mktemp -d)"
   cert_path="$cert_dir/aura-caddy-root.crt"
@@ -522,6 +502,7 @@ download_file deploy/aura-image-update.service deploy/aura-image-update.service
 download_file deploy/aura-image-update.timer deploy/aura-image-update.timer
 download_file deploy/aura-update-consent.sh deploy/aura-update-consent.sh
 download_file deploy/aura-image-home.sh deploy/aura-image-home.sh
+download_file deploy/aura-health.sh deploy/aura-health.sh
 download_file deploy/aura-update-request.path deploy/aura-update-request.path
 download_file searxng/settings.yml searxng/settings.yml
 download_file searxng/limiter.toml searxng/limiter.toml
@@ -549,6 +530,8 @@ chmod +x scripts/garage_bootstrap.sh scripts/fetch_embedding_model.sh scripts/fe
 
 # shellcheck source=scripts/install_env.sh
 source scripts/install_env.sh
+# shellcheck source=deploy/aura-health.sh
+source deploy/aura-health.sh
 step "Writing the configuration"
 write_env_if_missing
 ensure_embed_backend_env
@@ -566,9 +549,10 @@ ensure_sandbox_image
 step "Downloading the embedding model"
 ensure_embed_model
 ensure_decide_model
-step "Starting the stack (this waits for every service to report healthy)"
+step "Starting the stack (this waits for every service to report healthy, then for Aura to be ready)"
 docker compose pull aura-cloudflared
 docker compose up -d --wait --wait-timeout 300
+wait_aura_ready 300
 record_applied_update "$aura_image"
 if [ "$TRUST_LOCAL_CA" -eq 1 ]; then
   trust_caddy_local_ca

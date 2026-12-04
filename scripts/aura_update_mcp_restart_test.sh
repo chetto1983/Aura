@@ -23,7 +23,12 @@ fail() {
 source "$repo_root/deploy/aura-image-update.sh"
 # shellcheck source=/dev/null
 source "$repo_root/deploy/aura-update-consent.sh"
+# shellcheck source=/dev/null
+source "$repo_root/deploy/aura-health.sh"
 eval "$(declare -f stale_boxes | sed '1s/^stale_boxes/updater_stale_boxes/')"
+# shellcheck disable=SC2034 # read by the sourced apply_update
+HEALTH_TIMEOUT_SECONDS=30
+readyz_probe='exec aura curl -fsS --max-time 3 http://127.0.0.1:9080/readyz'
 
 # Out of scope here: aura_image_update_test.sh, aura_update_consent_test.sh and
 # aura_image_home_test.sh drive these.
@@ -101,7 +106,7 @@ docker() {
     'compose up -d --pull missing aura') [[ "${AURA_RECREATE}" != 1 ]] || recreate aura ;;
     'compose up -d --pull missing') for svc in ${UP_RECREATES}; do recreate "$svc"; done ;;
     'compose restart aura') tick >started-aura ;;
-    'compose exec -T aura aura version' | 'image prune --force' | 'rm -f aura-box-'* | 'rm -f aura-egress-'*) ;;
+    'compose exec -T aura aura version' | 'image prune --force' | 'rm -f aura-box-'* | 'rm -f aura-egress-'* | "$readyz_probe") ;;
     *) fail "unexpected docker $*" ;;
   esac
 }
@@ -153,11 +158,13 @@ apply_dies() {
 }
 restarts() { grep -cx 'docker compose restart aura' "$calls" || true; }
 said() { grep '^aura: restarting' out || true; }
-# Exactly <n> restarts of aura, each followed by waiting for it to turn healthy again.
+# Exactly <n> restarts of aura, each followed by waiting for it to turn healthy, then ready.
 expect_restarts() {
   [[ "$(restarts)" == "$1" ]] || fail "$2: aura restarted $(restarts) times: $(cat out)"
   [[ "$(grep -A1 -x 'docker compose restart aura' "$calls" | grep -cx 'wait_healthy aura' || true)" == "$1" ]] ||
     fail "$2: a restart of aura was not awaited: $(cat "$calls")"
+  [[ "$(grep -A2 -x 'docker compose restart aura' "$calls" | grep -cx "docker $readyz_probe" || true)" == "$1" ]] ||
+    fail "$2: a restart of aura was not awaited until /readyz answered: $(cat "$calls")"
 }
 quiet() {
   AURA_RECREATE=0 UP_RECREATES='' SIDECAR_MOVES='' FAIL_AT='' STALE=''

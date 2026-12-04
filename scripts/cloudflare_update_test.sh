@@ -17,13 +17,15 @@ chmod +x "$AURA_IMAGE_UPDATE_BIN"
 cp "$repo_root/deploy/aura-image-update.sh" "$fixture/payload/deploy/aura-image-update.sh"
 cp "$repo_root/deploy/aura-update-consent.sh" "$fixture/payload/deploy/aura-update-consent.sh"
 cp "$repo_root/deploy/aura-image-home.sh" "$fixture/payload/deploy/aura-image-home.sh"
+cp "$repo_root/deploy/aura-health.sh" "$fixture/payload/deploy/aura-health.sh"
 cp "$repo_root/scripts/appliance_posture.sh" "$fixture/payload/scripts/appliance_posture.sh"
 cp "$repo_root/compose.yaml" "$fixture/payload/compose.yaml"
 (cd "$fixture/payload" && sha256sum compose.yaml deploy/aura-image-update.sh deploy/aura-update-consent.sh \
-  deploy/aura-image-home.sh scripts/appliance_posture.sh >payload_manifest.txt)
+  deploy/aura-image-home.sh deploy/aura-health.sh scripts/appliance_posture.sh >payload_manifest.txt)
 # The updater sources its libraries from the payload an earlier tick installed.
 install -D -m 0755 "$repo_root/deploy/aura-update-consent.sh" "$INSTALL_DIR/deploy/aura-update-consent.sh"
 install -D -m 0755 "$repo_root/deploy/aura-image-home.sh" "$INSTALL_DIR/deploy/aura-image-home.sh"
+install -D -m 0755 "$repo_root/deploy/aura-health.sh" "$INSTALL_DIR/deploy/aura-health.sh"
 printf 'persisted PostgreSQL settings' >"$fixture/postgres-volume"
 printf 'derived runtime projection' >"$fixture/aura-cloudflared-state"
 cat >"$fixture/bin/docker" <<'STUB'
@@ -35,6 +37,7 @@ case "$*" in
   cp\ payload-container:*) cp -R "$CF_FIXTURE/payload/." "$3" ;;
   'rm -f payload-container') ;;
   'compose pull aura aura-migrate garage-bootstrap'|'compose up -d --pull missing aura'|'compose exec -T aura aura version') ;;
+  'exec aura curl -fsS --max-time 3 http://127.0.0.1:9080/readyz') ;;
   'compose up -d --pull missing')
     grep -qx 'AURA_CLOUDFLARED_IMAGE=ghcr.io/chetto1983/aura-cloudflared:edge' "$INSTALL_DIR/.env"
     grep -qx 'AURA_CLOUDFLARED_PULL_POLICY=always' "$INSTALL_DIR/.env"
@@ -71,6 +74,8 @@ grep -q 're-executing it' "$fixture/output"
 grep -qx 'compose pull aura-cloudflared' "$fixture/calls"
 grep -qx 'compose up -d --no-deps --pull missing aura-cloudflared' "$fixture/calls"
 grep -q 'healthy' "$fixture/output"
+grep -qx 'exec aura curl -fsS --max-time 3 http://127.0.0.1:9080/readyz' "$fixture/calls"
+grep -q '/readyz answered ready' "$fixture/output"
 grep -qx 'volume prune --force --filter label=com.docker.volume.anonymous' "$fixture/calls"
 # The applied stack clears the record of changed payload paths, only once it is applied.
 grep -qx 'compose ps -q' "$fixture/calls"

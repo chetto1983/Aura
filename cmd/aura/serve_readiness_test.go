@@ -22,22 +22,28 @@ import (
 	"github.com/goccy/go-yaml"
 )
 
-func TestComposeAuraReadinessHealthcheckContract(t *testing.T) {
+// aura's Docker health is liveness: docker-autoheal restarts an unhealthy container, and a
+// readiness probe would restart Aura for an outage of its memory sidecar. The updater and the
+// installer wait on /readyz themselves (deploy/aura-health.sh).
+func TestAuraHealthcheckIsLiveness(t *testing.T) {
 	root := repoRootForTest(t)
 	valid := readProjectFile(t, root, "compose.yaml")
-	if err := validateAuraComposeReadiness([]byte(valid), agui.ReadinessProbeBudget); err != nil {
-		t.Fatalf("production compose readiness: %v", err)
+	if err := validateAuraComposeLiveness([]byte(valid)); err != nil {
+		t.Fatalf("production compose healthcheck: %v", err)
 	}
 
 	cases := map[string]string{
-		"liveness endpoint":            strings.Replace(valid, "/readyz", "/healthz", 1),
-		"missing max time":             strings.Replace(valid, "--max-time 3 ", "", 1),
-		"external host":                strings.Replace(valid, "127.0.0.1:9080/readyz", "aura:9080/readyz", 1),
-		"timeout equals server budget": strings.Replace(valid, "--max-time 3", "--max-time 2", 1),
+		"readiness endpoint":                strings.Replace(valid, "9080/healthz", "9080/readyz", 1),
+		"missing max time":                  strings.Replace(valid, "--max-time 3 http://127.0.0.1:9080/healthz", "http://127.0.0.1:9080/healthz", 1),
+		"external host":                     strings.Replace(valid, "127.0.0.1:9080/healthz", "aura:9080/healthz", 1),
+		"max time equals the compose limit": strings.Replace(valid, "--max-time 3 http://127.0.0.1:9080/healthz", "--max-time 5 http://127.0.0.1:9080/healthz", 1),
 	}
 	for name, contents := range cases {
 		t.Run(name, func(t *testing.T) {
-			if err := validateAuraComposeReadiness([]byte(contents), agui.ReadinessProbeBudget); err == nil {
+			if contents == valid {
+				t.Fatal("the mutation did not apply to compose.yaml")
+			}
+			if err := validateAuraComposeLiveness([]byte(contents)); err == nil {
 				t.Fatal("invalid Aura healthcheck passed semantic validation")
 			}
 		})
@@ -77,7 +83,7 @@ func TestReadyzReflectsRuntimeLossAndRecoveryWithoutRestart(t *testing.T) {
 	assertReadyzStatus(t, httpServer.URL, http.StatusOK)
 }
 
-func validateAuraComposeReadiness(contents []byte, serverBudget time.Duration) error {
+func validateAuraComposeLiveness(contents []byte) error {
 	type healthcheck struct {
 		Test        []string `yaml:"test"`
 		Interval    string   `yaml:"interval"`
@@ -105,16 +111,16 @@ func validateAuraComposeReadiness(contents []byte, serverBudget time.Duration) e
 	command := strings.Join(hc.Test[1:], " ")
 	urlMatch := regexp.MustCompile(`https?://[^\s"']+`).FindString(command)
 	probeURL, err := url.Parse(urlMatch)
-	if err != nil || probeURL.Hostname() != "127.0.0.1" || probeURL.Path != "/readyz" {
-		return fmt.Errorf("aura healthcheck must target loopback /readyz, got %q", urlMatch)
+	if err != nil || probeURL.Hostname() != "127.0.0.1" || probeURL.Path != "/healthz" {
+		return fmt.Errorf("aura healthcheck must target loopback /healthz, got %q", urlMatch)
 	}
 	maxTimeMatch := regexp.MustCompile(`(?:^|\s)--max-time(?:=|\s+)([0-9]+(?:\.[0-9]+)?)`).FindStringSubmatch(command)
 	if len(maxTimeMatch) != 2 {
 		return errors.New("aura healthcheck curl --max-time is missing")
 	}
 	maxTimeSeconds, err := strconv.ParseFloat(maxTimeMatch[1], 64)
-	if err != nil || time.Duration(maxTimeSeconds*float64(time.Second)) <= serverBudget {
-		return fmt.Errorf("curl max-time %q must exceed server budget %s", maxTimeMatch[1], serverBudget)
+	if err != nil || maxTimeSeconds <= 0 {
+		return fmt.Errorf("curl max-time %q must be a positive number of seconds", maxTimeMatch[1])
 	}
 	for name, value := range map[string]string{
 		"interval":     hc.Interval,

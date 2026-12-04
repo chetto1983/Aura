@@ -13,6 +13,7 @@ echo "$*" >>"$FIXTURE_CALLS"
 case "$*" in
   'info'|'compose version'|pull\ *|'compose create aura-llama-embed'|'compose pull aura-cloudflared'|compose\ up\ *) ;;
   'compose ps -aq aura-llama-embed') echo fixture-embed ;;
+  'exec aura curl -fsS --max-time 3 http://127.0.0.1:9080/readyz') ;;
   run\ --rm\ --volumes-from\ fixture-embed\ *) echo abc456 ;;
   compose\ exec\ -T\ grafana\ *) echo '{"value":[0,"1"]}' ;;
   *) echo "Unexpected Docker operation: $*" >&2; exit 1 ;;
@@ -45,6 +46,8 @@ grep -qx 'AURA_CLOUDFLARED_IMAGE=ghcr.io/chetto1983/aura-cloudflared:edge' "$fix
 grep -qx 'AURA_CLOUDFLARED_PULL_POLICY=always' "$fixture/install/.env" || fail 'pull policy missing'
 grep -qx 'compose pull aura-cloudflared' "$FIXTURE_CALLS" || fail 'sidecar was not explicitly pulled'
 grep -qx 'compose up -d --wait --wait-timeout 300' "$FIXTURE_CALLS" || fail 'stack health was not awaited'
+[[ "$(grep -A1 -x 'compose up -d --wait --wait-timeout 300' "$FIXTURE_CALLS" | sed -n 2p)" == 'exec aura curl -fsS --max-time 3 http://127.0.0.1:9080/readyz' ]] ||
+  fail 'aura readiness was not awaited once the stack reported healthy'
 grep -q 'Settings.*Remote access' "$fixture/output" || fail 'cockpit handoff missing'
 ! grep -qE '^(CLOUDFLARE_API_TOKEN|CLOUDFLARE_TUNNEL_TOKEN|TUNNEL_TOKEN)=' "$fixture/install/.env" || fail 'installer wrote a Cloudflare secret'
 cmp "$repo_root/compose.yaml" "$fixture/install/compose.yaml"
