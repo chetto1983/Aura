@@ -302,8 +302,11 @@ func TestTheNoticeFallsBackToUTCAndTheIDIsCutAtEight(t *testing.T) {
 		t.Fatalf("notice = %q", got)
 	}
 	for id, want := range map[string]string{"12345678": "12345678", "123456789": "12345678", "1234567": "1234567"} {
-		if got := shortID(id); got != want {
-			t.Errorf("shortID(%q) = %q, want %q", id, got, want)
+		if got := ShortID(id); got != want {
+			t.Errorf("ShortID(%q) = %q, want %q", id, got, want)
 		}
+	}
+	if got := CancelledApprovalAnswer("message", "123456789"); got != "Scheduled message task 12345678 was cancelled by the operator; it will not run." {
+		t.Errorf("cancelled answer = %q", got)
 	}
 }
