@@ -30,9 +30,18 @@ func TestTaskScheduleTakesRecipientsForDeclaredSend(t *testing.T) {
 	if store.creates != 1 || !slices.EqualFunc(store.inputs[0].Consent, want, subjectsEqual) {
 		t.Fatalf("created consent = %+v, want %+v", store.inputs, want)
 	}
-	if _, err := tool.ReviewCall(trialCtx(t), agentJobArgs(`[{"tool":"mail__send_message","recipients":["a@x.it, b@y.it"]}]`)); err == nil ||
-		!strings.Contains(err.Error(), "is not a recipient") {
-		t.Fatalf("two addresses in one card entry = %v, want refused: the card names one recipient per entry", err)
+	// The card names one recipient per entry, read by the call's own parser; the PIM's row keeps
+	// the bare-address reading it had, so a display name there is still not a recipient.
+	for _, tc := range []struct{ name, entry string }{
+		{"mail__send_message", "a@x.it, b@y.it"},
+		{"mail__send_message", "a@@x.it"},
+		{"mail__send_message", "a@x.it>"},
+		{"calendar__send_email", "Ann <ann@x.it>"},
+	} {
+		review, err := tool.ReviewCall(trialCtx(t), agentJobArgs(`[{"tool":"`+tc.name+`","recipients":["`+tc.entry+`"]}]`))
+		if err == nil || !strings.Contains(err.Error(), "is not a recipient") || review.Needed {
+			t.Errorf("%s with %q = %v; want refused as not a recipient", tc.name, tc.entry, err)
+		}
 	}
 
 	undeclared, _ := consentTool()

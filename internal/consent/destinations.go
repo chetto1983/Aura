@@ -26,10 +26,42 @@ var outboundFields = map[toolKey][]string{
 // fieldsFor are the argument fields that name a call's recipients: the ones the tool declares, else
 // its row in the table.
 func fieldsFor(t Target) []string {
-	if len(t.RecipientFields) > 0 {
+	if t.declared() {
 		return t.RecipientFields
 	}
 	return outboundFields[toolKey{t.Recipe, t.Tool}]
+}
+
+// readRecipients reads one element of a call's recipient field. A declared target's is an address
+// list (canonicalRecipients), read the way its server declared it reads addresses. A table row's
+// is one recipient, spelled as CanonicalRecipient spells it and never parsed: its server reads a
+// display name its own way (the PIM splits `to` on , and ;), so any spelling but the bare address
+// stays outside the card.
+func readRecipients(t Target, v string) ([]string, error) {
+	if t.declared() {
+		return canonicalRecipients(v)
+	}
+	if c := CanonicalRecipient(v); c != "" {
+		return []string{c}, nil
+	}
+	return nil, nil
+}
+
+// CardRecipient reads one recipient a card names for t, the way RecipientsOutside matches it. A
+// declared target's entry goes through the parser its calls go through, and must name exactly one
+// recipient; a table row's is spelled by CanonicalRecipient, as before declared fields existed.
+func CardRecipient(t Target, v string) (string, error) {
+	if !t.declared() {
+		return CanonicalRecipient(v), nil
+	}
+	got, err := canonicalRecipients(v)
+	if err != nil {
+		return "", err
+	}
+	if len(got) != 1 {
+		return "", errors.New("a card entry names exactly one recipient")
+	}
+	return got[0], nil
 }
 
 // IsOutbound reports whether a tool sends to the people its arguments name, so its consent binds
@@ -40,9 +72,8 @@ func IsOutbound(t Target) bool {
 }
 
 // Recipients reads the canonical recipients a call of an outbound tool names, sorted and unique;
-// nil for any other tool. An element may be an email address list (canonicalRecipients). Arguments
-// that are not an object of strings or string lists, or an element that cannot be read, are an
-// error, never an empty set.
+// nil for any other tool. Each element is read by readRecipients. Arguments that are not an object
+// of strings or string lists, or an element that cannot be read, are an error, never an empty set.
 func Recipients(t Target, raw json.RawMessage) ([]string, error) {
 	fields := fieldsFor(t)
 	if len(fields) == 0 {
@@ -59,7 +90,7 @@ func Recipients(t Target, raw json.RawMessage) ([]string, error) {
 			return nil, fmt.Errorf("recipients: %s %w", field, err)
 		}
 		for _, v := range values {
-			addresses, err := canonicalRecipients(v)
+			addresses, err := readRecipients(t, v)
 			if err != nil {
 				return nil, fmt.Errorf("recipients: %s: %w", field, err)
 			}
@@ -72,7 +103,8 @@ func Recipients(t Target, raw json.RawMessage) ([]string, error) {
 var errNoRecipient = errors.New("recipients: the call names no recipient")
 
 // RecipientsOutside returns the canonical recipients a call of an outbound tool names that s does
-// not bind, sorted; nil when s binds them all, and for any other tool. s may store any spelling.
+// not bind, sorted; nil when s binds them all, and for any other tool. s may store any spelling
+// CardRecipient reads; an entry it cannot read binds nobody.
 // A call whose recipients cannot be read is an error: a check that cannot read the call never lets
 // it through. So is a table row's send that names nobody. A declared tool's call that names nobody
 // is not: its server refuses any call that would email someone it does not name
@@ -86,14 +118,17 @@ func RecipientsOutside(t Target, s Subject, raw json.RawMessage) ([]string, erro
 		return nil, err
 	}
 	if len(called) == 0 {
-		if len(t.RecipientFields) > 0 {
+		if t.declared() {
 			return nil, nil
 		}
 		return nil, errNoRecipient
 	}
 	var outside []string
 	for _, r := range called {
-		if !slices.ContainsFunc(s.Recipients, func(bound string) bool { return CanonicalRecipient(bound) == r }) {
+		if !slices.ContainsFunc(s.Recipients, func(bound string) bool {
+			c, err := CardRecipient(t, bound)
+			return err == nil && c == r
+		}) {
 			outside = append(outside, r)
 		}
 	}

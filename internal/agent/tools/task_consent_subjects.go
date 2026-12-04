@@ -79,7 +79,7 @@ func (t *TaskTool) declaredSubject(name, action string, d declaredTool) (consent
 	if err := checkAction(spec, action); err != nil {
 		return consent.Subject{}, false, err
 	}
-	recipients, err := declaredRecipients(name, consent.IsOutbound(ConsentTarget(spec)), d.Recipients)
+	recipients, err := declaredRecipients(name, ConsentTarget(spec), d.Recipients)
 	if err != nil {
 		return consent.Subject{}, false, err
 	}
@@ -116,17 +116,19 @@ func schemaActions(spec Spec) []string {
 	return schema.Properties.Action.Enum
 }
 
-func declaredRecipients(tool string, outbound bool, values []string) ([]string, error) {
-	if len(values) > 0 && !outbound {
+// declaredRecipients reads the card's recipients for target the way its runs' calls are matched
+// (consent.CardRecipient), so an entry is refused unless it names exactly one showable recipient.
+func declaredRecipients(tool string, target consent.Target, values []string) ([]string, error) {
+	if len(values) > 0 && !consent.IsOutbound(target) {
 		return nil, fmt.Errorf("task schedule: %s sends nothing to a person, so it takes no recipients in tools. Nothing was scheduled", tool)
 	}
 	out := make([]string, 0, len(values))
 	for _, v := range values {
-		c := consent.CanonicalRecipient(v)
-		if c == "*" {
+		c, err := consent.CardRecipient(target, v)
+		if err == nil && c == "*" {
 			return nil, fmt.Errorf("task schedule: a recipient is never \"*\": %s must name every address or number it sends to. Nothing was scheduled", tool)
 		}
-		if !consent.SafeRecipient(c) {
+		if err != nil || !consent.SafeRecipient(c) {
 			return nil, fmt.Errorf("task schedule: %q is not a recipient (an email address, a phone number or a WhatsApp id). Nothing was scheduled", v)
 		}
 		out = append(out, c)

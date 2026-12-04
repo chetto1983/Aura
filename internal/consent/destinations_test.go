@@ -116,34 +116,64 @@ func TestRecipientsOutsideTableRowNoRecipientStillRefused(t *testing.T) {
 	}
 }
 
-// The card's recipients are read the way a call's are: a display name on either side matches the
-// bare address on the other.
-func TestCardRecipientsMatchADisplayName(t *testing.T) {
+// A declared target reads a display name on either side of the check, the card's and the call's,
+// through one parser. A table row reads both as it did before declared fields existed: its
+// server's own reading of a display name is not Aura's (the PIM splits `to` on , and ;), so a
+// spelling other than the bare address stays outside the card.
+func TestADisplayNameMatchesOnlyForADeclaredTarget(t *testing.T) {
 	t.Parallel()
+	pim := Target{Recipe: "recipe:calendar", Tool: "send_email"}
 	for _, tc := range []struct {
 		name, call string
 		bound      []string
+		pimOutside []string
 	}{
-		{"a display name on the card", `{"to":"ann@x.it"}`, []string{"Ann <ann@x.it>"}},
-		{"a display name in the call", `{"to":"Ann <ANN@x.it>"}`, []string{"ann@x.it"}},
-		{"a quoted comma on the card", `{"to":"j@x.it"}`, []string{`"Doe, John" <J@x.it>`}},
+		{"a display name on the card", `{"to":"ann@x.it"}`, []string{"Ann <ann@x.it>"}, []string{"ann@x.it"}},
+		{"a display name in the call", `{"to":"Ann <ANN@x.it>"}`, []string{"ann@x.it"}, []string{"ann <ann@x.it>"}},
+		{"a quoted comma on the card", `{"to":"j@x.it"}`, []string{`"Doe, John" <J@x.it>`}, []string{"j@x.it"}},
 	} {
-		for _, target := range []Target{gofer, {Recipe: "recipe:calendar", Tool: "send_email"}} {
-			outside, err := RecipientsOutside(target, Subject{Recipients: tc.bound}, json.RawMessage(tc.call))
-			if err != nil || outside != nil {
-				t.Errorf("%s (%s): RecipientsOutside = %v, %v; want nil", tc.name, target.Tool, outside, err)
-			}
+		if outside, err := RecipientsOutside(gofer, Subject{Recipients: tc.bound}, json.RawMessage(tc.call)); err != nil || outside != nil {
+			t.Errorf("%s (declared): RecipientsOutside = %v, %v; want nil", tc.name, outside, err)
+		}
+		if outside, err := RecipientsOutside(pim, Subject{Recipients: tc.bound}, json.RawMessage(tc.call)); err != nil || !slices.Equal(outside, tc.pimOutside) {
+			t.Errorf("%s (table row): RecipientsOutside = %v, %v; want %v", tc.name, outside, err, tc.pimOutside)
 		}
 	}
-	for in, want := range map[string]string{
-		"Ann <ANN@x.it>":           "ann@x.it",
-		`"Doe, John" <j@x.it>`:     "j@x.it",
-		`"a@x.it" <Evil@y.it>`:     "evil@y.it",
-		"a@x.it, b@y.it":           "a@x.it, b@y.it",
-		"undisclosed-recipients:;": "undisclosed-recipients:;",
-	} {
+	got, err := Recipients(pim, json.RawMessage(`{"to":["\",evil@y.it,\" <ann@x.it>","a@x.it,b@x.it"]}`))
+	if err != nil || !slices.Equal(got, []string{"\",evil@y.it,\" <ann@x.it>", "a@x.it,b@x.it"}) {
+		t.Errorf("table row Recipients = %v, %v; want each element verbatim, lowercased", got, err)
+	}
+	for in, want := range map[string]string{"Ann <ANN@x.it>": "ann <ann@x.it>", "a@x.it (approved)": "a@x.it (approved)"} {
 		if got := CanonicalRecipient(in); got != want {
 			t.Errorf("CanonicalRecipient(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// A card entry of a declared target names exactly one recipient, read by the parser the call's
+// arguments go through; anything else is an error. A table row's entry is read as before.
+func TestCardRecipient(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[string]string{
+		"Ann <ANN@x.it>":       "ann@x.it",
+		`"Doe, John" <j@x.it>`: "j@x.it",
+		" a@Example.COM ":      "a@example.com",
+		"+39 333 1234567":      "393331234567",
+		"*":                    "*",
+	} {
+		if got, err := CardRecipient(gofer, in); err != nil || got != want {
+			t.Errorf("CardRecipient(declared, %q) = %q, %v; want %q", in, got, err, want)
+		}
+	}
+	for _, in := range []string{"a@@x.it", "a@x.it>", "a@x.it, b@y.it", "team: a@x.it, b@y.it;", "team: ;(a@x.it)", "", "  "} {
+		if got, err := CardRecipient(gofer, in); err == nil {
+			t.Errorf("CardRecipient(declared, %q) = %q; want an error", in, got)
+		}
+	}
+	pim := Target{Recipe: "recipe:calendar", Tool: "send_email"}
+	for in, want := range map[string]string{"Ann <ANN@x.it>": "ann <ann@x.it>", "a@x.it, b@y.it": "a@x.it, b@y.it", "+39 333 1234567": "393331234567"} {
+		if got, err := CardRecipient(pim, in); err != nil || got != want {
+			t.Errorf("CardRecipient(table row, %q) = %q, %v; want %q", in, got, err, want)
 		}
 	}
 }

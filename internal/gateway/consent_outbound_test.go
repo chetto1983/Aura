@@ -204,3 +204,44 @@ func TestOutsideConsentNamesWhoTheRunWasRefused(t *testing.T) {
 		t.Errorf("unreadable send = %v, want nil", got)
 	}
 }
+
+// goferSpec is a Gofer (recipe:mail) tool as the bridge mounts it: Destructive by its sends
+// annotation, with the recipient fields its _meta declares (spec 2026-12-03-gofer-send-recipients).
+func goferSpec(tool string, fields ...string) tools.Spec {
+	return tools.Spec{Name: "mail__" + tool, MCPServer: "mail", Mutating: true, Destructive: true,
+		TrustedRecipeSource: "recipe:mail", TrustedRecipeTool: tool, RecipientFields: fields}
+}
+
+// A declared tool's call is checked against the recipients its own fields name, read through
+// ConsentTarget: a bound send runs, an unbound recipient is refused, and a call that names nobody
+// in its declared fields runs, since its server refuses one that would email someone unnamed.
+func TestAConsentHoldsADeclaredSendToItsDeclaredRecipients(t *testing.T) {
+	t.Parallel()
+	send, deleteEvent := goferSpec("send_message", "to", "cc", "bcc"), goferSpec("delete_event", "recipients")
+	ctx := consentRun(consent.Subject{Tool: "mail__send_message", Recipients: []string{"ann@x.it"}},
+		consent.Subject{Tool: "mail__delete_event"})
+	for name, tc := range map[string]struct {
+		spec tools.Spec
+		args string
+	}{
+		"a bound send":             {send, `{"to":["Ann <ANN@x.it>"],"subject":"s","body":"b"}`},
+		"a call that names nobody": {deleteEvent, `{"event_id":"e1"}`},
+		"an empty declared field":  {deleteEvent, `{"event_id":"e1","recipients":[]}`},
+	} {
+		if v, store := unattended(t, ctx, nil, tc.spec, json.RawMessage(tc.args)); v.Decision != Allow || v.Scope != ScopeConsent || len(store.reserves()) != 1 {
+			t.Errorf("%s: verdict = %+v, want allowed by the consent and reserved once", name, v)
+		}
+	}
+	for name, tc := range map[string]struct {
+		spec          tools.Spec
+		args, outside string
+	}{
+		"a bcc outside the card":            {send, `{"to":["ann@x.it"],"bcc":"m@evil.example","subject":"s","body":"b"}`, "m@evil.example"},
+		"a guest on a card bound to nobody": {deleteEvent, `{"event_id":"e1","recipients":["Guest <g@x.it>"]}`, "g@x.it"},
+	} {
+		v, store := unattended(t, ctx, nil, tc.spec, json.RawMessage(tc.args))
+		if v.Decision != Deny || v.RefusalCode != RefusalRecipient || !strings.Contains(v.Reason, tc.outside) || len(store.reserves()) != 0 {
+			t.Errorf("%s: verdict = %+v, want a recipient refusal naming %s", name, v, tc.outside)
+		}
+	}
+}

@@ -18,9 +18,10 @@ var whatsAppServers = map[string]bool{
 }
 
 // CanonicalRecipient is the one spelling of a recipient a consent stores and a call is matched
-// by: an email's address (read past a display name, as "Ann <ann@x.it>") trimmed and lowercased,
-// a phone number reduced to its digits, a WhatsApp user JID whose user part is all digits reduced
-// to it, any other JID trimmed. messagedrafts keeps what the model wrote, so the consent owns it.
+// by: an email trimmed and lowercased, a phone number reduced to its digits, a WhatsApp user JID
+// whose user part is all digits reduced to it, any other JID trimmed. messagedrafts keeps what
+// the model wrote, so the consent owns it. A display name is not read past here: only a declared
+// target's recipients are parsed as addresses (canonicalRecipients).
 //
 // Only spellings the WhatsApp bridge sends to that same number are reduced. whatsmeow's
 // types.ParseJID reads a dot in a JID's user part as its agent and a colon as its device, so
@@ -29,38 +30,39 @@ var whatsAppServers = map[string]bool{
 // spellings stay verbatim and match no bound number.
 func CanonicalRecipient(s string) string {
 	s = strings.TrimSpace(s)
+	if isEmail(s) {
+		return strings.ToLower(s)
+	}
 	user, server, isAddress := strings.Cut(s, "@")
 	switch {
 	case !isAddress:
 		if digits, ok := phoneDigits(s); ok {
 			return digits
 		}
-		return s
-	case strings.EqualFold(server, whatsAppUserServer):
-		if user != "" && strings.IndexFunc(user, func(r rune) bool { return r < '0' || r > '9' }) < 0 {
-			return user
-		}
-		return s
-	case whatsAppServers[strings.ToLower(server)]:
-		return s
+	case strings.EqualFold(server, whatsAppUserServer) &&
+		user != "" && strings.IndexFunc(user, func(r rune) bool { return r < '0' || r > '9' }) < 0:
+		return user
 	}
-	if address, err := mail.ParseAddress(s); err == nil {
-		return strings.ToLower(address.Address)
-	}
-	return strings.ToLower(s)
+	return s
 }
 
-// canonicalRecipients reads one recipient element of a send's arguments. An email element is an
-// RFC 5322 address list, as a mail server reads it ("Ann <ann@x.it>, b@y.it"), each address
+// isEmail reports whether a trimmed recipient is an email: it holds an @ and the part after its
+// first @ is not a WhatsApp server.
+func isEmail(s string) bool {
+	_, server, isAddress := strings.Cut(s, "@")
+	return isAddress && !whatsAppServers[strings.ToLower(server)]
+}
+
+// canonicalRecipients reads one recipient element of a declared target's call. An email element
+// is an RFC 5322 address list, as a mail server reads it ("Ann <ann@x.it>, b@y.it"), each address
 // canonical; any other is one recipient (CanonicalRecipient). A blank element names nobody. An
 // email element that does not parse, or that names no address (an empty group), is an error.
 func canonicalRecipients(v string) ([]string, error) {
 	s := strings.TrimSpace(v)
-	_, server, isAddress := strings.Cut(s, "@")
 	switch {
 	case s == "":
 		return nil, nil
-	case !isAddress || whatsAppServers[strings.ToLower(server)]:
+	case !isEmail(s):
 		return []string{CanonicalRecipient(s)}, nil
 	}
 	list, err := mail.ParseAddressList(s)
