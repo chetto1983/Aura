@@ -3838,6 +3838,36 @@ This does not establish:
   had refused;
 - a receipt after a reload: the server keeps no record of a settled form, so none is drawn.
 
+**Memory was the only first-party sidecar on protocol `2025-11-25` (prd.md §13, 2026-12-04).**
+Measured in Claude's cloud container with Docker: every catalog server at its pinned version,
+probed with `server/discover` at `2026-07-28` and with `initialize` at `2025-11-25`
+(`docs/superpowers/verification/2026-12-04-memory-mcp-2026-07-28.md`).
+- **The fleet.** calendar (PIM), mail (Gofer), whatsapp, photocraft and filmcraft answer
+  `2026-07-28`. The browser (agent-browser 0.38.2) stops at `2025-11-25`, and gridcraft, pdfcraft,
+  wordcraft and deckcraft at `2025-06-18`; those are upstream builds.
+- **Memory.** `server/discover` listed `2025-11-25` as its newest version, and every other request
+  at `2026-07-28` came back `-32022` with the four legacy versions. The cause is the handler, not
+  the SDK: go-sdk v1.9.0 serves `2026-07-28` only on a stateless Streamable HTTP handler, and
+  `cmd/arcadedb-mcp` built a stateful one.
+- **No extension.** No server declares `io.modelcontextprotocol/skills`, `tasks` or `files`; all
+  eleven answer `skills/list` with `-32601`, and no tool carries `execution`. Only whatsapp
+  declares `io.modelcontextprotocol/ui`.
+
+The handler becomes stateless. Nothing in memory needs a session: identity and actor come from
+each request's token and headers, no tool sends a server-to-client request, and the tool set never
+changes at runtime. One consequence is on provenance. An external OAuth client's writes were
+attributed to `mcp-session:<id>`; with no session, `oauthClientRunID` falls to
+`mcp-client:<client_id>`, and Aura mints every MCP token with client_id `aura`, so all external
+clients share one run id. A `2026-07-28` client has no session under any handler (SEP-2575).
+Aura's own writes carry the bridge's actor headers and do not change.
+
+This does not establish:
+- the lab VM, the compose image or a turn through `aura serve`;
+- what an external client such as Claude Code does after the change;
+- whether the shared external run id harms anyone: no forget-by-run from an external client was
+  measured;
+- remote servers an operator adds (linear, elevenlabs), which need accounts and were not probed.
+
 Installing supported resolver-based stdio servers prepares a durable environment,
 resolves its executable, verifies initialize/tools-list, then persists the declaration.
 Failed verification does not save a broken server. Preparation and mounting restrict
