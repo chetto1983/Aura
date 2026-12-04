@@ -30,16 +30,20 @@ func hashLibrary(t *testing.T) (*Store, context.Context, string, *arcadedb.Clien
 
 func TestDocumentDetailListsTheSameBytesUnderAnotherName(t *testing.T) {
 	s, ctx, id, _ := hashLibrary(t)
-	for own, other := range map[string]string{
-		"chat/fattura.xlsx": "uploads/fattura copia.xlsx", "uploads/fattura copia.xlsx": "chat/fattura.xlsx",
+	for _, tc := range []struct {
+		own, other string
+		older      bool
+	}{
+		{"chat/fattura.xlsx", "uploads/fattura copia.xlsx", false},
+		{"uploads/fattura copia.xlsx", "chat/fattura.xlsx", true},
 	} {
-		detail, err := s.Document(ctx, id, docID(own))
+		detail, err := s.Document(ctx, id, docID(tc.own))
 		if err != nil {
 			t.Fatal(err)
 		}
-		want := []DocumentRef{{ID: docID(other), FileName: other}}
+		want := []Duplicate{{ID: docID(tc.other), FileName: tc.other, Older: tc.older}}
 		if !slices.Equal(detail.Duplicates, want) {
-			t.Fatalf("%s duplicates = %+v, want %+v", own, detail.Duplicates, want)
+			t.Fatalf("%s duplicates = %+v, want %+v", tc.own, detail.Duplicates, want)
 		}
 	}
 	detail, err := s.Document(ctx, id, docID("chat/contratto.pdf"))
@@ -79,5 +83,25 @@ func TestDuplicatesOnlyKeepsRowsThatShareAHash(t *testing.T) {
 	}
 	if got, want := keysOf(result.Rows), []string{"chat/fattura.xlsx", "uploads/fattura copia.xlsx"}; !slices.Equal(got, want) || result.Total != 2 {
 		t.Fatalf("duplicates only = %v (total %d), want %v", got, result.Total, want)
+	}
+}
+
+func TestTwoCopiesIndexedTogetherAreEachOlder(t *testing.T) {
+	s, ctx, id, c := indexedLibrary(t)
+	for _, key := range []string{"chat/a.pdf", "chat/b.pdf"} {
+		indexDocument(t, c, key, "2026-12-04 10:00:00.000", "uguale")
+		if _, err := c.Command(ctx, "UPDATE IndexedDocument SET raw_sha256 = 'ccc3' WHERE source_key = :k",
+			map[string]any{"k": key}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, key := range []string{"chat/a.pdf", "chat/b.pdf"} {
+		detail, err := s.Document(ctx, id, docID(key))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(detail.Duplicates) != 1 || !detail.Duplicates[0].Older {
+			t.Fatalf("%s duplicates = %+v, want the other one as older", key, detail.Duplicates)
+		}
 	}
 }

@@ -117,7 +117,7 @@ export const DETAILS: Readonly<Record<string, Detail>> = {
       true,
     ),
     rejections: [],
-    duplicates: [{ id: 'd9', file_name: 'uploads/fattura_2026_044 copia.pdf' }],
+    duplicates: [{ id: 'd9', file_name: 'fattura_2026_044 copia.pdf', older: true }],
     history: [
       {
         field: 'type',
@@ -146,9 +146,16 @@ export const DETAILS: Readonly<Record<string, Detail>> = {
     duplicates: [],
     history: [],
   },
+  /** The same bytes as d2, uploaded after it: its copy is not older, so it does not warn. */
+  d9: {
+    ...row('d9', 'fattura_2026_044 copia.pdf', [], true),
+    rejections: [],
+    duplicates: [{ id: 'd2', file_name: 'fattura_2026_044.pdf', older: false }],
+    history: [],
+  },
 };
 
-function urlOf(input: RequestInfo | URL): string {
+export function urlOf(input: RequestInfo | URL): string {
   if (typeof input === 'string') return input;
   if (input instanceof URL) return input.href;
   return input.url;
