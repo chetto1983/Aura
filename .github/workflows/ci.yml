@@ -2190,7 +2190,7 @@ jobs:
 
       - name: Per-boundary Go + frontend mutation gate
         run: |
-          PYTHONPATH=scripts python3 -m unittest scripts/critical_mutation_gate_test.py scripts/go_mutation_cache_test.py scripts/mutation_workflow_test.py
+          PYTHONPATH=scripts python3 -m unittest scripts/critical_mutation_gate_test.py scripts/critical_mutation_gate_modes_test.py scripts/go_mutation_cache_test.py scripts/mutation_workflow_test.py
           PYTHONPATH=scripts python3 scripts/critical_mutation_gate.py --require-measured --go-cache-dir artifacts/go-mutation-cache
 
       - name: Upload critical mutation evidence

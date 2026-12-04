@@ -16,10 +16,10 @@ import time
 import uuid
 
 from evidence_metadata import candidate_commit
+from production_load_chaos_mcp_fixture import MCPFixture
 from production_load_chaos_support import (
     TOXIPROXY_VERSION,
     VEGETA_VERSION,
-    MCPFixture,
     ResourceSampler,
     Toxiproxy,
     command,
