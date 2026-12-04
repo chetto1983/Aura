@@ -28,8 +28,8 @@ const (
 	upgradeNoticeActor     = "aura"
 )
 
-// upgradeNoticeGoalRunes is the length of a task's summary on its old approval card
-// (tools.taskSummaryMaxRunes), which cron cannot import.
+// upgradeNoticeGoalRunes bounds a task's goal in the upgrade notice: one line of a chat message,
+// long enough for the operator to recognise the task.
 const upgradeNoticeGoalRunes = 160
 
 // upgradeNoticePushTimeout bounds one task's push, so one hung channel cannot spend the whole
