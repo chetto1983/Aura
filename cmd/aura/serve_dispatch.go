@@ -347,11 +347,7 @@ func buildSandboxRouter(cfg *config.Config, pool *pgxpool.Pool) *usersandbox.San
 		slog.Error("aura: sandbox router refused — EVERY tool call will be denied", "err", err)
 		return usersandbox.NewSandboxRouter(nil, cfg.Sandbox)
 	}
-	// client.New does NO network I/O — it parses DOCKER_HOST, builds an *http.Client and returns
-	// (moby/moby/client@v0.5.0 client.go:191-259; API-version negotiation happens on the first
-	// request). So this error means a malformed DOCKER_HOST or unreadable TLS material, never
-	// "the daemon is down".
-	cli, err := client.New(client.FromEnv)
+	cli, err := dockerClientFromEnv()
 	if err != nil {
 		slog.Error("aura: docker client could not be composed — EVERY tool call will be denied", "err", err)
 		return usersandbox.NewSandboxRouter(nil, cfg.Sandbox)
@@ -359,6 +355,13 @@ func buildSandboxRouter(cfg *config.Config, pool *pgxpool.Pool) *usersandbox.San
 	pingSandboxDaemon(cli)
 	return usersandbox.NewSandboxRouter(newSandboxBackend(cli, cfg, pool), cfg.Sandbox)
 }
+
+// dockerClientFromEnv is the daemon's one Docker client constructor, for the sandbox boxes and
+// the local model sidecars. client.New does NO network I/O — it parses DOCKER_HOST, builds an
+// *http.Client and returns (moby/moby/client@v0.6.3 client.go:190-261; API-version negotiation
+// happens on the first request). So its error means a malformed DOCKER_HOST or unreadable TLS
+// material, never "the daemon is down".
+func dockerClientFromEnv() (*client.Client, error) { return client.New(client.FromEnv) }
 
 // pingSandboxDaemon names a dead daemon ONCE, at boot, where an operator is already reading logs.
 // Without it the first evidence is a moby dial error buried in the `detail` key of a

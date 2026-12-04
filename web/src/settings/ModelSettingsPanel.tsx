@@ -9,6 +9,7 @@ import { DecideBackendControl } from './DecideBackendControl';
 import { EmbeddingSpacePanel } from './EmbeddingSpacePanel';
 import { RouteToggle } from './RouteToggle';
 import { RestartAuraControl } from './RestartAuraControl';
+import { SidecarStatus } from './SidecarStatus';
 import { ChatGPTPlanConnection } from './ChatGPTPlanConnection';
 import {
   isModelRouteKey,
@@ -343,6 +344,7 @@ export function ModelSettingsPanel({
                 onReset={(key) => void resetSetting(key)}
                 pickers={pickers}
               />
+              <SidecarStatus />
             </>
           ) : (
             <SettingsFields

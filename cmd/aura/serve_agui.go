@@ -20,6 +20,7 @@ import (
 	"github.com/chetto1983/aura/internal/chatgptplan"
 	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/cron"
+	"github.com/chetto1983/aura/internal/db/sqlc"
 	"github.com/chetto1983/aura/internal/documents"
 	"github.com/chetto1983/aura/internal/gateway"
 	"github.com/chetto1983/aura/internal/identity"
@@ -226,6 +227,9 @@ func wireAGUIServer(ctx context.Context, chat *chatEnv, store *cron.Store, sched
 	// GET /api/voice/capabilities reports {false,false}); the Telegram opus path
 	// (multimodalConfig) is untouched.
 	wireVoiceProviders(aguiServer, chat.cfg, chat.credentials.ServicesKey)
+	// The local speech sidecars run only while the voice clients above, or the saved settings
+	// aura-media-index reads, route to them.
+	wireLocalSidecars(ctx, aguiServer, sidecarsWanted(chat.cfg, chat.settingsBaseline, sqlc.New(chat.pool).ListSettings))
 	aguiServer.SetModalityCatalog(newModalityCatalogRoute())
 	aguiServer.SetDecideLocalSidecar(bootDecide().BaseURL != "")
 	// Wire the 37E reasoning-capability source (WEBMODEL-01/D-13): the active model's advertised

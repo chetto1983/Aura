@@ -11,8 +11,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 
+	"github.com/chetto1983/aura/internal/dockerfind"
 	cerrdefs "github.com/containerd/errdefs"
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"
@@ -260,22 +260,10 @@ func (b *DockerBackend) ensureVolume(ctx context.Context, name string) error {
 	return nil
 }
 
-// findBox returns the container ID of the box named name, or "" if none exists. It lists all
-// containers (including stopped/Suspended ones) filtered by exact name.
+// findBox returns the container ID of the box named name, Suspended ones included, or "" if
+// none exists.
 func (b *DockerBackend) findBox(ctx context.Context, name string) (string, error) {
-	res, err := b.cli.ContainerList(ctx, client.ContainerListOptions{
-		All:     true,
-		Filters: make(client.Filters).Add("name", "^/"+name+"$"),
-	})
-	if err != nil {
-		return "", err
-	}
-	for _, c := range res.Items {
-		if slices.Contains(c.Names, "/"+name) {
-			return c.ID, nil
-		}
-	}
-	return "", nil
+	return dockerfind.FindByName(ctx, b.cli, name)
 }
 
 // ensureRunning starts the container unless it is already running (the transparent-resume
