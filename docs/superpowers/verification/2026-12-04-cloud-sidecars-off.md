@@ -286,8 +286,9 @@ cannot reach it. Task 2, Step 6 on the VM is still to do there.
 | 13:19:40.3 | Docker reports it healthy |
 | 13:19:40.8 | the loop's settle tick logs `state=running health=healthy` |
 
-**A first start is slow.** The 90 s are the first start of a freshly created container: Kokoro
-checks and fetches files from Hugging Face before it serves. The warm start in scene 3 took 10 s.
+**This first start was slow, and its cause is not known (corrected 2026-12-04, Task 4).** This
+text first blamed a download from Hugging Face. The model is in the image, and three later fresh
+starts took 15.4 to 16.6 s (see "Task 4"). The warm start in scene 3 took 10 s.
 
 - The healthcheck failed once past its 60 s `start_period`, without turning `unhealthy`.
 - `POST /api/tts` then answered 200 in 2.25 s: 62 KB of MP3, 24 kHz mono.
@@ -422,11 +423,11 @@ reran the package tests. It found one Important and six Minors. Every one is fix
 
 | # | Finding | Fixed in |
 |---|---|---|
-| 2 | `aura-tts` has no volume, so a freshly created one fetches from Hugging Face at first start (the 90 s of scene 0, Task 2), against the spec's "no download is needed" | the spec's Goals and prd.md §17 now say so; no volume added, because the cost predates this design |
+| 2 | `aura-tts` has no volume, so a freshly created one fetches from Hugging Face at first start (the 90 s of scene 0, Task 2), against the spec's "no download is needed" | withdrawn by measurement in Task 4: the model is in the image, and fresh starts take 15–17 s |
 | 3 | The plan's constraints still said `unhealthy` means `start_failed` and that the route used `callerIsAdmin`; the spec's endpoint shape had no `backend` and no envelope | plan and spec corrected |
 | 4 | A container the loop started, that ran and was then stopped by hand, read "did not start" | `df25e08`: it reads `stopped`. Test: `TestLoopStartedThenStoppedIsStopped` |
 | 5 | A running but unhealthy line never refreshed on its own, and its dot was green | `df25e08`: the daemon and the cockpit re-check it every 5 s, and the dot is the warning colour |
-| 6 | `aura-media-index` reads the STT setting on each run, so between saving STT back to local and the restart it posts to a stopped `aura-stt` | the spec records the window; ingest retries the file (`cmd/aura-media-index/main.go:35-40`) |
+| 6 | `aura-media-index` reads the STT setting on each run, so between saving STT back to local and the restart it posts to a stopped `aura-stt` | `7161375`, Task 4: the loop follows the saved setting too |
 | 7 | The `dockerClientFromEnv` comment cited moby client v0.5.0 | `df25e08`: it cites v0.6.3 (`client.go:190-261`), and the code was rechecked: no network I/O |
 
 ### Gates on `df25e08`
@@ -444,3 +445,129 @@ reran the package tests. It found one Important and six Minors. Every one is fix
   not through `scripts/install.sh` on a client host.
 - **STT under the same race.** STT's first start downloads 1.6 GB, and its volume was empty here.
   The rule is the same, and the unit test covers it.
+
+## Task 4: follow-ups from the final review (2026-12-04)
+
+Operator, 2026-12-04: "Sistema i bachi trovati". Two Minors were still open: 2 and 6.
+
+### Tree and stack
+
+- **Tree:** `7161375`. `aura` and `aura-media-index` were built from it and ran natively.
+- **Daemon:** `aura serve` with `AURA_IN_CONTAINER=1`, under a supervisor that restarts it on
+  `POST /api/admin/restart`.
+  - **Its boot environment routes STT locally:** `STT_BASE_URL=http://127.0.0.1:9000/v1`,
+    `STT_MODEL=large-v3-turbo`, `STT_LANGUAGE=it`, and no cloud model.
+  - **Database:** a fresh disposable `aura_e2e`, with 146 migrations.
+  - **LLM:** the `aura-model-in-the-loop` endpoint. No turn was driven: the LLM is not on this
+    path.
+- **Sidecars:** the real `aura-stt` and `aura-tts` images, on the host network, as in Tasks 1 and 2.
+- **The cockpit:** driven through its HTTP API by `cockpit.py`. The settings were saved with
+  `PUT /api/settings/AURA_STT_CLOUD_MODEL` and applied with `POST /api/admin/restart`, as the
+  panel does. The status came from `GET /api/admin/sidecars`.
+- **The note:** a 24 kHz WAV of Italian speech, the TTS output of Task 2.
+
+### Minor 2 is withdrawn by measurement
+
+The review read "`aura-tts` has no volume, so a freshly created one fetches from Hugging Face",
+and scene 0 of Task 2 blamed its 90 s on that.
+
+- **The image says otherwise.** The model is in it: 335 MB under `/app/api/src/models/v1_0`.
+  `entrypoint.sh` runs `download_model.py`, which checks the file is there and asks the Hub for
+  two configs, with a 3 s timeout each.
+- **Three fresh containers** (`docker rm -f aura-tts`, then `compose up -d` through the
+  measurement overlay, polling `State.Health.Status` every second):
+
+  | Run | Healthy after |
+  |---|---|
+  | plain | 15.4 s |
+  | after `echo 3 > /proc/sys/vm/drop_caches` | 15.4 s |
+  | beside a cold start of Postgres, ArcadeDB and the embedder | 16.6 s |
+
+- **The 90 s did not come back.** Its cause is not known.
+- **Nothing changed in code.** The spec, prd.md §17 and scene 0 above are corrected.
+
+### Minor 6: the loop follows the saved setting too
+
+- **The bug.** `aura-media-index` reads `AURA_STT_CLOUD_MODEL` from `aura.settings` on each run.
+  The loop read only the boot route. So between saving STT back to local and the restart,
+  `aura-stt` stayed stopped and ingest's transcriptions failed.
+- **The fix, `7161375`.** A sidecar is wanted while the boot route OR the saved route sends it
+  locally.
+  - The saved route is re-read at every tick.
+  - An unreadable table falls back to the boot route.
+  - A change of wanted clears the once-per-process start.
+
+**Scene A: STT to the cloud, saved and restarted.**
+
+| Time (UTC) | Event |
+|---|---|
+| 14:52:30.4 | `aura-stt` running, healthy, wanted |
+| | the cloud model saved, then the restart |
+| 14:52:47.6 | the boot tick stops it (`action=stop`) |
+
+**Scene B: STT back to local, saved, no restart.**
+
+| Time (UTC) | Event |
+|---|---|
+| 14:54:25.66 | `PUT AURA_STT_CLOUD_MODEL ""` |
+| 14:54:25.73 | `aura-media-index -kind audio note.wav` starts |
+| 14:54:28.77 | it fails, exit 1: "stt: transcription failed after 3 attempts … connect: connection refused" |
+| 14:54:47.8 | the next tick starts `aura-stt` (`state=starting wanted=true action=start`), 22 s after the save |
+| 14:55:02.8 | the settle tick logs `state=running health=healthy`, 37 s after the save |
+| 14:55:13 | `aura-media-index` runs again |
+| 14:55:22 | it prints the transcription, exit 0, 48 s after the save |
+
+The transcription: "Buongiorno, questa è una prova di misura per Aura. Il preventivo per il
+cliente Rossi va inviato entro venerdì, con la pratica numero 42 allegata."
+
+**Scene C: back to the cloud, saved, no restart.**
+
+| Time (UTC) | Event |
+|---|---|
+| 14:55:22.0 | `PUT AURA_STT_CLOUD_MODEL "openai/whisper-large-v3"` |
+| 14:56:03.0 | the next tick stops `aura-stt` (`action=stop`), 41 s after the save; `Exited (0)` |
+
+Wanted is false here because both routes now send STT to the cloud: the daemon booted on the
+cloud in scene A.
+
+**Scene D: booted local, cloud saved, no restart.**
+
+| Time (UTC) | Event |
+|---|---|
+| | `""` saved, then the restart |
+| 14:56:34.9 | the boot tick starts `aura-stt` |
+| 14:56:50.0 | running, healthy |
+| 14:56:54 | `PUT AURA_STT_CLOUD_MODEL "openai/whisper-large-v3"`, no restart |
+| 14:58:09 | after 75 s, the panel still reads `wanted=true running healthy`: `aura` still routes to it |
+| 14:58:09 | the restart |
+| 14:58:19.7 | the boot tick stops it (`action=stop`) |
+
+### The window that is left
+
+- **How long.** From the save to the loop's next tick, at most 60 s, plus the start, 15 s warm.
+  Scene B measured 37 s.
+- **What fails in it.** An `aura-media-index` run in the window fails, as in scene B. Ingest
+  retries any failure other than a missing vision route (`cmd/aura-media-index/main.go:35-40`).
+- **Why it is not closed.** Closing it means a wake-up from the settings API into the loop.
+  Ingest already retries, and before Task 4 the window lasted until the restart.
+
+### Gates on `7161375`
+
+- **Go:**
+  - `go test -race -count=1 -cover ./internal/localsidecars/`: 98.1%;
+  - `go test -race -count=1 -run Sidecar ./cmd/aura/`: green, including
+    `TestSidecarsWantedIsTheBootOrTheSavedRoute` (7 cases) and
+    `TestWireLocalSidecarsStopsCloudRoutedSpeech`;
+  - pre-commit gofmt, vet, lint, file-size and dup.
+
+### What this does not prove
+
+- **Ingest's own retry.** `aura-media-index` was run by hand, not by the ingest supervisor, so a
+  retried file was not observed.
+- **The saved route for TTS, live.** Only the unit test covers it. Nothing but `aura` reads the
+  TTS row, so it only makes the container start before the restart.
+- **A row removed with "Ripristina"**, which deletes it. The unit test covers it as the baseline;
+  `cockpit.py` has no DELETE.
+- **An unreadable `aura.settings`, live.** Only the unit test covers the fallback.
+- **The 90 s first start's cause.**
+- **The lab VM, a client host, and aura inside its own container**, as in Tasks 1 and 2.

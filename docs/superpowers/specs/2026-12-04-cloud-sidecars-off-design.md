@@ -14,19 +14,20 @@ local, the container is started again.
 
 ## Goals, non-goals, anti-goals
 
-- **Goal:** for STT and TTS, the local container runs if and only if the cockpit's setting routes
-  that backend to it. Embeddings are out of scope (operator, 2026-12-04, on the measurement
+- **Goal:** for STT and TTS, the local container runs if and only if the cockpit's setting, saved
+  or the one `aura` booted on, routes that backend to it. Embeddings are out of scope (operator, 2026-12-04, on the measurement
   below).
 - **Goal:** the cockpit shows each sidecar's state: wanted or not, running, stopped, starting,
   missing, or unknown.
 - **Goal:** switching back to local works from the cockpit alone.
   - **STT keeps its model.** It stays in the `aura-stt-models` volume, so no download is needed,
     except in the case in "Calls made here", item 5.
-  - **TTS has no volume (corrected 2026-12-04, final review).** A freshly created `aura-tts`
-    fetches from Hugging Face at its first start: 90 s against 10 s warm, measured 2026-12-04.
-    `aura.service` stops the stack with `compose down`, which removes the containers, so after
-    every host reboot the first switch back to local pays those 90 s. This predates the design:
-    every recreated `aura-tts` paid it before.
+  - **TTS has its model in the image (corrected 2026-12-04, plan Task 4).** Kokoro ships it under
+    `/app/api/src/models/v1_0` (335 MB), so a freshly created `aura-tts` downloads nothing.
+    - **Measured:** three fresh containers turned healthy in 15.4, 15.4 and 16.6 s.
+    - **The 90 s of Task 2's first start.** It did not come back, and its cause is not known.
+    - **The earlier reading.** The final review read it as a download from Hugging Face into a
+      container with no volume. The image disproves it.
 - **Non-goal: the other sidecars.** `aura-llm`, `aura-llama-decide` and `aura-ocr-vl` are already
   opt-in through profiles. `searxng`, `whatsapp`, `aura-gofer` and `aura-pim-mcp` are features,
   not cloud/local choices. They stay as they are.
@@ -96,12 +97,14 @@ latencies, which are recorded, not measured here.
 | TTS | `AURA_TTS_MODEL` | non-empty | `aura` at boot |
 | Embeddings | `AURA_EMBED_MODEL` / `AURA_EMBED_CLOUD_BASE_URL` | `config.EmbedRouteKind(cfg.Embed) != config.EmbedLocal` (`internal/config/config_routes.go:50`) | `aura` at boot; `arcadedb-mcp`, which re-reads every 60 s and exits on a change (`cmd/arcadedb-mcp/space_watch.go`); the ingest supervisor on each 15 s tick (`internal/ingestsupervisor/supervisor.go:248`) |
 
-- STT and TTS changes are boot-bound: the setting is saved, and `POST /api/admin/restart` applies
-  it (`internal/settings/settings.go` package comment; `internal/agui/settings_api.go:59-61`).
+- STT and TTS changes are boot-bound for `aura`: the setting is saved, and
+  `POST /api/admin/restart` applies it (`internal/settings/settings.go` package comment;
+  `internal/agui/settings_api.go:59-61`).
   - **`aura-media-index` does not wait for the restart (2026-12-04, final review).** It reads the
     STT setting on each run.
-  - **The window.** Between saving STT back to local and the restart the cockpit asks for, it
-    posts to a stopped `aura-stt`.
+  - **So the loop follows the saved setting too (2026-12-04, plan Task 4).** See "Desired state".
+  - **The window left.** It runs from the save to the loop's next tick, at most 60 s, plus the
+    container's start, 15 s warm. In it `aura-media-index` posts to a stopped `aura-stt`.
   - **What happens to that file.** Ingest retries any failure other than a missing vision route
     (`cmd/aura-media-index/main.go:35-40`), so the file is transcribed on a later run.
 - The embedding route changes only through a preview and a confirmed apply, and the apply
@@ -258,13 +261,22 @@ of the HA Supervisor's (a persisted boot flag reconciled at start).
 grace, the preview start and hold, and their acceptance items. They stay here as the design in
 case the operator reverses the 2026-12-04 decision (plan, Task 3).
 
-- **Desired state** (pure function): a sidecar is wanted when its backend routes locally.
+- **Desired state:** a sidecar is wanted when its backend routes locally in a config.
   - STT: `cfg.STTCloudModel == ""` and `cfg.STTBaseURL != ""`.
   - TTS: `cfg.TTSModel == ""` and `cfg.TTSBaseURL != ""`.
   - Embeddings: `config.EmbedRouteKind(cfg.Embed) == config.EmbedLocal`.
-
-  The config is fixed for the life of the process. Every switch reaches the daemon through a
-  restart: STT and TTS through `POST /api/admin/restart`, the embedding route through its own apply.
+- **Which config (2026-12-04, plan Task 4).** A speech sidecar is wanted while the boot route OR
+  the saved route sends it locally.
+  - **The boot route** is the config `aura` runs, fixed for the life of the process. Every switch
+    reaches the daemon through a restart: STT and TTS through `POST /api/admin/restart`, the
+    embedding route through its own apply.
+  - **The saved route** is the pre-settings baseline with the stored `AURA_STT_CLOUD_MODEL` and
+    `AURA_TTS_MODEL` rows applied: what a fresh `aura-media-index` reads. The loop re-reads it from
+    `aura.settings` at every tick (`cmd/aura/serve_sidecars.go`).
+  - **An unreadable `aura.settings`** falls back to the boot route, logged once.
+    `aura-media-index` cannot read it either.
+  - **Why both.** `aura` still uses its boot route until the restart, and `aura-media-index` uses
+    the saved one at once.
 - **Observed state:** the container found by exact name (as `findBox` does), its `State.Status`,
   and its `State.Health.Status`.
   - **Health only when running.** It is read only while the container runs: a stopped container
@@ -278,7 +290,9 @@ case the operator reverses the 2026-12-04 decision (plan, Task 3).
       stopped one 5 s tick after its health settles. By then the installer's `--wait` has seen it
       healthy.
     - **Already settled at boot:** stopped at once.
-  - **Wanted and stopped** (exited or created): start it, **at most once per process.**
+  - **Wanted and stopped** (exited or created): start it, **at most once per process and per
+    change of wanted** (2026-12-04, plan Task 4), so a route switched back and forth without a
+    restart can start it again.
     - A start call that fails, or a container that is not running again at the next tick, is shown
       as `start_failed` until the next boot.
     - **A container that ran after the start and was then stopped** reads `stopped`, not

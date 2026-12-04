@@ -5944,6 +5944,18 @@ servers only at boot.
   `AURA_STT_CLOUD_MODEL` is set, and `aura-tts` while `AURA_TTS_MODEL` is set. It starts each one
   again once the cockpit routes it back to local (`internal/localsidecars`,
   `docs/superpowers/specs/2026-12-04-cloud-sidecars-off-design.md`).
+- **Both the boot route and the saved setting count (2026-12-04, plan Task 4).** A sidecar runs
+  while either sends its backend locally.
+  - **Why.** `aura` reads the setting at boot, and `aura-media-index` on each run. Following
+    only the boot route kept `aura-stt` stopped from the save to the restart, and ingest's
+    transcriptions failed in between.
+  - **Measured, STT saved back to local without a restart:**
+    - the loop started `aura-stt` 22 s after the save, and it was healthy at 37 s;
+    - `aura-media-index` transcribed a note at 48 s;
+    - a run 0.07 s after the save failed with "connection refused". Ingest retries such a file.
+  - **Saved back to the cloud:** stopped 41 s later.
+  - **Booted local, cloud saved, no restart:** `aura-stt` stayed up, because `aura` still
+    routes to it. The restart stopped it.
 - **What it never does.** It never creates or removes a container.
 - **Compose still starts them.** `compose up -d`, run by the updater, by a host boot and by
   `aura.service` after its `compose down`, starts them again. Aura stops them within its 60 s tick.
@@ -5968,9 +5980,10 @@ servers only at boot.
 
 - **Total.** STT and TTS together free about 2.8 GiB. That falls inside the spec's 2.7–3.2 GiB,
   which was read per container.
-- **The "attivo" times are warm starts.** A freshly created `aura-tts` took 90 s to turn healthy,
-  because Kokoro fetches from Hugging Face at first start. It has no volume, and
-  `aura.service`'s `compose down` recreates it on every host stop.
+- **The "attivo" times are warm starts.** A freshly created `aura-tts` turned healthy in 15.4,
+  15.4 and 16.6 s over three runs, because the Kokoro model is in the image (corrected 2026-12-04,
+  plan Task 4). One fresh start earlier that day took 90 s. It did not come back, and its cause is
+  not known.
 
 **What this does not prove:**
 - the lab VM or a client host;
@@ -5980,7 +5993,10 @@ servers only at boot.
 - Telegram voice;
 - the RAM a sidecar holds during the up to 60 s it runs after a `compose up`;
 - Kokoro's memory after long use. In the spec's measurement it grew from 1.00 to 1.26 GiB after
-  one request.
+  one request;
+- the saved route live for TTS, or a row removed with "Ripristina": unit tests cover both;
+- ingest's own retry of a file that failed in the window, which was not driven: the runs were
+  `aura-media-index` by hand.
 
 ## 18. Engineering and acceptance
 
