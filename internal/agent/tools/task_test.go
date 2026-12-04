@@ -288,9 +288,6 @@ func TestTaskPayloadPreviewIsSingleLineAndBounded(t *testing.T) {
 	if len([]rune(got)) != taskPayloadPreviewRunes+1 || !strings.HasSuffix(got, "…") {
 		t.Fatalf("task payload preview length/suffix = %d/%q", len([]rune(got)), string([]rune(got)[len([]rune(got))-1:]))
 	}
-	if summary := taskSummary("reminder", json.RawMessage(`{"text":"a`+bidi+`b"}`)); summary != "ab" {
-		t.Fatalf("approval summary = %q, want the format rune dropped", summary)
-	}
 }
 
 // The cancel half cancels a task its own conversation scheduled: any other one needs the

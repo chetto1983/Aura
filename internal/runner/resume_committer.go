@@ -147,11 +147,6 @@ func (p *PoolResumeCommitter) CommitResumeBatch(ctx context.Context, claims []Re
 }
 
 func (p *PoolResumeCommitter) finishResumeTx(ctx context.Context, q *sqlc.Queries, claim ResumeClaim) error {
-	if claim.scheduledTask != nil {
-		if err := claim.scheduledTask.apply(ctx, q, claim); err != nil {
-			return err
-		}
-	}
 	if !claim.appendsAnswer() {
 		return nil
 	}
@@ -312,13 +307,10 @@ func newSplitResumeCommitter(conv ConversationStore, pause PauseStore) *splitRes
 	return &splitResumeCommitter{conv: conv, pause: pause}
 }
 
-// refuse names the claims the split committer cannot honor: a scheduled task's decision and a
-// parked call's record both need the resume transaction.
+// refuse names the claims the split committer cannot honor: a parked call's record needs the
+// resume transaction.
 func (*splitResumeCommitter) refuse(claim ResumeClaim) error {
-	switch {
-	case claim.scheduledTask != nil:
-		return errScheduledTaskRequiresTx
-	case claim.toolApproval != nil:
+	if claim.toolApproval != nil {
 		return errToolApprovalsNotWired
 	}
 	return nil

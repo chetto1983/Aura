@@ -8,7 +8,6 @@ import type { Approval, ApprovalPresentation } from './useApprovals';
 
 const GATEWAY_KEY = 'approval.gateway.mutation';
 const SHELL_KEY = 'approval.shell.command';
-const SCHEDULED_KEY = 'approval.scheduled.task';
 const PLUGIN_INSTALL_KEY = 'approval.plugin.install';
 const PLUGIN_REMOVE_KEY = 'approval.plugin.remove';
 const TASK_CANCEL_KEY = 'approval.task.cancel';
@@ -98,18 +97,6 @@ export function approvalQuestion(approval: Approval, t: TFunction): string {
         .filter(Boolean)
         .join('\n');
     }
-    case SCHEDULED_KEY:
-      if (!hasParams(presentation, 'task', 'kind')) return approval.question;
-      if (hasParams(presentation, 'schedule', 'when', 'summary')) {
-        const schedule =
-          presentation.params.schedule === 'once'
-            ? t('approval.question.once')
-            : presentation.params.schedule;
-        return t('approval.question.scheduledNamed', { ...presentation.params, schedule });
-      }
-      return hasParams(presentation, 'schedule', 'risk')
-        ? t('approval.question.scheduledDetailed', presentation.params)
-        : t('approval.question.scheduled', presentation.params);
     case PLUGIN_INSTALL_KEY:
       return hasParams(
         presentation,

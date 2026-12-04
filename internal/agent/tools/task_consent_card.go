@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -45,6 +46,23 @@ func consentQuestion(job agentJob, subjects []consent.Subject, digest string) st
 		"tools: " + tools,
 		"sha256: " + digest,
 	}, "\n")
+}
+
+// approvalSchedule is the cadence the card names.
+func approvalSchedule(spec resolvedSpec) string {
+	switch spec.ScheduleKind {
+	case "every":
+		return fmt.Sprintf("every %dm", spec.EveryMinutes)
+	case "cron":
+		return fmt.Sprintf("cron %q", spec.CronExpr)
+	default:
+		return "once"
+	}
+}
+
+// approvalWhen is the first fire as the operator reads it.
+func approvalWhen(next time.Time, loc *time.Location) string {
+	return fmt.Sprintf("%s (%s)", next.In(loc).Format("02/01 15:04"), loc.String())
 }
 
 // payloadGoal is the goal as the payload stores it.

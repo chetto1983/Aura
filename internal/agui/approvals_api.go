@@ -226,7 +226,7 @@ func approvalPresentation(p askuser.Pending) *approvaltext.Presentation {
 	if p.Kind != "approval" {
 		return nil
 	}
-	presentation, ok := approvaltext.FromContext(p.Question, p.ResumeContext)
+	presentation, ok := approvaltext.FromContext(p.ResumeContext)
 	if !ok {
 		return nil
 	}

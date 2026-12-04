@@ -8,21 +8,16 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"sync"
 	"time"
 
-	"github.com/chetto1983/aura/internal/approvaltext"
 	"github.com/chetto1983/aura/internal/askuser"
 	"github.com/chetto1983/aura/internal/cron"
+	"github.com/chetto1983/aura/internal/runner"
 )
-
-// staleCreationPauseAnswer closes the creation pause of an agent_job 0166 cancelled. The model
-// reads it in the conversation the task was asked for in.
-const staleCreationPauseAnswer = "This task was cancelled when Aura was upgraded: an agent_job is now scheduled from its consent card. Ask the operator whether to schedule it again."
 
 // consentUpgradeTimeout bounds one attempt of the notices, and the pause close the boot waits
 // for: both must end on their own.
@@ -164,8 +159,8 @@ func (p *consentUpgradePass) closeStaleCreationPauses(ctx context.Context) (int,
 		}
 		var errs []error
 		for _, pause := range pending {
-			taskID, ok := scheduledApprovalTask(pause.ResumeContext)
-			if !ok {
+			taskID, ok := runner.ScheduledApprovalTaskID(pause.ResumeContext)
+			if !ok || taskID == "" {
 				continue
 			}
 			task, err := p.tasks.GetTask(ctx, taskID)
@@ -179,7 +174,7 @@ func (p *consentUpgradePass) closeStaleCreationPauses(ctx context.Context) (int,
 			if task.Kind != cron.KindAgentJob || task.Status != "cancelled" {
 				continue
 			}
-			got, err := p.closer.ExpireApprovalPause(ctx, pause.ConversationID, taskID, staleCreationPauseAnswer)
+			got, err := p.closer.ExpireApprovalPause(ctx, pause.ConversationID, taskID, runner.StaleCreationPauseAnswer)
 			if err != nil {
 				errs = append(errs, fmt.Errorf("close the creation pause of task %s: %w", taskID, err))
 				continue
@@ -191,14 +186,4 @@ func (p *consentUpgradePass) closeStaleCreationPauses(ctx context.Context) (int,
 		return errors.Join(errs...)
 	})
 	return closed, err
-}
-
-// scheduledApprovalTask is the task a scheduled-task approval pause asks about.
-func scheduledApprovalTask(resumeContext json.RawMessage) (string, bool) {
-	var fields map[string]json.RawMessage
-	if json.Unmarshal(resumeContext, &fields) != nil || approvaltext.RootString(fields, "type") != "scheduled_task_approval" {
-		return "", false
-	}
-	taskID := approvaltext.RootString(fields, "task_id")
-	return taskID, taskID != ""
 }

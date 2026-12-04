@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"unicode/utf8"
 )
 
 // approvalTool is a task tool whose store keys rows by originating call, as migration 0155 does.
@@ -63,45 +62,16 @@ func TestTheGateBeforeTheCallIsTheGateInsideIt(t *testing.T) {
 	}
 }
 
-func TestTheApprovalQuestionNamesKindTimeAndGoal(t *testing.T) {
+func TestTheCardNamesEachCadence(t *testing.T) {
 	t.Parallel()
-	spec := resolvedSpec{ScheduleKind: "at", TZ: "Europe/Rome"}
-	next := time.Date(2026, 11, 6, 7, 25, 0, 0, time.UTC)
-	got := approvalQuestion("agent_job", "01a19af5-0000-7000-8000-000000000000", spec, next, json.RawMessage(`{"goal":"Riassumi la posta"}`))
-	want := "Approve scheduled agent_job task 01a19af5 (once), first run 06/11 08:25 (Europe/Rome)? It runs: Riassumi la posta. It will not run until you approve."
-	if got != want {
-		t.Fatalf("question = %q\nwant       %q", got, want)
-	}
-}
-
-func TestARecurringQuestionNamesItsCadence(t *testing.T) {
-	t.Parallel()
-	next := time.Date(2026, 11, 6, 7, 30, 0, 0, time.UTC)
 	for spec, want := range map[resolvedSpec]string{
-		{ScheduleKind: "every", EveryMinutes: 30, TZ: "UTC"}:        "(every 30m)",
-		{ScheduleKind: "cron", CronExpr: "30 7 * * 1-5", TZ: "UTC"}: `(cron "30 7 * * 1-5")`,
+		{ScheduleKind: "at"}:                             "once",
+		{ScheduleKind: "every", EveryMinutes: 30}:        "every 30m",
+		{ScheduleKind: "cron", CronExpr: "30 7 * * 1-5"}: `cron "30 7 * * 1-5"`,
 	} {
-		if got := approvalQuestion("agent_job", "id", spec, next, json.RawMessage(`{"goal":"g"}`)); !strings.Contains(got, want) {
-			t.Errorf("question %q lacks %q", got, want)
+		if got := approvalSchedule(spec); got != want {
+			t.Errorf("schedule %+v = %q, want %q", spec, got, want)
 		}
-	}
-}
-
-// The runner and the sweep rebuild the question from the stored row, so every column it reads must
-// reach the text: kind, id, schedule kind, cron expression, interval and zone.
-func TestTheQuestionIsRebuiltFromTheTaskRow(t *testing.T) {
-	t.Parallel()
-	next := time.Date(2026, 12, 2, 6, 30, 0, 0, time.UTC)
-	got := ApprovalQuestion("agent_job", "01a23212-abe3-7999-98a0-cede24d006b7", "cron", "30 7 * * *", 0, "Europe/Rome",
-		next, json.RawMessage(`{"goal":"Leggi go.dev"}`))
-	want := `Approve scheduled agent_job task 01a23212 (cron "30 7 * * *"), first run 02/12 07:30 (Europe/Rome)? ` +
-		"It runs: Leggi go.dev. It will not run until you approve."
-	if got != want {
-		t.Fatalf("question = %q\nwant       %q", got, want)
-	}
-	every := ApprovalQuestion("reminder", "r1", "every", "", 15, "UTC", next, json.RawMessage(`{"text":"Stretch"}`))
-	if !strings.Contains(every, "task r1 (every 15m), first run 02/12 06:30 (UTC)") || !strings.HasSuffix(every, "It runs: Stretch. It will not run until you approve.") {
-		t.Fatalf("interval question = %q", every)
 	}
 }
 
@@ -110,31 +80,6 @@ func TestTheSweepReminderNamesKindAndShortID(t *testing.T) {
 	got := ApprovalReminderQuestion("message", "01a23212-abe3-7999-98a0-cede24d006b7")
 	if want := "Scheduled message task 01a23212 needs your approval. Approve or reject it below."; got != want {
 		t.Fatalf("reminder = %q, want %q", got, want)
-	}
-}
-
-func TestAnUnreadablePayloadSummarisesAsNoGoal(t *testing.T) {
-	t.Parallel()
-	if got := taskSummary("reminder", json.RawMessage(`not json`)); got != "(no goal)" {
-		t.Fatalf("summary = %q, want (no goal)", got)
-	}
-}
-
-func TestTheSummaryIsOneBoundedLine(t *testing.T) {
-	t.Parallel()
-	long := strings.Repeat("riga\n", 60)
-	got := taskSummary("agent_job", json.RawMessage(`{"goal":`+fmt.Sprintf("%q", long)+`}`))
-	if utf8.RuneCountInString(got) != taskSummaryMaxRunes+1 || !strings.HasSuffix(got, "…") || strings.Contains(got, "\n") {
-		t.Fatalf("summary = %q (%d runes)", got, utf8.RuneCountInString(got))
-	}
-	for kind, want := range map[string]string{"agent_job": "(no goal)", "reminder": "Buy bread", "backup_postgres": "backup_postgres"} {
-		payload := `{}`
-		if kind == "reminder" {
-			payload = `{"text":"Buy  bread"}`
-		}
-		if got := taskSummary(kind, json.RawMessage(payload)); got != want {
-			t.Errorf("%s summary = %q, want %q", kind, got, want)
-		}
 	}
 }
 

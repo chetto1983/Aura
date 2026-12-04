@@ -77,7 +77,7 @@ func (r *Runner) pauseInsert(convID string, ai *agent.AwaitingInput) (askuser.In
 // pauseResumeContext is the context a pause row stores. A call the host parked gets the
 // tool_approval context, written from its Approval and never from anything streamed (D10). Any
 // other context came from the model or a tool: it loses that reserved type, then gets the
-// server's decision policy and derived card.
+// server's decision policy, and loses any card it carried.
 func pauseResumeContext(ai *agent.AwaitingInput) (json.RawMessage, error) {
 	if ai.Approval != nil {
 		parked, err := approvaltext.ToolApprovalContext(ai.Approval.ToolName, ai.Approval.Presentation)
@@ -94,7 +94,7 @@ func pauseResumeContext(ai *agent.AwaitingInput) (json.RawMessage, error) {
 	if err != nil {
 		return nil, fmt.Errorf("persist pause decision policy: %w", err)
 	}
-	resumeContext, err = approvaltext.Enrich(ai.Question, resumeContext)
+	resumeContext, err = approvaltext.WithoutPresentation(resumeContext)
 	if err != nil {
 		return nil, fmt.Errorf("persist pause presentation: %w", err)
 	}

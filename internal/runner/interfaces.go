@@ -108,8 +108,6 @@ type ResumeClaim struct {
 	Answer         askuser.ResumeAnswer
 	Turn           conversations.AppendTurnParams
 	ExpectActionID string
-	// Only an operator decision changes the task. The expiry sweep closes the pause separately.
-	scheduledTask *scheduledTaskDecision
 	// The answer to the record of the call a tool_approval pause parked; nil for any other pause.
 	// It is also an out-parameter: the committer stores the record it decided in
 	// toolApproval.decided, which the Runner reads after the commit to record the grant.

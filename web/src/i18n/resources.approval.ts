@@ -34,11 +34,6 @@ export const approvalEn = {
       shellTimeout: 'timeout_ms: {{timeout}}',
       shellScope:
         'Approving covers this command text in this directory, and whatever that text points to when it runs.',
-      scheduled: 'Approve scheduled {{kind}} task {{task}}? It will not run until you approve.',
-      scheduledDetailed:
-        'Approve scheduled {{kind}} task {{task}} ({{schedule}}, risk={{risk}})? It will not run until you approve.',
-      scheduledNamed:
-        'Approve scheduled {{kind}} task {{task}} ({{schedule}}), first run {{when}}? It runs: {{summary}}. It will not run until you approve.',
       once: 'once',
       plugin: {
         install:
@@ -135,12 +130,6 @@ export const approvalIt = {
       shellTimeout: 'timeout_ms: {{timeout}}',
       shellScope:
         "L'approvazione vale per il testo di questo comando in questa directory, e per ciò a cui quel testo rimanda quando viene eseguito.",
-      scheduled:
-        "Approva l'attività pianificata {{kind}} {{task}}? Non verrà eseguita finché non approvi.",
-      scheduledDetailed:
-        "Approva l'attività pianificata {{kind}} {{task}} ({{schedule}}, rischio={{risk}})? Non verrà eseguita finché non approvi.",
-      scheduledNamed:
-        "Approvare l'attività pianificata {{kind}} {{task}} ({{schedule}}), prima esecuzione {{when}}? Esegue: {{summary}}. Non verrà eseguita finché non approvi.",
       once: 'una volta',
       plugin: {
         install:
