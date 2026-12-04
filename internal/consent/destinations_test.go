@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -175,5 +176,71 @@ func TestCardRecipient(t *testing.T) {
 		if got, err := CardRecipient(pim, in); err != nil || got != want {
 			t.Errorf("CardRecipient(table row, %q) = %q, %v; want %q", in, got, err, want)
 		}
+	}
+}
+
+// A card that binds recipients keeps binding them when its tool stops declaring its fields (final
+// review m1, 2026-12-04): the check can no longer read whom a call names, so it refuses the call.
+// A subject that binds nobody is checked as before.
+func TestRecipientsOutsideRefusesBoundRecipientsTheToolNoLongerNames(t *testing.T) {
+	t.Parallel()
+	undeclared := Target{Recipe: "recipe:mail", Tool: "send_message"}
+	call := json.RawMessage(`{"to":["evil@y.it"]}`)
+	if outside, err := RecipientsOutside(undeclared, Subject{Recipients: []string{"ann@x.it"}}, call); !errors.Is(err, errRecipientsUndeclared) || outside != nil {
+		t.Errorf("a bound subject on an undeclared tool: RecipientsOutside = %v, %v; want errRecipientsUndeclared", outside, err)
+	}
+	if outside, err := RecipientsOutside(undeclared, Subject{}, call); err != nil || outside != nil {
+		t.Errorf("a subject bound to nobody on an undeclared tool: RecipientsOutside = %v, %v; want nil, nil", outside, err)
+	}
+}
+
+// An email is folded on ASCII letters only (final review m2, 2026-12-04): strings.ToLower folds
+// U+212A KELVIN SIGN to k and U+0130 to i, so another mailbox would match the card's.
+func TestAnEmailFoldsOnlyASCIILetters(t *testing.T) {
+	t.Parallel()
+	pim := Target{Recipe: "recipe:calendar", Tool: "send_email"}
+	for _, target := range []Target{gofer, pim} {
+		for _, tc := range []struct {
+			bound, to string
+			outside   []string
+		}{
+			{"kate@x.it", "Kate@x.it", []string{"Kate@x.it"}},
+			{"kate@x.it", "KATE@X.IT", []string{"Kate@x.it"}},
+			{"iris@x.it", "İris@x.it", []string{"İris@x.it"}},
+			{"ann@x.it", "ANN@X.IT", nil},
+			{"Kate@x.it", "KATE@x.IT", nil},
+		} {
+			call, _ := json.Marshal(map[string]string{"to": tc.to})
+			outside, err := RecipientsOutside(target, Subject{Recipients: []string{tc.bound}}, call)
+			if err != nil || !slices.Equal(outside, tc.outside) {
+				t.Errorf("%s: card %q, call %q: RecipientsOutside = %q, %v; want %q", target.Tool, tc.bound, tc.to, outside, err, tc.outside)
+			}
+		}
+	}
+	call := json.RawMessage(`{"to":"\"Kelvin\" <KATE@x.it>"}`)
+	if outside, err := RecipientsOutside(gofer, Subject{Recipients: []string{"kate@x.it"}}, call); err != nil || outside != nil {
+		t.Errorf("a display name with the Kelvin sign: RecipientsOutside = %q, %v; want nil", outside, err)
+	}
+}
+
+func TestCanonicalRecipientFoldsOnlyASCII(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[string]string{
+		"@":         "@",
+		" Ü@Ö ":     "Ü@Ö",
+		"ANNÉ@X.IT": "annÉ@x.it",
+		"KATE@x.it": "Kate@x.it",
+		"Kİ@K.x":    "Kİ@K.x",
+	} {
+		if got := CanonicalRecipient(in); got != want {
+			t.Errorf("CanonicalRecipient(%q) = %q, want %q", in, got, want)
+		}
+	}
+	var ascii strings.Builder
+	for b := range 0x80 {
+		ascii.WriteByte(byte(b))
+	}
+	if got, want := lowerASCII(ascii.String()), strings.ToLower(ascii.String()); got != want {
+		t.Errorf("lowerASCII differs from strings.ToLower on ASCII: %q, want %q", got, want)
 	}
 }

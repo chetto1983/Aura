@@ -18,10 +18,10 @@ var whatsAppServers = map[string]bool{
 }
 
 // CanonicalRecipient is the one spelling of a recipient a consent stores and a call is matched
-// by: an email trimmed and lowercased, a phone number reduced to its digits, a WhatsApp user JID
-// whose user part is all digits reduced to it, any other JID trimmed. messagedrafts keeps what
-// the model wrote, so the consent owns it. A display name is not read past here: only a declared
-// target's recipients are parsed as addresses (canonicalRecipients).
+// by: an email trimmed and its ASCII letters lowercased (lowerASCII), a phone number reduced to its
+// digits, a WhatsApp user JID whose user part is all digits reduced to it, any other JID trimmed.
+// messagedrafts keeps what the model wrote, so the consent owns it. A display name is not read
+// past here: only a declared target's recipients are parsed as addresses (canonicalRecipients).
 //
 // Only spellings the WhatsApp bridge sends to that same number are reduced. whatsmeow's
 // types.ParseJID reads a dot in a JID's user part as its agent and a colon as its device, so
@@ -31,7 +31,7 @@ var whatsAppServers = map[string]bool{
 func CanonicalRecipient(s string) string {
 	s = strings.TrimSpace(s)
 	if isEmail(s) {
-		return strings.ToLower(s)
+		return lowerASCII(s)
 	}
 	user, server, isAddress := strings.Cut(s, "@")
 	switch {
@@ -74,7 +74,7 @@ func canonicalRecipients(v string) ([]string, error) {
 	}
 	out := make([]string, len(list))
 	for i, address := range list {
-		out[i] = strings.ToLower(address.Address)
+		out[i] = lowerASCII(address.Address)
 	}
 	return out, nil
 }
@@ -87,6 +87,18 @@ func SafeRecipient(r string) bool {
 	return r != "" && !strings.ContainsFunc(r, func(c rune) bool {
 		return unicode.IsSpace(c) || unicode.IsControl(c) || strings.ContainsRune(",;()`", c) || !unicode.IsPrint(c)
 	})
+}
+
+// lowerASCII folds ASCII letters only. strings.ToLower folds U+212A KELVIN SIGN to k and U+0130 to
+// i, which would match another mailbox to a card's address (final review m2, 2026-12-04); on ASCII
+// it is identical, so a stored consent keeps matching.
+func lowerASCII(s string) string {
+	return strings.Map(func(r rune) rune {
+		if 'A' <= r && r <= 'Z' {
+			return r + ('a' - 'A')
+		}
+		return r
+	}, s)
 }
 
 // phoneDigits reads a phone number written with a leading +, spaces, dashes or parentheses, and
