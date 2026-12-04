@@ -465,6 +465,10 @@ services:
       # POST allows the write verbs (create/start/stop/remove/exec) the box lifecycle uses.
       POST: "1"
       # Everything else stays default-deny (no swarm, secrets, configs, plugins, daemon auth).
+      # Its haproxy otherwise binds [::]:2375 too, and on a host without IPv6 it exits at boot
+      # ("cannot create receiving socket ... for [:::2375]", measured 2026-12-04). The compose
+      # network is IPv4, so no caller loses a route.
+      DISABLE_IPV6: "1"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     networks:
