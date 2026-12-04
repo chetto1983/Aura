@@ -163,9 +163,11 @@ export function RuntimeHealthPanel() {
     <section
       aria-busy={isPending || isRefetching}
       aria-labelledby="runtime-health-title"
-      className="flex flex-col gap-2 p-4"
+      className="relative flex flex-col gap-2 p-4"
     >
-      {isRefetching ? <div aria-hidden="true" className="skeleton-refetch-bar" /> : null}
+      {isRefetching ? (
+        <div aria-hidden="true" className="skeleton-refetch-bar absolute inset-x-4 top-2" />
+      ) : null}
       <h2 id="runtime-health-title" className="text-base font-medium text-text">
         {t('health.title')}
       </h2>
