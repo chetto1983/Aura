@@ -152,10 +152,12 @@ func (m *liveMCPMount) SetGrantKeeper(keeper *firstPartyGrantKeeper) {
 	m.grants = keeper
 }
 
-// renewFirstPartyGrant brings the caller's first-party grants up to date before a mount the
+// renewFirstPartyGrant brings every person's first-party grants up to date before a mount the
 // operator waits on. The keeper renews only runnable servers, so a sidecar enabled after more
 // than one token lifetime disabled would mount with an expired token, fail, and stay
-// unmounted until the next restart.
+// unmounted until the next restart. The registry is shared, so the enable is everyone's: a
+// grant renewed for the caller alone left the others' calls refused until the keeper's next
+// tick.
 func (m *liveMCPMount) renewFirstPartyGrant(ctx context.Context) {
 	if m == nil {
 		return
@@ -163,13 +165,8 @@ func (m *liveMCPMount) renewFirstPartyGrant(ctx context.Context) {
 	m.mu.Lock()
 	keeper := m.grants
 	m.mu.Unlock()
-	owner := identityctx.IdentityID(ctx)
-	if owner == "" {
-		return
-	}
-	if err := keeper.EnsureIdentity(ctx, owner); err != nil {
-		slog.Warn("mcp oauth: could not renew the first-party grants before a mount",
-			"identity", owner, "err", err)
+	if err := keeper.EnsureNow(ctx); err != nil {
+		slog.Warn("mcp oauth: could not renew the first-party grants before a mount", "err", err)
 	}
 }
 
