@@ -111,9 +111,9 @@ func (l *Loop) tick(ctx context.Context) time.Duration {
 	status := make([]Status, 0, len(l.sidecars))
 	for _, sc := range l.sidecars {
 		callCtx, cancel := context.WithTimeout(ctx, callTimeout)
-		st, err := l.reconcile(callCtx, sc)
+		st, action, err := l.reconcile(callCtx, sc)
 		cancel()
-		l.logChange(st, err)
+		l.log(st, action, err)
 		if st.State == StateStarting {
 			next = settleInterval
 		}
@@ -125,40 +125,46 @@ func (l *Loop) tick(ctx context.Context) time.Duration {
 	return next
 }
 
+// The actions reconcile takes, as the log names them.
+const (
+	actionStop  = "stop"
+	actionStart = "start"
+)
+
 // reconcile stops an unwanted running container and starts a wanted stopped one, at most once
 // per process: a sidecar that cannot start is reported, never cycled, and a restart of Aura
-// tries again. A daemon that does not answer changes nothing.
-func (l *Loop) reconcile(ctx context.Context, sc Sidecar) (Status, error) {
+// tries again. A daemon that does not answer changes nothing. It returns the action it took.
+func (l *Loop) reconcile(ctx context.Context, sc Sidecar) (Status, string, error) {
 	st := l.newStatus(sc, StateUnknown)
 	obs, err := l.engine.Observe(ctx, sc.Name)
 	switch {
 	case err != nil:
-		return st, err
+		return st, "", err
 	case !obs.Exists:
 		st.State = StateMissing
-		return st, nil
+		return st, "", nil
 	case obs.Running && st.Wanted:
-		return running(st, obs), nil
+		return running(st, obs), "", nil
 	case obs.Running:
 		if err := l.engine.Stop(ctx, sc.Name); err != nil {
-			return running(st, obs), err
+			return running(st, obs), actionStop, err
 		}
 		st.State = StateStopped
-		return st, nil
+		return st, actionStop, nil
 	case !st.Wanted:
 		st.State = StateStopped
-		return st, nil
+		return st, "", nil
 	case l.started[sc.Name]:
 		st.State = StateStartFailed
-		return st, nil
+		return st, "", nil
 	}
 	l.started[sc.Name] = true
 	if err := l.engine.Start(ctx, sc.Name); err != nil {
 		st.State = StateStartFailed
-		return st, err
+		return st, actionStart, err
 	}
 	st.State = StateStarting
-	return st, nil
+	return st, actionStart, nil
 }
 
 func (l *Loop) newStatus(sc Sidecar, state string) Status {
@@ -175,15 +181,22 @@ func running(st Status, obs Observed) Status {
 	return st
 }
 
-// logChange logs a sidecar when its state changes, never once per tick.
-func (l *Loop) logChange(st Status, err error) {
-	if l.logged[st.Name] == st.State {
+// log records a sidecar when its state changes and every time the loop stops or starts it, so a
+// `compose up -d` undone between two ticks still leaves a line. A state that holds, and a
+// failure that repeats every tick, are logged once.
+func (l *Loop) log(st Status, action string, err error) {
+	acted := action != "" && err == nil
+	if !acted && l.logged[st.Name] == st.State {
 		return
 	}
 	l.logged[st.Name] = st.State
+	attrs := []any{"state", st.State, "wanted", st.Wanted, "health", st.Health}
+	if action != "" {
+		attrs = append(attrs, "action", action)
+	}
 	if err != nil {
-		slog.Warn("localsidecars: "+st.Name, "state", st.State, "wanted", st.Wanted, "err", err)
+		slog.Warn("localsidecars: "+st.Name, append(attrs, "err", err)...)
 		return
 	}
-	slog.Info("localsidecars: "+st.Name, "state", st.State, "wanted", st.Wanted, "health", st.Health)
+	slog.Info("localsidecars: "+st.Name, attrs...)
 }
