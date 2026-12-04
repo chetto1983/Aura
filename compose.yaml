@@ -1241,6 +1241,9 @@ services:
   # fedirz/faster-whisper-server's WHISPER__MODEL/:8000 (which rejects large-v3-turbo
   # as an invalid model size; spike 027 picked hwdsl2 precisely because it supports
   # turbo natively and ingests Telegram OGG/Opus directly).
+  # aura stops this container while the cockpit routes STT to the cloud, and starts it again
+  # when STT comes back (internal/localsidecars). A `docker compose up -d` starts it; aura
+  # stops it again within 60 s.
   aura-stt:
     # STT stays on CPU: it is ~2s on a downscaled/short clip (fast enough), and the
     # hwdsl2 :cuda image needs CUDA >= 12.9 (driver >= ~575) — this host's 573.91

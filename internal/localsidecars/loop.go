@@ -1,0 +1,189 @@
+package localsidecars
+
+import (
+	"context"
+	"log/slog"
+	"slices"
+	"sync"
+	"time"
+)
+
+const (
+	// interval is how soon a sidecar that `docker compose up -d` started again is stopped.
+	interval = 60 * time.Second
+	// settleInterval follows a container through its start, so the cockpit sees it become
+	// ready within seconds instead of a minute.
+	settleInterval = 5 * time.Second
+	// callTimeout bounds one sidecar's Docker calls: a stop waits up to the container's own
+	// stop timeout, 10 s by default.
+	callTimeout = 30 * time.Second
+)
+
+// The states GET /api/admin/sidecars reports.
+const (
+	StateRunning     = "running"
+	StateStopped     = "stopped"
+	StateStarting    = "starting"
+	StateMissing     = "missing"
+	StateUnknown     = "unknown"
+	StateStartFailed = "start_failed"
+)
+
+// The health values, Docker's own. A container that is not running has none: Docker keeps the
+// last health of an exited container (measured 2026-12-04), which no longer says anything.
+const (
+	HealthHealthy   = "healthy"
+	HealthStarting  = "starting"
+	HealthUnhealthy = "unhealthy"
+	HealthNone      = "none"
+)
+
+// Observed is what the Docker daemon says about one container.
+type Observed struct {
+	Exists, Running bool
+	Health          string
+}
+
+// Engine is the Docker daemon, reduced to the three calls the loop makes.
+type Engine interface {
+	Observe(ctx context.Context, name string) (Observed, error)
+	Start(ctx context.Context, name string) error
+	Stop(ctx context.Context, name string) error
+}
+
+// Status is one sidecar as the cockpit shows it.
+type Status struct {
+	Name    string
+	Backend Backend
+	Wanted  bool
+	State   string
+	Health  string
+}
+
+// Loop reconciles each sidecar's container with its backend's route. The route is fixed for the
+// life of the process: every switch in the cockpit reaches it through a restart of Aura.
+type Loop struct {
+	engine   Engine
+	wanted   map[Backend]bool
+	sidecars []Sidecar
+	// started and logged belong to the goroutine that ticks.
+	started map[string]bool
+	logged  map[string]string
+
+	mu     sync.Mutex
+	status []Status
+}
+
+// NewLoop builds the loop over engine. Until its first tick every sidecar is unknown.
+func NewLoop(engine Engine, wanted map[Backend]bool, sidecars []Sidecar) *Loop {
+	l := &Loop{engine: engine, wanted: wanted, sidecars: sidecars, started: map[string]bool{}, logged: map[string]string{}}
+	for _, sc := range sidecars {
+		l.status = append(l.status, l.newStatus(sc, StateUnknown))
+	}
+	return l
+}
+
+// Run ticks at once, then every interval, until ctx ends. It never blocks the caller's boot
+// when run in its own goroutine.
+func (l *Loop) Run(ctx context.Context) {
+	timer := time.NewTimer(0)
+	defer timer.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-timer.C:
+			timer.Reset(l.tick(ctx))
+		}
+	}
+}
+
+// Snapshot is the status of every sidecar as of the last tick.
+func (l *Loop) Snapshot() []Status {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return slices.Clone(l.status)
+}
+
+// tick reconciles every sidecar once and says when to tick next.
+func (l *Loop) tick(ctx context.Context) time.Duration {
+	next := interval
+	status := make([]Status, 0, len(l.sidecars))
+	for _, sc := range l.sidecars {
+		callCtx, cancel := context.WithTimeout(ctx, callTimeout)
+		st, err := l.reconcile(callCtx, sc)
+		cancel()
+		l.logChange(st, err)
+		if st.State == StateStarting {
+			next = settleInterval
+		}
+		status = append(status, st)
+	}
+	l.mu.Lock()
+	l.status = status
+	l.mu.Unlock()
+	return next
+}
+
+// reconcile stops an unwanted running container and starts a wanted stopped one, at most once
+// per process: a sidecar that cannot start is reported, never cycled, and a restart of Aura
+// tries again. A daemon that does not answer changes nothing.
+func (l *Loop) reconcile(ctx context.Context, sc Sidecar) (Status, error) {
+	st := l.newStatus(sc, StateUnknown)
+	obs, err := l.engine.Observe(ctx, sc.Name)
+	switch {
+	case err != nil:
+		return st, err
+	case !obs.Exists:
+		st.State = StateMissing
+		return st, nil
+	case obs.Running && st.Wanted:
+		return running(st, obs), nil
+	case obs.Running:
+		if err := l.engine.Stop(ctx, sc.Name); err != nil {
+			return running(st, obs), err
+		}
+		st.State = StateStopped
+		return st, nil
+	case !st.Wanted:
+		st.State = StateStopped
+		return st, nil
+	case l.started[sc.Name]:
+		st.State = StateStartFailed
+		return st, nil
+	}
+	l.started[sc.Name] = true
+	if err := l.engine.Start(ctx, sc.Name); err != nil {
+		st.State = StateStartFailed
+		return st, err
+	}
+	st.State = StateStarting
+	return st, nil
+}
+
+func (l *Loop) newStatus(sc Sidecar, state string) Status {
+	return Status{Name: sc.Name, Backend: sc.Backend, Wanted: l.wanted[sc.Backend], State: state, Health: HealthNone}
+}
+
+// running reports a running container with its health. An unhealthy one stays running: a first
+// STT boot on a slow line downloads its model past the start period and turns healthy later.
+func running(st Status, obs Observed) Status {
+	st.State, st.Health = StateRunning, obs.Health
+	if obs.Health == HealthStarting {
+		st.State = StateStarting
+	}
+	return st
+}
+
+// logChange logs a sidecar when its state changes, never once per tick.
+func (l *Loop) logChange(st Status, err error) {
+	if l.logged[st.Name] == st.State {
+		return
+	}
+	l.logged[st.Name] = st.State
+	if err != nil {
+		slog.Warn("localsidecars: "+st.Name, "state", st.State, "wanted", st.Wanted, "err", err)
+		return
+	}
+	slog.Info("localsidecars: "+st.Name, "state", st.State, "wanted", st.Wanted, "health", st.Health)
+}

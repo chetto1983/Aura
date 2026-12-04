@@ -83,6 +83,15 @@
    - **Task 3 is dropped** (operator, 2026-12-04, "Parti pure" on the recommendation). The 2026-12-04 measurement gives the embed sidecar about 0.4 GiB against 15–17 ms per turn locally versus 1.4–2.1 s in the cloud.
    - prd.md §17 gets the measured saving in Task 2.
 
+## Decisions taken while implementing Task 1 (2026-12-04)
+
+1. **The admin gate is the parent-mux mount, not `callerIsAdmin`.** Every other `/api/admin/*` route takes `RequireCapability(identity.create)` in `cmd/aura/serve_webui_musr.go`, and `TestDeploymentControlRoutesRequireAnAdmin` lists them. `GET /api/admin/sidecars` joins that list. FOLLOW EXISTING PATTERNS.
+2. **`NewLoop` takes no clock.** The clock served only the embed grace and hold of Task 3, which is dropped.
+3. **A 5 s settle tick while a sidecar is starting, and the cockpit polls at the same pace.** With a 60 s tick alone, the line would say "avvio in corso" for up to a minute after a 6 s start, and only a reload would show "attivo". The poll runs only while a line is `starting`.
+4. **One Docker call budget of 30 s per sidecar and tick.** A hung daemon cannot freeze the loop: the tick ends, and the status says `unknown`.
+5. **The `.env.example` sentence sits beside `STT_BASE_URL`.** `AURA_STT_CLOUD_MODEL` is an `aura.settings` row and is not in `.env.example`.
+6. **A running `start_failed` container shows its real state.** `start_failed` holds only while the container is not running: if the operator starts it by hand, the line says so.
+
 ## File structure
 
 - `internal/dockerfind/find.go` (new) and its test: find by exact name.
@@ -132,7 +141,7 @@
   - Record the VM's `docker compose version`, and whether `aura` reaches Docker through the raw socket or the proxy.
   - Record which of the three backends the VM currently routes to the cloud.
   - Write it all to the verification file, then show the operator before Step 2.
-- [ ] **Step 2: Write the failing tests.**
+- [x] **Step 2: Write the failing tests.**
   - `TestFindByNameExactMatch` (`internal/dockerfind`, a fake lister):
     - exact name → id;
     - a prefix-only match is ignored;
@@ -143,8 +152,8 @@
   - `TestEngineDocker` (an `httptest` Engine API at the client's negotiated version): list by name, inspect running and health, start 204 and 304, stop 204 and 304, list empty → `Exists:false`, a connection refused → error, and an exited container whose inspect still carries `Health.Status: unhealthy` → `Running:false, Health:"none"` ("exited with stale health"). `TestEngineMissingIs404` covers inspect 404 → `Exists:false`.
   - `TestSidecarsRoute` (`internal/agui`): an admin gets the DTO, a non-admin gets 403. `TestSidecarsRouteUnwired` → 503.
   - `SidecarStatus.test.tsx`: one line per sidecar for each state in both languages. A failed fetch shows nothing and does not break the panel.
-- [ ] **Step 3: Run them.** They fail: no package, no route, no component.
-- [ ] **Step 4: Implement.**
+- [x] **Step 3: Run them.** They fail: no package, no route, no component.
+- [x] **Step 4: Implement.**
   - **`dockerfind`:** extract `findBox`'s body; `findBox` becomes a one-line call.
   - **`localsidecars`:** the table holds only `aura-stt` in this task, as `[]Sidecar{{"aura-stt", STT}}`.
   - **The loop:**
@@ -159,14 +168,14 @@
   - **The web:** `SidecarStatus` fetches on mount and re-fetches when the panel's restart control finishes. It renders "STT: cloud — container locale spento", "STT: locale — attivo", "… — avvio in corso", "… — non partito (riavvia Aura per riprovare)", "… — container assente" and "… — stato sconosciuto".
   - **The comments:** on `aura-stt` in `compose.yaml`, "aura stops this container while the cockpit routes STT to the cloud (internal/localsidecars)"; and the same next to `AURA_STT_CLOUD_MODEL` in `.env.example`.
   - **The policy:** add `internal/dockerfind` and `internal/localsidecars` as `{"mode": "target"}`.
-- [ ] **Step 5: Run.**
+- [x] **Step 5: Run.**
   - `go test -race -count=1 -run 'TestFindByName' ./internal/dockerfind/`
   - `go test -race -count=1 ./internal/localsidecars/`
   - `go test -race -count=1 -run 'TestSidecarsRoute' ./internal/agui/`
   - `usersandbox`'s own unit tests that reach `findBox`.
   - `npx vitest run src/settings/__tests__/SidecarStatus.test.tsx`, then typecheck and oxlint on the touched files.
   - The coverage measure for the two new packages.
-- [ ] **Step 6: Commit**, with the title `feat(sidecars): aura-stt stops while the cockpit routes STT to the cloud`.
+- [x] **Step 6: Commit**, with the title `feat(sidecars): aura-stt stops while the cockpit routes STT to the cloud`.
 - [ ] **Step 7: Live.**
   - In the cockpit, set `AURA_STT_CLOUD_MODEL` and press restart.
   - Within 60 s `aura-stt` is `exited`, and the cockpit line says "cloud — container locale spento".

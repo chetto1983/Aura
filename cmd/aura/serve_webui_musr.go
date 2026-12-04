@@ -3,7 +3,7 @@ package main
 // serve_webui_musr.go carries the Phase-36 (MUSR-01) admin/user-distinction parent-mux
 // mounts, kept OUT of serve_webui.go so that file stays under the 600-LOC ceiling. Each
 // delegates to the AG-UI handler, where the routes live on Server.Mux (audit_api.go,
-// credit_api.go, deprovision_route.go, spend_overview_api.go, restart_api.go,
+// credit_api.go, deprovision_route.go, spend_overview_api.go, sidecars_api.go, restart_api.go,
 // openrouter_reconcile.go, system_update_api.go).
 //
 // GET /api/me, POST /api/me/password and GET /api/system/update are every identity's: the
@@ -12,11 +12,11 @@ package main
 // updater restarts Aura under them.
 //
 // Everything else here administers the deployment or another identity — the roster and its
-// grants, the activity feed, credit caps, spend, restart, key minting, updates — so it takes
-// an administrative capability. It used to take governance.write, which D-01 grants to every
-// identity, so any member could revoke the admin's capabilities or lift their own credit cap
-// (prd.md §3, 2026-10-10). The SPA hide is cosmetic; THIS gate is the trust boundary. Removal takes
-// identity.delete, every other route identity.create.
+// grants, the activity feed, credit caps, spend, the local sidecars, restart, key minting,
+// updates — so it takes an administrative capability. It used to take governance.write, which
+// D-01 grants to every identity, so any member could revoke the admin's capabilities or lift
+// their own credit cap (prd.md §3, 2026-10-10). The SPA hide is cosmetic; THIS gate is the trust
+// boundary. Removal takes identity.delete, every other route identity.create.
 
 import (
 	"net/http"
@@ -36,6 +36,7 @@ const (
 	adminCreditSetRoute           = "POST /api/admin/identities/{id}/credit" // #nosec G101 -- a route pattern, not a credential.
 	adminRemoveRoute              = "DELETE /api/admin/identities/{id}"
 	adminSpendOverviewRoute       = "GET /api/admin/spend/overview"
+	adminSidecarsRoute            = "GET /api/admin/sidecars"
 	adminRestartRoute             = "POST /api/admin/restart"
 	adminOpenRouterReconcileRoute = "POST /api/admin/openrouter/reconcile"
 	systemUpdateRoute             = "GET /api/system/update"
@@ -53,7 +54,7 @@ func registerMUSRRoutes(mux *http.ServeMux, aguiHandler http.Handler, auth agui.
 	for _, route := range []string{
 		adminIdentitiesRoute, adminGrantRoute, adminRevokeRoute, adminAuditRoute,
 		adminCreditGetRoute, adminCreditSetRoute, adminOpenRouterReconcileRoute,
-		adminSpendOverviewRoute, adminRestartRoute, systemUpdateApplyRoute, systemUpdateDeferRoute,
+		adminSpendOverviewRoute, adminSidecarsRoute, adminRestartRoute, systemUpdateApplyRoute, systemUpdateDeferRoute,
 	} {
 		mux.Handle(route, agui.RequireCapability(aguiHandler, auth, identity.CapIdentityCreate))
 	}
