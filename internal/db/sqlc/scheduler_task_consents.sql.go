@@ -91,13 +91,16 @@ SELECT id, kind, schedule_kind, cron_expr, every_minutes, run_at, tz, payload,
 FROM aura.scheduler_tasks
 WHERE kind = 'agent_job' AND status = 'paused' AND paused_reason = 'consent'
     AND identity_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    AND NOT EXISTS (SELECT 1 FROM aura.identities AS i
+        WHERE i.id::text = lower(identity_id) AND i.deactivated_at IS NOT NULL)
 ORDER BY created_at, id
 `
 
 // The agent_jobs paused for their consent and owned by an identity: the tasks an upgrade notice
 // may be owed to. aura.scheduler_tasks has no row-level security, so this one read spans owners,
 // and whether a notice is owed is read in each owner's transaction (UpgradeNoticeOwed). A task
-// the 'local' sentinel owns has no upgraded_paused event (0166), so it is left out here.
+// the 'local' sentinel owns has no upgraded_paused event (0166), so it is left out here; so is
+// one whose owner was deactivated, who can no longer ask Aura in chat as the notice says.
 func (q *Queries) ListConsentPausedAgentJobs(ctx context.Context) ([]AuraSchedulerTasks, error) {
 	rows, err := q.db.Query(ctx, listConsentPausedAgentJobs)
 	if err != nil {

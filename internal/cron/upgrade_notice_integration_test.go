@@ -144,9 +144,21 @@ func TestTheUpgradeNoticeIsSentOncePerTask(t *testing.T) {
 	}
 }
 
+// deactivateOwner records task's owner as a deactivated identity.
+func deactivateOwner(t *testing.T, pool *pgxpool.Pool, task Task) {
+	t.Helper()
+	if _, err := pool.Exec(consentCtx(t), `INSERT INTO aura.identities (id, name, kind, deactivated_at)
+		VALUES ($1, $2, 'user', now())`, task.IdentityID, "aura-misura-"+task.IdentityID); err != nil {
+		t.Fatalf("deactivate the owner of %s: %v", task.ID, err)
+	}
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), `DELETE FROM aura.identities WHERE id = $1`, task.IdentityID)
+	})
+}
+
 // A task the operator cancelled, resumed or paused themselves before the notice ran is not told;
-// nor is one paused for its consent with no upgrade event, nor one the 'local' sentinel owns,
-// which 0166 paused with no event.
+// nor is one paused for its consent with no upgrade event, nor one whose owner was deactivated,
+// nor one the 'local' sentinel owns, which 0166 paused with no event.
 func TestTheUpgradeNoticeSkipsATaskNoLongerPausedForConsent(t *testing.T) {
 	pool := migratedPool(t)
 	s := New(pool)
@@ -155,10 +167,12 @@ func TestTheUpgradeNoticeSkipsATaskNoLongerPausedForConsent(t *testing.T) {
 		seedUpgraded(t, s, pool, string(RouteTelegram), "attivo"),
 		seedUpgraded(t, s, pool, string(RouteTelegram), "in pausa"),
 		consentPausedTask(t, s, pool),
+		seedUpgraded(t, s, pool, string(RouteTelegram), "proprietario disattivato"),
 	}
 	setTaskState(t, pool, seeded[0].ID, "cancelled", "")
 	setTaskState(t, pool, seeded[1].ID, "active", "")
 	setTaskState(t, pool, seeded[2].ID, "paused", "operator")
+	deactivateOwner(t, pool, seeded[4])
 	local := uuid.NewString()
 	if _, err := pool.Exec(consentCtx(t), `INSERT INTO aura.scheduler_tasks
 		(id, kind, schedule_kind, every_minutes, tz, payload, status, paused_reason, next_run_at, notify_route, identity_id)

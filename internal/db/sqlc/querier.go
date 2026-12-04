@@ -525,7 +525,8 @@ type Querier interface {
 	// The agent_jobs paused for their consent and owned by an identity: the tasks an upgrade notice
 	// may be owed to. aura.scheduler_tasks has no row-level security, so this one read spans owners,
 	// and whether a notice is owed is read in each owner's transaction (UpgradeNoticeOwed). A task
-	// the 'local' sentinel owns has no upgraded_paused event (0166), so it is left out here.
+	// the 'local' sentinel owns has no upgraded_paused event (0166), so it is left out here; so is
+	// one whose owner was deactivated, who can no longer ask Aura in chat as the notice says.
 	ListConsentPausedAgentJobs(ctx context.Context) ([]AuraSchedulerTasks, error)
 	ListContextRotEvents(ctx context.Context, conversationID pgtype.UUID) ([]AuraContextRotEvents, error)
 	// Every branch's durable summary, for the raw export alongside ListTurnDump.
