@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** `aura-stt`, `aura-tts` and `aura-llama-embed` run only while the cockpit routes their backend locally. The cockpit shows each one's state, and switching back to local works from the cockpit alone.
+**Goal:** `aura-stt` and `aura-tts` run only while the cockpit routes their backend locally. The cockpit shows each one's state, and switching back to local works from the cockpit alone.
 
 **Architecture:**
 - **Server:**
@@ -79,10 +79,9 @@
 3. **One Docker client constructor.** `cmd/aura/serve_dispatch.go` gains `dockerClientFromEnv()`, used by `buildSandboxRouter` and by the loop's wiring, so `client.New(client.FromEnv)` is written once.
 4. **Health through inspect, not the list summary.** The summary carries `Health` only since API v1.52, and a client's Docker may be older.
 5. **The stop uses the daemon's default timeout.** `ContainerStopOptions{}` leaves the timeout to the container's own `StopTimeout`, then Docker's default.
-6. **Three tasks, one per backend.** Each closes live.
-   - **Task 3 is recommended dropped.** The 2026-12-04 measurement gives the embed sidecar about 0.4 GiB against 15–17 ms per turn locally versus 1.4–2.1 s in the cloud.
-   - **The operator decides** after Task 1's VM figures.
-   - **If it is dropped,** prd.md §17 gets the measured saving in Task 2.
+6. **Two tasks, one per backend.** Each closes live.
+   - **Task 3 is dropped** (operator, 2026-12-04, "Parti pure" on the recommendation). The 2026-12-04 measurement gives the embed sidecar about 0.4 GiB against 15–17 ms per turn locally versus 1.4–2.1 s in the cloud.
+   - prd.md §17 gets the measured saving in Task 2.
 
 ## File structure
 
@@ -200,12 +199,12 @@
   - A spoken reply on Telegram and one on the web voice route come through the cloud.
   - Record `docker stats`.
   - Back to local: the line shows "avvio in corso", then "attivo", and a local spoken reply comes through.
-  - If the operator dropped Task 3: prd.md §17 gets the measured saving of STT and TTS (the 2026-12-04 host and the VM), dated, with what it does not prove, and the final whole-branch review runs here.
+  - prd.md §17 gets the measured saving of STT and TTS (the 2026-12-04 host and the VM), dated, with what it does not prove, and the final whole-branch review runs here (Task 3 is dropped).
   - Verification file, then stop.
 
 ### Task 3: The embedding sidecar, with the grace and the preview hold
 
-Run only if the operator keeps it after Task 1's VM figures. On 2026-12-04 the CPU host measured about 0.4 GiB for this sidecar, against a per-turn embedding of 15–17 ms locally and 1.4–2.1 s in the cloud, so the recommendation is to drop it.
+**Dropped** (operator, 2026-12-04). On 2026-12-04 the CPU host measured about 0.4 GiB for this sidecar, against a per-turn embedding of 15–17 ms locally and 1.4–2.1 s in the cloud. The task stays here as the design, in case the operator reverses the decision.
 
 **Files:**
 - `internal/localsidecars/desired.go` and `loop.go` (the embed row, the grace, `Hold`, `StartAndWait`), with their tests;

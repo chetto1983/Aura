@@ -15,8 +15,8 @@ local, the container is started again.
 ## Goals, non-goals, anti-goals
 
 - **Goal:** for STT and TTS, the local container runs if and only if the cockpit's setting routes
-  that backend to it. The same holds for embeddings only if the operator keeps them in scope after
-  the measurement below.
+  that backend to it. Embeddings are out of scope (operator, 2026-12-04, on the measurement
+  below).
 - **Goal:** the cockpit shows each sidecar's state: wanted or not, running, stopped, starting,
   missing, or unknown.
 - **Goal:** switching back to local works from the cockpit alone. The model files stay in their
@@ -52,7 +52,8 @@ service definitions and the CPU overlay. Full record:
     `.env.example` records.
   - **What it needs:** the grace, the hold and the preview start, which are the riskiest part of
     this design.
-  - **So:** it is recommended out of scope (plan, Task 3). The operator decides.
+  - **So:** it is out of scope. The operator dropped it on 2026-12-04 ("Parti pure", on this
+    recommendation).
 - **The lab VM still measures in Task 1:** its own figures, the embed sidecar's VRAM if it runs on
   the GPU, and its Compose version. The figures then go into prd.md §17.
 
@@ -237,6 +238,10 @@ of the HA Supervisor's (a persisted boot flag reconciled at start).
 
 ## The design
 
+**The embedding parts of this design are not built.** They are its desired-state row, the embed
+grace, the preview start and hold, and their acceptance items. They stay here as the design in
+case the operator reverses the 2026-12-04 decision (plan, Task 3).
+
 - **Desired state** (pure function): a sidecar is wanted when its backend routes locally.
   - STT: `cfg.STTCloudModel == ""` and `cfg.STTBaseURL != ""`.
   - TTS: `cfg.TTSModel == ""` and `cfg.TTSBaseURL != ""`.
@@ -316,8 +321,8 @@ of the HA Supervisor's (a persisted boot flag reconciled at start).
    about 1.6 GB: in 16.6 s on the measurement host, about 4.5 minutes at 50 Mbit/s, which is past
    the 120 s `start_period`. The cockpit shows running with health `unhealthy` until the download
    ends, then healthy. Nothing is retried, and nothing needs to be.
-6. **The embed sidecar stays out unless the operator decides otherwise.** See the measurement.
-   Task 3 of the plan exists for that case.
+6. **The embed sidecar stays out** (operator, 2026-12-04). See the measurement. Task 3 of the
+   plan keeps its design in case the decision is reversed.
 
 ## Acceptance
 
