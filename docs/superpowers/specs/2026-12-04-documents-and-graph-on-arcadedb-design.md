@@ -71,7 +71,7 @@ The spike's external `leidenalg` job is not needed.
 
 | Project | Licence, activity | Read | Taken |
 |---|---|---|---|
-| `paperless-ngx/paperless-ngx` | GPL-3.0, ~49k stars, Angular + Django | README and `docs/{usage,index,advanced_usage}.md` on `dev`. docs.paperless-ngx.com answers 403 to automated reads. The second halves of `usage.md` and `advanced_usage.md` were read only as a model summary and must be re-read before a plan | Behaviours in §Design |
+| `paperless-ngx/paperless-ngx` | GPL-3.0, ~49k stars, Angular + Django | README and `docs/{usage,index,advanced_usage}.md` on `dev`. docs.paperless-ngx.com answers 403 to automated reads. Both read in full on 2026-12-04 from `raw.githubusercontent.com` | Behaviours in §Design |
 | `Graphify-Labs/graphify` | Apache-2.0 + MIT, ~157k stars (page figure) | README (v8) and docs.graphify.com/quickstart | Communities, hubs and edge confidence. Its benchmark claims (LOCOMO recall@10 0.497 vs mem0 0.048) are not reproduced and not relied on |
 
 ## LibreChat / Hermes
@@ -111,7 +111,7 @@ statistics), extended functions (vector, text) and vector search.
 | Hubs | `algo.degree`, `algo.pagerank`, `algo.betweenness` | `algo.degree` used for diagnostics only |
 | Related through shared entities | `algo.jaccard`, `algo.adamicAdar`, `algo.knn` (Jaccard), `algo.sameCommunity` | Unused |
 | Graph overview | `algo.graphSummary` | Used for diagnostics |
-| Diversified results | `vector.mmr` (in the jar; signature not documented on the pages read) | Unused; docs owed before use |
+| Diversified results | `vector.mmr`, in the jar: (source, embedding property, options map with a `lambda`). **Undocumented**: the vector-functions and vector-search pages were read in full on 2026-12-04 and mention it only in passing | Not used. An undocumented API is not built on |
 | Match highlighting | **None.** There is no Lucene highlighter jar in `lib/`, and the docs do not mention one | Must be Aura's own. Retrieval already returns passages with `chars=` locators and `exact_terms` |
 | Record history, soft delete, versions | **None documented** | Memory's bitemporal `valid_from`/`valid_to` plus supersede is Aura's own pattern |
 
@@ -132,11 +132,16 @@ inside the document write (memory-graph spike, "What to Avoid").
 2. **Duplicate warning on upload.**
    - **Exact:** on `original_sha256`.
    - **Near-duplicate:** MLT `$similarity` above a floor that is measured, not guessed.
-   - **What the operator sees:** a warning on upload that names the existing files
-     (LibreChat's message). Nothing is rejected or skipped.
+   - **What the operator sees** (paperless v3 behaviour, `docs/usage.md` "Duplicate documents"):
+     - a warning on upload that names the existing files (LibreChat's message); nothing is
+       rejected or skipped;
+     - a **Duplicates** section on the detail page listing the documents with the same
+       checksum, including those in the trash;
+     - a **Duplicates** choice in the list filter.
 3. **Notes on a document.**
-   - **Storage:** a `Note` vertex with a `HAS_NOTE` edge to `IndexedDocument`, under a FULL_TEXT
-     index, so a note is searchable with the document. It lives in the docfields store, which is
+   - **Storage:** a `Note` vertex (text, author, time) with a `HAS_NOTE` edge to
+     `IndexedDocument`, under its own FULL_TEXT index. As in paperless, a plain search does not
+     read notes; a `note:` filter does. It lives in the docfields store, which is
      already per identity.
 4. **Trash.**
    - **Storage:** `trashed_at` and `purge_after` are written on `IndexedDocument` at trash time
@@ -153,7 +158,8 @@ inside the document write (memory-graph spike, "What to Avoid").
    - **Bespoke because:** ArcadeDB has no highlighter. This is the one bespoke piece; the operator
      approved it on 2026-12-04.
 6. **Keyboard shortcuts:** one registry of actions (id, label, group, default keys) and a
-   read-only help sheet on `?`. Rebinding is left out.
+   read-only help sheet on `Shift+?` (paperless). The sheet shows only the keys of the current
+   area. Rebinding is left out.
 7. **Suggestion precedence, stated:** a suggester never overwrites a value the operator set
    (Hermes's `derived < llm < user`, on `set_by`).
 
@@ -244,9 +250,16 @@ Each behaviour is driven through the real agent and the web UI, with its file in
 
 ## Owed before code (CLAUDE.md, PRD-first)
 
-- Read the second halves of paperless's `usage.md` and `advanced_usage.md`.
-- Read the `vector.mmr` docs if MLT diversity is wanted.
-- Re-measure the hybrid floors on code (§Measured, last row) before they shape any similar-documents
-  floor.
-- A dated paragraph in prd.md for the Leiden finding that overturns spike 068, citing this
-  measurement.
+Closed on 2026-12-04:
+- **LibreChat / Hermes:** read (section above).
+- **paperless-ngx:** the full `usage.md` and `advanced_usage.md` were read, downloaded from
+  `raw.githubusercontent.com`. This brought in three things: the duplicate behaviour (accepted,
+  with a Duplicates tab and filter), notes left out of a plain search, and context-dependent
+  shortcuts. The second half of `advanced_usage.md` (filename templates, Celery, parsers,
+  MySQL, barcodes, collation, SSO, GPG) has nothing for plans 1 and 2.
+- **`vector.mmr`:** undocumented, so not used.
+- **PRD:** prd.md §9, 2026-12-04 records the Leiden finding.
+
+Still owed:
+- Re-measure the hybrid floors on code (§Measured, last row) before they shape any
+  similar-documents floor.
