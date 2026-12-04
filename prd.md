@@ -5947,6 +5947,12 @@ servers only at boot.
 - **What it never does.** It never creates or removes a container.
 - **Compose still starts them.** `compose up -d`, run by the updater, by a host boot and by
   `aura.service` after its `compose down`, starts them again. Aura stops them within its 60 s tick.
+- **A sidecar still starting is left to finish.** It is stopped one 5 s tick after it turns
+  healthy.
+  - **Why.** The installer's `compose up -d --wait` fails when a container it waits on exits
+    before it is healthy.
+  - **Measured 2026-12-04, before the fix.** "container aura-tts exited (137)", exit 1.
+  - **After the fix.** `up --wait` exited 0 at 10.9 s, and aura stopped the container 11 s later.
 - **The embedding sidecar stays on** (operator, 2026-12-04). It costs about 0.4 GiB, against
   15–17 ms per turn locally and 1.4–2.1 s in the cloud.
 
@@ -5963,7 +5969,8 @@ servers only at boot.
 - **Total.** STT and TTS together free about 2.8 GiB. That falls inside the spec's 2.7–3.2 GiB,
   which was read per container.
 - **The "attivo" times are warm starts.** A freshly created `aura-tts` took 90 s to turn healthy,
-  because Kokoro fetches from Hugging Face at first start.
+  because Kokoro fetches from Hugging Face at first start. It has no volume, and
+  `aura.service`'s `compose down` recreates it on every host stop.
 
 **What this does not prove:**
 - the lab VM or a client host;

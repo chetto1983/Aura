@@ -29,7 +29,12 @@
 
 **Fail safe**
 - A Docker API that does not answer stops nothing. It shows `unknown` and logs once per change of state, never once per tick.
-- A sidecar is started at most once per process. A failed start, or `unhealthy` after its `start_period`, shows `start_failed` until the next boot.
+- A sidecar is started at most once per process.
+  - A failed start, or a container that is not running again at the next tick, shows `start_failed` until the next boot.
+  - An `unhealthy` container stays `running` with health `unhealthy`.
+  - A container that ran and was then stopped shows `stopped`.
+
+  (Corrected 2026-12-04 by the final review; Call 5 of the spec and the code agree.)
 - The loop never holds the boot. It runs in its own goroutine, ends with serve's context, and leaks nothing (goleak).
 
 **Wire names, exact**
@@ -37,7 +42,7 @@
   - `backend` ∈ `stt | tts | embed`;
   - `state` ∈ `running | stopped | starting | missing | unknown | start_failed`;
   - `health` ∈ `healthy | starting | unhealthy | none`.
-- The route is admin-only, through `callerIsAdmin` (`internal/agui/settings_api_authz.go:53`). It answers 403 otherwise, and 503 `{"error":"sidecars not configured"}` when the loop is not wired (a native process).
+- The route is admin-only, through the parent-mux `RequireCapability(identity.create)` (Decision 1 of Task 1). It answers 403 otherwise, and 503 `{"error":"sidecars not configured"}` when the loop is not wired (a native process).
 - Task 3 adds the refusal code `sidecar_starting` to the embedding preview's `refusals`.
 
 **UI rules**
@@ -71,6 +76,12 @@
 5. **A container that does not exist** (the profile-less sidecar renamed, or a bare Compose without it). Expected: `missing`, never created. → Task 1, `TestEngineMissingIs404`.
 6. **The typed-nil footgun on the optional status provider in `agui`.** Expected: an unwired loop answers 503, not a panic, as `serve_voice.go` avoids for the voice clients. → Task 1, `TestSidecarsRouteUnwired`.
 7. **A stopped container's stale health.** Docker keeps `Health.Status: unhealthy` on an exited container (measured 2026-12-04). Expected: the status says `stopped` with health `none`, never `unhealthy`. → Task 1, `TestEngineDocker` "exited with stale health".
+8. **`install.sh` re-run on a cloud-routed host** (found by the final review, 2026-12-04).
+   - **Risk:** `compose up -d --wait` fails if the loop stops a sidecar before it is healthy.
+   - **Expected:** an unwanted starting container is left to settle, and stopped one settle tick
+     later.
+   - **Test:** `TestLoopLetsAnUnwantedStartingContainerSettle`, plus the live rerun in the
+     verification file.
 
 ## Decisions taken while writing this plan
 

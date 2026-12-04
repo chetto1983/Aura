@@ -377,3 +377,70 @@ STT was in the cloud and stopped in both rows.
 - **Telegram voice notes**, in either direction.
 - **The socket proxy as the loop's path**, as for Task 1.
 - **No real model ran.** No chat turn was needed.
+
+## Final whole-branch review (2026-12-04)
+
+An independent reviewer read `d62d10c..5288cbb` against the spec, the plan and CLAUDE.md, and
+reran the package tests. It found one Important and six Minors. Every one is fixed, in
+`df25e08` and in the docs commit that carries this section.
+
+### Important: the installer's `--wait` against the loop
+
+- **The defect.** `scripts/install.sh:571` runs `docker compose up -d --wait --wait-timeout 300`,
+  and re-running the installer is supported. On a host that routes speech to the cloud, the
+  loop's tick could stop `aura-tts` while it was still starting. Compose then fails the whole
+  `up`, and `set -e` would abort the installer on a stack that was fine.
+- **Reproduced on this stack**, TTS in the cloud, aura `5288cbb`:
+  - When `up --wait` led the tick by about 3.5 s, compose won: Kokoro ignores SIGTERM while it starts,
+    so the stop waited 10 s for SIGKILL, and it turned healthy first.
+  - When `up --wait` started 0.3 s before the tick:
+
+    | Time (UTC) | Event |
+    |---|---|
+    | 13:38:30.7 | `compose up -d --wait --wait-timeout 300 aura-tts` |
+    | 13:38:30.95 | the container starts; the tick stops it while it is still starting |
+    | 13:38:41.2 | SIGKILL after the 10 s grace, exit 137 |
+    | 13:38:41.6 | compose: "container aura-tts exited (137)", exit 1 |
+
+- **The fix, `df25e08`.**
+  - An unwanted container whose health is `starting` is left to finish, and reported as
+    `starting`.
+  - It is stopped one 5 s settle tick after its health settles.
+  - One that is already settled at boot is still stopped at once.
+  - Test: `TestLoopLetsAnUnwantedStartingContainerSettle`.
+- **Live rerun on `df25e08`, with the same 0.3 s lead:**
+
+  | Time (UTC) | Event |
+  |---|---|
+  | 13:43:06.0 | `compose up -d --wait --wait-timeout 300 aura-tts` |
+  | 13:43:06.4 | the tick sees it starting and leaves it (`state=starting health=starting`) |
+  | 13:43:16.6 | the first passing healthcheck |
+  | 13:43:16.9 | compose: "Healthy", exit 0 |
+  | 13:43:27.8 | the loop stops it (`action=stop`), exit 0 |
+
+### Minors
+
+| # | Finding | Fixed in |
+|---|---|---|
+| 2 | `aura-tts` has no volume, so a freshly created one fetches from Hugging Face at first start (the 90 s of scene 0, Task 2), against the spec's "no download is needed" | the spec's Goals and prd.md §17 now say so; no volume added, because the cost predates this design |
+| 3 | The plan's constraints still said `unhealthy` means `start_failed` and that the route used `callerIsAdmin`; the spec's endpoint shape had no `backend` and no envelope | plan and spec corrected |
+| 4 | A container the loop started, that ran and was then stopped by hand, read "did not start" | `df25e08`: it reads `stopped`. Test: `TestLoopStartedThenStoppedIsStopped` |
+| 5 | A running but unhealthy line never refreshed on its own, and its dot was green | `df25e08`: the daemon and the cockpit re-check it every 5 s, and the dot is the warning colour |
+| 6 | `aura-media-index` reads the STT setting on each run, so between saving STT back to local and the restart it posts to a stopped `aura-stt` | the spec records the window; ingest retries the file (`cmd/aura-media-index/main.go:35-40`) |
+| 7 | The `dockerClientFromEnv` comment cited moby client v0.5.0 | `df25e08`: it cites v0.6.3 (`client.go:190-261`), and the code was rechecked: no network I/O |
+
+### Gates on `df25e08`
+
+- **Go:**
+  - `go test -race` on `internal/localsidecars`: 98.0%;
+  - pre-commit gofmt, vet, lint, file-size and dup.
+- **Web:**
+  - vitest on `sidecarsApi.test.ts` and `SidecarStatus.test.tsx`: 23 tests;
+  - `tsc`, `oxlint --type-aware` and prettier.
+
+### What this does not prove
+
+- **A real installer run.** The race was reproduced with `compose up -d --wait` on one service,
+  not through `scripts/install.sh` on a client host.
+- **STT under the same race.** STT's first start downloads 1.6 GB, and its volume was empty here.
+  The rule is the same, and the unit test covers it.

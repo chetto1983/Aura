@@ -19,8 +19,14 @@ local, the container is started again.
   below).
 - **Goal:** the cockpit shows each sidecar's state: wanted or not, running, stopped, starting,
   missing, or unknown.
-- **Goal:** switching back to local works from the cockpit alone. The model files stay in their
-  volumes, so no download is needed (except the case in "Calls made here", item 5).
+- **Goal:** switching back to local works from the cockpit alone.
+  - **STT keeps its model.** It stays in the `aura-stt-models` volume, so no download is needed,
+    except in the case in "Calls made here", item 5.
+  - **TTS has no volume (corrected 2026-12-04, final review).** A freshly created `aura-tts`
+    fetches from Hugging Face at its first start: 90 s against 10 s warm, measured 2026-12-04.
+    `aura.service` stops the stack with `compose down`, which removes the containers, so after
+    every host reboot the first switch back to local pays those 90 s. This predates the design:
+    every recreated `aura-tts` paid it before.
 - **Non-goal: the other sidecars.** `aura-llm`, `aura-llama-decide` and `aura-ocr-vl` are already
   opt-in through profiles. `searxng`, `whatsapp`, `aura-gofer` and `aura-pim-mcp` are features,
   not cloud/local choices. They stay as they are.
@@ -92,12 +98,22 @@ latencies, which are recorded, not measured here.
 
 - STT and TTS changes are boot-bound: the setting is saved, and `POST /api/admin/restart` applies
   it (`internal/settings/settings.go` package comment; `internal/agui/settings_api.go:59-61`).
+  - **`aura-media-index` does not wait for the restart (2026-12-04, final review).** It reads the
+    STT setting on each run.
+  - **The window.** Between saving STT back to local and the restart the cockpit asks for, it
+    posts to a stopped `aura-stt`.
+  - **What happens to that file.** Ingest retries any failure other than a missing vision route
+    (`cmd/aura-media-index/main.go:35-40`), so the file is transcribed on a later run.
 - The embedding route changes only through a preview and a confirmed apply, and the apply
   restarts `aura` (`internal/agui/settings_embedding_route.go:228-268`).
 - **The preview probes the route.** For a local route that is a real embed call to the sidecar. If
   the container is stopped, the probe fails and the cockpit shows `probe_failed`.
 
 **What starts the stack.**
+- **The installer** runs `docker compose up -d --wait --wait-timeout 300`
+  (`scripts/install.sh:571`), and re-running it is supported. `--wait` fails the whole `up` when
+  a container it waits on exits before it is healthy. Measured 2026-12-04, with the container
+  stopped while starting: "container aura-tts exited (137)", exit 1. Found by the final review.
 - **The updater** runs `docker compose up -d --pull missing`, for the whole stack or for `aura`
   alone (`deploy/aura-image-update.sh:504-520`), and `up -d --no-deps` for a single service (:361).
 - **The host's boot** runs the same `up -d` through the systemd unit (`deploy/aura.service:25`).
@@ -256,11 +272,17 @@ case the operator reverses the 2026-12-04 decision (plan, Task 3).
   - A container that does not exist is `missing`.
   - A Docker API that does not answer is `unknown`.
 - **The reconcile loop** runs in a goroutine started at boot, never holding the boot, then every
-  60 s:
+  60 s. While a container is not ready (starting or unhealthy) it ticks every 5 s.
   - **Not wanted and running:** stop it.
+    - **Unless it is still starting (2026-12-04, final review).** Then it is left to finish and
+      stopped one 5 s tick after its health settles. By then the installer's `--wait` has seen it
+      healthy.
+    - **Already settled at boot:** stopped at once.
   - **Wanted and stopped** (exited or created): start it, **at most once per process.**
     - A start call that fails, or a container that is not running again at the next tick, is shown
       as `start_failed` until the next boot.
+    - **A container that ran after the start and was then stopped** reads `stopped`, not
+      `start_failed`, because it did start (2026-12-04, final review).
     - A running container that is unhealthy is shown as running with health `unhealthy`, not as
       failed. A first STT boot on a slow line downloads past its `start_period` and becomes healthy
       later.
@@ -290,7 +312,8 @@ case the operator reverses the 2026-12-04 decision (plan, Task 3).
   - **The apply** restarts `aura` on the local route with the sidecar already healthy.
   - **No apply:** the loop stops the sidecar once the hold ends.
 - **The status endpoint.** `GET /api/admin/sidecars` returns
-  `[{name, wanted: bool, state, health}]`, where:
+  `{"sidecars": [{name, backend, wanted: bool, state, health}]}`, where:
+  - `backend` ∈ `stt | tts`;
   - `state` ∈ `running | stopped | starting | missing | unknown | start_failed`;
   - `health` ∈ `healthy | starting | unhealthy | none`.
 
