@@ -571,3 +571,87 @@ cloud in scene A.
 - **An unreadable `aura.settings`, live.** Only the unit test covers the fallback.
 - **The 90 s first start's cause.**
 - **The lab VM, a client host, and aura inside its own container**, as in Tasks 1 and 2.
+
+## On the lab VM, after the merge (2026-12-04)
+
+Operator, 2026-12-04: "Fai il merge", then "adesso sei sul mio pc con la vm accesa", and the
+update applied with "Aggiorna subito".
+
+### Tree and stack
+
+- **Tree:** `361ece3`, the merge into `master`, as the `aura:edge` image the updater pulled.
+  The update finished at 15:47:13 UTC ("the appliance is healthy").
+- **aura inside its own container**, on the appliance's raw `/var/run/docker.sock`
+  (`DOCKER_HOST` empty), with `AURA_IN_CONTAINER=1`.
+- **The VM:** 8 vCPU, 15 GiB, CPU only. The sidecars ran from the stack's own images:
+  `aura-whisper-server:2026.11.30.0634` and `kokoro-fastapi-cpu:v0.10.0`.
+- **Driven through the cockpit's HTTP API** with the operator's session, as the panel does:
+  - `PUT` or `DELETE /api/settings/<key>`;
+  - `POST /api/admin/restart`;
+  - `GET /api/admin/sidecars`.
+- **Before:** no speech row in `aura.settings`, so STT and TTS were local. Both containers had
+  been up for 25 h.
+- **Memory:** "used" from `free -m`. It includes aura's own restarts, so it is an approximate
+  figure.
+
+### Scenes
+
+| Time (UTC) | Event | Used MiB |
+|---|---|---|
+| 15:44:41 | the boot tick: both `running wanted=true healthy` | 6456 |
+| 15:48:43.5 | `PUT AURA_STT_CLOUD_MODEL openai/whisper-large-v3`, then the restart | |
+| 15:49:31.0 | the boot tick stops `aura-stt`, `Exited (0)` | 4715 |
+| 15:49:52.9 | `PUT AURA_TTS_MODEL deepgram/aura-2`, then the restart | |
+| 15:51:01.3 | the boot tick stops `aura-tts`, `Exited (137)`: Kokoro ignores SIGTERM | 3919 |
+| 15:51:29.97 | **"Ripristina" on STT** (`DELETE`), no restart | |
+| 15:52:02.9 | the next tick starts `aura-stt` (`action=start`), 33 s after the delete | |
+| 15:53:11.3 | `running healthy`, 101 s after the delete: Whisper loads in 68 s on this CPU | 5588 |
+| 15:53:40.5 | **"Ripristina" on TTS**, no restart | |
+| 15:54:12.0 | the next tick starts `aura-tts`, 32 s after the delete | |
+| 15:55:17 | a restart from the cockpit, made by the operator | |
+| 15:55:51 | after the boot: both `running wanted=true healthy` | 6815 |
+| 15:56:32 | `POST /api/tts` on the local route: 200, 74 924 B of MP3, 24 kHz mono, 4.9 s | |
+
+- **Saved for real (15:56:47).** The operator saved their own cloud route in the cockpit:
+  - STT `deepgram/nova-3`;
+  - TTS `microsoft/mai-voice-2.1-flash`, voice `it-IT-Grant`.
+
+  They restarted at 15:56:48.
+- **What that restart cut.** It cut a `POST /api/stt` in flight: `context canceled`, 502 after
+  21.7 s. The whisper server had already started on the 4.7 s clip.
+- **After the boot, the ticks stopped both containers:**
+  - `aura-stt` at 15:57:24.8, `Exited (0)`;
+  - `aura-tts` at 15:57:28.6, `Exited (0)`.
+- **The same clip, sent again at 15:57:26.** It was transcribed by the cloud route in 1.2 s:
+  "Prova di misura: il preventivo per il cliente Rossi va inviato entro venerdì.", exactly the
+  text sent to TTS. `aura-stt` was stopping and logged no request. It was one paid call, made
+  without knowing the route had just changed.
+- **End state, left as the operator set it:** both `wanted=false stopped`, used 3957 MiB.
+
+### What this run shows
+
+- **The stops.** The loop stops each speech sidecar after a cockpit save and restart.
+- **"Ripristina" without a restart.** It starts the container again at the next tick: 32–33 s
+  here. That is the deleted-row path, which before this run only a unit test covered.
+- **The saving on this VM.** Both sidecars stopped: about 2.5–2.8 GiB.
+  - **STT alone:** −1.70 GiB, as in the Docker measurement.
+  - **TTS alone:** −0.78 GiB here, against −1.14 GiB in Docker.
+
+### A new Minor (ledger)
+
+- **The status reads `unknown` for about 14 s after a boot that stops Kokoro.**
+- **Seen** 15:50:47–15:50:58.
+- **Why.** The loop publishes the whole tick's status at its end. Kokoro's stop waits 10 s for
+  SIGKILL, so both lines read `unknown` until then. The cockpit shows them as unknown in that
+  window.
+- **Fix:** publish each sidecar's status as soon as it is reconciled. Not fixed yet.
+
+### What this does not prove
+
+- **The socket-proxy path.** The VM runs on the raw socket.
+- **A real installer run** on a client host (`up --wait`).
+- **Ingest's own retry** of a file that failed in the window.
+- **An unreadable `aura.settings`.**
+- **Telegram voice** on either route.
+- **The cloud TTS voice.** No cloud TTS call was made.
+- **The 90 s first start's cause** (Task 4).
