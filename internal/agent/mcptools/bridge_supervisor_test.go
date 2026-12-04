@@ -19,55 +19,6 @@ import (
 	"github.com/chetto1983/aura/internal/mcp"
 )
 
-// scriptedOpen is the redial seam driven directly against real in-memory SDK
-// sessions: each open() call either fails with errs[i] (if scripted) or dials a
-// brand-new server/client pair over a fresh net.Pipe — a genuine "restarted
-// peer", not a hand-rolled double. No hand-written mcptools test double exists
-// anywhere in this package (D-103).
-type scriptedOpen struct {
-	t     *testing.T
-	build func() *sdkmcp.Server
-
-	mu    sync.Mutex
-	dials int
-	errs  []error
-}
-
-func (f *scriptedOpen) open(_, handshakeCtx context.Context, o mcp.SessionOptions) (*sdkmcp.ClientSession, error) {
-	f.mu.Lock()
-	i := f.dials
-	f.dials++
-	var scriptedErr error
-	if i < len(f.errs) {
-		scriptedErr = f.errs[i]
-	}
-	f.mu.Unlock()
-	if scriptedErr != nil {
-		return nil, scriptedErr
-	}
-
-	server := f.build()
-	clientTransport, serverTransport := sdkmcp.NewInMemoryTransports()
-	serverSession, err := server.Connect(context.Background(), serverTransport, nil)
-	if err != nil {
-		return nil, err
-	}
-	f.t.Cleanup(func() { _ = serverSession.Close() })
-	return connectClient(handshakeCtx, clientTransport, o)
-}
-
-func (f *scriptedOpen) dialCount() int {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return f.dials
-}
-
-func readOnlyLookupServer() *sdkmcp.Server {
-	server := sdkmcp.NewServer(&sdkmcp.Implementation{Name: "fixture", Version: "0.0.1"}, nil)
-	server.AddTool(mustTool("lookup", "Look something up.", nil, &sdkmcp.ToolAnnotations{ReadOnlyHint: true}), trivialToolHandler)
-	return server
-}
-
 // attachedMountedServer builds a MountedServer with an initial session over a
 // fixture built by build(), wired for redial through a scriptedOpen. The initial
 // connect deliberately bypasses the fixture's dial counter/error script — those
