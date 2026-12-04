@@ -204,7 +204,7 @@ func upgradeNoticeGoal(task Task) string {
 }
 
 // ConsentPausedAgentJobs lists the agent_jobs paused for their consent whose owner is an
-// identity, across owners.
+// identity not deactivated, across owners.
 func (s *Store) ConsentPausedAgentJobs(ctx context.Context) ([]Task, error) {
 	rows, err := s.q.ListConsentPausedAgentJobs(ctx)
 	if err != nil {
