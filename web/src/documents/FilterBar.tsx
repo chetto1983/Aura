@@ -62,7 +62,8 @@ export function FilterBar(props: FilterBarProps) {
     filter.fileType !== 'documents' ||
     filter.custom.length > 0 ||
     !filter.includeUnreviewed ||
-    filter.needsReview;
+    filter.needsReview ||
+    filter.duplicates;
 
   const advanced = (
     <>

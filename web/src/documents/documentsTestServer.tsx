@@ -117,6 +117,7 @@ export const DETAILS: Readonly<Record<string, Detail>> = {
       true,
     ),
     rejections: [],
+    duplicates: [{ id: 'd9', file_name: 'uploads/fattura_2026_044 copia.pdf' }],
     history: [
       {
         field: 'type',
@@ -142,6 +143,7 @@ export const DETAILS: Readonly<Record<string, Detail>> = {
       true,
     ),
     rejections: [],
+    duplicates: [],
     history: [],
   },
 };

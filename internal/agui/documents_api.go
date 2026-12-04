@@ -80,6 +80,7 @@ type documentsFilter struct {
 	Search            string                   `json:"q"`
 	IncludeUnreviewed *bool                    `json:"include_unreviewed"`
 	NeedsReview       bool                     `json:"needs_review"`
+	Duplicates        bool                     `json:"duplicates"`
 	SearchMode        string                   `json:"search_mode"`
 	FileType          string                   `json:"file_type"`
 	Inbox             bool                     `json:"inbox"`
@@ -93,15 +94,16 @@ func (f documentsFilter) query() docfields.ListQuery {
 			Types: f.Type, Counterparties: f.Counterparty, Tags: f.Tags, TagsAll: f.TagsMode == "all",
 			DateFrom: f.DateFrom, DateTo: f.DateTo, IncludeUnreviewed: f.IncludeUnreviewed == nil || *f.IncludeUnreviewed,
 		},
-		Exclude:     arcadedb.FieldFilter{Types: f.TypeNot, Counterparties: f.CounterpartyNot, Tags: f.TagsNot},
-		Unassigned:  f.Unassigned,
-		Search:      f.Search,
-		NeedsReview: f.NeedsReview,
-		SearchMode:  f.SearchMode,
-		FileType:    docfields.NormalizeFileType(f.FileType),
-		Inbox:       f.Inbox,
-		SourceKeys:  f.SourceKeys,
-		Custom:      f.Custom,
+		Exclude:        arcadedb.FieldFilter{Types: f.TypeNot, Counterparties: f.CounterpartyNot, Tags: f.TagsNot},
+		Unassigned:     f.Unassigned,
+		Search:         f.Search,
+		NeedsReview:    f.NeedsReview,
+		DuplicatesOnly: f.Duplicates,
+		SearchMode:     f.SearchMode,
+		FileType:       docfields.NormalizeFileType(f.FileType),
+		Inbox:          f.Inbox,
+		SourceKeys:     f.SourceKeys,
+		Custom:         f.Custom,
 	}
 }
 

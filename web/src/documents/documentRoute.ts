@@ -67,6 +67,7 @@ export function readDocumentQuery(search: string): DocumentQuery {
       search: params.get('q') ?? '',
       inbox: params.get('inbox') === 'true',
       needsReview: params.get('needs_review') === 'true',
+      duplicates: params.get('duplicates') === 'true',
       includeUnreviewed: params.get('include_unreviewed') !== 'false',
       tagsMode: params.get('tags_mode') === 'all' ? 'all' : 'any',
       dateFrom: params.get('date_from') ?? '',

@@ -84,6 +84,16 @@ export default function DocumentsWorkspace({ upload }: { readonly upload?: React
         {t('documents.workspace.suggestions')}{' '}
         <span className="ml-1">{count.data?.total ?? '—'}</span>
       </Button>
+      <Button
+        size="sm"
+        variant={filter.duplicates ? 'default' : 'outline'}
+        aria-pressed={filter.duplicates}
+        onClick={() => {
+          changeFilter({ ...filter, duplicates: !filter.duplicates });
+        }}
+      >
+        {t('documents.workspace.duplicates')}
+      </Button>
       <Select
         size="sm"
         className="min-h-[44px] w-auto md:min-h-8"

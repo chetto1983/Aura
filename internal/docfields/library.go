@@ -42,8 +42,9 @@ type DocumentRow struct {
 // DocumentDetail is one document with what the operator rejected and its history.
 type DocumentDetail struct {
 	DocumentRow
-	Rejections []ValueRef `json:"rejections"`
-	History    []Event    `json:"history"`
+	Rejections []ValueRef    `json:"rejections"`
+	History    []Event       `json:"history"`
+	Duplicates []DocumentRef `json:"duplicates"`
 }
 
 // ListQuery filters, orders and pages the library. Fields holds the label ids a document must
@@ -53,7 +54,8 @@ type DocumentDetail struct {
 // index. Inbox includes records without reviewed_at, independently of NeedsReview suggestions.
 // FileType defaults to documents; all explicitly includes media, code and unknown extensions.
 // SourceKeys and SourcePrefixes are a scope: the objects named, or any below a folder. DocumentIDs
-// narrows to known documents by the id the search returns.
+// narrows to known documents by the id the search returns. DuplicatesOnly keeps the documents
+// whose bytes another document also holds.
 // Sort is a column of sortColumns, descending with a leading "-".
 type ListQuery struct {
 	Fields         arcadedb.FieldFilter
@@ -68,6 +70,7 @@ type ListQuery struct {
 	DocumentIDs    []string
 	Custom         []CustomFilter
 	NeedsReview    bool
+	DuplicatesOnly bool
 	Sort           string
 	Offset         int
 	Limit          int
@@ -188,6 +191,9 @@ func (s *Store) Document(ctx context.Context, identityID, documentID string) (Do
 		return DocumentDetail{}, err
 	}
 	detail := DocumentDetail{DocumentRow: found[0], Rejections: []ValueRef{}, History: []Event{}}
+	if detail.Duplicates, err = duplicatesOf(ctx, c, detail.DocumentRow); err != nil {
+		return DocumentDetail{}, err
+	}
 	if detail.RecordID == "" {
 		return detail, nil
 	}
@@ -292,6 +298,9 @@ func libraryPredicates(q ListQuery, params map[string]any) ([]string, error) {
 	}
 	if q.NeedsReview {
 		out = append(out, "df_needs_review = true")
+	}
+	if q.DuplicatesOnly {
+		out = append(out, duplicatesPredicate)
 	}
 	out = append(out, workspacePredicates(q, params)...)
 	return out, nil

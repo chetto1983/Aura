@@ -103,6 +103,8 @@ export interface DocumentsFilter {
   readonly dateTo: string;
   readonly search: string;
   readonly needsReview: boolean;
+  /** True keeps the documents whose bytes another document also holds. */
+  readonly duplicates: boolean;
   /** False keeps only the values the operator set or accepted. */
   readonly includeUnreviewed: boolean;
 }
@@ -122,6 +124,7 @@ export const EMPTY_FILTER: DocumentsFilter = {
   dateTo: '',
   search: '',
   needsReview: false,
+  duplicates: false,
   includeUnreviewed: true,
 };
 
@@ -144,6 +147,7 @@ export function documentsQuery(filter: DocumentsFilter, page: DocumentsPageReque
   if (filter.dateTo !== '') params.set('date_to', filter.dateTo);
   if (filter.search.trim() !== '') params.set('q', filter.search.trim());
   if (filter.needsReview) params.set('needs_review', 'true');
+  if (filter.duplicates) params.set('duplicates', 'true');
   if (!filter.includeUnreviewed) params.set('include_unreviewed', 'false');
   params.set('file_type', filter.fileType);
   params.set('search_mode', filter.searchMode);
@@ -202,11 +206,18 @@ export interface HistoryEvent {
   readonly at: string;
 }
 
-/** One document as its detail reads it: its values, the suggestions the operator rejected, and
- * its history. */
+/** A document named for a link (docfields.DocumentRef). */
+export interface DocumentRef {
+  readonly id: string;
+  readonly file_name: string;
+}
+
+/** One document as its detail reads it: its values, the suggestions the operator rejected, its
+ * history, and the other documents with the same bytes. */
 export interface DocumentDetail extends DocumentRow {
   readonly rejections: readonly DiffValue[];
   readonly history: readonly HistoryEvent[];
+  readonly duplicates: readonly DocumentRef[];
 }
 
 export type ValueSource = 'rule' | 'extractor' | 'copied' | 'classifier' | 'llm';
@@ -265,6 +276,7 @@ export function filterBody(filter: DocumentsFilter): Record<string, unknown> {
     q: filter.search.trim(),
     include_unreviewed: filter.includeUnreviewed,
     needs_review: filter.needsReview,
+    duplicates: filter.duplicates,
     file_type: filter.fileType,
     search_mode: filter.searchMode,
     inbox: filter.inbox,
