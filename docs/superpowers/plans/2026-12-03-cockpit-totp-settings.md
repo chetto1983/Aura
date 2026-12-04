@@ -244,7 +244,7 @@
 - [x] **Step 3: Implement**, reusing the marker-clear from Task 3. Do not write it a second time.
 - [x] **Step 4: Run** the tests, typecheck and oxlint.
 - [x] **Step 5: Commit**, with the title `feat(cockpit): change the password from Settings; a reset clears the first-login marker`.
-- [ ] **Step 6: Live.**
+- [x] **Step 6: Live.**
   - The test identity changes its password again from Settings and signs in with the new one.
   - The operator sees the "Cambia password" form in their section without using it, and confirms the screen.
   - The closing section of the verification file says what it does not prove: Telegram and the mini app, which are outside the password gate; trusted devices.
