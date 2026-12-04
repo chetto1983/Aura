@@ -123,3 +123,132 @@ protocol) for [:::2375]".
 - **Aura itself.** It did not run, so no loop existed yet: these are the sidecars and Docker alone.
 - **The cloud latencies.** They are `.env.example`'s record, not measured here.
 - **STT and TTS under concurrent load.** Each was measured alone.
+
+## Task 1, live in the cloud dev container (2026-12-04)
+
+Operator, 2026-12-04: "Parti pure". This run was not on the lab VM: this session cannot reach it.
+Task 1, Step 1 (the VM's own figures) and Step 7 (the live run on the VM) are still to do there.
+
+### Tree and stack
+
+- **Tree:** `8f81b2d` for scenes 1 to 3, and `7e288d6`, the log fix below, for scene 4. The SPA
+  was rebuilt from the same tree into `internal/webui/dist` of a scratch worktree, not committed.
+- **Aura:** `aura serve` ran natively, on the `single_user_hardened` profile, against a disposable
+  database `aura_e2e`, with `AURA_IN_CONTAINER=1` forced so the loop runs.
+  - Docker was reached through the raw socket (`DOCKER_HOST` unset), as in the default install.
+  - A shell loop restarted it on a clean exit, standing in for Compose's
+    `restart: unless-stopped`. The cockpit's "Riavvia Aura" therefore ran its real path: 202, a
+    drain, exit 0, then a new process.
+- **The containers:** `aura-postgres`, `aura-arcadedb`, `aura-llama-embed` and `aura-stt`, from
+  `compose.yaml`, `compose.cpu.yaml` and `.github/compose.ci-cache.yaml`, plus a run-only overlay:
+  - Docker Hub answered 429, so Postgres and ArcadeDB came from `mirror.gcr.io` at the same
+    digests;
+  - `aura-stt` ran on the host network, behind this sandbox's egress proxy, to download its model.
+- **Method:**
+  - Scenes 1 and 3 were driven through the cockpit by Playwright, signed in as the operator, in
+    Italian: the same clicks the operator makes.
+  - Scene 2 used `docker compose up -d`.
+  - Scene 4 used `cockpit.py`, the operator's API session.
+  - Container events came from `docker events`, and the loop's lines from the daemon's log.
+
+### Scene 1: STT to the cloud, from the cockpit
+
+**Path:** Settings → "Sidecar e backend cloud" → "Modello cloud speech-to-text" →
+`openai/whisper-large-v3` → "Salva impostazioni runtime" → "Riavvia Aura".
+
+| Time (UTC) | Event |
+|---|---|
+| 12:39:27.5 | "Riavvia Aura" clicked; the note named `AURA_STT_CLOUD_MODEL` |
+| 12:39:32.6 | the old process exits 0 after its drain |
+| 12:39:33.6 | the new process starts |
+| 12:39:37.4 | `aura-stt`: kill, stop, die. The loop logs `state=stopped wanted=false` |
+| 12:39:38.1 | the page reloads by itself (the restart watch) |
+| 12:39:41.2 | the cockpit line reads "STT: cloud — container locale spento" |
+
+The stop came 3.8 s after the new process started, and 9.9 s after the click. `docker ps -a`
+showed `aura-stt` as `Exited (0)`.
+
+### Scene 2: `docker compose up -d` brings it back, and the loop stops it again
+
+| Time (UTC) | Event |
+|---|---|
+| 12:39:54.4 | `compose up -d aura-stt`: start |
+| 12:40:04.5 | healthy |
+| 12:40:37.5 | the loop's next tick stops it: kill, stop, die |
+
+The second stop came 43 s after the `up`, inside the 60 s interval (Review Focus 3).
+
+**Found here and fixed:**
+- **The second stop left no line in the log.** The loop logged only changes of state, and
+  between two ticks the state had gone from stopped to stopped.
+- **The fix, `7e288d6`:** every successful stop and start is logged with `action=stop` or
+  `action=start`. A state that holds, and a failure that repeats, are still logged once.
+- **Verified in scene 4.**
+
+### Scene 3: back to local, from the cockpit
+
+**Path:** the same field → "Usa il sidecar locale" → save → "Riavvia Aura". After the automatic
+reload the page was not reloaded again, so the change of line is the panel's own 5 s poll.
+
+| Time (UTC) | Event |
+|---|---|
+| 12:41:02.2 | "Riavvia Aura" clicked |
+| 12:41:08.3 | the new process starts |
+| 12:41:12.3 | the loop starts `aura-stt` (`state=starting`) |
+| 12:41:15.5 | the cockpit line reads "STT: locale — avvio in corso" |
+| 12:41:22.4 | Docker reports it healthy |
+| 12:41:27.3 | the loop's settle tick sees it healthy (`state=running`) |
+| 12:41:28.8 | the cockpit line reads "STT: locale — attivo", with no reload |
+
+**A real transcription after the switch back.** `POST /api/stt` with the 9.2 s Italian note from
+the pre-measurement, through the cockpit's session, answered 200 in 9.97 s. The text was right
+(the same "42" as before), and the `aura-stt` log shows the `POST /v1/audio/transcriptions`.
+
+### Scene 4: the log fix, live
+
+**Steps:**
+1. `PUT /api/settings/AURA_STT_CLOUD_MODEL`, then `POST /api/admin/restart`, both as the operator.
+2. The boot tick stopped `aura-stt` at 12:43:08.1, logged with `action=stop`.
+3. `compose up -d aura-stt` started it.
+4. The next tick stopped it again at 12:44:08.2, logged with `action=stop`.
+
+**Two lines, one per stop.** In between, `GET /api/admin/sidecars` still said `stopped`: the
+status is the last tick's, so after an outside `up` it can be up to 60 s behind.
+
+### Memory, this host
+
+| STT route | `aura-stt` | Host memory in use (`free -m`) |
+|---|---|---|
+| cloud (container exited) | not running | 1903 MiB |
+| local (idle, healthy, 20 s after start) | 1.689 GiB | 3639 MiB |
+
+The difference is 1736 MiB, which is `aura-stt`.
+
+### Gates on the committed tree
+
+- **Go:**
+  - `go test -race` on `internal/localsidecars` (97.9%) and `internal/dockerfind` (100%);
+  - the `agui` route tests;
+  - the `cmd/aura` wiring and admin-gate tests;
+  - the whole `internal/sandbox/usersandbox` unit suite;
+  - `golangci-lint` on the touched packages: 0 issues.
+- **Web:**
+  - vitest on `src/settings` and `src/i18n`: 65 files, 848 tests;
+  - `tsc`, `oxlint --type-aware`, prettier, the lint contract and jscpd.
+- **Pre-commit hooks:** gofmt, vet, lint, file-size and dup, on both commits.
+
+### What this does not prove
+
+- **The lab VM and the clients' machines.** That covers their Compose, their GPU, a real
+  `restart: unless-stopped` of the `aura` container, and the real updater. All of that is Step 7
+  on the VM.
+- **The cloud transcription.** No OpenRouter key was set, so no voice note was transcribed
+  through the cloud while `aura-stt` was stopped. That is also on the VM, with Telegram.
+- **The socket proxy as the loop's path.** The proxy was measured to allow start and stop (first
+  section), but the loop ran here over the raw socket.
+- **These were checked by tests only, not live:**
+  - a member refused with 403 (`TestDeploymentControlRoutesRequireAnAdmin`);
+  - an unreachable daemon showing `unknown` and stopping nothing (`TestLoopUnknownStopsNothing`,
+    `TestEngineDocker`);
+  - the English lines (`SidecarStatus.test.tsx`).
+- **No real model ran.** The LLM was the skill's hand endpoint, and no chat turn was needed.

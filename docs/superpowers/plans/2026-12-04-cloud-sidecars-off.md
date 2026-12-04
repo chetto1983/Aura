@@ -136,7 +136,7 @@
   - `agui.SidecarStatus` mirrors `Status`. `(*Server) SetSidecars(func() []SidecarStatus)` registers the snapshot, so `agui` does not import `localsidecars`.
   - `sidecarsApi.ts`: `fetchSidecars(): Promise<SidecarStatus[]>`.
 
-- [ ] **Step 1: Measure on the lab VM, before any code.** A CPU host was already measured on 2026-12-04; the verification file's first section has the figures. The VM adds its own:
+- [ ] **Step 1: Measure on the lab VM, before any code.** Still to do: this session cannot reach the VM, and the operator chose to go ahead on the 2026-12-04 CPU figures ("Parti pure"). A CPU host was already measured on 2026-12-04; the verification file's first section has the figures. The VM adds its own:
   - Run `docker stats --no-stream aura-stt aura-tts aura-llama-embed`, plus `nvidia-smi --query-gpu=memory.used --format=csv` if the embed sidecar runs on the GPU there.
   - Record the VM's `docker compose version`, and whether `aura` reaches Docker through the raw socket or the proxy.
   - Record which of the three backends the VM currently routes to the cloud.
@@ -176,7 +176,7 @@
   - `npx vitest run src/settings/__tests__/SidecarStatus.test.tsx`, then typecheck and oxlint on the touched files.
   - The coverage measure for the two new packages.
 - [x] **Step 6: Commit**, with the title `feat(sidecars): aura-stt stops while the cockpit routes STT to the cloud`.
-- [ ] **Step 7: Live.**
+- [ ] **Step 7: Live.** A local run in the cloud dev container passed on 2026-12-04 (verification file, "Task 1, live in the cloud dev container"); the VM run below is still to do.
   - In the cockpit, set `AURA_STT_CLOUD_MODEL` and press restart.
   - Within 60 s `aura-stt` is `exited`, and the cockpit line says "cloud — container locale spento".
   - A Telegram voice note is transcribed while `aura-stt` is `exited`, which proves the cloud route.
