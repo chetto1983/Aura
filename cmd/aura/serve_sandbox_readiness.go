@@ -21,9 +21,9 @@ import (
 //
 // The probe RESOLVED a synthetic identity's box until 2026-08-03, on the argument that only a
 // real Resolve proves the image pull, the egress sidecar and the cgroup caps. The argument was
-// right and the price was wrong: /readyz is this container's compose healthcheck and caddy,
-// prometheus and tempo all gate on `aura: service_healthy`, so the probe ran a full Resolve —
-// four volume ensures, a container resume, the whole skills tar
+// right and the price was wrong: /readyz was then this container's compose healthcheck, and
+// caddy, prometheus and tempo all gated on `aura: service_healthy`, so the probe ran a full
+// Resolve — four volume ensures, a container resume, the whole skills tar
 // materialization and an egress launch — every thirty seconds against a two-second budget. Worse,
 // Resolve bumps lastUsed, so the phantom box could never be idle-reaped: one permanently running
 // container plus sidecar plus volume, per deployment, forever. CheckRuntime answers the same

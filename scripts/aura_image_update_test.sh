@@ -50,6 +50,10 @@ source "$repo_root/deploy/aura-image-update.sh"
 declare -F sync_payload >/dev/null || fail "sync_payload undefined after sourcing the updater"
 [[ ! -s "$calls" ]] || fail "sourcing the updater ran it: $(cat "$calls")"
 echo "ok: the updater sources without running"
+# main sources the health waits from the installed payload; the cases below that skip main
+# need them too.
+# shellcheck source=deploy/aura-health.sh
+source "$repo_root/deploy/aura-health.sh"
 
 # Exercise main's sidecar dispatch, not a source-text assertion. No Docker mutation is allowed.
 (
@@ -82,6 +86,11 @@ LIB
 fetch_image_homes() { echo fetched >>"$INSTALL_DIR/fetched"; }
 move_image_registry() { :; }
 LIB
+  # aura_health_test.sh and the apply cases below drive the real waits.
+  cat >"$INSTALL_DIR/deploy/aura-health.sh" <<'LIB'
+wait_healthy() { :; }
+wait_aura_ready() { echo "ready $1" >>"$INSTALL_DIR/readiness"; }
+LIB
   container_image_id() { echo image-id; }
   image_id() { echo image-id; }
   pull_sidecar() { :; }
@@ -89,7 +98,6 @@ LIB
   sync_payload() { UPDATER_CHANGED=0; }
   relink_enabled_units() { :; }
   retire_env_keys() { :; }
-  wait_healthy() { :; }
   refresh_boxes_and_mounts() { :; }
   remove_superseded_images() { :; }
   update_sidecar() { echo "$1" >>"$fixture/updated-services"; }
@@ -105,6 +113,8 @@ LIB
   }
   main
   [[ -e "$fixture/lock-from-defaults" ]] || fail "the updater did not read its defaults from AURA_DEFAULTS_FILE"
+  [[ "$(cat "$INSTALL_DIR/readiness")" == 'ready 600' ]] ||
+    fail "the apply did not wait for /readyz with the health timeout: $(cat "$INSTALL_DIR/readiness" 2>&1)"
   grep -qx aura-cloudflared "$fixture/updated-services" || fail 'cloudflared excluded from update'
   [[ -f "$INSTALL_DIR/fetched" ]] || fail "the tick did not fetch the image homes before deciding"
   # aura.service stops with `compose down`, which orphans every volume an image declares
@@ -136,6 +146,7 @@ LIB
   cat >"$INSTALL_DIR/deploy/aura-image-home.sh" <<'LIB'
 fetch_image_homes() { :; }
 LIB
+  : >"$INSTALL_DIR/deploy/aura-health.sh"
   steps="$fixture/reclaim-steps"
   remove_superseded_images() { echo reclaim >>"$steps"; }
   pull_sidecar() { echo "pull $1" >>"$steps"; }
@@ -154,13 +165,18 @@ LIB
 echo "ok: every tick reclaims superseded images before it pulls, even one that applies nothing"
 
 # aura reports ready only once its memory MCP is mounted, and that sidecar starts after aura. On
-# a stack that is down, aura alone never turned healthy (lab VM, 2026-10-14: 600 s, then exit 1
-# before the stack came up), so the apply brings the whole stack up with it.
-for memory in running stopped; do
+# a stack that is down, aura alone never turned ready (lab VM, 2026-10-14: 600 s, then exit 1
+# before the stack came up), so the apply brings the whole stack up with it. aura's Docker health
+# is liveness, so the apply then polls /readyz itself, and fails when it never answers.
+readyz_probe='exec aura curl -fsS --max-time 3 http://127.0.0.1:9080/readyz'
+apply_case() { # <memory: running|stopped> <readyz: ready|never>
+  local memory="$1" readyz="$2"
   (
-    INSTALL_DIR="$fixture/apply-$memory"
+    INSTALL_DIR="$fixture/apply-$memory-$readyz"
+    HEALTH_TIMEOUT_SECONDS=30
     mkdir -p "$INSTALL_DIR/update"
     cd "$INSTALL_DIR"
+    sleep() { SECONDS=$((SECONDS + $1)); }
     record_status() { :; }
     on_apply_exit() { :; }
     update_dir() { printf '%s/update' "$INSTALL_DIR"; }
@@ -183,17 +199,34 @@ for memory in running stopped; do
       case "$*" in
         'compose ps -q arcadedb-mcp') [[ "$memory" == stopped ]] || echo memory-id ;;
         'compose up -d --pull missing aura' | 'compose up -d --pull missing') echo "docker $*" >>steps ;;
-        'compose exec -T aura aura version' | 'image prune --force') ;;
+        "$readyz_probe")
+          echo "docker $*" >>steps
+          [[ "$readyz" == ready ]] || { echo 'curl: (22) The requested URL returned error: 503' >&2 && return 22; }
+          ;;
+        'compose exec -T aura aura version' | 'image prune --force') echo "docker $*" >>steps ;;
         *) fail "unexpected docker $*" ;;
       esac
     }
-    apply_update >/dev/null
     if [[ "$memory" == running ]]; then want='docker compose up -d --pull missing aura'; else want='docker compose up -d --pull missing'; fi
-    [[ "$(cat steps)" == "relink"$'\n'"$want"$'\n'"wait_healthy aura" ]] ||
-      fail "with the memory MCP $memory, the apply ran: $(tr '\n' ';' <steps)"
+    want="relink"$'\n'"$want"$'\n'"wait_healthy aura"$'\n'"docker $readyz_probe"
+    if [[ "$readyz" == ready ]]; then
+      apply_update >/dev/null
+      [[ "$(head -4 steps)" == "$want" ]] || fail "with the memory MCP $memory, the apply ran: $(tr '\n' ';' <steps)"
+      grep -qx 'docker image prune --force' steps || fail "an apply whose aura turned ready did not finish: $(tr '\n' ';' <steps)"
+    else
+      ! (apply_update >/dev/null 2>err) || fail "an apply went on although aura never answered /readyz"
+      grep -q 'did not answer /readyz within 30s' err || fail "the failed apply did not name /readyz: $(cat err)"
+      [[ "$(head -4 steps)" == "$want" && "$(grep -cx "docker $readyz_probe" steps)" == 7 ]] ||
+        fail "an aura that never turned ready was polled as: $(tr '\n' ';' <steps)"
+      ! grep -q 'aura version\|image prune' steps || fail "the apply went on past /readyz: $(tr '\n' ';' <steps)"
+    fi
   )
+}
+for memory in running stopped; do
+  apply_case "$memory" ready
 done
-echo "ok: a stack that is down comes up whole, and a running one has aura replaced alone"
+apply_case running never
+echo "ok: a stack that is down comes up whole, a running one has aura replaced alone, and both wait for /readyz"
 
 write() {
   mkdir -p "$(dirname "$1")"
@@ -389,124 +422,6 @@ echo "ok: keys no compose file reads any more are removed from .env, and nothing
     fail "the cloudflared default does not follow IMAGE_HOME: $(cat "$INSTALL_DIR/.env")"
 )
 echo "ok: the cloudflared default names IMAGE_HOME"
-
-# A pin change leaves the previous image behind, and `docker image prune` never reclaims it, so
-# every llama.cpp bump would leave hundreds of MB. Same-repository images that no compose pin
-# names are removed; one a container still uses is refused by docker, kept and said so.
-# The SearXNG pin moved from Docker Hub to ghcr.io (2026-10-07): the Docker Hub tags it
-# supersedes are the same image under another registry and must go too.
-# With the containerd image store a digest pin (repo:tag@sha256:...) is stored UNTAGGED, listed
-# as repo <none>, and `docker rmi repo:<none>` is an invalid reference: such an image goes by its
-# ID. Measured on the lab VM (2026-10-11): 8 superseded pins, about 6 GB, the disk at 99%.
-local_images=(
-  "ghcr.io/ggml-org/llama.cpp server-vulkan-b10951 sha256:llama-new"
-  "ghcr.io/ggml-org/llama.cpp server-vulkan sha256:llama-old"
-  "ghcr.io/ggml-org/llama.cpp server-cuda-b10884 sha256:llama-in-use"
-  "ghcr.io/searxng/searxng 2026.10.4-d48c4b555 sha256:searx-new"
-  "searxng/searxng 2026.9.13-d4ce87c23 sha256:searx-hub"
-  "searxng/searxng 2026.7.26-b060c780d sha256:searx-old"
-  "hwdsl2/whisper-server latest sha256:whisper"
-  "ghcr.io/hwdsl2/other-whisper latest sha256:other-whisper"
-  "grafana/grafana <none> sha256:grafana-new"
-  "grafana/grafana <none> sha256:grafana-old"
-  "ghcr.io/chetto1983/aura edge sha256:aura"
-  "ghcr.io/chetto1983/aura-sandbox edge sha256:box"
-  "<none> <none> sha256:dangling"
-)
-compose_images=(
-  ghcr.io/ggml-org/llama.cpp:server-vulkan-b10951
-  ghcr.io/searxng/searxng:2026.10.4-d48c4b555
-  hwdsl2/whisper-server:latest@sha256:whisper
-  grafana/grafana:13.2.3@sha256:grafana-new
-  ghcr.io/chetto1983/aura:edge
-)
-local_image_id() {
-  local repo tag id
-  for line in "${local_images[@]}"; do
-    read -r repo tag id <<<"$line"
-    [[ "$repo:$tag" != "$1" ]] || { echo "$id"; return 0; }
-  done
-  return 1
-}
-docker() {
-  echo "docker $*" >>"$calls"
-  case "$1 ${2:-}" in
-    "compose config") printf '%s\n' "${compose_images[@]}" ;;
-    "image inspect")
-      # With the containerd image store an image's Id is the digest a pin names.
-      local ref="${*: -1}"
-      case "$ref" in
-        *@sha256:*) echo "sha256:${ref##*@sha256:}" ;;
-        *) local_image_id "$ref" ;;
-      esac
-      ;;
-    "images --no-trunc")
-      local format="${*: -1}" line repo tag id out
-      for line in "${local_images[@]}"; do
-        read -r repo tag id <<<"$line"
-        out="${format//'{{.Repository}}'/$repo}"
-        out="${out//'{{.Tag}}'/$tag}"
-        echo "${out//'{{.ID}}'/$id}"
-      done
-      ;;
-    "rmi "*)
-      [[ "$2" != *'<none>'* ]] || { echo "Error response from daemon: invalid reference format" >&2; return 1; }
-      [[ "$2" != "ghcr.io/ggml-org/llama.cpp:server-cuda-b10884" ]] || {
-        echo "Error response from daemon: conflict: image is being used by running container" >&2
-        return 1
-      }
-      ;;
-    *) fail "unexpected docker $*" ;;
-  esac
-}
-: >"$calls"
-remove_superseded_images >"$fixture/images.out" || fail "a refused removal failed the tick"
-removed="$(sed -n 's/^docker rmi //p' "$calls" | LC_ALL=C sort | tr '\n' ' ')"
-[[ "$removed" == "ghcr.io/ggml-org/llama.cpp:server-cuda-b10884 ghcr.io/ggml-org/llama.cpp:server-vulkan searxng/searxng:2026.7.26-b060c780d searxng/searxng:2026.9.13-d4ce87c23 sha256:grafana-old " ]] ||
-  fail "removal attempts were: $removed"
-grep -q 'server-vulkan superseded' "$fixture/images.out" || fail "a removed image was not reported"
-grep -q 'grafana/grafana sha256:grafana-old superseded' "$fixture/images.out" ||
-  fail "a removed untagged image was not reported by repository and ID: $(cat "$fixture/images.out")"
-! grep -q 'server-cuda-b10884 superseded' "$fixture/images.out" || fail "an image docker refused was reported as removed"
-grep -q 'server-cuda-b10884 kept: .*being used by running container' "$fixture/images.out" ||
-  fail "an image docker refused was not reported with docker's reason: $(cat "$fixture/images.out")"
-echo "ok: images no pin names any more are removed, untagged ones by ID, and a refusal is reported"
-
-# After the bridge moved a host, the ghcr copy of every image is superseded by its GitLab pin:
-# the two homes are one repository to the cleanup. The box images live in .env, not compose,
-# and are pinned the same way. A ghcr name on the same image ID as its pin (whisper keeps its
-# digest) is skipped like any pinned image.
-[[ "$(image_repository registry.gitlab.com/chetto1983/aura/aura-caddy:edge)" == "$(image_repository ghcr.io/chetto1983/aura-caddy:edge)" ]] ||
-  fail "the two homes are two repositories: $(image_repository registry.gitlab.com/chetto1983/aura/aura-caddy:edge)"
-[[ "$(image_repository registry.gitlab.com/chetto1983/aura/aura:edge)" == chetto1983/aura ]] ||
-  fail "the GitLab aura is $(image_repository registry.gitlab.com/chetto1983/aura/aura:edge)"
-(
-  INSTALL_DIR="$fixture/bridge-images"
-  mkdir -p "$INSTALL_DIR"
-  printf '%s\n' AURA_SANDBOX_IMAGE=registry.gitlab.com/chetto1983/aura/aura-sandbox:edge \
-    AURA_SANDBOX_EGRESS_IMAGE=registry.gitlab.com/chetto1983/aura/aura-egress:edge >"$INSTALL_DIR/.env"
-  local_images=(
-    "registry.gitlab.com/chetto1983/aura/aura-caddy edge sha256:caddy-new"
-    "ghcr.io/chetto1983/aura-caddy edge sha256:caddy-old"
-    "registry.gitlab.com/chetto1983/aura/aura-sandbox edge sha256:box-new"
-    "ghcr.io/chetto1983/aura-sandbox edge sha256:box-old"
-    "registry.gitlab.com/chetto1983/aura/aura-egress edge sha256:egress-new"
-    "ghcr.io/chetto1983/aura-egress edge sha256:egress-old"
-    "registry.gitlab.com/chetto1983/aura/aura-whisper-server <none> sha256:c6c6"
-    "ghcr.io/chetto1983/aura-whisper-server <none> sha256:c6c6"
-    "aura-sandbox lab-browser-sidecar-20261011-03 sha256:lab-box"
-  )
-  compose_images=(
-    registry.gitlab.com/chetto1983/aura/aura-caddy:edge
-    registry.gitlab.com/chetto1983/aura/aura-whisper-server:2026.10.08.1056@sha256:c6c6
-  )
-  : >"$calls"
-  remove_superseded_images >"$fixture/bridge-images.out"
-  removed="$(sed -n 's/^docker rmi //p' "$calls" | LC_ALL=C sort | tr '\n' ' ')"
-  [[ "$removed" == "ghcr.io/chetto1983/aura-caddy:edge ghcr.io/chetto1983/aura-egress:edge ghcr.io/chetto1983/aura-sandbox:edge " ]] ||
-    fail "after the bridge, removal attempts were: $removed"
-)
-echo "ok: after a move the ghcr copies are superseded by their GitLab pins, the box images too"
 
 # A service reads a bind-mounted payload file only when it starts, and `compose up` does not
 # recreate it for a changed file: the services mounting a changed path are restarted, a

@@ -56,6 +56,8 @@ appliance-shell:
     - apt-get update -qq && apt-get install -y -qq --no-install-recommends docker-ce-cli docker-compose-plugin
   script:
     - bash scripts/aura_image_update_test.sh
+    - bash scripts/aura_image_reclaim_test.sh
+    - bash scripts/aura_health_test.sh
     - bash scripts/aura_update_consent_test.sh
     - bash scripts/aura_image_home_test.sh
     - bash scripts/aura_update_mcp_restart_test.sh

@@ -7,11 +7,12 @@
 #   1. pulls aura and installs the payload that image carries (compose files, this script, its
 #      units, sidecar config) wherever it differs from the host, so a pin or config change made
 #      in the repo reaches every machine; a new updater re-executes itself before going on;
-#   2. replaces aura — it runs its own migrations before its healthcheck reports healthy, so
-#      health IS the bootstrap gate — and, when the payload changed, re-applies the whole stack
-#      exactly as aura.service does at boot, which is how a changed pin lands on Postgres,
-#      ArcadeDB or a model sidecar, then restarts every service that mounts a changed payload
-#      file, which is how a changed garage.toml or Caddyfile reaches its service;
+#   2. replaces aura and waits for its /readyz, the bootstrap gate (aura runs its migrations
+#      before it reports ready; its Docker health is liveness only), and, when the payload
+#      changed, re-applies the whole stack exactly as aura.service does at boot, which is how a
+#      changed pin lands on Postgres, ArcadeDB or a model sidecar, then restarts every service
+#      that mounts a changed payload file, which is how a changed garage.toml or Caddyfile
+#      reaches its service;
 #   3. refreshes the repo-built sidecars on their moving tags and the per-user sandbox boxes,
 #      then restarts aura once if it holds a removed box or an MCP sidecar replaced under it.
 # Third-party images never ride a moving tag here: they change when compose.yaml's pin does.
@@ -55,9 +56,10 @@ UNITS=(aura.service aura-image-update.service aura-image-update.timer)
 # (docs/superpowers/specs/2026-10-13-gitlab-image-bridge-design.md).
 IMAGE_HOMES=(ghcr.io/chetto1983 registry.gitlab.com/chetto1983/aura)
 IMAGE_HOME=ghcr.io/chetto1983
-# Sourced by main from INSTALL_DIR; replacing either counts as a new updater (see sync_payload).
+# Sourced by main from INSTALL_DIR; replacing any counts as a new updater (see sync_payload).
 CONSENT_LIB=deploy/aura-update-consent.sh
 IMAGE_HOME_LIB=deploy/aura-image-home.sh
+HEALTH_LIB=deploy/aura-health.sh
 
 container_image_id() {
   local container_id
@@ -69,25 +71,10 @@ container_image_id() {
   docker inspect --format '{{.Image}}' "${container_id}"
 }
 
-service_is_healthy() {
-  local container_id state health
-  container_id="$(docker compose ps -q "$1")"
-  [[ -n "${container_id}" ]] || return 1
-  state="$(docker inspect --format '{{.State.Status}}' "${container_id}")"
-  health="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "${container_id}")"
-  [[ "${state}" == 'running' && ("${health}" == 'healthy' || "${health}" == 'none') ]]
-}
-
-wait_healthy() {
-  local svc="$1" deadline=$((SECONDS + HEALTH_TIMEOUT_SECONDS))
-  until service_is_healthy "${svc}"; do
-    if ((SECONDS >= deadline)); then
-      echo "${svc} did not become healthy within ${HEALTH_TIMEOUT_SECONDS}s" >&2
-      docker compose ps "${svc}" >&2
-      exit 1
-    fi
-    sleep 2
-  done
+# aura's Docker health says only that it is alive; an apply goes on once it is ready as well.
+wait_aura() {
+  wait_healthy aura
+  wait_aura_ready "${HEALTH_TIMEOUT_SECONDS}" || exit 1
 }
 
 env_value() {
@@ -153,8 +140,9 @@ sync_payload() {
     [[ "$(file_sha256 "${INSTALL_DIR}/${rel}")" == "${sum}" ]] || changed+=("${rel}")
   done <"${work}/payload_manifest.txt"
   # This tick already sourced the old libraries; only a fresh process reads the new.
-  [[ " ${changed[*]} " != *" ${CONSENT_LIB} "* && " ${changed[*]} " != *" ${IMAGE_HOME_LIB} "* ]] ||
-    UPDATER_CHANGED=1
+  for rel in "${CONSENT_LIB}" "${IMAGE_HOME_LIB}" "${HEALTH_LIB}"; do
+    [[ " ${changed[*]} " != *" ${rel} "* ]] || UPDATER_CHANGED=1
+  done
 
   if ((${#changed[@]} > 0)); then
     stamp="$(date -u +%Y%m%dT%H%M%SZ)"
@@ -464,7 +452,7 @@ refresh_boxes_and_mounts() {
   ((${#newer[@]} == 0)) || echo "aura: restarting it to remount ${newer[*]}, replaced after it started."
   if ((removed > 0 || ${#newer[@]} > 0)); then
     docker compose restart aura
-    wait_healthy aura
+    wait_aura
   fi
   rm -f "${MCP_RECORD}"
 }
@@ -498,14 +486,14 @@ apply_update() {
   # `pull_policy: always`, so the apply never asks the registry again for an image it holds:
   # on 2026-10-10 a tick died inside `up` on whatsapp-mcp's second pull of the same tag.
   # aura reports ready only once its memory MCP is mounted, and that sidecar starts after aura:
-  # on a stack that is down, aura alone never turned healthy (lab VM, 2026-10-14), so the whole
+  # on a stack that is down, aura alone never turned ready (lab VM, 2026-10-14), so the whole
   # stack comes up with it, as aura.service brings it up at boot.
   if [[ -n "$(docker compose ps -q arcadedb-mcp)" ]]; then
     docker compose up -d --pull missing aura
   else
     docker compose up -d --pull missing
   fi
-  wait_healthy aura
+  wait_aura
 
   after="$(container_image_id aura)"
   echo "aura: ${before} -> ${after}"
@@ -518,7 +506,7 @@ apply_update() {
   # service is recreated only when its image or configuration differs.
   if [[ -f payload_manifest.txt ]] && ! cmp -s payload_manifest.txt "${APPLIED_MANIFEST}"; then
     docker compose up -d --pull missing
-    wait_healthy aura
+    wait_aura
     restart_payload_readers
     rm -f "${PENDING_PAYLOAD}"
     cp payload_manifest.txt "${APPLIED_MANIFEST}"
@@ -570,6 +558,8 @@ main() {
   source "${CONSENT_LIB}"
   # shellcheck source=deploy/aura-image-home.sh
   source "${IMAGE_HOME_LIB}"
+  # shellcheck source=deploy/aura-health.sh
+  source "${HEALTH_LIB}"
   ensure_update_channel
 
   # Downloading changes nothing that runs, so it happens on every tick and "update now" only

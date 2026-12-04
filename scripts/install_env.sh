@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Environment and model provisioning shared by the installer entry point.
+# Environment and model provisioning, and the update record, shared by the installer entry point.
 
 env_value() {
   key="$1"
@@ -533,4 +533,24 @@ EOF
   # is the live count, and this installer must cover all of it.
   ensure_internal_env_secrets
   chmod 600 .env
+}
+
+# Records, under the names the updater reads (deploy/aura-image-update.sh), the aura image the
+# stack runs and the payload it was brought up with -- but only when that payload is the one
+# the image carries. Without the record the first tick took the installed build for a new one
+# and restarted every service that mounts a payload file (lab VM, 2026-10-14); with a payload
+# the image does not carry, an apply is exactly what the tick owes, so any record goes.
+record_applied_update() {
+  rm -f update/applied-image payload_manifest.applied
+  image_manifest="$(mktemp)"
+  if container="$(docker create "$1" 2>/dev/null)"; then
+    if docker cp "$container:/usr/share/aura/payload/payload_manifest.txt" "$image_manifest" >/dev/null 2>&1 \
+      && sha256sum --check --quiet --strict "$image_manifest" >/dev/null 2>&1; then
+      install -m 0644 "$image_manifest" payload_manifest.txt
+      install -m 0644 "$image_manifest" payload_manifest.applied
+      docker image inspect --format '{{.Id}}' "$1" > update/applied-image
+    fi
+    docker rm -f "$container" >/dev/null 2>&1 || true
+  fi
+  rm -f "$image_manifest"
 }

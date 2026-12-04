@@ -364,9 +364,12 @@ services:
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=64m
     healthcheck:
-      # curl's 3s ceiling exceeds Aura's shared 2s readiness budget; Compose's 5s
-      # timeout remains the outer bound for process startup and runtime loss checks.
-      test: ["CMD-SHELL", "curl -fsS --max-time 3 http://127.0.0.1:9080/readyz >/dev/null"]
+      # Liveness only: the listener answers and the process is not wedged (a frozen one lets
+      # curl's 3 s run out). An outage elsewhere, such as the memory sidecar's, must not mark
+      # aura unhealthy: a restart on unhealthy would cut the operator's chat and fix nothing.
+      # The bootstrap gate is /readyz, which the updater and the installer poll themselves
+      # (deploy/aura-health.sh).
+      test: ["CMD-SHELL", "curl -fsS --max-time 3 http://127.0.0.1:9080/healthz >/dev/null"]
       interval: 30s
       timeout: 5s
       retries: 3
