@@ -130,31 +130,31 @@ Prometheus rules tested with promtool; Docker Compose; bash (updater, installer)
 **Interfaces:**
 - Produces: `wait_aura_ready <timeout_seconds>`, which returns 0 when `/readyz` answered 2xx and 1 on timeout.
 
-- [ ] **Step 1: The "before" measurement on the VM, on the current build.**
+- [x] **Step 1: The "before" measurement on the VM, on the current build.**
   - Tell the operator, then run `docker stop aura-arcadedb-mcp` for 180 s, sampling `docker inspect -f '{{.State.Health.Status}}' aura` every 15 s.
   - Then `docker start aura-arcadedb-mcp`.
   - Expected: `aura` turns `unhealthy`, which is the problem.
   - Record it in the verification file.
-- [ ] **Step 2: The PRD paragraph first, alone.** Add a dated bold paragraph to prd.md §17, "Self-healing on Compose (2026-12-04)". It records:
+- [x] **Step 2: The PRD paragraph first, alone.** Add a dated bold paragraph to prd.md §17, "Self-healing on Compose (2026-12-04)". It records:
   - the 15:06 restart measurement and Step 1's result;
   - the decision: liveness probe, autoheal, late mounts, metrics;
   - what the measurement does not prove (the spec's list).
 
   Commit (`docs(prd): record the self-healing measurement before the code`).
-- [ ] **Step 3: Failing test.**
+- [x] **Step 3: Failing test.**
   - Find the test that pins aura's healthcheck command, or add `TestAuraHealthcheckIsLiveness` beside the compose contract tests in `cmd/aura`.
   - It asserts that aura's `healthcheck.test` calls `http://127.0.0.1:9080/healthz`, not `/readyz`.
   - In the updater stub test, assert that an apply calls `docker exec aura curl -fsS --max-time 3 http://127.0.0.1:9080/readyz` after `wait_healthy aura`, and fails the apply when it never answers.
-- [ ] **Step 4: Run them.** Expected: FAIL.
-- [ ] **Step 5: Implement.**
+- [x] **Step 4: Run them.** Expected: FAIL.
+- [x] **Step 5: Implement.**
   - The probe becomes `curl -fsS --max-time 3 http://127.0.0.1:9080/healthz >/dev/null`. Update its comment: liveness only, an outage elsewhere must not restart this process.
   - Add `wait_aura_ready`, and call it after each `wait_healthy aura` in the updater, with `HEALTH_TIMEOUT_SECONDS`. Call it after `compose up --wait` in `install.sh`, with 300 s. Its failure message names `/readyz`.
   - Split the updater so it stays at or under 600 LOC.
   - Add the new docker call to every stub allowlist that reaches it.
   - Run `make payload-manifest`.
-- [ ] **Step 6: Run tests.** Run the three updater stub tests, `bash scripts/payload_manifest_gate.sh`, and the compose contract tests in `cmd/aura`. Expected: PASS.
-- [ ] **Step 7: Commit** (`fix(compose): aura's Docker health is liveness; updates wait on /readyz`).
-- [ ] **Step 8: E2E on the VM.**
+- [x] **Step 6: Run tests.** Run the three updater stub tests, `bash scripts/payload_manifest_gate.sh`, and the compose contract tests in `cmd/aura`. Expected: PASS.
+- [x] **Step 7: Commit** (`fix(compose): aura's Docker health is liveness; updates wait on /readyz`).
+- [x] **Step 8: E2E on the VM.**
   - **The update itself.** The updater log shows the readiness wait after `wait_healthy aura`, and the apply succeeds.
   - **Step 1 again.** `aura` stays `healthy` through the 180 s memory outage; `/readyz` is not ready meanwhile, and `ready` again after the start.
   - Record both in the verification file. Stop for the operator.

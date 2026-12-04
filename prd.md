@@ -6018,6 +6018,13 @@ sidecar o aura deve ripartire da sola" (`docs/superpowers/specs/2026-12-04-self-
     15:08:27Z, when its first health check ran.
   - So a mounted MCP sidecar that restarts is already re-dialled, in about 30 s, by the bridge
     supervisor (`internal/agent/mcptools/bridge_supervisor*.go`).
+- **Measured on the lab VM, a 180 s memory outage** (`docker stop aura-arcadedb-mcp`; the record
+  is `docs/superpowers/verification/2026-12-04-self-healing-on-compose.md`):
+  - **Before** (build `602f00e33`, healthcheck on `/readyz`). aura turned `unhealthy` between 66
+    and 83 s after the stop.
+  - **After** (build `60220b64c`, healthcheck on `/healthz`). aura stayed `healthy` through
+    184 s, while `/readyz` answered 503.
+  - **Both runs.** aura was not restarted, and `/readyz` was ready again within 30 s of the start.
 - **Read in code, not measured:**
   - Docker does not act on `unhealthy`. `restart: unless-stopped` restarts a container only
     when its process exits, so a hung container stays up and unhealthy.
