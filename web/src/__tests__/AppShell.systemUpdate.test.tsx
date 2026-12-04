@@ -12,7 +12,6 @@ const onboarding = vi.hoisted(() => ({ required: false }));
 
 vi.mock('../chat/ExternalStoreChat', () => ({ ExternalStoreChat: () => null }));
 vi.mock('../conversations/ConversationSidebar', () => ({ ConversationSidebar: () => null }));
-vi.mock('../conversations/SearchPanel', () => ({ SearchPanel: () => null }));
 vi.mock('../chat/RuntimeFooter', () => ({ RuntimeFooter: () => null }));
 vi.mock('../onboarding/onboardingApi', () => ({
   fetchOnboardingStatus: () => Promise.resolve({ required: onboarding.required }),

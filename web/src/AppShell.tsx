@@ -6,7 +6,6 @@ import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { RuntimeFooter } from './chat/RuntimeFooter';
 import { ArtifactWorkspace } from './chat/artifacts/ArtifactWorkspace';
 import { ConversationSidebar } from './conversations/ConversationSidebar';
-import { SearchPanel } from './conversations/SearchPanel';
 import { BottomDock } from './shell/BottomDock';
 import { Drawer } from './shell/Drawer';
 import { MobileAppSidebar } from './shell/MobileAppSidebar';
@@ -296,14 +295,12 @@ export function AppShell() {
         <SquarePen data-icon="inline-start" aria-hidden="true" focusable="false" />
         {createConversation.isPending ? t('conversations.newPending') : t('conversations.new')}
       </Button>
-      <SearchPanel onOpen={openSearchHit} />
-      <div className="min-h-0 flex-1 overflow-hidden">
-        <ConversationSidebar
-          activeId={activeThreadId}
-          onSelect={selectThread}
-          onDeleted={handleConversationDeleted}
-        />
-      </div>
+      <ConversationSidebar
+        activeId={activeThreadId}
+        onSelect={selectThread}
+        onOpenHit={openSearchHit}
+        onDeleted={handleConversationDeleted}
+      />
     </div>
   );
 
@@ -341,14 +338,12 @@ export function AppShell() {
           <SquarePen aria-hidden="true" focusable="false" />
           {createConversation.isPending ? t('conversations.newPending') : t('conversations.new')}
         </Button>
-        <SearchPanel onOpen={openSearchHit} />
-        <div className="min-h-0 flex-1 overflow-hidden">
-          <ConversationSidebar
-            activeId={activeThreadId}
-            onSelect={selectThread}
-            onDeleted={handleConversationDeleted}
-          />
-        </div>
+        <ConversationSidebar
+          activeId={activeThreadId}
+          onSelect={selectThread}
+          onOpenHit={openSearchHit}
+          onDeleted={handleConversationDeleted}
+        />
       </div>
     </MobileAppSidebar>
   );
