@@ -869,9 +869,6 @@ type Querier interface {
 	ResetAssetForIngestionRetry(ctx context.Context, arg ResetAssetForIngestionRetryParams) (AuraAssets, error)
 	// resetRequired: the gap runs from the last success, which this statement reads before moving it.
 	ResetPIMWatchCursor(ctx context.Context, arg ResetPIMWatchCursorParams) error
-	// The answer and the task change share the caller's resume transaction. Return the reviewed
-	// fields under lock so a mismatched question rolls back the transition and the pause.
-	ResolveChatTaskApproval(ctx context.Context, arg ResolveChatTaskApprovalParams) (ResolveChatTaskApprovalRow, error)
 	// 51-06b (Task 3, D-08 extended to the queue row): an unanswered worker pause expires
 	// and its parked row must not be left waiting for a human who never came. `failed` (not
 	// dead_letter) is the terminal state: dead_letter means "retried to exhaustion", and a

@@ -30,18 +30,18 @@ func TestToolApprovalContextRoundTrips(t *testing.T) {
 	if RootString(fields, "tool") != "skill_manage" {
 		t.Fatalf("tool = %q, want skill_manage", RootString(fields, "tool"))
 	}
-	// The card is the host's: no question to derive it from, and the stored one is trusted.
-	got, ok := FromContext("", raw)
+	// The card is the host's: the stored one is trusted.
+	got, ok := FromContext(raw)
 	if !ok || got.Key != GatewayKey || !maps.Equal(got.Params, gatewayCard().Params) {
 		t.Fatalf("FromContext = %+v, %v, want the stored gateway card", got, ok)
 	}
-	// Enrich is the model-context path: it never keeps a stored card for a type it cannot derive.
-	enriched, err := Enrich("", raw)
+	// WithoutPresentation is the model-context path: it never keeps a stored card.
+	stripped, err := WithoutPresentation(raw)
 	if err != nil {
-		t.Fatalf("Enrich: %v", err)
+		t.Fatalf("WithoutPresentation: %v", err)
 	}
-	if _, ok := FromContext("", enriched); ok {
-		t.Fatal("Enrich kept a tool_approval card it did not derive")
+	if _, ok := FromContext(stripped); ok {
+		t.Fatal("WithoutPresentation kept a tool_approval card")
 	}
 }
 
@@ -72,7 +72,7 @@ func TestToolApprovalContextRejectsInvalidPresentation(t *testing.T) {
 	}
 	// A stored card that is not valid is not trusted either.
 	forged := json.RawMessage(`{"type":"tool_approval","tool":"x","approval_presentation":{"key":"approval.forged","params":{"a":"b"}}}`)
-	if _, ok := FromContext("", forged); ok {
+	if _, ok := FromContext(forged); ok {
 		t.Fatal("FromContext trusted an invalid stored card")
 	}
 }
@@ -108,11 +108,11 @@ func TestBriefPerKey(t *testing.T) {
 		"shell": {Presentation{Key: ShellKey, Params: map[string]string{
 			"cwd": "/workspace/proj", "command": "rm -rf build\necho done", "digest": "abc",
 		}}, "`rm -rf build` in /workspace/proj"},
-		"plugin install": {Presentation{Key: PluginInstallKey, Params: cardParams(PluginInstallKey, "plugin", "acme-tools")}, "plugin acme-tools"},
-		"plugin remove":  {Presentation{Key: PluginRemoveKey, Params: cardParams(PluginRemoveKey, "plugin", "acme-tools")}, "plugin acme-tools"},
-		"task cancel":    {Presentation{Key: TaskCancelKey, Params: cardParams(TaskCancelKey, "task", "019f9349")}, "cancel of task 019f9349"},
-		"scheduled":      {Presentation{Key: ScheduledKey, Params: map[string]string{"task": "019f9349", "kind": "agent_job"}}, ""},
-		"invalid":        {Presentation{Key: GatewayKey, Params: map[string]string{"tool": "x"}}, ""},
+		"plugin install":    {Presentation{Key: PluginInstallKey, Params: cardParams(PluginInstallKey, "plugin", "acme-tools")}, "plugin acme-tools"},
+		"plugin remove":     {Presentation{Key: PluginRemoveKey, Params: cardParams(PluginRemoveKey, "plugin", "acme-tools")}, "plugin acme-tools"},
+		"task cancel":       {Presentation{Key: TaskCancelKey, Params: cardParams(TaskCancelKey, "task", "019f9349")}, "cancel of task 019f9349"},
+		"retired scheduled": {Presentation{Key: "approval.scheduled.task", Params: map[string]string{"task": "019f9349", "kind": "agent_job"}}, ""},
+		"invalid":           {Presentation{Key: GatewayKey, Params: map[string]string{"tool": "x"}}, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if got := Brief(tc.p); got != tc.want {

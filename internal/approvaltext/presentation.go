@@ -1,14 +1,13 @@
 // Package approvaltext owns locale-neutral presentation metadata for recognized approval
-// prompts. The canonical question remains the consent payload; this package derives a bounded,
-// non-authoritative semantic view from that question and its machine resume context so renderers
-// never trust presentation data relayed by the model.
+// prompts. The canonical question remains the consent payload; the card is a bounded,
+// non-authoritative semantic view the runner writes beside a parked call, so renderers never
+// trust presentation data relayed by the model.
 package approvaltext
 
 import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"maps"
 	"strings"
 	"unicode/utf8"
 )
@@ -19,8 +18,6 @@ const (
 	GatewayKey = "approval.gateway.mutation"
 	// ShellKey identifies a destructive shell command approval.
 	ShellKey = "approval.shell.command"
-	// ScheduledKey identifies a scheduled-task activation approval.
-	ScheduledKey = "approval.scheduled.task"
 	// PluginInstallKey identifies a plugin install approval.
 	PluginInstallKey = "approval.plugin.install"
 	// PluginRemoveKey identifies a plugin removal approval.
@@ -46,10 +43,9 @@ type Presentation struct {
 	Params map[string]string `json:"params"`
 }
 
-// Enrich removes any model-supplied presentation and derives a canonical-bound replacement from
-// the question plus resume coordinates. Unknown/legacy questions keep no metadata and therefore
-// render through their original question.
-func Enrich(question string, raw json.RawMessage) (json.RawMessage, error) {
+// WithoutPresentation removes the card a model or a tool put in a resume context: only the runner
+// writes a card, on a tool_approval context (ToolApprovalContext).
+func WithoutPresentation(raw json.RawMessage) (json.RawMessage, error) {
 	fields := make(map[string]json.RawMessage)
 	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) > 0 && !bytes.Equal(trimmed, []byte("null")) {
@@ -58,13 +54,6 @@ func Enrich(question string, raw json.RawMessage) (json.RawMessage, error) {
 		}
 	}
 	delete(fields, contextField)
-	if presentation, ok := derive(question, fields); ok {
-		encoded, err := json.Marshal(presentation)
-		if err != nil {
-			return nil, fmt.Errorf("marshal approval presentation: %w", err)
-		}
-		fields[contextField] = encoded
-	}
 	out, err := json.Marshal(fields)
 	if err != nil {
 		return nil, fmt.Errorf("marshal approval presentation context: %w", err)
@@ -72,115 +61,20 @@ func Enrich(question string, raw json.RawMessage) (json.RawMessage, error) {
 	return out, nil
 }
 
-// FromContext returns metadata only when the persisted view still exactly matches a fresh
-// derivation from the canonical question and root resume coordinates. Malformed, forged and
-// future keys fail closed to the canonical question. A tool_approval card has no question to
-// derive from: the runner writes it from the parked call and strips that type from every model
-// context, so the stored card is trusted when it is valid.
-func FromContext(question string, raw json.RawMessage) (Presentation, bool) {
+// FromContext returns the card a tool_approval context stores, when it is valid. The runner writes
+// it from the parked call and strips that type from every model context, so it is the only card a
+// surface trusts. Any other context, a card stored before its key was retired included, renders
+// its canonical question.
+func FromContext(raw json.RawMessage) (Presentation, bool) {
 	var fields map[string]json.RawMessage
-	if json.Unmarshal(raw, &fields) != nil {
-		return Presentation{}, false
-	}
-	encoded, ok := fields[contextField]
-	if !ok {
+	if json.Unmarshal(raw, &fields) != nil || RootString(fields, "type") != ToolApprovalType {
 		return Presentation{}, false
 	}
 	var p Presentation
-	if json.Unmarshal(encoded, &p) != nil || !Valid(p) {
+	if json.Unmarshal(fields[contextField], &p) != nil || !Valid(p) {
 		return Presentation{}, false
 	}
-	if RootString(fields, "type") == ToolApprovalType {
-		return p, true
-	}
-	expected, ok := derive(question, fields)
-	if !ok || p.Key != expected.Key || !maps.Equal(p.Params, expected.Params) {
-		return Presentation{}, false
-	}
-	return expected, true
-}
-
-func derive(question string, fields map[string]json.RawMessage) (Presentation, bool) {
-	if RootString(fields, "type") != "scheduled_task_approval" {
-		return Presentation{}, false
-	}
-	return deriveScheduled(question, fields)
-}
-
-func deriveScheduled(question string, fields map[string]json.RawMessage) (Presentation, bool) {
-	taskID := RootString(fields, "task_id")
-	if taskID == "" {
-		return Presentation{}, false
-	}
-	task := taskID
-	if len(task) > 8 {
-		task = task[:8]
-	}
-	if p, ok := deriveScheduledNamed(question, task); ok {
-		return p, true
-	}
-	if p, ok := deriveScheduledCreated(question, task); ok {
-		return p, true
-	}
-	const suffix = " needs your approval. Approve or reject it below."
-	rest, ok := strings.CutPrefix(question, "Scheduled ")
-	if !ok || !strings.HasSuffix(rest, suffix) {
-		return Presentation{}, false
-	}
-	kind, tail, ok := strings.Cut(strings.TrimSuffix(rest, suffix), " task ")
-	if !ok || tail != task {
-		return Presentation{}, false
-	}
-	p := Presentation{Key: ScheduledKey, Params: map[string]string{"task": task, "kind": kind}}
-	return p, Valid(p)
-}
-
-// deriveScheduledNamed reads the in-turn approval question that names the cadence, the first run
-// and what the task runs (tools.ApprovalQuestion). The summary may hold anything, so it is the
-// part after the first "? It runs: ", and the fixed suffix is cut before it.
-func deriveScheduledNamed(question, task string) (Presentation, bool) {
-	rest, ok := strings.CutPrefix(question, "Approve scheduled ")
-	if !ok {
-		return Presentation{}, false
-	}
-	kind, tail, ok := strings.Cut(rest, " task "+task+" (")
-	const suffix = ". It will not run until you approve."
-	if !ok || !strings.HasSuffix(tail, suffix) {
-		return Presentation{}, false
-	}
-	schedule, rest, ok := strings.Cut(strings.TrimSuffix(tail, suffix), "), first run ")
-	if !ok {
-		return Presentation{}, false
-	}
-	when, summary, ok := strings.Cut(rest, "? It runs: ")
-	if !ok {
-		return Presentation{}, false
-	}
-	p := Presentation{Key: ScheduledKey, Params: map[string]string{
-		"task": task, "kind": kind, "schedule": schedule, "when": when, "summary": summary,
-	}}
-	return p, Valid(p)
-}
-
-func deriveScheduledCreated(question, task string) (Presentation, bool) {
-	rest, ok := strings.CutPrefix(question, "Approve scheduled ")
-	if !ok {
-		return Presentation{}, false
-	}
-	kind, tail, ok := strings.Cut(rest, " task "+task+" (")
-	const suffix = ")? It will not fire until you approve."
-	if !ok || !strings.HasSuffix(tail, suffix) {
-		return Presentation{}, false
-	}
-	details := strings.TrimSuffix(tail, suffix)
-	schedule, risk, ok := strings.CutLast(details, ", risk=")
-	if !ok {
-		return Presentation{}, false
-	}
-	p := Presentation{Key: ScheduledKey, Params: map[string]string{
-		"task": task, "kind": kind, "schedule": schedule, "risk": risk,
-	}}
-	return p, Valid(p)
+	return p, true
 }
 
 // RootString reads a root string field of a resume context by its exact key, as Postgres's ->>
@@ -208,11 +102,6 @@ func Valid(p Presentation) bool {
 			"cwd": maxArgsBytes, "command": maxCommandBytes, "digest": maxShortParamBytes,
 			"env": maxArgsBytes, "background": maxShortParamBytes, "timeout_ms": maxShortParamBytes,
 		}
-	case ScheduledKey:
-		limits = map[string]int{
-			"task": maxShortParamBytes, "kind": maxShortParamBytes, "schedule": maxArgsBytes, "risk": maxShortParamBytes,
-			"when": maxShortParamBytes, "summary": maxArgsBytes,
-		}
 	case PluginInstallKey, PluginRemoveKey, TaskCancelKey, ScheduledConsentKey:
 		limits = cardLimits(p.Key)
 	default:
@@ -238,8 +127,6 @@ func requiredParams(key string) []string {
 		return []string{"tool", "risk", "args"}
 	case ShellKey:
 		return []string{"cwd", "command", "digest"}
-	case ScheduledKey:
-		return []string{"task", "kind"}
 	case PluginInstallKey, PluginRemoveKey, TaskCancelKey, ScheduledConsentKey:
 		return cardRequired(key)
 	default:
@@ -269,15 +156,6 @@ func RenderItalian(p Presentation, fallback string) string {
 		return fmt.Sprintf("Approva il comando shell_exec?\ndirectory: %s\ncomando:\n%s\nsha256: %s", p.Params["cwd"], p.Params["command"], p.Params["digest"]) +
 			italianShellOptions(p.Params) +
 			"\nL'approvazione vale per il testo di questo comando in questa directory, e per ciò a cui quel testo rimanda quando viene eseguito."
-	case ScheduledKey:
-		if p.Params["when"] != "" && p.Params["summary"] != "" {
-			return fmt.Sprintf("Approva l'attività pianificata %s %s (%s), prima esecuzione %s?\nEsegue: %s\nNon verrà eseguita finché non approvi.",
-				p.Params["kind"], p.Params["task"], italianCadence(p.Params["schedule"]), p.Params["when"], p.Params["summary"])
-		}
-		if p.Params["schedule"] != "" && p.Params["risk"] != "" {
-			return fmt.Sprintf("Approva l'attività pianificata %s %s (%s, rischio=%s)? Non verrà eseguita finché non approvi.", p.Params["kind"], p.Params["task"], p.Params["schedule"], p.Params["risk"])
-		}
-		return fmt.Sprintf("Approva l'attività pianificata %s %s? Non verrà eseguita finché non approvi.", p.Params["kind"], p.Params["task"])
 	case PluginInstallKey, PluginRemoveKey, TaskCancelKey, ScheduledConsentKey:
 		return renderCardItalian(p)
 	default:

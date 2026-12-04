@@ -171,14 +171,15 @@ func TestTheReviewStoresTheOperatorsZone(t *testing.T) {
 	}
 }
 
-func TestTheSummaryCutsOnlyPastItsLimit(t *testing.T) {
+func TestFlatTextCutsOnlyPastItsLimit(t *testing.T) {
 	t.Parallel()
-	exact := strings.Repeat("a", taskSummaryMaxRunes)
-	if got := taskSummary("agent_job", json.RawMessage(`{"goal":"`+exact+`"}`)); got != exact {
-		t.Fatalf("a %d-rune goal was cut: %q", taskSummaryMaxRunes, got)
+	const limit = 160
+	exact := strings.Repeat("a", limit)
+	if got := flatText(exact, limit); got != exact {
+		t.Fatalf("a %d-rune text was cut: %q", limit, got)
 	}
-	over := taskSummary("agent_job", json.RawMessage(`{"goal":"`+exact+`b"}`))
-	if utf8.RuneCountInString(over) != taskSummaryMaxRunes+1 || !strings.HasSuffix(over, "…") || taskSummaryMaxRunes != 160 {
+	over := flatText(exact+"b", limit)
+	if utf8.RuneCountInString(over) != limit+1 || !strings.HasSuffix(over, "…") {
 		t.Fatalf("over the limit: %q (%d runes)", over, utf8.RuneCountInString(over))
 	}
 }

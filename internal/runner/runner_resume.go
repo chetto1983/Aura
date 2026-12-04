@@ -217,17 +217,13 @@ func (r *Runner) loadAndValidateResumeAnswers(ctx context.Context, answers map[s
 
 // answerTurn builds the RoleTool answer turn keyed by the pause's original tool_call_id
 // (SC-4 wire-correctness): decline injects the "user declined" marker; accept/cancel
-// inject the supplied content. Scheduled approvals provide their already-applied outcome.
-// Interactive answers require visible closure; cancel and worker-owned answers do not
-// restart the parent. Seq is left 0 — the committer reserves it under the
-// conversation row-lock inside its tx (the split fallback lets AppendTurn allocate it).
+// inject the supplied content. Interactive answers require visible closure; cancel and
+// worker-owned answers do not restart the parent. Seq is left 0 — the committer reserves it
+// under the conversation row-lock inside its tx (the split fallback lets AppendTurn allocate it).
 func (r *Runner) answerTurn(pending askuser.Pending, resp ResponseInput) conversations.AppendTurnParams {
 	content := resp.Content
 	if resp.Action == askuser.ActionDecline {
 		content = declinedContent
-	}
-	if sc := scheduledApprovalAnswer(pending, resp); sc != "" {
-		content = sc
 	}
 	return conversations.AppendTurnParams{
 		ConversationID: pending.ConversationID,
@@ -246,42 +242,6 @@ func withVisibleReply(pending askuser.Pending, resp ResponseInput, content strin
 			"Do not end silently after tool calls. Do not claim success unless the requested action actually succeeded."
 	}
 	return content
-}
-
-// scheduledApprovalAnswer returns the RoleTool content that tells a resumed model the
-// outcome of an on-channel scheduled-task approval, or "" when pending is not one (the
-// caller keeps the ordinary answer and visible-response instruction).
-//
-// Without it, accepting a model-relayed scheduled_task_approval pause injects only the raw
-// button value ("yes"): the operator-origin activation happens in the resume transaction as a
-// SILENT side-effect, so the resumed model — never told the task is now active — re-runs
-// task schedule and relays a fresh approval, looping on every accept (fix-plan 1.7 E2E
-// BUG-1B). The explicit answer gives the model closure: accept → active + do-not-reschedule;
-// decline → cancelled + do-not-reschedule. The id is whole and the answer carries no payload:
-// measured twice on 2026-11-28, the model copied the eight-character id it used to carry into
-// task run_now, which refused it as an invalid UUID.
-func scheduledApprovalAnswer(pending askuser.Pending, resp ResponseInput) string {
-	rc := scheduledApprovalContext(pending)
-	if rc == nil || rc.TaskID == "" {
-		return ""
-	}
-	switch resp.Action {
-	case askuser.ActionAccept:
-		answer := fmt.Sprintf("Operator APPROVED scheduled task %s. It is now ACTIVE. "+
-			"Scheduling is already complete. Confirm the approval to the operator and do "+
-			"NOT call task schedule again for it.", rc.TaskID)
-		if rc.Delivers != "" {
-			// Measured 2026-11-12: without it the model confirmed a third party's address that
-			// the operator's own route never reaches.
-			answer += " Its result: " + rc.Delivers + " Tell the operator exactly this: nobody else receives it."
-		}
-		return answer
-	case askuser.ActionDecline:
-		return fmt.Sprintf("Operator REJECTED scheduled task %s. It has been cancelled and will not fire. "+
-			"Acknowledge the rejection to the operator and do NOT re-schedule it.", rc.TaskID)
-	default:
-		return ""
-	}
 }
 
 // injectAnswer appends the RoleTool answer turn directly (NOT through the committer). It

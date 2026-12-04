@@ -9,7 +9,7 @@ import (
 )
 
 // The task tool writes a schedule as `once`, `every <n>m` or `cron "<expr>"` (approvalSchedule in
-// internal/agent/tools/task_approval.go). Telegram reads it in Italian; a cron keeps its
+// internal/agent/tools/task_consent_card.go). Telegram reads it in Italian; a cron keeps its
 // expression beside the words, so they can be checked against what will run. The cockpit does the
 // same with cronstrue (web/src/approvals/cadence.ts): both libraries port the same descriptor.
 

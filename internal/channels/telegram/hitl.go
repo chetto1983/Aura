@@ -257,14 +257,14 @@ func (h *hitl) questionFor(ctx context.Context, convID, token string) string {
 	return ""
 }
 
-// localizedApprovalQuestion renders only recognized metadata still bound to the canonical
-// question. Ordinary and legacy pauses retain that question verbatim; consent verification still
+// localizedApprovalQuestion renders only the card the host wrote beside a parked call (FromContext).
+// Ordinary and legacy pauses retain their question verbatim; consent verification still
 // uses the canonical persisted value, never this display-only string.
 func localizedApprovalQuestion(p askuser.Pending) string {
 	if p.Kind != "approval" {
 		return p.Question
 	}
-	presentation, ok := approvaltext.FromContext(p.Question, p.ResumeContext)
+	presentation, ok := approvaltext.FromContext(p.ResumeContext)
 	if !ok {
 		return p.Question
 	}

@@ -235,7 +235,7 @@ const replDeclineLabel = "Decline"
 // pauseText is the card's question, plus the target its presentation names: the gateway's
 // question lists argument keys only.
 func pauseText(p askuser.Pending) string {
-	if card, ok := approvaltext.FromContext(p.Question, p.ResumeContext); ok && card.Params["target"] != "" {
+	if card, ok := approvaltext.FromContext(p.ResumeContext); ok && card.Params["target"] != "" {
 		return p.Question + "\ntarget: " + card.Params["target"]
 	}
 	return p.Question

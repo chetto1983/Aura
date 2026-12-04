@@ -109,7 +109,8 @@ func (r *Runner) lockParkRound(ctx context.Context, convID string, pendings ...a
 }
 
 func isParkRoundPause(p askuser.Pending) bool {
-	return approvaltext.IsToolApproval(p.ResumeContext) || scheduledApprovalContext(p) != nil
+	_, scheduled := ScheduledApprovalTaskID(p.ResumeContext)
+	return approvaltext.IsToolApproval(p.ResumeContext) || scheduled
 }
 
 // recordToolApprovalGrants records the session or always grant of each accepted parked call,

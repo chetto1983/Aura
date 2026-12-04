@@ -2,11 +2,9 @@ package runner
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 
-	"github.com/chetto1983/aura/internal/approvaltext"
 	"github.com/chetto1983/aura/internal/askuser"
 	"github.com/chetto1983/aura/internal/cron"
 	"github.com/chetto1983/aura/internal/identityctx"
@@ -21,8 +19,7 @@ type acceptedApprovalReader interface {
 
 // ExpireApprovalPause closes the pending approval of a task that will not run (its time passed
 // unapproved, or it was cancelled) with an answer the model reads, in the conversation the task
-// was scheduled from. A message review also has its draft expired. No scheduled-task decision runs:
-// the task is being cancelled, not approved.
+// was scheduled from. A message review also has its draft expired.
 //
 // An approval the operator already accepted is left to that decision (PauseAnswered), and one resolved
 // while the thread lock was awaited commits nothing (decision 36 of
@@ -49,10 +46,7 @@ func (r *Runner) ExpireApprovalPause(ctx context.Context, conversationID, taskID
 			return cron.PauseNone, fmt.Errorf("expire the scheduled message's draft: %w", err)
 		}
 	}
-	claim := r.resumeClaim(pending.Token, pending, ResponseInput{Action: askuser.ActionDecline, Content: answer})
-	claim.Turn.Content = answer
-	claim.Answer.Content = answer
-	if err := r.resumeCommitter.CommitResume(ctx, claim); err != nil {
+	if err := r.resumeCommitter.CommitResume(ctx, r.closingClaim(pending.Token, pending, answer)); err != nil {
 		return cron.PauseNone, fmt.Errorf("close the approval of task %s: %w", taskID, err)
 	}
 	return cron.PauseClosedNow, nil
@@ -66,9 +60,7 @@ func (r *Runner) taskApprovalPause(ctx context.Context, conversationID, taskID s
 		return askuser.Pending{}, false, err
 	}
 	for _, p := range pendings {
-		var fields map[string]json.RawMessage
-		if json.Unmarshal(p.ResumeContext, &fields) == nil &&
-			approvaltext.RootString(fields, "type") == "scheduled_task_approval" && approvaltext.RootString(fields, "task_id") == taskID {
+		if id, ok := ScheduledApprovalTaskID(p.ResumeContext); ok && id == taskID {
 			return p, true, nil
 		}
 		if id, ok := messagedrafts.PauseTaskID(p.ResumeContext); ok && id == taskID {

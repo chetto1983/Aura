@@ -58,7 +58,7 @@ describe('approvalQuestion', () => {
     );
   });
 
-  it('renders shell and scheduled approvals without changing the canonical payload', async () => {
+  it('renders shell approvals without changing the canonical payload', async () => {
     await i18n.changeLanguage('it');
     const shell = approval({
       question: 'Canonical shell consent',
@@ -92,39 +92,6 @@ describe('approvalQuestion', () => {
     });
     expect(approvalQuestion(shellWithOptions, i18n.t)).toBe(
       "Approva il comando shell_exec?\ndirectory: /srv/aura\ncomando:\nrm example\nsha256: deadbeef\nvariabili d'ambiente: A, B\nin background: sì\ntimeout_ms: 60000\nL'approvazione vale per il testo di questo comando in questa directory, e per ciò a cui quel testo rimanda quando viene eseguito.",
-    );
-
-    const scheduled = approval({
-      presentation: {
-        key: 'approval.scheduled.task',
-        params: { task: '019f9349', kind: 'agent_job', schedule: 'ogni giorno', risk: 'medium' },
-      },
-    });
-    expect(approvalQuestion(scheduled, i18n.t)).toContain(
-      "Approva l'attività pianificata agent_job 019f9349 (ogni giorno, rischio=medium)?",
-    );
-  });
-
-  it('renders a named scheduled approval with its cadence, time and goal', async () => {
-    const named = approval({
-      presentation: {
-        key: 'approval.scheduled.task',
-        params: {
-          task: '01a19af5',
-          kind: 'agent_job',
-          schedule: 'once',
-          when: '06/11 08:25 (Europe/Rome)',
-          summary: 'Riassumi la posta',
-        },
-      },
-    });
-    await i18n.changeLanguage('en');
-    expect(approvalQuestion(named, i18n.t)).toBe(
-      'Approve scheduled agent_job task 01a19af5 (once), first run 06/11 08:25 (Europe/Rome)? It runs: Riassumi la posta. It will not run until you approve.',
-    );
-    await i18n.changeLanguage('it');
-    expect(approvalQuestion(named, i18n.t)).toBe(
-      "Approvare l'attività pianificata agent_job 01a19af5 (una volta), prima esecuzione 06/11 08:25 (Europe/Rome)? Esegue: Riassumi la posta. Non verrà eseguita finché non approvi.",
     );
   });
 
@@ -223,6 +190,11 @@ describe('approvalQuestion', () => {
       {
         key: 'approval.task.cancel',
         params: { task: 't', kind: 'reminder', next: 'none', digest: 'd' },
+      },
+      // An agent_job creation card stored before the consent card replaced it.
+      {
+        key: 'approval.scheduled.task',
+        params: { task: '019f9349', kind: 'agent_job', schedule: 'ogni giorno', risk: 'medium' },
       },
     ]) {
       const row = approval({ presentation });

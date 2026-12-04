@@ -49,7 +49,7 @@ func (r *Runner) MintApprovalPause(ctx context.Context, convID, question string,
 	if err != nil {
 		return "", fmt.Errorf("mint approval pause: decision policy: %w", err)
 	}
-	resumeContext, err = approvaltext.Enrich(question, resumeContext)
+	resumeContext, err = approvaltext.WithoutPresentation(resumeContext)
 	if err != nil {
 		return "", fmt.Errorf("mint approval pause: presentation: %w", err)
 	}

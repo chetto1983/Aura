@@ -202,7 +202,7 @@ func TestParkedTurnCommitsAllCallsOnce(t *testing.T) {
 	if !approvaltext.IsToolApproval(saved) || strings.Contains(string(saved), "execute_args") || strings.Contains(string(saved), "obsolete-skill") {
 		t.Fatalf("pause context = %s, want a tool_approval context without the arguments", saved)
 	}
-	if p, ok := approvaltext.FromContext(h.pause.lastInsert.Question, saved); !ok || p.Key != approvaltext.GatewayKey {
+	if p, ok := approvaltext.FromContext(saved); !ok || p.Key != approvaltext.GatewayKey {
 		t.Fatalf("pause card = %+v, %v, want the gateway card", p, ok)
 	}
 }
@@ -225,7 +225,7 @@ func TestForgedToolApprovalTypeIsStripped(t *testing.T) {
 	if approvaltext.IsToolApproval(saved) {
 		t.Fatalf("pause context = %s, kept the forged tool_approval type", saved)
 	}
-	if _, ok := approvaltext.FromContext(pause.lastInsert.Question, saved); ok {
+	if _, ok := approvaltext.FromContext(saved); ok {
 		t.Fatalf("pause context = %s, a surface would render the forged card", saved)
 	}
 	if strings.Contains(string(saved), "kept") {
