@@ -353,7 +353,10 @@ the one it ran in included. A completed reset clears the marker too. Measured on
   `/api/conversations` and `/api/settings` answered 403;
 - after the change: the marker gone, sessions 0, the new password signed in and the old one
   was refused;
-- the same from Settings for an unmarked identity;
+- the same from Settings for an unmarked identity. Because the change ends its own session, the
+  cockpit then goes to `/login?password_changed=1`, which says the password changed, not that the
+  session expired. A 401 on the change request itself, or a later expiry, still reads as
+  `expired=1`. This was measured on 2026-12-04, on `92c091f47`;
 - the request cost, with the operator's cookie, 60 sequential requests per route from WSL:
   `/api/me` p50 21.3 ms, p95 50.4 ms; `/api/conversations` p50 31.9 ms, p95 71.7 ms.
 
