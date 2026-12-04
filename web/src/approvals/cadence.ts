@@ -3,7 +3,7 @@ import 'cronstrue/locales/it';
 import type { TFunction } from 'i18next';
 
 // The task tool writes a schedule as `once`, `every <n>m` or `cron "<expr>"` (approvalSchedule in
-// internal/agent/tools/task_approval.go). The card reads it in the operator's language; a cron
+// internal/agent/tools/task_consent_card.go). The card reads it in the operator's language; a cron
 // also keeps its expression, so the words can be checked against what will run.
 
 export interface Cadence {
