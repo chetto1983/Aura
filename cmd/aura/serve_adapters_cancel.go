@@ -37,7 +37,7 @@ func (s *cronTaskStore) CancelScheduledTask(ctx context.Context, id string) erro
 		}
 	}
 	if task.Status == "pending_approval" && task.OriginConversationID != "" && s.pauses != nil {
-		if _, err := s.pauses.ExpireApprovalPause(ctx, task.OriginConversationID, id, cancelledApprovalAnswer(task.Kind, id)); err != nil {
+		if _, err := s.pauses.ExpireApprovalPause(ctx, task.OriginConversationID, id, cron.CancelledApprovalAnswer(task.Kind, id)); err != nil {
 			return fmt.Errorf("cancel task %s: close its approval: %w", id, err)
 		}
 	}

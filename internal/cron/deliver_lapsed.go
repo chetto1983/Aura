@@ -143,10 +143,18 @@ func lapsedApprovalText(task Task) string {
 // conversation the task was scheduled from.
 func lapsedPauseAnswer(task Task) string {
 	return fmt.Sprintf("Scheduled %s task %s was not approved in time; it has been cancelled and did not run. Do NOT re-schedule it unless the operator asks.",
-		task.Kind, shortID(task.ID))
+		task.Kind, ShortID(task.ID))
 }
 
-func shortID(id string) string {
+// CancelledApprovalAnswer is the tool answer that closes the approval of a task the operator
+// cancelled while it waited.
+func CancelledApprovalAnswer(kind, taskID string) string {
+	return fmt.Sprintf("Scheduled %s task %s was cancelled by the operator; it will not run.", kind, ShortID(taskID))
+}
+
+// ShortID is a task id's first 8 characters, for a bounded, secret-safe answer: the model reads
+// the kind and the short id, never the payload.
+func ShortID(id string) string {
 	if len(id) > 8 {
 		return id[:8]
 	}

@@ -136,7 +136,7 @@ func (s *Server) handleSchedulerCancel(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if task.Status == "pending_approval" && task.OriginConversationID != "" && s.approvalExpirer != nil {
-		answer := fmt.Sprintf("Scheduled %s task %s was cancelled by the operator; it will not run.", task.Kind, shortID(id))
+		answer := cron.CancelledApprovalAnswer(string(task.Kind), id)
 		ownerCtx := identityctx.WithIdentityID(r.Context(), task.IdentityID)
 		if _, err := s.approvalExpirer.ExpireApprovalPause(ownerCtx, task.OriginConversationID, id, answer); err != nil {
 			writeJSONStatus(w, http.StatusBadGateway, map[string]string{"error": sanitizeErr(err)})
@@ -273,10 +273,3 @@ type ApprovalPauseExpirer interface {
 
 // SetApprovalPauseExpirer wires the approval close a pending task's cancel runs first.
 func (s *Server) SetApprovalPauseExpirer(e ApprovalPauseExpirer) { s.approvalExpirer = e }
-
-func shortID(id string) string {
-	if len(id) > 8 {
-		return id[:8]
-	}
-	return id
-}

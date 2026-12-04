@@ -195,7 +195,7 @@ func upgradeNoticeGoal(task Task) string {
 		return -1
 	}, payload.Goal)), " ")
 	if goal == "" {
-		return shortID(task.ID)
+		return ShortID(task.ID)
 	}
 	if cut := utf8cut.RunePrefix(goal, upgradeNoticeGoalRunes); cut != goal {
 		return cut + "…"
