@@ -72,6 +72,24 @@ describe('SidecarStatus', () => {
     }
   }
 
+  for (const [lng, lines] of [
+    ['en', ['STT: local — running', 'TTS: cloud — local container stopped']],
+    ['it', ['STT: locale — attivo', 'TTS: locale — avvio in corso']],
+  ] as const) {
+    it(`${lng}: one line per sidecar, STT and TTS`, async () => {
+      await i18n.changeLanguage(lng);
+      const tts = {
+        ...stt(lng === 'it', lng === 'it' ? 'starting' : 'stopped'),
+        name: 'aura-tts',
+        backend: 'tts',
+      };
+      respond(200, { sidecars: [stt(true, 'running', 'healthy'), tts] });
+      renderStatus();
+      const items = await screen.findAllByRole('listitem');
+      expect(items.map((item) => item.textContent)).toEqual(lines);
+    });
+  }
+
   it('asks the admin route', async () => {
     const fetchMock = respond(200, { sidecars: [stt(true, 'running', 'healthy')] });
     renderStatus();

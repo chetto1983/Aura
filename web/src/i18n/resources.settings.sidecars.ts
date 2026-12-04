@@ -4,7 +4,7 @@
 export const sidecarsEn = {
   label: 'Local model containers',
   line: '{{backend}}: {{route}} — {{state}}',
-  backend: { stt: 'STT' },
+  backend: { stt: 'STT', tts: 'TTS' },
   route: { local: 'local', cloud: 'cloud' },
   state: {
     running: 'running',
@@ -20,7 +20,7 @@ export const sidecarsEn = {
 export const sidecarsIt = {
   label: 'Container dei modelli locali',
   line: '{{backend}}: {{route}} — {{state}}',
-  backend: { stt: 'STT' },
+  backend: { stt: 'STT', tts: 'TTS' },
   route: { local: 'locale', cloud: 'cloud' },
   state: {
     running: 'attivo',
