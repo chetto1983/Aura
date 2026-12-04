@@ -67,7 +67,6 @@ vi.mock('../shell/ShellHeader', async () => {
 vi.mock('../shell/RuntimeStatusChip', () => ({ RuntimeStatusChip: () => null }));
 vi.mock('../approvals/ApprovalBadge', () => ({ ApprovalBadge: () => null }));
 vi.mock('../theme/ThemeSwitcher', () => ({ ThemeSwitcher: () => null }));
-vi.mock('../conversations/SearchPanel', () => ({ SearchPanel: () => null }));
 vi.mock('../conversations/ConversationSidebar', () => ({
   ConversationSidebar: () => <p>Conversation navigation</p>,
 }));

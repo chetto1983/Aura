@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Archive, Download, MoreHorizontal, Pencil, RotateCcw, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -17,6 +17,8 @@ interface ConversationRowProps {
   readonly onArchive: () => void;
   readonly onUnarchive: () => void;
   readonly onRequestDelete: () => void;
+  /** A search hit's matched text, shown under the title while the list is filtered. */
+  readonly snippet?: ReactNode;
 }
 
 interface MenuPosition {
@@ -64,8 +66,10 @@ export function ConversationRow({
   onArchive,
   onUnarchive,
   onRequestDelete,
+  snippet,
 }: ConversationRowProps) {
   const { t } = useTranslation();
+  const snippetId = useId();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
@@ -189,7 +193,10 @@ export function ConversationRow({
               onDoubleClick={startEditing}
               aria-current={selected ? 'true' : undefined}
               aria-label={label}
-              className="h-9 min-h-9 min-w-0 justify-start rounded-md px-2 py-1.5 text-left text-[13px] font-medium text-text hover:bg-transparent"
+              aria-describedby={snippet ? snippetId : undefined}
+              className={`${
+                snippet ? 'h-auto flex-col items-stretch gap-0.5' : 'h-9'
+              } min-h-9 min-w-0 justify-start rounded-md px-2 py-1.5 text-left text-[13px] font-medium text-text hover:bg-transparent`}
             >
               <span className="flex min-w-0 flex-1 items-center gap-2">
                 {archived ? (
@@ -199,6 +206,14 @@ export function ConversationRow({
                 ) : null}
                 <span className="truncate">{label}</span>
               </span>
+              {snippet ? (
+                <span
+                  id={snippetId}
+                  className="line-clamp-2 whitespace-normal text-[0.8125rem] font-normal text-text-muted"
+                >
+                  {snippet}
+                </span>
+              ) : null}
             </Button>
             <Button
               ref={actionButtonRef}

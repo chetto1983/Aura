@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import '../../i18n/i18n';
 import { ConversationSidebar } from '../ConversationSidebar';
-import type { Conversation } from '../useConversations';
+import type { Conversation, SearchResult } from '../useConversations';
 
 function conv(over: Partial<Conversation> & Pick<Conversation, 'ID'>): Conversation {
   return {
@@ -47,14 +47,20 @@ interface FetchLog {
 }
 
 // A fetch double: list (recent-first as the server returns it) + 204 on mutations.
-// Returns the included-archived list when ?archived=true. The export route (fix-plan
-// 2.10) serves Markdown bytes named via Content-Disposition, before the list branch
-// (both are GET /api/conversations…).
-function stubFetch(log: FetchLog[], exportStatus = 200) {
+// Returns the included-archived list when ?archived=true. The search and export routes
+// (fix-plan 2.10: Markdown bytes named via Content-Disposition) answer before the list
+// branch, since all three are GET /api/conversations….
+function stubFetch(
+  log: FetchLog[],
+  { hits = [], exportStatus = 200 }: { hits?: SearchResult[]; exportStatus?: number } = {},
+) {
   return vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = urlOf(input);
     const method = init?.method ?? 'GET';
     log.push({ url, method });
+    if (url.includes('/api/conversations/search')) {
+      return Promise.resolve(new Response(JSON.stringify(hits), { status: 200 }));
+    }
     if (method === 'GET' && url.endsWith('/export')) {
       if (exportStatus !== 200) {
         return Promise.resolve(new Response('not found', { status: exportStatus }));
@@ -77,7 +83,11 @@ function stubFetch(log: FetchLog[], exportStatus = 200) {
   });
 }
 
-function renderSidebar(props?: { activeId?: string; onSelect?: (id: string) => void }) {
+function renderSidebar(props?: {
+  activeId?: string;
+  onSelect?: (id: string) => void;
+  onOpenHit?: (id: string, seq: number) => void;
+}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const Wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>
@@ -88,9 +98,21 @@ function renderSidebar(props?: { activeId?: string; onSelect?: (id: string) => v
     <ConversationSidebar
       activeId={props?.activeId ?? ''}
       onSelect={props?.onSelect ?? (() => undefined)}
+      onOpenHit={props?.onOpenHit ?? (() => undefined)}
     />,
     { wrapper: Wrapper },
   );
+}
+
+// The listitem for a given conversation title (scoped action queries).
+function rowFor(title: string): HTMLElement {
+  return screen.getByText(title).closest('li') as HTMLElement;
+}
+
+function openActions(title: string): HTMLElement {
+  const row = rowFor(title);
+  fireEvent.click(within(row).getByRole('button', { name: 'Conversation actions' }));
+  return screen.getByRole('menu', { name: 'Conversation actions' });
 }
 
 describe('ConversationSidebar (CHAT-02 / D-07)', () => {
@@ -102,17 +124,6 @@ describe('ConversationSidebar (CHAT-02 / D-07)', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
-
-  // The listitem for a given conversation title (scoped action queries).
-  function rowFor(title: string): HTMLElement {
-    return screen.getByText(title).closest('li') as HTMLElement;
-  }
-
-  function openActions(title: string): HTMLElement {
-    const row = rowFor(title);
-    fireEvent.click(within(row).getByRole('button', { name: 'Conversation actions' }));
-    return screen.getByRole('menu', { name: 'Conversation actions' });
-  }
 
   it('announces a pending list via a role=status skeleton (loading state)', async () => {
     // The list request hangs → useConversations stays pending → the loading skeleton renders.
@@ -321,7 +332,7 @@ describe('ConversationSidebar (CHAT-02 / D-07)', () => {
   });
 
   it('surfaces an export failure non-blockingly (console) without crashing the menu', async () => {
-    vi.stubGlobal('fetch', stubFetch(log, 404));
+    vi.stubGlobal('fetch', stubFetch(log, { exportStatus: 404 }));
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const createUrl = vi.fn(() => 'blob:mock');
     URL.createObjectURL = createUrl;
@@ -365,5 +376,128 @@ describe('ConversationSidebar (CHAT-02 / D-07)', () => {
     await waitFor(() => {
       expect(screen.getByRole('alert')).toBeTruthy();
     });
+  });
+});
+
+// The match sits deep in the first hit, past the two lines a row shows from its start.
+const DEEP_HIT = `Ciao Aura, ${'parole '.repeat(12)}the meteo report says sunny`;
+
+// Hit order differs from list order (c-recent, c-older, c-arch), c-older has two hits,
+// and c-arch is archived: the rows must follow the hits, once each, archived included.
+const HITS: SearchResult[] = [
+  { ConversationID: 'c-arch', Seq: 2, Content: 'an archived meteo note', Similarity: 0.9 },
+  { ConversationID: 'c-older', Seq: 4, Content: DEEP_HIT, Similarity: 0.8 },
+  { ConversationID: 'c-older', Seq: 9, Content: 'meteo again', Similarity: 0.7 },
+];
+
+describe('ConversationSidebar search (the query filters the list)', () => {
+  let log: FetchLog[];
+  beforeEach(() => {
+    log = [];
+    vi.stubGlobal('fetch', stubFetch(log, { hits: HITS }));
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function search(query: string) {
+    fireEvent.change(screen.getByPlaceholderText('Search conversations'), {
+      target: { value: query },
+    });
+  }
+
+  it('shows only the conversations with a hit, once each and in hit order, as rows', async () => {
+    renderSidebar();
+    await screen.findByText('Latest run');
+    search('meteo');
+    await screen.findByRole('button', { name: 'Older run' });
+    const titles = screen
+      .getAllByRole('button', { name: /run$/ })
+      .map((b) => b.getAttribute('aria-label'));
+    expect(titles).toEqual(['Archived run', 'Older run']);
+    expect(screen.queryByText('Latest run')).toBeNull();
+    expect(screen.queryByText('Older')).toBeNull();
+    expect(log.some((c) => c.url.includes('archived=true'))).toBe(true);
+    // Each result is a normal row with its actions menu.
+    expect(
+      within(rowFor('Older run')).getByRole('button', { name: 'Conversation actions' }),
+    ).toBeTruthy();
+    // The first hit's snippet, cut to the match, highlights it in a <mark>.
+    const snippet = within(rowFor('Older run')).getByText(/report says sunny/).parentElement;
+    expect(snippet?.textContent).toMatch(/^….*meteo report says sunny$/);
+    expect(snippet?.textContent).not.toContain('Ciao Aura');
+    expect(snippet?.querySelector('mark')?.textContent).toBe('meteo');
+    expect(within(rowFor('Older run')).queryByText(/meteo again/)).toBeNull();
+  });
+
+  it('opens the thread at the matched turn when a result is clicked', async () => {
+    const onSelect = vi.fn();
+    const onOpenHit = vi.fn();
+    renderSidebar({ onSelect, onOpenHit });
+    search('meteo');
+    fireEvent.click(await screen.findByRole('button', { name: 'Older run' }));
+    expect(onOpenHit).toHaveBeenCalledWith('c-older', 4);
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it('deletes a conversation found by search through the confirm dialog', async () => {
+    renderSidebar();
+    search('meteo');
+    await screen.findByRole('button', { name: 'Older run' });
+    fireEvent.click(
+      within(openActions('Older run')).getByRole('menuitem', { name: 'Delete permanently' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete permanently' }));
+    await waitFor(() => {
+      expect(
+        log.some((c) => c.method === 'DELETE' && c.url.endsWith('/api/conversations/c-older')),
+      ).toBe(true);
+    });
+  });
+
+  it('select all while searching takes only the listed results', async () => {
+    renderSidebar();
+    search('meteo');
+    await screen.findByRole('button', { name: 'Older run' });
+    fireEvent.click(screen.getByRole('button', { name: 'Select conversations' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select all listed conversations' }));
+    expect(screen.getByText('2 selected')).toBeTruthy();
+    expect(screen.queryByRole('checkbox', { name: 'Select Latest run' })).toBeNull();
+  });
+
+  it('restores the grouped list when the query is cleared', async () => {
+    renderSidebar();
+    search('meteo');
+    await screen.findByRole('button', { name: 'Older run' });
+    search('  ');
+    await screen.findByText('Latest run');
+    expect(screen.getByText('Older')).toBeTruthy();
+    expect(screen.queryByText('Archived run')).toBeNull();
+    expect(document.querySelector('mark')).toBeNull();
+  });
+
+  it('announces an in-flight search via a role=status skeleton', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) =>
+        urlOf(input).includes('/api/conversations/search')
+          ? new Promise<Response>(() => undefined)
+          : Promise.resolve(new Response('[]', { status: 200 })),
+      ),
+    );
+    renderSidebar();
+    search('meteo');
+    const status = await screen.findByRole('status', { name: 'Searching...' });
+    expect(status.querySelectorAll('.skeleton-block')).toHaveLength(2);
+  });
+
+  it('shows the No matches empty state with the query interpolated', async () => {
+    vi.stubGlobal('fetch', stubFetch(log));
+    renderSidebar();
+    search('zzz');
+    await screen.findByText('No matches');
+    expect(screen.getByText(/No conversations contain "zzz"/)).toBeTruthy();
+    expect(screen.queryByText('Latest run')).toBeNull();
   });
 });

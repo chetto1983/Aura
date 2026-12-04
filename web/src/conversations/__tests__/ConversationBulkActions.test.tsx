@@ -64,7 +64,12 @@ describe('bulk conversation actions', () => {
     const onSelect = vi.fn();
     render(
       <QueryClientProvider client={client}>
-        <ConversationSidebar activeId="First" onSelect={onSelect} onDeleted={onDeleted} />
+        <ConversationSidebar
+          activeId="First"
+          onSelect={onSelect}
+          onOpenHit={() => undefined}
+          onDeleted={onDeleted}
+        />
       </QueryClientProvider>,
     );
     return { onSelect, onDeleted };
@@ -178,10 +183,10 @@ describe('bulk conversation actions', () => {
     render(
       <QueryClientProvider client={client}>
         <div data-testid="desktop">
-          <ConversationSidebar activeId="" onSelect={() => undefined} />
+          <ConversationSidebar activeId="" onSelect={() => undefined} onOpenHit={() => undefined} />
         </div>
         <div data-testid="mobile">
-          <ConversationSidebar activeId="" onSelect={() => undefined} />
+          <ConversationSidebar activeId="" onSelect={() => undefined} onOpenHit={() => undefined} />
         </div>
       </QueryClientProvider>,
     );

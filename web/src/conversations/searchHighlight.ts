@@ -1,10 +1,10 @@
-// searchHighlight holds SearchPanel's pure snippet helpers (D-08), in their own module so
-// SearchPanel.tsx exports only a component (react-refresh).
+// searchHighlight holds the search snippet's pure helpers (D-08), in their own module so
+// SearchPanel.tsx exports only components (react-refresh).
 //
 // searchSnippet cuts a hit down to the part worth showing; highlightSegments splits it
 // around the (case-insensitive) query into ordered segments so the matched run can be
-// wrapped in a <mark> via SAFE element composition — the panel never assembles raw HTML
-// (T-25-15 XSS guard).
+// wrapped in a <mark> via SAFE element composition — SearchSnippet never assembles raw
+// HTML (T-25-15 XSS guard).
 
 // The sidebar shows a hit in two lines of about 30 characters, so only a few words may
 // precede the match: with the 60 that `aura chat search` keeps (cmd/aura/chat_repl.go
