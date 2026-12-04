@@ -61,11 +61,13 @@ type Status struct {
 	Health  string
 }
 
-// Loop reconciles each sidecar's container with its backend's route. The route is fixed for the
-// life of the process: every switch in the cockpit reaches it through a restart of Aura.
+// WantedFunc says, at each tick, which backends route to their local sidecar.
+type WantedFunc func(ctx context.Context) map[Backend]bool
+
+// Loop reconciles each sidecar's container with its backend's route, read again at every tick.
 type Loop struct {
 	engine   Engine
-	wanted   map[Backend]bool
+	wanted   WantedFunc
 	sidecars []Sidecar
 	// started and logged belong to the goroutine that ticks.
 	started map[string]bool
@@ -76,10 +78,10 @@ type Loop struct {
 }
 
 // NewLoop builds the loop over engine. Until its first tick every sidecar is unknown.
-func NewLoop(engine Engine, wanted map[Backend]bool, sidecars []Sidecar) *Loop {
+func NewLoop(engine Engine, wanted WantedFunc, sidecars []Sidecar) *Loop {
 	l := &Loop{engine: engine, wanted: wanted, sidecars: sidecars, started: map[string]bool{}, logged: map[string]string{}}
 	for _, sc := range sidecars {
-		l.status = append(l.status, l.newStatus(sc, StateUnknown))
+		l.status = append(l.status, Status{Name: sc.Name, Backend: sc.Backend, State: StateUnknown, Health: HealthNone})
 	}
 	return l
 }
@@ -109,11 +111,14 @@ func (l *Loop) Snapshot() []Status {
 // tick reconciles every sidecar once and says when to tick next.
 func (l *Loop) tick(ctx context.Context) time.Duration {
 	next := interval
+	wantedCtx, cancel := context.WithTimeout(ctx, callTimeout)
+	wanted := l.wanted(wantedCtx)
+	cancel()
 	status := make([]Status, 0, len(l.sidecars))
 	for i, sc := range l.sidecars {
 		callCtx, cancel := context.WithTimeout(ctx, callTimeout)
 		// l.status is written only by this goroutine, so it is read here without the lock.
-		st, action, err := l.reconcile(callCtx, sc, l.status[i])
+		st, action, err := l.reconcile(callCtx, sc, wanted[sc.Backend], l.status[i])
 		cancel()
 		l.log(st, action, err)
 		if st.State == StateStarting || st.Health == HealthUnhealthy {
@@ -134,11 +139,14 @@ const (
 )
 
 // reconcile stops an unwanted running container and starts a wanted stopped one, at most once
-// per process: a sidecar that cannot start is reported, never cycled, and a restart of Aura
-// tries again. A daemon that does not answer changes nothing. prev is the sidecar's status at
-// the last tick. It returns the action it took.
-func (l *Loop) reconcile(ctx context.Context, sc Sidecar, prev Status) (Status, string, error) {
-	st := l.newStatus(sc, StateUnknown)
+// per process and route: a sidecar that cannot start is reported, never cycled, and a change of
+// route or a restart of Aura tries again. A daemon that does not answer changes nothing. prev is
+// the sidecar's status at the last tick. It returns the action it took.
+func (l *Loop) reconcile(ctx context.Context, sc Sidecar, wanted bool, prev Status) (Status, string, error) {
+	st := Status{Name: sc.Name, Backend: sc.Backend, Wanted: wanted, State: StateUnknown, Health: HealthNone}
+	if wanted != prev.Wanted {
+		delete(l.started, sc.Name)
+	}
 	obs, err := l.engine.Observe(ctx, sc.Name)
 	switch {
 	case err != nil:
@@ -178,10 +186,6 @@ func (l *Loop) reconcile(ctx context.Context, sc Sidecar, prev Status) (Status, 
 	}
 	st.State = StateStarting
 	return st, actionStart, nil
-}
-
-func (l *Loop) newStatus(sc Sidecar, state string) Status {
-	return Status{Name: sc.Name, Backend: sc.Backend, Wanted: l.wanted[sc.Backend], State: state, Health: HealthNone}
 }
 
 // running reports a running container with its health. An unhealthy one stays running: a first

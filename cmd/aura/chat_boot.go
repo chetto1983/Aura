@@ -73,6 +73,7 @@ type chatEnv struct {
 	memoryClients         *arcadedb.TenantClients // nil without ArcadeDB (newChatTenantClients)
 	documentEmbedder      documents.QueryEmbedder // the document query route, key read per call
 	llmFallback           llm.Config
+	settingsBaseline      *config.Config // the configuration before aura.settings; nil if it did not load
 	reg                   *tools.Registry
 	gateway               *gateway.Gateway
 	operations            *idempotency.Store
@@ -251,6 +252,7 @@ func bootChatEnvWithConfig(ctx context.Context, loadConfig func() (*config.Confi
 	env.llmFallback = cfg.LLM
 	if baselineErr == nil && baseline != nil {
 		env.llmFallback = baseline.LLM
+		env.settingsBaseline = baseline
 	}
 	return env, nil
 }
