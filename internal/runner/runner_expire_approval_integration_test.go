@@ -149,18 +149,32 @@ func TestExpireApprovalPauseClosesTheTasksPause(t *testing.T) {
 			t.Fatalf("second close: %v, %v; want nothing left to close", closed, err)
 		}
 	})
-	t.Run("no pause, then an accepted one", func(t *testing.T) {
+	t.Run("no pause, then an accepted message review", func(t *testing.T) {
 		x := newExpireRig(t)
-		id := x.task(t, cron.KindAgentJob, time.Now().Add(-time.Minute))
+		id := x.task(t, cron.KindMessage, time.Now().Add(time.Hour))
 		if closed, err := x.r.ExpireApprovalPause(ownerCtx(), x.conv, id, "it lapsed"); err != nil || closed != cron.PauseNone {
 			t.Fatalf("no pause: %v, %v", closed, err)
 		}
-		token := x.pause(t, `{"type":"scheduled_task_approval","task_id":"`+id+`"}`)
+		draft := x.scheduledDraft(t, id, time.Now().Add(time.Hour))
+		token := x.pause(t, `{"type":"message_draft","draft_id":"`+draft.ID+`","task_id":"`+id+`"}`)
 		if err := x.pauses.MarkResumed(ownerCtx(), token, askuser.ResumeAnswer{Action: askuser.ActionAccept, Content: "yes"}); err != nil {
 			t.Fatalf("answer: %v", err)
 		}
 		if closed, err := x.r.ExpireApprovalPause(ownerCtx(), x.conv, id, "it lapsed"); err != nil || closed != cron.PauseAnswered {
 			t.Fatalf("accepted: %v, %v", closed, err)
+		}
+	})
+	// No hook activates an agent_job any more (2026-12-03), so an accept an earlier Aura recorded
+	// on its creation pause leaves nothing in flight.
+	t.Run("a pre-upgrade accepted creation pause", func(t *testing.T) {
+		x := newExpireRig(t)
+		id := x.task(t, cron.KindAgentJob, time.Now().Add(-time.Minute))
+		token := x.pause(t, `{"type":"scheduled_task_approval","task_id":"`+id+`"}`)
+		if err := x.pauses.MarkResumed(ownerCtx(), token, askuser.ResumeAnswer{Action: askuser.ActionAccept, Content: "yes"}); err != nil {
+			t.Fatalf("answer: %v", err)
+		}
+		if closed, err := x.r.ExpireApprovalPause(ownerCtx(), x.conv, id, "it lapsed"); err != nil || closed != cron.PauseNone {
+			t.Fatalf("pre-upgrade accept: %v, %v; want nothing in flight", closed, err)
 		}
 	})
 }

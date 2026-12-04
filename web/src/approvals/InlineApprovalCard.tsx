@@ -65,7 +65,8 @@ function useScopeLabel(): (option: ApprovalOption) => string {
 
 /**
  * cardStateFor maps the server's verdict to the receipt. The server is authoritative — a
- * scheduled gate reports approved/rejected regardless of which button produced it — and the
+ * worker-owned approval reports approved/rejected regardless of which button produced it: the
+ * worker continues on its own — and the
  * action is only the fallback for the in-session verdicts ('continue'/'pending'), where the
  * receipt reflects what the operator just did while the turn goes on.
  */

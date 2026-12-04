@@ -123,7 +123,7 @@ SELECT EXISTS (
       AND identity_id = $2
       AND resumed_at IS NOT NULL
       AND resumed_answer->>'action' = 'accept'
-      AND resume_context->>'type' IN ('scheduled_task_approval', 'message_draft')
+      AND resume_context->>'type' = 'message_draft'
       AND resume_context->>'task_id' = $3::text
 )::boolean AS accepted
 `
@@ -134,9 +134,9 @@ type HasAcceptedTaskApprovalForIdentityParams struct {
 	TaskID         string      `json:"task_id"`
 }
 
-// Whether the operator already accepted the approval of a task in this conversation: an approval
-// in flight that the hook has not yet turned into an active task (decision 36). Owner-scoped like
-// ListClosedToolApprovalCallsForIdentity.
+// Whether the operator already accepted the approval of a task in this conversation: an accepted
+// message review, which the lapse activates (ActivateReviewedMessage) (decision 36). Owner-scoped
+// like ListClosedToolApprovalCallsForIdentity.
 func (q *Queries) HasAcceptedTaskApprovalForIdentity(ctx context.Context, arg HasAcceptedTaskApprovalForIdentityParams) (bool, error) {
 	row := q.db.QueryRow(ctx, hasAcceptedTaskApprovalForIdentity, arg.ConversationID, arg.IdentityID, arg.TaskID)
 	var accepted bool

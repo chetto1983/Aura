@@ -19,6 +19,7 @@ import (
 	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/db/sqlc"
 	"github.com/chetto1983/aura/internal/identityctx"
+	"github.com/chetto1983/aura/internal/utf8cut"
 )
 
 // The upgrade notice's consent event: its kind (migration 0170), its source and its actor.
@@ -180,8 +181,8 @@ func upgradeNoticeText(task Task) string {
 		"Per riattivarlo chiedi ad Aura in chat di programmarlo di nuovo, poi annulla questo.", upgradeNoticeGoal(task))
 }
 
-// upgradeNoticeGoal is the task's goal on one line, cut as its approval card cut it. A goal is
-// text someone else may have written, so a control or formatting rune cannot shape the notice.
+// upgradeNoticeGoal is the task's goal cut to one chat line. A goal is text someone else may
+// have written, so a control or formatting rune cannot shape the notice.
 func upgradeNoticeGoal(task Task) string {
 	var payload struct {
 		Goal string `json:"goal"`
@@ -196,8 +197,8 @@ func upgradeNoticeGoal(task Task) string {
 	if goal == "" {
 		return shortID(task.ID)
 	}
-	if runes := []rune(goal); len(runes) > upgradeNoticeGoalRunes {
-		return string(runes[:upgradeNoticeGoalRunes]) + "…"
+	if cut := utf8cut.RunePrefix(goal, upgradeNoticeGoalRunes); cut != goal {
+		return cut + "…"
 	}
 	return goal
 }

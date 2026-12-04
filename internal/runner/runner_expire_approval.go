@@ -70,8 +70,8 @@ func (r *Runner) taskApprovalPause(ctx context.Context, conversationID, taskID s
 	return askuser.Pending{}, false, nil
 }
 
-// unpausedApproval is the answer when the task has no pending approval: answered (accepted, the
-// hook activates it) or none at all.
+// unpausedApproval is the answer when the task has no pending approval: answered (an accepted
+// message review, which the lapse activates (ActivateReviewedMessage)) or none at all.
 func (r *Runner) unpausedApproval(ctx context.Context, conversationID, taskID string, err error) (cron.PauseClosed, error) {
 	if err != nil {
 		return cron.PauseNone, err

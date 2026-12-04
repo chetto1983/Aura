@@ -143,8 +143,8 @@ func TestFmtTimePtr(t *testing.T) {
 	}
 }
 
-// A resume the task's state refuses is the caller's usage, a consent pause included: only a
-// re-approval lifts it, so the CLI says so and exits as for any other state miss.
+// A resume the task's state refuses is the caller's usage, a consent pause included: no resume
+// lifts it, so the CLI says so and exits as for any other state miss.
 func TestATaskStateMissIsAUsageExit(t *testing.T) {
 	t.Parallel()
 	for _, err := range []error{cron.ErrTaskNotFound, cron.ErrResumePastOneShot, cron.ErrResumeNeedsReapproval} {

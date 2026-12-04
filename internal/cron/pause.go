@@ -25,8 +25,8 @@ const (
 	// PausedByIdentityDeactivated is a task whose owner was deactivated (migration 0150). The
 	// purge deletes it when the grace window ends.
 	PausedByIdentityDeactivated = "identity_deactivated"
-	// PausedByConsent is an agent_job held until its operator approves its consent again
-	// (migration 0166). A resume never lifts it.
+	// PausedByConsent is an agent_job held since migration 0166; it comes back only as a new
+	// task scheduled from its consent card. A resume never lifts it.
 	PausedByConsent = "consent"
 )
 
@@ -36,10 +36,10 @@ const defaultPauseAfterFailures = 3
 // it a next fire, so it has to be edited to a new time instead.
 var ErrResumePastOneShot = errors.New("its one-shot time has passed; edit it to a new time instead of resuming it")
 
-// ErrResumeNeedsReapproval is a task paused for its consent: only its operator's re-approval of
-// the tools it may use brings it back, or a new schedule from chat.
-var ErrResumeNeedsReapproval = errors.New("this task needs re-approval of the tools it may use, not a resume; " +
-	"ask Aura in chat to schedule it again")
+// ErrResumeNeedsReapproval is a task paused for its consent: no resume brings it back, only a new
+// task scheduled from chat.
+var ErrResumeNeedsReapproval = errors.New("this task was paused for its consent and cannot be resumed; " +
+	"ask Aura in chat to schedule it again, then cancel this one")
 
 // IsPausableKind reports whether a task of this kind may be paused, by the operator or by
 // the scheduler. It is the cancel rule: a task the operator may not stop may not be paused. A

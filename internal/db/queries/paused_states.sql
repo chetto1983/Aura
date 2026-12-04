@@ -142,15 +142,15 @@ WHERE conversation_id = $1
 ORDER BY assistant_seq, call_index;
 
 -- name: HasAcceptedTaskApprovalForIdentity :one
--- Whether the operator already accepted the approval of a task in this conversation: an approval
--- in flight that the hook has not yet turned into an active task (decision 36). Owner-scoped like
--- ListClosedToolApprovalCallsForIdentity.
+-- Whether the operator already accepted the approval of a task in this conversation: an accepted
+-- message review, which the lapse activates (ActivateReviewedMessage) (decision 36). Owner-scoped
+-- like ListClosedToolApprovalCallsForIdentity.
 SELECT EXISTS (
     SELECT 1 FROM aura.paused_states
     WHERE conversation_id = $1
       AND identity_id = $2
       AND resumed_at IS NOT NULL
       AND resumed_answer->>'action' = 'accept'
-      AND resume_context->>'type' IN ('scheduled_task_approval', 'message_draft')
+      AND resume_context->>'type' = 'message_draft'
       AND resume_context->>'task_id' = sqlc.arg(task_id)::text
 )::boolean AS accepted;
