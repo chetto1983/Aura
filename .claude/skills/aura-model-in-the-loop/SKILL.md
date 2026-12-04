@@ -74,9 +74,12 @@ default limit is 30 minutes: it killed the daemon, the memory sidecar and `docke
 
 ## 2. Drive a turn
 
-- **Start work.** For a scheduled job, use
-  `$HAND/aura task schedule --kind agent_job --cron '30 7 * * 1-5' --max-steps 20 --notify none --args '{"goal":"…","keep_results":true}'`,
-  then `$HAND/aura task run_now <id>`, which runs on the next tick, within a minute. For a chat
+- **Start work.** A scheduled job is created only from a conversation, where its consent card is
+  accepted; `aura task schedule` refuses `--kind agent_job`. Ask for it in a cockpit turn (below):
+  `python3 $C run <thread> 'schedule …'`, answer the parked agent turn with the tool call
+  `{"id":"c1","name":"task","arguments":{"action":"schedule","kind":"agent_job","schedule_kind":"cron","cron":"30 7 * * 1-5","payload":{"goal":"…","keep_results":true},"notify":"none"}}`,
+  and accept its card through `/api/approvals/<token>/resolve`, as for any pause. Then
+  `$HAND/aura task run_now <id>`, which runs on the next tick, within a minute. For a chat
   turn, use `printf 'message\n' | $HAND/aura shell` in the background.
 - **A cockpit turn** goes through the daemon, its approvals and its cards, which `aura shell`
   (an in-process agent) does not. Use `cockpit.py`, with env.e2e.sh sourced

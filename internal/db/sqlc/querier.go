@@ -46,14 +46,6 @@ type Querier interface {
 	// A scheduled draft's review fixes what will be sent, before its time; the task sends it then
 	// (migration 0155). An immediate draft is never approved, only claimed.
 	ApproveScheduledMessageDraft(ctx context.Context, arg ApproveScheduledMessageDraftParams) (AuraMessageDrafts, error)
-	// Flip a pending_approval task to active (the cockpit approval, parity with the CLI
-	// `aura task approve`). Returns rows affected so the caller distinguishes a hit (1) from
-	// a task that is not awaiting approval (0). A message task is approved only by its draft
-	// review (spec 2026-11-05 Part 2), never here.
-	// The approval may wait behind a row lock past its deadline. Check wall time after
-	// acquiring the row, including when its holder only locked it without updating it.
-	// https://www.postgresql.org/docs/current/functions-datetime.html#FUNCTIONS-DATETIME-CURRENT
-	ApproveTaskRow(ctx context.Context, id pgtype.UUID) (int64, error)
 	// The keys among object_keys some row of the identity holds, in any status. A file-manager
 	// write landing on one would replace an asset's bytes under its row, hand them to the sweep
 	// removing a deleting row's object, or collide with the per-identity key index.
@@ -557,7 +549,7 @@ type Querier interface {
 	// DROPPED: WebUI/local-origin rows MUST be selected so the sweep can MINT their pause (they
 	// surface via the pull /api/approvals; the Telegram push is simply a no-op for them). Rows
 	// with a NULL origin_conversation_id (CLI-origin, no conversation to key a pause on) are
-	// excluded and keep the `aura task approve` CLI path. No FOR UPDATE SKIP LOCKED: the sweep
+	// excluded. No FOR UPDATE SKIP LOCKED: the sweep
 	// runs on the autocommit pool (like DueTasks) where a row lock releases the instant the
 	// SELECT returns (inert). The dedup is the approval_reminded_at throttle stamp, not a row
 	// lock; a rare cross-instance double-nudge under HA is benign.
