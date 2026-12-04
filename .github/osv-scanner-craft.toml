@@ -3,9 +3,11 @@
 # out. Measured with OSV-Scanner 2.7.0 on 2026-10-24: once ignoreUntil has passed, the finding
 # is reported again.
 
-# zip 3.0.0 in DeckCraft (fixed in zip 9.0.0). On 2026-12-01 GridCraft v0.20.0 and WordCraft
-# v0.19.1 lock zip 9.x only; DeckCraft v0.20.0 still locks 3.0.0 for its engine, format, pptx and
-# cli crates, beside 9.1.0.
+# zip 3.0.0 in DeckCraft (fixed in zip 9.0.0). On 2026-12-04 GridCraft v0.20.0 and PdfCraft v0.23.2
+# lock zip 9.x only; DeckCraft v0.20.0 still locks 3.0.0 for its engine, format, pptx and cli
+# crates, beside 9.1.0. WordCraft v0.20.0 locks it again, but only for wordcraft-validate, which
+# only its CLI uses: it is outside the wasm32 graph this gate reads, and that crate has no extract
+# and no ZipStreamReader either (34 ZipArchive::new sites).
 # The operator approved the first two acceptances on 2026-10-24, the other three on 2026-11-03
 # (issue #212), when WordCraft and GridCraft locked it too.
 # Every advisory concerns ZipArchive::extract() and ZipStreamReader::extract() writing to a
