@@ -70,6 +70,7 @@
 4. **The embed sidecar right after a route change.** Expected: not stopped inside the 180 s grace, nor while a preview hold is open, and stopped at the first tick after both end. → Task 3, `TestLoopEmbedGraceAndHold`.
 5. **A container that does not exist** (the profile-less sidecar renamed, or a bare Compose without it). Expected: `missing`, never created. → Task 1, `TestEngineMissingIs404`.
 6. **The typed-nil footgun on the optional status provider in `agui`.** Expected: an unwired loop answers 503, not a panic, as `serve_voice.go` avoids for the voice clients. → Task 1, `TestSidecarsRouteUnwired`.
+7. **A stopped container's stale health.** Docker keeps `Health.Status: unhealthy` on an exited container (measured 2026-12-04). Expected: the status says `stopped` with health `none`, never `unhealthy`. → Task 1, `TestEngineDocker` "exited with stale health".
 
 ## Decisions taken while writing this plan
 
@@ -78,7 +79,10 @@
 3. **One Docker client constructor.** `cmd/aura/serve_dispatch.go` gains `dockerClientFromEnv()`, used by `buildSandboxRouter` and by the loop's wiring, so `client.New(client.FromEnv)` is written once.
 4. **Health through inspect, not the list summary.** The summary carries `Health` only since API v1.52, and a client's Docker may be older.
 5. **The stop uses the daemon's default timeout.** `ContainerStopOptions{}` leaves the timeout to the container's own `StopTimeout`, then Docker's default.
-6. **Three tasks, one per backend.** Each closes live. Task 3 is dropped if Task 1's measurement shows the embed sidecar's saving is negligible, and the operator decides with the number.
+6. **Three tasks, one per backend.** Each closes live.
+   - **Task 3 is recommended dropped.** The 2026-12-04 measurement gives the embed sidecar about 0.4 GiB against 15–17 ms per turn locally versus 1.4–2.1 s in the cloud.
+   - **The operator decides** after Task 1's VM figures.
+   - **If it is dropped,** prd.md §17 gets the measured saving in Task 2.
 
 ## File structure
 
@@ -124,7 +128,7 @@
   - `agui.SidecarStatus` mirrors `Status`. `(*Server) SetSidecars(func() []SidecarStatus)` registers the snapshot, so `agui` does not import `localsidecars`.
   - `sidecarsApi.ts`: `fetchSidecars(): Promise<SidecarStatus[]>`.
 
-- [ ] **Step 1: Measure first, on the lab VM, before any code.**
+- [ ] **Step 1: Measure on the lab VM, before any code.** A CPU host was already measured on 2026-12-04; the verification file's first section has the figures. The VM adds its own:
   - Run `docker stats --no-stream aura-stt aura-tts aura-llama-embed`, plus `nvidia-smi --query-gpu=memory.used --format=csv` if the embed sidecar runs on the GPU there.
   - Record the VM's `docker compose version`, and whether `aura` reaches Docker through the raw socket or the proxy.
   - Record which of the three backends the VM currently routes to the cloud.
@@ -137,7 +141,7 @@
     - a lister error is returned.
   - `TestWantedTable` (`internal/localsidecars`): STT is wanted when the cloud model is empty and the local URL is set, unwanted when the cloud model is set, and unwanted when neither is set.
   - `TestLoopStopsUnwantedRunning`, `TestLoopStartsOncePerProcess` (a failing start → `start_failed`, no second call), `TestLoopMissingNeverCreates`, `TestLoopUnknownStopsNothing`, `TestLoopLeavesWantedRunningAlone`, and `TestLoopEndsWithContext` with goleak. All run over a fake engine and a fake clock.
-  - `TestEngineDocker` (an `httptest` Engine API at the client's negotiated version): list by name, inspect running and health, start 204 and 304, stop 204 and 304, list empty → `Exists:false`, a connection refused → error. `TestEngineMissingIs404` covers inspect 404 → `Exists:false`.
+  - `TestEngineDocker` (an `httptest` Engine API at the client's negotiated version): list by name, inspect running and health, start 204 and 304, stop 204 and 304, list empty → `Exists:false`, a connection refused → error, and an exited container whose inspect still carries `Health.Status: unhealthy` → `Running:false, Health:"none"` ("exited with stale health"). `TestEngineMissingIs404` covers inspect 404 → `Exists:false`.
   - `TestSidecarsRoute` (`internal/agui`): an admin gets the DTO, a non-admin gets 403. `TestSidecarsRouteUnwired` → 503.
   - `SidecarStatus.test.tsx`: one line per sidecar for each state in both languages. A failed fetch shows nothing and does not break the panel.
 - [ ] **Step 3: Run them.** They fail: no package, no route, no component.
@@ -146,7 +150,8 @@
   - **`localsidecars`:** the table holds only `aura-stt` in this task, as `[]Sidecar{{"aura-stt", STT}}`.
   - **The loop:**
     - It ticks at once, then every 60 s.
-    - Wanted and not running → `Start`, once. A `start_failed` is set on a start error, or when health is `unhealthy` once the container has been up longer than its `start_period`. Read `State.StartedAt`, plus the healthcheck's `StartPeriod` from inspect `Config.Healthcheck`.
+    - Wanted and not running → `Start`, once. `start_failed` is set on a start error, or when the container is not running at the next tick. A running container that is `unhealthy` stays `running` with that health: a first STT boot on a slow line downloads 1.6 GB past its `start_period` and becomes healthy later (spec, "Calls made here", 5).
+    - Health is read only while the container runs. A stopped container keeps a stale `unhealthy` (measured 2026-12-04).
     - Unwanted and running → `Stop`.
     - An `Observe` error → `unknown`, and nothing else is done that tick.
     - `state` is `starting` while running with health `starting`.
@@ -195,11 +200,12 @@
   - A spoken reply on Telegram and one on the web voice route come through the cloud.
   - Record `docker stats`.
   - Back to local: the line shows "avvio in corso", then "attivo", and a local spoken reply comes through.
+  - If the operator dropped Task 3: prd.md §17 gets the measured saving of STT and TTS (the 2026-12-04 host and the VM), dated, with what it does not prove, and the final whole-branch review runs here.
   - Verification file, then stop.
 
 ### Task 3: The embedding sidecar, with the grace and the preview hold
 
-Run only if Task 1's measurement gives the embed sidecar a saving the operator wants.
+Run only if the operator keeps it after Task 1's VM figures. On 2026-12-04 the CPU host measured about 0.4 GiB for this sidecar, against a per-turn embedding of 15–17 ms locally and 1.4–2.1 s in the cloud, so the recommendation is to drop it.
 
 **Files:**
 - `internal/localsidecars/desired.go` and `loop.go` (the embed row, the grace, `Hold`, `StartAndWait`), with their tests;

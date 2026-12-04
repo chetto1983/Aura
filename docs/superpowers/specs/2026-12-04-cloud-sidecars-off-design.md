@@ -14,8 +14,9 @@ local, the container is started again.
 
 ## Goals, non-goals, anti-goals
 
-- **Goal:** for STT, TTS and embeddings, the local container runs if and only if the cockpit's
-  setting routes that backend to it.
+- **Goal:** for STT and TTS, the local container runs if and only if the cockpit's setting routes
+  that backend to it. The same holds for embeddings only if the operator keeps them in scope after
+  the measurement below.
 - **Goal:** the cockpit shows each sidecar's state: wanted or not, running, stopped, starting,
   missing, or unknown.
 - **Goal:** switching back to local works from the cockpit alone. The model files stay in their
@@ -32,16 +33,31 @@ local, the container is started again.
 - **Anti-goal: the model reaching this.** No tool starts or stops a sidecar. The box keeps having
   no Docker socket.
 
-## Measurement gate (before any code)
+## Measurement (2026-12-04, before any code)
 
-No RAM figure appears in this spec, because none has been measured. Task 1 of the plan opens with
-`docker stats --no-stream aura-stt aura-tts aura-llama-embed` on the lab VM, plus VRAM with
-`nvidia-smi` if the embed sidecar runs on the GPU there. The numbers go into the verification
-file and then into prd.md §17.
+The three sidecars were measured on a 4-vCPU, 16 GiB host with no GPU, using the repository's own
+service definitions and the CPU overlay. Full record:
+[verification/2026-12-04-cloud-sidecars-off.md](../verification/2026-12-04-cloud-sidecars-off.md).
 
-If a sidecar's measured saving is negligible, its task is dropped, and the operator decides with
-the number in hand. The likely candidate is the embed sidecar: it is the smallest model, it sits on
-the turn's critical path, and `.env.example` records a cloud embedder at 1.4-2.1 s per call.
+| Sidecar | RAM idle → after one request | Warm restart to HTTP ready |
+|---|---|---|
+| `aura-stt` | 1.82 → 1.94 GiB | 6.2 s |
+| `aura-tts` | 1.00 → 1.26 GiB | 10.5 s |
+| `aura-llama-embed` | 405 → 449 MiB | 1.0 s |
+
+- **STT and TTS are worth it.** Cloud mode frees 2.7–3.2 GiB on a CPU host.
+- **The embed sidecar is not.**
+  - **What its stop saves:** about 0.4 GiB.
+  - **What it costs:** cloud mode turns its 15–17 ms per turn into 1.4–2.1 s, the cloud figure
+    `.env.example` records.
+  - **What it needs:** the grace, the hold and the preview start, which are the riskiest part of
+    this design.
+  - **So:** it is recommended out of scope (plan, Task 3). The operator decides.
+- **The lab VM still measures in Task 1:** its own figures, the embed sidecar's VRAM if it runs on
+  the GPU, and its Compose version. The figures then go into prd.md §17.
+
+**What the measurement does not prove:** the GPU case, the clients' machines, and the cloud
+latencies, which are recorded, not measured here.
 
 ## What exists (inventory, 2026-12-04, `d62d10c`)
 
@@ -229,14 +245,20 @@ of the HA Supervisor's (a persisted boot flag reconciled at start).
   The config is fixed for the life of the process. Every switch reaches the daemon through a
   restart: STT and TTS through `POST /api/admin/restart`, the embedding route through its own apply.
 - **Observed state:** the container found by exact name (as `findBox` does), its `State.Status`,
-  and its `State.Health.Status`. A container that does not exist is `missing`. A Docker API that
-  does not answer is `unknown`.
+  and its `State.Health.Status`.
+  - **Health only when running.** It is read only while the container runs: a stopped container
+    keeps a stale `unhealthy` (measured 2026-12-04).
+  - A container that does not exist is `missing`.
+  - A Docker API that does not answer is `unknown`.
 - **The reconcile loop** runs in a goroutine started at boot, never holding the boot, then every
   60 s:
   - **Not wanted and running:** stop it.
   - **Wanted and stopped** (exited or created): start it, **at most once per process.**
-    - A start that fails, or a container that goes unhealthy after `start_period`, is shown as
-      `start_failed` until the next boot.
+    - A start call that fails, or a container that is not running again at the next tick, is shown
+      as `start_failed` until the next boot.
+    - A running container that is unhealthy is shown as running with health `unhealthy`, not as
+      failed. A first STT boot on a slow line downloads past its `start_period` and becomes healthy
+      later.
     - Crashes of a running container stay Docker's job (`restart: unless-stopped`).
     - The loop never fights Docker or Compose in a restart loop.
   - **Missing:** reported, never created.
@@ -250,9 +272,10 @@ of the HA Supervisor's (a persisted boot flag reconciled at start).
   child at the next 15 s tick that sees a new route. A route change always restarts `aura`, so the
   grace covers exactly the window where they may still call the local sidecar.
 - **Switching back to local, STT and TTS.** The setting is saved, `aura` restarts, and the loop
-  starts the container. Until it is healthy, a voice request fails as it does today when the
-  sidecar is down (503 on the web routes, the existing error on Telegram). It never hangs. The
-  cockpit shows `starting`.
+  starts the container. Until it answers, which is about 6 s for STT and 10.5 s for TTS once the
+  model is on disk (measured), a voice request fails as it does today when the sidecar is down: 503
+  on the web routes, and the existing error on Telegram. It never hangs. The cockpit shows
+  `starting`.
 - **Switching back to local, embeddings.** The preview of a local route starts the container if it
   is stopped, then waits for health, bounded by the sidecar's `start_period` (300 s), before it
   probes. A timeout is a new refusal, `sidecar_starting`, which the cockpit shows. The probe is the
@@ -290,9 +313,11 @@ of the HA Supervisor's (a persisted boot flag reconciled at start).
 4. **Start at most once per process.** A sidecar that cannot start does not cycle. A restart of
    `aura` retries.
 5. **A cloud-from-day-one install has no STT model on disk.** Its first local start downloads
-   about 1.6 GB inside the 120 s `start_period`, which can run out. The cockpit shows
-   `start_failed`, and the next restart of `aura` retries. It is measured in Task 1 only if the
-   lab VM has no model.
+   about 1.6 GB: in 16.6 s on the measurement host, about 4.5 minutes at 50 Mbit/s, which is past
+   the 120 s `start_period`. The cockpit shows running with health `unhealthy` until the download
+   ends, then healthy. Nothing is retried, and nothing needs to be.
+6. **The embed sidecar stays out unless the operator decides otherwise.** See the measurement.
+   Task 3 of the plan exists for that case.
 
 ## Acceptance
 
