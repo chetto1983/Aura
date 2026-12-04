@@ -65,3 +65,37 @@ After the four commands the table still held 52 rows, with 0 whose goal starts w
 **Not shown:**
 - **The cause of the session expiry is a test-harness collision, not a server bug.** A peer session drove the same Chrome profile. At about 07:45:20 UTC it signed in as a test identity, which overwrote the per-origin session cookie this tab used; from then on this tab spoke as the test identity, which explains the `/runs` 404. At about 07:46 that identity changed its password, and `DeleteAllByUserID` (`cmd/aura/serve_password_write.go:99`), scoped to that identity, ended its sessions along with the shared cookie. The operator's own sessions stayed intact in `authula.sessions`. The board check was redone as the operator after a new sign-in. This account comes from the peer's log and database reading; this run did not repeat it.
 - **An old cockpit build calling the removed `/approve` route.** It is shown only by `TestSchedulerWriteRoutesReachTheHandler`, which asserts a 404/405 that never reaches the handler.
+
+## Task 3: the agent_job creation card no longer exists (`8b9caf1f0`, `bcdcbf552`)
+
+**The stack.**
+- **The push.** It went out together with a peer's CI fix `c3c5448f5`, which sits between the two Task 3 commits. Every pre-push gate was green, and "Publish Aura edge image" was green on `bcdcbf552`.
+- **The update.** Claude pressed "Aggiorna subito" on 2026-12-04 at about 08:51 UTC. `/healthz` reported `build_commit bcdcbf5525b5…`. The updater ended with "the appliance is healthy", and `aura.service` still carried `Restart=on-failure`.
+- **Before** (read-only): 52 rows in `aura.scheduler_tasks`, and 0 non-message rows `pending_approval`. That 0 is the review's m3 count: nothing is left for the reminder ensurer, which Task 4 deletes, to answer with the upgrade text.
+
+**The message.**
+- **The ask.** In a new cockpit conversation, Claude asked as the operator for an `[aura-misura]` mail to the operator's own address, today at 10:15 Europe/Rome.
+- **The account.** Aura asked with an `ask_user` choice which of the three accounts to send from. Claude picked the personal one.
+- **The draft card.** Aura parked a draft-review card with the operator's own address in To, `[aura-misura] T3 messaggio programmato` as subject and body, and "Parte alle 4 dic 2026, 10:15". Claude approved it with "Approva per quell'ora".
+- **The task.** Task `01a24044-…`: `kind=message`, `active`, `run_at 09:15 UTC`. Its draft was `approved`.
+- **The send.** At 09:15:03 UTC the draft became `sent`. The one-shot task row was removed after the send. The operator confirmed that the mail arrived ("è arrivata la mail").
+
+**The agent_job.**
+- **The ask.** In the same conversation, Claude asked for an `[aura-misura]` agent_job: tomorrow at 18:00, once, count the scheduler's tasks and write the summary in the chat, sending and deleting nothing.
+- **The consent card.** It rendered as a card, not raw text: goal, cadence "una volta", first run 05/12 18:00 (Europe/Rome), and "Le sue esecuzioni non usano azioni distruttive". Claude approved it with "Approva una volta" and then "Approva".
+- **The task.** The task row was created: `01a24045-…`, `kind=agent_job`, `active`, `run_at 2026-12-05 17:00 UTC`. With no destructive subject declared, it has no `scheduler_task_consents` rows. The table held 54 rows at that point.
+
+**Cleanup.**
+- **How.** The agent_job was cancelled with `docker exec aura aura task cancel 01a24045-…` (exit 0) rather than from the board. The cockpit tab had turned into Chrome's "Errore di privacy" page after the update restarted the edge, and that warning was left to the operator.
+- **After.** 53 rows: the 52 from before plus this cancelled agent_job.
+- **The logs.** In the 30 minutes covering the run, aura logged no warning or error from the scheduler, the drafts, the consent or the approvals. The 25 WARN lines are unrelated:
+  - the boot-time readiness probes;
+  - the `mail` MCP OAuth refresh, with `mail` off;
+  - Telegram `getUpdates` EOF;
+  - retention disk pressure at 80%;
+  - the OpenRouter reconcile finding two keys named `aura-services`;
+  - a peer's test-identity session.
+
+**Not shown:**
+- **A stale creation card accepted live.** No open `scheduled_task_approval` pause exists on this box. `TestAStaleCreationCardCreatesNothing` (runner, `db_integration`, on `aura_cov`) shows it: an accept, a decline, a typed reply and two racing accepts each close the pause with the English upgrade text, and none of them creates a task or a consent row.
+- **The message outcome on Telegram.** Aura said the outcome would arrive on Telegram. This run did not check the phone.
