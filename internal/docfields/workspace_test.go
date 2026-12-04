@@ -97,3 +97,25 @@ func TestListDocumentIDsNarrowTheListing(t *testing.T) {
 		t.Fatalf("201 ids: %v", err)
 	}
 }
+
+func TestTheDuplicatesFilterIsAQueryAndASavedViewParameter(t *testing.T) {
+	q, err := ParseListQuery(url.Values{"duplicates": {"true"}})
+	if err != nil || !q.DuplicatesOnly {
+		t.Fatalf("duplicates=true parsed as %+v, %v", q, err)
+	}
+	if _, err := ParseListQuery(url.Values{"duplicates": {"maybe"}}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("duplicates=maybe: %v", err)
+	}
+	view := SavedView{Name: "Doppioni", Version: 1, Query: "duplicates=true&file_type=all", Display: "table"}
+	if err := validateView(&view); err != nil {
+		t.Fatalf("a saved view of the duplicates: %v", err)
+	}
+	params := map[string]any{}
+	predicates, err := libraryPredicates(ListQuery{DuplicatesOnly: true}, params)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(predicates, func(p string) bool { return strings.Contains(p, "raw_sha256 IN") }) {
+		t.Fatalf("predicates %v hold no duplicates filter", predicates)
+	}
+}

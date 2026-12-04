@@ -108,6 +108,7 @@ describe('bulkApply', () => {
           q: 'nota',
           include_unreviewed: true,
           needs_review: false,
+          duplicates: false,
           file_type: 'documents',
           search_mode: 'content',
           inbox: false,

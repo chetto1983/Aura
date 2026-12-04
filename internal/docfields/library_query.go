@@ -37,7 +37,7 @@ func ParseListQuery(v url.Values) (ListQuery, error) {
 	if mode := v.Get("tags_mode"); mode != "" && mode != "all" && mode != "any" {
 		return ListQuery{}, invalid("unknown tags mode")
 	}
-	for name, dst := range map[string]*bool{"include_unreviewed": &q.Fields.IncludeUnreviewed, "needs_review": &q.NeedsReview, "inbox": &q.Inbox} {
+	for name, dst := range map[string]*bool{"include_unreviewed": &q.Fields.IncludeUnreviewed, "needs_review": &q.NeedsReview, "inbox": &q.Inbox, "duplicates": &q.DuplicatesOnly} {
 		if raw := v.Get(name); raw != "" {
 			value, err := strconv.ParseBool(raw)
 			if err != nil {

@@ -8,6 +8,7 @@ import { formDiff, formWithDiff } from './detailModel';
 import { detailNames } from './detailNames';
 import { DocumentHistory } from './DocumentHistory';
 import { DocumentContent } from './DocumentContent';
+import { DocumentDuplicates } from './DocumentDuplicates';
 import { DocumentPreview } from './DocumentPreview';
 import {
   fetchDocument,
@@ -327,6 +328,7 @@ function DetailPage({
                   <p className="mb-4 break-all text-xs text-text-muted">
                     {t('documents.detail.storedFilename')}: {doc.file_name}
                   </p>
+                  <DocumentDuplicates duplicates={doc.duplicates} />
                   {lists.settled ? (
                     <DetailFields
                       doc={doc}

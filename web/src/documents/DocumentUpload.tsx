@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Upload } from 'lucide-react';
 import type { useDocumentUploads } from './useDocumentUploads';
 import { documentHref, readDocumentQuery } from './documentRoute';
+import { UploadDuplicates } from './DocumentDuplicates';
 import { Button } from '@/components/ui/button';
 
 export function DocumentUpload({
@@ -113,6 +114,7 @@ export function UploadQueue({ queue }: { readonly queue: ReturnType<typeof useDo
                 {t('documents.workspace.dismiss')}
               </Button>
             )}
+            {item.documentId && <UploadDuplicates documentId={item.documentId} />}
           </li>
         ))}
       </ul>
