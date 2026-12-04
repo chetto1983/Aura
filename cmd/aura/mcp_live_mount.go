@@ -36,7 +36,7 @@ type liveMCPMount struct {
 	owners  map[string]string
 	closed  bool
 	wg      sync.WaitGroup
-	// grants renews the first-party grant a request-driven mount is about to use; nil-safe.
+	// grants renews every person's first-party grants before a request-driven mount; nil-safe.
 	grants *firstPartyGrantKeeper
 }
 
