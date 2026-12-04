@@ -1243,7 +1243,7 @@ services:
   # turbo natively and ingests Telegram OGG/Opus directly).
   # aura stops this container while the cockpit routes STT to the cloud, and starts it again
   # when STT comes back (internal/localsidecars). A `docker compose up -d` starts it; aura
-  # stops it again within 60 s.
+  # stops it again within 60 s, or, while it is starting, once it is healthy.
   aura-stt:
     # STT stays on CPU: it is ~2s on a downscaled/short clip (fast enough), and the
     # hwdsl2 :cuda image needs CUDA >= 12.9 (driver >= ~575) — this host's 573.91
@@ -1288,7 +1288,7 @@ services:
   # http://aura-tts:8880/v1, POST /audio/speech response_format=opus.
   # aura stops this container while the cockpit routes TTS to the cloud, and starts it again
   # when TTS comes back (internal/localsidecars). A `docker compose up -d` starts it; aura
-  # stops it again within 60 s.
+  # stops it again within 60 s, or, while it is starting, once it is healthy.
   aura-tts:
     image: ${AURA_TTS_IMAGE:-ghcr.io/remsky/kokoro-fastapi-cpu:v0.10.0}
     container_name: aura-tts
