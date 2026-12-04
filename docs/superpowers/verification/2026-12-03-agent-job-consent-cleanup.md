@@ -124,7 +124,7 @@ After the four commands the table still held 52 rows, with 0 whose goal starts w
 | Message | What happened |
 |---|---|
 | Left unreviewed, 12:12 Europe/Rome | The draft card appeared and was not answered. At 11:12:29 UTC the draft became `expired`, the task row was gone, and the open pause was closed (0 open). The operator received the lapse notice on Telegram ("mi è arrivato il messaggio di telegram"). |
-| Approved, 12:20 Europe/Rome | The draft fields were right, and Claude pressed "Approva per quell'ora". At 11:20:30 UTC the draft became `sent`. |
+| Approved, 12:20 Europe/Rome | The draft fields were right, and Claude pressed "Approva per quell'ora". At 11:20:30 UTC the draft became `sent`. The operator confirmed the mail arrived ("mail arrivata"). |
 
 `aura.scheduler_tasks` held 52 rows before and after.
 - **Scheduler log.** Between the update and the two settles, aura logged no warning from the scheduler, the drafts, the lapse or the approvals. The 11 WARN lines are these:
@@ -144,5 +144,38 @@ After the four commands the table still held 52 rows, with 0 whose goal starts w
 
 **Not shown:**
 - **The reminder push not firing.** Nothing could make it fire before the update either: 0 non-message `pending_approval` rows existed. Its absence is shown by the code's deletion and the green tests, not by a live run.
-- **Coverage across the full tag matrix** after about 1,900 deleted lines. CI's coverage gate on `d62d10c25` is the measurement.
-- **Telegram buttons on approval pushes sent before this update.** Their "Dettagli" handler stays. It was not exercised.
+- **Coverage across the full tag matrix** after about 1,900 deleted lines. CI's coverage gate on `d62d10c25` (run 47318364568, every job green, the mutation scopes included) is the measurement.
+- **Telegram buttons on approval pushes sent before this update.** Their "Dettagli" handler stayed until the final sweep deleted it (below). It was not exercised.
+
+## The final review and its minor sweep (`160973016`..`955381135`)
+
+**The review.** One whole-branch review over the 26 plan commits found 0 Critical, 0 Important and 18 Minor. One fix wave closed all 18 in six commits. A scoped re-review found them fixed and raised 3 more Minor, closed in `955381135`.
+
+**CI.** Every workflow on `955381135` is green (CI run 47335051411, Skills, CodeQL, the edge image publish). The run includes:
+- Web E2E, with the new search-box selectors;
+- the owned-surface coverage gate;
+- the three Go mutation scopes.
+
+**On the lab VM**, after "Aggiorna subito" (13:39 UTC):
+- **The build.** `/healthz` reports `955381135`. `aura` and `aura-caddy` are healthy, and the updater is inactive.
+- **The boot.** Its WARN lines are the known ones only: the metrics listener, disk pressure at 81%, and the OpenRouter reconcile finding two `aura-services` keys.
+- **The search.** `task ho nello scheduler` filtered the sidebar to four rows, each with its highlighted snippet and its own "Azioni conversazione" menu. The search box's label names the input ("Cerca nelle conversazioni").
+
+**Not shown live:**
+- **The board label for a consent pause** ("In pausa: riprogrammalo dalla chat"). The VM holds 28 agent_jobs, all `cancelled`, and none is `paused`. The board test pins the copy.
+- **The search error alert.** Making the search endpoint fail on the VM would need a broken server. The sidebar test pins it.
+- **The Telegram copy for a worker-owned approval, and the deleted Dettagli handler.** Neither the copy nor a leftover card occurred in this run.
+- **The deactivated-owner filter on the upgrade notice.** It is proven by the db_integration seed, which fails without the filter, not by a live identity.
+
+## Verdict
+
+**Plan closed, 2026-12-04.** Every task passed its own E2E on the lab VM, and the operator stopped after each. What closed the plan:
+- the final review and the re-review are clean;
+- every minor is fixed;
+- CI is green on the last SHA;
+- the VM runs it.
+
+What stays outside this plan:
+- the self-healing design, parked;
+- disk pressure;
+- the duplicate OpenRouter key.
