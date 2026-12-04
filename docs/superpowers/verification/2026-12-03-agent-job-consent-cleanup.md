@@ -99,3 +99,50 @@ After the four commands the table still held 52 rows, with 0 whose goal starts w
 **Not shown:**
 - **A stale creation card accepted live.** No open `scheduled_task_approval` pause exists on this box. `TestAStaleCreationCardCreatesNothing` (runner, `db_integration`, on `aura_cov`) shows it: an accept, a decline, a typed reply and two racing accepts each close the pause with the English upgrade text, and none of them creates a task or a consent row.
 - **The message outcome on Telegram.** Aura said the outcome would arrive on Telegram. This run did not check the phone.
+
+## Task 4: the reminder sweep, its push and `approval_reminded_at` go (`2c836e7e8`, `3d0bc4f3a`, `1d5bce0d4`, `e8d1e0c66`, `f4d3b3855`)
+
+**The stack.**
+- **The push.** `bcdcbf552..d62d10c25`, with every pre-push gate green, carried Task 4. It also carried three other things:
+  - `1d5bce0d4`, which repairs the mutation gate Task 3 broke by emptying `task_approval.go`;
+  - the conversation-search side job `d62d10c25`;
+  - four commits of a peer session.
+- **The edge image.** "Publish Aura edge image" was green on `d62d10c25`.
+- **The update.** Claude pressed "Aggiorna subito" at 10:59 UTC, and the updater logged "the appliance is healthy" at 11:03. `/healthz` reported `build_commit d62d10c251e7…`.
+- **Before** (read-only, on `bcdcbf552`): the column `scheduler_tasks.approval_reminded_at` existed, and there were 0 open pauses.
+
+**The removal, read on the box:**
+
+| Check | Result |
+|---|---|
+| `information_schema.columns` for `scheduler_tasks.approval_reminded_at` | 0 rows (1 before the update) |
+| `public.schema_migrations` | `171`, `dirty=f` |
+| `AURA_SCHEDULER_APPROVAL_*` names in the `aura` container's environment | 0. Names only were counted; values were not printed. `docker compose config` needs `/opt/aura`, which this run cannot read. |
+
+**Scheduled messages after the deletion.** Claude drove two `[aura-misura]` asks as the operator, from the personal account to its own address, each in a new cockpit conversation.
+
+| Message | What happened |
+|---|---|
+| Left unreviewed, 12:12 Europe/Rome | The draft card appeared and was not answered. At 11:12:29 UTC the draft became `expired`, the task row was gone, and the open pause was closed (0 open). The operator received the lapse notice on Telegram ("mi è arrivato il messaggio di telegram"). |
+| Approved, 12:20 Europe/Rome | The draft fields were right, and Claude pressed "Approva per quell'ora". At 11:20:30 UTC the draft became `sent`. |
+
+`aura.scheduler_tasks` held 52 rows before and after.
+- **Scheduler log.** Between the update and the two settles, aura logged no warning from the scheduler, the drafts, the lapse or the approvals. The 11 WARN lines are these:
+  - two boot readiness probes;
+  - the memory sidecar's MCP session closing at boot, the late-sidecar case the parked design `2026-12-03-self-healing-stack-and-k3s-design.md` records;
+  - retention disk pressure at 80-82%;
+  - the OpenRouter reconcile finding two keys named `aura-services`;
+  - the metrics listener notice;
+  - a peer session's test-identity sign-in.
+- **The peer session's run.** It enabled `mail` for a few minutes at 11:11 UTC for its own check. It neither restarted aura nor applied an update.
+
+**The conversation search (side job, `d62d10c25`).**
+- **The ask.** In the same cockpit, the sidebar search for `T3 messaggio programmato` filtered the conversation list itself.
+- **The results.** They showed normal rows, each with its matched snippet under the title.
+- **The delete.** On the Task 3 test conversation's row, the row menu offered Rinomina, Archivia and Elimina definitivamente. Claude deleted it through the confirm dialog. Its id then had 0 rows in `aura.conversations`.
+- **The clear.** Clearing the search brought back the grouped list (Oggi, Ieri, Ultimi 7 giorni).
+
+**Not shown:**
+- **The reminder push not firing.** Nothing could make it fire before the update either: 0 non-message `pending_approval` rows existed. Its absence is shown by the code's deletion and the green tests, not by a live run.
+- **Coverage across the full tag matrix** after about 1,900 deleted lines. CI's coverage gate on `d62d10c25` is the measurement.
+- **Telegram buttons on approval pushes sent before this update.** Their "Dettagli" handler stays. It was not exercised.
