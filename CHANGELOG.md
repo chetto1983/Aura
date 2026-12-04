@@ -5,14 +5,14 @@ Notable changes to Aura, newest first. Each section is also the text of its
 
 ## Unreleased
 
-### Craft apps updated, PdfCraft one release behind
+### Craft apps updated
 
-- GridCraft 0.20.0, WordCraft 0.19.1 and DeckCraft 0.20.0 replace 0.19.1, 0.18.1 and 0.18.1, in
-  the cockpit and as the agent's tools. PdfCraft moves to 0.22.0, not 0.23.1: from 0.23.0 a PDF
-  opened in the cockpit is no longer saved back to the library
-  ([storytold/pdfcraft#9005](https://github.com/storytold/pdfcraft/issues/9005)). FilmCraft stays
-  at 0.17.1: from 0.19.0 its web build refuses H.264 exports, 0.21.0 included. PhotoCraft has
-  only release candidates.
+- GridCraft 0.20.0, PdfCraft 0.23.2, WordCraft 0.20.0 and DeckCraft 0.20.0 replace 0.19.1,
+  0.21.1, 0.18.1 and 0.18.1, in the cockpit and as the agent's tools. PdfCraft skips 0.23.0 and
+  0.23.1: a PDF opened in the cockpit was no longer saved back to the library
+  ([storytold/pdfcraft#9005](https://github.com/storytold/pdfcraft/issues/9005)), and 0.23.2
+  saves it again. FilmCraft stays at 0.17.1: from 0.19.0 its web build refuses H.264 exports,
+  0.21.0 included. PhotoCraft has only release candidates.
 - WordCraft now offers a free download when a document uses a font it lacks, with a box to stop
   asking.
 
