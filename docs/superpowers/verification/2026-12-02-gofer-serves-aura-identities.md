@@ -117,3 +117,24 @@ belongs to plan 2, together with the `/admin` routes.
 - **Calendar and contacts reads in managed mode.** No calendar or address book was connected.
 - **`update_event` and the series `respond_to_event`.** They still refuse in managed mode, failing closed; Task 4 fixes them.
 - **The window after a shared recipe is enabled.** Up to one keeper tick (5 minutes), other identities' `mail` calls fail closed on an expired grant. This is recorded as a finding; the fix is not part of this task.
+
+## Finding from Task 3, fixed: enabling a shared server renews every person's grant (2026-12-04)
+
+**Fix:** `c54981670`, live on Aura `d62d10c25`. A mount the operator waits on, on install or enable, now renews the first-party grants of every active person. Before, it renewed only the caller's grant.
+
+**How it ran**
+- **Before the enable:** `mail` had been disabled since about 09:30Z, so both identities' grants were expired (09:31Z and 09:34Z).
+- **The enable:** the operator's identity enabled `mail` over the API at 11:11:21Z.
+- **The call:** the test identity's agent then called `mail__list_accounts`.
+
+| Measurement | Result |
+|---|---|
+| Grants after the enable | Both rows were rewritten within the enable request: the operator's at 11:11:21.670Z, the test identity's at 11:11:21.734Z, each expiring at 11:26:21Z. Aura's log shows both "self-issued a first-party grant" lines at the same moment. |
+| The test identity's `mail__list_accounts`, seconds later | It answered with its own account. Before the fix, the same call failed with `oauth2: token expired and refresh token is not set` until the keeper's next tick. |
+
+`mail` was disabled again afterwards.
+
+**What this does not prove**
+- **The install path.** Only the enable path ran; install goes through the same `MountNow`.
+- **More than two people.** Only two identities exist on the VM.
+- **A failure for one identity.** When one identity's renewal fails, the mount should still go ahead, with a warning in the log. The review traced that in code; it was not reproduced live.
