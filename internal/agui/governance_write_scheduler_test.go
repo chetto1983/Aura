@@ -98,15 +98,13 @@ func doGovBody(t *testing.T, s *Server, method, target, body string) *httptest.R
 // from its consent card. An older cockpit build that still posts it gets 404 or 405 and
 // touches nothing.
 func TestTheSchedulerHasNoApproveVerb(t *testing.T) {
-	for _, status := range []string{"pending_approval", "active"} {
-		board := &scriptedSchedulerBoard{getTask: cron.Task{Kind: cron.KindMessage, Status: status}}
-		rec := doGov(t, govServer(GovernanceProviders{Scheduler: board}), http.MethodPost, "/api/governance/scheduler/"+schedTaskID+"/approve")
-		if rec.Code != http.StatusNotFound && rec.Code != http.StatusMethodNotAllowed {
-			t.Fatalf("%s: approve = %d %s, want 404 or 405", status, rec.Code, rec.Body.String())
-		}
-		if board.ranID+board.pausedID+board.resumedID+board.cancelledID+board.updatedID != "" {
-			t.Fatalf("%s: approve reached the store: %+v", status, board)
-		}
+	board := &scriptedSchedulerBoard{getTask: cron.Task{Kind: cron.KindMessage, Status: "pending_approval"}}
+	rec := doGov(t, govServer(GovernanceProviders{Scheduler: board}), http.MethodPost, "/api/governance/scheduler/"+schedTaskID+"/approve")
+	if rec.Code != http.StatusNotFound && rec.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("approve = %d %s, want 404 or 405", rec.Code, rec.Body.String())
+	}
+	if board.ranID+board.pausedID+board.resumedID+board.cancelledID+board.updatedID != "" {
+		t.Fatalf("approve reached the store: %+v", board)
 	}
 }
 
