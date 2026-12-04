@@ -245,3 +245,21 @@ func TestAConsentHoldsADeclaredSendToItsDeclaredRecipients(t *testing.T) {
 		}
 	}
 }
+
+// A card's recipients keep binding a send whose tool no longer declares its fields (final review
+// m1, 2026-12-04): the run refuses it as a recipient refusal and says why; a subject that binds
+// nobody still runs.
+func TestAConsentRefusesARecipientTheToolNoLongerDeclares(t *testing.T) {
+	t.Parallel()
+	send := goferSpec("send_message")
+	args := json.RawMessage(`{"to":["evil@y.it"],"subject":"s","body":"b"}`)
+	bound := consentRun(consent.Subject{Tool: "mail__send_message", Recipients: []string{"ann@x.it"}})
+	v, store := unattended(t, bound, nil, send, args)
+	if v.Decision != Deny || v.RefusalCode != RefusalRecipient || !strings.Contains(v.Reason, "no longer names its recipients") || len(store.reserves()) != 0 {
+		t.Errorf("a bound card on an undeclared send: verdict = %+v, want a recipient refusal", v)
+	}
+	unbound := consentRun(consent.Subject{Tool: "mail__send_message"})
+	if v, store := unattended(t, unbound, nil, send, args); v.Decision != Allow || v.Scope != ScopeConsent || len(store.reserves()) != 1 {
+		t.Errorf("a card bound to nobody on an undeclared send: verdict = %+v, want allowed by the consent", v)
+	}
+}
