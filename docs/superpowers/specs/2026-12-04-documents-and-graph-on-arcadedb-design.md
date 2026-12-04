@@ -82,7 +82,7 @@ Read 2026-12-04 from fresh shallow clones: LibreChat `danny-avila/LibreChat@7b58
 | Topic | LibreChat | Hermes | Aura takes |
 |---|---|---|---|
 | Trash | Files only. `trashedAt` + `purgeAfter` are set at trash time (`packages/data-schemas/src/schema/file.ts:68-70`, indexed with `trashedAt` at :294). `fileTrashRetentionDays` defaults to 30, range 1–3650 (`packages/data-provider/src/config.ts:5834`). `startTrashPurge` leases each file (`claimTrashedFile`) and retries a storage delete that failed on the next run (`packages/api/src/files/trash.ts`). Restore and purge routes, plus an undo toast | "Delete" means archive for skills (`tools/skill_usage.py:653` `archive_skill`, :683 `restore_skill`). Sessions auto-archive and prune after `retention_days`. Memory and files are deleted for good | **LibreChat's model.** `purge_after` is written when the document is trashed, so a later change of retention does not move it. The purge leases each document and retries a Garage delete that fails. Undo toast plus a trash view |
-| Duplicates | Client side only, `name-size-type` (`client/src/utils/files.ts:169` `getFileSignature`). The file is skipped with "Skipped duplicate file(s): {names}" | sha256-addressed attachments (`gateway/session_ingress_media.py`). Exact match on memory entries | Exact match on `original_sha256`, server side, as Hermes does. A **warning that names the files**, as LibreChat does, but not a skip: paperless's default is to accept the duplicate with a warning |
+| Duplicates | Client side only, `name-size-type` (`client/src/utils/files.ts:169` `getFileSignature`). The file is skipped with "Skipped duplicate file(s): {names}" | sha256-addressed attachments (`gateway/session_ingress_media.py`). Exact match on memory entries | Exact match on `raw_sha256`, server side, as Hermes does. A **warning that names the files**, as LibreChat does, but not a skip: paperless's default is to accept the duplicate with a warning |
 | Highlighting | None: Meilisearch hits are rendered without `_formatted` | Server side, FTS5 `snippet(t, -1, '>>>', '<<<', '...', 40)` (`persistence/sqlite/conversation/_store/search.py:466`). `SnippetHighlight` parses the markers into `<mark>` (`web/src/pages/SessionsPage.tsx:91`). The client-side `HighlightMatches` covers lists | **Hermes's client half.** ArcadeDB has no `snippet()`, so the passage is already the snippet (retrieval returns it with `chars=`). The client splits the text on the query terms and wraps them as React nodes, never as HTML |
 | Shortcuts | Registry of about 30 actions with label, group and Mac/other display (`client/src/hooks/useKeyboardShortcuts.ts`). `KeyboardShortcutsDialog` with rebinding and conflict detection, stored in localStorage | `KEYBIND_ACTIONS` registry (`apps/desktop/src/lib/keybinds/actions.ts`). Panel on `mod+/` (:331), searchable, shows conflicts | **One registry of actions (id, label, group, default keys) and a read-only help sheet.** Rebinding is left out of this spec, since neither shows it is needed for a document list |
 | Similar documents | None | None. Memory→skill edges by token overlap only (`agent/learning_graph.py:192`) | Nothing to take. ArcadeDB MLT plus the dense leg (§A1) |
@@ -106,7 +106,7 @@ statistics), extended functions (vector, text) and vector search.
 | Need | Engine primitive | Status in Aura |
 |---|---|---|
 | Similar documents | `SEARCH_INDEX_MORE(index, [rids], {minTermFreq, minDocFreq, maxDocFreqPercent, maxQueryTerms, minWordLen, maxWordLen, boostByScore, excludeSource, maxSourceDocs})`, returns `$similarity`. Dense: `vector.neighbors`, fused with `vector.fuse` | MLT unused. **`web/src/documents/documentNeighbors.ts` is prev/next navigation, not similarity** |
-| Near-duplicates | `text.sorensenDiceSimilarity`, `text.levenshteinSimilarity`, MLT `$similarity` | Exact identity exists (`original_sha256`) |
+| Near-duplicates | `text.sorensenDiceSimilarity`, `text.levenshteinSimilarity`, MLT `$similarity` | Exact identity exists: `IndexedDocument.raw_sha256`, hashed by ingest (`services/ingest/app.py:344`). Retrieval's JSON calls it `original_sha256` |
 | Communities | `algo.leiden([relTypes, maxIterations, resolution]) YIELD nodeId, community`; `algo.louvain`, `algo.labelpropagation` | Unused |
 | Hubs | `algo.degree`, `algo.pagerank`, `algo.betweenness` | `algo.degree` used for diagnostics only |
 | Related through shared entities | `algo.jaccard`, `algo.adamicAdar`, `algo.knn` (Jaccard), `algo.sameCommunity` | Unused |
@@ -130,24 +130,38 @@ inside the document write (memory-graph spike, "What to Avoid").
    - **Gate:** a small bench of document pairs the operator calls related. It must beat MLT
      alone, and beat dense alone (BASELINE OR DROP).
 2. **Duplicate warning on upload.**
-   - **Exact:** on `original_sha256`.
+   - **Exact:** on `IndexedDocument.raw_sha256`, which ingest computes after the upload. The
+     warning therefore comes when the upload queue sees the row ready, not at the request.
    - **Near-duplicate:** MLT `$similarity` above a floor that is measured, not guessed.
    - **What the operator sees** (paperless v3 behaviour, `docs/usage.md` "Duplicate documents"):
      - a warning on upload that names the existing files (LibreChat's message); nothing is
        rejected or skipped;
      - a **Duplicates** section on the detail page listing the documents with the same
-       checksum, including those in the trash;
+       checksum. A trashed copy is not indexed (§A4), so it is not listed;
      - a **Duplicates** choice in the list filter.
 3. **Notes on a document.**
-   - **Storage:** a `Note` vertex (text, author, time) with a `HAS_NOTE` edge to
-     `IndexedDocument`, under its own FULL_TEXT index. As in paperless, a plain search does not
+   - **Storage:** a `DocumentNote` record (text, author, time) keyed by the document's
+     `record_id`, under its own FULL_TEXT index. It is not an edge to `IndexedDocument`, which
+     ingest rewrites; this matches every other operator value, and a move carries it. As in paperless, a plain search does not
      read notes; a `note:` filter does. It lives in the docfields store, which is
      already per identity.
 4. **Trash.**
-   - **Storage:** `trashed_at` and `purge_after` are written on `IndexedDocument` at trash time
-     (LibreChat's model). Every list and search filters trashed documents out.
-   - **Purge:** a scheduled job leases each due document and deletes it from ArcadeDB and Garage.
-     A failed delete is retried on the next run.
+   - **Where a trashed document goes:** to a reserved `trash/` prefix in the identity's bucket.
+     The object moves there, as `share/` and `identity/` already work: `reservedPrefixes` in
+     `internal/assets/browser.go` and `RESERVED_PATTERNS` in `services/ingest/source.py`.
+   - **Why a prefix, not a flag.** Ingest does not index a reserved prefix, so a trashed
+     document leaves every search, list and agent tool by construction. A `trashed_at` flag
+     would need a filter on every read path, and one forgotten filter is a leak.
+     - **The price:** a restore re-ingests and re-embeds the document.
+     - **Measured 2026-12-04:** the documents and code ingests ran at 5–14 minutes per 33–533
+       files on CPU.
+   - **What is stored at trash time** (LibreChat's model): `trashed_at`, `purge_after` and the
+     original key, on the `DocumentFields` record. The record follows the object, as a move
+     already carries it (`ActionMoved`).
+   - **Purge:** a retention-sweep `Sweeper` (`internal/cron/handlers/retention.go`) deletes the
+     due objects through the existing delete path (`assets.Browser.Delete`). A failed delete is
+     retried on the next run.
+   - **One delete:** the file manager's delete also goes to the trash.
    - **What the operator sees:** a trash view with restore, and an undo toast after delete.
    - **Threat:** deletion is irreversible today. The trash replaces a confirm-to-delete with an
      undo. It adds no gate (CLAUDE.md, "Not a prison").
