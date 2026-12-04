@@ -195,14 +195,14 @@
 **Interfaces:**
 - Consumes: everything from Task 1. Nothing new is produced.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `TestWantedTable` gains the TTS rows: wanted when `AURA_TTS_MODEL` is empty and `TTS_BASE_URL` is set.
   - `TestDefaultSidecars` lists `aura-stt` and `aura-tts`.
   - `SidecarStatus.test.tsx` covers the TTS lines.
-- [ ] **Step 2: Run** → fail.
-- [ ] **Step 3: Implement.** One table row, one entry and the i18n keys. No loop change.
-- [ ] **Step 4: Run** the package tests, the component test, typecheck and oxlint.
-- [ ] **Step 5: Commit**, with the title `feat(sidecars): aura-tts stops while the cockpit routes TTS to the cloud`.
+- [x] **Step 2: Run** → fail.
+- [x] **Step 3: Implement.** One table row, one entry and the i18n keys. No loop change.
+- [x] **Step 4: Run** the package tests, the component test, typecheck and oxlint.
+- [x] **Step 5: Commit**, with the title `feat(sidecars): aura-tts stops while the cockpit routes TTS to the cloud`.
 - [ ] **Step 6: Live.**
   - TTS to the cloud from the cockpit, then restart: `aura-tts` is `exited` within 60 s.
   - A spoken reply on Telegram and one on the web voice route come through the cloud.
@@ -210,6 +210,17 @@
   - Back to local: the line shows "avvio in corso", then "attivo", and a local spoken reply comes through.
   - prd.md §17 gets the measured saving of STT and TTS (the 2026-12-04 host and the VM), dated, with what it does not prove, and the final whole-branch review runs here (Task 3 is dropped).
   - Verification file, then stop.
+  - **Run locally on 2026-12-04, in the cloud dev container; the VM run is still to do.**
+    - **Passed:**
+      - the stop;
+      - `docker stats`;
+      - the switch back, with a local spoken reply;
+      - prd.md §17, with this host's figures.
+    - **Not done:**
+      - a cloud spoken reply: no OpenRouter key, and the route answered 401 from OpenRouter;
+      - Telegram;
+      - the VM's figures.
+    - See the verification file.
 
 ### Task 3: The embedding sidecar, with the grace and the preview hold
 

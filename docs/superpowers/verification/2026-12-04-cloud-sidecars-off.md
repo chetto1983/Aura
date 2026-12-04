@@ -252,3 +252,128 @@ The difference is 1736 MiB, which is `aura-stt`.
     `TestEngineDocker`);
   - the English lines (`SidecarStatus.test.tsx`).
 - **No real model ran.** The LLM was the skill's hand endpoint, and no chat turn was needed.
+
+## Task 2, live in the cloud dev container (2026-12-04)
+
+Operator, 2026-12-04: "Procedi". As with Task 1, this run was not on the lab VM: this session
+cannot reach it. Task 2, Step 6 on the VM is still to do there.
+
+### Tree and stack
+
+- **Tree:** `7a1717a` (Task 2 is `123154d`; `7a1717a` is its payload manifest). The SPA was
+  rebuilt from the same tree into a scratch worktree, not committed. That is why the daemon's
+  version string carries `+dirty`.
+- **Aura:** as in Task 1. It ran natively, on `single_user_hardened`, against a fresh
+  `aura_e2e`, with `AURA_IN_CONTAINER=1`, the raw socket, and the shell loop that stands in for
+  Compose's restart.
+  - The env set `TTS_BASE_URL` and `AURA_STT_CLOUD_MODEL`. STT stayed in the cloud for the
+    whole run, so its 1.6 GB model was not fetched again.
+  - TTS started on the default local route: no `aura.settings` row.
+- **The containers:** the same core three, plus `aura-stt` and `aura-tts`.
+  - Both were created with `compose up --no-start`.
+  - Both ran on the host network behind the egress proxy (run-only overlay).
+- **Method:**
+  - Scenes 1 and 3: Playwright drove the cockpit, signed in as the operator, in Italian.
+  - Scene 2: `docker compose up -d`.
+  - TTS requests: `POST /api/tts` with the operator's cockpit session.
+
+### Scene 0: boot with TTS local and `aura-tts` never started
+
+| Time (UTC) | Event |
+|---|---|
+| 13:18:05.8 | `aura serve` starts |
+| 13:18:10.2 | the boot tick starts `aura-tts` (`action=start`, `state=starting`) |
+| 13:19:40.3 | Docker reports it healthy |
+| 13:19:40.8 | the loop's settle tick logs `state=running health=healthy` |
+
+**A first start is slow.** The 90 s are the first start of a freshly created container: Kokoro
+checks and fetches files from Hugging Face before it serves. The warm start in scene 3 took 10 s.
+
+- The healthcheck failed once past its 60 s `start_period`, without turning `unhealthy`.
+- `POST /api/tts` then answered 200 in 2.25 s: 62 KB of MP3, 24 kHz mono.
+- `GET /api/admin/sidecars` listed both containers:
+  - `aura-stt`: `wanted=false`, `stopped`;
+  - `aura-tts`: `wanted=true`, `running`, `healthy`.
+
+### Scene 1: TTS to the cloud, from the cockpit
+
+**Before:** the panel read "STT: cloud — container locale spento" and "TTS: locale — attivo".
+
+**Path:** Settings → "Sidecar e backend cloud" → "Modello text-to-speech" →
+`hexgrad/kokoro-82m` → "Salva impostazioni runtime" → "Riavvia Aura". The cockpit filled in
+`AURA_TTS_CLOUD_VOICE=af_alloy` by itself.
+
+| Time (UTC) | Event |
+|---|---|
+| 13:21:02.6 | "Riavvia Aura" clicked |
+| 13:21:07.7 | the old process exits 0 |
+| 13:21:08.7 | the new process starts |
+| 13:21:13.2 | the page reloads by itself |
+| 13:21:13.5 | `aura-tts` exits; the loop logs `state=stopped wanted=false action=stop` |
+| 13:21:16.3 | the cockpit reads "TTS: cloud — container locale spento" |
+
+The stop came 10.9 s after the click.
+
+**The routing.** `POST /api/tts` then answered 502. The daemon logged
+`multimodal sidecar tts: HTTP 401`: OpenRouter, called with no key. The request went to the
+cloud, not to the stopped container, where the connection would have been refused. No cloud
+voice was produced.
+
+### Scene 2: `docker compose up -d aura-tts` from outside
+
+| Time (UTC) | Event |
+|---|---|
+| 13:22:05.4 | `compose up -d aura-tts` |
+| 13:22:15.6 | the loop's next tick stops it again, logged with `action=stop` |
+
+The stop came 10.2 s after the `up`. The 60 s tick happened to fall soon after it (Review Focus 3).
+
+### Scene 3: back to local, from the cockpit
+
+**Path:** the same field → "Usa il sidecar locale" → save → "Riavvia Aura". After the automatic
+reload the page was not reloaded again.
+
+| Time (UTC) | Event |
+|---|---|
+| 13:22:31.2 | "Riavvia Aura" clicked |
+| 13:22:37.3 | the new process starts |
+| 13:22:41.1 | the loop starts `aura-tts` (`action=start`) |
+| 13:22:44.4 | the cockpit reads "TTS: locale — avvio in corso" |
+| 13:22:51.4 | the first passing healthcheck |
+| 13:22:56.3 | the loop's settle tick logs `state=running health=healthy` |
+| 13:22:57.8 | the cockpit reads "TTS: locale — attivo", with no reload |
+
+**A real synthesis after the switch back.** `POST /api/tts` answered 200 in 1.08 s, with 53 KB of
+MP3.
+
+### Memory, this host
+
+STT was in the cloud and stopped in both rows.
+
+| TTS route | `aura-tts` | Host memory in use (`free -m`) |
+|---|---|---|
+| local (healthy, after one synthesis) | 1.09 GiB | 2948–2959 MiB |
+| cloud (container exited) | not running | 1787–1789 MiB |
+
+- **TTS:** the difference is about 1166 MiB, which is `aura-tts`.
+- **With STT:** together with Task 1's 1736 MiB, cloud speech frees about 2.8 GiB on this host.
+  The figure is recorded in prd.md §17, 2026-12-04.
+
+### Gates on the committed tree
+
+- **Go:**
+  - `go test -race` on `internal/localsidecars` (97.9%);
+  - the `cmd/aura` wiring test, now driving both speech sidecars, and the admin-gate test.
+- **Web:**
+  - vitest on `src/settings` and `src/i18n`: 65 files, 850 tests;
+  - `tsc`, `oxlint --type-aware` and prettier on the touched files.
+- **Pre-commit hooks:** gofmt, vet, lint, file-size and dup, on `123154d`.
+
+### What this does not prove
+
+- **The lab VM and the clients' machines**, as for Task 1.
+- **A cloud voice.** There was no OpenRouter key, so no spoken reply came through the cloud,
+  neither on the web route nor on Telegram. The 401 shows the route, not the voice.
+- **Telegram voice notes**, in either direction.
+- **The socket proxy as the loop's path**, as for Task 1.
+- **No real model ran.** No chat turn was needed.
