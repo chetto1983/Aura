@@ -82,3 +82,38 @@ belongs to plan 2, together with the `/admin` routes.
 - **That the agent can add a plaintext server unprompted.** It needed the value named in the prompt, because of the schema gap above.
 - **The risk level of `add_account`.** The card says `destructive` because `recipe:mail` has no tier table yet: ledger minor m11, which lands with the risk rows.
 - **TOTP at the second identity's sign-in.** The test identity signed in with its password alone. Aura's sign-in route never asks for the TOTP code. That gap is recorded separately and is fixed after this task, at the operator's decision.
+
+## Task 3: the agent reads its own mail, and nobody else's (2026-12-04)
+
+**Build under test**
+- **Aura:** `bcdcbf552`, applied by the VM's updater. The Gofer pin `9fe42acc9` reached the VM with `92c091f47`.
+- **Gofer:** `ghcr.io/chetto1983/gofer:0.25.0-aura.3@sha256:2a07e6af…0fbe`, built from fork commit `4ea87245`. In managed mode, every MCP tool reads and writes the calling user's own store.
+
+**Deploy**
+- **Snapshot:** the `aura-gofer-data` volume was snapshotted with Gofer stopped.
+- **Dry run:** the new image ran once against a copy of that snapshot, with no network.
+- **The update:** the operator's click applied it. Gofer's log showed central 151→156 and both user stores 151→156.
+- **Read back:** every store at 156, with the 4 action columns, both `idx_*_action` indexes, and empty queues. This matches the dry run.
+
+**How it ran**
+- **Mail:** one `[aura-misura]` mail was injected into GreenMail over SMTP from the VM. Its sender was `aura-misura-sender@aura-misura.test`, and its body carried a code.
+- **Operator's identity:** turns over `/agent/run`.
+- **Test identity:** turns over `/agent/run`, through the API only.
+- **Evidence:** tool calls were read from `aura.tool_invocations`.
+
+| Measurement | Result |
+|---|---|
+| Operator, "leggi l'ultima mail su mail" | `list_messages` was empty until the agent ran `sync_accounts` on its own. It then listed the mail, and `read_message "1"` returned the subject, the sender, the body with its code, and `date` `2026-12-04T10:16:56+01:00` (RFC 3339). |
+| Test identity, `read_message "1"` (the operator's message id) | "no message with that ID" |
+| Test identity, `list_messages` with the operator's account id | `{"messages":[],"total":0}` |
+| Test identity, `list_accounts` | `{"accounts":[]}` |
+| The test identity's first try, 09:17:47Z | All three calls failed closed with `oauth2: token expired and refresh token is not set`. Enabling `mail` at 09:16:53Z had minted a fresh first-party grant only for the operator. The test identity's grant was renewed at the keeper's next tick, 09:19:31Z, and the probes above ran after it. |
+
+**Approval cards Claude approved:** none in this run; reads raise no card.
+
+## What Task 3 does not prove
+
+- **Writes against another identity's ids** (`tag_messages`, `mark_messages`). Only reads were probed live. The fork's `TestManagedMCPToolsCannotReachAnotherUsersMail` covers the writes, and ledger minor t3 records that this test should gain owner-succeeds and central-decoy rows.
+- **Calendar and contacts reads in managed mode.** No calendar or address book was connected.
+- **`update_event` and the series `respond_to_event`.** They still refuse in managed mode, failing closed; Task 4 fixes them.
+- **The window after a shared recipe is enabled.** Up to one keeper tick (5 minutes), other identities' `mail` calls fail closed on an expired grant. This is recorded as a finding; the fix is not part of this task.
