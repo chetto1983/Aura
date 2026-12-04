@@ -36,7 +36,7 @@ func (f *fakeEngine) Stop(_ context.Context, name string) error {
 var stt = []Sidecar{{Name: "aura-stt", Backend: STT}}
 
 func newTestLoop(engine Engine, wanted bool) *Loop {
-	return NewLoop(engine, map[Backend]bool{STT: wanted}, stt)
+	return NewLoop(engine, func(context.Context) map[Backend]bool { return map[Backend]bool{STT: wanted} }, stt)
 }
 
 func onlyStatus(t *testing.T, l *Loop) Status {
@@ -209,6 +209,38 @@ func TestLoopLetsAnUnwantedStartingContainerSettle(t *testing.T) {
 	}
 }
 
+// The saved settings can route a sidecar back and forth without a restart of Aura
+// (aura-media-index reads them on each run). Each change of route allows one more start.
+func TestLoopFollowsAChangeOfWanted(t *testing.T) {
+	engine := &fakeEngine{observed: map[string]Observed{"aura-stt": {Exists: true, Health: HealthNone}}}
+	wanted := false
+	l := NewLoop(engine, func(context.Context) map[Backend]bool { return map[Backend]bool{STT: wanted} }, stt)
+	for i, step := range []struct {
+		wanted    bool
+		observed  Observed
+		wantState string
+		starts    int
+		stops     int
+	}{
+		{false, Observed{Exists: true, Health: HealthNone}, StateStopped, 0, 0},
+		{true, Observed{Exists: true, Health: HealthNone}, StateStarting, 1, 0},
+		{true, Observed{Exists: true, Running: true, Health: HealthHealthy}, StateRunning, 1, 0},
+		{false, Observed{Exists: true, Running: true, Health: HealthHealthy}, StateStopped, 1, 1},
+		{true, Observed{Exists: true, Health: HealthNone}, StateStarting, 2, 1},
+	} {
+		wanted = step.wanted
+		engine.observed["aura-stt"] = step.observed
+		l.tick(context.Background())
+		got := onlyStatus(t, l)
+		if got.State != step.wantState || got.Wanted != step.wanted {
+			t.Fatalf("step %d: status = %+v, want %s and wanted=%v", i, got, step.wantState, step.wanted)
+		}
+		if len(engine.starts) != step.starts || len(engine.stops) != step.stops {
+			t.Fatalf("step %d: starts=%v stops=%v, want %d and %d", i, engine.starts, engine.stops, step.starts, step.stops)
+		}
+	}
+}
+
 func TestLoopMissingNeverCreates(t *testing.T) {
 	for _, wanted := range []bool{true, false} {
 		engine := &fakeEngine{observed: map[string]Observed{}}
@@ -249,9 +281,10 @@ func TestLoopLeavesWantedRunningAlone(t *testing.T) {
 	}
 }
 
+// The route is read at each tick, so before the first one the loop knows nothing, wanted included.
 func TestLoopSnapshotBeforeFirstTickIsUnknown(t *testing.T) {
 	l := newTestLoop(&fakeEngine{}, true)
-	want := Status{Name: "aura-stt", Backend: STT, Wanted: true, State: StateUnknown, Health: HealthNone}
+	want := Status{Name: "aura-stt", Backend: STT, Wanted: false, State: StateUnknown, Health: HealthNone}
 	if got := onlyStatus(t, l); got != want {
 		t.Fatalf("status = %+v, want %+v", got, want)
 	}
