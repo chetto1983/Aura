@@ -1647,6 +1647,31 @@ schema DDL and plain inserts, not by its pipeline: this stack's identity is a sy
 identity, which the ingest supervisor does not serve. Not measured on WebKit, iOS, or a touch
 double-tap.
 
+**ArcadeDB's community detection is reachable over the wire (2026-12-04, measured).** On
+`arcadedata/arcadedb:26.11.1@sha256:22a04989…`, `CALL algo.leiden() YIELD nodeId, community`
+answered through the HTTP Cypher endpoint. So does the rest of the `algo.*` family:
+- **Present in the engine jar:** `algo.louvain`, `algo.labelpropagation`, `algo.pagerank`,
+  `algo.betweenness`, `algo.jaccard`, `algo.knn`, `algo.graphSummary`, and about 60 more.
+- **Already called the same way by Aura:** `algo.degree`, `algo.wcc`, `algo.kcore` and
+  `algo.graphSummary`, in `internal/arcadedb/memory_graph_diagnostics.go`.
+
+This overturns spike 068 (`LEIDEN-AND-RERANK.md`, 2026-06-20). It held that ArcadeDB's Leiden
+was "Java-API-only" and proposed an external `leidenalg` job, which is not needed. Two facts
+come from docs.arcadedb.com (graph-algorithms, community-detection):
+- `algo.leiden` takes positional `[relTypes, maxIterations, resolution]`, and its YIELD fields
+  are `nodeId, community`, not Louvain's `node, communityId`.
+- No `algo.*` procedure is documented to write a property: they only stream.
+
+The memory spike's rule therefore stands: communities are derived on read or by a separate job,
+never inside a document or fact write. Design:
+`docs/superpowers/specs/2026-12-04-documents-and-graph-on-arcadedb-design.md`.
+
+What this does not prove:
+- The call ran on a document-only identity with no edges, so every node is its own community.
+  It proves the call path, not the quality of the communities.
+- Nothing about latency on a real memory graph.
+- Nothing on the lab VM.
+
 ## 10. Memory authority, capture and reasoning
 
 Memory is trusted identity-scoped knowledge under the current product policy. Its
