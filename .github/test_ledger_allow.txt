@@ -84,7 +84,7 @@ playwright | web/e2e/paperless-isolation-live.spec.ts [mobile-chrome] | platform
 playwright | web/e2e/paperless-saved-view-delete-live.spec.ts [mobile-chrome] | platform | Web E2E runs the live specs on --project=chrome only
 playwright | web/e2e/paperless-workflow-live.spec.ts [mobile-chrome] | platform | Web E2E runs the live specs on --project=chrome only
 playwright | web/e2e/phase32-uat.spec.ts › Phase 32 UAT — SkeletonBlock CSS-wave loading visuals (3 migrated consumers) › ConversationSidebar renders the rich skeleton while the conversation list loads [mobile-chrome] | platform | the nav drawer is off-canvas on mobile; the skeleton is verified on desktop (the spec's own guard)
-playwright | web/e2e/phase32-uat.spec.ts › Phase 32 UAT — SkeletonBlock CSS-wave loading visuals (3 migrated consumers) › SearchPanel renders the rich skeleton while a search is in flight [mobile-chrome] | platform | the nav drawer is off-canvas on mobile; the skeleton is verified on desktop (the spec's own guard)
+playwright | web/e2e/phase32-uat.spec.ts › Phase 32 UAT — SkeletonBlock CSS-wave loading visuals (3 migrated consumers) › the conversation search renders the rich skeleton while a search is in flight [mobile-chrome] | platform | the nav drawer is off-canvas on mobile; the skeleton is verified on desktop (the spec's own guard)
 playwright | web/e2e/remote-access-live.spec.ts | outward | a Cloudflare tunnel on the operator's account; an attended acceptance (operator, 2026-11-26)
 playwright | web/e2e/skill-catalog-search-live.spec.ts [mobile-chrome] | platform | Web E2E runs the live specs on --project=chrome only
 playwright | web/e2e/studio-live.spec.ts | paid | a paid Studio run, approved per run (AURA_E2E_STUDIO)

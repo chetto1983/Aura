@@ -62,6 +62,7 @@ export const conversationsEn = {
       label: 'Search conversations',
       placeholder: 'Search conversations',
       searching: 'Searching...',
+      error: "The search didn't run. Try again.",
       empty: {
         heading: 'No matches',
         body: 'No conversations contain "{{query}}". Try a different term.',
@@ -134,6 +135,7 @@ export const conversationsIt = {
       label: 'Cerca nelle conversazioni',
       placeholder: 'Cerca nelle conversazioni',
       searching: 'Ricerca in corso...',
+      error: 'La ricerca non è riuscita. Riprova.',
       empty: {
         heading: 'Nessun risultato',
         body: 'Nessuna conversazione contiene "{{query}}". Prova un altro termine.',
