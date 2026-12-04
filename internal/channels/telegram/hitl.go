@@ -166,10 +166,6 @@ func (h *hitl) handleCallbackResult(
 		return callbackOutcome{}
 	}
 	out := callbackOutcome{action: action}
-	// Dettagli only reveals; resolving here would answer a pause the operator has not decided on.
-	if action == actionDetails {
-		return out
-	}
 	if p, review := h.reviewPause(ctx, convID, token); review {
 		out = h.resolveReview(ctx, convID, p, action, value)
 		if !out.submitted {
@@ -241,22 +237,6 @@ func (h *hitl) resolveChoiceValue(ctx context.Context, convID, token, value stri
 	return value
 }
 
-// questionFor returns the bounded question of the pause a token addresses, or "" when that pause
-// is gone (already resolved / stale button). The text is the server-sanitized one the Runner
-// stored — the channel reveals it, it never composes detail of its own.
-func (h *hitl) questionFor(ctx context.Context, convID, token string) string {
-	pending, err := h.runner.PendingFor(ctx, convID)
-	if err != nil {
-		return ""
-	}
-	for _, p := range pending {
-		if p.Token == token {
-			return localizedApprovalQuestion(p)
-		}
-	}
-	return ""
-}
-
 // localizedApprovalQuestion renders only the card the host wrote beside a parked call (FromContext).
 // Ordinary and legacy pauses retain their question verbatim; consent verification still
 // uses the canonical persisted value, never this display-only string.
@@ -316,13 +296,6 @@ func (h *hitl) cancel(ctx context.Context, convID, token string) (resumed bool, 
 	return h.submit(ctx, convID, token, askuser.ActionCancel, "")
 }
 
-// actionDetails is a channel-local action carried in callback_data that reveals the pause's full
-// bounded question. It is NOT an askuser action: it never reaches SubmitAnswer and never resolves
-// the pause — the keyboard stays armed so the operator reads, then decides. Only the bounded
-// reminder push carried it; that push is gone (2026-12-04), and the handler stays for the cards
-// it already left in chats.
-const actionDetails = "details"
-
 // approvalDecisionRow is the accept/decline pair every approval keyboard carries, on the SAME
 // callback endpoint (Phase A consolidation).
 func approvalDecisionRow(token string) []tele.InlineButton {
@@ -332,10 +305,8 @@ func approvalDecisionRow(token string) []tele.InlineButton {
 	}
 }
 
-// approvalMarkup is the keyboard for a prompt whose text ALREADY shows the full question: the
-// in-turn relay (hitl.prompt renders p.Question), and a push after its detail was revealed. It
-// carries NO Dettagli button — revealing what is already on screen edits the message to identical
-// content, which Telegram rejects with a 400, so the button would be a dead affordance.
+// approvalMarkup is the keyboard for the in-turn relay, whose text already shows the full
+// question (hitl.prompt renders p.Question).
 func approvalMarkup(token string) *tele.ReplyMarkup {
 	mk := &tele.ReplyMarkup{}
 	mk.InlineKeyboard = [][]tele.InlineButton{approvalDecisionRow(token)}

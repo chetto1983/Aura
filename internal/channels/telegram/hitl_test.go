@@ -168,12 +168,10 @@ func (b *hitlBot) recorded() []hitlSend {
 	return out
 }
 
-// TestApprovalMarkupsMatchWhatTheTextShows pins the split live E2E forced: the relay prompt
-// already renders the full question, so its keyboard carries no Dettagli — "revealing" it would
-// edit the message to identical content, Telegram answers 400, and the operator gets a button
-// that visibly does nothing. Every button stays within the 64-byte on-wire budget (framing
-// included) for a real 36-char UUID token.
-func TestApprovalMarkupsMatchWhatTheTextShows(t *testing.T) {
+// TestApprovalMarkupIsTheDecisionRow: the relay prompt already renders the full question, so its
+// keyboard is the decision row alone. Every button stays within the 64-byte on-wire budget
+// (framing included) for a real 36-char UUID token.
+func TestApprovalMarkupIsTheDecisionRow(t *testing.T) {
 	t.Parallel()
 	const token = "11112222-3333-4444-5555-666677778888"
 
@@ -188,39 +186,6 @@ func TestApprovalMarkupsMatchWhatTheTextShows(t *testing.T) {
 		if wire := len("\f") + len(b.Unique) + len(callbackSep) + len(b.Data); wire > callbackDataMaxBytes {
 			t.Errorf("button %q on-wire %d > %d", b.Text, wire, callbackDataMaxBytes)
 		}
-	}
-}
-
-// TestDetailsCallbackIsNonResolving proves a Dettagli tap never answers the pause: it only
-// reveals. Resolving on a reveal would decide for the operator.
-func TestDetailsCallbackIsNonResolving(t *testing.T) {
-	t.Parallel()
-	rs := &fakeResume{}
-	h := newHitl(rs, rs.resumeTurn)
-
-	out := h.handleCallbackResult(context.Background(), callbackData("tok-1", actionDetails, ""), "conv-1", nil)
-	if len(rs.calls()) != 0 {
-		t.Errorf("details must not reach SubmitAnswer, got %+v", rs.calls())
-	}
-	if out.submitted || out.resumed || rs.resumes != 0 {
-		t.Errorf("details must neither resolve nor resume, got %+v (resumes=%d)", out, rs.resumes)
-	}
-}
-
-// TestQuestionForMatchesToken proves the reveal reads the pause's own server-sanitized question
-// and returns "" for a stale token, so a resolved prompt is never blanked.
-func TestQuestionForMatchesToken(t *testing.T) {
-	t.Parallel()
-	rs := &fakeResume{pending: []askuser.Pending{
-		{Token: "tok-1", Kind: "approval", Question: "Attivo il job giornaliero delle 7:00?"},
-	}}
-	h := newHitl(rs, rs.resumeTurn)
-
-	if got := h.questionFor(context.Background(), "conv-1", "tok-1"); got != "Attivo il job giornaliero delle 7:00?" {
-		t.Errorf("questionFor = %q", got)
-	}
-	if got := h.questionFor(context.Background(), "conv-1", "stale"); got != "" {
-		t.Errorf("stale token must yield \"\", got %q", got)
 	}
 }
 
