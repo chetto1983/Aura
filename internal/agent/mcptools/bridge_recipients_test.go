@@ -1,9 +1,12 @@
 package mcptools
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"log/slog"
 	"slices"
+	"strings"
 	"testing"
 
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -73,18 +76,37 @@ func TestDeclaredFieldsDoNotRaiseTier(t *testing.T) {
 }
 
 // A reconnect reads the declaration again, as it reads the tier: a restarted server's fields
-// never go stale.
+// never go stale, and a change is reported next to the tier's.
 func TestBridgeRefreshesRecipientFields(t *testing.T) {
+	var logs bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelWarn})))
+	t.Cleanup(func() { slog.SetDefault(old) })
+	changed := func() int { return strings.Count(logs.String(), "recipient fields changed on reconnect") }
+
 	bt := bridgeTools("mail", nil, []*sdkmcp.Tool{mustTool("send_message", "Send.", nil, sendsAnnotation())}, defaultMCPCallTimeout)[0].(*bridgedTool)
 	if fields := bt.Spec().RecipientFields; fields != nil {
 		t.Fatalf("before the declaration: fields %v", fields)
 	}
-	bt.refreshSpec(declaringTool(t, "send_message", sendsAnnotation(), `["to","cc","bcc"]`))
-	if fields := bt.Spec().RecipientFields; !slices.Equal(fields, []string{"to", "cc", "bcc"}) {
-		t.Fatalf("after a reconnect that declares: fields %v", fields)
+	for i, tc := range []struct {
+		raw  string
+		want []string
+	}{
+		{`["to","cc","bcc"]`, []string{"to", "cc", "bcc"}},
+		{`["to","cc","bcc"]`, []string{"to", "cc", "bcc"}},
+		{`["to"]`, []string{"to"}},
+		{"", nil},
+	} {
+		tool := mustTool("send_message", "Send.", nil, sendsAnnotation())
+		if tc.raw != "" {
+			tool = declaringTool(t, "send_message", sendsAnnotation(), tc.raw)
+		}
+		bt.refreshSpec(tool)
+		if fields := bt.Spec().RecipientFields; !slices.Equal(fields, tc.want) {
+			t.Fatalf("reconnect %d: fields %v, want %v", i, fields, tc.want)
+		}
 	}
-	bt.refreshSpec(mustTool("send_message", "Send.", nil, sendsAnnotation()))
-	if fields := bt.Spec().RecipientFields; fields != nil {
-		t.Fatalf("after a reconnect that no longer declares: fields %v", fields)
+	if n := changed(); n != 3 {
+		t.Fatalf("%d recipient-field warnings, want 3 (gained, changed, lost; none when unchanged): %s", n, logs.String())
 	}
 }

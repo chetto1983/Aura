@@ -14,6 +14,10 @@ type Target struct {
 	RecipientFields []string
 }
 
+// declared reports whether the tool declares its recipient fields, rather than having a row in the
+// hand-written table.
+func (t Target) declared() bool { return len(t.RecipientFields) > 0 }
+
 // Subject is one destructive (tool, action) the consent allows, as the gateway's subjectFor
 // derives it. Recipients bind a send.
 type Subject struct {

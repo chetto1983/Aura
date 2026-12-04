@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sort"
 	"strings"
 	"sync/atomic"
@@ -74,6 +75,7 @@ func (b *bridgedTool) refreshSpec(t *sdkmcp.Tool) {
 	spec := b.Spec()
 	oldMutating := spec.Mutating
 	oldDestructive := spec.Destructive
+	oldRecipientFields := spec.RecipientFields
 	oldRequired := requiredArgNames(spec.Parameters)
 	spec.Summary = summary
 	spec.Description = description + browserOpenRule(b.policy, b.name, spec.Name)
@@ -103,7 +105,14 @@ func (b *bridgedTool) refreshSpec(t *sdkmcp.Tool) {
 			"new_destructive", spec.Destructive,
 		)
 	}
-	if newRequired := requiredArgNames(params); !sameStrings(oldRequired, newRequired) {
+	if !slices.Equal(oldRecipientFields, spec.RecipientFields) {
+		slog.Warn("mcp tool recipient fields changed on reconnect",
+			"tool", spec.Name,
+			"old_recipient_fields", strings.Join(oldRecipientFields, ","),
+			"new_recipient_fields", strings.Join(spec.RecipientFields, ","),
+		)
+	}
+	if newRequired := requiredArgNames(params); !slices.Equal(oldRequired, newRequired) {
 		slog.Warn("mcp tool required args changed on reconnect",
 			"tool", spec.Name,
 			"old_required", strings.Join(oldRequired, ","),
@@ -474,16 +483,4 @@ func requiredArgNames(schema json.RawMessage) []string {
 	required := append([]string(nil), s.Required...)
 	sort.Strings(required)
 	return required
-}
-
-func sameStrings(a, b []string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
 }
