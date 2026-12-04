@@ -14,36 +14,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func TestApproveTaskChecksOneShotDeadlineAtTheStore(t *testing.T) {
-	pool := migratedPool(t)
-	s := New(pool)
-	ctx := context.Background()
-	now := time.Now()
-	for _, tc := range []struct {
-		name   string
-		kind   string
-		offset time.Duration
-		want   string
-	}{
-		{"past one-shot", "at", -time.Minute, "pending_approval"},
-		{"due one-shot", "at", 0, "pending_approval"},
-		{"future one-shot", "at", time.Hour, "active"},
-		{"past recurring", "every", -time.Hour, "active"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			id := parkedTask(t, pool, KindAgentJob, tc.kind, "pending_approval", now.Add(tc.offset), now)
-			err := s.ApproveTask(ctx, id)
-			if tc.want == "pending_approval" && !errors.Is(err, ErrTaskNotFound) || tc.want == "active" && err != nil {
-				t.Fatalf("ApproveTask = %v, want status %s", err, tc.want)
-			}
-			task, err := s.GetTask(ctx, id)
-			if err != nil || task.Status != tc.want {
-				t.Fatalf("task status = %q, %v, want %q", task.Status, err, tc.want)
-			}
-		})
-	}
-}
-
 func TestRescheduleCannotReviveALapsedPendingOneShot(t *testing.T) {
 	pool := migratedPool(t)
 	s := New(pool)

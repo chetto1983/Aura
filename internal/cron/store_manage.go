@@ -1,7 +1,7 @@
 package cron
 
 // store_manage.go holds the cockpit scheduler-management reads/writes (GOV-03 write):
-// the active+pending board list and the approve / run-now / reschedule verbs the
+// the active+pending board list and the run-now / reschedule verbs the
 // governance API exposes. They are thin sqlc wrappers (the :execrows queries return
 // rows-affected so a miss maps to ErrTaskNotFound). The board read leaves system sweeps
 // out; the write guard lives in the handler (IsUserManageableKind, IsCancellableKind) —
@@ -44,7 +44,7 @@ func identityTaskKinds() []string {
 
 // IsUserManageableKind reports whether a task kind is operator-managed (reminder,
 // agent_job, the two backups, the mail watch) rather than one of the system-seeded sweeps.
-// The cockpit write handlers refuse to approve/run/edit/cancel a system sweep: those are
+// The cockpit write handlers refuse to run/edit/pause/cancel a system sweep: those are
 // seeded on a fixed cadence and must never be operator-mutated.
 func IsUserManageableKind(k TaskKind) bool {
 	return IsCancellableKind(k) || k == KindBackupPostgres || k == KindBackupObjects
@@ -93,7 +93,7 @@ func (s *Store) DeleteIdentityTasks(ctx context.Context, identityID string) erro
 }
 
 // ListManageableTasks returns the active + pending_approval tasks of operator-managed kinds
-// (the cockpit board), so a gated task can be approved on-screen alongside the running ones.
+// (the cockpit board), so a message awaiting its draft review shows beside the running tasks.
 // System sweeps are left out: the board has nothing to offer for them.
 func (s *Store) ListManageableTasks(ctx context.Context) ([]Task, error) {
 	rows, err := s.q.ListManageableTasks(ctx)
@@ -107,23 +107,6 @@ func (s *Store) ListManageableTasks(ctx context.Context) ([]Task, error) {
 		}
 	}
 	return out, nil
-}
-
-// ApproveTask activates an eligible pending task. A one-shot at or past its deadline,
-// a message reserved for draft review, or a task no longer pending returns ErrTaskNotFound.
-func (s *Store) ApproveTask(ctx context.Context, id string) error {
-	u, err := db.ParseUUID("uuid", id)
-	if err != nil {
-		return fmt.Errorf("approve task: %w", err)
-	}
-	n, err := s.q.ApproveTaskRow(ctx, u)
-	if err != nil {
-		return fmt.Errorf("approve task %q: %w", id, err)
-	}
-	if n == 0 {
-		return fmt.Errorf("approve task %q: %w", id, ErrTaskNotFound)
-	}
-	return nil
 }
 
 // RunTaskNow advances an active task's next fire to now so the next tick claims it. A

@@ -1,7 +1,7 @@
 //go:build db_integration
 
 // Integration tests for the GOV-03 scheduler-management store methods (store_manage.go):
-// ListManageableTasks, ApproveTask, RunTaskNow, UpdateTask. Shares the store_test.go
+// ListManageableTasks, RunTaskNow, UpdateTask. Shares the store_test.go
 // harness (migratedPool / cleanupTask / testenv.Require). Run via:
 //
 //	go test -tags db_integration -race ./internal/cron -count=1
@@ -59,29 +59,6 @@ func TestListManageableTasks_IncludesPendingApproval(t *testing.T) {
 	}
 	if seen[pending] != "pending_approval" {
 		t.Errorf("pending_approval task must appear on the board, got %q", seen[pending])
-	}
-}
-
-func TestApproveTask_FlipsPendingToActive(t *testing.T) {
-	pool := migratedPool(t)
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	s := New(pool)
-
-	id := makeTask(t, s, ctx, KindAgentJob, "pending_approval")
-	if err := s.ApproveTask(ctx, id); err != nil {
-		t.Fatalf("ApproveTask: %v", err)
-	}
-	got, err := s.GetTask(ctx, id)
-	if err != nil {
-		t.Fatalf("GetTask: %v", err)
-	}
-	if got.Status != "active" {
-		t.Fatalf("status after approve = %q, want active", got.Status)
-	}
-	// A second approve is a no-op miss (no longer pending) → ErrTaskNotFound.
-	if err := s.ApproveTask(ctx, id); !errors.Is(err, ErrTaskNotFound) {
-		t.Fatalf("re-approve err = %v, want ErrTaskNotFound", err)
 	}
 }
 

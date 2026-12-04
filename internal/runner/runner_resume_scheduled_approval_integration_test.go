@@ -200,89 +200,11 @@ func TestSubmitScheduledApprovalAcceptsRecurringTaskWithPastFirstFire(t *testing
 	requireTaskState(t, x, id, "active")
 }
 
-func TestSubmitScheduledApprovalAfterBoardDecision(t *testing.T) {
-	for _, tc := range []struct{ action, status string }{
-		{askuser.ActionAccept, "active"}, {askuser.ActionDecline, "cancelled"},
-	} {
-		t.Run(tc.status, func(t *testing.T) {
-			x := newExpireRig(t)
-			id := x.task(t, cron.KindAgentJob, time.Now().Add(time.Hour))
-			token := scheduledPause(t, x, id, sweepQuestion(id))
-			store := cron.New(x.pool)
-			var err error
-			if tc.action == askuser.ActionAccept {
-				err = store.ApproveTask(ownerCtx(), id)
-			} else {
-				err = store.CancelTask(ownerCtx(), id)
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			var decidedAt, after time.Time
-			timestamp := "SELECT updated_at FROM aura.scheduler_tasks WHERE id=$1"
-			if err := x.pool.QueryRow(ownerCtx(), timestamp, id).Scan(&decidedAt); err != nil {
-				t.Fatal(err)
-			}
-			if _, err := x.r.SubmitAnswer(ownerCtx(), token, ResponseInput{Action: tc.action}); err != nil {
-				t.Fatalf("acknowledge the board decision: %v", err)
-			}
-			if err := x.pool.QueryRow(ownerCtx(), timestamp, id).Scan(&after); err != nil {
-				t.Fatal(err)
-			}
-			if !decidedAt.Equal(after) {
-				t.Fatal("acknowledgement rewrote the scheduler task")
-			}
-			requireTaskState(t, x, id, tc.status)
-			if resumedAt(t, x.pool, token) == nil || countPersistedToolTurns(t, x.pool, x.conv) != 1 {
-				t.Fatal("board decision did not close its chat pause")
-			}
-		})
-	}
-}
-
-func TestSubmitScheduledApprovalAfterBoardDecisionAndFirstFire(t *testing.T) {
-	x := newExpireRig(t)
-	first := time.Now().Add(-2 * time.Hour).UTC().Truncate(time.Second)
-	id := x.task(t, cron.KindAgentJob, first)
-	loc, err := time.LoadLocation("Europe/Rome")
-	if err != nil {
-		t.Fatal(err)
-	}
-	question := fmt.Sprintf("Approve scheduled agent_job task %.8s (every 15m), first run %s (Europe/Rome)? It runs: g. It will not run until you approve.", id, first.In(loc).Format("02/01 15:04"))
-	token := scheduledPause(t, x, id, question)
-	pending, err := x.pauses.GetByToken(ownerCtx(), token)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := x.pool.Exec(ownerCtx(), `UPDATE aura.scheduler_tasks SET schedule_kind='every', every_minutes=15,
-		run_at=NULL, origin_tool_call_id=$2 WHERE id=$1`, id, pending.ToolCallID); err != nil {
-		t.Fatal(err)
-	}
-	store := cron.New(x.pool)
-	if err := store.ApproveTask(ownerCtx(), id); err != nil {
-		t.Fatal(err)
-	}
-	if err := store.UpdateNextRunAt(ownerCtx(), id, first.Add(3*time.Hour)); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := x.r.SubmitAnswer(ownerCtx(), token, ResponseInput{Action: askuser.ActionAccept}); err != nil {
-		t.Fatal(err)
-	}
-	if resumedAt(t, x.pool, token) == nil || countPersistedToolTurns(t, x.pool, x.conv) != 1 {
-		t.Fatal("the original approved recurring task remained open in chat after its first fire")
-	}
-}
-
 func TestSubmitScheduledApprovalWaitsPastDeadline(t *testing.T) {
 	t.Run("chat", func(t *testing.T) {
 		requireLateApprovalRefused(t, func(ctx context.Context, x expireRig, id, token string) error {
 			_, err := x.r.SubmitAnswer(ctx, token, ResponseInput{Action: askuser.ActionAccept})
 			return err
-		})
-	})
-	t.Run("scheduler board and CLI", func(t *testing.T) {
-		requireLateApprovalRefused(t, func(ctx context.Context, x expireRig, id, token string) error {
-			return cron.New(x.pool).ApproveTask(ctx, id)
 		})
 	})
 }

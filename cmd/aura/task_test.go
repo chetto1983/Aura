@@ -14,35 +14,43 @@ import (
 
 // TestTaskScheduleRefusesAnAgentJob drives `aura task schedule --kind agent_job` in a
 // subprocess under every schedule flag combination. Postgres points at a closed port: a
-// refusal that reached the pool would exit as an infrastructure fault, not as usage, so the
-// usage exit with the exact refusal also proves no row could have been written.
+// refusal that reached the pool would exit as an infrastructure fault (71), so the usage
+// exit also proves no row could have been written.
 func TestTaskScheduleRefusesAnAgentJob(t *testing.T) {
 	if args := os.Getenv("AURA_TEST_TASK_SCHEDULE_ARGS"); args != "" {
 		runTask(append([]string{"schedule"}, strings.Split(args, "|")...))
 		return
 	}
-	const want = "aura task schedule: kind=agent_job is scheduled from a conversation, where the operator approves its card\n"
+	const refusal = "aura task schedule: kind=agent_job is scheduled from a conversation, where the operator approves its card\n"
 	closed := "postgres://aura:x@127.0.0.1:1/aura?sslmode=disable&connect_timeout=1"
-	for name, args := range map[string]string{
-		"every":       `--kind|agent_job|--every|60|--args|{"goal":"x"}`,
-		"cron":        `--kind|agent_job|--cron|30 9 * * 1-5|--args|{"goal":"x"}`,
-		"at":          `--kind|agent_job|--at|2099-01-01T09:00:00Z|--args|{"goal":"x"}`,
-		"no schedule": `--kind|agent_job|--args|{"goal":"x"}`,
-		"bad notify":  `--kind|agent_job|--every|60|--notify|pigeon`,
+	for name, tc := range map[string]struct {
+		args, stderr string
+		exit         int
+	}{
+		"every":       {`--kind|agent_job|--every|60|--args|{"goal":"x"}`, refusal, exitUsage},
+		"cron":        {`--kind|agent_job|--cron|30 9 * * 1-5|--args|{"goal":"x"}`, refusal, exitUsage},
+		"at":          {`--kind|agent_job|--at|2099-01-01T09:00:00Z|--args|{"goal":"x"}`, refusal, exitUsage},
+		"no schedule": {`--kind|agent_job|--args|{"goal":"x"}`, refusal, exitUsage},
+		"bad notify":  {`--kind|agent_job|--every|60|--notify|pigeon`, refusal, exitUsage},
+		// --max-steps went with the agent_job: a stale script stops at flag parsing (exit 2).
+		"stale max-steps": {`--kind|agent_job|--every|60|--max-steps|5`, "flag provided but not defined: -max-steps\n", 2},
 	} {
 		t.Run(name, func(t *testing.T) {
 			cmd := exec.Command(os.Args[0], "-test.run", "^TestTaskScheduleRefusesAnAgentJob$") //nolint:gosec // re-exec self
-			cmd.Env = append(os.Environ(), "AURA_TEST_TASK_SCHEDULE_ARGS="+args,
+			cmd.Env = append(os.Environ(), "AURA_TEST_TASK_SCHEDULE_ARGS="+tc.args,
 				"AURA_DB_URL="+closed, "POSTGRES_HOST=127.0.0.1", "POSTGRES_PORT=1", "POSTGRES_PASSWORD=x")
 			var stdout, stderr strings.Builder
 			cmd.Stdout, cmd.Stderr = &stdout, &stderr
 			err := cmd.Run()
 			var exit *exec.ExitError
-			if !errors.As(err, &exit) || exit.ExitCode() != exitUsage {
-				t.Fatalf("exit = %v, want %d\nstderr: %s", err, exitUsage, stderr.String())
+			if !errors.As(err, &exit) || exit.ExitCode() != tc.exit {
+				t.Fatalf("exit = %v, want %d\nstderr: %s", err, tc.exit, stderr.String())
 			}
-			if stderr.String() != want || stdout.String() != "" {
-				t.Fatalf("stderr = %q, stdout = %q; want only %q", stderr.String(), stdout.String(), want)
+			if !strings.HasPrefix(stderr.String(), tc.stderr) || stdout.String() != "" {
+				t.Fatalf("stderr = %q, stdout = %q; want only %q", stderr.String(), stdout.String(), tc.stderr)
+			}
+			if tc.stderr == refusal && stderr.String() != refusal {
+				t.Fatalf("stderr = %q, want exactly %q", stderr.String(), refusal)
 			}
 		})
 	}

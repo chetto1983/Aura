@@ -32,33 +32,6 @@ func (q *Queries) ActivateReviewedMessageTask(ctx context.Context, arg ActivateR
 	return result.RowsAffected(), nil
 }
 
-const approveTaskRow = `-- name: ApproveTaskRow :execrows
-WITH locked AS MATERIALIZED (
-    SELECT t.id, t.schedule_kind, t.next_run_at FROM aura.scheduler_tasks AS t
-    WHERE t.id = $1 AND t.status = 'pending_approval' AND t.kind <> 'message'
-    FOR UPDATE
-)
-UPDATE aura.scheduler_tasks AS t
-SET status = 'active', updated_at = now()
-FROM locked
-WHERE t.id = locked.id AND (locked.schedule_kind <> 'at' OR locked.next_run_at > clock_timestamp())
-`
-
-// Flip a pending_approval task to active (the cockpit approval, parity with the CLI
-// `aura task approve`). Returns rows affected so the caller distinguishes a hit (1) from
-// a task that is not awaiting approval (0). A message task is approved only by its draft
-// review (spec 2026-11-05 Part 2), never here.
-// The approval may wait behind a row lock past its deadline. Check wall time after
-// acquiring the row, including when its holder only locked it without updating it.
-// https://www.postgresql.org/docs/current/functions-datetime.html#FUNCTIONS-DATETIME-CURRENT
-func (q *Queries) ApproveTaskRow(ctx context.Context, id pgtype.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, approveTaskRow, id)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const cancelIdentityMessageTasks = `-- name: CancelIdentityMessageTasks :many
 UPDATE aura.scheduler_tasks SET status = 'cancelled', updated_at = now()
 WHERE identity_id = $1 AND kind = 'message'
@@ -524,7 +497,7 @@ type ListDuePendingApprovalRemindersParams struct {
 // DROPPED: WebUI/local-origin rows MUST be selected so the sweep can MINT their pause (they
 // surface via the pull /api/approvals; the Telegram push is simply a no-op for them). Rows
 // with a NULL origin_conversation_id (CLI-origin, no conversation to key a pause on) are
-// excluded and keep the `aura task approve` CLI path. No FOR UPDATE SKIP LOCKED: the sweep
+// excluded. No FOR UPDATE SKIP LOCKED: the sweep
 // runs on the autocommit pool (like DueTasks) where a row lock releases the instant the
 // SELECT returns (inert). The dedup is the approval_reminded_at throttle stamp, not a row
 // lock; a rare cross-instance double-nudge under HA is benign.
