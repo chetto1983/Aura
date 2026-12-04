@@ -294,3 +294,60 @@
   - With the apply, `aura` restarts on the local route, and the sidecar stays up.
   - Then prd.md §17 gets the measured saving of all three sidecars, dated, with what it does not prove.
   - Run the final whole-branch review, then stop.
+
+### Task 4: Follow-ups from the final review (operator, 2026-12-04: "Sistema i bachi trovati")
+
+**Minor 2 is withdrawn by measurement.** The review read "`aura-tts` has no volume, so a fresh
+container fetches from Hugging Face", and the verification file blamed the 90 s first start of
+Task 2's scene 0 on that.
+
+- **Why the premise is false.** The Kokoro model is in the image (335 MB under
+  `/app/api/src/models/v1_0`). `download_model.py` only checks that the file is there and asks
+  the Hub for two configs, with a 3 s timeout each.
+- **Measured 2026-12-04.** Three fresh `aura-tts` containers turned healthy in 15.4, 15.4 and
+  16.6 s:
+  - a plain fresh start;
+  - a fresh start after `drop_caches`;
+  - a fresh start beside a cold start of Postgres, ArcadeDB and the embedder.
+- **The 90 s did not come back.** Its cause is not known.
+
+No volume is added. The record is corrected in the spec, prd.md §17 and the verification file.
+
+**Minor 6 is fixed: a sidecar runs while the saved settings route to it, too.**
+- **The regression.** `aura-media-index` reads `AURA_STT_CLOUD_MODEL` from `aura.settings` on
+  each run, while the daemon reads it at boot. Between saving STT back to local and the
+  restart, the loop kept `aura-stt` stopped. Ingest's transcriptions failed and the file was
+  retried every cycle with no row.
+- **Before this design** `aura-stt` always ran, so that window did not exist.
+- **The rule.** Wanted = the boot route OR the saved route.
+  - **The saved route:** the pre-settings baseline config with the stored speech rows applied,
+    which is what a fresh process reads. It is re-read from `aura.settings` at every tick.
+  - **An unreadable table** falls back to the boot route; `aura-media-index` cannot read it
+    either.
+  - **A change of wanted** clears the once-per-process start, so a route switched back and
+    forth without a restart can start again.
+  - **TTS** follows the same rule. Nothing reads its saved row before the restart, so it only
+    starts earlier, and Aura finds it warm when it restarts.
+
+**Files:**
+- `internal/localsidecars/loop.go`: `wanted` becomes a per-tick function; the start is reset on a
+  change of wanted.
+- `cmd/aura/serve_sidecars.go`: the wanted function over the boot config, the baseline and the
+  settings store.
+- `cmd/aura/chat_boot.go`: keeps the pre-settings baseline.
+- Their tests.
+
+- [x] **Step 1: Write the failing tests.**
+  - A loop whose wanted changes between ticks starts the container once per change.
+  - The wanted function is the union, falls back to the boot route on a read error, and applies
+    a deleted row as the baseline.
+- [x] **Step 2: Implement**, then run the package tests and the `cmd/aura` sidecar tests.
+- [x] **Step 3: Commit.**
+- [x] **Step 4: Live.**
+  - STT in the cloud at boot.
+  - Save STT local in the cockpit without restarting: `aura-stt` starts within one tick.
+  - `aura-media-index` transcribes a note before any restart.
+  - Save it back to the cloud: the container stops at the next tick.
+  - Verification file, then stop.
+  - **Done 2026-12-04.** `aura-stt` started 22 s after the save, the note was transcribed at 48 s,
+    and the save back to the cloud stopped it 41 s later (verification file, "Task 4").
