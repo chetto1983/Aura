@@ -219,9 +219,10 @@ func (s *Server) handleListApprovals(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, items)
 }
 
-// approvalPresentation exposes only recognized metadata that still matches a fresh derivation
-// from the canonical question. It is display-only, never authoritative. Every parameter is
-// sanitized independently because renderers interpolate it instead of the canonical question.
+// approvalPresentation exposes the card a tool_approval context stores, when it is valid
+// (approvaltext.FromContext); any other pause renders its canonical question. It is display-only,
+// never authoritative. Every parameter is sanitized independently because renderers interpolate
+// it instead of the canonical question.
 func approvalPresentation(p askuser.Pending) *approvaltext.Presentation {
 	if p.Kind != "approval" {
 		return nil
