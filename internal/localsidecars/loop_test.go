@@ -3,6 +3,8 @@ package localsidecars
 import (
 	"context"
 	"errors"
+	"log/slog"
+	"strings"
 	"testing"
 	"time"
 )
@@ -225,5 +227,37 @@ func TestLoopEndsWithContext(t *testing.T) {
 	case <-done:
 	case <-time.After(5 * time.Second):
 		t.Fatal("Run did not end with its context")
+	}
+}
+
+// Found live on 2026-12-04: a `compose up -d` between two ticks left no trace, because the
+// container went from stopped to stopped. Every stop the loop makes is logged; a state that
+// does not change, and a failure that repeats, are not.
+func TestLoopLogsEveryActionButNotEveryTick(t *testing.T) {
+	var buf strings.Builder
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+
+	engine := &fakeEngine{observed: map[string]Observed{"aura-stt": {Exists: true, Running: true, Health: HealthHealthy}}}
+	l := newTestLoop(engine, false)
+	l.tick(context.Background())
+	l.tick(context.Background())
+	if got := strings.Count(buf.String(), "action=stop"); got != 2 {
+		t.Fatalf("logged %d stops, want 2:\n%s", got, buf.String())
+	}
+
+	buf.Reset()
+	engine.observed["aura-stt"] = Observed{Exists: true, Health: HealthNone}
+	l.tick(context.Background())
+	if buf.Len() != 0 {
+		t.Fatalf("a tick that changed nothing logged:\n%s", buf.String())
+	}
+
+	engine.observeErr = errors.New("dial unix /var/run/docker.sock: connect: no such file or directory")
+	l.tick(context.Background())
+	l.tick(context.Background())
+	if got := strings.Count(buf.String(), "state=unknown"); got != 1 {
+		t.Fatalf("logged %d unknown lines, want 1:\n%s", got, buf.String())
 	}
 }
