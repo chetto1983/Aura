@@ -218,7 +218,33 @@ Spec: [2026-12-03-cockpit-totp-settings-design.md](../specs/2026-12-03-cockpit-t
 - **Trusted devices.** No device was trusted in these runs, and a trusted device's effect on the gate
   was not tried.
 - **The E2E helper fix** (`web/e2e/identities.ts`, which goes through the forced screen). It needs a
-  completed CI Web E2E run.
+  completed CI Web E2E run. This was later closed: CI run 47135486930 on `03182d804`, which carries
+  `2663975bc` and `36d2777b4`, succeeded on every job, Web E2E included.
+
+### Re-run after the final fix wave (2026-12-04)
+
+- **Build.** Aura `92c091f47`, which carries the final review's fix wave from `edda96ba3` to
+  `bc2641606`. It was applied by the VM's updater at the operator's request.
+- **Who.** Claude, through Claude in Chrome, as the test identity (TOTP on, no marker). The passwords
+  were throwaways, and the codes were computed on the VM.
+
+| Step | Result |
+|---|---|
+| Throwaway password set through `POST /api/me/password` (API) | 204; marker absent; sessions 0 |
+| Sign in with that password and a code, and close the first-run wizard unfilled | cockpit |
+| Settings → Sicurezza: fill the form and press "Cambia password" | "Modifica in corso…", then `/login?password_changed=1` with "Password cambiata: accedi con quella nuova" |
+| Sign in with the previous password (API) | 401 |
+| Sign in with the new password (API) | 200, `totp_redirect: true` |
+
+This closes the I1 finding from the Task 4 run above. The page no longer says "La sessione è scaduta"
+after a successful change.
+
+This re-run does not prove:
+- the "expired" path after the fix. A real expiry, and a 401 on the change request itself, still go
+  to `expired=1`, but only the web tests (`SecurityPanel.password.test.tsx`, `sessionExpiry`) cover
+  that; it was not run live;
+- the English copy, which was not shown live;
+- `scripts/musr_live_run.sh` with its new step for identity B, which was not run live.
 
 ## Decisions recorded at the final review
 
