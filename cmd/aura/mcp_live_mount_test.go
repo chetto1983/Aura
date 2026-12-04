@@ -20,22 +20,37 @@ import (
 )
 
 // The keeper renews only runnable servers, so a sidecar disabled for longer than its token
-// lives comes back with a dead grant. Enabling it mounts at once: that mount has to renew the
-// grant first, or it fails and nothing mounts the sidecar again until the next restart.
-func TestMountNowRenewsTheCallersFirstPartyGrantFirst(t *testing.T) {
+// lives comes back with a dead grant for every person. The registry is shared, so one person's
+// enable mounts it for all of them: the mount renews everyone's grant first. Renewing only the
+// caller's left the others' calls failing on an expired token until the keeper's next tick
+// (measured on the lab VM 2026-12-04: `mail` enabled 09:16:53, the second identity's calls
+// refused at 09:17:47, its grant renewed at 09:19:31).
+func TestMountNowRenewsEveryPersonsFirstPartyGrantFirst(t *testing.T) {
 	clock := time.Unix(1_788_303_600, 0).UTC()
 	keeper, _, store := testGrantKeeper(t, &clock, liveIdentities())
+	if err := keeper.EnsureNow(t.Context()); err != nil {
+		t.Fatalf("EnsureNow: %v", err)
+	}
+	clock = clock.Add(20 * time.Minute)
 	live := newTestLiveMount()
 	live.SetGrantKeeper(keeper)
 	unreachable := mcp.ManagedServer{Type: mcp.ServerTypeStreamableHTTP, URL: "http://127.0.0.1:1/"}
 
 	live.MountNow(identityctx.WithIdentityID(t.Context(), firstUserIdentity), "calendar", unreachable)
 
-	if !store.has(firstUserIdentity, "calendar") {
-		t.Fatal("the enable mounted calendar without renewing the operator's first-party grant")
+	for _, person := range []string{firstUserIdentity, secondUserIdentity} {
+		grant, err := store.Load(identityctx.WithIdentityID(t.Context(), person), "calendar")
+		if err != nil {
+			t.Fatalf("%s holds no calendar grant after the enable: %v", person, err)
+		}
+		if grant.Expired(clock, 0) {
+			t.Fatalf("%s still holds an expired calendar grant after the enable", person)
+		}
 	}
-	if store.has(secondUserIdentity, "calendar") {
-		t.Fatal("an operator's enable minted a grant for another identity")
+	for _, nobody := range []string{serviceIdentity, retiredIdentity} {
+		if store.has(nobody, "calendar") {
+			t.Fatalf("the enable minted a grant for %s, which is not an active person", nobody)
+		}
 	}
 }
 
