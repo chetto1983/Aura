@@ -11,13 +11,13 @@ ON CONFLICT (identity_id, origin_conversation_id, origin_tool_call_id)
     WHERE origin_tool_call_id IS NOT NULL DO NOTHING
 RETURNING id, kind, schedule_kind, cron_expr, every_minutes, run_at, tz, payload,
     step_budget, status, next_run_at, notify_route, identity_id, origin_conversation_id,
-    created_at, updated_at, approval_reminded_at, consecutive_failures, paused_reason, transient_retries,
+    created_at, updated_at, consecutive_failures, paused_reason, transient_retries,
     telegram_recipients, origin_tool_call_id;
 
 -- name: GetTask :one
 SELECT id, kind, schedule_kind, cron_expr, every_minutes, run_at, tz, payload,
     step_budget, status, next_run_at, notify_route, identity_id, origin_conversation_id,
-    created_at, updated_at, approval_reminded_at, consecutive_failures, paused_reason, transient_retries,
+    created_at, updated_at, consecutive_failures, paused_reason, transient_retries,
     telegram_recipients, origin_tool_call_id
 FROM aura.scheduler_tasks
 WHERE id = $1;
@@ -25,7 +25,7 @@ WHERE id = $1;
 -- name: GetTaskByOriginCall :one
 SELECT id, kind, schedule_kind, cron_expr, every_minutes, run_at, tz, payload,
     step_budget, status, next_run_at, notify_route, identity_id, origin_conversation_id,
-    created_at, updated_at, approval_reminded_at, consecutive_failures, paused_reason, transient_retries,
+    created_at, updated_at, consecutive_failures, paused_reason, transient_retries,
     telegram_recipients, origin_tool_call_id
 FROM aura.scheduler_tasks
 WHERE identity_id = sqlc.arg(identity_id) AND origin_conversation_id = sqlc.arg(origin_conversation_id)
@@ -34,7 +34,7 @@ WHERE identity_id = sqlc.arg(identity_id) AND origin_conversation_id = sqlc.arg(
 -- name: ListActiveTasks :many
 SELECT id, kind, schedule_kind, cron_expr, every_minutes, run_at, tz, payload,
     step_budget, status, next_run_at, notify_route, identity_id, origin_conversation_id,
-    created_at, updated_at, approval_reminded_at, consecutive_failures, paused_reason, transient_retries,
+    created_at, updated_at, consecutive_failures, paused_reason, transient_retries,
     telegram_recipients, origin_tool_call_id
 FROM aura.scheduler_tasks
 WHERE status = 'active'
@@ -44,7 +44,7 @@ ORDER BY next_run_at ASC NULLS LAST, id ASC;
 -- One identity's tasks of a kind that still fire or could be resumed.
 SELECT id, kind, schedule_kind, cron_expr, every_minutes, run_at, tz, payload,
     step_budget, status, next_run_at, notify_route, identity_id, origin_conversation_id,
-    created_at, updated_at, approval_reminded_at, consecutive_failures, paused_reason, transient_retries,
+    created_at, updated_at, consecutive_failures, paused_reason, transient_retries,
     telegram_recipients, origin_tool_call_id
 FROM aura.scheduler_tasks
 WHERE identity_id = $1 AND kind = $2 AND status IN ('active', 'paused')
@@ -57,7 +57,7 @@ ORDER BY created_at, id;
 -- is what makes each due task a singleton across concurrent workers.
 SELECT id, kind, schedule_kind, cron_expr, every_minutes, run_at, tz, payload,
     step_budget, status, next_run_at, notify_route, identity_id, origin_conversation_id,
-    created_at, updated_at, approval_reminded_at, consecutive_failures, paused_reason, transient_retries,
+    created_at, updated_at, consecutive_failures, paused_reason, transient_retries,
     telegram_recipients, origin_tool_call_id
 FROM aura.scheduler_tasks
 WHERE status = 'active' AND next_run_at <= now()
@@ -100,47 +100,17 @@ WHERE t.schedule_kind = 'at'
 
 -- name: ListManageableTasks :many
 -- The cockpit scheduler board (GOV-03 write): active, pending_approval and paused tasks, so
--- an operator can approve a gated task or resume a paused one on-screen. Ordered by next fire
--- (pending rows have a non-null next_run_at too — it is the first fire computed at schedule
--- time).
+-- an operator sees a message awaiting its draft review beside the running tasks and can resume
+-- a paused one on-screen. Nothing is approved from the board: a message is approved from its
+-- draft card. Ordered by next fire (pending rows have a non-null next_run_at too — it is the
+-- first fire computed at schedule time).
 SELECT id, kind, schedule_kind, cron_expr, every_minutes, run_at, tz, payload,
     step_budget, status, next_run_at, notify_route, identity_id, origin_conversation_id,
-    created_at, updated_at, approval_reminded_at, consecutive_failures, paused_reason, transient_retries,
+    created_at, updated_at, consecutive_failures, paused_reason, transient_retries,
     telegram_recipients, origin_tool_call_id
 FROM aura.scheduler_tasks
 WHERE status IN ('active', 'pending_approval', 'paused')
 ORDER BY next_run_at ASC NULLS LAST, id ASC;
-
--- name: ListDuePendingApprovalReminders :many
--- fix-plan 1.7 / Amendment #92 (REVISED): the per-tick approval-reminder sweep. Every
--- pending_approval task with an ORIGIN CONVERSATION whose throttle stamp is due (never
--- reminded, or older than the cadence cutoff computed in Go: now() -
--- AURA_SCHEDULER_APPROVAL_REMINDER_SEC). The old identity_id NOT IN ('','local') filter is
--- DROPPED: WebUI/local-origin rows MUST be selected so the sweep can MINT their pause (they
--- surface via the pull /api/approvals; the Telegram push is simply a no-op for them). Rows
--- with a NULL origin_conversation_id (CLI-origin, no conversation to key a pause on) are
--- excluded. No FOR UPDATE SKIP LOCKED: the sweep
--- runs on the autocommit pool (like DueTasks) where a row lock releases the instant the
--- SELECT returns (inert). The dedup is the approval_reminded_at throttle stamp, not a row
--- lock; a rare cross-instance double-nudge under HA is benign.
-SELECT id, kind, schedule_kind, cron_expr, every_minutes, run_at, tz, payload,
-    step_budget, status, next_run_at, notify_route, identity_id, origin_conversation_id,
-    created_at, updated_at, approval_reminded_at, consecutive_failures, paused_reason, transient_retries,
-    telegram_recipients, origin_tool_call_id
-FROM aura.scheduler_tasks
-WHERE status = 'pending_approval'
-    AND origin_conversation_id IS NOT NULL
-    AND (schedule_kind <> 'at' OR next_run_at > now())
-    AND (approval_reminded_at IS NULL OR approval_reminded_at <= $1)
-ORDER BY created_at ASC
-LIMIT $2;
-
--- name: MarkApprovalReminded :exec
--- Stamp the throttle after a reminder ATTEMPT (delivered or not) so a pending approval
--- re-nudges at most once per cadence and a failing channel cannot spam the tick.
-UPDATE aura.scheduler_tasks
-SET approval_reminded_at = now()
-WHERE id = $1;
 
 -- name: RunTaskNowRow :execrows
 -- Advance an active task's next fire to now so the next tick claims it. Returns rows
@@ -271,7 +241,7 @@ RETURNING id;
 -- name: ListLapsedApprovals :many
 SELECT id, kind, schedule_kind, cron_expr, every_minutes, run_at, tz, payload,
     step_budget, status, next_run_at, notify_route, identity_id, origin_conversation_id,
-    created_at, updated_at, approval_reminded_at, consecutive_failures, paused_reason, transient_retries,
+    created_at, updated_at, consecutive_failures, paused_reason, transient_retries,
     telegram_recipients, origin_tool_call_id
 FROM aura.scheduler_tasks
 WHERE status = 'pending_approval' AND schedule_kind = 'at' AND next_run_at <= now()

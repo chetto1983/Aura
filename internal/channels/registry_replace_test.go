@@ -255,10 +255,6 @@ func TestRegistryReplaceConcurrentWithDeliveryNeverOverlapsInstances(t *testing.
 					t.Errorf("DeliverToConversation: %v", err)
 					return
 				}
-				if _, err := reg.DeliverApproval(ctx, "id-1", "tok", "task", "agent_job"); err != nil {
-					t.Errorf("DeliverApproval: %v", err)
-					return
-				}
 			}
 		})
 	}

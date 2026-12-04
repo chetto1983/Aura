@@ -25,12 +25,11 @@ type recordingDispatcher struct {
 }
 
 type drainingDispatcher struct {
-	started                chan struct{}
-	release                chan struct{}
-	canceled               atomic.Bool
-	dispatches             atomic.Int32
-	notificationSweeps     atomic.Int32
-	approvalReminderSweeps atomic.Int32
+	started            chan struct{}
+	release            chan struct{}
+	canceled           atomic.Bool
+	dispatches         atomic.Int32
+	notificationSweeps atomic.Int32
 }
 
 func (d *drainingDispatcher) Dispatch(ctx context.Context, _ Task, _ *Claim) error {
@@ -47,11 +46,6 @@ func (d *drainingDispatcher) Dispatch(ctx context.Context, _ Task, _ *Claim) err
 
 func (d *drainingDispatcher) sweepNotifications(context.Context) error {
 	d.notificationSweeps.Add(1)
-	return nil
-}
-
-func (d *drainingDispatcher) sweepApprovalReminders(context.Context) error {
-	d.approvalReminderSweeps.Add(1)
 	return nil
 }
 
@@ -231,9 +225,6 @@ func TestSchedulerCancellationStopsAdmissionAndDrainsClaimedJob(t *testing.T) {
 	}
 	if got := disp.notificationSweeps.Load(); got != 0 {
 		t.Fatalf("notification sweeps after admission cancellation = %d, want 0", got)
-	}
-	if got := disp.approvalReminderSweeps.Load(); got != 0 {
-		t.Fatalf("approval-reminder sweeps after admission cancellation = %d, want 0", got)
 	}
 }
 

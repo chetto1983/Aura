@@ -29,21 +29,6 @@ func (t *Telegram) DeliverToTelegramAccount(ctx context.Context, identityID stri
 	return true, nil
 }
 
-// DeliverApprovalToTelegramAccount is DeliverApproval for one account a task named.
-func (t *Telegram) DeliverApprovalToTelegramAccount(ctx context.Context, identityID string, telegramUserID int64, token, taskID, kind string) (bool, error) {
-	sender, resolver, ok := t.pushSeams()
-	if !ok {
-		return false, nil
-	}
-	if err := requireLinked(ctx, resolver, identityID, telegramUserID); err != nil {
-		return false, err
-	}
-	if err := sendApproval(sender, telegramUserID, token, taskID, kind); err != nil {
-		return false, err
-	}
-	return true, nil
-}
-
 // requireLinked confirms the identity still links the account a task named. Unlink means stop,
 // so an account it no longer links is skipped, never replaced by another (spec R3).
 func requireLinked(ctx context.Context, resolver accountResolver, identityID string, telegramUserID int64) error {

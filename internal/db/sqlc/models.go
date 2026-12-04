@@ -843,7 +843,6 @@ type AuraSchedulerTasks struct {
 	OriginConversationID pgtype.UUID        `json:"origin_conversation_id"`
 	CreatedAt            pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt            pgtype.Timestamptz `json:"updated_at"`
-	ApprovalRemindedAt   pgtype.Timestamptz `json:"approval_reminded_at"`
 	ConsecutiveFailures  int32              `json:"consecutive_failures"`
 	PausedReason         pgtype.Text        `json:"paused_reason"`
 	TransientRetries     int32              `json:"transient_retries"`

@@ -50,8 +50,7 @@ func (r *originRecord) AppendReportTurn(_ context.Context, _, author, report, no
 // A task that names both linked accounts reaches both chats through the real wiring: the links
 // in Postgres, the channel, the registry and the cron dispatcher; after one account is unlinked
 // the push reaches the other and the origin conversation names the one it skipped (spec
-// 2026-10-28-telegram-push-recipients, acceptance 6). The approval leg starts at the registry:
-// the sweep's loop over the recipients is a cron unit test.
+// 2026-10-28-telegram-push-recipients, acceptance 6).
 func TestTaskPushReachesBothLinkedChats(t *testing.T) {
 	s := New(migratedPool(t))
 	ctx := ownerCtx()
@@ -98,15 +97,6 @@ func TestTaskPushReachesBothLinkedChats(t *testing.T) {
 	if got := reached(); !slices.Equal(got, both) {
 		t.Fatalf("the task's push reached %v, want %v", got, both)
 	}
-	for _, account := range task.TelegramRecipients {
-		if ok, err := reg.DeliverApprovalToTelegramAccount(ctx, identityID, account, "token", task.ID, string(task.Kind)); err != nil || !ok {
-			t.Fatalf("approval to %d = (%v, %v), want delivered", account, ok, err)
-		}
-	}
-	if got := reached(); !slices.Equal(got, both) {
-		t.Fatalf("the approval prompt reached %v, want %v", got, both)
-	}
-
 	if unlinked, err := s.Unlink(ctx, identityID, second); err != nil || !unlinked {
 		t.Fatalf("unlink %d = (%v, %v)", second, unlinked, err)
 	}

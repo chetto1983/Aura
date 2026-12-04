@@ -18,11 +18,6 @@ import (
 var _ channels.Deliverer = (*Telegram)(nil)
 var _ channels.ConversationDeliverer = (*Telegram)(nil)
 
-// compile-time proof that *Telegram ALSO satisfies the optional channels.ApprovalDeliverer
-// capability — the scheduler approval-reminder sweep fans out through it to render a real
-// on-channel HITL approval prompt (Amendment #92 revised).
-var _ channels.ApprovalDeliverer = (*Telegram)(nil)
-
 // accountResolver is the narrow identity→account seam the pushes read. *Store
 // satisfies it; declaring it consumer-side keeps delivery unit-testable with a stub
 // and free of a DB. A non-UUID/missing identity surfaces as a wrapped pgx.ErrNoRows
@@ -176,62 +171,6 @@ func (t *Telegram) paceDeliver(ctx context.Context, d time.Duration) error {
 	case <-timer.C:
 		return nil
 	}
-}
-
-// DeliverApproval renders an ACTIONABLE scheduled-task approval prompt to the 1:1 Telegram chat
-// owned by identityID, satisfying channels.ApprovalDeliverer (Amendment #92 revised): a bounded
-// question (task kind + short id, never the payload) + an inline Sì/No keyboard bound to the
-// pause token. It renders through the SAME approvalMarkup/callback endpoint as the in-turn relay
-// (Phase A consolidation), so pressing a button resolves the REAL ask_user pause via the single
-// onCallback → SubmitAnswer path — HITL parity with the model relay, not a bespoke approve. It
-// honors the SAME tri-state contract as Deliver: (false,nil) not my user; (true,nil) delivered;
-// (false,err) owns-but-failed.
-func (t *Telegram) DeliverApproval(ctx context.Context, identityID, token, taskID, kind string) (bool, error) {
-	sender, resolver, ok := t.pushSeams()
-	if !ok {
-		return false, nil
-	}
-	acct, found, err := recipient(ctx, resolver, identityID, "")
-	if err != nil {
-		return false, fmt.Errorf("telegram deliver approval: resolve identity %s: %w", identityID, err)
-	}
-	if !found {
-		return false, nil // not my user → try next channel (WebUI pulls the pause)
-	}
-	if err := sendApproval(sender, acct.TelegramUserID, token, taskID, kind); err != nil {
-		return false, err
-	}
-	return true, nil
-}
-
-func sendApproval(sender botSender, telegramUserID int64, token, taskID, kind string) error {
-	text := approvalPromptText(taskID, kind)
-	if _, err := sender.Send(tele.ChatID(telegramUserID), text, &tele.SendOptions{ReplyMarkup: approvalPushMarkup(token)}); err != nil {
-		return classified(fmt.Errorf("telegram deliver approval: send to %d: %w", telegramUserID, err))
-	}
-	return nil
-}
-
-// approvalPromptText is the bounded sweep-push copy — task kind + short id only, never the
-// payload (no goal/secret leakage beyond what the origin already saw); the full request is one
-// Dettagli tap away, read from the pause itself. Plain text on purpose: the send sets no
-// ParseMode, so Markdown syntax would render literally. The in-turn relay renders the pause's own
-// Question instead — this leg has only (taskID, kind) to work with.
-func approvalPromptText(taskID, kind string) string {
-	return "🔔 Approvazione richiesta\n" +
-		"Task pianificato: " + kind + "\n" +
-		"ID: " + shortTelegramTaskID(taskID) + "\n" +
-		"Tocca Dettagli per la richiesta completa, poi Approva o Rifiuta."
-}
-
-// shortTelegramTaskID renders the first 8 chars of a task id for the bounded prompt: a raw
-// 36-char UUID in operator-facing copy is noise, and the full id stays in resume_context for the
-// machine leg (parity with the tool-side mask in internal/agent/tools/task.go).
-func shortTelegramTaskID(id string) string {
-	if len(id) > 8 {
-		return id[:8]
-	}
-	return id
 }
 
 // deliverSender returns the botSender Deliver pushes through. It MUST be called

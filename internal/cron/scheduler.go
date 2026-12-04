@@ -51,13 +51,6 @@ type notificationSweeper interface {
 	sweepNotifications(ctx context.Context) error
 }
 
-// approvalReminderSweeper is the tick seam for the pending-approval reminder sweep
-// (fix-plan 1.7 / Amendment #92), type-asserted on the dispatcher exactly like
-// notificationSweeper so the wiring stays optional and test-injectable.
-type approvalReminderSweeper interface {
-	sweepApprovalReminders(ctx context.Context) error
-}
-
 // lapsedApprovalSweeper expires the one-shots whose time passed unapproved (deliver_lapsed.go).
 type lapsedApprovalSweeper interface {
 	ExpireLapsedApprovals(ctx context.Context) error
@@ -294,7 +287,7 @@ func (s *Scheduler) tick(ctx context.Context) error {
 	if ctx.Err() != nil {
 		return nil
 	}
-	// Queue expired approvals before draining the outbox and issuing fresh reminders.
+	// Queue expired approvals before draining the outbox, so their notices leave this tick.
 	if sweeper, ok := s.dispatch.(lapsedApprovalSweeper); ok {
 		if err := sweeper.ExpireLapsedApprovals(ctx); err != nil {
 			return fmt.Errorf("tick expire lapsed approvals: %w", err)
@@ -303,11 +296,6 @@ func (s *Scheduler) tick(ctx context.Context) error {
 	if sweeper, ok := s.dispatch.(notificationSweeper); ok {
 		if err := sweeper.sweepNotifications(ctx); err != nil {
 			return fmt.Errorf("tick sweep notifications: %w", err)
-		}
-	}
-	if sweeper, ok := s.dispatch.(approvalReminderSweeper); ok {
-		if err := sweeper.sweepApprovalReminders(ctx); err != nil {
-			return fmt.Errorf("tick sweep approval reminders: %w", err)
 		}
 	}
 	s.deleteSettledOneShots(ctx)

@@ -87,9 +87,8 @@ func (t *Telegram) registerHandlers(daemonCtx context.Context, bot *tele.Bot) {
 	// The HITL inline buttons all carry Unique == callbackUnique; telebot routes
 	// such callbacks to the handler registered under that button and strips the
 	// \f<unique> prefix, leaving the raw token|action|value payload parseCallback
-	// expects. This is the SOLE approval endpoint: the scheduler approval-reminder
-	// sweep push (Amendment #92 revised) renders through the same builder, so both
-	// legs resolve their pause through one handler (Phase A consolidation).
+	// expects. This is the SOLE approval endpoint: every approval keyboard resolves its
+	// pause through this one handler (Phase A consolidation).
 	bot.Handle(&tele.InlineButton{Unique: callbackUnique}, t.onCallback(daemonCtx))
 	bot.Handle(&tele.InlineButton{Unique: searchCallbackUnique}, t.onSearchCallback())
 	bot.Handle(&tele.InlineButton{Unique: statusCancelUnique}, t.onStatusCancelCallback())
@@ -282,13 +281,12 @@ func (t *Telegram) onCallback(daemonCtx context.Context) tele.HandlerFunc {
 			_ = c.Respond(callbackToast("", false))
 			return nil
 		}
-		// Render the runner's verdict — one switch for BOTH legs (in-turn relay and the
-		// scheduler sweep push), which is the whole point of the consolidation.
+		// Render the runner's verdict: one switch for every approval keyboard.
 		switch out.outcome {
 		case runner.OutcomeApproved, runner.OutcomeRejected:
-			// The resume transaction already activated or cancelled the scheduled task and no turn
-			// runs, so without this edit the press leaves only a transient toast — it reads as
-			// "nothing happened" (fix-plan 1.7 defect E).
+			// A worker-owned approval: the worker continues on its own and no turn runs here, so
+			// without this edit the press leaves only a transient toast — it reads as "nothing
+			// happened" (fix-plan 1.7 defect E).
 			t.editApprovalOutcome(c.Bot(), cb.Message, out.outcome)
 		case runner.OutcomePending:
 			t.promptPendingPause(ctx, t.sender(c), chatID) // more FIFO pauses: render the next

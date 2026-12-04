@@ -542,18 +542,6 @@ type Querier interface {
 	// What a delete left unfinished, oldest first, whether or not deleted_at was stamped: rows
 	// soft-deleted before SoftDeleteAsset stamped it are the backlog this drains.
 	ListDeletingAssets(ctx context.Context, arg ListDeletingAssetsParams) ([]AuraAssets, error)
-	// fix-plan 1.7 / Amendment #92 (REVISED): the per-tick approval-reminder sweep. Every
-	// pending_approval task with an ORIGIN CONVERSATION whose throttle stamp is due (never
-	// reminded, or older than the cadence cutoff computed in Go: now() -
-	// AURA_SCHEDULER_APPROVAL_REMINDER_SEC). The old identity_id NOT IN ('','local') filter is
-	// DROPPED: WebUI/local-origin rows MUST be selected so the sweep can MINT their pause (they
-	// surface via the pull /api/approvals; the Telegram push is simply a no-op for them). Rows
-	// with a NULL origin_conversation_id (CLI-origin, no conversation to key a pause on) are
-	// excluded. No FOR UPDATE SKIP LOCKED: the sweep
-	// runs on the autocommit pool (like DueTasks) where a row lock releases the instant the
-	// SELECT returns (inert). The dedup is the approval_reminded_at throttle stamp, not a row
-	// lock; a rare cross-instance double-nudge under HA is benign.
-	ListDuePendingApprovalReminders(ctx context.Context, arg ListDuePendingApprovalRemindersParams) ([]AuraSchedulerTasks, error)
 	// Unscoped by identity (aura.steer_queue carries no RLS, migration 0103): the sweep is a
 	// system-wide background job, not a per-identity request, exactly like
 	// ListExpiredPendingApprovals's own cross-tenant caller shape but WITHOUT that method's
@@ -600,9 +588,10 @@ type Querier interface {
 	ListMCPProfiles(ctx context.Context) ([]AuraMcpProfile, error)
 	ListMCPServers(ctx context.Context) ([]AuraMcpServer, error)
 	// The cockpit scheduler board (GOV-03 write): active, pending_approval and paused tasks, so
-	// an operator can approve a gated task or resume a paused one on-screen. Ordered by next fire
-	// (pending rows have a non-null next_run_at too — it is the first fire computed at schedule
-	// time).
+	// an operator sees a message awaiting its draft review beside the running tasks and can resume
+	// a paused one on-screen. Nothing is approved from the board: a message is approved from its
+	// draft card. Ordered by next fire (pending rows have a non-null next_run_at too — it is the
+	// first fire computed at schedule time).
 	ListManageableTasks(ctx context.Context) ([]AuraSchedulerTasks, error)
 	// One bounded leaf->root page. Go resumes from the last row's parent_seq, checks strict
 	// monotonicity/cycles, and stops only at the exact durable watermark or NULL root.
@@ -710,9 +699,6 @@ type Querier interface {
 	LockSteerConversation(ctx context.Context, conversationID string) error
 	LookupRecoveryByEmail(ctx context.Context, email string) (LookupRecoveryByEmailRow, error)
 	MarkAbandonedMessageDraftDispatchesUncertain(ctx context.Context, arg MarkAbandonedMessageDraftDispatchesUncertainParams) ([]pgtype.UUID, error)
-	// Stamp the throttle after a reminder ATTEMPT (delivered or not) so a pending approval
-	// re-nudges at most once per cadence and a failing channel cannot spam the tick.
-	MarkApprovalReminded(ctx context.Context, id pgtype.UUID) error
 	MarkAssetDeleted(ctx context.Context, arg MarkAssetDeletedParams) (AuraAssets, error)
 	// The conditional UPDATE is the claim-before-push idempotency key for one complete
 	// (identity, fanout_key) set. RETURNING tells the caller which rows THIS pass won: two

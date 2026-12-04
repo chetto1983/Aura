@@ -62,7 +62,7 @@ func assertRetiredChallengeResolvesExpired(t *testing.T, legacy json.RawMessage,
 			conv, pauses := newFakeConvStore(), newFakePauseStore()
 			r := &Runner{resumeCommitter: newSplitResumeCommitter(conv, pauses), pause: pauses}
 			convID := newConvID(t)
-			token, err := r.MintApprovalPause(ctx, convID, question, legacy, allResumeDecisions())
+			token, err := seedApprovalPause(ctx, r, convID, question, legacy, allResumeDecisions())
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -85,7 +85,7 @@ func assertRetiredChallengeResolvesExpired(t *testing.T, legacy json.RawMessage,
 		conv, pauses := newFakeConvStore(), newFakePauseStore()
 		r := &Runner{resumeCommitter: newSplitResumeCommitter(conv, pauses), pause: pauses, Conv: conv}
 		convID := newConvID(t)
-		token, err := r.MintApprovalPause(ctx, convID, question, legacy, allResumeDecisions())
+		token, err := seedApprovalPause(ctx, r, convID, question, legacy, allResumeDecisions())
 		if err != nil {
 			t.Fatal(err)
 		}

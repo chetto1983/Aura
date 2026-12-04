@@ -168,11 +168,11 @@ func (b *hitlBot) recorded() []hitlSend {
 	return out
 }
 
-// TestApprovalMarkupsMatchWhatTheTextShows pins the split live E2E forced: Dettagli exists ONLY on
-// the bounded sweep push, because the relay prompt already renders the full question and
-// "revealing" it edits the message to identical content — Telegram answers 400, and the operator
-// gets a button that visibly does nothing. Every button stays within the 64-byte on-wire budget
-// (framing included) for a real 36-char UUID token.
+// TestApprovalMarkupsMatchWhatTheTextShows pins the split live E2E forced: the relay prompt
+// already renders the full question, so its keyboard carries no Dettagli — "revealing" it would
+// edit the message to identical content, Telegram answers 400, and the operator gets a button
+// that visibly does nothing. Every button stays within the 64-byte on-wire budget (framing
+// included) for a real 36-char UUID token.
 func TestApprovalMarkupsMatchWhatTheTextShows(t *testing.T) {
 	t.Parallel()
 	const token = "11112222-3333-4444-5555-666677778888"
@@ -181,24 +181,12 @@ func TestApprovalMarkupsMatchWhatTheTextShows(t *testing.T) {
 	if len(relay.InlineKeyboard) != 1 || len(relay.InlineKeyboard[0]) != 2 {
 		t.Fatalf("relay keyboard = decision row only, got %+v", relay.InlineKeyboard)
 	}
-
-	push := approvalPushMarkup(token)
-	if len(push.InlineKeyboard) != 2 || len(push.InlineKeyboard[0]) != 2 || len(push.InlineKeyboard[1]) != 1 {
-		t.Fatalf("push keyboard = decision row + Dettagli, got %+v", push.InlineKeyboard)
-	}
-	if got := push.InlineKeyboard[1][0].Text; got != "Dettagli" {
-		t.Errorf("row 2 button = %q, want Dettagli", got)
-	}
-	for _, mk := range []*tele.ReplyMarkup{relay, push} {
-		for _, row := range mk.InlineKeyboard {
-			for _, b := range row {
-				if !strings.Contains(b.Data, token) {
-					t.Errorf("button %q must carry the pause token, data=%q", b.Text, b.Data)
-				}
-				if wire := len("\f") + len(b.Unique) + len(callbackSep) + len(b.Data); wire > callbackDataMaxBytes {
-					t.Errorf("button %q on-wire %d > %d", b.Text, wire, callbackDataMaxBytes)
-				}
-			}
+	for _, b := range relay.InlineKeyboard[0] {
+		if !strings.Contains(b.Data, token) {
+			t.Errorf("button %q must carry the pause token, data=%q", b.Text, b.Data)
+		}
+		if wire := len("\f") + len(b.Unique) + len(callbackSep) + len(b.Data); wire > callbackDataMaxBytes {
+			t.Errorf("button %q on-wire %d > %d", b.Text, wire, callbackDataMaxBytes)
 		}
 	}
 }
@@ -343,12 +331,11 @@ func TestHITLCallbackResumesWhenRemainingZero(t *testing.T) {
 	}
 }
 
-// TestHITLCallbackScheduledApprovalRendersOutcomeWithoutResume is the Phase A behavioral pin:
-// a scheduled_task_approval resolves to a deterministic Approved/Rejected verdict, and the
-// channel must NOT drive a continuation turn for it — the resume transaction activating the task
-// IS the whole intent, and resuming is what made the agent re-schedule in a loop (fix-plan 1.7
+// TestHITLCallbackWorkerApprovalRendersOutcomeWithoutResume is the Phase A behavioral pin: a
+// worker-owned approval resolves to a deterministic Approved/Rejected verdict, and the channel
+// must NOT drive a continuation turn for it — the worker continues on its own (fix-plan 1.7
 // defect A).
-func TestHITLCallbackScheduledApprovalRendersOutcomeWithoutResume(t *testing.T) {
+func TestHITLCallbackWorkerApprovalRendersOutcomeWithoutResume(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name    string
@@ -372,7 +359,7 @@ func TestHITLCallbackScheduledApprovalRendersOutcomeWithoutResume(t *testing.T) 
 				t.Errorf("outcome = %v, want %v", out.outcome, tc.outcome)
 			}
 			if out.resumed || rs.resumes != 0 {
-				t.Errorf("a scheduled approval must NOT drive a continuation turn (resumes=%d)", rs.resumes)
+				t.Errorf("a worker-owned approval must NOT drive a continuation turn (resumes=%d)", rs.resumes)
 			}
 		})
 	}

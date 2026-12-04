@@ -24,8 +24,8 @@ func TestLiveE2E_RestrictedDecisionPolicy(t *testing.T) {
 	defer cancel()
 	convID := h.newLiveConversation(t, ctx)
 
-	token, err := h.r.MintApprovalPause(
-		ctx,
+	token, err := seedApprovalPause(
+		ctx, h.r,
 		convID,
 		"This operation may only be declined. Decline it?",
 		nil,

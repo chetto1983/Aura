@@ -3,7 +3,6 @@ package runner
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"slices"
 	"strings"
 	"sync"
@@ -292,25 +291,6 @@ func TestRecordInterruptedRoundSkipsAnOpenParkedTurn(t *testing.T) {
 				t.Fatalf("the model read a crash stand-in: %q", m.Content)
 			}
 		}
-	}
-}
-
-func TestMintApprovalPauseWaitsForAnOpenParkedTurn(t *testing.T) {
-	h := newOpenHarness(t)
-	h.record("rec-1", "G", toolapprovals.StatusPending, time.Time{})
-	before := len(h.conv.turns[h.convID])
-	_, err := h.r.MintApprovalPause(ownedCtx(), h.convID, "Approva?", json.RawMessage(`{"type":"scheduled_task_approval","task_id":7}`), []string{askuser.ActionAccept})
-	if !errors.Is(err, ErrParkedTurnOpen) {
-		t.Fatalf("MintApprovalPause = %v, want ErrParkedTurnOpen", err)
-	}
-	if got := len(h.conv.turns[h.convID]); got != before {
-		t.Fatalf("turns %d -> %d, want nothing appended", before, got)
-	}
-	if err := h.records.Transition(ownedCtx(), "", "rec-1", toolapprovals.StatusPending, toolapprovals.StatusDeclined); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := h.r.MintApprovalPause(ownedCtx(), h.convID, "Approva?", json.RawMessage(`{"type":"scheduled_task_approval","task_id":7}`), []string{askuser.ActionAccept}); err != nil {
-		t.Fatalf("MintApprovalPause after the close = %v", err)
 	}
 }
 

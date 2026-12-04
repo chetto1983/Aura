@@ -168,12 +168,11 @@ func schedulerTaskRow(t *testing.T) []any {
 		uuidVal(t, fakeConvID),                     // origin_conversation_id
 		pgtype.Timestamptz{Time: now, Valid: true}, // created_at
 		pgtype.Timestamptz{Time: now, Valid: true}, // updated_at
-		pgtype.Timestamptz{},                       // approval_reminded_at (NULL)
-		int32(0),                                   // consecutive_failures
-		pgtype.Text{},                              // paused_reason (NULL)
-		int32(0),                                   // transient_retries
-		[]int64(nil),                               // telegram_recipients (NULL, migration 0145)
-		pgtype.Text{},                              // origin_tool_call_id (NULL, migration 0155)
+		int32(0),      // consecutive_failures
+		pgtype.Text{}, // paused_reason (NULL)
+		int32(0),      // transient_retries
+		[]int64(nil),  // telegram_recipients (NULL, migration 0145)
+		pgtype.Text{}, // origin_tool_call_id (NULL, migration 0155)
 	}
 }
 

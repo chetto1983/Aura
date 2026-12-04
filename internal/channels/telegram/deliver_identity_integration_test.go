@@ -17,7 +17,7 @@ func TestIdentityPushReachesTheAccountSeenLast(t *testing.T) {
 	const first, second int64 = 9_000_130_001, 9_000_130_002
 	linkThroughOnboarding(t, s, identityID, first)
 	linkThroughOnboarding(t, s, identityID, second)
-	reached := func() (push, approval string) {
+	reached := func() string {
 		t.Helper()
 		tg := NewChannel(Deps{Offline: true})
 		bot := &sendRecorder{}
@@ -25,14 +25,11 @@ func TestIdentityPushReachesTheAccountSeenLast(t *testing.T) {
 		if ok, err := tg.Deliver(ctx, identityID, "promemoria"); err != nil || !ok {
 			t.Fatalf("identity push = (%v, %v)", ok, err)
 		}
-		if ok, err := tg.DeliverApproval(ctx, identityID, "token", "task-1", "reminder"); err != nil || !ok {
-			t.Fatalf("approval push = (%v, %v)", ok, err)
-		}
 		sends := bot.recorded()
-		if len(sends) != 2 {
-			t.Fatalf("sends = %+v, want one push and one approval", sends)
+		if len(sends) != 1 {
+			t.Fatalf("sends = %+v, want one push", sends)
 		}
-		return sends[0].to.Recipient(), sends[1].to.Recipient()
+		return sends[0].to.Recipient()
 	}
 	for _, step := range []struct {
 		name  string
@@ -49,8 +46,8 @@ func TestIdentityPushReachesTheAccountSeenLast(t *testing.T) {
 			}
 		}
 		want := strconv.FormatInt(step.want, 10)
-		if push, approval := reached(); push != want || approval != want {
-			t.Errorf("%s: push reached %s and approval %s, want %s", step.name, push, approval, want)
+		if push := reached(); push != want {
+			t.Errorf("%s: push reached %s, want %s", step.name, push, want)
 		}
 	}
 }

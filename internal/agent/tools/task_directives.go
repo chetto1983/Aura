@@ -50,13 +50,3 @@ func taskNotifyChoiceRequiredResult() ToolResult {
 	}
 	return ToolResult{Preview: string(raw), Bytes: len(raw)}
 }
-
-// shortScheduledTaskID renders the first 8 chars of a task id for the operator-facing approval
-// prompt — a bounded, friendly handle instead of the raw 36-char UUID (the full id stays in the
-// machine-facing resume_context). Parity with the sweep push's shortTelegramTaskID.
-func shortScheduledTaskID(id string) string {
-	if len(id) > 8 {
-		return id[:8]
-	}
-	return id
-}

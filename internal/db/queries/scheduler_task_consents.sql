@@ -33,7 +33,7 @@ ORDER BY tool, action;
 -- the 'local' sentinel owns has no upgraded_paused event (0166), so it is left out here.
 SELECT id, kind, schedule_kind, cron_expr, every_minutes, run_at, tz, payload,
     step_budget, status, next_run_at, notify_route, identity_id, origin_conversation_id,
-    created_at, updated_at, approval_reminded_at, consecutive_failures, paused_reason, transient_retries,
+    created_at, updated_at, consecutive_failures, paused_reason, transient_retries,
     telegram_recipients, origin_tool_call_id
 FROM aura.scheduler_tasks
 WHERE kind = 'agent_job' AND status = 'paused' AND paused_reason = 'consent'

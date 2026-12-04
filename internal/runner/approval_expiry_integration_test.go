@@ -20,10 +20,10 @@ func TestExpirePendingApprovalPersistsVisibleRefusal(t *testing.T) {
 	r, convStore, _ := newIntegrationRunner(t, pool, agenttest.NewFakeClient())
 	convID := newIntegrationConversation(t, pool, convStore)
 	ctx := ownerCtx()
-	token, err := r.MintApprovalPause(ctx, convID, "Approve this operation?", nil,
+	token, err := seedApprovalPause(ctx, r, convID, "Approve this operation?", nil,
 		[]string{askuser.ActionAccept, askuser.ActionDecline, askuser.ActionCancel})
 	if err != nil {
-		t.Fatalf("MintApprovalPause: %v", err)
+		t.Fatalf("seed approval pause: %v", err)
 	}
 	cutoff := time.Now().UTC().Add(-time.Hour)
 	if err := db.WithIdentityTxRaw(ctx, pool, localIdentityID, func(tx pgx.Tx) error {
@@ -71,10 +71,10 @@ func TestExpiryAndHumanResumeRaceHasOneAtomicWinner(t *testing.T) {
 	r, convStore, _ := newIntegrationRunner(t, pool, agenttest.NewFakeClient())
 	convID := newIntegrationConversation(t, pool, convStore)
 	ctx := ownerCtx()
-	token, err := r.MintApprovalPause(ctx, convID, "Approve this operation?", nil,
+	token, err := seedApprovalPause(ctx, r, convID, "Approve this operation?", nil,
 		[]string{askuser.ActionAccept, askuser.ActionDecline, askuser.ActionCancel})
 	if err != nil {
-		t.Fatalf("MintApprovalPause: %v", err)
+		t.Fatalf("seed approval pause: %v", err)
 	}
 	cutoff := time.Now().UTC().Add(-time.Hour)
 	if err := db.WithIdentityTxRaw(ctx, pool, localIdentityID, func(tx pgx.Tx) error {
