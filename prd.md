@@ -6007,6 +6007,43 @@ socket, from the `361ece3` edge image (`docs/superpowers/verification/2026-12-04
 - ingest's own retry of a file that failed in the window, which was not driven: the runs were
   `aura-media-index` by hand.
 
+**Self-healing on Compose (2026-12-04).** The operator's aim, on one machine: "se si rompe un
+sidecar o aura deve ripartire da sola" (`docs/superpowers/specs/2026-12-04-self-healing-on-compose-design.md`).
+- **Measured on the lab VM** (build `955381135`), `docker restart aura-arcadedb-mcp` at 15:06:09Z:
+  - **15:06:22Z.** Aura's next call to the memory sidecar failed with "session not found". Aura
+    logged "mcp session closed", and `/readyz` failed once.
+  - **15:06:53Z.** Aura logged "mcp session open" with a new session id. `/readyz` answered
+    `ready` at 15:08:30Z and again at 15:09:01Z.
+  - **The container** was running again at 15:06:20Z. Docker marked it `healthy` only at
+    15:08:27Z, when its first health check ran.
+  - So a mounted MCP sidecar that restarts is already re-dialled, in about 30 s, by the bridge
+    supervisor (`internal/agent/mcptools/bridge_supervisor*.go`).
+- **Read in code, not measured:**
+  - Docker does not act on `unhealthy`. `restart: unless-stopped` restarts a container only
+    when its process exits, so a hung container stays up and unhealthy.
+  - A sidecar that fails its mount when Aura starts is never retried. The boot loop
+    (`cmd/aura/main.go`, "mcp mount failed") and the live path (`liveMCPMount.StartReconnect`,
+    "mcp live mount failed") log it and go on; the 2026-12-03 start above left Aura that way.
+  - aura's own Docker healthcheck called `/readyz`, which fails while the memory sidecar does.
+    A restart on `unhealthy` would then restart Aura for another service's outage.
+- **Decision:**
+  - aura's Docker healthcheck is liveness (`/healthz`). The updater and the installer wait on
+    `/readyz` themselves, so the bootstrap gate keeps its meaning.
+  - `docker-autoheal` restarts a service labelled `autoheal=true` whose health turns
+    `unhealthy`. A service is labelled only when its probe is liveness-shaped, can fail at all,
+    and every start fits its health window.
+  - Aura mounts an MCP sidecar that was missing at its start later: 30 s, 1, 2, 5, 10 and 30 min
+    after the failure, then every 60 min for the life of the process.
+  - Aura exports `aura_container_health`, `aura_container_started_at_seconds` and
+    `aura_mcp_reconnect_total`. Two Prometheus rules flag a restart loop and a container that
+    stays unhealthy for 5 min.
+- **What the measurement does not prove:**
+  - that a call made in the 30 s window succeeds. It fails;
+  - that the other sidecars (PIM, WhatsApp, Gofer) behave the same. They share the supervisor,
+    but were not restarted;
+  - that a sidecar absent at Aura's start recovers. It does not, which is why the late mount is
+    built.
+
 ## 18. Engineering and acceptance
 
 Measure dependency behavior on a disposable live stack before changing architecture.
