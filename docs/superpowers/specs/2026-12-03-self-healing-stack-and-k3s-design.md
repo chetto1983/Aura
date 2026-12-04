@@ -1,5 +1,9 @@
 # A stack that heals itself: sidecars switched from the cockpit, and K3s — design (parked)
 
+**Superseded on 2026-12-04** by `2026-12-04-self-healing-on-compose-design.md`. The operator meant
+HA as one host that recovers by itself, and dropped K3s: "era solo il mezzo, restiamo su compose".
+The sidecar switch is the cloud session's `ccr-f63138fe-inxw38`.
+
 **Status: parked (operator, 2026-12-03: "non ora scrivitilo in un design").** Nothing here is
 built. The spikes below come first; their verdicts decide what a plan builds. This document records
 the conversation of 2026-12-03 so it can be picked up without redoing it.
