@@ -43,8 +43,9 @@ export function DocumentDuplicates({
   );
 }
 
-/** The warning an upload shows once its document is indexed and another one holds the same
- * bytes. The upload is kept: the operator decides what to remove. */
+/** The warning an upload shows once its document is indexed and an older one holds the same
+ * bytes, naming only the older ones: the most recent copy warns, the first does not (operator,
+ * 2026-12-04). The upload is kept: the operator decides what to remove. */
 export function UploadDuplicates({ documentId }: { readonly documentId: string }) {
   const { t } = useTranslation();
   const { identityId } = useCapabilities();
@@ -53,7 +54,7 @@ export function UploadDuplicates({ documentId }: { readonly documentId: string }
     enabled: !!identityId,
     queryFn: ({ signal }) => fetchDocument(documentId, signal),
   });
-  const duplicates = detail.data?.duplicates ?? [];
+  const duplicates = (detail.data?.duplicates ?? []).filter((doc) => doc.older);
   if (duplicates.length === 0) return null;
   return (
     <div role="alert" className="basis-full text-sm text-warning">

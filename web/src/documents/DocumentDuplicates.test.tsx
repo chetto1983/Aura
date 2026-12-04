@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { UploadQueue } from './DocumentUpload';
-import { renderDetail, renderDocuments, stubServer } from './documentsTestServer';
+import { renderDetail, renderDocuments, stubServer, urlOf } from './documentsTestServer';
 import type { useDocumentUploads } from './useDocumentUploads';
 import i18n from '@/i18n/i18n';
 
@@ -15,7 +15,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const COPY = 'uploads/fattura_2026_044 copia.pdf';
+const COPY = 'fattura_2026_044 copia.pdf';
 
 it('the detail links the documents that hold the same bytes, and says nothing when none does', async () => {
   stubServer();
@@ -54,17 +54,26 @@ function renderQueue(documentId: string) {
   );
 }
 
-it('an indexed upload warns that the same bytes are already archived, naming the file', async () => {
+it('the most recent copy warns, naming the older file; the first copy and a unique file do not', async () => {
   stubServer();
   const view = renderQueue('d2');
   const alert = await screen.findByRole('alert');
   expect(alert.textContent).toContain('Gli stessi byte sono già');
   expect(within(alert).getByRole('link', { name: COPY })).toBeTruthy();
   view.unmount();
-  renderQueue('d3');
-  await screen.findByRole('link', { name: 'Apri documento' });
-  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
-  expect(screen.queryByRole('alert')).toBeNull();
+  for (const id of ['d9', 'd3']) {
+    const quiet = renderQueue(id);
+    await screen.findByRole('link', { name: 'Apri documento' });
+    // The detail must have been answered, or "no alert" would only mean "not loaded yet".
+    await waitFor(() => {
+      expect(
+        vi.mocked(fetch).mock.calls.some(([url]) => urlOf(url).endsWith(`/api/documents/${id}`)),
+      ).toBe(true);
+    });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(screen.queryByRole('alert'), id).toBeNull();
+    quiet.unmount();
+  }
 });
 
 it('the Duplicati toggle asks the list for duplicates only, and the address keeps it', async () => {

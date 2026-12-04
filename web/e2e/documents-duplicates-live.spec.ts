@@ -27,6 +27,14 @@ async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void>
   await testInfo.attach(name, { path, contentType: 'image/png' });
 }
 
+/** One upload in the queue, by its own name paragraph: a text match would also find the other
+ * copy's item, whose warning links this name. */
+function queueItem(page: Page, name: string) {
+  return page.getByRole('listitem').filter({
+    has: page.locator('p').filter({ hasText: new RegExp(`^${name.replaceAll('.', '\\.')}$`) }),
+  });
+}
+
 test.use({ trace: 'off', video: 'off', screenshot: 'off', actionTimeout: 20_000 });
 test.describe('the duplicates of a document, live', () => {
   test.skip(
@@ -55,19 +63,18 @@ test.describe('the duplicates of a document, live', () => {
         await page
           .locator('input[type=file]')
           .setInputFiles([{ name: copy, mimeType: 'application/pdf', buffer: bytes }]);
-        // The item's own name paragraph, not hasText: once both are indexed each item's warning
-        // links the other's name, so a text match would find both items.
-        const queued = page.getByRole('listitem').filter({
-          has: page
-            .locator('p')
-            .filter({ hasText: new RegExp(`^${copy.replaceAll('.', '\\.')}$`) }),
-        });
+        const queued = queueItem(page, copy);
         await expect(queued.getByRole('status')).toHaveText('Indexed', {
           timeout: indexingTimeout,
         });
         const warning = queued.getByRole('alert');
         await expect(warning).toContainText('The same bytes are already in the archive as:');
         await expect(warning.getByRole('link', { name: original, exact: true })).toBeVisible();
+        // Only the most recent copy warns, also once the first one's detail is read afresh.
+        await page.reload();
+        await expect(warning.getByRole('link', { name: original, exact: true })).toBeVisible();
+        await expect(queueItem(page, original).getByRole('status')).toHaveText('Indexed');
+        await expect(queueItem(page, original).getByRole('alert')).toHaveCount(0);
         await shot(page, testInfo, `queue-${String(width)}`);
         const second = await indexed(page, copy);
         const hashes = [first, second].map((row) => (row as Hashed).raw_sha256);

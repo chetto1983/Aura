@@ -212,12 +212,18 @@ export interface DocumentRef {
   readonly file_name: string;
 }
 
+/** Another document with the same bytes; older when it was indexed no later than this one
+ * (docfields.Duplicate). */
+export interface Duplicate extends DocumentRef {
+  readonly older: boolean;
+}
+
 /** One document as its detail reads it: its values, the suggestions the operator rejected, its
  * history, and the other documents with the same bytes. */
 export interface DocumentDetail extends DocumentRow {
   readonly rejections: readonly DiffValue[];
   readonly history: readonly HistoryEvent[];
-  readonly duplicates: readonly DocumentRef[];
+  readonly duplicates: readonly Duplicate[];
 }
 
 export type ValueSource = 'rule' | 'extractor' | 'copied' | 'classifier' | 'llm';

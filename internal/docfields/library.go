@@ -42,9 +42,9 @@ type DocumentRow struct {
 // DocumentDetail is one document with what the operator rejected and its history.
 type DocumentDetail struct {
 	DocumentRow
-	Rejections []ValueRef    `json:"rejections"`
-	History    []Event       `json:"history"`
-	Duplicates []DocumentRef `json:"duplicates"`
+	Rejections []ValueRef  `json:"rejections"`
+	History    []Event     `json:"history"`
+	Duplicates []Duplicate `json:"duplicates"`
 }
 
 // ListQuery filters, orders and pages the library. Fields holds the label ids a document must

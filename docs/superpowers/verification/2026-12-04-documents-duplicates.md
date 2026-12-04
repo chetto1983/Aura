@@ -31,14 +31,18 @@ non ti serve la VM").
 
 Run: `AURA_E2E_LIVE_DOCUMENTS=1 bash scripts/web_e2e_ci.sh --project=chrome --workers=1
 e2e/documents-duplicates-live.spec.ts`. Result: 2 passed in 43.4 s, at 1440 px (22.5 s) and at
-390 px (20.2 s).
+390 px (20.2 s). After the most-recent-only change, the same run with the reload check passed
+again: 2 passed in 42.2 s.
 
 Each width ran with its own run id:
 
 1. **Upload:** a generated PDF `dup-<run>.pdf` was uploaded through the Processing view and indexed.
    Then the same bytes were uploaded as `dup-<run>-copia.pdf`. Both were accepted and both indexed.
 2. **Queue warning:** the copy's queue item, at "Indexed", shows "Kept. The same bytes are already
-   in the archive as:" with a link named `dup-<run>.pdf`.
+   in the archive as:" with a link named `dup-<run>.pdf`. After a page reload, which reads both
+   details afresh, the copy still warns and the original's item shows no warning. Only the most
+   recent copy warns (operator, 2026-12-04). Each duplicate carries `older`, meaning it was
+   indexed no later than this document, and the queue names only the older ones.
 3. **Hash:** both list rows carry the same `raw_sha256` of 64 hex characters.
 4. **Detail:** "Open document" on the copy leads to a "Duplicates" section with exactly one link, the
    original. Following it, the original's section lists exactly the copy.
@@ -74,10 +78,11 @@ Before the run, the same build passed:
 
 - **The lab VM** and its GPU sidecars were not used.
 - **Images, scans and audio** were not tried. Only one PDF was, with no OCR sidecar.
-- **The first upload's own warning is not pinned.** Once the copy is indexed, the original is a
-  duplicate too. In the screenshots its queue item shows no warning, because its detail was read
-  before the copy existed. It would show one if that query were fetched again, for example after a
-  reload. The spec asserts only the copy's warning.
+- **"Most recent" means the latest `indexed_at`, not the latest upload.** Ingest stamps
+  `indexed_at` when it processes an object (`services/ingest/app.py`). A full re-index after an
+  ingest upgrade restamps every document in one pass, and could then reverse the order of two copies
+  uploaded before it. That was not tried. Two copies stamped in the same millisecond both warn; that
+  case is pinned only by `TestTwoCopiesIndexedTogetherAreEachOlder`.
 - **Scale:** the duplicates filter runs a `GROUP BY` subquery over every `IndexedDocument`. It was
   not timed on a large library.
 - **Preview:** the PDF preview pane showed "404 page not found", because the Craft apps are not
