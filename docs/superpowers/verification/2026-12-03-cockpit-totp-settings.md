@@ -239,6 +239,10 @@ Spec: [2026-12-03-cockpit-totp-settings-design.md](../specs/2026-12-03-cockpit-t
 This closes the I1 finding from the Task 4 run above. The page no longer says "La sessione è scaduta"
 after a successful change.
 
+- **CI.** The CI run on `92c091f47` was cancelled by a later push. The completed run on a head that
+  carries the whole fix wave is CI 47318364568 on `d62d10c25`: success, every job, with CodeQL,
+  Skills, and the image and appliance publishers also green.
+
 This re-run does not prove:
 - the "expired" path after the fix. A real expiry, and a 401 on the change request itself, still go
   to `expired=1`, but only the web tests (`SecurityPanel.password.test.tsx`, `sessionExpiry`) cover
