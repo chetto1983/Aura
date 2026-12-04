@@ -71,7 +71,11 @@ describe('RuntimeHealthPanel rendering', () => {
     const region = screen.getByRole('region', { name: 'Runtime' });
     expect(region.getAttribute('aria-busy')).toBe('true');
     expect(screen.getByText('Liveness')).toBeTruthy();
-    expect(container.querySelector('.skeleton-refetch-bar')).toBeTruthy();
+    // The bar overlays the panel: in the flex flow it pushed every row down by its height
+    // plus the gap for each 5 s poll, and the open panel jumped (lab VM, 2026-12-04).
+    const bar = container.querySelector('.skeleton-refetch-bar');
+    expect(bar?.className).toContain('absolute');
+    expect(region.className).toContain('relative');
   });
 
   it('shows a role=alert when every probe is unreachable', () => {
