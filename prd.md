@@ -4871,8 +4871,8 @@ recorded as a decline, and the task stays as migration 0166 left it.
 Superseded for `scheduled_task_approval` on 2026-12-03 (§15, 2026-12-04): no hook activates or
 cancels a task any more. Decision, at the operator's request: interactive scheduled-task
 approvals return Continue after their existing activation/cancellation hook, so the agent
-acknowledges the outcome and finishes the person's request. Keep worker-owned approvals terminal, pending FIFO groups pending,
-and cancellation terminal. Retain the explicit task-state answer and no-rescheduling instruction;
+acknowledges the outcome and finishes the person's request. Keep worker-owned approvals terminal, pending FIFO
+groups pending, and cancellation terminal. Retain the explicit task-state answer and no-rescheduling instruction;
 prove the confirmation and absence of duplicate schedules on the real VM. Targets:
 `internal/runner/runner_resume_directive.go` and runner regression/integration tests. The
 channels already implement Continue; no frontend API, schema, migration or env change is needed.
