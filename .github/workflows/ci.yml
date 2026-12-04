@@ -2022,9 +2022,11 @@ jobs:
     # in 2 s and links in about 6), so about 1500 s, 3516 s for the group, 158 minutes at 2.7 and
     # 160 set until a run says otherwise.
     # call_review and shell_review (Task 16, 2026-11-30) ride with them, since internal/agent/tools
-    # is the package task_approval already mutates: 276 lines, about 115 mutants at about 16 s
+    # is the package task_approval already mutated: 276 lines, about 115 mutants at about 16 s
     # each (the tools suite runs in about 10 s and links in about 6), so about 1840 s, 5356 s for
     # the group, 241 minutes at 2.7 and 245 set until a run says otherwise.
+    # task_approval left the group on 2026-12-04 with its file (the agent_job approval reminder
+    # went): the 190 s it measured come off turn-reading's total, and the 245 minutes stay.
     #
     # Measured on runs 46229473391 (667ec3ff9, cold) and 46238606061 (0070e495a): the three agui
     # scopes re-measure on almost every push, because internal/agui imports most of the repo, and
@@ -2066,7 +2068,7 @@ jobs:
       matrix:
         include:
           - group: turn-reading
-            scopes: turn_reading task_approval task_message message_fire lapsed_approval parked_turn_run parked_turn_open call_review shell_review
+            scopes: turn_reading task_message message_fire lapsed_approval parked_turn_run parked_turn_open call_review shell_review
             timeout: 245
           - group: elicitation-boundaries
             scopes: elicitation_route gateway pausable pausable_clock sandbox identity_isolation profile_validation ssrf decide_floor decide_tick decide_wire mail_repair pim_account_relay pim_secret_fingerprint example_bank urgency_centroid shadow_report anthropic_request anthropic_stream anthropic_cost gateway_review

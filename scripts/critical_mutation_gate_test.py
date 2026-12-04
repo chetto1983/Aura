@@ -180,7 +180,6 @@ class GoMutationParserTest(unittest.TestCase):
 
     def test_the_scheduled_delivery_files_are_scoped(self) -> None:
         expected = {
-            "task_approval": "internal/agent/tools/task_approval.go",
             "task_message": "internal/agent/tools/task_message.go",
             "message_fire": "internal/cron/handlers/message.go",
             "lapsed_approval": "internal/cron/deliver_lapsed.go",
