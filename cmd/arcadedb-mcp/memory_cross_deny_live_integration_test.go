@@ -87,7 +87,7 @@ func TestMemoryCrossDenyThroughTheMCPBoundary(t *testing.T) {
 	verifier := newArcadeTokenVerifier(oauthConfig, jwks.Client())
 	mux := http.NewServeMux()
 	mux.Handle("/mcp/", protectedArcadeMCP(oauthConfig, verifier.Verify,
-		officialmcp.NewStreamableHTTPHandler(func(*http.Request) *officialmcp.Server { return server }, nil)))
+		memoryMCPHandler(server)))
 	httpSrv.Config.Handler = mux
 	httpSrv.Start()
 	t.Cleanup(httpSrv.Close)

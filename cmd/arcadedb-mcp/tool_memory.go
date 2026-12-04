@@ -96,19 +96,14 @@ func hostDerivedActor(req *mcp.CallToolRequest) (arcadedb.Actor, error) {
 		memoryActorRunIDHeader)
 }
 
-// oauthClientRunID names the run of an external MCP client, preferring the most
-// specific server-side value available: the transport's session id, coined by
-// this process; else the client_id claim, minted by Aura at registration; else
-// the subject. None of the three is assertable by the model, which is the whole
-// property D-10 protects -- provenance the writer cannot choose.
+// oauthClientRunID names the run of an external MCP client: the client_id claim,
+// minted by Aura at registration, else the subject. Neither is assertable by the
+// model, which is the whole property D-10 protects -- provenance the writer cannot
+// choose. There is no session id to prefer: the handler is stateless
+// (memoryMCPHandler), so the transport coins none.
 func oauthClientRunID(req *mcp.CallToolRequest) string {
 	if req.Extra.TokenInfo == nil || strings.TrimSpace(req.Extra.TokenInfo.UserID) == "" {
 		return ""
-	}
-	if req.Session != nil {
-		if id := strings.TrimSpace(req.Session.ID()); id != "" {
-			return "mcp-session:" + id
-		}
 	}
 	if clientID, ok := req.Extra.TokenInfo.Extra[oauthClientIDClaim].(string); ok {
 		if trimmed := strings.TrimSpace(clientID); trimmed != "" {

@@ -5,6 +5,13 @@ Notable changes to Aura, newest first. Each section is also the text of its
 
 ## Unreleased
 
+### Memory speaks MCP 2026-07-28
+
+- The memory server now answers the stateless 2026-07-28 protocol, as calendar, mail and whatsapp
+  already did; clients still on the 2025-11-25 handshake keep working.
+- An external MCP client (Claude Code, say) no longer has a session id, so the facts it writes are
+  attributed to its OAuth client rather than to one session. Aura's own writes are unchanged.
+
 ### Craft apps updated, PdfCraft one release behind
 
 - GridCraft 0.20.0, WordCraft 0.19.1 and DeckCraft 0.20.0 replace 0.19.1, 0.18.1 and 0.18.1, in
