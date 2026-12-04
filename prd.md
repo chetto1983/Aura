@@ -4862,10 +4862,11 @@ Raw evidence: `.planning/tmp/scheduler-conversation-20261012-085639/` (local, no
 
 Measured in the same authenticated replays and reported with a Cockpit screenshot by the
 operator (2026-10-12): accepting the task's approval returns `{outcome:approved, remaining:0}`
-and activates the task but leaves no assistant explanation. `classifyResolve` treats every
-scheduled approval as terminal, so neither Cockpit nor Telegram drives the continuation that
-would read `scheduledApprovalAnswer` (which already tells the model to confirm activation and
-not schedule again).
+and activates the task but leaves no assistant explanation. `classifyResolve` treated every
+scheduled approval as terminal, so neither Cockpit nor Telegram drove a continuation for the
+model to read the answer. Since 2026-12-03 a `scheduled_task_approval` pause activates nothing:
+whatever the operator answers, it closes with the upgrade text (`runner.StaleCreationPauseAnswer`),
+recorded as a decline, and the task stays as migration 0166 left it.
 
 Decision, at the operator's request: interactive scheduled-task approvals return Continue
 after their existing activation/cancellation hook, so the agent acknowledges the outcome and
@@ -5130,6 +5131,22 @@ Landed (D10, 2026-10-28; `docs/superpowers/verification/2026-10-28-telegram-push
 This does not establish a real Telegram send (the sends are recorded by a test double), the
 approval sweep end to end on a database, or the two-phone run on the lab VM, which is the
 operator's.
+
+**The agent_job approval reminder is gone (2026-12-04).** The per-tick sweep that found a
+`pending_approval` task, minted a `scheduled_task_approval` pause on its origin conversation and
+pushed an Approva/Rifiuta prompt to Telegram is removed. With it go the ensurer in `cmd/aura`,
+the channels' `DeliverApproval` and `DeliverApprovalToTelegramAccount`, `Runner.MintApprovalPause`,
+the throttle column `scheduler_tasks.approval_reminded_at` (migration 0171) and the knobs
+`AURA_SCHEDULER_APPROVAL_REMINDER_SEC` and `AURA_SCHEDULER_APPROVAL_GRACE_SEC`. Nothing produced
+its rows any more. An agent_job is created only from its consent card (2026-12-01), the CLI
+refuses `--kind agent_job` (2026-12-03), and migration 0166 cancelled the agent_jobs still
+pending. A scheduled message parks a `message_draft` review pause, which the sweep only found
+again and never pushed. The bullet above on "the approval prompt the sweep mints" is the
+2026-10-28 record. What stays: a one-shot left unreviewed past its time still lapses with its
+notice (`internal/cron/deliver_lapsed.go`), and a creation card left from before the upgrade
+still closes with the upgrade text. This removal is checked by the package and `db_integration`
+tests; it does not prove the message review and lapse on the lab VM, which the plan's Task 4
+verification file records.
 
 ### Mail and calendar watch: no model on the path (2026-11-01)
 
