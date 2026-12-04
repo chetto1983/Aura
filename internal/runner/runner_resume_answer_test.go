@@ -33,6 +33,15 @@ func TestAskUserAnswerRequiresVisibleResponse(t *testing.T) {
 	}
 }
 
+func TestAnswerTurn_ApprovalPreservesAnswerAndRequiresResponse(t *testing.T) {
+	r := &Runner{}
+	p := askuser.Pending{Token: "t", ConversationID: "c", Kind: "approval", ToolCallID: "call-9"}
+	turn := r.answerTurn(p, ResponseInput{Action: askuser.ActionAccept, Content: "yes"})
+	if !strings.HasPrefix(turn.Content, "yes\n\n") || !strings.Contains(turn.Content, "Always respond to the user") {
+		t.Fatalf("approval must preserve the answer and require visible closure, got %q", turn.Content)
+	}
+}
+
 func TestAskUserAnswerDoesNotReviveCancelledOrWorkerTurns(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

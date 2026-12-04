@@ -135,9 +135,9 @@ func (s *Store) ListClosedToolApprovalCallsForIdentity(ctx context.Context, conv
 	return calls, nil
 }
 
-// HasAcceptedTaskApprovalForIdentity reports whether the owner already accepted the approval of a
-// task in this conversation, so a pass that would expire it leaves an approval in flight to the
-// hook (decision 36 of docs/superpowers/plans/2026-11-05-scheduled-delivery-defaults-and-messages.md).
+// HasAcceptedTaskApprovalForIdentity reports whether the owner already accepted the message review
+// of a task in this conversation, so a pass that would expire it leaves the review to the lapse,
+// which activates it (decision 36 of docs/superpowers/plans/2026-11-05-scheduled-delivery-defaults-and-messages.md).
 func (s *Store) HasAcceptedTaskApprovalForIdentity(ctx context.Context, conversationID, identityID, taskID string) (bool, error) {
 	conv, err := db.ParseUUID("conversation_id", conversationID)
 	if err != nil {

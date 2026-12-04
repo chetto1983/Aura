@@ -13,8 +13,8 @@ import (
 )
 
 // seedApprovalPause commits an approval pause and the assistant ask_user turn its answer replies
-// to, through CommitPause as flushPause does. It stands for a pause already waiting in a
-// conversation: one a model relayed, or one an earlier version of Aura left behind.
+// to, through CommitPause, as flushPause does, without the presentation strip pauseResumeContext
+// applies: no caller passes a card. It stands for a pause an earlier version of Aura left behind.
 func seedApprovalPause(ctx context.Context, r *Runner, convID, question string, resumeContext json.RawMessage, allowed []string) (string, error) {
 	resumeContext, err := ResumeContextWithDecisionPolicy(resumeContext, allowed)
 	if err != nil {

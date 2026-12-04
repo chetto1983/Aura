@@ -147,8 +147,8 @@ func consentPausedTask(t *testing.T, s *Store, pool *pgxpool.Pool) Task {
 	return task
 }
 
-// Only the operator's re-approval lifts a consent pause: the store's resume, which the cockpit,
-// the CLI and the task tool all call, refuses it, even two at once, and the row stays paused.
+// No resume lifts a consent pause: the store's resume, which the cockpit, the CLI and the task
+// tool all call, refuses it, even two at once, and the row stays paused.
 func TestResumeNeverClearsAConsentPause(t *testing.T) {
 	pool := migratedPool(t)
 	s := New(pool)

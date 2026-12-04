@@ -55,8 +55,8 @@ type LapsedMessages interface {
 	ExpireForTask(ctx context.Context, ownerID, taskID string) error // a pending draft only
 }
 
-// ExpireLapsedApprovals runs one pass over the lapsed one-shots, every tick before the approval
-// reminders. A store error stops the pass and is returned; a row that cannot be settled now is
+// ExpireLapsedApprovals runs one pass over the lapsed one-shots, every tick before the outbox
+// drains. A store error stops the pass and is returned; a row that cannot be settled now is
 // skipped and retried on the next tick.
 func (d *Dispatch) ExpireLapsedApprovals(ctx context.Context) error {
 	if d.deps.LapsedApprovals == nil {

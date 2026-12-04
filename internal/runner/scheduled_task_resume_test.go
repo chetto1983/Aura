@@ -3,15 +3,14 @@ package runner
 import (
 	"context"
 	"encoding/json"
-	"strings"
 	"testing"
 
 	"github.com/chetto1983/aura/internal/askuser"
 	"github.com/chetto1983/aura/internal/llm"
 )
 
-// schedApprovalPending builds a scheduled_task_approval ask_user pause like the model
-// relay (or the removed reminder sweep) created — kind=approval + resume_context carrying the task id.
+// schedApprovalPending builds a scheduled_task_approval pause an earlier Aura left behind —
+// kind=approval + resume_context carrying the task id.
 func schedApprovalPending(taskID string) askuser.Pending {
 	rc, _ := json.Marshal(map[string]string{"type": "scheduled_task_approval", "task_id": taskID})
 	return askuser.Pending{
@@ -76,14 +75,5 @@ func TestAStaleCreationCardClosesWithTheUpgradeAnswer(t *testing.T) {
 				t.Fatalf("tool turn = %+v; want the upgrade answer", last)
 			}
 		})
-	}
-}
-
-func TestAnswerTurn_ApprovalPreservesAnswerAndRequiresResponse(t *testing.T) {
-	r := &Runner{}
-	p := askuser.Pending{Token: "t", ConversationID: "c", Kind: "approval", ToolCallID: "call-9"}
-	turn := r.answerTurn(p, ResponseInput{Action: askuser.ActionAccept, Content: "yes"})
-	if !strings.HasPrefix(turn.Content, "yes\n\n") || !strings.Contains(turn.Content, "Always respond to the user") {
-		t.Fatalf("approval must preserve the answer and require visible closure, got %q", turn.Content)
 	}
 }

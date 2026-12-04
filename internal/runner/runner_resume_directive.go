@@ -32,7 +32,7 @@ type ResolveDirective struct {
 //	cancel                              -> Terminated (runner already aborted the turn)
 //	remaining>0                         -> Pending (more FIFO pauses to answer first)
 //	worker-owned approval              -> Approved/Rejected (the worker owns continuation)
-//	otherwise                          -> Continue (including scheduled task acknowledgements)
+//	otherwise                          -> Continue (including a pre-upgrade creation card's closing answer)
 func classifyResolve(pending askuser.Pending, action string, remaining int) ResolveDirective {
 	if action == askuser.ActionCancel {
 		return ResolveDirective{Outcome: OutcomeTerminated}

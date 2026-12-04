@@ -402,7 +402,7 @@ describe('SchedulerBoard (GOV-03)', () => {
     expect(await screen.findByText('Paused: identity deactivated')).toBeTruthy();
   });
 
-  it('a task paused for its consent says it needs re-approval and offers no Resume', async () => {
+  it('a task paused for its consent says to schedule it again and offers no Resume', async () => {
     fetchSchedulerTasks.mockResolvedValue([
       { ...baseTask(), Kind: 'agent_job', Status: 'paused', PausedReason: 'consent' },
     ]);
@@ -411,7 +411,7 @@ describe('SchedulerBoard (GOV-03)', () => {
       wrapper: ({ children }) => <Wrapper qc={client()}>{children}</Wrapper>,
     });
 
-    expect(await screen.findByText('Paused: needs re-approval')).toBeTruthy();
+    expect(await screen.findByText('Paused: schedule it again from chat')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Resume' })).toBeNull();
   });
 

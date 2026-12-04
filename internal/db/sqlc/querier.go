@@ -380,9 +380,9 @@ type Querier interface {
 	// Re-granting the same pair replaces the permission bits, which is what "share again with
 	// edit this time" means. created_at is left alone: it records when the share began.
 	GrantResourceToIdentity(ctx context.Context, arg GrantResourceToIdentityParams) error
-	// Whether the operator already accepted the approval of a task in this conversation: an approval
-	// in flight that the hook has not yet turned into an active task (decision 36). Owner-scoped like
-	// ListClosedToolApprovalCallsForIdentity.
+	// Whether the operator already accepted the approval of a task in this conversation: an accepted
+	// message review, which the lapse activates (ActivateReviewedMessage) (decision 36). Owner-scoped
+	// like ListClosedToolApprovalCallsForIdentity.
 	HasAcceptedTaskApprovalForIdentity(ctx context.Context, arg HasAcceptedTaskApprovalForIdentityParams) (bool, error)
 	HasCapability(ctx context.Context, arg HasCapabilityParams) (bool, error)
 	HasGatewayApprovalGrant(ctx context.Context, arg HasGatewayApprovalGrantParams) (bool, error)
@@ -865,8 +865,8 @@ type Querier interface {
 	ResolveIngestionJobAwaitingInput(ctx context.Context, arg ResolveIngestionJobAwaitingInputParams) (int64, error)
 	// Reactivate a paused task at the next fire the caller computed from now, clearing the
 	// failure count that may have paused it and any retry it was waiting for. Returns rows
-	// affected: a task that is not paused misses, and so does one paused for its consent, which only
-	// its operator's re-approval lifts (migration 0166).
+	// affected: a task that is not paused misses, and so does one paused for its consent, which a
+	// resume never lifts (migration 0166).
 	ResumeTaskRow(ctx context.Context, arg ResumeTaskRowParams) (int64, error)
 	RetellPIMWatchAlarm(ctx context.Context, arg RetellPIMWatchAlarmParams) error
 	RetellPIMWatchAlerts(ctx context.Context, arg RetellPIMWatchAlertsParams) error
