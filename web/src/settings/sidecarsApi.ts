@@ -20,19 +20,21 @@ export interface SidecarStatus {
 
 export const SIDECARS_QUERY_KEY = ['settings', 'sidecars'] as const;
 
-// The daemon re-checks a starting container every 5 s; the cockpit follows it at the same pace.
-const STARTING_POLL_MS = 5000;
+// The daemon re-checks a container that is not ready yet (starting or unhealthy) every 5 s; the
+// cockpit follows it at the same pace.
+const SETTLE_POLL_MS = 5000;
 
 export async function fetchSidecars(): Promise<readonly SidecarStatus[]> {
   const body = await getJSON<{ sidecars?: unknown }>('/api/admin/sidecars');
   return Array.isArray(body.sidecars) ? (body.sidecars as SidecarStatus[]) : [];
 }
 
-/** Poll while a container is starting, so the line turns "running" without a reload. */
+/** Poll while a container is not ready, so the line turns "running" without a reload. */
 export function sidecarsRefetchInterval(
   sidecars: readonly SidecarStatus[] | undefined,
 ): number | false {
-  return sidecars?.some((sidecar) => sidecar.state === 'starting') === true
-    ? STARTING_POLL_MS
-    : false;
+  const settling = sidecars?.some(
+    (sidecar) => sidecar.state === 'starting' || sidecar.health === 'unhealthy',
+  );
+  return settling === true ? SETTLE_POLL_MS : false;
 }

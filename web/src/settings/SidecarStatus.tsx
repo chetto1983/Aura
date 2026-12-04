@@ -17,6 +17,7 @@ function stateLabel(t: TFunction, sidecar: Sidecar): string {
 }
 
 function tone(sidecar: Sidecar): string {
+  if (sidecar.health === 'unhealthy') return 'bg-warning';
   switch (sidecar.state) {
     case 'start_failed':
       return 'bg-danger';

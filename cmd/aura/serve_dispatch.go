@@ -358,7 +358,7 @@ func buildSandboxRouter(cfg *config.Config, pool *pgxpool.Pool) *usersandbox.San
 
 // dockerClientFromEnv is the daemon's one Docker client constructor, for the sandbox boxes and
 // the local model sidecars. client.New does NO network I/O — it parses DOCKER_HOST, builds an
-// *http.Client and returns (moby/moby/client@v0.5.0 client.go:191-259; API-version negotiation
+// *http.Client and returns (moby/moby/client@v0.6.3 client.go:190-261; API-version negotiation
 // happens on the first request). So its error means a malformed DOCKER_HOST or unreadable TLS
 // material, never "the daemon is down".
 func dockerClientFromEnv() (*client.Client, error) { return client.New(client.FromEnv) }
