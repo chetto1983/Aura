@@ -1,6 +1,9 @@
 package consent
 
 import (
+	"errors"
+	"fmt"
+	"net/mail"
 	"strings"
 	"unicode"
 )
@@ -15,9 +18,9 @@ var whatsAppServers = map[string]bool{
 }
 
 // CanonicalRecipient is the one spelling of a recipient a consent stores and a call is matched
-// by: an email trimmed and lowercased, a phone number reduced to its digits, a WhatsApp user JID
-// whose user part is all digits reduced to it, any other JID trimmed. messagedrafts keeps what
-// the model wrote, so the consent owns it.
+// by: an email's address (read past a display name, as "Ann <ann@x.it>") trimmed and lowercased,
+// a phone number reduced to its digits, a WhatsApp user JID whose user part is all digits reduced
+// to it, any other JID trimmed. messagedrafts keeps what the model wrote, so the consent owns it.
 //
 // Only spellings the WhatsApp bridge sends to that same number are reduced. whatsmeow's
 // types.ParseJID reads a dot in a JID's user part as its agent and a colon as its device, so
@@ -40,9 +43,38 @@ func CanonicalRecipient(s string) string {
 		return s
 	case whatsAppServers[strings.ToLower(server)]:
 		return s
-	default:
-		return strings.ToLower(s)
 	}
+	if address, err := mail.ParseAddress(s); err == nil {
+		return strings.ToLower(address.Address)
+	}
+	return strings.ToLower(s)
+}
+
+// canonicalRecipients reads one recipient element of a send's arguments. An email element is an
+// RFC 5322 address list, as a mail server reads it ("Ann <ann@x.it>, b@y.it"), each address
+// canonical; any other is one recipient (CanonicalRecipient). A blank element names nobody. An
+// email element that does not parse, or that names no address (an empty group), is an error.
+func canonicalRecipients(v string) ([]string, error) {
+	s := strings.TrimSpace(v)
+	_, server, isAddress := strings.Cut(s, "@")
+	switch {
+	case s == "":
+		return nil, nil
+	case !isAddress || whatsAppServers[strings.ToLower(server)]:
+		return []string{CanonicalRecipient(s)}, nil
+	}
+	list, err := mail.ParseAddressList(s)
+	if err != nil {
+		return nil, fmt.Errorf("an entry is not an email address list (%w)", err)
+	}
+	if len(list) == 0 {
+		return nil, errors.New("an entry names no address")
+	}
+	out := make([]string, len(list))
+	for i, address := range list {
+		out[i] = strings.ToLower(address.Address)
+	}
+	return out, nil
 }
 
 // SafeRecipient reports whether a canonical recipient can be shown on a card, a run's report or

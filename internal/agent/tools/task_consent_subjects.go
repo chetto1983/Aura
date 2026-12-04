@@ -21,12 +21,12 @@ type declaredTool struct {
 var errNoToolRegistry = errors.New("task schedule: an agent_job cannot be scheduled here, because no tool list can be checked. Nothing was scheduled; tell the operator")
 
 // ConsentTarget names a tool as the consent's tables know it: a managed recipe's raw tool under
-// its recipe, any other tool by its registered name.
+// its recipe, any other tool by its registered name, with the recipient fields it declares.
 func ConsentTarget(spec Spec) consent.Target {
 	if spec.TrustedRecipeSource != "" {
-		return consent.Target{Recipe: spec.TrustedRecipeSource, Tool: spec.TrustedRecipeTool}
+		return consent.Target{Recipe: spec.TrustedRecipeSource, Tool: spec.TrustedRecipeTool, RecipientFields: spec.RecipientFields}
 	}
-	return consent.Target{Tool: spec.Name}
+	return consent.Target{Tool: spec.Name, RecipientFields: spec.RecipientFields}
 }
 
 // declaredSubjects checks an agent_job's `tools` against the registry and returns its destructive
@@ -135,14 +135,17 @@ func declaredRecipients(tool string, outbound bool, values []string) ([]string, 
 }
 
 // requireBindings refuses a consent whose send declares no recipient: a run could reach nobody
-// with it.
+// with it. A tool that declares its fields is exempt: a run with no recipient bound may still
+// call it for what emails nobody (a delete_event of an event with no guests), and any recipient
+// such a call names is outside the consent.
 func (t *TaskTool) requireBindings(subjects []consent.Subject) error {
 	for _, s := range subjects {
 		tool, ok := t.Tools.Get(s.Tool)
 		if !ok {
 			return fmt.Errorf("task schedule: %s is no longer one of your tools. Nothing was scheduled", s.Tool)
 		}
-		if consent.IsOutbound(ConsentTarget(tool.Spec())) && len(s.Recipients) == 0 {
+		target := ConsentTarget(tool.Spec())
+		if consent.IsOutbound(target) && len(target.RecipientFields) == 0 && len(s.Recipients) == 0 {
 			return fmt.Errorf("task schedule: %s sends to people, so tools must name its recipients. Nothing was scheduled", s.Tool)
 		}
 	}
