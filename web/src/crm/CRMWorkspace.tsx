@@ -24,7 +24,7 @@ import {
 } from './crmFilters';
 import { crmErrorText } from './crmModel';
 import { CRMPipeline } from './CRMPipeline';
-import { CRMRecordPanel, WRITABLE } from './CRMRecordPanel';
+import { CRMRecordPanel } from './CRMRecordPanel';
 import { CRMTable } from './CRMTable';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -111,10 +111,13 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
     setFilters({ chosen: NO_FILTERS, filter: null });
   }
 
-  /** Opens a record of any entity: a person's company, a company's people. */
+  /** Opens a record of any entity: a person's company, a company's people and deals. A deal
+   * reached from another tab opens in the list; one saved from the pipeline stays there. */
   function openRecord(target: CRMEntity, id: string) {
-    if (target !== entity) selectEntity(target);
-    if (target === 'opportunities') setDealsView('list');
+    if (target !== entity) {
+      selectEntity(target);
+      if (target === 'opportunities') setDealsView('list');
+    }
     setSelected(id);
   }
 
@@ -194,18 +197,16 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
           )}
           {IMPORTABLE.has(entity) && <CRMImportDialog entity={entity} schema={schema.data} />}
           {entity === 'people' && <CRMAddressBookDialog schema={schema.data} />}
-          {WRITABLE.has(entity) && (
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => {
-                setSelected(NEW);
-              }}
-            >
-              <Plus aria-hidden="true" />
-              {t(`crm.form.new.${entity}`)}
-            </Button>
-          )}
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => {
+              setSelected(NEW);
+            }}
+          >
+            <Plus aria-hidden="true" />
+            {t(`crm.form.new.${entity}`)}
+          </Button>
         </div>
       </header>
       {failed !== null && (

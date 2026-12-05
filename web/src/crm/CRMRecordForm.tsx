@@ -1,44 +1,71 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { Plus, X } from 'lucide-react';
+import { Plus, Trash2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
   createCRMRecord,
+  deleteCRMRecord,
   updateCRMRecord,
-  type CRMEntity,
+  type CRMKind,
   type CRMSchema,
   type CRMSchemaField,
   type CRMShow,
+  type CRMWrite,
 } from './crmApi';
-import { CRMCompanyPicker } from './CRMCompanyPicker';
 import {
   fieldKind,
+  FORM_RELATIONS,
   formWrite,
   isNoop,
   listInputType,
+  NAME_FIELD,
   type CRMForm,
   type FormValue,
+  type Relation,
 } from './crmForm';
 import { crmErrorText } from './crmModel';
+import { CRMRecordPicker, type PickedEntity } from './CRMRecordPicker';
+import { RichTextEditor } from '@/components/RichTextEditor';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 
 interface Props {
-  readonly entity: CRMEntity;
+  readonly entity: CRMKind;
   /** The record's id, null for a new one. */
   readonly id: string | null;
   readonly schema: CRMSchema | undefined;
   readonly start: CRMForm;
+  /** What a new record carries besides its fields: a note's or a task's link to the record it is
+   * added on. */
+  readonly links?: CRMWrite;
   readonly onCancel: () => void;
   readonly onSaved: (saved: CRMShow['data']) => void;
+  /** Called once the record is deleted; an existing record's form offers the delete. */
+  readonly onDeleted: () => void;
 }
 
-/** A record's fields, editable in place: the name, a person's company, and the schema's fields
- * each in the input its type takes. A save sends only what changed. */
-export function CRMRecordForm({ entity, id, schema, start, onCancel, onSaved }: Props) {
+const PICKED: Readonly<Record<Relation, PickedEntity>> = {
+  company: 'companies',
+  contact: 'people',
+};
+
+/** A record's fields, editable in place: the name (a note's or a task's title), the records it
+ * links to (a person's company, a deal's company and contact), and the schema's fields each in the
+ * input its type takes. A save sends only what changed. */
+export function CRMRecordForm({
+  entity,
+  id,
+  schema,
+  start,
+  links,
+  onCancel,
+  onSaved,
+  onDeleted,
+}: Props) {
   const { t } = useTranslation();
   const base = useId();
   const [form, setForm] = useState(start);
@@ -47,11 +74,13 @@ export function CRMRecordForm({ entity, id, schema, start, onCancel, onSaved }: 
   useEffect(() => {
     nameRef.current?.focus();
   }, []);
-  const withCompany = entity === 'people';
-  const write = formWrite(start, form, schema, id === null, withCompany);
+  const relations = FORM_RELATIONS[entity];
+  const write = formWrite(start, form, schema, id === null, entity);
   const save = useMutation({
     mutationFn: () =>
-      id === null ? createCRMRecord(entity, write) : updateCRMRecord(entity, id, write),
+      id === null
+        ? createCRMRecord(entity, { ...write, ...links })
+        : updateCRMRecord(entity, id, write),
     onSuccess: (saved) => {
       onSaved(saved.data);
     },
@@ -70,7 +99,7 @@ export function CRMRecordForm({ entity, id, schema, start, onCancel, onSaved }: 
       }}
     >
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-3">
-        <Field id={`${base}-name`} label={t('crm.columns.name')}>
+        <Field id={`${base}-name`} label={t(`crm.columns.${NAME_FIELD[entity]}`)}>
           <Input
             id={`${base}-name`}
             value={form.name}
@@ -82,17 +111,18 @@ export function CRMRecordForm({ entity, id, schema, start, onCancel, onSaved }: 
             }}
           />
         </Field>
-        {withCompany && (
-          <Field id={`${base}-company`} label={t('crm.columns.company')}>
-            <CRMCompanyPicker
-              id={`${base}-company`}
-              value={form.company}
-              onChange={(company) => {
-                setForm((current) => ({ ...current, company }));
+        {relations.map((relation) => (
+          <Field key={relation} id={`${base}-${relation}`} label={t(`crm.columns.${relation}`)}>
+            <CRMRecordPicker
+              id={`${base}-${relation}`}
+              entity={PICKED[relation]}
+              value={form[relation]}
+              onChange={(record) => {
+                setForm((current) => ({ ...current, [relation]: record }));
               }}
             />
           </Field>
-        )}
+        ))}
         {Object.entries(schema?.custom_fields ?? {}).map(([code, field]) => (
           <Field key={code} id={`${base}-${code}`} label={field.name}>
             <FieldInput
@@ -112,6 +142,9 @@ export function CRMRecordForm({ entity, id, schema, start, onCancel, onSaved }: 
         )}
       </div>
       <footer className="flex justify-end gap-2 border-t border-border px-4 py-3">
+        {id !== null && (
+          <DeleteRecord entity={entity} id={id} name={start.name} onDeleted={onDeleted} />
+        )}
         <Button type="button" variant="ghost" onClick={onCancel}>
           {t('crm.form.cancel')}
         </Button>
@@ -120,6 +153,59 @@ export function CRMRecordForm({ entity, id, schema, start, onCancel, onSaved }: 
         </Button>
       </footer>
     </form>
+  );
+}
+
+/** The delete, asked once in a dialog that names the record. */
+function DeleteRecord({
+  entity,
+  id,
+  name,
+  onDeleted,
+}: {
+  readonly entity: CRMKind;
+  readonly id: string;
+  readonly name: string;
+  readonly onDeleted: () => void;
+}) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const remove = useMutation({
+    mutationFn: () => deleteCRMRecord(entity, id),
+    onSuccess: () => {
+      setOpen(false);
+      onDeleted();
+    },
+  });
+  return (
+    <ConfirmDialog
+      role="alertdialog"
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) remove.reset();
+      }}
+      trigger={
+        <Button type="button" variant="ghost" className="mr-auto text-danger">
+          <Trash2 aria-hidden="true" />
+          {t('crm.delete.action')}
+        </Button>
+      }
+      title={t('crm.delete.title', { name })}
+      description={t('crm.delete.body')}
+      cancelLabel={t('crm.form.cancel')}
+      confirmLabel={t('crm.delete.confirm')}
+      confirmPending={remove.isPending}
+      onConfirm={() => {
+        remove.mutate();
+      }}
+    >
+      {remove.isError && (
+        <p role="alert" className="text-sm text-danger">
+          {crmErrorText(remove.error, t)}
+        </p>
+      )}
+    </ConfirmDialog>
   );
 }
 
@@ -156,6 +242,18 @@ function FieldInput({
   const { t } = useTranslation();
   const text = typeof value === 'string' ? value : '';
   switch (fieldKind(field)) {
+    case 'rich':
+      return (
+        <div id={id} className="overflow-hidden rounded-md border border-border">
+          <RichTextEditor
+            format="html"
+            value={text}
+            onChange={onChange}
+            label={field.name}
+            contentClassName="min-h-24 px-3 py-2 [&_a]:text-text [&_a]:underline"
+          />
+        </div>
+      );
     case 'list':
       return (
         <ListInput

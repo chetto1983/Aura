@@ -132,6 +132,12 @@ and its Italian workspace.
    because Relaticle has no field for them: status, tags, the account-manager filter, the notes
    timeline (Task 4 reads notes) and Ctrl+K search. Measured in
    `docs/superpowers/verification/2026-12-05-crm-in-the-cockpit.md`, Task 2.
+8. **Notes and tasks, as the operator chose them (2026-12-05, Task 4).** A task's status is a
+   select of the CRM's own options, changed in place; the cockpit does not tell a "done" option
+   from the others (Relaticle's own dashboard finds it by its translated name, a rule Aura would
+   have to copy). A note is written with its title and its text, both explicit, as Relaticle's
+   model has them. The links are sent on a create only: the attach and detach verbs are not
+   routed, since no cockpit control moves a note to another record (the agent has the tools).
 
 ## File structure
 
@@ -176,31 +182,45 @@ and its Italian workspace.
   agent creates a company; the cockpit's list shows it. A second identity's edit is attributed to
   that identity in Relaticle.
 
-### Task 3: Trattative, the pipeline
+### Task 3: Trattative, the pipeline and the deal form
 
 - [x] Prerequisite: the operator's answer on stage editing (Decision 4). **Answered 2026-12-05:**
   the pipeline reads the seeded stages; Aura's administrator becomes Relaticle's Admin and edits
   them on a cockpit page in plan 3 (spec, "does not settle"). Order: plan 2b (import), this task,
   plan 3.
-- [ ] The pipeline: one column per stage option from the schema, the deals paged per column on
-  request, totals from `aggregate-opportunities-tool`. A drop sends only the stage field.
-- [ ] Live: the person moves a deal to "Vinta"; the agent reads the new stage. The agent moves
-  another; the pipeline shows it after a refresh.
+- [x] The pipeline: one column per stage option from the schema, totals from
+  `aggregate-opportunities-tool`. A drop sends only the stage field. **Not paged per column
+  (decided 2026-12-05):** SVAR's `dynamicData` and `request-data` are its PRO edition's, and its
+  columns have no load-more; the board keeps reading at most 8 pages (200 deals) and says so, while
+  each column's header counts the whole CRM.
+- [x] **A deal is created and edited in the cockpit (operator, 2026-12-05).** Spec §6 gives
+  opportunities a create and an update route, and no later plan gave them a form: a deal could be
+  created or corrected only by asking the agent. The deal's record panel takes the same form as a
+  contact's, with its company and contact picked from the CRM, and "Nuova trattativa" sits in the
+  toolbar. The entity table lists a deal's writes as `update-opportunity-tool` declares them.
+- [x] Live: the person moves a deal to "Chiusa vinta"; the agent reads the new stage. The agent
+  moves another; the pipeline shows it after a refresh. The person creates a deal with its company
+  and contact; the agent reads them.
 
 ### Task 4: Notes and tasks on a record
 
-- [ ] The routes for `notes` and `tasks`, and the attach and detach verbs.
-- [ ] In the record panel: the record's notes and tasks; add, edit, mark a task done.
-- [ ] Live: the person adds a note to a contact; the agent reads it. The agent creates a task on a
+- [x] The writes for `notes` and `tasks` (decision 8: attach and detach not routed).
+- [x] In the record panel: the record's notes and tasks; add, edit, a task's status in place.
+- [x] Live: the person adds a note to a contact; the agent reads it. The agent creates a task on a
   deal; the panel shows it.
 
 ### Task 5: Delete, and the closing run
 
-- [ ] `DELETE /api/crm/{entity}/{id}`, behind `ConfirmDialog`, which names the record.
-- [ ] Live: the person deletes a `[aura-misura]` company with one confirmation and no gateway card;
+- [x] `DELETE /api/crm/{entity}/{id}`, behind `ConfirmDialog`, which names the record.
+- [x] Live: the person deletes a `[aura-misura]` company with one confirmation and no gateway card;
   the agent's own delete in the same session still stops on its card.
-- [ ] The closing run: the requirements §14 scenarios from the cockpit's side, with two identities.
-- [ ] prd.md §13: the amendment, recording the measured run and what it does not prove.
+- [x] Live: a `[aura-misura]` person deleted from the cockpit, then imported again from the same CSV
+  row: measure whether the upsert creates a new record or brings the deleted one back (plan 2b's
+  verification file, Task 4).
+- [x] The closing run: the requirements §14 scenarios from the cockpit's side, with two identities.
+  It deletes the `[aura-misura]` records of plan 2b and of Task 3 (three deals), and moves back the
+  two seeded deals Task 3 moved.
+- [x] prd.md §13: the amendment, recording the measured run and what it does not prove.
 
 ## What this plan does not do (proposed plan 3, the CRM's administration)
 

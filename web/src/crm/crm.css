@@ -8,10 +8,30 @@
   color: var(--color-text);
 }
 
-/* The column header's summary is the count and the total of the stage: one line, muted. */
-.aura-crm-pipeline .wx-column-summary {
+/* A column's header is two lines, as on Atomic CRM: the stage's whole name, which a ten-stage
+   pipeline would cut short beside its figures, and under it the count and the total, muted. */
+.aura-crm-pipeline .wx-column-header {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 8px;
+  row-gap: 2px;
+  align-items: start;
+}
+
+.aura-crm-pipeline .wx-column-header .wx-title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.aura-crm-pipeline .wx-column-header .wx-column-summaries {
+  grid-column: 2;
+  max-width: none;
+}
+
+.aura-crm-pipeline .wx-column-summaries .wx-column-summary {
   border: 0;
   padding: 0;
+  background: none;
   font-variant-numeric: tabular-nums;
   color: var(--color-text-muted);
 }
