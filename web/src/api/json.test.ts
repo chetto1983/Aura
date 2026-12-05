@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { httpErrorFrom, isTrue } from './json';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { getJSON, HttpError, httpErrorFrom, isTrue } from './json';
 
 describe('isTrue', () => {
   it('accepts only the JSON boolean true', () => {
@@ -40,5 +40,33 @@ describe('httpErrorFrom', () => {
     const err = await httpErrorFrom(new Response('<html>bad gateway</html>', { status: 502 }));
     expect(err.reason).toBe('');
     expect(err.detail).toBe('');
+  });
+});
+
+describe('getJSON', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  // A failed read carries the server's code and sentence: the CRM surface tells a missing CRM
+  // (503 crm_unavailable) from one that refused (422 crm_refused) by them, not by the status.
+  it('throws the server code and message of a failed read', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(
+          new Response(JSON.stringify({ error: 'crm_refused', message: 'Persona non trovata.' }), {
+            status: 422,
+          }),
+        ),
+      ),
+    );
+    const error: unknown = await getJSON('/api/crm/people/x').catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(HttpError);
+    expect(error).toMatchObject({
+      status: 422,
+      reason: 'crm_refused',
+      detail: 'Persona non trovata.',
+    });
   });
 });
