@@ -110,7 +110,7 @@ func assertMCPContract(t *testing.T, token jwt.Token, wantType string) {
 
 func TestMCPTokenServiceCallerCannotOverrideContractClaims(t *testing.T) {
 	service := newTestMCPTokenService(t, time.Hour)
-	claims := mcpTokenClaims(testMCPResource, mcp.AuraOAuthToolsScope, testMCPSubject)
+	claims := mcpTokenClaims(testMCPResource, mcp.AuraOAuthToolsScope, testMCPSubject, MCPProfile{})
 	maps.Copy(claims, map[string]any{"iss": "https://evil", "aud": "https://evil", "sub": "evil", "client_id": "evil"})
 
 	pair, err := service.GenerateUserToken(t.Context(), testLoginUser, testSession, claims)
@@ -139,7 +139,7 @@ func TestMCPTokenServiceRefusesTokensWithoutResourceOrSubject(t *testing.T) {
 func TestMCPTokenServiceValidateRefreshTokenChecksTypeIssuerAndSignature(t *testing.T) {
 	service := newTestMCPTokenService(t, -time.Minute)
 	pair, err := service.GenerateUserToken(t.Context(), testLoginUser, testSession,
-		mcpTokenClaims(testMCPResource, mcp.AuraOAuthToolsScope, testMCPSubject))
+		mcpTokenClaims(testMCPResource, mcp.AuraOAuthToolsScope, testMCPSubject, MCPProfile{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -244,7 +244,7 @@ func TestMCPTokenServiceSurvivesAuthulaRefreshRotation(t *testing.T) {
 		blacklist, 0, service.accessTTL, service.refreshTTL)
 
 	pair, err := service.GenerateUserToken(t.Context(), testLoginUser, testSession,
-		mcpTokenClaims(testMCPResource, mcp.AuraOAuthToolsScope, testMCPSubject))
+		mcpTokenClaims(testMCPResource, mcp.AuraOAuthToolsScope, testMCPSubject, MCPProfile{}))
 	if err != nil {
 		t.Fatal(err)
 	}

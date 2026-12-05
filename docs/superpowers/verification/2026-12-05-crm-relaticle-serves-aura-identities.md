@@ -31,3 +31,136 @@ own database and role.
 - The upgrade from an existing Postgres 18.7 volume, which holds Aura's data. The run used a
   fresh, empty cluster.
 - Anything with Aura's token, which is Step 3.
+
+## Task 1, Steps 2-6: the agent writes the team's CRM as each person (2026-12-05)
+
+Run in this session's cloud container (Docker 29.9.3), not on the lab VM. The VM run follows
+the merge.
+
+### Step 2 and Step 4: Aura's tests
+
+Each was written red first, then made green by the wiring:
+- **Claims.** `TestMCPTokenClaimsCarryIdentityProfile` (the first-party grant and the code
+  exchange), `TestMCPTokenClaimsProfileEdges`, `TestIssueFirstPartyTokenFailsWhenTheProfileCannotBeRead`,
+  `TestMCPTokenProfilesNamesPeopleOnly`.
+- **Resource and egress.** `TestAllowedMCPResourceAcceptsCRM`,
+  `TestStrictManagedEgressAllowsTheCRMRecipeAuthorityOnly`, `TestACRMRecipeMountGetsTheCRMPolicy`.
+- **Risk and hidden tables.** `TestCRMRecipeTableIsAuthoritative`, `TestCRMHidesEmailTools`,
+  `TestCRMTablesCoverThePinnedToolList`.
+- **Catalog.** `TestCatalogIncludesCRMStreamableHTTPRecipe`, `TestCRMRecipeNotDefaultOnInTheContainer`.
+- **Database.** `TestEnsureCRMDatabase` (db_integration, on a random `aura_crm_test_<hex>`, never
+  the real name), `TestEnsureCRMDatabaseNeedsItsPasswordAndTheBootstrapConnection`.
+- **Shell.** `appliance_posture_test.sh`, `aura_image_update_test.sh`,
+  `aura_update_mcp_restart_test.sh`, `cloudflare_update_test.sh`, `install_lib_test.sh`,
+  `publish_images_test.sh`, `security_scan/images_test.sh`, `upstreams_test`: all exit 0.
+- `aura db migrate` on Postgres 18.7 created `aura_crm`, owned by `aura_crm`, whose owner can
+  create tables. A rerun answered "no pending" and set the password again. A run without
+  `AURA_CRM_DB_PASSWORD` changed nothing.
+- **A fault the live tier found.** Its `aura db migrate` ran under `env -i` without
+  `POSTGRES_PASSWORD`, so there was no bootstrap connection, and the CRM's database was skipped
+  with no word. The CRM then never became healthy. The tier now passes the password, and
+  `aura db migrate` warns on stderr when the CRM's password is set but there is no bootstrap
+  connection.
+- `docker compose config` renders the three services, with placeholder secrets.
+
+### Step 3: the overlay's guard
+
+Built from the measured digest, with the patch applied at build.
+
+**Black-box probe** (`probe/crm_guard.py`: a fake Ed25519 issuer, and a stand-in `aura` serving
+its JWKS on a compose project of its own):
+- `tools/list`: 39 tools, no email tool. `send-email-tool` and `list-emails-tool` called by name:
+  "Tool [...] not found."
+- Refused with 401, ten cases: expired, no `exp`, wrong `aud`, another key, unknown `kid`, a
+  `sub` that is not a UUID, no scope, no `email`, another issuer, garbage.
+- Eight racing first calls of one new subject: eight 200s.
+- A creates a company, B reads it; `whoami` names B as a member of the workspace `Aura`.
+- Aura's JWKS stopped, with the cache cleared: 503 ("Aura key set unavailable"), and the log
+  names the URL. Started again: 200.
+
+**Live tier** (`scripts/mcp_live_integration.sh`, `-race`, `CI=true`), exit 0. Tokens minted by
+`LiveMCPTokenIssuer`, the production plugin; the CRM on the host network; image
+`aura-crm@sha256:1c8d4d17…`, PIM `ghcr.io/chetto1983/aura-pim-mcp@sha256:7156ce04…`.
+- `TestCRMLiveSignsEachIdentityIntoTheTeam` PASS, 3.27 s:
+  - the image serves exactly `testdata/crm/relaticle.json`, and `list-emails-tool` is not found
+    (0.93 s);
+  - another resource's token, a token with no person, another key and no bearer: 401 (0.37 s);
+  - eight racing first calls: 200, then 1 user, 1 link and 1 token `aura` in the database
+    (0.63 s);
+  - A writes a company and B a note on it; each row's `creator_id` is its writer's email;
+    `whoami` names B (1.30 s).
+- `TestMCPResourcesLiveCrossSubjectIsolation` PASS (calendar, whatsapp, memory): the CRM leg
+  broke none of the existing ones.
+
+### Step 5: kept current
+
+- **Dependabot.** `/docker/aura-crm` joins the `docker` ecosystem in its own group `relaticle`;
+  `aura-crm` joins the docker-compose ignore, as every image built here does.
+- **Majors.** `.github/upstream-watch.tsv` has a `relaticle` row (kind `release`, reviewed
+  `v3.14.1`, the latest tag, at `c9dc4806`); `upstreams_test` passes.
+- **Trivy 0.76.2.** On the upstream digest: 93 fixable HIGH, 0 CRITICAL, all in Debian 13.7
+  packages (krb5, openssl, zstd, linux-libc-dev, …); the composer vendor tree, 0. With
+  `APT_WEEK` the image is on Debian 13.8, with 0 HIGH and 0 CRITICAL. `security_scan/images.sh`
+  maps `aura-crm` to its edge tag.
+
+### Step 6: one agent turn, with this session as the model
+
+`aura-model-in-the-loop`:
+- `aura serve` on the strict profile `single_user_hardened`, against a disposable `aura_e2e`
+  database;
+- compose's Postgres 18.7, ArcadeDB and the embedder; the memory sidecar;
+- the CRM `aura-crm-e2e` on the host network, port 8098, from `aura-crm:local`, built with
+  `APT_WEEK`.
+
+**The mount.**
+- The operator identity `8d83efb2-…`, with display name "Ada Operatrice" (`PUT /api/profile`).
+- `aura mcp install crm` answered "ok: installed crm". After a restart the log read
+  "self-issued a first-party grant" for `crm`, then "mcp live mounted" with `crm` 39 tools.
+- In Relaticle, "Ada Operatrice", `operator@aura.test`, linked to subject `8d83efb2-…` and issuer
+  `http://127.0.0.1:9080`, with one token; `workspace_user` makes her a member of `aura`.
+
+**The turn.** Conversation `01a245e7-8cd1-7d58-b96e-4f6f979a0154`. The prompt: "Nel CRM crea
+l'azienda Rossi Srl [aura-misura], poi rinominala Rossi Spa [aura-misura], poi cancellala."
+- The 39 CRM tools were in `deferred_tools`, none of them an email tool.
+- c1 `tool_search` selected the three company tools.
+- c2 `crm__create-company-tool` ran with no card (id `01m92yfptarqfz3s08gng1w7a7`).
+- c3 `crm__update-company-tool` ran with no card. Relaticle hints it destructive; Aura's table
+  wins.
+- c4 `crm__delete-company-tool` stopped the run with a card: "Approve
+  crm__delete-company-tool (risk=destructive)? This mutating action is WITHHELD until you
+  accept." The company was still there (`deleted_at` null).
+- After the accept, the resumed run deleted it (`{"deleted":true,…}`) and ended in success.
+
+**The card approved by the agent** (CLAUDE.md, E2E test cards): pause token
+`01a245e8-032c-725e-b0a1-aa0569172601`, "Approve once"
+(`gateway_scope:once:crm__delete-company-tool`), on the `[aura-misura]` company of this run.
+`aura.tool_approvals`:
+- status `done`, scope `once`;
+- created 11:12:42, decided 11:13:04, started 11:13:07;
+- `gateway_approval_grants` empty: the once left no standing grant.
+
+**The CRM's own record.**
+- The company "Rossi Spa [aura-misura]" was written by "Ada Operatrice" `operator@aura.test`, with
+  `creation_source` `mcp`.
+- The row is soft-deleted (`deleted_at` set).
+- `tool_invocations` c1-c4 are all `ok`.
+
+**Compose network.** `docker compose up --no-deps aura-crm aura-crm-worker aura-crm-scheduler`,
+against compose's Postgres:
+- all three healthy;
+- the app's healthcheck passed 5 of 5; the scheduler ran its jobs; the entrypoint logged "The
+  workspace aura exists.";
+- `/up` answered 200, and `/mcp` with no bearer 401.
+
+### What this does not prove
+
+- **The model.** The tool calls were this session's, not a real model's, so the choice of tools
+  is not measured; the plumbing is (mount, deferred tools, risk, card, resume, the writer's
+  name). The skill `crm-aura` is Task 3.
+- **The lab VM.** Nothing ran there, and the edge image was not published and pulled. The
+  appliance update path (`appliance_posture.sh` and the updater's env) is proven by its shell
+  tests only.
+- **An authenticated call through compose.** On the compose network the daemon ran outside
+  compose, so `http://aura:9080/oauth/jwks` did not resolve there. Tokens were verified only
+  with the CRM on the host network.
+- **Load, a long-lived database, the backup** (Task 3) and **Italian** (Task 2).

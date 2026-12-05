@@ -7,17 +7,28 @@ env_file="${1:?usage: appliance_posture.sh ENV_FILE}"
 temporary="$(mktemp "${env_file}.posture.XXXXXX")"
 trap 'rm -f "$temporary"' EXIT
 
-# Gofer seals its stored mail credentials with AURA_GOFER_SECRET_KEY. Given none it keeps its
-# own secret.key, which a key added to .env later would silently outrank, locking those
-# credentials out. The installer generates the key; this gives an older appliance one on the
-# update that brings aura-gofer, before Gofer first starts. It reaches awk through the
-# environment, never the command line.
-gofer_key=''
-grep -qE '^AURA_GOFER_SECRET_KEY=.' "$env_file" || gofer_key="$(openssl rand -hex 32)"
+# Secrets a sidecar needs before it first starts, which an older appliance's .env lacks. The
+# installer generates them; this gives them on the update that brings the sidecar, and never
+# replaces one. Gofer seals its stored mail credentials with AURA_GOFER_SECRET_KEY: given none it
+# keeps its own secret.key, which a key added later would silently outrank, locking those
+# credentials out. The team CRM needs its database role's password before `aura db migrate`
+# creates the role, and a Laravel key (32 bytes, base64:) before it encrypts anything. The
+# values reach awk through the environment, never the command line, and are never printed.
+generated=''
+generate() {
+  local key="$1" value
+  grep -qE "^${key}=." "$env_file" && return 0
+  value="$("${@:2}")"
+  generated+="${key}=${value}"$'\n'
+}
+laravel_key() { printf 'base64:%s' "$(openssl rand -base64 32)"; }
+generate AURA_GOFER_SECRET_KEY openssl rand -hex 32
+generate AURA_CRM_DB_PASSWORD openssl rand -hex 32
+generate AURA_CRM_APP_KEY laravel_key
 
-# Compose takes the last occurrence. Remove all duplicates of the two owned keys,
+# Compose takes the last occurrence. Remove all duplicates of the owned keys,
 # and preserve every other line without interpreting or logging secret values.
-GOFER_KEY="$gofer_key" awk '
+GENERATED="$generated" awk '
   { lines[NR] = $0 }
   /^AURA_PROFILE=/ {
     profile = substr($0, index($0, "=") + 1)
@@ -30,11 +41,15 @@ GOFER_KEY="$gofer_key" awk '
       print "FAIL: unknown AURA_PROFILE in appliance configuration" > "/dev/stderr"
       exit 2
     }
-    gofer_key = ENVIRON["GOFER_KEY"]
+    owned["AURA_PROFILE"] = owned["AURA_MUSR_ISOLATION"] = 1
+    count = split(ENVIRON["GENERATED"], assignments, "\n")
+    for (i = 1; i <= count; i++)
+      if (assignments[i] != "") owned[substr(assignments[i], 1, index(assignments[i], "=") - 1)] = 1
     for (i = 1; i <= NR; i++)
-      if (lines[i] !~ /^(AURA_PROFILE|AURA_MUSR_ISOLATION)=/ && (gofer_key == "" || lines[i] !~ /^AURA_GOFER_SECRET_KEY=/))
+      if (!(substr(lines[i], 1, index(lines[i], "=") - 1) in owned))
         print lines[i]
-    if (gofer_key != "") print "AURA_GOFER_SECRET_KEY=" gofer_key
+    for (i = 1; i <= count; i++)
+      if (assignments[i] != "") print assignments[i]
     print "AURA_PROFILE=" profile
     print "AURA_MUSR_ISOLATION=true"
   }
@@ -45,4 +60,6 @@ if ! cmp -s "$env_file" "$temporary"; then
   mv -- "$temporary" "$env_file"
   echo 'appliance: strict runtime profile and identity isolation configured.'
 fi
-[[ -z "$gofer_key" ]] || echo 'appliance: AURA_GOFER_SECRET_KEY generated.'
+while IFS='=' read -r key _; do
+  [[ -z "$key" ]] || echo "appliance: ${key} generated."
+done <<<"$generated"

@@ -1,0 +1,31 @@
+diff -ru a/bootstrap/providers.php b/bootstrap/providers.php
+--- a/bootstrap/providers.php
++++ b/bootstrap/providers.php
+@@ -3,6 +3,7 @@
+ declare(strict_types=1);
+ 
+ use App\Providers\AppServiceProvider;
++use App\Providers\AuraServiceProvider;
+ use App\Providers\Filament\AppPanelProvider;
+ use App\Providers\FortifyServiceProvider;
+ use App\Providers\HealthServiceProvider;
+@@ -19,6 +20,7 @@
+ 
+ return [
+     AppServiceProvider::class,
++    AuraServiceProvider::class,
+     AppPanelProvider::class,
+     FortifyServiceProvider::class,
+     HealthServiceProvider::class,
+diff -ru a/routes/ai.php b/routes/ai.php
+--- a/routes/ai.php
++++ b/routes/ai.php
+@@ -19,7 +19,7 @@
+ 
+ $mcpDomain = config('app.mcp_domain');
+ $mcpPath = $mcpDomain ? '/' : '/mcp';
+-$mcpMiddleware = [ValidateMcpOrigin::class, 'auth:sanctum,api', SetApiWorkspaceContext::class, 'throttle:mcp', EnsureHostedWorkspaceAccess::class];
++$mcpMiddleware = [ValidateMcpOrigin::class, 'auth:aura,sanctum', SetApiWorkspaceContext::class, 'throttle:mcp', EnsureHostedWorkspaceAccess::class];
+ 
+ Route::middleware('throttle:mcp-oauth')->group(static fn () => Mcp::oauthRoutes());
+ 

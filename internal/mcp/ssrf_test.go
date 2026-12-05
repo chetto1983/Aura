@@ -236,6 +236,23 @@ func TestStrictManagedEgressAllowsTheMailRecipeAuthorityOnly(t *testing.T) {
 	}
 }
 
+// The crm recipe (Relaticle) dials a private Compose address like Gofer; a look-alike source gets nothing.
+func TestStrictManagedEgressAllowsTheCRMRecipeAuthorityOnly(t *testing.T) {
+	res := fakeResolver{ips: map[string][]netip.Addr{"aura-crm": mustAddrs(t, "172.18.0.8")}}
+	for source, want := range map[string]bool{SourceRecipeCRM: true, "recipe:crm-sync": false, "recipe:crmx": false} {
+		server := ManagedServer{
+			Type:   ServerTypeStreamableHTTP,
+			URL:    "http://aura-crm:8080/mcp",
+			Source: source,
+			Trust:  ManagedTrust{Class: TrustTrustedRecipe},
+		}
+		_, err := guardEndpointWithPolicy(context.Background(), server.URL, EgressPolicyForManagedServer(true, server), res)
+		if (err == nil) != want {
+			t.Errorf("source %q: private CRM authority allowed = %v, want %v (err %v)", source, err == nil, want, err)
+		}
+	}
+}
+
 func TestStrictManagedEgressRejectsMixedDNSAndMetadataEvenForRecipe(t *testing.T) {
 	server := ManagedServer{
 		Type:   ServerTypeStreamableHTTP,

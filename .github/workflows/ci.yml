@@ -1706,15 +1706,16 @@ jobs:
           if-no-files-found: error
 
   mcp-live-integration-test:
-    name: Live MCP resources (mcp_live_integration tier, PIM + WhatsApp + Memory behind aura serve)
+    name: Live MCP resources (mcp_live_integration tier, PIM + WhatsApp + Memory + CRM behind aura serve)
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    # The three first-party MCP resource servers behind a real `aura serve` as their OAuth
-    # issuer: per subject, the PIM, WhatsApp and memory each show one token's data and never
-    # another's. scripts/mcp_live_integration.sh starts its own Postgres and ArcadeDB
-    # containers, brings up aura serve and the memory MCP (both built from this commit, under
-    # `env -i` allowlists), the PIM at its pin and the published WhatsApp MCP, then runs the
-    # tier and removes all of it; this job provides only the stateless embedding sidecar.
+    # The first-party MCP resource servers behind a real `aura serve` as their OAuth issuer: per
+    # subject, the PIM, WhatsApp and memory each show one token's data and never another's, and
+    # the team CRM signs each subject in as its own person and serves the tools its risk tables
+    # pin. scripts/mcp_live_integration.sh starts its own Postgres and ArcadeDB containers, brings
+    # up aura serve and the memory MCP (both built from this commit, under `env -i` allowlists),
+    # the PIM at its pin, the published WhatsApp MCP and the CRM built from docker/aura-crm, then
+    # runs the tier and removes all of it; this job provides only the stateless embedding sidecar.
     # NO-SKIP-AS-GREEN: the tier t.Fatals under $CI when any env it reads is unset.
     env:
       CI: "true"

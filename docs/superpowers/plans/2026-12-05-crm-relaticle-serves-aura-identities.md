@@ -21,7 +21,7 @@ person: creates and updates without asking, deletes behind a card.
   moves.
 - **Aura.**
   - Three compose services: `aura-crm`, `aura-crm-worker`, `aura-crm-scheduler`.
-  - A `relaticle` database and role in Aura's Postgres, ensured by `aura db migrate`.
+  - An `aura_crm` database and role in Aura's Postgres, ensured by `aura db migrate`.
   - The `crm` recipe, wired through the first-party gates like `mail`, with an authoritative
     risk table.
   - `email` and `name` claims on every Aura MCP token.
@@ -81,9 +81,11 @@ revision `c9dc4806`)
 1. **The email grant trap** (spec §2). An Aura token lists exactly the 39 record tools, and a
    call to an email tool by name is refused. → Task 1, `crm` live test.
 2. **Two first calls for the same new identity at once.** One user, one link row, one token row,
-   both calls answered. → Task 1, `TestLiveCRMConcurrentFirstSight`.
+   both calls answered. → Task 1, `TestCRMLiveSignsEachIdentityIntoTheTeam`, "racing first calls
+   make one person".
 3. **The team.** A record written by one identity is read by another, and Relaticle names the
-   writer. → Task 1, `TestLiveCRMTeamSharesRecords`.
+   writer. → Task 1, `TestCRMLiveSignsEachIdentityIntoTheTeam`, "two people write the same
+   records".
 4. **The table must win over Relaticle's hints.** `update-*` is mutating, not destructive, for
    `recipe:crm` only; a tool absent from the table is destructive; calendar and memory keep their
    rules. → Task 1, `TestCRMRecipeTableIsAuthoritative`.
@@ -129,19 +131,57 @@ revision `c9dc4806`)
 7. **Not default-on.** The operator installs `crm` from the cockpit's catalog for the live run,
    as with `mail`.
 
+## Decisions taken while implementing Task 1 (2026-12-05)
+
+Each is measured; the verification file has the numbers.
+
+1. **The route is `auth:aura,sanctum`, not `auth:aura,sanctum,api`.** Passport's `api` guard
+   answered 500 ("Invalid key supplied") to every refused token: no Passport keys exist in this
+   deployment, and Relaticle's own OAuth is unreachable behind an internal `APP_URL`. Sanctum
+   stays, so a user's own pinned token still works.
+2. **Two upstream files are patched, not three.** The guard's config is set in
+   `AuraServiceProvider::register()`, so `config/auth.php` is left alone; `routes/ai.php` and
+   `bootstrap/providers.php` are the patch.
+3. **The guard is three classes**, not one `AuraTokenGuard.php`: `AuraTokenVerifier` (the JWT),
+   `AuraUserResolver` (the first-sight transaction) and `AuraClaims`. The command is
+   `AuraEnsureWorkspaceCommand.php`.
+4. **A Relaticle user that holds the email but no link is refused**, never linked: a person
+   created in the panel cannot be taken over by a token that names the same email.
+5. **The pinned tool list is `testdata/crm/relaticle.json`.** Its tables are authoritative like
+   Craft's, so they are pinned by `TestCRMTablesCoverThePinnedToolList` and
+   `TestCRMRecipeTableIsAuthoritative`, not in `TestMCPToolRiskRecipeTablesUnchanged`, which pins
+   the hint-based recipe tables.
+6. **Storage.** Upstream mounts `storage/app` on the app, the worker and the scheduler; compose does
+   the same with the volume `aura-crm-storage`. Task 3's backup covers it with the database.
+7. **The image is built from the repository root**, as every image of Aura's own, so
+   `publish-aura-edge.yml`, `scripts/publish_images.sh` and compose build it the same way
+   (`.dockerignore` allows `docker/aura-crm/`).
+8. **The image refreshes its Debian packages weekly** (`APT_WEEK`, as ingest). Trivy, the weekly
+   scan's version, found 93 fixable HIGH in the upstream digest's Debian packages and none in its
+   PHP vendor tree; after the refresh, none. The image is an own image, so the scan holds it to
+   HIGH.
+9. **An appliance installed before the CRM** gets it on its next update:
+   `scripts/appliance_posture.sh` generates `AURA_CRM_DB_PASSWORD` and `AURA_CRM_APP_KEY`, and the
+   updater's `ensure_edge_sidecar_env` (generalised from cloudflared's) points `AURA_CRM_IMAGE`
+   at the edge tag. `aura-crm`, its worker and its scheduler join the updater's `SIDECARS`, and
+   `aura-crm` its `MCP_SIDECARS`.
+10. **The live leg is `TestCRMLiveSignsEachIdentityIntoTheTeam`** in
+    `internal/webauth/mcp_crm_live_integration_test.go`, run by `scripts/mcp_live_integration.sh`
+    with the CRM on the host network.
+
 ## File structure
 
 **Relaticle overlay (`docker/aura-crm/`)**
 - `Dockerfile`.
-- `overlay/app/Auth/AuraTokenGuard.php`: verification and the first-sight transaction.
+- `overlay/app/Auth/AuraTokenVerifier.php`, `AuraUserResolver.php`, `AuraClaims.php`: the JWT,
+  and the first-sight transaction (decision 3 of the implementation).
 - `overlay/app/Providers/AuraServiceProvider.php`: the guard's registration and its config.
 - `overlay/app/Models/AuraIdentity.php`.
-- `overlay/app/Console/Commands/AuraEnsureWorkspace.php`.
+- `overlay/app/Console/Commands/AuraEnsureWorkspaceCommand.php`.
 - `overlay/database/migrations/2026_12_05_000000_create_aura_identities_table.php`.
 - `overlay/config/aura.php`.
-- `aura.patch`, applied to three upstream files:
-  - `routes/ai.php`: `auth:aura,sanctum,api`;
-  - `config/auth.php`: the `aura` guard;
+- `aura.patch`, applied to two upstream files:
+  - `routes/ai.php`: `auth:aura,sanctum`;
   - `bootstrap/providers.php`: the provider.
 - `entrypoint.d/60-aura-crm-workspace.sh`.
 
@@ -165,7 +205,7 @@ revision `c9dc4806`)
   - `.github/workflows/publish-aura-edge.yml`;
   - `scripts/payload_manifest.txt`.
 - Kept current: `.github/dependabot.yml`, `.github/upstream-watch.tsv`,
-  `internal/agent/mcptools/testdata/crm/tools.json`.
+  `internal/agent/mcptools/testdata/crm/relaticle.json`.
 - The pinned tests the inventory names for the recipe list. Tagged tests are grepped before any
   counted list changes.
 - `scripts/mcp_live_integration.sh` and `internal/webauth/mcp_resources_live_integration_test.go`:
@@ -175,10 +215,10 @@ revision `c9dc4806`)
 
 ### Task 1: The agent writes the team's CRM as each person
 
-- [ ] **Step 1: Measure Relaticle 3.14.1 on Postgres 18.7** (spec, "Where Relaticle's database
+- [x] **Step 1: Measure Relaticle 3.14.1 on Postgres 18.7** (spec, "Where Relaticle's database
   lives"): its migrations, then the MCP cycle of the probe. If they fail, take the spec's
   fallback, a dedicated `postgres:17`, and record why.
-- [ ] **Step 2: Failing tests, Aura side.**
+- [x] **Step 2: Failing tests, Aura side.**
   - `TestMCPTokenClaimsCarryIdentityProfile`;
   - `TestAllowedMCPResourceAcceptsCRM`: `http://aura-crm:8080/mcp` and
     `http://127.0.0.1:8098/mcp`, each with and without `/`, are allowed; `http://aura-crm:8080/`
@@ -188,16 +228,16 @@ revision `c9dc4806`)
   - the egress case;
   - the catalog and first-party pins;
   - `TestEnsureCRMDatabase` (db_integration).
-- [ ] **Step 3: The overlay.** Build it, then run the live leg against it. That leg mints with
+- [x] **Step 3: The overlay.** Build it, then run the live leg against it. That leg mints with
   `LiveMCPTokenIssuer`, under a real `aura serve`, and checks:
   - 39 tools;
   - an email tool refused by name;
   - a wrong `aud`, another key, a missing `email`: each 401;
   - eight racing first calls: one user;
   - two subjects: the same record, each named as its writer.
-- [ ] **Step 4: Aura wiring** until the Step 2 tests pass: compose, installer, updater, publish
+- [x] **Step 4: Aura wiring** until the Step 2 tests pass: compose, installer, updater, publish
   step, payload manifest.
-- [ ] **Step 5: Kept current without anyone remembering it** (operator, 2026-12-05: "come lo
+- [x] **Step 5: Kept current without anyone remembering it** (operator, 2026-12-05: "come lo
   manteniamo in automatico?").
   - **Detection, minor and patch versions.** Add `/docker/aura-crm` to Dependabot's `docker`
     ecosystem, in its own group `relaticle`. Then a red Relaticle bump does not hold back the
@@ -212,7 +252,7 @@ revision `c9dc4806`)
     does.
   - **Drift caught by CI on the bump's PR.**
     - The patch fails the build if upstream moved the three files.
-    - `testdata/crm/tools.json`, the 39-tool `tools/list` captured from the pinned image, is
+    - `testdata/crm/relaticle.json`, the 39-tool `tools/list` captured from the pinned image, is
       checked against the risk and hidden tables in both directions
       (`TestCRMTablesCoverThePinnedToolList`).
     - A live check compares the running image's `tools/list` with that file, so an upstream tool
@@ -222,7 +262,7 @@ revision `c9dc4806`)
   - **Merging.** It follows the CLAUDE.md rule for sidecar images. A green PR: read the release
     notes, merge, then check the container on the VM. A red one: close Dependabot's PR, and move
     the digest, patch, tables and translations in one commit of Claude's own.
-- [ ] **Step 6: Live.**
+- [x] **Step 6: Live.**
   - Here: the stack from `compose.yaml` with the overlay, `aura-crm` installed for an identity,
     and one agent turn in which the model creates, updates and deletes. The delete raises a card.
     This runs through `aura-model-in-the-loop` when no model key is available.

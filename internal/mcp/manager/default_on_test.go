@@ -125,7 +125,7 @@ func TestCalendarContainerDefaultOn_RespectsExplicitInstall(t *testing.T) {
 
 func TestAuraOwnedRecipesUseTheGenericRemoteOAuthPath(t *testing.T) {
 	clearMCPEnv(t)
-	for _, name := range []string{"calendar", "mail", "memory", "whatsapp"} {
+	for _, name := range []string{"calendar", "crm", "mail", "memory", "whatsapp"} {
 		recipe, ok := LookupCatalog(name)
 		if !ok {
 			t.Fatalf("LookupCatalog(%q) not found", name)
@@ -306,6 +306,16 @@ func TestMailRecipeNotDefaultOnInTheContainer(t *testing.T) {
 
 	if _, ok := runtimePolicies(t, mcp.ManagedConfig{})["mail"]; ok {
 		t.Fatal("mail mounted by default in the appliance container")
+	}
+}
+
+// The CRM is installed from the catalog for the team that wants it (plan 2026-12-05, decision 7).
+func TestCRMRecipeNotDefaultOnInTheContainer(t *testing.T) {
+	clearMCPEnv(t)
+	t.Setenv("AURA_IN_CONTAINER", "1")
+
+	if _, ok := runtimePolicies(t, mcp.ManagedConfig{})["crm"]; ok {
+		t.Fatal("crm mounted by default in the appliance container")
 	}
 }
 

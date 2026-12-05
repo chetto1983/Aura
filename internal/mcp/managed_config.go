@@ -40,6 +40,10 @@ const (
 // turning shared infrastructure into an ordinary per-identity one.
 const SourceRecipeMemory = "recipe:memory"
 
+// SourceRecipeCRM marks the team CRM, Relaticle in docker/aura-crm: one workspace shared by every
+// identity, each signed in by its own token.
+const SourceRecipeCRM = "recipe:crm"
+
 // IsSharedAdminGoverned reports whether s is the shared memory MCP. It is the one
 // server class an identity never governs: the mount is deployment-wide and only an
 // admin changes it through the shared catalog.

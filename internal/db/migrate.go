@@ -105,25 +105,9 @@ func EnsureRoles(ctx context.Context, bootstrapURL, password string) error {
 	}
 	defer pool.Close()
 
-	// Postgres rejects bound parameters in CREATE/ALTER ROLE PASSWORD clauses,
-	// so the password must be inlined as a SQL literal. We escape it via the
-	// standard PL/pgSQL `'` → `''` rule and immediately scrub it from any
-	// error wrap (redactErrorPassword) so Postgres echo paths can't leak it.
-	// Role names are hardcoded constants — no identifier-injection surface.
-	const checkRoleSQL = `SELECT EXISTS(SELECT 1 FROM pg_roles WHERE rolname = $1)`
-	escapedPwd := strings.ReplaceAll(password, "'", "''")
 	for _, role := range []string{"aura_app", "aura_migrate"} {
-		var exists bool
-		if err := pool.QueryRow(ctx, checkRoleSQL, role).Scan(&exists); err != nil {
-			return fmt.Errorf("check role %s: %w", role, redactErrorPassword(err, password))
-		}
-		qualifier := "CREATE"
-		if exists {
-			qualifier = "ALTER"
-		}
-		stmt := fmt.Sprintf("%s ROLE %s WITH LOGIN PASSWORD '%s'", qualifier, role, escapedPwd)
-		if _, err := pool.Exec(ctx, stmt); err != nil {
-			return fmt.Errorf("ensure role %s: %w", role, redactErrorPassword(err, password))
+		if err := ensureLoginRole(ctx, pool, role, password); err != nil {
+			return err
 		}
 	}
 	// Database-level CREATE for aura_migrate — required by 0001_init's
@@ -204,10 +188,26 @@ func EnsureAuthulaReadable(ctx context.Context, bootstrapURL, password string) e
 	return nil
 }
 
-// redactErrorPassword scrubs known passwords from an error message before it
-// is wrapped. Defense-in-depth on top of parametrized queries — if a Postgres
-// error message ever echoes a literal substring of the password (e.g. via
-// an unexpected upstream code path), this strips it.
+// ensureLoginRole creates role, or sets its password if it exists. Postgres rejects bound
+// parameters in CREATE/ALTER ROLE PASSWORD clauses, so the password is inlined as a SQL
+// literal with each single quote doubled, and scrubbed from any error wrap
+// (redactErrorPassword) so Postgres echo paths can't leak it. The role name is quoted.
+func ensureLoginRole(ctx context.Context, pool *pgxpool.Pool, role, password string) error {
+	var exists bool
+	if err := pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_roles WHERE rolname = $1)`, role).Scan(&exists); err != nil {
+		return fmt.Errorf("check role %s: %w", role, redactErrorPassword(err, password))
+	}
+	qualifier := "CREATE"
+	if exists {
+		qualifier = "ALTER"
+	}
+	stmt := fmt.Sprintf("%s ROLE %s WITH LOGIN PASSWORD '%s'", qualifier, quoteIdent(role), strings.ReplaceAll(password, "'", "''"))
+	if _, err := pool.Exec(ctx, stmt); err != nil {
+		return fmt.Errorf("ensure role %s: %w", role, redactErrorPassword(err, password))
+	}
+	return nil
+}
+
 func databaseNameFromDSN(dsn string) (string, error) {
 	u, err := url.Parse(dsn)
 	if err != nil {
@@ -228,6 +228,10 @@ func quoteIdent(s string) string {
 	return `"` + strings.ReplaceAll(s, `"`, `""`) + `"`
 }
 
+// redactErrorPassword scrubs known passwords from an error message before it
+// is wrapped. Defense-in-depth on top of parametrized queries — if a Postgres
+// error message ever echoes a literal substring of the password (e.g. via
+// an unexpected upstream code path), this strips it.
 func redactErrorPassword(err error, passwords ...string) error {
 	if err == nil {
 		return nil
