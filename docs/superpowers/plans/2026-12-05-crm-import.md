@@ -122,8 +122,8 @@ Plan 2 Task 3 (the pipeline, on the seeded stages: operator, 2026-12-05) follows
 - [x] A second identity imports the contacts file; the activity log names her (added after
   CodeRabbit's review of PR #346).
 - [x] prd.md §13: the amendment recording the measured import and its bounds.
-- [ ] The `[aura-misura]` records deleted: deferred to the cockpit plan's Task 5, since the
-  throwaway token cannot delete (`403`).
+- [x] The `[aura-misura]` records deleted: by the cockpit plan's Task 5, since the throwaway token
+  cannot delete (`403`).
 
 ## What this plan does not do
 

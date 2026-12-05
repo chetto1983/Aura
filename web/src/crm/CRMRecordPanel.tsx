@@ -136,6 +136,7 @@ export function CRMRecordPanel({ entity, id, schema, onClose, onOpen }: Props) {
                 setLinked(null);
               }}
               onSaved={linkedSaved}
+              onDeleted={linkedSaved}
             />
           </>
         )
@@ -151,6 +152,14 @@ export function CRMRecordPanel({ entity, id, schema, onClose, onOpen }: Props) {
             else setEditing(false);
           }}
           onSaved={saved}
+          onDeleted={() => {
+            onClose();
+            // Refetching the record would only ask the CRM for what it just deleted: a 422.
+            void client.invalidateQueries({
+              queryKey: ['crm'],
+              predicate: (query) => query.queryKey[3] !== id,
+            });
+          }}
         />
       ) : (
         data !== undefined && (

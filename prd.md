@@ -4065,6 +4065,32 @@ This does not prove the lab VM, a real model, a real Google or Microsoft address
 limit met live (no run passed 60 writes a minute), files near the 1,000-row bound, or two people
 importing the same new company in the same second, which can create it twice.
 
+**The cockpit's CRM is Relaticle's records, written by the person who clicks (prd.md §13,
+2026-12-05).** The cockpit's CRM surface lists, opens, creates, edits and deletes Relaticle's
+people, companies and deals, and a record's notes and tasks, over `/api/crm/{entity}`. Each route
+calls one fixed MCP tool of the `crm` mount as the signed-in identity (`crmEntities` in
+`internal/agent/mcptools`, each write checked against an explicit field table). No record is copied
+into Aura. The person's own clicks raise no card, a delete included: one confirmation dialog names
+the record. The agent's `delete-*` tools stay Destructive and stop on a card. Measured on the local
+stack in Claude's cloud container, with two identities and this session as the model
+(`docs/superpowers/verification/2026-12-05-crm-in-the-cockpit.md`, Tasks 1-5):
+- **A delete is a soft delete.** Relaticle sets `deleted_at` and keeps the row. No MCP tool
+  restores it, and no Aura identity logs into Relaticle's own UI, which could. The people and deals
+  of a deleted company stay, with a `company_id` that still names it and no company when read.
+- **Deleted, then imported again.** The import's upsert does not find the deleted person: it
+  creates a new record, without the old one's notes, tasks or history.
+- **Two people, one CRM.** The operator's edit was read by Carla at once; Carla's note showed in
+  the operator's panel and was gone for both after she deleted it.
+- **Accountability.** A click is logged in Relaticle's `activity_log` under the person, source
+  `mcp`, and nowhere in Aura. An agent's call is in both, and its ledger row carries the card's
+  verdict (`gateway_tier=destructive`, `approval_scope=once`).
+- **Cleanup.** Every `[aura-misura]` record of the CRM's plans was deleted this way, by the two
+  identities in turn, and the two seeded deals moved back to their first stages.
+
+This does not prove the lab VM or a real model, and it does not undo a delete: a deleted record
+leaves the cockpit and the agent, not the database or its nightly dump. The panel shows a note's
+date, not its author.
+
 ### Mail accounts: connect and repair in Settings — measured 2026-11-23
 
 **Where accounts are managed.** Every identity adds and repairs its mailboxes in Settings → «Posta e calendario»

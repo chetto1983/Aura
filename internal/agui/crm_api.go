@@ -36,6 +36,7 @@ func (s *Server) registerCRMRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+crmBase+"/{entity}/{id}", s.crmRoute(s.handleCRMShow))
 	mux.HandleFunc("POST "+crmBase+"/{entity}", s.crmRoute(s.handleCRMCreate))
 	mux.HandleFunc("PATCH "+crmBase+"/{entity}/{id}", s.crmRoute(s.handleCRMUpdate))
+	mux.HandleFunc("DELETE "+crmBase+"/{entity}/{id}", s.crmRoute(s.handleCRMDelete))
 	mux.HandleFunc("POST "+crmBase+"/{entity}/upsert", s.crmRoute(s.handleCRMUpsert))
 	s.registerAddressBookRoute(mux)
 }
@@ -92,9 +93,8 @@ func (s *Server) handleCRMList(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleCRMShow(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	if !crmIDPattern.MatchString(id) {
-		writeJSONStatus(w, http.StatusBadRequest, map[string]string{"error": "invalid_id"})
+	id, ok := crmPathID(w, r)
+	if !ok {
 		return
 	}
 	args := map[string]any{"id": id}
@@ -120,9 +120,8 @@ func (s *Server) handleCRMCreate(w http.ResponseWriter, r *http.Request) {
 // handleCRMUpdate sends only the fields the body names, so a concurrent edit of another field
 // survives; the id is the path's, never the body's.
 func (s *Server) handleCRMUpdate(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	if !crmIDPattern.MatchString(id) {
-		writeJSONStatus(w, http.StatusBadRequest, map[string]string{"error": "invalid_id"})
+	id, ok := crmPathID(w, r)
+	if !ok {
 		return
 	}
 	args, ok := decodeCRMBody(w, r)
@@ -135,6 +134,25 @@ func (s *Server) handleCRMUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 	args["id"] = id
 	s.answerCRM(r.Context(), w, r.PathValue("entity"), mcp.CRMUpdate, args)
+}
+
+// handleCRMDelete is the person's own delete, confirmed in the cockpit: no approval card, as for
+// their other writes (spec §7). Relaticle's delete is soft.
+func (s *Server) handleCRMDelete(w http.ResponseWriter, r *http.Request) {
+	id, ok := crmPathID(w, r)
+	if !ok {
+		return
+	}
+	s.answerCRM(r.Context(), w, r.PathValue("entity"), mcp.CRMDelete, map[string]any{"id": id})
+}
+
+func crmPathID(w http.ResponseWriter, r *http.Request) (string, bool) {
+	id := r.PathValue("id")
+	if !crmIDPattern.MatchString(id) {
+		writeJSONStatus(w, http.StatusBadRequest, map[string]string{"error": "invalid_id"})
+		return "", false
+	}
+	return id, true
 }
 
 // decodeCRMBody reads a write's fields as raw JSON, so the values reach Relaticle byte for byte:

@@ -206,6 +206,26 @@ func TestCRMWritesKeepTheBodyAsWritten(t *testing.T) {
 	}
 }
 
+// A delete names the path's record alone: a body is not read, and a bad id never reaches the
+// caller.
+func TestCRMDeleteNamesThePathRecordAlone(t *testing.T) {
+	records := &stubCRM{payload: mcp.ToolPayload{Text: `{"deleted":true}`}}
+	rec := crmSend(t, crmServer(records), http.MethodDelete, "/api/crm/companies/01co", "application/json", `{"id":"01other"}`)
+	if rec.Code != http.StatusOK || len(records.calls) != 1 {
+		t.Fatalf("delete: %d %s, %d calls", rec.Code, rec.Body.String(), len(records.calls))
+	}
+	got := records.calls[0]
+	if got.entity != "companies" || got.verb != mcp.CRMDelete || string(mustJSON(t, got.args)) != `{"id":"01co"}` {
+		t.Errorf("delete reached %+v", got)
+	}
+	for _, target := range []string{"/api/crm/people/" + url.PathEscape("../x"), "/api/crm/people/" + strings.Repeat("a", 65)} {
+		records := &stubCRM{}
+		if rec := crmSend(t, crmServer(records), http.MethodDelete, target, "", ""); rec.Code != http.StatusBadRequest || len(records.calls) != 0 {
+			t.Errorf("%s: %d with %d calls, want 400 and none", target, rec.Code, len(records.calls))
+		}
+	}
+}
+
 // A body that is not one JSON object of the right media type, or an update that names its own id,
 // never reaches the caller.
 func TestCRMWritesRefuseBadBodies(t *testing.T) {

@@ -177,6 +177,12 @@ const LINK: Readonly<Record<CRMEntity, { readonly filter: string; readonly ids: 
     opportunities: { filter: 'opportunities', ids: 'opportunity_ids' },
   };
 
+/** The person's own delete, confirmed in the cockpit: Relaticle keeps the row, soft deleted, and
+ * neither the cockpit nor the agent can bring it back. */
+export function deleteCRMRecord(entity: CRMKind, id: string): Promise<unknown> {
+  return sendJSON('DELETE', `${crmBase}/${entity}/${encodeURIComponent(id)}`);
+}
+
 /** A record's notes or tasks, the newest first: one page of 25. */
 export function fetchLinked(
   kind: 'notes' | 'tasks',
