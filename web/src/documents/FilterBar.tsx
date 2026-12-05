@@ -14,6 +14,7 @@ import {
 import { displayDate, filterChips, type LabelNames } from './documentsModel';
 import { FieldMenu } from './FieldMenu';
 import { CustomFilters } from './CustomFilters';
+import { DocumentSearchBox } from './DocumentSearchBox';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -150,14 +151,10 @@ export function FilterBar(props: FilterBarProps) {
 
   return (
     <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
-      <Input
-        type="search"
-        aria-label={t('documents.workspace.search')}
-        placeholder={t('documents.workspace.search')}
-        className="min-w-48 flex-[1_1_16rem]"
+      <DocumentSearchBox
         value={filter.search}
-        onChange={(e) => {
-          onChange({ ...filter, search: e.target.value });
+        onSearch={(search) => {
+          onChange({ ...filter, search });
         }}
       />
       <Select
