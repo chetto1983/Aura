@@ -44,6 +44,8 @@ it gets no model key and its panel is not published (section 1). Aura is the age
 - Relaticle's mail integration. It stays off: Gofer is Aura's mail.
 - Syncing Gofer's address books with the CRM's people. They are two sources, and the agent reads
   both.
+  **Amended 2026-12-05 (operator):** still no sync, but the person may copy chosen address-book
+  contacts into the CRM once, from the cockpit (section 8).
 - Relaticle's own web panel (Filament) as the person's UI. It is not published (section 1).
 - Twenty. It stays VALIDATED in the ledger and is not hosted.
 
@@ -485,6 +487,61 @@ The cockpit raises no approval cards and keeps no audit of its own. Relaticle's 
 attributes every change to the person's Relaticle user. Telling the agent's writes apart from
 the person's in that log is left open (below).
 
+### 8. Import: a CSV file, and the person's Gofer address book (2026-12-05)
+
+The operator asked for import "so all the features come together" and chose, among the options
+put to them: a one-off import of chosen Gofer contacts (no sync), papaparse with a mapping UI of
+the cockpit's own, and Relaticle's own upsert for duplicates. Measured on 2026-12-05, local stack:
+
+- **Relaticle 3.14.1 already ships the upsert.** `POST /api/v1/people/upsert` and
+  `companies/upsert` take `{"match":{"field","value"}, name, company_id?, custom_fields?}`. The
+  match field must be a custom field marked unique; on the seeded workspace that is `emails` for
+  people and `domains` for companies (`unique_per_entity_type: true`), and anything else answers 422
+  "must be a custom attribute (custom field) marked unique: emails". Measured: a new email answers
+  201, the same email in upper case 200 on the same record; a domain sent as
+  `https://www.cantinedalmolin.it/` matched the stored `cantinedalmolin.it`. Two records holding the
+  value answer 409 with their ids. A lock per match value serialises concurrent upserts
+  (`ResolvesUpsertMatch`).
+- **A plain create cannot make a duplicate email**: `POST /api/crm/people` with an email already
+  held answered 422 "Il valore … è già assegnato a un altro record." So without upsert an import
+  of known people fails row by row; it does not duplicate.
+- **The upsert is REST, not MCP**, and the overlay's `aura` guard sits only on the MCP route
+  (`routes/ai.php`). The REST group runs `auth:sanctum,api`. Its writes are recorded with
+  `creation_source` `api`, which tells an import apart from the agent's `mcp`.
+- **Throughput.** The workspace's plan is `free`: 60 REST writes a minute per token (120 a minute
+  over MCP), 600 a minute per workspace. 500 rows take about 8.5 minutes.
+- **Aura already has the seam** for a REST call beside an MCP server:
+  `mcp.StoredOAuthAccessToken` "resolves the current bearer from the same identity-scoped grant
+  … for adjacent HTTP surfaces exposed by the same resource server, so they cannot grow a second
+  credential model". The guard checks the token's `aud` against its configured audiences, not the
+  request path, so the MCP token is expected to pass on `/api/v1`: Task 1 of plan 2b measures it.
+- **The ecosystem** (2026-12-05: WebSearch "open source React CSV import component column mapping
+  validation preview MIT", npm metadata): `react-spreadsheet-import` 4.7.1 (MIT, last release
+  2024-08, Chakra + emotion + framer-motion), `react-csv-importer` 0.8.1 (MIT, 2023-05),
+  `csv-import-react` 1.0.18 (MIT, Chakra). None fits a shadcn + Tailwind cockpit; `papaparse` 5.7.1
+  (MIT, released 2026-11) parses, the mapping and preview are the cockpit's (operator's choice).
+- **LibreChat `7b580c4` / Hermes `3de79b0`.** Neither imports into a CRM. Taken: LibreChat's
+  bounded, cancellable export (`MAX_AUDIT_EXPORT_ROWS`, `isCancelled`) and its per-item failure
+  reasons on skill import; Hermes reads contacts read-only with a `--max` bound.
+
+The design:
+- **The guard joins the REST group**: `auth:aura,sanctum,api` in `routes/api.php` (`aura.patch`).
+  Threat before defence: the token carries the same user, workspace and abilities on REST as on
+  MCP, so the second door grants nothing the first does not. Aura's daemon calls only the two
+  upsert routes, from a fixed table.
+- **`POST /api/crm/{entity}/upsert`** for `people` and `companies`: the server sets the match
+  field from the table (`emails`, `domains`); the browser sends the value. 409 and 422 come back
+  per row; 429 carries `Retry-After`.
+- **Rows without the match value** (a contact with no email) are created through the existing
+  `POST /api/crm/{entity}`.
+- **The import runs in the browser, one row at a time**, at most 1,000 rows, with progress, cancel,
+  and a summary (created, updated, failed with Relaticle's reason, the failed rows downloadable as
+  CSV). A server-side job is not built: the rate limit, not the transport, sets the pace.
+- **The address book** is read through Gofer's `search_contacts` on the identity's own `mail`
+  mount, from a fixed table like the CRM's; the person ticks contacts and they go through the same
+  upsert. Gofer's answer shape is measured in that task before the mapping is written.
+- **No card**: an import writes the person's own team data from their click (section 7).
+
 ## Plans (each at most 6 tasks, each task a vertical slice checked live on the VM)
 
 1. **Relaticle serves Aura's identities.**
@@ -500,6 +557,9 @@ the person's in that log is left open (below).
    - Then: contacts and companies; the pipeline; notes and tasks; delete with confirm.
    - Slice per task: the operator edits in the cockpit and the agent reads the change, then the
      reverse.
+2b. **Import** (section 8, 2026-12-05): contacts from a CSV, companies from a CSV, the Gofer
+   address book, the closing run. Slice per task: the person imports, the agent reads the
+   imported records; a re-import updates instead of duplicating.
 
 ## What this design does not settle
 
