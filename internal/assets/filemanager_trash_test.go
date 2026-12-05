@@ -82,8 +82,11 @@ type trashFields struct {
 }
 
 func (f *trashFields) Remove(ctx context.Context, identityID, key string) error {
+	if err := f.fakeFields.Remove(ctx, identityID, key); err != nil {
+		return err
+	}
 	f.marks.purge(key)
-	return f.fakeFields.Remove(ctx, identityID, key)
+	return nil
 }
 
 var trashNow = time.Date(2026, 12, 5, 10, 0, 0, 0, time.UTC)
