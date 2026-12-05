@@ -4031,6 +4031,35 @@ pass. This does not prove the production wiring line: both identities were provi
 harness with a fake Telegram, because `aura identity create` and the cockpit need a real bot. It
 does not prove the lab VM either, or a real model.
 
+**People and companies come into the CRM from a CSV file or the person's own address book (prd.md
+§13, 2026-12-05).** The cockpit's Contatti and Aziende import a CSV file (papaparse in the browser,
+`;` from Italian Excel included, at most 1,000 rows and 5 MB), and Contatti also imports chosen
+contacts from the identity's own Gofer address book (`GET /api/crm/address-book?q=`, Gofer's
+`search_contacts` on the `mail` mount). Each row goes, one at a time, through Relaticle's REST
+upsert, matched on a person's first email or a company's domain, as the person who clicked; a row
+without that value is created. The overlay's `merge` adds the stored emails, phones and domains to
+the row's instead of replacing them, and the daemon always sends it. A person's company is found by
+its website or its name in any letter case, or created once per import; a name two companies hold
+stops the row with its reason. No card: the writes are the person's own click. Measured on the local
+stack in Claude's cloud container, on an empty `[aura-misura]` set, with this session as the model
+(`docs/superpowers/verification/2026-12-05-crm-import.md`):
+- **First pass.** Contacts file: 28 added, 2 rows refused before sending, each with its reason
+  (no name, an invalid email). Companies file: 5 added. People with companies: 5 added, 1 updated,
+  1 stopped on the shared name, 1 company created. Address book: 2 added, one linked to its company
+  by name. After each import the agent read the imported records with the list tools.
+- **Second pass, the same four imports.** 28, 5 and 6 updated, 0 added, no company created; 35
+  `[aura-misura]` people became 36: the address-book contact without an email, created again as the
+  dialog warns.
+- **Found by the runs.** An upsert replaced a person's emails (fixed by `merge`); the address book
+  answered 503 because the bridge recorded a recipe's source only for a recipe with a curated risk
+  table, which Gofer has not; the skill did not say how to list a company's people
+  (`{filter: {company: {$in: [id]}}}`; `company_id` is refused as a filter).
+- **Gofer's search** matches a name or an email, not the company, and answers at most 50.
+
+This does not prove the lab VM, a real model, a real Google or Microsoft address book, the rate
+limit met live (no run passed 60 writes a minute), files near the 1,000-row bound, or two people
+importing the same new company in the same second, which can create it twice.
+
 ### Mail accounts: connect and repair in Settings — measured 2026-11-23
 
 **Where accounts are managed.** Every identity adds and repairs its mailboxes in Settings → «Posta e calendario»
