@@ -218,14 +218,27 @@ tasks after it.
 - Modify: `library_query.go`, `library_search.go` (a `note=` filter, as paperless keeps notes out
   of a plain search), `DocumentHistory.tsx` (note events).
 
-- [ ] **Tests (red):**
+- [x] **Tests (red):**
   - `TestANoteIsSearchableOnlyThroughTheNoteFilter`.
   - `TestRemovingADocumentRemovesItsNotesAndEvents`.
   - `TestANoteRendersAsText`: a note holding `<b>x</b>` shows those characters as written.
   - The API's 400 on an empty note, 404 on another identity's document.
-- [ ] **Green, then commit:** `feat(documents): notes on a document`.
-- [ ] **E2E:** add a note, find the document with `note=`, see the note in the history, delete
+- [x] **Green, then commit:** `feat(documents): notes on a document`.
+- [x] **E2E:** add a note, find the document with `note=`, see the note in the history, delete
   it. Record it in `2026-12-0X-documents-notes.md`.
+**As built (2026-12-05, `1d6231d` and the commit after it):**
+- **Note events:** field `note`, value key the note's text, action `set` or `removed`, so the
+  history reads "Nota: <text> — impostato da te" with no new action.
+- **Where the tab is:** a "Note" tab of its own, not a section of the details: the details are a
+  form with an unsaved-changes guard, and a note is written at once. With six tabs the tab list
+  now scrolls sideways at phone width.
+- **Delete:** behind a confirmation, as every delete in Aura is.
+- **Tests:** `notes_integration_test.go` (`TestANoteIsSearchableOnlyThroughTheNoteFilter`,
+  `TestNotesAreNewestFirstAndRefuseWhatIsNotTheirs`, `TestRemovingADocumentRemovesItsNotesAndEvents`),
+  `documents_notes_api_test.go`, and `DocumentNotes.test.tsx` (the markup-as-text check). The two
+  store tests that expected a "removed" event on a dropped record now expect no history.
+- **E2E:** `web/e2e/documents-notes-live.spec.ts` at 1440 and 390 px, in CI's live documents step.
+- **Verification:** `docs/superpowers/verification/2026-12-05-documents-notes.md`.
 - [ ] **Stop and evaluate with the operator.**
 
 ### Task 4: search hits show where they matched (A5)
