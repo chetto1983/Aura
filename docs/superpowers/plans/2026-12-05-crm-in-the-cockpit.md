@@ -178,7 +178,8 @@ and its Italian workspace.
 
 ### Task 3: Trattative, the pipeline
 
-- [ ] Prerequisite: the operator's answer on stage editing (Decision 4).
+- [x] Prerequisite: the operator's answer on stage editing (Decision 4). **Answered 2026-12-05:**
+  the seeded Italian stages for now; editing them is plan 3. Plan 2b (import) runs before this task.
 - [ ] The pipeline: one column per stage option from the schema, the deals paged per column on
   request, totals from `aggregate-opportunities-tool`. A drop sends only the stage field.
 - [ ] Live: the person moves a deal to "Vinta"; the agent reads the new stage. The agent moves
