@@ -3,7 +3,6 @@ package assets
 import (
 	"context"
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -11,116 +10,143 @@ import (
 	"time"
 
 	"github.com/chetto1983/aura/internal/docfields"
+	"github.com/chetto1983/aura/internal/docfields/docfieldstest"
 	"github.com/chetto1983/aura/internal/objectstore"
 )
 
-// fakeTrashMarks keeps the trash marks as docfields.Store does: one entry per record, named by a
-// record id the fake hands out in order.
-type fakeTrashMarks struct {
-	mu      sync.Mutex
-	marks   map[string]docfields.TrashedDocument
-	cleared []string
+// trashStore is the store the trash contract binds to docfields.Store
+// (docfieldstest.RunTrashContract), with the calls it took recorded and failures injected:
+// marks, clears and field writes that fail, an identity whose expiry list cannot be read, and an
+// expiry list read before a restore.
+type trashStore struct {
+	*docfieldstest.Memory
+	mu                           sync.Mutex
+	calls                        []string
+	fieldsErr, markErr, clearErr error
+	expiryFails                  string
+	listed                       []docfields.TrashedDocument
 }
 
-func (f *fakeTrashMarks) MarkTrashed(_ context.Context, _, key, name string, now, purgeAfter time.Time) (docfields.TrashedDocument, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if f.marks == nil {
-		f.marks = map[string]docfields.TrashedDocument{}
+// took records a call the store took; a call that failed changed nothing, and is not recorded.
+func (s *trashStore) took(call string, err error) error {
+	if err == nil {
+		s.mu.Lock()
+		s.calls = append(s.calls, call)
+		s.mu.Unlock()
 	}
-	id := fmt.Sprintf("r%d", len(f.marks)+1)
-	t := docfields.TrashedDocument{RecordID: id, FileName: name, OriginalKey: key, TrashKey: docfields.TrashPrefix + id + "/" + key, TrashedAt: now, PurgeAfter: purgeAfter}
-	f.marks[id] = t
-	return t, nil
+	return err
 }
 
-func (f *fakeTrashMarks) ClearTrashed(_ context.Context, _, recordID string) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	delete(f.marks, recordID)
-	f.cleared = append(f.cleared, recordID)
-	return nil
-}
-
-func (f *fakeTrashMarks) Trashed(_ context.Context, _, recordID string) (docfields.TrashedDocument, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	t, ok := f.marks[recordID]
-	if !ok {
-		return docfields.TrashedDocument{}, docfields.ErrNotFound
+func (s *trashStore) Move(ctx context.Context, identityID, fromKey, toKey string) error {
+	if s.fieldsErr != nil {
+		return s.fieldsErr
 	}
-	return t, nil
+	return s.took("move "+identityID+" "+fromKey+" -> "+toKey, s.Memory.Move(ctx, identityID, fromKey, toKey))
 }
 
-func (f *fakeTrashMarks) ExpiredTrash(_ context.Context, _ string, now time.Time) ([]docfields.TrashedDocument, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	var out []docfields.TrashedDocument
-	for _, t := range f.marks {
-		if !t.PurgeAfter.After(now) {
-			out = append(out, t)
+func (s *trashStore) CopyRecord(ctx context.Context, identityID, fromKey, toKey string) error {
+	if s.fieldsErr != nil {
+		return s.fieldsErr
+	}
+	return s.took("copy "+identityID+" "+fromKey+" -> "+toKey, s.Memory.CopyRecord(ctx, identityID, fromKey, toKey))
+}
+
+func (s *trashStore) Remove(ctx context.Context, identityID, key string) error {
+	if s.fieldsErr != nil {
+		return s.fieldsErr
+	}
+	return s.took("remove "+identityID+" "+key, s.Memory.Remove(ctx, identityID, key))
+}
+
+func (s *trashStore) MarkTrashed(ctx context.Context, identityID, key, name string, now, purgeAfter time.Time) (docfields.TrashedDocument, error) {
+	if s.markErr != nil {
+		return docfields.TrashedDocument{}, s.markErr
+	}
+	t, err := s.Memory.MarkTrashed(ctx, identityID, key, name, now, purgeAfter)
+	return t, s.took("mark "+identityID+" "+t.RecordID, err)
+}
+
+func (s *trashStore) ClearTrashed(ctx context.Context, identityID, recordID string) error {
+	if s.clearErr != nil {
+		return s.clearErr
+	}
+	return s.took("clear "+identityID+" "+recordID, s.Memory.ClearTrashed(ctx, identityID, recordID))
+}
+
+func (s *trashStore) ExpiredTrash(ctx context.Context, identityID string, now time.Time) ([]docfields.TrashedDocument, error) {
+	if identityID == s.expiryFails {
+		return nil, errStoreDown
+	}
+	if s.listed != nil {
+		return s.listed, nil
+	}
+	return s.Memory.ExpiredTrash(ctx, identityID, now)
+}
+
+// recorded is every call the store took, in order.
+func (s *trashStore) recorded() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.calls)
+}
+
+// ids are the record ids of the calls of one kind (mark or clear) owner-1 made.
+func (s *trashStore) ids(kind string) []string {
+	var out []string
+	for _, call := range s.recorded() {
+		if id, ok := strings.CutPrefix(call, kind+" owner-1 "); ok {
+			out = append(out, id)
 		}
 	}
-	return out, nil
+	return out
 }
 
-// purge drops a purged record's mark, as Fields.Remove drops the record that carries it.
-func (f *fakeTrashMarks) purge(trashKey string) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	for id, t := range f.marks {
-		if t.TrashKey == trashKey {
-			delete(f.marks, id)
-		}
+// strayMarks are the marks owner-1 made and never took back.
+func (s *trashStore) strayMarks() []string {
+	cleared := s.ids("clear")
+	return slices.DeleteFunc(s.ids("mark"), func(id string) bool { return slices.Contains(cleared, id) })
+}
+
+func (s *trashStore) trash(t *testing.T) []docfields.TrashedDocument {
+	t.Helper()
+	list, err := s.TrashList(t.Context(), "owner-1")
+	if err != nil {
+		t.Fatal(err)
 	}
-}
-
-// trashFields is fakeFields whose Remove also drops the trash mark the record carried.
-type trashFields struct {
-	fakeFields
-	marks *fakeTrashMarks
-}
-
-func (f *trashFields) Remove(ctx context.Context, identityID, key string) error {
-	if err := f.fakeFields.Remove(ctx, identityID, key); err != nil {
-		return err
-	}
-	f.marks.purge(key)
-	return nil
+	return list
 }
 
 var trashNow = time.Date(2026, 12, 5, 10, 0, 0, 0, time.UTC)
 
-func trashFixture(t *testing.T, keys ...string) (*Browser, *trashFields, *fakeTrashMarks) {
+func trashFixture(t *testing.T, keys ...string) (*Browser, *trashStore) {
 	t.Helper()
 	browser := opsFixture(t, keys...)
-	marks := &fakeTrashMarks{}
-	fields := &trashFields{marks: marks}
-	browser.Fields, browser.Trash = fields, marks
+	store := &trashStore{Memory: docfieldstest.NewMemory()}
+	browser.Fields, browser.Trash = store, store
 	browser.TrashRetention = 30 * 24 * time.Hour
 	browser.Now = func() time.Time { return trashNow }
-	return browser, fields, marks
+	return browser, store
 }
 
 func TestTheFileManagerDeleteTrashesADocument(t *testing.T) {
-	browser, fields, marks := trashFixture(t, "clienti/", "clienti/a.pdf", "clienti/b.aura-video.json")
+	browser, store := trashFixture(t, "clienti/", "clienti/a.pdf", "clienti/b.aura-video.json")
 	if err := browser.Delete(t.Context(), "owner-1", []string{"/clienti"}); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := allKeys(t, browser), []string{".aura-trash/r1/clienti/a.pdf"}; !slices.Equal(got, want) {
 		t.Fatalf("keys = %v, want %v: the document waits in the trash, the folder marker and the Studio project go", got, want)
 	}
-	if want := "move owner-1 clienti/a.pdf -> .aura-trash/r1/clienti/a.pdf"; !slices.Contains(fields.calls, want) {
-		t.Fatalf("field calls = %v, want the record carried with %q", fields.calls, want)
+	if want := "move owner-1 clienti/a.pdf -> .aura-trash/r1/clienti/a.pdf"; !slices.Contains(store.recorded(), want) {
+		t.Fatalf("field calls = %v, want the record carried with %q", store.recorded(), want)
 	}
-	if _, err := marks.Trashed(t.Context(), "owner-1", "r1"); err != nil {
+	if _, err := store.Trashed(t.Context(), "owner-1", "r1"); err != nil {
 		t.Fatalf("the document is not marked trashed: %v", err)
 	}
 }
 
 // A chat upload's key is its asset id; the trash names it by the filename the object carries.
 func TestTheTrashNamesAChatUploadByItsFileName(t *testing.T) {
-	browser, _, _ := trashFixture(t)
+	browser, _ := trashFixture(t)
 	placed := objectstore.PlaceAsset("asset-1", "Contratto ACME.pdf", objectstore.FolderChat)
 	if _, err := browser.Objects.Put(t.Context(), objectstore.ObjectRef{Bucket: "aura-assets", Key: placed.Key},
 		strings.NewReader("x"), objectstore.PutOptions{Size: 1, Metadata: placed.Metadata}); err != nil {
@@ -142,7 +168,7 @@ func TestADeleteWithoutATrashIsFinal(t *testing.T) {
 }
 
 func TestPurgeAfterIsFixedAtTrashTime(t *testing.T) {
-	browser, _, _ := trashFixture(t, "chat/a.pdf")
+	browser, _ := trashFixture(t, "chat/a.pdf")
 	trashed, err := browser.TrashKey(t.Context(), "owner-1", "chat/a.pdf")
 	if err != nil {
 		t.Fatal(err)
@@ -165,7 +191,7 @@ func TestPurgeAfterIsFixedAtTrashTime(t *testing.T) {
 }
 
 func TestRestoreRefusesWhenTheOriginalKeyIsTaken(t *testing.T) {
-	browser, _, marks := trashFixture(t, "chat/a.pdf")
+	browser, store := trashFixture(t, "chat/a.pdf")
 	trashed, err := browser.TrashKey(t.Context(), "owner-1", "chat/a.pdf")
 	if err != nil {
 		t.Fatal(err)
@@ -186,8 +212,8 @@ func TestRestoreRefusesWhenTheOriginalKeyIsTaken(t *testing.T) {
 	if got := allKeys(t, browser); !slices.Equal(got, []string{"chat/a.pdf"}) {
 		t.Fatalf("keys after the restore = %v", got)
 	}
-	if !slices.Equal(marks.cleared, []string{trashed.RecordID}) {
-		t.Fatalf("cleared marks = %v, want the restored record's", marks.cleared)
+	if cleared := store.ids("clear"); !slices.Equal(cleared, []string{trashed.RecordID}) {
+		t.Fatalf("cleared marks = %v, want the restored record's", cleared)
 	}
 }
 
@@ -206,7 +232,7 @@ func (f *failingDeletes) Delete(ctx context.Context, ref objectstore.ObjectRef) 
 }
 
 func TestTheSweepRetriesAFailedDelete(t *testing.T) {
-	browser, fields, _ := trashFixture(t, "chat/a.pdf")
+	browser, store := trashFixture(t, "chat/a.pdf")
 	if _, err := browser.TrashKey(t.Context(), "owner-1", "chat/a.pdf"); err != nil {
 		t.Fatal(err)
 	}
@@ -216,8 +242,8 @@ func TestTheSweepRetriesAFailedDelete(t *testing.T) {
 	if purged, err := sweep.SweepExpired(t.Context(), later); err == nil || purged != 0 {
 		t.Fatalf("first sweep = %d, %v; want the failed delete named", purged, err)
 	}
-	if slices.ContainsFunc(fields.calls, func(c string) bool { return strings.HasPrefix(c, "remove ") }) {
-		t.Fatalf("the record went before its bytes: %v", fields.calls)
+	if slices.ContainsFunc(store.recorded(), func(c string) bool { return strings.HasPrefix(c, "remove ") }) {
+		t.Fatalf("the record went before its bytes: %v", store.recorded())
 	}
 	if purged, err := sweep.SweepExpired(t.Context(), later); err != nil || purged != 1 {
 		t.Fatalf("second sweep = %d, %v; want the retry to purge it", purged, err)
@@ -228,7 +254,7 @@ func TestTheSweepRetriesAFailedDelete(t *testing.T) {
 }
 
 func TestTheTrashIsReservedToTheFileManager(t *testing.T) {
-	browser, _, _ := trashFixture(t, "chat/a.pdf")
+	browser, _ := trashFixture(t, "chat/a.pdf")
 	trashed, err := browser.TrashKey(t.Context(), "owner-1", "chat/a.pdf")
 	if err != nil {
 		t.Fatal(err)

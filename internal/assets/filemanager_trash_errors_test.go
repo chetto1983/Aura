@@ -41,39 +41,6 @@ func faulty(browser *Browser) *faultyStore {
 	return store
 }
 
-// faultyMarks fails a mark, a clear or one identity's expiry list, and lists the expired entries
-// it is given, in that order, as a list read before a restore would.
-type faultyMarks struct {
-	*fakeTrashMarks
-	markErr, clearErr error
-	expiryFails       string
-	listed            []docfields.TrashedDocument
-}
-
-func (f faultyMarks) MarkTrashed(ctx context.Context, identityID, key, name string, now, purgeAfter time.Time) (docfields.TrashedDocument, error) {
-	if f.markErr != nil {
-		return docfields.TrashedDocument{}, f.markErr
-	}
-	return f.fakeTrashMarks.MarkTrashed(ctx, identityID, key, name, now, purgeAfter)
-}
-
-func (f faultyMarks) ClearTrashed(ctx context.Context, identityID, recordID string) error {
-	if f.clearErr != nil {
-		return f.clearErr
-	}
-	return f.fakeTrashMarks.ClearTrashed(ctx, identityID, recordID)
-}
-
-func (f faultyMarks) ExpiredTrash(ctx context.Context, identityID string, now time.Time) ([]docfields.TrashedDocument, error) {
-	if identityID == f.expiryFails {
-		return nil, errStoreDown
-	}
-	if f.listed != nil {
-		return f.listed, nil
-	}
-	return f.fakeTrashMarks.ExpiredTrash(ctx, identityID, now)
-}
-
 func trashOf(t *testing.T, browser *Browser, key string) docfields.TrashedDocument {
 	t.Helper()
 	trashed, err := browser.TrashKey(t.Context(), "owner-1", key)
@@ -89,7 +56,7 @@ func TestTheTrashRetentionDefaultsToThirtyDays(t *testing.T) {
 		{-time.Hour, 30 * 24 * time.Hour},
 		{time.Nanosecond, time.Nanosecond},
 	} {
-		browser, _, _ := trashFixture(t, "chat/a.pdf")
+		browser, _ := trashFixture(t, "chat/a.pdf")
 		browser.TrashRetention = c.set
 		if trashed := trashOf(t, browser, "chat/a.pdf"); !trashed.PurgeAfter.Equal(trashNow.Add(c.want)) {
 			t.Errorf("retention %s: purge %s, want %s", c.set, trashed.PurgeAfter, trashNow.Add(c.want))
@@ -117,34 +84,34 @@ func TestEveryTrashOperationNeedsTheMarks(t *testing.T) {
 func TestATrashThatFailsBeforeTheMoveLeavesTheDocument(t *testing.T) {
 	for _, c := range []struct {
 		name, identity string
-		inject         func(*Browser, *fakeTrashMarks)
+		inject         func(*Browser, *trashStore)
 	}{
-		{"no identity", "", func(*Browser, *fakeTrashMarks) {}},
-		{"the head fails", "owner-1", func(b *Browser, _ *fakeTrashMarks) { faulty(b).headKey = "chat/a.pdf" }},
-		{"the mark fails", "owner-1", func(b *Browser, m *fakeTrashMarks) { b.Trash = faultyMarks{fakeTrashMarks: m, markErr: errStoreDown} }},
+		{"no identity", "", func(*Browser, *trashStore) {}},
+		{"the head fails", "owner-1", func(b *Browser, _ *trashStore) { faulty(b).headKey = "chat/a.pdf" }},
+		{"the mark fails", "owner-1", func(_ *Browser, s *trashStore) { s.markErr = errStoreDown }},
 	} {
-		browser, _, marks := trashFixture(t, "chat/a.pdf")
-		c.inject(browser, marks)
+		browser, store := trashFixture(t, "chat/a.pdf")
+		c.inject(browser, store)
 		if _, err := browser.TrashKey(t.Context(), c.identity, "chat/a.pdf"); err == nil {
 			t.Errorf("%s: the trash succeeded", c.name)
 		}
-		if got := allKeys(t, browser); !slices.Equal(got, []string{"chat/a.pdf"}) || len(marks.marks) != 0 {
-			t.Errorf("%s: keys %v, marks %v; want the document untouched and unmarked", c.name, got, marks.marks)
+		if got, marks := allKeys(t, browser), store.ids("mark"); !slices.Equal(got, []string{"chat/a.pdf"}) || len(marks) != 0 {
+			t.Errorf("%s: keys %v, marks %v; want the document untouched and unmarked", c.name, got, marks)
 		}
 	}
 }
 
 // A trash move that fails takes its mark back; when that fails too, the stray mark is logged.
 func TestAFailedTrashMoveTakesItsMarkBack(t *testing.T) {
-	browser, _, marks := trashFixture(t, "chat/a.pdf")
+	browser, store := trashFixture(t, "chat/a.pdf")
 	faulty(browser).copyErr = errStoreDown
 	if _, err := browser.TrashKey(t.Context(), "owner-1", "chat/a.pdf"); !errors.Is(err, errStoreDown) {
 		t.Fatalf("trash = %v, want the failed copy", err)
 	}
-	if len(marks.marks) != 0 {
-		t.Fatalf("marks = %v, want the failed move's taken back", marks.marks)
+	if stray := store.strayMarks(); len(stray) != 0 {
+		t.Fatalf("marks %v, want the failed move's taken back", stray)
 	}
-	browser.Trash = faultyMarks{fakeTrashMarks: marks, clearErr: errStoreDown}
+	store.clearErr = errStoreDown
 	logs := captureWarnings(t)
 	if _, err := browser.TrashKey(t.Context(), "owner-1", "chat/a.pdf"); !errors.Is(err, errStoreDown) {
 		t.Fatalf("trash = %v, want the failed copy", err)
@@ -166,41 +133,41 @@ func TestARestoreThatFailsLeavesTheDocumentInTheTrash(t *testing.T) {
 		{"the trashed copy's head fails", "owner-1", func(b *Browser, d docfields.TrashedDocument) { faulty(b).headKey = d.TrashKey }},
 		{"the copy back fails", "owner-1", func(b *Browser, _ docfields.TrashedDocument) { faulty(b).copyErr = errStoreDown }},
 	} {
-		browser, _, marks := trashFixture(t, "chat/a.pdf")
+		browser, store := trashFixture(t, "chat/a.pdf")
 		trashed := trashOf(t, browser, "chat/a.pdf")
 		c.inject(browser, trashed)
 		if _, err := browser.Restore(t.Context(), c.identity, trashed.RecordID); err == nil {
 			t.Errorf("%s: the restore succeeded", c.name)
 		}
-		if got := allKeys(t, browser); !slices.Equal(got, []string{trashed.TrashKey}) || len(marks.cleared) != 0 {
-			t.Errorf("%s: keys %v, cleared %v; want the document in the trash, still marked", c.name, got, marks.cleared)
+		if got, trash := allKeys(t, browser), store.trash(t); !slices.Equal(got, []string{trashed.TrashKey}) || len(trash) != 1 {
+			t.Errorf("%s: keys %v, trash %v; want the document in the trash, still marked", c.name, got, trash)
 		}
 	}
 }
 
 func TestRestoringAnUnknownEntryTouchesNothing(t *testing.T) {
-	browser, fields, _ := trashFixture(t, "chat/a.pdf")
+	browser, store := trashFixture(t, "chat/a.pdf")
 	if _, err := browser.Restore(t.Context(), "owner-1", "r9"); !errors.Is(err, docfields.ErrNotFound) {
 		t.Fatalf("restore = %v, want ErrNotFound", err)
 	}
-	if len(fields.calls) != 0 {
-		t.Fatalf("field calls = %v, want none", fields.calls)
+	if calls := store.recorded(); len(calls) != 0 {
+		t.Fatalf("field calls = %v, want none", calls)
 	}
 }
 
 // Finishing a half-done purge can fail at the record too: the entry stays, and the restore says
 // why rather than that the document is gone.
 func TestAHalfPurgeThatCannotDropItsRecordSaysSo(t *testing.T) {
-	browser, fields, marks := trashFixture(t, "chat/a.pdf")
+	browser, store := trashFixture(t, "chat/a.pdf")
 	trashed := trashOf(t, browser, "chat/a.pdf")
 	if err := browser.Objects.Delete(t.Context(), objectstore.ObjectRef{Bucket: "aura-assets", Key: trashed.TrashKey}); err != nil {
 		t.Fatal(err)
 	}
-	fields.err = errStoreDown
+	store.fieldsErr = errStoreDown
 	if _, err := browser.Restore(t.Context(), "owner-1", trashed.RecordID); !errors.Is(err, errStoreDown) {
 		t.Fatalf("restore = %v, want the record's removal failure", err)
 	}
-	if _, err := marks.Trashed(t.Context(), "owner-1", trashed.RecordID); err != nil {
+	if _, err := store.Trashed(t.Context(), "owner-1", trashed.RecordID); err != nil {
 		t.Fatalf("the entry went although its record stayed: %v", err)
 	}
 }
@@ -216,14 +183,14 @@ func TestAPurgeThatFailsKeepsTheTrashedBytes(t *testing.T) {
 			b.Rows = rowsFailing{fakeAssetStore: newFakeAssetStore(), lookup: errStoreDown}
 		}},
 	} {
-		browser, _, marks := trashFixture(t, "chat/a.pdf")
+		browser, store := trashFixture(t, "chat/a.pdf")
 		trashed := trashOf(t, browser, "chat/a.pdf")
 		c.inject(browser)
 		if err := browser.Purge(t.Context(), c.identity, trashed.RecordID); err == nil {
 			t.Errorf("%s: the purge succeeded", c.name)
 		}
-		if got := allKeys(t, browser); !slices.Equal(got, []string{trashed.TrashKey}) || len(marks.marks) != 1 {
-			t.Errorf("%s: keys %v, marks %v; want the trashed document kept", c.name, got, marks.marks)
+		if got, trash := allKeys(t, browser), store.trash(t); !slices.Equal(got, []string{trashed.TrashKey}) || len(trash) != 1 {
+			t.Errorf("%s: keys %v, trash %v; want the trashed document kept", c.name, got, trash)
 		}
 	}
 }
@@ -231,7 +198,7 @@ func TestAPurgeThatFailsKeepsTheTrashedBytes(t *testing.T) {
 // A purge retires the asset row that followed the document into the trash; a row it cannot
 // finalize stays deleting for the retention sweep, and the miss is logged.
 func TestAPurgeRetiresTheDocumentsAssetRow(t *testing.T) {
-	browser, _, _ := trashFixture(t, "chat/a.pdf", "chat/b.pdf")
+	browser, _ := trashFixture(t, "chat/a.pdf", "chat/b.pdf")
 	rows := withAssetRow(browser,
 		Asset{ID: "asset-a", IdentityID: "owner-1", Status: StatusAccepted, ObjectBucket: "aura-assets", ObjectKey: "chat/a.pdf"},
 		Asset{ID: "asset-b", IdentityID: "owner-1", Status: StatusAccepted, ObjectBucket: "aura-assets", ObjectKey: "chat/b.pdf"})
@@ -253,7 +220,7 @@ func TestAPurgeRetiresTheDocumentsAssetRow(t *testing.T) {
 }
 
 func TestAPurgeWithoutDocumentFieldsRemovesTheBytes(t *testing.T) {
-	browser, _, _ := trashFixture(t, "chat/a.pdf")
+	browser, _ := trashFixture(t, "chat/a.pdf")
 	trashed := trashOf(t, browser, "chat/a.pdf")
 	browser.Fields = nil
 	if err := browser.Purge(t.Context(), "owner-1", trashed.RecordID); err != nil {
@@ -265,7 +232,7 @@ func TestAPurgeWithoutDocumentFieldsRemovesTheBytes(t *testing.T) {
 }
 
 func TestTheSweepReportsIdentitiesItCannotList(t *testing.T) {
-	browser, _, _ := trashFixture(t)
+	browser, _ := trashFixture(t)
 	sweep := TrashSweep{Browser: browser, Identities: failingIdentities{err: errStoreDown}}
 	if purged, err := sweep.SweepExpired(t.Context(), trashNow); purged != 0 || !errors.Is(err, errStoreDown) {
 		t.Fatalf("sweep = %d, %v; want nothing purged and the failure named", purged, err)
@@ -276,12 +243,12 @@ func TestTheSweepReportsIdentitiesItCannotList(t *testing.T) {
 // since the list, and an entry whose bytes will not go are each passed over, and what follows
 // them is purged.
 func TestTheSweepPassesOverWhatItCannotPurge(t *testing.T) {
-	browser, _, marks := trashFixture(t, "chat/a.pdf", "chat/b.pdf", "chat/c.pdf")
+	browser, store := trashFixture(t, "chat/a.pdf", "chat/b.pdf", "chat/c.pdf")
 	a, b, c := trashOf(t, browser, "chat/a.pdf"), trashOf(t, browser, "chat/b.pdf"), trashOf(t, browser, "chat/c.pdf")
 	if _, err := browser.Restore(t.Context(), "owner-1", a.RecordID); err != nil {
 		t.Fatal(err)
 	}
-	browser.Trash = faultyMarks{fakeTrashMarks: marks, expiryFails: "owner-0", listed: []docfields.TrashedDocument{a, b, c}}
+	store.expiryFails, store.listed = "owner-0", []docfields.TrashedDocument{a, b, c}
 	browser.Objects = &failingDeletes{FakeStore: browser.Objects.(*objectstore.FakeStore), n: 1}
 	sweep := TrashSweep{Browser: browser, Identities: identityList{"owner-0", "owner-1"}}
 	purged, err := sweep.SweepExpired(t.Context(), trashNow.Add(31*24*time.Hour))
