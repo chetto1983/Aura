@@ -12,8 +12,8 @@ import { fieldKind } from '../crmForm';
 export const IMPORT_MAX_ROWS = 1000;
 export const IMPORT_MAX_BYTES = 5 * 1024 * 1024;
 
-/** The lists with an import: companies come with plan 2b Task 2, with people linked to them. */
-export const IMPORTABLE: ReadonlySet<CRMEntity> = new Set(['people']);
+/** The lists with an import. */
+export const IMPORTABLE: ReadonlySet<CRMEntity> = new Set(['people', 'companies']);
 
 /** The field each entity's upsert matches on (the table's MatchField). */
 export const MATCH_FIELD: Readonly<Partial<Record<CRMEntity, string>>> = {
@@ -40,13 +40,23 @@ export async function parseCSV(text: string): Promise<ParsedCSV> {
   };
 }
 
-/** A column's target: the record's name, a custom field's code, or '' when it is not imported. */
+/** A column's target: the record's name, a person's company, a custom field's code, or '' when
+ * it is not imported. */
 export type Mapping = readonly string[];
 export const NAME_TARGET = 'name';
+export const COMPANY_TARGET = 'company';
 
 const NAME_WORDS = ['nome', 'name', 'nome completo', 'full name'];
 /** A company's name column; in a people file the same header names the person's company. */
-const COMPANY_NAME_WORDS = ['ragione sociale', 'azienda', 'company', 'societa'];
+const COMPANY_NAME_WORDS = [
+  'ragione sociale',
+  'azienda',
+  'company',
+  'societa',
+  'organizzazione',
+  'organization',
+  'company name',
+];
 
 /** Words a column header uses for a field of each type, beyond the field's own code and label. */
 const TYPE_WORDS: Readonly<Record<string, readonly string[]>> = {
@@ -94,8 +104,10 @@ export function autoMap(
       if (!words.has(normal(word))) words.set(normal(word), code);
     }
   }
-  const names = entity === 'companies' ? [...NAME_WORDS, ...COMPANY_NAME_WORDS] : NAME_WORDS;
-  for (const word of names) words.set(normal(word), NAME_TARGET);
+  for (const word of NAME_WORDS) words.set(normal(word), NAME_TARGET);
+  for (const word of COMPANY_NAME_WORDS) {
+    words.set(normal(word), entity === 'companies' ? NAME_TARGET : COMPANY_TARGET);
+  }
   const taken = new Set<string>();
   return headers.map((header) => {
     const target = words.get(normal(header)) ?? '';
@@ -116,6 +128,8 @@ export interface ImportRow {
   readonly name: string;
   /** The value the upsert matches on; '' creates the record instead. */
   readonly match: string;
+  /** A person's company as the file names it, by domain or by name; '' links none. */
+  readonly company: string;
   readonly write: CRMWrite;
   readonly problems: readonly Problem[];
 }
@@ -175,6 +189,7 @@ export function importRows(
   const matchField = MATCH_FIELD[entity] ?? '';
   return csv.rows.map((cells, index) => {
     let name = '';
+    let company = '';
     const customFields: Record<string, unknown> = {};
     const problems: Problem[] = [];
     mapping.forEach((target, column) => {
@@ -182,6 +197,10 @@ export function importRows(
       if (target === '' || cell === '') return;
       if (target === NAME_TARGET) {
         name = cell;
+        return;
+      }
+      if (target === COMPANY_TARGET) {
+        company = cell;
         return;
       }
       const field = fields[target];
@@ -195,7 +214,7 @@ export function importRows(
     const match = Array.isArray(matchValues) ? String(matchValues[0] ?? '') : '';
     const write: CRMWrite =
       Object.keys(customFields).length > 0 ? { name, custom_fields: customFields } : { name };
-    return { line: index + 2, cells, name, match, write, problems };
+    return { line: index + 2, cells, name, match, company, write, problems };
   });
 }
 

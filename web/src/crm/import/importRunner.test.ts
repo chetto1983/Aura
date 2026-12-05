@@ -2,12 +2,18 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ImportRow } from './csvImport';
 import { runImport, type ImportProgress } from './importRunner';
 
-function row(line: number, match: string, problems: ImportRow['problems'] = []): ImportRow {
+function row(
+  line: number,
+  match: string,
+  problems: ImportRow['problems'] = [],
+  company = '',
+): ImportRow {
   return {
     line,
     cells: [],
     name: `P${String(line)}`,
     match,
+    company,
     write: { name: `P${String(line)}` },
     problems,
   };
@@ -133,7 +139,11 @@ describe('an import', () => {
         if (p.done === 1) controller.abort();
       },
     });
-    expect(result).toEqual({ outcomes: [{ line: 2, status: 'created' }], cancelled: true });
+    expect(result).toEqual({
+      outcomes: [{ line: 2, status: 'created' }],
+      cancelled: true,
+      companiesCreated: 0,
+    });
     expect(sent).toHaveLength(1);
   });
 

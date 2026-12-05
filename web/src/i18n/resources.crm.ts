@@ -62,8 +62,13 @@ export const crmEn = {
       label: 'Import',
       title: 'Import {{entity}} from a CSV file',
       file: 'CSV file',
-      fileHint:
-        'The first line names the columns. A person with an email already in the CRM is updated, not added again.',
+      fileHint: {
+        people:
+          'The first line names the columns. A person with an email already in the CRM is updated, not added again; a company column links each person to their company, found by its website or its name, or created.',
+        companies:
+          'The first line names the columns. A company with a domain already in the CRM is updated, not added again.',
+        opportunities: '',
+      },
       tooBig: 'The file is over 5 MB.',
       unreadable: 'The file could not be read as CSV.',
       empty: 'The file has no rows.',
@@ -73,6 +78,7 @@ export const crmEn = {
       target: 'Imported as',
       skip: 'Not imported',
       name: 'Name',
+      company: 'Company (link)',
       ready_one: '{{count}} row ready',
       ready_other: '{{count}} rows ready',
       withProblems_one: '{{count}} row will not be imported:',
@@ -81,7 +87,8 @@ export const crmEn = {
       problemName: 'no name',
       problemValue: '{{field}}: "{{value}}" is not valid',
       noName: 'Map a column to Name to import.',
-      start: 'Import {{count}} rows',
+      start_one: 'Import {{count}} row',
+      start_other: 'Import {{count}} rows',
       back: 'Back',
       running: 'Importing: {{done}} of {{total}}',
       waiting: 'The CRM asked to wait {{seconds}} s',
@@ -89,13 +96,19 @@ export const crmEn = {
       created: 'Added: {{count}}',
       updated: 'Updated: {{count}}',
       failed: 'Not imported: {{count}}',
+      companiesCreated_one: 'Company created: {{count}}',
+      companiesCreated_other: 'Companies created: {{count}}',
       cancelled: 'Stopped: rows after line {{line}} were not sent.',
       failedFile: 'Download the rows not imported',
       failedFileName: 'not-imported',
       error: 'Error',
       reasons: {
         problems: 'invalid values',
-        crm_duplicates: 'several records hold this email: merge them first',
+        crm_duplicates: 'several records hold this value: merge them first',
+        crm_company_ambiguous:
+          'several companies are named "{{value}}": merge them, or name the company by its website',
+        crm_company_unsure:
+          'too many companies contain "{{value}}" to find it: name the company by its website',
         crm_busy: 'the CRM stayed busy',
         cancelled: 'stopped',
       },
@@ -208,8 +221,13 @@ export const crmIt = {
       label: 'Importa',
       title: 'Importa {{entity}} da un file CSV',
       file: 'File CSV',
-      fileHint:
-        "La prima riga nomina le colonne. Chi ha un'email già nel CRM viene aggiornato, non aggiunto di nuovo.",
+      fileHint: {
+        people:
+          "La prima riga nomina le colonne. Chi ha un'email già nel CRM viene aggiornato, non aggiunto di nuovo; una colonna Azienda collega ogni contatto alla sua azienda, trovata per sito o per nome, o creata.",
+        companies:
+          "La prima riga nomina le colonne. Un'azienda con un dominio già nel CRM viene aggiornata, non aggiunta di nuovo.",
+        opportunities: '',
+      },
       tooBig: 'Il file supera i 5 MB.',
       unreadable: 'Il file non si legge come CSV.',
       empty: 'Il file non ha righe.',
@@ -219,6 +237,7 @@ export const crmIt = {
       target: 'Importata come',
       skip: 'Non importare',
       name: 'Nome',
+      company: 'Azienda (collegamento)',
       ready_one: '{{count}} riga pronta',
       ready_other: '{{count}} righe pronte',
       withProblems_one: '{{count}} riga non verrà importata:',
@@ -227,7 +246,8 @@ export const crmIt = {
       problemName: 'senza nome',
       problemValue: '{{field}}: "{{value}}" non è valido',
       noName: 'Assegna una colonna a Nome per importare.',
-      start: 'Importa {{count}} righe',
+      start_one: 'Importa {{count}} riga',
+      start_other: 'Importa {{count}} righe',
       back: 'Indietro',
       running: 'Importazione: {{done}} di {{total}}',
       waiting: 'Il CRM ha chiesto di attendere {{seconds}} s',
@@ -235,13 +255,19 @@ export const crmIt = {
       created: 'Aggiunti: {{count}}',
       updated: 'Aggiornati: {{count}}',
       failed: 'Non importati: {{count}}',
+      companiesCreated_one: 'Azienda creata: {{count}}',
+      companiesCreated_other: 'Aziende create: {{count}}',
       cancelled: 'Interrotto: le righe dopo la {{line}} non sono state inviate.',
       failedFile: 'Scarica le righe non importate',
       failedFileName: 'non-importate',
       error: 'Errore',
       reasons: {
         problems: 'valori non validi',
-        crm_duplicates: "più record hanno quest'email: uniscili prima",
+        crm_duplicates: 'più record hanno questo valore: uniscili prima',
+        crm_company_ambiguous:
+          'più aziende si chiamano "{{value}}": uniscile, o indica l\'azienda col suo sito',
+        crm_company_unsure:
+          'troppe aziende contengono "{{value}}" per trovarla: indica l\'azienda col suo sito',
         crm_busy: 'il CRM è rimasto occupato',
         cancelled: 'interrotto',
       },
