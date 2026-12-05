@@ -88,3 +88,27 @@ contract runs on `Memory` in a unit test, and on the real store under `arcadedb_
   - A second trash of a gone key must leave exactly one entry.
 - **Not moved.** `fakeFields`, the call recorder of the non-trash file-manager tests, stays. It
   holds no state for a contract to compare (spec decision 4).
+
+## Task 3: `document_search` on the real store
+
+Operator (2026-12-05), on the gap spec decision 4 recorded: no automated test wired the real
+`docfields.Store` into `document_search`. Only the model-in-the-loop runs did.
+
+- [x] **Test (live).** `TestDocumentSearchOnTheRealFieldsStore`, in `internal/docfields`'s
+  `arcadedb_integration` tier, package `docfields_test`. It uses `OfficeLibrary` and `DocID`
+  through the export bridge, and a note on `chat/a.pdf`.
+  - A type name, in any case, resolves and lists its two documents, newest first. Each carries
+    its fields by name, and the noted one carries its note.
+  - A type on no list abstains and names the unknown name.
+  - `note` with no query lists the noted document, and its report admits 1.
+  - `note` with a query scopes the ranking to the noted document.
+  - A note matching nothing never reaches the ranking.
+- [x] **Watch it fail once.** With the scope taken from `document_ids` instead of the note's
+  matches, `theNoteScopesTheRanking` failed; the code was restored.
+- [x] **Commit.**
+
+**As built (2026-12-05).**
+- **The retrieval.** It is a stand-in that returns the documents it was scoped to: the ranked
+  retrieval needs Postgres and the embedder. The test proves the store's side and the tool's,
+  not the ranking.
+- **Result.** The whole `docfields` live tier passed with `-race` in 17.9 s.

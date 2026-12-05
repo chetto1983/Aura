@@ -91,9 +91,12 @@ the drift.
    - **What checks the consumer and the store together.**
      - For the documents API, the live web specs (`web/e2e/documents-*-live.spec.ts`) drive the
        real daemon in CI.
-     - For `document_search`, only the model-in-the-loop runs do. No automated test wires the
-       real store into `document_search`: `cmd/aura/document_agent_live_test.go` uses no
-       `docfields`. That gap is recorded here, and it is not this plan's.
+     - For `document_search`, until 2026-12-05 only the model-in-the-loop runs did:
+       `cmd/aura/document_agent_live_test.go` uses no `docfields`. The plan's Task 3 closes the
+       gap with `TestDocumentSearchOnTheRealFieldsStore`, in `internal/docfields`'s
+       `arcadedb_integration` tier. The ranked retrieval stays a stand-in that returns the
+       documents it was scoped to, because it needs Postgres and the embedder. So the test proves
+       the store's side and the tool's, not the ranking.
 
 ## LibreChat / Hermes
 

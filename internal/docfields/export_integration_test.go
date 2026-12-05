@@ -2,5 +2,10 @@
 
 package docfields
 
-// LiveStore gives the external contract test a store on a disposable database.
-var LiveStore = liveStore
+// The external live tests reach a disposable database through these: the trash contract, and
+// document_search on the real store.
+var (
+	LiveStore     = liveStore
+	OfficeLibrary = officeLibrary
+	DocID         = docID
+)
