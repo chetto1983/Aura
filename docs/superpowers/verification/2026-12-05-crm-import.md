@@ -127,11 +127,31 @@ conversation (`01a2477a-…`), and then the four once more.
 the list (refused: "List tools do not expand to-many relationships") and then a `company_id`
 filter (refused: "company_id è stato sostituito. Usa company … with $in"). The skill `crm-aura`
 said how to write a person's company, not how to list a company's people; it now does, with the
-shape the third try measured. Both refusals came from Relaticle with the fix in their words; a real
-model would have recovered the same way, at the cost of two round trips.
+shape the third try measured. Both refusals came from Relaticle with the fix in their words. Only the
+hand model's three tries were measured: whether a real model recovers from them, and in how many
+round trips, was not.
 
 The throwaway Sanctum token could not delete a person (`403`): deleting, and re-importing a
-deleted person, belong to the cockpit plan's Task 5 and are measured there.
+deleted person, are planned in the cockpit plan's Task 5 and measured there.
+
+### Added after CodeRabbit's review of PR #346
+
+**A second identity imports contacts.** Task 4 had run as the operator only. Carla imported
+`contatti-misura.csv` from the cockpit, then `contatti-carla.csv`: the same 30 rows with every role
+changed ("Buyer Carla NN") and one new contact.
+
+| Import as Carla | Result | Relaticle's `activity_log` in the window |
+|---|---|---|
+| `contatti-misura.csv`, unchanged | 0 added, 28 updated (`200`), 2 refused before sending | no row: an update that changes nothing logs nothing |
+| `contatti-carla.csv` | 1 added (`201`), 28 updated (`200`), 2 refused; Contatto 12 reads "Buyer Carla 12" | `custom_field_changes` × 28 and `created` × 1, all `carla@aura.test`, source `api` |
+
+`[aura-misura]` people: 36 → 37. Screenshots `ck-*.png`, `ck2-*.png`.
+
+**A company lookup past its first page.** `companyLinks.ts` asked for one page of 25 and stopped
+on two matches, so a name with one match on page 1 and its twin on page 2 was linked to the first.
+A lookup that finds fewer than two and has more pages now stops the row as `crm_company_unsure`,
+by domain as by name; test "stops a row whose one equal name on the first page may have a twin
+past it".
 
 ## Not proven
 
@@ -149,7 +169,10 @@ deleted person, belong to the cockpit plan's Task 5 and are measured there.
   import, as a CSV row without an email is; the badge says so before the import.
 - **Not "the mail service is not linked" for a person without an account.** Gofer answers an empty
   list, so Carla reads "no contact", not "not available".
+- **Not a company lookup of more than 25 matches, live.** The row stops as unsure instead of
+  reading further pages; unit-tested only.
 - **Not two imports creating the same company at once.** The lookup and the create are two calls;
   two people importing the same new company name in the same second can create it twice.
 
-The `[aura-misura]` records stay on the local stack until the plan's closing run deletes them.
+The `[aura-misura]` records (37 people, 6 companies) stay on the local stack: the throwaway token
+cannot delete, and the cockpit plan's Task 5, which brings the delete, removes them.

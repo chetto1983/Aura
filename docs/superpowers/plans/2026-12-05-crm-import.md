@@ -37,7 +37,8 @@ Plan 2 Task 3 (the pipeline, on the seeded stages: operator, 2026-12-05) follows
 - No approval card for the person's import: it is their click on their team's data (spec §7).
 - Every task closes with its own live run (cockpit, a second identity, an agent turn) and a section
   in `docs/superpowers/verification/2026-12-05-crm-import.md`; then stop for the operator.
-- `[aura-misura]` on every measurement record; deleted after the run.
+- `[aura-misura]` on every measurement record; deleted after the run (this plan's, by the cockpit
+  plan's Task 5, which brings the delete).
 - No mutation testing locally.
 
 ## Review Focus
@@ -115,9 +116,14 @@ Plan 2 Task 3 (the pipeline, on the seeded stages: operator, 2026-12-05) follows
 
 ### Task 4: The closing run
 
-- [x] The three imports once more on a clean `[aura-misura]` set, from the cockpit, with the agent
-  reading after each; the verification file closes with what is not proven.
+- [x] The four imports (contacts, companies, people with companies, address book) once more on a
+  clean `[aura-misura]` set, from the cockpit, with the agent reading after each; the verification
+  file closes with what is not proven.
+- [x] A second identity imports the contacts file; the activity log names her (added after
+  CodeRabbit's review of PR #346).
 - [x] prd.md §13: the amendment recording the measured import and its bounds.
+- [ ] The `[aura-misura]` records deleted: deferred to the cockpit plan's Task 5, since the
+  throwaway token cannot delete (`403`).
 
 ## What this plan does not do
 
