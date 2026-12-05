@@ -10,14 +10,16 @@ Notable changes to Aura, newest first. Each section is also the text of its
 - Relaticle 3.14.1 now runs on the appliance as one CRM the whole team shares. Install `crm` from
   the cockpit's catalog. The agent reads and writes contacts, companies, deals, tasks and notes as
   the person it works for, and Relaticle names that person as the writer of each record. Creates
-  and updates run without asking; a delete waits for your card. Relaticle's email tools are left
-  out.
+  and updates run without asking; a delete waits for your card, which names the record it
+  removes. Relaticle's email tools are left out.
 - Each person is signed in with the token Aura already gives its own sidecars. The first time a
   person is seen, the CRM creates their user and makes them a member of the team workspace.
 - The CRM speaks Italian: field names, pipeline stages and validation errors. A few "not found"
   messages are still in English, because Relaticle writes them in its code.
 - Before it adds a contact or a company, the agent looks it up by email, website or name, so asking
   twice does not make a second record.
+- A person you add can use their memory and the CRM from their first message. Until now their
+  agent waited up to five minutes, answering that the person had not authorized the server.
 - Its data is a database of its own in Aura's Postgres, and the nightly backup dumps it beside
   Aura's own. [Backup and restore](docs/BACKUP-RESTORE.md) says how to restore it. Files uploaded
   to the CRM are not in the backup yet. Its image is updated like the others, and on an appliance

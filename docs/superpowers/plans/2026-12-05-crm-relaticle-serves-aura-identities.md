@@ -330,5 +330,7 @@ Each is measured; the verification file has the numbers.
 - [x] prd.md §13: the amendment, recording the measured run.
 - [ ] Closing E2E on the VM: the requirements §14 scenarios. Count the duplicates the agent
   creates, against zero. Run in the cloud container with this session as the model on
-  2026-12-05: 0 duplicates over three turns. Still open: the lab VM, a real model, and a second
-  identity (the verification file, Task 3).
+  2026-12-05: 0 duplicates over three turns. A second identity read the first one's records and
+  wrote as itself, the same day; its run found that a new identity waited up to five minutes for
+  its sidecar grants, now minted at creation (the verification file). Still open: the lab VM and a
+  real model.
