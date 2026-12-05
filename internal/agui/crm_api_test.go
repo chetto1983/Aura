@@ -113,7 +113,9 @@ func TestCRMRoutesNameAnEntityAndAVerb(t *testing.T) {
 	}{
 		{"/api/crm/people", "people", mcp.CRMList, map[string]any{"per_page": 25, "page": 1}},
 		{"/api/crm/companies?page=3&sort=-name&q=+Bianchi+", "companies", mcp.CRMList,
-			map[string]any{"per_page": 25, "page": 3, "sort": "-name", "q": "Bianchi"}},
+			map[string]any{"per_page": 25, "page": 3, "sort": map[string]any{"field": "name", "direction": "desc"}, "q": "Bianchi"}},
+		{"/api/crm/people?sort=updated_at", "people", mcp.CRMList,
+			map[string]any{"per_page": 25, "page": 1, "sort": map[string]any{"field": "updated_at", "direction": "asc"}}},
 		{"/api/crm/companies?include=peopleCount,opportunitiesCount", "companies", mcp.CRMList,
 			map[string]any{"per_page": 25, "page": 1, "include": []string{"peopleCount", "opportunitiesCount"}}},
 		{"/api/crm/people?filter=" + filter, "people", mcp.CRMList,

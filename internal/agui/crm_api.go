@@ -105,10 +105,10 @@ func (s *Server) handleCRMPipeline(w http.ResponseWriter, r *http.Request) {
 	s.answerCRM(r.Context(), w, "opportunities", mcp.CRMPipeline, nil)
 }
 
-// crmListArgs builds a list call from the query string: `page`, `sort`, `filter` (a JSON object
-// in Relaticle's filter grammar), `include` (the singular relations a row carries, such as a
-// person's company) and `q`, a search on the field that names the record, which the caller turns
-// into a filter.
+// crmListArgs builds a list call from the query string: `page`, `sort` (`field` or `-field`),
+// `filter` (a JSON object in Relaticle's filter grammar), `include` (the singular relations a row
+// carries, such as a person's company) and `q`, a search on the field that names the record,
+// which the caller turns into a filter.
 func crmListArgs(r *http.Request) (map[string]any, error) {
 	query := r.URL.Query()
 	args := map[string]any{"per_page": crmPerPage, "page": 1}
@@ -123,7 +123,7 @@ func crmListArgs(r *http.Request) (map[string]any, error) {
 		if !crmSortPattern.MatchString(sort) {
 			return nil, errors.New("sort must name one field")
 		}
-		args["sort"] = sort
+		args["sort"] = crmSort(sort)
 	}
 	if raw := query.Get("filter"); raw != "" {
 		var filter map[string]any
@@ -143,6 +143,15 @@ func crmListArgs(r *http.Request) (map[string]any, error) {
 		args["include"] = include
 	}
 	return args, nil
+}
+
+// crmSort turns `name` or `-name` into Relaticle's sort object: its list tools refuse a string
+// ("Il campo sort deve essere un array", measured 2026-12-05).
+func crmSort(sort string) map[string]any {
+	if field, desc := strings.CutPrefix(sort, "-"); desc {
+		return map[string]any{"field": field, "direction": "desc"}
+	}
+	return map[string]any{"field": sort, "direction": "asc"}
 }
 
 func crmInclude(raw string) ([]string, error) {
