@@ -12,6 +12,7 @@ const retentionPolicyVersion = "retention-v1"
 const (
 	defaultReasoningSuccessTTL = 30 * 24 * time.Hour
 	defaultReasoningFailedTTL  = 7 * 24 * time.Hour
+	maxDocumentTrashTTL        = 3650 * 24 * time.Hour
 )
 
 // RetentionConfig is the typed, versioned storage lifecycle policy loaded at boot.
@@ -25,12 +26,14 @@ type RetentionConfig struct {
 	ConversationTTL                time.Duration
 	ReasoningSuccessTTL            time.Duration
 	ReasoningFailedTTL             time.Duration
-	BatchSize                      int
-	LeaseDuration                  time.Duration
-	MaxDuration                    time.Duration
-	DiskWarnPercent                int
-	DiskUrgentPercent              int
-	DiskStopOptionalPercent        int
+	// DocumentTrashTTL is how long a deleted document waits in the trash before its purge.
+	DocumentTrashTTL        time.Duration
+	BatchSize               int
+	LeaseDuration           time.Duration
+	MaxDuration             time.Duration
+	DiskWarnPercent         int
+	DiskUrgentPercent       int
+	DiskStopOptionalPercent int
 }
 
 func loadRetentionConfig(_ RuntimeProfile) RetentionConfig {
@@ -43,6 +46,7 @@ func loadRetentionConfig(_ RuntimeProfile) RetentionConfig {
 		ConversationTTL:                days("AURA_RETENTION_CONVERSATION_DAYS", 0),
 		ReasoningSuccessTTL:            days("AURA_RETENTION_REASONING_SUCCESS_DAYS", 30),
 		ReasoningFailedTTL:             days("AURA_RETENTION_REASONING_FAILED_DAYS", 7),
+		DocumentTrashTTL:               days("AURA_DOCUMENTS_TRASH_RETENTION_DAYS", 30),
 		BatchSize:                      envutil.IntDefault("AURA_RETENTION_BATCH_SIZE", 100),
 		LeaseDuration:                  seconds("AURA_RETENTION_LEASE_SEC", 300),
 		MaxDuration:                    seconds("AURA_RETENTION_MAX_DURATION_SEC", 300),
@@ -97,6 +101,8 @@ func (c RetentionConfig) Validate() error {
 		return fmt.Errorf("reasoning failed TTL cannot exceed 7 days")
 	case c.ReasoningFailedTTL > c.ReasoningSuccessTTL:
 		return fmt.Errorf("reasoning failed TTL cannot exceed reasoning success TTL")
+	case c.DocumentTrashTTL < 24*time.Hour || c.DocumentTrashTTL > maxDocumentTrashTTL:
+		return fmt.Errorf("document trash retention must be 1 to 3650 days")
 	case c.BatchSize <= 0:
 		return fmt.Errorf("batch size must be positive")
 	case c.LeaseDuration <= 0:

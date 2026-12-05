@@ -1,8 +1,10 @@
+import { trashEn, trashIt } from './resources.documents.trash';
 import { workspaceEn, workspaceIt } from './resources.documents.workspace';
 
 export const documentsEn = {
   documents: {
     workspace: workspaceEn,
+    trash: trashEn,
     title: 'Documents',
     views: { label: 'View', folders: 'Folders', documents: 'Documents' },
     total_one: '{{count}} document',
@@ -232,6 +234,7 @@ export const documentsEn = {
 export const documentsIt = {
   documents: {
     workspace: workspaceIt,
+    trash: trashIt,
     title: 'Documenti',
     views: { label: 'Vista', folders: 'Cartelle', documents: 'Documenti' },
     total_one: '{{count}} documento',

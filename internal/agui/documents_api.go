@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/chetto1983/aura/internal/arcadedb"
+	"github.com/chetto1983/aura/internal/assets"
 	"github.com/chetto1983/aura/internal/docfields"
 )
 
@@ -29,6 +30,7 @@ type documentsStore interface {
 	Notes(ctx context.Context, identityID, documentID string) ([]docfields.Note, error)
 	AddNote(ctx context.Context, identityID, documentID, text string) (docfields.Note, error)
 	DeleteNote(ctx context.Context, identityID, documentID, noteID string) error
+	TrashList(ctx context.Context, identityID string) ([]docfields.TrashedDocument, error)
 	ApplyToDocuments(ctx context.Context, identityID string, documentIDs []string, d docfields.Diff) error
 	ReviewDocuments(ctx context.Context, identityID string, documentIDs []string) error
 	Labels(ctx context.Context, identityID string, kind docfields.Kind) ([]docfields.Label, error)
@@ -54,6 +56,7 @@ func (s *Server) registerDocumentRoutes(mux *http.ServeMux) {
 	s.registerDocumentWorkspaceRoutes(mux)
 	s.registerDocumentPreviewRoutes(mux)
 	s.registerDocumentNoteRoutes(mux)
+	s.registerDocumentTrashRoutes(mux)
 }
 
 // documentsHandler is a Documenti route with the store checked and the caller's identity resolved.
@@ -184,6 +187,8 @@ func writeDocumentsError(w http.ResponseWriter, err error) {
 		status, code = http.StatusNotFound, "not_found"
 	case errors.Is(err, docfields.ErrInvalid):
 		status, code = http.StatusBadRequest, "invalid"
+	case errors.Is(err, assets.ErrRestoreTaken):
+		status, code = http.StatusConflict, "conflict"
 	}
 	writeJSONStatus(w, status, map[string]string{"error": code, "message": sanitizeErr(err)})
 }

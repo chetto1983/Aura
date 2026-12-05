@@ -150,6 +150,7 @@ type Server struct {
 	mailWatch         mailWatchService
 	pimAttempts       *pimAttemptLimiter
 	documents         documentsStore
+	documentsTrash    documentsTrash
 	documentPreviews  documentPreviewer
 	documentIngestion documentIngestionReader
 	assets            AssetService

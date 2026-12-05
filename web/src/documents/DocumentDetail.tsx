@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useBeforeUnload, useBlocker, useSearchParams } from 'react-router';
-import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { DetailFields } from './DetailFields';
 import { formDiff, formWithDiff } from './detailModel';
@@ -22,6 +22,7 @@ import {
   type FieldValue,
   type FieldsDiff,
 } from './documentsApi';
+import { trashDocument, type TrashedDocument } from './trashApi';
 import { useDocumentLists } from './useDocumentLists';
 import { fetchNeighbors, type DocumentNeighbor } from './documentNeighbors';
 import { readDocumentQuery } from './documentRoute';
@@ -37,6 +38,8 @@ export interface DocumentDetailProps {
   readonly id: string;
   readonly onClose: () => void;
   readonly onOpen: (id: string, offset?: number) => void;
+  /** The document went to the trash: the page leaves it and offers the undo. */
+  readonly onTrashed: (doc: TrashedDocument) => void;
 }
 const EMPTY_DIFF: FieldsDiff = { set: [], remove: [] };
 
@@ -76,6 +79,7 @@ function DetailPage({
   identity,
   onClose,
   onOpen,
+  onTrashed,
 }: Omit<DocumentDetailProps, 'id'> & { readonly doc: Detail; readonly identity: string }) {
   const { t, i18n } = useTranslation();
   const client = useQueryClient();
@@ -188,6 +192,21 @@ function DetailPage({
       if (!signal.aborted) await refresh();
     });
   };
+  const toTrash = () => {
+    guarded(() => {
+      run(async (signal) => {
+        const trashed = await trashDocument(doc.id);
+        if (signal.aborted) return;
+        allowNavigation.current = true;
+        try {
+          onTrashed(trashed);
+        } finally {
+          allowNavigation.current = false;
+        }
+        void refresh();
+      });
+    });
+  };
   const cancel = () => {
     setPending(null);
     if (blocker.state === 'blocked') blocker.reset();
@@ -266,6 +285,16 @@ function DetailPage({
             }}
           >
             {t('documents.detail.reviewNext')}
+          </Button>
+          <Button
+            variant="outline"
+            aria-label={t('documents.trash.moveToTrash')}
+            title={t('documents.trash.moveToTrash')}
+            disabled={busy}
+            className="text-danger"
+            onClick={toTrash}
+          >
+            <Trash2 aria-hidden className="size-4" />
           </Button>
         </div>
       </header>
