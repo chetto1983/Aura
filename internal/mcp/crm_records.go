@@ -14,6 +14,7 @@ const (
 	CRMPipeline = "pipeline"
 	CRMCreate   = "create"
 	CRMUpdate   = "update"
+	CRMDelete   = "delete"
 )
 
 // CRMSearchArg carries a list's search text to the caller, which turns it into a filter on the

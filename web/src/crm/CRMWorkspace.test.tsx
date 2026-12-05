@@ -1,152 +1,9 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import CRMWorkspace from './CRMWorkspace';
 import i18n from '@/i18n/i18n';
+import { renderCRM, stubCRM } from '@/test/crmServer';
 
-// CRMWorkspace mounts the real SVAR Grid and Kanban against a stubbed /api/crm. What it pins is
-// what the surface adds: the search reaches the server, a record opens beside the list and the
-// pipeline, the stages are the schema's, and a failure reads as one, never as an empty CRM.
-
-const STAGES = [
-  { id: 'pro', label: 'Prospezione' },
-  { id: 'neg', label: 'Negoziazione/Revisione' },
-];
-
-const PEOPLE = [
-  {
-    id: 'p-1',
-    attributes: {
-      name: 'Marco Ferraris',
-      company_id: 'c-1',
-      created_at: '2026-12-05T14:26:22.000000Z',
-      updated_at: '2026-12-05T14:26:22.000000Z',
-      custom_fields: {
-        job_title: 'Amministratore delegato',
-        emails: [{ id: 'm@f.it', label: 'm@f.it' }],
-      },
-    },
-    company: { id: 'c-1', name: 'Officine Meccaniche Ferraris' },
-  },
-];
-
-const COMPANY = {
-  id: 'c-1',
-  attributes: {
-    name: 'Officine Meccaniche Ferraris',
-    created_at: '2026-12-05T14:26:08.000000Z',
-    updated_at: '2026-12-05T14:26:08.000000Z',
-    custom_fields: { domains: [{ id: 'ferraris-om.it', label: 'ferraris-om.it' }], icp: true },
-    people_count: 1,
-  },
-  people: [{ id: 'p-1', name: 'Marco Ferraris' }],
-  creator: { id: 'u-1', name: 'operator@aura.test' },
-};
-
-const OTHER_COMPANY = {
-  id: 'c-2',
-  attributes: { ...COMPANY.attributes, name: 'Cantine Dal Molin', custom_fields: {} },
-};
-
-const DEALS = [
-  {
-    id: 'd-1',
-    attributes: {
-      name: 'Linea di saldatura robotizzata',
-      created_at: '2026-12-05T14:26:36.000000Z',
-      updated_at: '2026-12-05T14:26:36.000000Z',
-      custom_fields: {
-        amount: 185000,
-        close_date: '2026-12-22T00:00:00.000000Z',
-        stage: STAGES[1],
-      },
-    },
-    company: { id: 'c-1', name: 'Officine Meccaniche Ferraris' },
-    contact: { id: 'p-1', name: 'Marco Ferraris' },
-  },
-];
-
-const SCHEMAS: Record<string, unknown> = {
-  people: {
-    custom_fields: {
-      job_title: { name: 'Qualifica', type: 'text' },
-      emails: { name: 'Email', type: 'email' },
-    },
-  },
-  companies: {
-    custom_fields: {
-      domains: { name: 'Domini', type: 'domain' },
-      icp: { name: 'ICP', type: 'toggle' },
-    },
-  },
-  opportunities: {
-    custom_fields: {
-      amount: { name: 'Importo', type: 'currency' },
-      close_date: { name: 'Data di chiusura', type: 'date' },
-      stage: { name: 'Fase', type: 'select', options: STAGES },
-    },
-  },
-};
-
-function page(items: readonly unknown[]) {
-  return { items, page: 1, per_page: 25, total: items.length, has_more: false };
-}
-
-interface Sent {
-  readonly method: string;
-  readonly url: string;
-  readonly body: unknown;
-}
-
-function stubCRM(opts: { readonly listStatus?: number; readonly writeStatus?: number } = {}) {
-  const urls: string[] = [];
-  const sent: Sent[] = [];
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-      urls.push(url);
-      const path = url.split('?')[0] ?? '';
-      const json = (body: unknown, status = 200) =>
-        Promise.resolve(new Response(JSON.stringify(body), { status }));
-      const method = init?.method ?? 'GET';
-      if (method !== 'GET') {
-        sent.push({
-          method,
-          url,
-          body: JSON.parse(typeof init?.body === 'string' ? init.body : 'null') as unknown,
-        });
-        if (opts.writeStatus !== undefined)
-          return json(
-            { error: 'crm_refused', message: 'Il campo nome è obbligatorio.' },
-            opts.writeStatus,
-          );
-        return json({ data: method === 'POST' ? { ...PEOPLE[0], id: 'p-new' } : PEOPLE[0] });
-      }
-      const schema = /\/api\/crm\/schema\/(\w+)$/.exec(path);
-      if (schema) return json(SCHEMAS[schema[1] ?? '']);
-      if (path === '/api/crm/people/p-1' || path === '/api/crm/people/p-new')
-        return json({ data: PEOPLE[0] });
-      if (path === '/api/crm/companies/c-1') return json({ data: COMPANY });
-      if (path === '/api/crm/opportunities/d-1') return json({ data: DEALS[0] });
-      if (opts.listStatus !== undefined) return json({ error: 'crm_unavailable' }, opts.listStatus);
-      if (path === '/api/crm/people') return json(page(url.includes('q=Nessuno') ? [] : PEOPLE));
-      if (path === '/api/crm/opportunities') return json(page(DEALS));
-      if (path === '/api/crm/companies') return json(page([COMPANY, OTHER_COMPANY]));
-      return json(page([]));
-    }),
-  );
-  return { urls, sent };
-}
-
-function renderCRM() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
-    <QueryClientProvider client={client}>
-      <CRMWorkspace />
-    </QueryClientProvider>,
-  );
-}
+vi.mock('@/components/RichTextEditor', () => import('@/test/richTextStub'));
 
 beforeEach(async () => {
   await act(() => i18n.changeLanguage('it'));
@@ -184,14 +41,15 @@ describe('CRMWorkspace', () => {
     expect(urls.some((url) => url.includes('q=Nessuno'))).toBe(true);
   });
 
-  it('shows the deals by the schema stages, each with its count and total', async () => {
+  it('shows the deals by the schema stages, each with the count and total the CRM gives', async () => {
     stubCRM();
     renderCRM();
     await screen.findByText('Marco Ferraris');
     fireEvent.click(screen.getByRole('button', { name: 'Trattative' }));
     expect(await screen.findByText('Linea di saldatura robotizzata')).toBeTruthy();
     expect(screen.getByText('Prospezione')).toBeTruthy();
-    expect(screen.getByText('1 trattativa · 185.000')).toBeTruthy();
+    // One deal is loaded; Relaticle counts four in the stage.
+    expect(await screen.findByText('4 trattative · 500.000')).toBeTruthy();
     fireEvent.click(screen.getByText('Linea di saldatura robotizzata'));
     const panel = await screen.findByRole('complementary', {
       name: 'Linea di saldatura robotizzata',
@@ -223,26 +81,6 @@ describe('CRMWorkspace', () => {
     });
   });
 
-  it('edits a field in place and sends only that field', async () => {
-    const { sent } = stubCRM();
-    renderCRM();
-    fireEvent.click(await screen.findByText('Marco Ferraris'));
-    const panel = await screen.findByRole('complementary', { name: 'Marco Ferraris' });
-    fireEvent.click(await within(panel).findByRole('button', { name: 'Modifica' }));
-    fireEvent.change(within(panel).getByLabelText('Qualifica'), { target: { value: 'CFO' } });
-    fireEvent.click(within(panel).getByRole('button', { name: 'Salva' }));
-    await waitFor(() => {
-      expect(sent).toEqual([
-        {
-          method: 'PATCH',
-          url: '/api/crm/people/p-1',
-          body: { custom_fields: { job_title: 'CFO' } },
-        },
-      ]);
-    });
-    expect(await within(panel).findByRole('button', { name: 'Modifica' })).toBeTruthy();
-  });
-
   it('creates a contact from the toolbar and opens it', async () => {
     const { sent } = stubCRM();
     renderCRM();
@@ -262,22 +100,6 @@ describe('CRMWorkspace', () => {
       });
     });
     expect(await screen.findByRole('complementary', { name: 'Marco Ferraris' })).toBeTruthy();
-  });
-
-  it("shows the CRM's own refusal of a save and keeps the form", async () => {
-    stubCRM({ writeStatus: 422 });
-    renderCRM();
-    await screen.findByText('Marco Ferraris');
-    fireEvent.click(screen.getByRole('button', { name: 'Nuovo contatto' }));
-    const form = await screen.findByRole('form', { name: 'Nuovo contatto' });
-    fireEvent.change(within(form).getByLabelText('Nome'), { target: { value: 'x' } });
-    fireEvent.click(within(form).getByRole('button', { name: 'Salva' }));
-    expect(await within(form).findByRole('alert')).toHaveProperty(
-      'textContent',
-      'Il CRM ha rifiutato la richiesta: Il campo nome è obbligatorio.',
-    );
-    fireEvent.click(within(form).getByRole('button', { name: 'Annulla' }));
-    expect(screen.queryByRole('form')).toBeNull();
   });
 
   it('filters by last activity and by a yes/no field, and takes the filters off', async () => {
@@ -332,31 +154,22 @@ describe('CRMWorkspace', () => {
     expect(screen.getByRole('link', { name: 'modifiche di Aura' })).toBeTruthy();
   });
 
-  it("changes a person's company and adds a second email", async () => {
+  it('creates a deal from the pipeline and stays on the pipeline', async () => {
     const { sent } = stubCRM();
     renderCRM();
-    fireEvent.click(await screen.findByText('Marco Ferraris'));
-    const panel = await screen.findByRole('complementary', { name: 'Marco Ferraris' });
-    fireEvent.click(await within(panel).findByRole('button', { name: 'Modifica' }));
-    fireEvent.click(within(panel).getByRole('button', { name: 'Aggiungi' }));
-    const emails = within(panel)
-      .getAllByRole('textbox')
-      .filter((box) => box.getAttribute('type') === 'email');
-    const [first, second] = emails;
-    const [removeFirst] = within(panel).getAllByRole('button', { name: 'Togli' });
-    if (first === undefined || second === undefined || removeFirst === undefined)
-      throw new Error('two emails, each with its remove button');
-    fireEvent.change(second, { target: { value: 'marco@f.it' } });
-    fireEvent.click(removeFirst);
-    fireEvent.click(within(panel).getByRole('button', { name: 'Azienda' }));
-    fireEvent.click(await screen.findByRole('option', { name: 'Cantine Dal Molin' }));
-    fireEvent.click(within(panel).getByRole('button', { name: 'Salva' }));
+    await screen.findByText('Marco Ferraris');
+    fireEvent.click(screen.getByRole('button', { name: 'Trattative' }));
+    await screen.findByText('Linea di saldatura robotizzata');
+    fireEvent.click(screen.getByRole('button', { name: 'Nuova trattativa' }));
+    const form = await screen.findByRole('form', { name: 'Nuova trattativa' });
+    fireEvent.change(within(form).getByLabelText('Nome'), { target: { value: 'Rinnovo' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Salva' }));
     await waitFor(() => {
-      expect(sent[0]?.body).toEqual({
-        company_id: 'c-2',
-        custom_fields: { emails: ['marco@f.it'] },
-      });
+      expect(sent[0]).toMatchObject({ method: 'POST', url: '/api/crm/opportunities' });
     });
+    expect(screen.getByRole('radio', { name: 'Pipeline' }).getAttribute('aria-checked')).toBe(
+      'true',
+    );
   });
 
   it('exports the list as it is filtered, to a file named for the tab and the day', async () => {

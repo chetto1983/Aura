@@ -42,8 +42,9 @@ async function findCompanies(cell: string, host: string, signal: AbortSignal): P
   const found = page.items
     .filter((item) => host !== '' || sameName(item.attributes.name, cell))
     .map((item) => item.id);
-  // The equal name may sit past the first page: creating one more would be a guess.
-  if (found.length === 0 && page.has_more) throw new ImportStop('crm_company_unsure', cell);
+  // Past the first page there may be an equal name, or a second one: creating one more, or linking
+  // the one found, would be a guess. Two already found are ambiguous whatever the next page holds.
+  if (found.length < 2 && page.has_more) throw new ImportStop('crm_company_unsure', cell);
   return found;
 }
 

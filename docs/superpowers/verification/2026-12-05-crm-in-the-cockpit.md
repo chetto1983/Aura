@@ -204,3 +204,196 @@ in the cockpit.
 - The filter sidebar is hidden under 768 px: on a phone there is sort, search and export, no filters.
 - The account owner is shown, not edited; the deal form is Task 3.
 - The export reads at most 8 pages of 25; past 200 records it says the file is cut short.
+
+# Task 3: Trattative, the pipeline and the deal form
+
+Tree: the Task 3 commit on `1a2bd56`. Same local stack (Relaticle 3.14.1 on Postgres 18.7,
+`aura serve` on `aura_e2e`, the hand model), the daemon restarted on each new bundle.
+
+## What Atomic CRM's pipeline gave the task
+
+Atomic CRM's public demo was photographed (dashboard, deals, a deal, a contact, a company) and set
+beside the cockpit's pipeline. Taken: a column's header on two lines, the stage's whole name over
+its count and total (the ten Italian stage names were cut short beside their figures); columns
+narrow enough that six show at 1440 px (232 px); drag between columns; "New Deal" and a deal's
+edit. Left: compact amounts, because Italian `Intl` does not shorten thousands (58.000 stays
+58.000), and Relaticle's amount carries no currency.
+
+## The live run
+
+| Step | Who | Through | Result |
+|---|---|---|---|
+| Drag "Linea di saldatura robotizzata" from Negoziazione/Revisione to Chiusa vinta, before the deal's route took writes | operator | cockpit, Playwright mouse drag | PATCH 404 `not_found`; the card went back, "La trattativa non è stata spostata: Il record non è più nel CRM." |
+| The same drag, after the fix | operator | cockpit | PATCH 200, body `{"custom_fields":{"stage":"01m935av85v4rm8x24n1zrh76h"}}`; headers Chiusa vinta "2 trattative · 197.800", Negoziazione/Revisione empty |
+| Read the deal back | — | `GET /api/crm/opportunities/{id}` | stage Chiusa vinta; amount 185000, close date 2026-12-22, company and contact unchanged |
+| "In che fase è adesso…? Poi sposta «Contratto assistenza annuale» in Negoziazione/Revisione." | agent (hand model) | cockpit turn: `skill` crm-aura, `tool_search`, schema (c3), two lists (c4, c5), `crm__update-opportunity-tool` (c6) | c4 reads "Chiusa vinta"; c6 writes the label from the schema, no gateway card, `RUN_FINISHED` success |
+| Refresh the pipeline | operator | cockpit | the contract is in Negoziazione/Revisione, "1 trattativa · 21.600" |
+| "Nuova trattativa": "[aura-misura] Rinnovo contratto 2027", TecnoPlast Brianza, Francesca Riva, Prospezione, 15.000, 2027-03-31 | operator | cockpit form, both pickers searched on the server | POST 200; the panel shows company, contact and fields |
+| "Chi è il contatto della trattativa «Rinnovo contratto 2027» e quanto vale?" | agent | list (c7), `crm__get-people-tool` (c9) | Francesca Riva, 15.000, `RUN_FINISHED` success |
+| Two more deals from the pipeline, after the view fix | operator | cockpit form | POST 200; the view stays on the pipeline, Prospezione "3 trattative · 88.000" |
+
+Relaticle's `activity_log`: the drag is one `custom_field_changes` row whose only field is
+`stage`, old Negoziazione/Revisione, new Chiusa vinta, causer `operator@aura.test`; the agent's
+move is the same shape. Every write's source is `mcp`.
+
+Measurement records left in the CRM, for Task 5's delete: `01m93ss70eezvpt9h9x836brps`,
+`01m93syd67j61ka2t1tkj0ykar`, `01m93syyj891gt7qamnnn052ed` ("[aura-misura] …").
+
+Screenshots (1440×900, deviceScaleFactor 2), sent to the operator in the session:
+`p2-{1-pipeline,2-before,3-dragging,4-after}.png`, `c1-{1-agent-moved,2-form,3-saved}.png`,
+`c3-{2-form,3-saved}.png`, and Atomic CRM's `atomic/{deals,dashboard,deal,contact,company,contacts}.png`.
+
+## Found and fixed during the run
+
+| Finding | Fixed |
+|---|---|
+| A drop answered 404: deals had no writes in the entity table, so the update had no route | the deal's writes as `update-opportunity-tool` declares them; with a UI that creates and edits deals, so the create route is not dark |
+| A refused move left the card where it was dropped: the refetch hands the widget the same data, which it does not rebuild from | a refusal remounts the board |
+| With 232 px columns the contact and the date wrapped onto two lines each | the contact and the company truncate, the date never wraps |
+| A deal saved from the pipeline switched the view to the list | only a deal reached from another tab opens in the list |
+| With `readonly` off, SVAR adds a card on a double click and edits or deletes one from the keyboard | `add-card`, `update-card`, `duplicate-card`, `delete-card` are intercepted and refused |
+
+## Gates run
+
+- Go: `go test -race -count=1 -run TestCRM ./internal/agent/mcptools/ ./internal/agui/` green;
+  `golangci-lint run ./internal/agent/mcptools/` 0 issues; `go vet` clean.
+- Web: `src/crm` 80 tests green, 95.46 % statements and 89.58 % branches; Prettier,
+  `oxlint --type-aware --max-warnings=0`, `tsc --noEmit` clean. The whole web suite: 13 failures,
+  all in `src/chat/voice` (`object.stream is not a function`, the container's runtime), untouched
+  by this task.
+- `CRMWorkspace` chunk: 79.7 kB (27.4 kB gzip).
+
+## What Task 3 does not prove
+
+- No real model: the agent's turns were played by hand.
+- Not the lab VM: a local stack. The operator's VM run is still owed.
+- The drag ran with Playwright's mouse, not a touch screen: SVAR's touch drag is not measured.
+- A column is not paged: past 200 deals the board says it shows only the first ones, and a header
+  counts the whole CRM while its column holds fewer cards.
+- An empty column shows no count: SVAR draws no summary for a column without cards.
+- Two stage options with the same label share one total, because Relaticle keys its totals by label.
+- A deal's company or contact cannot be cleared from the cockpit: the tool's schema takes a string.
+- The save-on-drop callback in `CRMPipeline.tsx` is measured live, not by a unit test.
+
+# Task 4: Notes and tasks on a record
+
+Tree: the Task 4 commit on `c9dd0ef`. Same local stack (Relaticle 3.14.1 on Postgres 18.7,
+`aura serve` on `aura_e2e`, the hand model), the daemon restarted on each new bundle.
+
+## Measured before the UI
+
+| What | Answer |
+|---|---|
+| `get-crm-schema-tool` note | `title` (required, at most 255) and `body`, `rich-editor`: "markdown, or HTML when the value starts with <; stored and returned as HTML" |
+| `get-crm-schema-tool` task | `title`, and `description` (`rich-editor`), `due_date` (`date-time`), `priority` and `status` (`select`: Da fare, In corso, Completata) |
+| A list on its record | `filterable_fields` has `companies`, `people`, `opportunities`: `{people: {$in: [id]}}` |
+| A note's body sent as markdown with a `<script>` | stored `<p>…</p><ul><li>…<strong>…</strong></li></ul>&lt;script&gt;…`: Relaticle escapes it |
+| A task's due date sent as `2026-12-11` | stored `2026-12-11T00:00:00.000000Z`, as a deal's close date; `null` clears it |
+| "Done" in Relaticle | no field: the dashboard's `CompleteTask` picks the earliest option named like the translated "done" label (`TaskField::doneOption`); no MCP tool completes a task |
+
+## The live run
+
+| Step | Who | Through | Result |
+|---|---|---|---|
+| Open `[aura-misura] Contatto 12` | operator | cockpit | the panel lists Attività ("Ancora nessuna attività.") and Note, each read with `{people: {$in: [id]}}`, sort `-created_at` |
+| "Aggiungi una nota": title, text with a bold word and a two-item list | operator | cockpit form, Tiptap | POST 200 `/api/crm/notes`, `people_ids: [id]`; the note shows under Note with its formatting |
+| Change "[aura-misura] Richiamare" from Completata to In corso on the deal "[aura-misura] Rinnovo contratto 2027" | operator | the status select | PATCH 200 `{"custom_fields":{"status":…}}` |
+| "Che note ci sono nel CRM sul contatto con email misura.csv12@aura.test?" | agent (hand model) | `skill` crm-aura, `tool_search`, `crm__list-notes-tool {filter: {people: {custom_fields: {emails: {$has_any: […]}}}}}` (t4c) | both notes, with their text; `RUN_FINISHED` success |
+| "Crea un'attività sulla trattativa [aura-misura] Rinnovo contratto 2027: …, scadenza 15 dicembre, priorità alta." | agent | `crm__list-opportunities-tool` (t5b), `crm__create-task-tool {opportunity_ids, custom_fields: {due_date: "2026-12-15", priority: "Alta", status: "Da fare"}}` (t5c) | gateway `allow`, no card; the deal's panel shows the task: Da fare, "Scadenza 15 dic 2026", Alta |
+
+Relaticle's `activity_log` since the run began: notes `created` × 3 and `custom_field_changes` × 6,
+tasks `created` × 2 and `custom_field_changes` × 11; every row `operator@aura.test`, source `mcp`.
+
+Measurement records left in the CRM, for Task 5's delete: notes `01m93x7kmkjvs9qb6dq5jbwwxc`,
+`01m93xr154r8eyhywtagtwgwga`, `01m93xvc6287zw1we45hn7yjbr`; tasks `01m93x7kyn2mmhmv2p8bda6bpj`,
+`01m93xxek47yd3wsq694vyv4cv` ("[aura-misura] …"). The first note is on a seeded person, Bruno's.
+
+Screenshots (1440×900, deviceScaleFactor 2), sent to the operator in the session:
+`a1-2-form.png`, `a2-3-saved.png`, `d1-2-status.png`, `d2-1-panel.png`.
+
+## Found and fixed during the run
+
+| Finding | Fixed |
+|---|---|
+| A note ending on a list was stored with an empty `<p></p>` and showed a blank line | the editor's trailing paragraph is not written, and the read-only view does not add one; the first note keeps the one it was stored with |
+| The status select filled the task's width | sized to its content |
+
+## Gates run
+
+- Go: `go test -race -count=1 -run TestCRM ./internal/agent/mcptools/ ./internal/agui/` green.
+- Web: `src/crm` 85 tests green, 95.34 % statements and 89.10 % branches; Prettier,
+  `oxlint --type-aware --max-warnings=0`, `tsc --noEmit` clean.
+
+## What Task 4 does not prove
+
+- No real model: the agent's turns were played by hand.
+- Not the lab VM: a local stack.
+- The rich text editor is replaced by a textarea in the unit tests (jsdom); its read-only view and
+  its HTML were measured live only.
+- A note or a task opened from the panel shows at most its record's 25 newest: no paging.
+- A body the agent writes with headings or a checklist shows as plain paragraphs, and an edit in
+  the cockpit stores it so: the editor keeps bold, italic, underline, links and lists.
+- A task's due time is not shown or set: the cockpit writes the day, at midnight UTC.
+- Carla did not write a note or a task.
+
+# Task 5: Delete, and the closing run
+
+Tree: the Task 5 commit on `738e492`. Same local stack, the daemon restarted on each new bundle.
+Two identities: the operator and Carla, each with their own cockpit session.
+
+## Measured before the UI
+
+| What | Answer |
+|---|---|
+| `delete-*-tool` (all five) | schema `{id}` alone; answers `{deleted, type, id, name, message}` |
+| What a delete does | `App\Actions\<Entity>\Delete*` calls Eloquent `delete()` on a `SoftDeletes` model: the row stays with `deleted_at` set |
+| A restore | no MCP tool restores; Relaticle's own Filament UI has a trash filter and `RestoreAction`, but no Aura identity logs into it (the guard gives each a random password kept nowhere) |
+| The foreign keys | `people.company_id` and `opportunities.company_id/contact_id` are `on delete set null`, which a soft delete never fires |
+
+## The live run
+
+| Step | Who | Through | Result |
+|---|---|---|---|
+| "[aura-misura] Terza trattativa" linked to "[aura-misura] Alfa Meccanica" and its person "Rubrica Uno" | operator | `PATCH /api/crm/opportunities/{id}` | the company lists 3 people and 1 deal |
+| Alfa Meccanica: Modifica → Elimina → the dialog "Eliminare «[aura-misura] Alfa Meccanica»?" → Elimina | operator | cockpit | `DELETE 200 /api/crm/companies/{id}`, one confirmation, no gateway card; the panel closes, the list says "Nessun record corrisponde" |
+| "[aura-misura] Beta Vini", the same way, the failed responses logged | operator | cockpit | `DELETE 200`, then `422` on `GET /api/crm/companies/{id}?include=…`: the refetch below |
+| Alfa Meccanica's people and its deal, read again | operator | `GET …?include=company` | all three people and the deal remain; `company_id` still names the deleted company, `company` is `null`; `GET` of the company answers 422 "not found" |
+| "Elimina dal CRM l'azienda «[aura-misura] Gemelle» …" | agent (hand model) | `tool_search`, `crm__delete-company-tool {id}` (cdel2) | `RUN_FINISHED` `interrupt`: the card "oggetto: azienda «[aura-misura] Gemelle» · <id>"; after "Approva una volta" the delete ran; ledger `gateway_tier=destructive`, `approval_scope=once`, `approved=true` |
+| "[aura-misura] Contatto 01" deleted from the cockpit, then its CSV row imported again | operator | cockpit, then the import | `POST 201 /api/crm/people/upsert`: "Aggiunti: 1"; a **new** record (new id); the deleted one stays deleted, with its history |
+| Carla and the operator on "[aura-misura] Contatto 02" | both | cockpit routes | the operator's edit read by Carla at once; Carla's note shown in the operator's panel; Carla's delete of it leaves the operator 0 notes; no card |
+| The cleanup: every `[aura-misura]` record left, the two identities taking turns | both | `DELETE /api/crm/{entity}/{id}` | notes 4, tasks 2, deals 3, people 36, companies 3 deleted; 0 left by the list and by `aura_crm` (`deleted_at is null`). With the three companies and the person deleted above: plan 2b's 37 people and 6 companies, and Task 3's three deals |
+| The two seeded deals Task 3 moved | operator, Carla | `PATCH … stage` | "Linea di saldatura robotizzata" back to Negoziazione/Revisione, "Contratto assistenza annuale" back to Identificazione dei decisori, the stages `activity_log` gives at their creation |
+
+Relaticle's `activity_log` for Contatto 02 and Carla's note: `custom_field_changes` by
+`operator@aura.test`, then `created`, `custom_field_changes` × 2 and `deleted` by `carla@aura.test`,
+all source `mcp`. The cockpit's own writes leave no row in `aura.tool_invocations`: only the agent's
+`cdel2` is there. A person's click is accounted for in Relaticle's log, an agent's call in both.
+
+Screenshots (1440×900, deviceScaleFactor 2), sent to the operator in the session:
+`d1-2-confirm.png`, `d1-3-gone.png`, `c1-1-card.png`, `o1-1-panel.png`.
+
+## Found and fixed during the run
+
+| Finding | Fixed |
+|---|---|
+| After a delete the panel refetched the record it had just deleted: a 422 in the console | the panel closes first and leaves the deleted record out of the refetch; a test pins it, and the rerun on the new bundle showed no 422 |
+
+## Gates run
+
+- Go: `go test -race -count=1 ./internal/agent/mcptools/ ./internal/mcp/` and
+  `-run CRM ./internal/agui/` green; `golangci-lint` 0 issues on the three packages.
+- Web: `src/crm` 89 tests green, 95.55 % statements and 89.23 % branches; Prettier,
+  `oxlint --type-aware --max-warnings=0`, `tsc --noEmit` clean. `CRMWorkspace.test.tsx` was split:
+  the panel's tests moved to `CRMRecordPanel.test.tsx`, the fake `/api/crm` to `src/test/crmServer.tsx`.
+
+## What Task 5 does not prove
+
+- No real model: the agent's turn was played by hand.
+- Not the lab VM: a local stack.
+- A deleted record is gone for the cockpit and the agent, not from the database: it stays
+  soft-deleted in `aura_crm`, in the nightly dump, and in the hands of whoever can run SQL on it.
+- The people and deals of a deleted company keep a `company_id` that names it; nothing measured
+  what Relaticle's own UI or its dashboards show for them.
+- A person deleted and imported again comes back as a new record, without the old one's notes,
+  tasks or history.
+- The panel shows a note's date, not its author: who wrote it is in Relaticle's log only.

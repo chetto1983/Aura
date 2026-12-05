@@ -23,7 +23,18 @@ const (
 	crmString crmArgKind = iota + 1
 	crmStringOrNull
 	crmObject
+	crmStringList
 )
+
+// crmLinked is what a note or a task carries besides its fields: the records it is linked to, each
+// list of ids as create-note-tool and create-task-tool declare it. An update replaces a list it
+// carries, so the cockpit sends one only on a create.
+func crmLinked(fields map[string]crmArgKind) map[string]crmArgKind {
+	fields["company_ids"] = crmStringList
+	fields["people_ids"] = crmStringList
+	fields["opportunity_ids"] = crmStringList
+	return fields
+}
 
 var crmEntities = map[string]CRMEntity{
 	"companies": {
@@ -44,16 +55,19 @@ var crmEntities = map[string]CRMEntity{
 		Label: "trattativa", SchemaType: "opportunity", NameField: "name",
 		List: "list-opportunities-tool", Show: "get-opportunity-tool", Create: "create-opportunity-tool",
 		Update: "update-opportunity-tool", Delete: "delete-opportunity-tool",
+		Writes: map[string]crmArgKind{"name": crmString, "company_id": crmString, "contact_id": crmString, "custom_fields": crmObject},
 	},
 	"tasks": {
 		Label: "attività", SchemaType: "task", NameField: "title",
 		List: "list-tasks-tool", Show: "get-task-tool", Create: "create-task-tool",
 		Update: "update-task-tool", Delete: "delete-task-tool",
+		Writes: crmLinked(map[string]crmArgKind{"title": crmString, "custom_fields": crmObject}),
 	},
 	"notes": {
 		Label: "nota", SchemaType: "note", NameField: "title",
 		List: "list-notes-tool", Show: "get-note-tool", Create: "create-note-tool",
 		Update: "update-note-tool", Delete: "delete-note-tool",
+		Writes: crmLinked(map[string]crmArgKind{"title": crmString, "custom_fields": crmObject}),
 	},
 }
 
