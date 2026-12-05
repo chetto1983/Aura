@@ -61,9 +61,3 @@ func crmEntityDeletedBy(tool string) (CRMEntity, bool) {
 	}
 	return CRMEntity{}, false
 }
-
-// CRMEntityNamed finds an entity by the name the cockpit's routes use ("people", "companies", ...).
-func CRMEntityNamed(entity string) (CRMEntity, bool) {
-	e, ok := crmEntities[entity]
-	return e, ok
-}
