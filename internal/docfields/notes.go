@@ -42,12 +42,67 @@ func (s *Store) Notes(ctx context.Context, identityID, documentID string) ([]Not
 	}
 	out := make([]Note, 0, len(rows))
 	for _, row := range rows {
-		n := Note{ID: str(row["note_id"]), Text: str(row["text"]), Author: str(row["author"])}
-		n.At, _ = time.Parse(timeLayout, str(row["at"]))
-		out = append(out, n)
+		out = append(out, decodeNote(row))
 	}
-	slices.SortFunc(out, func(a, b Note) int { return cmp.Or(b.At.Compare(a.At), strings.Compare(a.ID, b.ID)) })
+	slices.SortFunc(out, newestFirst)
 	return out, nil
+}
+
+func decodeNote(row map[string]any) Note {
+	n := Note{ID: str(row["note_id"]), Text: str(row["text"]), Author: str(row["author"])}
+	n.At, _ = time.Parse(timeLayout, str(row["at"]))
+	return n
+}
+
+func newestFirst(a, b Note) int { return cmp.Or(b.At.Compare(a.At), strings.Compare(a.ID, b.ID)) }
+
+// What the agent reads of a document's notes with its fields (plan 2026-12-05): the newest few,
+// each cut short, so a search over many documents stays bounded. A note holds up to noteMaxRunes.
+const (
+	agentNotesShown  = 5
+	noteExcerptRunes = 600
+)
+
+// NoteExcerpt is one note as the agent reads it. Truncated marks a text cut at noteExcerptRunes.
+type NoteExcerpt struct {
+	Text      string    `json:"text"`
+	At        time.Time `json:"at"`
+	Truncated bool      `json:"truncated,omitempty"`
+}
+
+// latestNotes reads the notes of the given records in one query, and returns for each the newest
+// agentNotesShown as excerpts and how many it has. It only reads: a document with no record has
+// no notes, and none is created for it.
+func latestNotes(ctx context.Context, c *arcadedb.Client, recordIDs []string) (map[string][]NoteExcerpt, map[string]int, error) {
+	if len(recordIDs) == 0 {
+		return nil, nil, nil
+	}
+	rows, err := c.Query(ctx, "SELECT record_id, note_id, text, at FROM "+arcadedb.DocumentNoteType+" WHERE record_id IN :r",
+		map[string]any{"r": recordIDs})
+	if err != nil {
+		return nil, nil, fmt.Errorf("read notes: %w", err)
+	}
+	byRecord := map[string][]Note{}
+	for _, row := range rows {
+		byRecord[str(row["record_id"])] = append(byRecord[str(row["record_id"])], decodeNote(row))
+	}
+	shown, totals := make(map[string][]NoteExcerpt, len(byRecord)), make(map[string]int, len(byRecord))
+	for record, notes := range byRecord {
+		slices.SortFunc(notes, newestFirst)
+		totals[record] = len(notes)
+		for _, n := range notes[:min(len(notes), agentNotesShown)] {
+			shown[record] = append(shown[record], excerpt(n))
+		}
+	}
+	return shown, totals, nil
+}
+
+func excerpt(n Note) NoteExcerpt {
+	runes := []rune(n.Text)
+	if len(runes) <= noteExcerptRunes {
+		return NoteExcerpt{Text: n.Text, At: n.At}
+	}
+	return NoteExcerpt{Text: string(runes[:noteExcerptRunes]) + "…", At: n.At, Truncated: true}
 }
 
 // AddNote leaves a note on a document, with its history event in the same script.
