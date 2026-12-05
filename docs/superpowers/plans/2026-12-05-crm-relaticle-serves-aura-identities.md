@@ -152,7 +152,8 @@ Each is measured; the verification file has the numbers.
    `TestCRMRecipeTableIsAuthoritative`, not in `TestMCPToolRiskRecipeTablesUnchanged`, which pins
    the hint-based recipe tables.
 6. **Storage.** Upstream mounts `storage/app` on the app, the worker and the scheduler; compose does
-   the same with the volume `aura-crm-storage`. Task 3's backup covers it with the database.
+   the same with the volume `aura-crm-storage`. Task 3's backup covers the database only: the
+   volume is not in the nightly backup yet (proposed plan 3, `2026-12-05-crm-in-the-cockpit.md`).
 7. **The image is built from the repository root**, as every image of Aura's own, so
    `publish-aura-edge.yml`, `scripts/publish_images.sh` and compose build it the same way
    (`.dockerignore` allows `docker/aura-crm/`).
