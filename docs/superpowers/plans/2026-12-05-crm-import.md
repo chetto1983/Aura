@@ -115,9 +115,9 @@ Plan 2 Task 3 (the pipeline, on the seeded stages: operator, 2026-12-05) follows
 
 ### Task 4: The closing run
 
-- [ ] The three imports once more on a clean `[aura-misura]` set, from the cockpit, with the agent
+- [x] The three imports once more on a clean `[aura-misura]` set, from the cockpit, with the agent
   reading after each; the verification file closes with what is not proven.
-- [ ] prd.md §13: the amendment recording the measured import and its bounds.
+- [x] prd.md §13: the amendment recording the measured import and its bounds.
 
 ## What this plan does not do
 

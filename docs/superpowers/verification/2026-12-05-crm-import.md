@@ -102,9 +102,40 @@ description, and several words only as written, in order. `limit` is 20 by defau
 | A second identity | Carla, with no mail account in Gofer: `200 {"contacts":[]}`, "Nessun contatto…". Her session reaches her own address book, not the operator's | `b3-carla.png` |
 | The agent reads one | A cockpit turn, "Che ruolo ha nel CRM il contatto rubrica.uno@aura.test, e di quale azienda è?": `tool_search` then `crm__list-people-tool {filter:{custom_fields:{emails:{$has_any:[…]}}}}` → Acquisti, `[aura-misura] Alfa Meccanica` | ledger `b1`, `b2` ok, conversation `01a24744-…` |
 
+## Task 4: the closing run, on an empty set
+
+The 40 `[aura-misura]` people and 7 companies of Tasks 1–3 were purged from `aura_crm` (their
+custom field values and activity first; no other person was linked to them, no deal). The four
+imports then ran again from the cockpit as the operator, the agent reading after each in one
+conversation (`01a2477a-…`), and then the four once more.
+
+| Import | First pass | Second pass |
+|---|---|---|
+| `contatti-misura.csv` (30 rows) | 28 added, 2 refused before sending; 28 × `201` | 0 added, 28 updated; 28 × `200` |
+| `aziende-misura.csv` (5) | 5 added | 5 updated |
+| `persone-aziende.csv` (7) | 5 added, 1 updated (Contatto 07), 1 stopped on "Gemelle", 1 company created | 6 updated, 1 stopped, no company created |
+| Address book (2) | 2 added, Rubrica Uno linked to Alfa Meccanica | 1 updated, 1 added (the contact without an email) |
+| `[aura-misura]` people / companies | 35 / 6 | 36 / 6 |
+
+| The agent reads | Call | Answer |
+|---|---|---|
+| After the contacts | `crm__list-people-tool` on `emails $has_any` | Contatto 12: Buyer 12, `+390115550012` |
+| After the companies | `list-companies-tool` by name, then `list-people-tool {filter: {company: {$in: [id]}}}` | Persona Alfa 1 and 2 |
+| After the address book | the same company filter | Rubrica Uno (Acquisti), Persona Alfa 1 and 2 |
+
+**Found by the run.** Asked who works at a company, the hand model tried `include: [people]` on
+the list (refused: "List tools do not expand to-many relationships") and then a `company_id`
+filter (refused: "company_id è stato sostituito. Usa company … with $in"). The skill `crm-aura`
+said how to write a person's company, not how to list a company's people; it now does, with the
+shape the third try measured. Both refusals came from Relaticle with the fix in their words; a real
+model would have recovered the same way, at the cost of two round trips.
+
+The throwaway Sanctum token could not delete a person (`403`): deleting, and re-importing a
+deleted person, belong to the cockpit plan's Task 5 and are measured there.
+
 ## Not proven
 
-- **Not the lab VM.** A local stack in a cloud container. The VM run is Task 4's.
+- **Not the lab VM.** A local stack in a cloud container, Task 4's closing run included.
 - **Not a real model.** The agent turn was answered by hand; it shows what Aura does with the
   call, not that a model would make it.
 - **Not the rate limit.** 28 writes a run stayed under 60 a minute, so no `429` was met live; the
