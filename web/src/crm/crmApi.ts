@@ -45,6 +45,7 @@ export interface CRMRecord {
   readonly attributes: CRMAttributes;
   readonly company?: CRMRelated | null;
   readonly contact?: CRMRelated | null;
+  readonly creator?: CRMMember | null;
 }
 
 export interface CRMPage {
@@ -65,7 +66,6 @@ export interface CRMShow {
   readonly data: CRMRecord & {
     readonly people?: readonly CRMRelated[];
     readonly opportunities?: readonly CRMRelated[];
-    readonly creator?: CRMMember | null;
     readonly accountOwner?: CRMMember | null;
   };
 }
@@ -98,7 +98,8 @@ export const LIST_INCLUDE: Readonly<Record<CRMKind, readonly string[]>> = {
   people: ['company'],
   companies: ['peopleCount', 'opportunitiesCount'],
   opportunities: ['company', 'contact'],
-  notes: [],
+  // A team's note says who wrote it.
+  notes: ['creator'],
   tasks: [],
 };
 

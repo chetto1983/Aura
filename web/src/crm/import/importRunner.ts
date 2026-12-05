@@ -2,12 +2,14 @@ import { crmBase, type CRMEntity } from '../crmApi';
 import { companyLinks, type CompanyLinks } from './companyLinks';
 import type { ImportRow } from './csvImport';
 import { ImportStop, post, sleep, type SendOptions } from './importSend';
+import { findNamed } from './nameLookup';
 import { HttpError } from '@/api/json';
 
 /**
  * Sends an import's rows one at a time: a row with its match value through the upsert, a row
- * without one as a new record, a person with a company linked to it first. A row with problems
- * is not sent. Cancelling stops before the next row; what was written stays.
+ * without one as a new record unless a record already holds its name, a person with a company
+ * linked to it first. A row with problems is not sent. Cancelling stops before the next row; what
+ * was written stays.
  */
 
 export type RowOutcome =
@@ -16,7 +18,7 @@ export type RowOutcome =
       readonly line: number;
       readonly status: 'failed';
       /** The route's code (crm_refused, crm_duplicates, ...), `problems` for a row not sent, or
-       * the import's own (cancelled, crm_busy, crm_company_ambiguous). */
+       * the import's own (cancelled, crm_busy, crm_company_ambiguous, crm_name_exists). */
       readonly code: string;
       /** The route's sentence, or what the import's own reason names. */
       readonly message: string;
@@ -47,6 +49,14 @@ function failed(line: number, error: unknown, signal: AbortSignal): RowOutcome {
   return { line, status: 'failed', code: '', message: String(error) };
 }
 
+/** Without an email or a domain, a record of the same name may be the same one, and a second
+ * import would add the row again: it stops with its reason, never a guess (spec §8). */
+async function refuseNamesake(entity: CRMEntity, name: string, signal: AbortSignal) {
+  const { ids, more } = await findNamed(entity, name, signal);
+  if (ids.length > 0) throw new ImportStop('crm_name_exists', name);
+  if (more) throw new ImportStop('crm_name_unsure', name);
+}
+
 async function sendRow(
   entity: CRMEntity,
   row: ImportRow,
@@ -54,11 +64,12 @@ async function sendRow(
   options: SendOptions,
 ): Promise<RowOutcome> {
   try {
+    const upsert = row.match !== '';
+    if (!upsert) await refuseNamesake(entity, row.name, options.signal);
     const write =
       row.company === ''
         ? row.write
         : { ...row.write, company_id: await links.link(row.company, options) };
-    const upsert = row.match !== '';
     const res = await post(
       upsert ? `${crmBase}/${entity}/upsert` : `${crmBase}/${entity}`,
       upsert ? { match: row.match, ...write } : write,

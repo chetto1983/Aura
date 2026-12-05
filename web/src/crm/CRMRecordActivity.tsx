@@ -161,7 +161,7 @@ function Task({ task, onEdit }: { readonly task: CRMRecord; readonly onEdit: Pro
   );
 }
 
-/** A note: its title, the day it was written, and its text as the CRM stored it. */
+/** A note: its title, the day it was written and by whom, and its text as the CRM stored it. */
 function Note({ note, onEdit }: { readonly note: CRMRecord; readonly onEdit: Props['onEdit'] }) {
   const { i18n } = useTranslation();
   const body = fieldText(note.attributes.custom_fields.body);
@@ -176,6 +176,7 @@ function Note({ note, onEdit }: { readonly note: CRMRecord; readonly onEdit: Pro
         />
         <span className="shrink-0 text-xs text-text-muted">
           {formatDay(note.attributes.created_at.slice(0, 10), i18n.language)}
+          {note.creator ? ` · ${note.creator.name}` : ''}
         </span>
       </div>
       {body !== '' && !blankHtml(body) && (
