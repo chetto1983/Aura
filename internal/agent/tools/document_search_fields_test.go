@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/chetto1983/aura/internal/arcadedb"
 	"github.com/chetto1983/aura/internal/docfields"
@@ -297,6 +298,22 @@ func TestDocumentSearchNamesEachHitsFields(t *testing.T) {
 	hit := out.DocumentFields["doc_1"]
 	if hit.Type == nil || *hit.Type != (docfields.NamedValue{Name: "Fattura", Reviewed: true}) || len(hit.Tags) != 1 || hit.Tags[0].Reviewed {
 		t.Fatalf("document_fields = %+v", out.DocumentFields)
+	}
+}
+
+// The operator's notes on a hit reach the agent with its fields, as JSON the agent reads back.
+func TestDocumentSearchCarriesEachHitsNotes(t *testing.T) {
+	t.Parallel()
+	library := &fakeLibrary{response: documents.RetrievalResponse{Query: "contratto", Documents: []documents.RetrievalDocument{{DocumentID: "doc_1"}}}}
+	fields := officeFilters()
+	at := time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC)
+	fields.named = map[string]docfields.FieldNames{"doc_1": {
+		Notes: []docfields.NoteExcerpt{{Text: "pagata il 3/12", At: at}}, NotesTotal: 1,
+	}}
+	out := runFiltered(t, &DocumentSearch{Library: library, Fields: fields}, `{"query":"contratto"}`)
+	hit := out.DocumentFields["doc_1"]
+	if len(hit.Notes) != 1 || hit.Notes[0].Text != "pagata il 3/12" || !hit.Notes[0].At.Equal(at) || hit.NotesTotal != 1 {
+		t.Fatalf("document_fields = %+v, want the note", out.DocumentFields)
 	}
 }
 

@@ -112,7 +112,10 @@ func (t *DocumentSearch) Spec() Spec {
 			"many documents carry each: when the question asks for a kind of document or a quality its words " +
 			"do not spell (internal, draft), filter by the listed name. " +
 			"document_fields names each returned document's type, counterparty, document_date and tags; " +
-			"reviewed true is a value the operator set or accepted, false a suggestion. " +
+			"reviewed true is a value the operator set or accepted, false a suggestion. Its notes are the " +
+			"operator's own remarks on the document, newest first: at most 5, each cut at 600 characters " +
+			"(truncated true), with notes_total saying how many there are. A note can settle what the file " +
+			"cannot, such as whether an invoice was paid. " +
 			"Files YOU created live under /workspace: read those with read_file/search_files instead. " +
 			"Example: {\"query\":\"customer code for WPT SRL\",\"document_ids\":[\"doc_9f2c\"]}.",
 		Parameters: json.RawMessage(`{
