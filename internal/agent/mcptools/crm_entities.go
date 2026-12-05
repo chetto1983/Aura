@@ -11,6 +11,9 @@ type CRMEntity struct {
 	// Writes is what the cockpit's create and update may carry, each with the JSON kind its tool's
 	// schema declares. An entity without it is not writable from the cockpit yet.
 	Writes map[string]crmArgKind
+	// Upsert is Relaticle's REST upsert route under /api/v1, and MatchField the custom field marked
+	// unique it matches on (the seeded workspace: emails, domains). Empty: no import.
+	Upsert, MatchField string
 }
 
 // crmArgKind is the JSON kind of a written field.
@@ -28,12 +31,14 @@ var crmEntities = map[string]CRMEntity{
 		List: "list-companies-tool", Show: "get-company-tool", Create: "create-company-tool",
 		Update: "update-company-tool", Delete: "delete-company-tool",
 		Writes: map[string]crmArgKind{"name": crmString, "account_owner_id": crmStringOrNull, "custom_fields": crmObject},
+		Upsert: "companies/upsert", MatchField: "domains",
 	},
 	"people": {
 		Label: "persona", SchemaType: "people", NameField: "name",
 		List: "list-people-tool", Show: "get-people-tool", Create: "create-people-tool",
 		Update: "update-people-tool", Delete: "delete-people-tool",
 		Writes: map[string]crmArgKind{"name": crmString, "company_id": crmString, "custom_fields": crmObject},
+		Upsert: "people/upsert", MatchField: "emails",
 	},
 	"opportunities": {
 		Label: "trattativa", SchemaType: "opportunity", NameField: "name",

@@ -29,3 +29,15 @@ diff -ru a/routes/ai.php b/routes/ai.php
  
  Route::middleware('throttle:mcp-oauth')->group(static fn () => Mcp::oauthRoutes());
  
+diff -ru a/routes/api.php b/routes/api.php
+--- a/routes/api.php
++++ b/routes/api.php
+@@ -20,7 +20,7 @@
+ use Illuminate\Support\Facades\Route;
+ 
+ Route::prefix('v1')
+-    ->middleware([ForceJsonResponse::class, 'auth:sanctum,api', SetApiWorkspaceContext::class, 'throttle:api', EnsureTokenHasAbility::class, SetCurrentSource::class.':api', EnsureHostedWorkspaceAccess::class])
++    ->middleware([ForceJsonResponse::class, 'auth:aura,sanctum', SetApiWorkspaceContext::class, 'throttle:api', EnsureTokenHasAbility::class, SetCurrentSource::class.':api', EnsureHostedWorkspaceAccess::class])
+     ->group(function (): void {
+         Route::get('user', function (Request $request) {
+             return new UserResource($request->user());
