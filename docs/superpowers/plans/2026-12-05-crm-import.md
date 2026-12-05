@@ -106,11 +106,11 @@ Plan 2 Task 3 (the pipeline, on the seeded stages: operator, 2026-12-05) follows
 
 ### Task 3: The Gofer address book
 
-- [ ] Measure Gofer's `search_contacts` answer on the local stack (or the VM if the image cannot be
+- [x] Measure Gofer's `search_contacts` answer on the local stack (or the VM if the image cannot be
   pulled here); record it in the verification file before mapping.
-- [ ] `GET /api/crm/address-book?q=`; "Importa dalla rubrica" on Contatti: search, tick, import
+- [x] `GET /api/crm/address-book?q=`; "Importa dalla rubrica" on Contatti: search, tick, import
   through the same runner; contacts already in the CRM are marked by email.
-- [ ] Live: the operator imports two `[aura-misura]` address-book contacts; the agent reads them in
+- [x] Live: the operator imports two `[aura-misura]` address-book contacts; the agent reads them in
   the CRM. A contact without an email is created; the same contact again is updated.
 
 ### Task 4: The closing run

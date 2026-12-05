@@ -561,6 +561,10 @@ The design:
 - **The address book** is read through Gofer's `search_contacts` on the identity's own `mail`
   mount, from a fixed table like the CRM's; the person ticks contacts and they go through the same
   upsert. Gofer's answer shape is measured in that task before the mapping is written.
+  **Measured 2026-12-05:** `search_contacts` matches a name or an email, not the company, so the
+  dialog says so; a contact becomes a file row (name, emails, phones, title, company link) and
+  takes the CSV import's checks and upsert. The mount is recognised by the recipe's source, which
+  the bridge now records for every trusted recipe, curated risk table or not.
 - **No card**: an import writes the person's own team data from their click (section 7).
 
 ## Plans (each at most 6 tasks, each task a vertical slice checked live on the VM)
