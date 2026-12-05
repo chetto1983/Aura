@@ -71,9 +71,11 @@ type ListQuery struct {
 	Custom         []CustomFilter
 	NeedsReview    bool
 	DuplicatesOnly bool
-	Sort           string
-	Offset         int
-	Limit          int
+	// Note searches the notes alone: a plain search never matches a note (spec A3, as paperless).
+	Note   string
+	Sort   string
+	Offset int
+	Limit  int
 }
 
 // unassignable maps a field a filter may ask to be empty to its stamped property; tags are empty

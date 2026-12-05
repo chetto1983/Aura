@@ -359,6 +359,31 @@ export function fetchSimilar(id: string, signal?: AbortSignal): Promise<SimilarD
   return getJSON<SimilarDocuments>(`${documentURL(id)}/similar`, signal);
 }
 
+/** A remark the operator left on a document (docfields.Note): plain text, never markup. */
+export interface DocumentNote {
+  readonly id: string;
+  readonly text: string;
+  readonly author: string;
+  readonly at: string;
+}
+
+const notesURL = (id: string) => `${documentURL(id)}/notes`;
+
+export async function fetchNotes(
+  id: string,
+  signal?: AbortSignal,
+): Promise<readonly DocumentNote[]> {
+  return (await getJSON<{ notes: readonly DocumentNote[] }>(notesURL(id), signal)).notes;
+}
+
+export async function addNote(id: string, text: string): Promise<DocumentNote> {
+  return (await sendJSON<{ note: DocumentNote }>('POST', notesURL(id), { text })).note;
+}
+
+export async function deleteNote(id: string, noteId: string): Promise<void> {
+  await sendJSON('DELETE', `${notesURL(id)}/${encodeURIComponent(noteId)}`);
+}
+
 /** patchDocument writes one document's diff. Removing a value the operator did not set rejects
  * it: the server records the rejection and never suggests the value again. */
 export async function patchDocument(

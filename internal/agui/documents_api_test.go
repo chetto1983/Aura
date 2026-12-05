@@ -128,6 +128,9 @@ func TestDocumentsRoutesAnswer503Unwired(t *testing.T) {
 		{http.MethodGet, "/api/documents/d1", ""},
 		{http.MethodPatch, "/api/documents/d1", `{}`},
 		{http.MethodPost, "/api/documents/d1/review", ""},
+		{http.MethodGet, "/api/documents/d1/notes", ""},
+		{http.MethodPost, "/api/documents/d1/notes", `{"text":"x"}`},
+		{http.MethodDelete, "/api/documents/d1/notes/n1", ""},
 		{http.MethodPost, "/api/documents/bulk", `{}`},
 		{http.MethodGet, "/api/documents/labels?kind=type", ""},
 		{http.MethodPost, "/api/documents/labels", `{}`},
@@ -150,13 +153,13 @@ func TestDocumentsListReadsTheFilterAndThePrincipal(t *testing.T) {
 	store := &fakeDocumentsStore{}
 	code, body := documentsRequest(t, documentsServer(store), http.MethodGet,
 		"/api/documents?type=t1&type=t2&tags=g1&tags_mode=all&date_from=2026-01-01&include_unreviewed=false"+
-			"&needs_review=true&duplicates=true&sort=-indexed_at&offset=50&limit=25&identity=someone-else", "")
+			"&needs_review=true&duplicates=true&note=fornitore&sort=-indexed_at&offset=50&limit=25&identity=someone-else", "")
 	if code != http.StatusOK || body["total"] != float64(1) {
 		t.Fatalf("list = %d %v", code, body)
 	}
 	q := store.query
 	if store.identity != documentsOwner || !slices.Equal(q.Fields.Types, []string{"t1", "t2"}) || !slices.Equal(q.Fields.Tags, []string{"g1"}) ||
-		!q.Fields.TagsAll || q.Fields.DateFrom != "2026-01-01" || q.Fields.IncludeUnreviewed || !q.NeedsReview || !q.DuplicatesOnly ||
+		!q.Fields.TagsAll || q.Fields.DateFrom != "2026-01-01" || q.Fields.IncludeUnreviewed || !q.NeedsReview || !q.DuplicatesOnly || q.Note != "fornitore" ||
 		q.Sort != "-indexed_at" || q.Offset != 50 || q.Limit != 25 {
 		t.Fatalf("identity %s, query %+v", store.identity, q)
 	}
