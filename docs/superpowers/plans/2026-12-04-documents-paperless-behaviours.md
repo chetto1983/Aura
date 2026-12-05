@@ -376,13 +376,29 @@ So the trash is built, and no gate is added.
   - **List:** `/` search, `j`/`k` move, `Enter` open, `u` upload.
   - **Detail:** `←`/`→` previous/next (`documentNeighbors.ts`), `Ctrl+S` save, `Esc` back.
 
-- [ ] **Tests (red):**
+- [x] **Tests (red):**
   - The sheet shows only the current area's keys and the global ones.
   - No shortcut fires inside an input, a textarea or a contenteditable.
   - `aria-keyshortcuts` is set on the buttons the keys press.
-- [ ] **Green, then commit:** `feat(web): a shortcut registry and its help sheet`.
-- [ ] **E2E:** open the sheet in the list and in a detail page, use each key once. Record it in
+- [x] **Green, then commit:** `feat(web): a shortcut registry and its help sheet`.
+- [x] **E2E:** open the sheet in the list and in a detail page, use each key once. Record it in
   `2026-12-0X-documents-shortcuts.md`.
+**As built (2026-12-05):**
+- **Registry:** `SHORTCUTS` in `web/src/lib/shortcuts.ts` has the areas `global`, `documents.list`
+  and `documents.detail`. `ariaKeys` derives each button's `aria-keyshortcuts` from it, so the
+  sheet and the attributes cannot drift.
+- **Inside a field:** a plain key never fires there. A `Mod+` combination does: `Ctrl+S` saves
+  the date being edited, and it types nothing. No key fires while a dialog is open.
+- **`Enter`:** a row's name is a button, so the browser opens it. The registry lists the key for
+  the sheet and binds no handler.
+- **`j`/`k`:** they move the focus between the rows' open buttons, and stop at both ends.
+- **While the detail saves:** its buttons are disabled, and so are their keys.
+- **Bug fixed on touch:** the library's search lost keys typed fast, because the input was bound
+  to the route. `DocumentSearchBox.tsx` keeps its own text and hands each change to the route.
+  Commit `4a354d9`.
+- **Tests:** `shortcuts.test.ts`, `DocumentShortcuts.test.tsx`, `DocumentSearchBox.test.tsx`.
+- **E2E:** `web/e2e/documents-shortcuts-live.spec.ts`, in CI's live documents step.
+- **Verification:** `docs/superpowers/verification/2026-12-05-documents-shortcuts.md`.
 - [ ] **Stop and evaluate with the operator.**
 
 ---
