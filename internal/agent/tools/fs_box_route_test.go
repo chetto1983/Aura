@@ -451,3 +451,21 @@ func TestGrepFileWithContextRendersMatches(t *testing.T) {
 		t.Errorf("budget ignored: %#v", out)
 	}
 }
+
+// A box that cannot be reached is a failed call to the ledger and to an unobserved run's
+// reservation, not status=ok: both read MetaToolError (measured 2026-12-05, a document_open
+// denied for a missing sandbox image sat in aura.tool_invocations as ok).
+func TestTheSandboxDenyIsRecordedAsAFailure(t *testing.T) {
+	for _, c := range []struct {
+		cause error
+		want  string
+	}{
+		{nil, "sandbox_unavailable"},
+		{errors.New("image not in its registry"), "sandbox_unavailable: image not in its registry"},
+	} {
+		res := sandboxUnavailableResult("document_open", c.cause)
+		if !res.NotRun || res.Meta == nil || (*res.Meta)[MetaToolError] != c.want {
+			t.Errorf("cause %v: not run %v, meta %v; want %q", c.cause, res.NotRun, res.Meta, c.want)
+		}
+	}
+}

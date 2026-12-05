@@ -29,8 +29,10 @@ const (
 
 // sandboxUnavailableResult is the fail-CLOSED deny result a tool returns when its per-identity box
 // could not be resolved or reached (D-09/GATE-01). Its inline {error,message} shape lets the model
-// self-correct on it. The invariant it encodes: a box failure DENIES with guidance — there is no
-// host os/exec or os.ReadFile path left to fall back to.
+// self-correct on it, and MetaToolError records it as the failure it is: the turn's ledger and an
+// unobserved run's reservation read status=ok without it (measured 2026-12-05). The invariant it
+// encodes: a box failure DENIES with guidance — there is no host os/exec or os.ReadFile path left
+// to fall back to.
 func sandboxUnavailableResult(tool string, cause error) ToolResult {
 	payload := map[string]string{
 		"error": "sandbox_unavailable",
@@ -39,14 +41,16 @@ func sandboxUnavailableResult(tool string, cause error) ToolResult {
 			"could not be reached, so the request was DENIED — it was NOT run on the host. Retry shortly; " +
 			"if it persists the sandbox runtime is down and an operator must restore it.",
 	}
+	failure := "sandbox_unavailable"
 	if cause != nil {
 		payload["detail"] = cause.Error()
+		failure += ": " + cause.Error()
 	}
 	raw, err := json.Marshal(payload)
 	if err != nil { // map[string]string never fails to marshal; defensive only.
 		raw = []byte(`{"error":"sandbox_unavailable"}`)
 	}
-	return ToolResult{Preview: string(raw), Bytes: len(raw), NotRun: true}
+	return ToolResult{Preview: string(raw), Bytes: len(raw), NotRun: true, Meta: &ToolResultMeta{MetaToolError: failure}}
 }
 
 // ShellQuoteArg single-quotes a POSIX box path/argument so it is safe to paste into a `/bin/sh -c`
