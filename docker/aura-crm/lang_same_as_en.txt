@@ -1,0 +1,85 @@
+# Relaticle's English texts that read the same in Italian: brands, words Italian uses as they are,
+# icon names, validation rule names and texts made only of placeholders. lang_parity.php fails the
+# build on an Italian text equal to its English unless it is listed here, and on a line no longer used.
++:count
+1 record
+:assistant
+:causer :verb :subject
+:column, :count :cards
+:emails
+:name (:email)
+:percent%
+:record: :conflict
+:record: :message
+:weekday,
+API
+ASCII
+Account
+App
+Array
+Auto
+CC
+Cc
+Chat
+ChatGPT
+Checklist
+Claude
+Cloud Pro
+Cloud Scale
+Email
+Enterprise
+File
+Gemini
+GitHub
+Google
+Home
+ICP
+ID
+IP
+IPv4
+IPv6
+Inbound
+JSON
+Lime
+Link
+LinkedIn
+MCP
+Magenta
+Marketing
+Newsletter
+No
+Onboarding
+Outbound
+Passkey
+Password
+Perplexity
+Pipeline
+Podcast
+Pro
+Record
+Record :position
+Reddit
+Scale
+Term sheet
+Token
+URL
+UUID
+X.com
+YouTube
+cc
+email
+example.com
+heroicon-m-magnifying-glass
+heroicon-o-cube
+heroicon-o-rectangle-group
+heroicon-o-squares-plus
+maya@acme.com, leo@acme.com
+name@company.com, teammate@company.com
+noisy@example.com
+password
+record :position
+slug
+xxxxxxxxxx-xxxxxxxxxx
+{0} :cards|{1} :card|[2,*] :cards
+© :year :company
+© :year Relaticle

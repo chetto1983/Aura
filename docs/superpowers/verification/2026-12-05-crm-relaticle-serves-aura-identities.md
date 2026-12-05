@@ -164,3 +164,65 @@ against compose's Postgres:
   compose, so `http://aura:9080/oauth/jwks` did not resolve there. Tokens were verified only
   with the CRM on the host network.
 - **Load, a long-lived database, the backup** (Task 3) and **Italian** (Task 2).
+
+## Task 2: Relaticle speaks Italian (2026-12-05)
+
+Run in this session's cloud container, not on the lab VM.
+
+**What was written.**
+- 3,973 strings, in 84 files of the image's English:
+  - the app's 80 PHP files;
+  - `en.json` (701);
+  - custom-fields (456), flowforge (28) and activity-log (17).
+- The 3 keys Filament's own Italian lacks (of 970).
+- Eight agents drafted batches against one glossary: informal "tu", as the cockpit does. Claude wrote
+  the field and stage names (`enums/custom-fields.php`) and reconciled the terms across batches,
+  e.g. "custom attribute" → "attributo personalizzato", following Relaticle's own English.
+- The files are rebuilt from the English structure, so keys, nesting and order cannot drift; every
+  file passes `php -l`.
+
+**Parity in the build** (`lang_parity.php`, run by the Dockerfile).
+- On the result: "3973 Relaticle strings in Italian, 970 Filament keys covered, 82 identical by
+  design".
+- The 82 are in `lang_same_as_en.txt`, each reviewed: brands, words Italian uses as they are
+  (Email, Pipeline, Checklist), icon names, rule names (JSON, UUID), texts made only of
+  placeholders.
+- Faults injected into a copy of the real tree failed it, 13 problems, exit 1:
+  - a key removed;
+  - `:attribute` dropped from "Il campo :attribute è obbligatorio", text that 9 validation messages
+    share, so 9 problems;
+  - a value set back to English;
+  - an `it.json` entry removed;
+  - an allowlist line no longer used.
+
+**Live tier** (`scripts/mcp_live_integration.sh`, `-race`, `CI=true`, `APP_LOCALE=it`), exit 0.
+CRM image `aura-crm@sha256:3cc8df84…`.
+- `TestCRMLiveSpeaksItalian` PASS, 1.92 s:
+  - the opportunity schema names `Fase`, with Prospezione … Chiusa vinta, Chiusa persa, and
+    `Data di chiusura`; the task schema names `Stato`, with Da fare, In corso, Completata;
+  - `create-company-tool` with no name answers an Italian validation error;
+  - a task "Da fare" due two days ago raises the overdue count by one; a task "Completata" due
+    the same day does not.
+- `TestCRMLiveSignsEachIdentityIntoTheTeam` and `TestMCPResourcesLiveCrossSubjectIsolation` PASS.
+- **Two measurements behind the last check:**
+  - **Without `it` in `available_locales`** (the provider line removed by hand, once): "a
+    completed task due in the past: overdue 2, want 1". Relaticle finds a task's done option by
+    its name in every offered locale.
+  - **The cache.** The summary is cached for 60 s (`CrmSummaryQuery`). The first version of the
+    test read the cache and saw "overdue 0, want 1" on the control. The test now drops the cached
+    summary before each read.
+
+**Measured limit.**
+- "Company with ID [x] not found." stays English. It is hard-coded in Relaticle's MCP tools
+  (`BaseShowTool`, `BaseUpdateTool`, `BaseDeleteTool`…), not in a language file.
+- Validation messages are Italian.
+
+### What this does not prove
+
+- **That the Italian reads well to a person.** The operator checks the names the cockpit shows
+  (plan, Task 2, last step).
+- **The panel's screens.** Only the MCP surface was driven; the panel is not published.
+- **A model choosing Italian stage names in a turn.** Only the tools were called; the skill and
+  the closing E2E are Task 3.
+- **The VM.** Its workspace, if created before this change, keeps English names, because they
+  are stored at creation. It is recreated there (plan, Task 2).

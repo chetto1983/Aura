@@ -169,6 +169,33 @@ Each is measured; the verification file has the numbers.
     `internal/webauth/mcp_crm_live_integration_test.go`, run by `scripts/mcp_live_integration.sh`
     with the CRM on the host network.
 
+## Decisions taken while implementing Task 2 (2026-12-05)
+
+1. **No existing Italian to reuse.** Searched, and none was found:
+   - Relaticle's `main` (`1487ffa5`, 2026-12-05) still offers `en`, `de`, `es` and `fr`;
+   - a web search found no Italian Relaticle;
+   - Laravel Lang has restructured its repositories, and two clones did not find its `it` files.
+   The 3,973 strings are drafted by Claude against one glossary (informal "tu", as the cockpit
+   does).
+2. **Filament ships its Italian.** Against its English, 3 of 970 keys are missing; the overlay adds
+   them as namespace overrides, which Laravel merges key by key.
+3. **The parity test runs in the image build** (`docker/aura-crm/lang_parity.php`), not in Go: only
+   PHP reads the language files as Laravel does. The build stops on any of these:
+   - a missing or stale key;
+   - a placeholder or plural mismatch;
+   - Italian equal to English that `lang_same_as_en.txt` does not list, or a line of that file
+     that is no longer used.
+   The parity script tests itself first. Filament is checked for presence only.
+4. **`it` joins `available_locales` from `AuraServiceProvider`**, as the guard's config does. This is
+   load-bearing: `TaskField::doneNames()` finds a task's done option by its name in every offered
+   locale, so without `it` a task set to "Completata" counts as overdue. The live tier measures it.
+5. **Not every tool error can be Italian.** Validation messages are. "<Entity> with ID [x] not
+   found." is hard-coded English in Relaticle's MCP tools (`BaseShowTool`, `BaseUpdateTool`,
+   `BaseDeleteTool`…). Patching them would be several more upstream files to carry, for text the
+   model relays in Italian anyway, so they are left as they are.
+6. **No upstream pull request from here.** This session cannot write outside `chetto1983/aura`.
+   Offering the translation to Relaticle is the operator's call.
+
 ## File structure
 
 **Relaticle overlay (`docker/aura-crm/`)**
@@ -184,6 +211,11 @@ Each is measured; the verification file has the numbers.
   - `routes/ai.php`: `auth:aura,sanctum`;
   - `bootstrap/providers.php`: the provider.
 - `entrypoint.d/60-aura-crm-workspace.sh`.
+- Task 2:
+  - `overlay/lang/it/`, `overlay/lang/it.json`;
+  - `overlay/lang/vendor/{custom-fields,activity-log,flowforge}/it/`;
+  - the three Filament keys in `overlay/lang/vendor/{filament,filament-panels}/it/`;
+  - `lang_parity.php` and `lang_same_as_en.txt`, run by the Dockerfile.
 
 **Aura**
 - `internal/webauth/`: the claim lookup, `mcpTokenClaims`, the `allowedMCPResource` cases, and
@@ -270,12 +302,12 @@ Each is measured; the verification file has the numbers.
 
 ### Task 2: Relaticle speaks Italian
 
-- [ ] `lang/it` and `lang/it.json` from the image's `en`, plus the vendor `it` directories of
+- [x] `lang/it` and `lang/it.json` from the image's `en`, plus the vendor `it` directories of
   custom-fields, flowforge and activity-log, and `it` in `available_locales`.
-- [ ] A test that every `en` key has an `it` key, and that no `it` value is left in English
+- [x] A test that every `en` key has an `it` key, and that no `it` value is left in English
   except where the two languages agree.
-- [ ] `APP_LOCALE=it`.
-- [ ] Live: a new workspace's stage options and field names come back in Italian from
+- [x] `APP_LOCALE=it`.
+- [x] Live: a new workspace's stage options and field names come back in Italian from
   `get-crm-schema-tool`, and a tool error answers in Italian.
 - [ ] The operator checks the names the cockpit shows. Recreate the workspace on the VM.
 
