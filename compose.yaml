@@ -110,6 +110,9 @@ services:
       # aura-workspace volume below (durable across `docker compose up -d --force-recreate aura`).
       AURA_WORKSPACE_DIR: ${AURA_WORKSPACE_DIR:-/workspace}
       AURA_BACKUP_DIR: /backups
+      # The nightly backup dumps the team CRM's database as aura_crm, the role that owns it
+      # (internal/cron/handlers/backup.go). Unset, `aura db migrate` made no CRM database to dump.
+      AURA_CRM_DB_PASSWORD: ${AURA_CRM_DB_PASSWORD:-}
       AURA_CONTEXT_PREVIEW_CAP_BYTES: ${AURA_CONTEXT_PREVIEW_CAP_BYTES:-30000}
       # The zone every clock the model reads is rendered in. Unset means UTC, and a UTC
       # clock is an arithmetic problem the model answers wrongly -- measured 2026-08-16.
