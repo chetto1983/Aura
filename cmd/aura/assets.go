@@ -13,6 +13,12 @@ import (
 )
 
 func buildObjectStore(ctx context.Context, cfg *config.Config) (objectstore.Store, error) {
+	return buildObjectStoreAs(ctx, cfg, cfg.ObjectStoreAccessKey, cfg.ObjectStoreSecretKey)
+}
+
+// buildObjectStoreAs is the deployment's store, reached with the key given: the CRM's bucket is
+// read with the CRM's own key, never one granted on every bucket.
+func buildObjectStoreAs(ctx context.Context, cfg *config.Config, accessKey, secretKey string) (objectstore.Store, error) {
 	backend := strings.TrimSpace(cfg.ObjectStoreBackend)
 	switch backend {
 	case "", "garage", "s3":
@@ -20,8 +26,8 @@ func buildObjectStore(ctx context.Context, cfg *config.Config) (objectstore.Stor
 			Endpoint:       cfg.ObjectStoreEndpoint,
 			PublicEndpoint: cfg.ObjectStorePublicEndpoint,
 			Region:         cfg.ObjectStoreRegion,
-			AccessKey:      cfg.ObjectStoreAccessKey,
-			SecretKey:      cfg.ObjectStoreSecretKey,
+			AccessKey:      accessKey,
+			SecretKey:      secretKey,
 			PathStyle:      cfg.ObjectStorePathStyle,
 		})
 	case "filesystem-dev":

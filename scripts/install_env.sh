@@ -445,6 +445,9 @@ ensure_internal_env_secrets() {
   # role and Laravel key; appliance_posture.sh adds all three on an update.
   ensure_generated_env_secret AURA_GOFER_SECRET_KEY 32
   ensure_generated_env_secret AURA_CRM_DB_PASSWORD 32
+  # The CRM's own Garage key, in Garage's form (GK and 24 hex): its files' bucket.
+  ensure_generated_env_secret AURA_CRM_OBJECTSTORE_ACCESS_KEY 12 GK
+  ensure_generated_env_secret AURA_CRM_OBJECTSTORE_SECRET_KEY 32
   # The base64: form `php artisan key:generate` writes: 32 random bytes, which Laravel's
   # AES-256-CBC cipher requires.
   [ -n "$(env_value AURA_CRM_APP_KEY)" ] || set_env_value AURA_CRM_APP_KEY "base64:$(openssl rand -base64 32)"

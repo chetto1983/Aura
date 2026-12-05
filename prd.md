@@ -6096,7 +6096,7 @@ retention. When `AURA_CRM_DB_PASSWORD` is set, the same task dumps the team CRM'
 `aura_crm` as its own role, into `aura_crm-<UTC>.dump` with the same retention. A failure of
 either dump fails the task without discarding the other (2026-12-05, restore drill in
 `docs/superpowers/verification/2026-12-05-crm-relaticle-serves-aura-identities.md`). The CRM's
-uploaded files, in the `aura-crm-storage` volume, are not backed up. ArcadeDB loads `docker/arcadedb/backup.json`, covers all databases including
+uploaded files are in Garage and in the object backup (below). ArcadeDB loads `docker/arcadedb/backup.json`, covers all databases including
 new identities, and backs up every 60 minutes to a separate volume. Retention is
 `maxFiles=60` with hourly/daily/weekly/monthly buckets of 24/7/4/6.
 
@@ -6106,8 +6106,8 @@ backups restored Postgres and ArcadeDB. Nothing restored Garage, so every upload
 while Documenti still listed nine of them.
 
 What the job does:
-- It copies each bucket Aura holds a key for (the shared bucket and each identity's own) with
-  that bucket's own key, into `AURA_BACKUP_DIR/objects/<bucket>/`: one sha256-named blob per
+- It copies each bucket Aura holds a key for (the shared bucket, the team CRM's and each
+  identity's own) with that bucket's own key, into `AURA_BACKUP_DIR/objects/<bucket>/`: one sha256-named blob per
   version, plus `manifest.json`.
 - It downloads only what changed.
 - It keeps a deleted or replaced version for 14 days, then deletes it with its blob.
@@ -6117,6 +6117,24 @@ What the job does:
 restoring as of before the wipe, because the first run after a wipe records every file as
 deleted. The job copies nothing off the host. Spec:
 `docs/superpowers/specs/2026-10-19-object-backup-design.md`.
+
+**The team CRM's files are in Garage and in the object backup (prd.md §17, 2026-12-05).**
+Relaticle writes its media library (the agent's `upload-file` and `create-upload-url`, company
+logos) through Laravel's `s3` disk (`MEDIA_DISK=s3`) to the `aura-crm` bucket, with a key of its
+own that `scripts/install_env.sh` generates and `garage-bootstrap` imports and allows on that
+bucket only. Aura holds the same key, so `backup_objects` copies the bucket beside the shared
+one. Its default disk and the `public` disk stay on the `aura-crm-storage` volume: only
+Relaticle's own UI writes them (imports, profile photos), and no Aura identity logs into it.
+Like the shared bucket, a lost `aura-crm` bucket or key is put back by `garage-bootstrap` at
+`docker compose up`, not by the restore. Measured in a cloud container with the model in the
+loop: the agent's 70-byte PNG landed in `aura-crm` (media row `disk=s3`); `run_now` on
+`backup_objects` copied it; deleted from Garage, the media URL answered 404, and
+`aura objectstore restore --bucket aura-crm` put it back byte for byte (200). With the bucket
+and key deleted, the restore failed and named the bucket; after the bootstrap with a new key it
+succeeded. Not proven: the lab VM; files Relaticle wrote to the volume before the switch, which
+stay readable there and outside the backup; an upload through `create-upload-url`'s PUT
+(only the base64 path ran). Verification:
+`docs/superpowers/verification/2026-12-05-crm-administration.md`.
 
 The restore drill covers Postgres, conversation sidecars, Garage and a tenant-shaped
 ArcadeDB database, with checksum and cleanup verification. Restore targets are new and
