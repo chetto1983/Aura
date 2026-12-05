@@ -61,8 +61,8 @@ naming them. No match: create, and write emails in lower case.
 
 ## Deleting
 
-Only when the operator asks. A delete stops on a card: say which record (name and id) before the
-call, so the card is easy to judge. To merge a duplicate, move its notes, tasks and deals to the record
+Only when the operator asks. A delete stops on a card that names the record; say which one (name
+and id) in your message too, before the call. To merge a duplicate, move its notes, tasks and deals to the record
 you keep first, then ask to delete the other.
 
 Name the records you wrote in your answer. Do not give their URLs: they point at Relaticle's own

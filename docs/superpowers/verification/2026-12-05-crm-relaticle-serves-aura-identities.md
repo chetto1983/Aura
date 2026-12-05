@@ -357,10 +357,9 @@ deleted one by one, and they go with the containers.
 
 ### Found on the way
 
-- **The card names an argument, not its value.** "args: id" tells the operator that a record is
-  deleted, not which one. The assistant message before the call carries the name, which is why the
-  skill asks for it. This is the gateway's generic card (`approval.gateway.mutation`), not
-  something particular to the CRM. It is left for the operator to decide.
+- **The card named an argument, not its value.** "args: id" told the operator that a record is
+  deleted, not which one. Fixed the same day (operator, 2026-12-05: "deve mostrare quale record
+  elimina"); see "The delete card names the record" below.
 - **A delete is a soft delete.** Relaticle sets `deleted_at`, so the record can be restored from
   its trash.
 - **The schema's example for stage is English** ("In progress"), while the options are the
@@ -381,3 +380,46 @@ deleted one by one, and they go with the containers.
   (Task 1). Aura's side, a second person's agent reading the first one's records, is not measured.
 - **The `aura-crm-storage` volume.** Files uploaded to the CRM are not in the nightly backup, and
   the drill wrote none.
+
+## The delete card names the record (2026-12-05)
+
+Run in this session's cloud container, not on the lab VM.
+
+**The fix.** The gateway already asks a tool to name what a parked call acts on
+(`tools.ApprovalDescriber`). The board answers it, and the card shows the answer as `target`, a
+line of its own: "oggetto: …" in the cockpit (`approvalQuestion.ts`) and on Telegram
+(`approvaltext`). A bridged MCP tool answered nothing. `internal/agent/mcptools/bridge_approval.go`
+now answers for the CRM's five deletes:
+- it reads the record with the matching show tool, on the same identity's session, within 5 s;
+- it names the record by its `name`, or by its `title` for a task or a note (Relaticle's
+  `app/Http/Resources/V1/*Resource.php`, read in the image);
+- the result reads `<kind> «<name>» · <id>`, with the name cut to 70 runes so the id still fits
+  the card's 120;
+- a record that cannot be read gives `<kind> · <id>`: the delete then fails or succeeds on its
+  own, and the card still says which id goes;
+- any other server's tool, even one named `delete-…-tool`, adds nothing.
+
+**Tests.** `TestCRMDeleteCardNamesTheRecord` covers a deal, a task's title, a missing record, a
+missing or invalid id, an update and a long name. `TestOnlyTheCRMRecipeDescribesItsDeletes` covers
+another server. Both pass with `-race`, and golangci-lint reports 0 issues.
+
+**Live.** The daemon was rebuilt from the tree, restarted, and `crm` was mounted again with 39
+tools. Conversation `01a24666-1623-7ee2-913e-36e8c96acef9`: "Elimina dal CRM l'azienda Bianchi
+Impianti Srl [aura-misura]."
+- f3 `list-companies-tool` found the company.
+- f4 `delete-company-tool` stopped on a card. `GET /api/approvals` returned its presentation
+  with `target`: "azienda «Bianchi Impianti Srl [aura-misura]» · 01m935spwxd4vgvtnctagzpn1r".
+- After the accept, the resumed run deleted the company and ended in success.
+
+**The card approved by the agent** (CLAUDE.md, E2E test cards): pause token
+`01a24666-5238-7059-9ec9-788f03748b32`, "Approve once"
+(`gateway_scope:once:crm__delete-company-tool`), on the `[aura-misura]` company of this run.
+
+### What this does not prove
+
+- **The cockpit's rendering in a browser.** The web build is not in this container. The `target`
+  line is the path the board already uses, covered by `approvalQuestion.test.ts`; it was not
+  looked at here.
+- **The question's canonical text.** `question` still reads "args: id": the target is in the
+  presentation, as for the board, and the surfaces render the presentation.
+- **The lab VM**, as for the rest of this file.

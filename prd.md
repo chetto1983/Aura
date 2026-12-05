@@ -3921,7 +3921,9 @@ before creating. Measured in Claude's cloud container with this session as the m
 (`docs/superpowers/verification/2026-12-05-crm-relaticle-serves-aura-identities.md`):
 - **The mount.** A first-party grant was self-issued, then `crm` was mounted with 39 tools.
 - **Writes.** A company, a person and a deal were created with no card. A delete stopped on a
-  card and ran after an "Approve once".
+  card and ran after an "Approve once". The card names the record it removes, read with the show
+  tool on the same identity's session: "azienda «Bianchi Impianti Srl [aura-misura]» · <id>". When
+  the read fails it names only the kind and the id.
 - **Duplicates.** Relaticle refuses only an email typed identically and a domain already used.
   Two companies with the same name are both created, and an email in different letter case makes a
   second person. The lookups the skill asks for, `$has_any` on emails and domains, ignore letter
