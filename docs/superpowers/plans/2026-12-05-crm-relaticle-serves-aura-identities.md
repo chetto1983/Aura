@@ -164,6 +164,8 @@ revision `c9dc4806`)
   - `deploy/aura-image-update.sh` (`SIDECARS`, `MCP_SIDECARS`);
   - `.github/workflows/publish-aura-edge.yml`;
   - `scripts/payload_manifest.txt`.
+- Kept current: `.github/dependabot.yml`, `.github/upstream-watch.tsv`,
+  `internal/agent/mcptools/testdata/crm/tools.json`.
 - The pinned tests the inventory names for the recipe list. Tagged tests are grepped before any
   counted list changes.
 - `scripts/mcp_live_integration.sh` and `internal/webauth/mcp_resources_live_integration_test.go`:
@@ -195,7 +197,32 @@ revision `c9dc4806`)
   - two subjects: the same record, each named as its writer.
 - [ ] **Step 4: Aura wiring** until the Step 2 tests pass: compose, installer, updater, publish
   step, payload manifest.
-- [ ] **Step 5: Live.**
+- [ ] **Step 5: Kept current without anyone remembering it** (operator, 2026-12-05: "come lo
+  manteniamo in automatico?").
+  - **Detection, minor and patch versions.** Add `/docker/aura-crm` to Dependabot's `docker`
+    ecosystem, in its own group `relaticle`. Then a red Relaticle bump does not hold back the
+    other base images. The tag is real: `ghcr.io/relaticle/relaticle:3.14.1` resolves to
+    `bb99ea61…`, the measured image.
+  - **Detection, majors.** The `docker` ecosystem ignores every major. So
+    `.github/upstream-watch.tsv` gets a `relaticle` row (kind `release`, reviewed `3.14.1`), which
+    turns the Monday security scan red on a new release until someone reviews it (CLAUDE.md, "No
+    ignore that hides a vulnerability").
+  - **Trivy.** `scripts/security_scan/images.sh` lists every compose image, so the new service is
+    scanned by adding it. Check that `aura-crm:local` maps to the edge tag the way `aura-ingest`'s
+    does.
+  - **Drift caught by CI on the bump's PR.**
+    - The patch fails the build if upstream moved the three files.
+    - `testdata/crm/tools.json`, the 39-tool `tools/list` captured from the pinned image, is
+      checked against the risk and hidden tables in both directions
+      (`TestCRMTablesCoverThePinnedToolList`).
+    - A live check compares the running image's `tools/list` with that file, so an upstream tool
+      that the file lacks turns the PR red. Until then, at runtime, that tool is destructive:
+      fail closed.
+    - The Italian parity test of Task 2 turns red on new English keys.
+  - **Merging.** It follows the CLAUDE.md rule for sidecar images. A green PR: read the release
+    notes, merge, then check the container on the VM. A red one: close Dependabot's PR, and move
+    the digest, patch, tables and translations in one commit of Claude's own.
+- [ ] **Step 6: Live.**
   - Here: the stack from `compose.yaml` with the overlay, `aura-crm` installed for an identity,
     and one agent turn in which the model creates, updates and deletes. The delete raises a card.
     This runs through `aura-model-in-the-loop` when no model key is available.
