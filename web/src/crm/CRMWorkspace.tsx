@@ -10,6 +10,8 @@ import {
   type CRMFilter,
 } from './crmApi';
 import { CRMExportButton } from './CRMExportButton';
+import { CRMImportDialog } from './import/CRMImportDialog';
+import { IMPORTABLE } from './import/csvImport';
 import { CRMFilterSidebar } from './CRMFilterSidebar';
 import {
   hasFilters,
@@ -189,6 +191,7 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
               schema={schema.data}
             />
           )}
+          {IMPORTABLE.has(entity) && <CRMImportDialog entity={entity} schema={schema.data} />}
           {WRITABLE.has(entity) && (
             <Button
               type="button"

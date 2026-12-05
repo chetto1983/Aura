@@ -66,7 +66,9 @@ export async function getJSON<T>(url: string, signal?: AbortSignal): Promise<T> 
   return (await res.json()) as T;
 }
 
-function jsonRequest(
+/** A JSON request as the write boundary expects it, its Response untouched: for a caller that reads
+ * the status or a header (an import counting created against updated, or honouring Retry-After). */
+export function jsonRequest(
   method: string,
   url: string,
   body: unknown,

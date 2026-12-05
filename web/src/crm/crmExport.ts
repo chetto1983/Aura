@@ -24,7 +24,7 @@ export function crmCSV(
   },
   language: string,
 ): string {
-  const separator = language.startsWith('it') ? ';' : ',';
+  const separator = csvSeparator(language);
   const fields = Object.entries(schema?.custom_fields ?? {});
   const withCompany = entity !== 'companies';
   const head = [
@@ -41,7 +41,18 @@ export function crmCSV(
     record.attributes.created_at,
     record.attributes.updated_at,
   ]);
-  return `﻿${[head, ...rows].map((row) => row.map((value) => cell(value, separator)).join(separator)).join('\r\n')}\r\n`;
+  return csvText([head, ...rows], separator);
+}
+
+/** Lines as a CSV file Excel opens: the BOM, each cell quoted when it must be and defused when it
+ * would run as a formula. */
+export function csvText(lines: readonly (readonly string[])[], separator: string): string {
+  return `﻿${lines.map((line) => line.map((value) => cell(value, separator)).join(separator)).join('\r\n')}\r\n`;
+}
+
+/** The separator an export in language uses: Italian Excel splits a line on `;`. */
+export function csvSeparator(language: string): string {
+  return language.startsWith('it') ? ';' : ',';
 }
 
 /** Hands the file to the browser as a download. */
