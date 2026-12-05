@@ -167,7 +167,7 @@ func TestPrompt_FullToolSurfaceDoctrine(t *testing.T) {
 	// Only DEFERRED families are listed: the file tools and the document pair are
 	// loaded and named, and "documents — index a file you made" described a tool
 	// deleted on 2026-08-07.
-	for _, family := range []string{"web —", "memory —", "skills —", "media —", "scheduling —", "delegation —", "connected accounts —"} {
+	for _, family := range []string{"web —", "memory —", "skills —", "media —", "scheduling —", "delegation —", "connected accounts —", "team CRM —"} {
 		if !strings.Contains(SystemPrompt, family) {
 			t.Errorf("system prompt no longer lists the %q capability family", family)
 		}
@@ -295,6 +295,16 @@ func TestPrompt_DocumentsGoToTheCraftServers(t *testing.T) {
 		if !strings.Contains(SystemPrompt, server) {
 			t.Errorf("the prompt does not name the %s server", server)
 		}
+	}
+}
+
+// The roster names the crm tools but says nothing of how to use them, and the CRM keeps two people who
+// differ only in an email's letter case and two companies of the same name (measured 2026-12-05,
+// docs/superpowers/plans/2026-12-05-crm-relaticle-serves-aura-identities.md, Task 3). The skill is
+// what makes the agent search first, so the family line must name it.
+func TestPrompt_TheCRMFamilyNamesItsSkill(t *testing.T) {
+	if !strings.Contains(SystemPrompt, "Load the crm-aura skill before its first call") {
+		t.Error("the team CRM family no longer sends the agent to the crm-aura skill")
 	}
 }
 
