@@ -155,6 +155,18 @@ export const DETAILS: Readonly<Record<string, Detail>> = {
   },
 };
 
+/** The similar documents the detail's tab lists: d2 ranks d3 and d1, every other one none. */
+const SIMILAR: Readonly<Record<string, unknown>> = {
+  d2: {
+    documents: [
+      { id: 'd3', file_name: 'ddt_2026_118.pdf' },
+      { id: 'd1', file_name: 'fattura_2026_031.pdf' },
+    ],
+    legs: 'dense',
+  },
+  d3: { documents: [], legs: 'lexical' },
+};
+
 export function urlOf(input: RequestInfo | URL): string {
   if (typeof input === 'string') return input;
   if (input instanceof URL) return input.href;
@@ -218,6 +230,8 @@ export function stubServer(
         return json({ labels: LABELS[url.searchParams.get('kind') ?? ''] ?? [] });
       }
       if (url.pathname === '/api/documents/custom-fields') return json({ fields: CUSTOM_FIELDS });
+      const similar = /^\/api\/documents\/([^/]+)\/similar$/.exec(url.pathname)?.[1];
+      if (similar !== undefined) return json(SIMILAR[similar] ?? { documents: [], legs: 'dense' });
       if (url.pathname.startsWith('/api/documents/')) {
         const id = url.pathname.slice('/api/documents/'.length);
         return id in DETAILS ? json(DETAILS[id]) : json({ error: 'not_found' }, 404);

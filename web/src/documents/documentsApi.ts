@@ -348,6 +348,17 @@ export function fetchDocument(id: string, signal?: AbortSignal): Promise<Documen
   return getJSON<DocumentDetail>(documentURL(id), signal);
 }
 
+/** The documents most like one, best first (docfields.Similar): "dense" normally, "lexical" when
+ * the document has no vector and only its words could rank them. */
+export interface SimilarDocuments {
+  readonly documents: readonly DocumentRef[];
+  readonly legs: 'dense' | 'lexical';
+}
+
+export function fetchSimilar(id: string, signal?: AbortSignal): Promise<SimilarDocuments> {
+  return getJSON<SimilarDocuments>(`${documentURL(id)}/similar`, signal);
+}
+
 /** patchDocument writes one document's diff. Removing a value the operator did not set rejects
  * it: the server records the rejection and never suggests the value again. */
 export async function patchDocument(
