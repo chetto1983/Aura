@@ -204,3 +204,73 @@ in the cockpit.
 - The filter sidebar is hidden under 768 px: on a phone there is sort, search and export, no filters.
 - The account owner is shown, not edited; the deal form is Task 3.
 - The export reads at most 8 pages of 25; past 200 records it says the file is cut short.
+
+# Task 3: Trattative, the pipeline and the deal form
+
+Tree: the Task 3 commit on `1a2bd56`. Same local stack (Relaticle 3.14.1 on Postgres 18.7,
+`aura serve` on `aura_e2e`, the hand model), the daemon restarted on each new bundle.
+
+## What Atomic CRM's pipeline gave the task
+
+Atomic CRM's public demo was photographed (dashboard, deals, a deal, a contact, a company) and set
+beside the cockpit's pipeline. Taken: a column's header on two lines, the stage's whole name over
+its count and total (the ten Italian stage names were cut short beside their figures); columns
+narrow enough that six show at 1440 px (232 px); drag between columns; "New Deal" and a deal's
+edit. Left: compact amounts, because Italian `Intl` does not shorten thousands (58.000 stays
+58.000), and Relaticle's amount carries no currency.
+
+## The live run
+
+| Step | Who | Through | Result |
+|---|---|---|---|
+| Drag "Linea di saldatura robotizzata" from Negoziazione/Revisione to Chiusa vinta, before the deal's route took writes | operator | cockpit, Playwright mouse drag | PATCH 404 `not_found`; the card went back, "La trattativa non è stata spostata: Il record non è più nel CRM." |
+| The same drag, after the fix | operator | cockpit | PATCH 200, body `{"custom_fields":{"stage":"01m935av85v4rm8x24n1zrh76h"}}`; headers Chiusa vinta "2 trattative · 197.800", Negoziazione/Revisione empty |
+| Read the deal back | — | `GET /api/crm/opportunities/{id}` | stage Chiusa vinta; amount 185000, close date 2026-12-22, company and contact unchanged |
+| "In che fase è adesso…? Poi sposta «Contratto assistenza annuale» in Negoziazione/Revisione." | agent (hand model) | cockpit turn: `skill` crm-aura, `tool_search`, schema (c3), two lists (c4, c5), `crm__update-opportunity-tool` (c6) | c4 reads "Chiusa vinta"; c6 writes the label from the schema, no gateway card, `RUN_FINISHED` success |
+| Refresh the pipeline | operator | cockpit | the contract is in Negoziazione/Revisione, "1 trattativa · 21.600" |
+| "Nuova trattativa": "[aura-misura] Rinnovo contratto 2027", TecnoPlast Brianza, Francesca Riva, Prospezione, 15.000, 2027-03-31 | operator | cockpit form, both pickers searched on the server | POST 200; the panel shows company, contact and fields |
+| "Chi è il contatto della trattativa «Rinnovo contratto 2027» e quanto vale?" | agent | list (c7), `crm__get-people-tool` (c9) | Francesca Riva, 15.000, `RUN_FINISHED` success |
+| Two more deals from the pipeline, after the view fix | operator | cockpit form | POST 200; the view stays on the pipeline, Prospezione "3 trattative · 88.000" |
+
+Relaticle's `activity_log`: the drag is one `custom_field_changes` row whose only field is
+`stage`, old Negoziazione/Revisione, new Chiusa vinta, causer `operator@aura.test`; the agent's
+move is the same shape. Every write's source is `mcp`.
+
+Measurement records left in the CRM, for Task 5's delete: `01m93ss70eezvpt9h9x836brps`,
+`01m93syd67j61ka2t1tkj0ykar`, `01m93syyj891gt7qamnnn052ed` ("[aura-misura] …").
+
+Screenshots (1440×900, deviceScaleFactor 2), sent to the operator in the session:
+`p2-{1-pipeline,2-before,3-dragging,4-after}.png`, `c1-{1-agent-moved,2-form,3-saved}.png`,
+`c3-{2-form,3-saved}.png`, and Atomic CRM's `atomic/{deals,dashboard,deal,contact,company,contacts}.png`.
+
+## Found and fixed during the run
+
+| Finding | Fixed |
+|---|---|
+| A drop answered 404: deals had no writes in the entity table, so the update had no route | the deal's writes as `update-opportunity-tool` declares them; with a UI that creates and edits deals, so the create route is not dark |
+| A refused move left the card where it was dropped: the refetch hands the widget the same data, which it does not rebuild from | a refusal remounts the board |
+| With 232 px columns the contact and the date wrapped onto two lines each | the contact and the company truncate, the date never wraps |
+| A deal saved from the pipeline switched the view to the list | only a deal reached from another tab opens in the list |
+| With `readonly` off, SVAR adds a card on a double click and edits or deletes one from the keyboard | `add-card`, `update-card`, `duplicate-card`, `delete-card` are intercepted and refused |
+
+## Gates run
+
+- Go: `go test -race -count=1 -run TestCRM ./internal/agent/mcptools/ ./internal/agui/` green;
+  `golangci-lint run ./internal/agent/mcptools/` 0 issues; `go vet` clean.
+- Web: `src/crm` 80 tests green, 95.46 % statements and 89.58 % branches; Prettier,
+  `oxlint --type-aware --max-warnings=0`, `tsc --noEmit` clean. The whole web suite: 13 failures,
+  all in `src/chat/voice` (`object.stream is not a function`, the container's runtime), untouched
+  by this task.
+- `CRMWorkspace` chunk: 79.7 kB (27.4 kB gzip).
+
+## What Task 3 does not prove
+
+- No real model: the agent's turns were played by hand.
+- Not the lab VM: a local stack. The operator's VM run is still owed.
+- The drag ran with Playwright's mouse, not a touch screen: SVAR's touch drag is not measured.
+- A column is not paged: past 200 deals the board says it shows only the first ones, and a header
+  counts the whole CRM while its column holds fewer cards.
+- An empty column shows no count: SVAR draws no summary for a column without cards.
+- Two stage options with the same label share one total, because Relaticle keys its totals by label.
+- A deal's company or contact cannot be cleared from the cockpit: the tool's schema takes a string.
+- The save-on-drop callback in `CRMPipeline.tsx` is measured live, not by a unit test.
