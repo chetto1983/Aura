@@ -40,8 +40,12 @@ export function CRMImportSummary({ result, rows, csv, fileName }: Props) {
     if (outcome.status !== 'failed') return '';
     if (outcome.code === 'problems')
       return problemText(byLine.get(outcome.line)?.problems ?? [], t);
-    if (outcome.message !== '') return outcome.message;
-    return t(`crm.import.reasons.${outcome.code}`, { defaultValue: outcome.code });
+    // The import's own reasons and Relaticle's duplicates read in the person's language; any other
+    // refusal keeps Relaticle's sentence, already in the workspace's.
+    return t(`crm.import.reasons.${outcome.code}`, {
+      value: outcome.message,
+      defaultValue: outcome.message === '' ? outcome.code : outcome.message,
+    });
   };
   const lastLine = result.outcomes.at(-1)?.line ?? 1;
 
@@ -51,6 +55,9 @@ export function CRMImportSummary({ result, rows, csv, fileName }: Props) {
         <li>{t('crm.import.created', { count: count('created') })}</li>
         <li>{t('crm.import.updated', { count: count('updated') })}</li>
         <li>{t('crm.import.failed', { count: failures.length })}</li>
+        {result.companiesCreated > 0 && (
+          <li>{t('crm.import.companiesCreated', { count: result.companiesCreated })}</li>
+        )}
       </ul>
       {result.cancelled && (
         <p className="text-text-muted">{t('crm.import.cancelled', { line: lastLine })}</p>

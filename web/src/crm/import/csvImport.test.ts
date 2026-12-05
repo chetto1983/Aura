@@ -4,6 +4,7 @@ import type { CRMSchema } from '../crmApi';
 import {
   autoMap,
   cellValue,
+  COMPANY_TARGET,
   IMPORT_MAX_ROWS,
   importRows,
   type ImportRow,
@@ -77,8 +78,8 @@ describe('mapping the columns', () => {
       'job_title',
       // Qualifica names the same field, already taken by Ruolo.
       '',
-      // In a people file, the company column is not the person's name.
-      '',
+      // In a people file, the company column links the person to their company.
+      COMPANY_TARGET,
       'linkedin',
       '',
     ]);
@@ -90,6 +91,13 @@ describe('mapping the columns', () => {
     // A second "Name" column is left for the person to map.
     expect(autoMap(['Name', 'Nome'], 'people', PEOPLE)).toEqual([NAME_TARGET, '']);
     expect(autoMap(['Punteggio'], 'people', PEOPLE)).toEqual(['']);
+  });
+
+  it("carries a person's company as the file names it", async () => {
+    const csv = await parseCSV('Nome;Organizzazione\nMarco;Officine Ferraris\nLaura;\n');
+    const rows = importRows(csv, autoMap(csv.headers, 'people', PEOPLE), 'people', PEOPLE);
+    expect(rows.map((row) => row.company)).toEqual(['Officine Ferraris', '']);
+    expect(rows[0]?.write).toEqual({ name: 'Marco' });
   });
 });
 

@@ -122,7 +122,7 @@ export function CRMImportDialog({ entity, schema }: Props) {
         <DialogContent className="max-w-3xl">
           <DialogHeader>
             <DialogTitle>{t('crm.import.title', { entity: entityName })}</DialogTitle>
-            <DialogDescription>{t('crm.import.fileHint')}</DialogDescription>
+            <DialogDescription>{t(`crm.import.fileHint.${entity}`)}</DialogDescription>
           </DialogHeader>
           {step.step === 'file' && (
             <div className="flex flex-col gap-2">
@@ -150,6 +150,7 @@ export function CRMImportDialog({ entity, schema }: Props) {
                 </p>
               )}
               <CRMImportMapping
+                entity={entity}
                 csv={file.csv}
                 mapping={file.mapping}
                 schema={schema}

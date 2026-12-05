@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
-import type { CRMSchema } from '../crmApi';
+import type { CRMEntity, CRMSchema } from '../crmApi';
 import {
+  COMPANY_TARGET,
   importTargets,
   NAME_TARGET,
   problemText,
@@ -14,6 +15,7 @@ import { Select } from '@/components/ui/select';
 const SHOWN_PROBLEMS = 8;
 
 interface Props {
+  readonly entity: CRMEntity;
   readonly csv: ParsedCSV;
   readonly mapping: Mapping;
   readonly schema: CRMSchema | undefined;
@@ -23,11 +25,12 @@ interface Props {
 
 /** Each column of the file beside its first value and the CRM field it is imported as, then what
  * the import will do with the rows. */
-export function CRMImportMapping({ csv, mapping, schema, rows, onMap }: Props) {
+export function CRMImportMapping({ entity, csv, mapping, schema, rows, onMap }: Props) {
   const { t } = useTranslation();
   const options = [
     { value: '', label: t('crm.import.skip') },
     { value: NAME_TARGET, label: t('crm.import.name') },
+    ...(entity === 'people' ? [{ value: COMPANY_TARGET, label: t('crm.import.company') }] : []),
     ...importTargets(schema).map(([code, field]) => ({ value: code, label: field.name })),
   ];
   const withProblems = rows.filter((row) => row.problems.length > 0);

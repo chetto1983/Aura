@@ -42,11 +42,11 @@ function stubUpsert() {
   return sent;
 }
 
-function renderDialog() {
+function renderDialog(entity: 'people' | 'companies' = 'people', schema: CRMSchema = SCHEMA) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <CRMImportDialog entity="people" schema={SCHEMA} />
+      <CRMImportDialog entity={entity} schema={schema} />
     </QueryClientProvider>,
   );
 }
@@ -186,5 +186,58 @@ describe('CRMImportDialog', () => {
     await waitFor(() => {
       expect(screen.getByText('Il file supera i 5 MB.')).toBeTruthy();
     });
+  });
+
+  it('imports companies matched on their website', async () => {
+    const sent = stubUpsert();
+    renderDialog('companies', {
+      custom_fields: { domains: { name: 'Domini', type: 'domain' } },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Importa' }));
+    expect(screen.getByText(/Un'azienda con un dominio già nel CRM viene aggiornata/)).toBeTruthy();
+    choose('Ragione sociale;Sito web\r\nAcme Srl;acme.it\r\n', 'aziende.csv');
+    fireEvent.click(await screen.findByRole('button', { name: 'Importa 1 riga' }));
+    expect(await screen.findByText('Aggiunti: 1')).toBeTruthy();
+    expect(sent).toEqual([
+      { match: 'acme.it', name: 'Acme Srl', custom_fields: { domains: ['acme.it'] } },
+    ]);
+  });
+
+  it('links people to their company, says how many it created and why a row was not linked', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(
+          typeof input === 'string' ? input : input instanceof URL ? input.href : input.url,
+          'http://cockpit',
+        );
+        const reply = (status: number, body: unknown) =>
+          Promise.resolve(new Response(JSON.stringify(body), { status }));
+        if ((init?.method ?? 'GET') === 'GET') {
+          // Two companies are named Rossi, none Nuova.
+          const rossi = (url.searchParams.get('filter') ?? '').includes('Rossi');
+          const items = rossi
+            ? ['a', 'b'].map((id) => ({ id, attributes: { name: 'Rossi', custom_fields: {} } }))
+            : [];
+          return reply(200, { items, page: 1, per_page: 25, total: items.length, has_more: false });
+        }
+        return reply(201, { data: { id: url.pathname.endsWith('companies') ? 'c1' : 'p1' } });
+      }),
+    );
+    renderDialog();
+    fireEvent.click(screen.getByRole('button', { name: 'Importa' }));
+    choose('Nome;E-mail;Azienda\r\nAnna;anna@nuova.it;Nuova\r\nBruno;bruno@rossi.it;Rossi\r\n');
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      (await within(dialog).findByRole('combobox', { name: 'Importata come: Azienda' }))
+        .textContent,
+    ).toBe('Azienda (collegamento)');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Importa 2 righe' }));
+    expect(await within(dialog).findByText('Azienda creata: 1')).toBeTruthy();
+    expect(
+      within(dialog).getByText(
+        'Riga 3: più aziende si chiamano "Rossi": uniscile, o indica l\'azienda col suo sito',
+      ),
+    ).toBeTruthy();
   });
 });
