@@ -127,12 +127,12 @@ func crmSearch(entity CRMEntity, call map[string]any, q any) {
 }
 
 // servesRecipe reports whether this mount is the shipped recipe source: a server the operator
-// added under the name `crm` is not the team CRM.
+// added under the name `crm` or `mail` is not the team CRM or the person's own mail.
 func (s *MountedServer) servesRecipe(source string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, bt := range s.bridged {
-		return bt.policy.recipeSource == source
+		return bt.policy.recipe == source
 	}
 	return false
 }

@@ -328,6 +328,8 @@ type Server struct {
 	crm CRMRecords
 	// crmUpsert imports into the CRM through Relaticle's REST upsert (crm_import_api.go).
 	crmUpsert CRMUpserts
+	// addressBook reads the person's own contacts to import (crm_address_book_api.go).
+	addressBook AddressBookSearch
 
 	// swarmTranscripts is the SWARM-10 read surface (server_swarm_transcript.go)
 	// over dumpTranscript's (internal/swarm) on-disk JSONL output. Nil until

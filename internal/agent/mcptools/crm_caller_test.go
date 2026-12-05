@@ -9,7 +9,19 @@ import (
 	"time"
 
 	"github.com/chetto1983/aura/internal/mcp"
+	mcpmanager "github.com/chetto1983/aura/internal/mcp/manager"
 )
+
+// recipePolicy is the policy the bridge gives a mount of the shipped recipe `name`, as production
+// derives it: a hand-built policy once carried a field production never set for `mail`.
+func recipePolicy(t *testing.T, name string) bridgePolicy {
+	t.Helper()
+	entry, ok := mcpmanager.LookupCatalog(name)
+	if !ok {
+		t.Fatalf("%s recipe missing", name)
+	}
+	return managedBridgePolicy(entry.Server)
+}
 
 // crmMount serves the pinned Relaticle tool list from an echoing fixture, bridged with policy.
 func crmMount(t *testing.T, policy bridgePolicy) *MountedServer {
@@ -43,7 +55,7 @@ func TestCRMTableNamesOnlyServedTools(t *testing.T) {
 // The cockpit reaches exactly the table's tool for an entity and a verb, with the route's own
 // arguments; anything else never leaves Aura.
 func TestCRMRoutesReachOnlyTheirTool(t *testing.T) {
-	srv := crmMount(t, bridgePolicy{recipeSource: mcp.SourceRecipeCRM})
+	srv := crmMount(t, recipePolicy(t, mcpmanager.CRMServerName))
 	caller := NewCRMCaller(func() *MountedServer { return srv })
 	ctx := context.Background()
 
@@ -100,7 +112,7 @@ func TestCRMRoutesReachOnlyTheirTool(t *testing.T) {
 // A write carries only the fields its entity takes, each of its declared kind; nothing reaches the
 // CRM otherwise.
 func TestCRMWritesCarryOnlyTheirFields(t *testing.T) {
-	srv := crmMount(t, bridgePolicy{recipeSource: mcp.SourceRecipeCRM})
+	srv := crmMount(t, recipePolicy(t, mcpmanager.CRMServerName))
 	caller := NewCRMCaller(func() *MountedServer { return srv })
 	for name, c := range map[string]struct {
 		entity, verb string

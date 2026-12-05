@@ -14,9 +14,11 @@ var (
 
 const (
 	sourceRecipeCalendar = "recipe:calendar"
-	sourceRecipeMail     = "recipe:mail"
 	sourceRecipeWhatsApp = "recipe:whatsapp"
 )
+
+// SourceRecipeMail is the managed Gofer's source: the person's own mail, calendar and contacts.
+const SourceRecipeMail = "recipe:mail"
 
 // EgressPolicy is the resolved network posture for one managed MCP server. The
 // private authority set is intentionally opaque: callers construct policy from
@@ -70,7 +72,7 @@ func isTrustedBuiltInHTTPRecipe(server ManagedServer) bool {
 		return false
 	}
 	switch strings.TrimSpace(server.Source) {
-	case SourceRecipeMemory, SourceRecipeCRM, sourceRecipeCalendar, sourceRecipeMail, sourceRecipeWhatsApp:
+	case SourceRecipeMemory, SourceRecipeCRM, sourceRecipeCalendar, SourceRecipeMail, sourceRecipeWhatsApp:
 		return true
 	default:
 		return false

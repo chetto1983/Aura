@@ -10,6 +10,7 @@ import {
   type CRMFilter,
 } from './crmApi';
 import { CRMExportButton } from './CRMExportButton';
+import { CRMAddressBookDialog } from './import/CRMAddressBookDialog';
 import { CRMImportDialog } from './import/CRMImportDialog';
 import { IMPORTABLE } from './import/csvImport';
 import { CRMFilterSidebar } from './CRMFilterSidebar';
@@ -192,6 +193,7 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
             />
           )}
           {IMPORTABLE.has(entity) && <CRMImportDialog entity={entity} schema={schema.data} />}
+          {entity === 'people' && <CRMAddressBookDialog schema={schema.data} />}
           {WRITABLE.has(entity) && (
             <Button
               type="button"

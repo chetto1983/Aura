@@ -179,6 +179,7 @@ func wireAGUIServer(ctx context.Context, chat *chatEnv, store *cron.Store, sched
 	// than degrading. Best-effort, never boot-fatal.
 	aguiServer.SetMCPViews(chat.toolHandles.MCPViews, chat.cfg.MCPSandboxOrigin, chat.toolHandles.ViewCallers)
 	aguiServer.SetCRM(mcptools.NewCRMCaller(func() *mcptools.MountedServer { return chat.liveMCP.Host(mcpmanager.CRMServerName) }))
+	aguiServer.SetAddressBook(mcptools.NewAddressBook(func() *mcptools.MountedServer { return chat.liveMCP.Host(mcpmanager.MailServerName) }))
 	if views := chat.toolHandles.MCPViews.URIs(); len(views) > 0 {
 		slog.Info("mcp views available", "views", views, "sandbox_origin", chat.cfg.MCPSandboxOrigin)
 	}

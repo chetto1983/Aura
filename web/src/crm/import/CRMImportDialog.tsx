@@ -1,5 +1,4 @@
-import { useRef, useState, type ChangeEvent } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useState, type ChangeEvent } from 'react';
 import { Upload } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { CRMEntity, CRMSchema } from '../crmApi';
@@ -13,9 +12,10 @@ import {
   type Mapping,
   type ParsedCSV,
 } from './csvImport';
-import { runImport, type ImportProgress, type ImportResult } from './importRunner';
 import { CRMImportMapping } from './CRMImportMapping';
 import { CRMImportSummary } from './CRMImportSummary';
+import { CRMImportProgress } from './CRMImportProgress';
+import { useImportRun } from './useImportRun';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -28,11 +28,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
-type Step =
-  | { readonly step: 'file'; readonly error: string }
-  | { readonly step: 'map' }
-  | { readonly step: 'run'; readonly progress: ImportProgress }
-  | { readonly step: 'done'; readonly result: ImportResult };
+type Step = { readonly step: 'file'; readonly error: string } | { readonly step: 'map' };
 
 interface FileState {
   readonly name: string;
@@ -48,17 +44,15 @@ interface Props {
 /** Imports a CSV file: choose it, map its columns, watch the rows go, read what happened. */
 export function CRMImportDialog({ entity, schema }: Props) {
   const { t } = useTranslation();
-  const client = useQueryClient();
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<Step>({ step: 'file', error: '' });
   const [file, setFile] = useState<FileState | null>(null);
-  const abort = useRef<AbortController | null>(null);
+  const { run, start, stop, reset: resetRun } = useImportRun(entity);
   const rows = file === null ? [] : importRows(file.csv, file.mapping, entity, schema);
   const ready = rows.filter((row) => row.problems.length === 0).length;
 
   function reset(next: boolean) {
-    abort.current?.abort();
-    abort.current = null;
+    resetRun();
     setOpen(next);
     setStep({ step: 'file', error: '' });
     setFile(null);
@@ -86,24 +80,6 @@ export function CRMImportDialog({ entity, schema }: Props) {
     setStep({ step: 'map' });
   }
 
-  async function start() {
-    const controller = new AbortController();
-    abort.current = controller;
-    setStep({ step: 'run', progress: { done: 0, total: rows.length, waiting: 0 } });
-    const result = await runImport(entity, rows, {
-      signal: controller.signal,
-      onProgress: (progress) => {
-        setStep({ step: 'run', progress });
-      },
-    });
-    // Closed while running: the dialog was reset, and this run's summary has nowhere to go.
-    if (abort.current !== controller) return;
-    abort.current = null;
-    // The rows changed the lists, the records and the counts on the records they link to.
-    void client.invalidateQueries({ queryKey: ['crm'] });
-    setStep({ step: 'done', result });
-  }
-
   const entityName = t(`crm.tabs.${entity}`).toLowerCase();
   return (
     <>
@@ -124,7 +100,7 @@ export function CRMImportDialog({ entity, schema }: Props) {
             <DialogTitle>{t('crm.import.title', { entity: entityName })}</DialogTitle>
             <DialogDescription>{t(`crm.import.fileHint.${entity}`)}</DialogDescription>
           </DialogHeader>
-          {step.step === 'file' && (
+          {run.state === 'idle' && step.step === 'file' && (
             <div className="flex flex-col gap-2">
               <Label htmlFor="crm-import-file">{t('crm.import.file')}</Label>
               <Input
@@ -142,7 +118,7 @@ export function CRMImportDialog({ entity, schema }: Props) {
               )}
             </div>
           )}
-          {step.step === 'map' && file !== null && (
+          {run.state === 'idle' && step.step === 'map' && file !== null && (
             <>
               {file.csv.dropped > 0 && (
                 <p className="text-sm text-text-muted">
@@ -184,7 +160,7 @@ export function CRMImportDialog({ entity, schema }: Props) {
                   type="button"
                   disabled={ready === 0}
                   onClick={() => {
-                    void start();
+                    void start(rows);
                   }}
                 >
                   {t('crm.import.start', { count: ready })}
@@ -192,42 +168,13 @@ export function CRMImportDialog({ entity, schema }: Props) {
               </DialogFooter>
             </>
           )}
-          {step.step === 'run' && (
-            <div className="flex flex-col gap-3">
-              <progress
-                className="h-2 w-full"
-                max={step.progress.total}
-                value={step.progress.done}
-                aria-label={t('crm.import.running', {
-                  done: step.progress.done,
-                  total: step.progress.total,
-                })}
-              />
-              <p role="status" className="text-sm text-text">
-                {t('crm.import.running', { done: step.progress.done, total: step.progress.total })}
-                {step.progress.waiting > 0 &&
-                  ` · ${t('crm.import.waiting', { seconds: step.progress.waiting })}`}
-              </p>
-              <DialogFooter>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    abort.current?.abort();
-                  }}
-                >
-                  {t('crm.import.cancel')}
-                </Button>
-              </DialogFooter>
-            </div>
-          )}
-          {step.step === 'done' && file !== null && (
+          {run.state === 'run' && <CRMImportProgress progress={run.progress} onStop={stop} />}
+          {run.state === 'done' && file !== null && (
             <>
               <CRMImportSummary
-                result={step.result}
+                result={run.result}
                 rows={rows}
-                csv={file.csv}
-                fileName={file.name}
+                file={{ csv: file.csv, name: file.name }}
               />
               <DialogFooter>
                 <Button
