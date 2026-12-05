@@ -1,18 +1,43 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Search } from 'lucide-react';
+import { Plus, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { fetchAllOpportunities, fetchCRMList, fetchCRMSchema, type CRMEntity } from './crmApi';
+import {
+  fetchAllRecords,
+  fetchCRMList,
+  fetchCRMSchema,
+  type CRMEntity,
+  type CRMFilter,
+} from './crmApi';
+import { CRMExportButton } from './CRMExportButton';
+import { CRMFilterSidebar } from './CRMFilterSidebar';
+import {
+  hasFilters,
+  listFilter,
+  NO_FILTERS,
+  SORTS,
+  toggleFields,
+  type CRMListFilters,
+} from './crmFilters';
 import { crmErrorText } from './crmModel';
 import { CRMPipeline } from './CRMPipeline';
-import { CRMRecordPanel } from './CRMRecordPanel';
+import { CRMRecordPanel, WRITABLE } from './CRMRecordPanel';
 import { CRMTable } from './CRMTable';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import './crm.css';
+
+/** Relaticle's source, which AGPLv3 §13 asks the cockpit to offer beside the CRM it serves: the
+ * upstream release docker/aura-crm's FROM pins (.github/upstream-watch.tsv), and the overlay Aura
+ * builds on it. Move UPSTREAM_SOURCE with the pin. */
+const UPSTREAM_SOURCE = 'https://github.com/relaticle/relaticle/tree/v3.14.1';
+const OVERLAY_SOURCE = 'https://github.com/chetto1983/aura/tree/master/docker/aura-crm';
 
 const ENTITIES = ['people', 'companies', 'opportunities'] as const satisfies readonly CRMEntity[];
 const SEARCH_DELAY_MS = 250;
+const NEW = '\u0000new';
 
 type DealsView = 'pipeline' | 'list';
 
@@ -28,6 +53,15 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
   const [page, setPage] = useState(1);
+  const [sort, setSort] = useState(SORTS.people[0] ?? '');
+  // The filters chosen, and the filter they make: its date bounds are taken when the choice is
+  // made, so a list stays one cached query.
+  const [filters, setFilters] = useState<{ chosen: CRMListFilters; filter: CRMFilter | null }>({
+    chosen: NO_FILTERS,
+    filter: null,
+  });
+  const { filter } = filters;
+  // A record's id, NEW for the form of a new one, null for none.
   const [selected, setSelected] = useState<string | null>(null);
 
   useEffect(() => {
@@ -42,15 +76,15 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
 
   const pipeline = entity === 'opportunities' && dealsView === 'pipeline';
   const list = useQuery({
-    queryKey: ['crm', entity, 'list', page, q],
-    queryFn: () => fetchCRMList(entity, { page, q }),
+    queryKey: ['crm', entity, 'list', page, q, sort, filter],
+    queryFn: () => fetchCRMList(entity, { page, q, sort, filter }),
     placeholderData: keepPreviousData,
     retry: false,
     enabled: !pipeline,
   });
   const deals = useQuery({
     queryKey: ['crm', 'opportunities', 'all'],
-    queryFn: fetchAllOpportunities,
+    queryFn: () => fetchAllRecords('opportunities'),
     retry: false,
     enabled: pipeline,
   });
@@ -61,6 +95,7 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
     retry: false,
   });
   const stages = schema.data?.custom_fields.stage?.options ?? [];
+  const toggles = useMemo(() => toggleFields(schema.data), [schema.data]);
   const failed = pipeline ? deals.error : list.error;
 
   function selectEntity(next: CRMEntity) {
@@ -69,6 +104,15 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
     setSearch('');
     setQ('');
     setPage(1);
+    setSort(SORTS[next][0] ?? '');
+    setFilters({ chosen: NO_FILTERS, filter: null });
+  }
+
+  /** Opens a record of any entity: a person's company, a company's people. */
+  function openRecord(target: CRMEntity, id: string) {
+    if (target !== entity) selectEntity(target);
+    if (target === 'opportunities') setDealsView('list');
+    setSelected(id);
   }
 
   return (
@@ -106,6 +150,19 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
             </ToggleGroup>
           )}
           {!pipeline && (
+            <Select
+              size="sm"
+              aria-label={t('crm.sort.label')}
+              className="w-48"
+              value={sort}
+              onValueChange={(value) => {
+                setSort(value);
+                setPage(1);
+              }}
+              options={SORTS[entity].map((value) => ({ value, label: t(`crm.sort.${value}`) }))}
+            />
+          )}
+          {!pipeline && (
             <label className="relative">
               <span className="sr-only">{t('crm.search')}</span>
               <Search
@@ -123,6 +180,27 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
               />
             </label>
           )}
+          {!pipeline && (
+            <CRMExportButton
+              entity={entity}
+              q={q}
+              sort={sort}
+              filter={filter}
+              schema={schema.data}
+            />
+          )}
+          {WRITABLE.has(entity) && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                setSelected(NEW);
+              }}
+            >
+              <Plus aria-hidden="true" />
+              {t(`crm.form.new.${entity}`)}
+            </Button>
+          )}
         </div>
       </header>
       {failed !== null && (
@@ -136,6 +214,16 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
         </p>
       )}
       <div className="flex min-h-0 min-w-0 flex-1">
+        {!pipeline && entity !== 'opportunities' && (
+          <CRMFilterSidebar
+            filters={filters.chosen}
+            toggles={toggles}
+            onChange={(next) => {
+              setFilters({ chosen: next, filter: listFilter(next, new Date()) });
+              setPage(1);
+            }}
+          />
+        )}
         {pipeline ? (
           deals.data !== undefined ? (
             <CRMPipeline stages={stages} deals={deals.data.items} onOpen={setSelected} />
@@ -145,13 +233,18 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
         ) : list.data !== undefined ? (
           list.data.total === 0 ? (
             <p role="status" className="grid flex-1 place-items-center text-sm text-text-muted">
-              {q === '' ? t('crm.empty') : t('crm.noMatch', { q })}
+              {q !== ''
+                ? t('crm.noMatch', { q })
+                : hasFilters(filters.chosen)
+                  ? t('crm.noFilterMatch')
+                  : t('crm.empty')}
             </p>
           ) : (
             <CRMTable
               entity={entity}
               page={list.data}
-              selectedId={selected}
+              toggles={toggles}
+              selectedId={selected === NEW ? null : selected}
               onOpen={setSelected}
               onPage={setPage}
             />
@@ -161,16 +254,37 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
         )}
         {selected !== null && (
           <CRMRecordPanel
+            key={`${entity}:${selected}`}
             entity={entity}
-            id={selected}
+            id={selected === NEW ? null : selected}
             schema={schema.data}
+            onOpen={openRecord}
             onClose={() => {
               setSelected(null);
             }}
           />
         )}
       </div>
+      <footer className="flex justify-end gap-1 border-t border-border px-3 py-1 text-xs text-text-muted">
+        <span>{t('crm.source.label')}</span>
+        <SourceLink href={UPSTREAM_SOURCE}>{t('crm.source.upstream')}</SourceLink>
+        <span aria-hidden="true">·</span>
+        <SourceLink href={OVERLAY_SOURCE}>{t('crm.source.overlay')}</SourceLink>
+      </footer>
     </section>
+  );
+}
+
+function SourceLink({ href, children }: { readonly href: string; readonly children: ReactNode }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="underline underline-offset-2 hover:text-text"
+    >
+      {children}
+    </a>
   );
 }
 

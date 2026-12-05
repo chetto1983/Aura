@@ -38,26 +38,98 @@ export function formatDay(day: string, language: string): string {
   }).format(new Date(`${day}T12:00:00`));
 }
 
-export function crmRow(entity: CRMEntity, record: CRMRecord, language: string): CRMRow {
+const MINUTE_MS = 60_000;
+
+/** "5 minutes ago", "yesterday", "3 months ago": Atomic's last-activity column, in the locale's
+ * own words. */
+export function relativeTime(iso: string, now: number, language: string): string {
+  const format = new Intl.RelativeTimeFormat(language, { numeric: 'auto' });
+  const minutes = Math.round((Date.parse(iso) - now) / MINUTE_MS);
+  if (minutes === 0) return format.format(0, 'second');
+  const steps = [
+    [60, 'minute'],
+    [24, 'hour'],
+    [30, 'day'],
+    [12, 'month'],
+  ] as const;
+  let value = minutes;
+  for (const [size, unit] of steps) {
+    if (Math.abs(value) < size) return format.format(value, unit);
+    value = Math.round(value / size);
+  }
+  return format.format(value, 'year');
+}
+
+/** The two letters an avatar shows: the first of the first two words. */
+export function initials(name: string): string {
+  const words = name
+    .replace(/\[[^\]]*\]/g, ' ')
+    .trim()
+    .split(/\s+/);
+  return words
+    .slice(0, 2)
+    .map((word) => word.charAt(0).toUpperCase())
+    .join('');
+}
+
+/** A hue the same name always gets, so a person keeps their colour across lists. */
+export function avatarHue(name: string): number {
+  let hash = 0;
+  for (const char of name) hash = (hash * 31 + (char.codePointAt(0) ?? 0)) % 360;
+  return hash;
+}
+
+export interface RowContext {
+  readonly language: string;
+  readonly now: number;
+  readonly t: TFunction;
+}
+
+/** The second line under a name: a person's role at their company, a company's domain. */
+function subtitle(entity: CRMEntity, record: CRMRecord, t: TFunction): string {
+  const fields = record.attributes.custom_fields;
+  if (entity === 'companies') return firstValue(fields.domains);
+  const role = fieldText(fields.job_title);
+  const company = record.company?.name ?? '';
+  if (role !== '' && company !== '') return t('crm.row.roleAt', { role, company });
+  return role || company;
+}
+
+/** The labels of the toggle fields a record has on (a company's ICP), shown beside its name. */
+function badges(record: CRMRecord, toggles: readonly (readonly [string, string])[]): string {
+  return toggles
+    .filter(([code]) => record.attributes.custom_fields[code] === true)
+    .map(([, label]) => label)
+    .join(' ');
+}
+
+export function crmRow(
+  entity: CRMEntity,
+  record: CRMRecord,
+  context: RowContext,
+  toggles: readonly (readonly [string, string])[] = [],
+): CRMRow {
   const { attributes } = record;
+  const { language, now, t } = context;
   const fields = attributes.custom_fields;
-  const updated = formatDay(attributes.updated_at.slice(0, 10), language);
+  const updated = relativeTime(attributes.updated_at, now, language);
+  const named = {
+    id: record.id,
+    name: attributes.name,
+    subtitle: subtitle(entity, record, t),
+    badges: badges(record, toggles),
+  };
   switch (entity) {
     case 'people':
       return {
-        id: record.id,
-        name: attributes.name,
-        company: record.company?.name ?? '',
-        job_title: fieldText(fields.job_title),
+        ...named,
         email: firstValue(fields.emails),
         phone: firstValue(fields.phone_number),
         updated,
       };
     case 'companies':
       return {
-        id: record.id,
-        name: attributes.name,
-        domain: firstValue(fields.domains),
+        ...named,
         people: attributes.people_count ?? 0,
         deals: attributes.opportunities_count ?? 0,
         updated,
@@ -77,17 +149,14 @@ export function crmRow(entity: CRMEntity, record: CRMRecord, language: string): 
 
 const COLUMN_KEYS: Readonly<Record<CRMEntity, readonly (readonly [string, string, number])[]>> = {
   people: [
-    ['company', 'company', 220],
-    ['job_title', 'jobTitle', 200],
     ['email', 'email', 240],
-    ['phone', 'phone', 150],
-    ['updated', 'updated', 120],
+    ['phone', 'phone', 160],
+    ['updated', 'updated', 150],
   ],
   companies: [
-    ['domain', 'domain', 220],
-    ['people', 'people', 100],
+    ['people', 'people', 110],
     ['deals', 'deals', 110],
-    ['updated', 'updated', 120],
+    ['updated', 'updated', 150],
   ],
   opportunities: [
     ['company', 'company', 220],
@@ -97,9 +166,20 @@ const COLUMN_KEYS: Readonly<Record<CRMEntity, readonly (readonly [string, string
   ],
 };
 
-export function crmColumns(entity: CRMEntity, t: TFunction): IColumnConfig[] {
+/** The name column: contacts and companies show it with an avatar and a second line. */
+export function crmColumns(
+  entity: CRMEntity,
+  t: TFunction,
+  nameCell?: IColumnConfig['cell'],
+): IColumnConfig[] {
   return [
-    { id: 'name', header: t('crm.columns.name'), flexgrow: 1, resize: true },
+    {
+      id: 'name',
+      header: t('crm.columns.name'),
+      flexgrow: 1,
+      resize: true,
+      ...(nameCell !== undefined && entity !== 'opportunities' ? { cell: nameCell } : {}),
+    },
     ...COLUMN_KEYS[entity].map(([id, label, width]) => ({
       id,
       header: t(`crm.columns.${label}`),

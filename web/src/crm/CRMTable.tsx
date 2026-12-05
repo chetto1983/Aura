@@ -4,27 +4,35 @@ import { Locale } from '@svar-ui/react-core';
 import { useTranslation } from 'react-i18next';
 import '@/styles/svarWidgets';
 import type { CRMEntity, CRMPage } from './crmApi';
+import { CRMNameCell } from './CRMCells';
 import { crmColumns, crmRow } from './crmModel';
 import { documentsWords } from '@/documents/documentsLocale';
 import { useThemeMode } from '@/theme/useThemeMode';
 import { Button } from '@/components/ui/button';
+import { useNow } from '@/lib/useNow';
 
 interface Props {
   readonly entity: CRMEntity;
   readonly page: CRMPage;
+  /** The schema's toggle fields, shown as a badge beside the name of a record that has one on. */
+  readonly toggles: readonly (readonly [string, string])[];
   readonly selectedId: string | null;
   readonly onOpen: (id: string) => void;
   readonly onPage: (page: number) => void;
 }
 
 /** One entity's list: SVAR Grid over a page of Relaticle's records, and the pager under it. */
-export function CRMTable({ entity, page, selectedId, onOpen, onPage }: Props) {
+export function CRMTable({ entity, page, toggles, selectedId, onOpen, onPage }: Props) {
   const { t, i18n } = useTranslation();
   const Theme = useThemeMode() === 'light' ? Willow : WillowDark;
-  const columns = useMemo(() => crmColumns(entity, t), [entity, t]);
+  const now = useNow(60_000);
+  const columns = useMemo(() => crmColumns(entity, t, CRMNameCell), [entity, t]);
   const rows = useMemo(
-    () => page.items.map((record) => ({ ...crmRow(entity, record, i18n.language) })),
-    [entity, page.items, i18n.language],
+    () =>
+      page.items.map((record) => ({
+        ...crmRow(entity, record, { language: i18n.language, now, t }, toggles),
+      })),
+    [entity, page.items, i18n.language, now, t, toggles],
   );
   const openRef = useRef(onOpen);
   useEffect(() => {
@@ -47,6 +55,7 @@ export function CRMTable({ entity, page, selectedId, onOpen, onPage }: Props) {
               columns={columns}
               init={init}
               select={true}
+              sizes={{ rowHeight: entity === 'opportunities' ? 36 : 52 }}
               selectedRows={selectedId === null ? [] : [selectedId]}
             />
           </Locale>
