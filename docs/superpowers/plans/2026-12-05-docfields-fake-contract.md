@@ -60,11 +60,31 @@ contract runs on `Memory` in a unit test, and on the real store under `arcadedb_
 
 ## Task 2: the assets trash tests on `Memory`
 
-- [ ] **Fixture.** `trashFixture` builds on `Memory`, wrapped by a call-recording spy. `faultyMarks`
+- [x] **Fixture.** `trashFixture` builds on `Memory`, wrapped by a call-recording spy. `faultyMarks`
   wraps it for the failure paths.
-- [ ] **Delete** `fakeTrashMarks`, `trashFields` and `purge`. Tests that read the fake's map
+- [x] **Delete** `fakeTrashMarks`, `trashFields` and `purge`. Tests that read the fake's map
   read the store.
-- [ ] **Run** the whole `internal/assets` suite with `-race`. A red test is either a divergence
+- [x] **Run** the whole `internal/assets` suite with `-race`. A red test is either a divergence
   the old fake hid, which is fixed in the code, or a test that relied on the fake, which is
   rewritten with the reason in the commit body.
-- [ ] **Commit.** Stop and evaluate with the operator.
+- [x] **Commit.** Stop and evaluate with the operator.
+
+**As built (2026-12-05).**
+- **The spy.** `trashStore` in `filemanager_trash_test.go` wraps `docfieldstest.Memory`:
+  - it records the calls the store took, and only those, since a failed call changed nothing;
+  - it injects a failing mark, clear or field write, an identity whose expiry list fails, and a
+    stale expiry list.
+- **What went.** `fakeTrashMarks`, `trashFields` and `faultyMarks` were deleted.
+  - Tests that read the fake's map now read `TrashList` and `Trashed`, or the marks and clears
+    the store took.
+  - The reserved-key restore now marks and moves that key through the store, where it used to
+    write into the fake's map.
+- **Result.** The whole `internal/assets` suite passed with `-race` at the first run on `Memory`.
+  The old fake hid no defect in the trash code.
+- **Stronger assertions.**
+  - A failed restore must leave the document in `TrashList`, where before the only check was that
+    nothing was cleared.
+  - A failed purge must leave it in `TrashList` too.
+  - A second trash of a gone key must leave exactly one entry.
+- **Not moved.** `fakeFields`, the call recorder of the non-trash file-manager tests, stays. It
+  holds no state for a contract to compare (spec decision 4).
