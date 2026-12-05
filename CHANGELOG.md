@@ -5,6 +5,21 @@ Notable changes to Aura, newest first. Each section is also the text of its
 
 ## Unreleased
 
+### A team CRM the agent writes as each person
+
+- Relaticle 3.14.1 now runs on the appliance as one CRM the whole team shares. Install `crm` from
+  the cockpit's catalog. The agent reads and writes contacts, companies, deals, tasks and notes as
+  the person it works for, and Relaticle names that person as the writer of each record. Creates
+  and updates run without asking; a delete waits for your card. Relaticle's email tools are left
+  out.
+- Each person is signed in with the token Aura already gives its own sidecars. The first time a
+  person is seen, the CRM creates their user and makes them a member of the team workspace.
+- The CRM speaks Italian: field names, pipeline stages and validation errors. A few "not found"
+  messages are still in English, because Relaticle writes them in its code.
+- Its data is a database of its own in Aura's Postgres. The nightly backup does not include it yet.
+  Its image is updated like the others, and on an appliance installed before the CRM, the first
+  update creates the CRM's secrets.
+
 ### Memory speaks MCP 2026-07-28
 
 - The memory server now answers the stateless 2026-07-28 protocol, as calendar, mail and whatsapp
