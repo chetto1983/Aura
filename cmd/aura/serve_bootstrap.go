@@ -32,19 +32,12 @@ type bootstrapProvider interface {
 	OperatorUserID(context.Context) (string, error)
 }
 
-// firstPartyGrantProvisioner mints the identity-scoped grants for the MCP sidecars Aura
-// ships. It is OPTIONAL, unlike every other dependency here: a deployment can lack the
-// authorization server that issues them and must still be able to create its operator.
-type firstPartyGrantProvisioner interface {
-	EnsureIdentity(ctx context.Context, identityID string) error
-}
-
 func wireBootstrapService(
 	server bootstrapServer,
 	pool *pgxpool.Pool,
 	provider bootstrapProvider,
 	memory agui.MemoryProvisioner,
-	grants firstPartyGrantProvisioner,
+	grants agui.FirstPartyGrantProvisioner, // optional: no authorization server, no grants
 	resources bootstrapResources,
 ) bool {
 	if isNilDependency(server) || pool == nil || isNilDependency(provider) || isNilDependency(memory) {
@@ -92,7 +85,7 @@ type firstOperatorBootstrapService struct {
 	operator       bootstrapProvider
 	pool           *pgxpool.Pool
 	memory         agui.MemoryProvisioner
-	grants         firstPartyGrantProvisioner
+	grants         agui.FirstPartyGrantProvisioner
 	resources      bootstrapResources
 	identityDelete agui.IdentityDeleter
 }

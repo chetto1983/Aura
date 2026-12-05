@@ -355,6 +355,7 @@ func (s *onboardingService) Provision(ctx context.Context, requesterIdentityID, 
 	// nothing, so the new operator still sees their own first-run form. Best-effort: a
 	// profile write failure does NOT roll back the (committed) loginable identity.
 	s.persistProfile(ctx, in.Seed, identityID)
+	s.provisionFirstPartyGrants(ctx, identityID)
 
 	resp := OnboardingProvisionResponse{IdentityID: identityID}
 	if botName := s.resolveBotName(ctx); in.LinkTelegram && botName != "" {
