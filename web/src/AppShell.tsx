@@ -50,6 +50,7 @@ const GraphExplorer = lazy(() => import('./graph/GraphExplorer'));
 const GovernanceWorkspace = lazy(() => import('./governance/GovernanceWorkspace'));
 const DocumentsSurface = lazy(() => import('./documents/DocumentsSurface'));
 const BoardWorkspace = lazy(() => import('./board/BoardWorkspace'));
+const CRMWorkspace = lazy(() => import('./crm/CRMWorkspace'));
 const SettingsWorkspace = lazy(() => import('./settings/SettingsWorkspace'));
 
 const OnboardingWizard = lazy(() => import('./onboarding/OnboardingWizard'));
@@ -372,6 +373,8 @@ export function AppShell() {
               <DocumentsSurface mobileMenu={documentsMobileMenu} />
             ) : surface === 'board' ? (
               <BoardWorkspace mobileMenu={documentsMobileMenu} onDiscuss={discussCard} />
+            ) : surface === 'crm' ? (
+              <CRMWorkspace mobileMenu={documentsMobileMenu} />
             ) : surface === 'settings' ? (
               <SettingsWorkspace onCreateIdentity={openCreateIdentity} />
             ) : (
