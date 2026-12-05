@@ -41,6 +41,13 @@ func faulty(browser *Browser) *faultyStore {
 	return store
 }
 
+// unresolvable is an owner's bucket that cannot be resolved, after the record was found: an
+// empty identity is refused earlier, by the store's own lookup. The factory is set because
+// without one resolveObjects takes the shared store.
+func unresolvable() *ObjectResolverBundle {
+	return &ObjectResolverBundle{Resolver: fakeResolver{err: errStoreDown}, PerIdentityStore: (&recordingFactory{}).factory}
+}
+
 func trashOf(t *testing.T, browser *Browser, key string) docfields.TrashedDocument {
 	t.Helper()
 	trashed, err := browser.TrashKey(t.Context(), "owner-1", key)
@@ -128,7 +135,7 @@ func TestARestoreThatFailsLeavesTheDocumentInTheTrash(t *testing.T) {
 		name, identity string
 		inject         func(*Browser, docfields.TrashedDocument)
 	}{
-		{"no identity", "", func(*Browser, docfields.TrashedDocument) {}},
+		{"the bucket cannot be resolved", "owner-1", func(b *Browser, _ docfields.TrashedDocument) { b.PerIdentity = unresolvable() }},
 		{"the original key's head fails", "owner-1", func(b *Browser, d docfields.TrashedDocument) { faulty(b).headKey = d.OriginalKey }},
 		{"the trashed copy's head fails", "owner-1", func(b *Browser, d docfields.TrashedDocument) { faulty(b).headKey = d.TrashKey }},
 		{"the copy back fails", "owner-1", func(b *Browser, _ docfields.TrashedDocument) { faulty(b).copyErr = errStoreDown }},
@@ -178,7 +185,7 @@ func TestAPurgeThatFailsKeepsTheTrashedBytes(t *testing.T) {
 		name, identity string
 		inject         func(*Browser)
 	}{
-		{"no identity", "", func(*Browser) {}},
+		{"the bucket cannot be resolved", "owner-1", func(b *Browser) { b.PerIdentity = unresolvable() }},
 		{"the row lookup fails", "owner-1", func(b *Browser) {
 			b.Rows = rowsFailing{fakeAssetStore: newFakeAssetStore(), lookup: errStoreDown}
 		}},
