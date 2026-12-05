@@ -23,6 +23,7 @@ export AURA_IMAGE="$registry/aura:edge"
 export AURA_CADDY_IMAGE="$registry/aura-caddy:edge"
 export AURA_CLOUDFLARED_IMAGE="$registry/aura-cloudflared:edge"
 export AURA_INGEST_IMAGE="$registry/aura-ingest:edge"
+export AURA_CRM_IMAGE="$registry/aura-crm:edge"
 export AURA_ARCADEDB_MCP_IMAGE="$registry/aura-arcadedb-mcp:edge"
 
 # --env-file /dev/null: a developer's .env must not change what the scan reads.

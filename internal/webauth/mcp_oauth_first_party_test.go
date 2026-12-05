@@ -72,7 +72,7 @@ func TestIssueFirstPartyTokenMintsTheBrowserExchangeClaimShape(t *testing.T) {
 		t.Fatalf("IssueFirstPartyToken: %v", err)
 	}
 
-	want := mcpTokenClaims(resource, mcp.AuraOAuthToolsScope, identity)
+	want := mcpTokenClaims(resource, mcp.AuraOAuthToolsScope, identity, MCPProfile{})
 	for key, value := range want {
 		if got := jwtStub.claims[key]; got != value {
 			t.Errorf("claim %q = %#v, want %#v", key, got, value)

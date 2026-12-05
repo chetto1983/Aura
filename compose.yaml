@@ -398,6 +398,8 @@ services:
       AURA_DB_MIGRATE_URL: postgres://${AURA_DB_MIGRATE_ROLE:-aura_migrate}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD required in .env}@postgres:5432/${POSTGRES_DB:-aura}?sslmode=disable
       AURA_DB_BOOTSTRAP_URL: postgres://${POSTGRES_USER:-aura}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD required in .env}@postgres:5432/${POSTGRES_DB:-aura}?sslmode=disable
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD required in .env}
+      # Creates the team CRM's database and role (aura-crm); unset, the CRM gets none.
+      AURA_CRM_DB_PASSWORD: ${AURA_CRM_DB_PASSWORD:-}
     volumes:
       - aura-home:/var/lib/aura
 
@@ -1479,6 +1481,94 @@ services:
       retries: 12
       start_period: 20s
 
+  # Relaticle, the team CRM, built in docker/aura-crm: the `crm` recipe. Its MCP signs each identity
+  # in by the token Aura mints, whose email and name claims make the person a member of the one
+  # team workspace, created the first time they are seen. The service always runs; the recipe is
+  # installed per identity and is not default-on. Its database is aura_crm in Aura's Postgres,
+  # created by `aura db migrate`; Relaticle runs its own migrations at start (AUTORUN_ENABLED),
+  # so the worker and the scheduler wait for it.
+  aura-crm:
+    build:
+      context: .
+      dockerfile: docker/aura-crm/Dockerfile
+    image: ${AURA_CRM_IMAGE:-aura-crm:local}
+    pull_policy: ${AURA_CRM_PULL_POLICY:-never}
+    container_name: aura-crm
+    restart: unless-stopped
+    depends_on:
+      aura-migrate:
+        condition: service_completed_successfully
+      aura:
+        condition: service_started
+    environment: &aura-crm-env
+      AUTORUN_ENABLED: "true"
+      APP_ENV: production
+      # Laravel encrypts cookies and encrypted columns with it, so it is generated once and kept
+      # (scripts/install_env.sh, scripts/appliance_posture.sh).
+      APP_KEY: ${AURA_CRM_APP_KEY:-}
+      # Laravel answers 400 to a Host it does not trust: the APP_URL host and TRUSTED_HOSTS. Aura
+      # dials the Compose name, a native Aura the loopback publish.
+      APP_URL: http://aura-crm:8080
+      TRUSTED_HOSTS: 127.0.0.1
+      LOG_CHANNEL: stderr
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_DATABASE: aura_crm
+      DB_USERNAME: aura_crm
+      DB_PASSWORD: ${AURA_CRM_DB_PASSWORD:-}
+      CACHE_STORE: database
+      SESSION_DRIVER: database
+      QUEUE_CONNECTION: database
+      BROADCAST_CONNECTION: log
+      MAIL_MAILER: log
+      NGINX_LISTEN_IP_PROTOCOL: ipv4
+      AURA_CRM_ISSUER: http://127.0.0.1:9080
+      AURA_CRM_JWKS_URL: http://aura:9080/oauth/jwks
+      # The recipe URL as the daemon dials it, the Compose name here and the loopback on a host;
+      # the guard compares them without a trailing slash.
+      AURA_CRM_AUDIENCES: http://aura-crm:8080/mcp,http://127.0.0.1:8098/mcp
+    volumes:
+      - aura-crm-storage:/var/www/html/storage/app
+    ports:
+      - "127.0.0.1:${AURA_CRM_PORT:-8098}:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-H", "Host: aura-crm:8080", "http://localhost:8080/up"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  aura-crm-worker:
+    image: ${AURA_CRM_IMAGE:-aura-crm:local}
+    pull_policy: ${AURA_CRM_PULL_POLICY:-never}
+    container_name: aura-crm-worker
+    restart: unless-stopped
+    command: ["php", "/var/www/html/artisan", "queue:work", "--queue=default,imports", "--tries=3"]
+    depends_on:
+      aura-crm:
+        condition: service_healthy
+    environment:
+      <<: *aura-crm-env
+      AUTORUN_ENABLED: "false"
+    volumes:
+      - aura-crm-storage:/var/www/html/storage/app
+
+  aura-crm-scheduler:
+    image: ${AURA_CRM_IMAGE:-aura-crm:local}
+    pull_policy: ${AURA_CRM_PULL_POLICY:-never}
+    container_name: aura-crm-scheduler
+    restart: unless-stopped
+    command: ["php", "/var/www/html/artisan", "schedule:work"]
+    depends_on:
+      aura-crm:
+        condition: service_healthy
+    environment:
+      <<: *aura-crm-env
+      AUTORUN_ENABLED: "false"
+    volumes:
+      - aura-crm-storage:/var/www/html/storage/app
+
   # Optional LOCAL chat-LLM — run Aura fully offline on llama.cpp instead of OpenRouter.
   # Opt-in via profile, not via a fourth compose file:
   #   COMPOSE_PROFILES=localllm docker compose up -d
@@ -1779,6 +1869,7 @@ volumes:
   aura-stt-models:
   aura-pim-data:
   aura-gofer-data:
+  aura-crm-storage:
   aura-prometheus:
   aura-tempo:
   aura-grafana:

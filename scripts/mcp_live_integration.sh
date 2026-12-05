@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The mcp_live_integration tier (internal/webauth/mcp_resources_live_integration_test.go):
 # the three first-party MCP resource servers behind a real `aura serve` as their OAuth issuer,
-# each proving that one subject's token never reaches another subject's data.
+# each proving that one subject's token never reaches another subject's data, and the team CRM
+# (mcp_crm_live_integration_test.go), proving that each subject is signed in as its own person.
 #
 # It brings up, on the host network, what the tier talks to and nothing else:
 #   - its own Postgres container on 127.0.0.1:5434 (scripts/lib/disposable_stack.sh,
@@ -15,9 +16,11 @@
 #     internal/mcp/testdata/pim-appsettings.json (the PIM refuses a tenant-written account that
 #     reads its own disk, so the two subjects' fixture accounts are the operator's);
 #   - the published WhatsApp MCP on 8092 (bridge on 8094), its store a fresh directory of this
-#     run, bind-mounted so the tier can seed each tenant's SQLite.
+#     run, bind-mounted so the tier can seed each tenant's SQLite;
+#   - the team CRM on 8098 (PHP-FPM on 9000 inside it), built from docker/aura-crm, on the database
+#     aura_crm that the run's `aura db migrate` creates in the throwaway Postgres.
 # Then it runs the tier and removes all of it: Postgres and ArcadeDB run with --rm, which takes their
-# anonymous volumes with them; the PIM and WhatsApp containers go by docker rm -f -v, and the
+# anonymous volumes with them; the PIM, WhatsApp and CRM containers go by docker rm -f -v, and the
 # temporary directory with the bind-mounted store.
 #
 # What it reaches outside that: the Docker daemon (it pulls and runs the images above), the
@@ -40,7 +43,7 @@
 # The caller provides only the embedding sidecar: AURA_EMBED_BASE_URL, AURA_EMBED_MODEL_DIR
 # (holding the GGUF a strict boot hashes), AURA_EMBED_REVISION and AURA_EMBED_FINGERPRINT.
 # ci.yml's mcp-live-integration-test job is the reference caller.
-# Needs loopback 2490, 5434, 8092, 8093, 8094, 8096 and 9080 free.
+# Needs loopback 2490, 5434, 8092, 8093, 8094, 8096, 8098, 9000 and 9080 free.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 # shellcheck source=scripts/lib/disposable_stack.sh
@@ -64,10 +67,11 @@ PG_CONTAINER=aura-postgres-mcp-live
 ARCADE=aura-arcadedb-mcp-live
 PIM=aura-pim-mcp-live
 WHATSAPP=aura-whatsapp-mcp-live
+CRM=aura-crm-mcp-live
 # What a previous run killed before its trap ran left behind would hold the ports below. Only this
 # script's own names are removed.
-docker rm -f -v "$PG_CONTAINER" "$ARCADE" "$PIM" "$WHATSAPP" >/dev/null 2>&1 || true
-for port in "$ARCADE_PORT" "$PG_PORT" 8092 8093 8094 8096 9080; do
+docker rm -f -v "$PG_CONTAINER" "$ARCADE" "$PIM" "$WHATSAPP" "$CRM" >/dev/null 2>&1 || true
+for port in "$ARCADE_PORT" "$PG_PORT" 8092 8093 8094 8096 8098 9000 9080; do
   if (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then
     echo "FATAL: 127.0.0.1:$port is already in use" >&2
     exit 1
@@ -78,6 +82,7 @@ ARCADE_IMAGE="$(sed -nE 's/^    image: (arcadedata\/arcadedb:[^[:space:]]+)$/\1/
 [ -n "$ARCADE_IMAGE" ] || { echo "FATAL: no arcadedb image in compose.yaml" >&2; exit 1; }
 PIM_IMAGE="${AURA_PIM_MCP_DEV_IMAGE:-ghcr.io/chetto1983/aura-pim-mcp:68f8935ce8df6d8c18315d8e7ad617aac7768410}"
 WHATSAPP_IMAGE="${AURA_WHATSAPP_MCP_DEV_IMAGE:-ghcr.io/chetto1983/whatsapp-mcp:0.3.3@sha256:e276c07690ef9f86d0dca121fab6c7809d9cce947809d3c4f9a1510fe82e637e}"
+CRM_IMAGE=aura-crm:mcp-live
 random_hex() { od -An -tx1 -N"$1" /dev/urandom | tr -d ' \n'; }
 # A pulled image has a registry digest; a locally built override (AURA_PIM_MCP_DEV_IMAGE) has none,
 # and indexing its empty RepoDigests is a template error: report its image ID instead.
@@ -92,6 +97,7 @@ ARCADEDB_URL="http://127.0.0.1:$ARCADE_PORT"
 AUTHULA_SECRET="$(random_hex 32)"
 TENANT_SECRET="$(random_hex 32)"
 BRIDGE_TOKEN="$(random_hex 16)"
+CRM_DB_PASSWORD="$(random_hex 16)"
 WORK="$(mktemp -d)"
 STORE="$WORK/whatsapp-store"
 SERVE_PID=""
@@ -107,7 +113,7 @@ teardown() {
   wait 2>/dev/null
   # The WhatsApp image writes the store as root; empty it, dotfiles included, from inside.
   docker exec "$WHATSAPP" find /app/whatsapp-bridge/store -mindepth 1 -delete >/dev/null 2>&1
-  docker rm -f -v "$PIM" "$WHATSAPP" "$ARCADE" >/dev/null 2>&1
+  docker rm -f -v "$PIM" "$WHATSAPP" "$CRM" "$ARCADE" >/dev/null 2>&1
   rm -rf "$WORK"
   disposable_stack_teardown
 }
@@ -124,6 +130,7 @@ docker run -d --rm --name "$ARCADE" -p "127.0.0.1:$ARCADE_PORT:2480" \
   "$ARCADE_IMAGE" >/dev/null
 
 go build -o "$WORK/aura" ./cmd/aura
+docker build -q -f docker/aura-crm/Dockerfile -t "$CRM_IMAGE" . >/dev/null
 go build -o "$WORK/arcadedb-mcp" ./cmd/arcadedb-mcp
 mkdir -p "$WORK/run" "$WORK/skills" "$STORE"
 
@@ -149,13 +156,14 @@ serve_env=(AURA_PROFILE=single_user_hardened AURA_TIMEZONE=Europe/Rome
   AURA_RUN_DIR="$WORK/run" AURA_SKILL_EXPORT_DIR="$WORK/skills")
 
 (cd "$WORK" && exec env -i "${base_env[@]}" "${db_env[@]}" AURA_DB_BOOTSTRAP_URL="$AURA_DB_BOOTSTRAP_URL" \
-  ./aura db migrate) >"$WORK/migrate.log" 2>&1 \
+  POSTGRES_PASSWORD="$PG_PASSWORD" AURA_CRM_DB_PASSWORD="$CRM_DB_PASSWORD" ./aura db migrate) >"$WORK/migrate.log" 2>&1 \
   || { tail -n 40 "$WORK/migrate.log" >&2; exit 1; }
 
 dump_logs() {
   tail -n 60 "$WORK/serve.log" "$WORK/memory.log" 2>/dev/null || true
   docker logs "$PIM" --tail 40 2>&1 || true
   docker logs "$WHATSAPP" --tail 40 2>&1 || true
+  docker logs "$CRM" --tail 40 2>&1 || true
 }
 
 (cd "$WORK" && exec env -i "${base_env[@]}" "${db_env[@]}" "${arcade_env[@]}" "${embed_env[@]}" "${serve_env[@]}" \
@@ -194,7 +202,20 @@ docker run -d --name "$WHATSAPP" --network host \
   -e WHATSAPP_MCP_PORT=8092 -e WHATSAPP_GATEWAY_PORT=8094 -e WHATSAPP_API_URL=http://127.0.0.1:8094/api \
   -v "$STORE:/app/whatsapp-bridge/store" "$WHATSAPP_IMAGE" >/dev/null
 
-for endpoint in http://127.0.0.1:8096/health http://127.0.0.1:8093/health http://127.0.0.1:8094/healthz; do
+# compose.yaml's aura-crm settings, on the host network: the APP_URL host is the one Laravel trusts.
+docker run -d --name "$CRM" --network host \
+  -e AUTORUN_ENABLED=true -e APP_ENV=production -e APP_URL=http://127.0.0.1:8098 \
+  -e APP_KEY="base64:$(head -c 32 /dev/urandom | base64)" -e LOG_CHANNEL=stderr \
+  -e NGINX_HTTP_PORT=8098 -e NGINX_LISTEN_IP_PROTOCOL=ipv4 \
+  -e DB_CONNECTION=pgsql -e DB_HOST=127.0.0.1 -e DB_PORT="$PG_PORT" -e DB_DATABASE=aura_crm \
+  -e DB_USERNAME=aura_crm -e DB_PASSWORD="$CRM_DB_PASSWORD" \
+  -e CACHE_STORE=database -e SESSION_DRIVER=database -e QUEUE_CONNECTION=database \
+  -e BROADCAST_CONNECTION=log -e MAIL_MAILER=log \
+  -e AURA_CRM_ISSUER=http://127.0.0.1:9080 -e AURA_CRM_JWKS_URL=http://127.0.0.1:9080/oauth/jwks \
+  -e AURA_CRM_AUDIENCES=http://127.0.0.1:8098/mcp "$CRM_IMAGE" >/dev/null
+
+for endpoint in http://127.0.0.1:8096/health http://127.0.0.1:8093/health http://127.0.0.1:8094/healthz \
+  http://127.0.0.1:8098/up; do
   curl --retry 40 --retry-delay 2 --retry-connrefused --retry-all-errors -fsS -o /dev/null "$endpoint" \
     || { echo "FATAL: $endpoint never became healthy" >&2; dump_logs; exit 1; }
 done
@@ -209,10 +230,12 @@ for tenant in d1111111-1111-4111-8111-111111111111 d2222222-2222-4222-8222-22222
 done
 docker exec "$WHATSAPP" chmod -R a+rwX /app/whatsapp-bridge/store
 
-echo "==> PIM $(image_identity "$PIM_IMAGE"), WhatsApp $(image_identity "$WHATSAPP_IMAGE")," \
+echo "==> PIM $(image_identity "$PIM_IMAGE"), WhatsApp $(image_identity "$WHATSAPP_IMAGE"), CRM $(image_identity "$CRM_IMAGE")," \
   "database $DB on 127.0.0.1:$PG_PORT, ArcadeDB $ARCADE_IMAGE on $ARCADEDB_URL"
 AURA_AUTHULA_DSN="$AURA_DB_URL" AURA_AUTHULA_SECRET="$AUTHULA_SECRET" \
   AURA_WHATSAPP_STORE_ROOT="$STORE" WHATSAPP_BRIDGE_TOKEN="$BRIDGE_TOKEN" \
   ARCADEDB_URL="$ARCADEDB_URL" ARCADEDB_ADMIN_USER=root ARCADEDB_ADMIN_PASSWORD="$ARCADE_PASSWORD" \
-  bash scripts/go_test_ledger.sh mcp-live -race -count=1 -tags mcp_live_integration -run TestMCPResourcesLiveCrossSubjectIsolation -v ./internal/webauth/ \
+  AURA_CRM_DB_URL="postgres://aura_crm:$CRM_DB_PASSWORD@127.0.0.1:$PG_PORT/aura_crm?sslmode=disable" \
+  bash scripts/go_test_ledger.sh mcp-live -race -count=1 -tags mcp_live_integration \
+  -run 'TestMCPResourcesLiveCrossSubjectIsolation|TestCRMLiveSignsEachIdentityIntoTheTeam' -v ./internal/webauth/ \
   || { dump_logs; exit 1; }

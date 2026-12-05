@@ -70,7 +70,7 @@ func isTrustedBuiltInHTTPRecipe(server ManagedServer) bool {
 		return false
 	}
 	switch strings.TrimSpace(server.Source) {
-	case SourceRecipeMemory, sourceRecipeCalendar, sourceRecipeMail, sourceRecipeWhatsApp:
+	case SourceRecipeMemory, SourceRecipeCRM, sourceRecipeCalendar, sourceRecipeMail, sourceRecipeWhatsApp:
 		return true
 	default:
 		return false

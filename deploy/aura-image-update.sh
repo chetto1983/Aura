@@ -44,10 +44,11 @@ MCP_RECORD=mcp_sidecars.recorded
 # AURA_WHATSAPP_MCP_IMAGE went when those sidecars moved to compose pins (2026-11-24, 2026-11-30).
 RETIRED_ENV_KEYS=(POSTGRES_IMAGE AURA_EMBED_IMAGE AURA_EMBED_MODEL_PATH AURA_EMBED_MODEL_URL AURA_EMBED_DIMENSIONS AURA_OTEL_ENDPOINT AURA_PIM_EXTERNAL_BASE_URL AURA_PIM_MCP_IMAGE AURA_WHATSAPP_MCP_IMAGE)
 # Services refreshed after aura: the repo-built ones on the edge channel's moving tags, and the
-# three forks (aura-pim-mcp, whatsapp, aura-gofer) on compose.yaml's release pins.
-SIDECARS=(arcadedb-mcp aura-pim-mcp whatsapp aura-gofer caddy aura-ingest aura-cloudflared)
+# three forks (aura-pim-mcp, whatsapp, aura-gofer) on compose.yaml's release pins. The CRM's
+# worker and scheduler follow aura-crm, which migrates its database when it starts.
+SIDECARS=(arcadedb-mcp aura-pim-mcp whatsapp aura-gofer aura-crm aura-crm-worker aura-crm-scheduler caddy aura-ingest aura-cloudflared)
 # The ones aura mounts as MCP servers, internal/mcp/manager/catalog.go's HTTP recipes.
-MCP_SIDECARS=(arcadedb-mcp aura-pim-mcp whatsapp aura-gofer)
+MCP_SIDECARS=(arcadedb-mcp aura-pim-mcp whatsapp aura-gofer aura-crm)
 # The systemd units the payload ships and a host may have installed.
 UNITS=(aura.service aura-image-update.service aura-image-update.timer)
 # Every registry path the repo-built images have been published under, and the one they live
@@ -218,10 +219,15 @@ retire_env_keys() {
   echo "env: retired ${found% } removed from .env."
 }
 
-ensure_cloudflared_edge_env() {
+# The moving tags of the repo-built sidecars that came after an appliance's install: the installer
+# writes them (scripts/install_env.sh, ensure_edge_channel_env), and without one compose falls back
+# to the service's :local default, an image no appliance has and none may pull. An explicit pin, or
+# a host off the edge channel, is left as it is.
+ensure_edge_sidecar_env() {
   [[ "$(env_value AURA_IMAGE)" == *:edge ]] || return 0
   local pair key value
-  for pair in "AURA_CLOUDFLARED_IMAGE=${IMAGE_HOME}/aura-cloudflared:edge" AURA_CLOUDFLARED_PULL_POLICY=always; do
+  for pair in "AURA_CLOUDFLARED_IMAGE=${IMAGE_HOME}/aura-cloudflared:edge" AURA_CLOUDFLARED_PULL_POLICY=always \
+    "AURA_CRM_IMAGE=${IMAGE_HOME}/aura-crm:edge" AURA_CRM_PULL_POLICY=always; do
     key="${pair%%=*}" value="${pair#*=}"
     [[ -z "$(env_value "$key")" ]] || continue
     # GNU sed preserves .env's mode/owner; no backup or log may copy its secret values.
@@ -475,7 +481,7 @@ apply_update() {
   fi
   relink_enabled_units
   retire_env_keys
-  ensure_cloudflared_edge_env
+  ensure_edge_sidecar_env
 
   # A pre-existing .env used to omit these keys forever, silently retaining dev.
   bash scripts/appliance_posture.sh .env

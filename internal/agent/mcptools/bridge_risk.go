@@ -148,6 +148,15 @@ var trustedRecipeActions = map[string]map[string]mcpActionClass{
 	},
 }
 
+// authoritativeRecipeActions are the tables that are their source's whole policy: a server's hints neither
+// raise nor lower a tool they name, and a tool they do not name fails closed (tableToolRisk). Craft's,
+// whose servers call even their reads destructive, and the CRM's, whose server calls its updates so.
+var authoritativeRecipeActions = func() map[string]map[string]mcpActionClass {
+	tables := maps.Clone(craftRecipeActions)
+	tables[mcp.SourceRecipeCRM] = crmRecipeActions
+	return tables
+}()
+
 // MemoryForgetDryRun reports whether a call is the memory recipe's memory_forget asked only to
 // count. The server answers a dry run before any write (internal/arcadedb/forget.go), so the
 // gateway classifies it as a read. The recipe fields are assigned only by this bridge, never by a
@@ -186,8 +195,8 @@ func managedBridgePolicy(server mcp.ManagedServer) bridgePolicy {
 	}
 	source := strings.TrimSpace(server.Source)
 	_, trusted := trustedRecipeActions[source]
-	_, craft := craftRecipeActions[source]
-	if trusted || craft {
+	_, authoritative := authoritativeRecipeActions[source]
+	if trusted || authoritative {
 		policy.recipeSource = source
 	}
 	policy.neverLoaded = source == calendarRecipeSource
@@ -233,8 +242,8 @@ func mcpToolRisk(policy bridgePolicy, t *sdkmcp.Tool) (mutating, destructive boo
 // classifyToolRisk is the decision itself, kept separate from the logging so every
 // branch can return directly and the log record is emitted exactly once.
 func classifyToolRisk(policy bridgePolicy, t *sdkmcp.Tool) (mutating, destructive bool) {
-	if actions, ok := craftRecipeActions[policy.recipeSource]; ok {
-		return craftToolRisk(actions, t.Name)
+	if actions, ok := authoritativeRecipeActions[policy.recipeSource]; ok {
+		return tableToolRisk(actions, t.Name)
 	}
 	if actions := trustedRecipeActions[policy.recipeSource]; actions != nil {
 		if action, ok := actions[t.Name]; ok {

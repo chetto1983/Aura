@@ -114,11 +114,11 @@ func TestMemoryCrossDenyThroughTheMCPBoundary(t *testing.T) {
 		t.Fatalf("A's UpsertFact: %v", err)
 	}
 
-	tokenA, err := issuer.AccessToken(ctx, resource, idA)
+	tokenA, err := issuer.AccessToken(ctx, resource, idA, webauth.MCPProfile{})
 	if err != nil {
 		t.Fatalf("issue A's access token: %v", err)
 	}
-	tokenB, err := issuer.AccessToken(ctx, resource, idB)
+	tokenB, err := issuer.AccessToken(ctx, resource, idB, webauth.MCPProfile{})
 	if err != nil {
 		t.Fatalf("issue B's access token: %v", err)
 	}

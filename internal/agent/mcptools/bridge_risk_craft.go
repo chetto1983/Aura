@@ -49,8 +49,9 @@ func craftActions(reads, writes []string) map[string]mcpActionClass {
 	return out
 }
 
-// craftToolRisk is classifyToolRisk's answer for a Craft source: the table, or fail closed.
-func craftToolRisk(actions map[string]mcpActionClass, tool string) (mutating, destructive bool) {
+// tableToolRisk is classifyToolRisk's answer for a source whose table is authoritative: the table, or fail
+// closed.
+func tableToolRisk(actions map[string]mcpActionClass, tool string) (mutating, destructive bool) {
 	switch actions[tool] {
 	case mcpActionRead:
 		return false, false

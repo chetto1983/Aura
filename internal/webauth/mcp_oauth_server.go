@@ -35,13 +35,14 @@ type OAuthServer struct {
 	publicURL string
 	tokens    *mcpTokenPlugin
 	validator *Validator
+	profiles  MCPProfileLookup
 
 	mu    sync.Mutex
 	codes map[string]oauthAuthorizationCode
 	now   func() time.Time
 }
 
-func newOAuthServer(publicURL string, tokens *mcpTokenPlugin, validator *Validator) (*OAuthServer, error) {
+func newOAuthServer(publicURL string, tokens *mcpTokenPlugin, validator *Validator, profiles MCPProfileLookup) (*OAuthServer, error) {
 	if tokens == nil || tokens.jwt == nil || tokens.refresh == nil || tokens.keys == nil {
 		return nil, errors.New("webauth: MCP token services are unavailable")
 	}
@@ -56,6 +57,7 @@ func newOAuthServer(publicURL string, tokens *mcpTokenPlugin, validator *Validat
 		publicURL: trimmed,
 		tokens:    tokens,
 		validator: validator,
+		profiles:  profiles,
 		codes:     make(map[string]oauthAuthorizationCode),
 		now:       time.Now,
 	}, nil
@@ -70,9 +72,11 @@ func newOAuthServer(publicURL string, tokens *mcpTokenPlugin, validator *Validat
 //
 // mcpTokenService turns mcp_resource into `aud` and mcp_subject into `sub` — the only
 // tenant selector the resource servers read (Amendment #147) — and fixes iss and
-// client_id itself.
-func mcpTokenClaims(resource, scope, subject string) map[string]any {
-	return map[string]any{"scope": scope, mcpResourceClaim: resource, mcpSubjectClaim: subject}
+// client_id itself. The profile names the person (mcp_token_profile.go).
+func mcpTokenClaims(resource, scope, subject string, profile MCPProfile) map[string]any {
+	claims := map[string]any{"scope": scope, mcpResourceClaim: resource, mcpSubjectClaim: subject}
+	addProfileClaims(claims, profile)
+	return claims
 }
 
 func (s *OAuthServer) authorizationEndpoint() string {
@@ -149,6 +153,8 @@ func allowedMCPResource(raw string) bool {
 		return true
 	case host == "aura-gofer" && parsed.Port() == "8090" && path == "/mcp":
 		return true
+	case host == "aura-crm" && parsed.Port() == "8080" && path == "/mcp":
+		return true
 	case isLoopbackHost(host) && parsed.Port() == "8093" && path == "":
 		return true
 	case isLoopbackHost(host) && parsed.Port() == "8092" && path == "/mcp":
@@ -156,6 +162,8 @@ func allowedMCPResource(raw string) bool {
 	case isLoopbackHost(host) && parsed.Port() == "8096" && path == "/mcp":
 		return true
 	case isLoopbackHost(host) && parsed.Port() == "8097" && path == "/mcp":
+		return true
+	case isLoopbackHost(host) && parsed.Port() == "8098" && path == "/mcp":
 		return true
 	default:
 		return false

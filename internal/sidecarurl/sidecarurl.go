@@ -34,6 +34,10 @@ func PIM() string { return base("http://aura-pim-mcp:8080", "AURA_PIM_MCP_PORT",
 // default 8097).
 func Gofer() string { return base("http://aura-gofer:8090", "AURA_GOFER_PORT", "8097") }
 
+// CRM is the team CRM's base, Relaticle in docker/aura-crm, which serves MCP at /mcp (AURA_CRM_PORT,
+// default 8098).
+func CRM() string { return base("http://aura-crm:8080", "AURA_CRM_PORT", "8098") }
+
 // Memory is the ArcadeDB memory MCP's base (AURA_ARCADEDB_MCP_PORT, default 8096).
 func Memory() string {
 	return base("http://aura-arcadedb-mcp:8096", "AURA_ARCADEDB_MCP_PORT", "8096")
