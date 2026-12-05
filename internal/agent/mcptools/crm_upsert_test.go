@@ -77,6 +77,10 @@ func TestCRMUpsertReachesOnlyItsRoute(t *testing.T) {
 	if match["field"] != "emails" || match["value"] != "Grace@Navy.mil" {
 		t.Fatalf("match = %v", bodies[0]["match"])
 	}
+	// An import adds to a contact's emails and phones, as Relaticle's own import does (aura.patch).
+	if bodies[0]["merge"] != true {
+		t.Fatalf("merge = %v, want true", bodies[0]["merge"])
+	}
 
 	if _, err := u.Upsert(context.Background(), "companies", "acme.it", map[string]any{"name": "Acme"}); err != nil {
 		t.Fatalf("companies: %v", err)
@@ -108,6 +112,7 @@ func TestCRMUpsertRefusesBeforeTheCall(t *testing.T) {
 		"empty match":       {value: "  ", args: map[string]any{"name": "x"}},
 		"long match":        {value: strings.Repeat("é", crmMatchMaxRunes+1), args: map[string]any{"name": "x"}},
 		"match in the body": {value: "a@b.it", args: map[string]any{"match": map[string]any{"field": "name"}}},
+		"merge in the body": {value: "a@b.it", args: map[string]any{"merge": false}},
 		"field not taken":   {value: "a@b.it", args: map[string]any{"account_owner_id": "u1"}},
 		"wrong kind":        {value: "a@b.it", args: map[string]any{"custom_fields": "not an object"}},
 	}

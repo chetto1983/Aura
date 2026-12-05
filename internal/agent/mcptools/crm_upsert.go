@@ -75,9 +75,12 @@ func (u CRMUpserter) Upsert(ctx context.Context, entity, value string, args map[
 		// No grant: the identity has no CRM, as for a missing mount on the MCP routes.
 		return mcp.CRMUpsertAnswer{}, fmt.Errorf("%w: %w", mcp.ErrCRMUnavailable, err)
 	}
-	body := make(map[string]any, len(args)+1)
+	body := make(map[string]any, len(args)+2)
 	maps.Copy(body, args)
 	body["match"] = map[string]string{"field": e.MatchField, "value": value}
+	// A matched record keeps the emails and phones the file lacks, as in Relaticle's own import:
+	// merge is aura.patch's, upstream's upsert replaces the list.
+	body["merge"] = true
 	payload, err := json.Marshal(body)
 	if err != nil {
 		return mcp.CRMUpsertAnswer{}, fmt.Errorf("%w: %w", mcp.ErrCRMBadArgument, err)
