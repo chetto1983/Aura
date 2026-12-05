@@ -2,8 +2,18 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pencil, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { fieldText, fetchCRMRecord, type CRMEntity, type CRMSchema, type CRMShow } from './crmApi';
+import {
+  fetchCRMRecord,
+  fetchCRMSchema,
+  fieldText,
+  linkTo,
+  type CRMEntity,
+  type CRMRecord,
+  type CRMSchema,
+  type CRMShow,
+} from './crmApi';
 import { CRMAvatar } from './CRMCells';
+import { CRMRecordActivity, type LinkedKind } from './CRMRecordActivity';
 import { startForm } from './crmForm';
 import { crmErrorText } from './crmModel';
 import { CRMRecordForm } from './CRMRecordForm';
@@ -12,10 +22,16 @@ import { Button } from '@/components/ui/button';
 
 /** The relations and counts a record shows beside its fields. */
 const RECORD_INCLUDE: Readonly<Record<CRMEntity, readonly string[]>> = {
-  people: ['company', 'creator', 'notesCount', 'tasksCount'],
-  companies: ['people', 'opportunities', 'creator', 'accountOwner', 'notesCount', 'tasksCount'],
-  opportunities: ['company', 'contact', 'creator', 'notesCount', 'tasksCount'],
+  people: ['company', 'creator'],
+  companies: ['people', 'opportunities', 'creator', 'accountOwner'],
+  opportunities: ['company', 'contact', 'creator'],
 };
+
+/** A note or a task open in the panel's form, on the record shown; null record for a new one. */
+interface LinkedEdit {
+  readonly kind: LinkedKind;
+  readonly record: CRMRecord | null;
+}
 
 interface Props {
   readonly entity: CRMEntity;
@@ -31,6 +47,12 @@ export function CRMRecordPanel({ entity, id, schema, onClose, onOpen }: Props) {
   const { t } = useTranslation();
   const client = useQueryClient();
   const [editing, setEditing] = useState(false);
+  const [linked, setLinked] = useState<LinkedEdit | null>(null);
+  const linkedSchema = useQuery({
+    queryKey: ['crm', linked?.kind, 'schema'],
+    queryFn: () => fetchCRMSchema(linked?.kind ?? 'notes'),
+    enabled: linked !== null,
+  });
   const record = useQuery({
     queryKey: ['crm', entity, 'record', id],
     queryFn: () => fetchCRMRecord(entity, id ?? '', RECORD_INCLUDE[entity]),
@@ -43,9 +65,14 @@ export function CRMRecordPanel({ entity, id, schema, onClose, onOpen }: Props) {
 
   function saved(next: CRMShow['data']) {
     setEditing(false);
-    // A save changes the list it is in, the record, and the counts on the records it links to.
+    // A save changes the list it is in, the record, and the records it links to.
     void client.invalidateQueries({ queryKey: ['crm'] });
     if (creating) onOpen(entity, next.id);
+  }
+
+  function linkedSaved() {
+    setLinked(null);
+    void client.invalidateQueries({ queryKey: ['crm'] });
   }
 
   return (
@@ -64,7 +91,7 @@ export function CRMRecordPanel({ entity, id, schema, onClose, onOpen }: Props) {
             <Subtitle entity={entity} record={data} onOpen={onOpen} />
           )}
         </div>
-        {!creating && !editing && data !== undefined && (
+        {!creating && !editing && linked === null && data !== undefined && (
           <Button
             type="button"
             size="icon"
@@ -92,13 +119,33 @@ export function CRMRecordPanel({ entity, id, schema, onClose, onOpen }: Props) {
           {crmErrorText(record.error, t)}
         </p>
       )}
-      {creating || (editing && data !== undefined) ? (
+      {linked !== null && id !== null ? (
+        linkedSchema.data !== undefined && (
+          <>
+            <h3 className="px-4 pt-3 text-sm font-semibold break-words text-text">
+              {linked.record?.attributes.title ?? t(`crm.form.new.${linked.kind}`)}
+            </h3>
+            <CRMRecordForm
+              key={`${linked.kind}:${linked.record?.id ?? 'new'}`}
+              entity={linked.kind}
+              id={linked.record?.id ?? null}
+              schema={linkedSchema.data}
+              start={startForm(linked.kind, linked.record ?? undefined, linkedSchema.data)}
+              {...(linked.record === null ? { links: linkTo(entity, id) } : {})}
+              onCancel={() => {
+                setLinked(null);
+              }}
+              onSaved={linkedSaved}
+            />
+          </>
+        )
+      ) : creating || (editing && data !== undefined) ? (
         <CRMRecordForm
           key={`${entity}:${id ?? 'new'}`}
           entity={entity}
           id={id}
           schema={schema}
-          start={startForm(data, schema)}
+          start={startForm(entity, data, schema)}
           onCancel={() => {
             if (creating) onClose();
             else setEditing(false);
@@ -107,7 +154,15 @@ export function CRMRecordPanel({ entity, id, schema, onClose, onOpen }: Props) {
         />
       ) : (
         data !== undefined && (
-          <CRMRecordView entity={entity} record={data} schema={schema} onOpen={onOpen} />
+          <CRMRecordView entity={entity} record={data} schema={schema} onOpen={onOpen}>
+            <CRMRecordActivity
+              entity={entity}
+              id={data.id}
+              onEdit={(kind, record) => {
+                setLinked({ kind, record });
+              }}
+            />
+          </CRMRecordView>
         )
       )}
     </aside>

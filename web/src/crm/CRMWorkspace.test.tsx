@@ -4,6 +4,33 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CRMWorkspace from './CRMWorkspace';
 import i18n from '@/i18n/i18n';
 
+// Tiptap needs a DOM jsdom only half-supports, and these tests are about what the panel sends:
+// the rich text surface is a textarea that speaks the same props (as in SkillEditor.test.tsx).
+vi.mock('@/components/RichTextEditor', () => ({
+  RichTextEditor: ({
+    value,
+    onChange,
+    label,
+    readOnly,
+  }: {
+    value: string;
+    onChange: (html: string) => void;
+    label: string;
+    readOnly?: boolean;
+  }) =>
+    readOnly === true ? (
+      <div>{value}</div>
+    ) : (
+      <textarea
+        aria-label={label}
+        defaultValue={value}
+        onChange={(event) => {
+          onChange(event.target.value);
+        }}
+      />
+    ),
+}));
+
 // CRMWorkspace mounts the real SVAR Grid and Kanban against a stubbed /api/crm. What it pins is
 // what the surface adds: the search reaches the server, a record opens beside the list and the
 // pipeline, the stages are the schema's, and a failure reads as one, never as an empty CRM.
@@ -66,7 +93,46 @@ const DEALS = [
   },
 ];
 
+const NOTE = {
+  id: 'n-1',
+  attributes: {
+    title: 'Chiamata con Marco',
+    created_at: '2026-12-05T20:09:53.000000Z',
+    updated_at: '2026-12-05T20:09:53.000000Z',
+    custom_fields: { body: '<p>Vuole il preventivo</p>' },
+  },
+};
+
+const TASK = {
+  id: 't-1',
+  attributes: {
+    title: 'Richiamare Marco',
+    created_at: '2026-12-05T20:09:53.000000Z',
+    updated_at: '2026-12-05T20:09:53.000000Z',
+    custom_fields: {
+      description: null,
+      due_date: '2026-12-11T00:00:00.000000Z',
+      priority: { id: 'high', label: 'Alta' },
+      status: { id: 'todo', label: 'Da fare' },
+    },
+  },
+};
+
 const SCHEMAS: Record<string, unknown> = {
+  notes: { custom_fields: { body: { name: 'Testo', type: 'rich-editor' } } },
+  tasks: {
+    custom_fields: {
+      due_date: { name: 'Scadenza', type: 'date-time' },
+      status: {
+        name: 'Stato',
+        type: 'select',
+        options: [
+          { id: 'todo', label: 'Da fare' },
+          { id: 'done', label: 'Completata' },
+        ],
+      },
+    },
+  },
   people: {
     custom_fields: {
       job_title: { name: 'Qualifica', type: 'text' },
@@ -137,6 +203,8 @@ function stubCRM(opts: { readonly listStatus?: number; readonly writeStatus?: nu
       if (path === '/api/crm/people') return json(page(url.includes('q=Nessuno') ? [] : PEOPLE));
       if (path === '/api/crm/opportunities') return json(page(DEALS));
       if (path === '/api/crm/companies') return json(page([COMPANY, OTHER_COMPANY]));
+      if (path === '/api/crm/notes') return json(page([NOTE]));
+      if (path === '/api/crm/tasks') return json(page([TASK]));
       return json(page([]));
     }),
   );
@@ -405,6 +473,69 @@ describe('CRMWorkspace', () => {
         method: 'PATCH',
         url: '/api/crm/opportunities/d-1',
         body: { company_id: 'c-2', custom_fields: { amount: 190000 } },
+      });
+    });
+  });
+
+  it("adds a note to a contact, linked to it, beside the contact's own notes", async () => {
+    const { urls, sent } = stubCRM();
+    renderCRM();
+    fireEvent.click(await screen.findByText('Marco Ferraris'));
+    const panel = await screen.findByRole('complementary', { name: 'Marco Ferraris' });
+    expect(await within(panel).findByText('Chiamata con Marco')).toBeTruthy();
+    expect(within(panel).getByText('<p>Vuole il preventivo</p>')).toBeTruthy();
+    const notes = urls.find((url) => url.startsWith('/api/crm/notes?')) ?? '';
+    expect(new URL(notes, 'http://x').searchParams.get('filter')).toBe(
+      JSON.stringify({ people: { $in: ['p-1'] } }),
+    );
+    fireEvent.click(within(panel).getByRole('button', { name: 'Aggiungi una nota' }));
+    expect(await within(panel).findByText('Nuova nota')).toBeTruthy();
+    fireEvent.change(within(panel).getByLabelText('Titolo'), {
+      target: { value: 'Visita in officina' },
+    });
+    fireEvent.change(within(panel).getByLabelText('Testo'), {
+      target: { value: '<p>Ordine a gennaio</p>' },
+    });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Salva' }));
+    await waitFor(() => {
+      expect(sent[0]).toEqual({
+        method: 'POST',
+        url: '/api/crm/notes',
+        body: {
+          title: 'Visita in officina',
+          custom_fields: { body: '<p>Ordine a gennaio</p>' },
+          people_ids: ['p-1'],
+        },
+      });
+    });
+    expect(await within(panel).findByRole('button', { name: 'Aggiungi una nota' })).toBeTruthy();
+  });
+
+  it("changes a task's status in place, and edits its title alone", async () => {
+    const { sent } = stubCRM();
+    renderCRM();
+    fireEvent.click(await screen.findByText('Marco Ferraris'));
+    const panel = await screen.findByRole('complementary', { name: 'Marco Ferraris' });
+    expect(await within(panel).findByText('Scadenza 11 dic 2026')).toBeTruthy();
+    fireEvent.click(within(panel).getByRole('combobox', { name: 'Stato di Richiamare Marco' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Completata' }));
+    await waitFor(() => {
+      expect(sent[0]).toEqual({
+        method: 'PATCH',
+        url: '/api/crm/tasks/t-1',
+        body: { custom_fields: { status: 'done' } },
+      });
+    });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Richiamare Marco' }));
+    fireEvent.change(await within(panel).findByLabelText('Titolo'), {
+      target: { value: 'Richiamare Marco lunedì' },
+    });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Salva' }));
+    await waitFor(() => {
+      expect(sent[1]).toEqual({
+        method: 'PATCH',
+        url: '/api/crm/tasks/t-1',
+        body: { title: 'Richiamare Marco lunedì' },
       });
     });
   });

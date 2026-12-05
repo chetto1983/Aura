@@ -8,6 +8,10 @@ export const crmBase = '/api/crm';
 
 export type CRMEntity = 'people' | 'companies' | 'opportunities';
 
+/** A record kind the cockpit reads and writes: the three lists, and the notes and tasks a record
+ * shows beside its fields. */
+export type CRMKind = CRMEntity | 'notes' | 'tasks';
+
 export interface CRMOption {
   readonly id: string;
   readonly label: string;
@@ -24,6 +28,8 @@ export interface CRMRelated {
 
 export interface CRMAttributes {
   readonly name: string;
+  /** A note's or a task's name: they carry a title, not a name. */
+  readonly title?: string;
   readonly company_id?: string | null;
   readonly account_owner_id?: string | null;
   readonly contact_id?: string | null;
@@ -32,8 +38,6 @@ export interface CRMAttributes {
   readonly custom_fields: Readonly<Record<string, CRMFieldValue>>;
   readonly people_count?: number;
   readonly opportunities_count?: number;
-  readonly notes_count?: number;
-  readonly tasks_count?: number;
 }
 
 export interface CRMRecord {
@@ -90,13 +94,15 @@ export interface CRMListQuery {
 }
 
 /** The singular relations and counts each list carries, so a row needs no second call. */
-export const LIST_INCLUDE: Readonly<Record<CRMEntity, readonly string[]>> = {
+export const LIST_INCLUDE: Readonly<Record<CRMKind, readonly string[]>> = {
   people: ['company'],
   companies: ['peopleCount', 'opportunitiesCount'],
   opportunities: ['company', 'contact'],
+  notes: [],
+  tasks: [],
 };
 
-export function fetchCRMList(entity: CRMEntity, query: CRMListQuery = {}): Promise<CRMPage> {
+export function fetchCRMList(entity: CRMKind, query: CRMListQuery = {}): Promise<CRMPage> {
   const params = new URLSearchParams();
   if (query.page !== undefined && query.page > 1) params.set('page', String(query.page));
   if (query.q !== undefined && query.q.trim() !== '') params.set('q', query.q.trim());
@@ -117,7 +123,7 @@ export function fetchCRMRecord(
   return getJSON<CRMShow>(`${crmBase}/${entity}/${encodeURIComponent(id)}${search}`);
 }
 
-export function fetchCRMSchema(entity: CRMEntity): Promise<CRMSchema> {
+export function fetchCRMSchema(entity: CRMKind): Promise<CRMSchema> {
   return getJSON<CRMSchema>(`${crmBase}/schema/${entity}`);
 }
 
@@ -125,17 +131,21 @@ export function fetchCRMSchema(entity: CRMEntity): Promise<CRMSchema> {
  * the shape Relaticle writes them (a list field as a list of strings, a choice by its id). */
 export interface CRMWrite {
   readonly name?: string;
+  readonly title?: string;
   readonly company_id?: string;
   readonly contact_id?: string;
   readonly custom_fields?: Readonly<Record<string, unknown>>;
+  readonly company_ids?: readonly string[];
+  readonly people_ids?: readonly string[];
+  readonly opportunity_ids?: readonly string[];
 }
 
-export function createCRMRecord(entity: CRMEntity, body: CRMWrite): Promise<CRMShow> {
+export function createCRMRecord(entity: CRMKind, body: CRMWrite): Promise<CRMShow> {
   return sendJSON<CRMShow>('POST', `${crmBase}/${entity}`, body);
 }
 
 /** Sends only the fields that changed: a concurrent edit of another field survives. */
-export function updateCRMRecord(entity: CRMEntity, id: string, body: CRMWrite): Promise<CRMShow> {
+export function updateCRMRecord(entity: CRMKind, id: string, body: CRMWrite): Promise<CRMShow> {
   return sendJSON<CRMShow>('PATCH', `${crmBase}/${entity}/${encodeURIComponent(id)}`, body);
 }
 
@@ -155,6 +165,32 @@ export function fetchPipelineTotals(): Promise<{ readonly rows: readonly CRMStag
  * concurrent edit of any other field survives. */
 export function moveDeal(id: string, stage: string): Promise<CRMShow> {
   return updateCRMRecord('opportunities', id, { custom_fields: { stage } });
+}
+
+/** How a note or a task names the record it is linked to: the relation its list filters on
+ * (get-crm-schema-tool's filterable_fields) and the list of ids its create takes. The cockpit
+ * sends the ids on a create only: on an update they would replace the links. */
+const LINK: Readonly<Record<CRMEntity, { readonly filter: string; readonly ids: keyof CRMWrite }>> =
+  {
+    companies: { filter: 'companies', ids: 'company_ids' },
+    people: { filter: 'people', ids: 'people_ids' },
+    opportunities: { filter: 'opportunities', ids: 'opportunity_ids' },
+  };
+
+/** A record's notes or tasks, the newest first: one page of 25. */
+export function fetchLinked(
+  kind: 'notes' | 'tasks',
+  entity: CRMEntity,
+  id: string,
+): Promise<CRMPage> {
+  return fetchCRMList(kind, {
+    filter: { [LINK[entity].filter]: { $in: [id] } },
+    sort: '-created_at',
+  });
+}
+
+export function linkTo(entity: CRMEntity, id: string): CRMWrite {
+  return { [LINK[entity].ids]: [id] };
 }
 
 /** The pipeline and an export read every record, a page of 25 at a time (Relaticle's own

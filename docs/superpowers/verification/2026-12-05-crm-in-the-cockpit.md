@@ -274,3 +274,64 @@ Screenshots (1440×900, deviceScaleFactor 2), sent to the operator in the sessio
 - Two stage options with the same label share one total, because Relaticle keys its totals by label.
 - A deal's company or contact cannot be cleared from the cockpit: the tool's schema takes a string.
 - The save-on-drop callback in `CRMPipeline.tsx` is measured live, not by a unit test.
+
+# Task 4: Notes and tasks on a record
+
+Tree: the Task 4 commit on `c9dd0ef`. Same local stack (Relaticle 3.14.1 on Postgres 18.7,
+`aura serve` on `aura_e2e`, the hand model), the daemon restarted on each new bundle.
+
+## Measured before the UI
+
+| What | Answer |
+|---|---|
+| `get-crm-schema-tool` note | `title` (required, at most 255) and `body`, `rich-editor`: "markdown, or HTML when the value starts with <; stored and returned as HTML" |
+| `get-crm-schema-tool` task | `title`, and `description` (`rich-editor`), `due_date` (`date-time`), `priority` and `status` (`select`: Da fare, In corso, Completata) |
+| A list on its record | `filterable_fields` has `companies`, `people`, `opportunities`: `{people: {$in: [id]}}` |
+| A note's body sent as markdown with a `<script>` | stored `<p>…</p><ul><li>…<strong>…</strong></li></ul>&lt;script&gt;…`: Relaticle escapes it |
+| A task's due date sent as `2026-12-11` | stored `2026-12-11T00:00:00.000000Z`, as a deal's close date; `null` clears it |
+| "Done" in Relaticle | no field: the dashboard's `CompleteTask` picks the earliest option named like the translated "done" label (`TaskField::doneOption`); no MCP tool completes a task |
+
+## The live run
+
+| Step | Who | Through | Result |
+|---|---|---|---|
+| Open `[aura-misura] Contatto 12` | operator | cockpit | the panel lists Attività ("Ancora nessuna attività.") and Note, each read with `{people: {$in: [id]}}`, sort `-created_at` |
+| "Aggiungi una nota": title, text with a bold word and a two-item list | operator | cockpit form, Tiptap | POST 200 `/api/crm/notes`, `people_ids: [id]`; the note shows under Note with its formatting |
+| Change "[aura-misura] Richiamare" from Completata to In corso on the deal "[aura-misura] Rinnovo contratto 2027" | operator | the status select | PATCH 200 `{"custom_fields":{"status":…}}` |
+| "Che note ci sono nel CRM sul contatto con email misura.csv12@aura.test?" | agent (hand model) | `skill` crm-aura, `tool_search`, `crm__list-notes-tool {filter: {people: {custom_fields: {emails: {$has_any: […]}}}}}` (t4c) | both notes, with their text; `RUN_FINISHED` success |
+| "Crea un'attività sulla trattativa [aura-misura] Rinnovo contratto 2027: …, scadenza 15 dicembre, priorità alta." | agent | `crm__list-opportunities-tool` (t5b), `crm__create-task-tool {opportunity_ids, custom_fields: {due_date: "2026-12-15", priority: "Alta", status: "Da fare"}}` (t5c) | gateway `allow`, no card; the deal's panel shows the task: Da fare, "Scadenza 15 dic 2026", Alta |
+
+Relaticle's `activity_log` since the run began: notes `created` × 3 and `custom_field_changes` × 6,
+tasks `created` × 2 and `custom_field_changes` × 11; every row `operator@aura.test`, source `mcp`.
+
+Measurement records left in the CRM, for Task 5's delete: notes `01m93x7kmkjvs9qb6dq5jbwwxc`,
+`01m93xr154r8eyhywtagtwgwga`, `01m93xvc6287zw1we45hn7yjbr`; tasks `01m93x7kyn2mmhmv2p8bda6bpj`,
+`01m93xxek47yd3wsq694vyv4cv` ("[aura-misura] …"). The first note is on a seeded person, Bruno's.
+
+Screenshots (1440×900, deviceScaleFactor 2), sent to the operator in the session:
+`a1-2-form.png`, `a2-3-saved.png`, `d1-2-status.png`, `d2-1-panel.png`.
+
+## Found and fixed during the run
+
+| Finding | Fixed |
+|---|---|
+| A note ending on a list was stored with an empty `<p></p>` and showed a blank line | the editor's trailing paragraph is not written, and the read-only view does not add one; the first note keeps the one it was stored with |
+| The status select filled the task's width | sized to its content |
+
+## Gates run
+
+- Go: `go test -race -count=1 -run TestCRM ./internal/agent/mcptools/ ./internal/agui/` green.
+- Web: `src/crm` 85 tests green, 95.34 % statements and 89.10 % branches; Prettier,
+  `oxlint --type-aware --max-warnings=0`, `tsc --noEmit` clean.
+
+## What Task 4 does not prove
+
+- No real model: the agent's turns were played by hand.
+- Not the lab VM: a local stack.
+- The rich text editor is replaced by a textarea in the unit tests (jsdom); its read-only view and
+  its HTML were measured live only.
+- A note or a task opened from the panel shows at most its record's 25 newest: no paging.
+- A body the agent writes with headings or a checklist shows as plain paragraphs, and an edit in
+  the cockpit stores it so: the editor keeps bold, italic, underline, links and lists.
+- A task's due time is not shown or set: the cockpit writes the day, at midnight UTC.
+- Carla did not write a note or a task.

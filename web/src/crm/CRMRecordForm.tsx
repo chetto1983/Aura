@@ -5,10 +5,11 @@ import { useTranslation } from 'react-i18next';
 import {
   createCRMRecord,
   updateCRMRecord,
-  type CRMEntity,
+  type CRMKind,
   type CRMSchema,
   type CRMSchemaField,
   type CRMShow,
+  type CRMWrite,
 } from './crmApi';
 import {
   fieldKind,
@@ -16,12 +17,14 @@ import {
   formWrite,
   isNoop,
   listInputType,
+  NAME_FIELD,
   type CRMForm,
   type FormValue,
   type Relation,
 } from './crmForm';
 import { crmErrorText } from './crmModel';
 import { CRMRecordPicker, type PickedEntity } from './CRMRecordPicker';
+import { RichTextEditor } from '@/components/RichTextEditor';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -29,11 +32,14 @@ import { Select } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 
 interface Props {
-  readonly entity: CRMEntity;
+  readonly entity: CRMKind;
   /** The record's id, null for a new one. */
   readonly id: string | null;
   readonly schema: CRMSchema | undefined;
   readonly start: CRMForm;
+  /** What a new record carries besides its fields: a note's or a task's link to the record it is
+   * added on. */
+  readonly links?: CRMWrite;
   readonly onCancel: () => void;
   readonly onSaved: (saved: CRMShow['data']) => void;
 }
@@ -43,10 +49,10 @@ const PICKED: Readonly<Record<Relation, PickedEntity>> = {
   contact: 'people',
 };
 
-/** A record's fields, editable in place: the name, the records it links to (a person's company,
- * a deal's company and contact), and the schema's fields each in the input its type takes. A
- * save sends only what changed. */
-export function CRMRecordForm({ entity, id, schema, start, onCancel, onSaved }: Props) {
+/** A record's fields, editable in place: the name (a note's or a task's title), the records it
+ * links to (a person's company, a deal's company and contact), and the schema's fields each in the
+ * input its type takes. A save sends only what changed. */
+export function CRMRecordForm({ entity, id, schema, start, links, onCancel, onSaved }: Props) {
   const { t } = useTranslation();
   const base = useId();
   const [form, setForm] = useState(start);
@@ -56,10 +62,12 @@ export function CRMRecordForm({ entity, id, schema, start, onCancel, onSaved }: 
     nameRef.current?.focus();
   }, []);
   const relations = FORM_RELATIONS[entity];
-  const write = formWrite(start, form, schema, id === null, relations);
+  const write = formWrite(start, form, schema, id === null, entity);
   const save = useMutation({
     mutationFn: () =>
-      id === null ? createCRMRecord(entity, write) : updateCRMRecord(entity, id, write),
+      id === null
+        ? createCRMRecord(entity, { ...write, ...links })
+        : updateCRMRecord(entity, id, write),
     onSuccess: (saved) => {
       onSaved(saved.data);
     },
@@ -78,7 +86,7 @@ export function CRMRecordForm({ entity, id, schema, start, onCancel, onSaved }: 
       }}
     >
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-3">
-        <Field id={`${base}-name`} label={t('crm.columns.name')}>
+        <Field id={`${base}-name`} label={t(`crm.columns.${NAME_FIELD[entity]}`)}>
           <Input
             id={`${base}-name`}
             value={form.name}
@@ -165,6 +173,18 @@ function FieldInput({
   const { t } = useTranslation();
   const text = typeof value === 'string' ? value : '';
   switch (fieldKind(field)) {
+    case 'rich':
+      return (
+        <div id={id} className="overflow-hidden rounded-md border border-border">
+          <RichTextEditor
+            format="html"
+            value={text}
+            onChange={onChange}
+            label={field.name}
+            contentClassName="min-h-24 px-3 py-2 [&_a]:text-text [&_a]:underline"
+          />
+        </div>
+      );
     case 'list':
       return (
         <ListInput

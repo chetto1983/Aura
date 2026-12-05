@@ -132,6 +132,12 @@ and its Italian workspace.
    because Relaticle has no field for them: status, tags, the account-manager filter, the notes
    timeline (Task 4 reads notes) and Ctrl+K search. Measured in
    `docs/superpowers/verification/2026-12-05-crm-in-the-cockpit.md`, Task 2.
+8. **Notes and tasks, as the operator chose them (2026-12-05, Task 4).** A task's status is a
+   select of the CRM's own options, changed in place; the cockpit does not tell a "done" option
+   from the others (Relaticle's own dashboard finds it by its translated name, a rule Aura would
+   have to copy). A note is written with its title and its text, both explicit, as Relaticle's
+   model has them. The links are sent on a create only: the attach and detach verbs are not
+   routed, since no cockpit control moves a note to another record (the agent has the tools).
 
 ## File structure
 
@@ -198,9 +204,9 @@ and its Italian workspace.
 
 ### Task 4: Notes and tasks on a record
 
-- [ ] The routes for `notes` and `tasks`, and the attach and detach verbs.
-- [ ] In the record panel: the record's notes and tasks; add, edit, mark a task done.
-- [ ] Live: the person adds a note to a contact; the agent reads it. The agent creates a task on a
+- [x] The writes for `notes` and `tasks` (decision 8: attach and detach not routed).
+- [x] In the record panel: the record's notes and tasks; add, edit, a task's status in place.
+- [x] Live: the person adds a note to a contact; the agent reads it. The agent creates a task on a
   deal; the panel shows it.
 
 ### Task 5: Delete, and the closing run
