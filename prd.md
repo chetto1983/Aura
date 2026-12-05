@@ -2612,6 +2612,9 @@ are still removed at once, and so is every file where no ArcadeDB is configured.
   choice, `trash/`, would have hidden a person's own `trash` folder from the listing, the index
   and the downloads.
 - **Restore:** restores the original key, and answers 409 when another file holds it.
+- **Name:** the trash shows the filename the object carries in its `filename` metadata, stored
+  as `trashed_name` at the delete. A chat upload's key is its asset id, and until 2026-12-05 the
+  trash showed that id. An object with no filename falls back to its key's last part.
 - **Purge:** the same daily `retention_sweep` purges what is due, bytes first and record last, so
   a failure leaves the entry for the next night.
 - **Serialized:** trash, restore and purge are serialized per identity within the process. Two
@@ -2627,7 +2630,10 @@ are still removed at once, and so is every file where no ArcadeDB is configured.
     a fresh record, which a restore drops.
   - An upload between a restore's check and its copy can still be overwritten, because the object
     store offers no conditional copy.
-  - The evidence is in `docs/superpowers/verification/2026-12-05-documents-trash.md`.
+  - The evidence is in `docs/superpowers/verification/2026-12-05-documents-trash.md`, and the
+    agent's side in `2026-12-05-documents-trash-model-in-the-loop.md`: there, with Claude as the
+    model, `document_search` and `document_open` lost the document in the trash and found it
+    again after the restore.
 
 **Settling a processed asset.** The document processor names an upload, and the document leg
 of an image, the way the ingest sidecar will index it. It used to report `processing`, and
