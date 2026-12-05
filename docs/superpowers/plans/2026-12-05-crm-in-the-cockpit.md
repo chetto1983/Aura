@@ -176,16 +176,25 @@ and its Italian workspace.
   agent creates a company; the cockpit's list shows it. A second identity's edit is attributed to
   that identity in Relaticle.
 
-### Task 3: Trattative, the pipeline
+### Task 3: Trattative, the pipeline and the deal form
 
 - [x] Prerequisite: the operator's answer on stage editing (Decision 4). **Answered 2026-12-05:**
   the pipeline reads the seeded stages; Aura's administrator becomes Relaticle's Admin and edits
   them on a cockpit page in plan 3 (spec, "does not settle"). Order: plan 2b (import), this task,
   plan 3.
-- [ ] The pipeline: one column per stage option from the schema, the deals paged per column on
-  request, totals from `aggregate-opportunities-tool`. A drop sends only the stage field.
-- [ ] Live: the person moves a deal to "Vinta"; the agent reads the new stage. The agent moves
-  another; the pipeline shows it after a refresh.
+- [x] The pipeline: one column per stage option from the schema, totals from
+  `aggregate-opportunities-tool`. A drop sends only the stage field. **Not paged per column
+  (decided 2026-12-05):** SVAR's `dynamicData` and `request-data` are its PRO edition's, and its
+  columns have no load-more; the board keeps reading at most 8 pages (200 deals) and says so, while
+  each column's header counts the whole CRM.
+- [x] **A deal is created and edited in the cockpit (operator, 2026-12-05).** Spec §6 gives
+  opportunities a create and an update route, and no later plan gave them a form: a deal could be
+  created or corrected only by asking the agent. The deal's record panel takes the same form as a
+  contact's, with its company and contact picked from the CRM, and "Nuova trattativa" sits in the
+  toolbar. The entity table lists a deal's writes as `update-opportunity-tool` declares them.
+- [x] Live: the person moves a deal to "Chiusa vinta"; the agent reads the new stage. The agent
+  moves another; the pipeline shows it after a refresh. The person creates a deal with its company
+  and contact; the agent reads them.
 
 ### Task 4: Notes and tasks on a record
 
