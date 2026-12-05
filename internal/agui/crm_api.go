@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"regexp"
@@ -45,6 +46,10 @@ const crmPerPage = 25
 
 // crmMaxPage is Relaticle's own bound on `page` (its list tools' schema).
 const crmMaxPage = 1_000_000
+
+// crmMaxIncludes bounds `include`. Relaticle sets none; a company's panel reads six (its people,
+// deals, creator, owner, and its notes and tasks counted).
+const crmMaxIncludes = 8
 
 // crmMaxFilterBytes bounds the filter the surface sends: Relaticle takes at most 20 conditions and
 // 100 values in a list, which fit in far less.
@@ -208,8 +213,8 @@ func crmInclude(raw string) ([]string, error) {
 		return nil, nil
 	}
 	relations := strings.Split(raw, ",")
-	if len(relations) > 5 {
-		return nil, errors.New("include takes at most 5 relations")
+	if len(relations) > crmMaxIncludes {
+		return nil, fmt.Errorf("include takes at most %d relations", crmMaxIncludes)
 	}
 	for _, relation := range relations {
 		if !crmRelationPattern.MatchString(relation) {
