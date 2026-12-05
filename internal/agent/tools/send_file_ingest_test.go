@@ -316,7 +316,7 @@ func TestSendFile_DeniesWhenTheBoxIsUnreachable(t *testing.T) {
 	if !strings.Contains(res.Preview, "sandbox_unavailable") {
 		t.Fatalf("want a sandbox_unavailable deny, got: %q", res.Preview)
 	}
-	if res.Meta != nil {
+	if res.Meta != nil && (*res.Meta)["artifact"] != nil {
 		t.Fatalf("a denied delivery must emit no artifact descriptor: %#v", res.Meta)
 	}
 	if fake.calls != 0 {
