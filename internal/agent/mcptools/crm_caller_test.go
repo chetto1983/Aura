@@ -66,6 +66,11 @@ func TestCRMRoutesReachOnlyTheirTool(t *testing.T) {
 		{"notes", mcp.CRMSchema, nil, crmSchemaTool, map[string]any{"entity_type": "note"}},
 		{"people", mcp.CRMSchema, map[string]any{"entity_type": "company"}, crmSchemaTool, map[string]any{"entity_type": "people"}},
 		{"opportunities", mcp.CRMPipeline, map[string]any{"group_by": "company"}, crmAggregateTool, map[string]any{"group_by": "stage"}},
+		{"people", mcp.CRMCreate, map[string]any{"name": json.RawMessage(`"Laura"`), "company_id": "01co"},
+			"create-people-tool", map[string]any{"company_id": "01co", "name": "Laura"}},
+		{"companies", mcp.CRMUpdate, map[string]any{"id": "01co", "account_owner_id": nil,
+			"custom_fields": json.RawMessage(`{"icp":true}`)},
+			"update-company-tool", map[string]any{"account_owner_id": nil, "custom_fields": map[string]any{"icp": true}, "id": "01co"}},
 	} {
 		payload, err := caller.Call(ctx, c.entity, c.verb, c.args)
 		if err != nil {
@@ -83,10 +88,37 @@ func TestCRMRoutesReachOnlyTheirTool(t *testing.T) {
 
 	for _, c := range []struct{ entity, verb string }{
 		{"people", "send-email-tool"}, {"people", "delete"}, {"../people", mcp.CRMList}, {"users", mcp.CRMList},
-		{"companies", mcp.CRMPipeline}, {"", ""},
+		{"companies", mcp.CRMPipeline}, {"", ""}, {"opportunities", mcp.CRMCreate}, {"notes", mcp.CRMUpdate},
+		{"tasks", mcp.CRMCreate},
 	} {
 		if _, err := caller.Call(ctx, c.entity, c.verb, nil); !errors.Is(err, mcp.ErrCRMNoRoute) {
 			t.Errorf("%q %q = %v, want ErrCRMNoRoute", c.entity, c.verb, err)
+		}
+	}
+}
+
+// A write carries only the fields its entity takes, each of its declared kind; nothing reaches the
+// CRM otherwise.
+func TestCRMWritesCarryOnlyTheirFields(t *testing.T) {
+	srv := crmMount(t, bridgePolicy{recipeSource: mcp.SourceRecipeCRM})
+	caller := NewCRMCaller(func() *MountedServer { return srv })
+	for name, c := range map[string]struct {
+		entity, verb string
+		args         map[string]any
+	}{
+		"another entity's field": {"people", mcp.CRMCreate, map[string]any{"name": "x", "account_owner_id": "01u"}},
+		"a tool's own argument":  {"companies", mcp.CRMUpdate, map[string]any{"id": "01co", "include": []string{"people"}}},
+		"an id on a create":      {"people", mcp.CRMCreate, map[string]any{"id": "01pe", "name": "x"}},
+		"a search on a write":    {"people", mcp.CRMCreate, map[string]any{"q": "x"}},
+		"a name that is a list":  {"people", mcp.CRMCreate, map[string]any{"name": []string{"x"}}},
+		"a null name":            {"companies", mcp.CRMUpdate, map[string]any{"id": "01co", "name": nil}},
+		"fields that are a list": {"people", mcp.CRMUpdate, map[string]any{"id": "01pe", "custom_fields": json.RawMessage(`[]`)}},
+		"a number for an id":     {"people", mcp.CRMUpdate, map[string]any{"id": 7}},
+		"a null company":         {"people", mcp.CRMUpdate, map[string]any{"id": "01pe", "company_id": nil}},
+		"broken raw json":        {"people", mcp.CRMCreate, map[string]any{"name": json.RawMessage(`"x`)}},
+	} {
+		if _, err := caller.Call(context.Background(), c.entity, c.verb, c.args); !errors.Is(err, mcp.ErrCRMBadArgument) {
+			t.Errorf("%s: %v, want ErrCRMBadArgument", name, err)
 		}
 	}
 }

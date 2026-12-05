@@ -17,6 +17,8 @@ func writeCRMError(w http.ResponseWriter, entity, verb string, err error) {
 	switch {
 	case errors.Is(err, mcp.ErrCRMNoRoute):
 		writeJSONStatus(w, http.StatusNotFound, map[string]string{"error": "not_found"})
+	case errors.Is(err, mcp.ErrCRMBadArgument):
+		writeJSONStatus(w, http.StatusBadRequest, map[string]string{"error": "invalid_body", "message": err.Error()})
 	case errors.Is(err, mcp.ErrCRMUnavailable):
 		writeJSONStatus(w, http.StatusServiceUnavailable, map[string]string{"error": "crm_unavailable"})
 	case errors.As(err, &refused):
