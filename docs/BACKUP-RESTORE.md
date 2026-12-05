@@ -20,8 +20,8 @@ is not promoted to the final filename; completed files are named
 database is dumped on its own: one failing does not stop the other, and the job then
 fails. Missed jobs participate in scheduler recovery.
 
-Files uploaded into the CRM (the `aura-crm-storage` volume) are not in the nightly
-backup.
+Files uploaded into the CRM (the agent's uploads and company logos) are written to Garage's
+`aura-crm` bucket, so `backup_objects` copies them with the other buckets (see Objects).
 
 ArcadeDB reads [backup.json](../docker/arcadedb/backup.json) at startup. Its defaults
 apply to every database, including identity databases created later. Native
@@ -41,8 +41,9 @@ See the [native scheduler documentation](https://docs.arcadedb.com/arcadedb/how-
 Garage has no snapshot of its own. Its [backup guidance](https://garagehq.deuxfleurs.fr/documentation/connect/backup/)
 is to copy the objects out through S3, and `backup_objects` does that.
 
-It covers the shared bucket, which also holds the shares, and every identity's own bucket. It
-reads each bucket with that bucket's own key, and it never creates a bucket. Each bucket's
+It covers the shared bucket, which also holds the shares, the team CRM's bucket (`aura-crm`,
+when `AURA_CRM_OBJECTSTORE_ACCESS_KEY` is set), and every identity's own bucket. It reads each
+bucket with that bucket's own key, and it never creates a bucket. Each bucket's
 backup has this layout:
 
 ```text
@@ -156,6 +157,7 @@ docker compose exec -T aura aura objectstore restore
 docker compose exec -T aura aura objectstore restore --as-of 2026-10-13T23:00:00+02:00
 # One bucket:
 docker compose exec -T aura aura objectstore restore --bucket aura-<identity-id>
+docker compose exec -T aura aura objectstore restore --bucket aura-crm
 ```
 
 The restore puts back every version that was live at `--as-of` and whose key the bucket no
@@ -165,7 +167,8 @@ longer holds:
 - It checks each blob's sha256 before writing it.
 - It writes back the MIME type and the file name.
 - An identity's bucket or key that Garage lost is put back first, from the credential row in
-  Postgres.
+  Postgres. The shared bucket and the CRM's are put back by `garage-bootstrap`, from `.env`, at
+  every `docker compose up`: without them the restore fails and names the bucket.
 
 The output gives the counts restored, already present and failed, and the command exits non-zero
 on any failure.
