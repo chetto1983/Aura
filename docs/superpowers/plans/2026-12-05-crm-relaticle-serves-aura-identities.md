@@ -195,6 +195,11 @@ Each is measured; the verification file has the numbers.
    model relays in Italian anyway, so they are left as they are.
 6. **No upstream pull request from here.** This session cannot write outside `chetto1983/aura`.
    Offering the translation to Relaticle is the operator's call.
+7. **The import wizard was missed, then translated.** Relaticle's own packages keep their strings
+   beside their code. `packages/ImportWizard/resources/lang` (namespace `import-wizard-new`)
+   holds 65 strings. The first parity check read only `lang/` and the Composer packages, so it
+   did not see them. It now finds the package roots as upstream's `tests/Arch/TranslationsTest.php`
+   does. The image ships no `packages/Cloud`.
 
 ## File structure
 
@@ -215,6 +220,7 @@ Each is measured; the verification file has the numbers.
   - `overlay/lang/it/`, `overlay/lang/it.json`;
   - `overlay/lang/vendor/{custom-fields,activity-log,flowforge}/it/`;
   - the three Filament keys in `overlay/lang/vendor/{filament,filament-panels}/it/`;
+  - `overlay/packages/ImportWizard/resources/lang/it/`;
   - `lang_parity.php` and `lang_same_as_en.txt`, run by the Dockerfile.
 
 **Aura**
@@ -303,7 +309,8 @@ Each is measured; the verification file has the numbers.
 ### Task 2: Relaticle speaks Italian
 
 - [x] `lang/it` and `lang/it.json` from the image's `en`, plus the vendor `it` directories of
-  custom-fields, flowforge and activity-log, and `it` in `available_locales`.
+  custom-fields, flowforge and activity-log, the import wizard's `it`, and `it` in
+  `available_locales`.
 - [x] A test that every `en` key has an `it` key, and that no `it` value is left in English
   except where the two languages agree.
 - [x] `APP_LOCALE=it`.

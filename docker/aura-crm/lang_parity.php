@@ -10,8 +10,9 @@
  *   - each :placeholder appears as often, and plurals keep their | segments;
  *   - an Italian text equal to its English is allowed only if lang_same_as_en.txt lists it, and
  *     every line of that file must still be used.
- * Filament ships its own Italian; there only presence is checked, against Filament's Italian plus
- * the keys lang/vendor/<namespace>/it adds.
+ * The roots are the app's lang/, the namespaces of Relaticle's Composer packages, and the lang or
+ * resources/lang of each package under packages/<Name>. Filament ships its own Italian; there only
+ * presence is checked, against Filament's Italian plus the keys lang/vendor/<namespace>/it adds.
  *
  * usage: php lang_parity.php <relaticle root> <lang_same_as_en.txt>
  */
@@ -168,6 +169,18 @@ foreach (['custom-fields', 'activity-log', 'flowforge'] as $namespace) {
     $en = locale("$root/vendor/relaticle/$namespace/resources/lang/en", "$lang/vendor/$namespace/en");
     $problems = array_merge($problems, compare("lang/vendor/$namespace/it", $en, locale("$lang/vendor/$namespace/it"), $same, $used));
     $checked += count($en);
+}
+// Relaticle's own packages keep their strings beside their code, as upstream's TranslationsTest finds them.
+foreach ([...glob("$root/packages/*/lang", GLOB_ONLYDIR), ...glob("$root/packages/*/resources/lang", GLOB_ONLYDIR)] as $packageLang) {
+    $scope = substr($packageLang, strlen($root) + 1);
+    $en = locale("$packageLang/en");
+    $enJson = jsonLines("$packageLang/en.json");
+    $problems = array_merge(
+        $problems,
+        compare("$scope/it", $en, locale("$packageLang/it"), $same, $used),
+        compare("$scope/it.json", $enJson, jsonLines("$packageLang/it.json"), $same, $used),
+    );
+    $checked += count($en) + count($enJson);
 }
 $filamentKeys = 0;
 foreach (glob("$root/vendor/filament/*/resources/lang") as $packageLang) {
