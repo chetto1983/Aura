@@ -1,6 +1,6 @@
 import {
   fieldText,
-  type CRMEntity,
+  type CRMKind,
   type CRMFieldValue,
   type CRMOption,
   type CRMRecord,
@@ -9,15 +9,19 @@ import {
   type CRMSchemaField,
   type CRMWrite,
 } from './crmApi';
+import { blankHtml } from '@/components/mailHtml';
 
 /**
  * The record panel's form: what each schema field type is edited as, the values a record starts
  * from, and the write a save sends. Relaticle reads a list field (emails, phones, links,
  * domains) as `[{id, label}]` and writes it as a list of strings; a choice is read as
- * `{id, label}` and written by its id (measured 2026-12-05 on Relaticle 3.14.1).
+ * `{id, label}` and written by its id; a rich text is written as HTML and read back as HTML; a
+ * date-time takes a day alone and stores its midnight UTC, as a date does (measured 2026-12-05 on
+ * Relaticle 3.14.1).
  */
 
-export type FieldKind = 'text' | 'list' | 'toggle' | 'number' | 'date' | 'select' | 'readonly';
+export type FieldKind =
+  'text' | 'rich' | 'list' | 'toggle' | 'number' | 'date' | 'select' | 'readonly';
 
 const KINDS: Readonly<Record<string, FieldKind>> = {
   text: 'text',
@@ -31,6 +35,8 @@ const KINDS: Readonly<Record<string, FieldKind>> = {
   number: 'number',
   currency: 'number',
   date: 'date',
+  'date-time': 'date',
+  'rich-editor': 'rich',
   select: 'select',
   radio: 'select',
 };
@@ -55,10 +61,22 @@ const RELATION_FIELD = { company: 'company_id', contact: 'contact_id' } as const
 
 /** The relations each entity's form picks, as its write tool takes them: a person's company; a
  * deal's company and contact person (Relaticle's create- and update-opportunity-tool). */
-export const FORM_RELATIONS: Readonly<Record<CRMEntity, readonly Relation[]>> = {
+export const FORM_RELATIONS: Readonly<Record<CRMKind, readonly Relation[]>> = {
   people: ['company'],
   companies: [],
   opportunities: ['company', 'contact'],
+  notes: [],
+  tasks: [],
+};
+
+/** The attribute that names a record (Relaticle's V1 resources): a note and a task carry a
+ * title. */
+export const NAME_FIELD: Readonly<Record<CRMKind, 'name' | 'title'>> = {
+  people: 'name',
+  companies: 'name',
+  opportunities: 'name',
+  notes: 'title',
+  tasks: 'title',
 };
 
 export interface CRMForm {
@@ -88,13 +106,17 @@ function startValue(kind: FieldKind, value: CRMFieldValue | undefined): FormValu
 }
 
 /** The form a record starts from; a new record's is empty. */
-export function startForm(record: CRMRecord | undefined, schema: CRMSchema | undefined): CRMForm {
+export function startForm(
+  kind: CRMKind,
+  record: CRMRecord | undefined,
+  schema: CRMSchema | undefined,
+): CRMForm {
   const fields: Record<string, FormValue> = {};
   for (const [code, field] of Object.entries(schema?.custom_fields ?? {})) {
     fields[code] = startValue(fieldKind(field), record?.attributes.custom_fields[code]);
   }
   return {
-    name: record?.attributes.name ?? '',
+    name: record?.attributes[NAME_FIELD[kind]] ?? '',
     company: record?.company ?? null,
     contact: record?.contact ?? null,
     fields,
@@ -108,8 +130,16 @@ function written(kind: FieldKind, value: FormValue): unknown {
   }
   if (kind === 'toggle') return value === true;
   const text = typeof value === 'string' ? value.trim() : '';
+  if (kind === 'rich') return richWritten(text);
   if (text === '') return null;
   return kind === 'number' ? Number(text) : text;
+}
+
+/** The editor ends a document on a list with an empty paragraph for the cursor: it is not part of
+ * the text, and the CRM would store and show it. */
+function richWritten(html: string): string | null {
+  const trimmed = html.replace(/(<p><\/p>)+$/, '');
+  return trimmed === '' || blankHtml(trimmed) ? null : trimmed;
 }
 
 function isEmpty(value: unknown): boolean {
@@ -123,7 +153,7 @@ export function formWrite(
   form: CRMForm,
   schema: CRMSchema | undefined,
   isNew: boolean,
-  relations: readonly Relation[],
+  kind: CRMKind,
 ): CRMWrite {
   const custom: Record<string, unknown> = {};
   for (const [code, field] of Object.entries(schema?.custom_fields ?? {})) {
@@ -136,13 +166,13 @@ export function formWrite(
     }
   }
   const links: Partial<Record<(typeof RELATION_FIELD)[Relation], string>> = {};
-  for (const relation of relations) {
+  for (const relation of FORM_RELATIONS[kind]) {
     const id = form[relation]?.id;
     if (id !== undefined && id !== start[relation]?.id) links[RELATION_FIELD[relation]] = id;
   }
   const name = form.name.trim();
   return {
-    ...(isNew || name !== start.name ? { name } : {}),
+    ...(isNew || name !== start.name ? { [NAME_FIELD[kind]]: name } : {}),
     ...links,
     ...(Object.keys(custom).length > 0 ? { custom_fields: custom } : {}),
   };

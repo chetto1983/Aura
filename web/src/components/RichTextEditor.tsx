@@ -104,7 +104,9 @@ const TOOLS: Record<RichTextFormat, readonly (Tool | typeof LINK)[]> = {
   ],
 };
 
-function extensions(format: RichTextFormat) {
+// A read-only view takes no trailing empty paragraph: it is there for the cursor, and it would
+// show as a blank line under a document that ends on a list.
+function extensions(format: RichTextFormat, readOnly: boolean) {
   if (format === 'markdown') {
     return [
       // The heading levels a SKILL.md actually uses; h1 is the skill's own title, which
@@ -122,6 +124,7 @@ function extensions(format: RichTextFormat) {
       heading: false,
       horizontalRule: false,
       strike: false,
+      ...(readOnly ? { trailingNode: false as const } : {}),
       link: {
         openOnClick: false,
         defaultProtocol: 'https',
@@ -143,6 +146,9 @@ export interface RichTextEditorProps {
   readonly format: RichTextFormat;
   /** The editing surface's size and padding, and any styling only its format needs. */
   readonly contentClassName: string;
+  /** Shows the document through the same schema, with no toolbar and no editing: what the
+   * schema does not define is dropped here too. */
+  readonly readOnly?: boolean;
 }
 
 export function RichTextEditor({
@@ -151,10 +157,12 @@ export function RichTextEditor({
   label,
   format,
   contentClassName,
+  readOnly = false,
 }: RichTextEditorProps) {
   const editor = useEditor({
-    extensions: extensions(format),
+    extensions: extensions(format, readOnly),
     content: value,
+    editable: !readOnly,
     editorProps: {
       attributes: { 'aria-label': label, class: `${contentClassName} ${CONTENT_CLASS}` },
     },
@@ -180,7 +188,7 @@ export function RichTextEditor({
 
   return (
     <div className="flex min-w-0 flex-col">
-      <Toolbar editor={editor} format={format} />
+      {!readOnly && <Toolbar editor={editor} format={format} />}
       <EditorContent editor={editor} className="min-w-0" />
     </div>
   );

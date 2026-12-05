@@ -108,8 +108,20 @@ func crmKindIs(kind crmArgKind, value any) bool {
 		return kind == crmStringOrNull
 	case '{':
 		return kind == crmObject
+	case '[':
+		var items []any
+		return kind == crmStringList && json.Unmarshal(raw, &items) == nil && crmAllStrings(items)
 	}
 	return false
+}
+
+func crmAllStrings(items []any) bool {
+	for _, item := range items {
+		if _, ok := item.(string); !ok {
+			return false
+		}
+	}
+	return true
 }
 
 // crmSearch adds a search on the field that names the record to the list's filter.

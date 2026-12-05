@@ -87,6 +87,17 @@ func TestCRMRoutesReachOnlyTheirTool(t *testing.T) {
 			"update-opportunity-tool", map[string]any{"custom_fields": map[string]any{"stage": "01st"}, "id": "01op"}},
 		{"opportunities", mcp.CRMCreate, map[string]any{"name": "Rinnovo", "company_id": "01co", "contact_id": "01pe"},
 			"create-opportunity-tool", map[string]any{"name": "Rinnovo", "company_id": "01co", "contact_id": "01pe"}},
+		{"notes", mcp.CRMCreate, map[string]any{"title": "Chiamata", "people_ids": []string{"01pe"},
+			"custom_fields": json.RawMessage(`{"body":"Richiamare"}`)},
+			"create-note-tool", map[string]any{"title": "Chiamata", "people_ids": []any{"01pe"}, "custom_fields": map[string]any{"body": "Richiamare"}}},
+		{"notes", mcp.CRMUpdate, map[string]any{"id": "01no", "title": "Chiamata fatta"},
+			"update-note-tool", map[string]any{"id": "01no", "title": "Chiamata fatta"}},
+		{"tasks", mcp.CRMCreate, map[string]any{"title": "Richiamare", "opportunity_ids": json.RawMessage(`["01op"]`),
+			"company_ids": []string{}, "custom_fields": json.RawMessage(`{"status":"01st"}`)},
+			"create-task-tool", map[string]any{"title": "Richiamare", "opportunity_ids": []any{"01op"}, "company_ids": []any{},
+				"custom_fields": map[string]any{"status": "01st"}}},
+		{"tasks", mcp.CRMUpdate, map[string]any{"id": "01ta", "custom_fields": json.RawMessage(`{"status":"01done"}`)},
+			"update-task-tool", map[string]any{"id": "01ta", "custom_fields": map[string]any{"status": "01done"}}},
 	} {
 		payload, err := caller.Call(ctx, c.entity, c.verb, c.args)
 		if err != nil {
@@ -104,8 +115,7 @@ func TestCRMRoutesReachOnlyTheirTool(t *testing.T) {
 
 	for _, c := range []struct{ entity, verb string }{
 		{"people", "send-email-tool"}, {"people", "delete"}, {"../people", mcp.CRMList}, {"users", mcp.CRMList},
-		{"companies", mcp.CRMPipeline}, {"", ""}, {"notes", mcp.CRMUpdate},
-		{"tasks", mcp.CRMCreate},
+		{"companies", mcp.CRMPipeline}, {"", ""}, {"notes", mcp.CRMPipeline},
 	} {
 		if _, err := caller.Call(ctx, c.entity, c.verb, nil); !errors.Is(err, mcp.ErrCRMNoRoute) {
 			t.Errorf("%q %q = %v, want ErrCRMNoRoute", c.entity, c.verb, err)
@@ -133,6 +143,12 @@ func TestCRMWritesCarryOnlyTheirFields(t *testing.T) {
 		"a null company":         {"people", mcp.CRMUpdate, map[string]any{"id": "01pe", "company_id": nil}},
 		"broken raw json":        {"people", mcp.CRMCreate, map[string]any{"name": json.RawMessage(`"x`)}},
 		"a deal's account owner": {"opportunities", mcp.CRMUpdate, map[string]any{"id": "01op", "account_owner_id": "01u"}},
+		"a task's assignees":     {"tasks", mcp.CRMCreate, map[string]any{"title": "x", "assignee_ids": []string{"01u"}}},
+		"a link that is one id":  {"notes", mcp.CRMCreate, map[string]any{"title": "x", "people_ids": "01pe"}},
+		"a link list of numbers": {"tasks", mcp.CRMCreate, map[string]any{"title": "x", "people_ids": []any{"01pe", 7}}},
+		"a null link list":       {"notes", mcp.CRMCreate, map[string]any{"title": "x", "company_ids": nil}},
+		"a note's name":          {"notes", mcp.CRMCreate, map[string]any{"name": "x"}},
+		"a list for a title":     {"tasks", mcp.CRMUpdate, map[string]any{"id": "01ta", "title": []string{"x"}}},
 	} {
 		if _, err := caller.Call(context.Background(), c.entity, c.verb, c.args); !errors.Is(err, mcp.ErrCRMBadArgument) {
 			t.Errorf("%s: %v, want ErrCRMBadArgument", name, err)

@@ -18,11 +18,13 @@ interface Props {
   readonly record: CRMShow['data'];
   readonly schema: CRMSchema | undefined;
   readonly onOpen: (entity: CRMEntity, id: string) => void;
+  /** What the record carries besides its fields: its tasks and notes. */
+  readonly children?: ReactNode;
 }
 
 /** A record as Atomic CRM's aside shows one: its fields, a mail or a phone one click away, the
- * records it links to, and when and by whom it was added. */
-export function CRMRecordView({ entity, record, schema, onOpen }: Props) {
+ * records it links to, its tasks and notes, and when and by whom it was added. */
+export function CRMRecordView({ entity, record, schema, onOpen, children }: Props) {
   const { t, i18n } = useTranslation();
   const now = useNow(60_000);
   const { attributes } = record;
@@ -67,6 +69,7 @@ export function CRMRecordView({ entity, record, schema, onOpen }: Props) {
             </ul>
           </Section>
         ))}
+      {children}
       <Section title={t('crm.record.background')}>
         <dl className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 gap-y-2 text-sm">
           <dt className="text-text-muted">{t('crm.record.added')}</dt>
@@ -82,20 +85,28 @@ export function CRMRecordView({ entity, record, schema, onOpen }: Props) {
               <dd className="text-text">{record.accountOwner?.name ?? '—'}</dd>
             </>
           )}
-          <dt className="text-text-muted">{t('crm.record.notes')}</dt>
-          <dd className="text-text tabular-nums">{attributes.notes_count ?? 0}</dd>
-          <dt className="text-text-muted">{t('crm.record.tasks')}</dt>
-          <dd className="text-text tabular-nums">{attributes.tasks_count ?? 0}</dd>
         </dl>
       </Section>
     </div>
   );
 }
 
-function Section({ title, children }: { readonly title: string; readonly children: ReactNode }) {
+export function Section({
+  title,
+  action,
+  children,
+}: {
+  readonly title: string;
+  /** A control beside the title, such as "Add a note". */
+  readonly action?: ReactNode;
+  readonly children: ReactNode;
+}) {
   return (
     <section className="mb-5">
-      <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-text-muted">{title}</h3>
+      <div className="mb-2 flex min-h-8 items-center justify-between gap-2">
+        <h3 className="text-xs font-medium uppercase tracking-wide text-text-muted">{title}</h3>
+        {action}
+      </div>
       {children}
     </section>
   );
