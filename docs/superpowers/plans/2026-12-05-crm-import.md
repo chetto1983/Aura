@@ -82,16 +82,19 @@ Plan 2 Task 3 (the pipeline, on the seeded stages: operator, 2026-12-05) follows
 
 ### Task 1: Contacts from a CSV, end to end
 
-- [ ] Overlay: the guard on the REST group; image rebuilt; a person's MCP token upserts one
+- [x] Overlay: the guard on the REST group; image rebuilt; a person's MCP token upserts one
   `[aura-misura]` person through `/api/v1/people/upsert` (measures the audience question).
-- [ ] `POST /api/crm/people/upsert` with the bearer seam; tests for the route table, the bearer
+- [x] `POST /api/crm/people/upsert` with the bearer seam; tests for the route table, the bearer
   (none → 503), and the answers kept per row.
-- [ ] The import dialog on Contatti: file → mapping (auto-matched on the schema's codes and Italian
+- [x] The import dialog on Contatti: file → mapping (auto-matched on the schema's codes and Italian
   labels, editable) → preview with row problems → run with progress and cancel → summary with the
   failed rows as CSV.
-- [ ] Live: the operator imports a 30-row `[aura-misura]` file with 3 rows already in the CRM and
+- [x] Live: the operator imports a 30-row `[aura-misura]` file with 3 rows already in the CRM and
   2 bad rows; then re-imports it. Counted: created, updated, failed, and no duplicate. Relaticle's
   `activity_log` names the operator, source `api`. A new agent turn reads an imported contact.
+- [x] Added by the live run (operator's choice, 2026-12-05): an update adds to a contact's emails and
+  phones instead of replacing them, through `aura.patch`'s `merge` on the upsert, which the daemon
+  always sends (spec section 8).
 
 ### Task 2: Companies from a CSV, and people linked to them
 

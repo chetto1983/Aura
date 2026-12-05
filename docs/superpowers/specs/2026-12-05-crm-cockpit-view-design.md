@@ -508,7 +508,7 @@ the cockpit's own, and Relaticle's own upsert for duplicates. Measured on 2026-1
   held answered 422 "Il valore … è già assegnato a un altro record." So without upsert an import
   of known people fails row by row; it does not duplicate.
 - **The upsert is REST, not MCP**, and the overlay's `aura` guard sits only on the MCP route
-  (`routes/ai.php`). The REST group runs `auth:sanctum,api`. Its writes are recorded with
+  (`routes/ai.php`). The REST group runs `auth:sanctum,api` upstream. Its writes are recorded with
   `creation_source` `api`, which tells an import apart from the agent's `mcp`.
 - **Throughput.** The workspace's plan is `free`: 60 REST writes a minute per token (120 a minute
   over MCP), 600 a minute per workspace. 500 rows take about 8.5 minutes.
@@ -535,6 +535,16 @@ The design:
 - **`POST /api/crm/{entity}/upsert`** for `people` and `companies`: the server sets the match
   field from the table (`emails`, `domains`); the browser sends the value. 409 and 422 come back
   per row; 429 carries `Retry-After`.
+- **An update adds to a list, it does not replace it (2026-12-05, measured).** Upstream's upsert
+  replaces a multi-value field: a person with two emails, upserted with one, lost the other.
+  Relaticle's own import merges them, by its documentation ("Multi-value fields merge. Emails, phone
+  numbers, tags, and multi-select values are added to what's already on the record") and its code
+  (`ExecuteImportJob::mergeWithExistingMultiChoiceValues`). `aura.patch` gives the upsert an
+  optional `merge` that does the same inside the upsert's lock, the stored spelling winning over one
+  that differs only in case or form (`CanonicalValue::of`); the daemon always sends it and the
+  browser cannot. Measured after the patch: stored `misura.due@`, `misura.due.casa@`, upserted with
+  `MISURA.DUE@` and `misura.due.lavoro@`, kept all three once; `+39 011 555 9001` matched the stored
+  `+390115559001`. Proposable upstream with the Italian.
 - **Rows without the match value** (a contact with no email) are created through the existing
   `POST /api/crm/{entity}`.
 - **The import runs in the browser, one row at a time**, at most 1,000 rows, with progress, cancel,
