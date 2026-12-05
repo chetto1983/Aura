@@ -26,6 +26,9 @@ type documentsStore interface {
 	Select(ctx context.Context, identityID string, q docfields.ListQuery, exclude []string) ([]string, error)
 	Document(ctx context.Context, identityID, documentID string) (docfields.DocumentDetail, error)
 	Similar(ctx context.Context, identityID, documentID string) (docfields.Similar, error)
+	Notes(ctx context.Context, identityID, documentID string) ([]docfields.Note, error)
+	AddNote(ctx context.Context, identityID, documentID, text string) (docfields.Note, error)
+	DeleteNote(ctx context.Context, identityID, documentID, noteID string) error
 	ApplyToDocuments(ctx context.Context, identityID string, documentIDs []string, d docfields.Diff) error
 	ReviewDocuments(ctx context.Context, identityID string, documentIDs []string) error
 	Labels(ctx context.Context, identityID string, kind docfields.Kind) ([]docfields.Label, error)
@@ -50,6 +53,7 @@ func (s *Server) registerDocumentRoutes(mux *http.ServeMux) {
 	s.registerDocumentListRoutes(mux)
 	s.registerDocumentWorkspaceRoutes(mux)
 	s.registerDocumentPreviewRoutes(mux)
+	s.registerDocumentNoteRoutes(mux)
 }
 
 // documentsHandler is a Documenti route with the store checked and the caller's identity resolved.

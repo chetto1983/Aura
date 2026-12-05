@@ -160,8 +160,8 @@ func (s *Store) change(ctx context.Context, identityID string, recordIDs []strin
 }
 
 // Move carries a document's fields to its new key after a rename or a move. A record already on
-// the new key is replaced, and its values end with a removed event (Review Focus 3); with no
-// record to carry, the target's goes all the same, since its bytes were overwritten.
+// the new key is dropped with its notes and history; with no record to carry, the target's goes
+// all the same, since its bytes were overwritten.
 func (s *Store) Move(ctx context.Context, identityID, fromKey, toKey string) error {
 	return s.carry(ctx, identityID, fromKey, toKey, false)
 }
@@ -171,8 +171,8 @@ func (s *Store) CopyRecord(ctx context.Context, identityID, fromKey, toKey strin
 	return s.carry(ctx, identityID, fromKey, toKey, true)
 }
 
-// Remove drops the record of a deleted document, its values ending with a removed event: a file
-// uploaded later under the same key is another document.
+// Remove drops the record of a deleted document, with its notes and history: a file uploaded
+// later under the same key is another document.
 func (s *Store) Remove(ctx context.Context, identityID, key string) error {
 	return s.carry(ctx, identityID, "", key, false)
 }
@@ -190,10 +190,10 @@ func (s *Store) carry(ctx context.Context, identityID, fromKey, toKey string, co
 	defer lockIdentity(identityID)()
 	now := s.now()
 	sc := newScript()
-	events, err := dropRecord(ctx, c, sc, toKey, now)
-	if err != nil {
+	if err := dropRecord(ctx, c, sc, toKey); err != nil {
 		return err
 	}
+	var events []Event
 	if fromKey != "" {
 		source, found, err := byKey(ctx, c, fromKey)
 		if err != nil {
@@ -226,19 +226,19 @@ func (s *Store) carry(ctx context.Context, identityID, fromKey, toKey string, co
 	return nil
 }
 
-// dropRecord adds to sc the deletion of key's record, if it has one, and returns the removed
-// events of its values.
-func dropRecord(ctx context.Context, c *arcadedb.Client, sc *script, key string, now time.Time) ([]Event, error) {
+// dropRecord adds to sc the deletion of key's record, if it has one, with its notes and its
+// history: nothing reads a record's events once the record is gone, and they used to stay behind
+// under its id.
+func dropRecord(ctx context.Context, c *arcadedb.Client, sc *script, key string) error {
 	target, exists, err := byKey(ctx, c, key)
 	if err != nil || !exists {
-		return nil, err
+		return err
 	}
-	events := make([]Event, 0, len(target.Values))
-	for _, v := range target.Values {
-		events = append(events, target.event(v.ref(), ActionRemoved, SetByOperator, &v, nil, now))
+	recordID := sc.bind(target.RecordID)
+	for _, typ := range []string{"DocumentFields", arcadedb.DocumentFieldEventType, arcadedb.DocumentNoteType} {
+		sc.add("DELETE FROM " + typ + " WHERE record_id = " + recordID)
 	}
-	sc.add("DELETE FROM DocumentFields WHERE record_id = " + sc.bind(target.RecordID))
-	return events, nil
+	return nil
 }
 
 func copyInto(sc *script, source Fields, toKey string, now time.Time) []Event {

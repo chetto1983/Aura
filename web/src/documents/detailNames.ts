@@ -22,6 +22,7 @@ export function detailNames(
     counterparty: t('documents.columns.counterparty'),
     document_date: t('documents.detail.date'),
     tag: t('documents.detail.tags'),
+    note: t('documents.detail.note'),
   };
   return {
     field: (field) => fixed[field] ?? custom(field)?.name ?? field,

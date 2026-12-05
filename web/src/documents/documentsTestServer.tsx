@@ -200,6 +200,7 @@ export function stubServer(
   const lists: URLSearchParams[] = [];
   const posts: unknown[] = [];
   const writes: Write[] = [];
+  const notes = [{ id: 'n1', text: '<b>x</b>', author: 'operator', at: '2026-12-05T09:00:00Z' }];
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -210,6 +211,26 @@ export function stubServer(
       if (url.pathname === '/api/documents/ingestion') return json({ indexing: null });
       if (url.pathname === '/api/documents/views' && method === 'GET') return json({ views: [] });
       const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined;
+      const noted = /^\/api\/documents\/d2\/notes(?:\/([^/]+))?$/.exec(url.pathname);
+      if (noted !== null) {
+        if (method !== 'GET') writes.push({ method, path: url.pathname, body });
+        if (method === 'POST') {
+          const note = {
+            ...(body as { text: string }),
+            id: 'n2',
+            author: 'operator',
+            at: '2026-12-05T10:00:00Z',
+          };
+          notes.unshift(note);
+          return json({ note }, 201);
+        }
+        if (method === 'DELETE')
+          notes.splice(
+            notes.findIndex((note) => note.id === noted[1]),
+            1,
+          );
+        return method === 'GET' ? json({ notes }) : json({ ok: true });
+      }
       if (url.pathname === '/api/documents/bulk') {
         posts.push(body);
         const answer = bulk[Math.min(posts.length, bulk.length) - 1] ?? { status: 200, body: {} };

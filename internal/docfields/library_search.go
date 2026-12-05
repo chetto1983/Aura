@@ -21,7 +21,7 @@ func validateWorkspaceQuery(q ListQuery) error {
 	if q.SearchMode != "" && q.SearchMode != "name" && q.SearchMode != "content" {
 		return invalid("unknown search mode %q", q.SearchMode)
 	}
-	if len(q.Search) > 16384 || len(q.Custom) > 50 || len(q.SourceKeys)+len(q.SourcePrefixes) > 200 || len(q.DocumentIDs) > 200 {
+	if len(q.Search) > 16384 || len(q.Note) > 16384 || len(q.Custom) > 50 || len(q.SourceKeys)+len(q.SourcePrefixes) > 200 || len(q.DocumentIDs) > 200 {
 		return invalid("document query exceeds its bounds")
 	}
 	for _, f := range q.Custom {
@@ -44,10 +44,13 @@ func workspacePredicates(q ListQuery, params map[string]any) []string {
 		out = append(out, predicate)
 	}
 	if q.SearchMode == "content" && strings.TrimSpace(q.Search) != "" {
-		// SEARCH_INDEX takes Lucene syntax; phrase quoting keeps archive search literal.
-		// https://docs.arcadedb.com/arcadedb/how-to/data-modeling/full-text-index
-		params["content_search"] = `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(strings.TrimSpace(q.Search)) + `"`
+		params["content_search"] = lucenePhrase(q.Search)
 		out = append(out, "source_key IN (SELECT source_key FROM Passage WHERE SEARCH_INDEX('Passage[text]', :content_search))")
+	}
+	if strings.TrimSpace(q.Note) != "" {
+		params["note_search"] = lucenePhrase(q.Note)
+		out = append(out, "source_key IN (SELECT source_key FROM DocumentFields WHERE record_id IN "+
+			"(SELECT record_id FROM "+arcadedb.DocumentNoteType+" WHERE SEARCH_INDEX('"+arcadedb.DocumentNoteType+"[text]', :note_search)))")
 	}
 	if q.Inbox {
 		out = append(out, "source_key NOT IN (SELECT source_key FROM DocumentFields WHERE reviewed_at IS NOT NULL)")
@@ -76,4 +79,10 @@ func workspacePredicates(q ListQuery, params map[string]any) []string {
 		out = append(out, "source_key "+operator+" (SELECT source_key FROM DocumentFields WHERE values CONTAINS ("+predicate+"))")
 	}
 	return out
+}
+
+// lucenePhrase quotes a search as one Lucene phrase, so SEARCH_INDEX matches it literally
+// (https://docs.arcadedb.com/arcadedb/how-to/data-modeling/full-text-index).
+func lucenePhrase(search string) string {
+	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(strings.TrimSpace(search)) + `"`
 }
