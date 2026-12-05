@@ -1,7 +1,6 @@
 package assets
 
 import (
-	"context"
 	"errors"
 	"slices"
 	"strings"
@@ -39,11 +38,15 @@ func TestARestoreThatLeavesTheTrashedCopyIsARestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	browser.Objects = &failingDeletes{FakeStore: browser.Objects.(*objectstore.FakeStore), n: 1}
+	logs := captureWarnings(t)
 	if key, err := browser.Restore(t.Context(), "owner-1", trashed.RecordID); err != nil || key != "chat/a.pdf" {
 		t.Fatalf("restore = %q, %v; want chat/a.pdf", key, err)
 	}
 	if !slices.Equal(marks.cleared, []string{trashed.RecordID}) {
 		t.Fatalf("cleared marks = %v, want the restored record's", marks.cleared)
+	}
+	if !strings.Contains(logs.String(), "a restore left the trashed bytes behind") {
+		t.Fatalf("the stray trashed copy was not logged: %q", logs.String())
 	}
 }
 
@@ -79,16 +82,6 @@ func TestRestoreAfterAHalfPurgeFinishesIt(t *testing.T) {
 	}
 }
 
-// staleExpiryTrash lists an entry the trash no longer holds, as a list read just before a restore.
-type staleExpiryTrash struct {
-	*fakeTrashMarks
-	listed docfields.TrashedDocument
-}
-
-func (s staleExpiryTrash) ExpiredTrash(context.Context, string, time.Time) ([]docfields.TrashedDocument, error) {
-	return []docfields.TrashedDocument{s.listed}, nil
-}
-
 func TestTheSweepSkipsAnEntryRestoredSinceItsList(t *testing.T) {
 	browser, _, marks := trashFixture(t, "chat/a.pdf")
 	trashed, err := browser.TrashKey(t.Context(), "owner-1", "chat/a.pdf")
@@ -99,7 +92,7 @@ func TestTheSweepSkipsAnEntryRestoredSinceItsList(t *testing.T) {
 		t.Fatal(err)
 	}
 	sweep := TrashSweep{Browser: browser, Identities: identityList{"owner-1"}}
-	browser.Trash = staleExpiryTrash{fakeTrashMarks: marks, listed: trashed}
+	browser.Trash = faultyMarks{fakeTrashMarks: marks, listed: []docfields.TrashedDocument{trashed}}
 	if purged, err := sweep.SweepExpired(t.Context(), trashNow.Add(31*24*time.Hour)); err != nil || purged != 0 {
 		t.Fatalf("sweep = %d, %v; want nothing purged and no error", purged, err)
 	}
