@@ -110,6 +110,7 @@ export function DocumentCards({
                 <div className="min-w-0 flex-1">
                   <button
                     type="button"
+                    data-document-open
                     onClick={() => {
                       onOpen(row.id);
                     }}

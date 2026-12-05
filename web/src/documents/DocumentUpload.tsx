@@ -6,6 +6,7 @@ import type { useDocumentUploads } from './useDocumentUploads';
 import { documentHref, readDocumentQuery } from './documentRoute';
 import { UploadDuplicates } from './DocumentDuplicates';
 import { Button } from '@/components/ui/button';
+import { ariaKeys, useShortcuts } from '@/lib/shortcuts';
 
 export function DocumentUpload({
   onFiles,
@@ -14,9 +15,14 @@ export function DocumentUpload({
 }) {
   const { t } = useTranslation();
   const input = useRef<HTMLInputElement>(null);
+  useShortcuts('documents.list', { upload: () => input.current?.click() });
   return (
     <>
-      <Button onClick={() => input.current?.click()} className="gap-2">
+      <Button
+        onClick={() => input.current?.click()}
+        className="gap-2"
+        aria-keyshortcuts={ariaKeys('documents.list', 'upload')}
+      >
         <Upload aria-hidden="true" className="size-4" />
         {t('documents.workspace.upload')}
       </Button>

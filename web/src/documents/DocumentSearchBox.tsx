@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Input } from '@/components/ui/input';
+import { ariaKeys } from '@/lib/shortcuts';
 
 /**
  * The library's search box. It keeps its own text, and hands each change on to the route. Bound
@@ -28,6 +29,8 @@ export function DocumentSearchBox({
   return (
     <Input
       type="search"
+      data-document-search
+      aria-keyshortcuts={ariaKeys('documents.list', 'search')}
       aria-label={t('documents.workspace.search')}
       placeholder={t('documents.workspace.search')}
       className="min-w-48 flex-[1_1_16rem]"
