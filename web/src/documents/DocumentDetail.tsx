@@ -28,6 +28,7 @@ import { fetchNeighbors, type DocumentNeighbor } from './documentNeighbors';
 import { readDocumentQuery } from './documentRoute';
 import { useWideView } from './useWideView';
 import { useCapabilities } from '@/admin/useAdmin';
+import { ariaKeys, useShortcuts } from '@/lib/shortcuts';
 import { PreviewCloseGuardContext } from '@/chat/artifacts/renderers/previewCloseGuardContext';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -207,6 +208,28 @@ function DetailPage({
       });
     });
   };
+  const canSave = dirty && !busy && !lists.failed;
+  const step = (to: 'previous' | 'next') => {
+    const target = neighbors.data?.[to];
+    if (busy || !target) return;
+    guarded(() => {
+      go(target);
+    });
+  };
+  useShortcuts('documents.detail', {
+    previous: () => {
+      step('previous');
+    },
+    next: () => {
+      step('next');
+    },
+    save: () => {
+      if (canSave) save(false);
+    },
+    back: () => {
+      guarded(onClose);
+    },
+  });
   const cancel = () => {
     setPending(null);
     if (blocker.state === 'blocked') blocker.reset();
@@ -227,6 +250,7 @@ function DetailPage({
               guarded(onClose);
             }}
             className="inline-flex min-h-[44px] items-center gap-1 text-sm text-info"
+            aria-keyshortcuts={ariaKeys('documents.detail', 'back')}
           >
             <ArrowLeft aria-hidden className="size-4" />
             {t('documents.detail.back')}
@@ -239,11 +263,10 @@ function DetailPage({
           <Button
             variant="outline"
             aria-label={t('documents.detail.previous')}
+            aria-keyshortcuts={ariaKeys('documents.detail', 'previous')}
             disabled={busy || !neighbors.data?.previous}
             onClick={() => {
-              guarded(() => {
-                go(neighbors.data?.previous);
-              });
+              step('previous');
             }}
           >
             <ArrowLeft aria-hidden className="size-4" />
@@ -251,11 +274,10 @@ function DetailPage({
           <Button
             variant="outline"
             aria-label={t('documents.detail.next')}
+            aria-keyshortcuts={ariaKeys('documents.detail', 'next')}
             disabled={busy || !neighbors.data?.next}
             onClick={() => {
-              guarded(() => {
-                go(neighbors.data?.next);
-              });
+              step('next');
             }}
           >
             <ArrowRight aria-hidden className="size-4" />
@@ -271,7 +293,8 @@ function DetailPage({
           </Button>
           <Button
             variant="outline"
-            disabled={!dirty || busy || lists.failed}
+            disabled={!canSave}
+            aria-keyshortcuts={ariaKeys('documents.detail', 'save')}
             onClick={() => {
               save(false);
             }}

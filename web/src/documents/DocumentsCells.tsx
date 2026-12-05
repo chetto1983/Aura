@@ -72,6 +72,7 @@ export function NameCell({ row, onAction }: ICellProps) {
       <button
         type="button"
         data-action="ignore-click"
+        data-document-open
         className="truncate text-left font-semibold text-text underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
         onClick={() => {
           onAction({ action: OPEN_DOCUMENT_ACTION, data: { id: doc.id } });

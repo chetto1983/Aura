@@ -182,16 +182,6 @@ const TIER_KEYS: Readonly<Record<string, MailWatchTier>> = {
   '3': 'later',
 };
 
-/** A field that reads keys for itself, so the day must not take the focus from it on arrival. */
-export function isTypingTarget(target: EventTarget | null): boolean {
-  return (
-    target instanceof Element &&
-    target.closest(
-      'input, textarea, select, [contenteditable="true"], [role="combobox"], [role="listbox"]',
-    ) !== null
-  );
-}
-
 /** What a key means on a row's button or its tier control, or null for one that is not ours. No
  * field sits under either, so a key typed in the date input or a label menu never arrives here.
  * The arrows count only on the button, because inside the tier control they walk the tiers. */

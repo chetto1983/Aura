@@ -12,6 +12,8 @@ import { documentHref, readDocumentQuery, resultHref, writeDocumentQuery } from 
 import { EMPTY_FILTER, withField } from './documentsApi';
 import { TrashUndoToast } from './DocumentTrash';
 import type { TrashedDocument } from './trashApi';
+import { ShortcutsSheet } from '@/components/ShortcutsSheet';
+import type { ShortcutArea } from '@/lib/shortcuts';
 import { Drawer } from '@/shell/Drawer';
 import { Button } from '@/components/ui/button';
 import { useCapabilities } from '@/admin/useAdmin';
@@ -30,6 +32,12 @@ const DocumentTrash = lazy(() =>
 const SavedViews = lazy(() =>
   import('./SavedViews').then((module) => ({ default: module.SavedViews })),
 );
+
+function shortcutArea(destination: string): ShortcutArea {
+  if (destination === 'document') return 'documents.detail';
+  if (destination === 'library' || destination === 'inbox') return 'documents.list';
+  return 'global';
+}
 
 export default function DocumentsSurface({ mobileMenu }: { readonly mobileMenu?: ReactNode }) {
   const { identityId, isError } = useCapabilities();
@@ -254,6 +262,7 @@ function Surface({
           </div>
         </Suspense>
       </div>
+      <ShortcutsSheet area={shortcutArea(destination)} />
       {trashed && <TrashUndoToast key={trashed.record_id} doc={trashed} onDone={closeUndo} />}
       <Drawer
         open={drawer}

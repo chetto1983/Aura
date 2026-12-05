@@ -16,7 +16,6 @@ import {
   failingSince,
   failureSentence,
   groupDecisions,
-  isTypingTarget,
   isUnavailable,
   longDay,
   parseRuleKey,
@@ -259,40 +258,6 @@ describe('rule inputs', () => {
     expect(ruleOnFile(rules, { key: 'ada@example.com', key_kind: 'sender' })?.id).toBe('sender');
     expect(ruleOnFile(rules, { key: 'x', key_kind: 'sender' })).toBeUndefined();
     expect(ruleOnFile(undefined, { key: 'x', key_kind: 'sender' })).toBeUndefined();
-  });
-});
-
-describe('isTypingTarget', () => {
-  function element(html: string): Element {
-    const host = document.createElement('div');
-    host.innerHTML = html;
-    const first = host.firstElementChild;
-    if (first === null) throw new Error(`nothing in ${html}`);
-    return first;
-  }
-
-  it.each([
-    ['<input />'],
-    ['<textarea></textarea>'],
-    ['<select></select>'],
-    ['<div contenteditable="true"></div>'],
-    ['<button role="combobox"></button>'],
-    ['<div role="listbox"></div>'],
-  ])('%s reads keys for itself', (html) => {
-    expect(isTypingTarget(element(html))).toBe(true);
-  });
-
-  it('counts an element inside a field', () => {
-    const inside = element('<div role="listbox"><span></span></div>').firstChild;
-    expect(isTypingTarget(inside)).toBe(true);
-  });
-
-  it.each([['<button></button>'], ['<article tabindex="0"></article>']])('%s does not', (html) => {
-    expect(isTypingTarget(element(html))).toBe(false);
-  });
-
-  it('is false for no target', () => {
-    expect(isTypingTarget(null)).toBe(false);
   });
 });
 

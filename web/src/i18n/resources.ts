@@ -19,6 +19,7 @@ import { footerEn, footerIt } from './resources.footer';
 import { approvalEn, approvalIt } from './resources.approval';
 import { filesEn, filesIt } from './resources.files';
 import { documentsEn, documentsIt } from './resources.documents';
+import { shortcutsEn, shortcutsIt } from './resources.shortcuts';
 import { boardEn, boardIt } from './resources.board';
 import { chatEmptyEn, chatEmptyIt } from './resources.empty';
 import { governanceEn, governanceIt } from './resources.governance';
@@ -205,6 +206,7 @@ export const resources = {
       ...shareEn,
       ...filesEn,
       ...documentsEn,
+      shortcuts: shortcutsEn,
       ...boardEn,
       ...governanceEn,
       ...graphEn,
@@ -469,6 +471,7 @@ export const resources = {
       ...shareIt,
       ...filesIt,
       ...documentsIt,
+      shortcuts: shortcutsIt,
       ...boardIt,
       ...governanceIt,
       ...graphIt,
