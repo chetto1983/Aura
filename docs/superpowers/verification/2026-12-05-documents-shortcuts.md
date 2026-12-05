@@ -48,10 +48,13 @@ Typed at machine speed, the library's search lost characters. The input was boun
 by the old value. A person who types fast would see the same.
 
 `web/src/documents/DocumentSearchBox.tsx` now keeps its own text and hands each change to the
-route. The route's value replaces the text only when the box has no focus: a cleared filter, a
-saved view, the back button. The paperless workflow spec still reads `q` from the URL right after
-`fill`, and passed unchanged. `DocumentSearchBox.test.tsx` pins it: a late route value does not
-overwrite the text being typed.
+route. A route value the box itself sent, and that arrives late, does not touch the text. Any
+other route value replaces it: a cleared filter, a saved view, the back button. The first version
+did this only while the box had no focus. The final review (M10) found that the back button with
+the focus in the box then kept the stale text, so the box now tracks what it sent. The paperless
+workflow spec still reads `q` from the URL right after `fill`, and passed unchanged.
+`DocumentSearchBox.test.tsx` pins both cases: a late route value does not overwrite the text being
+typed, and the back button replaces it.
 
 ## Deviations from the plan
 
