@@ -46,8 +46,9 @@ const crmMaxPage = 1_000_000
 const crmMaxFilterBytes = 8 << 10
 
 var (
-	crmSortPattern     = regexp.MustCompile(`^-?[a-z][a-z0-9_.]{0,63}$`)
-	crmRelationPattern = regexp.MustCompile(`^[a-z][a-z_]{0,31}$`)
+	crmSortPattern = regexp.MustCompile(`^-?[a-z][a-z0-9_.]{0,63}$`)
+	// A relation or one of Relaticle's counts, which are camelCase (`peopleCount`).
+	crmRelationPattern = regexp.MustCompile(`^[a-z][A-Za-z_]{0,31}$`)
 	crmIDPattern       = regexp.MustCompile(`^[0-9A-Za-z]{1,64}$`)
 )
 
@@ -105,8 +106,9 @@ func (s *Server) handleCRMPipeline(w http.ResponseWriter, r *http.Request) {
 }
 
 // crmListArgs builds a list call from the query string: `page`, `sort`, `filter` (a JSON object
-// in Relaticle's filter grammar) and `q`, a search on the field that names the record, which the
-// caller turns into a filter.
+// in Relaticle's filter grammar), `include` (the singular relations a row carries, such as a
+// person's company) and `q`, a search on the field that names the record, which the caller turns
+// into a filter.
 func crmListArgs(r *http.Request) (map[string]any, error) {
 	query := r.URL.Query()
 	args := map[string]any{"per_page": crmPerPage, "page": 1}
@@ -132,6 +134,13 @@ func crmListArgs(r *http.Request) (map[string]any, error) {
 	}
 	if q := strings.TrimSpace(query.Get("q")); q != "" {
 		args[mcp.CRMSearchArg] = q
+	}
+	include, err := crmInclude(query.Get("include"))
+	if err != nil {
+		return nil, err
+	}
+	if len(include) > 0 {
+		args["include"] = include
 	}
 	return args, nil
 }
