@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
 import type { IColumnConfig } from '@svar-ui/react-grid';
-import type { ColumnConfig, KanbanCard } from '@svar-ui/react-kanban';
+import type { ColumnConfig, KanbanCard, KanbanInstanceApi } from '@svar-ui/react-kanban';
 import {
   amountOf,
   closeDateOf,
@@ -10,6 +10,7 @@ import {
   type CRMEntity,
   type CRMOption,
   type CRMRecord,
+  type CRMStageTotal,
 } from './crmApi';
 import { HttpError } from '@/api/json';
 
@@ -202,8 +203,8 @@ export interface DealCard extends KanbanCard {
 
 export const NO_STAGE = '__none__';
 
-/** Ten stages side by side: narrow enough that most of the pipeline shows on a laptop screen. */
-const STAGE_WIDTH = 264;
+/** Ten stages side by side: narrow enough that six show on a laptop screen, as on Atomic CRM's. */
+const STAGE_WIDTH = 232;
 
 export function dealCard(record: CRMRecord): DealCard {
   return {
@@ -217,36 +218,72 @@ export function dealCard(record: CRMRecord): DealCard {
   };
 }
 
+/** Relaticle's label for the deals without a stage (OpportunityAggregatesQuery). */
+const UNSPECIFIED_STAGE = 'Unspecified';
+
 /** The pipeline's columns are the stage field's options, in the schema's order, each with the
  * count and the sum of its deals in the header. A deal without a stage gets a column of its own
- * only when one exists. */
+ * only when one exists. The header counts what Relaticle counts over the whole CRM when its
+ * totals are given, and the loaded cards until then: the board loads at most
+ * READ_ALL_MAX_PAGES pages. Relaticle keys a total by the stage's label, so two options with the
+ * same label share it. */
 export function stageColumns(
   stages: readonly CRMOption[],
   cards: readonly DealCard[],
   summary: (count: number, amount: number) => string,
   noStage: string,
+  totals?: readonly CRMStageTotal[],
 ): ColumnConfig[] {
   const columns: ColumnConfig[] = stages.map((stage) => ({
     id: stage.id,
     label: stage.label,
     width: STAGE_WIDTH,
+    addCard: false,
   }));
   if (cards.some((card) => card.column === NO_STAGE))
-    columns.push({ id: NO_STAGE, label: noStage });
-  return columns.map((column) => ({
-    ...column,
-    summaries: [
-      {
-        id: 'total',
-        calculate: (columnCards) => columnCards as readonly DealCard[],
-        format: (columnCards: readonly DealCard[]) =>
-          summary(
-            columnCards.length,
-            columnCards.reduce((sum, card) => sum + card.amount, 0),
-          ),
-      },
-    ],
-  }));
+    columns.push({ id: NO_STAGE, label: noStage, width: STAGE_WIDTH, addCard: false });
+  const byLabel = new Map(totals?.map((row) => [row.label, row]));
+  const NONE = { count: 0, total_amount: 0 };
+  return columns.map((column) => {
+    const label = column.id === NO_STAGE ? UNSPECIFIED_STAGE : column.label;
+    const counted = totals === undefined ? undefined : (byLabel.get(label) ?? NONE);
+    return {
+      ...column,
+      summaries: [
+        {
+          id: 'total',
+          calculate: (columnCards) => columnCards as readonly DealCard[],
+          format: (columnCards: readonly DealCard[]) =>
+            counted === undefined
+              ? summary(
+                  columnCards.length,
+                  columnCards.reduce((sum, card) => sum + card.amount, 0),
+                )
+              : summary(counted.count, counted.total_amount),
+        },
+      ],
+    };
+  });
+}
+
+/** The widget's own edits, none of which the pipeline backs: a deal is added, edited and deleted
+ * in its panel. A double click on a column would otherwise add a card. */
+const REFUSED = ['add-card', 'update-card', 'duplicate-card', 'delete-card'] as const;
+
+/** Lets the pipeline's widget do one thing: drop a deal on another stage, which `move` writes.
+ * The widget moves the card at once, and the CRM's answer keeps it there or puts it back. A card
+ * cannot be dropped out of every stage, and its order inside a column is not stored. */
+export function guardPipeline(
+  kanban: Pick<KanbanInstanceApi, 'intercept' | 'getCards'>,
+  move: (id: string, stage: string) => void,
+): void {
+  for (const action of REFUSED) kanban.intercept(action, () => false);
+  kanban.intercept('move-card', ({ id, column }) => {
+    const from = kanban.getCards().find((card) => card.id === id)?.column as unknown;
+    if (column === undefined || column === from || column === NO_STAGE) return false;
+    move(String(id), String(column));
+    return true;
+  });
 }
 
 /** The sentence for a failed read, from the route's error code (crm_api_errors.go). */

@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest';
 import type { CRMRecord, CRMSchema } from './crmApi';
 import { crmCSV } from './crmExport';
 import { activityCondition, listFilter, NO_FILTERS, toggleFields } from './crmFilters';
-import { entryHref, fieldKind, formWrite, isNoop, listInputType, startForm } from './crmForm';
+import {
+  entryHref,
+  fieldKind,
+  FORM_RELATIONS,
+  formWrite,
+  isNoop,
+  listInputType,
+  startForm,
+} from './crmForm';
 
 // Field types and values as Relaticle 3.14.1's schema and records gave them on 2026-12-05.
 const SCHEMA: CRMSchema = {
@@ -62,6 +70,7 @@ describe('the record form', () => {
     expect(startForm(PERSON, SCHEMA)).toEqual({
       name: 'Marco Ferraris',
       company: { id: 'c-1', name: 'Officine' },
+      contact: null,
       fields: {
         job_title: 'CEO',
         emails: ['m@f.it'],
@@ -73,12 +82,17 @@ describe('the record form', () => {
         notes: '',
       },
     });
-    expect(startForm(undefined, undefined)).toEqual({ name: '', company: null, fields: {} });
+    expect(startForm(undefined, undefined)).toEqual({
+      name: '',
+      company: null,
+      contact: null,
+      fields: {},
+    });
   });
 
   it('sends only what changed, each value as Relaticle writes it', () => {
     const start = startForm(PERSON, SCHEMA);
-    expect(isNoop(formWrite(start, start, SCHEMA, false, true))).toBe(true);
+    expect(isNoop(formWrite(start, start, SCHEMA, false, ['company']))).toBe(true);
     const edited = {
       ...start,
       company: { id: 'c-2', name: 'Altra' },
@@ -92,7 +106,7 @@ describe('the record form', () => {
         stage: '',
       },
     };
-    expect(formWrite(start, edited, SCHEMA, false, true)).toEqual({
+    expect(formWrite(start, edited, SCHEMA, false, ['company'])).toEqual({
       company_id: 'c-2',
       custom_fields: {
         job_title: null,
@@ -103,7 +117,7 @@ describe('the record form', () => {
         stage: null,
       },
     });
-    expect(formWrite(start, { ...start, name: 'Marco F.' }, SCHEMA, false, false)).toEqual({
+    expect(formWrite(start, { ...start, name: 'Marco F.' }, SCHEMA, false, [])).toEqual({
       name: 'Marco F.',
     });
   });
@@ -111,9 +125,25 @@ describe('the record form', () => {
   it('creates a record with its name and the fields given, never the empty ones', () => {
     const blank = startForm(undefined, SCHEMA);
     const filled = { ...blank, name: ' Laura ', fields: { ...blank.fields, job_title: 'CFO' } };
-    expect(formWrite(blank, filled, SCHEMA, true, true)).toEqual({
+    expect(formWrite(blank, filled, SCHEMA, true, ['company'])).toEqual({
       name: 'Laura',
       custom_fields: { job_title: 'CFO' },
+    });
+  });
+
+  it("writes a deal's company and contact by their ids, only when they change", () => {
+    const start = startForm({ ...PERSON, contact: { id: 'p-1', name: 'Laura' } }, SCHEMA);
+    const relinked = { ...start, contact: { id: 'p-2', name: 'Paolo' } };
+    expect(formWrite(start, relinked, SCHEMA, false, FORM_RELATIONS.opportunities)).toEqual({
+      contact_id: 'p-2',
+    });
+    // A person's form takes no contact: a stray one in the form is never written.
+    expect(isNoop(formWrite(start, relinked, SCHEMA, false, FORM_RELATIONS.people))).toBe(true);
+    const blank = startForm(undefined, SCHEMA);
+    const deal = { ...blank, name: 'Rinnovo', company: { id: 'c-1', name: 'Officine' } };
+    expect(formWrite(blank, deal, SCHEMA, true, FORM_RELATIONS.opportunities)).toEqual({
+      name: 'Rinnovo',
+      company_id: 'c-1',
     });
   });
 

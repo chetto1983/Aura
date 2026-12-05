@@ -10,16 +10,18 @@ import {
   type CRMSchemaField,
   type CRMShow,
 } from './crmApi';
-import { CRMCompanyPicker } from './CRMCompanyPicker';
 import {
   fieldKind,
+  FORM_RELATIONS,
   formWrite,
   isNoop,
   listInputType,
   type CRMForm,
   type FormValue,
+  type Relation,
 } from './crmForm';
 import { crmErrorText } from './crmModel';
+import { CRMRecordPicker, type PickedEntity } from './CRMRecordPicker';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -36,8 +38,14 @@ interface Props {
   readonly onSaved: (saved: CRMShow['data']) => void;
 }
 
-/** A record's fields, editable in place: the name, a person's company, and the schema's fields
- * each in the input its type takes. A save sends only what changed. */
+const PICKED: Readonly<Record<Relation, PickedEntity>> = {
+  company: 'companies',
+  contact: 'people',
+};
+
+/** A record's fields, editable in place: the name, the records it links to (a person's company,
+ * a deal's company and contact), and the schema's fields each in the input its type takes. A
+ * save sends only what changed. */
 export function CRMRecordForm({ entity, id, schema, start, onCancel, onSaved }: Props) {
   const { t } = useTranslation();
   const base = useId();
@@ -47,8 +55,8 @@ export function CRMRecordForm({ entity, id, schema, start, onCancel, onSaved }: 
   useEffect(() => {
     nameRef.current?.focus();
   }, []);
-  const withCompany = entity === 'people';
-  const write = formWrite(start, form, schema, id === null, withCompany);
+  const relations = FORM_RELATIONS[entity];
+  const write = formWrite(start, form, schema, id === null, relations);
   const save = useMutation({
     mutationFn: () =>
       id === null ? createCRMRecord(entity, write) : updateCRMRecord(entity, id, write),
@@ -82,17 +90,18 @@ export function CRMRecordForm({ entity, id, schema, start, onCancel, onSaved }: 
             }}
           />
         </Field>
-        {withCompany && (
-          <Field id={`${base}-company`} label={t('crm.columns.company')}>
-            <CRMCompanyPicker
-              id={`${base}-company`}
-              value={form.company}
-              onChange={(company) => {
-                setForm((current) => ({ ...current, company }));
+        {relations.map((relation) => (
+          <Field key={relation} id={`${base}-${relation}`} label={t(`crm.columns.${relation}`)}>
+            <CRMRecordPicker
+              id={`${base}-${relation}`}
+              entity={PICKED[relation]}
+              value={form[relation]}
+              onChange={(record) => {
+                setForm((current) => ({ ...current, [relation]: record }));
               }}
             />
           </Field>
-        )}
+        ))}
         {Object.entries(schema?.custom_fields ?? {}).map(([code, field]) => (
           <Field key={code} id={`${base}-${code}`} label={field.name}>
             <FieldInput

@@ -1,14 +1,23 @@
-import { createContext, useContext, useMemo } from 'react';
+import { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Building2, CalendarClock, UserRound } from 'lucide-react';
-import { Kanban, Willow, WillowDark, type KanbanCard } from '@svar-ui/react-kanban';
+import {
+  Kanban,
+  Willow,
+  WillowDark,
+  type KanbanCard,
+  type KanbanInstanceApi,
+} from '@svar-ui/react-kanban';
 import { Locale } from '@svar-ui/react-core';
 import { useTranslation } from 'react-i18next';
 import '@/styles/svarWidgets';
-import type { CRMOption, CRMRecord } from './crmApi';
+import { fetchPipelineTotals, moveDeal, type CRMOption, type CRMRecord } from './crmApi';
 import {
+  crmErrorText,
   dealCard,
   formatAmount,
   formatDay,
+  guardPipeline,
   localDay,
   stageColumns,
   type DealCard,
@@ -49,22 +58,24 @@ function DealCardContent(props: { readonly card: KanbanCard }) {
         </span>
       </div>
       {card.company !== '' && (
-        <span className="flex items-center gap-1.5 text-xs text-text-muted">
-          <Building2 aria-hidden="true" className="size-3.5" />
-          {card.company}
+        <span className="flex min-w-0 items-center gap-1.5 text-xs text-text-muted">
+          <Building2 aria-hidden="true" className="size-3.5 shrink-0" />
+          <span className="truncate">{card.company}</span>
         </span>
       )}
       <div className="flex items-center justify-between gap-2 text-xs text-text-muted">
         {card.contact !== '' ? (
-          <span className="flex items-center gap-1.5">
-            <UserRound aria-hidden="true" className="size-3.5" />
-            {card.contact}
+          <span className="flex min-w-0 items-center gap-1.5">
+            <UserRound aria-hidden="true" className="size-3.5 shrink-0" />
+            <span className="truncate">{card.contact}</span>
           </span>
         ) : (
           <span />
         )}
         {card.closeDate !== '' && (
-          <span className={`flex items-center gap-1 ${overdue ? 'font-medium text-danger' : ''}`}>
+          <span
+            className={`flex shrink-0 items-center gap-1 whitespace-nowrap ${overdue ? 'font-medium text-danger' : ''}`}
+          >
             <CalendarClock aria-hidden="true" className="size-3.5" />
             {formatDay(card.closeDate, i18n.language)}
           </span>
@@ -80,11 +91,21 @@ interface Props {
   readonly onOpen: (id: string) => void;
 }
 
-/** The deals by stage: SVAR Kanban, read only in this plan's first task, with each column's count
- * and total in its header. */
+/** The deals by stage: SVAR Kanban, with each column's count and total from Relaticle in its
+ * header. A deal dropped on another stage moves there, and only its stage is written. */
 export function CRMPipeline({ stages, deals, onOpen }: Props) {
   const { t, i18n } = useTranslation();
+  const queryClient = useQueryClient();
   const Theme = useThemeMode() === 'light' ? Willow : WillowDark;
+  const [moveError, setMoveError] = useState<unknown>(null);
+  // A refused move leaves the CRM's data as it was, so the refetch hands the widget the same
+  // cards and it keeps the card where it was dropped: a refusal remounts the board instead.
+  const [refusals, setRefusals] = useState(0);
+  const totals = useQuery({
+    queryKey: ['crm', 'opportunities', 'pipeline'],
+    queryFn: fetchPipelineTotals,
+    retry: false,
+  });
   const cards = useMemo(() => deals.map(dealCard), [deals]);
   const columns = useMemo(
     () =>
@@ -94,26 +115,53 @@ export function CRMPipeline({ stages, deals, onOpen }: Props) {
         (count, amount) =>
           t('crm.pipeline.summary', { count, amount: formatAmount(amount, i18n.language) }),
         t('crm.pipeline.noStage'),
+        totals.data?.rows,
       ),
-    [stages, cards, t, i18n.language],
+    [stages, cards, t, i18n.language, totals.data],
   );
   const today = localDay(useNow(MINUTE_MS));
   const deal = useMemo(() => ({ today, open: onOpen }), [today, onOpen]);
+
+  const init = useCallback(
+    (kanban: KanbanInstanceApi) => {
+      guardPipeline(kanban, (id, stage) => {
+        setMoveError(null);
+        moveDeal(id, stage)
+          .catch((error: unknown) => {
+            setMoveError(error);
+            setRefusals((n) => n + 1);
+          })
+          .finally(() => {
+            void queryClient.invalidateQueries({ queryKey: ['crm'] });
+          });
+      });
+    },
+    [queryClient],
+  );
+
   return (
-    <div className="aura-crm-pipeline min-h-0 min-w-0 flex-1 [&>*]:h-full">
-      <Theme fonts={false}>
-        <Locale words={boardWords(i18n.language)}>
-          <DealContext.Provider value={deal}>
-            <Kanban
-              cards={cards}
-              columns={columns}
-              readonly={true}
-              cardContent={DealCardContent}
-              render={{ fixedColumnWidth: true }}
-            />
-          </DealContext.Provider>
-        </Locale>
-      </Theme>
+    <div className="aura-crm-pipeline flex min-h-0 min-w-0 flex-1 flex-col">
+      {moveError !== null && (
+        <p role="alert" className="px-3 py-2 text-sm text-danger">
+          {t('crm.pipeline.moveFailed', { message: crmErrorText(moveError, t) })}
+        </p>
+      )}
+      <div className="min-h-0 min-w-0 flex-1 [&>*]:h-full">
+        <Theme fonts={false}>
+          <Locale words={boardWords(i18n.language)}>
+            <DealContext.Provider value={deal}>
+              <Kanban
+                key={refusals}
+                cards={cards}
+                columns={columns}
+                cardContent={DealCardContent}
+                render={{ fixedColumnWidth: true }}
+                init={init}
+              />
+            </DealContext.Provider>
+          </Locale>
+        </Theme>
+      </div>
     </div>
   );
 }

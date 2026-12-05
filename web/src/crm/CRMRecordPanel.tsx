@@ -17,9 +17,6 @@ const RECORD_INCLUDE: Readonly<Record<CRMEntity, readonly string[]>> = {
   opportunities: ['company', 'contact', 'creator', 'notesCount', 'tasksCount'],
 };
 
-/** Contacts and companies are written from the cockpit; deals from Task 3 on. */
-export const WRITABLE: ReadonlySet<CRMEntity> = new Set(['people', 'companies']);
-
 interface Props {
   readonly entity: CRMEntity;
   /** The record shown, or null for a new one. */
@@ -67,7 +64,7 @@ export function CRMRecordPanel({ entity, id, schema, onClose, onOpen }: Props) {
             <Subtitle entity={entity} record={data} onOpen={onOpen} />
           )}
         </div>
-        {!creating && !editing && data !== undefined && WRITABLE.has(entity) && (
+        {!creating && !editing && data !== undefined && (
           <Button
             type="button"
             size="icon"
