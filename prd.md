@@ -2598,6 +2598,37 @@ bytes each, PUT and never finalized). Two are videos whose object was never writ
 `media_job`, `ingestion_jobs` or `asset_events` row references them. There are 0 `created`
 and 0 `uploaded` rows, and the VM runs the 600 s TTL.
 
+**A deleted document waits in the trash (measured 2026-12-05).** Where ArcadeDB keeps the
+document fields, the file manager's delete no longer removes a document. It moves it, with its
+asset row and its `DocumentFields` record, to `.aura-trash/<record_id>/<key>`. The record carries
+`trashed_at`, `original_key` and `purge_after`, fixed at the delete from
+`AURA_DOCUMENTS_TRASH_RETENTION_DAYS` (30 by default, 1 to 3650). The record also keeps its
+values, notes and history, so a restore brings them back. A folder marker and a Studio project
+are still removed at once, and so is every file where no ArcadeDB is configured.
+
+- **Reserved prefix:** `.aura-trash/` is reserved in `internal/assets/browser.go` and excluded by
+  the ingest's `RESERVED_PATTERNS`, and a test pins the two lists together. The dot keeps it off
+  every folder name a person can create, because `safeSegment` refuses a leading dot. The first
+  choice, `trash/`, would have hidden a person's own `trash` folder from the listing, the index
+  and the downloads.
+- **Restore:** restores the original key, and answers 409 when another file holds it.
+- **Purge:** the same daily `retention_sweep` purges what is due, bytes first and record last, so
+  a failure leaves the entry for the next night.
+- **Serialized:** trash, restore and purge are serialized per identity within the process. Two
+  restores of one entry used to drop its record.
+- **The gate, measured on the local stack:** a document moved under the trash left the name
+  search, the content search and the `df_type` filter in 10,121 ms, one ingest scan. It came back
+  restamped in 10,120 ms after the restore. CI's live documents step drives the undo, the restore
+  and a purge with a backdated `purge_after`.
+- **What this does not prove:**
+  - It was not measured on the lab VM, and with only one document per step.
+  - The serialization holds for one `aura serve` process, not for replicas.
+  - Until the next scan, the library still lists a trashed document. Writes to that row land on
+    a fresh record, which a restore drops.
+  - An upload between a restore's check and its copy can still be overwritten, because the object
+    store offers no conditional copy.
+  - The evidence is in `docs/superpowers/verification/2026-12-05-documents-trash.md`.
+
 **Settling a processed asset.** The document processor names an upload, and the document leg
 of an image, the way the ingest sidecar will index it. It used to report `processing`, and
 nothing moved an asset on from there: the sidecar indexes from the bucket and writes no
