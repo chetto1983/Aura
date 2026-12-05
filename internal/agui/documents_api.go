@@ -87,6 +87,7 @@ type documentsFilter struct {
 	DateFrom          string                   `json:"date_from"`
 	DateTo            string                   `json:"date_to"`
 	Search            string                   `json:"q"`
+	Note              string                   `json:"note"`
 	IncludeUnreviewed *bool                    `json:"include_unreviewed"`
 	NeedsReview       bool                     `json:"needs_review"`
 	Duplicates        bool                     `json:"duplicates"`
@@ -106,6 +107,7 @@ func (f documentsFilter) query() docfields.ListQuery {
 		Exclude:        arcadedb.FieldFilter{Types: f.TypeNot, Counterparties: f.CounterpartyNot, Tags: f.TagsNot},
 		Unassigned:     f.Unassigned,
 		Search:         f.Search,
+		Note:           f.Note,
 		NeedsReview:    f.NeedsReview,
 		DuplicatesOnly: f.Duplicates,
 		SearchMode:     f.SearchMode,
@@ -187,7 +189,7 @@ func writeDocumentsError(w http.ResponseWriter, err error) {
 		status, code = http.StatusNotFound, "not_found"
 	case errors.Is(err, docfields.ErrInvalid):
 		status, code = http.StatusBadRequest, "invalid"
-	case errors.Is(err, assets.ErrRestoreTaken):
+	case errors.Is(err, assets.ErrRestoreTaken), errors.Is(err, assets.ErrDestinationHeld):
 		status, code = http.StatusConflict, "conflict"
 	}
 	writeJSONStatus(w, status, map[string]string{"error": code, "message": sanitizeErr(err)})

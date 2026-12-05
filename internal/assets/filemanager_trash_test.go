@@ -29,7 +29,7 @@ func (f *fakeTrashMarks) MarkTrashed(_ context.Context, _, key string, now, purg
 		f.marks = map[string]docfields.TrashedDocument{}
 	}
 	id := fmt.Sprintf("r%d", len(f.marks)+1)
-	t := docfields.TrashedDocument{RecordID: id, OriginalKey: key, TrashKey: "trash/" + id + "/" + key, TrashedAt: now, PurgeAfter: purgeAfter}
+	t := docfields.TrashedDocument{RecordID: id, OriginalKey: key, TrashKey: docfields.TrashPrefix + id + "/" + key, TrashedAt: now, PurgeAfter: purgeAfter}
 	f.marks[id] = t
 	return t, nil
 }
@@ -104,10 +104,10 @@ func TestTheFileManagerDeleteTrashesADocument(t *testing.T) {
 	if err := browser.Delete(t.Context(), "owner-1", []string{"/clienti"}); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := allKeys(t, browser), []string{"trash/r1/clienti/a.pdf"}; !slices.Equal(got, want) {
+	if got, want := allKeys(t, browser), []string{".aura-trash/r1/clienti/a.pdf"}; !slices.Equal(got, want) {
 		t.Fatalf("keys = %v, want %v: the document waits in the trash, the folder marker and the Studio project go", got, want)
 	}
-	if want := "move owner-1 clienti/a.pdf -> trash/r1/clienti/a.pdf"; !slices.Contains(fields.calls, want) {
+	if want := "move owner-1 clienti/a.pdf -> .aura-trash/r1/clienti/a.pdf"; !slices.Contains(fields.calls, want) {
 		t.Fatalf("field calls = %v, want the record carried with %q", fields.calls, want)
 	}
 	if _, err := marks.Trashed(t.Context(), "owner-1", "r1"); err != nil {
@@ -158,7 +158,7 @@ func TestRestoreRefusesWhenTheOriginalKeyIsTaken(t *testing.T) {
 	if _, err := browser.Restore(t.Context(), "owner-1", trashed.RecordID); !errors.Is(err, ErrRestoreTaken) {
 		t.Fatalf("restore over a new file = %v, want ErrRestoreTaken", err)
 	}
-	if got, want := allKeys(t, browser), []string{"chat/a.pdf", trashed.TrashKey}; !slices.Equal(got, want) {
+	if got, want := allKeys(t, browser), []string{trashed.TrashKey, "chat/a.pdf"}; !slices.Equal(got, want) {
 		t.Fatalf("keys = %v, want both files untouched %v", got, want)
 	}
 	if err := browser.Objects.Delete(t.Context(), objectstore.ObjectRef{Bucket: "aura-assets", Key: "chat/a.pdf"}); err != nil {

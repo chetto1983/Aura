@@ -11,7 +11,7 @@ import (
 
 // TrashPrefix is where a deleted document waits for its purge (spec A4). The file manager
 // reserves it and the ingest excludes it, so a trashed document is in no listing and no search.
-const TrashPrefix = "trash/"
+const TrashPrefix = ".aura-trash/"
 
 // TrashedDocument is one document in the trash. Its record keeps its values, notes and history,
 // under TrashKey, until it is restored to OriginalKey or purged after PurgeAfter.

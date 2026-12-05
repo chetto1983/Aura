@@ -10,7 +10,7 @@ import (
 )
 
 func TestSavedViewValidation(t *testing.T) {
-	base := SavedView{Name: "Invoices", Version: 1, Query: "q=Cedar&search_mode=content&type=invoice&tags_mode=all&inbox=true&limit=25", Display: "cards"}
+	base := SavedView{Name: "Invoices", Version: 1, Query: "q=Cedar&note=paid&search_mode=content&type=invoice&tags_mode=all&inbox=true&limit=25", Display: "cards"}
 	for name, change := range map[string]func(*SavedView){
 		"empty name": func(v *SavedView) { v.Name = " " },
 		"long name":  func(v *SavedView) { v.Name = strings.Repeat("é", 81) },

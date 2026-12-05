@@ -39,6 +39,10 @@ var ErrTooManyObjects = errors.New("assets: folder contains too many objects for
 // holds: its bytes would be replaced under the row, or removed with a row being deleted.
 var ErrDestinationHeld = errors.New("assets: an asset already holds that name here")
 
+// errSourceLeft means a move reached its destination, the bytes, the fields and the rows, and
+// only removing the source's bytes failed: undoing it would be wrong, a copy is left behind.
+var errSourceLeft = errors.New("assets: the move left a copy of the source")
+
 // Create makes an empty file or folder under parent and returns its new id.
 func (b *Browser) Create(ctx context.Context, identityID, parent, name, kind string) (string, error) {
 	store, bucket, err := b.resolveStore(ctx, identityID)
@@ -186,7 +190,7 @@ func (b *Browser) relocate(
 	}
 	for _, move := range moves {
 		if err := store.Delete(ctx, objectstore.ObjectRef{Bucket: bucket, Key: move.From}); err != nil {
-			return "", fmt.Errorf("remove %s: %w", move.From, err)
+			return "", fmt.Errorf("%w: remove %s: %w", errSourceLeft, move.From, err)
 		}
 	}
 	return "/" + destination, nil

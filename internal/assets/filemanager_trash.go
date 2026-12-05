@@ -9,8 +9,16 @@ import (
 	"time"
 
 	"github.com/chetto1983/aura/internal/docfields"
+	"github.com/chetto1983/aura/internal/keylock"
 	"github.com/chetto1983/aura/internal/objectstore"
 )
+
+// trashMoves serializes one identity's trash, restore and purge within this process. Each reads
+// the record's trash entry and then moves it: two that interleave, a toast's undo and the Trash
+// view's restore, or a restore and the sweep, would carry the record onto a key the other has just
+// taken, and the carry drops what it lands on. Package level, as the sweep and the API each hold
+// their own Browser.
+var trashMoves keylock.Striped
 
 // The trash (spec A4, plan 2026-12-04 Task 5). A deleted document moves under trash/ with its
 // record, which keeps its values, notes and history and is marked with the key it came from and
@@ -45,8 +53,10 @@ func (b *Browser) now() time.Time {
 }
 
 // TrashKey moves the document under key to the trash and returns its entry. The mark is written
-// first, so the move carries it; a move that fails takes the mark back.
+// first, so the move carries it. A move that fails takes the mark back, unless the record already
+// reached the trash: then only the old bytes were left, and the entry stays for the sweep.
 func (b *Browser) TrashKey(ctx context.Context, identityID, key string) (docfields.TrashedDocument, error) {
+	defer trashMoves.Lock(identityID)()
 	if b.Trash == nil {
 		return docfields.TrashedDocument{}, errors.New("assets: no trash is configured")
 	}
@@ -54,12 +64,26 @@ func (b *Browser) TrashKey(ctx context.Context, identityID, key string) (docfiel
 	if retention <= 0 {
 		retention = defaultTrashRetention
 	}
+	// A library row outlives its bytes until the next ingest scan: trashing it again must not
+	// write a record for a key that holds nothing.
+	store, bucket, err := b.resolveStore(ctx, identityID)
+	if err != nil {
+		return docfields.TrashedDocument{}, err
+	}
+	if _, err := store.Head(ctx, objectstore.ObjectRef{Bucket: bucket, Key: key}); objectstore.IsNotFound(err) {
+		return docfields.TrashedDocument{}, fmt.Errorf("%w: %s is gone", docfields.ErrNotFound, key)
+	} else if err != nil {
+		return docfields.TrashedDocument{}, err
+	}
 	now := b.now()
 	t, err := b.Trash.MarkTrashed(ctx, identityID, key, now, now.Add(retention))
 	if err != nil {
 		return docfields.TrashedDocument{}, err
 	}
 	if _, err := b.relocate(ctx, identityID, key, t.TrashKey, true, ""); err != nil {
+		if errors.Is(err, errSourceLeft) {
+			return docfields.TrashedDocument{}, err
+		}
 		if clearErr := b.Trash.ClearTrashed(ctx, identityID, t.RecordID); clearErr != nil {
 			slog.Warn("aura assets: a failed trash move left its mark", "key", key, "err", clearErr)
 		}
@@ -71,9 +95,15 @@ func (b *Browser) TrashKey(ctx context.Context, identityID, key string) (docfiel
 // Restore moves a trashed document back to the key it was deleted from and returns that key. It
 // refuses when another file holds that key now: the person decides which one to keep.
 func (b *Browser) Restore(ctx context.Context, identityID, recordID string) (string, error) {
+	defer trashMoves.Lock(identityID)()
 	t, err := b.trashEntry(ctx, identityID, recordID)
 	if err != nil {
 		return "", err
+	}
+	// The key comes from the record, not from the person: a record that names Aura's own storage
+	// is refused, as the file manager refuses that key.
+	if reserved(t.OriginalKey) {
+		return "", ErrReservedPrefix
 	}
 	store, bucket, err := b.resolveStore(ctx, identityID)
 	if err != nil {
@@ -84,8 +114,24 @@ func (b *Browser) Restore(ctx context.Context, identityID, recordID string) (str
 	} else if !objectstore.IsNotFound(err) {
 		return "", err
 	}
-	if _, err := b.relocate(ctx, identityID, t.TrashKey, t.OriginalKey, true, ""); err != nil {
+	if _, err := store.Head(ctx, objectstore.ObjectRef{Bucket: bucket, Key: t.TrashKey}); objectstore.IsNotFound(err) {
+		// A purge removed the bytes and failed before the record: there is nothing to restore,
+		// and the purge is finished here rather than by the next sweep.
+		if b.Fields != nil {
+			if err := b.Fields.Remove(ctx, identityID, t.TrashKey); err != nil {
+				return "", err
+			}
+		}
+		return "", fmt.Errorf("%w: %s was purged", docfields.ErrNotFound, recordID)
+	} else if err != nil {
 		return "", err
+	}
+	if _, err := b.relocate(ctx, identityID, t.TrashKey, t.OriginalKey, true, ""); err != nil {
+		if !errors.Is(err, errSourceLeft) {
+			return "", err
+		}
+		// The document is back; its old copy under the trash has no record, so nothing lists it.
+		slog.Warn("aura assets: a restore left the trashed bytes behind", "key", t.TrashKey, "err", err)
 	}
 	return t.OriginalKey, b.Trash.ClearTrashed(ctx, identityID, recordID)
 }
@@ -94,6 +140,7 @@ func (b *Browser) Restore(ctx context.Context, identityID, recordID string) (str
 // fails half way leaves the record, and the next sweep finds it and tries again; deleting a key
 // already gone succeeds.
 func (b *Browser) Purge(ctx context.Context, identityID, recordID string) error {
+	defer trashMoves.Lock(identityID)()
 	t, err := b.trashEntry(ctx, identityID, recordID)
 	if err != nil {
 		return err
@@ -150,7 +197,11 @@ func (t TrashSweep) SweepExpired(ctx context.Context, now time.Time) (int, error
 			continue
 		}
 		for _, doc := range expired {
-			if err := t.Browser.Purge(ctx, identityID, doc.RecordID); err != nil {
+			err := t.Browser.Purge(ctx, identityID, doc.RecordID)
+			if errors.Is(err, docfields.ErrNotFound) {
+				continue // restored or purged since the list was read
+			}
+			if err != nil {
 				errs = append(errs, fmt.Errorf("trash sweep: %s: %s: %w", identityID, doc.RecordID, err))
 				continue
 			}
