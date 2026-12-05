@@ -313,7 +313,9 @@ scheduler 137 MiB, against 43 MiB for a dedicated Postgres.
   these true for Relaticle.
 
 **The guard.** The fork adds an `aura` guard and puts it first on the MCP route
-(`auth:aura,sanctum,api`). Relaticle's own tokens keep working for a client outside Aura.
+(`auth:aura,sanctum`; Passport's `api` guard was dropped, plan 1 Decision 1) and, since
+2026-12-05, on the REST group (section 8). Relaticle's own Sanctum tokens keep working for a
+client outside Aura.
 
 The guard verifies the token with `firebase/php-jwt`, already a dependency: EdDSA, with the key
 set from `AURA_CRM_JWKS_URL`, cached. It checks:
@@ -525,7 +527,8 @@ the cockpit's own, and Relaticle's own upsert for duplicates. Measured on 2026-1
   reasons on skill import; Hermes reads contacts read-only with a `--max` bound.
 
 The design:
-- **The guard joins the REST group**: `auth:aura,sanctum,api` in `routes/api.php` (`aura.patch`).
+- **The guard joins the REST group**: `auth:aura,sanctum` in `routes/api.php` (`aura.patch`), as on
+  the MCP route: Passport's `api` guard answers 500 with no Passport keys (plan 1, Decision 1).
   Threat before defence: the token carries the same user, workspace and abilities on REST as on
   MCP, so the second door grants nothing the first does not. Aura's daemon calls only the two
   upsert routes, from a fixed table.
@@ -569,7 +572,12 @@ The design:
   - an artisan command;
   - a short-lived loopback session.
 
-  Settled before plan 2's pipeline task.
+  **Settled 2026-12-05 (operator):** Aura's administrator is Relaticle's Admin. The token Aura
+  mints carries the role, and the overlay seats the identity as `WorkspaceRole::Admin`, back to
+  Member when the role is withdrawn. Stages and fields are edited on a cockpit page, "Impostazioni
+  CRM", over an overlay endpoint built on Relaticle's own custom-field actions; the Filament panel
+  stays unpublished. This is plan 3, after plan 2b (import) and plan 2 Task 3 (the pipeline reads
+  the stages from the schema, so it does not wait for their editor).
 - **The agent's writes in Relaticle's activity log.** The bridge already sends
   `X-Aura-Actor-Run-Id` and `X-Aura-Actor-Role` (`bridge_actor.go:22-23`). The fork could record
   them so the log says "via Aura". Not designed here.

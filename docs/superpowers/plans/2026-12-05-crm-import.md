@@ -70,7 +70,7 @@ Plan 2 Task 3 (the pipeline, on the seeded stages: operator, 2026-12-05) follows
 
 ## File structure
 
-- `docker/aura-crm/aura.patch`: `routes/api.php`, `auth:aura,sanctum,api`.
+- `docker/aura-crm/aura.patch`: `routes/api.php`, `auth:aura,sanctum` (as `routes/ai.php`).
 - `internal/agent/mcptools/crm_entities.go`: `Upsert` (route) and `MatchField` per entity.
 - `internal/agui/crm_import_api.go` (+ test): the upsert and address-book routes.
 - `cmd/aura/serve_agui.go`: the bearer resolver wired beside `SetCRM`.
