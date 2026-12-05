@@ -194,6 +194,7 @@ func managedBridgePolicy(server mcp.ManagedServer) bridgePolicy {
 		return policy
 	}
 	source := strings.TrimSpace(server.Source)
+	policy.recipe = source
 	_, trusted := trustedRecipeActions[source]
 	_, authoritative := authoritativeRecipeActions[source]
 	if trusted || authoritative {

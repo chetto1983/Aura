@@ -27,6 +27,9 @@ func crmRecipeURL() string { return sidecarurl.CRM() + "/mcp" }
 // CRMServerName is the team CRM's server name, which the cockpit's CRM routes reach it by.
 const CRMServerName = "crm"
 
+// MailServerName is the managed Gofer's server name, which the cockpit's address book reaches it by.
+const MailServerName = "mail"
+
 // CatalogEntry describes a built-in managed MCP server recipe, pairing
 // LLM-facing metadata (summary, trust class, runtime) with the concrete
 // mcp.ManagedServer launch spec used to install it.
@@ -80,7 +83,7 @@ func BuiltInCatalog() []CatalogEntry {
 			// The managed Gofer (chetto1983/gofer, branch aura): one Gofer user per Aura
 			// identity, named by the identity's own token. Install-on-demand until it
 			// replaces the calendar PIM, so an appliance never mounts two mail tool sets.
-			Name:       "mail",
+			Name:       MailServerName,
 			Summary:    "Gofer mail, calendar and contacts, one Gofer user per Aura identity (streamable-HTTP)",
 			Source:     "recipe:mail",
 			TrustClass: mcp.TrustTrustedRecipe,
