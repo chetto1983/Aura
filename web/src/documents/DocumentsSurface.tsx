@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Files, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
@@ -10,6 +10,10 @@ import { useDocumentUploads } from './useDocumentUploads';
 import { useIngestion, useSavedViews } from './useDocumentWorkspace';
 import { documentHref, readDocumentQuery, resultHref, writeDocumentQuery } from './documentRoute';
 import { EMPTY_FILTER, withField } from './documentsApi';
+import { TrashUndoToast } from './DocumentTrash';
+import type { TrashedDocument } from './trashApi';
+import { ShortcutsSheet } from '@/components/ShortcutsSheet';
+import type { ShortcutArea } from '@/lib/shortcuts';
 import { Drawer } from '@/shell/Drawer';
 import { Button } from '@/components/ui/button';
 import { useCapabilities } from '@/admin/useAdmin';
@@ -22,9 +26,18 @@ const ListsPage = lazy(() =>
 const DocumentDetail = lazy(() =>
   import('./DocumentDetail').then((module) => ({ default: module.DocumentDetail })),
 );
+const DocumentTrash = lazy(() =>
+  import('./DocumentTrash').then((module) => ({ default: module.DocumentTrash })),
+);
 const SavedViews = lazy(() =>
   import('./SavedViews').then((module) => ({ default: module.SavedViews })),
 );
+
+function shortcutArea(destination: string): ShortcutArea {
+  if (destination === 'document') return 'documents.detail';
+  if (destination === 'library' || destination === 'inbox') return 'documents.list';
+  return 'global';
+}
 
 export default function DocumentsSurface({ mobileMenu }: { readonly mobileMenu?: ReactNode }) {
   const { identityId, isError } = useCapabilities();
@@ -53,6 +66,10 @@ function Surface({
   const docId = destination === 'document' ? tail.slice('document/'.length) : '';
   const [drawer, setDrawer] = useState(false);
   const [compact, setCompact] = useState(false);
+  const [trashed, setTrashed] = useState<TrashedDocument | null>(null);
+  const closeUndo = useCallback(() => {
+    setTrashed(null);
+  }, []);
   const uploads = useDocumentUploads(identity);
   const views = useSavedViews(identity);
   const ingestion = useIngestion(identity);
@@ -139,12 +156,19 @@ function Surface({
     case 'files':
       content = <FilesWorkspace />;
       break;
+    case 'trash':
+      content = <DocumentTrash />;
+      break;
     case 'document':
       content = (
         <DocumentDetail
           key={docId}
           id={docId}
           onClose={() => {
+            void navigate(resultHref(params));
+          }}
+          onTrashed={(doc) => {
+            setTrashed(doc);
             void navigate(resultHref(params));
           }}
           onOpen={(id, offset) => {
@@ -238,6 +262,8 @@ function Surface({
           </div>
         </Suspense>
       </div>
+      <ShortcutsSheet area={shortcutArea(destination)} />
+      {trashed && <TrashUndoToast key={trashed.record_id} doc={trashed} onDone={closeUndo} />}
       <Drawer
         open={drawer}
         side="left"

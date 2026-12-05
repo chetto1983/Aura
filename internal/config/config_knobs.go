@@ -136,6 +136,7 @@ func knobRegistry() []KnobSpec {
 		{Name: "AURA_RETENTION_CONVERSATION_DAYS", Kind: KindInt},
 		{Name: "AURA_RETENTION_REASONING_SUCCESS_DAYS", Kind: KindInt},
 		{Name: "AURA_RETENTION_REASONING_FAILED_DAYS", Kind: KindInt},
+		{Name: "AURA_DOCUMENTS_TRASH_RETENTION_DAYS", Kind: KindInt},
 		{Name: "AURA_RETENTION_BATCH_SIZE", Kind: KindInt},
 		{Name: "AURA_RETENTION_LEASE_SEC", Kind: KindInt},
 		{Name: "AURA_RETENTION_MAX_DURATION_SEC", Kind: KindInt},

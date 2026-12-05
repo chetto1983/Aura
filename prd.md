@@ -1647,6 +1647,31 @@ schema DDL and plain inserts, not by its pipeline: this stack's identity is a sy
 identity, which the ingest supervisor does not serve. Not measured on WebKit, iOS, or a touch
 double-tap.
 
+**ArcadeDB's community detection is reachable over the wire (2026-12-04, measured).** On
+`arcadedata/arcadedb:26.11.1@sha256:22a04989…`, `CALL algo.leiden() YIELD nodeId, community`
+answered through the HTTP Cypher endpoint. So does the rest of the `algo.*` family:
+- **Present in the engine jar:** `algo.louvain`, `algo.labelpropagation`, `algo.pagerank`,
+  `algo.betweenness`, `algo.jaccard`, `algo.knn`, `algo.graphSummary`, and about 60 more.
+- **Already called the same way by Aura:** `algo.degree`, `algo.wcc`, `algo.kcore` and
+  `algo.graphSummary`, in `internal/arcadedb/memory_graph_diagnostics.go`.
+
+This overturns spike 068 (`LEIDEN-AND-RERANK.md`, 2026-06-20). It held that ArcadeDB's Leiden
+was "Java-API-only" and proposed an external `leidenalg` job, which is not needed. Two facts
+come from docs.arcadedb.com (graph-algorithms, community-detection):
+- `algo.leiden` takes positional `[relTypes, maxIterations, resolution]`, and its YIELD fields
+  are `nodeId, community`, not Louvain's `node, communityId`.
+- No `algo.*` procedure is documented to write a property: they only stream.
+
+The memory spike's rule therefore stands: communities are derived on read or by a separate job,
+never inside a document or fact write. Design:
+`docs/superpowers/specs/2026-12-04-documents-and-graph-on-arcadedb-design.md`.
+
+What this does not prove:
+- The call ran on a document-only identity with no edges, so every node is its own community.
+  It proves the call path, not the quality of the communities.
+- Nothing about latency on a real memory graph.
+- Nothing on the lab VM.
+
 ## 10. Memory authority, capture and reasoning
 
 Memory is trusted identity-scoped knowledge under the current product policy. Its
@@ -2572,6 +2597,63 @@ are `photo-edited.png` from the photo editor's save; their objects are in the bu
 bytes each, PUT and never finalized). Two are videos whose object was never written. No
 `media_job`, `ingestion_jobs` or `asset_events` row references them. There are 0 `created`
 and 0 `uploaded` rows, and the VM runs the 600 s TTL.
+
+**A deleted document waits in the trash (measured 2026-12-05).** Where ArcadeDB keeps the
+document fields, the file manager's delete no longer removes a document. It moves it, with its
+asset row and its `DocumentFields` record, to `.aura-trash/<record_id>/<key>`. The record carries
+`trashed_at`, `original_key` and `purge_after`, fixed at the delete from
+`AURA_DOCUMENTS_TRASH_RETENTION_DAYS` (30 by default, 1 to 3650). The record also keeps its
+values, notes and history, so a restore brings them back. A folder marker and a Studio project
+are still removed at once, and so is every file where no ArcadeDB is configured.
+
+- **Reserved prefix:** `.aura-trash/` is reserved in `internal/assets/browser.go` and excluded by
+  the ingest's `RESERVED_PATTERNS`, and a test pins the two lists together. The dot keeps it off
+  every folder name a person can create, because `safeSegment` refuses a leading dot. The first
+  choice, `trash/`, would have hidden a person's own `trash` folder from the listing, the index
+  and the downloads.
+- **Restore:** restores the original key, and answers 409 when another file holds it.
+- **Name:** the trash shows the filename the object carries in its `filename` metadata, stored
+  as `trashed_name` at the delete. A chat upload's key is its asset id, and until 2026-12-05 the
+  trash showed that id. An object with no filename falls back to its key's last part.
+- **Purge:** the same daily `retention_sweep` purges what is due, bytes first and record last, so
+  a failure leaves the entry for the next night.
+- **Serialized:** trash, restore and purge are serialized per identity within the process. Two
+  restores of one entry used to drop its record.
+- **The gate, measured on the local stack:** a document moved under the trash left the name
+  search, the content search and the `df_type` filter in 10,121 ms, one ingest scan. It came back
+  restamped in 10,120 ms after the restore. CI's live documents step drives the undo, the restore
+  and a purge with a backdated `purge_after`.
+- **What this does not prove:**
+  - It was not measured on the lab VM, and with only one document per step.
+  - The serialization holds for one `aura serve` process, not for replicas.
+  - Until the next scan, the library still lists a trashed document. Writes to that row land on
+    a fresh record, which a restore drops.
+  - An upload between a restore's check and its copy can still be overwritten, because the object
+    store offers no conditional copy.
+  - The evidence is in `docs/superpowers/verification/2026-12-05-documents-trash.md`, and the
+    agent's side in `2026-12-05-documents-trash-model-in-the-loop.md`: there, with Claude as the
+    model, `document_search` and `document_open` lost the document in the trash and found it
+    again after the restore.
+
+**The agent reads and searches the operator's notes (measured 2026-12-05).** Until then the
+notes were cockpit-only: no agent tool read `DocumentNote`.
+- **Read.** `document_search` now gives each returned document its 5 newest notes in
+  `document_fields.<id>.notes`. Each note is cut at 600 characters (`truncated`), and
+  `notes_total` gives the full count. They come from one read-only query, so a search still
+  writes nothing.
+- **Search.** A `note` argument searches the notes alone, through `ListQuery.Note`, the cockpit's
+  own note search.
+  - **With no query,** it lists the documents whose notes match.
+  - **With a query,** it ranks only those documents. A note that matches more than 100 documents
+    is refused, because a retrieval scope holds at most 100 ids.
+  - **The report.** The match count is reported as a `filters` entry named `note`.
+- **Measured.** With Claude as the model:
+  - "Il contratto ACME 2026 è già stato pagato?" was answered from the note;
+  - `{"note":"pagata"}` listed the one document so noted, and not a document noted otherwise;
+  - a note matching nothing abstained with `filter_admits_nothing`.
+- **What this does not prove.** Whether a real model reaches for `note` unprompted, and the
+  5-note cap seen by a model. The evidence is in
+  `docs/superpowers/verification/2026-12-05-agent-reads-document-notes.md`.
 
 **Settling a processed asset.** The document processor names an upload, and the document leg
 of an image, the way the ingest sidecar will index it. It used to report `processing`, and
@@ -6151,7 +6233,8 @@ Coverage has separate exact-candidate authorities:
 - Unit/database owned-surface aggregate: at least 85%, with explicit inventory, target
   floors, named non-regression baselines and declared delegated authorities.
 - Native Docker coverage: at least 85% for the declared owned sandbox/tool surface.
-- Agent memory: live ArcadeDB package coverage at least 85%.
+- Agent memory: live ArcadeDB package coverage at least 85%, for `internal/arcadedb` and,
+  since 2026-12-05, `internal/docfields`, each on its own denominator.
 
 Use native coverage union, not percentage averaging or profile concatenation. Strong
 packages cannot hide weak-package regressions. Unknown packages, wrong tiers, empty
@@ -6225,6 +6308,37 @@ Not shown:
 - A save after a job's own `timeout-minutes`, as opposed to a cancel.
 - That a scope still running when the run is cancelled is ever saved. It is not: only finished
   scopes have an entry.
+
+**A push to master is never cancelled, and turn-reading runs on three runners (2026-12-05).**
+Spec: `docs/superpowers/specs/2026-12-05-ci-cycle-design.md`.
+
+The measurement:
+- **Cancellations.** From 2026-11-21 to 2026-12-05, 98 of 151 master runs were cancelled by
+  the next push, 42 of them after 30 minutes or more.
+- **The longest job.** On run 47515277472 (610a264) the turn-reading group took 70 minutes, the
+  whole run. Its eight scopes ran in series.
+
+The change:
+- **Concurrency.** `ci.yml` and `skills.yml` cancel only pull-request runs. On master GitHub
+  keeps one run in progress and one pending, as LibreChat and Hermes do.
+- **Mutation groups.** turn-reading is split by package into `turn-reading`, `parked-turn` and
+  `tool-review`.
+
+Measured on master:
+- **Concurrency.** Run 47526293284 (3ed498e) finished; it was not cancelled. Run 47526796077
+  (5274d23), pushed while it ran, waited, then started at 14:27, when the first ended. The run
+  of 757df7b waited behind both.
+- **Groups.** On 47526796077, parked-turn took 27 minutes measuring both its scopes cold (1045
+  and 600 s), tool-review took 15, and turn-reading took 1, all three scopes reused. The gate
+  received all 37 boundaries, with the same scores as before.
+
+Not proved:
+- **The run's length.** 47526796077 took 54 minutes, because Web E2E took 48. Over the 12 latest
+  green master runs, Web E2E took 28 to 48 minutes, the two longest while a PR's CI ran beside
+  them. The run is now bounded by Web E2E, not by mutation.
+- **turn_reading cold in its new group.** It was reused, so that duration is unmeasured.
+- **Queueing.** Jobs wait for the 20-job limit (2026-09-28, above). That waiting is counted in
+  both runs.
 
 MRS is an operational reliability score with a strict threshold above 96.5 and hard
 gates for integrity, isolation, provenance, live MCP, embedding contract, abstention,
@@ -6438,6 +6552,28 @@ These denominators are separate measurements and are never averaged or concatena
 The database baseline is explicit non-regression debt, not an 85% package-coverage claim;
 the live result does not establish whole-repository or native Docker coverage. Final
 browser, mutation and publication evidence remains separately required.
+
+**`internal/docfields` delegates to its live profile (operator's decision, 2026-12-05).** This
+reverses the 2026-10-22 entry above, which added no delegated authority. That entry rested on
+the database baseline as named debt. On this date the branch that added notes, the trash and
+similar documents took the package from 1,169 to 1,330 statements. Almost all of the new code
+reads and writes only through ArcadeDB, which the database tier cannot execute.
+
+- **Measured:**
+  - The same-source `arcadedb_integration` run measured 1,193/1,330 (89.6992%).
+  - The unit run across `internal/...` and `cmd/aura`, with `-coverpkg` on the package, measured
+    425/1,330 (31.95%).
+  - `trash.go` and `notes.go` were at 0% in the unit run.
+- **What changes:**
+  - `scripts/coverage_package_policy.json` delegates the package to `arcadedb_coverage`.
+  - Agent Memory gains a `docfields_live` suite and the hard-gated `docfields_package_coverage`
+    scenario. The operability points stay at 10, with 2 for each package's coverage scenario.
+  - Release readiness pins the third delegation and re-checks the scenario.
+- **What this does not prove:**
+  - No fake ArcadeDB server was written to raise the unit figure, because it would pin SQL text,
+    not behaviour.
+  - The live run was taken in a cloud container, not by the CI job.
+  - The denominators stay separate and are never averaged.
 
 ### Documents detail and shared previews — measured 2026-10-22
 

@@ -87,12 +87,43 @@ export async function indexed(page: Page, fileName: string): Promise<Uploaded> {
 }
 
 export async function cleanFiles(page: Page, sources: readonly string[]): Promise<void> {
-  if (sources.length === 0) return;
+  // A run that failed half way may have left a file in the trash rather than under its key.
+  const purged = await purgeTrashed(page, sources);
+  const present = sources.filter((source) => !purged.includes(bareKey(source)));
+  if (present.length === 0) return;
   const result = await sameOriginFetch(page, '/api/filemanager/files', {
     method: 'DELETE',
-    body: JSON.stringify({ ids: sources.map((source) => `/${source}`) }),
+    body: JSON.stringify({ ids: present.map((source) => `/${source}`) }),
   });
   expect(result.status, 'delete only the exact synthetic source keys').toBe(200);
+  await purgeTrashed(page, present);
+}
+
+const bareKey = (source: string) => source.replace(/^\/+|\/+$/g, '');
+
+/** purgeTrashed empties the trash of what a run deleted, and returns the original keys it
+ * purged: the file manager's delete moves a document there, and a run leaves nothing behind. A
+ * source names a file or a whole folder. */
+export async function purgeTrashed(page: Page, sources: readonly string[]): Promise<string[]> {
+  if (sources.length === 0) return [];
+  const listed = await sameOriginFetch(page, '/api/documents/trash');
+  expect(listed.status, 'list the trash').toBe(200);
+  const { documents } = JSON.parse(listed.text) as {
+    documents: readonly { record_id: string; original_key: string }[];
+  };
+  const keys = sources.map(bareKey);
+  const ours = documents.filter((doc) =>
+    keys.some((key) => doc.original_key === key || doc.original_key.startsWith(`${key}/`)),
+  );
+  for (const doc of ours) {
+    const purged = await sameOriginFetch(
+      page,
+      `/api/documents/trash/${encodeURIComponent(doc.record_id)}`,
+      { method: 'DELETE' },
+    );
+    expect(purged.status, `purge ${doc.original_key}`).toBe(200);
+  }
+  return ours.map((doc) => doc.original_key);
 }
 
 export async function uploadSources(page: Page, names: readonly string[]): Promise<string[]> {

@@ -22,6 +22,19 @@ import { SaveViewButton } from './SavedViews';
 import { Select } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { useCapabilities } from '@/admin/useAdmin';
+import { useShortcuts } from '@/lib/shortcuts';
+
+/** moveRowFocus moves the focus to the next or previous document's open button: Enter then opens
+ * it, as the button's own key. From outside the list, j takes the first and k the last. */
+function moveRowFocus(delta: 1 | -1) {
+  const rows = Array.from(document.querySelectorAll<HTMLElement>('[data-document-open]'));
+  if (rows.length === 0) return;
+  const at = rows.findIndex((row) => row === document.activeElement);
+  const target = at < 0 ? (delta > 0 ? 0 : rows.length - 1) : at + delta;
+  const row = rows[Math.min(Math.max(target, 0), rows.length - 1)];
+  row?.focus();
+  row?.scrollIntoView({ block: 'nearest' });
+}
 
 export default function DocumentsWorkspace({ upload }: { readonly upload?: ReactNode }) {
   const { t } = useTranslation();
@@ -66,6 +79,15 @@ export default function DocumentsWorkspace({ upload }: { readonly upload?: React
   const open = (id: string) => {
     void navigate(documentHref(id, pathname, query));
   };
+  useShortcuts('documents.list', {
+    search: () => document.querySelector<HTMLElement>('[data-document-search]')?.focus(),
+    next: () => {
+      moveRowFocus(1);
+    },
+    previous: () => {
+      moveRowFocus(-1);
+    },
+  });
   const sortKey = request.sort.replace(/^-/, '');
   const descending = request.sort.startsWith('-');
   const sort = (value: string) => {
@@ -83,6 +105,16 @@ export default function DocumentsWorkspace({ upload }: { readonly upload?: React
       >
         {t('documents.workspace.suggestions')}{' '}
         <span className="ml-1">{count.data?.total ?? '—'}</span>
+      </Button>
+      <Button
+        size="sm"
+        variant={filter.duplicates ? 'default' : 'outline'}
+        aria-pressed={filter.duplicates}
+        onClick={() => {
+          changeFilter({ ...filter, duplicates: !filter.duplicates });
+        }}
+      >
+        {t('documents.workspace.duplicates')}
       </Button>
       <Select
         size="sm"

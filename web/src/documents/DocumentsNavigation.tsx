@@ -1,11 +1,20 @@
 import { NavLink, Link, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { LayoutDashboard, Files, Inbox, LoaderCircle, Bookmark, Tags, Folder } from 'lucide-react';
+import {
+  LayoutDashboard,
+  Files,
+  Inbox,
+  LoaderCircle,
+  Bookmark,
+  Tags,
+  Folder,
+  Trash2,
+} from 'lucide-react';
 import { DOCUMENT_DESTINATIONS, savedViewHref } from './documentRoute';
 import type { SavedView } from './workspaceApi';
 import { DeleteSavedViewButton } from './SavedViews';
 
-const icons = [LayoutDashboard, Files, Inbox, LoaderCircle, Bookmark, Tags, Folder];
+const icons = [LayoutDashboard, Files, Inbox, LoaderCircle, Bookmark, Tags, Folder, Trash2];
 export function DocumentsNavigation({
   identity,
   views,

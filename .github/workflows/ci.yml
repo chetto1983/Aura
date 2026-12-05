@@ -61,11 +61,14 @@ env:
   # (docs/superpowers/specs/2026-11-25-test-ledger-design.md §4.2).
   AURA_TEST_LEDGER_DIR: /tmp/aura-test-ledger
 
-# Cancel in-flight runs of the same ref when a new push lands (saves runner minutes
-# on rapid pushes; in-flight runs on other refs are untouched).
+# A push to master is never cancelled: GitHub keeps one run in progress and one pending per
+# group, a newer push replaces the pending one, and every run that starts gets its verdict. On
+# 2026-11-21..12-05, 98 of 151 master runs were cancelled, 42 after 30 minutes or more. LibreChat
+# (playwright-mock.yml) and Hermes (ci.yaml) follow the same rule. A pull request still cancels
+# its stale runs. Spec: docs/superpowers/specs/2026-12-05-ci-cycle-design.md.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build-and-lint:
@@ -2057,6 +2060,21 @@ jobs:
     # replace pausable's 73 s with about 292 s, so the group takes about 2900 s, 135 minutes at 2.7,
     # until a runner's cache entries give their durations.
     #
+    # document_trash (2026-12-05) rides with media: filemanager_trash.go is 212 lines, about 90
+    # mutants, and internal/assets is cheap (0.46 s to run, about 2 s to link, measured in a cloud
+    # container), so at about 6 s a mutant on a runner about 600 s. That gives about 2450 s for
+    # media, so 110 minutes at 2.7, until a runner's cache entries give the duration.
+    #
+    # turn-reading split by package on 2026-12-05 (docs/superpowers/specs/2026-12-05-ci-cycle-design.md).
+    # On run 47515277472 (610a264) its eight scopes ran one after another for 70 minutes, the
+    # run's whole length: turn_reading 1202.5 s, parked_turn_run 1130.0, parked_turn_open 702.7,
+    # task_message 573.3, shell_review 395.0, message_fire 200.3, call_review 15.4, lapsed_approval
+    # reused (73 on 2026-11-26). One scope cannot be split, but the group can. Grouped by package,
+    # so each runner compiles one set of test dependencies: turn-reading (internal/agent and
+    # internal/cron) about 1475 s, parked-turn (internal/runner) 1833 s, tool-review
+    # (internal/agent/tools) 984 s, with timeouts at 2.7 times each. The paragraphs above that
+    # give turn-reading's older totals are its history; these figures supersede them.
+    #
     # This is not the concurrency the Stryker job warns against: every scope still runs
     # alone — one go-mutesting, one `go test` per mutant at a time — on a runner of its own,
     # exactly as it did inside the single job, so a timeout-sensitive mutant sees the same
@@ -2069,14 +2087,20 @@ jobs:
       matrix:
         include:
           - group: turn-reading
-            scopes: turn_reading task_message message_fire lapsed_approval parked_turn_run parked_turn_open call_review shell_review
-            timeout: 245
+            scopes: turn_reading message_fire lapsed_approval
+            timeout: 70
+          - group: parked-turn
+            scopes: parked_turn_run parked_turn_open
+            timeout: 85
+          - group: tool-review
+            scopes: task_message call_review shell_review
+            timeout: 45
           - group: elicitation-boundaries
             scopes: elicitation_route gateway pausable pausable_clock sandbox identity_isolation profile_validation ssrf decide_floor decide_tick decide_wire mail_repair pim_account_relay pim_secret_fingerprint example_bank urgency_centroid shadow_report anthropic_request anthropic_stream anthropic_cost gateway_review
             timeout: 135
           - group: media
-            scopes: media_clamp media_watcher signin_flow signin_options signin_proxy
-            timeout: 85
+            scopes: media_clamp media_watcher signin_flow signin_options signin_proxy document_trash
+            timeout: 110
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -2486,7 +2510,7 @@ jobs:
           AURA_PROFILE: dev
         run: bash scripts/web_e2e_documents_seed.sh
 
-      - name: Playwright live document specs (list, filters, survival, paperless)
+      - name: Playwright live document specs (list, filters, survival, paperless, duplicates)
         # Indexed by the sidecar, read through the cockpit and `aura docs mcp`. The two paperless
         # specs that provision a second identity stay manual: provisioning resolves the bot's name
         # with a live Telegram getMe (internal/agui/onboarding_provision.go). One worker: the
@@ -2500,6 +2524,9 @@ jobs:
           bash scripts/web_e2e_ci.sh --project=chrome --workers=1
           e2e/documents-live.spec.ts e2e/documents-filter-eval-live.spec.ts e2e/documents-survival-live.spec.ts
           e2e/paperless-workflow-live.spec.ts e2e/paperless-saved-view-delete-live.spec.ts
+          e2e/documents-duplicates-live.spec.ts e2e/documents-similar-live.spec.ts e2e/documents-notes-live.spec.ts
+          e2e/documents-search-snippets-live.spec.ts
+          e2e/documents-trash-live.spec.ts e2e/documents-shortcuts-live.spec.ts
 
       - name: Build the sandbox box and egress images from this commit
         # The strict, isolation-on serve below refuses to boot without a box image, and it starts

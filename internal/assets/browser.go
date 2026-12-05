@@ -35,6 +35,13 @@ type Browser struct {
 	// them with a deleted file: they are keyed by the object key. Nil where no ArcadeDB is
 	// configured, so no document has any.
 	Fields BrowserFields
+	// Trash makes Delete move a document to the trash rather than remove it (spec A4). Nil, where
+	// no ArcadeDB keeps the trash marks, deletes at once as before.
+	Trash BrowserTrash
+	// TrashRetention is how long a trashed document waits for its purge; zero keeps 30 days.
+	TrashRetention time.Duration
+	// Now is the clock the trash stamps with; nil is time.Now.
+	Now func() time.Time
 }
 
 // BrowserFields is what the file manager does to the document fields behind the keys it writes.
@@ -86,7 +93,11 @@ var ErrReservedPrefix = errors.New("assets: that path belongs to Aura's internal
 // rename or delete "identity/" — the tree every chat attachment and every share artifact
 // lives under. A listing that shows plumbing is untidy; a delete that reaches it is data
 // loss.
-var reservedPrefixes = []string{"identity/", "share/"}
+// ".aura-trash/" holds the documents waiting for their purge: Trash, Restore and Purge write
+// there, the person never does. The dot keeps it off any name the person could have used:
+// safeSegment refuses a segment that starts with one, so no folder of theirs disappears into it. MIRRORED by services/ingest/source.py RESERVED_PATTERNS
+// (TestReservedPrefixesMatchTheIngest), which keeps the trash out of every search.
+var reservedPrefixes = []string{"identity/", "share/", ".aura-trash/"}
 
 // IsReservedPath reports whether a caller-supplied path addresses Aura's own storage. It is
 // exported because the upload and download handlers reach the bucket through a different

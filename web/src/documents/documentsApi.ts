@@ -36,6 +36,13 @@ export interface DocumentRow {
   readonly values: readonly FieldValue[];
   readonly reviewed_at?: string;
   readonly needs_review: boolean;
+  /** In a content search, the document's best-scoring passage (docfields.PassageMatch). */
+  readonly match?: PassageMatch;
+}
+
+export interface PassageMatch {
+  readonly text: string;
+  readonly locator: string;
 }
 
 /** A count per value of each field in the current result, plus how many documents leave each
@@ -103,6 +110,8 @@ export interface DocumentsFilter {
   readonly dateTo: string;
   readonly search: string;
   readonly needsReview: boolean;
+  /** True keeps the documents whose bytes another document also holds. */
+  readonly duplicates: boolean;
   /** False keeps only the values the operator set or accepted. */
   readonly includeUnreviewed: boolean;
 }
@@ -122,6 +131,7 @@ export const EMPTY_FILTER: DocumentsFilter = {
   dateTo: '',
   search: '',
   needsReview: false,
+  duplicates: false,
   includeUnreviewed: true,
 };
 
@@ -144,6 +154,7 @@ export function documentsQuery(filter: DocumentsFilter, page: DocumentsPageReque
   if (filter.dateTo !== '') params.set('date_to', filter.dateTo);
   if (filter.search.trim() !== '') params.set('q', filter.search.trim());
   if (filter.needsReview) params.set('needs_review', 'true');
+  if (filter.duplicates) params.set('duplicates', 'true');
   if (!filter.includeUnreviewed) params.set('include_unreviewed', 'false');
   params.set('file_type', filter.fileType);
   params.set('search_mode', filter.searchMode);
@@ -202,11 +213,24 @@ export interface HistoryEvent {
   readonly at: string;
 }
 
-/** One document as its detail reads it: its values, the suggestions the operator rejected, and
- * its history. */
+/** A document named for a link (docfields.DocumentRef). */
+export interface DocumentRef {
+  readonly id: string;
+  readonly file_name: string;
+}
+
+/** Another document with the same bytes; older when it was indexed no later than this one
+ * (docfields.Duplicate). */
+export interface Duplicate extends DocumentRef {
+  readonly older: boolean;
+}
+
+/** One document as its detail reads it: its values, the suggestions the operator rejected, its
+ * history, and the other documents with the same bytes. */
 export interface DocumentDetail extends DocumentRow {
   readonly rejections: readonly DiffValue[];
   readonly history: readonly HistoryEvent[];
+  readonly duplicates: readonly Duplicate[];
 }
 
 export type ValueSource = 'rule' | 'extractor' | 'copied' | 'classifier' | 'llm';
@@ -265,6 +289,7 @@ export function filterBody(filter: DocumentsFilter): Record<string, unknown> {
     q: filter.search.trim(),
     include_unreviewed: filter.includeUnreviewed,
     needs_review: filter.needsReview,
+    duplicates: filter.duplicates,
     file_type: filter.fileType,
     search_mode: filter.searchMode,
     inbox: filter.inbox,
@@ -328,6 +353,42 @@ const documentURL = (id: string) => `${documentsBase}/${encodeURIComponent(id)}`
 
 export function fetchDocument(id: string, signal?: AbortSignal): Promise<DocumentDetail> {
   return getJSON<DocumentDetail>(documentURL(id), signal);
+}
+
+/** The documents most like one, best first (docfields.Similar): "dense" normally, "lexical" when
+ * the document has no vector and only its words could rank them. */
+export interface SimilarDocuments {
+  readonly documents: readonly DocumentRef[];
+  readonly legs: 'dense' | 'lexical';
+}
+
+export function fetchSimilar(id: string, signal?: AbortSignal): Promise<SimilarDocuments> {
+  return getJSON<SimilarDocuments>(`${documentURL(id)}/similar`, signal);
+}
+
+/** A remark the operator left on a document (docfields.Note): plain text, never markup. */
+export interface DocumentNote {
+  readonly id: string;
+  readonly text: string;
+  readonly author: string;
+  readonly at: string;
+}
+
+const notesURL = (id: string) => `${documentURL(id)}/notes`;
+
+export async function fetchNotes(
+  id: string,
+  signal?: AbortSignal,
+): Promise<readonly DocumentNote[]> {
+  return (await getJSON<{ notes: readonly DocumentNote[] }>(notesURL(id), signal)).notes;
+}
+
+export async function addNote(id: string, text: string): Promise<DocumentNote> {
+  return (await sendJSON<{ note: DocumentNote }>('POST', notesURL(id), { text })).note;
+}
+
+export async function deleteNote(id: string, noteId: string): Promise<void> {
+  await sendJSON('DELETE', `${notesURL(id)}/${encodeURIComponent(noteId)}`);
 }
 
 /** patchDocument writes one document's diff. Removing a value the operator did not set rejects

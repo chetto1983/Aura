@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/chetto1983/aura/internal/arcadedb"
+	"github.com/chetto1983/aura/internal/assets"
 	"github.com/chetto1983/aura/internal/docfields"
 )
 
@@ -25,6 +26,11 @@ type documentsStore interface {
 	List(ctx context.Context, identityID string, q docfields.ListQuery) (docfields.ListResult, error)
 	Select(ctx context.Context, identityID string, q docfields.ListQuery, exclude []string) ([]string, error)
 	Document(ctx context.Context, identityID, documentID string) (docfields.DocumentDetail, error)
+	Similar(ctx context.Context, identityID, documentID string) (docfields.Similar, error)
+	Notes(ctx context.Context, identityID, documentID string) ([]docfields.Note, error)
+	AddNote(ctx context.Context, identityID, documentID, text string) (docfields.Note, error)
+	DeleteNote(ctx context.Context, identityID, documentID, noteID string) error
+	TrashList(ctx context.Context, identityID string) ([]docfields.TrashedDocument, error)
 	ApplyToDocuments(ctx context.Context, identityID string, documentIDs []string, d docfields.Diff) error
 	ReviewDocuments(ctx context.Context, identityID string, documentIDs []string) error
 	Labels(ctx context.Context, identityID string, kind docfields.Kind) ([]docfields.Label, error)
@@ -43,11 +49,14 @@ func (s *Server) registerDocumentRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+documentsBase, s.documentsRoute(s.handleDocumentsList))
 	mux.HandleFunc("POST "+documentsBase+"/bulk", s.documentsRoute(s.handleDocumentsBulk))
 	mux.HandleFunc("GET "+documentsBase+"/{id}", s.documentsRoute(s.handleDocument))
+	mux.HandleFunc("GET "+documentsBase+"/{id}/similar", s.documentsRoute(s.handleDocumentSimilar))
 	mux.HandleFunc("PATCH "+documentsBase+"/{id}", s.documentsRoute(s.handleDocumentPatch))
 	mux.HandleFunc("POST "+documentsBase+"/{id}/review", s.documentsRoute(s.handleDocumentReview))
 	s.registerDocumentListRoutes(mux)
 	s.registerDocumentWorkspaceRoutes(mux)
 	s.registerDocumentPreviewRoutes(mux)
+	s.registerDocumentNoteRoutes(mux)
+	s.registerDocumentTrashRoutes(mux)
 }
 
 // documentsHandler is a Documenti route with the store checked and the caller's identity resolved.
@@ -78,8 +87,10 @@ type documentsFilter struct {
 	DateFrom          string                   `json:"date_from"`
 	DateTo            string                   `json:"date_to"`
 	Search            string                   `json:"q"`
+	Note              string                   `json:"note"`
 	IncludeUnreviewed *bool                    `json:"include_unreviewed"`
 	NeedsReview       bool                     `json:"needs_review"`
+	Duplicates        bool                     `json:"duplicates"`
 	SearchMode        string                   `json:"search_mode"`
 	FileType          string                   `json:"file_type"`
 	Inbox             bool                     `json:"inbox"`
@@ -93,15 +104,17 @@ func (f documentsFilter) query() docfields.ListQuery {
 			Types: f.Type, Counterparties: f.Counterparty, Tags: f.Tags, TagsAll: f.TagsMode == "all",
 			DateFrom: f.DateFrom, DateTo: f.DateTo, IncludeUnreviewed: f.IncludeUnreviewed == nil || *f.IncludeUnreviewed,
 		},
-		Exclude:     arcadedb.FieldFilter{Types: f.TypeNot, Counterparties: f.CounterpartyNot, Tags: f.TagsNot},
-		Unassigned:  f.Unassigned,
-		Search:      f.Search,
-		NeedsReview: f.NeedsReview,
-		SearchMode:  f.SearchMode,
-		FileType:    docfields.NormalizeFileType(f.FileType),
-		Inbox:       f.Inbox,
-		SourceKeys:  f.SourceKeys,
-		Custom:      f.Custom,
+		Exclude:        arcadedb.FieldFilter{Types: f.TypeNot, Counterparties: f.CounterpartyNot, Tags: f.TagsNot},
+		Unassigned:     f.Unassigned,
+		Search:         f.Search,
+		Note:           f.Note,
+		NeedsReview:    f.NeedsReview,
+		DuplicatesOnly: f.Duplicates,
+		SearchMode:     f.SearchMode,
+		FileType:       docfields.NormalizeFileType(f.FileType),
+		Inbox:          f.Inbox,
+		SourceKeys:     f.SourceKeys,
+		Custom:         f.Custom,
 	}
 }
 
@@ -126,6 +139,15 @@ func (s *Server) handleDocument(w http.ResponseWriter, r *http.Request, store do
 		return
 	}
 	writeJSON(w, detail)
+}
+
+func (s *Server) handleDocumentSimilar(w http.ResponseWriter, r *http.Request, store documentsStore, identityID string) {
+	similar, err := store.Similar(r.Context(), identityID, r.PathValue("id"))
+	if err != nil {
+		writeDocumentsError(w, err)
+		return
+	}
+	writeJSON(w, similar)
 }
 
 func (s *Server) handleDocumentPatch(w http.ResponseWriter, r *http.Request, store documentsStore, identityID string) {
@@ -167,6 +189,8 @@ func writeDocumentsError(w http.ResponseWriter, err error) {
 		status, code = http.StatusNotFound, "not_found"
 	case errors.Is(err, docfields.ErrInvalid):
 		status, code = http.StatusBadRequest, "invalid"
+	case errors.Is(err, assets.ErrRestoreTaken), errors.Is(err, assets.ErrDestinationHeld):
+		status, code = http.StatusConflict, "conflict"
 	}
 	writeJSONStatus(w, status, map[string]string{"error": code, "message": sanitizeErr(err)})
 }

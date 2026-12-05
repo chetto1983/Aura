@@ -53,7 +53,13 @@ func (f *fakeDocumentsStore) Select(_ context.Context, id string, q docfields.Li
 }
 
 func (f *fakeDocumentsStore) Document(_ context.Context, id, documentID string) (docfields.DocumentDetail, error) {
-	return docfields.DocumentDetail{ID: documentID}, f.note(id, "document", documentID)
+	return docfields.DocumentDetail{ID: documentID, SourceKey: "docs/" + documentID + ".pdf"},
+		f.note(id, "document", documentID)
+}
+
+func (f *fakeDocumentsStore) Similar(_ context.Context, id, documentID string) (docfields.Similar, error) {
+	return docfields.Similar{Documents: []docfields.DocumentRef{{ID: "d2", FileName: "b.pdf"}}, Legs: "dense"},
+		f.note(id, "similar", documentID)
 }
 
 func (f *fakeDocumentsStore) ApplyToDocuments(_ context.Context, id string, ids []string, d docfields.Diff) error {
@@ -123,6 +129,9 @@ func TestDocumentsRoutesAnswer503Unwired(t *testing.T) {
 		{http.MethodGet, "/api/documents/d1", ""},
 		{http.MethodPatch, "/api/documents/d1", `{}`},
 		{http.MethodPost, "/api/documents/d1/review", ""},
+		{http.MethodGet, "/api/documents/d1/notes", ""},
+		{http.MethodPost, "/api/documents/d1/notes", `{"text":"x"}`},
+		{http.MethodDelete, "/api/documents/d1/notes/n1", ""},
 		{http.MethodPost, "/api/documents/bulk", `{}`},
 		{http.MethodGet, "/api/documents/labels?kind=type", ""},
 		{http.MethodPost, "/api/documents/labels", `{}`},
@@ -132,6 +141,8 @@ func TestDocumentsRoutesAnswer503Unwired(t *testing.T) {
 		{http.MethodPost, "/api/documents/custom-fields", `{}`},
 		{http.MethodPut, "/api/documents/custom-fields/cf1", `{}`},
 		{http.MethodDelete, "/api/documents/custom-fields/cf1", ""},
+		{http.MethodGet, "/api/documents/trash", ""},
+		{http.MethodPost, "/api/documents/d1/trash", ""},
 	} {
 		if code, body := documentsRequest(t, s, c.method, c.path, c.body); code != http.StatusServiceUnavailable || body["error"] != "documents_unavailable" {
 			t.Errorf("%s %s = %d %v, want 503 documents_unavailable", c.method, c.path, code, body)
@@ -145,13 +156,13 @@ func TestDocumentsListReadsTheFilterAndThePrincipal(t *testing.T) {
 	store := &fakeDocumentsStore{}
 	code, body := documentsRequest(t, documentsServer(store), http.MethodGet,
 		"/api/documents?type=t1&type=t2&tags=g1&tags_mode=all&date_from=2026-01-01&include_unreviewed=false"+
-			"&needs_review=true&sort=-indexed_at&offset=50&limit=25&identity=someone-else", "")
+			"&needs_review=true&duplicates=true&note=fornitore&sort=-indexed_at&offset=50&limit=25&identity=someone-else", "")
 	if code != http.StatusOK || body["total"] != float64(1) {
 		t.Fatalf("list = %d %v", code, body)
 	}
 	q := store.query
 	if store.identity != documentsOwner || !slices.Equal(q.Fields.Types, []string{"t1", "t2"}) || !slices.Equal(q.Fields.Tags, []string{"g1"}) ||
-		!q.Fields.TagsAll || q.Fields.DateFrom != "2026-01-01" || q.Fields.IncludeUnreviewed || !q.NeedsReview ||
+		!q.Fields.TagsAll || q.Fields.DateFrom != "2026-01-01" || q.Fields.IncludeUnreviewed || !q.NeedsReview || !q.DuplicatesOnly || q.Note != "fornitore" ||
 		q.Sort != "-indexed_at" || q.Offset != 50 || q.Limit != 25 {
 		t.Fatalf("identity %s, query %+v", store.identity, q)
 	}
@@ -181,6 +192,21 @@ func TestDocumentsPatchAppliesTheDiffToThatDocument(t *testing.T) {
 	}
 }
 
+func TestDocumentsSimilarAnswersTheRankedNamesForThePrincipal(t *testing.T) {
+	store := &fakeDocumentsStore{}
+	code, body := documentsRequest(t, documentsServer(store), http.MethodGet, "/api/documents/d1/similar", "")
+	documents, _ := body["documents"].([]any)
+	if code != http.StatusOK || body["legs"] != "dense" || len(documents) != 1 {
+		t.Fatalf("similar = %d %v", code, body)
+	}
+	if first, _ := documents[0].(map[string]any); first["id"] != "d2" || first["file_name"] != "b.pdf" {
+		t.Fatalf("similar documents = %v", documents)
+	}
+	if store.identity != documentsOwner || store.calls[len(store.calls)-1] != "similar" {
+		t.Fatalf("store asked as %q: %v", store.identity, store.calls)
+	}
+}
+
 // Another identity's document is not found, never forbidden: the answer must not tell the two
 // apart.
 func TestDocumentsAnotherIdentitysDocumentIs404(t *testing.T) {
@@ -190,6 +216,7 @@ func TestDocumentsAnotherIdentitysDocumentIs404(t *testing.T) {
 		{http.MethodGet, "/api/documents/theirs", ""},
 		{http.MethodPatch, "/api/documents/theirs", `{"set":[{"field":"tag","value_key":"g"}]}`},
 		{http.MethodPost, "/api/documents/theirs/review", ""},
+		{http.MethodGet, "/api/documents/theirs/similar", ""},
 		{http.MethodPost, "/api/documents/bulk", `{"selection":{"ids":["mine","theirs"]},"diff":{"set":[{"field":"tag","value_key":"g"}]}}`},
 	} {
 		if code, body := documentsRequest(t, s, c.method, c.path, c.body); code != http.StatusNotFound || body["error"] != "not_found" {
