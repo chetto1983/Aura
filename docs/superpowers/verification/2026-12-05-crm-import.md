@@ -80,6 +80,28 @@ Found by the tests while writing, before the run: a company name typed with a do
 found by `$contains` and would have been created again; the name is now collapsed before the lookup.
 The start button read "Importa 1 righe"; it now has a singular.
 
+## Task 3: people from the person's own address book
+
+The same stack, plus the managed Gofer (`ghcr.io/chetto1983/gofer:0.25.0-aura.4`, the `mail` recipe)
+with two `[aura-misura]` contacts in the operator's own address book.
+
+**Gofer's `search_contacts`, measured before the mapping.** The answer is
+`{"contacts":[{"id","name","emails":[{"value"}],"phones":[{"value"}],"organization","title","stored_in"}]}`,
+a field left out when empty. `query` is required: empty, Gofer refuses it ("say what to look for in
+query"). It matches a name or an email as a substring; **not the company**, despite the tool's
+description, and several words only as written, in order. `limit` is 20 by default, 50 at most.
+
+| Step | What happened | Evidence |
+|---|---|---|
+| The route | `GET /api/crm/address-book?q=rubrica.uno@` → the one contact, projected to `{id,name,emails,phones,organization,title}`; `q` of blanks or of 201 characters → `400 invalid_query` before Gofer | `cockpit.py get` |
+| **Found by the run** | The first live call answered `503 address_book_unavailable` with `mail` mounted. The bridge records a recipe's source only when the recipe has a curated risk table, and Gofer has none (its tools are tiered by their annotations); the unit tests had built that policy by hand. Now the bridge records every trusted recipe's source apart from its table, and the tests take the policy from the catalog entry, as production does | `bridge_policy.go`, `recipePolicy` in `crm_caller_test.go` |
+| Searching the company | "Alfa Meccanica" → "Nessun contatto ha "Alfa Meccanica" nel nome o nell'email. L'azienda non si cerca." | `b1-0-company-not-searched.png` |
+| First import | `aura-misura` → both contacts, "Senza email" on the one without. Both chosen: **2 added**. Rubrica Uno through the upsert (`201`), linked to the existing `[aura-misura] Alfa Meccanica` (no company created, still one by that name), role `Acquisti`, phone stored as `+39025550101`; Rubrica Senza Email created (`POST /api/crm/people` `200`) | `b1-1-found.png`, `b1-3-summary.png`, `b1-4-list.png` |
+| Second import | Rubrica Uno marked "Nel CRM". **1 updated, 1 added**: Uno through the upsert (`200`), the contact without an email created again, as the badge warns | `b2-2-chosen.png`, `b2-3-summary.png` |
+| Who wrote | `activity_log` in the window: `created` × 1 source `api` (the upsert) and × 2 source `mcp` (the creates), all by `operator@aura.test` | `aura_crm.activity_log` |
+| A second identity | Carla, with no mail account in Gofer: `200 {"contacts":[]}`, "Nessun contatto…". Her session reaches her own address book, not the operator's | `b3-carla.png` |
+| The agent reads one | A cockpit turn, "Che ruolo ha nel CRM il contatto rubrica.uno@aura.test, e di quale azienda è?": `tool_search` then `crm__list-people-tool {filter:{custom_fields:{emails:{$has_any:[…]}}}}` → Acquisti, `[aura-misura] Alfa Meccanica` | ledger `b1`, `b2` ok, conversation `01a24744-…` |
+
 ## Not proven
 
 - **Not the lab VM.** A local stack in a cloud container. The VM run is Task 4's.
@@ -90,7 +112,12 @@ The start button read "Importa 1 righe"; it now has a singular.
 - **Not a large file.** 30 rows; the 1,000-row bound and the 5 MB bound are unit-tested only.
 - **Not concurrency.** One operator, one import at a time. Two imports racing on one email rely on
   the upsert's lock, which the merge runs inside; not measured here.
-- **Not the Gofer address book**: Task 3.
+- **Not a real mail account.** Gofer's address book held two contacts written by hand on the local
+  stack; a Google or Microsoft address book of thousands was not searched. Gofer answers at most 50.
+- **Not a contact without an email, twice, without a duplicate.** It is created again on each
+  import, as a CSV row without an email is; the badge says so before the import.
+- **Not "the mail service is not linked" for a person without an account.** Gofer answers an empty
+  list, so Carla reads "no contact", not "not available".
 - **Not two imports creating the same company at once.** The lookup and the create are two calls;
   two people importing the same new company name in the same second can create it twice.
 
