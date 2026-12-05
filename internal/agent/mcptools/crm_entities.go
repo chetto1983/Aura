@@ -1,0 +1,54 @@
+package mcptools
+
+// CRMEntity is one kind of record in the team CRM (Relaticle, docker/aura-crm): the operator's word
+// for it on a card, its name in get-crm-schema-tool, the attribute that names a record (Relaticle's
+// app/Http/Resources/V1/*Resource.php: tasks and notes have a title, the rest a name), and the tools
+// that read and write it. The delete card and the cockpit both read this one table.
+type CRMEntity struct {
+	Label, SchemaType, NameField       string
+	List, Show, Create, Update, Delete string
+}
+
+var crmEntities = map[string]CRMEntity{
+	"companies": {
+		Label: "azienda", SchemaType: "company", NameField: "name",
+		List: "list-companies-tool", Show: "get-company-tool", Create: "create-company-tool",
+		Update: "update-company-tool", Delete: "delete-company-tool",
+	},
+	"people": {
+		Label: "persona", SchemaType: "people", NameField: "name",
+		List: "list-people-tool", Show: "get-people-tool", Create: "create-people-tool",
+		Update: "update-people-tool", Delete: "delete-people-tool",
+	},
+	"opportunities": {
+		Label: "trattativa", SchemaType: "opportunity", NameField: "name",
+		List: "list-opportunities-tool", Show: "get-opportunity-tool", Create: "create-opportunity-tool",
+		Update: "update-opportunity-tool", Delete: "delete-opportunity-tool",
+	},
+	"tasks": {
+		Label: "attività", SchemaType: "task", NameField: "title",
+		List: "list-tasks-tool", Show: "get-task-tool", Create: "create-task-tool",
+		Update: "update-task-tool", Delete: "delete-task-tool",
+	},
+	"notes": {
+		Label: "nota", SchemaType: "note", NameField: "title",
+		List: "list-notes-tool", Show: "get-note-tool", Create: "create-note-tool",
+		Update: "update-note-tool", Delete: "delete-note-tool",
+	},
+}
+
+// crmEntityDeletedBy finds the entity a delete tool removes.
+func crmEntityDeletedBy(tool string) (CRMEntity, bool) {
+	for _, entity := range crmEntities {
+		if entity.Delete == tool {
+			return entity, true
+		}
+	}
+	return CRMEntity{}, false
+}
+
+// CRMEntityNamed finds an entity by the name the cockpit's routes use ("people", "companies", ...).
+func CRMEntityNamed(entity string) (CRMEntity, bool) {
+	e, ok := crmEntities[entity]
+	return e, ok
+}
