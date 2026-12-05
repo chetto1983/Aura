@@ -1,5 +1,6 @@
 import {
   fieldText,
+  type CRMEntity,
   type CRMFieldValue,
   type CRMOption,
   type CRMRecord,
@@ -47,9 +48,23 @@ export function listInputType(field: CRMSchemaField): 'email' | 'tel' | 'url' | 
 
 export type FormValue = string | readonly string[] | boolean;
 
+/** A record a form links to, picked from the CRM and written as its id. */
+export type Relation = 'company' | 'contact';
+
+const RELATION_FIELD = { company: 'company_id', contact: 'contact_id' } as const;
+
+/** The relations each entity's form picks, as its write tool takes them: a person's company; a
+ * deal's company and contact person (Relaticle's create- and update-opportunity-tool). */
+export const FORM_RELATIONS: Readonly<Record<CRMEntity, readonly Relation[]>> = {
+  people: ['company'],
+  companies: [],
+  opportunities: ['company', 'contact'],
+};
+
 export interface CRMForm {
   readonly name: string;
   readonly company: CRMRelated | null;
+  readonly contact: CRMRelated | null;
   readonly fields: Readonly<Record<string, FormValue>>;
 }
 
@@ -81,6 +96,7 @@ export function startForm(record: CRMRecord | undefined, schema: CRMSchema | und
   return {
     name: record?.attributes.name ?? '',
     company: record?.company ?? null,
+    contact: record?.contact ?? null,
     fields,
   };
 }
@@ -107,7 +123,7 @@ export function formWrite(
   form: CRMForm,
   schema: CRMSchema | undefined,
   isNew: boolean,
-  withCompany: boolean,
+  relations: readonly Relation[],
 ): CRMWrite {
   const custom: Record<string, unknown> = {};
   for (const [code, field] of Object.entries(schema?.custom_fields ?? {})) {
@@ -119,13 +135,15 @@ export function formWrite(
       custom[code] = value;
     }
   }
+  const links: Partial<Record<(typeof RELATION_FIELD)[Relation], string>> = {};
+  for (const relation of relations) {
+    const id = form[relation]?.id;
+    if (id !== undefined && id !== start[relation]?.id) links[RELATION_FIELD[relation]] = id;
+  }
   const name = form.name.trim();
-  const company = form.company?.id;
   return {
     ...(isNew || name !== start.name ? { name } : {}),
-    ...(withCompany && company !== undefined && company !== start.company?.id
-      ? { company_id: company }
-      : {}),
+    ...links,
     ...(Object.keys(custom).length > 0 ? { custom_fields: custom } : {}),
   };
 }

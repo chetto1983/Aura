@@ -7,6 +7,7 @@ import {
   fetchCRMRecord,
   fieldText,
   firstValue,
+  moveDeal,
   READ_ALL_MAX_PAGES,
   type CRMRecord,
 } from './crmApi';
@@ -19,6 +20,7 @@ import {
   relativeTime,
   dealCard,
   formatAmount,
+  guardPipeline,
   localDay,
   NO_STAGE,
   stageColumns,
@@ -65,7 +67,7 @@ const t = ((key: string, options?: Record<string, unknown>) =>
   options === undefined ? key : `${key} ${JSON.stringify(options)}`) as unknown as TFunction;
 
 function respond(...pages: readonly unknown[]) {
-  const spy = vi.fn((_input: RequestInfo | URL) =>
+  const spy = vi.fn((_input: RequestInfo | URL, _init?: RequestInit) =>
     Promise.resolve(new Response(JSON.stringify(pages[spy.mock.calls.length - 1] ?? {}))),
   );
   vi.stubGlobal('fetch', spy);
@@ -109,6 +111,15 @@ describe('the CRM reads', () => {
     const result = await fetchAllRecords('opportunities');
     expect(spy).toHaveBeenCalledTimes(2);
     expect(result).toEqual({ items: [DEAL, DEAL], truncated: false });
+  });
+
+  it('moves a deal by writing its stage alone', async () => {
+    const spy = respond({ id: 'd1' });
+    await moveDeal('d1', 'neg');
+    const [url, init] = spy.mock.calls[0] ?? [];
+    expect(url).toBe('/api/crm/opportunities/d1');
+    expect(init?.method).toBe('PATCH');
+    expect(JSON.parse(init?.body as string)).toEqual({ custom_fields: { stage: 'neg' } });
   });
 
   it('says the pipeline is cut short past its page bound', async () => {
@@ -247,6 +258,52 @@ describe('the pipeline', () => {
     expect(total.format?.(total.calculate([card, card], negotiation), negotiation)).toBe(
       '2/370000',
     );
+  });
+
+  it('counts a stage as Relaticle does over the whole CRM once its totals are in', () => {
+    const card = dealCard(DEAL);
+    const stageless = dealCard({
+      ...DEAL,
+      id: 'x',
+      attributes: { ...DEAL.attributes, custom_fields: {} },
+    });
+    const totals = [
+      { label: 'Negoziazione/Revisione', count: 240, total_amount: 9_100_000 },
+      { label: 'Unspecified', count: 3, total_amount: 0 },
+    ];
+    const summary = (count: number, amount: number) => `${String(count)}/${String(amount)}`;
+    const shown = stageColumns(stages, [card, stageless], summary, 'none', totals).map((column) => {
+      const total = column.summaries?.[0];
+      return total?.format?.(total.calculate([card], column), column);
+    });
+    // A stage with no row has no deal in the CRM, whatever the loaded cards say.
+    expect(shown).toEqual(['0/0', '240/9100000', '3/0']);
+  });
+
+  it('lets the widget move a deal to another stage and do nothing else', () => {
+    const handlers = new Map<string, (data: unknown) => unknown>();
+    const kanban = {
+      intercept: (action: string, handler: (data: unknown) => unknown) => {
+        handlers.set(action, handler);
+      },
+      getCards: () => [{ id: 'd1', column: 'pro' }],
+    };
+    const moved: string[] = [];
+    guardPipeline(kanban as never, (id, stage) => moved.push(`${id}>${stage}`));
+    const run = (action: string, data: unknown) => handlers.get(action)?.(data);
+    for (const action of ['add-card', 'update-card', 'duplicate-card', 'delete-card'])
+      expect(run(action, { id: 'd1', card: {} })).toBe(false);
+    expect(run('move-card', { id: 'd1', column: 'pro', before: null })).toBe(false);
+    expect(run('move-card', { id: 'd1' })).toBe(false);
+    expect(run('move-card', { id: 'd1', column: NO_STAGE })).toBe(false);
+    expect(moved).toEqual([]);
+    expect(run('move-card', { id: 'd1', column: 'neg', before: null })).toBe(true);
+    expect(moved).toEqual(['d1>neg']);
+  });
+
+  it('lets no column take a card of its own making', () => {
+    const columns = stageColumns(stages, [dealCard(DEAL)], () => '', 'none');
+    expect(columns.every((column) => column.addCard === false)).toBe(true);
   });
 });
 

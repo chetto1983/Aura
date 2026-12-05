@@ -44,6 +44,7 @@ var crmEntities = map[string]CRMEntity{
 		Label: "trattativa", SchemaType: "opportunity", NameField: "name",
 		List: "list-opportunities-tool", Show: "get-opportunity-tool", Create: "create-opportunity-tool",
 		Update: "update-opportunity-tool", Delete: "delete-opportunity-tool",
+		Writes: map[string]crmArgKind{"name": crmString, "company_id": crmString, "contact_id": crmString, "custom_fields": crmObject},
 	},
 	"tasks": {
 		Label: "attività", SchemaType: "task", NameField: "title",

@@ -83,6 +83,10 @@ func TestCRMRoutesReachOnlyTheirTool(t *testing.T) {
 		{"companies", mcp.CRMUpdate, map[string]any{"id": "01co", "account_owner_id": nil,
 			"custom_fields": json.RawMessage(`{"icp":true}`)},
 			"update-company-tool", map[string]any{"account_owner_id": nil, "custom_fields": map[string]any{"icp": true}, "id": "01co"}},
+		{"opportunities", mcp.CRMUpdate, map[string]any{"id": "01op", "custom_fields": json.RawMessage(`{"stage":"01st"}`)},
+			"update-opportunity-tool", map[string]any{"custom_fields": map[string]any{"stage": "01st"}, "id": "01op"}},
+		{"opportunities", mcp.CRMCreate, map[string]any{"name": "Rinnovo", "company_id": "01co", "contact_id": "01pe"},
+			"create-opportunity-tool", map[string]any{"name": "Rinnovo", "company_id": "01co", "contact_id": "01pe"}},
 	} {
 		payload, err := caller.Call(ctx, c.entity, c.verb, c.args)
 		if err != nil {
@@ -100,7 +104,7 @@ func TestCRMRoutesReachOnlyTheirTool(t *testing.T) {
 
 	for _, c := range []struct{ entity, verb string }{
 		{"people", "send-email-tool"}, {"people", "delete"}, {"../people", mcp.CRMList}, {"users", mcp.CRMList},
-		{"companies", mcp.CRMPipeline}, {"", ""}, {"opportunities", mcp.CRMCreate}, {"notes", mcp.CRMUpdate},
+		{"companies", mcp.CRMPipeline}, {"", ""}, {"notes", mcp.CRMUpdate},
 		{"tasks", mcp.CRMCreate},
 	} {
 		if _, err := caller.Call(ctx, c.entity, c.verb, nil); !errors.Is(err, mcp.ErrCRMNoRoute) {
@@ -128,6 +132,7 @@ func TestCRMWritesCarryOnlyTheirFields(t *testing.T) {
 		"a number for an id":     {"people", mcp.CRMUpdate, map[string]any{"id": 7}},
 		"a null company":         {"people", mcp.CRMUpdate, map[string]any{"id": "01pe", "company_id": nil}},
 		"broken raw json":        {"people", mcp.CRMCreate, map[string]any{"name": json.RawMessage(`"x`)}},
+		"a deal's account owner": {"opportunities", mcp.CRMUpdate, map[string]any{"id": "01op", "account_owner_id": "01u"}},
 	} {
 		if _, err := caller.Call(context.Background(), c.entity, c.verb, c.args); !errors.Is(err, mcp.ErrCRMBadArgument) {
 			t.Errorf("%s: %v, want ErrCRMBadArgument", name, err)

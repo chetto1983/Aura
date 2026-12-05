@@ -129,6 +129,10 @@ function stubCRM(opts: { readonly listStatus?: number; readonly writeStatus?: nu
         return json({ data: PEOPLE[0] });
       if (path === '/api/crm/companies/c-1') return json({ data: COMPANY });
       if (path === '/api/crm/opportunities/d-1') return json({ data: DEALS[0] });
+      if (path === '/api/crm/pipeline')
+        return json({
+          rows: [{ label: 'Negoziazione/Revisione', count: 4, total_amount: 500000 }],
+        });
       if (opts.listStatus !== undefined) return json({ error: 'crm_unavailable' }, opts.listStatus);
       if (path === '/api/crm/people') return json(page(url.includes('q=Nessuno') ? [] : PEOPLE));
       if (path === '/api/crm/opportunities') return json(page(DEALS));
@@ -184,14 +188,15 @@ describe('CRMWorkspace', () => {
     expect(urls.some((url) => url.includes('q=Nessuno'))).toBe(true);
   });
 
-  it('shows the deals by the schema stages, each with its count and total', async () => {
+  it('shows the deals by the schema stages, each with the count and total the CRM gives', async () => {
     stubCRM();
     renderCRM();
     await screen.findByText('Marco Ferraris');
     fireEvent.click(screen.getByRole('button', { name: 'Trattative' }));
     expect(await screen.findByText('Linea di saldatura robotizzata')).toBeTruthy();
     expect(screen.getByText('Prospezione')).toBeTruthy();
-    expect(screen.getByText('1 trattativa · 185.000')).toBeTruthy();
+    // One deal is loaded; Relaticle counts four in the stage.
+    expect(await screen.findByText('4 trattative · 500.000')).toBeTruthy();
     fireEvent.click(screen.getByText('Linea di saldatura robotizzata'));
     const panel = await screen.findByRole('complementary', {
       name: 'Linea di saldatura robotizzata',
@@ -355,6 +360,51 @@ describe('CRMWorkspace', () => {
       expect(sent[0]?.body).toEqual({
         company_id: 'c-2',
         custom_fields: { emails: ['marco@f.it'] },
+      });
+    });
+  });
+
+  it('creates a deal from the pipeline and stays on the pipeline', async () => {
+    const { sent } = stubCRM();
+    renderCRM();
+    await screen.findByText('Marco Ferraris');
+    fireEvent.click(screen.getByRole('button', { name: 'Trattative' }));
+    await screen.findByText('Linea di saldatura robotizzata');
+    fireEvent.click(screen.getByRole('button', { name: 'Nuova trattativa' }));
+    const form = await screen.findByRole('form', { name: 'Nuova trattativa' });
+    fireEvent.change(within(form).getByLabelText('Nome'), { target: { value: 'Rinnovo' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Salva' }));
+    await waitFor(() => {
+      expect(sent[0]).toMatchObject({ method: 'POST', url: '/api/crm/opportunities' });
+    });
+    expect(screen.getByRole('radio', { name: 'Pipeline' }).getAttribute('aria-checked')).toBe(
+      'true',
+    );
+  });
+
+  it('edits a deal from its card: its company and amount, and nothing else', async () => {
+    const { sent } = stubCRM();
+    renderCRM();
+    await screen.findByText('Marco Ferraris');
+    fireEvent.click(screen.getByRole('button', { name: 'Trattative' }));
+    expect(screen.getByRole('button', { name: 'Nuova trattativa' })).toBeTruthy();
+    fireEvent.click(await screen.findByText('Linea di saldatura robotizzata'));
+    const panel = await screen.findByRole('complementary', {
+      name: 'Linea di saldatura robotizzata',
+    });
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Modifica' }));
+    expect(within(panel).getByRole('button', { name: 'Contatto' }).textContent).toContain(
+      'Marco Ferraris',
+    );
+    fireEvent.click(within(panel).getByRole('button', { name: 'Azienda' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Cantine Dal Molin' }));
+    fireEvent.change(within(panel).getByLabelText('Importo'), { target: { value: '190000' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Salva' }));
+    await waitFor(() => {
+      expect(sent[0]).toEqual({
+        method: 'PATCH',
+        url: '/api/crm/opportunities/d-1',
+        body: { company_id: 'c-2', custom_fields: { amount: 190000 } },
       });
     });
   });

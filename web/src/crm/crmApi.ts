@@ -126,6 +126,7 @@ export function fetchCRMSchema(entity: CRMEntity): Promise<CRMSchema> {
 export interface CRMWrite {
   readonly name?: string;
   readonly company_id?: string;
+  readonly contact_id?: string;
   readonly custom_fields?: Readonly<Record<string, unknown>>;
 }
 
@@ -136,6 +137,24 @@ export function createCRMRecord(entity: CRMEntity, body: CRMWrite): Promise<CRMS
 /** Sends only the fields that changed: a concurrent edit of another field survives. */
 export function updateCRMRecord(entity: CRMEntity, id: string, body: CRMWrite): Promise<CRMShow> {
   return sendJSON<CRMShow>('PATCH', `${crmBase}/${entity}/${encodeURIComponent(id)}`, body);
+}
+
+/** A stage's deals, counted and summed by Relaticle over the whole CRM. */
+export interface CRMStageTotal {
+  readonly label: string;
+  readonly count: number;
+  readonly total_amount: number;
+}
+
+/** aggregate-opportunities-tool grouped by stage: each stage keyed by its label. */
+export function fetchPipelineTotals(): Promise<{ readonly rows: readonly CRMStageTotal[] }> {
+  return getJSON(`${crmBase}/pipeline`);
+}
+
+/** A deal dropped on another stage: the write names the stage alone, by its option id, so a
+ * concurrent edit of any other field survives. */
+export function moveDeal(id: string, stage: string): Promise<CRMShow> {
+  return updateCRMRecord('opportunities', id, { custom_fields: { stage } });
 }
 
 /** The pipeline and an export read every record, a page of 25 at a time (Relaticle's own
