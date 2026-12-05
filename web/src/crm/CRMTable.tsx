@@ -1,0 +1,87 @@
+import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { Grid, Willow, WillowDark, type IApi } from '@svar-ui/react-grid';
+import { Locale } from '@svar-ui/react-core';
+import { useTranslation } from 'react-i18next';
+import '@/styles/svarWidgets';
+import type { CRMEntity, CRMPage } from './crmApi';
+import { crmColumns, crmRow } from './crmModel';
+import { documentsWords } from '@/documents/documentsLocale';
+import { useThemeMode } from '@/theme/useThemeMode';
+import { Button } from '@/components/ui/button';
+
+interface Props {
+  readonly entity: CRMEntity;
+  readonly page: CRMPage;
+  readonly selectedId: string | null;
+  readonly onOpen: (id: string) => void;
+  readonly onPage: (page: number) => void;
+}
+
+/** One entity's list: SVAR Grid over a page of Relaticle's records, and the pager under it. */
+export function CRMTable({ entity, page, selectedId, onOpen, onPage }: Props) {
+  const { t, i18n } = useTranslation();
+  const Theme = useThemeMode() === 'light' ? Willow : WillowDark;
+  const columns = useMemo(() => crmColumns(entity, t), [entity, t]);
+  const rows = useMemo(
+    () => page.items.map((record) => ({ ...crmRow(entity, record, i18n.language) })),
+    [entity, page.items, i18n.language],
+  );
+  const openRef = useRef(onOpen);
+  useEffect(() => {
+    openRef.current = onOpen;
+  }, [onOpen]);
+  const init = useCallback((api: IApi) => {
+    api.on('select-row', (event) => {
+      openRef.current(String(event.id));
+    });
+  }, []);
+  const pages = Math.max(1, Math.ceil(page.total / page.per_page));
+  return (
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <div className="aura-crm-grid min-h-0 min-w-0 flex-1 [&>*]:h-full">
+        <Theme fonts={false}>
+          <Locale words={documentsWords(i18n.language)}>
+            <Grid
+              key={entity}
+              data={rows}
+              columns={columns}
+              init={init}
+              select={true}
+              selectedRows={selectedId === null ? [] : [selectedId]}
+            />
+          </Locale>
+        </Theme>
+      </div>
+      <footer className="flex items-center justify-between gap-3 border-t border-border px-3 py-2 text-sm text-text-muted">
+        <span>{t('crm.total', { count: page.total })}</span>
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={page.page <= 1}
+            onClick={() => {
+              onPage(page.page - 1);
+            }}
+          >
+            {t('crm.previous')}
+          </Button>
+          <span>
+            {t('crm.page', { page: page.page })} / {pages}
+          </span>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={!page.has_more}
+            onClick={() => {
+              onPage(page.page + 1);
+            }}
+          >
+            {t('crm.next')}
+          </Button>
+        </div>
+      </footer>
+    </div>
+  );
+}
