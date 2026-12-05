@@ -1,0 +1,221 @@
+# Relaticle serves Aura's identities. Implementation plan (plan 1 of the CRM)
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this
+> plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** one Relaticle on the appliance serves the team. Aura's per-identity token signs each
+person in, the Relaticle user and its membership of the team workspace are created the first
+time a token names it, and the agent reads and writes contacts, companies and deals as that
+person: creates and updates without asking, deletes behind a card.
+
+**Architecture:**
+- **Relaticle (`docker/aura-crm/`).** An image built `FROM` the published Relaticle 3.14.1,
+  pinned by digest, with Aura's files laid over it:
+  - an `aura` guard that verifies Aura's JWT, first on the MCP route;
+  - a table linking `(issuer, subject)` to a Relaticle user;
+  - a stored personal access token per Aura user, pinned to the team workspace;
+  - a command that creates that workspace once;
+  - the Italian locale (Task 2).
+
+  Edits to upstream files are one patch, applied at build, which fails loudly when upstream
+  moves.
+- **Aura.**
+  - Three compose services: `aura-crm`, `aura-crm-worker`, `aura-crm-scheduler`.
+  - A `relaticle` database and role in Aura's Postgres, ensured by `aura db migrate`.
+  - The `crm` recipe, wired through the first-party gates like `mail`, with an authoritative
+    risk table.
+  - `email` and `name` claims on every Aura MCP token.
+
+**Tech Stack:** Go 1.27 (Aura); PHP 8.5 / Laravel 13 in the Relaticle image, with
+`firebase/php-jwt` 7.2.2 already in its `composer.lock`; Docker Compose; GHCR through
+`publish-aura-edge.yml`.
+
+**Spec:** [docs/superpowers/specs/2026-12-05-crm-cockpit-view-design.md](../specs/2026-12-05-crm-cockpit-view-design.md),
+sections 1-5 and "Plans" item 1. The operator approved it on 2026-12-05 ("Va bene procedi"),
+the name and email claims and Aura's Postgres included.
+
+## Global Constraints
+
+**Aura's token, as minted today** (`internal/webauth/mcp_oauth_server.go:64-76`,
+`mcp_oauth_first_party.go:68-100`)
+- `iss` = `http://127.0.0.1:9080`; JWKS at `http://aura:9080/oauth/jwks` inside compose; EdDSA.
+- `sub` = the identity UUID; `scope` = `mcp:tools`; `aud` = the mounted server's URL byte for byte.
+- One claim shape for every Aura MCP token (`mcpTokenClaims`): the first-party grant, the browser
+  exchange and the live-tier issuer all call it. A claim added for one path is added for all.
+
+**Relaticle 3.14.1** (`ghcr.io/relaticle/relaticle:3.14.1@sha256:bb99ea6159247b56d937ead7414687e995cb2e0c9d6c54a39992e2c821d41ea9`,
+revision `c9dc4806`)
+- The overlay reads and patches the files of that image, not of upstream `main`.
+- The image runs as `www-data`; serversideup's automations rebuild the config, route and event
+  caches and run migrations at start (`AUTORUN_*`, `/etc/entrypoint.d/50-laravel-automations.sh`).
+- Composer's autoloader is optimised, not authoritative: a new `App\` class loads through PSR-4.
+  The Dockerfile still runs `composer dump-autoload --optimize` after the overlay.
+
+**Aura's rules, as they apply in this session**
+- Commits go on `ccr-0dbcc008-iqvb8h`, the branch this session may push. The operator merges to
+  `master`. One atomic commit per task, staged by pathspec.
+- A byte change to `compose.yaml` needs `make payload-manifest` in the same task, committed
+  separately after the payload commit.
+- Per task, only that task's tests: `go test -race -count=1 -run '<names>' ./<pkg>/`.
+
+**Live, every task** (CLAUDE.md, operator 2026-12-01)
+- **Here:** the closest live run this container allows. A real `aura serve` mints the tokens; the
+  overlay image is built here; two identities.
+- **On the lab VM:** the agent's turn, driven through the real cockpit. That is the operator's
+  step after the merge, and this session cannot reach the VM. Each task's verification section
+  says which of the two ran.
+- Each task appends to `docs/superpowers/verification/2026-12-05-crm-relaticle-serves-aura-identities.md`:
+  what was measured and what it does not prove.
+- Then stop and evaluate with the operator.
+
+**Adversarial self-test before each commit**
+- Fail closed on any verifier error: 401, never a fallback to an anonymous or default user.
+- Boundary inputs: an expired token, a wrong `aud`, a token from another key, a `sub` that is not
+  a UUID, a token without `mcp:tools`, a token without `email`.
+- Two first calls for the same new `sub` racing: one user, one link, one stored token.
+- A restart between the user's creation and its first call.
+- An Aura token must never list an email tool.
+
+## Review Focus
+
+1. **The email grant trap** (spec §2). An Aura token lists exactly the 39 record tools, and a
+   call to an email tool by name is refused. → Task 1, `crm` live test.
+2. **Two first calls for the same new identity at once.** One user, one link row, one token row,
+   both calls answered. → Task 1, `TestLiveCRMConcurrentFirstSight`.
+3. **The team.** A record written by one identity is read by another, and Relaticle names the
+   writer. → Task 1, `TestLiveCRMTeamSharesRecords`.
+4. **The table must win over Relaticle's hints.** `update-*` is mutating, not destructive, for
+   `recipe:crm` only; a tool absent from the table is destructive; calendar and memory keep their
+   rules. → Task 1, `TestCRMRecipeTableIsAuthoritative`.
+5. **The claims.** Every path that mints an Aura MCP token carries the same `email` and `name`.
+   → Task 1, `TestMCPTokenClaimsCarryIdentityProfile`.
+
+## Decisions taken while writing this plan
+
+1. **An overlay image in Aura, not a GitHub fork.** The spec named a fork, `chetto1983/relaticle`.
+   - Measured 2026-12-05: no such repository exists. This session cannot fork outside
+     `chetto1983/aura`, and could only create a private repository.
+   - The changes are a guard, a migration, a command, a patch of three upstream files, and the
+     Italian files. Laid over the published image, they need no Composer or npm build.
+   - AGPLv3 §13's corresponding source is Aura's public repository: the upstream revision and
+     the overlay.
+   - Cost: upstream changes reach Aura only by moving the `FROM` digest. The patch fails the
+     build when the files it touches move, which is the signal to look.
+2. **The image is published like `aura-ingest`.** It is a step in `publish-aura-edge.yml`,
+   producing `ghcr.io/chetto1983/aura-crm:master-<sha>`, and the updater refreshes it like the
+   other repo-built images. The compose default is `aura-crm:local` with
+   `pull_policy: never`, the convention for repo-built images (arcadedb-mcp, aura-ingest).
+3. **The link table is `aura_identities (issuer, subject, user_id)`**, unique on
+   `(issuer, subject)`, as Gofer's `auth_identities`. The user's password is random and never
+   stored anywhere else, so it cannot sign in to the panel.
+4. **The token object is a stored personal access token**, the first of the spec's two options.
+   - It is named `aura`, with abilities `read, create, update, delete`, and `workspace_id` set to
+     the team workspace. It is created with the user and found again by the guard.
+   - It is a real Sanctum row, so `ChecksTokenAbility` and `SetApiWorkspaceContext` treat it
+     exactly as a user's own pinned token, with no branch of ours in their code.
+   - The guard never shows its plaintext to anyone, and the token's hash is never matched against
+     a request: only the guard selects it.
+5. **The claims come from the identity store.** `OAuthServer` takes a profile lookup, so the
+   three call sites of `mcpTokenClaims` pass the identity, not a string.
+   - `email` is the identity's name for `kind='user'`. `name` is `identity_profiles.display_name`,
+     falling back to `email`.
+   - An identity with no email gets no token for `recipe:crm`. Every human identity is
+     `kind='user'` with an email name, so the guard requires `email`.
+6. **Relaticle's database is `aura_crm`, its role `aura_crm`.**
+   - `aura db migrate` ensures both over the bootstrap connection, the way `EnsureRoles` ensures
+     Aura's roles.
+   - The password is `AURA_CRM_DB_PASSWORD`, and Laravel's key is `AURA_CRM_APP_KEY`. Both are
+     generated by `scripts/install_env.sh` beside `AURA_GOFER_SECRET_KEY`.
+7. **Not default-on.** The operator installs `crm` from the cockpit's catalog for the live run,
+   as with `mail`.
+
+## File structure
+
+**Relaticle overlay (`docker/aura-crm/`)**
+- `Dockerfile`.
+- `overlay/app/Auth/AuraTokenGuard.php`: verification and the first-sight transaction.
+- `overlay/app/Providers/AuraServiceProvider.php`: the guard's registration and its config.
+- `overlay/app/Models/AuraIdentity.php`.
+- `overlay/app/Console/Commands/AuraEnsureWorkspace.php`.
+- `overlay/database/migrations/2026_12_05_000000_create_aura_identities_table.php`.
+- `overlay/config/aura.php`.
+- `aura.patch`, applied to three upstream files:
+  - `routes/ai.php`: `auth:aura,sanctum,api`;
+  - `config/auth.php`: the `aura` guard;
+  - `bootstrap/providers.php`: the provider.
+- `entrypoint.d/60-aura-crm-workspace.sh`.
+
+**Aura**
+- `internal/webauth/`: the claim lookup, `mcpTokenClaims`, the `allowedMCPResource` cases, and
+  their tests.
+- `cmd/aura/`: the lookup's wiring.
+- `internal/sidecarurl/sidecarurl.go`: `CRM()`.
+- `internal/mcp/manager/catalog.go`: the entry.
+- `internal/mcp/egress_policy.go`: the source constant and the trusted case.
+- `internal/agent/mcptools/`:
+  - `bridge_risk_crm.go`: the table;
+  - `bridge_risk.go`: authority for `recipe:crm`;
+  - `bridge_craft.go`: the hidden table, renamed and extended for `recipe:crm`.
+- `internal/db/migrate.go` (or a sibling): `EnsureCRMDatabase`.
+- Compose and installer:
+  - `compose.yaml`;
+  - `.env.example`;
+  - `scripts/install_env.sh`;
+  - `deploy/aura-image-update.sh` (`SIDECARS`, `MCP_SIDECARS`);
+  - `.github/workflows/publish-aura-edge.yml`;
+  - `scripts/payload_manifest.txt`.
+- The pinned tests the inventory names for the recipe list. Tagged tests are grepped before any
+  counted list changes.
+- `scripts/mcp_live_integration.sh` and `internal/webauth/mcp_resources_live_integration_test.go`:
+  the `crm` leg.
+
+---
+
+### Task 1: The agent writes the team's CRM as each person
+
+- [ ] **Step 1: Measure Relaticle 3.14.1 on Postgres 18.7** (spec, "Where Relaticle's database
+  lives"): its migrations, then the MCP cycle of the probe. If they fail, take the spec's
+  fallback, a dedicated `postgres:17`, and record why.
+- [ ] **Step 2: Failing tests, Aura side.**
+  - `TestMCPTokenClaimsCarryIdentityProfile`;
+  - `TestAllowedMCPResourceAcceptsCRM`: `http://aura-crm:8080/mcp` and
+    `http://127.0.0.1:8098/mcp`, each with and without `/`, are allowed; `http://aura-crm:8080/`
+    is refused;
+  - `TestCRMRecipeTableIsAuthoritative` and the table pin in `TestMCPToolRiskRecipeTablesUnchanged`;
+  - `TestCRMHidesEmailTools`;
+  - the egress case;
+  - the catalog and first-party pins;
+  - `TestEnsureCRMDatabase` (db_integration).
+- [ ] **Step 3: The overlay.** Build it, then run the live leg against it. That leg mints with
+  `LiveMCPTokenIssuer`, under a real `aura serve`, and checks:
+  - 39 tools;
+  - an email tool refused by name;
+  - a wrong `aud`, another key, a missing `email`: each 401;
+  - eight racing first calls: one user;
+  - two subjects: the same record, each named as its writer.
+- [ ] **Step 4: Aura wiring** until the Step 2 tests pass: compose, installer, updater, publish
+  step, payload manifest.
+- [ ] **Step 5: Live.**
+  - Here: the stack from `compose.yaml` with the overlay, `aura-crm` installed for an identity,
+    and one agent turn in which the model creates, updates and deletes. The delete raises a card.
+    This runs through `aura-model-in-the-loop` when no model key is available.
+  - Then the verification section; push; stop for the operator, whose VM run follows the merge.
+
+### Task 2: Relaticle speaks Italian
+
+- [ ] `lang/it` and `lang/it.json` from the image's `en`, plus the vendor `it` directories of
+  custom-fields, flowforge and activity-log, and `it` in `available_locales`.
+- [ ] A test that every `en` key has an `it` key, and that no `it` value is left in English
+  except where the two languages agree.
+- [ ] `APP_LOCALE=it`.
+- [ ] Live: a new workspace's stage options and field names come back in Italian from
+  `get-crm-schema-tool`, and a tool error answers in Italian.
+- [ ] The operator checks the names the cockpit shows. Recreate the workspace on the VM.
+
+### Task 3: The agent's skill, the backup, the closing run
+
+- [ ] Skill `crm-aura`: schema first, search before create, stage names from the schema.
+- [ ] Make the nightly `pg_dump` cover `aura_crm`, with a restore drill.
+- [ ] prd.md §13: the amendment, recording the measured run.
+- [ ] Closing E2E on the VM: the requirements §14 scenarios. Count the duplicates the agent
+  creates, against zero.
