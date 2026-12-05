@@ -150,7 +150,7 @@ func TestCRMRoutesRefuseBadInput(t *testing.T) {
 		"/api/crm/people?filter=" + url.QueryEscape(`["not","an","object"]`),
 		"/api/crm/people?filter=" + url.QueryEscape(`{}`),
 		"/api/crm/people?filter=" + url.QueryEscape(`{"name":"`+strings.Repeat("x", crmMaxFilterBytes)+`"}`),
-		"/api/crm/people/01abc?include=a,b,c,d,e,f",
+		"/api/crm/people/01abc?include=" + strings.Repeat("a,", crmMaxIncludes) + "a",
 		"/api/crm/people?include=Company",
 		"/api/crm/people/01abc?include=Notes",
 		"/api/crm/people/" + url.PathEscape("../x"),
