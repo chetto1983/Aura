@@ -254,15 +254,29 @@ tasks after it.
 - Move: `web/src/conversations/searchHighlight.ts` to `web/src/lib/searchHighlight.ts`, with both
   callers updated in the same commit.
 
-- [ ] **Tests (red):**
+- [x] **Tests (red):**
   - `TestContentSearchRowsCarryTheirBestPassage`.
   - `TestNameSearchRowsCarryNoMatch`.
   - Web: the snippet marks every query word and the `exact_terms`. An accent-different word
     (`resume`/`résumé`) is marked as ArcadeDB's analyzer matched it. A URL with the term inside
     stays one text node.
-- [ ] **Green, then commit:** `feat(documents): search hits show their matching passage`.
-- [ ] **E2E:** a content search for "penale contratto" shows the clause with both words marked.
+- [x] **Green, then commit:** `feat(documents): search hits show their matching passage`.
+- [x] **E2E:** a content search for "penale contratto" shows the clause with both words marked.
   Record it in `2026-12-0X-documents-search-snippets.md`.
+**As built (2026-12-05, `740cfd5` and the commit after it):**
+- **E2E query corrected:** the content search quotes the query as one Lucene phrase
+  (`library_search.go`), and no fixture holds "penale contratto" in sequence: measured on the
+  fixture corpus, the phrase finds nothing. The run searches "penale giornaliera", which the supply
+  specification holds. Changing the search to loose words was not this task's.
+- **`exact_terms`:** not shown. It belongs to `document_search`'s answer, not to the library list,
+  which has none.
+- **Words marked:** whole UAX#29 words, case folded, accents kept, as the index's StandardAnalyzer
+  compares them (`termSegments` in `web/src/lib/searchHighlight.ts`).
+- **Table rows:** the SVAR grid's `autoRowHeight` is on only for a page that has snippets.
+- **Tests:** `search_match_integration_test.go`, `searchHighlight.test.ts`, `DocumentMatch.test.tsx`.
+- **E2E:** `web/e2e/documents-search-snippets-live.spec.ts` at 1440 and 390 px, in CI's live
+  documents step.
+- **Verification:** `docs/superpowers/verification/2026-12-05-documents-search-snippets.md`.
 - [ ] **Stop and evaluate with the operator.**
 
 ### Task 5: the trash (A4)
