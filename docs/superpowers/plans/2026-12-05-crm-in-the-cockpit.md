@@ -179,7 +179,9 @@ and its Italian workspace.
 ### Task 3: Trattative, the pipeline
 
 - [x] Prerequisite: the operator's answer on stage editing (Decision 4). **Answered 2026-12-05:**
-  the seeded Italian stages for now; editing them is plan 3. Plan 2b (import) runs before this task.
+  the pipeline reads the seeded stages; Aura's administrator becomes Relaticle's Admin and edits
+  them on a cockpit page in plan 3 (spec, "does not settle"). Order: plan 2b (import), this task,
+  plan 3.
 - [ ] The pipeline: one column per stage option from the schema, the deals paged per column on
   request, totals from `aggregate-opportunities-tool`. A drop sends only the stage field.
 - [ ] Live: the person moves a deal to "Vinta"; the agent reads the new stage. The agent moves
@@ -202,7 +204,8 @@ and its Italian workspace.
 
 ## What this plan does not do (proposed plan 3, the CRM's administration)
 
-- Editing stages and custom fields (spec, "does not settle").
+- Aura's administrator seated as Relaticle's Admin, and "Impostazioni CRM" in the cockpit to edit
+  stages and custom fields over an overlay endpoint (spec, "does not settle", settled 2026-12-05).
 - The activity feed, and whether a Member may call `list-activity-tool`.
 - "Via Aura" in Relaticle's activity log, from the `X-Aura-Actor-*` headers the bridge already
   sends.
