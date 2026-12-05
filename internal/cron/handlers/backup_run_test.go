@@ -130,16 +130,11 @@ func TestBackupDumpFilenameTimestamped(t *testing.T) {
 	t.Parallel()
 	at := time.Date(2026, 6, 13, 4, 30, 5, 0, time.UTC)
 
-	pg := BackupHandler{Variant: BackupPostgres}.dumpFilename(at)
-	if pg != "postgres-20260613T043005Z.dump" {
+	if pg := dumpFilename("postgres", at); pg != "postgres-20260613T043005Z.dump" {
 		t.Fatalf("postgres dump filename = %q", pg)
 	}
-}
-
-func TestBackupRetentionPerVariant(t *testing.T) {
-	t.Parallel()
-	if got := (BackupHandler{Variant: BackupPostgres}).retention(); got != backupRetentionPostgres {
-		t.Fatalf("postgres retention = %s, want %s", got, backupRetentionPostgres)
+	if crm := dumpFilename("aura_crm", at); crm != "aura_crm-20260613T043005Z.dump" {
+		t.Fatalf("CRM dump filename = %q", crm)
 	}
 }
 

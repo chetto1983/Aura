@@ -36,7 +36,6 @@ func TestPostgresDumpArgvTargetsNetworkHost(t *testing.T) {
 func TestPostgresDumpRequestFromURL(t *testing.T) {
 	t.Parallel()
 	req, err := postgresDumpRequestFromURL(
-		"/backups/postgres.dump",
 		"postgres://aura_migrate:s3cret@postgres:5432/aura?sslmode=disable",
 	)
 	if err != nil {
@@ -51,7 +50,6 @@ func TestPostgresDumpRequestFromURLFallbacks(t *testing.T) {
 	t.Setenv("POSTGRES_PASSWORD", "env-secret")
 	t.Setenv("AURA_DB_MIGRATE_ROLE", "env_migrate")
 	req, err := postgresDumpRequestFromURL(
-		"/backups/postgres.dump",
 		"postgres://postgres/aura?sslmode=disable",
 	)
 	if err != nil {
@@ -64,7 +62,7 @@ func TestPostgresDumpRequestFromURLFallbacks(t *testing.T) {
 
 func TestPostgresDumpRequestFromURLRejectsMissingHost(t *testing.T) {
 	t.Setenv("POSTGRES_PASSWORD", "env-secret")
-	_, err := postgresDumpRequestFromURL("/backups/postgres.dump", "postgres:///aura")
+	_, err := postgresDumpRequestFromURL("postgres:///aura")
 	if err == nil {
 		t.Fatal("missing host must fail")
 	}
@@ -80,7 +78,7 @@ func TestPostgresDumpRequestFromEnvDefaultsToComposeNetwork(t *testing.T) {
 	// otherwise leaks in and overrides the default this test asserts.
 	t.Setenv("POSTGRES_HOST", "")
 	t.Setenv("POSTGRES_PASSWORD", "secret")
-	req, err := postgresDumpRequestFromEnv("/backups/postgres.dump")
+	req, err := postgresDumpRequestFromEnv()
 	if err != nil {
 		t.Fatalf("postgresDumpRequestFromEnv: %v", err)
 	}
