@@ -1,0 +1,194 @@
+import { render } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { vi } from 'vitest';
+import CRMWorkspace from '../crm/CRMWorkspace';
+
+// A fake of /api/crm at the fetch boundary, so the CRM surface's tests run through the real API
+// module, hooks and error handling: the records a seeded workspace gives, every write recorded.
+
+const STAGES = [
+  { id: 'pro', label: 'Prospezione' },
+  { id: 'neg', label: 'Negoziazione/Revisione' },
+];
+
+const PEOPLE = [
+  {
+    id: 'p-1',
+    attributes: {
+      name: 'Marco Ferraris',
+      company_id: 'c-1',
+      created_at: '2026-12-05T14:26:22.000000Z',
+      updated_at: '2026-12-05T14:26:22.000000Z',
+      custom_fields: {
+        job_title: 'Amministratore delegato',
+        emails: [{ id: 'm@f.it', label: 'm@f.it' }],
+      },
+    },
+    company: { id: 'c-1', name: 'Officine Meccaniche Ferraris' },
+  },
+];
+
+const COMPANY = {
+  id: 'c-1',
+  attributes: {
+    name: 'Officine Meccaniche Ferraris',
+    created_at: '2026-12-05T14:26:08.000000Z',
+    updated_at: '2026-12-05T14:26:08.000000Z',
+    custom_fields: { domains: [{ id: 'ferraris-om.it', label: 'ferraris-om.it' }], icp: true },
+    people_count: 1,
+  },
+  people: [{ id: 'p-1', name: 'Marco Ferraris' }],
+  creator: { id: 'u-1', name: 'operator@aura.test' },
+};
+
+const OTHER_COMPANY = {
+  id: 'c-2',
+  attributes: { ...COMPANY.attributes, name: 'Cantine Dal Molin', custom_fields: {} },
+};
+
+const DEALS = [
+  {
+    id: 'd-1',
+    attributes: {
+      name: 'Linea di saldatura robotizzata',
+      created_at: '2026-12-05T14:26:36.000000Z',
+      updated_at: '2026-12-05T14:26:36.000000Z',
+      custom_fields: {
+        amount: 185000,
+        close_date: '2026-12-22T00:00:00.000000Z',
+        stage: STAGES[1],
+      },
+    },
+    company: { id: 'c-1', name: 'Officine Meccaniche Ferraris' },
+    contact: { id: 'p-1', name: 'Marco Ferraris' },
+  },
+];
+
+const NOTE = {
+  id: 'n-1',
+  attributes: {
+    title: 'Chiamata con Marco',
+    created_at: '2026-12-05T20:09:53.000000Z',
+    updated_at: '2026-12-05T20:09:53.000000Z',
+    custom_fields: { body: '<p>Vuole il preventivo</p>' },
+  },
+};
+
+const TASK = {
+  id: 't-1',
+  attributes: {
+    title: 'Richiamare Marco',
+    created_at: '2026-12-05T20:09:53.000000Z',
+    updated_at: '2026-12-05T20:09:53.000000Z',
+    custom_fields: {
+      description: null,
+      due_date: '2026-12-11T00:00:00.000000Z',
+      priority: { id: 'high', label: 'Alta' },
+      status: { id: 'todo', label: 'Da fare' },
+    },
+  },
+};
+
+const SCHEMAS: Record<string, unknown> = {
+  notes: { custom_fields: { body: { name: 'Testo', type: 'rich-editor' } } },
+  tasks: {
+    custom_fields: {
+      due_date: { name: 'Scadenza', type: 'date-time' },
+      status: {
+        name: 'Stato',
+        type: 'select',
+        options: [
+          { id: 'todo', label: 'Da fare' },
+          { id: 'done', label: 'Completata' },
+        ],
+      },
+    },
+  },
+  people: {
+    custom_fields: {
+      job_title: { name: 'Qualifica', type: 'text' },
+      emails: { name: 'Email', type: 'email' },
+    },
+  },
+  companies: {
+    custom_fields: {
+      domains: { name: 'Domini', type: 'domain' },
+      icp: { name: 'ICP', type: 'toggle' },
+    },
+  },
+  opportunities: {
+    custom_fields: {
+      amount: { name: 'Importo', type: 'currency' },
+      close_date: { name: 'Data di chiusura', type: 'date' },
+      stage: { name: 'Fase', type: 'select', options: STAGES },
+    },
+  },
+};
+
+function page(items: readonly unknown[]) {
+  return { items, page: 1, per_page: 25, total: items.length, has_more: false };
+}
+
+interface Sent {
+  readonly method: string;
+  readonly url: string;
+  readonly body: unknown;
+}
+
+export function stubCRM(
+  opts: { readonly listStatus?: number; readonly writeStatus?: number } = {},
+) {
+  const urls: string[] = [];
+  const sent: Sent[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      urls.push(url);
+      const path = url.split('?')[0] ?? '';
+      const json = (body: unknown, status = 200) =>
+        Promise.resolve(new Response(JSON.stringify(body), { status }));
+      const method = init?.method ?? 'GET';
+      if (method !== 'GET') {
+        sent.push({
+          method,
+          url,
+          body: JSON.parse(typeof init?.body === 'string' ? init.body : 'null') as unknown,
+        });
+        if (opts.writeStatus !== undefined)
+          return json(
+            { error: 'crm_refused', message: 'Il campo nome è obbligatorio.' },
+            opts.writeStatus,
+          );
+        return json({ data: method === 'POST' ? { ...PEOPLE[0], id: 'p-new' } : PEOPLE[0] });
+      }
+      const schema = /\/api\/crm\/schema\/(\w+)$/.exec(path);
+      if (schema) return json(SCHEMAS[schema[1] ?? '']);
+      if (path === '/api/crm/people/p-1' || path === '/api/crm/people/p-new')
+        return json({ data: PEOPLE[0] });
+      if (path === '/api/crm/companies/c-1') return json({ data: COMPANY });
+      if (path === '/api/crm/opportunities/d-1') return json({ data: DEALS[0] });
+      if (path === '/api/crm/pipeline')
+        return json({
+          rows: [{ label: 'Negoziazione/Revisione', count: 4, total_amount: 500000 }],
+        });
+      if (opts.listStatus !== undefined) return json({ error: 'crm_unavailable' }, opts.listStatus);
+      if (path === '/api/crm/people') return json(page(url.includes('q=Nessuno') ? [] : PEOPLE));
+      if (path === '/api/crm/opportunities') return json(page(DEALS));
+      if (path === '/api/crm/companies') return json(page([COMPANY, OTHER_COMPANY]));
+      if (path === '/api/crm/notes') return json(page([NOTE]));
+      if (path === '/api/crm/tasks') return json(page([TASK]));
+      return json(page([]));
+    }),
+  );
+  return { urls, sent };
+}
+
+export function renderCRM() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <CRMWorkspace />
+    </QueryClientProvider>,
+  );
+}

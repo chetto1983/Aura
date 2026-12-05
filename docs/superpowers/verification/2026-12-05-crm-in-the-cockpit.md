@@ -335,3 +335,65 @@ Screenshots (1440×900, deviceScaleFactor 2), sent to the operator in the sessio
   the cockpit stores it so: the editor keeps bold, italic, underline, links and lists.
 - A task's due time is not shown or set: the cockpit writes the day, at midnight UTC.
 - Carla did not write a note or a task.
+
+# Task 5: Delete, and the closing run
+
+Tree: the Task 5 commit on `738e492`. Same local stack, the daemon restarted on each new bundle.
+Two identities: the operator and Carla, each with their own cockpit session.
+
+## Measured before the UI
+
+| What | Answer |
+|---|---|
+| `delete-*-tool` (all five) | schema `{id}` alone; answers `{deleted, type, id, name, message}` |
+| What a delete does | `App\Actions\<Entity>\Delete*` calls Eloquent `delete()` on a `SoftDeletes` model: the row stays with `deleted_at` set |
+| A restore | no MCP tool restores; Relaticle's own Filament UI has a trash filter and `RestoreAction`, but no Aura identity logs into it (the guard gives each a random password kept nowhere) |
+| The foreign keys | `people.company_id` and `opportunities.company_id/contact_id` are `on delete set null`, which a soft delete never fires |
+
+## The live run
+
+| Step | Who | Through | Result |
+|---|---|---|---|
+| "[aura-misura] Terza trattativa" linked to "[aura-misura] Alfa Meccanica" and its person "Rubrica Uno" | operator | `PATCH /api/crm/opportunities/{id}` | the company lists 3 people and 1 deal |
+| Alfa Meccanica: Modifica → Elimina → the dialog "Eliminare «[aura-misura] Alfa Meccanica»?" → Elimina | operator | cockpit | `DELETE 200 /api/crm/companies/{id}`, one confirmation, no gateway card; the panel closes, the list says "Nessun record corrisponde" |
+| "[aura-misura] Beta Vini", the same way, the failed responses logged | operator | cockpit | `DELETE 200`, then `422` on `GET /api/crm/companies/{id}?include=…`: the refetch below |
+| Alfa Meccanica's people and its deal, read again | operator | `GET …?include=company` | all three people and the deal remain; `company_id` still names the deleted company, `company` is `null`; `GET` of the company answers 422 "not found" |
+| "Elimina dal CRM l'azienda «[aura-misura] Gemelle» …" | agent (hand model) | `tool_search`, `crm__delete-company-tool {id}` (cdel2) | `RUN_FINISHED` `interrupt`: the card "oggetto: azienda «[aura-misura] Gemelle» · <id>"; after "Approva una volta" the delete ran; ledger `gateway_tier=destructive`, `approval_scope=once`, `approved=true` |
+| "[aura-misura] Contatto 01" deleted from the cockpit, then its CSV row imported again | operator | cockpit, then the import | `POST 201 /api/crm/people/upsert`: "Aggiunti: 1"; a **new** record (new id); the deleted one stays deleted, with its history |
+| Carla and the operator on "[aura-misura] Contatto 02" | both | cockpit routes | the operator's edit read by Carla at once; Carla's note shown in the operator's panel; Carla's delete of it leaves the operator 0 notes; no card |
+| The cleanup: every `[aura-misura]` record left, the two identities taking turns | both | `DELETE /api/crm/{entity}/{id}` | notes 4, tasks 2, deals 3, people 36, companies 3 deleted; 0 left by the list and by `aura_crm` (`deleted_at is null`). With the three companies and the person deleted above: plan 2b's 37 people and 6 companies, and Task 3's three deals |
+| The two seeded deals Task 3 moved | operator, Carla | `PATCH … stage` | "Linea di saldatura robotizzata" back to Negoziazione/Revisione, "Contratto assistenza annuale" back to Identificazione dei decisori, the stages `activity_log` gives at their creation |
+
+Relaticle's `activity_log` for Contatto 02 and Carla's note: `custom_field_changes` by
+`operator@aura.test`, then `created`, `custom_field_changes` × 2 and `deleted` by `carla@aura.test`,
+all source `mcp`. The cockpit's own writes leave no row in `aura.tool_invocations`: only the agent's
+`cdel2` is there. A person's click is accounted for in Relaticle's log, an agent's call in both.
+
+Screenshots (1440×900, deviceScaleFactor 2), sent to the operator in the session:
+`d1-2-confirm.png`, `d1-3-gone.png`, `c1-1-card.png`, `o1-1-panel.png`.
+
+## Found and fixed during the run
+
+| Finding | Fixed |
+|---|---|
+| After a delete the panel refetched the record it had just deleted: a 422 in the console | the panel closes first and leaves the deleted record out of the refetch; a test pins it, and the rerun on the new bundle showed no 422 |
+
+## Gates run
+
+- Go: `go test -race -count=1 ./internal/agent/mcptools/ ./internal/mcp/` and
+  `-run CRM ./internal/agui/` green; `golangci-lint` 0 issues on the three packages.
+- Web: `src/crm` 89 tests green, 95.55 % statements and 89.23 % branches; Prettier,
+  `oxlint --type-aware --max-warnings=0`, `tsc --noEmit` clean. `CRMWorkspace.test.tsx` was split:
+  the panel's tests moved to `CRMRecordPanel.test.tsx`, the fake `/api/crm` to `src/test/crmServer.tsx`.
+
+## What Task 5 does not prove
+
+- No real model: the agent's turn was played by hand.
+- Not the lab VM: a local stack.
+- A deleted record is gone for the cockpit and the agent, not from the database: it stays
+  soft-deleted in `aura_crm`, in the nightly dump, and in the hands of whoever can run SQL on it.
+- The people and deals of a deleted company keep a `company_id` that names it; nothing measured
+  what Relaticle's own UI or its dashboards show for them.
+- A person deleted and imported again comes back as a new record, without the old one's notes,
+  tasks or history.
+- The panel shows a note's date, not its author: who wrote it is in Relaticle's log only.

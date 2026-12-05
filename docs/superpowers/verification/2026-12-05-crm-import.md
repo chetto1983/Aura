@@ -132,7 +132,8 @@ hand model's three tries were measured: whether a real model recovers from them,
 round trips, was not.
 
 The throwaway Sanctum token could not delete a person (`403`): deleting, and re-importing a
-deleted person, are planned in the cockpit plan's Task 5 and measured there.
+deleted person, were measured in the cockpit plan's Task 5: a person deleted and imported again
+comes back as a new record (`docs/superpowers/verification/2026-12-05-crm-in-the-cockpit.md`).
 
 ### Added after CodeRabbit's review of PR #346
 
@@ -174,5 +175,5 @@ past it".
 - **Not two imports creating the same company at once.** The lookup and the create are two calls;
   two people importing the same new company name in the same second can create it twice.
 
-The `[aura-misura]` records (37 people, 6 companies) stay on the local stack: the throwaway token
-cannot delete, and the cockpit plan's Task 5, which brings the delete, removes them.
+The `[aura-misura]` records (37 people, 6 companies) were deleted by the cockpit plan's Task 5,
+which brings the delete: the throwaway token cannot delete.

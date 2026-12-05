@@ -98,6 +98,11 @@ func TestCRMRoutesReachOnlyTheirTool(t *testing.T) {
 				"custom_fields": map[string]any{"status": "01st"}}},
 		{"tasks", mcp.CRMUpdate, map[string]any{"id": "01ta", "custom_fields": json.RawMessage(`{"status":"01done"}`)},
 			"update-task-tool", map[string]any{"id": "01ta", "custom_fields": map[string]any{"status": "01done"}}},
+		{"companies", mcp.CRMDelete, map[string]any{"id": "01co"}, "delete-company-tool", map[string]any{"id": "01co"}},
+		{"people", mcp.CRMDelete, map[string]any{"id": "01pe"}, "delete-people-tool", map[string]any{"id": "01pe"}},
+		{"opportunities", mcp.CRMDelete, map[string]any{"id": "01op"}, "delete-opportunity-tool", map[string]any{"id": "01op"}},
+		{"notes", mcp.CRMDelete, map[string]any{"id": "01no"}, "delete-note-tool", map[string]any{"id": "01no"}},
+		{"tasks", mcp.CRMDelete, map[string]any{"id": "01ta"}, "delete-task-tool", map[string]any{"id": "01ta"}},
 	} {
 		payload, err := caller.Call(ctx, c.entity, c.verb, c.args)
 		if err != nil {
@@ -114,7 +119,7 @@ func TestCRMRoutesReachOnlyTheirTool(t *testing.T) {
 	}
 
 	for _, c := range []struct{ entity, verb string }{
-		{"people", "send-email-tool"}, {"people", "delete"}, {"../people", mcp.CRMList}, {"users", mcp.CRMList},
+		{"people", "send-email-tool"}, {"people", "destroy"}, {"../people", mcp.CRMList}, {"users", mcp.CRMList},
 		{"companies", mcp.CRMPipeline}, {"", ""}, {"notes", mcp.CRMPipeline},
 	} {
 		if _, err := caller.Call(ctx, c.entity, c.verb, nil); !errors.Is(err, mcp.ErrCRMNoRoute) {
@@ -149,6 +154,8 @@ func TestCRMWritesCarryOnlyTheirFields(t *testing.T) {
 		"a null link list":       {"notes", mcp.CRMCreate, map[string]any{"title": "x", "company_ids": nil}},
 		"a note's name":          {"notes", mcp.CRMCreate, map[string]any{"name": "x"}},
 		"a list for a title":     {"tasks", mcp.CRMUpdate, map[string]any{"id": "01ta", "title": []string{"x"}}},
+		"a field on a delete":    {"people", mcp.CRMDelete, map[string]any{"id": "01pe", "name": "x"}},
+		"a number id on delete":  {"companies", mcp.CRMDelete, map[string]any{"id": 7}},
 	} {
 		if _, err := caller.Call(context.Background(), c.entity, c.verb, c.args); !errors.Is(err, mcp.ErrCRMBadArgument) {
 			t.Errorf("%s: %v, want ErrCRMBadArgument", name, err)

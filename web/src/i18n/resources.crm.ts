@@ -161,6 +161,12 @@ export const crmEn = {
       noStage: 'No stage',
       moveFailed: 'The deal did not move: {{message}}',
     },
+    delete: {
+      action: 'Delete',
+      title: 'Delete “{{name}}”?',
+      body: 'It leaves the CRM for the whole team. Neither the cockpit nor the agent can bring it back.',
+      confirm: 'Delete',
+    },
     record: {
       close: 'Close',
       fields: 'Details',
@@ -351,6 +357,12 @@ export const crmIt = {
       truncated: 'La pipeline mostra solo le prime {{count}} trattative.',
       noStage: 'Senza fase',
       moveFailed: 'La trattativa non è stata spostata: {{message}}',
+    },
+    delete: {
+      action: 'Elimina',
+      title: 'Eliminare «{{name}}»?',
+      body: 'Sparisce dal CRM per tutto il team. Né il cockpit né l’agente possono recuperarlo.',
+      confirm: 'Elimina',
     },
     record: {
       close: 'Chiudi',
