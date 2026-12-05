@@ -6265,6 +6265,37 @@ Not shown:
 - That a scope still running when the run is cancelled is ever saved. It is not: only finished
   scopes have an entry.
 
+**A push to master is never cancelled, and turn-reading runs on three runners (2026-12-05).**
+Spec: `docs/superpowers/specs/2026-12-05-ci-cycle-design.md`.
+
+The measurement:
+- **Cancellations.** From 2026-11-21 to 2026-12-05, 98 of 151 master runs were cancelled by
+  the next push, 42 of them after 30 minutes or more.
+- **The longest job.** On run 47515277472 (610a264) the turn-reading group took 70 minutes, the
+  whole run. Its eight scopes ran in series.
+
+The change:
+- **Concurrency.** `ci.yml` and `skills.yml` cancel only pull-request runs. On master GitHub
+  keeps one run in progress and one pending, as LibreChat and Hermes do.
+- **Mutation groups.** turn-reading is split by package into `turn-reading`, `parked-turn` and
+  `tool-review`.
+
+Measured on master:
+- **Concurrency.** Run 47526293284 (3ed498e) finished; it was not cancelled. Run 47526796077
+  (5274d23), pushed while it ran, waited, then started at 14:27, when the first ended. The run
+  of 757df7b waited behind both.
+- **Groups.** On 47526796077, parked-turn took 27 minutes measuring both its scopes cold (1045
+  and 600 s), tool-review took 15, and turn-reading took 1, all three scopes reused. The gate
+  received all 37 boundaries, with the same scores as before.
+
+Not proved:
+- **The run's length.** 47526796077 took 54 minutes, because Web E2E took 48. Over the 12 latest
+  green master runs, Web E2E took 28 to 48 minutes, the two longest while a PR's CI ran beside
+  them. The run is now bounded by Web E2E, not by mutation.
+- **turn_reading cold in its new group.** It was reused, so that duration is unmeasured.
+- **Queueing.** Jobs wait for the 20-job limit (2026-09-28, above). That waiting is counted in
+  both runs.
+
 MRS is an operational reliability score with a strict threshold above 96.5 and hard
 gates for integrity, isolation, provenance, live MCP, embedding contract, abstention,
 coverage and bounded latency. Retain cold samples; use at least 25 sequential calls
