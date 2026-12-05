@@ -14,7 +14,7 @@ import (
 )
 
 func (f *fakeDocumentsStore) TrashList(_ context.Context, id string) ([]docfields.TrashedDocument, error) {
-	return []docfields.TrashedDocument{{RecordID: "r1", FileName: "a.pdf", OriginalKey: "docs/a.pdf", TrashKey: "trash/r1/docs/a.pdf"}},
+	return []docfields.TrashedDocument{{RecordID: "r1", FileName: "a.pdf", OriginalKey: "docs/a.pdf", TrashKey: ".aura-trash/r1/docs/a.pdf"}},
 		f.note(id, "trash list")
 }
 
@@ -25,11 +25,12 @@ type fakeTrash struct {
 	calls    []string
 	missing  []string
 	taken    []string
+	held     []string
 }
 
 func (f *fakeTrash) TrashKey(_ context.Context, id, key string) (docfields.TrashedDocument, error) {
 	f.identity, f.calls = id, append(f.calls, "trash "+key)
-	return docfields.TrashedDocument{RecordID: "r1", OriginalKey: key, TrashKey: "trash/r1/" + key,
+	return docfields.TrashedDocument{RecordID: "r1", OriginalKey: key, TrashKey: ".aura-trash/r1/" + key,
 		PurgeAfter: time.Date(2027, 1, 4, 0, 0, 0, 0, time.UTC)}, nil
 }
 
@@ -40,6 +41,8 @@ func (f *fakeTrash) Restore(_ context.Context, id, recordID string) (string, err
 		return "", fmt.Errorf("%w: %s", docfields.ErrNotFound, recordID)
 	case slices.Contains(f.taken, recordID):
 		return "", fmt.Errorf("%w: docs/a.pdf", assets.ErrRestoreTaken)
+	case slices.Contains(f.held, recordID):
+		return "", fmt.Errorf("%w: docs/a.pdf", assets.ErrDestinationHeld)
 	}
 	return "docs/a.pdf", nil
 }
@@ -89,7 +92,7 @@ func TestDocumentTrashRoutesWorkForThePrincipal(t *testing.T) {
 }
 
 func TestDocumentTrashRoutesRefuseWhatIsNotThePrincipals(t *testing.T) {
-	trash := &fakeTrash{missing: []string{"theirs"}, taken: []string{"r2"}}
+	trash := &fakeTrash{missing: []string{"theirs"}, taken: []string{"r2"}, held: []string{"r3"}}
 	s := trashServer(&fakeDocumentsStore{missing: []string{"theirs"}}, trash)
 	for _, c := range []struct{ method, path string }{
 		{http.MethodPost, "/api/documents/theirs/trash"},
@@ -105,6 +108,9 @@ func TestDocumentTrashRoutesRefuseWhatIsNotThePrincipals(t *testing.T) {
 	}
 	if code, body := documentsRequest(t, s, http.MethodPost, "/api/documents/trash/r2/restore", ""); code != http.StatusConflict || body["error"] != "conflict" {
 		t.Fatalf("restore over a taken name = %d %v, want 409", code, body)
+	}
+	if code, body := documentsRequest(t, s, http.MethodPost, "/api/documents/trash/r3/restore", ""); code != http.StatusConflict || body["error"] != "conflict" {
+		t.Fatalf("restore onto a name an asset holds = %d %v, want 409", code, body)
 	}
 }
 

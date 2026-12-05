@@ -93,10 +93,11 @@ var ErrReservedPrefix = errors.New("assets: that path belongs to Aura's internal
 // rename or delete "identity/" — the tree every chat attachment and every share artifact
 // lives under. A listing that shows plumbing is untidy; a delete that reaches it is data
 // loss.
-// "trash/" holds the documents waiting for their purge: Trash, Restore and Purge write there,
-// the person never does. MIRRORED by services/ingest/source.py RESERVED_PATTERNS
+// ".aura-trash/" holds the documents waiting for their purge: Trash, Restore and Purge write
+// there, the person never does. The dot keeps it off any name the person could have used:
+// safeSegment refuses a segment that starts with one, so no folder of theirs disappears into it. MIRRORED by services/ingest/source.py RESERVED_PATTERNS
 // (TestReservedPrefixesMatchTheIngest), which keeps the trash out of every search.
-var reservedPrefixes = []string{"identity/", "share/", "trash/"}
+var reservedPrefixes = []string{"identity/", "share/", ".aura-trash/"}
 
 // IsReservedPath reports whether a caller-supplied path addresses Aura's own storage. It is
 // exported because the upload and download handlers reach the bucket through a different

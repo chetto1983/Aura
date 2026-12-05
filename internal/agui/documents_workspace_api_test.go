@@ -94,9 +94,9 @@ func TestDocumentWorkspaceQueryParsing(t *testing.T) {
 func TestDocumentWorkspaceBulkPreservesFilters(t *testing.T) {
 	f := &fakeWorkspaceStore{}
 	s := documentsServer(f)
-	body := `{"selection":{"filter":{"q":"Cedar","search_mode":"content","inbox":true,"duplicates":true,"source_key":["a"],"custom":[{"field":"custom:status","operator":"unassigned"}]},"expected_count":0},"diff":{}}`
+	body := `{"selection":{"filter":{"q":"Cedar","note":"paid","search_mode":"content","inbox":true,"duplicates":true,"source_key":["a"],"custom":[{"field":"custom:status","operator":"unassigned"}]},"expected_count":0},"diff":{}}`
 	code, response := documentsRequest(t, s, "POST", "/api/documents/bulk", body)
-	if code != 200 || !f.query.Inbox || !f.query.DuplicatesOnly || f.query.SearchMode != "content" || len(f.query.SourceKeys) != 1 || len(f.query.Custom) != 1 {
+	if code != 200 || !f.query.Inbox || !f.query.DuplicatesOnly || f.query.SearchMode != "content" || f.query.Note != "paid" || len(f.query.SourceKeys) != 1 || len(f.query.Custom) != 1 {
 		t.Fatalf("bulk query=%+v %d %v", f.query, code, response)
 	}
 	if code, _ := documentsRequest(t, s, "POST", "/api/documents/views", strings.Repeat("x", 10)); code != 400 {

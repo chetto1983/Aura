@@ -27,7 +27,7 @@ func TestTheTrashMarkTravelsWithTheRecordAndClears(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if trashed.RecordID != rec.RecordID || trashed.TrashKey != "trash/"+rec.RecordID+"/chat/a.pdf" || trashed.FileName != "a.pdf" {
+	if trashed.RecordID != rec.RecordID || trashed.TrashKey != ".aura-trash/"+rec.RecordID+"/chat/a.pdf" || trashed.FileName != "a.pdf" {
 		t.Fatalf("trashed = %+v", trashed)
 	}
 	if list, err := s.TrashList(ctx, id); err != nil || len(list) != 0 {
@@ -67,12 +67,12 @@ func TestTheTrashMarkTravelsWithTheRecordAndClears(t *testing.T) {
 	}
 }
 
-// A file someone put under trash/ by another road carries no mark: the trash neither lists nor
+// A file someone put under .aura-trash/ by another road carries no mark: the trash neither lists nor
 // purges it.
 func TestTheTrashListsOnlyMarkedRecords(t *testing.T) {
 	s, ctx := liveStore(t)
 	id := uuid.NewString()
-	if _, err := s.Record(ctx, id, "trash/x/chat/b.pdf"); err != nil {
+	if _, err := s.Record(ctx, id, ".aura-trash/x/chat/b.pdf"); err != nil {
 		t.Fatal(err)
 	}
 	if list, err := s.TrashList(ctx, id); err != nil || len(list) != 0 {
