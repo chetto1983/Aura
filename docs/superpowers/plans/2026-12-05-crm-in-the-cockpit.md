@@ -125,6 +125,13 @@ and its Italian workspace.
    pointing at the pinned upstream revision and `docker/aura-crm` (plan 1, licence note).
 6. **The activity feed is not in this plan.** `list-activity-tool` is unmeasured for a Member
    (spec, "does not settle"); plan 3 measures it.
+7. **The operator chose SVAR, keeping Atomic CRM's UX (2026-12-05, after Task 1).** Task 2 takes
+   from Atomic what Relaticle can back: avatars and a role-at-company subtitle in the list, last
+   activity in words, sort, a filter sidebar (last-activity ranges and the schema's booleans),
+   CSV export, linked values, related records that open in place, and a "Storia" block. Left out
+   because Relaticle has no field for them: status, tags, the account-manager filter, the notes
+   timeline (Task 4 reads notes) and Ctrl+K search. Measured in
+   `docs/superpowers/verification/2026-12-05-crm-in-the-cockpit.md`, Task 2.
 
 ## File structure
 
@@ -133,36 +140,39 @@ and its Italian workspace.
   session.
 - `internal/agui/crm_api.go`, `crm_api_errors.go`: the routes and the error mapping.
 - `cmd/aura/serve_agui.go`: `SetCRM(...)`, beside `SetMCPViews`.
-- `web/src/crm/`: `crmApi.ts`, `useCrm.ts`, `CrmWorkspace.tsx`, `CrmRecordList.tsx`,
-  `CrmRecordPanel.tsx`, `CrmPipeline.tsx`, `CrmNotesTasks.tsx`, with their tests.
+- `web/src/crm/` (as built through Task 2): `crmApi.ts` (the routes), `crmModel.ts` (rows,
+  columns, stages), `crmFilters.ts` (sort and filter), `crmForm.ts` (form and write diff),
+  `crmExport.ts`; `CRMWorkspace.tsx`, `CRMTable.tsx`, `CRMCells.tsx`, `CRMFilterSidebar.tsx`,
+  `CRMExportButton.tsx`, `CRMPipeline.tsx`, `CRMRecordPanel.tsx`, `CRMRecordView.tsx`,
+  `CRMRecordForm.tsx`, `CRMCompanyPicker.tsx`; Task 4 adds the notes and tasks.
 - `web/src/i18n/resources.crm.ts`; `web/src/shell/modes.ts` gains `crm`.
 
 ## Tasks
 
 ### Task 1: The read routes, and the UI measured (stop for the operator's choice)
 
-- [ ] `crm_entities.go` and `crm_caller.go`; `crmDeleteTargets` folded into the table.
-- [ ] `GET /api/crm/{entity}` (list and search: `query`, `filter`, `page`), `GET /api/crm/{entity}/{id}`,
+- [x] `crm_entities.go` and `crm_caller.go`; `crmDeleteTargets` folded into the table.
+- [x] `GET /api/crm/{entity}` (list and search: `query`, `filter`, `page`), `GET /api/crm/{entity}/{id}`,
   `GET /api/crm/schema/{entity}`, `GET /api/crm/pipeline`.
-- [ ] Tests: `TestCRMRoutesReachOnlyTheirTool`, `TestCRMErrorsAreNotEmptyResults`, the paging
+- [x] Tests: `TestCRMRoutesReachOnlyTheirTool`, `TestCRMErrorsAreNotEmptyResults`, the paging
   bounds, `crm` absent.
-- [ ] Live: two identities read the same people through `/api/crm/people` with their own cookies;
+- [x] Live: two identities read the same people through `/api/crm/people` with their own cookies;
   `crm` stopped answers 502 or 503.
-- [ ] The measurement, in a container, on these routes, for both candidates:
+- [x] The measurement, in a container, on these routes, for both candidates:
   - Atomic CRM at `3db4d5b` on an `ra-core` data provider over `/api/crm`: what runs, and what its
     data model (`first_name`/`last_name`, `sales`) needs mapped from Relaticle's `name` and
     `custom_fields`;
   - SVAR Grid + SVAR Kanban + shadcn: one list and one pipeline;
   - for each: added bundle size, dependency conflicts (react-router 7 against 8, `@base-ui/react`
     against Radix), Italian (Atomic CRM ships `en` and `fr`), how much of it Aura would maintain.
-- [ ] The verification file opens with the numbers. **Stop: the operator picks the UI.**
+- [x] The verification file opens with the numbers. **Stop: the operator picks the UI.**
 
 ### Task 2: Contatti and Aziende
 
-- [ ] `POST /api/crm/{entity}` and `PATCH /api/crm/{entity}/{id}`, for `companies` and `people`.
-- [ ] The `crm` mode, labelled "CRM"; tabs Contatti and Aziende; a list with search and paging (25);
+- [x] `POST /api/crm/{entity}` and `PATCH /api/crm/{entity}/{id}`, for `companies` and `people`.
+- [x] The `crm` mode, labelled "CRM"; tabs Contatti and Aziende; a list with search and paging (25);
   a record panel built from the schema's fields, editable in place; the AGPL source link.
-- [ ] Live: the person edits a contact's job title in the cockpit; a new agent turn reads it. The
+- [x] Live: the person edits a contact's job title in the cockpit; a new agent turn reads it. The
   agent creates a company; the cockpit's list shows it. A second identity's edit is attributed to
   that identity in Relaticle.
 

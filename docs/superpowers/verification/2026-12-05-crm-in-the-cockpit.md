@@ -1,4 +1,4 @@
-# CRM in the cockpit, Task 1: the read routes, and the UI measured (2026-12-05)
+# CRM in the cockpit, Tasks 1-2: the read routes, the UI measured, Contatti and Aziende (2026-12-05)
 
 Plan: `docs/superpowers/plans/2026-12-05-crm-in-the-cockpit.md`, Task 1. Branch `ccr-0dbcc008-iqvb8h`.
 This file opens with the numbers the operator chooses the UI on; the run behind them follows.
@@ -36,6 +36,7 @@ Screenshots (1440×900, deviceScaleFactor 2, dark theme), sent to the operator i
 `atomicaura-{contatti,contatto,aziende,azienda,pipeline,trattativa,dashboard}.png`.
 
 **Stop: the operator picks the UI.** The plan goes on with Task 2 only after that choice.
+The operator chose SVAR, keeping Atomic CRM's UX where Relaticle can back it (Task 2, below).
 
 ## Tree and stack
 
@@ -107,3 +108,99 @@ writes is not a total the CRM computed.
   the router and UI kit conflicts in the table above, which this run did not attempt.
 - Bundle figures are Vite's `build` output on this host; the gzip figure for Atomic is all its
   JS concatenated, not what a browser fetches per route.
+
+# Task 2: Contatti and Aziende, written from the cockpit
+
+Tree: `1ae3c56` (POST and PATCH `/api/crm` for people and companies), `035aad7` (`include` up to
+8 relations: a company's panel reads six), `6f48ec9` (the surface). Same local stack as Task 1,
+the daemon restarted on the new bundle.
+
+## Atomic CRM's UX, on SVAR
+
+| Atomic CRM | In the cockpit | Backed by |
+|---|---|---|
+| Avatar and "title at company" under the name | initials on a hue from the name; "ruolo presso azienda", or the domain | `name`, `job_title`, `include=company` |
+| "Last seen" in words | "Ultima attività": "2 ore fa", refreshed each minute | `updated_at` |
+| Sort by | name A-Z / Z-A, last activity, added | Relaticle's `sort` object, all six measured |
+| Filter sidebar: last seen | today, this week (from Monday), before this week / month / last month | `{"updated_at":{"$gte"/"$lt":…}}` |
+| Filter sidebar: status, tags | the schema's boolean fields ("Solo: ICP") | `{"custom_fields":{"icp":{"$eq":true}}}` |
+| Export CSV | Esporta: `;` and a BOM in Italian, formula cells defused, at most 8 pages | the list route, paged |
+| Record: mails, phones, links | `mailto:`, `tel:`, `https://` for a domain, http(s) only for LinkedIn | custom fields |
+| Record: related contacts and deals | buttons that open the record in place, switching tab | `include=people,opportunities` |
+| Record: background | "Storia": added on a date by its creator, last activity, owner, notes and tasks counted | `include=creator,accountOwner,notesCount,tasksCount` |
+| Edit / New contact | edit in place, "Nuovo contatto" / "Nuova azienda", company picker with server search | POST and PATCH `/api/crm` |
+
+Not built, because Relaticle has no field the schema exposes for them: status, tags, the
+account-manager filter (owner is read, not filtered), the notes timeline (Task 4 reads notes),
+Ctrl+K search, the dashboard.
+
+## Writes, measured on Relaticle 3.14.1
+
+- A list field (emails, phones, domains, LinkedIn) is written as an array of strings and read back
+  as `[{id,label}]`; a phone loses its spaces.
+- A PATCH of one custom field keeps the others. The surface sends only what changed; a field
+  emptied is sent as `null`.
+- An unknown custom-field code answers 422 ("Unknown custom attribute (custom field) keys: X."); a
+  name over 255 characters answers 422 in Italian. The panel shows Relaticle's sentence.
+- A body field the entity does not take is refused by Aura with 400 `invalid_body`, before
+  Relaticle (`crmCheckWrite`); `id` in a PATCH body is refused, the path's id is used.
+- A person's `company_id` cannot be cleared: Relaticle's `update-people-tool` takes a string only.
+
+## The live run
+
+| Step | Who | Through | Result |
+|---|---|---|---|
+| Job title of "[aura-misura] Prova formati" → "Direttore acquisti" | operator | cockpit, edit in place | PATCH 200 |
+| "[aura-misura] Contatto dal cockpit" at Cantine Dal Molin | operator | cockpit, Nuovo contatto, picker | POST 200 |
+| "[aura-misura] Azienda di Carla" | Carla (second identity) | `/api/crm/companies` with her cookie | POST 200 |
+| LinkedIn of the probe person → `prova-carla` | Carla | PATCH with her cookie | 200 |
+| New agent turn: `tool_search` (c51), `crm__list-people-tool` (c52) | agent (hand model) | cockpit turn | reads "Direttore acquisti" and Carla's LinkedIn |
+| `crm__create-company-tool` (c53) | agent | cockpit turn | "[aura-misura] Azienda dall'agente", no gateway card, `RUN_FINISHED` success |
+| The companies list | operator | cockpit | shows the agent's and Carla's companies |
+| Export | operator | cockpit, real browser download | `aziende-2026-12-05.csv`, BOM, header `Nome;Domini;ICP;LinkedIn;Aggiunto;Ultima attività`, 8 companies |
+
+Attribution, read from Relaticle's `aura_crm.activity_log` joined to `users.email`: Carla's create
+and her LinkedIn change name `carla@aura.test` as causer; the cockpit's edit and create name
+`operator@aura.test`. The record panel shows "Aggiunto 5 dic 2026 · carla@aura.test". Every row's
+source is `mcp`: Relaticle cannot tell the cockpit from the agent, which plan 3 takes up.
+
+Screenshots (1440×900, deviceScaleFactor 2), sent to the operator in the session:
+`t2-{contatti,contatto,contatto-modifica,contatto-salvato,nuovo-contatto,nuovo-contatto-creato,contatti-oggi,aziende,aziende-icp,azienda}.png`,
+`t2b-{contatto-link,aziende-recenti,azienda-carla}.png`.
+
+## Found and fixed during the run
+
+| Finding | Fixed |
+|---|---|
+| A company's panel asked for six relations; the route allowed five, 400 | `crmMaxIncludes = 8` (`035aad7`) |
+| Links in the record were pale and not underlined, so they did not read as links | underline in the accent colour |
+| A long name or subtitle was cut on one line | `line-clamp-2` |
+| The company showed twice in a person's panel (header and related list) | only in the header |
+| "0 minuti fa" | "ora" |
+
+## Cost
+
+The `CRMWorkspace` chunk goes from 20.5 kB (8.0 kB gzip) to 50.5 kB (18.1 kB gzip) and 1.1 kB of
+CSS, mostly cmdk for the company picker. No new npm dependency: cmdk and the Popover were already
+in the cockpit.
+
+## Gates run
+
+- Go: `go test -race -count=1 -run TestCRM ./internal/agui/ ./internal/agent/mcptools/` green;
+  `golangci-lint run ./internal/agui/` 0 issues.
+- Web: `src/crm` 37 tests green, 96.65 % statements and 88.78 % branches; Prettier,
+  `oxlint --type-aware --max-warnings=0`, `tsc --noEmit`, knip clean. Largest file
+  `CRMWorkspace.tsx`, 299 lines.
+
+## What Task 2 does not prove
+
+- No real model: the agent's turn was played by hand. It shows that the agent's tools read the
+  cockpit's edit and that its create reaches the list, not what a model would choose to do.
+- Not the lab VM: a local stack. The operator's VM run is still owed.
+- Carla's writes went through the route with her cookie, not through the cockpit's UI in her
+  browser; the UI path ran as the operator only.
+- Two concurrent PATCHes on one record were not raced live; the diff-only update is what limits
+  the damage, and it is a unit test, not a measurement.
+- The filter sidebar is hidden under 768 px: on a phone there is sort, search and export, no filters.
+- The account owner is shown, not edited; the deal form is Task 3.
+- The export reads at most 8 pages of 25; past 200 records it says the file is cut short.
