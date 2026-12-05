@@ -33,6 +33,7 @@ type documentSearchArgs struct {
 	DocumentIDs []string `json:"document_ids"`
 	Neighbours  int      `json:"neighbours"`
 	Offset      int      `json:"offset"`
+	Note        string   `json:"note"`
 	documentFieldArgs
 }
 
@@ -116,6 +117,9 @@ func (t *DocumentSearch) Spec() Spec {
 			"operator's own remarks on the document, newest first: at most 5, each cut at 600 characters " +
 			"(truncated true), with notes_total saying how many there are. A note can settle what the file " +
 			"cannot, such as whether an invoice was paid. " +
+			"note searches those notes, which a query never matches: \"which documents did I mark as paid\" is " +
+			"{\"note\":\"pagata\"}, in the operator's own words. With no query it lists the documents whose notes " +
+			"hold it; with a query it ranks only them. Its filters entry says how many documents' notes match. " +
 			"Files YOU created live under /workspace: read those with read_file/search_files instead. " +
 			"Example: {\"query\":\"customer code for WPT SRL\",\"document_ids\":[\"doc_9f2c\"]}.",
 		Parameters: json.RawMessage(`{
@@ -124,6 +128,7 @@ func (t *DocumentSearch) Spec() Spec {
     "query": {"type": "string", "minLength": 1, "description": "Natural-language question, fact, topic, or filename; quote a name that must appear verbatim. Omit it to list the documents the filters admit, or the whole library."},
     "limit": {"type": "integer", "minimum": 1, "maximum": 50, "description": "Maximum documents to return. Default 8."},
     "document_ids": {"type": "array", "maxItems": 100, "items": {"type": "string", "minLength": 1}, "description": "Optional owner-scoped document ids: narrow a search, or with no query list those documents."},
+    "note": {"type": "string", "minLength": 1, "maxLength": 1000, "description": "Words or a phrase to find in the operator's notes on documents, e.g. pagata. With no query it lists the noted documents; with a query it ranks only them."},
     "offset": {"type": "integer", "minimum": 0, "description": "Listing only (no query): skip this many documents; next_offset says where the next page starts."},
     "neighbours": {"type": "integer", "minimum": 0, "maximum": 3, "description": "Also return this many passages either side of every hit. Default 0."},
     "type": {"type": "array", "maxItems": 20, "items": {"type": "string", "minLength": 1}, "description": "Document type names, e.g. Fattura."},
@@ -149,7 +154,7 @@ func (t *DocumentSearch) Execute(ctx context.Context, raw json.RawMessage) (Tool
 	if err := decodeStrictArgs(raw, &args); err != nil {
 		return ToolResult{}, fmt.Errorf("document_search args: %w", err)
 	}
-	args.Query = strings.TrimSpace(args.Query)
+	args.Query, args.Note = strings.TrimSpace(args.Query), strings.TrimSpace(args.Note)
 	listing := args.Query == ""
 	if args.Offset < 0 || (args.Offset > 0 && !listing) {
 		return ToolResult{}, fmt.Errorf("document_search: offset pages a listing, which has no query, and cannot be negative")
@@ -168,15 +173,23 @@ func (t *DocumentSearch) Execute(ctx context.Context, raw json.RawMessage) (Tool
 	if err != nil {
 		return ToolResult{}, fmt.Errorf("document_search: %w", err)
 	}
+	scope := args.DocumentIDs
+	if args.Note != "" {
+		var report documentFilterReport
+		if report, scope, err = t.noteFilter(ctx, owner, args); err != nil {
+			return ToolResult{}, fmt.Errorf("document_search: %w", err)
+		}
+		filters = append(filters, report)
+	}
 	response, page := filterAbstention(args.Query), listingPage{}
 	switch {
-	case admitsNothing(filters):
+	case admitsNothing(filters), args.Note != "" && !listing && len(scope) == 0:
 	case listing:
 		response, page, err = t.listDocuments(ctx, owner, fields, args)
 	default:
 		response, err = t.Library.Retrieve(ctx, documents.RetrievalRequest{
 			IdentityID: owner, Query: args.Query,
-			Limit: effectiveDocumentLimit(args.Limit), DocumentIDs: args.DocumentIDs,
+			Limit: effectiveDocumentLimit(args.Limit), DocumentIDs: scope,
 			Neighbours: args.Neighbours, SourceScopes: documents.SourceScopesFromContext(ctx), Fields: fields,
 		})
 	}

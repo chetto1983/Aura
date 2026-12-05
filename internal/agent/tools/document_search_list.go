@@ -33,7 +33,7 @@ func (t *DocumentSearch) listDocuments(ctx context.Context, owner string, fields
 	}
 	keys, prefixes := documents.ArcadeSourceFilters(scopes)
 	q := docfields.ListQuery{
-		FileType: "all", SourceKeys: keys, SourcePrefixes: prefixes, DocumentIDs: args.DocumentIDs,
+		FileType: "all", SourceKeys: keys, SourcePrefixes: prefixes, DocumentIDs: args.DocumentIDs, Note: args.Note,
 		Sort: "-indexed_at", Offset: args.Offset, Limit: effectiveDocumentLimit(args.Limit),
 	}
 	if fields != nil {
@@ -53,7 +53,7 @@ func (t *DocumentSearch) listDocuments(ctx context.Context, owner string, fields
 	// A page past the end is empty while the filters still admit documents: only a total of zero
 	// is the filters admitting nothing, and only when something narrowed the list. Unnarrowed, an
 	// empty list is an empty library.
-	narrowed := fields != nil || len(args.DocumentIDs) > 0 || len(scopes) > 0
+	narrowed := fields != nil || len(args.DocumentIDs) > 0 || args.Note != "" || len(scopes) > 0
 	if listed.Total == 0 && narrowed {
 		response.Abstained, response.AbstentionReason = true, documents.AbstainedFilterAdmitsNothing
 	}

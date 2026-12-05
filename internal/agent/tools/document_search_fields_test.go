@@ -23,9 +23,12 @@ type fakeFieldFilters struct {
 	libraryErr error
 	listed     docfields.ListResult
 	listAsked  *docfields.ListQuery
-	named      map[string]docfields.FieldNames
-	namedErr   error
-	namedAsked []string
+	// noteMatched answers the first List that searches the notes, and noteAsked records it.
+	noteMatched docfields.ListResult
+	noteAsked   *docfields.ListQuery
+	named       map[string]docfields.FieldNames
+	namedErr    error
+	namedAsked  []string
 }
 
 func (f *fakeFieldFilters) DocumentFields(_ context.Context, _ string, documentIDs []string) (map[string]docfields.FieldNames, error) {
