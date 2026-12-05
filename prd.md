@@ -4038,7 +4038,7 @@ contacts from the identity's own Gofer address book (`GET /api/crm/address-book?
 `search_contacts` on the `mail` mount). Each row goes, one at a time, through Relaticle's REST
 upsert, matched on a person's first email or a company's domain, as the person who clicked; a row
 without that value goes through the plain create (`POST /api/crm/{entity}`, Relaticle's MCP
-`create-*` tool), so it is added again on every import. The overlay's `merge` adds the stored emails, phones and domains to
+`create-*` tool), only when no record of the entity holds its name (below). The overlay's `merge` adds the stored emails, phones and domains to
 the row's instead of replacing them, and the daemon always sends it. A person's company is found by
 its website or its name in any letter case, or created once per import; a name two companies hold
 stops the row with its reason, and so does a lookup, by domain or by name, that finds fewer than
@@ -4088,8 +4088,19 @@ stack in Claude's cloud container, with two identities and this session as the m
   identities in turn, and the two seeded deals moved back to their first stages.
 
 This does not prove the lab VM or a real model, and it does not undo a delete: a deleted record
-leaves the cockpit and the agent, not the database or its nightly dump. The panel shows a note's
-date, not its author.
+leaves the cockpit and the agent, not the database or its nightly dump.
+
+**A row without an email or a website stops on a namesake (prd.md §13, 2026-12-05).** Until now
+such a row, from a CSV file or the address book, was created on every import, beside the record it
+named (operator: no implicit rule that can hide a duplicate). Now it is created only when no record
+of the entity holds its name, letter case and spaces aside (`$contains`, then an exact comparison).
+A namesake stops the row with `crm_name_exists`, and a page of names that does not settle it with
+`crm_name_unsure`; the person adds the email or the website, or edits the record. Measured on the
+same stack: a file with "Marco Ferraris" (seeded, with an email), "marco  ferraris" and a new name,
+all without an email, gave 1 added and 2 stopped, then 0 added and 3 stopped when imported again.
+The panel now also shows a note's author, read from Relaticle (`include=creator`). This does not
+prove two different people who share a name: the second must be added from the form, or with an
+email.
 
 ### Mail accounts: connect and repair in Settings — measured 2026-11-23
 

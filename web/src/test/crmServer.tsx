@@ -72,6 +72,7 @@ const NOTE = {
     updated_at: '2026-12-05T20:09:53.000000Z',
     custom_fields: { body: '<p>Vuole il preventivo</p>' },
   },
+  creator: { id: 'u-2', name: 'carla@aura.test' },
 };
 
 const TASK = {

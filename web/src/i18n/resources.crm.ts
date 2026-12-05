@@ -116,6 +116,10 @@ export const crmEn = {
           'several companies are named "{{value}}": merge them, or name the company by its website',
         crm_company_unsure:
           'too many companies contain "{{value}}" to find it: name the company by its website',
+        crm_name_exists:
+          'a record is already named "{{value}}": without an email or a website it cannot be told apart, so add one',
+        crm_name_unsure:
+          'too many records contain "{{value}}" to rule out the same name: add an email or a website',
         crm_busy: 'the CRM stayed busy',
         cancelled: 'stopped',
       },
@@ -138,7 +142,8 @@ export const crmEn = {
       company: 'Company',
       inCRM: 'In the CRM',
       noEmail: 'No email',
-      noEmailHint: 'Without an email the contact is added each time it is imported.',
+      noEmailHint:
+        'Without an email the contact is added only when no one in the CRM has its name.',
       unnamed: 'A contact without a name',
       start_one: 'Import {{count}} contact',
       start_other: 'Import {{count}} contacts',
@@ -313,6 +318,10 @@ export const crmIt = {
           'più aziende si chiamano "{{value}}": uniscile, o indica l\'azienda col suo sito',
         crm_company_unsure:
           'troppe aziende contengono "{{value}}" per trovarla: indica l\'azienda col suo sito',
+        crm_name_exists:
+          'c\'è già un record chiamato "{{value}}": senza email o sito non si distingue, aggiungine uno',
+        crm_name_unsure:
+          'troppi record contengono "{{value}}" per escludere lo stesso nome: aggiungi email o sito',
         crm_busy: 'il CRM è rimasto occupato',
         cancelled: 'interrotto',
       },
@@ -335,7 +344,7 @@ export const crmIt = {
       company: 'Azienda',
       inCRM: 'Nel CRM',
       noEmail: 'Senza email',
-      noEmailHint: 'Senza email il contatto viene aggiunto a ogni importazione.',
+      noEmailHint: 'Senza email il contatto viene aggiunto solo se nel CRM nessuno ha il suo nome.',
       unnamed: 'Un contatto senza nome',
       start_one: 'Importa {{count}} contatto',
       start_other: 'Importa {{count}} contatti',
