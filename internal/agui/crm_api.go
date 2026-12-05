@@ -33,7 +33,12 @@ func (s *Server) registerCRMRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+crmBase+"/schema/{entity}", s.crmRoute(s.handleCRMSchema))
 	mux.HandleFunc("GET "+crmBase+"/{entity}", s.crmRoute(s.handleCRMList))
 	mux.HandleFunc("GET "+crmBase+"/{entity}/{id}", s.crmRoute(s.handleCRMShow))
+	mux.HandleFunc("POST "+crmBase+"/{entity}", s.crmRoute(s.handleCRMCreate))
+	mux.HandleFunc("PATCH "+crmBase+"/{entity}/{id}", s.crmRoute(s.handleCRMUpdate))
 }
+
+// crmBodyMaxBytes bounds a write: a record's name and its custom fields fit in far less.
+const crmBodyMaxBytes = 64 << 10
 
 // crmPerPage is Relaticle's own maximum for a list tool (BaseListTool::MAX_PER_PAGE).
 const crmPerPage = 25
@@ -95,6 +100,50 @@ func (s *Server) handleCRMShow(w http.ResponseWriter, r *http.Request) {
 		args["include"] = include
 	}
 	s.answerCRM(r.Context(), w, r.PathValue("entity"), mcp.CRMShow, args)
+}
+
+func (s *Server) handleCRMCreate(w http.ResponseWriter, r *http.Request) {
+	args, ok := decodeCRMBody(w, r)
+	if !ok {
+		return
+	}
+	s.answerCRM(r.Context(), w, r.PathValue("entity"), mcp.CRMCreate, args)
+}
+
+// handleCRMUpdate sends only the fields the body names, so a concurrent edit of another field
+// survives; the id is the path's, never the body's.
+func (s *Server) handleCRMUpdate(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if !crmIDPattern.MatchString(id) {
+		writeJSONStatus(w, http.StatusBadRequest, map[string]string{"error": "invalid_id"})
+		return
+	}
+	args, ok := decodeCRMBody(w, r)
+	if !ok {
+		return
+	}
+	if _, named := args["id"]; named {
+		writeJSONStatus(w, http.StatusBadRequest, map[string]string{"error": "invalid_body", "message": "id"})
+		return
+	}
+	args["id"] = id
+	s.answerCRM(r.Context(), w, r.PathValue("entity"), mcp.CRMUpdate, args)
+}
+
+// decodeCRMBody reads a write's fields as raw JSON, so the values reach Relaticle byte for byte:
+// a number, a date or an option id is never re-encoded on the way. The application/json gate is
+// the CSRF floor; the caller's table decides which fields an entity takes.
+func decodeCRMBody(w http.ResponseWriter, r *http.Request) (map[string]any, bool) {
+	var body map[string]json.RawMessage
+	if err := strictDecodeJSON(w, r, &body, decodeOpts{maxBytes: crmBodyMaxBytes}); err != nil || body == nil {
+		writeJSONStatus(w, http.StatusBadRequest, map[string]string{"error": "invalid_json"})
+		return nil, false
+	}
+	args := make(map[string]any, len(body)+1)
+	for field, value := range body {
+		args[field] = value
+	}
+	return args, true
 }
 
 func (s *Server) handleCRMSchema(w http.ResponseWriter, r *http.Request) {

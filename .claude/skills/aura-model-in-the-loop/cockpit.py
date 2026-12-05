@@ -4,7 +4,7 @@
 usage (env.e2e.sh sourced, as for every command of the run):
   cockpit.py login                   sign in operator@aura.test
   cockpit.py get PATH                e.g. /api/approvals, /api/message-drafts?conversation_id=ID
-  cockpit.py put|post PATH JSON      e.g. post /api/conversations '{}'
+  cockpit.py put|post|patch PATH JSON  e.g. post /api/conversations '{}'
   cockpit.py run THREAD TEXT         a chat turn; the AG-UI stream goes to stdout
   cockpit.py resume THREAD           the turn after an approval resolved with outcome "continue"
 """
@@ -97,7 +97,7 @@ if cmd == "login":
     login()
 elif cmd == "get":
     print(call("GET", args[0])[0])
-elif cmd in ("put", "post"):
+elif cmd in ("put", "post", "patch"):
     print(call(cmd.upper(), args[0], json.loads(args[1]))[0])
 elif cmd == "run":
     run(args[0], args[1])

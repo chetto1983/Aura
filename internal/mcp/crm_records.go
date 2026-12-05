@@ -9,6 +9,8 @@ const (
 	CRMShow     = "show"
 	CRMSchema   = "schema"
 	CRMPipeline = "pipeline"
+	CRMCreate   = "create"
+	CRMUpdate   = "update"
 )
 
 // CRMSearchArg carries a list's search text to the caller, which turns it into a filter on the
@@ -22,4 +24,7 @@ var (
 	ErrCRMUnavailable = errors.New("the team CRM is not installed or not mounted")
 	// ErrCRMNoRoute: the entity or the verb is not in the table.
 	ErrCRMNoRoute = errors.New("no such CRM entity or verb")
+	// ErrCRMBadArgument: a write names a field the entity does not take, or a value of the wrong
+	// JSON kind.
+	ErrCRMBadArgument = errors.New("the CRM write carries a field it may not")
 )

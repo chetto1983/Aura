@@ -2,23 +2,38 @@ package mcptools
 
 // CRMEntity is one kind of record in the team CRM (Relaticle, docker/aura-crm): the operator's word
 // for it on a card, its name in get-crm-schema-tool, the attribute that names a record (Relaticle's
-// app/Http/Resources/V1/*Resource.php: tasks and notes have a title, the rest a name), and the tools
-// that read and write it. The delete card and the cockpit both read this one table.
+// app/Http/Resources/V1/*Resource.php: tasks and notes have a title, the rest a name), the tools
+// that read and write it, and the fields the cockpit may write. The delete card and the cockpit
+// both read this one table.
 type CRMEntity struct {
 	Label, SchemaType, NameField       string
 	List, Show, Create, Update, Delete string
+	// Writes is what the cockpit's create and update may carry, each with the JSON kind its tool's
+	// schema declares. An entity without it is not writable from the cockpit yet.
+	Writes map[string]crmArgKind
 }
+
+// crmArgKind is the JSON kind of a written field.
+type crmArgKind int
+
+const (
+	crmString crmArgKind = iota + 1
+	crmStringOrNull
+	crmObject
+)
 
 var crmEntities = map[string]CRMEntity{
 	"companies": {
 		Label: "azienda", SchemaType: "company", NameField: "name",
 		List: "list-companies-tool", Show: "get-company-tool", Create: "create-company-tool",
 		Update: "update-company-tool", Delete: "delete-company-tool",
+		Writes: map[string]crmArgKind{"name": crmString, "account_owner_id": crmStringOrNull, "custom_fields": crmObject},
 	},
 	"people": {
 		Label: "persona", SchemaType: "people", NameField: "name",
 		List: "list-people-tool", Show: "get-people-tool", Create: "create-people-tool",
 		Update: "update-people-tool", Delete: "delete-people-tool",
+		Writes: map[string]crmArgKind{"name": crmString, "company_id": crmString, "custom_fields": crmObject},
 	},
 	"opportunities": {
 		Label: "trattativa", SchemaType: "opportunity", NameField: "name",

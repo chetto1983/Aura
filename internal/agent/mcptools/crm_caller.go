@@ -2,6 +2,8 @@ package mcptools
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"maps"
 
 	"github.com/chetto1983/aura/internal/mcp"
@@ -30,6 +32,10 @@ func crmRoute(entity, verb string) (string, map[string]any, bool) {
 		if entity == "opportunities" {
 			return crmAggregateTool, map[string]any{"group_by": "stage"}, true
 		}
+	case mcp.CRMCreate:
+		return e.Create, nil, e.Writes != nil
+	case mcp.CRMUpdate:
+		return e.Update, nil, e.Writes != nil
 	}
 	return "", nil, false
 }
@@ -60,6 +66,11 @@ func (c CRMCaller) Call(ctx context.Context, entity, verb string, args map[strin
 	if host == nil || !host.servesRecipe(mcp.SourceRecipeCRM) {
 		return mcp.ToolPayload{}, mcp.ErrCRMUnavailable
 	}
+	if verb == mcp.CRMCreate || verb == mcp.CRMUpdate {
+		if err := crmCheckWrite(crmEntities[entity], verb, args); err != nil {
+			return mcp.ToolPayload{}, err
+		}
+	}
 	call := make(map[string]any, len(args)+len(fixed))
 	maps.Copy(call, args)
 	delete(call, mcp.CRMSearchArg)
@@ -68,6 +79,37 @@ func (c CRMCaller) Call(ctx context.Context, entity, verb string, args map[strin
 	}
 	maps.Copy(call, fixed)
 	return host.CallTool(ctx, tool, call)
+}
+
+// crmCheckWrite admits only the fields the entity's write takes, each of the JSON kind its tool
+// declares; an update also carries the record's id. Relaticle then judges the values themselves.
+func crmCheckWrite(entity CRMEntity, verb string, args map[string]any) error {
+	for field, value := range args {
+		kind, ok := entity.Writes[field]
+		if field == "id" && verb == mcp.CRMUpdate {
+			kind, ok = crmString, true
+		}
+		if !ok || !crmKindIs(kind, value) {
+			return fmt.Errorf("%w: %s", mcp.ErrCRMBadArgument, field)
+		}
+	}
+	return nil
+}
+
+func crmKindIs(kind crmArgKind, value any) bool {
+	raw, err := json.Marshal(value)
+	if err != nil || len(raw) == 0 {
+		return false
+	}
+	switch raw[0] {
+	case '"':
+		return kind == crmString || kind == crmStringOrNull
+	case 'n':
+		return kind == crmStringOrNull
+	case '{':
+		return kind == crmObject
+	}
+	return false
 }
 
 // crmSearch adds a search on the field that names the record to the list's filter.

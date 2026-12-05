@@ -163,3 +163,85 @@ func TestCRMRoutesRefuseBadInput(t *testing.T) {
 		}
 	}
 }
+
+func crmSend(t *testing.T, handler http.Handler, method, target, contentType, body string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := withPrincipal(httptest.NewRequest(method, target, strings.NewReader(body)), "id-1")
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
+	}
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	return rec
+}
+
+// A write reaches the caller with its values byte for byte, and an update's id is the path's.
+func TestCRMWritesKeepTheBodyAsWritten(t *testing.T) {
+	// Top-level keys in Go's map order; the values inside stay as sent, a 18-digit number included.
+	const fields = `{"company_id":"01co","custom_fields":{"job_title":"CFO","amount":123456789012345678,"close_date":"2026-12-22","emails":["l@b.it"]},"name":"Laura Bianchi"}`
+	for _, c := range []struct {
+		method, target, verb string
+		wantID               string
+	}{
+		{http.MethodPost, "/api/crm/people", mcp.CRMCreate, ""},
+		{http.MethodPatch, "/api/crm/people/01pe", mcp.CRMUpdate, "01pe"},
+	} {
+		records := &stubCRM{payload: mcp.ToolPayload{Text: `{"data":{}}`}}
+		rec := crmSend(t, crmServer(records), c.method, c.target, "application/json", fields)
+		if rec.Code != http.StatusOK || len(records.calls) != 1 {
+			t.Fatalf("%s: %d %s, %d calls", c.target, rec.Code, rec.Body.String(), len(records.calls))
+		}
+		got := records.calls[0]
+		if got.entity != "people" || got.verb != c.verb || got.identity != "id-1" {
+			t.Errorf("%s: %+v", c.target, got)
+		}
+		id, hasID := got.args["id"]
+		if c.wantID == "" && hasID || c.wantID != "" && string(mustJSON(t, id)) != `"`+c.wantID+`"` {
+			t.Errorf("%s: id %v", c.target, id)
+		}
+		delete(got.args, "id")
+		if sent := mustJSON(t, got.args); string(sent) != fields {
+			t.Errorf("%s: sent %s, want %s", c.target, sent, fields)
+		}
+	}
+}
+
+// A body that is not one JSON object of the right media type, or an update that names its own id,
+// never reaches the caller.
+func TestCRMWritesRefuseBadBodies(t *testing.T) {
+	for _, c := range []struct{ method, target, contentType, body string }{
+		{http.MethodPost, "/api/crm/people", "text/plain", `{"name":"x"}`},
+		{http.MethodPost, "/api/crm/people", "application/x-www-form-urlencoded", `name=x`},
+		{http.MethodPost, "/api/crm/people", "application/json", ``},
+		{http.MethodPost, "/api/crm/people", "application/json", `null`},
+		{http.MethodPost, "/api/crm/people", "application/json", `["name"]`},
+		{http.MethodPost, "/api/crm/people", "application/json", `{"name":"a"}{"name":"b"}`},
+		{http.MethodPost, "/api/crm/people", "application/json", `{"name":"` + strings.Repeat("x", crmBodyMaxBytes) + `"}`},
+		{http.MethodPatch, "/api/crm/people/01pe", "application/json", `{"id":"01other","name":"x"}`},
+		{http.MethodPatch, "/api/crm/people/" + url.PathEscape("../x"), "application/json", `{"name":"x"}`},
+	} {
+		records := &stubCRM{}
+		rec := crmSend(t, crmServer(records), c.method, c.target, c.contentType, c.body)
+		if rec.Code != http.StatusBadRequest || len(records.calls) != 0 {
+			t.Errorf("%s %s %.40q: %d with %d calls, want 400 and none", c.method, c.target, c.body, rec.Code, len(records.calls))
+		}
+	}
+}
+
+// The caller's refusal of a field is the person's mistake, 400, not the CRM's.
+func TestCRMWriteOfAFieldTheEntityDoesNotTake(t *testing.T) {
+	records := &stubCRM{err: errors.Join(mcp.ErrCRMBadArgument, errors.New("stage"))}
+	rec := crmSend(t, crmServer(records), http.MethodPost, "/api/crm/people", "application/json", `{"stage":"x"}`)
+	if body := crmErrorCode(t, rec); rec.Code != http.StatusBadRequest || body["error"] != "invalid_body" {
+		t.Errorf("%d %v, want 400 invalid_body", rec.Code, body)
+	}
+}
+
+func mustJSON(t *testing.T, v any) []byte {
+	t.Helper()
+	raw, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return raw
+}
