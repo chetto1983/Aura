@@ -65,6 +65,8 @@ export function DocumentNotes({ id }: { readonly id: string }) {
         <Textarea
           id={inputId}
           value={draft}
+          rows={3}
+          placeholder={t('documents.detail.notePlaceholder')}
           maxLength={10_000}
           onChange={(event) => {
             setDraft(event.target.value);
@@ -84,22 +86,25 @@ export function DocumentNotes({ id }: { readonly id: string }) {
       )}
       <ul className="flex flex-col gap-2">
         {notes.data?.map((note) => (
-          <li key={note.id} className="flex items-start gap-2 border-l-2 border-border-strong pl-2">
-            <div className="min-w-0 flex-1">
-              <p className="break-words whitespace-pre-wrap text-text">{note.text}</p>
-              <p className="text-xs text-text-muted">{when(note.at)}</p>
+          <li key={note.id} className="rounded-xl border border-border bg-surface-2 p-3">
+            <div className="flex items-center gap-2 text-xs text-text-muted">
+              <span className="font-semibold text-text">{t('documents.detail.noteByYou')}</span>
+              <span>·</span>
+              <time dateTime={note.at}>{when(note.at)}</time>
+              <button
+                type="button"
+                className="ml-auto grid size-8 place-items-center rounded-full hover:bg-danger/15 hover:text-danger focus-visible:outline-2 focus-visible:outline-ring"
+                aria-label={t('documents.detail.noteDelete')}
+                onClick={() => {
+                  setRemoving(note);
+                }}
+              >
+                <Trash2 aria-hidden="true" className="size-4" />
+              </button>
             </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={t('documents.detail.noteDelete')}
-              onClick={() => {
-                setRemoving(note);
-              }}
-            >
-              <Trash2 aria-hidden="true" />
-            </Button>
+            <p className="mt-1 break-words whitespace-pre-wrap text-[13px] text-text">
+              {note.text}
+            </p>
           </li>
         ))}
       </ul>

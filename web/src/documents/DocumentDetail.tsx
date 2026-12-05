@@ -301,7 +301,7 @@ function DetailPage({
           onValueChange={setTab}
           className="min-h-0 flex-1 gap-0"
         >
-          <TabsList className="mx-4 my-2 max-w-full shrink-0">
+          <TabsList className="mx-4 my-2 max-w-[calc(100%-2rem)] shrink-0 overflow-x-auto">
             <TabsTrigger value="details">{t('documents.detail.details')}</TabsTrigger>
             <TabsTrigger value="content">{t('documents.detail.content')}</TabsTrigger>
             <TabsTrigger value="history">{t('documents.detail.history')}</TabsTrigger>
