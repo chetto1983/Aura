@@ -55,6 +55,31 @@ The operator chose the overlay patch over a read-then-write in the daemon. Now:
 The daemon always sends `merge: true`; a browser body that carries `merge` is refused
 (`TestCRMUpsertRefusesBeforeTheCall`).
 
+## Task 2: companies, and people linked to them
+
+The same stack, the bundle of `cf04c47`. Three files, each imported from the cockpit:
+
+- `aziende-misura.csv` (`Ragione sociale;Sito web`): Alfa Meccanica, Beta Vini written as
+  `https://www.beta-vini.aura.test/`, two companies both named `[aura-misura] Gemelle` with different
+  domains, and `[aura-misura] Azienda di Carla`, already in the CRM by its domain;
+- `persone-aziende.csv` (`Nome;E-mail;Azienda`): 7 people naming their company by a name in another
+  letter case and with a double space, by a bare domain, by `www.` + domain, by a new name twice in
+  two letter cases, by the shared name Gemelle, and an existing person (`Contatto 07`) by name;
+- `persone-carla.csv`, imported by `carla@aura.test` in her own session.
+
+| Step | What the cockpit did | Evidence |
+|---|---|---|
+| Companies | **4 added, 1 updated** (4 × `201`, 1 × `200` on `/api/crm/companies/upsert`) | `rt2a-3-summary.png` |
+| People | `Azienda` mapped as "Azienda (collegamento)" by its header. **5 added, 1 updated, 1 not imported, 1 company created**. The row not imported: "più aziende si chiamano "[aura-misura] Gemelle": uniscile, o indica l'azienda col suo sito" | `rt2b-1-mapping.png`, `rt2b-3-summary.png` |
+| The links | Persona Alfa 1 (by name) and Alfa 2 (by domain) → Alfa Meccanica; Persona Beta and Contatto 07 → Beta Vini; Persona Nuova and Nuova 2 → one `Nuova Azienda Srl`; Persona Gemella not created | `aura_crm.people` ⋈ `companies` |
+| The company panel | Alfa Meccanica lists its 2 contacts | `rt2e-5-azienda.png` |
+| The people file again | **0 added, 6 updated, 1 not imported**, no company created: 7 `[aura-misura]` companies before and after | `aura_crm.companies` |
+| A second identity | Carla's row: 1 added, linked to her company by its domain; `activity_log` `created` by `carla@aura.test`, source `api`, beside the operator's rows by `operator@aura.test` | `aura_crm.activity_log` |
+
+Found by the tests while writing, before the run: a company name typed with a double space was not
+found by `$contains` and would have been created again; the name is now collapsed before the lookup.
+The start button read "Importa 1 righe"; it now has a singular.
+
 ## Not proven
 
 - **Not the lab VM.** A local stack in a cloud container. The VM run is Task 4's.
@@ -65,6 +90,8 @@ The daemon always sends `merge: true`; a browser body that carries `merge` is re
 - **Not a large file.** 30 rows; the 1,000-row bound and the 5 MB bound are unit-tested only.
 - **Not concurrency.** One operator, one import at a time. Two imports racing on one email rely on
   the upsert's lock, which the merge runs inside; not measured here.
-- **Not companies, nor the Gofer address book**: Tasks 2 and 3.
+- **Not the Gofer address book**: Task 3.
+- **Not two imports creating the same company at once.** The lookup and the create are two calls;
+  two people importing the same new company name in the same second can create it twice.
 
 The `[aura-misura]` records stay on the local stack until the plan's closing run deletes them.

@@ -98,9 +98,10 @@ Plan 2 Task 3 (the pipeline, on the seeded stages: operator, 2026-12-05) follows
 
 ### Task 2: Companies from a CSV, and people linked to them
 
-- [ ] `POST /api/crm/companies/upsert`; the dialog on Aziende.
-- [ ] A people file's company column: matched by domain, else by name; created when missing.
-- [ ] Live: a companies file, then a people file naming those companies; the company panels list
+- [x] `POST /api/crm/companies/upsert`; the dialog on Aziende.
+- [x] A people file's company column: matched by domain, else by name; created when missing. A name
+  several companies hold stops the row (spec section 8).
+- [x] Live: a companies file, then a people file naming those companies; the company panels list
   their people. A second identity imports into the same CRM; attribution per identity.
 
 ### Task 3: The Gofer address book
