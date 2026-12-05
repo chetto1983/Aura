@@ -547,6 +547,14 @@ The design:
   `+390115559001`. Proposable upstream with the Italian.
 - **Rows without the match value** (a contact with no email) are created through the existing
   `POST /api/crm/{entity}`.
+- **A people file's company column links the person (2026-12-05, measured).** A cell that reads as
+  a web address is matched on the company's `domains` (`$has_any`, which canonicalises a full URL);
+  anything else on its name. Relaticle's `$eq` on a name minds letter case and `$contains` does
+  not, so the cockpit asks for the names containing the cell and keeps the equal ones, spaces
+  collapsed. Not found: the company is created, once per import. Relaticle's own import creates a
+  company for every name ("Choosing Match by Name always creates a new company"), which a second
+  import would duplicate; here a name two companies hold stops the row with its reason, and so does
+  a name whose equal may sit past the first page of 25.
 - **The import runs in the browser, one row at a time**, at most 1,000 rows, with progress, cancel,
   and a summary (created, updated, failed with Relaticle's reason, the failed rows downloadable as
   CSV). A server-side job is not built: the rate limit, not the transport, sets the pace.
