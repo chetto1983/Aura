@@ -16,9 +16,12 @@ Notable changes to Aura, newest first. Each section is also the text of its
   person is seen, the CRM creates their user and makes them a member of the team workspace.
 - The CRM speaks Italian: field names, pipeline stages and validation errors. A few "not found"
   messages are still in English, because Relaticle writes them in its code.
-- Its data is a database of its own in Aura's Postgres. The nightly backup does not include it yet.
-  Its image is updated like the others, and on an appliance installed before the CRM, the first
-  update creates the CRM's secrets.
+- Before it adds a contact or a company, the agent looks it up by email, website or name, so asking
+  twice does not make a second record.
+- Its data is a database of its own in Aura's Postgres, and the nightly backup dumps it beside
+  Aura's own. [Backup and restore](docs/BACKUP-RESTORE.md) says how to restore it. Files uploaded
+  to the CRM are not in the backup yet. Its image is updated like the others, and on an appliance
+  installed before the CRM, the first update creates the CRM's secrets.
 
 ### Memory speaks MCP 2026-07-28
 

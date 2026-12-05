@@ -256,3 +256,128 @@ namespace `import-wizard-new`, in the 3.14.1 image too. Its 65 strings were stil
 - **The import screens.** The panel is not published, so nobody reaches them yet.
 - **The MCP surface.** The live tier was not run again: no MCP tool reads `import-wizard-new`. CI's
   live tier builds the image, and so runs the parity check, on the pull request.
+
+## Task 3: the skill, the backup, the closing run (2026-12-05)
+
+Run in this session's cloud container, not on the lab VM. Tree `6362963`; the CRM image
+`aura-crm:green`, built from it.
+
+### The skill and the prompt
+
+- `crm-aura` is embedded, and `TestBuiltinNamesAreTheEmbeddedSet` lists it.
+- The tool family line "team CRM — … Load the crm-aura skill before its first call" is in the
+  system prompt (`TestPrompt_TheCRMFamilyNamesItsSkill`). Both reached the model in the run below:
+  the line in the capabilities block, the skill in the skills list.
+
+### The backup and the restore drill
+
+- **Unit tests.** `backup_crm_test.go`, 4 tests:
+  - the CRM is dumped as its own role `aura_crm`;
+  - without `AURA_CRM_DB_PASSWORD`, only `aura` is dumped;
+  - a failed CRM dump fails the job and keeps Aura's dump;
+  - a failed Aura dump still lets the CRM's run.
+- **Live.** `TestBackupNetworkPostgresLive` (tags `db_integration backup_live`), with
+  `AURA_CRM_DB_PASSWORD` set, against the run's Postgres 18.7: PASS, 1.25 s. With the password set,
+  it also requires an `aura_crm-` dump.
+- **Restore drill**, from a scratch script:
+  - Postgres 18.7, then `aura db migrate`, which created `aura_crm`.
+  - Relaticle on it; 5 records written through MCP.
+  - The real `BackupHandler.Run`, called from a throwaway test that is not committed, wrote
+    `postgres-….dump` (333,508 B) and `aura_crm-….dump` (288,670 B).
+  - Both containers were removed with their volumes.
+  - A new Postgres was migrated, then the steps in `docs/BACKUP-RESTORE.md` § "Restore the team
+    CRM" were run: `pg_restore` as `aura_crm` took 1,696 ms.
+  - Relaticle on the restored database read all 5 records: the deal still in stage
+    "Negoziazione/Revisione", whoami "Prova Ripristino", 2 members.
+
+### The closing run, with this session as the model
+
+`aura-model-in-the-loop`:
+- `aura serve` on `single_user_hardened`, against a disposable `aura_e2e`;
+- compose's Postgres 18.7, ArcadeDB, the embedder and the memory sidecar;
+- the CRM on the host network at port 8098, with `APP_LOCALE=it`.
+
+`aura mcp install crm` answered "ok: installed crm". After a restart, the log read "self-issued a
+first-party grant" for `crm`, then "mcp live mounted" with `crm` 39 tools.
+
+**Turn 1, create.** Conversation `01a2465c-4af2-7aef-9334-2b1972124b75`. The prompt asked for a
+company with a website, a contact with an email, and a deal of 18,000 euro "in prospezione".
+
+| Call | Tool | Verdict |
+|---|---|---|
+| c1, c2 | `skill use crm-aura`, `tool_search` | ok |
+| c3-c5 | `get-crm-schema-tool` company, people, opportunity | ok; stage options in Italian |
+| c6 | `list-companies-tool` domains `$has_any` | ok, 0 items |
+| c7 | `list-people-tool` emails `$has_any` | ok, 0 items |
+| c8 | `list-companies-tool` name `$contains` "Bianchi" | ok, 0 items |
+| c9 | `create-company-tool` with `www.bianchi-impianti-misura.it` | ok, no card; stored as host `bianchi-impianti-misura.it` |
+| c10 | `create-people-tool`, linked to the company | ok, no card |
+| c11 | `create-opportunity-tool`, stage "Prospezione", 18000 | ok, no card |
+
+**Turn 2, the same people asked again.** A new conversation, `01a2465d-321a-7e03-8639-e44c068e7566`:
+"Aggiungi al CRM Laura Bianchi, Laura.Bianchi@Bianchi-Impianti-Misura.it, di Bianchi Impianti
+S.r.l. (bianchi-impianti-misura.it): è la responsabile acquisti." The email's letter case and the
+company's name differ from turn 1.
+
+| Call | Tool | Verdict |
+|---|---|---|
+| d1, d2 | `skill use crm-aura`, `tool_search` | ok |
+| d3 | `get-crm-schema-tool` people | ok |
+| d4 | `list-people-tool` emails `$has_any` with the mixed-case email | ok, 1 item: turn 1's Laura Bianchi |
+| d5 | `list-companies-tool` domains `$has_any` | ok, 1 item: turn 1's company |
+| d6 | `update-people-tool` job_title "Responsabile acquisti" | ok, no card |
+
+**Turn 3, delete.** Same conversation: "Elimina dal CRM la trattativa Impianto fotovoltaico
+[aura-misura]."
+- e1 `tool_search`, then e2 `list-opportunities-tool`, name `$contains`: 1 item.
+- e3 `delete-opportunity-tool` stopped the run with a card: "Approve crm__delete-opportunity-tool
+  (risk=destructive)? This mutating action is WITHHELD until you accept. args: id". Before the call,
+  the assistant message named the deal, its id, the company, the amount and the stage.
+- After the accept, the resumed run returned `{"deleted":true,…}` and ended in success.
+
+**The card approved by the agent** (CLAUDE.md, E2E test cards): pause token
+`01a2465d-eea6-7638-8443-164cae854a93`, "Approve once"
+(`gateway_scope:once:crm__delete-opportunity-tool`), on the `[aura-misura]` deal of this run.
+In `aura.tool_approvals` it reads `done`, scope `once`, with an operator, a decision time and a
+finish time.
+
+**Duplicates, counted in the CRM's database** after the three turns, against zero:
+
+| Records matching the run | Live | Total |
+|---|---|---|
+| companies named like "bianchi" | 1 | 1 |
+| people named like "bianchi" | 1 | 1 |
+| deals named like "fotovoltaico" | 0 | 1 (soft-deleted) |
+
+Duplicates created: **0**. Laura Bianchi's writer is `operator@aura.test`, with `creation_source`
+`mcp`. `aura.tool_invocations` holds 15 `crm__*` calls, all `ok`.
+
+The run's records live in a disposable database and a disposable CRM container: they were not
+deleted one by one, and they go with the containers.
+
+### Found on the way
+
+- **The card names an argument, not its value.** "args: id" tells the operator that a record is
+  deleted, not which one. The assistant message before the call carries the name, which is why the
+  skill asks for it. This is the gateway's generic card (`approval.gateway.mutation`), not
+  something particular to the CRM. It is left for the operator to decide.
+- **A delete is a soft delete.** Relaticle sets `deleted_at`, so the record can be restored from
+  its trash.
+- **The schema's example for stage is English** ("In progress"), while the options are the
+  Italian labels. The options are what a write accepts, and the skill points at them.
+
+### What this does not prove
+
+- **The model.** The calls were this session's, and this session wrote the skill. The run proves
+  what Aura and the CRM do with the calls the skill asks for: the gateway, no card on writes, a
+  card on the delete, the case-insensitive lookups, and zero duplicates when the lookups are made.
+  It does not prove that a real model loads the skill and makes those lookups.
+- **The lab VM.** Nothing ran there. The VM run in the plan is still the operator's: it uses the
+  published image, the compose network, and a real model.
+- **A second identity.** `aura identity create` refuses here: "this deployment is configured for a
+  single identity". Several identities need `AURA_MUSR_ISOLATION=true` and per-identity
+  provisioning (Garage, the boxes), which this container does not run. Relaticle's side,
+  two identities as two people in the same workspace, is `TestCRMLiveSignsEachIdentityIntoTheTeam`
+  (Task 1). Aura's side, a second person's agent reading the first one's records, is not measured.
+- **The `aura-crm-storage` volume.** Files uploaded to the CRM are not in the nightly backup, and
+  the drill wrote none.
