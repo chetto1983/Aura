@@ -294,9 +294,14 @@ func TestNewObjectBucketWalkReadsTheCRMBucketWithItsOwnKey(t *testing.T) {
 	if walk, err := newObjectBucketWalk(context.Background(), cfg, nil, false); err != nil || len(walk.team) != 0 {
 		t.Fatalf("without the CRM key: team = %+v, %v, want none", walk.team, err)
 	}
+	// Half a key pair fails every run by name, and the shared bucket is copied all the same.
 	cfg.CRMObjectStoreAccessKey = "GKcrm"
-	if _, err := newObjectBucketWalk(context.Background(), cfg, nil, false); err == nil ||
-		!strings.Contains(err.Error(), "AURA_CRM_OBJECTSTORE_SECRET_KEY") {
-		t.Fatalf("an access key without its secret: err = %v, want it named", err)
+	walk, err = newObjectBucketWalk(context.Background(), cfg, nil, false)
+	if err != nil {
+		t.Fatalf("an access key without its secret: the walk = %v, want it built", err)
+	}
+	res, err := walk.backup(context.Background(), t.TempDir(), time.Date(2026, 12, 5, 3, 0, 0, 0, time.UTC))
+	if err == nil || !strings.Contains(err.Error(), "AURA_CRM_OBJECTSTORE_SECRET_KEY") || res.Buckets != 1 {
+		t.Fatalf("backup = %+v, %v, want the shared bucket copied and the half key named", res, err)
 	}
 }

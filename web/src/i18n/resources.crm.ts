@@ -116,10 +116,14 @@ export const crmEn = {
           'several companies are named "{{value}}": merge them, or name the company by its website',
         crm_company_unsure:
           'too many companies contain "{{value}}" to find it: name the company by its website',
-        crm_name_exists:
-          'a record is already named "{{value}}": without an email or a website it cannot be told apart, so add one',
-        crm_name_unsure:
-          'too many records contain "{{value}}" to rule out the same name: add an email or a website',
+        crm_name_exists_people:
+          'a contact is already named "{{value}}": without an email it cannot be told apart, so add one',
+        crm_name_exists_companies:
+          'a company is already named "{{value}}": without a website it cannot be told apart, so add one',
+        crm_name_unsure_people:
+          'too many contacts contain "{{value}}" to rule out the same name: add an email',
+        crm_name_unsure_companies:
+          'too many companies contain "{{value}}" to rule out the same name: add a website',
         crm_busy: 'the CRM stayed busy',
         cancelled: 'stopped',
       },
@@ -318,10 +322,14 @@ export const crmIt = {
           'più aziende si chiamano "{{value}}": uniscile, o indica l\'azienda col suo sito',
         crm_company_unsure:
           'troppe aziende contengono "{{value}}" per trovarla: indica l\'azienda col suo sito',
-        crm_name_exists:
-          'c\'è già un record chiamato "{{value}}": senza email o sito non si distingue, aggiungine uno',
-        crm_name_unsure:
-          'troppi record contengono "{{value}}" per escludere lo stesso nome: aggiungi email o sito',
+        crm_name_exists_people:
+          'c\'è già un contatto chiamato "{{value}}": senza email non si distingue, aggiungila',
+        crm_name_exists_companies:
+          'c\'è già un\'azienda chiamata "{{value}}": senza sito non si distingue, aggiungilo',
+        crm_name_unsure_people:
+          'troppi contatti contengono "{{value}}" per escludere lo stesso nome: aggiungi l\'email',
+        crm_name_unsure_companies:
+          'troppe aziende contengono "{{value}}" per escludere lo stesso nome: aggiungi il sito',
         crm_busy: 'il CRM è rimasto occupato',
         cancelled: 'interrotto',
       },

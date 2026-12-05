@@ -118,6 +118,32 @@ describe('an import', () => {
     ]);
   });
 
+  it('a stop pressed during a name lookup ends the lookup, as fetch aborts it', async () => {
+    const stop = new AbortController();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (_input: RequestInfo | URL, init?: RequestInit) =>
+          // A CRM that never answers: only the abort ends the request.
+          new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () => {
+              reject(new DOMException('aborted', 'AbortError'));
+            });
+          }),
+      ),
+    );
+    const running = runImport('people', [row(4, ''), row(5, '')], {
+      signal: stop.signal,
+      onProgress: () => undefined,
+    });
+    stop.abort();
+    const result = await running;
+    expect(result.cancelled).toBe(true);
+    expect(result.outcomes).toEqual([
+      { line: 4, status: 'failed', code: 'cancelled', message: '' },
+    ]);
+  });
+
   it('stops a row without its match when the names containing it run past a page', async () => {
     const sent = stubRoutes({
       status: 200,
