@@ -310,24 +310,56 @@ So the trash is built, and no gate is added.
 - Env: `AURA_DOCUMENTS_TRASH_RETENTION_DAYS` (default 30, range 1–3650), listed in
   `.env.example`.
 
-- [ ] **Measure first:** move one document to `trash/` on the local stack.
+- [x] **Measure first:** move one document to `trash/` on the local stack.
   - Its `IndexedDocument` and `Passage` rows go within one ingest cycle.
   - After the move back, the rows return with their `df_*` values restamped.
   - If either fails, stop. The design is wrong, and the spec is amended before code.
-- [ ] **Tests (red):**
+- [x] **Tests (red):**
   - `TestATrashedDocumentLeavesTheListAndSearch`.
   - `TestRestoreRefusesWhenTheOriginalKeyIsTaken`.
   - `TestPurgeAfterIsFixedAtTrashTime`.
   - `TestTheSweepRetriesAFailedDelete`.
   - `TestTheFileManagerDeleteTrashesADocument`.
   - The reserved-lists agreement test.
-- [ ] **Green, then commit:** `feat(documents): a trash with restore and a timed purge`.
-- [ ] **E2E:**
+- [x] **Green, then commit:** `feat(documents): a trash with restore and a timed purge`.
+- [x] **E2E:**
   1. Delete a document from its page. The undo toast restores it.
   2. Delete it again. The agent's `document_search` (model in the loop) does not find it.
   3. Restore it from the trash. It is found again after re-ingest.
   4. Run the sweep with a past `purge_after`. The object and the record are gone.
   - Record it in `2026-12-0X-documents-trash.md`.
+**As built (2026-12-05):**
+- **Measured first:** a document moved under `trash/` left the name search, the content search and
+  the `df_type` filter in one 10 s scan, and came back restamped in one more. The design held.
+- **Where the marks live:** `trashed_at`, `purge_after` and `original_key` are on the
+  `DocumentFields` record (`internal/docfields/trash.go`). The move to `trash/<record_id>/<key>`
+  carries them, so two files once under one name never collide in the trash.
+- **Where the moves live:** `Trash`, `Restore` and `Purge` are in `internal/assets/filemanager_trash.go`,
+  not in `docfields`. They move bytes and asset rows, which only `assets.Browser` holds. `docfields`
+  keeps the marks.
+- **Delete:** the file manager's `Delete` trashes every document key, a folder's included. A folder
+  marker and a Studio project go at once. Without ArcadeDB there is no trash, and a delete stays
+  final.
+- **Restore:** refused with 409 when another file holds the old name. The person decides which to
+  keep.
+- **Purge:** the bytes go before the record, so a failed sweep is retried on the next run.
+- **Env:** `AURA_DOCUMENTS_TRASH_RETENTION_DAYS` is in `RetentionConfig`. Its purge date is fixed
+  at the delete.
+- **UI:**
+  - "Trash" is a destination of the Documenti navigation.
+  - The detail header has "Move to trash", which needs no confirmation.
+  - A 10 s undo toast follows the delete.
+- **Test not written in Go:** `TestATrashedDocumentLeavesTheListAndSearch` is not a Go test. The
+  ingest does that work, so the E2E checks it.
+- **E2E clean-up:** `cleanFiles` and the survival spec purge what they trash.
+- **E2E search:** the "agent's search" is `document_search` over `aura docs mcp`, as in the
+  survival spec. No model was in the loop.
+- **E2E sweep:** the sweep is queued with `aura task run_now`. The cockpit's scheduler does not list
+  system tasks.
+- **Tests:** `filemanager_trash_test.go`, `trash_integration_test.go`, `documents_trash_api_test.go`,
+  `TestReservedPrefixesMatchTheIngest`, `DocumentTrash.test.tsx`.
+- **E2E:** `web/e2e/documents-trash-live.spec.ts`, in CI's live documents step.
+- **Verification:** `docs/superpowers/verification/2026-12-05-documents-trash.md`.
 - [ ] **Stop and evaluate with the operator.**
 
 ### Task 6: keyboard shortcuts (A6)
