@@ -2499,7 +2499,7 @@ jobs:
           bash scripts/web_e2e_ci.sh --project=chrome --workers=1
           e2e/documents-live.spec.ts e2e/documents-filter-eval-live.spec.ts e2e/documents-survival-live.spec.ts
           e2e/paperless-workflow-live.spec.ts e2e/paperless-saved-view-delete-live.spec.ts
-          e2e/documents-duplicates-live.spec.ts
+          e2e/documents-duplicates-live.spec.ts e2e/documents-similar-live.spec.ts
 
       - name: Build the sandbox box and egress images from this commit
         # The strict, isolation-on serve below refuses to boot without a box image, and it starts

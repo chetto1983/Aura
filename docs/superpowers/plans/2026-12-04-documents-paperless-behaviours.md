@@ -166,20 +166,38 @@ tasks after it.
   - **Exclusions:** the document itself and its exact duplicates, which Task 1 shows.
 - `SimilarLegs` selects `lexical`, `dense` or both, for the bench.
 
-- [ ] **Measure first** (BASELINE OR DROP): on `related_pairs.json`, recall@3 and MRR for
+- [x] **Measure first** (BASELINE OR DROP): on `related_pairs.json`, recall@3 and MRR for
   lexical alone, dense alone and fused.
   - **What ships:** the best arm. Fused only if it beats both single legs.
   - **Where it is recorded:** the numbers go in the verification file, with what they do not
     prove: a self-proposed fixture, n small.
-- [ ] **Tests (red):**
+- [x] **Tests (red):**
   - `TestSimilarDocumentsExcludesItselfAndItsDuplicates`.
   - `TestSimilarDocumentsBoundsTheSourcePassagesTo25`.
   - `TestSimilarDocumentsWithoutEmbeddingsFallsBackToLexical`: no vector, no dense leg, and the
     response names it.
   - Web: the tab renders hits and an empty state.
-- [ ] **Green, then commit:** `feat(documents): similar documents from MLT and the dense leg`.
-- [ ] **E2E:** on the fixture identity, open the supply contract: "Simili" shows the
+- [x] **Green, then commit:** `feat(documents): similar documents from MLT and the dense leg`.
+- [x] **E2E:** on the fixture identity, open the supply contract: "Simili" shows the
   specification first. Record it in `2026-12-0X-documents-similar.md`.
+**As built (2026-12-05, `4fbd38f`):**
+- **What ships:** the dense leg alone. Recall@3 / MRR on 15 pairs: dense 0.789 / 0.922, More Like
+  This 0.533 / 0.642, `vector.fuse` 0.578 / 0.754, RRF per document 0.600 / 0.766. `vector.fuse`
+  sums per passage RID, and the two legs rarely return the same passage, so it cannot add up
+  evidence per document. The lexical leg answers only for a document with no vector, and the
+  response's `legs` says so.
+- **Signature:** `SimilarDocuments` returns `SimilarResult{DocumentIDs, Legs}`, not
+  `[]SimilarHit`: no caller reads a score.
+- **Pairs:** proposed by Claude, not yet confirmed by the operator (the goal to close the plan
+  went ahead without the stop).
+- **Route owner:** `docfields.Store.Similar`, beside `Document`, which already resolves the
+  identity's client.
+- **E2E expectation corrected:** `contratto_ACME_2026` is a consulting contract, not the supply
+  contract of `capitolato_fornitura_linea3`. The run opens `manuale_confezionatrice_FX300.pdf`
+  instead, and FX200 is first. Spec: `web/e2e/documents-similar-live.spec.ts`, in CI's live
+  documents step.
+- **Verification:** `docs/superpowers/verification/2026-12-05-documents-similar.md`.
+
 - [ ] **Stop and evaluate with the operator.**
 
 ### Task 3: notes on a document (A3)
