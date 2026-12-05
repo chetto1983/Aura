@@ -86,7 +86,7 @@ All test records were named `[aura-misura]` and deleted.
 - **Grading it.** The operator's rule is that writes to the operator's own data run without asking
   and deletes and sends are gated. Neither server's hints give that through the generic branch, so
   the recipe needs a `trustedRecipeActions` table, and for Twenty a hidden-tools list (as
-  `bridge_hidden.go` does for Craft) for the administration tools.
+  `craftHiddenTools` in `bridge_craft.go` does for Craft) for the administration tools.
 - **Identity.** Relaticle tokens are per user and per workspace, with abilities; an Aura identity
   maps to a Relaticle user. Twenty API keys belong to the workspace and carry a role, not a user;
   per-person attribution there would go through Twenty's OAuth, which Aura's MCP OAuth client
@@ -104,3 +104,62 @@ All test records were named `[aura-misura]` and deleted.
 - Stars and release cadence were not read (GitHub API out of scope here). The 90-day counts measure
   commits, not quality; Relaticle's 4313 commits come from 5 authors.
 - Upgrades, backup, and the LibreChat / Hermes reading the spec will need were not done.
+
+## Second run, same day: Relaticle without Redis, ArcadeDB's Redis, Italian
+
+Run after the operator picked Relaticle. Spec: `docs/superpowers/specs/2026-12-05-crm-cockpit-view-design.md`.
+Same image, same container host.
+
+- **Minimal stack.** App, a `queue:work` worker and `schedule:work` ran on one Postgres 17
+  (`mirror.gcr.io`). The drivers were Laravel's `database` cache, session and queue, with
+  `BROADCAST_CONNECTION=log` and `MAIL_MAILER=log`. There was no Redis, Horizon or Reverb.
+  - The MCP cycle passed again:
+    - creates took 188–262 ms and updates about 150 ms;
+    - the token without `delete` was refused, and the full token's deletes succeeded.
+  - Memory at rest (`docker stats`, page cache included): app 125.1 MiB, worker 136.5 MiB,
+    scheduler 136.9 MiB, Postgres 43.1 MiB.
+- **Queues.** Five scheduled jobs on the `imports` queue were still waiting after their
+  `available_at` under a bare `queue:work`, which listens to `default` only. Relaticle's
+  `config/horizon.php` gives `imports` and four email queues their own supervisors. With
+  `--queue=default,imports` all five ran in 11.5–18.1 ms each, and `failed_jobs` stayed 0.
+- **Deletes are soft.** After the deletes, the company, the person and the deal each still had
+  its row, with `deleted_at` set.
+- **Host check.** `POST /mcp` with Host `127.0.0.1` while `APP_URL` was `http://localhost:8089`
+  answered 400 `{"message": "Bad request."}`. With Host `localhost` it answered.
+- **Tool list.** 39 tools, each with an `outputSchema`. The hints:
+  - reads: `readOnlyHint` and `idempotentHint`;
+  - creates and uploads: no hint;
+  - updates and detaches: `destructiveHint: true`, with `idempotentHint`;
+  - task tools: also `openWorldHint`.
+
+  The 11 email tools are not hidden by chance. Each `shouldRegister()` asks
+  `holdsAnyEmailGrant`, and the probe's tokens held no email grant.
+- **Relaticle's own assistant** (`packages/Chat`, "Rela"). No AI key was set. Its onboarding
+  job `OpenDataArrivedTurn` ran (DONE, 46.9 ms) and left one row in `agent_conversations` and
+  none in `agent_conversation_messages`.
+- **ArcadeDB's Redis protocol** (asked by the operator: "ArcadeDb ha il driver Redis").
+  - Setup: `arcadedata/arcadedb:26.11.1`, the version `compose.yaml` pins, from
+    `mirror.gcr.io`, with `Redis:com.arcadedb.redis.RedisProtocolPlugin` enlisted on the
+    Relaticle network. Driven with phpredis from Relaticle's container.
+  - **OK:** AUTH (root), PING, SET, GET.
+  - **"Command not found":** SETEX, DEL, EXPIRE, RPUSH, ZADD, EVAL, MULTI.
+  - **Refused:** `SET … NX EX` returned false.
+  - The documentation read first says the same: "transient keys in ArcadeDB have no expiry",
+    and it lists the transient commands DECR, DECRBY, EXISTS, GET, GETDEL, INCR, INCRBY,
+    INCRBYFLOAT and SET (docs.arcadedb.com, Redis Protocol, 2026-12-05).
+  - Laravel's Redis cache, session, lock and queue drivers need the missing commands.
+  - A run of the same calls through Laravel's own Redis cache and queue under `artisan tinker`
+    hung and was killed. Its cause was not looked into; the raw calls above settle the question.
+- **Italian, the size of the work.** Relaticle's `available_locales` is `en, de, es, fr`.
+  - Its own strings: 80 PHP files with 2,771 strings, plus 701 in `lang/en.json`.
+  - Its packages, English only: custom-fields 456, flowforge 28, activity-log 17.
+  - Filament's packages already ship `it`. Relaticle's `de` overrides of Filament are 45 keys.
+  - The stage options are stored as text in the workspace's then-current locale:
+    `Prospecting | … | Closed Lost`, written through `__('enums/custom-fields…')` at creation.
+  - `SetUserLocale` runs in the `web` middleware group only, so `/mcp` answers in `APP_LOCALE`.
+
+What this second run does not establish:
+- Relaticle on Postgres 18.7, Aura's version.
+- The fork's guard or Aura's token; nothing here ran with Aura.
+- A browser.
+- Whether the arrival turn would call a model if a key were set.
