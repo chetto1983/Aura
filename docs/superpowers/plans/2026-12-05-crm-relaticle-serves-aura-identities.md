@@ -168,6 +168,9 @@ Each is measured; the verification file has the numbers.
 10. **The live leg is `TestCRMLiveSignsEachIdentityIntoTheTeam`** in
     `internal/webauth/mcp_crm_live_integration_test.go`, run by `scripts/mcp_live_integration.sh`
     with the CRM on the host network.
+11. **Updates run without a card (operator, 2026-12-05, on PR #340).** Relaticle hints its update
+    tools destructive. Aura's table grades them as writes, like creates, and only deletes raise a
+    card.
 
 ## Decisions taken while implementing Task 2 (2026-12-05)
 
@@ -193,8 +196,10 @@ Each is measured; the verification file has the numbers.
    found." is hard-coded English in Relaticle's MCP tools (`BaseShowTool`, `BaseUpdateTool`,
    `BaseDeleteTool`…). Patching them would be several more upstream files to carry, for text the
    model relays in Italian anyway, so they are left as they are.
-6. **No upstream pull request from here.** This session cannot write outside `chetto1983/aura`.
-   Offering the translation to Relaticle is the operator's call.
+6. **The translation is offered upstream (operator, 2026-12-05: "Sì").** Relaticle's
+   `CONTRIBUTING.md` asks for an issue before a change bigger than a fix, and its CLA is accepted
+   by the contributor on the pull request. This session cannot write outside `chetto1983/aura`,
+   so the operator posts the issue, forks and signs. The branch is prepared here.
 7. **The import wizard was missed, then translated.** Relaticle's own packages keep their strings
    beside their code. `packages/ImportWizard/resources/lang` (namespace `import-wizard-new`)
    holds 65 strings. The first parity check read only `lang/` and the Composer packages, so it
