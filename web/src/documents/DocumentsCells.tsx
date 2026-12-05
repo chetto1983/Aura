@@ -2,6 +2,7 @@ import { useContext } from 'react';
 import { Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { ICellProps } from '@svar-ui/react-grid';
+import { DocumentMatch } from './DocumentMatch';
 import { sourceOf, type DocumentRow, type FieldValue, type FilterField } from './documentsApi';
 import {
   DocumentsCellContext,
@@ -67,16 +68,19 @@ function LabelValue({
 export function NameCell({ row, onAction }: ICellProps) {
   const doc = row as unknown as DocumentRow;
   return (
-    <button
-      type="button"
-      data-action="ignore-click"
-      className="truncate text-left font-semibold text-text underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-      onClick={() => {
-        onAction({ action: OPEN_DOCUMENT_ACTION, data: { id: doc.id } });
-      }}
-    >
-      {doc.file_name}
-    </button>
+    <span className="flex min-w-0 flex-col py-1">
+      <button
+        type="button"
+        data-action="ignore-click"
+        className="truncate text-left font-semibold text-text underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+        onClick={() => {
+          onAction({ action: OPEN_DOCUMENT_ACTION, data: { id: doc.id } });
+        }}
+      >
+        {doc.file_name}
+      </button>
+      <DocumentMatch match={doc.match} />
+    </span>
   );
 }
 

@@ -1,7 +1,9 @@
 package docfields
 
 import (
+	"context"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/chetto1983/aura/internal/arcadedb"
@@ -85,4 +87,54 @@ func workspacePredicates(q ListQuery, params map[string]any) []string {
 // (https://docs.arcadedb.com/arcadedb/how-to/data-modeling/full-text-index).
 func lucenePhrase(search string) string {
 	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(strings.TrimSpace(search)) + `"`
+}
+
+// PassageMatch is where a content search matched a document: the passage's text, and its place
+// as the document search cites it, chars=<start>-<end> or ordinal=<n>.
+type PassageMatch struct {
+	Text    string `json:"text"`
+	Locator string `json:"locator"`
+}
+
+// bestPassagesStatement re-runs the content filter's SEARCH_INDEX over the page's documents only,
+// best score first ($score, full-text-index docs).
+const bestPassagesStatement = "SELECT source_key, text, ordinal, char_start, char_end, $score AS score FROM Passage " +
+	"WHERE SEARCH_INDEX('Passage[text]', :content_search) = true AND source_key IN :page_keys ORDER BY $score DESC"
+
+// withMatches gives each row of a content search its best-scoring passage; any other search
+// leaves rows without one.
+func withMatches(ctx context.Context, c *arcadedb.Client, rows []DocumentRow, params map[string]any) error {
+	search, ok := params["content_search"]
+	if !ok || len(rows) == 0 {
+		return nil
+	}
+	keys := make([]string, 0, len(rows))
+	for _, row := range rows {
+		keys = append(keys, row.SourceKey)
+	}
+	passages, err := c.Query(ctx, bestPassagesStatement, map[string]any{"content_search": search, "page_keys": keys})
+	if err != nil {
+		return fmt.Errorf("read the matching passages: %w", err)
+	}
+	best := map[string]*PassageMatch{}
+	for _, p := range passages {
+		key := str(p["source_key"])
+		if _, seen := best[key]; !seen {
+			best[key] = &PassageMatch{Text: str(p["text"]), Locator: passageLocator(p)}
+		}
+	}
+	for i := range rows {
+		rows[i].Match = best[rows[i].SourceKey]
+	}
+	return nil
+}
+
+func passageLocator(p map[string]any) string {
+	start, startOK := p["char_start"].(float64)
+	end, endOK := p["char_end"].(float64)
+	if startOK && endOK {
+		return "chars=" + strconv.FormatInt(int64(start), 10) + "-" + strconv.FormatInt(int64(end), 10)
+	}
+	ordinal, _ := p["ordinal"].(float64)
+	return "ordinal=" + strconv.FormatInt(int64(ordinal), 10)
 }
