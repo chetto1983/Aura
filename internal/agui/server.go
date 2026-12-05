@@ -326,6 +326,8 @@ type Server struct {
 	// crm runs the CRM surface's calls on the team CRM (crm_api.go). Nil until SetCRM; the CRM
 	// routes then answer 503.
 	crm CRMRecords
+	// crmUpsert imports into the CRM through Relaticle's REST upsert (crm_import_api.go).
+	crmUpsert CRMUpserts
 
 	// swarmTranscripts is the SWARM-10 read surface (server_swarm_transcript.go)
 	// over dumpTranscript's (internal/swarm) on-disk JSONL output. Nil until

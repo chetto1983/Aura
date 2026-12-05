@@ -1,6 +1,9 @@
 package mcp
 
-import "errors"
+import (
+	"encoding/json"
+	"errors"
+)
 
 // The cockpit's CRM surface reads and writes the team CRM through a fixed table of entities and
 // these verbs (internal/agent/mcptools/crm_caller.go).
@@ -28,3 +31,12 @@ var (
 	// JSON kind.
 	ErrCRMBadArgument = errors.New("the CRM write carries a field it may not")
 )
+
+// CRMUpsertAnswer is Relaticle's answer to an upsert (POST /api/v1/{entity}/upsert), kept as it
+// came: 201 created, 200 updated, 409 the value is held by several records, 422 refused, 429 or
+// 503 busy with Retry-After. The route maps each to the cockpit's own words.
+type CRMUpsertAnswer struct {
+	Status     int
+	Body       json.RawMessage
+	RetryAfter string
+}
