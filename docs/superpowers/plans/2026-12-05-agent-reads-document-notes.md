@@ -75,12 +75,23 @@ notes when asked.
 
 ## Task 2: searching the notes
 
-- [ ] **Test (unit).**
+- [x] **Test (unit).**
   - `note` with no query lists through `ListQuery.Note`.
   - `note` with a query narrows the retrieval to the matching ids.
   - A `note` that matches nothing abstains, with a `note` filter report of 0.
-- [ ] **Implement** `document_search_note.go`.
-- [ ] **E2E (model in the loop).** "Quali documenti ho segnato come pagati?" makes the model use
+- [x] **Implement** `document_search_note.go`.
+- [x] **E2E (model in the loop).** "Quali documenti ho segnato come pagati?" makes the model use
   `note`, and the answer names the noted document.
-- [ ] **Commit**, write the verification file, amend prd.md §11, then stop and evaluate with the
+- [x] **Commit**, write the verification file, amend prd.md §11, then stop and evaluate with the
   operator.
+
+**As built (2026-12-05).**
+- **Code.** `noteFilter` in `document_search_note.go` lists the note's matches once:
+  - the total is the `note` filter's report;
+  - with a query, the matches' ids, cut to `document_ids` when those are given, scope the
+    retrieval.
+- **Abstention.** An empty scope abstains, because an empty `DocumentIDs` would search the whole
+  library.
+- **The bound.** A note matching more than `documents.DefaultMaxDocumentIDs` (100) refuses a
+  query rather than rank a cut.
+- **E2E.** See `docs/superpowers/verification/2026-12-05-agent-reads-document-notes.md`.

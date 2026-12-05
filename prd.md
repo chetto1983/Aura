@@ -2635,6 +2635,26 @@ are still removed at once, and so is every file where no ArcadeDB is configured.
     model, `document_search` and `document_open` lost the document in the trash and found it
     again after the restore.
 
+**The agent reads and searches the operator's notes (measured 2026-12-05).** Until then the
+notes were cockpit-only: no agent tool read `DocumentNote`.
+- **Read.** `document_search` now gives each returned document its 5 newest notes in
+  `document_fields.<id>.notes`. Each note is cut at 600 characters (`truncated`), and
+  `notes_total` gives the full count. They come from one read-only query, so a search still
+  writes nothing.
+- **Search.** A `note` argument searches the notes alone, through `ListQuery.Note`, the cockpit's
+  own note search.
+  - **With no query,** it lists the documents whose notes match.
+  - **With a query,** it ranks only those documents. A note that matches more than 100 documents
+    is refused, because a retrieval scope holds at most 100 ids.
+  - **The report.** The match count is reported as a `filters` entry named `note`.
+- **Measured.** With Claude as the model:
+  - "Il contratto ACME 2026 è già stato pagato?" was answered from the note;
+  - `{"note":"pagata"}` listed the one document so noted, and not a document noted otherwise;
+  - a note matching nothing abstained with `filter_admits_nothing`.
+- **What this does not prove.** Whether a real model reaches for `note` unprompted, and the
+  5-note cap seen by a model. The evidence is in
+  `docs/superpowers/verification/2026-12-05-agent-reads-document-notes.md`.
+
 **Settling a processed asset.** The document processor names an upload, and the document leg
 of an image, the way the ingest sidecar will index it. It used to report `processing`, and
 nothing moved an asset on from there: the sidecar indexes from the bucket and writes no
