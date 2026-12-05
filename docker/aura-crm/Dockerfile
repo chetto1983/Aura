@@ -5,7 +5,8 @@
 # The published image, pinned by digest, with Aura's files laid over it: no Composer or npm
 # build. Its labels name version 3.14.1 and revision c9dc4806; Dependabot moves the digest in
 # its own group (relaticle). aura.patch edits two upstream files and is applied with no fuzz,
-# so a bump that moved them fails here, which is the signal to look.
+# so a bump that moved them fails here, which is the signal to look. lang_parity.php fails it
+# the same way when the bump's English outgrows the Italian in overlay/lang (Task 2).
 #
 # AGPLv3 §13: the corresponding source is the upstream revision above plus this directory.
 # Built from the repository root, as compose.yaml, publish-aura-edge.yml and
@@ -22,7 +23,7 @@ RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 
 COPY --chmod=755 docker/aura-crm/entrypoint.d/60-aura-crm-workspace.sh /etc/entrypoint.d/60-aura-crm-workspace.sh
 COPY --chown=www-data:www-data docker/aura-crm/overlay/ /var/www/html/
-COPY --chown=www-data:www-data docker/aura-crm/aura.patch /tmp/aura.patch
+COPY --chown=www-data:www-data docker/aura-crm/aura.patch docker/aura-crm/lang_parity.php docker/aura-crm/lang_same_as_en.txt /tmp/
 
 USER www-data
 # --no-scripts: the post-autoload-dump scripts boot the app (package:discover, filament:upgrade),
@@ -30,4 +31,6 @@ USER www-data
 RUN cd /var/www/html \
     && patch -p1 --forward --batch --fuzz=0 < /tmp/aura.patch \
     && rm /tmp/aura.patch \
+    && php /tmp/lang_parity.php /var/www/html /tmp/lang_same_as_en.txt \
+    && rm /tmp/lang_parity.php /tmp/lang_same_as_en.txt \
     && composer dump-autoload --optimize --no-dev --no-scripts --no-interaction

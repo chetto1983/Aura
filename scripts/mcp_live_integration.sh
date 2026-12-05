@@ -204,7 +204,7 @@ docker run -d --name "$WHATSAPP" --network host \
 
 # compose.yaml's aura-crm settings, on the host network: the APP_URL host is the one Laravel trusts.
 docker run -d --name "$CRM" --network host \
-  -e AUTORUN_ENABLED=true -e APP_ENV=production -e APP_URL=http://127.0.0.1:8098 \
+  -e AUTORUN_ENABLED=true -e APP_ENV=production -e APP_LOCALE=it -e APP_URL=http://127.0.0.1:8098 \
   -e APP_KEY="base64:$(head -c 32 /dev/urandom | base64)" -e LOG_CHANNEL=stderr \
   -e NGINX_HTTP_PORT=8098 -e NGINX_LISTEN_IP_PROTOCOL=ipv4 \
   -e DB_CONNECTION=pgsql -e DB_HOST=127.0.0.1 -e DB_PORT="$PG_PORT" -e DB_DATABASE=aura_crm \
@@ -237,5 +237,5 @@ AURA_AUTHULA_DSN="$AURA_DB_URL" AURA_AUTHULA_SECRET="$AUTHULA_SECRET" \
   ARCADEDB_URL="$ARCADEDB_URL" ARCADEDB_ADMIN_USER=root ARCADEDB_ADMIN_PASSWORD="$ARCADE_PASSWORD" \
   AURA_CRM_DB_URL="postgres://aura_crm:$CRM_DB_PASSWORD@127.0.0.1:$PG_PORT/aura_crm?sslmode=disable" \
   bash scripts/go_test_ledger.sh mcp-live -race -count=1 -tags mcp_live_integration \
-  -run 'TestMCPResourcesLiveCrossSubjectIsolation|TestCRMLiveSignsEachIdentityIntoTheTeam' -v ./internal/webauth/ \
+  -run 'TestMCPResourcesLiveCrossSubjectIsolation|TestCRMLive' -v ./internal/webauth/ \
   || { dump_logs; exit 1; }

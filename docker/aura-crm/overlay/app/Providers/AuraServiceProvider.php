@@ -19,8 +19,11 @@ final class AuraServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        // Set here, not by patching config/auth.php: config:cache bakes it in like any other key.
+        // Set here, not by patching config/ files: config:cache bakes them in like any other key.
         config(['auth.guards.aura' => ['driver' => 'aura', 'provider' => 'users']]);
+        // Italian (lang/it) joins the offered locales. Beyond the profile's picker, TaskField::doneNames
+        // reads them: without `it`, a task set to "Completata" would never count as done.
+        config(['app.available_locales' => array_values(array_unique([...config('app.available_locales'), 'it']))]);
     }
 
     public function boot(): void

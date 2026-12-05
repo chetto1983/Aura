@@ -1503,6 +1503,9 @@ services:
     environment: &aura-crm-env
       AUTORUN_ENABLED: "true"
       APP_ENV: production
+      # Field and stage names are written in this locale when the workspace is created, and the MCP
+      # route answers in it (SetUserLocale runs only on the web routes).
+      APP_LOCALE: it
       # Laravel encrypts cookies and encrypted columns with it, so it is generated once and kept
       # (scripts/install_env.sh, scripts/appliance_posture.sh).
       APP_KEY: ${AURA_CRM_APP_KEY:-}
