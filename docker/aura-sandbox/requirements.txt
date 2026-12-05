@@ -5,11 +5,11 @@
 #
 # playwright drives the box's Chromium; docker/aura-sandbox/Dockerfile installs the matching
 # browser right after this file.
-playwright==1.65.2
+playwright==1.65.3
 # The data stack: pandas computes over a table, openpyxl is how it reads an .xlsx (a spreadsheet
 # is EDITED by the gridcraft server), and defusedxml is what openpyxl's documentation asks for
 # against quadratic-blowup and billion-laughs XML. Pillow and lxml left with the Office
 # libraries that needed them.
-pandas==3.1.1
+pandas==3.1.2
 openpyxl==3.1.5
 defusedxml==0.7.1
