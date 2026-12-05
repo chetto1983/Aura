@@ -171,4 +171,20 @@ describe('a person linked to their company', () => {
     ]);
     expect(calls.some((c) => c.method === 'POST')).toBe(false);
   });
+
+  it('stops a row whose one equal name on the first page may have a twin past it', async () => {
+    const calls = stubCRM([
+      { id: 'rossi', name: 'Rossi', domains: [] },
+      ...Array.from({ length: 25 }, (_, i) => ({
+        id: `c${String(i)}`,
+        name: `Rossi ${String(i).padStart(2, '0')}`,
+        domains: [],
+      })),
+    ]);
+    const result = await run([person(2, 'Rossi')]);
+    expect(result.outcomes).toEqual([
+      { line: 2, status: 'failed', code: 'crm_company_unsure', message: 'Rossi' },
+    ]);
+    expect(calls.filter((c) => c.method === 'POST')).toHaveLength(0);
+  });
 });

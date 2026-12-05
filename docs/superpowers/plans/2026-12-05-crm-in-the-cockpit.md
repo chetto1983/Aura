@@ -208,7 +208,12 @@ and its Italian workspace.
 - [ ] `DELETE /api/crm/{entity}/{id}`, behind `ConfirmDialog`, which names the record.
 - [ ] Live: the person deletes a `[aura-misura]` company with one confirmation and no gateway card;
   the agent's own delete in the same session still stops on its card.
+- [ ] Live: a `[aura-misura]` person deleted from the cockpit, then imported again from the same CSV
+  row: measure whether the upsert creates a new record or brings the deleted one back (plan 2b's
+  verification file, Task 4).
 - [ ] The closing run: the requirements §14 scenarios from the cockpit's side, with two identities.
+  It deletes the `[aura-misura]` records of plan 2b and of Task 3 (three deals), and moves back the
+  two seeded deals Task 3 moved.
 - [ ] prd.md §13: the amendment, recording the measured run and what it does not prove.
 
 ## What this plan does not do (proposed plan 3, the CRM's administration)

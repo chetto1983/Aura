@@ -4037,19 +4037,24 @@ does not prove the lab VM either, or a real model.
 contacts from the identity's own Gofer address book (`GET /api/crm/address-book?q=`, Gofer's
 `search_contacts` on the `mail` mount). Each row goes, one at a time, through Relaticle's REST
 upsert, matched on a person's first email or a company's domain, as the person who clicked; a row
-without that value is created. The overlay's `merge` adds the stored emails, phones and domains to
+without that value goes through the plain create (`POST /api/crm/{entity}`, Relaticle's MCP
+`create-*` tool), so it is added again on every import. The overlay's `merge` adds the stored emails, phones and domains to
 the row's instead of replacing them, and the daemon always sends it. A person's company is found by
 its website or its name in any letter case, or created once per import; a name two companies hold
-stops the row with its reason. No card: the writes are the person's own click. Measured on the local
+stops the row with its reason, and so does a lookup, by domain or by name, that finds fewer than
+two on Relaticle's first page of 25 while more pages follow (`crm_company_unsure`). No card: the writes are the person's own click. Measured on the local
 stack in Claude's cloud container, on an empty `[aura-misura]` set, with this session as the model
 (`docs/superpowers/verification/2026-12-05-crm-import.md`):
 - **First pass.** Contacts file: 28 added, 2 rows refused before sending, each with its reason
   (no name, an invalid email). Companies file: 5 added. People with companies: 5 added, 1 updated,
   1 stopped on the shared name, 1 company created. Address book: 2 added, one linked to its company
   by name. After each import the agent read the imported records with the list tools.
-- **Second pass, the same four imports.** 28, 5 and 6 updated, 0 added, no company created; 35
-  `[aura-misura]` people became 36: the address-book contact without an email, created again as the
-  dialog warns.
+- **Second pass, the same four imports.** The three files: 28, 5 and 6 updated, 0 added, no
+  company created. The address book: 1 updated, 1 added, the contact without an email created again
+  as the dialog warns; 35 `[aura-misura]` people became 36.
+- **A second identity.** Carla imported the contacts file with every role changed and one new row:
+  28 updated, 1 added, and Relaticle's `activity_log` names `carla@aura.test`, source `api`, on all
+  29. An update that changes nothing logs nothing.
 - **Found by the runs.** An upsert replaced a person's emails (fixed by `merge`); the address book
   answered 503 because the bridge recorded a recipe's source only for a recipe with a curated risk
   table, which Gofer has not; the skill did not say how to list a company's people
