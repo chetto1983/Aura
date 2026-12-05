@@ -66,6 +66,8 @@ it('the trash lists, restores, refuses a taken name, and purges only after the c
   await waitFor(() => {
     expect(within(list).queryByText('listino.pdf')).toBeNull();
   });
+  // The refused restore's message does not outlive a later action that worked.
+  expect(screen.queryByRole('alert')).toBeNull();
   expect(server.writes).toContainEqual(
     expect.objectContaining({ method: 'DELETE', path: '/api/documents/trash/r-occupato' }),
   );

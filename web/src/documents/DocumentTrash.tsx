@@ -105,6 +105,7 @@ export function DocumentTrash() {
               disabled={busy}
               aria-label={`${t('documents.trash.restore')} ${doc.file_name}`}
               onClick={() => {
+                purge.reset();
                 restore.mutate(doc);
               }}
             >
@@ -137,7 +138,9 @@ export function DocumentTrash() {
         confirmLabel={t('documents.trash.purge')}
         confirmPending={purge.isPending}
         onConfirm={() => {
-          if (purging) purge.mutate(purging);
+          if (!purging) return;
+          restore.reset();
+          purge.mutate(purging);
         }}
       />
     </div>
