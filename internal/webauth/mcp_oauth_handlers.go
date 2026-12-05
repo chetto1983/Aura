@@ -161,7 +161,12 @@ func (s *OAuthServer) exchangeAuthorizationCode(w http.ResponseWriter, r *http.R
 		writeOAuthError(w, http.StatusBadRequest, "invalid_grant", "authorization code is invalid or expired")
 		return
 	}
-	extra := mcpTokenClaims(code.resource, code.scope, code.identityID)
+	profile, err := s.profile(r.Context(), code.identityID)
+	if err != nil {
+		writeOAuthError(w, http.StatusServiceUnavailable, "temporarily_unavailable", "token generation failed")
+		return
+	}
+	extra := mcpTokenClaims(code.resource, code.scope, code.identityID, profile)
 	pair, err := s.tokens.jwt.GenerateUserToken(r.Context(), code.userID, code.sessionID, extra)
 	if err != nil {
 		writeOAuthError(w, http.StatusServiceUnavailable, "temporarily_unavailable", "token generation failed")

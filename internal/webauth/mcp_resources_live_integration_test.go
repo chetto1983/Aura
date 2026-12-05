@@ -70,7 +70,7 @@ func newLiveTokenIssuer(t *testing.T) *LiveMCPTokenIssuer {
 
 func liveSubjectToken(t *testing.T, tokens *LiveMCPTokenIssuer, resource, subject string) string {
 	t.Helper()
-	token, err := tokens.AccessToken(t.Context(), resource, subject)
+	token, err := tokens.AccessToken(t.Context(), resource, subject, MCPProfile{})
 	if err != nil {
 		t.Fatalf("issue production Authula token for %s: %v", resource, err)
 	}

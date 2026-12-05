@@ -1,0 +1,189 @@
+import { getJSON, sendJSON } from '@/api/json';
+
+/**
+ * The team CRM as the cockpit reads it (internal/agui/crm_api.go): Relaticle's own records,
+ * unchanged, through one fixed tool per entity and verb. Nothing here names a tool.
+ */
+export const crmBase = '/api/crm';
+
+export type CRMEntity = 'people' | 'companies' | 'opportunities';
+
+export interface CRMOption {
+  readonly id: string;
+  readonly label: string;
+}
+
+/** A custom field's value as Relaticle returns it: a scalar, a choice, or a list of choices
+ * (emails, domains, phone numbers). */
+export type CRMFieldValue = string | number | boolean | null | CRMOption | readonly CRMOption[];
+
+export interface CRMRelated {
+  readonly id: string;
+  readonly name: string;
+}
+
+export interface CRMAttributes {
+  readonly name: string;
+  readonly company_id?: string | null;
+  readonly account_owner_id?: string | null;
+  readonly contact_id?: string | null;
+  readonly created_at: string;
+  readonly updated_at: string;
+  readonly custom_fields: Readonly<Record<string, CRMFieldValue>>;
+  readonly people_count?: number;
+  readonly opportunities_count?: number;
+  readonly notes_count?: number;
+  readonly tasks_count?: number;
+}
+
+export interface CRMRecord {
+  readonly id: string;
+  readonly attributes: CRMAttributes;
+  readonly company?: CRMRelated | null;
+  readonly contact?: CRMRelated | null;
+}
+
+export interface CRMPage {
+  readonly items: readonly CRMRecord[];
+  readonly page: number;
+  readonly per_page: number;
+  readonly total: number;
+  readonly has_more: boolean;
+}
+
+/** A workspace member as Relaticle names one: the creator of a record, a company's owner. */
+export interface CRMMember {
+  readonly id: string;
+  readonly name: string;
+}
+
+export interface CRMShow {
+  readonly data: CRMRecord & {
+    readonly people?: readonly CRMRelated[];
+    readonly opportunities?: readonly CRMRelated[];
+    readonly creator?: CRMMember | null;
+    readonly accountOwner?: CRMMember | null;
+  };
+}
+
+export interface CRMSchemaField {
+  readonly name: string;
+  readonly type: string;
+  readonly required?: boolean;
+  readonly options?: readonly CRMOption[];
+}
+
+export interface CRMSchema {
+  readonly custom_fields: Readonly<Record<string, CRMSchemaField>>;
+}
+
+/** A condition in Relaticle's filter grammar, such as `{updated_at: {$gte: "..."}}`. */
+export type CRMFilter = Readonly<Record<string, unknown>>;
+
+export interface CRMListQuery {
+  readonly page?: number;
+  readonly q?: string;
+  /** `field` or `-field`, the route turns it into Relaticle's sort object. */
+  readonly sort?: string;
+  readonly filter?: CRMFilter | null;
+  readonly include?: readonly string[];
+}
+
+/** The singular relations and counts each list carries, so a row needs no second call. */
+export const LIST_INCLUDE: Readonly<Record<CRMEntity, readonly string[]>> = {
+  people: ['company'],
+  companies: ['peopleCount', 'opportunitiesCount'],
+  opportunities: ['company', 'contact'],
+};
+
+export function fetchCRMList(entity: CRMEntity, query: CRMListQuery = {}): Promise<CRMPage> {
+  const params = new URLSearchParams();
+  if (query.page !== undefined && query.page > 1) params.set('page', String(query.page));
+  if (query.q !== undefined && query.q.trim() !== '') params.set('q', query.q.trim());
+  if (query.sort !== undefined && query.sort !== '') params.set('sort', query.sort);
+  if (query.filter != null) params.set('filter', JSON.stringify(query.filter));
+  const include = query.include ?? LIST_INCLUDE[entity];
+  if (include.length > 0) params.set('include', include.join(','));
+  const search = params.toString();
+  return getJSON<CRMPage>(`${crmBase}/${entity}${search === '' ? '' : `?${search}`}`);
+}
+
+export function fetchCRMRecord(
+  entity: CRMEntity,
+  id: string,
+  include: readonly string[],
+): Promise<CRMShow> {
+  const search = include.length > 0 ? `?include=${include.join(',')}` : '';
+  return getJSON<CRMShow>(`${crmBase}/${entity}/${encodeURIComponent(id)}${search}`);
+}
+
+export function fetchCRMSchema(entity: CRMEntity): Promise<CRMSchema> {
+  return getJSON<CRMSchema>(`${crmBase}/schema/${entity}`);
+}
+
+/** What a write sends: the name, the relation ids the entity takes, and the custom fields in
+ * the shape Relaticle writes them (a list field as a list of strings, a choice by its id). */
+export interface CRMWrite {
+  readonly name?: string;
+  readonly company_id?: string;
+  readonly custom_fields?: Readonly<Record<string, unknown>>;
+}
+
+export function createCRMRecord(entity: CRMEntity, body: CRMWrite): Promise<CRMShow> {
+  return sendJSON<CRMShow>('POST', `${crmBase}/${entity}`, body);
+}
+
+/** Sends only the fields that changed: a concurrent edit of another field survives. */
+export function updateCRMRecord(entity: CRMEntity, id: string, body: CRMWrite): Promise<CRMShow> {
+  return sendJSON<CRMShow>('PATCH', `${crmBase}/${entity}/${encodeURIComponent(id)}`, body);
+}
+
+/** The pipeline and an export read every record, a page of 25 at a time (Relaticle's own
+ * maximum), up to READ_ALL_MAX_PAGES: past that the surface says it has only part of them. */
+export const READ_ALL_MAX_PAGES = 8;
+
+export async function fetchAllRecords(
+  entity: CRMEntity,
+  query: Omit<CRMListQuery, 'page'> = {},
+): Promise<{ readonly items: CRMRecord[]; readonly truncated: boolean }> {
+  const items: CRMRecord[] = [];
+  for (let page = 1; page <= READ_ALL_MAX_PAGES; page += 1) {
+    const result = await fetchCRMList(entity, { ...query, page });
+    items.push(...result.items);
+    if (!result.has_more) return { items, truncated: false };
+  }
+  return { items, truncated: true };
+}
+
+function isOption(value: unknown): value is CRMOption {
+  return typeof value === 'object' && value !== null && 'label' in value;
+}
+
+/** The text a field shows: a choice by its label, a list of choices joined. */
+export function fieldText(value: CRMFieldValue | undefined): string {
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  if (Array.isArray(value)) return value.map((item: CRMOption) => item.label).join(', ');
+  return isOption(value) ? value.label : '';
+}
+
+/** The first of a list field's values (the main email, the main phone). */
+export function firstValue(value: CRMFieldValue | undefined): string {
+  return Array.isArray(value) ? ((value as readonly CRMOption[])[0]?.label ?? '') : '';
+}
+
+export function stageOf(record: CRMRecord): string {
+  const stage = record.attributes.custom_fields.stage;
+  return isOption(stage) ? stage.id : '';
+}
+
+export function amountOf(record: CRMRecord): number {
+  const amount = record.attributes.custom_fields.amount;
+  return typeof amount === 'number' ? amount : 0;
+}
+
+/** A close date as the day it names: Relaticle stores midnight UTC. */
+export function closeDateOf(record: CRMRecord): string {
+  const date = record.attributes.custom_fields.close_date;
+  return typeof date === 'string' ? date.slice(0, 10) : '';
+}

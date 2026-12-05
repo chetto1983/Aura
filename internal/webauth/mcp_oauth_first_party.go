@@ -85,8 +85,12 @@ func (s *OAuthServer) IssueFirstPartyToken(ctx context.Context, resource, identi
 	// is why the refresh half of the pair is dropped rather than stored (see above).
 	sessionID := uuid.NewString()
 	scope := mcp.AuraOAuthToolsScope
+	profile, err := s.profile(ctx, subject)
+	if err != nil {
+		return IssuedMCPToken{}, err
+	}
 	pair, err := s.tokens.jwt.GenerateUserToken(ctx, subject, sessionID,
-		mcpTokenClaims(resource, scope, subject))
+		mcpTokenClaims(resource, scope, subject, profile))
 	if err != nil {
 		return IssuedMCPToken{}, fmt.Errorf("webauth: issue first-party MCP token: %w", err)
 	}

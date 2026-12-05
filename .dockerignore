@@ -18,6 +18,8 @@
 !docker/aura/**
 !docker/arcadedb-mcp/
 !docker/arcadedb-mcp/**
+!docker/aura-crm/
+!docker/aura-crm/**
 !docker/caddy/
 !docker/caddy/**
 !docker/cloudflared/

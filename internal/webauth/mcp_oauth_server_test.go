@@ -25,3 +25,26 @@ func TestAllowedMCPResourceAcceptsGofer(t *testing.T) {
 		}
 	}
 }
+
+// The crm recipe dials sidecarurl.CRM()+"/mcp", and Relaticle's guard accepts either spelling with or
+// without the slash. Relaticle's root is its panel, never a token audience.
+func TestAllowedMCPResourceAcceptsCRM(t *testing.T) {
+	for resource, want := range map[string]bool{
+		"http://aura-crm:8080/mcp":     true,
+		"http://aura-crm:8080/mcp/":    true,
+		"http://127.0.0.1:8098/mcp":    true,
+		"http://127.0.0.1:8098/mcp/":   true,
+		"http://aura-crm:8080/":        false,
+		"http://aura-crm:8080":         false,
+		"http://127.0.0.1:8098/":       false,
+		"http://aura-crm:8098/mcp":     false,
+		"http://127.0.0.1:8080/mcp":    false,
+		"https://aura-crm:8080/mcp":    false,
+		"http://aura-crm:8080/mcp?x":   false,
+		"http://aura-crm:8080/oauth/x": false,
+	} {
+		if got := allowedMCPResource(resource); got != want {
+			t.Errorf("allowedMCPResource(%q) = %v, want %v", resource, got, want)
+		}
+	}
+}

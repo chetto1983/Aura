@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/url"
@@ -10,6 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/chetto1983/aura/internal/db"
 )
 
 const (
@@ -22,10 +25,11 @@ const (
 	missedBackupAlertAfter = 24 * time.Hour
 )
 
-// BackupVariant selects the database a BackupHandler dumps.
+// BackupVariant selects the store a BackupHandler dumps.
 //
-// This handler owns Postgres only. ArcadeDB's native scheduler backs up each
-// identity database using docker/arcadedb/backup.json and a separate backup volume.
+// This handler owns Postgres only: Aura's database, and the team CRM's when it has one. ArcadeDB's
+// native scheduler backs up each identity database using docker/arcadedb/backup.json and a separate
+// backup volume.
 type BackupVariant string
 
 // BackupPostgres selects the Postgres pg_dump backup.
@@ -48,8 +52,9 @@ func (h BackupHandler) Meta() HandlerMeta {
 	return HandlerMeta{Kind: KindBackupPostgres, MaxDuration: backupMaxDuration, ReschedulesOnRecovery: true}
 }
 
-// Run executes the fixed backup path, verifies the host-visible artifact exists,
-// sweeps old dumps, and returns a concise operator summary.
+// Run dumps each database of the night, verifies each host-visible artifact exists, sweeps old
+// dumps, and returns a concise operator summary. One database failing does not stop the next: each
+// dump is independent, and the job fails if any did.
 func (h BackupHandler) Run(ctx context.Context, job Job) (string, error) {
 	MissedBackupAlert(h.Variant, job.MissedSince, time.Now().UTC())
 
@@ -60,28 +65,73 @@ func (h BackupHandler) Run(ctx context.Context, job Job) (string, error) {
 	if mkErr := os.MkdirAll(dir, 0o750); mkErr != nil {
 		return "", fmt.Errorf("backup: mkdir %s: %w", dir, mkErr)
 	}
+	runCtx, cancel := context.WithTimeout(ctx, backupMaxDuration)
+	defer cancel()
 
-	dest := filepath.Join(dir, h.dumpFilename(time.Now().UTC()))
+	now := time.Now().UTC()
+	var summaries []string
+	var errs []error
+	for _, target := range postgresTargets() {
+		summary, err := h.backupOne(runCtx, dir, target, now)
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		summaries = append(summaries, summary)
+	}
+	return strings.Join(summaries, "; "), errors.Join(errs...)
+}
+
+// backupTarget is one database the nightly job dumps, and the prefix its dump files carry.
+type backupTarget struct {
+	prefix string
+	req    postgresDumpRequest
+	err    error
+}
+
+// postgresTargets is Aura's database, then the team CRM's when AURA_CRM_DB_PASSWORD is set: the same
+// condition under which `aura db migrate` creates it. The CRM's database is dumped as aura_crm, the
+// role that owns it, on the server Aura's dump reaches.
+func postgresTargets() []backupTarget {
+	aura, err := postgresDumpRequestFromEnv()
+	targets := []backupTarget{{prefix: "postgres", req: aura, err: err}}
+	password := os.Getenv("AURA_CRM_DB_PASSWORD")
+	if password == "" {
+		return targets
+	}
+	crm := postgresDumpRequest{Host: aura.Host, Port: aura.Port, User: db.CRMDatabase, Password: password, Database: db.CRMDatabase}
+	return append(targets, backupTarget{prefix: db.CRMDatabase, req: crm, err: crm.validate()})
+}
+
+func (h BackupHandler) backupOne(ctx context.Context, dir string, target backupTarget, now time.Time) (string, error) {
+	if target.err != nil {
+		return "", target.err
+	}
+	dest := filepath.Join(dir, dumpFilename(target.prefix, now))
 	partial, err := createBackupPartial(dir, filepath.Base(dest))
 	if err != nil {
 		return "", err
 	}
 	defer func() { _ = os.Remove(partial) }()
-	runCtx, cancel := context.WithTimeout(ctx, backupMaxDuration)
-	defer cancel()
 
-	if err := h.dump(runCtx, partial); err != nil {
-		return "", err
+	req := target.req
+	req.Dest = partial
+	dump := h.pgDumper
+	if dump == nil {
+		dump = defaultPostgresDumper
+	}
+	if err := dump(ctx, req); err != nil {
+		return "", fmt.Errorf("backup %s: pg_dump failed: %w", target.prefix, err)
 	}
 	if _, statErr := os.Stat(partial); statErr != nil {
-		return "", fmt.Errorf("backup %s: dump not found at %s after backup: %w", h.Variant, partial, statErr)
+		return "", fmt.Errorf("backup %s: dump not found at %s after backup: %w", target.prefix, partial, statErr)
 	}
 	if err := os.Rename(partial, dest); err != nil {
-		return "", fmt.Errorf("backup %s: promote partial artifact: %w", h.Variant, err)
+		return "", fmt.Errorf("backup %s: promote partial artifact: %w", target.prefix, err)
 	}
 
-	swept := sweepRetention(dir, h.filePrefix(), h.retention())
-	return fmt.Sprintf("backup %s ok -> %s (pruned %d old dump(s))", h.Variant, dest, swept), nil
+	swept := sweepRetention(dir, target.prefix, backupRetentionPostgres)
+	return fmt.Sprintf("backup %s ok -> %s (pruned %d old dump(s))", target.prefix, dest, swept), nil
 }
 
 func createBackupPartial(dir, finalName string) (string, error) {
@@ -98,21 +148,6 @@ func createBackupPartial(dir, finalName string) (string, error) {
 		return "", fmt.Errorf("backup: prepare partial artifact: %w", err)
 	}
 	return name, nil
-}
-
-func (h BackupHandler) dump(ctx context.Context, dest string) error {
-	req, err := postgresDumpRequestFromEnv(dest)
-	if err != nil {
-		return err
-	}
-	dump := h.pgDumper
-	if dump == nil {
-		dump = defaultPostgresDumper
-	}
-	if err := dump(ctx, req); err != nil {
-		return fmt.Errorf("backup postgres: pg_dump failed: %w", err)
-	}
-	return nil
 }
 
 type postgresDumpRequest struct {
@@ -135,13 +170,12 @@ func (r postgresDumpRequest) argv() []string {
 	}
 }
 
-func postgresDumpRequestFromEnv(dest string) (postgresDumpRequest, error) {
+func postgresDumpRequestFromEnv() (postgresDumpRequest, error) {
 	if raw := strings.TrimSpace(os.Getenv("AURA_DB_MIGRATE_URL")); raw != "" {
-		return postgresDumpRequestFromURL(dest, raw)
+		return postgresDumpRequestFromURL(raw)
 	}
 
 	req := postgresDumpRequest{
-		Dest:     dest,
 		Host:     envOr("POSTGRES_HOST", "postgres"),
 		Port:     envOr("POSTGRES_PORT", "5432"),
 		User:     envOr("AURA_DB_MIGRATE_ROLE", "aura_migrate"),
@@ -151,7 +185,7 @@ func postgresDumpRequestFromEnv(dest string) (postgresDumpRequest, error) {
 	return req, req.validate()
 }
 
-func postgresDumpRequestFromURL(dest, raw string) (postgresDumpRequest, error) {
+func postgresDumpRequestFromURL(raw string) (postgresDumpRequest, error) {
 	u, err := url.Parse(raw)
 	if err != nil {
 		return postgresDumpRequest{}, fmt.Errorf("backup postgres: parse AURA_DB_MIGRATE_URL: %w", err)
@@ -161,7 +195,6 @@ func postgresDumpRequestFromURL(dest, raw string) (postgresDumpRequest, error) {
 		password = os.Getenv("POSTGRES_PASSWORD")
 	}
 	req := postgresDumpRequest{
-		Dest:     dest,
 		Host:     u.Hostname(),
 		Port:     u.Port(),
 		User:     u.User.Username(),
@@ -215,19 +248,9 @@ func defaultPostgresDumper(ctx context.Context, req postgresDumpRequest) error {
 	return nil
 }
 
-// dumpFilename builds the timestamped dump filename for the variant.
-func (h BackupHandler) dumpFilename(t time.Time) string {
-	return fmt.Sprintf("%s-%s.dump", h.filePrefix(), t.Format("20060102T150405Z"))
-}
-
-// filePrefix is the per-variant retention-sweep prefix.
-func (h BackupHandler) filePrefix() string {
-	return "postgres"
-}
-
-// retention is the per-variant rolling window.
-func (h BackupHandler) retention() time.Duration {
-	return backupRetentionPostgres
+// dumpFilename builds the timestamped name of one database's dump.
+func dumpFilename(prefix string, t time.Time) string {
+	return fmt.Sprintf("%s-%s.dump", prefix, t.Format("20060102T150405Z"))
 }
 
 func envOr(key, fallback string) string {

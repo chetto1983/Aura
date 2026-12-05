@@ -37,7 +37,7 @@
     "github.com/chetto1983/aura/internal/conversations": {"mode": "target"},
     "github.com/chetto1983/aura/internal/cron": {"mode": "target"},
     "github.com/chetto1983/aura/internal/cron/handlers": {"mode": "target"},
-    "github.com/chetto1983/aura/internal/db": {"mode": "baseline", "covered_statements": 278, "total_statements": 331},
+    "github.com/chetto1983/aura/internal/db": {"mode": "baseline", "covered_statements": 293, "total_statements": 348},
     "github.com/chetto1983/aura/internal/decide": {"mode": "target"},
     "github.com/chetto1983/aura/internal/dockerfind": {"mode": "target"},
     "github.com/chetto1983/aura/internal/docfields": {"mode": "delegated", "authority": "arcadedb_coverage"},
@@ -119,7 +119,7 @@
     "github.com/chetto1983/aura/internal/tracesink": {"mode": "target"},
     "github.com/chetto1983/aura/internal/utf8cut": {"mode": "target"},
     "github.com/chetto1983/aura/internal/web": {"mode": "target"},
-    "github.com/chetto1983/aura/internal/webauth": {"mode": "baseline", "covered_statements": 271, "total_statements": 453},
+    "github.com/chetto1983/aura/internal/webauth": {"mode": "baseline", "covered_statements": 318, "total_statements": 474},
     "github.com/chetto1983/aura/internal/webui": {"mode": "target"},
     "github.com/chetto1983/aura/internal/whatsappbridge": {"mode": "target"}
   }

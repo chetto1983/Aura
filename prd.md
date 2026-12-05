@@ -3991,6 +3991,46 @@ them), and the `webauth_integration` tier passes on Postgres 16.
 This does not establish the browser authorize → token → refresh flow against the three
 live sidecars; the resource-server tiers in CI and a lab VM run cover that.
 
+**The team CRM is Relaticle, written as each person (prd.md §13, 2026-12-05).** The recipe `crm`
+mounts Relaticle 3.14.1 (`docker/aura-crm`, AGPLv3), which serves MCP at `/mcp`. It is one
+workspace for the whole team, on its own database `aura_crm` in Aura's Postgres. Relaticle verifies
+Aura's MCP token against Aura's JWKS. The token's `sub` is the Aura identity, and on first sight
+the overlay's guard makes it a Relaticle user and a member of the workspace. So every record names
+the person whose agent wrote it. Creates and updates run without a card; deletes are Destructive
+and stop on one (operator, 2026-12-05). The 39 tools are deferred, with the email tools hidden, and
+the embedded skill `crm-aura` teaches the agent to read the schema before writing and to search
+before creating. Measured in Claude's cloud container with this session as the model
+(`docs/superpowers/verification/2026-12-05-crm-relaticle-serves-aura-identities.md`):
+- **The mount.** A first-party grant was self-issued, then `crm` was mounted with 39 tools.
+- **Writes.** A company, a person and a deal were created with no card. A delete stopped on a
+  card and ran after an "Approve once". The card names the record it removes, read with the show
+  tool on the same identity's session: "azienda «Bianchi Impianti Srl [aura-misura]» · <id>". When
+  the read fails it names only the kind and the id.
+- **Duplicates.** Relaticle refuses only an email typed identically and a domain already used.
+  Two companies with the same name are both created, and an email in different letter case makes a
+  second person. The lookups the skill asks for, `$has_any` on emails and domains, ignore letter
+  case. Asked again for the same contact with the email in different case, the agent found the
+  record and updated it: **0** duplicates over three turns.
+- **Backup.** The nightly `backup_postgres` also dumps `aura_crm`, as its own role, when
+  `AURA_CRM_DB_PASSWORD` is set. A restore drill brought every record back on a new Postgres
+  (section 17).
+
+This does not prove that a real model loads the skill and makes those lookups: the calls were this
+session's. Nothing ran on the lab VM.
+
+**A new identity gets its sidecar grants when it is created (prd.md §13, 2026-12-05).** Measured in
+the same container, with `AURA_MUSR_ISOLATION=true`, Garage and the boxes. A second identity, Bruno,
+was provisioned by the saga. His first CRM calls answered "this identity has not authorized this
+server". The saga never asked for the sidecar grants: only the keeper minted them, every 5 minutes,
+and his were written 2 min 43 s after his creation. From then on he read the operator's contact and
+wrote a note that names him. The saga now asks the keeper for the new identity's grants once the
+identity is committed, as the first operator's bootstrap already did. A failure is logged, the
+identity stays, and the keeper's next pass mints it. A third identity, Carla, had her `crm` and
+`memory` grants 2.8 s after her creation, and read Bruno's note 18 s later, before the keeper's next
+pass. This does not prove the production wiring line: both identities were provisioned by a test
+harness with a fake Telegram, because `aura identity create` and the cockpit need a real bot. It
+does not prove the lab VM either, or a real model.
+
 ### Mail accounts: connect and repair in Settings — measured 2026-11-23
 
 **Where accounts are managed.** Every identity adds and repairs its mailboxes in Settings → «Posta e calendario»
@@ -5981,7 +6021,11 @@ This does not measure an appliance's own SSD, a filesystem tuned differently fro
 ext4 defaults, or a power cut that also drops the host's cache.
 
 Postgres uses a seeded `0 1 * * * Europe/Rome` `backup_postgres` task, atomic dump promotion and 14-day
-retention. ArcadeDB loads `docker/arcadedb/backup.json`, covers all databases including
+retention. When `AURA_CRM_DB_PASSWORD` is set, the same task dumps the team CRM's database
+`aura_crm` as its own role, into `aura_crm-<UTC>.dump` with the same retention. A failure of
+either dump fails the task without discarding the other (2026-12-05, restore drill in
+`docs/superpowers/verification/2026-12-05-crm-relaticle-serves-aura-identities.md`). The CRM's
+uploaded files, in the `aura-crm-storage` volume, are not backed up. ArcadeDB loads `docker/arcadedb/backup.json`, covers all databases including
 new identities, and backs up every 60 minutes to a separate volume. Retention is
 `maxFiles=60` with hourly/daily/weekly/monthly buckets of 24/7/4/6.
 

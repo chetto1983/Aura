@@ -46,7 +46,7 @@ func TestCraftDesktopOnlyToolsAreLeftOut(t *testing.T) {
 	for _, server := range mcp.CraftServers {
 		source := mcp.CraftRecipeSource(server)
 		advertised := pinnedCraftTools(t, server)
-		hidden := craftHiddenTools[source]
+		hidden := hiddenTools[source]
 		for _, name := range hidden {
 			if !slices.Contains(toolNames(advertised), name) {
 				t.Errorf("%s: hidden %q is not a tool of the pinned version", server, name)

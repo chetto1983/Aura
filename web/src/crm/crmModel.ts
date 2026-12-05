@@ -1,0 +1,259 @@
+import type { TFunction } from 'i18next';
+import type { IColumnConfig } from '@svar-ui/react-grid';
+import type { ColumnConfig, KanbanCard } from '@svar-ui/react-kanban';
+import {
+  amountOf,
+  closeDateOf,
+  fieldText,
+  firstValue,
+  stageOf,
+  type CRMEntity,
+  type CRMOption,
+  type CRMRecord,
+} from './crmApi';
+import { HttpError } from '@/api/json';
+
+/** One grid row: the record's id and the texts its columns show. */
+export type CRMRow = Readonly<Record<string, string | number>> & { readonly id: string };
+
+/** Relaticle stores an amount without the currency the cockpit could show: the workspace's
+ * amount field carries no currency code (its default would be USD), so the number stands alone. */
+export function formatAmount(amount: number, language: string): string {
+  return new Intl.NumberFormat(language, { maximumFractionDigits: 0 }).format(amount);
+}
+
+/** The local calendar day of a wall-clock time, as YYYY-MM-DD, to compare with a close date. */
+export function localDay(ms: number): string {
+  const date = new Date(ms);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${String(date.getFullYear())}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+export function formatDay(day: string, language: string): string {
+  if (day === '') return '';
+  return new Intl.DateTimeFormat(language, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date(`${day}T12:00:00`));
+}
+
+const MINUTE_MS = 60_000;
+
+/** "5 minutes ago", "yesterday", "3 months ago": Atomic's last-activity column, in the locale's
+ * own words. */
+export function relativeTime(iso: string, now: number, language: string): string {
+  const format = new Intl.RelativeTimeFormat(language, { numeric: 'auto' });
+  const minutes = Math.round((Date.parse(iso) - now) / MINUTE_MS);
+  if (minutes === 0) return format.format(0, 'second');
+  const steps = [
+    [60, 'minute'],
+    [24, 'hour'],
+    [30, 'day'],
+    [12, 'month'],
+  ] as const;
+  let value = minutes;
+  for (const [size, unit] of steps) {
+    if (Math.abs(value) < size) return format.format(value, unit);
+    value = Math.round(value / size);
+  }
+  return format.format(value, 'year');
+}
+
+/** The two letters an avatar shows: the first of the first two words. */
+export function initials(name: string): string {
+  const words = name
+    .replace(/\[[^\]]*\]/g, ' ')
+    .trim()
+    .split(/\s+/);
+  return words
+    .slice(0, 2)
+    .map((word) => word.charAt(0).toUpperCase())
+    .join('');
+}
+
+/** A hue the same name always gets, so a person keeps their colour across lists. */
+export function avatarHue(name: string): number {
+  let hash = 0;
+  for (const char of name) hash = (hash * 31 + (char.codePointAt(0) ?? 0)) % 360;
+  return hash;
+}
+
+export interface RowContext {
+  readonly language: string;
+  readonly now: number;
+  readonly t: TFunction;
+}
+
+/** The second line under a name: a person's role at their company, a company's domain. */
+function subtitle(entity: CRMEntity, record: CRMRecord, t: TFunction): string {
+  const fields = record.attributes.custom_fields;
+  if (entity === 'companies') return firstValue(fields.domains);
+  const role = fieldText(fields.job_title);
+  const company = record.company?.name ?? '';
+  if (role !== '' && company !== '') return t('crm.row.roleAt', { role, company });
+  return role || company;
+}
+
+/** The labels of the toggle fields a record has on (a company's ICP), shown beside its name. */
+function badges(record: CRMRecord, toggles: readonly (readonly [string, string])[]): string {
+  return toggles
+    .filter(([code]) => record.attributes.custom_fields[code] === true)
+    .map(([, label]) => label)
+    .join(' ');
+}
+
+export function crmRow(
+  entity: CRMEntity,
+  record: CRMRecord,
+  context: RowContext,
+  toggles: readonly (readonly [string, string])[] = [],
+): CRMRow {
+  const { attributes } = record;
+  const { language, now, t } = context;
+  const fields = attributes.custom_fields;
+  const updated = relativeTime(attributes.updated_at, now, language);
+  const named = {
+    id: record.id,
+    name: attributes.name,
+    subtitle: subtitle(entity, record, t),
+    badges: badges(record, toggles),
+  };
+  switch (entity) {
+    case 'people':
+      return {
+        ...named,
+        email: firstValue(fields.emails),
+        phone: firstValue(fields.phone_number),
+        updated,
+      };
+    case 'companies':
+      return {
+        ...named,
+        people: attributes.people_count ?? 0,
+        deals: attributes.opportunities_count ?? 0,
+        updated,
+      };
+    case 'opportunities':
+      return {
+        id: record.id,
+        name: attributes.name,
+        company: record.company?.name ?? '',
+        stage: fieldText(fields.stage),
+        amount: formatAmount(amountOf(record), language),
+        close_date: formatDay(closeDateOf(record), language),
+        updated,
+      };
+  }
+}
+
+const COLUMN_KEYS: Readonly<Record<CRMEntity, readonly (readonly [string, string, number])[]>> = {
+  people: [
+    ['email', 'email', 240],
+    ['phone', 'phone', 160],
+    ['updated', 'updated', 150],
+  ],
+  companies: [
+    ['people', 'people', 110],
+    ['deals', 'deals', 110],
+    ['updated', 'updated', 150],
+  ],
+  opportunities: [
+    ['company', 'company', 220],
+    ['stage', 'stage', 190],
+    ['amount', 'amount', 120],
+    ['close_date', 'closeDate', 130],
+  ],
+};
+
+/** The name column: contacts and companies show it with an avatar and a second line. */
+export function crmColumns(
+  entity: CRMEntity,
+  t: TFunction,
+  nameCell?: IColumnConfig['cell'],
+): IColumnConfig[] {
+  return [
+    {
+      id: 'name',
+      header: t('crm.columns.name'),
+      flexgrow: 1,
+      resize: true,
+      ...(nameCell !== undefined && entity !== 'opportunities' ? { cell: nameCell } : {}),
+    },
+    ...COLUMN_KEYS[entity].map(([id, label, width]) => ({
+      id,
+      header: t(`crm.columns.${label}`),
+      width,
+      resize: true,
+    })),
+  ];
+}
+
+/** A pipeline card: the deal, where it sits, and what its template shows. */
+export interface DealCard extends KanbanCard {
+  readonly id: string;
+  readonly label: string;
+  readonly column: string;
+  readonly amount: number;
+  readonly closeDate: string;
+  readonly company: string;
+  readonly contact: string;
+}
+
+export const NO_STAGE = '__none__';
+
+/** Ten stages side by side: narrow enough that most of the pipeline shows on a laptop screen. */
+const STAGE_WIDTH = 264;
+
+export function dealCard(record: CRMRecord): DealCard {
+  return {
+    id: record.id,
+    label: record.attributes.name,
+    column: stageOf(record) || NO_STAGE,
+    amount: amountOf(record),
+    closeDate: closeDateOf(record),
+    company: record.company?.name ?? '',
+    contact: record.contact?.name ?? '',
+  };
+}
+
+/** The pipeline's columns are the stage field's options, in the schema's order, each with the
+ * count and the sum of its deals in the header. A deal without a stage gets a column of its own
+ * only when one exists. */
+export function stageColumns(
+  stages: readonly CRMOption[],
+  cards: readonly DealCard[],
+  summary: (count: number, amount: number) => string,
+  noStage: string,
+): ColumnConfig[] {
+  const columns: ColumnConfig[] = stages.map((stage) => ({
+    id: stage.id,
+    label: stage.label,
+    width: STAGE_WIDTH,
+  }));
+  if (cards.some((card) => card.column === NO_STAGE))
+    columns.push({ id: NO_STAGE, label: noStage });
+  return columns.map((column) => ({
+    ...column,
+    summaries: [
+      {
+        id: 'total',
+        calculate: (columnCards) => columnCards as readonly DealCard[],
+        format: (columnCards: readonly DealCard[]) =>
+          summary(
+            columnCards.length,
+            columnCards.reduce((sum, card) => sum + card.amount, 0),
+          ),
+      },
+    ],
+  }));
+}
+
+/** The sentence for a failed read, from the route's error code (crm_api_errors.go). */
+export function crmErrorText(error: unknown, t: TFunction): string {
+  if (!(error instanceof HttpError)) return t('crm.errors.generic');
+  return t(`crm.errors.${error.reason}`, {
+    message: error.detail,
+    defaultValue: t('crm.errors.generic'),
+  });
+}

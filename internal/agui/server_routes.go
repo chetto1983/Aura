@@ -85,6 +85,7 @@ func (s *Server) Mux() http.Handler {
 	s.registerMCPViewRoutes(mux)
 	s.registerFileRoutes(mux)
 	s.registerBoardRoutes(mux)
+	s.registerCRMRoutes(mux)
 	s.registerMailWatchRoutes(mux)
 	s.registerDocumentRoutes(mux)
 	// GRAPH-01 read-only graph-explorer routes (Phase 27 plan 27-02): GET /api/graph/schema

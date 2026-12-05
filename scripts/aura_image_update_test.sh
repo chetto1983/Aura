@@ -185,7 +185,7 @@ apply_case() { # <memory: running|stopped> <readyz: ready|never>
     sync_payload() { UPDATER_CHANGED=0; }
     relink_enabled_units() { echo relink >>steps; }
     retire_env_keys() { :; }
-    ensure_cloudflared_edge_env() { :; }
+    ensure_edge_sidecar_env() { :; }
     bash() { [[ "$1" == scripts/appliance_posture.sh ]] || fail 'unexpected bash'; }
     record_mcp_sidecars() { :; }
     container_image_id() { echo image-id; }
@@ -417,11 +417,14 @@ echo "ok: keys no compose file reads any more are removed from .env, and nothing
   IMAGE_HOME=registry.elsewhere/home
   mkdir -p "$INSTALL_DIR"
   printf 'AURA_IMAGE=registry.elsewhere/home/aura:edge\n' >"$INSTALL_DIR/.env"
-  ensure_cloudflared_edge_env >/dev/null
-  grep -qx "AURA_CLOUDFLARED_IMAGE=registry.elsewhere/home/aura-cloudflared:edge" "$INSTALL_DIR/.env" ||
-    fail "the cloudflared default does not follow IMAGE_HOME: $(cat "$INSTALL_DIR/.env")"
+  ensure_edge_sidecar_env >/dev/null
+  for image in cloudflared crm; do
+    grep -qx "AURA_${image^^}_IMAGE=registry.elsewhere/home/aura-${image}:edge" "$INSTALL_DIR/.env" &&
+      grep -qx "AURA_${image^^}_PULL_POLICY=always" "$INSTALL_DIR/.env" ||
+      fail "the ${image} default does not follow IMAGE_HOME: $(cat "$INSTALL_DIR/.env")"
+  done
 )
-echo "ok: the cloudflared default names IMAGE_HOME"
+echo "ok: the cloudflared and crm defaults name IMAGE_HOME"
 
 # A service reads a bind-mounted payload file only when it starts, and `compose up` does not
 # recreate it for a changed file: the services mounting a changed path are restarted, a

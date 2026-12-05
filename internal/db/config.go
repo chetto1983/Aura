@@ -19,6 +19,7 @@ type Config struct {
 	MigrateURL      string        // role aura_migrate — DDL only (PRD amendment #17, D-07)
 	BootstrapURL    string        // role POSTGRES_USER (superuser) — CREATE ROLE bootstrap
 	Password        string        // shared password for both application roles
+	CRMPassword     string        // role aura_crm, owner of the team CRM's database (AURA_CRM_DB_PASSWORD)
 	MaxConns        int32         // default 10
 	MinConns        int32         // default 1
 	MaxConnIdleTime time.Duration // default 30s

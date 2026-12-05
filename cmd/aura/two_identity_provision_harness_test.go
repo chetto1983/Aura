@@ -94,8 +94,10 @@ type musrProvisionTestEnv struct {
 // cmd/aura/serve_onboarding.go's buildOnboardingService, reusing the SAME production
 // adapter types (authulaCoreAdapter, auraLegAdapter, recoverySetupAdapter,
 // buildProvisioningPorts, buildArcadeMemoryProvisioner, sandboxProvisionerFor,
-// buildSandboxRouter) — the only substitution is the D-08 fake TelegramMint, wired here
-// at the test's own composition root, never inside production code.
+// buildSandboxRouter). Two differences: the D-08 fake TelegramMint, wired here at the test's
+// own composition root, never inside production code; and no Grants, because this provider
+// has no MCP OAuth server and this database installs no sidecar to grant. The saga's grants
+// call is agui's TestProvisionMintsTheNewIdentitysFirstPartyGrants.
 func musrBuildProvisionService(t *testing.T, pool *pgxpool.Pool) (agui.OnboardingService, *musrProvisionTestEnv) {
 	t.Helper()
 

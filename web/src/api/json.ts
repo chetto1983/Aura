@@ -61,12 +61,14 @@ export async function getJSON<T>(url: string, signal?: AbortSignal): Promise<T> 
     ...(signal !== undefined ? { signal } : {}),
   });
   if (!res.ok) {
-    throw new HttpError(res.status);
+    throw await httpErrorFrom(res);
   }
   return (await res.json()) as T;
 }
 
-function jsonRequest(
+/** A JSON request as the write boundary expects it, its Response untouched: for a caller that reads
+ * the status or a header (an import counting created against updated, or honouring Retry-After). */
+export function jsonRequest(
   method: string,
   url: string,
   body: unknown,
@@ -84,7 +86,7 @@ function jsonRequest(
 export async function postJSON<T>(url: string, body: unknown): Promise<T> {
   const res = await jsonRequest('POST', url, body);
   if (!res.ok) {
-    throw new HttpError(res.status);
+    throw await httpErrorFrom(res);
   }
   return (await res.json()) as T;
 }

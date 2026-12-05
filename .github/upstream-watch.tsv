@@ -11,8 +11,12 @@
 # gofer-upstream: the parent of chetto1983/gofer, whose `aura` branch the aura-gofer image is built
 #   from. The fork sits on ecb50a0 (2026-11-17); upstream has moved since, so this row stays red
 #   until upstream is merged into the fork and the merge is reviewed.
+# relaticle: the team CRM docker/aura-crm builds on. Dependabot moves its minors and patches and
+#   ignores majors, so a new release turns this row red until it is reviewed: the release notes, the
+#   files aura.patch edits, the 39-tool list the CRM tables pin.
 pim-upstream	MarimerLLC/adjutant	commit	main	3b2762b7bddde041219e0ab2dfc821b2db08cf3c
 whatsapp-upstream	lharries/whatsapp-mcp	commit	main	7d6a06dcdce1f01dfb24f60e1030d5efba9f3b88
 whatsmeow	tulir/whatsmeow	commit	main	f669d7f55764df4aa99d7fa06eb01fb802ceffe2
 llama.cpp	ggml-org/llama.cpp	release	-	v0.8.0
 gofer-upstream	cristianadrielbraun/gofer	commit	master	ecb50a0723601050972e3ef876d815c6c449c7a9
+relaticle	relaticle/relaticle	release	-	v3.14.1

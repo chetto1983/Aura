@@ -67,19 +67,29 @@ mkdir "$fixture/duplicates"
 )
 echo 'ok: migration resolves duplicates, preserves other values, and refuses unknown profiles'
 
-mkdir "$fixture/gofer-key"
+mkdir "$fixture/sidecar-secrets"
 (
-  cd "$fixture/gofer-key"
+  cd "$fixture/sidecar-secrets"
   printf 'AURA_PROFILE=single_user_hardened\nAURA_GOFER_SECRET_KEY=\nKEEP=value\n' > .env
-  bash "$repo_root/scripts/appliance_posture.sh" .env >/dev/null
-  [[ "$(grep -c '^AURA_GOFER_SECRET_KEY=' .env)" == 1 ]]
+  bash "$repo_root/scripts/appliance_posture.sh" .env >out
+  for key in AURA_GOFER_SECRET_KEY AURA_CRM_DB_PASSWORD AURA_CRM_APP_KEY; do
+    [[ "$(grep -c "^${key}=" .env)" == 1 ]] || { echo "FAIL: ${key} is not set once" >&2; exit 1; }
+    grep -qx "appliance: ${key} generated." out
+  done
   grep -qE '^AURA_GOFER_SECRET_KEY=[0-9a-f]{64}$' .env
+  grep -qE '^AURA_CRM_DB_PASSWORD=[0-9a-f]{64}$' .env
+  [[ "$(sed -n 's/^AURA_CRM_APP_KEY=base64://p' .env | base64 -d | wc -c)" == 32 ]]
   grep -qx 'KEEP=value' .env
+  ! grep -qE "$(sed -n 's/^AURA_CRM_[A-Z_]*=//p' .env | paste -sd'|' | sed 's/[+/]/./g')" out
   cp .env before.env
+  bash "$repo_root/scripts/appliance_posture.sh" .env >out
+  cmp -s .env before.env || { echo 'FAIL: an update replaced a sidecar secret' >&2; exit 1; }
+  [[ ! -s out ]]
+  printf 'AURA_GOFER_SECRET_KEY=kept-as-written\nAURA_CRM_DB_PASSWORD=kept\nAURA_CRM_APP_KEY=base64:kept\n' > .env
   bash "$repo_root/scripts/appliance_posture.sh" .env >/dev/null
-  cmp -s .env before.env || { echo 'FAIL: an update replaced the Gofer key' >&2; exit 1; }
-  printf 'AURA_GOFER_SECRET_KEY=kept-as-written\n' > .env
-  bash "$repo_root/scripts/appliance_posture.sh" .env >/dev/null
-  [[ "$(grep -c '^AURA_GOFER_SECRET_KEY=' .env)" == 1 ]] && grep -qx 'AURA_GOFER_SECRET_KEY=kept-as-written' .env
+  grep -qx 'AURA_GOFER_SECRET_KEY=kept-as-written' .env
+  grep -qx 'AURA_CRM_DB_PASSWORD=kept' .env
+  grep -qx 'AURA_CRM_APP_KEY=base64:kept' .env
+  [[ "$(grep -c '^AURA_' .env)" == 5 ]]
 )
-echo 'ok: an update gives Gofer a sealing key once and never replaces one'
+echo 'ok: an update gives Gofer and the CRM their secrets once, never prints one and never replaces one'

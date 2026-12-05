@@ -8,6 +8,7 @@ package handlers
 
 import (
 	"context"
+	"os"
 	"testing"
 
 	"github.com/chetto1983/aura/internal/testenv"
@@ -24,5 +25,8 @@ func TestBackupNetworkPostgresLive(t *testing.T) {
 	}
 	if !containsFileWith(dir, "postgres-", ".dump") {
 		t.Fatalf("expected a dump artifact in %s, got none (summary: %s)", dir, summary)
+	}
+	if os.Getenv("AURA_CRM_DB_PASSWORD") != "" && !containsFileWith(dir, "aura_crm-", ".dump") {
+		t.Fatalf("AURA_CRM_DB_PASSWORD is set, want the team CRM's dump in %s too (summary: %s)", dir, summary)
 	}
 }
