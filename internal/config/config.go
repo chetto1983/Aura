@@ -200,6 +200,9 @@ type Config struct {
 	ObjectStoreAccessKey         string        // AURA_OBJECTSTORE_ACCESS_KEY — S3 access key
 	ObjectStoreSecretKey         string        // AURA_OBJECTSTORE_SECRET_KEY — S3 secret key
 	ObjectStorePathStyle         bool          // AURA_OBJECTSTORE_PATH_STYLE — Garage requires path-style by default
+	CRMObjectStoreBucket         string        // AURA_CRM_OBJECTSTORE_BUCKET — the team CRM's files, on the same store
+	CRMObjectStoreAccessKey      string        // AURA_CRM_OBJECTSTORE_ACCESS_KEY — the CRM's own key; unset, its files are not backed up
+	CRMObjectStoreSecretKey      string        // AURA_CRM_OBJECTSTORE_SECRET_KEY
 	GarageRPCSecret              string        // GARAGE_RPC_SECRET — Garage inter-node RPC secret (upstream name; D-13/PROF-03)
 	AssetMaxDocumentBytes        int           // AURA_ASSET_MAX_DOCUMENT_BYTES — document upload ceiling
 	AssetMaxImageBytes           int           // AURA_ASSET_MAX_IMAGE_BYTES — image upload ceiling
@@ -479,6 +482,9 @@ func loadBase() *Config {
 		ObjectStoreAccessKey:      envDefault("AURA_OBJECTSTORE_ACCESS_KEY", defaultObjectStoreAccessKey),
 		ObjectStoreSecretKey:      envDefault("AURA_OBJECTSTORE_SECRET_KEY", defaultObjectStoreSecretKey),
 		ObjectStorePathStyle:      envutil.BoolDefault("AURA_OBJECTSTORE_PATH_STYLE", true),
+		CRMObjectStoreBucket:      envDefault("AURA_CRM_OBJECTSTORE_BUCKET", "aura-crm"),
+		CRMObjectStoreAccessKey:   os.Getenv("AURA_CRM_OBJECTSTORE_ACCESS_KEY"),
+		CRMObjectStoreSecretKey:   os.Getenv("AURA_CRM_OBJECTSTORE_SECRET_KEY"),
 		// D-13: declared Garage durability intent + inter-node RPC secret. Config-contract
 		// READS only (validation surface, plan 04) — NOT runtime enforcement; keeping
 		// docker/garage/garage.toml in sync is a deployment follow-on, not this phase.

@@ -161,23 +161,23 @@ function Task({ task, onEdit }: { readonly task: CRMRecord; readonly onEdit: Pro
   );
 }
 
-/** A note: its title, the day it was written, and its text as the CRM stored it. */
+/** A note: its title, the day it was written and by whom, and its text as the CRM stored it. */
 function Note({ note, onEdit }: { readonly note: CRMRecord; readonly onEdit: Props['onEdit'] }) {
   const { i18n } = useTranslation();
   const body = fieldText(note.attributes.custom_fields.body);
   return (
     <div className="flex flex-col gap-1">
-      <div className="flex items-baseline justify-between gap-2">
-        <Title
-          record={note}
-          onOpen={() => {
-            onEdit('notes', note);
-          }}
-        />
-        <span className="shrink-0 text-xs text-text-muted">
-          {formatDay(note.attributes.created_at.slice(0, 10), i18n.language)}
-        </span>
-      </div>
+      <Title
+        record={note}
+        onOpen={() => {
+          onEdit('notes', note);
+        }}
+      />
+      {/* Under the title, free to wrap: a long address never narrows the title. */}
+      <span className="text-xs break-words text-text-muted">
+        {formatDay(note.attributes.created_at.slice(0, 10), i18n.language)}
+        {note.creator ? ` · ${note.creator.name}` : ''}
+      </span>
       {body !== '' && !blankHtml(body) && (
         <RichTextEditor
           // The editor reads its value once: an edited note is a new document.

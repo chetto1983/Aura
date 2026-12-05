@@ -4038,7 +4038,7 @@ contacts from the identity's own Gofer address book (`GET /api/crm/address-book?
 `search_contacts` on the `mail` mount). Each row goes, one at a time, through Relaticle's REST
 upsert, matched on a person's first email or a company's domain, as the person who clicked; a row
 without that value goes through the plain create (`POST /api/crm/{entity}`, Relaticle's MCP
-`create-*` tool), so it is added again on every import. The overlay's `merge` adds the stored emails, phones and domains to
+`create-*` tool), only when no record of the entity holds its name (below). The overlay's `merge` adds the stored emails, phones and domains to
 the row's instead of replacing them, and the daemon always sends it. A person's company is found by
 its website or its name in any letter case, or created once per import; a name two companies hold
 stops the row with its reason, and so does a lookup, by domain or by name, that finds fewer than
@@ -4088,8 +4088,19 @@ stack in Claude's cloud container, with two identities and this session as the m
   identities in turn, and the two seeded deals moved back to their first stages.
 
 This does not prove the lab VM or a real model, and it does not undo a delete: a deleted record
-leaves the cockpit and the agent, not the database or its nightly dump. The panel shows a note's
-date, not its author.
+leaves the cockpit and the agent, not the database or its nightly dump.
+
+**A row without an email or a website stops on a namesake (prd.md §13, 2026-12-05).** Until now
+such a row, from a CSV file or the address book, was created on every import, beside the record it
+named (operator: no implicit rule that can hide a duplicate). Now it is created only when no record
+of the entity holds its name, letter case and spaces aside (`$contains`, then an exact comparison).
+A namesake stops the row with `crm_name_exists`, and a page of names that does not settle it with
+`crm_name_unsure`; the person adds the email or the website, or edits the record. Measured on the
+same stack: a file with "Marco Ferraris" (seeded, with an email), "marco  ferraris" and a new name,
+all without an email, gave 1 added and 2 stopped, then 0 added and 3 stopped when imported again.
+The panel now also shows a note's author, read from Relaticle (`include=creator`). This does not
+prove two different people who share a name: the second must be added from the form, or with an
+email.
 
 ### Mail accounts: connect and repair in Settings — measured 2026-11-23
 
@@ -6085,7 +6096,7 @@ retention. When `AURA_CRM_DB_PASSWORD` is set, the same task dumps the team CRM'
 `aura_crm` as its own role, into `aura_crm-<UTC>.dump` with the same retention. A failure of
 either dump fails the task without discarding the other (2026-12-05, restore drill in
 `docs/superpowers/verification/2026-12-05-crm-relaticle-serves-aura-identities.md`). The CRM's
-uploaded files, in the `aura-crm-storage` volume, are not backed up. ArcadeDB loads `docker/arcadedb/backup.json`, covers all databases including
+uploaded files are in Garage and in the object backup (below). ArcadeDB loads `docker/arcadedb/backup.json`, covers all databases including
 new identities, and backs up every 60 minutes to a separate volume. Retention is
 `maxFiles=60` with hourly/daily/weekly/monthly buckets of 24/7/4/6.
 
@@ -6095,8 +6106,8 @@ backups restored Postgres and ArcadeDB. Nothing restored Garage, so every upload
 while Documenti still listed nine of them.
 
 What the job does:
-- It copies each bucket Aura holds a key for (the shared bucket and each identity's own) with
-  that bucket's own key, into `AURA_BACKUP_DIR/objects/<bucket>/`: one sha256-named blob per
+- It copies each bucket Aura holds a key for (the shared bucket, the team CRM's and each
+  identity's own) with that bucket's own key, into `AURA_BACKUP_DIR/objects/<bucket>/`: one sha256-named blob per
   version, plus `manifest.json`.
 - It downloads only what changed.
 - It keeps a deleted or replaced version for 14 days, then deletes it with its blob.
@@ -6106,6 +6117,27 @@ What the job does:
 restoring as of before the wipe, because the first run after a wipe records every file as
 deleted. The job copies nothing off the host. Spec:
 `docs/superpowers/specs/2026-10-19-object-backup-design.md`.
+
+**The team CRM's files are in Garage and in the object backup (prd.md §17, 2026-12-05).**
+Relaticle writes its media library (the agent's `upload-file` and `create-upload-url`, the
+attachments) through Laravel's `s3` disk (`MEDIA_DISK=s3`) to the `aura-crm` bucket, with a key of its
+own that `scripts/install_env.sh` generates and `garage-bootstrap` imports and allows on that
+bucket only. Aura holds the same key, so `backup_objects` copies the bucket beside the shared
+one. Its default disk and the `public` disk stay on the `aura-crm-storage` volume, outside the
+backup: Relaticle pins company and workspace logos to `public` (`Company.php`, `useDisk`), and
+otherwise only its own UI writes them (imports, profile photos), where no Aura identity logs in.
+Like the shared bucket, a lost `aura-crm` bucket or key is put back by `garage-bootstrap` at
+`docker compose up`, not by the restore; a running Garage refuses a deleted key's ID, so there
+the key pair is generated anew first (`docs/BACKUP-RESTORE.md`). Half a key pair fails every
+`backup_objects` run by name and the other buckets are still copied (review of #348). Measured in a cloud container with the model in the
+loop: the agent's 70-byte PNG landed in `aura-crm` (media row `disk=s3`); `run_now` on
+`backup_objects` copied it; deleted from Garage, the media URL answered 404, and
+`aura objectstore restore --bucket aura-crm` put it back byte for byte (200). With the bucket
+and key deleted, the restore failed and named the bucket; after the bootstrap with a new key it
+succeeded. Not proven: the lab VM; files Relaticle wrote to the volume before the switch, which
+stay readable there and outside the backup; an upload through `create-upload-url`'s PUT
+(only the base64 path ran). Verification:
+`docs/superpowers/verification/2026-12-05-crm-administration.md`.
 
 The restore drill covers Postgres, conversation sidecars, Garage and a tenant-shaped
 ArcadeDB database, with checksum and cleanup verification. Restore targets are new and

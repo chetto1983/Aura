@@ -172,6 +172,7 @@ export function CRMImportDialog({ entity, schema }: Props) {
           {run.state === 'done' && file !== null && (
             <>
               <CRMImportSummary
+                entity={entity}
                 result={run.result}
                 rows={rows}
                 file={{ csv: file.csv, name: file.name }}

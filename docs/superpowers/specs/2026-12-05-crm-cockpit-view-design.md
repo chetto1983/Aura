@@ -546,7 +546,8 @@ The design:
   `MISURA.DUE@` and `misura.due.lavoro@`, kept all three once; `+39 011 555 9001` matched the stored
   `+390115559001`. Proposable upstream with the Italian.
 - **Rows without the match value** (a contact with no email) are created through the existing
-  `POST /api/crm/{entity}`.
+  `POST /api/crm/{entity}`, only when no record of the entity holds their name; a namesake stops
+  the row (`crm_name_exists`, 2026-12-05, the operator's rule against implicit duplicates).
 - **A people file's company column links the person (2026-12-05, measured).** A cell that reads as
   a web address is matched on the company's `domains` (`$has_any`, which canonicalises a full URL);
   anything else on its name. Relaticle's `$eq` on a name minds letter case and `$contains` does

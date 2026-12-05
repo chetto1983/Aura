@@ -114,10 +114,12 @@ describe('CRMRecordPanel', () => {
     const panel = await screen.findByRole('complementary', { name: 'Marco Ferraris' });
     expect(await within(panel).findByText('Chiamata con Marco')).toBeTruthy();
     expect(within(panel).getByText('<p>Vuole il preventivo</p>')).toBeTruthy();
+    expect(within(panel).getByText('5 dic 2026 · carla@aura.test')).toBeTruthy();
     const notes = urls.find((url) => url.startsWith('/api/crm/notes?')) ?? '';
     expect(new URL(notes, 'http://x').searchParams.get('filter')).toBe(
       JSON.stringify({ people: { $in: ['p-1'] } }),
     );
+    expect(new URL(notes, 'http://x').searchParams.get('include')).toBe('creator');
     fireEvent.click(within(panel).getByRole('button', { name: 'Aggiungi una nota' }));
     expect(await within(panel).findByText('Nuova nota')).toBeTruthy();
     fireEvent.change(within(panel).getByLabelText('Titolo'), {

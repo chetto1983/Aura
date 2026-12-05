@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next';
 import type { CRMEntity, CRMSchema, CRMSchemaField, CRMWrite } from '../crmApi';
 import { fieldKind } from '../crmForm';
+import { spaced } from './nameLookup';
 
 /**
  * An import's file: read with papaparse (delimiter guessed, `;` from Italian Excel included),
@@ -196,7 +197,8 @@ export function importRows(
       const cell = (cells[column] ?? '').trim();
       if (target === '' || cell === '') return;
       if (target === NAME_TARGET) {
-        name = cell;
+        // As a person types it: the namesake lookup finds a name with its spaces collapsed.
+        name = spaced(cell);
         return;
       }
       if (target === COMPANY_TARGET) {

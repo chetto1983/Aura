@@ -45,6 +45,7 @@ export interface CRMRecord {
   readonly attributes: CRMAttributes;
   readonly company?: CRMRelated | null;
   readonly contact?: CRMRelated | null;
+  readonly creator?: CRMMember | null;
 }
 
 export interface CRMPage {
@@ -65,7 +66,6 @@ export interface CRMShow {
   readonly data: CRMRecord & {
     readonly people?: readonly CRMRelated[];
     readonly opportunities?: readonly CRMRelated[];
-    readonly creator?: CRMMember | null;
     readonly accountOwner?: CRMMember | null;
   };
 }
@@ -98,11 +98,16 @@ export const LIST_INCLUDE: Readonly<Record<CRMKind, readonly string[]>> = {
   people: ['company'],
   companies: ['peopleCount', 'opportunitiesCount'],
   opportunities: ['company', 'contact'],
-  notes: [],
+  // A team's note says who wrote it.
+  notes: ['creator'],
   tasks: [],
 };
 
-export function fetchCRMList(entity: CRMKind, query: CRMListQuery = {}): Promise<CRMPage> {
+export function fetchCRMList(
+  entity: CRMKind,
+  query: CRMListQuery = {},
+  signal?: AbortSignal,
+): Promise<CRMPage> {
   const params = new URLSearchParams();
   if (query.page !== undefined && query.page > 1) params.set('page', String(query.page));
   if (query.q !== undefined && query.q.trim() !== '') params.set('q', query.q.trim());
@@ -111,7 +116,7 @@ export function fetchCRMList(entity: CRMKind, query: CRMListQuery = {}): Promise
   const include = query.include ?? LIST_INCLUDE[entity];
   if (include.length > 0) params.set('include', include.join(','));
   const search = params.toString();
-  return getJSON<CRMPage>(`${crmBase}/${entity}${search === '' ? '' : `?${search}`}`);
+  return getJSON<CRMPage>(`${crmBase}/${entity}${search === '' ? '' : `?${search}`}`, signal);
 }
 
 export function fetchCRMRecord(
