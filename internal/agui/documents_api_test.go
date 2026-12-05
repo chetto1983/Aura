@@ -56,6 +56,11 @@ func (f *fakeDocumentsStore) Document(_ context.Context, id, documentID string) 
 	return docfields.DocumentDetail{ID: documentID}, f.note(id, "document", documentID)
 }
 
+func (f *fakeDocumentsStore) Similar(_ context.Context, id, documentID string) (docfields.Similar, error) {
+	return docfields.Similar{Documents: []docfields.DocumentRef{{ID: "d2", FileName: "b.pdf"}}, Legs: "dense"},
+		f.note(id, "similar", documentID)
+}
+
 func (f *fakeDocumentsStore) ApplyToDocuments(_ context.Context, id string, ids []string, d docfields.Diff) error {
 	f.ids, f.diff = ids, d
 	return f.note(id, "apply", ids...)
@@ -181,6 +186,21 @@ func TestDocumentsPatchAppliesTheDiffToThatDocument(t *testing.T) {
 	}
 }
 
+func TestDocumentsSimilarAnswersTheRankedNamesForThePrincipal(t *testing.T) {
+	store := &fakeDocumentsStore{}
+	code, body := documentsRequest(t, documentsServer(store), http.MethodGet, "/api/documents/d1/similar", "")
+	documents, _ := body["documents"].([]any)
+	if code != http.StatusOK || body["legs"] != "dense" || len(documents) != 1 {
+		t.Fatalf("similar = %d %v", code, body)
+	}
+	if first, _ := documents[0].(map[string]any); first["id"] != "d2" || first["file_name"] != "b.pdf" {
+		t.Fatalf("similar documents = %v", documents)
+	}
+	if store.identity != documentsOwner || store.calls[len(store.calls)-1] != "similar" {
+		t.Fatalf("store asked as %q: %v", store.identity, store.calls)
+	}
+}
+
 // Another identity's document is not found, never forbidden: the answer must not tell the two
 // apart.
 func TestDocumentsAnotherIdentitysDocumentIs404(t *testing.T) {
@@ -190,6 +210,7 @@ func TestDocumentsAnotherIdentitysDocumentIs404(t *testing.T) {
 		{http.MethodGet, "/api/documents/theirs", ""},
 		{http.MethodPatch, "/api/documents/theirs", `{"set":[{"field":"tag","value_key":"g"}]}`},
 		{http.MethodPost, "/api/documents/theirs/review", ""},
+		{http.MethodGet, "/api/documents/theirs/similar", ""},
 		{http.MethodPost, "/api/documents/bulk", `{"selection":{"ids":["mine","theirs"]},"diff":{"set":[{"field":"tag","value_key":"g"}]}}`},
 	} {
 		if code, body := documentsRequest(t, s, c.method, c.path, c.body); code != http.StatusNotFound || body["error"] != "not_found" {

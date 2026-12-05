@@ -7,7 +7,8 @@ import { useCapabilities } from '@/admin/useAdmin';
 
 const LIBRARY = readDocumentQuery('file_type=all');
 
-function DuplicateLink({ doc }: { readonly doc: DocumentRef }) {
+/** A link that opens another document's detail over the whole library. */
+export function DocumentRefLink({ doc }: { readonly doc: DocumentRef }) {
   return (
     <Link
       className="break-all text-info underline"
@@ -35,7 +36,7 @@ export function DocumentDuplicates({
       <ul className="mt-1 space-y-1">
         {duplicates.map((doc) => (
           <li key={doc.id}>
-            <DuplicateLink doc={doc} />
+            <DocumentRefLink doc={doc} />
           </li>
         ))}
       </ul>
@@ -62,7 +63,7 @@ export function UploadDuplicates({ documentId }: { readonly documentId: string }
       <ul className="ml-4 list-disc">
         {duplicates.map((doc) => (
           <li key={doc.id}>
-            <DuplicateLink doc={doc} />
+            <DocumentRefLink doc={doc} />
           </li>
         ))}
       </ul>

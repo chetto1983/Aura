@@ -25,6 +25,7 @@ type documentsStore interface {
 	List(ctx context.Context, identityID string, q docfields.ListQuery) (docfields.ListResult, error)
 	Select(ctx context.Context, identityID string, q docfields.ListQuery, exclude []string) ([]string, error)
 	Document(ctx context.Context, identityID, documentID string) (docfields.DocumentDetail, error)
+	Similar(ctx context.Context, identityID, documentID string) (docfields.Similar, error)
 	ApplyToDocuments(ctx context.Context, identityID string, documentIDs []string, d docfields.Diff) error
 	ReviewDocuments(ctx context.Context, identityID string, documentIDs []string) error
 	Labels(ctx context.Context, identityID string, kind docfields.Kind) ([]docfields.Label, error)
@@ -43,6 +44,7 @@ func (s *Server) registerDocumentRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+documentsBase, s.documentsRoute(s.handleDocumentsList))
 	mux.HandleFunc("POST "+documentsBase+"/bulk", s.documentsRoute(s.handleDocumentsBulk))
 	mux.HandleFunc("GET "+documentsBase+"/{id}", s.documentsRoute(s.handleDocument))
+	mux.HandleFunc("GET "+documentsBase+"/{id}/similar", s.documentsRoute(s.handleDocumentSimilar))
 	mux.HandleFunc("PATCH "+documentsBase+"/{id}", s.documentsRoute(s.handleDocumentPatch))
 	mux.HandleFunc("POST "+documentsBase+"/{id}/review", s.documentsRoute(s.handleDocumentReview))
 	s.registerDocumentListRoutes(mux)
@@ -128,6 +130,15 @@ func (s *Server) handleDocument(w http.ResponseWriter, r *http.Request, store do
 		return
 	}
 	writeJSON(w, detail)
+}
+
+func (s *Server) handleDocumentSimilar(w http.ResponseWriter, r *http.Request, store documentsStore, identityID string) {
+	similar, err := store.Similar(r.Context(), identityID, r.PathValue("id"))
+	if err != nil {
+		writeDocumentsError(w, err)
+		return
+	}
+	writeJSON(w, similar)
 }
 
 func (s *Server) handleDocumentPatch(w http.ResponseWriter, r *http.Request, store documentsStore, identityID string) {

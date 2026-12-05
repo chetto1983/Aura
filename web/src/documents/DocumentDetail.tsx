@@ -10,6 +10,7 @@ import { DocumentHistory } from './DocumentHistory';
 import { DocumentContent } from './DocumentContent';
 import { DocumentDuplicates } from './DocumentDuplicates';
 import { DocumentPreview } from './DocumentPreview';
+import { DocumentSimilar } from './DocumentSimilar';
 import {
   fetchDocument,
   isEmptyDiff,
@@ -303,6 +304,7 @@ function DetailPage({
             <TabsTrigger value="details">{t('documents.detail.details')}</TabsTrigger>
             <TabsTrigger value="content">{t('documents.detail.content')}</TabsTrigger>
             <TabsTrigger value="history">{t('documents.detail.history')}</TabsTrigger>
+            <TabsTrigger value="similar">{t('documents.detail.similar')}</TabsTrigger>
             <TabsTrigger value="preview" className="lg:hidden">
               {t('documents.detail.preview')}
             </TabsTrigger>
@@ -323,6 +325,9 @@ function DetailPage({
                 </TabsContent>
                 <TabsContent value="history">
                   <DocumentHistory doc={doc} names={shown} />
+                </TabsContent>
+                <TabsContent value="similar">
+                  <DocumentSimilar id={doc.id} />
                 </TabsContent>
                 <TabsContent value="details">
                   <p className="mb-4 break-all text-xs text-text-muted">
