@@ -2056,6 +2056,11 @@ jobs:
     # replace pausable's 73 s with about 292 s, so the group takes about 2900 s, 135 minutes at 2.7,
     # until a runner's cache entries give their durations.
     #
+    # document_trash (2026-12-05) rides with media: filemanager_trash.go is 212 lines, about 90
+    # mutants, and internal/assets is cheap (0.46 s to run, about 2 s to link, measured in a cloud
+    # container), so at about 6 s a mutant on a runner about 600 s. That gives about 2450 s for
+    # media, so 110 minutes at 2.7, until a runner's cache entries give the duration.
+    #
     # This is not the concurrency the Stryker job warns against: every scope still runs
     # alone — one go-mutesting, one `go test` per mutant at a time — on a runner of its own,
     # exactly as it did inside the single job, so a timeout-sensitive mutant sees the same
@@ -2074,8 +2079,8 @@ jobs:
             scopes: elicitation_route gateway pausable pausable_clock sandbox identity_isolation profile_validation ssrf decide_floor decide_tick decide_wire mail_repair pim_account_relay pim_secret_fingerprint example_bank urgency_centroid shadow_report anthropic_request anthropic_stream anthropic_cost gateway_review
             timeout: 135
           - group: media
-            scopes: media_clamp media_watcher signin_flow signin_options signin_proxy
-            timeout: 85
+            scopes: media_clamp media_watcher signin_flow signin_options signin_proxy document_trash
+            timeout: 110
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

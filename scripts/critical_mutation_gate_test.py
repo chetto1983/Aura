@@ -164,6 +164,17 @@ class GoMutationParserTest(unittest.TestCase):
                 self.assertEqual(critical_mutation_gate.GO_SCOPES.get(scope), relative)
                 self.assertIn(scope, critical_mutation_gate.REQUIRED_SCOPE_IDS)
 
+    def test_the_document_trash_is_scoped(self) -> None:
+        # The purge is irreversible: what decides that a document is due, that it is still in the
+        # trash, and that its bytes go before its record (plan 2026-12-04-documents-paperless-
+        # behaviours, Task 5, and the final review's fix round). Scored by internal/assets' unit
+        # tests: the mutation job has no ArcadeDB.
+        self.assertEqual(
+            critical_mutation_gate.GO_SCOPES.get("document_trash"),
+            "internal/assets/filemanager_trash.go",
+        )
+        self.assertIn("document_trash", critical_mutation_gate.REQUIRED_SCOPE_IDS)
+
     def test_the_claude_route_files_are_scoped(self) -> None:
         # The request the Claude route sends, the stream it accepts as complete, and the
         # price and the log line each call leaves (plan 2026-11-27-anthropic-provider, Task 10).
