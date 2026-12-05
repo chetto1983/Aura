@@ -61,11 +61,14 @@ env:
   # (docs/superpowers/specs/2026-11-25-test-ledger-design.md §4.2).
   AURA_TEST_LEDGER_DIR: /tmp/aura-test-ledger
 
-# Cancel in-flight runs of the same ref when a new push lands (saves runner minutes
-# on rapid pushes; in-flight runs on other refs are untouched).
+# A push to master is never cancelled: GitHub keeps one run in progress and one pending per
+# group, a newer push replaces the pending one, and every run that starts gets its verdict. On
+# 2026-11-21..12-05, 98 of 151 master runs were cancelled, 42 after 30 minutes or more. LibreChat
+# (playwright-mock.yml) and Hermes (ci.yaml) follow the same rule. A pull request still cancels
+# its stale runs. Spec: docs/superpowers/specs/2026-12-05-ci-cycle-design.md.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build-and-lint:

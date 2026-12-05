@@ -46,6 +46,20 @@ def matrix_values(body: str, field: str) -> list[str]:
     return re.findall(rf"^\s+(?:- )?{field}: (.+)$", body, re.MULTILINE)
 
 
+class ConcurrencyTest(unittest.TestCase):
+    """A push to master is never cancelled (docs/superpowers/specs/2026-12-05-ci-cycle-design.md).
+
+    98 of 151 master runs from 2026-11-21 to 2026-12-05 were cancelled, 42 after 30 minutes or
+    more, and a cancelled commit never gets a verdict. A pull request still cancels its stale runs.
+    """
+
+    def test_only_pull_requests_cancel_a_run_in_progress(self) -> None:
+        for workflow in ("ci.yml", "skills.yml"):
+            with self.subTest(workflow=workflow):
+                block = workflow_text(workflow).split("\nconcurrency:\n", 1)[1].split("\n\n", 1)[0]
+                self.assertIn("cancel-in-progress: ${{ github.event_name == 'pull_request' }}", block)
+
+
 class StrykerJobTest(unittest.TestCase):
     def test_ci_reuses_stryker_incremental_results_across_commits(self) -> None:
         config = json.loads((REPO / "web/stryker.config.json").read_text(encoding="utf-8"))

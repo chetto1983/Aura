@@ -41,9 +41,10 @@ on:
 permissions:
   contents: read
 
+# A push to master is never cancelled, as in ci.yml.
 concurrency:
   group: skills-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # One definition for both jobs: the mutants run the same db_integration tests as the gate, so
 # they need the same Postgres, DSNs and directories.
