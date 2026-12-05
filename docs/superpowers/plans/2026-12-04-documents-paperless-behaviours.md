@@ -352,6 +352,9 @@ So the trash is built, and no gate is added.
 - **Test not written in Go:** `TestATrashedDocumentLeavesTheListAndSearch` is not a Go test. The
   ingest does that work, so the E2E checks it.
 - **E2E clean-up:** `cleanFiles` and the survival spec purge what they trash.
+- **Prefix:** `.aura-trash/`, not `trash/`. The final review found that `trash/` took over a folder
+  name the person could already use, and the file manager cannot create a dot segment. The
+  review's fix round is recorded in the verification file.
 - **E2E search:** the "agent's search" is `document_search` over `aura docs mcp`, as in the
   survival spec. No model was in the loop.
 - **E2E sweep:** the sweep is queued with `aura task run_now`. The cockpit's scheduler does not list

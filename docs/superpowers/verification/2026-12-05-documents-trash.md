@@ -96,6 +96,55 @@ Before the run, the same tree passed:
     confirmation, and the undo leaves after 10 s;
   - `tsc`, oxlint, prettier and the lint contract.
 
+## The final review's fix round
+
+The whole-branch review before the merge found two Important issues and eleven Minor ones in this
+task. The measurement above used `trash/`; everything below ran on `.aura-trash/`.
+
+- **I1, a trash that only half finished:** the record and the asset row reached the trash, but
+  removing the old bytes failed. The mark was then cleared on a record that was already under the
+  trash, so no list showed it and no sweep purged it. `relocate` now names that last step
+  (`errSourceLeft`). `TrashKey` keeps the entry, and the sweep purges it
+  (`TestATrashThatLeavesItsSourceKeepsTheEntry`).
+- **I2, a name taken from the person:** before this branch the file manager let a person create a
+  top-level `trash` folder. After the deploy that folder would have vanished from listings, the
+  index and downloads. The prefix is now `.aura-trash/`. `safeSegment` refuses a segment that starts
+  with a dot, so the file manager cannot create it. Go and the ingest changed in the same commit,
+  and `TestReservedPrefixesMatchTheIngest` still pins them together.
+- **Fixed:**
+  - **Concurrency (M1):** trash, restore and purge are serialized per identity, with
+    `keylock.Striped`, and the entry is re-read inside the lock. Before the fix, two concurrent
+    restores dropped the record. `TestTwoRestoresOfOneEntryRestoreItOnce` failed in 20 runs
+    without the lock, and passes with it.
+  - **Half-finished restore (M2):** a restore that leaves only the trashed copy behind is a restore.
+  - **Reserved restore target (M3):** a restore refuses an original key inside Aura's reserved
+    storage.
+  - **409 for a held name (M4):** `ErrDestinationHeld` now answers 409.
+  - **Gone entries (M4):** the sweep skips an entry that was restored after its list was read. A
+    restore whose bytes a half-done purge removed finishes that purge and answers 404.
+  - **`note=` kept (M6):** a bulk selection and a saved view keep `note=`.
+  - **No empty records (M8):** trashing a library row whose bytes are already gone writes no record.
+  - **Stale error (M9):** the Trash view drops an action's error once a later action works.
+  - **Search after back/forward (M10):** the search box remembers the values it sent that the route
+    has not shown yet. Any other route value, the back button with the focus in the box included,
+    replaces its text.
+- **Left, with the reason:**
+  - **M5, an upload between restore's check and its copy:** closing that gap needs a conditional
+    copy, and the object store interface has none. The file manager's move and rename have the same
+    gap.
+  - **M7, a deleted note's text stays in the history:** the history is the document's audit, as it
+    is for every value. The notes E2E asserts that a note's life is in it. Purging the record
+    removes the history.
+  - **M8, a label added to a trashed row before the next scan:** a library row outlives its bytes
+    until the next ingest scan, as it did for a final delete before this branch. The ingest owns
+    `IndexedDocument`, and Go does not write it.
+  - **M11, a folder trashed one file at a time:** each file costs one HEAD and one LIST. A failure
+    stops at the file it names, and what was trashed before it is in the Trash view.
+- **After the round:**
+  - the ingest image was rebuilt with `.aura-trash/**`, and its pytest suite passed (273);
+  - CI's whole live documents step passed: 17 passed in 5.2 min;
+  - the `docfields` live tier passed in 15.5 s.
+
 ## Not built, and why
 
 - **No confirmation before a delete.** The delete is now reversible, so the undo replaces it.
