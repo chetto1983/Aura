@@ -134,7 +134,9 @@ class GoGroupJobTest(unittest.TestCase):
         scopes = [scope for group in groups for scope in group]
         self.assertEqual(sorted(scopes), sorted(critical_mutation_gate.GO_SCOPES))
         self.assertEqual(len(scopes), len(set(scopes)), "a scope is measured by two groups")
-        self.assertLessEqual(len(groups), 3, "each group is a runner; keep the job count small")
+        # Each group is a runner. Five since 2026-12-05: two more runners halve the run, which
+        # turn-reading's eight scopes in series had held at 70 minutes (spec 2026-12-05-ci-cycle).
+        self.assertLessEqual(len(groups), 5, "each group is a runner; keep the job count small")
 
     def test_every_group_fits_the_runner_job_cap(self) -> None:
         timeouts = [int(value) for value in matrix_values(self.body, "timeout")]
