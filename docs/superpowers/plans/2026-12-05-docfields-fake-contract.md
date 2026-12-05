@@ -112,3 +112,12 @@ Operator (2026-12-05), on the gap spec decision 4 recorded: no automated test wi
   retrieval needs Postgres and the embedder. The test proves the store's side and the tool's,
   not the ranking.
 - **Result.** The whole `docfields` live tier passed with `-race` in 17.9 s.
+
+**Mutation, measured on master (2026-12-05).**
+- **The drop.** After Task 2, run 47521906471 scored `document_trash` at 94.92%, down from 96.61%.
+  Two mutants that discard `resolveStore`'s error survived: one in `Restore`, one in `Purge`.
+- **Why.** The "no identity" failure cases had reached the bucket only because the old fake
+  ignored the identity. `Memory` refuses an empty identity at the record lookup, as the real
+  store does.
+- **The fix.** `757df7b` replaces those cases with an owner whose bucket cannot be resolved.
+- **The result.** Run 47531297808 scored `document_trash` at 98.31%.
