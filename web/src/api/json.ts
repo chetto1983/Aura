@@ -61,7 +61,7 @@ export async function getJSON<T>(url: string, signal?: AbortSignal): Promise<T> 
     ...(signal !== undefined ? { signal } : {}),
   });
   if (!res.ok) {
-    throw new HttpError(res.status);
+    throw await httpErrorFrom(res);
   }
   return (await res.json()) as T;
 }
@@ -84,7 +84,7 @@ function jsonRequest(
 export async function postJSON<T>(url: string, body: unknown): Promise<T> {
   const res = await jsonRequest('POST', url, body);
   if (!res.ok) {
-    throw new HttpError(res.status);
+    throw await httpErrorFrom(res);
   }
   return (await res.json()) as T;
 }
