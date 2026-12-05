@@ -83,6 +83,9 @@ type chatEnv struct {
 	memoryCaptureQueue    *runner.MemoryCaptureQueue
 	reasoningWriter       *runner.ReasoningTraceWriter
 	assets                *assets.Service
+	// fileBrowser is the file manager's one Browser (serve-only): its routes and the trash sweep
+	// share it.
+	fileBrowser *assets.Browser
 	// shareSvc is the WEBSHARE-02/03 share lifecycle (buildShareService, share_service_wiring.go,
 	// serve-only — nil under `aura chat`). Backs three composition-root seams at once: the HTTP
 	// surface (via SetShareService's adapter), the D-15 delete cascade (chat.run.SetShareRevoker),

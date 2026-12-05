@@ -201,6 +201,7 @@ export function stubServer(
   const posts: unknown[] = [];
   const writes: Write[] = [];
   const notes = [{ id: 'n1', text: '<b>x</b>', author: 'operator', at: '2026-12-05T09:00:00Z' }];
+  const trash = [...TRASH];
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -230,6 +231,11 @@ export function stubServer(
             1,
           );
         return method === 'GET' ? json({ notes }) : json({ ok: true });
+      }
+      const trashAnswer = trashRoute(trash, method, url.pathname);
+      if (trashAnswer !== undefined) {
+        if (method !== 'GET') writes.push({ method, path: url.pathname, body });
+        return trashAnswer;
       }
       if (url.pathname === '/api/documents/bulk') {
         posts.push(body);
@@ -267,7 +273,51 @@ export function stubServer(
       return json(PAGE);
     }),
   );
-  return { lists, posts, writes };
+  return { lists, posts, writes, trash };
+}
+
+/** The trash the stub starts with: "occupato" was deleted from a name another file holds now. */
+const TRASH = [
+  {
+    record_id: 'r-libero',
+    file_name: 'preventivo.pdf',
+    original_key: 'clienti/preventivo.pdf',
+    trashed_at: '2026-12-01T09:00:00Z',
+    purge_after: '2026-12-31T09:00:00Z',
+  },
+  {
+    record_id: 'r-occupato',
+    file_name: 'listino.pdf',
+    original_key: 'clienti/listino.pdf',
+    trashed_at: '2026-11-30T09:00:00Z',
+    purge_after: '2026-12-30T09:00:00Z',
+  },
+];
+
+type Trashed = (typeof TRASH)[number];
+
+function trashRoute(trash: Trashed[], method: string, path: string): Promise<Response> | undefined {
+  if (path === '/api/documents/trash' && method === 'GET') return json({ documents: trash });
+  const trashed = /^\/api\/documents\/([^/]+)\/trash$/.exec(path)?.[1];
+  if (trashed !== undefined && method === 'POST') {
+    const doc = {
+      record_id: `r-${trashed}`,
+      file_name: `${trashed}.pdf`,
+      original_key: `archivio/${trashed}.pdf`,
+      trashed_at: '2026-12-05T10:00:00Z',
+      purge_after: '2027-01-04T10:00:00Z',
+    };
+    trash.unshift(doc);
+    return json({ trashed: doc });
+  }
+  const entry = /^\/api\/documents\/trash\/([^/]+)(\/restore)?$/.exec(path);
+  if (entry === null) return undefined;
+  const at = trash.findIndex((doc) => doc.record_id === entry[1]);
+  if (at < 0) return json({ error: 'not_found' }, 404);
+  if (entry[2] !== undefined && entry[1] === 'r-occupato')
+    return json({ error: 'conflict', message: 'another file now holds that name' }, 409);
+  const [doc] = trash.splice(at, 1);
+  return entry[2] === undefined ? json({ ok: true }) : json({ source_key: doc?.original_key });
 }
 
 function newClient() {
@@ -290,12 +340,13 @@ export function renderDocuments(path = '/documents/library') {
 export function renderDetail(id: string) {
   const onClose = vi.fn();
   const onOpen = vi.fn();
+  const onTrashed = vi.fn();
   const client = newClient();
   const router = createMemoryRouter(
     [
       {
         path: '/documents/document/:id',
-        element: <DocumentDetail id={id} onClose={onClose} onOpen={onOpen} />,
+        element: <DocumentDetail id={id} onClose={onClose} onOpen={onOpen} onTrashed={onTrashed} />,
       },
     ],
     { initialEntries: [`/documents/document/${id}`] },
@@ -305,5 +356,5 @@ export function renderDetail(id: string) {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  return { onClose, onOpen, client, router, ...view };
+  return { onClose, onOpen, onTrashed, client, router, ...view };
 }

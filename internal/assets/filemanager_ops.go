@@ -127,10 +127,6 @@ func (b *Browser) transferAll(
 func (b *Browser) transfer(
 	ctx context.Context, identityID, source, destination string, removeSource bool, name string,
 ) (string, error) {
-	store, bucket, err := b.resolveStore(ctx, identityID)
-	if err != nil {
-		return "", err
-	}
 	if reserved(source) || reserved(destination) {
 		return "", ErrReservedPrefix
 	}
@@ -141,6 +137,17 @@ func (b *Browser) transfer(
 	// making and never terminate.
 	if strings.HasPrefix(destination+"/", source+"/") {
 		return "", fmt.Errorf("assets: cannot move %q into itself", source)
+	}
+	return b.relocate(ctx, identityID, source, destination, removeSource, name)
+}
+
+// relocate is transfer without the person's limits: the trash writes under its reserved prefix.
+func (b *Browser) relocate(
+	ctx context.Context, identityID, source, destination string, removeSource bool, name string,
+) (string, error) {
+	store, bucket, err := b.resolveStore(ctx, identityID)
+	if err != nil {
+		return "", err
 	}
 	keys, err := b.descendants(ctx, store, bucket, source)
 	if err != nil {
@@ -252,7 +259,8 @@ func (b *Browser) refuseHeldDestinations(ctx context.Context, identityID string,
 	return nil
 }
 
-// Delete removes files and folders, a folder taking everything under it.
+// Delete removes files and folders, a folder taking everything under it. A document goes to the
+// trash when there is one; a folder marker and a Studio project, which are no documents, go at once.
 func (b *Browser) Delete(ctx context.Context, identityID string, ids []string) error {
 	store, bucket, err := b.resolveStore(ctx, identityID)
 	if err != nil {
@@ -271,6 +279,12 @@ func (b *Browser) Delete(ctx context.Context, identityID string, ids []string) e
 			return err
 		}
 		for _, key := range keys {
+			if b.trashes(key) {
+				if _, err := b.TrashKey(ctx, identityID, key); err != nil {
+					return fmt.Errorf("trash %s: %w", key, err)
+				}
+				continue
+			}
 			if err := b.deleteKey(ctx, store, identityID, objectstore.ObjectRef{Bucket: bucket, Key: key}); err != nil {
 				return fmt.Errorf("remove %s: %w", key, err)
 			}

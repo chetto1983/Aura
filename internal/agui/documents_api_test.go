@@ -53,7 +53,8 @@ func (f *fakeDocumentsStore) Select(_ context.Context, id string, q docfields.Li
 }
 
 func (f *fakeDocumentsStore) Document(_ context.Context, id, documentID string) (docfields.DocumentDetail, error) {
-	return docfields.DocumentDetail{ID: documentID}, f.note(id, "document", documentID)
+	return docfields.DocumentDetail{ID: documentID, SourceKey: "docs/" + documentID + ".pdf"},
+		f.note(id, "document", documentID)
 }
 
 func (f *fakeDocumentsStore) Similar(_ context.Context, id, documentID string) (docfields.Similar, error) {
@@ -140,6 +141,8 @@ func TestDocumentsRoutesAnswer503Unwired(t *testing.T) {
 		{http.MethodPost, "/api/documents/custom-fields", `{}`},
 		{http.MethodPut, "/api/documents/custom-fields/cf1", `{}`},
 		{http.MethodDelete, "/api/documents/custom-fields/cf1", ""},
+		{http.MethodGet, "/api/documents/trash", ""},
+		{http.MethodPost, "/api/documents/d1/trash", ""},
 	} {
 		if code, body := documentsRequest(t, s, c.method, c.path, c.body); code != http.StatusServiceUnavailable || body["error"] != "documents_unavailable" {
 			t.Errorf("%s %s = %d %v, want 503 documents_unavailable", c.method, c.path, code, body)

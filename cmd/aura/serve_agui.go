@@ -106,7 +106,7 @@ func wireAGUIServer(ctx context.Context, chat *chatEnv, store *cron.Store, sched
 	// document reconciled from the bucket was invisible to the UI no matter that it was
 	// fully indexed and answerable.
 	fileObjects := buildFileObjectAccess(chat.cfg, chat.pool, objectStore)
-	fileBrowser := buildFileBrowser(chat.cfg, chat.pool, objectStore)
+	fileBrowser := chat.fileBrowser
 	aguiServer.SetFileBrowser(fileBrowser)
 	// A nil lookup is wired deliberately rather than guarded against: the setter accepts it
 	// and the listing degrades to key-derived names.
@@ -122,6 +122,9 @@ func wireAGUIServer(ctx context.Context, chat *chatEnv, store *cron.Store, sched
 	}
 	aguiServer.SetFileWriter(fileObjects)
 	aguiServer.SetFileOperations(fileBrowser)
+	if fileBrowser.Trash != nil {
+		aguiServer.SetDocumentsTrash(fileBrowser)
+	}
 	// Wire the cross-thread HITL approval read (APRV-01 / D-04). Without this the
 	// GET /api/approvals poll answers 503 and the whole approval center is dead in
 	// production — SetApprovalStore was only ever called in tests, so the live daemon

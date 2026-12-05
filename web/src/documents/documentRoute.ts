@@ -23,6 +23,7 @@ export const DOCUMENT_DESTINATIONS = [
   'views',
   'lists',
   'files',
+  'trash',
 ] as const;
 
 function customFilters(raw: string | null): readonly CustomFilter[] {
