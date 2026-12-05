@@ -84,12 +84,14 @@ def validate_coverage(report: dict[str, Any]) -> dict[str, Any]:
 
     # Both delegations are pinned here, not merely allowed: a package may move its
     # coverage authority only where a separate release-blocking report holds the same
-    # 85% floor -- usersandbox's native Docker report, and internal/arcadedb's live
-    # arcadedb_integration profile, which Agent Memory hard-gates as
-    # arcadedb_package_coverage and validate_agent_memory re-checks below (amendment
-    # #203). A third delegation appearing in the report fails this gate on sight.
+    # 85% floor -- usersandbox's native Docker report, and the live arcadedb_integration
+    # profile of internal/arcadedb (amendment #203) and of internal/docfields (prd.md §18,
+    # 2026-12-05), which Agent Memory hard-gates as arcadedb_package_coverage and
+    # docfields_package_coverage and validate_agent_memory re-checks below. Any other
+    # delegation appearing in the report fails this gate on sight.
     expected_delegated = {
         "github.com/chetto1983/aura/internal/arcadedb": "arcadedb_coverage",
+        "github.com/chetto1983/aura/internal/docfields": "arcadedb_coverage",
         "github.com/chetto1983/aura/internal/sandbox/usersandbox": "docker_coverage",
     }
     packages: set[str] = set()
@@ -156,7 +158,7 @@ def validate_coverage(report: dict[str, Any]) -> dict[str, Any]:
     ]
     require(
         sorted(delegated, key=lambda item: item["package"]) == expected_delegated_rows,
-        "coverage: required usersandbox Docker delegation missing",
+        "coverage: the delegated packages are not exactly the pinned ones",
     )
     require(
         package_coverage.get("delegated_packages") == expected_delegated_rows,
@@ -200,6 +202,14 @@ def validate_docker_coverage(report: dict[str, Any]) -> dict[str, Any]:
     return {"statements_percent": percent}
 
 
+# The packages Agent Memory's live arcadedb_integration profile scores for the coverage
+# delegation, each on its own denominator: (scenario, label, summary key).
+LIVE_PACKAGE_COVERAGE = (
+    ("arcadedb_package_coverage", "ArcadeDB", "arcadedb_statements_percent"),
+    ("docfields_package_coverage", "docfields", "docfields_statements_percent"),
+)
+
+
 def validate_agent_memory(report: dict[str, Any]) -> dict[str, Any]:
     require(report.get("passed") is True, "agent memory: report did not pass")
     require(report.get("tier") == "all", "agent memory: report is not the all tier")
@@ -212,23 +222,26 @@ def validate_agent_memory(report: dict[str, Any]) -> dict[str, Any]:
     indexed = {
         item.get("id"): item for item in scenarios if isinstance(item, dict) and item.get("id")
     }
-    coverage = indexed.get("arcadedb_package_coverage")
-    require(isinstance(coverage, dict), "agent memory: ArcadeDB coverage scenario missing")
-    require(coverage.get("status") == "PASS", "agent memory: ArcadeDB coverage scenario failed")
-    detail = coverage.get("detail")
-    require(isinstance(detail, dict), "agent memory: ArcadeDB coverage detail missing")
-    percent = detail.get("actual_percent")
-    covered = detail.get("covered_statements")
-    total = detail.get("total_statements")
-    require(isinstance(covered, int) and covered > 0, "agent memory: no covered statements")
-    require(isinstance(total, int) and total > 0, "agent memory: no statements")
-    require(covered <= total, "agent memory: covered statements exceed total")
-    require(covered * 100 >= 85 * total, "agent memory: exact ArcadeDB statements < 85%")
-    require(
-        isinstance(percent, (int, float)) and percent >= 85,
-        "agent memory: ArcadeDB coverage < 85%",
-    )
-    return {"memory_reliability_score": score, "arcadedb_statements_percent": percent}
+    summary: dict[str, Any] = {"memory_reliability_score": score}
+    for scenario_id, label, key in LIVE_PACKAGE_COVERAGE:
+        coverage = indexed.get(scenario_id)
+        require(isinstance(coverage, dict), f"agent memory: {label} coverage scenario missing")
+        require(coverage.get("status") == "PASS", f"agent memory: {label} coverage scenario failed")
+        detail = coverage.get("detail")
+        require(isinstance(detail, dict), f"agent memory: {label} coverage detail missing")
+        percent = detail.get("actual_percent")
+        covered = detail.get("covered_statements")
+        total = detail.get("total_statements")
+        require(isinstance(covered, int) and covered > 0, f"agent memory: no {label} covered statements")
+        require(isinstance(total, int) and total > 0, f"agent memory: no {label} statements")
+        require(covered <= total, f"agent memory: {label} covered statements exceed total")
+        require(covered * 100 >= 85 * total, f"agent memory: exact {label} statements < 85%")
+        require(
+            isinstance(percent, (int, float)) and percent >= 85,
+            f"agent memory: {label} coverage < 85%",
+        )
+        summary[key] = percent
+    return summary
 
 
 def validate_mutation(report: dict[str, Any]) -> dict[str, Any]:

@@ -16,6 +16,7 @@ const (
 	DocumentFieldsType      = "DocumentFields"
 	DocumentFieldEventType  = "DocumentFieldEvent"
 	DocumentSavedViewType   = "DocumentSavedView"
+	DocumentNoteType        = "DocumentNote"
 )
 
 func documentFieldsSchemaStatements() []string {
@@ -45,6 +46,14 @@ func documentFieldsSchemaStatements() []string {
 		"CREATE DOCUMENT TYPE DocumentFieldEvent IF NOT EXISTS",
 		"CREATE PROPERTY DocumentFieldEvent.record_id IF NOT EXISTS STRING",
 		"CREATE INDEX IF NOT EXISTS ON DocumentFieldEvent (record_id) NOTUNIQUE",
+		"CREATE DOCUMENT TYPE DocumentNote IF NOT EXISTS",
+		"CREATE PROPERTY DocumentNote.record_id IF NOT EXISTS STRING",
+		"CREATE PROPERTY DocumentNote.note_id IF NOT EXISTS STRING",
+		"CREATE PROPERTY DocumentNote.text IF NOT EXISTS STRING",
+		"CREATE INDEX IF NOT EXISTS ON DocumentNote (note_id) UNIQUE",
+		"CREATE INDEX IF NOT EXISTS ON DocumentNote (record_id) NOTUNIQUE",
+		// The note filter searches it with SEARCH_INDEX, as the content search does Passage[text].
+		"CREATE INDEX IF NOT EXISTS ON DocumentNote (text) FULL_TEXT",
 	}
 }
 

@@ -4,7 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { Upload } from 'lucide-react';
 import type { useDocumentUploads } from './useDocumentUploads';
 import { documentHref, readDocumentQuery } from './documentRoute';
+import { UploadDuplicates } from './DocumentDuplicates';
 import { Button } from '@/components/ui/button';
+import { ariaKeys, useShortcuts } from '@/lib/shortcuts';
 
 export function DocumentUpload({
   onFiles,
@@ -13,9 +15,14 @@ export function DocumentUpload({
 }) {
   const { t } = useTranslation();
   const input = useRef<HTMLInputElement>(null);
+  useShortcuts('documents.list', { upload: () => input.current?.click() });
   return (
     <>
-      <Button onClick={() => input.current?.click()} className="gap-2">
+      <Button
+        onClick={() => input.current?.click()}
+        className="gap-2"
+        aria-keyshortcuts={ariaKeys('documents.list', 'upload')}
+      >
         <Upload aria-hidden="true" className="size-4" />
         {t('documents.workspace.upload')}
       </Button>
@@ -113,6 +120,7 @@ export function UploadQueue({ queue }: { readonly queue: ReturnType<typeof useDo
                 {t('documents.workspace.dismiss')}
               </Button>
             )}
+            {item.documentId && <UploadDuplicates documentId={item.documentId} />}
           </li>
         ))}
       </ul>

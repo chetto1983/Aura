@@ -11,7 +11,6 @@ import {
   canTakeRule,
   decisionKey,
   groupDecisions,
-  isTypingTarget,
   previewRule,
   ruleInputFrom,
   ruleOnFile,
@@ -19,6 +18,7 @@ import {
   type RuleDraft,
 } from './mailWatchLogic';
 import { TierMark } from './TierControls';
+import { isTypingTarget } from '@/lib/shortcuts';
 
 // DecisionList draws the day's groups and owns the roving tabindex across them. One rule keeps the
 // focus sane: while the list holds the focus, the focus sits in the active row. That one rule is

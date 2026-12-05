@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import '../../i18n/i18n';
 import { SearchPanel, SearchSnippet } from '../SearchPanel';
-import { highlightSegments, searchSnippet } from '../searchHighlight';
+import { highlightSegments, searchSnippet } from '@/lib/searchHighlight';
 
 describe('highlightSegments', () => {
   it('splits the snippet around the match (case-insensitive) into safe segments', () => {

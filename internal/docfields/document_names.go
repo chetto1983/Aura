@@ -22,10 +22,13 @@ type FieldNames struct {
 	Counterparty *NamedValue  `json:"counterparty,omitempty"`
 	DocumentDate *NamedValue  `json:"document_date,omitempty"`
 	Tags         []NamedValue `json:"tags,omitempty"`
+	// Notes are the operator's newest notes on the document, and NotesTotal how many it has.
+	Notes      []NoteExcerpt `json:"notes,omitempty"`
+	NotesTotal int           `json:"notes_total,omitempty"`
 }
 
-// DocumentFields names the fields of each listed document this identity has. An id that is no
-// document of its is absent; a document nobody labelled maps to no field.
+// DocumentFields names the fields of each listed document this identity has, with its newest
+// notes. An id that is no document of its is absent; a document nobody labelled maps to no field.
 func (s *Store) DocumentFields(ctx context.Context, identityID string, documentIDs []string) (map[string]FieldNames, error) {
 	out := make(map[string]FieldNames, len(documentIDs))
 	if len(documentIDs) == 0 {
@@ -54,8 +57,20 @@ func (s *Store) DocumentFields(ctx context.Context, identityID string, documentI
 	for _, label := range labels {
 		names[str(label["id"])] = str(label["name"])
 	}
+	recordIDs := make([]string, 0, len(documents))
 	for _, document := range documents {
-		out[document.ID] = nameFields(document.Values, names)
+		if document.RecordID != "" {
+			recordIDs = append(recordIDs, document.RecordID)
+		}
+	}
+	notes, totals, err := latestNotes(ctx, c, recordIDs)
+	if err != nil {
+		return nil, err
+	}
+	for _, document := range documents {
+		f := nameFields(document.Values, names)
+		f.Notes, f.NotesTotal = notes[document.RecordID], totals[document.RecordID]
+		out[document.ID] = f
 	}
 	return out, nil
 }

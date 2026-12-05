@@ -21,8 +21,9 @@ import (
 // Rows lets a delete retire the asset row of each key it removes. Without a pool there is no
 // asset store, and Rows stays a nil interface rather than a Store with nothing to query.
 //
-// Fields carries a document's fields to the key a move, rename or copy gives it. Without
-// ArcadeDB there is no fields store, so no document has any and Fields stays nil.
+// Fields carries a document's fields to the key a move, rename or copy gives it, and Trash keeps
+// a deleted document's trash mark on the same record. Without ArcadeDB there is no fields store,
+// so no document has any, both stay nil, and a delete is final.
 func buildFileBrowser(cfg *config.Config, pool *pgxpool.Pool, objects objectstore.Store) *assets.Browser {
 	browser := &assets.Browser{
 		Objects:      objects,
@@ -34,6 +35,8 @@ func buildFileBrowser(cfg *config.Config, pool *pgxpool.Pool, objects objectstor
 	}
 	if fields := newRuntimeDocumentFields(cfg, "file manager"); fields != nil {
 		browser.Fields = fields
+		browser.Trash = fields
+		browser.TrashRetention = cfg.Retention.DocumentTrashTTL
 	}
 	return browser
 }

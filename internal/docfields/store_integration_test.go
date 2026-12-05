@@ -160,8 +160,8 @@ func TestDocfieldsMoveOntoExistingKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(history) == 0 || history[len(history)-1].Action != ActionRemoved {
-		t.Fatalf("replaced record's history = %+v, want it to end with removed", history)
+	if len(history) != 0 {
+		t.Fatalf("replaced record's history = %+v, want it dropped with the record", history)
 	}
 	movedHistory, err := s.History(ctx, id, moved.RecordID)
 	if err != nil {
@@ -445,8 +445,8 @@ func TestDocfieldsARecordGoesWithItsBytes(t *testing.T) {
 			t.Fatalf("%s: %s holds %+v (err %v), want a new empty record", name, key, now, err)
 		}
 		history, err := s.History(ctx, id, held.RecordID)
-		if err != nil || history[len(history)-1].Action != ActionRemoved {
-			t.Fatalf("%s: the replaced record's history = %+v (err %v), want it to end with removed", name, history, err)
+		if err != nil || len(history) != 0 {
+			t.Fatalf("%s: the replaced record's history = %+v (err %v), want it dropped with the record", name, history, err)
 		}
 	}
 	if err := s.Remove(ctx, id, "chat/never-labelled.pdf"); err != nil {

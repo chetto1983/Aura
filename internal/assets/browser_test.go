@@ -4,6 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -164,5 +168,25 @@ func TestBrowserRefusesAFolderPastTheFanoutCap(t *testing.T) {
 	_, err := folderOf(t, maxFolderFanout+1).List(t.Context(), "owner-1", "chat/")
 	if !errors.Is(err, ErrTooManyObjects) {
 		t.Fatalf("err = %v, want ErrTooManyObjects", err)
+	}
+}
+
+// The file manager refuses what the ingest skips: a reserved prefix the ingest indexed would put
+// the trash, or the identity's plumbing, in every search.
+func TestReservedPrefixesMatchTheIngest(t *testing.T) {
+	source, err := os.ReadFile(filepath.Join("..", "..", "services", "ingest", "source.py"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := regexp.MustCompile(`(?m)^RESERVED_PATTERNS = \(([^)]*)\)$`).FindSubmatch(source)
+	if line == nil {
+		t.Fatal("source.py has no RESERVED_PATTERNS tuple on one line")
+	}
+	var ingest []string
+	for _, pattern := range regexp.MustCompile(`"([^"]+)"`).FindAllSubmatch(line[1], -1) {
+		ingest = append(ingest, strings.TrimSuffix(string(pattern[1]), "**"))
+	}
+	if !slices.Equal(ingest, reservedPrefixes) {
+		t.Fatalf("ingest excludes %v, the file manager reserves %v", ingest, reservedPrefixes)
 	}
 }

@@ -26,6 +26,7 @@ func TestRetentionConfigContractIsRegistered(t *testing.T) {
 		"AURA_RETENTION_CONVERSATION_DAYS", "AURA_RETENTION_REASONING_SUCCESS_DAYS",
 		"AURA_RETENTION_REASONING_FAILED_DAYS", "AURA_RETENTION_DISK_WARN_PERCENT",
 		"AURA_RETENTION_DISK_URGENT_PERCENT", "AURA_RETENTION_DISK_STOP_PERCENT",
+		"AURA_DOCUMENTS_TRASH_RETENTION_DAYS",
 	} {
 		if !registered[name] {
 			t.Errorf("knob %s is not in the registry, so the re-parse pass never checks it", name)
@@ -41,7 +42,7 @@ func TestRetentionConfigDefaultsAndEnvironment(t *testing.T) {
 		"AURA_RETENTION_REASONING_SUCCESS_DAYS", "AURA_RETENTION_REASONING_FAILED_DAYS",
 		"AURA_RETENTION_LEASE_SEC", "AURA_RETENTION_MAX_DURATION_SEC",
 		"AURA_RETENTION_DISK_WARN_PERCENT", "AURA_RETENTION_DISK_URGENT_PERCENT",
-		"AURA_RETENTION_DISK_STOP_PERCENT",
+		"AURA_RETENTION_DISK_STOP_PERCENT", "AURA_DOCUMENTS_TRASH_RETENTION_DAYS",
 	} {
 		t.Setenv(name, "")
 	}
@@ -49,6 +50,9 @@ func TestRetentionConfigDefaultsAndEnvironment(t *testing.T) {
 	if cfg.TemporaryTTL != 24*time.Hour || cfg.ProductionFullTraceTTL != 24*time.Hour ||
 		cfg.TrustedDevelopmentFullTraceTTL != 7*24*time.Hour || cfg.MetadataTraceTTL != 14*24*time.Hour {
 		t.Fatalf("retention TTL defaults = %+v", cfg)
+	}
+	if cfg.DocumentTrashTTL != 30*24*time.Hour {
+		t.Fatalf("document trash TTL = %s, want 30 days", cfg.DocumentTrashTTL)
 	}
 	if cfg.ConversationTTL != 0 {
 		t.Fatalf("conversation TTL = %s, want unlimited", cfg.ConversationTTL)
@@ -76,6 +80,8 @@ func TestRetentionConfigValidationBoundaries(t *testing.T) {
 		{"stop above one hundred", func(c *RetentionConfig) { c.DiskStopOptionalPercent = 101 }},
 		{"negative conversation", func(c *RetentionConfig) { c.ConversationTTL = -time.Hour }},
 		{"zero batch", func(c *RetentionConfig) { c.BatchSize = 0 }},
+		{"trash under a day", func(c *RetentionConfig) { c.DocumentTrashTTL = 23 * time.Hour }},
+		{"trash over ten years", func(c *RetentionConfig) { c.DocumentTrashTTL = 3651 * 24 * time.Hour }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			cfg := valid
@@ -87,6 +93,13 @@ func TestRetentionConfigValidationBoundaries(t *testing.T) {
 	}
 	if err := valid.Validate(); err != nil {
 		t.Fatalf("valid defaults: %v", err)
+	}
+	for _, days := range []time.Duration{1, 3650} {
+		cfg := valid
+		cfg.DocumentTrashTTL = days * 24 * time.Hour
+		if err := cfg.Validate(); err != nil {
+			t.Fatalf("trash retention of %d days: %v", days, err)
+		}
 	}
 }
 

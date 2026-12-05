@@ -1,0 +1,154 @@
+{
+ "schema_id": "aura.document-similar-eval/v1",
+ "note": "Related documents in corpus/ and complex_corpus/, proposed by Claude from the indexed text on 2026-12-04 before any similarity was computed. Not yet confirmed by the operator: the plan asked for that review, the run went ahead under the operator's goal to close the plan, and the verification file says so. Left out as queries, with no clear relative: scheda_sicurezza_detergente_DX45.pdf, turni_reparto_ottobre_2026.xlsx, movimenti_analitici_5000.xlsx, magazzino_ricambi_2026.xlsx, anagrafica_clienti.xlsx, the other invoices; verbale_scansionato_italiano.pdf is not indexed without OCR.",
+ "pairs": [
+  {
+   "qid": "fx300-manual",
+   "document": "manuale_confezionatrice_FX300.pdf",
+   "related": [
+    "manuale_confezionatrice_FX200.pdf",
+    "piano_manutenzione_2026.xlsx"
+   ],
+   "why": "the sibling machine's manual; the plan that schedules both machines"
+  },
+  {
+   "qid": "fx200-manual",
+   "document": "manuale_confezionatrice_FX200.pdf",
+   "related": [
+    "manuale_confezionatrice_FX300.pdf",
+    "piano_manutenzione_2026.xlsx"
+   ],
+   "why": "the sibling machine's manual; the plan that schedules both machines"
+  },
+  {
+   "qid": "maintenance-plan",
+   "document": "piano_manutenzione_2026.xlsx",
+   "related": [
+    "manuale_confezionatrice_FX300.pdf",
+    "manuale_confezionatrice_FX200.pdf"
+   ],
+   "why": "the manuals of the machines it schedules"
+  },
+  {
+   "qid": "budget-2026",
+   "document": "budget_consolidato_2026.xlsx",
+   "related": [
+    "budget_consolidato_2025.xlsx"
+   ],
+   "why": "the same budget, the year before"
+  },
+  {
+   "qid": "budget-2025",
+   "document": "budget_consolidato_2025.xlsx",
+   "related": [
+    "budget_consolidato_2026.xlsx"
+   ],
+   "why": "the same budget, the year after"
+  },
+  {
+   "qid": "line3-specification",
+   "document": "capitolato_fornitura_linea3.pdf",
+   "related": [
+    "report_qualita_Q3_2026.pdf",
+    "manuale_confezionatrice_FX300.pdf",
+    "manuale_confezionatrice_FX200.pdf"
+   ],
+   "why": "Linea 3 is in the quality report; the manuals share its safety and spare-parts clauses"
+  },
+  {
+   "qid": "quality-report",
+   "document": "report_qualita_Q3_2026.pdf",
+   "related": [
+    "verbale_audit_ISO9001_2026.pdf",
+    "capitolato_fornitura_linea3.pdf"
+   ],
+   "why": "the quality audit; Linea 3"
+  },
+  {
+   "qid": "iso-audit",
+   "document": "verbale_audit_ISO9001_2026.pdf",
+   "related": [
+    "report_qualita_Q3_2026.pdf"
+   ],
+   "why": "the quality report"
+  },
+  {
+   "qid": "acme-contract",
+   "document": "contratto_ACME_2026.txt",
+   "related": [
+    "anagrafica_clienti.xlsx",
+    "note_pagamenti.txt",
+    "contabilita_2026.xlsx"
+   ],
+   "why": "ACME's 30-day terms in the client register and the payment notes; ACME's invoices in the ledger"
+  },
+  {
+   "qid": "ledger",
+   "document": "contabilita_2026.xlsx",
+   "related": [
+    "scadenzario.xlsx",
+    "riepilogo_annuale.txt",
+    "istruzioni_archivio.txt"
+   ],
+   "why": "open items, the annual summary and the archive instructions describe it"
+  },
+  {
+   "qid": "due-dates",
+   "document": "scadenzario.xlsx",
+   "related": [
+    "contabilita_2026.xlsx",
+    "note_pagamenti.txt"
+   ],
+   "why": "the same invoices and late payers"
+  },
+  {
+   "qid": "payment-notes",
+   "document": "note_pagamenti.txt",
+   "related": [
+    "scadenzario.xlsx",
+    "contabilita_2026.xlsx"
+   ],
+   "why": "the same late payers and invoices"
+  },
+  {
+   "qid": "annual-summary",
+   "document": "riepilogo_annuale.txt",
+   "related": [
+    "contabilita_2026.xlsx",
+    "istruzioni_archivio.txt",
+    "scadenzario.xlsx"
+   ],
+   "why": "it names the ledger and the due-date list"
+  },
+  {
+   "qid": "archive-instructions",
+   "document": "istruzioni_archivio.txt",
+   "related": [
+    "contabilita_2026.xlsx",
+    "riepilogo_annuale.txt",
+    "anagrafica_clienti.xlsx"
+   ],
+   "why": "it names the ledger, the client register and the invoices"
+  },
+  {
+   "qid": "invoice",
+   "document": "fattura_2026_006.xlsx",
+   "related": [
+    "fattura_2026_001.xlsx",
+    "fattura_2026_002.xlsx",
+    "fattura_2026_003.xlsx",
+    "fattura_2026_004.xlsx",
+    "fattura_2026_005.xlsx",
+    "fattura_2026_007.xlsx",
+    "fattura_2026_008.xlsx",
+    "fattura_2026_009.xlsx",
+    "fattura_2026_010.xlsx",
+    "fattura_2026_011.xlsx",
+    "fattura_2026_012.xlsx",
+    "fattura_2026_013.xlsx",
+    "fattura_2026_014.xlsx"
+   ],
+   "why": "the other invoices, same template"
+  }
+ ]
+}
