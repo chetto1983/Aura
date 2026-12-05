@@ -36,6 +36,13 @@ export interface DocumentRow {
   readonly values: readonly FieldValue[];
   readonly reviewed_at?: string;
   readonly needs_review: boolean;
+  /** In a content search, the document's best-scoring passage (docfields.PassageMatch). */
+  readonly match?: PassageMatch;
+}
+
+export interface PassageMatch {
+  readonly text: string;
+  readonly locator: string;
 }
 
 /** A count per value of each field in the current result, plus how many documents leave each

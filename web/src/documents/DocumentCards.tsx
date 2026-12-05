@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { FileText, Code, Music, Film, Image as ImageIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { DocumentMatch } from './DocumentMatch';
 import type { DocumentRow } from './documentsApi';
 import type { SelectionApi } from './documentsCellContext';
 import { displayDate, valuesFor, type LabelNames } from './documentsModel';
@@ -116,6 +117,7 @@ export function DocumentCards({
                   >
                     {row.file_name}
                   </button>
+                  <DocumentMatch match={row.match} />
                   <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-text-muted">
                     <span>
                       {date ? displayDate(date, i18n.language) : row.indexed_at.slice(0, 10)}

@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import { Search, SearchX } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { highlightSegments, searchSnippet } from './searchHighlight';
+import { highlightSegments, searchSnippet } from '@/lib/searchHighlight';
 import { SkeletonBlock } from '@/components/skeleton';
 import {
   Empty,

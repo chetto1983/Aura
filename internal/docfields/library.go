@@ -37,6 +37,8 @@ type DocumentRow struct {
 	Values      []Value    `json:"values"`
 	ReviewedAt  *time.Time `json:"reviewed_at,omitempty"`
 	NeedsReview bool       `json:"needs_review"`
+	// Match is, in a content search, the document's best-scoring passage.
+	Match *PassageMatch `json:"match,omitempty"`
 }
 
 // DocumentDetail is one document with what the operator rejected and its history.
@@ -119,8 +121,10 @@ func (s *Store) List(ctx context.Context, identityID string, q ListQuery) (ListR
 	if err != nil {
 		return ListResult{}, fmt.Errorf("read the library: %w", err)
 	}
-	result.Rows, err = withFields(ctx, c, decodeRows(page))
-	return result, err
+	if result.Rows, err = withFields(ctx, c, decodeRows(page)); err != nil {
+		return ListResult{}, err
+	}
+	return result, withMatches(ctx, c, result.Rows, params)
 }
 
 // libraryCounts is the size and the facets of every document where admits. A library nothing was
