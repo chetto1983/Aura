@@ -226,3 +226,33 @@ CRM image `aura-crm@sha256:3cc8df84…`.
   the closing E2E are Task 3.
 - **The VM.** Its workspace, if created before this change, keeps English names, because they
   are stored at creation. It is recreated there (plan, Task 2).
+
+## Task 2, the import wizard (2026-12-05)
+
+Run in this session's cloud container, not on the lab VM.
+
+**The gap.** Reading upstream's `tests/Arch/TranslationsTest.php` (main `1487ffa`) for the
+upstream proposal showed a root the parity check did not read: `packages/ImportWizard/resources/lang`,
+namespace `import-wizard-new`, in the 3.14.1 image too. Its 65 strings were still English.
+
+**The fix.**
+- `overlay/packages/ImportWizard/resources/lang/it/`: the 9 files, 65 strings.
+- `lang_parity.php` finds the lang or resources/lang of each package under `packages/`, as
+  upstream's test does, including any `en.json` there.
+
+**Measured.**
+- **Red.** The image built without the new files: 65 problems, one per string, exit 1.
+- **Green.** With them: "4038 Relaticle strings in Italian, 970 Filament keys covered, 82
+  identical by design". That is 3,973 + 65.
+- **In the built image**, `artisan tinker` in locale `it` answered:
+  - "Iniziare una nuova importazione?";
+  - "Creati: 3";
+  - "Nessuna corrispondenza in Aziende per Dominio 'acme.it'".
+- The counts read "Creati: 3" rather than "3 creati", so one item reads right too. The no-match
+  text starts with "Nessuna corrispondenza", so it agrees with any entity's gender.
+
+### What this does not prove
+
+- **The import screens.** The panel is not published, so nobody reaches them yet.
+- **The MCP surface.** The live tier was not run again: no MCP tool reads `import-wizard-new`. CI's
+  live tier builds the image, and so runs the parity check, on the pull request.
