@@ -23,11 +23,11 @@ export function companyHost(cell: string): string {
 }
 
 async function findByDomain(host: string, signal: AbortSignal): Promise<Found> {
-  signal.throwIfAborted();
-  const page = await fetchCRMList('companies', {
-    filter: { custom_fields: { domains: { $has_any: [host] } } },
-    include: [],
-  });
+  const page = await fetchCRMList(
+    'companies',
+    { filter: { custom_fields: { domains: { $has_any: [host] } } }, include: [] },
+    signal,
+  );
   return { ids: page.items.map((item) => item.id), more: page.has_more };
 }
 

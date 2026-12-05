@@ -6119,14 +6119,17 @@ deleted. The job copies nothing off the host. Spec:
 `docs/superpowers/specs/2026-10-19-object-backup-design.md`.
 
 **The team CRM's files are in Garage and in the object backup (prd.md §17, 2026-12-05).**
-Relaticle writes its media library (the agent's `upload-file` and `create-upload-url`, company
-logos) through Laravel's `s3` disk (`MEDIA_DISK=s3`) to the `aura-crm` bucket, with a key of its
+Relaticle writes its media library (the agent's `upload-file` and `create-upload-url`, the
+attachments) through Laravel's `s3` disk (`MEDIA_DISK=s3`) to the `aura-crm` bucket, with a key of its
 own that `scripts/install_env.sh` generates and `garage-bootstrap` imports and allows on that
 bucket only. Aura holds the same key, so `backup_objects` copies the bucket beside the shared
-one. Its default disk and the `public` disk stay on the `aura-crm-storage` volume: only
-Relaticle's own UI writes them (imports, profile photos), and no Aura identity logs into it.
+one. Its default disk and the `public` disk stay on the `aura-crm-storage` volume, outside the
+backup: Relaticle pins company and workspace logos to `public` (`Company.php`, `useDisk`), and
+otherwise only its own UI writes them (imports, profile photos), where no Aura identity logs in.
 Like the shared bucket, a lost `aura-crm` bucket or key is put back by `garage-bootstrap` at
-`docker compose up`, not by the restore. Measured in a cloud container with the model in the
+`docker compose up`, not by the restore; a running Garage refuses a deleted key's ID, so there
+the key pair is generated anew first (`docs/BACKUP-RESTORE.md`). Half a key pair fails every
+`backup_objects` run by name and the other buckets are still copied (review of #348). Measured in a cloud container with the model in the
 loop: the agent's 70-byte PNG landed in `aura-crm` (media row `disk=s3`); `run_now` on
 `backup_objects` copied it; deleted from Garage, the media URL answered 404, and
 `aura objectstore restore --bucket aura-crm` put it back byte for byte (200). With the bucket

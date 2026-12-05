@@ -28,6 +28,9 @@ import (
 type objectBucketWalk struct {
 	shared objectbackup.Bucket
 	team   []objectbackup.Bucket
+	// teamErr is a team bucket that could not be built: every run reports it, and the other
+	// buckets are copied all the same.
+	teamErr error
 	// roster is nil without a pool: there are no per-identity keys to read, only the shared one.
 	roster   identityIDLister
 	resolver assets.ObjectResolver
@@ -53,9 +56,7 @@ func newObjectBucketWalk(ctx context.Context, cfg *config.Config, pool *pgxpool.
 		return objectBucketWalk{}, err
 	}
 	walk := objectBucketWalk{shared: objectbackup.Bucket{Name: cfg.ObjectStoreBucket, Store: shared}}
-	if walk.team, err = crmBuckets(ctx, cfg); err != nil {
-		return objectBucketWalk{}, err
-	}
+	walk.team, walk.teamErr = crmBuckets(ctx, cfg)
 	if pool == nil || strings.TrimSpace(cfg.AuthulaSecret) == "" {
 		return walk, nil
 	}
@@ -99,13 +100,13 @@ func (w objectBucketWalk) owners(ctx context.Context) ([]bucketOwner, error) {
 		seen[b.Name] = true
 	}
 	if w.roster == nil {
-		return owners, nil
+		return owners, w.teamErr
 	}
 	ids, err := w.roster.IdentityIDs(ctx)
 	if err != nil {
-		return owners, fmt.Errorf("list identities: %w", err)
+		return owners, errors.Join(w.teamErr, fmt.Errorf("list identities: %w", err))
 	}
-	var errs []error
+	errs := []error{w.teamErr}
 	for _, id := range ids {
 		creds, err := w.resolver.Resolve(identityctx.WithIdentityID(ctx, id))
 		if errors.Is(err, pgx.ErrNoRows) || (err == nil && seen[creds.Bucket]) {

@@ -218,7 +218,7 @@ export function CRMAddressBookDialog({ schema }: { readonly schema: CRMSchema | 
           {run.state === 'run' && <CRMImportProgress progress={run.progress} onStop={stop} />}
           {run.state === 'done' && (
             <>
-              <CRMImportSummary result={run.result} rows={sent} />
+              <CRMImportSummary entity="people" result={run.result} rows={sent} />
               <DialogFooter>
                 <Button
                   type="button"

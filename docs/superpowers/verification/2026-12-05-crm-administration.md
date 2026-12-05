@@ -66,4 +66,24 @@ lose something.
 - Not `create-upload-url` and its PUT. Only the base64 path of `upload-file` ran.
 - Not Compose's own network (`http://garage:3900`). Relaticle reached Garage on the loopback.
   The compose file was checked by interpolation, not by `docker compose up`.
-- Not a company logo. It goes through the same media disk, but it was not uploaded.
+- Company and workspace logos are not in the bucket at all: Relaticle pins them to its `public`
+  disk, on the volume (`Company.php:200`). The review of #348 found it; the first version of this
+  file said they went through the media disk.
+
+## The review of #348
+
+CodeRabbit left ten comments and Codacy one. I checked each against the code before acting on it.
+
+| Finding | Verdict | What changed |
+|---|---|---|
+| Half a CRM key pair disables every object backup | True: `newObjectBucketWalk` returned the error, and `backup_objects` then reported "disabled" as a success | The walk keeps the error. Each run fails and names it, and the shared and identity buckets are copied anyway (`TestNewObjectBucketWalkReadsTheCRMBucketWithItsOwnKey`) |
+| Company logos are not in the bucket | True: `Company::registerMediaCollections` pins the logo collection to `public` (the workspace's logo too) | The compose comment, prd.md §17, `docs/BACKUP-RESTORE.md`, the plan and this file |
+| Media URLs point at `http://garage:3900` | False: `MediaUrlGenerator` returns Relaticle's signed `media.show` route for any disk other than `public`, and Relaticle streams the file itself (measured: 200 on `127.0.0.1:8098/media/…`) | Nothing |
+| A running Garage refuses a deleted key's ID | True (measured above) | `docs/BACKUP-RESTORE.md` and prd.md §17: a new key pair, `docker compose up -d`, then the restore |
+| The plan said 30 days | True: a deleted or replaced version is kept 14 days | The plan |
+| The author squeezes a note's title | True for a long address | The date and author go on their own line under the title, and the line wraps |
+| The stop does not reach a lookup | True: `fetchCRMList` passed no signal | It does now, for the namesake and the domain lookups. The new test times out without the fix |
+| Double spaces inside a person's name | True: the name was only trimmed | `spaced()` on every row's name |
+| The fix hint is the same for contacts and companies | True | Keys per entity through i18next's `context`: an email for a contact, a website for a company |
+| Name lookups count against the CRM's MCP limit | True, measured: after 120 calls in a minute, `/api/crm/people` answers **502 `crm_unreachable`**, with no `Retry-After` (40 of 160 calls in 16 s) | Not fixed here. go-sdk v1.9.0 gives only `ErrRejected` with the text "Too Many Requests", and no status or `Retry-After`. Telling "busy" apart needs a `RoundTripper` on the CRM's client, which waits for the operator's word |
+| Codacy: "unhandled errors in async function" (`importRunner.ts:57`) | False: `refuseNamesake` throws to `sendRow`'s `try/catch`, its only caller | Nothing |

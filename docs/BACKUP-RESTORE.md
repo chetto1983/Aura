@@ -20,8 +20,10 @@ is not promoted to the final filename; completed files are named
 database is dumped on its own: one failing does not stop the other, and the job then
 fails. Missed jobs participate in scheduler recovery.
 
-Files uploaded into the CRM (the agent's uploads and company logos) are written to Garage's
+Files uploaded into the CRM (the agent's uploads and attachments) are written to Garage's
 `aura-crm` bucket, so `backup_objects` copies them with the other buckets (see Objects).
+Company and workspace logos stay on the `aura-crm-storage` volume, outside the backup:
+Relaticle pins them to its `public` disk.
 
 ArcadeDB reads [backup.json](../docker/arcadedb/backup.json) at startup. Its defaults
 apply to every database, including identity databases created later. Native
@@ -168,7 +170,11 @@ longer holds:
 - It writes back the MIME type and the file name.
 - An identity's bucket or key that Garage lost is put back first, from the credential row in
   Postgres. The shared bucket and the CRM's are put back by `garage-bootstrap`, from `.env`, at
-  every `docker compose up`: without them the restore fails and names the bucket.
+  every `docker compose up`: without them the restore fails and names the bucket. On a new
+  Garage volume that is enough. A Garage that still runs remembers a key it deleted and refuses
+  to import its ID again (`KeyAlreadyExists`): there, generate a new CRM key pair in `.env`
+  (`GK` and 24 hex characters, and a 64-hex secret), run `docker compose up -d`, which re-runs
+  the bootstrap and recreates Aura and the CRM with the new key, then restore.
 
 The output gives the counts restored, already present and failed, and the command exits non-zero
 on any failure.

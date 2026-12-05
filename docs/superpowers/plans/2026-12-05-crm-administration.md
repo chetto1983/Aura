@@ -46,11 +46,13 @@ agent's writes in the log, `list-activity-tool` for Members, and the backup.
 
 1. **Garage, not an archive of the volume** (operator, 2026-12-05). Relaticle has S3 on its own
    (`flysystem-aws-s3-v3`; `MEDIA_DISK` in its config), and Aura's object
-   backup is incremental, kept 30 days and drilled. An archive of `aura-crm-storage` would be new
+   backup is incremental, keeps a deleted or replaced version 14 days, and is drilled. An archive of `aura-crm-storage` would be new
    code and a full copy every night.
 2. **Only the media library's disk moves.** Measured in the image: the agent's uploads
-   (`upload-file`, or `create-upload-url` then `ReceiveUploadController`) and company logos go
-   through the media library's disk (`MEDIA_DISK`), which moves to `s3`. The default disk
+   (`upload-file`, or `create-upload-url` then `ReceiveUploadController`) go through the media
+   library's disk (`MEDIA_DISK`), which moves to `s3`. Company and workspace logos do not:
+   Relaticle pins their collection to `public` (`Company::registerMediaCollections`, found by the
+   review of #348; my first reading of the image had missed it). The default disk
    (`FILESYSTEM_DISK`) carries only the vendor UI's temporary files (Livewire, Filament's import)
    and stays local. The `public` disk (profile photos, attachments pasted in Relaticle's own
    editor) is hard-coded local and serves files by URL. Only Relaticle's own UI writes those two,

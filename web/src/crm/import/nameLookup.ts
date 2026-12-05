@@ -21,13 +21,13 @@ export async function findNamed(
   name: string,
   signal: AbortSignal,
 ): Promise<Found> {
-  signal.throwIfAborted();
   // $eq on a name minds letter case and $contains does not (measured 2026-12-05): the page of
   // names containing it is narrowed to the equal ones here.
-  const page = await fetchCRMList(entity, {
-    filter: { name: { $contains: spaced(name) } },
-    include: [],
-  });
+  const page = await fetchCRMList(
+    entity,
+    { filter: { name: { $contains: spaced(name) } }, include: [] },
+    signal,
+  );
   return {
     ids: page.items.filter((item) => sameName(item.attributes.name, name)).map((item) => item.id),
     more: page.has_more,
