@@ -30,6 +30,7 @@ go | internal/cron/e2e_test.go | paid | cot_eval: the scheduler North-Star smoke
 go | internal/documents/retrieval_coding_questions_bench_test.go | measure | retrieval_eval: scores coding questions over the real corpus
 go | internal/documents/retrieval_fusion_bench_test.go | measure | retrieval_eval: the fusion benchmark over the real corpus, and the test of its own scorer
 go | internal/documents/retrieval_recall_bench_test.go | measure | retrieval_eval: the shipped retrieval's recall over the real corpus, scored only in the full scope of scripts/ingest_reconcile_e2e.sh, which needs a real LLM key
+go | internal/documents/similar_bench_test.go | measure | retrieval_eval: which evidence ranks similar documents, scored over an identity database that already holds the corpus
 go | internal/llm/openai_compat/adaptive_reasoning_live_e2e_test.go | paid | live_e2e: the reasoning tiers against DeepSeek over OpenRouter (OPENROUTER_API_KEY)
 go | internal/llm/openai_compat/ollama_live_e2e_test.go | paid | live_e2e: streaming, reasoning and tool calls against an Ollama cloud model, operator-authorized (AURA_OLLAMA_LIVE)
 go | internal/procgroup/procgroup_windows_test.go | platform | windows: every CI go test runs on Linux
@@ -62,9 +63,15 @@ playwright | web/e2e/chat-calm-prism.spec.ts › Calm Prism evidence capture ›
 playwright | web/e2e/chat-real-agent.spec.ts | paid | the real-agent composer and DOCX RAG gate (AURA_E2E_REAL_AGENT)
 playwright | web/e2e/chat-thread-switch-real.spec.ts | paid | two live real-agent runs across threads and tabs (AURA_E2E_REAL_AGENT)
 playwright | web/e2e/craft-live.spec.ts | paid | a real model crafts files from a corpus (AURA_E2E_CRAFT)
+playwright | web/e2e/documents-duplicates-live.spec.ts [mobile-chrome] | platform | Web E2E runs the live specs on --project=chrome only
 playwright | web/e2e/documents-filter-eval-live.spec.ts [mobile-chrome] | platform | Web E2E runs the live specs on --project=chrome only
 playwright | web/e2e/documents-live.spec.ts [mobile-chrome] | platform | Web E2E runs the live specs on --project=chrome only
+playwright | web/e2e/documents-notes-live.spec.ts [mobile-chrome] | platform | Web E2E runs the live specs on --project=chrome only
+playwright | web/e2e/documents-search-snippets-live.spec.ts [mobile-chrome] | platform | Web E2E runs the live specs on --project=chrome only
+playwright | web/e2e/documents-shortcuts-live.spec.ts [mobile-chrome] | platform | Web E2E runs the live specs on --project=chrome only
+playwright | web/e2e/documents-similar-live.spec.ts [mobile-chrome] | platform | Web E2E runs the live specs on --project=chrome only
 playwright | web/e2e/documents-survival-live.spec.ts [mobile-chrome] | platform | Web E2E runs the live specs on --project=chrome only
+playwright | web/e2e/documents-trash-live.spec.ts [mobile-chrome] | platform | Web E2E runs the live specs on --project=chrome only
 playwright | web/e2e/file-manager-write.spec.ts › a folder created through the widget reaches the bucket, labelled as JSON [mobile-chrome] | platform | the widget renders no Add New control on a narrow viewport (the spec's own guard)
 playwright | web/e2e/file-manager-write.spec.ts › the deployed server refuses a write that is not labelled JSON [mobile-chrome] | platform | the widget renders no Add New control on a narrow viewport (the spec's own guard)
 playwright | web/e2e/governance.spec.ts › Phase 28 — Governance boards (desktop + mobile) › the rail and the board list resize independently [mobile-chrome] | platform | both columns are lg-only (the spec's own guard)
