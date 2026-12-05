@@ -56,6 +56,8 @@ naming them. No match: create, and write emails in lower case.
 - One record with its relations: `get-<entity>-tool {id, include}`.
 - A list: `list-<entity>-tool` with `filter`, `sort {field, direction}` and `per_page` (at most 25).
   Deals in one stage: `{filter: {custom_fields: {stage: {$eq: "<label from the schema>"}}}}`.
+- A company's people: `crm__list-people-tool {filter: {company: {$in: ["<company id>"]}}}`. A list
+  does not expand `include: [people]`, and `company_id` is refused as a filter.
 - The pipeline at a glance: `crm__get-crm-summary-tool`; totals by stage or period:
   `crm__aggregate-opportunities-tool {group_by}`.
 
