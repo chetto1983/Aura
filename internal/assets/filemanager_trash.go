@@ -33,7 +33,7 @@ var ErrRestoreTaken = errors.New("assets: another file now holds that name")
 
 // BrowserTrash keeps the trash marks on the document records.
 type BrowserTrash interface {
-	MarkTrashed(ctx context.Context, identityID, key string, now, purgeAfter time.Time) (docfields.TrashedDocument, error)
+	MarkTrashed(ctx context.Context, identityID, key, name string, now, purgeAfter time.Time) (docfields.TrashedDocument, error)
 	ClearTrashed(ctx context.Context, identityID, recordID string) error
 	Trashed(ctx context.Context, identityID, recordID string) (docfields.TrashedDocument, error)
 	ExpiredTrash(ctx context.Context, identityID string, now time.Time) ([]docfields.TrashedDocument, error)
@@ -70,13 +70,15 @@ func (b *Browser) TrashKey(ctx context.Context, identityID, key string) (docfiel
 	if err != nil {
 		return docfields.TrashedDocument{}, err
 	}
-	if _, err := store.Head(ctx, objectstore.ObjectRef{Bucket: bucket, Key: key}); objectstore.IsNotFound(err) {
+	attrs, err := store.Head(ctx, objectstore.ObjectRef{Bucket: bucket, Key: key})
+	if objectstore.IsNotFound(err) {
 		return docfields.TrashedDocument{}, fmt.Errorf("%w: %s is gone", docfields.ErrNotFound, key)
 	} else if err != nil {
 		return docfields.TrashedDocument{}, err
 	}
 	now := b.now()
-	t, err := b.Trash.MarkTrashed(ctx, identityID, key, now, now.Add(retention))
+	name := objectstore.DecodeFileName(attrs.Metadata[objectstore.MetadataFileName])
+	t, err := b.Trash.MarkTrashed(ctx, identityID, key, name, now, now.Add(retention))
 	if err != nil {
 		return docfields.TrashedDocument{}, err
 	}

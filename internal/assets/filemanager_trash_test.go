@@ -22,14 +22,14 @@ type fakeTrashMarks struct {
 	cleared []string
 }
 
-func (f *fakeTrashMarks) MarkTrashed(_ context.Context, _, key string, now, purgeAfter time.Time) (docfields.TrashedDocument, error) {
+func (f *fakeTrashMarks) MarkTrashed(_ context.Context, _, key, name string, now, purgeAfter time.Time) (docfields.TrashedDocument, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.marks == nil {
 		f.marks = map[string]docfields.TrashedDocument{}
 	}
 	id := fmt.Sprintf("r%d", len(f.marks)+1)
-	t := docfields.TrashedDocument{RecordID: id, OriginalKey: key, TrashKey: docfields.TrashPrefix + id + "/" + key, TrashedAt: now, PurgeAfter: purgeAfter}
+	t := docfields.TrashedDocument{RecordID: id, FileName: name, OriginalKey: key, TrashKey: docfields.TrashPrefix + id + "/" + key, TrashedAt: now, PurgeAfter: purgeAfter}
 	f.marks[id] = t
 	return t, nil
 }
@@ -115,6 +115,19 @@ func TestTheFileManagerDeleteTrashesADocument(t *testing.T) {
 	}
 	if _, err := marks.Trashed(t.Context(), "owner-1", "r1"); err != nil {
 		t.Fatalf("the document is not marked trashed: %v", err)
+	}
+}
+
+// A chat upload's key is its asset id; the trash names it by the filename the object carries.
+func TestTheTrashNamesAChatUploadByItsFileName(t *testing.T) {
+	browser, _, _ := trashFixture(t)
+	placed := objectstore.PlaceAsset("asset-1", "Contratto ACME.pdf", objectstore.FolderChat)
+	if _, err := browser.Objects.Put(t.Context(), objectstore.ObjectRef{Bucket: "aura-assets", Key: placed.Key},
+		strings.NewReader("x"), objectstore.PutOptions{Size: 1, Metadata: placed.Metadata}); err != nil {
+		t.Fatal(err)
+	}
+	if trashed := trashOf(t, browser, placed.Key); trashed.FileName != "Contratto ACME.pdf" {
+		t.Fatalf("trashed as %q, want the upload's filename", trashed.FileName)
 	}
 }
 
