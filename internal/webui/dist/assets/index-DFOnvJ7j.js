@@ -1,0 +1,1 @@
+import{t as e}from"./web-CFrr3GER.js";e();
