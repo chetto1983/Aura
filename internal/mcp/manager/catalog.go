@@ -24,6 +24,9 @@ func mailRecipeURL() string { return sidecarurl.Gofer() + "/mcp" }
 // audiences (AURA_CRM_AUDIENCES in compose.yaml).
 func crmRecipeURL() string { return sidecarurl.CRM() + "/mcp" }
 
+// CRMServerName is the team CRM's server name, which the cockpit's CRM routes reach it by.
+const CRMServerName = "crm"
+
 // CatalogEntry describes a built-in managed MCP server recipe, pairing
 // LLM-facing metadata (summary, trust class, runtime) with the concrete
 // mcp.ManagedServer launch spec used to install it.
@@ -92,7 +95,7 @@ func BuiltInCatalog() []CatalogEntry {
 		{
 			// The team CRM (Relaticle, docker/aura-crm): one workspace every identity shares, each signed
 			// in by its own token, so a record names the person who wrote it. Install-on-demand.
-			Name:       "crm",
+			Name:       CRMServerName,
 			Summary:    "Relaticle team CRM: companies, people, deals, tasks and notes, one workspace shared by every identity (streamable-HTTP)",
 			Source:     mcp.SourceRecipeCRM,
 			TrustClass: mcp.TrustTrustedRecipe,

@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/chetto1983/aura/internal/agent/mcptools"
 	"github.com/chetto1983/aura/internal/agui"
 	"github.com/chetto1983/aura/internal/approvalgrants"
 	"github.com/chetto1983/aura/internal/approvalpolicies"
@@ -24,6 +25,7 @@ import (
 	"github.com/chetto1983/aura/internal/documents"
 	"github.com/chetto1983/aura/internal/gateway"
 	"github.com/chetto1983/aura/internal/identity"
+	mcpmanager "github.com/chetto1983/aura/internal/mcp/manager"
 	"github.com/chetto1983/aura/internal/objectstore"
 	"github.com/chetto1983/aura/internal/readiness"
 	"github.com/chetto1983/aura/internal/swarm"
@@ -172,6 +174,7 @@ func wireAGUIServer(ctx context.Context, chat *chatEnv, store *cron.Store, sched
 	// cannot isolate a view must not render one, and mcp_views_api.go refuses rather
 	// than degrading. Best-effort, never boot-fatal.
 	aguiServer.SetMCPViews(chat.toolHandles.MCPViews, chat.cfg.MCPSandboxOrigin, chat.toolHandles.ViewCallers)
+	aguiServer.SetCRM(mcptools.NewCRMCaller(func() *mcptools.MountedServer { return chat.liveMCP.Host(mcpmanager.CRMServerName) }))
 	if views := chat.toolHandles.MCPViews.URIs(); len(views) > 0 {
 		slog.Info("mcp views available", "views", views, "sandbox_origin", chat.cfg.MCPSandboxOrigin)
 	}

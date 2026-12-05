@@ -1,0 +1,96 @@
+package mcptools
+
+import (
+	"context"
+	"maps"
+
+	"github.com/chetto1983/aura/internal/mcp"
+)
+
+const (
+	crmSchemaTool    = "get-crm-schema-tool"
+	crmAggregateTool = "aggregate-opportunities-tool"
+)
+
+// crmRoute maps an entity and a verb to the one tool it may reach, with the arguments the route
+// fixes itself. Nothing the browser sends can name a tool: what is not here is not reachable.
+func crmRoute(entity, verb string) (string, map[string]any, bool) {
+	e, ok := crmEntities[entity]
+	if !ok {
+		return "", nil, false
+	}
+	switch verb {
+	case mcp.CRMList:
+		return e.List, nil, true
+	case mcp.CRMShow:
+		return e.Show, nil, true
+	case mcp.CRMSchema:
+		return crmSchemaTool, map[string]any{"entity_type": e.SchemaType}, true
+	case mcp.CRMPipeline:
+		if entity == "opportunities" {
+			return crmAggregateTool, map[string]any{"group_by": "stage"}, true
+		}
+	}
+	return "", nil, false
+}
+
+// CRMCaller runs the cockpit's CRM calls on the `crm` mount. The mount comes and goes with the
+// operator's install, so host is asked on every call. The call runs on the session of the
+// identity in ctx, as the agent's calls do (identitySessionPool): Relaticle names that person as
+// the writer.
+type CRMCaller struct {
+	host func() *MountedServer
+}
+
+// NewCRMCaller returns a caller that asks host for the `crm` mount on every call.
+func NewCRMCaller(host func() *MountedServer) CRMCaller {
+	return CRMCaller{host: host}
+}
+
+// Call reaches the table's tool for entity and verb. The route's own arguments win over args.
+func (c CRMCaller) Call(ctx context.Context, entity, verb string, args map[string]any) (mcp.ToolPayload, error) {
+	tool, fixed, ok := crmRoute(entity, verb)
+	if !ok {
+		return mcp.ToolPayload{}, mcp.ErrCRMNoRoute
+	}
+	var host *MountedServer
+	if c.host != nil {
+		host = c.host()
+	}
+	if host == nil || !host.servesRecipe(mcp.SourceRecipeCRM) {
+		return mcp.ToolPayload{}, mcp.ErrCRMUnavailable
+	}
+	call := make(map[string]any, len(args)+len(fixed))
+	maps.Copy(call, args)
+	delete(call, mcp.CRMSearchArg)
+	if verb == mcp.CRMList {
+		crmSearch(crmEntities[entity], call, args[mcp.CRMSearchArg])
+	}
+	maps.Copy(call, fixed)
+	return host.CallTool(ctx, tool, call)
+}
+
+// crmSearch adds a search on the field that names the record to the list's filter.
+func crmSearch(entity CRMEntity, call map[string]any, q any) {
+	text, _ := q.(string)
+	if text == "" {
+		return
+	}
+	match := map[string]any{entity.NameField: map[string]any{"$contains": text}}
+	if filter, ok := call["filter"]; ok {
+		call["filter"] = map[string]any{"$and": []any{filter, match}}
+		return
+	}
+	call["filter"] = match
+}
+
+// servesRecipe reports whether this mount is the shipped recipe source: a server the operator
+// added under the name `crm` is not the team CRM.
+func (s *MountedServer) servesRecipe(source string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, bt := range s.bridged {
+		return bt.policy.recipeSource == source
+	}
+	return false
+}

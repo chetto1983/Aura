@@ -31,11 +31,9 @@ func crmShowFixture(t *testing.T, records map[string]map[string]any, policy brid
 		return &sdkmcp.CallToolResult{Content: []sdkmcp.Content{&sdkmcp.TextContent{Text: string(body)}}}, nil
 	}
 	var advertised []*sdkmcp.Tool
-	for _, target := range crmDeleteTargets {
-		server.AddTool(mustTool(target.showTool, "", nil, nil), show)
-	}
-	for name := range crmDeleteTargets {
-		advertised = append(advertised, mustTool(name, "", nil, nil))
+	for _, entity := range crmEntities {
+		server.AddTool(mustTool(entity.Show, "", nil, nil), show)
+		advertised = append(advertised, mustTool(entity.Delete, "", nil, nil))
 	}
 	advertised = append(advertised, mustTool("update-opportunity-tool", "", nil, nil))
 	byName := map[string]tools.Tool{}

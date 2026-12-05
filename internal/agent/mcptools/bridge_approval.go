@@ -10,21 +10,6 @@ import (
 	"github.com/chetto1983/aura/internal/utf8cut"
 )
 
-// crmDeleteTarget is what a CRM delete's card names: the record's kind in the operator's words,
-// the show tool that reads it, and the attribute that names it (Relaticle's
-// app/Http/Resources/V1/*Resource.php: tasks and notes have a title, the rest a name).
-type crmDeleteTarget struct {
-	label, showTool, nameField string
-}
-
-var crmDeleteTargets = map[string]crmDeleteTarget{
-	"delete-company-tool":     {"azienda", "get-company-tool", "name"},
-	"delete-people-tool":      {"persona", "get-people-tool", "name"},
-	"delete-opportunity-tool": {"trattativa", "get-opportunity-tool", "name"},
-	"delete-task-tool":        {"attività", "get-task-tool", "title"},
-	"delete-note-tool":        {"nota", "get-note-tool", "title"},
-}
-
 // crmTargetNameRunes leaves room on the gateway's 120-rune line for the label and the 26-rune id.
 const crmTargetNameRunes = 70
 
@@ -41,7 +26,7 @@ func (b *bridgedTool) DescribeForApproval(ctx context.Context, raw json.RawMessa
 	if b.policy.recipeSource != mcp.SourceRecipeCRM {
 		return "", nil
 	}
-	target, ok := crmDeleteTargets[b.name]
+	target, ok := crmEntityDeletedBy(b.name)
 	if !ok {
 		return "", nil
 	}
@@ -51,17 +36,17 @@ func (b *bridgedTool) DescribeForApproval(ctx context.Context, raw json.RawMessa
 	if err := json.Unmarshal(raw, &args); err != nil || strings.TrimSpace(args.ID) == "" {
 		return "", nil
 	}
-	described := target.label + " · " + args.ID
+	described := target.Label + " · " + args.ID
 	if name := b.crmRecordName(ctx, target, args.ID); name != "" {
-		described = target.label + " «" + utf8cut.EllipsizeRunes(name, crmTargetNameRunes) + "» · " + args.ID
+		described = target.Label + " «" + utf8cut.EllipsizeRunes(name, crmTargetNameRunes) + "» · " + args.ID
 	}
 	return described, nil
 }
 
-func (b *bridgedTool) crmRecordName(ctx context.Context, target crmDeleteTarget, id string) string {
+func (b *bridgedTool) crmRecordName(ctx context.Context, target CRMEntity, id string) string {
 	callCtx, cancel := context.WithTimeout(ctx, crmDescribeTimeout)
 	defer cancel()
-	payload, err := b.srv.CallTool(callCtx, target.showTool, map[string]any{"id": id})
+	payload, err := b.srv.CallTool(callCtx, target.Show, map[string]any{"id": id})
 	if err != nil {
 		return ""
 	}
@@ -77,6 +62,6 @@ func (b *bridgedTool) crmRecordName(ctx context.Context, target crmDeleteTarget,
 	if json.Unmarshal(body, &shown) != nil {
 		return ""
 	}
-	name, _ := shown.Data.Attributes[target.nameField].(string)
+	name, _ := shown.Data.Attributes[target.NameField].(string)
 	return strings.TrimSpace(name)
 }
