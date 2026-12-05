@@ -325,8 +325,10 @@ Each is measured; the verification file has the numbers.
 
 ### Task 3: The agent's skill, the backup, the closing run
 
-- [ ] Skill `crm-aura`: schema first, search before create, stage names from the schema.
-- [ ] Make the nightly `pg_dump` cover `aura_crm`, with a restore drill.
-- [ ] prd.md §13: the amendment, recording the measured run.
+- [x] Skill `crm-aura`: schema first, search before create, stage names from the schema.
+- [x] Make the nightly `pg_dump` cover `aura_crm`, with a restore drill.
+- [x] prd.md §13: the amendment, recording the measured run.
 - [ ] Closing E2E on the VM: the requirements §14 scenarios. Count the duplicates the agent
-  creates, against zero.
+  creates, against zero. Run in the cloud container with this session as the model on
+  2026-12-05: 0 duplicates over three turns. Still open: the lab VM, a real model, and a second
+  identity (the verification file, Task 3).
