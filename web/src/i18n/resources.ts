@@ -21,6 +21,7 @@ import { filesEn, filesIt } from './resources.files';
 import { documentsEn, documentsIt } from './resources.documents';
 import { shortcutsEn, shortcutsIt } from './resources.shortcuts';
 import { boardEn, boardIt } from './resources.board';
+import { crmEn, crmIt } from './resources.crm';
 import { chatEmptyEn, chatEmptyIt } from './resources.empty';
 import { governanceEn, governanceIt } from './resources.governance';
 import { graphEn, graphIt } from './resources.graph';
@@ -82,6 +83,7 @@ export const resources = {
         modes: {
           chat: 'Chat',
           board: 'Board',
+          crm: 'CRM',
           studio: 'Studio',
           graph: 'Graph',
           governance: 'Governance',
@@ -91,6 +93,7 @@ export const resources = {
         modesCompact: {
           chat: 'Chat',
           board: 'Board',
+          crm: 'CRM',
           studio: 'Studio',
           graph: 'Graph',
           governance: 'Gov',
@@ -208,6 +211,7 @@ export const resources = {
       ...documentsEn,
       shortcuts: shortcutsEn,
       ...boardEn,
+      ...crmEn,
       ...governanceEn,
       ...graphEn,
       ...settingsEn,
@@ -347,6 +351,7 @@ export const resources = {
         modes: {
           chat: 'Chat',
           board: 'Bacheca',
+          crm: 'CRM',
           studio: 'Studio',
           graph: 'Grafo',
           governance: 'Governance',
@@ -356,6 +361,7 @@ export const resources = {
         modesCompact: {
           chat: 'Chat',
           board: 'Bach.',
+          crm: 'CRM',
           studio: 'Studio',
           graph: 'Grafo',
           governance: 'Gov',
@@ -473,6 +479,7 @@ export const resources = {
       ...documentsIt,
       shortcuts: shortcutsIt,
       ...boardIt,
+      ...crmIt,
       ...governanceIt,
       ...graphIt,
       ...settingsIt,

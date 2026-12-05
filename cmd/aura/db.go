@@ -77,7 +77,7 @@ func dbMigrate(ctx context.Context, cfg *config.Config) {
 				return fmt.Errorf("ensure authula readable: %w", err)
 			}
 		}
-		return nil
+		return ensureCRMDatabase(ctx, cfg, bootstrap)
 	})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -88,6 +88,23 @@ func dbMigrate(ctx context.Context, cfg *config.Config) {
 		return
 	}
 	fmt.Printf("ok: %d migration(s) applied\n", applied)
+}
+
+// ensureCRMDatabase gives the team CRM its database when AURA_CRM_DB_PASSWORD is set. It needs the
+// bootstrap connection, which only POSTGRES_PASSWORD opens, so a password without it is said, not
+// skipped in silence: the CRM would otherwise start against a database that does not exist.
+func ensureCRMDatabase(ctx context.Context, cfg *config.Config, bootstrap bool) error {
+	if cfg.DB.CRMPassword == "" {
+		return nil
+	}
+	if !bootstrap {
+		fmt.Fprintln(os.Stderr, "warning: AURA_CRM_DB_PASSWORD is set, but without POSTGRES_PASSWORD there is no bootstrap connection: the CRM's database was not ensured")
+		return nil
+	}
+	if err := db.EnsureCRMDatabase(ctx, cfg.DB.BootstrapURL, db.CRMDatabase, cfg.DB.CRMPassword); err != nil {
+		return fmt.Errorf("ensure crm database: %w", err)
+	}
+	return nil
 }
 
 // upgradePIMSplit carries the stored approvals, policies and drafts across the PIM tool split. It is

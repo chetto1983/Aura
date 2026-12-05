@@ -1,0 +1,263 @@
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useMutation } from '@tanstack/react-query';
+import { Plus, X } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import {
+  createCRMRecord,
+  updateCRMRecord,
+  type CRMEntity,
+  type CRMSchema,
+  type CRMSchemaField,
+  type CRMShow,
+} from './crmApi';
+import { CRMCompanyPicker } from './CRMCompanyPicker';
+import {
+  fieldKind,
+  formWrite,
+  isNoop,
+  listInputType,
+  type CRMForm,
+  type FormValue,
+} from './crmForm';
+import { crmErrorText } from './crmModel';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
+
+interface Props {
+  readonly entity: CRMEntity;
+  /** The record's id, null for a new one. */
+  readonly id: string | null;
+  readonly schema: CRMSchema | undefined;
+  readonly start: CRMForm;
+  readonly onCancel: () => void;
+  readonly onSaved: (saved: CRMShow['data']) => void;
+}
+
+/** A record's fields, editable in place: the name, a person's company, and the schema's fields
+ * each in the input its type takes. A save sends only what changed. */
+export function CRMRecordForm({ entity, id, schema, start, onCancel, onSaved }: Props) {
+  const { t } = useTranslation();
+  const base = useId();
+  const [form, setForm] = useState(start);
+  const nameRef = useRef<HTMLInputElement>(null);
+  // The form opens on a click (Edit, New contact): the name is where the typing starts.
+  useEffect(() => {
+    nameRef.current?.focus();
+  }, []);
+  const withCompany = entity === 'people';
+  const write = formWrite(start, form, schema, id === null, withCompany);
+  const save = useMutation({
+    mutationFn: () =>
+      id === null ? createCRMRecord(entity, write) : updateCRMRecord(entity, id, write),
+    onSuccess: (saved) => {
+      onSaved(saved.data);
+    },
+  });
+  const setField = (code: string, value: FormValue) => {
+    setForm((current) => ({ ...current, fields: { ...current.fields, [code]: value } }));
+  };
+  const blocked = form.name.trim() === '' || isNoop(write) || save.isPending;
+  return (
+    <form
+      aria-label={id === null ? t(`crm.form.new.${entity}`) : t('crm.form.edit')}
+      className="flex min-h-0 flex-1 flex-col"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!blocked) save.mutate();
+      }}
+    >
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-3">
+        <Field id={`${base}-name`} label={t('crm.columns.name')}>
+          <Input
+            id={`${base}-name`}
+            value={form.name}
+            required
+            maxLength={255}
+            ref={nameRef}
+            onChange={(event) => {
+              setForm((current) => ({ ...current, name: event.target.value }));
+            }}
+          />
+        </Field>
+        {withCompany && (
+          <Field id={`${base}-company`} label={t('crm.columns.company')}>
+            <CRMCompanyPicker
+              id={`${base}-company`}
+              value={form.company}
+              onChange={(company) => {
+                setForm((current) => ({ ...current, company }));
+              }}
+            />
+          </Field>
+        )}
+        {Object.entries(schema?.custom_fields ?? {}).map(([code, field]) => (
+          <Field key={code} id={`${base}-${code}`} label={field.name}>
+            <FieldInput
+              id={`${base}-${code}`}
+              field={field}
+              value={form.fields[code] ?? ''}
+              onChange={(value) => {
+                setField(code, value);
+              }}
+            />
+          </Field>
+        ))}
+        {save.isError && (
+          <p role="alert" className="text-sm text-danger">
+            {crmErrorText(save.error, t)}
+          </p>
+        )}
+      </div>
+      <footer className="flex justify-end gap-2 border-t border-border px-4 py-3">
+        <Button type="button" variant="ghost" onClick={onCancel}>
+          {t('crm.form.cancel')}
+        </Button>
+        <Button type="submit" disabled={blocked}>
+          {save.isPending ? t('crm.form.saving') : t('crm.form.save')}
+        </Button>
+      </footer>
+    </form>
+  );
+}
+
+function Field({
+  id,
+  label,
+  children,
+}: {
+  readonly id: string;
+  readonly label: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={id} className="text-xs text-text-muted">
+        {label}
+      </Label>
+      {children}
+    </div>
+  );
+}
+
+function FieldInput({
+  id,
+  field,
+  value,
+  onChange,
+}: {
+  readonly id: string;
+  readonly field: CRMSchemaField;
+  readonly value: FormValue;
+  readonly onChange: (value: FormValue) => void;
+}) {
+  const { t } = useTranslation();
+  const text = typeof value === 'string' ? value : '';
+  switch (fieldKind(field)) {
+    case 'list':
+      return (
+        <ListInput
+          id={id}
+          type={listInputType(field)}
+          values={Array.isArray(value) ? (value as readonly string[]) : []}
+          onChange={onChange}
+        />
+      );
+    case 'toggle':
+      return (
+        <Switch
+          id={id}
+          checked={value === true}
+          onCheckedChange={(checked) => {
+            onChange(checked);
+          }}
+        />
+      );
+    case 'select':
+      return (
+        <Select
+          id={id}
+          value={text}
+          onValueChange={onChange}
+          options={[
+            { value: '', label: '—' },
+            ...(field.options ?? []).map((option) => ({ value: option.id, label: option.label })),
+          ]}
+        />
+      );
+    case 'readonly':
+      return <p className="text-sm text-text-muted">{t('crm.form.readonly')}</p>;
+    default:
+      return (
+        <Input
+          id={id}
+          value={text}
+          type={fieldKind(field) === 'text' ? 'text' : fieldKind(field)}
+          {...(fieldKind(field) === 'number' ? { inputMode: 'decimal' as const } : {})}
+          onChange={(event) => {
+            onChange(event.target.value);
+          }}
+        />
+      );
+  }
+}
+
+/** A field that holds several values (emails, phones, links): one input each, and one more to
+ * add. */
+function ListInput({
+  id,
+  type,
+  values,
+  onChange,
+}: {
+  readonly id: string;
+  readonly type: string;
+  readonly values: readonly string[];
+  readonly onChange: (values: readonly string[]) => void;
+}) {
+  const { t } = useTranslation();
+  const shown = values.length === 0 ? [''] : values;
+  return (
+    <div className="flex flex-col gap-1.5">
+      {shown.map((entry, index) => (
+        <div key={index} className="flex items-center gap-1.5">
+          <Input
+            {...(index === 0 ? { id } : {})}
+            type={type}
+            value={entry}
+            onChange={(event) => {
+              onChange(shown.map((item, at) => (at === index ? event.target.value : item)));
+            }}
+          />
+          {shown.length > 1 && (
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              aria-label={t('crm.form.remove')}
+              onClick={() => {
+                onChange(shown.filter((_, at) => at !== index));
+              }}
+            >
+              <X aria-hidden="true" />
+            </Button>
+          )}
+        </div>
+      ))}
+      <Button
+        type="button"
+        size="sm"
+        variant="ghost"
+        className="self-start"
+        onClick={() => {
+          onChange([...shown, '']);
+        }}
+      >
+        <Plus aria-hidden="true" />
+        {t('crm.form.add')}
+      </Button>
+    </div>
+  );
+}

@@ -358,7 +358,14 @@ Not taken, with the reason:
 - **Call capture, meeting bots, polls, booking pages, CRMs, voiceprints, time tracking, team
   project tools.** Product or desktop surfaces outside prd.md §1, or biometric data while item 7
   is open. **Amended 2026-11-23:** a CRM comes back as a source to read, never as a host
-  (§trycompai/crm below).
+  (§trycompai/crm below). **Amended 2026-12-05:** the operator set the need ("L'agente deve
+  leggere e aggiornare contatti e trattative") and chose to host Relaticle as a team CRM.
+  - Relaticle and Twenty were measured in containers and both passed the read and update cycle
+    over their own MCP (`verification/2026-12-05-crm-candidates-probe.md`).
+  - Unlike `trycompai/crm`, Relaticle is self-hosted and multi-user.
+  - Its own assistant gets no model key, so Aura stays the only agent
+    (`2026-12-05-crm-cockpit-view-design.md`).
+  - Not proven: anything on the lab VM, or with Aura's token.
 
 ## Read 2026-11-23: trycompai/crm and an open-source CRM comparison
 

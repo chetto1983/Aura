@@ -210,6 +210,9 @@ type onboardingService struct {
 	// skips the plane (a deployment with no management credential provisions no
 	// per-identity key) rather than failing the whole provision.
 	credit OpenRouterKeyMinter
+	// grants mints the committed identity's first-party MCP grants
+	// (onboarding_provision_resources.go). Optional: nil skips it.
+	grants FirstPartyGrantProvisioner
 
 	// musrIsolation is the deployment's declaration that it is fit to host more than one
 	// identity (AURA_MUSR_ISOLATION). The saga ONLY ever creates ADDITIONAL, non-local
@@ -245,6 +248,9 @@ type OnboardingDeps struct {
 	Filesystem  FilesystemProvisioner
 	Sandbox     SandboxProvisioner
 	Credit      OpenRouterKeyMinter
+	// Grants mints the new identity's grants for the MCP sidecars Aura ships, once the
+	// identity is committed. Optional: nil when the deployment has no authorization server.
+	Grants FirstPartyGrantProvisioner
 	// MUSRIsolation declares the deployment fit to host more than one identity
 	// (AURA_MUSR_ISOLATION). Provision REFUSES while it is false. The composition root
 	// wires it from config.MUSRIsolation.
@@ -277,6 +283,7 @@ func newOnboardingService(d OnboardingDeps) *onboardingService {
 		filesystem:      d.Filesystem,
 		sandbox:         d.Sandbox,
 		credit:          d.Credit,
+		grants:          d.Grants,
 		musrIsolation:   d.MUSRIsolation,
 	}
 }

@@ -9,6 +9,7 @@ var sidecars = []struct {
 }{
 	{"PIM", PIM, "AURA_PIM_MCP_PORT", "http://aura-pim-mcp:8080", "8093"},
 	{"Gofer", Gofer, "AURA_GOFER_PORT", "http://aura-gofer:8090", "8097"},
+	{"CRM", CRM, "AURA_CRM_PORT", "http://aura-crm:8080", "8098"},
 	{"Memory", Memory, "AURA_ARCADEDB_MCP_PORT", "http://aura-arcadedb-mcp:8096", "8096"},
 	{"WhatsAppMCP", WhatsAppMCP, "AURA_WHATSAPP_MCP_PORT", "http://whatsapp:8080", "8092"},
 	{"WhatsAppBridge", WhatsAppBridge, "AURA_WHATSAPP_BRIDGE_PORT", "http://whatsapp:8081", "8094"},

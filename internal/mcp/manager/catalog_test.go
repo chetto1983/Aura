@@ -23,8 +23,8 @@ func TestCatalogIncludesTrustedRecipesAndCalendarHTTPRecipe(t *testing.T) {
 	// reach its own warm cache. See BuiltInCatalog.
 	// browser is agent-browser's MCP server, run in each identity's box (prd.md §12).
 	// The six Craft servers run in each identity's box too (docs/superpowers/specs/2026-10-18-craft-mcp-design.md).
-	wantNames := []string{"browser", "calendar", "deckcraft", "filmcraft", "gridcraft", "mail", "memory", "pdfcraft",
-		"photocraft", "whatsapp", "wordcraft"}
+	wantNames := []string{"browser", "calendar", "crm", "deckcraft", "filmcraft", "gridcraft", "mail", "memory",
+		"pdfcraft", "photocraft", "whatsapp", "wordcraft"}
 	if !reflect.DeepEqual(names, wantNames) {
 		t.Fatalf("catalog names = %#v, want %#v", names, wantNames)
 	}
@@ -171,6 +171,31 @@ func TestCatalogIncludesMailStreamableHTTPRecipe(t *testing.T) {
 	}
 	if mail.Source != "recipe:mail" || mail.TrustClass != mcp.TrustTrustedRecipe || mail.Runtime != "local" {
 		t.Fatalf("mail entry = %+v, want recipe:mail, trusted, local", mail)
+	}
+}
+
+// The crm recipe is Relaticle in docker/aura-crm: an HTTP sidecar Aura ships, reached at the URL its guard
+// lists among its token audiences (AURA_CRM_AUDIENCES in compose.yaml).
+func TestCatalogIncludesCRMStreamableHTTPRecipe(t *testing.T) {
+	for inContainer, url := range map[string]string{"1": "http://aura-crm:8080/mcp", "": "http://127.0.0.1:8098/mcp"} {
+		t.Setenv("AURA_IN_CONTAINER", inContainer)
+		t.Setenv("AURA_CRM_PORT", "")
+		crm, ok := LookupCatalog("crm")
+		if !ok {
+			t.Fatal("crm recipe missing from BuiltInCatalog")
+		}
+		want := mcp.ManagedServer{
+			Type:   mcp.ServerTypeStreamableHTTP,
+			URL:    url,
+			Source: mcp.SourceRecipeCRM,
+			Trust:  mcp.ManagedTrust{Class: mcp.TrustTrustedRecipe},
+		}
+		if !reflect.DeepEqual(crm.Server, want) {
+			t.Errorf("crm Server = %#v, want %#v", crm.Server, want)
+		}
+		if crm.Source != mcp.SourceRecipeCRM || crm.TrustClass != mcp.TrustTrustedRecipe || crm.Runtime != "local" {
+			t.Errorf("crm entry = %+v, want recipe:crm, trusted, local", crm)
+		}
 	}
 }
 

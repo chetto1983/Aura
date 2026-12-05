@@ -70,8 +70,10 @@ func NewLiveMCPTokenIssuer(dsn, secret string) (_ *LiveMCPTokenIssuer, err error
 }
 
 // AccessToken issues an audience-bound access token whose standard subject is
-// the tenant UUID exercised by the live resource-server tier.
-func (i *LiveMCPTokenIssuer) AccessToken(ctx context.Context, resource, subject string) (string, error) {
+// the tenant UUID exercised by the live resource-server tier. The profile names the
+// person, as aura serve's lookup does (mcp_token_profile.go); the zero profile names
+// nobody, which only Relaticle refuses.
+func (i *LiveMCPTokenIssuer) AccessToken(ctx context.Context, resource, subject string, profile MCPProfile) (string, error) {
 	if i == nil || i.tokens == nil || i.tokens.jwt == nil {
 		return "", errors.New("webauth: live MCP token issuer is unavailable")
 	}
@@ -79,7 +81,7 @@ func (i *LiveMCPTokenIssuer) AccessToken(ctx context.Context, resource, subject 
 		return "", fmt.Errorf("webauth: live MCP token subject: %w", err)
 	}
 	sessionID := uuid.NewString()
-	pair, err := i.tokens.jwt.GenerateUserToken(ctx, "mcp-live-probe", sessionID, mcpTokenClaims(resource, mcp.AuraOAuthToolsScope, subject))
+	pair, err := i.tokens.jwt.GenerateUserToken(ctx, "mcp-live-probe", sessionID, mcpTokenClaims(resource, mcp.AuraOAuthToolsScope, subject, profile))
 	if err != nil {
 		return "", fmt.Errorf("webauth: issue live MCP access token: %w", err)
 	}

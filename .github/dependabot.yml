@@ -144,6 +144,7 @@ updates:
       - dependency-name: "aura-cloudflared"
       - dependency-name: "aura-arcadedb-mcp"
       - dependency-name: "aura-ingest"
+      - dependency-name: "aura-crm"
       # server-cuda-bNNNN has no comparable version (the leading b), and the PIM's pin is a
       # commit sha, not a version. The weekly security scan watches both upstreams instead
       # (.github/upstream-watch.tsv).
@@ -174,6 +175,7 @@ updates:
       - "/docker/arcadedb-mcp"
       - "/docker/caddy"
       - "/docker/cloudflared"
+      - "/docker/aura-crm"
     schedule:
       interval: weekly
       day: monday
@@ -185,5 +187,11 @@ updates:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
     groups:
+      # Relaticle's PR alone: a bump that moved the files aura.patch edits, or the tools the CRM
+      # tables pin, is red until the overlay follows, and must not hold the other bases back. The
+      # more specific pattern wins over "*" (see npm-minor-patch above). Its majors, ignored here,
+      # are watched in .github/upstream-watch.tsv.
+      relaticle:
+        patterns: ["relaticle/relaticle"]
       docker-base-images:
         patterns: ["*"]

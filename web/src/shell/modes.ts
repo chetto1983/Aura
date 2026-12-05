@@ -4,6 +4,7 @@
 export const MODES = [
   'chat',
   'board',
+  'crm',
   'studio',
   'graph',
   'governance',
@@ -17,6 +18,7 @@ export type SurfaceIntent = (typeof MODES)[number];
 export const SURFACE_LOADING = {
   chat: 'chat.loading',
   board: 'board.loading',
+  crm: 'crm.loading',
   studio: 'studio.loading',
   graph: 'graph.loading',
   governance: 'governance.loading',

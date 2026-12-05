@@ -26,6 +26,7 @@ import (
 	"github.com/chetto1983/aura/internal/agui"
 	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/identity"
+	"github.com/chetto1983/aura/internal/onboarding"
 	"github.com/chetto1983/aura/internal/webauth"
 )
 
@@ -173,7 +174,8 @@ func buildAuthulaProvider(ctx context.Context, chat *chatEnv, localIdentityID st
 		fmt.Println("aura serve: authula operator lookup deferred (operator not yet enrolled):", uerr)
 	}
 	validator := webauth.NewValidator(provider, linker)
-	if err := provider.ConfigureMCPOAuth(validator, chat.cfg.WebPublicURL); err != nil {
+	profiles := mcpTokenProfiles(identity.New(chat.pool), onboarding.NewProfileStore(chat.pool))
+	if err := provider.ConfigureMCPOAuth(validator, chat.cfg.WebPublicURL, profiles); err != nil {
 		_ = provider.Close()
 		return nil, nil, fmt.Errorf("configure MCP OAuth: %w", err)
 	}

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import {
   Clapperboard,
+  ContactRound,
   FileText,
   MessageSquareText,
   Network,
@@ -15,6 +16,7 @@ import { Button } from '@/components/ui/button';
 const modeIcons = {
   chat: MessageSquareText,
   board: SquareKanban,
+  crm: ContactRound,
   studio: Clapperboard,
   graph: Network,
   governance: ShieldCheck,

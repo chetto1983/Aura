@@ -9,13 +9,19 @@ checks; a healthy database alone proves none of the latter two.
 | Data | Mechanism | Schedule and retention | Destination |
 |---|---|---|---|
 | Postgres | Aura's `backup_postgres` job runs network `pg_dump` | Seeded at `0 1 * * *` in `Europe/Rome`; 14-day rolling retention | Host `AURA_BACKUP_DIR`, mounted at `/backups` in Aura and Postgres |
+| The team CRM's database | The same job dumps `aura_crm` as the role that owns it, when `AURA_CRM_DB_PASSWORD` is set | Same night, same retention | `AURA_BACKUP_DIR/aura_crm-YYYYMMDDTHHMMSSZ.dump` |
 | Garage objects | Aura's `backup_objects` job copies each bucket through S3, with that bucket's own key | Seeded at `30 1 * * *` in `Europe/Rome`; a deleted or replaced version is kept 14 days, then deleted | Host `AURA_BACKUP_DIR/objects/<bucket>/` |
 | ArcadeDB | Native automatic backup scheduler | Every 60 minutes; `maxFiles=60`, tiered hourly/daily/weekly/monthly buckets 24/7/4/6 | Logical Compose volume `aura-arcadedb-backups`, mounted at `/home/arcadedb/backups` |
 
 The seeded Postgres task explicitly uses `Europe/Rome`; inspect the persisted task
 if its schedule has been customized. An interrupted dump
 is not promoted to the final filename; completed files are named
-`postgres-YYYYMMDDTHHMMSSZ.dump`. Missed jobs participate in scheduler recovery.
+`postgres-YYYYMMDDTHHMMSSZ.dump`, and the CRM's `aura_crm-YYYYMMDDTHHMMSSZ.dump`. Each
+database is dumped on its own: one failing does not stop the other, and the job then
+fails. Missed jobs participate in scheduler recovery.
+
+Files uploaded into the CRM (the `aura-crm-storage` volume) are not in the nightly
+backup.
 
 ArcadeDB reads [backup.json](../docker/arcadedb/backup.json) at startup. Its defaults
 apply to every database, including identity databases created later. Native
@@ -119,6 +125,27 @@ docker compose exec -T -e PGPASSWORD="$POSTGRES_PASSWORD" postgres \
   pg_restore -U "${POSTGRES_USER:-aura}" -d "${POSTGRES_DB:-aura}" \
   --clean --if-exists --no-owner --no-acl /backups/postgres-YYYYMMDDTHHMMSSZ.dump
 ```
+
+## Restore the team CRM
+
+`aura db migrate`, which runs at every `docker compose up`, creates the CRM's role and
+database when they are missing. Stop the CRM, restore the chosen dump as its own role,
+then start it again:
+
+```bash
+docker compose stop aura-crm aura-crm-worker aura-crm-scheduler
+docker compose exec -T -e PGPASSWORD="$AURA_CRM_DB_PASSWORD" postgres \
+  pg_restore -h 127.0.0.1 -U aura_crm -d aura_crm \
+  --clean --if-exists --no-owner --no-acl /backups/aura_crm-YYYYMMDDTHHMMSSZ.dump
+docker compose start aura-crm aura-crm-worker aura-crm-scheduler
+```
+
+Measured on 2026-12-05 in a cloud container, on Postgres 18.7 and Relaticle 3.14.1:
+- the nightly job dumped five records written through MCP;
+- both containers were then removed, and the dump was restored into a new Postgres,
+  where `aura db migrate` had made the role and database, in 1.7 s;
+- Relaticle on the restored database read every record, the deal's stage and the same
+  person.
 
 ## Restore objects
 

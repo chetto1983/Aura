@@ -1,0 +1,142 @@
+diff -ru a/bootstrap/providers.php b/bootstrap/providers.php
+--- a/bootstrap/providers.php
++++ b/bootstrap/providers.php
+@@ -3,6 +3,7 @@
+ declare(strict_types=1);
+ 
+ use App\Providers\AppServiceProvider;
++use App\Providers\AuraServiceProvider;
+ use App\Providers\Filament\AppPanelProvider;
+ use App\Providers\FortifyServiceProvider;
+ use App\Providers\HealthServiceProvider;
+@@ -19,6 +20,7 @@
+ 
+ return [
+     AppServiceProvider::class,
++    AuraServiceProvider::class,
+     AppPanelProvider::class,
+     FortifyServiceProvider::class,
+     HealthServiceProvider::class,
+diff -ru a/routes/ai.php b/routes/ai.php
+--- a/routes/ai.php
++++ b/routes/ai.php
+@@ -19,7 +19,7 @@
+ 
+ $mcpDomain = config('app.mcp_domain');
+ $mcpPath = $mcpDomain ? '/' : '/mcp';
+-$mcpMiddleware = [ValidateMcpOrigin::class, 'auth:sanctum,api', SetApiWorkspaceContext::class, 'throttle:mcp', EnsureHostedWorkspaceAccess::class];
++$mcpMiddleware = [ValidateMcpOrigin::class, 'auth:aura,sanctum', SetApiWorkspaceContext::class, 'throttle:mcp', EnsureHostedWorkspaceAccess::class];
+ 
+ Route::middleware('throttle:mcp-oauth')->group(static fn () => Mcp::oauthRoutes());
+ 
+diff -ru a/routes/api.php b/routes/api.php
+--- a/routes/api.php
++++ b/routes/api.php
+@@ -20,7 +20,7 @@
+ use Illuminate\Support\Facades\Route;
+ 
+ Route::prefix('v1')
+-    ->middleware([ForceJsonResponse::class, 'auth:sanctum,api', SetApiWorkspaceContext::class, 'throttle:api', EnsureTokenHasAbility::class, SetCurrentSource::class.':api', EnsureHostedWorkspaceAccess::class])
++    ->middleware([ForceJsonResponse::class, 'auth:aura,sanctum', SetApiWorkspaceContext::class, 'throttle:api', EnsureTokenHasAbility::class, SetCurrentSource::class.':api', EnsureHostedWorkspaceAccess::class])
+     ->group(function (): void {
+         Route::get('user', function (Request $request) {
+             return new UserResource($request->user());
+diff -ru a/app/Concerns/ResolvesUpsertMatch.php b/app/Concerns/ResolvesUpsertMatch.php
+--- a/app/Concerns/ResolvesUpsertMatch.php
++++ b/app/Concerns/ResolvesUpsertMatch.php
+@@ -8,6 +8,7 @@
+ use App\Models\CustomField;
+ use App\Models\User;
+ use App\Queries\CustomFields\EntitiesByFieldValueQuery;
++use App\Support\CustomFieldMerger;
+ use App\Support\CustomFields\CanonicalValue;
+ use Closure;
+ use Illuminate\Contracts\Cache\LockTimeoutException;
+@@ -71,7 +72,13 @@
+     /** @return array<string, mixed> */
+     public function upsertData(?Model $matched): array
+     {
+-        $data = Arr::except($this->validated(), ['match']);
++        $data = Arr::except($this->validated(), ['match', 'merge']);
++
++        // Aura: merge adds a multi-value field's values to the matched record's, as the import
++        // wizard does (ExecuteImportJob::mergeWithExistingMultiChoiceValues), instead of replacing them.
++        if ($matched instanceof Model && $this->boolean('merge')) {
++            $data = $this->withStoredValues($matched, $data);
++        }
+ 
+         // A record a concurrent upsert created since validation keeps its own values for the match field.
+         if ($matched instanceof Model && $this->storesMatchValue) {
+@@ -95,6 +102,7 @@
+     {
+         return [
+             'match' => ['required', 'array'],
++            'merge' => ['sometimes', 'boolean'],
+             'match.field' => ['required', 'string', Rule::in($this->matchableFields()->keys()->all())],
+             'match.value' => ['required', 'string', 'max:'.self::MAX_MATCH_VALUE_LENGTH],
+         ];
+@@ -177,8 +185,43 @@
+         return is_string($value) && mb_strlen($value) <= self::MAX_MATCH_VALUE_LENGTH ? $value : null;
+     }
+ 
++    /**
++     * @param  array<string, mixed>  $data
++     * @return array<string, mixed>
++     */
++    private function withStoredValues(Model $matched, array $data): array
++    {
++        $submitted = $data['custom_fields'] ?? null;
++
++        if (! is_array($submitted)) {
++            return $data;
++        }
++
++        $stored = CustomFieldMerger::merge($matched, ['custom_fields' => []])['custom_fields'];
++
++        foreach ($submitted as $code => $values) {
++            $field = $this->entityFields()->get($code);
++
++            if (! $field instanceof CustomField || ! $field->typeData->dataType->isMultiChoiceField()
++                || ! is_array($values) || ! is_array($stored[$code] ?? null)) {
++                continue;
++            }
++
++            // The stored spelling wins over one that differs only in letter case or form.
++            $merged = [];
++
++            foreach ([...$stored[$code], ...$values] as $value) {
++                $merged[is_string($value) ? mb_strtolower(CanonicalValue::of($field, $value)) : $value] ??= $value;
++            }
++
++            $data['custom_fields'][$code] = array_values($merged);
++        }
++
++        return $data;
++    }
++
+     /** @return Collection<string, CustomField> */
+-    private function matchableFields(): Collection
++    private function entityFields(): Collection
+     {
+         return once(fn (): Collection => CustomField::query()
+             ->withoutGlobalScopes()
+@@ -186,11 +229,17 @@
+             ->where('entity_type', $this->entity()->value)
+             ->active()
+             ->get()
++            ->keyBy(fn (CustomField $field): string => (string) $field->code));
++    }
++
++    /** @return Collection<string, CustomField> */
++    private function matchableFields(): Collection
++    {
++        return once(fn (): Collection => $this->entityFields()
+             ->filter(fn (CustomField $field): bool => $field->settings->unique_per_entity_type && in_array(
+                 CustomFieldsType::getFieldType($field->type)?->dataType,
+                 self::MATCHABLE_DATA_TYPES,
+                 true,
+-            ))
+-            ->keyBy(fn (CustomField $field): string => (string) $field->code));
++            )));
+     }
+ }
