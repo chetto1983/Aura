@@ -13,7 +13,7 @@ function MatchSnippet({ match }: { readonly match: PassageMatch }) {
   const query = params.get('q') ?? '';
   if (query.trim() === '') return null;
   return (
-    <p className="mt-0.5 line-clamp-2 text-xs font-normal whitespace-normal text-text-muted">
+    <p className="mt-0.5 line-clamp-2 text-xs font-normal break-normal whitespace-normal text-text-muted">
       {termSegments(termSnippet(match.text, query), query).map((segment, i) =>
         segment.match ? (
           <mark key={i} className="rounded-sm bg-warning/30 px-0.5 text-text">
