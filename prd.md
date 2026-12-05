@@ -6163,7 +6163,8 @@ Coverage has separate exact-candidate authorities:
 - Unit/database owned-surface aggregate: at least 85%, with explicit inventory, target
   floors, named non-regression baselines and declared delegated authorities.
 - Native Docker coverage: at least 85% for the declared owned sandbox/tool surface.
-- Agent memory: live ArcadeDB package coverage at least 85%.
+- Agent memory: live ArcadeDB package coverage at least 85%, for `internal/arcadedb` and,
+  since 2026-12-05, `internal/docfields`, each on its own denominator.
 
 Use native coverage union, not percentage averaging or profile concatenation. Strong
 packages cannot hide weak-package regressions. Unknown packages, wrong tiers, empty
@@ -6450,6 +6451,28 @@ These denominators are separate measurements and are never averaged or concatena
 The database baseline is explicit non-regression debt, not an 85% package-coverage claim;
 the live result does not establish whole-repository or native Docker coverage. Final
 browser, mutation and publication evidence remains separately required.
+
+**`internal/docfields` delegates to its live profile (operator's decision, 2026-12-05).** This
+reverses the 2026-10-22 entry above, which added no delegated authority. That entry rested on
+the database baseline as named debt. On this date the branch that added notes, the trash and
+similar documents took the package from 1,169 to 1,330 statements. Almost all of the new code
+reads and writes only through ArcadeDB, which the database tier cannot execute.
+
+- **Measured:**
+  - The same-source `arcadedb_integration` run measured 1,193/1,330 (89.6992%).
+  - The unit run across `internal/...` and `cmd/aura`, with `-coverpkg` on the package, measured
+    425/1,330 (31.95%).
+  - `trash.go` and `notes.go` were at 0% in the unit run.
+- **What changes:**
+  - `scripts/coverage_package_policy.json` delegates the package to `arcadedb_coverage`.
+  - Agent Memory gains a `docfields_live` suite and the hard-gated `docfields_package_coverage`
+    scenario. The operability points stay at 10, with 2 for each package's coverage scenario.
+  - Release readiness pins the third delegation and re-checks the scenario.
+- **What this does not prove:**
+  - No fake ArcadeDB server was written to raise the unit figure, because it would pin SQL text,
+    not behaviour.
+  - The live run was taken in a cloud container, not by the CI job.
+  - The denominators stay separate and are never averaged.
 
 ### Documents detail and shared previews — measured 2026-10-22
 
