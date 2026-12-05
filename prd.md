@@ -3934,8 +3934,20 @@ before creating. Measured in Claude's cloud container with this session as the m
   (section 17).
 
 This does not prove that a real model loads the skill and makes those lookups: the calls were this
-session's. Nothing ran on the lab VM, or with a second Aura identity, which needs
-`AURA_MUSR_ISOLATION`.
+session's. Nothing ran on the lab VM.
+
+**A new identity gets its sidecar grants when it is created (prd.md §13, 2026-12-05).** Measured in
+the same container, with `AURA_MUSR_ISOLATION=true`, Garage and the boxes. A second identity, Bruno,
+was provisioned by the saga. His first CRM calls answered "this identity has not authorized this
+server". The saga never asked for the sidecar grants: only the keeper minted them, every 5 minutes,
+and his were written 2 min 43 s after his creation. From then on he read the operator's contact and
+wrote a note that names him. The saga now asks the keeper for the new identity's grants once the
+identity is committed, as the first operator's bootstrap already did. A failure is logged, the
+identity stays, and the keeper's next pass mints it. A third identity, Carla, had her `crm` and
+`memory` grants 2.8 s after her creation, and read Bruno's note 18 s later, before the keeper's next
+pass. This does not prove the production wiring line: both identities were provisioned by a test
+harness with a fake Telegram, because `aura identity create` and the cockpit need a real bot. It
+does not prove the lab VM either, or a real model.
 
 ### Mail accounts: connect and repair in Settings — measured 2026-11-23
 

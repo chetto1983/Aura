@@ -377,7 +377,8 @@ deleted one by one, and they go with the containers.
   single identity". Several identities need `AURA_MUSR_ISOLATION=true` and per-identity
   provisioning (Garage, the boxes), which this container does not run. Relaticle's side,
   two identities as two people in the same workspace, is `TestCRMLiveSignsEachIdentityIntoTheTeam`
-  (Task 1). Aura's side, a second person's agent reading the first one's records, is not measured.
+  (Task 1). Aura's side, a second person's agent reading the first one's records, was measured
+  later the same day: see "A second identity, and grants at creation" below.
 - **The `aura-crm-storage` volume.** Files uploaded to the CRM are not in the nightly backup, and
   the drill wrote none.
 
@@ -423,3 +424,77 @@ Impianti Srl [aura-misura]."
 - **The question's canonical text.** `question` still reads "args: id": the target is in the
   presentation, as for the board, and the surfaces render the presentation.
 - **The lab VM**, as for the rest of this file.
+
+## A second identity, and grants at creation (2026-12-05)
+
+Run in this session's cloud container, not on the lab VM. It closes "A second identity" above.
+
+**The stack.** The daemon ran on the tree, under the strict profile, with `AURA_MUSR_ISOLATION=true`.
+It used Garage through its admin API: a standalone `dxflrs/garage` with an IPv4 config, because this
+container has no IPv6. The object store had a generated key, since the hardened profile refuses the
+sample one. The boxes ran `aura-sandbox:edge`. Postgres, ArcadeDB, the embedder and the CRM
+container are those of Task 3.
+
+**How the identities were made.** `aura identity create` asks Telegram for the bot's name (`getMe`),
+which a fake token cannot answer. Bruno and Carla were therefore provisioned by a throwaway test,
+never committed, that composes the saga as `musrBuildProvisionService` does in CI:
+- the same production adapters (Authula, the aura leg, memory, Garage, filesystem, sandbox);
+- the fake `TelegramMint` in place of Telegram;
+- for Carla only, the `Grants` that `buildOnboardingService` now wires.
+
+Each then logged in to the cockpit, changed the password the operator had set, and opened a thread.
+
+### Bruno: the gap
+
+Bruno (`94f5cf7d-…`) was created at 13:51:05.036, by the saga as it stood before the fix.
+Conversation `01a24679-3ea9-7697-a9ef-b894e7652b6c`:
+
+| Call | Time (UTC) | Result |
+|---|---|---|
+| b3 `list-people-tool` | 13:51:39 | error: "this identity has not authorized this server" |
+| b4 `who-ami-tool` | 13:51:40 | same error |
+| the keeper's pass | 13:53:48.512 | `crm` and `memory` grants written for Bruno, 2 min 43 s after his creation |
+| b5 `list-people-tool` | 13:55:22 | Laura Bianchi, "Responsabile acquisti", written by `operator@aura.test` |
+| b6 `who-ami-tool` | 13:55:22 | Bruno is a "Membro" of the workspace "Aura", alongside the operator |
+| b7 `create-note-tool` | 13:55:29 | note `01m937t2dn9bhsj4y4y4qyxyme` on Laura, written by `bruno@aura.test` |
+
+This is Aura's side, which Task 1 had left open: a second person's agent reads the first person's
+records, and what it writes carries its own name. The gap itself has a cause. The saga never asked
+for the sidecar grants. Only the keeper minted them, every 5 minutes, so a new identity's first
+calls failed until its next pass.
+
+### The fix, and Carla
+
+The saga now calls the keeper's `EnsureIdentity` once the identity is committed, as the first
+operator's bootstrap already did (`internal/agui/onboarding_provision_resources.go`). It is not a
+saga leg: a failure is logged, and the keeper mints on its next pass. Agui's tests cover four cases:
+the grant for exactly the new identity, a grant failure that keeps the identity, a rolled-back saga
+that mints nothing, and no provisioner. They pass with `-race`, and golangci-lint reports 0 issues
+on `internal/agui` and `cmd/aura`.
+
+The daemon was restarted at 13:56:53, and its keeper ran its pass at 13:56:56, before Carla existed.
+Its next pass was due around 14:01:56. Carla (`5489265f-…`):
+
+| Event | Time (UTC) |
+|---|---|
+| identity committed | 13:57:18.457 |
+| `crm` grant written, then `memory` | 13:57:21.284, 13:57:21.292 |
+| k3 `get-people-tool` on Laura, with her notes: **ok**, it returns Bruno's note | 13:57:39.776 |
+
+The daemon's log has no grant for Carla: the provisioning process minted it, and the daemon read it
+from Postgres. Conversation `01a2467e-da30-786c-ab50-3b3f497a2e05` ended in success.
+
+No card was raised: reads and a note's create run without one. The note carries `[aura-misura]`,
+and the run's records go with the disposable database and CRM container.
+
+### What this does not prove
+
+- **The `buildOnboardingService` line itself.** The throwaway test passed `Grants` by hand, like the
+  rest of its composition. The line that wires it in production was not executed live: the cockpit's
+  "Nuova identità" and `aura identity create` both need a real Telegram bot. CI's
+  `musrBuildProvisionService` does not wire `Grants` either, because its provider has no MCP OAuth
+  server and its database installs no sidecar to grant.
+- **The model.** The calls were this session's.
+- **The lab VM**, its published images and its compose network.
+- **A re-mint on demand** after a host suspend: that is still the keeper's next pass (prd.md §13,
+  2026-10-14).
