@@ -44,7 +44,7 @@ FROM dxflrs/garage:v2.6.0 AS garagebin
 
 # A named stage, not a COPY --from image: Dependabot parses FROM lines only. Same uv as the box
 # (docker/aura-sandbox/Dockerfile), so the daemon's and the box's shell work agree.
-FROM ghcr.io/astral-sh/uv:0.13.10@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f AS uv
+FROM ghcr.io/astral-sh/uv:0.13.13@sha256:b22461f453ec935bce4a4c3f81f6a0b108868936a28d19ba268187a561bb27af AS uv
 
 # The appliance payload -- compose files, the updater and its units, sidecar config -- travels
 # INSIDE this image so an edge machine converges on it with no operator:
