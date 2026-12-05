@@ -270,6 +270,9 @@ type PassageIndex interface {
 // passages to a model that asked for the two lines a table header sat on.
 const MaxRetrievalNeighbours = 3
 
+// DefaultMaxDocumentIDs is how many document ids one retrieval may be scoped to.
+const DefaultMaxDocumentIDs = 100
+
 // RetrievalConfig bounds the cascade. Every non-positive field is replaced by a production
 // default during normalization, so the zero value is a working configuration rather than a
 // broken one — which also means a deliberate "no limit" cannot be expressed here.
@@ -514,7 +517,7 @@ func normalizedRetrievalConfig(cfg RetrievalConfig) RetrievalConfig {
 		cfg.MaxLimit = 50
 	}
 	if cfg.MaxDocumentIDs <= 0 {
-		cfg.MaxDocumentIDs = 100
+		cfg.MaxDocumentIDs = DefaultMaxDocumentIDs
 	}
 	if cfg.MaxQueryRunes <= 0 {
 		cfg.MaxQueryRunes = 2048
