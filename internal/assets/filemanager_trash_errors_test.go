@@ -50,11 +50,11 @@ type faultyMarks struct {
 	listed            []docfields.TrashedDocument
 }
 
-func (f faultyMarks) MarkTrashed(ctx context.Context, identityID, key string, now, purgeAfter time.Time) (docfields.TrashedDocument, error) {
+func (f faultyMarks) MarkTrashed(ctx context.Context, identityID, key, name string, now, purgeAfter time.Time) (docfields.TrashedDocument, error) {
 	if f.markErr != nil {
 		return docfields.TrashedDocument{}, f.markErr
 	}
-	return f.fakeTrashMarks.MarkTrashed(ctx, identityID, key, now, purgeAfter)
+	return f.fakeTrashMarks.MarkTrashed(ctx, identityID, key, name, now, purgeAfter)
 }
 
 func (f faultyMarks) ClearTrashed(ctx context.Context, identityID, recordID string) error {

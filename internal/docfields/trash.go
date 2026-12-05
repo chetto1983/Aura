@@ -31,8 +31,12 @@ func trashKey(recordID, originalKey string) string {
 
 // MarkTrashed records that the document under key is going to the trash, with its purge time
 // fixed now, and returns its entry, which names the key it moves to. A document nobody labelled
-// gets its record here.
-func (s *Store) MarkTrashed(ctx context.Context, identityID, key string, now, purgeAfter time.Time) (TrashedDocument, error) {
+// gets its record here. name is what the person knows the document by: a chat upload's key is
+// its asset id, so its name rides in the object's metadata; empty falls back to the key's.
+func (s *Store) MarkTrashed(ctx context.Context, identityID, key, name string, now, purgeAfter time.Time) (TrashedDocument, error) {
+	if name == "" {
+		name = path.Base(key)
+	}
 	f, err := s.Record(ctx, identityID, key)
 	if err != nil {
 		return TrashedDocument{}, err
@@ -41,11 +45,11 @@ func (s *Store) MarkTrashed(ctx context.Context, identityID, key string, now, pu
 	if err != nil {
 		return TrashedDocument{}, err
 	}
-	if _, err := c.Command(ctx, "UPDATE DocumentFields SET trashed_at = :at, purge_after = :purge, original_key = :key WHERE record_id = :r",
-		map[string]any{"at": now.Format(timeLayout), "purge": purgeAfter.Format(timeLayout), "key": key, "r": f.RecordID}); err != nil {
+	if _, err := c.Command(ctx, "UPDATE DocumentFields SET trashed_at = :at, purge_after = :purge, original_key = :key, trashed_name = :name WHERE record_id = :r",
+		map[string]any{"at": now.Format(timeLayout), "purge": purgeAfter.Format(timeLayout), "key": key, "name": name, "r": f.RecordID}); err != nil {
 		return TrashedDocument{}, fmt.Errorf("mark the document trashed: %w", err)
 	}
-	return TrashedDocument{RecordID: f.RecordID, FileName: path.Base(key), OriginalKey: key,
+	return TrashedDocument{RecordID: f.RecordID, FileName: name, OriginalKey: key,
 		TrashKey: trashKey(f.RecordID, key), TrashedAt: now, PurgeAfter: purgeAfter}, nil
 }
 
@@ -55,7 +59,7 @@ func (s *Store) ClearTrashed(ctx context.Context, identityID, recordID string) e
 	if err != nil {
 		return err
 	}
-	if _, err := c.Command(ctx, "UPDATE DocumentFields REMOVE trashed_at, purge_after, original_key WHERE record_id = :r",
+	if _, err := c.Command(ctx, "UPDATE DocumentFields REMOVE trashed_at, purge_after, original_key, trashed_name WHERE record_id = :r",
 		map[string]any{"r": recordID}); err != nil {
 		return fmt.Errorf("clear the trash mark: %w", err)
 	}
@@ -106,7 +110,7 @@ func (s *Store) trashed(ctx context.Context, identityID, where string, params ma
 		params = map[string]any{}
 	}
 	params["prefix"] = TrashPrefix + "%"
-	rows, err := c.Query(ctx, "SELECT record_id, source_key, original_key, trashed_at, purge_after FROM DocumentFields "+
+	rows, err := c.Query(ctx, "SELECT record_id, source_key, original_key, trashed_name, trashed_at, purge_after FROM DocumentFields "+
 		"WHERE source_key LIKE :prefix AND trashed_at IS NOT NULL AND "+where, params)
 	if err != nil {
 		return nil, fmt.Errorf("read the trash: %w", err)
@@ -117,7 +121,9 @@ func (s *Store) trashed(ctx context.Context, identityID, where string, params ma
 		if !strings.HasPrefix(t.TrashKey, TrashPrefix) || t.OriginalKey == "" {
 			continue
 		}
-		t.FileName = path.Base(t.OriginalKey)
+		if t.FileName = str(row["trashed_name"]); t.FileName == "" {
+			t.FileName = path.Base(t.OriginalKey)
+		}
 		t.TrashedAt, _ = time.Parse(timeLayout, str(row["trashed_at"]))
 		t.PurgeAfter, _ = time.Parse(timeLayout, str(row["purge_after"]))
 		out = append(out, t)
