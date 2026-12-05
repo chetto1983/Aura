@@ -30,6 +30,24 @@ const PEOPLE = [
   },
 ];
 
+const COMPANY = {
+  id: 'c-1',
+  attributes: {
+    name: 'Officine Meccaniche Ferraris',
+    created_at: '2026-12-05T14:26:08.000000Z',
+    updated_at: '2026-12-05T14:26:08.000000Z',
+    custom_fields: { domains: [{ id: 'ferraris-om.it', label: 'ferraris-om.it' }], icp: true },
+    people_count: 1,
+  },
+  people: [{ id: 'p-1', name: 'Marco Ferraris' }],
+  creator: { id: 'u-1', name: 'operator@aura.test' },
+};
+
+const OTHER_COMPANY = {
+  id: 'c-2',
+  attributes: { ...COMPANY.attributes, name: 'Cantine Dal Molin', custom_fields: {} },
+};
+
 const DEALS = [
   {
     id: 'd-1',
@@ -49,8 +67,18 @@ const DEALS = [
 ];
 
 const SCHEMAS: Record<string, unknown> = {
-  people: { custom_fields: { job_title: { name: 'Qualifica', type: 'text' } } },
-  companies: { custom_fields: {} },
+  people: {
+    custom_fields: {
+      job_title: { name: 'Qualifica', type: 'text' },
+      emails: { name: 'Email', type: 'email' },
+    },
+  },
+  companies: {
+    custom_fields: {
+      domains: { name: 'Domini', type: 'domain' },
+      icp: { name: 'ICP', type: 'toggle' },
+    },
+  },
   opportunities: {
     custom_fields: {
       amount: { name: 'Importo', type: 'currency' },
@@ -64,27 +92,51 @@ function page(items: readonly unknown[]) {
   return { items, page: 1, per_page: 25, total: items.length, has_more: false };
 }
 
-function stubCRM(opts: { readonly listStatus?: number } = {}) {
+interface Sent {
+  readonly method: string;
+  readonly url: string;
+  readonly body: unknown;
+}
+
+function stubCRM(opts: { readonly listStatus?: number; readonly writeStatus?: number } = {}) {
   const urls: string[] = [];
+  const sent: Sent[] = [];
   vi.stubGlobal(
     'fetch',
-    vi.fn((input: RequestInfo | URL) => {
+    vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
       urls.push(url);
       const path = url.split('?')[0] ?? '';
       const json = (body: unknown, status = 200) =>
         Promise.resolve(new Response(JSON.stringify(body), { status }));
+      const method = init?.method ?? 'GET';
+      if (method !== 'GET') {
+        sent.push({
+          method,
+          url,
+          body: JSON.parse(typeof init?.body === 'string' ? init.body : 'null') as unknown,
+        });
+        if (opts.writeStatus !== undefined)
+          return json(
+            { error: 'crm_refused', message: 'Il campo nome è obbligatorio.' },
+            opts.writeStatus,
+          );
+        return json({ data: method === 'POST' ? { ...PEOPLE[0], id: 'p-new' } : PEOPLE[0] });
+      }
       const schema = /\/api\/crm\/schema\/(\w+)$/.exec(path);
       if (schema) return json(SCHEMAS[schema[1] ?? '']);
-      if (path === '/api/crm/people/p-1') return json({ data: PEOPLE[0] });
+      if (path === '/api/crm/people/p-1' || path === '/api/crm/people/p-new')
+        return json({ data: PEOPLE[0] });
+      if (path === '/api/crm/companies/c-1') return json({ data: COMPANY });
       if (path === '/api/crm/opportunities/d-1') return json({ data: DEALS[0] });
       if (opts.listStatus !== undefined) return json({ error: 'crm_unavailable' }, opts.listStatus);
       if (path === '/api/crm/people') return json(page(url.includes('q=Nessuno') ? [] : PEOPLE));
       if (path === '/api/crm/opportunities') return json(page(DEALS));
+      if (path === '/api/crm/companies') return json(page([COMPANY, OTHER_COMPANY]));
       return json(page([]));
     }),
   );
-  return urls;
+  return { urls, sent };
 }
 
 function renderCRM() {
@@ -109,18 +161,20 @@ describe('CRMWorkspace', () => {
     stubCRM();
     renderCRM();
     const cell = await screen.findByText('Marco Ferraris');
-    expect(screen.getByText('Officine Meccaniche Ferraris')).toBeTruthy();
+    expect(
+      screen.getByText('Amministratore delegato presso Officine Meccaniche Ferraris'),
+    ).toBeTruthy();
     expect(screen.getByText('1 record')).toBeTruthy();
     fireEvent.click(cell);
     const panel = await screen.findByRole('complementary', { name: 'Marco Ferraris' });
     expect(await within(panel).findByText('Amministratore delegato')).toBeTruthy();
     expect(within(panel).getByText('Qualifica')).toBeTruthy();
     fireEvent.click(within(panel).getByRole('button', { name: 'Chiudi' }));
-    expect(screen.queryByRole('complementary')).toBeNull();
+    expect(screen.queryByRole('complementary', { name: 'Marco Ferraris' })).toBeNull();
   });
 
   it('sends the search to the server and says when nothing matches', async () => {
-    const urls = stubCRM();
+    const { urls } = stubCRM();
     renderCRM();
     await screen.findByText('Marco Ferraris');
     fireEvent.change(screen.getByPlaceholderText('Cerca per nome'), {
@@ -167,5 +221,188 @@ describe('CRMWorkspace', () => {
     await waitFor(() => {
       expect(screen.queryByText('Ancora nessun record.')).toBeNull();
     });
+  });
+
+  it('edits a field in place and sends only that field', async () => {
+    const { sent } = stubCRM();
+    renderCRM();
+    fireEvent.click(await screen.findByText('Marco Ferraris'));
+    const panel = await screen.findByRole('complementary', { name: 'Marco Ferraris' });
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Modifica' }));
+    fireEvent.change(within(panel).getByLabelText('Qualifica'), { target: { value: 'CFO' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Salva' }));
+    await waitFor(() => {
+      expect(sent).toEqual([
+        {
+          method: 'PATCH',
+          url: '/api/crm/people/p-1',
+          body: { custom_fields: { job_title: 'CFO' } },
+        },
+      ]);
+    });
+    expect(await within(panel).findByRole('button', { name: 'Modifica' })).toBeTruthy();
+  });
+
+  it('creates a contact from the toolbar and opens it', async () => {
+    const { sent } = stubCRM();
+    renderCRM();
+    await screen.findByText('Marco Ferraris');
+    fireEvent.click(screen.getByRole('button', { name: 'Nuovo contatto' }));
+    const form = await screen.findByRole('form', { name: 'Nuovo contatto' });
+    const save = within(form).getByRole('button', { name: 'Salva' });
+    expect(save).toHaveProperty('disabled', true);
+    fireEvent.change(within(form).getByLabelText('Nome'), { target: { value: ' Laura Bianchi ' } });
+    fireEvent.change(within(form).getByLabelText('Email'), { target: { value: 'l@b.it' } });
+    fireEvent.click(save);
+    await waitFor(() => {
+      expect(sent[0]).toEqual({
+        method: 'POST',
+        url: '/api/crm/people',
+        body: { name: 'Laura Bianchi', custom_fields: { emails: ['l@b.it'] } },
+      });
+    });
+    expect(await screen.findByRole('complementary', { name: 'Marco Ferraris' })).toBeTruthy();
+  });
+
+  it("shows the CRM's own refusal of a save and keeps the form", async () => {
+    stubCRM({ writeStatus: 422 });
+    renderCRM();
+    await screen.findByText('Marco Ferraris');
+    fireEvent.click(screen.getByRole('button', { name: 'Nuovo contatto' }));
+    const form = await screen.findByRole('form', { name: 'Nuovo contatto' });
+    fireEvent.change(within(form).getByLabelText('Nome'), { target: { value: 'x' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Salva' }));
+    expect(await within(form).findByRole('alert')).toHaveProperty(
+      'textContent',
+      'Il CRM ha rifiutato la richiesta: Il campo nome è obbligatorio.',
+    );
+    fireEvent.click(within(form).getByRole('button', { name: 'Annulla' }));
+    expect(screen.queryByRole('form')).toBeNull();
+  });
+
+  it('filters by last activity and by a yes/no field, and takes the filters off', async () => {
+    const { urls } = stubCRM();
+    renderCRM();
+    await screen.findByText('Marco Ferraris');
+    fireEvent.click(screen.getByRole('button', { name: 'Oggi' }));
+    await waitFor(() => {
+      expect(urls.at(-1)).toContain(`filter=${encodeURIComponent('{"updated_at":{"$gte":')}`);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Aziende' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'ICP' }));
+    await waitFor(() => {
+      expect(urls.at(-1)).toContain(
+        `filter=${encodeURIComponent('{"custom_fields":{"icp":{"$eq":true}}}')}`,
+      );
+    });
+    expect(urls.at(-1)).toContain('sort=name');
+    fireEvent.click(screen.getByRole('button', { name: 'Togli i filtri' }));
+    await waitFor(() => {
+      expect(urls.at(-1)).not.toContain('filter=');
+    });
+  });
+
+  it("opens a person's company from the person, and the person back from the company", async () => {
+    stubCRM();
+    renderCRM();
+    fireEvent.click(await screen.findByText('Marco Ferraris'));
+    const person = await screen.findByRole('complementary', { name: 'Marco Ferraris' });
+    fireEvent.click(
+      await within(person).findByRole('button', { name: 'Officine Meccaniche Ferraris' }),
+    );
+    const company = await screen.findByRole('complementary', {
+      name: 'Officine Meccaniche Ferraris',
+    });
+    expect(await within(company).findByRole('link', { name: 'ferraris-om.it' })).toHaveProperty(
+      'href',
+      'https://ferraris-om.it/',
+    );
+    expect(within(company).getByText('Sì')).toBeTruthy();
+    fireEvent.click(within(company).getByRole('button', { name: 'Marco Ferraris' }));
+    expect(await screen.findByRole('complementary', { name: 'Marco Ferraris' })).toBeTruthy();
+  });
+
+  it("links the CRM's source, as its licence asks", async () => {
+    stubCRM();
+    renderCRM();
+    expect(await screen.findByRole('link', { name: 'Relaticle v3.14.1' })).toHaveProperty(
+      'href',
+      'https://github.com/relaticle/relaticle/tree/v3.14.1',
+    );
+    expect(screen.getByRole('link', { name: 'modifiche di Aura' })).toBeTruthy();
+  });
+
+  it("changes a person's company and adds a second email", async () => {
+    const { sent } = stubCRM();
+    renderCRM();
+    fireEvent.click(await screen.findByText('Marco Ferraris'));
+    const panel = await screen.findByRole('complementary', { name: 'Marco Ferraris' });
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Modifica' }));
+    fireEvent.click(within(panel).getByRole('button', { name: 'Aggiungi' }));
+    const emails = within(panel)
+      .getAllByRole('textbox')
+      .filter((box) => box.getAttribute('type') === 'email');
+    const [first, second] = emails;
+    const [removeFirst] = within(panel).getAllByRole('button', { name: 'Togli' });
+    if (first === undefined || second === undefined || removeFirst === undefined)
+      throw new Error('two emails, each with its remove button');
+    fireEvent.change(second, { target: { value: 'marco@f.it' } });
+    fireEvent.click(removeFirst);
+    fireEvent.click(within(panel).getByRole('button', { name: 'Azienda' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Cantine Dal Molin' }));
+    fireEvent.click(within(panel).getByRole('button', { name: 'Salva' }));
+    await waitFor(() => {
+      expect(sent[0]?.body).toEqual({
+        company_id: 'c-2',
+        custom_fields: { emails: ['marco@f.it'] },
+      });
+    });
+  });
+
+  it('exports the list as it is filtered, to a file named for the tab and the day', async () => {
+    const { urls } = stubCRM();
+    const blobs: Blob[] = [];
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, {
+        createObjectURL: (blob: Blob) => {
+          blobs.push(blob);
+          return 'blob:x';
+        },
+        revokeObjectURL: () => undefined,
+      }),
+    );
+    const names: string[] = [];
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      names.push(this.download);
+    });
+    renderCRM();
+    await screen.findByText('Marco Ferraris');
+    fireEvent.click(screen.getByRole('button', { name: 'Oggi' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Esporta' }));
+    await waitFor(() => {
+      expect(click).toHaveBeenCalled();
+    });
+    expect(urls.at(-1)).toContain('filter=');
+    const [blob] = blobs;
+    if (blob === undefined) throw new Error('no file handed to the browser');
+    const csv = await blob.text();
+    // Blob.text() decodes UTF-8 and drops the BOM, which the export's own test pins.
+    expect(csv.split('\r\n')[0]).toBe('Nome;Azienda;Qualifica;Email;Aggiunto;Ultima attività');
+    expect(names[0]).toMatch(/^contatti-\d{4}-\d{2}-\d{2}\.csv$/);
+    click.mockRestore();
+  });
+
+  it('says why an export failed', async () => {
+    stubCRM();
+    renderCRM();
+    await screen.findByText('Marco Ferraris');
+    stubCRM({ listStatus: 503 });
+    fireEvent.click(screen.getByRole('button', { name: 'Esporta' }));
+    expect(
+      await screen.findByText('Il CRM del team non è installato o non è avviato.'),
+    ).toBeTruthy();
   });
 });

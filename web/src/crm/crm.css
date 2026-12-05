@@ -32,3 +32,39 @@
     animation: none;
   }
 }
+
+/* An avatar's colour comes from its name's hue, at a lightness that holds white initials in
+   both themes. */
+.aura-crm-avatar {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 9999px;
+  background: oklch(0.58 0.11 var(--aura-crm-hue));
+  color: #fff;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.aura-crm-badge {
+  flex-shrink: 0;
+  border-radius: 9999px;
+  padding: 0 0.4rem;
+  font-size: 0.65rem;
+  font-weight: 600;
+  line-height: 1.1rem;
+  background: var(--color-accent-muted);
+  color: var(--color-text);
+}
+
+.aura-crm-filter[aria-pressed='true'] {
+  background: var(--color-accent-muted);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.aura-crm-filter:hover:not([aria-pressed='true']),
+.aura-crm-related:hover {
+  background: var(--color-surface-2);
+  color: var(--color-text);
+}

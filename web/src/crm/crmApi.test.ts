@@ -2,18 +2,21 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { TFunction } from 'i18next';
 import {
   closeDateOf,
-  fetchAllOpportunities,
+  fetchAllRecords,
   fetchCRMList,
   fetchCRMRecord,
   fieldText,
   firstValue,
-  PIPELINE_MAX_PAGES,
+  READ_ALL_MAX_PAGES,
   type CRMRecord,
 } from './crmApi';
 import {
+  avatarHue,
   crmColumns,
   crmErrorText,
   crmRow,
+  initials,
+  relativeTime,
   dealCard,
   formatAmount,
   localDay,
@@ -103,17 +106,17 @@ describe('the CRM reads', () => {
       has_more,
     });
     const spy = respond(page(true), page(false));
-    const result = await fetchAllOpportunities();
+    const result = await fetchAllRecords('opportunities');
     expect(spy).toHaveBeenCalledTimes(2);
     expect(result).toEqual({ items: [DEAL, DEAL], truncated: false });
   });
 
   it('says the pipeline is cut short past its page bound', async () => {
     const page = { items: [DEAL], page: 1, per_page: 25, total: 999, has_more: true };
-    respond(...Array.from({ length: PIPELINE_MAX_PAGES }, () => page));
-    const result = await fetchAllOpportunities();
+    respond(...Array.from({ length: READ_ALL_MAX_PAGES }, () => page));
+    const result = await fetchAllRecords('opportunities');
     expect(result.truncated).toBe(true);
-    expect(result.items).toHaveLength(PIPELINE_MAX_PAGES);
+    expect(result.items).toHaveLength(READ_ALL_MAX_PAGES);
   });
 });
 
@@ -136,14 +139,16 @@ describe('the CRM values', () => {
   });
 
   it('turns a person, a company and a deal into the row their table shows', () => {
-    expect(crmRow('people', PERSON, 'it')).toEqual({
+    const context = { language: 'it', now: Date.parse('2026-12-05T16:26:22Z'), t };
+    expect(crmRow('people', PERSON, context)).toEqual({
       id: PERSON.id,
       name: 'Marco Ferraris',
-      company: 'Officine Meccaniche Ferraris',
-      job_title: 'Amministratore delegato',
+      subtitle:
+        'crm.row.roleAt {"role":"Amministratore delegato","company":"Officine Meccaniche Ferraris"}',
+      badges: '',
       email: 'm.ferraris@ferraris-om.it',
       phone: '+390115550123',
-      updated: '5 dic 2026',
+      updated: '2 ore fa',
     });
     const company: CRMRecord = {
       id: 'c',
@@ -151,34 +156,57 @@ describe('the CRM values', () => {
         name: 'Cantine Dal Molin',
         created_at: '2026-12-05T14:26:08.000000Z',
         updated_at: '2026-12-05T14:26:08.000000Z',
-        custom_fields: { domains: [{ id: 'cantinedalmolin.it', label: 'cantinedalmolin.it' }] },
+        custom_fields: {
+          domains: [{ id: 'cantinedalmolin.it', label: 'cantinedalmolin.it' }],
+          icp: true,
+        },
         people_count: 1,
         opportunities_count: 2,
       },
     };
-    expect(crmRow('companies', company, 'it')).toMatchObject({
-      domain: 'cantinedalmolin.it',
+    expect(crmRow('companies', company, context, [['icp', 'ICP']])).toMatchObject({
+      subtitle: 'cantinedalmolin.it',
+      badges: 'ICP',
       people: 1,
       deals: 2,
     });
-    expect(crmRow('opportunities', DEAL, 'it')).toMatchObject({
+    expect(crmRow('opportunities', DEAL, context)).toMatchObject({
       stage: 'Negoziazione/Revisione',
       amount: '185.000',
       close_date: '22 dic 2026',
     });
+    expect(crmRow('people', { ...PERSON, company: null }, context).subtitle).toBe(
+      'Amministratore delegato',
+    );
+  });
+
+  it('says when a record last changed in words, from minutes to years', () => {
+    const now = Date.parse('2026-12-05T12:00:00Z');
+    const ago = (ms: number) => relativeTime(new Date(now - ms).toISOString(), now, 'en');
+    expect(ago(0)).toBe('now');
+    expect(ago(5 * 60_000)).toBe('5 minutes ago');
+    expect(ago(3 * 3_600_000)).toBe('3 hours ago');
+    expect(ago(86_400_000)).toBe('yesterday');
+    expect(ago(60 * 86_400_000)).toBe('2 months ago');
+    expect(ago(800 * 86_400_000)).toBe('2 years ago');
+  });
+
+  it('draws an avatar from a name, the same colour every time', () => {
+    expect(initials('Marco Ferraris')).toBe('MF');
+    expect(initials('[aura-misura] Prova formati')).toBe('PF');
+    expect(initials('Acme')).toBe('A');
+    expect(avatarHue('Marco Ferraris')).toBe(avatarHue('Marco Ferraris'));
+    expect(avatarHue('Marco Ferraris')).toBeGreaterThanOrEqual(0);
+    expect(avatarHue('Marco Ferraris')).toBeLessThan(360);
   });
 
   it('gives each entity the name column and its own', () => {
-    expect(crmColumns('people', t).map((c) => c.id)).toEqual([
-      'name',
-      'company',
-      'job_title',
-      'email',
-      'phone',
-      'updated',
-    ]);
-    expect(crmColumns('companies', t)).toHaveLength(5);
+    expect(crmColumns('people', t).map((c) => c.id)).toEqual(['name', 'email', 'phone', 'updated']);
+    expect(crmColumns('companies', t)).toHaveLength(4);
     expect(crmColumns('opportunities', t)).toHaveLength(5);
+    const cell = () => null;
+    expect(crmColumns('people', t, cell)[0]?.cell).toBe(cell);
+    expect(crmColumns('opportunities', t, cell)[0]?.cell).toBeUndefined();
   });
 
   it('formats an amount without a currency Relaticle does not store, and a day as it is named', () => {

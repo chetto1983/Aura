@@ -1,4 +1,4 @@
-import { getJSON } from '@/api/json';
+import { getJSON, sendJSON } from '@/api/json';
 
 /**
  * The team CRM as the cockpit reads it (internal/agui/crm_api.go): Relaticle's own records,
@@ -25,6 +25,7 @@ export interface CRMRelated {
 export interface CRMAttributes {
   readonly name: string;
   readonly company_id?: string | null;
+  readonly account_owner_id?: string | null;
   readonly contact_id?: string | null;
   readonly created_at: string;
   readonly updated_at: string;
@@ -50,16 +51,25 @@ export interface CRMPage {
   readonly has_more: boolean;
 }
 
+/** A workspace member as Relaticle names one: the creator of a record, a company's owner. */
+export interface CRMMember {
+  readonly id: string;
+  readonly name: string;
+}
+
 export interface CRMShow {
   readonly data: CRMRecord & {
     readonly people?: readonly CRMRelated[];
     readonly opportunities?: readonly CRMRelated[];
+    readonly creator?: CRMMember | null;
+    readonly accountOwner?: CRMMember | null;
   };
 }
 
 export interface CRMSchemaField {
   readonly name: string;
   readonly type: string;
+  readonly required?: boolean;
   readonly options?: readonly CRMOption[];
 }
 
@@ -67,9 +77,15 @@ export interface CRMSchema {
   readonly custom_fields: Readonly<Record<string, CRMSchemaField>>;
 }
 
+/** A condition in Relaticle's filter grammar, such as `{updated_at: {$gte: "..."}}`. */
+export type CRMFilter = Readonly<Record<string, unknown>>;
+
 export interface CRMListQuery {
   readonly page?: number;
   readonly q?: string;
+  /** `field` or `-field`, the route turns it into Relaticle's sort object. */
+  readonly sort?: string;
+  readonly filter?: CRMFilter | null;
   readonly include?: readonly string[];
 }
 
@@ -84,6 +100,8 @@ export function fetchCRMList(entity: CRMEntity, query: CRMListQuery = {}): Promi
   const params = new URLSearchParams();
   if (query.page !== undefined && query.page > 1) params.set('page', String(query.page));
   if (query.q !== undefined && query.q.trim() !== '') params.set('q', query.q.trim());
+  if (query.sort !== undefined && query.sort !== '') params.set('sort', query.sort);
+  if (query.filter != null) params.set('filter', JSON.stringify(query.filter));
   const include = query.include ?? LIST_INCLUDE[entity];
   if (include.length > 0) params.set('include', include.join(','));
   const search = params.toString();
@@ -103,17 +121,34 @@ export function fetchCRMSchema(entity: CRMEntity): Promise<CRMSchema> {
   return getJSON<CRMSchema>(`${crmBase}/schema/${entity}`);
 }
 
-/** The pipeline reads every deal, a page of 25 at a time (Relaticle's own maximum), up to
- * PIPELINE_MAX_PAGES: past that the board says it shows only part of the pipeline. */
-export const PIPELINE_MAX_PAGES = 8;
+/** What a write sends: the name, the relation ids the entity takes, and the custom fields in
+ * the shape Relaticle writes them (a list field as a list of strings, a choice by its id). */
+export interface CRMWrite {
+  readonly name?: string;
+  readonly company_id?: string;
+  readonly custom_fields?: Readonly<Record<string, unknown>>;
+}
 
-export async function fetchAllOpportunities(): Promise<{
-  readonly items: CRMRecord[];
-  readonly truncated: boolean;
-}> {
+export function createCRMRecord(entity: CRMEntity, body: CRMWrite): Promise<CRMShow> {
+  return sendJSON<CRMShow>('POST', `${crmBase}/${entity}`, body);
+}
+
+/** Sends only the fields that changed: a concurrent edit of another field survives. */
+export function updateCRMRecord(entity: CRMEntity, id: string, body: CRMWrite): Promise<CRMShow> {
+  return sendJSON<CRMShow>('PATCH', `${crmBase}/${entity}/${encodeURIComponent(id)}`, body);
+}
+
+/** The pipeline and an export read every record, a page of 25 at a time (Relaticle's own
+ * maximum), up to READ_ALL_MAX_PAGES: past that the surface says it has only part of them. */
+export const READ_ALL_MAX_PAGES = 8;
+
+export async function fetchAllRecords(
+  entity: CRMEntity,
+  query: Omit<CRMListQuery, 'page'> = {},
+): Promise<{ readonly items: CRMRecord[]; readonly truncated: boolean }> {
   const items: CRMRecord[] = [];
-  for (let page = 1; page <= PIPELINE_MAX_PAGES; page += 1) {
-    const result = await fetchCRMList('opportunities', { page });
+  for (let page = 1; page <= READ_ALL_MAX_PAGES; page += 1) {
+    const result = await fetchCRMList(entity, { ...query, page });
     items.push(...result.items);
     if (!result.has_more) return { items, truncated: false };
   }
