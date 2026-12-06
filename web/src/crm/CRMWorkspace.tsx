@@ -2,13 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Plus, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import {
-  fetchAllRecords,
-  fetchCRMList,
-  fetchCRMSchema,
-  type CRMEntity,
-  type CRMFilter,
-} from './crmApi';
+import { fetchCRMList, fetchCRMSchema, type CRMEntity, type CRMFilter } from './crmApi';
 import { CRMExportButton } from './CRMExportButton';
 import { CRMAddressBookDialog } from './import/CRMAddressBookDialog';
 import { CRMImportDialog } from './import/CRMImportDialog';
@@ -85,12 +79,6 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
     retry: false,
     enabled: !pipeline,
   });
-  const deals = useQuery({
-    queryKey: ['crm', 'opportunities', 'all'],
-    queryFn: () => fetchAllRecords('opportunities'),
-    retry: false,
-    enabled: pipeline,
-  });
   const schema = useQuery({
     queryKey: ['crm', entity, 'schema'],
     queryFn: () => fetchCRMSchema(entity),
@@ -99,7 +87,7 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
   });
   const stages = schema.data?.custom_fields.stage?.options ?? [];
   const toggles = useMemo(() => toggleFields(schema.data), [schema.data]);
-  const failed = pipeline ? deals.error : list.error;
+  const failed = pipeline ? schema.error : list.error;
 
   function selectEntity(next: CRMEntity) {
     setEntity(next);
@@ -214,11 +202,6 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
           {crmErrorText(failed, t)}
         </p>
       )}
-      {pipeline && deals.data?.truncated === true && (
-        <p role="status" className="px-3 py-2 text-sm text-text-muted">
-          {t('crm.pipeline.truncated', { count: deals.data.items.length })}
-        </p>
-      )}
       <div className="flex min-h-0 min-w-0 flex-1">
         {!pipeline && entity !== 'opportunities' && (
           <CRMFilterSidebar
@@ -231,10 +214,10 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
           />
         )}
         {pipeline ? (
-          deals.data !== undefined ? (
-            <CRMPipeline stages={stages} deals={deals.data.items} onOpen={setSelected} />
+          schema.data !== undefined ? (
+            <CRMPipeline stages={stages} onOpen={setSelected} />
           ) : (
-            <Loading pending={deals.isPending} />
+            <Loading pending={schema.isPending} />
           )
         ) : list.data !== undefined ? (
           list.data.total === 0 ? (

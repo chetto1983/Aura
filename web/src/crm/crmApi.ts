@@ -204,8 +204,8 @@ export function linkTo(entity: CRMEntity, id: string): CRMWrite {
   return { [LINK[entity].ids]: [id] };
 }
 
-/** The pipeline and an export read every record, a page of 25 at a time (Relaticle's own
- * maximum), up to READ_ALL_MAX_PAGES: past that the surface says it has only part of them. */
+/** An export reads every record, a page of 25 at a time (Relaticle's own maximum), up to
+ * READ_ALL_MAX_PAGES: past that it says it has only part of them. */
 export const READ_ALL_MAX_PAGES = 8;
 
 export async function fetchAllRecords(

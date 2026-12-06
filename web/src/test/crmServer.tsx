@@ -130,6 +130,35 @@ function page(items: readonly unknown[]) {
   return { items, page: 1, per_page: 25, total: items.length, has_more: false };
 }
 
+interface StagedDeal {
+  readonly attributes: {
+    readonly custom_fields: { readonly stage?: { readonly id: string } | undefined };
+  };
+}
+
+/** The deals a list call asks for, as Relaticle pages them: a stage filter by option id or
+ * `$is_empty`, 25 a page. */
+function dealPage(url: string, deals: readonly StagedDeal[]) {
+  const params = new URL(url, 'http://x').searchParams;
+  const filter = JSON.parse(params.get('filter') ?? '{}') as {
+    custom_fields?: { stage?: { $eq?: string; $is_empty?: boolean } };
+  };
+  const stage = filter.custom_fields?.stage;
+  const matching = deals.filter((deal) => {
+    const held = deal.attributes.custom_fields.stage?.id;
+    if (stage === undefined) return true;
+    return stage.$is_empty === true ? held === undefined : held === stage.$eq;
+  });
+  const at = Number(params.get('page') ?? '1');
+  return {
+    items: matching.slice((at - 1) * 25, at * 25),
+    page: at,
+    per_page: 25,
+    total: matching.length,
+    has_more: at * 25 < matching.length,
+  };
+}
+
 interface Sent {
   readonly method: string;
   readonly url: string;
@@ -141,10 +170,14 @@ export function stubCRM(
     readonly listStatus?: number;
     readonly writeStatus?: number;
     readonly notes?: readonly unknown[];
+    readonly deals?: readonly StagedDeal[];
+    /** A stage whose pages past the first fail once. */
+    readonly failStage?: string;
   } = {},
 ) {
   const urls: string[] = [];
   const sent: Sent[] = [];
+  let failures = opts.failStage === undefined ? 0 : 1;
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -179,7 +212,18 @@ export function stubCRM(
         });
       if (opts.listStatus !== undefined) return json({ error: 'crm_unavailable' }, opts.listStatus);
       if (path === '/api/crm/people') return json(page(url.includes('q=Nessuno') ? [] : PEOPLE));
-      if (path === '/api/crm/opportunities') return json(page(DEALS));
+      if (path === '/api/crm/opportunities') {
+        const later = new URL(url, 'http://x').searchParams.get('page') !== null;
+        if (
+          failures > 0 &&
+          later &&
+          url.includes(encodeURIComponent(`"${opts.failStage ?? ''}"`))
+        ) {
+          failures -= 1;
+          return json({ error: 'crm_unreachable' }, 502);
+        }
+        return json(dealPage(url, opts.deals ?? DEALS));
+      }
       if (path === '/api/crm/companies') return json(page([COMPANY, OTHER_COMPANY]));
       if (path === '/api/crm/notes') return json(page(opts.notes ?? [NOTE]));
       if (path === '/api/crm/tasks') return json(page([TASK]));
