@@ -79,7 +79,8 @@ Neither has a CRM or an administrator's editor for a sidecar's custom fields (re
 - Task 1: the `CreateWorkspaceCustomFields` and `CustomFieldSchema` hunks of `aura.patch`;
   `overlay/app/Console/Commands/AuraEnsureWorkspaceCommand.php`; `internal/agui/crm_api.go`
   (`crmBody`).
-- Task 2: the `CustomFieldDefinitionValidator` hunk of `aura.patch`; `overlay/lang/it.json`.
+- Task 2: the `CustomFieldDefinitionValidator` and `lang/en.json` hunks of `aura.patch`;
+  `overlay/lang/it.json`.
 - Task 3: the overlay's `FieldsController.php` and `routes/aura.php`;
   `internal/agent/mcptools/crm_fields.go`; `internal/agui/crm_settings_api.go`;
   `web/src/crm/settings/` (`settingsApi.ts`, `CRMFieldSettings.tsx`).
@@ -102,10 +103,12 @@ Neither has a CRM or an administrator's editor for a sidecar's custom fields (re
 
 ## Task 2: The CRM's refusals in Italian
 
-- [ ] `aura.patch`: `__()` around every message of `CustomFieldDefinitionValidator`.
-- [ ] `it.json`: their Italian, and Laravel's summary.
-- [ ] Live: a duplicate field name, a system field's delete and the field cap answer in Italian in
-  the cockpit. Verification file.
+- [x] `aura.patch`: `__()` around every message of `CustomFieldDefinitionValidator`, and their
+  keys in Relaticle's `lang/en.json`, which the parity check reads.
+- [x] `it.json`: their Italian, and Laravel's summary.
+- [x] Live: a duplicate field name and a system field's rename answer in Italian in the cockpit;
+  Laravel's summary and a system field's delete, measured on the validator itself (Task 3 brings
+  the delete to the cockpit). Verification file.
 
 ## Task 3: Delete a field
 

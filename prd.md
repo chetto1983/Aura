@@ -4242,6 +4242,22 @@ cockpit was last in the dialog and in the record form; a workspace seeded in a r
 transaction got 1..n per entity. This does not prove the lab VM, or the order after an
 administrator reorders fields in Relaticle's own panel, which no Aura identity uses.
 
+**The CRM refuses a field change in Italian (prd.md §13, 2026-12-06).** Relaticle's
+`CustomFieldDefinitionValidator` wrote its 23 messages as plain English strings, so the cockpit
+showed "Il CRM ha rifiutato la richiesta:" followed by English, while the option plan's messages,
+already behind `__()`, came in Italian. `aura.patch` puts each message behind `__()`, with its
+interpolations as named placeholders, and adds the keys to Relaticle's `lang/en.json`, as an
+upstream change would; `overlay/lang/it.json` carries their Italian and Laravel's "(and :count more
+error[s])" summary. The build's parity check holds them to the English. The agent gets them in
+Italian too, as it gets the rest of Relaticle under `APP_LOCALE=it`. Measured on the local stack:
+an administrator adding a field another had just added under the same name (case aside) read
+"Esiste già un campo chiamato … su people" in the dialog; a system field's rename answered the
+Italian 422; the validator called with two and three faults gave "(e 1 altro errore)" and "(e
+altri 2 errori)"; deleting a system field, "è un campo di sistema e non si può eliminare". The
+entity stays Relaticle's code (`people`). The daemon's own checks, which the cockpit's form makes
+unreachable, still answer `invalid_body` in English. This does not prove the lab VM, or Relaticle's
+settings messages (`CustomFieldSettingsSchema`), which the cockpit never sends.
+
 ### Mail accounts: connect and repair in Settings — measured 2026-11-23
 
 **Where accounts are managed.** Every identity adds and repairs its mailboxes in Settings → «Posta e calendario»
