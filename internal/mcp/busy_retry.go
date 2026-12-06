@@ -3,7 +3,6 @@ package mcp
 import (
 	"context"
 	"fmt"
-	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -43,10 +42,11 @@ func (b *busyRetryRoundTripper) RoundTrip(req *http.Request) (*http.Response, er
 		if err != nil || resp.StatusCode != http.StatusTooManyRequests {
 			return resp, err
 		}
-		wait := retryAfter(resp.Header.Get("Retry-After"))
-		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
+		wait := retryAfter(resp.Header.Get("Retry-After"), time.Now())
+		// Closed unread: a server that sends the 429's headers and never finishes its body would
+		// otherwise hold the caller with no deadline.
 		_ = resp.Body.Close()
-		if waited+wait > b.budget || (req.Body != nil && req.GetBody == nil) {
+		if wait > b.budget-waited || (req.Body != nil && req.GetBody == nil) {
 			return nil, &BusyError{RetryAfter: wait}
 		}
 		if err := b.sleep(req.Context(), wait); err != nil {
@@ -64,14 +64,21 @@ func (b *busyRetryRoundTripper) RoundTrip(req *http.Request) (*http.Response, er
 	}
 }
 
-// retryAfter reads Retry-After as seconds (Laravel's form). An absent or unreadable value waits a
-// second.
-func retryAfter(value string) time.Duration {
-	seconds, err := strconv.Atoi(strings.TrimSpace(value))
-	if err != nil || seconds <= 0 {
-		return time.Second
+// retryAfter reads Retry-After in either form RFC 9110 §10.2.3 allows: seconds (Laravel's) or an
+// HTTP date, counted from now. An absent, unreadable or past value waits a second.
+func retryAfter(value string, now time.Time) time.Duration {
+	value = strings.TrimSpace(value)
+	if seconds, err := strconv.Atoi(value); err == nil {
+		return atLeastASecond(time.Duration(seconds) * time.Second)
 	}
-	return time.Duration(seconds) * time.Second
+	if at, err := http.ParseTime(value); err == nil {
+		return atLeastASecond(at.Sub(now))
+	}
+	return time.Second
+}
+
+func atLeastASecond(d time.Duration) time.Duration {
+	return max(d, time.Second)
 }
 
 func sleepCtx(ctx context.Context, d time.Duration) error {
