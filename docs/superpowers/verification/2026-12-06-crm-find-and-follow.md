@@ -86,3 +86,37 @@ Cleanup: the five tasks deleted (200 ×5); a search for "aura-misura" answers no
   assign the person who asks, so such a task stays out of their list.
 - A task with several assignees edited in the cockpit: a changed choice replaces them all.
 - More than one page of tasks on the live stack (the view reads every page; 4 tasks were shown).
+
+# Task 3: the overview (2026-12-06)
+
+## Tree and stack
+
+As Task 1, on `5cdc68d` with this task's working tree.
+
+## What was measured
+
+| Step | What happened | Evidence |
+|---|---|---|
+| `get-crm-summary-tool` | counts 6 companies, 9 people, 9 deals, 0 notes; `by_stage` keyed by name, the empty stage left out; `total_pipeline_value` 527300; tasks `{total, overdue, due_this_week}` | `GET /api/crm/summary` |
+| Against the lists | `/api/crm/people` 9, `companies` 6, `opportunities` 9; `/api/crm/pipeline` the same nine stages and 527300 | the routes, same session |
+| Three `[aura-misura]` tasks | Carla's overdue (12-02) and today (12-06), Bruno's in two days (12-08) | `POST /api/crm/tasks` 200 ×3 |
+| The tiles | Contatti 9, Aziende 6, Trattative 9, Valore della pipeline 527.300; Scadute 1, Oggi 1, Prossimi 7 giorni 0 | Playwright, the tiles' names; `p5t3-overview.png` |
+| The stages | the ten stages in the board's order, each with its colour class; "Analisi della percezione" 0 | Playwright, the table rows |
+| The team's line | overdue 1, due within 7 days 2 (Carla's today and Bruno's): Relaticle's week includes today | the summary's `tasks` |
+| The bars | `rgb(51, 140, 237)` dark, `rgb(11, 87, 208)` light; each passes the dataviz validator against its surface and the track | `getComputedStyle`; `validate_palette.js`; `p5t3-overview-light.png` |
+| The Scadute tile | opens "Le mie attività", her overdue task in it | Playwright |
+| The daemon | `summary` routes to `get-crm-summary-tool` with no entity and no argument, and with an entity it does not route | `go test -race -run TestCRM ./internal/agent/mcptools/ ./internal/agui/` |
+| The cockpit | the counts, the stage order with an unnamed stage last, the colour class, the reader's groups in Rome's day, the tiles opening their lists | `npx vitest run src/crm/CRMOverview.test.tsx` |
+
+Found while measuring: "Nel team: 1 scadute" read wrong in Italian; the sentence now names the
+count without a plural. The first bars (`bg-primary`, `#1F3760` in dark) were barely visible on
+their track; the validator chose the replacement.
+
+Cleanup: the three tasks deleted (200 ×3); a search for "aura-misura" answers no hit.
+
+## What this does not prove
+
+- The lab VM.
+- A truncated summary, past Relaticle's stage limit.
+- The amounts' currency: Relaticle stores none, so the numbers stand alone, as on the board.
+- Whether the CRM should open on the overview: it opens on Contatti, the operator decides.

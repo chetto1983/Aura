@@ -21,6 +21,7 @@ const (
 var crmWorkspaceTools = map[string]string{
 	mcp.CRMSearch:  "search",
 	mcp.CRMAccount: "who-ami-tool",
+	mcp.CRMSummary: "get-crm-summary-tool",
 }
 
 // crmRoute maps an entity and a verb to the one tool it may reach, with the arguments the route

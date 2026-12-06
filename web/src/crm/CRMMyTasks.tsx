@@ -1,17 +1,9 @@
-import { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import {
-  accountQuery,
-  fetchAllRecords,
-  fetchCRMSchema,
-  fieldText,
-  updateCRMRecord,
-  type CRMEntity,
-  type CRMRecord,
-} from './crmApi';
+import { fieldText, updateCRMRecord, type CRMEntity, type CRMRecord } from './crmApi';
 import { crmErrorText, formatDay } from './crmModel';
-import { dayIn, doneOption, dueGroup, DUE_GROUPS, mineFilter, type DueGroup } from './myTasks';
+import { DUE_GROUPS } from './myTasks';
+import { useMyTasks } from './useMyTasks';
 import { useOpenOwner } from './useOpenOwner';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -25,63 +17,35 @@ export function CRMMyTasks({
   readonly onOpen: (entity: CRMEntity, id: string) => void;
 }) {
   const { t } = useTranslation();
-  const account = useQuery(accountQuery);
-  const schema = useQuery({
-    queryKey: ['crm', 'tasks', 'schema'],
-    queryFn: () => fetchCRMSchema('tasks'),
-    retry: false,
-  });
-  const done = doneOption(schema.data);
-  const tasks = useQuery({
-    queryKey: ['crm', 'tasks', 'mine', done],
-    queryFn: ({ signal }) =>
-      fetchAllRecords('tasks', { filter: mineFilter(done), sort: 'due_date' }, { signal }),
-    enabled: schema.isSuccess,
-    retry: false,
-  });
+  const mine = useMyTasks();
   const owner = useOpenOwner(onOpen);
-  // The day is read once, as the view opens: a render never moves a task between groups.
-  const [openedAt] = useState(() => new Date());
 
-  const failed = account.error ?? schema.error ?? tasks.error;
-  if (failed !== null) {
+  if (mine.error !== null) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-2">
         <p role="alert" className="text-sm text-danger">
-          {crmErrorText(failed, t)}
+          {crmErrorText(mine.error, t)}
         </p>
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          onClick={() => {
-            for (const query of [account, schema, tasks]) if (query.isError) void query.refetch();
-          }}
-        >
+        <Button type="button" size="sm" variant="ghost" onClick={mine.retry}>
           {t('crm.retry')}
         </Button>
       </div>
     );
   }
-  if (account.data === undefined || tasks.data === undefined) {
+  const { groups, done } = mine;
+  if (groups === undefined) {
     return (
       <p role="status" className="grid flex-1 place-items-center text-sm text-text-muted">
         {t('crm.loading')}
       </p>
     );
   }
-  if (tasks.data.length === 0) {
+  if (mine.count === 0) {
     return (
       <p role="status" className="grid flex-1 place-items-center text-sm text-text-muted">
         {t('crm.mine.empty')}
       </p>
     );
-  }
-  const today = dayIn(account.data.user.timezone, openedAt);
-  const groups = new Map<DueGroup, CRMRecord[]>();
-  for (const task of tasks.data) {
-    const group = dueGroup(task.attributes.custom_fields.due_date, today);
-    groups.set(group, [...(groups.get(group) ?? []), task]);
   }
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 py-4">

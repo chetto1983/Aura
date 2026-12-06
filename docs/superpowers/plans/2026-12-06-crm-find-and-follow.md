@@ -89,8 +89,8 @@ in plan 2.
 
 ## Task 3: The overview
 
-- [ ] Measure the summary tool's answer.
-- [ ] Daemon: `GET /api/crm/summary`; tests.
-- [ ] Cockpit: "Panoramica", the CRM's first view.
-- [ ] Live: the counts and the stage totals match the lists; Carla's due tasks are hers.
+- [x] Measure the summary tool's answer.
+- [x] Daemon: `GET /api/crm/summary`; tests.
+- [x] Cockpit: "Panoramica", the CRM's first tab (the landing stays Contatti: the operator's call).
+- [x] Live: the counts and the stage totals match the lists; Carla's due tasks are hers.
   Verification file.

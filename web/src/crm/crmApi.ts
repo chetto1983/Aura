@@ -147,6 +147,32 @@ export const accountQuery = {
   retry: false,
 } as const;
 
+/** Relaticle's summary tool, as measured on 2026-12-06: the counts, the pipeline by stage name
+ * (stages without deals left out), and the team's tasks due in the reader's time zone. */
+export interface CRMSummary {
+  readonly as_of: { readonly date: string; readonly timezone: string };
+  readonly companies: { readonly total: number };
+  readonly people: { readonly total: number };
+  readonly notes: { readonly total: number };
+  readonly opportunities: {
+    readonly total: number;
+    readonly by_stage: Readonly<
+      Record<string, { readonly count: number; readonly total_amount: number }>
+    >;
+    readonly total_pipeline_value: number;
+    readonly truncated: boolean;
+  };
+  readonly tasks: {
+    readonly total: number;
+    readonly overdue: number;
+    readonly due_this_week: number;
+  };
+}
+
+export function fetchCRMSummary(signal?: AbortSignal): Promise<CRMSummary> {
+  return getJSON<CRMSummary>(`${crmBase}/summary`, signal);
+}
+
 export function fetchCRMSchema(entity: CRMKind): Promise<CRMSchema> {
   return getJSON<CRMSchema>(`${crmBase}/schema/${entity}`);
 }

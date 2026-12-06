@@ -22,6 +22,7 @@ import { CRMRecordPanel } from './CRMRecordPanel';
 import { CRMTable } from './CRMTable';
 import { CRMGlobalSearch } from './CRMGlobalSearch';
 import { CRMMyTasks } from './CRMMyTasks';
+import { CRMOverview } from './CRMOverview';
 import { CRMFieldSettings } from './settings/CRMFieldSettings';
 import { CRMStageSettings } from './settings/CRMStageSettings';
 import { SEARCH_DELAY_MS } from './useSettled';
@@ -41,6 +42,7 @@ const ENTITIES = ['people', 'companies', 'opportunities'] as const satisfies rea
 const NEW = '\u0000new';
 
 type DealsView = 'pipeline' | 'list';
+type Board = 'overview' | 'mine';
 
 /**
  * The team CRM in the cockpit: Relaticle's contacts, companies and deals, read through
@@ -50,8 +52,9 @@ type DealsView = 'pipeline' | 'list';
 export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: ReactNode }) {
   const { t } = useTranslation();
   const [entity, setEntity] = useState<CRMEntity>('people');
-  // "Le mie attività" in place of the entity's list; a task opens its record in that list.
-  const [mine, setMine] = useState(false);
+  // A view in place of the entity's list: the overview or "Le mie attività". What it opens shows
+  // in that entity's list.
+  const [board, setBoard] = useState<Board | null>(null);
   const [dealsView, setDealsView] = useState<DealsView>('pipeline');
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
@@ -83,7 +86,7 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
     queryFn: () => fetchCRMList(entity, { page, q, sort, filter }),
     placeholderData: keepPreviousData,
     retry: false,
-    enabled: !pipeline && !mine,
+    enabled: !pipeline && board === null,
   });
   const schema = useQuery({
     queryKey: ['crm', entity, 'schema'],
@@ -94,10 +97,10 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
   const stages = schema.data?.custom_fields.stage?.options ?? [];
   const toggles = useMemo(() => toggleFields(schema.data), [schema.data]);
   // The fields come from the schema in either view: a list without them could not open a form.
-  const failed = mine ? null : ((pipeline ? null : list.error) ?? schema.error);
+  const failed = board !== null ? null : ((pipeline ? null : list.error) ?? schema.error);
 
   function selectEntity(next: CRMEntity) {
-    setMine(false);
+    setBoard(null);
     setEntity(next);
     setSelected(null);
     setSearch('');
@@ -107,10 +110,15 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
     setFilters({ chosen: NO_FILTERS, filter: null });
   }
 
+  function showBoard(next: Board) {
+    setBoard(next);
+    setSelected(null);
+  }
+
   /** Opens a record of any entity: a person's company, a company's people and deals. A deal
    * reached from another tab opens in the list; one saved from the pipeline stays there. */
   function openRecord(target: CRMEntity, id: string) {
-    if (target !== entity || mine) {
+    if (target !== entity || board !== null) {
       selectEntity(target);
       if (target === 'opportunities') setDealsView('list');
     }
@@ -123,33 +131,36 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
         {mobileMenu}
         <h1 className="text-base font-semibold text-text">{t('crm.title')}</h1>
         <nav aria-label={t('crm.title')} className="flex items-center gap-1">
+          <Tab
+            current={board === 'overview'}
+            onSelect={() => {
+              showBoard('overview');
+            }}
+          >
+            {t('crm.overview.tab')}
+          </Tab>
           {ENTITIES.map((item) => (
-            <button
+            <Tab
               key={item}
-              type="button"
-              aria-current={item === entity && !mine ? 'page' : undefined}
-              className="aura-crm-tab rounded-md px-3 py-1.5 text-sm text-text-muted"
-              onClick={() => {
+              current={item === entity && board === null}
+              onSelect={() => {
                 selectEntity(item);
               }}
             >
               {t(`crm.tabs.${item}`)}
-            </button>
+            </Tab>
           ))}
-          <button
-            type="button"
-            aria-current={mine ? 'page' : undefined}
-            className="aura-crm-tab rounded-md px-3 py-1.5 text-sm text-text-muted"
-            onClick={() => {
-              setMine(true);
-              setSelected(null);
+          <Tab
+            current={board === 'mine'}
+            onSelect={() => {
+              showBoard('mine');
             }}
           >
             {t('crm.mine.tab')}
-          </button>
+          </Tab>
         </nav>
         <CRMGlobalSearch onOpen={openRecord} />
-        {!mine && (
+        {board === null && (
           <div className="ml-auto flex items-center gap-2">
             {entity === 'opportunities' && (
               <ToggleGroup
@@ -240,7 +251,7 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
         </div>
       )}
       <div className="flex min-h-0 min-w-0 flex-1">
-        {!mine && !pipeline && entity !== 'opportunities' && (
+        {board === null && !pipeline && entity !== 'opportunities' && (
           <CRMFilterSidebar
             filters={filters.chosen}
             toggles={toggles}
@@ -250,7 +261,18 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
             }}
           />
         )}
-        {mine ? (
+        {board === 'overview' ? (
+          <CRMOverview
+            onEntity={selectEntity}
+            onPipeline={() => {
+              selectEntity('opportunities');
+              setDealsView('pipeline');
+            }}
+            onMine={() => {
+              showBoard('mine');
+            }}
+          />
+        ) : board === 'mine' ? (
           <CRMMyTasks onOpen={openRecord} />
         ) : pipeline ? (
           schema.data !== undefined ? (
@@ -301,6 +323,27 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
         <SourceLink href={OVERLAY_SOURCE}>{t('crm.source.overlay')}</SourceLink>
       </footer>
     </section>
+  );
+}
+
+function Tab({
+  current,
+  onSelect,
+  children,
+}: {
+  readonly current: boolean;
+  readonly onSelect: () => void;
+  readonly children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-current={current ? 'page' : undefined}
+      className="aura-crm-tab rounded-md px-3 py-1.5 text-sm text-text-muted"
+      onClick={onSelect}
+    >
+      {children}
+    </button>
   );
 }
 
