@@ -20,6 +20,7 @@ import { crmErrorText } from './crmModel';
 import { CRMPipeline } from './CRMPipeline';
 import { CRMRecordPanel } from './CRMRecordPanel';
 import { CRMTable } from './CRMTable';
+import { CRMStageSettings } from './settings/CRMStageSettings';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
@@ -143,6 +144,7 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
               <ToggleGroupItem value="list">{t('crm.views.list')}</ToggleGroupItem>
             </ToggleGroup>
           )}
+          {entity === 'opportunities' && <CRMStageSettings />}
           {!pipeline && (
             <Select
               size="sm"

@@ -17,12 +17,12 @@ type upsertCall struct {
 }
 
 type stubUpserts struct {
-	answer mcp.CRMUpsertAnswer
+	answer mcp.CRMAnswer
 	err    error
 	calls  []upsertCall
 }
 
-func (s *stubUpserts) Upsert(ctx context.Context, entity, value string, args map[string]any) (mcp.CRMUpsertAnswer, error) {
+func (s *stubUpserts) Upsert(ctx context.Context, entity, value string, args map[string]any) (mcp.CRMAnswer, error) {
 	s.calls = append(s.calls, upsertCall{identityctx.IdentityID(ctx), entity, value, args})
 	return s.answer, s.err
 }
@@ -37,7 +37,7 @@ func crmImportServer(upserts CRMUpserts) http.Handler {
 }
 
 func TestCRMUpsertSendsTheRowAsTheIdentity(t *testing.T) {
-	upserts := &stubUpserts{answer: mcp.CRMUpsertAnswer{Status: http.StatusCreated, Body: json.RawMessage(`{"data":{"id":"01p"}}`)}}
+	upserts := &stubUpserts{answer: mcp.CRMAnswer{Status: http.StatusCreated, Body: json.RawMessage(`{"data":{"id":"01p"}}`)}}
 	rec := crmSend(t, crmImportServer(upserts), http.MethodPost, "/api/crm/people/upsert", "application/json",
 		`{"match":"grace@navy.mil","name":"Grace Hopper","custom_fields":{"emails":["grace@navy.mil"]}}`)
 	if rec.Code != http.StatusCreated || rec.Body.String() != `{"data":{"id":"01p"}}` {
@@ -75,21 +75,21 @@ func TestCRMUpsertRefusesARowWithoutItsMatch(t *testing.T) {
 func TestCRMUpsertErrorsKeepTheirMeaning(t *testing.T) {
 	cases := []struct {
 		name      string
-		answer    mcp.CRMUpsertAnswer
+		answer    mcp.CRMAnswer
 		err       error
 		status    int
 		code      string
 		retry     string
 		inMessage string
 	}{
-		{"updated", mcp.CRMUpsertAnswer{Status: 200, Body: json.RawMessage(`{"data":{}}`)}, nil, 200, "", "", ""},
-		{"duplicates", mcp.CRMUpsertAnswer{Status: 409, Body: json.RawMessage(`{"message":"More than one record holds this emails value.","matches":["a","b"]}`)}, nil, 409, "crm_duplicates", "", "More than one"},
-		{"refused", mcp.CRMUpsertAnswer{Status: 422, Body: json.RawMessage(`{"message":"Il campo nome è obbligatorio.","errors":{}}`)}, nil, 422, "crm_refused", "", "obbligatorio"},
-		{"rate limited", mcp.CRMUpsertAnswer{Status: 429, Body: json.RawMessage(`{}`), RetryAfter: "12"}, nil, 429, "crm_busy", "12", ""},
-		{"locked", mcp.CRMUpsertAnswer{Status: 503, Body: json.RawMessage(`{}`)}, nil, 429, "crm_busy", "1", ""},
-		{"no grant", mcp.CRMUpsertAnswer{}, mcp.ErrCRMUnavailable, 503, "crm_unavailable", "", ""},
-		{"not importable", mcp.CRMUpsertAnswer{}, mcp.ErrCRMNoRoute, 404, "not_found", "", ""},
-		{"bad field", mcp.CRMUpsertAnswer{}, mcp.ErrCRMBadArgument, 400, "invalid_body", "", ""},
+		{"updated", mcp.CRMAnswer{Status: 200, Body: json.RawMessage(`{"data":{}}`)}, nil, 200, "", "", ""},
+		{"duplicates", mcp.CRMAnswer{Status: 409, Body: json.RawMessage(`{"message":"More than one record holds this emails value.","matches":["a","b"]}`)}, nil, 409, "crm_duplicates", "", "More than one"},
+		{"refused", mcp.CRMAnswer{Status: 422, Body: json.RawMessage(`{"message":"Il campo nome è obbligatorio.","errors":{}}`)}, nil, 422, "crm_refused", "", "obbligatorio"},
+		{"rate limited", mcp.CRMAnswer{Status: 429, Body: json.RawMessage(`{}`), RetryAfter: "12"}, nil, 429, "crm_busy", "12", ""},
+		{"locked", mcp.CRMAnswer{Status: 503, Body: json.RawMessage(`{}`)}, nil, 429, "crm_busy", "1", ""},
+		{"no grant", mcp.CRMAnswer{}, mcp.ErrCRMUnavailable, 503, "crm_unavailable", "", ""},
+		{"not importable", mcp.CRMAnswer{}, mcp.ErrCRMNoRoute, 404, "not_found", "", ""},
+		{"bad field", mcp.CRMAnswer{}, mcp.ErrCRMBadArgument, 400, "invalid_body", "", ""},
 	}
 	for _, c := range cases {
 		rec := crmSend(t, crmImportServer(&stubUpserts{answer: c.answer, err: c.err}), http.MethodPost,

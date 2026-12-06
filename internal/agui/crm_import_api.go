@@ -11,7 +11,7 @@ import (
 // CRMUpserts creates or updates a record through Relaticle's REST upsert, matched on the entity's
 // unique field (internal/agent/mcptools/crm_upsert.go), as the identity in ctx.
 type CRMUpserts interface {
-	Upsert(ctx context.Context, entity, value string, args map[string]any) (mcp.CRMUpsertAnswer, error)
+	Upsert(ctx context.Context, entity, value string, args map[string]any) (mcp.CRMAnswer, error)
 }
 
 // SetCRMImport wires the import's upsert. Until then the upsert route answers 503.
@@ -44,12 +44,12 @@ func (s *Server) handleCRMUpsert(w http.ResponseWriter, r *http.Request) {
 		writeCRMError(w, entity, "upsert", err)
 		return
 	}
-	writeCRMUpsertAnswer(w, answer)
+	writeCRMAnswer(w, answer)
 }
 
-// writeCRMUpsertAnswer keeps each of Relaticle's answers apart, so the import counts a row as
+// writeCRMAnswer keeps each of Relaticle's answers apart, so the import counts a row as
 // created, updated, a duplicate to merge, refused with Relaticle's reason, or to retry.
-func writeCRMUpsertAnswer(w http.ResponseWriter, answer mcp.CRMUpsertAnswer) {
+func writeCRMAnswer(w http.ResponseWriter, answer mcp.CRMAnswer) {
 	var said struct {
 		Message string   `json:"message"`
 		Matches []string `json:"matches"`
@@ -57,21 +57,31 @@ func writeCRMUpsertAnswer(w http.ResponseWriter, answer mcp.CRMUpsertAnswer) {
 	_ = json.Unmarshal(answer.Body, &said)
 	switch answer.Status {
 	case http.StatusOK, http.StatusCreated:
-		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.WriteHeader(answer.Status)
-		_, _ = w.Write(answer.Body)
+		writeCRMBody(w, answer)
 	case http.StatusConflict:
 		writeJSONStatus(w, http.StatusConflict, map[string]any{"error": "crm_duplicates", "message": said.Message, "matches": said.Matches})
 	case http.StatusUnprocessableEntity:
 		writeJSONStatus(w, http.StatusUnprocessableEntity, map[string]string{"error": "crm_refused", "message": said.Message})
 	default:
 		// 429, or 503 from the lock a concurrent upsert of the same value holds: both say when.
-		retry := answer.RetryAfter
-		if retry == "" {
-			retry = "1"
-		}
-		w.Header().Set("Retry-After", retry)
-		writeJSONStatus(w, http.StatusTooManyRequests, map[string]string{"error": "crm_busy"})
+		writeCRMBusy(w, answer)
 	}
+}
+
+// writeCRMBody passes Relaticle's JSON answer through with its status.
+func writeCRMBody(w http.ResponseWriter, answer mcp.CRMAnswer) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(answer.Status)
+	_, _ = w.Write(answer.Body)
+}
+
+// writeCRMBusy is a busy CRM, with the wait Relaticle named, one second if none.
+func writeCRMBusy(w http.ResponseWriter, answer mcp.CRMAnswer) {
+	retry := answer.RetryAfter
+	if retry == "" {
+		retry = "1"
+	}
+	w.Header().Set("Retry-After", retry)
+	writeJSONStatus(w, http.StatusTooManyRequests, map[string]string{"error": "crm_busy"})
 }

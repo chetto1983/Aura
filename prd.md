@@ -4165,6 +4165,24 @@ daemon and the file was whole, no `crm_busy`; "Ferma" during that wait left no f
 70 s. This does not prove the lab VM, a proxy that cuts a request before 60 s, or tens of
 thousands of rows: the file is built in the browser's memory.
 
+**The administrator edits the pipeline's stages from the cockpit (prd.md §13, 2026-12-06).** The
+stages are the options of the deals' `stage` custom field, and only Relaticle's own UI, which no
+Aura identity logs into, could change them. The overlay now answers `GET|PUT /api/v1/aura/stages`,
+inside the `v1` group so the same guard, token ability and throttle apply: the list with each
+stage's live deal count, and the whole new list applied through Relaticle's `SetCustomFieldOptions`,
+the action its chat tool uses. That action checks `FieldsManage` (Admin only), refuses a list read
+before someone else's change, and moves a removed stage's deals in the same transaction, at most 250
+of them. Aura adds no gate of its own: the guard seats Admin only for Aura's administrator, so a
+Member's change is refused by Relaticle (403, `crm_forbidden` in the cockpit). The cockpit's "Fasi"
+dialog renames, reorders, adds and removes, and asks where a removed stage's deals go, among the
+existing stages: they are never cleared. Measured on the local stack: the operator added
+`[aura-misura] Verifica` and placed it before "Chiusa vinta"; Carla's board showed the column with
+the deal put in it, and no "Fasi" button; her `PUT` answered 403; removing the stage moved the deal
+to "Prospezione" (2 deals there, the 10 original stages back); a rename and back through the same
+route kept both deals on the stage. This does not prove the lab VM, more than 250 deals moved at
+once (Relaticle's refusal, worded for its chat), or the refusal of a stale list, which was not
+provoked live: its path is covered by the daemon's and the dialog's tests.
+
 ### Mail accounts: connect and repair in Settings — measured 2026-11-23
 
 **Where accounts are managed.** Every identity adds and repairs its mailboxes in Settings → «Posta e calendario»
