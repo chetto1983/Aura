@@ -197,6 +197,7 @@ export const crmEn = {
     errors: {
       crm_unavailable: 'The team CRM is not installed or not running.',
       crm_unreachable: 'The CRM did not answer. Try again in a moment.',
+      crm_busy: 'The CRM is busy with too many requests. Try again in a minute.',
       crm_refused: 'The CRM refused the request: {{message}}',
       not_found: 'That record is no longer in the CRM.',
       generic: 'The CRM could not be read.',
@@ -402,6 +403,7 @@ export const crmIt = {
     errors: {
       crm_unavailable: 'Il CRM del team non è installato o non è avviato.',
       crm_unreachable: 'Il CRM non ha risposto. Riprova tra poco.',
+      crm_busy: 'Il CRM è occupato da troppe richieste. Riprova tra un minuto.',
       crm_refused: 'Il CRM ha rifiutato la richiesta: {{message}}',
       not_found: 'Il record non è più nel CRM.',
       generic: 'Non riesco a leggere il CRM.',

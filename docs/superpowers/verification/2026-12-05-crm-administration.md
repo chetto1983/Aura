@@ -85,5 +85,36 @@ CodeRabbit left ten comments and Codacy one. I checked each against the code bef
 | The stop does not reach a lookup | True: `fetchCRMList` passed no signal | It does now, for the namesake and the domain lookups. The new test times out without the fix |
 | Double spaces inside a person's name | True: the name was only trimmed | `spaced()` on every row's name |
 | The fix hint is the same for contacts and companies | True | Keys per entity through i18next's `context`: an email for a contact, a website for a company |
-| Name lookups count against the CRM's MCP limit | True, measured: after 120 calls in a minute, `/api/crm/people` answers **502 `crm_unreachable`**, with no `Retry-After` (40 of 160 calls in 16 s) | Not fixed here. go-sdk v1.9.0 gives only `ErrRejected` with the text "Too Many Requests", and no status or `Retry-After`. Telling "busy" apart needs a `RoundTripper` on the CRM's client, which waits for the operator's word |
+| Name lookups count against the CRM's MCP limit | True, measured: after 120 calls in a minute, `/api/crm/people` answers **502 `crm_unreachable`**, with no `Retry-After` (40 of 160 calls in 16 s) | Fixed after the operator's word, below |
 | Codacy: "unhandled errors in async function" (`importRunner.ts:57`) | False: `refuseNamesake` throws to `sendRow`'s `try/catch`, its only caller | Nothing |
+
+## A rate-limited CRM call waits instead of failing (2026-12-06)
+
+The fix: every HTTP MCP session waits out a 429 for what `Retry-After` asks, at most 60 s in all,
+and sends the same request again (`internal/mcp/busy_retry.go`). A server still busy after that
+reaches the caller as `mcp.BusyError`; the CRM routes answer **429 `crm_busy`** with
+`Retry-After`, and the cockpit says "Il CRM è occupato da troppe richieste. Riprova tra un minuto."
+
+Tree: the working tree on `1e0c56f` with this fix, built into the daemon. Stack: the same as Task 1
+(Relaticle 3.14.1 `aura-crm:green`, Postgres 18.7, Garage), restarted after the cloud container's
+two-hour limit stopped it. The reads were the operator's, through the cockpit's session cookie.
+
+| Run | Before the fix | With the fix |
+|---|---|---|
+| 160 reads of `/api/crm/people?q=Laura`, 10 at a time | 120 × 200, 40 × **502 `crm_unreachable`**, in 16 s | **160 × 200**, in 47.2 s; the slowest 43.6 s |
+| 400 reads, 60 at a time | not run | **400 × 200**, in 174.3 s; the slowest 59.8 s; no `crm_busy` |
+
+Relaticle's `Retry-After` runs to the end of its one-minute window, so one wait was always enough.
+The cockpit's server sets no `WriteTimeout` (`cmd/aura/serve_lifecycle.go`), so an answer at
+59.8 s reached the browser.
+
+Tests (`go test -race`): the round tripper waits, resends the same body, stops at its budget and
+on the caller's cancellation; through go-sdk, a throttled tool call runs once after the wait, and a
+server still busy past the budget gives `BusyError` while the session stays usable; the route maps
+it to 429 `crm_busy` with `Retry-After: 41`.
+
+This does not prove:
+- `crm_busy` live: no run kept Relaticle busy past the budget;
+- a reverse proxy in front of the cockpit that cuts a request before 60 s (the lab VM's);
+- other MCP servers: the wait applies to all of them, and only Relaticle's 429 was measured as a
+  refusal before the tool runs.

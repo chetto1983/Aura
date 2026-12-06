@@ -4102,6 +4102,18 @@ The panel now also shows a note's author, read from Relaticle (`include=creator`
 prove two different people who share a name: the second must be added from the form, or with an
 email.
 
+**A rate-limited MCP call waits instead of failing (prd.md §13, 2026-12-06).** Relaticle allows
+120 MCP calls a minute per user (`throttle:mcp`, before the tool runs). Past it the CRM routes
+answered 502 `crm_unreachable`: 160 rapid reads gave 120 answers and 40 errors. Every HTTP MCP
+session now waits out a 429 for what `Retry-After` asks and sends the same request again, at most
+60 s in all (`internal/mcp/busy_retry.go`). A server still busy after that reaches the caller as
+`mcp.BusyError`, and the CRM routes answer 429 `crm_busy` with `Retry-After`. Measured on the local
+stack, with the daemon from this tree: 160 reads in 47 s, all 200; 400 reads, 60 at a time, in
+174 s, all 200, the slowest in 59.8 s. Relaticle's `Retry-After` runs to the end of its window, so
+one wait was always enough. This does not prove `crm_busy` live (it is covered by go-sdk tests
+against a throttled server), the lab VM, or a proxy in front of the cockpit that cuts a request
+before 60 s.
+
 ### Mail accounts: connect and repair in Settings — measured 2026-11-23
 
 **Where accounts are managed.** Every identity adds and repairs its mailboxes in Settings → «Posta e calendario»
