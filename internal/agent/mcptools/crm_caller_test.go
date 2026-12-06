@@ -45,7 +45,7 @@ func TestCRMTableNamesOnlyServedTools(t *testing.T) {
 			}
 		}
 	}
-	for _, name := range []string{crmSchemaTool, crmAggregateTool, crmActivityTool} {
+	for _, name := range []string{crmSchemaTool, crmAggregateTool, crmActivityTool, crmSearchTool} {
 		if !served[name] {
 			t.Errorf("%s is not in the pinned tool list", name)
 		}
@@ -107,6 +107,7 @@ func TestCRMRoutesReachOnlyTheirTool(t *testing.T) {
 		{"opportunities", mcp.CRMDelete, map[string]any{"id": "01op"}, "delete-opportunity-tool", map[string]any{"id": "01op"}},
 		{"notes", mcp.CRMDelete, map[string]any{"id": "01no"}, "delete-note-tool", map[string]any{"id": "01no"}},
 		{"tasks", mcp.CRMDelete, map[string]any{"id": "01ta"}, "delete-task-tool", map[string]any{"id": "01ta"}},
+		{"", mcp.CRMSearch, map[string]any{"query": "Ferraris", "limit": 5}, crmSearchTool, map[string]any{"query": "Ferraris", "limit": float64(5)}},
 	} {
 		payload, err := caller.Call(ctx, c.entity, c.verb, c.args)
 		if err != nil {
@@ -124,7 +125,7 @@ func TestCRMRoutesReachOnlyTheirTool(t *testing.T) {
 
 	for _, c := range []struct{ entity, verb string }{
 		{"people", "send-email-tool"}, {"people", "destroy"}, {"../people", mcp.CRMList}, {"users", mcp.CRMList},
-		{"companies", mcp.CRMPipeline}, {"", ""}, {"notes", mcp.CRMPipeline},
+		{"companies", mcp.CRMPipeline}, {"", ""}, {"notes", mcp.CRMPipeline}, {"people", mcp.CRMSearch},
 	} {
 		if _, err := caller.Call(ctx, c.entity, c.verb, nil); !errors.Is(err, mcp.ErrCRMNoRoute) {
 			t.Errorf("%q %q = %v, want ErrCRMNoRoute", c.entity, c.verb, err)

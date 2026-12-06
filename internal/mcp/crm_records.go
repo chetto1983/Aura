@@ -16,6 +16,8 @@ const (
 	CRMUpdate   = "update"
 	CRMDelete   = "delete"
 	CRMHistory  = "history"
+	// CRMSearch searches every entity at once; it takes no entity.
+	CRMSearch = "search"
 )
 
 // CRMSearchArg carries a list's search text to the caller, which turns it into a filter on the

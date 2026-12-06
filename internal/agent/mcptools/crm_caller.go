@@ -13,6 +13,7 @@ const (
 	crmSchemaTool    = "get-crm-schema-tool"
 	crmAggregateTool = "aggregate-opportunities-tool"
 	crmActivityTool  = "list-activity-tool"
+	crmSearchTool    = "search"
 	// crmHistoryDays is the most history Relaticle's activity tool reads back (ListActivityTool::MAX_DAYS).
 	crmHistoryDays = 30
 )
@@ -20,6 +21,9 @@ const (
 // crmRoute maps an entity and a verb to the one tool it may reach, with the arguments the route
 // fixes itself. Nothing the browser sends can name a tool: what is not here is not reachable.
 func crmRoute(entity, verb string) (string, map[string]any, bool) {
+	if verb == mcp.CRMSearch {
+		return crmSearchTool, nil, entity == ""
+	}
 	e, ok := crmEntities[entity]
 	if !ok {
 		return "", nil, false

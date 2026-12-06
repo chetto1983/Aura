@@ -72,11 +72,11 @@ in plan 2.
 
 ## Task 1: Search every record from one box
 
-- [ ] Measure `search`'s answer on the e2e workspace: a person by email, a deal by name, a note by
+- [x] Measure `search`'s answer on the e2e workspace: a person by email, a deal by name, a note by
   its body.
-- [ ] Daemon: `GET /api/crm/search?q=` through the `search` verb; tests.
-- [ ] Cockpit: the box in the CRM's header, results by type, a hit opens its record.
-- [ ] Live: as Carla, a contact found by email and a deal by a word of its name open their panels.
+- [x] Daemon: `GET /api/crm/search?q=` through the `search` verb; tests.
+- [x] Cockpit: the box in the CRM's header, results by type, a hit opens its record.
+- [x] Live: as Carla, a contact found by email and a deal by a word of its name open their panels.
   Verification file.
 
 ## Task 2: "Le mie attività"

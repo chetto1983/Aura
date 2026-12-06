@@ -20,8 +20,10 @@ import { crmErrorText } from './crmModel';
 import { CRMPipeline } from './CRMPipeline';
 import { CRMRecordPanel } from './CRMRecordPanel';
 import { CRMTable } from './CRMTable';
+import { CRMGlobalSearch } from './CRMGlobalSearch';
 import { CRMFieldSettings } from './settings/CRMFieldSettings';
 import { CRMStageSettings } from './settings/CRMStageSettings';
+import { SEARCH_DELAY_MS } from './useSettled';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
@@ -35,7 +37,6 @@ const UPSTREAM_SOURCE = 'https://github.com/relaticle/relaticle/tree/v3.14.1';
 const OVERLAY_SOURCE = 'https://github.com/chetto1983/aura/tree/master/docker/aura-crm';
 
 const ENTITIES = ['people', 'companies', 'opportunities'] as const satisfies readonly CRMEntity[];
-const SEARCH_DELAY_MS = 250;
 const NEW = '\u0000new';
 
 type DealsView = 'pipeline' | 'list';
@@ -132,6 +133,7 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
             </button>
           ))}
         </nav>
+        <CRMGlobalSearch onOpen={openRecord} />
         <div className="ml-auto flex items-center gap-2">
           {entity === 'opportunities' && (
             <ToggleGroup
