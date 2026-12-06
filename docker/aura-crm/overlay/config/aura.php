@@ -15,7 +15,8 @@ return [
     'jwks_ttl_seconds' => 300,
     'jwks_refetch_seconds' => 30,
 
-    // The team workspace every identity joins as Member, owned by a user nobody signs in as.
+    // The team workspace every identity joins, as Admin or Member as Aura says on each call, owned by a
+    // user nobody signs in as.
     'workspace' => [
         'name' => (string) env('AURA_CRM_WORKSPACE_NAME', 'Aura'),
         'slug' => 'aura',

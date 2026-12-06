@@ -204,7 +204,7 @@ func wireAGUIServer(ctx context.Context, chat *chatEnv, store *cron.Store, sched
 		// as the remote MCP session. No deployment bearer or tenant header exists.
 		aguiServer.SetCalendarMCP(chat.cfg.CalendarMCPURL, chat.cfg.WebPublicURL, authService)
 		// The CRM import's upsert is REST beside the CRM's MCP route, on the same grant.
-		aguiServer.SetCRMImport(mcptools.NewCRMUpserter(sidecarurl.CRM(), mcpmanager.CRMServerName, authService))
+		aguiServer.SetCRMImport(mcptools.NewCRMUpserter(sidecarurl.CRM(), mcpmanager.CRMServerName, authService, crmAdmins(chat.identity)))
 	}
 	// Wire the read-only graph explorer over ArcadeDB (buildArcadeGraphView). It is
 	// SCHEMA-ONLY: one identity's type catalogue, never a drawable canvas — see

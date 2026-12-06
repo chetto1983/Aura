@@ -35,16 +35,18 @@ type CRMUpserter struct {
 	baseURL string
 	server  string
 	tokens  CRMTokens
+	admins  Administrators
 	client  *http.Client
 }
 
 // NewCRMUpserter returns an upserter on the CRM at baseURL, signing in as the identity in ctx
-// through server's grant.
-func NewCRMUpserter(baseURL, server string, tokens CRMTokens) CRMUpserter {
+// through server's grant, with the role admins gives it, as the MCP calls do (crm_role.go).
+func NewCRMUpserter(baseURL, server string, tokens CRMTokens, admins Administrators) CRMUpserter {
 	return CRMUpserter{
 		baseURL: strings.TrimRight(baseURL, "/"),
 		server:  server,
 		tokens:  tokens,
+		admins:  admins,
 		client: &http.Client{
 			Timeout: 30 * time.Second,
 			// The sidecar is a fixed host: a redirect is not followed anywhere.
@@ -94,6 +96,7 @@ func (u CRMUpserter) post(ctx context.Context, route, token string, payload []by
 		return mcp.CRMUpsertAnswer{}, err
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set(crmRoleHeader, crmRole(ctx, u.admins))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
 	resp, err := u.client.Do(req) //nolint:gosec // G704: the CRM sidecar's fixed base URL.

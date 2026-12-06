@@ -157,3 +157,42 @@ CodeRabbit left six comments on the commits above. I checked each against the co
 | The spec does not name the stage queries' keys | True | The spec names them: each starts with `'crm'` |
 | `key={refusals}` does not reset the loaded pages | True: the key is on the board, the pages live in the pipeline and the QueryClient | The spec says what the remount does and what keeps the pages current |
 | A stage named `Unspecified` shares its header total with the deals without a stage | True: the totals are grouped by label, and Relaticle names those deals `Unspecified` | Recorded in the spec; the cards are read by id |
+
+# Task 2: Aura's administrator is Relaticle's Admin (2026-12-06)
+
+## Tree and stack
+
+- The working tree of this task's commit, on `32bcabb`, built into the daemon.
+- The cloud container of Task 1, with the model in the loop: a script played the model, loading
+  `crm__list-activity-tool` and calling it with no record, on each identity's own cockpit turn.
+- Relaticle 3.14.1 with this task's overlay (`aura-crm:green`, rebuilt from the tree), on
+  `aura_crm`. Aura on `aura_e2e`: the operator holds `identity.create`, Carla and Bruno do not.
+
+## What was measured
+
+| Step | What happened | Evidence |
+|---|---|---|
+| Before | Every Aura identity was `member` in `workspace_user` | `select … from workspace_user` |
+| The daemon's first CRM call | The operator went `member` → `admin` | Relaticle's log: "aura: the workspace role follows Aura" `from member to admin` |
+| Carla reads the schema from the cockpit | `member`, row not written (`updated_at` unchanged) | `workspace_user` |
+| The operator's agent: `list-activity-tool`, no record | The workspace's activity, most recent first | The tool's answer: `{"items":[…]}` |
+| Carla's agent: the same call | Refused by Relaticle: "Your workspace role cannot read activity across records. Pass record_type and record_id to read one record's history." | The tool's answer |
+| `identity.create` to Carla through the cockpit's API | 403 `capability not permitted`: the API never grants an administrative capability | `POST /api/admin/identities/{id}/capabilities` |
+| `aura identity grant carla@aura.test identity.create` | Carla's next turn read the workspace's activity; `member` → `admin` at that call | The tool's answer; the log; `workspace_user` |
+| `aura identity revoke carla@aura.test identity.create` | Carla's next turn was refused again; `admin` → `member` | The same three |
+| Two imports of one company, as the operator then as Carla (`POST /api/crm/companies/upsert`) | Both 200; no role changed: the upsert sends the header too | The log: no new line; `workspace_user` |
+| Back and forth | Three changes in the log over the whole run (6 turns, the cockpit's reads, 2 imports), each one expected | `docker logs aura-crm-e2e \| grep "role follows"` |
+| Cleanup | The `[aura-misura]` company deleted through `/api/crm`; the 9 conversations deleted; Carla holds the 4 capabilities she held before | `DELETE` answers; `aura.capability_grants` |
+
+Gates on the tree: `go test -race` on the touched `mcptools` tests (the role on each call, fail
+closed to member, only the CRM hears it, the upsert's header); the live tier
+`TestCRMLive` against the rebuilt image, with its new step `each call seats the role Aura sends`
+(admin, member, admin, none, admin, `owner` → admin, member, admin, member, admin, member).
+
+## What this does not prove
+
+- Not the lab VM, not a real model: the turns were scripted.
+- A role changed while a call is in flight: that call keeps the role it started with.
+- Relaticle's own UI: no Aura identity logs into it.
+- The cockpit has no admin-only CRM page yet (Task 3); the Admin power used here is the
+  workspace's activity.

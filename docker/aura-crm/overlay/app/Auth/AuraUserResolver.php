@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Auth;
 
 use App\Actions\Jetstream\AddWorkspaceMember;
+use App\Actions\Jetstream\UpdateWorkspaceMemberRole;
 use App\Enums\WorkspaceRole;
 use App\Models\AuraIdentity;
+use App\Models\Membership;
 use App\Models\PersonalAccessToken;
 use App\Models\User;
 use App\Models\Workspace;
@@ -17,14 +19,22 @@ use Illuminate\Support\Str;
 
 /**
  * The Relaticle user an Aura identity acts as, made the first time a token names it: the user,
- * its link (issuer, subject), its Member seat in the team workspace, and the stored token that
- * carries its abilities. The user is never found by email (spec §2).
+ * its link (issuer, subject), its seat in the team workspace, and the stored token that carries
+ * its abilities. The user is never found by email (spec §2).
  */
 final readonly class AuraUserResolver
 {
-    public function __construct(private AddWorkspaceMember $addMember) {}
+    public function __construct(
+        private AddWorkspaceMember $addMember,
+        private UpdateWorkspaceMemberRole $updateRole,
+    ) {}
 
-    public function resolve(AuraClaims $claims): ?User
+    /**
+     * $role is what Aura says of the identity on this request (X-Aura-Identity-Role): `admin` seats
+     * Admin, anything else Member. It is read on every call, not from the token, which lives 12
+     * hours: a role withdrawn in Aura holds from the next call (prd.md §13, 2026-12-06).
+     */
+    public function resolve(AuraClaims $claims, ?string $role): ?User
     {
         $workspace = Workspace::query()->where('slug', config('aura.workspace.slug'))->first();
         if (! $workspace instanceof Workspace) {
@@ -43,8 +53,28 @@ final readonly class AuraUserResolver
         }
 
         $this->keepProfileInStep($user, $claims);
+        $this->seat($user, $workspace, $role === WorkspaceRole::Admin->value ? WorkspaceRole::Admin : WorkspaceRole::Member);
 
         return $user->withAccessToken($token);
+    }
+
+    /**
+     * Through Relaticle's own action, acting as the workspace's owner, so its gates and its event
+     * run as for a change made in its UI. Written only when the role differs.
+     */
+    private function seat(User $user, Workspace $workspace, WorkspaceRole $role): void
+    {
+        $current = Membership::query()
+            ->where('workspace_id', $workspace->getKey())
+            ->where('user_id', $user->getKey())
+            ->value('role');
+        if ($current === $role->value) {
+            return;
+        }
+
+        $this->updateRole->update($workspace->owner, $workspace, (string) $user->getKey(), $role->value);
+        $user->unsetRelation('workspaces');
+        Log::info('aura: the workspace role follows Aura', ['user' => $user->getKey(), 'from' => $current, 'to' => $role->value]);
     }
 
     /**
