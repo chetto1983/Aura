@@ -20,11 +20,12 @@ import {
   formatDay,
   guardPipeline,
   localDay,
+  NO_STAGE,
   stageColumns,
   type DealCard,
 } from './crmModel';
 import { CRMPipelineEnd } from './CRMPipelineEnd';
-import { PipelinePaging, useStageDeals } from './useStageDeals';
+import { keepsColumn, PipelinePaging, refreshAfterMove, useStageDeals } from './useStageDeals';
 import { boardWords } from '@/board/boardLocale';
 import { useNow } from '@/lib/useNow';
 import { useThemeMode } from '@/theme/useThemeMode';
@@ -132,6 +133,7 @@ export function CRMPipeline({ stages, onOpen }: Props) {
           t('crm.pipeline.summary', { count, amount: formatAmount(amount, i18n.language) }),
         t('crm.pipeline.noStage'),
         totals.data?.rows,
+        keepsColumn(deals.paging[NO_STAGE]),
       ).map((column) => ({ ...column, ...deals.paging[column.id] })),
     [stages, cards, t, i18n.language, totals.data, deals.paging],
   );
@@ -148,7 +150,7 @@ export function CRMPipeline({ stages, onOpen }: Props) {
             setRefusals((n) => n + 1);
           })
           .finally(() => {
-            void queryClient.invalidateQueries({ queryKey: ['crm'] });
+            void refreshAfterMove(queryClient);
           });
       });
     },

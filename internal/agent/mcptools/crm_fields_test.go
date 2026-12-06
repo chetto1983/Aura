@@ -30,6 +30,9 @@ func TestCRMFieldsCallTheOverlayAsTheIdentity(t *testing.T) {
 		{http.MethodPost, "/api/v1/aura/fields/opportunity", "Bearer tok", crmRoleAdmin, `{"name":"Canale","type":"select","options":["Fiera","Web"]}`},
 		{http.MethodPatch, "/api/v1/aura/fields/people/01m95axvhm0h2mwa6pp70xfkh1", "Bearer tok", crmRoleAdmin, `{"name":"Fonte","active":false}`},
 	}
+	if len(calls) != len(want) {
+		t.Fatalf("calls = %+v, want %+v", calls, want)
+	}
 	for i, call := range calls {
 		if call != want[i] {
 			t.Fatalf("call %d = %+v, want %+v", i, call, want[i])

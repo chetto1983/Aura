@@ -208,13 +208,19 @@ export function stubCRM(
     readonly deals?: readonly StagedDeal[];
     /** A stage whose pages past the first fail once. */
     readonly failStage?: string;
+    /** The deals without a stage fail their first read once; later reads wait for it to settle. */
+    readonly failNoStage?: Promise<void>;
     /** The schemas answer only once this settles. */
     readonly holdSchema?: Promise<void>;
+    /** The first schema read fails. */
+    readonly failSchema?: boolean;
   } = {},
 ) {
   const urls: string[] = [];
   const sent: Sent[] = [];
   let failures = opts.failStage === undefined ? 0 : 1;
+  let noStageFailures = opts.failNoStage === undefined ? 0 : 1;
+  let schemaFailures = opts.failSchema === true ? 1 : 0;
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -238,6 +244,10 @@ export function stubCRM(
         return json({ data: method === 'POST' ? { ...PEOPLE[0], id: 'p-new' } : PEOPLE[0] });
       }
       const schema = /\/api\/crm\/schema\/(\w+)$/.exec(path);
+      if (schema && schemaFailures > 0) {
+        schemaFailures -= 1;
+        return json({ error: 'crm_unreachable' }, 502);
+      }
       if (schema)
         return (opts.holdSchema ?? Promise.resolve()).then(() => json(SCHEMAS[schema[1] ?? '']));
       if (path === '/api/crm/people/p-1' || path === '/api/crm/people/p-new')
@@ -261,6 +271,13 @@ export function stubCRM(
         ) {
           failures -= 1;
           return json({ error: 'crm_unreachable' }, 502);
+        }
+        if (opts.failNoStage !== undefined && url.includes('is_empty')) {
+          if (noStageFailures > 0) {
+            noStageFailures -= 1;
+            return json({ error: 'crm_unreachable' }, 502);
+          }
+          return opts.failNoStage.then(() => json(dealPage(url, opts.deals ?? DEALS)));
         }
         return json(dealPage(url, opts.deals ?? DEALS));
       }

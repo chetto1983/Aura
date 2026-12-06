@@ -4,6 +4,7 @@ export const crmEn = {
   crm: {
     title: 'CRM',
     loading: 'Loading the CRM...',
+    retry: 'Try again',
     tabs: { people: 'Contacts', companies: 'Companies', opportunities: 'Deals' },
     views: { pipeline: 'Pipeline', list: 'List' },
     search: 'Search by name',
@@ -238,6 +239,7 @@ export const crmIt = {
   crm: {
     title: 'CRM',
     loading: 'Carico il CRM...',
+    retry: 'Riprova',
     tabs: { people: 'Contatti', companies: 'Aziende', opportunities: 'Trattative' },
     views: { pipeline: 'Pipeline', list: 'Elenco' },
     search: 'Cerca per nome',

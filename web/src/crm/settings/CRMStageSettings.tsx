@@ -51,7 +51,7 @@ export function CRMStageSettings() {
         {t('crm.stages.open')}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{t('crm.stages.title')}</DialogTitle>
             <DialogDescription>{t('crm.stages.description')}</DialogDescription>
@@ -72,7 +72,9 @@ export function CRMStageSettings() {
 function StagesEditor({ onDone }: { readonly onDone: () => void }) {
   const { t } = useTranslation();
   const stages = useQuery({ queryKey: STAGES_KEY, queryFn: fetchCRMStages, retry: false });
-  if (stages.data === undefined) {
+  // The draft starts from a read made for this opening, never from the cache of an earlier one:
+  // a list someone changed since would only come back refused.
+  if (stages.data === undefined || !stages.isFetchedAfterMount) {
     return (
       <p role={stages.isError ? 'alert' : 'status'} className="text-sm text-text-muted">
         {stages.isError ? crmErrorText(stages.error, t) : t('crm.loading')}
@@ -91,21 +93,25 @@ function StagesForm({
 }) {
   const { t } = useTranslation();
   const client = useQueryClient();
-  const [draft, setDraft] = useState<DraftStage[]>(() => draftOf(stages));
+  // The list as the dialog opened on it, which the draft edits. A refetch while it is open
+  // (another administrator's change) must not reach the save: Relaticle refuses a change made on
+  // a list it no longer has only if the change names the list that was read.
+  const [opened] = useState(stages);
+  const [draft, setDraft] = useState<DraftStage[]>(() => draftOf(opened));
   const [moves, setMoves] = useState<Record<string, string>>({});
   const [added, setAdded] = useState('');
   const [nextKey, setNextKey] = useState(0);
   const save = useMutation({
-    mutationFn: () => saveCRMStages(stageChange(stages, draft, moves)),
+    mutationFn: () => saveCRMStages(stageChange(opened, draft, moves)),
     onSuccess: async () => {
       // The pipeline's columns and every form's stage choices come from the schema.
       await client.invalidateQueries({ queryKey: ['crm'] });
       onDone();
     },
   });
-  const problem = draftProblem(stages, draft, moves);
-  const deals = new Map(stages.map((stage) => [stage.id, stage.deals]));
-  const removed = removedStages(stages, draft).filter((stage) => stage.deals > 0);
+  const problem = draftProblem(opened, draft, moves);
+  const deals = new Map(opened.map((stage) => [stage.id, stage.deals]));
+  const removed = removedStages(opened, draft).filter((stage) => stage.deals > 0);
   const targets = moveTargets(draft).map((stage) => ({ value: stage.id ?? '', label: stage.name }));
 
   function rename(key: string, name: string) {

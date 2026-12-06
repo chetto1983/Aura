@@ -116,6 +116,33 @@ describe('CRMPipeline', () => {
     expect(document.querySelector('[data-stage-end="pro"]')).toBeNull();
   });
 
+  it('keeps the board while one stage is read again, and the failed no-stage column with it', async () => {
+    let settle: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      settle = resolve;
+    });
+    const { urls } = stubCRM({ deals: deals(3), failNoStage: held });
+    await openPipeline();
+    await screen.findByText('Trattativa 01');
+    // No deal is without a stage, yet its column stays: it is where the retry is.
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'Questa fase non si è caricata.',
+    );
+    expect(screen.getByText(/Senza fase/)).toBeTruthy();
+    const card = screen.getByText('Trattativa 01');
+    fireEvent.click(screen.getByRole('button', { name: 'Riprova' }));
+    // While it is read again, the column says so at its end, and the rest of the board stays.
+    expect(await screen.findByRole('status')).toBeTruthy();
+    expect(card.isConnected).toBe(true);
+    settle();
+    await waitFor(() => {
+      expect(screen.queryByText(/Senza fase/)).toBeNull();
+    });
+    // The same card node: the board was never swapped for the loading message.
+    expect(card.isConnected).toBe(true);
+    expect(urls.filter((url) => url.includes('is_empty'))).toHaveLength(2);
+  });
+
   it('says the CRM is missing when no stage can be read, instead of an empty board', async () => {
     stubCRM({ listStatus: 503 });
     renderCRM();

@@ -2,7 +2,9 @@ package mcp
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -68,14 +70,23 @@ func (b *busyRetryRoundTripper) RoundTrip(req *http.Request) (*http.Response, er
 // HTTP date, counted from now. An absent, unreadable or past value waits a second.
 func retryAfter(value string, now time.Time) time.Duration {
 	value = strings.TrimSpace(value)
-	if seconds, err := strconv.Atoi(value); err == nil {
-		return atLeastASecond(time.Duration(seconds) * time.Second)
+	// Past int64, ParseInt answers ErrRange with the bound on the number's side.
+	if seconds, err := strconv.ParseInt(value, 10, 64); err == nil || errors.Is(err, strconv.ErrRange) {
+		// Checked before the multiplication, which wraps: a huge count would turn negative (an
+		// early resend) and a huge negative one positive (a give-up).
+		if seconds <= 0 {
+			return time.Second
+		}
+		return time.Duration(min(seconds, maxRetryAfterSeconds)) * time.Second
 	}
 	if at, err := http.ParseTime(value); err == nil {
 		return atLeastASecond(at.Sub(now))
 	}
 	return time.Second
 }
+
+// maxRetryAfterSeconds is the longest Retry-After a time.Duration holds.
+const maxRetryAfterSeconds = math.MaxInt64 / int64(time.Second)
 
 func atLeastASecond(d time.Duration) time.Duration {
 	return max(d, time.Second)

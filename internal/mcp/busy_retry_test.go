@@ -112,6 +112,20 @@ func TestBusyRetryReadsAnAbsentOrMalformedRetryAfterAsOneSecond(t *testing.T) {
 	}
 }
 
+func TestBusyRetryReadsAnOversizedSecondsCountWithoutWrapping(t *testing.T) {
+	now := time.Date(2026, 12, 6, 9, 0, 0, 0, time.UTC)
+	for _, value := range []string{"-9223372037", "-99999999999999999999"} {
+		if got := retryAfter(value, now); got != time.Second {
+			t.Errorf("retryAfter(%q) = %s, want 1s", value, got)
+		}
+	}
+	for _, value := range []string{"9223372037", "99999999999999999999"} {
+		if got := retryAfter(value, now); got < 290*365*24*time.Hour {
+			t.Errorf("retryAfter(%q) = %s, want the longest wait", value, got)
+		}
+	}
+}
+
 func TestBusyRetryWaitsUntilTheDateAServerNames(t *testing.T) {
 	now := time.Date(2026, 12, 6, 9, 0, 0, 0, time.UTC)
 	if got := retryAfter(now.Add(30*time.Second).Format(http.TimeFormat), now); got != 30*time.Second {

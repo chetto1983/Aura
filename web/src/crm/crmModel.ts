@@ -224,7 +224,8 @@ const UNSPECIFIED_STAGE = 'Unspecified';
 /** The pipeline's columns are the stage field's options, in the schema's order, each with the
  * count and the sum of its deals in its label: SVAR computes no summary for a column without
  * cards (kanban-store calculateSummaries), and an empty stage must still say 0. A deal without a
- * stage gets a column of its own only when one exists. The label counts what Relaticle counts
+ * stage gets a column of its own only when one exists, or while their read failed or is read
+ * again (keepNoStage): the column is where the retry is. The label counts what Relaticle counts
  * over the whole CRM when its totals are given, and the loaded cards until then. Relaticle keys
  * a total by the stage's label, so two options with the same label share it. */
 export function stageColumns(
@@ -233,9 +234,10 @@ export function stageColumns(
   summary: (count: number, amount: number) => string,
   noStage: string,
   totals?: readonly CRMStageTotal[],
+  keepNoStage = false,
 ): ColumnConfig[] {
   const columns = stages.map((stage) => ({ id: stage.id, label: stage.label }));
-  if (cards.some((card) => card.column === NO_STAGE))
+  if (keepNoStage || cards.some((card) => card.column === NO_STAGE))
     columns.push({ id: NO_STAGE, label: noStage });
   const byLabel = new Map(totals?.map((row) => [row.label, row]));
   const NONE = { count: 0, total_amount: 0 };

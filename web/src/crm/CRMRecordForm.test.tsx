@@ -1,0 +1,76 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CRMRecord, CRMSchema } from './crmApi';
+import { startForm } from './crmForm';
+import { CRMRecordForm } from './CRMRecordForm';
+import i18n from '@/i18n/i18n';
+
+vi.mock('@/components/RichTextEditor', () => import('@/test/richTextStub'));
+
+const SCHEMA: CRMSchema = {
+  custom_fields: {
+    job_title: { name: 'Qualifica', type: 'text' },
+    profile: { name: 'Profilo', type: 'rich-editor' },
+  },
+};
+
+function person(profile: string): CRMRecord {
+  return {
+    id: 'p-1',
+    attributes: {
+      name: 'Marco Ferraris',
+      created_at: '2026-12-06T08:00:00.000000Z',
+      updated_at: '2026-12-06T08:00:00.000000Z',
+      custom_fields: { job_title: 'CEO', profile },
+    },
+  };
+}
+
+beforeEach(async () => {
+  await act(() => i18n.changeLanguage('it'));
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('CRMRecordForm', () => {
+  it('locks a rich field that gains an image while it is edited, and does not write it', async () => {
+    const sent: unknown[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+        sent.push(JSON.parse(typeof init?.body === 'string' ? init.body : 'null'));
+        return Promise.resolve(new Response(JSON.stringify({ data: person('') })));
+      }),
+    );
+    const client = new QueryClient();
+    const form = (record: CRMRecord) => (
+      <QueryClientProvider client={client}>
+        <CRMRecordForm
+          entity="people"
+          id="p-1"
+          schema={SCHEMA}
+          start={startForm('people', record, SCHEMA)}
+          onCancel={() => undefined}
+          onSaved={() => undefined}
+          onDeleted={() => undefined}
+        />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(form(person('<p>visto</p>')));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Profilo' }), {
+      target: { value: '<p>visto ieri</p>' },
+    });
+    // Someone adds an image to the same field; the record refetches under the open form.
+    rerender(form(person('<p><img src="/media/f-2/foto.png" alt="foto.png"> visto</p>')));
+    expect(screen.getByRole('note').textContent).toContain("chiedi all'agente");
+    expect(screen.queryByRole('textbox', { name: 'Profilo' })).toBeNull();
+    fireEvent.change(screen.getByLabelText('Qualifica'), { target: { value: 'CFO' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salva' }));
+    await waitFor(() => {
+      expect(sent).toEqual([{ custom_fields: { job_title: 'CFO' } }]);
+    });
+  });
+});

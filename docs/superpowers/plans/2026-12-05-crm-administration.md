@@ -89,7 +89,11 @@ Shallow clones read 2026-12-06, LibreChat at `7b580c4`, Hermes at `55f5ea18`:
 7. **Only the CRM hears the role.** Threat: Relaticle's Admin powers (custom fields, members,
    force delete, the workspace's activity) in a Member's hands. From whom: an Aura identity without
    `identity.create`. What contains it: the guard trusts the header only beside a token Aura signed,
-   and only Aura's daemon holds those tokens (its grant store). So the header is sent
+   and only Aura's daemon and the host reach the CRM: it listens on the Compose network and on the
+   host's loopback (`127.0.0.1:8098`), and a box drops the private ranges and the shared-services
+   bridge (`internal/sandbox/usersandbox/egress.go`). A cockpit user can mint a CRM-audience token
+   (`/oauth/authorize` allows the resource, CodeRabbit on #348, 2026-12-06), but has nowhere to
+   send it from but the host, whose shell already holds the database. So the header is sent
    to the `recipe:crm` mount and the upsert alone, never to a third party's server, which has no use
    for who administers Aura. Relaticle's owner is a user nobody signs in as; the guard never seats it.
 8. **The stages are edited through Relaticle's action, never written by the overlay** (Task 3,
@@ -100,7 +104,8 @@ Shallow clones read 2026-12-06, LibreChat at `7b580c4`, Hermes at `55f5ea18`:
    transaction. The overlay adds only a route in the `v1` group (so the same guard, token ability
    and throttle apply) and the deal counts (`holdingOptionOnLiveRecord`).
 9. **A removed stage's deals move; they are never cleared.** Relaticle can clear them (a `null`
-   replacement), which leaves deals with no stage, invisible on the board. The dialog asks where
+   replacement), which leaves deals with no stage: the board shows them in a "Senza fase" column,
+   apart from the pipeline they were in. The dialog asks where
    they go, among the stages that already exist, and Save stays off until each has an answer.
    Relaticle moves at most 250 deals in one change (`chat.max_option_value_moves`), with a message
    written for its chat ("This assistant moves at most 250 records in one approval"); the cockpit

@@ -17,7 +17,11 @@ interface Sent {
 }
 
 // /api/me and the people's field settings at the fetch boundary. A write answers `write`.
-function stubServer(admin: boolean, write: { status: number; body: unknown }) {
+function stubServer(
+  admin: boolean,
+  write: { status: number; body: unknown },
+  stored: { fields: typeof FIELDS } = { fields: FIELDS },
+) {
   const sent: Sent[] = [];
   vi.stubGlobal(
     'fetch',
@@ -44,7 +48,7 @@ function stubServer(admin: boolean, write: { status: number; body: unknown }) {
           return Promise.resolve(
             new Response(JSON.stringify(write.body), { status: write.status }),
           );
-        return Promise.resolve(new Response(JSON.stringify({ data: { fields: FIELDS } })));
+        return Promise.resolve(new Response(JSON.stringify({ data: { fields: stored.fields } })));
       }
       return Promise.resolve(new Response('{}', { status: 404 }));
     }),
@@ -52,8 +56,9 @@ function stubServer(admin: boolean, write: { status: number; body: unknown }) {
   return sent;
 }
 
-async function openFields() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+async function openFields(
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   render(
     <QueryClientProvider client={client}>
       <CRMFieldSettings entity="people" />
@@ -180,5 +185,31 @@ describe('CRMFieldSettings', () => {
     expect(
       await within(dialog).findByText('Il CRM ha rifiutato la richiesta: Too many fields.'),
     ).toBeTruthy();
+  });
+
+  it("shows another administrator's rename in a name nobody typed in", async () => {
+    const stored = { fields: FIELDS };
+    stubServer(true, { status: 200, body: {} }, stored);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const dialog = await openFields(client);
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Nome del campo Fonte' }), {
+      target: { value: 'Canale' },
+    });
+    stored.fields = FIELDS.map((field) =>
+      field.id === 'jt' ? { ...field, name: 'Ruolo' } : field,
+    );
+    await act(() => client.invalidateQueries());
+    const renamed = await within(dialog).findByRole<HTMLInputElement>('textbox', {
+      name: 'Nome del campo Ruolo',
+    });
+    expect(renamed.value).toBe('Ruolo');
+    expect(within(dialog).getByRole('button', { name: 'Rinomina Ruolo' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    // What was typed stays.
+    expect(
+      within(dialog).getByRole<HTMLInputElement>('textbox', { name: 'Nome del campo Fonte' }).value,
+    ).toBe('Canale');
   });
 });

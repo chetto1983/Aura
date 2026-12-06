@@ -16,7 +16,11 @@ interface Sent {
 }
 
 // /api/me and the stage settings route at the fetch boundary. A PUT answers `put`.
-function stubServer(admin: boolean, put: { status: number; body: unknown }) {
+function stubServer(
+  admin: boolean,
+  put: { status: number; body: unknown },
+  stored: { stages: typeof STAGES } = { stages: STAGES },
+) {
   const sent: Sent[] = [];
   vi.stubGlobal(
     'fetch',
@@ -40,7 +44,7 @@ function stubServer(admin: boolean, put: { status: number; body: unknown }) {
         });
         if (method === 'PUT')
           return Promise.resolve(new Response(JSON.stringify(put.body), { status: put.status }));
-        return Promise.resolve(new Response(JSON.stringify({ data: { stages: STAGES } })));
+        return Promise.resolve(new Response(JSON.stringify({ data: { stages: stored.stages } })));
       }
       return Promise.resolve(new Response('{}', { status: 404 }));
     }),
@@ -55,6 +59,7 @@ function renderSettings() {
       <CRMStageSettings />
     </QueryClientProvider>,
   );
+  return client;
 }
 
 beforeEach(async () => {
@@ -137,5 +142,58 @@ describe('CRMStageSettings', () => {
       ),
     ).toBeTruthy();
     expect(screen.getByRole('dialog')).toBeTruthy();
+  });
+
+  it('saves against the list it opened on, not one refetched while it was open', async () => {
+    const stored = { stages: STAGES };
+    const sent = stubServer(true, { status: 200, body: { data: { stages: STAGES } } }, stored);
+    const client = renderSettings();
+    fireEvent.click(await screen.findByRole('button', { name: 'Fasi' }));
+    const first = await screen.findByRole('textbox', { name: 'Nome della fase 1' });
+    // Another administrator renames the first stage and adds one while the dialog is open.
+    stored.stages = [
+      { id: 'pro', name: 'Contatto', color: null, deals: 3 },
+      ...STAGES.slice(1),
+      { id: 'fir', name: 'Firmato', color: null, deals: 0 },
+    ];
+    await act(() => client.invalidateQueries());
+    await waitFor(() => {
+      expect(sent.filter((call) => call.method === 'GET')).toHaveLength(2);
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Nome della fase 2' }), {
+      target: { value: 'Qualifica' },
+    });
+    expect((first as HTMLInputElement).value).toBe('Prospezione');
+    fireEvent.click(screen.getByRole('button', { name: 'Salva' }));
+    await waitFor(() => {
+      expect(sent.some((call) => call.method === 'PUT')).toBe(true);
+    });
+    expect(sent.find((call) => call.method === 'PUT')?.body).toEqual({
+      options: [
+        { id: 'pro', name: 'Prospezione', was: 'Prospezione' },
+        { id: 'qua', name: 'Qualifica', was: 'Qualificazione' },
+        { id: 'neg', name: 'Negoziazione', was: 'Negoziazione' },
+      ],
+      removed: [],
+      replacements: {},
+    });
+  });
+
+  it('opens each time on a fresh read, not on the list an earlier opening cached', async () => {
+    const stored = { stages: STAGES };
+    stubServer(true, { status: 200, body: {} }, stored);
+    renderSettings();
+    fireEvent.click(await screen.findByRole('button', { name: 'Fasi' }));
+    await screen.findByRole('textbox', { name: 'Nome della fase 1' });
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    stored.stages = [{ id: 'pro', name: 'Contatto', color: null, deals: 3 }, ...STAGES.slice(1)];
+    fireEvent.click(screen.getByRole('button', { name: 'Fasi' }));
+    const first = await screen.findByRole<HTMLInputElement>('textbox', {
+      name: 'Nome della fase 1',
+    });
+    expect(first.value).toBe('Contatto');
   });
 });
