@@ -111,5 +111,5 @@ contact list: filters in a sidebar, tags as coloured chips, a bulk bar over a se
 
 ## Task 5: The CRM on a phone
 
-- [ ] Measure the five views at 390×844: what overflows, what cannot be reached.
-- [ ] Fix what the measurement shows; live again.
+- [x] Measure the five views at 390×844: what overflows, what cannot be reached.
+- [x] Fix what the measurement shows; live again.

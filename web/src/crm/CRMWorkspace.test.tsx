@@ -153,6 +153,18 @@ describe('CRMWorkspace', () => {
     });
   });
 
+  it('opens the filters over the list on a phone, and gives the list back', async () => {
+    stubCRM();
+    renderCRM();
+    await screen.findByText('Marco Ferraris');
+    const toggle = screen.getByRole('button', { name: 'Filtri' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: "Mostra l'elenco" }));
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  });
+
   it("filters the deals' list by any of the stages picked", async () => {
     const { urls } = stubCRM();
     renderCRM();

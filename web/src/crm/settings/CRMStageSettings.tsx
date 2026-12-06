@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Settings2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { ToolLabel } from '../ToolLabel';
 import { CRMOptionsEditor } from './CRMOptionsEditor';
 import { stagesSource } from './settingsApi';
 import { useCapabilities } from '@/admin/useAdmin';
@@ -31,7 +32,7 @@ export function CRMStageSettings() {
         }}
       >
         <Settings2 aria-hidden="true" />
-        {t('crm.stages.open')}
+        <ToolLabel>{t('crm.stages.open')}</ToolLabel>
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">

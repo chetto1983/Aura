@@ -10,6 +10,7 @@ import {
   type ChoiceField,
   type CRMListFilters,
 } from './crmFilters';
+import { Button } from '@/components/ui/button';
 
 interface Props {
   readonly filters: CRMListFilters;
@@ -18,10 +19,21 @@ interface Props {
   /** Whether the list offers "Le mie": only companies have an owner. */
   readonly owned: boolean;
   readonly onChange: (filters: CRMListFilters) => void;
+  /** On a phone the sidebar has no room beside the list: it covers it while open. */
+  readonly open: boolean;
+  readonly onClose: () => void;
 }
 
 /** Atomic CRM's filter sidebar: a click sets a filter, a second click takes it off. */
-export function CRMFilterSidebar({ filters, toggles, choices, owned, onChange }: Props) {
+export function CRMFilterSidebar({
+  filters,
+  toggles,
+  choices,
+  owned,
+  onChange,
+  open,
+  onClose,
+}: Props) {
   const { t } = useTranslation();
   const setActivity = (range: ActivityRange) => {
     onChange({ ...filters, activity: filters.activity === range ? null : range });
@@ -36,7 +48,7 @@ export function CRMFilterSidebar({ filters, toggles, choices, owned, onChange }:
   return (
     <aside
       aria-label={t('crm.filters.title')}
-      className="hidden w-52 shrink-0 flex-col gap-5 overflow-y-auto border-r border-border px-3 py-3 md:flex"
+      className={`${open ? 'flex' : 'hidden'} w-52 shrink-0 flex-col gap-5 overflow-y-auto border-r border-border px-3 py-3 max-md:absolute max-md:inset-0 max-md:z-10 max-md:w-full max-md:bg-bg md:flex`}
     >
       <FilterGroup
         icon={<Clock aria-hidden="true" className="size-3.5" />}
@@ -108,6 +120,9 @@ export function CRMFilterSidebar({ filters, toggles, choices, owned, onChange }:
           {t('crm.filters.clear')}
         </button>
       )}
+      <Button type="button" size="sm" className="self-start md:hidden" onClick={onClose}>
+        {t('crm.filters.done')}
+      </Button>
     </aside>
   );
 }
