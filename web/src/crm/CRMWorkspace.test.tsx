@@ -196,6 +196,51 @@ describe('CRMWorkspace', () => {
     });
   });
 
+  it('deletes the records picked, after one confirmation, without opening them', async () => {
+    const { sent } = stubCRM();
+    renderCRM();
+    await screen.findByText('Marco Ferraris');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Seleziona Marco Ferraris' }));
+    expect(
+      screen
+        .getByRole('checkbox', { name: 'Seleziona i record di questa pagina' })
+        .getAttribute('aria-checked'),
+    ).toBe('true');
+    expect(screen.queryByRole('complementary', { name: 'Marco Ferraris' })).toBeNull();
+    const bar = screen.getByRole('region', { name: '1 selezionato' });
+    fireEvent.click(within(bar).getByRole('button', { name: 'Elimina' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Eliminare 1 record?' });
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Elimina' }));
+    await waitFor(() => {
+      expect(sent).toEqual([{ method: 'DELETE', url: '/api/crm/people/p-1', body: null }]);
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('region', { name: '1 selezionato' })).toBeNull();
+    });
+  });
+
+  it('moves the deals picked to a stage', async () => {
+    const { sent } = stubCRM();
+    renderCRM();
+    fireEvent.click(screen.getByRole('button', { name: 'Trattative' }));
+    fireEvent.click(await screen.findByRole('radio', { name: 'Elenco' }));
+    fireEvent.click(
+      await screen.findByRole('checkbox', { name: 'Seleziona Linea di saldatura robotizzata' }),
+    );
+    const bar = screen.getByRole('region', { name: '1 selezionato' });
+    fireEvent.click(within(bar).getByRole('combobox', { name: 'Sposta in fase' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Prospezione' }));
+    await waitFor(() => {
+      expect(sent).toEqual([
+        {
+          method: 'PATCH',
+          url: expect.stringMatching(/^\/api\/crm\/opportunities\//) as unknown,
+          body: { custom_fields: { stage: 'pro' } },
+        },
+      ]);
+    });
+  });
+
   it("opens a person's company from the person, and the person back from the company", async () => {
     stubCRM();
     renderCRM();

@@ -1,3 +1,4 @@
+import { bulkEn, bulkIt } from './resources.crm.bulk';
 import {
   choicesEn,
   choicesIt,
@@ -277,6 +278,7 @@ export const crmEn = {
       empty: 'empty',
     },
     stages: stagesEn,
+    bulk: bulkEn,
     choices: choicesEn,
     colors: colorsEn,
     fields: fieldsEn,
@@ -558,6 +560,7 @@ export const crmIt = {
       empty: 'vuoto',
     },
     stages: stagesIt,
+    bulk: bulkIt,
     choices: choicesIt,
     colors: colorsIt,
     fields: fieldsIt,

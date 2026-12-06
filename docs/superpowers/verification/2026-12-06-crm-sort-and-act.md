@@ -109,3 +109,35 @@ Cleanup: Cantine Dal Molin's owner cleared (200), the new company deleted (200).
 
 - The lab VM.
 - Bruno's own view: the operator stood in as the other member.
+
+# Task 4: acting on several records (2026-12-06)
+
+## Tree and stack
+
+As Task 1, on `044c78d` with this task's working tree.
+
+## Found while measuring
+
+| What | Where | Effect, and the fix |
+|---|---|---|
+| A click on a row's box opened the record | SVAR's row listener is native, on the grid's body (`delegateEvent` in `@svar-ui/lib-react`), below React's root: the box's React `stopPropagation` ran after it | the first build opened Carla's panel on every pick (live: 1 panel). The cell now carries `data-action="ignore-click"`, which the grid's click delegate routes to its no-op `ignore-click` (live: 0). The workspace test had clicked only the page's box; it now clicks a row's box and asserts no panel, red before the fix |
+
+## What was measured
+
+| Step | What happened | Evidence |
+|---|---|---|
+| Three `[aura-misura]` contacts, searched | 3 record | the footer |
+| A row's box | picked; no panel opened | Playwright, `aside.aura-crm-panel` count 0 |
+| The page's box, then "Elimina" | the bar read "3 selezionati"; the dialog "Eliminare 3 record?"; `DELETE` 200 ×3; the list empty, the bar gone | the request log; `p6t4-picked.png` |
+| Two `[aura-misura]` deals in Prospezione, the list view, the page's box, "Sposta in fase" Qualificazione | `PATCH` 200 ×2; each deal read back in Qualificazione; the bar gone | the request log, `GET /api/crm/opportunities/<id>`; `p6t4-moved.png` |
+| The loop | one record at a time, the stop checked before each, the failures named with their error | `npx vitest run src/crm/crmBulk.test.ts` |
+| The cockpit | a row picked without opening it, one confirmation, the DELETE sent, the bar gone; the deals moved by `custom_fields.stage` | `npx vitest run src/crm` (170) |
+
+Cleanup: the two deals deleted (200 ×2); a search for "aura-misura" answers no hit.
+
+## What this does not prove
+
+- The lab VM.
+- A failure or a stop in the middle of a live loop: unit-tested only.
+- A selection kept across pages: a new search, filter or list clears it; a page change keeps it,
+  and that was not measured live.
