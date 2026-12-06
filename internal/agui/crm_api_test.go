@@ -4,11 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/mcp"
@@ -73,12 +75,16 @@ func TestCRMErrorsAreNotEmptyResults(t *testing.T) {
 		"no route":    {&stubCRM{err: mcp.ErrCRMNoRoute}, http.StatusNotFound, "not_found"},
 		"refused":     {&stubCRM{err: refusal}, http.StatusUnprocessableEntity, "crm_refused"},
 		"transport":   {&stubCRM{err: errors.New("dial tcp: connection refused")}, http.StatusBadGateway, "crm_unreachable"},
+		"busy":        {&stubCRM{err: fmt.Errorf("calling \"tools/call\": %w", &mcp.BusyError{RetryAfter: 41 * time.Second})}, http.StatusTooManyRequests, "crm_busy"},
 		"not json":    {&stubCRM{payload: mcp.ToolPayload{Text: "ok"}}, http.StatusBadGateway, "crm_unreadable"},
 	} {
 		rec := crmGet(t, crmServer(c.records), "id-1", "/api/crm/people/01abc")
 		body := crmErrorCode(t, rec)
 		if rec.Code != c.status || body["error"] != c.code {
 			t.Errorf("%s: %d %v, want %d %s", name, rec.Code, body, c.status, c.code)
+		}
+		if name == "busy" && rec.Header().Get("Retry-After") != "41" {
+			t.Errorf("busy: Retry-After %q, want what the CRM asked", rec.Header().Get("Retry-After"))
 		}
 		if name == "refused" && body["message"] != "Persona con ID [x] non trovata." {
 			t.Errorf("refused: message %q, want Relaticle's own", body["message"])
@@ -104,6 +110,24 @@ func TestCRMCallRunsAsThePrincipal(t *testing.T) {
 	}
 }
 
+// A schema's fields reach the form in the CRM's order: the text keeps it, the structured
+// content the SDK decoded into a map does not.
+func TestCRMAnswerKeepsTheCRMsKeyOrder(t *testing.T) {
+	text := `{"custom_fields":{"emails":{},"phone_number":{},"job_title":{},"aura_ultimo":{}}}`
+	records := &stubCRM{payload: mcp.ToolPayload{
+		Structured: json.RawMessage(`{"custom_fields":{"aura_ultimo":{},"emails":{},"job_title":{},"phone_number":{}}}`),
+		Text:       text,
+	}}
+	rec := crmGet(t, crmServer(records), "id-1", "/api/crm/schema/people")
+	if rec.Code != http.StatusOK || rec.Body.String() != text {
+		t.Fatalf("schema: %d %s, want the text as sent", rec.Code, rec.Body.String())
+	}
+	records.payload = mcp.ToolPayload{Structured: json.RawMessage(`{"total":0}`), Text: "Found 0 people."}
+	if rec := crmGet(t, crmServer(records), "id-1", "/api/crm/people"); rec.Body.String() != `{"total":0}` {
+		t.Fatalf("prose text: %s, want the structured content", rec.Body.String())
+	}
+}
+
 // Every route names its entity and verb; the query string shapes only the arguments.
 func TestCRMRoutesNameAnEntityAndAVerb(t *testing.T) {
 	filter := url.QueryEscape(`{"job_title":{"$eq":"CEO"}}`)
@@ -124,6 +148,9 @@ func TestCRMRoutesNameAnEntityAndAVerb(t *testing.T) {
 			map[string]any{"id": "01opp", "include": []string{"company", "notes"}}},
 		{"/api/crm/schema/tasks", "tasks", mcp.CRMSchema, nil},
 		{"/api/crm/pipeline", "opportunities", mcp.CRMPipeline, nil},
+		{"/api/crm/summary", "", mcp.CRMSummary, nil},
+		{"/api/crm/history/people/01pe", "people", mcp.CRMHistory, map[string]any{"record_id": "01pe", "page": 1}},
+		{"/api/crm/history/opportunities/01op?page=2", "opportunities", mcp.CRMHistory, map[string]any{"record_id": "01op", "page": 2}},
 	} {
 		records := &stubCRM{payload: mcp.ToolPayload{Text: `{}`}}
 		rec := crmGet(t, crmServer(records), "id-1", c.target)
@@ -155,6 +182,8 @@ func TestCRMRoutesRefuseBadInput(t *testing.T) {
 		"/api/crm/people/01abc?include=Notes",
 		"/api/crm/people/" + url.PathEscape("../x"),
 		"/api/crm/people/" + strings.Repeat("a", 65),
+		"/api/crm/history/people/01pe?page=0",
+		"/api/crm/history/people/" + strings.Repeat("a", 65),
 	} {
 		records := &stubCRM{}
 		rec := crmGet(t, crmServer(records), "id-1", target)

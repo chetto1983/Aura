@@ -12,7 +12,8 @@ trap 'rm -f "$temporary"' EXIT
 # replaces one. Gofer seals its stored mail credentials with AURA_GOFER_SECRET_KEY: given none it
 # keeps its own secret.key, which a key added later would silently outrank, locking those
 # credentials out. The team CRM needs its database role's password before `aura db migrate`
-# creates the role, and a Laravel key (32 bytes, base64:) before it encrypts anything. The
+# creates the role, a Laravel key (32 bytes, base64:) before it encrypts anything, and its own
+# Garage key before garage-bootstrap makes its files' bucket. The
 # values reach awk through the environment, never the command line, and are never printed.
 generated=''
 generate() {
@@ -25,6 +26,9 @@ laravel_key() { printf 'base64:%s' "$(openssl rand -base64 32)"; }
 generate AURA_GOFER_SECRET_KEY openssl rand -hex 32
 generate AURA_CRM_DB_PASSWORD openssl rand -hex 32
 generate AURA_CRM_APP_KEY laravel_key
+garage_key() { printf 'GK%s' "$(openssl rand -hex 12)"; }
+generate AURA_CRM_OBJECTSTORE_ACCESS_KEY garage_key
+generate AURA_CRM_OBJECTSTORE_SECRET_KEY openssl rand -hex 32
 
 # Compose takes the last occurrence. Remove all duplicates of the owned keys,
 # and preserve every other line without interpreting or logging secret values.

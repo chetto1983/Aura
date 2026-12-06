@@ -1,5 +1,6 @@
 import { Download } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import type { CRMEntity } from '../crmApi';
 import { csvSeparator, csvText, downloadCSV } from '../crmExport';
 import { localDay } from '../crmModel';
 import { problemText, type ImportRow, type ParsedCSV } from './csvImport';
@@ -10,6 +11,8 @@ import { Button } from '@/components/ui/button';
 const SHOWN_FAILURES = 10;
 
 interface Props {
+  /** What was imported: a reason that tells how to fix a row names the field it takes. */
+  readonly entity: CRMEntity;
   readonly result: ImportResult;
   readonly rows: readonly ImportRow[];
   /** The file the rows came from: failures are named by line, and given back as a file. Without
@@ -31,7 +34,7 @@ function downloadFailedRows(file: {
 }
 
 /** How the import went, and the rows it did not import as a file to fix and import again. */
-export function CRMImportSummary({ result, rows, file }: Props) {
+export function CRMImportSummary({ entity, result, rows, file }: Props) {
   const { t, i18n } = useTranslation();
   const byLine = new Map(rows.map((row) => [row.line, row]));
   const count = (status: RowOutcome['status']) =>
@@ -44,6 +47,7 @@ export function CRMImportSummary({ result, rows, file }: Props) {
     // The import's own reasons and Relaticle's duplicates read in the person's language; any other
     // refusal keeps Relaticle's sentence, already in the workspace's.
     return t(`crm.import.reasons.${outcome.code}`, {
+      context: entity,
       value: outcome.message,
       defaultValue: outcome.message === '' ? outcome.code : outcome.message,
     });

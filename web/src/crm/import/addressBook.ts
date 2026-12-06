@@ -72,7 +72,7 @@ export async function emailsInCRM(contacts: readonly AddressContact[]): Promise<
   const asked = [...new Set(contacts.flatMap((c) => c.emails.map((e) => e.toLowerCase())))];
   if (asked.length === 0) return new Set();
   // Up to 50 contacts, each with its emails: more people than one page of 25 can match.
-  const { items } = await fetchAllRecords('people', {
+  const items = await fetchAllRecords('people', {
     filter: { custom_fields: { emails: { $has_any: asked } } },
     include: [],
   });

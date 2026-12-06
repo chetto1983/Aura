@@ -1,7 +1,8 @@
-import { render } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { vi } from 'vitest';
 import CRMWorkspace from '../crm/CRMWorkspace';
+import i18n from '@/i18n/i18n';
 
 // A fake of /api/crm at the fetch boundary, so the CRM surface's tests run through the real API
 // module, hooks and error handling: the records a seeded workspace gives, every write recorded.
@@ -72,6 +73,7 @@ const NOTE = {
     updated_at: '2026-12-05T20:09:53.000000Z',
     custom_fields: { body: '<p>Vuole il preventivo</p>' },
   },
+  creator: { id: 'u-2', name: 'carla@aura.test' },
 };
 
 const TASK = {
@@ -125,9 +127,121 @@ const SCHEMAS: Record<string, unknown> = {
   },
 };
 
+/** Carla's open tasks, as `assigned_to_me` answers them, sorted by due date. */
+const MINE = [
+  {
+    id: 't-2',
+    attributes: {
+      title: 'Mandare il preventivo',
+      custom_fields: { due_date: '2026-12-01T00:00:00.000000Z' },
+    },
+  },
+  {
+    id: 't-4',
+    attributes: {
+      title: 'Confermare la consegna',
+      custom_fields: { due_date: '2026-12-07T00:00:00.000000Z' },
+    },
+  },
+  TASK,
+  { id: 't-3', attributes: { title: 'Aggiornare il listino', custom_fields: { due_date: null } } },
+];
+
+/** The summary tool's answer, its shape as measured on 2026-12-06: a stage without deals is left
+ * out, and one the stage settings do not name may appear. */
+const SUMMARY = {
+  as_of: { date: '2026-12-06', timezone: 'Europe/Rome' },
+  companies: { total: 6 },
+  people: { total: 9 },
+  notes: { total: 2 },
+  opportunities: {
+    total: 5,
+    by_stage: {
+      'Negoziazione/Revisione': { count: 4, total_amount: 500000 },
+      'Fase rinominata': { count: 1, total_amount: 1000 },
+    },
+    total_pipeline_value: 501000,
+    truncated: false,
+  },
+  tasks: { total: 7, overdue: 3, due_this_week: 2 },
+};
+
+const ACCOUNT = {
+  user: { id: 'u-me', name: 'carla@aura.test', timezone: 'Europe/Rome' },
+  members: [
+    { id: 'u-me', name: 'carla@aura.test' },
+    { id: 'u-2', name: 'bruno@aura.test' },
+  ],
+};
+
 function page(items: readonly unknown[]) {
   return { items, page: 1, per_page: 25, total: items.length, has_more: false };
 }
+
+interface StagedDeal {
+  readonly attributes: {
+    readonly custom_fields: { readonly stage?: { readonly id: string } | undefined };
+  };
+}
+
+/** The deals a list call asks for, as Relaticle pages them: a stage filter by option id
+ * (`$eq` or `$in`) or `$is_empty`, 25 a page. */
+function dealPage(url: string, deals: readonly StagedDeal[]) {
+  const params = new URL(url, 'http://x').searchParams;
+  const filter = JSON.parse(params.get('filter') ?? '{}') as {
+    custom_fields?: { stage?: { $eq?: string; $in?: readonly string[]; $is_empty?: boolean } };
+  };
+  const stage = filter.custom_fields?.stage;
+  const matching = deals.filter((deal) => {
+    const held = deal.attributes.custom_fields.stage?.id;
+    if (stage === undefined) return true;
+    if (stage.$is_empty === true) return held === undefined;
+    return stage.$in !== undefined ? stage.$in.includes(held ?? '') : held === stage.$eq;
+  });
+  const at = Number(params.get('page') ?? '1');
+  return {
+    items: matching.slice((at - 1) * 25, at * 25),
+    page: at,
+    per_page: 25,
+    total: matching.length,
+    has_more: at * 25 < matching.length,
+  };
+}
+
+/** Marco Ferraris's history: the agent's change, then Laura's own, then (page 2) his creation. */
+const HISTORY: Readonly<Record<string, unknown>> = {
+  '1': {
+    items: [
+      {
+        at: '2026-12-06T10:30:00+00:00',
+        by: 'Laura Bianchi',
+        event: 'custom_field_changes',
+        changes: [{ field: 'Telefono', old: '011 555 0101', new: '011 555 0199' }],
+        aura: { run: 'turn-1', actor: 'parent' },
+      },
+      {
+        at: '2026-12-06T09:00:00+00:00',
+        by: 'Laura Bianchi',
+        event: 'updated',
+        changes: [{ field: 'Name', old: 'Marco Ferrari', new: 'Marco Ferraris' }],
+        aura: null,
+      },
+    ],
+    next_page: 2,
+  },
+  '2': {
+    items: [
+      {
+        at: '2026-12-01T08:00:00+00:00',
+        by: 'Laura Bianchi',
+        event: 'created',
+        changes: [{ field: 'Name', old: null, new: 'Marco Ferrari' }],
+        aura: null,
+      },
+    ],
+    next_page: null,
+  },
+};
 
 interface Sent {
   readonly method: string;
@@ -136,10 +250,28 @@ interface Sent {
 }
 
 export function stubCRM(
-  opts: { readonly listStatus?: number; readonly writeStatus?: number } = {},
+  opts: {
+    readonly listStatus?: number;
+    readonly writeStatus?: number;
+    readonly notes?: readonly unknown[];
+    readonly deals?: readonly StagedDeal[];
+    /** A stage whose pages past the first fail once. */
+    readonly failStage?: string;
+    /** The deals without a stage fail their first read once; later reads wait for it to settle. */
+    readonly failNoStage?: Promise<void>;
+    /** The schemas answer only once this settles. */
+    readonly holdSchema?: Promise<void>;
+    /** The first read of the contacts' schema fails. */
+    readonly failSchema?: boolean;
+    /** The tasks `assigned_to_me` answers. */
+    readonly mine?: readonly unknown[];
+  } = {},
 ) {
   const urls: string[] = [];
   const sent: Sent[] = [];
+  let failures = opts.failStage === undefined ? 0 : 1;
+  let noStageFailures = opts.failNoStage === undefined ? 0 : 1;
+  let schemaFailures = opts.failSchema === true ? 1 : 0;
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -163,32 +295,95 @@ export function stubCRM(
         return json({ data: method === 'POST' ? { ...PEOPLE[0], id: 'p-new' } : PEOPLE[0] });
       }
       const schema = /\/api\/crm\/schema\/(\w+)$/.exec(path);
-      if (schema) return json(SCHEMAS[schema[1] ?? '']);
+      if (path === '/api/crm/schema/people' && schemaFailures > 0) {
+        schemaFailures -= 1;
+        return json({ error: 'crm_unreachable' }, 502);
+      }
+      if (schema)
+        return (opts.holdSchema ?? Promise.resolve()).then(() => json(SCHEMAS[schema[1] ?? '']));
       if (path === '/api/crm/people/p-1' || path === '/api/crm/people/p-new')
         return json({ data: PEOPLE[0] });
+      if (path === '/api/crm/history/people/p-1')
+        return json(HISTORY[new URL(url, 'http://x').searchParams.get('page') ?? '']);
       if (path === '/api/crm/companies/c-1') return json({ data: COMPANY });
       if (path === '/api/crm/opportunities/d-1') return json({ data: DEALS[0] });
+      if (path === '/api/crm/settings/stages')
+        return json({
+          data: {
+            colors: true,
+            options: [
+              { id: 'pro', name: 'Prospezione', color: '#05d17e', records: 1 },
+              { id: 'neg', name: 'Negoziazione/Revisione', color: null, records: 1 },
+            ],
+          },
+        });
+      if (path === '/api/crm/search') {
+        const q = new URL(url, 'http://x').searchParams.get('q') ?? '';
+        if (q === 'Nessuno') return json({ results: [], truncated: false });
+        return json({
+          results: [
+            { entity: 'people', id: 'p-1', title: 'Marco Ferraris' },
+            { entity: 'opportunities', id: 'd-1', title: DEALS[0]?.attributes.name },
+            { entity: 'tasks', id: 't-1', title: 'Richiamare Marco' },
+            { entity: 'notes', id: 'n-1', title: 'Chiamata con Marco' },
+          ],
+          truncated: true,
+        });
+      }
+      if (path === '/api/crm/account') return json(ACCOUNT);
+      if (path === '/api/crm/summary') return json(SUMMARY);
+      if (path === '/api/crm/tasks/t-1')
+        return json({
+          data: {
+            ...TASK,
+            people: [{ id: 'p-1', name: 'Marco Ferraris' }],
+            assignees: [{ id: 'u-2', name: 'bruno@aura.test' }],
+          },
+        });
+      if (path === '/api/crm/notes/n-1') return json({ data: NOTE });
       if (path === '/api/crm/pipeline')
         return json({
           rows: [{ label: 'Negoziazione/Revisione', count: 4, total_amount: 500000 }],
         });
       if (opts.listStatus !== undefined) return json({ error: 'crm_unavailable' }, opts.listStatus);
       if (path === '/api/crm/people') return json(page(url.includes('q=Nessuno') ? [] : PEOPLE));
-      if (path === '/api/crm/opportunities') return json(page(DEALS));
+      if (path === '/api/crm/opportunities') {
+        const later = new URL(url, 'http://x').searchParams.get('page') !== null;
+        if (
+          failures > 0 &&
+          later &&
+          url.includes(encodeURIComponent(`"${opts.failStage ?? ''}"`))
+        ) {
+          failures -= 1;
+          return json({ error: 'crm_unreachable' }, 502);
+        }
+        if (opts.failNoStage !== undefined && url.includes('is_empty')) {
+          if (noStageFailures > 0) {
+            noStageFailures -= 1;
+            return json({ error: 'crm_unreachable' }, 502);
+          }
+          return opts.failNoStage.then(() => json(dealPage(url, opts.deals ?? DEALS)));
+        }
+        return json(dealPage(url, opts.deals ?? DEALS));
+      }
       if (path === '/api/crm/companies') return json(page([COMPANY, OTHER_COMPANY]));
-      if (path === '/api/crm/notes') return json(page([NOTE]));
-      if (path === '/api/crm/tasks') return json(page([TASK]));
+      if (path === '/api/crm/notes') return json(page(opts.notes ?? [NOTE]));
+      if (path === '/api/crm/tasks')
+        return json(page(url.includes('assigned_to_me') ? (opts.mine ?? MINE) : [TASK]));
       return json(page([]));
     }),
   );
   return { urls, sent };
 }
 
-export function renderCRM() {
+/** The CRM on the contacts' list, where most tests start; `landing` leaves it where it opens. */
+export function renderCRM({ landing = false }: { readonly landing?: boolean } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  const view = render(
     <QueryClientProvider client={client}>
       <CRMWorkspace />
     </QueryClientProvider>,
   );
+  if (!landing) fireEvent.click(screen.getByRole('button', { name: i18n.t('crm.tabs.people') }));
+  return view;
 }

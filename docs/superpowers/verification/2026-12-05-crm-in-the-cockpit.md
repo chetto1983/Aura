@@ -396,4 +396,22 @@ Screenshots (1440×900, deviceScaleFactor 2), sent to the operator in the sessio
   what Relaticle's own UI or its dashboards show for them.
 - A person deleted and imported again comes back as a new record, without the old one's notes,
   tasks or history.
-- The panel shows a note's date, not its author: who wrote it is in Relaticle's log only.
+- The panel showed a note's date, not its author: closed below.
+
+# The open points closed
+
+Same stack and tree, after the Task 5 commit.
+
+| Point | What was done | Measured |
+|---|---|---|
+| A note's author | the panel's note list reads `include=creator` and shows "day · author" | Carla wrote "[aura-misura] Nota con autore"; the operator's panel showed "5 dic 2026 · carla@aura.test" (`o2-1-panel.png`) |
+| A row without an email or a website (operator: no implicit rule that hides a duplicate) | created only when no record of the entity holds its name; else stopped with `crm_name_exists`, or `crm_name_unsure` when a page of names does not settle it | `omonimi.csv`: "Marco Ferraris" (seeded), "marco  ferraris" and "[aura-misura] Senza Email Nuovo", no emails. First import: 1 added, 2 stopped; second: 0 added, 3 stopped, each with "c'è già un record chiamato …" (`rn2-3-summary.png`) |
+| The two `[aura-misura]` contacts in Gofer's address book | deleted by an agent turn: `mail__delete_contact` × 2, each on its card, approved once | `GET /api/crm/address-book?q=rubrica` → `{"contacts":[]}` |
+| The throwaway Sanctum token of plan 2b | revoked: `personal_access_tokens` row `aura-misura` deleted | the tokens left are the identities' own (`aura`) |
+| The test records of this section | the note and the person deleted from the cockpit routes | 0 `[aura-misura]` people and 0 notes live |
+
+Gates: `src/crm` 91 tests green (two new for the namesake stop; the runner's first test now also
+answers the name lookup, the contract it pins having changed), Prettier, `oxlint`, `tsc` clean.
+
+Not proven: two different people who share a name (the second must now be added from the form or
+with an email); a real model; the lab VM.

@@ -4031,6 +4031,24 @@ pass. This does not prove the production wiring line: both identities were provi
 harness with a fake Telegram, because `aura identity create` and the cockpit need a real bot. It
 does not prove the lab VM either, or a real model.
 
+**Aura's administrator is the CRM's Admin, from the next call (prd.md §13, 2026-12-06).** Every
+identity was a Member of the team workspace, so nobody could hold Relaticle's Admin powers: custom
+fields, members, force delete, the whole workspace's activity. The token is the wrong carrier: it
+lives 12 hours (`sessionIdleTTL`) and is reused, so a role in it would outlive a demotion by up to
+12 hours. Each call to the `crm` mount and the REST upsert now carries `X-Aura-Identity-Role`,
+`admin` for the `identity.create` holder, read from Aura's database on that call, and `member`
+otherwise, also when the lookup fails. LibreChat resolves `{{LIBRECHAT_USER_ROLE}}` in a header
+the same way. The overlay's guard trusts it only beside a verified token and seats it through
+Relaticle's own `UpdateWorkspaceMemberRole`, writing only a change; anything but `admin` is
+Member. No other MCP server is sent the header. Measured on the local stack, with this session
+as the model: the operator's agent read `list-activity-tool` across the workspace; Carla's was
+refused ("Your workspace role cannot read activity across records"); `aura identity grant carla
+identity.create` made her next call Admin, and the revoke made the next one Member again, with no
+restart and no new token. Relaticle's log showed only those changes, with none back and forth
+through the turns, the cockpit's reads and two imports. The cockpit's API refuses to grant
+`identity.create`; the host's CLI is the way. This does not prove the lab VM, a real model, or a
+role change during a call already in flight, which keeps the role it started with.
+
 **People and companies come into the CRM from a CSV file or the person's own address book (prd.md
 §13, 2026-12-05).** The cockpit's Contatti and Aziende import a CSV file (papaparse in the browser,
 `;` from Italian Excel included, at most 1,000 rows and 5 MB), and Contatti also imports chosen
@@ -4038,7 +4056,7 @@ contacts from the identity's own Gofer address book (`GET /api/crm/address-book?
 `search_contacts` on the `mail` mount). Each row goes, one at a time, through Relaticle's REST
 upsert, matched on a person's first email or a company's domain, as the person who clicked; a row
 without that value goes through the plain create (`POST /api/crm/{entity}`, Relaticle's MCP
-`create-*` tool), so it is added again on every import. The overlay's `merge` adds the stored emails, phones and domains to
+`create-*` tool), only when no record of the entity holds its name (below). The overlay's `merge` adds the stored emails, phones and domains to
 the row's instead of replacing them, and the daemon always sends it. A person's company is found by
 its website or its name in any letter case, or created once per import; a name two companies hold
 stops the row with its reason, and so does a lookup, by domain or by name, that finds fewer than
@@ -4088,8 +4106,338 @@ stack in Claude's cloud container, with two identities and this session as the m
   identities in turn, and the two seeded deals moved back to their first stages.
 
 This does not prove the lab VM or a real model, and it does not undo a delete: a deleted record
-leaves the cockpit and the agent, not the database or its nightly dump. The panel shows a note's
-date, not its author.
+leaves the cockpit and the agent, not the database or its nightly dump.
+
+**A row without an email or a website stops on a namesake (prd.md §13, 2026-12-05).** Until now
+such a row, from a CSV file or the address book, was created on every import, beside the record it
+named (operator: no implicit rule that can hide a duplicate). Now it is created only when no record
+of the entity holds its name, letter case and spaces aside (`$contains`, then an exact comparison).
+A namesake stops the row with `crm_name_exists`, and a page of names that does not settle it with
+`crm_name_unsure`; the person adds the email or the website, or edits the record. Measured on the
+same stack: a file with "Marco Ferraris" (seeded, with an email), "marco  ferraris" and a new name,
+all without an email, gave 1 added and 2 stopped, then 0 added and 3 stopped when imported again.
+The panel now also shows a note's author, read from Relaticle (`include=creator`). This does not
+prove two different people who share a name: the second must be added from the form, or with an
+email.
+
+**A rate-limited MCP call waits instead of failing (prd.md §13, 2026-12-06).** Relaticle allows 120
+MCP calls a minute per user (`throttle:mcp`, before the tool runs). Past it the CRM routes answered
+502 `crm_unreachable`: 160 rapid reads gave 120 answers and 40 errors. Every HTTP MCP session now
+waits out a 429 for what `Retry-After` asks and sends the same request again, at most 60 s in all
+(`internal/mcp/busy_retry.go`). A server still busy after that reaches the caller as
+`mcp.BusyError`, and the CRM routes answer 429 `crm_busy` with `Retry-After`. Measured on the local
+stack, with the daemon from this tree: 160 reads in 47 s, all 200; 400 reads, 60 at a time, in 174
+s, all 200, the slowest in 59.8 s. Relaticle's `Retry-After` runs to the end of its window, so one
+wait was always enough. `Retry-After` is read as seconds or as an HTTP date, and a 429's body is
+closed unread, so a server that never finishes it cannot hold the call (review of #348). This does
+not prove `crm_busy` live (it is covered by go-sdk tests against a throttled server), the lab VM, or
+a proxy in front of the cockpit that cuts a request before 60 s.
+
+**The cockpit never saves a rich text it would erase part of (prd.md §13, 2026-12-06).** Its rich
+editor keeps paragraphs, bold, italics, lists and links. An edit of a note holding an image,
+measured on 2026-12-05, saved `<p> visto</p>`, and the note lost its `<img data-id>`. Now a rich
+field holding what the editor cannot keep is shown read only under a warning to ask the agent, and
+is never sent; an image reads as its name. The form opens only once the schema is in: opened before
+it, it started every field empty and a save sent each one as cleared (review of #348). Measured on
+the local stack: the agent's note with an image showed "🖼 aura-misura-logo.png", a title edit sent
+`{"title":…}` alone, and the image stayed in the CRM. This does not prove a real model, the lab VM,
+or rich fields other than a note's body.
+
+**The pipeline reads each stage by pages (prd.md §13, 2026-12-06).** It read every deal up front, 25
+a page, at most 8 pages: past 200 deals it showed part of them, because SVAR's free edition does
+not load on demand (`request-data` is PRO, never emitted by 2.7.0). Each stage is now its own
+list call, filtered by the stage's option id (Relaticle takes it as well as the label), and each
+column asks for its next page as its end comes into view; the count and the amount are in the
+column's label, so an empty stage says 0. Measured on the local stack with 61 deals in one stage:
+pages 2 and 3 came only as the column scrolled, 61 different cards, and a deal dragged to another
+stage left no duplicate and no gap. Relaticle sorts by `-created_at` then `id`, so the pages do
+not drift. SVAR's `virtualizeCards` stays off: it looped at a column's end and lost the scroll.
+This does not prove the lab VM, a phone, or two people moving deals at the same time.
+
+**The export writes every record (prd.md §13, 2026-12-06).** It read at most 8 pages and wrote
+"only the first 200" past that, a cap set while a 429 still failed. With the 429 waited out, it
+now reads the list as it is searched, filtered and sorted until its last page, says "n di N" from
+the first page's total, and stops on "Ferma". A stop, or a page that fails, hands over no file,
+since a partial file would pass for the whole list. Measured on the local stack with 300
+`[aura-misura]` contacts: 301 lines, 300 different names, while the agent read the same 300 in 12
+parallel calls; with the minute's 120 calls spent first, the first page waited about 56 s in the
+daemon and the file was whole, no `crm_busy`; "Ferma" during that wait left no file in the next
+70 s. This does not prove the lab VM, a proxy that cuts a request before 60 s, or tens of
+thousands of rows: the file is built in the browser's memory. Nor a list that changes while it is
+read: Relaticle pages by offset, so a record deleted from a page already read can push one past
+the next page, and one added on top can repeat, and the file does not say so.
+
+**The administrator edits the pipeline's stages from the cockpit (prd.md §13, 2026-12-06).** The
+stages are the options of the deals' `stage` custom field, and only Relaticle's own UI, which no
+Aura identity logs into, could change them. The overlay now answers `GET|PUT /api/v1/aura/stages`,
+inside the `v1` group so the same guard, token ability and throttle apply: the list with each
+stage's live deal count, and the whole new list applied through Relaticle's `SetCustomFieldOptions`,
+the action its chat tool uses. That action checks `FieldsManage` (Admin only), refuses a list read
+before someone else's change, and moves a removed stage's deals in the same transaction, at most 250
+of them. Aura adds no gate of its own: the guard seats Admin only for Aura's administrator, so a
+Member's change is refused by Relaticle (403, `crm_forbidden` in the cockpit). The cockpit's "Fasi"
+dialog renames, reorders, adds and removes, and asks where a removed stage's deals go, among the
+existing stages: they are never cleared. Measured on the local stack: the operator added
+`[aura-misura] Verifica` and placed it before "Chiusa vinta"; Carla's board showed the column with
+the deal put in it, and no "Fasi" button; her `PUT` answered 403; removing the stage moved the deal
+to "Prospezione" (2 deals there, the 10 original stages back); a rename and back through the same
+route kept both deals on the stage. This does not prove the lab VM, more than 250 deals moved at
+once (Relaticle's refusal, worded for its chat), or the refusal of a stale list, which was not
+provoked live: its path is covered by the daemon's and the dialog's tests.
+
+**The administrator adds, renames and hides custom fields from the cockpit (prd.md §13,
+2026-12-06).** People, companies and deals carry Relaticle custom fields, and only Relaticle's own
+UI could add one. The overlay answers `GET|POST /api/v1/aura/fields/{entity}` and `PATCH
+…/{field}` in the same `v1` group, through Relaticle's `CreateCustomField` and `UpdateCustomField`:
+they check `FieldsManage`, keep a name unique per entity, cap 50 fields and 50 choices, and refuse
+to rename or hide a system field. The cockpit's "Campi" dialog offers four types (text, number,
+date, choice); hiding sets `active=false`, which takes the field out of the forms, the table and
+the agent's schema and keeps its values. No editing of an existing field's choices; the delete came
+the same day (below).
+Measured on the local stack: the operator added the choice field `[aura-misura] Canale` (Fiera,
+Passaparola, Sito web) to people; it was in Carla's record panel with its three choices and in her
+agent's `get-crm-schema-tool` (5 custom fields, 4 before); renamed and hidden, it left both; shown
+again, it was back. The live tier repeats it on companies with a value: hidden, the company is
+still listed without it; shown again, the value is back. Carla's `POST` answered 403, a system field's rename
+422. The run found a Relaticle 3.14.1 bug: with a hidden field that holds values, every
+`list-*-tool` call on that entity failed ("An internal server error occurred"), because
+`MediaLookup::prime()` reads the type of a field that loaded as null. `aura.patch` fixes it; the
+live tier's step fails without the fix. Seeded fields had no `sort_order`, so a new field showed
+first: fixed the same day, in the next paragraph but one. This does not prove the lab VM, the number and date types
+live (their controls are the panel's existing ones), the 50-field cap, or two administrators
+editing the same field at once.
+
+**A record's history tells the agent's changes from the person's own (prd.md §13, 2026-12-06).**
+Relaticle's activity log records who changed a record, when, through which channel, and each
+field's old and new value. The channel reads `mcp` for the cockpit's clicks and for the agent's
+calls alike, because both reach Relaticle over the identity's MCP session. What tells them apart is
+the actor the bridge already sends on an agent's call only, `X-Aura-Actor-Run-Id` (the run's
+request id) and `X-Aura-Actor-Role`. The overlay's guard binds them once Aura's token is verified,
+and `aura.patch` makes `StampsActivity`, the one place both of Relaticle's write paths stamp a row,
+store them as the row's `aura` property, and `ListActivityTool` return it. The cockpit reads one
+record's history through `GET /api/crm/history/{entity}/{id}` and shows it in the record panel, with
+"via Aura" on the agent's saves. Measured on the local stack: a Member reads one record's history
+and is refused across records; a click and an agent's turn on one contact gave four entries, only
+the agent's marked "via Aura", and its stored run id was the `request_id` of that call in
+`aura.tool_invocations`; Carla saw the same history. The live tier pins it: the agent's two updates,
+the second touching a custom field only, carry the run; a click and a call with an unknown actor
+role carry none. This does not prove the lab VM, the history of a record older than 30 days
+(Relaticle reads back no further), a worker's call (`actor: worker`), or Relaticle's own UI, which
+no Aura identity uses.
+
+**A new custom field lands after the others (prd.md §13, 2026-12-06).** Three causes, each
+measured. Relaticle's seeder (`CreateWorkspaceCustomFields::fieldRow`) sets no `sort_order`, so
+the seeded fields held NULL, and `CreateCustomField`'s `max + 1` gave a new field 1, ahead of them;
+upstream `main` has the same code. The MCP schema reads the fields with `withoutGlobalScopes()`,
+which drops `SortOrderScope` too, so the agent and the record form got them in the table's order.
+And the Go MCP SDK decodes `structuredContent` into a map, so `/api/crm/*` re-marshalled every
+object with its keys sorted: the form showed a contact's fields alphabetically by code. `aura.patch`
+numbers the seeder's fields in their enum's order and orders the schema by `sort_order`;
+`aura:ensure-workspace` renumbers once a workspace that still holds a NULL (the seeded fields in
+their enum's order, then the others in theirs) and does nothing afterwards; the daemon answers
+with Relaticle's text, the same JSON as `Response::structured` encoded it, keys in PHP's order,
+whenever it is an object. Measured on the local stack: with the seeded fields reset to NULL and a
+field already at 1 (the lab VM's state), the start renumbered people as Email, Telefono, Qualifica,
+LinkedIn, then the added field, and a second start changed nothing; a field then added from the
+cockpit was last in the dialog and in the record form; a workspace seeded in a rolled-back
+transaction got 1..n per entity. This does not prove the lab VM, or the order after an
+administrator reorders fields in Relaticle's own panel, which no Aura identity uses.
+
+**The CRM refuses a field change in Italian (prd.md §13, 2026-12-06).** Relaticle's
+`CustomFieldDefinitionValidator` wrote its 23 messages as plain English strings, so the cockpit
+showed "Il CRM ha rifiutato la richiesta:" followed by English, while the option plan's messages,
+already behind `__()`, came in Italian. `aura.patch` puts each message behind `__()`, with its
+interpolations as named placeholders, and adds the keys to Relaticle's `lang/en.json`, as an
+upstream change would; `overlay/lang/it.json` carries their Italian and Laravel's "(and :count more
+error[s])" summary. The build's parity check holds them to the English. The agent gets them in
+Italian too, as it gets the rest of Relaticle under `APP_LOCALE=it`. Measured on the local stack:
+an administrator adding a field another had just added under the same name (case aside) read
+"Esiste già un campo chiamato … su people" in the dialog; a system field's rename answered the
+Italian 422; the validator called with two and three faults gave "(e 1 altro errore)" and "(e
+altri 2 errori)"; deleting a system field, "è un campo di sistema e non si può eliminare". The
+entity stays Relaticle's code (`people`). The daemon's own checks, which the cockpit's form makes
+unreachable, still answer `invalid_body` in English. This does not prove the lab VM, or Relaticle's
+settings messages (`CustomFieldSettingsSchema`), which the cockpit never sends.
+
+**The administrator deletes a custom field (prd.md §13, 2026-12-06).** The overlay answers `DELETE
+/api/v1/aura/fields/{entity}/{field}` through Relaticle's `DeleteCustomField`: it checks
+`FieldsManage`, refuses a system field, and refuses a shown field that records still hold a value
+for ("Nascondi prima il campo, poi eliminalo"); the package's observer deletes the field's choices
+and values with it. The daemon's `DELETE /api/crm/settings/fields/{entity}/{id}` passes its 204
+through, and the cockpit's "Campi" dialog offers "Elimina" on every field but a system one, after
+a confirmation that names it and keeps Relaticle's refusal in view. Measured on the local stack: an
+empty field deleted at once; a field Marco Ferraris held a value for refused while shown, deleted
+once hidden, and his record no longer carried its code; Carla's `DELETE` on an existing field was
+403 and the field stayed; no value was left without its field. The live tier repeats it on
+companies (member 403, shown with a value 422, hidden 204, 0 values left). This does not prove the
+lab VM.
+
+**The administrator edits a choice field's choices; the stages are one such field (prd.md §13,
+2026-12-06).** The stage editor already did what any choice field needs, so the overlay's stage
+endpoint became `OptionsController`, which also answers `GET|PUT
+/api/v1/aura/fields/{entity}/{field}/options` for any field of the three entities, through the same
+`SetCustomFieldOptions`; `aura/stages` stays as its case for the deals' `stage`. Both answer
+`{options: [{id, name, color, records}]}`: the stage list's `stages` and `deals` keys are gone, and
+the daemon, the agent and the cockpit read the one shape. The daemon serves
+`GET|PUT /api/crm/settings/fields/{entity}/{id}/options` beside `/settings/stages`; the cockpit's
+"Campi" dialog opens the same editor in place for a choice field ("Scelte di …"), in a record's
+words instead of a deal's. Measured on the local stack: `[aura-misura] Canale` added with Fiera,
+Web, Telefono; Marco Ferraris on Fiera, Laura Bianchi on Web; from the dialog Web renamed "Sito
+web", Telefono moved up, "Passaparola" added, Fiera removed with its record moved to "Sito web".
+The CRM then read Telefono 0, "Sito web" 2 (Web's id), Passaparola 0; Carla's record panel showed
+Marco on "Sito web", and his history "Fiera → Sito web"; her `PUT` answered 403. A text field's
+options read empty and a change to them is refused in Italian (422). The "Fasi" dialog still reads
+the ten stages with their deals. This does not prove the lab VM, or the types the cockpit cannot
+create (multi-select, radio, checkbox list, toggle buttons), which reach the same action.
+
+**The administrator colours the stages; the board shows the colour (prd.md §13, 2026-12-06).**
+Relaticle's options carry a colour from its 12-colour `OptionColor` palette, which its validator
+alone accepts; `SetCustomFieldOptions` keeps an option's colour when none is sent and turns the
+field's `enable_option_colors` on when one is. The options answer now says `colors`, that setting;
+the daemon passes an option's `color` through, and the editor offers the palette beside each option
+where the field shows colours (the stages do, seeded so), sending a colour only where it changes.
+The MCP schema carries no colour, so the board reads the stage settings, which every CRM identity
+may read, and gives each column the class of its stage's colour: a band on its header. The palette's
+popover first opened under the dialog's overlay, out of reach, which no unit test saw (jsdom applies
+no CSS): `PopoverContent` now sits at `z-[110]`, above the dialog's `z-[100]`, as the select's
+menu already did. Measured on the local stack, on a stage of its own: `[aura-misura] Colore` added
+in green, then recoloured blue; the CRM read `#05d17e`, then `#266df0`, the ten real stages'
+colours unchanged; Carla's board showed the column's band in `rgb(38, 109, 240)`, 3 px, and no
+"Fasi" button; the stage was then removed (10 stages left). This does not prove the lab VM, or a
+colour on a choice field other than the stages, which the cockpit shows nowhere but the editor.
+
+**One box searches the whole CRM (prd.md §13, 2026-12-06).** Relaticle's MCP `search` already
+matches names, emails, phones, note bodies and task descriptions across the five entities, checks
+`view` on each hit, and answers each with a canonical URL. The daemon gains a `search` verb with no
+entity, whose only arguments are the text (1 to 255 characters, Relaticle's bound) and a limit of 5
+per entity, behind `GET /api/crm/search?q=`; it answers each hit as the cockpit's entity and id and
+says whether any entity had more. The id is read as Relaticle's `CanonicalRecordUrl::parse` reads
+it: the path's last segment for a company, a person or a deal, but the list's deep link for a task
+(`tasks?task=<id>`) and a note (`notes?tableAction=edit&tableActionRecord=<id>`), which have no
+page. The first build read every id from the path, and the live run caught it on the first task
+(`/api/crm/tasks/tasks`, 422): the unit fixture had invented task and note URLs while the
+workspace held none to measure. The CRM's header gets "Cerca nel CRM": hits grouped by type; a
+person, a company or a deal opens its panel in its tab; a task or a note opens its first person,
+else company, else deal. Measured on the local stack as Carla: "ferraris-om", a part of the email
+domain, found two contacts and the company; "saldatura" found the deal; an `[aura-misura]` task and
+note on a contact each opened that contact; a blank and a 256-character text were refused with 400;
+both records were then deleted. This does not prove the lab VM, the ranking on a large workspace,
+or choice fields, which `search` skips.
+
+**"Le mie attività": the tasks assigned to the reader (prd.md §13, 2026-12-06).** Measured first:
+Relaticle assigns a new task to nobody, its writer included (`assignees_count` 0), so a list of
+`assigned_to_me` would stay empty for every task the cockpit wrote. The cockpit now assigns: the
+task form gains "Assegnata a", the writer by default, the workspace's members, or nobody; the daemon
+admits `assignee_ids` on a task's write (one person in the cockpit; Relaticle refuses a non-member
+with 422, measured) and serves `GET /api/crm/account` through `who-ami-tool`, answering the
+person's id, name and time zone and the members' ids and names, never their emails or the token's
+abilities. A task's assignees come only with a show (a list expands no to-many relation, measured),
+so editing one reads it first. The view lists `{assigned_to_me: {$eq: true}, custom_fields:
+{status: {$not_in: [<done>]}}}` sorted by `due_date` (no date last, measured), the done option
+found by the names `TaskField::doneNames` gives it, and groups by due day in the person's time zone:
+overdue, today, the next seven days (Relaticle's own week, `CrmSummaryQuery`), later, no date.
+Ticking a task writes the done status; a task opens the record it belongs to, as the search does.
+Measured on the local stack as Carla: a task added from Giulia Rossetti's panel was assigned to her
+and due today; with three more of hers (overdue, in three days, done) and one of Bruno's, the view
+showed exactly her three open ones in Scadute, Oggi and Prossimi 7 giorni; the overdue one, ticked,
+read "Completata" and left; a click opened Giulia's panel; the five tasks were then deleted. This
+does not prove the lab VM, a task the agent creates (the skill names `assignee_ids` but nothing
+makes it assign the person who asks), or a task with several assignees edited in the cockpit, which
+replaces them with the one chosen.
+
+**"Panoramica": the CRM at a glance (prd.md §13, 2026-12-06).** The daemon gains a `summary` verb
+(`get-crm-summary-tool`, no entity, no argument) behind `GET /api/crm/summary`, passed through: it
+holds counts and stage names, no person and no record. Measured: its counts match the lists (9
+contacts, 6 companies, 9 deals) and its `by_stage` the pipeline totals, keyed by stage name and
+leaving out a stage without deals; its tasks are the team's, `overdue` before today and
+`due_this_week` in `[today, today + 7 days)`, today included. The view shows the counts and the
+pipeline value as tiles that open their list; the pipeline by stage in the board's order with the
+stage colours of plan 4 (an empty stage at 0, a stage the settings do not name last), as bars of
+one hue for one measure, validated against each mode's surface; the reader's own tasks due (Scadute,
+Oggi, Prossimi 7 giorni, from the same read as "Le mie attività") and the team's from the summary.
+"Panoramica" is the first tab, and the CRM opens on it (the operator's decision, 2026-12-06). Measured on the local stack as Carla, with two tasks of hers (overdue, today) and
+one of Bruno's in two days: the tiles read 9, 6, 9 and 527.300; the ten stages matched
+`/api/crm/pipeline`, "Analisi della percezione" at 0; her tiles read 1, 1, 0; the team's line 1
+overdue and 2 within seven days (hers today and Bruno's), as the summary counted; the Scadute tile
+opened her list; the tasks were then deleted. This does not prove the lab VM, a truncated summary
+(over Relaticle's stage limit), or the amounts' currency, which Relaticle does not store.
+
+**A task the agent writes is the asker's (prd.md §13, 2026-12-06).** Relaticle assigns a new task
+to nobody, so one the agent created never showed in anyone's "Le mie attività". The operator chose
+that it be assigned: the crm-aura skill now has the agent name `assignee_ids` on every task, by
+default the person who asks (`crm__who-ami-tool`, which answers as that person through their own
+token), a colleague they name otherwise, and a question when a name is ambiguous. Measured with
+the model in the loop (`aura-model-in-the-loop`, the operator asking for a call-back to Giulia
+Rossetti due tomorrow): the new section reached the prompt, `who-ami-tool` answered the operator,
+`create-task-tool` with `assignee_ids` [the operator] and `people_ids` [Giulia] was accepted, and
+the operator's cockpit then showed it under "Prossimi 7 giorni", in the overview's tile and in "Le
+mie attività". This does not prove that a real model follows the skill: the replies were written
+by hand.
+
+**A list narrows by its choice fields (prd.md §13, 2026-12-06).** The sidebar of each list (the
+deals' list included, which had none) offers every choice field of the schema with its options:
+the options of one field are any of them, the fields all of them, as Atomic CRM's sidebar. The
+operator is the one Relaticle lists for the field's type (`CustomFieldFilterSchema`): `$in` for
+select, radio and toggle-buttons, `$has_any` for multi-select and checkbox-list, both by option id.
+Measured as Carla, with an `[aura-misura]` select of the operator's on companies set on three of
+six: one option listed 2, both 3, the filters cleared 6; the deals' list by Negoziazione/Revisione
+1, with Prospezione 2, as `/api/crm/pipeline` counts them. This does not prove a multi-select field
+live (plan 6, Task 2) or the lab VM.
+
+**Tags are Relaticle's multi-select (prd.md §13, 2026-12-06).** The field settings add a
+`multi-select` field ("Più scelte") with its choices, the daemon admitting it as it admits a
+`select`. Measured on Relaticle 3.14.1: a record reads it as `[{id, label}]`, takes a list of
+option ids, and `[]` clears it (so does `null`, read back as `[]`); it filters with `$has_any`,
+`$has_none` and `$is_empty`; a new field's options have no colour (`colors: false`). The record
+panel edits it as chips and shows them; the list shows them beside the name, after the toggle
+badges; the sidebar filters by any of the options picked. Measured as the operator adding
+`[aura-misura] Etichette` (Fiera, Web, Referenza) to contacts from the cockpit, and Carla tagging
+Giulia Rossetti Fiera and Web from her panel: the PATCH carried the two option ids, the panel and
+the row showed the two chips, the history recorded the change; Web listed 1, Referenza none,
+Referenza or Fiera 1. The tags were cleared and the field deleted. This does not prove coloured
+chips, a checkbox-list field (read and filtered as tags, not created by the cockpit) or the lab VM.
+
+**A company's owner, and "Le mie" (prd.md §13, 2026-12-06).** Relaticle keeps one owner, a
+company's `account_owner_id` (`accountOwner`, a workspace member); people and deals have only
+their creator, so the cockpit gives them none. The company form edits the owner from the members,
+as a task's assignee, and a new company is its writer's, as in Atomic CRM (Relaticle's
+`CreateCompany` sets none). The companies' sidebar offers "Le mie" under "Solo": `accountOwner
+$in [the reader's CRM id]`, the id `who-ami-tool` answers through the reader's own token; an id
+changed in the browser would only list companies the reader may already see. Measured as Carla:
+she took Cantine Dal Molin (`PATCH account_owner_id` her id), the panel read her as owner; a new
+`[aura-misura] Vetreria` started with "carla@aura.test (tu)" and its POST carried her id; "Le
+mie" listed exactly those two; the operator's "Le mie" listed none. Ownership reverted and the
+company deleted. This does not prove the lab VM, or owners on people and deals, which Relaticle
+does not have.
+
+**Acting on several records at once (prd.md §13, 2026-12-06).** A list's rows carry a box, and the
+header's box picks the page. A bar over the list counts the picked records and offers "Elimina",
+behind one confirmation that names the count, and on deals "Sposta in fase". A bulk action is a
+loop of the person's own single writes through the existing routes (`DELETE` and `PATCH
+/api/crm/{entity}/{id}`), one record at a time, with progress, a stop checked before each record,
+and the records that failed named; no batch endpoint and no new verb. Measured as Carla: three
+`[aura-misura]` contacts deleted at once (`DELETE` 200 ×3), two deals moved from Prospezione to
+Qualificazione (`PATCH` 200 ×2, the stage read back). Found while measuring: a click on a row's box
+also opened the record, because SVAR's row listener is native and sits below React's root, so a
+React `stopPropagation` arrives too late; the cell carries `data-action="ignore-click"`, the grid's
+own way out (`delegateEvent`, `@svar-ui/lib-react`). This does not prove the lab VM, a selection
+kept across pages (a new search, filter or list clears it; a page change does not, unmeasured), or
+a failure mid-loop on the live stack (unit-tested only).
+
+**The CRM on a phone (prd.md §13, 2026-12-06).** Measured at 390×844 (Chromium, touch) as Carla
+before any change: no page overflowed, yet the list toolbar was one row 944 px wide inside a box
+that clips without scrolling, so the search, Esporta, Importa, Dalla rubrica and Nuovo contatto
+could not be reached, nor the "Le mie attività" tab; the name column shrank to 17 px (SVAR gives a
+growing column without a width 17 px as its least, and the fixed columns took the screen); the
+filters were hidden below `md`; the record panel shared the row with the list and the list's pager
+showed through it. Now the toolbar wraps and its buttons show their icon alone below `sm` (the
+words stay their accessible name); the tabs scroll sideways; the name column keeps 200 px and the
+grid scrolls beside it; a "Filtri" button below `md` opens the sidebar over the list, closed by
+"Mostra l'elenco"; the panel covers the screen below `md`. Measured again: every control on screen
+or in a box that scrolls under a finger, "Oggi" narrowed 9 contacts to 5, the panel 390×844 and
+closed by its button; the desktop at 1440 unchanged (toolbar words shown, sidebar beside the list,
+"Filtri" hidden). This does not prove a real phone or Safari on iOS, a tablet between `md` and
+`lg`, or the import, address-book and settings dialogs on a phone, which were not opened.
 
 ### Mail accounts: connect and repair in Settings — measured 2026-11-23
 
@@ -6085,7 +6433,7 @@ retention. When `AURA_CRM_DB_PASSWORD` is set, the same task dumps the team CRM'
 `aura_crm` as its own role, into `aura_crm-<UTC>.dump` with the same retention. A failure of
 either dump fails the task without discarding the other (2026-12-05, restore drill in
 `docs/superpowers/verification/2026-12-05-crm-relaticle-serves-aura-identities.md`). The CRM's
-uploaded files, in the `aura-crm-storage` volume, are not backed up. ArcadeDB loads `docker/arcadedb/backup.json`, covers all databases including
+uploaded files are in Garage and in the object backup (below). ArcadeDB loads `docker/arcadedb/backup.json`, covers all databases including
 new identities, and backs up every 60 minutes to a separate volume. Retention is
 `maxFiles=60` with hourly/daily/weekly/monthly buckets of 24/7/4/6.
 
@@ -6095,8 +6443,8 @@ backups restored Postgres and ArcadeDB. Nothing restored Garage, so every upload
 while Documenti still listed nine of them.
 
 What the job does:
-- It copies each bucket Aura holds a key for (the shared bucket and each identity's own) with
-  that bucket's own key, into `AURA_BACKUP_DIR/objects/<bucket>/`: one sha256-named blob per
+- It copies each bucket Aura holds a key for (the shared bucket, the team CRM's and each
+  identity's own) with that bucket's own key, into `AURA_BACKUP_DIR/objects/<bucket>/`: one sha256-named blob per
   version, plus `manifest.json`.
 - It downloads only what changed.
 - It keeps a deleted or replaced version for 14 days, then deletes it with its blob.
@@ -6106,6 +6454,27 @@ What the job does:
 restoring as of before the wipe, because the first run after a wipe records every file as
 deleted. The job copies nothing off the host. Spec:
 `docs/superpowers/specs/2026-10-19-object-backup-design.md`.
+
+**The team CRM's files are in Garage and in the object backup (prd.md §17, 2026-12-05).**
+Relaticle writes its media library (the agent's `upload-file` and `create-upload-url`, the
+attachments) through Laravel's `s3` disk (`MEDIA_DISK=s3`) to the `aura-crm` bucket, with a key of its
+own that `scripts/install_env.sh` generates and `garage-bootstrap` imports and allows on that
+bucket only. Aura holds the same key, so `backup_objects` copies the bucket beside the shared
+one. Its default disk and the `public` disk stay on the `aura-crm-storage` volume, outside the
+backup: Relaticle pins company and workspace logos to `public` (`Company.php`, `useDisk`), and
+otherwise only its own UI writes them (imports, profile photos), where no Aura identity logs in.
+Like the shared bucket, a lost `aura-crm` bucket or key is put back by `garage-bootstrap` at
+`docker compose up`, not by the restore; a running Garage refuses a deleted key's ID, so there
+the key pair is generated anew first (`docs/BACKUP-RESTORE.md`). Half a key pair fails every
+`backup_objects` run by name and the other buckets are still copied (review of #348). Measured in a cloud container with the model in the
+loop: the agent's 70-byte PNG landed in `aura-crm` (media row `disk=s3`); `run_now` on
+`backup_objects` copied it; deleted from Garage, the media URL answered 404, and
+`aura objectstore restore --bucket aura-crm` put it back byte for byte (200). With the bucket
+and key deleted, the restore failed and named the bucket; after the bootstrap with a new key it
+succeeded. Not proven: the lab VM; files Relaticle wrote to the volume before the switch, which
+stay readable there and outside the backup; an upload through `create-upload-url`'s PUT
+(only the base64 path ran). Verification:
+`docs/superpowers/verification/2026-12-05-crm-administration.md`.
 
 The restore drill covers Postgres, conversation sidecars, Garage and a tenant-shaped
 ArcadeDB database, with checksum and cleanup verification. Restore targets are new and

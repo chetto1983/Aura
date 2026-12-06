@@ -49,13 +49,36 @@ function stubRoutes(...answers: Answer[]) {
   return sent;
 }
 
+const EMPTY: Answer = {
+  status: 200,
+  body: { items: [], page: 1, per_page: 25, total: 0, has_more: false },
+};
+
+function named(name: string) {
+  return { id: `id-${name}`, attributes: { name, custom_fields: {} } };
+}
+
+/** A list answering one record named `name`, among one that only contains it. */
+function namesake(name: string): Answer {
+  return {
+    status: 200,
+    body: {
+      items: [named(`${name} bis`), named(name)],
+      page: 1,
+      per_page: 25,
+      total: 2,
+      has_more: false,
+    },
+  };
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
 describe('an import', () => {
   it('upserts a row with its match, creates one without, skips one with problems', async () => {
-    const sent = stubRoutes({ status: 201 }, { status: 200 }, { status: 200 });
+    const sent = stubRoutes({ status: 201 }, { status: 200 }, EMPTY, { status: 200 });
     const progress: ImportProgress[] = [];
     const result = await runImport(
       'people',
@@ -69,13 +92,71 @@ describe('an import', () => {
       { line: 4, status: 'created' },
       { line: 5, status: 'failed', code: 'problems', message: '' },
     ]);
-    expect(sent.map((s) => s.url)).toEqual([
+    expect(sent.map((s) => s.url.split('?')[0])).toEqual([
       '/api/crm/people/upsert',
       '/api/crm/people/upsert',
+      '/api/crm/people',
       '/api/crm/people',
     ]);
     expect(sent[0]?.body).toEqual({ match: 'a@b.it', name: 'P2' });
     expect(progress.at(-1)).toEqual({ done: 4, total: 4, waiting: 0 });
+  });
+
+  it('stops a row without its match when a record already holds its name', async () => {
+    const sent = stubRoutes(namesake('p4'), namesake('P4 '));
+    const result = await runImport('people', [row(4, ''), { ...row(5, ''), name: 'p4' }], {
+      signal: new AbortController().signal,
+      onProgress: () => undefined,
+    });
+    expect(result.outcomes).toEqual([
+      { line: 4, status: 'failed', code: 'crm_name_exists', message: 'P4' },
+      { line: 5, status: 'failed', code: 'crm_name_exists', message: 'p4' },
+    ]);
+    expect(sent.map((s) => s.url)).toEqual([
+      `/api/crm/people?filter=${encodeURIComponent('{"name":{"$contains":"P4"}}')}`,
+      `/api/crm/people?filter=${encodeURIComponent('{"name":{"$contains":"p4"}}')}`,
+    ]);
+  });
+
+  it('a stop pressed during a name lookup ends the lookup, as fetch aborts it', async () => {
+    const stop = new AbortController();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (_input: RequestInfo | URL, init?: RequestInit) =>
+          // A CRM that never answers: only the abort ends the request.
+          new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () => {
+              reject(new DOMException('aborted', 'AbortError'));
+            });
+          }),
+      ),
+    );
+    const running = runImport('people', [row(4, ''), row(5, '')], {
+      signal: stop.signal,
+      onProgress: () => undefined,
+    });
+    stop.abort();
+    const result = await running;
+    expect(result.cancelled).toBe(true);
+    expect(result.outcomes).toEqual([
+      { line: 4, status: 'failed', code: 'cancelled', message: '' },
+    ]);
+  });
+
+  it('stops a row without its match when the names containing it run past a page', async () => {
+    const sent = stubRoutes({
+      status: 200,
+      body: { items: [named('P44')], page: 1, per_page: 25, total: 30, has_more: true },
+    });
+    const result = await runImport('companies', [row(4, '')], {
+      signal: new AbortController().signal,
+      onProgress: () => undefined,
+    });
+    expect(result.outcomes).toEqual([
+      { line: 4, status: 'failed', code: 'crm_name_unsure', message: 'P4' },
+    ]);
+    expect(sent).toHaveLength(1);
   });
 
   it('keeps Relaticle’s reason for a refused row and goes on', async () => {

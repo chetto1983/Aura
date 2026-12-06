@@ -113,6 +113,11 @@ services:
       # The nightly backup dumps the team CRM's database as aura_crm, the role that owns it
       # (internal/cron/handlers/backup.go). Unset, `aura db migrate` made no CRM database to dump.
       AURA_CRM_DB_PASSWORD: ${AURA_CRM_DB_PASSWORD:-}
+      # The CRM's files are in their own bucket on Garage; with the CRM's key, the nightly
+      # backup_objects copies it with the others (cmd/aura/serve_object_backup.go).
+      AURA_CRM_OBJECTSTORE_BUCKET: ${AURA_CRM_OBJECTSTORE_BUCKET:-aura-crm}
+      AURA_CRM_OBJECTSTORE_ACCESS_KEY: ${AURA_CRM_OBJECTSTORE_ACCESS_KEY:-}
+      AURA_CRM_OBJECTSTORE_SECRET_KEY: ${AURA_CRM_OBJECTSTORE_SECRET_KEY:-}
       AURA_CONTEXT_PREVIEW_CAP_BYTES: ${AURA_CONTEXT_PREVIEW_CAP_BYTES:-30000}
       # The zone every clock the model reads is rendered in. Unset means UTC, and a UTC
       # clock is an arithmetic problem the model answers wrongly -- measured 2026-08-16.
@@ -437,6 +442,9 @@ services:
       AURA_GARAGE_ZONE: ${AURA_GARAGE_ZONE:-dc1}
       AURA_GARAGE_CAPACITY: ${AURA_GARAGE_CAPACITY:-1G}
       GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:?GARAGE_RPC_SECRET required in .env}
+      AURA_CRM_OBJECTSTORE_BUCKET: ${AURA_CRM_OBJECTSTORE_BUCKET:-aura-crm}
+      AURA_CRM_OBJECTSTORE_ACCESS_KEY: ${AURA_CRM_OBJECTSTORE_ACCESS_KEY:-}
+      AURA_CRM_OBJECTSTORE_SECRET_KEY: ${AURA_CRM_OBJECTSTORE_SECRET_KEY:-}
     volumes:
       # Same AURA_GARAGE_CONFIG selector as the garage service below: the bootstrap reads the
       # config it is bootstrapping, so the two must never disagree about which file that is.
@@ -1529,6 +1537,17 @@ services:
       BROADCAST_CONNECTION: log
       MAIL_MAILER: log
       NGINX_LISTEN_IP_PROTOCOL: ipv4
+      # The files the agent uploads go through the media library's disk, to the CRM's bucket on
+      # Garage, which the nightly backup copies. The default and public disks (logos, profile
+      # photos) stay on the volume: Relaticle pins logos to `public`, and no identity logs into
+      # its UI (docs/superpowers/plans/2026-12-05-crm-administration.md, Task 1).
+      MEDIA_DISK: s3
+      AWS_ENDPOINT: http://garage:3900
+      AWS_USE_PATH_STYLE_ENDPOINT: "true"
+      AWS_DEFAULT_REGION: ${AURA_OBJECTSTORE_REGION:-garage}
+      AWS_BUCKET: ${AURA_CRM_OBJECTSTORE_BUCKET:-aura-crm}
+      AWS_ACCESS_KEY_ID: ${AURA_CRM_OBJECTSTORE_ACCESS_KEY:-}
+      AWS_SECRET_ACCESS_KEY: ${AURA_CRM_OBJECTSTORE_SECRET_KEY:-}
       AURA_CRM_ISSUER: http://127.0.0.1:9080
       AURA_CRM_JWKS_URL: http://aura:9080/oauth/jwks
       # The recipe URL as the daemon dials it, the Compose name here and the loopback on a host;

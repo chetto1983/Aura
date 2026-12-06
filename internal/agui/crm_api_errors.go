@@ -4,17 +4,23 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strconv"
 
 	"github.com/chetto1983/aura/internal/mcp"
 	"github.com/chetto1983/aura/internal/redact"
 )
 
-// writeCRMError keeps the three failures apart, so the surface never shows a failure as an empty
-// list: Relaticle refused the call (422, with its own message, in Italian), the CRM is not there
-// (503), or the call did not reach it (502).
+// writeCRMError keeps the failures apart, so the surface never shows a failure as an empty list:
+// Relaticle refused the call (422, with its own message, in Italian), the CRM is not there (503),
+// it stayed busy past the transport's wait (429, with Retry-After), or the call did not reach it
+// (502).
 func writeCRMError(w http.ResponseWriter, entity, verb string, err error) {
 	var refused *mcp.ToolCallError
+	var busy *mcp.BusyError
 	switch {
+	case errors.As(err, &busy):
+		w.Header().Set("Retry-After", strconv.Itoa(int(busy.RetryAfter.Seconds())))
+		writeJSONStatus(w, http.StatusTooManyRequests, map[string]string{"error": "crm_busy"})
 	case errors.Is(err, mcp.ErrCRMNoRoute):
 		writeJSONStatus(w, http.StatusNotFound, map[string]string{"error": "not_found"})
 	case errors.Is(err, mcp.ErrCRMBadArgument):

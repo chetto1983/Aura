@@ -166,8 +166,10 @@ past it".
   the upsert's lock, which the merge runs inside; not measured here.
 - **Not a real mail account.** Gofer's address book held two contacts written by hand on the local
   stack; a Google or Microsoft address book of thousands was not searched. Gofer answers at most 50.
-- **Not a contact without an email, twice, without a duplicate.** It is created again on each
-  import, as a CSV row without an email is; the badge says so before the import.
+- **Not a contact without an email, twice, without a duplicate.** It was created again on each
+  import, as a CSV row without an email was. Since the cockpit plan's closing points, a row without
+  an email stops when a record holds its name: measured there
+  (`docs/superpowers/verification/2026-12-05-crm-in-the-cockpit.md`, "The open points closed").
 - **Not "the mail service is not linked" for a person without an account.** Gofer answers an empty
   list, so Carla reads "no contact", not "not available".
 - **Not a company lookup of more than 25 matches, live.** The row stops as unsure instead of

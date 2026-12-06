@@ -41,6 +41,13 @@ diff -ru a/routes/api.php b/routes/api.php
      ->group(function (): void {
          Route::get('user', function (Request $request) {
              return new UserResource($request->user());
+@@ -41,4 +41,6 @@
+         }
+ 
+         Route::get('custom-fields', [CustomFieldsController::class, 'index'])->name('custom-fields.index');
++
++        require __DIR__.'/aura.php';
+     });
 diff -ru a/app/Concerns/ResolvesUpsertMatch.php b/app/Concerns/ResolvesUpsertMatch.php
 --- a/app/Concerns/ResolvesUpsertMatch.php
 +++ b/app/Concerns/ResolvesUpsertMatch.php
@@ -140,3 +147,308 @@ diff -ru a/app/Concerns/ResolvesUpsertMatch.php b/app/Concerns/ResolvesUpsertMat
 +            )));
      }
  }
+diff -ru a/app/Support/Media/MediaLookup.php b/app/Support/Media/MediaLookup.php
+--- a/app/Support/Media/MediaLookup.php
++++ b/app/Support/Media/MediaLookup.php
+@@ -29,7 +29,9 @@
+             }
+ 
+             foreach ($model->getRelation('customFieldValues') as $fieldValue) {
+-                if (! $fieldValue instanceof CustomFieldValue || ! $fieldValue->relationLoaded('customField')) {
++                // A value of a field hidden since (inactive) loads its field as null: skip it, as
++                // RecordNameResolver and FormatsCustomFields do.
++                if (! $fieldValue instanceof CustomFieldValue || ! isset($fieldValue->getRelations()['customField'])) {
+                     continue;
+                 }
+ 
+diff -ru a/app/Support/ActivityLog/StampsActivity.php b/app/Support/ActivityLog/StampsActivity.php
+--- a/app/Support/ActivityLog/StampsActivity.php
++++ b/app/Support/ActivityLog/StampsActivity.php
+@@ -36,6 +36,12 @@
+         $activity->properties = ($activity->properties ?? new Collection)
+             ->put(Activity::SOURCE_PROPERTY, CurrentSource::get()->value);
+ 
++        // Aura's agent run behind the request, bound by the overlay's guard (App\Auth\AuraActor).
++        $aura = Context::getHidden('aura_actor');
++        if (is_array($aura)) {
++            $activity->properties = $activity->properties->put('aura', $aura);
++        }
++
+         $administratorId = resolve(Impersonator::class)->administratorId(request())
+             ?? Context::getHidden('impersonated_by');
+ 
+diff -ru a/app/Mcp/Tools/ListActivityTool.php b/app/Mcp/Tools/ListActivityTool.php
+--- a/app/Mcp/Tools/ListActivityTool.php
++++ b/app/Mcp/Tools/ListActivityTool.php
+@@ -261,6 +261,7 @@
+         $subjectType = (string) $base->subject_type;
+         $subjectId = (string) $base->subject_id;
+         $entity = CrmEntity::tryFrom($subjectType);
++        $properties = $this->mergedProperties($group);
+ 
+         return [
+             'at' => $this->occurredAt($user, $base)->toIso8601String(),
+@@ -275,7 +276,9 @@
+                     ? $this->urls->build($entity, $subjectId, $user->currentWorkspace)
+                     : null,
+             ],
+-            'changes' => $this->changes($this->mergedProperties($group)),
++            'changes' => $this->changes($properties),
++            // Aura's agent run behind the save, null for a person's own click (StampsActivity).
++            'aura' => is_array($properties['aura'] ?? null) ? $properties['aura'] : null,
+         ];
+     }
+ 
+diff -ru a/app/Listeners/CreateWorkspaceCustomFields.php b/app/Listeners/CreateWorkspaceCustomFields.php
+--- a/app/Listeners/CreateWorkspaceCustomFields.php
++++ b/app/Listeners/CreateWorkspaceCustomFields.php
+@@ -30,7 +30,7 @@
+ final readonly class CreateWorkspaceCustomFields
+ {
+     /** @var array<class-string, class-string> */
+-    private const array MODEL_ENUM_MAP = [
++    public const array MODEL_ENUM_MAP = [
+         Company::class => CompanyCustomField::class,
+         Opportunity::class => OpportunityCustomField::class,
+         Note::class => NoteCustomField::class,
+@@ -57,8 +57,10 @@
+             $entityType = Entities::getEntity($modelClass)?->getAlias() ?? $modelClass;
+             $entityTypes[] = $entityType;
+ 
+-            foreach ($enumClass::cases() as $enum) {
+-                $field = $this->fieldRow($workspace, $entityType, $enum, $now);
++            foreach ($enumClass::cases() as $position => $enum) {
++                // Aura: each field takes its place in the enum, so a field added later
++                // (CreateCustomField: max + 1) lands after them, not before a NULL.
++                $field = [...$this->fieldRow($workspace, $entityType, $enum, $now), 'sort_order' => $position + 1];
+                 $fields[] = $field;
+ 
+                 array_push($options, ...FieldOptionRows::build(
+diff -ru a/app/Mcp/Schema/CustomFieldSchema.php b/app/Mcp/Schema/CustomFieldSchema.php
+--- a/app/Mcp/Schema/CustomFieldSchema.php
++++ b/app/Mcp/Schema/CustomFieldSchema.php
+@@ -64,6 +64,9 @@
+                 ->active()
+                 ->select('id', 'entity_type', 'code', 'name', 'type', 'validation_rules')
+                 ->with(['options:id,custom_field_id,name'])
++                // Aura: withoutGlobalScopes() drops SortOrderScope too, so the fields came in
++                // the table's order, not the one the panel shows.
++                ->orderBy('sort_order')
+                 ->get();
+ 
+             return $this->format($fields);
+diff -ru a/app/Support/CustomFieldDefinitionValidator.php b/app/Support/CustomFieldDefinitionValidator.php
+--- a/app/Support/CustomFieldDefinitionValidator.php
++++ b/app/Support/CustomFieldDefinitionValidator.php
+@@ -60,7 +60,7 @@
+             'name' => ['required', 'string', 'max:'.self::NAME_MAX_LENGTH, self::uniqueNameIgnoringCase(
+                 $tenantId,
+                 $entityType,
+-                fn (): string => "A field named \":input\" already exists on {$entityType}. Field names must be unique per entity. Pick a different name, or update the existing field instead.",
++                fn (): string => __('A field named ":input" already exists on :entity. Field names must be unique per entity. Pick a different name, or update the existing field instead.', ['entity' => $entityType]),
+             )],
+             'code' => ['nullable', 'string', 'max:50', 'alpha_dash', self::uniqueDefinition('code', $tenantId, $entityType)],
+             'lookup_type' => ['nullable', $requiresLookupType ? 'required' : 'prohibited', 'string', Rule::in($lookupTypes)],
+@@ -68,20 +68,20 @@
+             'options.*.name' => ['required', 'string', 'max:255', 'distinct:ignore_case'],
+             'settings' => ['nullable', 'array'],
+         ], [
+-            'entity_type.in' => 'Invalid entity type ":input". Must be one of: '.implode(', ', CrmEntity::morphAliases()).'.',
+-            'type.in' => 'Field type ":input" cannot be created. Allowed types: '.implode(', ', $creatableTypes).'.',
+-            'name.required' => 'A field name is required.',
+-            'name.max' => 'Field names must be '.self::NAME_MAX_LENGTH.' characters or fewer.',
+-            'code.max' => 'Field codes must be 50 characters or fewer.',
+-            'code.alpha_dash' => 'Field codes may only contain letters, numbers, dashes, and underscores.',
+-            'code.unique' => "A field with code \":input\" already exists on {$entityType}. Omit the code to auto-generate a unique one, or pick a different code.",
+-            'lookup_type.required' => 'A record field needs lookup_type, the record type it links to: '.implode(', ', $lookupTypes).'.',
+-            'lookup_type.prohibited' => "Field type \"{$type}\" does not take a lookup_type. Only record fields link to another record type.",
+-            'lookup_type.in' => 'Invalid lookup_type ":input". Must be one of: '.implode(', ', $lookupTypes).'.',
+-            'options.required' => "Field type \"{$type}\" requires at least one option.",
+-            'options.prohibited' => "Field type \"{$type}\" does not support options.",
+-            'options.max' => "Too many options. At most {$maxOptions} per field.",
+-            'settings.array' => 'Pass `settings` as an object of setting names to values.',
++            'entity_type.in' => __('Invalid entity type ":input". Must be one of: :allowed.', ['allowed' => implode(', ', CrmEntity::morphAliases())]),
++            'type.in' => __('Field type ":input" cannot be created. Allowed types: :allowed.', ['allowed' => implode(', ', $creatableTypes)]),
++            'name.required' => __('A field name is required.'),
++            'name.max' => __('Field names must be :max characters or fewer.', ['max' => self::NAME_MAX_LENGTH]),
++            'code.max' => __('Field codes must be 50 characters or fewer.'),
++            'code.alpha_dash' => __('Field codes may only contain letters, numbers, dashes, and underscores.'),
++            'code.unique' => __('A field with code ":input" already exists on :entity. Omit the code to auto-generate a unique one, or pick a different code.', ['entity' => $entityType]),
++            'lookup_type.required' => __('A record field needs lookup_type, the record type it links to: :allowed.', ['allowed' => implode(', ', $lookupTypes)]),
++            'lookup_type.prohibited' => __('Field type ":type" does not take a lookup_type. Only record fields link to another record type.', ['type' => $type]),
++            'lookup_type.in' => __('Invalid lookup_type ":input". Must be one of: :allowed.', ['allowed' => implode(', ', $lookupTypes)]),
++            'options.required' => __('Field type ":type" requires at least one option.', ['type' => $type]),
++            'options.prohibited' => __('Field type ":type" does not support options.', ['type' => $type]),
++            'options.max' => __('Too many options. At most :max per field.', ['max' => $maxOptions]),
++            'settings.array' => __('Pass `settings` as an object of setting names to values.'),
+         ] + self::optionNameMessages())->validate();
+ 
+         $settings = $validated['settings'] ?? [];
+@@ -117,16 +117,16 @@
+ 
+         if ($field->isSystemDefined() && (array_key_exists('name', $data) || ($data['active'] ?? null) === false)) {
+             throw ValidationException::withMessages([
+-                'name' => 'System-defined fields keep their name and cannot be deactivated. Their settings can change, and an inactive one can be reactivated.',
++                'name' => __('System-defined fields keep their name and cannot be deactivated. Their settings can change, and an inactive one can be reactivated.'),
+             ]);
+         }
+ 
+         if (! is_array($settings)) {
+-            throw ValidationException::withMessages(['settings' => 'Pass `settings` as an object of setting names to values.']);
++            throw ValidationException::withMessages(['settings' => __('Pass `settings` as an object of setting names to values.')]);
+         }
+ 
+         if (! array_key_exists('name', $data) && ! array_key_exists('active', $data) && $settings === []) {
+-            throw ValidationException::withMessages(['name' => 'Provide at least one of: name, active, settings.']);
++            throw ValidationException::withMessages(['name' => __('Provide at least one of: name, active, settings.')]);
+         }
+ 
+         $settingRules = self::settingRules($field, $settings);
+@@ -138,7 +138,7 @@
+                 self::uniqueNameIgnoringCase(
+                     $user->currentWorkspace->getKey(),
+                     $entityType,
+-                    fn (): string => "A field named \":input\" already exists on {$entityType}. Field names must be unique per entity. Pick a different name.",
++                    fn (): string => __('A field named ":input" already exists on :entity. Field names must be unique per entity. Pick a different name.', ['entity' => $entityType]),
+                     $field->getKey(),
+                 ),
+             ],
+@@ -146,7 +146,7 @@
+             'settings' => ['sometimes', 'array'],
+             ...$prefixedSettingRules,
+         ], [
+-            'name.max' => 'Field names must be '.self::NAME_MAX_LENGTH.' characters or fewer.',
++            'name.max' => __('Field names must be :max characters or fewer.', ['max' => self::NAME_MAX_LENGTH]),
+             ...CustomFieldSettingsSchema::messages(),
+         ], array_combine(array_keys($prefixedSettingRules), array_keys($settingRules)))->validate();
+ 
+@@ -197,12 +197,11 @@
+ 
+         if ($unsupported !== []) {
+             throw ValidationException::withMessages([
+-                'settings' => sprintf(
+-                    'A %s field does not accept: %s. It accepts: %s. Some settings only apply alongside another in the same call: max_values needs allow_multiple set to true, and list_toggleable_hidden needs visible_in_list set to true.',
+-                    $field->type,
+-                    implode(', ', $unsupported),
+-                    implode(', ', array_keys($settingRules)),
+-                ),
++                'settings' => __('A :type field does not accept: :unsupported. It accepts: :accepted. Some settings only apply alongside another in the same call: max_values needs allow_multiple set to true, and list_toggleable_hidden needs visible_in_list set to true.', [
++                    'type' => $field->type,
++                    'unsupported' => implode(', ', $unsupported),
++                    'accepted' => implode(', ', array_keys($settingRules)),
++                ]),
+             ]);
+         }
+ 
+@@ -216,13 +215,13 @@
+     {
+         if ($field->isSystemDefined()) {
+             throw ValidationException::withMessages([
+-                'code' => "\"{$field->name}\" is a system-defined field and cannot be deleted.",
++                'code' => __('":name" is a system-defined field and cannot be deleted.', ['name' => $field->name]),
+             ]);
+         }
+ 
+         if ($field->isActive() && $field->hasValues()) {
+             throw ValidationException::withMessages([
+-                'code' => "\"{$field->name}\" is active and records still hold values for it. Deactivate the field first, then delete it.",
++                'code' => __('":name" is active and records still hold values for it. Deactivate the field first, then delete it.', ['name' => $field->name]),
+             ]);
+         }
+     }
+@@ -296,7 +295,7 @@
+                 ->count();
+ 
+             if ($existing + $proposedAlongside >= $max) {
+-                $fail("Cannot create more than {$max} custom attributes for entity type \"{$entityType}\".");
++                $fail(__('Cannot create more than :max custom attributes for entity type ":entity".', ['max' => $max, 'entity' => $entityType]));
+             }
+         };
+     }
+diff -ru a/lang/en.json b/lang/en.json
+--- a/lang/en.json
++++ b/lang/en.json
+@@ -1,9 +1,13 @@
+ {
+     "\":name\" appears more than once in the list.": "\":name\" appears more than once in the list.",
++    "\":name\" is a system-defined field and cannot be deleted.": "\":name\" is a system-defined field and cannot be deleted.",
++    "\":name\" is active and records still hold values for it. Deactivate the field first, then delete it.": "\":name\" is active and records still hold values for it. Deactivate the field first, then delete it.",
+     "\":name\" was created earlier in this conversation. Approving adds another :entity with that name.": "\":name\" was created earlier in this conversation. Approving adds another :entity with that name.",
+     "\":option\" is used by :count records. This assistant moves at most :max records in one approval.": "\":option\" is used by :count records. This assistant moves at most :max records in one approval.",
+     "\":option\" would be cleared on :count records. This assistant clears or moves at most :max records in one approval.": "\":option\" would be cleared on :count records. This assistant clears or moves at most :max records in one approval.",
+     "(:fields left out)": "(:fields left out)",
++    "(and :count more error)": "(and :count more error)",
++    "(and :count more errors)": "(and :count more errors)",
+     "(blank)": "(blank)",
+     "(none)": "(none)",
+     "+:count more": "+:count more",
+@@ -39,7 +43,13 @@
+     ":who changed :fields :when, after :assistant proposed this.": ":who changed :fields :when, after :assistant proposed this.",
+     ":who cleared :field :when, after :assistant proposed this.": ":who cleared :field :when, after :assistant proposed this.",
+     ":who set :field to :value :when, after :assistant proposed this.": ":who set :field to :value :when, after :assistant proposed this.",
++    "A :type field does not accept: :unsupported. It accepts: :accepted. Some settings only apply alongside another in the same call: max_values needs allow_multiple set to true, and list_toggleable_hidden needs visible_in_list set to true.": "A :type field does not accept: :unsupported. It accepts: :accepted. Some settings only apply alongside another in the same call: max_values needs allow_multiple set to true, and list_toggleable_hidden needs visible_in_list set to true.",
++    "A field name is required.": "A field name is required.",
++    "A field named \":input\" already exists on :entity. Field names must be unique per entity. Pick a different name, or update the existing field instead.": "A field named \":input\" already exists on :entity. Field names must be unique per entity. Pick a different name, or update the existing field instead.",
++    "A field named \":input\" already exists on :entity. Field names must be unique per entity. Pick a different name.": "A field named \":input\" already exists on :entity. Field names must be unique per entity. Pick a different name.",
++    "A field with code \":input\" already exists on :entity. Omit the code to auto-generate a unique one, or pick a different code.": "A field with code \":input\" already exists on :entity. Omit the code to auto-generate a unique one, or pick a different code.",
+     "A new verification link has been sent to your email address.": "A new verification link has been sent to your email address.",
++    "A record field needs lookup_type, the record type it links to: :allowed.": "A record field needs lookup_type, the record type it links to: :allowed.",
+     "A replacement names an option that is not being removed.": "A replacement names an option that is not being removed.",
+     "A step this one depends on is no longer available. Ask the assistant to propose it again.": "A step this one depends on is no longer available. Ask the assistant to propose it again.",
+     "A to Z": "A to Z",
+@@ -112,6 +122,7 @@
+     "Cancelled": "Cancelled",
+     "Cancelled with the step it depended on.": "Cancelled with the step it depended on.",
+     "Cancelled.": "Cancelled.",
++    "Cannot create more than :max custom attributes for entity type \":entity\".": "Cannot create more than :max custom attributes for entity type \":entity\".",
+     "Cannot edit: pending approval": "Cannot edit: pending approval",
+     "Cannot edit: sending too fast": "Cannot edit: sending too fast",
+     "Cannot regenerate: pending approval": "Cannot regenerate: pending approval",
+@@ -224,7 +235,14 @@
+     "Error :status: :text": "Error :status: :text",
+     "Every change is left out; there is nothing to approve": "Every change is left out; there is nothing to approve",
+     "Feedback details": "Feedback details",
++    "Field codes may only contain letters, numbers, dashes, and underscores.": "Field codes may only contain letters, numbers, dashes, and underscores.",
++    "Field codes must be 50 characters or fewer.": "Field codes must be 50 characters or fewer.",
++    "Field names must be :max characters or fewer.": "Field names must be :max characters or fewer.",
++    "Field type \":input\" cannot be created. Allowed types: :allowed.": "Field type \":input\" cannot be created. Allowed types: :allowed.",
++    "Field type \":type\" does not support options.": "Field type \":type\" does not support options.",
++    "Field type \":type\" does not take a lookup_type. Only record fields link to another record type.": "Field type \":type\" does not take a lookup_type. Only record fields link to another record type.",
+     "Field type \":type\" has no options. Only select, multi-select, radio, checkbox-list and toggle-buttons fields do.": "Field type \":type\" has no options. Only select, multi-select, radio, checkbox-list and toggle-buttons fields do.",
++    "Field type \":type\" requires at least one option.": "Field type \":type\" requires at least one option.",
+     "File column": "File column",
+     "File no longer available. Please re-upload.": "File no longer available. Please re-upload.",
+     "Files up to 10 MB.": "Files up to 10 MB.",
+@@ -254,6 +272,8 @@
+     "Importing...": "Importing...",
+     "In reply to": "In reply to",
+     "Inaccurate": "Inaccurate",
++    "Invalid entity type \":input\". Must be one of: :allowed.": "Invalid entity type \":input\". Must be one of: :allowed.",
++    "Invalid lookup_type \":input\". Must be one of: :allowed.": "Invalid lookup_type \":input\". Must be one of: :allowed.",
+     "Invited": "Invited",
+     "It was deleted after this conversation referenced it.": "It was deleted after this conversation referenced it.",
+     "Item index out of range": "Item index out of range",
+@@ -355,6 +375,7 @@
+     "Other": "Other",
+     "Overwrite": "Overwrite",
+     "Own approval": "Own approval",
++    "Pass `settings` as an object of setting names to values.": "Pass `settings` as an object of setting names to values.",
+     "Password": "Password",
+     "Pending Workspace Invitations": "Pending Workspace Invitations",
+     "People": "People",
+@@ -398,6 +419,7 @@
+     "Proposal awaiting your decision": "Proposal awaiting your decision",
+     "Propose again": "Propose again",
+     "Propose again: :summary": "Propose again: :summary",
++    "Provide at least one of: name, active, settings.": "Provide at least one of: name, active, settings.",
+     "Provider is busy, retrying (attempt :attempt of :max)…": "Provider is busy, retrying (attempt :attempt of :max)…",
+     "Queued again": "Queued again",
+     "Queued email to": "Queued email to",
+@@ -535,6 +557,7 @@
+     "Switch conversation": "Switch conversation",
+     "Symbol": "Symbol",
+     "System theme": "System theme",
++    "System-defined fields keep their name and cannot be deactivated. Their settings can change, and an inactive one can be reactivated.": "System-defined fields keep their name and cannot be deactivated. Their settings can change, and an inactive one can be reactivated.",
+     "Task": "Task",
+     "Tasks": "Tasks",
+     "Tell us more (optional)": "Tell us more (optional)",

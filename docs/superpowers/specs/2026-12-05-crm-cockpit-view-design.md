@@ -546,7 +546,8 @@ The design:
   `MISURA.DUE@` and `misura.due.lavoro@`, kept all three once; `+39 011 555 9001` matched the stored
   `+390115559001`. Proposable upstream with the Italian.
 - **Rows without the match value** (a contact with no email) are created through the existing
-  `POST /api/crm/{entity}`.
+  `POST /api/crm/{entity}`, only when no record of the entity holds their name; a namesake stops
+  the row (`crm_name_exists`, 2026-12-05, the operator's rule against implicit duplicates).
 - **A people file's company column links the person (2026-12-05, measured).** A cell that reads as
   a web address is matched on the company's `domains` (`$has_any`, which canonicalises a full URL);
   anything else on its name. Relaticle's `$eq` on a name minds letter case and `$contains` does
@@ -603,8 +604,11 @@ The design:
 - **The agent's writes in Relaticle's activity log.** The bridge already sends
   `X-Aura-Actor-Run-Id` and `X-Aura-Actor-Role` (`bridge_actor.go:22-23`). The fork could record
   them so the log says "via Aura". Not designed here.
+  **Settled 2026-12-06 (plan 3, Task 5):** the overlay records them, beside Aura's token only, as
+  the activity's `aura` property, and the record panel shows "via Aura".
 - **`list-activity-tool` for Members.** Member lacks `activity.view`. Whether that refuses the
-  tool is unmeasured.
+  tool is unmeasured. **Measured 2026-12-06:** a Member reads one record's history
+  (`record_type` and `record_id`) and is refused across records.
 - **Backup.** Whether the appliance's backup dumps every database in Aura's Postgres, or only
   `aura`, is unchecked (prd.md §17). Plan 1 makes it dump `relaticle` too.
 - **IPv6 on the lab VM.** Unmeasured. The `ipv4` setting is harmless either way.

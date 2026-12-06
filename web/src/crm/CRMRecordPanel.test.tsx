@@ -37,6 +37,29 @@ describe('CRMRecordPanel', () => {
     expect(await within(panel).findByRole('button', { name: 'Modifica' })).toBeTruthy();
   });
 
+  it('opens the form only once the schema is in, so a save clears no field', async () => {
+    let release: () => void = () => undefined;
+    const holdSchema = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { sent } = stubCRM({ holdSchema });
+    renderCRM();
+    fireEvent.click(await screen.findByText('Marco Ferraris'));
+    const panel = await screen.findByRole('complementary', { name: 'Marco Ferraris' });
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Modifica' }));
+    expect(within(panel).queryByRole('form')).toBeNull();
+    expect(within(panel).getByRole('status').textContent).toBe('Carico il CRM...');
+    act(release);
+    const name = await within(panel).findByLabelText('Nome');
+    fireEvent.change(name, { target: { value: 'Marco Ferraris Jr' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Salva' }));
+    await waitFor(() => {
+      expect(sent).toEqual([
+        { method: 'PATCH', url: '/api/crm/people/p-1', body: { name: 'Marco Ferraris Jr' } },
+      ]);
+    });
+  });
+
   it("shows the CRM's own refusal of a save and keeps the form", async () => {
     stubCRM({ writeStatus: 422 });
     renderCRM();
@@ -114,10 +137,12 @@ describe('CRMRecordPanel', () => {
     const panel = await screen.findByRole('complementary', { name: 'Marco Ferraris' });
     expect(await within(panel).findByText('Chiamata con Marco')).toBeTruthy();
     expect(within(panel).getByText('<p>Vuole il preventivo</p>')).toBeTruthy();
+    expect(within(panel).getByText('5 dic 2026 · carla@aura.test')).toBeTruthy();
     const notes = urls.find((url) => url.startsWith('/api/crm/notes?')) ?? '';
     expect(new URL(notes, 'http://x').searchParams.get('filter')).toBe(
       JSON.stringify({ people: { $in: ['p-1'] } }),
     );
+    expect(new URL(notes, 'http://x').searchParams.get('include')).toBe('creator');
     fireEvent.click(within(panel).getByRole('button', { name: 'Aggiungi una nota' }));
     expect(await within(panel).findByText('Nuova nota')).toBeTruthy();
     fireEvent.change(within(panel).getByLabelText('Titolo'), {
@@ -139,6 +164,36 @@ describe('CRMRecordPanel', () => {
       });
     });
     expect(await within(panel).findByRole('button', { name: 'Aggiungi una nota' })).toBeTruthy();
+  });
+
+  it("names a note's image, and edits its title without sending a body it would lose", async () => {
+    const image = {
+      id: 'n-2',
+      attributes: {
+        title: 'Logo aziendale',
+        created_at: '2026-12-06T08:00:00.000000Z',
+        updated_at: '2026-12-06T08:00:00.000000Z',
+        custom_fields: {
+          body: '<p><img data-id="f-1" src="/media/f-1/logo.png?signature=x" alt="logo.png"> visto</p>',
+        },
+      },
+    };
+    const { sent } = stubCRM({ notes: [image] });
+    renderCRM();
+    fireEvent.click(await screen.findByText('Marco Ferraris'));
+    const panel = await screen.findByRole('complementary', { name: 'Marco Ferraris' });
+    expect(await within(panel).findByText('<p>🖼 logo.png visto</p>')).toBeTruthy();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Logo aziendale' }));
+    const form = await within(panel).findByRole('form', { name: 'Modifica' });
+    expect(within(form).getByRole('note').textContent).toContain("chiedi all'agente");
+    expect(within(form).queryByRole('textbox', { name: 'Testo' })).toBeNull();
+    fireEvent.change(within(form).getByLabelText('Titolo'), { target: { value: 'Logo' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Salva' }));
+    await waitFor(() => {
+      expect(sent).toEqual([
+        { method: 'PATCH', url: '/api/crm/notes/n-2', body: { title: 'Logo' } },
+      ]);
+    });
   });
 
   it("changes a task's status in place, and edits its title alone", async () => {

@@ -77,6 +77,9 @@ type MountOptions struct {
 	// BrowserBox admits the browser recipe's calls to the host and collects their downloads.
 	// Nil admits every call and collects nothing.
 	BrowserBox BrowserBox
+	// Admins tells the team CRM, on each call, whether its caller is an Aura administrator
+	// (crm_role.go). Nil seats everyone as a Member.
+	Admins Administrators
 }
 
 // MountManagedServerWithOptions opens a managed MCP server (stdio or streamable
@@ -122,10 +125,15 @@ func sendingMiddleware(policy bridgePolicy, owner string) []sdkmcp.Middleware {
 }
 
 // configureIdentityScopedHeaders is the single production assignment point for
-// host-derived memory headers. Non-identity mounts receive neither actor nor
-// recall metadata; identity-scoped mounts derive both fresh on every request.
-func configureIdentityScopedHeaders(options *mcp.SessionOptions, policy bridgePolicy) {
-	if policy.identityScoped {
+// host-derived headers. Non-identity mounts receive neither actor nor recall metadata;
+// identity-scoped mounts derive both fresh on every request, and the team CRM its
+// caller's role too.
+func configureIdentityScopedHeaders(options *mcp.SessionOptions, policy bridgePolicy, admins Administrators) {
+	switch {
+	case !policy.identityScoped:
+	case policy.recipeSource == mcp.SourceRecipeCRM:
+		options.HeaderFunc = crmHeaderFunc(admins)
+	default:
 		options.HeaderFunc = memoryHeaderFunc
 	}
 }
@@ -144,7 +152,7 @@ func mountManagedHTTPHost(processCtx, handshakeCtx context.Context, reg *tools.R
 		// D-10 (Phase 51): only an identity-scoped mount (the memory/arcadedb-mcp
 		// surface today) needs the host-derived actor on the wire at all -- gated
 		// the same way sendingMiddleware already gates identity binding.
-		configureIdentityScopedHeaders(&o, policy)
+		configureIdentityScopedHeaders(&o, policy, opts.Admins)
 		return mcp.OpenSDKSession(hctx, name, server, opts.Egress, o)
 	}
 	if policy.identityScoped {
