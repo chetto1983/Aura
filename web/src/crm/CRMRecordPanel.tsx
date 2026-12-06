@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pencil, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
+  accountQuery,
   fetchCRMRecord,
   fetchCRMSchema,
   fieldText,
@@ -15,7 +16,7 @@ import {
 import { CRMAvatar } from './CRMCells';
 import { CRMRecordActivity, type LinkedKind } from './CRMRecordActivity';
 import { CRMRecordHistory } from './CRMRecordHistory';
-import { startForm } from './crmForm';
+import { startForm, type CRMForm } from './crmForm';
 import { crmErrorText } from './crmModel';
 import { CRMRecordForm } from './CRMRecordForm';
 import { CRMRecordView } from './CRMRecordView';
@@ -56,6 +57,16 @@ export function CRMRecordPanel({ entity, id, schema, schemaError, onClose, onOpe
     queryFn: () => fetchCRMSchema(linked?.kind ?? 'notes'),
     enabled: linked !== null,
   });
+  // A task's assignees come only with a show: a list expands no to-many relation. A new task is
+  // its writer's.
+  const task = linked?.kind === 'tasks' ? linked.record : undefined;
+  const account = useQuery({ ...accountQuery, enabled: task === null });
+  const taskRecord = useQuery({
+    queryKey: ['crm', 'tasks', 'record', task?.id, 'assignees'],
+    queryFn: () => fetchCRMRecord('tasks', task?.id ?? '', ['assignees']),
+    enabled: task != null,
+    retry: false,
+  });
   const record = useQuery({
     queryKey: ['crm', entity, 'record', id],
     queryFn: () => fetchCRMRecord(entity, id ?? '', RECORD_INCLUDE[entity]),
@@ -72,6 +83,23 @@ export function CRMRecordPanel({ entity, id, schema, schemaError, onClose, onOpe
     void client.invalidateQueries({ queryKey: ['crm'] });
     if (creating) onOpen(entity, next.id);
   }
+
+  /** Where the note's or task's form starts, once what it needs has arrived. */
+  function linkedStart(): CRMForm | undefined {
+    if (linked === null || linkedSchema.data === undefined) return undefined;
+    if (task === undefined)
+      return startForm(linked.kind, linked.record ?? undefined, linkedSchema.data);
+    if (task === null) {
+      if (account.isPending) return undefined;
+      return {
+        ...startForm('tasks', undefined, linkedSchema.data),
+        assignee: account.data?.user.id ?? '',
+      };
+    }
+    const shown = taskRecord.data?.data;
+    return shown === undefined ? undefined : startForm('tasks', shown, linkedSchema.data);
+  }
+  const start = linkedStart();
 
   function linkedSaved() {
     setLinked(null);
@@ -122,7 +150,13 @@ export function CRMRecordPanel({ entity, id, schema, schemaError, onClose, onOpe
           {crmErrorText(record.error, t)}
         </p>
       )}
+      {taskRecord.isError && (
+        <p role="alert" className="px-4 py-3 text-sm text-danger">
+          {crmErrorText(taskRecord.error, t)}
+        </p>
+      )}
       {linked !== null && id !== null ? (
+        start !== undefined &&
         linkedSchema.data !== undefined && (
           <>
             <h3 className="px-4 pt-3 text-sm font-semibold break-words text-text">
@@ -133,7 +167,7 @@ export function CRMRecordPanel({ entity, id, schema, schemaError, onClose, onOpe
               entity={linked.kind}
               id={linked.record?.id ?? null}
               schema={linkedSchema.data}
-              start={startForm(linked.kind, linked.record ?? undefined, linkedSchema.data)}
+              start={start}
               {...(linked.record === null ? { links: linkTo(entity, id) } : {})}
               onCancel={() => {
                 setLinked(null);

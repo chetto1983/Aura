@@ -33,6 +33,7 @@ const crmBase = "/api/crm"
 func (s *Server) registerCRMRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+crmBase+"/pipeline", s.crmRoute(s.handleCRMPipeline))
 	mux.HandleFunc("GET "+crmBase+"/search", s.crmRoute(s.handleCRMSearch))
+	mux.HandleFunc("GET "+crmBase+"/account", s.crmRoute(s.handleCRMAccount))
 	mux.HandleFunc("GET "+crmBase+"/schema/{entity}", s.crmRoute(s.handleCRMSchema))
 	mux.HandleFunc("GET "+crmBase+"/{entity}", s.crmRoute(s.handleCRMList))
 	mux.HandleFunc("GET "+crmBase+"/{entity}/{id}", s.crmRoute(s.handleCRMShow))

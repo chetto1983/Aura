@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { CRMEntity, CRMKind } from './crmApi';
 import { crmErrorText } from './crmModel';
-import { ownerOf, searchCRM, type CRMSearchHit } from './crmSearch';
+import { searchCRM, type CRMSearchHit } from './crmSearch';
+import { useOpenOwner } from './useOpenOwner';
 import { useSettled } from './useSettled';
 import { Button } from '@/components/ui/button';
 import {
@@ -73,12 +74,7 @@ function SearchBox({ onOpen }: { readonly onOpen: (entity: CRMEntity, id: string
     retry: false,
   });
   // A task or a note has no panel of its own: its first person, company or deal opens.
-  const owner = useMutation({
-    mutationFn: (hit: CRMSearchHit & { entity: 'tasks' | 'notes' }) => ownerOf(hit.entity, hit.id),
-    onSuccess: (record) => {
-      if (record !== null) onOpen(record.entity, record.id);
-    },
-  });
+  const owner = useOpenOwner(onOpen);
 
   function choose(hit: CRMSearchHit) {
     if (hit.entity === 'tasks' || hit.entity === 'notes')

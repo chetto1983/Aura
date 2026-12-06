@@ -126,6 +126,34 @@ const SCHEMAS: Record<string, unknown> = {
   },
 };
 
+/** Carla's open tasks, as `assigned_to_me` answers them, sorted by due date. */
+const MINE = [
+  {
+    id: 't-2',
+    attributes: {
+      title: 'Mandare il preventivo',
+      custom_fields: { due_date: '2026-12-01T00:00:00.000000Z' },
+    },
+  },
+  {
+    id: 't-4',
+    attributes: {
+      title: 'Confermare la consegna',
+      custom_fields: { due_date: '2026-12-07T00:00:00.000000Z' },
+    },
+  },
+  TASK,
+  { id: 't-3', attributes: { title: 'Aggiornare il listino', custom_fields: { due_date: null } } },
+];
+
+const ACCOUNT = {
+  user: { id: 'u-me', name: 'carla@aura.test', timezone: 'Europe/Rome' },
+  members: [
+    { id: 'u-me', name: 'carla@aura.test' },
+    { id: 'u-2', name: 'bruno@aura.test' },
+  ],
+};
+
 function page(items: readonly unknown[]) {
   return { items, page: 1, per_page: 25, total: items.length, has_more: false };
 }
@@ -214,6 +242,8 @@ export function stubCRM(
     readonly holdSchema?: Promise<void>;
     /** The first schema read fails. */
     readonly failSchema?: boolean;
+    /** The tasks `assigned_to_me` answers. */
+    readonly mine?: readonly unknown[];
   } = {},
 ) {
   const urls: string[] = [];
@@ -279,8 +309,15 @@ export function stubCRM(
           truncated: true,
         });
       }
+      if (path === '/api/crm/account') return json(ACCOUNT);
       if (path === '/api/crm/tasks/t-1')
-        return json({ data: { ...TASK, people: [{ id: 'p-1', name: 'Marco Ferraris' }] } });
+        return json({
+          data: {
+            ...TASK,
+            people: [{ id: 'p-1', name: 'Marco Ferraris' }],
+            assignees: [{ id: 'u-2', name: 'bruno@aura.test' }],
+          },
+        });
       if (path === '/api/crm/notes/n-1') return json({ data: NOTE });
       if (path === '/api/crm/pipeline')
         return json({
@@ -309,7 +346,8 @@ export function stubCRM(
       }
       if (path === '/api/crm/companies') return json(page([COMPANY, OTHER_COMPANY]));
       if (path === '/api/crm/notes') return json(page(opts.notes ?? [NOTE]));
-      if (path === '/api/crm/tasks') return json(page([TASK]));
+      if (path === '/api/crm/tasks')
+        return json(page(url.includes('assigned_to_me') ? (opts.mine ?? MINE) : [TASK]));
       return json(page([]));
     }),
   );

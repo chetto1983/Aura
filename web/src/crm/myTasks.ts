@@ -1,0 +1,55 @@
+import type { CRMFilter, CRMSchema } from './crmApi';
+
+/** The names Relaticle gives a task's done status in the locales it ships
+ * (`TaskField::doneNames`, read 2026-12-06): its summary leaves that option out of the tasks due,
+ * and so does the cockpit. */
+const DONE_NAMES: ReadonlySet<string> = new Set([
+  'Done',
+  'Erledigt',
+  'Hecha',
+  'Terminé',
+  'Completata',
+]);
+
+/** The status option that marks a task done, null when the workspace has none. */
+export function doneOption(schema: CRMSchema | undefined): string | null {
+  const options = schema?.custom_fields.status?.options ?? [];
+  return options.find((option) => DONE_NAMES.has(option.label))?.id ?? null;
+}
+
+/** The tasks assigned to the person who reads, as Relaticle knows them (`assigned_to_me`), less
+ * the done ones. */
+export function mineFilter(done: string | null): CRMFilter {
+  const mine = { assigned_to_me: { $eq: true } };
+  return done === null ? mine : { ...mine, custom_fields: { status: { $not_in: [done] } } };
+}
+
+export const DUE_GROUPS = ['overdue', 'today', 'week', 'later', 'none'] as const;
+export type DueGroup = (typeof DUE_GROUPS)[number];
+
+/** The day it is now in a time zone, as YYYY-MM-DD (the format en-CA writes). */
+export function dayIn(timeZone: string, now: Date): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now);
+}
+
+function addDays(day: string, days: number): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+/** Where a task falls by its due day. The week is Relaticle's own: the seven days from today
+ * (`CrmSummaryQuery`). The cockpit writes a due date as a day at midnight UTC, so the day is the
+ * date's first ten characters. */
+export function dueGroup(due: unknown, today: string): DueGroup {
+  if (typeof due !== 'string' || due === '') return 'none';
+  const day = due.slice(0, 10);
+  if (day < today) return 'overdue';
+  if (day === today) return 'today';
+  return day < addDays(today, 7) ? 'week' : 'later';
+}

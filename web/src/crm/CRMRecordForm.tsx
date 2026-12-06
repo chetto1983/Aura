@@ -24,6 +24,7 @@ import {
   type Relation,
 } from './crmForm';
 import { crmErrorText } from './crmModel';
+import { CRMAssignee } from './CRMAssignee';
 import { CRMRecordPicker, type PickedEntity } from './CRMRecordPicker';
 import { CRMRichText } from './CRMRichText';
 import { mailEditorDrops } from '@/components/mailHtml';
@@ -133,6 +134,17 @@ export function CRMRecordForm({
             />
           </Field>
         ))}
+        {entity === 'tasks' && (
+          <Field id={`${base}-assignee`} label={t('crm.mine.assignee')}>
+            <CRMAssignee
+              id={`${base}-assignee`}
+              value={form.assignee}
+              onChange={(assignee) => {
+                setForm((current) => ({ ...current, assignee }));
+              }}
+            />
+          </Field>
+        )}
         {Object.entries(schema.custom_fields).map(([code, field]) => (
           <Field key={code} id={`${base}-${code}`} label={field.name}>
             <FieldInput
