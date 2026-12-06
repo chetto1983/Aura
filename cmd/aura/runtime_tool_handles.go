@@ -60,5 +60,8 @@ type runtimeToolHandles struct {
 	// recipe's calls read it (prd.md §12). Nil on the paths with no live view, which then
 	// refuse nothing.
 	Browser *browsercontrol.Registry
+	// Admins answers whether a CRM caller is an Aura administrator, on each call. Nil where
+	// there is no database, which seats everyone as a Member.
+	Admins mcptools.Administrators
 	mediaToolHandles
 }

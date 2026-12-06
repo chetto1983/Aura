@@ -4031,6 +4031,24 @@ pass. This does not prove the production wiring line: both identities were provi
 harness with a fake Telegram, because `aura identity create` and the cockpit need a real bot. It
 does not prove the lab VM either, or a real model.
 
+**Aura's administrator is the CRM's Admin, from the next call (prd.md §13, 2026-12-06).** Every
+identity was a Member of the team workspace, so nobody could hold Relaticle's Admin powers: custom
+fields, members, force delete, the whole workspace's activity. The token is the wrong carrier: it
+lives 12 hours (`sessionIdleTTL`) and is reused, so a role in it would outlive a demotion by up to
+12 hours. Each call to the `crm` mount and the REST upsert now carries `X-Aura-Identity-Role`,
+`admin` for the `identity.create` holder, read from Aura's database on that call, and `member`
+otherwise, also when the lookup fails. LibreChat resolves `{{LIBRECHAT_USER_ROLE}}` in a header
+the same way. The overlay's guard trusts it only beside a verified token and seats it through
+Relaticle's own `UpdateWorkspaceMemberRole`, writing only a change; anything but `admin` is
+Member. No other MCP server is sent the header. Measured on the local stack, with this session
+as the model: the operator's agent read `list-activity-tool` across the workspace; Carla's was
+refused ("Your workspace role cannot read activity across records"); `aura identity grant carla
+identity.create` made her next call Admin, and the revoke made the next one Member again, with no
+restart and no new token. Relaticle's log showed only those changes, with none back and forth
+through the turns, the cockpit's reads and two imports. The cockpit's API refuses to grant
+`identity.create`; the host's CLI is the way. This does not prove the lab VM, a real model, or a
+role change during a call already in flight, which keeps the role it started with.
+
 **People and companies come into the CRM from a CSV file or the person's own address book (prd.md
 §13, 2026-12-05).** The cockpit's Contatti and Aziende import a CSV file (papaparse in the browser,
 `;` from Italian Excel included, at most 1,000 rows and 5 MB), and Contatti also imports chosen

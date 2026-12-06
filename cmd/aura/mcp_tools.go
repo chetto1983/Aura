@@ -17,6 +17,7 @@ import (
 
 	"github.com/chetto1983/aura/internal/agent/mcptools"
 	"github.com/chetto1983/aura/internal/config"
+	"github.com/chetto1983/aura/internal/identity"
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/mcp"
 	mcpmanager "github.com/chetto1983/aura/internal/mcp/manager"
@@ -267,6 +268,7 @@ func mcpMountOptions(ctx context.Context, strict bool, server mcp.ManagedServer,
 		Elicitation: handles.Elicitation,
 		Browser:     browserControl(handles.Browser),
 		BrowserBox:  handles.BrowserBox,
+		Admins:      handles.Admins,
 	}
 }
 
@@ -277,6 +279,15 @@ func browserControl(r *browsercontrol.Registry) mcptools.BrowserControl {
 		return nil
 	}
 	return r
+}
+
+// crmAdmins keeps a nil store a nil interface, as browserControl does: a typed nil would
+// read as wired and panic on the first CRM call.
+func crmAdmins(store *identity.Store) mcptools.Administrators {
+	if store == nil {
+		return nil
+	}
+	return store
 }
 
 // stdioMountOptions carries the runtime choices needed by a stdio-configured server.
