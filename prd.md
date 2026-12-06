@@ -4204,6 +4204,24 @@ shows first in the dialog and the panel. This does not prove the lab VM, the num
 live (their controls are the panel's existing ones), the 50-field cap, or two administrators
 editing the same field at once.
 
+**A record's history tells the agent's changes from the person's own (prd.md §13, 2026-12-06).**
+Relaticle's activity log records who changed a record, when, through which channel, and each
+field's old and new value. The channel reads `mcp` for the cockpit's clicks and for the agent's
+calls alike, because both reach Relaticle over the identity's MCP session. What tells them apart is
+the actor the bridge already sends on an agent's call only, `X-Aura-Actor-Run-Id` (the run's
+request id) and `X-Aura-Actor-Role`. The overlay's guard binds them once Aura's token is verified,
+and `aura.patch` makes `StampsActivity`, the one place both of Relaticle's write paths stamp a row,
+store them as the row's `aura` property, and `ListActivityTool` return it. The cockpit reads one
+record's history through `GET /api/crm/history/{entity}/{id}` and shows it in the record panel, with
+"via Aura" on the agent's saves. Measured on the local stack: a Member reads one record's history
+and is refused across records; a click and an agent's turn on one contact gave four entries, only
+the agent's marked "via Aura", and its stored run id was the `request_id` of that call in
+`aura.tool_invocations`; Carla saw the same history. The live tier pins it: the agent's two updates,
+the second touching a custom field only, carry the run; a click and a call with an unknown actor
+role carry none. This does not prove the lab VM, the history of a record older than 30 days
+(Relaticle reads back no further), a worker's call (`actor: worker`), or Relaticle's own UI, which
+no Aura identity uses.
+
 ### Mail accounts: connect and repair in Settings — measured 2026-11-23
 
 **Where accounts are managed.** Every identity adds and repairs its mailboxes in Settings → «Posta e calendario»

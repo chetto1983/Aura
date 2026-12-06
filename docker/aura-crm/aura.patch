@@ -161,3 +161,41 @@ diff -ru a/app/Support/Media/MediaLookup.php b/app/Support/Media/MediaLookup.php
                      continue;
                  }
  
+diff -ru a/app/Support/ActivityLog/StampsActivity.php b/app/Support/ActivityLog/StampsActivity.php
+--- a/app/Support/ActivityLog/StampsActivity.php
++++ b/app/Support/ActivityLog/StampsActivity.php
+@@ -36,6 +36,12 @@
+         $activity->properties = ($activity->properties ?? new Collection)
+             ->put(Activity::SOURCE_PROPERTY, CurrentSource::get()->value);
+ 
++        // Aura's agent run behind the request, bound by the overlay's guard (App\Auth\AuraActor).
++        $aura = Context::getHidden('aura_actor');
++        if (is_array($aura)) {
++            $activity->properties = $activity->properties->put('aura', $aura);
++        }
++
+         $administratorId = resolve(Impersonator::class)->administratorId(request())
+             ?? Context::getHidden('impersonated_by');
+ 
+diff -ru a/app/Mcp/Tools/ListActivityTool.php b/app/Mcp/Tools/ListActivityTool.php
+--- a/app/Mcp/Tools/ListActivityTool.php
++++ b/app/Mcp/Tools/ListActivityTool.php
+@@ -261,6 +261,7 @@
+         $subjectType = (string) $base->subject_type;
+         $subjectId = (string) $base->subject_id;
+         $entity = CrmEntity::tryFrom($subjectType);
++        $properties = $this->mergedProperties($group);
+ 
+         return [
+             'at' => $this->occurredAt($user, $base)->toIso8601String(),
+@@ -275,7 +276,9 @@
+                     ? $this->urls->build($entity, $subjectId, $user->currentWorkspace)
+                     : null,
+             ],
+-            'changes' => $this->changes($this->mergedProperties($group)),
++            'changes' => $this->changes($properties),
++            // Aura's agent run behind the save, null for a person's own click (StampsActivity).
++            'aura' => is_array($properties['aura'] ?? null) ? $properties['aura'] : null,
+         ];
+     }
+ 

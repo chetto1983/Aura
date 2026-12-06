@@ -303,3 +303,46 @@ and 201 passed through, 403/404/422 mapped, bodies refused); the dialog's tests 
   and the panel. Not changed here: ordering fields is not in this task.
 - The 50-field and 50-choice caps, and two administrators editing one field at once.
 - Relaticle's refusals are in English (its validator's messages).
+
+# Task 5: a record's history, and "via Aura" (2026-12-06)
+
+## Tree and stack
+
+- The working tree of this task's commit, on `230a570`, built into the daemon with the web bundle
+  built from the same tree.
+- The cloud container of Task 1. Relaticle 3.14.1 with this task's overlay and patch
+  (`aura-crm:green`, rebuilt from the tree), on `aura_crm`. Aura on `aura_e2e`: the operator holds
+  `identity.create`, Carla does not.
+- The cockpit driven by Playwright (Chromium). The agent's turn played with the model-in-the-loop
+  skill: it proves what Aura sends and records, not what a real model would do.
+
+## What was measured
+
+| Step | What happened | Evidence |
+|---|---|---|
+| Before the change: a Member's `list-activity-tool` on one record | Answered, 3 entries, each `source: mcp`; the agent's update and a click identical | the live tier's new step, red, against the image without the change |
+| The operator creates `[aura-misura] Cronologia Rossi` and edits name, company and Qualifica through `/api/crm` | Two entries; Relaticle names the company ("Azienda: vuoto → Logistica Adriatica") and labels the custom field in Italian; `Name` comes in English | `GET /api/crm/history/people/{id}` |
+| The operator edits Qualifica in the panel (click) | `PATCH` 200; a new entry "Qualifica: Buyer → Responsabile acquisti", no badge. Its event read `custom_field_changes`, raw, in the first build: translated since | `click-panel.png`; the browser's writes |
+| The operator's agent turn: `crm__update-people-tool`, job title "Direttore acquisti" | `ok`, no card; ledger `request_id` `01a24ae7-e8ca-7114-98ad-f2bbf4895e68` | `aura.tool_invocations` (`c-agent`) |
+| The stored row | `properties.aura` = `{"run":"01a24ae7-e8ca-7114-98ad-f2bbf4895e68","actor":"parent"}`, the same id; the click's rows have none | `activity_log` |
+| The panel, operator | Four entries, newest first; only the agent's marked "via Aura", title "Fatta dall'agente di Aura per conto di operator@aura.test" | `look-panel.png` |
+| The panel, Carla (Member) | The same four entries and badge | `carla-panel.png` |
+| Live tier, `a record's history tells the agent from a click` | A Member's create (no actor), the agent's update and a custom-field-only update (actor `parent`), an update with role `owner`: the two agent entries carry the run, the others none | `go test -tags mcp_live_integration -run TestCRMLive ./internal/webauth/` |
+| Cleanup | The person deleted; its 7 history rows deleted; the conversation deleted; 32 history rows left by earlier runs' `[aura-misura]` records removed too (31 of records already deleted, 1 of Task 4's test field on a seeded person); 0 left | SQL counts |
+
+## Gates
+
+The `mcptools` tests (the `history` verb reaches `list-activity-tool` with the entity's type and
+30 days, whatever the browser sends); the `agui` tests (`/api/crm/history/{entity}/{id}` with its
+page; bad pages and ids refused before any call); `CRMRecordHistory.test.tsx` (the badge only on
+the agent's entry, older pages on demand); the whole `web/src/crm` suite (124), `oxlint`, `tsc`,
+`prettier`, `go vet` (with the live tag), `golangci-lint`, `go test -race` on `agui`, `mcptools`,
+`mcp`, and the live tier.
+
+## What this does not prove
+
+- Not the lab VM, not a real model.
+- More than 30 days back: Relaticle's activity tool reads no further, and the panel says so.
+- A worker's call: the actor `worker` is stored the same way, not exercised.
+- Task 4's verification said nothing was left: one history row of its test field remained, removed
+  here.

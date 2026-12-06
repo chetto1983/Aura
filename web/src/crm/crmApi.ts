@@ -188,6 +188,36 @@ export function deleteCRMRecord(entity: CRMKind, id: string): Promise<unknown> {
   return sendJSON('DELETE', `${crmBase}/${entity}/${encodeURIComponent(id)}`);
 }
 
+/** One save in a record's history, as Relaticle's activity tool reads it back. */
+export interface CRMHistoryEntry {
+  readonly at: string;
+  readonly by: string;
+  readonly event: string;
+  readonly changes: readonly {
+    readonly field: string;
+    readonly old: string | null;
+    readonly new: string | null;
+  }[];
+  /** Aura's agent run behind the save; null for a person's own change. */
+  readonly aura: { readonly run: string; readonly actor: string } | null;
+}
+
+export interface CRMHistoryPage {
+  readonly items: readonly CRMHistoryEntry[];
+  readonly next_page: number | null;
+}
+
+/** A record's history over the last 30 days (Relaticle's limit), newest save first, 25 a page. */
+export function fetchCRMHistory(
+  entity: CRMEntity,
+  id: string,
+  page: number,
+): Promise<CRMHistoryPage> {
+  return getJSON<CRMHistoryPage>(
+    `${crmBase}/history/${entity}/${encodeURIComponent(id)}?page=${String(page)}`,
+  );
+}
+
 /** A record's notes or tasks, the newest first: one page of 25. */
 export function fetchLinked(
   kind: 'notes' | 'tasks',

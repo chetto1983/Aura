@@ -45,7 +45,7 @@ func TestCRMTableNamesOnlyServedTools(t *testing.T) {
 			}
 		}
 	}
-	for _, name := range []string{crmSchemaTool, crmAggregateTool} {
+	for _, name := range []string{crmSchemaTool, crmAggregateTool, crmActivityTool} {
 		if !served[name] {
 			t.Errorf("%s is not in the pinned tool list", name)
 		}
@@ -78,6 +78,10 @@ func TestCRMRoutesReachOnlyTheirTool(t *testing.T) {
 		{"notes", mcp.CRMSchema, nil, crmSchemaTool, map[string]any{"entity_type": "note"}},
 		{"people", mcp.CRMSchema, map[string]any{"entity_type": "company"}, crmSchemaTool, map[string]any{"entity_type": "people"}},
 		{"opportunities", mcp.CRMPipeline, map[string]any{"group_by": "company"}, crmAggregateTool, map[string]any{"group_by": "stage"}},
+		{"companies", mcp.CRMHistory, map[string]any{"record_id": "01co", "page": 2, "record_type": "people", "days": 1},
+			crmActivityTool, map[string]any{"record_id": "01co", "page": float64(2), "record_type": "company", "days": float64(30)}},
+		{"notes", mcp.CRMHistory, map[string]any{"record_id": "01no"},
+			crmActivityTool, map[string]any{"record_id": "01no", "record_type": "note", "days": float64(30)}},
 		{"people", mcp.CRMCreate, map[string]any{"name": json.RawMessage(`"Laura"`), "company_id": "01co"},
 			"create-people-tool", map[string]any{"company_id": "01co", "name": "Laura"}},
 		{"companies", mcp.CRMUpdate, map[string]any{"id": "01co", "account_owner_id": nil,

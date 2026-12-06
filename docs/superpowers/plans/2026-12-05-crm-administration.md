@@ -129,6 +129,27 @@ Shallow clones read 2026-12-06, LibreChat at `7b580c4`, Hermes at `55f5ea18`:
    relation loaded as null for an inactive field, then reads `->type` on null. The patch skips a
    value whose field did not load, as `RecordNameResolver` and `FormatsCustomFields` already do.
    It is a candidate for an upstream fix.
+14. **"Via Aura" is the actor the bridge already sends, recorded beside Aura's token** (Task 5,
+   2026-12-06). Measured: Relaticle's activity log records a `source` channel, and it reads `mcp`
+   for the cockpit's clicks and the agent's calls alike, since both reach Relaticle over the same
+   MCP session. What tells them apart is `X-Aura-Actor-Run-Id` and `X-Aura-Actor-Role`, which the
+   bridge sends on the agent's calls (the run's request id) and never on the cockpit's, whose
+   request has no run. The overlay's guard binds them in Laravel's hidden context once Aura's token
+   is verified (`AuraActor`); `StampsActivity`, patched, writes them as the property `aura` of every
+   row of the request. That is the one place both of Relaticle's write paths meet: Spatie's
+   `beforeLogging` hook misses the custom-field rows `LabelledChangeLog` inserts in bulk.
+   `ListActivityTool`, patched, returns `aura` with each entry. Threat: a person passing their own
+   click off as the agent's, or the reverse. What contains it: only Aura's daemon holds tokens, and
+   the run id is never a model's argument.
+15. **A Member reads one record's history; only Admin reads across records.** Measured live:
+   `list-activity-tool` with `record_type` and `record_id` answers a Member; without them it
+   refuses ("Your workspace role cannot read activity across records"). The panel always names the
+   record, so Carla sees the same history as the operator. Relaticle reads back 30 days at most
+   (`MAX_DAYS`); the panel says so when there is nothing.
+16. **The panel shows what Relaticle returns.** Who, when, the event, each field's old and new value
+   (Relaticle already resolves a company id to its name and labels custom fields in Italian), and a
+   "via Aura" badge. Only the two native labels Relaticle leaves in English (`Name`, `Title`) and the
+   event names are translated in the cockpit.
 
 ## File structure
 
@@ -152,7 +173,11 @@ Shallow clones read 2026-12-06, LibreChat at `7b580c4`, Hermes at `55f5ea18`:
   `internal/agui/crm_settings_api.go`; `web/src/crm/settings/` (`settingsApi.ts`, the stages' API
   moved there from `crmApi.ts`; `CRMFieldSettings.tsx`, `fieldDraft.ts`); the live leg in
   `internal/webauth/mcp_crm_settings_live_integration_test.go`.
-- Task 5: `docker/aura-crm/overlay/…`, `web/src/crm/`.
+- Task 5: the overlay's `app/Auth/AuraActor.php`, bound in `AuraServiceProvider.php`; the
+  `StampsActivity` and `ListActivityTool` hunks of `aura.patch`; the `history` verb in
+  `internal/agent/mcptools/crm_caller.go`; `GET /api/crm/history/{entity}/{id}` in
+  `internal/agui/crm_api.go`; `web/src/crm/CRMRecordHistory.tsx`; the live leg in
+  `internal/webauth/mcp_crm_activity_live_integration_test.go`.
 
 ## Task 1: The CRM's files on Garage, in the nightly backup
 
@@ -209,9 +234,10 @@ Shallow clones read 2026-12-06, LibreChat at `7b580c4`, Hermes at `55f5ea18`:
 
 ## Task 5: "Via Aura" and a record's history
 
-- [ ] Measure first: whether a Member may call `list-activity-tool`.
-- [ ] The overlay records `X-Aura-Actor-Run-Id` and `X-Aura-Actor-Role` in the activity's
-  properties.
-- [ ] The record panel lists the record's activity: who, when, what changed, and "via Aura" for
-  the agent's calls.
-- [ ] Live: a click and an agent's call on the same record, told apart in the panel.
+- [x] Measure first: whether a Member may call `list-activity-tool` (decision 15).
+- [x] The overlay records `X-Aura-Actor-Run-Id` and `X-Aura-Actor-Role` in the activity's
+  properties (decision 14).
+- [x] The record panel lists the record's activity: who, when, what changed, and "via Aura" for
+  the agent's calls (decision 16).
+- [x] Live: a click and an agent's call on the same record, told apart in the panel.
+  `docs/superpowers/verification/2026-12-05-crm-administration.md`, Task 5.
