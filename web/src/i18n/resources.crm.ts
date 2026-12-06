@@ -101,6 +101,7 @@ export const crmEn = {
       beforeThisMonth: 'Before this month',
       beforeLastMonth: 'Before last month',
       flags: 'Only',
+      mine: 'Mine',
       clear: 'Clear filters',
     },
     form: {
@@ -383,6 +384,7 @@ export const crmIt = {
       beforeThisMonth: 'Prima di questo mese',
       beforeLastMonth: 'Prima del mese scorso',
       flags: 'Solo',
+      mine: 'Le mie',
       clear: 'Togli i filtri',
     },
     form: {

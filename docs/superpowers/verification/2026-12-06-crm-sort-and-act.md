@@ -78,3 +78,34 @@ two entries naming the field.
   the colours for the chips.
 - A checkbox-list field, which the cockpit reads and filters as tags but does not create.
 - The lab VM.
+
+# Task 3: a company's owner, and "Le mie" (2026-12-06)
+
+## Tree and stack
+
+As Task 1, on `569ebb9` with this task's working tree.
+
+## Measured before building
+
+| Question | Answer | How |
+|---|---|---|
+| Who owns a new company? | nobody: `CreateCompany` writes `account_owner_id` only when given | `app/Actions/Company/CreateCompany.php` |
+| Owners on people and deals | none: only `creator` | the schemas' `filterable_fields` |
+| The owner filter | `accountOwner` `$in` member ids | the companies' schema; 0 before this task, none owned |
+
+## What was measured
+
+| Step | What happened | Evidence |
+|---|---|---|
+| Carla: Cantine Dal Molin, Modifica, Responsabile "carla@aura.test (tu)", Salva | `PATCH` 200 `{"account_owner_id": <her id>}`; the panel's Responsabile reads her | the request log; Playwright |
+| Carla: Nuova azienda | Responsabile starts at "carla@aura.test (tu)"; the POST carries her id | the request log |
+| Carla: "Le mie" | 2 record: Cantine Dal Molin, [aura-misura] Vetreria | the footer and grid; `p6t3-mine.png` |
+| The operator: "Le mie" | "Nessun record corrisponde ai filtri." | the status line |
+| The cockpit | the owner read and written (changed, cleared, given to a new company), "Le mie" sent with the reader's id and not without it | `npx vitest run src/crm` (166) |
+
+Cleanup: Cantine Dal Molin's owner cleared (200), the new company deleted (200).
+
+## What this does not prove
+
+- The lab VM.
+- Bruno's own view: the operator stood in as the other member.

@@ -57,10 +57,12 @@ export function CRMRecordPanel({ entity, id, schema, schemaError, onClose, onOpe
     queryFn: () => fetchCRMSchema(linked?.kind ?? 'notes'),
     enabled: linked !== null,
   });
-  // A task's assignees come only with a show: a list expands no to-many relation. A new task is
-  // its writer's.
+  const creating = id === null;
+  // A task's assignees come only with a show: a list expands no to-many relation. A new task, and
+  // a new company, are their writer's.
   const task = linked?.kind === 'tasks' ? linked.record : undefined;
-  const account = useQuery({ ...accountQuery, enabled: task === null });
+  const ownsNew = creating && entity === 'companies';
+  const account = useQuery({ ...accountQuery, enabled: task === null || ownsNew });
   const taskRecord = useQuery({
     queryKey: ['crm', 'tasks', 'record', task?.id, 'assignees'],
     queryFn: () => fetchCRMRecord('tasks', task?.id ?? '', ['assignees']),
@@ -74,7 +76,6 @@ export function CRMRecordPanel({ entity, id, schema, schemaError, onClose, onOpe
     retry: false,
   });
   const data = record.data?.data;
-  const creating = id === null;
   const title = creating ? t(`crm.form.new.${entity}`) : (data?.attributes.name ?? '');
 
   function saved(next: CRMShow['data']) {
@@ -100,6 +101,14 @@ export function CRMRecordPanel({ entity, id, schema, schemaError, onClose, onOpe
     return shown === undefined ? undefined : startForm('tasks', shown, linkedSchema.data);
   }
   const start = linkedStart();
+
+  /** Where the record's own form starts: a new company waits for the writer it is given to. */
+  function recordStart(): CRMForm | undefined {
+    const empty = startForm(entity, data, schema);
+    if (!ownsNew) return empty;
+    return account.isPending ? undefined : { ...empty, assignee: account.data?.user.id ?? '' };
+  }
+  const ownStart = recordStart();
 
   function linkedSaved() {
     setLinked(null);
@@ -180,7 +189,7 @@ export function CRMRecordPanel({ entity, id, schema, schemaError, onClose, onOpe
       ) : creating || (editing && data !== undefined) ? (
         // The form starts from the schema's fields: opened before the schema, it would start them
         // empty and a save would send each one as cleared.
-        schema === undefined ? (
+        schema === undefined || ownStart === undefined ? (
           schemaError !== null ? (
             <p role="alert" className="px-4 py-3 text-sm text-danger">
               {crmErrorText(schemaError, t)}
@@ -196,7 +205,7 @@ export function CRMRecordPanel({ entity, id, schema, schemaError, onClose, onOpe
             entity={entity}
             id={id}
             schema={schema}
-            start={startForm(entity, data, schema)}
+            start={ownStart}
             onCancel={() => {
               if (creating) onClose();
               else setEditing(false);

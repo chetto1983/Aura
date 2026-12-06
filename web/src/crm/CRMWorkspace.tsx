@@ -2,7 +2,13 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Plus, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { fetchCRMList, fetchCRMSchema, type CRMEntity, type CRMFilter } from './crmApi';
+import {
+  accountQuery,
+  fetchCRMList,
+  fetchCRMSchema,
+  type CRMEntity,
+  type CRMFilter,
+} from './crmApi';
 import { CRMExportButton } from './CRMExportButton';
 import { CRMAddressBookDialog } from './import/CRMAddressBookDialog';
 import { CRMImportDialog } from './import/CRMImportDialog';
@@ -98,6 +104,9 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
   const stages = schema.data?.custom_fields.stage?.options ?? [];
   const toggles = useMemo(() => toggleFields(schema.data), [schema.data]);
   const choices = useMemo(() => choiceFields(schema.data), [schema.data]);
+  // "Le mie" asks for the companies the reader owns, by their CRM id.
+  const account = useQuery({ ...accountQuery, enabled: entity === 'companies' });
+  const me = account.data?.user.id ?? null;
   const tags = useMemo(
     () => choices.filter((field) => field.many).map((field) => field.code),
     [choices],
@@ -262,8 +271,9 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
             filters={filters.chosen}
             toggles={toggles}
             choices={choices}
+            owned={entity === 'companies' && me !== null}
             onChange={(next) => {
-              setFilters({ chosen: next, filter: listFilter(next, new Date(), choices) });
+              setFilters({ chosen: next, filter: listFilter(next, new Date(), choices, me) });
               setPage(1);
             }}
           />

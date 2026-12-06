@@ -62,4 +62,11 @@ describe('the choice filters', () => {
     expect(hasFilters(off)).toBe(false);
     expect(listFilter(off, now, fields)).toBeNull();
   });
+
+  it('asks for the companies the reader owns, and for nothing without their id', () => {
+    const mine = { ...NO_FILTERS, mine: true };
+    expect(hasFilters(mine)).toBe(true);
+    expect(listFilter(mine, now, [], 'u-me')).toEqual({ accountOwner: { $in: ['u-me'] } });
+    expect(listFilter(mine, now, [], null)).toBeNull();
+  });
 });

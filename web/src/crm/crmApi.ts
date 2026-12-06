@@ -49,6 +49,8 @@ export interface CRMRecord {
   /** A task's assignees: a show carries them, a list cannot (Relaticle expands no to-many
    * relation on a list). */
   readonly assignees?: readonly CRMMember[];
+  /** A company's owner, when it is asked for. */
+  readonly accountOwner?: CRMMember | null;
 }
 
 export interface CRMPage {
@@ -70,7 +72,6 @@ export interface CRMShow {
     readonly people?: readonly CRMRelated[];
     readonly companies?: readonly CRMRelated[];
     readonly opportunities?: readonly CRMRelated[];
-    readonly accountOwner?: CRMMember | null;
   };
 }
 
