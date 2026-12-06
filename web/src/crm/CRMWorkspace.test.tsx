@@ -75,7 +75,13 @@ describe('CRMWorkspace', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Trattative' }));
     await screen.findByText('Linea di saldatura robotizzata');
     fireEvent.click(screen.getByRole('radio', { name: 'Elenco' }));
-    expect(await screen.findByText('Fase')).toBeTruthy();
+    // The sidebar names the stage too: the column is the grid's.
+    const grid = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>('.aura-crm-grid');
+      if (found === null) throw new Error('the list is not shown yet');
+      return found;
+    });
+    expect(await within(grid).findByText('Fase')).toBeTruthy();
     expect(screen.getByPlaceholderText('Cerca per nome')).toBeTruthy();
   });
 
@@ -145,6 +151,25 @@ describe('CRMWorkspace', () => {
     await waitFor(() => {
       expect(urls.at(-1)).not.toContain('filter=');
     });
+  });
+
+  it("filters the deals' list by any of the stages picked", async () => {
+    const { urls } = stubCRM();
+    renderCRM();
+    fireEvent.click(screen.getByRole('button', { name: 'Trattative' }));
+    fireEvent.click(await screen.findByRole('radio', { name: 'Elenco' }));
+    const stages = await screen.findByRole('region', { name: 'Fase' });
+    fireEvent.click(within(stages).getByRole('button', { name: 'Negoziazione/Revisione' }));
+    expect(await screen.findByText('Linea di saldatura robotizzata')).toBeTruthy();
+    fireEvent.click(within(stages).getByRole('button', { name: 'Prospezione' }));
+    await waitFor(() => {
+      expect(urls.at(-1)).toContain(
+        `filter=${encodeURIComponent('{"custom_fields":{"stage":{"$in":["neg","pro"]}}}')}`,
+      );
+    });
+    expect(
+      within(stages).getByRole('button', { name: 'Prospezione' }).getAttribute('aria-pressed'),
+    ).toBe('true');
   });
 
   it("opens a person's company from the person, and the person back from the company", async () => {

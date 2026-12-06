@@ -4374,6 +4374,16 @@ the operator's cockpit then showed it under "Prossimi 7 giorni", in the overview
 mie attività". This does not prove that a real model follows the skill: the replies were written
 by hand.
 
+**A list narrows by its choice fields (prd.md §13, 2026-12-06).** The sidebar of each list (the
+deals' list included, which had none) offers every choice field of the schema with its options:
+the options of one field are any of them, the fields all of them, as Atomic CRM's sidebar. The
+operator is the one Relaticle lists for the field's type (`CustomFieldFilterSchema`): `$in` for
+select, radio and toggle-buttons, `$has_any` for multi-select and checkbox-list, both by option id.
+Measured as Carla, with an `[aura-misura]` select of the operator's on companies set on three of
+six: one option listed 2, both 3, the filters cleared 6; the deals' list by Negoziazione/Revisione
+1, with Prospezione 2, as `/api/crm/pipeline` counts them. This does not prove a multi-select field
+live (plan 6, Task 2) or the lab VM.
+
 ### Mail accounts: connect and repair in Settings — measured 2026-11-23
 
 **Where accounts are managed.** Every identity adds and repairs its mailboxes in Settings → «Posta e calendario»

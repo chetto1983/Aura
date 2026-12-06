@@ -9,6 +9,7 @@ import { CRMImportDialog } from './import/CRMImportDialog';
 import { IMPORTABLE } from './import/csvImport';
 import { CRMFilterSidebar } from './CRMFilterSidebar';
 import {
+  choiceFields,
   hasFilters,
   listFilter,
   NO_FILTERS,
@@ -96,6 +97,7 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
   });
   const stages = schema.data?.custom_fields.stage?.options ?? [];
   const toggles = useMemo(() => toggleFields(schema.data), [schema.data]);
+  const choices = useMemo(() => choiceFields(schema.data), [schema.data]);
   // The fields come from the schema in either view: a list without them could not open a form.
   const failed = board !== null ? null : ((pipeline ? null : list.error) ?? schema.error);
 
@@ -251,12 +253,13 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
         </div>
       )}
       <div className="flex min-h-0 min-w-0 flex-1">
-        {board === null && !pipeline && entity !== 'opportunities' && (
+        {board === null && !pipeline && (
           <CRMFilterSidebar
             filters={filters.chosen}
             toggles={toggles}
+            choices={choices}
             onChange={(next) => {
-              setFilters({ chosen: next, filter: listFilter(next, new Date()) });
+              setFilters({ chosen: next, filter: listFilter(next, new Date(), choices) });
               setPage(1);
             }}
           />

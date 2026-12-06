@@ -1,22 +1,25 @@
 import type { ReactNode } from 'react';
-import { Clock, SlidersHorizontal } from 'lucide-react';
+import { Clock, ListFilter, SlidersHorizontal } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
   ACTIVITY_RANGES,
   hasFilters,
   NO_FILTERS,
+  pickChoice,
   type ActivityRange,
+  type ChoiceField,
   type CRMListFilters,
 } from './crmFilters';
 
 interface Props {
   readonly filters: CRMListFilters;
   readonly toggles: readonly (readonly [string, string])[];
+  readonly choices: readonly ChoiceField[];
   readonly onChange: (filters: CRMListFilters) => void;
 }
 
 /** Atomic CRM's filter sidebar: a click sets a filter, a second click takes it off. */
-export function CRMFilterSidebar({ filters, toggles, onChange }: Props) {
+export function CRMFilterSidebar({ filters, toggles, choices, onChange }: Props) {
   const { t } = useTranslation();
   const setActivity = (range: ActivityRange) => {
     onChange({ ...filters, activity: filters.activity === range ? null : range });
@@ -65,6 +68,24 @@ export function CRMFilterSidebar({ filters, toggles, onChange }: Props) {
           ))}
         </FilterGroup>
       )}
+      {choices.map((field) => (
+        <FilterGroup
+          key={field.code}
+          icon={<ListFilter aria-hidden="true" className="size-3.5" />}
+          title={field.name}
+        >
+          {field.options.map((option) => (
+            <FilterButton
+              key={option.id}
+              on={filters.choices[field.code]?.includes(option.id) ?? false}
+              label={option.label}
+              onClick={() => {
+                onChange(pickChoice(filters, field.code, option.id));
+              }}
+            />
+          ))}
+        </FilterGroup>
+      ))}
       {hasFilters(filters) && (
         <button
           type="button"
@@ -90,7 +111,7 @@ function FilterGroup({
   readonly children: ReactNode;
 }) {
   return (
-    <section className="flex flex-col gap-0.5">
+    <section aria-label={title} className="flex flex-col gap-0.5">
       <h2 className="mb-1 flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-text-muted">
         {icon}
         {title}
