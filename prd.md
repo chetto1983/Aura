@@ -4136,6 +4136,17 @@ stage left no duplicate and no gap. Relaticle sorts by `-created_at` then `id`, 
 not drift. SVAR's `virtualizeCards` stays off: it looped at a column's end and lost the scroll.
 This does not prove the lab VM, a phone, or two people moving deals at the same time.
 
+**The export writes every record (prd.md §13, 2026-12-06).** It read at most 8 pages and wrote
+"only the first 200" past that, a cap set while a 429 still failed. With the 429 waited out, it
+now reads the list as it is searched, filtered and sorted until its last page, says "n di N" from
+the first page's total, and stops on "Ferma". A stop, or a page that fails, hands over no file,
+since a partial file would pass for the whole list. Measured on the local stack with 300
+`[aura-misura]` contacts: 301 lines, 300 different names, while the agent read the same 300 in 12
+parallel calls; with the minute's 120 calls spent first, the first page waited about 56 s in the
+daemon and the file was whole, no `crm_busy`; "Ferma" during that wait left no file in the next
+70 s. This does not prove the lab VM, a proxy that cuts a request before 60 s, or tens of
+thousands of rows: the file is built in the browser's memory.
+
 ### Mail accounts: connect and repair in Settings — measured 2026-11-23
 
 **Where accounts are managed.** Every identity adds and repairs its mailboxes in Settings → «Posta e calendario»

@@ -59,8 +59,9 @@ option 2, taken by the operator on 2026-12-06.
 - `web/src/crm/CRMPipelineEnd.tsx` (new): the `cardListEnd` slot, sentinel and retry.
 - `web/src/crm/crmModel.ts`: `stageColumns` writes count and amount into the label and carries
   the column's paging state.
-- `web/src/crm/CRMPipeline.tsx`, `web/src/crm/CRMWorkspace.tsx`: the board reads by stage;
-  `fetchAllRecords` stays for the export until Task 2.
+- `web/src/crm/CRMPipeline.tsx`, `web/src/crm/CRMWorkspace.tsx`: the board reads by stage.
+- `web/src/crm/crmApi.ts` (`fetchAllRecords`, no cap, a signal and the progress),
+  `web/src/crm/CRMExportButton.tsx` ("n di N", "Ferma"): Task 2.
 - `web/src/test/crmServer.tsx`: the stub answers a stage filter.
 
 ## Task 1: the board reads each stage by pages
@@ -75,16 +76,16 @@ option 2, taken by the operator on 2026-12-06.
   `/api/crm/opportunities`. The column shows 25, then 50, then 60 as it scrolls; one deal moved
   to another stage leaves no duplicate and no gap; an empty stage says 0. Screenshots. Cleanup.
   ([verification](../verification/2026-12-06-crm-pipeline-paging.md))
-- [ ] Verification file, commit, push; stop for the operator.
+- [x] Verification file, commit, push; stop for the operator.
 
 ## Task 2: the export writes every record
 
-- [ ] Tests first: the export pages until the last, reports "n di N", stops on demand without a
+- [x] Tests first: the export pages until the last, reports "n di N", stops on demand without a
   file, and names a failed page.
-- [ ] No page cap for the export; progress and stop in `CRMExportButton`.
-- [ ] E2E: 300 `[aura-misura]` contacts exported while the agent reads the CRM, every row in the
-  file, no `crm_busy`. Cleanup.
-- [ ] Verification file, commit, push; stop for the operator.
+- [x] No page cap for the export; progress and stop in `CRMExportButton`.
+- [x] E2E: 300 `[aura-misura]` contacts exported while the agent reads the CRM, every row in the
+  file, no `crm_busy`. Cleanup. ([verification](../verification/2026-12-06-crm-pipeline-paging.md))
+- [x] Verification file, commit, push; stop for the operator.
 
 ## Task 3: touch on a phone
 
