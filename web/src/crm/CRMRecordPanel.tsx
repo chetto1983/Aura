@@ -14,6 +14,7 @@ import {
 } from './crmApi';
 import { CRMAvatar } from './CRMCells';
 import { CRMRecordActivity, type LinkedKind } from './CRMRecordActivity';
+import { CRMRecordHistory } from './CRMRecordHistory';
 import { startForm } from './crmForm';
 import { crmErrorText } from './crmModel';
 import { CRMRecordForm } from './CRMRecordForm';
@@ -179,6 +180,7 @@ export function CRMRecordPanel({ entity, id, schema, onClose, onOpen }: Props) {
                 setLinked({ kind, record });
               }}
             />
+            <CRMRecordHistory entity={entity} id={data.id} />
           </CRMRecordView>
         )
       )}

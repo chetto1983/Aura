@@ -15,6 +15,7 @@ const (
 	CRMCreate   = "create"
 	CRMUpdate   = "update"
 	CRMDelete   = "delete"
+	CRMHistory  = "history"
 )
 
 // CRMSearchArg carries a list's search text to the caller, which turns it into a filter on the

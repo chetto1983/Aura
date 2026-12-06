@@ -130,6 +130,8 @@ func TestCRMRoutesNameAnEntityAndAVerb(t *testing.T) {
 			map[string]any{"id": "01opp", "include": []string{"company", "notes"}}},
 		{"/api/crm/schema/tasks", "tasks", mcp.CRMSchema, nil},
 		{"/api/crm/pipeline", "opportunities", mcp.CRMPipeline, nil},
+		{"/api/crm/history/people/01pe", "people", mcp.CRMHistory, map[string]any{"record_id": "01pe", "page": 1}},
+		{"/api/crm/history/opportunities/01op?page=2", "opportunities", mcp.CRMHistory, map[string]any{"record_id": "01op", "page": 2}},
 	} {
 		records := &stubCRM{payload: mcp.ToolPayload{Text: `{}`}}
 		rec := crmGet(t, crmServer(records), "id-1", c.target)
@@ -161,6 +163,8 @@ func TestCRMRoutesRefuseBadInput(t *testing.T) {
 		"/api/crm/people/01abc?include=Notes",
 		"/api/crm/people/" + url.PathEscape("../x"),
 		"/api/crm/people/" + strings.Repeat("a", 65),
+		"/api/crm/history/people/01pe?page=0",
+		"/api/crm/history/people/" + strings.Repeat("a", 65),
 	} {
 		records := &stubCRM{}
 		rec := crmGet(t, crmServer(records), "id-1", target)

@@ -34,6 +34,7 @@ func (s *Server) registerCRMRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+crmBase+"/schema/{entity}", s.crmRoute(s.handleCRMSchema))
 	mux.HandleFunc("GET "+crmBase+"/{entity}", s.crmRoute(s.handleCRMList))
 	mux.HandleFunc("GET "+crmBase+"/{entity}/{id}", s.crmRoute(s.handleCRMShow))
+	mux.HandleFunc("GET "+crmBase+"/history/{entity}/{id}", s.crmRoute(s.handleCRMHistory))
 	mux.HandleFunc("POST "+crmBase+"/{entity}", s.crmRoute(s.handleCRMCreate))
 	mux.HandleFunc("PATCH "+crmBase+"/{entity}/{id}", s.crmRoute(s.handleCRMUpdate))
 	mux.HandleFunc("DELETE "+crmBase+"/{entity}/{id}", s.crmRoute(s.handleCRMDelete))
@@ -110,6 +111,21 @@ func (s *Server) handleCRMShow(w http.ResponseWriter, r *http.Request) {
 	s.answerCRM(r.Context(), w, r.PathValue("entity"), mcp.CRMShow, args)
 }
 
+// handleCRMHistory is a record's history, most recent save first, 25 a page: who, when, what
+// changed, and Aura's run for the agent's saves (prd.md §13, 2026-12-06).
+func (s *Server) handleCRMHistory(w http.ResponseWriter, r *http.Request) {
+	id, ok := crmPathID(w, r)
+	if !ok {
+		return
+	}
+	page, err := crmPage(r.URL.Query().Get("page"))
+	if err != nil {
+		writeJSONStatus(w, http.StatusBadRequest, map[string]string{"error": "invalid_query", "message": err.Error()})
+		return
+	}
+	s.answerCRM(r.Context(), w, r.PathValue("entity"), mcp.CRMHistory, map[string]any{"record_id": id, "page": page})
+}
+
 func (s *Server) handleCRMCreate(w http.ResponseWriter, r *http.Request) {
 	args, ok := decodeCRMBody(w, r)
 	if !ok {
@@ -180,20 +196,29 @@ func (s *Server) handleCRMPipeline(w http.ResponseWriter, r *http.Request) {
 	s.answerCRM(r.Context(), w, "opportunities", mcp.CRMPipeline, nil)
 }
 
+// crmPage reads `page`, 1 when absent, within Relaticle's own bounds.
+func crmPage(raw string) (int, error) {
+	if raw == "" {
+		return 1, nil
+	}
+	page, err := strconv.Atoi(raw)
+	if err != nil || page < 1 || page > crmMaxPage {
+		return 0, errors.New("page must be a whole number from 1")
+	}
+	return page, nil
+}
+
 // crmListArgs builds a list call from the query string: `page`, `sort` (`field` or `-field`),
 // `filter` (a JSON object in Relaticle's filter grammar), `include` (the singular relations a row
 // carries, such as a person's company) and `q`, a search on the field that names the record,
 // which the caller turns into a filter.
 func crmListArgs(r *http.Request) (map[string]any, error) {
 	query := r.URL.Query()
-	args := map[string]any{"per_page": crmPerPage, "page": 1}
-	if raw := query.Get("page"); raw != "" {
-		page, err := strconv.Atoi(raw)
-		if err != nil || page < 1 || page > crmMaxPage {
-			return nil, errors.New("page must be a whole number from 1")
-		}
-		args["page"] = page
+	page, err := crmPage(query.Get("page"))
+	if err != nil {
+		return nil, err
 	}
+	args := map[string]any{"per_page": crmPerPage, "page": page}
 	if sort := query.Get("sort"); sort != "" {
 		if !crmSortPattern.MatchString(sort) {
 			return nil, errors.New("sort must name one field")

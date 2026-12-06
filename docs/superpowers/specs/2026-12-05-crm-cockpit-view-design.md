@@ -604,8 +604,11 @@ The design:
 - **The agent's writes in Relaticle's activity log.** The bridge already sends
   `X-Aura-Actor-Run-Id` and `X-Aura-Actor-Role` (`bridge_actor.go:22-23`). The fork could record
   them so the log says "via Aura". Not designed here.
+  **Settled 2026-12-06 (plan 3, Task 5):** the overlay records them, beside Aura's token only, as
+  the activity's `aura` property, and the record panel shows "via Aura".
 - **`list-activity-tool` for Members.** Member lacks `activity.view`. Whether that refuses the
-  tool is unmeasured.
+  tool is unmeasured. **Measured 2026-12-06:** a Member reads one record's history
+  (`record_type` and `record_id`) and is refused across records.
 - **Backup.** Whether the appliance's backup dumps every database in Aura's Postgres, or only
   `aura`, is unchecked (prd.md §17). Plan 1 makes it dump `relaticle` too.
 - **IPv6 on the lab VM.** Unmeasured. The `ipv4` setting is harmless either way.

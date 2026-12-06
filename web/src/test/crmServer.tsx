@@ -159,6 +159,41 @@ function dealPage(url: string, deals: readonly StagedDeal[]) {
   };
 }
 
+/** Marco Ferraris's history: the agent's change, then Laura's own, then (page 2) his creation. */
+const HISTORY: Readonly<Record<string, unknown>> = {
+  '1': {
+    items: [
+      {
+        at: '2026-12-06T10:30:00+00:00',
+        by: 'Laura Bianchi',
+        event: 'custom_field_changes',
+        changes: [{ field: 'Telefono', old: '011 555 0101', new: '011 555 0199' }],
+        aura: { run: 'turn-1', actor: 'parent' },
+      },
+      {
+        at: '2026-12-06T09:00:00+00:00',
+        by: 'Laura Bianchi',
+        event: 'updated',
+        changes: [{ field: 'Name', old: 'Marco Ferrari', new: 'Marco Ferraris' }],
+        aura: null,
+      },
+    ],
+    next_page: 2,
+  },
+  '2': {
+    items: [
+      {
+        at: '2026-12-01T08:00:00+00:00',
+        by: 'Laura Bianchi',
+        event: 'created',
+        changes: [{ field: 'Name', old: null, new: 'Marco Ferrari' }],
+        aura: null,
+      },
+    ],
+    next_page: null,
+  },
+};
+
 interface Sent {
   readonly method: string;
   readonly url: string;
@@ -207,6 +242,8 @@ export function stubCRM(
         return (opts.holdSchema ?? Promise.resolve()).then(() => json(SCHEMAS[schema[1] ?? '']));
       if (path === '/api/crm/people/p-1' || path === '/api/crm/people/p-new')
         return json({ data: PEOPLE[0] });
+      if (path === '/api/crm/history/people/p-1')
+        return json(HISTORY[new URL(url, 'http://x').searchParams.get('page') ?? '']);
       if (path === '/api/crm/companies/c-1') return json({ data: COMPANY });
       if (path === '/api/crm/opportunities/d-1') return json({ data: DEALS[0] });
       if (path === '/api/crm/pipeline')
