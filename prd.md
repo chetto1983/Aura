@@ -4114,6 +4114,15 @@ one wait was always enough. This does not prove `crm_busy` live (it is covered b
 against a throttled server), the lab VM, or a proxy in front of the cockpit that cuts a request
 before 60 s.
 
+**The cockpit never saves a rich text it would erase part of (prd.md §13, 2026-12-06).** Its rich
+editor keeps paragraphs, bold, italics, lists and links. An edit of a note holding an image,
+measured on 2026-12-05, saved `<p> visto</p>`, and the note lost its `<img data-id>`. Now a rich
+field holding what the editor cannot keep is shown read only under a warning to ask the agent,
+and is never sent; an image reads as its name. Measured on the local stack: the agent's note with
+an image showed "🖼 aura-misura-logo.png", a title edit sent `{"title":…}` alone, and the image
+stayed in the CRM. This does not prove a real model, the lab VM, or rich fields other than a
+note's body.
+
 ### Mail accounts: connect and repair in Settings — measured 2026-11-23
 
 **Where accounts are managed.** Every identity adds and repairs its mailboxes in Settings → «Posta e calendario»

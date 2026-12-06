@@ -1,0 +1,25 @@
+import { describe, expect, it } from 'vitest';
+import { imagesNamed, mailEditorDrops } from './mailHtml';
+
+describe('imagesNamed', () => {
+  it('writes an image as its alt, else its file, in its place', () => {
+    expect(imagesNamed('<p>logo: <img alt="logo.png" src="/m/1/x.png?sig=1"> ok</p>')).toBe(
+      '<p>logo: 🖼 logo.png ok</p>',
+    );
+    expect(imagesNamed('<p><img data-id="f-1" src="/media/f-1/report.png?signature=x"></p>')).toBe(
+      '<p>🖼 report.png</p>',
+    );
+    expect(imagesNamed('<p><img data-id="f-1"></p>')).toBe('<p>🖼</p>');
+  });
+
+  it('leaves a text without images as it is', () => {
+    const html = '<p>senza <strong>immagini</strong></p>';
+    expect(imagesNamed(html)).toBe(html);
+  });
+
+  it('gives the editor a text it no longer drops', () => {
+    const html = '<p><img alt="a.png" src="/a.png"> visto</p>';
+    expect(mailEditorDrops(html)).toBe(true);
+    expect(mailEditorDrops(imagesNamed(html))).toBe(false);
+  });
+});

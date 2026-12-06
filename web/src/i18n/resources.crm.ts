@@ -62,6 +62,8 @@ export const crmEn = {
       search: { companies: 'Search companies', people: 'Search contacts' },
       none: { companies: 'No company found.', people: 'No contact found.' },
       readonly: 'Edited in the CRM.',
+      richLocked:
+        'This text holds what the cockpit cannot edit (an image, a heading, a table): ask the agent to change it.',
       add: 'Add',
       remove: 'Remove',
     },
@@ -269,6 +271,8 @@ export const crmIt = {
       search: { companies: "Cerca un'azienda", people: 'Cerca un contatto' },
       none: { companies: 'Nessuna azienda trovata.', people: 'Nessun contatto trovato.' },
       readonly: 'Si modifica nel CRM.',
+      richLocked:
+        "Questo testo contiene elementi che il cockpit non sa modificare (un'immagine, un titolo, una tabella): chiedi all'agente di cambiarlo.",
       add: 'Aggiungi',
       remove: 'Togli',
     },

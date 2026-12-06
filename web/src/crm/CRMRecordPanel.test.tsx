@@ -143,6 +143,36 @@ describe('CRMRecordPanel', () => {
     expect(await within(panel).findByRole('button', { name: 'Aggiungi una nota' })).toBeTruthy();
   });
 
+  it("names a note's image, and edits its title without sending a body it would lose", async () => {
+    const image = {
+      id: 'n-2',
+      attributes: {
+        title: 'Logo aziendale',
+        created_at: '2026-12-06T08:00:00.000000Z',
+        updated_at: '2026-12-06T08:00:00.000000Z',
+        custom_fields: {
+          body: '<p><img data-id="f-1" src="/media/f-1/logo.png?signature=x" alt="logo.png"> visto</p>',
+        },
+      },
+    };
+    const { sent } = stubCRM({ notes: [image] });
+    renderCRM();
+    fireEvent.click(await screen.findByText('Marco Ferraris'));
+    const panel = await screen.findByRole('complementary', { name: 'Marco Ferraris' });
+    expect(await within(panel).findByText('<p>🖼 logo.png visto</p>')).toBeTruthy();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Logo aziendale' }));
+    const form = await within(panel).findByRole('form', { name: 'Modifica' });
+    expect(within(form).getByRole('note').textContent).toContain("chiedi all'agente");
+    expect(within(form).queryByRole('textbox', { name: 'Testo' })).toBeNull();
+    fireEvent.change(within(form).getByLabelText('Titolo'), { target: { value: 'Logo' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Salva' }));
+    await waitFor(() => {
+      expect(sent).toEqual([
+        { method: 'PATCH', url: '/api/crm/notes/n-2', body: { title: 'Logo' } },
+      ]);
+    });
+  });
+
   it("changes a task's status in place, and edits its title alone", async () => {
     const { sent } = stubCRM();
     renderCRM();

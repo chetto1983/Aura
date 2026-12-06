@@ -52,10 +52,7 @@ above:
   the `<img data-id=…>`: the note no longer points to the file. The file stays in the bucket.
 
 The same holds for whatever else Relaticle's markdown makes that the editor does not keep:
-headings, tables, checklists. The mail cards already handle this case with `mailEditorDrops`
-and a warning (`HtmlBodyField.tsx`), on the same extension set. The fix is left for the
-operator to decide: a warning as in mail, or a body that cannot be edited when the edit would
-lose something.
+headings, tables, checklists. Fixed on 2026-12-06, after the operator's word: see below.
 
 ## What this does not prove
 
@@ -118,3 +115,32 @@ This does not prove:
 - a reverse proxy in front of the cockpit that cuts a request before 60 s (the lab VM's);
 - other MCP servers: the wait applies to all of them, and only Relaticle's 429 was measured as a
   refusal before the tool runs.
+
+## A note the editor would erase is shown, not edited (2026-12-06)
+
+The fix: the form reads a rich text field as it arrived. When the editor would drop part of it
+(`mailEditorDrops`, the test the mail cards use on the same extension set), the field is shown
+read only under a warning, "chiedi all'agente di cambiarlo", and never sent. The title and the
+other fields stay editable. Wherever a note's text is shown, an image is written as its name
+("🖼 aura-misura-logo.png", its alt, else its file) instead of nothing.
+
+Tree: the commit above plus this fix, built into the daemon. Stack: the same.
+
+| Step | What happened | Evidence |
+|---|---|---|
+| The agent writes a note with an image | Cockpit turn, this session as the model: `crm__create-company-tool` (`[aura-misura] Immagini`), `crm__upload-file` (70-byte PNG), `crm__create-note-tool` with the tool's `suggested_markdown` and "visto" | Relaticle stored `<p><img alt="aura-misura-logo.png" data-id="7fdf016c-…" src="…signed…"></p><p>visto</p>` |
+| The panel | The note reads "🖼 aura-misura-logo.png" then "visto" | Playwright, `.ProseMirror` text |
+| The form | The warning, the text read only beside it; no editable body in the panel (0 `contenteditable=true`) | Screenshot; Playwright count |
+| A title edit | `PATCH /api/crm/notes/…` with `{"title":"Logo aziendale"}` alone, 200 | The request body |
+| What the CRM holds after | Title "Logo aziendale", the body's `<img data-id="7fdf016c-…">` still there | `GET /api/crm/notes/…` |
+| Cleanup | The note and the company deleted through `/api/crm`; no `[aura-misura]` company is left. The 70-byte file stays in the bucket: no MCP tool deletes a media file | `GET /api/crm/companies?q=aura-misura`: total 0 |
+
+Tests: `imagesNamed` (alt, else file, text left as it is); the panel names a note's image, shows
+no textbox for its text, and a title edit sends the title alone. The panel test fails on the form
+of `1c04099` (no warning), checked by one revert by hand.
+
+This does not prove:
+- a real model, or the lab VM;
+- an image the person wants to change or remove from the cockpit: that goes through the agent;
+- other rich fields than a note's body: the rule is the same for any `rich-editor` field, but
+  only the note was run.

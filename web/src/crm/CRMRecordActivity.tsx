@@ -12,7 +12,7 @@ import {
 } from './crmApi';
 import { crmErrorText, formatDay } from './crmModel';
 import { Section } from './CRMRecordView';
-import { RichTextEditor } from '@/components/RichTextEditor';
+import { CRMRichText } from './CRMRichText';
 import { blankHtml } from '@/components/mailHtml';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
@@ -179,15 +179,12 @@ function Note({ note, onEdit }: { readonly note: CRMRecord; readonly onEdit: Pro
         {note.creator ? ` · ${note.creator.name}` : ''}
       </span>
       {body !== '' && !blankHtml(body) && (
-        <RichTextEditor
+        <CRMRichText
           // The editor reads its value once: an edited note is a new document.
           key={note.attributes.updated_at}
-          readOnly
-          format="html"
           value={body}
-          onChange={() => undefined}
           label={note.attributes.title ?? ''}
-          contentClassName="text-sm [&_a]:text-text [&_a]:underline"
+          className="text-sm"
         />
       )}
     </div>
