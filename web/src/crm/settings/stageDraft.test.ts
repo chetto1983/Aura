@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CRMStage } from '../crmApi';
+import type { CRMStage } from './settingsApi';
 import { draftOf, draftProblem, moveDraft, stageChange } from './stageDraft';
 
 const STAGES: readonly CRMStage[] = [

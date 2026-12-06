@@ -1,4 +1,4 @@
-import type { CRMStage, CRMStageChange } from '../crmApi';
+import type { CRMStage, CRMStageChange } from './settingsApi';
 
 /** A stage as the settings edit it: an existing one keeps its id, a new one has none. */
 export interface DraftStage {

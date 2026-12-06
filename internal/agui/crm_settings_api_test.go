@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/chetto1983/aura/internal/identityctx"
@@ -108,6 +109,101 @@ func TestCRMStagesRefuseABodyBeforeTheCRM(t *testing.T) {
 		t.Fatalf("%d refused bodies reached the CRM", len(stages.changes))
 	}
 	if rec := crmSend(t, crmStagesServer(nil), http.MethodGet, "/api/crm/settings/stages", "", ""); rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("unwired: %d, want 503", rec.Code)
+	}
+}
+
+type fieldsCall struct {
+	identity, entity, id string
+	create               mcp.CRMFieldCreate
+	update               mcp.CRMFieldUpdate
+}
+
+type stubFields struct {
+	answer mcp.CRMAnswer
+	calls  []fieldsCall
+}
+
+func (s *stubFields) Fields(ctx context.Context, entity string) (mcp.CRMAnswer, error) {
+	s.calls = append(s.calls, fieldsCall{identity: identityctx.IdentityID(ctx), entity: entity})
+	return s.answer, nil
+}
+
+func (s *stubFields) CreateField(ctx context.Context, entity string, field mcp.CRMFieldCreate) (mcp.CRMAnswer, error) {
+	s.calls = append(s.calls, fieldsCall{identity: identityctx.IdentityID(ctx), entity: entity, create: field})
+	return s.answer, nil
+}
+
+func (s *stubFields) UpdateField(ctx context.Context, entity, id string, change mcp.CRMFieldUpdate) (mcp.CRMAnswer, error) {
+	s.calls = append(s.calls, fieldsCall{identity: identityctx.IdentityID(ctx), entity: entity, id: id, update: change})
+	return s.answer, nil
+}
+
+func crmFieldsServer(fields CRMFieldSettings) http.Handler {
+	s := NewServer(&scriptedRunner{}, &fakeConvStore{}, ServerConfig{})
+	s.SetCRM(&stubCRM{})
+	if fields != nil {
+		s.SetCRMFields(fields)
+	}
+	return s.Mux()
+}
+
+func TestCRMFieldsReadCreateAndUpdateAsTheIdentity(t *testing.T) {
+	const created = `{"data":{"id":"01f","code":"canale","name":"Canale","type":"select","active":true,"system":false}}`
+	fields := &stubFields{answer: mcp.CRMAnswer{Status: http.StatusCreated, Body: json.RawMessage(created)}}
+	handler := crmFieldsServer(fields)
+	if rec := crmSend(t, handler, http.MethodGet, "/api/crm/settings/fields/companies", "", ""); rec.Code != http.StatusCreated {
+		t.Fatalf("read: %d", rec.Code)
+	}
+	rec := crmSend(t, handler, http.MethodPost, "/api/crm/settings/fields/opportunities", "application/json",
+		`{"name":"Canale","type":"select","options":["Fiera","Web"]}`)
+	if rec.Code != http.StatusCreated || rec.Body.String() != created {
+		t.Fatalf("create: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := crmSend(t, handler, http.MethodPatch, "/api/crm/settings/fields/people/01f", "application/json", `{"active":false}`); rec.Code != http.StatusCreated {
+		t.Fatalf("update: %d", rec.Code)
+	}
+	hidden := false
+	want := []fieldsCall{
+		{identity: "id-1", entity: "companies"},
+		{identity: "id-1", entity: "opportunities", create: mcp.CRMFieldCreate{Name: "Canale", Type: "select", Options: []string{"Fiera", "Web"}}},
+		{identity: "id-1", entity: "people", id: "01f", update: mcp.CRMFieldUpdate{Active: &hidden}},
+	}
+	got, _ := json.Marshal(fields.calls)
+	if wanted, _ := json.Marshal(want); string(got) != string(wanted) {
+		t.Fatalf("calls %s, want %s", got, wanted)
+	}
+}
+
+func TestCRMFieldsRefusalsKeepTheirMeaning(t *testing.T) {
+	for status, want := range map[int]string{
+		http.StatusForbidden:           `{"error":"crm_forbidden"}`,
+		http.StatusNotFound:            `{"error":"not_found"}`,
+		http.StatusUnprocessableEntity: `{"error":"crm_refused","message":"A field named \"Canale\" already exists on opportunity."}`,
+	} {
+		fields := &stubFields{answer: mcp.CRMAnswer{Status: status, Body: json.RawMessage(`{"message":"A field named \"Canale\" already exists on opportunity.","errors":{}}`)}}
+		rec := crmSend(t, crmFieldsServer(fields), http.MethodPatch, "/api/crm/settings/fields/opportunities/01f", "application/json", `{"name":"Canale"}`)
+		if rec.Code != status || strings.TrimSpace(rec.Body.String()) != want {
+			t.Errorf("%d: %d %s", status, rec.Code, rec.Body.String())
+		}
+	}
+}
+
+func TestCRMFieldsRefuseABodyBeforeTheCRM(t *testing.T) {
+	fields := &stubFields{}
+	handler := crmFieldsServer(fields)
+	for _, body := range []string{`{"name":"x","type":"text","code":"x"}`, `[]`, `{"options":"x"}`, `not json`} {
+		if rec := crmSend(t, handler, http.MethodPost, "/api/crm/settings/fields/people", "application/json", body); rec.Code != http.StatusBadRequest {
+			t.Errorf("%s: %d, want 400", body, rec.Code)
+		}
+	}
+	if rec := crmSend(t, handler, http.MethodPatch, "/api/crm/settings/fields/people/01f", "application/json", `{"active":false,"system":false}`); rec.Code != http.StatusBadRequest {
+		t.Errorf("an update naming system: %d, want 400", rec.Code)
+	}
+	if len(fields.calls) != 0 {
+		t.Fatalf("%d refused bodies reached the CRM", len(fields.calls))
+	}
+	if rec := crmSend(t, crmFieldsServer(nil), http.MethodGet, "/api/crm/settings/fields/people", "", ""); rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("unwired: %d, want 503", rec.Code)
 	}
 }

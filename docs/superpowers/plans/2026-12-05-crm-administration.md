@@ -110,6 +110,25 @@ Shallow clones read 2026-12-06, LibreChat at `7b580c4`, Hermes at `55f5ea18`:
    Admin only for Aura's administrator (decision 5). A second check in Aura would be the same rule
    in two places. The cockpit hides the button from non-administrators; the daemon passes
    Relaticle's 403 as `crm_forbidden`.
+11. **Fields go through Relaticle's actions too** (Task 4, 2026-12-06). `CreateCustomField` and
+   `UpdateCustomField` are what its chat tool calls: both check `FieldsManage`, and the validator
+   keeps a name unique per entity (case ignored), caps 50 fields per entity and 50 choices, and
+   refuses to rename or hide a system field (422). The overlay adds `GET|POST
+   /api/v1/aura/fields/{entity}` and `PATCH …/{field}` for `people`, `company`, `opportunity`, and
+   the list includes hidden fields, which the schema tool leaves out. No Aura gate, for decision
+   10's reason.
+12. **Four types, hide instead of delete.** The dialog offers text, number, date and choice: the
+   ones an operator asked for, each with a form control the record panel already renders. Hiding
+   is `active=false`: the field leaves the forms, the table and the agent's schema, and its values
+   stay, so showing it again brings them back. Deleting a field, and editing an existing choice
+   field's choices, are not offered: the first loses data with no undo, the second is Task 3's
+   option editing again, for a field nobody asked to change yet.
+13. **Relaticle's lists failed on a hidden field's value, fixed in `aura.patch`.** Measured live:
+   once a field with values was hidden, `list-companies-tool` answered "An internal server error
+   occurred". `MediaLookup::prime()` checks `relationLoaded('customField')`, which is true when the
+   relation loaded as null for an inactive field, then reads `->type` on null. The patch skips a
+   value whose field did not load, as `RecordNameResolver` and `FormatsCustomFields` already do.
+   It is a candidate for an upstream fix.
 
 ## File structure
 
@@ -128,7 +147,12 @@ Shallow clones read 2026-12-06, LibreChat at `7b580c4`, Hermes at `55f5ea18`:
   REST call to the CRM, shared with the upsert) and `crm_stages.go`;
   `internal/agui/crm_settings_api.go`; `web/src/crm/settings/` (`CRMStageSettings.tsx`,
   `stageDraft.ts`).
-- Later tasks: `docker/aura-crm/overlay/…`, `web/src/crm/settings/`.
+- Task 4: the overlay's `app/Http/Controllers/Aura/FieldsController.php` and its routes in
+  `routes/aura.php`; the `MediaLookup` hunk of `aura.patch`; `internal/agent/mcptools/crm_fields.go`;
+  `internal/agui/crm_settings_api.go`; `web/src/crm/settings/` (`settingsApi.ts`, the stages' API
+  moved there from `crmApi.ts`; `CRMFieldSettings.tsx`, `fieldDraft.ts`); the live leg in
+  `internal/webauth/mcp_crm_settings_live_integration_test.go`.
+- Task 5: `docker/aura-crm/overlay/…`, `web/src/crm/`.
 
 ## Task 1: The CRM's files on Garage, in the nightly backup
 
@@ -173,9 +197,15 @@ Shallow clones read 2026-12-06, LibreChat at `7b580c4`, Hermes at `55f5ea18`:
 
 ## Task 4: "Impostazioni CRM": custom fields
 
-- [ ] Add a field (text, number, date, choice), rename it, hide it, for people, companies, deals.
-- [ ] Live: a field added by the operator appears in Carla's record panel and in the agent's
-  schema.
+- [x] The overlay endpoint `GET|POST /api/v1/aura/fields/{entity}`, `PATCH …/{field}`
+  (`FieldsController`, decision 11), and the `MediaLookup` fix (decision 13).
+- [x] `/api/crm/settings/fields/{entity}` and the cockpit's "Campi" dialog on each tab, shown to
+  administrators: add a field (text, number, date, choice), rename it, hide it, show it again
+  (decision 12).
+- [x] Live: a field added by the operator appears in Carla's record panel and in the agent's
+  schema; hidden, it leaves both and keeps its values; Carla's `POST` is 403; a system field's
+  rename is 422. The live tier's new step (`testLiveCRMFieldSettings`) fails without the fix.
+  `docs/superpowers/verification/2026-12-05-crm-administration.md`, Task 4.
 
 ## Task 5: "Via Aura" and a record's history
 

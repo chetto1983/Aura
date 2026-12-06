@@ -244,3 +244,62 @@ shown with the dialog open); the whole `web/src/crm` suite (114), `oxlint`, `tsc
   new stage none; picking a colour is not offered.
 - Two administrators editing at once: the second one's list is refused by Relaticle, by the same
   untested-live path.
+
+# Task 4: custom fields from the cockpit (2026-12-06)
+
+## Tree and stack
+
+- The working tree of this task's commit, on `7bbb8e5`, built into the daemon with the web bundle
+  built from the same tree.
+- The cloud container of Task 1. Relaticle 3.14.1 with this task's overlay and patch
+  (`aura-crm:green`, rebuilt from the tree; `route:cache` run twice, since the route file is loaded
+  more than once), on `aura_crm`. Aura on `aura_e2e`: the operator holds `identity.create`, Carla
+  does not.
+- The cockpit driven by Playwright (Chromium); Carla's agent driven with the model-in-the-loop
+  skill, which proves what Aura sends and receives, not what a real model would do.
+
+## What was measured
+
+| Step | What happened | Evidence |
+|---|---|---|
+| Carla's agent reads the people schema, before | 4 custom fields, no `[aura-misura]` one | `crm__get-crm-schema-tool` result |
+| The operator opens "Campi" on Contatti, adds `[aura-misura] Canale`, type Scelta, choices Fiera, Passaparola, Sito web | `POST` 201; the field in the list, first (see below) | the browser's writes; `add-dialog.png` |
+| Carla opens a person's panel | The field with its three choices | `carla-panel.png`, `carla-choices.png` |
+| Carla's agent reads the schema | 5 custom fields; `aura_misura_canale`, `select`, the three options | `crm__get-crm-schema-tool` result |
+| The operator renames it `[aura-misura] Canale di arrivo` | `PATCH` 200; the panel shows the new name | `rename-dialog.png`, `rename-panel.png` |
+| The operator hides it | `PATCH` 200; "nascosto" in the dialog; gone from the panel and from Carla's schema (4 fields) | `hide-dialog.png`, `hide-panel.png`, `carla2-panel.png`; schema result |
+| The operator shows it again | `PATCH` 200; back in the panel | `show-dialog.png`, `show-panel.png` |
+| A system field renamed (`job_title`) | 422, "System-defined fields keep their name and cannot be deactivated…"; the dialog does not offer it (the name is read-only) | the route's answer |
+| Carla's `POST` | 403 `crm_forbidden`; no field created | the answer |
+| Live tier, `an administrator's field, hidden and shown` | Member's POST 403; admin's 201; a company created with the value "Fiera"; hidden, `list-companies-tool` lists the company without the field; shown, `get-company-tool` has "Fiera" | `go test -tags mcp_live_integration -run TestCRMLive ./internal/webauth/` |
+| The same step without the `MediaLookup` hunk (`aura-crm:nofix`, built from a copy, then removed) | `list-companies-tool`: "An internal server error occurred." | the failing run |
+| Cleanup | The field, its options and values deleted; the conversations deleted; 0 `[aura-misura]` fields or companies | SQL counts |
+
+## Found during the run: Relaticle's lists fail on a hidden field's value
+
+Hiding a field that holds values broke every `list-*-tool` call on its entity, which is how the
+cockpit's tables and the agent list records. Cause, in Relaticle 3.14.1:
+`app/Support/Media/MediaLookup.php` `prime()` checks `relationLoaded('customField')`; the relation
+is loaded, as null, because the global `CustomFieldsActivableScope` hides the inactive field; the
+code then reads `->type` on null. `RecordNameResolver` and `FormatsCustomFields` already guard with
+`isset($value->getRelations()['customField'])`; `aura.patch` makes `prime()` do the same. A
+candidate for upstream, beside the Italian translation; not proposed yet.
+
+## Gates
+
+The `mcptools` tests (`crm_fields_test.go`: the calls' paths, bodies and role header; refusals kept
+as answers; bad input refused before any call); the `agui` tests (`crm_settings_api_test.go`: 200
+and 201 passed through, 403/404/422 mapped, bodies refused); the dialog's tests (`fieldDraft.test.ts`,
+`CRMFieldSettings.test.tsx`); the whole `web/src/crm` suite, `oxlint`, `tsc`, `prettier`, `go vet`
+(with the live tag), `golangci-lint`, `go test -race` on `agui`, `mcptools`, `mcp`, and the live tier.
+
+## What this does not prove
+
+- Not the lab VM.
+- Number and date fields live: only the choice field was added through the cockpit and a text
+  field by the live tier. The panel renders the other two with controls it already used.
+- Order: the seeded fields have no `sort_order` (NULL in `custom_fields` for every people, company
+  and deal field), and Relaticle gives a new field max+1, so a new field shows first in the dialog
+  and the panel. Not changed here: ordering fields is not in this task.
+- The 50-field and 50-choice caps, and two administrators editing one field at once.
+- Relaticle's refusals are in English (its validator's messages).

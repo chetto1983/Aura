@@ -11,7 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 	"go.uber.org/goleak"
@@ -27,7 +26,7 @@ func TestCRMLiveSpeaksItalian(t *testing.T) {
 	t.Cleanup(func() { goleak.VerifyNone(t, ignoreExisting) })
 	t.Cleanup(http.DefaultClient.CloseIdleConnections)
 
-	person := liveCRMPerson{subject: uuid.NewString(), profile: MCPProfile{Email: "misura-it@aura-misura.test", Name: "Misura Italiano"}}
+	person := newLiveCRMPerson("it", "Misura Italiano")
 	session := person.session(t, newLiveTokenIssuer(t))
 	crm := openLiveCRMDatabase(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)

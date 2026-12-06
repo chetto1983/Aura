@@ -4183,6 +4183,27 @@ route kept both deals on the stage. This does not prove the lab VM, more than 25
 once (Relaticle's refusal, worded for its chat), or the refusal of a stale list, which was not
 provoked live: its path is covered by the daemon's and the dialog's tests.
 
+**The administrator adds, renames and hides custom fields from the cockpit (prd.md §13,
+2026-12-06).** People, companies and deals carry Relaticle custom fields, and only Relaticle's own
+UI could add one. The overlay answers `GET|POST /api/v1/aura/fields/{entity}` and `PATCH
+…/{field}` in the same `v1` group, through Relaticle's `CreateCustomField` and `UpdateCustomField`:
+they check `FieldsManage`, keep a name unique per entity, cap 50 fields and 50 choices, and refuse
+to rename or hide a system field. The cockpit's "Campi" dialog offers four types (text, number,
+date, choice); hiding sets `active=false`, which takes the field out of the forms, the table and
+the agent's schema and keeps its values. No delete, and no editing of an existing field's choices.
+Measured on the local stack: the operator added the choice field `[aura-misura] Canale` (Fiera,
+Passaparola, Sito web) to people; it was in Carla's record panel with its three choices and in her
+agent's `get-crm-schema-tool` (5 custom fields, 4 before); renamed and hidden, it left both; shown
+again, it was back. The live tier repeats it on companies with a value: hidden, the company is
+still listed without it; shown again, the value is back. Carla's `POST` answered 403, a system field's rename
+422. The run found a Relaticle 3.14.1 bug: with a hidden field that holds values, every
+`list-*-tool` call on that entity failed ("An internal server error occurred"), because
+`MediaLookup::prime()` reads the type of a field that loaded as null. `aura.patch` fixes it; the
+live tier's step fails without the fix. Seeded fields have no `sort_order` (NULL), so a new field
+shows first in the dialog and the panel. This does not prove the lab VM, the number and date types
+live (their controls are the panel's existing ones), the 50-field cap, or two administrators
+editing the same field at once.
+
 ### Mail accounts: connect and repair in Settings — measured 2026-11-23
 
 **Where accounts are managed.** Every identity adds and repairs its mailboxes in Settings → «Posta e calendario»
