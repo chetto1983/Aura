@@ -144,3 +144,16 @@ This does not prove:
 - an image the person wants to change or remove from the cockpit: that goes through the agent;
 - other rich fields than a note's body: the rule is the same for any `rich-editor` field, but
   only the note was run.
+
+## The second review of #348 (2026-12-06)
+
+CodeRabbit left six comments on the commits above. I checked each against the code before acting.
+
+| Finding | Verdict | What changed |
+|---|---|---|
+| A locked note body can be sent as `null` when the schema arrives after the form opens | True, and wider: the form took its starting values once, empty without the schema, while the write compared them against the record once the schema came. Every custom field would be sent as cleared, not only a locked body | The panel opens the form only once the schema is in, and the form keeps the record it opened on, so a refetch while editing does not move what a save compares against. The new test fails on the earlier form (one revert by hand) |
+| A 429 whose body never finishes holds the call | True: the body was drained before the budget check, and the CRM's requests carry no deadline of their own | The body is closed unread (`TestBusyRetryDoesNotWaitOnAnUnfinished429Body`) |
+| A dated `Retry-After` reads as one second | True for a server other than Relaticle, which sends seconds | Both forms of RFC 9110 §10.2.3; the budget is compared before the wait is added, so a far date cannot overflow it (`TestBusyRetryWaitsUntilTheDateAServerNames`, `TestBusyRetryGivesUpOnAFarDateWithoutWaiting`) |
+| The spec does not name the stage queries' keys | True | The spec names them: each starts with `'crm'` |
+| `key={refusals}` does not reset the loaded pages | True: the key is on the board, the pages live in the pipeline and the QueryClient | The spec says what the remount does and what keeps the pages current |
+| A stage named `Unspecified` shares its header total with the deals without a stage | True: the totals are grouped by label, and Relaticle names those deals `Unspecified` | Recorded in the spec; the cards are read by id |
