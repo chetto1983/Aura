@@ -4,7 +4,9 @@ import type { CRMEntity, CRMFilter, CRMOption, CRMSchema } from './crmApi';
  * The list's sort and filters, Atomic CRM's (contacts/ContactListFilter.tsx at 3db4d5b) mapped
  * onto what Relaticle 3.14.1 filters and sorts on, measured 2026-12-05 through /api/crm:
  * `updated_at` stands for Atomic's `last_seen`, each toggle field of the schema (a company's
- * ICP) is a filter of its own, and each choice field (a deal's stage, tags) a group of its options.
+ * ICP) is a filter of its own, each choice field (a deal's stage, tags) a group of its options,
+ * and "Le mie" is Atomic's account manager: a company's `accountOwner`, the one owner Relaticle
+ * keeps.
  */
 
 /** The sorts a list offers, the first being its default: contacts by last activity, as Atomic
@@ -25,15 +27,16 @@ export const ACTIVITY_RANGES = [
 
 export type ActivityRange = (typeof ACTIVITY_RANGES)[number];
 
-/** The list's chosen filters: one last-activity range, the toggle fields switched on, and the
- * options picked in each choice field, by the field's code. */
+/** The list's chosen filters: one last-activity range, the toggle fields switched on, the
+ * options picked in each choice field, by the field's code, and the reader's own companies. */
 export interface CRMListFilters {
   readonly activity: ActivityRange | null;
   readonly toggles: readonly string[];
   readonly choices: Readonly<Record<string, readonly string[]>>;
+  readonly mine: boolean;
 }
 
-export const NO_FILTERS: CRMListFilters = { activity: null, toggles: [], choices: {} };
+export const NO_FILTERS: CRMListFilters = { activity: null, toggles: [], choices: {}, mine: false };
 
 /** A choice field the sidebar offers: `many` when a record holds several of its options. */
 export interface ChoiceField {
@@ -103,15 +106,18 @@ export function choiceFields(schema: CRMSchema | undefined): readonly ChoiceFiel
 }
 
 /** The filter the list sends: null when nothing is chosen, one condition alone, or all of them
- * under `$and`. The options of one field are any of them; the fields, all. */
+ * under `$and`. The options of one field are any of them; the fields, all; "Le mie" the companies
+ * `me` owns. */
 export function listFilter(
   filters: CRMListFilters,
   now: Date,
   choices: readonly ChoiceField[] = [],
+  me: string | null = null,
 ): CRMFilter | null {
   const conditions: CRMFilter[] = filters.toggles.map((code) => ({
     custom_fields: { [code]: { $eq: true } },
   }));
+  if (filters.mine && me !== null) conditions.push({ accountOwner: { $in: [me] } });
   for (const field of choices) {
     const picked = filters.choices[field.code] ?? [];
     if (picked.length > 0) {
@@ -128,6 +134,7 @@ export function listFilter(
 export function hasFilters(filters: CRMListFilters): boolean {
   return (
     filters.activity !== null ||
+    filters.mine ||
     filters.toggles.length > 0 ||
     Object.values(filters.choices).some((picked) => picked.length > 0)
   );

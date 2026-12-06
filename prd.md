@@ -4397,6 +4397,19 @@ the row showed the two chips, the history recorded the change; Web listed 1, Ref
 Referenza or Fiera 1. The tags were cleared and the field deleted. This does not prove coloured
 chips, a checkbox-list field (read and filtered as tags, not created by the cockpit) or the lab VM.
 
+**A company's owner, and "Le mie" (prd.md §13, 2026-12-06).** Relaticle keeps one owner, a
+company's `account_owner_id` (`accountOwner`, a workspace member); people and deals have only
+their creator, so the cockpit gives them none. The company form edits the owner from the members,
+as a task's assignee, and a new company is its writer's, as in Atomic CRM (Relaticle's
+`CreateCompany` sets none). The companies' sidebar offers "Le mie" under "Solo": `accountOwner
+$in [the reader's CRM id]`, the id `who-ami-tool` answers through the reader's own token; an id
+changed in the browser would only list companies the reader may already see. Measured as Carla:
+she took Cantine Dal Molin (`PATCH account_owner_id` her id), the panel read her as owner; a new
+`[aura-misura] Vetreria` started with "carla@aura.test (tu)" and its POST carried her id; "Le
+mie" listed exactly those two; the operator's "Le mie" listed none. Ownership reverted and the
+company deleted. This does not prove the lab VM, or owners on people and deals, which Relaticle
+does not have.
+
 ### Mail accounts: connect and repair in Settings — measured 2026-11-23
 
 **Where accounts are managed.** Every identity adds and repairs its mailboxes in Settings → «Posta e calendario»

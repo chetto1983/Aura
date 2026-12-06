@@ -284,6 +284,37 @@ describe('the list filters', () => {
   });
 });
 
+describe("a company's owner", () => {
+  const company: CRMRecord = {
+    id: 'c-1',
+    attributes: {
+      name: 'Cantine Dal Molin',
+      created_at: '2026-12-06T08:00:00.000000Z',
+      updated_at: '2026-12-06T08:00:00.000000Z',
+      custom_fields: {},
+    },
+    accountOwner: { id: 'u-2', name: 'bruno@aura.test' },
+  };
+  const schema: CRMSchema = { custom_fields: {} };
+
+  it('starts from the owner, and writes a change or a clearing as account_owner_id', () => {
+    const start = startForm('companies', company, schema);
+    expect(start.assignee).toBe('u-2');
+    expect(formWrite(start, { ...start, assignee: 'u-me' }, schema, false, 'companies')).toEqual({
+      account_owner_id: 'u-me',
+    });
+    expect(formWrite(start, { ...start, assignee: '' }, schema, false, 'companies')).toEqual({
+      account_owner_id: null,
+    });
+    expect(isNoop(formWrite(start, start, schema, false, 'companies'))).toBe(true);
+    const fresh = { ...startForm('companies', undefined, schema), name: 'Nuova', assignee: 'u-me' };
+    expect(formWrite(fresh, fresh, schema, true, 'companies')).toEqual({
+      name: 'Nuova',
+      account_owner_id: 'u-me',
+    });
+  });
+});
+
 describe('tags', () => {
   const schema: CRMSchema = {
     custom_fields: {

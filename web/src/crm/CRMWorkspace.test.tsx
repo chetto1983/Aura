@@ -172,6 +172,30 @@ describe('CRMWorkspace', () => {
     ).toBe('true');
   });
 
+  it("gives a new company to its writer, and lists the reader's own companies", async () => {
+    const { urls, sent } = stubCRM();
+    renderCRM();
+    fireEvent.click(screen.getByRole('button', { name: 'Aziende' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Le mie' }));
+    await waitFor(() => {
+      expect(urls.at(-1)).toContain(
+        `filter=${encodeURIComponent('{"accountOwner":{"$in":["u-me"]}}')}`,
+      );
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Nuova azienda' }));
+    const form = await screen.findByRole('form', { name: 'Nuova azienda' });
+    expect(within(form).getByText('Responsabile')).toBeTruthy();
+    fireEvent.change(within(form).getByLabelText('Nome'), { target: { value: 'Vetri Murano' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Salva' }));
+    await waitFor(() => {
+      expect(sent[0]).toEqual({
+        method: 'POST',
+        url: '/api/crm/companies',
+        body: { name: 'Vetri Murano', account_owner_id: 'u-me' },
+      });
+    });
+  });
+
   it("opens a person's company from the person, and the person back from the company", async () => {
     stubCRM();
     renderCRM();

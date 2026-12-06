@@ -98,9 +98,10 @@ contact list: filters in a sidebar, tags as coloured chips, a bulk bar over a se
 
 ## Task 3: A company's owner, and "only mine"
 
-- [ ] Cockpit: "Responsabile" in the company form (the members, as "Assegnata a"); the sidebar's
-  "Solo le mie" (`accountOwner $in [me]`).
-- [ ] Live: Carla owns a company, "Solo le mie" lists it; Bruno's list does not.
+- [x] Cockpit: "Responsabile" in the company form (the members, as "Assegnata a"), a new company
+  the writer's as Atomic does; the sidebar's "Le mie" under "Solo" (`accountOwner $in [me]`).
+- [x] Live: Carla owns a company, "Le mie" lists it; another member's does not (the operator's,
+  in place of Bruno's: the stack has his identity but the run had his password nowhere).
 
 ## Task 4: Act on several records
 

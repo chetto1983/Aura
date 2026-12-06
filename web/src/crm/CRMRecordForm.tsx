@@ -135,8 +135,11 @@ export function CRMRecordForm({
             />
           </Field>
         ))}
-        {entity === 'tasks' && (
-          <Field id={`${base}-assignee`} label={t('crm.mine.assignee')}>
+        {(entity === 'tasks' || entity === 'companies') && (
+          <Field
+            id={`${base}-assignee`}
+            label={t(entity === 'tasks' ? 'crm.mine.assignee' : 'crm.record.owner')}
+          >
             <CRMAssignee
               id={`${base}-assignee`}
               value={form.assignee}

@@ -15,11 +15,13 @@ interface Props {
   readonly filters: CRMListFilters;
   readonly toggles: readonly (readonly [string, string])[];
   readonly choices: readonly ChoiceField[];
+  /** Whether the list offers "Le mie": only companies have an owner. */
+  readonly owned: boolean;
   readonly onChange: (filters: CRMListFilters) => void;
 }
 
 /** Atomic CRM's filter sidebar: a click sets a filter, a second click takes it off. */
-export function CRMFilterSidebar({ filters, toggles, choices, onChange }: Props) {
+export function CRMFilterSidebar({ filters, toggles, choices, owned, onChange }: Props) {
   const { t } = useTranslation();
   const setActivity = (range: ActivityRange) => {
     onChange({ ...filters, activity: filters.activity === range ? null : range });
@@ -51,11 +53,20 @@ export function CRMFilterSidebar({ filters, toggles, choices, onChange }: Props)
           />
         ))}
       </FilterGroup>
-      {toggles.length > 0 && (
+      {(owned || toggles.length > 0) && (
         <FilterGroup
           icon={<SlidersHorizontal aria-hidden="true" className="size-3.5" />}
           title={t('crm.filters.flags')}
         >
+          {owned && (
+            <FilterButton
+              on={filters.mine}
+              label={t('crm.filters.mine')}
+              onClick={() => {
+                onChange({ ...filters, mine: !filters.mine });
+              }}
+            />
+          )}
           {toggles.map(([code, label]) => (
             <FilterButton
               key={code}
