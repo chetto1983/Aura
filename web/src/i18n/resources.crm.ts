@@ -168,7 +168,8 @@ export const crmEn = {
     pipeline: {
       summary_one: '{{count}} deal · {{amount}}',
       summary_other: '{{count}} deals · {{amount}}',
-      truncated: 'The pipeline shows the first {{count}} deals only.',
+      pageFailed: 'This stage did not load.',
+      retry: 'Try again',
       noStage: 'No stage',
       moveFailed: 'The deal did not move: {{message}}',
     },
@@ -376,7 +377,8 @@ export const crmIt = {
     pipeline: {
       summary_one: '{{count}} trattativa · {{amount}}',
       summary_other: '{{count}} trattative · {{amount}}',
-      truncated: 'La pipeline mostra solo le prime {{count}} trattative.',
+      pageFailed: 'Questa fase non si è caricata.',
+      retry: 'Riprova',
       noStage: 'Senza fase',
       moveFailed: 'La trattativa non è stata spostata: {{message}}',
     },

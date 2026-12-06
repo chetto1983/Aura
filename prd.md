@@ -4123,6 +4123,17 @@ an image showed "🖼 aura-misura-logo.png", a title edit sent `{"title":…}` a
 stayed in the CRM. This does not prove a real model, the lab VM, or rich fields other than a
 note's body.
 
+**The pipeline reads each stage by pages (prd.md §13, 2026-12-06).** It read every deal up front, 25
+a page, at most 8 pages: past 200 deals it showed part of them, because SVAR's free edition does
+not load on demand (`request-data` is PRO, never emitted by 2.7.0). Each stage is now its own
+list call, filtered by the stage's option id (Relaticle takes it as well as the label), and each
+column asks for its next page as its end comes into view; the count and the amount are in the
+column's label, so an empty stage says 0. Measured on the local stack with 61 deals in one stage:
+pages 2 and 3 came only as the column scrolled, 61 different cards, and a deal dragged to another
+stage left no duplicate and no gap. Relaticle sorts by `-created_at` then `id`, so the pages do
+not drift. SVAR's `virtualizeCards` stays off: it looped at a column's end and lost the scroll.
+This does not prove the lab VM, a phone, or two people moving deals at the same time.
+
 ### Mail accounts: connect and repair in Settings — measured 2026-11-23
 
 **Where accounts are managed.** Every identity adds and repairs its mailboxes in Settings → «Posta e calendario»

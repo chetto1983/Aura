@@ -47,9 +47,9 @@ describe('CRMWorkspace', () => {
     await screen.findByText('Marco Ferraris');
     fireEvent.click(screen.getByRole('button', { name: 'Trattative' }));
     expect(await screen.findByText('Linea di saldatura robotizzata')).toBeTruthy();
-    expect(screen.getByText('Prospezione')).toBeTruthy();
-    // One deal is loaded; Relaticle counts four in the stage.
-    expect(await screen.findByText('4 trattative · 500.000')).toBeTruthy();
+    // An empty stage still says 0; one deal is loaded where Relaticle counts four.
+    expect(await screen.findByText('Prospezione · 0 trattative · 0')).toBeTruthy();
+    expect(screen.getByText('Negoziazione/Revisione · 4 trattative · 500.000')).toBeTruthy();
     fireEvent.click(screen.getByText('Linea di saldatura robotizzata'));
     const panel = await screen.findByRole('complementary', {
       name: 'Linea di saldatura robotizzata',

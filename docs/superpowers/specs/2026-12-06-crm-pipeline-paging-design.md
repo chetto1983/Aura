@@ -1,6 +1,6 @@
 # The CRM pipeline past SVAR's free edition: design
 
-Date: 2026-12-06. Status: **proposed, waiting for the operator's word.** Spec of the cockpit's CRM
+Date: 2026-12-06. Status: **option 2 taken by the operator, 2026-12-06.** Spec of the cockpit's CRM
 view: [2026-12-05-crm-cockpit-view-design.md](2026-12-05-crm-cockpit-view-design.md).
 
 ## The limits, as they stand
@@ -53,9 +53,12 @@ filter by label; that stays true, and the pipeline uses the id.
 2. **One paged query per stage, on the free edition (recommended).** Each column is its own
    TanStack `useInfiniteQuery`: `filter={custom_fields:{stage:{$eq:<option id>}}}`, 25 per
    page, plus one for `$is_empty`. The pages are flattened into one memoized `cards` array. Each
-   column carries `hasMore` and its total, and `cardListEnd` shows "Carica altri (25 di 112)".
+   column carries `hasMore` and its total, and `cardListEnd` loads the next page as the column's
+   end comes into view (LibreChat's sentinel, below).
    The count and the amount go in the column's label, from `fetchPipelineTotals`, so an empty
-   column shows "0". `virtualizeCards` is on, and `filters` is stable.
+   column shows "0". `filters` is stable. `virtualizeCards` stays off: measured on 2026-12-06
+   (plan Task 1), a virtualized column looped at its end and lost its scroll, because a deal
+   card's height varies.
    - Cost at open: 10 stages + "no stage" + totals = 12 calls, against up to 9 today. Well
      under 120 a minute, and a 429 now waits.
    - Page drift: a deal moved out of a stage shifts that stage's offsets, and the next page would
@@ -80,8 +83,8 @@ would be a small wrapper on `pointerdown`, and that would come back to the opera
 
 ## Plan, if option 2 is taken (one plan, 3 tasks, each checked live)
 
-1. The board loads by stage, with "Carica altri" and the count in the label; virtualization on,
-   `filters` stable. E2E: 60 `[aura-misura]` deals in one stage, load 3 pages, move one, no
+1. The board loads by stage, each column loading its next page as its end comes into view, and
+   the count in the label; `filters` stable. E2E: 60 `[aura-misura]` deals in one stage, load 3 pages, move one, no
    duplicate or gap, cleanup.
 2. The export without a cap: progress and stop. E2E: export of 300 `[aura-misura]` contacts while
    the agent reads the CRM, no `crm_busy`.
@@ -90,8 +93,21 @@ would be a small wrapper on `pointerdown`, and that would come back to the opera
 ## Ecosystem and LibreChat / Hermes
 
 The board search is in Option 4 (the subagent's, sources: svar.dev, the react-kanban-kit
-README, react-trello, Syncfusion's docs). LibreChat and Hermes were **not read** for this study:
-their clones are not in this container. To be read before the plan is written.
+README, react-trello, Syncfusion's docs).
+
+LibreChat at `7b580c4` and Hermes at `55f5ea18`, shallow clones read 2026-12-06:
+- **LibreChat pages every long list with `useInfiniteQuery` and a cursor**
+  (`client/src/data-provider/Files/queries.ts`, `getNextPageParam: page.nextCursor`), and asks for
+  the next page when the list's end comes into reach, not behind a button
+  (`client/src/components/ui/ScrollSentinel.tsx`: an IntersectionObserver against the viewport,
+  `rootMargin: 400px`, stopped after a failed page until the caller retries). **Taken:** the
+  sentinel in each column's `cardListEnd`, with a retry after a failed page. Relaticle pages by
+  number, not by cursor, hence the refetch after a move.
+- **Hermes's board loads whole** (`plugins/kanban/dashboard/plugin_api.py` `get_board`, every
+  task grouped by status, kept fresh by a WebSocket event cursor): nothing to take for paging.
+  Its touch drag is its own (`dashboard/dist/index.js` `attachTouchDrag`): a drag starts only
+  past 8 px, so a tap stays a click, and `pointercancel` ends it. **Taken for Task 3**, if the
+  phone shows SVAR's 4 px start and missing `pointercancel` misbehave.
 
 ## What this does not prove
 

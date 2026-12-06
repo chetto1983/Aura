@@ -251,13 +251,12 @@ describe('the pipeline', () => {
     const summary = (count: number, amount: number) => `${String(count)}/${String(amount)}`;
     expect(stageColumns(stages, [card], summary, 'none').map((c) => c.id)).toEqual(['pro', 'neg']);
     const columns = stageColumns(stages, [card, stageless], summary, 'none');
-    expect(columns.map((c) => c.label)).toEqual(['Prospezione', 'Negoziazione/Revisione', 'none']);
-    const [, negotiation] = columns;
-    const total = negotiation?.summaries?.[0];
-    if (negotiation === undefined || total === undefined) throw new Error('no stage summary');
-    expect(total.format?.(total.calculate([card, card], negotiation), negotiation)).toBe(
-      '2/370000',
-    );
+    // Until Relaticle's totals are in, a label counts the loaded cards; an empty stage says 0.
+    expect(columns.map((c) => c.label)).toEqual([
+      'Prospezione · 0/0',
+      'Negoziazione/Revisione · 1/185000',
+      'none · 1/0',
+    ]);
   });
 
   it('counts a stage as Relaticle does over the whole CRM once its totals are in', () => {
@@ -272,12 +271,15 @@ describe('the pipeline', () => {
       { label: 'Unspecified', count: 3, total_amount: 0 },
     ];
     const summary = (count: number, amount: number) => `${String(count)}/${String(amount)}`;
-    const shown = stageColumns(stages, [card, stageless], summary, 'none', totals).map((column) => {
-      const total = column.summaries?.[0];
-      return total?.format?.(total.calculate([card], column), column);
-    });
+    const shown = stageColumns(stages, [card, stageless], summary, 'none', totals).map(
+      (column) => column.label,
+    );
     // A stage with no row has no deal in the CRM, whatever the loaded cards say.
-    expect(shown).toEqual(['0/0', '240/9100000', '3/0']);
+    expect(shown).toEqual([
+      'Prospezione · 0/0',
+      'Negoziazione/Revisione · 240/9100000',
+      'none · 3/0',
+    ]);
   });
 
   it('lets the widget move a deal to another stage and do nothing else', () => {
