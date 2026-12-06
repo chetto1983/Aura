@@ -73,4 +73,56 @@ describe('CRMRecordForm', () => {
       expect(sent).toEqual([{ custom_fields: { job_title: 'CFO' } }]);
     });
   });
+
+  it('edits tags as chips, and writes the options held by id', async () => {
+    const sent: unknown[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+        sent.push(JSON.parse(typeof init?.body === 'string' ? init.body : 'null'));
+        return Promise.resolve(new Response(JSON.stringify({ data: person('') })));
+      }),
+    );
+    const schema: CRMSchema = {
+      custom_fields: {
+        tags: {
+          name: 'Etichette',
+          type: 'multi-select',
+          options: [
+            { id: 't-fiera', label: 'Fiera' },
+            { id: 't-web', label: 'Web' },
+          ],
+        },
+      },
+    };
+    const record = person('');
+    const tagged: CRMRecord = {
+      ...record,
+      attributes: {
+        ...record.attributes,
+        custom_fields: { tags: [{ id: 't-fiera', label: 'Fiera' }] },
+      },
+    };
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <CRMRecordForm
+          entity="people"
+          id="p-1"
+          schema={schema}
+          start={startForm('people', tagged, schema)}
+          onCancel={() => undefined}
+          onSaved={() => undefined}
+          onDeleted={() => undefined}
+        />
+      </QueryClientProvider>,
+    );
+    const fiera = screen.getByRole('button', { name: 'Fiera' });
+    expect(fiera.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Web' }));
+    fireEvent.click(fiera);
+    fireEvent.click(screen.getByRole('button', { name: 'Salva' }));
+    await waitFor(() => {
+      expect(sent).toEqual([{ custom_fields: { tags: ['t-web'] } }]);
+    });
+  });
 });

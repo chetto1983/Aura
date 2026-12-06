@@ -30,8 +30,12 @@ var crmFieldEntities = map[string]string{
 	"opportunities": "opportunity",
 }
 
-// crmFieldTypes are the types the settings offer, each one the cockpit's record panel edits.
-var crmFieldTypes = []string{"text", "number", "date", "select"}
+// crmFieldTypes are the types the settings offer, each one the cockpit's record panel edits;
+// crmChoiceTypes, those of them that take choices (a multi-select is the cockpit's tags).
+var (
+	crmFieldTypes  = []string{"text", "number", "date", "select", "multi-select"}
+	crmChoiceTypes = []string{"select", "multi-select"}
+)
 
 // crmFieldID is the shape of Relaticle's ids (ULIDs), checked before one goes into a path.
 var crmFieldID = regexp.MustCompile(`^[0-9a-z]{1,64}$`)
@@ -149,7 +153,7 @@ func checkFieldCreate(field *mcp.CRMFieldCreate) error {
 	if !slices.Contains(crmFieldTypes, field.Type) {
 		return fmt.Errorf("%w: field type %q", mcp.ErrCRMBadArgument, field.Type)
 	}
-	if (field.Type == "select") != (len(field.Options) > 0) || len(field.Options) > crmFieldOptionsMax {
+	if slices.Contains(crmChoiceTypes, field.Type) != (len(field.Options) > 0) || len(field.Options) > crmFieldOptionsMax {
 		return fmt.Errorf("%w: choices", mcp.ErrCRMBadArgument)
 	}
 	for i, option := range field.Options {

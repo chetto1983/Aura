@@ -280,7 +280,7 @@ function NewFieldForm({
           />
         </div>
       </div>
-      {type === 'select' && (
+      {CHOICE_FIELD_TYPES.includes(type) && (
         <Textarea
           value={choices}
           aria-label={t('crm.fields.choices')}

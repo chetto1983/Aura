@@ -41,3 +41,40 @@ Cleanup: the three companies' values cleared, the field hidden and deleted (204)
 
 - A multi-select field on the live stack (Task 2 creates the first).
 - The lab VM.
+
+# Task 2: tags (2026-12-06)
+
+## Tree and stack
+
+As Task 1, on `603eec3` with this task's working tree.
+
+## Measured before building
+
+| Question | Answer | How |
+|---|---|---|
+| Can the overlay create a multi-select? | yes, Relaticle's `CreateCustomField` takes it; only the daemon's `crmFieldTypes` refused it | 201 once admitted |
+| Read | `[{id, label}]`, on a record and on a list | `GET /api/crm/people/<id>`, `GET /api/crm/people` |
+| Write | a list of option ids; `[]` and `null` both clear it, read back `[]` | `PATCH` 200 ×3 |
+| Filter | `$has_any`, `$has_none`, `$is_empty`; `$has_any` [Web] 1, [Referenza] 0 | the schema; the list |
+| Colours | none on a new field (`colors: false`) | `GET /api/crm/settings/fields/people/<id>/options` |
+
+## What was measured
+
+| Step | What happened | Evidence |
+|---|---|---|
+| The operator: Contatti, Campi, "[aura-misura] Etichette", Più scelte, Fiera / Web / Referenza | created, `multi-select` | the dialog; `p6t2-settings.png` |
+| Carla: Giulia Rossetti, Modifica, Fiera and Web, Salva | `PATCH` 200 with the two option ids | the request log |
+| The panel and the list | chips Fiera, Web beside her name and in "Dettagli"; the history: "vuoto → Fiera, Web" | Playwright; `p6t2-tags.png` |
+| The sidebar's group | Web: 1 record; Referenza: "Nessun record corrisponde ai filtri."; Referenza or Fiera: 1 | the footer and status; `p6t2-filter.png` |
+| The daemon | a multi-select with choices sent, one without refused | `go test -race -run TestCRMFields ./internal/agent/mcptools/` |
+| The cockpit | the type offered with its choices, chips edited and written by id, none clearing, the row's badges | `npx vitest run src/crm` (163) |
+
+Cleanup: Giulia's tags cleared (200), the field hidden and deleted (204). Her history keeps the
+two entries naming the field.
+
+## What this does not prove
+
+- Coloured chips: an administrator can colour the options in "Scelte", the cockpit does not read
+  the colours for the chips.
+- A checkbox-list field, which the cockpit reads and filters as tags but does not create.
+- The lab VM.

@@ -4384,6 +4384,19 @@ six: one option listed 2, both 3, the filters cleared 6; the deals' list by Nego
 1, with Prospezione 2, as `/api/crm/pipeline` counts them. This does not prove a multi-select field
 live (plan 6, Task 2) or the lab VM.
 
+**Tags are Relaticle's multi-select (prd.md §13, 2026-12-06).** The field settings add a
+`multi-select` field ("Più scelte") with its choices, the daemon admitting it as it admits a
+`select`. Measured on Relaticle 3.14.1: a record reads it as `[{id, label}]`, takes a list of
+option ids, and `[]` clears it (so does `null`, read back as `[]`); it filters with `$has_any`,
+`$has_none` and `$is_empty`; a new field's options have no colour (`colors: false`). The record
+panel edits it as chips and shows them; the list shows them beside the name, after the toggle
+badges; the sidebar filters by any of the options picked. Measured as the operator adding
+`[aura-misura] Etichette` (Fiera, Web, Referenza) to contacts from the cockpit, and Carla tagging
+Giulia Rossetti Fiera and Web from her panel: the PATCH carried the two option ids, the panel and
+the row showed the two chips, the history recorded the change; Web listed 1, Referenza none,
+Referenza or Fiera 1. The tags were cleared and the field deleted. This does not prove coloured
+chips, a checkbox-list field (read and filtered as tags, not created by the cockpit) or the lab VM.
+
 ### Mail accounts: connect and repair in Settings — measured 2026-11-23
 
 **Where accounts are managed.** Every identity adds and repairs its mailboxes in Settings → «Posta e calendario»

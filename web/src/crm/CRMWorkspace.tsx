@@ -98,6 +98,10 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
   const stages = schema.data?.custom_fields.stage?.options ?? [];
   const toggles = useMemo(() => toggleFields(schema.data), [schema.data]);
   const choices = useMemo(() => choiceFields(schema.data), [schema.data]);
+  const tags = useMemo(
+    () => choices.filter((field) => field.many).map((field) => field.code),
+    [choices],
+  );
   // The fields come from the schema in either view: a list without them could not open a form.
   const failed = board !== null ? null : ((pipeline ? null : list.error) ?? schema.error);
 
@@ -297,6 +301,7 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
               entity={entity}
               page={list.data}
               toggles={toggles}
+              tags={tags}
               selectedId={selected === NEW ? null : selected}
               onOpen={setSelected}
               onPage={setPage}

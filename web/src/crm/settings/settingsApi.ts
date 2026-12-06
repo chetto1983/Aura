@@ -73,8 +73,9 @@ export interface CRMField {
   readonly system: boolean;
 }
 
-/** The types a new field takes, each one the record panel edits. */
-export const NEW_FIELD_TYPES = ['text', 'number', 'date', 'select'] as const;
+/** The types a new field takes, each one the record panel edits; a multi-select is a set of
+ * tags. */
+export const NEW_FIELD_TYPES = ['text', 'number', 'date', 'select', 'multi-select'] as const;
 export type CRMNewFieldType = (typeof NEW_FIELD_TYPES)[number];
 
 /** The types whose options the administrator edits: Relaticle's CreateCustomField::CHOICE_TYPES. */

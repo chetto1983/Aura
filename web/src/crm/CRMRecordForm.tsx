@@ -36,6 +36,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 
 interface Props {
   readonly entity: CRMKind;
@@ -345,6 +346,28 @@ function FieldInput({
             ...(field.options ?? []).map((option) => ({ value: option.id, label: option.label })),
           ]}
         />
+      );
+    case 'choices':
+      return (
+        <ToggleGroup
+          id={id}
+          type="multiple"
+          size="sm"
+          variant="outline"
+          spacing={1}
+          aria-label={field.name}
+          className="flex-wrap"
+          value={Array.isArray(value) ? [...(value as readonly string[])] : []}
+          onValueChange={(picked: string[]) => {
+            onChange(picked);
+          }}
+        >
+          {(field.options ?? []).map((option) => (
+            <ToggleGroupItem key={option.id} value={option.id}>
+              {option.label}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
       );
     case 'readonly':
       return <p className="text-sm text-text-muted">{t('crm.form.readonly')}</p>;
