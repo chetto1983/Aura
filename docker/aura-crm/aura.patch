@@ -199,3 +199,41 @@ diff -ru a/app/Mcp/Tools/ListActivityTool.php b/app/Mcp/Tools/ListActivityTool.p
          ];
      }
  
+diff -ru a/app/Listeners/CreateWorkspaceCustomFields.php b/app/Listeners/CreateWorkspaceCustomFields.php
+--- a/app/Listeners/CreateWorkspaceCustomFields.php
++++ b/app/Listeners/CreateWorkspaceCustomFields.php
+@@ -30,7 +30,7 @@
+ final readonly class CreateWorkspaceCustomFields
+ {
+     /** @var array<class-string, class-string> */
+-    private const array MODEL_ENUM_MAP = [
++    public const array MODEL_ENUM_MAP = [
+         Company::class => CompanyCustomField::class,
+         Opportunity::class => OpportunityCustomField::class,
+         Note::class => NoteCustomField::class,
+@@ -57,8 +57,10 @@
+             $entityType = Entities::getEntity($modelClass)?->getAlias() ?? $modelClass;
+             $entityTypes[] = $entityType;
+ 
+-            foreach ($enumClass::cases() as $enum) {
+-                $field = $this->fieldRow($workspace, $entityType, $enum, $now);
++            foreach ($enumClass::cases() as $position => $enum) {
++                // Aura: each field takes its place in the enum, so a field added later
++                // (CreateCustomField: max + 1) lands after them, not before a NULL.
++                $field = [...$this->fieldRow($workspace, $entityType, $enum, $now), 'sort_order' => $position + 1];
+                 $fields[] = $field;
+ 
+                 array_push($options, ...FieldOptionRows::build(
+diff -ru a/app/Mcp/Schema/CustomFieldSchema.php b/app/Mcp/Schema/CustomFieldSchema.php
+--- a/app/Mcp/Schema/CustomFieldSchema.php
++++ b/app/Mcp/Schema/CustomFieldSchema.php
+@@ -64,6 +64,9 @@
+                 ->active()
+                 ->select('id', 'entity_type', 'code', 'name', 'type', 'validation_rules')
+                 ->with(['options:id,custom_field_id,name'])
++                // Aura: withoutGlobalScopes() drops SortOrderScope too, so the fields came in
++                // the table's order, not the one the panel shows.
++                ->orderBy('sort_order')
+                 ->get();
+ 
+             return $this->format($fields);
