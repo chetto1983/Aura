@@ -1,7 +1,8 @@
-import { render } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { vi } from 'vitest';
 import CRMWorkspace from '../crm/CRMWorkspace';
+import i18n from '@/i18n/i18n';
 
 // A fake of /api/crm at the fetch boundary, so the CRM surface's tests run through the real API
 // module, hooks and error handling: the records a seeded workspace gives, every write recorded.
@@ -259,7 +260,7 @@ export function stubCRM(
     readonly failNoStage?: Promise<void>;
     /** The schemas answer only once this settles. */
     readonly holdSchema?: Promise<void>;
-    /** The first schema read fails. */
+    /** The first read of the contacts' schema fails. */
     readonly failSchema?: boolean;
     /** The tasks `assigned_to_me` answers. */
     readonly mine?: readonly unknown[];
@@ -293,7 +294,7 @@ export function stubCRM(
         return json({ data: method === 'POST' ? { ...PEOPLE[0], id: 'p-new' } : PEOPLE[0] });
       }
       const schema = /\/api\/crm\/schema\/(\w+)$/.exec(path);
-      if (schema && schemaFailures > 0) {
+      if (path === '/api/crm/schema/people' && schemaFailures > 0) {
         schemaFailures -= 1;
         return json({ error: 'crm_unreachable' }, 502);
       }
@@ -374,11 +375,14 @@ export function stubCRM(
   return { urls, sent };
 }
 
-export function renderCRM() {
+/** The CRM on the contacts' list, where most tests start; `landing` leaves it where it opens. */
+export function renderCRM({ landing = false }: { readonly landing?: boolean } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  const view = render(
     <QueryClientProvider client={client}>
       <CRMWorkspace />
     </QueryClientProvider>,
   );
+  if (!landing) fireEvent.click(screen.getByRole('button', { name: i18n.t('crm.tabs.people') }));
+  return view;
 }

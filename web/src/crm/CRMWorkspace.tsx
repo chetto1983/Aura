@@ -52,9 +52,9 @@ type Board = 'overview' | 'mine';
 export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: ReactNode }) {
   const { t } = useTranslation();
   const [entity, setEntity] = useState<CRMEntity>('people');
-  // A view in place of the entity's list: the overview or "Le mie attività". What it opens shows
-  // in that entity's list.
-  const [board, setBoard] = useState<Board | null>(null);
+  // A view in place of the entity's list: the overview, where the CRM opens, or "Le mie
+  // attività". What it opens shows in that entity's list.
+  const [board, setBoard] = useState<Board | null>('overview');
   const [dealsView, setDealsView] = useState<DealsView>('pipeline');
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');

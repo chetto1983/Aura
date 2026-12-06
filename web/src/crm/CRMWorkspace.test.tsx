@@ -14,6 +14,16 @@ afterEach(() => {
 });
 
 describe('CRMWorkspace', () => {
+  it('opens on the overview, and reads no list until one is chosen', async () => {
+    const { urls } = stubCRM();
+    renderCRM({ landing: true });
+    expect(await screen.findByRole('button', { name: 'Contatti 9' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Panoramica' }).getAttribute('aria-current')).toBe(
+      'page',
+    );
+    expect(urls.some((url) => new URL(url, 'http://x').pathname === '/api/crm/people')).toBe(false);
+  });
+
   it('lists the contacts with their company, and opens one beside the list', async () => {
     stubCRM();
     renderCRM();
