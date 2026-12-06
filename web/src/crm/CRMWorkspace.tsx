@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Plus, Search } from 'lucide-react';
+import { ListFilter, Plus, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
   accountQuery,
@@ -35,6 +35,7 @@ import { CRMOverview } from './CRMOverview';
 import { CRMFieldSettings } from './settings/CRMFieldSettings';
 import { CRMStageSettings } from './settings/CRMStageSettings';
 import { SEARCH_DELAY_MS } from './useSettled';
+import { ToolLabel } from './ToolLabel';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
@@ -81,6 +82,7 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
   // The records picked for a bulk action. A new search, filter or tab drops them: an action must
   // not reach records the list no longer shows.
   const [picked, setPicked] = useState<ReadonlyMap<string, string>>(new Map());
+  const [filtering, setFiltering] = useState(false);
   const pick = useCallback((records: readonly Picked[], on: boolean) => {
     setPicked((current) => {
       const next = new Map(current);
@@ -140,6 +142,7 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
     setSort(SORTS[next][0] ?? '');
     setFilters({ chosen: NO_FILTERS, filter: null });
     setPicked(new Map());
+    setFiltering(false);
   }
 
   function showBoard(next: Board) {
@@ -162,7 +165,10 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
       <header className="flex flex-wrap items-center gap-3 border-b border-border px-3 py-2">
         {mobileMenu}
         <h1 className="text-base font-semibold text-text">{t('crm.title')}</h1>
-        <nav aria-label={t('crm.title')} className="flex items-center gap-1">
+        <nav
+          aria-label={t('crm.title')}
+          className="flex max-w-full items-center gap-1 overflow-x-auto"
+        >
           <Tab
             current={board === 'overview'}
             onSelect={() => {
@@ -193,7 +199,22 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
         </nav>
         <CRMGlobalSearch onOpen={openRecord} />
         {board === null && (
-          <div className="ml-auto flex items-center gap-2">
+          <div className="flex w-full flex-wrap items-center gap-2 md:ml-auto md:w-auto">
+            {!pipeline && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="md:hidden"
+                aria-expanded={filtering}
+                onClick={() => {
+                  setFiltering(!filtering);
+                }}
+              >
+                <ListFilter aria-hidden="true" />
+                <ToolLabel>{t('crm.filters.title')}</ToolLabel>
+              </Button>
+            )}
             {entity === 'opportunities' && (
               <ToggleGroup
                 type="single"
@@ -223,7 +244,7 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
               />
             )}
             {!pipeline && (
-              <label className="relative">
+              <label className="relative min-w-40 flex-1 sm:flex-none">
                 <span className="sr-only">{t('crm.search')}</span>
                 <Search
                   aria-hidden="true"
@@ -233,7 +254,7 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
                   type="search"
                   value={search}
                   placeholder={t('crm.search')}
-                  className="h-8 w-56 pl-8"
+                  className="h-8 w-full pl-8 sm:w-56"
                   onChange={(event) => {
                     setSearch(event.target.value);
                   }}
@@ -259,7 +280,7 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
               }}
             >
               <Plus aria-hidden="true" />
-              {t(`crm.form.new.${entity}`)}
+              <ToolLabel>{t(`crm.form.new.${entity}`)}</ToolLabel>
             </Button>
           </div>
         )}
@@ -298,13 +319,17 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
           }}
         />
       )}
-      <div className="flex min-h-0 min-w-0 flex-1">
+      <div className="relative flex min-h-0 min-w-0 flex-1">
         {board === null && !pipeline && (
           <CRMFilterSidebar
             filters={filters.chosen}
             toggles={toggles}
             choices={choices}
             owned={entity === 'companies' && me !== null}
+            open={filtering}
+            onClose={() => {
+              setFiltering(false);
+            }}
             onChange={(next) => {
               setFilters({ chosen: next, filter: listFilter(next, new Date(), choices, me) });
               setPicked(new Map());
@@ -393,7 +418,7 @@ function Tab({
     <button
       type="button"
       aria-current={current ? 'page' : undefined}
-      className="aura-crm-tab rounded-md px-3 py-1.5 text-sm text-text-muted"
+      className="aura-crm-tab shrink-0 rounded-md px-3 py-1.5 text-sm whitespace-nowrap text-text-muted"
       onClick={onSelect}
     >
       {children}

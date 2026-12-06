@@ -95,6 +95,7 @@ export const crmEn = {
     },
     filters: {
       title: 'Filters',
+      done: 'Show the list',
       activity: 'Last activity',
       today: 'Today',
       thisWeek: 'This week',
@@ -379,6 +380,7 @@ export const crmIt = {
     },
     filters: {
       title: 'Filtri',
+      done: "Mostra l'elenco",
       activity: 'Ultima attività',
       today: 'Oggi',
       thisWeek: 'Questa settimana',

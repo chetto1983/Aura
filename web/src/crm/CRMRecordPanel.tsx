@@ -118,7 +118,7 @@ export function CRMRecordPanel({ entity, id, schema, schemaError, onClose, onOpe
   return (
     <aside
       aria-label={title}
-      className="aura-crm-panel flex w-full min-w-0 flex-col border-l border-border bg-surface md:w-[400px]"
+      className="aura-crm-panel flex w-full min-w-0 flex-col border-l border-border bg-surface max-md:fixed max-md:inset-0 max-md:z-40 md:w-[400px]"
     >
       <header className="flex items-start gap-3 border-b border-border px-4 py-3">
         {!creating && data !== undefined && entity !== 'opportunities' && (

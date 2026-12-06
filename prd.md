@@ -4424,6 +4424,21 @@ own way out (`delegateEvent`, `@svar-ui/lib-react`). This does not prove the lab
 kept across pages (a new search, filter or list clears it; a page change does not, unmeasured), or
 a failure mid-loop on the live stack (unit-tested only).
 
+**The CRM on a phone (prd.md §13, 2026-12-06).** Measured at 390×844 (Chromium, touch) as Carla
+before any change: no page overflowed, yet the list toolbar was one row 944 px wide inside a box
+that clips without scrolling, so the search, Esporta, Importa, Dalla rubrica and Nuovo contatto
+could not be reached, nor the "Le mie attività" tab; the name column shrank to 17 px (SVAR gives a
+growing column without a width 17 px as its least, and the fixed columns took the screen); the
+filters were hidden below `md`; the record panel shared the row with the list and the list's pager
+showed through it. Now the toolbar wraps and its buttons show their icon alone below `sm` (the
+words stay their accessible name); the tabs scroll sideways; the name column keeps 200 px and the
+grid scrolls beside it; a "Filtri" button below `md` opens the sidebar over the list, closed by
+"Mostra l'elenco"; the panel covers the screen below `md`. Measured again: every control on screen
+or in a box that scrolls under a finger, "Oggi" narrowed 9 contacts to 5, the panel 390×844 and
+closed by its button; the desktop at 1440 unchanged (toolbar words shown, sidebar beside the list,
+"Filtri" hidden). This does not prove a real phone or Safari on iOS, a tablet between `md` and
+`lg`, or the import, address-book and settings dialogs on a phone, which were not opened.
+
 ### Mail accounts: connect and repair in Settings — measured 2026-11-23
 
 **Where accounts are managed.** Every identity adds and repairs its mailboxes in Settings → «Posta e calendario»

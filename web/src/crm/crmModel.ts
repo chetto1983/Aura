@@ -160,6 +160,10 @@ export function crmRow(
   }
 }
 
+/** SVAR reads a growing column's width as its least (`min-width`, grid-store's cell style): without
+ * it the fixed columns take a phone's width and the name shrinks to SVAR's 17 px. */
+const NAME_MIN_WIDTH = 200;
+
 const COLUMN_KEYS: Readonly<Record<CRMEntity, readonly (readonly [string, string, number])[]>> = {
   people: [
     ['email', 'email', 240],
@@ -190,6 +194,7 @@ export function crmColumns(
       id: 'name',
       header: t('crm.columns.name'),
       flexgrow: 1,
+      width: NAME_MIN_WIDTH,
       resize: true,
       ...(nameCell !== undefined && entity !== 'opportunities' ? { cell: nameCell } : {}),
     },

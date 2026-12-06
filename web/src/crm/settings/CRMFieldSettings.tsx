@@ -4,6 +4,7 @@ import { Check, Eye, EyeOff, ListOrdered, ListPlus, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { CRMEntity } from '../crmApi';
 import { crmErrorText } from '../crmModel';
+import { ToolLabel } from '../ToolLabel';
 import { CRMFieldDelete } from './CRMFieldDelete';
 import { CRMOptionsEditor } from './CRMOptionsEditor';
 import { newField, newFieldProblem, renameProblem } from './fieldDraft';
@@ -51,7 +52,7 @@ export function CRMFieldSettings({ entity }: { readonly entity: CRMEntity }) {
         }}
       >
         <ListPlus aria-hidden="true" />
-        {t('crm.fields.open')}
+        <ToolLabel>{t('crm.fields.open')}</ToolLabel>
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-lg">

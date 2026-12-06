@@ -141,3 +141,49 @@ Cleanup: the two deals deleted (200 ×2); a search for "aura-misura" answers no 
 - A failure or a stop in the middle of a live loop: unit-tested only.
 - A selection kept across pages: a new search, filter or list clears it; a page change keeps it,
   and that was not measured live.
+
+# Task 5: the CRM on a phone (2026-12-06)
+
+## Tree and stack
+
+As Task 1, on `3e72236` with this task's working tree. Chromium through Playwright at 390×844,
+`isMobile` and `hasTouch`, dark theme, as Carla.
+
+## Method
+
+A control counts as reachable when it is on screen, or when the first box that clips it scrolls
+(`overflow-x` auto or scroll). The first pass also counted page overflow, which read 0 everywhere
+while half the toolbar sat in a box that clips without scrolling: the screenshots, not the number,
+showed it.
+
+## Measured before the fix
+
+| View | What was wrong | Evidence |
+|---|---|---|
+| Contatti, Aziende | the toolbar one row 944 px wide in an `overflow-hidden` box: the search at 205..422, Esporta at 430..531, Nuovo contatto at 794..944, out of reach | Playwright rects; `m-people.png` |
+| Contatti, Aziende | the name column 17 px: the email, phone and activity columns took the screen | header cell widths 44, 17, 240, 160, 150 |
+| Every list | the filter sidebar `hidden` below `md`: no filter on a phone | its width 0 |
+| The record panel | it shared the row with the list, 390×407, the pager drawn through it | `m-panel.png` |
+| The tabs | "Le mie attività" at 376..446, clipped | Playwright rect |
+| Panoramica, Trattative (board), Le mie attività, the search | fine: the board scrolls its stages sideways | `m-all.png` |
+
+## Measured after the fix
+
+| Step | What happened | Evidence |
+|---|---|---|
+| The tabs | four on screen, "Le mie attività" in the tab row, which scrolls | `t5c.js` |
+| Contatti's toolbar | Filtri, sort, search, Esporta, Importa, Dalla rubrica, Nuovo contatto all on screen (12..378), in two rows; icons alone, the words their names | `m2-people.png` |
+| The name column | 200 px, the first row's name on screen; Aziende 200 px, the deals' list's on screen | header cell widths |
+| Filtri | the sidebar over the list (390 wide); "Oggi" then "Mostra l'elenco": 9 → 5 record; again: 9 | the footer; `m2-filters.png` |
+| A contact | the panel 390×844; close and edit on screen; closed by its button | `m2-panel.png` |
+| Trattative | Pipeline, Elenco and the new deal's button on screen | `m2-trattative.png`, `m2-deals-list.png` |
+| The page | no horizontal overflow | `scrollWidth − innerWidth` 0 |
+| The desktop, 1440×900 | toolbar words shown, sidebar beside the list, Filtri hidden, the panel 400 wide beside the list, the name column 245 px with the panel open | `d-people.png` |
+| The cockpit | Filtri opens and "Mostra l'elenco" closes the filters | `npx vitest run src/crm` (171) |
+
+## What this does not prove
+
+- A real phone, Safari on iOS, or a tablet between `md` and `lg`.
+- The import, address-book, field and stage dialogs on a phone: not opened.
+- Landscape.
+- The lab VM.
