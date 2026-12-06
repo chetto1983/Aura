@@ -4306,6 +4306,24 @@ colours unchanged; Carla's board showed the column's band in `rgb(38, 109, 240)`
 "Fasi" button; the stage was then removed (10 stages left). This does not prove the lab VM, or a
 colour on a choice field other than the stages, which the cockpit shows nowhere but the editor.
 
+**One box searches the whole CRM (prd.md §13, 2026-12-06).** Relaticle's MCP `search` already
+matches names, emails, phones, note bodies and task descriptions across the five entities, checks
+`view` on each hit, and answers each with a canonical URL. The daemon gains a `search` verb with no
+entity, whose only arguments are the text (1 to 255 characters, Relaticle's bound) and a limit of 5
+per entity, behind `GET /api/crm/search?q=`; it answers each hit as the cockpit's entity and id and
+says whether any entity had more. The id is read as Relaticle's `CanonicalRecordUrl::parse` reads
+it: the path's last segment for a company, a person or a deal, but the list's deep link for a task
+(`tasks?task=<id>`) and a note (`notes?tableAction=edit&tableActionRecord=<id>`), which have no
+page. The first build read every id from the path, and the live run caught it on the first task
+(`/api/crm/tasks/tasks`, 422): the unit fixture had invented task and note URLs while the
+workspace held none to measure. The CRM's header gets "Cerca nel CRM": hits grouped by type; a
+person, a company or a deal opens its panel in its tab; a task or a note opens its first person,
+else company, else deal. Measured on the local stack as Carla: "ferraris-om", a part of the email
+domain, found two contacts and the company; "saldatura" found the deal; an `[aura-misura]` task and
+note on a contact each opened that contact; a blank and a 256-character text were refused with 400;
+both records were then deleted. This does not prove the lab VM, the ranking on a large workspace,
+or choice fields, which `search` skips.
+
 ### Mail accounts: connect and repair in Settings — measured 2026-11-23
 
 **Where accounts are managed.** Every identity adds and repairs its mailboxes in Settings → «Posta e calendario»

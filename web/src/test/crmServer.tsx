@@ -266,6 +266,22 @@ export function stubCRM(
             ],
           },
         });
+      if (path === '/api/crm/search') {
+        const q = new URL(url, 'http://x').searchParams.get('q') ?? '';
+        if (q === 'Nessuno') return json({ results: [], truncated: false });
+        return json({
+          results: [
+            { entity: 'people', id: 'p-1', title: 'Marco Ferraris' },
+            { entity: 'opportunities', id: 'd-1', title: DEALS[0]?.attributes.name },
+            { entity: 'tasks', id: 't-1', title: 'Richiamare Marco' },
+            { entity: 'notes', id: 'n-1', title: 'Chiamata con Marco' },
+          ],
+          truncated: true,
+        });
+      }
+      if (path === '/api/crm/tasks/t-1')
+        return json({ data: { ...TASK, people: [{ id: 'p-1', name: 'Marco Ferraris' }] } });
+      if (path === '/api/crm/notes/n-1') return json({ data: NOTE });
       if (path === '/api/crm/pipeline')
         return json({
           rows: [{ label: 'Negoziazione/Revisione', count: 4, total_amount: 500000 }],

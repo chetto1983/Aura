@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Building2, ChevronsUpDown, UserRound } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { fetchCRMList, type CRMRelated } from './crmApi';
+import { useSettled } from './useSettled';
 import { Button } from '@/components/ui/button';
 import {
   Command,
@@ -13,7 +14,6 @@ import {
 } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
-const SEARCH_DELAY_MS = 250;
 
 /** The entities a form links a record to: a company, or a person as a deal's contact. */
 export type PickedEntity = 'companies' | 'people';
@@ -33,15 +33,7 @@ export function CRMRecordPicker({ id, entity, value, onChange }: Props) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
-  const [q, setQ] = useState('');
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setQ(search);
-    }, SEARCH_DELAY_MS);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [search]);
+  const q = useSettled(search);
   const found = useQuery({
     queryKey: ['crm', entity, 'pick', q],
     queryFn: () => fetchCRMList(entity, { q, sort: 'name', include: [] }),

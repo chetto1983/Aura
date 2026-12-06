@@ -65,6 +65,7 @@ export interface CRMMember {
 export interface CRMShow {
   readonly data: CRMRecord & {
     readonly people?: readonly CRMRelated[];
+    readonly companies?: readonly CRMRelated[];
     readonly opportunities?: readonly CRMRelated[];
     readonly accountOwner?: CRMMember | null;
   };
@@ -120,7 +121,7 @@ export function fetchCRMList(
 }
 
 export function fetchCRMRecord(
-  entity: CRMEntity,
+  entity: CRMKind,
   id: string,
   include: readonly string[],
 ): Promise<CRMShow> {
