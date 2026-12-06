@@ -14,7 +14,6 @@ import {
 } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
-
 /** The entities a form links a record to: a company, or a person as a deal's contact. */
 export type PickedEntity = 'companies' | 'people';
 

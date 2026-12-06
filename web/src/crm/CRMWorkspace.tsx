@@ -21,6 +21,7 @@ import { CRMPipeline } from './CRMPipeline';
 import { CRMRecordPanel } from './CRMRecordPanel';
 import { CRMTable } from './CRMTable';
 import { CRMGlobalSearch } from './CRMGlobalSearch';
+import { CRMMyTasks } from './CRMMyTasks';
 import { CRMFieldSettings } from './settings/CRMFieldSettings';
 import { CRMStageSettings } from './settings/CRMStageSettings';
 import { SEARCH_DELAY_MS } from './useSettled';
@@ -49,6 +50,8 @@ type DealsView = 'pipeline' | 'list';
 export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: ReactNode }) {
   const { t } = useTranslation();
   const [entity, setEntity] = useState<CRMEntity>('people');
+  // "Le mie attività" in place of the entity's list; a task opens its record in that list.
+  const [mine, setMine] = useState(false);
   const [dealsView, setDealsView] = useState<DealsView>('pipeline');
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
@@ -80,7 +83,7 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
     queryFn: () => fetchCRMList(entity, { page, q, sort, filter }),
     placeholderData: keepPreviousData,
     retry: false,
-    enabled: !pipeline,
+    enabled: !pipeline && !mine,
   });
   const schema = useQuery({
     queryKey: ['crm', entity, 'schema'],
@@ -91,9 +94,10 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
   const stages = schema.data?.custom_fields.stage?.options ?? [];
   const toggles = useMemo(() => toggleFields(schema.data), [schema.data]);
   // The fields come from the schema in either view: a list without them could not open a form.
-  const failed = (pipeline ? null : list.error) ?? schema.error;
+  const failed = mine ? null : ((pipeline ? null : list.error) ?? schema.error);
 
   function selectEntity(next: CRMEntity) {
+    setMine(false);
     setEntity(next);
     setSelected(null);
     setSearch('');
@@ -106,7 +110,7 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
   /** Opens a record of any entity: a person's company, a company's people and deals. A deal
    * reached from another tab opens in the list; one saved from the pipeline stays there. */
   function openRecord(target: CRMEntity, id: string) {
-    if (target !== entity) {
+    if (target !== entity || mine) {
       selectEntity(target);
       if (target === 'opportunities') setDealsView('list');
     }
@@ -123,7 +127,7 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
             <button
               key={item}
               type="button"
-              aria-current={item === entity ? 'page' : undefined}
+              aria-current={item === entity && !mine ? 'page' : undefined}
               className="aura-crm-tab rounded-md px-3 py-1.5 text-sm text-text-muted"
               onClick={() => {
                 selectEntity(item);
@@ -132,77 +136,90 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
               {t(`crm.tabs.${item}`)}
             </button>
           ))}
-        </nav>
-        <CRMGlobalSearch onOpen={openRecord} />
-        <div className="ml-auto flex items-center gap-2">
-          {entity === 'opportunities' && (
-            <ToggleGroup
-              type="single"
-              size="sm"
-              value={dealsView}
-              onValueChange={(value: string) => {
-                if (value === 'pipeline' || value === 'list') setDealsView(value);
-              }}
-            >
-              <ToggleGroupItem value="pipeline">{t('crm.views.pipeline')}</ToggleGroupItem>
-              <ToggleGroupItem value="list">{t('crm.views.list')}</ToggleGroupItem>
-            </ToggleGroup>
-          )}
-          <CRMFieldSettings entity={entity} />
-          {entity === 'opportunities' && <CRMStageSettings />}
-          {!pipeline && (
-            <Select
-              size="sm"
-              aria-label={t('crm.sort.label')}
-              className="w-48"
-              value={sort}
-              onValueChange={(value) => {
-                setSort(value);
-                setPage(1);
-              }}
-              options={SORTS[entity].map((value) => ({ value, label: t(`crm.sort.${value}`) }))}
-            />
-          )}
-          {!pipeline && (
-            <label className="relative">
-              <span className="sr-only">{t('crm.search')}</span>
-              <Search
-                aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-text-muted"
-              />
-              <Input
-                type="search"
-                value={search}
-                placeholder={t('crm.search')}
-                className="h-8 w-56 pl-8"
-                onChange={(event) => {
-                  setSearch(event.target.value);
-                }}
-              />
-            </label>
-          )}
-          {!pipeline && (
-            <CRMExportButton
-              entity={entity}
-              q={q}
-              sort={sort}
-              filter={filter}
-              schema={schema.data}
-            />
-          )}
-          {IMPORTABLE.has(entity) && <CRMImportDialog entity={entity} schema={schema.data} />}
-          {entity === 'people' && <CRMAddressBookDialog schema={schema.data} />}
-          <Button
+          <button
             type="button"
-            size="sm"
+            aria-current={mine ? 'page' : undefined}
+            className="aura-crm-tab rounded-md px-3 py-1.5 text-sm text-text-muted"
             onClick={() => {
-              setSelected(NEW);
+              setMine(true);
+              setSelected(null);
             }}
           >
-            <Plus aria-hidden="true" />
-            {t(`crm.form.new.${entity}`)}
-          </Button>
-        </div>
+            {t('crm.mine.tab')}
+          </button>
+        </nav>
+        <CRMGlobalSearch onOpen={openRecord} />
+        {!mine && (
+          <div className="ml-auto flex items-center gap-2">
+            {entity === 'opportunities' && (
+              <ToggleGroup
+                type="single"
+                size="sm"
+                value={dealsView}
+                onValueChange={(value: string) => {
+                  if (value === 'pipeline' || value === 'list') setDealsView(value);
+                }}
+              >
+                <ToggleGroupItem value="pipeline">{t('crm.views.pipeline')}</ToggleGroupItem>
+                <ToggleGroupItem value="list">{t('crm.views.list')}</ToggleGroupItem>
+              </ToggleGroup>
+            )}
+            <CRMFieldSettings entity={entity} />
+            {entity === 'opportunities' && <CRMStageSettings />}
+            {!pipeline && (
+              <Select
+                size="sm"
+                aria-label={t('crm.sort.label')}
+                className="w-48"
+                value={sort}
+                onValueChange={(value) => {
+                  setSort(value);
+                  setPage(1);
+                }}
+                options={SORTS[entity].map((value) => ({ value, label: t(`crm.sort.${value}`) }))}
+              />
+            )}
+            {!pipeline && (
+              <label className="relative">
+                <span className="sr-only">{t('crm.search')}</span>
+                <Search
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-text-muted"
+                />
+                <Input
+                  type="search"
+                  value={search}
+                  placeholder={t('crm.search')}
+                  className="h-8 w-56 pl-8"
+                  onChange={(event) => {
+                    setSearch(event.target.value);
+                  }}
+                />
+              </label>
+            )}
+            {!pipeline && (
+              <CRMExportButton
+                entity={entity}
+                q={q}
+                sort={sort}
+                filter={filter}
+                schema={schema.data}
+              />
+            )}
+            {IMPORTABLE.has(entity) && <CRMImportDialog entity={entity} schema={schema.data} />}
+            {entity === 'people' && <CRMAddressBookDialog schema={schema.data} />}
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                setSelected(NEW);
+              }}
+            >
+              <Plus aria-hidden="true" />
+              {t(`crm.form.new.${entity}`)}
+            </Button>
+          </div>
+        )}
       </header>
       {failed !== null && (
         <div className="flex items-center gap-2 px-3 py-2">
@@ -223,7 +240,7 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
         </div>
       )}
       <div className="flex min-h-0 min-w-0 flex-1">
-        {!pipeline && entity !== 'opportunities' && (
+        {!mine && !pipeline && entity !== 'opportunities' && (
           <CRMFilterSidebar
             filters={filters.chosen}
             toggles={toggles}
@@ -233,7 +250,9 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
             }}
           />
         )}
-        {pipeline ? (
+        {mine ? (
+          <CRMMyTasks onOpen={openRecord} />
+        ) : pipeline ? (
           schema.data !== undefined ? (
             <CRMPipeline stages={stages} onOpen={setSelected} />
           ) : (

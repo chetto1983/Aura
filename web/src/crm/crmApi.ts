@@ -46,6 +46,9 @@ export interface CRMRecord {
   readonly company?: CRMRelated | null;
   readonly contact?: CRMRelated | null;
   readonly creator?: CRMMember | null;
+  /** A task's assignees: a show carries them, a list cannot (Relaticle expands no to-many
+   * relation on a list). */
+  readonly assignees?: readonly CRMMember[];
 }
 
 export interface CRMPage {
@@ -129,6 +132,21 @@ export function fetchCRMRecord(
   return getJSON<CRMShow>(`${crmBase}/${entity}/${encodeURIComponent(id)}${search}`);
 }
 
+/** The person's own CRM account, with the time zone Relaticle counts their days in, and the
+ * workspace's members a task may be assigned to. */
+export interface CRMAccount {
+  readonly user: CRMMember & { readonly timezone: string };
+  readonly members: readonly CRMMember[];
+}
+
+export const accountQuery = {
+  queryKey: ['crm', 'account'],
+  queryFn: ({ signal }: { readonly signal?: AbortSignal }) =>
+    getJSON<CRMAccount>(`${crmBase}/account`, signal),
+  staleTime: Infinity,
+  retry: false,
+} as const;
+
 export function fetchCRMSchema(entity: CRMKind): Promise<CRMSchema> {
   return getJSON<CRMSchema>(`${crmBase}/schema/${entity}`);
 }
@@ -144,6 +162,7 @@ export interface CRMWrite {
   readonly company_ids?: readonly string[];
   readonly people_ids?: readonly string[];
   readonly opportunity_ids?: readonly string[];
+  readonly assignee_ids?: readonly string[];
 }
 
 export function createCRMRecord(entity: CRMKind, body: CRMWrite): Promise<CRMShow> {
@@ -245,7 +264,7 @@ export interface ReadProgress {
  * pages it takes: a 429 waits in the daemon (internal/mcp/busy_retry.go), so a long read is paced,
  * not cut. It stops between pages, and inside one, when signal aborts. */
 export async function fetchAllRecords(
-  entity: CRMEntity,
+  entity: CRMKind,
   query: Omit<CRMListQuery, 'page'> = {},
   opts: { readonly signal?: AbortSignal; readonly onPage?: (progress: ReadProgress) => void } = {},
 ): Promise<CRMRecord[]> {

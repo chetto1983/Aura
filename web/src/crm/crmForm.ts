@@ -83,6 +83,8 @@ export interface CRMForm {
   readonly name: string;
   readonly company: CRMRelated | null;
   readonly contact: CRMRelated | null;
+  /** A task's assignee, "" for nobody. The cockpit assigns one person; Relaticle takes several. */
+  readonly assignee: string;
   readonly fields: Readonly<Record<string, FormValue>>;
 }
 
@@ -119,6 +121,7 @@ export function startForm(
     name: record?.attributes[NAME_FIELD[kind]] ?? '',
     company: record?.company ?? null,
     contact: record?.contact ?? null,
+    assignee: record?.assignees?.[0]?.id ?? '',
     fields,
   };
 }
@@ -171,9 +174,11 @@ export function formWrite(
     if (id !== undefined && id !== start[relation]?.id) links[RELATION_FIELD[relation]] = id;
   }
   const name = form.name.trim();
+  const assigned = kind === 'tasks' && form.assignee !== (isNew ? '' : start.assignee);
   return {
     ...(isNew || name !== start.name ? { [NAME_FIELD[kind]]: name } : {}),
     ...links,
+    ...(assigned ? { assignee_ids: form.assignee === '' ? [] : [form.assignee] } : {}),
     ...(Object.keys(custom).length > 0 ? { custom_fields: custom } : {}),
   };
 }

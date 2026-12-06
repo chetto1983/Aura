@@ -18,6 +18,9 @@ const (
 	CRMHistory  = "history"
 	// CRMSearch searches every entity at once; it takes no entity.
 	CRMSearch = "search"
+	// CRMAccount is the person's own CRM account, with its time zone, and the workspace's members;
+	// it takes no entity.
+	CRMAccount = "account"
 )
 
 // CRMSearchArg carries a list's search text to the caller, which turns it into a filter on the

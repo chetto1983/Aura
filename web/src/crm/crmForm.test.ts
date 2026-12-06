@@ -73,6 +73,7 @@ describe('the record form', () => {
       name: 'Marco Ferraris',
       company: { id: 'c-1', name: 'Officine' },
       contact: null,
+      assignee: '',
       fields: {
         job_title: 'CEO',
         emails: ['m@f.it'],
@@ -88,8 +89,34 @@ describe('the record form', () => {
       name: '',
       company: null,
       contact: null,
+      assignee: '',
       fields: {},
     });
+  });
+
+  it("writes a task's assignee only where it is chosen or changed", () => {
+    const task = { id: 't-1', attributes: { title: 'Richiamare', custom_fields: {} } };
+    const fresh = startForm('tasks', undefined, undefined);
+    expect(formWrite(fresh, { ...fresh, name: 'R' }, undefined, true, 'tasks')).toEqual({
+      title: 'R',
+    });
+    expect(
+      formWrite(fresh, { ...fresh, name: 'R', assignee: 'u-1' }, undefined, true, 'tasks'),
+    ).toEqual({ title: 'R', assignee_ids: ['u-1'] });
+    const start = startForm(
+      'tasks',
+      { ...task, assignees: [{ id: 'u-1', name: 'carla' }] } as unknown as CRMRecord,
+      undefined,
+    );
+    expect(start.assignee).toBe('u-1');
+    expect(isNoop(formWrite(start, start, undefined, false, 'tasks'))).toBe(true);
+    expect(formWrite(start, { ...start, assignee: 'u-2' }, undefined, false, 'tasks')).toEqual({
+      assignee_ids: ['u-2'],
+    });
+    expect(formWrite(start, { ...start, assignee: '' }, undefined, false, 'tasks')).toEqual({
+      assignee_ids: [],
+    });
+    expect(formWrite(fresh, { ...fresh, assignee: 'u-1' }, undefined, false, 'people')).toEqual({});
   });
 
   it('sends only what changed, each value as Relaticle writes it', () => {

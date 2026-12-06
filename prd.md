@@ -4324,6 +4324,27 @@ note on a contact each opened that contact; a blank and a 256-character text wer
 both records were then deleted. This does not prove the lab VM, the ranking on a large workspace,
 or choice fields, which `search` skips.
 
+**"Le mie attività": the tasks assigned to the reader (prd.md §13, 2026-12-06).** Measured first:
+Relaticle assigns a new task to nobody, its writer included (`assignees_count` 0), so a list of
+`assigned_to_me` would stay empty for every task the cockpit wrote. The cockpit now assigns: the
+task form gains "Assegnata a", the writer by default, the workspace's members, or nobody; the daemon
+admits `assignee_ids` on a task's write (one person in the cockpit; Relaticle refuses a non-member
+with 422, measured) and serves `GET /api/crm/account` through `who-ami-tool`, answering the
+person's id, name and time zone and the members' ids and names, never their emails or the token's
+abilities. A task's assignees come only with a show (a list expands no to-many relation, measured),
+so editing one reads it first. The view lists `{assigned_to_me: {$eq: true}, custom_fields:
+{status: {$not_in: [<done>]}}}` sorted by `due_date` (no date last, measured), the done option
+found by the names `TaskField::doneNames` gives it, and groups by due day in the person's time zone:
+overdue, today, the next seven days (Relaticle's own week, `CrmSummaryQuery`), later, no date.
+Ticking a task writes the done status; a task opens the record it belongs to, as the search does.
+Measured on the local stack as Carla: a task added from Giulia Rossetti's panel was assigned to her
+and due today; with three more of hers (overdue, in three days, done) and one of Bruno's, the view
+showed exactly her three open ones in Scadute, Oggi and Prossimi 7 giorni; the overdue one, ticked,
+read "Completata" and left; a click opened Giulia's panel; the five tasks were then deleted. This
+does not prove the lab VM, a task the agent creates (the skill names `assignee_ids` but nothing
+makes it assign the person who asks), or a task with several assignees edited in the cockpit, which
+replaces them with the one chosen.
+
 ### Mail accounts: connect and repair in Settings — measured 2026-11-23
 
 **Where accounts are managed.** Every identity adds and repairs its mailboxes in Settings → «Posta e calendario»

@@ -58,7 +58,9 @@ in plan 2.
    a person, a company or a deal opens its panel; a task or a note opens the record it belongs to.
 2. **"Le mie attività" lists Relaticle's `assigned_to_me`.** Grouped as Atomic CRM does: overdue,
    today, this week, later, no date; done tasks leave the list. Completing a task is the panel's
-   existing write.
+   existing write. Amended after measuring (2026-12-06): Relaticle assigns a new task to nobody,
+   so the cockpit assigns it, the writer by default, through `assignee_ids` and the members
+   `who-ami-tool` lists; the daemon change the plan did not foresee.
 3. **The overview is the summary tool, read once.** Its counts, the pipeline by stage with the
    stage colours of plan 4, and the tasks due, linking to the lists; nothing computed in the
    browser that Relaticle already computes.
@@ -81,9 +83,9 @@ in plan 2.
 
 ## Task 2: "Le mie attività"
 
-- [ ] Measure `assigned_to_me` and the `due_date` operators on the e2e workspace.
-- [ ] Cockpit: the view, grouped by due date, a task opening its record, completing one.
-- [ ] Live: Carla sees only her tasks; one completed leaves the list. Verification file.
+- [x] Measure `assigned_to_me` and the `due_date` operators on the e2e workspace.
+- [x] Cockpit: the view, grouped by due date, a task opening its record, completing one.
+- [x] Live: Carla sees only her tasks; one completed leaves the list. Verification file.
 
 ## Task 3: The overview
 
