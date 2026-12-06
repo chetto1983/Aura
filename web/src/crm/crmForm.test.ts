@@ -270,10 +270,10 @@ describe('the list filters', () => {
 
   it('sends nothing, one condition, or all of them under $and', () => {
     expect(listFilter(NO_FILTERS, now)).toBeNull();
-    expect(listFilter({ activity: null, toggles: ['icp'] }, now)).toEqual({
+    expect(listFilter({ ...NO_FILTERS, toggles: ['icp'] }, now)).toEqual({
       custom_fields: { icp: { $eq: true } },
     });
-    expect(listFilter({ activity: 'today', toggles: ['icp'] }, now)).toEqual({
+    expect(listFilter({ ...NO_FILTERS, activity: 'today', toggles: ['icp'] }, now)).toEqual({
       $and: [{ custom_fields: { icp: { $eq: true } } }, activityCondition('today', now)],
     });
   });

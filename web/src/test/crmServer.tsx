@@ -184,18 +184,19 @@ interface StagedDeal {
   };
 }
 
-/** The deals a list call asks for, as Relaticle pages them: a stage filter by option id or
- * `$is_empty`, 25 a page. */
+/** The deals a list call asks for, as Relaticle pages them: a stage filter by option id
+ * (`$eq` or `$in`) or `$is_empty`, 25 a page. */
 function dealPage(url: string, deals: readonly StagedDeal[]) {
   const params = new URL(url, 'http://x').searchParams;
   const filter = JSON.parse(params.get('filter') ?? '{}') as {
-    custom_fields?: { stage?: { $eq?: string; $is_empty?: boolean } };
+    custom_fields?: { stage?: { $eq?: string; $in?: readonly string[]; $is_empty?: boolean } };
   };
   const stage = filter.custom_fields?.stage;
   const matching = deals.filter((deal) => {
     const held = deal.attributes.custom_fields.stage?.id;
     if (stage === undefined) return true;
-    return stage.$is_empty === true ? held === undefined : held === stage.$eq;
+    if (stage.$is_empty === true) return held === undefined;
+    return stage.$in !== undefined ? stage.$in.includes(held ?? '') : held === stage.$eq;
   });
   const at = Number(params.get('page') ?? '1');
   return {
