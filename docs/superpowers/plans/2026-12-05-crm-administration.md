@@ -92,6 +92,24 @@ Shallow clones read 2026-12-06, LibreChat at `7b580c4`, Hermes at `55f5ea18`:
    and only Aura's daemon holds those tokens (its grant store). So the header is sent
    to the `recipe:crm` mount and the upsert alone, never to a third party's server, which has no use
    for who administers Aura. Relaticle's owner is a user nobody signs in as; the guard never seats it.
+8. **The stages are edited through Relaticle's action, never written by the overlay** (Task 3,
+   2026-12-06). Inventory of the image: `App\Actions\CustomFields\SetCustomFieldOptions` is the
+   action Relaticle's own chat tool uses. It takes the whole list (`options` with `id` and `was`,
+   `removed`, `replacements`), checks `FieldsManage`, refuses a list read before someone else's
+   change (`OptionsChangedException`, 422) and moves the deals of a removed stage in the same
+   transaction. The overlay adds only a route in the `v1` group (so the same guard, token ability
+   and throttle apply) and the deal counts (`holdingOptionOnLiveRecord`).
+9. **A removed stage's deals move; they are never cleared.** Relaticle can clear them (a `null`
+   replacement), which leaves deals with no stage, invisible on the board. The dialog asks where
+   they go, among the stages that already exist, and Save stays off until each has an answer.
+   Relaticle moves at most 250 deals in one change (`chat.max_option_value_moves`), with a message
+   written for its chat ("This assistant moves at most 250 records in one approval"); the cockpit
+   shows it as the CRM's refusal.
+10. **No Aura gate on the route.** Threat: a Member changing the pipeline. What contains it:
+   Relaticle refuses the change without `FieldsManage`, which only Admin holds, and the guard seats
+   Admin only for Aura's administrator (decision 5). A second check in Aura would be the same rule
+   in two places. The cockpit hides the button from non-administrators; the daemon passes
+   Relaticle's 403 as `crm_forbidden`.
 
 ## File structure
 
@@ -105,8 +123,12 @@ Shallow clones read 2026-12-06, LibreChat at `7b580c4`, Hermes at `55f5ea18`:
   `mount.go` and `crm_upsert.go` (where it is sent), `cmd/aura` (the identity store wired in);
   the overlay's `AuraUserResolver.php` and `AuraServiceProvider.php`; the live leg in
   `internal/webauth/mcp_crm_live_integration_test.go`.
-- Later tasks: `docker/aura-crm/overlay/…`, `internal/agui/crm_admin_api.go`,
-  `web/src/crm/settings/`.
+- Task 3: the overlay's `routes/aura.php` (required from `routes/api.php` by `aura.patch`) and
+  `app/Http/Controllers/Aura/StagesController.php`; `internal/agent/mcptools/crm_rest.go` (one
+  REST call to the CRM, shared with the upsert) and `crm_stages.go`;
+  `internal/agui/crm_settings_api.go`; `web/src/crm/settings/` (`CRMStageSettings.tsx`,
+  `stageDraft.ts`).
+- Later tasks: `docker/aura-crm/overlay/…`, `web/src/crm/settings/`.
 
 ## Task 1: The CRM's files on Garage, in the nightly backup
 
@@ -139,10 +161,15 @@ Shallow clones read 2026-12-06, LibreChat at `7b580c4`, Hermes at `55f5ea18`:
 
 ## Task 3: "Impostazioni CRM": the pipeline's stages
 
-- [ ] The overlay endpoint: list, add, rename, reorder and remove a stage, through Relaticle's own
-  custom-field option actions; a stage still in use is refused with its count.
-- [ ] `/api/crm/settings/stages`, administrators only; the cockpit page.
-- [ ] Live: a stage added and renamed by the operator shows in the pipeline Carla sees.
+- [x] The overlay endpoint `GET|PUT /api/v1/aura/stages` (`StagesController`): the stage field's
+  options with each one's live deal count, and the whole list applied at once through Relaticle's
+  own `SetCustomFieldOptions` (decision 8). A stage still in use is removed only with a target for
+  its deals (decision 9).
+- [x] `/api/crm/settings/stages` (decision 10) and the cockpit's "Fasi" dialog on the deals tab,
+  shown to administrators.
+- [x] Live: a stage added and placed by the operator shows in the pipeline Carla sees; removing it
+  moves its deal; a rename and back keeps the deals; Carla gets no button and her `PUT` is 403.
+  `docs/superpowers/verification/2026-12-05-crm-administration.md`, Task 3.
 
 ## Task 4: "Impostazioni CRM": custom fields
 

@@ -39,6 +39,7 @@ func (s *Server) registerCRMRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE "+crmBase+"/{entity}/{id}", s.crmRoute(s.handleCRMDelete))
 	mux.HandleFunc("POST "+crmBase+"/{entity}/upsert", s.crmRoute(s.handleCRMUpsert))
 	s.registerAddressBookRoute(mux)
+	s.registerCRMSettingsRoutes(mux)
 }
 
 // crmBodyMaxBytes bounds a write: a record's name and its custom fields fit in far less.

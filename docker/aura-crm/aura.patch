@@ -41,6 +41,13 @@ diff -ru a/routes/api.php b/routes/api.php
      ->group(function (): void {
          Route::get('user', function (Request $request) {
              return new UserResource($request->user());
+@@ -41,4 +41,6 @@
+         }
+ 
+         Route::get('custom-fields', [CustomFieldsController::class, 'index'])->name('custom-fields.index');
++
++        require __DIR__.'/aura.php';
+     });
 diff -ru a/app/Concerns/ResolvesUpsertMatch.php b/app/Concerns/ResolvesUpsertMatch.php
 --- a/app/Concerns/ResolvesUpsertMatch.php
 +++ b/app/Concerns/ResolvesUpsertMatch.php

@@ -196,3 +196,51 @@ closed to member, only the CRM hears it, the upsert's header); the live tier
 - Relaticle's own UI: no Aura identity logs into it.
 - The cockpit has no admin-only CRM page yet (Task 3); the Admin power used here is the
   workspace's activity.
+
+# Task 3: the pipeline's stages from the cockpit (2026-12-06)
+
+## Tree and stack
+
+- The working tree of this task's commit, on `15bebcc`, built into the daemon with the web bundle
+  built from the same tree.
+- The cloud container of Task 1. Relaticle 3.14.1 with this task's overlay (`aura-crm:green`,
+  rebuilt from the tree; `route:list` shows `aura.stages.index` and `aura.stages.update`), on
+  `aura_crm`. Aura on `aura_e2e`: the operator holds `identity.create`, Carla does not.
+- No model: every step is a click in the cockpit (Playwright, Chromium) or a call to the daemon's
+  REST route with the identity's own session.
+
+## What was measured
+
+| Step | What happened | Evidence |
+|---|---|---|
+| The operator reads the stages | The 10 stages with their live deal counts (1 each, 0 on "Analisi della percezione") | `GET /api/crm/settings/stages` |
+| The operator opens "Fasi" on the deals tab, adds `[aura-misura] Verifica`, moves it up twice, saves | One `PUT`, 200; the stage sits between "Negoziazione/Revisione" and "Chiusa vinta" | the `PUT` in the browser; `GET` after |
+| A `[aura-misura]` deal created in the new stage | 1 deal on it | `POST /api/crm/opportunities`; `GET …/settings/stages` |
+| Carla's cockpit | No "Fasi" button; her board shows the new column with the deal | screenshot `carla-board.png` |
+| Carla's `GET` of the stages | 200, the same list: a Member reads them | `GET` with her session |
+| Carla's `PUT` | 403 `{"error":"crm_forbidden"}`: Relaticle refused it, nothing changed | the answer |
+| The operator removes the stage | "«[aura-misura] Verifica» ha 1 affare: spostalo in"; Save off until "Prospezione" is chosen | the dialog's status line and the disabled button |
+| Saved | `PUT` 200 with `removed` = the stage and `replacements` = it → "Prospezione"; the deal's stage is "Prospezione" (2 deals there); the 10 original stages back | the `PUT` body; `GET` of the deal and of the stages |
+| Rename "Prospezione" → `[aura-misura] Prospezione` and back, through the route | Both 200; the deal followed the option (`label` renamed, same `id`), 2 deals kept | the answers; `GET` of the deal |
+| Cleanup | The `[aura-misura]` deal deleted; no `[aura-misura]` deal left; the stages as before the run | `DELETE` answer; `GET ?q=aura-misura` → total 0 |
+
+Gates on the tree: the `mcptools` tests (`crm_stages_test.go`: the call's shape and role header,
+the answers passed through, the change refused before it leaves); the `agui` tests
+(`crm_settings_api_test.go`: 200 passthrough, 403 → `crm_forbidden`, 422 → `crm_refused` with
+Relaticle's message, bodies refused); the dialog's tests (`stageDraft.test.ts`,
+`CRMStageSettings.test.tsx`: hidden from a member, the whole edit sent as one change, a refusal
+shown with the dialog open); the whole `web/src/crm` suite (114), `oxlint`, `tsc`, `go vet`,
+`golangci-lint`, `go test -race` on `agui`, `mcptools`, `mcp`.
+
+## What this does not prove
+
+- Not the lab VM.
+- A stale list refused live: provoking it means sending a list that drops a real stage, and the
+  probe was not run. Relaticle's `OptionsChangedException` path is covered by the daemon's and the
+  dialog's tests on its 422 answer, not against Relaticle.
+- More than 250 deals moved at once: Relaticle refuses it with a message written for its chat
+  ("This assistant moves at most 250 records in one approval").
+- Colours: the dialog keeps each stage's colour (Relaticle keeps it on a renamed option) and gives a
+  new stage none; picking a colour is not offered.
+- Two administrators editing at once: the second one's list is refused by Relaticle, by the same
+  untested-live path.

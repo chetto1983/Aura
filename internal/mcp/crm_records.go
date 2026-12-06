@@ -33,11 +33,32 @@ var (
 	ErrCRMBadArgument = errors.New("the CRM write carries a field it may not")
 )
 
-// CRMUpsertAnswer is Relaticle's answer to an upsert (POST /api/v1/{entity}/upsert), kept as it
-// came: 201 created, 200 updated, 409 the value is held by several records, 422 refused, 429 or
-// 503 busy with Retry-After. The route maps each to the cockpit's own words.
-type CRMUpsertAnswer struct {
+// CRMAnswer is Relaticle's answer to a REST call, kept as it came, for the statuses the call
+// expects. An upsert (POST /api/v1/{entity}/upsert): 201 created, 200 updated, 409 the value is
+// held by several records, 422 refused, 429 or 503 busy with Retry-After. A change to the stages
+// (PUT /api/v1/aura/stages): 200, 403 not an Admin, 422 refused. The route maps each to the
+// cockpit's own words.
+type CRMAnswer struct {
 	Status     int
 	Body       json.RawMessage
 	RetryAfter string
+}
+
+// CRMStageChange is the pipeline's whole new list of stages, in order, for Relaticle's
+// SetCustomFieldOptions (docker/aura-crm/overlay/app/Http/Controllers/Aura/StagesController.php).
+// Removed names the stages left out, as read before the change: Relaticle refuses the change if
+// the list moved since. Replacements maps a removed stage that deals still use to the kept stage
+// they move to.
+type CRMStageChange struct {
+	Options      []CRMStageOption  `json:"options"`
+	Removed      []string          `json:"removed"`
+	Replacements map[string]string `json:"replacements,omitempty"`
+}
+
+// CRMStageOption is one stage of the new list: an existing one carries its id and the name it had
+// when read (Was), a new one only its name.
+type CRMStageOption struct {
+	ID   string `json:"id,omitempty"`
+	Name string `json:"name"`
+	Was  string `json:"was,omitempty"`
 }
