@@ -50,22 +50,27 @@ filter by label; that stays true, and the pipeline uses the id.
 ## Options
 
 1. **Status quo.** 200 deals, said on screen. Enough for a small team, wrong past that.
-2. **One paged query per stage, on the free edition (recommended).** Each column is its own
-   TanStack `useInfiniteQuery`: `filter={custom_fields:{stage:{$eq:<option id>}}}`, 25 per
-   page, plus one for `$is_empty`. The pages are flattened into one memoized `cards` array. Each
-   column carries `hasMore` and its total, and `cardListEnd` loads the next page as the column's
-   end comes into view (LibreChat's sentinel, below).
+2. **One paged query per stage, on the free edition (recommended).** Each (stage, page) is one
+   TanStack query, keyed `['crm', 'opportunities', 'stage', <option id>, <page>]`, read with
+   `filter={custom_fields:{stage:{$eq:<option id>}}}`, 25 per page; the deals without a stage
+   are the same with `$is_empty` and the key `NO_STAGE`. (The plan took `useQueries` over the
+   loaded pages instead of `useInfiniteQuery`: decision 2.) The pages are flattened into one
+   memoized `cards` array. Each column carries `hasMore` and its total, and `cardListEnd` loads
+   the next page as the column's end comes into view (LibreChat's sentinel, below).
    The count and the amount go in the column's label, from `fetchPipelineTotals`, so an empty
-   column shows "0". `filters` is stable. `virtualizeCards` stays off: measured on 2026-12-06
-   (plan Task 1), a virtualized column looped at its end and lost its scroll, because a deal
-   card's height varies.
+   column shows "0". Those totals are Relaticle's aggregate, grouped by the stage's label, and it
+   names the deals without a stage `Unspecified`: a stage an administrator names `Unspecified`
+   would share its header total with them. The cards are read by id and are not affected.
+   `filters` is stable. `virtualizeCards` stays off: measured on 2026-12-06 (plan Task 1), a
+   virtualized column looped at its end and lost its scroll, because a deal card's height varies.
    - Cost at open: 10 stages + "no stage" + totals = 12 calls, against up to 9 today. Well
      under 120 a minute, and a 429 now waits.
    - Page drift: a deal moved out of a stage shifts that stage's offsets, and the next page would
-     skip one. After a move, both stages refetch their loaded pages (the code already
-     invalidates `['crm']`); cards are deduplicated by id.
-   - The `key={refusals}` remount stays: it resets the loaded pages, which is right after a
-     refused move.
+     skip one. After a move, both stages refetch their loaded pages, because every stage key
+     starts with `'crm'` and the code already invalidates `['crm']`; cards are deduplicated by id.
+   - The `key={refusals}` remount of the board stays: after a refused move it puts the card back
+     where SVAR's own state had moved it. It does not touch the loaded pages, which live in the
+     pipeline's state and the shared QueryClient; the refetch above keeps them current.
 3. **SVAR PRO.** `request-data` and export built in. A commercial licence, for two features
    option 2 covers with the free slots.
 4. **Another board.** None found that beats option 2: react-kanban-kit has a per-column

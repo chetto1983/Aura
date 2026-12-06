@@ -4102,26 +4102,28 @@ The panel now also shows a note's author, read from Relaticle (`include=creator`
 prove two different people who share a name: the second must be added from the form, or with an
 email.
 
-**A rate-limited MCP call waits instead of failing (prd.md §13, 2026-12-06).** Relaticle allows
-120 MCP calls a minute per user (`throttle:mcp`, before the tool runs). Past it the CRM routes
-answered 502 `crm_unreachable`: 160 rapid reads gave 120 answers and 40 errors. Every HTTP MCP
-session now waits out a 429 for what `Retry-After` asks and sends the same request again, at most
-60 s in all (`internal/mcp/busy_retry.go`). A server still busy after that reaches the caller as
+**A rate-limited MCP call waits instead of failing (prd.md §13, 2026-12-06).** Relaticle allows 120
+MCP calls a minute per user (`throttle:mcp`, before the tool runs). Past it the CRM routes answered
+502 `crm_unreachable`: 160 rapid reads gave 120 answers and 40 errors. Every HTTP MCP session now
+waits out a 429 for what `Retry-After` asks and sends the same request again, at most 60 s in all
+(`internal/mcp/busy_retry.go`). A server still busy after that reaches the caller as
 `mcp.BusyError`, and the CRM routes answer 429 `crm_busy` with `Retry-After`. Measured on the local
-stack, with the daemon from this tree: 160 reads in 47 s, all 200; 400 reads, 60 at a time, in
-174 s, all 200, the slowest in 59.8 s. Relaticle's `Retry-After` runs to the end of its window, so
-one wait was always enough. This does not prove `crm_busy` live (it is covered by go-sdk tests
-against a throttled server), the lab VM, or a proxy in front of the cockpit that cuts a request
-before 60 s.
+stack, with the daemon from this tree: 160 reads in 47 s, all 200; 400 reads, 60 at a time, in 174
+s, all 200, the slowest in 59.8 s. Relaticle's `Retry-After` runs to the end of its window, so one
+wait was always enough. `Retry-After` is read as seconds or as an HTTP date, and a 429's body is
+closed unread, so a server that never finishes it cannot hold the call (review of #348). This does
+not prove `crm_busy` live (it is covered by go-sdk tests against a throttled server), the lab VM, or
+a proxy in front of the cockpit that cuts a request before 60 s.
 
 **The cockpit never saves a rich text it would erase part of (prd.md §13, 2026-12-06).** Its rich
 editor keeps paragraphs, bold, italics, lists and links. An edit of a note holding an image,
 measured on 2026-12-05, saved `<p> visto</p>`, and the note lost its `<img data-id>`. Now a rich
-field holding what the editor cannot keep is shown read only under a warning to ask the agent,
-and is never sent; an image reads as its name. Measured on the local stack: the agent's note with
-an image showed "🖼 aura-misura-logo.png", a title edit sent `{"title":…}` alone, and the image
-stayed in the CRM. This does not prove a real model, the lab VM, or rich fields other than a
-note's body.
+field holding what the editor cannot keep is shown read only under a warning to ask the agent, and
+is never sent; an image reads as its name. The form opens only once the schema is in: opened before
+it, it started every field empty and a save sent each one as cleared (review of #348). Measured on
+the local stack: the agent's note with an image showed "🖼 aura-misura-logo.png", a title edit sent
+`{"title":…}` alone, and the image stayed in the CRM. This does not prove a real model, the lab VM,
+or rich fields other than a note's body.
 
 **The pipeline reads each stage by pages (prd.md §13, 2026-12-06).** It read every deal up front, 25
 a page, at most 8 pages: past 200 deals it showed part of them, because SVAR's free edition does
