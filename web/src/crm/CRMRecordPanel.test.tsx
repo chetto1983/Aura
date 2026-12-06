@@ -37,6 +37,29 @@ describe('CRMRecordPanel', () => {
     expect(await within(panel).findByRole('button', { name: 'Modifica' })).toBeTruthy();
   });
 
+  it('opens the form only once the schema is in, so a save clears no field', async () => {
+    let release: () => void = () => undefined;
+    const holdSchema = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { sent } = stubCRM({ holdSchema });
+    renderCRM();
+    fireEvent.click(await screen.findByText('Marco Ferraris'));
+    const panel = await screen.findByRole('complementary', { name: 'Marco Ferraris' });
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Modifica' }));
+    expect(within(panel).queryByRole('form')).toBeNull();
+    expect(within(panel).getByRole('status').textContent).toBe('Carico il CRM...');
+    act(release);
+    const name = await within(panel).findByLabelText('Nome');
+    fireEvent.change(name, { target: { value: 'Marco Ferraris Jr' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Salva' }));
+    await waitFor(() => {
+      expect(sent).toEqual([
+        { method: 'PATCH', url: '/api/crm/people/p-1', body: { name: 'Marco Ferraris Jr' } },
+      ]);
+    });
+  });
+
   it("shows the CRM's own refusal of a save and keeps the form", async () => {
     stubCRM({ writeStatus: 422 });
     renderCRM();

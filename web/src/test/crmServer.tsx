@@ -173,6 +173,8 @@ export function stubCRM(
     readonly deals?: readonly StagedDeal[];
     /** A stage whose pages past the first fail once. */
     readonly failStage?: string;
+    /** The schemas answer only once this settles. */
+    readonly holdSchema?: Promise<void>;
   } = {},
 ) {
   const urls: string[] = [];
@@ -201,7 +203,8 @@ export function stubCRM(
         return json({ data: method === 'POST' ? { ...PEOPLE[0], id: 'p-new' } : PEOPLE[0] });
       }
       const schema = /\/api\/crm\/schema\/(\w+)$/.exec(path);
-      if (schema) return json(SCHEMAS[schema[1] ?? '']);
+      if (schema)
+        return (opts.holdSchema ?? Promise.resolve()).then(() => json(SCHEMAS[schema[1] ?? '']));
       if (path === '/api/crm/people/p-1' || path === '/api/crm/people/p-new')
         return json({ data: PEOPLE[0] });
       if (path === '/api/crm/companies/c-1') return json({ data: COMPANY });
