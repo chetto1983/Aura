@@ -57,14 +57,15 @@ func TestCRMFieldOptionsReadAndChangeAsTheIdentity(t *testing.T) {
 		t.Fatalf("read: %d %s", rec.Code, rec.Body.String())
 	}
 	rec := crmSend(t, handler, http.MethodPut, "/api/crm/settings/fields/companies/01f/options", "application/json",
-		`{"options":[{"id":"01a","name":"Fiera","was":"Fiera"},{"name":"Web"}],"removed":[]}`)
+		`{"options":[{"id":"01a","name":"Fiera","was":"Fiera","color":"#ff5454"},{"name":"Web"}],"removed":[]}`)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("change: %d %s", rec.Code, rec.Body.String())
 	}
 	if strings.Join(options.fields, " ") != "people/01f companies/01f" || strings.Join(options.identity, " ") != "id-1 id-1" {
 		t.Fatalf("calls %v as %v", options.fields, options.identity)
 	}
-	if len(options.changes) != 1 || len(options.changes[0].Options) != 2 || options.changes[0].Options[1].Name != "Web" {
+	if len(options.changes) != 1 || len(options.changes[0].Options) != 2 || options.changes[0].Options[1].Name != "Web" ||
+		options.changes[0].Options[0].Color != "#ff5454" {
 		t.Fatalf("change %+v", options.changes)
 	}
 	if rec := crmSend(t, handler, http.MethodPut, "/api/crm/settings/fields/people/01f/options", "application/json", `{"options":"x"}`); rec.Code != http.StatusBadRequest {
@@ -137,7 +138,7 @@ func TestCRMStagesRefusalsKeepTheirMeaning(t *testing.T) {
 func TestCRMStagesRefuseABodyBeforeTheCRM(t *testing.T) {
 	stages := &stubStages{}
 	handler := crmStagesServer(stages)
-	for _, body := range []string{`{"options":[{"name":"x","color":"red"}],"removed":[]}`, `[]`, `{"options":"x"}`, `not json`} {
+	for _, body := range []string{`{"options":[{"name":"x","celebrate":true}],"removed":[]}`, `[]`, `{"options":"x"}`, `not json`} {
 		if rec := crmSend(t, handler, http.MethodPut, "/api/crm/settings/stages", "application/json", body); rec.Code != http.StatusBadRequest {
 			t.Errorf("%s: %d, want 400", body, rec.Code)
 		}

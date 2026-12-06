@@ -7,6 +7,7 @@ export const stagesEn = {
   description:
     'Rename, reorder, add or remove the stages. The deals of a stage you remove move to another one.',
   name: 'Name of stage {{n}}',
+  color: 'Colour of {{name}}',
   new: 'new',
   records_one: '{{count}} deal',
   records_other: '{{count}} deals',
@@ -36,6 +37,7 @@ export const choicesEn = {
   description:
     'Rename, reorder, add or remove the choices. The records holding a choice you remove move to another one.',
   name: 'Name of choice {{n}}',
+  color: 'Colour of {{name}}',
   new: 'new',
   records_one: '{{count}} record',
   records_other: '{{count}} records',
@@ -56,6 +58,22 @@ export const choicesEn = {
   cancel: 'Cancel',
   save: 'Save',
   saving: 'Saving…',
+};
+
+/** Relaticle's option palette (web/src/crm/optionColors.ts), under crm.colors. */
+export const colorsEn = {
+  red: 'Red',
+  orange: 'Orange',
+  amber: 'Amber',
+  lime: 'Lime',
+  green: 'Green',
+  cyan: 'Cyan',
+  blue: 'Blue',
+  magenta: 'Magenta',
+  purple: 'Purple',
+  pink: 'Pink',
+  olive: 'Olive',
+  gray: 'Gray',
 };
 
 export const fieldsEn = {
@@ -118,6 +136,7 @@ export const stagesIt = {
   description:
     'Rinomina, riordina, aggiungi o togli le fasi. Gli affari di una fase tolta passano a un’altra fase.',
   name: 'Nome della fase {{n}}',
+  color: 'Colore di {{name}}',
   new: 'nuova',
   records_one: '{{count}} affare',
   records_other: '{{count}} affari',
@@ -147,6 +166,7 @@ export const choicesIt = {
   description:
     'Rinomina, riordina, aggiungi o togli le scelte. I record con una scelta tolta passano a un’altra scelta.',
   name: 'Nome della scelta {{n}}',
+  color: 'Colore di {{name}}',
   new: 'nuova',
   records_one: '{{count}} record',
   records_other: '{{count}} record',
@@ -167,6 +187,21 @@ export const choicesIt = {
   cancel: 'Annulla',
   save: 'Salva',
   saving: 'Salvataggio…',
+};
+
+export const colorsIt = {
+  red: 'Rosso',
+  orange: 'Arancione',
+  amber: 'Ambra',
+  lime: 'Lime',
+  green: 'Verde',
+  cyan: 'Ciano',
+  blue: 'Blu',
+  magenta: 'Magenta',
+  purple: 'Viola',
+  pink: 'Rosa',
+  olive: 'Oliva',
+  gray: 'Grigio',
 };
 
 export const fieldsIt = {

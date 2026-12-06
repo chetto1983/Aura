@@ -256,6 +256,16 @@ export function stubCRM(
         return json(HISTORY[new URL(url, 'http://x').searchParams.get('page') ?? '']);
       if (path === '/api/crm/companies/c-1') return json({ data: COMPANY });
       if (path === '/api/crm/opportunities/d-1') return json({ data: DEALS[0] });
+      if (path === '/api/crm/settings/stages')
+        return json({
+          data: {
+            colors: true,
+            options: [
+              { id: 'pro', name: 'Prospezione', color: '#05d17e', records: 1 },
+              { id: 'neg', name: 'Negoziazione/Revisione', color: null, records: 1 },
+            ],
+          },
+        });
       if (path === '/api/crm/pipeline')
         return json({
           rows: [{ label: 'Negoziazione/Revisione', count: 4, total_amount: 500000 }],

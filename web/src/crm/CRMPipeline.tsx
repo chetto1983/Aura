@@ -25,6 +25,8 @@ import {
   type DealCard,
 } from './crmModel';
 import { CRMPipelineEnd } from './CRMPipelineEnd';
+import { optionColorClass } from './optionColors';
+import { stagesSource } from './settings/settingsApi';
 import { keepsColumn, PipelinePaging, refreshAfterMove, useStageDeals } from './useStageDeals';
 import { boardWords } from '@/board/boardLocale';
 import { useNow } from '@/lib/useNow';
@@ -119,6 +121,22 @@ export function CRMPipeline({ stages, onOpen }: Props) {
     queryFn: fetchPipelineTotals,
     retry: false,
   });
+  // Each stage's colour, where the field shows colours. The schema carries none, so the board reads
+  // the stage settings, which every CRM identity may read; without them the columns stay plain.
+  const stageSettings = useQuery({
+    queryKey: stagesSource.key,
+    queryFn: stagesSource.fetch,
+    retry: false,
+  });
+  const stageColors = useMemo(
+    () =>
+      new Map(
+        stageSettings.data?.colors === true
+          ? stageSettings.data.options.map((stage) => [stage.id, optionColorClass(stage.color)])
+          : [],
+      ),
+    [stageSettings.data],
+  );
   const stageIds = useMemo(() => stages.map((stage) => stage.id), [stages]);
   const deals = useStageDeals(stageIds);
   const { loadMore, retry } = deals;
@@ -134,8 +152,12 @@ export function CRMPipeline({ stages, onOpen }: Props) {
         t('crm.pipeline.noStage'),
         totals.data?.rows,
         keepsColumn(deals.paging[NO_STAGE]),
-      ).map((column) => ({ ...column, ...deals.paging[column.id] })),
-    [stages, cards, t, i18n.language, totals.data, deals.paging],
+      ).map((column) => ({
+        ...column,
+        ...deals.paging[column.id],
+        css: stageColors.get(String(column.id)) ?? '',
+      })),
+    [stages, cards, t, i18n.language, totals.data, deals.paging, stageColors],
   );
   const today = localDay(useNow(MINUTE_MS));
   const deal = useMemo(() => ({ today, open: onOpen }), [today, onOpen]);

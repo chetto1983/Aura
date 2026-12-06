@@ -18,8 +18,9 @@ use Illuminate\Http\Request;
  * change to them through Relaticle's own SetCustomFieldOptions, which renames, reorders, adds and
  * removes in one transaction, refuses an option still in use unless its records move, refuses a
  * change made on a list someone else has changed since (`was`, `removed`), refuses a field with no
- * options, and lets only an Admin write (FieldsManage). The pipeline's stages are the deals'
- * `stage` field, also reached by its code.
+ * options, and lets only an Admin write (FieldsManage). `colors` says whether the field shows
+ * its options' colours; a colour sent turns them on. The pipeline's stages are the deals' `stage`
+ * field, also reached by its code.
  */
 final readonly class OptionsController
 {
@@ -67,6 +68,9 @@ final readonly class OptionsController
             'records' => CustomFieldValue::query()->holdingOptionOnLiveRecord($field, (string) $option->getKey())->count(),
         ]);
 
-        return response()->json(['data' => ['options' => $options->values()]]);
+        return response()->json(['data' => [
+            'colors' => (bool) ($field->settings->enable_option_colors ?? false),
+            'options' => $options->values(),
+        ]]);
     }
 }

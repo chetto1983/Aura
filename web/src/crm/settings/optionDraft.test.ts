@@ -17,7 +17,7 @@ describe('option settings draft', () => {
       1,
       0,
     );
-    draft.push({ key: 'new-0', name: 'Firmato' });
+    draft.push({ key: 'new-0', name: 'Firmato', color: null });
     expect(draftProblem(STAGES, draft, {})).toBe('move');
     const moves = { neg: 'pro' };
     expect(draftProblem(STAGES, draft, moves)).toBeNull();
@@ -41,16 +41,18 @@ describe('option settings draft', () => {
   it('refuses a blank name, a twin name, a move to a removed or new stage, and no change', () => {
     const draft = draftOf(STAGES);
     expect(draftProblem(STAGES, draft, {})).toBe('unchanged');
-    expect(draftProblem(STAGES, [...draft, { key: 'n', name: '  ' }], {})).toBe('blank');
-    expect(draftProblem(STAGES, [...draft, { key: 'n', name: 'prospezione' }], {})).toBe(
-      'duplicate',
+    expect(draftProblem(STAGES, [...draft, { key: 'n', name: '  ', color: null }], {})).toBe(
+      'blank',
     );
+    expect(
+      draftProblem(STAGES, [...draft, { key: 'n', name: 'prospezione', color: null }], {}),
+    ).toBe('duplicate');
     expect(draftProblem(STAGES, [], {})).toBe('blank');
     const withoutNeg = draft.filter((stage) => stage.id !== 'neg');
     expect(draftProblem(STAGES, withoutNeg, { neg: 'neg' })).toBe('move');
-    expect(draftProblem(STAGES, [...withoutNeg, { key: 'n', name: 'Nuova' }], { neg: 'n' })).toBe(
-      'move',
-    );
+    expect(
+      draftProblem(STAGES, [...withoutNeg, { key: 'n', name: 'Nuova', color: null }], { neg: 'n' }),
+    ).toBe('move');
   });
 
   it('moves a stage only within the list', () => {
@@ -58,5 +60,20 @@ describe('option settings draft', () => {
     expect(moveDraft(draft, 0, -1).map((stage) => stage.id)).toEqual(['pro', 'qua', 'neg']);
     expect(moveDraft(draft, 2, 3).map((stage) => stage.id)).toEqual(['pro', 'qua', 'neg']);
     expect(moveDraft(draft, 2, 1).map((stage) => stage.id)).toEqual(['pro', 'neg', 'qua']);
+  });
+
+  it('sends a colour only where it changes, and counts a recolour as a change', () => {
+    const draft = draftOf(STAGES).map((stage) =>
+      stage.id === 'qua' ? { ...stage, color: '#05d17e' } : stage,
+    );
+    expect(draftProblem(STAGES, draftOf(STAGES), {})).toBe('unchanged');
+    expect(draftProblem(STAGES, draft, {})).toBeNull();
+    draft.push({ key: 'n', name: 'Firmato', color: '#266df0' });
+    expect(optionChange(STAGES, draft, {}).options).toEqual([
+      { id: 'pro', name: 'Prospezione', was: 'Prospezione' },
+      { id: 'qua', name: 'Qualificazione', was: 'Qualificazione', color: '#05d17e' },
+      { id: 'neg', name: 'Negoziazione', was: 'Negoziazione' },
+      { name: 'Firmato', color: '#266df0' },
+    ]);
   });
 });

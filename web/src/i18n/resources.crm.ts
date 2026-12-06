@@ -1,6 +1,8 @@
 import {
   choicesEn,
   choicesIt,
+  colorsEn,
+  colorsIt,
   fieldsEn,
   fieldsIt,
   stagesEn,
@@ -230,6 +232,7 @@ export const crmEn = {
     },
     stages: stagesEn,
     choices: choicesEn,
+    colors: colorsEn,
     fields: fieldsEn,
     errors: {
       crm_unavailable: 'The team CRM is not installed or not running.',
@@ -464,6 +467,7 @@ export const crmIt = {
     },
     stages: stagesIt,
     choices: choicesIt,
+    colors: colorsIt,
     fields: fieldsIt,
     errors: {
       crm_unavailable: 'Il CRM del team non è installato o non è avviato.',
