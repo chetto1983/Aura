@@ -4201,8 +4201,8 @@ still listed without it; shown again, the value is back. Carla's `POST` answered
 422. The run found a Relaticle 3.14.1 bug: with a hidden field that holds values, every
 `list-*-tool` call on that entity failed ("An internal server error occurred"), because
 `MediaLookup::prime()` reads the type of a field that loaded as null. `aura.patch` fixes it; the
-live tier's step fails without the fix. Seeded fields have no `sort_order` (NULL), so a new field
-shows first in the dialog and the panel. This does not prove the lab VM, the number and date types
+live tier's step fails without the fix. Seeded fields had no `sort_order`, so a new field showed
+first: fixed the same day, in the next paragraph but one. This does not prove the lab VM, the number and date types
 live (their controls are the panel's existing ones), the 50-field cap, or two administrators
 editing the same field at once.
 
@@ -4223,6 +4223,24 @@ the second touching a custom field only, carry the run; a click and a call with 
 role carry none. This does not prove the lab VM, the history of a record older than 30 days
 (Relaticle reads back no further), a worker's call (`actor: worker`), or Relaticle's own UI, which
 no Aura identity uses.
+
+**A new custom field lands after the others (prd.md §13, 2026-12-06).** Three causes, each
+measured. Relaticle's seeder (`CreateWorkspaceCustomFields::fieldRow`) sets no `sort_order`, so
+the seeded fields held NULL, and `CreateCustomField`'s `max + 1` gave a new field 1, ahead of them;
+upstream `main` has the same code. The MCP schema reads the fields with `withoutGlobalScopes()`,
+which drops `SortOrderScope` too, so the agent and the record form got them in the table's order.
+And the Go MCP SDK decodes `structuredContent` into a map, so `/api/crm/*` re-marshalled every
+object with its keys sorted: the form showed a contact's fields alphabetically by code. `aura.patch`
+numbers the seeder's fields in their enum's order and orders the schema by `sort_order`;
+`aura:ensure-workspace` renumbers once a workspace that still holds a NULL (the seeded fields in
+their enum's order, then the others in theirs) and does nothing afterwards; the daemon answers
+with Relaticle's text, the same JSON as `Response::structured` encoded it, keys in PHP's order,
+whenever it is an object. Measured on the local stack: with the seeded fields reset to NULL and a
+field already at 1 (the lab VM's state), the start renumbered people as Email, Telefono, Qualifica,
+LinkedIn, then the added field, and a second start changed nothing; a field then added from the
+cockpit was last in the dialog and in the record form; a workspace seeded in a rolled-back
+transaction got 1..n per entity. This does not prove the lab VM, or the order after an
+administrator reorders fields in Relaticle's own panel, which no Aura identity uses.
 
 ### Mail accounts: connect and repair in Settings — measured 2026-11-23
 

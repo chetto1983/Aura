@@ -110,6 +110,24 @@ func TestCRMCallRunsAsThePrincipal(t *testing.T) {
 	}
 }
 
+// A schema's fields reach the form in the CRM's order: the text keeps it, the structured
+// content the SDK decoded into a map does not.
+func TestCRMAnswerKeepsTheCRMsKeyOrder(t *testing.T) {
+	text := `{"custom_fields":{"emails":{},"phone_number":{},"job_title":{},"aura_ultimo":{}}}`
+	records := &stubCRM{payload: mcp.ToolPayload{
+		Structured: json.RawMessage(`{"custom_fields":{"aura_ultimo":{},"emails":{},"job_title":{},"phone_number":{}}}`),
+		Text:       text,
+	}}
+	rec := crmGet(t, crmServer(records), "id-1", "/api/crm/schema/people")
+	if rec.Code != http.StatusOK || rec.Body.String() != text {
+		t.Fatalf("schema: %d %s, want the text as sent", rec.Code, rec.Body.String())
+	}
+	records.payload = mcp.ToolPayload{Structured: json.RawMessage(`{"total":0}`), Text: "Found 0 people."}
+	if rec := crmGet(t, crmServer(records), "id-1", "/api/crm/people"); rec.Body.String() != `{"total":0}` {
+		t.Fatalf("prose text: %s, want the structured content", rec.Body.String())
+	}
+}
+
 // Every route names its entity and verb; the query string shapes only the arguments.
 func TestCRMRoutesNameAnEntityAndAVerb(t *testing.T) {
 	filter := url.QueryEscape(`{"job_title":{"$eq":"CEO"}}`)

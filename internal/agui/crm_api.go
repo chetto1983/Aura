@@ -1,6 +1,7 @@
 package agui
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -277,10 +278,7 @@ func (s *Server) answerCRM(ctx context.Context, w http.ResponseWriter, entity, v
 		writeCRMError(w, entity, verb, err)
 		return
 	}
-	body := payload.Structured
-	if len(body) == 0 && json.Valid([]byte(payload.Text)) {
-		body = json.RawMessage(payload.Text)
-	}
+	body := crmBody(payload)
 	if len(body) == 0 {
 		slog.Warn("crm: a tool answered without JSON", "entity", redact.Line(entity), "verb", verb)
 		writeJSONStatus(w, http.StatusBadGateway, map[string]string{"error": "crm_unreadable"})
@@ -289,4 +287,22 @@ func (s *Server) answerCRM(ctx context.Context, w http.ResponseWriter, entity, v
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	_, _ = w.Write(body)
+}
+
+// crmBody prefers the text when it is a JSON object. Laravel's Response::structured sends the
+// same content twice, the text with its keys in PHP's order; the SDK decodes structuredContent
+// into a map, and marshalling it again sorts the keys. A schema's custom_fields is an object
+// whose order is the order the form shows the fields in.
+func crmBody(payload mcp.ToolPayload) json.RawMessage {
+	text := bytes.TrimSpace([]byte(payload.Text))
+	if bytes.HasPrefix(text, []byte("{")) && json.Valid(text) {
+		return text
+	}
+	if len(payload.Structured) > 0 {
+		return payload.Structured
+	}
+	if json.Valid(text) {
+		return text
+	}
+	return nil
 }
