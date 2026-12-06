@@ -4,6 +4,7 @@ import { Check, Eye, EyeOff, ListPlus, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { CRMEntity } from '../crmApi';
 import { crmErrorText } from '../crmModel';
+import { CRMFieldDelete } from './CRMFieldDelete';
 import { newField, newFieldProblem, renameProblem } from './fieldDraft';
 import {
   createCRMField,
@@ -27,8 +28,8 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 
-/** "Impostazioni CRM", an entity's custom fields: an administrator adds one, renames one, hides one
- * or shows it again. A hidden field leaves the forms, the table and the agent's schema; its values
+/** "Impostazioni CRM", an entity's custom fields: an administrator adds one, renames one, hides one,
+ * shows it again or deletes it. A hidden field leaves the forms, the table and the agent's schema; its values
  * stay. Each change is applied at once by Relaticle, which keeps a system field's name and
  * visibility. Nobody else sees the button: Relaticle would refuse them anyway. */
 export function CRMFieldSettings({ entity }: { readonly entity: CRMEntity }) {
@@ -163,6 +164,7 @@ function FieldRow({
         >
           {shown ? <Eye aria-hidden="true" /> : <EyeOff aria-hidden="true" />}
         </Button>
+        {!field.system && <CRMFieldDelete entity={entity} field={field} onDeleted={changed} />}
       </form>
       {problem === 'duplicate' && (
         <p role="status" className="text-xs text-text-muted">

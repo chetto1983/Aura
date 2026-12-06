@@ -92,7 +92,7 @@ export async function postJSON<T>(url: string, body: unknown): Promise<T> {
 }
 
 /** sendJSON is any JSON write whose failure keeps the server's `{error}` code: the caller
- * branches on HttpError.reason to say what to change. A body-less call still labels itself
+ * branches on HttpError.reason to say what to change. A 204 answers undefined. A body-less call still labels itself
  * application/json, the CSRF floor the server's write boundary checks. */
 export async function sendJSON<T>(
   method: string,
@@ -104,5 +104,6 @@ export async function sendJSON<T>(
   if (!res.ok) {
     throw await httpErrorFrom(res);
   }
+  if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }

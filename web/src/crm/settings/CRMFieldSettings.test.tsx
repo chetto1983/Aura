@@ -46,7 +46,9 @@ function stubServer(
         });
         if (method !== 'GET')
           return Promise.resolve(
-            new Response(JSON.stringify(write.body), { status: write.status }),
+            new Response(write.status === 204 ? null : JSON.stringify(write.body), {
+              status: write.status,
+            }),
           );
         return Promise.resolve(new Response(JSON.stringify({ data: { fields: stored.fields } })));
       }
@@ -184,6 +186,43 @@ describe('CRMFieldSettings', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Aggiungi campo' }));
     expect(
       await within(dialog).findByText('Il CRM ha rifiutato la richiesta: Too many fields.'),
+    ).toBeTruthy();
+  });
+
+  it('deletes a field after one confirmation, and shows why the CRM refuses one', async () => {
+    const stored = { fields: FIELDS };
+    const sent = stubServer(true, { status: 204, body: null }, stored);
+    const dialog = await openFields();
+    expect(within(dialog).queryByRole('button', { name: 'Elimina Email' })).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Elimina Fonte' }));
+    const confirm = await screen.findByRole('alertdialog', { name: 'Eliminare il campo Fonte?' });
+    expect(writes(sent)).toEqual([]);
+    stored.fields = FIELDS.filter((field) => field.id !== 'fo');
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Elimina' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('textbox', { name: 'Nome del campo Fonte' })).toBeNull();
+    });
+    expect(writes(sent).map(({ method, url }) => [method, url])).toEqual([
+      ['DELETE', '/api/crm/settings/fields/people/fo'],
+    ]);
+  });
+
+  it('keeps the confirmation open with the CRM’s reason when it refuses a delete', async () => {
+    stubServer(true, {
+      status: 422,
+      body: {
+        error: 'crm_refused',
+        message: '"Qualifica" è visibile e alcuni record hanno ancora un valore.',
+      },
+    });
+    const dialog = await openFields();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Elimina Qualifica' }));
+    const confirm = await screen.findByRole('alertdialog');
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Elimina' }));
+    expect(
+      await within(confirm).findByText(
+        'Il CRM ha rifiutato la richiesta: "Qualifica" è visibile e alcuni record hanno ancora un valore.',
+      ),
     ).toBeTruthy();
   });
 

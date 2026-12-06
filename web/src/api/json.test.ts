@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getJSON, HttpError, httpErrorFrom, isTrue } from './json';
+import { getJSON, HttpError, httpErrorFrom, isTrue, sendJSON } from './json';
 
 describe('isTrue', () => {
   it('accepts only the JSON boolean true', () => {
@@ -68,5 +68,19 @@ describe('getJSON', () => {
       reason: 'crm_refused',
       detail: 'Persona non trovata.',
     });
+  });
+});
+
+describe('sendJSON', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('answers undefined for a 204, which has no body to parse', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(null, { status: 204 }))),
+    );
+    await expect(sendJSON('DELETE', '/api/crm/settings/fields/people/fo')).resolves.toBeUndefined();
   });
 });

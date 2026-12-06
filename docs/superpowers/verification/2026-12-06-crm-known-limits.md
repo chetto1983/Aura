@@ -77,3 +77,38 @@ fields left.
 - Relaticle's settings messages (`CustomFieldSettingsSchema::messages`), which the cockpit never
   sends; the agent could reach them.
 - The field cap (50 per entity), not reached.
+
+# Task 3: delete a field (2026-12-06)
+
+## Tree and stack
+
+- The working tree of this task's commit, on `ae0e2c8`, built into the daemon with the web bundle
+  built from the same tree.
+- The stack of Task 1, Relaticle rebuilt from the tree. The cockpit driven by Playwright as the
+  operator (`identity.create`) and as Carla (member).
+
+## What was measured
+
+| Step | What happened | Evidence |
+|---|---|---|
+| `[aura-misura] Da eliminare` added, then "Elimina" and the confirmation | gone from the dialog | Playwright, `t3-confirm.png` |
+| `[aura-misura] Con valore` added, Marco Ferraris given a value (`PATCH /api/crm/people/<id>`, 200), "Elimina" | the confirmation stays open: "Il CRM ha rifiutato la richiesta: "[aura-misura] Con valore" è visibile e alcuni record hanno ancora un valore. Nascondi prima il campo, poi eliminalo." | `t3-refused.png` |
+| The same field hidden, then deleted | gone from the dialog; Marco's record no longer carries its code | Playwright; `GET /api/crm/people/<id>` |
+| Carla's `DELETE` on a field the operator had just added | 403 `crm_forbidden`; the field still listed; the operator's own `DELETE` then 204 | `fetch` in each page |
+| Carla's `DELETE` on a field already deleted | 404 `not_found`: the controller looks the field up before Relaticle checks the role | `fetch` |
+| The live tier (`TestCRMLive`, `mcp_live_integration`) | "an administrator's field, hidden, shown and deleted" passes: member 403, shown with a value 422, hidden 204, 0 values left | `go test -tags mcp_live_integration -run TestCRMLive ./internal/webauth/` |
+
+Cleanup: 0 `[aura-misura]` fields left; 0 `custom_field_values` rows without a field.
+
+## Gates
+
+`go test -race` on `agui` and `mcptools` (`TestCRMFieldsDeleteThroughTheOverlay`,
+`TestCRMFieldsDeleteAsTheIdentity`), `go vet` (also with the live tag), `golangci-lint`; the web's
+`CRMFieldSettings.test.tsx` (the delete and its refusal) and `json.test.ts` (a 204), `oxlint`,
+`tsc`, `prettier`.
+
+## What this does not prove
+
+- The lab VM.
+- A member learns that a field id exists (404 against 403). Members already read every field
+  through the schema, so nothing is disclosed.

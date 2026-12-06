@@ -19,4 +19,5 @@ Route::prefix('aura/fields/{entity}')
         Route::get('', [FieldsController::class, 'index'])->name('aura.fields.index');
         Route::post('', [FieldsController::class, 'store'])->name('aura.fields.store');
         Route::patch('{field}', [FieldsController::class, 'update'])->name('aura.fields.update');
+        Route::delete('{field}', [FieldsController::class, 'destroy'])->name('aura.fields.destroy');
     });

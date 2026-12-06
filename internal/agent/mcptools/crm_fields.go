@@ -15,8 +15,9 @@ import (
 
 const (
 	crmFieldsRoute = "aura/fields/"
-	// crmFieldNameMaxRunes and crmFieldOptionsMax are Relaticle's bounds
-	// (CustomFieldDefinitionValidator: NAME_MAX_LENGTH, chat.max_field_options).
+	// crmFieldNameMaxRunes is Relaticle's bound on a choice's name (options.*.name max:255), and a
+	// cap on a field's: Relaticle stops a field's own name at 50 (NAME_MAX_LENGTH) and says so in
+	// the person's language. crmFieldOptionsMax is chat.max_field_options.
 	crmFieldNameMaxRunes = 255
 	crmFieldOptionsMax   = 50
 )
@@ -36,8 +37,8 @@ var crmFieldTypes = []string{"text", "number", "date", "select"}
 var crmFieldID = regexp.MustCompile(`^[0-9a-z]{1,64}$`)
 
 // CRMFields reads an entity's custom fields and changes them through the overlay's route, which
-// runs Relaticle's own CreateCustomField and UpdateCustomField as the identity in ctx: only an
-// Admin may change them.
+// runs Relaticle's own CreateCustomField, UpdateCustomField and DeleteCustomField as the identity
+// in ctx: only an Admin may change them.
 type CRMFields struct {
 	rest crmREST
 }
@@ -72,12 +73,9 @@ func (f CRMFields) CreateField(ctx context.Context, entity string, field mcp.CRM
 // UpdateField renames, hides or shows the field id of entity. Relaticle keeps a system field's
 // name and visibility, with a 422.
 func (f CRMFields) UpdateField(ctx context.Context, entity, id string, change mcp.CRMFieldUpdate) (mcp.CRMAnswer, error) {
-	alias, err := crmFieldEntity(entity)
+	route, err := crmFieldRoute(entity, id)
 	if err != nil {
 		return mcp.CRMAnswer{}, err
-	}
-	if !crmFieldID.MatchString(id) {
-		return mcp.CRMAnswer{}, fmt.Errorf("%w: field id", mcp.ErrCRMBadArgument)
 	}
 	if change.Name == nil && change.Active == nil {
 		return mcp.CRMAnswer{}, fmt.Errorf("%w: nothing to change", mcp.ErrCRMBadArgument)
@@ -89,7 +87,18 @@ func (f CRMFields) UpdateField(ctx context.Context, entity, id string, change mc
 		}
 		change.Name = &name
 	}
-	return f.send(ctx, http.MethodPatch, crmFieldsRoute+alias+"/"+id, change, http.StatusOK, http.StatusNotFound)
+	return f.send(ctx, http.MethodPatch, route, change, http.StatusOK, http.StatusNotFound)
+}
+
+// DeleteField deletes the field id of entity, its choices and its values with it. Relaticle
+// answers 204, and a 422 for a system field or a visible one that records still hold a value for.
+func (f CRMFields) DeleteField(ctx context.Context, entity, id string) (mcp.CRMAnswer, error) {
+	route, err := crmFieldRoute(entity, id)
+	if err != nil {
+		return mcp.CRMAnswer{}, err
+	}
+	return f.rest.call(ctx, http.MethodDelete, route, nil, http.StatusNoContent, http.StatusNotFound,
+		http.StatusForbidden, http.StatusUnprocessableEntity, http.StatusTooManyRequests)
 }
 
 func (f CRMFields) send(ctx context.Context, method, route string, body any, expected ...int) (mcp.CRMAnswer, error) {
@@ -107,6 +116,18 @@ func crmFieldEntity(entity string) (string, error) {
 		return "", fmt.Errorf("%w: %s has no field settings", mcp.ErrCRMNoRoute, entity)
 	}
 	return alias, nil
+}
+
+// crmFieldRoute is the overlay's route of one field, its id checked before it goes into the path.
+func crmFieldRoute(entity, id string) (string, error) {
+	alias, err := crmFieldEntity(entity)
+	if err != nil {
+		return "", err
+	}
+	if !crmFieldID.MatchString(id) {
+		return "", fmt.Errorf("%w: field id", mcp.ErrCRMBadArgument)
+	}
+	return crmFieldsRoute + alias + "/" + id, nil
 }
 
 func crmFieldName(raw string) (string, error) {

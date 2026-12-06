@@ -89,7 +89,7 @@ func (c crmREST) call(ctx context.Context, method, route string, payload []byte,
 	if !slices.Contains(expected, resp.StatusCode) {
 		return mcp.CRMAnswer{}, fmt.Errorf("crm %s: status %d", route, resp.StatusCode)
 	}
-	if !json.Valid(raw) {
+	if resp.StatusCode != http.StatusNoContent && !json.Valid(raw) {
 		return mcp.CRMAnswer{}, fmt.Errorf("crm %s: %d without JSON", route, resp.StatusCode)
 	}
 	return mcp.CRMAnswer{Status: resp.StatusCode, Body: raw, RetryAfter: resp.Header.Get("Retry-After")}, nil
