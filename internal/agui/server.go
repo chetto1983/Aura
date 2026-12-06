@@ -330,6 +330,8 @@ type Server struct {
 	crmUpsert CRMUpserts
 	// crmStages reads and changes the pipeline's stages (crm_settings_api.go).
 	crmStages CRMStageSettings
+	// crmFields reads and changes an entity's custom fields (crm_settings_api.go).
+	crmFields CRMFieldSettings
 	// addressBook reads the person's own contacts to import (crm_address_book_api.go).
 	addressBook AddressBookSearch
 

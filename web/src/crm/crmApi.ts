@@ -205,42 +205,6 @@ export function linkTo(entity: CRMEntity, id: string): CRMWrite {
 }
 
 /** How far a read of a whole list has come: the records read, of the list's total. */
-/** A pipeline stage as the stage settings read it: Relaticle's option, with its live deals. */
-export interface CRMStage {
-  readonly id: string;
-  readonly name: string;
-  readonly color: string | null;
-  readonly deals: number;
-}
-
-/** The whole new list of stages, for Relaticle's SetCustomFieldOptions: an existing stage carries
- * its id and the name it was read with, `removed` the ids left out, `replacements` where a removed
- * stage's deals move. */
-export interface CRMStageChange {
-  readonly options: readonly {
-    readonly id?: string;
-    readonly name: string;
-    readonly was?: string;
-  }[];
-  readonly removed: readonly string[];
-  readonly replacements: Readonly<Record<string, string>>;
-}
-
-interface CRMStagesAnswer {
-  readonly data: { readonly stages: readonly CRMStage[] };
-}
-
-const STAGES_URL = `${crmBase}/settings/stages`;
-
-export async function fetchCRMStages(): Promise<readonly CRMStage[]> {
-  return (await getJSON<CRMStagesAnswer>(STAGES_URL)).data.stages;
-}
-
-/** Saves the list; only an Aura administrator, Relaticle's Admin, may. */
-export async function saveCRMStages(change: CRMStageChange): Promise<readonly CRMStage[]> {
-  return (await sendJSON<CRMStagesAnswer>('PUT', STAGES_URL, change)).data.stages;
-}
-
 export interface ReadProgress {
   readonly done: number;
   readonly total: number;

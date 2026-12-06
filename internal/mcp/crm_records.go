@@ -36,8 +36,8 @@ var (
 // CRMAnswer is Relaticle's answer to a REST call, kept as it came, for the statuses the call
 // expects. An upsert (POST /api/v1/{entity}/upsert): 201 created, 200 updated, 409 the value is
 // held by several records, 422 refused, 429 or 503 busy with Retry-After. A change to the stages
-// (PUT /api/v1/aura/stages): 200, 403 not an Admin, 422 refused. The route maps each to the
-// cockpit's own words.
+// or to a custom field (/api/v1/aura/stages, /api/v1/aura/fields): 200 or 201, 403 not an Admin,
+// 404 no such field, 422 refused. The route maps each to the cockpit's own words.
 type CRMAnswer struct {
 	Status     int
 	Body       json.RawMessage
@@ -61,4 +61,20 @@ type CRMStageOption struct {
 	ID   string `json:"id,omitempty"`
 	Name string `json:"name"`
 	Was  string `json:"was,omitempty"`
+}
+
+// CRMFieldCreate is a new custom field for Relaticle's CreateCustomField
+// (docker/aura-crm/overlay/app/Http/Controllers/Aura/FieldsController.php): its name, its type
+// and, for a choice, the choices in order.
+type CRMFieldCreate struct {
+	Name    string   `json:"name"`
+	Type    string   `json:"type"`
+	Options []string `json:"options,omitempty"`
+}
+
+// CRMFieldUpdate renames a custom field, hides it (Active false: it leaves the schema the
+// cockpit and the agent read) or shows it again. A nil member is left as it is.
+type CRMFieldUpdate struct {
+	Name   *string `json:"name,omitempty"`
+	Active *bool   `json:"active,omitempty"`
 }

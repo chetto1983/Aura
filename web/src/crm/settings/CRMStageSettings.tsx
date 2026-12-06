@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, Plus, Settings2, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { fetchCRMStages, saveCRMStages, type CRMStage } from '../crmApi';
 import { crmErrorText } from '../crmModel';
 import {
   draftOf,
@@ -13,6 +12,7 @@ import {
   stageChange,
   type DraftStage,
 } from './stageDraft';
+import { fetchCRMStages, saveCRMStages, type CRMStage } from './settingsApi';
 import { useCapabilities } from '@/admin/useAdmin';
 import { Button } from '@/components/ui/button';
 import {

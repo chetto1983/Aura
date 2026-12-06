@@ -1,0 +1,184 @@
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CRMFieldSettings } from './CRMFieldSettings';
+import i18n from '@/i18n/i18n';
+
+const FIELDS = [
+  { id: 'em', code: 'emails', name: 'Email', type: 'email', active: true, system: true },
+  { id: 'jt', code: 'job_title', name: 'Qualifica', type: 'text', active: true, system: false },
+  { id: 'fo', code: 'fonte', name: 'Fonte', type: 'text', active: false, system: false },
+];
+
+interface Sent {
+  readonly method: string;
+  readonly url: string;
+  readonly body: unknown;
+}
+
+// /api/me and the people's field settings at the fetch boundary. A write answers `write`.
+function stubServer(admin: boolean, write: { status: number; body: unknown }) {
+  const sent: Sent[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      const method = init?.method ?? 'GET';
+      if (url.endsWith('/api/me'))
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              identity_id: 'id-1',
+              name: 'operator',
+              capabilities: admin ? ['identity.create'] : ['agent.run'],
+            }),
+          ),
+        );
+      if (url.includes('/api/crm/settings/fields/people')) {
+        sent.push({
+          method,
+          url,
+          body: JSON.parse(typeof init?.body === 'string' ? init.body : 'null') as unknown,
+        });
+        if (method !== 'GET')
+          return Promise.resolve(
+            new Response(JSON.stringify(write.body), { status: write.status }),
+          );
+        return Promise.resolve(new Response(JSON.stringify({ data: { fields: FIELDS } })));
+      }
+      return Promise.resolve(new Response('{}', { status: 404 }));
+    }),
+  );
+  return sent;
+}
+
+async function openFields() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <CRMFieldSettings entity="people" />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Campi' }));
+  await screen.findByRole('textbox', { name: 'Nome del campo Qualifica' });
+  return screen.getByRole('dialog');
+}
+
+const writes = (sent: readonly Sent[]) => sent.filter((call) => call.method !== 'GET');
+
+beforeEach(async () => {
+  await act(() => i18n.changeLanguage('it'));
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('CRMFieldSettings', () => {
+  it('is not offered to a member', async () => {
+    const sent = stubServer(false, { status: 200, body: {} });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <CRMFieldSettings entity="people" />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => {
+      expect(vi.mocked(fetch)).toHaveBeenCalled();
+    });
+    expect(screen.queryByRole('button', { name: 'Campi' })).toBeNull();
+    expect(sent).toEqual([]);
+  });
+
+  it('keeps a system field’s name and visibility, and shows a hidden field as hidden', async () => {
+    stubServer(true, { status: 200, body: {} });
+    const dialog = await openFields();
+    expect(
+      within(dialog).getByRole<HTMLInputElement>('textbox', { name: 'Nome del campo Email' })
+        .disabled,
+    ).toBe(true);
+    expect(
+      within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Nascondi Email' }).disabled,
+    ).toBe(true);
+    expect(within(dialog).getByText('nascosto')).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: 'Mostra Fonte' })).toBeTruthy();
+  });
+
+  it('renames, hides and shows a field, each change on its own', async () => {
+    const sent = stubServer(true, { status: 200, body: { data: FIELDS[1] } });
+    const dialog = await openFields();
+    const rename = within(dialog).getByRole('button', { name: 'Rinomina Qualifica' });
+    expect((rename as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Nome del campo Qualifica' }), {
+      target: { value: ' Fonte ' },
+    });
+    expect(within(dialog).getByText('Un altro campo ha già questo nome.')).toBeTruthy();
+    expect((rename as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Nome del campo Qualifica' }), {
+      target: { value: ' Ruolo ' },
+    });
+    fireEvent.click(rename);
+    await waitFor(() => {
+      expect(writes(sent)).toHaveLength(1);
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Nascondi Qualifica' }));
+    await waitFor(() => {
+      expect(writes(sent)).toHaveLength(2);
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Mostra Fonte' }));
+    await waitFor(() => {
+      expect(writes(sent)).toHaveLength(3);
+    });
+    expect(writes(sent).map(({ method, url, body }) => [method, url, body])).toEqual([
+      ['PATCH', '/api/crm/settings/fields/people/jt', { name: 'Ruolo' }],
+      ['PATCH', '/api/crm/settings/fields/people/jt', { active: false }],
+      ['PATCH', '/api/crm/settings/fields/people/fo', { active: true }],
+    ]);
+  });
+
+  it('adds a choice field with its choices', async () => {
+    const sent = stubServer(true, { status: 201, body: { data: FIELDS[1] } });
+    const dialog = await openFields();
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Nuovo campo' }), {
+      target: { value: 'Canale' },
+    });
+    fireEvent.click(within(dialog).getByRole('combobox', { name: 'Tipo del nuovo campo' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Scelta' }));
+    const add = within(dialog).getByRole('button', { name: 'Aggiungi campo' });
+    expect((add as HTMLButtonElement).disabled).toBe(true);
+    expect(
+      within(dialog).getByText('Un campo a scelta ha bisogno di almeno una scelta.'),
+    ).toBeTruthy();
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Scelte, una per riga' }), {
+      target: { value: 'Fiera\n Web \n' },
+    });
+    fireEvent.click(add);
+    await waitFor(() => {
+      expect(writes(sent)).toHaveLength(1);
+    });
+    expect(writes(sent)[0]).toEqual({
+      method: 'POST',
+      url: '/api/crm/settings/fields/people',
+      body: { name: 'Canale', type: 'select', options: ['Fiera', 'Web'] },
+    });
+    await waitFor(() => {
+      expect(
+        within(dialog).getByRole<HTMLInputElement>('textbox', { name: 'Nuovo campo' }).value,
+      ).toBe('');
+    });
+  });
+
+  it('shows the CRM’s reason when it refuses a new field', async () => {
+    stubServer(true, {
+      status: 422,
+      body: { error: 'crm_refused', message: 'Too many fields.' },
+    });
+    const dialog = await openFields();
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Nuovo campo' }), {
+      target: { value: 'Compleanno' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Aggiungi campo' }));
+    expect(
+      await within(dialog).findByText('Il CRM ha rifiutato la richiesta: Too many fields.'),
+    ).toBeTruthy();
+  });
+});
