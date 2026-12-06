@@ -46,6 +46,12 @@ describe('fieldDraft', () => {
       type: 'select',
       options: ['Fiera', 'Web'],
     });
+    expect(newField('Etichette', 'multi-select', 'Fiera\nWeb')).toEqual({
+      name: 'Etichette',
+      type: 'multi-select',
+      options: ['Fiera', 'Web'],
+    });
+    expect(newFieldProblem(FIELDS, 'Etichette', 'multi-select', ' ')).toBe('choices');
     expect(newField('Compleanno', 'date', 'Fiera')).toEqual({ name: 'Compleanno', type: 'date' });
   });
 });

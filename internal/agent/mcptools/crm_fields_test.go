@@ -21,6 +21,9 @@ func TestCRMFieldsCallTheOverlayAsTheIdentity(t *testing.T) {
 	if _, err := NewCRMFields(created.URL, "crm", &fakeCRMTokens{token: "tok"}, &fakeAdmins{admin: map[string]bool{"operator": true}}).CreateField(ctx, "opportunities", mcp.CRMFieldCreate{Name: " Canale ", Type: "select", Options: []string{" Fiera", "Web "}}); err != nil {
 		t.Fatalf("create: %v", err)
 	}
+	if _, err := NewCRMFields(created.URL, "crm", &fakeCRMTokens{token: "tok"}, &fakeAdmins{admin: map[string]bool{"operator": true}}).CreateField(ctx, "people", mcp.CRMFieldCreate{Name: "Etichette", Type: "multi-select", Options: []string{"Fiera"}}); err != nil {
+		t.Fatalf("create tags: %v", err)
+	}
 	name, hidden := " Fonte ", false
 	if _, err := fields.UpdateField(ctx, "people", "01m95axvhm0h2mwa6pp70xfkh1", mcp.CRMFieldUpdate{Name: &name, Active: &hidden}); err != nil {
 		t.Fatalf("update: %v", err)
@@ -28,6 +31,7 @@ func TestCRMFieldsCallTheOverlayAsTheIdentity(t *testing.T) {
 	want := []restCall{
 		{http.MethodGet, "/api/v1/aura/fields/company", "Bearer tok", crmRoleAdmin, ""},
 		{http.MethodPost, "/api/v1/aura/fields/opportunity", "Bearer tok", crmRoleAdmin, `{"name":"Canale","type":"select","options":["Fiera","Web"]}`},
+		{http.MethodPost, "/api/v1/aura/fields/people", "Bearer tok", crmRoleAdmin, `{"name":"Etichette","type":"multi-select","options":["Fiera"]}`},
 		{http.MethodPatch, "/api/v1/aura/fields/people/01m95axvhm0h2mwa6pp70xfkh1", "Bearer tok", crmRoleAdmin, `{"name":"Fonte","active":false}`},
 	}
 	if len(calls) != len(want) {
@@ -115,6 +119,10 @@ func TestCRMFieldsRefuseBeforeTheCall(t *testing.T) {
 		}, mcp.ErrCRMBadArgument},
 		"a choice without choices": {func() error {
 			_, err := fields.CreateField(ctx, "people", mcp.CRMFieldCreate{Name: "Fonte", Type: "select"})
+			return err
+		}, mcp.ErrCRMBadArgument},
+		"tags without choices": {func() error {
+			_, err := fields.CreateField(ctx, "people", mcp.CRMFieldCreate{Name: "Etichette", Type: "multi-select"})
 			return err
 		}, mcp.ErrCRMBadArgument},
 		"choices on a text": {func() error {

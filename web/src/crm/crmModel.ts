@@ -15,7 +15,9 @@ import {
 import { HttpError } from '@/api/json';
 
 /** One grid row: the record's id and the texts its columns show. */
-export type CRMRow = Readonly<Record<string, string | number>> & { readonly id: string };
+export type CRMRow = Readonly<Record<string, string | number | readonly string[]>> & {
+  readonly id: string;
+};
 
 /** Relaticle stores an amount without the currency the cockpit could show: the workspace's
  * amount field carries no currency code (its default would be USD), so the number stands alone. */
@@ -96,12 +98,21 @@ function subtitle(entity: CRMEntity, record: CRMRecord, t: TFunction): string {
   return role || company;
 }
 
-/** The labels of the toggle fields a record has on (a company's ICP), shown beside its name. */
-function badges(record: CRMRecord, toggles: readonly (readonly [string, string])[]): string {
-  return toggles
-    .filter(([code]) => record.attributes.custom_fields[code] === true)
-    .map(([, label]) => label)
-    .join(' ');
+/** What a record shows beside its name: the labels of the toggle fields it has on (a company's
+ * ICP), then its tags, the options it holds in each of the `tags` fields. */
+function badges(
+  record: CRMRecord,
+  toggles: readonly (readonly [string, string])[],
+  tags: readonly string[],
+): string[] {
+  const fields = record.attributes.custom_fields;
+  return [
+    ...toggles.filter(([code]) => fields[code] === true).map(([, label]) => label),
+    ...tags.flatMap((code) => {
+      const held = fields[code];
+      return Array.isArray(held) ? (held as readonly CRMOption[]).map((item) => item.label) : [];
+    }),
+  ];
 }
 
 export function crmRow(
@@ -109,6 +120,7 @@ export function crmRow(
   record: CRMRecord,
   context: RowContext,
   toggles: readonly (readonly [string, string])[] = [],
+  tags: readonly string[] = [],
 ): CRMRow {
   const { attributes } = record;
   const { language, now, t } = context;
@@ -118,7 +130,7 @@ export function crmRow(
     id: record.id,
     name: attributes.name,
     subtitle: subtitle(entity, record, t),
-    badges: badges(record, toggles),
+    badges: badges(record, toggles, tags),
   };
   switch (entity) {
     case 'people':

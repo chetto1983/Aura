@@ -1,4 +1,9 @@
-import type { CRMField, CRMNewField, CRMNewFieldType } from './settingsApi';
+import {
+  CHOICE_FIELD_TYPES,
+  type CRMField,
+  type CRMNewField,
+  type CRMNewFieldType,
+} from './settingsApi';
 
 /** What keeps a new field or a rename from being sent: Relaticle would refuse the same, in its
  * English, so the dialog says it first. */
@@ -29,7 +34,7 @@ export function newFieldProblem(
 ): FieldProblem | null {
   if (name.trim() === '') return 'blank';
   if (nameTaken(fields, name)) return 'duplicate';
-  if (type !== 'select') return null;
+  if (!CHOICE_FIELD_TYPES.includes(type)) return null;
   const listed = choicesOf(choices);
   if (listed.length === 0) return 'choices';
   return hasDuplicate(listed) ? 'duplicateChoice' : null;
@@ -46,7 +51,7 @@ export function renameProblem(
 }
 
 export function newField(name: string, type: CRMNewFieldType, choices: string): CRMNewField {
-  return type === 'select'
+  return CHOICE_FIELD_TYPES.includes(type)
     ? { name: name.trim(), type, options: choicesOf(choices) }
     : { name: name.trim(), type };
 }

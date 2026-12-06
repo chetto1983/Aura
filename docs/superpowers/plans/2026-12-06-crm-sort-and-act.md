@@ -90,10 +90,11 @@ contact list: filters in a sidebar, tags as coloured chips, a bulk bar over a se
 
 ## Task 2: Tags
 
-- [ ] Daemon: `multi-select` joins `crmFieldTypes`, with options as for `select`; tests.
-- [ ] Cockpit: the settings offer it; the panel edits it as chips; the list shows the chips;
-  the sidebar filters with `$has_any`.
-- [ ] Live: an `[aura-misura]` tag field on people, two tags on a contact, the list narrowed.
+- [x] Daemon: `multi-select` joins `crmFieldTypes`, with options as for `select`; tests.
+- [x] Cockpit: the settings offer it; the panel edits it as chips; the list shows the chips;
+  the sidebar filters with `$has_any`. (The chips are neutral: a new field's options have no
+  colour until an administrator gives them one, measured `colors: false`.)
+- [x] Live: an `[aura-misura]` tag field on people, two tags on a contact, the list narrowed.
 
 ## Task 3: A company's owner, and "only mine"
 

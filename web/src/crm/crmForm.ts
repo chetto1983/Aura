@@ -21,7 +21,7 @@ import { blankHtml } from '@/components/mailHtml';
  */
 
 export type FieldKind =
-  'text' | 'rich' | 'list' | 'toggle' | 'number' | 'date' | 'select' | 'readonly';
+  'text' | 'rich' | 'list' | 'toggle' | 'number' | 'date' | 'select' | 'choices' | 'readonly';
 
 const KINDS: Readonly<Record<string, FieldKind>> = {
   text: 'text',
@@ -39,6 +39,8 @@ const KINDS: Readonly<Record<string, FieldKind>> = {
   'rich-editor': 'rich',
   select: 'select',
   radio: 'select',
+  'multi-select': 'choices',
+  'checkbox-list': 'choices',
 };
 
 export function fieldKind(field: CRMSchemaField): FieldKind {
@@ -102,6 +104,8 @@ function startValue(kind: FieldKind, value: CRMFieldValue | undefined): FormValu
       return typeof value === 'string' ? value.slice(0, 10) : '';
     case 'select':
       return typeof value === 'object' && value !== null && 'id' in value ? value.id : '';
+    case 'choices':
+      return Array.isArray(value) ? (value as readonly CRMOption[]).map((item) => item.id) : [];
     default:
       return fieldText(value);
   }
@@ -132,6 +136,7 @@ function written(kind: FieldKind, value: FormValue): unknown {
     return (value as readonly string[]).map((item) => item.trim()).filter((item) => item !== '');
   }
   if (kind === 'toggle') return value === true;
+  if (kind === 'choices') return value;
   const text = typeof value === 'string' ? value.trim() : '';
   if (kind === 'rich') return richWritten(text);
   if (text === '') return null;

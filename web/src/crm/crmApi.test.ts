@@ -183,7 +183,7 @@ describe('the CRM values', () => {
       name: 'Marco Ferraris',
       subtitle:
         'crm.row.roleAt {"role":"Amministratore delegato","company":"Officine Meccaniche Ferraris"}',
-      badges: '',
+      badges: [],
       email: 'm.ferraris@ferraris-om.it',
       phone: '+390115550123',
       updated: '2 ore fa',
@@ -204,10 +204,28 @@ describe('the CRM values', () => {
     };
     expect(crmRow('companies', company, context, [['icp', 'ICP']])).toMatchObject({
       subtitle: 'cantinedalmolin.it',
-      badges: 'ICP',
+      badges: ['ICP'],
       people: 1,
       deals: 2,
     });
+    const tagged: CRMRecord = {
+      ...company,
+      attributes: {
+        ...company.attributes,
+        custom_fields: {
+          icp: true,
+          tags: [
+            { id: 't1', label: 'Fiera' },
+            { id: 't2', label: 'Web' },
+          ],
+        },
+      },
+    };
+    expect(crmRow('companies', tagged, context, [['icp', 'ICP']], ['tags']).badges).toEqual([
+      'ICP',
+      'Fiera',
+      'Web',
+    ]);
     expect(crmRow('opportunities', DEAL, context)).toMatchObject({
       stage: 'Negoziazione/Revisione',
       amount: '185.000',

@@ -16,13 +16,15 @@ interface Props {
   readonly page: CRMPage;
   /** The schema's toggle fields, shown as a badge beside the name of a record that has one on. */
   readonly toggles: readonly (readonly [string, string])[];
+  /** The codes of the schema's tag fields, whose options a record holds shown beside its name. */
+  readonly tags: readonly string[];
   readonly selectedId: string | null;
   readonly onOpen: (id: string) => void;
   readonly onPage: (page: number) => void;
 }
 
 /** One entity's list: SVAR Grid over a page of Relaticle's records, and the pager under it. */
-export function CRMTable({ entity, page, toggles, selectedId, onOpen, onPage }: Props) {
+export function CRMTable({ entity, page, toggles, tags, selectedId, onOpen, onPage }: Props) {
   const { t, i18n } = useTranslation();
   const Theme = useThemeMode() === 'light' ? Willow : WillowDark;
   const now = useNow(60_000);
@@ -30,9 +32,9 @@ export function CRMTable({ entity, page, toggles, selectedId, onOpen, onPage }: 
   const rows = useMemo(
     () =>
       page.items.map((record) => ({
-        ...crmRow(entity, record, { language: i18n.language, now, t }, toggles),
+        ...crmRow(entity, record, { language: i18n.language, now, t }, toggles, tags),
       })),
-    [entity, page.items, i18n.language, now, t, toggles],
+    [entity, page.items, i18n.language, now, t, toggles, tags],
   );
   const openRef = useRef(onOpen);
   useEffect(() => {

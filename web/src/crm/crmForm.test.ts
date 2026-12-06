@@ -284,6 +284,49 @@ describe('the list filters', () => {
   });
 });
 
+describe('tags', () => {
+  const schema: CRMSchema = {
+    custom_fields: {
+      tags: {
+        name: 'Etichette',
+        type: 'multi-select',
+        options: [
+          { id: 't1', label: 'Fiera' },
+          { id: 't2', label: 'Web' },
+        ],
+      },
+    },
+  };
+  const tagged: CRMRecord = {
+    id: 'p-2',
+    attributes: {
+      name: 'Giulia Rossetti',
+      created_at: '2026-12-06T08:00:00.000000Z',
+      updated_at: '2026-12-06T08:00:00.000000Z',
+      custom_fields: { tags: [{ id: 't1', label: 'Fiera' }] },
+    },
+  };
+
+  it('starts from the ids held, and writes the ids picked, none clearing them', () => {
+    expect(fieldKind({ name: 'Etichette', type: 'multi-select' })).toBe('choices');
+    const start = startForm('people', tagged, schema);
+    expect(start.fields.tags).toEqual(['t1']);
+    const more = { ...start, fields: { tags: ['t1', 't2'] } };
+    expect(formWrite(start, more, schema, false, 'people')).toEqual({
+      custom_fields: { tags: ['t1', 't2'] },
+    });
+    const none = { ...start, fields: { tags: [] } };
+    expect(formWrite(start, none, schema, false, 'people')).toEqual({
+      custom_fields: { tags: [] },
+    });
+    expect(isNoop(formWrite(start, start, schema, false, 'people'))).toBe(true);
+    const fresh = startForm('people', undefined, schema);
+    expect(formWrite(fresh, { ...fresh, name: 'Anna' }, schema, true, 'people')).toEqual({
+      name: 'Anna',
+    });
+  });
+});
+
 describe('the export', () => {
   const headers = {
     name: 'Nome',

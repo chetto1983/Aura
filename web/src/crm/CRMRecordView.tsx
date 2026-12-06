@@ -9,7 +9,7 @@ import {
   type CRMSchemaField,
   type CRMShow,
 } from './crmApi';
-import { entryHref } from './crmForm';
+import { entryHref, fieldKind } from './crmForm';
 import { formatAmount, formatDay, relativeTime } from './crmModel';
 import { useNow } from '@/lib/useNow';
 
@@ -123,6 +123,7 @@ function FieldValue({
   if (Array.isArray(value)) {
     const entries = (value as readonly CRMOption[]).map((item) => item.label);
     if (entries.length === 0) return <>—</>;
+    if (fieldKind(field) === 'choices') return <Chips labels={entries} />;
     return (
       <ul className="flex flex-col gap-0.5">
         {entries.map((entry) => {
@@ -155,4 +156,17 @@ function FieldValue({
     return <>{formatDay(value.slice(0, 10), i18n.language)}</>;
   const text = fieldText(value);
   return <>{text === '' ? '—' : text}</>;
+}
+
+/** A record's tags, each a chip. */
+export function Chips({ labels }: { readonly labels: readonly string[] }) {
+  return (
+    <ul className="flex flex-wrap gap-1">
+      {labels.map((label) => (
+        <li key={label} className="aura-crm-badge">
+          {label}
+        </li>
+      ))}
+    </ul>
+  );
 }
