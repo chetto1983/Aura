@@ -137,7 +137,11 @@ interface Sent {
 }
 
 export function stubCRM(
-  opts: { readonly listStatus?: number; readonly writeStatus?: number } = {},
+  opts: {
+    readonly listStatus?: number;
+    readonly writeStatus?: number;
+    readonly notes?: readonly unknown[];
+  } = {},
 ) {
   const urls: string[] = [];
   const sent: Sent[] = [];
@@ -177,7 +181,7 @@ export function stubCRM(
       if (path === '/api/crm/people') return json(page(url.includes('q=Nessuno') ? [] : PEOPLE));
       if (path === '/api/crm/opportunities') return json(page(DEALS));
       if (path === '/api/crm/companies') return json(page([COMPANY, OTHER_COMPANY]));
-      if (path === '/api/crm/notes') return json(page([NOTE]));
+      if (path === '/api/crm/notes') return json(page(opts.notes ?? [NOTE]));
       if (path === '/api/crm/tasks') return json(page([TASK]));
       return json(page([]));
     }),

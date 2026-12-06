@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { Plus, Trash2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -25,7 +25,10 @@ import {
 } from './crmForm';
 import { crmErrorText } from './crmModel';
 import { CRMRecordPicker, type PickedEntity } from './CRMRecordPicker';
+import { CRMRichText } from './CRMRichText';
+import { mailEditorDrops } from '@/components/mailHtml';
 import { RichTextEditor } from '@/components/RichTextEditor';
+import { WarningNote } from '@/components/WarningNote';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
@@ -69,6 +72,9 @@ export function CRMRecordForm({
   const { t } = useTranslation();
   const base = useId();
   const [form, setForm] = useState(start);
+  // Read off the record as it arrived, not the form: a rich text holding what the editor cannot
+  // keep (an image, a heading, a table) is shown and never edited, so a save cannot erase it.
+  const locked = useMemo(() => lockedFields(start, schema), [start, schema]);
   const nameRef = useRef<HTMLInputElement>(null);
   // The form opens on a click (Edit, New contact): the name is where the typing starts.
   useEffect(() => {
@@ -128,6 +134,7 @@ export function CRMRecordForm({
             <FieldInput
               id={`${base}-${code}`}
               field={field}
+              locked={locked.has(code)}
               value={form.fields[code] ?? ''}
               onChange={(value) => {
                 setField(code, value);
@@ -228,14 +235,28 @@ function Field({
   );
 }
 
+/** The rich text fields the editor would lose part of. */
+function lockedFields(start: CRMForm, schema: CRMSchema | undefined): ReadonlySet<string> {
+  return new Set(
+    Object.entries(schema?.custom_fields ?? {})
+      .filter(([code, field]) => {
+        const value = start.fields[code];
+        return fieldKind(field) === 'rich' && typeof value === 'string' && mailEditorDrops(value);
+      })
+      .map(([code]) => code),
+  );
+}
+
 function FieldInput({
   id,
   field,
+  locked,
   value,
   onChange,
 }: {
   readonly id: string;
   readonly field: CRMSchemaField;
+  readonly locked: boolean;
   readonly value: FormValue;
   readonly onChange: (value: FormValue) => void;
 }) {
@@ -243,6 +264,16 @@ function FieldInput({
   const text = typeof value === 'string' ? value : '';
   switch (fieldKind(field)) {
     case 'rich':
+      if (locked) {
+        return (
+          <div id={id} className="flex flex-col gap-1.5">
+            <WarningNote>{t('crm.form.richLocked')}</WarningNote>
+            <div className="rounded-md border border-border px-3 py-2">
+              <CRMRichText value={text} label={field.name} className="text-sm" />
+            </div>
+          </div>
+        );
+      }
       return (
         <div id={id} className="overflow-hidden rounded-md border border-border">
           <RichTextEditor
