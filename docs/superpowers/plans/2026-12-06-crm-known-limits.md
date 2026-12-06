@@ -92,8 +92,11 @@ Neither has a CRM or an administrator's editor for a sidecar's custom fields (re
   (`CRMOptionChange`, `CRMOption`); `internal/agui/crm_settings_api.go`; `web/src/crm/settings/`
   (`CRMOptionsEditor.tsx` from the stage dialog, `optionDraft.ts` from `stageDraft.ts`,
   `settingsApi.ts`, `CRMStageSettings.tsx`, `CRMFieldSettings.tsx`) and the `crm.choices` words.
-- Task 5: `web/src/crm/settings/` (the editor's palette), `web/src/crm/CRMPipeline.tsx` and
-  `crmModel.ts` (the column's colour).
+- Task 5: the overlay's `OptionsController.php` (`colors`); `internal/mcp/crm_records.go`
+  (`CRMOption.Color`); `web/src/crm/optionColors.ts` (the palette), `web/src/crm/settings/`
+  (`CRMOptionColor.tsx`, `CRMOptionsEditor.tsx`, `optionDraft.ts`, `settingsApi.ts`),
+  `web/src/crm/CRMPipeline.tsx` and `crm.css` (the column's band), `web/src/components/ui/popover.tsx`
+  (above a dialog).
 
 ## Task 1: A new field lands after the others
 
@@ -135,6 +138,6 @@ Neither has a CRM or an administrator's editor for a sidecar's custom fields (re
 
 ## Task 5: Stage colours
 
-- [ ] The editor offers the 12 colours where the field enables them (decision 5).
-- [ ] The board shows each stage's colour.
-- [ ] Live: a stage's colour changed by the operator shows on Carla's board. Verification file.
+- [x] The editor offers the 12 colours where the field enables them (decision 5).
+- [x] The board shows each stage's colour.
+- [x] Live: a stage's colour changed by the operator shows on Carla's board. Verification file.

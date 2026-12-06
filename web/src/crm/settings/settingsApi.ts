@@ -15,34 +15,38 @@ export interface CRMOption {
 }
 
 /** The whole new list of options, for Relaticle's SetCustomFieldOptions: an existing option
- * carries its id and the name it was read with, `removed` the ids left out, `replacements` where a
- * removed option's records move. */
+ * carries its id and the name it was read with, `color` a colour it takes (left out, it keeps its
+ * own), `removed` the ids left out, `replacements` where a removed option's records move. */
 export interface CRMOptionChange {
   readonly options: readonly {
     readonly id?: string;
     readonly name: string;
     readonly was?: string;
+    readonly color?: string;
   }[];
   readonly removed: readonly string[];
   readonly replacements: Readonly<Record<string, string>>;
 }
 
+/** A field's options, and whether it shows their colours: a colour sent turns them on. */
+export interface CRMOptions {
+  readonly colors: boolean;
+  readonly options: readonly CRMOption[];
+}
+
 /** Where an options editor reads and saves its list. */
 export interface CRMOptionsSource {
   readonly key: readonly unknown[];
-  readonly fetch: () => Promise<readonly CRMOption[]>;
-  readonly save: (change: CRMOptionChange) => Promise<readonly CRMOption[]>;
-}
-
-interface CRMOptionsAnswer {
-  readonly data: { readonly options: readonly CRMOption[] };
+  readonly fetch: () => Promise<CRMOptions>;
+  readonly save: (change: CRMOptionChange) => Promise<CRMOptions>;
 }
 
 function optionsSource(key: readonly unknown[], url: string): CRMOptionsSource {
   return {
     key,
-    fetch: async () => (await getJSON<CRMOptionsAnswer>(url)).data.options,
-    save: async (change) => (await sendJSON<CRMOptionsAnswer>('PUT', url, change)).data.options,
+    fetch: async () => (await getJSON<{ readonly data: CRMOptions }>(url)).data,
+    save: async (change) =>
+      (await sendJSON<{ readonly data: CRMOptions }>('PUT', url, change)).data,
   };
 }
 

@@ -4290,6 +4290,22 @@ options read empty and a change to them is refused in Italian (422). The "Fasi" 
 the ten stages with their deals. This does not prove the lab VM, or the types the cockpit cannot
 create (multi-select, radio, checkbox list, toggle buttons), which reach the same action.
 
+**The administrator colours the stages; the board shows the colour (prd.md §13, 2026-12-06).**
+Relaticle's options carry a colour from its 12-colour `OptionColor` palette, which its validator
+alone accepts; `SetCustomFieldOptions` keeps an option's colour when none is sent and turns the
+field's `enable_option_colors` on when one is. The options answer now says `colors`, that setting;
+the daemon passes an option's `color` through, and the editor offers the palette beside each option
+where the field shows colours (the stages do, seeded so), sending a colour only where it changes.
+The MCP schema carries no colour, so the board reads the stage settings, which every CRM identity
+may read, and gives each column the class of its stage's colour: a band on its header. The palette's
+popover first opened under the dialog's overlay, out of reach, which no unit test saw (jsdom applies
+no CSS): `PopoverContent` now sits at `z-[110]`, above the dialog's `z-[100]`, as the select's
+menu already did. Measured on the local stack, on a stage of its own: `[aura-misura] Colore` added
+in green, then recoloured blue; the CRM read `#05d17e`, then `#266df0`, the ten real stages'
+colours unchanged; Carla's board showed the column's band in `rgb(38, 109, 240)`, 3 px, and no
+"Fasi" button; the stage was then removed (10 stages left). This does not prove the lab VM, or a
+colour on a choice field other than the stages, which the cockpit shows nowhere but the editor.
+
 ### Mail accounts: connect and repair in Settings — measured 2026-11-23
 
 **Where accounts are managed.** Every identity adds and repairs its mailboxes in Settings → «Posta e calendario»

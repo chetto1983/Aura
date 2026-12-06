@@ -66,6 +66,20 @@ async function openPipeline() {
 }
 
 describe('CRMPipeline', () => {
+  it("bands each column's header with its stage's colour, and leaves a stage without one plain", async () => {
+    stubCRM();
+    await openPipeline();
+    await screen.findByText('Linea di saldatura robotizzata');
+    await waitFor(() => {
+      expect(
+        document.querySelector('[data-column-id=":pro"]')?.closest('.wx-column')?.classList,
+      ).toContain('aura-option-green');
+    });
+    expect(
+      document.querySelector('[data-column-id=":neg"]')?.closest('.wx-column')?.className,
+    ).not.toContain('aura-option-');
+  });
+
   it('reads each stage by its option id, and the deals without one, a page each', async () => {
     const { urls } = stubCRM();
     await openPipeline();

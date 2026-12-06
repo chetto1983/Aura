@@ -12,7 +12,8 @@ import {
   removedOptions,
   type DraftOption,
 } from './optionDraft';
-import type { CRMOption, CRMOptionsSource } from './settingsApi';
+import { CRMOptionColor } from './CRMOptionColor';
+import type { CRMOptions, CRMOptionsSource } from './settingsApi';
 import { Button } from '@/components/ui/button';
 import { DialogFooter } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -28,7 +29,8 @@ interface EditorProps {
 }
 
 /** A choice field's options, the pipeline's stages among them: an administrator renames,
- * reorders, adds and removes them, and says where a removed option's records go. Relaticle applies
+ * reorders, adds, recolours where the field shows colours, and removes them, and says where a
+ * removed option's records go. Relaticle applies
  * the whole list at once, and refuses it if someone changed the options since they were read. */
 export function CRMOptionsEditor({ source, words, onDone }: EditorProps) {
   const { t } = useTranslation();
@@ -42,21 +44,16 @@ export function CRMOptionsEditor({ source, words, onDone }: EditorProps) {
       </p>
     );
   }
-  return <OptionsForm options={options.data} source={source} words={words} onDone={onDone} />;
+  return <OptionsForm read={options.data} source={source} words={words} onDone={onDone} />;
 }
 
-function OptionsForm({
-  options,
-  source,
-  words,
-  onDone,
-}: EditorProps & { readonly options: readonly CRMOption[] }) {
+function OptionsForm({ read, source, words, onDone }: EditorProps & { readonly read: CRMOptions }) {
   const { t } = useTranslation();
   const client = useQueryClient();
   // The list as the dialog opened on it, which the draft edits. A refetch while it is open
   // (another administrator's change) must not reach the save: Relaticle refuses a change made on
   // a list it no longer has only if the change names the list that was read.
-  const [opened] = useState(options);
+  const [{ colors, options: opened }] = useState(read);
   const [draft, setDraft] = useState<DraftOption[]>(() => draftOf(opened));
   const [moves, setMoves] = useState<Record<string, string>>({});
   const [added, setAdded] = useState('');
@@ -77,16 +74,16 @@ function OptionsForm({
     label: option.name,
   }));
 
-  function rename(key: string, name: string) {
+  function change(key: string, what: Partial<Pick<DraftOption, 'name' | 'color'>>) {
     setDraft((current) =>
-      current.map((option) => (option.key === key ? { ...option, name } : option)),
+      current.map((option) => (option.key === key ? { ...option, ...what } : option)),
     );
   }
 
   function add() {
     const name = added.trim();
     if (name === '') return;
-    setDraft((current) => [...current, { key: `new-${String(nextKey)}`, name }]);
+    setDraft((current) => [...current, { key: `new-${String(nextKey)}`, name, color: null }]);
     setNextKey((key) => key + 1);
     setAdded('');
   }
@@ -102,12 +99,21 @@ function OptionsForm({
       <ol className="grid max-h-80 gap-1.5 overflow-y-auto">
         {draft.map((option, index) => (
           <li key={option.key} className="flex items-center gap-1.5">
+            {colors && (
+              <CRMOptionColor
+                value={option.color}
+                label={t(`${words}.color`, { name: option.name })}
+                onChange={(color) => {
+                  change(option.key, { color });
+                }}
+              />
+            )}
             <Input
               value={option.name}
               aria-label={t(`${words}.name`, { n: index + 1 })}
               className="h-8 flex-1"
               onChange={(event) => {
-                rename(option.key, event.target.value);
+                change(option.key, { name: event.target.value });
               }}
             />
             <span className="w-16 text-right text-xs text-text-muted tabular-nums">

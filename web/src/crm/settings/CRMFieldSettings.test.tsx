@@ -52,7 +52,9 @@ function stubServer(
           ),
         );
       if (url.endsWith('/options') && method === 'GET')
-        return Promise.resolve(new Response(JSON.stringify({ data: { options: CHOICES } })));
+        return Promise.resolve(
+          new Response(JSON.stringify({ data: { colors: false, options: CHOICES } })),
+        );
       if (url.includes('/api/crm/settings/fields/people')) {
         sent.push({
           method,
@@ -268,7 +270,10 @@ describe('CRMFieldSettings', () => {
   });
 
   it('edits a choice field’s choices in the dialog, then goes back to the fields', async () => {
-    const sent = stubServer(true, { status: 200, body: { data: { options: CHOICES } } });
+    const sent = stubServer(true, {
+      status: 200,
+      body: { data: { colors: false, options: CHOICES } },
+    });
     const dialog = await openFields();
     expect(within(dialog).queryByRole('button', { name: 'Scelte di Qualifica' })).toBeNull();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Scelte di Fase cliente' }));
@@ -276,6 +281,8 @@ describe('CRMFieldSettings', () => {
       name: 'Impostazioni CRM: scelte di Fase cliente',
     });
     expect(await within(choices).findByText('2 record')).toBeTruthy();
+    // The field does not show colours, so the editor offers none.
+    expect(within(choices).queryByRole('button', { name: /^Colore di/ })).toBeNull();
     fireEvent.change(within(choices).getByRole('textbox', { name: 'Nome della scelta 2' }), {
       target: { value: 'Abituale' },
     });

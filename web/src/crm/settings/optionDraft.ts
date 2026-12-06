@@ -5,12 +5,18 @@ export interface DraftOption {
   readonly key: string;
   readonly id?: string;
   readonly name: string;
+  readonly color: string | null;
 }
 
 export type DraftProblem = 'blank' | 'duplicate' | 'move' | 'unchanged';
 
 export function draftOf(options: readonly CRMOption[]): DraftOption[] {
-  return options.map((option) => ({ key: option.id, id: option.id, name: option.name }));
+  return options.map((option) => ({
+    key: option.id,
+    id: option.id,
+    name: option.name,
+    color: option.color,
+  }));
 }
 
 /** The options read that the draft leaves out. */
@@ -36,7 +42,8 @@ export function moveDraft(draft: readonly DraftOption[], from: number, to: numbe
 }
 
 /** What stops a save, the first one found: a blank name, two options named alike (Relaticle
- * ignores case), a removed option whose records have nowhere to go, or nothing changed. */
+ * ignores case), a removed option whose records have nowhere to go, or nothing changed, colours
+ * included. */
 export function draftProblem(
   options: readonly CRMOption[],
   draft: readonly DraftOption[],
@@ -53,18 +60,22 @@ export function draftProblem(
     removed.length === 0 &&
     draft.length === options.length &&
     draft.every(
-      (option, index) => option.id === options[index]?.id && names[index] === options[index]?.name,
+      (option, index) =>
+        option.id === options[index]?.id &&
+        names[index] === options[index]?.name &&
+        option.color === options[index]?.color,
     );
   return same ? 'unchanged' : null;
 }
 
-/** The change to send: every option in order, the removed ones, and where their records go. */
+/** The change to send: every option in order, with a colour only where it changes, the removed
+ * ones, and where their records go. Relaticle keeps an option's colour when none is sent. */
 export function optionChange(
   options: readonly CRMOption[],
   draft: readonly DraftOption[],
   moves: Readonly<Record<string, string>>,
 ): CRMOptionChange {
-  const read = new Map(options.map((option) => [option.id, option.name]));
+  const read = new Map(options.map((option) => [option.id, option]));
   const removed = removedOptions(options, draft);
   const replacements: Record<string, string> = {};
   for (const option of removed) {
@@ -72,11 +83,16 @@ export function optionChange(
     if (option.records > 0 && target !== undefined) replacements[option.id] = target;
   }
   return {
-    options: draft.map((option) =>
-      option.id === undefined
-        ? { name: option.name.trim() }
-        : { id: option.id, name: option.name.trim(), was: read.get(option.id) ?? '' },
-    ),
+    options: draft.map((option) => {
+      const was = option.id === undefined ? undefined : read.get(option.id);
+      const color =
+        option.color !== null && option.color !== (was?.color ?? null)
+          ? { color: option.color }
+          : {};
+      return option.id === undefined
+        ? { name: option.name.trim(), ...color }
+        : { id: option.id, name: option.name.trim(), was: was?.name ?? '', ...color };
+    }),
     removed: removed.map((option) => option.id),
     replacements,
   };

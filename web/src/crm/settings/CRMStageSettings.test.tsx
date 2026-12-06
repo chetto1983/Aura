@@ -44,7 +44,9 @@ function stubServer(
         });
         if (method === 'PUT')
           return Promise.resolve(new Response(JSON.stringify(put.body), { status: put.status }));
-        return Promise.resolve(new Response(JSON.stringify({ data: { options: stored.options } })));
+        return Promise.resolve(
+          new Response(JSON.stringify({ data: { colors: true, options: stored.options } })),
+        );
       }
       return Promise.resolve(new Response('{}', { status: 404 }));
     }),
@@ -82,7 +84,10 @@ describe('CRMStageSettings', () => {
   });
 
   it('renames, reorders, adds and removes, moving the removed stage’s deals', async () => {
-    const sent = stubServer(true, { status: 200, body: { data: { options: STAGES } } });
+    const sent = stubServer(true, {
+      status: 200,
+      body: { data: { colors: true, options: STAGES } },
+    });
     renderSettings();
     fireEvent.click(await screen.findByRole('button', { name: 'Fasi' }));
     fireEvent.change(await screen.findByRole('textbox', { name: 'Nome della fase 1' }), {
@@ -146,7 +151,11 @@ describe('CRMStageSettings', () => {
 
   it('saves against the list it opened on, not one refetched while it was open', async () => {
     const stored = { options: STAGES };
-    const sent = stubServer(true, { status: 200, body: { data: { options: STAGES } } }, stored);
+    const sent = stubServer(
+      true,
+      { status: 200, body: { data: { colors: true, options: STAGES } } },
+      stored,
+    );
     const client = renderSettings();
     fireEvent.click(await screen.findByRole('button', { name: 'Fasi' }));
     const first = await screen.findByRole('textbox', { name: 'Nome della fase 1' });
@@ -195,5 +204,29 @@ describe('CRMStageSettings', () => {
       name: 'Nome della fase 1',
     });
     expect(first.value).toBe('Contatto');
+  });
+
+  it('recolours a stage from the palette, sending only the colour that changed', async () => {
+    const sent = stubServer(true, {
+      status: 200,
+      body: { data: { colors: true, options: STAGES } },
+    });
+    renderSettings();
+    fireEvent.click(await screen.findByRole('button', { name: 'Fasi' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Colore di Qualificazione' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Verde' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Salva' }));
+    await waitFor(() => {
+      expect(sent.some((call) => call.method === 'PUT')).toBe(true);
+    });
+    expect(sent.find((call) => call.method === 'PUT')?.body).toEqual({
+      options: [
+        { id: 'pro', name: 'Prospezione', was: 'Prospezione' },
+        { id: 'qua', name: 'Qualificazione', was: 'Qualificazione', color: '#05d17e' },
+        { id: 'neg', name: 'Negoziazione', was: 'Negoziazione' },
+      ],
+      removed: [],
+      replacements: {},
+    });
   });
 });

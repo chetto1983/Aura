@@ -153,3 +153,47 @@ options without their field.
 - The choice types the cockpit does not create (multi-select, radio, checkbox list, toggle
   buttons): they reach the same action, unmeasured here.
 - A stale list refused on a field's options, not provoked live; the stages' path is the same code.
+
+# Task 5: stage colours (2026-12-06)
+
+## Tree and stack
+
+- The working tree of this task's commit, on `ded83f8`, built into the daemon with the web bundle
+  built from the same tree.
+- The stack of Task 1, Relaticle rebuilt from the tree. The cockpit driven by Playwright as the
+  operator and as Carla. Only a stage of the run's own was coloured; the ten real stages were read,
+  never changed.
+
+## Found while measuring
+
+The first run could not pick a colour: the palette's popover opened under the dialog's overlay
+(Playwright: "subtree intercepts pointer events"). `PopoverContent` sat at `z-50`, the dialog at
+`z-[100]`; the select's menu had already been lifted to `z-[110]` for the same reason. The fix is in
+the component, with a test that compares the two layers (`popover.test.tsx`).
+
+## What was measured
+
+| Step | What happened | Evidence |
+|---|---|---|
+| The stage settings read | `colors: true`; the ten stages each with their seeded colour | `GET /api/crm/settings/stages` |
+| A real stage on the board | "Prospezione": class `aura-option-purple`, band `rgb(155, 105, 255)` 3 px | computed style |
+| "Fasi" | a swatch beside each of the ten stages | Playwright |
+| `[aura-misura] Colore` added, "Verde" picked, saved | the CRM reads `#05d17e`, 0 records | `GET` |
+| The same stage recoloured "Blu" | the CRM reads `#266df0`; the ten real stages' colours unchanged | `t5-editor.png`, `GET` |
+| Carla's board | the stage's column: class `aura-option-blue`, band `rgb(38, 109, 240)` 3 px; no "Fasi" button | `t5-carla.png`, computed style |
+| The test stage removed | 10 stages, none `[aura-misura]` | `GET` |
+| The live tier (`TestCRMLive`) | passes | `go test -tags mcp_live_integration -run TestCRMLive ./internal/webauth/` |
+
+## Gates
+
+`go test -race -run TestCRM` on `agui` and `mcptools` (the colour passed through), `go vet`,
+`golangci-lint`; the web's `CRMStageSettings.test.tsx` (a recolour sends only the changed colour),
+`CRMFieldSettings.test.tsx` (no palette where colours are off), `optionDraft.test.ts`,
+`CRMPipeline.test.tsx` (the band's class), `optionColors.test.ts` (the palette and `crm.css` agree),
+`popover.test.tsx`; `oxlint`, `tsc`, `prettier`.
+
+## What this does not prove
+
+- The lab VM.
+- A choice field's colours outside the editor: the cockpit's forms and table do not show them.
+- A colour off Relaticle's palette: the cockpit offers none; Relaticle's validator refuses one.

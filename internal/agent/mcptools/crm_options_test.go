@@ -65,14 +65,14 @@ func TestCRMFieldOptionsReadAndChangeOnTheFieldsRoute(t *testing.T) {
 	if _, err := options.FieldOptions(ctx, "companies", "01fld"); err != nil {
 		t.Fatalf("read: %v", err)
 	}
-	change := mcp.CRMOptionChange{Options: []mcp.CRMOption{{ID: "01a", Name: "Fiera", Was: "Fiera"}, {Name: " Web "}}}
+	change := mcp.CRMOptionChange{Options: []mcp.CRMOption{{ID: "01a", Name: "Fiera", Was: "Fiera", Color: "#ff5454"}, {Name: " Web "}}}
 	if _, err := options.SetFieldOptions(ctx, "people", "01fld", change); err != nil {
 		t.Fatalf("change: %v", err)
 	}
 	want := []restCall{
 		{http.MethodGet, "/api/v1/aura/fields/company/01fld/options", "Bearer tok", crmRoleAdmin, ""},
 		{http.MethodPut, "/api/v1/aura/fields/people/01fld/options", "Bearer tok", crmRoleAdmin,
-			`{"options":[{"id":"01a","name":"Fiera","was":"Fiera"},{"name":"Web"}],"removed":[]}`},
+			`{"options":[{"id":"01a","name":"Fiera","was":"Fiera","color":"#ff5454"},{"name":"Web"}],"removed":[]}`},
 	}
 	if len(calls) != len(want) || calls[0] != want[0] || calls[1] != want[1] {
 		t.Fatalf("calls = %+v, want %+v", calls, want)
