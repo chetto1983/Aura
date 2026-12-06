@@ -5,13 +5,14 @@ import {
   Kanban,
   Willow,
   WillowDark,
+  type FilterPredicate,
   type KanbanCard,
   type KanbanInstanceApi,
 } from '@svar-ui/react-kanban';
 import { Locale } from '@svar-ui/react-core';
 import { useTranslation } from 'react-i18next';
 import '@/styles/svarWidgets';
-import { fetchPipelineTotals, moveDeal, type CRMOption, type CRMRecord } from './crmApi';
+import { fetchPipelineTotals, moveDeal, type CRMOption } from './crmApi';
 import {
   crmErrorText,
   dealCard,
@@ -19,14 +20,28 @@ import {
   formatDay,
   guardPipeline,
   localDay,
+  NO_STAGE,
   stageColumns,
   type DealCard,
 } from './crmModel';
+import { CRMPipelineEnd } from './CRMPipelineEnd';
+import { optionColorClass } from './optionColors';
+import { stagesSource } from './settings/settingsApi';
+import { keepsColumn, PipelinePaging, refreshAfterMove, useStageDeals } from './useStageDeals';
 import { boardWords } from '@/board/boardLocale';
 import { useNow } from '@/lib/useNow';
 import { useThemeMode } from '@/theme/useThemeMode';
 
 const MINUTE_MS = 60_000;
+
+/** The board filters nothing. A stable Map: the widget's default is a new one on each render,
+ * which re-projects every card on each of the parent's renders (the minute tick included). */
+const NO_FILTERS = new Map<string, FilterPredicate>();
+
+/** No virtualizeCards: a column holds only the pages scrolled to, and measured live (2026-12-06)
+ * the virtualized column looped at its end, 11 and 17 cards drawn on alternate frames, because a
+ * deal card's height varies with what it shows. */
+const RENDER = { fixedColumnWidth: true };
 
 interface DealContextValue {
   readonly today: string;
@@ -87,13 +102,13 @@ function DealCardContent(props: { readonly card: KanbanCard }) {
 
 interface Props {
   readonly stages: readonly CRMOption[];
-  readonly deals: readonly CRMRecord[];
   readonly onOpen: (id: string) => void;
 }
 
-/** The deals by stage: SVAR Kanban, with each column's count and total from Relaticle in its
- * header. A deal dropped on another stage moves there, and only its stage is written. */
-export function CRMPipeline({ stages, deals, onOpen }: Props) {
+/** The deals by stage: SVAR Kanban, each stage read by pages as its column scrolls, with its
+ * count and total from Relaticle in its header. A deal dropped on another stage moves there, and
+ * only its stage is written. */
+export function CRMPipeline({ stages, onOpen }: Props) {
   const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const Theme = useThemeMode() === 'light' ? Willow : WillowDark;
@@ -106,7 +121,27 @@ export function CRMPipeline({ stages, deals, onOpen }: Props) {
     queryFn: fetchPipelineTotals,
     retry: false,
   });
-  const cards = useMemo(() => deals.map(dealCard), [deals]);
+  // Each stage's colour, where the field shows colours. The schema carries none, so the board reads
+  // the stage settings, which every CRM identity may read; without them the columns stay plain.
+  const stageSettings = useQuery({
+    queryKey: stagesSource.key,
+    queryFn: stagesSource.fetch,
+    retry: false,
+  });
+  const stageColors = useMemo(
+    () =>
+      new Map(
+        stageSettings.data?.colors === true
+          ? stageSettings.data.options.map((stage) => [stage.id, optionColorClass(stage.color)])
+          : [],
+      ),
+    [stageSettings.data],
+  );
+  const stageIds = useMemo(() => stages.map((stage) => stage.id), [stages]);
+  const deals = useStageDeals(stageIds);
+  const { loadMore, retry } = deals;
+  const paging = useMemo(() => ({ loadMore, retry }), [loadMore, retry]);
+  const cards = useMemo(() => deals.records.map(dealCard), [deals.records]);
   const columns = useMemo(
     () =>
       stageColumns(
@@ -116,8 +151,13 @@ export function CRMPipeline({ stages, deals, onOpen }: Props) {
           t('crm.pipeline.summary', { count, amount: formatAmount(amount, i18n.language) }),
         t('crm.pipeline.noStage'),
         totals.data?.rows,
-      ),
-    [stages, cards, t, i18n.language, totals.data],
+        keepsColumn(deals.paging[NO_STAGE]),
+      ).map((column) => ({
+        ...column,
+        ...deals.paging[column.id],
+        css: stageColors.get(String(column.id)) ?? '',
+      })),
+    [stages, cards, t, i18n.language, totals.data, deals.paging, stageColors],
   );
   const today = localDay(useNow(MINUTE_MS));
   const deal = useMemo(() => ({ today, open: onOpen }), [today, onOpen]);
@@ -132,13 +172,25 @@ export function CRMPipeline({ stages, deals, onOpen }: Props) {
             setRefusals((n) => n + 1);
           })
           .finally(() => {
-            void queryClient.invalidateQueries({ queryKey: ['crm'] });
+            void refreshAfterMove(queryClient);
           });
       });
     },
     [queryClient],
   );
 
+  if (deals.error !== null)
+    return (
+      <p role="alert" className="px-3 py-2 text-sm text-danger">
+        {crmErrorText(deals.error, t)}
+      </p>
+    );
+  if (deals.pending)
+    return (
+      <p role="status" className="grid flex-1 place-items-center text-sm text-text-muted">
+        {t('crm.loading')}
+      </p>
+    );
   return (
     <div className="aura-crm-pipeline flex min-h-0 min-w-0 flex-1 flex-col">
       {moveError !== null && (
@@ -150,14 +202,18 @@ export function CRMPipeline({ stages, deals, onOpen }: Props) {
         <Theme fonts={false}>
           <Locale words={boardWords(i18n.language)}>
             <DealContext.Provider value={deal}>
-              <Kanban
-                key={refusals}
-                cards={cards}
-                columns={columns}
-                cardContent={DealCardContent}
-                render={{ fixedColumnWidth: true }}
-                init={init}
-              />
+              <PipelinePaging.Provider value={paging}>
+                <Kanban
+                  key={refusals}
+                  cards={cards}
+                  columns={columns}
+                  filters={NO_FILTERS}
+                  cardContent={DealCardContent}
+                  cardListEnd={CRMPipelineEnd}
+                  render={RENDER}
+                  init={init}
+                />
+              </PipelinePaging.Provider>
             </DealContext.Provider>
           </Locale>
         </Theme>

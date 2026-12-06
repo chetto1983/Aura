@@ -2,6 +2,7 @@ import { useState, type ChangeEvent } from 'react';
 import { Upload } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { CRMEntity, CRMSchema } from '../crmApi';
+import { ToolLabel } from '../ToolLabel';
 import {
   autoMap,
   IMPORT_MAX_BYTES,
@@ -92,7 +93,7 @@ export function CRMImportDialog({ entity, schema }: Props) {
         }}
       >
         <Upload aria-hidden="true" />
-        {t('crm.import.label')}
+        <ToolLabel>{t('crm.import.label')}</ToolLabel>
       </Button>
       <Dialog open={open} onOpenChange={reset}>
         <DialogContent className="max-w-3xl">
@@ -172,6 +173,7 @@ export function CRMImportDialog({ entity, schema }: Props) {
           {run.state === 'done' && file !== null && (
             <>
               <CRMImportSummary
+                entity={entity}
                 result={run.result}
                 rows={rows}
                 file={{ csv: file.csv, name: file.name }}

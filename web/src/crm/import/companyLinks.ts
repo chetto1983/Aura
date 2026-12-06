@@ -1,5 +1,6 @@
-import { crmBase, fetchCRMList, type CRMFilter, type CRMShow } from '../crmApi';
+import { crmBase, fetchCRMList, type CRMShow } from '../crmApi';
 import { ImportStop, post, type SendOptions } from './importSend';
+import { findNamed, spaced, type Found } from './nameLookup';
 
 /**
  * A people file's company column, turned into the company the person is linked to. A cell that
@@ -21,31 +22,26 @@ export function companyHost(cell: string): string {
     .toLowerCase();
 }
 
-/** A name as a person types it: spaces collapsed. */
-function spaced(text: string): string {
-  return text.trim().replace(/\s+/g, ' ');
+async function findByDomain(host: string, signal: AbortSignal): Promise<Found> {
+  const page = await fetchCRMList(
+    'companies',
+    { filter: { custom_fields: { domains: { $has_any: [host] } } }, include: [] },
+    signal,
+  );
+  return { ids: page.items.map((item) => item.id), more: page.has_more };
 }
 
-function sameName(a: string, b: string): boolean {
-  return spaced(a).toLocaleLowerCase('it') === spaced(b).toLocaleLowerCase('it');
-}
-
-async function findCompanies(cell: string, host: string, signal: AbortSignal): Promise<string[]> {
-  // $eq on a name minds letter case and $contains does not (measured 2026-12-05): the page of
-  // names containing the cell is narrowed to the equal ones here.
-  const filter: CRMFilter =
-    host === ''
-      ? { name: { $contains: spaced(cell) } }
-      : { custom_fields: { domains: { $has_any: [host] } } };
-  signal.throwIfAborted();
-  const page = await fetchCRMList('companies', { filter, include: [] });
-  const found = page.items
-    .filter((item) => host !== '' || sameName(item.attributes.name, cell))
-    .map((item) => item.id);
+async function findCompanies(
+  cell: string,
+  host: string,
+  signal: AbortSignal,
+): Promise<readonly string[]> {
+  const { ids, more } =
+    host === '' ? await findNamed('companies', cell, signal) : await findByDomain(host, signal);
   // Past the first page there may be an equal name, or a second one: creating one more, or linking
   // the one found, would be a guess. Two already found are ambiguous whatever the next page holds.
-  if (found.length < 2 && page.has_more) throw new ImportStop('crm_company_unsure', cell);
-  return found;
+  if (ids.length < 2 && more) throw new ImportStop('crm_company_unsure', cell);
+  return ids;
 }
 
 async function createCompany(cell: string, host: string, options: SendOptions): Promise<string> {

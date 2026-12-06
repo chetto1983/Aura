@@ -22,10 +22,15 @@ import (
 )
 
 // objectBucketWalk finds the buckets Aura holds a key for (docs/superpowers/specs/
-// 2026-10-19-object-backup-design.md): the shared bucket, which also holds the shares, and each
-// identity's own bucket, read with that identity's own key (F-007), never one granted on all.
+// 2026-10-19-object-backup-design.md): the shared bucket, which also holds the shares, the team
+// services' buckets (the CRM's files), and each identity's own bucket, each read with its own key
+// (F-007), never one granted on all.
 type objectBucketWalk struct {
 	shared objectbackup.Bucket
+	team   []objectbackup.Bucket
+	// teamErr is a team bucket that could not be built: every run reports it, and the other
+	// buckets are copied all the same.
+	teamErr error
 	// roster is nil without a pool: there are no per-identity keys to read, only the shared one.
 	roster   identityIDLister
 	resolver assets.ObjectResolver
@@ -51,6 +56,7 @@ func newObjectBucketWalk(ctx context.Context, cfg *config.Config, pool *pgxpool.
 		return objectBucketWalk{}, err
 	}
 	walk := objectBucketWalk{shared: objectbackup.Bucket{Name: cfg.ObjectStoreBucket, Store: shared}}
+	walk.team, walk.teamErr = crmBuckets(ctx, cfg)
 	if pool == nil || strings.TrimSpace(cfg.AuthulaSecret) == "" {
 		return walk, nil
 	}
@@ -67,19 +73,40 @@ func newObjectBucketWalk(ctx context.Context, cfg *config.Config, pool *pgxpool.
 	return walk, nil
 }
 
+// crmBuckets is the team CRM's bucket when the deployment gave it a key (plan 3 of the CRM,
+// Task 1): Relaticle writes its files there, and Aura holds the same key to back them up.
+func crmBuckets(ctx context.Context, cfg *config.Config) ([]objectbackup.Bucket, error) {
+	access, secret := cfg.CRMObjectStoreAccessKey, cfg.CRMObjectStoreSecretKey
+	if access == "" && secret == "" {
+		return nil, nil
+	}
+	if access == "" || secret == "" {
+		return nil, errors.New("AURA_CRM_OBJECTSTORE_ACCESS_KEY and AURA_CRM_OBJECTSTORE_SECRET_KEY are set together")
+	}
+	store, err := buildObjectStoreAs(ctx, cfg, access, secret)
+	if err != nil {
+		return nil, fmt.Errorf("the CRM's bucket: %w", err)
+	}
+	return []objectbackup.Bucket{{Name: cfg.CRMObjectStoreBucket, Store: store}}, nil
+}
+
 // owners lists each bucket once. An identity without a credential row has no bucket; one whose
 // row cannot be read is named in the error and the walk goes on.
 func (w objectBucketWalk) owners(ctx context.Context) ([]bucketOwner, error) {
 	owners := []bucketOwner{{Bucket: w.shared}}
+	seen := map[string]bool{w.shared.Name: true}
+	for _, b := range w.team {
+		owners = append(owners, bucketOwner{Bucket: b})
+		seen[b.Name] = true
+	}
 	if w.roster == nil {
-		return owners, nil
+		return owners, w.teamErr
 	}
 	ids, err := w.roster.IdentityIDs(ctx)
 	if err != nil {
-		return owners, fmt.Errorf("list identities: %w", err)
+		return owners, errors.Join(w.teamErr, fmt.Errorf("list identities: %w", err))
 	}
-	seen := map[string]bool{w.shared.Name: true}
-	var errs []error
+	errs := []error{w.teamErr}
 	for _, id := range ids {
 		creds, err := w.resolver.Resolve(identityctx.WithIdentityID(ctx, id))
 		if errors.Is(err, pgx.ErrNoRows) || (err == nil && seen[creds.Bucket]) {

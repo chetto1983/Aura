@@ -21,7 +21,7 @@ import { blankHtml } from '@/components/mailHtml';
  */
 
 export type FieldKind =
-  'text' | 'rich' | 'list' | 'toggle' | 'number' | 'date' | 'select' | 'readonly';
+  'text' | 'rich' | 'list' | 'toggle' | 'number' | 'date' | 'select' | 'choices' | 'readonly';
 
 const KINDS: Readonly<Record<string, FieldKind>> = {
   text: 'text',
@@ -39,6 +39,8 @@ const KINDS: Readonly<Record<string, FieldKind>> = {
   'rich-editor': 'rich',
   select: 'select',
   radio: 'select',
+  'multi-select': 'choices',
+  'checkbox-list': 'choices',
 };
 
 export function fieldKind(field: CRMSchemaField): FieldKind {
@@ -83,6 +85,9 @@ export interface CRMForm {
   readonly name: string;
   readonly company: CRMRelated | null;
   readonly contact: CRMRelated | null;
+  /** The member a task is assigned to, or a company's owner; "" for nobody. The cockpit assigns
+   * one person to a task, though Relaticle takes several. */
+  readonly assignee: string;
   readonly fields: Readonly<Record<string, FormValue>>;
 }
 
@@ -100,6 +105,8 @@ function startValue(kind: FieldKind, value: CRMFieldValue | undefined): FormValu
       return typeof value === 'string' ? value.slice(0, 10) : '';
     case 'select':
       return typeof value === 'object' && value !== null && 'id' in value ? value.id : '';
+    case 'choices':
+      return Array.isArray(value) ? (value as readonly CRMOption[]).map((item) => item.id) : [];
     default:
       return fieldText(value);
   }
@@ -119,6 +126,7 @@ export function startForm(
     name: record?.attributes[NAME_FIELD[kind]] ?? '',
     company: record?.company ?? null,
     contact: record?.contact ?? null,
+    assignee: (kind === 'companies' ? record?.accountOwner?.id : record?.assignees?.[0]?.id) ?? '',
     fields,
   };
 }
@@ -129,6 +137,7 @@ function written(kind: FieldKind, value: FormValue): unknown {
     return (value as readonly string[]).map((item) => item.trim()).filter((item) => item !== '');
   }
   if (kind === 'toggle') return value === true;
+  if (kind === 'choices') return value;
   const text = typeof value === 'string' ? value.trim() : '';
   if (kind === 'rich') return richWritten(text);
   if (text === '') return null;
@@ -171,9 +180,13 @@ export function formWrite(
     if (id !== undefined && id !== start[relation]?.id) links[RELATION_FIELD[relation]] = id;
   }
   const name = form.name.trim();
+  const assigned = form.assignee !== (isNew ? '' : start.assignee);
+  const member = form.assignee === '' ? null : form.assignee;
   return {
     ...(isNew || name !== start.name ? { [NAME_FIELD[kind]]: name } : {}),
     ...links,
+    ...(assigned && kind === 'tasks' ? { assignee_ids: member === null ? [] : [member] } : {}),
+    ...(assigned && kind === 'companies' ? { account_owner_id: member } : {}),
     ...(Object.keys(custom).length > 0 ? { custom_fields: custom } : {}),
   };
 }

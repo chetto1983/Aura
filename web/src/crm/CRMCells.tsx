@@ -27,7 +27,7 @@ export function CRMNameCell({ row }: ICellProps) {
   const { name, subtitle, badges } = row as unknown as {
     readonly name: string;
     readonly subtitle: string;
-    readonly badges: string;
+    readonly badges: readonly string[];
   };
   return (
     <span className="flex min-w-0 items-center gap-2.5">
@@ -35,7 +35,11 @@ export function CRMNameCell({ row }: ICellProps) {
       <span className="flex min-w-0 flex-col leading-tight">
         <span className="flex min-w-0 items-center gap-1.5">
           <span className="truncate font-medium text-text">{name}</span>
-          {badges !== '' && <span className="aura-crm-badge">{badges}</span>}
+          {badges.map((badge) => (
+            <span key={badge} className="aura-crm-badge shrink-0">
+              {badge}
+            </span>
+          ))}
         </span>
         {subtitle !== '' && <span className="truncate text-xs text-text-muted">{subtitle}</span>}
       </span>

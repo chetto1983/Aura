@@ -14,6 +14,16 @@ afterEach(() => {
 });
 
 describe('CRMWorkspace', () => {
+  it('opens on the overview, and reads no list until one is chosen', async () => {
+    const { urls } = stubCRM();
+    renderCRM({ landing: true });
+    expect(await screen.findByRole('button', { name: 'Contatti 9' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Panoramica' }).getAttribute('aria-current')).toBe(
+      'page',
+    );
+    expect(urls.some((url) => new URL(url, 'http://x').pathname === '/api/crm/people')).toBe(false);
+  });
+
   it('lists the contacts with their company, and opens one beside the list', async () => {
     stubCRM();
     renderCRM();
@@ -47,9 +57,9 @@ describe('CRMWorkspace', () => {
     await screen.findByText('Marco Ferraris');
     fireEvent.click(screen.getByRole('button', { name: 'Trattative' }));
     expect(await screen.findByText('Linea di saldatura robotizzata')).toBeTruthy();
-    expect(screen.getByText('Prospezione')).toBeTruthy();
-    // One deal is loaded; Relaticle counts four in the stage.
-    expect(await screen.findByText('4 trattative · 500.000')).toBeTruthy();
+    // An empty stage still says 0; one deal is loaded where Relaticle counts four.
+    expect(await screen.findByText('Prospezione · 0 trattative · 0')).toBeTruthy();
+    expect(screen.getByText('Negoziazione/Revisione · 4 trattative · 500.000')).toBeTruthy();
     fireEvent.click(screen.getByText('Linea di saldatura robotizzata'));
     const panel = await screen.findByRole('complementary', {
       name: 'Linea di saldatura robotizzata',
@@ -65,7 +75,13 @@ describe('CRMWorkspace', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Trattative' }));
     await screen.findByText('Linea di saldatura robotizzata');
     fireEvent.click(screen.getByRole('radio', { name: 'Elenco' }));
-    expect(await screen.findByText('Fase')).toBeTruthy();
+    // The sidebar names the stage too: the column is the grid's.
+    const grid = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>('.aura-crm-grid');
+      if (found === null) throw new Error('the list is not shown yet');
+      return found;
+    });
+    expect(await within(grid).findByText('Fase')).toBeTruthy();
     expect(screen.getByPlaceholderText('Cerca per nome')).toBeTruthy();
   });
 
@@ -79,6 +95,19 @@ describe('CRMWorkspace', () => {
     await waitFor(() => {
       expect(screen.queryByText('Ancora nessun record.')).toBeNull();
     });
+  });
+
+  it('says the schema did not load, in the panel too, and reads it again on Riprova', async () => {
+    stubCRM({ failSchema: true });
+    renderCRM();
+    await screen.findByText('Marco Ferraris');
+    const reason = (await screen.findByRole('alert')).textContent;
+    fireEvent.click(screen.getByRole('button', { name: 'Nuovo contatto' }));
+    const panel = await screen.findByRole('complementary', { name: 'Nuovo contatto' });
+    expect(within(panel).getByRole('alert').textContent).toBe(reason);
+    fireEvent.click(screen.getByRole('button', { name: 'Riprova' }));
+    expect(await within(panel).findByRole('form', { name: 'Nuovo contatto' })).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('creates a contact from the toolbar and opens it', async () => {
@@ -121,6 +150,106 @@ describe('CRMWorkspace', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Togli i filtri' }));
     await waitFor(() => {
       expect(urls.at(-1)).not.toContain('filter=');
+    });
+  });
+
+  it('opens the filters over the list on a phone, and gives the list back', async () => {
+    stubCRM();
+    renderCRM();
+    await screen.findByText('Marco Ferraris');
+    const toggle = screen.getByRole('button', { name: 'Filtri' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: "Mostra l'elenco" }));
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it("filters the deals' list by any of the stages picked", async () => {
+    const { urls } = stubCRM();
+    renderCRM();
+    fireEvent.click(screen.getByRole('button', { name: 'Trattative' }));
+    fireEvent.click(await screen.findByRole('radio', { name: 'Elenco' }));
+    const stages = await screen.findByRole('region', { name: 'Fase' });
+    fireEvent.click(within(stages).getByRole('button', { name: 'Negoziazione/Revisione' }));
+    expect(await screen.findByText('Linea di saldatura robotizzata')).toBeTruthy();
+    fireEvent.click(within(stages).getByRole('button', { name: 'Prospezione' }));
+    await waitFor(() => {
+      expect(urls.at(-1)).toContain(
+        `filter=${encodeURIComponent('{"custom_fields":{"stage":{"$in":["neg","pro"]}}}')}`,
+      );
+    });
+    expect(
+      within(stages).getByRole('button', { name: 'Prospezione' }).getAttribute('aria-pressed'),
+    ).toBe('true');
+  });
+
+  it("gives a new company to its writer, and lists the reader's own companies", async () => {
+    const { urls, sent } = stubCRM();
+    renderCRM();
+    fireEvent.click(screen.getByRole('button', { name: 'Aziende' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Le mie' }));
+    await waitFor(() => {
+      expect(urls.at(-1)).toContain(
+        `filter=${encodeURIComponent('{"accountOwner":{"$in":["u-me"]}}')}`,
+      );
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Nuova azienda' }));
+    const form = await screen.findByRole('form', { name: 'Nuova azienda' });
+    expect(within(form).getByText('Responsabile')).toBeTruthy();
+    fireEvent.change(within(form).getByLabelText('Nome'), { target: { value: 'Vetri Murano' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Salva' }));
+    await waitFor(() => {
+      expect(sent[0]).toEqual({
+        method: 'POST',
+        url: '/api/crm/companies',
+        body: { name: 'Vetri Murano', account_owner_id: 'u-me' },
+      });
+    });
+  });
+
+  it('deletes the records picked, after one confirmation, without opening them', async () => {
+    const { sent } = stubCRM();
+    renderCRM();
+    await screen.findByText('Marco Ferraris');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Seleziona Marco Ferraris' }));
+    expect(
+      screen
+        .getByRole('checkbox', { name: 'Seleziona i record di questa pagina' })
+        .getAttribute('aria-checked'),
+    ).toBe('true');
+    expect(screen.queryByRole('complementary', { name: 'Marco Ferraris' })).toBeNull();
+    const bar = screen.getByRole('region', { name: '1 selezionato' });
+    fireEvent.click(within(bar).getByRole('button', { name: 'Elimina' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Eliminare 1 record?' });
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Elimina' }));
+    await waitFor(() => {
+      expect(sent).toEqual([{ method: 'DELETE', url: '/api/crm/people/p-1', body: null }]);
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('region', { name: '1 selezionato' })).toBeNull();
+    });
+  });
+
+  it('moves the deals picked to a stage', async () => {
+    const { sent } = stubCRM();
+    renderCRM();
+    fireEvent.click(screen.getByRole('button', { name: 'Trattative' }));
+    fireEvent.click(await screen.findByRole('radio', { name: 'Elenco' }));
+    fireEvent.click(
+      await screen.findByRole('checkbox', { name: 'Seleziona Linea di saldatura robotizzata' }),
+    );
+    const bar = screen.getByRole('region', { name: '1 selezionato' });
+    fireEvent.click(within(bar).getByRole('combobox', { name: 'Sposta in fase' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Prospezione' }));
+    await waitFor(() => {
+      expect(sent).toEqual([
+        {
+          method: 'PATCH',
+          url: expect.stringMatching(/^\/api\/crm\/opportunities\//) as unknown,
+          body: { custom_fields: { stage: 'pro' } },
+        },
+      ]);
     });
   });
 

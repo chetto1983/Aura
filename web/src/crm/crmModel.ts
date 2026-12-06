@@ -15,7 +15,9 @@ import {
 import { HttpError } from '@/api/json';
 
 /** One grid row: the record's id and the texts its columns show. */
-export type CRMRow = Readonly<Record<string, string | number>> & { readonly id: string };
+export type CRMRow = Readonly<Record<string, string | number | readonly string[]>> & {
+  readonly id: string;
+};
 
 /** Relaticle stores an amount without the currency the cockpit could show: the workspace's
  * amount field carries no currency code (its default would be USD), so the number stands alone. */
@@ -96,12 +98,21 @@ function subtitle(entity: CRMEntity, record: CRMRecord, t: TFunction): string {
   return role || company;
 }
 
-/** The labels of the toggle fields a record has on (a company's ICP), shown beside its name. */
-function badges(record: CRMRecord, toggles: readonly (readonly [string, string])[]): string {
-  return toggles
-    .filter(([code]) => record.attributes.custom_fields[code] === true)
-    .map(([, label]) => label)
-    .join(' ');
+/** What a record shows beside its name: the labels of the toggle fields it has on (a company's
+ * ICP), then its tags, the options it holds in each of the `tags` fields. */
+function badges(
+  record: CRMRecord,
+  toggles: readonly (readonly [string, string])[],
+  tags: readonly string[],
+): string[] {
+  const fields = record.attributes.custom_fields;
+  return [
+    ...toggles.filter(([code]) => fields[code] === true).map(([, label]) => label),
+    ...tags.flatMap((code) => {
+      const held = fields[code];
+      return Array.isArray(held) ? (held as readonly CRMOption[]).map((item) => item.label) : [];
+    }),
+  ];
 }
 
 export function crmRow(
@@ -109,6 +120,7 @@ export function crmRow(
   record: CRMRecord,
   context: RowContext,
   toggles: readonly (readonly [string, string])[] = [],
+  tags: readonly string[] = [],
 ): CRMRow {
   const { attributes } = record;
   const { language, now, t } = context;
@@ -118,7 +130,7 @@ export function crmRow(
     id: record.id,
     name: attributes.name,
     subtitle: subtitle(entity, record, t),
-    badges: badges(record, toggles),
+    badges: badges(record, toggles, tags),
   };
   switch (entity) {
     case 'people':
@@ -147,6 +159,10 @@ export function crmRow(
       };
   }
 }
+
+/** SVAR reads a growing column's width as its least (`min-width`, grid-store's cell style): without
+ * it the fixed columns take a phone's width and the name shrinks to SVAR's 17 px. */
+const NAME_MIN_WIDTH = 200;
 
 const COLUMN_KEYS: Readonly<Record<CRMEntity, readonly (readonly [string, string, number])[]>> = {
   people: [
@@ -178,6 +194,7 @@ export function crmColumns(
       id: 'name',
       header: t('crm.columns.name'),
       flexgrow: 1,
+      width: NAME_MIN_WIDTH,
       resize: true,
       ...(nameCell !== undefined && entity !== 'opportunities' ? { cell: nameCell } : {}),
     },
@@ -222,46 +239,40 @@ export function dealCard(record: CRMRecord): DealCard {
 const UNSPECIFIED_STAGE = 'Unspecified';
 
 /** The pipeline's columns are the stage field's options, in the schema's order, each with the
- * count and the sum of its deals in the header. A deal without a stage gets a column of its own
- * only when one exists. The header counts what Relaticle counts over the whole CRM when its
- * totals are given, and the loaded cards until then: the board loads at most
- * READ_ALL_MAX_PAGES pages. Relaticle keys a total by the stage's label, so two options with the
- * same label share it. */
+ * count and the sum of its deals in its label: SVAR computes no summary for a column without
+ * cards (kanban-store calculateSummaries), and an empty stage must still say 0. A deal without a
+ * stage gets a column of its own only when one exists, or while their read failed or is read
+ * again (keepNoStage): the column is where the retry is. The label counts what Relaticle counts
+ * over the whole CRM when its totals are given, and the loaded cards until then. Relaticle keys
+ * a total by the stage's label, so two options with the same label share it. */
 export function stageColumns(
   stages: readonly CRMOption[],
   cards: readonly DealCard[],
   summary: (count: number, amount: number) => string,
   noStage: string,
   totals?: readonly CRMStageTotal[],
+  keepNoStage = false,
 ): ColumnConfig[] {
-  const columns: ColumnConfig[] = stages.map((stage) => ({
-    id: stage.id,
-    label: stage.label,
-    width: STAGE_WIDTH,
-    addCard: false,
-  }));
-  if (cards.some((card) => card.column === NO_STAGE))
-    columns.push({ id: NO_STAGE, label: noStage, width: STAGE_WIDTH, addCard: false });
+  const columns = stages.map((stage) => ({ id: stage.id, label: stage.label }));
+  if (keepNoStage || cards.some((card) => card.column === NO_STAGE))
+    columns.push({ id: NO_STAGE, label: noStage });
   const byLabel = new Map(totals?.map((row) => [row.label, row]));
   const NONE = { count: 0, total_amount: 0 };
   return columns.map((column) => {
-    const label = column.id === NO_STAGE ? UNSPECIFIED_STAGE : column.label;
-    const counted = totals === undefined ? undefined : (byLabel.get(label) ?? NONE);
+    const key = column.id === NO_STAGE ? UNSPECIFIED_STAGE : column.label;
+    const loaded = cards.filter((card) => card.column === column.id);
+    const counted =
+      totals === undefined
+        ? {
+            count: loaded.length,
+            total_amount: loaded.reduce((sum, card) => sum + card.amount, 0),
+          }
+        : (byLabel.get(key) ?? NONE);
     return {
-      ...column,
-      summaries: [
-        {
-          id: 'total',
-          calculate: (columnCards) => columnCards as readonly DealCard[],
-          format: (columnCards: readonly DealCard[]) =>
-            counted === undefined
-              ? summary(
-                  columnCards.length,
-                  columnCards.reduce((sum, card) => sum + card.amount, 0),
-                )
-              : summary(counted.count, counted.total_amount),
-        },
-      ],
+      id: column.id,
+      label: `${column.label} · ${summary(counted.count, counted.total_amount)}`,
+      width: STAGE_WIDTH,
+      addCard: false,
     };
   });
 }

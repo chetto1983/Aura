@@ -50,7 +50,7 @@ func TestCRMUpsertReachesOnlyItsRoute(t *testing.T) {
 	var bodies []map[string]any
 	srv := relaticleUpsert(t, http.StatusCreated, `{"data":{"id":"01m93etvmvdz7c4mpgvednhtfm"}}`, &seen, &bodies)
 	tokens := &fakeCRMTokens{token: "tok-operator"}
-	u := NewCRMUpserter(srv.URL+"/", "crm", tokens)
+	u := NewCRMUpserter(srv.URL+"/", "crm", tokens, nil)
 
 	answer, err := u.Upsert(context.Background(), "people", "  Grace@Navy.mil ", map[string]any{
 		"name":          "Grace Hopper",
@@ -104,7 +104,7 @@ func TestCRMUpsertRefusesBeforeTheCall(t *testing.T) {
 	var seen []*http.Request
 	var bodies []map[string]any
 	srv := relaticleUpsert(t, http.StatusCreated, `{}`, &seen, &bodies)
-	u := NewCRMUpserter(srv.URL, "crm", &fakeCRMTokens{token: "t"})
+	u := NewCRMUpserter(srv.URL, "crm", &fakeCRMTokens{token: "t"}, nil)
 	cases := map[string]struct {
 		value string
 		args  map[string]any
@@ -130,7 +130,7 @@ func TestCRMUpsertWithoutAGrantIsNoCRM(t *testing.T) {
 	var seen []*http.Request
 	var bodies []map[string]any
 	srv := relaticleUpsert(t, http.StatusCreated, `{}`, &seen, &bodies)
-	u := NewCRMUpserter(srv.URL, "crm", &fakeCRMTokens{err: mcp.ErrOAuthAuthorizationRequired})
+	u := NewCRMUpserter(srv.URL, "crm", &fakeCRMTokens{err: mcp.ErrOAuthAuthorizationRequired}, nil)
 	_, err := u.Upsert(context.Background(), "people", "a@b.it", map[string]any{"name": "x"})
 	if !errors.Is(err, mcp.ErrCRMUnavailable) {
 		t.Fatalf("err = %v, want ErrCRMUnavailable", err)
@@ -161,7 +161,7 @@ func TestCRMUpsertKeepsRelaticlesAnswer(t *testing.T) {
 		var seen []*http.Request
 		var bodies []map[string]any
 		srv := relaticleUpsert(t, c.status, c.answer, &seen, &bodies)
-		answer, err := NewCRMUpserter(srv.URL, "crm", &fakeCRMTokens{token: "t"}).
+		answer, err := NewCRMUpserter(srv.URL, "crm", &fakeCRMTokens{token: "t"}, nil).
 			Upsert(context.Background(), "people", "a@b.it", map[string]any{"name": "x"})
 		if c.wantErr {
 			if err == nil {

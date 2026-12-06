@@ -73,6 +73,7 @@ describe('the record form', () => {
       name: 'Marco Ferraris',
       company: { id: 'c-1', name: 'Officine' },
       contact: null,
+      assignee: '',
       fields: {
         job_title: 'CEO',
         emails: ['m@f.it'],
@@ -88,8 +89,34 @@ describe('the record form', () => {
       name: '',
       company: null,
       contact: null,
+      assignee: '',
       fields: {},
     });
+  });
+
+  it("writes a task's assignee only where it is chosen or changed", () => {
+    const task = { id: 't-1', attributes: { title: 'Richiamare', custom_fields: {} } };
+    const fresh = startForm('tasks', undefined, undefined);
+    expect(formWrite(fresh, { ...fresh, name: 'R' }, undefined, true, 'tasks')).toEqual({
+      title: 'R',
+    });
+    expect(
+      formWrite(fresh, { ...fresh, name: 'R', assignee: 'u-1' }, undefined, true, 'tasks'),
+    ).toEqual({ title: 'R', assignee_ids: ['u-1'] });
+    const start = startForm(
+      'tasks',
+      { ...task, assignees: [{ id: 'u-1', name: 'carla' }] } as unknown as CRMRecord,
+      undefined,
+    );
+    expect(start.assignee).toBe('u-1');
+    expect(isNoop(formWrite(start, start, undefined, false, 'tasks'))).toBe(true);
+    expect(formWrite(start, { ...start, assignee: 'u-2' }, undefined, false, 'tasks')).toEqual({
+      assignee_ids: ['u-2'],
+    });
+    expect(formWrite(start, { ...start, assignee: '' }, undefined, false, 'tasks')).toEqual({
+      assignee_ids: [],
+    });
+    expect(formWrite(fresh, { ...fresh, assignee: 'u-1' }, undefined, false, 'people')).toEqual({});
   });
 
   it('sends only what changed, each value as Relaticle writes it', () => {
@@ -243,10 +270,10 @@ describe('the list filters', () => {
 
   it('sends nothing, one condition, or all of them under $and', () => {
     expect(listFilter(NO_FILTERS, now)).toBeNull();
-    expect(listFilter({ activity: null, toggles: ['icp'] }, now)).toEqual({
+    expect(listFilter({ ...NO_FILTERS, toggles: ['icp'] }, now)).toEqual({
       custom_fields: { icp: { $eq: true } },
     });
-    expect(listFilter({ activity: 'today', toggles: ['icp'] }, now)).toEqual({
+    expect(listFilter({ ...NO_FILTERS, activity: 'today', toggles: ['icp'] }, now)).toEqual({
       $and: [{ custom_fields: { icp: { $eq: true } } }, activityCondition('today', now)],
     });
   });
@@ -254,6 +281,80 @@ describe('the list filters', () => {
   it("offers each of the schema's yes/no fields as a filter", () => {
     expect(toggleFields(SCHEMA)).toEqual([['icp', 'ICP']]);
     expect(toggleFields(undefined)).toEqual([]);
+  });
+});
+
+describe("a company's owner", () => {
+  const company: CRMRecord = {
+    id: 'c-1',
+    attributes: {
+      name: 'Cantine Dal Molin',
+      created_at: '2026-12-06T08:00:00.000000Z',
+      updated_at: '2026-12-06T08:00:00.000000Z',
+      custom_fields: {},
+    },
+    accountOwner: { id: 'u-2', name: 'bruno@aura.test' },
+  };
+  const schema: CRMSchema = { custom_fields: {} };
+
+  it('starts from the owner, and writes a change or a clearing as account_owner_id', () => {
+    const start = startForm('companies', company, schema);
+    expect(start.assignee).toBe('u-2');
+    expect(formWrite(start, { ...start, assignee: 'u-me' }, schema, false, 'companies')).toEqual({
+      account_owner_id: 'u-me',
+    });
+    expect(formWrite(start, { ...start, assignee: '' }, schema, false, 'companies')).toEqual({
+      account_owner_id: null,
+    });
+    expect(isNoop(formWrite(start, start, schema, false, 'companies'))).toBe(true);
+    const fresh = { ...startForm('companies', undefined, schema), name: 'Nuova', assignee: 'u-me' };
+    expect(formWrite(fresh, fresh, schema, true, 'companies')).toEqual({
+      name: 'Nuova',
+      account_owner_id: 'u-me',
+    });
+  });
+});
+
+describe('tags', () => {
+  const schema: CRMSchema = {
+    custom_fields: {
+      tags: {
+        name: 'Etichette',
+        type: 'multi-select',
+        options: [
+          { id: 't1', label: 'Fiera' },
+          { id: 't2', label: 'Web' },
+        ],
+      },
+    },
+  };
+  const tagged: CRMRecord = {
+    id: 'p-2',
+    attributes: {
+      name: 'Giulia Rossetti',
+      created_at: '2026-12-06T08:00:00.000000Z',
+      updated_at: '2026-12-06T08:00:00.000000Z',
+      custom_fields: { tags: [{ id: 't1', label: 'Fiera' }] },
+    },
+  };
+
+  it('starts from the ids held, and writes the ids picked, none clearing them', () => {
+    expect(fieldKind({ name: 'Etichette', type: 'multi-select' })).toBe('choices');
+    const start = startForm('people', tagged, schema);
+    expect(start.fields.tags).toEqual(['t1']);
+    const more = { ...start, fields: { tags: ['t1', 't2'] } };
+    expect(formWrite(start, more, schema, false, 'people')).toEqual({
+      custom_fields: { tags: ['t1', 't2'] },
+    });
+    const none = { ...start, fields: { tags: [] } };
+    expect(formWrite(start, none, schema, false, 'people')).toEqual({
+      custom_fields: { tags: [] },
+    });
+    expect(isNoop(formWrite(start, start, schema, false, 'people'))).toBe(true);
+    const fresh = startForm('people', undefined, schema);
+    expect(formWrite(fresh, { ...fresh, name: 'Anna' }, schema, true, 'people')).toEqual({
+      name: 'Anna',
+    });
   });
 });
 

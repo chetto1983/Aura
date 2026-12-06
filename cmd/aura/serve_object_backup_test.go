@@ -238,3 +238,70 @@ func TestNewObjectBucketWalkWithoutAPoolIsTheSharedBucketAlone(t *testing.T) {
 		t.Fatal("buildObjectBackup with an unknown backend = a backup, want it disabled")
 	}
 }
+
+func TestObjectBucketWalkListsTheTeamBucketsBesideTheShared(t *testing.T) {
+	f := newWalkFixture()
+	f.stores["aura-crm"] = objectstore.NewFake()
+	f.walk.team = []objectbackup.Bucket{{Name: "aura-crm", Store: f.stores["aura-crm"]}}
+	owners, err := f.walk.owners(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"aura-assets=", "aura-crm=", aliceBucket + "=" + aliceID, carolBucket + "=" + carolID}
+	if got := names(owners); !slices.Equal(got, want) {
+		t.Fatalf("owners = %v, want %v", got, want)
+	}
+	f.walk.roster = nil
+	if owners, err := f.walk.owners(context.Background()); err != nil || !slices.Equal(names(owners), want[:2]) {
+		t.Fatalf("owners without a roster = %v, %v, want the shared and the team bucket", names(owners), err)
+	}
+}
+
+func TestObjectBucketWalkBacksUpAndRestoresTheCRMBucket(t *testing.T) {
+	f := newWalkFixture()
+	f.stores["aura-crm"] = objectstore.NewFake()
+	f.walk.team = []objectbackup.Bucket{{Name: "aura-crm", Store: f.stores["aura-crm"]}}
+	f.put(t, "aura-crm", "media/1/offerta.pdf", "%PDF")
+	root := t.TempDir()
+	now := time.Date(2026, 12, 5, 3, 0, 0, 0, time.UTC)
+	if _, err := f.walk.backup(context.Background(), root, now); err != nil {
+		t.Fatal(err)
+	}
+	ref := objectstore.ObjectRef{Bucket: "aura-crm", Key: "media/1/offerta.pdf"}
+	if err := f.stores["aura-crm"].Delete(context.Background(), ref); err != nil {
+		t.Fatal(err)
+	}
+	res, err := f.walk.restore(context.Background(), root, "aura-crm", now.Add(time.Hour))
+	if err != nil || res.Restored != 1 {
+		t.Fatalf("restore = %+v, %v, want the CRM's file put back", res, err)
+	}
+	if _, err := f.stores["aura-crm"].Head(context.Background(), ref); err != nil {
+		t.Fatalf("the CRM's file after the restore: %v", err)
+	}
+}
+
+func TestNewObjectBucketWalkReadsTheCRMBucketWithItsOwnKey(t *testing.T) {
+	cfg := &config.Config{ObjectStoreBackend: "fake", ObjectStoreBucket: "aura-assets",
+		CRMObjectStoreBucket: "aura-crm", CRMObjectStoreAccessKey: "GKcrm", CRMObjectStoreSecretKey: "crm-secret"}
+	walk, err := newObjectBucketWalk(context.Background(), cfg, nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(walk.team) != 1 || walk.team[0].Name != "aura-crm" || walk.team[0].Store == nil {
+		t.Fatalf("team = %+v, want the CRM bucket", walk.team)
+	}
+	cfg.CRMObjectStoreAccessKey, cfg.CRMObjectStoreSecretKey = "", ""
+	if walk, err := newObjectBucketWalk(context.Background(), cfg, nil, false); err != nil || len(walk.team) != 0 {
+		t.Fatalf("without the CRM key: team = %+v, %v, want none", walk.team, err)
+	}
+	// Half a key pair fails every run by name, and the shared bucket is copied all the same.
+	cfg.CRMObjectStoreAccessKey = "GKcrm"
+	walk, err = newObjectBucketWalk(context.Background(), cfg, nil, false)
+	if err != nil {
+		t.Fatalf("an access key without its secret: the walk = %v, want it built", err)
+	}
+	res, err := walk.backup(context.Background(), t.TempDir(), time.Date(2026, 12, 5, 3, 0, 0, 0, time.UTC))
+	if err == nil || !strings.Contains(err.Error(), "AURA_CRM_OBJECTSTORE_SECRET_KEY") || res.Buckets != 1 {
+		t.Fatalf("backup = %+v, %v, want the shared bucket copied and the half key named", res, err)
+	}
+}

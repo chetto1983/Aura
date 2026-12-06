@@ -99,6 +99,13 @@ describe('mapping the columns', () => {
     expect(rows.map((row) => row.company)).toEqual(['Officine Ferraris', '']);
     expect(rows[0]?.write).toEqual({ name: 'Marco' });
   });
+
+  it('collapses the spaces inside a name, as the namesake lookup searches it', async () => {
+    const csv = await parseCSV('Nome;Email\n  Ada   Rossi ;\n');
+    const [ada] = importRows(csv, autoMap(csv.headers, 'people', PEOPLE), 'people', PEOPLE);
+    expect(ada?.name).toBe('Ada Rossi');
+    expect(ada?.write).toEqual({ name: 'Ada Rossi' });
+  });
 });
 
 describe('the values', () => {

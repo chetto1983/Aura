@@ -146,7 +146,7 @@ func TestRecallContextHeaders(t *testing.T) {
 
 func TestRecallContextHeadersProductionMount(t *testing.T) {
 	options := mcp.SessionOptions{}
-	configureIdentityScopedHeaders(&options, bridgePolicy{identityScoped: true})
+	configureIdentityScopedHeaders(&options, bridgePolicy{identityScoped: true}, nil)
 	if options.HeaderFunc == nil {
 		t.Fatal("identity-scoped production mount has no HeaderFunc")
 	}
@@ -161,7 +161,7 @@ func TestRecallContextHeadersProductionMount(t *testing.T) {
 	}
 
 	unscoped := mcp.SessionOptions{}
-	configureIdentityScopedHeaders(&unscoped, bridgePolicy{})
+	configureIdentityScopedHeaders(&unscoped, bridgePolicy{}, nil)
 	if unscoped.HeaderFunc != nil {
 		t.Fatal("non-identity-scoped mount received memory headers")
 	}

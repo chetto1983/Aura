@@ -1,0 +1,316 @@
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Check, Eye, EyeOff, ListOrdered, ListPlus, Plus } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import type { CRMEntity } from '../crmApi';
+import { crmErrorText } from '../crmModel';
+import { ToolLabel } from '../ToolLabel';
+import { CRMFieldDelete } from './CRMFieldDelete';
+import { CRMOptionsEditor } from './CRMOptionsEditor';
+import { newField, newFieldProblem, renameProblem } from './fieldDraft';
+import {
+  CHOICE_FIELD_TYPES,
+  createCRMField,
+  fetchCRMFields,
+  fieldOptionsSource,
+  NEW_FIELD_TYPES,
+  updateCRMField,
+  type CRMField,
+  type CRMFieldChange,
+  type CRMNewFieldType,
+} from './settingsApi';
+import { useCapabilities } from '@/admin/useAdmin';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
+
+/** "Impostazioni CRM", an entity's custom fields: an administrator adds one, renames one, hides one,
+ * shows it again, deletes it, or edits a choice field's choices. A hidden field leaves the forms, the table and the agent's schema; its values
+ * stay. Each change is applied at once by Relaticle, which keeps a system field's name and
+ * visibility. Nobody else sees the button: Relaticle would refuse them anyway. */
+export function CRMFieldSettings({ entity }: { readonly entity: CRMEntity }) {
+  const { t } = useTranslation();
+  const { isAdmin } = useCapabilities();
+  const [open, setOpen] = useState(false);
+  if (!isAdmin) return null;
+  return (
+    <>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        onClick={() => {
+          setOpen(true);
+        }}
+      >
+        <ListPlus aria-hidden="true" />
+        <ToolLabel>{t('crm.fields.open')}</ToolLabel>
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{t(`crm.fields.title.${entity}`)}</DialogTitle>
+            <DialogDescription>{t('crm.fields.description')}</DialogDescription>
+          </DialogHeader>
+          {open && <FieldsEditor entity={entity} />}
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+function useFieldsChanged() {
+  const client = useQueryClient();
+  // The forms, the table's columns and this list all come from under ['crm'].
+  return () => client.invalidateQueries({ queryKey: ['crm'] });
+}
+
+function FieldsEditor({ entity }: { readonly entity: CRMEntity }) {
+  const { t } = useTranslation();
+  // The choice field whose choices the dialog shows in place of the list.
+  const [choicesOf, setChoicesOf] = useState<CRMField | null>(null);
+  const fields = useQuery({
+    queryKey: ['crm', 'settings', 'fields', entity],
+    queryFn: () => fetchCRMFields(entity),
+    retry: false,
+  });
+  if (fields.data === undefined) {
+    return (
+      <p role={fields.isError ? 'alert' : 'status'} className="text-sm text-text-muted">
+        {fields.isError ? crmErrorText(fields.error, t) : t('crm.loading')}
+      </p>
+    );
+  }
+  if (choicesOf !== null) {
+    return (
+      <section className="grid gap-3" aria-label={t('crm.choices.title', { name: choicesOf.name })}>
+        <div className="grid gap-1">
+          <h3 className="text-sm font-medium">
+            {t('crm.choices.title', { name: choicesOf.name })}
+          </h3>
+          <p className="text-sm text-text-muted">{t('crm.choices.description')}</p>
+        </div>
+        <CRMOptionsEditor
+          source={fieldOptionsSource(entity, choicesOf.id)}
+          words="crm.choices"
+          onDone={() => {
+            setChoicesOf(null);
+          }}
+        />
+      </section>
+    );
+  }
+  return (
+    <div className="grid gap-4">
+      <ul className="grid max-h-80 gap-1.5 overflow-y-auto">
+        {fields.data.map((field) => (
+          <FieldRow
+            key={field.id}
+            entity={entity}
+            field={field}
+            fields={fields.data}
+            onChoices={setChoicesOf}
+          />
+        ))}
+      </ul>
+      <NewFieldForm entity={entity} fields={fields.data} />
+    </div>
+  );
+}
+
+function FieldRow({
+  entity,
+  field,
+  fields,
+  onChoices,
+}: {
+  readonly entity: CRMEntity;
+  readonly field: CRMField;
+  readonly fields: readonly CRMField[];
+  readonly onChoices: (field: CRMField) => void;
+}) {
+  const { t } = useTranslation();
+  const changed = useFieldsChanged();
+  // Only what was typed is kept: a name left alone follows the CRM's, another administrator's
+  // rename included.
+  const [typed, setTyped] = useState<string | null>(null);
+  const name = typed ?? field.name;
+  const change = useMutation({
+    mutationFn: (what: CRMFieldChange) => updateCRMField(entity, field.id, what),
+    onSuccess: async () => {
+      await changed();
+      setTyped(null);
+    },
+  });
+  const problem = renameProblem(fields, field, name);
+  const shown = field.active;
+  return (
+    <li className="grid gap-1">
+      <form
+        className="flex items-center gap-1.5"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (problem === null) change.mutate({ name: name.trim() });
+        }}
+      >
+        <Input
+          value={name}
+          aria-label={t('crm.fields.name', { name: field.name })}
+          disabled={field.system}
+          className={`h-8 flex-1 ${shown ? '' : 'opacity-60'}`}
+          onChange={(event) => {
+            setTyped(event.target.value);
+          }}
+        />
+        <span className="w-24 truncate text-right text-xs text-text-muted">
+          {shown
+            ? t(`crm.fields.types.${field.type}`, { defaultValue: field.type })
+            : t('crm.fields.hidden')}
+        </span>
+        <Button
+          type="submit"
+          size="icon"
+          variant="ghost"
+          aria-label={t('crm.fields.rename', { name: field.name })}
+          disabled={field.system || problem !== null || change.isPending}
+        >
+          <Check aria-hidden="true" />
+        </Button>
+        <Button
+          type="button"
+          size="icon"
+          variant="ghost"
+          aria-label={t(shown ? 'crm.fields.hide' : 'crm.fields.show', { name: field.name })}
+          title={field.system ? t('crm.fields.system') : undefined}
+          disabled={(field.system && shown) || change.isPending}
+          onClick={() => {
+            change.mutate({ active: !shown });
+          }}
+        >
+          {shown ? <Eye aria-hidden="true" /> : <EyeOff aria-hidden="true" />}
+        </Button>
+        {CHOICE_FIELD_TYPES.includes(field.type) && (
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            aria-label={t('crm.choices.openFor', { name: field.name })}
+            title={t('crm.choices.open')}
+            onClick={() => {
+              onChoices(field);
+            }}
+          >
+            <ListOrdered aria-hidden="true" />
+          </Button>
+        )}
+        {!field.system && <CRMFieldDelete entity={entity} field={field} onDeleted={changed} />}
+      </form>
+      {problem === 'duplicate' && (
+        <p role="status" className="text-xs text-text-muted">
+          {t('crm.fields.problem.duplicate')}
+        </p>
+      )}
+      {change.isError && (
+        <p role="alert" className="text-xs text-danger">
+          {crmErrorText(change.error, t)}
+        </p>
+      )}
+    </li>
+  );
+}
+
+function NewFieldForm({
+  entity,
+  fields,
+}: {
+  readonly entity: CRMEntity;
+  readonly fields: readonly CRMField[];
+}) {
+  const { t } = useTranslation();
+  const changed = useFieldsChanged();
+  const [name, setName] = useState('');
+  const [type, setType] = useState<CRMNewFieldType>('text');
+  const [choices, setChoices] = useState('');
+  const create = useMutation({
+    mutationFn: () => createCRMField(entity, newField(name, type, choices)),
+    onSuccess: async () => {
+      setName('');
+      setChoices('');
+      await changed();
+    },
+  });
+  const problem = newFieldProblem(fields, name, type, choices);
+  return (
+    <form
+      className="grid gap-2 border-t border-border pt-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (problem === null) create.mutate();
+      }}
+    >
+      <div className="flex gap-1.5">
+        <Input
+          value={name}
+          aria-label={t('crm.fields.newName')}
+          placeholder={t('crm.fields.newName')}
+          className="h-8 flex-1"
+          onChange={(event) => {
+            setName(event.target.value);
+          }}
+        />
+        <div className="w-32">
+          <Select
+            size="sm"
+            aria-label={t('crm.fields.newType')}
+            value={type}
+            options={NEW_FIELD_TYPES.map((value) => ({
+              value,
+              label: t(`crm.fields.types.${value}`),
+            }))}
+            onValueChange={(value) => {
+              setType(value as CRMNewFieldType);
+            }}
+          />
+        </div>
+      </div>
+      {CHOICE_FIELD_TYPES.includes(type) && (
+        <Textarea
+          value={choices}
+          aria-label={t('crm.fields.choices')}
+          placeholder={t('crm.fields.choices')}
+          rows={3}
+          onChange={(event) => {
+            setChoices(event.target.value);
+          }}
+        />
+      )}
+      {name.trim() !== '' && problem !== null && (
+        <p role="status" className="text-xs text-text-muted">
+          {t(`crm.fields.problem.${problem}`)}
+        </p>
+      )}
+      {create.isError && (
+        <p role="alert" className="text-xs text-danger">
+          {crmErrorText(create.error, t)}
+        </p>
+      )}
+      <Button
+        type="submit"
+        size="sm"
+        className="justify-self-end"
+        disabled={problem !== null || create.isPending}
+      >
+        <Plus aria-hidden="true" />
+        {create.isPending ? t('crm.fields.adding') : t('crm.fields.add')}
+      </Button>
+    </form>
+  );
+}

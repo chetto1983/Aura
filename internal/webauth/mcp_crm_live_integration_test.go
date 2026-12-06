@@ -39,18 +39,29 @@ func TestCRMLiveSignsEachIdentityIntoTheTeam(t *testing.T) {
 
 	tokens := newLiveTokenIssuer(t)
 	crm := openLiveCRMDatabase(t)
-	a := liveCRMPerson{subject: uuid.NewString(), profile: MCPProfile{Email: "misura-a@aura-misura.test", Name: "Misura A"}}
-	b := liveCRMPerson{subject: uuid.NewString(), profile: MCPProfile{Email: "misura-b@aura-misura.test", Name: "Misura B"}}
+	a := newLiveCRMPerson("a", "Misura A")
+	b := newLiveCRMPerson("b", "Misura B")
 
 	t.Run("the image serves the pinned tools", func(t *testing.T) { testLiveCRMTools(t, a.session(t, tokens)) })
 	t.Run("a token that names nobody is refused", func(t *testing.T) { testLiveCRMRefusals(t, tokens, a) })
 	t.Run("racing first calls make one person", func(t *testing.T) { testLiveCRMFirstSightRace(t, tokens, crm) })
 	t.Run("two people write the same records", func(t *testing.T) { testLiveCRMTeam(t, tokens, crm, a, b) })
+	t.Run("each call seats the role Aura sends", func(t *testing.T) { testLiveCRMRole(t, tokens, crm) })
+	t.Run("an administrator's field, hidden, shown and deleted", func(t *testing.T) { testLiveCRMFieldSettings(t, tokens, crm, a) })
+	t.Run("a record's history tells the agent from a click", func(t *testing.T) { testLiveCRMActivity(t, tokens, crm) })
 }
 
 type liveCRMPerson struct {
 	subject string
 	profile MCPProfile
+}
+
+// newLiveCRMPerson is a person no earlier run has met: the guard refuses a new subject whose email
+// a linked Relaticle user already holds, so a fixed email would fail every run after the first
+// against a CRM database that is kept.
+func newLiveCRMPerson(tag, name string) liveCRMPerson {
+	subject := uuid.NewString()
+	return liveCRMPerson{subject: subject, profile: MCPProfile{Email: "misura-" + tag + "-" + subject[:8] + "@aura-misura.test", Name: name}}
 }
 
 func (p liveCRMPerson) token(t *testing.T, tokens *LiveMCPTokenIssuer) string {
@@ -169,6 +180,12 @@ func liveCRMStatus(t *testing.T, token string) int {
 // initializeLiveCRM answers the status of an MCP initialize; it never fails the test, so racing
 // goroutines can call it.
 func initializeLiveCRM(ctx context.Context, token string) (int, error) {
+	return initializeLiveCRMAs(ctx, token, "")
+}
+
+// initializeLiveCRMAs is initializeLiveCRM with the role header Aura sends beside the token
+// (internal/agent/mcptools/crm_role.go); an empty role sends none.
+func initializeLiveCRMAs(ctx context.Context, token, role string) (int, error) {
 	body := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"aura-misura","version":"0"}}}`
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, liveCRMResource, bytes.NewBufferString(body))
 	if err != nil {
@@ -179,6 +196,9 @@ func initializeLiveCRM(ctx context.Context, token string) (int, error) {
 	if token != "" {
 		request.Header.Set("Authorization", "Bearer "+token)
 	}
+	if role != "" {
+		request.Header.Set("X-Aura-Identity-Role", role)
+	}
 	response, err := http.DefaultClient.Do(request)
 	if err != nil {
 		return 0, err
@@ -188,9 +208,34 @@ func initializeLiveCRM(ctx context.Context, token string) (int, error) {
 	return response.StatusCode, nil
 }
 
+// The guard seats the role Aura sends on each call, from the first call on: admin is Admin, and
+// member, a missing header or any other value is Member (prd.md §13, 2026-12-06).
+func testLiveCRMRole(t *testing.T, tokens *LiveMCPTokenIssuer, crm *pgxpool.Pool) {
+	person := newLiveCRMPerson("role", "Misura Role")
+	token := person.token(t, tokens)
+	for _, step := range []struct{ sent, want string }{
+		{"admin", "admin"}, {"member", "member"}, {"admin", "admin"}, {"", "member"}, {"admin", "admin"}, {"owner", "member"},
+	} {
+		status, err := initializeLiveCRMAs(t.Context(), token, step.sent)
+		if err != nil || status != http.StatusOK {
+			t.Fatalf("sent %q: %d %v", step.sent, status, err)
+		}
+		var role string
+		err = crm.QueryRow(t.Context(), `
+			SELECT wu.role FROM workspace_user wu JOIN aura_identities i ON i.user_id = wu.user_id
+			 WHERE i.subject = $1`, person.subject).Scan(&role)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if role != step.want {
+			t.Fatalf("sent %q, seated %q, want %q", step.sent, role, step.want)
+		}
+	}
+}
+
 // Eight first calls of one new person, at once: one user, one link to the identity, one token.
 func testLiveCRMFirstSightRace(t *testing.T, tokens *LiveMCPTokenIssuer, crm *pgxpool.Pool) {
-	person := liveCRMPerson{subject: uuid.NewString(), profile: MCPProfile{Email: "misura-race@aura-misura.test", Name: "Misura Race"}}
+	person := newLiveCRMPerson("race", "Misura Race")
 	token := person.token(t, tokens)
 	statuses, errs := make([]int, 8), make([]error, 8)
 	var wg sync.WaitGroup

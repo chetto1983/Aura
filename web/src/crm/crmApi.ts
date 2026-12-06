@@ -45,6 +45,12 @@ export interface CRMRecord {
   readonly attributes: CRMAttributes;
   readonly company?: CRMRelated | null;
   readonly contact?: CRMRelated | null;
+  readonly creator?: CRMMember | null;
+  /** A task's assignees: a show carries them, a list cannot (Relaticle expands no to-many
+   * relation on a list). */
+  readonly assignees?: readonly CRMMember[];
+  /** A company's owner, when it is asked for. */
+  readonly accountOwner?: CRMMember | null;
 }
 
 export interface CRMPage {
@@ -64,9 +70,8 @@ export interface CRMMember {
 export interface CRMShow {
   readonly data: CRMRecord & {
     readonly people?: readonly CRMRelated[];
+    readonly companies?: readonly CRMRelated[];
     readonly opportunities?: readonly CRMRelated[];
-    readonly creator?: CRMMember | null;
-    readonly accountOwner?: CRMMember | null;
   };
 }
 
@@ -98,11 +103,16 @@ export const LIST_INCLUDE: Readonly<Record<CRMKind, readonly string[]>> = {
   people: ['company'],
   companies: ['peopleCount', 'opportunitiesCount'],
   opportunities: ['company', 'contact'],
-  notes: [],
+  // A team's note says who wrote it.
+  notes: ['creator'],
   tasks: [],
 };
 
-export function fetchCRMList(entity: CRMKind, query: CRMListQuery = {}): Promise<CRMPage> {
+export function fetchCRMList(
+  entity: CRMKind,
+  query: CRMListQuery = {},
+  signal?: AbortSignal,
+): Promise<CRMPage> {
   const params = new URLSearchParams();
   if (query.page !== undefined && query.page > 1) params.set('page', String(query.page));
   if (query.q !== undefined && query.q.trim() !== '') params.set('q', query.q.trim());
@@ -111,16 +121,57 @@ export function fetchCRMList(entity: CRMKind, query: CRMListQuery = {}): Promise
   const include = query.include ?? LIST_INCLUDE[entity];
   if (include.length > 0) params.set('include', include.join(','));
   const search = params.toString();
-  return getJSON<CRMPage>(`${crmBase}/${entity}${search === '' ? '' : `?${search}`}`);
+  return getJSON<CRMPage>(`${crmBase}/${entity}${search === '' ? '' : `?${search}`}`, signal);
 }
 
 export function fetchCRMRecord(
-  entity: CRMEntity,
+  entity: CRMKind,
   id: string,
   include: readonly string[],
 ): Promise<CRMShow> {
   const search = include.length > 0 ? `?include=${include.join(',')}` : '';
   return getJSON<CRMShow>(`${crmBase}/${entity}/${encodeURIComponent(id)}${search}`);
+}
+
+/** The person's own CRM account, with the time zone Relaticle counts their days in, and the
+ * workspace's members a task may be assigned to. */
+export interface CRMAccount {
+  readonly user: CRMMember & { readonly timezone: string };
+  readonly members: readonly CRMMember[];
+}
+
+export const accountQuery = {
+  queryKey: ['crm', 'account'],
+  queryFn: ({ signal }: { readonly signal?: AbortSignal }) =>
+    getJSON<CRMAccount>(`${crmBase}/account`, signal),
+  staleTime: Infinity,
+  retry: false,
+} as const;
+
+/** Relaticle's summary tool, as measured on 2026-12-06: the counts, the pipeline by stage name
+ * (stages without deals left out), and the team's tasks due in the reader's time zone. */
+export interface CRMSummary {
+  readonly as_of: { readonly date: string; readonly timezone: string };
+  readonly companies: { readonly total: number };
+  readonly people: { readonly total: number };
+  readonly notes: { readonly total: number };
+  readonly opportunities: {
+    readonly total: number;
+    readonly by_stage: Readonly<
+      Record<string, { readonly count: number; readonly total_amount: number }>
+    >;
+    readonly total_pipeline_value: number;
+    readonly truncated: boolean;
+  };
+  readonly tasks: {
+    readonly total: number;
+    readonly overdue: number;
+    readonly due_this_week: number;
+  };
+}
+
+export function fetchCRMSummary(signal?: AbortSignal): Promise<CRMSummary> {
+  return getJSON<CRMSummary>(`${crmBase}/summary`, signal);
 }
 
 export function fetchCRMSchema(entity: CRMKind): Promise<CRMSchema> {
@@ -138,6 +189,7 @@ export interface CRMWrite {
   readonly company_ids?: readonly string[];
   readonly people_ids?: readonly string[];
   readonly opportunity_ids?: readonly string[];
+  readonly assignee_ids?: readonly string[];
 }
 
 export function createCRMRecord(entity: CRMKind, body: CRMWrite): Promise<CRMShow> {
@@ -183,6 +235,36 @@ export function deleteCRMRecord(entity: CRMKind, id: string): Promise<unknown> {
   return sendJSON('DELETE', `${crmBase}/${entity}/${encodeURIComponent(id)}`);
 }
 
+/** One save in a record's history, as Relaticle's activity tool reads it back. */
+export interface CRMHistoryEntry {
+  readonly at: string;
+  readonly by: string;
+  readonly event: string;
+  readonly changes: readonly {
+    readonly field: string;
+    readonly old: string | null;
+    readonly new: string | null;
+  }[];
+  /** Aura's agent run behind the save; null for a person's own change. */
+  readonly aura: { readonly run: string; readonly actor: string } | null;
+}
+
+export interface CRMHistoryPage {
+  readonly items: readonly CRMHistoryEntry[];
+  readonly next_page: number | null;
+}
+
+/** A record's history over the last 30 days (Relaticle's limit), newest save first, 25 a page. */
+export function fetchCRMHistory(
+  entity: CRMEntity,
+  id: string,
+  page: number,
+): Promise<CRMHistoryPage> {
+  return getJSON<CRMHistoryPage>(
+    `${crmBase}/history/${entity}/${encodeURIComponent(id)}?page=${String(page)}`,
+  );
+}
+
 /** A record's notes or tasks, the newest first: one page of 25. */
 export function fetchLinked(
   kind: 'notes' | 'tasks',
@@ -199,21 +281,28 @@ export function linkTo(entity: CRMEntity, id: string): CRMWrite {
   return { [LINK[entity].ids]: [id] };
 }
 
-/** The pipeline and an export read every record, a page of 25 at a time (Relaticle's own
- * maximum), up to READ_ALL_MAX_PAGES: past that the surface says it has only part of them. */
-export const READ_ALL_MAX_PAGES = 8;
+/** How far a read of a whole list has come: the records read, of the list's total. */
+export interface ReadProgress {
+  readonly done: number;
+  readonly total: number;
+}
 
+/** Reads every record of a list, a page of 25 at a time (Relaticle's own maximum), however many
+ * pages it takes: a 429 waits in the daemon (internal/mcp/busy_retry.go), so a long read is paced,
+ * not cut. It stops between pages, and inside one, when signal aborts. */
 export async function fetchAllRecords(
-  entity: CRMEntity,
+  entity: CRMKind,
   query: Omit<CRMListQuery, 'page'> = {},
-): Promise<{ readonly items: CRMRecord[]; readonly truncated: boolean }> {
+  opts: { readonly signal?: AbortSignal; readonly onPage?: (progress: ReadProgress) => void } = {},
+): Promise<CRMRecord[]> {
   const items: CRMRecord[] = [];
-  for (let page = 1; page <= READ_ALL_MAX_PAGES; page += 1) {
-    const result = await fetchCRMList(entity, { ...query, page });
+  for (let page = 1; ; page += 1) {
+    opts.signal?.throwIfAborted();
+    const result = await fetchCRMList(entity, { ...query, page }, opts.signal);
     items.push(...result.items);
-    if (!result.has_more) return { items, truncated: false };
+    opts.onPage?.({ done: items.length, total: result.total });
+    if (!result.has_more) return items;
   }
-  return { items, truncated: true };
 }
 
 function isOption(value: unknown): value is CRMOption {

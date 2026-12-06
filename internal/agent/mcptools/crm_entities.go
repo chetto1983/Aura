@@ -61,7 +61,7 @@ var crmEntities = map[string]CRMEntity{
 		Label: "attività", SchemaType: "task", NameField: "title",
 		List: "list-tasks-tool", Show: "get-task-tool", Create: "create-task-tool",
 		Update: "update-task-tool", Delete: "delete-task-tool",
-		Writes: crmLinked(map[string]crmArgKind{"title": crmString, "custom_fields": crmObject}),
+		Writes: crmLinked(map[string]crmArgKind{"title": crmString, "custom_fields": crmObject, "assignee_ids": crmStringList}),
 	},
 	"notes": {
 		Label: "nota", SchemaType: "note", NameField: "title",

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Auth\AuraActor;
 use App\Auth\AuraTokenVerifier;
 use App\Auth\AuraUserResolver;
 use App\Models\User;
@@ -13,7 +14,8 @@ use Illuminate\Support\ServiceProvider;
 
 /**
  * The `aura` guard, first on the MCP route (routes/ai.php, patched by aura.patch): Aura's token
- * signs its identity in, and a bearer that is not Aura's falls through to sanctum.
+ * signs its identity in, and a bearer that is not Aura's falls through to sanctum. The role and the
+ * agent's run Aura sends beside it are trusted only with a verified token, which only Aura holds.
  */
 final class AuraServiceProvider extends ServiceProvider
 {
@@ -34,8 +36,12 @@ final class AuraServiceProvider extends ServiceProvider
                 return null;
             }
             $claims = $this->app->make(AuraTokenVerifier::class)->verify($bearer);
+            if ($claims === null) {
+                return null;
+            }
+            AuraActor::bind($request);
 
-            return $claims === null ? null : $this->app->make(AuraUserResolver::class)->resolve($claims);
+            return $this->app->make(AuraUserResolver::class)->resolve($claims, $request->header('X-Aura-Identity-Role'));
         });
     }
 }

@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { BookUser, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { CRMSchema } from '../crmApi';
+import { ToolLabel } from '../ToolLabel';
 import { contactsFile, emailsInCRM, searchAddressBook, type AddressContact } from './addressBook';
 import { importRows, type ImportRow } from './csvImport';
 import { CRMImportSummary } from './CRMImportSummary';
@@ -96,7 +97,7 @@ export function CRMAddressBookDialog({ schema }: { readonly schema: CRMSchema | 
         }}
       >
         <BookUser aria-hidden="true" />
-        {t('crm.addressBook.label')}
+        <ToolLabel>{t('crm.addressBook.label')}</ToolLabel>
       </Button>
       <Dialog open={open} onOpenChange={reset}>
         <DialogContent className="max-w-3xl">
@@ -218,7 +219,7 @@ export function CRMAddressBookDialog({ schema }: { readonly schema: CRMSchema | 
           {run.state === 'run' && <CRMImportProgress progress={run.progress} onStop={stop} />}
           {run.state === 'done' && (
             <>
-              <CRMImportSummary result={run.result} rows={sent} />
+              <CRMImportSummary entity="people" result={run.result} rows={sent} />
               <DialogFooter>
                 <Button
                   type="button"

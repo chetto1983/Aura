@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { Plus, Trash2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -24,20 +24,25 @@ import {
   type Relation,
 } from './crmForm';
 import { crmErrorText } from './crmModel';
+import { CRMAssignee } from './CRMAssignee';
 import { CRMRecordPicker, type PickedEntity } from './CRMRecordPicker';
+import { CRMRichText } from './CRMRichText';
+import { mailEditorDrops } from '@/components/mailHtml';
 import { RichTextEditor } from '@/components/RichTextEditor';
+import { WarningNote } from '@/components/WarningNote';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 
 interface Props {
   readonly entity: CRMKind;
   /** The record's id, null for a new one. */
   readonly id: string | null;
-  readonly schema: CRMSchema | undefined;
+  readonly schema: CRMSchema;
   readonly start: CRMForm;
   /** What a new record carries besides its fields: a note's or a task's link to the record it is
    * added on. */
@@ -68,14 +73,21 @@ export function CRMRecordForm({
 }: Props) {
   const { t } = useTranslation();
   const base = useId();
+  // The record as the form opened on it. A refetch while editing (another person's change) moves
+  // the start prop, not this: a save still sends only what this person changed.
+  const [origin] = useState(start);
   const [form, setForm] = useState(start);
+  // Read off the record as it arrived and as it is now, not the form: a rich text holding what the
+  // editor cannot keep (an image, a heading, a table) is shown and never edited or written, so a
+  // save cannot erase it, even one a refetch brought while the form was open.
+  const locked = useMemo(() => lockedFields([origin, start], schema), [origin, start, schema]);
   const nameRef = useRef<HTMLInputElement>(null);
   // The form opens on a click (Edit, New contact): the name is where the typing starts.
   useEffect(() => {
     nameRef.current?.focus();
   }, []);
   const relations = FORM_RELATIONS[entity];
-  const write = formWrite(start, form, schema, id === null, entity);
+  const write = formWrite(origin, withoutLocked(form, origin, locked), schema, id === null, entity);
   const save = useMutation({
     mutationFn: () =>
       id === null
@@ -123,12 +135,27 @@ export function CRMRecordForm({
             />
           </Field>
         ))}
-        {Object.entries(schema?.custom_fields ?? {}).map(([code, field]) => (
+        {(entity === 'tasks' || entity === 'companies') && (
+          <Field
+            id={`${base}-assignee`}
+            label={t(entity === 'tasks' ? 'crm.mine.assignee' : 'crm.record.owner')}
+          >
+            <CRMAssignee
+              id={`${base}-assignee`}
+              value={form.assignee}
+              onChange={(assignee) => {
+                setForm((current) => ({ ...current, assignee }));
+              }}
+            />
+          </Field>
+        )}
+        {Object.entries(schema.custom_fields).map(([code, field]) => (
           <Field key={code} id={`${base}-${code}`} label={field.name}>
             <FieldInput
               id={`${base}-${code}`}
               field={field}
-              value={form.fields[code] ?? ''}
+              locked={locked.has(code)}
+              value={(locked.has(code) ? start : form).fields[code] ?? ''}
               onChange={(value) => {
                 setField(code, value);
               }}
@@ -228,14 +255,42 @@ function Field({
   );
 }
 
+/** The rich text fields the editor would lose part of, in any of the record's versions. */
+function lockedFields(
+  versions: readonly CRMForm[],
+  schema: CRMSchema | undefined,
+): ReadonlySet<string> {
+  return new Set(
+    Object.entries(schema?.custom_fields ?? {})
+      .filter(([code, field]) =>
+        versions.some((version) => {
+          const value = version.fields[code];
+          return fieldKind(field) === 'rich' && typeof value === 'string' && mailEditorDrops(value);
+        }),
+      )
+      .map(([code]) => code),
+  );
+}
+
+/** The form with each locked field back as it opened: what was typed there before it locked is
+ * not written. */
+function withoutLocked(form: CRMForm, origin: CRMForm, locked: ReadonlySet<string>): CRMForm {
+  if (locked.size === 0) return form;
+  const fields = { ...form.fields };
+  for (const code of locked) fields[code] = origin.fields[code] ?? '';
+  return { ...form, fields };
+}
+
 function FieldInput({
   id,
   field,
+  locked,
   value,
   onChange,
 }: {
   readonly id: string;
   readonly field: CRMSchemaField;
+  readonly locked: boolean;
   readonly value: FormValue;
   readonly onChange: (value: FormValue) => void;
 }) {
@@ -243,6 +298,16 @@ function FieldInput({
   const text = typeof value === 'string' ? value : '';
   switch (fieldKind(field)) {
     case 'rich':
+      if (locked) {
+        return (
+          <div id={id} className="flex flex-col gap-1.5">
+            <WarningNote>{t('crm.form.richLocked')}</WarningNote>
+            <div className="rounded-md border border-border px-3 py-2">
+              <CRMRichText value={text} label={field.name} className="text-sm" />
+            </div>
+          </div>
+        );
+      }
       return (
         <div id={id} className="overflow-hidden rounded-md border border-border">
           <RichTextEditor
@@ -284,6 +349,28 @@ function FieldInput({
             ...(field.options ?? []).map((option) => ({ value: option.id, label: option.label })),
           ]}
         />
+      );
+    case 'choices':
+      return (
+        <ToggleGroup
+          id={id}
+          type="multiple"
+          size="sm"
+          variant="outline"
+          spacing={1}
+          aria-label={field.name}
+          className="flex-wrap"
+          value={Array.isArray(value) ? [...(value as readonly string[])] : []}
+          onValueChange={(picked: string[]) => {
+            onChange(picked);
+          }}
+        >
+          {(field.options ?? []).map((option) => (
+            <ToggleGroupItem key={option.id} value={option.id}>
+              {option.label}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
       );
     case 'readonly':
       return <p className="text-sm text-text-muted">{t('crm.form.readonly')}</p>;

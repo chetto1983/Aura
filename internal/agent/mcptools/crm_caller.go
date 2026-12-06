@@ -12,11 +12,24 @@ import (
 const (
 	crmSchemaTool    = "get-crm-schema-tool"
 	crmAggregateTool = "aggregate-opportunities-tool"
+	crmActivityTool  = "list-activity-tool"
+	// crmHistoryDays is the most history Relaticle's activity tool reads back (ListActivityTool::MAX_DAYS).
+	crmHistoryDays = 30
 )
+
+// crmWorkspaceTools are the verbs that take no entity: each reads across the workspace.
+var crmWorkspaceTools = map[string]string{
+	mcp.CRMSearch:  "search",
+	mcp.CRMAccount: "who-ami-tool",
+	mcp.CRMSummary: "get-crm-summary-tool",
+}
 
 // crmRoute maps an entity and a verb to the one tool it may reach, with the arguments the route
 // fixes itself. Nothing the browser sends can name a tool: what is not here is not reachable.
 func crmRoute(entity, verb string) (string, map[string]any, bool) {
+	if tool, ok := crmWorkspaceTools[verb]; ok {
+		return tool, nil, entity == ""
+	}
 	e, ok := crmEntities[entity]
 	if !ok {
 		return "", nil, false
@@ -32,6 +45,8 @@ func crmRoute(entity, verb string) (string, map[string]any, bool) {
 		if entity == "opportunities" {
 			return crmAggregateTool, map[string]any{"group_by": "stage"}, true
 		}
+	case mcp.CRMHistory:
+		return crmActivityTool, map[string]any{"record_type": e.SchemaType, "days": crmHistoryDays}, true
 	case mcp.CRMCreate:
 		return e.Create, nil, e.Writes != nil
 	case mcp.CRMUpdate:
