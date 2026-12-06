@@ -8,7 +8,6 @@ import {
   fieldText,
   firstValue,
   moveDeal,
-  READ_ALL_MAX_PAGES,
   type CRMRecord,
 } from './crmApi';
 import {
@@ -99,7 +98,7 @@ describe('the CRM reads', () => {
     expect(spy.mock.calls[0]?.[0]).toBe('/api/crm/people/a%2Fb?include=company,notes');
   });
 
-  it('reads the whole pipeline page by page until the last', async () => {
+  it('reads a whole list page by page until the last, saying how far it has come', async () => {
     const page = (has_more: boolean) => ({
       items: [DEAL],
       page: 1,
@@ -108,9 +107,45 @@ describe('the CRM reads', () => {
       has_more,
     });
     const spy = respond(page(true), page(false));
-    const result = await fetchAllRecords('opportunities');
+    const seen: { done: number; total: number }[] = [];
+    const items = await fetchAllRecords('opportunities', {}, { onPage: (p) => seen.push(p) });
     expect(spy).toHaveBeenCalledTimes(2);
-    expect(result).toEqual({ items: [DEAL, DEAL], truncated: false });
+    expect(items).toEqual([DEAL, DEAL]);
+    expect(seen).toEqual([
+      { done: 1, total: 2 },
+      { done: 2, total: 2 },
+    ]);
+  });
+
+  it('reads past the eight pages it once stopped at', async () => {
+    const page = (has_more: boolean) => ({
+      items: [DEAL],
+      page: 1,
+      per_page: 25,
+      total: 12,
+      has_more,
+    });
+    respond(...Array.from({ length: 11 }, () => page(true)), page(false));
+    expect(await fetchAllRecords('opportunities')).toHaveLength(12);
+  });
+
+  it('stops between pages when asked, without reading the next', async () => {
+    const page = { items: [DEAL], page: 1, per_page: 25, total: 3, has_more: true };
+    const spy = respond(page, page, page);
+    const stop = new AbortController();
+    await expect(
+      fetchAllRecords(
+        'opportunities',
+        {},
+        {
+          signal: stop.signal,
+          onPage: () => {
+            stop.abort();
+          },
+        },
+      ),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+    expect(spy).toHaveBeenCalledTimes(1);
   });
 
   it('moves a deal by writing its stage alone', async () => {
@@ -120,14 +155,6 @@ describe('the CRM reads', () => {
     expect(url).toBe('/api/crm/opportunities/d1');
     expect(init?.method).toBe('PATCH');
     expect(JSON.parse(init?.body as string)).toEqual({ custom_fields: { stage: 'neg' } });
-  });
-
-  it('says the pipeline is cut short past its page bound', async () => {
-    const page = { items: [DEAL], page: 1, per_page: 25, total: 999, has_more: true };
-    respond(...Array.from({ length: READ_ALL_MAX_PAGES }, () => page));
-    const result = await fetchAllRecords('opportunities');
-    expect(result.truncated).toBe(true);
-    expect(result.items).toHaveLength(READ_ALL_MAX_PAGES);
   });
 });
 

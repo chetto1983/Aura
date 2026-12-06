@@ -204,21 +204,28 @@ export function linkTo(entity: CRMEntity, id: string): CRMWrite {
   return { [LINK[entity].ids]: [id] };
 }
 
-/** An export reads every record, a page of 25 at a time (Relaticle's own maximum), up to
- * READ_ALL_MAX_PAGES: past that it says it has only part of them. */
-export const READ_ALL_MAX_PAGES = 8;
+/** How far a read of a whole list has come: the records read, of the list's total. */
+export interface ReadProgress {
+  readonly done: number;
+  readonly total: number;
+}
 
+/** Reads every record of a list, a page of 25 at a time (Relaticle's own maximum), however many
+ * pages it takes: a 429 waits in the daemon (internal/mcp/busy_retry.go), so a long read is paced,
+ * not cut. It stops between pages, and inside one, when signal aborts. */
 export async function fetchAllRecords(
   entity: CRMEntity,
   query: Omit<CRMListQuery, 'page'> = {},
-): Promise<{ readonly items: CRMRecord[]; readonly truncated: boolean }> {
+  opts: { readonly signal?: AbortSignal; readonly onPage?: (progress: ReadProgress) => void } = {},
+): Promise<CRMRecord[]> {
   const items: CRMRecord[] = [];
-  for (let page = 1; page <= READ_ALL_MAX_PAGES; page += 1) {
-    const result = await fetchCRMList(entity, { ...query, page });
+  for (let page = 1; ; page += 1) {
+    opts.signal?.throwIfAborted();
+    const result = await fetchCRMList(entity, { ...query, page }, opts.signal);
     items.push(...result.items);
-    if (!result.has_more) return { items, truncated: false };
+    opts.onPage?.({ done: items.length, total: result.total });
+    if (!result.has_more) return items;
   }
-  return { items, truncated: true };
 }
 
 function isOption(value: unknown): value is CRMOption {
