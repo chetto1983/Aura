@@ -1,4 +1,4 @@
-import type { CRMFilter, CRMSchema } from './crmApi';
+import type { CRMFilter, CRMRecord, CRMSchema } from './crmApi';
 
 /** The names Relaticle gives a task's done status in the locales it ships
  * (`TaskField::doneNames`, read 2026-12-06): its summary leaves that option out of the tasks due,
@@ -52,4 +52,14 @@ export function dueGroup(due: unknown, today: string): DueGroup {
   if (day < today) return 'overdue';
   if (day === today) return 'today';
   return day < addDays(today, 7) ? 'week' : 'later';
+}
+
+/** The tasks by due group, each group in the order the tasks came (Relaticle's, by due date). */
+export function groupByDue(tasks: readonly CRMRecord[], today: string): Map<DueGroup, CRMRecord[]> {
+  const groups = new Map<DueGroup, CRMRecord[]>();
+  for (const task of tasks) {
+    const group = dueGroup(task.attributes.custom_fields.due_date, today);
+    groups.set(group, [...(groups.get(group) ?? []), task]);
+  }
+  return groups;
 }

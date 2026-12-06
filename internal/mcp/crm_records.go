@@ -21,6 +21,9 @@ const (
 	// CRMAccount is the person's own CRM account, with its time zone, and the workspace's members;
 	// it takes no entity.
 	CRMAccount = "account"
+	// CRMSummary is the workspace's counts, its pipeline by stage and its tasks due, counted by
+	// Relaticle in the person's time zone; it takes no entity.
+	CRMSummary = "summary"
 )
 
 // CRMSearchArg carries a list's search text to the caller, which turns it into a filter on the

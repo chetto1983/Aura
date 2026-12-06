@@ -4345,6 +4345,24 @@ does not prove the lab VM, a task the agent creates (the skill names `assignee_i
 makes it assign the person who asks), or a task with several assignees edited in the cockpit, which
 replaces them with the one chosen.
 
+**"Panoramica": the CRM at a glance (prd.md §13, 2026-12-06).** The daemon gains a `summary` verb
+(`get-crm-summary-tool`, no entity, no argument) behind `GET /api/crm/summary`, passed through: it
+holds counts and stage names, no person and no record. Measured: its counts match the lists (9
+contacts, 6 companies, 9 deals) and its `by_stage` the pipeline totals, keyed by stage name and
+leaving out a stage without deals; its tasks are the team's, `overdue` before today and
+`due_this_week` in `[today, today + 7 days)`, today included. The view shows the counts and the
+pipeline value as tiles that open their list; the pipeline by stage in the board's order with the
+stage colours of plan 4 (an empty stage at 0, a stage the settings do not name last), as bars of
+one hue for one measure, validated against each mode's surface; the reader's own tasks due (Scadute,
+Oggi, Prossimi 7 giorni, from the same read as "Le mie attività") and the team's from the summary.
+"Panoramica" is the first tab, but the CRM still opens on Contatti: making it the landing is the
+operator's call. Measured on the local stack as Carla, with two tasks of hers (overdue, today) and
+one of Bruno's in two days: the tiles read 9, 6, 9 and 527.300; the ten stages matched
+`/api/crm/pipeline`, "Analisi della percezione" at 0; her tiles read 1, 1, 0; the team's line 1
+overdue and 2 within seven days (hers today and Bruno's), as the summary counted; the Scadute tile
+opened her list; the tasks were then deleted. This does not prove the lab VM, a truncated summary
+(over Relaticle's stage limit), or the amounts' currency, which Relaticle does not store.
+
 ### Mail accounts: connect and repair in Settings — measured 2026-11-23
 
 **Where accounts are managed.** Every identity adds and repairs its mailboxes in Settings → «Posta e calendario»

@@ -148,6 +148,7 @@ func TestCRMRoutesNameAnEntityAndAVerb(t *testing.T) {
 			map[string]any{"id": "01opp", "include": []string{"company", "notes"}}},
 		{"/api/crm/schema/tasks", "tasks", mcp.CRMSchema, nil},
 		{"/api/crm/pipeline", "opportunities", mcp.CRMPipeline, nil},
+		{"/api/crm/summary", "", mcp.CRMSummary, nil},
 		{"/api/crm/history/people/01pe", "people", mcp.CRMHistory, map[string]any{"record_id": "01pe", "page": 1}},
 		{"/api/crm/history/opportunities/01op?page=2", "opportunities", mcp.CRMHistory, map[string]any{"record_id": "01op", "page": 2}},
 	} {

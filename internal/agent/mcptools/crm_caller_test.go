@@ -111,6 +111,7 @@ func TestCRMRoutesReachOnlyTheirTool(t *testing.T) {
 		{"tasks", mcp.CRMDelete, map[string]any{"id": "01ta"}, "delete-task-tool", map[string]any{"id": "01ta"}},
 		{"", mcp.CRMSearch, map[string]any{"query": "Ferraris", "limit": 5}, "search", map[string]any{"query": "Ferraris", "limit": float64(5)}},
 		{"", mcp.CRMAccount, nil, "who-ami-tool", map[string]any{}},
+		{"", mcp.CRMSummary, nil, "get-crm-summary-tool", map[string]any{}},
 		{"tasks", mcp.CRMCreate, map[string]any{"title": "Richiamare", "assignee_ids": []string{"01us"}},
 			"create-task-tool", map[string]any{"title": "Richiamare", "assignee_ids": []any{"01us"}}},
 	} {
@@ -131,7 +132,7 @@ func TestCRMRoutesReachOnlyTheirTool(t *testing.T) {
 	for _, c := range []struct{ entity, verb string }{
 		{"people", "send-email-tool"}, {"people", "destroy"}, {"../people", mcp.CRMList}, {"users", mcp.CRMList},
 		{"companies", mcp.CRMPipeline}, {"", ""}, {"notes", mcp.CRMPipeline}, {"people", mcp.CRMSearch},
-		{"people", mcp.CRMAccount},
+		{"people", mcp.CRMAccount}, {"opportunities", mcp.CRMSummary},
 	} {
 		if _, err := caller.Call(ctx, c.entity, c.verb, nil); !errors.Is(err, mcp.ErrCRMNoRoute) {
 			t.Errorf("%q %q = %v, want ErrCRMNoRoute", c.entity, c.verb, err)

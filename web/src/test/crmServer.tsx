@@ -146,6 +146,25 @@ const MINE = [
   { id: 't-3', attributes: { title: 'Aggiornare il listino', custom_fields: { due_date: null } } },
 ];
 
+/** The summary tool's answer, its shape as measured on 2026-12-06: a stage without deals is left
+ * out, and one the stage settings do not name may appear. */
+const SUMMARY = {
+  as_of: { date: '2026-12-06', timezone: 'Europe/Rome' },
+  companies: { total: 6 },
+  people: { total: 9 },
+  notes: { total: 2 },
+  opportunities: {
+    total: 5,
+    by_stage: {
+      'Negoziazione/Revisione': { count: 4, total_amount: 500000 },
+      'Fase rinominata': { count: 1, total_amount: 1000 },
+    },
+    total_pipeline_value: 501000,
+    truncated: false,
+  },
+  tasks: { total: 7, overdue: 3, due_this_week: 2 },
+};
+
 const ACCOUNT = {
   user: { id: 'u-me', name: 'carla@aura.test', timezone: 'Europe/Rome' },
   members: [
@@ -310,6 +329,7 @@ export function stubCRM(
         });
       }
       if (path === '/api/crm/account') return json(ACCOUNT);
+      if (path === '/api/crm/summary') return json(SUMMARY);
       if (path === '/api/crm/tasks/t-1')
         return json({
           data: {

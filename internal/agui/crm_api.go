@@ -34,6 +34,7 @@ func (s *Server) registerCRMRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+crmBase+"/pipeline", s.crmRoute(s.handleCRMPipeline))
 	mux.HandleFunc("GET "+crmBase+"/search", s.crmRoute(s.handleCRMSearch))
 	mux.HandleFunc("GET "+crmBase+"/account", s.crmRoute(s.handleCRMAccount))
+	mux.HandleFunc("GET "+crmBase+"/summary", s.crmRoute(s.handleCRMSummary))
 	mux.HandleFunc("GET "+crmBase+"/schema/{entity}", s.crmRoute(s.handleCRMSchema))
 	mux.HandleFunc("GET "+crmBase+"/{entity}", s.crmRoute(s.handleCRMList))
 	mux.HandleFunc("GET "+crmBase+"/{entity}/{id}", s.crmRoute(s.handleCRMShow))
@@ -197,6 +198,12 @@ func (s *Server) handleCRMSchema(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleCRMPipeline(w http.ResponseWriter, r *http.Request) {
 	s.answerCRM(r.Context(), w, "opportunities", mcp.CRMPipeline, nil)
+}
+
+// handleCRMSummary is the overview, as Relaticle's summary tool counts it: nothing in it names a
+// person or a record, so it passes through.
+func (s *Server) handleCRMSummary(w http.ResponseWriter, r *http.Request) {
+	s.answerCRM(r.Context(), w, "", mcp.CRMSummary, nil)
 }
 
 // crmPage reads `page`, 1 when absent, within Relaticle's own bounds.
