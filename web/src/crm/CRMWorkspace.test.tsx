@@ -81,6 +81,19 @@ describe('CRMWorkspace', () => {
     });
   });
 
+  it('says the schema did not load, in the panel too, and reads it again on Riprova', async () => {
+    stubCRM({ failSchema: true });
+    renderCRM();
+    await screen.findByText('Marco Ferraris');
+    const reason = (await screen.findByRole('alert')).textContent;
+    fireEvent.click(screen.getByRole('button', { name: 'Nuovo contatto' }));
+    const panel = await screen.findByRole('complementary', { name: 'Nuovo contatto' });
+    expect(within(panel).getByRole('alert').textContent).toBe(reason);
+    fireEvent.click(screen.getByRole('button', { name: 'Riprova' }));
+    expect(await within(panel).findByRole('form', { name: 'Nuovo contatto' })).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('creates a contact from the toolbar and opens it', async () => {
     const { sent } = stubCRM();
     renderCRM();

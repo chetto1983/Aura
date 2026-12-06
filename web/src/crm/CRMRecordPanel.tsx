@@ -39,12 +39,14 @@ interface Props {
   /** The record shown, or null for a new one. */
   readonly id: string | null;
   readonly schema: CRMSchema | undefined;
+  /** Why the schema is missing, if its read failed: the workspace offers the retry. */
+  readonly schemaError: Error | null;
   readonly onClose: () => void;
   readonly onOpen: (entity: CRMEntity, id: string) => void;
 }
 
 /** One record beside the list: read with its relations, edited in place, or a new one. */
-export function CRMRecordPanel({ entity, id, schema, onClose, onOpen }: Props) {
+export function CRMRecordPanel({ entity, id, schema, schemaError, onClose, onOpen }: Props) {
   const { t } = useTranslation();
   const client = useQueryClient();
   const [editing, setEditing] = useState(false);
@@ -145,9 +147,15 @@ export function CRMRecordPanel({ entity, id, schema, onClose, onOpen }: Props) {
         // The form starts from the schema's fields: opened before the schema, it would start them
         // empty and a save would send each one as cleared.
         schema === undefined ? (
-          <p role="status" className="px-4 py-3 text-sm text-text-muted">
-            {t('crm.loading')}
-          </p>
+          schemaError !== null ? (
+            <p role="alert" className="px-4 py-3 text-sm text-danger">
+              {crmErrorText(schemaError, t)}
+            </p>
+          ) : (
+            <p role="status" className="px-4 py-3 text-sm text-text-muted">
+              {t('crm.loading')}
+            </p>
+          )
         ) : (
           <CRMRecordForm
             key={`${entity}:${id ?? 'new'}`}

@@ -89,7 +89,8 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
   });
   const stages = schema.data?.custom_fields.stage?.options ?? [];
   const toggles = useMemo(() => toggleFields(schema.data), [schema.data]);
-  const failed = pipeline ? schema.error : list.error;
+  // The fields come from the schema in either view: a list without them could not open a form.
+  const failed = (pipeline ? null : list.error) ?? schema.error;
 
   function selectEntity(next: CRMEntity) {
     setEntity(next);
@@ -202,9 +203,22 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
         </div>
       </header>
       {failed !== null && (
-        <p role="alert" className="px-3 py-2 text-sm text-danger">
-          {crmErrorText(failed, t)}
-        </p>
+        <div className="flex items-center gap-2 px-3 py-2">
+          <p role="alert" className="text-sm text-danger">
+            {crmErrorText(failed, t)}
+          </p>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              if (schema.isError) void schema.refetch();
+              if (!pipeline && list.isError) void list.refetch();
+            }}
+          >
+            {t('crm.retry')}
+          </Button>
+        </div>
       )}
       <div className="flex min-h-0 min-w-0 flex-1">
         {!pipeline && entity !== 'opportunities' && (
@@ -251,6 +265,7 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
             entity={entity}
             id={selected === NEW ? null : selected}
             schema={schema.data}
+            schemaError={schema.error}
             onOpen={openRecord}
             onClose={() => {
               setSelected(null);

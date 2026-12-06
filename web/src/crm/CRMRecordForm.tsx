@@ -75,16 +75,17 @@ export function CRMRecordForm({
   // the start prop, not this: a save still sends only what this person changed.
   const [origin] = useState(start);
   const [form, setForm] = useState(start);
-  // Read off the record as it arrived, not the form: a rich text holding what the editor cannot
-  // keep (an image, a heading, a table) is shown and never edited, so a save cannot erase it.
-  const locked = useMemo(() => lockedFields(origin, schema), [origin, schema]);
+  // Read off the record as it arrived and as it is now, not the form: a rich text holding what the
+  // editor cannot keep (an image, a heading, a table) is shown and never edited or written, so a
+  // save cannot erase it, even one a refetch brought while the form was open.
+  const locked = useMemo(() => lockedFields([origin, start], schema), [origin, start, schema]);
   const nameRef = useRef<HTMLInputElement>(null);
   // The form opens on a click (Edit, New contact): the name is where the typing starts.
   useEffect(() => {
     nameRef.current?.focus();
   }, []);
   const relations = FORM_RELATIONS[entity];
-  const write = formWrite(origin, form, schema, id === null, entity);
+  const write = formWrite(origin, withoutLocked(form, origin, locked), schema, id === null, entity);
   const save = useMutation({
     mutationFn: () =>
       id === null
@@ -138,7 +139,7 @@ export function CRMRecordForm({
               id={`${base}-${code}`}
               field={field}
               locked={locked.has(code)}
-              value={form.fields[code] ?? ''}
+              value={(locked.has(code) ? start : form).fields[code] ?? ''}
               onChange={(value) => {
                 setField(code, value);
               }}
@@ -238,16 +239,30 @@ function Field({
   );
 }
 
-/** The rich text fields the editor would lose part of. */
-function lockedFields(start: CRMForm, schema: CRMSchema | undefined): ReadonlySet<string> {
+/** The rich text fields the editor would lose part of, in any of the record's versions. */
+function lockedFields(
+  versions: readonly CRMForm[],
+  schema: CRMSchema | undefined,
+): ReadonlySet<string> {
   return new Set(
     Object.entries(schema?.custom_fields ?? {})
-      .filter(([code, field]) => {
-        const value = start.fields[code];
-        return fieldKind(field) === 'rich' && typeof value === 'string' && mailEditorDrops(value);
-      })
+      .filter(([code, field]) =>
+        versions.some((version) => {
+          const value = version.fields[code];
+          return fieldKind(field) === 'rich' && typeof value === 'string' && mailEditorDrops(value);
+        }),
+      )
       .map(([code]) => code),
   );
+}
+
+/** The form with each locked field back as it opened: what was typed there before it locked is
+ * not written. */
+function withoutLocked(form: CRMForm, origin: CRMForm, locked: ReadonlySet<string>): CRMForm {
+  if (locked.size === 0) return form;
+  const fields = { ...form.fields };
+  for (const code of locked) fields[code] = origin.fields[code] ?? '';
+  return { ...form, fields };
 }
 
 function FieldInput({

@@ -105,10 +105,16 @@ function FieldRow({
 }) {
   const { t } = useTranslation();
   const changed = useFieldsChanged();
-  const [name, setName] = useState(field.name);
+  // Only what was typed is kept: a name left alone follows the CRM's, another administrator's
+  // rename included.
+  const [typed, setTyped] = useState<string | null>(null);
+  const name = typed ?? field.name;
   const change = useMutation({
     mutationFn: (what: CRMFieldChange) => updateCRMField(entity, field.id, what),
-    onSuccess: changed,
+    onSuccess: async () => {
+      await changed();
+      setTyped(null);
+    },
   });
   const problem = renameProblem(fields, field, name);
   const shown = field.active;
@@ -127,7 +133,7 @@ function FieldRow({
           disabled={field.system}
           className={`h-8 flex-1 ${shown ? '' : 'opacity-60'}`}
           onChange={(event) => {
-            setName(event.target.value);
+            setTyped(event.target.value);
           }}
         />
         <span className="w-24 truncate text-right text-xs text-text-muted">

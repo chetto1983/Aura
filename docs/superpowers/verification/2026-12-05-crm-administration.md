@@ -237,13 +237,14 @@ shown with the dialog open); the whole `web/src/crm` suite (114), `oxlint`, `tsc
 - Not the lab VM.
 - A stale list refused live: provoking it means sending a list that drops a real stage, and the
   probe was not run. Relaticle's `OptionsChangedException` path is covered by the daemon's and the
-  dialog's tests on its 422 answer, not against Relaticle.
+  dialog's tests on its 422 answer, not against Relaticle. (Measured since: see "CodeRabbit sweep".)
 - More than 250 deals moved at once: Relaticle refuses it with a message written for its chat
   ("This assistant moves at most 250 records in one approval").
 - Colours: the dialog keeps each stage's colour (Relaticle keeps it on a renamed option) and gives a
   new stage none; picking a colour is not offered.
-- Two administrators editing at once: the second one's list is refused by Relaticle, by the same
-  untested-live path.
+- Two administrators editing at once: the second one's list is refused by Relaticle when a name
+  or the set of stages changed since it was read (`was`, `removed`); Relaticle does not compare the
+  order, so of two reorders the later one wins (`CustomFieldOptionPlan`, read in the image).
 
 # Task 4: custom fields from the cockpit (2026-12-06)
 
@@ -346,3 +347,65 @@ the agent's entry, older pages on demand); the whole `web/src/crm` suite (124), 
 - A worker's call: the actor `worker` is stored the same way, not exercised.
 - Task 4's verification said nothing was left: one history row of its test field remained, removed
   here.
+
+# CodeRabbit sweep (2026-12-06)
+
+CodeRabbit's reviews of PR #348 (on 9470a62 and 230a570) left 17 threads and one nitpick. Each was
+checked against the code; the ones that held were fixed in one change.
+
+## Tree and stack
+
+The branch after 63496c0, plus this change; the stack of Task 5 (`aura-crm:green`, the daemon
+rebuilt with the new web bundle). Driven with two operator sessions in Playwright at once (A and B),
+as two administrators would be.
+
+## What was measured
+
+| Step | What happened | Evidence |
+|---|---|---|
+| A adds `[aura-misura] Concorrenza`, then opens the stage dialog again | The dialog shows the loading line until its own read, then the list with the test stage | A's `GET`s |
+| B renames it `… B` and saves | `PUT` 200 | B's writes |
+| A's page refetches under the open dialog (a reconnect: `offline` then `online`) | A `GET` after B's save; A's draft still shows the list it opened on | A's calls; the inputs' values |
+| A renames the same stage `… A` and saves | `PUT` 422: "Il CRM ha rifiutato la richiesta: Le opzioni di "Fase" sono cambiate dopo questa proposta. Chiedine una nuova."; the dialog stays open. The known limit "a stale list refused live" is closed | `stages-A-refused.png` |
+| A reopens the dialog | B's name, from a fresh read; the test stage removed, `PUT` 200; the stages as before the run | A's inputs |
+| A adds the contact field `[aura-misura] Concorrenza` (`POST` 201); B renames it `… B` (`PATCH` 200); A's page refetches | A's open dialog shows `… B`, and its rename button stays off | `fields-A-after.png` |
+| A deal dragged to another stage, then back | `PATCH` 200 each time; the column labels follow (Negoziazione/Revisione 1 → 0 → 1). A first drag back took the wrong card; two more drags by name put both deals where they were | the board's labels after each drag |
+| Cleanup | The test stage removed through the dialog; the test field, its options and values deleted by SQL (no action deletes a field: the known limit); 0 `[aura-misura]` fields, options or recent history rows | SQL counts |
+
+## Fixed, each with a test that fails without it
+
+- The stage dialog saves against the list it opened on, and opens on a read of its own: a refetch
+  no longer hands Relaticle a `was` that hides another administrator's change, nor sends a stage
+  added meanwhile as removed (`CRMStageSettings.test.tsx`, two tests).
+- After a move, the stage pages still on their first read are cancelled before the refetch, which
+  would otherwise get the read begun before the move (`useStageDeals.test.ts`, with query-core).
+- A stage read again keeps the board mounted; a page on its first read says it is loading; the
+  no-stage column stays while its read failed or is read again (`CRMPipeline.test.tsx`).
+- A rich field locks on the record as it is now too, and a locked field is never written
+  (`CRMRecordForm.test.tsx`). The note forms take a snapshot of the note, so the case reaches
+  the record's own fields only.
+- A schema that fails says so in the list, in the panel's form, with "Riprova" (`CRMWorkspace.test.tsx`).
+- A field name nobody typed follows the CRM's (`CRMFieldSettings.test.tsx`).
+- `Retry-After` past `int64` seconds no longer wraps (`busy_retry_test.go`).
+- The stage dialog scrolls within the viewport.
+- Docs: the plan's decision 7 names the real containment, decision 9 the no-stage column; prd.md
+  §13 qualifies the export on a list that changes while it is read.
+
+## Not fixed, with the reason (answered on the threads)
+
+- Any token holder can name a role (`AuraServiceProvider.php`): a cockpit user can mint a CRM token,
+  but the CRM listens only on the Compose network and the host's loopback, which a box cannot reach.
+  No victim without a host shell.
+- A stale request overwrites a newer role (`AuraUserResolver.php:75`): every call seats the role
+  from its own header before the gates, so the next call corrects it, and nobody reads the stored
+  role in between.
+- A failed role lookup seats Member (`:56`): fail-closed by design; skipping the seat would leave a
+  stored `admin` in force on an error.
+
+## What this does not prove
+
+- Not the lab VM. The refetch under the open dialog was provoked with a reconnect event, not a
+  real network drop.
+- The pipeline's paging and schema fixes were not provoked live (a stage or schema read that
+  fails): they rest on the tests.
+

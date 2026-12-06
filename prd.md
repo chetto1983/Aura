@@ -4163,7 +4163,9 @@ since a partial file would pass for the whole list. Measured on the local stack 
 parallel calls; with the minute's 120 calls spent first, the first page waited about 56 s in the
 daemon and the file was whole, no `crm_busy`; "Ferma" during that wait left no file in the next
 70 s. This does not prove the lab VM, a proxy that cuts a request before 60 s, or tens of
-thousands of rows: the file is built in the browser's memory.
+thousands of rows: the file is built in the browser's memory. Nor a list that changes while it is
+read: Relaticle pages by offset, so a record deleted from a page already read can push one past
+the next page, and one added on top can repeat, and the file does not say so.
 
 **The administrator edits the pipeline's stages from the cockpit (prd.md §13, 2026-12-06).** The
 stages are the options of the deals' `stage` custom field, and only Relaticle's own UI, which no
