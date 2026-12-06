@@ -112,3 +112,44 @@ Cleanup: 0 `[aura-misura]` fields left; 0 `custom_field_values` rows without a f
 - The lab VM.
 - A member learns that a field id exists (404 against 403). Members already read every field
   through the schema, so nothing is disclosed.
+
+# Task 4: a choice field's choices (2026-12-06)
+
+## Tree and stack
+
+- The working tree of this task's commit, on `c8dffac`, built into the daemon with the web bundle
+  built from the same tree.
+- The stack of Task 1, Relaticle rebuilt from the tree. The cockpit driven by Playwright as the
+  operator (`identity.create`) and as Carla (member).
+
+## What was measured
+
+| Step | What happened | Evidence |
+|---|---|---|
+| `[aura-misura] Canale` added from "Campi" as a choice field with Fiera, Web, Telefono; Marco Ferraris given Fiera, Laura Bianchi Web (`PATCH /api/crm/people/<id>`) | 200, 200 | `fetch` in the page |
+| "Scelte di [aura-misura] Canale" | the editor opens in the dialog: 1 record, 1 record, 0 record | Playwright |
+| Web renamed "Sito web", Telefono moved up, "Passaparola" added, Fiera removed | "«Fiera» è in 1 record: spostalo in"; "Sito web" chosen; saved | `t4-choices.png` |
+| The calls | `GET …/options` 200 twice (the list, then the editor's own read), `PUT …/options` 200, `GET` 200 | Playwright's request log |
+| The CRM afterwards | Telefono 0, Sito web 2 (Web's id), Passaparola 0 (new) | `GET /api/crm/settings/fields/people/<id>/options` |
+| Carla's record panel on Marco | "[aura-misura] Canale: Sito web"; history "Fiera → Sito web" | `t4-carla.png` |
+| Carla's `PUT` on the same options | 403 `crm_forbidden` | `fetch` |
+| A text field (`job_title`) | `GET` 200 with no options; `PUT` 422 "Il tipo di campo "text" non ha opzioni. …" | `fetch` |
+| The "Fasi" dialog | "Prospezione" first, "1 affare" on each stage | Playwright |
+| The live tier (`TestCRMLive`) | passes, the field leg included | `go test -tags mcp_live_integration -run TestCRMLive ./internal/webauth/` |
+
+Cleanup: `[aura-misura] Canale` hidden, then deleted; 0 `[aura-misura]` fields, 0 values and 0
+options without their field.
+
+## Gates
+
+`go test -race -run TestCRM` on `agui` and `mcptools` (`TestCRMFieldOptionsReadAndChangeOnTheFieldsRoute`,
+`TestCRMFieldOptionsReadAndChangeAsTheIdentity`), `go vet`, `golangci-lint`; the web's
+`CRMFieldSettings.test.tsx` (the choices edited in the dialog), `CRMStageSettings.test.tsx` and
+`optionDraft.test.ts` on the new shape, `oxlint`, `tsc`, `prettier`.
+
+## What this does not prove
+
+- The lab VM.
+- The choice types the cockpit does not create (multi-select, radio, checkbox list, toggle
+  buttons): they reach the same action, unmeasured here.
+- A stale list refused on a field's options, not provoked live; the stages' path is the same code.

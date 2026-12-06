@@ -5,9 +5,9 @@ import { CRMStageSettings } from './CRMStageSettings';
 import i18n from '@/i18n/i18n';
 
 const STAGES = [
-  { id: 'pro', name: 'Prospezione', color: '#9b69ff', deals: 3 },
-  { id: 'qua', name: 'Qualificazione', color: null, deals: 0 },
-  { id: 'neg', name: 'Negoziazione', color: null, deals: 2 },
+  { id: 'pro', name: 'Prospezione', color: '#9b69ff', records: 3 },
+  { id: 'qua', name: 'Qualificazione', color: null, records: 0 },
+  { id: 'neg', name: 'Negoziazione', color: null, records: 2 },
 ];
 
 interface Sent {
@@ -19,7 +19,7 @@ interface Sent {
 function stubServer(
   admin: boolean,
   put: { status: number; body: unknown },
-  stored: { stages: typeof STAGES } = { stages: STAGES },
+  stored: { options: typeof STAGES } = { options: STAGES },
 ) {
   const sent: Sent[] = [];
   vi.stubGlobal(
@@ -44,7 +44,7 @@ function stubServer(
         });
         if (method === 'PUT')
           return Promise.resolve(new Response(JSON.stringify(put.body), { status: put.status }));
-        return Promise.resolve(new Response(JSON.stringify({ data: { stages: stored.stages } })));
+        return Promise.resolve(new Response(JSON.stringify({ data: { options: stored.options } })));
       }
       return Promise.resolve(new Response('{}', { status: 404 }));
     }),
@@ -82,7 +82,7 @@ describe('CRMStageSettings', () => {
   });
 
   it('renames, reorders, adds and removes, moving the removed stage’s deals', async () => {
-    const sent = stubServer(true, { status: 200, body: { data: { stages: STAGES } } });
+    const sent = stubServer(true, { status: 200, body: { data: { options: STAGES } } });
     renderSettings();
     fireEvent.click(await screen.findByRole('button', { name: 'Fasi' }));
     fireEvent.change(await screen.findByRole('textbox', { name: 'Nome della fase 1' }), {
@@ -145,16 +145,16 @@ describe('CRMStageSettings', () => {
   });
 
   it('saves against the list it opened on, not one refetched while it was open', async () => {
-    const stored = { stages: STAGES };
-    const sent = stubServer(true, { status: 200, body: { data: { stages: STAGES } } }, stored);
+    const stored = { options: STAGES };
+    const sent = stubServer(true, { status: 200, body: { data: { options: STAGES } } }, stored);
     const client = renderSettings();
     fireEvent.click(await screen.findByRole('button', { name: 'Fasi' }));
     const first = await screen.findByRole('textbox', { name: 'Nome della fase 1' });
     // Another administrator renames the first stage and adds one while the dialog is open.
-    stored.stages = [
-      { id: 'pro', name: 'Contatto', color: null, deals: 3 },
+    stored.options = [
+      { id: 'pro', name: 'Contatto', color: null, records: 3 },
       ...STAGES.slice(1),
-      { id: 'fir', name: 'Firmato', color: null, deals: 0 },
+      { id: 'fir', name: 'Firmato', color: null, records: 0 },
     ];
     await act(() => client.invalidateQueries());
     await waitFor(() => {
@@ -180,7 +180,7 @@ describe('CRMStageSettings', () => {
   });
 
   it('opens each time on a fresh read, not on the list an earlier opening cached', async () => {
-    const stored = { stages: STAGES };
+    const stored = { options: STAGES };
     stubServer(true, { status: 200, body: {} }, stored);
     renderSettings();
     fireEvent.click(await screen.findByRole('button', { name: 'Fasi' }));
@@ -189,7 +189,7 @@ describe('CRMStageSettings', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
-    stored.stages = [{ id: 'pro', name: 'Contatto', color: null, deals: 3 }, ...STAGES.slice(1)];
+    stored.options = [{ id: 'pro', name: 'Contatto', color: null, records: 3 }, ...STAGES.slice(1)];
     fireEvent.click(screen.getByRole('button', { name: 'Fasi' }));
     const first = await screen.findByRole<HTMLInputElement>('textbox', {
       name: 'Nome della fase 1',

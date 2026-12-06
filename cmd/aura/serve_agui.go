@@ -206,7 +206,7 @@ func wireAGUIServer(ctx context.Context, chat *chatEnv, store *cron.Store, sched
 		// The CRM's REST calls beside its MCP route (import, stages, fields), on the same grant.
 		crmURL, admins := sidecarurl.CRM(), crmAdmins(chat.identity)
 		aguiServer.SetCRMImport(mcptools.NewCRMUpserter(crmURL, mcpmanager.CRMServerName, authService, admins))
-		aguiServer.SetCRMStages(mcptools.NewCRMStages(crmURL, mcpmanager.CRMServerName, authService, admins))
+		aguiServer.SetCRMOptions(mcptools.NewCRMOptions(crmURL, mcpmanager.CRMServerName, authService, admins))
 		aguiServer.SetCRMFields(mcptools.NewCRMFields(crmURL, mcpmanager.CRMServerName, authService, admins))
 	}
 	// Wire the read-only graph explorer over ArcadeDB (buildArcadeGraphView). It is

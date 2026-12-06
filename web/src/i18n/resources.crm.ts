@@ -1,4 +1,11 @@
-import { fieldsEn, fieldsIt, stagesEn, stagesIt } from './resources.crm.settings';
+import {
+  choicesEn,
+  choicesIt,
+  fieldsEn,
+  fieldsIt,
+  stagesEn,
+  stagesIt,
+} from './resources.crm.settings';
 
 export const crmEn = {
   crm: {
@@ -222,6 +229,7 @@ export const crmEn = {
       empty: 'empty',
     },
     stages: stagesEn,
+    choices: choicesEn,
     fields: fieldsEn,
     errors: {
       crm_unavailable: 'The team CRM is not installed or not running.',
@@ -455,6 +463,7 @@ export const crmIt = {
       empty: 'vuoto',
     },
     stages: stagesIt,
+    choices: choicesIt,
     fields: fieldsIt,
     errors: {
       crm_unavailable: 'Il CRM del team non è installato o non è avviato.',

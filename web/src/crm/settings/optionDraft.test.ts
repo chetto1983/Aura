@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import type { CRMStage } from './settingsApi';
-import { draftOf, draftProblem, moveDraft, stageChange } from './stageDraft';
+import type { CRMOption } from './settingsApi';
+import { draftOf, draftProblem, moveDraft, optionChange } from './optionDraft';
 
-const STAGES: readonly CRMStage[] = [
-  { id: 'pro', name: 'Prospezione', color: '#9b69ff', deals: 3 },
-  { id: 'qua', name: 'Qualificazione', color: null, deals: 0 },
-  { id: 'neg', name: 'Negoziazione', color: null, deals: 2 },
+const STAGES: readonly CRMOption[] = [
+  { id: 'pro', name: 'Prospezione', color: '#9b69ff', records: 3 },
+  { id: 'qua', name: 'Qualificazione', color: null, records: 0 },
+  { id: 'neg', name: 'Negoziazione', color: null, records: 2 },
 ];
 
-describe('stage settings draft', () => {
+describe('option settings draft', () => {
   it('sends every stage in its new order, renamed, added and removed', () => {
     const draft = moveDraft(
       draftOf(STAGES)
@@ -21,7 +21,7 @@ describe('stage settings draft', () => {
     expect(draftProblem(STAGES, draft, {})).toBe('move');
     const moves = { neg: 'pro' };
     expect(draftProblem(STAGES, draft, moves)).toBeNull();
-    expect(stageChange(STAGES, draft, moves)).toEqual({
+    expect(optionChange(STAGES, draft, moves)).toEqual({
       options: [
         { id: 'qua', name: 'Qualificazione', was: 'Qualificazione' },
         { id: 'pro', name: 'Primo contatto', was: 'Prospezione' },
@@ -32,10 +32,10 @@ describe('stage settings draft', () => {
     });
   });
 
-  it('needs no move for a removed stage without deals', () => {
+  it('needs no move for a removed option without records', () => {
     const draft = draftOf(STAGES).filter((stage) => stage.id !== 'qua');
     expect(draftProblem(STAGES, draft, {})).toBeNull();
-    expect(stageChange(STAGES, draft, {}).replacements).toEqual({});
+    expect(optionChange(STAGES, draft, {}).replacements).toEqual({});
   });
 
   it('refuses a blank name, a twin name, a move to a removed or new stage, and no change', () => {

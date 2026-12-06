@@ -45,20 +45,20 @@ type CRMAnswer struct {
 	RetryAfter string
 }
 
-// CRMStageChange is the pipeline's whole new list of stages, in order, for Relaticle's
-// SetCustomFieldOptions (docker/aura-crm/overlay/app/Http/Controllers/Aura/StagesController.php).
-// Removed names the stages left out, as read before the change: Relaticle refuses the change if
-// the list moved since. Replacements maps a removed stage that deals still use to the kept stage
-// they move to.
-type CRMStageChange struct {
-	Options      []CRMStageOption  `json:"options"`
+// CRMOptionChange is a choice field's whole new list of options, in order, for Relaticle's
+// SetCustomFieldOptions (docker/aura-crm/overlay/app/Http/Controllers/Aura/OptionsController.php);
+// the pipeline's stages are the deals' `stage` field. Removed names the options left out, as read
+// before the change: Relaticle refuses the change if the list moved since. Replacements maps a
+// removed option that records still hold to the kept option they move to.
+type CRMOptionChange struct {
+	Options      []CRMOption       `json:"options"`
 	Removed      []string          `json:"removed"`
 	Replacements map[string]string `json:"replacements,omitempty"`
 }
 
-// CRMStageOption is one stage of the new list: an existing one carries its id and the name it had
+// CRMOption is one option of the new list: an existing one carries its id and the name it had
 // when read (Was), a new one only its name.
-type CRMStageOption struct {
+type CRMOption struct {
 	ID   string `json:"id,omitempty"`
 	Name string `json:"name"`
 	Was  string `json:"was,omitempty"`

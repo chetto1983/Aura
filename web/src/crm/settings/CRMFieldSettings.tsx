@@ -1,14 +1,17 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Eye, EyeOff, ListPlus, Plus } from 'lucide-react';
+import { Check, Eye, EyeOff, ListOrdered, ListPlus, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { CRMEntity } from '../crmApi';
 import { crmErrorText } from '../crmModel';
 import { CRMFieldDelete } from './CRMFieldDelete';
+import { CRMOptionsEditor } from './CRMOptionsEditor';
 import { newField, newFieldProblem, renameProblem } from './fieldDraft';
 import {
+  CHOICE_FIELD_TYPES,
   createCRMField,
   fetchCRMFields,
+  fieldOptionsSource,
   NEW_FIELD_TYPES,
   updateCRMField,
   type CRMField,
@@ -29,7 +32,7 @@ import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 
 /** "Impostazioni CRM", an entity's custom fields: an administrator adds one, renames one, hides one,
- * shows it again or deletes it. A hidden field leaves the forms, the table and the agent's schema; its values
+ * shows it again, deletes it, or edits a choice field's choices. A hidden field leaves the forms, the table and the agent's schema; its values
  * stay. Each change is applied at once by Relaticle, which keeps a system field's name and
  * visibility. Nobody else sees the button: Relaticle would refuse them anyway. */
 export function CRMFieldSettings({ entity }: { readonly entity: CRMEntity }) {
@@ -71,6 +74,8 @@ function useFieldsChanged() {
 
 function FieldsEditor({ entity }: { readonly entity: CRMEntity }) {
   const { t } = useTranslation();
+  // The choice field whose choices the dialog shows in place of the list.
+  const [choicesOf, setChoicesOf] = useState<CRMField | null>(null);
   const fields = useQuery({
     queryKey: ['crm', 'settings', 'fields', entity],
     queryFn: () => fetchCRMFields(entity),
@@ -83,11 +88,36 @@ function FieldsEditor({ entity }: { readonly entity: CRMEntity }) {
       </p>
     );
   }
+  if (choicesOf !== null) {
+    return (
+      <section className="grid gap-3" aria-label={t('crm.choices.title', { name: choicesOf.name })}>
+        <div className="grid gap-1">
+          <h3 className="text-sm font-medium">
+            {t('crm.choices.title', { name: choicesOf.name })}
+          </h3>
+          <p className="text-sm text-text-muted">{t('crm.choices.description')}</p>
+        </div>
+        <CRMOptionsEditor
+          source={fieldOptionsSource(entity, choicesOf.id)}
+          words="crm.choices"
+          onDone={() => {
+            setChoicesOf(null);
+          }}
+        />
+      </section>
+    );
+  }
   return (
     <div className="grid gap-4">
       <ul className="grid max-h-80 gap-1.5 overflow-y-auto">
         {fields.data.map((field) => (
-          <FieldRow key={field.id} entity={entity} field={field} fields={fields.data} />
+          <FieldRow
+            key={field.id}
+            entity={entity}
+            field={field}
+            fields={fields.data}
+            onChoices={setChoicesOf}
+          />
         ))}
       </ul>
       <NewFieldForm entity={entity} fields={fields.data} />
@@ -99,10 +129,12 @@ function FieldRow({
   entity,
   field,
   fields,
+  onChoices,
 }: {
   readonly entity: CRMEntity;
   readonly field: CRMField;
   readonly fields: readonly CRMField[];
+  readonly onChoices: (field: CRMField) => void;
 }) {
   const { t } = useTranslation();
   const changed = useFieldsChanged();
@@ -164,6 +196,20 @@ function FieldRow({
         >
           {shown ? <Eye aria-hidden="true" /> : <EyeOff aria-hidden="true" />}
         </Button>
+        {CHOICE_FIELD_TYPES.includes(field.type) && (
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            aria-label={t('crm.choices.openFor', { name: field.name })}
+            title={t('crm.choices.open')}
+            onClick={() => {
+              onChoices(field);
+            }}
+          >
+            <ListOrdered aria-hidden="true" />
+          </Button>
+        )}
         {!field.system && <CRMFieldDelete entity={entity} field={field} onDeleted={changed} />}
       </form>
       {problem === 'duplicate' && (

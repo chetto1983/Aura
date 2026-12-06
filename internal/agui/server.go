@@ -328,8 +328,8 @@ type Server struct {
 	crm CRMRecords
 	// crmUpsert imports into the CRM through Relaticle's REST upsert (crm_import_api.go).
 	crmUpsert CRMUpserts
-	// crmStages reads and changes the pipeline's stages (crm_settings_api.go).
-	crmStages CRMStageSettings
+	// crmOptions reads and changes a choice field's options, the stages among them (crm_settings_api.go).
+	crmOptions CRMOptionSettings
 	// crmFields reads and changes an entity's custom fields (crm_settings_api.go).
 	crmFields CRMFieldSettings
 	// addressBook reads the person's own contacts to import (crm_address_book_api.go).
