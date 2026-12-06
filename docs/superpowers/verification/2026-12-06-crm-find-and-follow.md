@@ -120,3 +120,32 @@ Cleanup: the three tasks deleted (200 ×3); a search for "aura-misura" answers n
 - A truncated summary, past Relaticle's stage limit.
 - The amounts' currency: Relaticle stores none, so the numbers stand alone, as on the board.
 - Whether the CRM should open on the overview: it opens on Contatti, the operator decides.
+
+# The operator's two decisions (2026-12-06)
+
+The operator answered the two questions Task 3 left open: the CRM opens on "Panoramica", and a
+task the agent writes is assigned to the person who asks.
+
+## Tree and stack
+
+As Task 1, on `1a7126b` with this change's working tree; the daemon's LLM was
+`aura-model-in-the-loop`'s hand endpoint, the replies written by hand.
+
+## What was measured
+
+| Step | What happened | Evidence |
+|---|---|---|
+| The operator asks: «Mettimi nel CRM un'attività: [aura-misura] richiamare Giulia Rossetti, scadenza domani.» | the turn ran to `success` | `RUN_FINISHED` in the SSE |
+| `skill use crm-aura` | the prompt carries "Tasks: whose they are" | `req-190.json` |
+| `crm__who-ami-tool` | answered `operator@aura.test` and the five members | ledger `c3` ok |
+| `crm__list-people-tool` by name | Giulia Rossetti, one hit | ledger `c4` ok |
+| `crm__create-task-tool` with `assignee_ids` [the operator], `people_ids` [Giulia], `due_date` 2026-12-07 | created | ledger `c5` ok |
+| The operator's cockpit | opens on "Panoramica"; its tile "Prossimi 7 giorni 1"; "Le mie attività": the task under "Prossimi 7 giorni", 7 dic 2026 | Playwright; `p6t0-landing.png`, `p6t0-mine.png` |
+| The cockpit's tests | the CRM opens on the overview and reads no list until one is chosen | `npx vitest run src/crm` (157) |
+
+Cleanup: the task deleted (200); a search for "aura-misura" answers no hit.
+
+## What this does not prove
+
+- That a real model follows the skill: the replies were written by hand, following it.
+- The lab VM.
