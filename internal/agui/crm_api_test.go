@@ -4,11 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/mcp"
@@ -73,12 +75,16 @@ func TestCRMErrorsAreNotEmptyResults(t *testing.T) {
 		"no route":    {&stubCRM{err: mcp.ErrCRMNoRoute}, http.StatusNotFound, "not_found"},
 		"refused":     {&stubCRM{err: refusal}, http.StatusUnprocessableEntity, "crm_refused"},
 		"transport":   {&stubCRM{err: errors.New("dial tcp: connection refused")}, http.StatusBadGateway, "crm_unreachable"},
+		"busy":        {&stubCRM{err: fmt.Errorf("calling \"tools/call\": %w", &mcp.BusyError{RetryAfter: 41 * time.Second})}, http.StatusTooManyRequests, "crm_busy"},
 		"not json":    {&stubCRM{payload: mcp.ToolPayload{Text: "ok"}}, http.StatusBadGateway, "crm_unreadable"},
 	} {
 		rec := crmGet(t, crmServer(c.records), "id-1", "/api/crm/people/01abc")
 		body := crmErrorCode(t, rec)
 		if rec.Code != c.status || body["error"] != c.code {
 			t.Errorf("%s: %d %v, want %d %s", name, rec.Code, body, c.status, c.code)
+		}
+		if name == "busy" && rec.Header().Get("Retry-After") != "41" {
+			t.Errorf("busy: Retry-After %q, want what the CRM asked", rec.Header().Get("Retry-After"))
 		}
 		if name == "refused" && body["message"] != "Persona con ID [x] non trovata." {
 			t.Errorf("refused: message %q, want Relaticle's own", body["message"])
