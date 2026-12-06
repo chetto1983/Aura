@@ -67,6 +67,36 @@ func TestCRMFieldsKeepRelaticlesRefusals(t *testing.T) {
 	}
 }
 
+// A delete answers 204 with no body, which is an answer, not a CRM that spoke no JSON; a field
+// Relaticle will not delete comes back as its 422.
+func TestCRMFieldsDeleteThroughTheOverlay(t *testing.T) {
+	var calls []restCall
+	srv := relaticleREST(t, http.StatusNoContent, ``, &calls)
+	fields := NewCRMFields(srv.URL, "crm", &fakeCRMTokens{token: "tok"}, &fakeAdmins{admin: map[string]bool{"operator": true}})
+	answer, err := fields.DeleteField(asIdentity("operator"), "companies", "01m95axvhm0h2mwa6pp70xfkh1")
+	if err != nil || answer.Status != http.StatusNoContent {
+		t.Fatalf("delete: %+v %v", answer, err)
+	}
+	want := restCall{http.MethodDelete, "/api/v1/aura/fields/company/01m95axvhm0h2mwa6pp70xfkh1", "Bearer tok", crmRoleAdmin, ""}
+	if len(calls) != 1 || calls[0] != want {
+		t.Fatalf("calls = %+v, want %+v", calls, want)
+	}
+	refused := relaticleREST(t, http.StatusUnprocessableEntity, `{"message":"no"}`, &calls)
+	answer, err = NewCRMFields(refused.URL, "crm", &fakeCRMTokens{token: "tok"}, nil).DeleteField(asIdentity("operator"), "people", "01a")
+	if err != nil || answer.Status != http.StatusUnprocessableEntity {
+		t.Fatalf("refused: %+v %v", answer, err)
+	}
+	if _, err := fields.DeleteField(asIdentity("operator"), "people", "../stages"); !errors.Is(err, mcp.ErrCRMBadArgument) {
+		t.Fatalf("a path for an id: %v", err)
+	}
+	if _, err := fields.DeleteField(asIdentity("operator"), "notes", "01a"); !errors.Is(err, mcp.ErrCRMNoRoute) {
+		t.Fatalf("an entity without settings: %v", err)
+	}
+	if len(calls) != 2 {
+		t.Fatalf("%d calls, want the two above", len(calls))
+	}
+}
+
 func TestCRMFieldsRefuseBeforeTheCall(t *testing.T) {
 	var calls []restCall
 	srv := relaticleREST(t, http.StatusOK, `{}`, &calls)

@@ -4192,7 +4192,8 @@ UI could add one. The overlay answers `GET|POST /api/v1/aura/fields/{entity}` an
 they check `FieldsManage`, keep a name unique per entity, cap 50 fields and 50 choices, and refuse
 to rename or hide a system field. The cockpit's "Campi" dialog offers four types (text, number,
 date, choice); hiding sets `active=false`, which takes the field out of the forms, the table and
-the agent's schema and keeps its values. No delete, and no editing of an existing field's choices.
+the agent's schema and keeps its values. No editing of an existing field's choices; the delete came
+the same day (below).
 Measured on the local stack: the operator added the choice field `[aura-misura] Canale` (Fiera,
 Passaparola, Sito web) to people; it was in Carla's record panel with its three choices and in her
 agent's `get-crm-schema-tool` (5 custom fields, 4 before); renamed and hidden, it left both; shown
@@ -4257,6 +4258,19 @@ altri 2 errori)"; deleting a system field, "è un campo di sistema e non si può
 entity stays Relaticle's code (`people`). The daemon's own checks, which the cockpit's form makes
 unreachable, still answer `invalid_body` in English. This does not prove the lab VM, or Relaticle's
 settings messages (`CustomFieldSettingsSchema`), which the cockpit never sends.
+
+**The administrator deletes a custom field (prd.md §13, 2026-12-06).** The overlay answers `DELETE
+/api/v1/aura/fields/{entity}/{field}` through Relaticle's `DeleteCustomField`: it checks
+`FieldsManage`, refuses a system field, and refuses a shown field that records still hold a value
+for ("Nascondi prima il campo, poi eliminalo"); the package's observer deletes the field's choices
+and values with it. The daemon's `DELETE /api/crm/settings/fields/{entity}/{id}` passes its 204
+through, and the cockpit's "Campi" dialog offers "Elimina" on every field but a system one, after
+a confirmation that names it and keeps Relaticle's refusal in view. Measured on the local stack: an
+empty field deleted at once; a field Marco Ferraris held a value for refused while shown, deleted
+once hidden, and his record no longer carried its code; Carla's `DELETE` on an existing field was
+403 and the field stayed; no value was left without its field. The live tier repeats it on
+companies (member 403, shown with a value 422, hidden 204, 0 values left). This does not prove the
+lab VM.
 
 ### Mail accounts: connect and repair in Settings — measured 2026-11-23
 

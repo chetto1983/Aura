@@ -5,18 +5,21 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Aura;
 
 use App\Actions\CustomFields\CreateCustomField;
+use App\Actions\CustomFields\DeleteCustomField;
 use App\Actions\CustomFields\UpdateCustomField;
 use App\Models\CustomField;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Relaticle\CustomFields\Models\Scopes\CustomFieldsActivableScope;
 
 /**
  * An entity's custom fields for Aura's "Impostazioni CRM": every field, hidden ones included, and
- * a new field, a rename or a hide through Relaticle's own CreateCustomField and UpdateCustomField.
- * Those check FieldsManage (Admin only), validate the definition (types, unique names, the field
- * cap) and keep a system field's name and visibility.
+ * a new field, a rename, a hide or a delete through Relaticle's own CreateCustomField,
+ * UpdateCustomField and DeleteCustomField. Those check FieldsManage (Admin only), validate the
+ * definition (types, unique names, the field cap), keep a system field's name and visibility, and
+ * delete only a field that is hidden or holds no value.
  */
 final readonly class FieldsController
 {
@@ -40,10 +43,26 @@ final readonly class FieldsController
     {
         /** @var User $user */
         $user = $request->user();
+        $definition = $this->definition($user, $entity, $field);
+
+        return response()->json(['data' => $this->field($update->execute($user, $definition, $request->only(['name', 'active'])))]);
+    }
+
+    public function destroy(Request $request, string $entity, string $field, DeleteCustomField $delete): Response
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $delete->execute($user, $this->definition($user, $entity, $field));
+
+        return response()->noContent();
+    }
+
+    private function definition(User $user, string $entity, string $field): CustomField
+    {
         $definition = $this->fields($user, $entity)->whereKey($field)->first();
         abort_unless($definition instanceof CustomField, 404);
 
-        return response()->json(['data' => $this->field($update->execute($user, $definition, $request->only(['name', 'active'])))]);
+        return $definition;
     }
 
     /** @return \Illuminate\Database\Eloquent\Builder<CustomField> */

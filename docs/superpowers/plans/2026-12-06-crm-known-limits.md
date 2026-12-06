@@ -82,8 +82,10 @@ Neither has a CRM or an administrator's editor for a sidecar's custom fields (re
 - Task 2: the `CustomFieldDefinitionValidator` and `lang/en.json` hunks of `aura.patch`;
   `overlay/lang/it.json`.
 - Task 3: the overlay's `FieldsController.php` and `routes/aura.php`;
-  `internal/agent/mcptools/crm_fields.go`; `internal/agui/crm_settings_api.go`;
-  `web/src/crm/settings/` (`settingsApi.ts`, `CRMFieldSettings.tsx`).
+  `internal/agent/mcptools/crm_fields.go` and `crm_rest.go` (a 204 has no JSON);
+  `internal/agui/crm_settings_api.go`; `web/src/api/json.ts`; `web/src/crm/settings/`
+  (`settingsApi.ts`, `CRMFieldDelete.tsx`, `CRMFieldSettings.tsx`); the live leg in
+  `internal/webauth/mcp_crm_settings_live_integration_test.go`.
 - Task 4: the overlay's `StagesController.php` (renamed for what it serves) and `routes/aura.php`;
   `internal/agent/mcptools/crm_stages.go`; `internal/agui/crm_settings_api.go`;
   `web/src/crm/settings/`.
@@ -112,10 +114,12 @@ Neither has a CRM or an administrator's editor for a sidecar's custom fields (re
 
 ## Task 3: Delete a field
 
-- [ ] Overlay: `DELETE /api/v1/aura/fields/{entity}/{field}` through `DeleteCustomField`.
-- [ ] Daemon: `DELETE /api/crm/settings/fields/{entity}/{id}`, administrators only.
-- [ ] Cockpit: "Elimina" with confirmation on non-system fields.
-- [ ] Live: an empty field deleted; a field with values refused until hidden, then deleted; Carla's
+- [x] Overlay: `DELETE /api/v1/aura/fields/{entity}/{field}` through `DeleteCustomField`.
+- [x] Daemon: `DELETE /api/crm/settings/fields/{entity}/{id}`, administrators only (Relaticle's
+  `FieldsManage`); `sendJSON` takes a 204.
+- [x] Cockpit: "Elimina" with confirmation on non-system fields.
+- [x] The live tier: member 403, shown with a value 422, hidden 204, its values gone.
+- [x] Live: an empty field deleted; a field with values refused until hidden, then deleted; Carla's
   `DELETE` is 403. Verification file.
 
 ## Task 4: Edit a choice field's choices

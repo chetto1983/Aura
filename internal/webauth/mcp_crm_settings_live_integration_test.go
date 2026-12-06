@@ -44,7 +44,8 @@ func liveCRMREST(t *testing.T, method, route, token, role string, payload any) (
 }
 
 // An administrator adds a company field, a member fills it, and hiding it keeps every list
-// readable and the value kept for when it is shown again. Relaticle 3.14.1 failed the whole list
+// readable and the value kept for when it is shown again. Deleted, it must be hidden first, and
+// its values go with it. Relaticle 3.14.1 failed the whole list
 // on a hidden field's value (MediaLookup::prime, fixed in aura.patch; prd.md §13, 2026-12-06).
 func testLiveCRMFieldSettings(t *testing.T, tokens *LiveMCPTokenIssuer, crm *pgxpool.Pool, member liveCRMPerson) {
 	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
@@ -92,9 +93,26 @@ func testLiveCRMFieldSettings(t *testing.T, tokens *LiveMCPTokenIssuer, crm *pgx
 	if shown := callLiveToolText(t, ctx, session, "get-company-tool", map[string]any{"id": companyID}); !strings.Contains(shown, `"Fiera"`) {
 		t.Fatalf("the value did not come back with the field: %s", shown)
 	}
+
+	route := "aura/fields/company/" + field.Data.ID
+	if status, body := liveCRMREST(t, http.MethodDelete, route, memberToken, "member", nil); status != http.StatusForbidden {
+		t.Fatalf("a member deleted a field: %d %s", status, body)
+	}
+	if status, body := liveCRMREST(t, http.MethodDelete, route, adminToken, "admin", nil); status != http.StatusUnprocessableEntity {
+		t.Fatalf("a shown field holding a value was deleted: %d %s", status, body)
+	}
+	setActive(false)
+	if status, body := liveCRMREST(t, http.MethodDelete, route, adminToken, "admin", nil); status != http.StatusNoContent {
+		t.Fatalf("the hidden field was not deleted: %d %s", status, body)
+	}
+	var values int
+	if err := crm.QueryRow(ctx, "SELECT count(*) FROM custom_field_values WHERE custom_field_id = $1", field.Data.ID).Scan(&values); err != nil || values != 0 {
+		t.Fatalf("the deleted field left %d values (%v)", values, err)
+	}
 }
 
-// dropLiveCRMField removes a field the run added, with its values: the overlay offers no delete.
+// dropLiveCRMField removes a field the run added, with its values, when the run stops before
+// deleting it through the overlay.
 func dropLiveCRMField(t *testing.T, crm *pgxpool.Pool, id string) {
 	for _, statement := range []string{
 		"DELETE FROM custom_field_values WHERE custom_field_id = $1",

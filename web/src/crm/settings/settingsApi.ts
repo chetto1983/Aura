@@ -92,3 +92,9 @@ export async function updateCRMField(
     )
   ).data;
 }
+
+/** Deletes a field with its choices and every record's value. Relaticle refuses a system field,
+ * and a shown one that records still hold a value for. */
+export async function deleteCRMField(entity: CRMEntity, id: string): Promise<void> {
+  await sendJSON<undefined>('DELETE', `${fieldsURL(entity)}/${encodeURIComponent(id)}`);
+}

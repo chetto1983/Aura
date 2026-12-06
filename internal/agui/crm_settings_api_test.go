@@ -139,6 +139,11 @@ func (s *stubFields) UpdateField(ctx context.Context, entity, id string, change 
 	return s.answer, nil
 }
 
+func (s *stubFields) DeleteField(ctx context.Context, entity, id string) (mcp.CRMAnswer, error) {
+	s.calls = append(s.calls, fieldsCall{identity: identityctx.IdentityID(ctx), entity: entity, id: id})
+	return s.answer, nil
+}
+
 func crmFieldsServer(fields CRMFieldSettings) http.Handler {
 	s := NewServer(&scriptedRunner{}, &fakeConvStore{}, ServerConfig{})
 	s.SetCRM(&stubCRM{})
@@ -172,6 +177,22 @@ func TestCRMFieldsReadCreateAndUpdateAsTheIdentity(t *testing.T) {
 	got, _ := json.Marshal(fields.calls)
 	if wanted, _ := json.Marshal(want); string(got) != string(wanted) {
 		t.Fatalf("calls %s, want %s", got, wanted)
+	}
+}
+
+func TestCRMFieldsDeleteAsTheIdentity(t *testing.T) {
+	fields := &stubFields{answer: mcp.CRMAnswer{Status: http.StatusNoContent}}
+	rec := crmSend(t, crmFieldsServer(fields), http.MethodDelete, "/api/crm/settings/fields/people/01f", "", "")
+	if rec.Code != http.StatusNoContent || rec.Body.Len() != 0 {
+		t.Fatalf("delete: %d %q", rec.Code, rec.Body.String())
+	}
+	if len(fields.calls) != 1 || fields.calls[0].identity != "id-1" || fields.calls[0].entity != "people" || fields.calls[0].id != "01f" {
+		t.Fatalf("calls %+v, want one delete of people/01f as id-1", fields.calls)
+	}
+	fields.answer = mcp.CRMAnswer{Status: http.StatusUnprocessableEntity, Body: json.RawMessage(`{"message":"\"Fonte\" è visibile e alcuni record hanno ancora un valore."}`)}
+	rec = crmSend(t, crmFieldsServer(fields), http.MethodDelete, "/api/crm/settings/fields/people/01f", "", "")
+	if rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), "è visibile") {
+		t.Fatalf("refused: %d %s", rec.Code, rec.Body.String())
 	}
 }
 
