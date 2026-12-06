@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Plus, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -27,6 +27,8 @@ import { crmErrorText } from './crmModel';
 import { CRMPipeline } from './CRMPipeline';
 import { CRMRecordPanel } from './CRMRecordPanel';
 import { CRMTable } from './CRMTable';
+import { CRMBulkBar } from './CRMBulkBar';
+import type { Picked } from './pickContext';
 import { CRMGlobalSearch } from './CRMGlobalSearch';
 import { CRMMyTasks } from './CRMMyTasks';
 import { CRMOverview } from './CRMOverview';
@@ -76,11 +78,25 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
   const { filter } = filters;
   // A record's id, NEW for the form of a new one, null for none.
   const [selected, setSelected] = useState<string | null>(null);
+  // The records picked for a bulk action. A new search, filter or tab drops them: an action must
+  // not reach records the list no longer shows.
+  const [picked, setPicked] = useState<ReadonlyMap<string, string>>(new Map());
+  const pick = useCallback((records: readonly Picked[], on: boolean) => {
+    setPicked((current) => {
+      const next = new Map(current);
+      for (const record of records) {
+        if (on) next.set(record.id, record.name);
+        else next.delete(record.id);
+      }
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     const timer = setTimeout(() => {
       setQ(search);
       setPage(1);
+      setPicked(new Map());
     }, SEARCH_DELAY_MS);
     return () => {
       clearTimeout(timer);
@@ -123,6 +139,7 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
     setPage(1);
     setSort(SORTS[next][0] ?? '');
     setFilters({ chosen: NO_FILTERS, filter: null });
+    setPicked(new Map());
   }
 
   function showBoard(next: Board) {
@@ -265,6 +282,22 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
           </Button>
         </div>
       )}
+      {board === null && !pipeline && picked.size > 0 && (
+        <CRMBulkBar
+          entity={entity}
+          picked={picked}
+          stages={stages}
+          onClear={() => {
+            setPicked(new Map());
+          }}
+          onDone={(succeeded) => {
+            pick(
+              succeeded.map((id) => ({ id, name: '' })),
+              false,
+            );
+          }}
+        />
+      )}
       <div className="flex min-h-0 min-w-0 flex-1">
         {board === null && !pipeline && (
           <CRMFilterSidebar
@@ -274,6 +307,7 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
             owned={entity === 'companies' && me !== null}
             onChange={(next) => {
               setFilters({ chosen: next, filter: listFilter(next, new Date(), choices, me) });
+              setPicked(new Map());
               setPage(1);
             }}
           />
@@ -313,6 +347,8 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
               toggles={toggles}
               tags={tags}
               selectedId={selected === NEW ? null : selected}
+              picked={picked}
+              onPick={pick}
               onOpen={setSelected}
               onPage={setPage}
             />

@@ -105,9 +105,9 @@ contact list: filters in a sidebar, tags as coloured chips, a bulk bar over a se
 
 ## Task 4: Act on several records
 
-- [ ] Cockpit: rows selected with a checkbox; a bar with the count, "Elimina" (one confirmation)
+- [x] Cockpit: rows selected with a checkbox; a bar with the count, "Elimina" (one confirmation)
   and, on deals, "Sposta in fase"; progress, a stop, and the records that failed named.
-- [ ] Live: three `[aura-misura]` contacts deleted at once; two deals moved.
+- [x] Live: three `[aura-misura]` contacts deleted at once; two deals moved.
 
 ## Task 5: The CRM on a phone
 

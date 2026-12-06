@@ -4410,6 +4410,20 @@ mie" listed exactly those two; the operator's "Le mie" listed none. Ownership re
 company deleted. This does not prove the lab VM, or owners on people and deals, which Relaticle
 does not have.
 
+**Acting on several records at once (prd.md §13, 2026-12-06).** A list's rows carry a box, and the
+header's box picks the page. A bar over the list counts the picked records and offers "Elimina",
+behind one confirmation that names the count, and on deals "Sposta in fase". A bulk action is a
+loop of the person's own single writes through the existing routes (`DELETE` and `PATCH
+/api/crm/{entity}/{id}`), one record at a time, with progress, a stop checked before each record,
+and the records that failed named; no batch endpoint and no new verb. Measured as Carla: three
+`[aura-misura]` contacts deleted at once (`DELETE` 200 ×3), two deals moved from Prospezione to
+Qualificazione (`PATCH` 200 ×2, the stage read back). Found while measuring: a click on a row's box
+also opened the record, because SVAR's row listener is native and sits below React's root, so a
+React `stopPropagation` arrives too late; the cell carries `data-action="ignore-click"`, the grid's
+own way out (`delegateEvent`, `@svar-ui/lib-react`). This does not prove the lab VM, a selection
+kept across pages (a new search, filter or list clears it; a page change does not, unmeasured), or
+a failure mid-loop on the live stack (unit-tested only).
+
 ### Mail accounts: connect and repair in Settings — measured 2026-11-23
 
 **Where accounts are managed.** Every identity adds and repairs its mailboxes in Settings → «Posta e calendario»
