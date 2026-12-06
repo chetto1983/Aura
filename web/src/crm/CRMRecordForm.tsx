@@ -132,7 +132,7 @@ export function CRMRecordForm({
             />
           </Field>
         ))}
-        {Object.entries(schema?.custom_fields ?? {}).map(([code, field]) => (
+        {Object.entries(schema.custom_fields).map(([code, field]) => (
           <Field key={code} id={`${base}-${code}`} label={field.name}>
             <FieldInput
               id={`${base}-${code}`}
