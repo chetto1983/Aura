@@ -51,6 +51,15 @@ naming them. No match: create, and write emails in lower case.
 - To add a link to an existing note or task without rewriting it: `attach-note-to-entities-tool`,
   `attach-task-to-entities-tool`.
 
+## Tasks: whose they are
+
+Relaticle assigns a new task to nobody, its writer included, and each person's "Le mie attività"
+lists only the tasks assigned to them. So every task you create names its assignees:
+- by default the person who asks: `assignee_ids: ["<user.id>"]` from `crm__who-ami-tool`, which
+  answers as the person you work for;
+- a colleague they name: that member's id from the same answer's `workspace_members`. A name that
+  matches several members, or none: ask, do not guess.
+
 ## Reading
 
 - One record with its relations: `get-<entity>-tool {id, include}`.

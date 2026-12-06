@@ -4355,13 +4355,24 @@ pipeline value as tiles that open their list; the pipeline by stage in the board
 stage colours of plan 4 (an empty stage at 0, a stage the settings do not name last), as bars of
 one hue for one measure, validated against each mode's surface; the reader's own tasks due (Scadute,
 Oggi, Prossimi 7 giorni, from the same read as "Le mie attività") and the team's from the summary.
-"Panoramica" is the first tab, but the CRM still opens on Contatti: making it the landing is the
-operator's call. Measured on the local stack as Carla, with two tasks of hers (overdue, today) and
+"Panoramica" is the first tab, and the CRM opens on it (the operator's decision, 2026-12-06). Measured on the local stack as Carla, with two tasks of hers (overdue, today) and
 one of Bruno's in two days: the tiles read 9, 6, 9 and 527.300; the ten stages matched
 `/api/crm/pipeline`, "Analisi della percezione" at 0; her tiles read 1, 1, 0; the team's line 1
 overdue and 2 within seven days (hers today and Bruno's), as the summary counted; the Scadute tile
 opened her list; the tasks were then deleted. This does not prove the lab VM, a truncated summary
 (over Relaticle's stage limit), or the amounts' currency, which Relaticle does not store.
+
+**A task the agent writes is the asker's (prd.md §13, 2026-12-06).** Relaticle assigns a new task
+to nobody, so one the agent created never showed in anyone's "Le mie attività". The operator chose
+that it be assigned: the crm-aura skill now has the agent name `assignee_ids` on every task, by
+default the person who asks (`crm__who-ami-tool`, which answers as that person through their own
+token), a colleague they name otherwise, and a question when a name is ambiguous. Measured with
+the model in the loop (`aura-model-in-the-loop`, the operator asking for a call-back to Giulia
+Rossetti due tomorrow): the new section reached the prompt, `who-ami-tool` answered the operator,
+`create-task-tool` with `assignee_ids` [the operator] and `people_ids` [Giulia] was accepted, and
+the operator's cockpit then showed it under "Prossimi 7 giorni", in the overview's tile and in "Le
+mie attività". This does not prove that a real model follows the skill: the replies were written
+by hand.
 
 ### Mail accounts: connect and repair in Settings — measured 2026-11-23
 
