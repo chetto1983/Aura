@@ -141,26 +141,34 @@ export function CRMRecordPanel({ entity, id, schema, onClose, onOpen }: Props) {
           </>
         )
       ) : creating || (editing && data !== undefined) ? (
-        <CRMRecordForm
-          key={`${entity}:${id ?? 'new'}`}
-          entity={entity}
-          id={id}
-          schema={schema}
-          start={startForm(entity, data, schema)}
-          onCancel={() => {
-            if (creating) onClose();
-            else setEditing(false);
-          }}
-          onSaved={saved}
-          onDeleted={() => {
-            onClose();
-            // Refetching the record would only ask the CRM for what it just deleted: a 422.
-            void client.invalidateQueries({
-              queryKey: ['crm'],
-              predicate: (query) => query.queryKey[3] !== id,
-            });
-          }}
-        />
+        // The form starts from the schema's fields: opened before the schema, it would start them
+        // empty and a save would send each one as cleared.
+        schema === undefined ? (
+          <p role="status" className="px-4 py-3 text-sm text-text-muted">
+            {t('crm.loading')}
+          </p>
+        ) : (
+          <CRMRecordForm
+            key={`${entity}:${id ?? 'new'}`}
+            entity={entity}
+            id={id}
+            schema={schema}
+            start={startForm(entity, data, schema)}
+            onCancel={() => {
+              if (creating) onClose();
+              else setEditing(false);
+            }}
+            onSaved={saved}
+            onDeleted={() => {
+              onClose();
+              // Refetching the record would only ask the CRM for what it just deleted: a 422.
+              void client.invalidateQueries({
+                queryKey: ['crm'],
+                predicate: (query) => query.queryKey[3] !== id,
+              });
+            }}
+          />
+        )
       ) : (
         data !== undefined && (
           <CRMRecordView entity={entity} record={data} schema={schema} onOpen={onOpen}>

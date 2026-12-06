@@ -40,7 +40,7 @@ interface Props {
   readonly entity: CRMKind;
   /** The record's id, null for a new one. */
   readonly id: string | null;
-  readonly schema: CRMSchema | undefined;
+  readonly schema: CRMSchema;
   readonly start: CRMForm;
   /** What a new record carries besides its fields: a note's or a task's link to the record it is
    * added on. */
@@ -71,17 +71,20 @@ export function CRMRecordForm({
 }: Props) {
   const { t } = useTranslation();
   const base = useId();
+  // The record as the form opened on it. A refetch while editing (another person's change) moves
+  // the start prop, not this: a save still sends only what this person changed.
+  const [origin] = useState(start);
   const [form, setForm] = useState(start);
   // Read off the record as it arrived, not the form: a rich text holding what the editor cannot
   // keep (an image, a heading, a table) is shown and never edited, so a save cannot erase it.
-  const locked = useMemo(() => lockedFields(start, schema), [start, schema]);
+  const locked = useMemo(() => lockedFields(origin, schema), [origin, schema]);
   const nameRef = useRef<HTMLInputElement>(null);
   // The form opens on a click (Edit, New contact): the name is where the typing starts.
   useEffect(() => {
     nameRef.current?.focus();
   }, []);
   const relations = FORM_RELATIONS[entity];
-  const write = formWrite(start, form, schema, id === null, entity);
+  const write = formWrite(origin, form, schema, id === null, entity);
   const save = useMutation({
     mutationFn: () =>
       id === null
