@@ -1,22 +1,23 @@
 import { crmBase, type CRMEntity } from '../crmApi';
 import { getJSON, sendJSON } from '@/api/json';
 
-/** "Impostazioni CRM": the pipeline's stages and each entity's custom fields, read and changed
- * through Relaticle's own actions. Only an Aura administrator, Relaticle's Admin, may change them;
+/** "Impostazioni CRM": each entity's custom fields and a choice field's options, the stages among
+ * them, read and changed through Relaticle's own actions. Only an Aura administrator, Relaticle's Admin, may change them;
  * anyone else gets `crm_forbidden`. */
 
-/** A pipeline stage as the stage settings read it: Relaticle's option, with its live deals. */
-export interface CRMStage {
+/** A choice field's option as the option settings read it: Relaticle's option, with the live
+ * records that hold it. The pipeline's stages are the deals' `stage` field's options. */
+export interface CRMOption {
   readonly id: string;
   readonly name: string;
   readonly color: string | null;
-  readonly deals: number;
+  readonly records: number;
 }
 
-/** The whole new list of stages, for Relaticle's SetCustomFieldOptions: an existing stage carries
- * its id and the name it was read with, `removed` the ids left out, `replacements` where a removed
- * stage's deals move. */
-export interface CRMStageChange {
+/** The whole new list of options, for Relaticle's SetCustomFieldOptions: an existing option
+ * carries its id and the name it was read with, `removed` the ids left out, `replacements` where a
+ * removed option's records move. */
+export interface CRMOptionChange {
   readonly options: readonly {
     readonly id?: string;
     readonly name: string;
@@ -26,18 +27,36 @@ export interface CRMStageChange {
   readonly replacements: Readonly<Record<string, string>>;
 }
 
-interface CRMStagesAnswer {
-  readonly data: { readonly stages: readonly CRMStage[] };
+/** Where an options editor reads and saves its list. */
+export interface CRMOptionsSource {
+  readonly key: readonly unknown[];
+  readonly fetch: () => Promise<readonly CRMOption[]>;
+  readonly save: (change: CRMOptionChange) => Promise<readonly CRMOption[]>;
 }
 
-const STAGES_URL = `${crmBase}/settings/stages`;
-
-export async function fetchCRMStages(): Promise<readonly CRMStage[]> {
-  return (await getJSON<CRMStagesAnswer>(STAGES_URL)).data.stages;
+interface CRMOptionsAnswer {
+  readonly data: { readonly options: readonly CRMOption[] };
 }
 
-export async function saveCRMStages(change: CRMStageChange): Promise<readonly CRMStage[]> {
-  return (await sendJSON<CRMStagesAnswer>('PUT', STAGES_URL, change)).data.stages;
+function optionsSource(key: readonly unknown[], url: string): CRMOptionsSource {
+  return {
+    key,
+    fetch: async () => (await getJSON<CRMOptionsAnswer>(url)).data.options,
+    save: async (change) => (await sendJSON<CRMOptionsAnswer>('PUT', url, change)).data.options,
+  };
+}
+
+export const stagesSource = optionsSource(
+  ['crm', 'settings', 'stages'],
+  `${crmBase}/settings/stages`,
+);
+
+/** A choice field's options, any of the three entities'. */
+export function fieldOptionsSource(entity: CRMEntity, id: string): CRMOptionsSource {
+  return optionsSource(
+    ['crm', 'settings', 'options', entity, id],
+    `${fieldsURL(entity)}/${encodeURIComponent(id)}/options`,
+  );
 }
 
 /** A custom field, hidden ones included. A system field keeps its name and stays shown. */
@@ -53,6 +72,15 @@ export interface CRMField {
 /** The types a new field takes, each one the record panel edits. */
 export const NEW_FIELD_TYPES = ['text', 'number', 'date', 'select'] as const;
 export type CRMNewFieldType = (typeof NEW_FIELD_TYPES)[number];
+
+/** The types whose options the administrator edits: Relaticle's CreateCustomField::CHOICE_TYPES. */
+export const CHOICE_FIELD_TYPES: readonly string[] = [
+  'select',
+  'multi-select',
+  'radio',
+  'checkbox-list',
+  'toggle-buttons',
+];
 
 export interface CRMNewField {
   readonly name: string;

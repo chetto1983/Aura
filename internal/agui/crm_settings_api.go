@@ -8,16 +8,19 @@ import (
 	"github.com/chetto1983/aura/internal/mcp"
 )
 
-// CRMStageSettings reads and changes the pipeline's stages as the identity in ctx
-// (internal/agent/mcptools/crm_stages.go). Relaticle lets only its Admin change them, and an Aura
-// administrator is seated Admin on each call, so this route gates nothing itself.
-type CRMStageSettings interface {
+// CRMOptionSettings reads and changes a choice field's options, the pipeline's stages among them,
+// as the identity in ctx (internal/agent/mcptools/crm_options.go). Relaticle lets only its Admin
+// change them, and an Aura administrator is seated Admin on each call, so these routes gate
+// nothing themselves.
+type CRMOptionSettings interface {
 	Stages(ctx context.Context) (mcp.CRMAnswer, error)
-	SetStages(ctx context.Context, change mcp.CRMStageChange) (mcp.CRMAnswer, error)
+	SetStages(ctx context.Context, change mcp.CRMOptionChange) (mcp.CRMAnswer, error)
+	FieldOptions(ctx context.Context, entity, id string) (mcp.CRMAnswer, error)
+	SetFieldOptions(ctx context.Context, entity, id string, change mcp.CRMOptionChange) (mcp.CRMAnswer, error)
 }
 
 // CRMFieldSettings reads and changes an entity's custom fields as the identity in ctx
-// (internal/agent/mcptools/crm_fields.go), with the same containment as the stages.
+// (internal/agent/mcptools/crm_fields.go), with the same containment as the options.
 type CRMFieldSettings interface {
 	Fields(ctx context.Context, entity string) (mcp.CRMAnswer, error)
 	CreateField(ctx context.Context, entity string, field mcp.CRMFieldCreate) (mcp.CRMAnswer, error)
@@ -25,9 +28,9 @@ type CRMFieldSettings interface {
 	DeleteField(ctx context.Context, entity, id string) (mcp.CRMAnswer, error)
 }
 
-// SetCRMStages wires the stage settings. Until then their routes answer 503.
-func (s *Server) SetCRMStages(stages CRMStageSettings) {
-	s.crmStages = stages
+// SetCRMOptions wires the option settings. Until then their routes answer 503.
+func (s *Server) SetCRMOptions(options CRMOptionSettings) {
+	s.crmOptions = options
 }
 
 // SetCRMFields wires the field settings. Until then their routes answer 503.
@@ -47,6 +50,8 @@ func (s *Server) registerCRMSettingsRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+crmFieldsPath, s.crmRoute(s.handleCRMCreateField))
 	mux.HandleFunc("PATCH "+crmFieldsPath+"/{id}", s.crmRoute(s.handleCRMUpdateField))
 	mux.HandleFunc("DELETE "+crmFieldsPath+"/{id}", s.crmRoute(s.handleCRMDeleteField))
+	mux.HandleFunc("GET "+crmFieldsPath+"/{id}/options", s.crmRoute(s.handleCRMFieldOptions))
+	mux.HandleFunc("PUT "+crmFieldsPath+"/{id}/options", s.crmRoute(s.handleCRMSetFieldOptions))
 }
 
 func writeCRMSettingsUnwired(w http.ResponseWriter) {
@@ -63,25 +68,49 @@ func decodeCRMSettings(w http.ResponseWriter, r *http.Request, into any) bool {
 }
 
 func (s *Server) handleCRMStages(w http.ResponseWriter, r *http.Request) {
-	if s.crmStages == nil {
+	if s.crmOptions == nil {
 		writeCRMSettingsUnwired(w)
 		return
 	}
-	answer, err := s.crmStages.Stages(r.Context())
+	answer, err := s.crmOptions.Stages(r.Context())
 	writeCRMSettingsAnswer(w, "stages", answer, err)
 }
 
 func (s *Server) handleCRMSetStages(w http.ResponseWriter, r *http.Request) {
-	if s.crmStages == nil {
+	s.setCRMOptions(w, r, "stages", func(ctx context.Context, change mcp.CRMOptionChange) (mcp.CRMAnswer, error) {
+		return s.crmOptions.SetStages(ctx, change)
+	})
+}
+
+func (s *Server) handleCRMFieldOptions(w http.ResponseWriter, r *http.Request) {
+	if s.crmOptions == nil {
 		writeCRMSettingsUnwired(w)
 		return
 	}
-	var change mcp.CRMStageChange
+	answer, err := s.crmOptions.FieldOptions(r.Context(), r.PathValue("entity"), r.PathValue("id"))
+	writeCRMSettingsAnswer(w, "options", answer, err)
+}
+
+func (s *Server) handleCRMSetFieldOptions(w http.ResponseWriter, r *http.Request) {
+	s.setCRMOptions(w, r, "options", func(ctx context.Context, change mcp.CRMOptionChange) (mcp.CRMAnswer, error) {
+		return s.crmOptions.SetFieldOptions(ctx, r.PathValue("entity"), r.PathValue("id"), change)
+	})
+}
+
+// setCRMOptions decodes a whole new list of options and sends it with set.
+func (s *Server) setCRMOptions(w http.ResponseWriter, r *http.Request, what string,
+	set func(context.Context, mcp.CRMOptionChange) (mcp.CRMAnswer, error),
+) {
+	if s.crmOptions == nil {
+		writeCRMSettingsUnwired(w)
+		return
+	}
+	var change mcp.CRMOptionChange
 	if !decodeCRMSettings(w, r, &change) {
 		return
 	}
-	answer, err := s.crmStages.SetStages(r.Context(), change)
-	writeCRMSettingsAnswer(w, "stages", answer, err)
+	answer, err := set(r.Context(), change)
+	writeCRMSettingsAnswer(w, what, answer, err)
 }
 
 func (s *Server) handleCRMFields(w http.ResponseWriter, r *http.Request) {

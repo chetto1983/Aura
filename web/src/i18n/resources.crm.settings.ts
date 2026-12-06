@@ -1,4 +1,6 @@
-/** "Impostazioni CRM": the pipeline's stages and the custom fields, under crm.stages and crm.fields. */
+/** "Impostazioni CRM": the pipeline's stages, a choice field's choices and the custom fields, under
+ * crm.stages, crm.choices and crm.fields. The stages and the choices share their keys: one editor
+ * speaks either. */
 export const stagesEn = {
   open: 'Stages',
   title: 'CRM settings: pipeline stages',
@@ -6,8 +8,8 @@ export const stagesEn = {
     'Rename, reorder, add or remove the stages. The deals of a stage you remove move to another one.',
   name: 'Name of stage {{n}}',
   new: 'new',
-  deals_one: '{{count}} deal',
-  deals_other: '{{count}} deals',
+  records_one: '{{count}} deal',
+  records_other: '{{count}} deals',
   up: 'Move {{name}} up',
   down: 'Move {{name}} down',
   remove: 'Remove {{name}}',
@@ -27,6 +29,35 @@ export const stagesEn = {
   saving: 'Saving…',
 };
 
+export const choicesEn = {
+  open: 'Choices',
+  openFor: 'Choices of {{name}}',
+  title: 'CRM settings: choices of {{name}}',
+  description:
+    'Rename, reorder, add or remove the choices. The records holding a choice you remove move to another one.',
+  name: 'Name of choice {{n}}',
+  new: 'new',
+  records_one: '{{count}} record',
+  records_other: '{{count}} records',
+  up: 'Move {{name}} up',
+  down: 'Move {{name}} down',
+  remove: 'Remove {{name}}',
+  addName: 'New choice',
+  add: 'Add',
+  moveFrom_one: '«{{name}}» is held by {{count}} record: move it to',
+  moveFrom_other: '«{{name}}» is held by {{count}} records: move them to',
+  moveTo: 'Where the records of {{name}} go',
+  choose: 'Choose where',
+  problem: {
+    blank: 'Every choice needs a name.',
+    duplicate: 'Two choices have the same name.',
+    move: 'Choose where the records of each removed choice go.',
+  },
+  cancel: 'Cancel',
+  save: 'Save',
+  saving: 'Saving…',
+};
+
 export const fieldsEn = {
   open: 'Fields',
   title: {
@@ -35,7 +66,7 @@ export const fieldsEn = {
     opportunities: 'CRM settings: deal fields',
   },
   description:
-    'Add, rename, hide, show or delete a field. A hidden field leaves the forms and the assistant; its values stay.',
+    'Add, rename, hide, show or delete a field, or edit a choice field’s choices. A hidden field leaves the forms and the assistant; its values stay.',
   name: 'Name of the field {{name}}',
   rename: 'Rename {{name}}',
   hide: 'Hide {{name}}',
@@ -88,8 +119,8 @@ export const stagesIt = {
     'Rinomina, riordina, aggiungi o togli le fasi. Gli affari di una fase tolta passano a un’altra fase.',
   name: 'Nome della fase {{n}}',
   new: 'nuova',
-  deals_one: '{{count}} affare',
-  deals_other: '{{count}} affari',
+  records_one: '{{count}} affare',
+  records_other: '{{count}} affari',
   up: 'Sposta su {{name}}',
   down: 'Sposta giù {{name}}',
   remove: 'Togli {{name}}',
@@ -109,6 +140,35 @@ export const stagesIt = {
   saving: 'Salvataggio…',
 };
 
+export const choicesIt = {
+  open: 'Scelte',
+  openFor: 'Scelte di {{name}}',
+  title: 'Impostazioni CRM: scelte di {{name}}',
+  description:
+    'Rinomina, riordina, aggiungi o togli le scelte. I record con una scelta tolta passano a un’altra scelta.',
+  name: 'Nome della scelta {{n}}',
+  new: 'nuova',
+  records_one: '{{count}} record',
+  records_other: '{{count}} record',
+  up: 'Sposta su {{name}}',
+  down: 'Sposta giù {{name}}',
+  remove: 'Togli {{name}}',
+  addName: 'Nuova scelta',
+  add: 'Aggiungi',
+  moveFrom_one: '«{{name}}» è in {{count}} record: spostalo in',
+  moveFrom_other: '«{{name}}» è in {{count}} record: spostali in',
+  moveTo: 'Dove vanno i record di {{name}}',
+  choose: 'Scegli dove',
+  problem: {
+    blank: 'Ogni scelta ha bisogno di un nome.',
+    duplicate: 'Due scelte hanno lo stesso nome.',
+    move: 'Scegli dove vanno i record di ogni scelta tolta.',
+  },
+  cancel: 'Annulla',
+  save: 'Salva',
+  saving: 'Salvataggio…',
+};
+
 export const fieldsIt = {
   open: 'Campi',
   title: {
@@ -117,7 +177,7 @@ export const fieldsIt = {
     opportunities: 'Impostazioni CRM: campi delle trattative',
   },
   description:
-    'Aggiungi, rinomina, nascondi, mostra o elimina un campo. Un campo nascosto esce dai moduli e dall’assistente; i suoi valori restano.',
+    'Aggiungi, rinomina, nascondi, mostra o elimina un campo, o cambia le scelte di un campo a scelta. Un campo nascosto esce dai moduli e dall’assistente; i suoi valori restano.',
   name: 'Nome del campo {{name}}',
   rename: 'Rinomina {{name}}',
   hide: 'Nascondi {{name}}',

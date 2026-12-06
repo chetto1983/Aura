@@ -4272,6 +4272,24 @@ once hidden, and his record no longer carried its code; Carla's `DELETE` on an e
 companies (member 403, shown with a value 422, hidden 204, 0 values left). This does not prove the
 lab VM.
 
+**The administrator edits a choice field's choices; the stages are one such field (prd.md §13,
+2026-12-06).** The stage editor already did what any choice field needs, so the overlay's stage
+endpoint became `OptionsController`, which also answers `GET|PUT
+/api/v1/aura/fields/{entity}/{field}/options` for any field of the three entities, through the same
+`SetCustomFieldOptions`; `aura/stages` stays as its case for the deals' `stage`. Both answer
+`{options: [{id, name, color, records}]}`: the stage list's `stages` and `deals` keys are gone, and
+the daemon, the agent and the cockpit read the one shape. The daemon serves
+`GET|PUT /api/crm/settings/fields/{entity}/{id}/options` beside `/settings/stages`; the cockpit's
+"Campi" dialog opens the same editor in place for a choice field ("Scelte di …"), in a record's
+words instead of a deal's. Measured on the local stack: `[aura-misura] Canale` added with Fiera,
+Web, Telefono; Marco Ferraris on Fiera, Laura Bianchi on Web; from the dialog Web renamed "Sito
+web", Telefono moved up, "Passaparola" added, Fiera removed with its record moved to "Sito web".
+The CRM then read Telefono 0, "Sito web" 2 (Web's id), Passaparola 0; Carla's record panel showed
+Marco on "Sito web", and his history "Fiera → Sito web"; her `PUT` answered 403. A text field's
+options read empty and a change to them is refused in Italian (422). The "Fasi" dialog still reads
+the ten stages with their deals. This does not prove the lab VM, or the types the cockpit cannot
+create (multi-select, radio, checkbox list, toggle buttons), which reach the same action.
+
 ### Mail accounts: connect and repair in Settings — measured 2026-11-23
 
 **Where accounts are managed.** Every identity adds and repairs its mailboxes in Settings → «Posta e calendario»

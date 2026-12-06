@@ -8,6 +8,19 @@ const FIELDS = [
   { id: 'em', code: 'emails', name: 'Email', type: 'email', active: true, system: true },
   { id: 'jt', code: 'job_title', name: 'Qualifica', type: 'text', active: true, system: false },
   { id: 'fo', code: 'fonte', name: 'Fonte', type: 'text', active: false, system: false },
+  {
+    id: 'fc',
+    code: 'fase_cliente',
+    name: 'Fase cliente',
+    type: 'select',
+    active: true,
+    system: false,
+  },
+];
+
+const CHOICES = [
+  { id: 'nuo', name: 'Nuovo', color: null, records: 2 },
+  { id: 'fed', name: 'Fedele', color: null, records: 0 },
 ];
 
 interface Sent {
@@ -38,6 +51,8 @@ function stubServer(
             }),
           ),
         );
+      if (url.endsWith('/options') && method === 'GET')
+        return Promise.resolve(new Response(JSON.stringify({ data: { options: CHOICES } })));
       if (url.includes('/api/crm/settings/fields/people')) {
         sent.push({
           method,
@@ -250,5 +265,38 @@ describe('CRMFieldSettings', () => {
     expect(
       within(dialog).getByRole<HTMLInputElement>('textbox', { name: 'Nome del campo Fonte' }).value,
     ).toBe('Canale');
+  });
+
+  it('edits a choice field’s choices in the dialog, then goes back to the fields', async () => {
+    const sent = stubServer(true, { status: 200, body: { data: { options: CHOICES } } });
+    const dialog = await openFields();
+    expect(within(dialog).queryByRole('button', { name: 'Scelte di Qualifica' })).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Scelte di Fase cliente' }));
+    const choices = await within(dialog).findByRole('region', {
+      name: 'Impostazioni CRM: scelte di Fase cliente',
+    });
+    expect(await within(choices).findByText('2 record')).toBeTruthy();
+    fireEvent.change(within(choices).getByRole('textbox', { name: 'Nome della scelta 2' }), {
+      target: { value: 'Abituale' },
+    });
+    fireEvent.click(within(choices).getByRole('button', { name: 'Togli Nuovo' }));
+    expect(within(choices).getByText('«Nuovo» è in 2 record: spostali in')).toBeTruthy();
+    fireEvent.click(
+      within(choices).getByRole('combobox', { name: 'Dove vanno i record di Nuovo' }),
+    );
+    fireEvent.click(await screen.findByRole('option', { name: 'Abituale' }));
+    fireEvent.click(within(choices).getByRole('button', { name: 'Salva' }));
+    await within(dialog).findByRole('textbox', { name: 'Nome del campo Qualifica' });
+    expect(writes(sent)).toEqual([
+      {
+        method: 'PUT',
+        url: '/api/crm/settings/fields/people/fc/options',
+        body: {
+          options: [{ id: 'fed', name: 'Abituale', was: 'Fedele' }],
+          removed: ['nuo'],
+          replacements: { nuo: 'fed' },
+        },
+      },
+    ]);
   });
 });

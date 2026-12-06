@@ -86,9 +86,12 @@ Neither has a CRM or an administrator's editor for a sidecar's custom fields (re
   `internal/agui/crm_settings_api.go`; `web/src/api/json.ts`; `web/src/crm/settings/`
   (`settingsApi.ts`, `CRMFieldDelete.tsx`, `CRMFieldSettings.tsx`); the live leg in
   `internal/webauth/mcp_crm_settings_live_integration_test.go`.
-- Task 4: the overlay's `StagesController.php` (renamed for what it serves) and `routes/aura.php`;
-  `internal/agent/mcptools/crm_stages.go`; `internal/agui/crm_settings_api.go`;
-  `web/src/crm/settings/`.
+- Task 4: the overlay's `StagesController.php`, renamed `OptionsController.php`, its
+  `Concerns/FindsWorkspaceFields.php` shared with `FieldsController.php`, and `routes/aura.php`;
+  `internal/agent/mcptools/crm_stages.go`, renamed `crm_options.go`; `internal/mcp/crm_records.go`
+  (`CRMOptionChange`, `CRMOption`); `internal/agui/crm_settings_api.go`; `web/src/crm/settings/`
+  (`CRMOptionsEditor.tsx` from the stage dialog, `optionDraft.ts` from `stageDraft.ts`,
+  `settingsApi.ts`, `CRMStageSettings.tsx`, `CRMFieldSettings.tsx`) and the `crm.choices` words.
 - Task 5: `web/src/crm/settings/` (the editor's palette), `web/src/crm/CRMPipeline.tsx` and
   `crmModel.ts` (the column's colour).
 
@@ -124,10 +127,10 @@ Neither has a CRM or an administrator's editor for a sidecar's custom fields (re
 
 ## Task 4: Edit a choice field's choices
 
-- [ ] Overlay: the options endpoint for any choice field (decision 4).
-- [ ] Daemon: `GET|PUT /api/crm/settings/fields/{entity}/{id}/options`.
-- [ ] Cockpit: "Scelte" on a choice field opens the stage editor for it.
-- [ ] Live: a choice renamed, reordered, added and removed with its records moved, seen in Carla's
+- [x] Overlay: the options endpoint for any choice field (decision 4).
+- [x] Daemon: `GET|PUT /api/crm/settings/fields/{entity}/{id}/options`.
+- [x] Cockpit: "Scelte" on a choice field opens the stage editor for it.
+- [x] Live: a choice renamed, reordered, added and removed with its records moved, seen in Carla's
   record panel. Verification file.
 
 ## Task 5: Stage colours

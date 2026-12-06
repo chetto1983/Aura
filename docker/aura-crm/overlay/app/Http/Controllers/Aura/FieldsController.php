@@ -7,12 +7,12 @@ namespace App\Http\Controllers\Aura;
 use App\Actions\CustomFields\CreateCustomField;
 use App\Actions\CustomFields\DeleteCustomField;
 use App\Actions\CustomFields\UpdateCustomField;
+use App\Http\Controllers\Aura\Concerns\FindsWorkspaceFields;
 use App\Models\CustomField;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Relaticle\CustomFields\Models\Scopes\CustomFieldsActivableScope;
 
 /**
  * An entity's custom fields for Aura's "Impostazioni CRM": every field, hidden ones included, and
@@ -23,6 +23,8 @@ use Relaticle\CustomFields\Models\Scopes\CustomFieldsActivableScope;
  */
 final readonly class FieldsController
 {
+    use FindsWorkspaceFields;
+
     public function index(Request $request, string $entity): JsonResponse
     {
         $fields = $this->fields($request->user(), $entity)->orderBy('sort_order')->get();
@@ -55,26 +57,6 @@ final readonly class FieldsController
         $delete->execute($user, $this->definition($user, $entity, $field));
 
         return response()->noContent();
-    }
-
-    private function definition(User $user, string $entity, string $field): CustomField
-    {
-        $definition = $this->fields($user, $entity)->whereKey($field)->first();
-        abort_unless($definition instanceof CustomField, 404);
-
-        return $definition;
-    }
-
-    /** @return \Illuminate\Database\Eloquent\Builder<CustomField> */
-    private function fields(User $user, string $entity)
-    {
-        $workspaceId = $user->currentWorkspace?->getKey();
-        abort_if($workspaceId === null, 404);
-
-        return CustomField::query()
-            ->withoutGlobalScope(CustomFieldsActivableScope::class)
-            ->where('tenant_id', $workspaceId)
-            ->where('entity_type', $entity);
     }
 
     /** @return array<string, mixed> */

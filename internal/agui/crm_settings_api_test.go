@@ -14,8 +14,9 @@ import (
 type stubStages struct {
 	answer   mcp.CRMAnswer
 	err      error
-	changes  []mcp.CRMStageChange
+	changes  []mcp.CRMOptionChange
 	identity []string
+	fields   []string // entity/id of each field-options call
 }
 
 func (s *stubStages) Stages(ctx context.Context) (mcp.CRMAnswer, error) {
@@ -23,22 +24,58 @@ func (s *stubStages) Stages(ctx context.Context) (mcp.CRMAnswer, error) {
 	return s.answer, s.err
 }
 
-func (s *stubStages) SetStages(ctx context.Context, change mcp.CRMStageChange) (mcp.CRMAnswer, error) {
+func (s *stubStages) SetStages(ctx context.Context, change mcp.CRMOptionChange) (mcp.CRMAnswer, error) {
 	s.identity = append(s.identity, identityctx.IdentityID(ctx))
 	s.changes = append(s.changes, change)
 	return s.answer, s.err
 }
 
-func crmStagesServer(stages CRMStageSettings) http.Handler {
+func (s *stubStages) FieldOptions(ctx context.Context, entity, id string) (mcp.CRMAnswer, error) {
+	s.fields = append(s.fields, entity+"/"+id)
+	return s.Stages(ctx)
+}
+
+func (s *stubStages) SetFieldOptions(ctx context.Context, entity, id string, change mcp.CRMOptionChange) (mcp.CRMAnswer, error) {
+	s.fields = append(s.fields, entity+"/"+id)
+	return s.SetStages(ctx, change)
+}
+
+func crmStagesServer(stages CRMOptionSettings) http.Handler {
 	s := NewServer(&scriptedRunner{}, &fakeConvStore{}, ServerConfig{})
 	s.SetCRM(&stubCRM{})
 	if stages != nil {
-		s.SetCRMStages(stages)
+		s.SetCRMOptions(stages)
 	}
 	return s.Mux()
 }
 
-const stagesList = `{"data":{"stages":[{"id":"01a","name":"Prospezione","color":"#9b69ff","deals":3}]}}`
+// A choice field's options take the same path as the stages, named by entity and field.
+func TestCRMFieldOptionsReadAndChangeAsTheIdentity(t *testing.T) {
+	options := &stubStages{answer: mcp.CRMAnswer{Status: http.StatusOK, Body: json.RawMessage(stagesList)}}
+	handler := crmStagesServer(options)
+	if rec := crmSend(t, handler, http.MethodGet, "/api/crm/settings/fields/people/01f/options", "", ""); rec.Code != http.StatusOK || rec.Body.String() != stagesList {
+		t.Fatalf("read: %d %s", rec.Code, rec.Body.String())
+	}
+	rec := crmSend(t, handler, http.MethodPut, "/api/crm/settings/fields/companies/01f/options", "application/json",
+		`{"options":[{"id":"01a","name":"Fiera","was":"Fiera"},{"name":"Web"}],"removed":[]}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("change: %d %s", rec.Code, rec.Body.String())
+	}
+	if strings.Join(options.fields, " ") != "people/01f companies/01f" || strings.Join(options.identity, " ") != "id-1 id-1" {
+		t.Fatalf("calls %v as %v", options.fields, options.identity)
+	}
+	if len(options.changes) != 1 || len(options.changes[0].Options) != 2 || options.changes[0].Options[1].Name != "Web" {
+		t.Fatalf("change %+v", options.changes)
+	}
+	if rec := crmSend(t, handler, http.MethodPut, "/api/crm/settings/fields/people/01f/options", "application/json", `{"options":"x"}`); rec.Code != http.StatusBadRequest {
+		t.Fatalf("a bad body: %d, want 400", rec.Code)
+	}
+	if rec := crmSend(t, crmStagesServer(nil), http.MethodGet, "/api/crm/settings/fields/people/01f/options", "", ""); rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("unwired: %d, want 503", rec.Code)
+	}
+}
+
+const stagesList = `{"data":{"options":[{"id":"01a","name":"Prospezione","color":"#9b69ff","records":3}]}}`
 
 func TestCRMStagesReadAndChangeAsTheIdentity(t *testing.T) {
 	stages := &stubStages{answer: mcp.CRMAnswer{Status: http.StatusOK, Body: json.RawMessage(stagesList)}}
@@ -51,8 +88,8 @@ func TestCRMStagesReadAndChangeAsTheIdentity(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("change: %d %s", rec.Code, rec.Body.String())
 	}
-	want := mcp.CRMStageChange{
-		Options:      []mcp.CRMStageOption{{ID: "01a", Name: "Contatto", Was: "Prospezione"}, {Name: "Nuova"}},
+	want := mcp.CRMOptionChange{
+		Options:      []mcp.CRMOption{{ID: "01a", Name: "Contatto", Was: "Prospezione"}, {Name: "Nuova"}},
 		Removed:      []string{"01b"},
 		Replacements: map[string]string{"01b": "01a"},
 	}
