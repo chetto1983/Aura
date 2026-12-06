@@ -44,3 +44,36 @@ forgotten; 0 `[aura-misura]` fields left.
 - That every Relaticle tool sends a JSON-object text equal to its structured content. Those built
   with `Response::structured` do by construction (`json_encode` of the same array); a tool whose
   text is prose keeps its structured content, as the test shows.
+
+# Task 2: the CRM's refusals in Italian (2026-12-06)
+
+## Tree and stack
+
+- The working tree of this task's commit, on `3a3f44b`; the daemon of Task 1 (this task changes no
+  Go or web code).
+- The container and stack of Task 1, Relaticle rebuilt from the tree. The build's
+  `lang_parity.php` passed after the keys joined `lang/en.json`; before, it failed with "23
+  Italian translation problem(s)", each "is gone from the English".
+- `dockerd` reached the two-hour limit of a background command during the run and stopped every
+  container; they were started again and the run went on.
+
+## What was measured
+
+| Step | What happened | Evidence |
+|---|---|---|
+| Two administrator sessions: B adds `[aura-misura] Doppio`; A, on the list it read, adds `[AURA-MISURA] DOPPIO` | A's dialog: "Il CRM ha rifiutato la richiesta: Esiste già un campo chiamato "[AURA-MISURA] DOPPIO" su people. I nomi dei campi devono essere unici per entità. Scegli un altro nome, oppure modifica il campo esistente." | Playwright, `t2-duplicate.png` |
+| `PATCH /api/crm/settings/fields/people/<Email>` `{"name":"Posta"}` from the operator's page | 422 `crm_refused`, "I campi di sistema mantengono il loro nome e non si possono nascondere. …" | `fetch` in the page |
+| `CustomFieldDefinitionValidator::forCreate` with two faults, then three | "I nomi dei campi devono avere al massimo 50 caratteri. (e 1 altro errore)"; "… (e altri 2 errori)" | `php artisan tinker` |
+| `forDelete` on Email | ""Email" è un campo di sistema e non si può eliminare." | `php artisan tinker` |
+| A choice field without choices, and a 300-character name, through the daemon's route | 400 `invalid_body`, in English, from the daemon's own bounds (`checkFieldCreate`): the cockpit's form never sends them | `fetch` in the page |
+
+Cleanup: `[aura-misura] Doppio` deleted, the workspace's schema cache forgotten; 0 `[aura-misura]`
+fields left.
+
+## What this does not prove
+
+- The lab VM.
+- The entity in a message is Relaticle's code (`people`), not its Italian name.
+- Relaticle's settings messages (`CustomFieldSettingsSchema::messages`), which the cockpit never
+  sends; the agent could reach them.
+- The field cap (50 per entity), not reached.
