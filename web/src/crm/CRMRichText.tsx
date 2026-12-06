@@ -1,4 +1,4 @@
-import { imagesNamed } from '@/components/mailHtml';
+import { htmlWithImagesNamed } from '@/components/mailHtml';
 import { RichTextEditor } from '@/components/RichTextEditor';
 
 /** A CRM rich text as stored, read only. The editor keeps no image, so each is named in its
@@ -16,7 +16,7 @@ export function CRMRichText({
     <RichTextEditor
       readOnly
       format="html"
-      value={imagesNamed(value)}
+      value={htmlWithImagesNamed(value)}
       onChange={() => undefined}
       label={label}
       contentClassName={`${className} [&_a]:text-text [&_a]:underline`}

@@ -44,7 +44,7 @@ export function blankHtml(html: string): boolean {
 
 /** `html` with each image written as its name ("🖼 logo.png"), for an editor that keeps no
  * image: the reader sees that one is there. The name is the image's alt, else its file. */
-export function imagesNamed(html: string): string {
+export function htmlWithImagesNamed(html: string): string {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const images = [...doc.body.querySelectorAll('img')];
   if (images.length === 0) return html;
