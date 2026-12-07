@@ -127,6 +127,17 @@ describe('CRMFieldSettings', () => {
     expect(within(dialog).getByRole('button', { name: 'Mostra Fonte' })).toBeTruthy();
   });
 
+  // A system field has no delete and a text field no choices: their rows ran wider names (2026-12-07).
+  it('gives every row as many cells, so the names line up', async () => {
+    stubServer(true, { status: 200, body: {} });
+    const dialog = await openFields();
+    const cells = within(dialog)
+      .getAllByRole('listitem')
+      .map((row) => row.querySelector('form')?.children.length);
+    expect(cells.length).toBeGreaterThan(2);
+    expect(new Set(cells).size).toBe(1);
+  });
+
   it('renames, hides and shows a field, each change on its own', async () => {
     const sent = stubServer(true, { status: 200, body: { data: FIELDS[1] } });
     const dialog = await openFields();

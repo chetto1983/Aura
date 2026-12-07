@@ -110,7 +110,8 @@ function FieldsEditor({ entity }: { readonly entity: CRMEntity }) {
   }
   return (
     <div className="grid gap-4">
-      <ul className="grid max-h-80 gap-1.5 overflow-y-auto">
+      {/* -m-1 p-1: the scroll box would cut the focus ring of the inputs at its edges. */}
+      <ul className="-m-1 grid max-h-80 gap-1.5 overflow-y-auto p-1">
         {fields.data.map((field) => (
           <FieldRow
             key={field.id}
@@ -152,6 +153,7 @@ function FieldRow({
   });
   const problem = renameProblem(fields, field, name);
   const shown = field.active;
+  const anyChoices = fields.some((other) => CHOICE_FIELD_TYPES.includes(other.type));
   return (
     <li className="grid gap-1">
       <form
@@ -197,7 +199,7 @@ function FieldRow({
         >
           {shown ? <Eye aria-hidden="true" /> : <EyeOff aria-hidden="true" />}
         </Button>
-        {CHOICE_FIELD_TYPES.includes(field.type) && (
+        {CHOICE_FIELD_TYPES.includes(field.type) ? (
           <Button
             type="button"
             size="icon"
@@ -210,8 +212,14 @@ function FieldRow({
           >
             <ListOrdered aria-hidden="true" />
           </Button>
+        ) : (
+          anyChoices && <EmptyAction />
         )}
-        {!field.system && <CRMFieldDelete entity={entity} field={field} onDeleted={changed} />}
+        {field.system ? (
+          <EmptyAction />
+        ) : (
+          <CRMFieldDelete entity={entity} field={field} onDeleted={changed} />
+        )}
       </form>
       {problem === 'duplicate' && (
         <p role="status" className="text-xs text-text-muted">
@@ -225,6 +233,11 @@ function FieldRow({
       )}
     </li>
   );
+}
+
+/** The room of an icon button a row does not have, so every row's name is as wide as the others. */
+function EmptyAction() {
+  return <span aria-hidden="true" className="h-[44px] w-[44px] shrink-0" />;
 }
 
 function NewFieldForm({

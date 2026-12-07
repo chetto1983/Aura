@@ -96,7 +96,7 @@ function OptionsForm({ read, source, words, onDone }: EditorProps & { readonly r
         if (problem === null) save.mutate();
       }}
     >
-      <ol className="grid max-h-80 gap-1.5 overflow-y-auto">
+      <ol className="-m-1 grid max-h-80 gap-1.5 overflow-y-auto p-1">
         {draft.map((option, index) => (
           <li key={option.key} className="flex items-center gap-1.5">
             {colors && (
