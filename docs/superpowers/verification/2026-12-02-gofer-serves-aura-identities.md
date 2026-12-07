@@ -241,11 +241,11 @@ The CalDAV create fix (upstream PR cristianadrielbraun/gofer#195) is cherry-pick
 
 **Cleanup.** The test event was deleted, `mail` was disabled again, and no approval card was left pending.
 
-**Finding (fork, Minor).** `create_event` and `update_event` pass a non-UUID `request_id` to Gofer's form unchanged. Gofer refuses it with a message written for its web UI ("reopen New event"), which tells an agent nothing. The MCP layer should validate it and say "must be a UUID, or omit it". It fails closed, and it will be fixed on the next fork commit that touches the file.
+**Finding (fork, Minor).** `create_event` passes a non-UUID `request_id` to Gofer's form unchanged. Only `create_event` takes a `request_id` from the model: `update_event` uses the one stored with the event's edit data. Gofer refuses it with a message written for its web UI ("reopen New event"), which tells an agent nothing. The cost is also an approval card spent on a call that cannot succeed. The MCP layer should validate it and say "must be a UUID, or omit it". It fails closed, and it will be fixed on the next fork commit that touches the file.
 
 ### What the aura.5 run does not prove
 
 - **Sign-in policy enforcement on MCP tokens.** Required 2FA, session lifetime and "sign them out now" are upstream's new policies. Read-through of the code says the fork's MCP tokens outlive them, which is an open question for the operator. This run did not exercise it.
 - **Upstream's admin roles and the new admin console.** Neither was driven through the UI.
-- **Two upstream handler tests that fail under `-race`.** They fail on upstream 1d17c000 too, and pass without race. The race-only defect is upstream's, and this run does not cover it.
+- **Two upstream handler tests that depend on test order.** `TestCalendarGuestCalDAVSchedulingAndDurableFallback` and `TestCalDAVInvitationAddUpdateAndCancel` fail when run alone, with and without `-race`, on the fork's HEAD 48830709 and on upstream 1d17c000. They pass only inside the full package run. The defect is upstream's, and it is the tests' order, not a race. This run does not cover it.
 - **OAuth accounts, and isolation between identities on distinct external mailboxes.** These remain open, as listed under Task 4.

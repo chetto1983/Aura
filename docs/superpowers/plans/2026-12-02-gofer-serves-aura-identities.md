@@ -90,7 +90,7 @@
 - Produces (fork): `func (m *Manager) EnsureExternalUser(ctx context.Context, issuer, subject string) (*User, error)` in `internal/auth`; `type MCPExternalIssuer struct{ Issuer, JWKSURL string; Audiences []string }`; `func MCPExternalIssuerFromEnv() (*MCPExternalIssuer, error)` (nil, nil when `GOFER_MCP_ISSUER` is unset); `func (h *Handler) verifyExternalMCPToken(ctx context.Context, raw string, r *http.Request) (*auth.TokenInfo, error)`; `func (h *Handler) verifyMCPBearer(ctx context.Context, raw string, r *http.Request) (*auth.TokenInfo, error)` (a JWT goes to the external verifier when configured, anything else to `verifyMCPToken`).
 - Produces (Aura): `func Gofer() string` in `internal/sidecarurl`; catalog entry name `mail`, source `recipe:mail`.
 
-- [ ] **Step 1: Write the failing fork tests** (`internal/auth/external_user_test.go`, `internal/handler/mcp_external_test.go`). Tokens are minted in the test with an Ed25519 key and served from an `httptest` JWKS, the way `auth/generic_oidc_test.go:227-261` mints with `oidc.StaticKeySet`.
+- [x] **Step 1: Write the failing fork tests** (`internal/auth/external_user_test.go`, `internal/handler/mcp_external_test.go`). Tokens are minted in the test with an Ed25519 key and served from an `httptest` JWKS, the way `auth/generic_oidc_test.go:227-261` mints with `oidc.StaticKeySet`.
   - `TestEnsureExternalUserCreatesOnceAndReturnsTheSameUser`: two calls for `("http://127.0.0.1:9080", "5c1f0e7a-0000-4000-8000-000000000001")` return the same `ID` (= the subject), username `5c1f0e7a000040008000000000000001`, `UserType` webmail, `IsAdmin` false; one `auth_identities` row.
   - `TestEnsureExternalUserConcurrentFirstSight`: 8 goroutines, same subject: every call returns the same `ID`, one user row.
   - `TestEnsureExternalUserRejectsNonUUIDSubject`: `"alex"` → error, no row.
@@ -99,26 +99,30 @@
   - `TestExternalMCPTokenRefusesInactiveUser`: the user exists with `status` disabled (or `deletion_pending=1`) → `auth.ErrInvalidToken`, still one user row.
   - `TestManagedMCPListsAccountsForAnAuraToken` (`mcp_managed_test.go`): a managed fixture with the external issuer configured; an MCP client with an Aura token for a new subject calls `list_accounts` → `{"accounts": []}`; the user now exists.
 
-- [ ] **Step 2: Run them and watch them fail** — `go test -count=1 -run 'TestEnsureExternalUser|TestExternalMCPToken|TestManagedMCPListsAccounts' ./internal/auth/ ./internal/handler/` → undefined symbols / 404.
+- [x] **Step 2: Run them and watch them fail** — `go test -count=1 -run 'TestEnsureExternalUser|TestExternalMCPToken|TestManagedMCPListsAccounts' ./internal/auth/ ./internal/handler/` → undefined symbols / 404.
 
-- [ ] **Step 3: Implement.**
+- [x] **Step 3: Implement.**
   - `EnsureExternalUser`: in one transaction, look up `auth_identities` by `(issuer, subject)`; if absent insert the user (id = subject, username = subject without dashes, webmail, not admin, active) and the identity with `ON CONFLICT(issuer, subject) DO NOTHING`, then read back. Never `CreateOrUpdateUser` (it makes the first user an admin, `repository.go:104-107`).
   - `verifyExternalMCPToken`: `oidc.NewVerifier` per the Global Constraints, built once at handler construction with a long-lived context; `oauthex.MatchesResource` against each audience; `strings.Fields(scope)` contains `mcp:tools`; `EnsureExternalUser`; return `&auth.TokenInfo{UserID: user.ID, Scopes: <all user scopes from mcp.go>, Expiration: token.Expiry, Extra: map[string]any{"token_name": "aura", "issuer": iss}}`.
   - `mcpEnabled()` becomes true in managed mode too; `managed_server.go` registers `/mcp` and the protected-resource metadata route on the managed mux, on the `routed` handler (`h.ownedMailbox`), with `verifyMCPBearer`. In this task only the tools that need no dispatch change must work (`list_accounts` reads through the user's store: route its `GetAccounts` through `withUserDB` now).
   - Document the three variables.
 
-- [ ] **Step 4: Run the task's fork tests and the packages** — the Step 2 command, then `go test -count=1 ./internal/handler/ ./internal/auth/ ./internal/server/` → ok.
+- [x] **Step 4: Run the task's fork tests and the packages** — the Step 2 command, then `go test -count=1 ./internal/handler/ ./internal/auth/ ./internal/server/` → ok.
 
-- [ ] **Step 5: Commit, push the fork, publish the image.** Branch `aura`; title `Accept tokens from a trusted issuer on the MCP server in managed mode`. Push; dispatch `.github/workflows/docker.yml` on `aura` (`gh workflow run docker.yml -R chetto1983/gofer --ref aura`); if the fork's Actions are disabled, stop and ask the operator to enable them (their switch). Resolve the digest.
+- [x] **Step 5: Commit, push the fork, publish the image.** Branch `aura`; title `Accept tokens from a trusted issuer on the MCP server in managed mode`. Push; dispatch `.github/workflows/docker.yml` on `aura` (`gh workflow run docker.yml -R chetto1983/gofer --ref aura`); if the fork's Actions are disabled, stop and ask the operator to enable them (their switch). Resolve the digest.
+  - *Deviation (2026-12-02):* Task 1 ran as two dispatches, 1a (fork, Steps 1-5) and 1b (Aura, Step 6), each with its own review. Upstream was then merged into the fork three times, none planned: the first when the fork was 100 commits behind (schema 156), then the admin foundations (157-158), then admin roles and policies (159-161). The fork's migration went 151 to 162 and the image to 0.25.0-aura.5. The verification file records each merge.
 
-- [ ] **Step 6: Aura wiring, with failing tests first.**
+- [x] **Step 6: Aura wiring, with failing tests first.**
   - Update the pinned tests above to expect `mail` / `recipe:mail` (4 sidecars, the new compose lines), and add `TestAllowedMCPResourceAcceptsGofer` beside `allowedMCPResource`'s tests: `http://aura-gofer:8090/mcp`, `http://127.0.0.1:8097/mcp`, each with and without `/` → allowed; `http://aura-gofer:8090/` → refused.
   - Run them (red), then implement: `sidecarurl.Gofer()` (compose name in a container, loopback `AURA_GOFER_PORT` default 8097 otherwise, like `PIM()`); the catalog entry (`ServerTypeStreamableHTTP`, URL `Gofer()+"/mcp"`, `TrustTrustedRecipe`, `UsesOAuth`, runtime `local`); the three gates and the egress exemption for `recipe:mail`.
   - `compose.yaml`: service `aura-gofer`, image `${AURA_GOFER_IMAGE:-ghcr.io/chetto1983/gofer:<tag>@sha256:<digest>}`, `pull_policy: ${AURA_GOFER_PULL_POLICY:-missing}`, port `127.0.0.1:${AURA_GOFER_PORT:-8097}:8090`, volume `aura-gofer-data:/data`, `depends_on: aura: service_started`, `restart: unless-stopped`, healthcheck on Gofer's health route (read it in `internal/server`), environment `GOFER_AUTH_MODE=managed`, `GOFER_ADDR=0.0.0.0:8090`, `GOFER_BASE_URL=http://127.0.0.1:8097`, `GOFER_TRUSTED_HOSTS=aura-gofer:8090` (no `GOFER_ALLOW_INSECURE_LAN`; amended 2026-12-02 after Task 1's measurement, spec §1), `GOFER_SECRET_KEY=${AURA_GOFER_SECRET_KEY}` (generated where the installer generates the other sidecar secrets; find it before choosing), `GOFER_MCP_ISSUER=http://127.0.0.1:9080`, `GOFER_MCP_JWKS_URL=http://aura:9080/oauth/jwks`, `GOFER_MCP_AUDIENCES=http://127.0.0.1:8097/mcp,http://127.0.0.1:8097/mcp/,http://aura-gofer:8090/mcp,http://aura-gofer:8090/mcp/`, `TZ`. If `GOFER_ALLOWED_CIDRS` refuses Aura's container by default, set it to the compose networks and record why.
   - Updater: add `aura-gofer` to `SIDECARS` and `MCP_SIDECARS`; run `scripts/aura_image_update_test.sh`.
   - Run the Aura tests by name (green), commit, `make payload-manifest`, commit the manifest.
+  - *Deviation (2026-12-02):* the image variable is `AURA_GOFER_DEV_IMAGE`, not `AURA_GOFER_IMAGE`, to follow the dev-pinned sidecars' pattern; the secret is `${AURA_GOFER_SECRET_KEY:-}`, and `TZ` comes from `AURA_SCHEDULER_TZ`.
+  - *Deviation (2026-12-02):* the base URL is the loopback `http://127.0.0.1:8097`, `GOFER_ALLOW_INSECURE_LAN` is not set, and `GOFER_TRUSTED_HOSTS=aura-gofer:8090` passes the Host check only. Measured: Gofer answered 421 for `Host: aura-gofer:8090` and refused `GOFER_BASE_URL=http://aura-gofer:8090` at startup. The operator chose this on 2026-12-02 (spec §1 amended in `5355dfc8a`).
+  - *Deviation:* `AURA_GOFER_SECRET_KEY` is generated by `scripts/install_env.sh`, and written on existing installs by `appliance_posture.sh`.
 
-- [ ] **Step 7: Live on the VM.** Push Aura `master`; wait for CI green on the SHA and the VM's updater. Then:
+- [x] **Step 7: Live on the VM.** Push Aura `master`; wait for CI green on the SHA and the VM's updater. Then:
   - the operator installs `mail` from the cockpit catalog for their identity;
   - one agent turn asks "che account di posta ho su mail?": the agent calls `list_accounts` on `recipe:mail` and gets an empty list;
   - Gofer's system DB has one user whose id is the operator's identity UUID;
@@ -133,12 +137,12 @@
 - Consumes: Task 1's managed `/mcp` and verifier.
 - Produces: `func (h *Handler) mcpInvoke(ctx context.Context, in mcpRequest) (mcpResponse, error)` (no handler argument); `mcpRequest.Path` is the route pattern's path (`/api/accounts/{id}/edit`) and `PathValues` fill it; `func (h *Handler) SetMCPDispatch(mux http.Handler)`, called by both servers after their routes are registered.
 
-- [ ] **Step 1: Write the failing test** `TestManagedMCPAddAccountLandsInTheUsersStore`: managed fixture, Aura token for user A, `add_account` against the fixture's fake IMAP/SMTP server (the one `mcp_test.go`'s personal tests use), then `list_accounts` for A shows it and `list_accounts` for user B is empty; the account row lives in A's per-user database, not the system DB.
-- [ ] **Step 2: Run it** → fails (the personal-mode handler writes to the central DB or panics without user storage).
-- [ ] **Step 3: Implement** the dispatch: substitute `PathValues` into `Path`, build the request on `ctx` (which carries the user from `mcpBegin`), `h.mcpDispatch.ServeHTTP(rec, req)`. Remove the handler argument from every call site; a tool whose handler has no route in managed mode (none expected, `user_storage.go` was checked on 2026-12-02) fails its test, and the fix is a route, not a special case.
-- [ ] **Step 4: Run** `go test -count=1 ./internal/handler/ ./internal/server/` → ok, the existing personal-mode MCP tests included.
-- [ ] **Step 5: Commit, push, publish the image, bump Aura's pin** (digest resolved at landing; payload manifest).
-- [ ] **Step 6: Live.** GreenMail on the VM's compose network, its host approved as a private target in Gofer. One agent turn: "aggiungi su mail l'account aura-misura@<greenmail host> con password aura-misura" → `add_account` succeeds; `list_accounts` shows it; the existing second identity's agent lists none. Verification file, stop.
+- [x] **Step 1: Write the failing test** `TestManagedMCPAddAccountLandsInTheUsersStore`: managed fixture, Aura token for user A, `add_account` against the fixture's fake IMAP/SMTP server (the one `mcp_test.go`'s personal tests use), then `list_accounts` for A shows it and `list_accounts` for user B is empty; the account row lives in A's per-user database, not the system DB.
+- [x] **Step 2: Run it** → fails (the personal-mode handler writes to the central DB or panics without user storage).
+- [x] **Step 3: Implement** the dispatch: substitute `PathValues` into `Path`, build the request on `ctx` (which carries the user from `mcpBegin`), `h.mcpDispatch.ServeHTTP(rec, req)`. Remove the handler argument from every call site; a tool whose handler has no route in managed mode (none expected, `user_storage.go` was checked on 2026-12-02) fails its test, and the fix is a route, not a special case.
+- [x] **Step 4: Run** `go test -count=1 ./internal/handler/ ./internal/server/` → ok, the existing personal-mode MCP tests included.
+- [x] **Step 5: Commit, push, publish the image, bump Aura's pin** (digest resolved at landing; payload manifest).
+- [x] **Step 6: Live.** GreenMail on the VM's compose network, its host approved as a private target in Gofer. One agent turn: "aggiungi su mail l'account aura-misura@<greenmail host> con password aura-misura" → `add_account` succeeds; `list_accounts` shows it; the existing second identity's agent lists none. Verification file, stop.
 
 ### Task 3: Reads use the user's store, so the agent reads its own mail and nobody else's
 
@@ -147,25 +151,27 @@
 **Interfaces:**
 - Produces: `func (h *Handler) withMCPStore(ctx context.Context, fn func(*storage.DB) error) error` = `h.withUserDB(ctx, h.userID(ctx), fn)` (personal mode passes `h.db`).
 
-- [ ] **Step 1: Write the failing tests** in `mcp_managed_test.go`:
+- [x] **Step 1: Write the failing tests** in `mcp_managed_test.go`:
   - `TestManagedMCPReadsTheUsersMail`: A's account has one synced message ("Lunch on Friday?" from `alex@example.com`); A's `list_folders`, `list_messages`, `read_message`, `search_messages "lunch"` and `get_unread_summary` find it.
   - `TestManagedMCPToolsCannotReachAnotherUsersMail`: B calls `read_message`, `list_messages` (A's folder id), `tag_messages` and `mark_messages` with A's ids → each answers as for an id that does not exist; A's message is unchanged.
-- [ ] **Step 2: Run them** → fail.
-- [ ] **Step 3: Implement**: every direct `h.db.` in the listed files goes through `withMCPStore`, except the central ones (`VerifyMCPToken`, `mcp_oauth.go`, `mcp_settings.go`). `h.accountStore.GetEditData` (`mcp_tools_accounts.go:296,465,569,585`) and `h.syncer.UpdateInterval` (`mcp_tools_manage.go:636`) use the managed equivalents the web routes use; read them from the routes registered in `user_storage.go`.
-- [ ] **Step 4: Run** `go test -count=1 ./internal/handler/ ./internal/server/` → ok.
-- [ ] **Step 5: Commit, push, image, Aura pin.**
-- [ ] **Step 6: Live.** Send one `[aura-misura]` mail into the GreenMail mailbox from the VM. Agent A: "leggi l'ultima mail su mail" → subject and sender right, `date` RFC 3339. The second identity's agent, given A's message id: not found. Verification file, stop.
+- [x] **Step 2: Run them** → fail.
+- [x] **Step 3: Implement**: every direct `h.db.` in the listed files goes through `withMCPStore`, except the central ones (`VerifyMCPToken`, `mcp_oauth.go`, `mcp_settings.go`). `h.accountStore.GetEditData` (`mcp_tools_accounts.go:296,465,569,585`) and `h.syncer.UpdateInterval` (`mcp_tools_manage.go:636`) use the managed equivalents the web routes use; read them from the routes registered in `user_storage.go`.
+- [x] **Step 4: Run** `go test -count=1 ./internal/handler/ ./internal/server/` → ok.
+- [x] **Step 5: Commit, push, image, Aura pin.**
+- [x] **Step 6: Live.** Send one `[aura-misura]` mail into the GreenMail mailbox from the VM. Agent A: "leggi l'ultima mail su mail" → subject and sender right, `date` RFC 3339. The second identity's agent, given A's message id: not found. Verification file, stop.
 
 ### Task 4: The whole tool set in managed mode, and the plan's closing run
 
 **Files:** fork `mcp_managed_test.go`, any tool file a failing test points at; Aura the verification file.
 
-- [ ] **Step 1: Write the failing test** `TestManagedMCPEveryToolAnswersForAnAuraToken`: for every tool in `mcpToolScopes` (`mcp_tool_scopes.go`), call it in the managed fixture with placeholder arguments (as `TestMCPToolScopesMatchTheTools` does) and require an answer that is not a panic, a 404 from the mux, or a "user storage unavailable" error. Plus `TestManagedMCPToolsListForAnAuraToken`: `tools/list` returns every tool the user's scopes allow (the same count as a personal full token).
-- [ ] **Step 2: Run it** → the failing tools are the work list.
-- [ ] **Step 3: Fix each** in the tool or its route (no special cases in `mcpInvoke`).
-- [ ] **Step 4: Run** `go test -count=1 ./internal/handler/ ./internal/server/ ./internal/notifications/ ./internal/auth/` → ok.
-- [ ] **Step 5: Commit, push, image, Aura pin.**
-- [ ] **Step 6: Live, the plan's closing run.** Agent A on the GreenMail account: `save_draft` then `discard_draft`; `tag_messages` with `[aura-misura]`; `save_contact` local then `delete_contact`; `send_message` to the GreenMail address itself, approved on its card. Every `[aura-misura]` item deleted. The second identity sees none of it. Record each card approved. Final whole-branch review of both repos, then the verification file's closing section ("what this does not prove": OAuth accounts, the cockpit connect flows, the day, risk rows, all in plans 2-4). GreenMail removed. Stop.
+- [x] **Step 1: Write the failing test** `TestManagedMCPEveryToolAnswersForAnAuraToken`: for every tool in `mcpToolScopes` (`mcp_tool_scopes.go`), call it in the managed fixture with placeholder arguments (as `TestMCPToolScopesMatchTheTools` does) and require an answer that is not a panic, a 404 from the mux, or a "user storage unavailable" error. Plus `TestManagedMCPToolsListForAnAuraToken`: `tools/list` returns every tool the user's scopes allow (the same count as a personal full token).
+- [x] **Step 2: Run it** → the failing tools are the work list.
+- [x] **Step 3: Fix each** in the tool or its route (no special cases in `mcpInvoke`).
+- [x] **Step 4: Run** `go test -count=1 ./internal/handler/ ./internal/server/ ./internal/notifications/ ./internal/auth/` → ok.
+- [x] **Step 5: Commit, push, image, Aura pin.**
+- [x] **Step 6: Live, the plan's closing run.** Agent A on the GreenMail account: `save_draft` then `discard_draft`; `tag_messages` with `[aura-misura]`; `save_contact` local then `delete_contact`; `send_message` to the GreenMail address itself, approved on its card. Every `[aura-misura]` item deleted. The second identity sees none of it. Record each card approved. Final whole-branch review of both repos, then the verification file's closing section ("what this does not prove": OAuth accounts, the cockpit connect flows, the day, risk rows, all in plans 2-4). GreenMail removed. Stop.
+
+  - *Deviation (2026-12-04):* the closing run found two things the plan did not expect (verification file, Task 4): the agent-core manifest finding, and rule D-107 putting approval cards on non-destructive writes. GreenMail was not removed at the end: the VM cleanup waits for the operator's permission and is listed under "Closing status".
 
 ---
 
@@ -173,3 +179,67 @@
 
 - Spec coverage: §1 (deployment) Task 1; §2 (token = identity, first sight, scopes) Task 1; §3 (MCP in managed mode) Tasks 1-4; §9 scopes and identity-deletion: scopes in Task 1, deletion belongs to plan 2's instance routes. §4-8 are plans 2-4.
 - Proportion: four tasks, each a live slice; no function bodies beyond the verifier's composition, which the operator's "native SDKs" rule fixes.
+
+---
+
+## Closing status (2026-12-07)
+
+This section is the durable home of everything carried. The ledger and the final review are deleted when the plan closes.
+
+**Status: closed.** Tasks 1-4 are done and verified live. The image is `0.25.0-aura.5`, healthy on the lab VM. The final whole-branch review (2026-12-07, both repos) found Critical 0, Important 0 and Minor 14 (fork 9, Aura 5), and ruled "ready to close, with fixes". The Aura-side fixes landed with this section. No `aura.6` image was cut: no fork minor has a victim on the stack, and an image costs a tag, a pin, a manifest and an operator click. The fork minors go to plan 2's first fork task. Evidence: `docs/superpowers/verification/2026-12-02-gofer-serves-aura-identities.md`.
+
+### Carried to plan 2's first fork task
+
+Fork repo `chetto1983/gofer`, branch `aura`. One image fixes them all.
+- **Trusted-hosts tests and checks** (`internal/httpguard/trusted_hosts.go`, `trusted_hosts_test.go`).
+  - Count only non-empty entries against the maximum: today `len(entries)` is taken before empty entries are skipped.
+  - Drop the redundant whitespace check, or keep it and say why: an interior space already fails `originFromHost`.
+  - Add test rows for an uppercase host (`AURA-GOFER:8090`) and an IPv6 host (`[::1]:8090`).
+- **The MCP connection test skips two checks the web route applies** (`internal/handler/mcp_account_servers.go`, `mcpTestConnection`, used by `test_account_connection` and by add_account's pre-test in `mcp_tools_accounts.go`).
+  - It calls `testNewAccountService` directly, so it skips `checkTypeAllowed` and the policy proxy choice (`withProxyChoice`, `netguard.ProxyFrom`).
+  - Fix: send the IMAP test through `mcpInvoke` to `/api/accounts/test`, as the JMAP branch already does, and read `accountConnectionTestResultHeader` and the per-service results.
+- **The `migrateV161ToV162` comment** (`internal/storage/shared_mailbox_migration.go`, about lines 56-75 and 94-99).
+  - It says 162 also adds the policy tables and the allowed-list move, as if 162 repaired a fork-156 database.
+  - That repair is `ensurePolicyTables`, before upstream 157. In 162 the two steps are the schema rule's existence-check guard and are normally no-ops. Say so, so no merger moves the repair.
+- **Split `internal/storage/shared_mailbox_migration_test.go`** (769 LOC, cap 600). Move the fixtures and helpers (`forkDatabase`, `policyState`, `schemaShape`, `require*`, `forkSchema156Settings`) to `shared_mailbox_migration_fixture_test.go`, as a pure move.
+- **Delete the dead `MCPInvocationHeader`** (`internal/httpguard/mcp.go`, set in `mcp_invoke.go`). Nothing reads it, and its comment implies a guard that does not exist.
+- **`create_event`'s `request_id` validation** (`mcp_tools_calendar.go`). Run `uuid.Parse` in the MCP layer and answer "request_id must be a UUID; omit it and one is made". Only `create_event` takes the id from the model.
+- **The console Network page omits the fork's extra trust** (`internal/httpguard/network_summary.go`). List `GOFER_TRUSTED_HOSTS` and the trusted MCP issuer. It can ride with the issue #194 console entry.
+- **MCP edits show as "you" in Mail operations.** Give MCP its own source.
+- **Shared-mailbox folders store `\Trash` and `\Sent` special-use attributes.** Leave them empty when `SharedMailbox != ""`. No victim while Aura identities have no shared mailboxes.
+
+### Open design questions for plan 2 and upstream issue #194
+
+- **MCP tokens outlive upstream's sign-in policies** (`mcp.go`, `auth/external_user.go`).
+  - Only account status, admin, type and deletion are checked. Required 2FA, session lifetime, idle timeout, sign-in methods and "sign them out now" end web sessions only.
+  - Decide which policies a trusted issuer's token must honour.
+  - No victim now: Aura's sign-in is Aura's, its grants are short-lived, and disabling the Gofer user refuses the next call.
+- **The connection test's proxy bypass**, if it is not fixed in the first fork task (above).
+
+### For the per-topic upstream PRs of #131
+
+- `set_sync_interval` bypasses upstream's minimum interval outside managed mode (`mcp_tools_manage.go`). It should post `/api/settings/sync` in every mode. Not Aura's mode.
+
+### Before Gofer becomes default-on (plan 4, spec §7)
+
+- **Risk rows for `recipe:mail`** are missing from the bridge risk tiers, so its tools carry no tier. Write them before default-on.
+- **Rule D-107 puts approval cards on Gofer's non-destructive writes** (found in the Task 4 closing run). Decide the rule for the tools Aura should not gate ("not a prison").
+
+### Aura carried
+
+- `internal/mcp/manager/catalog.go` spells `"recipe:mail"` literally twice (about lines 88 and 94) although `mcp.SourceRecipeMail` exists. Use the constant on the next touch.
+- `deploy/aura-image-update.sh` has a dead tick between payload sync and posture. A crash in that window, then a reboot, can leave the key blank until the next tick. On the next touch, move posture right after `sync_payload` instead of adding lines (the file is near the 600 LOC cap).
+- A non-default `AURA_GOFER_PORT` breaks the audiences in the host-run dev path. Dev only, like the PIM. Fix on the next touch of the audiences or `sidecarurl`.
+- `appliance_posture.sh` treats an empty or quoted `AURA_GOFER_SECRET_KEY` as present. No victim with the installer's unquoted single line. Fix on the next touch.
+
+### Agent-core finding still open
+
+A deferred tool loaded by `tool_search` in an earlier run, and never called, is admitted but not declared in the API manifest. The model then sends arrays as strings. It fails closed. See the Task 4 section of the verification file.
+
+### VM cleanup pending
+
+It needs the operator's permission. Items:
+- the test identity (`aura identity purge`);
+- the GreenMail and Radicale test containers;
+- the Gofer test accounts, in the central and per-user stores;
+- the six test-host exceptions now in Gofer's Default policy (private-target and plaintext entries for the test hosts).

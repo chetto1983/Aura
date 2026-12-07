@@ -4452,6 +4452,34 @@ container it stays off. The sidecar's issuer, JWKS and audiences were read on th
 ones whatsapp and gofer mount with. This does not prove the mount itself, which the next update on
 the VM shows, nor an identity without an email, which Relaticle's guard refuses.
 
+**Gofer serves Aura's identities, measured (prd.md §13, 2026-12-07).** Plan 1 of the Gofer
+migration closed with the lab VM on image `0.25.0-aura.5`.
+- **Deployment.** Gofer runs as `aura-gofer` in managed mode, pinned by digest. Aura mounts it as
+  `recipe:mail`. It is not default-on: the PIM keeps serving until plan 4.
+- **Host check.** Gofer answered 421 for `Host: aura-gofer:8090`. `GOFER_TRUSTED_HOSTS` fixes it,
+  and it passes the Host check only, never the cookie origin check.
+- **Token contract.** Issuer `http://127.0.0.1:9080`, JWKS `http://aura:9080/oauth/jwks`, scope
+  `mcp:tools`, and an audience equal to the mounted URL byte for byte (`Gofer()+"/mcp"`, with or
+  without the trailing slash, on both the loopback and the compose spelling).
+- **One user per identity.** Gofer creates one user and one per-user store for each Aura identity,
+  on its first token. The Gofer user's id is Aura's `sub`.
+- **Isolation.** Every MCP tool serves the caller's own store. Isolation between two identities was
+  verified live.
+- **Grants.** The keeper renews every person's first-party grant when a server is enabled.
+- **Schema rule.** Upstream keeps its schema numbers. The fork's migrations go last and repair by
+  existence checks.
+- **Migration.** aura.5 moved the schema from 156 to 162. It was dry-run on a snapshot of the
+  stopped volume, then applied live with the same result.
+
+This does not prove:
+- OAuth accounts (Gmail, Microsoft);
+- Gofer's `/admin` console;
+- sign-in policies on MCP tokens, which outlive them (an open design question for plan 2);
+- isolation between identities on distinct external mailboxes: both identities used the same
+  GreenMail mailbox.
+
+Evidence: `docs/superpowers/verification/2026-12-02-gofer-serves-aura-identities.md`.
+
 ### Mail accounts: connect and repair in Settings — measured 2026-11-23
 
 **Where accounts are managed.** Every identity adds and repairs its mailboxes in Settings → «Posta e calendario»
@@ -6648,6 +6676,21 @@ sidecar o aura deve ripartire da sola" (`docs/superpowers/specs/2026-12-04-self-
     but were not restarted;
   - that a sidecar absent at Aura's start recovers. It does not, which is why the late mount is
     built.
+- **Measured on the lab VM, 2026-12-07** (build `ff2fc560f`; the same verification file):
+  - autoheal restarted a hung memory sidecar 1 s after it turned `unhealthy`, and a hung aura
+    with the 30 s stop timeout its label sets. A 180 s memory outage restarted nothing.
+  - The restart-loop alert fired for `arcadedb-mcp` at the first evaluation after its sixth
+    start in the hour. `postgres`, unlabelled, was never touched.
+  - With memory down at aura's start, the late mount mounted it 28 s after it came back, with
+    no aura restart.
+  - **This contradicts the 2026-12-04 measurement above.** The memory sidecar now speaks MCP
+    `2026-07-28` with no session id. Five restarts closed no session and caused no redial, so
+    `aura_mcp_reconnect_total{outcome="redialled"}` counts only sidecars that keep a session.
+  - autoheal's Docker API call times out at `CURL_TIMEOUT` (default 30 s). With a 30 s stop
+    timeout it logs "failed" for a restart that succeeds, so `CURL_TIMEOUT` must exceed the
+    largest stop timeout.
+  - **Not proven:** a live redial count, a late mount of PIM, WhatsApp or Gofer, and the
+    unhealthy-for-5-min alert live.
 
 ## 18. Engineering and acceptance
 
