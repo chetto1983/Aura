@@ -68,9 +68,14 @@ func TestAutohealWatchesOnlyTheLabelledServices(t *testing.T) {
 
 	var labelled []string
 	for name, svc := range document.Services {
-		if svc.Labels["autoheal"] == "true" {
-			labelled = append(labelled, name)
+		value, ok := svc.Labels["autoheal"]
+		if !ok {
+			continue
 		}
+		if value != "true" {
+			t.Errorf("%s carries autoheal=%v (%T); write the string \"true\", the value autoheal's filter matches", name, value, value)
+		}
+		labelled = append(labelled, name)
 	}
 	slices.Sort(labelled)
 	want := []string{
