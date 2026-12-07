@@ -490,8 +490,10 @@ then sends a question about a machine to `document_search` scoped to that asset'
 
 - **Deletes.** Soft delete, gated by the card, refused while something depends on the row. Nothing
   else is gated.
-- **Another team member's work orders.** Everyone in the team reads and edits everything, as in the
-  CRM workspace. Ownership is recorded, not enforced.
+- **Another team member's work orders.**
+  - Until plan 5, everyone in the team reads and edits everything, as in the CRM workspace.
+    Ownership is recorded, not enforced.
+  - From plan 5, roles narrow what a technician may change (section 11.3).
 - **The ticker opening orders nobody wanted.** Only active plans open orders, at most one per due
   date, and pausing a plan is a write any member can make.
 
@@ -533,6 +535,98 @@ VM and an update to the verification file, and then a stop with the operator.
      photo sent on Telegram and a file uploaded in the cockpit.
    - Parts and stock, with consumption on a work order and low stock in `list_due`.
 4. **Manuals on assets**, after the team document space (section 9).
+5. **What makes it a product** (section 11; operator, 2026-12-07). Checklists, asset import, roles,
+   KPIs and QR labels. It needs the cockpit, so it comes after plan 2.
+
+**Order:** 1 → 2 → 5 → 3 → the team document space → 4. Plan 5 comes before photos and parts,
+because without it a maintenance manager cannot run a real department on the module.
+
+## 11. What makes it a product (plan 5)
+
+Added on 2026-12-07 at the operator's request ("sarebbe professionale?"). These are the five things
+whose absence would stop a maintenance manager from adopting the register. Meters, costs and labour
+time stay out (Non-goals).
+
+### 11.1 Checklists
+
+- **A plan's checklist.** A plan carries an ordered list of items (text, up to 50).
+- **The order's copy.** The work order it generates copies the items. Each copy records whether it
+  is done, by whom and when, plus an optional note.
+- **Corrective orders** may get items too, added by hand.
+- **Tools.** `set_checklist_item` (mutate) checks an item or unchecks it.
+- **Closing with open items.** An order still holding unchecked items moves to `done` only with a
+  closing note that says why. The open items are recorded in its history (Claude's call; Atlas's
+  tasks are the reference).
+
+### 11.2 Importing assets and locations from a spreadsheet
+
+- **Same shape as the CRM's import** (CRM spec §8):
+  - CSV parsed in the browser with papaparse;
+  - a mapping step;
+  - rows sent one at a time, at most 1,000, with progress, a stop button and a summary;
+  - failed rows downloadable with their reason.
+- **The cockpit's import components are extracted and shared,** not copied.
+- **Tool `upsert_asset` (mutate).** It matches on the asset's code, otherwise on the name within the
+  same location. It creates the asset when there is no match.
+  - A name held by two assets in that location stops the row, with its reason. This follows the
+    CRM's rule against implicit duplicates.
+  - The location column is matched by name and created once per import when missing.
+- **A second import updates instead of duplicating.**
+
+### 11.3 Roles
+
+- **Two roles in the register:** `supervisor` and `technician`.
+- **Who holds which.**
+  - Aura's administrators are always supervisors. The directory push carries the flag, as the CRM's
+    role travels from Aura's capability (`crm_role.go`).
+  - A supervisor can make other people supervisors from the cockpit.
+  - Everyone else is a technician.
+- **What a technician may do:**
+  - read everything;
+  - report a fault (create a corrective order);
+  - comment on any order;
+  - change the status and checklist of orders assigned to them.
+- **What only a supervisor may do:**
+  - assign;
+  - edit or delete assets, locations and plans;
+  - delete orders.
+- **Enforcement.** The sidecar enforces the roles and refuses with a stable code. The cockpit hides
+  what the role cannot do. The agent reads the refusal and says so.
+- **Threat first.**
+  - What it protects: the register's structure (assets, plans) and assignment, against a
+    technician's mistake.
+  - From whom: a member of the team, not an attacker.
+  - What already contains the harm: soft delete and the card on deletes.
+
+  So the roles are a working rule, not a security boundary. A role read wrong fails toward
+  `technician`.
+
+### 11.4 KPIs
+
+- **What is new.** An asset status history (old status, new status, when, who), recorded on every
+  status change.
+- **The read tool `get_kpis`.** It works per asset, per location or for the whole register, over a
+  period (default the last 30 days). It reports:
+  - **downtime:** the hours spent in `down`, from the status history;
+  - **MTTR:** the mean time from a corrective order's creation to its `done`;
+  - **MTBF:** the period's hours not in `down`, divided by the count of corrective orders opened in
+    the period, per asset;
+  - **open and overdue orders;**
+  - **preventive compliance:** the preventive orders done by their due date, as a share of those
+    that fell due in the period.
+- **Where it shows.** A panel on the cockpit's overview. The agent answers "come sta andando la
+  pressa 3?" from the same tool.
+- **The formulas are written in the tool's description,** so the numbers can be checked by hand on
+  the VM's data.
+
+### 11.5 QR labels
+
+- **What a label is.** Each asset has a stable cockpit URL for its page. The cockpit prints a sheet
+  of QR labels (asset code, name and QR) for a location or a selection.
+- **What a scan does.** It opens the asset's page. It needs a signed-in Aura session, because
+  people without an account remain out of scope.
+- **The QR generator** is searched in the ecosystem in plan 5 before anything is written. Wanted: a
+  permissive licence and active maintenance.
 
 ## Left to the builder
 
@@ -551,5 +645,5 @@ VM and an update to the verification file, and then a stop with the operator.
 - **Meter-based plans.**
 - **A no-model reminder kind,** if plan 1's measured model cost of the morning summary calls for
   one.
-- **Who may delete:** any member, behind the card, as in the CRM. Whether supervisors alone should
-  be allowed to is open until a customer asks.
+- **Who may delete.** Until plan 5, any member may, behind the card, as in the CRM. From plan 5,
+  supervisors alone (section 11.3).
