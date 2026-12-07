@@ -1,0 +1,13 @@
+---
+# Codacy reads this file in place of the ignore rules set in its UI
+# (docs.codacy.com/repositories-configure/codacy-configuration-file). The built cockpit was
+# already outside its analysis; it stays out here.
+#
+# Tests are left out: on PR #342 (2026-12-07) 45 of its 81 findings were fixtures, HTML strings
+# and parameterised SQL in tests, none of them a defect. Production code keeps every pattern.
+exclude_paths:
+  - "internal/webui/dist/**"
+  - "**/*.test.ts"
+  - "**/*.test.tsx"
+  - "**/__tests__/**"
+  - "**/*_test.go"
