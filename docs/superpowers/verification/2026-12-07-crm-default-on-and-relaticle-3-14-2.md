@@ -36,6 +36,22 @@ Cards approved by the agent's driver: one, the delete of its own `[aura-misura]`
 - On a desktop width, the cockpit's CRM menu button did nothing (operator, screenshot). The button opens the navigation Drawer, which is `lg:hidden`. Fixed in `ff278e4cb`: the button is `lg:hidden` too, for every surface that places it. That fix still needs the VM, once its edge image is applied.
 - The agent said "un'ora fa" for a write made seconds earlier. Its timestamps were right; its sense of elapsed time was not.
 
+## The cockpit fixes found here, on the VM (2026-12-07, 10:51 UTC)
+
+The VM updated to `ff2fc560f`, which carries `ff278e4cb`, `0d334cb8a`, `22c4037bd` and `4b6ce016c`.
+Checked in the operator's Chrome at 1920 px, read-only, with the new bundle `index-DoiM3_nR.js`
+(before: `index-3lS2DbV5.js`).
+
+| Fix | What the page showed |
+|---|---|
+| The menu button opened nothing on a desktop | Both "Apri navigazione" buttons are in the DOM, and neither is displayed |
+| The source link named 3.14.1 | The footer reads "Relaticle v3.14.2" |
+| The overview hugged the left edge | Tiles, stages and tasks form one column in the middle of the page |
+| Field settings: a cut focus ring, uneven names | ICP focused with its ring whole. ICP, Domini and LinkedIn are 215 px wide, all from x=729 |
+
+Not checked live: the menu button below `lg`. The window did not narrow (`innerWidth` stayed
+1920). `AppShell.shell.test.tsx` covers the class, and the drawer is the one it always was.
+
 ## What this does not prove
 
 - A member's view. The run used the operator, an administrator. Member refusals were measured on 3.14.1 (`2026-12-05-crm-administration.md`), not again here.
