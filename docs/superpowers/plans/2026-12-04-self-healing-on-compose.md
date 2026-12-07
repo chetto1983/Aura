@@ -54,6 +54,9 @@ Prometheus rules tested with promtool; Docker Compose; bash (updater, installer)
 - **The autoheal environment, exact:**
   - `AUTOHEAL_CONTAINER_LABEL=autoheal`;
   - `AUTOHEAL_ONLY_MONITOR_RUNNING=true`;
+  - `CURL_TIMEOUT=60`, above the largest `autoheal.stop.timeout` (aura's 30), added by the
+    final review's fix wave (q1, 2026-12-07): at the default 30 a restart that went through
+    was logged as failed;
   - the image `willfarrell/autoheal` pinned by digest;
   - `network_mode: none`.
 - **Rule thresholds, exact:**

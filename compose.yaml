@@ -195,6 +195,9 @@ services:
       # 10s mount budget loses that race and the registry freezes with ZERO memory tools until
       # the next aura restart (2026-07-22 incident). 180s budget + 40 attempts (5s backoff cap)
       # rides out the sidecar's cold start; the budget is only spent when a sidecar is down.
+      # It governs the mounts after the listener (memory and the other OAuth sidecars). The
+      # mounts before it, which hold /healthz, get one attempt in 15 s each under serve and are
+      # retried by the late mount (cmd/aura/main_mcp.go bootMountBudget).
       AURA_MCP_MOUNT_TIMEOUT: ${AURA_MCP_MOUNT_TIMEOUT:-180}
       AURA_MCP_MOUNT_RETRY_ATTEMPTS: ${AURA_MCP_MOUNT_RETRY_ATTEMPTS:-40}
       # The origin the cockpit frames MCP Apps views from — the caddy :8444 keyhole.
@@ -291,7 +294,7 @@ services:
       # ↓↓ Phase 37 (SBX-05, ADR 0037) — per-identity full-capability sandbox ↓↓
       # The daemon spawns one box (aura-box-<identity>) per identity DIRECTLY over the Docker
       # Engine API (moby client, client.FromEnv reads DOCKER_HOST) on every profile: since
-      # 2026-08-03 (0d76f84a8) the box is the agent's only shell and filesystem.
+      # 2026-08-03 (7b1215601) the box is the agent's only shell and filesystem.
       #
       # Docker API access (T-37-08-SOCKET, Open Q5). Empty by default, so the daemon dials the
       # raw /var/run/docker.sock mounted into this service below: the accepted raw-socket
@@ -389,6 +392,11 @@ services:
       # Long on purpose: failures inside it do not count, and the first success ends it, so a
       # fast boot pays nothing. The listener opened 60 s in on the lab VM's loaded boot of
       # 2026-11-01 and past 155 s on CI, and install.sh waits 300 s for this healthcheck.
+      # Worst case, every MCP server mounted before the listener failing: each costs 15 s, or
+      # its box's first start (30 s by default) when longer, and the late mount retries it. The
+      # appliance's seven (browser and the six Craft servers) make 7 x 30 + 60 = 270 s on the VM
+      # and 365 s at CI's pace, inside the 390 s window (TestAutohealedServicesFitTheirStartWindow);
+      # each server an operator adds before the listener costs 15 s more.
       start_period: 300s
 
   aura-migrate:
@@ -519,6 +527,13 @@ services:
       # A container stopped on purpose, such as a local sidecar aura parks while its route is in
       # the cloud (internal/localsidecars), is never started again by autoheal.
       AUTOHEAL_ONLY_MONITOR_RUNNING: "true"
+      # The restart POST waits for the container to stop, up to its autoheal.stop.timeout (aura:
+      # 30 s), and curl gives up at CURL_TIMEOUT. At its default 30 the two were equal, and a
+      # restart that went through was logged as failed (VM, 2026-12-07).
+      CURL_TIMEOUT: "60"
+    # Measured on the lab VM on 2026-12-07: 5-6 MiB and 2 PIDs. Each 5 s pass also runs curl and jq.
+    mem_limit: 32m
+    pids_limit: 32
     volumes:
       # The raw socket, as aura mounts it. :ro would not narrow it: a read-only bind does not stop
       # a connect() to a socket, so the restart POST would still go through.
@@ -820,7 +835,7 @@ services:
       # MCP_OAUTH_JWKS_URL (http://aura:9080/oauth/jwks by default), so a stack where
       # nothing starts `aura` cannot resolve that name and answers 500 to `initialize`.
       # auth.go's keySet() records the same failure from 2026-09-06; dropping this line
-      # in 13baccf36 reproduced it in CI on f56549a90. service_started is enough for aura's
+      # in 92c51c818 reproduced it in CI on 22e398950. service_started is enough for aura's
       # own calls, which it makes only after its listener binds; any other caller must wait
       # until aura SERVES the JWKS, because started is not booted -- the Agent Memory MRS
       # job in ci.yml caught aura still booting 155-161 s after start on 2026-09-28.
