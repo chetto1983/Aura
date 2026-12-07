@@ -392,6 +392,21 @@ tests:
       - eval_time: 4m
         alertname: AuraContainerUnhealthy
         exp_alerts: []
+      - eval_time: 5m
+        alertname: AuraContainerUnhealthy
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+              container: arcadedb-mcp
+              state: unhealthy
+            exp_annotations:
+              summary: A stack container has stayed unhealthy for five minutes
+              dashboard_uid: aura-overview
+              panel_id: "9"
+              dashboard_url: /d/aura-overview?viewPanel=9
+              runbook_url: observability/runbooks/aura-readiness.md
+              threshold: unhealthy == 1
+              debounce: 5m
       - eval_time: 6m
         alertname: AuraContainerUnhealthy
         exp_alerts:

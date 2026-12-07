@@ -151,18 +151,35 @@ func TestCatalogBoundsContainerHealthLabels(t *testing.T) {
 	}
 }
 
-// The server label carries Aura's four own sidecars by name and folds every other server,
-// which an operator names, to other. The CRM and browser recipes are Aura's too, but the
-// label's set is the four the reconnect metric was specified with.
-func TestFoldMCPServer(t *testing.T) {
-	for _, name := range []string{"memory", "calendar", "whatsapp", "mail"} {
-		if got := FoldMCPServer(name); got != name {
-			t.Errorf("FoldMCPServer(%q) = %q, want it kept", name, got)
+// FoldAttribute keeps a value only on an exact match. The server label carries Aura's four own
+// sidecars by name and folds every other server, which an operator names, to other; the CRM
+// and browser recipes are Aura's too, but the label's set is the four the reconnect metric was
+// specified with. The container label carries the Compose service, never the container name.
+func TestFoldAttribute(t *testing.T) {
+	for _, tc := range []struct {
+		key         AttributeKey
+		kept, other []string
+	}{
+		{
+			key:   AttributeServer,
+			kept:  []string{"memory", "calendar", "whatsapp", "mail"},
+			other: []string{"crm", "browser", "linear", "Memory", "memory ", "", "../secret"},
+		},
+		{
+			key:   AttributeContainer,
+			kept:  []string{"aura", "arcadedb-mcp"},
+			other: []string{"aura-arcadedb-mcp", "Aura", " aura", "", "tenant/secret-123"},
+		},
+	} {
+		for _, value := range tc.kept {
+			if got := FoldAttribute(tc.key, value); got != value {
+				t.Errorf("FoldAttribute(%s, %q) = %q, want it kept", tc.key, value, got)
+			}
 		}
-	}
-	for _, name := range []string{"crm", "browser", "linear", "Memory", "memory ", "", "../secret"} {
-		if got := FoldMCPServer(name); got != ValueOther {
-			t.Errorf("FoldMCPServer(%q) = %q, want other", name, got)
+		for _, value := range tc.other {
+			if got := FoldAttribute(tc.key, value); got != ValueOther {
+				t.Errorf("FoldAttribute(%s, %q) = %q, want other", tc.key, value, got)
+			}
 		}
 	}
 	for _, outcome := range []string{"redialled", "late_mounted", "failed"} {

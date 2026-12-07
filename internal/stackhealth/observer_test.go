@@ -63,11 +63,19 @@ func TestContainerObserverExportsHealthAndStart(t *testing.T) {
 func TestContainerObserverReadsHealthOnlyWhileRunning(t *testing.T) {
 	stale := exited(migrateRun)
 	stale.Health = &container.Health{Status: container.Unhealthy}
+	// Between two crashes moby sets Restarting with Running still true, and keeps the last
+	// run's health; a paused container is Running too. Neither is up.
+	restarting := running(memoryStart, container.Healthy)
+	restarting.Status, restarting.Restarting = container.StateRestarting, true
+	paused := running(memoryStart, container.Unhealthy)
+	paused.Status, paused.Paused = container.StatePaused, true
 	docker := &fakeDocker{containers: []fakeContainer{
 		service("c-aura", "aura", "aura", running(auraStart, container.Starting)),
 		service("c-mcp", "aura-arcadedb-mcp", "arcadedb-mcp", stale),
 		service("c-pg", "aura-postgres", "postgres", running(memoryStart, container.Unhealthy)),
 		service("c-odd", "aura-garage", "garage", running(memoryStart, "paused-ish")),
+		service("c-loop", "aura-searxng", "searxng", restarting),
+		service("c-paused", "aura-whatsapp", "whatsapp", paused),
 	}}
 	observer, reader := newTestObserver(t, docker, nil)
 
@@ -78,6 +86,8 @@ func TestContainerObserverReadsHealthOnlyWhileRunning(t *testing.T) {
 		{"arcadedb-mcp", "stopped"}: 1,
 		{"postgres", "unhealthy"}:   1,
 		{"garage", "none"}:          1,
+		{"searxng", "stopped"}:      1,
+		{"whatsapp", "stopped"}:     1,
 	})
 }
 

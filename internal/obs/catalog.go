@@ -249,10 +249,12 @@ var composeServices = []string{
 	"tempo-blocks-repair", "tempo", "grafana",
 }
 
-// FoldMCPServer returns name when the server label keeps it, else "other".
-func FoldMCPServer(name string) string {
-	if AllowedAttributeValue(AttributeServer, name) {
-		return name
+// FoldAttribute returns value when key's closed set holds it exactly, else "other". Unlike
+// NormalizeAttribute it neither trims nor lowercases: a Compose service or an MCP server name
+// is case-sensitive, so "Memory" is some other server and must not be counted as memory.
+func FoldAttribute(key AttributeKey, value string) string {
+	if AllowedAttributeValue(key, value) {
+		return value
 	}
 	return ValueOther
 }

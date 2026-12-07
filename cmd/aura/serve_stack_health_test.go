@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -60,20 +62,53 @@ func TestStackHealthScrapesThroughRealObservabilityRuntime(t *testing.T) {
 	}
 }
 
-// A native aura serve has no Docker socket: the observer starts, exports nothing, and neither
-// its start nor its stop waits on the missing daemon.
+// A Docker daemon that never answers must not hold the boot: the observer's first call is still
+// waiting when startStackHealth has returned, and Close ends that call. Either one waiting on it
+// would take the observer's whole 10 s sample timeout, which the 5 s waits below stay under.
 func TestStackHealthWithoutDockerNeverBlocksTheBoot(t *testing.T) {
-	t.Setenv("DOCKER_HOST", "unix:///nonexistent/aura-test/docker.sock")
-	begin := time.Now()
-	closer := startStackHealth(t.Context())
+	daemon, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = daemon.Close() })
+	calls := make(chan net.Conn, 8)
+	go func() {
+		for {
+			conn, err := daemon.Accept()
+			if err != nil {
+				return
+			}
+			calls <- conn
+		}
+	}()
+	t.Setenv("DOCKER_HOST", "tcp://"+daemon.Addr().String())
+
+	booted := make(chan io.Closer, 1)
+	go func() { booted <- startStackHealth(t.Context()) }()
+	select {
+	case conn := <-calls:
+		t.Cleanup(func() { _ = conn.Close() })
+	case <-time.After(5 * time.Second):
+		t.Fatal("the observer never called Docker")
+	}
+	var closer io.Closer
+	select {
+	case closer = <-booted:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the boot waited on a Docker call nobody answers")
+	}
 	if closer == nil {
 		t.Fatal("a well-formed DOCKER_HOST must still start the observer")
 	}
-	if err := closer.Close(); err != nil {
-		t.Fatalf("Close: %v", err)
-	}
-	if elapsed := time.Since(begin); elapsed > 2*time.Second {
-		t.Fatalf("start and stop took %v without a daemon", elapsed)
+	closed := make(chan error, 1)
+	go func() { closed <- closer.Close() }()
+	select {
+	case err := <-closed:
+		if err != nil {
+			t.Fatalf("Close: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Close waited on a Docker call nobody answers")
 	}
 
 	t.Setenv("DOCKER_HOST", "tcp://[not-a-host")

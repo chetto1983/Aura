@@ -116,15 +116,15 @@ func startStackHealth(ctx context.Context) io.Closer {
 		return nil
 	}
 	go observer.Run(ctx)
-	return stackHealth{observer: observer, docker: docker}
+	return stackHealthCloser{observer: observer, docker: docker}
 }
 
-type stackHealth struct {
+type stackHealthCloser struct {
 	observer *stackhealth.Observer
 	docker   *client.Client
 }
 
-func (s stackHealth) Close() error { return errors.Join(s.observer.Close(), s.docker.Close()) }
+func (s stackHealthCloser) Close() error { return errors.Join(s.observer.Close(), s.docker.Close()) }
 
 func (o *serveObservability) closeStackHealth() {
 	if o.stackHealth == nil {

@@ -47,7 +47,7 @@ func ProcessReconnects() ReconnectCounter {
 // Count adds one reconnect of server with outcome. The server name is folded first.
 func (r ReconnectCounter) Count(ctx context.Context, server, outcome string) {
 	r.counter.Add(ctx, 1, metric.WithAttributes(
-		attribute.String(string(obs.AttributeServer), obs.FoldMCPServer(server)),
+		attribute.String(string(obs.AttributeServer), obs.FoldAttribute(obs.AttributeServer, server)),
 		attribute.String(string(obs.AttributeOutcome), obs.NormalizeAttribute(obs.AttributeOutcome, outcome)),
 	))
 }

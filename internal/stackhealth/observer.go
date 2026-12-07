@@ -217,7 +217,7 @@ func (o *Observer) read(ctx context.Context) (map[string]observation, error) {
 		if err != nil {
 			return nil, fmt.Errorf("inspect container %s: %w", item.ID, err)
 		}
-		service := FoldService(item.Labels[serviceLabel])
+		service := obs.FoldAttribute(obs.AttributeContainer, item.Labels[serviceLabel])
 		next := observationOf(res.Container.State)
 		// Two containers can fold to one label (other, or a recreate caught mid-way). The
 		// latest start wins, so the start series cannot flap into a false restart count.
@@ -247,13 +247,15 @@ func (o *Observer) project(ctx context.Context) (string, error) {
 }
 
 // observationOf reads health only while the container runs: a stopped container keeps the last
-// health Docker recorded, a stale unhealthy (measured 2026-12-04 in internal/localsidecars).
+// health Docker recorded, a stale unhealthy (measured 2026-12-04 in internal/localsidecars). A
+// restarting or paused one is stopped too, though Docker reports it Running: moby's
+// SetRestarting leaves Running set between crashes, and the health it keeps is the last run's.
 func observationOf(state *container.State) observation {
 	if state == nil {
 		return observation{state: stateStopped}
 	}
 	seen := observation{state: stateStopped, startedAt: unixSeconds(state.StartedAt)}
-	if state.Running {
+	if state.Running && !state.Restarting && !state.Paused {
 		seen.state = healthState(state.Health)
 	}
 	return seen
