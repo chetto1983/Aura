@@ -25,6 +25,8 @@ services:
     pull_policy: ${AURA_PULL_POLICY:-never}
     container_name: aura
     restart: unless-stopped
+    labels:
+      autoheal: "true"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     mem_limit: ${AURA_MEM_LIMIT:-768m}
@@ -496,6 +498,29 @@ services:
       retries: 6
       start_period: 10s
 
+  # Docker restarts a container whose process exits, never one that runs but is unhealthy; autoheal
+  # does, for the containers labelled autoheal=true (spec 2026-12-04-self-healing-on-compose). A
+  # label is earned by a probe that is liveness-shaped, can fail, and whose every start fits its
+  # health window: TestAutohealWatchesOnlyTheLabelledServices holds the list.
+  # latest@sha256, not a version tag: the 1.1.0 and 1.2.0 tags have no
+  # AUTOHEAL_ONLY_MONITOR_RUNNING, which only main's docker-entrypoint reads, and latest is built
+  # from main. A daily rebuild moves the digest with no change in the source, so main's reviewed
+  # commit is watched in .github/upstream-watch.tsv.
+  autoheal:
+    image: willfarrell/autoheal:latest@sha256:1d3946b4d6f2858fb5ff22f0f46f96fa1af42ea826a671a1ea29e23f5ea1aa36
+    container_name: aura-autoheal
+    restart: unless-stopped
+    network_mode: none
+    environment:
+      AUTOHEAL_CONTAINER_LABEL: autoheal
+      # A container stopped on purpose, such as a local sidecar aura parks while its route is in
+      # the cloud (internal/localsidecars), is never started again by autoheal.
+      AUTOHEAL_ONLY_MONITOR_RUNNING: "true"
+    volumes:
+      # The raw socket, as aura mounts it. :ro would not narrow it: a read-only bind does not stop
+      # a connect() to a socket, so the restart POST would still go through.
+      - /var/run/docker.sock:/var/run/docker.sock
+
   aura-cloudflared:
     build:
       context: .
@@ -777,6 +802,8 @@ services:
     pull_policy: ${AURA_ARCADEDB_MCP_PULL_POLICY:-never}
     container_name: aura-arcadedb-mcp
     restart: unless-stopped
+    labels:
+      autoheal: "true"
     mem_limit: 512m
     pids_limit: 256
     depends_on:
@@ -883,6 +910,8 @@ services:
     image: ghcr.io/ggml-org/llama.cpp:server-cuda-b11960
     container_name: aura-llama-embed
     restart: unless-stopped
+    labels:
+      autoheal: "true"
     environment:
       LLAMA_ARG_HOST: 0.0.0.0
     command:
@@ -973,6 +1002,8 @@ services:
     image: ghcr.io/ggml-org/llama.cpp:server-cuda-b11960
     container_name: aura-llama-decide
     restart: unless-stopped
+    labels:
+      autoheal: "true"
     environment:
       LLAMA_ARG_HOST: 0.0.0.0
     command:
@@ -1132,6 +1163,8 @@ services:
     pull_policy: ${AURA_WHATSAPP_MCP_PULL_POLICY:-missing}
     container_name: aura-whatsapp
     restart: unless-stopped
+    labels:
+      autoheal: "true"
     depends_on:
       aura:
         condition: service_started
@@ -1211,6 +1244,8 @@ services:
     image: ghcr.io/searxng/searxng:latest@sha256:7d1e975e820c560e7779ed6b6e60d813027211b43114f2cc2b41ce4b065f5f23
     container_name: aura-searxng
     restart: unless-stopped
+    labels:
+      autoheal: "true"
     environment:
       SEARXNG_SECRET: ${SEARXNG_SECRET:?SEARXNG_SECRET required in .env}
       # Unset, it stays unset in the container and settings.yml's contact_url applies;
@@ -1400,6 +1435,8 @@ services:
     pull_policy: ${AURA_PIM_MCP_PULL_POLICY:-missing}
     container_name: aura-pim-mcp
     restart: unless-stopped
+    labels:
+      autoheal: "true"
     depends_on:
       aura:
         condition: service_started
@@ -1614,6 +1651,8 @@ services:
     image: ${AURA_LLM_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda-b11960}
     container_name: aura-llm
     restart: unless-stopped
+    labels:
+      autoheal: "true"
     environment:
       LLAMA_ARG_HOST: 0.0.0.0
     command:

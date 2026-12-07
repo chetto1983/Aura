@@ -55,9 +55,10 @@ grep -q 'aura-newcomer:local' <<<"$err" || fail "the refusal does not name the i
 # The real file: the 20 images the baseline scanned (docs/superpowers/verification/
 # 2026-10-24-image-vulnerability-baseline.md), seven of them Aura's own builds at edge, plus the
 # Gofer fork aura-gofer runs (2026-12-02), which Aura builds and so holds to the own-image gate,
-# plus the team CRM, Relaticle with Aura's overlay, at edge (2026-12-05).
+# plus the team CRM, Relaticle with Aura's overlay, at edge (2026-12-05), plus autoheal, which
+# restarts the labelled containers that hang (2026-12-07).
 real="$(bash "$here/images.sh" "$repo_root/compose.yaml" chetto1983)"
-[[ "$(jq length <<<"$real")" == 22 ]] || fail "compose.yaml gave $(jq length <<<"$real") images, want 22"
+[[ "$(jq length <<<"$real")" == 23 ]] || fail "compose.yaml gave $(jq length <<<"$real") images, want 23"
 edge="$(jq -r '[.[] | select(.image | endswith(":edge"))] | length' <<<"$real")"
 [[ "$edge" == 8 ]] || fail "compose.yaml gave $edge edge images, want 8"
 own="$(jq -r '[.[] | select(.kind == "own")] | length' <<<"$real")"

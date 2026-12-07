@@ -60,6 +60,7 @@ func TestComposePinsDependabotCanMove(t *testing.T) {
 		"ghcr.io/searxng/searxng": `^ghcr\.io/searxng/searxng:latest@sha256:[0-9a-f]{64}$`,
 		"postgres":                `^postgres:18\.\d+-alpine@sha256:[0-9a-f]{64}$`,
 		"arcadedata/arcadedb":     `^arcadedata/arcadedb:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$`,
+		"willfarrell/autoheal":    `^willfarrell/autoheal:latest@sha256:[0-9a-f]{64}$`,
 	} {
 		refs := composeImages(compose, repo)
 		if len(refs) == 0 {
