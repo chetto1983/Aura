@@ -11,7 +11,7 @@
 # AGPLv3 §13: the corresponding source is the upstream revision above plus this directory.
 # Built from the repository root, as compose.yaml, publish-aura-edge.yml and
 # scripts/publish_images.sh build every image of Aura's own.
-FROM ghcr.io/relaticle/relaticle:3.14.1@sha256:bb99ea6159247b56d937ead7414687e995cb2e0c9d6c54a39992e2c821d41ea9
+FROM ghcr.io/relaticle/relaticle:3.14.2@sha256:4618f296fc6917286fd0a24cf3f1a47757c6d79afa1ed1180674ecbca7649e7d
 
 # Debian's fixes reach the image only through a rebuild: the digest carries the packages of the day
 # it was published (Trivy, 2026-12-05: 93 fixable HIGH in krb5, openssl, zstd and the like, none in
