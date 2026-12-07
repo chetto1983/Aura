@@ -305,14 +305,15 @@ export function AppShell() {
     </div>
   );
 
-  const documentsMobileMenu = (
+  // Hidden from `lg` up, as the Drawer it opens is: on a desktop the click opened nothing.
+  const mobileNavButton = (
     <Button
       type="button"
       variant="ghost"
       size="icon"
       aria-label={t('shell.openNavigation')}
       onClick={surfaces.openNav}
-      className="rounded-full text-text hover:bg-surface-2"
+      className="rounded-full text-text hover:bg-surface-2 lg:hidden"
     >
       <Menu aria-hidden="true" />
     </Button>
@@ -370,11 +371,11 @@ export function AppShell() {
             ) : surface === 'governance' ? (
               <GovernanceWorkspace />
             ) : surface === 'documents' ? (
-              <DocumentsSurface mobileMenu={documentsMobileMenu} />
+              <DocumentsSurface mobileMenu={mobileNavButton} />
             ) : surface === 'board' ? (
-              <BoardWorkspace mobileMenu={documentsMobileMenu} onDiscuss={discussCard} />
+              <BoardWorkspace mobileMenu={mobileNavButton} onDiscuss={discussCard} />
             ) : surface === 'crm' ? (
-              <CRMWorkspace mobileMenu={documentsMobileMenu} />
+              <CRMWorkspace mobileMenu={mobileNavButton} />
             ) : surface === 'settings' ? (
               <SettingsWorkspace onCreateIdentity={openCreateIdentity} />
             ) : (

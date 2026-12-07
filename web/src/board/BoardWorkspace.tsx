@@ -251,7 +251,7 @@ export default function BoardWorkspace({ mobileMenu, onDiscuss }: BoardWorkspace
       <header
         className={`flex items-center gap-2 px-3 py-2 ${controlsOpen ? '' : 'border-b border-border'}`}
       >
-        <span className="md:hidden">{mobileMenu}</span>
+        {mobileMenu}
         <h1 className="text-[15px] font-semibold text-text">{t('board.title')}</h1>
         <div className="ml-auto flex min-w-0 items-center gap-1">
           {activeFilterCount > 0 && (
