@@ -43,7 +43,7 @@ repair, freshly built SPA and browser-sidecar lineage. Sandbox remains
 - Candidate: `aura:lab-scheduler-20261012-02`.
 - Local binary SHA-256:
   `129c7419a4e7506a02b524dd5256c692303490f8d6f9fe183abdc09189d9765b`.
-- Build stamp: `bf9586a3d-approval-ack-fix` (candidate before source commit).
+- Build stamp: `30ae327b2-approval-ack-fix` (candidate before source commit).
 
 - Running image matches the built tag:
   `sha256:de4171d2c1c49ff798be23bc86a45729c88a99284b99d76ffa3f9d75e9cc0390`.
@@ -81,13 +81,13 @@ is observed; universal model compliance is not claimed.
 
 ## Commit and shared-workspace check
 
-Measured specification: `ddf316df2`; repair: `17ebb1f81`. A concurrent browser-retirement
+Measured specification: `15feb4adb`; repair: `b1f2c603d`. A concurrent browser-retirement
 commit moved HEAD while the first commit was in flight. Git rejected the stale update;
 an isolated temporary index was rebuilt from the new HEAD so unrelated staged work
 was never included or reverted. Affected package tests and full native vet/build passed
 again with that committed browser delta. Pre-commit file-size, gofmt, vet and lint passed.
 
-WSL push with the repository recipe succeeded (`6a47560b8..17ebb1f81`, master).
+WSL push with the repository recipe succeeded (`6c6965201..17ebb1f81`, master).
 Pre-push ran against the clean pushed tree: build, deadcode and compilation of
 25 tagged tiers across 49 packages passed. Tagged compilation is not claimed as
 execution of those integration tiers; the runner PostgreSQL tier actually ran above.

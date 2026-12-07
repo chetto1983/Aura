@@ -17,7 +17,7 @@ jail. Docker Sandboxes `sbx` is NOT the appliance runtime.
   x86_64 + arm64): writable rootfs, **container root** (no `USER` directive), `shell_exec` +
   skills self-extension + `mcp-neo4j-cypher` parity. **NO** `cap_drop`, **NO** `read_only`,
   **NO** distroless, **NO** forced-non-root. This *is* the SPEC's "Aura's computer, not a jail."
-- **REVERT audit commit `ec7fe2f6`** (2026-06-12) on the `aura` service: drop the distroless
+- **REVERT audit commit `82b2f487`** (2026-06-12) on the `aura` service: drop the distroless
   root `Dockerfile`, and remove `cap_drop: ALL` + `read_only: true` + `user 65532` from the
   `aura` compose service. It was added two days *after* the SPEC locked "not a jail" (2026-06-10)
   and structurally breaks the primary execution surface (spike 059). The SPEC pre-authorizes the
@@ -105,13 +105,13 @@ default. gVisor builds for arm64 and needs no KVM (unlike Kata/Firecracker).
 
 **PRD/SPEC amendment needed before implementation (spike 061):** (a) ADD the optional gVisor
 appliance-isolation tier, framed as a transparent isolation boundary (not capability-stripping);
-(b) NOTE the revert of `ec7fe2f6` and correct the SPEC Background (it still wrongly claims "no
+(b) NOTE the revert of `82b2f487` and correct the SPEC Background (it still wrongly claims "no
 aura Dockerfile / no aura compose service"); (c) RECORD Docker Sandboxes `sbx` as
 evaluated-and-deferred plus the docker-in-box-without-host-socket future capability.
 
 ## What to Avoid
 
-- **The audit's distroless jail (`ec7fe2f6`) — INVALIDATED as the Phase-17 box.** A
+- **The audit's distroless jail (`82b2f487`) — INVALIDATED as the Phase-17 box.** A
   `gcr.io/distroless/static-debian12:nonroot` final stage has **no shell**:
   `docker run --rm gcr.io/distroless/static-debian12:nonroot sh -c 'echo X'` →
   `exec: "sh": executable file not found`, **exit 127**. Distroless structurally cannot run
@@ -165,7 +165,7 @@ evaluated-and-deferred plus the docker-in-box-without-host-socket future capabil
   macOS-only. Its **docker-in-box-without-host-socket** idea is a future capability that could
   safely lift SPEC Req 3 (docker-runtime MCP inside the box) without ever mounting the host
   socket — NOT for now.
-- **Commit to revert:** `ec7fe2f6` (2026-06-12). SPEC locked "not a jail" `2026-06-10`.
+- **Commit to revert:** `82b2f487` (2026-06-12). SPEC locked "not a jail" `2026-06-10`.
 
 ## Origin
 

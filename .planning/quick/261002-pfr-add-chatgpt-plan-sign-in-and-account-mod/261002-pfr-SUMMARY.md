@@ -3,14 +3,14 @@ phase: quick-chatgpt-plan
 plan: 01
 status: in_progress
 completed: false
-commits: [6cbfc24c6, 92a9aef62]
+commits: [940f49d4d, fe33b0ae9]
 ---
 
 # ChatGPT plan integration checkpoint
 
 Implemented protected identity-scoped credentials, the account model catalog, official SDK Responses routing and login/model selection. Final remote-browser sources and embedded bundle passed full WSL vet/build/race, touched-package lint and repository contracts. Disposable combined coverage is 48,017/54,095 statements (88.8%), with the package-local policy passing. Review of 61 production/call-chain files has no open findings.
 
-Remote sign-in reuses Aura's existing owner sandbox Chromium and authenticated browser page. A private loopback listener next to that browser receives the callback on the VM and transports it to the OAuth service. The pushed `92a9aef62` image was automatically installed, its exact VCS label verified, readiness passed, and deployed login/frame/cancellation E2E passed. The user subsequently completed official OpenAI consent; real status confirms connected and plan enabled. The account returned five visible models and saved `gpt-5.6-sol`.
+Remote sign-in reuses Aura's existing owner sandbox Chromium and authenticated browser page. A private loopback listener next to that browser receives the callback on the VM and transports it to the OAuth service. The pushed `fe33b0ae9` image was automatically installed, its exact VCS label verified, readiness passed, and deployed login/frame/cancellation E2E passed. The user subsequently completed official OpenAI consent; real status confirms connected and plan enabled. The account returned five visible models and saved `gpt-5.6-sol`.
 
 Actual full-stack E2E passed with real Authula, the new daemon/UI, disposable Postgres, sandbox Chromium, official OpenAI sign-in/frame transport and popup-close cleanup. Frontend checks passed 46/46 focused cases and 3/3 bundle E2E fixtures, with 95.76% new UI/hook/API statement coverage and zero frontend duplicates. Fixtures and sign-in-boundary probes do not certify an account grant or inference.
 

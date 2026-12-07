@@ -67,7 +67,7 @@ themselves, and each person can ask the agent for a morning list of what falls d
 
 ## What exists today
 
-### Aura (HEAD `ff2fc560f`)
+### Aura (HEAD `c787bfd0a`)
 
 All of this was read for this spec.
 
@@ -436,7 +436,7 @@ The CRM's touch points, for `aura-cmms` (section "What exists today"):
 - the backup.
 
 The builder greps `crm`/`CRM` across non-test Go and the scripts once more at the start, because
-the list was read at `ff2fc560f`.
+the list was read at `c787bfd0a`.
 
 ### 7. The skill `cmms-aura`
 

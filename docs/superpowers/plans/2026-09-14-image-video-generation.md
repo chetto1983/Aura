@@ -1,6 +1,6 @@
 # Image and Video Generation Implementation Plan
 
-**Status (2026-11-27, verified on code):** PARTIAL. Code for Tasks 1-13 landed (c03cf9bde..9d6f287fd); the paid suite ran on the lab VM on 2026-10-27 (`verification/2026-10-27-image-video-generation-lab-vm.md`, $1.08 + $0.02) and criteria 2, 3, 4, 5 and 7 passed after 8c8b70be3 and 07bc96796. Still no artifact for criterion 1 in part (admin save/reset, member denied), 6 (restart mid-job), 8 (Telegram), 9 (zero credit) and 10 (five fresh conversations); these need live runs.
+**Status (2026-11-27, verified on code):** PARTIAL. Code for Tasks 1-13 landed (259473218..9d6f287fd); the paid suite ran on the lab VM on 2026-10-27 (`verification/2026-10-27-image-video-generation-lab-vm.md`, $1.08 + $0.02) and criteria 2, 3, 4, 5 and 7 passed after 1313c11a6 and 0e7951b9c. Still no artifact for criterion 1 in part (admin save/reset, member denied), 6 (restart mid-job), 8 (Telegram), 9 (zero credit) and 10 (five fresh conversations); these need live runs.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -1142,7 +1142,7 @@ git commit -m "feat(settings): select image and video models with capability pri
 
 ### Task 11: Generation frames and image/video previews
 
-> **Split (controller ruling, R22/R24):** 11a — Go streaming routes with HTTP Range (`GET /api/assets/{id}/stream`, `GET /s/{token}/asset/{id}/stream`, `GET /api/shares/{id}/asset/{assetID}/stream`), landed 72120523f, review fix round in progress. 11b — the frontend steps below, with `VideoPreview` on the stream URL instead of a blob.
+> **Split (controller ruling, R22/R24):** 11a — Go streaming routes with HTTP Range (`GET /api/assets/{id}/stream`, `GET /s/{token}/asset/{id}/stream`, `GET /api/shares/{id}/asset/{assetID}/stream`), landed eef339fad, review fix round in progress. 11b — the frontend steps below, with `VideoPreview` on the stream URL instead of a blob.
 
 **Files:** Install the three registry files from the map. Create `generation/GenerationFrame.tsx`, `generationState.ts`, `GenerationToolDisplay.tsx`, `artifacts/renderers/GeneratedImagePreview.tsx`, `VideoPreview.tsx`, their tests and `i18n/resources.media.ts`. Modify `artifacts/useBlobPreview.ts` and tests to reuse `useAssetContent`, `ExternalStoreChat_messages.tsx`, `toolGrouping.ts`, `LocalArtifactDisplay.tsx`, `artifactMeta.ts`, `PreviewModal.tsx`, `SharePage.tsx`, localization aggregation and the npm lock.
 

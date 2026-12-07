@@ -6,8 +6,8 @@ Measurement the plan rests on: [`.planning/spikes/106-video-to-model/README.md`]
 
 | | |
 |---|---|
-| Revision before the update | `781f1b200` (Plan A; no video path at all) |
-| Revision the cases ran on | **`f68711c8d`** (`002ad2da4` for cases 1–2, then `f68711c8d` after the llama.cpp fix below) |
+| Revision before the update | `ffa530aa3` (Plan A; no video path at all) |
+| Revision the cases ran on | **`b6a62927d`** (`9bf3383cc` for cases 1–2, then `b6a62927d` after the llama.cpp fix below) |
 | Operator's primary model, before and after | `openrouter` / `https://openrouter.ai/api/v1` / **`deepseek/deepseek-v4.1-flash`** — noted before anything was routed, restored at the end, re-read from `aura.settings` to confirm |
 
 ## What was sent
@@ -76,7 +76,7 @@ The `modalities` object beside it had already parsed correctly and was discarded
 error, so `probedContentCaps` recorded `detected=false` and **no llama.cpp backend could
 receive image or video bytes at all**. The field predates this plan (it is the 2026-09-03
 sampling discovery); what the plan did was give the failure a visible consequence. Fixed
-in `f68711c8d`, test-first: `params` decodes as `any` and is narrowed by `numbersOnly`,
+in `b6a62927d`, test-first: `params` decodes as `any` and is narrowed by `numbersOnly`,
 which skips non-numeric members instead of discarding the set — the rule
 `parseOllamaSamplingParameters` already documents for its own source. The `/props` fixture
 gained the real mixed block its own note always claimed it pinned, which is why the

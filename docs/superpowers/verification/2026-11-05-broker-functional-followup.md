@@ -17,7 +17,7 @@ does not establish an overnight daily-bar association.
 The same real MCP probe reproduces: five lower groups rejected with chart=false; SMA1000
 null without a history warning on 751 bars; two identical SPY/SPY exclusion warnings; and
 an absolute PLUGIN_DATA path exposed for a nonexistent object. No graph or hook was executed.
-These observations were recorded before code in Aura amendment `5eb357a62`.
+These observations were recorded before code in Aura amendment `e1f3be68c`.
 
 ## Source, regressions and independent review
 
@@ -98,7 +98,7 @@ the lower `gap` expression; the five-group numeric request succeeds. No approval
 The initial stream ends with `context canceled` at 08:51:36 UTC, after the tool calls but
 before a final answer. The persisted interruption placeholder is not treated as delivery.
 This coincides with an external Aura container restart: StartedAt 08:51:48 UTC, and the
-system API then reports running revision `7a71027c4`, ready/current, zero live runs. No
+system API then reports running revision `76c98e376`, ready/current, zero live runs. No
 HTTP cancel/update claim appears in the queried 08:48-08:53 interval. These observations
 do not establish who or what initiated the restart.
 

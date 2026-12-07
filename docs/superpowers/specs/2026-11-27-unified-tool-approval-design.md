@@ -120,7 +120,7 @@ Deny policies are checked before any review, so a denied call is refused, never 
 - **Where it runs.** Interception runs before dispatch, at the point where host review and outbound drafts park
   today (`pauseCalls` pass 2). That is before `execTool`, hence before the gateway acquires an operation (map R6).
 - **What is persisted.** The parked call is written with its original name and arguments, as host review does today.
-  The persisted assistant turn keeps the original `tool_call`, which avoids the c038fd2b9 failure.
+  The persisted assistant turn keeps the original `tool_call`, which avoids the b423f27f0 failure.
 - **The pending record.** It is host-written and durable. It holds:
   - the arguments that will execute, and their fingerprint;
   - the tool name;
@@ -226,7 +226,7 @@ source parks a call the gateway does not ask about, the record carries exactly o
 shows it as "Approva una volta" next to Rifiuta (the cockpit's radio card, Telegram's keyboard, the REPL's numbered
 list, which replaces [y/N] for any approval that carries options). The cockpit's resolve route accepts a parked
 call only by the value of one of its stored options and refuses an empty or unknown accept with 400.
-- **Note 2026-11-30 (FW1b).** The stored-option check is not the cockpit's alone: since FW1 (5d3f140f9) the Runner
+- **Note 2026-11-30 (FW1b).** The stored-option check is not the cockpit's alone: since FW1 (9fa565c62) the Runner
   checks every resume path (`validatePendingResumeDecision`: the resolve route, `/agent/run` `resume[]`, Telegram,
   the REPL), and `/agent/run` answers 400 to a run that both resumes and sends a message. The REPL's copy is English:
   it prints the stored English labels ("Approve once") and names the decline "Decline". Since the "always" amendment

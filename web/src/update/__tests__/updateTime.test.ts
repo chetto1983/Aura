@@ -21,7 +21,7 @@ const HOUR = 60 * MINUTE;
 
 describe('shortRev', () => {
   it('keeps the first nine characters of a git sha', () => {
-    expect(shortRev('7886200e5c1a2b3c4d')).toBe('7886200e5');
+    expect(shortRev('7886200e5c1a2b3c4d')).toBe('9b66e6af9');
     expect(shortRev('abc')).toBe('abc');
     expect(shortRev('')).toBe('');
   });

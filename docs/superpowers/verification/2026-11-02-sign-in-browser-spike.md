@@ -243,7 +243,7 @@ Measured locally in WSL with real Docker and CI=1:
   callback into relay state; tools/list succeeds.
 - UI: card/image gate 14/14, sign-in page 6/6. Typecheck, type-aware lint and knip passed;
   web build completed in 46.02 s, with the existing chunk-size advisory.
-- CI fix `97b3409ef` exports AURA_SIGNIN_BROWSER_IMAGE in the Docker job and pulls it
+- CI fix `a0d04eb63` exports AURA_SIGNIN_BROWSER_IMAGE in the Docker job and pulls it
   before the tier. All five sign-in Docker lifecycle cases also passed with the shell
   override unset (20.742 s), using production config defaults. Published to both remotes
   with all pre-push gates passing; this does not assert remote CI completion.
@@ -261,7 +261,7 @@ sign-in or app-setting change was performed.
 
 ## 2026-11-03 — Linear and Notion live acceptance
 
-The appliance ran `dd053799714beb60515e9976cd110a2d89ad877a`. Its
+The appliance ran `46ef829da583a6c7fcdf69fdd82d9b1325423a53`. Its
 [CI run](https://github.com/chetto1983/Aura/actions/runs/41615149472) and the
 [edge publisher](https://github.com/chetto1983/Aura/actions/runs/41615149513)
 were green. The operator performed the private-browser sign-ins in Edge and

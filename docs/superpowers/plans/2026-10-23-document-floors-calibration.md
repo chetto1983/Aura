@@ -1,9 +1,9 @@
 # Document relevance floors for the cloud space Implementation Plan
 
 **Status (2026-10-25):** COMPLETE.
-- Overrides `95514022d`.
+- Overrides `342646f3c`.
 - Measurement `docs/superpowers/verification/2026-10-23-document-floors-pplx.md`.
-- Row `1b70f7ffa`, review fixes `52da38196`, CI green on `ea9c5969a`.
+- Row `ad5bb97ed`, review fixes `601bcb496`, CI green on `167360c4f`.
 - On the lab VM (v1.2.0) "fattura" abstains:
   `docs/superpowers/verification/2026-10-25-document-tools-fixes-lab-vm.md`.
 
@@ -45,7 +45,7 @@ that `document_search` abstains on the operator's own library.
   wins.
   - The ratio is in (0, 2], and the relevance in (0, 1].
   - `floors_reason: uncalibrated_floors` is still reported for a space with no row, overridden or not.
-- **No secret leaves the container.** The CLI embeds on the cockpit's own route and key (`816a1f6f3`).
+- **No secret leaves the container.** The CLI embeds on the cockpit's own route and key (`0460496a8`).
 - **No document is uploaded or changed.** The measurement reads the operator's library as it stands.
 - **The memory family is not measured here.** A row must not claim memory floors that nobody measured.
   Task 3 decides how the table says so, once the measurement is in hand.
@@ -125,13 +125,13 @@ measured, so the row's memory floors stay uncalibrated. The table gains a per-fa
 something the measurement shows is simpler. Then deploy, and continue the operator's conversation: the
 agent's "fattura" with `Cliente` must abstain.
 
-- [x] **The amendment:** `4a5a632b1` (§9, PRD, verification).
-- [x] **The row:** `1b70f7ffa`, one table per family; the review's fixes in `52da38196`.
-- [x] **On the lab VM:** the agent's "fattura" with `Cliente` abstains, on `e1e3d0dff` (v1.2.0),
+- [x] **The amendment:** `d9e6a6b78` (§9, PRD, verification).
+- [x] **The row:** `ad5bb97ed`, one table per family; the review's fixes in `601bcb496`.
+- [x] **On the lab VM:** the agent's "fattura" with `Cliente` abstains, on `0fcd50710` (v1.2.0),
   2026-10-25 (`docs/superpowers/verification/2026-10-25-document-tools-fixes-lab-vm.md`).
 
 **Final review** (fresh reviewer, read-only, 2026-10-23): "With fixes", no Critical.
-- Fixed in `52da38196`:
+- Fixed in `601bcb496`:
   - the cockpit's EN/IT sentence that floors were "measured for EmbeddingGemma only";
   - the preview checking memory in the documents' space;
   - the CLI not naming a malformed override;

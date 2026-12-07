@@ -260,7 +260,7 @@ it would be reading a record that actively contradicts what happened.
 
 ### Fixed, and re-measured
 
-`791dcd7e0` gives the gateway the other half of the row: it closes the reservation at its
+`959467847` gives the gateway the other half of the row: it closes the reservation at its
 own terminal hooks (`CompleteOperation` / `MarkOperationIndeterminate`), gated on a context
 marker `runChild` sets, so a Runner-observed dispatch is untouched and keeps the Runner's
 richer end. The rule is LibreChat's (D-00) — whoever opens a record closes it, so no
@@ -325,7 +325,7 @@ since been fixed and re-measured (above). What the spike delivered:
   prove a healthy worker finishes far under the cap; they say nothing about a worker doing
   genuinely heavy work, which no run here produced.
 - **The missing worker `end` rows were explained, their consequence caught live, and the
-  defect fixed and re-measured** (`791dcd7e0`: workers 5/5 closed, anti-join 0).
+  defect fixed and re-measured** (`959467847`: workers 5/5 closed, anti-join 0).
   The blast radius is small so far and was counted rather than guessed: **22 reconciled
   `end` rows exist in the whole ledger** (`meta->>'reconciled'='true'`), 18 of them written
   today by these three runs and only 4 before them (2026-08-15/16). What is NOT established

@@ -6,9 +6,9 @@ CI runs. Spec: [`2026-11-25-test-ledger-design.md`](../specs/2026-11-25-test-led
 
 ## Why
 
-The day began with master red: the Calendar PIM tier failed on `f74a932` because the PIM pin
+The day began with master red: the Calendar PIM tier failed on `4628908` because the PIM pin
 moved to `8f97396` (writes need `accountId`) and the test's expected surface did not
-(`68ddb22`). The operator had found a test broken since September the same day. Both point at
+(`0ce2d77`). The operator had found a test broken since September the same day. Both point at
 the same gap: nothing checks that a test runs, only that the jobs which run tests pass.
 
 ## Inventory, suite by suite
@@ -22,7 +22,7 @@ the same gap: nothing checks that a test runs, only that the jobs which run test
 | Vitest (`packages/create-aura`) | `create-aura-appliance.yml` logs | 12 files, 114 tests; only in that workflow |
 | Playwright (`web/e2e`) | CI log, same run; `--list --reporter=json` | 338 tests, **114 skipped**: 86 at collection (80 in 22 env-gated specs, 19 `*-live` and 3 `*-real`; 6 visual capture modes) and 28 at run time (desktop-only or mobile-only, by design) |
 | Playwright, gating | 40 `master` CI runs, jobs API | the job ran 13 times, was skipped by `paths-filter` 14, 13 undeterminable |
-| Calm Prism visual tests | `git log -S` on the workflow | `--update-snapshots` since `75ad77e53` (2026-07-23): they could not fail |
+| Calm Prism visual tests | `git log -S` on the workflow | `--update-snapshots` since `dc32e223c` (2026-07-23): they could not fail |
 | pytest (`services/ingest`) | CI log | 273 passed, 0 skipped |
 | Script self-tests | references in workflows, Makefile, scripts | 2 Python and 3 shell tests in no invocation |
 | Telegram live tier | CI logs | `HAS_BOT_TOKEN: false` on every run: the job runs only `go vet` |
@@ -70,5 +70,5 @@ After the fixes, `scripts/musr_e2e.sh` with every new block ran green in 94 s.
 - Anything about the 80 `*-live` Playwright tests, which still skip on every run, or whether the
   Authula multi-user test's clean-schema skip fires in CI: no CI job runs `-v`, which is what the
   runtime ledger is for.
-- The Calm Prism baselines are master's render on `f74a932`, chosen by the operator; whether that
+- The Calm Prism baselines are master's render on `4628908`, chosen by the operator; whether that
   UI is the intended one is the operator's judgement, not a measurement.

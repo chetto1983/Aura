@@ -3,7 +3,7 @@
 **Closed (2026-11-26):** done, as the Status below records; its boxes had never been ticked, and are now,
 so the plan no longer reads as open.
 
-**Status (2026-10-15):** DONE. f106c18c9..bc9a49f26, merged in 61c2db0e5. The T10 gate became scripts/ingest_reconcile_e2e.sh. F6-F8 stayed out of scope.
+**Status (2026-10-15):** DONE. 4a918145e..bc9a49f26, merged in 1eab5a1e3. The T10 gate became scripts/ingest_reconcile_e2e.sh. F6-F8 stayed out of scope.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 

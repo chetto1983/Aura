@@ -23,7 +23,7 @@ The operator named the models: `typesafe/jev-1.13` ("prova anche"), `typesafe/je
 
 ## Protocol
 
-- **Build.** `e1e3d0dff` (v1.2.0) on the lab VM. The space is `es1-b604719dc5fc0ce4`,
+- **Build.** `0fcd50710` (v1.2.0) on the lab VM. The space is `es1-b604719dc5fc0ce4`,
   pplx-embed-v1-4b at 768 dimensions.
 - **Candidates.** For each of the 29 questions of `2026-10-23-document-floors-pplx.md`, one
   `aura docs search "<q>" --limit 8` ran inside the `aura` container with both floors off:

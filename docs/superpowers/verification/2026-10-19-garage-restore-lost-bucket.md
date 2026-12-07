@@ -1,6 +1,6 @@
 # An identity's lost Garage bucket and key are put back: verification
 
-Date: 2026-10-19. Fix `6a1847515` (`fix(objectstore): put back an identity's bucket and key Garage
+Date: 2026-10-19. Fix `f0521a361` (`fix(objectstore): put back an identity's bucket and key Garage
 lost`), published as edge and run on the lab VM `192.168.101.158`.
 
 **Verdict:** the lab VM's file manager answers again. The identity's bucket and key are back in
@@ -55,7 +55,7 @@ Garage's admin API documents `ImportKey` as reserved for "migrations and backup 
 
 ## On the lab VM
 
-- **The update:** edge `6a1847515` was applied by the updater; aura was healthy at 18:49:10Z.
+- **The update:** edge `f0521a361` was applied by the updater; aura was healthy at 18:49:10Z.
 - **The restore:** it ran at the first request that resolved the identity, when the operator opened
   the file manager. Aura logged at 18:52:03Z `put back what Garage had lost … restored=[bucket key]`.
 - **What Garage holds now:**

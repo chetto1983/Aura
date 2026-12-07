@@ -10,11 +10,11 @@ Issue #196 and PR #197 found three Telegram accounts linked to one identity on a
 Scheduled notifications went to an obsolete one, which had blocked the bot. #197 refuses an
 ambiguous recipient and asks the operator to reconcile the links. Aura gives the operator no way
 to do that: no query, route or control deletes a row of `aura.telegram_accounts` (`git grep` on
-`2e41ead`). The reconciliation is SQL today. The operator asked for an API that lists the linked
+`bb1fa88`). The reconciliation is SQL today. The operator asked for an API that lists the linked
 accounts and deletes them (2026-10-27).
 
 The operator then noted that the table has no row-level security. Measured on 2026-10-27, on a
-disposable PostgreSQL 18 with the 118 migrations of `2e41ead` (up to 0143), inside a transaction
+disposable PostgreSQL 18 with the 118 migrations of `bb1fa88` (up to 0143), inside a transaction
 rolled back:
 - `relrowsecurity` is false and the table has no policy. `aura_app`, the runtime role, is neither
   superuser nor `BYPASSRLS`.
@@ -77,7 +77,7 @@ messages work on both. Scheduled work does not:
   "not mine". The dispatcher then falls through to stdout, so the result is written into the
   conversation's history and the process log, and the phone gets nothing.
 
-Measured on 2026-10-28 on `8b57628`, in the db_integration test
+Measured on 2026-10-28 on `bec681d`, in the db_integration test
 `TestConversationPushReachesItsOwnChat`, with two accounts linked through the real onboarding: the
 push bound to the first chat reached it. The push bound to the second chat returned
 `(false, nil)` and sent nothing. Which chat loses depends on the row the database returns. #197
@@ -215,7 +215,7 @@ routes behind `governanceWriteCapability`.
    - `LinkedAccounts(A)` returns only A's links.
    - `Unlink(A, <B's account>)` is false, and B's link remains. `Unlink(A, <A's account>)` is true.
    - D9: with two accounts linked to one identity, a push bound to either chat's conversation
-     reaches that chat (`TestConversationPushReachesItsOwnChat`, red on `8b57628`). A unit test
+     reaches that chat (`TestConversationPushReachesItsOwnChat`, red on `bec681d`). A unit test
      covers the order the database returns the accounts in, and a conversation no linked account
      owns.
 3. **db_integration, retirement** (`cmd/aura`). `local` owns a conversation, a live asset with an

@@ -3,9 +3,9 @@
 Plan task B4, second item (`docs/superpowers/plans/2026-11-25-test-ledger.md`). It is the first `master`
 CI run of the report-only gate that #282 merged, and the list the allowlist of plan task C1 (#284) was
 written from. Measured from CI, not from a container: run
-[45866028711](https://github.com/chetto1983/Aura/actions/runs/45866028711) on `231143339`, push of
+[45866028711](https://github.com/chetto1983/Aura/actions/runs/45866028711) on `abac76a73`, push of
 2026-11-26 17:14 UTC, concluded `success`, the `Test ledger (report-only)` job exiting 0 with the
-verdict below. The one `master` run before it, on `f3a6a9a5a` (the merge of #282), was cancelled by
+verdict below. The one `master` run before it, on `b534776c9` (the merge of #282), was cancelled by
 that push and judged nothing.
 
 ## Counts
@@ -31,9 +31,9 @@ Go and pytest count tests. Playwright, Vitest, Python and shell self-tests are d
 | A declared file in no report | 1 Playwright, 1 shell self-test |
 | A needed job that failed or uploaded nothing | 0 |
 
-The list is the same, line for line, as the report-only run on #282's head (`b448b0ae5`, run
+The list is the same, line for line, as the report-only run on #282's head (`05b2103d9`, run
 45850621478), so nothing that reached `master` between the two added a violation. The first run
-of all, on `dd700dbe6` (PR #282), had 168. The 15 extra were that run's own failures: four job lines
+of all, on `b70ad4cb4` (PR #282), had 168. The 15 extra were that run's own failures: four job lines
 from three jobs (`ingest-reconcile-e2e`, failed and without an artifact; `ingest-sidecar-test`, on the
 stale cocoindex pin; `web-e2e`), and the 11 chrome units of the live document, paperless and
 native-media specs, whose steps never ran once Web E2E's skill-catalogue step had failed. #282 fixed
@@ -100,8 +100,8 @@ The 144 excused units fall in the four classes as 80 `paid`, 9 `outward`, 21 `me
 | go | `internal/llm/openai_compat` `TestOllamaLiveStreamingCompletion` | excused `paid`, entry `internal/llm/openai_compat/ollama_live_e2e_test.go` |
 | go | `internal/llm/openai_compat` `TestOllamaLiveStreamingReasoning` | excused `paid`, entry `internal/llm/openai_compat/ollama_live_e2e_test.go` |
 | go | `internal/llm/openai_compat` `TestOllamaLiveStreamingToolCall` | excused `paid`, entry `internal/llm/openai_compat/ollama_live_e2e_test.go` |
-| go | `internal/mcp` `TestSDKHelperProcess` | fixed: returns outside the child, no skip (c7be041ac) |
-| go | `internal/mcp` `TestSDKNoisyHelperProcess` | fixed: returns outside the child, no skip (c7be041ac) |
+| go | `internal/mcp` `TestSDKHelperProcess` | fixed: returns outside the child, no skip (381cdd213) |
+| go | `internal/mcp` `TestSDKNoisyHelperProcess` | fixed: returns outside the child, no skip (381cdd213) |
 | go | `internal/procgroup` `TestSetProcessGroupWindowsSetsCreateNewProcessGroup` | excused `platform`, entry `internal/procgroup/procgroup_windows_test.go` |
 | go | `internal/procgroup` `TestTaskkillProcessMissingTolerates` | excused `platform`, entry `internal/procgroup/procgroup_windows_test.go` |
 | go | `internal/runner` `TestLiveE2E_AutoTitleAndCost` | excused `paid`, entry `internal/runner/live_e2e_scenarios_test.go` |
@@ -111,11 +111,11 @@ The 144 excused units fall in the four classes as 80 `paid`, 9 `outward`, 21 `me
 | go | `internal/runner` `TestLiveE2E_SearchSimilarity` | excused `paid`, entry `internal/runner/live_e2e_scenarios_test.go` |
 | go | `internal/runner` `TestLiveE2E_ThreeSimultaneous` | excused `paid`, entry `internal/runner/live_e2e_scenarios_test.go` |
 | go | `internal/sandbox/usersandbox` `TestSoak_ConcurrentIdentities` | excused `platform`, entry `internal/sandbox/usersandbox TestSoak_ConcurrentIdentities` |
-| go | `scripts` `TestCleanFixturePasses` | deleted with its `//go:build ignore` file (41d3df57a) |
-| go | `scripts` `TestCleanSwappedFixturePasses` | deleted with its `//go:build ignore` file (41d3df57a) |
-| go | `scripts` `TestEmptyTranscriptFixtureFailsNamingCompletion` | deleted with its `//go:build ignore` file (41d3df57a) |
-| go | `scripts` `TestLeakingFixtureFailsNamingCrossRead` | deleted with its `//go:build ignore` file (41d3df57a) |
-| go | `scripts` `TestNoOverlapFixtureFailsNamingOverlap` | deleted with its `//go:build ignore` file (41d3df57a) |
+| go | `scripts` `TestCleanFixturePasses` | deleted with its `//go:build ignore` file (22ce4028d) |
+| go | `scripts` `TestCleanSwappedFixturePasses` | deleted with its `//go:build ignore` file (22ce4028d) |
+| go | `scripts` `TestEmptyTranscriptFixtureFailsNamingCompletion` | deleted with its `//go:build ignore` file (22ce4028d) |
+| go | `scripts` `TestLeakingFixtureFailsNamingCrossRead` | deleted with its `//go:build ignore` file (22ce4028d) |
+| go | `scripts` `TestNoOverlapFixtureFailsNamingOverlap` | deleted with its `//go:build ignore` file (22ce4028d) |
 | playwright | `artifact-position-live.spec.ts › live artifact position › a file delivered in a later turn stays on that turn after a reload [chrome]` | excused `paid`, entry `web/e2e/artifact-position-live.spec.ts` |
 | playwright | `artifact-position-live.spec.ts › live artifact position › a file delivered in a later turn stays on that turn after a reload [mobile-chrome]` | excused `paid`, entry `web/e2e/artifact-position-live.spec.ts` |
 | playwright | `artifact-render-live.spec.ts › live artifact render lane › composer stays anchored while messages scroll and the workspace resizes [chrome]` | excused `paid`, entry `web/e2e/artifact-render-live.spec.ts` |
@@ -181,7 +181,7 @@ The 144 excused units fall in the four classes as 80 `paid`, 9 `outward`, 21 `me
 | playwright | `management-key-onboarding-live.spec.ts › live management-key onboarding › follows the services cap an admin changes after the first run [mobile-chrome]` | excused `outward`, entry `web/e2e/management-key-onboarding-live.spec.ts` |
 | playwright | `management-key-onboarding-live.spec.ts › live management-key onboarding › mints, bills and caps OpenRouter keys by role [chrome]` | excused `outward`, entry `web/e2e/management-key-onboarding-live.spec.ts` |
 | playwright | `management-key-onboarding-live.spec.ts › live management-key onboarding › mints, bills and caps OpenRouter keys by role [mobile-chrome]` | excused `outward`, entry `web/e2e/management-key-onboarding-live.spec.ts` |
-| playwright | `mcp-cockpit-live.spec.ts › connects a mailbox over TLS from Settings, and removes it [chrome]` | wired: Web E2E's TLS mailbox step (b83df6fb7, d8bdd5715) |
+| playwright | `mcp-cockpit-live.spec.ts › connects a mailbox over TLS from Settings, and removes it [chrome]` | wired: Web E2E's TLS mailbox step (4a2c3377e, 41b52ae0f) |
 | playwright | `mcp-cockpit-live.spec.ts › connects a mailbox over TLS from Settings, and removes it [mobile-chrome]` | excused `platform`, entry `web/e2e/mcp-cockpit-live.spec.ts › connects a mailbox over TLS from...` |
 | playwright | `mcp-cockpit-live.spec.ts › sends through the real agent from a mailbox connected in Settings [chrome]` | excused `paid`, entry `web/e2e/mcp-cockpit-live.spec.ts › sends through the real agent fro...` |
 | playwright | `mcp-cockpit-live.spec.ts › sends through the real agent from a mailbox connected in Settings [mobile-chrome]` | excused `paid`, entry `web/e2e/mcp-cockpit-live.spec.ts › sends through the real agent fro...` |
@@ -217,7 +217,7 @@ The 144 excused units fall in the four classes as 80 `paid`, 9 `outward`, 21 `me
 | playwright | `studio-live.spec.ts › Studio (paid, real generations) › generates one image on the cheapest declared model [mobile-chrome]` | excused `paid`, entry `web/e2e/studio-live.spec.ts` |
 | playwright | `two-role-live.spec.ts › live two-role capabilities › a member works, is refused the admin pair, and reads its own refusals [chrome]` | excused `paid`, entry `web/e2e/two-role-live.spec.ts` |
 | playwright | `two-role-live.spec.ts › live two-role capabilities › a member works, is refused the admin pair, and reads its own refusals [mobile-chrome]` | excused `paid`, entry `web/e2e/two-role-live.spec.ts` |
-| script | `scripts/cloudflared_image_contract_test.sh` | wired: build-and-lint builds the image and runs it (225821603) |
+| script | `scripts/cloudflared_image_contract_test.sh` | wired: build-and-lint builds the image and runs it (e64e43ce9) |
 
 ## What this does not prove
 

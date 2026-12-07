@@ -3,7 +3,7 @@
 What was measured when the cockpit Studio shipped, on the stack it will run on. Every number
 below was read back from the live deployment after the run, not from a test's own assertion.
 
-Measured **2026-09-18** against `aura:acceptance`, built from `0d18964fd`.
+Measured **2026-09-18** against `aura:acceptance`, built from `7798ffcd3`.
 
 ## The run
 

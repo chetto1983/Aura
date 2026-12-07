@@ -61,7 +61,7 @@ metadata, validation and lifecycle propagation at their existing ownership bound
 
 - The operator's "procedi" approves the reviewed improvements; no repeated design approval.
 - Task 1 and Task 2 have independent file ownership; Task 3 owns deployment and cache probes.
-- Baseline: Aura `9af034136`, broker `9886eb3` (remote additionally changes CI only).
+- Baseline: Aura `c6c2e1efa`, broker `9886eb3` (remote additionally changes CI only).
 - Ruling: preserve `openWorld=true` and non-idempotence for fresh Yahoo-backed audit records;
   a false closed-world hint would misstate behavior. Separate local-audit metadata and retain
   conservative fallback/standing approval rather than add a broker-name trust exception.
@@ -73,9 +73,9 @@ metadata, validation and lifecycle propagation at their existing ownership bound
   through the existing BackgroundCalls completion seam, including cancellation and dropped calls.
 - Shipped broker v0.3.1: server `edbb031`, packaging/tag `0525e82`; 258 offline tests,
   Ruff/build/CI pass. Installed manifest startup 3.44 s, 2.10 s offline, 1.61 s warm.
-- Aura code `047d0f092` and `e7663740a` passed clean pre-push build, deadcode and every
+- Aura code `3b75d6c2f` and `89e7cbc71` passed clean pre-push build, deadcode and every
   tagged-tier compile; published to GitHub and GitLab. The authenticated updater applied
-  `e7663740a`; readiness and the real two-worker acceptance passed. Both workers retain
+  `89e7cbc71`; readiness and the real two-worker acceptance passed. Both workers retain
   identical actual args and positive start/end durations (2,350 and 4,053 ms). The first
   main run was superseded; its replacement failed the aggregate mutation gate. Full CI
-  subsequently passed on descendant `923975bf9`, run `41939001907` (checked November 5).
+  subsequently passed on descendant `089462b82`, run `41939001907` (checked November 5).

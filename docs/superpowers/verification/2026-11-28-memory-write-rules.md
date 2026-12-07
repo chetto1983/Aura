@@ -10,11 +10,11 @@ written to either database by hand.
 
 | Side | Images (container label) | Conversation |
 |---|---|---|
-| Before | `015c660ed` | `01a22279-04ac-7cf3-82d5-3a9457072e3b` |
-| Orphan cleanup, first try | `a08fb65fd` | `01a222c2-5e09-7213-a259-f2052a75f56c` |
-| Orphan cleanup, second try | `8515123db` | `01a222e1-0567-7e47-a1ec-90d4063d8fb9` |
-| Named entity | `4721cf43a` | `01a2231d-c019-79d9-9dbb-c108aa20cf2c` |
-| After | `4721cf43a` | `01a2231e-9699-7714-b951-9897db5865ea` |
+| Before | `1d17448b6` | `01a22279-04ac-7cf3-82d5-3a9457072e3b` |
+| Orphan cleanup, first try | `6b11a1986` | `01a222c2-5e09-7213-a259-f2052a75f56c` |
+| Orphan cleanup, second try | `51f5cc12a` | `01a222e1-0567-7e47-a1ec-90d4063d8fb9` |
+| Named entity | `311d1ec95` | `01a2231d-c019-79d9-9dbb-c108aa20cf2c` |
+| After | `311d1ec95` | `01a2231e-9699-7714-b951-9897db5865ea` |
 
 ## The four messages, before and after
 
@@ -52,9 +52,9 @@ edge after every memory call that names an entity, `memory_forget` included.
 
 | Try | What happened |
 |---|---|
-| 1 (`a08fb65fd`) | Dry runs: `entities: 1` for five names, `0` for Email (two `MENTIONS` edges from a live fact about mail notifications). The six real calls were withheld for approval. Aura relayed the card as `ask_user kind=choice` with the gateway's question, options and `resume_context` copied exactly; the operator chose "for this conversation"; every resume hook acts on `kind=approval` alone, so the grant was dropped with no log line and the retry was withheld again. Fixed in `8515123db`: a relayed host approval context makes the pause an approval. |
-| 2 (`8515123db`) | Aura used `memory_batch` (the operator's standing approval on it, granted 2026-10-11, so no card). With Email in the batch it was refused, "the statements of other facts still name it", and the atomic batch changed nothing; without it, five `entities: 1`. Email stayed, but the only way left to remove it was to delete the fact that mentions it. Fixed in `918bfbae3`: a forget that names an entity removes it, with its `MENTIONS` edges, and keeps the facts that mention it. |
-| 3 (`4721cf43a`) | `memory_forget {entity: Email}`: dry run `entities: 1, facts: 0`, approval card as an approval, real call `entities: 1, facts: 0`. Read-only check: 0 of the six names left; the mail-notification fact intact. |
+| 1 (`6b11a1986`) | Dry runs: `entities: 1` for five names, `0` for Email (two `MENTIONS` edges from a live fact about mail notifications). The six real calls were withheld for approval. Aura relayed the card as `ask_user kind=choice` with the gateway's question, options and `resume_context` copied exactly; the operator chose "for this conversation"; every resume hook acts on `kind=approval` alone, so the grant was dropped with no log line and the retry was withheld again. Fixed in `51f5cc12a`: a relayed host approval context makes the pause an approval. |
+| 2 (`51f5cc12a`) | Aura used `memory_batch` (the operator's standing approval on it, granted 2026-10-11, so no card). With Email in the batch it was refused, "the statements of other facts still name it", and the atomic batch changed nothing; without it, five `entities: 1`. Email stayed, but the only way left to remove it was to delete the fact that mentions it. Fixed in `6cc74ea79`: a forget that names an entity removes it, with its `MENTIONS` edges, and keeps the facts that mention it. |
+| 3 (`311d1ec95`) | `memory_forget {entity: Email}`: dry run `entities: 1, facts: 0`, approval card as an approval, real call `entities: 1, facts: 0`. Read-only check: 0 of the six names left; the mail-notification fact intact. |
 
 ## What this does not prove
 

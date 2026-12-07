@@ -1,6 +1,6 @@
 # OpenRouter's speed thresholds on the lab VM (2026-11-28)
 
-`b782503b5`, `60530c1c3` and `0422273e3` made two hot settings send OpenRouter's
+`161beadcd`, `6e8903e4f` and `9d282d7d9` made two hot settings send OpenRouter's
 `provider.preferred_min_throughput` and `provider.preferred_max_latency`, so that the Telegram thread's
 slow, cheap provider (Darkbloom, `2026-11-27-llm-call-log.md`) would be tried after a faster one. This run
 measured whether either threshold moves the thread's calls. Neither did, and the run found where most of a
@@ -10,7 +10,7 @@ slow turn goes.
 
 | | |
 |---|---|
-| VM | the lab VM at `61e0ef7ad`, updated by its updater |
+| VM | the lab VM at `6806b97bc`, updated by its updater |
 | Model | `thinkingmachines/inkling-2-mini` through OpenRouter, the VM's configuration, no suffix |
 | Turn | the operator's Telegram Web to the VM's bot, the same single conversation (about 95k tokens): "Cerca nella tua memoria cosa sai di ArcadeDB e riassumilo in una riga." |
 | Settings | set and reset from the cockpit's model-routing page, checked in `aura.settings` |

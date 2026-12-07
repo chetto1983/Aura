@@ -22,7 +22,7 @@ Scope: the watch on lab VM .158, one person, one Gmail account and one Outlook.c
 
 ## The second run, after the update
 
-The VM at Aura `0ac494f82` and the PIM image built at 11:02:35, inside the publish job of `931a385`. A meeting about two hours away, sent to the Gmail account from someone it writes to. Each row is one message on Telegram, as the person pasted it, and the verdict rows read back from the database.
+The VM at Aura `7187ae516` and the PIM image built at 11:02:35, inside the publish job of `931a385`. A meeting about two hours away, sent to the Gmail account from someone it writes to. Each row is one message on Telegram, as the person pasted it, and the verdict rows read back from the database.
 
 | Step | Telegram | Mail | Event | Alerts told |
 |---|---|---|---|---|
@@ -48,7 +48,7 @@ A crash in the worst place: a script waited for a committed alert not yet confir
 
 Both Outlook.com cursors read `failing`, `provider_transient`, from 11:44 until 13:09, and `ok` on the first tick after it. The person says the VM had no internet in that time.
 
-On a real turn the model said it could correct a verdict but not find one, and the code agreed: an id reached it only through an alert's record. `mail_watch list_decisions` lists an account's day through the read the cockpit already had (`cae2112bc`). The next turn, on Aura `712ec0f0c`, listed both accounts, called `correct` on a mail no alert had named, and read the label back. That is the first change `mail_watch` made on a real turn, and the first live read of items the provider no longer has: two Outlook.com mails read gone, the invitation and its update, both replaced by Outlook when the next one came.
+On a real turn the model said it could correct a verdict but not find one, and the code agreed: an id reached it only through an alert's record. `mail_watch list_decisions` lists an account's day through the read the cockpit already had (`371bdac13`). The next turn, on Aura `fb126abad`, listed both accounts, called `correct` on a mail no alert had named, and read the label back. That is the first change `mail_watch` made on a real turn, and the first live read of items the provider no longer has: two Outlook.com mails read gone, the invitation and its update, both replaced by Outlook when the next one came.
 
 ## What it found, and what changed
 
@@ -63,7 +63,7 @@ On a real turn the model said it could correct a verdict but not find one, and t
 
 The fixes for the first two and the tests behind them: fork `0663442`, `e2146f2` and `931a385`, and Aura's `fix(pimwatch)` commits of this date. Fork suite at `931a385` beside a real GreenMail: 1,732 passed, 0 failed, 45 skipped, those being Dovecot's. The Postgres tiers of `pimwatch`, `pimprovider` and `agui` passed on a throwaway database.
 
-An independent review of these changes found two faults before any image was published, and both are the kind a unit suite cannot see. Saving Outlook.com with no tenant failed on the real table's check, with a fake store keeping the tests green; it reached `master` as `73500744c` and was fixed by `701986c37`, with a test that goes through the real table. The first rule for invitations silenced the mail while the calendar was healthy, which left a meeting older than the watch with no alert at all, so that rule was replaced the same day: the ladder is untouched, and the worst case is the old double.
+An independent review of these changes found two faults before any image was published, and both are the kind a unit suite cannot see. Saving Outlook.com with no tenant failed on the real table's check, with a fake store keeping the tests green; it reached `master` as `89dba3e37` and was fixed by `8f364cc82`, with a test that goes through the real table. The first rule for invitations silenced the mail while the calendar was healthy, which left a meeting older than the watch with no alert at all, so that rule was replaced the same day: the ladder is untouched, and the worst case is the old double.
 
 ## The digest, and a mail moved on Outlook.com
 

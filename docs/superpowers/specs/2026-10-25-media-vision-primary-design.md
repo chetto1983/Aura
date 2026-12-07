@@ -11,7 +11,7 @@ operator.
 
 ## 1. Why
 
-Measured on 2026-10-23 on the lab VM, build `d46cedab6`, with the chat on ChatGPT `gpt-6.1-sol`
+Measured on 2026-10-23 on the lab VM, build `049efe20c`, with the chat on ChatGPT `gpt-6.1-sol`
 (`docs/superpowers/verification/2026-10-23-cloud-service-credentials.md`, "Found during the run").
 `verbale_scansionato_italiano.pdf`, a scan with no text layer, was not indexed. The ingest error:
 

@@ -1,8 +1,8 @@
 # Cloud service credentials Implementation Plan
 
 **Status (2026-10-23):** COMPLETE.
-- **Implementation.** Tasks 1-5 in fa9e4d9f0..21c647412; the final review's fixes in d4d933b12.
-- **Delivery.** Pushed as d46cedab6, with CI, Skills, CodeQL and the edge image green.
+- **Implementation.** Tasks 1-5 in 96434199e..21c647412; the final review's fixes in 752c97497.
+- **Delivery.** Pushed as 049efe20c, with CI, Skills, CodeQL and the edge image green.
 - **Acceptance 7 and 8** measured on the lab VM with the chat on ChatGPT:
   `verification/2026-10-23-cloud-service-credentials.md`.
 - **Acceptance 9.** Task 13 step 7 of the document fields plan ran on this build:

@@ -232,7 +232,7 @@ func TestProductionContainerArtifactsMatchFatImageContract(t *testing.T) {
 		":443 {",
 		"tls internal",
 		"on_demand",
-		// Auth moved INTO the aura binary (RequireAuth/Authula, d5eae07f): Caddy fronts the
+		// Auth moved INTO the aura binary (RequireAuth/Authula, a7beba60): Caddy fronts the
 		// full multi-user cockpit on 9080 with NO proxy-level token gate — the catch-all
 		// reverse-proxies everything else straight to 9080 so an end user reaches /login.
 		"reverse_proxy aura:9080",
@@ -248,7 +248,7 @@ func TestProductionContainerArtifactsMatchFatImageContract(t *testing.T) {
 			t.Fatalf("caddy/Caddyfile missing %q:\n%s", want, caddyfile)
 		}
 	}
-	// The proxy-level token gate was retired when auth moved into the binary (d5eae07f).
+	// The proxy-level token gate was retired when auth moved into the binary (a7beba60).
 	// None of the old token-matcher primitives may reappear — that would re-expose the
 	// pre-Authula posture where the cockpit SPA and login page were never reachable.
 	for _, retired := range []string{"forward_auth", "@authed", "X-Aura-Token", "respond 401", "AURA_ACCESS_TOKEN"} {
@@ -407,10 +407,10 @@ func TestMCPServicesOwnTheirNetworkLifecycleAndLoopbackPublishes(t *testing.T) {
 			t.Fatalf("%s must not share Aura's replaceable network namespace:\n%s", name, service)
 		}
 		// Every MCP sidecar verifies its bearer tokens against the daemon's JWKS, so each
-		// one needs the daemon to exist at all. Dropping this from arcadedb-mcp in 13baccf36
+		// one needs the daemon to exist at all. Dropping this from arcadedb-mcp in 92c51c818
 		// made it answer 500 to `initialize` in any stack that did not start aura by other
 		// means -- cmd/arcadedb-mcp/auth.go keySet() recorded that exact failure on
-		// 2026-09-06, and CI reproduced it on f56549a90.
+		// 2026-09-06, and CI reproduced it on 22e398950.
 		for _, want := range []string{"aura:\n        condition: service_started", "healthcheck:"} {
 			if !strings.Contains(service, want) {
 				t.Fatalf("%s missing %q:\n%s", name, want, service)

@@ -5,7 +5,7 @@ what [2026-10-12-browser-sidecar-always-on.md](2026-10-12-browser-sidecar-always
 
 ## Lab VM 192.168.101.158 (read-only)
 
-The VM runs aura `37e9e9a61` from the GitLab edge images. Only names, counts, sizes and modes were
+The VM runs aura `8ed56bbf0` from the GitLab edge images. Only names, counts, sizes and modes were
 read; nothing was read out of a cookie database, a login file or the key.
 
 **The shell no longer holds browser credentials.** The volumes were inspected through a read-only
@@ -36,7 +36,7 @@ runs, answered `initialize` as `agent-browser 0.38.2`, and `tools/list` returned
 
 **Setup.** WSL against Docker Desktop 29.8.1:
 - the sandbox and egress images were `registry.gitlab.com/chetto1983/aura/aura-sandbox:edge` and
-  `aura-egress:edge`, the ones published from `37e9e9a61`;
+  `aura-egress:edge`, the ones published from `8ed56bbf0`;
 - the usersandbox tests run busybox boxes by design;
 - the relay test runs the real sandbox image, with Chrome.
 
@@ -68,9 +68,9 @@ beyond that confirmation.
 
 `internal/sandbox/usersandbox` delegates its package floor to `scripts/docker_coverage_gate.sh`.
 
-**Setup.** It ran in WSL at HEAD `0df23b427`, the way CI's job runs it:
+**Setup.** It ran in WSL at HEAD `d015c540d`, the way CI's job runs it:
 - the egress and sandbox images were named `aura-egress:latest` and `aura-sandbox:latest`, which
-  CI builds. Here those names were given to the edge images published from `37e9e9a61`, whose
+  CI builds. Here those names were given to the edge images published from `8ed56bbf0`, whose
   source differs from HEAD only in docs, and removed after the run;
 - `busybox:stable` and `python:3-slim` were pre-pulled;
 - `scripts/sandbox_image_contract_test.sh` passed first.
@@ -87,7 +87,7 @@ The package figure comes from the gate's own profile, summed per package. The tw
 to the aggregate.
 
 On 2026-10-11 the plan's ledger measured the package at 928/1114 = 83.30%. The denominator fell
-because `150cf3f65` removed the legacy migration, which was 510 deleted lines.
+because `5f7b1d829` removed the legacy migration, which was 510 deleted lines.
 
 The owned-surface `db_integration` gate (`scripts/coverage_docker.sh`) was not re-run here. It
 needs the local stack up.
@@ -96,8 +96,8 @@ needs the local stack up.
 
 **Setup.** A read-only Claude Opus session (`claude -p --tools Read Grep Glob`) reviewed the five
 commits:
-- the diffs: `7f0242a2d`, `5c3104b81`, `f5e5b7b74`, `150cf3f65` and `6a3290e2f`;
-- the code on master at `0df23b427`;
+- the diffs: `546cfa2c5`, `0016a9d8c`, `c6a9b684c`, `5f7b1d829` and `475390622`;
+- the code on master at `d015c540d`;
 - the plan's Review Focus, line by line.
 
 **Verdict: ship with fixes.** The new layout's isolation is sound and tested:

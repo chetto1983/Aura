@@ -28,7 +28,7 @@ skills self-extension + `mcp-neo4j-cypher` parity (the box is Aura's computer, n
 
 | Model | Host isolation | Full parity inside | Docker-only single-host | arm64 (DGX) | Docker-Desktop dev | mini-PC cost | Verdict |
 |---|---|---|---|---|---|---|---|
-| **Distroless+cap_drop+read_only+nonroot** (audit `ec7fe2f6`) | medium | **❌ breaks shell_exec/self-extend/MCP** (059) | ✅ | ✅ | ✅ | light | **❌ REVERT** |
+| **Distroless+cap_drop+read_only+nonroot** (audit `82b2f487`) | medium | **❌ breaks shell_exec/self-extend/MCP** (059) | ✅ | ✅ | ✅ | light | **❌ REVERT** |
 | **Plain fat container** (SPEC "not a jail") | namespaces only | ✅ (059) | ✅ | ✅ | ✅ | light | **✅ BASELINE — default everywhere** |
 | **gVisor `runsc`** (compose.gvisor.yaml) | **strong** (userspace kernel, syscall intercept) | ✅ workload survives (010) | ✅ Docker-runtime drop-in, **no KVM** | ✅ runsc builds arm64 | ❌ can't run on Docker Desktop (010/059) | low-moderate | **✅ OPTIONAL APPLIANCE TIER** |
 | Kata / Firecracker microVM | strongest (own kernel) | ✅ | needs a runtime + **KVM** | arm64 via KVM | ❌ | higher (per-VM RAM) | ⚠️ heavier than gVisor for one box |
@@ -59,7 +59,7 @@ skills self-extension + `mcp-neo4j-cypher` parity (the box is Aura's computer, n
    the box) without ever mounting the host socket.
 
 ### Revert obligation
-**`ec7fe2f6` (2026-06-12) must be reverted** for the `aura` service: drop the distroless root
+**`82b2f487` (2026-06-12) must be reverted** for the `aura` service: drop the distroless root
 `Dockerfile`, and remove `cap_drop: ALL` + `read_only: true` + `user 65532` from the compose
 service. It was added two days *after* the SPEC locked "not a jail," imports the deleted per-call
 sandbox's ephemeral-box posture onto the stateful self-modifying whole-agent box, and structurally
@@ -72,7 +72,7 @@ A SPEC/PRD amendment is required before implementation because gVisor was not in
   native-Linux/arm64, off on dev). Frame it explicitly as a *transparent isolation boundary*, NOT
   capability-stripping — so it is consistent with the SPEC's "no internal lockdown" (the workload
   keeps full caps + full Linux; only the host gets thicker walls).
-- **Note** the revert of `ec7fe2f6` and correct the SPEC Background (which still claims "no aura
+- **Note** the revert of `82b2f487` and correct the SPEC Background (which still claims "no aura
   Dockerfile / no aura compose service").
 - **Record** Docker Sandboxes (sbx) as evaluated-and-deferred (arm64 + shape), plus the
   docker-in-box-without-host-socket future capability.

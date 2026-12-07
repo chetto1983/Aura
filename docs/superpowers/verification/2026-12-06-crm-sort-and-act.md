@@ -6,7 +6,7 @@ Plan: [docs/superpowers/plans/2026-12-06-crm-sort-and-act.md](../plans/2026-12-0
 
 ## Tree and stack
 
-- The working tree of this task's commit, on `50fb95e`, built into the daemon with the web bundle
+- The working tree of this task's commit, on `426205a`, built into the daemon with the web bundle
   built from the same tree.
 - A cloud container. Postgres 18.7 (`aura_e2e` for Aura, `aura_crm` for Relaticle) and Relaticle
   3.14.1 with the overlay (`aura-crm:green`, host network).
@@ -46,7 +46,7 @@ Cleanup: the three companies' values cleared, the field hidden and deleted (204)
 
 ## Tree and stack
 
-As Task 1, on `603eec3` with this task's working tree.
+As Task 1, on `1e21d67` with this task's working tree.
 
 ## Measured before building
 
@@ -83,7 +83,7 @@ two entries naming the field.
 
 ## Tree and stack
 
-As Task 1, on `569ebb9` with this task's working tree.
+As Task 1, on `d756646` with this task's working tree.
 
 ## Measured before building
 
@@ -114,7 +114,7 @@ Cleanup: Cantine Dal Molin's owner cleared (200), the new company deleted (200).
 
 ## Tree and stack
 
-As Task 1, on `044c78d` with this task's working tree.
+As Task 1, on `8086ff2` with this task's working tree.
 
 ## Found while measuring
 
@@ -146,7 +146,7 @@ Cleanup: the two deals deleted (200 ×2); a search for "aura-misura" answers no 
 
 ## Tree and stack
 
-As Task 1, on `3e72236` with this task's working tree. Chromium through Playwright at 390×844,
+As Task 1, on `0fbaf71` with this task's working tree. Chromium through Playwright at 390×844,
 `isMobile` and `hasTouch`, dark theme, as Carla.
 
 ## Method

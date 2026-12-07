@@ -35,7 +35,7 @@ Goals:
 Non-goals:
 - Changing behaviour: help, unknown flags and exit codes are C2–C4. The smoke pins today's
   behaviour, and the conventions slice updates the rows it changes.
-- The coverage denominator. `cmd/aura` stays out, and the split spec (`4ca2b99`) moves its
+- The coverage denominator. `cmd/aura` stays out, and the split spec (`b2d9db6`) moves its
   runtime parts where the gate counts them.
 - Verbs that need the operator at a terminal (`identity create` and `recover-operator` read hidden
   prompts; `chat` and `shell` without a scripted stdin), or a service CI lacks (SearXNG for
@@ -50,7 +50,7 @@ Non-goals:
   `memoryVerbToTool`, plus the run-from-context path of `remember`. It validates them against
   that schema with `github.com/google/jsonschema-go`, the library the go-sdk uses to reject
   arguments. That gives a chain, CLI → golden ← server, with no container.
-- **The check.** Run on `91123b7^`, the test must fail with D4's own message.
+- **The check.** Run on `c7df8c4^`, the test must fail with D4's own message.
 
 **D2. The smoke runs under `db_integration`, inside `cmd/aura`.**
 - **Where it runs in CI.** The coverage gate already runs `cmd/aura` with that tag
@@ -96,7 +96,7 @@ Non-goals:
   - A stale exemption fails it.
   - Both are shown by a test that injects each case.
 - A2. `go test ./cmd/aura -run TestMemoryVerbsMatchTheServerSchemas` passes. Run with
-  `memoryRememberArgs` as of `91123b7^`, it fails with "unexpected additional properties".
+  `memoryRememberArgs` as of `c7df8c4^`, it fails with "unexpected additional properties".
 - A3. `go test -tags db_integration ./cmd/aura -run TestCLISmoke` passes against a disposable
   database. It covers every non-exempt verb that needs only Postgres or the recording MCP fixture.
 - A4. In `CI=true` with `AURA_DB_URL` unset, A3 fails instead of skipping.

@@ -1,7 +1,7 @@
 # Lab VM reboot: a boot that no longer waits on aura's health
 
-Date: 2026-11-01. The lab VM (192.168.101.158) ran `1344ba204`, which carries `06060f6b5` (the
-memory readiness probe reaches no embedding route) and `4ea413677` (no service gates on aura's
+Date: 2026-11-01. The lab VM (192.168.101.158) ran `7ce692039`, which carries `6a32693cb` (the
+memory readiness probe reaches no embedding route) and `4673c4454` (no service gates on aura's
 health, and aura's `start_period` is 300 s). This run reboots it to check those two fixes on a real
 boot.
 
@@ -29,7 +29,7 @@ measure and the decision.
 
 ## After the update, before the reboot
 
-Read at 15:08 UTC on `3656f6fe1`, which the operator applied from the cockpit at 14:57:
+Read at 15:08 UTC on `98ea0bd97`, which the operator applied from the cockpit at 14:57:
 - aura `healthy`, 0 readiness failures in that container, 11 minutes after it started;
 - `/readyz` 200 in 0.07 s, three times out of three;
 - `/opt/aura/compose.yaml` holds `service_started` on all six dependencies on aura.
@@ -54,7 +54,7 @@ Read at 15:08 UTC on `3656f6fe1`, which the operator applied from the cockpit at
 - The listener opened 54 s after the container started, past the old 45 s window.
 - `/readyz` then answered 200 three times: 1.71 s, 0.05 s, 0.04 s.
 - `https://127.0.0.1/` answered 401 in 0.02 s, the cockpit's login gate behind caddy.
-- The stack ended up on `1344ba204`, with the updater at `state=current`.
+- The stack ended up on `7ce692039`, with the updater at `state=current`.
 
 Between 73 s and 86 s caddy was up with no listener behind it. The sample did not read what a
 browser sees in that gap; the operator looked during it and reported that the VM was not up yet.
@@ -67,7 +67,7 @@ browser sees in that gap; the operator looked during it and reported that the VM
 - **A dirty shutdown.** This was a graceful reboot, so ArcadeDB's crash recovery did not run as it
   did that morning.
 - **A reboot with an update pending.** Nothing was held, so compose recreated nothing. That
-  morning it replaced the whole stack on the boot, applying `bd994a7ef` without its admin. That
+  morning it replaced the whole stack on the boot, applying `e1f9be723` without its admin. That
   defect is still open (`prd.md` §19).
 - **The cockpit's badge.** The chip's panel is covered by vitest and the Playwright run in CI, not
   by this run.

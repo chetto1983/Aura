@@ -4,7 +4,7 @@
 **The operator decided** the same day: write the spec. **Still open:** what happens to `.ppt`
 and `.odp` (D3). Nothing here is implemented yet.
 
-## What exists, read in the tree on 2026-10-24 at `846ee75`
+## What exists, read in the tree on 2026-10-24 at `58f8c91`
 
 - **LibreOffice does one job in `aura-ingest`.** `services/ingest/extract.py` `normalise()`
   runs `soffice --headless --convert-to <target>` with a 300 s timeout. `_LEGACY` maps seven

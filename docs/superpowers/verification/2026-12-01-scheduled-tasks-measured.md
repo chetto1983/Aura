@@ -2,7 +2,7 @@
 
 **Why this file exists.** The operator asked, before the consent spec of 2026-11-30 (`docs/superpowers/specs/2026-11-30-scheduled-task-consent-design.md`) is planned, for serious tests of what scheduled tasks do today. The same request asked for a read of how LibreChat and Claude Cowork solve the same problem.
 
-**Stack.** The lab VM ran edge `3c3f8e512` (`/healthz` `build_commit`), applied by its updater after the operator's "Aggiorna subito".
+**Stack.** The lab VM ran edge `09d4b4609` (`/healthz` `build_commit`), applied by its updater after the operator's "Aggiorna subito".
 - **Driver:** Claude drove the cockpit API from the operator's signed-in page in Claude in Chrome.
 - **Cards:** Claude approved its own test cards with their explicit actions (operator rule, 2026-11-30).
 - **Mail:** the operator allowed real mail and WhatsApp use on the VM, provided a message goes only to their own addresses (2026-12-01). The model resolved the address itself through `calendar__list_accounts`, so no address was typed into a prompt.
@@ -23,10 +23,10 @@ Measured with read-only SQL over `aura.scheduler_tasks`, `aura.agent_job_runs`, 
     - 09:52:35: in chat, the operator approved `broker-analysis__run_hooks` with "always".
     - 09:54:20: a scheduled run calling the same tool was refused, and the task answered that it could not check the ANT alert.
     - The task was recreated and has used `technical_indicators` since then.
-  - **The cause:** "always" grants did not apply to runs with nobody present until `aa804056a` ("Let an 'always' grant … work with nobody there"), committed at 14:31 the same day. There has been no such refusal since.
+  - **The cause:** "always" grants did not apply to runs with nobody present until `f53b672f9` ("Let an 'always' grant … work with nobody there"), committed at 14:31 the same day. There has been no such refusal since.
 - **Anywhere, chats included:** one other `no_approver` refusal, on 2026-11-03, `broker-analysis__custom_analysis`, in a conversation with no task.
 
-## The tests on `3c3f8e512`
+## The tests on `09d4b4609`
 
 Each task was created in chat. Its creation card was accepted, then it ran at once through `POST /api/governance/scheduler/{id}/run`.
 

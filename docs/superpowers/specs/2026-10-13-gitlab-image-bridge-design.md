@@ -1,7 +1,7 @@
 
 # GitLab image bridge: appliances keep updating while GitHub is blocked
 
-Agreed with the operator on 2026-10-13, at `003835005`. GitHub flagged the operator's account on
+Agreed with the operator on 2026-10-13, at `82f8ede19`. GitHub flagged the operator's account on
 2026-10-11. Since then nobody but the owner can pull from `ghcr.io/chetto1983`, so no appliance
 can update, and no new one can be installed. Andrea's appliance is frozen on the images it
 pulled before that day. This spec moves the images, and the installer's sources, to GitLab

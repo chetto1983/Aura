@@ -12,7 +12,7 @@ questions and on "fattura", the case the agent reported. The margin is thin: 0.0
 
 ## Protocol
 
-- **Build.** `95514022d`, applied by the updater at 15:18Z; it carries
+- **Build.** `342646f3c`, applied by the updater at 15:18Z; it carries
   `AURA_DOCUMENT_DENSE_MAX_DISTANCE_RATIO` and `AURA_DOCUMENT_MIN_RELEVANCE`.
 - **Two passes per question**, each one `aura docs search "<q>" --limit 3` inside the `aura`
   container, set with `docker exec -e` on that process only. The daemon kept the table's floors.

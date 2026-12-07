@@ -1,13 +1,13 @@
 # Cloud service credentials, measured on the lab VM — 2026-10-23
 
 Plan `docs/superpowers/plans/2026-10-23-cloud-service-credentials.md`, spec
-`docs/superpowers/specs/2026-10-23-cloud-service-credentials-design.md`. The build is `d46cedab6`,
+`docs/superpowers/specs/2026-10-23-cloud-service-credentials-design.md`. The build is `049efe20c`,
 pushed from WSL with the pre-push gates. CI, Skills, CodeQL and "Publish Aura edge image" were
 green on that SHA. The VM's updater started it at 10:32:23Z.
 
 ## Gates before the push
 
-- `make quality` (WSL) passed on `d46cedab6`: deadcode, vet, build, file-size, capability
+- `make quality` (WSL) passed on `049efe20c`: deadcode, vet, build, file-size, capability
   declaration, embedding and LLM model contracts, lint, test-race and vuln.
 - `bash scripts/coverage_docker.sh`: owned internal coverage **48473/55452 (87.4%)** ≥ 85%.
   The package-local policy passed and no pinned denominator moved, so
@@ -20,7 +20,7 @@ Settings on both runs:
 - embedding route OpenRouter `perplexity/pplx-embed-v1-4b`;
 - the services key stored as a sealed row.
 
-| Measure | Before: image `5fb0a36b7`, about 08:50Z | After: image `d46cedab6`, 10:32Z onward |
+| Measure | Before: image `0976076ba`, about 08:50Z | After: image `049efe20c`, 10:32Z onward |
 |---|---|---|
 | Boot `embedding space` lines, memory and documents | `space=""`, `space_error="embeddings: the hosted route has no credential"` | `space=es1-b604719dc5fc0ce4`, label `openrouter perplexity/pplx-embed-v1-4b, 768d, recipe 1`, `space_error=<nil>` |
 | `GET /api/settings/embedding-space` | `space_error`, 0 tenants | space named, no error, 2 tenants |

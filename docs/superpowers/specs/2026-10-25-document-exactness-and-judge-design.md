@@ -1,6 +1,6 @@
 # Exactness first, a judge after: what document and memory search admit
 
-Proposed on 2026-10-25 at `20846f9a9`.
+Proposed on 2026-10-25 at `dfe544473`.
 - **Approved on 2026-10-25.**
   - The operator confirmed the playback ("è corretto").
   - Then the written spec, with the designer's calls listed below, and the order ("va bene").

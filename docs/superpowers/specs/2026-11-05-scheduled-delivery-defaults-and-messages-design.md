@@ -12,7 +12,7 @@ An operator's exported cockpit conversation (2026-11-05) raised two defects in `
    (`internal/agent/tools/task.go:226`) and does not care where the value came from. The question comes from the tool
    text: "If the operator did not specify one, call ask_user(kind=choice)" (`task.go:152`, `task.go:169`). The model
    reads that as "this request did not name it", and a memory fact is only present when recall happens to return it.
-   Commit `13ee4d872` (2026-08-29) deliberately removed every identity-wide and route-default fallback, so no
+   Commit `58e2d74ed` (2026-08-29) deliberately removed every identity-wide and route-default fallback, so no
    deterministic default exists either.
 2. **A message to someone else, scheduled for later, can never be sent, and Aura promises it will be.** The operator
    asked for "at 08:25, send a WhatsApp to <a contact> saying …". Aura scheduled an `agent_job`, the operator approved
@@ -73,7 +73,7 @@ recipient and text are fixed when it is scheduled.
   it. The enforcement is the gateway's existing denial, and honesty comes from the tool text and the outcome report.
 - **No silent route.** A default must never send something to an external channel the operator did not choose. The
   profile value is the operator's own choice, and every reply that used it names it. This is the 2026-08-29 concern
-  that motivated `13ee4d872`, and the design keeps it.
+  that motivated `58e2d74ed`, and the design keeps it.
 - **No second path to send.** The fire-time send of a `message` task goes through the same gateway check and the same
   one-send draft claim as an interactive reviewed send. It is not a new transport that skips them.
 

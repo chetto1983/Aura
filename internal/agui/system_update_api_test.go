@@ -35,7 +35,7 @@ func updateServer(t *testing.T, statusBody string) (*Server, string) {
 	return s, dir
 }
 
-const pendingStatus = "state=pending\nrunning_rev=4de507676c6b\navailable_rev=7886200e5abc\navailable_built=1790316300\n" +
+const pendingStatus = "state=pending\nrunning_rev=1d7b86f49c56\navailable_rev=7886200e5abc\navailable_built=1790316300\n" +
 	"pending_since=1790316600\napply_at=1790391600\ndeadline=1790403000\nhandled_request=0123456789abcdef0123456789abcdef\n" +
 	"error=\nchecked_at=1790319900\n"
 
@@ -83,7 +83,7 @@ func TestSystemUpdateShowsAnAdminWhatANowWouldInterrupt(t *testing.T) {
 	want := map[string]any{
 		"managed":            true,
 		"state":              "pending",
-		"running_rev":        "4de507676c6b",
+		"running_rev":        "1d7b86f49c56",
 		"available_rev":      "7886200e5abc",
 		"available_built_at": rfc(1790316300),
 		"pending_since":      rfc(1790316600),
@@ -164,7 +164,7 @@ func TestSystemUpdateApplyRefusesWhenThereIsNothingToApply(t *testing.T) {
 	for name, status := range map[string]string{
 		"unmanaged": "",
 		"current":   "state=current\nrunning_rev=7886200e5abc\n",
-		"applying":  "state=applying\nrunning_rev=4de507676c6b\n",
+		"applying":  "state=applying\nrunning_rev=1d7b86f49c56\n",
 	} {
 		t.Run(name, func(t *testing.T) {
 			s, dir := updateServer(t, status)
@@ -179,7 +179,7 @@ func TestSystemUpdateApplyRefusesWhenThereIsNothingToApply(t *testing.T) {
 }
 
 func TestSystemUpdateRetriesAFailedApply(t *testing.T) {
-	s, _ := updateServer(t, "state=failed\nrunning_rev=4de507676c6b\navailable_rev=7886200e5abc\nerror=pull failed\n")
+	s, _ := updateServer(t, "state=failed\nrunning_rev=1d7b86f49c56\navailable_rev=7886200e5abc\nerror=pull failed\n")
 	if rec := postUpdate(t, s, "/api/system/update/apply", ""); rec.Code != http.StatusAccepted {
 		t.Fatalf("status %d, want 202", rec.Code)
 	}

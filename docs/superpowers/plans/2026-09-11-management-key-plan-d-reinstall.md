@@ -1,6 +1,6 @@
 # Management key, plan D: clean reinstall on this PC and the E2E
 
-**Status (2026-10-15):** DONE. 5a3ccbca7, afef8102f.
+**Status (2026-10-15):** DONE. a16090f39, e6f194c56.
 
 > **For agentic workers:** execute inline, one task at a time, and tick each box in the same
 > commit as the task's evidence.
@@ -62,7 +62,7 @@ stack, driven through the UI.
 
 ### Task 3: Install through the package
 
-- [x] **Step 1:** wait for `Publish Aura edge image` green on the pushed commit (06a64e054).
+- [x] **Step 1:** wait for `Publish Aura edge image` green on the pushed commit (d2dc9b608).
 - [x] **Step 2:** push tag `installer-v0.2.0`; `Verify and publish create-aura-appliance`
   publishes 0.2.0 to npm.
 - [x] **Step 3:** in WSL the operator runs `npx create-aura-appliance@0.2.0 --mode local` and
@@ -74,10 +74,10 @@ stack, driven through the UI.
   Docker Desktop in WSL does not have. The target host is Ubuntu Server with Docker Engine, so
   the operator left it.
 - [x] **Step 4:** `docker compose -f /opt/aura/compose.yaml ps` all healthy.
-  Measured: 16 containers healthy; `aura` on `ghcr.io/chetto1983/aura:edge` at `7ac57a20e`.
+  Measured: 16 containers healthy; `aura` on `ghcr.io/chetto1983/aura:edge` at `b768f6daf`.
 
 A first install from a locally packed tgz, answered by `expect`, reached a healthy stack
-(install exit 0, 16 containers, `aura:edge` at `06a64e054`) and was torn down: it was not the
+(install exit 0, 16 containers, `aura:edge` at `d2dc9b608`) and was torn down: it was not the
 path an operator takes. WSL keeps Node 22.23.2 (official tarball, SHA-256 checked); `wsl.exe`
 without `-e` hands the command to the default shell, which expands `$var` before the inner
 bash sees it.
@@ -107,7 +107,7 @@ Aura whose setup is done, so it can be re-run on any installed deployment (Ubunt
   monthly. Two more keys, both with no limit, had to go:
   - `00000000-…-0001`, the seeded `local` operator (kind system). The reconciler minted it at the
     route save, before the restart deleted `local` and cascaded its key row away. Fixed in
-    `88ce29245`: only kind user gets a key.
+    `74497763f`: only kind user gets a key.
   - `bb78065b-…`, the previous install's admin: wiping the volumes does not revoke keys at the
     provider.
   Both deleted with the management key (200). The live spec now fails on any active key named
@@ -118,17 +118,17 @@ Found while running the spec:
 - The removal route ran its saga on the request's context: the first run closed its page while
   a member was being removed, and the purge leg got a cancelled context. The member stayed
   deactivated but not purged, its key live at a 0.50 cap, until a connected retry finished it
-  (200, key revoked by the saga). Fixed in `9df75ec64`: the saga runs on
+  (200, key revoked by the saga). Fixed in `6432a8034`: the saga runs on
   `context.WithoutCancel(r.Context())`.
 - A raised cap did not reach the runner: after the admin set a member's cap from 0 to 0.50, the
   member's turns were refused with `credit_exhausted` for three minutes, one refusal every 30s.
   Five call sites each built their own identity LLM resolver, and the credit API invalidated the
-  cache of an instance the runner did not use. Fixed in `39ee94657`: one resolver per daemon. A
+  cache of an instance the runner did not use. Fixed in `2a9225a1f`: one resolver per daemon. A
   raised cap still waits for OpenRouter's own delay (about 25s), so the spec retries the
   member's turn until it passes.
 - The member's refused conversation was titled "Active skill instruc…": the title was made from
   the loaded history, whose first user-role turn is the injected always-on skills block, and the
-  refused title call fell back to it. Fixed in `5aff02bc1`: the title is made from the message
+  refused title call fell back to it. Fixed in `43efd2583`: the title is made from the message
   the person typed; the spec checks the member's sidebar shows it.
 - Two defects of the spec itself, not of Aura: the spend check reloaded the page and counted
   the rows in the same instant, before the overview (about 1s) had answered; the removal check
@@ -140,7 +140,7 @@ Found while running the spec:
 - [x] **Step 5:** an admin provisions a second identity: minted at zero, its turn refused until
   topped up, 403 on the route settings.
 - [x] **Step 6:** commit the spec; web gates green.
-  Measured on `aura:edge` at `5aff02bc1`: `1 passed (40.5s)`. The admin turn raised the admin
+  Measured on `aura:edge` at `43efd2583`: `1 passed (40.5s)`. The admin turn raised the admin
   key's usage and the spend page listed the admin with its lifetime spend; the Credit panel
   said "No limit"; the member was minted at 0, refused, its conversation titled with what it
   typed, and got 403 on the route; after its cap went to 0.50 its next turn finished; its
@@ -169,18 +169,18 @@ Found while doing it: the first boot of a fresh install had created `mem_…0001
 empty. The projection and reasoning-retention reconcilers reach every identity's memory
 through `TenantClients.For`, which creates what is missing. Retiring `local` then left its
 database and user with no owner; both were dropped here. Reproduced on the live stack at
-`5aff02bc1`: with `mem_…0039` dropped, restarting `aura` at 17:54:45 recreated it at
-17:54:47. Fixed in `3e1cb4b58`: whatever only removes reaches memory through
-`TenantClients.Existing`, which never creates. Verified on `aura:edge` at `3e1cb4b58`: with
+`43efd2583`: with `mem_…0039` dropped, restarting `aura` at 17:54:45 recreated it at
+17:54:47. Fixed in `da3b5633e`: whatever only removes reaches memory through
+`TenantClients.Existing`, which never creates. Verified on `aura:edge` at `da3b5633e`: with
 `mem_…0039` dropped again, a restart at 18:04:54 created no database in the next 90 seconds and
 logged no sweep warning.
 
 The services key's monthly cap was read only when `aura-services` was minted:
 `ensureServicesKeyLocked` returned as soon as the key existed, so a later change to
 `AURA_OPENROUTER_SERVICES_CAP_USD` in Model routing was stored and never reached OpenRouter.
-Fixed in `dacc8f9b9`: an existing key is aligned to the stored cap, patched only when the
+Fixed in `16f26ac3c`: an existing key is aligned to the stored cap, patched only when the
 limits differ, and a roster with no live `aura-services` key, or two of them, is refused rather
-than guessed. Verified on `aura:edge` at `17e87c218`, which carries it, with the spec's
+than guessed. Verified on `aura:edge` at `82b7e71a6`, which carries it, with the spec's
 "follows the services cap an admin changes after the first run": saving 11 in Model routing
 moved the OpenRouter limit to 11, and saving 10 moved it back (8.8 s). The whole spec, both
 tests, then passed against the same stack (42.5 s).
@@ -189,8 +189,8 @@ Found on the reinstalled stack: after a reload, an artifact delivered in a later
 under the conversation's greeting ("Ciao, presentazione dell'assistente": `bundle.html` from
 the `send_file` call at seq 20, shown under seq 2). Nothing recorded which call had delivered
 the file, so the cockpit folded agent files onto assistant turns by position. Fixed in
-`17e87c218`: migration 0126 records the call on the asset, the snapshot puts the card back on
-that call, and the positional folds are gone. Verified on `aura:edge` at `17e87c218` with
+`82b7e71a6`: migration 0126 records the call on the asset, the snapshot puts the card back on
+that call, and the positional folds are gone. Verified on `aura:edge` at `82b7e71a6` with
 `web/e2e/artifact-position-live.spec.ts` (greeting turn, `send_file` turn, reload): one card in
 the chat, on its call, none under the greeting (16.9 s). A file stored before 0126 names no
 call and now appears only in the Artifacts panel.
@@ -198,8 +198,8 @@ call and now appears only in the Artifacts panel.
 ### Task 6: Push
 
 - [x] **Step 1:** push, watch CI green; record the measurements in this plan.
-  `17e87c218` (the artifact fix) turned CI red in three tests that had pinned what it
+  `82b7e71a6` (the artifact fix) turned CI red in three tests that had pinned what it
   changed: a fixed 32-step budget down to 0093, a calm-prism fixture whose user turn
-  declared no attachment, and a one-second wait for the SSE pump to wind down. `4f6cf063b`
+  declared no attachment, and a one-second wait for the SSE pump to wind down. `49a743166`
   took the step budget from the embedded head, gave the fixture its `attachmentIds`, and
   widened the wait; CI run 34650585949 is green on it.

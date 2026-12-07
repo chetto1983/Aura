@@ -6,12 +6,12 @@ the plan appends its section here.
 
 ## Part A: the PIM pinned by sha (2026-11-24)
 
-Release `713e5e169`, carrying `45bdb11ff`..`713e5e169`. Applied through the updater on the operator's
+Release `03d945f54`, carrying `1dced6f3c`..`03d945f54`. Applied through the updater on the operator's
 "Aggiorna subito" at 08:20 UTC.
 
 | Check | Result |
 |---|---|
-| Aura revision after the apply | `713e5e169` |
+| Aura revision after the apply | `03d945f54` |
 | updater log | `env: retired AURA_PIM_MCP_IMAGE removed from .env.` |
 | `AURA_PIM_MCP_IMAGE=` lines in the appliance `.env` | 0 (was 1) |
 | PIM container image reference | `ghcr.io/chetto1983/aura-pim-mcp:43c49b31c11eebfc041cdd5031cdc3cd45021f3a` (was `:sidecar`) |
@@ -47,7 +47,7 @@ What this does not show:
 ## Part C: search gate (C7) (2026-11-24)
 
 **Corpus.** `testdata/deferred_manifest.json` comes from `aura toolpipe --manifest-json`, run on master
-`c3b41f382` (C1–C6, local, not pushed). It ran against a disposable database with the PIM image
+`54031d196` (C1–C6, local, not pushed). It ran against a disposable database with the PIM image
 `:8fbd79960eee2fbb2970a5a725d5759fb44ccfdb` (digest `sha256:f595731d…`) mounted
 (`mcp live mounted … tools=29`).
 
@@ -55,7 +55,7 @@ From that dump, verbatim:
 - the 29 `calendar__*` tools, in place of `calendar__calendar`;
 - the 13 deferred built-ins:
   - `board`, `image_generate`, `mail_watch`, `swarm_status` and `video_generate` are added;
-  - `shell_kill` and `shell_poll` are dropped, because they have been always-active since `ebcb94f9a`;
+  - `shell_kill` and `shell_poll` are dropped, because they have been always-active since `834ed2b38`;
   - the text of `plugin_pack`, `skill_manage`, `swarm_spawn`, `task` and `web_fetch` is refreshed.
 
 The Linear (55), memory (4) and WhatsApp (15) entries are the old corpus's: the stack did not mount
@@ -63,7 +63,7 @@ them. Total: 85 entries before, 116 after.
 
 **Keywords.** The 29 PIM tools have `retrievalKeywords`, in English and Italian. They were written
 after the blind-eval PIM misses below were seen, so that subset is spent. The held-out set is the
-evidence that the keywords generalise. It was committed in `eb393da5c` before the keywords existed,
+evidence that the keywords generalise. It was committed in `1bd081850` before the keywords existed,
 and read only after `search_keywords.go` was frozen (`sha256 60e304f6…`). After the set was read,
 the only change to that file was a `gofmt` re-alignment, whitespace only (`diff -w` empty).
 

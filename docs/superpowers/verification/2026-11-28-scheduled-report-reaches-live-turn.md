@@ -1,7 +1,7 @@
 # A scheduled report reaches the turn waiting for it: lab VM, 2026-11-28
 
 Spec: `docs/superpowers/specs/2026-11-28-scheduled-report-reaches-live-turn-design.md`.
-VM .158 running `ghcr.io/chetto1983/aura:edge` at `015c660ed` (container label, started 13:28:24Z).
+VM .158 running `ghcr.io/chetto1983/aura:edge` at `1d17448b6` (container label, started 13:28:24Z).
 Model route: OpenRouter `tencent/hy4-flash`. Driven from the operator's cockpit session through
 Claude in Chrome, conversation `01a22259-58f9-7423-af49-59fd51115345`, test task
 `01a22259-a45f-7e2a-878f-f172d276ebc3` (read-only: count the files in `/workspace/artifacts`).
@@ -32,7 +32,7 @@ and its result, and reload replaced that result with a synthetic "crash recovery
 
 The answer a resumed model reads after a scheduled-task approval named the task by its first eight
 characters. The model copied `01a22259` into `run_now` and got "invalid UUID length: 8" (also at
-11:07 in `01a221cc…`). Fixed in `8abab0dc8`; not yet on the VM.
+11:07 in `01a221cc…`). Fixed in `a7bc1287f`; not yet on the VM.
 
 ## Incident
 

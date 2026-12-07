@@ -2,7 +2,7 @@
 
 These are real Playwright MCP tests of Aura, not fake model tests. Source image:
 `sha256:7ec2195c8f5361f6c5c151fd85a38dddabf1f8d5d68c637c85102c48eae2d923`,
-binary stamp `dc24b3bf3-dependency-updates`, runtime `ollama/gemma4:31b-cloud`.
+binary stamp `cc39a9e7e-dependency-updates`, runtime `ollama/gemma4:31b-cloud`.
 The existing depth cap was temporarily raised from2 to3, then restored.
 Production fixes are not yet claimed by this baseline record.
 

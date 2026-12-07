@@ -123,7 +123,7 @@ func TestShellReviewBindsTheTrackedBoxCwd(t *testing.T) {
 	}
 }
 
-// D14 (spec at 6d5f72b4c): under server_production the gateway never parks, and the tool's own
+// D14 (spec at ff584c9cd): under server_production the gateway never parks, and the tool's own
 // need still reaches the operator. Its card offers exactly one explicit choice, once: a grant is
 // only ever the gateway's, and no surface may answer a destructive card by free text (T12-C4).
 func TestToolSourceParksUnderServerProduction(t *testing.T) {

@@ -1,7 +1,7 @@
 # Search hits show where they matched: E2E (2026-12-05)
 
 Task 4 of `docs/superpowers/plans/2026-12-04-documents-paperless-behaviours.md` (spec A5 of
-`docs/superpowers/specs/2026-12-04-documents-and-graph-on-arcadedb-design.md`). Code: `740cfd5`,
+`docs/superpowers/specs/2026-12-04-documents-and-graph-on-arcadedb-design.md`). Code: `91f8822`,
 then the word-break fix and the live spec in the commit after it. Live spec:
 `web/e2e/documents-search-snippets-live.spec.ts`.
 

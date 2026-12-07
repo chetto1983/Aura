@@ -12,7 +12,7 @@ Five files had a 70% mutation requirement written down and never met or never me
 ## Method
 
 `scripts/go_mutation_cache.py --advisory <file>`, the tool CI's critical gate runs, with a throwaway cache, one
-file at a time, on branch `ccr-d742c0b3-jvadt4-mutation-scopes` (master `40a41e6b9` plus the new tests). The
+file at a time, on branch `ccr-d742c0b3-jvadt4-mutation-scopes` (master `7045ae8cf` plus the new tests). The
 Telegram store's tests are `db_integration` only, so it ran with `GOFLAGS=-tags=db_integration` against a
 disposable Postgres; its 287 tests passed and none skipped beforehand. `internal/agui` gets the tool's 90 s exec
 timeout. Times are cold, in a cloud container, not on a runner.

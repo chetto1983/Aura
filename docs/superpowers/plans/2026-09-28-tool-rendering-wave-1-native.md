@@ -3,7 +3,7 @@
 **Closed (2026-11-26):** done, as the Status below records; its boxes had never been ticked, and are now,
 so the plan no longer reads as open.
 
-**Status (2026-10-15):** DONE. 1d7aec8f7..4d9139e68.
+**Status (2026-10-15):** DONE. e6f5cc70a..4d9139e68.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 

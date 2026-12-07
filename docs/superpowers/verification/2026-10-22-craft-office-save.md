@@ -1,7 +1,7 @@
 # Craft Office save bridge checks
 
 Date: 2026-10-22, Europe/Rome. Installed browser apps on Aura GHCR revision
-`9ef3a2e73128a4dba6016c719a7bcc931e04452d`. This is capability/contract evidence for Task 4,
+`0a4ffb3eba9d8b5dfc456ab68b75e31e034ae00a`. This is capability/contract evidence for Task 4,
 not a claim that the new Documents UI is implemented.
 
 Two generated synthetic fixtures were opened in fresh host-mode iframes. The probe made a

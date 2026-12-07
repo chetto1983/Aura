@@ -18,7 +18,7 @@ wire and a command hook's stdin are unchanged. Turn-recall preload is off on thi
 migration, no env var, no setting.
 
 **Spec:** `docs/superpowers/specs/2026-11-28-anthropic-deferred-tools-design.md`, proposed 2026-11-28. Task 1
-measures what its §6 leaves open and amends it before any code. Code citations are at `e0b995e19`.
+measures what its §6 leaves open and amends it before any code. Code citations are at `8707859d4`.
 
 ## Global Constraints
 
@@ -55,7 +55,7 @@ measures what its §6 leaves open and amends it before any code. Code citations 
   - `go test` and `go test -race` on each touched package;
   - `make quality` green at the commit, production `deadcode` included.
 - Mutation ≥70% killed on the new `internal/llm/anthropic/references.go`, added to the scope in Task 5 as
-  `6f7fe2262` did.
+  `a4d44004c` did.
 - Paid calls only in Task 1 and Task 5. Each needs the operator's OK in that session, on a key the operator
   creates and revokes after. The key is read from a scratchpad file deleted after the run, and never enters the
   repo, a log, a verification file or a commit.
@@ -97,10 +97,10 @@ measures what its §6 leaves open and amends it before any code. Code citations 
    non-tool block. The end of the group's last `RoleTool` message is then its last residue block, so a stable
    breakpoint there covers the residue (S5 decides whether it stays there).
 5. **The gate refusal is one formatter, `tools.NotLoadedRefusal(spec)`** (`internal/agent/tools/references.go`,
-   landed in `cf5af4900`). The gate calls it, and the derivation anchors on the whole refusal for the called
+   landed in `8f4fad9d1`). The gate calls it, and the derivation anchors on the whole refusal for the called
    tool's current spec, not on a prefix: a refusal grants the refused tool only if the result opens with it.
    Its bytes are pinned by `TestNotLoadedRefusalKeepsItsBytes`; the prefix stays unexported.
-6. **The derivation already lives in package `tools`** (`ddcda1dc4`, `4f0f81613`, `cf5af4900`):
+6. **The derivation already lives in package `tools`** (`aa795e4ad`, `f3b8b89a3`, `8f4fad9d1`):
    - `tools.ResultCalls(history)` pairs each tool result with the call just before it that carries its id; a
      set of ids cannot be position-aware, and ids repeat on some routes;
    - `Registry.LoadedBy(calledTool, content)` grants a deferred tool only where the result holds its current

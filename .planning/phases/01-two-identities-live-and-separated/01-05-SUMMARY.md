@@ -20,7 +20,7 @@ actuals:
   tokens: 10462
   tasks: 3
   commits: 2
-  plan_head_before: a7071bfbe265b03cfc86493b5df4a82579d613ff
+  plan_head_before: d14245f2ee19b2f99718020c6cf407f8ff11b4f2
 
 # Tech tracking
 tech-stack:
@@ -38,7 +38,7 @@ key-files:
   modified: []
 
 key-decisions:
-  - "The 596-line measurement in the plan's own acceptance criterion for llm_agent.go was taken at plan time, BEFORE a same-day 10:43 CEST refactor (commit 96bd4bab6, a parallel non-GSD session) removed the paid-completion-critic code path. Re-measured at execution time: llm_agent.go is 576 lines, runner.buildAgent's construction (fresh agent.NewBudget + fresh agent.NewLlmAgent, shared registry/gateway/breaker/classifier/steer) is UNCHANGED by that refactor — confirmed by reading internal/runner/runner.go:375-419 directly rather than trusting the plan's stale citation. The plan's premise holds; only the line-count acceptance criterion's baseline number is stale, and the criterion itself (git diff --exit-code on llm_agent.go) still passes because this plan added no production code to it."
+  - "The 596-line measurement in the plan's own acceptance criterion for llm_agent.go was taken at plan time, BEFORE a same-day 10:43 CEST refactor (commit 1a1ca42ad, a parallel non-GSD session) removed the paid-completion-critic code path. Re-measured at execution time: llm_agent.go is 576 lines, runner.buildAgent's construction (fresh agent.NewBudget + fresh agent.NewLlmAgent, shared registry/gateway/breaker/classifier/steer) is UNCHANGED by that refactor — confirmed by reading internal/runner/runner.go:375-419 directly rather than trusting the plan's stale citation. The plan's premise holds; only the line-count acceptance criterion's baseline number is stale, and the criterion itself (git diff --exit-code on llm_agent.go) still passes because this plan added no production code to it."
   - "The two-agent harness lives in package agent_test (external/black-box), not internal package agent, specifically to avoid an import cycle: internal/agent/agenttest imports internal/agent, so an internal white-box _test.go file in package agent cannot import agenttest without a build cycle — verified no existing file in the package does. Every assertion this plan needs (recorded LLM requests, tool results, Registry.All, Budget.ConsumeStep, SteerInbox.Drain) is reachable through LlmAgent's EXPORTED surface, so the black-box constraint cost nothing."
   - "Task 1's and Task 2's commits were split along the plan's declared file scope by temporarily truncating two_identity_concurrent_test.go to Task 1's five subtests only, committing, then restoring Task 2's three additional test functions and re-committing — because both tasks land in the same two files and a real TDD RED-before-GREEN split was not naturally available (see TDD Gate Compliance)."
   - "The mutation spot-check (Task 3b) was NOT completed locally this session. A first attempt (default exec-timeout, external 600s timeout) covered only 1 of internal/gateway's 11 files in the time given; a second attempt was slower still. The operator explicitly stopped the local run mid-session, directing it to CI instead. No score is reported — a fabricated or partial number would be worse than an honest gap. See 'Known Gaps' below."
@@ -116,7 +116,7 @@ status: complete
 - **Duration:** ~2h20min
 - **Tasks:** 3 completed (Task 1 collision/budget/steer/registry, Task 2 sidecar/prefix/interleaving + gateway ledger, Task 3 verdict + break-proof + mutation attempt)
 - **Files modified:** 3 (all created, 0 production files touched)
-- **Commits:** 2 own (`c5c7c75f5`, `ec0fb1f64`) — see Deviations for the interleaved foreign commit note
+- **Commits:** 2 own (`c79d73fe3`, `5b21eebf9`) — see Deviations for the interleaved foreign commit note
 
 ## Accomplishments
 
@@ -129,8 +129,8 @@ status: complete
 
 ## Task Commits
 
-1. **Task 1: two identities raced into the same tool, budget, steer, registry** - `c5c7c75f5` (test)
-2. **Task 2: sidecar disjointness, stable prefix, ledger non-merge** - `ec0fb1f64` (test)
+1. **Task 1: two identities raced into the same tool, budget, steer, registry** - `c79d73fe3` (test)
+2. **Task 2: sidecar disjointness, stable prefix, ledger non-merge** - `5b21eebf9` (test)
 3. **Task 3: verdict recording + deliberate breaks + mutation attempt** - no code commit (Task 3 is verification + documentation; its only durable output is this SUMMARY and the `01-VALIDATION.md`/`.planning/WINDOWS.md` updates in the plan-metadata commit below)
 
 **Plan metadata:** committed separately below (docs).
@@ -155,7 +155,7 @@ See `key-decisions` in frontmatter for full detail. In prose: the plan's stale 5
 - **Fix:** Added `sort.Strings` before comparison in `registryToolNames` (harness file).
 - **Files modified:** `internal/agent/two_identity_concurrent_harness_test.go`
 - **Verification:** 5x repeated `-race` runs, all green.
-- **Committed in:** `c5c7c75f5` (found and fixed before the commit, not as a separate patch)
+- **Committed in:** `c79d73fe3` (found and fixed before the commit, not as a separate patch)
 
 **2. [Rule 1 - Bug] Steer-nonce regex matched the system prompt's OWN documentation example**
 - **Found during:** Task 1 (steer subtest)
@@ -163,7 +163,7 @@ See `key-decisions` in frontmatter for full detail. In prose: the plan's stale 5
 - **Fix:** Search over plain-text message content (not `json.Marshal`'s HTML-escaped form) with a hex-only nonce capture `[0-9a-f]+`.
 - **Files modified:** `internal/agent/two_identity_concurrent_test.go`
 - **Verification:** 5x repeated `-race` runs, all green.
-- **Committed in:** `c5c7c75f5` (found and fixed before the commit)
+- **Committed in:** `c79d73fe3` (found and fixed before the commit)
 
 **3. [Rule 3 - Blocking] `go-mutesting` left a mutated file in the real working tree after a manual interrupt**
 - **Found during:** Task 3(b), after the operator asked to verify the codebase was left clean
@@ -215,8 +215,8 @@ None — no external service configuration required.
 - FOUND: `internal/agent/two_identity_concurrent_harness_test.go`
 - FOUND: `internal/agent/two_identity_concurrent_test.go`
 - FOUND: `internal/gateway/reservation_cross_identity_test.go`
-- FOUND: commit `c5c7c75f5`
-- FOUND: commit `ec0fb1f64`
+- FOUND: commit `c79d73fe3`
+- FOUND: commit `5b21eebf9`
 - Plan-level `<verification>` re-run: `go test -race -count=1 ./internal/agent/... ./internal/gateway/ ./internal/steer/...` — all packages `ok`, no `DATA RACE` banner, no goleak block
 - `git diff --exit-code -- internal/agent/llm_agent.go internal/agent/tools/result.go internal/gateway/approve.go scripts/coverage_package_policy.json` exit 0 — no production behavior changed
 - `bash scripts/check-file-size.sh` exit 0 (2925 tracked files, all ≤600 LOC)

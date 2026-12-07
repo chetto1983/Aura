@@ -5,11 +5,11 @@
 
 ## Intent
 
-SearXNG stayed on the pin `2026.10.23` from 2026-10-24 until a manual bump on 2026-11-29 (7cb1c2bcc). Nobody noticed until web searches came back empty on the lab VM. The operator wants every sidecar and package that Aura pins to tell them when it moves.
+SearXNG stayed on the pin `2026.10.23` from 2026-10-24 until a manual bump on 2026-11-29 (4069f4c14). Nobody noticed until web searches came back empty on the lab VM. The operator wants every sidecar and package that Aura pins to tell them when it moves.
 
 Dependabot already does this for Go, npm, the ingest pip pins, Actions and the Dockerfile bases. Its `docker-compose` entry allows only `chetto1983/aura-whisper-server`, and that path works end to end: PRs #206, #228, #250, #296 and #309, with `dependabot-payload-manifest.yml` refreshing `scripts/payload_manifest.txt` on each one. This design widens that path, and adds a small check for what Dependabot cannot see.
 
-## Inventory (verified 2026-11-30 at 1dcebbea7)
+## Inventory (verified 2026-11-30 at 84a8cd308)
 
 | Pin | Where | Watched today | Dependabot can parse it? |
 |---|---|---|---|
@@ -70,7 +70,7 @@ Docs read 2026-11-30: "Dependabot options reference" and "Supported ecosystems a
 **Goals**
 - Every third-party compose image either gets Dependabot PRs or appears in a weekly report.
 - The PRs land green: tests check pin *shape* and *lockstep*, not the literal number.
-- whatsapp-mcp runs a pinned image that an Aura release moves, like the PIM since 45bdb11ff.
+- whatsapp-mcp runs a pinned image that an Aura release moves, like the PIM since 1dced6f3c.
 - The box's Python packages are pinned in a file Dependabot reads.
 
 **Non-goals (this plan)**
@@ -97,7 +97,7 @@ What A does per pin:
 - **Postgres:** re-pin as `18.6-alpine@sha256:<digest>`, with majors ignored, because a major needs `pg_upgrade` of the volume.
 - **uv:** becomes a named `FROM … AS uv` stage.
 - **Box pip packages:** move to `docker/aura-sandbox/requirements.txt`.
-- **llama.cpp:** stays manual. The repo pins release-backed builds (90acff289), and Dependabot would take the highest build number anyway.
+- **llama.cpp:** stays manual. The repo pins release-backed builds (2c34dc7ff), and Dependabot would take the highest build number anyway.
 - **The weekly report** for llama.cpp releases and the forks' upstream commits is one more job of `.github/workflows/security-scan.yml`, not a new workflow.
   - **The issue:** a red scheduled run there already opens or updates the one `security-scan` issue (`scripts/security_scan/report.sh`, prd.md §18).
   - **The record:** what was reviewed lives in `.github/upstream-watch.tsv`. Bumping a row acknowledges it, as `.trivyignore.yaml` accepts a CVE.

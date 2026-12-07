@@ -1,6 +1,6 @@
 # Cloud service credentials: one helper, never the chat profile
 
-Proposed on 2026-10-23 at `64f24df80`.
+Proposed on 2026-10-23 at `08b92bf3b`.
 - **Found by the operator's Task 13 step 7 run** of `docs/superpowers/plans/2026-10-18-document-fields.md`
   on the lab VM, and by the operator's reading of the embedding settings page.
 - **Decided by the operator on 2026-10-23** in chat:
@@ -19,7 +19,7 @@ Risk tier: **medium-high.**
 
 ## The problem, measured
 
-On the lab VM, 2026-10-23, build `f95a8fccb`:
+On the lab VM, 2026-10-23, build `194788c4e`:
 - **The chat route is ChatGPT** (`gpt-6.1-sol`, `GET /api/settings/llm-routes`).
 - **The embedding route is OpenRouter** (`AURA_EMBED_MODEL = perplexity/pplx-embed-v1-4b`, row written
   2026-10-20 10:03).
@@ -61,7 +61,7 @@ On the lab VM, 2026-10-23, build `f95a8fccb`:
 
 The 2026-09-23 spec (`2026-09-23-embedding-model-change-design.md` §5, "the daemon's embedders take the
 credential from the running LLM profile") is what this replaces. Its §6, "no embed-specific key exists"
-(`bd31e157b`), still holds for OpenRouter: the manual endpoint's key serves a provider the services key
+(`8478beaf6`), still holds for OpenRouter: the manual endpoint's key serves a provider the services key
 cannot reach, so it can never be a stale copy of it.
 
 ## Decisions

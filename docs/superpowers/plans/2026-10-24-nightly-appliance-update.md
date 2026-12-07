@@ -1,6 +1,6 @@
 # Nightly appliance update: implementation plan
 
-**Status (2026-11-27, verified on code):** PARTIAL. Tasks 1–3 are on `master` (`7b1a23ecc`). Task 4,
+**Status (2026-11-27, verified on code):** PARTIAL. Tasks 1–3 are on `master` (`fa1d881f2`). Task 4,
 the lab VM run, has no artifact: the PRD's correction of 2026-10-26 is a reading of
 `deploy/aura-update-consent.sh`, not a measurement on the VM, and no verification file exists. Task 5
 waits on Task 4.
@@ -54,7 +54,7 @@ it, and the admin's dialog shows it.
   `web/src/i18n/resources.update.ts`, and the tests in `web/src/update/__tests__/`;
 - `docs/INSTALL.md`, `CHANGELOG.md`.
 
-### Task 1: the updater decides at night (`7b1a23e`)
+### Task 1: the updater decides at night (`fa1d881`)
 
 - [x] Test first: the night, its default and validation, DST, a run in flight, a stale or
   unreadable report, a postponement at night, the deadline, a failure, a request at noon.
@@ -63,7 +63,7 @@ it, and the admin's dialog shows it.
 - [x] `aura_update_consent_test.sh` and `aura_image_update_test.sh` green, `shellcheck -S
   warning` clean, the manifest refreshed.
 
-### Task 2: the daemon and the modal (`e6df958`)
+### Task 2: the daemon and the modal (`a9c33c9`)
 
 - [x] `Status.ApplyAt` and the API's `apply_at`; `go test -race` on `hostupdate` and `agui`,
   `cmd/aura`, golangci-lint clean.

@@ -12,7 +12,7 @@ import (
 // presents as real that no tool ever returned.
 //
 // 45-05 closed D-21 with a system-prompt rule. That rule is present in the shipped
-// binary -- verified by grep inside aura:local at build ed252f6b6 -- and the model
+// binary -- verified by grep inside aura:local at build b9670a957 -- and the model
 // violated it anyway on a long verbatim-report turn, in English, to an operator
 // writing Italian, while inventing fact_key values it then admitted inventing in the
 // same visible text. A rule the model is asked to follow is necessary and, measured,

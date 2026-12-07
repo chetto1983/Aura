@@ -37,7 +37,7 @@ both UIs read one model.
   - No engine feature re-implemented in Go when ArcadeDB ships it (CLAUDE.md, INVENTORY BEFORE
     INVENTION).
 
-## Measured before this design (2026-12-04, local stack, HEAD `14089fc`)
+## Measured before this design (2026-12-04, local stack, HEAD `02e4e4b`)
 
 Measured on ArcadeDB `arcadedata/arcadedb:26.11.1@sha256:22a04989…`, EmbeddingGemma-300M on
 :8081, and the ingest image `aura-ingest:edge` at the same revision.

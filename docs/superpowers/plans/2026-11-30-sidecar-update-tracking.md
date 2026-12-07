@@ -72,7 +72,7 @@
    - **Ingest pip:** the default delayed cocoindex 1.3.0 and 1.3.1 (run 46347019211); Monday's run proposes them. That ingest pin is deliberate.
 5. **Garage: compose only, plus a lockstep test.** The `docker` entry keeps `dxflrs/garage` ignored. `multi-ecosystem-groups` would pull the whole `docker` entry into the group, because entries of one ecosystem cannot share a directory.
 6. **SearXNG `latest@sha256:<digest>`.** It lands in Task 1, so the first run measures it. A digest-refresh PR names no date, but it opens. The date tag opens nothing 10 times in 16 (spec Q2).
-7. **whatsapp-mcp follows the PIM pin commit 45bdb11ff.**
+7. **whatsapp-mcp follows the PIM pin commit 1dced6f3c.**
    - Compose reads `AURA_WHATSAPP_MCP_DEV_IMAGE`, and `AURA_WHATSAPP_MCP_IMAGE` joins `RETIRED_ENV_KEYS`.
    - `pull_policy` defaults to `missing`.
    - The pin is the fork's release tag `0.3.0@sha256`, so Dependabot proposes the next release.
@@ -205,7 +205,7 @@
   - Read the `org.opencontainers.image.revision` label of `ghcr.io/chetto1983/whatsapp-mcp:latest` and of the newest semver tag. Use `docker buildx imagetools inspect --format '{{json .Image}}'`, or the anonymous registry API.
   - **Same revision:** pin `<semver>@sha256:<index digest>`.
   - **Different:** stop and ask. A fork release would be needed first.
-- [ ] **Step 4: Implement, copying 45bdb11ff's file list.**
+- [ ] **Step 4: Implement, copying 1dced6f3c's file list.**
   - **Compose:** `image: ${AURA_WHATSAPP_MCP_DEV_IMAGE:-<pin>}` and `pull_policy: ${AURA_WHATSAPP_MCP_PULL_POLICY:-missing}`. The comment says why the moving tag left: the PIM incident of 2026-11-23, and spec Q3.
   - **Retired key:** `AURA_WHATSAPP_MCP_IMAGE` is appended to `RETIRED_ENV_KEYS`.
   - **Installer and service:** the `ensure_env_default AURA_WHATSAPP_MCP_IMAGE` line and the `.service` comment line are deleted. The comment above `ensure_edge_channel_env` changes to "the PIM and WhatsApp ride their compose pins".

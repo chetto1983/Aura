@@ -9,7 +9,7 @@ The VM remained reachable by ping and SSH with an unchanged uptime. No kernel OO
 events were found in the preceding fifteen minutes. Aura answered internally, but
 Caddy's container was `created`, had never started, and nothing listened on port 443.
 
-The updater journal recorded an admin-requested update to `2fceb229c`. Its first
+The updater journal recorded an admin-requested update to `3685a0f29`. Its first
 attempt failed at 09:38:13 UTC because Docker could not stop Grafana: its process
 was reported as a zombie. The interrupted Compose reconciliation left Caddy stopped.
 A subsequent updater retry was already running when recovery began.
@@ -29,7 +29,7 @@ Verified:
 - Aura and Caddy healthy; the native readiness endpoint returned `ready: true`.
 - No created or unhealthy containers remained; Grafana was healthy.
 - HTTPS from the operator PC reached `/login` with HTTP 200.
-- Updater status was `current`, revision `2fceb229c`, with no error.
+- Updater status was `current`, revision `3685a0f29`, with no error.
 - Restored both previously active periodic-update and request-path triggers.
 
 The planned MCP integration had not been deployed. Its local publication checks

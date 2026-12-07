@@ -1,4 +1,4 @@
-# Adversarial audit — `2026-09-23-embedding-model-change-design.md` at `06deb3577`
+# Adversarial audit — `2026-09-23-embedding-model-change-design.md` at `8fbd2a821`
 
 Auditor: an independent Claude (Opus) subagent, 2026-09-23. It was briefed to reject the
 design if the evidence said so, and had read-only access to the repo and the lab VM
@@ -17,7 +17,7 @@ The blocking findings F1, F2 and F3 were re-verified by the author before revisi
 Legend: **[V]** verified by code, docs or measurement. **[S]** predicted from the mechanics
 but not exercised.
 
-**Scope and method.** HEAD was `8e640edbe`; the only commit after `06deb3577` touches
+**Scope and method.** HEAD was `92c0eae1c`; the only commit after `8fbd2a821` touches
 `mcp_live_mount*`, `serve_governance_write*` and `McpInstallPanel*`, which the spec does not
 depend on. Every file:line citation was re-read.
 
@@ -242,7 +242,7 @@ after it is read.
 | Turns and traces have no null fill | IMPRECISE: the reconciler re-embeds turns that have no vector |
 | Grace = 80 s | IMPRECISE: 30 s memory timeout; no per-call bound |
 | "The updater converges `.env`", used as assurance for the fingerprint | IMPRECISE (F15) |
-| Other citations, `434cdd539` figures, fix-on-touch items | VERIFIED |
+| Other citations, `3419d26ce` figures, fix-on-touch items | VERIFIED |
 
 ## Findings of the 2026-09-21 review that the first spec left open
 
@@ -255,7 +255,7 @@ after it is read.
 The revision answers all five: runtime attestation and the OpenRouter base; stamps instead of
 a fence; the §8 merge; the expanded test matrix; F1 and F5 disclosed.
 
-## Verdict (at `06deb3577`)
+## Verdict (at `8fbd2a821`)
 
 Reject as implementation-ready. The direction was sound: `deps` re-embedding is confirmed,
 including the removal of stale rows and the change back, and the supervisor seam and the MCP

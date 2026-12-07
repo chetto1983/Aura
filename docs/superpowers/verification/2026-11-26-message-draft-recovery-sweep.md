@@ -9,7 +9,7 @@ draft was read.
 
 | | |
 |---|---|
-| Tree | branch `ccr-d742c0b3-jvadt4-draft-recovery`, on master `1e1c1cfe1`, with R1–R3 uncommitted (the binary reports `…1e1c1cfe187e+dirty`) |
+| Tree | branch `ccr-d742c0b3-jvadt4-draft-recovery`, on master `6497aa16b`, with R1–R3 uncommitted (the binary reports `…6497aa16b1c0+dirty`) |
 | Stack | the core stack of a cloud container: `aura-postgres`, `aura-arcadedb`, `aura-llama-embed` |
 | Database | disposable `aura_e2e`, owned by `aura_migrate`, 134 migrations applied |
 | Daemon | `aura serve`, profile `single_user_hardened`, env of `.claude/skills/aura-model-in-the-loop/env.e2e.sh` |

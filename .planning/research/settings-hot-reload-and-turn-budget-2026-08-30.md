@@ -1,7 +1,7 @@
 # Audit — cockpit Settings: turn budget missing, restart still required
 
 Date: 2026-08-30 (measured on the running deployment, image `9d6b3fef42ce` built
-11:17:02 +0200 from HEAD `6db93d459`, container `aura` started
+11:17:02 +0200 from HEAD `6cdb25d31`, container `aura` started
 `2026-08-30T09:17:19Z`, `RestartCount=0`; the operator was editing Settings live
 while this audit read them — two of the reads below raced with those writes and
 are reported as such).
@@ -239,7 +239,7 @@ as a GSD phase (it is not a `gsd-quick`: it touches `llm`, `agent`, `runner`,
   clients; F4's "cost" column is a code-reading estimate.
 - `.env` was not opened (permission withheld); F7 rests on the container env.
 
-## Live E2E after implementation (2026-08-30, image built from master `82dc63ec8`)
+## Live E2E after implementation (2026-08-30, image built from master `7db50ae4b`)
 
 Driven through the authenticated cockpit API from a throwaway `curlimages/curl`
 container on `aura_default` (login → `PUT /api/settings/llm-profile` →
@@ -250,12 +250,12 @@ container on `aura_default` (login → `PUT /api/settings/llm-profile` →
 |---|---|
 | Hot turn budget without restart (F2) | `PUT llm-profile {AURA_LOOP_MAX_STEPS:"2"}` → 200 `restart_required:false`; `GET /api/settings` shows `value:"2", overridden:true, applied:"live"`; the next run made 2 `shell_exec` calls then stopped: `STATE_DELTA /limit_hit=max_steps`, `/termination_reason=budget_exhausted`, non-empty final answer. Daemon `StartedAt` unchanged across the whole drive (`10:54:08Z`, later `11:05:53Z` after the deliberate rebuild), `RestartCount=0`. |
 | Per-field state (F3) | `applied:"live"` on every hot profile key, `applied:"boot"` on `AURA_VISION_CLOUD` (overridden but equal to the process env), `restart_keys:[]`. |
-| Trip visible (F5) | The first drive showed `/limit_hit` **without** `/steps_consumed`: only the workflow `LoopAgent` emitted the count, the production `LlmAgent` path did not (the cockpit notice would have read "0 steps"). Fixed on touch (`77090d8f6`), rebuilt, re-driven: `/steps_consumed=2` on the wire. |
+| Trip visible (F5) | The first drive showed `/limit_hit` **without** `/steps_consumed`: only the workflow `LoopAgent` emitted the count, the production `LlmAgent` path did not (the cockpit notice would have read "0 steps"). Fixed on touch (`fa3a15711`), rebuilt, re-driven: `/steps_consumed=2` on the wire. |
 | Reasoning overrun, loop layer (#189) | Local llama.cpp `gemma-4-12b`, `AURA_LLM_MAX_TOKENS=1500`, effort `max` (unlimited budget, not fitted): first call `finish_reason=length`, no content → `WARN agent reasoning overrun … retrying without reasoning` → second call `finish_reason=stop`, 6,238-char answer, `completion_tokens=2260`. |
 | Reasoning overrun, wire layer (#189) | Same route and cap, effort `high` (8,192 budget → `max_tokens` fitted to 9,692): one call, `finish_reason=stop`, 3,140 reasoning deltas then a complete 13,721-char strategy, `completion_tokens=4687` — above the 1,500 operator cap, which is the proof the fit was on the wire; no recovery, no truncation notice. |
 | Restore | Profile rows put back (Ollama cloud route, `8092`), `DELETE /api/settings/AURA_LOOP_MAX_STEPS` → `deleted:true`, list shows `25, overridden:false, applied:"live"`. |
 
-Observed on the second trip run and fixed as **amendment #191** (`4343507e5`):
+Observed on the second trip run and fixed as **amendment #191** (`b34a07459`):
 the model answered in prose at step 2 ("Il budget … è esaurito …"), the
 completion gate vetoed it, the third call tripped `max_steps`, and the
 synthesized answer was appended to the SAME text message — the vetoed round's
@@ -264,7 +264,7 @@ Re-driven on the rebuilt image: `TEXT msg-be733168…` (draft) → `CUSTOM
 aura.discard{message_id: msg-be733168…}` → `TEXT msg-46b14f05…` (final answer)
 → `STATE_DELTA limit_hit/steps_consumed=2`.
 
-## Live E2E, amendment #192 (2026-08-30, image built from master `ea1ab71fe`)
+## Live E2E, amendment #192 (2026-08-30, image built from master `58e7f87ce`)
 
 Trigger measured in the DB first (Telegram conversation, 30 days): 11
 `write_file` deliverables under `/workspace/artifacts/`, 9 sent in the same

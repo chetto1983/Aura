@@ -4,7 +4,7 @@ Status: remaining resource, crash-cleanup and release gates in progress.
 
 ## Operator acceptance and retained scope
 
-The appliance acceptance revision is `dd053799714beb60515e9976cd110a2d89ad877a`.
+The appliance acceptance revision is `46ef829da583a6c7fcdf69fdd82d9b1325423a53`.
 The operator accepted Linear and Notion and confirmed that the requested Canva
 trial already works and has been tried (“funziona già provato”). Reuse those
 accepted trials; do not infer additional unreported interactions. Saved grants,

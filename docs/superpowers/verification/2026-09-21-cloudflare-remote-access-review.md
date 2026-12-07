@@ -1,6 +1,6 @@
 # Cloudflare remote access — security and release review
 
-Date: 2026-09-21. Reviewed tree: `a2f168989` (plan merge base `dc82b78f1`).
+Date: 2026-09-21. Reviewed tree: `806e16d23` (plan merge base `980c661cd`).
 Scope: the Cloudflare Tunnel remote-access plan, Tasks 1–6
 (`docs/superpowers/plans/2026-09-20-cloudflare-tunnel.md`).
 
@@ -231,7 +231,7 @@ surface is `internal/webui/dist/assets/SettingsWorkspace-C0FUlS-8.js` (77,751 by
 reviewed tree — the only chunk referencing `/api/settings/remote-access`, and it does contain the
 cockpit (`git grep remote-access-heading HEAD -- internal/webui/dist` matches it, closing Task 6's
 release-blocking concern #3). The concurrent video-studio cycle rebuilt the bundle afterwards
-(`502a625ac`); the chunk is now `SettingsWorkspace-CFo4LPjY.js`, the same 77,751 bytes, and it was
+(`abf944915`); the chunk is now `SettingsWorkspace-CFo4LPjY.js`, the same 77,751 bytes, and it was
 re-scanned with the identical result — so this section holds for both:
 
 ```console
@@ -275,7 +275,7 @@ $ docker logs aura-cf-audit-aura-cloudflared-1
 
 No credential in argv. **No credential-bearing environment variable at all** — the rendered compose
 service declares no `environment:` key, and Remote Access deliberately adds no `.env` variable
-(`7726be88e` reverted the `.env.example` change for exactly this reason; the live appliance's
+(`c9d2e5fad` reverted the `.env.example` change for exactly this reason; the live appliance's
 `/opt/aura/.env` carries no `CLOUDFLARE_*` key). Swept across the whole running stack:
 
 ```console
@@ -447,7 +447,7 @@ deployment is refused earlier still, at the Authula session gate (401, measured 
 
 ## 3. Release gates
 
-Run in WSL against the real container stack, at the Go tree of `a2f168989`. Two operator notes for
+Run in WSL against the real container stack, at the Go tree of `806e16d23`. Two operator notes for
 anyone reproducing this:
 
 - **`make quality` must not carry database credentials.** It is the gate documented as needing no
@@ -548,17 +548,17 @@ reproduces under WSL: both packages are `ok` in this run.
 ### 3.3.1 What the matrix actually measured, since the tree was not quiescent
 
 A concurrent video-studio cycle was committing to `master` throughout. `git rev-parse HEAD` read
-`a2f168989` when the run started and `9506cfe38` when it finished, so the honest statement is what
+`806e16d23` when the run started and `835faceea` when it finished, so the honest statement is what
 the diff says:
 
 ```console
-$ git diff --stat a2f168989 9506cfe38 -- '*.go' go.mod go.sum compose.yaml caddy/ scripts/ docker/ internal/webui/dist/
+$ git diff --stat 806e16d23 835faceea -- '*.go' go.mod go.sum compose.yaml caddy/ scripts/ docker/ internal/webui/dist/
 (no output)
 ```
 
 Zero changes to Go, module files, compose, Caddy, scripts, the sidecar Dockerfile or the bundle.
 **The matrix measured exactly the Go and infrastructure tree this review audits.** The only
-non-TypeScript commit since is `502a625ac`, the bundle rebuild handled in §1.5.
+non-TypeScript commit since is `abf944915`, the bundle rebuild handled in §1.5.
 
 ### 3.4 Gates outside `make quality-full`
 

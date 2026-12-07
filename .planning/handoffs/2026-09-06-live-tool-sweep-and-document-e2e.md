@@ -9,25 +9,25 @@ misurato; dove non lo è, lo dice.
 
 | commit | what |
 |---|---|
-| `e57c54d7` | una libreria vuota non è un guasto ArcadeDB (+ logger di degradazione a rate limite) |
-| `0d74bc00` | una consegna che non può riuscire smette di ritentare (allowance 12, poi abbandono esplicito) |
-| `192d2f36` | archiviare un nome che non c'è è un errore, non un rename fallito |
-| `460f4255` | rigenerato sqlc dopo che 0119 ha droppato le sue due tabelle |
-| `f5e3d4fd` | audit sulle classi: 5 altri silent-swallow, predicato stretto su payload misurato, gate pre-push nuovo |
-| `56c46d67` | il resume accetta l'interrupt id che il gateway stesso pubblica |
-| `fb596ab8` | copertura del reporter dei drop di recall |
-| `9204d4ed` | re-pin dei due baseline mossi dalle statement dell'audit |
-| `745b5f7c` | il job coverage avviava un daemon che scriveva sul suo stesso database di test |
-| `6d003c7c` | la guardia RLS contava due dei tre modi in cui un ruolo bypassa una policy |
-| `d187d811` | la TTL sweep leggeva l'unica root dove gli snippet non vengono mai salvati |
-| `a45233ca` | due chiamanti usavano l'identità che il prodotto cancella al primo login |
-| `b8b475ea` | amendment #223: la prima misura E2E vera dell'ingestione documenti |
-| `1e99f7c9` | split del file di test oltre il cap 600 LOC |
-| `a924512f` | re-pin di `internal/db` dopo le statement della guardia RLS |
+| `de8c5d13` | una libreria vuota non è un guasto ArcadeDB (+ logger di degradazione a rate limite) |
+| `6f63f958` | una consegna che non può riuscire smette di ritentare (allowance 12, poi abbandono esplicito) |
+| `3d82e505` | archiviare un nome che non c'è è un errore, non un rename fallito |
+| `7a0ec9b1` | rigenerato sqlc dopo che 0119 ha droppato le sue due tabelle |
+| `614dbf8a` | audit sulle classi: 5 altri silent-swallow, predicato stretto su payload misurato, gate pre-push nuovo |
+| `6a85df13` | il resume accetta l'interrupt id che il gateway stesso pubblica |
+| `90e8ec43` | copertura del reporter dei drop di recall |
+| `ac4d3878` | re-pin dei due baseline mossi dalle statement dell'audit |
+| `1eb41e59` | il job coverage avviava un daemon che scriveva sul suo stesso database di test |
+| `a686b500` | la guardia RLS contava due dei tre modi in cui un ruolo bypassa una policy |
+| `736f7b8b` | la TTL sweep leggeva l'unica root dove gli snippet non vengono mai salvati |
+| `bfeab26d` | due chiamanti usavano l'identità che il prodotto cancella al primo login |
+| `7e3158ed` | amendment #223: la prima misura E2E vera dell'ingestione documenti |
+| `572e9302` | split del file di test oltre il cap 600 LOC |
+| `77416c5a` | re-pin di `internal/db` dopo le statement della guardia RLS |
 
 **Stato CI da correggere rispetto a quanto detto a voce durante la sessione:** le run
 **#1811** e **#1812** erano `failure`, non verdi. Due cause, entrambe mie e entrambe
-chiuse da `1e99f7c9` + `a924512f`: `internal/cron/dispatch_test.go` a 608 LOC oltre il
+chiuse da `572e9302` + `77416c5a`: `internal/cron/dispatch_test.go` a 608 LOC oltre il
 cap, e il denominatore di `internal/db` passato da 315 a 322. La #1814 sul nuovo head
 era ancora in volo alla chiusura di questa sessione: **va verificata prima di
 considerare master verde.**
@@ -54,7 +54,7 @@ la box** ridà `57a6b2ec…`: la parità fra il `search_document_id` coniato in 
 è più un'asserzione dei test.
 
 Corollario: `status: complete` con la gamba `card` accesa è la **prova in negativo** del
-degradation logger di `e57c54d7` — su uno stack configurato bene non degrada.
+degradation logger di `de8c5d13` — su uno stack configurato bene non degrada.
 
 > **CORREZIONE 2026-09-07 — questa diagnosi era sbagliata.** L'immagine **si costruisce**
 > in questo box. Misurato il giorno dopo: `docker pull` delle due immagini base riesce (il
@@ -93,7 +93,7 @@ e sui punteggi di ranking questa misura non autorizza nessuna affermazione.
 
 ## I due difetti più seri chiusi
 
-**La guardia RLS contava due termini su tre** (`6d003c7c`). `VerifyRLSEnforced` rifiuta
+**La guardia RLS contava due termini su tre** (`a686b500`). `VerifyRLSEnforced` rifiuta
 di avviare un daemon il cui ruolo di pool ignora le policy: controllava `rolsuper` e
 `rolbypassrls`. La migration 0087 aveva già scritto il terzo, due volte — *un table
 owner bypassa RLS di default*. Misurato su database usa-e-getta: `aura_migrate`
@@ -105,7 +105,7 @@ termine conta i possessi invece di confrontare un nome, così un deployment che 
 un altro ruolo è coperto gratis.
 
 **Due chiamanti usavano l'identità che il prodotto cancella al primo login**
-(`a45233ca`). Il più grave è `internal/cron`: `scheduler_tasks.identity_id` è text con
+(`bfeab26d`). Il più grave è `internal/cron`: `scheduler_tasks.identity_id` è text con
 DEFAULT `'local'` e i sei seeder di boot creano le loro sweep **senza identità**, quindi
 il sentinel raggiungeva il fallback a ogni boot — mentre
 `idempotency_operations.identity_id` è FK su `aura.identities` ON DELETE CASCADE. Dal
@@ -116,7 +116,7 @@ registry.
 
 ## Aperti, in ordine di priorità
 
-1. **Verificare la CI #1814** sul head `a924512f`. Se rossa, la diagnosi va fatta prima
+1. **Verificare la CI #1814** sul head `77416c5a`. Se rossa, la diagnosi va fatta prima
    di qualunque altra cosa: master non è verde finché non lo dice una run.
 2. ~~**I percorsi non provati dell'ingestione**~~ **CHIUSO il 2026-09-07.** *modify* e
    *delete* della riconciliazione, e la matrice dei formati (PDF/XLSX/`.xls` legacy/ODF),
@@ -173,7 +173,7 @@ che funziona.
   inesistente, il che rende una query sbagliata indistinguibile da un dato mancante.
 - **Un secondo finding evitato:** `cmd/aura-ingest-supervisor` passa
   `identityctx.LocalOperatorIdentity` a `objectstore.NewIdentityStore` e sembrava un
-  terzo caso del difetto di `a45233ca`. Non lo è: lì l'argomento è
+  terzo caso del difetto di `bfeab26d`. Non lo è: lì l'argomento è
   `localSeededIdentityID`, cioè *quale* identità è quella seed, non chi possiede il
   lavoro. Va lasciato com'è.
 - **Il conteggio delle tabelle RLS l'ho sbagliato tre volte** prima di misurarlo. La

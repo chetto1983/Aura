@@ -5,8 +5,8 @@ Spec: [2026-12-03-totp-at-sign-in-design.md](../specs/2026-12-03-totp-at-sign-in
 
 ## Build under test
 
-- **Before:** Aura `13b3fed29`, the build the VM was running.
-- **After:** Aura `6a00369bf`, which carries `0dbf6d63d`, applied by the VM's updater on the
+- **Before:** Aura `e1336cedb`, the build the VM was running.
+- **After:** Aura `17736f355`, which carries `17ebe6bb2`, applied by the VM's updater on the
   operator's click.
 - **The fix:** `POST:/email-password/sign-in` mapped to Authula's own `totp.intercept` hook in
   `internal/webauth/authula.go`. No other change.
@@ -20,7 +20,7 @@ Spec: [2026-12-03-totp-at-sign-in-design.md](../specs/2026-12-03-totp-at-sign-in
 - **Operator:** signed in with the repo's auth helper (`vm-login.sh`). Their account has no TOTP
   enrolled.
 
-| Measurement | Before (`13b3fed29`) | After (`6a00369bf`) |
+| Measurement | Before (`e1336cedb`) | After (`17736f355`) |
 |---|---|---|
 | Test identity, password only: `POST /auth/email-password/sign-in` | 200, session cookie set, no `totp_redirect` | 200, `totp_redirect: true`, `totp_pending` cookie, **no session cookie** |
 | `GET /api/me` with what the password-only sign-in returned | 200 | 401 |

@@ -57,7 +57,7 @@ The daemon always sends `merge: true`; a browser body that carries `merge` is re
 
 ## Task 2: companies, and people linked to them
 
-The same stack, the bundle of `cf04c47`. Three files, each imported from the cockpit:
+The same stack, the bundle of `f692e4b`. Three files, each imported from the cockpit:
 
 - `aziende-misura.csv` (`Ragione sociale;Sito web`): Alfa Meccanica, Beta Vini written as
   `https://www.beta-vini.aura.test/`, two companies both named `[aura-misura] Gemelle` with different

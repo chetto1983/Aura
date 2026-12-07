@@ -3,7 +3,7 @@
 **Closed (2026-11-26):** done, as the Status below records; its boxes had never been ticked, and are now,
 so the plan no longer reads as open.
 
-**Status (2026-10-15):** DONE. 7098a07e4..4102d552a. VM E2E recorded in the PRD (6aae08fc9).
+**Status (2026-10-15):** DONE. dfdfd3b6c..4102d552a. VM E2E recorded in the PRD (f8814c25d).
 
 > **For agentic workers:** REQUIRED SUB-SKILL: superpowers:executing-plans (Native, chosen for
 > plans 1-4). Steps use checkbox (`- [ ]`) syntax for tracking.
@@ -331,7 +331,7 @@ funziona".
   `CompatibleModels` seam on `EmbeddingRoutes`, wired in `cmd/aura` on OpenRouter's route.
 - [x] `go vet`, build, `go test` on `internal/embeddings`, `internal/agui` and `cmd/aura`;
   `-race` on the first two; golangci-lint: 0 issues.
-- [x] First deploy (`a6f4cae70`): the VM's picker offered no model at all, answering in 52 ms.
+- [x] First deploy (`88e9e941b`): the VM's picker offered no model at all, answering in 52 ms.
   `FetchOutputModalityCatalog` dropped `context_length`, so every model read as limit 0. The
   handler test had fed the filter a fake catalogue with the windows already set. Fixed with a
   failing test in `internal/llm`.
@@ -340,7 +340,7 @@ funziona".
   spike found plus `gemini-embedding-2-preview`. Mistral, codestral, the Voyage models,
   `nemotron-3`, `ada-002` and the `:batch` variants are out. Checked in 1.9 s, and the second
   check answered from memory.
-- [x] On the lab VM after the redeploy (`fec1aa611`, 0 unhealthy): `GET
+- [x] On the lab VM after the redeploy (`a44dfa22f`, 0 unhealthy): `GET
   /api/settings/embeddings-models?refresh=1` through the cockpit API answered in 1.9 s with the
   same 11 models. None of the five that refuse `dimensions` is offered, and none of the spike's
   ten is missing.

@@ -25,7 +25,7 @@ actuals:
   tokens: 12374
   tasks: 3
   commits: 4
-  plan_head_before: 738c46ccbcc5bab4c17a37a01067a998f7d54080
+  plan_head_before: a96b719da318e88979faa4436ea7e72de3c71c46
 
 # Tech tracking
 tech-stack:
@@ -96,7 +96,7 @@ status: complete
 - **Duration:** ~55 min (approximate — includes a ~13 min background `coverage_docker.sh` run)
 - **Tasks:** 3 completed
 - **Files modified:** 7 (3 created, 4 modified)
-- **Commits:** 4 (`ab33ecc43`, `324a45e3e`, `e8057c1d3`, `e226d9b14`)
+- **Commits:** 4 (`a5326f412`, `79685f1e3`, `338ef47c1`, `6e496deb6`)
 
 ## Accomplishments
 
@@ -110,10 +110,10 @@ status: complete
 
 ## Task Commits
 
-1. **Task 1: Extract the disposable-stack library, prove the coverage gate unchanged** — `ab33ecc43` (feat)
-2. **[test follow-up] Prove the guard fires before bring_up_local/auto touch docker** — `324a45e3e` (test)
-3. **Task 2: One command brings up the stack, runs the gate, tears it down** — `e8057c1d3` (feat)
-4. **Task 3: CI runs the same command, the runbook says so** — `e226d9b14` (feat)
+1. **Task 1: Extract the disposable-stack library, prove the coverage gate unchanged** — `a5326f412` (feat)
+2. **[test follow-up] Prove the guard fires before bring_up_local/auto touch docker** — `79685f1e3` (test)
+3. **Task 2: One command brings up the stack, runs the gate, tears it down** — `338ef47c1` (feat)
+4. **Task 3: CI runs the same command, the runbook says so** — `6e496deb6` (feat)
 
 **Plan metadata:** committed separately below (docs).
 
@@ -141,7 +141,7 @@ See `key-decisions` in frontmatter. In prose: the library ships two bring-up ent
 - **Fix:** Kept the `make db-migrate memory-up-core` step, adding `docker compose up -d garage` to it, so `make musr-e2e`'s own already-running detection finds garage/arcadedb/aura-llama-embed already up and reuses (rather than starts-then-tears-down) them — leaving them alive for the later steps exactly as before this plan.
 - **Files modified:** `.github/workflows/ci.yml`
 - **Verification:** the plan's own YAML tag-selection assertion passes; `bash scripts/check_ci_go_packages.sh` exits 0; the workflow parses as YAML. The actual CI execution of this fix (a real GitHub Actions run) was NOT triggered in this session — see coverage `D3`'s rationale.
-- **Committed in:** `e226d9b14`
+- **Committed in:** `6e496deb6`
 
 **2. [Rule 1 - Bug] musr_e2e.sh's first draft would have clobbered CI's own COMPOSE_FILE, breaking the GPU-less runner override**
 - **Found during:** Task 2, before running `make musr-e2e` for the first time
@@ -149,7 +149,7 @@ See `key-decisions` in frontmatter. In prose: the library ships two bring-up ent
 - **Fix:** `musr_e2e.sh` now appends `.github/compose.ci-musr.yaml` to an inherited `COMPOSE_FILE` only if not already present, defaulting to `compose.yaml:.github/compose.ci-musr.yaml` only when `COMPOSE_FILE` is unset (the local case).
 - **Files modified:** `scripts/musr_e2e.sh`
 - **Verification:** found by reading `.github/compose.ci-cache.yaml` before the first real run, not by breaking and re-running CI. `bash -n` clean; the local run (COMPOSE_FILE unset) exercised the default branch successfully.
-- **Committed in:** `e8057c1d3`
+- **Committed in:** `338ef47c1`
 
 ---
 
@@ -181,8 +181,8 @@ None — no external service configuration required. The runbook's new Procedure
 - FOUND: `scripts/lib/disposable_stack.sh`
 - FOUND: `scripts/lib/disposable_stack_test.sh`
 - FOUND: `scripts/musr_e2e.sh`
-- FOUND: commit `ab33ecc43`
-- FOUND: commit `324a45e3e`
-- FOUND: commit `e8057c1d3`
-- FOUND: commit `e226d9b14`
+- FOUND: commit `a5326f412`
+- FOUND: commit `79685f1e3`
+- FOUND: commit `338ef47c1`
+- FOUND: commit `6e496deb6`
 - Plan-level `<verification>` re-run: `bash -n` clean on all three scripts; `bash scripts/lib/disposable_stack_test.sh` 11/11 PASS; `bash scripts/coverage_docker.sh` exit 0 (86.5%, live DB unchanged); `make musr-e2e` exit 0 (69s script-reported, both tagged tiers PASS >1s each, no leftover disposable container, live DB unchanged, shared services left running); `bash scripts/check_ci_go_packages.sh` exit 0; `python3 -c "import yaml; ..."` (workflow parses, job calls `make musr-e2e`, env carries composed DSNs) PASS.

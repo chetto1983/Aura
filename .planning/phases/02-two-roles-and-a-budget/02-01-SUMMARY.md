@@ -18,10 +18,10 @@ affects: [02-02, 02-03, 02-04, 02-05, 02-06, 02-07, 02-08, 02-09, 02-10]
 
 # Actuals (#2632)
 actuals:
-  tokens: 31140   # chars/4 over this plan's own 5 commits' patch text (excludes the interleaved foreign commit 7a495d1b2)
+  tokens: 31140   # chars/4 over this plan's own 5 commits' patch text (excludes the interleaved foreign commit 614fdba31)
   tasks: 3
   commits: 6
-  plan_head_before: 766723cd3ee08444bcc397155e2ef7dbefbc4163
+  plan_head_before: 6534ff24ade5ea85d64f2fbccc74fed3b6a5fe24
 
 # Tech tracking
 tech-stack:
@@ -166,7 +166,7 @@ status: complete
 
 ## Performance
 
-- **Duration:** ~44 min (measured from the first RED commit `3f3309edc` at 2026-09-09T10:07:49Z to the final task commit `7b7c95733` at 2026-09-09T10:51:46Z; excludes the earlier blocking-human checkpoint wait)
+- **Duration:** ~44 min (measured from the first RED commit `ed9b2276d` at 2026-09-09T10:07:49Z to the final task commit `5dcaf3ea1` at 2026-09-09T10:51:46Z; excludes the earlier blocking-human checkpoint wait)
 - **Started:** 2026-09-09T10:07:49Z
 - **Completed:** 2026-09-09T10:51:46Z
 - **Tasks:** 3 (plus the preceding checkpoint, resolved "approve both")
@@ -183,12 +183,12 @@ status: complete
 
 Both migrations were gated by a `checkpoint:decision` (`gate="blocking-human"`) resolved "approve both" before Task 1 wrote any file.
 
-1. **Task 1 RED — declared capability set** - `3f3309edc` (test)
-2. **(interleaved) fix — buildFileNamer pool/config argument swap, unrelated to this plan, fixed on touch to unblock the repo-wide vet gate** - `d2a2112e5` (fix) — **also carries Task 1's GREEN implementation; see Deviations below**
-3. **Task 2 RED — identity-scoped LLM key domain separation** - `4c6d40650` (test)
-4. **Task 2 GREEN — resolve a turn's LLM client from the identity's own stored key** - `c0e86ef08` (feat)
-5. *(foreign, not this plan)* `7a495d1b2` `fix(files): name cockpit objects from Postgres, not the search index` — landed on `master` between this plan's commits from a concurrent session sharing the same working tree (`workflow.use_worktrees: false`); listed here only because it falls inside the commit-count range, not because this plan authored it.
-6. **Task 3 — prove both halves on one live path** - `7b7c95733` (test)
+1. **Task 1 RED — declared capability set** - `ed9b2276d` (test)
+2. **(interleaved) fix — buildFileNamer pool/config argument swap, unrelated to this plan, fixed on touch to unblock the repo-wide vet gate** - `1d1e69ee0` (fix) — **also carries Task 1's GREEN implementation; see Deviations below**
+3. **Task 2 RED — identity-scoped LLM key domain separation** - `cf87b4335` (test)
+4. **Task 2 GREEN — resolve a turn's LLM client from the identity's own stored key** - `653a44cc2` (feat)
+5. *(foreign, not this plan)* `614fdba31` `fix(files): name cockpit objects from Postgres, not the search index` — landed on `master` between this plan's commits from a concurrent session sharing the same working tree (`workflow.use_worktrees: false`); listed here only because it falls inside the commit-count range, not because this plan authored it.
+6. **Task 3 — prove both halves on one live path** - `5dcaf3ea1` (test)
 
 **Plan metadata:** *(this commit, immediately following)*
 
@@ -221,7 +221,7 @@ See `key-decisions` in frontmatter. The two most consequential: (1) the checkpoi
 - **Fix:** One-line argument swap to `chat.pool`, matching the two sibling wiring calls on the same line block.
 - **Files modified:** `cmd/aura/serve_agui.go`
 - **Verification:** `go build ./...` and `go vet ./...` both clean after the fix.
-- **Committed in:** `d2a2112e5` — **staging mistake:** this commit was intended to carry ONLY the one-line fix, but Task 1's GREEN files were still staged from an earlier attempt and got swept into the same commit under the `fix(agui):` subject line. The commit's actual diff (19 files, 582 insertions) is Task 1's full GREEN implementation plus this one-line fix; the message describes only the fix. Not amended (repo policy: prefer new commits over amend on a shared branch with concurrent activity) — disclosed here instead. No functional impact: every file in that commit is correct and independently verified.
+- **Committed in:** `1d1e69ee0` — **staging mistake:** this commit was intended to carry ONLY the one-line fix, but Task 1's GREEN files were still staged from an earlier attempt and got swept into the same commit under the `fix(agui):` subject line. The commit's actual diff (19 files, 582 insertions) is Task 1's full GREEN implementation plus this one-line fix; the message describes only the fix. Not amended (repo policy: prefer new commits over amend on a shared branch with concurrent activity) — disclosed here instead. No functional impact: every file in that commit is correct and independently verified.
 
 **2. [Rule 1 - Bug] Fixed `TestMigrationHeadMatchesEmbeddedCatalog`'s stale pin (120 → 122)**
 - **Found during:** Task 3, running the full unit suite before finalizing
@@ -229,7 +229,7 @@ See `key-decisions` in frontmatter. The two most consequential: (1) the checkpoi
 - **Fix:** Updated the pin to 122 with a comment naming what 0121/0122 do, matching the file's existing comment convention.
 - **Files modified:** `internal/db/db_unit_test.go`
 - **Verification:** `go test ./internal/db/ -run TestMigrationHeadMatchesEmbeddedCatalog` passes; separately re-verified `internal/db/migrations/` has no duplicate migration numbers (every number has exactly 2 files, `.up.sql`+`.down.sql`).
-- **Committed in:** `7b7c95733` (Task 3 commit)
+- **Committed in:** `5dcaf3ea1` (Task 3 commit)
 
 **3. [Rule 3 - Blocking, unrelated commit-hygiene] `internal/db/sqlc/assets.sql.go` / `querier.go` regenerated as a side effect of `sqlc generate`, reverted before every commit**
 - **Found during:** Tasks 1 and 2, each time `sqlc generate` was run for this plan's own query changes
@@ -240,7 +240,7 @@ See `key-decisions` in frontmatter. The two most consequential: (1) the checkpoi
 
 ---
 
-**Total deviations:** 3 (1 blocking-fix, 1 bug-fix, 1 commit-hygiene note). **Impact:** the two code fixes were both necessary to keep the repo's own gates green and are independently correct and verified; the commit-hygiene deviation (`d2a2112e5`'s mislabeled scope) has no functional impact but is disclosed for an accurate audit trail.
+**Total deviations:** 3 (1 blocking-fix, 1 bug-fix, 1 commit-hygiene note). **Impact:** the two code fixes were both necessary to keep the repo's own gates green and are independently correct and verified; the commit-hygiene deviation (`1d1e69ee0`'s mislabeled scope) has no functional impact but is disclosed for an accurate audit trail.
 
 ## Issues Encountered
 
@@ -251,7 +251,7 @@ See `key-decisions` in frontmatter. The two most consequential: (1) the checkpoi
   go test -tags db_integration -race -count=1 ./internal/identitykey/ -run TestIdentityLLMKeyRLSAndCascade
   go test -race -count=1 -p 1 -tags 'db_integration authula_integration musr_e2e' -run TestTwoRolesTracer -v ./cmd/aura/
   ```
-- **Genuine concurrent editing on the same working tree throughout.** `workflow.use_worktrees: false` means this plan and another live session shared one working directory and one git index for the whole execution. Handled by: always staging explicit file lists (never `git add -A`), reverting `sqlc generate`'s incidental regeneration of the other session's in-flight files before every commit, and using `git commit -m "..." -- <explicit pathspec>` for the final two commits once the shared index was observed to carry the other session's staged files (this pattern is now the safer default going forward on a non-isolated branch). One commit-hygiene deviation resulted (`d2a2112e5`, documented above); no other cross-contamination detected across 5 commits.
+- **Genuine concurrent editing on the same working tree throughout.** `workflow.use_worktrees: false` means this plan and another live session shared one working directory and one git index for the whole execution. Handled by: always staging explicit file lists (never `git add -A`), reverting `sqlc generate`'s incidental regeneration of the other session's in-flight files before every commit, and using `git commit -m "..." -- <explicit pathspec>` for the final two commits once the shared index was observed to carry the other session's staged files (this pattern is now the safer default going forward on a non-isolated branch). One commit-hygiene deviation resulted (`1d1e69ee0`, documented above); no other cross-contamination detected across 5 commits.
 
 ## User Setup Required
 

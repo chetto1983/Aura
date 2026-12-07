@@ -3,7 +3,7 @@
 **Closed (2026-11-26):** done, as the Status below records; its boxes had never been ticked, and are now,
 so the plan no longer reads as open.
 
-**Status (2026-10-15):** DONE. 228bd8324..0cf8ff13a.
+**Status (2026-10-15):** DONE. 5375c6643..0cf8ff13a.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -32,7 +32,7 @@ so the plan no longer reads as open.
 - "Fix on touch", the `document_cards.go` comment;
 - "Testing and acceptance", the documents line of `arcadedb_integration`.
 
-Plan 1 (`…-embedding-route-and-identity.md`) delivered `embeddings.Route`, `SpaceFor`, `RouteSpace` and `AttestLocal`. Plan 2 (`…-embedding-memory-family.md`) delivered the memory gate, `denseSpaceFilter` and the live memory key. Plan 3 (`…-embedding-ingest.md`, last commit `39b54419e`) stamps every `Passage` and `IndexedDocument` with the supervisor's space.
+Plan 1 (`…-embedding-route-and-identity.md`) delivered `embeddings.Route`, `SpaceFor`, `RouteSpace` and `AttestLocal`. Plan 2 (`…-embedding-memory-family.md`) delivered the memory gate, `denseSpaceFilter` and the live memory key. Plan 3 (`…-embedding-ingest.md`, last commit `0f8d02b1e`) stamps every `Passage` and `IndexedDocument` with the supervisor's space.
 
 ## Global Constraints
 

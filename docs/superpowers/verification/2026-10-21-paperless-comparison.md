@@ -4,10 +4,10 @@ Date: 2026-10-21, Europe/Rome. This records the baseline study, not acceptance o
 
 ## Deployment verified
 
-- Remote `master` and the initial checkout both pointed to `9ef3a2e73128a4dba6016c719a7bcc931e04452d`.
-- Before update, `docker exec aura aura version` reported `48708ec62` and Go 1.27.2.
+- Remote `master` and the initial checkout both pointed to `0a4ffb3eba9d8b5dfc456ab68b75e31e034ae00a`.
+- Before update, `docker exec aura aura version` reported `776283208` and Go 1.27.2.
 - Published GHCR revision labels for aura, caddy, ingest, cloudflared, sandbox and egress were
-  checked against `9ef3a2e73128a4dba6016c719a7bcc931e04452d`.
+  checked against `0a4ffb3eba9d8b5dfc456ab68b75e31e034ae00a`.
 - `docker compose up -d --no-build --pull never --wait --wait-timeout 300 aura arcadedb-mcp
   aura-ingest caddy aura-cloudflared aura-pim-mcp whatsapp` completed successfully after pulls.
 - Main service, ingestion, MCP sidecars, proxy, tunnel, Postgres, ArcadeDB and embedding services

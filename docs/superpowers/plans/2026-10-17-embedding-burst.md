@@ -3,8 +3,8 @@
 **Status (2026-10-17):** DONE except acceptance 4. Final review shared with the workbook-row plan:
 one fix wave (adding the `waiting=` count among others) and a clean re-review; merged to master. The spec was approved by the operator on
 2026-10-17 ("Approvata, scrivi il piano e procedi con subagent").
-- **Landed:** Tasks 0 to 4, in 288985e, bc0405c (PRD), c233147 (the `[embed]` line), bf8d50e and
-  8bae3cd (the bound), and c1b30d5 and 4139f71 (the exit code). Each task had a review and a
+- **Landed:** Tasks 0 to 4, in 030b147, e501828 (PRD), 27eadab (the `[embed]` line), ab69730 and
+  7efd773 (the bound), and e2716c2 and 42aa31a (the exit code). Each task had a review and a
   scoped re-review after its fix round.
 - **Measured:**
   - The failure reproduced: 16 in flight, 19 timeouts, exit 0.
@@ -187,7 +187,7 @@ slots, and a catch-up that CocoIndex reports as failed somewhere exits non-zero.
 
 - [x] Write `docs/superpowers/verification/2026-10-17-embedding-burst.md`: Tasks 1, 4 and 5, with
   what they do not prove.
-- [x] Add the measured result and its citation to the PRD paragraph of Task 0. (Done in `eede788`, with the verification file.)
+- [x] Add the measured result and its citation to the PRD paragraph of Task 0. (Done in `ae58c86`, with the verification file.)
 - [ ] Final review by one fresh reviewer, on the range, this plan, the spec and the Review Focus.
   Fix its findings test-first.
 - [ ] Push. Then resume the workbook-row plan at its Task 5.

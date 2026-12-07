@@ -15,11 +15,11 @@ the fixes, the deferred minors, and a ruling on every line the reviewer declined
 
 | Finding | Commit | What changed |
 |---|---|---|
-| Critical 1: an upgraded appliance keeps its logged-in profile on the shell volume | `c2a7fb63a` | `aura serve` removes `/workspace/.agent-browser-home` at boot from every shell workspace volume on the host. A short-lived helper container (`aura-sweep-<id>`) does it, so a volume whose box is gone is reached too. A shell box does not start until its identity's home is gone. `Resolve` runs the same sweep once per identity per process and fails closed. |
-| Important 2: always-on boxes made admission slots permanent | `1738407f9` | Starting a box takes no slot. A slot is asked for before each browser call that can open a Chrome, and before the ChatGPT sign-in. Two kinds of identity hold one: those whose browser was admitted within agent-browser's 180 s idle close, and those whose running box holds a process launched with `--remote-debugging-port`. |
-| Important 3: process-wide lifecycle locks serialized every identity | `fd11a0004` | The router, backend and download locks are per identity, striped by `internal/keylock`. That package is arcadedb's fact lock, extracted so it exists once. `SuspendIdle` stops one box at a time, under that identity's lock, after checking again that no call used it. |
-| Important 4: a failed or cancelled `Resolve` stopped a box it had found running | `965bb3328` | `Resolve` stops a box on failure only in two cases: this call started the box, or the egress check failed while the caller's context was still live. |
-| Important 5: downloads never left the browser volume | `db5336994` | A delivered file leaves the browser volume on the next browser call, and only while it is still the inode, size and mtime that was copied. A file over the limit is announced once, and stays. The listing takes 1,000 files per call instead of failing. |
+| Critical 1: an upgraded appliance keeps its logged-in profile on the shell volume | `ed7f6eebf` | `aura serve` removes `/workspace/.agent-browser-home` at boot from every shell workspace volume on the host. A short-lived helper container (`aura-sweep-<id>`) does it, so a volume whose box is gone is reached too. A shell box does not start until its identity's home is gone. `Resolve` runs the same sweep once per identity per process and fails closed. |
+| Important 2: always-on boxes made admission slots permanent | `88da7647c` | Starting a box takes no slot. A slot is asked for before each browser call that can open a Chrome, and before the ChatGPT sign-in. Two kinds of identity hold one: those whose browser was admitted within agent-browser's 180 s idle close, and those whose running box holds a process launched with `--remote-debugging-port`. |
+| Important 3: process-wide lifecycle locks serialized every identity | `0cc2b58d9` | The router, backend and download locks are per identity, striped by `internal/keylock`. That package is arcadedb's fact lock, extracted so it exists once. `SuspendIdle` stops one box at a time, under that identity's lock, after checking again that no call used it. |
+| Important 4: a failed or cancelled `Resolve` stopped a box it had found running | `f3e09e395` | `Resolve` stops a box on failure only in two cases: this call started the box, or the egress check failed while the caller's context was still live. |
+| Important 5: downloads never left the browser volume | `d9fef483d` | A delivered file leaves the browser volume on the next browser call, and only while it is still the inode, size and mtime that was copied. A file over the limit is announced once, and stays. The listing takes 1,000 files per call instead of failing. |
 
 The spec carries a dated amendment for each change of behaviour:
 - decision 7 for admission;
@@ -68,7 +68,7 @@ No test container was left behind.
 
 ## The delegated Docker coverage floor
 
-`scripts/docker_coverage_gate.sh` ran at HEAD `db5336994`, set up as on the morning run:
+`scripts/docker_coverage_gate.sh` ran at HEAD `d9fef483d`, set up as on the morning run:
 - the edge images were tagged as the `:latest` names CI builds, and the tags were removed after;
 - `scripts/sandbox_image_contract_test.sh` passed first.
 
@@ -85,8 +85,8 @@ In the morning the package was at 832/961 = 86.58%.
 
 ## The owned-surface coverage gate
 
-`scripts/coverage_docker.sh` ran later the same day in WSL at HEAD `55d60fdae`, which differs from
-`db5336994` only in docs:
+`scripts/coverage_docker.sh` ran later the same day in WSL at HEAD `76e760310`, which differs from
+`d9fef483d` only in docs:
 - the stack was `make memory-up-core` (ArcadeDB and the embed sidecar, no aura daemon);
 - the tier ran against the disposable `aura_cov` database, dropped on exit.
 

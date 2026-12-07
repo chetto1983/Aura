@@ -2,7 +2,7 @@
 
 Plan task C3, last item (`docs/superpowers/plans/2026-11-25-test-ledger.md`). It is the first `master` CI
 run with the ledger enforcing and the static check retired: run
-[45892030387](https://github.com/chetto1983/Aura/actions/runs/45892030387) on `ce16d43f3`, the merge of
+[45892030387](https://github.com/chetto1983/Aura/actions/runs/45892030387) on `58cd249df`, the merge of
 #286 (C3), push of 2026-11-26 20:34 UTC, concluded `success` at 21:52 UTC with 43 checks green. The
 `Test ledger` job read 21 artifacts and the results of the 21 jobs it needs, every one `success`, and
 exited 0. Measured from CI, not from a container.
@@ -29,10 +29,10 @@ Against the first report (`2026-11-26-test-ledger-first-master-report.md`, run 4
 | | First report | Closing run | Why |
 |---|---|---|---|
 | Go declared | 10169 | 10159 | net of the merges between the two runs: #284 deleted the 5 tests of `scripts/musr_live_run_assert_test.go`, #286 the 7 of `cmd/aura/tier_runners*_test.go`, and the merges added others |
-| Go skipped | 3 | 0 | closed as the first report's table records: two `internal/mcp` helper processes fixed (`c7be041ac`), the rest excused |
+| Go skipped | 3 | 0 | closed as the first report's table records: two `internal/mcp` helper processes fixed (`381cdd213`), the rest excused |
 | Go excused | 0 | 44 | the allowlist of C1 (#284) did not exist yet |
 | Playwright skipped / excused | 100 / 0 | 0 / 100 | the 100 units, now excused by the allowlist instead of counted as skips |
-| Script executed | 42 of 43 | 43 of 43 | `scripts/cloudflared_image_contract_test.sh` wired in `build-and-lint` (`225821603`) |
+| Script executed | 42 of 43 | 43 of 43 | `scripts/cloudflared_image_contract_test.sh` wired in `build-and-lint` (`e64e43ce9`) |
 
 ## The allowlist
 

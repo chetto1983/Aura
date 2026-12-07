@@ -1,6 +1,6 @@
 # A new tenant's memory opened by several resolvers at once
 
-Date: 2026-10-10. Trees: master `d25c4a027` and the fix (`ccr-56123334-7n4k4s-arcadedb`).
+Date: 2026-10-10. Trees: master `aa037a73f` and the fix (`ccr-56123334-7n4k4s-arcadedb`).
 Scope: `TenantClients.For` on a tenant whose ArcadeDB memory database does not exist yet.
 
 Not the lab VM. A cloud container with Docker: the compose `arcadedb` service (26.10.1) and

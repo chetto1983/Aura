@@ -88,7 +88,7 @@ Sources:
 Aura adopts Hermes's defense-at-load principle, not its regex corpus or distrust semantics.
 Aura's first-party memory MCP is already explicitly `TrustTrusted`: it is operator-managed,
 identity-scoped infrastructure and its facts are the agent's own durable knowledge. The
-decision recorded in commit `245e9d9d4` superseded the former "untrusted reference item"
+decision recorded in commit `dd524692a` superseded the former "untrusted reference item"
 wording, so restoring that classification would be a trust-model regression. The
 existing external-tool envelope combines two different concerns: low-level NFKC plus HTML
 escaping, and a `trust="untrusted"` classification. Aura reuses only the low-level escaping

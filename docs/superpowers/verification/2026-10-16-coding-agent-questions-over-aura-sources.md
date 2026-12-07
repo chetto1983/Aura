@@ -11,20 +11,20 @@ whether it works.
 - **Asked in Italian, it still answers 15 of 24.** The full-text leg alone answers 2, because
   Italian words do not match English code.
 - **Indexing the repository found a defect that lost files, now fixed.** Dense cards took 93 files
-  out of the index (fixed in `1ab54ef31`, see below).
+  out of the index (fixed in `7b37bab36`, see below).
 - **It also found a gap in the upload path.** `supportedDocumentExt` accepts no source
   extension, so a `.go` uploaded from the cockpit is refused before it reaches the reader.
 
 ## Setup
 
-- **Corpus:** every file tracked at `ed4126f86`, 5,983 files (48.8 MB), uploaded to a disposable
+- **Corpus:** every file tracked at `1a0e62e5a`, 5,983 files (48.8 MB), uploaded to a disposable
   Garage bucket under `aura/`. Left out: 728 files of build output or lockfiles
   (`internal/webui/dist/`, `package-lock.json`, `go.sum`), and 49 images, audio, video and PDFs,
   which could reach a paid vision or speech route.
 - **Text:** 5,796 files had text, led by `.go` 3,091, `.md` 679, `.ts` 573 and `.tsx` 548.
   - 187 got a row by name only. Among them `.mjs` 52, `.css` 22, `.jsx` 9 and `.cypher` 2: those
     extensions are not in `SOURCE_EXTENSIONS`.
-- **Pipeline:** `aura-ingest:edge` at `426753ef9`, with the working tree's `services/ingest`
+- **Pipeline:** `aura-ingest:edge` at `7c2c1b043`, with the working tree's `services/ingest`
   mounted over `/app/ingest`.
   - The embedder was the local `aura-llama-embed` on the GPU, EmbeddingGemma in space
     `es1-e0aa6accf0b79c6b`, the same space as the lab VM.
@@ -60,7 +60,7 @@ chunker measures:
 is not one of the statuses CocoIndex splits a batch on, so every file in the request failed with
 the card.
 
-**The fix (`1ab54ef31`).** The measurement is now skipped only when the text's UTF-8 byte count
+**The fix (`7b37bab36`).** The measurement is now skipped only when the text's UTF-8 byte count
 fits the ceiling; anything longer is measured.
 
 **After the fix.** A second pass took 29 s, cut the four cards to the head that fits, and the
@@ -285,7 +285,7 @@ carries fixed sentences of filecard's:
 | "Aura could not read this file", the PDF lines, the media line | 0 | 0 |
 
 **The 5,046 include the source files.** filecard has no handler for `.go`, `.ts` and the other
-extensions the ingest has read directly since ed4126f86. So a source file indexed as passages
+extensions the ingest has read directly since 1a0e62e5a. So a source file indexed as passages
 carries a card saying nothing describes its contents.
 
 **`TestCardTextVariants`** (`internal/arcadedb/document_card_floor_bench_test.go`) re-embeds
@@ -406,7 +406,7 @@ order list, and 2 `sample.pdf`.
 
 ## Through the ingest: spec acceptance 3
 
-The change shipped as code (97fec747e: the ingest stores the card and embeds its description)
+The change shipped as code (e07dfee72: the ingest stores the card and embeds its description)
 and ran as the ingest itself. One catch-up pass of an image built from master went over each
 `cb-arcade` library, on that library's existing CocoIndex 1.0.25 state.
 
@@ -421,7 +421,7 @@ and ran as the ingest itself. One catch-up pass of an image built from master we
   request[extract] fattura_2026_004.xlsx"). Counting every record gives the table.
 - **One embedding per card, and no existing passage re-embedded.** The code library's 97 extra
   inputs are the passages of its 85 `.css`, `.cypher`, `.jsx` and `.mjs` files, which the
-  source list gained in 39a9f7290; ArcadeDB holds exactly 97 passages for those extensions.
+  source list gained in 5ab35bfa0; ArcadeDB holds exactly 97 passages for those extensions.
   Every other passage kept its text and hit `embed_text`'s memo.
 - **No paid call.** None of the three libraries holds an image, a recording or a video, and
   all ten PDFs carry a text layer, checked offline with the ingest's own reader first.

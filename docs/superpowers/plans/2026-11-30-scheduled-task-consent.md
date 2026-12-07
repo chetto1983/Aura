@@ -15,9 +15,9 @@
 
 **Tech Stack:** Go 1.27.4, PostgreSQL + sqlc v1.31.1 + golang-migrate, pgx, React + Vitest cockpit (react-i18next), telebot.
 
-**Spec:** [docs/superpowers/specs/2026-11-30-scheduled-task-consent-design.md](../specs/2026-11-30-scheduled-task-consent-design.md) at `87141702e`, including "Decisions after the builder check" rulings 1-12, which override the earlier lines they contradict.
+**Spec:** [docs/superpowers/specs/2026-11-30-scheduled-task-consent-design.md](../specs/2026-11-30-scheduled-task-consent-design.md) at `8a5192bc5`, including "Decisions after the builder check" rulings 1-12, which override the earlier lines they contradict.
 
-**Evidence** (read-only recon with file:line, 2026-11-30): `.superpowers/sdd/2026-11-27-unified-tool-approval/task-17-recon.md` and `task-17-recon-2.md`. Line numbers there were read at `9bf28f3a5`; re-read before editing.
+**Evidence** (read-only recon with file:line, 2026-11-30): `.superpowers/sdd/2026-11-27-unified-tool-approval/task-17-recon.md` and `task-17-recon-2.md`. Line numbers there were read at `3b98351cb`; re-read before editing.
 
 **When this plan runs:** after the unified-approval plan's Tasks 15-16 and its Phase 2 final review. Both plans edit `internal/agent/llm_agent_approval.go`, `internal/gateway/review.go` and `internal/agent/tools/task*.go`. That plan's Task 17 is closed by a commit adding `## Phase 3 ruling (2026-11-30)` to `docs/superpowers/specs/2026-11-27-unified-tool-approval-design.md`. The commit names this spec and plan, and lands before Task 1 here.
 

@@ -12,7 +12,7 @@ second with two visible effects.
 
 | | |
 |---|---|
-| Tree | `55da63e84` (all of Phase 1 and its fixes), from a clean `git archive` export, never the working tree. `aura serve` reports `build_commit` `55da63e84` |
+| Tree | `b9a59d748` (all of Phase 1 and its fixes), from a clean `git archive` export, never the working tree. `aura serve` reports `build_commit` `b9a59d748` |
 | Cockpit | **Not the tracked `internal/webui/dist`**: that bundle cannot render (defect 1). Every cockpit check below ran on a bundle built on Linux (WSL) from the same tree's `web/src` with `npm run build`, using the repo's installed `node_modules` rather than `npm ci`, and embedded in a binary built from the export |
 | Clock | every time below is UTC |
 | Stack | throwaway containers on non-default ports: Postgres 18.6 (`aura_e2e`, 138 migrations, head 0163), ArcadeDB 26.11.1, llama.cpp `server-b11960` CPU with EmbeddingGemma (fingerprint checked at boot); profile `single_user_hardened`; no memory sidecar |
@@ -84,12 +84,12 @@ Across the run: 3 drafts approved, 3 dispatches, 3 deliveries; no pause row left
 
 ## Defects
 
-**1. The tracked cockpit bundle cannot render.** At `24602e376`, the tip of `internal/webui/dist` on master
-through `55da63e84`, every route crashes with `TypeError: Cannot read properties of null (reading
+**1. The tracked cockpit bundle cannot render.** At `ed3a99014`, the tip of `internal/webui/dist` on master
+through `b9a59d748`, every route crashes with `TypeError: Cannot read properties of null (reading
 'useMemoCache')`, from `jsx-runtime-DOFwrRoW.js` ([screenshot](2026-11-29-message-drafts-after-unified-approval/tracked-bundle-crash.png)).
 Signing in works (`200`), so the API is not involved. The bundle holds two copies of React 19.3.1. One is
 inlined in `assistant-rendering-BJmuEUVE.js`, which renders the app; the other is in `react-B1h3hF6W.js`,
-which the React Compiler runtime reads. Of the twelve `dist` rebuilds back to `cd8cfa02e`, only `24602e376`
+which the React Compiler runtime reads. Of the twelve `dist` rebuilds back to `d0135c542`, only `ed3a99014`
 has the second copy. Its commit message says it was "Built from Windows". A Linux build of the same
 `web/src` has one copy and renders. The appliance image and CI's `web-e2e` build their own bundle, so a
 binary built straight from the tree is what serves this one: `go build ./cmd/aura`, and this skill's
@@ -137,7 +137,7 @@ send it again; here it was told by hand not to.
 - **Text written beside a tool call is not stored with the turn**: the assistant turn's `content` is empty.
   This holds for a park round (A's `e3`, whose text was not on screen after the run) and for an ordinary
   tool round (B's `tool_search`, whose text did show live). The agent's history drops it in both cases,
-  as it already did before Phase 1 (`llm_agent.go:510` at `08886a21f`).
+  as it already did before Phase 1 (`llm_agent.go:510` at `766929724`).
 
 ## What this does not show
 
@@ -148,7 +148,7 @@ send it again; here it was told by hand not to.
 - **A consumer that stops reading mid-sibling.** The stop above was a run cancel, and the consumer kept
   reading. A consumer that abandons the stream is covered only by
   `TestConsumerStopDuringASiblingAppendsNoInterruptedTurn`.
-- **Whether defects 2 and 3 predate Phase 1.** The pre-Phase-1 tree was not run. By reading `08886a21f`:
+- **Whether defects 2 and 3 predate Phase 1.** The pre-Phase-1 tree was not run. By reading `766929724`:
   `WakeWithSteer` held for nothing, and the history repair stood in for every unanswered call, so the
   mechanism is older. Phase 1 added the hold (`holdBehindParkedTurn`, D4.5), which keys on records a draft
   never writes. It also made a draft round's sibling run, and so able to be backgrounded.

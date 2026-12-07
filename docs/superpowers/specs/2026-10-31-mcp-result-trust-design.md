@@ -7,7 +7,7 @@ operator's, after step 0.
 
 ## 1. Why
 
-In the briefing's model-in-the-loop run (`b0c804c`, 2026-10-31):
+In the briefing's model-in-the-loop run (`b341be4`, 2026-10-31):
 - An attacker's mail reached the model through `calendar__calendar get_email_details` verbatim,
   with no `<tool_output … trust="untrusted">` envelope.
 - In the same turn, the output of the internal `board` tool was fenced.

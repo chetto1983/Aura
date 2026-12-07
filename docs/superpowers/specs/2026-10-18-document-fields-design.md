@@ -1,6 +1,6 @@
 # Document fields: type, counterparty, date, tags, reviewed by the operator
 
-Proposed on 2026-10-18 at `ba4b03b`. It is item D5 of `2026-10-09-consolidation-best-of-design.md`.
+Proposed on 2026-10-18 at `eb9eda2`. It is item D5 of `2026-10-09-consolidation-best-of-design.md`.
 The operator asked for it ("Andiamo avanti con le funzioni di classificazione dei documenti"),
 proposed taking Paperless-ngx's interface as the example, chose a new Documenti view on SVAR's
 grid over a fork of the file manager ("Va bene"), and approved the three mockups ("Vanno bene,
@@ -305,7 +305,7 @@ and the operator has not accepted it.
   nothing is dropped, never trusted.
 
 *Amended again 2026-10-23, after the agent's own report.* On the lab VM, the operator asked Aura's
-agent to search by tag and say where it found friction. The run was on build `d46cedab6`, without
+agent to search by tag and say where it found friction. The run was on build `049efe20c`, without
 the lists. Three frictions changed the rule.
 
 - **`tags_mode: all` with an unknown tag admits nothing.**
@@ -339,7 +339,7 @@ the lists. Three frictions changed the rule.
 Left out of this amendment: the agent also found passages that were not relevant returned under
 `uncalibrated_floors`. The floors are spec §9, measured per embedding space, and not this slice.
 
-*Amended a third time 2026-10-23, after the agent's check on `489815bf7`*
+*Amended a third time 2026-10-23, after the agent's check on `1c275eb41`*
 (`docs/superpowers/verification/2026-10-23-document-search-lists-lab-vm.md`). The agent named four
 residual frictions. The operator approved the fixes below ("Frizioni + soglie ora").
 
@@ -364,7 +364,7 @@ residual frictions. The operator approved the fixes below ("Frizioni + soglie or
   - Measured: `fatture`, `contratti` and a nonsense name all got `Cliente`, the only tag.
   - Kept: `Rosi SRL` still gets `Rossi SRL` and `Rossi Snc`, and `Gialli` gets `Gialli Import`.
 
-*Amended a fourth time 2026-10-23, after the agent's calibration turn on `ee662da70`*
+*Amended a fourth time 2026-10-23, after the agent's calibration turn on `d48f0dfc2`*
 (`docs/superpowers/verification/2026-10-23-document-floors-pplx.md`):
 - **A listing with nothing to narrow it lists the whole library.** With no query, no filter
   and no `document_ids`, the call used to be refused. Asked to list its library, the agent spent

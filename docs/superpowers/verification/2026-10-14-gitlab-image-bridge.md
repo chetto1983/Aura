@@ -4,7 +4,7 @@ Date: 2026-10-14. Plan: `docs/superpowers/plans/2026-10-13-gitlab-image-bridge.m
 Spec: `docs/superpowers/specs/2026-10-13-gitlab-image-bridge-design.md`.
 
 **Verdict: passed, within the limits under "What this does not establish".**
-- **The patch.** It moved a box frozen on ghcr to GitLab, first as it was at `6b082c343`, then in
+- **The patch.** It moved a box frozen on ghcr to GitLab, first as it was at `b7bc94377`, then in
   its fixed form from GitLab raw master.
 - **A clean install.** One from npm pulls only from GitLab.
 - **The fixes.** The final review's fixes and the three bugs the box surfaced were published and
@@ -15,7 +15,7 @@ Spec: `docs/superpowers/specs/2026-10-13-gitlab-image-bridge-design.md`.
 
 ## The published set (Task D1)
 
-- **Publisher run.** `scripts/publish_images.sh` ran at `e04aefcad` from the operator's PC. It
+- **Publisher run.** `scripts/publish_images.sh` ran at `3dcd0425a` from the operator's PC. It
   finished with rc=0 in 1633 s: 9 images published and 11 moving tags moved, with `aura:edge`
   last. The whisper pin was mirrored with `skopeo copy --preserve-digests`.
 - **Anonymous read-back from the lab VM.** The read-back ran with an empty `DOCKER_CONFIG`, so it
@@ -27,7 +27,7 @@ Spec: `docs/superpowers/specs/2026-10-13-gitlab-image-bridge-design.md`.
   - `aura-whisper-server:2026.10.08.1056`, at digest
     `sha256:c6c6311af66c2fda59645745628edbda1737c619dcd30ce7ea2c00e5e5a1d9d6`.
 - **The published binary.** `docker run --rm --entrypoint aura …/aura:edge version` printed
-  `commit: e04aefcad319e4f4f99dd85f3457ab3075757d72`. The read-back pulled `aura:edge` and then
+  `commit: 3dcd0425a67dabc2331ab4cb032fa945637d2065`. The read-back pulled `aura:edge` and then
   removed it, so the VM met the patch with the image absent, as Andrea's box will.
 
 ### What a move costs on disk
@@ -45,25 +45,25 @@ The plan sized the patch's floor on a 7.5 GB set that left the sandbox out. The 
 - **Free space.** The VM had 10.49 GiB free. `df -BG` rounds that up to 11G.
 - **What a host with no shared layer would get.** Its disk would be full under running Postgres
   and ArcadeDB before the first apply reclaims the old images.
-- **The fix.** `6b082c343` raised `MIN_FREE_GB` to 12: the worst case plus 2 GiB, test-first. A
+- **The fix.** `b7bc94377` raised `MIN_FREE_GB` to 12: the worst case plus 2 GiB, test-first. A
   new refusal at 11 GB failed first.
 
 ## Local gates (no CI ran on GitHub)
 
 GitHub Actions has been disabled on the account since 2026-10-11.
 
-- **`make quality`** ran on a clean checkout of `6b082c343` (`scripts/pushed_tree.sh`). It passed
+- **`make quality`** ran on a clean checkout of `b7bc94377` (`scripts/pushed_tree.sh`). It passed
   in 258 s:
   - deadcode, vet, file-size, the capability and model contracts, and lint (0 issues);
   - `go test -race` over 98 packages;
   - govulncheck (0 vulnerabilities reachable);
   - build.
-- **The pushes.** The pushes of `6b082c343` to `gitlab` and `origin` passed every pre-push gate:
+- **The pushes.** The pushes of `b7bc94377` to `gitlab` and `origin` passed every pre-push gate:
   payload-manifest, build, deadcode and tagged-tier-compile.
 - **GitLab CI.** The push started GitLab pipeline #1 (`.gitlab-ci.yml`, `make quality`, from
-  `1f8ff1f7a`). Pipeline `#2945793839` ended in `success` on GitLab.com shared runners. It was
+  `40b23f1d3`). Pipeline `#2945793839` ended in `success` on GitLab.com shared runners. It was
   the first CI run since GitHub Actions stopped.
-- **Coverage.** `scripts/coverage_docker.sh` ran on `6b082c343` against the memory stack and a
+- **Coverage.** `scripts/coverage_docker.sh` ran on `b7bc94377` against the memory stack and a
   disposable `aura_cov`, with 116 migrations applied. `owned_internal` covered 46600/52802
   statements, 88.3% against the 85% floor, and the package-local policy passed (1884 s).
 
@@ -90,7 +90,7 @@ GitHub Actions has been disabled on the account since 2026-10-11.
 
 **The apply:**
 - **The old updater.** It pulled `aura:edge` from GitLab, skipped every ghcr sidecar, and recorded
-  `update: e04aefcad waits for an admin, a quiet spell or 2026-10-15T08:01:22Z.`
+  `update: 3dcd0425a waits for an admin, a quiet spell or 2026-10-15T08:01:22Z.`
 - **No quiet spell came.** Aura reported `live_runs=12`; see "Found on the way".
 - **The operator pressed Update now** at 08:12Z.
 - **The payload.** The sync installed the new updater, which re-executed itself.
@@ -105,7 +105,7 @@ GitHub Actions has been disabled on the account since 2026-10-11.
 - 9 of 9 `.env` image keys name `registry.gitlab.com/chetto1983/aura`.
 - Every own container runs a GitLab image: aura, arcadedb-mcp, cloudflared, caddy, ingest, PIM,
   WhatsApp, the STT server, and the recreated browser box with its egress.
-- `docker exec aura aura version` prints `commit: e04aefcad319e4f4f99dd85f3457ab3075757d72`.
+- `docker exec aura aura version` prints `commit: 3dcd0425a67dabc2331ab4cb032fa945637d2065`.
 - The journal has 8 `moved` lines, one per key the patch did not move. The service reports
   `Result=success` and `ExecMainStatus=0`.
 - No `ghcr.io/chetto1983` image is left. The whisper pin survives only under its GitLab name, with
@@ -145,7 +145,7 @@ remote` from WSL against it:
 - it installed Docker 29.9.0, with the containerd image store;
 - it pulled everything from GitLab and printed the setup wizard's URL at 09:11:48Z;
 - read-back: 9 of 9 `.env` image keys on the GitLab home, every own container on a GitLab image
-  and healthy, no ghcr image, `aura version` `e04aefcad`, the appliance posture strict, the
+  and healthy, no ghcr image, `aura version` `3dcd0425a`, the appliance posture strict, the
   updater timer active.
 
 **The databases come back.** At the operator's request the 2026-10-13 backup was restored into
@@ -161,8 +161,8 @@ answered. Telegram was left out: the lab network intercepts its TLS.
 
 ## The final review and its fixes
 
-A fresh reviewer (opus, read-only) went over `6ae832907..6b082c343`: 0 Critical, 7 Important,
-about 12 Minor. All seven Important findings were fixed test-first in `82e9b3b5d..1a5c4137c`:
+A fresh reviewer (opus, read-only) went over `d3dcbda81..6b082c343`: 0 Critical, 7 Important,
+about 12 Minor. All seven Important findings were fixed test-first in `7945adc9a..1a5c4137c`:
 
 | Finding | Fix | Proof |
 |---|---|---|
@@ -176,28 +176,28 @@ about 12 Minor. All seven Important findings were fixed test-first in `82e9b3b5d
 | No pipeline ran the shell suites | `.gitlab-ci.yml` job `appliance-shell`, 11 suites | run in its image as root with `CI=true`; GitLab pipeline #2 |
 
 On the way, `cloudflare_update_test.sh`'s docker stub still accepted the image list format
-`9049e10f5` replaced, so the cleanup failed silently inside that suite; it was brought up to
+`064cb82a9` replaced, so the cleanup failed silently inside that suite; it was brought up to
 date. The minors are deferred in the plan's ledger.
 
 ## The fixes reach the box through its own updater
 
 Every build below was published with `scripts/publish_images.sh`, which moves `aura:edge` last.
 
-- **`1a5c4137c` (the review fixes), 10:13:54Z.** The operator pressed Update now.
+- **`cc80167f8` (the review fixes), 10:13:54Z.** The operator pressed Update now.
   - The payload brought `deploy/aura-image-home.sh` and the new updater, which re-executed itself.
-  - `aura version` then printed `commit: 1a5c4137c`, and the box was healthy at 10:15:25.
+  - `aura version` then printed `commit: cc80167f8`, and the box was healthy at 10:15:25.
   - GitLab pipeline #2 on this commit: `appliance-shell` 39 s, `quality` 626 s.
 - **The loop it exposed.** From 10:21Z the updater re-applied that same build on every idle tick
-  ("applying 1a5c4137c: nobody is using Aura", every key `X -> X`, ~7 min apart, until 12:50).
-  See "Found on the way". Fixed in `4144693ec`.
-- **`82a49761c` (the three VM fixes), 13:00:55Z.** This time nobody pressed anything:
-  - **The apply.** A tick applied it in a quiet spell: "applying 82a49761c: nobody is using Aura".
-  - **The updater.** The payload brought the `4144693ec` updater, which re-executed itself.
-  - **The result.** The box printed `commit: 82a49761c` and was healthy at 13:03:12.
+  ("applying cc80167f8: nobody is using Aura", every key `X -> X`, ~7 min apart, until 12:50).
+  See "Found on the way". Fixed in `0e89694ba`.
+- **`28008e48a` (the three VM fixes), 13:00:55Z.** This time nobody pressed anything:
+  - **The apply.** A tick applied it in a quiet spell: "applying 28008e48a: nobody is using Aura".
+  - **The updater.** The payload brought the `0e89694ba` updater, which re-executed itself.
+  - **The result.** The box printed `commit: 28008e48a` and was healthy at 13:03:12.
   - **The next tick.** The 13:08:39 tick ended in 36 s without a single decision line
     (`state=current`), so the loop is gone.
   - **GitLab CI.** Pipeline #3 on this commit: `appliance-shell` 41 s, `quality` 785 s.
-- **A publish and a tick overlapped.** The 12:50:06 tick pulled while the `82a49761c` publish was
+- **A publish and a tick overlapped.** The 12:50:06 tick pulled while the `28008e48a` publish was
   moving its tags, which finished at 12:51:31.
   - **What it ran.** It recreated arcadedb-mcp, caddy, ingest and cloudflared from the new
     commit's images, and re-applied the old `aura`.
@@ -208,12 +208,12 @@ Every build below was published with `scripts/publish_images.sh`, which moves `a
 ## The fixed patch on a frozen box
 
 The lab VM was put back into the state Andrea's box is in, and the patch ran again from GitLab
-raw master (sha256 `bf1336baa5ce`, the `09ac56630` form).
+raw master (sha256 `bf1336baa5ce`, the `f6212a46c` form).
 
 **Before (17:39:11Z):**
 - All 9 `.env` image keys named `ghcr.io/chetto1983`.
-- `aura` ran `1a5c4137c`, recorded as applied, while `aura:edge` on GitLab named `379f41c06`.
-- The updater was `9049e10f5`'s, from before the bridge, and `deploy/aura-image-home.sh` was
+- `aura` ran `cc80167f8`, recorded as applied, while `aura:edge` on GitLab named `8d2a011f6`.
+- The updater was `064cb82a9`'s, from before the bridge, and `deploy/aura-image-home.sh` was
   absent.
 - 20.12 GiB were free.
 - Everything this replaced was backed up under `/opt/aura/backups/e2e-andrea-20261014T173911Z`.
@@ -224,12 +224,12 @@ raw master (sha256 `bf1336baa5ce`, the `09ac56630` form).
 
 **The tick it started, 17:40:39-17:45:59Z:**
 - **The old updater.** Its ghcr sidecar pulls were denied, as they are on Andrea's box. At
-  17:42:14 it decided `update: applying 379f41c06: nobody is using Aura.`
+  17:42:14 it decided `update: applying 8d2a011f6: nobody is using Aura.`
 - **The payload.** It brought `aura-image-home.sh`, the consent library and the new updater,
   which re-executed itself.
 - **The moves.** At 17:44:10-11 it moved the eight other keys to GitLab.
 - **The apply.** `aura` went from `5677f56…` to `d501c15…`, and `aura version` printed
-  `commit: 379f41c06`. The stack came up on the payload.
+  `commit: 8d2a011f6`. The stack came up on the payload.
 - **The reclaim.** `ghcr.io/chetto1983/aura:edge` was removed as superseded, and the updater
   logged `the appliance is healthy`.
 
@@ -253,26 +253,26 @@ fix was red first, and each test gap was proved by a mutant that had survived an
 
 | # | Minor | Fix | Proof |
 |---|---|---|---|
-| 1 | create-aura's preflight no longer probed ghcr.io, while llama.cpp, searxng and kokoro pull from it | `1e845617a` | vitest red, then green, 114/114; the probe from `dist/remote.js` run on the VM reached all four hosts |
-| 2 | The patch does not check the re-exec hand-off | none: `1b97c4ea9` brought the payload sync and the re-exec together | — |
-| 3 | The patch measured Docker's root, not the containerd store's | `7e5d84faa` | patch and image-home suites; five mutants |
-| 4 | With Docker down, the patch died on a raw `df` error | `7e5d84faa` | same suites; on the VM, see below |
-| 5 | The patch neither checked nor enabled the update timer | `daf660828` | bridge suite; on the VM, see below |
-| 6 | The bridge suite read the machine's own `/etc/default/aura` | `053746ddb` (`AURA_DEFAULTS_FILE`) | bridge and updater suites |
-| 7 | Test gaps | `aa4843630`, `39f5d70de`, `932ae11fe` | a single image home is refused; the drift test reads the payload manifest's files (a ghcr reference planted in `caddy/Caddyfile` used to pass); the cloudflared default is checked against a home no file names |
-| 8 | The publisher read `IMAGE_HOME` from the working tree | `aa4843630` | publisher suite; the live publish below |
-| 9 | Each publish left up to ~10.7 GB of images in WSL | `a240475e5` | publisher suite; the live publish below |
-| 10 | Stale ghcr wording | `0a1466143` | — |
-| 11 | INSTALL.md did not point a frozen host to the patch | `0a1466143` | — |
+| 1 | create-aura's preflight no longer probed ghcr.io, while llama.cpp, searxng and kokoro pull from it | `213ea1f95` | vitest red, then green, 114/114; the probe from `dist/remote.js` run on the VM reached all four hosts |
+| 2 | The patch does not check the re-exec hand-off | none: `ee89dee82` brought the payload sync and the re-exec together | — |
+| 3 | The patch measured Docker's root, not the containerd store's | `5010e56ef` | patch and image-home suites; five mutants |
+| 4 | With Docker down, the patch died on a raw `df` error | `5010e56ef` | same suites; on the VM, see below |
+| 5 | The patch neither checked nor enabled the update timer | `814748362` | bridge suite; on the VM, see below |
+| 6 | The bridge suite read the machine's own `/etc/default/aura` | `6a3cd9cfc` (`AURA_DEFAULTS_FILE`) | bridge and updater suites |
+| 7 | Test gaps | `a6b3f74a6`, `58c2f8046`, `e9c6807a0` | a single image home is refused; the drift test reads the payload manifest's files (a ghcr reference planted in `caddy/Caddyfile` used to pass); the cloudflared default is checked against a home no file names |
+| 8 | The publisher read `IMAGE_HOME` from the working tree | `a6b3f74a6` | publisher suite; the live publish below |
+| 9 | Each publish left up to ~10.7 GB of images in WSL | `c8134e18f` | publisher suite; the live publish below |
+| 10 | Stale ghcr wording | `631e8767d` | — |
+| 11 | INSTALL.md did not point a frozen host to the patch | `631e8767d` | — |
 | 12 | Which step removed whisper's ghcr copy | documented under "The lab VM takes Andrea's path" | — |
 
-**The live publish of `a8541174d`**, run with no `AURA_PUBLISH_REGISTRY`:
+**The live publish of `45358c6cd`**, run with no `AURA_PUBLISH_REGISTRY`:
 - **First run.** It built for `registry.gitlab.com/chetto1983/aura`, the commit's own
   `IMAGE_HOME`. The push of `aura-pim-mcp` timed out at the registry ("timeout awaiting response
   headers"), so no tag moved, and all nine built images were removed.
 - **Second run.** rc=0 in 409 s. It made 9 pushes and moved 11 tags, `aura:edge` last. All 9
   images were removed, so this run left 0 tags on the operator's Docker.
-- **GitLab CI.** Pipeline `2947867283` on `a8541174d` was green: `appliance-shell` 44 s,
+- **GitLab CI.** Pipeline `2947867283` on `45358c6cd` was green: `appliance-shell` 44 s,
   `quality` 519 s.
 
 **npm.** The operator published `create-aura-appliance@0.2.14`. Read back from the registry:
@@ -282,7 +282,7 @@ fix was red first, and each test gap was proved by a mutant that had survived an
 - `ExecStart=/usr/bin/docker compose up -d --pull missing` in its `aura.service`;
 - `https://ghcr.io` in both `dist/local.js` and `dist/remote.js`.
 
-It was packed before `70e4398b8`, so its updater lacks the stopped-stack branch. A fresh install
+It was packed before `0608f46da`, so its updater lacks the stopped-stack branch. A fresh install
 gets that branch from the `aura:edge` payload on its first apply.
 
 **The VM, frozen again.** It was frozen as before, and this time the timer was disabled
@@ -300,26 +300,26 @@ gets that branch from the `aura:edge` payload on its first apply.
 - **The patch on that stopped, frozen box.** It ran at 18:58:37Z, pulled all nine GitLab copies,
   and moved `AURA_IMAGE` at 18:59:37Z. The timer was then `enabled active`.
 - **The tick it started.**
-  - It applied `a8541174d` ("nobody is using Aura") and synced the payload. The new updater
+  - It applied `45358c6cd` ("nobody is using Aura") and synced the payload. The new updater
     re-executed itself and moved the other eight keys.
   - It ran `compose up -d --pull missing aura`. aura stayed unhealthy: its readiness waits for
     the memory MCP, and `arcadedb-mcp` starts after aura.
   - At 19:12:53 it logged `aura did not become healthy within 600s` and exited 1.
 - **Two fixes, red first.**
-  - `f9b4d2268`: the unit runs `up -d --pull missing`. An explicit `--pull` replaces every
+  - `7eb93ef6b`: the unit runs `up -d --pull missing`. An explicit `--pull` replaces every
     service's policy (docker/compose `cmd/compose/create.go`).
-  - `70e4398b8`: when `arcadedb-mcp` is not running, the apply brings the whole stack up.
+  - `0608f46da`: when `arcadedb-mcp` is not running, the apply brings the whole stack up.
 - **Recovery.** `systemctl restart` on the failed oneshot unit does not run its ExecStop, so the
   unhealthy aura stayed in place and the unit failed again. After `docker compose down`,
   `systemctl start aura.service` returned 0 in 113 s. At 179 s, 19 containers ran: 16 healthy,
-  0 unhealthy, none starting. aura was healthy on `a8541174d`, and the cockpit answered 401 (the
+  0 unhealthy, none starting. aura was healthy on `45358c6cd`, and the cockpit answered 401 (the
   Authula sign-in).
 - **The fixes, applied on a stopped stack.** Two more publishes lost an upload to a broken pipe,
-  so the publisher gained one retry per push (`aa5401fcf`). `3e15e058c` was then published with
+  so the publisher gained one retry per push (`5a6db55fe`). `c186b3cbd` was then published with
   rc=0 in 534 s: 9 pushes, 11 moves, no image left. Before the tag moved, the VM's timer was
-  held and its stack taken down with `compose down`, with the `a8541174d` updater installed.
+  held and its stack taken down with `compose down`, with the `45358c6cd` updater installed.
   One tick then ran by itself in 5 min 11 s, 19:39:19-19:44:30Z.
-  - **The decision.** `applying 3e15e058c: nobody is using Aura`.
+  - **The decision.** `applying c186b3cbd: nobody is using Aura`.
   - **The payload.** It installed the new updater and `/etc/systemd/system/aura.service`. The
     new updater re-executed itself.
   - **The cold start.** `aura: missing -> sha256:6abdd32…` was healthy at 19:42:07, two minutes
@@ -329,12 +329,12 @@ gets that branch from the `aura:edge` payload on its first apply.
   - **The sidecars.** They were refreshed and the stale volumes pruned. The tick logged
     `the appliance is healthy`.
   - **Read-back.**
-    - `state=current`, with aura healthy on `3e15e058c`.
+    - `state=current`, with aura healthy on `c186b3cbd`.
     - The installed unit runs `up -d --pull missing`.
     - 19 containers ran: 16 healthy, 0 unhealthy.
     - 0 `ghcr.io/chetto1983` images were left; the aliases were reclaimed as superseded.
     - The cockpit answered 401, and the timer was `enabled active`.
-  - **GitLab CI.** Pipelines on `2429bfdfb`, `8a2a81d04` and `3e15e058c` were green, each
+  - **GitLab CI.** Pipelines on `997fabf4d`, `1f6f9d898` and `c186b3cbd` were green, each
     with `appliance-shell` (37-48 s) and `quality` (557-579 s).
   - **The image store.** On the VM, `image_store_free` reports 21835736 KiB at
     `/var/lib/docker` with the containerd snapshotter. Containerd's root shares that filesystem,
@@ -349,23 +349,23 @@ gets that branch from the `aura:edge` payload on its first apply.
 
 ## A scheduled goal closes its ledger rows
 
-The finding below ("A scheduled goal pins `live_runs`") was fixed in `779db66af`. Proving it on
+The finding below ("A scheduled goal pins `live_runs`") was fixed in `82de52c86`. Proving it on
 the box took three runs of the operator's daily news goal (task `01a12efb`), each started with ▶
 on the Scheduler board.
 
-- **10:22Z, on `1a5c4137c`: inconclusive.**
+- **10:22Z, on `cc80167f8`: inconclusive.**
   - **What failed.** Every gateway row hit `tool_invocations_conversation_id_fkey`.
   - **Why.** At 10:01 the operator had bulk-deleted their conversations, among them the one the
     task was scheduled from.
   - **Every `web_fetch` failed too**, on `session_id "agent_job:<run>" contains invalid character
     ':'`. The sidecar grammar is `[A-Za-z0-9_-]`.
   - **The fixes.**
-    - The operator ruled that a task outlives its conversation. `4c0dbe8e6` moves such a task into
+    - The operator ruled that a task outlives its conversation. `aecce49f5` moves such a task into
       a conversation of its own, titled "⏰ <goal>".
-    - `82a49761c` names the session `agent_job-<run>`.
-- **12:55Z: started before `82a49761c` landed.** It failed the same way, so it is not evidence
+    - `28008e48a` names the session `agent_job-<run>`.
+- **12:55Z: started before `28008e48a` landed.** It failed the same way, so it is not evidence
   either way.
-- **13:10:19-13:11:34Z, on `82a49761c`: passed.**
+- **13:10:19-13:11:34Z, on `28008e48a`: passed.**
   - **The task moved.** Aura logged "cron: the task's conversation is gone; it answers in a
     conversation of its own". Task `01a12efb` moved from the deleted `01a12ef9…` to `01a13a89…`.
     That conversation has the same owner, is active, and is titled "⏰ Cerca le notizie principali
@@ -397,7 +397,7 @@ pending and applies it without consent ("aura already runs it (the host restarte
 counts every payload file as changed, so it restarts every service that mounts one: searxng,
 arcadedb, prometheus, garage, grafana, tempo, caddy. Measured at 09:54Z on the fresh install. It
 happens once, but on a new host it lands while the operator may be in the setup wizard.
-- **The fix.** `9c10e3da7` adds `record_applied_update` to `install.sh`, called once compose is
+- **The fix.** `55a46fa3f` adds `record_applied_update` to `install.sh`, called once compose is
   up. It records the image's ID and the image's own payload manifest, but only when that manifest
   verifies against the payload on disk. Otherwise it records nothing and drops any stale record.
 - **Unit proof.** `install_lib_test.sh` pins the record names to the updater's own. It kills
@@ -406,7 +406,7 @@ happens once, but on a new host it lands while the operator may be in the setup 
   `record_applied_update`, taken from `install.sh` on GitLab raw master, then ran against the
   real `aura` image and payload. It wrote the same image ID and the same manifest the updater had
   recorded itself. The 16:24:11 tick ended in 33 s with `state=current` and no decision.
-- **The npm release.** The operator published `create-aura-appliance@0.2.13` (`6be995daf`) from
+- **The npm release.** The operator published `create-aura-appliance@0.2.13` (`32a5058a4`) from
   WSL, completing npm's web 2FA. Read back from the registry:
   - version 0.2.13 and a 63-file tarball, with `repository.url` on gitlab.com;
   - an installer byte-identical to the local build, which unpacks to 37 files;
@@ -414,7 +414,7 @@ happens once, but on a new host it lands while the operator may be in the setup 
   - `record_applied_update` defined and called in its `install.sh`.
 
 **A republish looked like an update forever.** This is pre-existing, and today's republish
-surfaced it. Fixed in `4144693ec`.
+surfaced it. Fixed in `0e89694ba`.
 - **The image.** On the containerd image store an image's ID is its index digest, and every
   attested publish writes a new index.
 - **What the republish changed.** `whatsapp-mcp` was republished from the same commit `1ec0233`
@@ -430,7 +430,7 @@ surfaced it. Fixed in `4144693ec`.
   `docker image inspect --platform`, API 1.49. Otherwise it compares the image ID. `stale_boxes`
   uses it for the box and its egress.
 
-**A scheduled goal pinned `live_runs`.** Fixed in `779db66af`, and proved on the box as described
+**A scheduled goal pinned `live_runs`.** Fixed in `82de52c86`, and proved on the box as described
 under "A scheduled goal closes its ledger rows".
 - **The rows.** The 12 live runs were the `start` rows of one scheduled-goal turn (07:33Z:
   `tool_search`, `current_time`, `web_search`, `web_fetch`). None of them had an `end` row,
@@ -455,10 +455,10 @@ under "A scheduled goal closes its ledger rows".
 - **Andrea's box.** Its disk, its layers already shared with GitLab and its network are its own.
   The 12 GiB floor is the lab VM's worst case plus 2 GiB.
 - **The quiet spell, from the updater's side.** At 13:00:55 the operator had been idle since
-  ~10:02, and that apply came from the `1a5c4137c` updater. The `4144693ec` updater has since
+  ~10:02, and that apply came from the `cc80167f8` updater. The `0e89694ba` updater has since
   decided both ways:
-  - at 17:06:26, `applying 82a49761c: nobody is using Aura`, for sidecars whose tags had moved;
-  - at 17:14:48, `9c10e3da7 waits for an admin, a quiet spell or 2026-10-15T17:14:47Z`, after
+  - at 17:06:26, `applying 28008e48a: nobody is using Aura`, for sidecars whose tags had moved;
+  - at 17:14:48, `55a46fa3f waits for an admin, a quiet spell or 2026-10-15T17:14:47Z`, after
     activity at 17:12.
 
   Neither decision was compared against a recorded log of the operator's own activity.

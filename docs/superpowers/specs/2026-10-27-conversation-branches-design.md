@@ -210,7 +210,7 @@ Approved by the operator 2026-10-27, after the live run recorded both as open
 (`docs/superpowers/verification/2026-10-27-conversation-branches-local.md`). Plan:
 `docs/superpowers/plans/2026-10-27-branch-compaction-and-edit.md`.
 
-**What was measured, by reading the code on `2e41ead`:**
+**What was measured, by reading the code on `bb1fa88`:**
 - `POST /api/conversations/{id}/compact` reaches `Store.Compact`, which loads the path ending at
   the turn written last (`loadManagedPath(…, 0, …)`). After Previous, `/compact` condenses the
   branch the operator is not looking at.

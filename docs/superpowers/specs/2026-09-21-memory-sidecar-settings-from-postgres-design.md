@@ -68,7 +68,7 @@ All verified today, 2026-09-21, on this tree.
    the operator to guarantee by hand ("It must AGREE with AURA_EMBED_BASE_URL above").
    Removing that manual burden is a goal of this change, not a side effect.
 
-9. A commit landed 30 minutes ago, `2b7825cb4`, that fixed the daemon's embed route:
+9. A commit landed 30 minutes ago, `7b278e17c`, that fixed the daemon's embed route:
    `config.EmbedConfig` now has `BaseURL` (local only), `CloudModel` (the switch,
    `AURA_EMBED_MODEL`), `CloudBaseURL` (`AURA_EMBED_CLOUD_BASE_URL`, optional non-OpenRouter
    endpoint). Read `internal/config/config_embed.go` and `internal/config/config_routes.go`

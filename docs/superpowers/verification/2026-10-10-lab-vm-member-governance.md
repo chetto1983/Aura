@@ -1,9 +1,9 @@
 # A provisioned member on the lab VM: scheduler, house skills, install, admin routes
 
 Date: 2026-10-10. Lab VM `192.168.101.158`, the appliance stack under `/opt/aura`, profile
-`single_user_hardened`, `AURA_MUSR_ISOLATION=true`. Image `b9b984372` for the main run
+`single_user_hardened`, `AURA_MUSR_ISOLATION=true`. Image `10f834886` for the main run
 (the identity.create gate of PR #149 and the scheduler and skills rules of prd.md §3,
-2026-10-10). Image `9574e11c3` for the pause and resume re-run.
+2026-10-10). Image `55fe5dafb` for the pause and resume re-run.
 
 Before the run the VM held one human identity, the operator's, plus the system `aura-cli`. A
 member was provisioned for the run and purged after it, on the operator's go-ahead:
@@ -36,7 +36,7 @@ member was provisioned for the run and purged after it, on the operator's go-ahe
 - **A first login's TOTP enrollment and password change, and the Telegram link.** The deep
   link was minted and never opened.
 
-## Measured, as the member (image `b9b984372`)
+## Measured, as the member (image `10f834886`)
 
 | Call | Answer |
 |---|---|
@@ -50,7 +50,7 @@ member was provisioned for the run and purged after it, on the operator's go-ahe
 | `GET /api/governance/skills/catalog` | 403 |
 | `GET /api/admin/identities`, `/api/admin/audit`, `/api/admin/spend/overview` | 403 |
 
-## Measured, as the admin (image `b9b984372`)
+## Measured, as the admin (image `10f834886`)
 
 | Call | Answer |
 |---|---|
@@ -70,13 +70,13 @@ member was provisioned for the run and purged after it, on the operator's go-ahe
 
 ## Found: pause and resume were never mounted
 
-On `b9b984372` the member's `POST …/pause` answered `404 page not found` from the parent mux,
+On `10f834886` the member's `POST …/pause` answered `404 page not found` from the parent mux,
 not the handler's `task not found`. Pause and resume shipped on 2026-10-07 registered on the
 AG-UI mux only, so the board's Pause and Resume buttons had answered that 404 ever since.
 Every route in `httpMutationRoutes` (97) was walked through the real parent mux: these two
-were the only ones that never reached the AG-UI handler. Fixed in `9574e11c3`.
+were the only ones that never reached the AG-UI handler. Fixed in `55fe5dafb`.
 
-Re-run on `9574e11c3`, both calls against the active backup:
+Re-run on `55fe5dafb`, both calls against the active backup:
 
 | Who | `POST …/pause` | `POST …/resume` |
 |---|---|---|
@@ -91,5 +91,5 @@ Neither writes: the backup is refused before the store, and resume finds no paus
 - Read back afterwards: the identity row and the member's box and egress containers were
   gone, and `house-probe` was removed. Authula's own tables were not read.
 - Also seen: box and egress containers for `aura-cli` (`…039`). They were created at
-  13:13:36, when `aura` started on `9574e11c3`, five minutes before the purge. I did not
+  13:13:36, when `aura` started on `55fe5dafb`, five minutes before the purge. I did not
   attribute them to the run and did not investigate them.

@@ -149,7 +149,7 @@ test.describe('live management-key onboarding', () => {
       ).toBeVisible({ timeout: 60_000 });
       // The refused turn's title call is refused too, so the conversation takes the fallback
       // title: what the member typed, never the skills block the history opens with (it read
-      // "Active skill instruc…" before 5aff02bc1).
+      // "Active skill instruc…" before 43efd2583).
       await expect(
         memberPage.getByRole('button', { name: refusedPrompt, exact: true }),
       ).toBeVisible({ timeout: 60_000 });

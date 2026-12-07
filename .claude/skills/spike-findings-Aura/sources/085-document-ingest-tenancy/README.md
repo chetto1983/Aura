@@ -12,11 +12,11 @@ tags: [documents, retrieval, multi-user, per-identity, neo4j, tenancy, phase-36,
 
 ## What This Validates
 
-083 closed per-identity isolation for box + Garage + memory but flagged one follow-up: the **document-ingest** path (upload → chunks → `document_search`, spikes 075/077) was never checked for cross-identity leakage. This spike closes it — and connects directly to **yesterday's MCP change** (commit `9a4ca594` *fix(memory): scope MCP graph tools by user*).
+083 closed per-identity isolation for box + Garage + memory but flagged one follow-up: the **document-ingest** path (upload → chunks → `document_search`, spikes 075/077) was never checked for cross-identity leakage. This spike closes it — and connects directly to **yesterday's MCP change** (commit `0ab5dce7` *fix(memory): scope MCP graph tools by user*).
 
 ## The finding: the documents pipeline is identity-blind (unlike memory, now)
 
-Yesterday's `9a4ca594` gave the **agent-memory** MCP per-user graph scoping via a `(:User {identifier})-[:HAS_FACT|HAS_ENTITY|HAS_CONVERSATION]->(…)` ownership pattern + `_SCOPED` query variants (this is what 083's memory plane exercised: A's fact `fact_count 1`, B's `0`). **The documents pipeline did NOT get that treatment** and is a *separate* graph path:
+Yesterday's `0ab5dce7` gave the **agent-memory** MCP per-user graph scoping via a `(:User {identifier})-[:HAS_FACT|HAS_ENTITY|HAS_CONVERSATION]->(…)` ownership pattern + `_SCOPED` query variants (this is what 083's memory plane exercised: A's fact `fact_count 1`, B's `0`). **The documents pipeline did NOT get that treatment** and is a *separate* graph path:
 
 - `internal/documents` writes `:Document`/`:Chunk` through `internal/knowledge` (mcp-neo4j-cypher raw Cypher), **not** the agent-memory MCP's scoped tools.
 - `:Chunk`/`:Document` carry **no** owner/identity/tenant property ([indexer.go](../../../internal/documents/indexer.go) `chunkUpsertQuery`): only `document_id`, `source_id`, `content_hash`, `text`, …
@@ -41,7 +41,7 @@ The leak is reproduced through the real `Searcher`; the proposed fix isolates bo
 ## Investigation Trail
 
 1. Read the pipeline: chunk write, `SearchRequest`, and both search queries → confirmed zero identity threading graph-side.
-2. Traced the operator's steer ("look MCP we modify yesterday") to `9a4ca594` — the memory MCP's new `:User`-ownership scoping — and saw the documents path is the un-scoped twin.
+2. Traced the operator's steer ("look MCP we modify yesterday") to `0ab5dce7` — the memory MCP's new `:User`-ownership scoping — and saw the documents path is the un-scoped twin.
 3. Built the leak-then-fix harness on the real Indexer/Searcher. First run also surfaced two gotchas: (a) Cypher requires `WITH` between `MERGE` and `MATCH` in the ownership-edge write; (b) `os.Exit` skips `defer`, so cleanup must be called explicitly (fixed — the graph is left clean).
 
 ### Live-run evidence (2026-07-04, live neo4j 5.26)
@@ -61,7 +61,7 @@ SUMMARY VALIDATED — leak reproduced with real Searcher; :User HAS_DOCUMENT sco
 
 - **Do not assume the catalog's identity scoping protects retrieval.** The Postgres `CatalogService` scopes *metadata* (which `document_id`s an identity owns) but the graph `document_search` does not consult it; an unscoped call bypasses it entirely.
 - **Do not rely on 077's catalog-injection alone for isolation.** 077 makes the agent *usually* pass a `document_id`; but any unscoped/generic `document_search` (or a prompt-injected one) leaks. Isolation must be enforced graph-side, not by hoping the agent always scopes.
-- **Do not invent a new scoping mechanism.** Mirror the memory MCP's shipped `:User`-ownership pattern (`9a4ca594`) so documents and memory isolate identically.
+- **Do not invent a new scoping mechanism.** Mirror the memory MCP's shipped `:User`-ownership pattern (`0ab5dce7`) so documents and memory isolate identically.
 
 ## Constraints
 
@@ -70,7 +70,7 @@ SUMMARY VALIDATED — leak reproduced with real Searcher; :User HAS_DOCUMENT sco
 
 ## Results
 
-**VALIDATED ✓** — the document-ingest tenancy leak is real and reproduced through Aura's production `Searcher`, and the fix is the **same `:User`-ownership pattern shipped for memory yesterday** (`9a4ca594`), now proven to isolate documents both ways. This closes 083's flagged follow-up: with the ownership edge, A ingests → B's `document_search` misses it.
+**VALIDATED ✓** — the document-ingest tenancy leak is real and reproduced through Aura's production `Searcher`, and the fix is the **same `:User`-ownership pattern shipped for memory yesterday** (`0ab5dce7`), now proven to isolate documents both ways. This closes 083's flagged follow-up: with the ownership edge, A ingests → B's `document_search` misses it.
 
 **Signal for the build (Phase 36 — this is the concrete plumbing that was "missing"):**
 1. Add `IdentityID` to `documents.IngestRequest` and thread it to `ExtractedDocument`; on ingest, `MERGE (:User {identifier})` + `MERGE (:User)-[:HAS_DOCUMENT]->(:Document)` (atomic with the document upsert), mirroring the memory MCP.
@@ -78,4 +78,4 @@ SUMMARY VALIDATED — leak reproduced with real Searcher; :User HAS_DOCUMENT sco
 3. Thread the identity principal from `identityctx` into the `document_search` tool call and the ingest path — the same principal 083 fans out to box/bucket/memory. This unifies all four planes on one `:User {identifier}` = `identityctx` key.
 4. Backfill: existing chunks with no `:User` edge become invisible under fail-closed scoping — the migration must attach ownership edges (from the Postgres catalog's identity→document_id map) before flipping retrieval to scoped.
 
-**Open:** none for the isolation mechanism — leak + fix both proven live. The production change is a bounded, low-risk mirror of an already-shipped pattern (memory `9a4ca594`); it is Phase-36 build work, not further spiking.
+**Open:** none for the isolation mechanism — leak + fix both proven live. The production change is a bounded, low-risk mirror of an already-shipped pattern (memory `0ab5dce7`); it is Phase-36 build work, not further spiking.

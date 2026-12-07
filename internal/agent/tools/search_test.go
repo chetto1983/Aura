@@ -282,7 +282,7 @@ func TestMaxResults(t *testing.T) {
 // — was correct while deferral was a property of the tool. It stopped being one
 // when D-27 made an MCP server's deferral depend on the always-loaded slot
 // arithmetic it wins at mount (bridge_deferral.go): on 2026-08-31 memory took a
-// slot (39c677d87), left the index, and `tool_search("memory")` began answering
+// slot (21670baff), left the index, and `tool_search("memory")` began answering
 // that no such capability existed and that the model should install a skill for it,
 // with memory__memory_recall sitting in its own manifest. The inversion IS the
 // change, so the test is renamed and re-asserted rather than deleted.

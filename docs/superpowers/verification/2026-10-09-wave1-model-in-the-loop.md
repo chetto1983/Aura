@@ -1,7 +1,7 @@
 # Wave one — the cockpit and the agent with a model in the loop
 
-Date: 2026-10-09. Tree: `7dd3b3978` plus the fixes this run produced (`d0d1dd303`, `a61d1aaba`,
-`a75374c54`). Scope: the three wave-one items, tool policy, browser hand-back and work board
+Date: 2026-10-09. Tree: `b63163215` plus the fixes this run produced (`267689ad4`, `9ae7a0f95`,
+`3e49eb567`). Scope: the three wave-one items, tool policy, browser hand-back and work board
 (`docs/superpowers/plans/2026-10-09-{tool-approval-policy,browser-takeover,work-board}.md`).
 
 Not the lab VM. This ran in a cloud container: `aura serve` on a disposable Postgres
@@ -33,21 +33,21 @@ on the real cockpit, desktop and Pixel 5.
 | a second delete in the same conversation after *this conversation* | strict | ran with no prompt: the session grant holds under `ask` |
 | `web_search` with a `deny` policy | strict | refused before running: "disabled for this identity by policy: do not retry it, tell the operator" |
 | a card id from before a daemon restart | strict | the approval was spent, then the tool refused the id ("run board list or board search first"); after a search, a second prompt |
-| "remind me to call the supplier" with the card already on the board | strict, after `a61d1aaba` | the model searched first, found the overdue card and moved its due date; no twin |
+| "remind me to call the supplier" with the card already on the board | strict, after `9ae7a0f95` | the model searched first, found the overdue card and moved its due date; no twin |
 | the board page, the editor, the views and the column editor | both | screenshots, desktop and Pixel 5, English and Italian, light and dark |
 
 ## Found, and fixed in this run
 
-1. **Duplicate card.** Before `a61d1aaba` the description did not say to look before adding;
+1. **Duplicate card.** Before `9ae7a0f95` the description did not say to look before adding;
    the model (the reviewer, playing it plainly) sent list and add together and made a twin of
    an overdue card.
 2. **`&#34;` in tool results.** `%q` in the board tool's move and search lines reached the model
    HTML-escaped by the `<tool_output>` envelope.
-3. **Roboto from cdn.svar.dev on the Studio**, which CI caught (`d0d1dd303`): sharing
+3. **Roboto from cdn.svar.dev on the Studio**, which CI caught (`267689ad4`): sharing
    `svar.css` between the two SVAR widgets let the bundler load it before the package sheets,
    and the later CDN `@font-face` won. Reproduced locally (the out-of-order build fetched
    `cdn.svar.dev/fonts/roboto/regular.woff2`), fixed, and guarded by `e2e/svar-origin.spec.ts`.
-4. **Overflows** (`a75374c54`): the chevron over Italian filter labels, the column editor on a
+4. **Overflows** (`3e49eb567`): the chevron over Italian filter labels, the column editor on a
    phone, and "Bacheca" running into "Studio" in the mobile tab bar (operator screenshot).
 
 ## Found, not fixed — decisions for the operator

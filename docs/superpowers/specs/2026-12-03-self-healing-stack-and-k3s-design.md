@@ -13,7 +13,7 @@ the conversation of 2026-12-03 so it can be picked up without redoing it.
 On 2026-12-03 at 13:31 a cgroup/dbus error starting `aura-stt` aborted `aura.service`'s
 `compose up -d`. The unit failed, and the containers not yet started stayed Created until a hand
 ran `docker start` at 14:17, aura's memory sidecar among them. The unit now retries every 30 s
-(`dbf4b8b49`, prd.md §17, 2026-12-03). Two holes remain:
+(`9d5a6d705`, prd.md §17, 2026-12-03). Two holes remain:
 
 - **aura mounts its MCP sidecars only at boot.** A mount that fails at start is logged
   (`cmd/aura/main.go:456`, `mcp mount failed`) and never tried again. A sidecar that comes up

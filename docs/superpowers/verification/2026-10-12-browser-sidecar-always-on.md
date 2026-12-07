@@ -18,9 +18,9 @@ CI behind it.
 
 ## Change
 
-- `150cf3f65` removes the legacy migration. Starting a box touches only that box's own objects
+- `5f7b1d829` removes the legacy migration. Starting a box touches only that box's own objects
   (`TestResolveBrowserNeverTouchesTheShellBox`, against an in-process Docker API).
-- `6a3290e2f` keeps the browser box running:
+- `475390622` keeps the browser box running:
   - the reaper tracks only shell boxes;
   - `AURA_SANDBOX_BROWSER_IDLE_TTL_SEC` is gone, and so are the browser's hold and touch;
   - a strict, isolated `aura serve` starts every existing browser box at boot
@@ -34,10 +34,10 @@ CI behind it.
 
 - Image `aura:lab-browser-keepalive-20261012`:
   - a child of the running `aura:lab-scheduler-20261012-02`, with `/usr/local/bin/aura` replaced;
-  - the binary is `6a3290e2f`, sha256 `fdb21042ae0d31a1357c40308a167b9ca0093436bc43a8cf94b9e961292d1aee`;
+  - the binary is `475390622`, sha256 `fdb21042ae0d31a1357c40308a167b9ca0093436bc43a8cf94b9e961292d1aee`;
   - it contains the other session's scheduler and ask_user fixes, which are on master.
 - The SPA was rebuilt from a clean export of HEAD, because the committed `internal/webui/dist`
-  predates `1c1427468` (file highlighting).
+  predates `cb8e0356c` (file highlighting).
 - Unchanged: sandbox `aura-sandbox:lab-browser-sidecar-20261011-03`. The updater timer stays
   inactive.
 - Overlay: `/opt/aura/lab-browser-keepalive-20261012/compose.lab.yaml`.

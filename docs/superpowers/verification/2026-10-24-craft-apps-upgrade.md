@@ -116,7 +116,7 @@ it painted a dab. Clicking the empty area beside the image instead gave the exac
 
 ## What this does not establish
 
-- **The Craft image.** `publish-craft-web.yml` run 40091654320 built it on GitHub at b0e727d and
+- **The Craft image.** `publish-craft-web.yml` run 40091654320 built it on GitHub at a3dea68 and
   pushed `aura-craft-web:d29d54c8e01cd91c@sha256:40f3f558…`, which `docker/aura/Dockerfile` now
   pins.
   - The run compiled the five apps cold: pdfcraft 372 s, wordcraft 378 s, deckcraft 380 s,
@@ -129,7 +129,7 @@ it painted a dab. Clicking the empty area beside the image instead gave the exac
 - **The aura image and the cockpit.** The aura image was not built here and nothing ran in the
   cockpit. The lab VM pass is the operator's.
 - **The sandbox image, here.** The CLIs ran in a box made for this test, not in `aura-sandbox`.
-  CI's sandbox job then built the real image at b0e727d (#174, job 120858113432). In that job:
+  CI's sandbox job then built the real image at a3dea68 (#174, job 120858113432). In that job:
   - the six tarballs matched their SHA-256;
   - `TestCraftPreviewNative` passed;
   - `scripts/sandbox_image_contract_test.sh` passed: the six Craft MCP servers initialize offline,

@@ -7,8 +7,8 @@ plan changed none.
 
 ## Tree and stack
 
-- **Tree.** `24c80d6` plus two fixes that the run found and then measured (below). Every
-  `/healthz` reported `build_commit` `24c80d6…`, marked `+dirty` while the fixes were uncommitted.
+- **Tree.** `11a9b23` plus two fixes that the run found and then measured (below). Every
+  `/healthz` reported `build_commit` `11a9b23…`, marked `+dirty` while the fixes were uncommitted.
 - **Stack.** The local stack of the documents E2E: Postgres, ArcadeDB, Garage, `aura-ingest`
   (local image, 10 s scan), EmbeddingGemma and `aura-stt`.
   - **The box.** `ghcr.io/chetto1983/aura-sandbox:edge` and `aura-egress:edge`, the images an

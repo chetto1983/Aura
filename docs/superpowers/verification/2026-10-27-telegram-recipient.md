@@ -7,7 +7,7 @@
 
 Issue: https://github.com/chetto1983/Aura/issues/196
 
-Base: `2e41ead35eaf48a7670af10df428c468f7723e30`.
+Base: `bb1fa8887b9902003e6d4476567eb9050491542c`.
 Environment: isolated local Linux/arm64 containers, Go 1.27.3, sqlc 1.31.1,
 PostgreSQL 18.6. Tests use the disposable `aura_cov` database, with all migrations
 applied and synthetic accounts. No production credentials or Telegram API calls.

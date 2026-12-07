@@ -93,8 +93,8 @@ status: complete
 
 Each task was committed atomically:
 
-1. **Task 1: Measure the Authula TOTP enrollment contract from the installed module, and record it** - `a1c63fd65` (docs)
-2. **Task 2: Close Q2 — the last undispositioned question in RESEARCH.md** - `4ce9b11e5` (docs)
+1. **Task 1: Measure the Authula TOTP enrollment contract from the installed module, and record it** - `ccb28713c` (docs)
+2. **Task 2: Close Q2 — the last undispositioned question in RESEARCH.md** - `596391fcf` (docs)
 
 **Plan metadata:** see final commit below.
 
@@ -148,6 +148,6 @@ None - no external service configuration required.
 
 - FOUND: `.planning/phases/01-two-identities-live-and-separated/01-AUTHULA-TOTP-CONTRACT.md`
 - FOUND: `.planning/phases/01-two-identities-live-and-separated/01-07-SUMMARY.md`
-- FOUND: commit `a1c63fd65` (Task 1)
-- FOUND: commit `4ce9b11e5` (Task 2)
-- Plan-level `<verification>` re-run: `go list -m github.com/Authula/authula` → `v1.43.0` (pass); `go doc github.com/Authula/authula/plugins/totp` → non-empty exported surface (pass); `01-AUTHULA-TOTP-CONTRACT.md` non-empty with verdict + limits section (pass); `01-RESEARCH.md` § Open Questions has 4 `RESOLVED` occurrences across 3 questions, `git diff -U0` confined to the heading + Q2 hunk (pass); `git diff --name-only 8b1c502ee..4ce9b11e5` names only the two planning artifacts (pass).
+- FOUND: commit `ccb28713c` (Task 1)
+- FOUND: commit `596391fcf` (Task 2)
+- Plan-level `<verification>` re-run: `go list -m github.com/Authula/authula` → `v1.43.0` (pass); `go doc github.com/Authula/authula/plugins/totp` → non-empty exported surface (pass); `01-AUTHULA-TOTP-CONTRACT.md` non-empty with verdict + limits section (pass); `01-RESEARCH.md` § Open Questions has 4 `RESOLVED` occurrences across 3 questions, `git diff -U0` confined to the heading + Q2 hunk (pass); `git diff --name-only 65f32b1d2..4ce9b11e5` names only the two planning artifacts (pass).

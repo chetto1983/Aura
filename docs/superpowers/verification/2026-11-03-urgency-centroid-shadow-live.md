@@ -1,6 +1,6 @@
 # Urgency centroid in shadow, first live run: 2026-11-03
 
-Scope: lab VM .158, updated from the cockpit to Aura `91ca9e571`, one person, the Gmail account. Every workflow on that SHA was green: CI, CodeQL, Skills, the edge image, the ArcadeDB MCP and create-aura. The person sent a test mail from another address, looked at the decisions view and corrected one tier. The figures come from the verdict rows, the run ledger, the container log and the identity's ArcadeDB database. All of them are aggregates or column values, and no mail text was read.
+Scope: lab VM .158, updated from the cockpit to Aura `f50a0ca20`, one person, the Gmail account. Every workflow on that SHA was green: CI, CodeQL, Skills, the edge image, the ArcadeDB MCP and create-aura. The person sent a test mail from another address, looked at the decisions view and corrected one tier. The figures come from the verdict rows, the run ledger, the container log and the identity's ArcadeDB database. All of them are aggregates or column values, and no mail text was read.
 
 Spec `docs/superpowers/specs/2026-11-03-urgency-centroid-design.md`, plan `docs/superpowers/plans/2026-11-03-urgency-centroid-shadow.md`.
 
@@ -8,7 +8,7 @@ Spec `docs/superpowers/specs/2026-11-03-urgency-centroid-design.md`, plan `docs/
 
 | Step | Result |
 |---|---|
-| Update from the cockpit | Aura `91ca9e571` running and healthy at 11:11:59 UTC, migration 152 applied and clean |
+| Update from the cockpit | Aura `f50a0ca20` running and healthy at 11:11:59 UTC, migration 152 applied and clean |
 | The shadow is wired | From 11:16 every tick summary has a `shadow:` part, and none had one before the update |
 | Empty ticks | 0.2 s with nothing new, 1.1 to 1.2 s with a PIM read and no mail |
 | Cold start | The first tick with mail (11:16:49) read 2 mails. Both shadows were empty and counted, the tick took 3.0 s, and both verdicts were written as the ladder decided them |

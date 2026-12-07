@@ -7,7 +7,7 @@ the repository Authula helpers and `.env.google`; no credential is recorded here
 ## Before
 
 The manually started cached edge binary reported commit
-`64ec618203eaff6675d2371c6c04221903c4628c`, image ID
+`125bf49e354e660c732581882a7f5b3641ff9825`, image ID
 `sha256:7be277efd592053e1589368bea80d374e011c51c2102d77de75d8e078c7ece6b`.
 Compose CPU overrides were required; the unavailable CUDA image was not pulled.
 
@@ -69,7 +69,7 @@ tree; the repository's committed dist and unrelated dirty files were not changed
   `sha256:94c95776e861e2b331e9d4a507a8f3cb18038f13b752270d1d65125886da6cc7`.
 - Binary SHA-256, checked locally, after transfer and inside the running container:
   `d30fdb98d191b3906877da444b0deb8d478bc5c27c826443a88bd02e8f8eec1f`.
-- Binary stamp: `0bcb0d88e-scheduler-fix` (uncommitted candidate at build time).
+- Binary stamp: `5c0f2919d-scheduler-fix` (uncommitted candidate at build time).
 - Overlay: `/opt/aura/lab-scheduler-20261012/compose.lab.yaml` after base and CPU compose.
 - Sandbox remains `aura-sandbox:lab-browser-sidecar-20261011-03`.
 - Existing database migration version: 141, not dirty; source maximum is also 141.

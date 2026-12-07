@@ -15,7 +15,7 @@ Date: 2026-12-01.
 **Audience.** Written for the builder who plans and implements it.
 
 **Evidence:**
-- **Code recon:** `.superpowers/sdd/2026-12-01-scheduled-task-trial-consent/recon.md`, read-only, with file:line, on master `f79e09a1e`. Every code claim below without its own citation comes from there.
+- **Code recon:** `.superpowers/sdd/2026-12-01-scheduled-task-trial-consent/recon.md`, read-only, with file:line, on master `2995d9946`. Every code claim below without its own citation comes from there.
 - **Measurement:** the verification file above, tests T1-T8 on the lab VM, and 30 days of history.
 - **Reference products:**
   - LibreChat `D:/tmp/LibreChat` at `b59574c6`;
@@ -100,7 +100,7 @@ Date: 2026-12-01.
 
 - **The summary to yourself cannot be sent.** A task cannot send the operator their own summary by email (T4); the refusal even says "a message to someone else" (finding 2).
 - **Refused runs look green.** A run whose only action was refused shows "completed" (T3, T4, T7b; finding 1).
-- **An "always" grant is too wide.** A gated tool runs in a task only under an "always" grant, which also covers every chat. The one real failure in 30 days was that gap (2026-11-29), already closed by `aa804056a`.
+- **An "always" grant is too wide.** A gated tool runs in a task only under an "always" grant, which also covers every chat. The one real failure in 30 days was that gap (2026-11-29), already closed by `f53b672f9`.
 - **Creation approval is a machinery of its own.** It runs to about 1,100 lines across 14 files (recon §1.2): a row written at park time, a resume decision, a sweep, a synthetic pause minted after 60 s, hourly reminders, the one-shot lapse.
 - **Edits go unchecked.** Editing a task's goal needs no approval (T6).
 - **The agent can name its tools.** In T8 the agent named, before scheduling, every tool its runs then used: 5 tasks of 5.
@@ -181,7 +181,7 @@ Date: 2026-12-01.
 
 - **Redirects:** `web_fetch` re-checks every redirect hop's host against the set, so an open redirect on a consented site cannot leave it. The fetcher already refuses to auto-follow and revalidates each hop for SSRF (`internal/web/transport.go:44,80`); the domain check joins that hop check.
 - **`web_search` is not an egress subject.** Its query goes to SearXNG's engines, not to a host the content's author controls.
-- **Browser calls with no url, and bare hosts (operator, 2026-12-02 and 2026-12-03).** `agent_browser_read` and `agent_browser_tab_new` with no `url` act on the box's own tab, whose navigation was checked when it happened: they pass the domain check. `agent_browser_open` with no url is refused. A `url` with no http or https scheme (`go.dev`) is refused: Aura's browser bridge already refuses one before the call (`mcptools/bridge_browser_arguments.go:73-77`), so reading it as https in the gateway was code no call could reach (measured 2026-12-03, `d2cb5d5c6`).
+- **Browser calls with no url, and bare hosts (operator, 2026-12-02 and 2026-12-03).** `agent_browser_read` and `agent_browser_tab_new` with no `url` act on the box's own tab, whose navigation was checked when it happened: they pass the domain check. `agent_browser_open` with no url is refused. A `url` with no http or https scheme (`go.dev`) is refused: Aura's browser bridge already refuses one before the call (`mcptools/bridge_browser_arguments.go:73-77`), so reading it as https in the gateway was code no call could reach (measured 2026-12-03, `7476e7f5b`).
 - **Any site (operator, 2026-12-02).** The operator's case: "se chiediamo all'agente di riassumere tutte le notizie come fa?" A task whose goal needs sites the trial cannot list (the day's news, open research) would have every new site refused.
   - **How it is declared:** such a task declares the egress subject with the single domain `*`, meaning any site.
   - **What the card shows:** the subject reads "qualunque sito", and it is listed on the open-egress line ("può inviare dati a qualunque sito"), as `shell_exec` is. The operator approves it knowing that.

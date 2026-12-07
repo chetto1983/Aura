@@ -7,7 +7,7 @@ On 2026-11-25, while the operator pushed the model to schedule a notification, t
 `task cancel` on two tasks. One of them was a task the operator had scheduled from the CLI, in no conversation.
 Nobody was asked (consolidation ledger, check 9 attempt). `task cancel` stops a task for good. Today it is classified
 `Normal` (`internal/gateway/classify.go` `taskFixedTiers`), and the gateway stops a turn only on `Destructive`
-(bf6dd4cad, so the operator stops answering "yes" by reflex). Nothing else stands between the model and the
+(cb5635866, so the operator stops answering "yes" by reflex). Nothing else stands between the model and the
 operator's own schedule.
 
 ## Goals

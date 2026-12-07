@@ -76,7 +76,7 @@ aura's own static-app handler).
    the release workflow's buildx cache afterwards.
    - **Amended 2026-10-21: the builds leave the aura image.** Measured on GitHub's runner: every
      build without a warm cache paid them again, about 35 minutes (pdfcraft 498 s, wordcraft 388 s,
-     deckcraft 419 s, photocraft 469 s, filmcraft 295 s on 49dcf01), which held the Agent Memory job
+     deckcraft 419 s, photocraft 469 s, filmcraft 295 s on 9e55eb7), which held the Agent Memory job
      at 42 minutes for a 3-minute evaluation and cut it off at a 30-minute cap. The same stage now
      lives in `docker/aura-craft-web/Dockerfile`, `publish-craft-web.yml` publishes it as
      `ghcr.io/chetto1983/aura-craft-web` tagged with the hash of its inputs

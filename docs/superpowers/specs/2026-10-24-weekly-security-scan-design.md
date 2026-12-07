@@ -1,6 +1,6 @@
 # Weekly security scan: every image master ships, every week, on GitHub
 
-Agreed with the operator on 2026-10-24, at `e7c3d1a`. **The operator asked:** automate the checks on every
+Agreed with the operator on 2026-10-24, at `2787cc2`. **The operator asked:** automate the checks on every
 sidecar weekly, so that no vulnerability is left behind, the way senior teams do it. **The
 operator decided:** it runs on GitHub only, with no fallback job on the GitLab mirror.
 
@@ -35,11 +35,11 @@ message asked for the Craft apps to be upgraded. The measurement is
    - *GitHub no longer holds the config.* The repository's Dependabot tab reads "Dependabot version
      updates aren't configured yet" (operator's screenshot, 2026-10-24). The file is on master and
      passes the schemastore `dependabot-2.0` schema with zero errors. GitHub reinstated the account
-     on 2026-10-21 (`c7387e1`), and the file has not changed since `4441425` (2026-10-08). Dependabot
+     on 2026-10-21 (`911c1e7`), and the file has not changed since `02d4d0f` (2026-10-08). Dependabot
      reads it again when it changes on the default branch.
    - *A failed security update.* The one for `@vitest/mocker` in `/packages/create-aura` failed on
      2026-10-22 with `security_update_not_possible`: vitest 4.1.11 held it at 4.1.11, and the fix is
-     4.1.12. `e7c0a8c` moved vitest by hand two hours later. Dependabot opened no PR, and a red
+     4.1.12. `6138efa` moved vitest by hand two hours later. Dependabot opened no PR, and a red
      dynamic run is easy to miss.
 4. **Two manifests get no version updates at all:**
    - `docker/aura-ingest/requirements.txt` (pip). Security updates reach it, version updates do not.
@@ -103,7 +103,7 @@ the same day, which was made before the inventory above.
   - prometheus, tempo and grafana: `verify-observability.ps1` fails;
   - arcadedb and garage: `cmd/aura/container_artifacts_test.go` fails. garage is also in
     `docker/aura/Dockerfile`;
-  - llama.cpp: in four files, one outside Dependabot's directory (`9345ce4`).
+  - llama.cpp: in four files, one outside Dependabot's directory (`6d4398d`).
 - *Why that does not justify it.* A red PR is a prompt to finish the move, not a silent miss.
   The one silent case is postgres. `scripts/lib/disposable_stack.sh` and
   `scripts/coverage_docker.sh` repeat its tag and no check compares them. Those two scripts
@@ -155,7 +155,7 @@ runs of the last eight days with `gh api`. Two conditions turn it red:
 - any run in it failed.
   - *Amended 2026-10-24, the operator's decision.* A failed run counts only if no later run on the
     same entry succeeded. On that day the rule as first written would have kept the 2026-10-26 run
-    red for a failure of 2026-10-22: the @vitest/mocker security update, which `e7c0a8c` had already
+    red for a failure of 2026-10-22: the @vitest/mocker security update, which `6138efa` had already
     done by hand.
 
 Finding 3 shows why: Dependabot stopped for 15 days, and nothing said so. The check cannot tell a

@@ -2,7 +2,7 @@
 
 **Date:** 2026-08-09 · **Scope:** what occupies Aura's context window, and the history load bound
 **Status:** design, approved in conversation, awaiting spec review
-**Supersedes:** the first revision of this file (`d477447eb`), whose token figures were char/4
+**Supersedes:** the first revision of this file (`e3741c4c2`), whose token figures were char/4
 estimates and whose priority order was wrong. Both are corrected here, with the measurements that
 corrected them.
 

@@ -22,7 +22,7 @@ actuals:
   tokens: 10614
   tasks: 3
   commits: 4
-  plan_head_before: 4b3ff2be1428545a2ec2a8bfc0df5f64402f7cb1
+  plan_head_before: 9e40a7b37400be8164e7cdee4283195e6dc424db
 
 # Tech tracking
 tech-stack:
@@ -102,7 +102,7 @@ status: complete
 - **Duration:** ~2h
 - **Tasks:** 3 completed
 - **Files modified:** 7 (3 created, 4 modified)
-- **Commits:** 4 (`36b28bc01`, `b850f4c1c`, `f3a3768d7`, `d420e3a64`)
+- **Commits:** 4 (`9f1d73031`, `98d9257f8`, `a44b79c68`, `9c7785f9a`)
 
 ## Accomplishments
 
@@ -116,10 +116,10 @@ status: complete
 
 ## Task Commits
 
-1. **Task 3: The edge battery — empty, adjacent, and repeated** — `36b28bc01` (test)
-2. **Task 1: The memory plane joins the acceptance gate** — `b850f4c1c` (test)
-3. **[Rule 2/3 deviation] Expose LiveMCPTokenIssuer.JWKSHandler** — `f3a3768d7` (fix)
-4. **Task 2: The MCP boundary — B's verified token reaches B's memory and nothing else** — `d420e3a64` (test)
+1. **Task 3: The edge battery — empty, adjacent, and repeated** — `9f1d73031` (test)
+2. **Task 1: The memory plane joins the acceptance gate** — `98d9257f8` (test)
+3. **[Rule 2/3 deviation] Expose LiveMCPTokenIssuer.JWKSHandler** — `a44b79c68` (fix)
+4. **Task 2: The MCP boundary — B's verified token reaches B's memory and nothing else** — `9c7785f9a` (test)
 
 Task 3 was committed first because it required no live-stack dependency and its correctness could be verified fastest, unblocking a clean base for the live-stack tasks. Task order in commits does not match plan-declared order; all three tasks completed.
 
@@ -149,7 +149,7 @@ See `key-decisions` in frontmatter. In prose: the JWKS gap was closed with the s
 - **Fix:** Added `LiveMCPTokenIssuer.JWKSHandler(w, r)` in the same file, mirroring `OAuthServer.JWKSHandler` (`mcp_oauth_handlers.go`) over the same `i.tokens.keys.GetJWKSWithFallback` cache service the issuer already holds. No new signing, no new key material.
 - **Files modified:** `internal/webauth/mcp_live_token_issuer.go`
 - **Verification:** `cmd/arcadedb-mcp/memory_cross_deny_live_integration_test.go` mints a real `AccessToken` and verifies it through this handler, served from an `httptest.Server`, via the package's own production `arcadeTokenVerifier` — all four subtests PASS.
-- **Committed in:** `f3a3768d7`
+- **Committed in:** `a44b79c68`
 
 **2. [Rule 1/2 — Pre-existing bug fixed on touch] `musr-e2e`'s bring-up called `memory-up`, not `memory-up-core`**
 - **Found during:** Task 1, item (d) (editing the job's bring-up per D-10)
@@ -157,7 +157,7 @@ See `key-decisions` in frontmatter. In prose: the JWKS gap was closed with the s
 - **Fix:** Changed to `make db-migrate memory-up-core`, matching what the step's comment already promised.
 - **Files modified:** `.github/workflows/ci.yml`
 - **Verification:** `bash scripts/check_ci_go_packages.sh` and the plan's own YAML tag-selection assertion both pass; the workflow still parses.
-- **Committed in:** `b850f4c1c`
+- **Committed in:** `98d9257f8`
 
 ---
 
@@ -175,7 +175,7 @@ No test was weakened to make anything pass. Where an acceptance criterion initia
 
 - **Two source-level acceptance criteria failed on first check and were fixed before commit:** `two_identity_e2e_test.go`'s header comment initially mentioned "arcadedb_integration" a second time (beyond the build-tag line), and the file did not literally contain the string `newChatTenantClients` (the call lives in the harness file, but the plan's own acceptance criterion required the identifier's presence in `two_identity_e2e_test.go` itself). Both fixed: the second mention was reworded to avoid the literal string; a sentence naming `newChatTenantClients` was added to the header's Long-term-memory bullet. Re-verified with the exact `grep -c` commands from the plan's `<acceptance_criteria>` — both now pass.
 - **Secret-file read guard blocked reading the interactive dev stack's real Postgres/ArcadeDB credentials** (`.env` is pattern-protected). Rather than working around it, every live verification in this session used its OWN throwaway Postgres + ArcadeDB containers (spun up and torn down per verification round, never the shared `aura-postgres`/`aura-arcadedb` the interactive stack uses) — resolved cleanly with no secret ever read.
-- **Sequential-mode git history carries an interleaved foreign commit.** Between this plan's commits, `96bd4bab6 refactor(agents): remove the paid completion critic` landed on `master` from a parallel session (consistent with the phase's own recorded write-claim history in shared memory). `git rev-list --count` over the plan's ledger window therefore measures 5, not 4 — the frontmatter's `commits: 4` reflects only this plan's own commits (verified by message content and `git log --grep '(01-03)'`); the discrepancy is recorded here rather than silently reported as a clean 5.
+- **Sequential-mode git history carries an interleaved foreign commit.** Between this plan's commits, `1a1ca42ad refactor(agents): remove the paid completion critic` landed on `master` from a parallel session (consistent with the phase's own recorded write-claim history in shared memory). `git rev-list --count` over the plan's ledger window therefore measures 5, not 4 — the frontmatter's `commits: 4` reflects only this plan's own commits (verified by message content and `git log --grep '(01-03)'`); the discrepancy is recorded here rather than silently reported as a clean 5.
 
 ## User Setup Required
 
@@ -198,8 +198,8 @@ None — no external service configuration required.
 - FOUND: `cmd/aura/two_identity_memory_harness_test.go`
 - FOUND: `cmd/arcadedb-mcp/memory_cross_deny_live_integration_test.go`
 - FOUND: `internal/arcadedb/tenant_edges_test.go`
-- FOUND: commit `36b28bc01`
-- FOUND: commit `b850f4c1c`
-- FOUND: commit `f3a3768d7`
-- FOUND: commit `d420e3a64`
+- FOUND: commit `9f1d73031`
+- FOUND: commit `98d9257f8`
+- FOUND: commit `a44b79c68`
+- FOUND: commit `9c7785f9a`
 - Plan-level `<verification>` re-run: `go vet -tags 'db_integration garage_integration authula_integration musr_e2e arcadedb_integration' ./cmd/aura/` clean; `go vet -tags 'arcadedb_integration' ./cmd/arcadedb-mcp/` clean; `TestTwoIdentityCrossDeny` (all 9 subtests, `garage_cross_deny` skipped for lack of Garage credentials in this narrower verification run) PASS in 5.08s; `TestMemoryCrossDenyThroughTheMCPBoundary` 4/4 subtests PASS; `go test -race ./internal/arcadedb/ -run 'TestDatabaseFor|TestTenantUserFor|TestPasswordFor'` PASS with no ArcadeDB running; the plan's own YAML tag-selection assertion passes; `bash scripts/check_ci_go_packages.sh` exit 0; `git diff --exit-code -- scripts/coverage_package_policy.json` exit 0; `bash scripts/check-file-size.sh` exit 0 (2916 files); `go build ./...` and `go vet ./...` (whole repo) clean.

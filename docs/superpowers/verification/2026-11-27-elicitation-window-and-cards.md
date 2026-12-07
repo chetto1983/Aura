@@ -10,7 +10,7 @@ pausable clock. This run measures it, and looks at the cards.
 
 | | |
 |---|---|
-| Tree | branch `ccr-d742c0b3-jvadt4-elicit-window` at `fcb99fe53` (master `03e78459c` plus the fix); the binary reports `v1.2.1-0.20261127062327-fcb99fe53137` |
+| Tree | branch `ccr-d742c0b3-jvadt4-elicit-window` at `fcb99fe53` (master `8907f69fc` plus the fix); the binary reports `v1.2.1-0.20261127062327-fcb99fe53137` |
 | Stack | a cloud container's `aura-postgres`, `aura-arcadedb`, `aura-llama-embed`; disposable database `aura_e2e`, 134 migrations; no memory sidecar, so `/readyz` answered `503 memory_unavailable` and the cockpit showed "Degraded" |
 | Daemon | `aura serve`, profile `single_user_hardened`, env of `.claude/skills/aura-model-in-the-loop/env.e2e.sh` |
 | Model | the hand endpoint of the `aura-model-in-the-loop` skill: every model answer was written by hand |

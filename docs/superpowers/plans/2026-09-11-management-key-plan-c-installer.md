@@ -1,6 +1,6 @@
 # Management Key — Plan C (Installer, Compose, `.env`) Implementation Plan
 
-**Status (2026-10-15):** DONE. bb7ba7a5c, a8e1a2ed8.
+**Status (2026-10-15):** DONE. c737091e5, 90b42dfa3.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -95,4 +95,4 @@ The embedding model file fixes the width and changing it breaks the vector index
 ### Task 5: Gates and push
 
 - [x] **Step 1:** `make quality` in WSL; `npm test` in `packages/create-aura`; `bash scripts/install_config_test.sh`; `bash scripts/payload_manifest_gate.sh`.
-- [x] **Step 2:** push, watch CI green (7ac57a20e: CI, Skills, CodeQL, edge image, installer).
+- [x] **Step 2:** push, watch CI green (b768f6daf: CI, Skills, CodeQL, edge image, installer).

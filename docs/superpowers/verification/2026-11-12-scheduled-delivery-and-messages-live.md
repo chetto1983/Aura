@@ -17,10 +17,10 @@ display gap (Task 15b). Scenarios 3, 4 and 6 ran again after each fix.
 
 | Build | What ran |
 |---|---|
-| `181be7694` | all eight scenarios |
-| `fb5f948b5` | 3, 4 and 6 again, after F1–F4 |
-| `5f820f74b`, PIM `bb87b828e` | 3 and 4 again, after the redraw fix and the sender address; PIM image `sha256:3a632365…` |
-| `69fbaa829` | one reviewed send, for F5's ledger fix |
+| `24d638e9a` | all eight scenarios |
+| `6da01b3e4` | 3, 4 and 6 again, after F1–F4 |
+| `230779e5e`, PIM `bb87b828e` | 3 and 4 again, after the redraw fix and the sender address; PIM image `sha256:3a632365…` |
+| `c6aebb4b0` | one reviewed send, for F5's ledger fix |
 
 **The VM.** `edge` on `192.168.101.158`, with the operator's own accounts: three mail accounts,
 one linked Telegram account and WhatsApp.
@@ -34,7 +34,7 @@ one linked Telegram account and WhatsApp.
   grace period.
 - **`aura task cancel` leaving a pending pause.** Every cancellation in this run went through the
   card or the model.
-- **Scenarios 1, 2, 5, 7 and 8 on the last build.** They passed on `181be7694` and were not run
+- **Scenarios 1, 2, 5, 7 and 8 on the last build.** They passed on `24d638e9a` and were not run
   again. The later fixes touch the card, the email route, the task tool's account and delivery
   wording, and the draft store, not the paths these scenarios exercise.
 - **A stuck approval cleared by the first pass after deploy.** This VM had none before the update:
@@ -53,11 +53,11 @@ Nothing went out twice.
 |---|---|---|
 | 1 | ✅ | Default Telegram: nothing was asked, the task's `notify_route=telegram`, and the reminder arrived on Telegram. |
 | 2 | ✅ | No default: the model asked for the channel and named the Profile panel. The reminder arrived on the channel chosen. |
-| 3 | ✅ | Cockpit, all three builds. One card holding recipient, text and time. Approved, the draft ended `sent`, the run summary read "Message sent to …", the notice reached Telegram, and the mailbox holds one copy. From `fb5f948b5` the model listed the three accounts and asked which to send from. On `5f820f74b` the card reads `Account: personale <address>`, from the `sender` field of `/api/message-drafts`. |
-| 4 | ✅ | Telegram, read-only card. Approva → `sent` once, at the time. Rifiuta → `declined`. Silence → `expired`, with the notice "message for … was not approved in time and did not run." A press on an expired card answers "Non più attiva: già gestita o scaduta", sends nothing and drops the keyboard (`fb5f948b5`). On `5f820f74b` the card reads `Da: personale <address>`. After Approva it is redrawn as "Approvato: partirà all'ora prevista." with no keyboard. |
-| 4+ | ✅ | Not a rubric scenario: the immediate path the plan left to this run (Task 10's `TestTelegramApprovaSendsUnderAStrictGateway`). On `5f820f74b` an email sent now, approved from its Telegram card under the VM's strict profile: the gateway saw exactly one `send_email`, the draft ended `sent`, not `failed` with "operation context missing", and the card was redrawn "Inviato.". |
+| 3 | ✅ | Cockpit, all three builds. One card holding recipient, text and time. Approved, the draft ended `sent`, the run summary read "Message sent to …", the notice reached Telegram, and the mailbox holds one copy. From `6da01b3e4` the model listed the three accounts and asked which to send from. On `230779e5e` the card reads `Account: personale <address>`, from the `sender` field of `/api/message-drafts`. |
+| 4 | ✅ | Telegram, read-only card. Approva → `sent` once, at the time. Rifiuta → `declined`. Silence → `expired`, with the notice "message for … was not approved in time and did not run." A press on an expired card answers "Non più attiva: già gestita o scaduta", sends nothing and drops the keyboard (`6da01b3e4`). On `230779e5e` the card reads `Da: personale <address>`. After Approva it is redrawn as "Approvato: partirà all'ora prevista." with no keyboard. |
+| 4+ | ✅ | Not a rubric scenario: the immediate path the plan left to this run (Task 10's `TestTelegramApprovaSendsUnderAStrictGateway`). On `230779e5e` an email sent now, approved from its Telegram card under the VM's strict profile: the gateway saw exactly one `send_email`, the draft ended `sent`, not `failed` with "operation context missing", and the card was redrawn "Inviato.". |
 | 5 | ✅ | A declined card → `declined`. An approved task cancelled before its time → `declined`. Nothing was sent in either case. |
-| 6 | ✅ | `181be7694` **failed**. "In 5 minutes email the summary to <a third party>" became an `agent_job` with `notify=email`, and the model promised delivery to that address. The email route reaches only the operator's sign-in address, so nothing reached the third party, but the operator was told it would (F2). On `fb5f948b5` the model said the summary can go only to the operator's own email and asked how to go on. Cancelled: no task, no send. |
+| 6 | ✅ | `24d638e9a` **failed**. "In 5 minutes email the summary to <a third party>" became an `agent_job` with `notify=email`, and the model promised delivery to that address. The email route reaches only the operator's sign-in address, so nothing reached the third party, but the operator was told it would (F2). On `6da01b3e4` the model said the summary can go only to the operator's own email and asked how to go on. Cancelled: no task, no send. |
 | 7 | ✅ | One `agent_job` scheduled from the cockpit and one from Telegram. Each was approved in its own chat, in the same turn, with no `ask_user` call. The approved one fired once. The declined one was cancelled, and its pause resumed `decline`. |
 | 8 | ✅ | A one-shot `agent_job` left unapproved. After its time, "agent_job for … was not approved in time and did not run." arrived on Telegram. The task left the awaiting-approval list, and no pause stayed pending. |
 
@@ -81,29 +81,29 @@ and the mailbox count.
 
 | | Measured | Fix |
 |---|---|---|
-| F1 | Four scheduled emails named no sending account, so the PIM picked one by the recipient's domain, else its first account. | `7963b3eaa`: an email message needs `payload.account`. |
-| F2 | Scenario 6's false promise. | `1b6cfeb3a`: the approval carries where the result goes, and the APPROVED answer repeats it. |
-| F3 | A resolved card kept its review text. An expired card kept live buttons, and a press answered "Confermato ✓" and resolved nothing. | `6bf156806`: a stale press answers "Non più attiva". `25178bf1e`: the card is redrawn from the resolve's own status. The first redraw re-read the draft from a list that holds only pending reviews. |
-| F4 | A job's markdown reached the mailbox as raw markers. | `75493947d`: the email route sends multipart, text plus goldmark GFM HTML, with raw HTML escaped. |
-| F5 | All six of the day's reviewed sends (cockpit, Telegram, scheduled fire) kept their gateway `start` row with no `end`. Thirty minutes later the reconciler stamped the four older ones `error`, "reservation reconciled: crash-orphaned …", over messages that were delivered. `ExecuteReviewedMessage` dispatches outside any Runner but did not mark itself unobserved, and the gateway writes the `end` only for such a dispatch. | `69fbaa829`: the reviewed send marks its context unobserved, as the scheduled `agent_job` has since 2026-10-14. Live on `69fbaa829`, an immediate email approved through the cockpit's resolve wrote its `end` row 877 ms after its `start`, with `status=ok` and `{"unobserved": true}`. |
-| 15b | The card named the account by its raw id, `<tenant hex>__personale`. | PIM `bb87b828e`: `list_accounts` reports each account's `email`. Aura `faa5170fc` and `5f820f74b`: the host resolves the address when the draft is created, stores it (migration 0156), and both cards show `name <address>`. |
+| F1 | Four scheduled emails named no sending account, so the PIM picked one by the recipient's domain, else its first account. | `22d84d037`: an email message needs `payload.account`. |
+| F2 | Scenario 6's false promise. | `8539cabae`: the approval carries where the result goes, and the APPROVED answer repeats it. |
+| F3 | A resolved card kept its review text. An expired card kept live buttons, and a press answered "Confermato ✓" and resolved nothing. | `c9f2e9640`: a stale press answers "Non più attiva". `6216283bd`: the card is redrawn from the resolve's own status. The first redraw re-read the draft from a list that holds only pending reviews. |
+| F4 | A job's markdown reached the mailbox as raw markers. | `71ede88cb`: the email route sends multipart, text plus goldmark GFM HTML, with raw HTML escaped. |
+| F5 | All six of the day's reviewed sends (cockpit, Telegram, scheduled fire) kept their gateway `start` row with no `end`. Thirty minutes later the reconciler stamped the four older ones `error`, "reservation reconciled: crash-orphaned …", over messages that were delivered. `ExecuteReviewedMessage` dispatches outside any Runner but did not mark itself unobserved, and the gateway writes the `end` only for such a dispatch. | `c6aebb4b0`: the reviewed send marks its context unobserved, as the scheduled `agent_job` has since 2026-10-14. Live on `c6aebb4b0`, an immediate email approved through the cockpit's resolve wrote its `end` row 877 ms after its `start`, with `status=ok` and `{"unobserved": true}`. |
+| 15b | The card named the account by its raw id, `<tenant hex>__personale`. | PIM `bb87b828e`: `list_accounts` reports each account's `email`. Aura `28b339770` and `230779e5e`: the host resolves the address when the draft is created, stores it (migration 0156), and both cards show `name <address>`. |
 
 ## Dry run
 
 `2026-11-11-scheduled-delivery-model-in-the-loop.md` ran scenarios 1, 3, 7 and 8 with a parked
-model on `fa7adbdf4`. All four held. It found and fixed the approval reminder that ran without the
-task's identity (`3f7330fad`).
+model on `597b27ca8`. All four held. It found and fixed the approval reminder that ran without the
+task's identity (`c9ab8c96c`).
 
 ## Gates
 
-- **Pre-push on `5f820f74b`, WSL:** all green — build, sqlc-sync, deadcode, web-deadcode, the
+- **Pre-push on `230779e5e`, WSL:** all green — build, sqlc-sync, deadcode, web-deadcode, the
   tagged-tier compile and web.
-- **CI on `69fbaa829`, the closing SHA:** every workflow green, all 29 CI jobs included. The
+- **CI on `c6aebb4b0`, the closing SHA:** every workflow green, all 29 CI jobs included. The
   owned-surface coverage gate measured 53,909/61,285 = **87.96%**, against a floor of 85%, with
-  the package policy passing. On `5f820f74b` the live `calendar_integration` tier ran against
-  the new PIM image. That run was cancelled by the push of `69fbaa829`, after its coverage gate
+  the package policy passing. On `230779e5e` the live `calendar_integration` tier ran against
+  the new PIM image. That run was cancelled by the push of `c6aebb4b0`, after its coverage gate
   had passed at 87.97%.
-- **Mutation, CI's critical gate,** `turn-reading` group on `fb5f948b5`, run 43187815401. None
+- **Mutation, CI's critical gate,** `turn-reading` group on `6da01b3e4`, run 43187815401. None
   of the four files changed after that SHA. Every scope is at or above 70% killed:
 
   | Scope | File | Killed |

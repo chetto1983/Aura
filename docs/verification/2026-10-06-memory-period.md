@@ -1,6 +1,6 @@
 # Complete period recall: appliance verification, 2026-10-06
 
-Code revision: `9bc8eb4570ad3825343873b3cd1ccebda8a1f968`.
+Code revision: `570b3b7ac2f4d031e9aea641156313f7cf9b0977`.
 The existing appliance updater installed this revision on VM `192.168.101.158`.
 Both `aura` and `aura-arcadedb-mcp` reported this revision and healthy containers;
 the updater finished with `state=current` and no error at 17:16:10 UTC.

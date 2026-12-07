@@ -55,7 +55,7 @@ contract that amended spike 042). Each is a hard constraint.
 
 ## How to Build It
 
-The whole feature is SHIPPED. Spike 052 shipped at commit `16cb5380`; the
+The whole feature is SHIPPED. Spike 052 shipped at commit `ea258921`; the
 active-learning loop (053) shipped as `internal/activelearn` +
 `internal/reasoninglearn` + `internal/reasoningstore`. Files below are the
 authoritative seams.
@@ -298,7 +298,7 @@ Verdicts: 040 VALIDATED (separate training-only / heavy-runtime / portable
 surfaces); 041 VALIDATED (full AutoThink = heavy local-model sidecar, not a
 proxy feature); 042 VALIDATED for the shim shape but its per-tier `max_tokens`
 design was SUPERSEDED in production (effort-only, the 2026-06-14 fix); 052
-VALIDATED + SHIPPED (commit `16cb5380`, granite few-shot 90%/92% @ ~10ms);
+VALIDATED + SHIPPED (commit `ea258921`, granite few-shot 90%/92% @ ~10ms);
 053 VALIDATED + SHIPPED (centroid-refresh 90→97%, async Neo4j `:ReasoningExample`
 loop). Shipped seams: `internal/agent/prompt/reasoning_classifier.go`,
 `reasoning_policy.go`, `internal/agent/llm_agent_reasoning.go`,

@@ -20,8 +20,8 @@ working, and using Aura's mounted memory MCP to maintain current project context
 
 - LibreChat: `f9f1b2fb951a99e1fd01ee7291304a0370ea6132`, v0.8.8-rc2,
   dated 2026-09-02; clean supplied clone. Lockfile pins `@librechat/agents` 3.7.17.
-- Aura starting source: `37211f83d`; deployed application stamp
-  `fb07b4d35-launch-docs-dirty`. The only intervening `cmd`/`internal` change
+- Aura starting source: `70e904b4c`; deployed application stamp
+  `889933f7b-launch-docs-dirty`. The only intervening `cmd`/`internal` change
   found at baseline is the backup handler's documentation, not agent behavior.
 - Deployed Aura image: `sha256:8dd911d935d65f90ccd7cde5daada3aaf03d02329481563c2995bc22c4c5f3d2`.
 - The mounted Playwright MCP drives Aura's real cockpit. Existing Authula browser
@@ -89,7 +89,7 @@ Playwright MCP, current runtime `ollama / gemma4:31b-cloud`, 60 steps / 300 seco
   goals. The tool returned `queued:2` and the same child IDs, but SQL still counted
   only two jobs with the original creation time and no new child tool executions.
   The model correctly noticed the reused IDs. `ParentRunID` was empty in both jobs.
-- M02 after deployment (`dfc53f64b-multiagent103-dirty`): the same exact goals at
+- M02 after deployment (`64e5ddc77-multiagent103-dirty`): the same exact goals at
   18:29:14Z created `w1-74c64191` and `w2-b9b521a9`. SQL now counts four jobs in
   the conversation and four successful Python `shell_exec` end rows. Both new
   children produced the independent expected values. New child requests:
@@ -181,7 +181,7 @@ agent teams, or a crash/restart guarantee.
 
 ## Final cockpit checks
 
-The image stamped `9186b9ee8` includes the translated UI. In the mounted Playwright
+The image stamped `a6a48aa74` includes the translated UI. In the mounted Playwright
 MCP, switching EN/IT changed the pane title between `Agent activity` and
 `Attività dell'agente`, with no raw translation key on screen. The resumed worker's
 final 99 and its tool arguments were visible. A controlled reload retained the selected
@@ -192,12 +192,12 @@ private at `.git/multiagent-04-mobile-final.png` because the cockpit includes op
 navigation. The browser was restored to desktop size afterward.
 
 The post-localization checks passed after updating old copy assertions. Pre-push also
-found lint errors in the new test callbacks; commit `984c41703` adds proper callback
+found lint errors in the new test callbacks; commit `baba5b164` adds proper callback
 types, async flushing and JSON encoding without changing production behavior.
 
 ## Extended validation: nested delegation
 
-N01 baseline, 2026-09-07 21:02 UTC, container `9186b9ee8`: the temporary depth cap
+N01 baseline, 2026-09-07 21:02 UTC, container `a6a48aa74`: the temporary depth cap
 of 3 allowed a coordinator to spawn two grandchildren. In conversation
 `01a07d70-a80c-7be0-b748-ecadc8bfcfea`, coordinator `w1-fe190d77` reported 1024 and
 2187; sibling `w2-e3c60696` really executed Python and returned 1331. The grandchildren
@@ -215,12 +215,12 @@ invocations and stable retries; the live retest must prove actual tool execution
 The default depth configuration was restored after the baseline.
 
 The previous release CI completed with only the two obsolete swarm-table browser
-assertions failing. Commit `8b28a38e3` matches the requested inline-card UI; its Chrome
+assertions failing. Commit `3702cd728` matches the requested inline-card UI; its Chrome
 and mobile Chrome cases passed locally. No live LibreChat runtime is installed: its
 recursive `buildSubagentConfigs` and isolated child inputs remain source references.
 
 N01 retest in conversation `01a07dc3-6d38-79a9-84cc-23e228c56e80`, image
-`3855812fe-nested` (production source committed as `cd8d59c52`), successfully executed
+`35c14525d-nested` (production source committed as `7830882ee`), successfully executed
 three shell calls under the originating UUID: sibling `w2-9f67aa68` returned 1331;
 coordinator `w1-329a066a` spawned `w1-555e3ba8` and `w2-d96bb730`, which each ran the
 same exact command and returned `1024 2187` independently. New unit/race tests passed
@@ -232,11 +232,11 @@ a grandchild from the coordinator pane immediately closed the pane when its sour
 card unmounted. The latter is a UI registration-lifetime defect, not a server denial:
 the native transcript endpoint already enforces conversation ownership before SSE.
 
-The pane correction `8b1757342` removes the mounted-card ownership gate while keeping
+The pane correction `eeefa5ad6` removes the mounted-card ownership gate while keeping
 the conversation-switch fence and the server's opaque ownership checks. Thirty-five
 worker/shell tests pass, including source-card unmount, restored child, server rejection
 and conversation change. Tests that had treated card registration as authorization were
-updated with this explicit justification. In the rebuilt image stamped `8b1757342`,
+updated with this explicit justification. In the rebuilt image stamped `eeefa5ad6`,
 Playwright MCP opened `w1-555e3ba8` from its parent, showed its actual command and
 `1024 2187`, and retained the same child and visible final answer after reload.
 
@@ -258,7 +258,7 @@ daemon reclaimed the slow job at 21:40:32.642 UTC, without changing the database
 
 The final container is healthy at image
 `sha256:7208d3ceb58ed33777da849da0c6a66bc6678d9221ca71565d9f8b691d175af4`,
-stamped `8b1757342`. `docker compose up -d --no-deps aura` restored the ordinary
+stamped `eeefa5ad6`. `docker compose up -d --no-deps aura` restored the ordinary
 configuration, removing the temporary nesting override. Go vet/build/race passed;
 the disposable full Go/DB coverage measurement is **34337/39724 = 86.4%**, with
 package-local policy passing. The extended mutation report records **3/3** viable

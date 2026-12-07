@@ -3,7 +3,7 @@
 **Closed (2026-11-26):** done, as the Status below records; its boxes had never been ticked, and are now,
 so the plan no longer reads as open.
 
-**Status (2026-10-15):** DONE. b918f9a78..86871d1e0, merged in 809fc6b7d.
+**Status (2026-10-15):** DONE. 67f76551f..86871d1e0, merged in 216a1cc70.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 

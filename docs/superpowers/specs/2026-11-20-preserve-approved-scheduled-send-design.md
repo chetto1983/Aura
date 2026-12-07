@@ -4,11 +4,11 @@ The operator approved this follow-up on 2026-11-20. It applies to the scheduled 
 
 ## What happened
 
-On revision `4ed06afd9`, the operator approved a scheduled email whose only recipient was the authenticated Google account owner. The review endpoint returned HTTP 200 with status `approved`, and the conversation had zero pending pauses. Its transcript then showed the review answer followed by model calls to list, pause and cancel the same task before its due time. A Gmail search for the exact test marker returned zero rows and zero warnings.
+On revision `e23de49f7`, the operator approved a scheduled email whose only recipient was the authenticated Google account owner. The review endpoint returned HTTP 200 with status `approved`, and the conversation had zero pending pauses. Its transcript then showed the review answer followed by model calls to list, pause and cancel the same task before its due time. A Gmail search for the exact test marker returned zero rows and zero warnings.
 
 Approval therefore reached the runner. The transcript locates the cancellation in the automatic turn that followed it. Delivery of an approved message still needs its own end-to-end proof.
 
-The follow-up lab run on `268e88ebf` delivered one copy to the operator's inbox. It also showed an empty user turn after the review on two independent cockpit runs. The cockpit sent an empty message list, and the gateway constructed model text from the searchable document catalog. A request to resume must preserve the absence of user input when the account has indexed documents. The final live check inspects that part of the conversation as well as delivery.
+The follow-up lab run on `82df554a9` delivered one copy to the operator's inbox. It also showed an empty user turn after the review on two independent cockpit runs. The cockpit sent an empty message list, and the gateway constructed model text from the searchable document catalog. A request to resume must preserve the absence of user input when the account has indexed documents. The final live check inspects that part of the conversation as well as delivery.
 
 ## Operator decision
 

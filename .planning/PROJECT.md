@@ -178,7 +178,7 @@ many thin ones.
 ---
 *Last updated: 2026-09-07 at the start of milestone v1.1.0 Production Launch — Multi-Tenant.
 Milestone v2.1.0 HERMES-CLAUDE_PARITY was closed without carry-over: its audit
-(`git show ac3e6b90a^:.planning/v2.1.0-MILESTONE-AUDIT.md`) recorded 22 of 61 requirements
+(`git show 21104c049^:.planning/v2.1.0-MILESTONE-AUDIT.md`) recorded 22 of 61 requirements
 satisfied, 24 complete-by-assertion and 15 unsatisfied, and the operator chose to start clean
 rather than inherit that ledger. A defect that is real will resurface through this milestone's
 end-to-end runs, with fresh evidence.*

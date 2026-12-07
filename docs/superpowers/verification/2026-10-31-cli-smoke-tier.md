@@ -56,7 +56,7 @@ exemption, and renamed the `db reset` exemption to `db nuke`. The test then name
   `default`. It was reproduced on a fresh database, and the row
   `mcp_profile_use_default_after_switching_is_not_found_C9` pins it.
 
-**CI found two things the local runs could not.** CI on `257cc73` was red in two jobs; both are
+**CI found two things the local runs could not.** CI on `6c5cc5c` was red in two jobs; both are
 fixed:
 - **`chat_delete` and `docs_search` depended on the host.**
   - In "Race + leak DB tier" there is no ArcadeDB, so both rows met connection refused on
@@ -64,7 +64,7 @@ fixed:
   - In the coverage gate, ArcadeDB is up but has no tenant for the run's identity, so both met
     "http 403: User/Password not valid".
   - Locally an ArcadeDB from an earlier run held the tenant, so both rows passed.
-  - The fix (`9697b2e`): the binary now gets ArcadeDB and the embedder on a closed port, as its
+  - The fix (`b9afb7d`): the binary now gets ArcadeDB and the embedder on a closed port, as its
     model route already was. The rows pin what the CLI does without them:
     - `chat delete` refuses with exit 1 and "delete lifecycle", because it must also erase the
       memory derived from the conversation, and the conversation stays whole;
@@ -75,10 +75,10 @@ fixed:
   - The parallel test `TestWarnIfOversized_LogsOverThresholdSilentUnder` swapped the
     process-wide logger. Another parallel test's `slog.Warn` then wrote into its buffer while it
     read it. CI's `-race` report names both sides.
-  - The test is now serial (`9c9ef4c`). 8 local `-race` runs did not reproduce the race before
+  - The test is now serial (`2a6b3bd`). 8 local `-race` runs did not reproduce the race before
     the fix; after it, `-race -count=5` and `-count=2` with `db_integration` are green.
 
-**The rows reach the code the audit found untested (A5).** Measured at `257cc73`, before the two
+**The rows reach the code the audit found untested (A5).** Measured at `6c5cc5c`, before the two
 rows above were made host-independent. These are `cmd/aura` statements with
 `db_integration`. "Tests" means the package's own tests; "tests + smoke" merges the counters of
 the instrumented binary each row ran (`GOCOVERDIR`, `go tool covdata merge`):
@@ -100,7 +100,7 @@ the instrumented binary each row ran (`GOCOVERDIR`, `go tool covdata merge`):
 The `cmd/aura` row's 54.9% is this tree. The audit's 55.3% was taken at `e0c6d77`.
 
 **Memory verbs, live.**
-- **Setup.** The stack followed the skill: `arcadedb-mcp` and `aura serve` built from `257cc73`,
+- **Setup.** The stack followed the skill: `arcadedb-mcp` and `aura serve` built from `6c5cc5c`,
   on `aura_e2e`, with memory mounted (`tools=13`).
 - **Every row exited 0.** All 16 invocations covered the 15 argv shapes the contract checks, plus
   one extra `remember` that set up the merge.
@@ -122,7 +122,7 @@ The `cmd/aura` row's 54.9% is this tree. The audit's 55.3% was taken at `e0c6d77
 - `go vet` and `golangci-lint` v2.14.0, with and without `db_integration`: 0 issues. The lint
   found one unused field (`stdin`), which was removed.
 - `go test -race ./cmd/aura`: green.
-- Coverage gate (`bash scripts/coverage_docker.sh`, smoke included, at `257cc73`): 50137/57194 =
+- Coverage gate (`bash scripts/coverage_docker.sh`, smoke included, at `6c5cc5c`): 50137/57194 =
   87.66%, and the package-local policy passed.
 - Mutation on the memory mapping functions, with the contract and memory tests only.
   - **First run.** It left 6 survivors, all in code older than this slice:
@@ -130,7 +130,7 @@ The `cmd/aura` row's 54.9% is this tree. The audit's 55.3% was taken at `e0c6d77
     - `merge`'s source;
     - four rewrites of `takeFlag`'s bounds check.
 
-    `68bc5a9` adds tests that kill each one, checked mutant by mutant. That run was then stopped,
+    `2e12246` adds tests that kill each one, checked mutant by mutant. That run was then stopped,
     because the disk filled and a failed build looked like a kill.
   - **Second run.** 86 mutants of `memory.go`: 15 do not compile, 70 are killed and 1 survives.
   - **The survivor.** `arg`'s blank-argument check: no test passed a blank positional such as
@@ -141,9 +141,9 @@ The `cmd/aura` row's 54.9% is this tree. The audit's 55.3% was taken at `e0c6d77
     after each file has loaded, and none of those files had a function to mutate. It was stopped
     by hand. Mutating `cmd/aura` stays this slow until its pure functions leave `package main`,
     which is step 4 of the split spec.
-- CI on `9697b2e`: green in every workflow (CI with both `db_integration` jobs that run the smoke,
+- CI on `b9afb7d`: green in every workflow (CI with both `db_integration` jobs that run the smoke,
   CodeQL, Skills, Publish Aura edge image, Publish ArcadeDB MCP, create-aura-appliance).
-  - `257cc73` had been red, for the two reasons recorded above.
+  - `6c5cc5c` had been red, for the two reasons recorded above.
 
 ## What this does not show
 

@@ -1,6 +1,6 @@
 # The digest written by the model, first live run, 2026-11-02
 
-**Measured on lab VM .158, revision `0f83a97e1`, every workflow green on that SHA:** the 18:00 digest
+**Measured on lab VM .158, revision `07a951b15`, every workflow green on that SHA:** the 18:00 digest
 of a real identity with three watched accounts (Google, Microsoft, IMAP). It was written by the
 identity's own model, reached the person on Telegram, and the operator closed the run.
 

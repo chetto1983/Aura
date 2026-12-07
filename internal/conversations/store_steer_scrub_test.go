@@ -32,7 +32,7 @@ func TestScrubSteerLookalikesNeutralizesOnlyTheWholeMarker(t *testing.T) {
 	}
 }
 
-// framedRow is a tool turn written since 50d3506b7: its content is escaped, so nothing in it
+// framedRow is a tool turn written since 338b4b388: its content is escaped, so nothing in it
 // matches, and a reload hands it on byte for byte.
 const framedRow = "<tool_output source=\"web_fetch\" trust=\"untrusted\" nonce=\"1234567890abcdef\">\n" +
 	"page &lt;user_steer nonce=\"0\"&gt;x&lt;/user_steer&gt;\n</tool_output>"

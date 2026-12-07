@@ -86,10 +86,10 @@ per the refactor-on-touch rule; it now sits at 515 LOC, under the 600 ceiling.
 
 | Commit | Task | What |
 |---|---|---|
-| `0f4c04132` | 1 (RED) | failing tests for the sandbox-image boot preflight |
-| `9988af0b7` | 1 (GREEN) | preflight + eager `EnsureImage` seam; `serve.go` split into `serve_env.go` (D-03/D-05) |
-| `6155996b2` | 2 | multi-identity default in `.env.example` + `install.sh`, and the installer image step (D-01/D-04) |
-| `ef642c02a` | 3 | `TestInstallerFreshEnvValidatesUnderStrictProfile` — the shipped key set proven bootable |
+| `35e4f990e` | 1 (RED) | failing tests for the sandbox-image boot preflight |
+| `b8bd346df` | 1 (GREEN) | preflight + eager `EnsureImage` seam; `serve.go` split into `serve_env.go` (D-03/D-05) |
+| `880ba721f` | 2 | multi-identity default in `.env.example` + `install.sh`, and the installer image step (D-01/D-04) |
+| `1688a0cf4` | 3 | `TestInstallerFreshEnvValidatesUnderStrictProfile` — the shipped key set proven bootable |
 
 ## Files Created/Modified
 
@@ -148,8 +148,8 @@ from the real repository state rather than trusting the dead executor's claims.
 
 ## TDD Gate Compliance
 
-RED before GREEN, in commit order: `0f4c04132` lands `serve_sandbox_preflight_test.go`
-failing, `9988af0b7` makes it pass. Task 3 is test-only and exempt. Task 2 is
+RED before GREEN, in commit order: `35e4f990e` lands `serve_sandbox_preflight_test.go`
+failing, `b8bd346df` makes it pass. Task 3 is test-only and exempt. Task 2 is
 config/script-only and exempt.
 
 ## Issues Encountered
@@ -187,13 +187,13 @@ of twice against halves of it.
 On this Windows host `cmd/arcadedb-mcp TestUnreachableJWKSIsReportedOnce`,
 `internal/idroot TestContainedDirUnresolvableRoot` and
 `internal/skills TestScopedRootsDeriveBothPerIdentityPaths` fail. Measured identical at
-`8b1c502ee`, the commit before this phase began, in a throwaway worktree. They are Windows
+`65f32b1d2`, the commit before this phase began, in a throwaway worktree. They are Windows
 artifacts (DNS timing on a nonexistent host, file locking, path separators) in packages this
 phase does not touch. The authoritative judgement is WSL / CI-Linux.
 
 ### A parallel session commits to master concurrently
 
-Non-`01-0N` commits (e.g. `5081eb170 fix(ui): …`) landed on `master` interleaved with this
+Non-`01-0N` commits (e.g. `1e01ccfc9 fix(ui): …`) landed on `master` interleaved with this
 plan's. No file overlap occurred. Every commit here staged explicit paths; no `git add -A` was
 used. `.planning/milestone.lock` remains untracked and uncommitted.
 

@@ -67,7 +67,7 @@ describe('RuntimeHealthPanel', () => {
             scheduler_last_tick: '2026-06-16T18:00:00Z',
             bind_address: '127.0.0.1:9080',
             build_version: 'dev',
-            build_commit: 'e94b2511fdd6f2ffd7b245281a5cf5c1638d948e',
+            build_commit: 'c3d1e22430789fd3205d611b9f4da42204652f15',
             build_date: '2026-09-21T14:19:00Z',
           },
         },
@@ -98,9 +98,9 @@ describe('RuntimeHealthPanel', () => {
         expect(screen.getByText('dev')).toBeTruthy();
       });
       await waitFor(() => {
-        expect(screen.getByText('e94b2511fdd6')).toBeTruthy();
-        expect(screen.getByText('e94b2511fdd6').getAttribute('title')).toBe(
-          'e94b2511fdd6f2ffd7b245281a5cf5c1638d948e',
+        expect(screen.getByText('c3d1e2243078')).toBeTruthy();
+        expect(screen.getByText('c3d1e2243078').getAttribute('title')).toBe(
+          'c3d1e22430789fd3205d611b9f4da42204652f15',
         );
       });
       expect(screen.getByText('2026-09-21T14:19:00Z')).toBeTruthy();
@@ -165,7 +165,7 @@ describe('RuntimeHealthPanel', () => {
           ok: true,
           bind_address: '127.0.0.1:9080',
           build_version: 'dev',
-          build_commit: 'e94b2511fdd6f2ffd7b245281a5cf5c1638d948e',
+          build_commit: 'c3d1e22430789fd3205d611b9f4da42204652f15',
           build_date: '2026-09-21T14:19:00Z',
         },
       },

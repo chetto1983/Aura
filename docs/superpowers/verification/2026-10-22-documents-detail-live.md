@@ -1,7 +1,7 @@
 # Documents detail and renderer live checks
 
 Date: 2026-10-22. These checks use the source-built temporary binary in the already-pulled GHCR
-Aura container. The first detail build is an uncommitted Task4 snapshot based on `3621b52c6`;
+Aura container. The first detail build is an uncommitted Task4 snapshot based on `73297db19`;
 it is not the final published revision. Only synthetic files are edited.
 
 ## First detail build
@@ -41,7 +41,7 @@ A separate source inspection identified a navigation bypass surviving a failed c
 The implementer reproduced it with a failing regression and scoped permission to the actual
 synchronous navigation call. Identity-change and untouched-field refresh regressions are also
 reported green. Independent review approved functional scope and quality, with one minor tab/panel
-ARIA relationship correction. Fix `6a9f8a4cb` uses the existing TabsContent components; scoped
+ARIA relationship correction. Fix `f0b13b55a` uses the existing TabsContent components; scoped
 re-review approved it without further findings. A final live run found matching panel IDs and
 reciprocal aria-labelledby for all four tabs. A real native Word draft retained the same iframe
 and contentWindow across Preview/Details/Preview, remained guarded, and was explicitly discarded
@@ -83,7 +83,7 @@ does not establish every codec, native-mobile browser behavior, or lossless Offi
 
 ## Reviewed merge
 
-Implementation `246af7770`, accessibility fix `6a9f8a4cb` and evidence `bf5cbc34f` were
+Implementation `c621a3fb2`, accessibility fix `f0b13b55a` and evidence `1be650cb9` were
 fast-forward merged into master. Fresh post-merge Documents/shared-artifact/media/share
 regression passed **360tests in45files**,23.68seconds. Full coverage, end-to-end isolation,
 whole-change review and published-image deployment remain the final acceptance task.

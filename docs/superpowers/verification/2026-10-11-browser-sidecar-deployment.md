@@ -47,18 +47,18 @@ it uses the base compose files, not this overlay.
 GitHub had flagged the account, so neither CI images nor the updater could deliver;
 each update below adds a directory beside `-01` and changes only the overlay.
 
-- `-02` (aura `0d72913d7`): the live view's `POST /api/browser/sessions/{session}/control`
+- `-02` (aura `6eb123e7a`): the live view's `POST /api/browser/sessions/{session}/control`
   was never mounted on the cockpit mux. Measured with the operator's session: 404 before,
   400 `held_required` for a body without `held` and 409 `no_live_view` with no viewer open
   after. The operator then clicked "Let Aura drive" with a viewer open and confirmed it
   hands the browser back.
-- `-03` (aura `f5e5b7b74`, image `aura:lab-browser-sidecar-20261011-03`): a turn's MCP files
+- `-03` (aura `c6a9b684c`, image `aura:lab-browser-sidecar-20261011-03`): a turn's MCP files
   survive an `ask_user` pause, and the sandbox child
   `aura-sandbox:lab-browser-sidecar-20261011-03` (base tagged
   `aura-sandbox:lab-browser-base-20261011`) tells the shell to use the
   `browser__agent_browser_*` tools; `agent-browser --version` in that image exits 78 with
   the new text. Existing boxes are replaced on their next Resolve, as for any image change.
-- `-04` (aura `1c1427468`, sandbox still `-03`): the file preview highlights by extension.
+- `-04` (aura `cb8e0356c`, sandbox still `-03`): the file preview highlights by extension.
   The SPA was built in WSL only to embed it in this binary, and the committed dist restored
   afterwards. Checked by eye in the cockpit: `tenant_sandbox_checks.py` from the browser test
   conversation renders with Python highlighting in the light theme, long lines still wrapped.

@@ -1,6 +1,6 @@
 # A pending card keeps its buttons within reach on a phone — local verification
 
-Date: 2026-10-28. Branch `ccr-648b75d9-4hbqnw`, on master `1ea08488`. Report: the operator's
+Date: 2026-10-28. Branch `ccr-648b75d9-4hbqnw`, on master `2bb3ce58`. Report: the operator's
 screenshot of a plugin-install approval on a phone (360 px wide, telemetry footer open). It
 showed the question and the answer field, and below them nothing: no Answer, no Decline, no
 composer, and no scroll that brought them up.
@@ -31,7 +31,7 @@ Playwright 1.64.1 throws "Mouse wheel is not supported in mobile WebKit").
 
 All runs go through the e2e TLS proxy, as in CI, on `chrome`, `mobile-chrome` and `mobile-safari`
 (Playwright WebKit 2370, iPhone 13).
-- Before the fix, against `aura serve` built from `1ea08488`: all three fail. The locked composer
+- Before the fix, against `aura serve` built from `2bb3ce58`: all three fail. The locked composer
   has a viewport ratio of 0, and no box a finger can scroll brings Answer within reach. The
   failure screenshot matches the report.
 - After the fix, all three pass. Answer, Decline, Cancel run and the field are reachable; the

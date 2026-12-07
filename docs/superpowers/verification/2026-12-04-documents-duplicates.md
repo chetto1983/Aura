@@ -1,7 +1,7 @@
 # The duplicates of a document: E2E (2026-12-04)
 
 Task 1 of `docs/superpowers/plans/2026-12-04-documents-paperless-behaviours.md` (spec A2 of
-`docs/superpowers/specs/2026-12-04-documents-and-graph-on-arcadedb-design.md`). Code: `327443b`.
+`docs/superpowers/specs/2026-12-04-documents-and-graph-on-arcadedb-design.md`). Code: `0b95162`.
 Live spec: `web/e2e/documents-duplicates-live.spec.ts`.
 
 This run was not on the lab VM. It used the local Docker stack (operator, 2026-12-04: "Hai docker
@@ -16,11 +16,11 @@ non ti serve la VM").
   - `aura-llama-embed` (EmbeddingGemma-300M Q8_0).
   - Garage v2.6.0, S3 port 3900 and admin port 3903.
   - `aura-ingest` with `.github/compose.ci-web-e2e.yaml` (10 s scan).
-- **Ingest image:** `ghcr.io/chetto1983/aura-ingest:edge`, revision `14089fc`. `make ingest-image`
+- **Ingest image:** `ghcr.io/chetto1983/aura-ingest:edge`, revision `02e4e4b`. `make ingest-image`
   could not run: Docker Hub answered 429 for the `python:3.15-slim-bookworm` base. No file under
-  `services/ingest` or `docker/aura-ingest` changed between `14089fc` and `327443b`, so it is the
+  `services/ingest` or `docker/aura-ingest` changed between `02e4e4b` and `0b95162`, so it is the
   same ingest code.
-- **Aura:** `aura serve` built from `327443b` with the web dist embedded, started by
+- **Aura:** `aura serve` built from `0b95162` with the web dist embedded, started by
   `scripts/web_e2e_ci.sh` (profile `dev`, HTTPS proxy). The operator was seeded by
   `scripts/authula_seed_e2e.go`.
 - **Browser:** the pre-installed Chromium build 1243 under Playwright 1.65.1, which expects 1255.

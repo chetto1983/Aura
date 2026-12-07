@@ -18,7 +18,7 @@ validate cloud prompt caching or enable privacy filtering on normal Aura traffic
 
 - Operator-provided Ubuntu VM: `192.168.101.158`. Commands, builds and SSH after the
   operator's WSL instruction ran through WSL.
-- Running Aura binary: `6a3290e2f84dfcbc85b7dd5d4eb71f4b86e1a8cc`, Go 1.27.2,
+- Running Aura binary: `475390622650299fad0632a7015c2f7c7244b338`, Go 1.27.2,
   image `aura:lab-browser-keepalive-20261012`. The image's older source label does not
   identify the running binary; `aura version` does.
 - Active database-selected route: provider `chatgpt`, model `gpt-6.1-sol`,

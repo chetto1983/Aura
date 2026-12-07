@@ -701,7 +701,7 @@ in that reference file is `[ASSUMED: stale]` against this codebase.
 |---|---|---|---|---|
 | Docker Engine | Sandbox boot preflight (D-03), ArcadeDB/Garage bring-up (D-13) | Not probed this session (research is source-only; no live stack was started) | — | N/A — required, no fallback |
 | ArcadeDB `26.9.1-SNAPSHOT` (digest-pinned) | D-10/D-11's memory plane | Compose service defined (`compose.yaml:587-644`); publishes `2480`/`7687` to loopback already, no CI override needed for that port | pinned by `@sha256:f6e9948e...` | N/A |
-| Garage Admin API `:3903` on loopback | D-11 item 3 wiring, existing 5-plane gate | Already fixed in commit `a3536af5d` (`.github/compose.ci-musr.yaml`) | — | N/A |
+| Garage Admin API `:3903` on loopback | D-11 item 3 wiring, existing 5-plane gate | Already fixed in commit `80b08ccb5` (`.github/compose.ci-musr.yaml`) | — | N/A |
 | `github.com/Authula/authula/plugins/totp` | D-16's forced-first-login harness step | In `go.mod` (imported by `internal/webauth/authula.go:42-43`) | not version-checked this session | N/A |
 | `arcadedb-mcp` sidecar image | D-11 item 3 | Buildable from `docker/arcadedb-mcp/Dockerfile`; also published (`AURA_ARCADEDB_MCP_IMAGE`, referenced in `web-e2e`'s pinned digest, `ci.yml:1631`) | — | Local dev can `docker compose build arcadedb-mcp` |
 
@@ -859,4 +859,4 @@ already documented in install.sh.
 **Research date:** 2026-09-07
 **Valid until:** ~2026-10-07 (30 days) for the architectural claims (stable, internal code);
 the CI-hazard and install.sh findings should be re-checked if either file changes before
-planning begins, since both were mid-flux this session (commit `a3536af5d` landed the same day).
+planning begins, since both were mid-flux this session (commit `80b08ccb5` landed the same day).

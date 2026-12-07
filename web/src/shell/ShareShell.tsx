@@ -22,7 +22,7 @@ import { Button } from '@/components/ui/button';
 //
 // PLACEMENT NOTE (see 37F-14-SUMMARY.md "Deviations" for the full account): the locked target —
 // "the floating overlay cluster at AppShell.tsx:514-517" (a `pointer-events-none absolute` div
-// wrapping VoiceModeToggle + ArtifactsToggle) — was refactored away by commit 3f687e456 ("fix(web):
+// wrapping VoiceModeToggle + ArtifactsToggle) — was refactored away by commit 27c9b0ba5 ("fix(web):
 // contain chat controls and message actions", 2026-07-15), which landed AFTER 37F's research/
 // patterns were mapped. That cluster is now `ChatWorkspaceControls.tsx`, a normal-flow row (no
 // longer `pointer-events-none`). `ShareToggle` mounts there instead, in the same locked order

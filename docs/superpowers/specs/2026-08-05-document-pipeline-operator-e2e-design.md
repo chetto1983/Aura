@@ -194,7 +194,7 @@ license deleting the others.
 ### CP5 — delete then re-upload, after finalize
 
 *Gap: repeat-source ingest. This is the production proof the handoff says is owed for commit
-`7248b5880`.*
+`6efd2c8aa`.*
 
 - **Operator:** wait for the document to disappear from the library, then re-upload the same
   `Clienti.xlsx`.

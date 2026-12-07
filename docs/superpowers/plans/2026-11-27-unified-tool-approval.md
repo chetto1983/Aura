@@ -17,11 +17,11 @@
 **Tech Stack:** Go 1.27, PostgreSQL + sqlc + golang-migrate, pgx, React + Vitest cockpit, telebot.
 
 **Spec:** [docs/superpowers/specs/2026-11-27-unified-tool-approval-design.md](../specs/2026-11-27-unified-tool-approval-design.md):
-- the design at `8ae66ae19`;
+- the design at `9cbeb1def`;
 - the amended "Siblings" paragraph;
-- "Amendments after the plan's three-reviewer validation" items 1–9 (`75f4c36f8`).
+- "Amendments after the plan's three-reviewer validation" items 1–9 (`8b3a85ed6`).
 
-Evidence: `.superpowers/sdd/approval-unify/{current-state-map,hitl-research,builder-check,plan-validation-*-2026-11-27,plan-validation-v2-2026-11-27}.md`. v2 lines were read at `75f4c36f8`. v3 re-read every line it cites at `cc4ceebbf`, and the files #300 changed (`internal/agui/translator.go`, `translator_pause_test.go`, `internal/runner/message_draft_resume.go`, `message_draft_scheduled.go`, `internal/messagedrafts/{edits,validation}.go`) at `origin/master` `2ae083107`. The executor works on a tree that contains #300. Re-read before editing.
+Evidence: `.superpowers/sdd/approval-unify/{current-state-map,hitl-research,builder-check,plan-validation-*-2026-11-27,plan-validation-v2-2026-11-27}.md`. v2 lines were read at `8b3a85ed6`. v3 re-read every line it cites at `d60020ad6`, and the files #300 changed (`internal/agui/translator.go`, `translator_pause_test.go`, `internal/runner/message_draft_resume.go`, `message_draft_scheduled.go`, `internal/messagedrafts/{edits,validation}.go`) at `origin/master` `b483decea`. The executor works on a tree that contains #300. Re-read before editing.
 
 ## v1 → v2 changelog
 
@@ -99,7 +99,7 @@ Finding ids are the reviews': `CR-` code review, `AD-` adversarial, `XS-` cross-
 
 ## v2 → v3 changelog
 
-Source: `.superpowers/sdd/approval-unify/plan-validation-v2-2026-11-27.md` (verdict YELLOW), the controller's rulings, and #300 on `origin/master` (`2ae083107`). Each claim below was re-read at `cc4ceebbf`, or at `2ae083107` for #300's files. No report claim was found wrong; three were incomplete, and the extra sites are folded in (marked "found").
+Source: `.superpowers/sdd/approval-unify/plan-validation-v2-2026-11-27.md` (verdict YELLOW), the controller's rulings, and #300 on `origin/master` (`b483decea`). Each claim below was re-read at `d60020ad6`, or at `b483decea` for #300's files. No report claim was found wrong; three were incomplete, and the extra sites are folded in (marked "found").
 
 **HIGH**
 - **N1** (verified). One predicate, `openParkedTurn`, gates D4.4, D4.5, `deliverLeftoverSteer` and `recordInterruptedRound` (new D24; D4 rewritten; Task 6 files, interfaces and tests). "A turn with a message" is `visibleUserMsg != nil` (D4). A wake with only an `ask_user`, draft or host-review card and no record runs as today. Held steers get `expires_at = NULL` through `Hold` and their own TTL back through `Release` when the parked turn closes. The row is changed, not only the sweep, because `Drain` also skips a row past `expires_at`. Tests: the report's four (`TestPartialAGUIResumeRunsNothingAndKeepsTheQueuedSteer` in Task 7; `TestRuntimeLeftoverSteerDuringAPendingCardIsKept`, `TestWakeWithOnlyADraftCardPendingDeliversItsSteer` and `TestDeferredSteerOutlivingItsTTLDoesNotBreakTheParkedTurn` in Task 6), plus `TestRecordInterruptedRoundSkipsAnOpenParkedTurn` and `TestSteerQueuedBeforeTheContinuationLandsAfterTheApprovedResults`.
@@ -128,7 +128,7 @@ Source: `.superpowers/sdd/approval-unify/plan-validation-v2-2026-11-27.md` (verd
 - **AD-M7** (no downgrade guard found, `runner_resume.go:219-239` verified). v2's rejection is reversed. A reverted binary cannot carry new Go, so the guard lives in the database: Task 1's migration adds a `paused_states` trigger that refuses to resume a `tool_approval` pause whose record is `pending`. A revert that forgets to expire them first fails loudly instead of answering a parked call as if it ran (D1). Task 11 Step 5 writes the release note (a revert ships a data upgrade that expires open records first) and measures the guard. `resume_context` is `jsonb` (`0003_paused_states.up.sql:15`), so the trigger's `->>` holds. The guard is in Task 1, where the migration lands; the closing task carries the note and the measure. Tests: `TestTriggerRefusesResumingAToolApprovalPauseWithAPendingRecord`, `TestTriggerAllowsTheResolveThatDecidesTheRecordFirst`, `TestTriggerIgnoresOtherPauseTypes`.
 
 **LOW**
-- **L1.** D14's and Task 12's AM-2 hedges are deleted; `6d5f72b4c` settled it, and D14 quotes the amended sentence.
+- **L1.** D14's and Task 12's AM-2 hedges are deleted; `ff584c9cd` settled it, and D14 quotes the amended sentence.
 - **L2.** Spec "What done means" no longer says "siblings are dropped": it now states the spec's sibling rule.
 - **L3.** Task 7 Step 3 named D18; it means D2 (busy mapping) and D20. Fixed.
 - **L4.** `Review.Denied` (D7, added in Task 12): the tool source does not park a call the gateway would refuse, so an `ask` policy under `server_production` gives the `no_approver` refusal, not a card (`TestToolSourceDoesNotParkWhatTheGatewayRefuses`).
@@ -137,7 +137,7 @@ Source: `.superpowers/sdd/approval-unify/plan-validation-v2-2026-11-27.md` (verd
 - **Sibling ledger.** `TestStrictLedgerOfASiblingHasOneStartOneEnd` (Task 4).
 - Found: Task 8's new `TestExecToolNeverReturnsAnApprovalRequest` must not spell `gateway_approval_required`, or the anchored grep prints it (report §1, CR-H1 caveat). Written into Task 8 Step 4.
 
-**#300 on `origin/master`** (`8e6a92199`, `67c84e5b9`)
+**#300 on `origin/master`** (`d778eca8f`, `decd34c19`)
 - The translator now reads every contiguous pause of a round and ends the run at the first non-pause event after them. D19 step 4 keeps the pauses last, now as contiguous with nothing after them. `TestPausesAreLastAndContiguous` (Task 3), `TestTranslatorEndsAParkRoundWithEveryCard` (Task 7, a new test file).
 - v2's "a second card never appears in the live stream" (report, "An AG-UI stream that stops at the first pause") no longer holds: #300 already delivers every card of a round in one `RUN_FINISHED`. `ParkedTurn` still commits every pause before any is yielded, for the consumers that stop at the first pause. Task 3's test is renamed `TestConsumerStopAtTheFirstPauseStillRanSiblings`.
 - `translator.go` is 596 lines after #300. It joins the near-cap list, and no task edits it.
@@ -338,7 +338,7 @@ type CallReview struct {
 - **The conditions.** `HasResponder`, `!IsDelegatedDispatch`, an identity, the tool not `isDeferredUnloaded`, and no `text_response` in the batch the gateway source sees. `[G, text_response]` alone keeps today's terminal-exclusivity rejection. Once a draft or host-review call of the same batch parks, the terminal is already dropped (D19), so `[send_email, G, text_response]` parks both and drops the terminal.
 - **The profile.** It is read by each source, not by the park step.
   - **The gateway source** never parks under `server_production`: `Review` is not `Needed` there (D7.7.1, AM-2).
-  - **The tool source** (Phase 2) parks on every profile, `server_production` included. That is the spec as amended at `6d5f72b4c` ("Under `server_production` the gateway source never parks. Tool-sourced approvals keep reaching the operator on every profile"), and today's behavior, where the shell, plugin and cancel challenges reach the operator on every profile.
+  - **The tool source** (Phase 2) parks on every profile, `server_production` included. That is the spec as amended at `ff584c9cd` ("Under `server_production` the gateway source never parks. Tool-sourced approvals keep reaching the operator on every profile"), and today's behavior, where the shell, plugin and cancel challenges reach the operator on every profile.
   - **Except what the gateway would refuse (L4).** `gateway.Review` reports `Denied` when the call would be refused at execution: a deny policy, or D7.7.1 on a gated call (an `ask` policy or a gated tier under `server_production`). The tool source does not park a `Denied` call. It goes to dispatch, and the gateway refuses it with `no_approver` there, so no card is shown that can never run.
 - **The review context.** `withholdForApproval` builds it as `tools.WithOriginConversationID(tools.WithToolCallContext(ctx, a.sessionID, call.ID, a.runDir, a.previewCap), a.originConversationID)`.
 - **The gateway.** `gateway.Review(ctx, spec, raw, key ReservationKey, describer)` reads the session grant on `key.ConversationID`.
@@ -359,14 +359,14 @@ type CallReview struct {
   1. it drops every `text_response` call from the step, as pass 2 does today, and appends `assistant{every other call}` to history;
   2. it yields `Actions.ParkedTurn = &ParkedTurn{Calls, Pauses}` (`json:"-"`), where `Calls` excludes the dropped terminal;
   3. it dispatches the unparked calls through `dispatch`, in model order, with the round's `modelRound`. No terminal reaches `dispatch`, so `runTerminal` (`llm_agent_dispatch.go:160-163`) never yields a final answer ahead of the pauses (N2);
-  4. it yields the pause events, back to back, and nothing after them. Since #300 (`8e6a92199`, on `origin/master`) the AG-UI translator reads every pause of a round and ends the run at the first event that is not one, so the pauses come last, contiguous. #300 already satisfies v2's worry that a second card never reached the stream. `ParkedTurn` additionally commits every pause row before any is yielded, which protects the consumers that stop at the first pause (Telegram, the REPL).
+  4. it yields the pause events, back to back, and nothing after them. Since #300 (`d778eca8f`, on `origin/master`) the AG-UI translator reads every pause of a round and ends the run at the first event that is not one, so the pauses come last, contiguous. #300 already satisfies v2's worry that a second card never reached the stream. `ParkedTurn` additionally commits every pause row before any is yielded, which protects the consumers that stop at the first pause (Telegram, the REPL).
   - `parkRound` returns before the post-dispatch steer drain point (`llm_agent.go:535`), so a park round never drains a steer into a sibling's result.
   - **Dispatch's turn-ending exits, in a park round.** `parkRound` calls `dispatch` with a park-round option, and every exit that could yield ahead of the pauses is suppressed:
     - the terminal-exclusivity rejection (`llm_agent_dispatch.go:46-52`) and `runTerminal` (`:160-163`) are unreachable, because the terminal was dropped in step 1;
     - **a dedup trip** (`:78-85`) today writes its synthetic results to `a.history` only, then calls `maybeRecover` or `finalize`. In a park round it yields those results as `ToolInvocationEnd` events, which the runner persists, and returns without `maybeRecover` or `finalize`, so no final answer precedes the pauses. Otherwise the siblings would reload with the crash stand-in;
     - a consumer stop and an infra error end the round as today; the pause rows are already committed with `ParkedTurn`.
 - **Runner.** On `ParkedTurn` it commits `assistant{Calls}`, every pause row and every record in one `CommitPause` transaction, marks the siblings in `persistedCalls` (D5), and sets `tr.paused` and `tr.parked` (M3). The pause events after it are no-ops, and `flushPause` skips a parked tracker. With `tr.paused` set, `recordInterruptedRound` (`runner_interrupted.go:56-58`) never appends an "interrupted" assistant turn after the parked turn, whether the park round is cancelled during a long sibling or the consumer stops. A sibling's result lands right after, through the normal spill path (R8). It is not inside that transaction, because `AppendTurnTx` cannot spill. A crash between the two gives the sibling the loader's "unknown" placeholder, which is true.
-- **Boundary.** The rule covers every pass-2 source. Drafts and host review join: their siblings run, while their card, edit, resolve routes and answer stay. Their resolve appends the answer after the siblings' results, which `validToolResultGroup` accepts in any order (`store_helpers.go:342-362`). Since #300 (`67c84e5b9`) a draft's answer also carries the operator's edits (`withOperatorEdits`); that is unchanged by this plan.
+- **Boundary.** The rule covers every pass-2 source. Drafts and host review join: their siblings run, while their card, edit, resolve routes and answer stay. Their resolve appends the answer after the siblings' results, which `validToolResultGroup` accepts in any order (`store_helpers.go:342-362`). Since #300 (`decd34c19`) a draft's answer also carries the operator's edits (`withOperatorEdits`); that is unchanged by this plan.
 - **Pass 1.** `ask_user` keeps dropping siblings (map R4).
 - **Accepted limits.**
   - AD-M9: a draft sibling is sent in its resolve, which can be before an accepted call of the same turn runs.
@@ -379,12 +379,12 @@ type CallReview struct {
 - **The repair.** `conversations.ContextConfig.OpenToolCalls map[conversations.OpenCall]struct{}` (`OpenCall` has the same two fields; `conversations` does not import `toolapprovals`, the Runner converts) reaches the five repair call sites of `context.go:196-252`. Today they repair after `toMessages` (`context.go:202,205,219,232,251`), where the seq is gone. So the managed repair runs over the seq-carrying turns first and converts afterwards: `toolPairs[T]` (`store_helpers.go:205-213`) is already generic, and the managed instance becomes a turn-typed one. `appendRecoveredToolResultGroup` (`store_helpers.go:272-290`) adds no stand-in for an open call of **that** assistant turn; a repeated id in an earlier turn still gets its stand-in.
 - The Runner fills it with the keys it is about to run, which are the only open calls a loaded continuation can hold (D4).
 - **The display.** `markAwaitingInput` (`server_display.go:397-412`) reads `displaySnapshotMessage.seq` (`server_display.go:54-56`) and matches `(seq, call id)` for the conversation's `accepted` and `running` records, through a cmd/aura adapter over `toolapprovals.OpenCalls` (renamed from `OpenCallIDs`; it returns `[]CallKey`). Plain `ask_user` pending pauses keep today's bare-id set: they are outside this project and have no record.
-- **The closed list.** `askuser.(*Store).ListClosedToolApprovalCallsForIdentity` returns `[]askuser.ClosedCall{PauseToken, ToolCallID string; AssistantSeq int; Status string}` for the records that ended declined, expired, not_run, cancelled or unknown, read from the record alone (it outlives its pause row), and the snapshot marks only the call at that seq. (Named `ListDeclinedToolApprovalCallsForIdentity` / `DeclinedCall` when written; widened and renamed by 98f4f329f.)
+- **The closed list.** `askuser.(*Store).ListClosedToolApprovalCallsForIdentity` returns `[]askuser.ClosedCall{PauseToken, ToolCallID string; AssistantSeq int; Status string}` for the records that ended declined, expired, not_run, cancelled or unknown, read from the record alone (it outlives its pause row), and the snapshot marks only the call at that seq. (Named `ListDeclinedToolApprovalCallsForIdentity` / `DeclinedCall` when written; widened and renamed by 716b13875.)
 - **The web fold.** `refuseDeclinedCall` (`web/src/chat/ExternalStoreChat_folds.ts:121-145`) has no seq, and already refuses to paint when more than one call in the thread carries the id ("the wrong call painted is worse than none"). That guard is the safe variant: it moves to `tool_call_id`, and a test pins that a repeated id paints nothing. The reload then paints the right one from the server's keyed set.
 
 **D21. Accepted TTL (M1).** `acceptedRunWindow = 30 * time.Minute`, the drafts' review window (`llm_agent_message_draft.go:44`).
 - **From when.** The window counts from the moment the last card of the parked turn is decided: `lastDecidedAt` = the latest of the turn's records' `decided_at` and the `resumed_at` of the turn's other pauses (drafts and host review have no record; their pause rows do). A turn with a card still pending has no window running: accepting A and then B 31 minutes later runs both.
-- **Who applies it.** The continuation (D4.2), and the approval expiry sweep (`approval_expiry.go`, via `settleStaleRecords`, named `closeStaleAccepted` until FW1 d2ead6e2a, which also made it recover running records). Both read `parkedTurnState` (D24). `StaleAccepted` returns candidates by `decided_at`; the Go side groups them by turn and keeps only turns with no pending card and `lastDecidedAt` before the cutoff. No new environment variable.
+- **Who applies it.** The continuation (D4.2), and the approval expiry sweep (`approval_expiry.go`, via `settleStaleRecords`, named `closeStaleAccepted` until FW1 8a84d92af, which also made it recover running records). Both read `parkedTurnState` (D24). `StaleAccepted` returns candidates by `decided_at`; the Go side groups them by turn and keeps only turns with no pending card and `lastDecidedAt` before the cutoff. No new environment variable.
 
 **D22. Hooks (AM-6).** During the prelude, `LlmAgent.approvedRun` holds the approved ids. When `dispatch`'s `BeforeTool` loop (`llm_agent_dispatch.go:62-72`) gets a non-nil answer for one of them, it never applies the rewrite. It records a veto result with the hook-refusal text and `Refused: true`. The runner's End handler then moves the record `running → not_run`.
 
@@ -590,7 +590,7 @@ type CallReview struct {
   - `llm_agent_construct.go:105`: `ParkApprovals`.
 - Test:
   - `internal/agent/llm_agent_approval_test.go`, `internal/agent/llm_agent_park_test.go`;
-  - **Tests that pin dropped siblings.** Measured at `75f4c36f8` across `internal/agent`, `internal/runner`, `internal/agui`, `cmd/aura` and `web/src`, only `internal/agent/llm_agent_pause_test.go:135-170` (`TestPause_IntraTurnExclusivity`) asserts it. That test is pass 1 (`ask_user`), and it stays as is. The pass-2 tests (`llm_agent_host_review_test.go:57`, `llm_agent_message_draft_test.go:51`) park a single call and pin no sibling. No existing test changes; the new tests below pin "siblings run";
+  - **Tests that pin dropped siblings.** Measured at `8b3a85ed6` across `internal/agent`, `internal/runner`, `internal/agui`, `cmd/aura` and `web/src`, only `internal/agent/llm_agent_pause_test.go:135-170` (`TestPause_IntraTurnExclusivity`) asserts it. That test is pass 1 (`ask_user`), and it stays as is. The pass-2 tests (`llm_agent_host_review_test.go:57`, `llm_agent_message_draft_test.go:51`) park a single call and pin no sibling. No existing test changes; the new tests below pin "siblings run";
   - **Comments.** `llm_agent_pause.go:97-99` and `runner_persist.go:46` say the assistant message is rewritten to the pause calls. That becomes true of pass 1 only;
   - `internal/swarm/swarm_park_test.go`, `internal/cron/handlers/agentjob_park_test.go`.
 
@@ -749,7 +749,7 @@ type CallReview struct {
   - `internal/agent/llm_agent.go:216-238`: the prelude after `OnTurnStart`, with `modelRoundOrdinal.next`, before the round loop's first `drainSteer` (`:312`);
   - `llm_agent_construct.go`: `ApprovedCalls []tools.ApprovedCall`;
   - `llm_agent_dispatch.go:62-72`: D22;
-  - `internal/runner/tool_approval_run.go`: `prepareParkedTurn`, `settleStaleRecords` (written as `closeStaleAccepted`; renamed by FW1 d2ead6e2a);
+  - `internal/runner/tool_approval_run.go`: `prepareParkedTurn`, `settleStaleRecords` (written as `closeStaleAccepted`; renamed by FW1 8a84d92af);
   - `internal/runner/tool_approval_resume.go`: `releaseIfClosed` after a decline or an expiry;
   - `runner.go:218-300`: `prepareParkedTurn` before `appendUserTurn`, its open calls into `cfg`, its approved calls into `buildAgent`;
   - `runner_steer.go:153-187`: `deliverLeftoverSteer` skips `Drain` and calls `Hold` while `openParkedTurn` holds;
@@ -789,7 +789,7 @@ type CallReview struct {
     - `TestRepairGivesNoStandInToAnOpenCall`: `assistant{A,G}, tool(A)` with `{seq, G}` open stays as is.
     - `TestRepairStillRecoversAClosedDanglingCall`.
     - `TestRepairKeysTheOpenCallByItsTurn` (XS-G3): `G` dangling at seq 4 and open at seq 9; seq 4 gets its stand-in, and seq 9 none.
-    - `TestManagedAndDisplayRepairAgree`: the same fixture through `LoadManagedHistory` and `LoadDisplayTurns` gives the same pairs. 4443340e7 replaced it with the db_integration `TestManagedAndDisplayLoadersAgree` in `store_display_integration_test.go`, which runs the fixture through the Store and both loaders.
+    - `TestManagedAndDisplayRepairAgree`: the same fixture through `LoadManagedHistory` and `LoadDisplayTurns` gives the same pairs. b14f17f9e replaced it with the db_integration `TestManagedAndDisplayLoadersAgree` in `store_display_integration_test.go`, which runs the fixture through the Store and both loaders.
   - `llm_agent_approved_test.go`:
     - `TestApprovedCallRunsBeforeTheFirstModelCall`.
     - `TestApprovedCallsRunAsOneBatch` (AD-H3 sc. 4): two accepted calls yield both Starts before either `Execute` runs.
@@ -868,7 +868,7 @@ type CallReview struct {
 
 **Interfaces:**
 - Produces:
-  - `askuser.(*Store).ListClosedToolApprovalCallsForIdentity(ctx, conversationID, identityID string) ([]askuser.ClosedCall, error)`, with `type ClosedCall struct { PauseToken, ToolCallID string; AssistantSeq int; Status string }` (D20, XS-G3; written as `ListDeclined…`/`DeclinedCall`, renamed by 98f4f329f);
+  - `askuser.(*Store).ListClosedToolApprovalCallsForIdentity(ctx, conversationID, identityID string) ([]askuser.ClosedCall, error)`, with `type ClosedCall struct { PauseToken, ToolCallID string; AssistantSeq int; Status string }` (D20, XS-G3; written as `ListDeclined…`/`DeclinedCall`, renamed by 716b13875);
   - the approval item's JSON field `tool_call_id`;
   - the TS field `readonly tool_call_id?: string`.
 
@@ -1051,7 +1051,7 @@ Each task deletes what its change makes dead and fixes every test that reference
   - `TestUnauthorizedDestructiveCommandIsRefused`, on every profile.
   - `TestAuthorizedDestructiveCommandRunsAndSaysWhere`: the preview starts with `[Aura ran it in /workspace/…]`.
   - `TestHeadlessShellRefusalIsARefusal`: the ledger carries `gateway_verdict=deny`.
-  - `TestToolSourceParksUnderServerProduction` (D14, spec at `6d5f72b4c`): under `server_production`, with a person present, a destructive command parks one card; the gateway source parks nothing for the same call.
+  - `TestToolSourceParksUnderServerProduction` (D14, spec at `ff584c9cd`): under `server_production`, with a person present, a destructive command parks one card; the gateway source parks nothing for the same call.
   - `TestToolSourceDoesNotParkWhatTheGatewayRefuses` (L4): under `server_production` with an `ask` policy on `shell_exec`, a destructive command shows no card; dispatch returns the gateway's `no_approver` refusal, and no record is written.
   - `TestAskPolicyOnShellGivesOneCardWithOptions`: closes D16 for the shell.
   - `TestShellReviewAfterACdSiblingDoesNotRunInTheOldCwd` (N3): `[shell_exec "cd proj", shell_exec "rm -rf build"]`. The `cd` runs in the park round, and the card shows the pre-`cd` cwd. On accept, `rm` is not executed: the result is the D23 refusal naming both directories, and the fake box receives no exec for the `rm`.

@@ -9,7 +9,7 @@ All openai-go `file:line` below are relative to `D:\tmp\openai-go`; all Aura one
 
 ## 0. The premise is two days stale — the replacement already happened
 
-Commit **`f874d52e7` (2026-08-27, on `origin/master`)** "Replace Aura's bespoke OpenAI SSE/request
+Commit **`76b2ff4b8` (2026-08-27, on `origin/master`)** "Replace Aura's bespoke OpenAI SSE/request
 accumulator with the pinned official openai-go client" deleted `internal/llm/openai_compat/sse.go`
 (194 LOC), `accumulate.go` (100), `usage.go` (56), `internal/llm/models.go` (53) and their tests
 (sse_test 435, accumulate_test 193, models_test 85, client_reasoning_wire_test 182,
@@ -34,7 +34,7 @@ spike sources under `.claude/skills/spike-findings-Aura/sources/`. `openai_compa
 `internal/agent/llm_agent_stream_retry.go:12,91,106,154`. Everything else targets the neutral
 `llm.Client` interface (`internal/llm/client.go:103-105`) and the `llm.Chunk`/`Request`/`Config` types.
 
-## 1. What `internal/llm` implements today (post-`f874d52e7`)
+## 1. What `internal/llm` implements today (post-`76b2ff4b8`)
 
 | Capability | Where (file:line) | Status |
 |---|---|---|
@@ -118,7 +118,7 @@ Two cosmetic swaps are possible but not recommended: aliasing `llm.ReasoningEffo
 emitting tool calls via `JustFinishedToolCall` mid-stream changes observable ordering for every
 consumer of `llm.Chunk.ToolCall` (agent, agui, telegram).
 
-**Risks / behaviour changes already in force since `f874d52e7` that nobody has measured live:**
+**Risks / behaviour changes already in force since `76b2ff4b8` that nobody has measured live:**
 1. **SDK retries must stay at 0 while the idle middleware exists.** With `WithMaxRetries(>0)`,
    `shouldRetry(req, nil, err)` returns true for a nil response (`requestconfig.go:397-400`), so
    the middleware-converted 400/401/403 would be retried as "connection errors", and `Retry-After`
@@ -157,6 +157,6 @@ consumer of `llm.Chunk.ToolCall` (agent, agui, telegram).
   against the 85 % floor before closing.
 
 What this inventory does NOT show: any live measurement — every "covered" row is read from source,
-and `f874d52e7` was merged with unit tests only. The SDK is a good fit for exactly the part it now
+and `76b2ff4b8` was merged with unit tests only. The SDK is a good fit for exactly the part it now
 owns; the remaining 2,000 LOC are Aura's provider policy, and no library on the shelf provides
 OpenRouter+llama.cpp reasoning/pricing/capability semantics behind a neutral interface.

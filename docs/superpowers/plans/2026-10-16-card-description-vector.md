@@ -1,20 +1,20 @@
 # Card description vector implementation plan
 
-**Status (2026-11-27, verified on code):** PARTIAL. Tasks 0-9 landed (6a8f1aaf9..97fec747e, b026a5c4d) and 97fec747e is on origin/master; Task 10 (count appliance media, publish edge, upload `.go`/`.tsx` on the lab VM, `verification/2026-10-16-card-description-vm.md`) has no artifact and is open (live run).
+**Status (2026-11-27, verified on code):** PARTIAL. Tasks 0-9 landed (5bd5fc8f6..97fec747e, 749740998) and e07dfee72 is on origin/master; Task 10 (count appliance media, publish edge, upload `.go`/`.tsx` on the lab VM, `verification/2026-10-16-card-description-vm.md`) has no artifact and is open (live run).
 
 **Earlier status (2026-10-16):** PARTIAL.
-- **Landed on master:** Tasks 0 to 8, in 6a8f1aaf9, 84ac521f0, bba43ff65, 39a9f7290, 8ec1df3ed,
-  a70640dad, b33096b3d, 003fd665d, 97fec747e, and, after the operator's ruling on the route,
-  the PRD amendment before b026a5c4d and b026a5c4d itself. The measurements before them are
-  6334cfb1e, 81cae63d9 and 0c48e281d, and the spec is bddef47d0 and 88f0a1557.
+- **Landed on master:** Tasks 0 to 8, in 5bd5fc8f6, 432385d46, cdf8e279d, 5ab35bfa0, 45f71aa65,
+  2b55769be, 910e911c2, f6c40425e, e07dfee72, and, after the operator's ruling on the route,
+  the PRD amendment before 749740998 and 749740998 itself. The measurements before them are
+  f579552ed, d2c1a2e05 and f759f152d, and the spec is 0b39af379 and 1e5e8efcc.
 - **Measured:**
   - The ingest suite is 218/218 in an image built from master.
   - The billed media calls fall from two to one per re-run of `_extract`.
   - cocoindex 1.0.25 kept every memo: 0 re-extractions over 6,035 files.
   - Acceptance 3: one pass through the real ingest reproduced the five sets exactly
     (verification file, "Through the ingest").
-- **Final review** (headless opus, read-only, range 84ac521f0..97fec747e): "with fixes", no
-  Critical. Every finding was fixed test-first in one pass, in 4b866593e, the assets and web
+- **Final review** (headless opus, read-only, range 432385d46..97fec747e): "with fixes", no
+  Critical. Every finding was fixed test-first in one pass, in da62b893f, the assets and web
   commits after it, and the ingest commit that closes the pass:
   - PDF titles ending in a source extension were dropped (Important).
   - An extensionless file's refusal named nothing (Important).
@@ -67,7 +67,7 @@ operator on 2026-10-16; decisions 3 and 5 amended while planning).
 
 ## Review Focus
 
-1. **A card with invalid UTF-8 in it** (the SICK PDF before a70640dad). Go's JSON encoder writes
+1. **A card with invalid UTF-8 in it** (the SICK PDF before 2b55769be). Go's JSON encoder writes
    U+FFFD, so the card and the description must still agree line for line.
 2. **A legacy `.xls` or `.ods`.** Its description must come from the converted file, as its card
    does. A raw `.xls` describes itself as "file, 6 KB".
@@ -98,7 +98,7 @@ operator on 2026-10-16; decisions 3 and 5 amended while planning).
   a file keeps the description of the route that first read it.
 - Ruling: in the billed-memo test a changed content type stands in for changed `_extract`
   code. Both re-run `_extract` with the bytes and the name unchanged.
-- Ruling: the billed-memo PRD paragraph (003fd665d) landed after its code (b33096b3d), not
+- Ruling: the billed-memo PRD paragraph (f6c40425e) landed after its code (910e911c2), not
   before. The measurement came from that commit's own RED test.
 - A cross-encoder rerank is not a lever here: the operator had already rejected it (spike 070,
   23 s per 15 documents on CPU).
@@ -119,22 +119,22 @@ operator on 2026-10-16; decisions 3 and 5 amended while planning).
 
 ## Tasks
 
-- [x] **Task 0: PRD amendment.** 6a8f1aaf9 records the five-set measurement and its perimeter.
-- [x] **Task 1: cocoindex 1.0.25.** 84ac521f0. A catch-up over three libraries printed
+- [x] **Task 0: PRD amendment.** 5bd5fc8f6 records the five-set measurement and its perimeter.
+- [x] **Task 1: cocoindex 1.0.25.** 432385d46. A catch-up over three libraries printed
   `[extract]` 0 times on 6,035 files.
-- [x] **Task 2: `Description()` and `aura-filecard -json`.** bba43ff65.
-- [x] **Task 3: source extensions owned by Go, and an honest source card.** 39a9f7290.
-- [x] **Task 4: uploads accept source files.** 8ec1df3ed: the gate, the derived presign list,
+- [x] **Task 2: `Description()` and `aura-filecard -json`.** cdf8e279d.
+- [x] **Task 3: source extensions owned by Go, and an honest source card.** 5ab35bfa0.
+- [x] **Task 4: uploads accept source files.** 45f71aa65: the gate, the derived presign list,
   the web client, and the named refusal.
-- [x] **Task 5: encrypted PDF metadata.** a70640dad. `scheda_sick.pdf` cards as
+- [x] **Task 5: encrypted PDF metadata.** 2b55769be. `scheda_sick.pdf` cards as
   "Titled: DATA SHEET".
-- [x] **Task 6: billed media calls keyed on content.** b33096b3d, with the PRD in 003fd665d.
+- [x] **Task 6: billed media calls keyed on content.** 910e911c2, with the PRD in f6c40425e.
   The tests in `test_billed_media_memo.py` went RED at two calls each, then GREEN.
-- [x] **Task 7: the ingest embeds the description.** 97fec747e. RED twice: on the missing
+- [x] **Task 7: the ingest embeds the description.** e07dfee72. RED twice: on the missing
   `Card`, then on a document vector still made from the card. Ingest suite 220/220.
-- [x] **Task 7b: only a changed file is read again.** b026a5c4d, after the operator's ruling.
+- [x] **Task 7b: only a changed file is read again.** 749740998, after the operator's ruling.
   RED on the `-fingerprint` call the lifespan made, then GREEN; ingest suite 218/218.
-- [x] **Task 8: acceptance 3 through the real ingest.** An image built at 97fec747e
+- [x] **Task 8: acceptance 3 through the real ingest.** An image built at e07dfee72
   (`aura-ingest:desc`) made one pass over each `cb-arcade` library: `[extract]` once per file;
   one embedding per card plus the 97 passages of newly readable extensions; no other passage
   re-embedded; no paid call. The five sets reproduced the in-place numbers exactly.

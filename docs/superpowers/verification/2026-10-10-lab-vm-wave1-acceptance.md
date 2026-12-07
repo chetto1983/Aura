@@ -1,8 +1,8 @@
 # Wave 1 on the lab VM: tool approval policy and the work board
 
 Date: 2026-10-10. Lab VM `192.168.101.158`, the appliance stack under `/opt/aura`, profile
-`single_user_hardened`, `AURA_MUSR_ISOLATION=true`. Image `9574e11c3` until 13:43 UTC, then
-`db4e9ec19`, which the updater applied mid-run. Model: `gemma4:31b-cloud` through Ollama, the
+`single_user_hardened`, `AURA_MUSR_ISOLATION=true`. Image `55fe5dafb` until 13:43 UTC, then
+`47c42b1e3`, which the updater applied mid-run. Model: `gemma4:31b-cloud` through Ollama, the
 deployment-wide route the operator chose for this run. Identity: the operator's own.
 
 The driver was an SSE script against `POST /agent/run` with the operator's session cookies, one
@@ -58,7 +58,7 @@ on this model.
 | 3 | `POST /cards` answers 500: what the widget shows, the temporary card, the server id on success | **Measured (Playwright, 13:50).** The provider shows "The board is not available right now." and reloads. The editor stays open on a phantom "New card" that stays in the widget until the page is reloaded; the server holds nothing. A successful add then reconciles: the edit's `PUT` carried the server's id. |
 | 4 | "delete the card about the old server": a card, the delete after accept | **Passed** (13:40, twice, the policy 3 runs). The card reads "Approve board (risk=destructive)? … args: action, id". It names neither the card nor its label. |
 
-**The "Discuss in chat" draft** (`f013b582a`, measured on `db4e9ec19`, 13:48, three runs). The
+**The "Discuss in chat" draft** (`f15c59b23`, measured on `47c42b1e3`, 13:48, three runs). The
 draft now names the board, the card's id and its column. `board` was the model's second call in
 every run, after `tool_search`, and no run reached for Linear. Input tokens were 57k, 82k and
 68k, against 104k for the morning's turn with the old draft.
@@ -85,7 +85,7 @@ every run, after `tool_search`, and no run reached for Linear. Input tokens were
 11. The updater failed a whole run (exit 1) at 13:38. It had pulled `whatsapp-mcp:latest`, but
     the `up` after the pull went back to the registry (`pull_policy: always`), stalled, and
     `set -e` ended the tick. The cockpit's modal showed an alarming error. At 14:29 the box
-    image's pull stalled and was skipped. Fixed in `bcd5d8420`: one retry per pull, and
+    image's pull stalled and was skipped. Fixed in `2cf4a96a4`: one retry per pull, and
     `--pull missing` on the apply's `up`. Not yet applied on the VM. The idle check also
     reported nobody using Aura while API turns were running.
 12. **Five browsers exhausted the box** during policy 4: prd.md §12, "Five browsers in two
@@ -95,7 +95,7 @@ every run, after `tool_search`, and no run reached for Linear. Input tokens were
     the browser.
 14. The bridge's list of browsers outlives the box's idle shutdown. The cap's first three closes
     were no-ops on browsers already gone, and the model was told it had closed them.
-15. Neither gemma run closed a browser session: none of the 7 opens on `16602b330` was
+15. Neither gemma run closed a browser session: none of the 7 opens on `2d9b88151` was
     followed by a close, even with the close line in the result.
 
 ## The browsers of policy 4
@@ -120,11 +120,11 @@ Read back while the box drained:
 
 Three agent-browser daemons whose browser never launched were still in the box at 14:02.
 
-Fixed in `16602b330`: the bridge keeps at most three browsers per box and closes the least
+Fixed in `2d9b88151`: the bridge keeps at most three browsers per box and closes the least
 recently used one, never one the operator holds. `agent_browser_open` carries the close rule in
 its description and its result. Idle browsers close after three minutes.
 
-## The same runs on `16602b330`
+## The same runs on `2d9b88151`
 
 The updater applied `aura` at 14:29:44, but its pull of the box image timed out at 14:29:27
 (GHCR, `timeout awaiting response headers`) and was skipped, so the box kept the old script.

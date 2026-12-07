@@ -5,7 +5,7 @@
   static check retired in the PR that deletes it (plan task C3).
 - **Measurement this rests on:** [`docs/superpowers/verification/2026-11-25-ci-test-inventory.md`](../verification/2026-11-25-ci-test-inventory.md)
 - **Supersedes:** `.github/manual_test_tiers.txt` and the static check in `cmd/aura/tier_runners*_test.go`
-  (`3e83b15`, `cb5a571`, `35ee3d2`, `442c205`), once the ledger is green on `master` (§8).
+  (`0904746`, `ccb6b4f`, `c70748c`, `57935a9`), once the ledger is green on `master` (§8).
 - **Operator decisions already taken (2026-11-25):** the 15 `unwired — owner decision pending` entries all
   run in CI; the asset round-trip uses a synthetic file, not a corpus; the static check is retired when the
   ledger works; no test may go unnoticed. For JavaScript that rests on a lint rule as well as on the
@@ -224,12 +224,12 @@ stack and landed as its own commit on `ccr-d742c0b3-jvadt4`.
 
 | Test | Why it failed | Fix |
 |---|---|---|
-| `TestAssetObjectStoreCrossDenyLive` | asserted the shared-bucket fallback the F-007 fix removed | asserts the fail-closed `pgx.ErrNoRows` (`2608dcd`) |
-| `TestProvisioningSagaResumable` | raw count hidden by migration 0087's RLS; then goleak on the admin client's keep-alive | counts through `db.WithIdentityTxRaw`; closes idle conns (`5c1be89`) |
-| `TestServeSmoke` | strict default profile refuses the CI's sample keys; 45 s wait on a dead daemon | boots `AURA_PROFILE=dev` like `web_e2e_ci.sh`; fails when the process exits (`f45fd37`) |
-| `TestAssetRoundTripKeepsTheOriginal` | Windows-host fixture, skip-as-green; the retired `local` identity; a 3-minute wait for processing that moved to the ingest sidecar | synthetic payload, a provisioned identity torn down by the production port, `accepted` + sha256 asserted, no skips (`044af43`) |
-| `TestMemoryCaptureLive_*` | the auto-title worker took the scripted tool turn from the shared fake client; unbounded waits hung 10 minutes | `agenttest.TitleClient`, waits bounded by `withinFor` (`954d17a`) |
-| `pim_mail_e2e` A1 | vacuous: no provider here can write a calendar | asserts the calendar-write refusal (`c837967`) |
+| `TestAssetObjectStoreCrossDenyLive` | asserted the shared-bucket fallback the F-007 fix removed | asserts the fail-closed `pgx.ErrNoRows` (`fe88e24`) |
+| `TestProvisioningSagaResumable` | raw count hidden by migration 0087's RLS; then goleak on the admin client's keep-alive | counts through `db.WithIdentityTxRaw`; closes idle conns (`27dce8a`) |
+| `TestServeSmoke` | strict default profile refuses the CI's sample keys; 45 s wait on a dead daemon | boots `AURA_PROFILE=dev` like `web_e2e_ci.sh`; fails when the process exits (`0fc5a53`) |
+| `TestAssetRoundTripKeepsTheOriginal` | Windows-host fixture, skip-as-green; the retired `local` identity; a 3-minute wait for processing that moved to the ingest sidecar | synthetic payload, a provisioned identity torn down by the production port, `accepted` + sha256 asserted, no skips (`f04395f`) |
+| `TestMemoryCaptureLive_*` | the auto-title worker took the scripted tool turn from the shared fake client; unbounded waits hung 10 minutes | `agenttest.TitleClient`, waits bounded by `withinFor` (`ecc398a`) |
+| `pim_mail_e2e` A1 | vacuous: no provider here can write a calendar | asserts the calendar-write refusal (`80c0afe`) |
 
 Not a test defect: `backup_live` needs a `pg_dump` matching the server (18), as `docker/aura/Dockerfile`
 installs; it passes with one. `pim_contract_live` passes against the GreenMail-backed PIM given a token

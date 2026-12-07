@@ -1,6 +1,6 @@
 # Signing an account in again keeps its watch: 2026-11-03
 
-Scope: lab VM .158, updated from the cockpit to Aura `7af458618` (fix `d5c12fc95`). Every workflow on that SHA was green.
+Scope: lab VM .158, updated from the cockpit to Aura `2fbffe03e` (fix `34dcd2771`). Every workflow on that SHA was green.
 The person pressed «Ricollega» on the Gmail account. The figures come from the scheduler, the verdict, correction and
 cursor tables, and the identity's ArcadeDB database. They are counts and timestamps only.
 

@@ -1,6 +1,6 @@
 # Claude deferred tools: wire probe, 2026-11-28
 
-Probe: `spikes/anthropic-provider/probe-defer/` (f7b99368e, dc2111e30). Model `claude-sonnet-5-5`, Messages API
+Probe: `spikes/anthropic-provider/probe-defer/` (98740e360, 8c2da35db). Model `claude-sonnet-5-5`, Messages API
 with the binding beta header and adaptive thinking, operator's Console key (read from a scratch file deleted after
 the run, never logged). Three runs, about $0.06 billed in total. Logs: the SDD workspace
 `probe-defer-run.log`, `probe-defer-run2.log`.

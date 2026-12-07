@@ -3,7 +3,7 @@
 Date: 2026-10-30
 Status: **approved by the operator on 2026-10-30**, who asked for the implementation before the
 lab VM was available. Found by a code read during the productivity-repositories read
-(`docs/productivity-repos-behaviours-2026-10-30.md`), at `de1c428`. Step 0's deterministic part,
+(`docs/productivity-repos-behaviours-2026-10-30.md`), at `03a232e`. Step 0's deterministic part,
 the gateway's verdict, was measured in-process the same day (prd.md §5): today the erasure is
 allowed with no approval. The lab-VM part of step 0, and A4, are still owed.
 Plan: `docs/superpowers/plans/2026-10-30-headless-memory-erase.md`.
@@ -121,7 +121,7 @@ which keep the past; that cost has no measured reason.
 
 ## 7. What this does not show
 
-- **Nothing was run.** The path in §1 is read from code at `de1c428`.
+- **Nothing was run.** The path in §1 is read from code at `03a232e`.
 - **Model behaviour.** Whether a model actually follows an injected "forget" is not known; step 0.2
   reports it, and no gate depends on it.
 - **Attacks beyond this tool.** Whether a headless run can do other irreversible damage through a

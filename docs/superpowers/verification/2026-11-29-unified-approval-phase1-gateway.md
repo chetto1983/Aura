@@ -1,7 +1,7 @@
 # Live check: unified tool approval, Phase 1 (gateway calls)
 
 Date: 2026-11-29. Lab VM, profile `single_user_hardened`, after the operator applied the update:
-aura `667ec3ff9`, which contains the whole of Phase 1 (Tasks 1-11 of
+aura `8b18f6054`, which contains the whole of Phase 1 (Tasks 1-11 of
 `docs/superpowers/plans/2026-11-27-unified-tool-approval.md`). Model route: `claude-sonnet-5-5`.
 Driven from the operator's own Chrome (cockpit and Telegram Web), on the operator's instruction;
 measured from `aura.conversation_turns`, `aura.tool_approvals`, `aura.tool_invocations` and the
@@ -75,15 +75,15 @@ keyboard, the call ran once, and the model reported the board empty. **PASS.**
 
 ## Gates on the pushed SHAs
 
-- `667ec3ff9`: every workflow green except `CI` → "Critical mutation testing", where
+- `8b18f6054`: every workflow green except `CI` → "Critical mutation testing", where
   `parked_turn_run` scored 63.93% (78/122). `gateway_review` 85.11%, `parked_turn_open` 75.47%.
-- `0070e495a` pins the 28 real survivors (16 were equivalent, 7 of them removed as redundant
+- `8eb5fa07b` pins the 28 real survivors (16 were equivalent, 7 of them removed as redundant
   code); measured locally at 104/121 = 85.95%, three more pinned after. CI's run on that SHA is the
   measurement of record.
 - Owned-surface coverage on a disposable database: 56,412/63,810 = 88.41%; `internal/toolapprovals`
   99/105 = 94.29%.
 - The revert guard (AD-M7): `TestTriggerRefusesResumingAToolApprovalPauseWithAPendingRecord` passed
-  on a disposable database at `7ae9169ab`.
+  on a disposable database at `41462491a`.
 
 ## Defects found
 
@@ -97,11 +97,11 @@ keyboard, the call ran once, and the model reported the board empty. **PASS.**
    snapshot without them)" and "list declined approvals" with `context canceled` follow every turn
    end. The snapshot was being replaced; nothing was lost.
 
-## Re-check after the fixes (aura `24602e376`, applied 09:05 UTC)
+## Re-check after the fixes (aura `ed3a99014`, applied 09:05 UTC)
 
-The fixes: `d2af6d743` (migration 0163 `conversation_turns.held`, set only on a held call's tool
-turn; live outcome `held`; the snapshot reads it), `d8825d701` (no WARN on a cancelled snapshot
-read), `48a4cd1d6` (a Claude stream cut by the caller's deadline names it).
+The fixes: `5a7b403f0` (migration 0163 `conversation_turns.held`, set only on a held call's tool
+turn; live outcome `held`; the snapshot reads it), `cb724d607` (no WARN on a cancelled snapshot
+read), `3bb0a49f9` (a Claude stream cut by the caller's deadline names it).
 
 - **Defect 1, fixed.** A new chat (`01a2268d-…`) repeated case 2's parallel batch. Live, the held
   search read **"Non eseguita"** next to the card; after a page reload it still did. In the database
@@ -119,7 +119,7 @@ on every path measured: one card, one execution, the decline and the held call a
 specified texts, the held call labelled as not run live and after a reload, no orphan ledger rows,
 and the model's work cut from 7 calls / 80 s to 3 calls / 28 s. The first pass scored 9.5 for
 defect 1. What keeps it off 10: defect 2's cause is unknown, and the update dialog named the running
-version (`0070e495a`) rather than the one it installed (`24602e376`).
+version (`8eb5fa07b`) rather than the one it installed (`ed3a99014`).
 
 ## Not shown
 

@@ -63,7 +63,7 @@ func TestRuntimeAssetProcessingQueueEnqueuesDocumentJob(t *testing.T) {
 }
 
 // TestAssetProcessingIngestionJobRequestSetsIdentityID guards against the
-// 8d2701bd1 regression: identity_id was written into the untyped Payload
+// 907e1ee40 regression: identity_id was written into the untyped Payload
 // map but never onto the request struct's own IdentityID field, so
 // createIngestionJobParams (internal/documents/jobs_store.go) rejected
 // every asset with "invalid ingestion job identity id \"\"" and finalize

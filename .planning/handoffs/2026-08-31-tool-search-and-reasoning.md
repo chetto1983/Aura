@@ -8,25 +8,25 @@ NOT to ship. Everything below is measured; where it is not, it says so.
 
 | commit | what |
 |---|---|
-| `ebcb94f9a` | `shell_poll`/`shell_kill` promoted to always-active (+242 tok) |
-| `39c677d87` | `memory_merge_entities` hidden so memory earns an always-loaded MCP slot |
-| `b578ff3ec` | box images published to GHCR, pinned in `install.sh`, `make sandbox-images` |
-| `56f341a9e` | an un-ingested document library returns empty, not HTTP 500 |
-| `5216704de` | WARN when an MCP server is skipped for want of a grant owner |
-| `12a332029` | first operator gets object store, filesystem roots, box, MCP remount |
-| `40821c37e` | box destroyed when the identity is deprovisioned |
-| `b14f03382` | public-mutation idempotency owned by an identity that survives |
-| `b40d333c4` | `aura doctor` probes MCP with operator credentials |
-| `b2b954d90` | adaptive reasoning is provider-agnostic |
-| `50b3006ea` | the completion critic gate says when it vetoes |
-| `dd8a3186a` | amendment #202 plus three false doc statements corrected |
-| `dd3fe8652` | held-out measurement harness for the tool-search ranker |
-| `4b1266ef8` | this handoff |
-| `8fe5f9a76` | migration 0113: the last three blocking identity references cascade |
-| `d6ebf07a8` | live-schema contract test pinning that nothing blocks an identity delete |
-| `d117ab2d0` | three assertions Windows cannot represent, guarded |
+| `834ed2b38` | `shell_poll`/`shell_kill` promoted to always-active (+242 tok) |
+| `21670baff` | `memory_merge_entities` hidden so memory earns an always-loaded MCP slot |
+| `abc0ec8c8` | box images published to GHCR, pinned in `install.sh`, `make sandbox-images` |
+| `f1b606b47` | an un-ingested document library returns empty, not HTTP 500 |
+| `bc83ef9ab` | WARN when an MCP server is skipped for want of a grant owner |
+| `a755b88d2` | first operator gets object store, filesystem roots, box, MCP remount |
+| `1e79a3046` | box destroyed when the identity is deprovisioned |
+| `e9fa59ceb` | public-mutation idempotency owned by an identity that survives |
+| `bac6c655d` | `aura doctor` probes MCP with operator credentials |
+| `55586175d` | adaptive reasoning is provider-agnostic |
+| `95c04c6bb` | the completion critic gate says when it vetoes |
+| `335b6caf5` | amendment #202 plus three false doc statements corrected |
+| `b7eca296c` | held-out measurement harness for the tool-search ranker |
+| `e4b51038f` | this handoff |
+| `45452e0ae` | migration 0113: the last three blocking identity references cascade |
+| `ce279bcf9` | live-schema contract test pinning that nothing blocks an identity delete |
+| `6f2eb06e3` | three assertions Windows cannot represent, guarded |
 
-CI was green through `b40d333c4`. Later runs were left unchecked at the operator's
+CI was green through `bac6c655d`. Later runs were left unchecked at the operator's
 instruction: a large parallel effort on memory batches was landing at the same time
 and was expected to fail them.
 
@@ -48,11 +48,11 @@ denied with it. Now published to GHCR and pinned by the installer.
 ## Open, in priority order
 
 1. ~~**ON DELETE RESTRICT on the Telegram tables.**~~ **CLOSED** by migration 0113
-   (`8fe5f9a76`). All 24 references to `aura.identities` were enumerated, not just the two
+   (`45452e0ae`). All 24 references to `aura.identities` were enumerated, not just the two
    that had been hit: 19 were already CASCADE, and the three that were identity-OWNED
    state (Telegram binding, its pending setup token, a benchmark run lease) now cascade
    too. Verified live: an identity with both Telegram rows deletes and takes them with it.
-   `d6ebf07a8` pins it against the LIVE catalog, so a future migration adding a fourth
+   `ce279bcf9` pins it against the LIVE catalog, so a future migration adding a fourth
    blocker fails the test rather than a production purge; verified as a test by
    reintroducing the old rule and watching it go red.
 
@@ -79,7 +79,7 @@ denied with it. Now published to GHCR and pinned by the installer.
    check that turned out unnecessary. The MTP drafter it pairs with was never fetched.
    Install it or delete it — it is not doing anything where it is.
 
-5. **Windows test suite.** CLOSED (`d117ab2d0`). Three assertions failed on Windows all
+5. **Windows test suite.** CLOSED (`6f2eb06e3`). Three assertions failed on Windows all
    session and were repeatedly waved past as "pre-existing". They were two different
    things: `stageBoxArtifact`'s 0600 check is a real privacy guarantee Windows cannot
    express (os.Chmod there toggles only the read-only bit), guarded exactly as
@@ -104,7 +104,7 @@ that have REGRESSED below 85%:
 Attributed, not assumed: every commit touching those two packages since 2026-08-31 is the
 parallel phase-49 memory effort (`49-02`, `49-06`, `49-07`), which is mid-TDD by design
 and carries its own "add failing contract" commits. The only change from this session in
-either package is `56f341a9e`, which ADDED tests. The denominator also grew by roughly
+either package is `f1b606b47`, which ADDED tests. The denominator also grew by roughly
 4,400 statements against the snapshot in CLAUDE.md, consistent with that effort.
 
 So the gate is red, and the red is not this session's to clear. Whoever lands phase 49

@@ -15,7 +15,7 @@ import (
 // mcp_oauth_first_party.go mints an access token for an MCP resource server AURA ITSELF
 // SHIPS, with no browser in the loop.
 //
-// It exists because a05c92cfe made Calendar, WhatsApp and Memory OAuth resource servers
+// It exists because 4cfc72098 made Calendar, WhatsApp and Memory OAuth resource servers
 // isolated by token subject (Amendment #147) without giving them any way to obtain a
 // token. The only issuance path was AuthorizationHandler, which needs a human at a
 // consent screen — so the three sidecars Aura owns, provisions and starts itself sat

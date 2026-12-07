@@ -54,7 +54,7 @@ remains applicable. This follow-up measures the editor's visible feedback while 
 
 ## Browser-regression follow-up
 
-The first CI on `cd8cfa02e` passed the frontend unit/static jobs but the progress browser
+The first CI on `d0135c542` passed the frontend unit/static jobs but the progress browser
 cases exceeded their 60-second budget. Their in-page finally cleanup reported a closed
 page and obscured the original pending operation. No percentage-value mismatch was shown.
 
@@ -90,9 +90,9 @@ bundle, API behavior or expected persistence value was changed by it.
 
 ## Publication
 
-Source `dd4b4d3cf`, embedded frontend `cd8cfa02e` and test stabilization `532143991` were
+Source `cd769cc07`, embedded frontend `d0135c542` and test stabilization `44dd6094b` were
 pushed to GitHub and GitLab through the prescribed WSL gates. [CI run 41341930827](https://github.com/chetto1983/Aura/actions/runs/41341930827)
-passed all 29 jobs on `532143991`. All other triggered workflows also succeeded.
+passed all 29 jobs on `44dd6094b`. All other triggered workflows also succeeded.
 The final Playwright job reported 224 first-attempt passes in 6.1 minutes, no flaky cases,
 and 112 conditionally skipped cases. Its API progress assertions were retained throughout.
 

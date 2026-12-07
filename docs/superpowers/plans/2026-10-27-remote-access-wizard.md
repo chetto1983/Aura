@@ -49,7 +49,7 @@ Postgres + sqlc (`internal/db/queries/cloudflare_remote_access.sql`), React + re
 Query (`web/src/settings/remoteAccess`), Vitest, Playwright, the lab VM.
 
 **Spec:** `docs/superpowers/specs/2026-10-27-remote-access-from-phone-design.md` (approved
-2026-10-27, `a0681e6d3`). It amends `docs/superpowers/specs/2026-09-20-cloudflare-tunnel-design.md`.
+2026-10-27, `0573dff54`). It amends `docs/superpowers/specs/2026-09-20-cloudflare-tunnel-design.md`.
 
 ## Global Constraints
 
@@ -241,7 +241,7 @@ Decisions added by revision 4 (Codex round 3):
 
 ### Task 1: The row carries a reason, an owned hostname and an accepted hostname
 
-**Status:** DONE (`a6405bda6`, `bd3cffe81`).
+**Status:** DONE (`1de98e406`, `6b385a530`).
 
 **Files:**
 - Create: `internal/db/migrations/0146_remote_access_reasons.up.sql`, `.down.sql`
@@ -309,7 +309,7 @@ Expected: compile errors on `Reason`, `OwnedHostname` and `Abandon`.
 
 ### Task 2: A phone test once per address; an outage heals by itself
 
-**Status:** DONE (`2e49dd85f`, `ddeadc01f`). The review added the following:
+**Status:** DONE (`a3a802783`, `449bf769f`). The review added the following:
 - non-timeout network errors are retryable;
 - an outage runs at a 10s pace and keeps its red state;
 - `ErrDomainInvalid` is distinct from `ErrConfiguration`;
@@ -353,7 +353,7 @@ func TestReasonOf(t *testing.T) // table: ErrHostnameTaken→hostname_taken, Err
 
 ### Task 3: WARP leaves, and an install that has it loses it
 
-**Status:** implemented (`c99c96c1b`), in review.
+**Status:** implemented (`f772653b5`), in review.
 
 **Revision 2:** RW-008 and RW-009 join this task's fix round:
 - retirement runs in every phase;
@@ -636,7 +636,7 @@ func TestDismissAbandonedRoute(t *testing.T)                                  //
   The `prerequisite_required` answer goes. On a configured install, the same call carries the current
   address and `enabled` (RW-011).
 - `func remotetunnel.PublicHostname(d Desired) string` is exported. `cmd/aura` uses it in place of its
-  two concatenations (`serve_remote_access.go` lines 127 and 180 at `ddeadc01f`).
+  two concatenations (`serve_remote_access.go` lines 127 and 180 at `449bf769f`).
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -761,7 +761,7 @@ func TestAcceptExternalAcceptsADegradedTunnel(t *testing.T)             // tunne
   - `scripts/cloudflare_tunnel_live_e2e.sh` drops its `CLOUDFLARE_TEAM_NAME` prerequisite.
   - Rewrite every assertion that expects a new phone confirmation after a token replacement or a
     refresh. Today these are the *Confirm external access* clicks after the rotation (line 354 at
-    `ddeadc01f`). After either one, the phone step stays accepted.
+    `449bf769f`). After either one, the phone step stays accepted.
   - The existing restart loop over `aura` and `aura-cloudflared` also asserts that the status
     returns to `healthy` with `accepted: true`, with no confirmation click.
   - Keep every other assertion. The suite is not run here: it runs in Task 11.

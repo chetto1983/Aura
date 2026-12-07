@@ -1,12 +1,12 @@
 # One path: every tool runs in the box — closing record
 
 Date: 2026-10-26. This closes `docs/superpowers/plans/2026-08-03-one-path-sandbox-only.md`.
-Steps 1–2 landed in `0d76f84a8` (2026-08-03). The plan's Status of 2026-10-15 listed two Step 3
+Steps 1–2 landed in `7b1215601` (2026-08-03). The plan's Status of 2026-10-15 listed two Step 3
 items and Steps 4–5 as open. The operator chose to record what was measured and close
 ("Registra e chiudi").
 
 **Verdict:** the agent's tools have one path, the box. Step 3's image list was wrong on three
-packages, as `0d76f84a8` had already said: Node/npm, uv and python3 have live callers in the aura
+packages, as `7b1215601` had already said: Node/npm, uv and python3 have live callers in the aura
 container. They stay. The dead pip cache volume is gone, and the stale comments are corrected.
 
 ## Step 3: what the aura container still runs
@@ -27,7 +27,7 @@ The processes Go code starts outside tests (`exec.Command` call sites, 2026-10-2
 `internal/agent/tools` has no `os/exec` import: every tool that needs a shell or a file goes
 through the router.
 
-The running image on the lab VM (`c034fb3c5`, read with `docker history`):
+The running image on the lab VM (`d15c894af`, read with `docker history`):
 
 | Layer | Size |
 |---|---|
@@ -69,7 +69,7 @@ The plan's third consequence was coverage moving into a tier that counted for no
 - `scripts/coverage_package_policy.json` holds `internal/agent/tools` at the 85% target.
 - It delegates `internal/sandbox/usersandbox` to the native `docker_integration` report, which
   must meet the same floor.
-- On `df12d57e8` (2026-10-26, run 40285370268), the owned-surface coverage gate and the Sandbox
+- On `abba41fdd` (2026-10-26, run 40285370268), the owned-surface coverage gate and the Sandbox
   docker_integration tier both passed.
 
 ## What this does not show

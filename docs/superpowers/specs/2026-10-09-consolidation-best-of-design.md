@@ -13,7 +13,7 @@ shallow clone, at the commit named.
 
 | Source | Commit | Commits | Period | What it is |
 |---|---|---|---|---|
-| Aura | `3e4e65a90` | 6,780 + 1,463 pre-rewrite | 2026-04-28 → today | Go agent appliance, 212k LOC Go, 313k LOC Go tests, 73k LOC web, 114 migrations, PRD 3,474 lines |
+| Aura | `2b9f3bc1c` | 6,780 + 1,463 pre-rewrite | 2026-04-28 → today | Go agent appliance, 212k LOC Go, 313k LOC Go tests, 73k LOC web, 114 migrations, PRD 3,474 lines |
 | PMSync | `042cc04c` | 4,366 | 2025-10-30 → 2026-04-24 | NestJS/Next mail client with AI triage and CRM, 91 Prisma models, 273k LOC |
 | StickyFlow | `e36c4eb` | 1,479 | 2026-02-02 → 2026-03-03 | React/Supabase Kanban with AI copilot, 78k LOC |
 | wpt-iot | `48f0e37` | 765 | 2026-04-02 → 2026-10-01 | Industrial IoT edge stack, PLC over UDP, TimescaleDB, installer wizard |

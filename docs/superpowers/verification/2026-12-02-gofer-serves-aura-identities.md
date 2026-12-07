@@ -6,7 +6,7 @@ Spec: [2026-12-02-gofer-replaces-pim-design.md](../specs/2026-12-02-gofer-replac
 ## Task 1: Aura mounts a managed Gofer, and its token names the Gofer user
 
 **Build under test**
-- **Aura:** `4822b7ffe` on the lab VM, applied by its updater. CI on that SHA went red on two counted inventories, the image list and the `internal/webauth` coverage baseline. Both are fixed in `b7560834f`; that fix changes no code under test.
+- **Aura:** `fb6059e82` on the lab VM, applied by its updater. CI on that SHA went red on two counted inventories, the image list and the `internal/webauth` coverage baseline. Both are fixed in `7dec021c8`; that fix changes no code under test.
 - **Gofer:** `ghcr.io/chetto1983/gofer:0.25.0-aura.1@sha256:f9eb17ec…6d4f`, built from fork `chetto1983/gofer` branch `aura` (`c827947e`). It adds managed-mode MCP with a trusted issuer, the user created on first sight, and `GOFER_TRUSTED_HOSTS`.
 
 **How it ran**
@@ -55,7 +55,7 @@ belongs to plan 2, together with the `/admin` routes.
 ## Task 2: the agent adds a mailbox, and it lands in that identity's own store (2026-12-03)
 
 **Build under test**
-- **Aura:** `13b3fed29`, applied by the VM's updater on the operator's click. CI was green on that SHA. It carries the pin bump `ab6733f3e`.
+- **Aura:** `e1336cedb`, applied by the VM's updater on the operator's click. CI was green on that SHA. It carries the pin bump `5a0ce2f84`.
 - **Gofer:** `ghcr.io/chetto1983/gofer:0.25.0-aura.2@sha256:a46fa1ad…b293`, built from fork commit `700ed2ac`. Its MCP tools run through the routes of the server's own mode. In managed mode, the account tools read and write the calling user's own store. A panic in a tool call becomes a tool error instead of ending the process.
 
 **Setup**
@@ -86,7 +86,7 @@ belongs to plan 2, together with the `/admin` routes.
 ## Task 3: the agent reads its own mail, and nobody else's (2026-12-04)
 
 **Build under test**
-- **Aura:** `bcdcbf552`, applied by the VM's updater. The Gofer pin `9fe42acc9` reached the VM with `92c091f47`.
+- **Aura:** `43a9c0b4c`, applied by the VM's updater. The Gofer pin `970a65dc6` reached the VM with `27121d86e`.
 - **Gofer:** `ghcr.io/chetto1983/gofer:0.25.0-aura.3@sha256:2a07e6af…0fbe`, built from fork commit `4ea87245`. In managed mode, every MCP tool reads and writes the calling user's own store.
 
 **Deploy**
@@ -120,7 +120,7 @@ belongs to plan 2, together with the `/admin` routes.
 
 ## Finding from Task 3, fixed: enabling a shared server renews every person's grant (2026-12-04)
 
-**Fix:** `c54981670`, live on Aura `d62d10c25`. A mount the operator waits on, on install or enable, now renews the first-party grants of every active person. Before, it renewed only the caller's grant.
+**Fix:** `eb4c793ee`, live on Aura `4eb679d32`. A mount the operator waits on, on install or enable, now renews the first-party grants of every active person. Before, it renewed only the caller's grant.
 
 **How it ran**
 - **Before the enable:** `mail` had been disabled since about 09:30Z, so both identities' grants were expired (09:31Z and 09:34Z).
@@ -142,7 +142,7 @@ belongs to plan 2, together with the `/admin` routes.
 ## Task 4: every tool answers in managed mode, and the plan's closing run (2026-12-04)
 
 **Build under test**
-- **Aura:** `602f00e33`.
+- **Aura:** `69bc2a5ef`.
 - **Gofer:** `0.25.0-aura.4@sha256:a472f0e61aee4b0d93e9a91a3b64434e1d16f1eee09c04b21eeb87cbe0ab0b38`, fork `aura` at `42a74c06`.
 - **The update:** applied by the VM's updater, done at 16:03Z. The build has no schema change, so there was no dry run.
 
@@ -221,7 +221,7 @@ belongs to plan 2, together with the `/admin` routes.
 - the admin foundations (schema 156–158);
 - admin roles, and server exceptions and proxy access moved into policies (schema 159–161).
 
-The CalDAV create fix (upstream PR cristianadrielbraun/gofer#195) is cherry-picked on top. The fork's shared-mailbox migration moves to 162. It runs the upstream policy tables' creation, by existence checks, before upstream's 157, because a database the fork marked 156 skips only upstream's 156. Aura pins the image by its index digest (`8096da7d3`, manifest `a20596219`).
+The CalDAV create fix (upstream PR cristianadrielbraun/gofer#195) is cherry-picked on top. The fork's shared-mailbox migration moves to 162. It runs the upstream policy tables' creation, by existence checks, before upstream's 157, because a database the fork marked 156 skips only upstream's 156. Aura pins the image by its index digest (`ff87d8ceb`, manifest `918ed0929`).
 
 **Dry run first.**
 - **Method:** a copy of the lab VM's stopped Gofer volume, from a snapshot taken before the update, run under the aura.5 image.
@@ -229,7 +229,7 @@ The CalDAV create fix (upstream PR cristianadrielbraun/gofer#195) is cherry-pick
 - **Data:** all 6 server exceptions landed in the policies, none dropped. They were private-target and plaintext entries for the test Radicale and GreenMail hosts, over http, imap and smtp. Each landed in `mail.private_servers` and `mail.unencrypted_servers`, with its `admin_revisions` markers.
 - **Live service:** it stayed on aura.4 until the operator applied the update.
 
-**Live update.** The operator applied it from the cockpit. Aura moved to `ff2fc560f`, and `aura-gofer` to 0.25.0-aura.5, healthy. The live migration matched the dry run: 156 to 162, with the same policies.
+**Live update.** The operator applied it from the cockpit. Aura moved to `c787bfd0a`, and `aura-gofer` to 0.25.0-aura.5, healthy. The live migration matched the dry run: 156 to 162, with the same policies.
 
 **The agent, through the real stack** (operator identity, `mail` enabled for the run):
 - `list_accounts`, `list_calendars` and `list_messages` answered. The test inbox was empty, as left by the earlier cleanup.

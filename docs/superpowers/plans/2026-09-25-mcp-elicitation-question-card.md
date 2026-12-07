@@ -1,6 +1,6 @@
 # MCP elicitation and the question card: implementation plan
 
-**Status (2026-11-27):** PARTIAL. Tasks 1-9 landed (895d27248..e235d1daa). Task 10 ran locally with the model in the loop and the cockpit's API (`docs/superpowers/verification/2026-11-26-elicitation-model-in-the-loop.md`, PRD amendment #225), then in a browser after the background window was made to hold during a form (`docs/superpowers/verification/2026-11-27-elicitation-window-and-cards.md`, amendment #226): steps 4 to 6 are measured locally, card by card. On the lab VM (`docs/superpowers/verification/2026-11-27-lab-vm-drafts-elicitation-composer.md`) steps 1 to 7 ran with the VM's own model on the multi-round-trip path, the surfaced fallback reaching Telegram included. They found three cockpit defects (the composer leaving the bottom after a card, receipts stacked under the answer, a doubled reply after every answer); the first two were fixed in cf117b2dd and cdf53e7a3 and measured again on the VM, the third is fixed in the web worker-report refresh (2ebf7783e) and measured on the VM at f6322eb88. Still open: steps 8 and 9 beyond the ambiguous decline the run recorded, the classic path on the VM, and the score.
+**Status (2026-11-27):** PARTIAL. Tasks 1-9 landed (90616f8ff..e235d1daa). Task 10 ran locally with the model in the loop and the cockpit's API (`docs/superpowers/verification/2026-11-26-elicitation-model-in-the-loop.md`, PRD amendment #225), then in a browser after the background window was made to hold during a form (`docs/superpowers/verification/2026-11-27-elicitation-window-and-cards.md`, amendment #226): steps 4 to 6 are measured locally, card by card. On the lab VM (`docs/superpowers/verification/2026-11-27-lab-vm-drafts-elicitation-composer.md`) steps 1 to 7 ran with the VM's own model on the multi-round-trip path, the surfaced fallback reaching Telegram included. They found three cockpit defects (the composer leaving the bottom after a card, receipts stacked under the answer, a doubled reply after every answer); the first two were fixed in 80e522e59 and e5f28e397 and measured again on the VM, the third is fixed in the web worker-report refresh (a0e3c80bf) and measured on the VM at 8f36826a1. Still open: steps 8 and 9 beyond the ambiguous decline the run recorded, the classic path on the VM, and the score.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -24,7 +24,7 @@
 
 **Tech Stack:** Go 1.27.1, go-sdk v1.8.0 (`sdkmcp`), google/jsonschema-go v0.4.3, goleak, `-race`; React 19, react-i18next, vitest, Stryker, shadcn registry (`@tool-ui`).
 
-**Spec:** `D:\Aura\docs\superpowers\specs\2026-09-25-mcp-elicitation-question-card-design.md` (approved 2026-09-25, revised at 203c62be8: see its `## Revisions`). Executors read the spec and this plan together. Where they disagree, **Open points** at the end says which way this plan went and why.
+**Spec:** `D:\Aura\docs\superpowers\specs\2026-09-25-mcp-elicitation-question-card-design.md` (approved 2026-09-25, revised at 755c08a64: see its `## Revisions`). Executors read the spec and this plan together. Where they disagree, **Open points** at the end says which way this plan went and why.
 
 **v2** folds in the four validation reports (`docs/superpowers/plans/validation/2026-09-25-elicitation-*.md`) and the operator's rulings (`.superpowers/sdd/2026-09-25-elicitation/progress.md`, "Rulings for v2"). The **v2 changelog** after Review Focus says what became of each finding.
 
@@ -32,7 +32,7 @@
 
 **Repository and commits**
 - Repository: `D:\Aura`, branch `master`. Commit on `master` directly; no feature branch.
-- Another session may be working in the same tree. HEAD moved while this plan was written: `914317182` for v1, `fb070f6de` for v2. `fb070f6de` touched only four `internal/channels/telegram` files, none of which this plan cites.
+- Another session may be working in the same tree. HEAD moved while this plan was written: `647bcd4c3` for v1, `bbc3fb663` for v2. `bbc3fb663` touched only four `internal/channels/telegram` files, none of which this plan cites.
   - Commit with explicit paths only: `git add <new files>`, then `git -c core.hooksPath=.git/hooks commit -F - -- <paths>`.
   - Unstage anything you did not write.
   - Re-read any file immediately before editing it.
@@ -86,7 +86,7 @@
   - Nothing is vendored (option V), so no file needs a size exemption.
   - Measure with `wc -l` after each edit. Split before a file passes 600; never after.
 
-**Values from the spec** (verbatim, as revised at 203c62be8)
+**Values from the spec** (verbatim, as revised at 755c08a64)
 - Caps: 20 fields, 50 enum options, a 2 KiB message, 256 B titles, a 1 KiB description, 4 KiB per string answer.
   - The validation added two more (adversarial H3): 16 KiB for the whole question, restoring today's bound, and 4 questions open at once per session.
 - Kinds: `string`, `number`, `integer`, `boolean`, `enum`. Formats: `email`, `uri`, `date`, `date-time`.
@@ -2346,7 +2346,7 @@ Add the coverage entry between the `internal/documents/filecard` and `internal/e
 - [ ] **Step 4: Run the package.** Go: `go vet ./internal/elicit/`, then `go test -race -count=1 -cover ./internal/elicit/`, then `golangci-lint run ./internal/elicit/...`.
 
 Expected:
-- `ok … coverage: 9x.x%`, at least 85%. This exact code measured 95.7% under `-race`, goleak green, on a scratch copy of HEAD `61a77c624` (2026-09-25).
+- `ok … coverage: 9x.x%`, at least 85%. This exact code measured 95.7% under `-race`, goleak green, on a scratch copy of HEAD `acdc4181b` (2026-09-25).
 - golangci-lint prints `0 issues.` The `Kind*` block carries its own comment because revive's `exported` rule refuses an uncommented exported const block, and the pre-commit hook runs the same linter.
 - v1's two unknowns are now measured (backend validator): jsonschema-go keeps `enumNames` in `Extra` (`util.go:365`), and validates `float64(36)` as an integer (`util.go:262-265`).
 
@@ -3995,7 +3995,7 @@ func declinedBecause(refusal string) string {
 
 - [ ] **Step 4: Run the packages.** Go: `go vet ./internal/agent/mcptools/ ./cmd/aura/`, then `go test -race -count=1 ./internal/agent/mcptools/`, then `go test -race -count=1 -run 'Elicitation|RenderElicitation|CapPrompt|MCPMountOptions' ./cmd/aura/`, then `golangci-lint run ./internal/agent/mcptools/...`.
 
-Expected: `ok` for both test runs and `0 issues.` from the linter. All of it was measured on a scratch copy of HEAD `61a77c624` with exactly this code (2026-09-25): the mcptools package ran in 5.7 s under `-race`.
+Expected: `ok` for both test runs and `0 issues.` from the linter. All of it was measured on a scratch copy of HEAD `acdc4181b` with exactly this code (2026-09-25): the mcptools package ran in 5.7 s under `-race`.
 - `TestBridgedToolExecuteAppliesConfiguredCallTimeout` still passes unchanged. The pausable context still expires, and it still reports `context deadline exceeded` through the SDK's derived contexts (Task 1's `TestWithTimeoutExpiresLikeAStandardDeadline` is why).
 - If either classic test fails with `cannot be sent while serving a request on protocol version 2026-07-28`, the client did not fall back. Stop and read `client.go:314-386` before changing the fixture. Do not pass a client protocol version: production does not.
 - Check the size: `wc -l internal/agent/mcptools/bridge_supervisor.go internal/agent/mcptools/elicitation*.go internal/agent/mcptools/bridge_inflight.go`. Every file must be under 600 lines. Measured: `bridge_supervisor.go` 500, `elicitation_test.go` 370, `elicitation_route_test.go` 334, `elicitation_fixtures_test.go` 282, `elicitation_route.go` 243, `elicitation.go` 201, `bridge_inflight.go` 122, `elicitation_wait_test.go` 96.
@@ -4190,7 +4190,7 @@ git -c core.hooksPath=.git/hooks commit -F - -- cmd/aura/runtime_tool_handles.go
 feat(aura): hand every runtime mount the elicitation fallback
 
 buildRegistryWithMCP took a consent parameter and had dropped it since
-89688bd27, so no mount advertised elicitation. It now stores it on the
+24dafa732, so no mount advertised elicitation. It now stores it on the
 runtime handles, before the empty-set early return, because live
 mounts read their options off those handles too. mcpMountOptions and
 the new stdioMountOptions both carry it.
@@ -5474,7 +5474,7 @@ EOF
 ---
 ### Task 7: The question frame, and ask_user drawn in it
 
-The operator chose **option V** (spec §Revisions, 203c62be8):
+The operator chose **option V** (spec §Revisions, 755c08a64):
 - register the `@tool-ui` registry;
 - port Question Flow's markup and classes into Aura's own files, translated and tested, each under 600 lines;
 - install no vendored file until spec 2.
@@ -9977,7 +9977,7 @@ EOF
   - Web, one command at a time: `npm run lint`, `npm run typecheck`, `npm run format:check`, `npm run dup`, `npm run deadcode`, `npm run test`.
     - `npm run lint` is `oxlint --type-aware --max-warnings=0 .`, so a warning fails it as an error does, and oxlint exits 0 either way. Read the summary line: it must say `Found 0 warnings and 0 errors.`
     - `npm run test` fails below 85% on statements, branches, functions or lines, and that is the gate.
-    - Four suites fail in WSL at HEAD already. This was measured 2026-09-25 on an untouched HEAD copy, while CI run 36113809843 at `fb070f6de` is green, so they are the WSL environment. CI's `Web unit tests` job is their gate:
+    - Four suites fail in WSL at HEAD already. This was measured 2026-09-25 on an untouched HEAD copy, while CI run 36113809843 at `bbc3fb663` is green, so they are the WSL environment. CI's `Web unit tests` job is their gate:
       - `videoflow_fonts.test.ts` does not load: `googlefonts.json needs an import attribute of "type: json"`;
       - `AttachmentChip.test.tsx`'s image preview throws `Cannot read properties of undefined (reading '_buffer')` in vitest's `makeCompatBlob`;
       - `LocalArtifactDisplay.test.tsx`'s inline image test cannot find the image;
@@ -9996,7 +9996,7 @@ EOF
 
   Every package this plan touches is a `target` entry, held to 85%: the new `internal/pausable` and `internal/elicit` (Tasks 1 and 3), and `internal/agent`, `internal/agent/mcptools` and `internal/agui` (`coverage_package_policy.json:5,7,14`). If one falls under, write daemon-free tests for the uncovered lines. Never lower a floor.
 
-- [ ] **Step 7: The embedded bundle.** The tree commits the cockpit build (`internal/webui/dist`, `.gitignore:18-22`; last done in `ad7701b41`).
+- [ ] **Step 7: The embedded bundle.** The tree commits the cockpit build (`internal/webui/dist`, `.gitignore:18-22`; last done in `871690e7c`).
   - The image rebuilds it anyway (`docker/aura/Dockerfile:19,62`). This step keeps a local `go build` in step with the source.
   - Web: `npm run build`.
   - Then commit it on its own:
@@ -10247,7 +10247,7 @@ v1's Open points 1 (Tool UI), 3 (field order) and 4 (an expiry declines) are set
 15. **The brief's facts, checked:**
     - `bridge_supervisor.go` is 500 lines, not 509.
     - It has a second `session.CallTool` site at line 339, the redial retry, and Task 4 covers both.
-    - `buildRegistryWithMCP`'s `consent` became dead in 89688bd27, as the brief says. `aura tools` (`main.go:549`) and the one-shot pipe keep passing nil, deliberately.
+    - `buildRegistryWithMCP`'s `consent` became dead in 24dafa732, as the brief says. `aura tools` (`main.go:549`) and the one-shot pipe keep passing nil, deliberately.
 16. **Task decomposition changed from the brief's eleven to ten, for two reasons:**
     - The web foundation, the ask_user card and the MCP card became two tasks. The frame lands with its first adapter, so no commit ships a component nothing uses.
     - The PRD amendment moved behind the E2E and merged with it. CLAUDE.md says to measure, then amend.

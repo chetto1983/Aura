@@ -92,7 +92,7 @@ and sends the same request again (`internal/mcp/busy_retry.go`). A server still 
 reaches the caller as `mcp.BusyError`; the CRM routes answer **429 `crm_busy`** with
 `Retry-After`, and the cockpit says "Il CRM è occupato da troppe richieste. Riprova tra un minuto."
 
-Tree: the working tree on `1e0c56f` with this fix, built into the daemon. Stack: the same as Task 1
+Tree: the working tree on `52db36d` with this fix, built into the daemon. Stack: the same as Task 1
 (Relaticle 3.14.1 `aura-crm:green`, Postgres 18.7, Garage), restarted after the cloud container's
 two-hour limit stopped it. The reads were the operator's, through the cockpit's session cookie.
 
@@ -137,7 +137,7 @@ Tree: the commit above plus this fix, built into the daemon. Stack: the same.
 
 Tests: `imagesNamed` (alt, else file, text left as it is); the panel names a note's image, shows
 no textbox for its text, and a title edit sends the title alone. The panel test fails on the form
-of `1c04099` (no warning), checked by one revert by hand.
+of `eb15e33` (no warning), checked by one revert by hand.
 
 This does not prove:
 - a real model, or the lab VM;
@@ -162,7 +162,7 @@ CodeRabbit left six comments on the commits above. I checked each against the co
 
 ## Tree and stack
 
-- The working tree of this task's commit, on `32bcabb`, built into the daemon.
+- The working tree of this task's commit, on `6845655`, built into the daemon.
 - The cloud container of Task 1, with the model in the loop: a script played the model, loading
   `crm__list-activity-tool` and calling it with no record, on each identity's own cockpit turn.
 - Relaticle 3.14.1 with this task's overlay (`aura-crm:green`, rebuilt from the tree), on
@@ -201,7 +201,7 @@ closed to member, only the CRM hears it, the upsert's header); the live tier
 
 ## Tree and stack
 
-- The working tree of this task's commit, on `15bebcc`, built into the daemon with the web bundle
+- The working tree of this task's commit, on `21372c5`, built into the daemon with the web bundle
   built from the same tree.
 - The cloud container of Task 1. Relaticle 3.14.1 with this task's overlay (`aura-crm:green`,
   rebuilt from the tree; `route:list` shows `aura.stages.index` and `aura.stages.update`), on
@@ -250,7 +250,7 @@ shown with the dialog open); the whole `web/src/crm` suite (114), `oxlint`, `tsc
 
 ## Tree and stack
 
-- The working tree of this task's commit, on `7bbb8e5`, built into the daemon with the web bundle
+- The working tree of this task's commit, on `5787ecb`, built into the daemon with the web bundle
   built from the same tree.
 - The cloud container of Task 1. Relaticle 3.14.1 with this task's overlay and patch
   (`aura-crm:green`, rebuilt from the tree; `route:cache` run twice, since the route file is loaded
@@ -309,7 +309,7 @@ and 201 passed through, 403/404/422 mapped, bodies refused); the dialog's tests 
 
 ## Tree and stack
 
-- The working tree of this task's commit, on `230a570`, built into the daemon with the web bundle
+- The working tree of this task's commit, on `4567bc3`, built into the daemon with the web bundle
   built from the same tree.
 - The cloud container of Task 1. Relaticle 3.14.1 with this task's overlay and patch
   (`aura-crm:green`, rebuilt from the tree), on `aura_crm`. Aura on `aura_e2e`: the operator holds
@@ -350,12 +350,12 @@ the agent's entry, older pages on demand); the whole `web/src/crm` suite (124), 
 
 # CodeRabbit sweep (2026-12-06)
 
-CodeRabbit's reviews of PR #348 (on 9470a62 and 230a570) left 17 threads and one nitpick. Each was
+CodeRabbit's reviews of PR #348 (on ac6aa1c and 4567bc3) left 17 threads and one nitpick. Each was
 checked against the code; the ones that held were fixed in one change.
 
 ## Tree and stack
 
-The branch after 63496c0, plus this change; the stack of Task 5 (`aura-crm:green`, the daemon
+The branch after 99d5a48, plus this change; the stack of Task 5 (`aura-crm:green`, the daemon
 rebuilt with the new web bundle). Driven with two operator sessions in Playwright at once (A and B),
 as two administrators would be.
 

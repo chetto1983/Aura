@@ -13,9 +13,9 @@ import { ExternalStoreChat } from './ExternalStoreChat';
 // -> fromThreadMessageLike -> MessagePrimitive.Parts -> reasoning affordance) —
 // the level the original 1.12 unit tests did not cover. The operator-reported
 // "no reasoning drawer on saved chats" was artifact skew, not a code defect:
-// commit 1eeeb74a3 landed the web/src mapping WITHOUT refreshing the baked
+// commit 355cd7420 landed the web/src mapping WITHOUT refreshing the baked
 // internal/webui/dist, so the deployed cockpit served the pre-1.12 bundle while
-// the Go server already emitted `reasoning` (dist refreshed later in 730b1adea).
+// the Go server already emitted `reasoning` (dist refreshed later in 99e204b3d).
 // A regression at ANY layer of the chain now fails here, in CI, instead of on
 // the operator's screen.
 

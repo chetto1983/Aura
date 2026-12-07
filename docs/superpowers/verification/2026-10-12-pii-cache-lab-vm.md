@@ -25,7 +25,7 @@ Evidence: [summary](2026-10-12-pii-cache/summary.json),
 ## Environment and method
 
 - WSL executed all commands, Go builds and SSH. VM: `192.168.101.158`; running Aura
-  commit `6a3290e2f84dfcbc85b7dd5d4eb71f4b86e1a8cc` remained healthy.
+  commit `475390622650299fad0632a7015c2f7c7244b338` remained healthy.
 - Separate temporary containers, no published ports, `--network none`, two CPU quota.
   Go probe: 256 MiB limit, read-only root filesystem, `GOMAXPROCS=2`. Rizzo: four GiB
   limit, two PyTorch compute threads, one interop thread, offline cached weights.

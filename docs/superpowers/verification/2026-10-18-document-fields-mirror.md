@@ -40,7 +40,7 @@ stack's `aura-ingest`):
 
 That is 4,045 documents and 7,271 passages, with 4,027 documents labelled and 1,348 distinct
 counterparties. The 7 legacy and OpenDocument pipeline fixtures were refused at upload, a bug fixed
-in `5d19f5240`. One scanned PDF waited for a vision route until the primary model became
+in `b3c7c8af4`. One scanned PDF waited for a vision route until the primary model became
 `gemma4:31b-cloud`, and was then read and indexed.
 
 **Bench:** `TestFusedQueryVariants` (`-tags retrieval_eval`) over the 16 questions of

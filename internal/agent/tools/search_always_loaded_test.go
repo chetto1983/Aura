@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// Production shape since 2026-08-31 (39c677d87): the memory server's three
+// Production shape since 2026-08-31 (21670baff): the memory server's three
 // model-facing tools hold an always-loaded manifest slot, so they mount with
 // Deferred=false. The model still discovers by capability — its lead-in orders a
 // tool_search for anything absent from the manifest — so tool_search has to answer

@@ -323,7 +323,7 @@ A grant made before 2026-10-13 names the old document, and the provider refuses 
 of it with `invalid_client: Client metadata document returned HTTP 404`. The server card then
 still reads authorized while the server cannot mount. Press **Re-authorize** once: an
 authorization never reuses the stored grant, so it asks for a fresh consent and replaces it.
-Builds older than `e6222a6c1` need **Disconnect** first, then **Connect**.
+Builds older than `7e2a7664d` need **Disconnect** first, then **Connect**.
 
 For **ElevenLabs** add a custom HTTP server with the URL
 `https://api.us.elevenlabs.io/v1/mcp`, not the `https://api.elevenlabs.io/v1/mcp` in its

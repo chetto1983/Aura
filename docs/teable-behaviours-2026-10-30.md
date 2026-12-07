@@ -3,7 +3,7 @@
 Asked by the operator on 2026-10-30: which of `github.com/teableio/teable`'s functions Aura should
 take, then a code read of four candidates and a search for projects whose licence Aura can use.
 - **Source.** A shallow clone of `main` at `b6ae0a1` (2026-10-28), read only. Paths below are
-  relative to the clone's root. Aura's side was read the same day at `aabc5f5`.
+  relative to the clone's root. Aura's side was read the same day at `1d750a8`.
 - **Licence.** Split, per its `LICENSE`. `apps/nestjs-backend` and `apps/nextjs-app` are AGPL-3.0:
   behaviour only, never code. Everything under `packages/` is MIT: reusable with attribution. Aura
   is MIT and ships as an appliance image, so a dependency must be MIT, Apache-2.0, BSD, ISC or

@@ -1,6 +1,6 @@
 # ask_user response repair plan
 
-**Status (2026-10-15):** DONE. 17ebb1f81. Recorded in docs/superpowers/verification/2026-10-12-ask-user-response.md.
+**Status (2026-10-15):** DONE. b1f2c603d. Recorded in docs/superpowers/verification/2026-10-12-ask-user-response.md.
 
 **Goal:** After the person's ask_user answer, the agent explains the outcome instead
 of silently ending, including scheduled-task approvals.
@@ -41,10 +41,10 @@ answer or change cancel, expiry, worker-owned or policy/fencing behavior.
 - [x] Verify affected packages, race/goleak, real disposable PostgreSQL, static gates.
 - [x] Deploy the binary-only lab child; replay daily news and approve with the real agent.
 - [x] Verify final assistant text, one schedule, and test-resource cleanup.
-- [x] Review diff; commit the measured spec (`ddf316df2`) before the repair (`17ebb1f81`).
+- [x] Review diff; commit the measured spec (`15feb4adb`) before the repair (`b1f2c603d`).
 - [x] Recheck affected package tests and full vet/build after the concurrent browser
-  retirement commit `150cf3f65`; preserve its changes and unrelated staged/dirty work.
-- [x] Push using the WSL recipe: `17ebb1f81` reached origin/master; clean-tree build,
+  retirement commit `5f7b1d829`; preserve its changes and unrelated staged/dirty work.
+- [x] Push using the WSL recipe: `b1f2c603d` reached origin/master; clean-tree build,
   deadcode and tagged-tier compilation passed. CI API check returned no runs for
   that exact SHA, so remote CI is not claimed green.
 

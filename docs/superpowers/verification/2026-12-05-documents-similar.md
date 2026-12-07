@@ -1,13 +1,13 @@
 # The similar documents of a document: measurement and E2E (2026-12-05)
 
 Task 2 of `docs/superpowers/plans/2026-12-04-documents-paperless-behaviours.md` (spec A1 of
-`docs/superpowers/specs/2026-12-04-documents-and-graph-on-arcadedb-design.md`). Code: `4fbd38f`.
+`docs/superpowers/specs/2026-12-04-documents-and-graph-on-arcadedb-design.md`). Code: `702bd62`.
 Live spec: `web/e2e/documents-similar-live.spec.ts`.
 
 The run used the local Docker stack (operator, 2026-12-04: "Hai docker non ti serve la VM"), as
 described in `2026-12-04-documents-duplicates.md` ("Where it ran"): the same containers, ingest
-image `aura-ingest:edge` (revision `14089fc`), and the same Chromium link. `aura serve` was built
-from `4fbd38f` with the web dist embedded.
+image `aura-ingest:edge` (revision `02e4e4b`), and the same Chromium link. `aura serve` was built
+from `702bd62` with the web dist embedded.
 
 ## The measurement (BASELINE OR DROP)
 

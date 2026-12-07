@@ -123,7 +123,7 @@
 
 - [x] `docs/BACKUP-RESTORE.md` (the table row, the restore procedure, recovery scope), `prd.md`,
   the coverage policy entry.
-- [x] Push from WSL, publish, and let the updater bring the VM to the build (`d0a2d1efe`, then `a5d75c2d8`).
+- [x] Push from WSL, publish, and let the updater bring the VM to the build (`5e4950d16`, then `1077c990d`).
 - [x] On the VM:
   - run the job;
   - compare the manifest with the bucket and each sha256;

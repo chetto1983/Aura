@@ -1,6 +1,6 @@
 # Telegram account links: owner isolation, list and unlink — local verification
 
-Date: 2026-10-28. Branch `ccr-648b75d9-4hbqnw`, from `8b57628`. Spec:
+Date: 2026-10-28. Branch `ccr-648b75d9-4hbqnw`, from `bec681d`. Spec:
 `docs/superpowers/specs/2026-10-27-telegram-account-links-design.md`. Plan:
 `docs/superpowers/plans/2026-10-27-telegram-account-links.md`.
 
@@ -8,7 +8,7 @@ All database runs are on a disposable PostgreSQL 18 (`aura_it`), as `aura_app` u
 
 ## Task 2 — row security on the links, and a retirement that keeps `local`'s rows
 
-**Red, before the migration, on `28e0c95`:** `TestLocalIdentityRetirementKeepsLocalsRows`
+**Red, before the migration, on `201e3ef`:** `TestLocalIdentityRetirementKeepsLocalsRows`
 (`cmd/aura`, db_integration). `local` owns a conversation, a live asset with an ingestion job and
 its event, a deleted asset whose key names `local`, a Telegram link and an auth link, all seeded
 under `local`'s identity. After `retireLegacyLocalIdentity`:
@@ -60,7 +60,7 @@ together.
 - `TestLinkedAccountsAndUnlinkStayWithTheirOwner` (db_integration): A's two links come back in
   the order they were linked, not by id; `local` lists none; `Unlink(A, B's)` is false and B's
   link resolves; `Unlink(A, A's)` is true and the link is gone.
-- D9, red on `b43b8c0`: `TestDeliverConversation` failed "each chat's conversation reaches that
+- D9, red on `654929c`: `TestDeliverConversation` failed "each chat's conversation reaches that
   chat" with `(false, <nil>)` for 4242 listed first, and "a failing list" with `(false, <nil>)`
   instead of the list's error.
 - D9, green: the unit cases (both orders, a cockpit conversation, no link, a failing list, no
@@ -90,7 +90,7 @@ together.
   one row; Cancel sends nothing; a 502 says "Couldn't unlink the account: telegram accounts
   unavailable" and keeps the row. `src/settings`: 331 of 331 in 42 files.
 - `npm run lint`, `lint:contract`, `mutation:contract`, `format:check`, `typecheck`: clean.
-- Playwright (`chrome`) against `aura serve` built from `7105e80`, with the dist rebuilt on Node 24,
+- Playwright (`chrome`) against `aura serve` built from `4591ec6`, with the dist rebuilt on Node 24,
   on a disposable database `aura_pw` migrated to 0144: `telegram-linked-accounts.spec.ts` passes in
   3.0 s. The spec stubs the two account routes only; the DELETE carried an `Idempotency-Key`.
 - On the same serve, with no session, both real routes answer 401.
@@ -100,7 +100,7 @@ together.
 
 ## Task 6 — mutation and coverage
 
-- `go-mutesting` in a detached worktree of `9bc7033`:
+- `go-mutesting` in a detached worktree of `9eadd14`:
   - `internal/channels/telegram/store.go` with `GOFLAGS=-tags=db_integration` on `aura_it`:
     51.4% (18 of 35) first, then 90.9% (30 of 33) once
     `TestStoreReportsWhatItCannotDo` drove the error paths and two redundant not-found branches
@@ -123,13 +123,13 @@ turn makes, not on a full runner turn.
 
 ## Task 7 — the relink guard (D11)
 
-- Red on `e96c8f9` with the sentinel only: `TestRelinkingAnotherIdentitysChatIsRefused` failed
+- Red on `75c9bf7` with the sentinel only: `TestRelinkingAnotherIdentitysChatIsRefused` failed
   "B links A's chat: err = <nil>, want ErrChatOwnedElsewhere".
 - Green: B's consume returns `ErrChatOwnedElsewhere`, writes no link and leaves B's token unused;
   A links its own chat again. The `/start` reply for the refusal is pinned by
   `TestOnboardChatOwnedElsewhereSaysWhy`. `internal/channels/...` under `-race`, unit and
   db_integration.
-- Mutation on `store.go` at `de8ff5e`, on a database of its own (`aura_mut`, 119 migrations) so no
+- Mutation on `store.go` at `17bd18e`, on a database of its own (`aura_mut`, 119 migrations) so no
   other test could kill a mutant: 89.2% (33 of 37). The new survivor is the error branch of the
   `ConversationOwner` read, which fails only on a database fault, like the identity bind before it.
 - The review of #198 found that a QR link completed in the panel left the list beside it stale

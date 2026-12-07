@@ -1,7 +1,7 @@
 # Conversation branches — the live run through the cockpit
 
 Date: 2026-10-27. Acceptance 9 of `docs/superpowers/specs/2026-10-27-conversation-branches-design.md`,
-Task 8 of `docs/superpowers/plans/2026-10-27-conversation-branches.md`. Tree: `1aa073a`. The
+Task 8 of `docs/superpowers/plans/2026-10-27-conversation-branches.md`. Tree: `905ab05`. The
 binary reported `v0.0.0-20261027133830-1aa073ad8e05`, with no `+dirty`.
 
 **Verdict:** passes. Chromium drove the real cockpit against `aura serve`:
@@ -10,8 +10,8 @@ binary reported `v0.0.0-20261027133830-1aa073ad8e05`, with no `+dirty`.
 - the reload opened on the branch written last;
 - the snapshot held three leaves and two roots.
 
-The run also found one defect in the spec and one in the cockpit. Both are fixed: `4efbe60` and
-`7514707`.
+The run also found one defect in the spec and one in the cockpit. Both are fixed: `5d37ccd` and
+`06045b0`.
 
 ## Setup
 
@@ -73,12 +73,12 @@ Conversation `01a17d97-f879-7c08-9a62-d4e1cfae2340`, 42.5 s.
 **The snapshot** drops `msg-7`, hangs `msg-8` from `msg-5`, and so has the leaves `msg-4`,
 `msg-6` and `msg-8`. Its roots are `msg-1` and `msg-3`.
 
-An earlier pass at `55c425d`, built before the fix, wrote the same tree
+An earlier pass at `cd6b79b`, built before the fix, wrote the same tree
 (`01a17d8a-7e70-70d8-9cca-a5fe213aca49`).
 
 ## Found, and fixed in this run
 
-1. **The spec did not wait for its runs** (`4efbe60`).
+1. **The spec did not wait for its runs** (`5d37ccd`).
    - `runOnce` took "Run complete" in the footer as the end of the run it started. The footer
      keeps the previous run's text while the next one runs, so from the second run on
      `runOnce` returned as soon as the POST left.
@@ -92,7 +92,7 @@ An earlier pass at `55c425d`, built before the fix, wrote the same tree
      before the read after the edit run, but that pass recorded no timings to prove it.
    - `runOnce` now waits for the stream to close and the Stop button to leave, the idiom of
      `mcp-cockpit-live.spec.ts` and `media-generation-live.helpers.ts`.
-2. **A branch switch could be undone by the read after a run** (`7514707`).
+2. **A branch switch could be undone by the read after a run** (`06045b0`).
    - `useWorkerReportRefresh` re-reads the history whenever the coordinator status changes, and
      puts the branch written last on screen. The watch stream reports that status for every run
      on the thread (`RunRegistry.coordinatorStatus`), not only for swarms. Those are the two

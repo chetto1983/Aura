@@ -6,7 +6,7 @@ against the live stack. The rubric score rows are left empty by design — this 
 this plan's Task 3 `<verify><human-check>` block into the phase UAT batch, per D-16 ("read and
 score" is the operator's role, not this executor's).
 
-- **Commit the scored run was made on:** `94c38c1b3a009ea02514c7c307c970a39c67db19`
+- **Commit the scored run was made on:** `3a9980c40c7eba1b0eedf993bd50480cc66d1de9`
 - **Date:** 2026-09-08
 - **Host:** WSL, against the live Docker Desktop compose stack already running on this host
   (`aura`, `aura-postgres`, `aura-arcadedb`, `aura-garage`, and siblings — the compose `aura`

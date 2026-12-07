@@ -1,6 +1,6 @@
 # Craft preview cancellation — review F1
 
-Date: 2026-10-22, Europe/Rome. Fix round1 for the Task2 review of `5f88ffa43`.
+Date: 2026-10-22, Europe/Rome. Fix round1 for the Task2 review of `066ceca8c`.
 
 ## Reproduction
 
@@ -68,7 +68,7 @@ and blocking Kill. Normal commit-hook details and the exact fix range are in the
 
 ## Review round2: completion and cancellation ordering
 
-Base: `acd29b3a5`, measured 2026-10-22, Europe/Rome. The background-shell reaper defers
+Base: `1695d77e2`, measured 2026-10-22, Europe/Rome. The background-shell reaper defers
 Kill until after Wait returns. The original round1 handle admitted a termination worker
 even after successful completion. A second ordering let Kill start during the last successful
 Docker inspection, then allowed Wait to return code17/nil while that worker was still blocked.

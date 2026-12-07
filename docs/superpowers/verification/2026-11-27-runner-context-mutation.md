@@ -7,7 +7,7 @@ mutation item open on `internal/runner/runner_context.go` at 58.3%. The backlog 
 ## Method
 
 `scripts/go_mutation_cache.py --advisory internal/runner/runner_context.go`, the tool CI's critical gate runs,
-with a throwaway cache, in a worktree of master `03e78459c`, before and after the new tests. Times are cold, in
+with a throwaway cache, in a worktree of master `8907f69fc`, before and after the new tests. Times are cold, in
 a cloud container.
 
 ## Results

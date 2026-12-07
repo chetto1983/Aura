@@ -8,10 +8,10 @@ The user requested studying Paperless-ngx's UI, UX and functionality, then bring
 to Aura because Aura is hard to use. They specifically required both stacks running, Aura on the
 latest commit, and published GHCR images rather than local builds.
 
-- Aura: `http://127.0.0.1:9080`, commit `9ef3a2e73128a4dba6016c719a7bcc931e04452d`.
+- Aura: `http://127.0.0.1:9080`, commit `0a4ffb3eba9d8b5dfc456ab68b75e31e034ae00a`.
 - Paperless-ngx: `http://127.0.0.1:8010`, version **3.3.3**; isolated Compose project
   `aura-paperless-study`, SQLite, Valkey, Tika and Gotenberg, bound to loopback.
-- Aura initially ran `48708ec62`. A healthy container was not evidence of current code. The old
+- Aura initially ran `776283208`. A healthy container was not evidence of current code. The old
   instance was replaced with GHCR images; `aura version` and image revision labels identify HEAD.
 - The local `.env` now uses GHCR images and pull policies. Data volumes were retained. Postgres
   was backed up to `backups/before-ghcr-9ef3a2e73-20261021.dump` before applying the update.

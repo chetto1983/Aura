@@ -5,8 +5,8 @@
 // REAL ClaimIngestionJobs Go path (jobs_worker.go's proven shape) calling the
 // SAME runChild every synchronous worker uses -- one worker construction, one
 // event loop, so this new path cannot drift from runChild's own
-// delegated-dispatch-reservation fix (791dcd7e0) or its idempotency guard
-// (67d24aee4). The consolidated report re-enters the conversation via the
+// delegated-dispatch-reservation fix (959467847) or its idempotency guard
+// (76ad00053). The consolidated report re-enters the conversation via the
 // shipped steer rail under steer.SourceWorker (D-04), never a second delivery
 // mechanism or envelope.
 package swarm

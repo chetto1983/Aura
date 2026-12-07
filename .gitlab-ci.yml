@@ -4,7 +4,7 @@
 
 # Only a pipeline started from GitLab's web UI runs, and it runs every job. Every push reaches
 # GitLab as origin's second push URL, and the project has no runner online: the pipeline of
-# 258cee0 sat pending on 2026-10-21, as every push's would.
+# 3bd1d3d sat pending on 2026-10-21, as every push's would.
 workflow:
   rules:
     - if: $CI_PIPELINE_SOURCE == "web"

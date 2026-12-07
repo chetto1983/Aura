@@ -8,7 +8,7 @@ ideas from". Four reads ran in parallel, one per area:
 - meetings, calendar and people.
 
 - **Source.** About forty repositories, cloned shallow on 2026-10-30 and read, never run. Each
-  row names its commit. Stars come from GitHub search on the same day. Aura was read at `de1c428`.
+  row names its commit. Stars come from GitHub search on the same day. Aura was read at `03a232e`.
 - **Licence.** Aura is MIT and ships as an appliance image. Code may come only from MIT,
   Apache-2.0, BSD, ISC or MPL-2.0. AGPL, GPL, EPL, ELv2 and BSD-with-branding are behaviour only.
   Every licence below was read from the repository's `LICENSE` file at the commit named, unless

@@ -13,7 +13,7 @@ func Cases() []Case {
 		{
 			// Measured 2026-08-03: seven LLM calls, 24.5s. One of them was pure
 			// waste — shell_exec called before its schema loaded, refused, retried
-			// — which is what cf87b2ce9 addresses. The answer itself was right.
+			// — which is what bc9c875e9 addresses. The answer itself was right.
 			Name:           "customer-code-from-spreadsheet",
 			Question:       "dammi il codice cliente di WPT SRL",
 			AnswerContains: []string{"632587"},

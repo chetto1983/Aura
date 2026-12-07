@@ -336,7 +336,7 @@ func TestSiblingWorkersOfOneSpawnCollapseOnAnIdenticalCall(t *testing.T) {
 }
 
 // TestDeriveToolOperationContextDerivesForDelegatedDispatch (SWARM-08, plan
-// 51-05): 67d24aee4 fixed deriveToolOperationContext to key its re-entry guard on
+// 51-05): 76ad00053 fixed deriveToolOperationContext to key its re-entry guard on
 // scope AND fingerprint, and TestDeriveToolOperationContextDerivesForNestedToolCall
 // pins the single-hop case that was measured live (spike 099, 4/4 workers). Plan
 // 51-05 opens two dispatch paths that did NOT exist when that fix was measured — a

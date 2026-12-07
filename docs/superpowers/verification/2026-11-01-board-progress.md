@@ -2,7 +2,7 @@
 
 ## Tree and method
 
-Source: `1344ba204` plus the scoped progress changes, after board UI commit `3656f6fe1`.
+Source: `7ce692039` plus the scoped progress changes, after board UI commit `98ea0bd97`.
 WSL Go 1.27.3 and native Linux Node 24.18.0. Migration 0149 was the next available slot.
 PostgreSQL ran in the task-owned container `aura-postgres-board-progress-20261101`,
 database `aura_board_progress_20261101`, loopback port 5449. Existing production data was
@@ -84,13 +84,13 @@ proven. No external LLM, messaging, embedding or provider delivery is claimed.
 Only additive progress persistence and the requested board presentation are covered.
 Authentication, memory and deployment retain the explicit boundaries above.
 
-Source commit: `119f77078`. All pre-commit checks passed (format, file cap, frontend
+Source commit: `2c53cc9cf`. All pre-commit checks passed (format, file cap, frontend
 duplication, vet, lint). Task-owned bridge/model processes and the disposable PostgreSQL
 container were removed after collecting the evidence.
 
 ## Publication and CI follow-up
 
-Source and embedded frontend (`231134593`) were pushed to GitHub and GitLab with all
+Source and embedded frontend (`8a52026a6`) were pushed to GitHub and GitLab with all
 pre-push gates green, including all 27 integration-tier builds. On that SHA, frontend
 unit/coverage, lint, database integration, race tests and publication workflows passed.
 The first full Playwright run passed 223 cases and failed the new mobile progress case:
@@ -116,10 +116,10 @@ so the already measured backend, migration and embedded bundle remain unchanged.
 
 ## Final result
 
-Commit `ab8a4f1f1` is on GitHub and GitLab. [CI run 41324662123](https://github.com/chetto1983/Aura/actions/runs/41324662123)
+Commit `d90945aee` is on GitHub and GitLab. [CI run 41324662123](https://github.com/chetto1983/Aura/actions/runs/41324662123)
 completed successfully with all 29 jobs green. CodeQL, Skills, edge image publication and
 the installer verification/publication workflow also passed on that SHA. The earlier
-source-triggered ArcadeDB MCP publication passed on `231134593`.
+source-triggered ArcadeDB MCP publication passed on `8a52026a6`.
 
 Playwright's final successful job reported 222 first-attempt passes, two passes on retry
 (the desktop and mobile progress cases), and 112 conditionally skipped cases. Both initial

@@ -2,7 +2,7 @@
 
 **What was tested:** Task 14 of `docs/superpowers/plans/2026-11-27-unified-tool-approval.md`. A `task cancel` of a task the chat did not schedule is parked by the host and shown on Aura's own card. When the card is accepted, the call runs once.
 
-**Stack:** the lab VM, updated through the cockpit to the edge image of `317bf82c4`, run with the real agent and the operator's account. Claude drove it through Claude in Chrome. The operator allowed Claude to approve the cards of this E2E run ("approva pure sono test", "vale per le prove E2E").
+**Stack:** the lab VM, updated through the cockpit to the edge image of `641281422`, run with the real agent and the operator's account. Claude drove it through Claude in Chrome. The operator allowed Claude to approve the cards of this E2E run ("approva pure sono test", "vale per le prove E2E").
 
 **Baseline:** the same flow on 2026-11-27 needed two approvals and 7 model calls, about 80 s of model time (`docs/superpowers/verification/2026-11-27-task-cancel-approval-and-microsoft-sending-address.md`).
 

@@ -3,7 +3,7 @@
 **Closed (2026-11-26):** done, as the Status below records; its boxes had never been ticked, and are now,
 so the plan no longer reads as open.
 
-**Status (2026-10-15):** DONE. T1-T7 (6ec4a62..9bc57aba2). The final review's I2-I8 went to the operator and have not been traced since.
+**Status (2026-10-15):** DONE. T1-T7 (5ce8cc7..9bc57aba2). The final review's I2-I8 went to the operator and have not been traced since.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -32,7 +32,7 @@ be built on this until it is proven.
 - `scripts/install.sh` runs under `set -euo pipefail` (line 17). Every bracket test whose
   false branch must not abort the script has to be an `if`, never `[ ... ] && ...` — a false
   `&&` list exits the shell with the test's status. This footgun already shipped once
-  (b8330b822) and silently ended every non-gvisor install.
+  (7f0354e1a) and silently ended every non-gvisor install.
 - `install.sh` must keep working **standalone from a repo checkout** and under
   `curl | bash`. Neither has `AURA_PAYLOAD_DIR` set; both must take the network branch.
 - No file may exceed 600 LOC (project rule). `install.sh` is 690 today and is *not* being

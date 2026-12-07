@@ -9,7 +9,7 @@ the drift.
 - **The drift has already cost a fix.** In the trash plan (2026-12-04),
   `trashFields.Remove` in `internal/assets` dropped the trash mark even when the removal failed.
   The real `docfields.Store` keeps it. Every unit test was green on behaviour that production does
-  not have (fixed in `da96607`).
+  not have (fixed in `89f3b04`).
 - **The inventory.** `*docfields.Store` backs six interfaces. Their fakes fall into two kinds:
 
 | Interface | Fake | Kind |

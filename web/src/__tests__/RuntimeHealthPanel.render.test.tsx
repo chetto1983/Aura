@@ -20,7 +20,7 @@ const base: UseRuntimeHealthResult = {
       ok: true,
       bind_address: '127.0.0.1:9080',
       build_version: 'dev',
-      build_commit: 'e94b2511fdd6f2ffd7b245281a5cf5c1638d948e',
+      build_commit: 'c3d1e22430789fd3205d611b9f4da42204652f15',
       build_date: '2026-09-21T14:19:00Z',
     },
   },
@@ -95,9 +95,9 @@ describe('RuntimeHealthPanel rendering', () => {
     expect(screen.queryByRole('list', { name: 'Why' })).toBeNull();
     expect(statusOf('Bind address')).toBe('127.0.0.1:9080');
     expect(statusOf('Build')).toBe('dev');
-    expect(statusOf('Commit')).toBe('e94b2511fdd6');
-    expect(screen.getByText('e94b2511fdd6').getAttribute('title')).toBe(
-      'e94b2511fdd6f2ffd7b245281a5cf5c1638d948e',
+    expect(statusOf('Commit')).toBe('c3d1e2243078');
+    expect(screen.getByText('c3d1e2243078').getAttribute('title')).toBe(
+      'c3d1e22430789fd3205d611b9f4da42204652f15',
     );
     expect(statusOf('Built')).toBe('2026-09-21T14:19:00Z');
   });

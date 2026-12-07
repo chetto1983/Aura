@@ -17,13 +17,13 @@ yes/no.
 | | Result |
 |---|---|
 | Applied by | `aura-image-update`, 13:20:42–13:21:22 UTC, before CI on the release had finished |
-| Aura revision | `442c2058d` (Part C) |
+| Aura revision | `57935a978` (Part C) |
 | `aura-migrate` | 2 migrations applied (`0158_pim_tool_split`, `0159_data_upgrades`) |
 | Upgrade `Report` | `already_applied=false`, `rewritten=0`, `fanned_out_denies=0`, `fanned_out_asks=0`, `dropped=0`, `drafts_rewritten=1`, `drafts_expired=1` |
 | Expired draft's outcome | `account_required` |
 | PIM after the apply | fork `8fbd799`, digest `sha256:f595731d…`, recreated 13:21:22 UTC |
 | PIM approval policies on the VM before the split | none |
-| CI on `442c2058d` | 29 jobs green, 1 red: an embedding-tier contract test expected six live tiers to use a shared helper, and the new `mcp_live_integration` job made it seven. Fixed in `ed9322b72`. CI on `7e379a89d`, which carries that fix: every workflow green |
+| CI on `57935a978` | 29 jobs green, 1 red: an embedding-tier contract test expected six live tiers to use a shared helper, and the new `mcp_live_integration` job made it seven. Fixed in `52051aef7`. CI on `578e630e8`, which carries that fix: every workflow green |
 
 The seeding that Task C8 step 5 planned for checks 5 and 6 (pre-upgrade denies, and pre-upgrade drafts
 with and without an account) never happened. The updater applied the release first. Checks 5 and 6
@@ -47,12 +47,12 @@ The primary model changed at about 14:00 UTC.
 - Nothing remounted the PIM after its restart. On the next redial, the bridge's tool-set check saw the
   names change from 1 to 29 and marked the server dead: "tool set changed; restart required".
 
-So any appliance that updates to `442c2058d` loses the PIM until `aura` restarts.
+So any appliance that updates to `57935a978` loses the PIM until `aura` restarts.
 
 **Recovery.** At 13:25 UTC the operator approved one `docker restart aura`. Aura then logged `mcp live
 mounted server=calendar tools=29`.
 
-**Fix, `0dac06ddb`..`7e379a89d`.**
+**Fix, `a9c7f2a1e`..`578e630e8`.**
 - **Before replacing anything,** the updater records the image each running MCP sidecar runs. It writes
   that to `MCP_RECORD`, under the install directory.
 - **At the end of the apply,** it restarts `aura` once if some sidecar meets all three conditions:
@@ -62,7 +62,7 @@ mounted server=calendar tools=29`.
 - **Afterwards,** the record is removed. A tick that dies keeps the record.
 
 `scripts/aura_update_mcp_restart_test.sh` covers this, in `ci.yml` and `.gitlab-ci.yml`. CI on
-`7e379a89d` is green. The fix passed review after two rounds.
+`578e630e8` is green. The fix passed review after two rounds.
 
 **§7 check 1: PASS.** This is after the restart.
 
@@ -304,24 +304,24 @@ What this does not show:
 
 ## Follow-ups that landed the same day
 
-- **Task schedule refusals name what arrived** (`4adc35b33`, `5a763b058`, `f74a9328e`).
+- **Task schedule refusals name what arrived** (`b22d7c157`, `3e09d91c1`, `462890887`).
   - A refusal now names the keys it received and the missing field.
   - It no longer tells the model to ask the operator for text that the request already carried.
   - A value that is present but bad gets "fix the value", not the missing-field text.
   - The fix passed review after two rounds.
-- **PIM pin `8f97396`** (`7f8f07d03`, payload manifest `ac9158ff7`).
+- **PIM pin `8f97396`** (`69709aa15`, payload manifest `5b5be7faa`).
   - `create_event` and `create_contact` now require `accountId`, in the schema. A call without one gets
     an error that names `list_accounts`.
   - The first-account fallback is removed.
   - Fork CI on that revision passed 2188 of 2188 tests, and the image was published.
-  - **Red in Aura's CI.** The pin commit `7f8f07d03` turned one job red: "Calendar PIM MCP"
+  - **Red in Aura's CI.** The pin commit `69709aa15` turned one job red: "Calendar PIM MCP"
     (`calendar_integration` tier). Its `pimToolRequired` still pinned `create_event` and
-    `create_contact` without `accountId`. `68ddb22f8` fixed it.
+    `create_contact` without `accountId`. `0ce2d7703` fixed it.
   - The live re-measure from the cockpit is in the 2026-11-26 section.
-- **The push.** `7e379a89d..f74a9328e` was pushed.
-  - **CI on `f74a9328e`.** One red job, the "Calendar PIM MCP" job above. Every other job was green.
-  - **The fix.** `68ddb22f8` is on origin.
-  - **Origin head `afe374df1`.** All green.
+- **The push.** `578e630e8..f74a9328e` was pushed.
+  - **CI on `462890887`.** One red job, the "Calendar PIM MCP" job above. Every other job was green.
+  - **The fix.** `0ce2d7703` is on origin.
+  - **Origin head `97de40816`.** All green.
 
 ## Observations queued, not fixed in this release
 

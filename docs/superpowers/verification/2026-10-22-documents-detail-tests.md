@@ -1,7 +1,7 @@
 # Documents detail and shared preview verification
 
 Date: 2026-10-22. Task 4 on `feat/paperless-documents`, based on
-`3621b52c61eebb73920d338dc3387f404fa9e07e`.
+`73297db197f6828b121c2d5092ef4302fa2590e9`.
 
 ## Scope and prior measurement
 

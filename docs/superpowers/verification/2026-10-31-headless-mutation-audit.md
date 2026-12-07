@@ -3,7 +3,7 @@
 Asked by the operator on 2026-10-31: the next step named by
 `docs/superpowers/specs/2026-10-30-headless-memory-erase-design.md` §7, "the same read applied to
 every `MCPActionMutate` entry".
-- **Where it was read.** Aura at `8af1b9f`, in a cloud container. The verdicts are measured
+- **Where it was read.** Aura at `37bce6f`, in a cloud container. The verdicts are measured
   in-process. **Not the lab VM.**
 - **The question.** In a scheduled `agent_job` that reads untrusted text (items 4 and 5 read the
   operator's mail), which ordinary writes run with no approval, and which of those cannot be taken

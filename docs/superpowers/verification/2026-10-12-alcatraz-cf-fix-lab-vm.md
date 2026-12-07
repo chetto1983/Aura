@@ -114,5 +114,5 @@ or measured here. The detector must finish successfully before sending the assoc
 text to the cloud. Deferring detection until after transmission would not meet the goal.
 
 [Post-run check](2026-10-12-alcatraz-cf-fix/runtime.json): Aura remained healthy at
-`6a3290e2f84dfcbc85b7dd5d4eb71f4b86e1a8cc`; no benchmark container remained running.
+`475390622650299fad0632a7015c2f7c7244b338`; no benchmark container remained running.
 Spike 109 remains PENDING for its wider real-corpus and end-to-end gates.

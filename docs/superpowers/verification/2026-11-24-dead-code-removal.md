@@ -1,6 +1,6 @@
 # Dead code removal and the production reachability gate
 
-Date: 2026-11-24. Range `ecc3d78..HEAD` on branch `ccr-f5c5d64d-2oo6ah`: 23 removal commits,
+Date: 2026-11-24. Range `fa7f1b9..HEAD` on branch `ccr-f5c5d64d-2oo6ah`: 23 removal commits,
 one per package, then two gate commits. Measured in a cloud container: Go 1.27.4,
 deadcode and golang.org/x/tools v0.48.0, staticcheck v0.8.2, golangci-lint v2.14.0, and a
 disposable PostgreSQL 16.15 cluster for the `db_integration` tier. On 2026-11-25
@@ -9,7 +9,7 @@ and CVE-2026-56865 in v0.38.0); its findings on this tree are unchanged.
 
 ## Why the existing gate was blind
 
-`make deadcode` ran `deadcode -test`, and printed nothing on `ecc3d78`. Two causes, measured:
+`make deadcode` ran `deadcode -test`, and printed nothing on `fa7f1b9`. Two causes, measured:
 
 - **`-test` makes every test a root.** Run without `-test`, deadcode reported 36 functions;
   29 of them sat in test-support packages (`agenttest`, `steertest`, `dbtest`, `agenteval`).
@@ -78,7 +78,7 @@ The `db_integration` tier of every package touched also passed against the dispo
 ## Coverage, measured before and after
 
 This is each package's own unit plus `db_integration` tests, with `-coverpkg` limited to that
-package, on `ecc3d78` and on HEAD, against the same cluster. Neither tree had a test failure.
+package, on `fa7f1b9` and on HEAD, against the same cluster. Neither tree had a test failure.
 
 | Package | Before | After | Change |
 |---|---:|---:|---:|

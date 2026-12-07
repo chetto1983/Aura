@@ -2,13 +2,13 @@
 
 Date: 2026-10-31
 Status: **proposed**, not approved. Written from a code read and one unit-tier measurement at
-`57fc3e6`; step 0 (§3) is owed before any amendment, plan or code.
+`e59e48a`; step 0 (§3) is owed before any amendment, plan or code.
 Scope: steps 1 and 2 of a four-step split. Steps 3 (split `serve` by area) and 4 (one package per
 subcommand) need their own spec once this one closes.
 
 ## 1. Why
 
-**What the code says** (measured 2026-10-31 at `57fc3e6`):
+**What the code says** (measured 2026-10-31 at `e59e48a`):
 
 | Fact | Evidence |
 |---|---|
@@ -199,7 +199,7 @@ cross-references: `chat` would have to import `serve`'s builders from `main`.
 
 ## 7. What this does not show
 
-- **Only unit coverage was run**: `go test -cover ./cmd/aura` at `57fc3e6`. The integration and
+- **Only unit coverage was run**: `go test -cover ./cmd/aura` at `e59e48a`. The integration and
   smoke tiers, the lab VM and the full matrix were not.
 - **The closure is approximate.** 334 declarations / ~4.2k lines come from a name-based AST walk,
   not from type information.

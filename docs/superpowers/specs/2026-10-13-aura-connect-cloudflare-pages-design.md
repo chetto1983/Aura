@@ -1,7 +1,7 @@
 
 # aura-connect moves to Cloudflare Pages, for good
 
-Agreed with the operator on 2026-10-13, at `13c442330`. aura-connect publishes the fixed OAuth
+Agreed with the operator on 2026-10-13, at `0e7692854`. aura-connect publishes the fixed OAuth
 addresses every Aura install shares:
 - Google's redirect relay, for calendar and email accounts;
 - Aura's Client ID Metadata Document (CIMD) and its relay, for remote MCP servers that accept no

@@ -4,7 +4,7 @@
 - **Spec:** `docs/superpowers/specs/2026-11-20-pim-account-connect-repair-design.md`
 - **Date:** 2026-11-20. Read-only: this file is the only one written.
 - **Trees read:**
-  - Aura `master` at `7f2915b39`. The working tree holds unrelated dirty files from another session (task approval, runner); none of them is cited below.
+  - Aura `master` at `3c46c65a7`. The working tree holds unrelated dirty files from another session (task approval, runner); none of them is cited below.
   - PIM fork `D:/tmp/aura-pim-mcp` `main` at `bb87b82`, clean.
   - GreenMail source at tag `release-2.1.15`, read through `gh api`.
 

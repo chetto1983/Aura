@@ -16,8 +16,8 @@ aura e te"): Aura's agent and Claude validate on this library.
 
 ## Protocol
 
-- **Build.** `3ed81a0b2`, the aura image's revision label. The updater applied it at 17:51Z. It
-  carries slice 1 (`d92a5b921`…`4614dc874`) and the review's fixes (`11998bdb5`…`a062464f8`).
+- **Build.** `f4694fba8`, the aura image's revision label. The updater applied it at 17:51Z. It
+  carries slice 1 (`5dd076da3`…`8b42e41f5`) and the review's fixes (`c5a9a8cd0`…`9141f4a52`).
 - **The library.** The operator's own, unchanged since 2026-10-23: 8 documents. The space is
   `es1-b604719dc5fc0ce4`, pplx-embed-v1-4b at 768 dimensions.
 - **Each question** is one `aura docs search "<q>" --limit 8` inside the `aura` container, with the
@@ -107,7 +107,7 @@ B12, then "fattura", and to report friction. The message used no quotation marks
 
 ## The frictions fixed, checked by Aura
 
-`98ab451a4` ("fix(documents): say which terms a search checked word for word") adds `exact_terms`
+`60689cb6c` ("fix(documents): say which terms a search checked word for word") adds `exact_terms`
 to the response, absent when no term was checked, and says in `document_search`'s description what
 an absent list and a score of 0 mean. The operator applied it by hand at 18:23Z. From the CLI:
 `Ubuntu Mono` and `fattura` abstain with no `exact_terms`, `"vitamina B12"`'s abstention shows

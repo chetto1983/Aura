@@ -8,9 +8,9 @@
 - **Database:** every read ran `BEGIN TRANSACTION READ ONLY … ROLLBACK`; `/opt/aura/.env` was not read.
 - **Seed:** the operator allowed one `[aura-misura]` seed for Task 1, to be removed afterwards.
 
-## Task 1: the upgrade notice and the stale creation pauses (`6ed609d0e`..`b4e5f9e68`)
+## Task 1: the upgrade notice and the stale creation pauses (`f4c497105`..`4ad9b0a41`)
 
-**Before.** Read-only on build `4c9a8a270`:
+**Before.** Read-only on build `7fe89e812`:
 - 0 owed notices. Both agent_jobs 0166 paused had since been cancelled.
 - 0 open `scheduled_task_approval` pauses (14 closed).
 
@@ -22,13 +22,13 @@ So the real data could not show a notice, and the seed stood in for one.
 
 | Step | What happened |
 |---|---|
-| The update to `b4e5f9e68` | An admin applied it at 15:11:00 (updater: "an admin asked for it"). aura started at 15:13:34, after the seed. |
+| The update to `4ad9b0a41` | An admin applied it at 15:11:00 (updater: "an admin asked for it"). aura started at 15:13:34, after the seed. |
 | The notice | 15:13:49 `aura serve: consent upgrade: told the operator about paused tasks count=1`. One `upgrade_notified` event (source `upgrade`, actor `aura`) at 15:13:49.589. No `recorded without reaching every account` warning in the log. |
-| A second start | Claude pressed "Aggiorna subito" for `03182d804` at about 15:21. `/healthz` reported `build_commit 03182d8045d2…` and aura was healthy. The task still had exactly 1 `upgrade_notified` event, and the log had no new consent-upgrade line. |
+| A second start | Claude pressed "Aggiorna subito" for `e47b99234` at about 15:21. `/healthz` reported `build_commit e47b99234d38…` and aura was healthy. The task still had exactly 1 `upgrade_notified` event, and the log had no new consent-upgrade line. |
 | The phone | The operator confirmed the notice arrived on Telegram ("arrivato su telegram"). |
 | Cleanup | The task was set `cancelled` by exact id. Its two events stay, because the consent log's append-only trigger refuses a DELETE, cascade included. This follows the earlier `[aura-misura]` tasks, which were cancelled, not deleted. |
 
-**The same update carried the aura.service retry** (`dbf4b8b49`, prd.md §17, 2026-12-03). After the apply, the VM's `/etc/systemd/system/aura.service` carries `Restart=on-failure` and `RestartSec=30`. `systemctl show` reports `Restart=on-failure RestartUSec=30s ActiveState=active`, so the updater installed and reloaded the unit with no hand on the host.
+**The same update carried the aura.service retry** (`9d5a6d705`, prd.md §17, 2026-12-03). After the apply, the VM's `/etc/systemd/system/aura.service` carries `Restart=on-failure` and `RestartSec=30`. `systemctl show` reports `Restart=on-failure RestartUSec=30s ActiveState=active`, so the updater installed and reloaded the unit with no hand on the host.
 
 **Not shown:**
 - **The stale-pause close, live.** The VM had no open `scheduled_task_approval` pause. Only the integration test `TestTheStaleCreationPauseIsClosedWithItsReason` on the real runner shows it.
@@ -37,10 +37,10 @@ So the real data could not show a notice, and the seed stood in for one.
 - **Quiet hours** (review minor m10). The notice does not honour them, because there is no queue to defer into. The variable is empty by default. Its value on the VM was not read, because it lives in `.env`.
 - **A retry of a failed aura.service start.** Nothing failed to start during this run.
 
-## Task 2: the CLI refuses agent_job, and the approve verb goes (`ff8058589`, `92c091f47`)
+## Task 2: the CLI refuses agent_job, and the approve verb goes (`b7ecdb69f`, `27121d86e`)
 
 **The stack.**
-- **The update.** Claude pressed "Aggiorna subito" for `92c091f47` on 2026-12-04 at about 07:39 UTC. `/healthz` reported `build_commit 92c091f4777d…`. The payload changed, so the updater restarted the stack, including Gofer on `0.25.0-aura.3`, a peer's pin. aura was healthy, and `aura.service` still carried `Restart=on-failure`.
+- **The update.** Claude pressed "Aggiorna subito" for `27121d86e` on 2026-12-04 at about 07:39 UTC. `/healthz` reported `build_commit 27121d86ea63…`. The payload changed, so the updater restarted the stack, including Gofer on `0.25.0-aura.3`, a peer's pin. aura was healthy, and `aura.service` still carried `Restart=on-failure`.
 - **Before.** 52 rows in `aura.scheduler_tasks`, the newest from 2026-12-03 15:12 UTC. No row was `pending_approval`, so the review's case of an old CLI-gated agent_job does not exist on this box.
 
 **The CLI** (`docker exec aura aura …`):
@@ -66,11 +66,11 @@ After the four commands the table still held 52 rows, with 0 whose goal starts w
 - **The cause of the session expiry is a test-harness collision, not a server bug.** A peer session drove the same Chrome profile. At about 07:45:20 UTC it signed in as a test identity, which overwrote the per-origin session cookie this tab used; from then on this tab spoke as the test identity, which explains the `/runs` 404. At about 07:46 that identity changed its password, and `DeleteAllByUserID` (`cmd/aura/serve_password_write.go:99`), scoped to that identity, ended its sessions along with the shared cookie. The operator's own sessions stayed intact in `authula.sessions`. The board check was redone as the operator after a new sign-in. This account comes from the peer's log and database reading; this run did not repeat it.
 - **An old cockpit build calling the removed `/approve` route.** It is shown only by `TestSchedulerWriteRoutesReachTheHandler`, which asserts a 404/405 that never reaches the handler.
 
-## Task 3: the agent_job creation card no longer exists (`8b9caf1f0`, `bcdcbf552`)
+## Task 3: the agent_job creation card no longer exists (`f71716a16`, `43a9c0b4c`)
 
 **The stack.**
-- **The push.** It went out together with a peer's CI fix `c3c5448f5`, which sits between the two Task 3 commits. Every pre-push gate was green, and "Publish Aura edge image" was green on `bcdcbf552`.
-- **The update.** Claude pressed "Aggiorna subito" on 2026-12-04 at about 08:51 UTC. `/healthz` reported `build_commit bcdcbf5525b5…`. The updater ended with "the appliance is healthy", and `aura.service` still carried `Restart=on-failure`.
+- **The push.** It went out together with a peer's CI fix `72afce3ca`, which sits between the two Task 3 commits. Every pre-push gate was green, and "Publish Aura edge image" was green on `43a9c0b4c`.
+- **The update.** Claude pressed "Aggiorna subito" on 2026-12-04 at about 08:51 UTC. `/healthz` reported `build_commit 43a9c0b4cb1d…`. The updater ended with "the appliance is healthy", and `aura.service` still carried `Restart=on-failure`.
 - **Before** (read-only): 52 rows in `aura.scheduler_tasks`, and 0 non-message rows `pending_approval`. That 0 is the review's m3 count: nothing is left for the reminder ensurer, which Task 4 deletes, to answer with the upgrade text.
 
 **The message.**
@@ -100,16 +100,16 @@ After the four commands the table still held 52 rows, with 0 whose goal starts w
 - **A stale creation card accepted live.** No open `scheduled_task_approval` pause exists on this box. `TestAStaleCreationCardCreatesNothing` (runner, `db_integration`, on `aura_cov`) shows it: an accept, a decline, a typed reply and two racing accepts each close the pause with the English upgrade text, and none of them creates a task or a consent row.
 - **The message outcome on Telegram.** Aura said the outcome would arrive on Telegram. This run did not check the phone.
 
-## Task 4: the reminder sweep, its push and `approval_reminded_at` go (`2c836e7e8`, `3d0bc4f3a`, `1d5bce0d4`, `e8d1e0c66`, `f4d3b3855`)
+## Task 4: the reminder sweep, its push and `approval_reminded_at` go (`41052c149`, `d2f7e89e2`, `3beab3377`, `0ea96d2a9`, `37f91a227`)
 
 **The stack.**
-- **The push.** `bcdcbf552..d62d10c25`, with every pre-push gate green, carried Task 4. It also carried three other things:
-  - `1d5bce0d4`, which repairs the mutation gate Task 3 broke by emptying `task_approval.go`;
-  - the conversation-search side job `d62d10c25`;
+- **The push.** `43a9c0b4c..d62d10c25`, with every pre-push gate green, carried Task 4. It also carried three other things:
+  - `3beab3377`, which repairs the mutation gate Task 3 broke by emptying `task_approval.go`;
+  - the conversation-search side job `4eb679d32`;
   - four commits of a peer session.
-- **The edge image.** "Publish Aura edge image" was green on `d62d10c25`.
-- **The update.** Claude pressed "Aggiorna subito" at 10:59 UTC, and the updater logged "the appliance is healthy" at 11:03. `/healthz` reported `build_commit d62d10c251e7…`.
-- **Before** (read-only, on `bcdcbf552`): the column `scheduler_tasks.approval_reminded_at` existed, and there were 0 open pauses.
+- **The edge image.** "Publish Aura edge image" was green on `4eb679d32`.
+- **The update.** Claude pressed "Aggiorna subito" at 10:59 UTC, and the updater logged "the appliance is healthy" at 11:03. `/healthz` reported `build_commit 4eb679d32e1d…`.
+- **Before** (read-only, on `43a9c0b4c`): the column `scheduler_tasks.approval_reminded_at` existed, and there were 0 open pauses.
 
 **The removal, read on the box:**
 
@@ -136,7 +136,7 @@ After the four commands the table still held 52 rows, with 0 whose goal starts w
   - a peer session's test-identity sign-in.
 - **The peer session's run.** It enabled `mail` for a few minutes at 11:11 UTC for its own check. It neither restarted aura nor applied an update.
 
-**The conversation search (side job, `d62d10c25`).**
+**The conversation search (side job, `4eb679d32`).**
 - **The ask.** In the same cockpit, the sidebar search for `T3 messaggio programmato` filtered the conversation list itself.
 - **The results.** They showed normal rows, each with its matched snippet under the title.
 - **The delete.** On the Task 3 test conversation's row, the row menu offered Rinomina, Archivia and Elimina definitivamente. Claude deleted it through the confirm dialog. Its id then had 0 rows in `aura.conversations`.
@@ -144,20 +144,20 @@ After the four commands the table still held 52 rows, with 0 whose goal starts w
 
 **Not shown:**
 - **The reminder push not firing.** Nothing could make it fire before the update either: 0 non-message `pending_approval` rows existed. Its absence is shown by the code's deletion and the green tests, not by a live run.
-- **Coverage across the full tag matrix** after about 1,900 deleted lines. CI's coverage gate on `d62d10c25` (run 47318364568, every job green, the mutation scopes included) is the measurement.
+- **Coverage across the full tag matrix** after about 1,900 deleted lines. CI's coverage gate on `4eb679d32` (run 47318364568, every job green, the mutation scopes included) is the measurement.
 - **Telegram buttons on approval pushes sent before this update.** Their "Dettagli" handler stayed until the final sweep deleted it (below). It was not exercised.
 
-## The final review and its minor sweep (`160973016`..`955381135`)
+## The final review and its minor sweep (`622eface2`..`2fb651027`)
 
-**The review.** One whole-branch review over the 26 plan commits found 0 Critical, 0 Important and 18 Minor. One fix wave closed all 18 in six commits. A scoped re-review found them fixed and raised 3 more Minor, closed in `955381135`.
+**The review.** One whole-branch review over the 26 plan commits found 0 Critical, 0 Important and 18 Minor. One fix wave closed all 18 in six commits. A scoped re-review found them fixed and raised 3 more Minor, closed in `2fb651027`.
 
-**CI.** Every workflow on `955381135` is green (CI run 47335051411, Skills, CodeQL, the edge image publish). The run includes:
+**CI.** Every workflow on `2fb651027` is green (CI run 47335051411, Skills, CodeQL, the edge image publish). The run includes:
 - Web E2E, with the new search-box selectors;
 - the owned-surface coverage gate;
 - the three Go mutation scopes.
 
 **On the lab VM**, after "Aggiorna subito" (13:39 UTC):
-- **The build.** `/healthz` reports `955381135`. `aura` and `aura-caddy` are healthy, and the updater is inactive.
+- **The build.** `/healthz` reports `2fb651027`. `aura` and `aura-caddy` are healthy, and the updater is inactive.
 - **The boot.** Its WARN lines are the known ones only: the metrics listener, disk pressure at 81%, and the OpenRouter reconcile finding two `aura-services` keys.
 - **The search.** `task ho nello scheduler` filtered the sidebar to four rows, each with its highlighted snippet and its own "Azioni conversazione" menu. The search box's label names the input ("Cerca nelle conversazioni").
 

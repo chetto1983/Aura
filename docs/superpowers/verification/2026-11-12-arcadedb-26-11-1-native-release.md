@@ -55,7 +55,7 @@ run. Every earlier native figure came from the `26.11.1-SNAPSHOT` at `15958b48f`
   - `docker/arcadedb/backup.json` mounted.
   - The JVM read them from `JAVA_OPTS`. The native took them as trailing `-D` arguments, its only
     way.
-- **Aura.** `master` at `181be7694`.
+- **Aura.** `master` at `24d638e9a`.
 - **Scripts.** They lived in this session's scratchpad, not in the repo.
 
 ## Image, start and idle memory

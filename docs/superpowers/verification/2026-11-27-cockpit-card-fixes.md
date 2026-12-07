@@ -7,7 +7,7 @@ them fixed. Each one was traced to its cause, fixed, and run again in the same s
 
 | | |
 |---|---|
-| Tree | branch `ccr-d742c0b3-jvadt4-elicit-cards`, master `03e78459c` plus the fixes, uncommitted at run time; the binary reports `v1.2.1-0.20261127003933-03e78459c319+dirty` |
+| Tree | branch `ccr-d742c0b3-jvadt4-elicit-cards`, master `8907f69fc` plus the fixes, uncommitted at run time; the binary reports `v1.2.1-0.20261127003933-03e78459c319+dirty` |
 | Cockpit | `web/` built locally (`npm run build`) into `internal/webui/dist` for this binary only. The tracked bundle was restored afterwards: the operator rebuilds it |
 | Stack | a cloud container's `aura-postgres`, `aura-arcadedb`, `aura-llama-embed`; a fresh disposable `aura_e2e` (134 migrations); profile `single_user_hardened`; no memory sidecar |
 | Model | the hand endpoint of `aura-model-in-the-loop`: every model answer was written by hand |

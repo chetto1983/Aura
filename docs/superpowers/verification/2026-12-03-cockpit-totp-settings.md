@@ -7,15 +7,15 @@ Spec: [2026-12-03-cockpit-totp-settings-design.md](../specs/2026-12-03-cockpit-t
 
 ### Build under test
 
-- **Aura `beddf4320`.** It carries `2034170f7` (Task 1) and was applied by the VM's updater on the
+- **Aura `2e523a6bb`.** It carries `62583c3c1` (Task 1) and was applied by the VM's updater on the
   operator's click. `GET /api/system/update` reported `state: current` and that `running_rev`.
 - **CI on that SHA.** Five red jobs, none caused by Task 1:
   - **`internal/runner` `TestAnAcceptedConsentCardCreatesTheTaskOnceThroughTheRecord`.** This is the
     trial-consent session's work in progress, and it fails the Race DB tier, the coverage gate and,
     through them, the test ledger.
-  - **The four Calm Prism screenshots.** They moved because `553abc3de` added the Discussions link
+  - **The four Calm Prism screenshots.** They moved because `4cf84a0fb` added the Discussions link
     to the header. The diff touched the header only. They were re-baselined from the runner's render
-    in `1ebb2fc1f`.
+    in `2ba6c8a76`.
   - **The sandbox tier.** lscr.io refused the chromium pull for its rate limit.
 
 ### How it ran
@@ -39,13 +39,13 @@ Spec: [2026-12-03-cockpit-totp-settings-design.md](../specs/2026-12-03-cockpit-t
 - **The implementer's evidence.**
   - Unit and `db_integration` tests for `webauth.AccountState` and the `/api/me` fields.
   - The vitest component tests of `SecurityPanel`, `TotpSetup` and `BackupCodes`.
-  - The full list is in the commit body of `2034170f7`.
+  - The full list is in the commit body of `62583c3c1`.
 - **`internal/webauth` coverage.** It went from 252/434 (58.06%) to 271/453 (59.82%), and the pin
   in `scripts/coverage_package_policy.json` moved with it.
 - **The task review.** It found Spec ✅ and no Critical or Important finding. Nine minors are in the
   ledger, to be fixed on the next touch of their files.
 - **`AppShell.shell` and `AppShell.memberSettings` timeouts.** These time out in WSL on `/mnt/d` at
-  both `553abc3de` and `2034170f7`, on the same tests. That is local slowness that predates the task.
+  both `4cf84a0fb` and `62583c3c1`, on the same tests. That is local slowness that predates the task.
 
 ### What Task 1 does not prove
 
@@ -63,7 +63,7 @@ Spec: [2026-12-03-cockpit-totp-settings-design.md](../specs/2026-12-03-cockpit-t
 
 ### Build under test
 
-- **Aura `cad334f30`.** It carries `95de2d208` (Task 2) and was applied by the VM's updater on the
+- **Aura `8d5d94613`.** It carries `226641b3b` (Task 2) and was applied by the VM's updater on the
   operator's click. `GET /api/system/update` reported `state: current` and that `running_rev`.
 
 ### How it ran
@@ -105,13 +105,13 @@ Spec: [2026-12-03-cockpit-totp-settings-design.md](../specs/2026-12-03-cockpit-t
 
 ### Build under test
 
-- **Aura `8ec1ca03d`.** It carries `5ac76bfc4` (Task 3) and was applied by the VM's updater on the
+- **Aura `2526e6eae`.** It carries `ac17795f1` (Task 3) and was applied by the VM's updater on the
   operator's click. `GET /api/system/update` reported `state: current` and that `running_rev`.
 - **CI on that SHA.** The lint job was red: `modernize` (`waitgroupgo`) flagged the new
   `db_integration` test, which the pre-commit hook does not lint because it lints untagged files
-  only. Fixed in `01e94057d`. The tagged lint of `cmd/aura`, `internal/agui` and `internal/webauth`
+  only. Fixed in `f537ff25a`. The tagged lint of `cmd/aura`, `internal/agui` and `internal/webauth`
   then reported 0 issues, and the three `TestMePasswordChange*` tests passed with `-race` against a
-  disposable Postgres. The run on `8ec1ca03d` was cancelled by the next push. The CI that counts is
+  disposable Postgres. The run on `2526e6eae` was cancelled by the next push. The CI that counts is
   the one on the head that carries the fix.
 
 ### How it ran
@@ -172,13 +172,13 @@ Spec: [2026-12-03-cockpit-totp-settings-design.md](../specs/2026-12-03-cockpit-t
 
 ### Build under test
 
-- **Aura `b4e5f9e68`.** It carries `2663975bc` (Task 4) and `36d2777b4` (its Prettier fix), and was
+- **Aura `4ad9b0a41`.** It carries `b15202b7f` (Task 4) and `d98586d57` (its Prettier fix), and was
   applied by the VM's updater on the operator's click. `GET /api/system/update` reported
   `state: current` and that `running_rev`.
 - **The push.** The first push stopped at the pre-push web gate: `prettier --check` refused two Task 4
   files, because the pre-commit hook does not run Prettier on web files. The other pre-push gates were
-  run by hand and passed. The formatted files went out in `36d2777b4`.
-- **CI.** The runs on `36d2777b4` and `b4e5f9e68` were cancelled by later pushes. The one failed job
+  run by hand and passed. The formatted files went out in `d98586d57`.
+- **CI.** The runs on `d98586d57` and `4ad9b0a41` were cancelled by later pushes. The one failed job
   that finished was the sandbox tier: a TLS error (curl exit 35) fetching `agent-browser` from the npm
   registry. No completed run on a head carrying Task 4 is cited here yet.
 
@@ -218,13 +218,13 @@ Spec: [2026-12-03-cockpit-totp-settings-design.md](../specs/2026-12-03-cockpit-t
 - **Trusted devices.** No device was trusted in these runs, and a trusted device's effect on the gate
   was not tried.
 - **The E2E helper fix** (`web/e2e/identities.ts`, which goes through the forced screen). It needs a
-  completed CI Web E2E run. This was later closed: CI run 47135486930 on `03182d804`, which carries
-  `2663975bc` and `36d2777b4`, succeeded on every job, Web E2E included.
+  completed CI Web E2E run. This was later closed: CI run 47135486930 on `e47b99234`, which carries
+  `b15202b7f` and `d98586d57`, succeeded on every job, Web E2E included.
 
 ### Re-run after the final fix wave (2026-12-04)
 
-- **Build.** Aura `92c091f47`, which carries the final review's fix wave from `edda96ba3` to
-  `bc2641606`. It was applied by the VM's updater at the operator's request.
+- **Build.** Aura `27121d86e`, which carries the final review's fix wave from `e193d796e` to
+  `dc6204676`. It was applied by the VM's updater at the operator's request.
 - **Who.** Claude, through Claude in Chrome, as the test identity (TOTP on, no marker). The passwords
   were throwaways, and the codes were computed on the VM.
 
@@ -239,8 +239,8 @@ Spec: [2026-12-03-cockpit-totp-settings-design.md](../specs/2026-12-03-cockpit-t
 This closes the I1 finding from the Task 4 run above. The page no longer says "La sessione è scaduta"
 after a successful change.
 
-- **CI.** The CI run on `92c091f47` was cancelled by a later push. The completed run on a head that
-  carries the whole fix wave is CI 47318364568 on `d62d10c25`: success, every job, with CodeQL,
+- **CI.** The CI run on `27121d86e` was cancelled by a later push. The completed run on a head that
+  carries the whole fix wave is CI 47318364568 on `4eb679d32`: success, every job, with CodeQL,
   Skills, and the image and appliance publishers also green.
 
 This re-run does not prove:

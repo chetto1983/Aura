@@ -2,7 +2,7 @@
   "procedure": "scripts/derive_mutation_test_selection.py derives each entry (its docstring is the procedure); its self-test drift() fails once a target changes or a test declared next to it is neither selected nor excluded",
   "selections": {
     "internal/agui/signin_proxy.go": {
-      "derived_at_commit": "d2af6d7436e93ba1fa8a925a95727ceb2f30f81c",
+      "derived_at_commit": "5a7b403f0794a46738cb83de632a8c22d093e4b8",
       "target_sha256": "a2a3444bbb48052da2de80c2ec4a16e5f71e866f61ad79932a6c5816064fd991",
       "tests": [
         "TestSignInCancelFailureIsReported",
@@ -31,7 +31,7 @@
       "excluded": {}
     },
     "internal/agui/connect_pim_account_api.go": {
-      "derived_at_commit": "d2af6d7436e93ba1fa8a925a95727ceb2f30f81c",
+      "derived_at_commit": "5a7b403f0794a46738cb83de632a8c22d093e4b8",
       "target_sha256": "d583649d296f64c8620097b437e79b6d8590c72a980abc8aceb0ee38ae555885",
       "tests": [
         "TestAFailedPatchLeavesTheWatchAlone",
@@ -63,7 +63,7 @@
       "excluded": {}
     },
     "internal/agui/idempotency_pim.go": {
-      "derived_at_commit": "d2af6d7436e93ba1fa8a925a95727ceb2f30f81c",
+      "derived_at_commit": "5a7b403f0794a46738cb83de632a8c22d093e4b8",
       "target_sha256": "50efeffcc51d3f4a1a32c4d1c9ac7bde6b70c8634fff063ce08caf3b797aca54",
       "tests": [
         "TestAPIMSecretRouteWithoutAKeyIs503",

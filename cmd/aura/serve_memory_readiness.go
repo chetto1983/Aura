@@ -60,7 +60,7 @@ func memoryReadinessProbe(chat *chatEnv, identities memoryIdentityLister) (agui.
 }
 
 // missingMemoryMount decides what an absent memory mount means. The shipped memory
-// sidecar mounts only under a grant a human identity owns (a05c92cfe), and a fresh
+// sidecar mounts only under a grant a human identity owns (4cfc72098), and a fresh
 // install has none until the operator finishes /setup. Failing here made the install a
 // deadlock: `compose up --wait` never saw aura healthy (measured 2026-09-10 on a fresh npx
 // install). With no active human there is nobody for memory to serve, so the absence is

@@ -18,7 +18,7 @@ affects: [02-03, 02-04, 02-05, 02-06, 02-07, 02-08, 02-09, 02-10]
 
 # Actuals (#2632)
 actuals:
-  tokens: 15070   # chars/4 over this session's own 2 commits' patch text (95a6acda9 + b5a669d07; excludes Task 1's prior commits and the interleaved foreign commit 7ea283d8c)
+  tokens: 15070   # chars/4 over this session's own 2 commits' patch text (22ad94aaf + 96f5838b6; excludes Task 1's prior commits and the interleaved foreign commit 9e880a30b)
   tasks: 2        # Task 2 + Task 3 (Task 1 was already committed by a prior process before this continuation began)
   commits: 2
   plan_head_before: 588921442ec
@@ -141,7 +141,7 @@ coverage:
         status: pass
     human_judgment: false
 
-duration: not separately timestamped — this continuation resumed a plan whose Task 1 a prior process had already completed and committed before crashing mid-Task-2; Task 2's commit (95a6acda9) and Task 3's commit (b5a669d07) landed at 2026-09-09T13:53:36+02:00 and 2026-09-09T13:54:10+02:00
+duration: not separately timestamped — this continuation resumed a plan whose Task 1 a prior process had already completed and committed before crashing mid-Task-2; Task 2's commit (22ad94aaf) and Task 3's commit (96f5838b6) landed at 2026-09-09T13:53:36+02:00 and 2026-09-09T13:54:10+02:00
 completed: 2026-09-09
 status: complete
 ---
@@ -165,11 +165,11 @@ status: complete
 
 ## Task Commits
 
-1. **Task 1 RED — failing test for last-administrator self-removal refusal** - `ae53dc47e` (test) — *inherited, committed by the prior process before this continuation*
-2. **Task 1 GREEN — decide every refusal this phase adds in one pure file** - `588921442` (feat) — *inherited, committed by the prior process before this continuation*
-3. *(foreign, not this plan)* `7ea283d8c` `feat(docs): give the documents MCP a host arm for opening a file` — landed on `master` between this continuation's commits from a concurrent session sharing the same working tree (`workflow.use_worktrees: false`); listed here only for git-log continuity, not because this plan authored it.
-4. **Task 2 — the guards wired at the API, saga, and provisioning grant** - `95a6acda9` (feat)
-5. **Task 3 — a CI check keeping the capability declaration in one place** - `b5a669d07` (feat)
+1. **Task 1 RED — failing test for last-administrator self-removal refusal** - `92d95f599` (test) — *inherited, committed by the prior process before this continuation*
+2. **Task 1 GREEN — decide every refusal this phase adds in one pure file** - `3ee236fe5` (feat) — *inherited, committed by the prior process before this continuation*
+3. *(foreign, not this plan)* `9e880a30b` `feat(docs): give the documents MCP a host arm for opening a file` — landed on `master` between this continuation's commits from a concurrent session sharing the same working tree (`workflow.use_worktrees: false`); listed here only for git-log continuity, not because this plan authored it.
+4. **Task 2 — the guards wired at the API, saga, and provisioning grant** - `22ad94aaf` (feat)
+5. **Task 3 — a CI check keeping the capability declaration in one place** - `96f5838b6` (feat)
 
 **Plan metadata:** *(this commit, immediately following)*
 
@@ -205,7 +205,7 @@ See `key-decisions` in frontmatter. The four most consequential: (1) `TestNoEsca
 - **Fix:** Rewrote the test to assert the new contract: an administrative name in the request is refused (kept the no-write assertion), the creator-must-hold-identity.create check is unchanged (kept as-is), and every other requested value — wildcard, undeclared, malformed grammar, a mix, or an empty list — is proven to be IGNORED, with the actual granted set asserted equal to `identity.UserSet()` via a new capture field on `fakeAuraLeg`.
 - **Files modified:** `internal/agui/onboarding_provision_test.go`, `internal/agui/onboarding_provision_fakes_test.go`
 - **Verification:** `go test -count=1 -v ./internal/agui/ -run TestNoEscalation` — all subtests pass.
-- **Committed in:** `95a6acda9` (Task 2 commit)
+- **Committed in:** `22ad94aaf` (Task 2 commit)
 
 **2. [Rule 1 - Bug] Two pre-existing tests expected 400 for a rejection the new guard now issues as 403 pre-store**
 - **Found during:** Task 2 verification, running the full `internal/agui` suite after adding the new tests
@@ -213,7 +213,7 @@ See `key-decisions` in frontmatter. The four most consequential: (1) `TestNoEsca
 - **Fix:** Updated both tests to assert 403 and, going further than the originals, that the store's `GrantCapability` is never called for either input — a strictly stronger assertion, not a weakened one. Both changes are documented inline with the retirement reasoning.
 - **Files modified:** `internal/agui/audit_api_branches_test.go`, `internal/agui/audit_api_test.go`
 - **Verification:** `go test -count=1 ./internal/identity/ ./internal/agui/` — both packages green; re-verified under `-race` in WSL.
-- **Committed in:** `95a6acda9` (Task 2 commit)
+- **Committed in:** `22ad94aaf` (Task 2 commit)
 
 **3. [Rule 2 - Missing critical functionality, plan-directed] `cmd/aura/serve_provisioning.go` and `internal/agui/onboarding_api.go` edited despite not being in the plan's `files_modified` frontmatter**
 - **Found during:** reading Task 2's action text before starting (per the mandatory read_first gate)
@@ -221,7 +221,7 @@ See `key-decisions` in frontmatter. The four most consequential: (1) `TestNoEsca
 - **Fix:** Made both edits as instructed. No functional surprise — the prior (crashed) executor process had already written both edits; this continuation verified they satisfy the plan's own text rather than assuming so.
 - **Files modified:** `cmd/aura/serve_provisioning.go`, `internal/agui/onboarding_api.go`
 - **Verification:** `go build ./...`, `go vet ./...` clean; the `IsAdministrative` projection is exercised transitively by `deprovision_last_admin_test.go`'s use of `fakeDeactivator.targets[...]` (a substitute for the real adapter, so this specific SQL is not itself unit-tested — see Issues Encountered).
-- **Committed in:** `95a6acda9` (Task 2 commit)
+- **Committed in:** `22ad94aaf` (Task 2 commit)
 
 ---
 
@@ -250,7 +250,7 @@ None - no external service configuration required.
 ## Self-Check: PASSED
 
 - All 7 new/created key files confirmed present on disk (`[ -f ]`): `internal/identity/capability_policy.go`, `internal/identity/capability_policy_test.go`, `internal/agui/capability_api_test.go`, `internal/agui/deprovision_last_admin_test.go`, `internal/agui/onboarding_provision_grants.go`, `internal/agui/onboarding_provision_grants_test.go`, `scripts/check_capability_declaration.sh`.
-- All 4 referenced commit hashes confirmed in `git log --oneline --all`: `ae53dc47e`, `588921442`, `95a6acda9`, `b5a669d07`.
+- All 4 referenced commit hashes confirmed in `git log --oneline --all`: `92d95f599`, `3ee236fe5`, `22ad94aaf`, `96f5838b6`.
 - Re-ran plan acceptance-criteria greps: `audit_api.go` contains `identity.CanGrantThroughAPI(` and `identity.CanRevokeThroughAPI(` with no inline administrative-name comparison (only in a doc comment); `deprovision.go` contains `identity.CanRemoveIdentity(` and `identity.CanDeactivateIdentity(`; `onboarding_provision_grants.go` contains `identity.UserSet()`; `wc -l internal/agui/onboarding_provision.go` = 534 (below 600 and below the pre-split 568).
 - `go build ./...`, `go vet ./internal/identity/... ./internal/agui/...`, `bash scripts/check-file-size.sh`, `bash scripts/check_capability_declaration.sh` all clean on current HEAD; `go test -count=1 ./internal/identity/ ./internal/agui/` and the `-race` variants (WSL) all green, including every test name the plan's own `<verify>` blocks for Task 1 and Task 2 name explicitly.
 

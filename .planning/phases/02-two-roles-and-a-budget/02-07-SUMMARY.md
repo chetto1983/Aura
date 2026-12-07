@@ -19,10 +19,10 @@ affects: [02-08, 02-09, 02-10]
 
 # Actuals (#2632)
 actuals:
-  tokens: 24340   # chars/4 over git diff 679e4eaed76..HEAD restricted to this plan's own touched files (97358 chars)
+  tokens: 24340   # chars/4 over git diff faae5df4ada..HEAD restricted to this plan's own touched files (97358 chars)
   tasks: 3
-  commits: 10     # MEASURED: git rev-list --count 679e4eaed76..HEAD — 4 are this plan's own; 6 are foreign commits from the operator's concurrent session on unrelated files (internal/documents, internal/arcadedb, internal/filecard). See Deviations.
-  plan_head_before: 679e4eaed7689d24a95bb104c14d86a955dbd073
+  commits: 10     # MEASURED: git rev-list --count faae5df4ada..HEAD — 4 are this plan's own; 6 are foreign commits from the operator's concurrent session on unrelated files (internal/documents, internal/arcadedb, internal/filecard). See Deviations.
+  plan_head_before: faae5df4ada898e1dce480378612d97c2ce7d578
 
 # Tech tracking
 tech-stack:
@@ -206,10 +206,10 @@ status: complete
 
 Tasks 1, 2 and 3 (all `tdd="true"`) each followed a genuine RED→GREEN cycle. Task 2 and Task 3 share one RED/GREEN pair rather than two — see Deviations for why.
 
-1. **Task 1 RED** — migration widens only `cache_metrics.cost_usd`, leaves `conversations.total_cost_usd` at scale 4 (a plausible real "forgot the second ALTER" mistake) — `4270e0eda` (test)
-2. **Task 1 GREEN** — widens `conversations.total_cost_usd` too; bumps the pinned `TestMigrationHeadMatchesEmbeddedCatalog` from 123 to 124 — `3c0691aea` (feat)
-3. **Task 2+3 RED** — full implementation of both routes with two seeded defects (credit PATCH-before-store; removal PurgeOne-before-Deactivate) — `0c11adc0f` (test)
-4. **Task 2+3 GREEN** — both orderings corrected; the `DELETE` mount switched from a local alias to referencing `identity.CapIdentityDelete` directly so the plan's own verify grep passes — `fbbc3a507` (feat)
+1. **Task 1 RED** — migration widens only `cache_metrics.cost_usd`, leaves `conversations.total_cost_usd` at scale 4 (a plausible real "forgot the second ALTER" mistake) — `3cb76a4fa` (test)
+2. **Task 1 GREEN** — widens `conversations.total_cost_usd` too; bumps the pinned `TestMigrationHeadMatchesEmbeddedCatalog` from 123 to 124 — `2ec374bb5` (feat)
+3. **Task 2+3 RED** — full implementation of both routes with two seeded defects (credit PATCH-before-store; removal PurgeOne-before-Deactivate) — `e8fe0d893` (test)
+4. **Task 2+3 GREEN** — both orderings corrected; the `DELETE` mount switched from a local alias to referencing `identity.CapIdentityDelete` directly so the plan's own verify grep passes — `e4a428ecc` (feat)
 
 **Plan metadata:** *(this commit, immediately following)*
 
@@ -244,7 +244,7 @@ See `key-decisions` in frontmatter. The two most consequential: (1) the checkpoi
 - **Fix:** Rewrote `NumericFromFloat` to split the float into integer + fractional parts (`math.Modf`) and build the mantissa via `big.Int` multiplication of the (always-small) integer part, avoiding both the scale-4 truncation and a second precision trap (multiplying a six-integer-digit value directly by `1e12` in float64 exceeds the 2^53 exact-integer range).
 - **Files modified:** `internal/pgnumeric/pgnumeric.go`, `internal/pgnumeric/pgnumeric_test.go`
 - **Verification:** `TestNumericFromFloat_Characterization`'s new `M-09 measured per-call cost` case asserts the exact mantissa `4158000` at `Exp=-12`; `TestMigrate0124_WidensCostScale` proves the same value survives a real Postgres round trip.
-- **Committed in:** `4270e0eda` (part of Task 1's RED commit — this fix was a prerequisite for the RED test to demonstrate the real, corrected behavior at all, not the thing being red/green'd itself)
+- **Committed in:** `3cb76a4fa` (part of Task 1's RED commit — this fix was a prerequisite for the RED test to demonstrate the real, corrected behavior at all, not the thing being red/green'd itself)
 
 **2. [Rule 3 — blocking, verify-block miss] The plan's `grep -n 'CapIdentityDelete' cmd/aura/serve_webui_musr.go` printed nothing against the alias-based mount**
 - **Found during:** Task 2+3 GREEN, re-running the plan's own verify commands
@@ -252,7 +252,7 @@ See `key-decisions` in frontmatter. The two most consequential: (1) the checkpoi
 - **Fix:** Dropped the alias; `serve_webui_musr.go` now imports `internal/identity` and references `identity.CapIdentityDelete` directly at the mount call site.
 - **Files modified:** `cmd/aura/serve_webui_musr.go`, `cmd/aura/serve_webui_routes.go` (comment updated to explain the deviation from the established pattern)
 - **Verification:** `grep -n 'CapIdentityDelete' cmd/aura/serve_webui_musr.go` now returns 3 lines.
-- **Committed in:** `fbbc3a507`
+- **Committed in:** `e4a428ecc`
 
 **3. [Rule 2/3 — missing composition-root wiring, out of every task's own file list] `internal/agui/server.go`, `cmd/aura/serve_agui.go`, `cmd/aura/serve_provisioning_openrouter.go` needed edits none of the three tasks' `<files>` lists named**
 - **Found during:** Tasks 2 and 3, first compile attempt
@@ -260,7 +260,7 @@ See `key-decisions` in frontmatter. The two most consequential: (1) the checkpoi
 - **Fix:** Added `credit *creditPorts` and `idRemover`/`idRemovalGroup` fields to `Server`; added the `SetCreditAPI`/`SetIdentityRemover` wiring calls to `wireAGUIServer` (traced to `cmd/aura/serve.go:356`); added `openRouterKeyPatchAdapter` beside the two existing OpenRouter adapters in `serve_provisioning_openrouter.go`, reusing its `openRouterKeyConfig`/`resolveOpenRouterKeyConfig` rather than a second copy.
 - **Files modified:** `internal/agui/server.go`, `cmd/aura/serve_agui.go`, `cmd/aura/serve_provisioning_openrouter.go`
 - **Verification:** the grep chain in `coverage: D6` above traces every new symbol to `cmd/aura/serve.go`'s actual boot call.
-- **Committed in:** `0c11adc0f` / `fbbc3a507`
+- **Committed in:** `e8fe0d893` / `e4a428ecc`
 
 ### Deliberate deviation from the plan's literal text, not a bug
 
@@ -270,7 +270,7 @@ See `key-decisions` in frontmatter. The two most consequential: (1) the checkpoi
 - **Resolution:** Declared the port with `*Deprovisioner`'s own two existing method names (`Deactivate`, `PurgeOne`) — the concrete saga type satisfies it with zero adapter code (asserted at compile time, `var _ identityRemover = (*Deprovisioner)(nil)`), and `TestRemoveIdentityRunsFullSaga` can genuinely assert the call order on a real fake.
 - **Files modified:** `internal/agui/deprovision_route.go` (as designed, not a later correction)
 - **Verification:** `TestRemoveIdentityRunsFullSaga` passes on the real assertion.
-- **Committed in:** `0c11adc0f` (declared this way from the RED commit onward)
+- **Committed in:** `e8fe0d893` (declared this way from the RED commit onward)
 
 ---
 
@@ -297,7 +297,7 @@ None — no new environment variable. Credit management already requires `AURA_O
 ## Self-Check: PASSED
 
 - All 9 created files confirmed present on disk.
-- All 4 of this plan's own commit hashes confirmed in `git log --oneline`: `4270e0eda`, `3c0691aea`, `0c11adc0f`, `fbbc3a507`.
+- All 4 of this plan's own commit hashes confirmed in `git log --oneline`: `3cb76a4fa`, `2ec374bb5`, `e8fe0d893`, `e4a428ecc`.
 - `go vet ./...`, `go build ./...`, `bash scripts/check-file-size.sh` — clean on current HEAD (3038 tracked source files, all ≤600 LOC).
 - `go test -race -count=1 ./internal/agui/` and `./cmd/aura/` — green individually (WSL); a combined-invocation run showed unrelated transient failures (see Issues Encountered).
 - `go test -tags db_integration -race -count=1 -p 1 ./internal/db/` — 97 passed, 0 failed, 0 skipped (baseline before this plan: 96/0/0 — the +1 delta is exactly `TestMigrate0124_WidensCostScale`).

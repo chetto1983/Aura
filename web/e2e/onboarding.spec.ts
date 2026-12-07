@@ -6,7 +6,7 @@ import { chooseValue } from './support/select';
 // shell overlay, not a governance tab, and drives the happy path against mocked routes:
 // credentials + seed form -> review -> provision -> Telegram deep-link + QR -> linked poll. The
 // same test runs on chromium and mobile-chrome. Amendment #95 removed the interview phase and
-// RBAC-03's uniform grant removed the capability picker (2e040d4fb), so the stepper is three
+// RBAC-03's uniform grant removed the capability picker (768a037e8), so the stepper is three
 // phases and the seed rides in the /provision body with no capability list.
 
 const CONV_ID = '99999999-9999-9999-9999-999999999999';

@@ -1,18 +1,18 @@
 # Media editing — live verification (Plan A, Task 12)
 
 Two runs against the running appliance at `https://localhost`, both on revision
-`09b764cfd`. No product code, compose file, Caddy file or `.env` was changed by either.
+`0cbf38422`. No product code, compose file, Caddy file or `.env` was changed by either.
 
 - **First run, 2026-09-19 21:34–21:46 UTC.** Every flow. It found that no browser upload
   works on the appliance (Bug 1), so flows 1 and 3 were carried past it with an in-test
   forward to Garage.
 - **Second run, 2026-09-19 22:14–22:16 UTC**, after the front door was fixed by
-  `839e62efd` ("route every per-identity bucket to Garage, not only aura-assets") and Caddy
+  `8bca47185` ("route every per-identity bucket to Garage, not only aura-assets") and Caddy
   was reloaded on the live stack. Flows 1 and 3 again, **with no forward at all**.
 
 ## Verdict
 
-| Flow | Before `839e62efd` | After `839e62efd`, no forward | Key number |
+| Flow | Before `8bca47185` | After `8bca47185`, no forward | Key number |
 |---|---|---|---|
 | 1. Studio image → Filters → Save to library → picker | **FAIL**: "Saving failed: upload failed" | **PASS** on desktop and phone | stored WebP warm share 0.242 → 0.997 |
 | 2. Agent video → trim 1–3 s → download | PASS (no upload involved) | unchanged | ffprobe 2.042 s on Chrome, phone and Firefox |
@@ -22,7 +22,7 @@ Two runs against the running appliance at `https://localhost`, both on revision
 
 The editors do their part on every surface tried. Trimming, rotating, cropping and
 downloading involve no upload, so they always worked. Saving and attaching did not until
-`839e62efd`: Caddy routed only `/aura-assets/*` to Garage while a presigned PUT goes to the
+`8bca47185`: Caddy routed only `/aura-assets/*` to Garage while a presigned PUT goes to the
 per-identity bucket path (Bug 1). With the fix on the live stack, both flows pass end to
 end with nothing intercepted but the agent run.
 
@@ -30,7 +30,7 @@ end with nothing intercepted but the agent run.
 
 | | |
 |---|---|
-| Revision | `docker inspect aura --format '{{index .Config.Labels "org.opencontainers.image.revision"}}'` → `09b764cfd1f89aeba22479a1ad5b661c19be990b` (image `ghcr.io/chetto1983/aura:edge`, container started 2026-09-19T21:26:00Z) |
+| Revision | `docker inspect aura --format '{{index .Config.Labels "org.opencontainers.image.revision"}}'` → `0cbf384224ce416b6ee31dfbc1047846f7b4ab83` (image `ghcr.io/chetto1983/aura:edge`, container started 2026-09-19T21:26:00Z) |
 | Origin | `AURA_E2E_ORIGIN=https://localhost`, logged in through `web/e2e/auth.ts` (Authula, operator credentials from `.e2e.env`, session cached under `web/test-results/.auth`) |
 | Harness | Playwright 1.63.0 test runner with a scratch config and spec kept outside the repo; one worker; `serviceWorkers: 'block'` |
 | Chrome desktop | Branded Chrome 153.0.8010.52 (headless), 1440×900, DPR 1 |
@@ -91,7 +91,7 @@ left in place was the held agent run and the JPEG's finalize above.
 Steps: Studio → select the image record → Edit → Filters (on the phone behind Filerobot's ☰
 menu) → Sepia → Save to library. Then close the editor and open Start frame → Your images.
 
-**Before `839e62efd`: FAIL (desktop).**
+**Before `8bca47185`: FAIL (desktop).**
 - `POST /api/assets/presign` returned 200.
 - The `PUT https://172.31.131.222/aura-214f9d28-…/chat/52396265-….webp` failed with
   `net::ERR_FAILED`.
@@ -100,7 +100,7 @@ menu) → Sepia → Save to library. Then close the editor and open Start frame 
 
 ![Save to library fails before the Caddy fix](media-editing-2026-09-19/desktop-studio-save-upload-failed.png)
 
-**After `839e62efd`, nothing forwarded: PASS on desktop and phone.** The presigned PUT goes
+**After `8bca47185`, nothing forwarded: PASS on desktop and phone.** The presigned PUT goes
 straight to `https://172.31.131.222/aura-214f9d28-…/chat/<uuid>.webp` and Caddy hands it to
 Garage.
 
@@ -159,7 +159,7 @@ run held. Then the attachment card's Edit (pencil).
 offers only Remove. The Edit button lives on the sent message's `AttachmentCard`. So the
 message was sent with `/agent/run` held.
 
-**Before `839e62efd`: FAIL.**
+**Before `8bca47185`: FAIL.**
 - The chip reads **Failed**.
 - The console reports the CORS block on `https://172.31.131.222/aura-214f9d28-…/chat/….mp4`,
   and the PUT fails with `net::ERR_FAILED`.
@@ -167,7 +167,7 @@ message was sent with `/agent/run` held.
 
 ![Chat attachment fails before the Caddy fix](media-editing-2026-09-19/desktop-chat-upload-failed.png)
 
-**After `839e62efd`, nothing forwarded: PASS on desktop and phone.**
+**After `8bca47185`, nothing forwarded: PASS on desktop and phone.**
 
 Requests the browser made, in order:
 1. `presign` ×2, then `PUT` ×2 straight to `https://172.31.131.222/aura-214f9d28-…/chat/<uuid>.<ext>`.
@@ -253,7 +253,7 @@ separate the two paths; the codec parameters do.
 
 ## Bugs found
 
-### Bug 1 — every browser upload failed on the appliance (blocker) — FIXED by `839e62efd`
+### Bug 1 — every browser upload failed on the appliance (blocker) — FIXED by `8bca47185`
 
 The presigned PUT and Caddy did not match.
 - `AURA_OBJECTSTORE_PUBLIC_ENDPOINT=https://172.31.131.222`, and per-identity isolation
@@ -279,7 +279,7 @@ Effects seen before the fix:
 - The committed E2E (`web/e2e/media-edit.spec.ts`) cannot catch this. It runs against a
   side stack with a shared bucket and no Caddy in front.
 
-**The fix**, `839e62efd`, replaces the `/aura-assets/*` handle with
+**The fix**, `8bca47185`, replaces the `/aura-assets/*` handle with
 `@objectstore path_regexp ^/aura-[A-Za-z0-9][A-Za-z0-9_.-]{0,63}/` in `caddy/Caddyfile` and
 `caddy/Caddyfile.domain`, and was applied to the live `/opt/aura/caddy/Caddyfile` with a
 Caddy reload. Flows 1 and 3 were then re-run with no forward at all and pass, on desktop and

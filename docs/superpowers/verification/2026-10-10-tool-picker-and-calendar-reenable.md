@@ -2,8 +2,8 @@
 
 Date: 2026-10-10. Lab VM `192.168.101.158`, operator identity.
 
-- **Before:** `4403b8989`.
-- **After:** `facb60b1b` (fixes `caf0ba3d3` and `facb60b1b`), started 18:25:55 UTC.
+- **Before:** `145b7f4ca`.
+- **After:** `232ac532a` (fixes `00e810f6e` and `232ac532a`), started 18:25:55 UTC.
 
 Login used the operator credentials from `.env.google` through
 `scripts/musr_live_run_authula_helpers.sh`. No credential value was printed.
@@ -16,8 +16,8 @@ row, and clicked it. It saved no policy.
 
 | Image | `pointer-events` | `opacity` | `data-disabled` | `aria-disabled` | Click |
 |---|---|---|---|---|---|
-| `4403b8989` | `none` | `0.5` | `"false"` | `"false"` | timed out after 5 s |
-| `facb60b1b` | `auto` | `1` | `"false"` | `"false"` | the trigger read `current_time` |
+| `145b7f4ca` | `none` | `0.5` | `"false"` | `"false"` | timed out after 5 s |
+| `232ac532a` | `auto` | `1` | `"false"` | `"false"` | the trigger read `current_time` |
 
 The run on the old image shows that the check can fail. `GET /api/approvals/policies/tools`
 answered 200 on both images, and its list included the bridged MCP tools (`browser__*`).

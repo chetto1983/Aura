@@ -1,6 +1,6 @@
 # Gateway clarity: what an approval names, what a refusal looks like, how the daemon stops
 
-Agreed with the operator on 2026-10-12, at `6a47560b8`. It closes step 2 of the consolidation's
+Agreed with the operator on 2026-10-12, at `6c6965201`. It closes step 2 of the consolidation's
 order of landing (`2026-10-09-consolidation-best-of-design.md`): the six gateway and cockpit
 findings that the wave-1 runs left to the operator. Wave 2 triage and briefing will run through
 the same gateway. The operator made three decisions; the other three findings are defects. After
@@ -126,7 +126,7 @@ the target lives, what shutdown does to a running turn, and whether a rejection 
   failure. `meta.gateway_verdict = 'deny'` is a refusal: `recordDenyFact`
   (`internal/gateway/approve.go:246`) writes it at the same two sites. The cockpit gains a `refused` status
   ("Refused" / "Negata", neutral tone, not the danger red). It also applies to a group's dot.
-  - *Amended 2026-10-12, while planning, read at `0bcb0d88e`.* The first text said every
+  - *Amended 2026-10-12, while planning, read at `5c0f2919d`.* The first text said every
     `*gateway.ErrDenied` is a refusal. The gateway has ten `Deny` returns, and `execTool` turns
     each into an `ErrDenied`. Only the two above write the deny fact. The other eight are the
     gateway's own bookkeeping and guards: `reserve.go:59, 62, 66, 76, 78, 260, 275` and
@@ -188,12 +188,12 @@ the target lives, what shutdown does to a running turn, and whether a rejection 
     (`docs/superpowers/verification/2026-10-12-gateway-clarity.md`, item 5). Three gaps showed
     on the VM, each fixed and measured again:
     - The rule above covers the detached runs too, which are the cockpit's default path.
-      `RunRegistry.Close` now runs right after the signal (`7b6cdc630`). Before, a Telegram turn
+      `RunRegistry.Close` now runs right after the signal (`a1c31a553`). Before, a Telegram turn
       held a cockpit turn for 12 s.
     - A tool whose turn was cancelled writes its `end` row and its tool turn on a context
-      without that cancellation (`fcf52a184`).
+      without that cancellation (`a95ca6c2e`).
     - A detached run delivers its terminal frame, the translator's own included, on the bounded
-      context the fallback already used (`05f9a3c6b`). With the cancelled run context, the
+      context the fallback already used (`d74b78b10`). With the cancelled run context, the
       viewer lost it about half the time.
 
 ## The approval, before and after
@@ -237,7 +237,7 @@ One dated file in `docs/superpowers/verification/`, on the operator's identity, 
    challenge's question byte for byte, and the accept resumes on the first try. *Amended
    2026-10-12, while planning:* the first text checked the stored row in
    `aura.conversation_turns`. That row stores the raw preview (`internal/runner/runner_persist.go:189`).
-   It was never escaped, so the check already passed at `0bcb0d88e` and proved nothing. The
+   It was never escaped, so the check already passed at `5c0f2919d` and proved nothing. The
    envelope reached the model only through the live turn's in-memory history
    (`internal/agent/llm_agent_dispatch.go:143`).
 4. With `deny` on `web_search`, the call shows "Negata" live and again after a reload. Declining a

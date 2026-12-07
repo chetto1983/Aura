@@ -1,7 +1,7 @@
 # Documents workspace live checks
 
 Date: 2026-10-22. First frontend build tested through the existing GHCR Aura container with
-the temporary source binary (`52cb5dbaf+dirty`). These are implementation checks, not a claim
+the temporary source binary (`a0fce5a5d+dirty`). These are implementation checks, not a claim
 that the final revision has been published. The root agent owns the shared browser.
 
 ## Confirmed in the first build
@@ -54,7 +54,7 @@ Italian/light screenshot: `output/playwright/paperless-comparison/aura-new-video
 
 ## Targeted second-build recheck
 
-The production frontend now committed as `b237f0c13` was embedded in the temporary runtime.
+The production frontend now committed as `ab65d0c6d` was embedded in the temporary runtime.
 At 390 x 844 in Italian/light, the compact list displayed four complete rows, with secondary
 controls in a named Filters popover. Document width remained 390 px. The revised mobile
 screenshot `aura-new-code-mobile-fixed.png` was opened and inspected.
@@ -69,14 +69,14 @@ The final freshly navigated library reported zero console errors or warnings.
 One minor sizing discrepancy remained: `min-h-11` resolved to 42.625 px because the actual root
 font was 15.5 px. This was measured after all animations ended, not inferred from class names.
 Independent review approved functional scope and quality with this sole minor correction.
-Fix `46ac9bcdb` replaced the rem-based targets with literal 44 px values. Scoped re-review found
+Fix `5e9292b0b` replaced the rem-based targets with literal 44 px values. Scoped re-review found
 no remaining issues. The fixed production bundle was embedded and measured live: all 13 controls
 in the mobile Filters popover had both a 44 px rendered height and 44 px computed minimum height;
 document width stayed 390 px. No new test was written merely to assert the CSS spelling.
 
 ## Reviewed merge and fresh verification
 
-Task commits `b237f0c13`, `46ac9bcdb` and evidence commit `4b8fc580e` were fast-forward merged
+Task commits `ab65d0c6d`, `5e9292b0b` and evidence commit `1b6a93fc7` were fast-forward merged
 into master. Fresh post-merge Vitest covered Documents, routed-surface blocking, AppShell and
 the file-manager API: **126 tests passed in 30 files**, 19.55 seconds. The source/runtime fixes
 are approved with no remaining review findings. Full frontend coverage and final publication

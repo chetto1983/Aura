@@ -52,7 +52,7 @@ NEW=sha256:e3e
 # CONTAINER_MANIFEST and PLATFORM_TAG model a multi-platform (containerd) image store: the
 # platform manifest a container was created from, and the one a tag names for linux/amd64.
 declare -A RUNNING CONTAINER_IMAGE CONTAINER_REF CONTAINER_MANIFEST TAG PLATFORM_TAG
-declare -A REV=([sha256:0ld]=4de507676c6b234470d59ce57ce9bfbe61233cfe [sha256:e3e]=7886200e539046d3b7dc47176facddb74f98ce6b)
+declare -A REV=([sha256:0ld]=1d7b86f49c56af23874e1f168d6d68555f283584 [sha256:e3e]=9b66e6af91503e7954d9b6ca92fc02e5156d11d0)
 BOXES=''
 reset_host() {
   RUNNING=([aura]=aura-id)

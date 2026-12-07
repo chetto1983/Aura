@@ -64,7 +64,7 @@ sweeps were updated because those contracts changed. Depth-two mock expectations
 now enforce the native supported traversal and transaction protocol. No success
 criteria were weakened to conceal production failures.
 
-PRD amendments preceded implementation (`5edb272ec`, `810acc6ca`, `c415bcfe2`).
-Implementation: `da5d16eec`; commit hooks passed formatting, size, vet and lint.
+PRD amendments preceded implementation (`847e6116e`, `4106d0356`, `a5f5f944b`).
+Implementation: `0eada544e`; commit hooks passed formatting, size, vet and lint.
 Final commit hooks and remote CI are checked when publishing this task; this
 summary records local acceptance and does not assert a future CI result.

@@ -191,7 +191,7 @@ the static check in Part C.
 
 - [x] Each violation from B4 either gets fixed (wire it, or fix the test with the reason) or an entry with a class the operator accepts. Expected from 2026-11-25: the paid and measurement tags, the Telegram live tier (`outward`), the desktop-only/mobile-only Playwright tests (`platform`), the 32 GB soak (`platform`), the 16 manual Playwright specs of spec §10.2 (15 `paid`, `remote-access-live` `outward`), and the Telegram live tier, which runs only in the nightly `live-outward.yml` (`outward`).
 
-*Done 2026-11-26*, from the report-only run on b448b0ae5 (153 violations). The five MUSR RED tests
+*Done 2026-11-26*, from the report-only run on 05b2103d9 (153 violations). The five MUSR RED tests
 were deleted (operator); two helper processes now return instead of skipping; the cloudflared image
 contract and the cockpit's TLS mailbox test were wired. The other 144 are 77 entries: 26 `paid`,
 4 `outward`, 17 `measure`, 30 `platform`. Two differ from the expectation above:
@@ -202,7 +202,7 @@ runs every live step with `--project=chrome`.
 ### Task C2: Enforce
 
 - [x] Drop `--report-only`. A fixture run in the self-test proves the gate fails on a declared-but-unexecuted test and on an unexcused skip.
-- [x] CI green on the PR; merge on the operator's word. #284, merged as `e5d3f5127`.
+- [x] CI green on the PR; merge on the operator's word. #284, merged as `aa8b4bfb8`.
 
 ### Task C3: Retire the static check
 
@@ -210,4 +210,4 @@ runs every live step with `--project=chrome`.
   The references left are this plan, the spec and the 2026-11-25 inventory, which describe it as history;
   the babysit skill never named it.
 - [x] Verification file of the closing run: `docs/superpowers/verification/2026-11-26-test-ledger-closing-run.md`
-  (run 45892030387 on `ce16d43f3`, 0 violations).
+  (run 45892030387 on `58cd249df`, 0 violations).

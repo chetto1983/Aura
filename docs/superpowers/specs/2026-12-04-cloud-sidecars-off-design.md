@@ -67,7 +67,7 @@ service definitions and the CPU overlay. Full record:
 **What the measurement does not prove:** the GPU case, the clients' machines, and the cloud
 latencies, which are recorded, not measured here.
 
-## What exists (inventory, 2026-12-04, `d62d10c`)
+## What exists (inventory, 2026-12-04, `4eb679d`)
 
 **Docker access from the daemon.**
 - `aura` already holds the Docker Engine API. By default it is the raw socket

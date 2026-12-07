@@ -9,7 +9,7 @@ stopped_at: Completed 02-10-PLAN.md
 last_updated: "2026-09-12T15:10:00.000Z"
 last_activity: 2026-09-12
 last_activity_desc: Phase 02 closed by the live two-role witness, which found and fixed an Authula orphan
-state_head: 0ea2656c30d0dd1dcaf48991e8842267df1acd01
+state_head: 62af42cbd7a2c406aa97987c1fc9071f11e16da0
 progress:
   total_phases: 7
   completed_phases: 2
@@ -115,7 +115,7 @@ creation:
   API is the contract for this milestone.
 - [Phase 01]: TOTP enrollment is headlessly automatable: /totp/enable's otpauth:// URI carries the plaintext base32 secret as a query parameter, and /totp/verify checks a code against the same decrypted secret — Confirmed by reading enable_usecase.go, verify_totp_usecase.go and totp_service.go directly (github.com/Authula/authula v1.43.0), not inferred from the go doc summary alone
 - [Phase 01]: First-login TOTP enrollment enforcement is not wired today — EnforceFirstLogin only sets Authula user-metadata markers; the login-time redirect code is unbuilt — cmd/aura/serve_onboarding.go's own comment states this is 'wired at the cutover (plan 12)'; a repo-wide grep found no other reference, confirmed absent rather than assumed absent
-- [Phase 01]: [Phase 01 Plan 01] Local verification of a musr_e2e-tagged test used a disposable Postgres container, never the live aura database - internal/dbtest.MigrateURL (commit 0fa214648) fails closed on any db_integration DSN named aura outside CI, a pre-existing repo-wide safety net this plan honored rather than bypassed. — Confirmed by reading internal/dbtest/live_target_guard.go directly; the guard applies to all thirty existing db_integration call sites, so this is standing project behavior, not something introduced or worked around here.
+- [Phase 01]: [Phase 01 Plan 01] Local verification of a musr_e2e-tagged test used a disposable Postgres container, never the live aura database - internal/dbtest.MigrateURL (commit f7e7d374b) fails closed on any db_integration DSN named aura outside CI, a pre-existing repo-wide safety net this plan honored rather than bypassed. — Confirmed by reading internal/dbtest/live_target_guard.go directly; the guard applies to all thirty existing db_integration call sites, so this is standing project behavior, not something introduced or worked around here.
 - [Phase 01]: [Phase 01 Plan 03] The memory plane's D-11 item 3 (a verified access token reaching arcadedb-mcp's tenant selector) needed a JWKS-serving seam on LiveMCPTokenIssuer that did not exist: no exported mechanism let a self-minted live-test Authula token be verified without the full aura daemon serving its JWKS route. Added LiveMCPTokenIssuer.JWKSHandler mirroring the existing production OAuthServer.JWKSHandler over the same cache service.
 - [Phase 01]: [Phase 01 Plan 03] musr-e2e's bring-up step called `make db-migrate memory-up`, not `memory-up-core`, before this plan -- pre-existing drift between the step's own comment (postgres+ArcadeDB+embed sidecar) and what it actually started (also arcadedb-mcp, and therefore the aura daemon, racing the tagged tier's own Postgres writes -- the measured CI #1809 shape). Fixed on touch to memory-up-core.
 - [Phase 01]: [Phase 01 Plan 05] Budget is per-turn by construction (runner.buildAgent's fresh agent.NewBudget), confirmed unchanged by the same-day 10:43 CEST paid-completion-critic removal refactor; the other three D-15 surfaces (sidecar path, gateway ReservationKey, steer inbox) are disjoint only by conversation-UUID uniqueness, proven by deliberately breaking each and watching the corresponding assertion go red.
@@ -127,7 +127,7 @@ creation:
 - [Phase 02]: TDD RED->GREEN ordering not honored for Task 2 (predecessor crashed after implementation, before tests); every new refusal assertion independently verified by temporarily removing the guard and confirming the test failed, then restoring byte-identical.
 - [Phase 02]: openrouterprovision: USDCap decimal-safe money type (cents-based, fixed 2-decimal JSON, half-up rounding at admin input) replaces float64/%v for the OpenRouter spending cap
 - [Phase 02]: openrouterprovision: RevokeKey is DELETE+verifying-GET in one function (CRED-08) — a caller cannot skip the verification half; a DELETE that itself 404s still converges to success provided the follow-up GET also 404s
-- [Phase 02]: [Plan 02-04] The capability-denial ledger was built, tested and green while `AuthDeps.DenialRecorder` was never assigned at the composition root — `NewPgCapabilityDenialStore` had zero callers outside tests, so every real denial took the nil no-op path and recorded nothing. No later plan owned the wiring; closed on touch in `c22e7719c`. Found by checking the plan's acceptance criteria, not its tests: all sixteen tests passed throughout.
+- [Phase 02]: [Plan 02-04] The capability-denial ledger was built, tested and green while `AuthDeps.DenialRecorder` was never assigned at the composition root — `NewPgCapabilityDenialStore` had zero callers outside tests, so every real denial took the nil no-op path and recorded nothing. No later plan owned the wiring; closed on touch in `ffc53ab16`. Found by checking the plan's acceptance criteria, not its tests: all sixteen tests passed throughout.
 - [Phase 02]: [Plan 02-04] The recorder's nil check belongs at the composition root, not in the constructor: a `*PgCapabilityDenialStore` over a nil pool assigned to the interface field is a NON-nil interface value that slips past `RequireCapability`'s own nil guard and panics on every refusal instead of returning 403.
 - [Phase 02]: [Plan 02-07] Operator approved `numeric(24, 12)` for `cache_metrics.cost_usd` and `conversations.total_cost_usd` (migration 0124) — not the plan's recommended `(20, 10)`. One-way: the down direction rounds every sub-`0.0001` value to zero and says so in the file.
 - [Phase 02]: [Plan 02-07] The checkpoint's own premise "no code change needed for a wider column" was FALSE: `internal/pgnumeric.NumericFromFloat` hardcoded scale 4 (`f * 1e4`), so the widened column alone would still have written zero. A schema widening is not complete until the encoder that feeds it is checked too.
@@ -136,7 +136,7 @@ creation:
 - [Phase 02]: [Plan 02-06] The dark-code chain this phase repeated four times is broken: `identitykey.Store.Save` and `internal/openrouterprovision.{MintKey,RevokeKey}` now have real production callers in `cmd/aura/serve_provisioning_openrouter.go`, reachable from `serve_onboarding.go:278` (mint) and `serve_provisioning.go:389` (revoke). Verified by following the boot chain, not by reading the executor's report.
 - [Phase 02]: [Plan 02-06] `Deps.IdentityLLM` is now SAFE to switch on — an identity provisioned through the saga holds a decryptable key. The one-line wiring in `assembleChatEnv` is still deliberately not done; it needs the typed-nil guard (`buildIdentityLLMResolver` returns a typed pointer, and a nil one assigned to an interface field is a NON-nil interface value).
 - [Phase 02]: [Plan 02-06] The executor reported a "spurious race" in a combined six-package `-race` run. Not reproduced: two clean runs, exit 0, zero DATA RACE, plus repo-wide vet/build/file-size clean. Treated as transient, not as a standing concern.
-- [Phase 02]: [Plan 02-05] CRED-05 cannot be switched on before plan 02-06: `identitykey.Store.Save` and `internal/openrouterprovision` both have ZERO production callers, so no identity holds a key and a fail-closed interactive runner would refuse every turn including the operator's. The seam is committed but inert (`da24cbf82`, `Deps.IdentityLLM` nil everywhere) — an ordering constraint neither plan states.
+- [Phase 02]: [Plan 02-05] CRED-05 cannot be switched on before plan 02-06: `identitykey.Store.Save` and `internal/openrouterprovision` both have ZERO production callers, so no identity holds a key and a fail-closed interactive runner would refuse every turn including the operator's. The seam is committed but inert (`75ac938a3`, `Deps.IdentityLLM` nil everywhere) — an ordering constraint neither plan states.
 - [Phase 02]: [Plan 02-05] The interactive turn's one correct seam is `turnLocked`, not the HTTP layer: it resolves ONE snapshot after `scopeContextToConversation` has put the conversation owner on ctx and seeds it via `withLLMRuntimeSnapshot`, so `buildAgent`, the title worker and the tracker all inherit that decision. No other call site needs changing.
 - [Phase 02]: [Plan 02-04] A compile-failure RED is structurally uncommittable in this repo — the pre-commit hook runs `go vet` and fails closed on a non-building package, and `--no-verify` is forbidden. Measured by attempting it. Task 1 used the deliberately-wrong-scaffold pattern 02-01/02-03 already established under the same gate.
 - [Phase 02]: [Plan 02-09] Four UI-SPEC backstops decided server-side and pinned by tests: cache_hit_rate is request-weighted and blended $/1M re-derived from totals (a rate is never summed across buckets); a zero prior period gives no delta (nil); over-allocation triggers at strict > (equality is not over-allocated); the ranked-list tiebreak is identity id ascending. — The component renders what the server resolved; each rule has a hand-computed test (TestAggregateRateMetricAcrossBuckets, TestDeltaWhenPriorPeriodIsZero, TestSpendOverviewOverAllocationBoundary, TestSpendOverviewTiebreakIsStable).
@@ -198,14 +198,14 @@ Resume file: None
 Settled this session, each measured live on a disposable Postgres container under `-race`,
 never compile-checked:
 
-- `c81dffdde` — `internal/db`'s obsolete `'*'` assertions corrected (only the HEAD one was
+- `28c2c75ca` — `internal/db`'s obsolete `'*'` assertions corrected (only the HEAD one was
   actually wrong; the two inside the ±1 straddle are correct because 0121's down migration
   synthesizes a wildcard back) and `db_test.go` split at the 600-LOC cap. Tier: 96/0/0.
-- `7dea44374` — `TestProvisionSagaLive` bound to `len(identity.UserSet())` instead of the
+- `21b659691` — `TestProvisionSagaLive` bound to `len(identity.UserSet())` instead of the
   literal 1 that 02-02's uniform grant set superseded.
-- `c22e7719c` — the capability-denial ledger wired at the composition root. Without it the
+- `ffc53ab16` — the capability-denial ledger wired at the composition root. Without it the
   whole of 02-04 was latent: green tests, nothing recorded in a running daemon.
-- `f01c7fb91` — `02-04-SUMMARY.md`. Tier `internal/agui`: 777 passed, 0 failed, **0 skipped**.
+- `ba97246e6` — `02-04-SUMMARY.md`. Tier `internal/agui`: 777 passed, 0 failed, **0 skipped**.
 
 Next: `/gsd-execute-phase 02` for plan 02-08 (cockpit: identity roster, capability
 panel, credit panel). Two decisions still open for the operator, neither a task:

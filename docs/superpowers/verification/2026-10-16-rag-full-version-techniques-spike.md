@@ -40,7 +40,7 @@ CPU that took about 10 minutes of embedding.
 
 ## Results
 
-`TestCodingAgentQuestions`, production arm, at b0c264a (identifiers first included):
+`TestCodingAgentQuestions`, production arm, at 21a28ff (identifiers first included):
 
 | Configuration | complex r@1 | r@3 | r@8 | MRR | office r@1 | r@3 | r@8 | MRR |
 |---|---|---|---|---|---|---|---|---|

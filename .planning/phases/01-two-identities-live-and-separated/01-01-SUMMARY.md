@@ -20,7 +20,7 @@ actuals:
   tokens: 16000
   tasks: 3
   commits: 4
-  plan_head_before: c86ffcb24a375ea4128f548fe6dcc11e2d765cd9
+  plan_head_before: b9f7358e33090d1d433ba7beb559d774524c094d
 
 # Tech tracking
 tech-stack:
@@ -49,7 +49,7 @@ key-files:
     - cmd/aura/identity.go
 
 key-decisions:
-  - "Local verification of the tagged acceptance test used a DISPOSABLE Postgres container (127.0.0.1:5434, torn down on exit), never the live `aura` database — internal/dbtest's live-target guard (commit 0fa214648) fails-closed on any db_integration DSN named `aura` outside GITHUB_ACTIONS, and this is a repo-wide, pre-existing safety net, not something this plan introduced or worked around. Garage and ArcadeDB stayed the existing shared live services (matching D-13's actual design — only Postgres is disposable); every resource this run provisioned there was torn down by the test's own t.Cleanup and confirmed absent by direct inspection afterward."
+  - "Local verification of the tagged acceptance test used a DISPOSABLE Postgres container (127.0.0.1:5434, torn down on exit), never the live `aura` database — internal/dbtest's live-target guard (commit f7e7d374b) fails-closed on any db_integration DSN named `aura` outside GITHUB_ACTIONS, and this is a repo-wide, pre-existing safety net, not something this plan introduced or worked around. Garage and ArcadeDB stayed the existing shared live services (matching D-13's actual design — only Postgres is disposable); every resource this run provisioned there was torn down by the test's own t.Cleanup and confirmed absent by direct inspection afterward."
   - "The sandbox leg's own-failure handling self-destroys only (mirrors memory/objectStore), not filesystem's full compResources() call — the caller compensates the earlier legs via the returned closure. This matches the plan's explicit action text and Task 2's behavior spec, and is safe because compResources() is idempotent regardless of leg order (it checks each s.X != nil, not whether that leg actually ran)."
   - "identityCreateErrorMessage matches only the two EXPORTED sentinels (ErrOnboardingDuplicate, ErrOnboardingEscalation) with errors.Is; the isolation-disabled sentinel is unexported in agui and its message is passed through unchanged rather than reconstructed or duplicated in cmd/aura."
 
@@ -139,10 +139,10 @@ status: complete
 
 Each task was committed atomically (TDD RED/GREEN split where the file was genuinely test-first; see Deviations for where it was not):
 
-1. **Task 1 (RED): failing tests for `SandboxRouter.EnsureBox`** - `e6b9fde64` (test)
-2. **Task 1 (GREEN): `SandboxRouter.EnsureBox` + `Route` refactor** - `246e4eff5` (feat)
-3. **Task 1 + Task 3: the sandbox provisioning leg, the CLI verb, and the tagged acceptance test** - `133e06bd0` (feat)
-4. **Task 2: sandbox compensation symmetry tests** - `a976cce4b` (test)
+1. **Task 1 (RED): failing tests for `SandboxRouter.EnsureBox`** - `34121697d` (test)
+2. **Task 1 (GREEN): `SandboxRouter.EnsureBox` + `Route` refactor** - `e976e07b7` (feat)
+3. **Task 1 + Task 3: the sandbox provisioning leg, the CLI verb, and the tagged acceptance test** - `a6da60b57` (feat)
+4. **Task 2: sandbox compensation symmetry tests** - `b15676937` (test)
 
 **Plan metadata:** committed separately below (docs).
 
@@ -165,7 +165,7 @@ Each task was committed atomically (TDD RED/GREEN split where the file was genui
 
 ## Decisions Made
 
-- **Local verification used a disposable Postgres database, never the live `aura` DB.** `internal/dbtest.MigrateURL` (commit `0fa214648`) refuses to migrate a database literally named `aura` outside `GITHUB_ACTIONS` — a pre-existing, repo-wide safety net (the 2026-07-10 incident it documents), not something this plan added or needed to bypass. A one-off local runner (not committed — this is `scripts/lib/disposable_stack.sh`/`scripts/musr_e2e.sh`'s job, owned by D-12/D-13 in a later plan of this phase) started a throwaway Postgres container on `127.0.0.1:5434`, migrated it, and pointed `AURA_DB_URL`/`AURA_DB_MIGRATE_URL` at a non-`aura`-named database inside it, while Garage/ArcadeDB/Docker stayed the existing shared live services per D-13's actual design. Every resource the test run provisioned on those shared services was torn down by the test's own `t.Cleanup` and confirmed absent afterward by direct inspection (`list databases`, `ListBuckets`, `docker ps`).
+- **Local verification used a disposable Postgres database, never the live `aura` DB.** `internal/dbtest.MigrateURL` (commit `f7e7d374b`) refuses to migrate a database literally named `aura` outside `GITHUB_ACTIONS` — a pre-existing, repo-wide safety net (the 2026-07-10 incident it documents), not something this plan added or needed to bypass. A one-off local runner (not committed — this is `scripts/lib/disposable_stack.sh`/`scripts/musr_e2e.sh`'s job, owned by D-12/D-13 in a later plan of this phase) started a throwaway Postgres container on `127.0.0.1:5434`, migrated it, and pointed `AURA_DB_URL`/`AURA_DB_MIGRATE_URL` at a non-`aura`-named database inside it, while Garage/ArcadeDB/Docker stayed the existing shared live services per D-13's actual design. Every resource the test run provisioned on those shared services was torn down by the test's own `t.Cleanup` and confirmed absent afterward by direct inspection (`list databases`, `ListBuckets`, `docker ps`).
 - **RLS-scoped verification queries.** `aura.capability_grants` and `aura.identity_object_store` are owner-scoped under RLS (migration 0087, fail-closed): a bare `pool.QueryRow` with no `app.current_identity` bound sees zero rows even though the row exists. The test's own verification queries had to be wrapped in `db.WithIdentityTxRaw`, mirroring the existing `assertRLSCount` pattern in `two_identity_e2e_harness_test.go` — this was found and fixed during the first live run (see Deviations, Rule 1).
 - **Sandbox leg's own-failure handling self-destroys only**, matching memory/objectStore rather than filesystem's full-`compResources()` shape, per the plan's explicit action text and Task 2's behavior spec.
 
@@ -179,11 +179,11 @@ Each task was committed atomically (TDD RED/GREEN split where the file was genui
 - **Fix:** Wrapped both checks in `db.WithIdentityTxRaw(ctx, pool, identityID, ...)`, the same kernel-RLS-backstop pattern `two_identity_e2e_harness_test.go`'s `assertRLSCount` already establishes.
 - **Files modified:** cmd/aura/two_identity_provision_e2e_test.go
 - **Verification:** Re-ran the tagged test; both subtests passed.
-- **Committed in:** 133e06bd0 (part of the Task 1 commit — found and fixed before that commit, not as a separate patch)
+- **Committed in:** a6da60b57 (part of the Task 1 commit — found and fixed before that commit, not as a separate patch)
 
 **2. [Rule 3 - Blocking] `dbtest.MigrateURL` refuses to migrate the live `aura` database locally**
 - **Found during:** Task 1 (first attempt to run the tagged test locally)
-- **Issue:** The tagged test's `musrMigratedPool` helper calls `dbtest.MigrateURL`, which fails closed (`t.Fatalf`) on any `AURA_DB_MIGRATE_URL` naming the database `aura` unless `GITHUB_ACTIONS` is set — a pre-existing, deliberate safety net (commit `0fa214648`), not a bug and not something to bypass by faking CI.
+- **Issue:** The tagged test's `musrMigratedPool` helper calls `dbtest.MigrateURL`, which fails closed (`t.Fatalf`) on any `AURA_DB_MIGRATE_URL` naming the database `aura` unless `GITHUB_ACTIONS` is set — a pre-existing, deliberate safety net (commit `f7e7d374b`), not a bug and not something to bypass by faking CI.
 - **Fix:** Ran the tagged test locally against a disposable Postgres container (see Decisions above) instead of the live stack's `aura` database. This is exactly the shape D-12 (a later plan in this phase) is scheduled to formalize into `scripts/lib/disposable_stack.sh`/`scripts/musr_e2e.sh`; nothing here duplicates or pre-empts that work — the local verification runner used for this plan was not committed to the repo.
 - **Files modified:** none (verification-only)
 - **Verification:** The tagged test passed against the disposable database; Garage/ArcadeDB/Docker cleanup confirmed by direct inspection.
@@ -197,7 +197,7 @@ Each task was committed atomically (TDD RED/GREEN split where the file was genui
 
 This plan's three tasks all carry `tdd="true"`, but the tracer's cross-layer coupling (CLI → saga → resource legs → sandbox router, all committed together) made a strict per-file RED-before-GREEN impractical beyond the most isolated unit:
 
-- **`internal/sandbox/usersandbox/router_provision_test.go` (Task 1's `EnsureBox`)**: genuine RED-GREEN. `test(01-01)` commit `e6b9fde64` was written and confirmed to fail (compile error: `EnsureBox undefined`) before `feat(01-01)` commit `246e4eff5` implemented it.
+- **`internal/sandbox/usersandbox/router_provision_test.go` (Task 1's `EnsureBox`)**: genuine RED-GREEN. `test(01-01)` commit `34121697d` was written and confirmed to fail (compile error: `EnsureBox undefined`) before `feat(01-01)` commit `e976e07b7` implemented it.
 - **`internal/agui/onboarding_provision_sandbox_test.go` (Task 2)** and **`cmd/aura/identity_create_test.go` / the tagged acceptance test (Task 3 + the rest of Task 1)**: these were written and passed against production code that was implemented in the SAME commit or a prior one — not a literal RED-first sequence for those specific files. The behavior each test proves was still design-driven (each new type/port — `SandboxProvisioner`, `EnsureBox`, `onboardingCreator` — exists because a test needed to exercise it in isolation), but the git history does not show a failing commit preceding each of these specific test files. Recorded here per the Fail-Fast Rules' "Missing RED commit" clause rather than presented as compliant.
 
 No test was weakened to make this pass; where an assertion failed on first run (the RLS-scoping issue above), the test's own query was fixed to correctly observe production behavior, and production code was not touched to accommodate a wrong test.
@@ -231,8 +231,8 @@ None - no external service configuration required. (The CLI verb itself requires
 - FOUND: `cmd/aura/identity_create_test.go`
 - FOUND: `cmd/aura/two_identity_provision_harness_test.go`
 - FOUND: `cmd/aura/two_identity_provision_e2e_test.go`
-- FOUND: commit `e6b9fde64`
-- FOUND: commit `246e4eff5`
-- FOUND: commit `133e06bd0`
-- FOUND: commit `a976cce4b`
+- FOUND: commit `34121697d`
+- FOUND: commit `e976e07b7`
+- FOUND: commit `a6da60b57`
+- FOUND: commit `b15676937`
 - Plan-level `<verification>` re-run: `go vet ./... && go build ./...` clean; `go test -race -count=1 ./internal/agui/ ./internal/sandbox/usersandbox/ ./cmd/aura/` green; the tagged acceptance run passed (5 subtests, ~5s runtime, against a disposable Postgres + the live Garage/ArcadeDB/Docker services); `bash scripts/check-file-size.sh` exits 0; `git diff --exit-code -- scripts/coverage_package_policy.json` exits 0 (unchanged).

@@ -65,7 +65,7 @@ container does not trust it otherwise. Every product step ran unchanged.
 - **Cold build: 3,041 s (50.7 min), exit 0.** `craft-web` is 2,984 s of it, one app per step:
   PdfCraft 700 s, WordCraft 512, DeckCraft 594, PhotoCraft 772, FilmCraft 406. The tools' SHA-256, the
   tags' commits and the five patches all checked or applied inside the stage.
-- **Size**, against `master` (8755b92, the branch's base) built the same way: 1,041,068,248 →
+- **Size**, against `master` (4f794a8, the branch's base) built the same way: 1,041,068,248 →
   1,406,357,445 bytes. The layers are identical but the apps': GridCraft's 26.2 MB on `master`;
   GridCraft's 26.3 MB plus the five patched apps' 235 MB here, so **+235 MB** on disk (raw and `.gz`
   side by side) and **+130 MB** compressed (`docker save | gzip -1`: 258,087,450 → 388,252,602).
@@ -104,12 +104,12 @@ container does not trust it otherwise. Every product step ran unchanged.
 ## Live run on the lab VM
 
 The lab VM `192.168.101.158` ran these builds through its updater on 2026-10-19:
-- `fb69fe5bc`: a file opened in the file manager shows the cockpit preview, never a new tab.
-- `dcd3a8a38`:
-  - an image the file manager lists without a type previews by its extension (`9147f22fc`);
-  - a video streams from the file manager's own route (`739cb88d8`);
+- `3bc5f8ef3`: a file opened in the file manager shows the cockpit preview, never a new tab.
+- `982ffed10`:
+  - an image the file manager lists without a type previews by its extension (`130aece67`);
+  - a video streams from the file manager's own route (`fcdfcf4c0`);
   - Edit and Full screen sit in the preview's header, beside "Scarica il file", in its style
-    (`c0b7fbda5`). The Craft apps' own full-screen command is unhandled by eframe 0.36's web
+    (`4e81196e9`). The Craft apps' own full-screen command is unhandled by eframe 0.36's web
     backend, so the cockpit's button replaces it.
 
 The operator saved a docx from WordCraft and an xlsx from GridCraft in the cockpit. Both landed in
@@ -119,7 +119,7 @@ does not show that an edit reached the file. Which edit was made is an open ques
 operator. After the GridCraft save, the xlsx re-indexed with 55 passages instead of 71
 (`2026-10-19-ingest-index-orphans.md`).
 
-**2026-10-20, build `5d12271d7`.** The build adds the unsaved-changes notice (plan Task 9). The VM's
+**2026-10-20, build `11ad958dc`.** The build adds the unsaved-changes notice (plan Task 9). The VM's
 updater applied it at 08:53 UTC, and every container was healthy (0 unhealthy). The operator then ran
 the pass in the cockpit (Acceptance 2–4) and confirmed it, with the notice and the held first close:
 "funziona", "ok tutto a posto".

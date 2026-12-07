@@ -3,7 +3,7 @@
 **Closed (2026-11-26):** done, as the Status below records; its boxes had never been ticked, and are now,
 so the plan no longer reads as open.
 
-**Status (2026-10-15):** DONE. 76a1ef087..38b96fadb. VM E2E recorded in the PRD (952830310).
+**Status (2026-10-15):** DONE. bf435264b..38b96fadb. VM E2E recorded in the PRD (cb6c22acf).
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 

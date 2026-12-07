@@ -9,7 +9,7 @@
 > - D-26 as applied to the PIM's raw handlers;
 > - the calendar half of D-35.
 >
-> D-17, D-20, D-23 and D-32 stand. The split shipped in `442c2058d`. The lab VM run is
+> D-17, D-20, D-23 and D-32 stand. The split shipped in `57935a978`. The lab VM run is
 > `docs/superpowers/verification/2026-11-25-pim-tool-split-vm-checks.md`. The WhatsApp parts of this
 > document are unchanged.
 
@@ -26,7 +26,7 @@
 - **Author:** Davide + Claude
 - **Supersedes / relates to:** D-17..D-36 (`46-CONTEXT.md`); `docs/superpowers/specs/
   2026-06-16-calendar-pim-mcp-fork-design.md`, the fork-design precedent this document mirrors in
-  shape; commit `73764ea11` ("Pin both MCP sidecars to the commit they were built from"), which
+  shape; commit `5fac360c1` ("Pin both MCP sidecars to the commit they were built from"), which
   settled the mount target this document builds against.
 
 ## 1. Background & motivation
@@ -58,7 +58,7 @@ carry live MCP Apps views the operator uses today (`ui://whatsapp/chats.html`,
 `ui://whatsapp/thread.html`). Both sidecars are now pinned by commit: `compose.yaml`'s
 `AURA_PIM_MCP_IMAGE` default is `ghcr.io/chetto1983/aura-pim-mcp:
 10383276961828bc19f34a9372ba2c64a14e2b62` (40-hex) and `AURA_WHATSAPP_MCP_IMAGE` is
-`ghcr.io/chetto1983/whatsapp-mcp:sha-e0b8345` (`sha-<7hex>`) — both landed in commit `73764ea11`.
+`ghcr.io/chetto1983/whatsapp-mcp:sha-e0b8345` (`sha-<7hex>`) — both landed in commit `5fac360c1`.
 This revision re-derives the WhatsApp curated surface from the **served 14**, not a branch, and
 records the operator's resolution of the views-vs-merge conflict the halt surfaced (§10).
 
@@ -524,7 +524,7 @@ D-18's literal wording; `pim` inside a `calendar` namespace is its own small con
 **The 2026-08-17 branch question is SETTLED, not silently dropped.** The original "12 actions on
 `aura/cockpit-connect` vs. 14 after merging from `main`" decision this document was originally
 supposed to record is moot: `aura/cockpit-connect` is retired (fused into `main` 2026-07-01), nothing
-mounts it, and the mount target for both sidecars was settled by measurement and commit `73764ea11`
+mounts it, and the mount target for both sidecars was settled by measurement and commit `5fac360c1`
 before this document was written. It is recorded here as settled-by-measurement so a later reader
 does not mistake its disappearance from this document for an oversight.
 

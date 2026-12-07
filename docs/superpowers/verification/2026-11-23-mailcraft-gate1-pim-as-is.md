@@ -62,9 +62,9 @@ message draft", and the gateway returns "message review required or claim mismat
 which cannot correct an error it is not told. The refused calls' arguments are not recorded in
 `aura.tool_invocations`.
 
-### Rerun on `85ad97934` (same day, afternoon)
+### Rerun on `486a65547` (same day, afternoon)
 
-The VM ran `aura:edge` at revision `85ad97934`, which carries the refusal fix (`285d6cc8f`). Route
+The VM ran `aura:edge` at revision `486a65547`, which carries the refusal fix (`5a808c84f`). Route
 unchanged (deepseek-v4.1-flash). Two G7 turns, one at a time:
 
 | Turn | Prompt | What happened | Draft |
@@ -79,12 +79,12 @@ unchanged (deepseek-v4.1-flash). Two G7 turns, one at a time:
   `accountId`. Where the key is lost was not established. Without `accountId` the PIM chooses the sender itself (`SendEmailTool.cs`:
   recipient domain, else the first account, which on this VM is the IMAP one). The review card
   shows no sender, and `accountId` is not editable in review. Scheduled email already refused
-  this case. `581c115b8` refuses it for the immediate send too, and the refusal tells the model to
+  this case. `32fb998d4` refuses it for the immediate send too, and the refusal tells the model to
   list the accounts.
 - Nothing was sent. Both drafts were declined through `POST /api/message-drafts/{id}/resolve`.
-- G7 is still not measured. It needs `581c115b8` on the VM.
+- G7 is still not measured. It needs `32fb998d4` on the VM.
 
-`581c115b8` was reverted the same day (`2ea0c0d7b`). On the next image, on the route of the day
+`32fb998d4` was reverted the same day (`3a08f95b5`). On the next image, on the route of the day
 (`thinkingmachines/inkling-2-mini`), the cockpit turns never carried `accountId`, so every send was
 refused before review and the operator could not send at all. The missing sender on the review
 card stays open.
@@ -122,7 +122,7 @@ Fixed and deployed through the updater:
 | `ec7d740` | PIM fork | the Sent folder is found on the server: setting, else `\Sent`, else a known name |
 | `43c49b3` | PIM fork | the same lookup for Trash and Junk |
 | `63365df` | PIM fork | the curated `send_email` requires `accountId` |
-| `d697c5ccd` | Aura | after a redial, Aura re-reads the server's tools |
+| `37792ef94` | Aura | after a redial, Aura re-reads the server's tools |
 
 Results:
 
@@ -136,12 +136,12 @@ Results:
 - **Why the model left out `accountId`.** The curated tool told it to: "send_email (omit to match
   the first recipient's domain…)". The first cockpit turn after the PIM update still read that text,
   because Aura's redial no longer re-read the tools and a restarted server pushes no
-  `tools/list_changed`. With `d697c5ccd` the turn read "Requires accountId, to, subject" and passed
+  `tools/list_changed`. With `37792ef94` the turn read "Requires accountId, to, subject" and passed
   the account.
 - **The parallel session's sends of 13:34–13:36 had `accountId`; the earlier claim that this
   afternoon's model dropped it on its own** is answered by the tool text, not by the model or the
   driver.
-- **The VM updater holds sidecars behind a pending Aura update.** While `2ea0c0d7b` waited for an
+- **The VM updater holds sidecars behind a pending Aura update.** While `3a08f95b5` waited for an
   admin, the new PIM images were not pulled; each Aura update needed the operator's "Aggiorna subito".
 - Cleaned up: every `[aura-misura]` mail was deleted by exact id. Aruba's two earlier copies are in
   `INBOX.Trash`, Google's in its Trash. Searches afterwards found 0 copies in Sent and Inbox.
@@ -150,12 +150,12 @@ Results:
 
 `63365df` made the PIM refuse a send without `accountId`, and the scheduler's email notification
 (`internal/cron/notify_email.go`) never named one. So every email notification on an appliance
-following `:sidecar` failed from then on. `c0fe0528c` makes the host list the PIM accounts first. It
+following `:sidecar` failed from then on. `13ae4856f` makes the host list the PIM accounts first. It
 sends from the account whose address is the recipient's, when that account may send, else from the
 first account that may send.
 
 Driven without a model: `aura task schedule --kind reminder --at <now+2 min> --notify email`, run inside
-the `aura` container on `c0fe0528c` (applied 16:32 UTC by the operator's "Aggiorna subito"). The body
+the `aura` container on `13ae4856f` (applied 16:32 UTC by the operator's "Aggiorna subito"). The body
 carried `[aura-misura]`; the subject is fixed by the notifier. `AURA_SCHEDULER_NOTIFY_RECIPIENT` is unset
 on the VM, so the recipient is the operator's sign-in address, which is the Google account's.
 

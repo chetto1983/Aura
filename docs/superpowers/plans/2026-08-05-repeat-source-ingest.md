@@ -3,7 +3,7 @@
 **Closed (2026-11-26):** done, as the Status below records; its boxes had never been ticked, and are now,
 so the plan no longer reads as open.
 
-**Status (2026-10-15):** DONE. 7248b5880. The final whole-branch review was skipped as an accepted risk.
+**Status (2026-10-15):** DONE. 6efd2c8aa. The final whole-branch review was skipped as an accepted risk.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -29,7 +29,7 @@ so the plan no longer reads as open.
 
 ## Why this is an edit to 0093 and not a new migration
 
-Migration `0093_document_pipeline_convergence` is committed (in `8d2701bd1`) but applied **nowhere**: live `aura` reports `schema_migrations = 92`, and `aura.documents.source_kind` — which 0093 adds `NOT NULL` — does not exist there. `8d2701bd1` is itself unpushed. So 0093 is still editable in place. Do not allocate a new migration number.
+Migration `0093_document_pipeline_convergence` is committed (in `907e1ee40`) but applied **nowhere**: live `aura` reports `schema_migrations = 92`, and `aura.documents.source_kind` — which 0093 adds `NOT NULL` — does not exist there. `907e1ee40` is itself unpushed. So 0093 is still editable in place. Do not allocate a new migration number.
 
 If `ls internal/db/migrations/ | tail -1` shows anything above 0093, or the live database reports 93+, **stop and report** — the premise is void and the change needs its own migration.
 

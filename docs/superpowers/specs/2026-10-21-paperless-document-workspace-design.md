@@ -4,7 +4,7 @@ Date: 2026-10-21. Status: Documents-area scope confirmed by the user; implementa
 
 Evidence: [live comparison](../../paperless-ngx-live-comparison-2026-10-21.md).
 Reference: locally running Paperless-ngx 3.3.3. Aura baseline:
-`9ef3a2e73128a4dba6016c719a7bcc931e04452d`, deployed from GHCR.
+`0a4ffb3eba9d8b5dfc456ab68b75e31e034ae00a`, deployed from GHCR.
 
 ## Intent
 

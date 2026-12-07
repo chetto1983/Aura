@@ -1,6 +1,6 @@
 # OpenRouter's provider sort on the lab VM (2026-11-28)
 
-`c656f2590`, `15bde6498` and `33e905569` replaced the two speed thresholds with one hot setting,
+`de2808724`, `4eb718d11` and `c64d26ac7` replaced the two speed thresholds with one hot setting,
 `AURA_OPENROUTER_PROVIDER_SORT`, which sends OpenRouter's `provider.sort`. They also gave the OpenRouter
 route a 90 s stream window and a 180 s call bound when neither is configured. This run measured the
 sort on the lab VM's Telegram thread, the thread of `2026-11-28-openrouter-provider-speed.md`.
@@ -9,7 +9,7 @@ sort on the lab VM's Telegram thread, the thread of `2026-11-28-openrouter-provi
 
 | | |
 |---|---|
-| VM | the lab VM at `031fdc60c`, updated by its updater |
+| VM | the lab VM at `2833a94d0`, updated by its updater |
 | Model | `tencent/hy4-flash` through OpenRouter. The operator had switched the model at 10:50 UTC, after the thresholds run; it was not changed for this run |
 | Endpoints | nine, from OpenRouter's public endpoints list: Tencent ($0.035/M prompt), Fireworks, DeepInfra twice, Darkbloom ($0.02625/M, the cheapest), PrimeIntellect three times, Io Net |
 | Turn | the operator's Telegram Web to the VM's bot, same conversation: "Cerca nella tua memoria cosa sai di ArcadeDB e riassumilo in una riga." |
@@ -59,7 +59,7 @@ The sort row was reset from the cockpit (`Ripristina`), so `aura.settings` holds
   bounds are pinned by `TestRouteTimeoutsFollowTheRoute` and
   `TestPrimaryLLMRouteReloaderSwitchesRouteTimeouts`.
 
-  After the VM updated to `015c660ed`:
+  After the VM updated to `1d17448b6`:
   - the container carried `AURA_LLM_TOTAL_TIMEOUT_SEC=` and `AURA_LLM_STREAM_IDLE_TIMEOUT_SEC=` (empty);
   - `aura config get llm.total_timeout_sec` inside it printed `180`.
 

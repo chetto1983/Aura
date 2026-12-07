@@ -94,7 +94,7 @@ armchair. Full decision record: `.planning/phases/51-durable-delegation/51-CONTE
   `context deadline exceeded`, an upstream stall. The worker genuinely worth intervening on —
   70.31s spent calling tools that could never succeed — sailed under the cap and returned
   `ok`. The 23x spread inside one fan-out is itself the argument: no constant fits both ends.
-- **A worker's tool call used to orphan its reservation; fixed in `791dcd7e0`** (spike 099,
+- **A worker's tool call used to orphan its reservation; fixed in `959467847`** (spike 099,
   measured, explained, re-measured). The gateway wrote `start`, the Runner wrote `end` from
   turn frames a worker's stream never reaches, and the reconciler then stamped SUCCEEDED
   worker calls as indeterminate failures 30 minutes later. The gateway now closes what it

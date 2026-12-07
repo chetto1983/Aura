@@ -535,11 +535,11 @@ residual is a reporting artifact of the same parallelism, not a design gap.
 
 The spec set has moved from plan-ready to implementation-in-progress on the Authula track:
 
-- `d3aee82d feat(authula): M0 dependency + migration 0019 isolated authula schema`
+- `dbbb9bf9 feat(authula): M0 dependency + migration 0019 isolated authula schema`
   - Authula v1.11.0 dependency added.
   - `0019_authula_schema` creates the isolated `authula` schema, grants runtime create/use, pre-creates `pgcrypto`, and adds `aura.identity_auth_links`.
   - `TestMigrate0019_AuthulaSchemaAndLink` validates schema/grant/link/down-up behavior on a throwaway DB.
-- `e3541f15 feat(authula): M1/M2 embedded provider + A2 session-validate seam (flag-gated)`
+- `9be44d35 feat(authula): M1/M2 embedded provider + A2 session-validate seam (flag-gated)`
   - `internal/webauth` now constructs the embedded Authula provider, hardens the cookie/CSRF settings, maps Authula user IDs to Aura identities, and validates Authula session cookies through the A2 seam.
   - `internal/agui.AuthDeps` now has `AuthBasePath` and `SessionValidator`, preserving the existing `principalKey{}` + `RequireCapability` contract.
   - `AURA_WEB_AUTH_PROVIDER=passphrase` remains the default rollback path; `authula` is opt-in.
@@ -553,7 +553,7 @@ Validation performed after these commits:
 Resolved 05 open questions:
 
 - OQ-1 toolchain is resolved: local toolchain is `go1.26.4 windows/amd64`.
-- OQ-2 binary size is measured: `origin/master` (`05ba0e1d`) builds to `45,118,464` bytes; current Authula tree builds to `76,047,360` bytes (`+30,928,896`, about 29.5 MiB).
+- OQ-2 binary size is measured: `origin/master` (`2d9c4a35`) builds to `45,118,464` bytes; current Authula tree builds to `76,047,360` bytes (`+30,928,896`, about 29.5 MiB).
 
 Known next gates:
 
@@ -575,7 +575,7 @@ Forward fixes added after the ledger update:
 
 ## Cross-Spec Implementation Reconciliation (2026-06-18)
 
-The set has moved past the Authula track: the cockpit UI overhaul commit `fc77e4cb feat(cockpit):
+The set has moved past the Authula track: the cockpit UI overhaul commit `13654bf4 feat(cockpit):
 overhaul shell and chat lifecycle` (2026-06-17) implemented large parts of specs **01–04**, and a
 further **uncommitted working-tree layer** (~1662 insertions across 25 files) implements the Authula
 SPA login. All six specs were re-read in full and reconciled against the live code; **each now carries
@@ -589,7 +589,7 @@ This section is the umbrella synthesis. Evidence was read from `web/src/**`, `in
 | **02 Shell/Sidebar** | 9.5 PASS | **Largely implemented, 06 mobile adopts simplified** | The `100svh` 3-track grid (fixes the §0 collapse/burial bug) + real mode nav (the inert-`<span>` defect is gone) + portaled drawers shipped. But the **380px chat-lane floor was NOT built**, `useEdgeSwipe.ts` is a coarse pointer check missing the gesture contract, the **intent-restore reducer was NOT built** (`useSurfaceIntent.ts` repurposed to persist the mode), the drawer is hand-rolled (not native `<dialog>`), and PWA is framework-default (not the §5b authored layer). |
 | **03 Design System** | 9.5 PASS (anchor) | **Infrastructure landed; blue palette ACCEPTED (operator decision 2026-06-18)** | The `tokens.json`→`generate-theme.mjs` pipeline, all new token **names**, and the three font families (Fraunces/Hanken Grotesk/Commit Mono) shipped. The palette shipped as a **logo-matched blue theme** (`#1F3760` accent, `gemini-*` ramps) + a `light` key — and the operator **accepted it** ("color is ok like in repo, respect the logo"). The "Editorial-Graphite" warm-gold (`#C8A86A`) values in the spec are **superseded by decision**, not a defect. Remaining follow-ups are mechanical only: font byte-budget breach (~368 KB vs ≤220 KB; Commit Mono un-subset `.otf`) + WCAG contrast re-proof against the shipped blue. |
 | **04 Footer Telemetry** | 9.5 PASS | **Implemented** | All three breaks fixed — incl. the load-bearing one-line backend `isLifecycleFrame`+`EventTypeStateDelta` add (`internal/agui/server.go:382`). The **3-tier gauge** (70/90 → accent/warning/danger) shipped (`footerMetrics.ts` `gaugeTier`). Footer source is theme-clean (no dead blue hex). Gaps at the periphery: AC-5 invalidation moved to a different seam + no test; AC-6 live region partial; AC-7 mobile disclosure not built. |
-| **05 Authula Auth** | 9.5 PASS | **In progress — committed M0/M1/M2 + uncommitted SPA login** | `d3aee82d` (M0 migration 0019) + `e3541f15` (M1/M2 provider + A2 seam) are committed. The **full SPA login replacement is implemented but UNCOMMITTED**: `auth.go` `PublicRoute` seam, `/api/auth/config` bootstrap + CSRF minting, `LoginPage.tsx` email/password→TOTP→backup-code flow, unit + TOTP-generating e2e harness. Remaining: first-run operator enrollment UX + live cutover smoke. |
+| **05 Authula Auth** | 9.5 PASS | **In progress — committed M0/M1/M2 + uncommitted SPA login** | `dbbb9bf9` (M0 migration 0019) + `9be44d35` (M1/M2 provider + A2 seam) are committed. The **full SPA login replacement is implemented but UNCOMMITTED**: `auth.go` `PublicRoute` seam, `/api/auth/config` bootstrap + CSRF minting, `LoginPage.tsx` email/password→TOTP→backup-code flow, unit + TOTP-generating e2e harness. Remaining: first-run operator enrollment UX + live cutover smoke. |
 | **06 Candidates Eval** | 9.5 PASS | **Research doc + build-status pass** | §5 adopts now carry a second build-status axis. Of the high-value folds: ~half shipped (markdown-sanitize, theme-color sync, 3-tier gauge, TOTP a11y, approval badge), a third partial (tool-card enrichment, swipe), and several folded-but-never-built (380px floor, intent-restore, `.shine`, PWA). "Folded into the spec text" overstated what is in the binary; the new axis makes that explicit. |
 
 **2026-06-18 Authula cutover update:** the SPA login replacement has now been validated by unit tests, Go seam tests, production build, and rendered Playwright smoke on desktop/mobile. Live Docker cutover is blocked, not passed: the active `aura:local` container still lacks `/api/auth/config` (`401` on `127.0.0.1:9080`), `/healthz` returns `503`, and logs show the runtime Postgres role failing authentication. Fix the Docker/Postgres role credential mismatch and recreate the Aura image before the real enrolled-operator cutover/rollback smoke.

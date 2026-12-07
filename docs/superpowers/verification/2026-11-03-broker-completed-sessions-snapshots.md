@@ -8,7 +8,7 @@ The real-provider baseline at 15:46 UTC is recorded in
 last rows across report paths despite receiving the same frozen frames. Tokyo metadata named
 a different session from its latest observed bar. That baseline does not prove replay correctness.
 
-Design/plan and the measured PRD amendment were committed as Aura `fb49e0aa2`.
+Design/plan and the measured PRD amendment were committed as Aura `d56a3dee8`.
 The two implementation tasks are in the separate broker repository. No Aura runtime code,
 indicator, calendar dependency or second storage engine is required by this follow-up.
 
@@ -46,7 +46,7 @@ Source/test/transport results and the eventual release/VM checks must be recorde
 ## November 5 resume
 
 After the operator restarted the VM, SSH responded and authenticated Governance confirmed
-Aura `e7663740a` and broker 0.3.1/`0525e82`. The one-time preservation inventory selected
+Aura `89e7cbc71` and broker 0.3.1/`0525e82`. The one-time preservation inventory selected
 `/root/.broker-analysis` and the verified identity source root
 `/workspace/.plugin-data/broker-analysis-7011f7f24e82`: the old home contained zero files,
 so zero were copied or overwritten. The source was retained. This establishes the current

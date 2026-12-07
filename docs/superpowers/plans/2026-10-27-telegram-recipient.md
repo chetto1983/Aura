@@ -43,7 +43,7 @@ constraint: existing duplicates cannot safely be reconciled by a migration.
 
 - [x] Confirm the unchecked lookup on current upstream and open issue #196.
 - [x] Record the production repair's evidence and limits in the spec and PRD.
-- [x] Commit the documentation decision before implementation (`3ba538c`).
+- [x] Commit the documentation decision before implementation (`3dd439c`).
 
 ### Task 2: reproduce and fix the resolver
 

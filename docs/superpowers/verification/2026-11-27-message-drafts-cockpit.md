@@ -9,7 +9,7 @@ smoke against a controlled inbox. Both ran here for email. The first attempt fou
 
 | | |
 |---|---|
-| Tree | master `08886a21f` for the first attempt; branch `ccr-d742c0b3-jvadt4-draft-batch` (the translator fix) for the second. The cockpit is the tracked `internal/webui/dist`, which predates #299 |
+| Tree | master `766929724` for the first attempt; branch `ccr-d742c0b3-jvadt4-draft-batch` (the translator fix) for the second. The cockpit is the tracked `internal/webui/dist`, which predates #299 |
 | Stack | a cloud container's `aura-postgres`, `aura-arcadedb`, `aura-llama-embed`; a fresh disposable `aura_e2e` (134 migrations); profile `single_user_hardened`; no memory sidecar |
 | PIM | `pim_up.sh`: GreenMail (users `operator@aura.test`, `colleague@aura.test`) and `ghcr.io/chetto1983/aura-pim-mcp:68f8935…` on the host network; installed with `aura mcp install calendar`, mounted with 29 tools |
 | Model | the hand endpoint of `aura-model-in-the-loop`: every model answer was written by hand |

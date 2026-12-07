@@ -1,6 +1,6 @@
 # ChatGPT plan validation — 2026-10-02
 
-Status: implementation `92a9aef62` is pushed and installed on the VM. Deployed sign-in boundary passed and the user completed OpenAI consent. The connected account and its real catalog were measured. A reasoning/CI correction is being verified; fresh CI, deployment and completed account inference remain open. `compose.yaml` has no diff.
+Status: implementation `fe33b0ae9` is pushed and installed on the VM. Deployed sign-in boundary passed and the user completed OpenAI consent. The connected account and its real catalog were measured. A reasoning/CI correction is being verified; fresh CI, deployment and completed account inference remain open. `compose.yaml` has no diff.
 
 ## Executed checks
 
@@ -38,7 +38,7 @@ This stops before human OpenAI authentication/consent. It proves neither token i
 
 ## Existing MCP bridge and the requested VM
 
-Read-only SSH inspection of the user-provided VM succeeded. Aura runs behind Caddy on HTTPS; the daemon listens at `0.0.0.0:9080` inside its container and publishes ports 9080–9081 only on host loopback. The running Aura image revision was `9f20327731dfef9d6322f040cb28d8f2807c314c`, with Compose working directory `/opt/aura`. No VM setting, image or stored credential was changed.
+Read-only SSH inspection of the user-provided VM succeeded. Aura runs behind Caddy on HTTPS; the daemon listens at `0.0.0.0:9080` inside its container and publishes ports 9080–9081 only on host loopback. The running Aura image revision was `f4f588d276b48828242fa7711f46ad2758494ea2`, with Compose working directory `/opt/aura`. No VM setting, image or stored credential was changed.
 
 Read the actual [aura-connect repository](https://github.com/chetto1983/aura-connect), including README, `lib/relay.js` and MCP relay source, together with `internal/mcp/oauth_cimd.go` and `docs/mcp-manager.md`:
 
@@ -111,7 +111,7 @@ The first current full-stack browser attempt used an incorrect harness assertion
 
 ## Shipped revision and connected-account measurements
 
-`92a9aef62a3b5fc6133102f35439d62539024182` was pushed and automatically installed on
+`fe33b0ae9006e1b29d2d645ff5b26da6863f2e72` was pushed and automatically installed on
 `192.168.101.158`. The image VCS label matched exactly; authenticated readiness
 returned HTTP 200, `ready=true` and no reasons. Deployed real Authula/browser login
 and cancellation passed (6.7 seconds browser, 10.2 seconds total).

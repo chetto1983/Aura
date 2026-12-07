@@ -1,6 +1,6 @@
 # Craft Office browser import checks
 
-Date: 2026-10-21. Running Aura GHCR revision: `9ef3a2e73128a4dba6016c719a7bcc931e04452d`.
+Date: 2026-10-21. Running Aura GHCR revision: `0a4ffb3eba9d8b5dfc456ab68b75e31e034ae00a`.
 These checks establish installed app capabilities before replacing the document preview dispatch.
 They do not establish that the new Documents workspace has shipped.
 

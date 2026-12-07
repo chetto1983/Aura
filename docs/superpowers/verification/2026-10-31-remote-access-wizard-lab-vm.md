@@ -1,6 +1,6 @@
 # The remote access wizard on the lab VM — 2026-10-31
 
-The operator walked the wizard on the lab VM at revision `ce299a01f`, with a real domain and a
+The operator walked the wizard on the lab VM at revision `a46ec9141`, with a real domain and a
 Cloudflare account that had never held a zone: `chetto1983.it`, registered at register.it on
 2026-10-27. Every step ran for real. The address now answers from outside, and the phone test
 passed. The run also found five defects in the wizard, and three of them cost the operator the
@@ -36,9 +36,9 @@ afternoon.
   in use for nothing else, so nothing was lost.
 - **Session duration reads 1 month** in the dashboard's Access application. That is the label for
   the `730h` Aura sets. The exact string was not read from the API.
-- **Gates at `ce299a01f`:** `make quality` green on `e58870048`, coverage 50295/57336 = 87.7% with the
+- **Gates at `a46ec9141`:** `make quality` green on `4d07fe0c3`, coverage 50295/57336 = 87.7% with the
   package policy passing, web 3687/3687, mocked Playwright 4/4, every workflow green.
-- **Gates at `bd994a7ef`, with the fixes:** `make quality` green, coverage 50300/57343 = 87.7% with the
+- **Gates at `e1f9be723`, with the fixes:** `make quality` green, coverage 50300/57343 = 87.7% with the
   package policy passing, web 3700/3700, every workflow green.
 
 ## Defects found

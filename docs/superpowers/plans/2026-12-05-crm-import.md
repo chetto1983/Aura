@@ -27,7 +27,7 @@ Query 5, the cockpit's shadcn, `@svar-ui/react-grid` 2.7.7; `papaparse` 5.7.1 (n
 **Spec:** [docs/superpowers/specs/2026-12-05-crm-cockpit-view-design.md](../specs/2026-12-05-crm-cockpit-view-design.md),
 section 8 (measurements, ecosystem search, LibreChat / Hermes) and "Plans" item 2b.
 
-**Prerequisite:** plan 2 Task 2 (`743233d`): the CRM mode, its lists, record panel and writes.
+**Prerequisite:** plan 2 Task 2 (`ded3a1c`): the CRM mode, its lists, record panel and writes.
 Plan 2 Task 3 (the pipeline, on the seeded stages: operator, 2026-12-05) follows this plan.
 
 ## Global Constraints

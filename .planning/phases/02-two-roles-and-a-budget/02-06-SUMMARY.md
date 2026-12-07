@@ -25,10 +25,10 @@ affects: [02-07, 02-08, 02-09, 02-10]
 
 # Actuals (#2632)
 actuals:
-  tokens: 16191   # chars/4 over this plan's own 6 commits' patch text (excludes the interleaved foreign commit 150077426)
+  tokens: 16191   # chars/4 over this plan's own 6 commits' patch text (excludes the interleaved foreign commit 552e79cc2)
   tasks: 3
-  commits: 7      # MEASURED: git rev-list --count df6fc19ef..HEAD — 6 are this plan's, 1 (150077426, ingest heading_path) is a concurrent operator commit; see Deviations
-  plan_head_before: df6fc19ef9497d77e716305265c302364349c6e5
+  commits: 7      # MEASURED: git rev-list --count 54afd6925..HEAD — 6 are this plan's, 1 (552e79cc2, ingest heading_path) is a concurrent operator commit; see Deviations
+  plan_head_before: 54afd69253f554db1d36812a2e545ef7159686ce
 
 # Tech tracking
 tech-stack:
@@ -196,13 +196,13 @@ status: complete
 
 Tasks 1 and 2 (`tdd="true"`) each followed a genuine RED→GREEN cycle — the RED commit ships the complete implementation with exactly ONE seeded defect, verified failing on a real assertion (not a build error) before the GREEN commit removes it. Task 3 (no `tdd` attribute) is a single commit plus one follow-up commit adding a live integration proof beyond the plan's own named tests.
 
-1. **Task 1 RED — credit leg, seeded defect: audit-failure branch omits `compCredit()`** — `1b329a312` (test)
-2. **Task 1 GREEN — restore the compensation call** — `25c95eb93` (feat)
-3. **Task 2 RED — revoke leg, seeded defect: revoke called with `target.IdentityName` not `target.IdentityID`** — `30e8de816` (test)
-4. *(foreign, not this plan)* `150077426` `feat(ingest): fill heading_path from the document's own outline` — landed interleaved on `master` from a concurrent operator session sharing this working tree (`workflow.use_worktrees: false`); confirmed unrelated via `git show --stat` (touches only `services/ingest/`, `docker/aura-ingest/`) and excluded from this plan's file list and actuals.
-5. **Task 2 GREEN — revoke by identity id** — `055822697` (feat)
-6. **Task 3 — allowlist the credential, wire both saga ports** — `cc57209ad` (feat)
-7. **Task 3 follow-up — live db_integration proof of the composition-root wiring** — `95d163969` (test)
+1. **Task 1 RED — credit leg, seeded defect: audit-failure branch omits `compCredit()`** — `08f20037d` (test)
+2. **Task 1 GREEN — restore the compensation call** — `2bac75b13` (feat)
+3. **Task 2 RED — revoke leg, seeded defect: revoke called with `target.IdentityName` not `target.IdentityID`** — `92f607338` (test)
+4. *(foreign, not this plan)* `552e79cc2` `feat(ingest): fill heading_path from the document's own outline` — landed interleaved on `master` from a concurrent operator session sharing this working tree (`workflow.use_worktrees: false`); confirmed unrelated via `git show --stat` (touches only `services/ingest/`, `docker/aura-ingest/`) and excluded from this plan's file list and actuals.
+5. **Task 2 GREEN — revoke by identity id** — `7c51cccfe` (feat)
+6. **Task 3 — allowlist the credential, wire both saga ports** — `79c3103b7` (feat)
+7. **Task 3 follow-up — live db_integration proof of the composition-root wiring** — `e5da7510f` (test)
 
 **Plan metadata:** *(this commit, immediately following)*
 
@@ -235,7 +235,7 @@ See `key-decisions` in frontmatter. The two most consequential: (1) the credit l
 - **Fix:** Added `Config.OpenRouterManagementKey` (mirroring `GarageAdminToken`'s exact non-fatal-empty pattern) and `openrouterprovision.DefaultBaseURL` (`"https://openrouter.ai/api/v1"`, cited to 02-OPENROUTER-API.md).
 - **Files modified:** `internal/config/config.go`, `internal/openrouterprovision/wire.go`
 - **Verification:** `go build ./...`, `go vet ./...`, `bash scripts/check-file-size.sh` all clean; `config.go` trimmed to 598 lines (was 588 before, briefly 603 mid-edit) to stay under the 600-LOC cap without a full file split for one field.
-- **Committed in:** `cc57209ad`
+- **Committed in:** `79c3103b7`
 
 **2. [Rule 1 — bug, naming conflict] `.env.example` already carried a dead, differently-named line for the same credential kind**
 - **Found during:** Task 3, before allowlisting the credential
@@ -243,7 +243,7 @@ See `key-decisions` in frontmatter. The two most consequential: (1) the credit l
 - **Fix:** Renamed the `.env.example` line to `AURA_OPENROUTER_MANAGEMENT_KEY=` and expanded its comment to also state the mint/revoke half this plan adds.
 - **Files modified:** `.env.example`
 - **Verification:** `grep -c 'AURA_OPENROUTER_MANAGEMENT_KEY' internal/settings/settings.go .env.example` → 1/1 (both required); `grep -c 'OPENROUTER_MANAGEMENT_KEY' .env.example` (the old, unprefixed literal) → 0.
-- **Committed in:** `cc57209ad`
+- **Committed in:** `79c3103b7`
 
 **3. [Rule 1 — self-caught before commit] The response-DTO test false-positived on the QR SVG's own `aria-label` attribute**
 - **Found during:** Task 1, first run of `TestProvisionStoresKeyEncryptedNotReturned` before its RED commit
@@ -251,7 +251,7 @@ See `key-decisions` in frontmatter. The two most consequential: (1) the credit l
 - **Fix:** Rewrote the assertion to check the top-level JSON field NAMES only (via `map[string]json.RawMessage`), never the whole byte string — exactly what the plan's own text asks for ("assert on the marshalled response bytes... so a field added later is caught"), just scoped correctly.
 - **Files modified:** `internal/agui/onboarding_provision_credit_test.go`
 - **Verification:** Test passes on both the RED and GREEN implementation states; re-verified it still fails if a `hash`/`label`/`key`-named field is added to `OnboardingProvisionResponse` (checked by hand, not committed).
-- **Committed in:** `1b329a312` (present from the RED commit onward; caught before any commit, never shipped broken)
+- **Committed in:** `08f20037d` (present from the RED commit onward; caught before any commit, never shipped broken)
 
 ### Not touched, and why
 
@@ -281,7 +281,7 @@ An operator who wants per-identity OpenRouter keys minted/revoked must set `AURA
 ## Self-Check: PASSED
 
 - All 6 created files confirmed present on disk: `internal/agui/onboarding_provision_credit.go`, `onboarding_provision_credit_test.go`, `deprovision_credit_test.go`; `cmd/aura/serve_provisioning_openrouter.go`, `_test.go`, `_integration_test.go`.
-- All 7 commit hashes in range confirmed in `git log --oneline`: `1b329a312`, `25c95eb93`, `30e8de816`, `150077426` (foreign), `055822697`, `cc57209ad`, `95d163969`.
+- All 7 commit hashes in range confirmed in `git log --oneline`: `08f20037d`, `2bac75b13`, `92f607338`, `552e79cc2` (foreign), `7c51cccfe`, `79c3103b7`, `e5da7510f`.
 - Re-ran every acceptance-criteria grep from the plan's own `<verify>` blocks: `sagaStepOpenRouterKey` count in `saga_journal.go` = 1; `OpenRouterKeyRevoker` count in `deprovision.go` = 3; `AURA_OPENROUTER_MANAGEMENT_KEY` count in both `internal/settings/settings.go` and `.env.example` = 1 each; `deps.Credit` present in `serve_onboarding.go`.
 - `go build ./...`, `go vet ./...`, `bash scripts/check-file-size.sh` — clean on current HEAD (3030 tracked source files, all ≤600 LOC).
 - `go test -race -count=1 ./internal/agui/ ./internal/settings/ ./cmd/aura/ ./internal/openrouterprovision/ ./internal/config/ ./internal/identitykey/` — green individually (WSL); the one combined-invocation failure was resource contention, not a real race (see Issues Encountered).

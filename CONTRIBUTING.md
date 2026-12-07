@@ -90,7 +90,11 @@ Discipline that reviewers check (full list in `CLAUDE.md`):
 - **Conventional Commits**: `type(scope): subject` — the scope is the phase or
   plan, e.g. `feat(37F-04): …`, `test(42): …`, `docs(infra): …`. Imperative
   subject; body explains *why*.
-- Add the project trailer: `Co-Authored-By: …` where applicable.
+- **No AI attribution.** No `Co-Authored-By:` line naming an AI assistant
+  (Claude, Codex, Copilot or any other), no "Generated with …" footer, no
+  `Claude-Session:` trailer, in commits or PR descriptions. The author of a
+  commit is the person who submits it. A `Co-Authored-By:` naming a person who
+  wrote part of the change is still welcome.
 - Keep PRs focused. Planning artifacts under `.planning/` are not part of code
   review — use `gsd-pr-branch` to produce a clean PR branch when needed.
 - Fill in the PR template checklist. Green CI (build/lint/race/integration/

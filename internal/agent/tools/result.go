@@ -160,7 +160,7 @@ func OriginConversationIDFromContext(ctx context.Context) string {
 // absent everywhere else (a parent turn always flows through a Runner).
 //
 // This lives here, not in internal/gateway where it originated (delegated
-// reservation-closing, 791dcd7e0), because internal/gateway imports
+// reservation-closing, 959467847), because internal/gateway imports
 // internal/agent/mcptools (classify.go), and D-10 needs the SAME marker
 // readable from internal/agent/mcptools too (to pick the actor's WriterRole
 // for a host-derived memory-fact provenance header) -- importing

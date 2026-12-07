@@ -28,12 +28,12 @@ first ("Prima la raffica").
   option)".
 - **Storage.** ArcadeDB 26.10.1 and Garage v2.4.1.
 - **Upgrade runs.** Each starts from fresh copies of the as-shipped complex index (`cb-arcade`)
-  and its CocoIndex state. The ingest code is the workbook-row slice's arm A (`5d0a81a`) plus
+  and its CocoIndex state. The ingest code is the workbook-row slice's arm A (`53a5929`) plus
   this plan's commits.
 
 ## Reproduced first (Task 1)
 
-Image `aura-ingest:burst-1` from `c233147`, whose `[embed]` line carries the time and the number
+Image `aura-ingest:burst-1` from `27eadab`, whose `[embed]` line carries the time and the number
 of requests in flight.
 
 | Time | `inflight=` |
@@ -53,7 +53,7 @@ of requests in flight.
 
 ## Fixed (Task 4)
 
-Image `aura-ingest:burst-2` from `c1b30d5`:
+Image `aura-ingest:burst-2` from `e2716c2`:
 - `_embed_batch` holds a `threading.BoundedSemaphore` sized from `/props`, falling back to 1;
 - the 120 s count only after the wait;
 - the hosted route is unbounded.

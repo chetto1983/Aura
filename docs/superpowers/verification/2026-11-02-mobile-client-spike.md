@@ -1,6 +1,6 @@
 # Mobile client spike: 2026-11-02
 
-Scope: the four gates of `docs/superpowers/specs/2026-11-02-mobile-client-design.md`, run from the operator's workstation at `11c06be83`, the revision on the lab VM's image label and at `master`. Two of the gates could not run from this network. The rest changed the design: the spec's service-token path is refused by the reconciler, and its refresh-token path does not suit a phone.
+Scope: the four gates of `docs/superpowers/specs/2026-11-02-mobile-client-design.md`, run from the operator's workstation at `c7b7f7435`, the revision on the lab VM's image label and at `master`. Two of the gates could not run from this network. The rest changed the design: the spec's service-token path is refused by the reconciler, and its refresh-token path does not suit a phone.
 
 The Go tests and the plugin patch ran on a copy of HEAD in WSL, against a disposable Postgres, and nothing of theirs is in the tree. Nothing changed on Cloudflare or in the VM's configuration; on the VM, four throwaway conversations and three sessions came and went.
 

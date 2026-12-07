@@ -5,7 +5,7 @@ Spec: [2026-12-03-gofer-send-recipients-design.md](../specs/2026-12-03-gofer-sen
 
 ## Build under test
 
-- **Aura:** `bcdcbf552`, applied by the VM's updater (container started 08:54Z). It carries the recipients code `628e953d0` and its fix `c3c5448f5`.
+- **Aura:** `43a9c0b4c`, applied by the VM's updater (container started 08:54Z). It carries the recipients code `8a0a24a64` and its fix `72afce3ca`.
 - **Gofer:** `ghcr.io/chetto1983/gofer:0.25.0-aura.3@sha256:2a07e6af…0fbe`. Its send tools declare their recipient fields in the tool's `_meta`, and `reply_to_message` takes a required `recipients`.
 - **Gofer's databases:** the central store and both user stores were at migration 156 after the update, with the 4 action columns and both `idx_*_action` indexes. This was read at the post-deploy check, 07:41Z, the same as the dry run on a copy of the volume.
 

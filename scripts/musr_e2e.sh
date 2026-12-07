@@ -76,7 +76,7 @@ disposable_stack_export_env "$PGPW"
 # --- 3. Garage + ArcadeDB + embed sidecar: reuse already-running, bring up the rest --
 # .github/compose.ci-musr.yaml publishes Garage's Admin API v2 on loopback for a
 # host-run tier — the loopback publish also already lives in the BASE compose.yaml
-# since commit a3536af5d, so layering the override here matches the exact sequence CI
+# since commit 80b08ccb5, so layering the override here matches the exact sequence CI
 # runs rather than depending on that base-compose fact holding forever.
 #
 # APPEND, never clobber: the CI job's own env already sets COMPOSE_FILE with a THIRD

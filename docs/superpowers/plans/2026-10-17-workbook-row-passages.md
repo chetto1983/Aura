@@ -1,14 +1,14 @@
 # Workbook row passages implementation plan
 
 **Status (2026-10-17):** DONE except Task 10. Task 9: final review "with fixes", no Critical; one fix wave
-(e3801ae..b2696c1) and its scoped re-review cleared every finding; merged to master on the operator's
+(30c3bd3..b2696c1) and its scoped re-review cleared every finding; merged to master on the operator's
 instruction.
 - **Landed:** Tasks 0 to 8.
-  - PRD: e9d1afb.
-  - filecard rows: 93589f7, 2793a47 and ee075a0.
-  - Arm A: 5d0a81a.
-  - Arm B: 51d19fc.
-  - Arm C: 3969d7c, reverted in 1bab6f4 with its Go side removed in 797ea8d.
+  - PRD: 58b3345.
+  - filecard rows: 522326d, a816ca4 and 79b7043.
+  - Arm A: 53a5929.
+  - Arm B: ad011f2.
+  - Arm C: 80efdf6, reverted in bd64857 with its Go side removed in 84249eb.
 - **The embedding bound.** Task 5 stopped on embedding timeouts. The fix landed through
   `2026-10-17-embedding-burst.md`, then the arms ran.
 - **Measured:**

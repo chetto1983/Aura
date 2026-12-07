@@ -1,13 +1,13 @@
 # Notes on a document: E2E (2026-12-05)
 
 Task 3 of `docs/superpowers/plans/2026-12-04-documents-paperless-behaviours.md` (spec A3 of
-`docs/superpowers/specs/2026-12-04-documents-and-graph-on-arcadedb-design.md`). Code: `1d6231d`,
+`docs/superpowers/specs/2026-12-04-documents-and-graph-on-arcadedb-design.md`). Code: `56834dc`,
 then the restyle and the live spec in the commit after it. Live spec:
 `web/e2e/documents-notes-live.spec.ts`.
 
 The run used the local Docker stack (operator, 2026-12-04: "Hai docker non ti serve la VM"), as
 described in `2026-12-04-documents-duplicates.md` ("Where it ran"). `aura serve` was built from
-the working tree of the commit after `1d6231d`, with the web dist embedded.
+the working tree of the commit after `56834dc`, with the web dist embedded.
 
 ## What it measured
 

@@ -23,7 +23,7 @@ Risk classes: **SAFE-ADDITIVE** (do autonomously in-loop) · **ARCHITECTURAL** (
 ### P1 — Parallel tool dispatch — ✅ DONE (it.4)
 
 - **Gap (closed):** `dispatch` ran tool calls one-at-a-time; reading 5 files was 5× the wall-clock.
-- **Shipped:** `dispatch()` runs the runnable batch's `Execute()` concurrently (`executeBatch`: inline for 1, goroutine fan-out for ≥2) while the dedup gate, `yield`s, and `RoleTool` appends stay serial in original call order; `text_response` handled as terminal after the batch (`runTerminal`). → [llm_agent_parallel.go](../internal/agent/llm_agent_parallel.go) + [llm_agent.go](../internal/agent/llm_agent.go), commit `aa6f36c8`.
+- **Shipped:** `dispatch()` runs the runnable batch's `Execute()` concurrently (`executeBatch`: inline for 1, goroutine fan-out for ≥2) while the dedup gate, `yield`s, and `RoleTool` appends stay serial in original call order; `text_response` handled as terminal after the batch (`runTerminal`). → [llm_agent_parallel.go](../internal/agent/llm_agent_parallel.go) + [llm_agent.go](../internal/agent/llm_agent.go), commit `1d52d374`.
 - **DoD met:** a deterministic barrier test proves concurrency + call-order; full `internal/agent` suite green with `-race`; lint 0.
 
 ### P2 — Tool-execution middleware ("the error hook") — SAFE-ADDITIVE — 🔄 IN PROGRESS
@@ -36,18 +36,18 @@ Risk classes: **SAFE-ADDITIVE** (do autonomously in-loop) · **ARCHITECTURAL** (
 ### P3 — Todo / plan scratchpad tool — ✅ DONE (it.3)
 
 - **Gap:** no structured working memory for long autonomous turns (swarm/cron, 25-step budget). Claude Code has TodoWrite; Aura had a step counter + a one-shot recovery nudge.
-- **Shipped:** `todo_write` (non-deferred, session-scoped) — the model writes the full list each call (content/status/activeForm), one in_progress enforced. → [internal/agent/tools/todo.go](../internal/agent/tools/todo.go), commit `51d07bf0`. (Decided "add it" over deferring to Phase 11f Task Canvas.)
+- **Shipped:** `todo_write` (non-deferred, session-scoped) — the model writes the full list each call (content/status/activeForm), one in_progress enforced. → [internal/agent/tools/todo.go](../internal/agent/tools/todo.go), commit `e9d0fd7e`. (Decided "add it" over deferring to Phase 11f Task Canvas.)
 
 ### P4 — Background `shell_exec` + poll — SAFE-ADDITIVE — ✅ DONE (it.2)
 
 - **Gap:** `shell_exec` was synchronous; a 10-min build/download blocked the turn or died at the 120s cap. Claude Code backgrounds + Monitors.
-- **Shipped:** `shell_exec` gains `"background": true` → returns a `shell_id` immediately; new deferred `shell_poll` (new-output-since-last + status `running|exited:<code>|killed`, optional regex filter — Claude Code's BashOutput) and `shell_kill` (KillBash). A shared `BackgroundShells` registry wired once at boot keeps jobs pollable across turns. Also fixed `shell_exec`'s stale `sandbox_exec` references. → [internal/agent/tools/shell_bg.go](../internal/agent/tools/shell_bg.go), commit `33ccab12`.
+- **Shipped:** `shell_exec` gains `"background": true` → returns a `shell_id` immediately; new deferred `shell_poll` (new-output-since-last + status `running|exited:<code>|killed`, optional regex filter — Claude Code's BashOutput) and `shell_kill` (KillBash). A shared `BackgroundShells` registry wired once at boot keeps jobs pollable across turns. Also fixed `shell_exec`'s stale `sandbox_exec` references. → [internal/agent/tools/shell_bg.go](../internal/agent/tools/shell_bg.go), commit `0565acd3`.
 - **DoD met:** start→poll→complete, incremental read-off, filter, kill, error paths — all green with `-race`; golangci-lint 0 issues.
 
 ### P5 — Ungate in-box skill activation (self-extension parity) — ✅ DONE (it.5)
 
 - **Gap (closed):** model-authored skills landed `pending_approval` + a human approve pause; Claude Code creates files with no gate.
-- **Shipped:** `WriteMutation` flips the gate to false for the model actor (reusing the auto-activate branch → `StatusActive`); `writeAction` returns a normal result on non-pending status (pause kept only as a defensive fallback). Injection blocklist still runs on every path. → [internal/skills/writer.go](../internal/skills/writer.go) + [internal/agent/tools/skill_write.go](../internal/agent/tools/skill_write.go), commit `9cc10202`. Rationale: the whole agent runs inside the container boundary (Phase 17, [[aura-full-host-terminal-primary]]), so self-extension needs no human gate.
+- **Shipped:** `WriteMutation` flips the gate to false for the model actor (reusing the auto-activate branch → `StatusActive`); `writeAction` returns a normal result on non-pending status (pause kept only as a defensive fallback). Injection blocklist still runs on every path. → [internal/skills/writer.go](../internal/skills/writer.go) + [internal/agent/tools/skill_write.go](../internal/agent/tools/skill_write.go), commit `23ca36ad`. Rationale: the whole agent runs inside the container boundary (Phase 17, [[aura-full-host-terminal-primary]]), so self-extension needs no human gate.
 - **DoD met:** tool `TestActionCreateActivates` + a live `db_integration` `TestWriteMutationModelActorUngated` (model→active+materialized, cli→pending) verified against Postgres; `-race` + lint clean.
 
 ## Loop state
@@ -58,6 +58,6 @@ Risk classes: **SAFE-ADDITIVE** (do autonomously in-loop) · **ARCHITECTURAL** (
 
 - **2026-06-10 it.1** — spine created; P2 Slice A (typed tool-retry middleware) landed with tests. Next: P4 (background shell_exec) — safe-additive — then stop on the P1/P3/P5 forks.
 - **2026-06-10 it.2** — P4 (background `shell_exec` + `shell_poll`/`shell_kill`) landed with tests, grounded in Claude Code's Bash/BashOutput/KillBash (`D:/tmp/system-prompts-and-models-of-ai-tools/Anthropic`). **Safe-additive work now exhausted.** Remaining: P1 (parallel dispatch), P3 (todo tool), P5 (ungate skill activation) — all user-forks — plus P2 Slice B (post-tool hook, also architectural). The loop now surfaces the forks and pauses for a decision.
-- **2026-06-10 it.3** — forks decided (P1 full-parallel, P5 ungate, P3 add). P3 `todo_write` landed (`51d07bf0`). Confirmed large-output spillover is **Aura-ahead**, not a gap (see "Aura ahead"). Next: P1 (full parallel — the big core-loop change, dedicated iteration) then P5 (ungate).
-- **2026-06-10 it.4** — P1 parallel tool dispatch landed (`aa6f36c8`): concurrent `Execute()`, serial dedup/yield/append in call order, terminal-last; deterministic barrier test + full `-race` green. Only P5 (ungate skills) remains of the authorized work.
-- **2026-06-10 it.5** — P5 ungate in-box skill activation landed (`9cc10202`), verified live against Postgres. **Parity loop complete** — all 5 gaps closed + large-output Aura-ahead. Loop stopped.
+- **2026-06-10 it.3** — forks decided (P1 full-parallel, P5 ungate, P3 add). P3 `todo_write` landed (`e9d0fd7e`). Confirmed large-output spillover is **Aura-ahead**, not a gap (see "Aura ahead"). Next: P1 (full parallel — the big core-loop change, dedicated iteration) then P5 (ungate).
+- **2026-06-10 it.4** — P1 parallel tool dispatch landed (`1d52d374`): concurrent `Execute()`, serial dedup/yield/append in call order, terminal-last; deterministic barrier test + full `-race` green. Only P5 (ungate skills) remains of the authorized work.
+- **2026-06-10 it.5** — P5 ungate in-box skill activation landed (`23ca36ad`), verified live against Postgres. **Parity loop complete** — all 5 gaps closed + large-output Aura-ahead. Loop stopped.

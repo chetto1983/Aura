@@ -9,7 +9,7 @@ Asked by the operator on 2026-10-26: "find what we can take for Aura, a deep aud
 - **What it is.** Karakeep (formerly Hoarder) is a self-hosted read-it-later app. It saves links,
   notes, images and PDFs, then crawls, tags and indexes them. It is built on Next.js, tRPC,
   Drizzle on SQLite, Meilisearch and Playwright, with background workers in `apps/workers/`.
-  Aura's side of each item was read on the same day at `baa95bb`.
+  Aura's side of each item was read on the same day at `57ea87f`.
 
 ## Verdict
 
@@ -146,7 +146,7 @@ piece taken from it.
     first run left one equivalent mutant, `b[2:6]` → `b[2:7]` in a slice-to-array conversion.
     The redundant upper bound was dropped, which removed that mutant.
   - `scripts/ssrf_smoke.sh` gives 6/6 `blocked_url` with the real binary. The binary built
-    from `209e8d0` passed both new targets to the dial (`http_error`).
+    from `7473e67` passed both new targets to the dial (`http_error`).
 - **One test fixture changed, with its reason.** `internal/web/fetcher_test.go` had used
   TEST-NET-3 as its "public" stand-in. A documentation block is exactly what the rule
   refuses, so the fixture is now a routable address that the test's dialer never contacts.
@@ -381,7 +381,7 @@ piece taken from it.
   - No feed parser is in `go.mod`.
   - A scheduled `agent_job` can already call `web_fetch` (`internal/agent/tools/task.go:131`). The
     lab VM ran scheduled `web_fetch` jobs (prd.md, "Every scheduled `web_fetch` failed", fixed in
-    `82a49761c`).
+    `28008e48a`).
 - **What would be new.** A per-job "seen" set keyed as Karakeep keys items, so that a feed watch
   reports only what is new.
 - **Gate.** The operator asking for one. Not before.
@@ -493,7 +493,7 @@ are built, they take three things from this read:
 
 **Aura's `classify`, both copies.** Run on 2026-10-26 with `go1.27.3`, through a `go test
 -overlay` probe, so no file was added to the tree (`git status` clean afterwards). The probe ran
-against `internal/web` and `internal/mcp` at `baa95bb`, and both gave the same table:
+against `internal/web` and `internal/mcp` at `57ea87f`, and both gave the same table:
 
 | Address | What it is | Aura blocks |
 |---|---|---|

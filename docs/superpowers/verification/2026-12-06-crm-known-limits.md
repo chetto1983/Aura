@@ -6,7 +6,7 @@ Plan: [docs/superpowers/plans/2026-12-06-crm-known-limits.md](../plans/2026-12-0
 
 ## Tree and stack
 
-- The working tree of this task's commit, on `2b9e3d4`, built into the daemon with the web bundle
+- The working tree of this task's commit, on `37e0718`, built into the daemon with the web bundle
   built from the same tree.
 - A cloud container. Postgres 18.7 (`aura_e2e` for Aura, `aura_crm` for Relaticle) and Relaticle
   3.14.1 with this task's overlay and patch (`aura-crm:green`, rebuilt from the tree, host
@@ -49,7 +49,7 @@ forgotten; 0 `[aura-misura]` fields left.
 
 ## Tree and stack
 
-- The working tree of this task's commit, on `3a3f44b`; the daemon of Task 1 (this task changes no
+- The working tree of this task's commit, on `290cd32`; the daemon of Task 1 (this task changes no
   Go or web code).
 - The container and stack of Task 1, Relaticle rebuilt from the tree. The build's
   `lang_parity.php` passed after the keys joined `lang/en.json`; before, it failed with "23
@@ -82,7 +82,7 @@ fields left.
 
 ## Tree and stack
 
-- The working tree of this task's commit, on `ae0e2c8`, built into the daemon with the web bundle
+- The working tree of this task's commit, on `bb61218`, built into the daemon with the web bundle
   built from the same tree.
 - The stack of Task 1, Relaticle rebuilt from the tree. The cockpit driven by Playwright as the
   operator (`identity.create`) and as Carla (member).
@@ -117,7 +117,7 @@ Cleanup: 0 `[aura-misura]` fields left; 0 `custom_field_values` rows without a f
 
 ## Tree and stack
 
-- The working tree of this task's commit, on `c8dffac`, built into the daemon with the web bundle
+- The working tree of this task's commit, on `7494837`, built into the daemon with the web bundle
   built from the same tree.
 - The stack of Task 1, Relaticle rebuilt from the tree. The cockpit driven by Playwright as the
   operator (`identity.create`) and as Carla (member).
@@ -158,7 +158,7 @@ options without their field.
 
 ## Tree and stack
 
-- The working tree of this task's commit, on `ded83f8`, built into the daemon with the web bundle
+- The working tree of this task's commit, on `228f144`, built into the daemon with the web bundle
   built from the same tree.
 - The stack of Task 1, Relaticle rebuilt from the tree. The cockpit driven by Playwright as the
   operator and as Carla. Only a stage of the run's own was coloured; the ten real stages were read,

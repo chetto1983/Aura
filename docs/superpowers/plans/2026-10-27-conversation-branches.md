@@ -118,7 +118,7 @@ stack with `aura-llm`.
   test is written before the linear loader is deleted. The CI "KV-cache prefix invariant" job
   stays green.
 - [x] Timing: 2,000 turns through the path loader, recorded in the commit body. Measured at
-  1,000 and 5,000 turns instead (`a582061`).
+  1,000 and 5,000 turns instead (`ba4bcc9`).
 - [x] Commit `fix(runner): a run's history is its own branch`.
 
 ### Task 3 — HTTP: `parent_seq`, the pending-pause guard, the fork under the lock (D2, D9, D10, D11)
@@ -160,9 +160,9 @@ stack with `aura-llm`.
 - [x] Commit `test(agui): drive branches end to end over HTTP`.
 
 ### Task 7 — Gates
-- [x] `make quality`: lint, deadcode, file-size, race, vuln. Green at `1aa073a`.
+- [x] `make quality`: lint, deadcode, file-size, race, vuln. Green at `905ab05`.
 - [x] `bash scripts/coverage_docker.sh` with the package policy. Left to CI's coverage gate, which
-  holds `internal/runner` at its exact 85% target: green on master `03e78459c` (2026-11-27, run
+  holds `internal/runner` at its exact 85% target: green on master `8907f69fc` (2026-11-27, run
   45918008118).
 - [x] Mutation ≥ 70% (`go-mutesting`) on:
   - `store_append.go` (the branch derivation): 100%;

@@ -2,7 +2,7 @@
 
 ## Intent
 
-Since `0dbf6d63d` (2026-12-03, live on the lab VM), Aura asks for the authenticator code at sign-in
+Since `17ebe6bb2` (2026-12-03, live on the lab VM), Aura asks for the authenticator code at sign-in
 from anyone who has enrolled TOTP. Nobody can enroll, though: the cockpit has no screen that calls
 Authula's `/auth/totp/*` routes. The only way in is the API by hand.
 

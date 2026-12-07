@@ -1,7 +1,7 @@
 # The PIM's tools, one per operation again
 
 - **Date:** 2026-11-23
-- **Status:** Approved by the operator 2026-11-23. Shipped in `442c2058d`. Amended 2026-11-25 after the lab VM
+- **Status:** Approved by the operator 2026-11-23. Shipped in `57935a978`. Amended 2026-11-25 after the lab VM
   run (`docs/superpowers/verification/2026-11-25-pim-tool-split-vm-checks.md`): §5.1, §5.3, §5.5, §7.
 - **Repositories:** `chetto1983/aura-pim-mcp` (the fork) and `chetto1983/Aura`
 - **Supersedes:** in `2026-08-17-mcp-curated-surface-design.md`, D-18 for the PIM (one multiplexed tool),
@@ -146,10 +146,10 @@ records each one, so a sync knows to keep it.
   - `task_message.recipeArgs` and `cron/notify_email` → `send_email`;
   - `serve_pim_senders` and the notifier's account lookup → `list_accounts` with no arguments;
   - the scheduled-message and notify route tables, and `ByTrustedRecipe` callers.
-- A scheduler notification keeps the account rule `c0fe0528c` shipped before the split (decided by the
+- A scheduler notification keeps the account rule `13ae4856f` shipped before the split (decided by the
   operator, 2026-11-23): it leaves from the account whose address is the recipient's when that account may
   send, else from the first account that may send, else it fails. Only the tool it rides changes.
-- Aura does not require `accountId` before review in this release (operator, 2026-11-23; `581c115b8`
+- Aura does not require `accountId` before review in this release (operator, 2026-11-23; `32fb998d4`
   refused it before the model could comply and was reverted). The cost is known: Aura does not check a
   call against the tool's `required` list before withholding it, and `validateEmail` keeps `accountId`
   optional (`validation.go:218`). So a send without an account still reaches review with no sender, and

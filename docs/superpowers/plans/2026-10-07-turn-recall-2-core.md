@@ -1,6 +1,6 @@
 # Turn recall, plan 2 of 3: the decision path and its memory
 
-**Status (2026-11-27, verified on code):** PARTIAL. Tasks 1-6, 8 and 9 landed (1bb3c0630..05ccf5906, migration 0137, mutation scope `turn_reading`, VM E2E `docs/verification/turn-recall-vm-e2e-2026-10-07.md`, PRD amendment). The frozen final split never ran (`docs/verification/turn-recall-frozen-eval.md`: postponed): Task 7 Steps 6-7 and Task 8's gate need a new, newly dated set with more same-language uncertain pairs, then the single paid run.
+**Status (2026-11-27, verified on code):** PARTIAL. Tasks 1-6, 8 and 9 landed (ac607281f..05ccf5906, migration 0137, mutation scope `turn_reading`, VM E2E `docs/verification/turn-recall-vm-e2e-2026-10-07.md`, PRD amendment). The frozen final split never ran (`docs/verification/turn-recall-frozen-eval.md`: postponed): Task 7 Steps 6-7 and Task 8's gate need a new, newly dated set with more same-language uncertain pairs, then the single paid run.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -10,7 +10,7 @@
 
 **Tech Stack:** Go 1.26, PostgreSQL + sqlc 1.31.1 + golang-migrate, ArcadeDB 26.10.1 (HTTP SQL, `vector.neighbors`), EmbeddingGemma sidecar, OpenTelemetry metrics, build tags `db_integration`, `arcadedb_integration`, `reasoning_live`, `turn_recall_eval`.
 
-**Spec:** `docs/superpowers/specs/2026-10-06-turn-recall-design.md` (commit `4583dc0bc`): "Shape", "The shared function: `RecallTurns`", "Compatibility and label provenance", "Effort decision", "Tool preload", "Persisting what was learned → The effort", "Errors", "Constants", "Observability", "Testing". Plan 1 (`docs/superpowers/plans/2026-10-06-turn-recall-1-traces-and-version-floor.md`) shipped the tool-only traces and the 26.10.1 floor this plan reads. Plan 3 (the `tool_search` dense leg) follows.
+**Spec:** `docs/superpowers/specs/2026-10-06-turn-recall-design.md` (commit `12ff8b985`): "Shape", "The shared function: `RecallTurns`", "Compatibility and label provenance", "Effort decision", "Tool preload", "Persisting what was learned → The effort", "Errors", "Constants", "Observability", "Testing". Plan 1 (`docs/superpowers/plans/2026-10-06-turn-recall-1-traces-and-version-floor.md`) shipped the tool-only traces and the 26.10.1 floor this plan reads. Plan 3 (the `tool_search` dense leg) follows.
 
 ## Global Constraints
 
@@ -5327,7 +5327,7 @@ Nothing in this task changes production code. A defect found here goes back to t
 
 - [ ] **Step 1: Give the decision path a mutation scope**
 
-`internal/agent/llm_agent_turn_reading.go` decides every turn's effort and preload; it is held to the 70% killed boundary like the files in `GO_SCOPES`, following the precedent of `12dbb8d15` (scopes `pausable` and `elicitation_route`). go-mutesting runs a bare `go test` of the package once per mutant, so first measure that unit once:
+`internal/agent/llm_agent_turn_reading.go` decides every turn's effort and preload; it is held to the 70% killed boundary like the files in `GO_SCOPES`, following the precedent of `3763ff531` (scopes `pausable` and `elicitation_route`). go-mutesting runs a bare `go test` of the package once per mutant, so first measure that unit once:
 
 Run: `W 'time go test -count=1 ./internal/agent/ >/dev/null'`
 Expected: the wall time is printed. If it exceeds 30 s, stop and report it to the operator with the estimate (time × mutants, about one mutant per decision branch) before adding the scope; a scope that cannot finish inside a CI job is worse than none.

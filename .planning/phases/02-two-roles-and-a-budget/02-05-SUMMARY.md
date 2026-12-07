@@ -25,7 +25,7 @@ actuals:
   tokens: 19929   # chars/4 over this plan's own diff (git diff plan_head_before..HEAD)
   tasks: 3
   commits: 7
-  plan_head_before: 7b6fffbe7fc3552c5f488101fa1ef4be70af4811
+  plan_head_before: c3c080454dbd96fd7acdb4ad15fcb30729036575
 
 # Tech tracking
 tech-stack:
@@ -196,7 +196,7 @@ coverage:
         ref: "internal/runner/agent_construction_invariant_test.go#TestEveryAgentConstructionResolvesFromTheTurnIdentity"
         status: pass
     human_judgment: true
-    rationale: "The seam exists and is proven (commit da24cbf82), but it is deliberately INERT: Deps.IdentityLLM is nil at every composition root, so a real turn still runs on the deployment client exactly as before. It cannot be switched on yet — identitykey.Store.Save and internal/openrouterprovision both have zero production callers, so no identity holds a key and wiring it now would refuse every turn including the operator's. Plan 02-06 mints the keys; the human decides whether the final one-line wiring lands there or in 02-10."
+    rationale: "The seam exists and is proven (commit 75ac938a3), but it is deliberately INERT: Deps.IdentityLLM is nil at every composition root, so a real turn still runs on the deployment client exactly as before. It cannot be switched on yet — identitykey.Store.Save and internal/openrouterprovision both have zero production callers, so no identity holds a key and wiring it now would refuse every turn including the operator's. Plan 02-06 mints the keys; the human decides whether the final one-line wiring lands there or in 02-10."
 
 duration: 30min (executor) + closure pass by the orchestrator
 completed: 2026-09-09
@@ -209,7 +209,7 @@ status: complete
 
 ## Performance
 
-- **Duration:** ~30 min measured from the first RED commit (`5b44d355a`, 2026-09-09T16:26:30+02:00) to the last task commit (`1cc865f66`, 2026-09-09T16:55:56+02:00) — excludes the extensive upfront reading of the plan, the codebase (`internal/identitykey`, `internal/runner`, `internal/swarm`, `internal/cron/handlers`, `internal/channels/telegram`, the `cmd/aura` composition root) and the phase's prior SUMMARYs/RESEARCH/PATTERNS/VALIDATION docs, which this plan's own `<required_reading>` mandated and which took considerably longer than the commit span
+- **Duration:** ~30 min measured from the first RED commit (`68f5996b5`, 2026-09-09T16:26:30+02:00) to the last task commit (`2bda577dc`, 2026-09-09T16:55:56+02:00) — excludes the extensive upfront reading of the plan, the codebase (`internal/identitykey`, `internal/runner`, `internal/swarm`, `internal/cron/handlers`, `internal/channels/telegram`, the `cmd/aura` composition root) and the phase's prior SUMMARYs/RESEARCH/PATTERNS/VALIDATION docs, which this plan's own `<required_reading>` mandated and which took considerably longer than the commit span
 - **Tasks:** 3
 - **Commits:** 7 (Task 1: 2, Task 2: 2, Task 3: 2, plus 1 out-of-task-boundary fix found during self-review)
 - **Files created/modified:** 21 (8 created, 13 modified)
@@ -222,13 +222,13 @@ status: complete
 
 ## Task Commits
 
-1. **Task 1 RED — the credit-decision policy, seeded off-by-one** — `5b44d355a` (test)
-2. **Task 1 GREEN — fix the zero-cap boundary** — `30efe0b15` (feat)
-3. **Task 2 RED — the credit-exhausted refusal + Decide-driven resolver, seeded typo** — `4ea1a39ff` (test)
-4. **Task 2 GREEN — fix the `credit_exhausted` code typo** — `98892e713` (feat)
-5. **Task 3 RED — close the boot-time fallback, seeded priority swap** — `e6adfe1c1` (test)
-6. **Task 3 GREEN — fix the Runtime/Resolver priority swap** — `2fe4bbdbe` (feat)
-7. **Out-of-task-boundary fix, found during Task 3's own acceptance-criteria self-check** — `1cc865f66` (fix)
+1. **Task 1 RED — the credit-decision policy, seeded off-by-one** — `68f5996b5` (test)
+2. **Task 1 GREEN — fix the zero-cap boundary** — `7bfb71768` (feat)
+3. **Task 2 RED — the credit-exhausted refusal + Decide-driven resolver, seeded typo** — `e96d2c0c1` (test)
+4. **Task 2 GREEN — fix the `credit_exhausted` code typo** — `40c5d767d` (feat)
+5. **Task 3 RED — close the boot-time fallback, seeded priority swap** — `b13a3fd0b` (test)
+6. **Task 3 GREEN — fix the Runtime/Resolver priority swap** — `20398a1ab` (feat)
+7. **Out-of-task-boundary fix, found during Task 3's own acceptance-criteria self-check** — `2bda577dc` (fix)
 
 **Plan metadata:** *(this commit, immediately following)*
 
@@ -257,7 +257,7 @@ See `key-decisions` in the frontmatter. The two most consequential: (1) `swarm.R
 - **Fix:** `Decide` evaluates the exemption unconditionally before checking key presence; `SnapshotFor`'s rewrite routes through it the same way.
 - **Files modified:** `internal/identitykey/policy.go`, `internal/runner/runner_identity_llm.go`
 - **Verification:** `TestDecide_LocalBackendIsExempt` asserts both `HasKey: true` and `HasKey: false`.
-- **Committed in:** `30efe0b15` (Task 1 GREEN)
+- **Committed in:** `7bfb71768` (Task 1 GREEN)
 
 **2. [Rule 1 - Bug, caught pre-commit] typed-nil-in-interface at all three `buildIdentityLLMResolver` call sites**
 - **Found during:** Task 3, self-review immediately after wiring `Resolver: buildIdentityLLMResolver(chat)` into three struct literals, before any of the three edits were committed
@@ -265,7 +265,7 @@ See `key-decisions` in the frontmatter. The two most consequential: (1) `swarm.R
 - **Fix:** at each of the three sites, the concrete pointer is compared for nil in a local variable BEFORE the interface-typed field is ever assigned.
 - **Files modified:** `cmd/aura/serve_delegation.go`, `serve_dispatch.go`, `serve_channels.go`
 - **Verification:** repo-wide `go build ./...` clean; all three composition-root files compile with the guard in place; no test could have caught the un-guarded version without a live daemon boot with `AURA_AUTHULA_SECRET` unset, which is exactly why this was caught by inventory-before-commit rather than by a red test.
-- **Committed in:** `e6adfe1c1` (Task 3 RED — the fix was present from the first commit, never shipped broken)
+- **Committed in:** `b13a3fd0b` (Task 3 RED — the fix was present from the first commit, never shipped broken)
 
 **3. [Rule 1 - Bug] `DecisionRefuseNoKey` covered only via `switch`'s `default`**
 - **Found during:** Task 3's own acceptance-criteria self-check ("internal/runner/runner_identity_llm.go contains all four identitykey.Decision values")
@@ -273,7 +273,7 @@ See `key-decisions` in the frontmatter. The two most consequential: (1) `swarm.R
 - **Fix:** `DecisionRefuseNoKey` is now its own `case`; a genuinely unrecognized value hits a new `default` that also refuses, naming the unrecognized value.
 - **Files modified:** `internal/runner/runner_identity_llm.go`
 - **Verification:** `go test ./internal/runner/...` green; `golangci-lint` clean.
-- **Committed in:** `1cc865f66`
+- **Committed in:** `2bda577dc`
 
 ---
 
@@ -294,7 +294,7 @@ None — no external service configuration required. `buildIdentityLLMResolver` 
 ## Next Phase Readiness
 
 - **Ready:** the credit-refusal sentinel and the fallback-closure pattern are real, tested and wired for every path this plan's file list named — both swarm sites, both cron sites, and Telegram's spend display's own logic. `identitykey.Decide` is the single pure file plan `02-10`'s `credit_policy` `GO_SCOPES` extension will target for mutation testing.
-- **Interactive-turn seam: built, proven, deliberately inert (`da24cbf82`, orchestrator closure pass).** The executor correctly reported that the seventh agent-construction site — the interactive runner, the path a human actually uses — still reached the process-wide deployment client, and that `ScopeContextToIdentitySnapshot` had zero production callers. `turnLocked` now resolves once through `turnLLMSnapshot`, after `scopeContextToConversation` has put the conversation owner on ctx, and seeds it so `buildAgent`, the title worker and the tracker inherit that single decision. The invariant test gained the seventh site as a positive assertion, because the regression shape here is `turnLocked` reverting to `llmSnapshot` rather than an `rc.Client` read.
+- **Interactive-turn seam: built, proven, deliberately inert (`75ac938a3`, orchestrator closure pass).** The executor correctly reported that the seventh agent-construction site — the interactive runner, the path a human actually uses — still reached the process-wide deployment client, and that `ScopeContextToIdentitySnapshot` had zero production callers. `turnLocked` now resolves once through `turnLLMSnapshot`, after `scopeContextToConversation` has put the conversation owner on ctx, and seeds it so `buildAgent`, the title worker and the tracker inherit that single decision. The invariant test gained the seventh site as a positive assertion, because the regression shape here is `turnLocked` reverting to `llmSnapshot` rather than an `rc.Client` read.
 
   **It is switched off on purpose, and this is an ordering constraint the plan does not state.** `Deps.IdentityLLM` is nil at every composition root, so behaviour is byte-identical to before. It cannot be switched on yet: `identitykey.Store.Save` and `internal/openrouterprovision` both have **zero production callers**, so no identity holds a key today and a fail-closed runner would refuse every turn — the operator's included. The credential leg that mints them is plan **02-06**. Turning the seam on is then one line in `assembleChatEnv`, guarding the typed-nil trap (`buildIdentityLLMResolver` returns a typed pointer; a nil one assigned to an interface field is a NON-nil interface value — the same trap this plan caught at three other call sites).
 
@@ -305,7 +305,7 @@ None — no external service configuration required. `buildIdentityLLMResolver` 
 ## Self-Check: PASSED
 
 - All 8 created files confirmed present on disk (`[ -f ]`): `internal/identitykey/policy.go`, `policy_test.go`; `cmd/aura/llm_client_test.go`; `internal/swarm/swarm_llm_resolve.go`, `swarm_llm_resolve_test.go`; `internal/cron/handlers/agentjob_identity_resolve_test.go`; `internal/channels/telegram/commands_identity_resolve_test.go`; `internal/runner/agent_construction_invariant_test.go`.
-- All 7 task commit hashes confirmed in `git log --oneline`: `5b44d355a`, `30efe0b15`, `4ea1a39ff`, `98892e713`, `e6adfe1c1`, `2fe4bbdbe`, `1cc865f66`.
+- All 7 task commit hashes confirmed in `git log --oneline`: `68f5996b5`, `7bfb71768`, `e96d2c0c1`, `40c5d767d`, `b13a3fd0b`, `20398a1ab`, `2bda577dc`.
 - Re-ran every acceptance-criteria grep from the plan's own `<verify>` blocks: all clean (0 matches for both fallback patterns; `credit_exhausted` present exactly once in `cmd/aura/llm_client.go`, zero times in `internal/` non-test files; no digit in the credit-exhausted hint).
 - `go build ./...`, `go vet ./...`, `bash scripts/check-file-size.sh`, and `golangci-lint run` all clean on current HEAD.
 - `go test -race -count=1 ./internal/identitykey/ ./internal/runner/ ./internal/swarm/ ./internal/cron/handlers/ ./internal/channels/telegram/ ./cmd/aura/` — green, run live via WSL (all 6 packages pass under the race detector).

@@ -7,17 +7,17 @@ day's review: shorten the CI cycle.
 
 The review said the CI ran "about 2 hours" and proposed "incremental mutation, only on the files a
 push touches". It was written before this measurement, and both premises were wrong.
-- **The run takes 75 minutes, not 2 hours.** CI run 47515277472 (`610a264`) ran 11:35:50 to
+- **The run takes 75 minutes, not 2 hours.** CI run 47515277472 (`d14e491`) ran 11:35:50 to
   12:51:10. Over 2026-11-21 to 2026-12-05, the 34 green master runs averaged 69 minutes.
 - **Mutation is already incremental.**
   - **Go.** `scripts/go_mutation_cache.py` reuses a scope's measurement when the sha256 of its
     inputs matches. The inputs are the mutated file, the scope's test closure, its modules and
     the toolchain. Each group saves its entries even on a cancelled run (`if: always()`).
-  - **Stryker.** It reuses its incremental report: 2 minutes on `610a264`.
+  - **Stryker.** It reuses its incremental report: 2 minutes on `d14e491`.
 
 ## The gap, measured
 
-**1. One job sets the run's length.** Each job's duration on `610a264`:
+**1. One job sets the run's length.** Each job's duration on `d14e491`:
 
 | Job | Minutes |
 |---|---|
@@ -28,7 +28,7 @@ push touches". It was written before this measurement, and both premises were wr
 | MUSR E2E, Integration tests (`db_integration`) | 16 |
 | Every other job | 13 or less |
 
-Inside turn-reading, `610a264` touched `internal/agent/tools` and `internal/documents`. Those sit
+Inside turn-reading, `d14e491` touched `internal/agent/tools` and `internal/documents`. Those sit
 in the test closure of 7 of its 8 scopes, so the cache rightly re-measured all 7:
 
 | Scope | Package | Seconds |
@@ -101,7 +101,7 @@ So a faster cycle shortens the wait for real findings; it does not hide noise.
    - **The price.** A fix pushed after a red commit waits for the run in progress to end. With
      decision 2 that run takes about 35 minutes, not 75.
 2. **The turn-reading group splits by package, into three runners.** The total of each new group
-   is taken from `610a264`'s measurements:
+   is taken from `d14e491`'s measurements:
 
    | New group | Scopes | Seconds |
    |---|---|---|
@@ -155,7 +155,7 @@ Both were read at `danny-avila/LibreChat@7b580c4` and `NousResearch/hermes-agent
 - **Why the line-diff tools are left.** They measure a different thing. Aura's gate (prd.md §18)
   is a per-file floor of 70% killed over the whole boundary file. A diff score says nothing about
   a boundary whose dependency changed, which is exactly what re-measured `turn_reading` on
-  `610a264`. Adopting one would mean amending §18 on a measurement nobody has made.
+  `d14e491`. Adopting one would mean amending §18 on a measurement nobody has made.
 - **Why file-level incremental is left.** Aura's cache already reuses per file, and more
   precisely: it hashes the test closure, not just the file.
 

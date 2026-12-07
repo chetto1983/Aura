@@ -17,10 +17,10 @@ affects: [02-10]
 
 # Actuals (#2632)
 actuals:
-  tokens: 28641   # chars/4 over `git diff b3c0eca27..HEAD -- . ':!.planning'` (114565 chars), includes the three on-touch wildcard fixes
+  tokens: 28641   # chars/4 over `git diff cabae847c..HEAD -- . ':!.planning'` (114565 chars), includes the three on-touch wildcard fixes
   tasks: 3
-  commits: 11     # 8 plan commits + 3 on-touch fixes (c91be4b9d, 692d377e1, 9046fe910); SUMMARY commit not counted
-  plan_head_before: b3c0eca27
+  commits: 11     # 8 plan commits + 3 on-touch fixes (91f73554e, cccdd38de, 61453302d); SUMMARY commit not counted
+  plan_head_before: cabae847c
 
 # Tech tracking
 tech-stack:
@@ -172,7 +172,7 @@ status: complete
 
 - **Tasks:** 3 (analytics client; server-side endpoint; dashboard)
 - **Files created:** 6 · **modified:** 13 (9 in the plan's scope, 4 on-touch wildcard fixes)
-- **Commits:** 11 — plan: `303c6e0cb`, `717f34f99`, `516594c67`, `25bef41a4`, `de8744554`, `41b8db46a`, `747c2b66a`, `a638bc372`; on-touch: `c91be4b9d`, `692d377e1`, `9046fe910`
+- **Commits:** 11 — plan: `952137640`, `325dcb0c3`, `5668b7491`, `9405c86f3`, `1a46f28ee`, `b09a1733d`, `e1dcb9d24`, `80a3ae169`; on-touch: `91f73554e`, `cccdd38de`, `61453302d`
 
 ## Accomplishments
 
@@ -183,9 +183,9 @@ status: complete
 
 ## Task Commits
 
-1. **Task 1: The three reconciliation calls** — `303c6e0cb` (test, RED: naive cache-hit average), `717f34f99` (feat, GREEN)
-2. **Task 2: One server-side endpoint** — `516594c67` (test, RED: `>=` boundary), `25bef41a4` (feat, GREEN), `747c2b66a` (docs: partial-metrics decision stated)
-3. **Task 3: The dashboard** — `de8744554` (test, RED: "up is green"), `41b8db46a` (feat, GREEN), `a638bc372` (fix: comment no longer trips its own verify grep)
+1. **Task 1: The three reconciliation calls** — `952137640` (test, RED: naive cache-hit average), `325dcb0c3` (feat, GREEN)
+2. **Task 2: One server-side endpoint** — `5668b7491` (test, RED: `>=` boundary), `9405c86f3` (feat, GREEN), `e1dcb9d24` (docs: partial-metrics decision stated)
+3. **Task 3: The dashboard** — `1a46f28ee` (test, RED: "up is green"), `b09a1733d` (feat, GREEN), `80a3ae169` (fix: comment no longer trips its own verify grep)
 
 Every RED was a deliberately-wrong scaffold that compiles, because the pre-commit hook fails closed on a non-building package; each was checked with `gsd_run check tdd-red-evidence`.
 
@@ -193,9 +193,9 @@ Every RED was a deliberately-wrong scaffold that compiles, because the pre-commi
 
 **1. Composition-root files outside the file list.** `cmd/aura/serve_agui.go`, `cmd/aura/serve_provisioning_openrouter.go` (`openRouterSpendAdapter`) and `internal/agui/server.go` (the `spendOverview` field) were edited. Without them the endpoint would have been one more complete, tested, unreachable surface — the defect this phase shipped five times. `internal/agui/idempotency_http.go` is in the file list and was correctly NOT modified: a GET that only reads is not a mutation.
 
-**2. On-touch fixes for the retired `'*'` wildcard** (`c91be4b9d`, `692d377e1`, `9046fe910`). Tests and one comment still encoded the pre-0121 contract: `TestListCapabilities` asserted the local identity holds `'*'` (CI failed it on 2026-09-10); two shape-validation cases seeded `'*'` as the creator's grant, which confers nothing since 0121. Each expectation was re-derived from the migrations, not from observed output, and both tests gained a stronger assertion than they had. These are tests that were broken by an earlier plan's migration, not tests edited to pass.
+**2. On-touch fixes for the retired `'*'` wildcard** (`91f73554e`, `cccdd38de`, `61453302d`). Tests and one comment still encoded the pre-0121 contract: `TestListCapabilities` asserted the local identity holds `'*'` (CI failed it on 2026-09-10); two shape-validation cases seeded `'*'` as the creator's grant, which confers nothing since 0121. Each expectation was re-derived from the migrations, not from observed output, and both tests gained a stronger assertion than they had. These are tests that were broken by an earlier plan's migration, not tests edited to pass.
 
-**3. `516594c67` committed another writer's uncommitted work.** A concurrent session had an uncommitted edit to `internal/agui/audit_api_test.go` (`fakeIdentityAdmin.HasCapability` matching exactly instead of treating `'*'` as match-all, and four fixtures moved off `'*'`). The package-wide pre-commit lint blocked the Task 2 RED commit on it, and the whole file was committed. The commit message says only "the mechanical simplification" was applied; the diff shows the logic change, comment and fixtures landed too. `9046fe910` records that it landed there. The content is correct under migration 0121 and the `agui` suite is race-clean; history was not rewritten.
+**3. `5668b7491` committed another writer's uncommitted work.** A concurrent session had an uncommitted edit to `internal/agui/audit_api_test.go` (`fakeIdentityAdmin.HasCapability` matching exactly instead of treating `'*'` as match-all, and four fixtures moved off `'*'`). The package-wide pre-commit lint blocked the Task 2 RED commit on it, and the whole file was committed. The commit message says only "the mechanical simplification" was applied; the diff shows the logic change, comment and fixtures landed too. `61453302d` records that it landed there. The content is correct under migration 0121 and the `agui` suite is race-clean; history was not rewritten.
 
 **Total deviations:** 3. **Impact:** the first was required for the output to be reachable; the second closed tests left broken by 0121; the third is an attribution error, not a code defect.
 
@@ -205,7 +205,7 @@ Every RED was a deliberately-wrong scaffold that compiles, because the pre-commi
 
 ## Self-Check: PASSED
 
-Run fresh from the main session on 2026-09-10, after the last code commit (`a638bc372`):
+Run fresh from the main session on 2026-09-10, after the last code commit (`80a3ae169`):
 
 - `go vet ./...` — exit 0 (WSL). `go build ./...` — exit 0. `bash scripts/check-file-size.sh` — exit 0.
 - `go test -race -count=1 ./internal/openrouterprovision/` (Task 1 subset) — ok, 14 top-level tests PASS; `-cover` → **86.8%** (floor 85%).

@@ -3,7 +3,7 @@
 **Closed (2026-11-26):** done, as the Status below records; its boxes had never been ticked, and are now,
 so the plan no longer reads as open.
 
-**Status (2026-10-15):** DONE. 38d78e403, 6fc0fb384, 9c8dd9d81, 29a263000. They live on the Go control plane that 2026-08-06-document-pipeline-rewrite largely replaced.
+**Status (2026-10-15):** DONE. eb63289e3, 4f74aed7a, c6502f9dd, 44144bf25. They live on the Go control plane that 2026-08-06-document-pipeline-rewrite largely replaced.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 

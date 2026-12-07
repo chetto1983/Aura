@@ -19,9 +19,9 @@ EmbeddingGemma, brought up as CI's coverage job brings it up. **Not the lab VM. 
 | `TestAScheduledAgentReadsTheClockInTheIdentitysZone` | red without `Location` for New York (−04:00) and Tokyo (+09:00); green with it |
 | `TestBoardListShowsWhatIsDueFirst` and `board_render_test.go` | an overdue card at position 40 is listed first; the window has two edges; nothing due means no section; the cap holds |
 | `TestEveryBuiltinLoads`, `TestBuiltinNamesAreTheEmbeddedSet` | `briefing-aura` loads |
-| Coverage, `bash scripts/coverage_docker.sh` at `bbe5848` | **passed**: 50082/57151 = 87.6% ≥ 85%, package policy passed. `internal/agent/tools` 90.01%, `internal/cron/handlers` 93.02%, `internal/board` 90.76% |
-| Mutation, `go-mutesting internal/agent/tools/task_timezone.go` | 66.7%, then **100%** (5/5) after `2e619a3` |
-| Mutation, `go-mutesting internal/agent/tools/board_actions.go` | 63.9% (78/122), then **98.4%** (120/122) after `b237892`, then one more case for a single tag |
+| Coverage, `bash scripts/coverage_docker.sh` at `2bf7970` | **passed**: 50082/57151 = 87.6% ≥ 85%, package policy passed. `internal/agent/tools` 90.01%, `internal/cron/handlers` 93.02%, `internal/board` 90.76% |
+| Mutation, `go-mutesting internal/agent/tools/task_timezone.go` | 66.7%, then **100%** (5/5) after `68f9844` |
+| Mutation, `go-mutesting internal/agent/tools/board_actions.go` | 63.9% (78/122), then **98.4%** (120/122) after `e43ee64`, then one more case for a single tag |
 
 **Survivors.**
 - **`board_actions.go`, the column loop's `break` at the cap turned into `continue`.** Equivalent:

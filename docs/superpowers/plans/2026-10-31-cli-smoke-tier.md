@@ -77,7 +77,7 @@
   spec marked approved.
 
 ### Task 1 — Contracts (A2)
-- [x] Red: `91123b7^` predates the `memoryCallFor` seam the test needs, so D4's shape was put
+- [x] Red: `c7df8c4^` predates the `memoryCallFor` seam the test needs, so D4's shape was put
   back into HEAD's `memoryRememberArgs` instead. Both `remember` rows fail with "unexpected
   additional properties"; the file was then restored.
 - [x] Green on HEAD:
@@ -87,7 +87,7 @@
 - [x] A golden tool that no verb maps to is listed in the test with a reason. Today those are
   `memory_batch`, `memory_recall`, `graph_path` and `graph_diagnostics`.
 - [x] Mutation on `memoryVerbToTool` and its helpers: 71 of 71 compiling mutants killed, after
-  four tests added for pre-existing gaps (`68bc5a9` and the closing commit).
+  four tests added for pre-existing gaps (`2e12246` and the closing commit).
 - [x] Commit `test(cli): every memory verb matches its server's schema`.
 
 ### Task 2 — Inventory (A1)
@@ -142,7 +142,7 @@
     measured through `GOCOVERDIR`, which `cli_smoke_integration_test.go` honours.
 - [x] The memory verbs, live on the stack per the `aura-model-in-the-loop` skill: all 16
   invocations exit 0.
-- [x] CI green on `9697b2e`. A6 was not measured: the smoke adds 53–67 s locally, the build
+- [x] CI green on `b9afb7d`. A6 was not measured: the smoke adds 53–67 s locally, the build
   included, but the coverage job's own time before and after was not compared.
 - [x] `docs/superpowers/verification/2026-10-31-cli-smoke-tier.md`; this plan's status; merge to
   `master`.

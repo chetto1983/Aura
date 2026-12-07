@@ -60,7 +60,7 @@ it gets no model key and its panel is not published (section 1). Aura is the age
 
 ## What exists today
 
-### Aura (HEAD `8e68c5e`)
+### Aura (HEAD `6c3510b`)
 
 These were read for this spec; the paths are the ones the plans touch.
 

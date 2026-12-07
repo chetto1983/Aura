@@ -1,6 +1,6 @@
 # The urgency centroid in shadow: implementation plan
 
-**Status (2026-11-27, verified on code):** DONE. Tasks 1-9 landed (ee2bd9a46, ed9d59956, 9067cfe26, 37d5e89ff, 2631ad292, 65f632a6b), the first live run is `verification/2026-11-03-urgency-centroid-shadow-live.md`, the PRD amendment is in `prd.md`, and mutation scopes landed in 4eccce239. The seven-day promotion gate is outside this plan.
+**Status (2026-11-27, verified on code):** DONE. Tasks 1-9 landed (66c1e08eb, d6c7c6af6, e9f7fa79a, 57f39b0b3, e44f3ca6f, 1e12c04e6), the first live run is `verification/2026-11-03-urgency-centroid-shadow-live.md`, the PRD amendment is in `prd.md`, and mutation scopes landed in 14fee0967. The seven-day promotion gate is outside this plan.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: superpowers:subagent-driven-development or superpowers:executing-plans, task by task, on `master`. Steps use checkbox syntax.
 

@@ -8,7 +8,7 @@ import { cleanFiles, fixturePDF, indexingTimeout, openPaperless } from './paperl
 
 test.use({ trace: 'off', video: 'off', screenshot: 'off' });
 
-// The regression this pins (564aa3bc4) is a Library mounted while the identity has never been
+// The regression this pins (fe8af29e3) is a Library mounted while the identity has never been
 // indexed (`indexing: null`) that missed the first status. That state lasts only until the ingest
 // supervisor starts the new identity's reconciler, every AURA_INGEST_SUPERVISOR_INTERVAL, so a
 // run without it raced the supervisor and lost on a fast stack. CI names the commands that pause

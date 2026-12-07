@@ -1,6 +1,6 @@
 # Document search residual frictions Implementation Plan
 
-**Status (2026-10-23):** COMPLETE. `d9948dd60` and `80163e712`, CI green on `ee662da70`; on the lab VM
+**Status (2026-10-23):** COMPLETE. `e8eb7fe08` and `c460f9692`, CI green on `d48f0dfc2`; on the lab VM
 the agent reported all four residuals resolved (turns 3 and 4 of
 `docs/superpowers/verification/2026-10-23-document-search-lists-lab-vm.md`). Spec §5 was amended a
 third time the same day, on the operator's decision ("Frizioni + soglie ora").
@@ -9,7 +9,7 @@ third time the same day, on the operator's decision ("Frizioni + soglie ora").
 > superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for
 > tracking. Commits on master.
 
-**Goal:** close the four interface frictions Aura's agent reported on `489815bf7`:
+**Goal:** close the four interface frictions Aura's agent reported on `1c275eb41`:
 - a listing cannot page;
 - the three counts do not say their scope;
 - known ids cannot be listed;

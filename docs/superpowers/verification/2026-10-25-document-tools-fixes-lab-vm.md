@@ -16,15 +16,15 @@ The pdfcraft loss of 2026-10-23 did not reproduce.
 
 ## Protocol
 
-- **Build.** `e1e3d0dff` (v1.2.0), applied by the updater after the VM's boot on 2026-10-25. It
+- **Build.** `0fcd50710` (v1.2.0), applied by the updater after the VM's boot on 2026-10-25. It
   carries:
-  - the per-family floors table and pplx-embed's documents row, `1b70f7ffa`;
-  - the review's fixes, `52da38196`;
-  - the whole-library listing, `f7b4a432a`;
-  - the media type by extension, `f8cf7ca55`;
-  - whole skill bodies, `ea9c5969a`.
+  - the per-family floors table and pplx-embed's documents row, `ad5bb97ed`;
+  - the review's fixes, `601bcb496`;
+  - the whole-library listing, `f272f049b`;
+  - the media type by extension, `c0aa3b8a6`;
+  - whole skill bodies, `167360c4f`.
 
-  CI was green on `ea9c5969a`.
+  CI was green on `167360c4f`.
 - **The turn.** One turn of the operator's conversation `01a168cf-…`, driven through
   `POST /agent/run` after the operator said the update had finished. It ran in 195 s with
   14 tool calls and ended `RUN_FINISHED`. The agent was asked to re-check each friction with its

@@ -3,7 +3,7 @@
 **Closed (2026-11-26):** done, as the Status below records; its boxes had never been ticked, and are now,
 so the plan no longer reads as open.
 
-**Status (2026-10-15):** DONE. Recorded in docs/superpowers/verification/2026-09-19-media-editing.md: 5 flows pass after 839e62efd. Video Studio later replaced the video half (680b84aae).
+**Status (2026-10-15):** DONE. Recorded in docs/superpowers/verification/2026-09-19-media-editing.md: 5 flows pass after 8bca47185. Video Studio later replaced the video half (fbb2c13b0).
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 

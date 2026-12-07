@@ -5,7 +5,7 @@
   - Global Constraints, Review Focus and File map (plan lines 29-158);
   - Task 7 and Task 8 (lines 4205-7070);
   - Task 6 (lines 3221-4204), read only for the wire and route contract the web consumes.
-- Checked against: `HEAD = 1b92bfcbc5638f8a3f04d4921f3743be62815e53`. The plan names `914317182`, which is now `HEAD~1`.
+- Checked against: `HEAD = d33f26ba2956aab9973ec57d9042da1a28188db4`. The plan names `647bcd4c3`, which is now `HEAD~1`.
 - Toolchain: go-sdk v1.8.0 and the AG-UI Go SDK in the WSL module cache; `lucide-react` 1.47.0 installed.
 - Date: 2026-09-25. Read-only; nothing in the tree was modified.
 
@@ -146,7 +146,7 @@ Each step also names its target by content, so an executor would still land in t
   - `streamPost` and `streamRun`: 2
   - the reworded comment: possibly 1
 - Both stay well under 600. Only the numbers need correcting.
-- The HEAD noted at line 33 (`914317182`) is now `HEAD~1`; HEAD is `1b92bfcbc`.
+- The HEAD noted at line 33 (`647bcd4c3`) is now `HEAD~1`; HEAD is `d33f26ba2`.
 
 ### L8. A spec deviation that Open points does not record (Task 8, `ElicitationCard` and `ElicitationHeader`)
 
@@ -177,7 +177,7 @@ Each step also names its target by content, so an executor would still land in t
 
 ## Citation ledger
 
-All citations below were checked against `HEAD 1b92bfcbc`.
+All citations below were checked against `HEAD d33f26ba2`.
 
 ### Global Constraints and File map
 

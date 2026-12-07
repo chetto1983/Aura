@@ -893,7 +893,7 @@ real database, in the measured order: `aura` first, observability sidecars secon
 
 ```
 $ git log -1 --oneline
-2f561797b Surface wget's failure diagnostic in the sidecar check
+000eab647 Surface wget's failure diagnostic in the sidecar check
 $ git status --short internal/db/migrations/
 (clean — 0093 unmodified since the proven Attempt 3)
 

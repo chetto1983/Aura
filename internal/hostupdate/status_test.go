@@ -26,7 +26,7 @@ func TestReadStatusParsesWhatTheUpdaterWrites(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, dir, StatusFile, strings.Join([]string{
 		"state=pending",
-		"running_rev=4de507676c6b234470d59ce57ce9bfbe61233cfe",
+		"running_rev=1d7b86f49c56af23874e1f168d6d68555f283584",
 		"available_rev=7886200e5000000000000000000000000000abcd",
 		"available_built=1790316300",
 		"pending_since=1790316600",
@@ -46,7 +46,7 @@ func TestReadStatusParsesWhatTheUpdaterWrites(t *testing.T) {
 	}
 	want := Status{
 		State:          StatePending,
-		RunningRev:     "4de507676c6b234470d59ce57ce9bfbe61233cfe",
+		RunningRev:     "1d7b86f49c56af23874e1f168d6d68555f283584",
 		AvailableRev:   "7886200e5000000000000000000000000000abcd",
 		AvailableBuilt: time.Unix(1790316300, 0).UTC(),
 		PendingSince:   time.Unix(1790316600, 0).UTC(),

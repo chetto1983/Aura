@@ -23,16 +23,16 @@ updater timer stayed stopped throughout.
 | Image `aura:lab-gateway-clarity-20261013…` | Commit | Used for |
 |---|---|---|
 | (before) `aura:lab-browser-keepalive-20261012` | older than the plan | item 5 "before" |
-| `-2` | `ecb4f5c00` | item 5 after-1, after-2 |
-| `-3` | `fcf52a184` | items 1, 4, 6 |
-| `-4` | `db3d5e89d` | item 2, the Telegram commands |
-| `-5` | `05f9a3c6b` | item 5 |
-| `-6` | `7b6cdc630` | items 3, 5, 6, final |
+| `-2` | `15c89d9f3` | item 5 after-1, after-2 |
+| `-3` | `a95ca6c2e` | items 1, 4, 6 |
+| `-4` | `86874a9e4` | item 2, the Telegram commands |
+| `-5` | `d74b78b10` | item 5 |
+| `-6` | `a1c31a553` | items 3, 5, 6, final |
 
 The final image, `-6`, is image `sha256:59c7a0cf7969cdd4769dc7a29a423ac9fcbe5d91154517d238fdcd3bb99a9a70`.
 Its binary is sha256 `96d9bdfd83a07cd9e96dea326780a034c787c458af3bdaf8987cb7bbb2242615`, read
-inside the running container. The plan's code is `7c9c7287f`..`12cda7ae1`, plus the review's
-fixes (`d095804ab`..`deffda241`) and the fixes below.
+inside the running container. The plan's code is `57c9f49bc`..`e6d960541`, plus the review's
+fixes (`aec2a77e4`..`8ad333345`) and the fixes below.
 
 ## Results
 
@@ -92,7 +92,7 @@ and the target `"Prova domanda · Da fare"` is only in the presentation. The acc
 conversation had one pause in total.
 
 The board question contains no character that HTML escaping changes, so this equality would also
-have held before `7c9c7287f`. That fix is pinned by its unit tests, not by this run.
+have held before `57c9f49bc`. That fix is pinned by its unit tests, not by this run.
 
 ### 4. Refusal and failure, live and after a reload
 
@@ -126,11 +126,11 @@ between 1.4 and 3.6.
 | before | 4 | 0.81 s | 0 | — | cut with no terminal frame | 3 |
 | before | 5 | 10.39 s | 137 | open until the SIGKILL | — | — |
 | `-2` | after-1 | 0.39 s | 0 | closed +1.20 s | `RUN_ERROR` | 0 |
-| `-2` | after-2 | 1.64 s | 0 | — | — | **1**, fixed by `fcf52a184` |
-| `-4` | after-1 | 0.82 s | 0 | closed +1.74 s | **ended on `CUSTOM`**, fixed by `05f9a3c6b` | 0 |
+| `-2` | after-2 | 1.64 s | 0 | — | — | **1**, fixed by `a95ca6c2e` |
+| `-4` | after-1 | 0.82 s | 0 | closed +1.74 s | **ended on `CUSTOM`**, fixed by `d74b78b10` | 0 |
 | `-5` | 1 | 1.47 s | 0 | closed +4.25 s | `RUN_ERROR` +4.31 s | 0 |
 | `-5` | 2 | 1.15 s | 0 | closed +2.71 s | `RUN_ERROR` +2.63 s | 0 |
-| `-5` | 3, Telegram turn in flight | 20.65 s | 0 | closed +1.65 s | `RUN_ERROR` **+16.30 s**, fixed by `7b6cdc630` | 0 |
+| `-5` | 3, Telegram turn in flight | 20.65 s | 0 | closed +1.65 s | `RUN_ERROR` **+16.30 s**, fixed by `a1c31a553` | 0 |
 | `-6` | Telegram turn in flight | 17.58 s | 0 | not measured | `RUN_ERROR` +1.75 s | 0 |
 | `-6` | 1 | 0.59 s | 0 | not measured | `RUN_ERROR` +1.02 s | 0 |
 | `-6` | 2 | 0.49 s | 0 | 38 frames, closed +1.21 s | `RUN_ERROR` +1.25 s | 0 |
@@ -158,13 +158,13 @@ golangci-lint green, and was deployed and measured again on the VM.
 
 | Commit | What the VM showed |
 |---|---|
-| `ecb4f5c00` | The cockpit's "retry" anchors its branch on an empty assistant turn. The rerun sent it to the model, and Ollama answered 400 for every later message in that conversation. The model's copy now leaves such turns out. |
-| `fcf52a184` | A tool that ended because its turn was cancelled had its `end` row and its tool turn written with that same cancelled context, and both were lost (`after-2` on `-2`). |
-| `db3d5e89d` | Telegram commands ran with no identity. `/clear` answered "Conversazione cancellata" and deleted nothing: the history since 2026-10-09 stayed, including a roleplay prompt Gemma kept following. `/search` always answered "Nessun risultato". `/cost` used the deployment's model profile. `/whoami` was hard-coded to "utente locale". |
-| `05f9a3c6b` | A detached run's own `RUN_ERROR` was appended with its cancelled context, and the delivery `select` picked the cancellation about half the time. The cockpit's stream ended on `CUSTOM`. |
-| `7b6cdc630` | The drain cancelled the detached runs (the cockpit's default path) only after joining the channel turns, so a Telegram turn held the cockpit turn for 12 s. |
+| `15c89d9f3` | The cockpit's "retry" anchors its branch on an empty assistant turn. The rerun sent it to the model, and Ollama answered 400 for every later message in that conversation. The model's copy now leaves such turns out. |
+| `a95ca6c2e` | A tool that ended because its turn was cancelled had its `end` row and its tool turn written with that same cancelled context, and both were lost (`after-2` on `-2`). |
+| `86874a9e4` | Telegram commands ran with no identity. `/clear` answered "Conversazione cancellata" and deleted nothing: the history since 2026-10-09 stayed, including a roleplay prompt Gemma kept following. `/search` always answered "Nessun risultato". `/cost` used the deployment's model profile. `/whoami` was hard-coded to "utente locale". |
+| `d74b78b10` | A detached run's own `RUN_ERROR` was appended with its cancelled context, and the delivery `select` picked the cancellation about half the time. The cockpit's stream ended on `CUSTOM`. |
+| `a1c31a553` | The drain cancelled the detached runs (the cockpit's default path) only after joining the channel turns, so a Telegram turn held the cockpit turn for 12 s. |
 
-`a3777b3bf` came from the coverage gate, not from the VM: a test deleted the local identity, and
+`eb0f8a7f0` came from the coverage gate, not from the VM: a test deleted the local identity, and
 a later test's insert then failed with FK 23503.
 
 The Telegram fix was checked live on `-4` by the operator:
@@ -196,7 +196,7 @@ The Telegram fix was checked live on `-4` by the operator:
 
 ## Closing gates
 
-On `7b6cdc630`. The Go gates and coverage ran in WSL (scratchpad `closing-gates.sh`); vitest ran
+On `a1c31a553`. The Go gates and coverage ran in WSL (scratchpad `closing-gates.sh`); vitest ran
 on Windows. All passed:
 
 | Gate | Result |

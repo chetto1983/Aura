@@ -4,7 +4,7 @@
   "drill": {
     "schema_version": 1,
     "generated_at": "2026-09-07T12:00:02.638060+00:00",
-    "candidate_commit": "b39b25443e7494216f2fabb4ad534f56851e36fa",
+    "candidate_commit": "2f53fa9c75c672b85ef3f6602289d6f2d2ffbcd5",
     "run_id": "launch-28f280b1704240e880ea1efd10416ac2",
     "passed": true,
     "planes_executed": 4,
@@ -86,7 +86,7 @@
     "off_host_copy_included": false
   },
   "documentation": {
-    "source_revision": "fb07b4d35f192c4cf48b4fbe2cce80179d066563",
+    "source_revision": "889933f7bc5251c3d3b5ec2b945f147be96d0e6b",
     "prd_original_bytes": 1445484,
     "prd_original_lines": 12739,
     "prd_consolidated_bytes": 33644,

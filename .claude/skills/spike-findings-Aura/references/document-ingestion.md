@@ -211,7 +211,7 @@ need down-ranking or section-target resolution before production.
 - **Sparse-lane Python deps**: `pymupdf` (fitz), `scikit-learn`, `numpy`. This is the spike harness
   stack; the production lane folds into the Go `internal/documents` pipeline + the markitdown
   sidecar (`docker/markitdown/app.py`, `/convert`, GLM-OCR for images/scanned PDFs per commit
-  `f52ba1a3`).
+  `9099afc8`).
 - **Dense embedding sidecar**: granite (`granite-embedding-97m-r2`, 384d) at `:8081` via
   `internal/documents/embedder.go`'s `EmbeddingClient`. Vector store = Neo4j HNSW (cosine, 384d).
   Agent-memory MCP sidecar at `http://127.0.0.1:8091/mcp/` (streamable HTTP, 16 tools, deferred).

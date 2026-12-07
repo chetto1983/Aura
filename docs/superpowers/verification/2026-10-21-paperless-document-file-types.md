@@ -1,7 +1,7 @@
 # Document file categories — 2026-10-21
 
 Task 1b of `docs/superpowers/plans/2026-10-21-paperless-documents.md`.
-Base: `3546f815f1e987e329250f748c33395871de7724`; checkout: `D:/Repo/Aura`,
+Base: `de188ef40e48f88aab5cca94c351ed5eec4193e3`; checkout: `D:/Repo/Aura`,
 branch `feat/paperless-documents`. No worktree, extraction change or new dependency.
 
 ## Contract and measured scope

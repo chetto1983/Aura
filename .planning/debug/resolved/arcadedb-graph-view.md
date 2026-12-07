@@ -12,7 +12,7 @@ updated: 2026-08-03
 - expected: The Aura cockpit renders the authenticated identity's ArcadeDB memory vertices and edges, with useful exploration behavior informed by ArcadeDB Studio.
 - actual: `POST /api/graph/query` returns HTTP 200 with the live schema but always-empty `nodes` and `edges`, so the canvas cannot display stored memory.
 - errors: No runtime exception is required to reproduce. `GraphResult.query` explicitly says the view is schema-only and traversal is not implemented.
-- timeline: Introduced by the Neo4j-to-ArcadeDB removal in commit `5908b3e6f`; the prior graph traversal compilers were deleted rather than ported.
+- timeline: Introduced by the Neo4j-to-ArcadeDB removal in commit `56e591204`; the prior graph traversal compilers were deleted rather than ported.
 - reproduction: Open the authenticated cockpit Graph surface; the initial read returns schema metadata but no drawable memory.
 
 ## Current Focus

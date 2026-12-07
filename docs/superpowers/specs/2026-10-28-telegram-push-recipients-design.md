@@ -11,14 +11,14 @@ One person can link several Telegram accounts, for example two phones with two n
 operator asked (2026-10-28) that the scheduler deliver to one of them, the other, or both, chosen
 when the task is scheduled, and asked for "both" from the start.
 
-Pushes bound to a conversation already reach that conversation's chat (D9, `18b0988c`). Two pushes
+Pushes bound to a conversation already reach that conversation's chat (D9, `a3b2f953`). Two pushes
 are bound to the identity instead, and both resolve their recipient with
 `GetTelegramAccountByIdentity`, a `:one` query with no `ORDER BY`:
 - the result of a task with `notify=telegram` (`DeliverToIdentity`);
 - the scheduled-task approval prompt (`DeliverApproval`), whatever the task's route.
 
 **Measured on 2026-10-28** with a scratch db_integration test (not committed) on PostgreSQL 18, on
-`be99204`, with two accounts linked through the real onboarding:
+`07e96ea`, with two accounts linked through the real onboarding:
 
 | Step | `Deliver` and `DeliverApproval` reached |
 |---|---|

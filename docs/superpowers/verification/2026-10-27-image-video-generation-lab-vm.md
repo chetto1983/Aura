@@ -4,7 +4,7 @@ Date: 2026-10-27. Task 13, Steps 4–5 of `docs/superpowers/plans/2026-09-14-ima
 The operator approved the paid batch ("procedi pure").
 
 **The run.**
-- Stack: the lab VM `192.168.101.158`, running `9a316eaf5`, which its updater had just applied.
+- Stack: the lab VM `192.168.101.158`, running `c98fd61fe`, which its updater had just applied.
 - Models chosen in the cockpit: `microsoft/mai-image-2.6-flash` for images, $19 per million image
   tokens, and `minimax/hailuo-3-max` for video, $0.05–0.08 per second.
 - Suite: `web/e2e/media-generation-live.spec.ts`, run from WSL against `https://192.168.101.158`
@@ -22,8 +22,8 @@ The operator approved the paid batch ("procedi pure").
 
 | Run (UTC) | Result | Why |
 |---|---|---|
-| 13:51 | 0/5: the first case failed, and the serial suite skipped the other four | The image was generated and shown, but the case waited 5 minutes for `[data-slot="image-preview"] img`, which `19d9239a2` removed. Fixed in `8c8b70be3`. |
-| 14:04 | 4/5 passed in 2.9 min | The detached case expected the submit's frame to stay once the clip had landed. `adae9bd3b` (2026-09-17) drops it, because above the clip it is an empty second copy. Fixed in `07bc96796`. |
+| 13:51 | 0/5: the first case failed, and the serial suite skipped the other four | The image was generated and shown, but the case waited 5 minutes for `[data-slot="image-preview"] img`, which `3d913fd05` removed. Fixed in `1313c11a6`. |
+| 14:04 | 4/5 passed in 2.9 min | The detached case expected the submit's frame to stay once the clip had landed. `eabd8bac4` (2026-09-17) drops it, because above the clip it is an empty second copy. Fixed in `0e7951b9c`. |
 
 The detached case's remaining assertions were read from that run's persisted thread instead of
 paying for another clip:
@@ -49,7 +49,7 @@ named no resolution. The plan estimated $1.72 for six images and six clips.
 
 ## Criterion 3, from the cockpit
 
-At 14:42 UTC the VM ran `5f1b8c72d`, which lets a chat artifact be edited and sent with the next
+At 14:42 UTC the VM ran `05d887e66`, which lets a chat artifact be edited and sent with the next
 message. The operator asked for the edit to be Aura's, so the run went like this:
 - **Attach.** In the 14:04 conversation, `fdc18973…` opened centred in the preview. Edit opened
   PhotoCraft, in Italian. File → Salva put the image in the composer as an upload, `377bc909…`

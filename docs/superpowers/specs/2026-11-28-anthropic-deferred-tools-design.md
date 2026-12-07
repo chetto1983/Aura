@@ -12,7 +12,7 @@
 - **Risk tier: medium.** One provider's request shape changes on the agent's hot path. Two `json:"-"` fields
   are added to provider-neutral `llm` types. Every other route must stay byte-identical.
 - **Schema:** none. **Env vars:** none. **Settings:** none.
-- **Code cited at** `e0b995e19`. A peer session is editing `internal/llm/anthropic/blocks.go`, `request.go`
+- **Code cited at** `8707859d4`. A peer session is editing `internal/llm/anthropic/blocks.go`, `request.go`
   and `internal/llm/client.go` for the cross-turn cache miss. The line numbers here are HEAD's, not that
   work's.
 

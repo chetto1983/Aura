@@ -1,6 +1,6 @@
 # Work board presentation with the live lab API — 2026-11-01
 
-Frontend: clean source snapshot of `42568d829` plus the board UI diff, built in WSL's
+Frontend: clean source snapshot of `0e4f2cfca` plus the board UI diff, built in WSL's
 native Linux filesystem. Backend: authenticated lab VM at `https://192.168.101.158`.
 Playwright served local built HTML/assets through page-scoped routes; API requests reached
 the real VM. This is not a deployment of the new frontend to the VM. Service-worker

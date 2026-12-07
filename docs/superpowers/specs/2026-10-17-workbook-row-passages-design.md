@@ -1,6 +1,6 @@
 # Workbook rows as passages
 
-Proposed on 2026-10-17 at `e8c2937`. The operator asked for this spec ("Scrivi la spec per le
+Proposed on 2026-10-17 at `8080c73`. The operator asked for this spec ("Scrivi la spec per le
 righe Excel come passage"). They then set its constraint: every row passage names its file and
 its sheet in its own text. Approved by the operator on 2026-10-17 ("Approvata, scrivi il
 piano"); the plan is `docs/superpowers/plans/2026-10-17-workbook-row-passages.md`.
@@ -36,7 +36,7 @@ written as "Riga N: Header: value; …":
 
 | Configuration | complex r@1 | MRR | office r@1 | MRR | MRR, all 54 |
 |---|---|---|---|---|---|
-| as shipped (b0c264a) | 0.794 | 0.882 | 0.500 | 0.692 | 0.812 |
+| as shipped (21a28ff) | 0.794 | 0.882 | 0.500 | 0.692 | 0.812 |
 | rows as passages | 0.912 | 0.951 | 0.700 | 0.794 | 0.893 |
 | rows and file name in the title slot | 0.971 | 0.985 | 0.650 | 0.757 | 0.900 |
 

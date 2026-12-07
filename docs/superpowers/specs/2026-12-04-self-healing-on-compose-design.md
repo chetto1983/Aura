@@ -40,7 +40,7 @@ So this design covers one host. Nothing here survives the loss of the box.
 - **Aura gaining power over containers.** Aura only reads container state for the metrics. The
   restarts are autoheal's.
 
-## Measured before this design (2026-12-04, lab VM, build `955381135`)
+## Measured before this design (2026-12-04, lab VM, build `2fb651027`)
 
 **Restart of the memory sidecar** (`docker restart aura-arcadedb-mcp`, 15:06:09Z):
 - **15:06:22Z.** Aura's next call to the memory sidecar failed with "session not found". Aura

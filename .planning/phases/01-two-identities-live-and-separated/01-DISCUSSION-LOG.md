@@ -26,7 +26,7 @@ CONTEXT.md `<specifics>` and `<canonical_refs>`.
 | Flip compose defaults + upgrade preflight | genuinely ships on, changes behaviour for every existing operator | |
 
 **Notes:** Chosen because an existing `.env` wins on upgrade, so no boot loop — the failure
-mode commit `37211f83d` documented. Rejected the overlay because "on if you name a second
+mode commit `70e904b4c` documented. Rejected the overlay because "on if you name a second
 file" is not shipped-on.
 
 ### Who guarantees the sandbox image exists

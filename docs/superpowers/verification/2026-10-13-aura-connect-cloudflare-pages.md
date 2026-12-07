@@ -7,8 +7,8 @@ Spec: `docs/superpowers/specs/2026-10-13-aura-connect-cloudflare-pages-design.md
 `https://chetto1983-aura-connect.pages.dev/`. On the lab VM (`192.168.101.158`) a Google account
 linked through the new relay, and ElevenLabs signed in through the new CIMD. The run found two
 defects, both fixed the same day with tests that fail without the fix:
-- `108603dc2`: the cockpit carried one MCP server's authorization onto another;
-- `e6222a6c1`: an authorization could not replace a grant the provider refuses.
+- `5704db967`: the cockpit carried one MCP server's authorization onto another;
+- `7e2a7664d`: an authorization could not replace a grant the provider refuses.
 
 What the VM re-measured for each is narrower, and the last section says where.
 
@@ -28,8 +28,8 @@ What the VM re-measured for each is narrower, and the last section says where.
 
 | Image | Built from | Binary sha256 | What it carried |
 |---|---|---|---|
-| `aura:lab-aura-connect-20261013-1` | `c31fd6155` | `47d3b0898f58…a1ee4` | the new addresses |
-| `aura:lab-aura-connect-20261013-2` | `e6222a6c1` | `88933470f026…40aac` | the two fixes below |
+| `aura:lab-aura-connect-20261013-1` | `c43a66bfc` | `47d3b0898f58…a1ee4` | the new addresses |
+| `aura:lab-aura-connect-20261013-2` | `7e2a7664d` | `88933470f026…40aac` | the two fixes below |
 
 - Both images are children of `aura:lab-gateway-clarity-20261013-6`, with only
   `/usr/local/bin/aura` replaced. The SPA was rebuilt from `web/src` in each build.
@@ -68,7 +68,7 @@ What the VM re-measured for each is narrower, and the last section says where.
   consent URL carried `client_id` = `https://chetto1983-aura-connect.pages.dev/mcp/client-metadata.json`
   and `redirect_uri` = `.../mcp/callback/`. The grant was recreated at 13:44:55, and the server
   mounted 160 tools at 13:44:57.
-- **The fix (`e6222a6c1`).** A session that brings a Fetcher (the cockpit flow, `aura mcp
+- **The fix (`7e2a7664d`).** A session that brings a Fetcher (the cockpit flow, `aura mcp
   login`) no longer restores the stored grant, because it exists to replace it. The regression
   test is `TestAuthorizationReplacesAGrantTheProviderNoLongerHonours`: a refused grant for the
   old document, then a fresh consent and a stored grant for the current one.
@@ -79,7 +79,7 @@ What the VM re-measured for each is narrower, and the last section says where.
   - The unattended boot mount still restored the stored grant: 160 tools at 14:01:04, no
     consent.
 
-## The cockpit defect found on the way (`108603dc2`)
+## The cockpit defect found on the way (`5704db967`)
 
 - **What happened.** With ElevenLabs' consent tracked by the authorization panel, the operator
   selected Linear. Linear's panel showed ElevenLabs' consent URL and no Connect button.
@@ -102,7 +102,7 @@ What the VM re-measured for each is narrower, and the last section says where.
 - **Other operators' Google clients.** Each one must register the new URI; Aura cannot do it
   for them. Andrea's install has not been touched.
 - **CIMD grants at other installs.** A grant issued to the old document stays refused until it
-  is replaced. With `e6222a6c1`, Re-authorize replaces it. Without that build, the way back is
+  is replaced. With `7e2a7664d`, Re-authorize replaces it. Without that build, the way back is
   Disconnect and then Connect.
 - **Cached documents.** It is not known how long an authorization server keeps a document it
   fetched before.

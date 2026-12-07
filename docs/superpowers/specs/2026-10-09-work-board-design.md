@@ -1,6 +1,6 @@
 # Work board: one Kanban the identity and its agent share
 
-Proposed on 2026-10-09 at `1c872a1`, after reading OpenDots' Spaces and Pages and StickyFlow
+Proposed on 2026-10-09 at `d72a764`, after reading OpenDots' Spaces and Pages and StickyFlow
 (`chetto1983/stickyflow` at `e36c4eb`) against Aura's tree (prd.md §16, "A work board for the
 identity and its agent"). Not yet agreed with the operator beyond one choice they made: the
 board, not the wiki. Every other decision below is a proposal for review, and the PRD

@@ -1,6 +1,6 @@
 # Code and media ingestion on the running stack
 
-Date: 2026-10-22. Aura backend: `52cb5dbaf8433886ef9b4c427962874eafd0cf77`.
+Date: 2026-10-22. Aura backend: `a0fce5a5d499ee2e12ed3596a90c26f3ef5040fd`.
 The ingestion container remains the existing GHCR deployment; extraction code was not changed.
 
 Nine generated fixtures were uploaded through the existing file-manager multipart endpoint into

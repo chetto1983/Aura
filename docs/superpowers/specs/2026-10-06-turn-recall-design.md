@@ -62,7 +62,7 @@ thresholds, these cases are development/regression data, not an independent fina
 
 | | Gate (58) | VM traffic (15) |
 |---|---|---|
-| Centroid seed bank (before `4f8b3a0df`) | 49 | 8 |
+| Centroid seed bank (before `31bc631e3`) | 49 | 8 |
 | 3 nearest per tier, raw text (shipped) | 54 | 14 |
 | The same on the document template | 56, one hard turn `none` | 15 |
 | Teacher alone (router prompt, `gemma4:31b-cloud` from `aura.settings`) | 55, p50 515 ms | n/a |
@@ -544,7 +544,7 @@ after the required live measurement, following CLAUDE.md.
 
 ## Amendment 2026-10-07 — the teacher labels in the background, on every route
 
-**Measured.** On the lab VM, image `2882a46bf`, route `chatgpt` / `gpt-5.6-sol`, no teacher attempt
+**Measured.** On the lab VM, image `7705df13e`, route `chatgpt` / `gpt-5.6-sol`, no teacher attempt
 answered within its synchronous 2 s bound: 0 of 6, all ending at 2001–2003 ms
 (`docs/verification/turn-recall-vm-e2e-2026-10-07.md`). That route's time to first token alone is
 1.8–2.5 s. The cause is not specific to the route. A synchronous teacher has to fit the slowest model

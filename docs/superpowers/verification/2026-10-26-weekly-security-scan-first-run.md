@@ -9,7 +9,7 @@ fix it asked for.
 **Verdict: the gate behaves as D2 and D3 say.**
 - The first scheduled run went red on six fixable HIGHs in four images Aura builds, and it opened
   #189.
-- After `baa95bb` the same images scanned clean, and the next run was green.
+- After `57ea87f` the same images scanned clean, and the next run was green.
 - With runners free, a run takes 1.5 to 2 minutes.
 - GitHub fired the Monday cron 5 h 51 min late.
 - Docker Hub answered every request from the hosted runners.
@@ -18,27 +18,27 @@ fix it asked for.
 
 | Run | Event | Commit | Started (UTC) | Wall time | Result |
 |---|---|---|---|---|---|
-| 40105988445 | dispatch | `23d4228` | 2026-10-24 15:13 | 26 min 36 s | cancelled, Craft red |
-| 40108028947 | dispatch | `6a7a882` | 2026-10-24 15:40 | 36 min 43 s | green |
-| 40308151675 | schedule | `420b512` | 2026-10-26 10:32 | 2 min 03 s | red, #189 opened |
-| 40375348673 | dispatch | `baa95bb` | 2026-10-26 18:10 | 1 min 32 s | green |
+| 40105988445 | dispatch | `adb0cc5` | 2026-10-24 15:13 | 26 min 36 s | cancelled, Craft red |
+| 40108028947 | dispatch | `68cb0d3` | 2026-10-24 15:40 | 36 min 43 s | green |
+| 40308151675 | schedule | `8fa89db` | 2026-10-26 10:32 | 2 min 03 s | red, #189 opened |
+| 40375348673 | dispatch | `57ea87f` | 2026-10-26 18:10 | 1 min 32 s | green |
 
 - **40105988445**, the first run after the merge of #180.
   - The Craft job failed in 19 s with "can't open patch './docker/craft-web/pdfcraft.patch'". The
     workflow passes the checkout as ".", and `git -C <clone> apply` resolved the path inside the
-    clone. `b68fe65` makes the paths absolute, and `craft_osv_test.sh` now runs the scan with
+    clone. `20f1c0f` makes the paths absolute, and `craft_osv_test.sh` now runs the scan with
     relative paths.
   - Eight scan jobs had no result when the run was cancelled at 15:40:03. Seven had waited 22
     minutes since they were created, and `grafana/tempo` was 39 s into its scan. The jobs that ran
     took 11 to 75 s.
-- **40108028947**, on `6a7a882`, which carries `b68fe65`: every job green. Each job took 10 to
+- **40108028947**, on `68cb0d3`, which carries `20f1c0f`: every job green. Each job took 10 to
   84 s. The 36 minutes were spent waiting: the jobs started between 15:42 and 16:16, while #180's
   merge and the Dependabot PRs ran CI.
 - **40308151675**, the first scheduled run.
   - The cron is `41 4 * * 1`, and the run was created at 10:32:01, 5 h 51 min late.
   - Red on `aura-caddy`, `aura-egress`, `aura-ingest` and `aura-sandbox`. The report job opened #189
     in 12 s, with one row per failed job and its log link.
-- **40375348673**, dispatched on `baa95bb` once the rebuilt `:edge` images were published: green,
+- **40375348673**, dispatched on `57ea87f` once the rebuilt `:edge` images were published: green,
   with the report job skipped.
 
 ## Time per job
@@ -101,7 +101,7 @@ Runs 40108028947, 40308151675 and 40375348673, from each job's `started_at` to `
   26.2.2's vendored copies (`pip/_vendor/vendor.txt`), and 26.2.2 is the newest pip. Trivy reports
   them with no file path, so an acceptance in `.trivyignore.yaml` could not have been held to pip.
 
-`baa95bb` fixes all three:
+`57ea87f` fixes all three:
 - every image Aura builds with OS packages runs its package layer again each week (`APT_WEEK`),
   and that layer upgrades what the base ships;
 - `aura-ingest` uninstalls pip after the requirements.
@@ -115,7 +115,7 @@ CRITICAL in Trivy 0.70.0 with `.trivyignore.yaml`. #189 was closed with these me
   documents that scheduled runs can be delayed under load.
 - **Hub's limits.** Each scan job ran on its own runner. More pulls from one address were not tried.
 - **The other red paths on GitHub.** The Go, Craft and Dependabot jobs went red only through
-  `b68fe65`'s script bug or not at all. Their red verdicts on a real finding are shown by the
+  `20f1c0f`'s script bug or not at all. Their red verdicts on a real finding are shown by the
   scripts' tests, not by a run.
 - **Updating an issue already open.** A second red scheduled run while #189 was open did not happen.
 - **Release images.** As D4 says, they are not scanned.

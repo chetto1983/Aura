@@ -6,7 +6,7 @@ Plan: [docs/superpowers/plans/2026-12-06-crm-find-and-follow.md](../plans/2026-1
 
 ## Tree and stack
 
-- The working tree of this task's commit, on `17fc552`, built into the daemon with the web bundle
+- The working tree of this task's commit, on `dae97a4`, built into the daemon with the web bundle
   built from the same tree.
 - A cloud container. Postgres 18.7 (`aura_e2e` for Aura, `aura_crm` for Relaticle) and Relaticle
   3.14.1 with the overlay (`aura-crm:green`, host network).
@@ -47,7 +47,7 @@ Cleanup: the task and the note deleted (200, 200); a later search for "aura-misu
 
 ## Tree and stack
 
-As Task 1, on `e6523a5` with this task's working tree; Carla's Relaticle time zone is UTC.
+As Task 1, on `e8b3a54` with this task's working tree; Carla's Relaticle time zone is UTC.
 
 ## Measured before building
 
@@ -91,7 +91,7 @@ Cleanup: the five tasks deleted (200 ×5); a search for "aura-misura" answers no
 
 ## Tree and stack
 
-As Task 1, on `5cdc68d` with this task's working tree.
+As Task 1, on `0444fa9` with this task's working tree.
 
 ## What was measured
 
@@ -128,7 +128,7 @@ task the agent writes is assigned to the person who asks.
 
 ## Tree and stack
 
-As Task 1, on `1a7126b` with this change's working tree; the daemon's LLM was
+As Task 1, on `1d7c1ea` with this change's working tree; the daemon's LLM was
 `aura-model-in-the-loop`'s hand endpoint, the replies written by hand.
 
 ## What was measured

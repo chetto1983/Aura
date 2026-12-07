@@ -10,7 +10,7 @@ Spec: [2026-11-20-pim-account-connect-repair-design.md](../specs/2026-11-20-pim-
 
 | Component | Build | Check |
 |---|---|---|
-| Aura | `ghcr.io/chetto1983/aura:edge` at revision `85ad9793474d962bdbbc23c981a1267a496b3ff3` | The image label |
+| Aura | `ghcr.io/chetto1983/aura:edge` at revision `486a65547c79188650c71e11f5f2feb123deb170` | The image label |
 | PIM | `ghcr.io/chetto1983/aura-pim-mcp`, the merge commit `7ca4c89` of PR #5 | The container's image ID `sha256:8cf4f4a2…` equals the published index digest |
 
 **Mailboxes.** The operator's three connected accounts were used:
@@ -73,7 +73,7 @@ Every test mail went between these accounts only. No address, credential or mail
 
 ## CI on the candidate
 
-`85ad97934`: every `ci.yml` job is green, including the three Go mutation groups that now measure `mail_repair`, `pim_account_relay` and `pim_secret_fingerprint`. The frontend Stryker job was still running when this file was written.
+`486a65547`: every `ci.yml` job is green, including the three Go mutation groups that now measure `mail_repair`, `pim_account_relay` and `pim_secret_fingerprint`. The frontend Stryker job was still running when this file was written.
 
 The PIM's PR #5 build was green with 2074 tests. Its Codacy check was red, with 26 annotations, all in test files: RFC 1918 fixture addresses, fixture passwords, and three style notes.
 

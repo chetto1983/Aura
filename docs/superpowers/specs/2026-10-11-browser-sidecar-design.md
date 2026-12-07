@@ -1,6 +1,6 @@
 # Browser sidecar: the logged-in browser lives where the model's shell does not
 
-Proposed on 2026-10-11 at `290b782`. The operator agreed decision 12 (`eval` with approval) on
+Proposed on 2026-10-11 at `275f61b`. The operator agreed decision 12 (`eval` with approval) on
 2026-10-11 and asked for downloads to be measured, which decision 8 now records. Every other
 decision is still a proposal for review. It rests on the measurements in
 `docs/superpowers/verification/2026-10-10-browser-profile-cookie-isolation.md`, including the

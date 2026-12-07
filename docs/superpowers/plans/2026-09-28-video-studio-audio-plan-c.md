@@ -3,7 +3,7 @@
 **Closed (2026-11-26):** done, as the Status below records; its boxes had never been ticked, and are now,
 so the plan no longer reads as open.
 
-**Status (2026-10-15):** DONE. VM E2E green for each task. CI green on b52c69880.
+**Status (2026-10-15):** DONE. VM E2E green for each task. CI green on f02f0f56f.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -26,7 +26,7 @@ so the plan no longer reads as open.
 - Every string in English and Italian (`resources.videoStudioAudio.ts`); every file ≤ 600 lines; a Radix slider is found through the element its label names (`getByLabel(name).getByRole('slider')`).
 - Unit gates: vitest ≥ 85 % lines on every touched file; Stryker ≥ 70 % killed on `commands_audio.ts`, `audioLane.ts`, `volumeCurve.ts`, `videoflow_audio.ts` (read from the `critical-mutation` artifact). The compile's new pure logic — the denoise swap, the speech mapping, the ducking factor — goes in those files, so `stryker.config.json` does not change; the view and analysis helpers (`audioView.ts`, `speechWindows.ts`) are held by vitest's 85 % alone.
 - **The decoder is the browser's**, not mediabunny's (a deviation from spec §Browser-side analysis, which names `decodeSource` via mediabunny): `decodeAudioData` on an `OfflineAudioContext` resamples to the context's rate as it decodes, so the waveform (8 kHz), RNNoise (48 kHz) and fvad (16 kHz) each get their rate without a hand-written resampler. mediabunny stays the encoder of the cleaned file.
-- **A lockfile change forces a full Stryker run**: the incremental cache is keyed on `web/package-lock.json`. The last full run took 101 min 41 s of the job's 120 (f913427a3). If a task's run hits the wall, raise `timeout-minutes` with the measured figure in its comment, never concurrency (ci.yml's own rule).
+- **A lockfile change forces a full Stryker run**: the incremental cache is keyed on `web/package-lock.json`. The last full run took 101 min 41 s of the job's 120 (e9cd38971). If a task's run hits the wall, raise `timeout-minutes` with the measured figure in its comment, never concurrency (ci.yml's own rule).
 - `<scratchpad>` in a command is this session's helper-script directory as WSL sees it (`/mnt/c/Users/Davide/AppData/Local/Temp/claude/d--Aura/<session>/scratchpad`): `vtf.sh` (vitest on named files), `webcheck.sh` (tsc, oxlint, lint-contract, knip, prettier), `cov.sh` (per-file line coverage), `build.sh` (the embedded dist), `waitfix.sh` (waits for the VM's image to carry a SHA), `e2e-vm.sh` (Playwright against the VM as the operator's account). Every Node-side command runs in WSL through a script file, never as a Windows `.exe`.
 - E2E protocol per task (spec §Tasks): unit + `webcheck.sh` green, commit, dist rebuilt and committed, push, CI green, the VM's updater applies the image, the task's spec runs RED on the previous image first and GREEN on the new one, the exported file is measured, screenshots inspected, created assets deleted by `assetCleanup`.
 

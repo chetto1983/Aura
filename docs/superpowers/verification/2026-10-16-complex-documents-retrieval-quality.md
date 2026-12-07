@@ -14,14 +14,14 @@ query's variants and the production retriever with gold, and add complex PDFs an
   complex questions. These sets hold too few passages to tell the variants apart.
 - **Ranking a document that carries the question's identifiers first recovers both lost exact
   matches** with nothing lost: complex r@1 0.735 → 0.794, MRR 0.848 → 0.882, office unchanged.
-  It shipped on the branch in b0c264a.
+  It shipped on the branch in 21a28ff.
 - **The code sets could not be measured here.** Their ingest failed on embedding timeouts, so
   they gate the merge.
 
 ## Setup
 
 - **Corpus:** `scripts/fixtures/document_retrieval_eval/complex_corpus/`, 11 files built by
-  `spikes/document-routing-benchmark/generate_complex_corpus.py` (3efe1f3).
+  `spikes/document-routing-benchmark/generate_complex_corpus.py` (1febc7c).
   - Two 15-page packaging-machine manuals, FX300 and FX200, with the same layout and different
     alarm causes. Each holds three tables that run over several pages: 120 alarms, 150 spare
     parts, 80 panel parameters. They also have two-column pages and footnotes.
@@ -39,7 +39,7 @@ query's variants and the production retriever with gold, and add complex PDFs an
   - It ran in an image built from `docker/aura-ingest/Dockerfile`'s steps. The base images came
     from Google's Docker Hub mirror, and the proxy's CA was installed. The Go binaries were built
     on the host from the same source, because the build container could not reach the proxy.
-  - Its source was `services/ingest` at 70487a7, with CocoIndex 1.0.25.
+  - Its source was `services/ingest` at 27b8d5d, with CocoIndex 1.0.25.
   - Garage v2.4.1 with `docker/garage/garage.ipv4.toml`, because this host has no IPv6.
   - ArcadeDB 26.10.1, Aura's pin, with compose's memory and Bolt settings.
   - EmbeddingGemma-300M Q8_0 on CPU, compose's `-np 1 -c 2048 -ub 2048`, in space
@@ -89,13 +89,13 @@ returned passages carry every identifier of the question ranks ahead of one that
 score deciding within each group. It runs before the reserved place and the limit.
 
 It was first measured as a ranking-rule arm of `TestCodingAgentQuestions`, then shipped in
-`rankDocuments` (b0c264a) and measured again end to end. The bench's check that its
+`rankDocuments` (21a28ff) and measured again end to end. The bench's check that its
 re-derivation equals production held on both sets.
 
 | Set | Arm | r@1 | r@3 | r@8 | MRR |
 |---|---|---|---|---|---|
 | complex | identifiers ignored (before) | 0.735 | 0.971 | 0.971 | 0.848 |
-| complex | production (b0c264a) | 0.794 | 0.971 | 0.971 | 0.882 |
+| complex | production (21a28ff) | 0.794 | 0.971 | 0.971 | 0.882 |
 | office | both | 0.500 | 0.850 | 0.950 | 0.692 |
 
 - **What it recovers.** `report-complaint` (`RC-2026-040`) moves 3 → 1 and `audit-nc` (`NC-03`)
@@ -111,7 +111,7 @@ r@1, from 0.735 to 0.647. Two or three reserved places lift office r@3 from 0.85
 
 ## Query variants
 
-`TestFusedQueryVariants` on both identities, every variant of 70487a7:
+`TestFusedQueryVariants` on both identities, every variant of 27b8d5d:
 - **identical answers on all 20 office and all 34 complex questions:** no filter, full-text
   LIMIT :fetch, the dropped filter with the rerank limited to 80, all three maintainers' edits,
   the rerank limited to 80, the post-filter, the filter read from the index, the filter as one

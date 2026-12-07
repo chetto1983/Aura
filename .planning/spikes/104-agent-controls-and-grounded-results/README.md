@@ -15,7 +15,7 @@ defect is corrected and retested on desktop/mobile. The closing coverage/CI matr
 
 ## Evidence and references
 
-- Recovery result display, `6b8b1fc17`, healthy image
+- Recovery result display, `231e1e642`, healthy image
   `e9bad3f9cc249d88b5fa717e350c82878cb01bbd99f1d755f97fad328ec38747`:
   the same retained conversation now displays Errore/Error on Italian desktop and English
   mobile after reload, preserving the unknown-result text and the generated title.
@@ -23,7 +23,7 @@ defect is corrected and retested on desktop/mobile. The closing coverage/CI matr
   the exact store recovery marker; arbitrary output is not reclassified.
   Go and two UI regressions failed before correction;30focused UI cases passed after it.
   Full frontend **2032/2032**, statements8139/8931=91.13%, branches5706/6681=85.40%.
-  The complete tagged runner suite passed with race detection after `7131d99fa` separated
+  The complete tagged runner suite passed with race detection after `7ef57870e` separated
   title requests from the transactional test scripts. The full coverage rerun is pending.
   Local chat/Calm Prism replay:23passed initially; two desktop PNG comparisons differed
   only by a one-pixel vertical position of the reasoning label/chevron (190/195pixels).
@@ -32,7 +32,7 @@ defect is corrected and retested on desktop/mobile. The closing coverage/CI matr
   as passing scenarios. Mutation tests now run in CI only, as the operator requested;
   the unfinished local replay-mutation run was stopped and has no passing score.
 
-- Automatic titles, `856ae8e52`, image
+- Automatic titles, `30e5f27ce`, image
   `8673ff54ccd8e1a8541a8d305bbe1c509c0a62049fc4c8b16d9c118f89c15fc4`:
   conversation `01a08077-9e09-7950-9534-adcb27c1aa18` received the Italian title
   "Verifica esecuzione shell Aura" in the sidebar without reload while the real
@@ -41,7 +41,7 @@ defect is corrected and retested on desktop/mobile. The closing coverage/CI matr
   `01a0807a-f5a6-73ed-a516-0f84b5e9e005` received its title before the90-second
   command was stopped at10:06:46 UTC, and retained it after reload. That replay
   exposed a separate defect: a synthetic unknown-result marker displayed Completed.
-  The PRD records the exact observation in `5d7023609`; it does not prove process exit.
+  The PRD records the exact observation in `d6eb42268`; it does not prove process exit.
   Full frontend2030/2030, statements8139/8931=91.13%, branches5702/6677=85.39%.
   Title Stryker31/34=91.18%; three Go overlay mutations killed (dedup, fallback, Unicode).
   Isolated vet/build/lint and five touched-package race suites passed. Shared-root
@@ -78,7 +78,7 @@ defect is corrected and retested on desktop/mobile. The closing coverage/CI matr
   than success. Thus this is a verified resumed synthesis, not an uninterrupted
   first-turn success claim. Healthy image:
   `3e27918a2fa63cf50e7bd03a5020cafdaa97ef0042efa29f6c3eb356ad08dc30`
-  (`4b3ff2be1-no-critic`). Logs `.git/remove-critic-{tests,static,capability,full-coverage}.log`.
+  (`9e40a7b37-no-critic`). Logs `.git/remove-critic-{tests,static,capability,full-coverage}.log`.
 - Previous5081 CI failed only the two Calm Prism matrix cases: the ended fixture
   deliberately leaves one tool without a result but expected Running. Its assertion
   now verifies Interrupted and no Running label, matching104X. Desktop/mobile replay
@@ -104,7 +104,7 @@ defect is corrected and retested on desktop/mobile. The closing coverage/CI matr
   **8135/8927 statements = 91.12%**, **5702/6678 branches = 85.38%**;
   targeted toolStatus mutation **38/39 = 97.44%**. Healthy image:
   `518d81de3fb5acb20c3fdc08ca030752d41773c898e0b1089cffb2cc08ed3064`
-  (`0a03cfe24-interruptedpart`). The image build is the frontend build authority;
+  (`96ff8844d-interruptedpart`). The image build is the frontend build authority;
   no additional webbuild export/build is needed, as the user clarified.
 - Replay timing: MCP104W originally showed20s after opening mid-command, then0s
   after reload. The retained start/end timestamps are06:47:03.692734448Z and
@@ -131,7 +131,7 @@ defect is corrected and retested on desktop/mobile. The closing coverage/CI matr
   or an LLM invocation; real process stopping is covered separately by MCP104W/104E.
   Evidence: `.git/authula-controls-e2e.log`. The disposable container/database is
   removed by the existing harness; no live user account was changed.
-- PWA stream lifetime correction, `c5c5053c5`: a controlled MCP A/B experiment
+- PWA stream lifetime correction, `2b07d9bad`: a controlled MCP A/B experiment
   stopped the active service worker while two real owner-scoped SSE connections
   were open. Only the proxied connection closed. Non-navigation requests now use
   the existing precache allowlist; API/SSE goes directly through the browser.
@@ -142,7 +142,7 @@ defect is corrected and retested on desktop/mobile. The closing coverage/CI matr
   static-asset caching. MCP repeated the passing OPEN/zero-error result once the
   new worker was verified active. Healthy deployed image:
   `4500b18afce261da2289318fb29834297fb4776c402bdde3bd39dcf8118202e6`
-  (`9988af0b7-pwastream`). Build, TypeScript, lint and generated-dist checks passed.
+  (`b8bd346df-pwastream`). Build, TypeScript, lint and generated-dist checks passed.
 - Live 104W in conversation `01a07fc2-fa60-7290-a0a5-eaf2fc4823eb`: child
   `w1-5f8a2cbedea2eb3c99ff4da3b56661c1` had a real sleeping Python PID50190.
   Stopped the PWA worker, then canceled through the UI (POST202, network9752).
@@ -158,7 +158,7 @@ defect is corrected and retested on desktop/mobile. The closing coverage/CI matr
   display without rewriting the original audit event. The 104R pane now displays its
   interrupted command as Annullato and its later successful command as Completato.
   Current image: `dc90462efcc27f0ba63bcfc35bdbec694333924d8a7b029bf58b42aed6a24542`
-  (`8d1ec73a9-cancelledtool`). Native Go race suites passed; four Go overlay mutations
+  (`0d27722c0-cancelledtool`). Native Go race suites passed; four Go overlay mutations
   were killed. Stryker killed **22/23 = 95.65%** for `toolStatus.ts`, now included in
   the regular mutation contract. Full Go/Postgres coverage passed at
   **34,677/40,106 = 86.4634%**, including the package policy. Full UI passed
@@ -195,7 +195,7 @@ defect is corrected and retested on desktop/mobile. The closing coverage/CI matr
   It exposed another UI correctness gap: the interrupted shell result explicitly
   says `[command cancelled]`, yet its structured tool invocation status is `ok`
   and its tile says Completed. That classification remains to be corrected.
-- CI at `d522023a5` failed 21 Web E2E cases because three mocked conversation
+- CI at `1296a6614` failed 21 Web E2E cases because three mocked conversation
   fixtures omitted the now-unconditional worker discovery stream. Their synthetic
   IDs reached the real server and returned 401/404. Add empty native SSE responses
   only for those fixture IDs; preserve strict browser-health assertions and live
@@ -206,7 +206,7 @@ defect is corrected and retested on desktop/mobile. The closing coverage/CI matr
 
 - 104Q3, 2026-09-08, conversation `01a07f06-eab6-7d19-9134-6916a6180066`,
   image `58cda375926a32d28e3f90bb6e7a113d9c4d9a2b515f9bc4f7f2d12d4957bc39`
-  (`f387ad6ca-queuedcancel`): four running jobs and fifth
+  (`1be3c816c-queuedcancel`): four running jobs and fifth
   `w5-31eb9d42da4d0f5a9440acfc47776370` queued at attempt0. Its UI stop sent
   `{job_id:"7266cf44-e8b7-4134-ba21-ba5d424d16ee",attempt_count:0}` and returned
   202 in 1948ms. Reload kept `cancel_requested:true`, no remaining Stop button,
@@ -216,10 +216,10 @@ defect is corrected and retested on desktop/mobile. The closing coverage/CI matr
   This proves pre-start cancellation, not ordinary completion of the siblings:
   the test's 150-second silent commands exceeded the configured 120-second idle
   watchdog. All four retried once, then were explicitly stopped via UI (four 202s).
-  The queued worker's empty terminal pane still said Connecting. Commit `fd7919f04`
+  The queued worker's empty terminal pane still said Connecting. Commit `e8e84959c`
   fixes that. The retest on image
   `e4bcff495d85791331bebdc1b3561b98f45081f74dd57e9d20a0fd3db729b408`
-  (`fc16e8cad-emptyactivity`) passed Italian desktop reload and English mobile reload:
+  (`6176d2553-emptyactivity`) passed Italian desktop reload and English mobile reload:
   correct empty terminal copy, retained drawer 341px at viewport 390px, no overflow.
   The first coordinator turn only searched for swarm_spawn but claimed Avviati;
   a corrective user turn was necessary to actually enqueue. This is another
@@ -250,7 +250,7 @@ defect is corrected and retested on desktop/mobile. The closing coverage/CI matr
 
 - Spike 103 records real execution, pause/resume, repeated delegation, changed context,
   failure isolation, parent steering, nested invocation identity, pane reload and SIGKILL
-  recovery. Commit `8b1c502ee` passed all 25 CI jobs and the separate workflows.
+  recovery. Commit `65f32b1d2` passed all 25 CI jobs and the separate workflows.
 - Live MCP baseline on 2026-09-08 in conversation
   `01a07e05-4f05-7ba0-ab54-0b133ab83398`: both `w1-3e1331da` and `w2-4c9e8aae`
   were actually running. The selected pane had zero inputs and only its close button.
@@ -323,7 +323,7 @@ success must not be used to mark the goal complete.
 ## First live control proof
 
 Conversation `01a07eb5-7c05-7c5a-be86-8a29a6bc212f`, image
-`d720496a0-controls104`: `w1-5336b66b3d9da4053e3a28227ae3c5a7` ran a real90-second
+`273a2cb88-controls104`: `w1-5336b66b3d9da4053e3a28227ae3c5a7` ran a real90-second
 Python command. The MCP sent two corrections during that command; both returned202,
 and replaying the second request with its same key returned202 without a third row.
 SQL showed exactly two ordered corrections, both drained at01:52:38.599UTC, and the
@@ -351,14 +351,14 @@ A later language-switch reload stalled in browser navigation (the app stayed hea
 that language-switch attempt is not counted as passed. The browser was returned to
 Italian and desktop after navigating through the login route; authenticated fetch200.
 
-Queue104Q2 on image`c499bf6c7`, conversation`01a07edc-960d-7044-8ff9-532133817025`:
+Queue104Q2 on image`12a9a9473`, conversation`01a07edc-960d-7044-8ff9-532133817025`:
 four workers ran while `w5-341a2701ecce7c60810642b82e87dc2e` stayed queued at attempt0
 across later polls. Admission is corrected. The fifth card still said In corso and
 opened a nonexistent transcript; no stop button existed before execution. Queued
 visibility and pre-start cancellation remain separate work, not passing evidence.
 
 Nested104N, conversation `01a07ed6-a753-78ed-82f6-0c226a2924ff`, depth3 on image
-`c499bf6c7`: both grandchildren were discovered before the coordinator's spawn call
+`12a9a9473`: both grandchildren were discovered before the coordinator's spawn call
 returned. MCP steered `w1-8a482f3772687e55f67fc760ed1bdedc` to JSON and stopped
 `w2-70ca1cbacf412a3c60071d9d470725f4`; both routes returned202. The coordinator's
 authentic report contained `{"value":1024,"note":"nested104N"}` and a canceled

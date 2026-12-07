@@ -9,7 +9,7 @@
 // tool round trip, a memory search that returned the whole memory for an unrelated
 // query, and a web search for a customer code that was sitting in the operator's
 // own spreadsheet. Each was found by hand, one at a time. The eval oracle that used
-// to watch this was removed in acd029d47 and nothing took its place.
+// to watch this was removed in 105220a7f and nothing took its place.
 //
 // This is deliberately NOT that oracle. There is no LLM judge and no rubric: a case
 // is a question whose answer is known, and every assertion is a machine check over

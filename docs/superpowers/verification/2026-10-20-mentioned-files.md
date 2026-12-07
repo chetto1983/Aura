@@ -4,7 +4,7 @@ Date: 2026-10-20. Plan `docs/superpowers/plans/2026-10-20-mentioned-files.md`, T
 The lab VM `192.168.101.158` ran each build through its updater; the operator asked in the
 cockpit and exported both conversations.
 
-**Verdict:** with build `1504dc5ed`, a file named with `@` reaches the model by the index's own id,
+**Verdict:** with build `0dd06b5cb`, a file named with `@` reaches the model by the index's own id,
 and the model's first call opens that id. GridCraft then reads the file's current version, and no
 tool receives the file manager's path.
 
@@ -16,7 +16,7 @@ Two conversations of 2026-10-20 named `@file:"/prove-craft/Financial_Sample.xlsx
 workbook another conversation had left open. That copy was taken at 09:03:06, and the library file
 changed at 09:03:57.
 
-## Run 1 — build `85cfe66ba` (Task 1)
+## Run 1 — build `14992749b` (Task 1)
 
 Conversation `01a158d1-…`, 10:18 UTC, `deepseek/deepseek-v4.1-flash-1017`:
 `@file:"/prove-craft/Financial_Sample.xlsx" apri il file e dimmi cosa vedi`.
@@ -29,7 +29,7 @@ Conversation `01a158d1-…`, 10:18 UTC, `deepseek/deepseek-v4.1-flash-1017`:
   `SearchDocumentID(identity, "s3", key)`, which is exactly the id the model found by searching.
   Task 1 had assumed an asset row without checking one existed.
 
-## Run 2 — build `1504dc5ed` (Task 3)
+## Run 2 — build `0dd06b5cb` (Task 3)
 
 Conversation `01a158ea-a269-7c9a-8fd5-083e10c7f3b1`, 10:45 UTC, `gemma4:31b-cloud`:
 `@file:"/prove-craft/Financial_Sample.xlsx" aprilo e dimmi cosa vedi`.

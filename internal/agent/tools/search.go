@@ -462,7 +462,7 @@ func (ts *ToolSearch) rankFreeText(query string, limit int) []Tool {
 // always-loaded manifest slot at mount (bridge_deferral.go), so the same tool is
 // deferred in one deployment and loaded in the next. Indexing only the deferred set
 // tied findability to that slot arithmetic, and on 2026-08-31 memory took slot 2
-// (39c677d87) and fell out of this index: `tool_search("memory")` answered "no
+// (21670baff) and fell out of this index: `tool_search("memory")` answered "no
 // matching tools" and sent the model off to install a skill for a capability sitting
 // in its own manifest. Discovery answers what EXISTS; whether the schema still needs
 // loading is a property of the answer, not a filter on the question.

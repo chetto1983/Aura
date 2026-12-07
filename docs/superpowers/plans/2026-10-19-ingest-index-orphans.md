@@ -79,5 +79,5 @@ of the bucket for two consecutive cycles, so Documenti never lists a file the bu
   `esempio.md`, its passage is still there, and the ingest log carries nine `[audit] ORPHAN … removed`.
   The operator had meanwhile uploaded six files, and five of them stayed indexed too.
 - [x] Documenti in the cockpit lists only files the bucket holds: seven, once the image indexed
-  through the host mapping (`af5f02281`).
+  through the host mapping (`ce22ae591`).
 - [x] `docs/superpowers/verification/2026-10-19-ingest-index-orphans.md`.

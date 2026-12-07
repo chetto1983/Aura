@@ -40,7 +40,7 @@ The operator chose SVAR, keeping Atomic CRM's UX where Relaticle can back it (Ta
 
 ## Tree and stack
 
-- Tree: `c86f8ee` (the routes), then `4371ee3` (`include` on lists), `cce6d43` (`getJSON`
+- Tree: `c5f7228` (the routes), then `bbf0d9f` (`include` on lists), `6fe3489` (`getJSON`
   carries the server's code), and the SVAR surface committed with this file.
 - Stack: the local model-in-the-loop stack (`.claude/skills/aura-model-in-the-loop`), with
   `aura serve` on a disposable database, the `crm` recipe mounted (39 tools), Relaticle 3.14.1
@@ -66,9 +66,9 @@ writes is not a total the CRM computed.
 
 | Finding | Where | Fixed |
 |---|---|---|
-| A person's list row had no company name: lists returned only `company_id` | `crm_api.go` | Relaticle's list tools take `include`; the route passes it (`4371ee3`) |
+| A person's list row had no company name: lists returned only `company_id` | `crm_api.go` | Relaticle's list tools take `include`; the route passes it (`bbf0d9f`) |
 | Relaticle's counts are camelCase (`peopleCount`), which the relation pattern refused | `crm_api.go` | the pattern admits camelCase after a lower-case first letter |
-| A 503 `crm_unavailable` read as "the CRM could not be read" | `web/src/api/json.ts` | `getJSON` throws `httpErrorFrom(res)` (`cce6d43`), test in `json.test.ts` |
+| A 503 `crm_unavailable` read as "the CRM could not be read" | `web/src/api/json.ts` | `getJSON` throws `httpErrorFrom(res)` (`6fe3489`), test in `json.test.ts` |
 | The page scrolled sideways and pushed the record panel off screen | `web/src/crm/*` | `min-w-0` on the flex chain |
 | SVAR Kanban with `readonly` ignores a click on a card (its handler returns on `t.readonly`) | `CRMPipeline.tsx` | the card's content is a button that opens the record |
 | "1 trattative" | `resources.crm.ts` | i18next plurals (`_one` / `_other`) |
@@ -111,8 +111,8 @@ writes is not a total the CRM computed.
 
 # Task 2: Contatti and Aziende, written from the cockpit
 
-Tree: `1ae3c56` (POST and PATCH `/api/crm` for people and companies), `035aad7` (`include` up to
-8 relations: a company's panel reads six), `6f48ec9` (the surface). Same local stack as Task 1,
+Tree: `3be3228` (POST and PATCH `/api/crm` for people and companies), `174fb8d` (`include` up to
+8 relations: a company's panel reads six), `3db33a0` (the surface). Same local stack as Task 1,
 the daemon restarted on the new bundle.
 
 ## Atomic CRM's UX, on SVAR
@@ -172,7 +172,7 @@ Screenshots (1440×900, deviceScaleFactor 2), sent to the operator in the sessio
 
 | Finding | Fixed |
 |---|---|
-| A company's panel asked for six relations; the route allowed five, 400 | `crmMaxIncludes = 8` (`035aad7`) |
+| A company's panel asked for six relations; the route allowed five, 400 | `crmMaxIncludes = 8` (`174fb8d`) |
 | Links in the record were pale and not underlined, so they did not read as links | underline in the accent colour |
 | A long name or subtitle was cut on one line | `line-clamp-2` |
 | The company showed twice in a person's panel (header and related list) | only in the header |
@@ -207,7 +207,7 @@ in the cockpit.
 
 # Task 3: Trattative, the pipeline and the deal form
 
-Tree: the Task 3 commit on `1a2bd56`. Same local stack (Relaticle 3.14.1 on Postgres 18.7,
+Tree: the Task 3 commit on `b4ec722`. Same local stack (Relaticle 3.14.1 on Postgres 18.7,
 `aura serve` on `aura_e2e`, the hand model), the daemon restarted on each new bundle.
 
 ## What Atomic CRM's pipeline gave the task
@@ -277,7 +277,7 @@ Screenshots (1440×900, deviceScaleFactor 2), sent to the operator in the sessio
 
 # Task 4: Notes and tasks on a record
 
-Tree: the Task 4 commit on `c9dd0ef`. Same local stack (Relaticle 3.14.1 on Postgres 18.7,
+Tree: the Task 4 commit on `1352d1a`. Same local stack (Relaticle 3.14.1 on Postgres 18.7,
 `aura serve` on `aura_e2e`, the hand model), the daemon restarted on each new bundle.
 
 ## Measured before the UI
@@ -338,7 +338,7 @@ Screenshots (1440×900, deviceScaleFactor 2), sent to the operator in the sessio
 
 # Task 5: Delete, and the closing run
 
-Tree: the Task 5 commit on `738e492`. Same local stack, the daemon restarted on each new bundle.
+Tree: the Task 5 commit on `837bd89`. Same local stack, the daemon restarted on each new bundle.
 Two identities: the operator and Carla, each with their own cockpit session.
 
 ## Measured before the UI

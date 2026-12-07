@@ -3,25 +3,25 @@
 **Status (2026-10-25):** DONE. Accepted on the lab VM, and closed on Aura's verdict that the contract
 is clear: quoting is an explicit rule it can follow, and unquoted names are a later improvement, not
 a reason to widen the floors.
-- Tasks 1–5 are on master: `d92a5b921`, `815519a0d`, `6beb4eef8`, `f1562629c`, `4614dc874`.
+- Tasks 1–5 are on master: `5dd076da3`, `d358a3fc2`, `4adda10a0`, `900ba52d0`, `8b42e41f5`.
 - Task 6 Steps 1–3 are done. One review gave "with fixes", and its fixes are on master in five commits,
-  `11998bdb5`…`a062464f8`. The gates are green at master's tip, with the exceptions under "Local
+  `c5a9a8cd0`…`9141f4a52`. The gates are green at master's tip, with the exceptions under "Local
   baseline".
-- Pushed with master's `3ed81a0b2`, CI green on that SHA; the VM runs it since 17:51Z.
+- Pushed with master's `f4694fba8`, CI green on that SHA; the VM runs it since 17:51Z.
 - Steps 4–6 are done: `docs/superpowers/verification/2026-10-25-document-exact-terms-lab-vm.md` and
   the PRD's "Exact terms admit and rank first (measured 2026-10-25)".
 - `complex_qrels.json` before and after is not run: the operator waived it on 2026-10-25 ("basta aura
   e te"), so Aura's agent and Claude validate on the lab VM's library. Re-seeding the complex
   identity would have needed the whole ingest pipeline.
 - Aura's two frictions from that validation are fixed in "fix(documents): say which terms a search
-  checked word for word" (`98ab451a4`): the response names the terms it checked verbatim, and the
+  checked word for word" (`60689cb6c`): the response names the terms it checked verbatim, and the
   description says what score 0 means. Aura re-checked both on the VM.
 - Next, in the operator's order: slice 2, the embeddings on `openai-go`; unquoted names wait for the
   judge, slice 3.
 
 Operator's decisions on 2026-10-25:
 - the order: exact terms first, then the embeddings on `openai-go`, then the judge ("VA BENE");
-- exact terms from structured signals only ("PROCEDI", spec decision 1 as amended in `acbcc8325`);
+- exact terms from structured signals only ("PROCEDI", spec decision 1 as amended in `7605b2afd`);
 - the local ArcadeDB moves to the pinned 26.10.2 ("26.10.1 PASSA ALLA 26.10.2").
 
 > **For agentic workers:** the code below is already the implementation. It was built and verified in
@@ -338,15 +338,15 @@ Scratch commit `f2c3f50d3`, `feat(tools): tell the agent to quote a name that mu
 ### Task 6: land, measure, record, accept
 
 - [x] **Step 1: Land the verified commits on master** through lefthook, in order (landed as
-  `d92a5b921`, `815519a0d`, `6beb4eef8`, `f1562629c`, `4614dc874`):
+  `5dd076da3`, `d358a3fc2`, `4adda10a0`, `900ba52d0`, `8b42e41f5`):
   ```bash
   git cherry-pick 308ba82d3 ae6324634 2df8c7692
   git cherry-pick -n 993c9bb01 b65012631
   git commit   # Task 4's message, from `git log -1 --format=%B 993c9bb01`
   git cherry-pick f2c3f50d3
-  git diff b65012631 HEAD -- $(git diff --name-only e3e562cac b65012631)   # expected: empty
+  git diff b65012631 HEAD -- $(git diff --name-only 781a241ab b65012631)   # expected: empty
   ```
-  Master has moved since `e3e562cac`, but no commit after it touches these 31 files (checked
+  Master has moved since `781a241ab`, but no commit after it touches these 31 files (checked
   2026-10-25), so the picks apply cleanly.
 - [x] **Step 2: Gates, in WSL, on master** (for the review fixes, in the isolated worktree at their
   tip, because master's tree held a parallel session's half-edited `cmd/aura`):

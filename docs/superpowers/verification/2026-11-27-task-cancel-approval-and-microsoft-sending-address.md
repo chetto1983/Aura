@@ -1,7 +1,7 @@
 # Live check: foreign task cancel approval (7a) and Microsoft sending address (7c)
 
 Date: 2026-11-27. Lab VM, after the operator applied the update:
-- aura `03e78459c`, which contains 78c2e77c8..231143339;
+- aura `8907f69fc`, which contains b16bac69a..231143339;
 - aura-pim-mcp `68f8935`.
 
 The updater replaced the PIM after aura started and restarted aura once to remount it, as designed (third live run

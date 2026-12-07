@@ -17,7 +17,7 @@ Given mail-mcp (martinzarfl, Node/TS, stdio) built at `D:/tmp/mail-mcp` and a `m
 ## Research
 
 - mail-mcp: Node 22 / TypeScript, `npm install && npm run build` → `dist/index.js`, stdio default. Config = env vars `SMTP_{HOST,PORT,USER,PASS,FROM}` + `IMAP_{HOST,PORT,...}` (IMAP defaults to SMTP values). 16 tools.
-- Pre-spike discovery: the managed-config registry (`~/.aura/mcp/servers.json`), `aura mcp` CLI (incl. `doctor`), and boot mounting (`buildRegistryWithMCP`, `cmd/aura/main.go:104`) already exist (Codex commit `ae11737a`) — the spike rides them instead of new `AURA_MCP_*_SERVER` env vars.
+- Pre-spike discovery: the managed-config registry (`~/.aura/mcp/servers.json`), `aura mcp` CLI (incl. `doctor`), and boot mounting (`buildRegistryWithMCP`, `cmd/aura/main.go:104`) already exist (Codex commit `d8e9034b`) — the spike rides them instead of new `AURA_MCP_*_SERVER` env vars.
 
 ## How to Run
 

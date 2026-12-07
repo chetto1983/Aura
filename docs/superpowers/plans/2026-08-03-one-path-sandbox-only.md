@@ -1,9 +1,9 @@
 # One path: every tool runs in the box
 
-**Status (2026-10-26): COMPLETE.** Steps 1–2 landed in `0d76f84a8`. Step 3 is closed as
+**Status (2026-10-26): COMPLETE.** Steps 1–2 landed in `7b1215601`. Step 3 is closed as
 measured: LibreOffice is gone and poppler stays. Node/npm, uv and python3 stay too, because they
 have live callers in the aura container that this plan did not list: stdio MCP preparation and
-launch (amendment #211), `npx skills add`, and skill snippets. `0d76f84a8`'s own message had
+launch (amendment #211), `npx skills add`, and skill snippets. `7b1215601`'s own message had
 already said so. The npm and uv caches serve those callers; the dead pip cache is removed.
 Steps 4–5 have their evidence, and PRD §12 records the one path. The 699 live run was never
 recorded. The operator chose this close ("Registra e chiudi"). Record:

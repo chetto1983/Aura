@@ -277,7 +277,7 @@ into one plan; (b) gates the rest.
 - It does not size the appliance disk requirement. Targets are clean Ubuntu Server. The
   27.43 GB of images and 16.4 GB of volumes measured on this dev host are an upper bound for
   a machine that has pulled everything, not a floor for an appliance.
-- It does not address the first-run MCP remount defect fixed in `0be6d243e`; an appliance
+- It does not address the first-run MCP remount defect fixed in `ed3063a2b`; an appliance
   installed before that fix reaches an edge image still needs one restart after the wizard.
 
 ## Corrections to v1

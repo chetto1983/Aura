@@ -4,18 +4,18 @@
 operator replaced the scored run with the agent's check. Its boxes had never been ticked; they are now,
 so the plan no longer reads as open.
 
-**Status (2026-10-23):** PARTIAL. Task 0 measured in ffa66d6a9
-(`verification/2026-10-18-document-fields-mirror.md`); T1-T12 in 2c9923ec3..dfc4f5e13; Task 13
-steps 1-6 in 28fa1f13d..4a46a87e2 (`verification/2026-10-18-document-fields.md`, final review's
-fixes c65598a2a..4d66b7008), on master. Open: step 7, the operator's run on the lab VM, where the
+**Status (2026-10-23):** PARTIAL. Task 0 measured in 1bcfbc230
+(`verification/2026-10-18-document-fields-mirror.md`); T1-T12 in 7d971ce41..dfc4f5e13; Task 13
+steps 1-6 in a7cae05ab..4a46a87e2 (`verification/2026-10-18-document-fields.md`, final review's
+fixes 8f6cc7ebc..4d66b7008), on master. Open: step 7, the operator's run on the lab VM, where the
 real agent picks the filters from the operator's words; the dev-stack run wrote them into the set.
-Step 7 was measured on 2026-10-23 on d46cedab6 (`verification/2026-10-23-document-fields-lab-vm.md`):
+Step 7 was measured on 2026-10-23 on 049efe20c (`verification/2026-10-23-document-fields-lab-vm.md`):
 - **Below the gate.** The score is 9.44 against the 9.8 gate: 23 of 25 exact sets, and the
-  extractor's proposals are 14/14 since 2fa2df738.
+  extractor's proposals are 14/14 since a8259b1fd.
 - **Why.** The two tag questions fail because the agent never sees the operator's tag list. How it
   learns the lists is the operator's decision, before the next run.
 - **Closed by the operator's decision, 2026-10-23.**
-  - The lists landed in plan `2026-10-23-document-search-lists.md`, up to 489815bf7.
+  - The lists landed in plan `2026-10-23-document-search-lists.md`, up to 1c275eb41.
   - The operator replaced the scored re-run with the agent's own check of its tools ("non serve fare
     25 domande"). Its record is `verification/2026-10-23-document-search-lists-lab-vm.md`.
   - The agent reports the frictions resolved, with four residuals. No 9.8 score was produced.

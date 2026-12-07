@@ -1,7 +1,7 @@
 # Index rows whose object is gone leave the index: verification
 
 Date: 2026-10-19. Spec `docs/superpowers/specs/2026-10-19-ingest-index-orphans-design.md`, fix
-`4c552b994`, and the ingest's host mapping `af5f02281`. Both were published as edge and applied on
+`0702ec8f2`, and the ingest's host mapping `ce22ae591`. Both were published as edge and applied on
 the lab VM `192.168.101.158` by its updater.
 
 **Verdict:** the nine documents Documenti listed without a file left the index on the first live
@@ -10,7 +10,7 @@ image upload that had failed was indexed. The index now holds one row per object
 
 ## Before
 
-Identity `448ddbe1-…`, after `6a1847515` put back its bucket:
+Identity `448ddbe1-…`, after `f0521a361` put back its bucket:
 - **The bucket** held 0 objects. The **index** held 10 `IndexedDocument` rows: nine dated
   2026-10-09 to 2026-10-11, restored from the 2026-10-13 backup, plus `esempio.md` (18:56 today).
 - **CocoIndex's state** `/state/448ddbe1-…/coco.db` sat on a volume created 2026-10-14 09:10, the
@@ -49,7 +49,7 @@ Identity `448ddbe1-…`, after `6a1847515` put back its bucket:
 - Integration, against a real ArcadeDB: rows written in CocoIndex's own `MERGE` shape for two keys;
   removing one key left only the other key's rows (`test_arcade_integration.py`).
 - The ingest suite inside `aura-ingest:local`: 268 passed. `make ingest-test` had lacked the `/eval`
-  mount since 2026-10-17 (`39b20735d`). Ruff was clean, and so were the pre-commit and pre-push hooks.
+  mount since 2026-10-17 (`cfbf1cc54`). Ruff was clean, and so were the pre-commit and pre-push hooks.
 
 ## Not shown here
 

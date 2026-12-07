@@ -138,7 +138,7 @@ async function waitForDeliveredMail(request: APIRequestContext, subject: string)
     .toBe(subject);
 }
 
-// The shipped sidecars take no consent: Aura mints their tokens itself (379f41c06,
+// The shipped sidecars take no consent: Aura mints their tokens itself (8d2a011f6,
 // cmd/aura/mcp_oauth_provider.go selfIssuedReason), so the panel says why and offers no
 // Connect, and each server is healthy with no one having authorized anything.
 const selfIssuedReason =

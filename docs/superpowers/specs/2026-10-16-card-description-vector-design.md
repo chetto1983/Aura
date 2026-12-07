@@ -1,6 +1,6 @@
 # Document cards: embed what describes the file
 
-Proposed on 2026-10-16 at `0c48e281d`. The operator approved the five-point direction in
+Proposed on 2026-10-16 at `f759f152d`. The operator approved the five-point direction in
 conversation that day ("vai"), and this written spec the same day. Decisions 3 and 5 were
 amended while planning; each says how.
 
@@ -43,11 +43,11 @@ notice or the trailer was measured on five question sets:
 **2. Source files carry a false caveat.** 5,046 of the 5,983 cards over Aura's own sources say
 "Aura did not read this file at ingest: nothing here describes its contents."
 - filecard has no handler for `.go`, `.ts` and the other source extensions.
-- The ingest has read those files directly as passages since ed4126f86.
+- The ingest has read those files directly as passages since 1a0e62e5a.
 
 **3. Source files cannot be uploaded.** `supportedDocumentExt` (`internal/documents/extensions.go`)
 is the gate the CLI, Telegram and cockpit uploads share. It holds no source extension, so the
-reader of ed4126f86 only sees files dropped into the bucket directly.
+reader of 1a0e62e5a only sees files dropped into the bucket directly.
 
 **4. An encrypted PDF's metadata reaches the card as ciphertext.**
 - `scheda_sick.pdf` is RC4-encrypted with an owner password only, so it opens without one.
@@ -179,7 +179,7 @@ When a PDF's trailer declares `/Encrypt`, filecard skips the Info strings. The t
 from the first text block, as it does for a PDF with no metadata. A plaintext XMP packet is still
 read: one stored with `/EncryptMetadata false` is the truth, and ciphertext XMP is not XML, so it
 yields nothing. The SICK datasheet now cards as "Titled: DATA SHEET" (amended 2026-10-16,
-a70640dad). This is a correctness fix:
+2b55769be). This is a correctness fix:
 ciphertext in a card is wrong whatever it does to ranking. Reading the decrypted metadata through
 poppler's `pdfinfo` is the alternative. It is left out because it adds a second process per PDF
 for a field the first text block usually carries.

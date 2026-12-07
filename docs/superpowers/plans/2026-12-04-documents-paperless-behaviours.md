@@ -127,7 +127,7 @@ tasks after it.
   3. Each detail page lists the other.
   4. The "Duplicati" filter shows exactly the two.
   - Record it in `docs/superpowers/verification/2026-12-0X-documents-duplicates.md`.
-**As built (2026-12-04, `327443b`):**
+**As built (2026-12-04, `0b95162`):**
 - **HAVING:** refused, as the docs' `SELECT` grammar has no such clause. The subquery form is in
   `internal/docfields/duplicates.go`.
 - **Wire name:** the filter is `duplicates=true`, like `needs_review=true`, not `duplicates=only`.
@@ -180,7 +180,7 @@ tasks after it.
 - [x] **Green, then commit:** `feat(documents): similar documents from MLT and the dense leg`.
 - [x] **E2E:** on the fixture identity, open the supply contract: "Simili" shows the
   specification first. Record it in `2026-12-0X-documents-similar.md`.
-**As built (2026-12-05, `4fbd38f`):**
+**As built (2026-12-05, `702bd62`):**
 - **What ships:** the dense leg alone. Recall@3 / MRR on 15 pairs: dense 0.789 / 0.922, More Like
   This 0.533 / 0.642, `vector.fuse` 0.578 / 0.754, RRF per document 0.600 / 0.766. `vector.fuse`
   sums per passage RID, and the two legs rarely return the same passage, so it cannot add up
@@ -226,7 +226,7 @@ tasks after it.
 - [x] **Green, then commit:** `feat(documents): notes on a document`.
 - [x] **E2E:** add a note, find the document with `note=`, see the note in the history, delete
   it. Record it in `2026-12-0X-documents-notes.md`.
-**As built (2026-12-05, `1d6231d` and the commit after it):**
+**As built (2026-12-05, `56834dc` and the commit after it):**
 - **Note events:** field `note`, value key the note's text, action `set` or `removed`, so the
   history reads "Nota: <text> — impostato da te" with no new action.
 - **Where the tab is:** a "Note" tab of its own, not a section of the details: the details are a
@@ -263,7 +263,7 @@ tasks after it.
 - [x] **Green, then commit:** `feat(documents): search hits show their matching passage`.
 - [x] **E2E:** a content search for "penale contratto" shows the clause with both words marked.
   Record it in `2026-12-0X-documents-search-snippets.md`.
-**As built (2026-12-05, `740cfd5` and the commit after it):**
+**As built (2026-12-05, `91f8822` and the commit after it):**
 - **E2E query corrected:** the content search quotes the query as one Lucene phrase
   (`library_search.go`), and no fixture holds "penale contratto" in sequence: measured on the
   fixture corpus, the phrase finds nothing. The run searches "penale giornaliera", which the supply
@@ -398,7 +398,7 @@ So the trash is built, and no gate is added.
 - **While the detail saves:** its buttons are disabled, and so are their keys.
 - **Bug fixed on touch:** the library's search lost keys typed fast, because the input was bound
   to the route. `DocumentSearchBox.tsx` keeps its own text and hands each change to the route.
-  Commit `4a354d9`.
+  Commit `a025daa`.
 - **Tests:** `shortcuts.test.ts`, `DocumentShortcuts.test.tsx`, `DocumentSearchBox.test.tsx`.
 - **E2E:** `web/e2e/documents-shortcuts-live.spec.ts`, in CI's live documents step.
 - **Verification:** `docs/superpowers/verification/2026-12-05-documents-shortcuts.md`.

@@ -12,7 +12,7 @@ The F1 production TypeScript change is the guard in
 `web/src/documents/useDocumentWorkspace.ts`. The embedded `internal/webui/dist` was rebuilt
 once after the source fix, then held unchanged while the controller built and applied the
 Linux binary. The live runtime was the existing local stack at `http://127.0.0.1:9080`,
-using the controller's temporary `ed760a1f5+dirty` binary with those rebuilt assets.
+using the controller's temporary `3cdcb57e7+dirty` binary with those rebuilt assets.
 
 ## TDD and scope
 
@@ -44,7 +44,7 @@ AURA_E2E_ORIGIN=http://127.0.0.1:9080 AURA_E2E_LIVE_DOCUMENTS=1 \
 ```
 
 The F1-only artifact run passed **1/1**, exit 0, **25.0 seconds**. A later run retained the
-same successful F1 case in **19.6 seconds** against `ec4cf56e2+dirty`, before the independent
+same successful F1 case in **19.6 seconds** against `421a9f44d+dirty`, before the independent
 sidebar keyboard fixes; that case's explicit screenshot and JSON remain at the paths below.
 A disposable identity was created
 through the normal administrator UI, signed in through Authula, and completed the standard
@@ -91,7 +91,7 @@ unchanged. The user's subsequent sidebar-delete request required additional sour
 and its own final full run; that consolidated evidence is recorded in
 `2026-10-22-paperless-saved-view-delete.md`.
 
-The previously completed global Stryker measurement at `ed760a1f5` remains applicable to
+The previously completed global Stryker measurement at `3cdcb57e7` remains applicable to
 its unchanged configured mutation scope: **81.22%**, above its unchanged 70% break threshold.
 `useDocumentWorkspace.ts` is outside that configured scope, and no configured mutant source
 or mutation configuration changed. This is not a new global mutation measurement; the F1

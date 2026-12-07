@@ -259,7 +259,7 @@ namespace `import-wizard-new`, in the 3.14.1 image too. Its 65 strings were stil
 
 ## Task 3: the skill, the backup, the closing run (2026-12-05)
 
-Run in this session's cloud container, not on the lab VM. Tree `6362963`; the CRM image
+Run in this session's cloud container, not on the lab VM. Tree `13da4b9`; the CRM image
 `aura-crm:green`, built from it.
 
 ### The skill and the prompt

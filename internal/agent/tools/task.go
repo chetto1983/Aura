@@ -16,7 +16,7 @@ import (
 // TaskTool is the ONE scheduling verb the model sees (D-09/D-11). A single entry —
 // name "task" — fronts the whole scheduler grammar via an `action` enum
 // (schedule|list|cancel|run_now) dispatched through an ActionRouter, replacing the
-// pre-rewrite 587-LOC five-tool god-class. D-11 made it non-deferred; 82dc4706e
+// pre-rewrite 587-LOC five-tool god-class. D-11 made it non-deferred; 650f987d2
 // (2026-07-30) deferred it on measurement (795 tokens on every turn for a verb a
 // fraction of turns use), so the roster line and tool_search's BM25 over this spec
 // are the only two ways the model reaches it — the Summary and Description must

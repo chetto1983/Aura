@@ -1,6 +1,6 @@
 # Ingest embeddings: no more requests than the embedder has slots
 
-Proposed on 2026-10-17 at `abc97e7`.
+Proposed on 2026-10-17 at `7a593ce`.
 - **Requested by the operator,** after the workbook-row slice stopped on its own gate
   ("Prima la raffica"). That slice is `2026-10-17-workbook-row-passages.md`, at Task 5.
 - **Approved by the operator on 2026-10-17** ("Approvata, scrivi il piano e procedi con
@@ -113,7 +113,7 @@ None.
 ## Acceptance
 
 1. **Reproduce first, with time.**
-   - Re-run the failing arm-A complex upgrade at `5d0a81a`, with a timestamp and the in-flight
+   - Re-run the failing arm-A complex upgrade at `53a5929`, with a timestamp and the in-flight
      count on every `[embed]` line.
    - It must time out again.
    - Record the peak in flight.
@@ -123,7 +123,7 @@ None.
    - The bound falls back to 1 when `/props` fails.
    - A hosted route stays unbounded.
    - A pass with a CocoIndex error exits 1.
-   - The suite stays green: 228 at `5d0a81a`.
+   - The suite stays green: 228 at `53a5929`.
 3. **The same upgrade, fixed.** The same volumes and the same two workbooks must pass with:
    - zero timeouts;
    - every row passage written;

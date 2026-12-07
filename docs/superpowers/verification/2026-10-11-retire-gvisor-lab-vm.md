@@ -7,7 +7,7 @@ inspect`, `docker ps`, `grep`, `jq`, `journalctl`, one `curl` to `/healthz`).
 
 ## Before the update (13:43 UTC)
 
-- `aura` ran revision `36a6baa4d` (the `installer-v0.2.10` commit), started at 11:56.
+- `aura` ran revision `7fbeaa43c` (the `installer-v0.2.10` commit), started at 11:56.
 - `/opt/aura/compose.yaml` still carried `runtime: ${AURA_RUNTIME:-runc}` on the `aura` service,
   and the installed `/etc/systemd/system/aura.service` mentioned gVisor 9 times (its comment block
   on installing `runsc`).
@@ -16,9 +16,9 @@ inspect`, `docker ps`, `grep`, `jq`, `journalctl`, one `curl` to `/healthz`).
 
 ## After the update
 
-`081fba106` was pushed after that read. Its `:edge` image was published, and the updater's timer
+`838b053c9` was pushed after that read. Its `:edge` image was published, and the updater's timer
 pulled it and applied the payload at 13:51 with no operator action; `aura` restarted at
-13:51:52Z on revision `081fba106`.
+13:51:52Z on revision `838b053c9`.
 
 | Check | Result |
 |---|---|
@@ -37,7 +37,7 @@ The caddy, ingest and cloudflared restart came about 15 seconds after `aura`, an
 At 14:21 UTC GitHub flagged the `chetto1983` account ("owner marked spammy" on every cancelled
 Actions job). From 14:22:49 the VM's updater fails with `error from registry: denied`, and an
 anonymous pull of `ghcr.io/chetto1983/aura:edge` returns 403. The stack measured above keeps
-running on `081fba106`; the release commit `64ec61820`, which changes only the wizard's version,
+running on `838b053c9`; the release commit `125bf49e3`, which changes only the wizard's version,
 never reached it. The VM boots with `AURA_PULL_POLICY=always`, so while the flag stands a restart of
 `aura.service` would likely fail to pull; that was not tried.
 

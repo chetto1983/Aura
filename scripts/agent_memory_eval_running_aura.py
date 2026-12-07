@@ -107,7 +107,7 @@ def run_running_aura_conversation(repo: pathlib.Path, timeout_seconds: int) -> d
     recall_conversation = client.create_conversation(f"Phase 49 natural recall {token}")
     # The opening question stays deliberately NATURAL: nothing in it names a tool or a
     # mode, so the scenario keeps testing whether the agent reaches for
-    # memory_recall {"mode":"recent"} on its own -- the exact behaviour 9b616887 fixed,
+    # memory_recall {"mode":"recent"} on its own -- the exact behaviour 40f960b7 fixed,
     # and the one a more prescriptive prompt would stop measuring.
     #
     # The citation clause is what was added, and only because the proof needs it.

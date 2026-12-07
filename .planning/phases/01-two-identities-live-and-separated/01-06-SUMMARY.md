@@ -135,7 +135,7 @@ production auth-wiring bug this plan's own dry-running found and fixed.**
   headlessly-automatable half of D-15's first login (TOTP enrollment via `/totp/enable` +
   `/totp/verify`), seeds each identity's own document, and races two concurrent
   `POST /agent/run` conversations into one fixed `artifacts/musr-live-run/` directory.
-- `scripts/musr_live_run_assert.go` (TDD: RED `6711f253f`, GREEN `69b0caf30`) is the blocking
+- `scripts/musr_live_run_assert.go` (TDD: RED `db6c1a9b8`, GREEN `873436885`) is the blocking
   machine-checkable half — completion, authentication, required tools, expected-token,
   cross-read, and timing overlap, reusing `internal/agenteval.Case.Check` verbatim for the
   token/tool assertions. Five committed fixture pairs prove it fails exactly the way it
@@ -164,18 +164,18 @@ production auth-wiring bug this plan's own dry-running found and fixed.**
 Executed in dependency order (Task 2's fixtures needed Task 1's transcript schema to target,
 but Task 2 was written and TDD-gated first per the plan's own <tasks> ordering):
 
-1. `6711f253f` — `test(01-06)`: RED — fixtures + failing stub for the assert script
-2. `69b0caf30` — `feat(01-06)`: GREEN — implement the assert script's six assertions
-3. `dfd46cc6b` — `feat(01-06)`: the harness (Task 1), unverified against a live run at commit time
-4. `76a73714e` — `docs(01-06)`: rubric runbook + evidence file (Task 3, partial — honestly blocked)
-5. `7a6f86b0a` — `fix(01-06)`: wire `session.auth` to the TOTP plugin's actor-required routes
+1. `db6c1a9b8` — `test(01-06)`: RED — fixtures + failing stub for the assert script
+2. `873436885` — `feat(01-06)`: GREEN — implement the assert script's six assertions
+3. `c6dd51125` — `feat(01-06)`: the harness (Task 1), unverified against a live run at commit time
+4. `2f42bffc4` — `docs(01-06)`: rubric runbook + evidence file (Task 3, partial — honestly blocked)
+5. `2d43b0d6c` — `fix(01-06)`: wire `session.auth` to the TOTP plugin's actor-required routes
    (the production bug fix)
-6. `94c38c1b3` — `fix(01-06)`: six live-measured fixes to the harness, real run passing
-7. `58d6dfa4b` — `docs(01-06)`: record the real scored live run (Task 3, complete)
+6. `3a9980c40` — `fix(01-06)`: six live-measured fixes to the harness, real run passing
+7. `79911c0f8` — `docs(01-06)`: record the real scored live run (Task 3, complete)
 
 **Plan metadata:** this commit (docs: complete plan)
 
-`git rev-list --count def54f15a..HEAD` measures 18 commits since this plan's base — the other
+`git rev-list --count 23b712d31..HEAD` measures 18 commits since this plan's base — the other
 11 are a concurrent non-GSD session's work (dependency/TypeScript-migration commits), not
 this plan's; no file overlap occurred and every commit above staged explicit paths.
 
@@ -215,7 +215,7 @@ all-ignore-tagged commit**
 - **Fix:** gated the existing glob check on an additional `go list "./$dir"` success check.
 - **Files modified:** `scripts/vet-staged.sh`, `scripts/lint-staged.sh`
 - **Verification:** the RED commit passed cleanly through the pre-commit hook after the fix.
-- **Committed in:** `6711f253f`
+- **Committed in:** `db6c1a9b8`
 
 **2. [Rule 1 - Bug] `internal/webauth/authula.go` — `/totp/enable` and siblings could never
 authenticate a real session**
@@ -229,13 +229,13 @@ authenticate a real session**
 - **Files modified:** `internal/webauth/authula.go`
 - **Verification:** `go build/vet/test ./internal/webauth/...` clean; live-measured —
   `POST /totp/enable` now returns 200 with a real secret for a freshly signed-in identity.
-- **Committed in:** `7a6f86b0a`
+- **Committed in:** `2d43b0d6c`
 
 **3. [Rule 3 - Blocking] Six further live-measured harness bugs** (precondition false
 negative on store-resolved settings, WSL→Ollama unreachability, ArcadeDB/Garage
 compose-internal-DNS defaults, wrong default `-operator`, curl cookie-jar merge bug, session
 renewal invalidating a stale bash variable, missing `agent.run` capability, missing
-`Idempotency-Key` on thread creation) — see commit `94c38c1b3`'s own message for full detail
+`Idempotency-Key` on thread creation) — see commit `3a9980c40`'s own message for full detail
 on each; all found and fixed by actually running the harness against the live stack, per the
 plan's own "run it for real" mandate.
 
@@ -290,6 +290,6 @@ remains before the phase itself can close:
 ## Self-Check: PASSED
 
 All 11 created files verified present on disk with `[ -f ]`. All 8 task commit hashes
-(`6711f253f`, `69b0caf30`, `dfd46cc6b`, `76a73714e`, `7a6f86b0a`, `94c38c1b3`, `58d6dfa4b`,
-`c6b4de90e`) verified in `git log --oneline --all`. `bash -n scripts/musr_live_run.sh` and
+(`db6c1a9b8`, `873436885`, `c6dd51125`, `2f42bffc4`, `2d43b0d6c`, `3a9980c40`, `79911c0f8`,
+`e36cd0b86`) verified in `git log --oneline --all`. `bash -n scripts/musr_live_run.sh` and
 `go vet ./... && go build ./...` re-confirmed clean at write time.

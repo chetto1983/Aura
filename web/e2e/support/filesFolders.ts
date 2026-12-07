@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
-// The Documents mode opens on the archive overview (b237f0c); the file manager is the
+// The Documents mode opens on the archive overview (ab65d0c); the file manager is the
 // "Files / folders" destination of the documents navigation, which a desktop shows in the side
 // rail and a phone behind the toolbar's navigation button.
 

@@ -60,7 +60,7 @@ function asResetInterval(value: string): ResetInterval {
  *
  * A cap is cap-space and always two decimals. A SPEND is not: migration 0124 widened
  * aura.cache_metrics.cost_usd to numeric(24,12) precisely because a measured per-call cost is
- * 0.000004158 (02-CONTEXT M-09), and commit 61c30e4a6 stopped the server rounding it to cents.
+ * 0.000004158 (02-CONTEXT M-09), and commit 9707edac9 stopped the server rounding it to cents.
  * A client that then rendered it at two decimals would reintroduce the same defect one layer
  * up, so a sub-cent amount grows decimals until its leading significant digit is visible.
  *

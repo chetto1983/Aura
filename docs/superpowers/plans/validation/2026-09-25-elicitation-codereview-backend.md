@@ -6,7 +6,7 @@
   - Tasks 1-6 (lines 159-4204);
   - Tasks 9-10 (lines 7071-7213).
   - Tasks 7-8 (web) are out of scope.
-- **Checked against:** HEAD `1b92bfcbc5638f8a3f04d4921f3743be62815e53`, Go 1.27.1, go-sdk v1.8.0 and jsonschema-go v0.4.3 from the WSL module cache.
+- **Checked against:** HEAD `d33f26ba2956aab9973ec57d9042da1a28188db4`, Go 1.27.1, go-sdk v1.8.0 and jsonschema-go v0.4.3 from the WSL module cache.
 - **Date:** 2026-09-25.
 
 ## Verdict: YELLOW
@@ -373,7 +373,7 @@ Unless a row says otherwise, every item is CONFIRMED by the quoted source at HEA
 - `Makefile:138` prints `ok: quality gate passed …`.
 - `scripts/coverage_docker.sh` exists. The success wording differs (L13).
 - `.gitignore:18-22` holds the `internal/webui/dist` negation.
-- `ad7701b41` is `build(web): embed the unified video editor bundle`.
+- `871690e7c` is `build(web): embed the unified video editor bundle`.
 - `docker/aura/Dockerfile`:19 `RUN npm run build` and :62 `COPY --from=webbuild …`.
 - `ci.yml:1834` is Playwright, in harvest mode (L12).
 - `governance_write_seam.go:47` `type MCPInstallRequest struct`.

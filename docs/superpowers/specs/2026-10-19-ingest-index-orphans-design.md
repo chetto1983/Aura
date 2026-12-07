@@ -6,7 +6,7 @@ the operator chose this fix first and a complete backup second (*"2 e poi 1"*).
 
 ## What was measured
 
-On the lab VM `192.168.101.158`, identity `448ddbe1-…`, after `6a1847515` had put back its bucket:
+On the lab VM `192.168.101.158`, identity `448ddbe1-…`, after `f0521a361` had put back its bucket:
 - **The bucket** `aura-448ddbe1-…` holds 0 objects. It was created at 18:52:03 by the restore.
 - **The index** `mem_448ddbe1_…` holds 10 `IndexedDocument` rows and 8 `Passage` rows. Nine rows date from
   2026-10-09 to 2026-10-11, and the tenth is `esempio.md`, indexed at 18:56:16 today. Documenti lists

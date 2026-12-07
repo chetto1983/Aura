@@ -13,7 +13,7 @@ the operator's real setting.
 - **Host:** Claude's cloud dev container: 4 vCPU, 16 GiB RAM, no GPU, no IPv6.
 - **Docker:** Docker 29.9.3 (API 1.56, minimum 1.40), Compose v5.7.1.
 - **Definitions:** the three services ran from the repository's own `compose.yaml` and
-  `compose.cpu.yaml` at `26b0895`, as project `auramisura`, with `AURA_EMBED_NGL=0` and dummy values
+  `compose.cpu.yaml` at `b79438f`, as project `auramisura`, with `AURA_EMBED_NGL=0` and dummy values
   for the unrelated required variables.
 - **A measurement-only overlay:**
   - It gave `aura-stt` and `aura-tts` `network_mode: host`, plus this sandbox's egress proxy and its
@@ -131,7 +131,7 @@ Task 1, Step 1 (the VM's own figures) and Step 7 (the live run on the VM) are st
 
 ### Tree and stack
 
-- **Tree:** `8f81b2d` for scenes 1 to 3, and `7e288d6`, the log fix below, for scene 4. The SPA
+- **Tree:** `1cc64a9` for scenes 1 to 3, and `f5df060`, the log fix below, for scene 4. The SPA
   was rebuilt from the same tree into `internal/webui/dist` of a scratch worktree, not committed.
 - **Aura:** `aura serve` ran natively, on the `single_user_hardened` profile, against a disposable
   database `aura_e2e`, with `AURA_IN_CONTAINER=1` forced so the loop runs.
@@ -181,7 +181,7 @@ The second stop came 43 s after the `up`, inside the 60 s interval (Review Focus
 **Found here and fixed:**
 - **The second stop left no line in the log.** The loop logged only changes of state, and
   between two ticks the state had gone from stopped to stopped.
-- **The fix, `7e288d6`:** every successful stop and start is logged with `action=stop` or
+- **The fix, `f5df060`:** every successful stop and start is logged with `action=stop` or
   `action=start`. A state that holds, and a failure that repeats, are still logged once.
 - **Verified in scene 4.**
 
@@ -260,7 +260,7 @@ cannot reach it. Task 2, Step 6 on the VM is still to do there.
 
 ### Tree and stack
 
-- **Tree:** `7a1717a` (Task 2 is `123154d`; `7a1717a` is its payload manifest). The SPA was
+- **Tree:** `cbfa8e2` (Task 2 is `8bb0bda`; `cbfa8e2` is its payload manifest). The SPA was
   rebuilt from the same tree into a scratch worktree, not committed. That is why the daemon's
   version string carries `+dirty`.
 - **Aura:** as in Task 1. It ran natively, on `single_user_hardened`, against a fresh
@@ -368,7 +368,7 @@ STT was in the cloud and stopped in both rows.
 - **Web:**
   - vitest on `src/settings` and `src/i18n`: 65 files, 850 tests;
   - `tsc`, `oxlint --type-aware` and prettier on the touched files.
-- **Pre-commit hooks:** gofmt, vet, lint, file-size and dup, on `123154d`.
+- **Pre-commit hooks:** gofmt, vet, lint, file-size and dup, on `8bb0bda`.
 
 ### What this does not prove
 
@@ -381,9 +381,9 @@ STT was in the cloud and stopped in both rows.
 
 ## Final whole-branch review (2026-12-04)
 
-An independent reviewer read `d62d10c..5288cbb` against the spec, the plan and CLAUDE.md, and
+An independent reviewer read `4eb679d..5288cbb` against the spec, the plan and CLAUDE.md, and
 reran the package tests. It found one Important and six Minors. Every one is fixed, in
-`df25e08` and in the docs commit that carries this section.
+`137eb60` and in the docs commit that carries this section.
 
 ### Important: the installer's `--wait` against the loop
 
@@ -391,7 +391,7 @@ reran the package tests. It found one Important and six Minors. Every one is fix
   and re-running the installer is supported. On a host that routes speech to the cloud, the
   loop's tick could stop `aura-tts` while it was still starting. Compose then fails the whole
   `up`, and `set -e` would abort the installer on a stack that was fine.
-- **Reproduced on this stack**, TTS in the cloud, aura `5288cbb`:
+- **Reproduced on this stack**, TTS in the cloud, aura `1e56355`:
   - When `up --wait` led the tick by about 3.5 s, compose won: Kokoro ignores SIGTERM while it starts,
     so the stop waited 10 s for SIGKILL, and it turned healthy first.
   - When `up --wait` started 0.3 s before the tick:
@@ -403,13 +403,13 @@ reran the package tests. It found one Important and six Minors. Every one is fix
     | 13:38:41.2 | SIGKILL after the 10 s grace, exit 137 |
     | 13:38:41.6 | compose: "container aura-tts exited (137)", exit 1 |
 
-- **The fix, `df25e08`.**
+- **The fix, `137eb60`.**
   - An unwanted container whose health is `starting` is left to finish, and reported as
     `starting`.
   - It is stopped one 5 s settle tick after its health settles.
   - One that is already settled at boot is still stopped at once.
   - Test: `TestLoopLetsAnUnwantedStartingContainerSettle`.
-- **Live rerun on `df25e08`, with the same 0.3 s lead:**
+- **Live rerun on `137eb60`, with the same 0.3 s lead:**
 
   | Time (UTC) | Event |
   |---|---|
@@ -425,12 +425,12 @@ reran the package tests. It found one Important and six Minors. Every one is fix
 |---|---|---|
 | 2 | `aura-tts` has no volume, so a freshly created one fetches from Hugging Face at first start (the 90 s of scene 0, Task 2), against the spec's "no download is needed" | withdrawn by measurement in Task 4: the model is in the image, and fresh starts take 15–17 s |
 | 3 | The plan's constraints still said `unhealthy` means `start_failed` and that the route used `callerIsAdmin`; the spec's endpoint shape had no `backend` and no envelope | plan and spec corrected |
-| 4 | A container the loop started, that ran and was then stopped by hand, read "did not start" | `df25e08`: it reads `stopped`. Test: `TestLoopStartedThenStoppedIsStopped` |
-| 5 | A running but unhealthy line never refreshed on its own, and its dot was green | `df25e08`: the daemon and the cockpit re-check it every 5 s, and the dot is the warning colour |
-| 6 | `aura-media-index` reads the STT setting on each run, so between saving STT back to local and the restart it posts to a stopped `aura-stt` | `7161375`, Task 4: the loop follows the saved setting too |
-| 7 | The `dockerClientFromEnv` comment cited moby client v0.5.0 | `df25e08`: it cites v0.6.3 (`client.go:190-261`), and the code was rechecked: no network I/O |
+| 4 | A container the loop started, that ran and was then stopped by hand, read "did not start" | `137eb60`: it reads `stopped`. Test: `TestLoopStartedThenStoppedIsStopped` |
+| 5 | A running but unhealthy line never refreshed on its own, and its dot was green | `137eb60`: the daemon and the cockpit re-check it every 5 s, and the dot is the warning colour |
+| 6 | `aura-media-index` reads the STT setting on each run, so between saving STT back to local and the restart it posts to a stopped `aura-stt` | `284ebc8`, Task 4: the loop follows the saved setting too |
+| 7 | The `dockerClientFromEnv` comment cited moby client v0.5.0 | `137eb60`: it cites v0.6.3 (`client.go:190-261`), and the code was rechecked: no network I/O |
 
-### Gates on `df25e08`
+### Gates on `137eb60`
 
 - **Go:**
   - `go test -race` on `internal/localsidecars`: 98.0%;
@@ -452,7 +452,7 @@ Operator, 2026-12-04: "Sistema i bachi trovati". Two Minors were still open: 2 a
 
 ### Tree and stack
 
-- **Tree:** `7161375`. `aura` and `aura-media-index` were built from it and ran natively.
+- **Tree:** `284ebc8`. `aura` and `aura-media-index` were built from it and ran natively.
 - **Daemon:** `aura serve` with `AURA_IN_CONTAINER=1`, under a supervisor that restarts it on
   `POST /api/admin/restart`.
   - **Its boot environment routes STT locally:** `STT_BASE_URL=http://127.0.0.1:9000/v1`,
@@ -491,7 +491,7 @@ and scene 0 of Task 2 blamed its 90 s on that.
 - **The bug.** `aura-media-index` reads `AURA_STT_CLOUD_MODEL` from `aura.settings` on each run.
   The loop read only the boot route. So between saving STT back to local and the restart,
   `aura-stt` stayed stopped and ingest's transcriptions failed.
-- **The fix, `7161375`.** A sidecar is wanted while the boot route OR the saved route sends it
+- **The fix, `284ebc8`.** A sidecar is wanted while the boot route OR the saved route sends it
   locally.
   - The saved route is re-read at every tick.
   - An unreadable table falls back to the boot route.
@@ -551,7 +551,7 @@ cloud in scene A.
 - **Why it is not closed.** Closing it means a wake-up from the settings API into the loop.
   Ingest already retries, and before Task 4 the window lasted until the restart.
 
-### Gates on `7161375`
+### Gates on `284ebc8`
 
 - **Go:**
   - `go test -race -count=1 -cover ./internal/localsidecars/`: 98.1%;
@@ -579,7 +579,7 @@ update applied with "Aggiorna subito".
 
 ### Tree and stack
 
-- **Tree:** `361ece3`, the merge into `master`, as the `aura:edge` image the updater pulled.
+- **Tree:** `791d589`, the merge into `master`, as the `aura:edge` image the updater pulled.
   The update finished at 15:47:13 UTC ("the appliance is healthy").
 - **aura inside its own container**, on the appliance's raw `/var/run/docker.sock`
   (`DOCKER_HOST` empty), with `AURA_IN_CONTAINER=1`.

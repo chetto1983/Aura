@@ -3,7 +3,7 @@
 **Closed (2026-11-26):** done, as the Status below records; its boxes had never been ticked, and are now,
 so the plan no longer reads as open.
 
-**Status (2026-10-15):** DONE. T1-T5 in 2ce0bc01d..87e32e9f8, plus local.ts and remote.ts. Published up to create-aura-appliance 0.2.15. modelroute.ts was later removed by design (bb7ba7a5c).
+**Status (2026-10-15):** DONE. T1-T5 in b80b441bc..87e32e9f8, plus local.ts and remote.ts. Published up to create-aura-appliance 0.2.15. modelroute.ts was later removed by design (c737091e5).
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development
 > (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps

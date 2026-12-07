@@ -1,6 +1,6 @@
 # Document-field coverage policy reconciliation
 
-Date: 2026-10-22. Source: `5bb0a91767e3f0e0878b1e5bc90461cbaff33629`;
+Date: 2026-10-22. Source: `9781c831acf59a9902c454bbfe07a5e97681dbb0`;
 `internal/docfields` is unchanged since the Task 1b live package measurement.
 
 The coordinating agent ran the official disposable database command:

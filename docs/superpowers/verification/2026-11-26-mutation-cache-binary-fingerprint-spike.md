@@ -2,8 +2,8 @@
 
 Date: 2026-11-26. An offline measurement in WSL (Linux, Go 1.27.4, go-mutesting at the CI pin
 `v0.0.0-20251226130216-48d0401f00fb`). No mutant ran: the measurement compares fingerprints,
-not scores. Window: the last 40 first-parent commits of `master` up to `659413383`,
-from `657da290f` (2026-11-25 15:17) to `659413383` (2026-11-26 16:08). That gives 39
+not scores. Window: the last 40 first-parent commits of `master` up to `78125000a`,
+from `a38e9c5c3` (2026-11-25 15:17) to `78125000a` (2026-11-26 16:08). That gives 39
 consecutive pairs, and 19 of the 40 commits touch `*.go`. Nothing in `scripts/` or `.github/`
 changed.
 
@@ -14,7 +14,7 @@ changed.
   job: the job sets no GOFLAGS or tags, and go-mutesting runs a bare
   `go test -timeout <n>s <pkg>` (`cmd/go-mutesting/main.go:467` at the pin).
 - **Fingerprint A** is the scheme in use. It calls `go_mutation_cache.fingerprint`, using one
-  copy of `scripts/go_mutation_cache.py` taken from `659413383` for every checkout. It is
+  copy of `scripts/go_mutation_cache.py` taken from `78125000a` for every checkout. It is
   computed as `measurer()` computes it: `go list -deps -test -json` per scope,
   `go_toolchain()` with the go-mutesting build, and the `internal/agui` exec-timeout key.
   Neither script changed inside the window.
@@ -35,7 +35,7 @@ the clone. The closure listings, one gzip per commit, are in `~/mutspike-closure
 
 ## Reproducibility
 
-The 16 test binaries of `659413383` were built in two checkouts at different paths, the
+The 16 test binaries of `78125000a` were built in two checkouts at different paths, the
 second with an empty GOCACHE. **All 16 sha256 values were identical.**
 
 - **Path.** Without `-trimpath`, the same package from the two paths differed, in its build
@@ -105,13 +105,13 @@ elicitation_route and gateway.
 
 | Pair | What changed in the closure | Scopes | Could a mutant outcome differ? |
 |---|---|---|---|
-| `7547cf730→f85f17b10` | `internal/messagedrafts/review_test.go` | gateway, the 3 agui, turn_reading, message_fire | No. A dependency's test file is never compiled into another package's test binary (`go help test`), and no test of these packages reads it. |
-| `47e07d81a→a93b7ac3d` | `internal/gateway/scope_test.go` | the 3 agui, turn_reading, message_fire | No, the same reason. The gateway scope itself re-measures under both A and B. |
-| `267546121→7ddd0f8a6` | `internal/agent/tools/search_gate_test.go` | gateway, elicitation_route, the 3 agui, turn_reading, message_fire | No, the same reason. |
-| `aa39f6d2b→782074187` | `internal/agent/display/sidecars_test.go` | the 3 agui, turn_reading, message_fire | No, the same reason. |
-| `72e2caa7b→6a4a81889` | `internal/agent/tools/task_received_test.go` | gateway, elicitation_route, the 3 agui, turn_reading, message_fire | No, the same reason. |
-| `e4e428917→72e2caa7b` | `task_received.go`: the literal U+2028/U+2029 runes rewritten as `' '`/`' '`, plus its test | the same 7 | Not here: the rune constants are equal and the archives are identical. It is the class with the hole, below. |
-| `6a4a81889→a492dc6cd` | `internal/agent/display/mcp_source.go`: a doc comment rewrapped, 3 lines to 3 lines | the 3 agui, turn_reading, message_fire | Not here: no test of these packages reads that file's text. It is the class with the hole, below. |
+| `8ef616052→d33d15b97` | `internal/messagedrafts/review_test.go` | gateway, the 3 agui, turn_reading, message_fire | No. A dependency's test file is never compiled into another package's test binary (`go help test`), and no test of these packages reads it. |
+| `c75f4cf04→f116efe52` | `internal/gateway/scope_test.go` | the 3 agui, turn_reading, message_fire | No, the same reason. The gateway scope itself re-measures under both A and B. |
+| `bde95f35c→47f353aeb` | `internal/agent/tools/search_gate_test.go` | gateway, elicitation_route, the 3 agui, turn_reading, message_fire | No, the same reason. |
+| `240feba4b→be12a81e1` | `internal/agent/display/sidecars_test.go` | the 3 agui, turn_reading, message_fire | No, the same reason. |
+| `d6b007947→66623a872` | `internal/agent/tools/task_received_test.go` | gateway, elicitation_route, the 3 agui, turn_reading, message_fire | No, the same reason. |
+| `5213d119e→d6b007947` | `task_received.go`: the literal U+2028/U+2029 runes rewritten as `' '`/`' '`, plus its test | the same 7 | Not here: the rune constants are equal and the archives are identical. It is the class with the hole, below. |
+| `66623a872→9b36ab110` | `internal/agent/display/mcp_source.go`: a doc comment rewrapped, 3 lines to 3 lines | the 3 agui, turn_reading, message_fire | Not here: no test of these packages reads that file's text. It is the class with the hole, below. |
 
 **The hole: a test that reads Go source text.** B sees compiled output. Some unit tests of
 the scope packages read source as text at runtime, so a comment edit can change their verdict
@@ -156,7 +156,7 @@ that gain lives in test-only commits.
 ## Cost
 
 B costs one `go test -c` per distinct package of the group, before the first mutant. The
-measurement was taken at `659413383`, pinned to 4 CPUs (`taskset -c 0-3`; an `ubuntu-latest`
+measurement was taken at `78125000a`, pinned to 4 CPUs (`taskset -c 0-3`; an `ubuntu-latest`
 runner has 4 vCPU), with each group's packages built in order:
 
 | Group | Packages | Cold GOCACHE | Warm (link only) | `go list` (A pays it too) |
@@ -212,7 +212,7 @@ that cannot be told from here.
   ID is equal, which the build ID pins.
 - **Cross-group effects.** Every group was costed on its own runner model. A run where
   sibling groups write the shared cache at once was not modelled. Neither was the entry that
-  the master change after this window (`a54afb796`, a cache saved per group) now leaves.
+  the master change after this window (`ddccd96f3`, a cache saved per group) now leaves.
 - **Per-push reuse.** The pairs are consecutive commits, not pushes: CI's real reuse for A,
   B or C over the same day is lower, by an amount not measured here.
 - **Generality.** These are 39 pairs from one day of work, in which the extra reuses cluster

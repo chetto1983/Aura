@@ -2,7 +2,7 @@
 
 Asked by the operator on 2026-10-26: "fai la scansione delle funzionalità non cablate e duplicati"
 (scan for features that are not wired and for duplicates).
-- **Tree.** `63b8919`, right after the dead-code cleanup `a96db3d..63b8919` (22 commits, one per
+- **Tree.** `2b2a7d0`, right after the dead-code cleanup `66c34a8..63b8919` (22 commits, one per
   package). That cleanup deleted everything `deadcode -test` could prove unreachable, so what is
   left here is the kind of debt that tool cannot see.
 - **Cleanup check.** The `db_integration` coverage gate was run on that tree through
@@ -49,7 +49,7 @@ of duplicate it cannot see: same behaviour in a different shape.
 ## Closure, 2026-10-26
 
 Asked the same day: "Parti a chiudere tutto e validalo" (close everything and validate it). The
-closure is `e4f87d1..HEAD` on branch `ccr-648b75d9-4hbqnw`, one commit per decision. Every
+closure is `69f861d..HEAD` on branch `ccr-648b75d9-4hbqnw`, one commit per decision. Every
 finding below was either wired, deleted or folded, or is listed under "Left to the operator"
 with the reason it was not.
 
@@ -57,58 +57,58 @@ with the reason it was not.
 
 | Finding | Commit | What changed |
 |---|---|---|
-| U0, owner-export download 404 | `e4f87d1` | `GET /api/owner-exports/{id}` is mounted. `TestServeWebuiMountsEveryAGUIRoute` reads every `mux.Handle` pattern in `internal/agui` from source and drives each through `newServeHandler`, so a third unmounted route fails a test instead of a user. |
-| U4, 10 s OAuth leeway | `87b9865` | `refreshingTokenSource` wraps every refreshing source in `oauth2.ReuseTokenSourceWithExpiry(…, oauthTokenLeeway)`: reload, restore and first authorization. |
-| U5, span-export metric never recorded | `a996f56` | The exporter is wrapped by `countSpanExportFailures`, which increments the counter on every failed `ExportSpans`. |
-| U1, pause TTL switched off | `ac09355` | The runner's pause store is `askuser.NewWithPauseTTL(pool, cfg.AskUser.PauseTTLSec)`. |
-| New: asset retry re-armed any status | `b6dbbc3` | `POST /api/assets/{id}/retry` put a complete or processing asset back to `accepted`, so a retry of a success re-ingested it and a retry of a running job raced the worker. `Store.ResetForRetry` uses the guarded `ResetAssetForIngestionRetry`, which had no caller; anything else is `ErrNotRetryable`. A `db_integration` test proves the SQL guard. |
-| New: empty-key session fallback | `65429f7` | With no `SessionValidator`, `RequireAuth` fell back to an HMAC cookie under `AuthDeps.SigningKey`, which production set to nil; a cookie MAC'd under an empty key would have passed. It now fails closed, and the passphrase cookie code, its three `AuthDeps` fields and `POST /logout` are gone. |
-| New: rune-splitting truncation | `59ae93f`, `55e1a2c` | `agenteval` and the MUSR live assert cut strings by byte. `mcptools.truncateUTF8Bytes` was O(n²) on invalid UTF-8. All four truncations now go through `internal/utf8cut`. |
+| U0, owner-export download 404 | `69f861d` | `GET /api/owner-exports/{id}` is mounted. `TestServeWebuiMountsEveryAGUIRoute` reads every `mux.Handle` pattern in `internal/agui` from source and drives each through `newServeHandler`, so a third unmounted route fails a test instead of a user. |
+| U4, 10 s OAuth leeway | `069b597` | `refreshingTokenSource` wraps every refreshing source in `oauth2.ReuseTokenSourceWithExpiry(…, oauthTokenLeeway)`: reload, restore and first authorization. |
+| U5, span-export metric never recorded | `ec001de` | The exporter is wrapped by `countSpanExportFailures`, which increments the counter on every failed `ExportSpans`. |
+| U1, pause TTL switched off | `8f563f8` | The runner's pause store is `askuser.NewWithPauseTTL(pool, cfg.AskUser.PauseTTLSec)`. |
+| New: asset retry re-armed any status | `faee747` | `POST /api/assets/{id}/retry` put a complete or processing asset back to `accepted`, so a retry of a success re-ingested it and a retry of a running job raced the worker. `Store.ResetForRetry` uses the guarded `ResetAssetForIngestionRetry`, which had no caller; anything else is `ErrNotRetryable`. A `db_integration` test proves the SQL guard. |
+| New: empty-key session fallback | `86fd6ab` | With no `SessionValidator`, `RequireAuth` fell back to an HMAC cookie under `AuthDeps.SigningKey`, which production set to nil; a cookie MAC'd under an empty key would have passed. It now fails closed, and the passphrase cookie code, its three `AuthDeps` fields and `POST /logout` are gone. |
+| New: rune-splitting truncation | `413abb3`, `65c5ab8` | `agenteval` and the MUSR live assert cut strings by byte. `mcptools.truncateUTF8Bytes` was O(n²) on invalid UTF-8. All four truncations now go through `internal/utf8cut`. |
 
 ### Removed: built, not connected, and not worth wiring
 
 | What | Commit | Why delete, not wire |
 |---|---|---|
-| U2, `mcp.AppsClientSettings` | `5e04232` | One connection per server is shared by the cockpit, Telegram and the CLI; declaring the capability would let servers trim text the other two need. Views render without it. |
-| U6, worker transcript pull route | `be9b12e` | Superseded by the push-only SSE worker streams. |
-| U6, `remote-access/rotate-token` stub | `c43ed9c` | It always answered 409; the cockpit shows the same guidance itself. |
-| U6, `POST /api/documents/labels/{id}/run` | `794871a` | Saving a label already runs its rule. |
-| U6, `POST /logout` | `65429f7` | It cleared only the passphrase cookie; sign-out is Authula's. |
-| `AURA_WEB_AUTH_PROVIDER`, `AURA_WEB_AUTH_SECRET` | `9c7a25c` | Loaded and never read once the boundary became Authula-only. |
-| Telegram local Bot API trio | `7e98b3d` | `TELEGRAM_API_BASE_URL`, `TELEGRAM_FILE_BASE_URL` and `AURA_TELEGRAM_LOCAL_BOT_API` reached no `tele.Settings`. Wiring the URL alone would not work: in `--local` mode `getFile` returns a path on the server's disk (tdlib `telegram-bot-api` README), so a local server needs a service, a shared volume and a reader. `docs/asset-pipeline.md` now states the real 20 MB limit. |
-| `AURA_CONFIG_DIR` | `a9a3ef9` | Set by compose and `.env.example`, read by nothing. |
-| `ArcadeDBConfig.User/Password`, `KnobSpec.Default/Secret` | `5128f6e` | The pair belongs to the `arcadedb-mcp` sidecar, which reads it itself. The knob fields fed doc generation and redaction that do not exist. |
-| 17 sqlc queries | `d32a4d1` | Grepped across `internal/` and `cmd/` with tests; `sqlc generate` (v1.31.1) leaves no diff. The tables behind them stay: see below. |
-| Dead parameters and results, `garageadmin.Option` | `3d1b61f`, `1f05262` | The 13 `unparam` hits, plus the nil parent span threaded through about twenty methods. |
+| U2, `mcp.AppsClientSettings` | `12c969a` | One connection per server is shared by the cockpit, Telegram and the CLI; declaring the capability would let servers trim text the other two need. Views render without it. |
+| U6, worker transcript pull route | `63776c0` | Superseded by the push-only SSE worker streams. |
+| U6, `remote-access/rotate-token` stub | `b6d5768` | It always answered 409; the cockpit shows the same guidance itself. |
+| U6, `POST /api/documents/labels/{id}/run` | `5488992` | Saving a label already runs its rule. |
+| U6, `POST /logout` | `86fd6ab` | It cleared only the passphrase cookie; sign-out is Authula's. |
+| `AURA_WEB_AUTH_PROVIDER`, `AURA_WEB_AUTH_SECRET` | `1b9e63e` | Loaded and never read once the boundary became Authula-only. |
+| Telegram local Bot API trio | `a0a5bbb` | `TELEGRAM_API_BASE_URL`, `TELEGRAM_FILE_BASE_URL` and `AURA_TELEGRAM_LOCAL_BOT_API` reached no `tele.Settings`. Wiring the URL alone would not work: in `--local` mode `getFile` returns a path on the server's disk (tdlib `telegram-bot-api` README), so a local server needs a service, a shared volume and a reader. `docs/asset-pipeline.md` now states the real 20 MB limit. |
+| `AURA_CONFIG_DIR` | `56b740d` | Set by compose and `.env.example`, read by nothing. |
+| `ArcadeDBConfig.User/Password`, `KnobSpec.Default/Secret` | `253e00e` | The pair belongs to the `arcadedb-mcp` sidecar, which reads it itself. The knob fields fed doc generation and redaction that do not exist. |
+| 17 sqlc queries | `fb1ad42` | Grepped across `internal/` and `cmd/` with tests; `sqlc generate` (v1.31.1) leaves no diff. The tables behind them stay: see below. |
+| Dead parameters and results, `garageadmin.Option` | `49beb68`, `952e3f7` | The 13 `unparam` hits, plus the nil parent span threaded through about twenty methods. |
 
 ### Duplicates folded
 
 | Finding | Commit | Shared home |
 |---|---|---|
-| D1 | `aafac9e`, `fd3e69e` | `secret.DeriveKey` and `secret.NewSealerFromKey`. Six `hkdf.Key` call sites became one; every HKDF info label is unchanged, and a vector test proves rows written by the old copies still open. |
-| D2 | `4d9a270` | `db.IsUniqueViolation`, five private copies deleted. |
-| D3 | `96e17f6` | `internal/activesources`, imported by both sides of the recall-context wire. |
-| D4 | `98aa9ce` | `sidecarBaseURL`, one WR-01 port guard. |
-| D5 | `1eee0aa` | `mcp.DrainTools` beside `BoundedCall`. |
-| D6 | `bb9f4f0` | `idempotency.Registry` and `idempotency.ReplayRetention`. |
-| D7 | `074a997`, `4043128`, `08fd19e`, `55b8585`, `d8a4d8e`, `55e1a2c`, `d4212e5`, `b0d532f` | `internal/asciifold`, `pgnumeric.FloatFromAggregate`, `envutil.BoolDefault`, `conversations.Excerpt`, `pgtype.UUID.String` with `db.ParseUUID` and `db.OptionalText`, `internal/utf8cut`, `isNilDependency`, `SessionIDFromContext`. |
+| D1 | `7b982dd`, `e6dcecf` | `secret.DeriveKey` and `secret.NewSealerFromKey`. Six `hkdf.Key` call sites became one; every HKDF info label is unchanged, and a vector test proves rows written by the old copies still open. |
+| D2 | `06fce20` | `db.IsUniqueViolation`, five private copies deleted. |
+| D3 | `f2e46f0` | `internal/activesources`, imported by both sides of the recall-context wire. |
+| D4 | `e2c9478` | `sidecarBaseURL`, one WR-01 port guard. |
+| D5 | `ecda758` | `mcp.DrainTools` beside `BoundedCall`. |
+| D6 | `656f192` | `idempotency.Registry` and `idempotency.ReplayRetention`. |
+| D7 | `9fa4f7e`, `7e20965`, `84eda18`, `fb253b4`, `e445d5b`, `65c5ab8`, `9f1ba93`, `cbf7cc4` | `internal/asciifold`, `pgnumeric.FloatFromAggregate`, `envutil.BoolDefault`, `conversations.Excerpt`, `pgtype.UUID.String` with `db.ParseUUID` and `db.OptionalText`, `internal/utf8cut`, `isNilDependency`, `SessionIDFromContext`. |
 
 ### Corrections to this report and to the docs
 
 - **U3 was half wrong.** The cockpit does read `aura.mcp_audit`: `GET /api/admin/audit` unions it
   with the other identity ledgers (`internal/agui/audit_store.go`). What was dead is the second
   reader, `MCPAuditStore.List`, whose constructor already lived behind `db_integration`. It moved
-  under that tag (`8a44f79`); production keeps the write half.
+  under that tag (`abd4ffa`); production keeps the write half.
 - **The `/setup` "wizard"** is a token-gated JSON API. README, `docs/INSTALL.md` and the installer
-  now point at the cockpit (`8966729`).
+  now point at the cockpit (`669677a`).
 - **The update policy.** `prd.md` and `packages/create-aura/README.md` still described a 15-minute
   idle trigger and `AURA_UPDATE_IDLE_SECONDS`; the updater has applied at night from
-  `AURA_UPDATE_AT` since `7b1a23e` (`ab6ffd1`).
+  `AURA_UPDATE_AT` since `fa1d881` (`c4ff8d5`).
 - **The env catalogue.** 23 knobs read by the process appeared in no document. They are now in a
-  `.env.example` section that says compose forwards none of them (`3984c74`). CLAUDE.md pointed to
-  a PRD env index that no longer exists (`62f6e2a`). `AURA_RECOVERY_*` stay out: they are one-shot
+  `.env.example` section that says compose forwards none of them (`e418ae5`). CLAUDE.md pointed to
+  a PRD env index that no longer exists (`daee32f`). `AURA_RECOVERY_*` stay out: they are one-shot
   inputs to `aura identity recover-operator`, documented by its usage text.
-- **Found by the closure's own gate.** `b6dbbc3` took `internal/assets/service_test.go` to 634
+- **Found by the closure's own gate.** `faee747` took `internal/assets/service_test.go` to 634
   lines; `make quality`'s file-size check caught it before a push, and the fake store moved to
   `fake_store_test.go`.
 
@@ -133,7 +133,7 @@ Each needs a decision this closure should not take alone.
 - **Dropping tables or columns.** Decided by the operator on 2026-10-27 and done by migration
   0143, recorded in `prd.md`:
   - `aura.benchmark_settings_overrides` and `aura.benchmark_settings_override_rows`, whose
-    queries went in `d32a4d1`;
+    queries went in `fb1ad42`;
   - `aura.asset_events`, written only by RLS tests;
   - `aura.audit_logs`, which nothing writes or reads, and whose `ON DELETE RESTRICT` foreign key
     `cmd/aura/serve_provisioning.go` warned would break de-provisioning once something did;
@@ -183,11 +183,11 @@ CI runs only on pushes and pull requests to `master`, so it had not seen this br
 | Gate | Result |
 |---|---|
 | `make quality` (deadcode, vet, file-size, capability declaration, model contracts, lint, race, vuln, build) | Green. The first run stopped at file-size (`service_test.go`, see above). The second passed every step up to `vuln`, whose binary was missing from the container; `vuln` and the final build then passed on their own. `golangci-lint` reported 0 issues. `go test -race` passed on 108 packages. `govulncheck` v1.6.0 found 0 vulnerabilities that the code calls. |
-| `scripts/coverage_docker.sh`, `db_integration`, on the disposable `aura_cov` | 49,616 of 56,733 owned statements, 87.46%, against the 85% floor. The package policy failed closed on four baselines the folds had moved; `b1c8f00` re-pins them, then 103 packages are evaluated and 95 are at target. |
+| `scripts/coverage_docker.sh`, `db_integration`, on the disposable `aura_cov` | 49,616 of 56,733 owned statements, 87.46%, against the 85% floor. The package policy failed closed on four baselines the folds had moved; `70f183c` re-pins them, then 103 packages are evaluated and 95 are at target. |
 | Mutation, the five scopes whose packages changed | gateway 78.95%, elicitation_route 80.00%, profile_validation 100%, ssrf 100%, turn_reading 100%, each against the 70% floor. identity_isolation, sandbox, pausable and the two media scopes were not rerun: their packages did not change. |
 | `build-and-lint`'s other gates, run one by one | 34 passed. `tempo_blocks_repair_test.sh` refuses to run as root, as the cloud container is. It tests nothing this branch touches. |
 | `sqlc generate` (v1.31.1) | No drift. |
-| `scripts/payload_manifest_gate.sh` | Failed until `843bfda`: three commits had changed `compose.yaml` without re-hashing it. |
+| `scripts/payload_manifest_gate.sh` | Failed until `abdc68f`: three commits had changed `compose.yaml` without re-hashing it. |
 
 **What this does not prove.**
 - No live E2E. The owner-export download, the asset retry guard and the session fail-closed were

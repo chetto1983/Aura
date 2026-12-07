@@ -43,7 +43,7 @@ These answers were guided and self-reviewed in a session that knows the project;
 18/18 is not a blind benchmark or proof of reliable answers on every domain.
 
 Both containers were rebuilt and are healthy. The accepted local build includes
-concurrent workspace changes and is stamped `c415bcfe2-memory-dirty2`, rather than
+concurrent workspace changes and is stamped `a5f5f944b-memory-dirty2`, rather than
 claiming a clean-commit build:
 
 - Aura: `sha256:2afc809ddf385ec3f3c45725aa21c2d571c74ed06c3a97db5d55559807dda7a1`

@@ -9,15 +9,15 @@ Plan `docs/superpowers/plans/2026-10-25-pack-install.md`, Task 13, Steps 4 and 5
   a minute later, with no restart.
 - **B.** The removal took out the connector, the five skills, the tree and the server, live.
 - **C.** From chat, after the removal, the agent proposed the plugin. The operator accepted the Italian
-  card, and all five skills landed. Before `997a6878c`, the review after a removal skipped every one of
+  card, and all five skills landed. Before `3db6b9b2f`, the review after a removal skipped every one of
   them.
 - **D.** Aura's agent gave five frictions. None is a defect, and four stay open as improvements (below).
 
 ## Protocol
 
-- **Build.** `3ed81a0b2`, the aura image's revision label. The operator approved the update in the
+- **Build.** `f4694fba8`, the aura image's revision label. The operator approved the update in the
   cockpit, since the updater held it for an admin, and aura restarted at 17:51:00Z. It carries the
-  whole plan, `d81343b`…`e416293`, and the final review's fixes, `997a6878c`…`3ed81a0b2`.
+  whole plan, `0a39af7`…`6e38c1e`, and the final review's fixes, `3db6b9b2f`…`f4694fba8`.
 - **Who did what.** The operator drove every cockpit and chat step, as the plan says. Claude read the
   results back over ssh, read-only:
   - the plugin record under `/var/lib/aura/plugins`;

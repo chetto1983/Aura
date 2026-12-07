@@ -10,7 +10,7 @@ copies so the disk does not fill. Implemented and verified on the lab VM the sam
 On 2026-10-14 the lab VM was wiped and reinstalled. The 2026-10-13 backup restored Postgres
 (`backup_postgres`) and ArcadeDB (native scheduler), and nothing restored Garage: every file the
 operator had uploaded was gone, while Documenti still listed nine of them. The bucket and its key
-are back since `6a1847515` (rebuilt from the credential row Postgres keeps), but the row holds no
+are back since `f0521a361` (rebuilt from the credential row Postgres keeps), but the row holds no
 objects. `docs/BACKUP-RESTORE.md` already said so under *Recovery scope*: "Garage object data and
 metadata" must be preserved separately, and nothing did.
 

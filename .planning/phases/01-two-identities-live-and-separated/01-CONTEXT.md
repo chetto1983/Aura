@@ -38,7 +38,7 @@ owes its own compensation (ISO-10, later).
 - **D-02:** `ensure_internal_env_secrets` (`scripts/install.sh:541-554`) is **not** touched.
   It runs on the already-have-a-`.env` upgrade path, so writing the profile there would flip
   existing deployments into the Fatal `gateMultiUserRequiresStrictProfile` boot loop that
-  commit `37211f83d` already ruled out.
+  commit `70e904b4c` already ruled out.
   — **Reversibility:** reversible.
 
 - **D-03:** `aura serve` gains a boot preflight: under a strict profile with
@@ -225,8 +225,8 @@ owes its own compensation (ISO-10, later).
 - `compose.yaml:148-150,294-313,336-337` — the fallbacks and the comments explaining them
 - `scripts/install.sh:463-482,541-554,605-663` — secret generation, the fresh-`.env` heredoc
   and its own warning that the heredoc drifts
-- Commit `37211f83d` — why flipping the compose default alone boot-loops every upgrade
-- Commit `a3536af5d` — Garage admin API published on loopback (removes one of ISO-02a's two
+- Commit `70e904b4c` — why flipping the compose default alone boot-loops every upgrade
+- Commit `80b08ccb5` — Garage admin API published on loopback (removes one of ISO-02a's two
   manual steps)
 
 ### Provisioning

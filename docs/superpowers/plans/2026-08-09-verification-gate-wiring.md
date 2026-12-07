@@ -1,6 +1,6 @@
 # Plan — wire the verification ledger into the turn
 
-**Status (2026-10-15):** DONE. 2440f9b94..ca952454a, merged through PR #43 (a778fccf7).
+**Status (2026-10-15):** DONE. 22fa8b8c3..ca952454a, merged through PR #43 (dbb2db75b).
 
 The ledger landed as a component in commit `ea88ff0` (four Go modules ported from
 NousResearch/hermes-agent, migration 0094, all green, nothing wired). This plan connects

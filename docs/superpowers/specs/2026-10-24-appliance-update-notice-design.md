@@ -5,18 +5,18 @@ was working when one arrived, so the cockpit should have warned them. **The oper
 the same day:
 - (a) a message on the operator's channel before and after an update, with what changed;
 - (b) a daily update window;
-- (d) docs that say what the updater does. This one landed in `da6781b`.
+- (d) docs that say what the updater does. This one landed in `8028c86`.
 
 **The operator then decided the shape.** In order:
 - "lascerei sempre il PopUp con aggiornamento automatico alle 3:00 locali";
 - "si lascia il modal: se l'utente vuole aggiornare aggiorna, se no si applica di notte";
 - "basta che togli solo l'inattività".
 
-So the first draft's U1–U5 (`cc89c1a`) are withdrawn: the countdown, the presence beat, the
+So the first draft's U1–U5 (`70932fe`) are withdrawn: the countdown, the presence beat, the
 window, the members' notice and the measurement rule. A second draft also removed the
 deferral and gave members the modal; it went further than asked and was dropped before push.
 
-## What existed, read in the tree on 2026-10-24 at `da6781b`
+## What existed, read in the tree on 2026-10-24 at `8028c86`
 
 - **The cadence.**
   - `deploy/aura-image-update.timer` ticks 5 minutes after the last tick ended.
@@ -110,8 +110,8 @@ quiet moment, by <deadline>", which N1 makes untrue.
 
 ## Order of landing
 
-1. **The updater (N1):** `7b1a23e`, with `scripts/aura_update_consent_test.sh`.
-2. **The daemon and the modal (N2):** `e6df958`.
+1. **The updater (N1):** `fa1d881`, with `scripts/aura_update_consent_test.sh`.
+2. **The daemon and the modal (N2):** `a9c33c9`.
 3. **The docs:** `docs/INSTALL.md`, `CHANGELOG.md`.
 4. **The lab VM E2E**, recorded in `docs/superpowers/verification/`:
    - a build published at noon is pending with tonight's `apply_at`, and nothing restarts in the

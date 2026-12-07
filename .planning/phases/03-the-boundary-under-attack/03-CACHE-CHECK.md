@@ -1,7 +1,7 @@
 # Identity package caches — 2026-09-14
 
 The Phase 3 cache finding was reproduced on appliance 192.168.1.225, running
-`dff47b0950298ba89440d269cb1933e0fc32ba7e`. The runtime profile was `dev`, with
+`720802ba20dedf8d1d0020baf1c8a2896d3f8606`. The runtime profile was `dev`, with
 identity isolation disabled; both keys were absent from its existing `.env`.
 
 Two disposable containers using the deployed sandbox image shared scratch cache
@@ -65,7 +65,7 @@ The shipped updater migrated the existing appliance environment automatically:
 `AURA_PROFILE=single_user_hardened`, `AURA_MUSR_ISOLATION=true`. Configuration
 validation returned no errors and `/readyz` returned ready with no reasons. The
 old unreferenced global uv/npm/pip volumes were removed; the workspace was retained.
-The update timer is active. The live image subsequently advanced to `605a9d8fa`.
+The update timer is active. The live image subsequently advanced to `edb2bdf44`.
 
 On 2026-09-14 the real operator agent, through `aura shell`, called `shell_exec`
 and successfully wrote a unique marker into all three package caches. Docker
@@ -81,7 +81,7 @@ bytes instead of two lines). `aura shell` did not traverse the defective executo
 
 The clean disposable database coverage gate passed **39,884/45,579 = 87.5%**, with
 the package-local policy satisfied. This is separate from the native Docker
-coverage denominator above. All six workflows on `605a9d8fa` passed, including CI,
+coverage denominator above. All six workflows on `edb2bdf44` passed, including CI,
 Skills, CodeQL, package verification and both image publication workflows.
 
 Installer tag `installer-v0.2.1` names that verified revision. Release workflow

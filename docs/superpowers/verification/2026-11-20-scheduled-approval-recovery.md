@@ -1,6 +1,6 @@
 # Scheduled approvals in the lab
 
-The lab appliance at `192.168.101.158` reported `4ed06afd97064a78027dd99e73edb34426ffe5e1` in `/healthz`. The three code and bundle commits end at `46f5d488c`. Only documentation changed between those revisions. Tests used the operator's cockpit, Telegram and connected Google account. Every email test used the verified sending address as its only distinct recipient.
+The lab appliance at `192.168.101.158` reported `e23de49f79b59427ee157da537ccdcc9b1d3f9e8` in `/healthz`. The three code and bundle commits end at `da3972d62`. Only documentation changed between those revisions. Tests used the operator's cockpit, Telegram and connected Google account. Every email test used the verified sending address as its only distinct recipient.
 
 | Scenario | Observed result |
 |---|---|
@@ -17,7 +17,7 @@ The original code candidate passed WSL vet, build, the full unit and race suites
 
 ## Follow-up on the approved send
 
-Revision `268e88ebf5b37d96c821350ba43cd0158bf3201a` changes how the runner handles a model's request to modify a scheduled task immediately after approval. The previous runner accepted a cancellation of the reviewed task before its due time. The PostgreSQL regression used the production task adapter and confirmed that the task became `cancelled` and the draft became `declined`.
+Revision `82df554a975c3018bed152d9a4bc26a139cb1950` changes how the runner handles a model's request to modify a scheduled task immediately after approval. The previous runner accepted a cancellation of the reviewed task before its due time. The PostgreSQL regression used the production task adapter and confirmed that the task became `cancelled` and the draft became `declined`.
 
 With the fix, the regression ran twice under the race detector. The task stayed active at its original due time and its draft stayed approved when the model tried to pause, cancel, run or resume it. The model could still list tasks and cancel an unrelated task. A new operator turn and an operator message delivered during a run both allowed a cancellation. A runtime-only worker update and a user message on a sibling branch preserved the original decision. The test also creates a fresh runner over the stored review to cover a process restart.
 
@@ -40,7 +40,7 @@ The notification queue provides at-least-once delivery. An interruption between 
 
 ## Gateway regression and compatibility
 
-Revision `3098417a25049fd6c4cc95165ca768c81998c562` passed the Go build, vet, unit and race suites. The HTTP regression exercised direct and detached requests with an indexed document catalog. It verified that a resume had no operator message and that an attachment-only submission remained valid. The PostgreSQL regression ran twice under the race detector and covered inline and spilled legacy catalog rows, ordinary operator text and a different identity.
+Revision `a8f9d45bac6c945702b096dfa9d25e58292d1dbc` passed the Go build, vet, unit and race suites. The HTTP regression exercised direct and detached requests with an indexed document catalog. It verified that a resume had no operator message and that an attachment-only submission remained valid. The PostgreSQL regression ran twice under the race detector and covered inline and spilled legacy catalog rows, ordinary operator text and a different identity.
 
 The compatibility check reads the existing history for the reviewed owner, task and branch. A historical message identical byte for byte to the old generated catalog, including its empty user payload, has ambiguous origin. Aura preserves the approved send in that case. A new explicit operator request still takes effect.
 

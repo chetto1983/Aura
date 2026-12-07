@@ -1,7 +1,7 @@
 # MCP installer and default-on lifecycle on the lab VM
 
 Date: 2026-10-10. Lab VM `192.168.101.158`, operator identity, Aura image revision
-`2e16bdb8b6e9ce07a432a16e5d0e8486789be663`. The updater applied the edge image at
+`dd90bf72e86c56e099bd991079da2e1bd5a6dbb3`. The updater applied the edge image at
 16:51 UTC. Authentication used the operator credentials from `.env.google`; no credential
 value was printed or attached.
 

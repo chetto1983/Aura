@@ -1,11 +1,11 @@
 # WhatsApp reconnects by itself, SearXNG asks ANSA, cocoindex 1.3.1 upgrades in place (2026-12-01)
 
 **What was tested.** Three fixes and a dependency bump from 2026-12-01:
-- **WhatsApp:** fork 0.3.3 (chetto1983/whatsapp-mcp#21, pinned by `4c9442e22`);
-- **SearXNG:** the ANSA news engine (`278703885`);
+- **WhatsApp:** fork 0.3.3 (chetto1983/whatsapp-mcp#21, pinned by `9448a2e24`);
+- **SearXNG:** the ANSA news engine (`541c28f8f`);
 - **cocoindex:** 1.3.1 in the ingest sidecar (#333).
 
-**Where.** The lab VM ran edge with `f79e09a1e`, applied by its updater after the operator's "Aggiorna subito" at about 10:38 UTC. The cocoindex check ran on the workstation's Docker.
+**Where.** The lab VM ran edge with `2995d9946`, applied by its updater after the operator's "Aggiorna subito" at about 10:38 UTC. The cocoindex check ran on the workstation's Docker.
 
 **How.**
 - **On the VM:** checks were read-only, over SSH by key. The database queries ran `BEGIN TRANSACTION READ ONLY … ROLLBACK`. `/opt/aura/.env` was not read.

@@ -3,7 +3,7 @@
 **Closed (2026-11-26):** done, as the Status below records; its boxes had never been ticked, and are now,
 so the plan no longer reads as open.
 
-**Status (2026-10-15):** DONE. 799880d07..7838d194b.
+**Status (2026-10-15):** DONE. 8fa74c3ba..7838d194b.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -13,7 +13,7 @@ so the plan no longer reads as open.
 
 **Tech Stack:** Go 1.26, ArcadeDB 26.10.1 (HTTP API), PostgreSQL (unchanged), `go test -race`, build tags `arcadedb_integration`.
 
-**Spec:** `docs/superpowers/specs/2026-10-06-turn-recall-design.md` (commit `4583dc0bc`), sections "Persisting what was learned → Tool calls" and "The engine and client constraints". Plans 2 (turn recall core) and 3 (`tool_search` dense leg) follow this one.
+**Spec:** `docs/superpowers/specs/2026-10-06-turn-recall-design.md` (commit `12ff8b985`), sections "Persisting what was learned → Tool calls" and "The engine and client constraints". Plans 2 (turn recall core) and 3 (`tool_search` dense leg) follow this one.
 
 ## Global Constraints
 

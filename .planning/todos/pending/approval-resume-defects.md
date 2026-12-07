@@ -13,7 +13,7 @@ These three findings came out of reading LibreChat against our own resume path a
 tool-surface ceremony: they are defects in `internal/agui/server_project.go` and
 `internal/runner/runner_resume.go`. Recorded here so cancelling the phases does not lose them.
 
-Full detail and evidence: **PRD amendment #133** (commit `3a53bea7e`).
+Full detail and evidence: **PRD amendment #133** (commit `63b68c056`).
 
 ## 1. Closed 2026-08-25 — per-pause decision policy enforced
 

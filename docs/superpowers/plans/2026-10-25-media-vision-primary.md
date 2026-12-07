@@ -1,9 +1,9 @@
 # The chosen model reads images, ChatGPT included — Implementation Plan
 
 **Status (2026-10-26):** COMPLETE.
-- **Implementation.** Tasks 1–6 in 8412803fd..4bf38c402, final review fixes up to c6ce97bd8; Task 8
-  in 5052dc3e2..15b080f17, its review fix c034fb3c5.
-- **Delivery.** c6ce97bd8 and c034fb3c5 pushed with the pre-push gates; every workflow green on
+- **Implementation.** Tasks 1–6 in 0e949632d..4bf38c402, final review fixes up to 3ba7e575b; Task 8
+  in ed5a450b0..15b080f17, its review fix d15c894af.
+- **Delivery.** 3ba7e575b and d15c894af pushed with the pre-push gates; every workflow green on
   both. Coverage 87.5% on each.
 - **Acceptance** on the lab VM, recorded in
   `docs/superpowers/verification/2026-10-25-media-vision-primary-lab-vm.md`:
@@ -39,7 +39,7 @@ the existing fallback applies.
 (already the transport), Python (`services/ingest/media.py`), Docker Compose, the lab VM.
 
 **Spec:** `docs/superpowers/specs/2026-10-25-media-vision-primary-design.md` (written 2026-10-25, revised
-the same day after a read-only builder check; committed `aa321507c`).
+the same day after a read-only builder check; committed `ab8ff440a`).
 
 ## Global Constraints
 

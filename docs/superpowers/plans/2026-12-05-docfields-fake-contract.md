@@ -119,5 +119,5 @@ Operator (2026-12-05), on the gap spec decision 4 recorded: no automated test wi
 - **Why.** The "no identity" failure cases had reached the bucket only because the old fake
   ignored the identity. `Memory` refuses an empty identity at the record lookup, as the real
   store does.
-- **The fix.** `757df7b` replaces those cases with an owner whose bucket cannot be resolved.
+- **The fix.** `9deed91` replaces those cases with an owner whose bucket cannot be resolved.
 - **The result.** Run 47531297808 scored `document_trash` at 98.31%.

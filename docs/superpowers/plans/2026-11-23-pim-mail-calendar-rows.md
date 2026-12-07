@@ -7,7 +7,7 @@ multiplexed `calendar` tool, which the PIM tool split removed (`specs/2026-11-23
 landed in the fork as change 4 of `AURA-FORK.md` and in Aura as migrations 0158/0159). As that spec's §6
 asks, v2 reconciles this plan with it: the new operations become new tools, not new actions, and the
 release goes through Aura's pin of the PIM image. "Changes from v1" at the end lists every change. The
-fork was read at `main` `68f8935` (2026-11-26), Aura at `master` `1e1c1cfe1`.
+fork was read at `main` `68f8935` (2026-11-26), Aura at `master` `6497aa16b`.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: superpowers:subagent-driven-development or
 > superpowers:executing-plans, task by task.
@@ -93,7 +93,7 @@ release path follow `docs/superpowers/specs/2026-11-23-pim-tool-split-design.md`
   `replyToEmailId` from another account, or attachments on `update_draft` fail with a
   `ToolGuard` error before any provider request.
 - **Errors reach the model.** Every new refusal names the argument to change and never echoes a
-  value, as Aura's `messagedrafts` does since `285d6cc8f`.
+  value, as Aura's `messagedrafts` does since `5a808c84f`.
 - **Files ≤600 LOC; new code in new partial-class files.** `GoogleProviderService.cs` (1746),
   `M365ProviderService.cs` (1539) and `OutlookComProviderService.cs` (1508) are not split by this plan
   (precedent: the 2026-11-20 plan). `ImapProviderService.cs` is 571 lines, already beside its

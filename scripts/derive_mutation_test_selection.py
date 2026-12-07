@@ -17,7 +17,7 @@ the target in place:
 3. The probe. Coverage cannot attribute a mutant inside a setup block, or one on a line that no
    block holds (package-level declarations). Each such mutant (go-mutesting --no-exec) runs once
    against the full package (go test -json), and every top-level test that fails on it is
-   selected too. On d2af6d743 the probe added a test to two of the three agui scopes.
+   selected too. On 5a7b403f0 the probe added a test to two of the three agui scopes.
 
     PYTHONPATH=scripts python3 scripts/derive_mutation_test_selection.py --write internal/agui/idempotency_pim.go
 

@@ -4,7 +4,7 @@
 // as the installer's own trailing comment on that heredoc says — applies the parsed pairs
 // plus shaped stand-ins for every secret `ensure_internal_env_secrets` generates, and loads
 // through the same `config.LoadServe()` entry point `aura config validate` uses. This test
-// is the reason commit 37211f83d's lesson does not have to be relearned: it fails in CI the
+// is the reason commit 70e904b4c's lesson does not have to be relearned: it fails in CI the
 // moment the shipped default and the config contract disagree, instead of failing on an
 // operator's machine as a boot loop.
 package main

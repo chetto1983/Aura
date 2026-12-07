@@ -1,7 +1,7 @@
 # Phase 02 — Live run evidence
 
 Driven on 2026-09-12 against the installed appliance in `/opt/aura` (`aura:edge` at
-`4f6cf063b`, Postgres 18.4, ArcadeDB 26.9.1, Garage 2.3.0, Caddy in front at
+`49a743166`, Postgres 18.4, ArcadeDB 26.9.1, Garage 2.3.0, Caddy in front at
 `https://localhost`), through the cockpit, by two Playwright specs:
 
 - `web/e2e/two-role-live.spec.ts` — the two-role witness (new, this plan). 1 passed, 2.9 min.
@@ -68,7 +68,7 @@ unit tests cover it (wired / session-kill / unwired nil-skip), plus one that pin
 instance the wiring depends on.
 
 Re-observed live the same day, on the fixed build. The appliance was updated to the edge image
-of `fd9261208` (running image digest `sha256:240428a4…`, confirmed against the published tag),
+of `6a838c73e` (running image digest `sha256:240428a4…`, confirmed against the published tag),
 and the witness was driven again: 1 passed, 27.7 s. `authula.users` held six rows before the
 run and six after, the newest still the pre-fix orphan of 14:29 — the identity created and
 removed by this run left no account behind, where the same run had left one an hour earlier.

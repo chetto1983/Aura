@@ -9,7 +9,7 @@ are synthetic. Times are seconds unless stated otherwise.
 
 - Broker server source: `edbb0312c97aaf22900406e01d112a99fe1296b6`.
 - Broker packaging/release: `0525e82f57229bbc14efecfc244227d2e8a99c82`, tag `v0.3.1`.
-- Aura reconnect: `047d0f092`; invocation lifecycle: `e7663740a3893d69c90c7e10c27dd13683a14b24`.
+- Aura reconnect: `3b75d6c2f`; invocation lifecycle: `89e7cbc71738ca323a0e437c9ed88448b6468a08`.
 - Broker CI on the packaging SHA: run `41661759306`, success.
 - Authenticated plugin upgrade returned applied=true, 0.3.0/9886eb3 to 0.3.1/0525e82,
   with the connector remounted and five unchanged skills.
@@ -111,11 +111,11 @@ reservation replay protection and first-writer behavior remain.
 
 ## Final daemon acceptance
 
-The authenticated updater applied Aura `e7663740a3893d69c90c7e10c27dd13683a14b24`; `/readyz`
+The authenticated updater applied Aura `89e7cbc71738ca323a0e437c9ed88448b6468a08`; `/readyz`
 returned HTTP 200, ready=true. The edge, ArcadeDB MCP, create-aura, CodeQL and Skills workflows
 passed on this exact SHA. Its main run `41663383023` was superseded and cancelled; run
 `41670177459` later passed all producer jobs but failed the aggregate mutation gate. Subsequent
-repository repairs reached a fully successful CI on descendant `923975bf9` (run `41939001907`,
+repository repairs reached a fully successful CI on descendant `089462b82` (run `41939001907`,
 checked November 5). The earlier scoped and deployed e766 acceptance remains independently
 recorded; no green result is attributed to its cancelled run.
 

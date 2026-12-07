@@ -1,9 +1,9 @@
 # Mail and calendar watch, backend — Implementation Plan
 
-**Status (2026-11-27, verified on code):** PARTIAL. Tasks 1-15 are merged to master; Task 16's `pim_contract_live` now runs inside `scripts/pim_mail_e2e.sh` in CI (07cc23ed6), and the digest, crash, revoke and Telegram checks are in `verification/2026-11-02-mail-watch-live.md`. Open (live): `enable` through `mail_watch` on a real turn, the pause after three failures, and G3's five working days.
+**Status (2026-11-27, verified on code):** PARTIAL. Tasks 1-15 are merged to master; Task 16's `pim_contract_live` now runs inside `scripts/pim_mail_e2e.sh` in CI (5363bea19), and the digest, crash, revoke and Telegram checks are in `verification/2026-11-02-mail-watch-live.md`. Open (live): `enable` through `mail_watch` on a real turn, the pause after three failures, and G3's five working days.
 
 **Earlier status (2026-11-01):** Tasks 1–14 are built and verified on branch `mail-watch`, in the worktree
-`D:\tmp\aura-mail-watch-wt`, off `master` at `feeca6797`. Nothing is pushed or merged: the operator has forbidden
+`D:\tmp\aura-mail-watch-wt`, off `master` at `09872a4ae`. Nothing is pushed or merged: the operator has forbidden
 pushes. Task 15, the React cockpit, is built against a mocked API and has not met a live stack. Task 16, the lab-VM run
 (G3), needs the published PIM image and is owed. The whole backend has run once on a real sidecar over Dovecot, with a
 parked model: `docs/superpowers/verification/2026-11-01-mail-watch-stack.md`.
@@ -553,12 +553,12 @@ the API section already read as the code now does.
 | 17 | Every refusal carries a stable code | `b8a55e231` |
 | 18 | Undo is offered only for a rule the correction created | `1f7726331` |
 | 19 | The report of a pause reads in the person's language | `eaadad95c` |
-| 20 | A meeting moved away from the next 24 hours is `now` | `f5856a5f2` |
-| 21 | The retention sweep keeps the row of an event still ahead | `5909969ac` |
-| 22 | The person's own meeting, deleted, is told to nobody | `102c6c127` |
-| 23 | A removal after a told cancellation says nothing | `984d16a44` |
-| 24 | A refused permission is not "not offered", and `Enable` retries it | `0f60184a0` |
-| 25 | Undo of a saved rule is offered only when the server says it is new | `52d6c9a84` |
+| 20 | A meeting moved away from the next 24 hours is `now` | `95e8f1b5e` |
+| 21 | The retention sweep keeps the row of an event still ahead | `45b954bab` |
+| 22 | The person's own meeting, deleted, is told to nobody | `5ed9f39fd` |
+| 23 | A removal after a told cancellation says nothing | `f54dd7a5b` |
+| 24 | A refused permission is not "not offered", and `Enable` retries it | `09855dfd7` |
+| 25 | Undo of a saved rule is offered only when the server says it is new | `1c320030c` |
 
 `67be35319` also moved `TestMigration0149DownKeepsADeactivatedTaskPaused` to 0150, which the rebase had left behind.
 

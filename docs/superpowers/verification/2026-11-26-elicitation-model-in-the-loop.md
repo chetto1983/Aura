@@ -9,7 +9,7 @@ server and the model receive. PRD amendment #225 records it.
 
 | | |
 |---|---|
-| Tree | master `0056374`; the binary reports `a30b15138`, the same production code (docs-only commits between) |
+| Tree | master `ec2c333`; the binary reports `1690597fc`, the same production code (docs-only commits between) |
 | Stack | a cloud container's `aura-postgres`, `aura-arcadedb`, `aura-llama-embed`; disposable database `aura_e2e`, 134 migrations |
 | Daemon | `aura serve`, profile `single_user_hardened`, env of `.claude/skills/aura-model-in-the-loop/env.e2e.sh` |
 | Model | the hand endpoint of the `aura-model-in-the-loop` skill: every model answer below was written by hand |

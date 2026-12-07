@@ -2,7 +2,7 @@
 
 Date: 2026-10-22. Scope: the Documents A/B workflow, tested against the existing live stack at
 `http://127.0.0.1:9080`. The temporary runtime contains the frontend/backend source from
-`6a9f8a4cb`; branch base `5bb0a9176` adds documentation. This initial acceptance work changes tests only.
+`f0b13b55a`; branch base `9781c831a` adds documentation. This initial acceptance work changes tests only.
 It does not establish that this revision has been published or deployed from GHCR.
 
 ## Repeatable browser coverage
@@ -139,10 +139,10 @@ and remain outside this report's completion claim.
 
 ## Final-review and user follow-up
 
-The whole-branch review through `ed760a1f5` found one source issue: an initial successful null
+The whole-branch review through `3cdcb57e7` found one source issue: an initial successful null
 ingestion response was not recorded, so the first external Files import could leave a fresh
 identity's cached empty library unchanged. The user also requested Delete directly beside
-pinned saved views. The consolidated source correction is `564aa3bc4`; it reuses the existing
+pinned saved views. The consolidated source correction is `fe8af29e3`; it reuses the existing
 saved-view API, mutation invalidation and confirmation UI, with native DialogTrigger focus
 return and nested-drawer keyboard handling.
 
@@ -159,7 +159,7 @@ coordinator's final incremental mutation verification. The earlier full measurem
 retain their original source scope. Publication and published-image deployment remain separate
 release work until their exact pushed revision is verified.
 
-The scoped source review of `4d3ceb1c0..564aa3bc4` approved the fix with no remaining
+The scoped source review of `57005b844..564aa3bc4` approved the fix with no remaining
 Critical, Important or Minor findings. The subsequent full frontend run passed **381 files /
 3,274 tests**, exit 0, 398.20 seconds, on the frozen consolidated production tree:
 

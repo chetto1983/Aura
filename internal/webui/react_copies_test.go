@@ -9,11 +9,11 @@ import (
 // reactCopyMarker is a message only the `react` package's own build emits
 // (React.Children.only, in react/cjs/react.production.js), so it appears once per
 // bundled copy of React: react-dom, the JSX runtime and the compiler runtime never
-// carry it. Every tracked dist from cd8cfa02e to 7ae9169ab holds it once.
+// carry it. Every tracked dist from d0135c542 to 41462491a holds it once.
 const reactCopyMarker = "React.Children.only expected to receive a single React element child"
 
 // TestDistBundlesOneReact fails when the tracked bundle holds more than one copy of
-// React. 24602e376 held two, because a Windows build ran from a lowercase drive cwd
+// React. ed3a99014 held two, because a Windows build ran from a lowercase drive cwd
 // (d:\Aura\web): Vite realpaths its root to D:/Aura/web but the `@` alias, built
 // from vite.config.ts's import.meta.url, stayed on /d:/Aura/web/src. Rolldown keys
 // modules by exact id, so every module reached through `@/` formed a second graph

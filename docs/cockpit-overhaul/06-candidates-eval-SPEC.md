@@ -1,6 +1,6 @@
 # 06 — Candidate Reference-Project Evaluation SPEC
 
-> **Status:** COMPLETE — research trail; incorporation loop closed (see §5 dispositions). **Implementation-status pass added 2026-06-18** — each §5 item now also carries a *build-status* tag (`→ SHIPPED` / `→ PARTIALLY SHIPPED` / `→ FOLDED but NOT YET BUILT` / `→ SHIPPED (uncommitted working tree)`), verified against the code at commit `fc77e4cb` (2026-06-17) + the uncommitted working-tree layer. See the new "Implementation Status of §5 Adopts" table below.
+> **Status:** COMPLETE — research trail; incorporation loop closed (see §5 dispositions). **Implementation-status pass added 2026-06-18** — each §5 item now also carries a *build-status* tag (`→ SHIPPED` / `→ PARTIALLY SHIPPED` / `→ FOLDED but NOT YET BUILT` / `→ SHIPPED (uncommitted working tree)`), verified against the code at commit `13654bf4` (2026-06-17) + the uncommitted working-tree layer. See the new "Implementation Status of §5 Adopts" table below.
 > **Author:** Claude Code (repo survey + pattern extraction)
 > **Date:** 2026-06-17 (re-annotated 2026-06-17 to close the incorporation loop; implementation-status pass 2026-06-18)
 > **Phase:** Cockpit Overhaul (v1.0.0 Deep Search Web Cockpit) — sibling to specs 01–05
@@ -29,7 +29,7 @@
 This table records a SECOND axis on top of §5's fold dispositions: of the items folded into the
 sibling specs, which were actually **built in code**. "Folded?" = the sibling SPEC TEXT incorporated
 the idea (§5's existing tags). "Built?" = real code exists. Evidence is `web/...` `file:line` read at
-HEAD (`fc77e4cb`) + the uncommitted working tree. Items 06 itself *deferred/skipped* are not "missing
+HEAD (`13654bf4`) + the uncommitted working tree. Items 06 itself *deferred/skipped* are not "missing
 builds" — they were never meant to ship in this milestone.
 
 | Adopt | Target spec | Folded? | Built? | Evidence |
@@ -51,7 +51,7 @@ builds" — they were never meant to ship in this milestone.
 | Reduced-motion discipline | 03/01 | Already satisfied | **Yes** | `motion-reduce:` throughout (`ToolActivityCard.tsx:100`, `ContextBudgetGauge.tsx:74`) |
 | E6 relaxed line-height + thin scrollbars | 03/01 | Deferred | **unverified (out of pass scope)** | not spot-checked this pass |
 | H2 3-tier context gauge (70/90 → accent/warning/danger) | 04 §gauge + AC-10 | Yes | **Yes** | `footerMetrics.ts:131-140` `gaugeTier`; `ContextBudgetGauge.tsx:40-43` tier→fill |
-| O7 TOTP-input a11y checklist | 05 §4.2.1 + AC-17 | Yes | **Yes (uncommitted)** | `LoginPage.tsx:363-372` `inputMode=numeric` + `autocomplete=one-time-code`; `:396` `role=alert`; `:370` omit-when-valid `aria-invalid`; backup-code toggle `:382-391` — all in uncommitted working tree (committed `fc77e4cb` was passphrase-only) |
+| O7 TOTP-input a11y checklist | 05 §4.2.1 + AC-17 | Yes | **Yes (uncommitted)** | `LoginPage.tsx:363-372` `inputMode=numeric` + `autocomplete=one-time-code`; `:396` `role=alert`; `:370` omit-when-valid `aria-invalid`; backup-code toggle `:382-391` — all in uncommitted working tree (committed `13654bf4` was passphrase-only) |
 
 **Theme note (operator-accepted, 2026-06-18):** O8 shipped, and the overall palette shipped as a
 logo-matched **blue** theme (`index.html:9-10` `#FDFCFC`/`#131314`; `LoginPage.tsx:266` blue logo shadow
@@ -723,7 +723,7 @@ confirmations + concrete details*; none reverse an existing decision.
    > and nested subagent/child rows for swarm fan-out (parent card with child status lines). The section
    > header was renamed to advertise "kept raw/XSS-safe AND enriched," so the previous "keep verbatim"
    > wording that silently dropped this adopt is gone. Cites `ToolTimelineBlock.tsx` as the reference.
-   > **→ PARTIALLY SHIPPED in fc77e4cb (`web/src/chat/ToolActivityCard.tsx`).** Built: the status-tinted
+   > **→ PARTIALLY SHIPPED in 13654bf4 (`web/src/chat/ToolActivityCard.tsx`).** Built: the status-tinted
    > pill + left-rule + dot mapped `running→warning` / `done→success` / `error→danger` via 03 tokens
    > (`:15-31`), the XSS-safe raw `<pre>` (`:108-114`), and **auto-expand-while-running with settled
    > entries collapsed** (`:54-59`, a `userToggled` ref gates manual override). NOT built: the
@@ -816,7 +816,7 @@ proves:
    > `touchmove`, the ≤20px edge zone, the `|dx|>|dy|`-then-`preventDefault()` horizontal-claim discipline,
    > the vertical-drift abort, a `[data-no-swipe]` opt-out, and the scroll-owner exclude list. An AC was
    > added.
-   > **→ PARTIALLY SHIPPED in fc77e4cb (`web/src/shell/useEdgeSwipe.ts`).** A hook exists, but it is a
+   > **→ PARTIALLY SHIPPED in 13654bf4 (`web/src/shell/useEdgeSwipe.ts`).** A hook exists, but it is a
    > **coarse** implementation that does not honour the named contract: it uses React `onPointerDown`/
    > `onPointerUp` handlers (`:18-35`) with an edge-zone + travel-threshold check and a vertical-drift
    > abort (`:32`) — but there is **no `preventDefault()` gesture-claim** (it is not a non-passive
@@ -889,7 +889,7 @@ proves:
    > script at the time of writing. The *consumer* is already aligned: 02 §5b's PWA manifest sets
    > `theme_color` = `--color-bg` `#14110E`, which is the exact value this O8 sync would emit — so the
    > dependency resolves the moment 03 adds the 3-line `<meta>` write. Fold on next touch of 03.
-   > **→ SHIPPED in fc77e4cb — but NOT in 03's script; in `index.html` (and with the BLUE theme).**
+   > **→ SHIPPED in 13654bf4 — but NOT in 03's script; in `index.html` (and with the BLUE theme).**
    > `web/index.html:9-10` carries paired `<meta name="theme-color" media="(prefers-color-scheme: …)">`
    > tags — so mobile chrome IS synced. BUT (a) the values are `#FDFCFC` (light) / `#131314` (dark), the
    > **Gemini/Material blue** theme, **not** the `#14110E` graphite the fold assumed; and (b) it ships as a
@@ -903,7 +903,7 @@ proves:
    > authoritative `@media (prefers-reduced-motion: reduce)` guard that "overrides every animation token,"
    > plus AC-7 ("with `prefers-reduced-motion: reduce` set, the reveal, caret, … are static"). odysseus's
    > 17 blocks are independent confirmation of the bar; no new work — the gate exists.
-   > **→ SHIPPED in fc77e4cb (`motion-reduce:` utilities throughout).** Confirmed in code: animated
+   > **→ SHIPPED in 13654bf4 (`motion-reduce:` utilities throughout).** Confirmed in code: animated
    > surfaces carry the guard, e.g. `ToolActivityCard.tsx:100` (`motion-reduce:transition-none` on the
    > chevron) and `ContextBudgetGauge.tsx:74` (`motion-reduce:transition-none` on the fill). Built: YES.
 3. **Record the rejected alternative (odysseus theme engine) + the deferred editor (O9).** Add a short
@@ -952,7 +952,7 @@ proves:
    > in the gauge `aria-label` (severity conveyed without colour). The `role=progressbar` + tabular-mono
    > treatment is kept (H2-confirmed). The borderline row the validator flagged is now decisively landed
    > as 3-tier.
-   > **→ SHIPPED in fc77e4cb (`web/src/chat/footerMetrics.ts` + `ContextBudgetGauge.tsx`).** The
+   > **→ SHIPPED in 13654bf4 (`web/src/chat/footerMetrics.ts` + `ContextBudgetGauge.tsx`).** The
    > `gaugeTier(percent): 'normal'|'near'|'critical'` helper is built with
    > `CONTEXT_NEAR_FULL_PERCENT = 70` / `CONTEXT_CRITICAL_PERCENT = 90` (`footerMetrics.ts:131-140`), and
    > `ContextBudgetGauge.tsx:40-43` maps the tier to the fill `critical→bg-danger` / `near→bg-warning` /
@@ -998,7 +998,7 @@ proves:
    > with a zero-match grep — that grep ran against a stale copy of 05 during the parallel revision; the
    > checklist did land. All HIGH-VALUE 06 adopts are now folded.)
    > **→ SHIPPED (uncommitted working tree, `web/src/routes/LoginPage.tsx`).** The TOTP-input markup is
-   > built in the current working tree (the committed `fc77e4cb` LoginPage was passphrase-only; the
+   > built in the current working tree (the committed `13654bf4` LoginPage was passphrase-only; the
    > authula TOTP step is the uncommitted ` M` layer). Verified: `:363-372` `type="text"` +
    > `inputMode="numeric"` (`text` for backup codes) + `autocomplete="one-time-code"`; `:396` error region
    > `role="alert"` (with `text-danger`); `:370` omit-when-valid `aria-invalid` via `ariaInvalid(codeError)`

@@ -4,14 +4,14 @@ The day's fixes had been measured locally with a model written by hand
 (`2026-11-27-message-drafts-cockpit.md`, `2026-11-27-elicitation-window-and-cards.md`,
 `2026-11-27-cockpit-card-fixes.md`). This run repeats them on the lab VM with the VM's own model, and
 covers plan `2026-09-25-mcp-elicitation-question-card.md` Task 10 steps 1 to 7 there. It found three cockpit
-defects: two fixed on master in `cf117b2dd` and `cdf53e7a3` and measured again on the VM running them, and
+defects: two fixed on master in `80e522e59` and `e5f28e397` and measured again on the VM running them, and
 one fixed after the run (the doubled reply after an answer, below).
 
 ## Tree and stack
 
 | | |
 |---|---|
-| VM | the lab VM, updated only by its updater: `2ae083107` at the start, `be40b4d5d` for steps 1 to 5, `cdf53e7a3` for the re-check, step 6 and step 7 (`/healthz` `build_commit`) |
+| VM | the lab VM, updated only by its updater: `b483decea` at the start, `7a9cb3c9e` for steps 1 to 5, `e5f28e397` for the re-check, step 6 and step 7 (`/healthz` `build_commit`) |
 | Model | the model the VM is configured with: every answer below is a real, billed turn |
 | Cockpit | the bundle the VM serves, signed in with the operator's own session in Chrome, 1718×1214 CSS px |
 | Who drove it | Claude, through Claude in Chrome, with the operator's consent for the paid turns, the install below and the Telegram messages. The operator did not type in the cockpit or in Telegram |
@@ -44,8 +44,8 @@ and body differ from its call. After a reload the row of A still showed the note
 
 ## A server's form (Task 10, steps 1 to 5)
 
-**Step 1, the "before".** At `2ae083107` the mounts logged calendar 29 tools, memory 13, whatsapp 15. This
-is not a pre-elicitation baseline: Tasks 1-9 were already in that image. At `be40b4d5d` the three mounts
+**Step 1, the "before".** At `b483decea` the mounts logged calendar 29 tools, memory 13, whatsapp 15. This
+is not a pre-elicitation baseline: Tasks 1-9 were already in that image. At `7a9cb3c9e` the three mounts
 logged the same counts.
 
 **Step 3, the mount.** `everything` mounted with 23 tools and negotiated `2026-07-28`, so this run took the
@@ -69,7 +69,7 @@ the model read `{"action": "cancel"}`. The VM's timeout was not changed (300 s).
 
 ## Step 6: ask_user in each shape
 
-On `cdf53e7a3`, one conversation, each answered on screen:
+On `e5f28e397`, one conversation, each answered on screen:
 
 | Shape | The card | Answered | The model's next line |
 |---|---|---|---|
@@ -100,16 +100,16 @@ words are `position: absolute`, and with no positioned ancestor inside the threa
 block was `ArtifactWorkspace`'s `overflow-hidden` wrapper. They stretched it to a 1661 px scroll height, and
 the browser scrolled it (`scrollTop` 176) when focus moved after the card closed. With `relative` set on the
 thread's viewport by hand, every `overflow-hidden` ancestor had `scrollHeight === clientHeight`, and two more
-declines left the composer at 1149 px with no scroll at all. Fix: `cf117b2dd`, with an assertion in
+declines left the composer at 1149 px with no scroll at all. Fix: `80e522e59`, with an assertion in
 `web/e2e/shell-overscroll.spec.ts` that no clipped ancestor of the composer can scroll.
 
 **Settled forms stacked under the answer.** Each receipt was drawn at the foot of the thread, under the
-model's reply, not next to the call it belonged to. Fix: `cdf53e7a3`. The question carries the
+model's reply, not next to the call it belonged to. Fix: `e5f28e397`. The question carries the
 `tool_call_id` of the call it arrived in, when exactly one call can own it (the multi-round-trip path, or a
 classic session with one open call), and the cockpit draws the settled form inside that call's row. A form
 with no single owner keeps its old place.
 
-**Both, measured again on `cdf53e7a3`.** A form declined in a fresh conversation: the receipt "Rifiutato."
+**Both, measured again on `e5f28e397`.** A form declined in a fresh conversation: the receipt "Rifiutato."
 sits inside the call's row, in the same container as the tool button and outside the model's reply, which
 follows it ([screenshot](2026-11-27-lab-vm-drafts-elicitation-composer/receipt-in-its-row.png)). The composer's
 form ended at 1149 px of 1214 (the 65 px below are the usage bar), and no clipped ancestor of the composer could
@@ -125,7 +125,7 @@ coordinator frame reports a thread's latest run, swarm or not. It passes the sna
 it. A resumed turn holds two live (the paused call, then the resume), so the second took its database id and
 the runtime kept the live one as a sibling. Fix: every assistant message after a user message is matched by
 position (`web/src/chat/workers/useWorkerReportRefresh.ts`), with a test that failed before it. Measured
-again on the VM at `f6322eb88`, which carries it: one choice answered in a fresh conversation, "Hai scelto:
+again on the VM at `8f36826a1`, which carries it: one choice answered in a fresh conversation, "Hai scelto:
 montagna.", no branch picker, and the resumed reply kept its live id through the refresh after the run.
 
 ## What this does not establish

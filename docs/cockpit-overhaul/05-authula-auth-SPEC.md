@@ -17,11 +17,11 @@ This section updates the spec against the current local code. It does not weaken
 
 **Local commits present on `master` (ahead of `origin/master`):**
 
-- `d3aee82d feat(authula): M0 dependency + migration 0019 isolated authula schema`
+- `dbbb9bf9 feat(authula): M0 dependency + migration 0019 isolated authula schema`
   - Adds `github.com/Authula/authula@v1.11.0` and its generated dependency graph.
   - Adds migration `0019_authula_schema` (not the older placeholder `0012`): creates `authula` schema, grants `CREATE, USAGE` to `aura_app`, pre-creates `pgcrypto`, and adds `aura.identity_auth_links`.
   - Adds `internal/db/migrate_0019_integration_test.go` for schema grant, link uniqueness, down/up round-trip, and no-op final migrate.
-- `e3541f15 feat(authula): M1/M2 embedded provider + A2 session-validate seam (flag-gated)`
+- `9be44d35 feat(authula): M1/M2 embedded provider + A2 session-validate seam (flag-gated)`
   - Adds `internal/webauth/{authula.go,identity_link.go,session_validate.go}`.
   - Adds `AuthDeps.AuthBasePath` and `AuthDeps.SessionValidator`; passphrase remains the default when `AURA_WEB_AUTH_PROVIDER=passphrase`.
   - Mounts `/auth/*` as the public Authula credential subtree, while protected Aura routes still flow through `RequireAuth`, `principalKey{}`, `RequireCapability`, and `capability_grants`.
@@ -37,7 +37,7 @@ This section updates the spec against the current local code. It does not weaken
 **Resolved open questions:**
 
 - OQ-1 toolchain: resolved. Local toolchain is `go1.26.4 windows/amd64`; Authula's `go 1.26.4` requirement is satisfied.
-- OQ-2 binary size: measured with `CGO_ENABLED=0`. `origin/master` (`05ba0e1d`) builds to `45,118,464` bytes; current Authula-enabled tree builds to `76,047,360` bytes; delta is `+30,928,896` bytes (~29.5 MiB). This is visible but acceptable for the operator mini-PC profile unless the Docker image budget says otherwise.
+- OQ-2 binary size: measured with `CGO_ENABLED=0`. `origin/master` (`2d9c4a35`) builds to `45,118,464` bytes; current Authula-enabled tree builds to `76,047,360` bytes; delta is `+30,928,896` bytes (~29.5 MiB). This is visible but acceptable for the operator mini-PC profile unless the Docker image budget says otherwise.
 
 **CI hardening added in the same forward step:**
 
@@ -62,7 +62,7 @@ This section updates the spec against the current local code. It does not weaken
 - Live cutover against the running Docker stack is blocked, not green: `http://127.0.0.1:9080/api/auth/config` still returns 401, which proves the active `aura:local` image is older than this route, and `http://127.0.0.1:9080/healthz` returns 503. Docker logs show scheduler database authentication failures for the runtime Postgres role (`password authentication failed for user "aura_app"`). Starting the current source against the same DSN reproduces the database auth failure. Cutover requires fixing the Docker/Postgres role credential mismatch and recreating the Aura container from the rebuilt code before running the real enrolled-operator E2E.
 - **Re-probe (2026-06-18, after a container recreate):** `GET /healthz` → **200** (the Postgres `aura_app` / 503 blocker is resolved; `aura` container Up ~19m healthy), but `GET /api/auth/config` → **still 401**. The recreated container is running a **stale image that predates the uncommitted `/api/auth/config` public route** — so the SPA login bootstrap would fail against the live stack and the cutover is **still not green**. Closing it requires building the `aura` image FROM the current working tree (commit → `docker compose build aura` → recreate), not just recreating from `aura:local`, then running the enrolled-operator E2E.
 
-> **Status of the above:** these changes are **in the working tree, not yet committed** — the modified `internal/agui/auth.go`, `cmd/aura/{serve_auth,serve_webui,serve_webui_test}.go`, `web/src/routes/LoginPage.tsx`, `web/src/i18n/resources.ts`, `web/src/__tests__/LoginPage.test.tsx`, `web/e2e/auth.ts`, `web/playwright.config.ts`, `.github/workflows/ci.yml`, a rebuilt `internal/webui/dist`, plus untracked `cmd/aura/serve_auth_test.go`. The `d3aee82d` / `e3541f15` commits cover only M0 + the M1/M2 provider/seam; this SPA-login layer is uncommitted (an in-flight implementation pass). Commit before treating this ledger as on-disk history.
+> **Status of the above:** these changes are **in the working tree, not yet committed** — the modified `internal/agui/auth.go`, `cmd/aura/{serve_auth,serve_webui,serve_webui_test}.go`, `web/src/routes/LoginPage.tsx`, `web/src/i18n/resources.ts`, `web/src/__tests__/LoginPage.test.tsx`, `web/e2e/auth.ts`, `web/playwright.config.ts`, `.github/workflows/ci.yml`, a rebuilt `internal/webui/dist`, plus untracked `cmd/aura/serve_auth_test.go`. The `dbbb9bf9` / `9be44d35` commits cover only M0 + the M1/M2 provider/seam; this SPA-login layer is uncommitted (an in-flight implementation pass). Commit before treating this ledger as on-disk history.
 
 **Still pending before Authula is production-default:**
 

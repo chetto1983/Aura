@@ -1,6 +1,6 @@
 # Tool approval policy per identity: `ask` and `deny`
 
-Proposed on 2026-10-09 at `1c872a1`, after reading OpenDots' per-Dot tool toggles (CopilotKit,
+Proposed on 2026-10-09 at `d72a764`, after reading OpenDots' per-Dot tool toggles (CopilotKit,
 MIT, released 2026-10-01) against Aura's tool gateway (prd.md §5, "A tool policy per identity").
 Not yet agreed with the operator: every decision below is a proposal for review, and the PRD
 paragraph records a reading of the tree, not a live run.

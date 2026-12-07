@@ -3,7 +3,7 @@
 **Closed (2026-11-26):** done, as the Status below records; its boxes had never been ticked, and are now,
 so the plan no longer reads as open.
 
-**Status (2026-10-15):** DONE. 2065b5666..435eedbf1, plus follow-ups.
+**Status (2026-10-15):** DONE. 1bc9a6220..435eedbf1, plus follow-ups.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -13,7 +13,7 @@ so the plan no longer reads as open.
 
 **Tech Stack:** Go 1.26, ArcadeDB 26.9.1 over HTTP (SQL + sqlscript), llama.cpp `/v1/models` and `/v1/embeddings`, OpenRouter embeddings.
 
-**Spec:** `docs/superpowers/specs/2026-09-23-embedding-model-change-design.md` (amended `6de7e7da6`): §1 (width per family), §2, §3 (memory family), §5, §10 (memory tools' reason), Fix on touch (`SearchConversationTurnsHybrid`, `rankRecallKinds`). Plan 1 (`docs/superpowers/plans/2026-09-23-embedding-route-and-identity.md`) delivered `embeddings.Space`, `SpaceFor`, `RouteSpace`, `AttestLocal`, `config.ResolveEmbedRoute`, `config.EmbedRouteKind`, `settings.EmbedRoute`.
+**Spec:** `docs/superpowers/specs/2026-09-23-embedding-model-change-design.md` (amended `e6ad4bb4f`): §1 (width per family), §2, §3 (memory family), §5, §10 (memory tools' reason), Fix on touch (`SearchConversationTurnsHybrid`, `rankRecallKinds`). Plan 1 (`docs/superpowers/plans/2026-09-23-embedding-route-and-identity.md`) delivered `embeddings.Space`, `SpaceFor`, `RouteSpace`, `AttestLocal`, `config.ResolveEmbedRoute`, `config.EmbedRouteKind`, `settings.EmbedRoute`.
 
 ## Global Constraints
 

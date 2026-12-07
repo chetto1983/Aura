@@ -1,6 +1,6 @@
 # `/compact` on the branch on screen, and no refused edit — local verification
 
-Date: 2026-10-27. Branch `ccr-648b75d9-4hbqnw`, from `2e41ead`. Spec:
+Date: 2026-10-27. Branch `ccr-648b75d9-4hbqnw`, from `bb1fa88`. Spec:
 `docs/superpowers/specs/2026-10-27-conversation-branches-design.md` §7 (D13–D15). Plan:
 `docs/superpowers/plans/2026-10-27-branch-compaction-and-edit.md`.
 
@@ -59,7 +59,7 @@ returns the error. `TestCompact_AnUnreadableBranchFailsBeforeAnySummary` drives 
 read through the fake DBTX: the error comes back, and neither the summarizer nor a write is
 reached. Before the fix the test panicked inside the path walk the fallback let it reach.
 
-**A summary past the leaf is not drawn** (CodeRabbit on #195, `b3a456d`).
+**A summary past the leaf is not drawn** (CodeRabbit on #195, `937442f`).
 - `LoadPathCompaction` returned a branch's row for any leaf on that branch. Picture a tab
   whose branch another tab grew and compacted. It read the marker again for its older leaf,
   and `compactionAnchorId` anchored the marker under its last message. The loader walking
@@ -77,18 +77,18 @@ reached. Before the fix the test panicked inside the path walk the fallback let 
 `internal/agui` and 300 s for `internal/conversations` with db_integration.
 - **A first run was discarded.** go-mutesting's default `--exec-timeout` is 10 s, and the agui
   unit suite takes about 30 s. Every mutant timed out and counted as killed.
-- **Round 1, on `eb24cde`:**
+- **Round 1, on `f77378e`:**
   - `conversations_compaction_api.go`: 29/38 (76.3%);
   - `server_run_branch.go`: 28/58 (48.3%);
   - `store_compaction.go`: 18/48 (37.5%).
 
-  The survivors in code this PR adds or moves got tests in `1350da1` and `bdadd05`.
-- **Round 2, on `bdadd05`:**
+  The survivors in code this PR adds or moves got tests in `91373b5` and `b40223a`.
+- **Round 2, on `b40223a`:**
   - `conversations_compaction_api.go`: 32/35, **91.4%**;
   - `store_compaction.go`: 29/49, 59.2%;
   - `server_run_branch.go`: 32/58, 55.2%.
 
-  The operator asked to close the two gaps with tests. `271e27e` added them:
+  The operator asked to close the two gaps with tests. `7718c5f` added them:
   - **`store_compaction.go`, through the fake DBTX.** Under db_integration the database
     answers for these guards: its CHECKs refuse an empty summary, and a seq that names no turn
     finds no row. The fake answers every statement, so each guard is observable on its own.
@@ -100,7 +100,7 @@ reached. Before the fix the test panicked inside the path walk the fallback let 
     - A failing pause check is a 500 that starts no run.
     - `leaf_seq` 1 is reported.
     - A run with no recorded head reports no `head_seq`.
-- **Round 3, on `271e27e`:**
+- **Round 3, on `7718c5f`:**
   - `store_compaction.go`: 44/46, **95.7%**. The two survivors are equivalent:
     - the `err != nil` arm of `LoadPathCompaction`'s empty-thread check returns that error
       either way;
@@ -123,7 +123,7 @@ reached. Before the fix the test panicked inside the path walk the fallback let 
   the turn written last. The test then checked leaf 1 only where the branch written last
   had no row, so both reads answered none. The leaf-1 check moved after the fork's
   compaction, and that mutant fails it.
-- **Round 5, on `b3a456d`:** `store_compaction.go` scores 49/52, **94.2%**. The three
+- **Round 5, on `937442f`:** `store_compaction.go` scores 49/52, **94.2%**. The three
   survivors are the equivalent ones of round 4.
 
 ## What this does not show

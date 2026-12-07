@@ -1,6 +1,6 @@
 # The decision model labels unsorted mail: implementation plan
 
-**Status (2026-11-27, verified on code):** PARTIAL. Tasks 1-9 landed (b9360174e, 44a072faf..d1447fdaf, ce730376e, 9d2f174e1, b9a0e3b94). Task 10, the live run on the lab VM and its `decision-model-live` verification file, has no artifact.
+**Status (2026-11-27, verified on code):** PARTIAL. Tasks 1-9 landed (5311e862a, d83b430ee..d1447fdaf, 5a378a95e, 580236eca, ac1d03c44). Task 10, the live run on the lab VM and its `decision-model-live` verification file, has no artifact.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: superpowers:subagent-driven-development or superpowers:executing-plans, task by task, on `master`. Steps use checkbox syntax.
 
@@ -18,7 +18,7 @@
 
 **Tech Stack:** Go, Postgres (migration + sqlc), openai-go v3.90.0 `client.Post`, llama.cpp `b11960` `/v1/systemone`, OpenRouter `POST /api/alpha/decisions`, React, compose and the installer's shell scripts.
 
-**Spec:** `docs/superpowers/specs/2026-11-03-decision-model-labels-design.md` (approved 2026-11-03, `b812d918c`, amended by this plan's reviews: decisions 1, 2 and 8). The evidence is under `spikes/d1-email-labeling/labels5/`, including `probes-2026-11-03.md`.
+**Spec:** `docs/superpowers/specs/2026-11-03-decision-model-labels-design.md` (approved 2026-11-03, `6bad867ca`, amended by this plan's reviews: decisions 1, 2 and 8). The evidence is under `spikes/d1-email-labeling/labels5/`, including `probes-2026-11-03.md`.
 
 ## v1 → v2
 
@@ -97,7 +97,7 @@ Three read-only reviews (code citations, adversarial, external sources) returned
 - Decide errors are logged with their status code and class only. `openai.Error` strings carry response bodies.
 - Commit by pathspec on `master`, and never stage the peer session's files.
 - The repository is public: no real mail, address or person's name in tests, fixtures, docs or commit messages. Senders are under `.example`.
-- The critical files for the mutation spot-check are `internal/pimwatch/ladder_model.go`, `internal/pimwatch/watcher_decide.go` and `internal/decide/wire.go`. Add them to CI's critical-mutation scope the way `6f7fe2262` added the sign-in files.
+- The critical files for the mutation spot-check are `internal/pimwatch/ladder_model.go`, `internal/pimwatch/watcher_decide.go` and `internal/decide/wire.go`. Add them to CI's critical-mutation scope the way `a4d44004c` added the sign-in files.
 
 ## Review Focus
 

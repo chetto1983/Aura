@@ -5,7 +5,7 @@ It runs scenarios 1, 3, 7 and 8, before the operator's run on the lab VM.
 
 The user asked on 2026-11-11 to do steps 1 and 2 of Task 16 now.
 
-The tree is `fa7adbdf4`, which is `master` after #244 was merged. This is not the lab VM. It is a
+The tree is `597b27ca8`, which is `master` after #244 was merged. This is not the lab VM. It is a
 cloud container with Docker 29.9.2.
 
 The method is the `aura-model-in-the-loop` skill:
@@ -16,7 +16,7 @@ The method is the `aura-model-in-the-loop` skill:
   run), not through `aura shell`.
 
 **The stack:**
-- **Aura:** `aura serve` built from `fa7adbdf4`, with `AURA_PROFILE=single_user_hardened` and
+- **Aura:** `aura serve` built from `597b27ca8`, with `AURA_PROFILE=single_user_hardened` and
   `AURA_TIMEZONE=Europe/Rome`. It ran on a disposable Postgres database `aura_e2e`, with
   ArcadeDB 26.11.1 and the local EmbeddingGemma embedder.
 - **Profile:** default channel `telegram`, timezone `Europe/Rome`, set through `PUT /api/profile`.
@@ -53,7 +53,7 @@ The method is the `aura-model-in-the-loop` skill:
 
 ## Found and fixed in this run
 
-- **F1, fixed in `3f7330fad`. The approval reminder never worked.** `sweepApprovalReminders` called
+- **F1, fixed in `c9ab8c96c`. The approval reminder never worked.** `sweepApprovalReminders` called
   the pause ensurer without the task's identity. `paused_states` and the conversations fail closed,
   so the ensure saw no pause and tried to mint one, which failed: "allocate resume turn seq
   <conv>: conversation not found". For the message task the error was "no review pause", even
@@ -85,9 +85,9 @@ The method is the `aura-model-in-the-loop` skill:
 
 ## Gates (step 1), on this container, not WSL
 
-- `make quality` on `fa7adbdf4`: **passed**, covering deadcode, vet, build, file-size, the
+- `make quality` on `597b27ca8`: **passed**, covering deadcode, vet, build, file-size, the
   contracts, lint, test-race and vuln.
-- `bash scripts/coverage_docker.sh` on `f1d3a6af0`, against a disposable `aura_cov`: **passed**.
+- `bash scripts/coverage_docker.sh` on `89f0234ae`, against a disposable `aura_cov`: **passed**.
   - Owned surface: 53,852/61,231 = **87.9%**, against a floor of 85%.
   - The package-local coverage policy passed.
 - Mutation of `internal/messagedrafts/store_scheduled.go` under `db_integration`, against a

@@ -12,7 +12,7 @@ tags: [phase-17, packaging, container, boundary, shell-exec, parity, audit-vs-sp
 
 ## What This Validates
 
-The Phase-17 hinge. The audit commit `ec7fe2f6` (2026-06-12, *two days after* the SPEC
+The Phase-17 hinge. The audit commit `82b2f487` (2026-06-12, *two days after* the SPEC
 locked "the container is Aura's computer, not a jail" on 2026-06-10) hardened the `aura`
 container into a jail: a **distroless** root `Dockerfile` + `cap_drop: ALL` + `read_only: true`
 + forced non-root `65532` on the compose service. The SPEC explicitly **declines** all of
@@ -40,13 +40,13 @@ limits enforced.
 
 ## Investigation Trail
 
-1. Confirmed firsthand the audit/SPEC conflict (git: `ec7fe2f6` added the lockdown 2026-06-12;
+1. Confirmed firsthand the audit/SPEC conflict (git: `82b2f487` added the lockdown 2026-06-12;
    SPEC committed 2026-06-10). Host probe: runtimes = `runc`/`nvidia` only (no `runsc`), Docker
    Desktop on Windows, no `/dev/kvm` in-shell — re-confirms spike 010's "Docker Desktop can't
    host gVisor".
 2. PROBE A: `gcr.io/distroless/static-debian12:nonroot` (the current root Dockerfile's final
    stage) → `exec: "sh": not found`, exit 127. **Distroless structurally cannot run `shell_exec`**
-   — which is Aura's primary execution surface (Claude-Code parity, `c9e1124e`).
+   — which is Aura's primary execution surface (Claude-Code parity, `e2ca2a0a`).
 3. Built a minimal fat image (debian:bookworm-slim + python3 + nodejs, no USER directive).
 4. Parity + edge probes via stdin (PS 5.1 mangles inline `$(...)`/nested quotes; a leftover
    UTF-8 BOM ate each script's first label line only — every substantive line ran).
@@ -55,7 +55,7 @@ limits enforced.
 
 **VALIDATED — the fat full-power box delivers full parity the distroless jail cannot; the SPEC "free edge" holds on plain runc.**
 
-| Probe | Distroless (audit `ec7fe2f6`) | Fat full-power box (SPEC model) |
+| Probe | Distroless (audit `82b2f487`) | Fat full-power box (SPEC model) |
 |---|---|---|
 | `shell_exec` (run `sh`) | **`exec "sh": not found`, exit 127** | `shell=OK` |
 | run as root | non-root `65532` (forced) | `uid=0` |
@@ -69,11 +69,11 @@ limits enforced.
 Image size: fat **308 MB** vs distroless **6.12 MB** (the parity tax — acceptable; the real
 fat runtime size is measured in spike 060).
 
-**Conclusion for the hinge:** the audit's `ec7fe2f6` distroless+cap_drop+read_only+non-root box
+**Conclusion for the hinge:** the audit's `82b2f487` distroless+cap_drop+read_only+non-root box
 is **INVALIDATED as the Phase-17 box** — it cannot run `shell_exec`, cannot self-extend (read-only),
 cannot spawn `mcp-neo4j-cypher` (no python), runs non-root. The SPEC's "full power inside, host
 only outside" model is **VALIDATED**: a plain fat container already gives the free host edge (no
-socket, host fs invisible, resource limits) *without* any capability stripping. **`ec7fe2f6`'s
+socket, host fs invisible, resource limits) *without* any capability stripping. **`82b2f487`'s
 lockdown of the `aura` service + the distroless root `Dockerfile` must be reverted in Phase 17.**
 
 Note (cosmetic): `nproc` inside the limited container still reports 8 (host cores) — cgroup-v2

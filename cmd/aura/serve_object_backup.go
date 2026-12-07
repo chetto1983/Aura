@@ -35,7 +35,7 @@ type objectBucketWalk struct {
 	roster   identityIDLister
 	resolver assets.ObjectResolver
 	storeFor assets.StoreFactory
-	// ensure puts back an identity's bucket and key that Garage lost (6a1847515). Only the restore
+	// ensure puts back an identity's bucket and key that Garage lost (f0521a361). Only the restore
 	// sets it: a backup never creates a bucket.
 	ensure assets.ObjectResolver
 }

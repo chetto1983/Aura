@@ -159,9 +159,9 @@ status: complete
 
 ## Task Commits
 
-1. **Task 1: A denial ledger, written at the one gate every denial passes through** — `9bb200db6` (test, RED) → `2dc90be4e` (feat, GREEN)
-2. **Task 2: The admin reads denials back through the feed that already exists** — `26863393e` (test, RED) → `8e9ae1a43` (feat, GREEN)
-3. **Out-of-plan gap closure: composition-root wiring** — `c22e7719c` (fix)
+1. **Task 1: A denial ledger, written at the one gate every denial passes through** — `752dcea1f` (test, RED) → `344fe8447` (feat, GREEN)
+2. **Task 2: The admin reads denials back through the feed that already exists** — `75e6ab490` (test, RED) → `0cadf1fc8` (feat, GREEN)
+3. **Out-of-plan gap closure: composition-root wiring** — `ffc53ab16` (fix)
 
 ## Files Created/Modified
 
@@ -187,14 +187,14 @@ See `key-decisions` in the frontmatter. The two that most shape the code:
 - **Issue:** neither task assigned `AuthDeps.DenialRecorder`. `NewPgCapabilityDenialStore` had zero callers outside tests, and a grep across every remaining plan in the phase found no later plan that owned the wiring — an orphan gap, not a deferral. The table, the migration, the recorder and the audit leg all existed and all their tests passed, while in a running daemon every real denial took the nil-recorder no-op path and recorded nothing. RBAC-10's "readable back out of the audit trail" held only in the tests that injected a recorder themselves.
 - **Fix:** `withDenialRecorder(deps, chat.pool)` in `buildAuthDeps`, with the nil-pool guard described above, plus two tests covering both branches.
 - **Verification:** RED proven by neutralising the wiring and watching `TestWithDenialRecorderWiresTheLedger` fail, then restoring it byte-identical. `go vet ./...`, `go build ./...` and `check-file-size.sh` clean repo-wide; `./cmd/aura` green under `-race`.
-- **Committed in:** `c22e7719c`
+- **Committed in:** `ffc53ab16`
 
 ### 2. [Process] Task 1's RED commit could not be a compile-failure
 
 - **Found during:** Task 1
 - **Issue:** the genuine RED for Task 1 was a missing-symbol compile failure (`deps.DenialRecorder undefined`). This repo's pre-commit hook runs `go vet`/lint on every commit and fails closed on a non-building package, and `--no-verify` is forbidden by CLAUDE.md — so a "test files only, does not compile" RED is structurally uncommittable here. Measured by attempting the commit and reading the hook's own vet failure, not assumed.
 - **Fix:** the same deliberately-wrong-scaffold pattern plans 02-01 and 02-03 already established under this gate — the full implementation ships alongside the tests with exactly ONE seeded defect (`denialRoute` returning `r.URL.Path`), so the package builds and the named target test fails on a real assertion rather than a build error. 8 of 9 new tests passed at the RED commit; the one failure was the target.
-- **Committed in:** `9bb200db6`
+- **Committed in:** `752dcea1f`
 
 ---
 
@@ -205,8 +205,8 @@ See `key-decisions` in the frontmatter. The two that most shape the code:
 
 Two stale assertions elsewhere in the repo were red on a live run and were fixed on touch during closure. Neither belongs to this plan's files and each was committed separately:
 
-- `internal/db` still asserted a literal `'*'` capability row survives at migrate-to-head, which migration 0121 (plan 02-01) retired. Only the HEAD assertion was actually wrong — the two inside the ±1 straddle are correct, because stepping below 0121 runs its down migration and synthesizes a wildcard back. `db_test.go` was also split at the 600-LOC cap. Commit `c81dffdde`; whole `internal/db` `db_integration` tier then green live under `-race`: 96 pass, 0 fail, 0 skip.
-- `TestProvisionSagaLive`'s happy path required exactly one capability grant row; plan 02-02 made provisioning land the whole uniform user set, so a correct run writes four. Bound to `len(identity.UserSet())` rather than swapped for the literal 4. Commit `7dea44374`.
+- `internal/db` still asserted a literal `'*'` capability row survives at migrate-to-head, which migration 0121 (plan 02-01) retired. Only the HEAD assertion was actually wrong — the two inside the ±1 straddle are correct, because stepping below 0121 runs its down migration and synthesizes a wildcard back. `db_test.go` was also split at the 600-LOC cap. Commit `28c2c75ca`; whole `internal/db` `db_integration` tier then green live under `-race`: 96 pass, 0 fail, 0 skip.
+- `TestProvisionSagaLive`'s happy path required exactly one capability grant row; plan 02-02 made provisioning land the whole uniform user set, so a correct run writes four. Bound to `len(identity.UserSet())` rather than swapped for the literal 4. Commit `21b659691`.
 
 ## User Setup Required
 

@@ -1,12 +1,12 @@
 # A member and the scheduler, the house skills and the skill install
 
-Date: 2026-10-10. Tree: master `f2214c886`, after PR #149. Scope: the three
+Date: 2026-10-10. Tree: master `175ea4968`, after PR #149. Scope: the three
 paths prd.md §3 (2026-10-10) lists as still open on `governance.write`: the scheduler write routes,
 the house-skill archive, restore and delete, and the skill install.
 
 Not the lab VM. The same cloud container and stack as
 `2026-10-10-member-deployment-administration.md`: `aura serve --only=cli` built from
-`f2214c886`, `AURA_PROFILE=dev`, the compose `postgres` and `arcadedb`, Authula sign-in
+`175ea4968`, `AURA_PROFILE=dev`, the compose `postgres` and `arcadedb`, Authula sign-in
 through the real login page in Chromium. The member holds exactly `identity.UserSet()`.
 Seeded for the run: an `agent_job` owned by the admin (`identity_id` = the admin's uuid,
 goal "admin private goal: summarize my inbox", every 1 440 minutes), the seeded
@@ -90,7 +90,7 @@ What the second run does not prove:
 
 - **That an admin's install is contained.** It still runs in the daemon's process tree as its
   user, and that user is root on the appliance too: `id` in the lab VM's `aura` container read
-  `uid=0(root)` on 2026-10-10 (image `f2214c886`). The fix decides who may start an install,
+  `uid=0(root)` on 2026-10-10 (image `175ea4968`). The fix decides who may start an install,
   not what the install can read.
 - **The lab VM.** The fix is not deployed there, and the VM holds one human identity, the
   operator's (`aura.identities`, read 2026-10-10), so no member has made these calls there.

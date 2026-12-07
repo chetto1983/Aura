@@ -9,7 +9,7 @@ encryption in this work). **Approved by the operator on 2026-11-20 ("pk").**
 
 ## Why
 
-Measured on the code on 2026-11-20 (Aura `2a132e539`, PIM `bb87b82`):
+Measured on the code on 2026-11-20 (Aura `4fd06dcce`, PIM `bb87b82`):
 
 1. **Connecting an IMAP mailbox is an administrator's form.** It lives in Governance → MCP server detail →
    `CalendarConnect` (`web/src/governance/McpServerDetail.tsx:87`). The `imap` provider asks for six fields

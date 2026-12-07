@@ -1,18 +1,18 @@
 # Lab VM reboot: readiness at boot, and broker-analysis's first start
 
 Date: 2026-10-30. The lab VM (192.168.101.158) was updated through the cockpit's updater to
-`aabc5f5dc`, then the operator rebooted it. This run checks two fixes from 2026-10-29 on that
+`1d750a87f`, then the operator rebooted it. This run checks two fixes from 2026-10-29 on that
 real boot:
 
-- `7d400f958`: a tenant's memory open is no longer cancelled by the readiness probe that started it;
-- `51f500b4e`: the box keeps uv's downloaded Pythons on a volume, `uv-data`.
+- `93d659f9a`: a tenant's memory open is no longer cancelled by the readiness probe that started it;
+- `f5f8f73b0`: the box keeps uv's downloaded Pythons on a volume, `uv-data`.
 
 **Verdict:**
 - aura was healthy and caddy running 79 s after the reboot, with no memory probe failure.
 - broker-analysis's board probe passed on every attempt after the reboot.
 - One reboot is one sample. The box has not yet been recreated with Python already in the volume.
 
-## Boot readiness (`7d400f958`)
+## Boot readiness (`93d659f9a`)
 
 The failure being fixed: after the reboot of 2026-10-28 09:34 UTC, `/readyz` failed for 6.5
 minutes on `"probe":"memory"` with `context deadline exceeded`. compose gave up at about 2m15s
@@ -35,7 +35,7 @@ This boot, in UTC:
 
 `docker logs aura` since the boot holds no `"probe":"memory"` line.
 
-## broker-analysis's first start (`51f500b4e`)
+## broker-analysis's first start (`f5f8f73b0`)
 
 The failure being fixed: the MCP board sometimes showed broker-analysis as "Errore — dial
 failed" while its tools worked.

@@ -24,7 +24,7 @@ change (compaction mid-run) drops a block instead of failing the turn, and the d
 (no migration), React + i18next + vitest.
 
 **Spec:** `docs/superpowers/specs/2026-11-27-anthropic-provider-design.md` (approved 2026-11-27,
-`7360bcec5`). Decisions 1-6 below amend it; Task 1 writes them, with its measurements, into the spec
+`c0ff2c21e`). Decisions 1-6 below amend it; Task 1 writes them, with its measurements, into the spec
 before any other task.
 
 ## v1 → v2
@@ -153,7 +153,7 @@ amendment as §0.
 - Coverage: `internal/llm/anthropic` added to `scripts/coverage_package_policy.json` as `target`.
 - Mutation ≥70% killed on `internal/llm/anthropic/request.go`, `stream.go`, `cost.go`, added to
   `.github/workflows/ci.yml`, `scripts/critical_mutation_gate.py` and `scripts/critical_mutation_gate_test.py`
-  the way `6f7fe2262` did.
+  the way `a4d44004c` did.
 - Paid calls only in Task 1 and Task 10, each with the operator's OK in that session, on a key the operator
   creates and revokes after. The key never enters the repo, a log, a verification file or a commit.
 - Commit by pathspec on `master`; never stage a peer session's files. The repository is public.

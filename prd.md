@@ -160,7 +160,7 @@ environment `mcp.InstallerEnv` hands it. Now:
   another identity's task, its run history included, with the 404 of a missing one. An admin
   (`identity.create`) sees and manages every task, the backup included. A member keeps every
   verb on their own reminders and jobs;
-- writes reach the house library (`AURA_SKILLS_DIR`) only for an admin. Commit `e1118908b`
+- writes reach the house library (`AURA_SKILLS_DIR`) only for an admin. Commit `80508f1fd`
   (2026-09-07) opened them to `governance.write`, read then as "may change shared deployment
   configuration"; D-01 gives that to every identity. A member keeps authoring in their own root;
 - the cockpit's install and catalog routes and the `install` action of the agent's
@@ -196,7 +196,7 @@ the session hook never read the cookie: on the lab VM on 2026-10-01, `POST /auth
 answered 401 and the same cookie went on answering 200 until the 12 h expiry, while the
 cockpit showed the login page. `GET:/me` and `POST:/sign-out` now carry `session.auth`
 (Authula's documented core mapping), and the cockpit leaves only when the server ended the
-session or holds none. Measured after the fix on the lab VM (image `b71a33dac`, the
+session or holds none. Measured after the fix on the lab VM (image `c0e4acddf`, the
 operator's account): sign-out answered 200 `signed out` and cleared the session cookie,
 and the same cookie then answered 401 on `/api/voice/capabilities`, where it answered 200
 a moment before.
@@ -208,7 +208,7 @@ for `SameSite=Strict` to protect, could be submitted from another site. All twel
 state-changing routes of the enabled plugins are now mapped, a test walks the registered
 routes so an Authula upgrade that adds one fails until it is named, and `/api/auth/config`
 keeps the token the browser already holds instead of minting one per call, which would have
-failed the first of two login tabs. Measured on the lab VM (image `157373882`, behind Caddy
+failed the first of two login tabs. Measured on the lab VM (image `0146a1937`, behind Caddy
 over HTTPS, the operator's account): with two login tabs open, the first signed in through
 the real login page (200) and reached the cockpit; the cockpit's own sign-out answered 200
 and the old cookie then answered 401; a cross-site sign-in carrying a matching token pair
@@ -356,7 +356,7 @@ the one it ran in included. A completed reset clears the marker too. Measured on
 - the same from Settings for an unmarked identity. Because the change ends its own session, the
   cockpit then goes to `/login?password_changed=1`, which says the password changed, not that the
   session expired. A 401 on the change request itself, or a later expiry, still reads as
-  `expired=1`. This was measured on 2026-12-04, on `92c091f47`;
+  `expired=1`. This was measured on 2026-12-04, on `27121d86e`;
 - the request cost, with the operator's cookie, 60 sequential requests per route from WSL:
   `/api/me` p50 21.3 ms, p95 50.4 ms; `/api/conversations` p50 31.9 ms, p95 71.7 ms.
 
@@ -390,7 +390,7 @@ durable recording remains a disclosed recovery window.
 
 An outbound message the operator approved is sent (2026-10-05). A WhatsApp `send_message` or
 a PIM `send_email` on the managed recipe parks as a draft the operator reviews in the chat
-before anything leaves (`70688c526`, 2026-09-28). Measured on the lab VM at `c57322064`:
+before anything leaves (`58f1b6383`, 2026-09-28). Measured on the lab VM at `93b9ac537`:
 the operator approved a WhatsApp draft and nothing was sent. The draft went from dispatching to
 `uncertain` in 6 ms, the WhatsApp bridge received no call, the model was told delivery was
 uncertain and then told the operator the message had been sent. The send runs outside the model
@@ -423,7 +423,7 @@ This does not establish:
 - WhatsApp: no bridge ran, so only email was measured.
 
 **The PIM is one tool per operation, measured on the lab VM 2026-11-25.**
-- **The change.** Since `442c2058d`, the PIM advertises its 29 operations as 29 tools:
+- **The change.** Since `57935a978`, the PIM advertises its 29 operations as 29 tools:
   `calendar__send_email`, `calendar__get_emails`, and so on. The gateway, message drafts, host-built
   calls and display all key on the tool name, and the `calendar` tool's `action` verb is gone
   (`docs/superpowers/specs/2026-11-23-pim-tool-split-design.md`).
@@ -446,7 +446,7 @@ UTC for a WhatsApp `list_chats` that found nothing, so that call stayed in the c
 result. An empty result is now sent as `(empty result)`; the model still sees the empty result.
 The translator's property test, which only ever drew non-empty results, now draws empty ones too.
 
-Measured on the VM at `efdc895c0` (2026-10-05):
+Measured on the VM at `13aae0590` (2026-10-05):
 - The agent drafted the same immediate WhatsApp send, addressed to the operator's linked number
   (checked by hash, never printed). Approved through the review API, the draft went to
   `sent`/`ok` in 151 ms. The bridge logged `POST /api/send` at 13:09:26 UTC, the tool answer
@@ -606,12 +606,12 @@ loaded, so the spelling error stays visible.
 What this does not show:
 - 14 calls from one day of the operator's own reminder and WhatsApp tests are not a traffic
   distribution, and the ledger holds no rows before 2026-10-05;
-- the calls predate the keywords above, which reached the VM with `8631afc7c` on 2026-10-06;
+- the calls predate the keywords above, which reached the VM with `28033b26a` on 2026-10-06;
 - a family label that shares a token with a tool name (`web`, `memory`) still gets
   suggestions only.
 
 **An untrusted tool result keeps its quotes, measured 2026-10-31.** A model-in-the-loop run on
-`b0c804c` (`docs/superpowers/verification/2026-10-31-briefing-model-in-the-loop.md`) read the
+`b341be4` (`docs/superpowers/verification/2026-10-31-briefing-model-in-the-loop.md`) read the
 briefing skill as `{&#34;action&#34;:&#34;list&#34;}`. The envelope escaped every untrusted result
 with `html.EscapeString`, so each `"` and `'` became an entity, in the JSON a skill teaches and in
 any JSON a tool returns. The body is element content, where only `&`, `<` and `>` can forge or
@@ -634,7 +634,7 @@ Unanswered approvals have a bounded lifetime. Expiry, cancellation and resumed a
 converge through an identity-scoped durable lifecycle. One malformed or failed row must
 not starve other resumptions; invalid rows are quarantined and failures stay visible.
 
-**A tool policy per identity, `ask` and `deny`, decided 2026-10-09 at `1c872a1`.** Read against
+**A tool policy per identity, `ask` and `deny`, decided 2026-10-09 at `d72a764`.** Read against
 OpenDots' per-Dot tool toggles (CopilotKit, MIT, released 2026-10-01): every MCP tool can be
 turned off for one Dot, and every tool not marked read-only starts with "Ask first" on. The
 gateway's three scopes, `once`, `session` and `always` (amendment #127), all widen: an operator
@@ -704,7 +704,7 @@ Ledger: `docs/superpowers/verification/2026-11-25-pim-tool-split-vm-checks.md`. 
 **Erasing memory is Destructive; a run with no operator cannot do it, measured in-process
 2026-10-30.** `memory_forget` removes facts and entities and says so in its own description, yet it
 declared `DestructiveHint: false` and the memory recipe table classified it as an ordinary write.
-Two in-process probes on `de1c428` measured the path:
+Two in-process probes on `03a232e` measured the path:
 - the bridge turned it into `Mutating` and not `Destructive`, while `memory_batch`, which can
   forget too, came out `Destructive`;
 - `Decide` on `single_user_hardened` with no responder answered `allow`, tier `normal`, reserved,
@@ -754,7 +754,7 @@ deferred tool, and a call nested inside another tool's call, so a nested gated c
 today. A `gateway.Review` error refuses the call with its own text. In a batch that writes, the calls
 after the parked one do not run: each one reads that it is held and should be called again.
 
-Measured on the lab VM at `667ec3ff9`
+Measured on the lab VM at `8b18f6054`
 (`docs/superpowers/verification/2026-11-29-unified-approval-phase1-gateway.md`):
 - **Accept.** A `board delete` took 3 model calls and about 28 s, against 7 calls and about 80 s with
   two approvals on 2026-11-27. The record went `pending → accepted → running → done` (`once`, with
@@ -770,7 +770,7 @@ Not shown:
 - a read-only batch whose siblings all run in the park round;
 - an actual revert release (only the 0160 trigger guard, see `CHANGELOG.md`);
 - the first pass showed a held call as completed; after migration 0163 (`conversation_turns.held`)
-  the re-check at `24602e376` showed it as not run, live and after a reload. The run scores 9.85.
+  the re-check at `ed3a99014` showed it as not run, live and after a reload. The run scores 9.85.
 
 **A person's `always` reaches runs without a person (2026-11-29).** Spec
 `docs/superpowers/specs/2026-11-29-approvals-without-a-person-design.md`. Read from the lab VM
@@ -820,7 +820,7 @@ covers those patterns only. This supersedes the "whole-tree" half of the 2026-11
   copies `document_open` writes, and the originals stay in the document store. An `rm` can only
   damage that identity's box workspace, a loss the operator accepted in exchange for no `rm` card.
 - **Measured.** Three review rounds on the regex `rm` patterns each opened a new fail-open hole,
-  fixed in turn by `b6d91dfdf`, `43467e9f3`, `29a91bd77` and `80d50bab0`. The last round probed
+  fixed in turn by `bbe6c15f6`, `673a1eebc`, `030895a45` and `aa80d6112`. The last round probed
   182 commands labelled by hand and checked against sh and bash. Still running with no card:
   `rm -rf "Copy (2)" /workspace/documents`, `rm -rf Fattura\ #12.pdf /workspace/documents`, and
   a backslash-newline before the target.
@@ -852,7 +852,7 @@ them. Such a job is still approved before it is scheduled: the task tool asks fo
 `agent_job` (AG-016, `taskNeedsApproval`), and the gateway grades it Risky. Not proven: no live
 run; a job's `rm` runs only through `shell_exec`, whose own review is the paragraph above.
 
-**Phase 2 closes on the lab VM (2026-11-30).** Measured live on `22e31d40d` with the real agent
+**Phase 2 closes on the lab VM (2026-11-30).** Measured live on `aa0c3d467` with the real agent
 (`docs/superpowers/verification/2026-11-30-unified-approval-phase2-tool-paths.md`):
 - **Foreign `task cancel`.** One host card, no `ask_user`, one run on accept, about 3 model calls
   and 6.1 s of model time, against 7 calls, two approvals and about 80 s on 2026-11-27.
@@ -862,9 +862,9 @@ run; a job's `rm` runs only through `shell_exec`, whose own review is the paragr
 - **An `ask` policy on `shell_exec`.** One card with "once" and "this conversation", one run.
   That card is the generic gateway one: it names the argument (`args: command`), not the command
   text, so an operator who set `ask` on `shell_exec` approved blind, inside the box. Fixed by
-  the operator's choice on 2026-11-30 (`8b1ed4a3f`). When the gateway asks and the shell's own
+  the operator's choice on 2026-11-30 (`eb2fdfdb0`). When the gateway asks and the shell's own
   rule does not, the shell's card shows the command, its cwd and their digest, with the gateway's
-  options. Re-run live on 2026-12-01 on `8b1ed4a3f`, with one card of that shape and one run.
+  options. Re-run live on 2026-12-01 on `eb2fdfdb0`, with one card of that shape and one run.
 
 Not shown: `plugin_pack remove` (no disposable plugin was installed), the D23 `cd` sibling, a
 decline, Telegram, a restart while parked.
@@ -955,8 +955,8 @@ What this does not show:
 - one route and one model; a weaker model is a weaker teacher;
 - how many production turns would call the teacher: the 58 are not traffic proportions.
 
-Turn recall shipped 2026-10-07 (plan 2, `1bb3c0630`..`05ccf5906`; spec amended
-`2952f7a5d`/`9b4d58eee`). The turn is read once, before its first request, against the
+Turn recall shipped 2026-10-07 (plan 2, `ac607281f`..`76afff719`; spec amended
+`49aadad4b`/`07c0c857b`). The turn is read once, before its first request, against the
 typed message, never the catalog-composed one. The first matching row decides:
 
 | Situation | Effort | Source | Teacher |
@@ -971,7 +971,7 @@ typed message, never the catalog-composed one. The first matching row decides:
 Remembered tools of the nearest compatible tool turn (at most 3) are loaded before round 1.
 
 **The teacher no longer blocks the turn.** It used to run synchronously within 2 s. On the
-lab VM (image `2882a46bf`, `gpt-5.6-sol`) none of 6 attempts answered inside that bound.
+lab VM (image `7705df13e`, `gpt-5.6-sol`) none of 6 attempts answered inside that bound.
 Every attempt ended at 2001–2003 ms, which is where the bound cuts in, so the timeout and
 not the answers was the limit. The route's own time to first token is 1.8–2.5 s. A failed
 teacher labels nothing, so memory never learned.
@@ -981,7 +981,7 @@ uses the auto-title worker pattern: `wg.Go`, a detached context, a 30 s bound an
 breaker. The same code path runs for every provider, and a successful answer upgrades the
 recorded decision to a reusable `teacher` label.
 
-Measured after rollout (image `d633f8b9d`, `docs/verification/turn-recall-vm-e2e-2026-10-07.md`):
+Measured after rollout (image `526329b13`, `docs/verification/turn-recall-vm-e2e-2026-10-07.md`):
 
 - **Teacher latency.** On `gpt-5.6-sol` it took 6.8 s and 8.3 s, 2 answers out of 2. On
   `gemma4:31b-cloud` via Ollama it took 0.4 s, and every attempt answered.
@@ -1047,7 +1047,7 @@ Amended 2026-10-23, measured on the lab VM with the chat on ChatGPT
   - Vision through a primary on any other host sends no key.
   - A manual embedding endpoint has its own sealed key, `AURA_EMBED_CLOUD_API_KEY`, and never
     receives the services key.
-- **After `d46cedab6`.** The space is named, the backfill runs clean and a real agent turn's
+- **After `049efe20c`.** The space is named, the backfill runs clean and a real agent turn's
   `document_search` answers `complete`.
 - **What this does not prove:**
   - no manual endpoint was tried;
@@ -1070,7 +1070,7 @@ held, and a services key that `GET /api/v1/key` refuses with 401 is replaced by 
 `aura-services` at the services cap. A key the provider still holds, disabled or not, is
 kept. `GET /api/v1/keys` returns the 100 most recent keys and pages with `offset`
 (OpenRouter's management-key guide, read the same day), so the roster is read page by page.
-Measured the same day on the VM after `9f2032773` reached it, with both keys still deleted:
+Measured the same day on the VM after `f4f588d27` reached it, with both keys still deleted:
 the boot reconcile, within a second of start, rewrote `OPENROUTER_API_KEY` as
 `aura-reconciler` and replaced the person's row (new hash and label, still no limit for the
 admin) with nothing logged as a failure; the provider's roster then listed the new key under
@@ -1084,7 +1084,7 @@ another account, the keys the old account still holds are replaced here but stay
 
 **OpenRouter's speed thresholds did not move a sticky thread (2026-11-28, amendment #229).** Two
 hot settings sent `provider.preferred_min_throughput` and `provider.preferred_max_latency`
-(`b782503b5`, `60530c1c3`, `0422273e3`). On the lab VM's Telegram thread (about 95k tokens, one
+(`161beadcd`, `6e8903e4f`, `9d282d7d9`). On the lab VM's Telegram thread (about 95k tokens, one
 OpenRouter session), neither 20 tok/s nor 10 s moved the answer off Darkbloom
 (`docs/superpowers/verification/2026-11-28-openrouter-provider-speed.md`). The same run found where a
 slow turn goes. On two of three turns Darkbloom answered `504` after 78 s, and OpenRouter fell back
@@ -1096,10 +1096,10 @@ answers `504` was measured on one thread in one hour.
 
 **A provider sort in place of the thresholds, and room for OpenRouter's fallback (2026-11-28,
 amendment #230).** The thresholds are gone. One hot setting, `AURA_OPENROUTER_PROVIDER_SORT`
-(`price`, `throughput`, `latency` or empty), sends `provider.sort` (`c656f2590`, `33e905569`).
+(`price`, `throughput`, `latency` or empty), sends `provider.sort` (`de2808724`, `c64d26ac7`).
 Unset, the OpenRouter route now bounds a stream at 90 s and a call at 180 s, and every other route
 keeps 60 s and 120 s. The bounds are resolved at use time, so a hot route switch follows them
-(`15bde6498`). An explicit `AURA_LLM_STREAM_IDLE_TIMEOUT_SEC` or `AURA_LLM_TOTAL_TIMEOUT_SEC` still
+(`4eb718d11`). An explicit `AURA_LLM_STREAM_IDLE_TIMEOUT_SEC` or `AURA_LLM_TOTAL_TIMEOUT_SEC` still
 wins.
 
 Measured on the lab VM's Telegram thread, on the model the operator had switched to
@@ -1741,7 +1741,7 @@ attempts and explicitly separated stored messages from external delivery proof.
 The real-agent acceptance rubric passed 10/10; scope and reproduction are recorded
 in [the appliance verification](docs/verification/2026-10-06-memory-period.md).
 
-Tool-only reasoning traces and the ArcadeDB floor, 2026-10-06 (`799880d07`..`7838d194b`).
+Tool-only reasoning traces and the ArcadeDB floor, 2026-10-06 (`8fa74c3ba`..`e0a0d62fb`).
 The first valid terminal tool event opens a reasoning trace, so a turn that exposes no
 reasoning still records the tools it ran. An empty provider summary is accepted only
 where tool calls stand in for it; no reasoning text is synthesized. A discarded round
@@ -1752,7 +1752,7 @@ client (ArcadeData/arcadedb#8959, GHSA-h2j4-28h8-cj5v). It reads the version onc
 resolver, with the admin when present and otherwise the tenant credential, which
 26.10.1 allows (measured live); a refusal is retried on the next call.
 
-Measured on VM 192.168.101.158 after the updater rolled out `b28f34af1` at 20:19 UTC:
+Measured on VM 192.168.101.158 after the updater rolled out `387ad01b1` at 20:19 UTC:
 ArcadeDB 26.10.1, no floor refusal, conversation projection healthy. Before the change
 the graph reached 9 of 16 tool turns. Four reminder turns were then driven through the
 cockpit. On Gemma 4 31B over Ollama at effort `off` the turn exposed no reasoning, and its
@@ -1768,7 +1768,7 @@ made before an `ask_user` pause or in a failed run remain outside the graph. The
 pass had not yet run on the new trace, so its one-time set-aside rests on the live
 ArcadeDB test, not on the VM.
 
-Turn recall memory, 2026-10-07 (plan 2, `1bb3c0630`..`05ccf5906`).
+Turn recall memory, 2026-10-07 (plan 2, `ac607281f`..`76afff719`).
 
 - **Postgres row.** Each user turn records how its effort was decided on its own
   `aura.conversation_turns` row (migration 0137). The columns are the context key, the effort
@@ -1954,7 +1954,7 @@ by SHA-256. PdfCraft, WordCraft, DeckCraft, PhotoCraft and FilmCraft are built f
 `docker/craft-web/<app>.patch` in `docker/aura-craft-web`, and the aura image copies a pinned build.
 One frame, `CraftFrame`, speaks the apps' `?host=parent` bridge. `<app>:save` stores the bytes in
 the library under the file's own name. While `<app>:dirty` is true the frame says the edit is
-unsaved, and the preview holds its first close. On the lab VM (build `5d12271d7`, 2026-10-20) the
+unsaved, and the preview holds its first close. On the lab VM (build `11ad958dc`, 2026-10-20) the
 operator confirmed the pass in the cockpit. An edit reached its file, checked outside the app, for
 WordCraft and PhotoCraft by the operator's hand and for GridCraft and DeckCraft by a driven
 browser. At the 2026-10-24 versions each app again opened, edited and saved a real file through the
@@ -1965,7 +1965,7 @@ Firefox, Safari or phones, memory use, or more than one small file per app. Evid
 
 A chat artifact also opens in its app, and its save becomes an attachment of the composer's next
 message instead of overwriting anything (the operator's choice, 2026-10-27). An image, a clip or a
-recording sits centred in the preview. On the lab VM (`5f1b8c72d`, 2026-10-27):
+recording sits centred in the preview. On the lab VM (`05d887e66`, 2026-10-27):
 - a generated image opened centred, and Edit opened PhotoCraft;
 - Salva attached it as an upload;
 - Aura edited that upload on request with `image_generate`.
@@ -2091,12 +2091,12 @@ the cockpit API. `arcadedb-mcp` restarted itself on every change, 30-65 s after 
 on the new space. On pplx-embed (0.6B, native 1024 truncated to 768, $0.004/M; preview
 $0.00038) the documents family was dense again in ~2 min against a 122 s estimate. Memory
 waited 5 min there because the scheduler's boot catch-up skipped the kicked pass (fixed
-`020dc7391`); back on local, with the fix, memory re-embedding began within 41 s of the boot
+`5e659955d`); back on local, with the fix, memory re-embedding began within 41 s of the boot
 and both families were dense 4 min 22 s after the apply, with no `AURA_EMBED_*` row left.
 First abstention datum for pplx-embed, on plan 4's 15 queries with EmbeddingGemma's floors:
 6 of 6 out-of-corpus questions abstained, and 3 of 9 in-corpus ones did too, against 2 of 9
 on the local model ("prompt engineering intelligenza artificiale" is the extra one). Taking
-it needed `aura docs search` to embed on the cockpit's route and key (fixed `816a1f6f3`):
+it needed `aura docs search` to embed on the cockpit's route and key (fixed `0460496a8`):
 before, every CLI query read the re-embedded library as another space's.
 This does not prove: the preview's duration on a hosted route (one request measures latency;
 the same qwen probe gave 758 and 184 chars/s), a library larger than the VM's, several
@@ -2151,7 +2151,7 @@ see [the measured decision](docs/document-ingestion-benchmark.md).
 
 **Source files (measured 2026-10-16).** The extractor routed only office, PDF and markup
 suffixes, so a `.go`, `.py` or `.st` file was indexed by name only. Through the production
-extractor (iscc-tika in `aura-ingest:edge` at `426753ef9`), Tika returned the exact text of
+extractor (iscc-tika in `aura-ingest:edge` at `7c2c1b043`), Tika returned the exact text of
 `.go`, `.py`, `.sh`, IEC 61131-3 Structured Text and Siemens `.scl`/`.awl`/`.db`/`.udt`
 sources, UTF-8 accents included. It routes on sniffed content, not on the name, and that
 failed three ways:
@@ -2324,7 +2324,7 @@ card. The design is
 [the spec](docs/superpowers/specs/2026-10-16-card-description-vector-design.md); the record is
 [the verification](docs/superpowers/verification/2026-10-16-coding-agent-questions-over-aura-sources.md).
 
-Then through the ingest itself: one catch-up pass of the shipped code (97fec747e) over the same
+Then through the ingest itself: one catch-up pass of the shipped code (e07dfee72) over the same
 three libraries reproduced all five rows exactly. It ran `_extract` once per file and embedded
 one description per card, and it re-embedded no passage whose text was unchanged.
 
@@ -2337,7 +2337,7 @@ This does not prove:
 in a workbook's rows cannot be searched: a workbook has no passages, its card answers for it, and
 `document_open` reads it. A spike over copies of the 2026-10-16 indexes gave each sheet groups of
 15 rows, 2 shared with the next, headed by the sheet's name, each row written as
-"Riga N: Header: value; …". `TestCodingAgentQuestions`, production arm at b0c264a:
+"Riga N: Header: value; …". `TestCodingAgentQuestions`, production arm at 21a28ff:
 
 | Configuration | complex r@1 | MRR | office r@1 | MRR | MRR, all 54 |
 |---|---|---|---|---|---|
@@ -2524,7 +2524,7 @@ daemon's upload summaries, each with the document owner's own ChatGPT account (s
 - **Measured on the lab VM**
   (`docs/superpowers/verification/2026-10-25-media-vision-primary-lab-vm.md`): a scan with no text
   layer was indexed with its exact text and found by the agent; an image attached in chat was
-  summarised by `gpt-6.1-sol`. On `c034fb3c5`, the chat was switched from ChatGPT to Ollama and
+  summarised by `gpt-6.1-sol`. On `d15c894af`, the chat was switched from ChatGPT to Ollama and
   back through the cockpit API, with no restart. Each attached screenshot was summarised by the
   model in force (`gemma4:31b-cloud`, then `gpt-6.1-sol`), quoting its text, and `aura` kept its
   start time.
@@ -2793,7 +2793,7 @@ The tool description stays the same text for every identity, so the prompt cache
 Counterparties are not listed; the question names them. Specified in
 `docs/superpowers/specs/2026-10-18-document-fields-design.md` §5, amended the same day.
 
-**What the agent itself found, the same day.** On build `d46cedab6`, without the lists, the
+**What the agent itself found, the same day.** On build `049efe20c`, without the lists, the
 operator asked Aura's agent to search by tag and report friction. The agent ran 14 searches on
 the operator's own library and reported five frictions:
 - `tags_mode: all` with an unknown tag dropped the tag and widened the filter. That was a bug,
@@ -2814,7 +2814,7 @@ The operator decided two of them:
 
 The floors are out of this slice.
 
-**Measured on build `489815bf7` the same day.** The operator's conversation was continued.
+**Measured on build `1c275eb41` the same day.** The operator's conversation was continued.
 - **Four frictions resolved, one improved.** The `all` bug, the list without a query and the
   per-document fields are resolved; tag discovery is much improved. The agent found no
   regression.
@@ -2824,7 +2824,7 @@ The floors are out of this slice.
   - known ids cannot be listed without a query;
   - closest names that are not selective.
 
-  On build `ee662da70` the same day, the agent reported all four resolved: `offset` and
+  On build `d48f0dfc2` the same day, the agent reported all four resolved: `offset` and
   `next_offset`, the scopes in the tool's description, `document_ids` listed without a query, and
   no closest name for `fatture` or `contratti` while `Clente` still gets `Cliente`. It walked two
   documents, not 50, against one tag.
@@ -2871,7 +2871,7 @@ Tools and artifact delivery resolve the persistent working root consistently. Sa
 materialization and original-object access cannot expose another identity's files.
 Container paths, host staging and user-facing attachments are distinct.
 
-**The agent's tools run only in the per-identity box (since 2026-08-03, `0d76f84a8`; recorded
+**The agent's tools run only in the per-identity box (since 2026-08-03, `7b1215601`; recorded
 2026-10-26).** `shell_exec`, the five `fs_*` tools, `send_file`, `skill_read` and `document_open`
 have no host arm. `buildSandboxRouter` builds the router on every profile, and a box that cannot
 be created makes the tool deny. Before, `document_open` wrote into the aura container's
@@ -2976,7 +2976,7 @@ second of film at any speed; the export is to load each source once, through Vid
 `loadedMedia` cache, and to write no file when a layer was disabled or a sound that is not muted
 will not decode, naming the source by its file name and saying whether its bytes never arrived or
 did not play.
-Measured after the fix on 2026-10-02 on the lab VM (image `b31109815`,
+Measured after the fix on 2026-10-02 on the lab VM (image `f97cb13b3`,
 `web/e2e/video-studio-export.spec.ts`): against its twin 4 s earlier, a clip's fade-out frame at
 7.8 s now keeps 0.4040 of the level, where a control clip drawn at a static 0.4 keeps 0.3980 and
 the fade is due 0.40 (the image before the fix kept 0.9994); the frame before the fade keeps
@@ -3018,7 +3018,7 @@ instantiate their WASM before an offline render, or they return silence.
 speech edge within 95 ms on both fixtures and adds 35,491 B to the dist. Silero via `vad-web` ends
 0.28–0.88 s late and would add 30.2 MB.
 
-**Uploads and saved projects.** Landed in T1a (`cdfdae5c5`) and measured on the lab VM on
+**Uploads and saved projects.** Landed in T1a (`1dfdb1812`) and measured on the lab VM on
 2026-09-27: the Studio's media uploads use `POST /api/assets/{id}/finalize?use=media`, and
 `FinalizeMedia` accepts only image, video and audio and enqueues no processing. A WAV finalized
 that way sits under `media/`, stays `accepted` with an empty summary, while the same file through
@@ -3059,9 +3059,9 @@ its audit lists keys without reading a single object's metadata (`services/inges
   is moved. Saving again is no remedy: every save is a new asset;
 - no code is to read an asset id out of an object key.
 
-Measured after the fix on 2026-10-02 on the lab VM (image `b31109815`): at its first start on that
+Measured after the fix on 2026-10-02 on the lab VM (image `f97cb13b3`): at its first start on that
 image the daemon moved 2 of the 2 candidates and left none; the index held both of their old keys
-before, and now holds none of their keys, old or new. Its next start, on image `851f32dec` at 09:32
+before, and now holds none of their keys, old or new. Its next start, on image `c505a9321` at 09:32
 UTC, met no candidate: `studio project re-key done moved=0`, with no row moved or left where it
 is. A project saved through the cockpit's upload door as `plan-a-probe.aura-video.json` now gets
 the key `chat/3bd55ef5-2c38-48cf-a1a0-85727bc727df.aura-video.json` while its asset id is
@@ -3466,7 +3466,7 @@ because of the new lines; whether a live view watched without input survives thr
 (on 2026-09-27 only a key every 5 s was measured); browsers started through `shell_exec`, which
 the bridge does not see; and how many browsers an operator keeps open in real use.
 
-Measured on `16602b330` the same afternoon, with the same model:
+Measured on `2d9b88151` the same afternoon, with the same model:
 
 - **The cap.** A turn that asked for four sites in four sessions ended with three browsers. The
   bridge closed the oldest to make room, and all four titles came back with their opens.
@@ -3555,7 +3555,7 @@ as an unresponsive live view. The release's other changes (auth vault controls, 
 Browser Use) were not exercised, and its `/dev/shm` detection changes nothing here: 0.38.1 already
 passes `--disable-dev-shm-usage` to a browser running as root, as the box's does.
 
-**The operator takes the browser over, decided 2026-10-09 at `1c872a1`.** Read against
+**The operator takes the browser over, decided 2026-10-09 at `d72a764`.** Read against
 OpenDots' Dot computers (CopilotKit, MIT, released 2026-10-01): taking over pauses the agent's
 input while the person clicks and types, and after release the agent must take a fresh
 snapshot before element actions resume. Aura's live view has no such state. Measured in the
@@ -3742,7 +3742,7 @@ browser's live view, never to solve one itself. The handoff follows OpenBot's
 `agent-computer/src/challenge.ts`, which detects the challenge and hands control to a
 person.
 
-Live on the lab VM at `2882a46bf`, the same day, with the same question and model:
+Live on the lab VM at `7705df13e`, the same day, with the same question and model:
 - The turn read SiePortal as `javascript_required` (324 ms) and Siemens Industry Support
   as a page (964 ms). The ledger recorded its two failed fetches as `status='error'` with
   `javascript_required` and `http_error status 403`.
@@ -3800,7 +3800,7 @@ stayed healthy and reachable throughout. Two changes followed:
   first, because a sidecar disabled for longer than one token lifetime comes back with a
   dead one.
 
-Measured on the VM at 18:28 UTC with `facb60b1b`. The operator disabled and enabled
+Measured on the VM at 18:28 UTC with `232ac532a`. The operator disabled and enabled
 `calendar` once. The row joined `default`, a grant was self-issued 0.2 s before the live
 mount, and the board's probe answered `ok (1 tools)`. One tool is the shape:
 `calendar__calendar` is a single multiplexed tool.
@@ -3809,14 +3809,14 @@ This does not establish:
 - an agent turn that calls calendar after the repair;
 - whatsapp or browser: no run toggled them, though they are default-on the same way.
 
-*Amended 2026-11-25.* That one-tool shape ended with the PIM split (`442c2058d`).
+*Amended 2026-11-25.* That one-tool shape ended with the PIM split (`57935a978`).
 - **What the VM ran.** After the update, the VM's Aura registered 29 `calendar__*` tools and no
   `calendar__calendar`.
 - **The incident.** The updater recreated `aura` before the PIM, so Aura first mounted the old 1-tool
   PIM. When the tool set changed, Aura marked the server dead ("tool set changed; restart required"),
   and the PIM stayed unusable until one restart of `aura`.
 - **The fix.** The updater now restarts `aura` once, at the end of an apply that moved a running MCP
-  sidecar's image (`0dac06ddb`..`7e379a89d`).
+  sidecar's image (`a9c7f2a1e`..`578e630e8`).
 
 **The fix on the lab VM, 2026-11-26.** The update to the `8f97396` pin replaced `aura-pim-mcp` and
 `arcadedb-mcp` after `aura` started. The updater then restarted `aura` once, by itself. Aura mounted
@@ -3833,13 +3833,13 @@ the lab VM, the panel had treated memory, calendar and whatsapp as somebody else
 - "Disconnetti" deleted a grant the keeper mints again within five minutes.
 - The time beside "Autorizzato" was the expiry of the 15-minute token.
 
-What changed (`379f41c06`):
+What changed (`8d2a011f6`):
 - **The state.** A sidecar the keeper's own predicate (`selfIssuable`) covers now reports its
   authorization as unsupported, with the reason.
 - **The API.** A start or revoke that reaches such a sidecar answers 400
   (`agui.ErrNoAuthorizationFlow`).
 
-On the VM running `379f41c06`, the operator's memory panel shows only "Aura issues this
+On the VM running `8d2a011f6`, the operator's memory panel shows only "Aura issues this
 sidecar's credential itself and renews it before it expires".
 
 This does not establish:
@@ -4441,7 +4441,7 @@ closed by its button; the desktop at 1440 unchanged (toolbar words shown, sideba
 
 **The CRM recipe is default-on in the appliance (prd.md §13, 2026-12-07).** It was install-on-demand
 "until plan 2 closes" (`2026-12-05-crm-cockpit-view-design.md`; plan decision 7). Measured on the lab
-VM on 2026-12-07 at revision `3a8805be7`: the updater brought the CRM by itself (`env: initialized
+VM on 2026-12-07 at revision `12fe99ff0`: the updater brought the CRM by itself (`env: initialized
 AURA_CRM_IMAGE`, `aura-crm`, its worker and its scheduler pulled and healthy), but Aura mounted
 calendar, memory, whatsapp and the Craft servers and no `crm`, so the cockpit's CRM read "not
 installed". This is the trap calendar and whatsapp had: a healthy sidecar the agent has no tools
@@ -4513,7 +4513,7 @@ successful repair wakes the account's watch.
 Evidence: [spike and provider acceptance](docs/superpowers/verification/2026-11-02-sign-in-browser-spike.md),
 [live TLS/resources/cleanup](docs/superpowers/verification/2026-11-03-sign-in-browser-live.md).
 The operator accepted Canva, Linear and Notion; Linear/Notion saved fresh grants
-and listed 38/72 tools on appliance revision `dd0537997`. GitHub was excluded.
+and listed 38/72 tools on appliance revision `46ef829da`. GitHub was excluded.
 Google keeps the working Web-client relay described below, confirmed by the
 operator on 2026-11-03; no Desktop-client migration was performed.
 
@@ -4604,7 +4604,7 @@ origin, because the cross-site return carries no session cookie. It forwards the
 sidecar without a token; the sidecar authenticates it by the one-time `state`. The Caddy route
 and `AURA_PIM_EXTERNAL_BASE_URL` are gone.
 
-Measured 2026-09-23 on the same VM after the edge updater delivered image revision `7967294`:
+Measured 2026-09-23 on the same VM after the edge updater delivered image revision `5b7cbae`:
 - the key was removed from `.env`;
 - Caddy was recreated without the route;
 - a connect from a Windows browser at `https://192.168.101.158` stored the Google token at
@@ -4649,7 +4649,7 @@ Measured 2026-09-23 against ElevenLabs' hosted MCP:
   warned that the app is self-declared. Its API answered 200 with `metadata_document_host:
   chetto1983.github.io`, `has_localhost_only_redirects: false` and `requires_paid_plan: false`.
 
-Measured 2026-09-23 through Aura, on the LAN VM running image revision `b43b57ff4`, with the
+Measured 2026-09-23 through Aura, on the LAN VM running image revision `8314e5310`, with the
 cockpit reached over HTTPS and the server configured at the `api.us` URL:
 - The mount before consent refused with "this identity has not authorized this server"
   (10:33:32 UTC), instead of the SDK's "no configured client registration methods".
@@ -4660,7 +4660,7 @@ cockpit reached over HTTPS and the server configured at the `api.us` URL:
   and called it. The stored tool turn is ElevenLabs' own answer, `{"agents": [], "has_more":
   false}`, for a workspace with no agents. That proves the token against ElevenLabs' API,
   not only against the MCP endpoint.
-- After the updater restarted the daemon on revision `835efa363` (10:44:10), the server
+- After the updater restarted the daemon on revision `7b6f110ad` (10:44:10), the server
   remounted from the stored grant with 120 tools and no consent. Linear remounted the same
   way, through its dynamic registration (68 tools).
 
@@ -4670,7 +4670,7 @@ Measured 2026-10-13 on the lab VM, after the document moved
   every refresh of the grant issued to the old address with `invalid_client: Client metadata
   document returned HTTP 404`.
 - Re-authorize then failed on that same refresh, because the flow restored the stored grant.
-  Since `e6222a6c1`, a session that runs an authorization (the cockpit flow, `aura mcp login`)
+  Since `7e2a7664d`, a session that runs an authorization (the cockpit flow, `aura mcp login`)
   does not restore the stored grant. It obtains a new one; unattended mounts still restore.
 - After a fresh consent for the new document, the server mounted 160 tools.
 
@@ -4685,8 +4685,8 @@ for one turn. The model sees only a footer with path, type, size and sha256, and
 removes the directory. A directory an unclean exit left behind is swept, once it is 24 h old, by
 the next call that writes a file into that box. Caps: 25 MiB per file, 50 MiB per call.
 Measured 2026-09-24 on the LAN VM, driven through the cockpit API with the operator's own
-account and real mailbox and chat (read-only). The images were `aura` `7098a07e4`, then
-`1b7af89ce`, `aura-pim-mcp` `6734385` and `whatsapp-mcp` `7a0e479`, then `1ec0233`, all
+account and real mailbox and chat (read-only). The images were `aura` `dfdfd3b6c`, then
+`c08fd7789`, `aura-pim-mcp` `6734385` and `whatsapp-mcp` `7a0e479`, then `1ec0233`, all
 installed by the updater:
 - **Mail** (request `01a0d47b-f658-7058-a063-e707cdbc05da`). `get_email_attachment` returned a
   link to an 814,316-byte PDF. The stash declared `application/octet-stream`; the footer said
@@ -4755,16 +4755,16 @@ Now `read_file` on an image in `/workspace` attaches it as a user message after 
 
 | Run (revision, UTC) | What the model answered | Checked against |
 |---|---|---|
-| Latest WhatsApp photo: 850×850 JPEG, 11,858 B, from a channel (`9c92e6855`, 2026-09-24 22:03) | A white STRONG router with two external antennas | The image itself. The caption names only "Strong Router 4G WiFi". |
-| Follow-up on the same photo (`9c92e6855`, 22:05) | "WPS" under the last light, and 6 lights | The image has 7 lights. "WPS" is printed only on the image. The count is the model's error, not a lost pixel: 850 px goes out unscaled. |
-| Two 12 MP mail photos: 4032×3024, 9.5 and 10.5 MB, fetched and read in parallel (`9c92e6855`, 22:06) | A gas hob, a moka, a coffee pack reading "Intenso", a yellow tape measure | Text on the pack, not in the mail |
-| A 6000×4000 JPEG planted in the box, a random 4-digit number drawn on it (`a13c0bedc`, 22:29) | `read_file` refused it as over the pixel bound. The model shrank it with Pillow through `shell_exec`, read the copy, and answered "5403, orange". | The number was written only to a file outside the VM; it matched. |
+| Latest WhatsApp photo: 850×850 JPEG, 11,858 B, from a channel (`615a86a72`, 2026-09-24 22:03) | A white STRONG router with two external antennas | The image itself. The caption names only "Strong Router 4G WiFi". |
+| Follow-up on the same photo (`615a86a72`, 22:05) | "WPS" under the last light, and 6 lights | The image has 7 lights. "WPS" is printed only on the image. The count is the model's error, not a lost pixel: 850 px goes out unscaled. |
+| Two 12 MP mail photos: 4032×3024, 9.5 and 10.5 MB, fetched and read in parallel (`615a86a72`, 22:06) | A gas hob, a moka, a coffee pack reading "Intenso", a yellow tape measure | Text on the pack, not in the mail |
+| A 6000×4000 JPEG planted in the box, a random 4-digit number drawn on it (`6addc0f39`, 22:29) | `read_file` refused it as over the pixel bound. The model shrank it with Pillow through `shell_exec`, read the copy, and answered "5403, orange". | The number was written only to a file outside the VM; it matched. |
 
-- **Memory, two 12 MP reads** (`9c92e6855`, before the per-color-model bound). `aura` went from 126 MiB to 273 after the two fetches, 398 after
+- **Memory, two 12 MP reads** (`615a86a72`, before the per-color-model bound). `aura` went from 126 MiB to 273 after the two fetches, 398 after
   the two reads, and a 452 MiB peak (VmHWM 507) of 768.
   - The anon memory, 415 MiB just after, was back at 241 MiB five minutes later. The Go scavenger
     returns it, and no `GOMEMLIMIT` is set.
-  - On `a13c0bedc`, the 24 MP refusal cost nothing, because it is decided from the header. The
+  - On `6addc0f39`, the 24 MP refusal cost nothing, because it is decided from the header. The
     2000×1333 copy the model then read added ~66 MiB.
 - **The decode bound depends on the color model.** One `DownscaleForVision` call was measured in
   WSL, each image in a fresh process: VmHWM minus that of an empty process.
@@ -4776,7 +4776,7 @@ Now `read_file` on an image in `/workspace` attaches it as a user message after 
   | progressive CMYK JPEG | 390 MiB | 1,116 MiB |
 
   - With a 300 MiB budget per decode, the bounds are YCbCr 12.36 MP, CMYK 8.47 MP, gray 22.77 MP
-    and anything else 10.11 MP (`a13c0bedc`). Go keeps every coefficient of a progressive JPEG
+    and anything else 10.11 MP (`6addc0f39`). Go keeps every coefficient of a progressive JPEG
     until its last scan.
   - Over the bound, `read_file` refuses, and says `shell_exec` can shrink the image. An upload goes
     to the OCR sidecar unshrunk.
@@ -4787,7 +4787,7 @@ What this does NOT prove:
 - the WSL decode figures inside the aura container, whose own heap comes on top;
 - an animated GIF (only its first frame is decoded), lossy WebP, or a 16-bit gray PNG;
 - the forced final answer after an image read (a tripped step, wallclock or dedup budget): only a
-  fake-client test covers it (`b1b31cd02`);
+  fake-client test covers it (`b1870d66b`);
 - chat models other than `gemma4:31b-cloud`.
 
 Deferral follows usage and bounded slots. The current bridge qualifies servers with
@@ -4804,7 +4804,7 @@ through `tool_search` like the WhatsApp surface. Native tools and the memory cor
 unchanged: of the 43,403, the 15 native tools were 26,664 and the memory core 3,603.
 
 The 3,603 came from the stale pinned E2E image and its three core tools. Measured again
-the same day on a live turn (master `1d83f3ee5`, memory MCP built from that commit, the
+the same day on a live turn (master `4417ae04c`, memory MCP built from that commit, the
 request captured at the OpenAI-compatible endpoint): the manifest is 35,729 characters
 across 19 tools, the 15 native tools at 26,664 and the memory core at 9,065 (`batch`
 3,675, `upsert_fact` 2,596, `recall` 2,043, `entities` 751), calendar at 0. The second
@@ -4863,7 +4863,7 @@ already teaches (look at the installed list first, install through `skill_manage
 through the CLI). The installed-skills list in messages[1] still names it with its
 description, and the capability-gap replies of `tool_search` and `skill action=list` point
 to `skill action=use name=find-skills-aura`. Measured on a live turn the same day (master
-`1d83f3ee5`): messages[1] is 3,283 characters, down from 6,788. This does not establish
+`4417ae04c`): messages[1] is 3,283 characters, down from 6,788. This does not establish
 how often a turn needed the body: no usage data was read.
 
 Skills and snippets are not permanent model self-modification. Retired pending stages,
@@ -5180,7 +5180,7 @@ This does not establish:
 - a box-runtime stdio server outliving the suspension of its box.
 
 Telegram identity routing selected an obsolete linked account on 2026-10-27
-(appliance `ee04268a05f156723e230904f8298b7864d48775`). Three account rows shared one
+(appliance `02710094455ed6d520bed77d7f14169e5af95ed0`). Three account rows shared one
 identity, and the unchecked single-row lookup sent scheduled notifications to an
 account that had blocked the bot. An approved backup and removal of the two unwanted
 links restored delivery: the operator received both a direct Bot API message and a
@@ -5230,7 +5230,7 @@ This does not establish:
 - a schedule-time check for a route changed in the cockpit scheduler board, which still
   validates only the route name.
 
-The same probe on the corrected image (revision `c7f6c74c7`, 2026-10-05 09:02 UTC) moved
+The same probe on the corrected image (revision `a4b52e288`, 2026-10-05 09:02 UTC) moved
 both failures one step further. WhatsApp: the task tool named the paired number, and at fire
 time the bridge logged `POST /api/send` four times (09:02:43, 09:02:44, 09:03:13, 09:03:43),
 while the run recorded each send as failed with `tools.NewResult: missing tool-call context`.
@@ -5250,7 +5250,7 @@ the model relayed it verbatim. `stdout` and `telegram` reached the conversation;
 nothing.
 
 The operator confirmed that the WhatsApp and Telegram messages of both probes reached the
-phone, so a message to one's own number does arrive. On revision `c57322064` (09:33 UTC)
+phone, so a message to one's own number does arrive. On revision `93b9ac537` (09:33 UTC)
 every route delivered once: the bridge logged a single `POST /api/send` and no retry row was
 written; the PIM logged `Email sent successfully` from the identity's one Google account to
 its sign-in address; Telegram and `stdout` reached the conversation; `none` left nothing.
@@ -5276,7 +5276,7 @@ mail behind `calendar`. The email route calls `list_accounts`, then its own `sen
   provider pinned measured that provider at 13 of 22 calls correct, DeepSeek at 11 of 11 and Fireworks
   at 5 of 5. `task` requires only `action`, so the dropped field was schema-valid, and OpenRouter's
   quality routing did not see it. The operator switched the primary model. Refusals now name the keys
-  that arrived (`4adc35b33`, `5a763b058`, `f74a9328e`).
+  that arrived (`b22d7c157`, `3e09d91c1`, `462890887`).
 
 Ledger: `docs/superpowers/verification/2026-11-25-pim-tool-split-vm-checks.md`. Not shown:
 - more than one account and one route: the self-send was measured once;
@@ -5320,7 +5320,7 @@ whose run was still running, one with a pending notification, one with a failed 
 still under the attempt bound, one that had not fired, a cancelled one-shot with a pending
 notification, a recurring task with no next fire, and a cancelled recurring task.
 
-Measured on the lab VM at `efdc895c0`, then `174adbe23` (2026-10-05):
+Measured on the lab VM at `13aae0590`, then `ae52a66c8` (2026-10-05):
 - The 5 fired and 17 cancelled one-shots were gone, with their runs.
 - The cockpit board listed one row, the backup, with `Cancellable=false`, and its DELETE answered
   403 "the database backup cannot be cancelled".
@@ -5335,7 +5335,7 @@ An internet outage loses a scheduled job and its failure notice (2026-10-09). An
 appliance, which stays on and had no build pending at that hour, did not deliver an
 `agent_job` on Telegram around 10:00.
 
-Reproduced on the lab VM at `7099f88a5`, with `gemma4:31b-cloud` through the host's Ollama:
+Reproduced on the lab VM at `41f15736a`, with `gemma4:31b-cloud` through the host's Ollama:
 - A one-shot `agent_job` with `notify=telegram` was scheduled with `aura task schedule` for
   12:23:00 UTC.
 - The VM's internet was cut from 12:21:30 to 12:27:30 with iptables. The LAN and the Docker
@@ -5385,7 +5385,7 @@ fixes and declined a third, keeping a failed one-shot visible on the board.
    message twice, because Aura's duplicate protection keys on the run and the model may reword
    the call. A tool name the registry does not know counts as mutating.
 
-   The first version of this rule (`72e5eece7`) also refused a retry after a read-only tool. The
+   The first version of this rule (`bb4b9165c`) also refused a retry after a read-only tool. The
    operator rejected it the same day, since it lost the common scheduled job, one that searches
    the web and then summarizes.
 
@@ -5403,7 +5403,7 @@ This does not cover:
 - a model failure after a mutating tool ran, which is not retried because the tool may have
   acted.
 
-Measured on the lab VM at `5145b43f0` (2026-10-09), with the same cut as above from 14:14:30 to
+Measured on the lab VM at `cfe8a6765` (2026-10-09), with the same cut as above from 14:14:30 to
 14:20:30 UTC. A one-shot `agent_job` and a one-shot `reminder` were both due at 14:16:00, both
 with `notify=telegram`. Both messages reached the operator's Telegram.
 - The job's first run failed at 14:16:48 on the same HTTP 502 and was re-armed for 14:18:48. Its
@@ -5421,7 +5421,7 @@ job's retry, and a tick waits for its runs before it sweeps notices. So every wa
 This does not measure an outage longer than the first two retry delays, a direct cloud provider
 whose lookup fails inside Aura (that path is covered only by unit tests), or a recurring task.
 
-Measured again at `6d42f82cb` (2026-10-09), for the read-only rule. A one-shot `agent_job` asked
+Measured again at `b472158ba` (2026-10-09), for the read-only rule. A one-shot `agent_job` asked
 the model to call `tool_search` and then answer. A script followed the log and cut the VM's
 internet 38 ms after the model's reply asked for the tool, at 14:49:03 UTC. **The job was not
 retried.**
@@ -5498,7 +5498,7 @@ still not transient.
 This does not measure a call left hanging by a direct cloud provider. A provider that is merely
 slower than the call timeout, with the network up, is retried too, at most four times.
 
-Measured at `f3a8b9b4f` (2026-10-09), with the same job and cut. The model asked for
+Measured at `a26eccddb` (2026-10-09), with the same job and cut. The model asked for
 `tool_search` at 15:14:27 UTC and the internet was cut 43 ms later, until 15:20:27.
 - The model call after the tool hung and timed out at 15:16:27. The job was re-armed for
   15:18:27, and nothing was sent.
@@ -5524,11 +5524,11 @@ the image bridge was being proved (§17).
   and the gateway closes each row itself, with the real status and `meta.unobserved`.
   `gateway.FinishCall` closes read-only calls too. The drain does not mark a job as a swarm
   worker, because a worker takes a per-run MCP session that the pool never releases (open,
-  separate). Landed in `779db66af`.
+  separate). Landed in `82de52c86`.
 
 *Every scheduled `web_fetch` failed.* The job's session was `agent_job:<run id>`, and a long
 result spills to a sidecar file named after that session. The sidecar grammar is
-`[A-Za-z0-9_-]`, so the `:` broke it. The session is now `agent_job-<run id>` (`82a49761c`).
+`[A-Za-z0-9_-]`, so the `:` broke it. The session is now `agent_job-<run id>` (`28008e48a`).
 
 *The task's conversation had been deleted.* The operator bulk-deleted their conversations, and the
 goal's origin was among them. Every ledger row then failed on
@@ -5541,9 +5541,9 @@ Decision (operator, 2026-10-14): **a task outlives the conversation it was sched
 - **When it leaves the task alone.** An archived conversation keeps its task. A failed existence
   check leaves the task where it was.
 - **Where it lives.** `internal/cron/task_home.go` and `cmd/aura/serve_dispatch.go`, landed in
-  `4c0dbe8e6`. No migration or env var.
+  `aecce49f5`. No migration or env var.
 
-Measured at `82a49761c` (13:10:19-13:11:34 UTC). The operator started the task with ▶ on the
+Measured at `28008e48a` (13:10:19-13:11:34 UTC). The operator started the task with ▶ on the
 Scheduler board.
 - **The move.** The task moved from the deleted conversation into a new one: same owner, active,
   titled "⏰ Cerca le notizie principali del giorno…".
@@ -5583,7 +5583,7 @@ reservation error (`docs/superpowers/verification/2026-11-25-pim-tool-split-vm-c
   conversation.
 
 A reminder on a channel is scheduled, not sent (2026-10-05). Reported by an operator on his own
-appliance and reproduced on the lab VM at `c57322064` with `gemma4:31b-cloud`. Asked "mandami un
+appliance and reproduced on the lab VM at `93b9ac537` with `gemma4:31b-cloud`. Asked "mandami un
 promemoria su WhatsApp, scrivendomi ricordati di fare un test tra 10 minuti", the agent never
 loaded the scheduler. It loaded the WhatsApp tools and searched the contacts for the operator's
 name, then sent the text at once with `send_message` to a contact it picked.
@@ -5594,7 +5594,7 @@ Telegram or email, and on the tool search `send_message` outranked `task` for fo
 reminders that name a channel. The summary now says a reminder or message is sent to the operator
 later on WhatsApp, Telegram or email, and `task` ranks first for all five. The description adds
 that such a reminder is a task with `notify` set to that channel, never sent now with a messaging
-tool, and never addressed by looking up the operator's contact. Probed on the VM at `efdc895c0`
+tool, and never addressed by looking up the operator's contact. Probed on the VM at `13aae0590`
 (13:08 UTC) with the same request for 2 minutes: the model again loaded the WhatsApp tools
 straight from the roster with `select:`, searched the contacts and drafted an immediate send.
 The `<deferred_tools>` roster carries tool names only, so a summary feeds the search ranking and
@@ -5604,7 +5604,7 @@ reminders". It now says that a reminder or message the operator wants at a later
 and delivered then, even when the request names WhatsApp, Telegram or email. The connected
 accounts line says those tools send now.
 
-Probed on the VM at `174adbe23` with the same request three times, each in a new conversation:
+Probed on the VM at `ae52a66c8` with the same request three times, each in a new conversation:
 all three scheduled a `reminder` with `notify=whatsapp` two minutes out, and all three were
 delivered and deleted (above). Every probe still looked for the operator's number first: two
 searched the WhatsApp contacts, two asked memory for it, and two tried to load the family name
@@ -5617,7 +5617,7 @@ This does not establish:
 
 Telegram links had no owner isolation, and a push bound to a conversation could miss its chat
 (2026-10-27 and 2026-10-28). Measured on a disposable PostgreSQL 18 with the 118 migrations of
-`2e41ead`, in rolled-back transactions:
+`bb1fa88`, in rolled-back transactions:
 - `aura.telegram_accounts` has no row-level security and no policy. 0087 left it out because
   the inbound lookup produces the identity. As `aura_app` bound to identity A, a `SELECT`
   returned B's link and a `DELETE` removed it. No route reads the table per identity yet, and
@@ -5628,7 +5628,7 @@ Telegram links had no owner isolation, and a push bound to a conversation could 
   not see. So the retirement deletes the conversations it was meant to move, and the assets
   under the same RLS. RLS on the links alone would add the Telegram links to that loss.
 - With two Telegram accounts linked to one identity (`TestConversationPushReachesItsOwnChat`, on
-  `8b57628`), a push bound to the second chat's conversation returned "not mine" and sent
+  `bec681d`), a push bound to the second chat's conversation returned "not mine" and sent
   nothing. `DeliverConversation` resolved the account by identity, a `:one` query with no
   `ORDER BY`, before checking the conversation.
 
@@ -5639,7 +5639,7 @@ The design is `docs/superpowers/specs/2026-10-27-telegram-account-links-design.m
 - a conversation's push picks the linked account whose chat it is;
 - the owner lists and unlinks their links in Settings → Telegram.
 
-The retirement end to end, measured on 2026-10-28 on `28e0c95` with
+The retirement end to end, measured on 2026-10-28 on `201e3ef` with
 `TestLocalIdentityRetirementKeepsLocalsRows` (`cmd/aura`, db_integration):
 - `local` owned a conversation, a live asset, a deleted asset, an ingestion job on the live asset
   with one event, a Telegram link and an auth link;
@@ -5677,7 +5677,7 @@ Landed on 2026-10-28 (`docs/superpowers/verification/2026-10-28-telegram-account
 - 0144 isolates the links: bound to A, a session sees and changes only A's; with no identity it
   reads every link and changes none.
 - The retirement keeps `local`'s conversation, assets, ingestion job and event, Telegram link and
-  auth link (red on `28e0c95`, green after).
+  auth link (red on `201e3ef`, green after).
 - `GET` and `DELETE /api/settings/telegram/accounts` behind `governance.write`. Across two
   identities A cannot see or unlink B's link (404).
 - Settings → Channels lists the links and unlinks one after a confirmation, checked in a browser
@@ -5695,7 +5695,7 @@ Two risks were left:
   the first identity can still link the chat again.
 
 Which linked Telegram account an identity push reaches (2026-10-28). Measured on PostgreSQL 18
-with a scratch db_integration test on `be99204`, two accounts linked through the real onboarding,
+with a scratch db_integration test on `07e96ea`, two accounts linked through the real onboarding,
 for both `Deliver` (a task with `notify=telegram`) and `DeliverApproval`:
 - after linking the first and then the second, the push reached the first;
 - after the first chat sent an update (`TouchLastSeen`), it reached the second;
@@ -5865,7 +5865,7 @@ What this does not establish:
 
 Spec `docs/superpowers/specs/2026-11-05-scheduled-delivery-defaults-and-messages-design.md`; plan
 `docs/superpowers/plans/2026-11-05-scheduled-delivery-defaults-and-messages.md`. The operator's
-run on the lab VM scored 8 of 8. It ran across four builds, the last `69fbaa829`. Nothing went out
+run on the lab VM scored 8 of 8. It ran across four builds, the last `c6aebb4b0`. Nothing went out
 twice (`docs/superpowers/verification/2026-11-12-scheduled-delivery-and-messages-live.md`). The
 dry run with a parked model is `2026-11-11-scheduled-delivery-model-in-the-loop.md`.
 
@@ -5890,7 +5890,7 @@ The measured case and acceptance criteria are in the
 | The email notify route sends multipart: the text, and its GFM rendering with raw HTML escaped | A job's markdown had reached the mailbox as raw markers |
 | A reviewed send is an unobserved dispatch, so the gateway closes the ledger row it opens | Every reviewed send of the run kept a bare `start`, and the reconciler stamped the delivered ones as crash-orphaned errors |
 
-Gates on the closing SHA `69fbaa829`: every CI workflow green, and owned-surface coverage
+Gates on the closing SHA `c6aebb4b0`: every CI workflow green, and owned-surface coverage
 53,909/61,285 = 87.96%. The mutation scores are in the verification file. There the ledger fix is
 confirmed live: a reviewed send wrote its `end` row, `ok`.
 
@@ -5900,7 +5900,7 @@ What this does not establish:
 - a daemon down across the 15-minute grace period. One restart three minutes before a send was
   seen, and that message went out once;
 - `aura task cancel` leaving a pending pause;
-- scenarios 1, 2, 5, 7 and 8 on the last build. They passed on `181be7694` and were not run again;
+- scenarios 1, 2, 5, 7 and 8 on the last build. They passed on `24d638e9a` and were not run again;
 - the first pass after deploy clearing stuck approvals: the lab VM had none;
 - mutation beyond five files: the four CI scopes and `store_scheduled.go`;
 - the account the operator's own email notifications leave from. The PIM still picks it. A
@@ -5926,7 +5926,7 @@ Localized surfaces render user-facing labels themselves. Wire status and approva
 scope use stable machine codes, so translated labels or model-written wording cannot
 alter the authorization they represent.
 
-**A work board for the identity and its agent, decided 2026-10-09 at `1c872a1`.** Read against
+**A work board for the identity and its agent, decided 2026-10-09 at `d72a764`.** Read against
 OpenDots' Spaces and Pages (CopilotKit, MIT, released 2026-10-01: a wiki the Dot drafts into,
 with a review card before a page is saved) and against StickyFlow (`chetto1983/stickyflow`
 at `e36c4eb`): a Kanban board whose copilot creates, moves, edits and schedules the cards
@@ -6203,7 +6203,7 @@ their next tick. The policy lives in `/etc/default/aura` (`AURA_UPDATE_AT`,
 `AURA_UPDATE_MAX_DEFER_SECONDS`, `AURA_UPDATE_ACTIVITY_STALE_SECONDS`). Corrected
 2026-10-26 against `deploy/aura-update-consent.sh`: this paragraph still described a
 15-minute idle trigger and an `AURA_UPDATE_IDLE_SECONDS` knob the script no longer reads;
-the nightly policy landed in `7b1a23e` (plan `2026-10-24-nightly-appliance-update.md`), and
+the nightly policy landed in `fa1d881` (plan `2026-10-24-nightly-appliance-update.md`), and
 this correction is a reading of the script, not a new measurement on the lab VM. A host rebooted
 onto the new image applies the rest without asking, because image and payload must not
 run apart. Measured 2026-09-24 on the lab VM: the path unit started the updater about
@@ -6211,12 +6211,12 @@ run apart. Measured 2026-09-24 on the lab VM: the path unit started the updater 
 and lost, so the updater re-reads `request` before it exits. The activity query ran
 under 1 ms over 1M `tool_invocations` rows (Postgres 18 skip scan, no new index);
 `conversations` is fail-closed under row security, so the last chat is read per
-identity. Live on the same VM: the first build carrying the channel (`d47aadd3a`) applied
+identity. Live on the same VM: the first build carrying the channel (`fa2d00cf5`) applied
 without consent, as it must, because the updater that pulled it predates consent; it
 installed the path unit on the way and finished in about 2 minutes. The next build
-(`e3ad18ab5`) applied on its own in 1 min 38 s with the reason "nobody is using Aura",
+(`8e224441c`) applied on its own in 1 min 38 s with the reason "nobody is using Aura",
 the activity report putting the last use 17 hours back. With a chat message sent first,
-`18203eb74` waited instead; the admin's "defer one hour" reached the updater in the same
+`2c6bcafbd` waited instead; the admin's "defer one hour" reached the updater in the same
 second through the path unit and was recorded 11 s later, after the tick's pulls, and
 "update now" started the updater within 2 s of the click, restarted aura (down about
 8 s) and finished the sidecars 1 min 52 s after the click, the page reloading itself onto
@@ -6249,7 +6249,7 @@ whether 15 minutes suits real usage.
 - **What "behind" means.** On the containerd image store an image's ID is its index digest, and
   every attested publish writes a new index. So the updater calls a container behind only when
   its platform manifest (`ImageManifestDescriptor`) differs from the tag's, which is what compose
-  compares. A container without a descriptor falls back to the image ID (`4144693ec`).
+  compares. A container without a descriptor falls back to the image ID (`0e89694ba`).
 - **Why the patch wants 12 GiB free.** The published set takes up to 10 GiB on a host that shares
   no layer with it, because the containerd image store keeps each layer both compressed and
   extracted. The old images stay on disk until the first apply, and the rest of the 12 GiB is
@@ -6258,15 +6258,15 @@ whether 15 minutes suits real usage.
 Measured 2026-10-14 on the lab VM (`docs/superpowers/verification/2026-10-14-gitlab-image-bridge.md`):
 - **The patch.** It refused at 10.49 GiB free. With room made, it moved `AURA_IMAGE`.
 - **The update.** After "update now", the updater installed its successor, moved the other
-  eight keys, brought the stack up on `e04aefcad` and removed every ghcr image.
+  eight keys, brought the stack up on `3dcd0425a` and removed every ghcr image.
 - **The second tick.** It moved nothing and exited 0.
 - **A clean install.** `npx create-aura-appliance@0.2.12` on the wiped VM pulled only from
   GitLab.
-- **The review fixes (`1a5c4137c`).** The operator applied them with "update now". The payload
+- **The review fixes (`cc80167f8`).** The operator applied them with "update now". The payload
   brought the image-home library and the new updater, which re-executed itself.
-- **The VM fixes (`82a49761c`).** A tick applied them in a quiet spell at 13:00:55 UTC, with
+- **The VM fixes (`28008e48a`).** A tick applied them in a quiet spell at 13:00:55 UTC, with
   nobody pressing anything. The next tick found the box current.
-- **The re-apply loop.** Before `4144693ec`, a republished, unchanged sidecar had kept the old
+- **The re-apply loop.** Before `0e89694ba`, a republished, unchanged sidecar had kept the old
   updater re-applying the same build every ~7 minutes.
 - **The scheduled goal.** It no longer pins `live_runs` (§15, 2026-10-14).
 - **CI.** GitLab pipelines #2 and #3 were green: `make quality`, plus `appliance-shell`, which runs
@@ -6274,11 +6274,11 @@ Measured 2026-10-14 on the lab VM (`docs/superpowers/verification/2026-10-14-git
 - **The fixed patch on a frozen box.** The VM was put back to ghcr keys, the pre-bridge updater and
   an older build. The patch then ran again from GitLab raw master at 17:40 UTC: it pulled all nine
   copies and moved `AURA_IMAGE`.
-  - The old updater applied `379f41c06` in a quiet spell and installed its successor.
+  - The old updater applied `8d2a011f6` in a quiet spell and installed its successor.
   - The successor moved the other eight keys.
   - The box was healthy and `current` 5 min 20 s after the patch, with nobody pressing anything.
 - **The first tick of a clean install.** `install.sh` now records the applied image and payload
-  manifest (`9c10e3da7`).
+  manifest (`55a46fa3f`).
   - Run on the VM's real image and payload, it recorded what the updater records itself.
   - The next tick found the box current.
   - create-aura-appliance 0.2.13 ships it. Read back from npm, its installer's `install.sh`
@@ -6289,7 +6289,7 @@ Measured 2026-10-14 on the lab VM (`docs/superpowers/verification/2026-10-14-git
     answer". `.env` was unchanged, the timer stayed disabled, and Docker stayed down.
   - **Docker back.** The patch, run on a frozen box whose stack was down, pulled all nine
     copies in 60 s and moved `AURA_IMAGE`. It left the timer `enabled active`.
-  - **The publisher.** It published `a8541174d` to the home that commit's own `IMAGE_HOME`
+  - **The publisher.** It published `45358c6cd` to the home that commit's own `IMAGE_HOME`
     names, and left no image on the operator's Docker. That held on the run whose push timed
     out too, which also moved no tag.
   - **create-aura's preflight.** It probes ghcr.io again, for llama.cpp, searxng and kokoro.
@@ -6300,29 +6300,29 @@ Measured 2026-10-14 on the lab VM (`docs/superpowers/verification/2026-10-14-git
     does not start the unit again.
   - **The unit's own start.** The unit's `compose up -d` honoured `pull_policy: always`. Once
     ghcr refused a pull, compose interrupted the rest, and no container started. A reboot takes
-    the same path. The unit now runs `up -d --pull missing` (`f9b4d2268`); an explicit `--pull`
+    the same path. The unit now runs `up -d --pull missing` (`7eb93ef6b`); an explicit `--pull`
     replaces every service's policy.
   - **The updater on that stack.** It replaced aura alone, and aura reports ready only once its
     memory MCP is mounted, while arcadedb-mcp starts after aura. It waited 600 s and exited 1.
-    When arcadedb-mcp is not running, the apply now brings the whole stack up (`70e4398b8`).
+    When arcadedb-mcp is not running, the apply now brings the whole stack up (`0608f46da`).
   - **The open gap.** A frozen box that reboots before the patch stays down. Its unit cannot be
     updated except through the patch.
-  - **Proved on the VM.** With the stack taken down and the `a8541174d` updater installed, one
-    tick applied `3e15e058c` by itself in 5 min 11 s. It installed the new updater and unit,
+  - **Proved on the VM.** With the stack taken down and the `45358c6cd` updater installed, one
+    tick applied `c186b3cbd` by itself in 5 min 11 s. It installed the new updater and unit,
     brought aura up healthy in two minutes instead of failing at 600 s, and ended `current`:
     19 containers, 0 unhealthy, no ghcr image left.
-  - **The publisher.** It retries a dropped push once (`aa5401fcf`): three of five publishes
+  - **The publisher.** It retries a dropped push once (`5a6db55fe`): three of five publishes
     that evening lost one upload.
 - **Docker coming back (2026-10-15, fixed).**
-  - **The unit.** `aura.service` is also `WantedBy=docker.service` (`35864cc2f`), so every
+  - **The unit.** `aura.service` is also `WantedBy=docker.service` (`301a746b3`), so every
     Docker start runs the ordered `up` again.
   - **The links.** `apply_update` re-enables each enabled unit that lacks a link its
-    `WantedBy=` names (`fac26edd4`), whoever copied the file. On an existing host the new unit is
+    `WantedBy=` names (`c52bec45d`), whoever copied the file. On an existing host the new unit is
     copied by the old updater, which never re-enables it, so the re-executed updater is the one
     that has to make the link.
   - **Measured on the VM** (`docs/superpowers/verification/2026-10-15-docker-restart-and-install-dir.md`).
     The starting state was the pre-fix unit, no `docker.service.wants` link, and last night's
-    updater. One tick to `37e9e9a61` linked the unit by itself, and `systemctl restart docker`
+    updater. One tick to `8ed56bbf0` linked the unit by itself, and `systemctl restart docker`
     then brought 17/17 containers back healthy in 100 s. With the link in place, a full stop and
     start came back in 75 s.
   - **create-aura 0.2.15** ships the unit and the updater to fresh installs.
@@ -6350,8 +6350,8 @@ Not shown by these measurements:
 with anonymous registry requests, no login:
 - **ghcr answers again.** All ten `ghcr.io/chetto1983` repositories list their tags (HTTP 200),
   and every tag a host's `.env` pins resolves.
-- **What ghcr holds.** `aura-arcadedb-mcp:edge` was already rebuilt from `5f7966aa5` by the
-  Actions run of that push. The other Aura images were still the pre-block builds (`64ec61820`,
+- **What ghcr holds.** `aura-arcadedb-mcp:edge` was already rebuilt from `fc655a3f5` by the
+  Actions run of that push. The other Aura images were still the pre-block builds (`125bf49e3`,
   2026-10-08/11) while that run's edge publish was in progress. The two fork images were older still,
   `aura-pim-mcp:sidecar` and `whatsapp-mcp:latest` from 2026-09-24, against GitLab copies from
   2026-10-14. Whisper is the same digest on both registries.
@@ -6534,7 +6534,7 @@ recovery.
 Measured 2026-10-08: every binary requires the migration tracker at exactly its own head
 (`CheckMigrationHead`), so a previous image refuses a database a newer candidate migrated.
 On the first Production Readiness run with a previous image (run 37754232583, candidate
-`b2dd1fb08`, previous v1.0.2-rc1), v1.0.2-rc1 stopped with `migration tracker incompatible:
+`3c39a1832`, previous v1.0.2-rc1), v1.0.2-rc1 stopped with `migration tracker incompatible:
 version=138 dirty=false want=112`. A rehearsal that restored the dump instead (run
 37759221702) failed on v1.0.2-rc1's memory mount under the candidate's compose file; the
 cause was not isolated. The operator then removed the image-rollback rehearsal and its
@@ -6613,7 +6613,7 @@ servers only at boot.
   not known.
 
 **On the lab VM, after the merge (2026-12-04).** aura ran in its own container on the raw
-socket, from the `361ece3` edge image (`docs/superpowers/verification/2026-12-04-cloud-sidecars-off.md`).
+socket, from the `791d589` edge image (`docs/superpowers/verification/2026-12-04-cloud-sidecars-off.md`).
 - **Cloud saved and restarted:** each sidecar was stopped at the boot tick.
 - **"Ripristina" with no restart:** the next tick started it again, 32–33 s after the delete.
   Whisper turned healthy 68 s after the start on this CPU.
@@ -6635,7 +6635,7 @@ socket, from the `361ece3` edge image (`docs/superpowers/verification/2026-12-04
 
 **Self-healing on Compose (2026-12-04).** The operator's aim, on one machine: "se si rompe un
 sidecar o aura deve ripartire da sola" (`docs/superpowers/specs/2026-12-04-self-healing-on-compose-design.md`).
-- **Measured on the lab VM** (build `955381135`), `docker restart aura-arcadedb-mcp` at 15:06:09Z:
+- **Measured on the lab VM** (build `2fb651027`), `docker restart aura-arcadedb-mcp` at 15:06:09Z:
   - **15:06:22Z.** Aura's next call to the memory sidecar failed with "session not found". Aura
     logged "mcp session closed", and `/readyz` failed once.
   - **15:06:53Z.** Aura logged "mcp session open" with a new session id. `/readyz` answered
@@ -6646,9 +6646,9 @@ sidecar o aura deve ripartire da sola" (`docs/superpowers/specs/2026-12-04-self-
     supervisor (`internal/agent/mcptools/bridge_supervisor*.go`).
 - **Measured on the lab VM, a 180 s memory outage** (`docker stop aura-arcadedb-mcp`; the record
   is `docs/superpowers/verification/2026-12-04-self-healing-on-compose.md`):
-  - **Before** (build `602f00e33`, healthcheck on `/readyz`). aura turned `unhealthy` between 66
+  - **Before** (build `69bc2a5ef`, healthcheck on `/readyz`). aura turned `unhealthy` between 66
     and 83 s after the stop.
-  - **After** (build `60220b64c`, healthcheck on `/healthz`). aura stayed `healthy` through
+  - **After** (build `6c3b85275`, healthcheck on `/healthz`). aura stayed `healthy` through
     184 s, while `/readyz` answered 503.
   - **Both runs.** aura was not restarted, and `/readyz` was ready again within 30 s of the start.
 - **Read in code, not measured:**
@@ -6676,7 +6676,7 @@ sidecar o aura deve ripartire da sola" (`docs/superpowers/specs/2026-12-04-self-
     but were not restarted;
   - that a sidecar absent at Aura's start recovers. It does not, which is why the late mount is
     built.
-- **Measured on the lab VM, 2026-12-07** (build `ff2fc560f`; the same verification file):
+- **Measured on the lab VM, 2026-12-07** (build `c787bfd0a`; the same verification file):
   - autoheal restarted a hung memory sidecar 1 s after it turned `unhealthy`, and a hung aura
     with the 30 s stop timeout its label sets. A 180 s memory outage restarted nothing.
   - The restart-loop alert fired for `arcadedb-mcp` at the first evaluation after its sixth
@@ -6757,15 +6757,15 @@ pushes; media_clamp on 87%. Not proven: that a result is deterministic (a 10 s p
 counts as a kill, and pausable is one mutant above 70%), inputs a test reads outside its testdata
 or from a live service, and the replay used today's closures for older commits.
 
-Mutation evidence is measured in parallel (652ba82d7). Stryker, three groups of Go scopes and the
+Mutation evidence is measured in parallel (99df06142). Stryker, three groups of Go scopes and the
 gate are separate CI jobs. The groups are balanced on cold CI durations: elicitation_route alone
 (534-577 s), media_clamp with media_watcher (449-475 s), the five small scopes (201 s). Each scope
 still runs alone on its runner. The gate job runs no mutant: it merges the groups' entries and fails
 on a missing or stale one; each group job saves its own cache (2026-11-26, below). A scope a group job measured on the candidate
 has no `reused_from`. Skills measures validator.go and writer.go in two jobs beside its gate.
-Measured 2026-09-28 on b52c69880 (CI run 36419041159, Skills run 36419041053) against 3dc8fd7ef
+Measured 2026-09-28 on f02f0f56f (CI run 36419041159, Skills run 36419041053) against bbf5356c8
 (runs 36412624433, 36412624404). Both measured the same six Go scopes and reused identity_isolation
-and pausable; here the six closures hold internal/db and internal/db/sqlc, which a6033efad changed.
+and pausable; here the six closures hold internal/db and internal/db/sqlc, which 55889a724 changed.
 Before, the serial mutation job took 27 min 07 s (Stryker 8 min 01 s, Go 18 min 27 s) and ended a
 28 min 36 s run. Now the longest mutation job is elicitation at 10 min 11 s, Stryker takes 4 min
 20 s, the gate 39 s, and the run 16 min 06 s. The media group waited 5 min 07 s for a runner (29
@@ -6777,7 +6777,7 @@ general (writer.go took 276 s here, 509 s on run 36412624404); Stryker's work di
 (6,406 of 6,653 mutants reused here); and the gate failing closed on a missing group artifact is
 shown by unit tests with fakes, not by a CI run.
 
-Each Go mutation group saves its own cache since a54afb796 (2026-11-26). Until then only the gate
+Each Go mutation group saves its own cache since ddccd96f3 (2026-11-26). Until then only the gate
 job saved the merged cache. `concurrency: cancel-in-progress` cancels a master run on every push,
 and a cancelled run never reached the gate, so every finished group's measurements were lost. The
 key is `go-mutation-v1-<os>-<group>-<sha>-<run_attempt>`, restored by group prefix, then by the
@@ -6788,7 +6788,7 @@ Measured 2026-11-27:
   after the cancelled measure step.
 - The next run, 45915129607, took 3 min 34 s for turn-reading, against 26 min 23 s for a full
   measure in run 45918008118.
-- On 231143339 (run 45866028711) all three groups saved, with entries of about
+- On abac76a73 (run 45866028711) all three groups saved, with entries of about
   68-77 KB.
 
 The same day, an offline spike showed that a test-binary fingerprint is unsound
@@ -6807,7 +6807,7 @@ Spec: `docs/superpowers/specs/2026-12-05-ci-cycle-design.md`.
 The measurement:
 - **Cancellations.** From 2026-11-21 to 2026-12-05, 98 of 151 master runs were cancelled by
   the next push, 42 of them after 30 minutes or more.
-- **The longest job.** On run 47515277472 (610a264) the turn-reading group took 70 minutes, the
+- **The longest job.** On run 47515277472 (d14e491) the turn-reading group took 70 minutes, the
   whole run. Its eight scopes ran in series.
 
 The change:
@@ -6817,9 +6817,9 @@ The change:
   `tool-review`.
 
 Measured on master:
-- **Concurrency.** Run 47526293284 (3ed498e) finished; it was not cancelled. Run 47526796077
-  (5274d23), pushed while it ran, waited, then started at 14:27, when the first ended. The run
-  of 757df7b waited behind both.
+- **Concurrency.** Run 47526293284 (05488df) finished; it was not cancelled. Run 47526796077
+  (f242fd6), pushed while it ran, waited, then started at 14:27, when the first ended. The run
+  of 9deed91 waited behind both.
 - **Groups.** On 47526796077, parked-turn took 27 minutes measuring both its scopes cold (1045
   and 600 s), tool-review took 15, and turn-reading took 1, all three scopes reused. The gate
   received all 37 boundaries, with the same scores as before.
@@ -6880,7 +6880,7 @@ Measured on GitHub on 2026-10-24 and 26:
 - with runners free, a run takes 1.5 to 2 min and a scan job 25 to 90 s;
 - Docker Hub answered every pull from the hosted runners;
 - the first scheduled run started 5 h 51 min after its cron, went red on six fixable HIGHs in four
-  own images and opened #189, and after `baa95bb` the dispatched run was green.
+  own images and opened #189, and after `57ea87f` the dispatched run was green.
 
 Not shown:
 - the cron's usual delay;
@@ -7005,7 +7005,7 @@ Decision (operator, 2026-11-01: "aura deve partire anche con una latenza"):
 Not shown: why the route went silent, because no uncut embedding request was timed. `/readyz` no
 longer proves that the route answers; `aura doctor` and the retrieval path's `embedding_failed`
 reason still report that. Reads through `memory_search` still wait on the route. The same boot
-also applied revision `bd994a7ef` while the updater held it for an admin: `compose up` uses the
+also applied revision `e1f9be723` while the updater held it for an admin: `compose up` uses the
 `:edge` tag the updater had already pulled. That is an open defect, not changed here.
 
 ### Remote access from a phone — measured 2026-10-31

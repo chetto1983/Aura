@@ -1,7 +1,7 @@
 # SearXNG 2026.11.29 and the DuckDuckGo removal (2026-11-29)
 
-Commits: `7cb1c2bcc` (pin `ghcr.io/searxng/searxng:2026.11.29-254cb8159`, `general.contact_url`),
-`20459eaac` (the seven DuckDuckGo engines removed), `d93204c55` (web_search reads
+Commits: `4069f4c14` (pin `ghcr.io/searxng/searxng:2026.11.29-254cb8159`, `general.contact_url`),
+`89c3afac6` (the seven DuckDuckGo engines removed), `40a7a7fe0` (web_search reads
 `unresponsive_engines`).
 
 ## Why

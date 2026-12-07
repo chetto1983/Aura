@@ -167,7 +167,7 @@ describe('CreditPanel — the billing surface', () => {
     expect(nearly.getAttribute('aria-valuenow')).toBe('99');
   });
 
-  // Migration 0124 widened cost_usd to numeric(24,12) and 61c30e4a6 stopped the server rounding
+  // Migration 0124 widened cost_usd to numeric(24,12) and 9707edac9 stopped the server rounding
   // a spend to cents. A client that rendered two decimals would undo both, one layer up.
   it('renders a sub-cent spend truthfully rather than collapsing it to two decimals', async () => {
     stubFetch({

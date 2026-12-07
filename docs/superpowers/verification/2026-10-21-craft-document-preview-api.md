@@ -80,8 +80,8 @@ build, using an offline disposable2CPU/2GB box; missing configuration fails unde
 ## Go verification
 
 Controller close, 2026-10-22: independent review approved the original preview boundary after
-the two focused cancellation fixes (`acd29b3a5`, `22b8cc3c8`). The task was fast-forwarded into
-master at `ef213ea19`. Fresh post-merge `go test -p 1` passed for documents (0.175s), AGUI
+the two focused cancellation fixes (`1695d77e2`, `cf5653553`). The task was fast-forwarded into
+master at `d79d02d2c`. Fresh post-merge `go test -p 1` passed for documents (0.175s), AGUI
 (27.373s), usersandbox (0.160s) and agent/tools (3.826s), followed by the focused cmd/aura
 CraftPreview tests (0.025s). The rebuilt frontend and final GHCR publication remain later tasks.
 

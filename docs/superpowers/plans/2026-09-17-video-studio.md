@@ -1,6 +1,6 @@
 # Studio Implementation Plan
 
-**Status (2026-10-15):** DONE. 98714aed7..7f2496a6a. Live acceptance in docs/testing/studio.md (2026-09-18).
+**Status (2026-10-15):** DONE. 1f9e81888..7f2496a6a. Live acceptance in docs/testing/studio.md (2026-09-18).
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 

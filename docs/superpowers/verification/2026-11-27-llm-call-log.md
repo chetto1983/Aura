@@ -1,6 +1,6 @@
 # The model call's log line, measured on the lab VM (2026-11-27)
 
-`db0f0fa11` and `cce3a5e56` made `agent llm call end` carry the model, the call's duration, the time to its
+`f66981a46` and `517b0d604` made `agent llm call end` carry the model, the call's duration, the time to its
 first text, reasoning or tool call, its prompt, cached and completion tokens, the response id and the
 upstream provider. They followed a turn from Telegram that spent about 40 s on every call after a tool,
 which the old line (finish reason and tool count) could not split.
@@ -9,7 +9,7 @@ which the old line (finish reason and tool count) could not split.
 
 | | |
 |---|---|
-| VM | the lab VM at `cce3a5e56`, updated by its updater |
+| VM | the lab VM at `517b0d604`, updated by its updater |
 | Model | `thinkingmachines/inkling-2-mini` through OpenRouter, the VM's configuration |
 | Turn | one cockpit turn in a fresh conversation, driven by Claude in the operator's session: "Cerca nella tua memoria cosa sai di ArcadeDB e riassumilo in una riga." |
 | Cross-check | OpenRouter's Logs page, opened read-only in the operator's browser session |

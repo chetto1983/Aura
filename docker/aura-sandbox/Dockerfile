@@ -7,7 +7,7 @@
 # netns + host-exposure flags made unrepresentable in SandboxSpec), never a crippled
 # inside.
 #
-# Posture (D-12, REVERT ec7fe2f6 — packaging-box.md): FAT, writable rootfs, container
+# Posture (D-12, REVERT 82b2f487 — packaging-box.md): FAT, writable rootfs, container
 # ROOT (NO `USER` directive), full shell + full runtime. MUST NOT be distroless /
 # non-root / read-only-rootfs — each individually breaks shell_exec parity (distroless
 # has no shell → exit 127; read-only blocks self-extension; USER 65532 forces non-root).

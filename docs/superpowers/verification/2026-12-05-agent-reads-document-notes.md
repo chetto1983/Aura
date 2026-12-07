@@ -9,8 +9,8 @@ model. The scenario covers two tasks of
 ## Tree and stack
 
 - **Tree.**
-  - Task 1: `4351621`.
-  - Task 2: `d3fdf0a` plus the uncommitted change, so `/healthz` said `d3fdf0a…+dirty`.
+  - Task 1: `5017239`.
+  - Task 2: `ba92ea5` plus the uncommitted change, so `/healthz` said `ba92ea5…+dirty`.
 - **Stack.** The same local stack as `2026-12-05-documents-trash-model-in-the-loop.md`:
   - Postgres, ArcadeDB 26.11.1, Garage, `aura-ingest`, EmbeddingGemma, and the edge sandbox
     images;

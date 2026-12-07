@@ -33,7 +33,7 @@ Provisioning needs a strict profile with MUSR isolation and names the bot throug
 | The same with the sidecar paused before the identity exists and resumed after the upload | 2 passed (40 s), then 2 passed (46 s), one worker, no retries |
 
 `finished: 4` counts CocoIndex components, not documents. The `null` precondition is the point of the
-spec: it pins 564aa3bc4, where a Library that mounted on `indexing: null` never refreshed.
+spec: it pins fe8af29e3, where a Library that mounted on `indexing: null` never refreshed.
 
 **Does not prove:** the strict serve uses box images built from the commit, but the specs never call
 a tool, so nothing here exercises the box itself.
@@ -86,7 +86,7 @@ exercise.
 
 ### 4.1 The first CI run, and what the ten turns above had not measured
 
-Web E2E on `caad75583` (run 45792411148) failed the spec twice. The first attempt stopped on the request
+Web E2E on `8d2410bb7` (run 45792411148) failed the spec twice. The first attempt stopped on the request
 budget: "final request 16891 tokens, cap 16864; output reserve 20000, provider reserve 4096", 27 tokens
 over. On the retry the model answered "The image code is:" and stopped (6 completion tokens).
 

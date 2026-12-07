@@ -10,14 +10,14 @@
 
 ## Measured problem
 
-On 2026-10-27 an appliance running `ee04268a05f156723e230904f8298b7864d48775`
+On 2026-10-27 an appliance running `02710094455ed6d520bed77d7f14169e5af95ed0`
 had three Telegram accounts linked to one identity. Scheduled notifications selected
 an obsolete account and failed with `403: bot was blocked by the user`. The configured
 bot could reach the intended account. After an operator-approved backup and removal
 of the two unwanted associations, the operator received both a direct Bot API test
 and a native scheduler reminder. Nine old failed notifications were not replayed.
 
-The same unchecked lookup exists on upstream `2e41ead35eaf48a7670af10df428c468f7723e30`:
+The same unchecked lookup exists on upstream `bb1fa8887b9902003e6d4476567eb9050491542c`:
 `GetTelegramAccountByIdentity` uses sqlc `:one` on a non-unique `identity_id`.
 The incident proves the mapping repair, not the proposed code's behavior. No live
 credentials, identity IDs, Telegram IDs or usernames belong in this report.

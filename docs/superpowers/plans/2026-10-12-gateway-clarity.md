@@ -1,6 +1,6 @@
 # Gateway clarity: what an approval names, what a refusal looks like, how the daemon stops
 
-**Status (2026-10-15):** DONE. 7c9c7287f..fcf52a184, with acceptance fixes up to 7b6cdc630. Recorded in docs/superpowers/verification/2026-10-12-gateway-clarity.md.
+**Status (2026-10-15):** DONE. 57c9f49bc..fcf52a184, with acceptance fixes up to a1c31a553. Recorded in docs/superpowers/verification/2026-10-12-gateway-clarity.md.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -20,7 +20,7 @@
 
 **Tech Stack:** Go 1.27, Postgres (`aura.tool_invocations`, `aura.paused_states`, sqlc), React 19 + assistant-ui + vitest.
 
-**Spec:** `docs/superpowers/specs/2026-10-12-gateway-clarity-design.md`. It was agreed on 2026-10-12, amended in `6267e6121` with the operator's three decisions after the first plan's validation, and amended again in `f7f3204f7`. It is step 2 of the consolidation, `docs/superpowers/specs/2026-10-09-consolidation-best-of-design.md`.
+**Spec:** `docs/superpowers/specs/2026-10-12-gateway-clarity-design.md`. It was agreed on 2026-10-12, amended in `5729b72a2` with the operator's three decisions after the first plan's validation, and amended again in `6076271b6`. It is step 2 of the consolidation, `docs/superpowers/specs/2026-10-09-consolidation-best-of-design.md`.
 
 ## Global Constraints
 
@@ -78,13 +78,13 @@
 
 Each part lists its own below. These hold across parts.
 
-- **This is revision 2.** The first plan was validated by three reviewers. The citation review was GREEN; the cross-source and adversarial reviews were YELLOW. Their findings, and three operator decisions, amended the spec in `6267e6121`:
+- **This is revision 2.** The first plan was validated by three reviewers. The citation review was GREEN; the cross-source and adversarial reviews were YELLOW. Their findings, and three operator decisions, amended the spec in `5729b72a2`:
   - the target out of the model;
   - cancel-and-wait at shutdown;
   - the operator's decline shown as "Negata".
 
   Each part then rebuilt its v1 code to the amended spec, RED → GREEN, and says which of its decisions are kept, changed or new.
-- **Order: A1 → A4, B1 → B4, C1, C2, D1, D2.** Line numbers are hints as of `6267e6121`; every edit is located by its quoted before-text. Parts share these files, in different places:
+- **Order: A1 → A4, B1 → B4, C1, C2, D1, D2.** Line numbers are hints as of `5729b72a2`; every edit is located by its quoted before-text. Parts share these files, in different places:
 
   | File | Parts |
   |---|---|
@@ -92,8 +92,8 @@ Each part lists its own below. These hold across parts.
   | `internal/db/queries/*` → `internal/db/sqlc/querier.go` | A and B (each task regenerates sqlc) |
   | `internal/agui/server.go` | B and C/D |
 
-  The three parts' code was applied together, in this order, to a clean export of `6267e6121` with no conflict, and verified as one tree (see "Combined verification").
-- **The spec was amended again in `f7f3204f7`,** while the parts were built. The amendments are dated:
+  The three parts' code was applied together, in this order, to a clean export of `5729b72a2` with no conflict, and verified as one tree (see "Combined verification").
+- **The spec was amended again in `6076271b6`,** while the parts were built. The amendments are dated:
   - a miss of the challenge stamp writes neither field and drops the model's copies;
   - a decline relayed from a swarm child marks nothing in the parent conversation;
   - a call id that repeats within the conversation gets no outcome, on reload, from the ledger or from a declined pause. That is planner B's duplicate guard, the same rule the MCP displays follow (`matchingEndFacts`). Painting the wrong call is worse than painting none.
@@ -134,7 +134,7 @@ Spec decisions implemented here:
 - "Approval requests are Aura's own text";
 - the section "The approval, before and after".
 
-Every line number below is as of `6267e6121` and is only a hint beside quoted text. Each edit
+Every line number below is as of `5729b72a2` and is only a hint beside quoted text. Each edit
 quotes its before-text verbatim. Within one task, edits run top to bottom, and a later edit
 quotes the file as the earlier ones left it.
 
@@ -144,10 +144,10 @@ or `go test ./...`. Web commands run in `/mnt/d/Aura/web`. The outputs quoted un
 were observed while writing this plan; timings, nonces and fuzz counts differ per run.
 
 How this part was verified: it was built once, then replayed from a tree reset to
-`6267e6121`, task by task, writing the tests (RED observed) and then the code (GREEN
-observed). The replay's `git diff 6267e6121` is byte-identical to the first build's: 37 files,
+`5729b72a2`, task by task, writing the tests (RED observed) and then the code (GREEN
+observed). The replay's `git diff 5729b72a2` is byte-identical to the first build's: 37 files,
 +1365/-111, two of them generated by `sqlc`. Every edit block in this section was then checked
-by a script that applies the blocks in order to the `6267e6121` tree, as exact and unique
+by a script that applies the blocks in order to the `5729b72a2` tree, as exact and unique
 string replacements, and compares the result byte for byte with the built tree after each
 task. The `db_integration` test of Task A4 ran against a disposable Postgres container. Not
 run: the coverage gate, the lab-VM acceptance, and mutation testing, which runs only in CI.
@@ -238,7 +238,7 @@ run: the coverage gate, the lab-VM acceptance, and mutation testing, which runs 
 - **The target is sanitized once, in the gateway, and lives on the challenge.** *Changed in
   v2.* `describeTarget` passes the describer's text through `approvalLine`, and `routeApprove`
   stores it with `key.ToolCallID` on `gatewayChallenge`. `gatewayApprovalQuestion` is exactly as
-  it reads at `6267e6121`. `GatewayApprovals.Challenge` now takes a `gatewayChallenge` value,
+  it reads at `5729b72a2`. `GatewayApprovals.Challenge` now takes a `gatewayChallenge` value,
   because two more strings would have made eight positional parameters; its nine test call
   sites are rewritten in the same step, and the test helper `pendingQuestion` folds onto the
   new `pendingChallenge`.
@@ -3956,13 +3956,13 @@ the touched packages reports nothing in the touched files.
 
 Spec finding 4, the decision "A refusal is its own state, and a failure is red as it happens"
 with its three amendments, and the decision "The operator's rejection is a refusal too".
-Revision 2. Every step was built and run in a scratch copy of `6267e6121`: each test failed
+Revision 2. Every step was built and run in a scratch copy of `5729b72a2`: each test failed
 first, before its code existed, then passed.
 
 How to read the steps:
 - Every edit quotes its before-text verbatim. The quote is unique in the file at the moment
   the step runs, and it is the anchor. A line number beside it is only a hint, as of
-  `6267e6121`. A quote in a file that an earlier task of this part changed carries no hint.
+  `5729b72a2`. A quote in a file that an earlier task of this part changed carries no hint.
 - "becomes" shows the same place after the edit. "Insert directly above it" adds the block
   and leaves the anchor as it is.
 - Every command block runs in WSL from the repo root. Only the packages named are built or
@@ -7394,13 +7394,13 @@ Not run while planning, and still owed before the part closes:
 
 ## Parts C and D: the cockpit says when policies do nothing; a turn is cancelled at shutdown and its stream waits for it
 
-Spec: `docs/superpowers/specs/2026-10-12-gateway-clarity-design.md`, as amended in `6267e6121`.
+Spec: `docs/superpowers/specs/2026-10-12-gateway-clarity-design.md`, as amended in `5729b72a2`.
 Part C is finding 3 and the decision "The cockpit says when policies do nothing". Part D is
 finding 6 and the decision "A turn is cancelled at shutdown, and its stream waits for it".
 
 Every edit below quotes its before-text, which is unique in its file at the moment the step
-runs. A line number beside it is a hint, as of `6267e6121`. Every step was run in order on a
-tree at `6267e6121` on 2026-10-12, RED then GREEN, and each task was committed with the recipe
+runs. A line number beside it is a hint, as of `5729b72a2`. Every step was run in order on a
+tree at `5729b72a2` on 2026-10-12, RED then GREEN, and each task was committed with the recipe
 below, through lefthook. The outputs quoted are from those runs.
 
 Go and shell commands run in WSL from `/mnt/d/Aura`, after
@@ -7426,7 +7426,7 @@ Go and shell commands run in WSL from `/mnt/d/Aura`, after
 | `cmd/aura/serve_drain.go` (+ `serve_drain_test.go`), `serve_channels.go`, `serve.go` | D2 | `shutdownHTTPServer`: Shutdown, then an Error log and Close on a timeout, for both servers |
 | `compose.yaml` (+ `cmd/aura/compose_boot_order_test.go`), `scripts/payload_manifest.txt` | D2 | `stop_grace_period: 30s` on the `aura` service, pinned against the drain's default; the payload manifest |
 
-Sizes after both parts, measured: `internal/agui/server.go` 578 lines (566 at `6267e6121`; the
+Sizes after both parts, measured: `internal/agui/server.go` 578 lines (566 at `5729b72a2`; the
 next field there should come with a split), `cmd/aura/serve.go` 570 (574), `cmd/aura/serve_agui.go`
 361 (354), `web/src/i18n/resources.settings.ts` 542 (538). Every other touched file is under 420.
 
@@ -7471,7 +7471,7 @@ next field there should come with a split), `cmd/aura/serve.go` 570 (574), `cmd/
   - the observer streams end on the signal at their handlers: the browser live view and both
     swarm event streams;
   - `handleRun` and `rerunBranch` run the turn on `s.untilShutdown(ctx)` and pass the request
-    context to `streamSSE`, which is unchanged from `6267e6121`;
+    context to `streamSSE`, which is unchanged from `5729b72a2`;
   - `streamSSE` keeps draining until `out` closes, so `Shutdown` waits for the turn's records
     and its terminal frame, bounded by `aguiShutdownTimeout`.
 
@@ -7495,7 +7495,7 @@ next field there should come with a split), `cmd/aura/serve.go` 570 (574), `cmd/
   ends, so a stream that ends on its own leaves nothing behind.
 - **New in v2: the drain comments are rewritten in Task D1** (CLAUDE.md, comments updated in the
   same commit). They promised the join; after D1 they describe the cancel and the join. One claim
-  was already false at `6267e6121`: `serve.go` said `workCtx` parents the HTTP requests, but
+  was already false at `5729b72a2`: `serve.go` said `workCtx` parents the HTTP requests, but
   `httpSrv` has no `BaseContext` (`grep -rn BaseContext cmd/aura internal/agui` finds nothing). The
   rewrite says `workCtx` parents the channel turns.
 - **Kept from v1: the setup server inlines the same two stdlib calls** in `handleEvents`, its only
@@ -7522,14 +7522,14 @@ next field there should come with a split), `cmd/aura/serve.go` 570 (574), `cmd/
   `make payload-manifest` refuses while a payload file differs from HEAD ("refusing to freeze a
   manifest while payload files differ from HEAD ... commit them first"). So the code commit
   carries `compose.yaml`, and a `chore(payload)` commit carries the manifest, as the repository
-  has done before (`d3cb9c17c`, `148a11fcf`). The pre-push gate sees both. The task closes only
+  has done before (`9d58c13b5`, `c831c150a`). The pre-push gate sees both. The task closes only
   after both.
 - **Kept from v1: the task split is C1, C2, D1, D2.**
 
 **Observed and not acted on**
 
 - **Kept from v1: `ServerConfig.SharePublicEnabled` is never set by `cmd/aura`.**
-  `grep -rn SharePublicEnabled cmd/` still finds nothing at `6267e6121`. Measure it on the stack
+  `grep -rn SharePublicEnabled cmd/` still finds nothing at `5729b72a2`. Measure it on the stack
   before amending anything.
 - **`scripts/install_remote_access_test.sh` was not run.** It reads `compose.yaml` only to compare
   a copy, and it needs `sudo`, which timed out in WSL. The other script tests that read the file
@@ -9654,9 +9654,9 @@ golangci-lint reports `0 issues.`, and `scripts/deadcode_pre_push.sh` exits 0 wi
 
 ## Combined verification
 
-Run on 2026-10-12, after each planner had built its part RED → GREEN in its own copy of `6267e6121`.
+Run on 2026-10-12, after each planner had built its part RED → GREEN in its own copy of `5729b72a2`.
 
-1. **The three parts applied together.** A clean export of `6267e6121` took A, B and C+D, in that order, with `git apply --3way`: 107 files, no conflict, no conflict marker. On that tree:
+1. **The three parts applied together.** A clean export of `5729b72a2` took A, B and C+D, in that order, with `git apply --3way`: 107 files, no conflict, no conflict marker. On that tree:
 
    | Gate | Result |
    |---|---|
@@ -9679,31 +9679,31 @@ Run on 2026-10-12, after each planner had built its part RED → GREEN in its ow
 
    | Task | Commit |
    |---|---|
-   | A1 | `7c9c7287f` fix(gateway): hand the model approval requests unescaped |
-   | A2 | `ea9568dd4` feat(gateway): let a tool describe a withheld call, right before the prompt |
-   | A3 | `3f13ea7cd` feat(approvals): stamp the described target on the pause and show it |
-   | A4 | `6b000620c` feat(board): name the card and check seen ids before the prompt |
-   | B1 | `f86eec38e` feat(agui): name a failed or refused tool call as it streams |
-   | B2 | `c62d29034` feat(agui): replay a failed or refused call from its ledger row |
-   | B3 | `bd2a36174` feat(web): show a refused tool call as Refused and a failed one red live |
-   | B4 | `9752d1c2e` feat: show the operator's rejection of a gateway approval as refused |
-   | C1 | `33ddf6807` feat(agui): report on /api/me whether tool policies are enforced |
-   | C2 | `aa15a08f4` feat(web): say when tool policies and standing approvals are not applied |
-   | D1 | `da11b159d` fix(agui): cancel a web turn at shutdown and let its stream wait for it |
-   | D2 | `177152b4c` fix(serve): end the setup stream at shutdown and close what outlives the drain |
-   | D2 | `12cda7ae1` chore(payload): refresh the manifest for the aura stop grace period |
+   | A1 | `57c9f49bc` fix(gateway): hand the model approval requests unescaped |
+   | A2 | `3ab187267` feat(gateway): let a tool describe a withheld call, right before the prompt |
+   | A3 | `449deb778` feat(approvals): stamp the described target on the pause and show it |
+   | A4 | `e20f6dcb1` feat(board): name the card and check seen ids before the prompt |
+   | B1 | `c16fd8653` feat(agui): name a failed or refused tool call as it streams |
+   | B2 | `b7e763f98` feat(agui): replay a failed or refused call from its ledger row |
+   | B3 | `cc2e06e3f` feat(web): show a refused tool call as Refused and a failed one red live |
+   | B4 | `5ef4a0666` feat: show the operator's rejection of a gateway approval as refused |
+   | C1 | `57a5d12a9` feat(agui): report on /api/me whether tool policies are enforced |
+   | C2 | `315f49281` feat(web): say when tool policies and standing approvals are not applied |
+   | D1 | `f563eda2d` fix(agui): cancel a web turn at shutdown and let its stream wait for it |
+   | D2 | `5c1a1f2bf` fix(serve): end the setup stream at shutdown and close what outlives the drain |
+   | D2 | `e6d960541` chore(payload): refresh the manifest for the aura stop grace period |
 
 4. **vitest** on the landed web tree: `npx vitest run src/chat src/approvals src/settings src/admin src/i18n src/__tests__/readabilityTokens.test.ts` gave 203 files and 1803 tests passed, 0 failed, in 95 s. It ran in WSL on an ext4 copy whose `web/` files equal `master` and whose `node_modules` came from `npm ci` on the same lockfile. The checkout's own `node_modules` carries only the Linux native bindings, so it cannot start vitest on Windows, and on `/mnt/d` it is slowed by 9p.
 
-5. **Independent review** of `f7f3204f7..12cda7ae1`, read-only. Verdict: ready with fixes, no Critical. Each finding was confirmed in the code and fixed RED → GREEN, with the touched packages' vet, race tests, lint, `tsc`, oxlint and prettier green:
+5. **Independent review** of `6076271b6..12cda7ae1`, read-only. Verdict: ready with fixes, no Critical. Each finding was confirmed in the code and fixed RED → GREEN, with the touched packages' vet, race tests, lint, `tsc`, oxlint and prettier green:
 
    | Finding | Fix |
    |---|---|
-   | Important: the cockpit read the withheld id with a struct decode, which folds case, so a model-written `"TYPE"` / `"Tool_Call_ID"` slipped past the stamp | `d095804ab` one exact-key reader, `approvaltext.RootString`; the stamp drops case variants |
-   | Minor: the live decline marked every part carrying the id; a reload marks none when it repeats | `1552c5d6a` one carrier or no mark |
-   | Minor: `childActivity` is dead code that B3 extended | `62e2eb914` removed |
+   | Important: the cockpit read the withheld id with a struct decode, which folds case, so a model-written `"TYPE"` / `"Tool_Call_ID"` slipped past the stamp | `aec2a77e4` one exact-key reader, `approvaltext.RootString`; the stamp drops case variants |
+   | Minor: the live decline marked every part carrying the id; a reload marks none when it repeats | `c0c317347` one carrier or no mark |
+   | Minor: `childActivity` is dead code that B3 extended | `d0608fe11` removed |
    | Minor: a pause declined before the update carries the model's copy of the id | recorded in the spec's "does not establish" |
-   | Unconfirmed: a channel turn joined first held the web turns uncancelled past the grace | `27e411d83` the drain begins the AG-UI shutdown first; pinned by `TestDrainShutdownCancelsWebTurnsBeforeJoiningChannels` |
+   | Unconfirmed: a channel turn joined first held the web turns uncancelled past the grace | `980b4b7e2` the drain begins the AG-UI shutdown first; pinned by `TestDrainShutdownCancelsWebTurnsBeforeJoiningChannels` |
 
    Set aside by the reviewer as outside the spec: forged lines in the free args tail of a relayed question (the accept still binds to the challenge's question), a 16-rune model column id in a `move` target, and the model's original context in the persisted `ask_user` call. Left as it is: the case-insensitive `type` decode in `newGatewayResumeHook`, older than this plan; consent stays bound to the challenge and its question.
 
@@ -9760,7 +9760,7 @@ bash scripts/coverage_docker.sh
      - every `start` row of that turn has its `end`;
      - the stop finishes inside the 30 s grace period.
 
-     One of the after-runs also has a Telegram turn in flight (the operator sends it), and the web turn's `end` rows still land: that pins `27e411d83`.
+     One of the after-runs also has a Telegram turn in flight (the operator sends it), and the web turn's `end` rows still land: that pins `980b4b7e2`.
   6. `/api/me` reports `policies_enforced: true` on the VM, and the notice is absent.
 
 - [x] **Step 4: Ledger.** Write `docs/superpowers/verification/2026-10-12-gateway-clarity.md`. It records:
@@ -9772,21 +9772,21 @@ bash scripts/coverage_docker.sh
 
   *As run, 2026-10-13.* The acceptance found five bugs. Each was fixed test-first, redeployed and
   measured again:
-  - `ecb4f5c00`: empty assistant anchors from the cockpit's retry;
-  - `fcf52a184`: a cancelled turn lost its tool `end` rows;
-  - `db3d5e89d`: Telegram commands ran with no identity;
-  - `05f9a3c6b`: a cancelled detached run's terminal frame could miss its viewer;
-  - `7b6cdc630`: the drain cancelled detached runs after the channel join.
+  - `15c89d9f3`: empty assistant anchors from the cockpit's retry;
+  - `a95ca6c2e`: a cancelled turn lost its tool `end` rows;
+  - `86874a9e4`: Telegram commands ran with no identity;
+  - `d74b78b10`: a cancelled detached run's terminal frame could miss its viewer;
+  - `a1c31a553`: the drain cancelled detached runs after the channel join.
 
   The VM therefore went through images `aura:lab-gateway-clarity-20261013` to `-6`, not the single
-  `-20261012` image of Step 2, and the closing gates ran on `7b6cdc630`. The ledger has the
+  `-20261012` image of Step 2, and the closing gates ran on `a1c31a553`. The ledger has the
   per-item read-backs, the gates, and the findings left open.
 
 - [x] **Step 5: Push**, from WSL:
   `LEFTHOOK_BIN=$HOME/go/bin/lefthook git -c core.hooksPath=.git/hooks push origin master`.
   The pre-push gates must pass, and `--no-verify` is never used. Without CI, the closing report says the local gates were the only gate.
 
-  *As run, 2026-10-13.* `origin` went `30c1dd9c8..46ea774be`, with every pre-push gate green:
+  *As run, 2026-10-13.* `origin` went `5026177d1..46ea774be`, with every pre-push gate green:
   pushed-tree, payload-manifest, sqlc-sync, build, web-deadcode, deadcode, tagged-tier-compile
   and web. CI did not run, because the GitHub account is still flagged.
 

@@ -20,10 +20,10 @@ affects: [02-09, 02-10]
 
 # Actuals (#2632)
 actuals:
-  tokens: 40116   # chars/4 over `git diff 61c30e4a6..HEAD -- web/src internal/agui/audit_api*.go` (160463 chars)
+  tokens: 40116   # chars/4 over `git diff 9707edac9..HEAD -- web/src internal/agui/audit_api*.go` (160463 chars)
   tasks: 3
-  commits: 3      # ce48df5e8, 77e9bd9d9, 2e040d4fb — measured via git log --grep '^feat(2-8)'
-  plan_head_before: 61c30e4a6
+  commits: 3      # 75289e37d, c5b619001, 768a037e8 — measured via git log --grep '^feat(2-8)'
+  plan_head_before: 9707edac9
 
 # Tech tracking
 tech-stack:
@@ -31,7 +31,7 @@ tech-stack:
   patterns:
     - "A form field that mirrors a server-owned number is `undefined` until touched and falls back to the server's value for its DISPLAY (`capEdit ?? credit.cap.toFixed(2)`), rather than being seeded from a useEffect. The effect version is a setState cascade on every refetch (react-compiler set-state-in-effect, which oxlint enforces here) AND quietly makes the field the source of truth for a figure the server owns."
     - "A stepper/strip that walks the model's own exported list (`PHASES`) instead of a parallel hand-kept copy: the two had already fallen out of step, and a strip rendering a phase the wizard cannot reach is worse than no strip."
-    - "Money formatting is KIND-dependent, not one function: a cap is cap-space (always two decimals) and a spend is ledger-space (grows decimals until its leading significant digit is visible). Collapsing the second into the first is the defect migration 0124 and 61c30e4a6 were paid for."
+    - "Money formatting is KIND-dependent, not one function: a cap is cap-space (always two decimals) and a spend is ledger-space (grows decimals until its leading significant digit is visible). Collapsing the second into the first is the defect migration 0124 and 9707edac9 were paid for."
     - "A disclosure whose child owns a query disabled on an empty id costs no request while closed — a roster of twenty identities fans out zero credit GETs until one is opened."
 
 key-files:
@@ -67,7 +67,7 @@ key-decisions:
   - "Typed-confirmation match semantics (UI-SPEC backstop, held out upstream): TRIMMED, case-SENSITIVE. Trimming forgives the one mistake copy-paste actually makes; exact case stops a careless near-match on an irreversible cross-plane teardown. Both neighbouring cases are asserted."
   - "The gauge for a fresh identity with a cap and no ledger rows renders 0%, NOT the em-dash placeholder the plan floated as the alternative. Measured, not chosen: credit_api.go's creditGetResponse reports `spend: 0` for both 'no rows yet' and 'a genuine zero', so the wire gives the client no way to tell them apart. Inventing an em-dash would be a distinction with no evidence behind it. If the difference ever matters, the fix is a server-side field, not a client-side guess."
   - "The panel renders the server's APPLIED cap, never the typed one: POST returns the half-up-rounded value (5.126 -> 5.13), and both the input and the latency advisory read that. The advisory's direction is computed against the applied figure too, since 5.126 and 5.13 are the same change."
-  - "A sub-cent spend keeps enough decimals to stay non-zero (formatUsd grows precision below $0.01). Rendering two decimals would have re-introduced, in the browser, exactly the rounding-to-zero defect migration 0124 widened the column for and 61c30e4a6 fixed in the encoder."
+  - "A sub-cent spend keeps enough decimals to stay non-zero (formatUsd grows precision below $0.01). Rendering two decimals would have re-introduced, in the browser, exactly the rounding-to-zero defect migration 0124 widened the column for and 9707edac9 fixed in the encoder."
   - "The credit gauge imports CONTEXT_NEAR_FULL_PERCENT/CONTEXT_CRITICAL_PERCENT and gaugeTier from chat/footerMetrics by name rather than declaring 70/90 locally, so the credit gauge and the context gauge cannot drift into two different answers for the same idea."
   - "meDTO gained `Name` (internal/agui/audit_api.go) because the UI-SPEC's binding refusal copy interpolates {{name}} and the SPA had no name to bind: /api/me returned only an id + capability list, authentication is external so the login email never reaches the browser, and the profile display name is a different, optionally-blank field fetched imperatively inside Settings. OPERATOR DECISION at the checkpoint, chosen over rewording the copy. The lookup is best-effort: a miss leaves the name empty and must not fail the capability read that gates every admin surface, and the client falls back to the generic copy rather than interpolating a blank."
   - "The zero-credit refusal carries NO figure. The only numbers available at refusal time are a duplicate of the ledger (which drifts) and the provider's counter (M-07: 30-40s stale, wrong at exactly the moment a human reads it). LibreChat's Error.tsx puts the balance inline; the UI-SPEC considered and rejected that by name."
@@ -214,7 +214,7 @@ status: complete
 
 - **Tasks:** 3 (Task 1: admin derivation + data layer; Task 2: roster + removal; Task 3: credit panel + wizard + refusal copy)
 - **Files created:** 6 · **deleted:** 4 · **modified:** 14
-- **Commits:** 3 — `ce48df5e8`, `77e9bd9d9`, `2e040d4fb`
+- **Commits:** 3 — `75289e37d`, `c5b619001`, `768a037e8`
 
 ## Accomplishments
 
@@ -242,7 +242,7 @@ Both SPA fields were the deleted picker's own plumbing and had no remaining read
 ## Issues Encountered
 
 - **Two `gsd-executor` dispatches stalled at the 600s watchdog on this plan in the prior session**, both around the full frontend suite (`npm test` = vitest --coverage, 246 files, ~144s, very large output). Task 2 was finished inline without incident and Task 3 was executed inline for the same reason. The recorded mitigation — targeted `npx vitest run <paths>` inside a subagent, full suite only from the main session — held.
-- **The operator's concurrent session committed this plan's staged index into its own `chore(sqlc)` commit.** Caught immediately (`git log` showed 26 files in a commit that should have had one), and repaired by splitting: `46ca18742` is the sqlc chore with its original message and its one file, `2e040d4fb` is this plan's work. Nothing was lost. This is the same two-writers hazard the phase's `.continue-here.md` records for subagents, in a different form.
+- **The operator's concurrent session committed this plan's staged index into its own `chore(sqlc)` commit.** Caught immediately (`git log` showed 26 files in a commit that should have had one), and repaired by splitting: `0ed48763b` is the sqlc chore with its original message and its one file, `768a037e8` is this plan's work. Nothing was lost. This is the same two-writers hazard the phase's `.continue-here.md` records for subagents, in a different form.
 - **`go test -race` refuses to run on the Windows host** (`-race requires cgo`); run via WSL with `CGO_ENABLED=1`, per CLAUDE.md's toolchain table.
 - **A `golangci-lint` "parallel golangci-lint is running" collision** failed the first pre-commit attempt; the retry was clean.
 

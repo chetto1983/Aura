@@ -27,7 +27,7 @@ import (
 // park in ONE transaction via l.PauseParker -- a pause with no parked row would be
 // answered into nothing; a parked row with no pause would never be answered. On success
 // it surfaces the question through the SAME plan-51-10 delivery seam the consolidated
-// report uses (record to the origin conversation AND push where reachable, 268580e23)
+// report uses (record to the origin conversation AND push where reachable, d3ab8243c)
 // -- no new delivery policy. Explicitly does NOT auto-deny (D-13: hermes'
 // _subagent_auto_deny is the fallback only where no durable queue exists, and this
 // phase has one) and does NOT reuse the agent_job path (its maxAutoRejects=8 is the
@@ -131,7 +131,7 @@ func pauseOptionsJSON(labels []string) (json.RawMessage, error) {
 
 // runWithHeartbeat runs the claimed job through the SAME runChild every
 // synchronous swarm invocation uses -- no second worker construction, no
-// second event loop, so Pitfall 2's fix (791dcd7e0, gateway.WithDelegatedDispatch)
+// second event loop, so Pitfall 2's fix (959467847, gateway.WithDelegatedDispatch)
 // rides along automatically -- while a sibling goroutine renews the Postgres
 // lease on a fixed interval, copying jobs_worker.go's
 // handleWithHeartbeat/maintainLease shape (goroutine racing the handler,

@@ -40,7 +40,7 @@ This section reconciles the forward-looking SPEC against the **actually shipped 
 it records which targets moved from plan to code, which are partial, and which were deviated or
 not built. Every claim cites a file:line read directly.
 
-**Implementing commit:** `fc77e4cb feat(cockpit): overhaul shell and chat lifecycle`
+**Implementing commit:** `13654bf4 feat(cockpit): overhaul shell and chat lifecycle`
 (davide marchetto, 2026-06-17). The root-cause grid rebuild (§0/§2) landed; the 06-adopt
 touch/intent layers (§3.1b/§3.1c) landed in a **simplified** form; the sidebar redesign (§4)
 landed in a **minimal** form (recency only); the PWA (§5b) was **not** authored — the tree
@@ -56,7 +56,7 @@ already carries a framework-default service worker that predates this spec.
 | `web/src/shell/BottomDock.tsx` (new) | **IMPLEMENTED (minimal)** | `BottomDock.tsx:14-19` — grid track, safe-area + `keyboard-inset-height` padding `:15`, hosts `{children}` (RuntimeFooter) + `ModeTabBar`. **No** compact-vs-full footer split (§2.4); it renders whatever child it's given. |
 | `web/src/shell/Drawer.tsx` (new, native `<dialog>`, `onClose(intent)`) | **IMPLEMENTED (deviated)** | `Drawer.tsx:60-92` portaled overlay. **Deviation:** built as a `div role="dialog" aria-modal` with a **hand-rolled JS focus trap** (`:27-50`) + backdrop button (`:62-67`), **NOT** the spec-mandated native `<dialog showModal()>`. `onClose` takes **no `intent` argument** (`:10`), so the explicit-vs-swipe distinction (§3.1c) is not threaded. `side` is `'left'\|'right'` only — **no `'bottom'` sheet** variant (`:9`). |
 | `web/src/shell/useScrollLock.ts` (new, ref-counted) | **IMPLEMENTED (deviated)** | `useScrollLock.ts:3-12` locks `document.body` overflow. **Deviation:** NOT ref-counted (spec §3.1) and locks `body`, not `<html>`; two simultaneous drawers would each save/restore independently. |
-| `web/src/shell/useEdgeSwipe.ts` (new) | **DONE** | shipped simplified in `fc77e4cb`; rewritten to the full §3.1b contract 2026-06-18 (non-passive capture, 10px `\|dx\|>\|dy\|` lock, `preventDefault` claim, 40px abort, exclude list, 50%/fling, swipe-close). See "Edge-swipe" verdict. |
+| `web/src/shell/useEdgeSwipe.ts` (new) | **DONE** | shipped simplified in `13654bf4`; rewritten to the full §3.1b contract 2026-06-18 (non-passive capture, 10px `\|dx\|>\|dy\|` lock, `preventDefault` claim, 40px abort, exclude list, 50%/fling, swipe-close). See "Edge-swipe" verdict. |
 | `web/src/shell/useSurfaceIntent.ts` (new, intent-restore reducer) | **DEVIATED (repurposed)** | `useSurfaceIntent.ts:15-28` — this file exists but implements **mode persistence** (localStorage `aura.shell.surface`), **NOT** the §3.1c one-heavy-overlay restore state machine. The intent-restore reducer was not built. |
 | `web/src/shell/ModeSwitcher.tsx` (new, header segmented) | **IMPLEMENTED (deviated)** | `ModeSwitcher.tsx:13-31` real `<button>`s, `aria-current="page"` on active. **Deviation:** future modes (`tree`/`graph`/`displays`/`settings`) are **fully enabled and selectable**, not `aria-disabled` "coming soon" (§3.3). Header switcher shows at `md:` not `sm:`. |
 | `web/src/shell/ModeTabBar.tsx` (new, mobile thumb bar) | **IMPLEMENTED** | `ModeTabBar.tsx:13-31` — 5-col grid, `min-h-11` (44px), `aria-current`, `md:hidden`. Same future-mode-enabled deviation as ModeSwitcher. |
@@ -85,7 +85,7 @@ already carries a framework-default service worker that predates this spec.
   chat lane below `lg`, static 3-col grid at `lg` (`AppShell.tsx:88-140`). The headline
   track-collapse bug (§0) is structurally fixed. The side widths are the spec's `15rem`/`19rem`.
 
-- **§3.1b Edge-swipe — was PARTIAL in `fc77e4cb`; HARDENED to the full contract 2026-06-18
+- **§3.1b Edge-swipe — was PARTIAL in `13654bf4`; HARDENED to the full contract 2026-06-18
   (TDD pass, working tree).** The original `useEdgeSwipe.ts` was a coarse pointer start/end check
   missing every named requirement. It was rewritten (now ~200 LOC) to the §3.1b contract: it
   returns a `ref` callback that attaches **non-passive, capture-phase** `touchstart/move/end/cancel`
@@ -846,7 +846,7 @@ The **runtime footer** (`Tokens·Cache·Cost·Context`) is a *different* surface
 > (`vite.config.ts:107`) — so the POST `/agent/run` SSE is safe by side-effect — but does **not**
 > implement the strategy table below: GET `/api/*` is not exempted, JS/CSS is cache-first not
 > network-first, the root is navigate-fallback not SWR-with-deep-link-fall-through, and precache
-> uses `cache.add().catch()` not per-item `cache.put`. Commit `fc77e4cb` only rebuilt these dist
+> uses `cache.add().catch()` not per-item `cache.put`. Commit `13654bf4` only rebuilt these dist
 > files (hash-only diff). AC-PWA-1 is unmet as written. See the Implementation Ledger.
 
 Odysseus's PWA is the reference (`manifest.json` 15 lines, `sw.js` ~145 LOC, O6).

@@ -39,7 +39,7 @@ where it makes a now-false factual claim it carries an inline `> **Impl note**` 
 > accepted.) The remaining real follow-ups are mechanical, not chromatic: the font byte-budget breach
 > (Commit Mono `.otf`) and the WCAG contrast re-proof against the shipped blue values.
 
-**Implementing commit:** `fc77e4cb feat(cockpit): overhaul shell and chat lifecycle`
+**Implementing commit:** `13654bf4 feat(cockpit): overhaul shell and chat lifecycle`
 (2026-06-17). Touched the exact pipeline this SPEC named (`web/tokens/tokens.json`,
 `web/tokens/generate-theme.mjs`, `web/src/styles/{fonts,theme,atmosphere,motion,index}.css`,
 `web/index.html`, `web/src/theme/applyTheme.ts`) plus new fonts under `web/public/fonts/`.
@@ -170,7 +170,7 @@ shipped, and there is **no CI bundle-size gate** asserting it.
 
 §1 locked exactly one theme key (`THEMES = ['dark']`). Shipped:
 `THEMES = ['light', 'dark']` with a `ThemeSwitcher.tsx` component
-(`web/src/theme/applyTheme.ts:5`, new `web/src/theme/ThemeSwitcher.tsx` from `fc77e4cb`).
+(`web/src/theme/applyTheme.ts:5`, new `web/src/theme/ThemeSwitcher.tsx` from `13654bf4`).
 A light theme was added rather than deferred. The `data-theme`/`data-density` attribute
 mechanism and localStorage keys (`aura.theme`/`aura.density`) are otherwise unchanged.
 

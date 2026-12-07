@@ -3,7 +3,7 @@
 **Closed (2026-11-26):** done, as the Status below records; its boxes had never been ticked, and are now,
 so the plan no longer reads as open.
 
-**Status (2026-10-15):** DONE. 13baccf36. Embedding plan 1 reshaped it two days later (b6d34b9b9). Task 5's live-run log was never written.
+**Status (2026-10-15):** DONE. 92c51c818. Embedding plan 1 reshaped it two days later (0c431a1bd). Task 5's live-run log was never written.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 

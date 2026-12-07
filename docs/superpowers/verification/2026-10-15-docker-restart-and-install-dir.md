@@ -9,12 +9,12 @@ left open ([2026-10-14-gitlab-image-bridge.md](2026-10-14-gitlab-image-bridge.md
 
 | Commit | Change |
 |---|---|
-| 35864cc2f | `aura.service` is `WantedBy=multi-user.target docker.service`, so every Docker start runs the ordered `compose up` again. |
-| fac26edd4 | `apply_update` re-enables every enabled unit that lacks a link its `WantedBy=` names. This replaces 35864cc2f's "re-enable what this tick replaced"; see "Found on the way". |
-| 42b755fe3 | `install.sh` sets INSTALL_DIR to 0755 on every run, inside the new `create_install_dirs`. |
-| 35c7dc457 | The makeself artifact is built with `--nox11`. |
-| fc472d3b8, 37e9e9a61 | The payload manifest follows the unit and the updater. |
-| 032f8e0f0 | create-aura 0.2.15. |
+| 301a746b3 | `aura.service` is `WantedBy=multi-user.target docker.service`, so every Docker start runs the ordered `compose up` again. |
+| c52bec45d | `apply_update` re-enables every enabled unit that lacks a link its `WantedBy=` names. This replaces 301a746b3's "re-enable what this tick replaced"; see "Found on the way". |
+| 45c2c94e9 | `install.sh` sets INSTALL_DIR to 0755 on every run, inside the new `create_install_dirs`. |
+| 9e6cbace9 | The makeself artifact is built with `--nox11`. |
+| db0aea315, 8ed56bbf0 | The payload manifest follows the unit and the updater. |
+| 7cad6058a | create-aura 0.2.15. |
 
 ## E2E 1: Docker stop/start and restart, with the unit installed by hand
 
@@ -35,9 +35,9 @@ restored afterwards.
 - the pre-35864cc2f unit (`WantedBy=multi-user.target`);
 - no `docker.service.wants` link;
 - last night's updater, whose source has no `relink_enabled_units` (0 matches);
-- aura on 3e15e058c.
+- aura on c186b3cbd.
 
-**The tick.** It went to the edge published from 37e9e9a61, through
+**The tick.** It went to the edge published from 8ed56bbf0, through
 `systemctl start aura-image-update.service`: rc 0 in 167 s, Result `success`. Journal, in order:
 - the old updater installed `deploy/aura-image-update.sh`, `deploy/aura.service`,
   `/usr/local/sbin/aura-image-update.sh` and `/etc/systemd/system/aura.service`;
@@ -51,17 +51,17 @@ restored afterwards.
 - `WantedBy=multi-user.target docker.service`;
 - the docker.service link present;
 - the installed updater has `relink_enabled_units`;
-- aura on 37e9e9a61, healthy.
+- aura on 8ed56bbf0, healthy.
 
 **Then `systemctl restart docker.service`:** whole and healthy after **100 s**, 17/17, unit active.
 The timer was restored to active.
 
 ## Found on the way
 
-**35864cc2f alone would not have reached any existing host.** On a host, the new unit is copied by
+**301a746b3 alone would not have reached any existing host.** On a host, the new unit is copied by
 the updater being replaced, which predates any re-enable. The re-executed updater then finds the
-unit current, and 35864cc2f re-enabled only what the running tick replaced. E2E 1 passed only
-because the link had been made by hand. fac26edd4 checks the links instead of who copied the file,
+unit current, and 301a746b3 re-enabled only what the running tick replaced. E2E 1 passed only
+because the link had been made by hand. c52bec45d checks the links instead of who copied the file,
 and E2E 2 is that path, run for real.
 
 **The makeself artifact spawned an X11 terminal.**
@@ -71,12 +71,12 @@ and E2E 2 is that path, run for real.
   window. Under WSLg, with no emulator installed, the header died on `exec: -e: not found` before
   `install.sh` ran. `build_installer_test.sh` failed that way locally, and on HEAD too.
 - **Why CI missed it:** CI has no DISPLAY.
-- **Fix:** 35c7dc457 builds with `--nox11`, and the test stubs a desktop session, so the failure
+- **Fix:** 9e6cbace9 builds with `--nox11`, and the test stubs a desktop session, so the failure
   shows on any machine.
 
-**The first publish failed.** The 032f8e0f0 publish failed at `git clone` of the whatsapp-mcp fork
+**The first publish failed.** The 7cad6058a publish failed at `git clone` of the whatsapp-mcp fork
 (`curl 56`, connection timed out). Forks are cloned before any push, so nothing was published. The
-publish from 37e9e9a61 succeeded:
+publish from 8ed56bbf0 succeeded:
 - every edge tag moved to it under `registry.gitlab.com/chetto1983/aura`;
 - no local tags were left behind.
 
@@ -84,13 +84,13 @@ publish from 37e9e9a61 succeeded:
 
 The operator published it at 09:55:37Z.
 
-**The registry's `gitHead` is 032f8e0f0.** The artifact was packed at 11:54:20, 18 s before
-fac26edd4 was committed, from a working tree that already carried that change:
+**The registry's `gitHead` is 7cad6058a.** The artifact was packed at 11:54:20, 18 s before
+c52bec45d was committed, from a working tree that already carried that change:
 - **The local package matches the registry:** 63 files, 213,159 bytes, against `dist.fileCount`
   63 and `dist.unpackedSize` 213159.
 - **The artifact's payload, extracted from the archive without running it:**
-  - its `deploy/aura-image-update.sh` is blob b40e3b6d, the same as fac26edd4 and 37e9e9a61. The
-    032f8e0f0 updater is 606 bytes shorter, so it could not give the same total;
+  - its `deploy/aura-image-update.sh` is blob b40e3b6d, the same as c52bec45d and 8ed56bbf0. The
+    7cad6058a updater is 606 bytes shorter, so it could not give the same total;
   - its `deploy/aura.service` and `install.sh` are HEAD's;
   - its header carries `nox11=y`.
 

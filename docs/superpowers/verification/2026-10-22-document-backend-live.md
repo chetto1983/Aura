@@ -1,6 +1,6 @@
 # Document backend live acceptance
 
-Date: 2026-10-22. Backend commit: `52cb5dbaf8433886ef9b4c427962874eafd0cf77`.
+Date: 2026-10-22. Backend commit: `a0fce5a5d499ee2e12ed3596a90c26f3ef5040fd`.
 
 The already-pulled GHCR Aura container was restarted with a temporary, read-only bind of a
 Linux binary built from the reviewed source. Other services and volumes were retained. The

@@ -2,17 +2,17 @@
 
 **Date:** 2026-09-23
 **Status:** revised the same day after an adversarial audit
-(`2026-09-23-embedding-model-change-audit.md`, alongside). Its first version (`06deb3577`) used
+(`2026-09-23-embedding-model-change-audit.md`, alongside). Its first version (`8fbd2a821`) used
 one marker per database with a clear, a grace window and a writer guard; the audit showed
 that a per-database marker cannot prove the space of individual rows, so this version stamps
 every vector instead. Not implemented.
 **Replaces:** the three 2026-09-21 documents (provenance/runtime-route design, its review, the
-re-embedding design), deleted in `06deb3577`; `git show 06deb3577^:<path>` recovers them.
+re-embedding design), deleted in `8fbd2a821`; `git show 8fbd2a821^:<path>` recovers them.
 
 Written for the implementer and the planner. It assumes no knowledge of the conversations
 that produced it. Every claim is a file, a line, or a measurement dated 2026-09-23 on the lab
 VM `192.168.101.158` (images `ghcr.io/chetto1983/aura*:edge`, ArcadeDB 26.9.1, cocoindex
-1.0.24) against repo HEAD `e8ef129e4`.
+1.0.24) against repo HEAD `aee187692`.
 
 ## The problem
 
@@ -20,7 +20,7 @@ Vectors from two embedding models do not share a space: the cosine distance betw
 meaningless. Nothing errors when they mix — retrieval still returns its k nearest
 neighbours, every healthcheck stays green, and answers quietly get worse.
 
-Since `2b7825cb4` the cockpit selects an embedding route in one click
+Since `7b278e17c` the cockpit selects an embedding route in one click
 (`web/src/settings/EmbeddingBackendControl.tsx`: Local / OpenRouter / Manual endpoint). The
 save is an ordinary settings save marked "restart required"
 (`internal/agui/settings_api.go:36-58`), and `POST /api/admin/restart` restarts only the
@@ -48,7 +48,7 @@ the chat LLM silently re-routes embeddings. This is a live defect, fixed first (
    that states its cost.
 2. **Until every vector of a kind is in the new space, that kind is served lexically.** Dense
    retrieval never ranks a query vector against a corpus that is not entirely in its space.
-3. **Embedding requests are batched.** Measured in `434cdd539`: 25.9x on a cloud route (32
+3. **Embedding requests are batched.** Measured in `3419d26ce`: 25.9x on a cloud route (32
    chunks, 9.95 s → 0.38 s, `perplexity/pplx-embed-v1-0.6b`), 1.0x on the local sidecar
    (8.61 s → 8.33 s; llama.cpp at `-np 1` works a batch's inputs in sequence). OpenRouter bills
    per token either way.
@@ -388,7 +388,7 @@ unsets, so its live `os.LookupEnv` would bring a deleted row's boot value back a
 
 - `ProcessSpec`, `Environment()` and `fingerprint()` gain `AURA_EMBED_BASE_URL`,
   `AURA_EMBED_MODEL`, `AURA_EMBED_API_KEY` (the sealed `OPENROUTER_API_KEY`: no embed-specific
-  key exists, `bd31e157b`), `AURA_EMBED_SPACE`, `AURA_EMBED_DIMENSIONS` (the width the space
+  key exists, `8478beaf6`), `AURA_EMBED_SPACE`, `AURA_EMBED_DIMENSIONS` (the width the space
   was computed at, so the child cannot write another), `AURA_EMBED_INPUT_LIMIT`, and
   `AURA_EMBED_TOKENIZER_URL`, which is always the local sidecar.
 - A route change restarts every child within one poll.
@@ -551,7 +551,7 @@ document, except the rows marked †.
 | who won the 1982 world cup | complete | abstained |
 | train timetable to Milan | complete | abstained |
 
-† Answered by the video's transcript, which `150c7c669` (video indexed by metadata only, PRD
+† Answered by the video's transcript, which `b09850abc` (video indexed by metadata only, PRD
 media paragraph) takes out of the index. Its answer after the deploy is new, not a regression;
 "videoplayback" still names the file and must keep finding it.
 
@@ -616,7 +616,7 @@ Amended 2026-10-23, after the measurement in
 
 ## Files
 
-Current line counts at `e8ef129e4`; the cap is 600.
+Current line counts at `aee187692`; the cap is 600.
 
 | file | today | change |
 |---|---|---|
@@ -742,7 +742,7 @@ fusion and index work; nothing here adds Go vector math.
   "orario". Indexes created before ArcadeDB's BM25 support keep CLASSIC scoring, where `$score`
   counts matched terms, until `REBUILD INDEX` (arcadedb-docs full-text-index): there the floor
   of 2 means "two terms", which was not measured. The library it was measured on still held the
-  video transcripts that `150c7c669` removed.
+  video transcripts that `b09850abc` removed.
 - **Dropping both languages' stopwords from every query drops acronyms that spell one.**
   "IT budget" searches "budget", "CI pipeline" "pipeline", "HA cluster" "cluster"; "C++" and
   "C#" trim to the Italian stopword "c", so the query sends nothing and abstains. Lexical mode

@@ -59,7 +59,7 @@ case "$*" in
     case "$4" in
       '{{.Id}}') echo image-id ;;
       '{{.Created}}') echo 2026-09-24T06:47:13Z ;;
-      *Labels*) echo 7886200e539046d3b7dc47176facddb74f98ce6b ;;
+      *Labels*) echo 9b66e6af91503e7954d9b6ca92fc02e5156d11d0 ;;
       *) exit 1 ;;
     esac ;;
   'compose config --images'|'images --no-trunc --format {{.Repository}} {{.Tag}} {{.ID}}'|'image prune --force') ;;

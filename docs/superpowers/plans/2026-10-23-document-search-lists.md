@@ -4,9 +4,9 @@
 so the plan no longer reads as open.
 
 **Status (2026-10-23):** COMPLETE.
-- Tasks 1, 2, 2b and 2c landed in d9a726414..489815bf7, after two whole-branch reviews whose findings
+- Tasks 1, 2, 2b and 2c landed in 9ef2db883..489815bf7, after two whole-branch reviews whose findings
   were fixed.
-- Task 3 was measured on the lab VM on 489815bf7 (`verification/2026-10-23-document-search-lists-lab-vm.md`).
+- Task 3 was measured on the lab VM on 1c275eb41 (`verification/2026-10-23-document-search-lists-lab-vm.md`).
   - Aura's agent reports the frictions resolved, with four residuals: paging past `limit`, unlabelled
     count scopes, listing known ids, and unselective closest names.
   - No 9.8 score was produced. The operator replaced the scored run with the agent's check.

@@ -1,7 +1,7 @@
 # The management key as the only OpenRouter credential
 
 Date: 2026-09-10. Status: approved section by section in brainstorming, then revised the same
-day after an adversarial review of the first draft (3e1c9f6ad). Awaiting review of this text.
+day after an adversarial review of the first draft (208cbb875). Awaiting review of this text.
 
 ## Why
 
@@ -12,7 +12,7 @@ Measured on the local stack on 2026-09-10:
   Keys are minted only by the provisioning saga of a NEW identity
   (`internal/agui/onboarding_provision.go:280`), and only when the management key was present
   at daemon boot (`cmd/aura/serve_provisioning_openrouter.go:178`). The admin was bootstrapped
-  on 2026-08-31, before compose forwarded the key (de25355e7).
+  on 2026-08-31, before compose forwarded the key (33ed1c775).
 - Web chat and Telegram turns are billed to the deployment `OPENROUTER_API_KEY`:
   `runner.Deps.IdentityLLM` is never assigned outside tests, so spend cannot be split per
   person. Cron agent jobs (`internal/cron/handlers/agentjob.go:139`) and delegations
@@ -263,7 +263,7 @@ credential:
 ## Not covered
 
 - How a new `compose.yaml` reaches appliances that are already installed is the open question
-  already recorded for de25355e7. Their plaintext secret rows are encrypted by the boot step
+  already recorded for 33ed1c775. Their plaintext secret rows are encrypted by the boot step
   above once they run the new image.
 - Host CLI commands that read `OPENROUTER_API_KEY` from `.env` through godotenv lose it. They
   must read through the settings store, or run inside the container.

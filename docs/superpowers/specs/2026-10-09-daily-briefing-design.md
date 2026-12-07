@@ -1,6 +1,6 @@
 # Daily briefing: one skill, one scheduled job, and a baseline to beat
 
-Proposed on 2026-10-09 at `874a0b7d7` and agreed with the operator on 2026-10-30 (below), item 5
+Proposed on 2026-10-09 at `30c4dec6a` and agreed with the operator on 2026-10-30 (below), item 5
 of the consolidation inventory (`2026-10-09-consolidation-best-of-design.md`), after reading
 PMSync's `BriefingService` and Smart Today (`chetto1983/pmsync` at `042cc04c`) against Aura's
 tree. Nothing here was run; every fact is a reading of code, and the acceptance section names the
@@ -25,7 +25,7 @@ This spec is written ahead of that, not landed ahead of it.
 
 Plan: `docs/superpowers/plans/2026-10-30-daily-briefing.md`.
 
-## Open question 1 does not hold as answered, read 2026-10-31 (`8af1b9f`)
+## Open question 1 does not hold as answered, read 2026-10-31 (`37bce6f`)
 
 The baseline was to be rendered "from the tool results that the same run recorded". The tree does
 not keep them whole:
@@ -63,10 +63,10 @@ The operator chose to keep the job's results whole during the acceptance and now
   baseline must read what the model read. A capture the job cannot open fails the run: an
   acceptance day without its capture would be silently unscored.
 
-## Re-read against the tree, 2026-10-30 (`6118144`)
+## Re-read against the tree, 2026-10-30 (`9545aa8`)
 
 The six findings were decided and verified on 2026-10-12 (`2026-10-12-gateway-clarity-design.md`).
-Since `874a0b7d7` the tree moved; what that changes here:
+Since `30c4dec6a` the tree moved; what that changes here:
 
 - **An `agent_job` is no longer `pending_approval` by default.** `task` now routes only a
   destructive payload there (`internal/agent/tools/task.go:146,166`). A briefing job is active
@@ -130,7 +130,7 @@ What PMSync built, read at `042cc04c`:
 What PMSync shows is that the dumb version was already there, kept as a fallback. Nobody
 ever measured whether the model version beat it. That comparison is this spec's gate.
 
-What Aura has, read at `874a0b7d7`:
+What Aura has, read at `30c4dec6a`:
 
 - **Scheduling.** `task` (`internal/agent/tools/task.go`) schedules an `agent_job` on a cron
   (`schedule_kind=cron`, optional `tz`). Every `agent_job` is created `pending_approval` (AG-016,

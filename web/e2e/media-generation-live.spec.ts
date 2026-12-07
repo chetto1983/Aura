@@ -248,7 +248,7 @@ test.describe.serial('media generation (paid, real agent)', () => {
       const clip = page.locator(`video[src="/api/assets/${detachedAssetID}/stream"]`);
       await expect(clip).toBeVisible({ timeout: 180_000 });
       // Once the wake has collected the job, the thread drops the submit's frame: the clip
-      // below is that generation, shown once (adae9bd3b, GenerationToolDisplay).
+      // below is that generation, shown once (eabd8bac4, GenerationToolDisplay).
       await expect(staticFrame).toHaveCount(0);
       await expect(clip).toHaveCount(1);
 

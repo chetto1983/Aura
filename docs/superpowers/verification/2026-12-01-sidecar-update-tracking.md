@@ -2,7 +2,7 @@
 
 **What was tested:** Task 6 of `docs/superpowers/plans/2026-11-30-sidecar-update-tracking.md`, against spec `2026-11-30-sidecar-update-tracking-design.md`. The goal was that every pin the stack runs has a watcher, and that the new pins reach an appliance.
 
-**Shipped by:** `7d3c49dff` and its parents. The lab VM ran its edge image from 2026-11-30 16:09 UTC, applied by its own updater.
+**Shipped by:** `0579c104e` and its parents. The lab VM ran its edge image from 2026-11-30 16:09 UTC, applied by its own updater.
 
 ## Dependabot's first run under the widened entry
 
@@ -66,11 +66,11 @@ The checks were read-only, over SSH by key as `aura`. `/opt/aura/.env` is not re
 - **The release.** The release PR (chetto1983/whatsapp-mcp#20) passed CI and Security and was merged. Its publish run put `0.3.2@sha256:c0d32c10…` on ghcr.io from tag `v0.3.2`.
 - **Aura's side.** The pin moves in compose.yaml, both ci.yml jobs and `scripts/mcp_live_integration.sh` in one commit of Claude's own (the multi-file rule), not through a Dependabot PR. The whatsmeow row's `reviewed` moves to `f669d7f5` in the same commit.
 
-## The moved sidecars on the lab VM (`3c3f8e512`, 2026-12-01 09:00-09:45 UTC)
+## The moved sidecars on the lab VM (`09d4b4609`, 2026-12-01 09:00-09:45 UTC)
 
 **The garage-data backup.** Before the push, the v2.4.1 volume was snapshotted with `garage meta snapshot --all` and tarred (171 entries) into `/home/aura/backups/` on the VM. The identity bucket held 1 object (9.1 kB) and `aura-assets` 0.
 
-**The apply.** The first apply failed, and the updater was fixed in `acac3d0a9`.
+**The apply.** The first apply failed, and the updater was fixed in `1c939ff6c`.
 - **What failed.** It pulled about 17 GB of new images while the ones they replaced were still on the 57 GB disk, and the disk reached 100%:
   - Prometheus v3.16.0 and Kokoro v0.10.0 restart-looped on `no space left on device`;
   - Grafana waited on Prometheus;
@@ -82,7 +82,7 @@ The checks were read-only, over SSH by key as `aura`. `/opt/aura/.env` is not re
   - Aura downloads it again on first use, and it was re-pulled at once.
 - **Completion.** The 09:24 tick then completed: "Aura image update completed; the appliance is healthy".
 
-**The fix.** `acac3d0a9` runs `remove_superseded_images` before every tick pulls anything. It spares every image a pin names, and Docker refuses an image a container uses. A new case in `scripts/aura_image_update_test.sh` failed before the change.
+**The fix.** `1c939ff6c` runs `remove_superseded_images` before every tick pulls anything. It spares every image a pin names, and Docker refuses an image a container uses. A new case in `scripts/aura_image_update_test.sh` failed before the change.
 
 | Sidecar | Check | Result |
 |---|---|---|

@@ -1,6 +1,6 @@
 # Fused query: the dense filter after the rerank
 
-Proposed on 2026-10-17 at `1652e65`.
+Proposed on 2026-10-17 at `6474984`.
 - **Queued.** The operator queued it after the workbook-row slice ("mettila in coda dopo le righe
   Excel"), so it lands after `2026-10-17-workbook-row-passages.md` closes.
 - **The direction is approved.** This written spec is not yet.

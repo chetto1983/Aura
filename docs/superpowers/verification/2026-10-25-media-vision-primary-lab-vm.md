@@ -7,7 +7,7 @@ cockpit API with the operator's own account.
 
 ## Build and gates
 
-- **Tasks 1–6** shipped as `c6ce97bd8`, pushed from WSL with the pre-push gates. CI, Skills, CodeQL,
+- **Tasks 1–6** shipped as `3ba7e575b`, pushed from WSL with the pre-push gates. CI, Skills, CodeQL,
   "Publish Aura edge image", "Publish ArcadeDB MCP" and "Verify and publish create-aura-appliance"
   were green on that SHA. The VM's updater moved to it, and `aura` started on it at 20:10:40Z with
   the chat on Ollama `gemma4:31b-cloud`.
@@ -15,7 +15,7 @@ cockpit API with the operator's own account.
   **50200/57393 (87.5%)** ≥ 85%, with the package-local policy passing.
 - `make ingest-test` passed except 12 tests that failed on the local ArcadeDB's authentication
   (HTTP 403, the PC's own database). They were not retried, to avoid a lockout. CI ran the same suite
-  green on `c6ce97bd8`.
+  green on `3ba7e575b`.
 
 ## The VM
 
@@ -59,14 +59,14 @@ own account; the unit tests cover that boundary (spec §5.7, §5.8).
 
 ## Task 8 — a model switch reaches the upload summary without a restart
 
-Build `c034fb3c5` (Task 8 and its review fix). Before the push, `make quality` passed and the coverage
+Build `d15c894af` (Task 8 and its review fix). Before the push, `make quality` passed and the coverage
 gate measured **50212/57407 (87.5%)**, with the package-local policy passing. The pre-push gates (build,
 deadcode, tagged-tier-compile) passed. All six workflows were green on the SHA: CI, Skills, CodeQL,
 "Publish Aura edge image", "Publish ArcadeDB MCP" and "Verify and publish create-aura-appliance".
 
 The updater downloaded the build. Applying it from the cockpit API was refused to Claude by its
 permission classifier as a production deploy, and the operator was away, so the night window applied
-it: `aura` started at 03:04:29Z on `c034fb3c5`, and `aura-ingest` at 03:06:10Z.
+it: `aura` started at 03:04:29Z on `d15c894af`, and `aura-ingest` at 03:06:10Z.
 
 Claude then drove the cockpit API with the operator's own account (2026-10-26). In one conversation:
 

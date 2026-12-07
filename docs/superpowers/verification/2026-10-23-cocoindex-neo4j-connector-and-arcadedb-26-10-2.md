@@ -179,7 +179,7 @@ All 33 answers were identical, and every vector probe found itself first. The se
 
 ## 7. CI and the lab VM after the pin
 
-**CI on `1dfddad8d`** (the pin, `d33eef432`, plus the payload manifest). All five workflows passed,
+**CI on `8ff5ef1eb`** (the pin, `e44a98168`, plus the payload manifest). All five workflows passed,
 CI with its 29 jobs out of 29. Among them:
 - **Agent Memory MRS.** Score 100/100 over 36 of 36 scenarios, and every hard gate passed. The
   report's `runtime.arcadedb_version` is `26.10.2`. The 5 embedder tests skipped locally ran here:

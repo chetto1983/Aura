@@ -5,12 +5,12 @@
 
 **How:**
 - **Driver:** Claude, over SSH by key from WSL, with scripts piped through `bash -s`.
-- **Coordination:** the parallel session that owns Gofer had closed its VM run (`ec82d6202`) and confirmed the VM was free before any container was stopped.
+- **Coordination:** the parallel session that owns Gofer had closed its VM run (`17476d6ac`) and confirmed the VM was free before any container was stopped.
 - **Untouched:** `/opt/aura/.env` was not read. No database row was written.
 
-## Task 1: aura's Docker health is liveness; updates wait on `/readyz` (`5b56b4cb1`, `d8531da83`, `1b91071bf`)
+## Task 1: aura's Docker health is liveness; updates wait on `/readyz` (`543b87fa7`, `0ebf4b32c`, `67ff7a672`)
 
-**Before** (Step 1, on the running build `602f00e33`, aura started 16:04:30Z). Claude ran `docker stop aura-arcadedb-mcp` at 16:28:46Z. Every 15 s it sampled `docker inspect -f '{{.State.Health.Status}}' aura` and, inside the container, the status code of `/readyz`.
+**Before** (Step 1, on the running build `69bc2a5ef`, aura started 16:04:30Z). Claude ran `docker stop aura-arcadedb-mcp` at 16:28:46Z. Every 15 s it sampled `docker inspect -f '{{.State.Health.Status}}' aura` and, inside the container, the status code of `/readyz`.
 
 | Time (UTC) | aura's Docker health | `/readyz` | memory sidecar |
 |---|---|---|---|
@@ -27,15 +27,15 @@
 
 **The review.** Spec ✅, quality approved, no Critical or Important finding. Six minors are in the plan's ledger, for the next touch or the final sweep.
 
-**Found on the way:** the cockpit's runtime panel jumped on every 5 s health poll. The operator saw it during the outage: "la pagina flickera". The refetch bar sat in the panel's flex column, so each poll pushed every row down by 10 px. Fixed in `60220b64c`: the bar overlays the panel. The fix shipped with the same update. During Step 8's outage the operator opened the panel on the new build and confirmed it no longer jumps ("il flicker è ok").
+**Found on the way:** the cockpit's runtime panel jumped on every 5 s health poll. The operator saw it during the outage: "la pagina flickera". The refetch bar sat in the panel's flex column, so each poll pushed every row down by 10 px. Fixed in `6c3b85275`: the bar overlays the panel. The fix shipped with the same update. During Step 8's outage the operator opened the panel on the new build and confirmed it no longer jumps ("il flicker è ok").
 
-**The update** (`60220b64c`, applied by the operator from the cockpit at 17:04:19Z). The updater's journal:
+**The update** (`6c3b85275`, applied by the operator from the cockpit at 17:04:19Z). The updater's journal:
 - the payload brought `deploy/aura-health.sh` and a new updater, which re-executed itself;
 - `aura: waiting up to 600s for /readyz.` at 17:05:08, then `aura: /readyz answered ready.` at 17:05:14, after the stack's `up`;
 - the same pair at 17:05:57, after the restart that remounts `arcadedb-mcp`;
 - `Aura image update completed; the appliance is healthy.` at 17:06:00.
 
-aura's healthcheck on the VM is now `curl -fsS --max-time 3 http://127.0.0.1:9080/healthz`, and `/healthz` reports `build_commit 60220b64c131…`.
+aura's healthcheck on the VM is now `curl -fsS --max-time 3 http://127.0.0.1:9080/healthz`, and `/healthz` reports `build_commit 6c3b85275334…`.
 
 **After** (Step 8, the same script as Step 1, aura started 17:05:45Z):
 
@@ -56,19 +56,19 @@ aura's healthcheck on the VM is now `curl -fsS --max-time 3 http://127.0.0.1:908
 - **The installer's wait.** No fresh install ran. Only its order is pinned by the stub test.
 - **A real hang.** Restarting a hung aura is autoheal's job, in Task 3. This task only makes aura's health stop reporting a sidecar outage.
 
-**Verdict:** Task 1 closed on the VM, 2026-12-04. CI on `60220b64c` was still running at the time of writing; it is checked before Task 2 starts.
+**Verdict:** Task 1 closed on the VM, 2026-12-04. CI on `6c3b85275` was still running at the time of writing; it is checked before Task 2 starts.
 
 ## One update for Tasks 2, 3 and 4 (2026-12-07)
 
 The operator moved on to Task 3, then Task 4, before the VM runs of Tasks 2 and 3. So the three tasks shipped in one update and were tested in one session; each keeps its own section.
-- **The update.** Build `ff2fc560f`, which also carried a parallel session's Gofer `0.25.0-aura.5`. The operator applied it from the cockpit; it completed at 10:51:25Z. The operator agreed beforehand to the VM pulling `willfarrell/autoheal:latest@sha256:1d3946b4…` (about 5.8 MB).
+- **The update.** Build `c787bfd0a`, which also carried a parallel session's Gofer `0.25.0-aura.5`. The operator applied it from the cockpit; it completed at 10:51:25Z. The operator agreed beforehand to the VM pulling `willfarrell/autoheal:latest@sha256:1d3946b4…` (about 5.8 MB).
 - **The updater's journal.** `aura: waiting up to 600s for /readyz.` and `aura: /readyz answered ready.` three times: 10:49:55/56, 10:50:38/39 and 10:51:17/17. Then `Container aura-autoheal Running`, and `Aura image update completed; the appliance is healthy.`
 - **autoheal on the VM:**
   - `Up (healthy)`, with `AUTOHEAL_CONTAINER_LABEL=autoheal`, `AUTOHEAL_INTERVAL=5`, `AUTOHEAL_DEFAULT_STOP_TIMEOUT=10`, `AUTOHEAL_START_PERIOD=0` and `AUTOHEAL_ONLY_MONITOR_RUNNING=true`;
   - the labelled containers are `aura`, `aura-arcadedb-mcp`, `aura-llama-embed`, `aura-pim-mcp`, `aura-searxng` and `aura-whatsapp`. `aura-llama-decide` is labelled in compose but is not running on this VM's profile.
 - **Coordination.** The parallel session that owns Gofer finished its own check and handed the VM over before any container was stopped. `mail` stayed disabled, no approval card was pending, and none was raised.
 
-## Task 2: Aura exports container health and start time; Prometheus flags loops (`4f189c063`, `a47adfb0a`)
+## Task 2: Aura exports container health and start time; Prometheus flags loops (`c0b0cda7e`, `3b1109fa0`)
 
 - **Every service, one state.** On the Prometheus scrape after the update, `aura_container_health` has one series at 1 for each of the 25 compose services:
   - the running services with a probe are `healthy`;
@@ -85,7 +85,7 @@ The operator moved on to Task 3, then Task 4, before the VM runs of Tasks 2 and 
 
 **Verdict:** Task 2 closed on the VM, 2026-12-07.
 
-## Task 3: docker-autoheal restarts labelled containers that hang (`504868429`..`b4c567fcb`)
+## Task 3: docker-autoheal restarts labelled containers that hang (`9971482a4`..`09ad87a7a`)
 
 `docker exec <c> kill -STOP 1` is ignored, because PID 1 is a namespace init and ignores signals it has no handler for. So every hang below was made with `docker kill --signal=STOP <c>` from the host.
 
@@ -117,7 +117,7 @@ The operator moved on to Task 3, then Task 4, before the VM runs of Tasks 2 and 
 
 **Verdict:** Task 3 closed on the VM, 2026-12-07, with one new minor (`CURL_TIMEOUT`) for the sweep.
 
-## Task 4: A missing MCP sidecar is mounted late, and every reconnect is counted (`3c4e2d86d`)
+## Task 4: A missing MCP sidecar is mounted late, and every reconnect is counted (`d8d8a5b18`)
 
 1. **A late memory sidecar.**
    - **The start without it.** `docker stop aura-arcadedb-mcp`, then `docker restart aura` at 11:02:24Z. `/healthz` answered 200 at 11:02:33Z, and `/readyz` answered 503.
@@ -134,7 +134,7 @@ The operator moved on to Task 3, then Task 4, before the VM runs of Tasks 2 and 
 3. **The redial is not counted, because none happens.**
    - **What was measured.** The memory sidecar now speaks MCP protocol `2026-07-28` with no session: aura logs `mcp session open`, `protocol_version=2026-07-28`, `session_id=""`.
    - **What follows.** Across the five restarts of Task 3 item 5, aura logged no `mcp session closed` and no new session, so the supervisor had nothing to redial. `outcome="redialled"` never appeared.
-   - **The contrast.** On 2026-12-04, build `955381135`, the same restart closed a session and opened one with a new id (prd.md §17). Now each call is its own request, so there is no session to lose. Whether a call made during the restart window fails was not measured.
+   - **The contrast.** On 2026-12-04, build `2fb651027`, the same restart closed a session and opened one with a new id (prd.md §17). Now each call is its own request, so there is no session to lose. Whether a call made during the restart window fails was not measured.
    - **The counter's reach.** The `redialled` path is still counted for a sidecar that keeps a session; the unit test `TestRedialIsCounted` covers it.
    - **A restart clears the counter.** `aura_mcp_reconnect_total` is a process counter, so aura's restart at 11:08:48Z (item 2 of Task 3) cleared the `late_mounted` series.
 

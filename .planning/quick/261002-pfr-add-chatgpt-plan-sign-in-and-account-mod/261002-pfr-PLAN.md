@@ -195,7 +195,7 @@ Execution ownership: OAuth package, SDK provider, frontend, composition root int
 
 ## Connected-account reasoning follow-up
 
-The user completed OpenAI consent on the deployed `92a9aef62` revision. Real status
+The user completed OpenAI consent on the deployed `fe33b0ae9` revision. Real status
 reports connected and plan enabled; the selected account model is `gpt-5.6-sol`.
 Its actual account catalog advertises low, medium, high, xhigh and max, plus ultra
 outside Aura's current SDK/vocabulary. The deployed composer incorrectly returns

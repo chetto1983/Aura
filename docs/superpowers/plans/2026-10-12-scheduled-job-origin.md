@@ -1,6 +1,6 @@
 # Scheduled job repair plan and run ledger
 
-**Status (2026-10-15):** DONE. deffcb292. Recorded in docs/superpowers/verification/2026-10-12-scheduled-job-conversation.md.
+**Status (2026-10-15):** DONE. 3f8f9c4f9. Recorded in docs/superpowers/verification/2026-10-12-scheduled-job-conversation.md.
 
 **Goal:** Execute the noleggio-sociale scheduled check without recursively scheduling
 it or passing a technical session to UUID-backed persistence.
@@ -52,10 +52,10 @@ the execution instruction. Explicit follow-up scheduling must not be disabled gl
   `01a12ef2-2e67-7ca9-8fb8-54e0e9d25374` completed in 23 seconds with research calls,
   no task calls and no duplicate task. Cancel the isolated test task and archive its conversation.
 - [x] Finish vet/build/lint/deadcode evidence and final diff review.
-- [x] Commit measured PRD/spec record separately (`796bdc2a9`).
-- [x] Commit the repair and verification (`bf9586a3d`).
-- [x] Push using the repository WSL recipe: origin/master reached `17ebb1f81`, including
-  `bf9586a3d`; clean-tree pre-push gates passed. CI API returned no runs for the pushed
+- [x] Commit measured PRD/spec record separately (`90a365b9e`).
+- [x] Commit the repair and verification (`30ae327b2`).
+- [x] Push using the repository WSL recipe: origin/master reached `b1f2c603d`, including
+  `30ae327b2`; clean-tree pre-push gates passed. CI API returned no runs for the pushed
   SHA, so remote CI is not claimed green.
 
 ## Decisions taken during the run

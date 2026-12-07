@@ -1,6 +1,6 @@
 # Phase 2 Research — Two Roles and a Budget
 
-**Measured:** 2026-09-08, by reading the tree at `4a243243b`. Every claim below cites a file and
+**Measured:** 2026-09-08, by reading the tree at `675bd42c4`. Every claim below cites a file and
 a line. Where nothing is cited, it is marked as an open question rather than asserted.
 
 ## The finding that changes the shape of this phase

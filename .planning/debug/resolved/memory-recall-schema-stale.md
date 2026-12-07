@@ -44,16 +44,16 @@ updated: 2026-09-01T06:30:00+02:00
 
 - timestamp: 2026-09-01T00:15:01+02:00
   checked: `compose.yaml` and `docker/arcadedb-mcp/Dockerfile`
-  found: The Dockerfile builds current repository source, but Compose defaults `arcadedb-mcp` to immutable image `3c1723cc...@sha256:621438...` with `pull_policy=missing`; a local rebuild must explicitly replace/recreate that runtime artifact.
+  found: The Dockerfile builds current repository source, but Compose defaults `arcadedb-mcp` to immutable image `0dafb329...@sha256:621438...` with `pull_policy=missing`; a local rebuild must explicitly replace/recreate that runtime artifact.
   implication: A pre-Phase-49 immutable default image is a concrete environment candidate for the stale tool contract.
 
 - timestamp: 2026-09-01T00:20:00+02:00
   checked: Live Docker Compose state and container/image metadata
-  found: `aura-arcadedb-mcp` is healthy but runs image digest `sha256:621438...` with OCI revision `3c1723cc...`; the image was built 2026-08-26 and the container started 2026-08-31. It has no source bind mounts. Aura itself was rebuilt later as local image `sha256:f1f27...` and restarted at 2026-08-31T21:26:55Z.
+  found: `aura-arcadedb-mcp` is healthy but runs image digest `sha256:621438...` with OCI revision `0dafb329...`; the image was built 2026-08-26 and the container started 2026-08-31. It has no source bind mounts. Aura itself was rebuilt later as local image `sha256:f1f27...` and restarted at 2026-08-31T21:26:55Z.
   implication: New Aura bridge code is talking to an independently old memory sidecar binary. Source changes cannot reach that sidecar without a rebuild and recreation.
 
 - timestamp: 2026-09-01T00:30:00+02:00
-  checked: Full `cmd/arcadedb-mcp/tool_memory.go` at live image revision `3c1723cc5d3c4a23c9585c96b9c35d3d79416050`
+  checked: Full `cmd/arcadedb-mcp/tool_memory.go` at live image revision `0dafb329384a7d5673e34dd6aef9168783b82c56`
   found: That revision defines `MemoryRecallInput` with exactly `query`, `entity`, `predicate`, `limit`, and `as_of`; it has no mode or conversation-browse selectors, exactly matching the cockpit's enumerated schema.
   implication: The sidecar image alone is sufficient to cause the observed stale contract. The Aura bridge did not need to remove or cache any new fields.
 
@@ -64,7 +64,7 @@ updated: 2026-09-01T06:30:00+02:00
 
 - timestamp: 2026-09-01T00:35:00+02:00
   checked: Git history for the unified recall schema
-  found: The mixed-tier `mode` contract landed in commits `dee0cad4`/`a1cd8080`/`ceb67eb1` on 2026-09-01, after image revision `3c1723cc`; current explicit reasoning and exclusion changes landed later still.
+  found: The mixed-tier `mode` contract landed in commits `a7008fea`/`4fd8c592`/`99d8ca14` on 2026-09-01, after image revision `0dafb329`; current explicit reasoning and exclusion changes landed later still.
   implication: The image/source chronology directly explains why the running binary cannot expose Phase 49 browse modes.
 
 - timestamp: 2026-09-01T00:35:01+02:00
@@ -84,12 +84,12 @@ updated: 2026-09-01T06:30:00+02:00
 
 - timestamp: 2026-09-01T06:24:34+02:00
   checked: Rebuilt and recreated live services in dependency order
-  found: `aura-arcadedb-mcp:local` and `aura:local` were built from HEAD `6d4cd866e933df0040a68062e2a64b4d1e3512ee`; the sidecar reached healthy before Aura was recreated and reached healthy.
+  found: `aura-arcadedb-mcp:local` and `aura:local` were built from HEAD `7738e64e0de5fab9451cb9e17060aba2a98f797d`; the sidecar reached healthy before Aura was recreated and reached healthy.
   implication: Aura mounted the new server contract instead of freezing the old schema again at boot.
 
 - timestamp: 2026-09-01T06:24:58+02:00
   checked: Fresh mounted memory tool inventory
-  found: `aura mcp tools memory` describes semantic, recent, open, scroll, and reasoning on `memory_recall`; Aura reports commit `6d4cd866e933df0040a68062e2a64b4d1e3512ee`.
+  found: `aura mcp tools memory` describes semantic, recent, open, scroll, and reasoning on `memory_recall`; Aura reports commit `7738e64e0de5fab9451cb9e17060aba2a98f797d`.
   implication: The stale binary and stale boot mount are both replaced.
 
 - timestamp: 2026-09-01T06:30:00+02:00
@@ -111,9 +111,9 @@ updated: 2026-09-01T06:30:00+02:00
 
 ## Resolution
 
-- root_cause: The running `aura-arcadedb-mcp` container used immutable image revision `3c1723cc`/digest `sha256:621438...`, whose compiled `MemoryRecallInput` has only query/entity/predicate/limit/as_of. Phase 49 added mode and conversation-browse selectors afterward, but the sidecar was neither rebuilt nor recreated; the newer Aura process therefore mounted the old server contract.
+- root_cause: The running `aura-arcadedb-mcp` container used immutable image revision `0dafb329`/digest `sha256:621438...`, whose compiled `MemoryRecallInput` has only query/entity/predicate/limit/as_of. Phase 49 added mode and conversation-browse selectors afterward, but the sidecar was neither rebuilt nor recreated; the newer Aura process therefore mounted the old server contract.
 - fix: Built the current repository into `aura-arcadedb-mcp:local` and `aura:local`, recreated the memory sidecar first, waited for health, then recreated Aura so its boot-time MCP registry remounted the new schema. Added a RED evaluator regression for the exact five-field legacy surface for Plan 49-11 to complete.
-- verification: Sidecar and Aura health are green; Aura is stamped with HEAD `6d4cd866e...`; the fresh memory mount advertises all Phase 49 modes; the user confirmed the real cockpit `mode=recent` flow works.
+- verification: Sidecar and Aura health are green; Aura is stamped with HEAD `7738e64e0...`; the fresh memory mount advertises all Phase 49 modes; the user confirmed the real cockpit `mode=recent` flow works.
 - files_changed:
   - scripts/agent_memory_eval_test.py
 - oracle_type: derived (the current checked-in `MemoryRecallInput` and Plan 49 live acceptance define the required properties and enum)

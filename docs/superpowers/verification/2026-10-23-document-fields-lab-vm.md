@@ -1,7 +1,7 @@
 # Document fields, Task 13 step 7 on the lab VM — 2026-10-23
 
-Plan `docs/superpowers/plans/2026-10-18-document-fields.md`, Task 13 step 7, on build `d46cedab6`.
-That build carries the pass fix `2fa2df738` and the cloud credentials fix
+Plan `docs/superpowers/plans/2026-10-18-document-fields.md`, Task 13 step 7, on build `049efe20c`.
+That build carries the pass fix `a8259b1fd` and the cloud credentials fix
 (`2026-10-23-cloud-service-credentials.md`). The chat ran on ChatGPT `gpt-6.1-sol`, the VM's
 configured primary route.
 
@@ -28,7 +28,7 @@ The scripts and the raw frames are kept outside the repository; they carry sessi
 
 ## The extractor, before the review: the pass fix measured
 
-| | Morning upload, 06:37Z, build without `2fa2df738` | This upload, 10:40Z, build `d46cedab6` |
+| | Morning upload, 06:37Z, build without `a8259b1fd` | This upload, 10:40Z, build `049efe20c` |
 |---|---|---|
 | Invoices with an extractor counterparty proposal | 6 of 14 | **14 of 14** |
 | Invoices with an extractor date proposal | 6 of 14 | **14 of 14** |

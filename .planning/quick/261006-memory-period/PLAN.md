@@ -3,7 +3,7 @@
 Source: operator's `cosa-abbiamo-parlato-ieri.md`, exported 2026-10-06.
 Work directly on master. Preserve the unrelated existing dirty files.
 
-Measured before implementation: VM 192.168.101.158 runs d2f078572; ArcadeDB
+Measured before implementation: VM 192.168.101.158 runs 95b2987d0; ArcadeDB
 26.10.1 returns 48 projected turns in 9 conversations for the 5 October Berlin
 day. The exported recent read returned only six conversation windows.
 

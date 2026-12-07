@@ -35,7 +35,7 @@ exists end-to-end at the `internal/documents` layer:
 - `documents.supportedDocumentExt` (`extensions.go:27-31`) **already includes** `.png .jpg
   .jpeg .gif .webp`. `IngestPath`'s `isSupportedDocument` gate accepts images today.
 - markitdown `/extract` (`docker/markitdown/app.py:99-100`, `_extract_image`) **already OCRs**
-  images through the shared `aura-ocr-vl`/GLM-OCR engine (commit `f52ba1a3`) → `_chunk_text` →
+  images through the shared `aura-ocr-vl`/GLM-OCR engine (commit `9099afc8`) → `_chunk_text` →
   the same normalized chunk contract every other format produces.
 - So `documents.IngestPath(image)` already yields searchable `:Chunk` nodes + embeddings in
   Neo4j with full provenance (spike 044 contract).

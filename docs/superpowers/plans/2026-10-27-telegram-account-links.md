@@ -119,7 +119,7 @@
   belong to the target.
   - Expected red today: the conversation and the asset are gone.
   - Record the output in the verification file.
-  - Measured on `28e0c95`: red as expected, and the asset's ingestion job and event went too.
+  - Measured on `201e3ef`: red as expected, and the asset's ingestion job and event went too.
     Their composite foreign keys refuse a lone asset move, so the function moves the three in
     one statement (spec D3, PRD §15).
 - [x] Red, `internal/db/migrate_NNNN_integration_test.go`, on the `migrate_0141` pattern
@@ -157,7 +157,7 @@
   - remove `ListAccounts`, `ListTelegramAccounts` and their test.
 - [x] Gates as in Task 1, plus `deadcode`.
 - [x] Commit `feat(telegram): list and unlink an identity's Telegram accounts`.
-- [x] D9, red: `TestConversationPushReachesItsOwnChat` (db_integration, measured red on `8b57628`
+- [x] D9, red: `TestConversationPushReachesItsOwnChat` (db_integration, measured red on `bec681d`
   for the second chat), and a unit test in `deliver_conversation_test.go`:
   - the matching account is found whatever the order the resolver returns;
   - a conversation no linked account owns is "not mine" and sends nothing;
@@ -208,7 +208,7 @@
   `ErrChatOwnedElsewhere`.
 - [x] Green: the consume reads `ConversationOwner(convID(chat))` after binding the token's
   identity and refuses another owner; the sentinel; the reply.
-- [x] Gates as in Task 1; mutation on `store.go` again. Run on 2026-11-26 against master `40a41e6b9`:
+- [x] Gates as in Task 1; mutation on `store.go` again. Run on 2026-11-26 against master `7045ae8cf`:
   the Task 1 gates green, `store.go` 89.2% killed
   (`docs/superpowers/verification/2026-11-26-mutation-scopes-backlog.md`).
 - [x] Commit `fix(telegram): refuse to link a chat whose conversation is another identity's`.

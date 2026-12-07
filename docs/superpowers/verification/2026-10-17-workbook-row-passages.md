@@ -31,9 +31,9 @@ indexes.
 
 | Arm | Commit | What it adds |
 |---|---|---|
-| A | 5d0a81a (with the bound, c1b30d5) | row passages headed `Foglio: <sheet>` |
-| B | 51d19fc | the header becomes `File: <name> — Foglio: <sheet>` |
-| C | 3969d7c, reverted in 1bab6f4 and 797ea8d | no rows for a sheet its card shows whole |
+| A | 53a5929 (with the bound, e2716c2) | row passages headed `Foglio: <sheet>` |
+| B | ad011f2 | the header becomes `File: <name> — Foglio: <sheet>` |
+| C | 80efdf6, reverted in bd64857 and 84249eb | no rows for a sheet its card shows whole |
 
 ## Retrieval
 

@@ -275,7 +275,7 @@ describe('CRMWorkspace', () => {
     expect(await screen.findByRole('complementary', { name: 'Marco Ferraris' })).toBeTruthy();
   });
 
-  // The link names the release the appliance runs: it stayed on 3.14.1 after 959c84d59 moved the pin.
+  // The link names the release the appliance runs: it stayed on 3.14.1 after 9f8d939f7 moved the pin.
   it("links the CRM's source, as its licence asks, at the release docker/aura-crm pins", async () => {
     const dockerfile = readFileSync(
       resolve(process.cwd(), '../docker/aura-crm/Dockerfile'),

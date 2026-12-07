@@ -1,7 +1,7 @@
 # A file named with @ reaches the model by its id: implementation plan
 
 **Status (2026-10-20):** DONE. Task 2's first live run found the gap Task 3 closes; the rerun on
-`1504dc5ed` passed. The operator asked for the conversation
+`0dd06b5cb` passed. The operator asked for the conversation
 "Analisi approfondita file Financial Sample" to be read for its frictions ("TROVA LE FRIZIONI"),
 then approved fixing the first one ("VAI").
 
@@ -81,7 +81,7 @@ Both conversations on `@file:"/prove-craft/Financial_Sample.xlsx"`:
 
 ### Task 2: on the lab VM, with the real agent
 
-- [x] Push, publish edge, wait for the VM's updater (`85cfe66ba`, applied 2026-10-20).
+- [x] Push, publish edge, wait for the VM's updater (`14992749b`, applied 2026-10-20).
 - [x] First run (operator, conversation `01a158d1-…`, 10:18 UTC):
   - `@file:"/prove-craft/Financial_Sample.xlsx" apri il file e dimmi cosa vedi`;
   - no `ENOENT`, and GridCraft opened the current copy (sha `e9c1c41d…`, Q2 included).
@@ -89,7 +89,7 @@ Both conversations on `@file:"/prove-craft/Financial_Sample.xlsx"`:
     was false: a file the file manager writes has no asset row, only the index's document
     (`SearchDocumentID(identity, "s3", key)` = `doc_3c6de60c…`, the id the model then found
     through `document_search`). The design assumed an asset row without checking one existed.
-- [x] After Task 3 (`1504dc5ed`, conversation `01a158ea-…`, 10:45 UTC): the first call is
+- [x] After Task 3 (`0dd06b5cb`, conversation `01a158ea-…`, 10:45 UTC): the first call is
   `document_open` on the block's `doc_3c6de60c…`, with no search, then GridCraft on its path. No
   error; the operator: "funziona".
 - [x] Recorded in `docs/superpowers/verification/2026-10-20-mentioned-files.md`.

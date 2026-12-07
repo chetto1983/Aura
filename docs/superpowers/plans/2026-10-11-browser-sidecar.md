@@ -1,13 +1,13 @@
 # Browser sidecar implementation plan
 
-**Status (2026-11-27, verified on code):** PARTIAL. Code landed and is on master and in v1.2.0 (7f0242a2d..6a3290e2f, fix pass 965bb3328..db5336994); acceptance is recorded only as the operator's confirmation (`verification/2026-10-15-browser-sidecar-check.md`), and the re-run of predicates 6 and 8 after the fix pass has no artifact (live run).
+**Status (2026-11-27, verified on code):** PARTIAL. Code landed and is on master and in v1.2.0 (546cfa2c5..6a3290e2f, fix pass f3e09e395..db5336994); acceptance is recorded only as the operator's confirmation (`verification/2026-10-15-browser-sidecar-check.md`), and the re-run of predicates 6 and 8 after the fix pass has no artifact (live run).
 
 **Earlier status (2026-10-15):** PARTIAL.
-- **Landed:** 7f0242a2d, 5c3104b81, f5e5b7b74, 150cf3f65 and 6a3290e2f.
+- **Landed:** 546cfa2c5, 0016a9d8c, c6a9b684c, 5f7b1d829 and 475390622.
 - **Measured:** on the VM the shell no longer holds browser credentials, and the operator confirmed
   the acceptance predicates.
-- **Final review:** "with fixes". Its fix pass landed the same day as 965bb3328, fd11a0004,
-  1738407f9, c2a7fb63a and db5336994:
+- **Final review:** "with fixes". Its fix pass landed the same day as f3e09e395, 0cc2b58d9,
+  88da7647c, ed7f6eebf and d9fef483d:
   - the legacy home is swept at boot;
   - admission counts open Chromes;
   - locks are per identity;
@@ -15,7 +15,7 @@
   - delivered downloads leave the browser volume.
 
   Every docker_integration test passes, and usersandbox coverage is 910/1058 = 86.01%. The
-  owned-surface db_integration gate passed at 55d60fdae: 46828/52960 = 88.4%, package policy
+  owned-surface db_integration gate passed at 76e760310: 46828/52960 = 88.4%, package policy
   green (docs/superpowers/verification/2026-10-15-browser-sidecar-fix-pass.md).
 - **Open:** the push and the deployment, and the operator's re-run of acceptance predicates 6
   and 8 on the VM.

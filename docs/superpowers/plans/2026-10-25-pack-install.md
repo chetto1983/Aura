@@ -1,8 +1,8 @@
 # Pack install from the cockpit and from chat Implementation Plan
 
-**Status (2026-10-25):** DONE. Tasks 1–12 `d81343b`…`e416293`; the final review's fix pass
-`997a6878c`…`3ed81a0b2`; the broker plugin's Agent Plugins manifests in `broker-analysis-mcp` `17890a0`
-(v0.1.1). On the lab VM at `3ed81a0b2`, acceptance A, B and D passed, and so did C's install
+**Status (2026-10-25):** DONE. Tasks 1–12 `0a39af7`…`6e38c1e`; the final review's fix pass
+`3db6b9b2f`…`f4694fba8`; the broker plugin's Agent Plugins manifests in `broker-analysis-mcp` `17890a0`
+(v0.1.1). On the lab VM at `f4694fba8`, acceptance A, B and D passed, and so did C's install
 (`docs/superpowers/verification/2026-10-25-pack-install-lab-vm.md`). Four improvements from the agent's
 account stay open there.
 

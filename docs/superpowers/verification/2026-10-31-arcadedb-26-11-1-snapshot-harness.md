@@ -18,8 +18,8 @@ removes from our code ("cosa toglie nel nostro codice questa release?").
   build `4e6cd888f`, image created 2026-10-31T10:44Z, 530 commits after 26.10.2.
 - **The comparison engine.** `26.10.2`, the `compose.yaml` pin, in a throwaway container on port 12480.
 - **The code.** A shallow clone in the WSL filesystem, so concurrent sessions could not move it.
-  `84ee10717` for the live tier and the ingest suite, `f0cf5a408` for every later tier. Between them
-  `9697b2e43` fixed a host dependency in `TestCLISmoke`.
+  `4f741e28d` for the live tier and the ingest suite, `183316d1b` for every later tier. Between them
+  `b9afb7d1f` fixed a host dependency in `TestCLISmoke`.
 - **The isolation.**
   - Compose project `aurasnap`, so every volume carried that prefix. A render check refused to start
     if a real database, object or backup volume appeared.
@@ -34,14 +34,14 @@ removes from our code ("cosa toglie nel nostro codice questa release?").
 
 | Tier | Command | Code | Result |
 |---|---|---|---|
-| Live `arcadedb_integration` | `go test -race -p 1` on `internal/arcadedb`, `internal/docfields`, `internal/runner`, `cmd/arcadedb-mcp`, `cmd/aura` | `84ee107` | 3141 passed, 3 failed |
-| Ingest suite | `make ingest-test` | `84ee107` | 273 passed |
-| Coverage gate | `scripts/coverage_docker.sh` | `f0cf5a4` | passed, 87.71% (50281/57326), package policy passed, `empty_tiers` 0 |
-| Two identities | `make musr-e2e`, again with `GOFLAGS=-v` | `f0cf5a4` | 23 run (5 top-level, 18 subtests), 0 skipped, 0 failed |
-| Reconciliation | `make ingest-reconcile` | `f0cf5a4` | add, unchanged rerun, modify, delete, live second cycle, two-identity isolation all ok |
-| DR drill | `scripts/restore_drill.sh` | `f0cf5a4` | 4 of 4 planes, checksums ok. ArcadeDB RTO 128 ms on a 2 KB fixture |
-| Agent Memory | `make agent-memory-eval` | `f0cf5a4` | `MRS=100.00`, `memory_search` p95 157.7 ms (limit 1000 ms) |
-| Load and chaos | `scripts/production_load_chaos.py --race` | `f0cf5a4` | passed, concurrency 32, 4 of 4 scenarios |
+| Live `arcadedb_integration` | `go test -race -p 1` on `internal/arcadedb`, `internal/docfields`, `internal/runner`, `cmd/arcadedb-mcp`, `cmd/aura` | `4f741e2` | 3141 passed, 3 failed |
+| Ingest suite | `make ingest-test` | `4f741e2` | 273 passed |
+| Coverage gate | `scripts/coverage_docker.sh` | `183316d` | passed, 87.71% (50281/57326), package policy passed, `empty_tiers` 0 |
+| Two identities | `make musr-e2e`, again with `GOFLAGS=-v` | `183316d` | 23 run (5 top-level, 18 subtests), 0 skipped, 0 failed |
+| Reconciliation | `make ingest-reconcile` | `183316d` | add, unchanged rerun, modify, delete, live second cycle, two-identity isolation all ok |
+| DR drill | `scripts/restore_drill.sh` | `183316d` | 4 of 4 planes, checksums ok. ArcadeDB RTO 128 ms on a 2 KB fixture |
+| Agent Memory | `make agent-memory-eval` | `183316d` | `MRS=100.00`, `memory_search` p95 157.7 ms (limit 1000 ms) |
+| Load and chaos | `scripts/production_load_chaos.py --race` | `183316d` | passed, concurrency 32, 4 of 4 scenarios |
 
 **The engine log.** 23790 lines, 130 `SEVER`, 0 `WARNI`. All 130 are accounted for: 129 `SchemaException`
 for a type or index that a fresh database does not have yet, and 1 `IllegalStateException` from the edge
@@ -60,7 +60,7 @@ None comes from the release.
   the Agent Memory gate.
 
 The first coverage run also stopped on two `TestCLISmoke` rows, with `http 401: User/Password not valid`.
-That is the host dependency `9697b2e43` fixed: its message records the same rows failing on CI on
+That is the host dependency `b9afb7d1f` fixed: its message records the same rows failing on CI on
 26.10.2 with `http 403`. The status differs because of upstream #10180, and
 `CredentialAccepted` already accepts both.
 

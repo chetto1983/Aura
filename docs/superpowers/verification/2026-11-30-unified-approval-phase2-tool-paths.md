@@ -6,7 +6,7 @@
 - the call runs once on accept;
 - Phase 2's shell rules hold after the `rm` rule was removed (prd.md §5, 2026-11-30).
 
-**Stack:** the lab VM, updated by its updater to the edge image of `22e31d40d` (`/healthz` `build_commit`). It ran the real agent on the operator's account and route.
+**Stack:** the lab VM, updated by its updater to the edge image of `aa0c3d467` (`/healthz` `build_commit`). It ran the real agent on the operator's account and route.
 - **Driver:** Claude drove the run through the cockpit's own API, from the operator's signed-in cockpit page in Claude in Chrome.
 - **Calls used:** `POST /api/conversations`, `POST /agent/run` (AG-UI SSE), `GET /api/approvals`, `POST /api/approvals/{token}/resolve`, and `PUT`/`POST …/policies/clear`.
 - **Who decided the cards:** Claude approved the cards of this run with their explicit options. The operator allowed it for E2E runs on 2026-11-30.
@@ -15,10 +15,10 @@
 
 | Gate | Result |
 |---|---|
-| `bash scripts/coverage_docker.sh` on `115b1872c` (FW1b + rm removal) | 88.6% owned (57046/64380) ≥ 85%, package-local policy passed |
-| Pre-push gates on `22e31d40d` | sqlc-sync, payload-manifest, web-deadcode, build, web, deadcode, tagged-tier-compile: all green (870 s) |
+| `bash scripts/coverage_docker.sh` on `cef5dff8c` (FW1b + rm removal) | 88.6% owned (57046/64380) ≥ 85%, package-local policy passed |
+| Pre-push gates on `aa0c3d467` | sqlc-sync, payload-manifest, web-deadcode, build, web, deadcode, tagged-tier-compile: all green (870 s) |
 | Final FW1b review | READY TO PUSH, no Critical or Important (`fw1b-final-review.md`, SDD workspace) |
-| Mutation map | `call_review` and `shell_review` added to the turn-reading group (`d83228b6a`). CI measures them. |
+| Mutation map | `call_review` and `shell_review` added to the turn-reading group (`c9ee29e08`). CI measures them. |
 
 ## Cases and measurements
 
@@ -72,9 +72,9 @@
 - **What happens next.** It goes to the needs-design list with the other FW1b rows, for the operator to decide.
 
 **F-1 closed (2026-12-01).**
-- **The fix.** The operator chose the shell's own card (option B). `8b1ed4a3f` gives `shell_exec` a `GatewayCard`, and the agent shows that card when the gateway asks and the shell's own rule does not.
-- **CI.** Green on `8b1ed4a3f`, every job. The new mutation scopes reached `call_review` 80.00% and `shell_review` 80.00% killed (critical-mutation-gate, at least 70%).
-- **Live re-run of case 4 on `8b1ed4a3f`** (VM `/healthz` `build_commit`):
+- **The fix.** The operator chose the shell's own card (option B). `eb2fdfdb0` gives `shell_exec` a `GatewayCard`, and the agent shows that card when the gateway asks and the shell's own rule does not.
+- **CI.** Green on `eb2fdfdb0`, every job. The new mutation scopes reached `call_review` 80.00% and `shell_review` 80.00% killed (critical-mutation-gate, at least 70%).
+- **Live re-run of case 4 on `eb2fdfdb0`** (VM `/healthz` `build_commit`):
   - Setup: the same `ask` policy, then `echo aura-misura-ask-f1`.
   - Card (`approval.shell.command`): "Approve shell_exec command? cwd: /workspace, command: echo aura-misura-ask-f1, sha256: 020db267…".
   - Options: the gateway's two, "Approve once" and "Approve shell_exec for this conversation".
@@ -92,7 +92,7 @@
 - **The `cd` sibling refusal (D23/N3).** It was not exercised: the model never emitted a `cd` before the gated command.
 - **Exact model-call counts.** They are read off the SSE event sequence, not from `aura.tool_invocations` or the aura logs. No SSH was used.
 - **Other surfaces.** Only the cockpit API answered the cards: no Telegram answer, no decline, no restart while parked.
-- **The two new mutation scopes.** `call_review` and `shell_review` are measured by CI on the push that carries `d83228b6a`, not by this run.
+- **The two new mutation scopes.** `call_review` and `shell_review` are measured by CI on the push that carries `c9ee29e08`, not by this run.
 - **Score.**
   - On 2026-11-30 the E2E score was 9.0/10. Three of the four cases passed, case 3 was not run, and F-1 was open.
   - After the F-1 re-run on 2026-12-01 it is 9.5/10: four cases of four shown passing, with case 3 still not run.

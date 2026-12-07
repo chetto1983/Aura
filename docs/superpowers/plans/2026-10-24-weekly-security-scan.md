@@ -2,7 +2,7 @@
 
 **Status (2026-10-26): closed.**
 - *Done:* Task 1 (#161); Tasks 2–6 on the operator's "Intanto inizia il workflow della scansione
-  settimanale", given while #174 was in CI, on a local branch from master `03a127c`; Task 7; Tasks
+  settimanale", given while #174 was in CI, on a local branch from master `c94435d`; Task 7; Tasks
   8–10 from the runs on GitHub, recorded in
   `docs/superpowers/verification/2026-10-26-weekly-security-scan-first-run.md`.
 
@@ -135,7 +135,7 @@ GitHub:
 - [x] Write `dependabot_fresh.sh`. It reads the entries with `awk` and the runs with
   `gh api --paginate`, and prints a table to the job summary.
   - *Live result on 2026-10-24.* Six entries are ok. npm in `/packages/create-aura` fails on
-    run 39730585760: the @vitest/mocker security update of 2026-10-22, which `e7c0a8c` did by hand.
+    run 39730585760: the @vitest/mocker security update of 2026-10-22, which `6138efa` did by hand.
   - *What follows from D5 as first written.* That run would have kept the check red until
     2026-10-30. The operator decided that a later success on the same entry clears a failure, and
     the test covers both cases. Live after the change, all seven entries are ok.
@@ -194,7 +194,7 @@ GitHub:
 
 ### Task 7: the images Aura builds
 
-- [x] Re-measure the nine own images at `:edge`, built at `48b1fa5`, with the Task 5 gate.
+- [x] Re-measure the nine own images at `:edge`, built at `2bff121`, with the Task 5 gate.
   - *Clean:* `aura-arcadedb-mcp`, `aura-egress`, `aura-pim-mcp`, `whatsapp-mcp`. #171 had already
     moved perl and cloudflared.
   - *To fix:* `aura-caddy` 2 findings, `aura-cloudflared` 1, `aura-ingest` 6, `aura` 7 and
@@ -227,7 +227,7 @@ GitHub:
 
 - [x] Merge, then run by `workflow_dispatch`. A dispatch needs the file on the default branch.
   - #180 merged on 2026-10-24.
-  - The first run (40105988445) found the Craft script's path bug, fixed in `b68fe65`.
+  - The first run (40105988445) found the Craft script's path bug, fixed in `20f1c0f`.
   - The second (40108028947) was green.
 - [x] Record the time per job, Docker Hub's answers, and each job's verdict in
   `docs/superpowers/verification/2026-10-26-weekly-security-scan-first-run.md`.
@@ -239,7 +239,7 @@ GitHub:
 - [x] The Monday 04:41 UTC run: confirm the cron fired. If it is red, confirm the issue opened.
   - Run 40308151675 was created at 10:32 on 2026-10-26, 5 h 51 min late.
   - It was red on six fixable HIGHs in four own images, and the report job opened #189.
-  - `baa95bb` fixed them. The dispatched run 40375348673 was green, and #189 is closed.
+  - `57ea87f` fixed them. The dispatched run 40375348673 was green, and #189 is closed.
 
 ### Task 10: PRD amendment
 

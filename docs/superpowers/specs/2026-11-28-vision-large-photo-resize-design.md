@@ -8,7 +8,7 @@ Approved by the operator on 2026-11-28 ("vai"), in two parts:
    Inside `aura` it stays reference text.
 
 The measurement this spec rests on is `spikes/vision-large-photo-downscale/README.md` (commit
-e69371d4d). Its verdicts, in the vocabulary of `Skill("spike-findings-Aura")`:
+97c2721b6). Its verdicts, in the vocabulary of `Skill("spike-findings-Aura")`:
 
 | Candidate | Verdict |
 |---|---|

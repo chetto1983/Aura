@@ -4,7 +4,7 @@
 
 The user reported a missing delete action beside the pinned saved view in the Documents
 sidebar. The controller reproduced the missing action on the real stack and committed the
-measured PRD/spec/plan amendment as `ec4cf56e2` before these production changes. See
+measured PRD/spec/plan amendment as `421a9f44d` before these production changes. See
 `2026-10-22-saved-view-delete-gap.md` for that initial measurement.
 
 Each pinned view now has a visible 44-by-44-pixel trash button with the accessible name
@@ -26,7 +26,7 @@ callers retain their existing behavior. This uses Radix's documented trigger/foc
 [Dialog documentation](https://www.radix-ui.com/primitives/docs/components/dialog).
 On mobile, the outer drawer also handled an Escape already consumed by the inner modal.
 `Drawer` now ignores `defaultPrevented` keyboard events. The controller recorded these live
-measurements before implementation in amendments `ea6e8ea0f` and `4d3ceb1c0` respectively.
+measurements before implementation in amendments `e8c7a44ac` and `57005b844` respectively.
 
 ## TDD
 
@@ -60,7 +60,7 @@ in a new test fixture's template literal. Both corrections preceded the successf
 
 ## Live verification
 
-The final live run used the controller's rebuilt `4d3ceb1c0+dirty` Linux binary with the
+The final live run used the controller's rebuilt `57005b844+dirty` Linux binary with the
 frozen production assets on the real stack at `http://127.0.0.1:9080`:
 
 ```sh
@@ -133,7 +133,7 @@ consolidated coverage attempt was explicitly stopped as incomplete when the live
 required a source fix; it is not passing evidence. The final run started only after both
 viewport checks passed and production source/assets were frozen.
 
-The source, tests and embedded assets were committed as `564aa3bc4` with normal pre-commit
+The source, tests and embedded assets were committed as `fe8af29e3` with normal pre-commit
 hooks passing (file-size and zero-clone duplication). The controller's fix-scoped review
 approved that commit without findings. This evidence update changes documentation only.
 

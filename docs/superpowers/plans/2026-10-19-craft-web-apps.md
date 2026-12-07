@@ -1,7 +1,7 @@
 # Craft web apps in the cockpit: implementation plan
 
 **Status (2026-10-20): COMPLETE.** Tasks 1–9 are done and on master. Task 8's live run closed on
-the lab VM on build `5d12271d7`: the operator's pass in the cockpit, the unsaved-changes notice
+the lab VM on build `11ad958dc`: the operator's pass in the cockpit, the unsaved-changes notice
 included, and the edits checked outside the apps, all in
 `docs/superpowers/verification/2026-10-19-craft-web-apps.md`. The apps moved to newer releases on
 2026-10-24 (`2026-10-24-craft-apps-upgrade.md`). The operator asked for the spike and "tutte le
@@ -126,7 +126,7 @@ binaryen 123 for the patched builds.
   (51 min cold, +235 MB, +130 MB compressed; the image's apps saved through the bridge).
 - [x] On the lab VM, the spec's Acceptance 2, 3 and 4 in the cockpit;
   `docs/superpowers/verification/2026-10-19-craft-web-apps.md` updated with the live run.
-  - 2026-10-20, closed on build `5d12271d7`, confirmed by the operator in the cockpit, the notice
+  - 2026-10-20, closed on build `11ad958dc`, confirmed by the operator in the cockpit, the notice
     included.
   - Checked outside the apps: the docx and the jpg carry the operator's edit. The xlsx, pdf, pptx
     and mp4 carry none from this pass.

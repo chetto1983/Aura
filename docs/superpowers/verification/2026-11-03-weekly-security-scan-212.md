@@ -1,9 +1,9 @@
 # Weekly security scan: closing #212
 
 Date: 2026-11-03. The scheduled scan of 2026-11-02 (run 41448214954) went red in nine of its 24
-jobs and opened #212. The fix is `e41737b40`, with its payload manifest in `5423b1ad1`.
+jobs and opened #212. The fix is `3b17c7a27`, with its payload manifest in `9bf6ddf8d`.
 
-**Verdict:** green. The scan dispatched on the pushed head (`3704edfb9`, which carries both commits)
+**Verdict:** green. The scan dispatched on the pushed head (`4c1d5fd8f`, which carries both commits)
 passed all 24 jobs: 20 image scans, the image list, Craft, Go and Dependabot. The report job
 was skipped.
 
@@ -101,16 +101,16 @@ Docker 29.9.2.
 
 | Run | Event | Commit | Started (UTC) | Wall time | Result |
 |---|---|---|---|---|---|
-| 41448214954 | schedule | `aee0fa711` | 2026-11-02 12:52 | — | red in 9 jobs, #212 opened |
-| 41602419949 | dispatch | `3704edfb9` | 2026-11-03 08:19 | 7 min 36 s | green |
+| 41448214954 | schedule | `1336ac810` | 2026-11-02 12:52 | — | red in 9 jobs, #212 opened |
+| 41602419949 | dispatch | `4c1d5fd8f` | 2026-11-03 08:19 | 7 min 36 s | green |
 
 - **The images it read.** It ran after `Publish Aura edge image` (41600067159) had succeeded on
-  `3704edfb9`. At that point `aura-caddy:edge` and `aura-cloudflared:edge` had the same digests
+  `4c1d5fd8f`. At that point `aura-caddy:edge` and `aura-cloudflared:edge` had the same digests
   as their `master-3704edfb9…` tags: `sha256:b192fdb9…` and `sha256:08ff8f90…`.
 - **The Craft job ran the full gate.** It built each app's wasm32 graph with cargo, which the
   local check above could not do (WSL has no cargo), and passed.
 - **The same push's CI was red in one job**, `Sandbox docker_integration tier`. The sign-in
-  desktop tests of `621355ba5`, a parallel session's commit, fail on `set AURA_SIGNIN_BROWSER_IMAGE
+  desktop tests of `ae18d53c6`, a parallel session's commit, fail on `set AURA_SIGNIN_BROWSER_IMAGE
   to the measured desktop digest`. None of these files is involved.
 
 ## What this does not show

@@ -287,7 +287,7 @@ The 400 for an unknown reference is typed as `shared.ToolReferenceUnresolvedErro
 ## 3. Aura inventory
 
 Paths are under `internal/`. They were read on 2026-11-28 in the shared working tree, while a peer
-session was committing. At this probe's first commit, HEAD was `458e00f64`, and none of the cited files
+session was committing. At this probe's first commit, HEAD was `6c5f59c01`, and none of the cited files
 differed from it.
 
 ### How `tool_search` works today

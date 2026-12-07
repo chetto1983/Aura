@@ -16,9 +16,9 @@ proposed design, not regressions introduced by a production PII change: none exi
 ## Evidence and scope
 
 - WSL used for inspection and SSH. Workspace revision:
-  `deffda241333cf3e1fc07378fef6e21ea678d457`.
+  `8ad33334535607e63959d217d5c8e117d1fd6cf8`.
 - VM `192.168.101.158` is healthy, deployed Aura revision
-  `6a3290e2f84dfcbc85b7dd5d4eb71f4b86e1a8cc`.
+  `475390622650299fad0632a7015c2f7c7244b338`.
 - The reviewed ingestion, document retrieval/opening, embeddings and LLM provider
   files have no source diff between those revisions. `llm_agent_retry.go` differs by
   eight lines; execution-order references below refer to the workspace revision.

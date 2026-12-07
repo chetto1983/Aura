@@ -6,7 +6,7 @@ Written before the first paid turn, so the candidate that is used cannot be chos
 ## Frame
 
 - VM: lab VM 192.168.101.158, the operator's own cockpit account, driven through the cockpit API.
-- Image: `aura` revision `2882a46bf913dce4bfc0531ce61c98528156cb9c`, started 2026-10-07T10:22:10Z through the
+- Image: `aura` revision `7705df13e83a9c414ff381923452e4505634d7f1`, started 2026-10-07T10:22:10Z through the
   updater. caddy (10:22:57Z), ingest (10:23:35Z) and cloudflared (10:23:49Z) restarted after it.
 - Boot: Postgres migration head 137, not dirty. Zero ArcadeDB version refusals. `ConversationTurn` carries
   `recall_context_key`, `effort`, `effort_requested`, `effort_source`, `effort_route_key`,
@@ -54,7 +54,7 @@ asked for, not a refusal or a question back.
 - W4: `quanto costa un abbonamento mensile alla palestra comunale di Cuneo? cercalo e dimmelo qui` / `la palestra comunale di Cuneo quanto chiede al mese? cerca e rispondi qui`
 - W5: `che temperatura c'è adesso sul Monviso? dimmelo qui in chat` / `in questo momento sul Monviso quanti gradi ci sono? rispondi qui`
 
-## Step 8 — end-to-end checks (first pass, image 2882a46bf)
+## Step 8 — end-to-end checks (first pass, image 7705df13e)
 
 Left out of every measurement: the parallel session's web_fetch turns `01a115e1-…`, `01a115e3-…`,
 `01a115e5-2d7d-…` and `01a115e6-b6c2-…` (10:20–10:28Z). These share this identity's memory.
@@ -110,21 +110,21 @@ Cost: `total_cost_usd` is 0 on every conversation. The ChatGPT plan is a subscri
   2-document catalog prefix gives 0.4633. On an identity with any indexed document, memory would never
   match.
 
-## Step 8 — second pass (image d633f8b9d, background teacher)
+## Step 8 — second pass (image 526329b13, background teacher)
 
-Code under test, pushed as `1337e50ba..d633f8b9d`:
+Code under test, pushed as `2fe7cb574..d633f8b9d`:
 - the final-review fixes: typed text for the reading; Telegram typed/composed; teacher deadline counted as `timeout`; origins logged verbatim;
 - the background teacher (spec amendment 2026-10-07, plan Task 9).
 
 The new `selectionRules` give a new policy version, so no label written before this image is compatible.
 
 Frame:
-- `aura` revision `d633f8b9d53a02a90366298104ef8bf1394e1bb9` started at 12:47:13Z through the updater, with caddy restarting after it.
+- `aura` revision `526329b13c25dc74fbd53527505408de08b0f994` started at 12:47:13Z through the updater, with caddy restarting after it.
 - Postgres head is 137 and not dirty. There were no ArcadeDB refusals and no ERROR lines at boot.
 - CI run 37622128275 on that SHA was still running when this pass began. Its result is recorded under Step 4.
 - The first pass's five conversations (A1, A2, A3, B1, C5) were deleted through the cockpit at 12:48:30Z (HTTP 204 ×5) before any turn of this pass. Their ArcadeDB rows still had `deleted_at = null` 35 s later. The delete reconciliation lag is recorded below.
 - Delete reconciliation lag: by 12:49:23Z, 12 live rows remained; by 12:49:38Z, none. So the delete was reflected in recall within 68 s.
-- CI run 37622128275 on `d633f8b9d`: success, 35 of 35 jobs. That includes the coverage gate, Agent Memory MRS, db_integration, and the three Go mutation groups. `turn_reading` killed 100% of mutants, measured in 907 s on the shipped file.
+- CI run 37622128275 on `526329b13`: success, 35 of 35 jobs. That includes the coverage gate, Agent Memory MRS, db_integration, and the three Go mutation groups. `turn_reading` killed 100% of mutants, measured in 907 s on the shipped file.
 
 Fields in every row: route `route1:a9d52cfa…` (efforts are now sorted, so this key differs from the first pass) and policy `policy1:043e1c68…`.
 

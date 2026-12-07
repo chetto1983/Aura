@@ -163,7 +163,7 @@ function auraCssCompatLintPlugin(): Plugin {
 // Vite realpaths its root (resolveConfig: safeRealpathSync, fs.realpathSync.native), which
 // on Windows restores the drive letter's true case, while import.meta.url keeps the cwd's.
 // An alias left on d:/ beside a root on D:/ gives every module behind `@/` a second id, and
-// rolldown then bundles a second React (24602e376 crashed on useMemoCache). Realpathing
+// rolldown then bundles a second React (ed3a99014 crashed on useMemoCache). Realpathing
 // the alias the same way keeps one id per file whatever case the shell's cwd has.
 const srcDir = normalizePath(realpathSync.native(fileURLToPath(new URL('./src', import.meta.url))));
 

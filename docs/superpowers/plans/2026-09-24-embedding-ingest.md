@@ -3,7 +3,7 @@
 **Closed (2026-11-26):** done, as the Status below records; its boxes had never been ticked, and are now,
 so the plan no longer reads as open.
 
-**Status (2026-10-15):** DONE. 1fdb3d6bd..4ae4245d3.
+**Status (2026-10-15):** DONE. 1e41b9a0d..4ae4245d3.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -22,7 +22,7 @@ so the plan no longer reads as open.
 - the documents half of §1 (width from `AURA_EMBED_DIMENSIONS`);
 - the documents-family rebuild measurement that "What this design does not prove" assigns to plan 3.
 
-Plan 1 (`docs/superpowers/plans/2026-09-23-embedding-route-and-identity.md`) delivered `settings.EmbedRoute`, `config.ResolveEmbedRoute`, `config.EmbedRouteKind`, `embeddings.RouteSpace`, `SpaceFor` and `AttestLocal`. Plan 2 (`…-embedding-memory-family.md`, last commit `cba7118ae`) delivered the memory family.
+Plan 1 (`docs/superpowers/plans/2026-09-23-embedding-route-and-identity.md`) delivered `settings.EmbedRoute`, `config.ResolveEmbedRoute`, `config.EmbedRouteKind`, `embeddings.RouteSpace`, `SpaceFor` and `AttestLocal`. Plan 2 (`…-embedding-memory-family.md`, last commit `6f84f2642`) delivered the memory family.
 
 ## Global Constraints
 
@@ -134,7 +134,7 @@ Replace the four bullets from `- \`ProcessSpec\`, \`Environment()\` and \`finger
 ```
 - `ProcessSpec`, `Environment()` and `fingerprint()` gain `AURA_EMBED_BASE_URL`,
   `AURA_EMBED_MODEL`, `AURA_EMBED_API_KEY` (the sealed `OPENROUTER_API_KEY`: no embed-specific
-  key exists, `bd31e157b`), `AURA_EMBED_SPACE`, `AURA_EMBED_DIMENSIONS` (the width the space
+  key exists, `8478beaf6`), `AURA_EMBED_SPACE`, `AURA_EMBED_DIMENSIONS` (the width the space
   was computed at, so the child cannot write another), `AURA_EMBED_INPUT_LIMIT`, and
   `AURA_EMBED_TOKENIZER_URL`, which is always the local sidecar.
 - A route change restarts every child within one poll.

@@ -71,9 +71,9 @@ v2 updated 2026-11-23 13:07 UTC, Java DB updated 2026-11-23 00:59 UTC.
 | Run | Event | Commit | Started (UTC) | Wall time | Result |
 |---|---|---|---|---|---|
 | 45204704065 | schedule | — | 2026-11-23 | — | red in 1 job, #275 opened |
-| 45216611130 | dispatch | `d224f93ee` | 2026-11-23 16:26 | 12 min 22 s | green |
+| 45216611130 | dispatch | `3b33e8ab8` | 2026-11-23 16:26 | 12 min 22 s | green |
 
-**Verdict:** green. `d224f93ee` carries the pin (`8bb1017a5`), and the run ran Trivy
+**Verdict:** green. `3b33e8ab8` carries the pin (`7f9fda18a`), and the run ran Trivy
 `0.76.2@sha256:8f6bb947`. 24 of its 25 jobs passed: 20 image scans, the image list, Craft, Go and
 Dependabot. The report job was skipped, as it is on every dispatched run.
 
