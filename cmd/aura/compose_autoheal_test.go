@@ -4,8 +4,10 @@ import (
 	"maps"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/goccy/go-yaml"
 )
@@ -25,6 +27,7 @@ func TestAutohealWatchesOnlyTheLabelledServices(t *testing.T) {
 		Environment map[string]any `yaml:"environment"`
 		Labels      map[string]any `yaml:"labels"`
 		Volumes     []string       `yaml:"volumes"`
+		StopGrace   string         `yaml:"stop_grace_period"`
 	}
 	var document struct {
 		Services map[string]service `yaml:"services"`
@@ -79,16 +82,28 @@ func TestAutohealWatchesOnlyTheLabelledServices(t *testing.T) {
 	}
 	slices.Sort(labelled)
 	want := []string{
-		"arcadedb-mcp", "aura", "aura-llama-decide", "aura-llama-embed", "aura-llm",
-		"aura-pim-mcp", "searxng", "whatsapp",
+		"arcadedb-mcp", "aura", "aura-llama-decide", "aura-llama-embed", "aura-pim-mcp",
+		"searxng", "whatsapp",
 	}
 	if !slices.Equal(labelled, want) {
 		t.Errorf("services labelled autoheal=true = %v, want %v", labelled, want)
 	}
 
+	// autoheal restarts with t=10 unless the container says otherwise, which would cut aura's drain.
+	aura := document.Services["aura"]
+	grace, err := time.ParseDuration(aura.StopGrace)
+	if err != nil {
+		t.Fatalf("aura stop_grace_period %q: %v", aura.StopGrace, err)
+	}
+	if got := aura.Labels["autoheal.stop.timeout"]; got != strconv.Itoa(int(grace.Seconds())) {
+		t.Errorf("aura autoheal.stop.timeout = %v, want %q to match its stop_grace_period", got, strconv.Itoa(int(grace.Seconds())))
+	}
+
+	// aura-llm is out by ruling: a request queued for its one slot holds an HTTP thread, so
+	// ordinary load can starve /health past its window.
 	for _, name := range []string{
 		"aura-cloudflared", "grafana", "postgres", "arcadedb", "aura-stt", "aura-tts",
-		"aura-ocr-vl", "caddy", "aura-ingest", "tempo", "garage",
+		"aura-ocr-vl", "caddy", "aura-ingest", "tempo", "garage", "aura-llm",
 	} {
 		svc, ok := document.Services[name]
 		if !ok {

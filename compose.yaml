@@ -27,6 +27,9 @@ services:
     restart: unless-stopped
     labels:
       autoheal: "true"
+      # autoheal restarts with t=10 unless told otherwise, which would cut the drain that
+      # stop_grace_period below leaves room for.
+      autoheal.stop.timeout: "30"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     mem_limit: ${AURA_MEM_LIMIT:-768m}
@@ -988,7 +991,9 @@ services:
       interval: 10s
       timeout: 5s
       retries: 30
-      start_period: 300s                       # first-boot HF model download can exceed 4 minutes
+      # The model is a local file (-m above), so no start downloads it. The first success ends the
+      # start period, so this margin costs a fast boot nothing.
+      start_period: 300s
 
   # The optional local decision model (Liquid AI d1-3B, LFM Open License 1.0): it labels unsorted
   # mail when AURA_DECIDE_MODEL is empty, and is installed only on request -- the profile is
@@ -1651,8 +1656,9 @@ services:
     image: ${AURA_LLM_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda-b11960}
     container_name: aura-llm
     restart: unless-stopped
-    labels:
-      autoheal: "true"
+    # No autoheal label: a request queued for the single slot holds one of llama.cpp's
+    # max(n_parallel + 4, cores - 1) HTTP threads, so ordinary concurrent load can starve /health
+    # past its window, and a restart would reload 6.7 GB into a queue that refills.
     environment:
       LLAMA_ARG_HOST: 0.0.0.0
     command:
