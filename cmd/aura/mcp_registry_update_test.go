@@ -17,10 +17,10 @@ import (
 // other would both read the document before either saved it.
 func slowLoads(t *testing.T) {
 	t.Helper()
-	prev := loadManagedMCPConfig
-	t.Cleanup(func() { loadManagedMCPConfig = prev })
-	loadManagedMCPConfig = func() (mcp.ManagedConfig, error) {
-		doc, err := prev()
+	prev := loadManagedMCPConfigContext
+	t.Cleanup(func() { loadManagedMCPConfigContext = prev })
+	loadManagedMCPConfigContext = func(ctx context.Context) (mcp.ManagedConfig, error) {
+		doc, err := prev(ctx)
 		time.Sleep(30 * time.Millisecond)
 		return doc, err
 	}

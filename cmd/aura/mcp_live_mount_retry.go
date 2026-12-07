@@ -100,22 +100,22 @@ func (m *liveMCPMount) retryLate(ctx context.Context, name string) {
 	}
 }
 
-// lateMountAttempt makes one attempt. Close cancels all of it, the owner lookup included, so
-// a hung Postgres never holds Close. The mount runs under the server's lock, so an operator's
-// mount that landed first is seen and no second session is opened beside it; it is a single
-// handshake bounded as an operator's is, because the schedule is the retry.
+// lateMountAttempt makes one attempt. Close cancels all of it, the registry reads and the owner
+// lookup included, so a hung Postgres never holds Close. The mount runs under the server's lock,
+// so an operator's mount that landed first is seen and no second session is opened beside it;
+// it is a single handshake bounded as an operator's is, because the schedule is the retry.
 func (m *liveMCPMount) lateMountAttempt(ctx context.Context, name string) error {
 	attemptCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	defer context.AfterFunc(m.lateCtx, cancel)()
 
-	server, err := lateMountTarget(name)
+	server, err := m.lateMountTarget(attemptCtx, name)
 	if err != nil {
 		return err
 	}
 	ownerCtx, err := m.ownerContext(attemptCtx, name, server)
 	if err != nil {
-		slog.Warn("mcp late mount: could not resolve the grant owner; trying at the next step",
+		m.warnUnlessClosed("mcp late mount: could not resolve the grant owner; trying at the next step",
 			"server", redact.Line(name), "err", err)
 		return err
 	}
@@ -136,17 +136,17 @@ func (m *liveMCPMount) lateMountAttempt(ctx context.Context, name string) error 
 	}
 	// A disable writes the registry, then unmounts under this lock. One that landed after the
 	// read above found nothing to unmount, so the registry is read again here.
-	if server, err = lateMountTarget(name); err != nil {
+	if server, err = m.lateMountTarget(attemptCtx, name); err != nil {
 		return err
 	}
 	return m.mountHeld(ownerCtx, name, server, mcptools.MountRetryPolicy{Attempts: 1}, requestMountTimeout)
 }
 
 // lateMountTarget reads name's configuration afresh, so an operator's edit is what mounts.
-func lateMountTarget(name string) (mcp.ManagedServer, error) {
-	_, policies, err := mcpRuntimeSet()
+func (m *liveMCPMount) lateMountTarget(ctx context.Context, name string) (mcp.ManagedServer, error) {
+	_, policies, err := mcpRuntimeSetContext(ctx)
 	if err != nil {
-		slog.Warn("mcp late mount: could not read the MCP registry; trying at the next step",
+		m.warnUnlessClosed("mcp late mount: could not read the MCP registry; trying at the next step",
 			"server", redact.Line(name), "err", err)
 		return mcp.ManagedServer{}, err
 	}
@@ -156,6 +156,14 @@ func lateMountTarget(name string) (mcp.ManagedServer, error) {
 		return mcp.ManagedServer{}, errLateMountDisabled
 	}
 	return server, nil
+}
+
+// warnUnlessClosed logs a failed attempt, unless Close cancelled it: the loop is ending then,
+// and the cancellation is not a fault.
+func (m *liveMCPMount) warnUnlessClosed(msg string, args ...any) {
+	if m.lateCtx.Err() == nil {
+		slog.Warn(msg, args...)
+	}
 }
 
 func (m *liveMCPMount) claimLateMount(name string) bool {

@@ -1,9 +1,12 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
+	"log/slog"
 	"sync"
 	"testing"
 	"time"
@@ -256,4 +259,30 @@ func noGrantOwner(ctx context.Context, _ string, _ mcp.ManagedServer) (context.C
 
 func ownedByLateOwner(ctx context.Context, _ string, _ mcp.ManagedServer) (context.Context, error) {
 	return identityctx.WithIdentityID(ctx, lateOwner), nil
+}
+
+// captureLogs sends the default logger to a buffer for the rest of the test; logs reads it.
+func captureLogs(t *testing.T) (logs func() string) {
+	t.Helper()
+	var mu sync.Mutex
+	var buf bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(lockedWriter{mu: &mu, w: &buf}, nil)))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+	return func() string {
+		mu.Lock()
+		defer mu.Unlock()
+		return buf.String()
+	}
+}
+
+type lockedWriter struct {
+	mu *sync.Mutex
+	w  io.Writer
+}
+
+func (l lockedWriter) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.w.Write(p)
 }

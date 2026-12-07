@@ -78,12 +78,18 @@ func mcpRegistry(ctx context.Context) (*mcpregistry.Store, error) {
 // more, which is the point — a caller can no longer hold a stale copy of a file and save it
 // over somebody else's change.
 //
-// It is a var so tests can swap in an in-memory registry. That is the same seam LibreChat
-// draws between its Mongo-backed ServerConfigsDB and its in-memory ServerConfigsCache: one
-// interface, more than one storage. Without it every `aura mcp` unit test would need a
-// live Postgres to assert its own argument parsing.
-var loadManagedMCPConfig = func() (mcp.ManagedConfig, error) {
-	ctx := context.Background()
+// The read is not bounded. The late mount, which reads under a server lock that Close must not
+// wait on, uses loadManagedMCPConfigContext instead.
+func loadManagedMCPConfig() (mcp.ManagedConfig, error) {
+	return loadManagedMCPConfigContext(context.Background())
+}
+
+// loadManagedMCPConfigContext is loadManagedMCPConfig bounded by ctx. It is a var so tests can
+// swap in an in-memory registry. That is the same seam LibreChat draws between its Mongo-backed
+// ServerConfigsDB and its in-memory ServerConfigsCache: one interface, more than one storage.
+// Without it every `aura mcp` unit test would need a live Postgres to assert its own argument
+// parsing.
+var loadManagedMCPConfigContext = func(ctx context.Context) (mcp.ManagedConfig, error) {
 	store, err := mcpRegistry(ctx)
 	if err != nil {
 		return mcp.ManagedConfig{}, err
@@ -175,7 +181,12 @@ func profilesFor(doc mcp.ManagedConfig, name string) []string {
 // every write path went to the real registry — so an operator could remove a server, get a
 // success, and watch it stay on the board until a restart.
 func mcpRuntimeSet() (map[string]mcp.ServerConfig, map[string]mcp.ManagedServer, error) {
-	doc, err := loadManagedMCPConfig()
+	return mcpRuntimeSetContext(context.Background())
+}
+
+// mcpRuntimeSetContext is mcpRuntimeSet with its registry read bounded by ctx.
+func mcpRuntimeSetContext(ctx context.Context) (map[string]mcp.ServerConfig, map[string]mcp.ManagedServer, error) {
+	doc, err := loadManagedMCPConfigContext(ctx)
 	if err != nil {
 		return nil, nil, err
 	}

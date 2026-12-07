@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -99,8 +100,9 @@ func TestLateMountStopsWhenTheOwnerIsGone(t *testing.T) {
 	}
 }
 
-// An operator's mount and a pending retry leave one mount and one live closer, whichever
-// lands first.
+// An operator's mount and a late attempt leave one mount and one live closer: the operator's
+// while the loop sleeps, the operator's while it is in flight and the attempt waits on the
+// lock, and the operator's replacing the late session when the attempt is in flight first.
 func TestLateMountAndMountNowLeaveOneMount(t *testing.T) {
 	t.Run("MountNow while the retry sleeps", func(t *testing.T) {
 		live, sidecar, clock, reader := lateMountFixture(t, 0)
@@ -148,6 +150,33 @@ func TestLateMountAndMountNowLeaveOneMount(t *testing.T) {
 		}
 		if got := lateMountCounts(t, reader); got != 0 {
 			t.Fatalf("late_mounted = %d, want none: the operator mounted it", got)
+		}
+		requireOneLiveMount(t, live, sidecar)
+	})
+
+	// The other order: the late attempt is mid-open, and the operator's mount, which replaces
+	// any earlier one, closes the late session once it gets the lock.
+	t.Run("MountNow while the attempt is in flight", func(t *testing.T) {
+		live, sidecar, clock, reader := lateMountFixture(t, 0)
+		entered, release := sidecar.blockNextOpen()
+		done := runRetryLate(live, "memory")
+		clock.advance(t, 30*time.Second)
+		waitDone(t, entered, "the late attempt never opened the sidecar")
+
+		mounted := make(chan struct{})
+		go func() {
+			live.MountNow(identityctx.WithIdentityID(context.Background(), lateOwner), "memory", lateServer())
+			close(mounted)
+		}()
+		release()
+		waitDone(t, done, "the loop did not end after its attempt mounted")
+		waitDone(t, mounted, "the operator's mount never finished")
+
+		if got := sidecar.counts(); got != (sidecarCounts{opens: 2, closes: 1}) {
+			t.Fatalf("sidecar = %+v, want the late session replaced by the operator's", got)
+		}
+		if got := lateMountCounts(t, reader); got != 1 {
+			t.Fatalf("late_mounted = %d, want the late attempt's one", got)
 		}
 		requireOneLiveMount(t, live, sidecar)
 	})
@@ -208,10 +237,11 @@ func TestLateMountRetriesAFailedOwnerLookup(t *testing.T) {
 }
 
 // Close ends an owner lookup that hangs, as on a Postgres that accepts and never answers, instead
-// of waiting on it (final review p2).
+// of waiting on it (final review p2), and does not log the lookup it cancelled as a failure (N3).
 func TestLateMountCloseEndsAHungOwnerLookup(t *testing.T) {
 	defer goleak.VerifyNone(t, goleak.IgnoreCurrent())
 	live, sidecar, clock, _ := lateMountFixture(t, 0)
+	logs := captureLogs(t)
 	inLookup := make(chan struct{})
 	live.ownerContext = func(ctx context.Context, _ string, _ mcp.ManagedServer) (context.Context, error) {
 		close(inLookup)
@@ -230,6 +260,45 @@ func TestLateMountCloseEndsAHungOwnerLookup(t *testing.T) {
 	waitDone(t, closed, "Close waited on a hung owner lookup")
 	if got := sidecar.counts().opens; got != 0 {
 		t.Fatalf("opens = %d, want none", got)
+	}
+	if got := logs(); strings.Contains(got, "could not resolve the grant owner") {
+		t.Fatalf("the lookup Close cancelled was logged as a failure:\n%s", got)
+	}
+}
+
+// Close ends a registry read that hangs, the one the attempt makes under the server's lock
+// included, instead of waiting on it with the lock held (fix-wave re-review N2).
+func TestLateMountCloseEndsAHungRegistryReadUnderTheLock(t *testing.T) {
+	defer goleak.VerifyNone(t, goleak.IgnoreCurrent())
+	live, sidecar, clock, _ := lateMountFixture(t, 0)
+	logs := captureLogs(t)
+	read := loadManagedMCPConfigContext
+	t.Cleanup(func() { loadManagedMCPConfigContext = read })
+	underLock := make(chan struct{})
+	reads := 0
+	loadManagedMCPConfigContext = func(ctx context.Context) (mcp.ManagedConfig, error) {
+		if reads++; reads == 1 {
+			return read(ctx)
+		}
+		close(underLock)
+		<-ctx.Done()
+		return mcp.ManagedConfig{}, ctx.Err()
+	}
+	live.scheduleLateMount(context.Background(), "memory")
+	clock.advance(t, 30*time.Second)
+	waitDone(t, underLock, "the late attempt never read the registry under the lock")
+
+	closed := make(chan struct{})
+	go func() {
+		_ = live.Close()
+		close(closed)
+	}()
+	waitDone(t, closed, "Close waited on a hung registry read")
+	if got := sidecar.counts().opens; got != 0 {
+		t.Fatalf("opens = %d, want none", got)
+	}
+	if got := logs(); strings.Contains(got, "could not read the MCP registry") {
+		t.Fatalf("the read Close cancelled was logged as a failure:\n%s", got)
 	}
 }
 

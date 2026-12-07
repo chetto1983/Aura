@@ -17,7 +17,7 @@ import (
 // database. It is the test-side implementation of the same seam LibreChat draws between
 // ServerConfigsDB and ServerConfigsCache.
 
-// withMemoryMCPRegistry points loadManagedMCPConfig/saveManagedMCPConfig at a document held
+// withMemoryMCPRegistry points loadManagedMCPConfigContext/saveManagedMCPConfig at a document held
 // in memory for the duration of the test, restoring the real registry afterwards.
 func withMemoryMCPRegistry(t *testing.T) {
 	t.Helper()
@@ -26,9 +26,9 @@ func withMemoryMCPRegistry(t *testing.T) {
 		MCPServers: map[string]mcp.ManagedServer{},
 		Profiles:   map[string]mcp.ManagedProfile{},
 	}
-	loadPrev, savePrev := loadManagedMCPConfig, saveManagedMCPConfig
-	t.Cleanup(func() { loadManagedMCPConfig, saveManagedMCPConfig = loadPrev, savePrev })
-	loadManagedMCPConfig = func() (mcp.ManagedConfig, error) { return cloneManagedConfig(doc), nil }
+	loadPrev, savePrev := loadManagedMCPConfigContext, saveManagedMCPConfig
+	t.Cleanup(func() { loadManagedMCPConfigContext, saveManagedMCPConfig = loadPrev, savePrev })
+	loadManagedMCPConfigContext = func(context.Context) (mcp.ManagedConfig, error) { return cloneManagedConfig(doc), nil }
 	saveManagedMCPConfig = func(ctx context.Context, pool *pgxpool.Pool, next mcp.ManagedConfig, in mcpmanager.MCPAuditInsert) error {
 		doc = cloneManagedConfig(next)
 		if pool == nil {
