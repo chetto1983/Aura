@@ -1,0 +1,36 @@
+/** Acting on several records of a list at once, under crm.bulk. */
+export const bulkEn = {
+  pick: 'Select {{name}}',
+  pickPage: 'Select the records of this page',
+  picked_one: '{{count}} selected',
+  picked_other: '{{count}} selected',
+  clear: 'Clear the selection',
+  delete: 'Delete',
+  deleteTitle_one: 'Delete {{count}} record?',
+  deleteTitle_other: 'Delete {{count}} records?',
+  deleteDescription: 'Each one is deleted as from its own panel, one after the other.',
+  cancel: 'Cancel',
+  move: 'Move to stage',
+  progress: '{{done}} of {{total}}',
+  stop: 'Stop',
+  stopped: 'Stopped after {{done}} of {{total}}.',
+  failed: 'Not done: {{names}}.',
+};
+
+export const bulkIt: typeof bulkEn = {
+  pick: 'Seleziona {{name}}',
+  pickPage: 'Seleziona i record di questa pagina',
+  picked_one: '{{count}} selezionato',
+  picked_other: '{{count}} selezionati',
+  clear: 'Togli la selezione',
+  delete: 'Elimina',
+  deleteTitle_one: 'Eliminare {{count}} record?',
+  deleteTitle_other: 'Eliminare {{count}} record?',
+  deleteDescription: 'Ognuno è eliminato come dalla sua scheda, uno dopo l’altro.',
+  cancel: 'Annulla',
+  move: 'Sposta in fase',
+  progress: '{{done}} di {{total}}',
+  stop: 'Ferma',
+  stopped: 'Fermato dopo {{done}} di {{total}}.',
+  failed: 'Non riuscito: {{names}}.',
+};

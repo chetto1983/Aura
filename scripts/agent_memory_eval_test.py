@@ -88,11 +88,13 @@ def passing_suites(manifest: dict[str, object]) -> dict[str, object]:
                     "path": "cli_identity_mcp_search",
                 }
             ]
-    suites["arcadedb_live"]["coverage"] = {
-        "covered_statements": 940,
-        "total_statements": 1000,
-        "percent": 94.0,
-    }
+    for suite in manifest["suites"]:
+        if suite.get("coverage"):
+            suites[suite["id"]]["coverage"] = {
+                "covered_statements": 940,
+                "total_statements": 1000,
+                "percent": 94.0,
+            }
     suites["arcadedb_mcp_live"]["runtime_metadata"] = {
         "TestAgentMemoryMCPLiveInitializeListCallAndIsolation": [
             {
@@ -176,6 +178,23 @@ class ManifestTest(unittest.TestCase):
             {name: sum(item["points"] for item in manifest["scenarios"] if item["dimension"] == name) for name in evaluator.DIMENSIONS},
             evaluator.DIMENSIONS,
         )
+
+    def test_each_live_package_is_hard_gated_on_its_own_coverage(self) -> None:
+        # internal/docfields delegated its coverage here on 2026-12-05 (prd.md §18): each package
+        # has its own suite and scenario, so one denominator can never hide the other.
+        manifest = evaluator.load_manifest(None)
+        suites = {suite["id"]: suite for suite in manifest["suites"]}
+        scenarios = {item["id"]: item for item in manifest["scenarios"]}
+        for scenario_id, suite_id, package in (
+            ("arcadedb_package_coverage", "arcadedb_live", "./internal/arcadedb/"),
+            ("docfields_package_coverage", "docfields_live", "./internal/docfields/"),
+        ):
+            with self.subTest(scenario=scenario_id):
+                self.assertEqual(scenarios[scenario_id]["evidence"], {"kind": "coverage", "suite": suite_id, "minimum_percent": 85.0})
+                self.assertTrue(suites[suite_id]["coverage"])
+                self.assertEqual(suites[suite_id]["command"][-1], package)
+                self.assertIn("-tags=arcadedb_integration", suites[suite_id]["command"])
+                self.assertIn(scenario_id, manifest["hard_gates"]["package_coverage_85"])
 
     def test_default_manifest_names_only_tests_present_in_the_repository(self) -> None:
         repo = pathlib.Path(__file__).resolve().parents[1]

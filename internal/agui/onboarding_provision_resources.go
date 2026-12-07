@@ -54,6 +54,28 @@ type SandboxProvisioner interface {
 	ProvisionSandbox(ctx context.Context, identityID string) error
 }
 
+// FirstPartyGrantProvisioner mints one identity's grants for the MCP sidecars Aura ships
+// (memory, calendar, the CRM, ...), the ones the daemon self-issues rather than asking a
+// browser for. Without it a new identity waits for the keeper's next pass, up to five
+// minutes, and every call to those sidecars answers "this identity has not authorized this
+// server" until then (measured 2026-12-05, prd.md §13).
+type FirstPartyGrantProvisioner interface {
+	EnsureIdentity(ctx context.Context, identityID string) error
+}
+
+// provisionFirstPartyGrants runs once the identity is committed. It is not a saga leg: a
+// failure is logged and left to the keeper's next pass, because rolling back a usable
+// identity over a token would be the worse answer, as for the first operator.
+func (s *onboardingService) provisionFirstPartyGrants(ctx context.Context, identityID string) {
+	if s.grants == nil {
+		return
+	}
+	if err := s.grants.EnsureIdentity(ctx, identityID); err != nil {
+		slog.Warn("onboarding: first-party MCP grants not minted; the keeper retries on its next pass",
+			"identity", identityID, "err", err)
+	}
+}
+
 // provisionResourceLegs runs the ArcadeDB + Garage + filesystem + sandbox legs for the
 // freshly-created identity, journaled and idempotent. It returns a compensation that
 // reverses all legs (idempotent) for the caller to invoke if a LATER leg (Telegram /

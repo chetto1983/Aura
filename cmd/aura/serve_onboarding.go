@@ -242,6 +242,13 @@ func buildOnboardingService(
 		// OpenRouter key. Nil when the management credential is absent (D-13) — the
 		// same nil-skip convention every other optional resource leg above follows.
 		deps.Credit = openRouterKeyMinterFor(chat)
+		// The new identity's sidecar grants, minted the moment it exists, so its memory and
+		// the team's CRM answer on its first turn instead of after the keeper's next pass.
+		// Built here so `aura identity create` gets it too: the grants live in Postgres and
+		// are signed with Authula's keys, whichever process mints them.
+		if keeper := buildFirstPartyGrantKeeper(chat.cfg, chat.pool, chat.identity, authulaProvider); keeper != nil {
+			deps.Grants = keeper
+		}
 	}
 	if authulaProvider != nil {
 		if core := authulaProvider.CoreServices(); core != nil {

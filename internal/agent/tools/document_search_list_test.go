@@ -12,6 +12,10 @@ import (
 )
 
 func (f *fakeFieldFilters) List(_ context.Context, _ string, q docfields.ListQuery) (docfields.ListResult, error) {
+	if q.Note != "" && f.noteAsked == nil {
+		f.noteAsked = &q
+		return f.noteMatched, nil
+	}
 	f.listAsked = &q
 	return f.listed, nil
 }

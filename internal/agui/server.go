@@ -150,6 +150,7 @@ type Server struct {
 	mailWatch         mailWatchService
 	pimAttempts       *pimAttemptLimiter
 	documents         documentsStore
+	documentsTrash    documentsTrash
 	documentPreviews  documentPreviewer
 	documentIngestion documentIngestionReader
 	assets            AssetService
@@ -322,6 +323,17 @@ type Server struct {
 	// the call route then answers 503, so a host that renders views but wired no
 	// caller refuses the request instead of half-answering it.
 	mcpViewCaller MCPViewToolCaller
+	// crm runs the CRM surface's calls on the team CRM (crm_api.go). Nil until SetCRM; the CRM
+	// routes then answer 503.
+	crm CRMRecords
+	// crmUpsert imports into the CRM through Relaticle's REST upsert (crm_import_api.go).
+	crmUpsert CRMUpserts
+	// crmOptions reads and changes a choice field's options, the stages among them (crm_settings_api.go).
+	crmOptions CRMOptionSettings
+	// crmFields reads and changes an entity's custom fields (crm_settings_api.go).
+	crmFields CRMFieldSettings
+	// addressBook reads the person's own contacts to import (crm_address_book_api.go).
+	addressBook AddressBookSearch
 
 	// swarmTranscripts is the SWARM-10 read surface (server_swarm_transcript.go)
 	// over dumpTranscript's (internal/swarm) on-disk JSONL output. Nil until

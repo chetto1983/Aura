@@ -1,0 +1,148 @@
+.aura-crm-tab[aria-current='page'] {
+  background: var(--color-accent-muted);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.aura-crm-tab:hover:not([aria-current='page']) {
+  color: var(--color-text);
+}
+
+/* A column's header is two lines, as on Atomic CRM: the stage's whole name, which a ten-stage
+   pipeline would cut short beside its figures, and under it the count and the total, muted. A band
+   on top carries the stage's colour, one of Relaticle's palette (optionColors.ts). */
+.aura-crm-pipeline .wx-column-header {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 8px;
+  row-gap: 2px;
+  align-items: start;
+  border-top: 3px solid var(--aura-option-color, transparent);
+}
+
+.aura-option-red {
+  --aura-option-color: #ff5454;
+}
+.aura-option-orange {
+  --aura-option-color: #f87614;
+}
+.aura-option-amber {
+  --aura-option-color: #f5a300;
+}
+.aura-option-lime {
+  --aura-option-color: #aabf29;
+}
+.aura-option-green {
+  --aura-option-color: #05d17e;
+}
+.aura-option-cyan {
+  --aura-option-color: #02b9eb;
+}
+.aura-option-blue {
+  --aura-option-color: #266df0;
+}
+.aura-option-magenta {
+  --aura-option-color: #db4beb;
+}
+.aura-option-purple {
+  --aura-option-color: #9b69ff;
+}
+.aura-option-pink {
+  --aura-option-color: #fa4b94;
+}
+.aura-option-olive {
+  --aura-option-color: #cfb701;
+}
+.aura-option-gray {
+  --aura-option-color: #a2a4a7;
+}
+
+.aura-crm-pipeline .wx-column-header .wx-title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.aura-crm-pipeline .wx-column-header .wx-column-summaries {
+  grid-column: 2;
+  max-width: none;
+}
+
+.aura-crm-pipeline .wx-column-summaries .wx-column-summary {
+  border: 0;
+  padding: 0;
+  background: none;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+}
+
+.aura-crm-panel {
+  animation: aura-crm-panel-in 160ms ease-out;
+}
+
+@keyframes aura-crm-panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aura-crm-panel {
+    animation: none;
+  }
+}
+
+/* An avatar's colour comes from its name's hue, at a lightness that holds white initials in
+   both themes. */
+.aura-crm-avatar {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 9999px;
+  background: oklch(0.58 0.11 var(--aura-crm-hue));
+  color: #fff;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.aura-crm-badge {
+  flex-shrink: 0;
+  border-radius: 9999px;
+  padding: 0 0.4rem;
+  font-size: 0.65rem;
+  font-weight: 600;
+  line-height: 1.1rem;
+  background: var(--color-accent-muted);
+  color: var(--color-text);
+}
+
+.aura-crm-filter[aria-pressed='true'] {
+  background: var(--color-accent-muted);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.aura-crm-filter:hover:not([aria-pressed='true']),
+.aura-crm-related:hover {
+  background: var(--color-surface-2);
+  color: var(--color-text);
+}
+
+/* A stage's colour beside its name in the overview; gray where the stage has none. */
+.aura-crm-dot {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  background: var(--aura-option-color, #a2a4a7);
+}
+
+/* The overview's bars: one hue for one measure, each step checked with the dataviz validator
+   against its mode's surface and the bar's track (2026-12-06). */
+.aura-crm-bar {
+  background: #338ced;
+}
+:root[data-theme='light'] .aura-crm-bar {
+  background: #0b57d0;
+}

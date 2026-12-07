@@ -382,6 +382,11 @@ const fileManagerSubtreeRoute = "/api/filemanager/"
 const boardRoutePrefix = "/api/board"
 const boardSubtreeRoute = "/api/board/"
 
+// The team CRM (internal/agui/crm_api.go): each call runs as the principal, on its own CRM
+// session, so RequireAuth from the whole-mux wrap is the whole gate, as for the board.
+const crmRoutePrefix = "/api/crm"
+const crmSubtreeRoute = "/api/crm/"
+
 // The mail and calendar watch (internal/agui/pim_watch_api.go) sits on an account's card, so it
 // takes what the Connect routes around it take, governance.write. One subtree mount gates every
 // route the handler has, present and future, and an unmounted route would be an ungated one.

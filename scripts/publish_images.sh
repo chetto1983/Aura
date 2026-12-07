@@ -30,6 +30,7 @@ EDGE_IMAGES=(
   aura-caddy:docker/caddy/Dockerfile
   aura-cloudflared:docker/cloudflared/Dockerfile
   aura-ingest:docker/aura-ingest/Dockerfile
+  aura-crm:docker/aura-crm/Dockerfile
   aura-sandbox:docker/aura-sandbox/Dockerfile
   aura-egress:docker/aura-egress/Dockerfile
   aura:docker/aura/Dockerfile
@@ -108,7 +109,7 @@ main() {
     name="${entry%%:*}" file="${entry#*:}" tag="${registry}/${name}:master-${sha}"
     case "${name}" in
       aura) args=(--build-arg "VCS_REF=${sha}" --build-arg "APT_WEEK=${week}") ;;
-      aura-caddy | aura-ingest | aura-sandbox | aura-egress) args=(--build-arg "APT_WEEK=${week}") ;;
+      aura-caddy | aura-ingest | aura-crm | aura-sandbox | aura-egress) args=(--build-arg "APT_WEEK=${week}") ;;
       *) args=() ;;
     esac
     build_image "${tag}" "${work}/aura" "${file}" "${sha}" "${AURA_SOURCE}" "${args[@]}" || return 1

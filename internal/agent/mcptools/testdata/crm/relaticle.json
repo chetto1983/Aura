@@ -1,0 +1,2243 @@
+[
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false,
+   "readOnlyHint": true,
+   "title": "Aggregate Opportunities"
+  },
+  "description": "Aggregate opportunity counts and pipeline amount by stage or company, with optional creation-date bounds.",
+  "inputSchema": {
+   "properties": {
+    "date_from": {
+     "description": "Include opportunities created on or after this date (YYYY-MM-DD).",
+     "type": "string"
+    },
+    "date_to": {
+     "description": "Include opportunities created on or before this date (YYYY-MM-DD).",
+     "type": "string"
+    },
+    "group_by": {
+     "description": "Group opportunities by stage or company.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "group_by"
+   ],
+   "type": "object"
+  },
+  "name": "aggregate-opportunities-tool",
+  "outputSchema": {
+   "properties": {
+    "group_by": {
+     "type": "string"
+    },
+    "rows": {
+     "items": {
+      "type": "object"
+     },
+     "type": "array"
+    },
+    "total_amount": {
+     "type": "number"
+    },
+    "total_count": {
+     "type": "integer"
+    },
+    "truncated": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "group_by",
+    "rows",
+    "total_count",
+    "total_amount",
+    "truncated"
+   ],
+   "type": "object"
+  },
+  "title": "Aggregate Opportunities"
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false,
+   "readOnlyHint": false,
+   "title": "Attach Note Relationships"
+  },
+  "description": "Attach a note to companies, people, or opportunities. Adds links without removing existing ones.",
+  "inputSchema": {
+   "properties": {
+    "company_ids": {
+     "description": "Company IDs to attach this note to.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "id": {
+     "description": "The note ID.",
+     "type": "string"
+    },
+    "opportunity_ids": {
+     "description": "Opportunity IDs to attach this note to.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "people_ids": {
+     "description": "People IDs to attach this note to.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    }
+   },
+   "required": [
+    "id"
+   ],
+   "type": "object"
+  },
+  "name": "attach-note-to-entities-tool",
+  "outputSchema": {
+   "properties": {
+    "data": {
+     "type": "object"
+    },
+    "relationship_counts": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "data"
+   ],
+   "type": "object"
+  },
+  "title": "Attach Note Relationships"
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": true,
+   "readOnlyHint": false,
+   "title": "Attach Task Relationships"
+  },
+  "description": "Attach a task to companies, people, opportunities, or assign to users. Adds links without removing existing ones.",
+  "inputSchema": {
+   "properties": {
+    "assignee_ids": {
+     "description": "User IDs to assign this task to. Use whoami tool to discover valid user IDs.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "company_ids": {
+     "description": "Company IDs to attach this task to.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "id": {
+     "description": "The task ID.",
+     "type": "string"
+    },
+    "opportunity_ids": {
+     "description": "Opportunity IDs to attach this task to.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "people_ids": {
+     "description": "People IDs to attach this task to.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    }
+   },
+   "required": [
+    "id"
+   ],
+   "type": "object"
+  },
+  "name": "attach-task-to-entities-tool",
+  "outputSchema": {
+   "properties": {
+    "data": {
+     "type": "object"
+    },
+    "relationship_counts": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "data"
+   ],
+   "type": "object"
+  },
+  "title": "Attach Task Relationships"
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": false,
+   "title": "Create Company"
+  },
+  "description": "Create a new company in the CRM. Use the crm-schema resource to discover available custom attributes (custom fields).",
+  "inputSchema": {
+   "properties": {
+    "account_owner_id": {
+     "description": "Workspace member ID responsible for this company. Use whoami to discover valid IDs.",
+     "type": "string"
+    },
+    "custom_fields": {
+     "description": "Custom attribute (custom field) values as key-value pairs. IMPORTANT: You MUST first read the crm-schema resource to discover valid field codes for this entity type. Unknown field codes will be rejected. Use exact field codes from the schema (e.g. \"job_title\", not \"jobTitle\").",
+     "type": "object"
+    },
+    "name": {
+     "description": "The company name.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "name"
+   ],
+   "type": "object"
+  },
+  "name": "create-company-tool",
+  "outputSchema": {
+   "properties": {
+    "data": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "data"
+   ],
+   "type": "object"
+  },
+  "title": "Create Company"
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": false,
+   "title": "Create Note"
+  },
+  "description": "Create a new note in the CRM. Use the crm-schema resource to discover available custom attributes (custom fields).",
+  "inputSchema": {
+   "properties": {
+    "company_ids": {
+     "description": "Company IDs to link this note to.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "custom_fields": {
+     "description": "Custom attribute (custom field) values as key-value pairs. IMPORTANT: You MUST first read the crm-schema resource to discover valid field codes for this entity type. Unknown field codes will be rejected. Use exact field codes from the schema (e.g. \"job_title\", not \"jobTitle\").",
+     "type": "object"
+    },
+    "opportunity_ids": {
+     "description": "Opportunity IDs to link this note to.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "people_ids": {
+     "description": "People IDs to link this note to.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "title": {
+     "description": "The note title.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "title"
+   ],
+   "type": "object"
+  },
+  "name": "create-note-tool",
+  "outputSchema": {
+   "properties": {
+    "data": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "data"
+   ],
+   "type": "object"
+  },
+  "title": "Create Note"
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": false,
+   "title": "Create Opportunity"
+  },
+  "description": "Create a new opportunity (deal) in the CRM. Use the crm-schema resource to discover available custom attributes (custom fields).",
+  "inputSchema": {
+   "properties": {
+    "company_id": {
+     "description": "The associated company ID.",
+     "type": "string"
+    },
+    "contact_id": {
+     "description": "The associated contact (person) ID.",
+     "type": "string"
+    },
+    "custom_fields": {
+     "description": "Custom attribute (custom field) values as key-value pairs. IMPORTANT: You MUST first read the crm-schema resource to discover valid field codes for this entity type. Unknown field codes will be rejected. Use exact field codes from the schema (e.g. \"job_title\", not \"jobTitle\").",
+     "type": "object"
+    },
+    "name": {
+     "description": "The opportunity name.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "name"
+   ],
+   "type": "object"
+  },
+  "name": "create-opportunity-tool",
+  "outputSchema": {
+   "properties": {
+    "data": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "data"
+   ],
+   "type": "object"
+  },
+  "title": "Create Opportunity"
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": false,
+   "title": "Create Person"
+  },
+  "description": "Create a new person (contact) in the CRM. Use the crm-schema resource to discover available custom attributes (custom fields).",
+  "inputSchema": {
+   "properties": {
+    "company_id": {
+     "description": "The company this person belongs to.",
+     "type": "string"
+    },
+    "custom_fields": {
+     "description": "Custom attribute (custom field) values as key-value pairs. IMPORTANT: You MUST first read the crm-schema resource to discover valid field codes for this entity type. Unknown field codes will be rejected. Use exact field codes from the schema (e.g. \"job_title\", not \"jobTitle\").",
+     "type": "object"
+    },
+    "name": {
+     "description": "The person's full name.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "name"
+   ],
+   "type": "object"
+  },
+  "name": "create-people-tool",
+  "outputSchema": {
+   "properties": {
+    "data": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "data"
+   ],
+   "type": "object"
+  },
+  "title": "Create Person"
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": true,
+   "readOnlyHint": false,
+   "title": "Create Task"
+  },
+  "description": "Create a new task in the CRM. Use the crm-schema resource to discover available custom attributes (custom fields).",
+  "inputSchema": {
+   "properties": {
+    "assignee_ids": {
+     "description": "User IDs to assign this task to. Use whoami tool to discover valid user IDs.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "company_ids": {
+     "description": "Company IDs to link this task to.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "custom_fields": {
+     "description": "Custom attribute (custom field) values as key-value pairs. IMPORTANT: You MUST first read the crm-schema resource to discover valid field codes for this entity type. Unknown field codes will be rejected. Use exact field codes from the schema (e.g. \"job_title\", not \"jobTitle\").",
+     "type": "object"
+    },
+    "opportunity_ids": {
+     "description": "Opportunity IDs to link this task to.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "people_ids": {
+     "description": "People IDs to link this task to.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "title": {
+     "description": "The task title.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "title"
+   ],
+   "type": "object"
+  },
+  "name": "create-task-tool",
+  "outputSchema": {
+   "properties": {
+    "data": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "data"
+   ],
+   "type": "object"
+  },
+  "title": "Create Task"
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": false,
+   "title": "Create Upload URL"
+  },
+  "description": "Get a short-lived signed URL to PUT a file body to (max 10 MB, pdf/doc/docx/xlsx/pptx/jpg/jpeg/png/gif/webp). Then call upload-file with the returned upload_id to finish. Use upload-file directly with base64 when you can.",
+  "inputSchema": {
+   "properties": {
+    "filename": {
+     "description": "The file name with its extension, e.g. \"brief.pdf\". Allowed extensions: pdf, doc, docx, xlsx, pptx, jpg, png, gif, webp, jpeg.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "filename"
+   ],
+   "type": "object"
+  },
+  "name": "create-upload-url",
+  "outputSchema": {
+   "properties": {
+    "expires_at": {
+     "type": "string"
+    },
+    "headers": {
+     "type": "object"
+    },
+    "upload_id": {
+     "type": "string"
+    },
+    "url": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "upload_id",
+    "url",
+    "headers",
+    "expires_at"
+   ],
+   "type": "object"
+  },
+  "title": "Create Upload URL"
+ },
+ {
+  "annotations": {
+   "destructiveHint": true,
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": false,
+   "title": "Delete Company"
+  },
+  "description": "Delete a company from the CRM (soft delete).",
+  "inputSchema": {
+   "properties": {
+    "id": {
+     "description": "The company ID to delete.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "id"
+   ],
+   "type": "object"
+  },
+  "name": "delete-company-tool",
+  "outputSchema": {
+   "properties": {
+    "deleted": {
+     "type": "boolean"
+    },
+    "id": {
+     "type": "string"
+    },
+    "message": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "type": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "deleted",
+    "type",
+    "id",
+    "name",
+    "message"
+   ],
+   "type": "object"
+  },
+  "title": "Delete Company"
+ },
+ {
+  "annotations": {
+   "destructiveHint": true,
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": false,
+   "title": "Delete Note"
+  },
+  "description": "Delete a note from the CRM (soft delete).",
+  "inputSchema": {
+   "properties": {
+    "id": {
+     "description": "The note ID to delete.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "id"
+   ],
+   "type": "object"
+  },
+  "name": "delete-note-tool",
+  "outputSchema": {
+   "properties": {
+    "deleted": {
+     "type": "boolean"
+    },
+    "id": {
+     "type": "string"
+    },
+    "message": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "type": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "deleted",
+    "type",
+    "id",
+    "name",
+    "message"
+   ],
+   "type": "object"
+  },
+  "title": "Delete Note"
+ },
+ {
+  "annotations": {
+   "destructiveHint": true,
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": false,
+   "title": "Delete Opportunity"
+  },
+  "description": "Delete an opportunity (deal) from the CRM (soft delete).",
+  "inputSchema": {
+   "properties": {
+    "id": {
+     "description": "The opportunity ID to delete.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "id"
+   ],
+   "type": "object"
+  },
+  "name": "delete-opportunity-tool",
+  "outputSchema": {
+   "properties": {
+    "deleted": {
+     "type": "boolean"
+    },
+    "id": {
+     "type": "string"
+    },
+    "message": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "type": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "deleted",
+    "type",
+    "id",
+    "name",
+    "message"
+   ],
+   "type": "object"
+  },
+  "title": "Delete Opportunity"
+ },
+ {
+  "annotations": {
+   "destructiveHint": true,
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": false,
+   "title": "Delete Person"
+  },
+  "description": "Delete a person (contact) from the CRM (soft delete).",
+  "inputSchema": {
+   "properties": {
+    "id": {
+     "description": "The person ID to delete.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "id"
+   ],
+   "type": "object"
+  },
+  "name": "delete-people-tool",
+  "outputSchema": {
+   "properties": {
+    "deleted": {
+     "type": "boolean"
+    },
+    "id": {
+     "type": "string"
+    },
+    "message": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "type": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "deleted",
+    "type",
+    "id",
+    "name",
+    "message"
+   ],
+   "type": "object"
+  },
+  "title": "Delete Person"
+ },
+ {
+  "annotations": {
+   "destructiveHint": true,
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": false,
+   "title": "Delete Task"
+  },
+  "description": "Delete a task from the CRM (soft delete).",
+  "inputSchema": {
+   "properties": {
+    "id": {
+     "description": "The task ID to delete.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "id"
+   ],
+   "type": "object"
+  },
+  "name": "delete-task-tool",
+  "outputSchema": {
+   "properties": {
+    "deleted": {
+     "type": "boolean"
+    },
+    "id": {
+     "type": "string"
+    },
+    "message": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "type": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "deleted",
+    "type",
+    "id",
+    "name",
+    "message"
+   ],
+   "type": "object"
+  },
+  "title": "Delete Task"
+ },
+ {
+  "annotations": {
+   "destructiveHint": true,
+   "idempotentHint": true,
+   "openWorldHint": false,
+   "readOnlyHint": false,
+   "title": "Detach Note Relationships"
+  },
+  "description": "Detach a note from companies, people, or opportunities. Removes specified links.",
+  "inputSchema": {
+   "properties": {
+    "company_ids": {
+     "description": "Company IDs to detach from this note.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "id": {
+     "description": "The note ID.",
+     "type": "string"
+    },
+    "opportunity_ids": {
+     "description": "Opportunity IDs to detach from this note.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "people_ids": {
+     "description": "People IDs to detach from this note.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    }
+   },
+   "required": [
+    "id"
+   ],
+   "type": "object"
+  },
+  "name": "detach-note-from-entities-tool",
+  "outputSchema": {
+   "properties": {
+    "data": {
+     "type": "object"
+    },
+    "relationship_counts": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "data"
+   ],
+   "type": "object"
+  },
+  "title": "Detach Note Relationships"
+ },
+ {
+  "annotations": {
+   "destructiveHint": true,
+   "idempotentHint": true,
+   "openWorldHint": false,
+   "readOnlyHint": false,
+   "title": "Detach Task Relationships"
+  },
+  "description": "Detach a task from companies, people, opportunities, or unassign users. Removes specified links.",
+  "inputSchema": {
+   "properties": {
+    "assignee_ids": {
+     "description": "User IDs to unassign from this task.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "company_ids": {
+     "description": "Company IDs to detach from this task.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "id": {
+     "description": "The task ID.",
+     "type": "string"
+    },
+    "opportunity_ids": {
+     "description": "Opportunity IDs to detach from this task.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "people_ids": {
+     "description": "People IDs to detach from this task.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    }
+   },
+   "required": [
+    "id"
+   ],
+   "type": "object"
+  },
+  "name": "detach-task-from-entities-tool",
+  "outputSchema": {
+   "properties": {
+    "data": {
+     "type": "object"
+    },
+    "relationship_counts": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "data"
+   ],
+   "type": "object"
+  },
+  "title": "Detach Task Relationships"
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false,
+   "readOnlyHint": true,
+   "title": "Fetch CRM Record"
+  },
+  "description": "Fetch a single CRM record by its canonical URL. Pair with the search tool for ChatGPT Company Knowledge citations.",
+  "inputSchema": {
+   "properties": {
+    "url": {
+     "description": "Canonical record URL produced by the search tool, or any Relaticle record URL copied from the browser.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "url"
+   ],
+   "type": "object"
+  },
+  "name": "fetch",
+  "outputSchema": {
+   "properties": {
+    "data": {
+     "type": "object"
+    },
+    "type": {
+     "type": "string"
+    },
+    "url": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "type",
+    "url",
+    "data"
+   ],
+   "type": "object"
+  },
+  "title": "Fetch CRM Record"
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false,
+   "readOnlyHint": true,
+   "title": "Get Company"
+  },
+  "description": "Get a single company by ID with full details and relationships.",
+  "inputSchema": {
+   "properties": {
+    "id": {
+     "description": "The company ID to retrieve.",
+     "type": "string"
+    },
+    "include": {
+     "description": "Related records to expand in response. To-many relationships return at most 25 records with truncation metadata.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    }
+   },
+   "required": [
+    "id"
+   ],
+   "type": "object"
+  },
+  "name": "get-company-tool",
+  "outputSchema": {
+   "properties": {
+    "data": {
+     "type": "object"
+    },
+    "relationship_meta": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "data"
+   ],
+   "type": "object"
+  },
+  "title": "Get Company"
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false,
+   "readOnlyHint": true,
+   "title": "Get CRM Schema"
+  },
+  "description": "Get the current workspace schema for one CRM entity, including active custom attributes (custom fields), choice options, filters, and relationships.",
+  "inputSchema": {
+   "properties": {
+    "entity_type": {
+     "description": "One of: company, people, opportunity, task, note.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "entity_type"
+   ],
+   "type": "object"
+  },
+  "name": "get-crm-schema-tool",
+  "outputSchema": {
+   "properties": {
+    "aggregate_includes": {
+     "type": "object"
+    },
+    "custom_fields": {
+     "type": "object"
+    },
+    "description": {
+     "type": "string"
+    },
+    "entity": {
+     "type": "string"
+    },
+    "fields": {
+     "type": "object"
+    },
+    "filterable_fields": {
+     "type": "object"
+    },
+    "relationships": {
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "tools_hint": {
+     "type": "string"
+    },
+    "usage": {
+     "type": "string"
+    },
+    "writable_relationships": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "entity",
+    "description",
+    "fields",
+    "custom_fields",
+    "filterable_fields",
+    "relationships",
+    "usage"
+   ],
+   "type": "object"
+  },
+  "title": "Get CRM Schema"
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false,
+   "readOnlyHint": true,
+   "title": "Get CRM Summary"
+  },
+  "description": "Get workspace record counts, opportunity pipeline totals by stage, and user-timezone-aware task due status.",
+  "inputSchema": {
+   "properties": {},
+   "type": "object"
+  },
+  "name": "get-crm-summary-tool",
+  "outputSchema": {
+   "properties": {
+    "as_of": {
+     "type": "object"
+    },
+    "companies": {
+     "type": "object"
+    },
+    "notes": {
+     "type": "object"
+    },
+    "opportunities": {
+     "type": "object"
+    },
+    "people": {
+     "type": "object"
+    },
+    "tasks": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "as_of",
+    "companies",
+    "people",
+    "opportunities",
+    "tasks",
+    "notes"
+   ],
+   "type": "object"
+  },
+  "title": "Get CRM Summary"
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false,
+   "readOnlyHint": true,
+   "title": "Get Note"
+  },
+  "description": "Get a single note by ID with full details and relationships.",
+  "inputSchema": {
+   "properties": {
+    "id": {
+     "description": "The note ID to retrieve.",
+     "type": "string"
+    },
+    "include": {
+     "description": "Related records to expand in response. To-many relationships return at most 25 records with truncation metadata.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    }
+   },
+   "required": [
+    "id"
+   ],
+   "type": "object"
+  },
+  "name": "get-note-tool",
+  "outputSchema": {
+   "properties": {
+    "data": {
+     "type": "object"
+    },
+    "relationship_meta": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "data"
+   ],
+   "type": "object"
+  },
+  "title": "Get Note"
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false,
+   "readOnlyHint": true,
+   "title": "Get Opportunity"
+  },
+  "description": "Get a single opportunity by ID with full details and relationships.",
+  "inputSchema": {
+   "properties": {
+    "id": {
+     "description": "The opportunity ID to retrieve.",
+     "type": "string"
+    },
+    "include": {
+     "description": "Related records to expand in response. To-many relationships return at most 25 records with truncation metadata.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    }
+   },
+   "required": [
+    "id"
+   ],
+   "type": "object"
+  },
+  "name": "get-opportunity-tool",
+  "outputSchema": {
+   "properties": {
+    "data": {
+     "type": "object"
+    },
+    "relationship_meta": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "data"
+   ],
+   "type": "object"
+  },
+  "title": "Get Opportunity"
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false,
+   "readOnlyHint": true,
+   "title": "Get Person"
+  },
+  "description": "Get a single person by ID with full details and relationships.",
+  "inputSchema": {
+   "properties": {
+    "id": {
+     "description": "The person ID to retrieve.",
+     "type": "string"
+    },
+    "include": {
+     "description": "Related records to expand in response. To-many relationships return at most 25 records with truncation metadata.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    }
+   },
+   "required": [
+    "id"
+   ],
+   "type": "object"
+  },
+  "name": "get-people-tool",
+  "outputSchema": {
+   "properties": {
+    "data": {
+     "type": "object"
+    },
+    "relationship_meta": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "data"
+   ],
+   "type": "object"
+  },
+  "title": "Get Person"
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false,
+   "readOnlyHint": true,
+   "title": "Get Task"
+  },
+  "description": "Get a single task by ID with full details and relationships.",
+  "inputSchema": {
+   "properties": {
+    "id": {
+     "description": "The task ID to retrieve.",
+     "type": "string"
+    },
+    "include": {
+     "description": "Related records to expand in response. To-many relationships return at most 25 records with truncation metadata.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    }
+   },
+   "required": [
+    "id"
+   ],
+   "type": "object"
+  },
+  "name": "get-task-tool",
+  "outputSchema": {
+   "properties": {
+    "data": {
+     "type": "object"
+    },
+    "relationship_meta": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "data"
+   ],
+   "type": "object"
+  },
+  "title": "Get Task"
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false,
+   "readOnlyHint": true,
+   "title": "List CRM Activity"
+  },
+  "description": "List who changed which CRM records, through which channel (web, sample, import, api, mcp, chat, mailbox, system; null when it was not recorded), when they changed them, and the field-level differences. Results use the caller timezone.",
+  "inputSchema": {
+   "properties": {
+    "days": {
+     "default": 7,
+     "description": "Days of history to include (default 7, max 30).",
+     "type": "integer"
+    },
+    "page": {
+     "default": 1,
+     "description": "Page number (default 1, max 1,000,000, 25 complete saves per page).",
+     "type": "integer"
+    },
+    "record_id": {
+     "description": "Optional record ID. Requires record_type.",
+     "type": "string"
+    },
+    "record_type": {
+     "description": "Optional entity type: company, people, opportunity, task, or note.",
+     "type": "string"
+    }
+   },
+   "type": "object"
+  },
+  "name": "list-activity-tool",
+  "outputSchema": {
+   "properties": {
+    "days": {
+     "type": "integer"
+    },
+    "has_more": {
+     "type": "boolean"
+    },
+    "items": {
+     "items": {
+      "type": "object"
+     },
+     "type": "array"
+    },
+    "next_page": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "page": {
+     "type": "integer"
+    },
+    "total": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "items",
+    "days",
+    "page",
+    "total",
+    "has_more",
+    "next_page"
+   ],
+   "type": "object"
+  },
+  "title": "List CRM Activity"
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false,
+   "readOnlyHint": true,
+   "title": "List Companies"
+  },
+  "description": "List companies in the CRM with optional filters and pagination.",
+  "inputSchema": {
+   "properties": {
+    "filter": {
+     "description": "An object of conditions. Keys starting with $ are keywords: operators ($eq, $contains, $starts_with, $ends_with, $is_empty, $gt, $gte, $lt, $lte, $has_any, $has_none, $in, $not_in) and logic ($and and $or take a list of condition objects, $not takes one and also returns records where the inner fields are empty). Other keys are names. A filter holds at most 20 conditions, 3 levels of $and, $or and $not, and 2 levels of relations. A list holds at most 100 values. Email values match in any letter case. Phone values match in any format, and the operand needs a country code such as +1 415 555 0100. Link values match in any letter case, with or without the scheme. Domain values match as a bare host or a full URL, with or without www. Tags-input values match the exact stored value. Date-time values match a date without a time, such as 2026-10-01, as that whole day. Record values match the ID of a linked record. On an email field, $contains, $starts_with and $ends_with match against the address as stored. On a phone field, $contains, $starts_with and $ends_with match against the stored number, such as +14155550100, with an extension as ;ext=12 and no spaces. On a link field, $contains, $starts_with and $ends_with match against the link as it was saved, which keeps a scheme only when one was typed. On a domain field, $contains, $starts_with and $ends_with match against the bare host, without a scheme or www. Email and link fields also take a domain sub-field with $in or $not_in, such as {\"domain\":{\"$in\":[\"acme.com\"]}}, which matches the host of each value. $not_in and $has_none also match records where the field is empty. $is_empty takes true or false. A record field link to a deleted record counts as no link. $contains, $starts_with and $ends_with ignore letter case. On a field that holds several values they match when any value matches, compared as stored. Native fields: name, created_at, updated_at, creation_source. Relations take $in, $not_in or $is_empty on record ids, or conditions on the related record that use that record type's own filter names, including custom_fields. Prefer conditions over listing the related records first and passing their ids: people (people), opportunities (opportunity). Member relations take $in, $not_in or $is_empty on workspace member ids only, with no nested conditions: creator, accountOwner. custom_fields takes an object keyed by custom attribute (custom field) code, each value an operator object. Native fields and relations sit at the top level of filter. get-crm-schema-tool lists those codes with their type and options under filterable_fields.custom_fields, and the operators, matching rule and example of each type under filterable_fields.types. Example: {\"name\":{\"$contains\":\"Acme\"},\"$or\":[{\"creation_source\":{\"$eq\":\"api\"}},{\"created_at\":{\"$gte\":\"2026-01-01\"}}]}.",
+     "type": "object"
+    },
+    "include": {
+     "description": "Singular relationships or relationship counts to expand. Use a show tool for to-many records.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "page": {
+     "default": 1,
+     "description": "Page number (max 1,000,000).",
+     "type": "integer"
+    },
+    "per_page": {
+     "default": 15,
+     "description": "Results per page (default 15, max 25).",
+     "type": "integer"
+    },
+    "sort": {
+     "description": "Sort by field. Properties: field (string), direction (asc|desc).",
+     "type": "object"
+    }
+   },
+   "type": "object"
+  },
+  "name": "list-companies-tool",
+  "outputSchema": {
+   "properties": {
+    "has_more": {
+     "type": "boolean"
+    },
+    "items": {
+     "items": {
+      "type": "object"
+     },
+     "type": "array"
+    },
+    "next_page": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "page": {
+     "type": "integer"
+    },
+    "per_page": {
+     "type": "integer"
+    },
+    "total": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "items",
+    "page",
+    "per_page",
+    "total",
+    "has_more",
+    "next_page"
+   ],
+   "type": "object"
+  },
+  "title": "List Companies"
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false,
+   "readOnlyHint": true,
+   "title": "List Custom Attributes"
+  },
+  "description": "List workspace custom attribute (custom field) definitions, including inactive ones and configured option labels. Use get-crm-schema-tool for the active write schema.",
+  "inputSchema": {
+   "properties": {
+    "active": {
+     "description": "Optional active-status filter. Omit to include both active and inactive fields.",
+     "type": "boolean"
+    },
+    "entity_type": {
+     "description": "Optional entity type: company, people, opportunity, task, or note.",
+     "type": "string"
+    },
+    "page": {
+     "default": 1,
+     "description": "Page number (default 1, max 1,000,000).",
+     "type": "integer"
+    },
+    "per_page": {
+     "default": 25,
+     "description": "Results per page (default 25, max 25).",
+     "type": "integer"
+    }
+   },
+   "type": "object"
+  },
+  "name": "list-custom-fields-tool",
+  "outputSchema": {
+   "properties": {
+    "has_more": {
+     "type": "boolean"
+    },
+    "items": {
+     "items": {
+      "type": "object"
+     },
+     "type": "array"
+    },
+    "next_page": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "page": {
+     "type": "integer"
+    },
+    "per_page": {
+     "type": "integer"
+    },
+    "total": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "items",
+    "page",
+    "per_page",
+    "total",
+    "has_more",
+    "next_page"
+   ],
+   "type": "object"
+  },
+  "title": "List Custom Attributes"
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false,
+   "readOnlyHint": true,
+   "title": "List Notes"
+  },
+  "description": "List notes in the CRM with optional filters and pagination.",
+  "inputSchema": {
+   "properties": {
+    "filter": {
+     "description": "An object of conditions. Keys starting with $ are keywords: operators ($eq, $contains, $starts_with, $ends_with, $is_empty, $gt, $gte, $lt, $lte, $has_any, $has_none, $in, $not_in) and logic ($and and $or take a list of condition objects, $not takes one and also returns records where the inner fields are empty). Other keys are names. A filter holds at most 20 conditions, 3 levels of $and, $or and $not, and 2 levels of relations. A list holds at most 100 values. Email values match in any letter case. Phone values match in any format, and the operand needs a country code such as +1 415 555 0100. Link values match in any letter case, with or without the scheme. Domain values match as a bare host or a full URL, with or without www. Tags-input values match the exact stored value. Date-time values match a date without a time, such as 2026-10-01, as that whole day. Record values match the ID of a linked record. On an email field, $contains, $starts_with and $ends_with match against the address as stored. On a phone field, $contains, $starts_with and $ends_with match against the stored number, such as +14155550100, with an extension as ;ext=12 and no spaces. On a link field, $contains, $starts_with and $ends_with match against the link as it was saved, which keeps a scheme only when one was typed. On a domain field, $contains, $starts_with and $ends_with match against the bare host, without a scheme or www. Email and link fields also take a domain sub-field with $in or $not_in, such as {\"domain\":{\"$in\":[\"acme.com\"]}}, which matches the host of each value. $not_in and $has_none also match records where the field is empty. $is_empty takes true or false. A record field link to a deleted record counts as no link. $contains, $starts_with and $ends_with ignore letter case. On a field that holds several values they match when any value matches, compared as stored. Native fields: title, created_at, updated_at, creation_source. Relations take $in, $not_in or $is_empty on record ids, or conditions on the related record that use that record type's own filter names, including custom_fields. Prefer conditions over listing the related records first and passing their ids: companies (company), people (people), opportunities (opportunity). Member relations take $in, $not_in or $is_empty on workspace member ids only, with no nested conditions: creator. custom_fields takes an object keyed by custom attribute (custom field) code, each value an operator object. Native fields and relations sit at the top level of filter. get-crm-schema-tool lists those codes with their type and options under filterable_fields.custom_fields, and the operators, matching rule and example of each type under filterable_fields.types. Example: {\"title\":{\"$contains\":\"Acme\"},\"$or\":[{\"creation_source\":{\"$eq\":\"api\"}},{\"created_at\":{\"$gte\":\"2026-01-01\"}}]}.",
+     "type": "object"
+    },
+    "include": {
+     "description": "Singular relationships or relationship counts to expand. Use a show tool for to-many records.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "page": {
+     "default": 1,
+     "description": "Page number (max 1,000,000).",
+     "type": "integer"
+    },
+    "per_page": {
+     "default": 15,
+     "description": "Results per page (default 15, max 25).",
+     "type": "integer"
+    },
+    "sort": {
+     "description": "Sort by field. Properties: field (string), direction (asc|desc).",
+     "type": "object"
+    }
+   },
+   "type": "object"
+  },
+  "name": "list-notes-tool",
+  "outputSchema": {
+   "properties": {
+    "has_more": {
+     "type": "boolean"
+    },
+    "items": {
+     "items": {
+      "type": "object"
+     },
+     "type": "array"
+    },
+    "next_page": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "page": {
+     "type": "integer"
+    },
+    "per_page": {
+     "type": "integer"
+    },
+    "total": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "items",
+    "page",
+    "per_page",
+    "total",
+    "has_more",
+    "next_page"
+   ],
+   "type": "object"
+  },
+  "title": "List Notes"
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false,
+   "readOnlyHint": true,
+   "title": "List Opportunities"
+  },
+  "description": "List opportunities (deals) in the CRM with optional filters and pagination.",
+  "inputSchema": {
+   "properties": {
+    "filter": {
+     "description": "An object of conditions. Keys starting with $ are keywords: operators ($eq, $contains, $starts_with, $ends_with, $is_empty, $gt, $gte, $lt, $lte, $has_any, $has_none, $in, $not_in) and logic ($and and $or take a list of condition objects, $not takes one and also returns records where the inner fields are empty). Other keys are names. A filter holds at most 20 conditions, 3 levels of $and, $or and $not, and 2 levels of relations. A list holds at most 100 values. Email values match in any letter case. Phone values match in any format, and the operand needs a country code such as +1 415 555 0100. Link values match in any letter case, with or without the scheme. Domain values match as a bare host or a full URL, with or without www. Tags-input values match the exact stored value. Date-time values match a date without a time, such as 2026-10-01, as that whole day. Record values match the ID of a linked record. On an email field, $contains, $starts_with and $ends_with match against the address as stored. On a phone field, $contains, $starts_with and $ends_with match against the stored number, such as +14155550100, with an extension as ;ext=12 and no spaces. On a link field, $contains, $starts_with and $ends_with match against the link as it was saved, which keeps a scheme only when one was typed. On a domain field, $contains, $starts_with and $ends_with match against the bare host, without a scheme or www. Email and link fields also take a domain sub-field with $in or $not_in, such as {\"domain\":{\"$in\":[\"acme.com\"]}}, which matches the host of each value. $not_in and $has_none also match records where the field is empty. $is_empty takes true or false. A record field link to a deleted record counts as no link. $contains, $starts_with and $ends_with ignore letter case. On a field that holds several values they match when any value matches, compared as stored. Native fields: name, created_at, updated_at, creation_source. Relations take $in, $not_in or $is_empty on record ids, or conditions on the related record that use that record type's own filter names, including custom_fields. Prefer conditions over listing the related records first and passing their ids: company (company), contact (people). Member relations take $in, $not_in or $is_empty on workspace member ids only, with no nested conditions: creator. stale_days takes $gte with whole days without activity, from 1 to 3650, for example {\"stale_days\":{\"$gte\":30}}. custom_fields takes an object keyed by custom attribute (custom field) code, each value an operator object. Native fields and relations sit at the top level of filter. get-crm-schema-tool lists those codes with their type and options under filterable_fields.custom_fields, and the operators, matching rule and example of each type under filterable_fields.types. Example: {\"name\":{\"$contains\":\"Acme\"},\"$or\":[{\"creation_source\":{\"$eq\":\"api\"}},{\"created_at\":{\"$gte\":\"2026-01-01\"}}]}.",
+     "type": "object"
+    },
+    "include": {
+     "description": "Singular relationships or relationship counts to expand. Use a show tool for to-many records.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "page": {
+     "default": 1,
+     "description": "Page number (max 1,000,000).",
+     "type": "integer"
+    },
+    "per_page": {
+     "default": 15,
+     "description": "Results per page (default 15, max 25).",
+     "type": "integer"
+    },
+    "sort": {
+     "description": "Sort by field. Properties: field (string), direction (asc|desc).",
+     "type": "object"
+    }
+   },
+   "type": "object"
+  },
+  "name": "list-opportunities-tool",
+  "outputSchema": {
+   "properties": {
+    "has_more": {
+     "type": "boolean"
+    },
+    "items": {
+     "items": {
+      "type": "object"
+     },
+     "type": "array"
+    },
+    "next_page": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "page": {
+     "type": "integer"
+    },
+    "per_page": {
+     "type": "integer"
+    },
+    "total": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "items",
+    "page",
+    "per_page",
+    "total",
+    "has_more",
+    "next_page"
+   ],
+   "type": "object"
+  },
+  "title": "List Opportunities"
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false,
+   "readOnlyHint": true,
+   "title": "List People"
+  },
+  "description": "List people (contacts) in the CRM with optional filters and pagination.",
+  "inputSchema": {
+   "properties": {
+    "filter": {
+     "description": "An object of conditions. Keys starting with $ are keywords: operators ($eq, $contains, $starts_with, $ends_with, $is_empty, $gt, $gte, $lt, $lte, $has_any, $has_none, $in, $not_in) and logic ($and and $or take a list of condition objects, $not takes one and also returns records where the inner fields are empty). Other keys are names. A filter holds at most 20 conditions, 3 levels of $and, $or and $not, and 2 levels of relations. A list holds at most 100 values. Email values match in any letter case. Phone values match in any format, and the operand needs a country code such as +1 415 555 0100. Link values match in any letter case, with or without the scheme. Domain values match as a bare host or a full URL, with or without www. Tags-input values match the exact stored value. Date-time values match a date without a time, such as 2026-10-01, as that whole day. Record values match the ID of a linked record. On an email field, $contains, $starts_with and $ends_with match against the address as stored. On a phone field, $contains, $starts_with and $ends_with match against the stored number, such as +14155550100, with an extension as ;ext=12 and no spaces. On a link field, $contains, $starts_with and $ends_with match against the link as it was saved, which keeps a scheme only when one was typed. On a domain field, $contains, $starts_with and $ends_with match against the bare host, without a scheme or www. Email and link fields also take a domain sub-field with $in or $not_in, such as {\"domain\":{\"$in\":[\"acme.com\"]}}, which matches the host of each value. $not_in and $has_none also match records where the field is empty. $is_empty takes true or false. A record field link to a deleted record counts as no link. $contains, $starts_with and $ends_with ignore letter case. On a field that holds several values they match when any value matches, compared as stored. Native fields: name, created_at, updated_at, creation_source. Relations take $in, $not_in or $is_empty on record ids, or conditions on the related record that use that record type's own filter names, including custom_fields. Prefer conditions over listing the related records first and passing their ids: company (company). Member relations take $in, $not_in or $is_empty on workspace member ids only, with no nested conditions: creator. custom_fields takes an object keyed by custom attribute (custom field) code, each value an operator object. Native fields and relations sit at the top level of filter. get-crm-schema-tool lists those codes with their type and options under filterable_fields.custom_fields, and the operators, matching rule and example of each type under filterable_fields.types. Example: {\"name\":{\"$contains\":\"Acme\"},\"$or\":[{\"creation_source\":{\"$eq\":\"api\"}},{\"created_at\":{\"$gte\":\"2026-01-01\"}}]}.",
+     "type": "object"
+    },
+    "include": {
+     "description": "Singular relationships or relationship counts to expand. Use a show tool for to-many records.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "page": {
+     "default": 1,
+     "description": "Page number (max 1,000,000).",
+     "type": "integer"
+    },
+    "per_page": {
+     "default": 15,
+     "description": "Results per page (default 15, max 25).",
+     "type": "integer"
+    },
+    "sort": {
+     "description": "Sort by field. Properties: field (string), direction (asc|desc).",
+     "type": "object"
+    }
+   },
+   "type": "object"
+  },
+  "name": "list-people-tool",
+  "outputSchema": {
+   "properties": {
+    "has_more": {
+     "type": "boolean"
+    },
+    "items": {
+     "items": {
+      "type": "object"
+     },
+     "type": "array"
+    },
+    "next_page": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "page": {
+     "type": "integer"
+    },
+    "per_page": {
+     "type": "integer"
+    },
+    "total": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "items",
+    "page",
+    "per_page",
+    "total",
+    "has_more",
+    "next_page"
+   ],
+   "type": "object"
+  },
+  "title": "List People"
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false,
+   "readOnlyHint": true,
+   "title": "List Tasks"
+  },
+  "description": "List tasks in the CRM with optional filters and pagination.",
+  "inputSchema": {
+   "properties": {
+    "filter": {
+     "description": "An object of conditions. Keys starting with $ are keywords: operators ($eq, $contains, $starts_with, $ends_with, $is_empty, $gt, $gte, $lt, $lte, $has_any, $has_none, $in, $not_in) and logic ($and and $or take a list of condition objects, $not takes one and also returns records where the inner fields are empty). Other keys are names. A filter holds at most 20 conditions, 3 levels of $and, $or and $not, and 2 levels of relations. A list holds at most 100 values. Email values match in any letter case. Phone values match in any format, and the operand needs a country code such as +1 415 555 0100. Link values match in any letter case, with or without the scheme. Domain values match as a bare host or a full URL, with or without www. Tags-input values match the exact stored value. Date-time values match a date without a time, such as 2026-10-01, as that whole day. Record values match the ID of a linked record. On an email field, $contains, $starts_with and $ends_with match against the address as stored. On a phone field, $contains, $starts_with and $ends_with match against the stored number, such as +14155550100, with an extension as ;ext=12 and no spaces. On a link field, $contains, $starts_with and $ends_with match against the link as it was saved, which keeps a scheme only when one was typed. On a domain field, $contains, $starts_with and $ends_with match against the bare host, without a scheme or www. Email and link fields also take a domain sub-field with $in or $not_in, such as {\"domain\":{\"$in\":[\"acme.com\"]}}, which matches the host of each value. $not_in and $has_none also match records where the field is empty. $is_empty takes true or false. A record field link to a deleted record counts as no link. $contains, $starts_with and $ends_with ignore letter case. On a field that holds several values they match when any value matches, compared as stored. Native fields: title, created_at, updated_at, creation_source. Relations take $in, $not_in or $is_empty on record ids, or conditions on the related record that use that record type's own filter names, including custom_fields. Prefer conditions over listing the related records first and passing their ids: companies (company), people (people), opportunities (opportunity). Member relations take $in, $not_in or $is_empty on workspace member ids only, with no nested conditions: creator, assignees. assigned_to_me takes $eq with true, to list the tasks assigned to you, for example {\"assigned_to_me\":{\"$eq\":true}}. custom_fields takes an object keyed by custom attribute (custom field) code, each value an operator object. Native fields and relations sit at the top level of filter. get-crm-schema-tool lists those codes with their type and options under filterable_fields.custom_fields, and the operators, matching rule and example of each type under filterable_fields.types. Example: {\"title\":{\"$contains\":\"Acme\"},\"$or\":[{\"creation_source\":{\"$eq\":\"api\"}},{\"created_at\":{\"$gte\":\"2026-01-01\"}}]}.",
+     "type": "object"
+    },
+    "include": {
+     "description": "Singular relationships or relationship counts to expand. Use a show tool for to-many records.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "page": {
+     "default": 1,
+     "description": "Page number (max 1,000,000).",
+     "type": "integer"
+    },
+    "per_page": {
+     "default": 15,
+     "description": "Results per page (default 15, max 25).",
+     "type": "integer"
+    },
+    "sort": {
+     "description": "Sort by field. Properties: field (string), direction (asc|desc).",
+     "type": "object"
+    }
+   },
+   "type": "object"
+  },
+  "name": "list-tasks-tool",
+  "outputSchema": {
+   "properties": {
+    "has_more": {
+     "type": "boolean"
+    },
+    "items": {
+     "items": {
+      "type": "object"
+     },
+     "type": "array"
+    },
+    "next_page": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "page": {
+     "type": "integer"
+    },
+    "per_page": {
+     "type": "integer"
+    },
+    "total": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "items",
+    "page",
+    "per_page",
+    "total",
+    "has_more",
+    "next_page"
+   ],
+   "type": "object"
+  },
+  "title": "List Tasks"
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false,
+   "readOnlyHint": true,
+   "title": "Search CRM"
+  },
+  "description": "Search across companies, people, opportunities, tasks, and notes. Returns canonical URLs suitable for ChatGPT Company Knowledge citation.",
+  "inputSchema": {
+   "properties": {
+    "limit": {
+     "default": 5,
+     "description": "Max results per entity (default 5, max 20). Total payload up to 5\u00d7limit across companies, people, opportunities, tasks, and notes.",
+     "type": "integer"
+    },
+    "query": {
+     "description": "Search query (case-insensitive substring match across names, titles, and the values of text, long text, rich text, email, phone, link, domain, and color custom attributes, also called custom fields, so note bodies and task descriptions match). Max 255 chars.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "query"
+   ],
+   "type": "object"
+  },
+  "name": "search",
+  "outputSchema": {
+   "properties": {
+    "count": {
+     "type": "integer"
+    },
+    "results": {
+     "items": {
+      "type": "object"
+     },
+     "type": "array"
+    },
+    "truncated": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "results",
+    "count",
+    "truncated"
+   ],
+   "type": "object"
+  },
+  "title": "Search CRM"
+ },
+ {
+  "annotations": {
+   "destructiveHint": true,
+   "idempotentHint": true,
+   "openWorldHint": false,
+   "readOnlyHint": false,
+   "title": "Update Company"
+  },
+  "description": "Update an existing company in the CRM. Use the crm-schema resource to discover available custom attributes (custom fields).",
+  "inputSchema": {
+   "properties": {
+    "account_owner_id": {
+     "description": "Workspace member ID responsible for this company. Pass null to clear it. Use whoami to discover valid IDs.",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "custom_fields": {
+     "description": "Custom attribute (custom field) values as key-value pairs. IMPORTANT: You MUST first read the crm-schema resource to discover valid field codes for this entity type. Unknown field codes will be rejected. Use exact field codes from the schema (e.g. \"job_title\", not \"jobTitle\").",
+     "type": "object"
+    },
+    "id": {
+     "description": "The company ID to update.",
+     "type": "string"
+    },
+    "name": {
+     "description": "The company name.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "id"
+   ],
+   "type": "object"
+  },
+  "name": "update-company-tool",
+  "outputSchema": {
+   "properties": {
+    "data": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "data"
+   ],
+   "type": "object"
+  },
+  "title": "Update Company"
+ },
+ {
+  "annotations": {
+   "destructiveHint": true,
+   "idempotentHint": true,
+   "openWorldHint": false,
+   "readOnlyHint": false,
+   "title": "Update Note"
+  },
+  "description": "Update an existing note in the CRM. Use the crm-schema resource to discover available custom attributes (custom fields).",
+  "inputSchema": {
+   "properties": {
+    "company_ids": {
+     "description": "Company IDs to link. Omit to leave unchanged, pass [] to remove all.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "custom_fields": {
+     "description": "Custom attribute (custom field) values as key-value pairs. IMPORTANT: You MUST first read the crm-schema resource to discover valid field codes for this entity type. Unknown field codes will be rejected. Use exact field codes from the schema (e.g. \"job_title\", not \"jobTitle\").",
+     "type": "object"
+    },
+    "id": {
+     "description": "The note ID to update.",
+     "type": "string"
+    },
+    "opportunity_ids": {
+     "description": "Opportunity IDs to link. Omit to leave unchanged, pass [] to remove all.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "people_ids": {
+     "description": "People IDs to link. Omit to leave unchanged, pass [] to remove all.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "title": {
+     "description": "The note title.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "id"
+   ],
+   "type": "object"
+  },
+  "name": "update-note-tool",
+  "outputSchema": {
+   "properties": {
+    "data": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "data"
+   ],
+   "type": "object"
+  },
+  "title": "Update Note"
+ },
+ {
+  "annotations": {
+   "destructiveHint": true,
+   "idempotentHint": true,
+   "openWorldHint": false,
+   "readOnlyHint": false,
+   "title": "Update Opportunity"
+  },
+  "description": "Update an existing opportunity (deal) in the CRM. Use the crm-schema resource to discover available custom attributes (custom fields).",
+  "inputSchema": {
+   "properties": {
+    "company_id": {
+     "description": "The associated company ID.",
+     "type": "string"
+    },
+    "contact_id": {
+     "description": "The associated contact (person) ID.",
+     "type": "string"
+    },
+    "custom_fields": {
+     "description": "Custom attribute (custom field) values as key-value pairs. IMPORTANT: You MUST first read the crm-schema resource to discover valid field codes for this entity type. Unknown field codes will be rejected. Use exact field codes from the schema (e.g. \"job_title\", not \"jobTitle\").",
+     "type": "object"
+    },
+    "id": {
+     "description": "The opportunity ID to update.",
+     "type": "string"
+    },
+    "name": {
+     "description": "The opportunity name.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "id"
+   ],
+   "type": "object"
+  },
+  "name": "update-opportunity-tool",
+  "outputSchema": {
+   "properties": {
+    "data": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "data"
+   ],
+   "type": "object"
+  },
+  "title": "Update Opportunity"
+ },
+ {
+  "annotations": {
+   "destructiveHint": true,
+   "idempotentHint": true,
+   "openWorldHint": false,
+   "readOnlyHint": false,
+   "title": "Update Person"
+  },
+  "description": "Update an existing person (contact) in the CRM. Use the crm-schema resource to discover available custom attributes (custom fields).",
+  "inputSchema": {
+   "properties": {
+    "company_id": {
+     "description": "The company this person belongs to.",
+     "type": "string"
+    },
+    "custom_fields": {
+     "description": "Custom attribute (custom field) values as key-value pairs. IMPORTANT: You MUST first read the crm-schema resource to discover valid field codes for this entity type. Unknown field codes will be rejected. Use exact field codes from the schema (e.g. \"job_title\", not \"jobTitle\").",
+     "type": "object"
+    },
+    "id": {
+     "description": "The person ID to update.",
+     "type": "string"
+    },
+    "name": {
+     "description": "The person's full name.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "id"
+   ],
+   "type": "object"
+  },
+  "name": "update-people-tool",
+  "outputSchema": {
+   "properties": {
+    "data": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "data"
+   ],
+   "type": "object"
+  },
+  "title": "Update Person"
+ },
+ {
+  "annotations": {
+   "destructiveHint": true,
+   "idempotentHint": true,
+   "openWorldHint": true,
+   "readOnlyHint": false,
+   "title": "Update Task"
+  },
+  "description": "Update an existing task in the CRM. Use the crm-schema resource to discover available custom attributes (custom fields).",
+  "inputSchema": {
+   "properties": {
+    "assignee_ids": {
+     "description": "User IDs to assign this task to. Use whoami tool to discover valid user IDs.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "company_ids": {
+     "description": "Company IDs to link. Omit to leave unchanged, pass [] to remove all.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "custom_fields": {
+     "description": "Custom attribute (custom field) values as key-value pairs. IMPORTANT: You MUST first read the crm-schema resource to discover valid field codes for this entity type. Unknown field codes will be rejected. Use exact field codes from the schema (e.g. \"job_title\", not \"jobTitle\").",
+     "type": "object"
+    },
+    "id": {
+     "description": "The task ID to update.",
+     "type": "string"
+    },
+    "opportunity_ids": {
+     "description": "Opportunity IDs to link. Omit to leave unchanged, pass [] to remove all.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "people_ids": {
+     "description": "People IDs to link. Omit to leave unchanged, pass [] to remove all.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "title": {
+     "description": "The task title.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "id"
+   ],
+   "type": "object"
+  },
+  "name": "update-task-tool",
+  "outputSchema": {
+   "properties": {
+    "data": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "data"
+   ],
+   "type": "object"
+  },
+  "title": "Update Task"
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": false,
+   "title": "Upload File"
+  },
+  "description": "Store a file in this workspace. Returns suggested_markdown to embed the file in a rich-editor field (note body, task description), and file_id to refer to the stored file. Pass exactly one of: base64 with filename, or upload_id from create-upload-url. filename is optional with upload_id but recommended. Allowed types: pdf, doc, docx, xlsx, pptx, jpg, jpeg, png, gif, webp; 10 MB max. Limited to 60 calls per hour per workspace, refused files included.",
+  "inputSchema": {
+   "properties": {
+    "base64": {
+     "description": "The file body, base64 encoded. Requires filename.",
+     "type": "string"
+    },
+    "filename": {
+     "description": "The original file name. Required with base64. Optional with upload_id, where the name is otherwise rebuilt from the id, losing capitals and spaces.",
+     "type": "string"
+    },
+    "upload_id": {
+     "description": "The upload_id from create-upload-url after the PUT succeeded.",
+     "type": "string"
+    }
+   },
+   "type": "object"
+  },
+  "name": "upload-file",
+  "outputSchema": {
+   "properties": {
+    "file_id": {
+     "description": "The stored file id.",
+     "type": "string"
+    },
+    "mime_type": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "size": {
+     "type": "integer"
+    },
+    "suggested_markdown": {
+     "description": "Stable markdown to paste into a rich-editor field.",
+     "type": "string"
+    },
+    "url": {
+     "description": "A link to view the file now. It expires after 30 minutes; do not store it.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "file_id",
+    "name",
+    "url",
+    "mime_type",
+    "size",
+    "suggested_markdown"
+   ],
+   "type": "object"
+  },
+  "title": "Upload File"
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false,
+   "readOnlyHint": true,
+   "title": "Get Account Context"
+  },
+  "description": "Get information about the authenticated user and their timezone, current workspace with their role and what it allows, workspace members, and token abilities.",
+  "inputSchema": {
+   "properties": {},
+   "type": "object"
+  },
+  "name": "who-ami-tool",
+  "outputSchema": {
+   "properties": {
+    "token_abilities": {
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "user": {
+     "type": "object"
+    },
+    "workspace": {
+     "type": "object"
+    },
+    "workspace_members": {
+     "items": {
+      "type": "object"
+     },
+     "type": "array"
+    }
+   },
+   "required": [
+    "user",
+    "workspace",
+    "workspace_members",
+    "token_abilities"
+   ],
+   "type": "object"
+  },
+  "title": "Get Account Context"
+ }
+]

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { sameOriginFetch } from './live';
+import { purgeTrashed } from './paperlessFixtures';
 import {
   api,
   DocsMCP,
@@ -174,6 +175,7 @@ test.describe('document fields survive what the cockpit does to a file, live', (
         method: 'DELETE',
         body: JSON.stringify({ ids: [folder.slice(0, -1)] }),
       });
+      await purgeTrashed(page, [folder]);
       for (const id of [typeId, tagId]) {
         await sameOriginFetch(page, `/api/documents/labels/${encodeURIComponent(id)}`, {
           method: 'DELETE',

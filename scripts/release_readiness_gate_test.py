@@ -48,12 +48,16 @@ def valid_evidence() -> dict[str, dict[str, object]]:
                 "cross_package_attribution": True,
                 "policy_schema_version": 1,
                 "target_percent": 85.0,
-                "packages_evaluated": 4,
+                "packages_evaluated": 5,
                 "packages_at_target": 1,
                 "packages_below_target": ["example/internal/debt"],
                 "delegated_packages": [
                     {
                         "package": "github.com/chetto1983/aura/internal/arcadedb",
+                        "authority": "arcadedb_coverage",
+                    },
+                    {
+                        "package": "github.com/chetto1983/aura/internal/docfields",
                         "authority": "arcadedb_coverage",
                     },
                     {
@@ -90,6 +94,15 @@ def valid_evidence() -> dict[str, dict[str, object]]:
                         "authority": "arcadedb_coverage",
                     },
                     {
+                        "package": "github.com/chetto1983/aura/internal/docfields",
+                        "mode": "delegated",
+                        "passed": True,
+                        "target_percent": 85.0,
+                        "covered_statements": 3,
+                        "total_statements": 10,
+                        "authority": "arcadedb_coverage",
+                    },
+                    {
                         "package": "github.com/chetto1983/aura/internal/sandbox/usersandbox",
                         "mode": "delegated",
                         "passed": True,
@@ -120,7 +133,7 @@ def valid_evidence() -> dict[str, dict[str, object]]:
             memory_reliability_score=100.0,
             scenarios=[
                 {
-                    "id": "arcadedb_package_coverage",
+                    "id": scenario_id,
                     "status": "PASS",
                     "detail": {
                         "actual_percent": 87.5,
@@ -128,6 +141,7 @@ def valid_evidence() -> dict[str, dict[str, object]]:
                         "total_statements": 1000,
                     },
                 }
+                for scenario_id in ("arcadedb_package_coverage", "docfields_package_coverage")
             ],
         ),
         # Derived from the producing gate, so adding a boundary there fails here until the

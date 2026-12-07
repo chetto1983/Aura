@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/chetto1983/aura/internal/agent/mcptools"
 	"github.com/chetto1983/aura/internal/agui"
 	"github.com/chetto1983/aura/internal/approvalgrants"
 	"github.com/chetto1983/aura/internal/approvalpolicies"
@@ -24,8 +25,10 @@ import (
 	"github.com/chetto1983/aura/internal/documents"
 	"github.com/chetto1983/aura/internal/gateway"
 	"github.com/chetto1983/aura/internal/identity"
+	mcpmanager "github.com/chetto1983/aura/internal/mcp/manager"
 	"github.com/chetto1983/aura/internal/objectstore"
 	"github.com/chetto1983/aura/internal/readiness"
+	"github.com/chetto1983/aura/internal/sidecarurl"
 	"github.com/chetto1983/aura/internal/swarm"
 	"github.com/chetto1983/aura/internal/toolapprovals"
 	"github.com/chetto1983/aura/internal/web"
@@ -106,7 +109,7 @@ func wireAGUIServer(ctx context.Context, chat *chatEnv, store *cron.Store, sched
 	// document reconciled from the bucket was invisible to the UI no matter that it was
 	// fully indexed and answerable.
 	fileObjects := buildFileObjectAccess(chat.cfg, chat.pool, objectStore)
-	fileBrowser := buildFileBrowser(chat.cfg, chat.pool, objectStore)
+	fileBrowser := chat.fileBrowser
 	aguiServer.SetFileBrowser(fileBrowser)
 	// A nil lookup is wired deliberately rather than guarded against: the setter accepts it
 	// and the listing degrades to key-derived names.
@@ -122,6 +125,9 @@ func wireAGUIServer(ctx context.Context, chat *chatEnv, store *cron.Store, sched
 	}
 	aguiServer.SetFileWriter(fileObjects)
 	aguiServer.SetFileOperations(fileBrowser)
+	if fileBrowser.Trash != nil {
+		aguiServer.SetDocumentsTrash(fileBrowser)
+	}
 	// Wire the cross-thread HITL approval read (APRV-01 / D-04). Without this the
 	// GET /api/approvals poll answers 503 and the whole approval center is dead in
 	// production — SetApprovalStore was only ever called in tests, so the live daemon
@@ -172,6 +178,8 @@ func wireAGUIServer(ctx context.Context, chat *chatEnv, store *cron.Store, sched
 	// cannot isolate a view must not render one, and mcp_views_api.go refuses rather
 	// than degrading. Best-effort, never boot-fatal.
 	aguiServer.SetMCPViews(chat.toolHandles.MCPViews, chat.cfg.MCPSandboxOrigin, chat.toolHandles.ViewCallers)
+	aguiServer.SetCRM(mcptools.NewCRMCaller(func() *mcptools.MountedServer { return chat.liveMCP.Host(mcpmanager.CRMServerName) }))
+	aguiServer.SetAddressBook(mcptools.NewAddressBook(func() *mcptools.MountedServer { return chat.liveMCP.Host(mcpmanager.MailServerName) }))
 	if views := chat.toolHandles.MCPViews.URIs(); len(views) > 0 {
 		slog.Info("mcp views available", "views", views, "sandbox_origin", chat.cfg.MCPSandboxOrigin)
 	}
@@ -195,6 +203,11 @@ func wireAGUIServer(ctx context.Context, chat *chatEnv, store *cron.Store, sched
 		// The calendar admin surface consumes the very same identity-scoped OAuth grant
 		// as the remote MCP session. No deployment bearer or tenant header exists.
 		aguiServer.SetCalendarMCP(chat.cfg.CalendarMCPURL, chat.cfg.WebPublicURL, authService)
+		// The CRM's REST calls beside its MCP route (import, stages, fields), on the same grant.
+		crmURL, admins := sidecarurl.CRM(), crmAdmins(chat.identity)
+		aguiServer.SetCRMImport(mcptools.NewCRMUpserter(crmURL, mcpmanager.CRMServerName, authService, admins))
+		aguiServer.SetCRMOptions(mcptools.NewCRMOptions(crmURL, mcpmanager.CRMServerName, authService, admins))
+		aguiServer.SetCRMFields(mcptools.NewCRMFields(crmURL, mcpmanager.CRMServerName, authService, admins))
 	}
 	// Wire the read-only graph explorer over ArcadeDB (buildArcadeGraphView). It is
 	// SCHEMA-ONLY: one identity's type catalogue, never a drawable canvas — see

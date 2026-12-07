@@ -189,7 +189,7 @@ class CoveragePackageGateTest(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stderr)
 
-    def test_shipped_policy_classifies_the_two_delegated_packages(self) -> None:
+    def test_shipped_policy_classifies_the_delegated_packages(self) -> None:
         policy = json.loads(
             (ROOT / "scripts" / "coverage_package_policy.json").read_text(encoding="utf-8")
         )
@@ -202,6 +202,7 @@ class CoveragePackageGateTest(unittest.TestCase):
             delegated,
             {
                 "github.com/chetto1983/aura/internal/arcadedb": "arcadedb_coverage",
+                "github.com/chetto1983/aura/internal/docfields": "arcadedb_coverage",
                 "github.com/chetto1983/aura/internal/sandbox/usersandbox": "docker_coverage",
             },
         )

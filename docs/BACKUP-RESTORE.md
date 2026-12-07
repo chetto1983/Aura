@@ -9,13 +9,21 @@ checks; a healthy database alone proves none of the latter two.
 | Data | Mechanism | Schedule and retention | Destination |
 |---|---|---|---|
 | Postgres | Aura's `backup_postgres` job runs network `pg_dump` | Seeded at `0 1 * * *` in `Europe/Rome`; 14-day rolling retention | Host `AURA_BACKUP_DIR`, mounted at `/backups` in Aura and Postgres |
+| The team CRM's database | The same job dumps `aura_crm` as the role that owns it, when `AURA_CRM_DB_PASSWORD` is set | Same night, same retention | `AURA_BACKUP_DIR/aura_crm-YYYYMMDDTHHMMSSZ.dump` |
 | Garage objects | Aura's `backup_objects` job copies each bucket through S3, with that bucket's own key | Seeded at `30 1 * * *` in `Europe/Rome`; a deleted or replaced version is kept 14 days, then deleted | Host `AURA_BACKUP_DIR/objects/<bucket>/` |
 | ArcadeDB | Native automatic backup scheduler | Every 60 minutes; `maxFiles=60`, tiered hourly/daily/weekly/monthly buckets 24/7/4/6 | Logical Compose volume `aura-arcadedb-backups`, mounted at `/home/arcadedb/backups` |
 
 The seeded Postgres task explicitly uses `Europe/Rome`; inspect the persisted task
 if its schedule has been customized. An interrupted dump
 is not promoted to the final filename; completed files are named
-`postgres-YYYYMMDDTHHMMSSZ.dump`. Missed jobs participate in scheduler recovery.
+`postgres-YYYYMMDDTHHMMSSZ.dump`, and the CRM's `aura_crm-YYYYMMDDTHHMMSSZ.dump`. Each
+database is dumped on its own: one failing does not stop the other, and the job then
+fails. Missed jobs participate in scheduler recovery.
+
+Files uploaded into the CRM (the agent's uploads and attachments) are written to Garage's
+`aura-crm` bucket, so `backup_objects` copies them with the other buckets (see Objects).
+Company and workspace logos stay on the `aura-crm-storage` volume, outside the backup:
+Relaticle pins them to its `public` disk.
 
 ArcadeDB reads [backup.json](../docker/arcadedb/backup.json) at startup. Its defaults
 apply to every database, including identity databases created later. Native
@@ -35,8 +43,9 @@ See the [native scheduler documentation](https://docs.arcadedb.com/arcadedb/how-
 Garage has no snapshot of its own. Its [backup guidance](https://garagehq.deuxfleurs.fr/documentation/connect/backup/)
 is to copy the objects out through S3, and `backup_objects` does that.
 
-It covers the shared bucket, which also holds the shares, and every identity's own bucket. It
-reads each bucket with that bucket's own key, and it never creates a bucket. Each bucket's
+It covers the shared bucket, which also holds the shares, the team CRM's bucket (`aura-crm`,
+when `AURA_CRM_OBJECTSTORE_ACCESS_KEY` is set), and every identity's own bucket. It reads each
+bucket with that bucket's own key, and it never creates a bucket. Each bucket's
 backup has this layout:
 
 ```text
@@ -120,6 +129,27 @@ docker compose exec -T -e PGPASSWORD="$POSTGRES_PASSWORD" postgres \
   --clean --if-exists --no-owner --no-acl /backups/postgres-YYYYMMDDTHHMMSSZ.dump
 ```
 
+## Restore the team CRM
+
+`aura db migrate`, which runs at every `docker compose up`, creates the CRM's role and
+database when they are missing. Stop the CRM, restore the chosen dump as its own role,
+then start it again:
+
+```bash
+docker compose stop aura-crm aura-crm-worker aura-crm-scheduler
+docker compose exec -T -e PGPASSWORD="$AURA_CRM_DB_PASSWORD" postgres \
+  pg_restore -h 127.0.0.1 -U aura_crm -d aura_crm \
+  --clean --if-exists --no-owner --no-acl /backups/aura_crm-YYYYMMDDTHHMMSSZ.dump
+docker compose start aura-crm aura-crm-worker aura-crm-scheduler
+```
+
+Measured on 2026-12-05 in a cloud container, on Postgres 18.7 and Relaticle 3.14.1:
+- the nightly job dumped five records written through MCP;
+- both containers were then removed, and the dump was restored into a new Postgres,
+  where `aura db migrate` had made the role and database, in 1.7 s;
+- Relaticle on the restored database read every record, the deal's stage and the same
+  person.
+
 ## Restore objects
 
 ```bash
@@ -129,6 +159,7 @@ docker compose exec -T aura aura objectstore restore
 docker compose exec -T aura aura objectstore restore --as-of 2026-10-13T23:00:00+02:00
 # One bucket:
 docker compose exec -T aura aura objectstore restore --bucket aura-<identity-id>
+docker compose exec -T aura aura objectstore restore --bucket aura-crm
 ```
 
 The restore puts back every version that was live at `--as-of` and whose key the bucket no
@@ -138,7 +169,12 @@ longer holds:
 - It checks each blob's sha256 before writing it.
 - It writes back the MIME type and the file name.
 - An identity's bucket or key that Garage lost is put back first, from the credential row in
-  Postgres.
+  Postgres. The shared bucket and the CRM's are put back by `garage-bootstrap`, from `.env`, at
+  every `docker compose up`: without them the restore fails and names the bucket. On a new
+  Garage volume that is enough. A Garage that still runs remembers a key it deleted and refuses
+  to import its ID again (`KeyAlreadyExists`): there, generate a new CRM key pair in `.env`
+  (`GK` and 24 hex characters, and a 64-hex secret), run `docker compose up -d`, which re-runs
+  the bootstrap and recreates Aura and the CRM with the new key, then restore.
 
 The output gives the counts restored, already present and failed, and the command exits non-zero
 on any failure.

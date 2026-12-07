@@ -51,6 +51,7 @@ def default_manifest() -> dict[str, Any]:
         ("arcadedb_mcp_unit", "deterministic", False, ["go", "test", "-json", "-count=1", "./cmd/arcadedb-mcp/"]),
         ("aura_memory_unit", "deterministic", False, ["go", "test", "-json", "-count=1", "-run", aura_unit_filter, "./cmd/aura/"]),
         ("arcadedb_live", "live", True, ["go", "test", "-race", "-json", "-tags=arcadedb_integration", "-count=1", "-coverprofile={coverage_profile}", "./internal/arcadedb/"]),
+        ("docfields_live", "live", True, ["go", "test", "-race", "-json", "-tags=arcadedb_integration", "-count=1", "-coverprofile={coverage_profile}", "./internal/docfields/"]),
         ("arcadedb_mcp_live", "live", False, ["go", "test", "-race", "-json", "-tags=arcadedb_integration", "-count=1", "-run", "^TestAgentMemoryMCPLive", "./cmd/arcadedb-mcp/"]),
         ("aura_memory_latency_live", "live", False, ["go", "test", "-race", "-json", "-tags=arcadedb_integration", "-count=1", "-run", "^TestAgentMemoryCLILiveSearchP95$", "./cmd/aura/"]),
         ("arcadedb_purge_live", "live", False, ["go", "test", "-race", "-json", "-tags=arcadedb_integration", "-count=1", "-run", "^TestArcadeMemoryPurgeLive", "./cmd/aura/"]),
@@ -134,16 +135,20 @@ def default_manifest() -> dict[str, Any]:
             },
         }
     )
-    scenarios.append(
-        {
-            "id": "arcadedb_package_coverage",
-            "tier": "live",
-            "dimension": "operability_coverage",
-            "points": 4,
-            "polarity": "positive",
-            "evidence": {"kind": "coverage", "suite": "arcadedb_live", "minimum_percent": 85.0},
-        }
-    )
+    # Each package is scored on its own denominator, never a sum: internal/docfields (the
+    # documents' fields, notes and trash) reads and writes only through ArcadeDB, so this profile
+    # is the one that reaches it (2026-12-05: 89.7% live against 32% in the unit tier).
+    for scenario_id, suite_id in (("arcadedb_package_coverage", "arcadedb_live"), ("docfields_package_coverage", "docfields_live")):
+        scenarios.append(
+            {
+                "id": scenario_id,
+                "tier": "live",
+                "dimension": "operability_coverage",
+                "points": 2,
+                "polarity": "positive",
+                "evidence": {"kind": "coverage", "suite": suite_id, "minimum_percent": 85.0},
+            }
+        )
     return {
         "schema_id": SCHEMA_ID,
         "revision": REVISION,
@@ -159,7 +164,7 @@ def default_manifest() -> dict[str, Any]:
             "embeddinggemma_768": ["embeddinggemma_returns_768_dimensions"],
             "cross_lingual_hybrid": ["cross_lingual_hybrid_ranks_the_target_first"],
             "explicit_abstention": ["nonexistent_fact_abstains_explicitly"],
-            "package_coverage_85": ["arcadedb_package_coverage"],
+            "package_coverage_85": ["arcadedb_package_coverage", "docfields_package_coverage"],
             "bounded_p95": ["live_mcp_bounded_p95"],
         },
     }

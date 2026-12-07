@@ -271,7 +271,7 @@ ensure_edge_channel_env() {
   case "$(env_value AURA_IMAGE)" in
     *:edge)
       ensure_env_default AURA_PULL_POLICY always
-      # caddy, ingest and arcadedb-mcp are repo-built images whose compose
+      # caddy, ingest, arcadedb-mcp and crm are repo-built images whose compose
       # pull_policy defaults to `never`: without a published pin AND `always` a
       # fresh appliance tries to `docker build` them against a payload that has
       # no build context and dies (measured 2026-08-31 for caddy and ingest on
@@ -285,6 +285,8 @@ ensure_edge_channel_env() {
       ensure_env_default AURA_INGEST_PULL_POLICY always
       ensure_env_default AURA_ARCADEDB_MCP_IMAGE ghcr.io/chetto1983/aura-arcadedb-mcp:edge
       ensure_env_default AURA_ARCADEDB_MCP_PULL_POLICY always
+      ensure_env_default AURA_CRM_IMAGE ghcr.io/chetto1983/aura-crm:edge
+      ensure_env_default AURA_CRM_PULL_POLICY always
       # The per-identity box and its egress sidecar are repo-built too, but they
       # are NOT compose services -- the daemon creates them per identity -- so
       # they escaped the pin above and defaulted to the bare local names
@@ -439,8 +441,16 @@ ensure_internal_env_secrets() {
   ensure_generated_env_secret ARCADEDB_APP_PASSWORD 32
   ensure_generated_env_secret AURA_ARCADEDB_TENANT_SECRET 32
   ensure_generated_env_secret SEARXNG_SECRET 32
-  # Gofer seals stored mail credentials with it; appliance_posture.sh adds it on an update.
+  # Gofer seals stored mail credentials with it, and the team CRM (aura-crm) has its own database
+  # role and Laravel key; appliance_posture.sh adds all three on an update.
   ensure_generated_env_secret AURA_GOFER_SECRET_KEY 32
+  ensure_generated_env_secret AURA_CRM_DB_PASSWORD 32
+  # The CRM's own Garage key, in Garage's form (GK and 24 hex): its files' bucket.
+  ensure_generated_env_secret AURA_CRM_OBJECTSTORE_ACCESS_KEY 12 GK
+  ensure_generated_env_secret AURA_CRM_OBJECTSTORE_SECRET_KEY 32
+  # The base64: form `php artisan key:generate` writes: 32 random bytes, which Laravel's
+  # AES-256-CBC cipher requires.
+  [ -n "$(env_value AURA_CRM_APP_KEY)" ] || set_env_value AURA_CRM_APP_KEY "base64:$(openssl rand -base64 32)"
   ensure_objectstore_env_secrets
   ensure_embed_provenance
   ensure_env_default ARCADEDB_APP_USER "aura_memory"

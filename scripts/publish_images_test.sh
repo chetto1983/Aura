@@ -88,7 +88,7 @@ removed_tags() { sed -n 's/^docker image rm \([^ ]*\)$/\1/p' "$calls" | sort; }
 : >"$calls"
 main HEAD >"$fixture/out" || fail "a clean publish failed: $(tail -5 "$calls")"
 pushes="$(grep -c '^docker push ' "$calls")"
-[[ "$pushes" == 9 ]] || fail "expected 9 per-commit pushes, saw $pushes"
+[[ "$pushes" == 10 ]] || fail "expected 10 per-commit pushes, saw $pushes"
 last_push="$(grep -n '^docker push ' "$calls" | tail -1 | cut -d: -f1)"
 first_move="$(grep -n '^docker buildx imagetools create' "$calls" | head -1 | cut -d: -f1)"
 ((last_push < first_move)) || fail "a moving tag moved before every per-commit tag was pushed"
@@ -98,7 +98,7 @@ grep -q '^docker build .*--build-arg VCS_REF=0123456789abcdef0123456789abcdef012
   fail "aura was not stamped with its commit"
 week="$(command bash "$repo_root/scripts/apt_week.sh")"
 [[ "$week" =~ ^[0-9]{4}-W[0-9]{2}$ ]] || fail "scripts/apt_week.sh printed $week, not an ISO week"
-for dir in aura aura-ingest aura-sandbox aura-egress caddy; do
+for dir in aura aura-ingest aura-crm aura-sandbox aura-egress caddy; do
   grep -q "^docker build .*/docker/${dir}/Dockerfile .*--build-arg APT_WEEK=${week} -t " "$calls" ||
     fail "docker/${dir} was not built with this week's package refresh"
 done

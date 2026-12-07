@@ -37,6 +37,7 @@ import (
 	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/documents"
 	"github.com/chetto1983/aura/internal/envutil"
+	"github.com/chetto1983/aura/internal/identity"
 	"github.com/chetto1983/aura/internal/mcp"
 	"github.com/chetto1983/aura/internal/sandbox/usersandbox"
 	"github.com/chetto1983/aura/internal/swarm"
@@ -369,6 +370,9 @@ func buildRegistryWithMCP(
 		handles.BrowserBox = sandboxRouter
 	}
 	handles.Browser = &browsercontrol.Registry{}
+	if pool != nil {
+		handles.Admins = identity.New(pool)
+	}
 	if len(mcpServers) == 0 && len(mcpPolicies) == 0 {
 		return reg, handles, nil, nil
 	}

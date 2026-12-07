@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useBeforeUnload, useBlocker, useSearchParams } from 'react-router';
-import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { DetailFields } from './DetailFields';
 import { formDiff, formWithDiff } from './detailModel';
 import { detailNames } from './detailNames';
 import { DocumentHistory } from './DocumentHistory';
 import { DocumentContent } from './DocumentContent';
+import { DocumentDuplicates } from './DocumentDuplicates';
+import { DocumentNotes } from './DocumentNotes';
 import { DocumentPreview } from './DocumentPreview';
+import { DocumentSimilar } from './DocumentSimilar';
 import {
   fetchDocument,
   isEmptyDiff,
@@ -19,11 +22,13 @@ import {
   type FieldValue,
   type FieldsDiff,
 } from './documentsApi';
+import { trashDocument, type TrashedDocument } from './trashApi';
 import { useDocumentLists } from './useDocumentLists';
 import { fetchNeighbors, type DocumentNeighbor } from './documentNeighbors';
 import { readDocumentQuery } from './documentRoute';
 import { useWideView } from './useWideView';
 import { useCapabilities } from '@/admin/useAdmin';
+import { ariaKeys, useShortcuts } from '@/lib/shortcuts';
 import { PreviewCloseGuardContext } from '@/chat/artifacts/renderers/previewCloseGuardContext';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -34,6 +39,8 @@ export interface DocumentDetailProps {
   readonly id: string;
   readonly onClose: () => void;
   readonly onOpen: (id: string, offset?: number) => void;
+  /** The document went to the trash: the page leaves it and offers the undo. */
+  readonly onTrashed: (doc: TrashedDocument) => void;
 }
 const EMPTY_DIFF: FieldsDiff = { set: [], remove: [] };
 
@@ -73,6 +80,7 @@ function DetailPage({
   identity,
   onClose,
   onOpen,
+  onTrashed,
 }: Omit<DocumentDetailProps, 'id'> & { readonly doc: Detail; readonly identity: string }) {
   const { t, i18n } = useTranslation();
   const client = useQueryClient();
@@ -185,6 +193,43 @@ function DetailPage({
       if (!signal.aborted) await refresh();
     });
   };
+  const toTrash = () => {
+    guarded(() => {
+      run(async (signal) => {
+        const trashed = await trashDocument(doc.id);
+        if (signal.aborted) return;
+        allowNavigation.current = true;
+        try {
+          onTrashed(trashed);
+        } finally {
+          allowNavigation.current = false;
+        }
+        void refresh();
+      });
+    });
+  };
+  const canSave = dirty && !busy && !lists.failed;
+  const step = (to: 'previous' | 'next') => {
+    const target = neighbors.data?.[to];
+    if (busy || !target) return;
+    guarded(() => {
+      go(target);
+    });
+  };
+  useShortcuts('documents.detail', {
+    previous: () => {
+      step('previous');
+    },
+    next: () => {
+      step('next');
+    },
+    save: () => {
+      if (canSave) save(false);
+    },
+    back: () => {
+      guarded(onClose);
+    },
+  });
   const cancel = () => {
     setPending(null);
     if (blocker.state === 'blocked') blocker.reset();
@@ -205,6 +250,7 @@ function DetailPage({
               guarded(onClose);
             }}
             className="inline-flex min-h-[44px] items-center gap-1 text-sm text-info"
+            aria-keyshortcuts={ariaKeys('documents.detail', 'back')}
           >
             <ArrowLeft aria-hidden className="size-4" />
             {t('documents.detail.back')}
@@ -217,11 +263,10 @@ function DetailPage({
           <Button
             variant="outline"
             aria-label={t('documents.detail.previous')}
+            aria-keyshortcuts={ariaKeys('documents.detail', 'previous')}
             disabled={busy || !neighbors.data?.previous}
             onClick={() => {
-              guarded(() => {
-                go(neighbors.data?.previous);
-              });
+              step('previous');
             }}
           >
             <ArrowLeft aria-hidden className="size-4" />
@@ -229,11 +274,10 @@ function DetailPage({
           <Button
             variant="outline"
             aria-label={t('documents.detail.next')}
+            aria-keyshortcuts={ariaKeys('documents.detail', 'next')}
             disabled={busy || !neighbors.data?.next}
             onClick={() => {
-              guarded(() => {
-                go(neighbors.data?.next);
-              });
+              step('next');
             }}
           >
             <ArrowRight aria-hidden className="size-4" />
@@ -249,7 +293,8 @@ function DetailPage({
           </Button>
           <Button
             variant="outline"
-            disabled={!dirty || busy || lists.failed}
+            disabled={!canSave}
+            aria-keyshortcuts={ariaKeys('documents.detail', 'save')}
             onClick={() => {
               save(false);
             }}
@@ -263,6 +308,16 @@ function DetailPage({
             }}
           >
             {t('documents.detail.reviewNext')}
+          </Button>
+          <Button
+            variant="outline"
+            aria-label={t('documents.trash.moveToTrash')}
+            title={t('documents.trash.moveToTrash')}
+            disabled={busy}
+            className="text-danger"
+            onClick={toTrash}
+          >
+            <Trash2 aria-hidden className="size-4" />
           </Button>
         </div>
       </header>
@@ -298,10 +353,12 @@ function DetailPage({
           onValueChange={setTab}
           className="min-h-0 flex-1 gap-0"
         >
-          <TabsList className="mx-4 my-2 max-w-full shrink-0">
+          <TabsList className="mx-4 my-2 max-w-[calc(100%-2rem)] shrink-0 overflow-x-auto">
             <TabsTrigger value="details">{t('documents.detail.details')}</TabsTrigger>
             <TabsTrigger value="content">{t('documents.detail.content')}</TabsTrigger>
             <TabsTrigger value="history">{t('documents.detail.history')}</TabsTrigger>
+            <TabsTrigger value="similar">{t('documents.detail.similar')}</TabsTrigger>
+            <TabsTrigger value="notes">{t('documents.detail.notes')}</TabsTrigger>
             <TabsTrigger value="preview" className="lg:hidden">
               {t('documents.detail.preview')}
             </TabsTrigger>
@@ -323,10 +380,17 @@ function DetailPage({
                 <TabsContent value="history">
                   <DocumentHistory doc={doc} names={shown} />
                 </TabsContent>
+                <TabsContent value="notes">
+                  <DocumentNotes id={doc.id} />
+                </TabsContent>
+                <TabsContent value="similar">
+                  <DocumentSimilar id={doc.id} />
+                </TabsContent>
                 <TabsContent value="details">
                   <p className="mb-4 break-all text-xs text-text-muted">
                     {t('documents.detail.storedFilename')}: {doc.file_name}
                   </p>
+                  <DocumentDuplicates duplicates={doc.duplicates} />
                   {lists.settled ? (
                     <DetailFields
                       doc={doc}

@@ -40,7 +40,7 @@ move_image_registry() { :; }
 sync_payload() { UPDATER_CHANGED=0; }
 relink_enabled_units() { :; }
 retire_env_keys() { :; }
-ensure_cloudflared_edge_env() { :; }
+ensure_edge_sidecar_env() { :; }
 bash() { [[ "$1" == scripts/appliance_posture.sh ]] || fail "unexpected bash $*"; }
 restart_payload_readers() { :; }
 remove_superseded_images() { :; }
@@ -403,7 +403,7 @@ bad_record_case() {
 )
 (
   PAYLOAD=0 && new_case record-whole
-  printf '%s\n' 'arcadedb-mcp image-800' 'aura-pim-mcp image-800' 'whatsapp image-800' 'aura-gofer image-800' >"$record"
+  printf '%s\n' 'arcadedb-mcp image-800' 'aura-pim-mcp image-800' 'whatsapp image-800' 'aura-gofer image-800' 'aura-crm image-800' >"$record"
   echo 950 >created-aura-pim-mcp
   apply
   expect_restarts 1 "a whole record that names the PIM's image before it moved"
@@ -411,7 +411,7 @@ bad_record_case() {
 )
 (
   PAYLOAD=0 && new_case record-whole-unmoved
-  printf '%s\n' 'arcadedb-mcp image-800' 'aura-pim-mcp image-950' 'whatsapp image-800' 'aura-gofer image-800' >"$record"
+  printf '%s\n' 'arcadedb-mcp image-800' 'aura-pim-mcp image-950' 'whatsapp image-800' 'aura-gofer image-800' 'aura-crm image-800' >"$record"
   echo 950 >created-aura-pim-mcp
   apply
   expect_restarts 0 "a whole record that names the PIM's image as it runs now"

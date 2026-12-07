@@ -5,14 +5,41 @@ Notable changes to Aura, newest first. Each section is also the text of its
 
 ## Unreleased
 
-### Craft apps updated, PdfCraft one release behind
+### A team CRM the agent writes as each person
 
-- GridCraft 0.20.0, WordCraft 0.19.1 and DeckCraft 0.20.0 replace 0.19.1, 0.18.1 and 0.18.1, in
-  the cockpit and as the agent's tools. PdfCraft moves to 0.22.0, not 0.23.1: from 0.23.0 a PDF
-  opened in the cockpit is no longer saved back to the library
-  ([storytold/pdfcraft#9005](https://github.com/storytold/pdfcraft/issues/9005)). FilmCraft stays
-  at 0.17.1: from 0.19.0 its web build refuses H.264 exports, 0.21.0 included. PhotoCraft has
-  only release candidates.
+- Relaticle 3.14.1 now runs on the appliance as one CRM the whole team shares. Install `crm` from
+  the cockpit's catalog. The agent reads and writes contacts, companies, deals, tasks and notes as
+  the person it works for, and Relaticle names that person as the writer of each record. Creates
+  and updates run without asking; a delete waits for your card, which names the record it
+  removes. Relaticle's email tools are left out.
+- Each person is signed in with the token Aura already gives its own sidecars. The first time a
+  person is seen, the CRM creates their user and makes them a member of the team workspace.
+- The CRM speaks Italian: field names, pipeline stages and validation errors. A few "not found"
+  messages are still in English, because Relaticle writes them in its code.
+- Before it adds a contact or a company, the agent looks it up by email, website or name, so asking
+  twice does not make a second record.
+- A person you add can use their memory and the CRM from their first message. Until now their
+  agent waited up to five minutes, answering that the person had not authorized the server.
+- Its data is a database of its own in Aura's Postgres, and the nightly backup dumps it beside
+  Aura's own. [Backup and restore](docs/BACKUP-RESTORE.md) says how to restore it. Files uploaded
+  to the CRM are not in the backup yet. Its image is updated like the others, and on an appliance
+  installed before the CRM, the first update creates the CRM's secrets.
+
+### Memory speaks MCP 2026-07-28
+
+- The memory server now answers the stateless 2026-07-28 protocol, as calendar, mail and whatsapp
+  already did; clients still on the 2025-11-25 handshake keep working.
+- An external MCP client (Claude Code, say) no longer has a session id, so the facts it writes are
+  attributed to its OAuth client rather than to one session. Aura's own writes are unchanged.
+
+### Craft apps updated
+
+- GridCraft 0.20.0, PdfCraft 0.23.2, WordCraft 0.20.0 and DeckCraft 0.20.0 replace 0.19.1,
+  0.21.1, 0.18.1 and 0.18.1, in the cockpit and as the agent's tools. PdfCraft skips 0.23.0 and
+  0.23.1: a PDF opened in the cockpit was no longer saved back to the library
+  ([storytold/pdfcraft#9005](https://github.com/storytold/pdfcraft/issues/9005)), and 0.23.2
+  saves it again. FilmCraft stays at 0.17.1: from 0.19.0 its web build refuses H.264 exports,
+  0.21.0 included. PhotoCraft has only release candidates.
 - WordCraft now offers a free download when a document uses a font it lacks, with a box to stop
   asking.
 

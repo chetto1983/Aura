@@ -58,7 +58,7 @@ func TestAgentMemoryCLILiveSearchP95(t *testing.T) {
 			t.Errorf("close live Memory token issuer: %v", err)
 		}
 	})
-	token, err := issuer.AccessToken(identityCtx, memoryLatencyResource, identityctx.IdentityID(identityCtx))
+	token, err := issuer.AccessToken(identityCtx, memoryLatencyResource, identityctx.IdentityID(identityCtx), webauth.MCPProfile{})
 	if err != nil {
 		t.Fatalf("issue live Memory access token: %v", err)
 	}

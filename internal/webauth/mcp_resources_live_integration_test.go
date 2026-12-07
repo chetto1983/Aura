@@ -70,7 +70,7 @@ func newLiveTokenIssuer(t *testing.T) *LiveMCPTokenIssuer {
 
 func liveSubjectToken(t *testing.T, tokens *LiveMCPTokenIssuer, resource, subject string) string {
 	t.Helper()
-	token, err := tokens.AccessToken(t.Context(), resource, subject)
+	token, err := tokens.AccessToken(t.Context(), resource, subject, MCPProfile{})
 	if err != nil {
 		t.Fatalf("issue production Authula token for %s: %v", resource, err)
 	}
@@ -92,6 +92,13 @@ func testLiveCalendarIsolation(t *testing.T, tokens *LiveMCPTokenIssuer) {
 
 func openLiveResourceSessionWithToken(t *testing.T, resource, token, name string) *sdkmcp.ClientSession {
 	t.Helper()
+	return openLiveResourceSessionWithHeaders(t, resource, token, name, nil)
+}
+
+// openLiveResourceSessionWithHeaders is openLiveResourceSessionWithToken with headers sent on every
+// request, as a mount's HeaderFunc sends them (internal/agent/mcptools/bridge_actor.go).
+func openLiveResourceSessionWithHeaders(t *testing.T, resource, token, name string, headers map[string]string) *sdkmcp.ClientSession {
+	t.Helper()
 	managed := auramcp.ManagedServer{
 		Type:  auramcp.ServerTypeStreamableHTTP,
 		URL:   resource,
@@ -100,7 +107,9 @@ func openLiveResourceSessionWithToken(t *testing.T, resource, token, name string
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
 	defer cancel()
-	session, err := auramcp.OpenSDKSession(ctx, name, managed, auramcp.EgressPolicy{}, auramcp.SessionOptions{})
+	session, err := auramcp.OpenSDKSession(ctx, name, managed, auramcp.EgressPolicy{}, auramcp.SessionOptions{
+		HeaderFunc: func(context.Context) map[string]string { return headers },
+	})
 	if err != nil {
 		t.Fatalf("initialize %s at %s: %v", name, resource, err)
 	}

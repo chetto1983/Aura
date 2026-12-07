@@ -91,12 +91,12 @@ bash "$repo_root/deploy/aura-image-update.sh" >"$fixture/rerun-output"
 cmp "$INSTALL_DIR/.env" "$fixture/first.env"
 # Exercise the migration itself on custom and pinned installs without advancing their stack.
 source "$repo_root/deploy/aura-image-update.sh"
-printf 'AURA_IMAGE=ghcr.io/example/aura:edge\nAURA_CLOUDFLARED_IMAGE=custom/image:pinned\nAURA_CLOUDFLARED_PULL_POLICY=missing\n' >"$INSTALL_DIR/.env"
+printf 'AURA_IMAGE=ghcr.io/example/aura:edge\nAURA_CLOUDFLARED_IMAGE=custom/image:pinned\nAURA_CLOUDFLARED_PULL_POLICY=missing\nAURA_CRM_IMAGE=custom/crm:pinned\nAURA_CRM_PULL_POLICY=missing\n' >"$INSTALL_DIR/.env"
 cp "$INSTALL_DIR/.env" "$fixture/custom.env"
-ensure_cloudflared_edge_env
+ensure_edge_sidecar_env
 cmp "$INSTALL_DIR/.env" "$fixture/custom.env"
 printf 'AURA_IMAGE=ghcr.io/example/aura:v1\n' >"$INSTALL_DIR/.env"
 cp "$INSTALL_DIR/.env" "$fixture/pinned.env"
-ensure_cloudflared_edge_env
+ensure_edge_sidecar_env
 cmp "$INSTALL_DIR/.env" "$fixture/pinned.env"
 echo 'ok: old edge appliance migrates after payload reexec, pulls/starts healthy sidecar; rerun, volumes, metadata and explicit pins preserved'

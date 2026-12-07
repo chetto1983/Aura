@@ -24,13 +24,11 @@ RUN npm run build
 # PdfCraft's, WordCraft's and DeckCraft's official web releases carry the `?host=parent` bridge and
 # need no change, so their zips go in as they are, pinned by version and SHA-256: nothing is fetched
 # at run time. The wasm and its glue are gzipped here because nothing in front of aura compresses: aura
-# sends the .gz to a browser that accepts it (internal/staticapp). PdfCraft stays at v0.22.0: from
-# v0.23.0 a file the host opens is saved through the browser's save picker and never reaches the
-# host (storytold/pdfcraft#9005, docs/superpowers/verification/2026-12-01-craft-apps-upgrade.md).
+# sends the .gz to a browser that accepts it (internal/staticapp).
 FROM alpine:3.24 AS craft-official
 ADD --checksum=sha256:0ae1cc078775c692fcdb1f034367024d56f41cd143d9e47086f1b63796f07e4e https://github.com/storytold/gridcraft/releases/download/v0.20.0/gridcraft-web-0.20.0.zip /tmp/gridcraft.zip
-ADD --checksum=sha256:5da6db0d6d0d5ae517e9bb62c39eb57285f8befd81ef6555e9a807ccf5da5954 https://github.com/storytold/pdfcraft/releases/download/v0.22.0/pdfcraft-web-0.22.0.zip /tmp/pdfcraft.zip
-ADD --checksum=sha256:4124c4979e85619f00c12129b87164c841befeffafd752ab07cfe6ddc02a051a https://github.com/storytold/wordcraft/releases/download/v0.19.1/wordcraft-web-0.19.1.zip /tmp/wordcraft.zip
+ADD --checksum=sha256:b5e754838b000e4ad1633cfe9f73b268a3a1dc905ffcfbfdbadd530c9358dedb https://github.com/storytold/pdfcraft/releases/download/v0.23.2/pdfcraft-web-0.23.2.zip /tmp/pdfcraft.zip
+ADD --checksum=sha256:9a3844d9e7da72a835156cb6bcdef892620950940ec4d29e71cc42fbcddb6598 https://github.com/storytold/wordcraft/releases/download/v0.20.0/wordcraft-web-0.20.0.zip /tmp/wordcraft.zip
 ADD --checksum=sha256:43df09982a8472b7abf3519b9018c049f3b5024e77f7983ed7fd9644860e0551 https://github.com/storytold/deckcraft/releases/download/v0.20.0/deckcraft-web-0.20.0.zip /tmp/deckcraft.zip
 RUN set -eu; \
     mkdir /apps; \
@@ -46,7 +44,7 @@ FROM dxflrs/garage:v2.6.0 AS garagebin
 
 # A named stage, not a COPY --from image: Dependabot parses FROM lines only. Same uv as the box
 # (docker/aura-sandbox/Dockerfile), so the daemon's and the box's shell work agree.
-FROM ghcr.io/astral-sh/uv:0.13.10@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f AS uv
+FROM ghcr.io/astral-sh/uv:0.13.13@sha256:b22461f453ec935bce4a4c3f81f6a0b108868936a28d19ba268187a561bb27af AS uv
 
 # The appliance payload -- compose files, the updater and its units, sidecar config -- travels
 # INSIDE this image so an edge machine converges on it with no operator:

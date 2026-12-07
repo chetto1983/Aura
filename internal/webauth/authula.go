@@ -296,9 +296,10 @@ func (p *Provider) Handler() http.Handler {
 }
 
 // ConfigureMCPOAuth attaches the MCP authorization server to the authenticated
-// cockpit session validator and its externally reachable callback base URL.
-func (p *Provider) ConfigureMCPOAuth(validator *Validator, publicURL string) error {
-	oauthServer, err := newOAuthServer(publicURL, p.tokens, validator)
+// cockpit session validator, its externally reachable callback base URL, and the
+// lookup that names each token's person.
+func (p *Provider) ConfigureMCPOAuth(validator *Validator, publicURL string, profiles MCPProfileLookup) error {
+	oauthServer, err := newOAuthServer(publicURL, p.tokens, validator, profiles)
 	if err != nil {
 		return err
 	}
