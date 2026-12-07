@@ -91,106 +91,110 @@ export function CRMOverview({ onEntity, onPipeline, onMine }: Props) {
   const rows = stageRows(data, stages.data.options);
   const widest = Math.max(1, ...rows.map((row) => row.amount));
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 py-4">
-      <p className="text-xs text-text-muted">
-        {t('crm.overview.asOf', { day: formatDay(data.as_of.date, i18n.language) })}
-      </p>
-      <ul className="grid max-w-4xl grid-cols-2 gap-3 md:grid-cols-4">
-        <Tile
-          label={t('crm.tabs.people')}
-          value={String(data.people.total)}
-          onOpen={() => {
-            onEntity('people');
-          }}
-        />
-        <Tile
-          label={t('crm.tabs.companies')}
-          value={String(data.companies.total)}
-          onOpen={() => {
-            onEntity('companies');
-          }}
-        />
-        <Tile
-          label={t('crm.tabs.opportunities')}
-          value={String(data.opportunities.total)}
-          onOpen={onPipeline}
-        />
-        <Tile
-          label={t('crm.overview.value')}
-          value={amount(data.opportunities.total_pipeline_value)}
-          onOpen={onPipeline}
-        />
-      </ul>
-
-      <section aria-label={t('crm.overview.stages')} className="flex max-w-4xl flex-col gap-2">
-        <h2 className="text-sm font-semibold text-text">{t('crm.overview.stages')}</h2>
-        <table className="w-full text-sm">
-          <thead className="sr-only">
-            <tr>
-              <th scope="col">{t('crm.overview.stage')}</th>
-              <th scope="col">{t('crm.overview.deals')}</th>
-              <th scope="col">{t('crm.overview.amount')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.name} className={optionColorClass(row.color)}>
-                <th scope="row" className="w-56 py-1 pr-3 text-left font-normal text-text">
-                  <span className="flex items-center gap-2">
-                    <span aria-hidden="true" className="aura-crm-dot" />
-                    {row.name}
-                  </span>
-                </th>
-                <td className="py-1 pr-3">
-                  <span className="flex items-center gap-2">
-                    <span className="w-6 text-right text-text-muted tabular-nums">{row.count}</span>
-                    <span aria-hidden="true" className="h-2 flex-1 rounded-r-[4px] bg-surface-3">
-                      <span
-                        className="aura-crm-bar block h-2 rounded-r-[4px]"
-                        style={{ width: `${String((row.amount / widest) * 100)}%` }}
-                      />
-                    </span>
-                  </span>
-                </td>
-                <td className="w-28 py-1 text-right text-text tabular-nums">
-                  {amount(row.amount)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {data.opportunities.truncated && (
-          <p className="text-xs text-text-muted">{t('crm.overview.truncated')}</p>
-        )}
-      </section>
-
-      <section aria-label={t('crm.overview.tasks')} className="flex max-w-4xl flex-col gap-2">
-        <h2 className="text-sm font-semibold text-text">{t('crm.overview.tasks')}</h2>
-        {mine.error !== null ? (
-          <p role="alert" className="text-sm text-danger">
-            {crmErrorText(mine.error, t)}
-          </p>
-        ) : (
-          <ul className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            {DUE_GROUPS.filter((group) => group !== 'later' && group !== 'none').map((group) => (
-              <Tile
-                key={group}
-                label={t(`crm.mine.groups.${group}`)}
-                value={
-                  mine.groups === undefined ? '…' : String(mine.groups.get(group)?.length ?? 0)
-                }
-                onOpen={onMine}
-              />
-            ))}
-          </ul>
-        )}
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-4">
+      <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
         <p className="text-xs text-text-muted">
-          {t('crm.overview.team', {
-            overdue: data.tasks.overdue,
-            week: data.tasks.due_this_week,
-          })}
+          {t('crm.overview.asOf', { day: formatDay(data.as_of.date, i18n.language) })}
         </p>
-      </section>
+        <ul className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <Tile
+            label={t('crm.tabs.people')}
+            value={String(data.people.total)}
+            onOpen={() => {
+              onEntity('people');
+            }}
+          />
+          <Tile
+            label={t('crm.tabs.companies')}
+            value={String(data.companies.total)}
+            onOpen={() => {
+              onEntity('companies');
+            }}
+          />
+          <Tile
+            label={t('crm.tabs.opportunities')}
+            value={String(data.opportunities.total)}
+            onOpen={onPipeline}
+          />
+          <Tile
+            label={t('crm.overview.value')}
+            value={amount(data.opportunities.total_pipeline_value)}
+            onOpen={onPipeline}
+          />
+        </ul>
+
+        <section aria-label={t('crm.overview.stages')} className="flex flex-col gap-2">
+          <h2 className="text-sm font-semibold text-text">{t('crm.overview.stages')}</h2>
+          <table className="w-full text-sm">
+            <thead className="sr-only">
+              <tr>
+                <th scope="col">{t('crm.overview.stage')}</th>
+                <th scope="col">{t('crm.overview.deals')}</th>
+                <th scope="col">{t('crm.overview.amount')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.name} className={optionColorClass(row.color)}>
+                  <th scope="row" className="w-56 py-1 pr-3 text-left font-normal text-text">
+                    <span className="flex items-center gap-2">
+                      <span aria-hidden="true" className="aura-crm-dot" />
+                      {row.name}
+                    </span>
+                  </th>
+                  <td className="py-1 pr-3">
+                    <span className="flex items-center gap-2">
+                      <span className="w-6 text-right text-text-muted tabular-nums">
+                        {row.count}
+                      </span>
+                      <span aria-hidden="true" className="h-2 flex-1 rounded-r-[4px] bg-surface-3">
+                        <span
+                          className="aura-crm-bar block h-2 rounded-r-[4px]"
+                          style={{ width: `${String((row.amount / widest) * 100)}%` }}
+                        />
+                      </span>
+                    </span>
+                  </td>
+                  <td className="w-28 py-1 text-right text-text tabular-nums">
+                    {amount(row.amount)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {data.opportunities.truncated && (
+            <p className="text-xs text-text-muted">{t('crm.overview.truncated')}</p>
+          )}
+        </section>
+
+        <section aria-label={t('crm.overview.tasks')} className="flex flex-col gap-2">
+          <h2 className="text-sm font-semibold text-text">{t('crm.overview.tasks')}</h2>
+          {mine.error !== null ? (
+            <p role="alert" className="text-sm text-danger">
+              {crmErrorText(mine.error, t)}
+            </p>
+          ) : (
+            <ul className="grid grid-cols-2 gap-3 md:grid-cols-4">
+              {DUE_GROUPS.filter((group) => group !== 'later' && group !== 'none').map((group) => (
+                <Tile
+                  key={group}
+                  label={t(`crm.mine.groups.${group}`)}
+                  value={
+                    mine.groups === undefined ? '…' : String(mine.groups.get(group)?.length ?? 0)
+                  }
+                  onOpen={onMine}
+                />
+              ))}
+            </ul>
+          )}
+          <p className="text-xs text-text-muted">
+            {t('crm.overview.team', {
+              overdue: data.tasks.overdue,
+              week: data.tasks.due_this_week,
+            })}
+          </p>
+        </section>
+      </div>
     </div>
   );
 }
