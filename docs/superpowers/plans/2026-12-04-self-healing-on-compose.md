@@ -173,7 +173,7 @@ Prometheus rules tested with promtool; Docker Compose; bash (updater, installer)
   - `stackhealth.FoldService(name string) string`, which returns the name when it is in the fixed list, else `"other"`.
   - The interval is 30 s.
 
-- [ ] **Step 1: Failing tests.**
+- [x] **Step 1: Failing tests.**
   - `TestServicesListMatchesCompose`: the fixed list equals the `services:` keys of `compose.yaml`.
   - `TestFoldServiceFoldsUnknownNamesToOther`.
   - `TestContainerObserverExportsHealthAndStart`: with a fake Docker of three containers (`healthy`, no health, `exited`), the gauges read `state="healthy"`, `state="none"` and `state="stopped"`, each with the container's `StartedAt` as Unix seconds.
@@ -184,15 +184,15 @@ Prometheus rules tested with promtool; Docker Compose; bash (updater, installer)
     - `restart_loop_fires_above_five_an_hour`;
     - `update_restarts_stay_below_the_loop_threshold`, with three restarts in an hour;
     - `unhealthy_for_five_minutes_fires`.
-- [ ] **Step 2: Run them.** Expected: FAIL.
-- [ ] **Step 3: Implement.**
+- [x] **Step 2: Run them.** Expected: FAIL.
+- [x] **Step 3: Implement.**
   - **The project.** The observer finds the container named `aura` and reads its project label.
   - **The listing.** It lists `All: true` with that project filter. It reads health only while a container is running: a stopped container keeps a stale `unhealthy`, measured 2026-12-04 in `internal/localsidecars`. It folds `com.docker.compose.service` through `FoldService`.
   - **The wiring.** It is wired after the disk observer, never on the boot's critical path.
   - **The rules** go in a new group with `severity: ticket`, each with a runbook line. Add the package at the 85% floor.
-- [ ] **Step 4: Run tests.** Run `GO 'go test -race -count=1 ./internal/stackhealth/ ./internal/obs/'`, the `cmd/aura` observability wiring tests, and `GO 'make observability-check'` (promtool). Expected: PASS.
-- [ ] **Step 5: Commit** (`feat(obs): aura exports its stack's container health and start times`).
-- [ ] **Step 6: E2E on the VM.**
+- [x] **Step 4: Run tests.** Run `GO 'go test -race -count=1 ./internal/stackhealth/ ./internal/obs/'`, the `cmd/aura` observability wiring tests, and `GO 'make observability-check'` (promtool). Expected: PASS.
+- [x] **Step 5: Commit** (`feat(obs): aura exports its stack's container health and start times`).
+- [x] **Step 6: E2E on the VM.**
   - From Prometheus, check that `aura_container_health` lists every running service, each with one state at 1, and that `aura_container_started_at_seconds` matches `docker inspect`.
   - `docker restart aura-arcadedb-mcp` once; `changes(aura_container_started_at_seconds{container="arcadedb-mcp"}[10m])` becomes 1.
   - Record it, and stop for the operator.
@@ -206,22 +206,22 @@ Prometheus rules tested with promtool; Docker Compose; bash (updater, installer)
 **Interfaces:**
 - Consumes: Task 1's liveness probe on `aura`, and Task 2's metrics as evidence.
 
-- [ ] **Step 1: The probe inventory**, written into the task report before any label is set. For `aura-llm`, `aura-llama-decide`, `searxng`, `prometheus`, `aura-pim-mcp`, `whatsapp` and `aura-gofer`, read the probe's source (for the forks, their health handler) and record a verdict on the spec's three conditions.
+- [x] **Step 1: The probe inventory**, written into the task report before any label is set. For `aura-llm`, `aura-llama-decide`, `searxng`, `prometheus`, `aura-pim-mcp`, `whatsapp` and `aura-gofer`, read the probe's source (for the forks, their health handler) and record a verdict on the spec's three conditions.
   - A service labels only on three yeses.
   - `aura`, `arcadedb-mcp` and `aura-llama-embed` are labelled by the spec.
   - The spec's "not labelled" list stays unlabelled.
-- [ ] **Step 2: Failing test.** `TestAutohealWatchesOnlyTheLabelledServices`, a compose contract test. It asserts:
+- [x] **Step 2: Failing test.** `TestAutohealWatchesOnlyTheLabelledServices`, a compose contract test. It asserts:
   - the `autoheal` service has the exact environment, `network_mode: none`, a digest pin and `restart: unless-stopped`;
   - the set of services labelled `autoheal=true` equals the Step 1 list exactly;
   - none of the spec's "not labelled" services carries the label.
-- [ ] **Step 3: Run it.** Expected: FAIL.
-- [ ] **Step 4: Implement.**
+- [x] **Step 3: Run it.** Expected: FAIL.
+- [x] **Step 4: Implement.**
   - **The image.** Before this step the controller asks the operator for the download. Take autoheal's digest from the registry with `docker buildx imagetools inspect willfarrell/autoheal:1.1.0`; the inspect alone pulls nothing.
   - **The socket.** It is mounted as Aura's is.
   - **The labels** are set, the image is tracked, and `make payload-manifest` is run.
-- [ ] **Step 5: Run tests.** Run the compose contract tests, `bash scripts/payload_manifest_gate.sh`, and the three updater stub tests if the updater's service list changed. Expected: PASS.
-- [ ] **Step 6: Commit** (`feat(compose): autoheal restarts the labelled containers that hang`).
-- [ ] **Step 7: E2E on the VM.** Tell the operator first.
+- [x] **Step 5: Run tests.** Run the compose contract tests, `bash scripts/payload_manifest_gate.sh`, and the three updater stub tests if the updater's service list changed. Expected: PASS.
+- [x] **Step 6: Commit** (`feat(compose): autoheal restarts the labelled containers that hang`).
+- [x] **Step 7: E2E on the VM.** Tell the operator first.
   1. **A hung sidecar.** `docker exec aura-arcadedb-mcp kill -STOP 1`. Within its health window plus 5 s, autoheal restarts it (its log names it), and `aura_container_started_at_seconds{container="arcadedb-mcp"}` changes. Aura re-dials memory as on 2026-12-04, and `/readyz` returns to `ready`.
   2. **A hung Aura.** `docker exec aura kill -STOP 1`. Autoheal restarts `aura`, `/healthz` answers again, and the start time changes.
   3. **Memory down for 180 s** (Review Focus 5): `aura` is not restarted.
@@ -244,7 +244,7 @@ Prometheus rules tested with promtool; Docker Compose; bash (updater, installer)
   - `(*liveMCPMount).retryLate(ctx context.Context, name string, server mcp.ManagedServer)`;
   - `obs.FoldMCPServer(name string) string`.
 
-- [ ] **Step 1: Failing tests.**
+- [x] **Step 1: Failing tests.**
   - `TestLateMountDelaySchedule`, with the exact values above. Attempt 6 and attempt 100 are both 60 min.
   - `TestLateMountMountsWhenTheServerComesUp`: a fake mount fails twice, then succeeds. Mounted becomes true, one closer is recorded, `late_mounted` is counted once, and the loop ends.
   - `TestLateMountStopsWhenTheServerIsDisabled`: the runtime set drops the server between attempts, so no further attempt is made.
@@ -252,15 +252,15 @@ Prometheus rules tested with promtool; Docker Compose; bash (updater, installer)
   - `TestLateMountStopsOnClose`: `Close()` ends the loop with no goroutine leaked (goleak).
   - `TestRedialIsCounted`, in mcptools: a redial after a transport death counts `redialled`, and an exhausted redial counts `failed`.
   - `TestFoldMCPServer`: the four first-party names pass, and anything else becomes `other`.
-- [ ] **Step 2: Run them.** Expected: FAIL.
-- [ ] **Step 3: Implement.**
+- [x] **Step 2: Run them.** Expected: FAIL.
+- [x] **Step 3: Implement.**
   - `mount` gains a way to report failure, and `StartReconnect` hands each failed server to `retryLate` in its own goroutine, tied to `processCtx`.
   - Before each attempt, `retryLate` checks four things: the mount is not closed, the server is not already mounted, the server is still in `mcpRuntimeSet()`, and its owner context still resolves.
   - The boot loop's failure calls `onMountFailed` when it is set. `aura serve` sets it to hand the server to `liveMCPMount`, which then owns its closer.
   - Fix the stale "immutable registry" comments in `mount_retry.go` on touch.
-- [ ] **Step 4: Run tests.** Run `GO 'go test -race -count=1 -run "TestLateMount|TestRedialIsCounted|TestFoldMCPServer" ./cmd/aura/ ./internal/agent/mcptools/ ./internal/obs/'`, then `cmd/aura`'s MCP mount tests in full. Expected: PASS.
-- [ ] **Step 5: Commit** (`feat(mcp): a sidecar missing at start is mounted late, and reconnects are counted`).
-- [ ] **Step 6: E2E on the VM.** Tell the operator first.
+- [x] **Step 4: Run tests.** Run `GO 'go test -race -count=1 -run "TestLateMount|TestRedialIsCounted|TestFoldMCPServer" ./cmd/aura/ ./internal/agent/mcptools/ ./internal/obs/'`, then `cmd/aura`'s MCP mount tests in full. Expected: PASS.
+- [x] **Step 5: Commit** (`feat(mcp): a sidecar missing at start is mounted late, and reconnects are counted`).
+- [x] **Step 6: E2E on the VM.** Tell the operator first.
   1. **A late memory sidecar.** `docker stop aura-arcadedb-mcp`, then `docker restart aura`, and wait until `/healthz` answers. With memory down, `/readyz` is not ready. Then `docker start aura-arcadedb-mcp`. Within the schedule, the log shows "mcp live mounted" for memory with no Aura restart (Aura's start time is unchanged), `aura_mcp_reconnect_total{server="memory",outcome="late_mounted"}` is 1, and `/readyz` is `ready`.
   2. **A memory tool is used.** With the operator's go, one cockpit turn asks Aura something that uses a memory tool. The conversation's tool rows show the call succeeded.
   3. **The redial is counted.** `docker restart aura-arcadedb-mcp` makes `outcome="redialled"` count 1.
