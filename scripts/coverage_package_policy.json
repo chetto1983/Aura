@@ -107,6 +107,7 @@
     "github.com/chetto1983/aura/internal/skillacl": {"mode": "target"},
     "github.com/chetto1983/aura/internal/skilladapters": {"mode": "target"},
     "github.com/chetto1983/aura/internal/skills": {"mode": "target"},
+    "github.com/chetto1983/aura/internal/stackhealth": {"mode": "target"},
     "github.com/chetto1983/aura/internal/staticapp": {"mode": "target"},
     "github.com/chetto1983/aura/internal/steer": {"mode": "target"},
     "github.com/chetto1983/aura/internal/steer/steertest": {"mode": "target"},

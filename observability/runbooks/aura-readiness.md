@@ -1,6 +1,6 @@
 # Aura readiness and serving runbook
 
-Applies to `AuraServiceUnavailable`, `AuraListenerFailure`, `AuraSchedulerNoProgress`, `AuraResumeFailures`, `AuraDBErrorRateHigh`, and `AuraDBSaturation`.
+Applies to `AuraServiceUnavailable`, `AuraListenerFailure`, `AuraSchedulerNoProgress`, `AuraResumeFailures`, `AuraDBErrorRateHigh`, `AuraDBSaturation`, `AuraContainerRestartLoop`, and `AuraContainerUnhealthy`.
 
 ## Meaning
 
@@ -18,6 +18,7 @@ Open the linked panel on dashboard `aura-overview`. Filter only by catalog-owned
 4. For scheduler no-progress, confirm it is enabled and not intentionally draining. Preserve the durable queue; do not delete or replay jobs manually.
 5. For resume failures, preserve pause and operation records before retrying. Never reinvoke a terminal `indeterminate` mutation.
 6. For DB pressure, pause optional batch work and retention sweeps before changing connection limits.
+7. For a container ticket, the `container` label is the Compose service. Find its container with `docker ps -a --filter label=com.docker.compose.service=<service>`. A restart loop means it started more than five times in an hour, whoever restarted it: read `docker logs --tail 200 <container>` for the exit cause before restarting it again. An unhealthy ticket means Docker has reported it unhealthy for five minutes and nothing restarted it: read `docker inspect --format '{{json .State.Health}}' <container>` for the failing probe. No data on both panels means Aura cannot read Docker, not that the stack is healthy.
 
 ## Escalation
 

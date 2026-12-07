@@ -339,6 +339,75 @@ tests:
         alertname: AuraTempoBlocklistFailing
         exp_alerts: []
 
+  - name: restart_loop_fires_above_five_an_hour
+    interval: 1m
+    input_series:
+      - series: 'aura_container_started_at_seconds{container="arcadedb-mcp"}'
+        values: '1000 1060 1120 1180 1240 1300 1360x70'
+      - series: 'aura_container_started_at_seconds{container="postgres"}'
+        values: '1000 1060 1120 1180 1240 1300x71'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: AuraContainerRestartLoop
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: AuraContainerRestartLoop
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+              container: arcadedb-mcp
+            exp_annotations:
+              summary: A stack container restarted more than five times in an hour
+              dashboard_uid: aura-overview
+              panel_id: "8"
+              dashboard_url: /d/aura-overview?viewPanel=8
+              runbook_url: observability/runbooks/aura-readiness.md
+              threshold: restarts in 1h > 5
+              debounce: 0m
+      - eval_time: 70m
+        alertname: AuraContainerRestartLoop
+        exp_alerts: []
+
+  - name: update_restarts_stay_below_the_loop_threshold
+    interval: 1m
+    input_series:
+      - series: 'aura_container_started_at_seconds{container="aura"}'
+        values: '1000x5 1300x5 1600x5 1900x60'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: AuraContainerRestartLoop
+        exp_alerts: []
+      - eval_time: 60m
+        alertname: AuraContainerRestartLoop
+        exp_alerts: []
+
+  - name: unhealthy_for_five_minutes_fires
+    interval: 1m
+    input_series:
+      - series: 'aura_container_health{container="arcadedb-mcp",state="unhealthy"}'
+        values: '1x10'
+      - series: 'aura_container_health{container="postgres",state="healthy"}'
+        values: '1x10'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: AuraContainerUnhealthy
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: AuraContainerUnhealthy
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+              container: arcadedb-mcp
+              state: unhealthy
+            exp_annotations:
+              summary: A stack container has stayed unhealthy for five minutes
+              dashboard_uid: aura-overview
+              panel_id: "9"
+              dashboard_url: /d/aura-overview?viewPanel=9
+              runbook_url: observability/runbooks/aura-readiness.md
+              threshold: unhealthy == 1
+              debounce: 5m
+
   # Nothing verifies this list: the alerts below have no boundary test yet, and each
   # line records the threshold-1/equal/threshold+1 and for-window points one must cover.
   # boundary: AuraListenerFailure threshold 0/1/2 debounce 4m/5m/6m

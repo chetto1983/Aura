@@ -56,13 +56,17 @@ func TestDiskObserverScrapesThroughRealObservabilityRuntime(t *testing.T) {
 func TestServeObservabilityShutdownStopsObservers(t *testing.T) {
 	disk := &fakeDiskObserverLifecycle{}
 	backlog := &fakeObserverStopper{}
-	component := &serveObservability{diskObserver: disk, backlog: backlog}
+	health := &fakeCloser{}
+	component := &serveObservability{diskObserver: disk, backlog: backlog, stackHealth: health}
 	component.shutdownRuntime()
 	if !disk.stopped.Load() {
 		t.Fatal("observability shutdown did not stop and join the disk observer")
 	}
 	if !backlog.stopped.Load() {
 		t.Fatal("observability shutdown did not unregister the backlog observer")
+	}
+	if !health.closed.Load() {
+		t.Fatal("observability shutdown did not close the stack health observer")
 	}
 }
 

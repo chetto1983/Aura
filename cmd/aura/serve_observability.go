@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"io"
 	"log/slog"
 	"time"
 
@@ -10,7 +11,9 @@ import (
 	"github.com/chetto1983/aura/internal/obs"
 	"github.com/chetto1983/aura/internal/reasoningtrace"
 	"github.com/chetto1983/aura/internal/retention"
+	"github.com/chetto1983/aura/internal/stackhealth"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/moby/moby/client"
 )
 
 const observabilityShutdownTimeout = 5 * time.Second
@@ -24,6 +27,7 @@ type serveObservability struct {
 	metrics      *privateMetricsComponent
 	diskObserver diskObserverLifecycle
 	backlog      observerStopper
+	stackHealth  io.Closer
 }
 
 type diskObserverLifecycle interface {
@@ -92,7 +96,43 @@ func startServeObservability(
 		metrics:      &privateMetricsComponent{listener: listener, server: server},
 		diskObserver: diskObserver,
 		backlog:      backlog,
+		stackHealth:  startStackHealth(ctx),
 	}, nil
+}
+
+// startStackHealth exports the health and start time of the stack's containers. Without a
+// Docker client the metrics stay off, and an unreachable daemon only withholds them: neither
+// fails the boot, and the first Docker call happens in Run's goroutine.
+func startStackHealth(ctx context.Context) io.Closer {
+	docker, err := dockerClientFromEnv()
+	if err != nil {
+		slog.Warn("aura serve: container health metrics off", "err", err)
+		return nil
+	}
+	observer, err := stackhealth.NewObserver(stackhealth.Config{Docker: docker})
+	if err != nil {
+		slog.Warn("aura serve: container health metrics off", "err", err)
+		_ = docker.Close()
+		return nil
+	}
+	go observer.Run(ctx)
+	return stackHealth{observer: observer, docker: docker}
+}
+
+type stackHealth struct {
+	observer *stackhealth.Observer
+	docker   *client.Client
+}
+
+func (s stackHealth) Close() error { return errors.Join(s.observer.Close(), s.docker.Close()) }
+
+func (o *serveObservability) closeStackHealth() {
+	if o.stackHealth == nil {
+		return
+	}
+	if err := o.stackHealth.Close(); err != nil {
+		slog.Warn("aura serve: container health metrics close", "err", err)
+	}
 }
 
 func (o *serveObservability) abort(ctx context.Context) error {
@@ -100,6 +140,7 @@ func (o *serveObservability) abort(ctx context.Context) error {
 		return nil
 	}
 	var err error
+	o.closeStackHealth()
 	if o.backlog != nil {
 		o.backlog.Stop()
 	}
@@ -126,6 +167,7 @@ func (o *serveObservability) shutdownRuntime() {
 	if o == nil {
 		return
 	}
+	o.closeStackHealth()
 	if o.backlog != nil {
 		o.backlog.Stop()
 	}

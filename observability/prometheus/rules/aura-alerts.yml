@@ -252,3 +252,33 @@ groups:
           runbook_url: observability/runbooks/aura-tempo-blocks.md
           threshold: errors > 0
           debounce: 15m
+
+  - name: aura.alerts.ticket
+    interval: 30s
+    rules:
+      # An update restarts aura up to about three times (deploy/aura-image-update.sh), so one
+      # update stays below this. changes() also counts the restarts of aura itself.
+      - alert: AuraContainerRestartLoop
+        expr: changes(aura_container_started_at_seconds[1h]) > 5
+        labels: {severity: ticket}
+        annotations:
+          summary: A stack container restarted more than five times in an hour
+          dashboard_uid: aura-overview
+          panel_id: "8"
+          dashboard_url: /d/aura-overview?viewPanel=8
+          runbook_url: observability/runbooks/aura-readiness.md
+          threshold: restarts in 1h > 5
+          debounce: 0m
+      # Five minutes unhealthy means docker-autoheal is not fixing it.
+      - alert: AuraContainerUnhealthy
+        expr: aura_container_health{state="unhealthy"} == 1
+        for: 5m
+        labels: {severity: ticket}
+        annotations:
+          summary: A stack container has stayed unhealthy for five minutes
+          dashboard_uid: aura-overview
+          panel_id: "9"
+          dashboard_url: /d/aura-overview?viewPanel=9
+          runbook_url: observability/runbooks/aura-readiness.md
+          threshold: unhealthy == 1
+          debounce: 5m

@@ -73,6 +73,24 @@
       "options": {"legend": {"calcs": ["lastNotNull"], "displayMode": "list", "placement": "bottom", "showLegend": true}, "tooltip": {"hideZeros": false, "mode": "multi", "sort": "desc"}},
       "targets": [{"editorMode": "code", "expr": "aura:db_inflight:max", "legendFormat": "in flight", "range": true, "refId": "A"}],
       "title": "Database saturation", "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "aura-prometheus"},
+      "description": "Restarts per Compose service over the last hour, counted as changes of the container start time. No data means Aura cannot read Docker. Alert: restarts in 1h > 5.",
+      "fieldConfig": {"defaults": {"links": [{"title": "Readiness runbook", "url": "https://github.com/chetto1983/Aura/blob/master/observability/runbooks/aura-readiness.md"}], "noValue": "No data", "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 5}]}, "unit": "short"}, "overrides": []},
+      "gridPos": {"h": 9, "w": 12, "x": 0, "y": 17}, "id": 8,
+      "options": {"legend": {"calcs": ["lastNotNull"], "displayMode": "list", "placement": "bottom", "showLegend": true}, "tooltip": {"hideZeros": false, "mode": "multi", "sort": "desc"}},
+      "targets": [{"editorMode": "code", "expr": "changes(aura_container_started_at_seconds[1h])", "legendFormat": "{{container}}", "range": true, "refId": "A"}],
+      "title": "Container restarts per hour", "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "aura-prometheus"},
+      "description": "Compose services whose Docker health is unhealthy, at 1 while they are. No data means none is unhealthy or Aura cannot read Docker. Alert: unhealthy == 1 for 5m.",
+      "fieldConfig": {"defaults": {"links": [{"title": "Readiness runbook", "url": "https://github.com/chetto1983/Aura/blob/master/observability/runbooks/aura-readiness.md"}], "noValue": "No data", "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}]}, "unit": "short"}, "overrides": []},
+      "gridPos": {"h": 9, "w": 12, "x": 12, "y": 17}, "id": 9,
+      "options": {"legend": {"calcs": ["lastNotNull"], "displayMode": "list", "placement": "bottom", "showLegend": true}, "tooltip": {"hideZeros": false, "mode": "multi", "sort": "desc"}},
+      "targets": [{"editorMode": "code", "expr": "aura_container_health{state=\"unhealthy\"}", "legendFormat": "{{container}}", "range": true, "refId": "A"}],
+      "title": "Unhealthy containers", "type": "timeseries"
     }
   ],
   "refresh": "30s",

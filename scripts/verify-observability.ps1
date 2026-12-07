@@ -190,6 +190,7 @@ $dashboardContracts = [ordered]@{
 $expectedThresholds = @{
     'aura-overview/1' = @(1); 'aura-overview/2' = @(1); 'aura-overview/3' = @(1)
     'aura-overview/4' = @(1); 'aura-overview/6' = @(0.05); 'aura-overview/7' = @(50)
+    'aura-overview/8' = @(5); 'aura-overview/9' = @(1)
     'aura-agents/2' = @(14.4); 'aura-agents/3' = @(14.4)
     'aura-tools-mcp/2' = @(0.1); 'aura-tools-mcp/3' = @(0.1); 'aura-tools-mcp/4' = @(5)
     'aura-tools-mcp/6' = @(1); 'aura-tools-mcp/7' = @(20); 'aura-tools-mcp/8' = @(1)

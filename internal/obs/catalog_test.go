@@ -3,8 +3,14 @@ package obs
 import (
 	"errors"
 	"fmt"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/goccy/go-yaml"
 )
 
 const catalogGolden = `agent_budget_steps|aura.agent.budget.consume.step|aura_agent_budget_consume_step_total|counter|1||Total agent budget steps consumed.|
@@ -34,6 +40,8 @@ runner_resume_calls|aura.runner.resume|aura_runner_resume_total|counter|1|operat
 runner_resume_duration|aura.runner.resume.duration|aura_runner_resume_duration_seconds|histogram|s|operation,outcome|Runner resume boundary duration.|0.001,0.005,0.01,0.025,0.05,0.1,0.25,0.5,1,2.5,5,10,30,60
 mcp_calls|aura.mcp.call|aura_mcp_call_total|counter|1|operation,transport,outcome,error_class|Total MCP client and bridge calls.|
 mcp_duration|aura.mcp.call.duration|aura_mcp_call_duration_seconds|histogram|s|operation,transport,outcome|MCP client and bridge call duration.|0.001,0.005,0.01,0.025,0.05,0.1,0.25,0.5,1,2.5,5,10,30,60
+container_health|aura.container.health|aura_container_health|gauge|{state}|container,state|Current health state of each container in Aura's Compose project, 1 on that state.|
+container_started_at|aura.container.started_at|aura_container_started_at_seconds|gauge|s|container|Last start time of each container in Aura's Compose project, in Unix seconds.|
 db_calls|aura.db.call|aura_db_call_total|counter|1|operation,outcome,error_class|Total database boundaries.|
 db_duration|aura.db.call.duration|aura_db_call_duration_seconds|histogram|s|operation,outcome|Database boundary duration.|0.001,0.005,0.01,0.025,0.05,0.1,0.25,0.5,1,2.5,5,10,30,60
 scheduler_runs|aura.scheduler.run|aura_scheduler_run_total|counter|1|operation,outcome,error_class|Total scheduler loop and job runs.|
@@ -116,6 +124,49 @@ func TestCatalogPreservesBoundedIdempotencyConflictOutcome(t *testing.T) {
 func TestCatalogPreservesRefusedTurnOutcome(t *testing.T) {
 	if got := NormalizeAttribute(AttributeOutcome, "refused"); got != "refused" {
 		t.Fatalf("refused turn outcome normalized to %q, want refused", got)
+	}
+}
+
+// The container label is the Compose service, never the container name, and the health
+// gauge's five states are all bounded values.
+func TestCatalogBoundsContainerHealthLabels(t *testing.T) {
+	for _, state := range []string{"healthy", "unhealthy", "starting", "none", "stopped"} {
+		if !AllowedAttributeValue(AttributeState, state) {
+			t.Errorf("state %q is not a bounded value", state)
+		}
+	}
+	for _, service := range []string{"aura", "arcadedb-mcp", "postgres", ValueOther} {
+		if !AllowedAttributeValue(AttributeContainer, service) {
+			t.Errorf("container %q is not a bounded value", service)
+		}
+	}
+	if AllowedAttributeValue(AttributeContainer, "aura-arcadedb-mcp") {
+		t.Error("a container name reached the container label set; only service names belong there")
+	}
+	for _, id := range []InstrumentID{ContainerHealthID, ContainerStartedAtID} {
+		if !slices.Contains(MustDescriptor(id).Attributes, AttributeContainer) {
+			t.Errorf("%s does not carry the container label", id)
+		}
+	}
+}
+
+// TestServicesListMatchesCompose keeps the fixed list of services equal to compose.yaml's
+// services: keys, so a service added there cannot fold to other unnoticed.
+func TestServicesListMatchesCompose(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "compose.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var document struct {
+		Services map[string]any `yaml:"services"`
+	}
+	if err := yaml.Unmarshal(raw, &document); err != nil {
+		t.Fatalf("parse compose.yaml: %v", err)
+	}
+	want := slices.Sorted(maps.Keys(document.Services))
+	got := slices.Sorted(slices.Values(composeServices))
+	if !slices.Equal(got, want) {
+		t.Fatalf("compose services drifted\n got: %v\nwant: %v", got, want)
 	}
 }
 
