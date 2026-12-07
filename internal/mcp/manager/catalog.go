@@ -97,7 +97,8 @@ func BuiltInCatalog() []CatalogEntry {
 		},
 		{
 			// The team CRM (Relaticle, docker/aura-crm): one workspace every identity shares, each signed
-			// in by its own token, so a record names the person who wrote it. Install-on-demand.
+			// in by its own token, so a record names the person who wrote it. Default-on in the
+			// appliance container (runtimeset.go).
 			Name:       CRMServerName,
 			Summary:    "Relaticle team CRM: companies, people, deals, tasks and notes, one workspace shared by every identity (streamable-HTTP)",
 			Source:     mcp.SourceRecipeCRM,

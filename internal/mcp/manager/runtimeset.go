@@ -46,7 +46,11 @@ const BrowserRecipeSource = mcp.BrowserRecipeSource
 // browser and the Craft servers: the appliance runs every identity's sandbox box from the same
 // image, which ships agent-browser and the six Craft CLIs, so their MCP servers are always there to
 // start.
-var containerDefaultOnRecipes = append([]string{calendarRecipeName, whatsappRecipeName, browserRecipeName},
+//
+// crm: the updater brings aura-crm up on every appliance, and the same trap followed. On the lab
+// VM on 2026-12-07 the sidecar was healthy while the agent mounted no crm tools and the cockpit's
+// CRM read "not installed" (prd.md §13, 2026-12-07).
+var containerDefaultOnRecipes = append([]string{calendarRecipeName, whatsappRecipeName, browserRecipeName, CRMServerName},
 	mcp.CraftServers...)
 
 // RuntimeSet composes what this host will actually mount from `managed`: the runnable

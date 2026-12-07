@@ -255,10 +255,11 @@ func TestMemoryDefaultOn_RespectsProfileExclusion(t *testing.T) {
 // panel pairs the device — scan the QR, WhatsApp reports linked — but pairing is not
 // mounting, and nothing in that flow ran `aura mcp install whatsapp`. A live appliance sat
 // with `paired: true` on the bridge and ZERO WhatsApp tools in the agent, with no error on
-// either side to explain it. Calendar had the identical gap.
+// either side to explain it. Calendar had the identical gap, and so did the CRM on 2026-12-07:
+// aura-crm healthy, no crm tools, the cockpit's CRM "not installed".
 func TestSidecarRecipesContainerDefaultOn(t *testing.T) {
 	// The Craft servers ship in the box image every identity runs, as agent-browser does.
-	for _, name := range append([]string{"calendar", "whatsapp"}, mcp.CraftServers...) {
+	for _, name := range append([]string{"calendar", "whatsapp", "crm"}, mcp.CraftServers...) {
 		t.Run(name, func(t *testing.T) {
 			clearMCPEnv(t)
 			t.Setenv("AURA_IN_CONTAINER", "1")
@@ -287,7 +288,7 @@ func TestSidecarRecipesNotDefaultOnOutsideContainer(t *testing.T) {
 	t.Setenv("AURA_IN_CONTAINER", "")
 
 	policies := runtimePolicies(t, mcp.ManagedConfig{})
-	for _, name := range []string{"calendar", "whatsapp", "calculator"} {
+	for _, name := range []string{"calendar", "whatsapp", "crm", "calculator"} {
 		if _, ok := policies[name]; ok {
 			t.Fatalf("%s default-on outside the container: %#v", name, policies)
 		}
@@ -306,16 +307,6 @@ func TestMailRecipeNotDefaultOnInTheContainer(t *testing.T) {
 
 	if _, ok := runtimePolicies(t, mcp.ManagedConfig{})["mail"]; ok {
 		t.Fatal("mail mounted by default in the appliance container")
-	}
-}
-
-// The CRM is installed from the catalog for the team that wants it (plan 2026-12-05, decision 7).
-func TestCRMRecipeNotDefaultOnInTheContainer(t *testing.T) {
-	clearMCPEnv(t)
-	t.Setenv("AURA_IN_CONTAINER", "1")
-
-	if _, ok := runtimePolicies(t, mcp.ManagedConfig{})["crm"]; ok {
-		t.Fatal("crm mounted by default in the appliance container")
 	}
 }
 

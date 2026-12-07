@@ -1494,8 +1494,8 @@ services:
 
   # Relaticle, the team CRM, built in docker/aura-crm: the `crm` recipe. Its MCP signs each identity
   # in by the token Aura mints, whose email and name claims make the person a member of the one
-  # team workspace, created the first time they are seen. The service always runs; the recipe is
-  # installed per identity and is not default-on. Its database is aura_crm in Aura's Postgres,
+  # team workspace, created the first time they are seen. The service always runs, and the recipe is
+  # default-on in the appliance container. Its database is aura_crm in Aura's Postgres,
   # created by `aura db migrate`; Relaticle runs its own migrations at start (AUTORUN_ENABLED),
   # so the worker and the scheduler wait for it.
   aura-crm:

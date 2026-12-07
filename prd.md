@@ -4439,6 +4439,19 @@ closed by its button; the desktop at 1440 unchanged (toolbar words shown, sideba
 "Filtri" hidden). This does not prove a real phone or Safari on iOS, a tablet between `md` and
 `lg`, or the import, address-book and settings dialogs on a phone, which were not opened.
 
+**The CRM recipe is default-on in the appliance (prd.md §13, 2026-12-07).** It was install-on-demand
+"until plan 2 closes" (`2026-12-05-crm-cockpit-view-design.md`; plan decision 7). Measured on the lab
+VM on 2026-12-07 at revision `3a8805be7`: the updater brought the CRM by itself (`env: initialized
+AURA_CRM_IMAGE`, `aura-crm`, its worker and its scheduler pulled and healthy), but Aura mounted
+calendar, memory, whatsapp and the Craft servers and no `crm`, so the cockpit's CRM read "not
+installed". This is the trap calendar and whatsapp had: a healthy sidecar the agent has no tools
+for, with no error on either side. The operator's rule is that nothing is installed by hand on an
+appliance, so `crm` joins the container's default-on recipes. An explicit `aura mcp disable crm`
+still wins, its first-party grant follows from the catalog as the others' do, and outside the
+container it stays off. The sidecar's issuer, JWKS and audiences were read on the VM and match the
+ones whatsapp and gofer mount with. This does not prove the mount itself, which the next update on
+the VM shows, nor an identity without an email, which Relaticle's guard refuses.
+
 ### Mail accounts: connect and repair in Settings — measured 2026-11-23
 
 **Where accounts are managed.** Every identity adds and repairs its mailboxes in Settings → «Posta e calendario»
