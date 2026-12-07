@@ -217,7 +217,8 @@ func TestViewCallers_ResolvesOnlyMountedServers(t *testing.T) {
 	if _, err := bridgeDefault(context.Background(), "fixture", srv); err != nil {
 		t.Fatalf("bridgeDefault: %v", err)
 	}
-	callers := ViewCallers{"fixture": srv}
+	callers := NewViewCallers()
+	callers.Set("fixture", srv)
 
 	if _, err := callers.CallForView(context.Background(), "fixture", "list_messages", nil); err != nil {
 		t.Fatalf("CallForView: %v", err)

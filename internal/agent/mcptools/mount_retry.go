@@ -13,23 +13,23 @@ import (
 // unreachable when Aura starts self-heals instead of leaving the agent with zero of that server's
 // tools until the next full restart.
 //
-// Why this exists, and why it is SYNCHRONOUS: the boot race that left the memory MCP at 0 tools
-// (the sidecar was still starting when Aura mounted it → connection refused) can recur on any
-// restart path that compose's depends_on does NOT order — `docker restart aura` alone, or
-// `docker compose restart`, neither of which waits for a dependency's healthcheck. The in-process
-// mount has no other recovery: the agent's tools.Registry is immutable once a run starts (no lock;
-// late Register would data-race the live dispatch), so tools cannot be registered asynchronously
-// after boot, and reconnect-on-use only recovers a server that mounted at least once. A bounded
-// retry INSIDE the boot loop — before the registry is frozen and handed to the agent — closes that
-// gap without an async supervisor and without touching the immutable-registry contract. Because it
-// is synchronous, a successful late attempt returns its closer to the boot loop for normal shutdown
-// collection; there is no async closer bookkeeping to get wrong.
+// Why this exists: the boot race that left the memory MCP at 0 tools (the sidecar was still
+// starting when Aura mounted it → connection refused) can recur on any restart path that
+// compose's depends_on does NOT order — `docker restart aura` alone, or `docker compose restart`,
+// neither of which waits for a dependency's healthcheck. Reconnect-on-use only recovers a server
+// that mounted at least once, so a bounded retry absorbs the seconds a sidecar takes to start.
+// It is synchronous: a successful attempt returns its closer to its caller, which owns it.
+//
+// It is not the only retry. Under `aura serve` a server whose budget is spent is handed to the
+// live mounter's late mount (cmd/aura/mcp_live_mount_retry.go), which tries again on a schedule
+// of minutes for the life of the process. The registry is mutable (tools.Registry is locked and
+// has Forget), so a late mount adds its tools to the next turn's catalogue.
 //
 // Only transport errors retry. A config/spawn/collision/auth error (which a retry could never fix)
 // returns immediately, preserving fail-fast for genuine misconfiguration and fail-soft overall
 // (the boot loop still WARN-drops a server whose budget is spent).
 
-// MountRetryPolicy bounds the boot-time retry of a transient mount failure. Attempts is the total
+// MountRetryPolicy bounds the retry of a transient mount failure. Attempts is the total
 // number of tries (1 = the original single-shot behavior, i.e. retry disabled); the backoff between
 // tries is capped exponential (BaseDelay·2^n clamped to MaxDelay). Zero/negative fields fall back to
 // safe defaults so a partially-populated policy can never busy-loop or disable the bound.

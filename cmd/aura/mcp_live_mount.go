@@ -29,16 +29,33 @@ type liveMCPMount struct {
 	handles    *runtimeToolHandles
 	strict     bool
 	processCtx context.Context
+	// open is mcptools.MountManagedServerWithOptions; a test swaps in a fake sidecar.
+	open managedMountFunc
+	// ownerContext binds the identity whose grant a late attempt mounts with (mcpOwnerContext).
+	ownerContext func(ctx context.Context, name string, server mcp.ManagedServer) context.Context
+	// sleep waits between late attempts; a test drives it by hand.
+	sleep      func(ctx context.Context, d time.Duration) error
+	reconnects mcptools.ReconnectCounter
+	// lateCtx ends every late mount's wait and attempt: Close cancels it, and so does the
+	// end of the process.
+	lateCtx  context.Context
+	stopLate context.CancelFunc
 
-	mu      sync.Mutex
-	closers map[string]func() error
-	hosts   map[string]*mcptools.MountedServer
-	owners  map[string]string
-	closed  bool
-	wg      sync.WaitGroup
+	mu sync.Mutex
+	// serverLocks serialize the mounts of one server, so an operator's mount and a late
+	// attempt never open two sessions of it.
+	serverLocks map[string]*sync.Mutex
+	retrying    map[string]struct{}
+	closers     map[string]func() error
+	hosts       map[string]*mcptools.MountedServer
+	owners      map[string]string
+	closed      bool
+	wg          sync.WaitGroup
 	// grants renews every person's first-party grants before a request-driven mount; nil-safe.
 	grants *firstPartyGrantKeeper
 }
+
+type managedMountFunc func(processCtx, handshakeCtx context.Context, reg *tools.Registry, name string, server mcp.ManagedServer, opts mcptools.MountOptions) (func() error, []string, *mcptools.MountedServer, error)
 
 type deferOAuthMountsContextKey struct{}
 
@@ -47,14 +64,30 @@ func deferOAuthMountsUntilListener(ctx context.Context) context.Context {
 }
 
 func newLiveMCPMount(processCtx context.Context, chat *chatEnv) *liveMCPMount {
+	m := newLiveMount(processCtx, chat.reg, &chat.toolHandles, func(ctx context.Context, name string, server mcp.ManagedServer) context.Context {
+		return mcpOwnerContext(ctx, chat.cfg, chat.pool, name, server)
+	})
+	m.strict = chat.cfg.Profile.Strict()
+	return m
+}
+
+func newLiveMount(processCtx context.Context, reg *tools.Registry, handles *runtimeToolHandles, ownerContext func(context.Context, string, mcp.ManagedServer) context.Context) *liveMCPMount {
+	lateCtx, stopLate := context.WithCancel(processCtx)
 	return &liveMCPMount{
-		reg:        chat.reg,
-		handles:    &chat.toolHandles,
-		strict:     chat.cfg.Profile.Strict(),
-		processCtx: processCtx,
-		closers:    map[string]func() error{},
-		hosts:      map[string]*mcptools.MountedServer{},
-		owners:     map[string]string{},
+		reg:          reg,
+		handles:      handles,
+		processCtx:   processCtx,
+		open:         mcptools.MountManagedServerWithOptions,
+		ownerContext: ownerContext,
+		sleep:        sleepContext,
+		reconnects:   mcptools.ProcessReconnects(),
+		lateCtx:      lateCtx,
+		stopLate:     stopLate,
+		serverLocks:  map[string]*sync.Mutex{},
+		retrying:     map[string]struct{}{},
+		closers:      map[string]func() error{},
+		hosts:        map[string]*mcptools.MountedServer{},
+		owners:       map[string]string{},
 	}
 }
 
@@ -105,7 +138,9 @@ func (m *liveMCPMount) StartReconnect(ctx context.Context, cfg *config.Config, p
 					"server", redact.Line(name))
 				continue
 			}
-			m.Mount(ownerCtx, name, policies[name])
+			if m.mount(ownerCtx, name, policies[name], mcpMountRetryPolicy(), mcpMountTimeout()) != nil {
+				m.scheduleLateMount(ctx, name)
+			}
 		}
 	}()
 }
@@ -141,7 +176,7 @@ const requestMountTimeout = 15 * time.Second
 // shows its failure on the board and mounts at the next boot or enable.
 func (m *liveMCPMount) MountNow(ctx context.Context, name string, server mcp.ManagedServer) {
 	m.renewFirstPartyGrant(ctx)
-	m.mount(ctx, name, server, mcptools.MountRetryPolicy{Attempts: 1}, requestMountTimeout)
+	_ = m.mount(ctx, name, server, mcptools.MountRetryPolicy{Attempts: 1}, requestMountTimeout)
 }
 
 // SetGrantKeeper hands the mounter the keeper of Aura's own sidecar grants. It is set after
@@ -178,18 +213,29 @@ func (m *liveMCPMount) renewFirstPartyGrant(ctx context.Context) {
 // outlive the request that triggered the mount, so the process context is what the
 // transport is given. That is the same split boot makes between handshakeCtx and ctx.
 func (m *liveMCPMount) Mount(ctx context.Context, name string, server mcp.ManagedServer) {
-	m.mount(ctx, name, server, mcpMountRetryPolicy(), mcpMountTimeout())
+	_ = m.mount(ctx, name, server, mcpMountRetryPolicy(), mcpMountTimeout())
 }
 
-func (m *liveMCPMount) mount(ctx context.Context, name string, server mcp.ManagedServer, policy mcptools.MountRetryPolicy, timeout time.Duration) {
+var errLiveMountClosed = errors.New("mcp live mount is closed")
+
+// mount replaces any earlier mount of name with a fresh one and reports why it did not mount.
+func (m *liveMCPMount) mount(ctx context.Context, name string, server mcp.ManagedServer, policy mcptools.MountRetryPolicy, timeout time.Duration) error {
 	if m == nil || m.reg == nil {
-		return
+		return errLiveMountClosed
 	}
+	lock := m.serverLock(name)
+	lock.Lock()
+	defer lock.Unlock()
+	return m.mountHeld(ctx, name, server, policy, timeout)
+}
+
+// mountHeld is mount's body, run under the server's lock.
+func (m *liveMCPMount) mountHeld(ctx context.Context, name string, server mcp.ManagedServer, policy mcptools.MountRetryPolicy, timeout time.Duration) error {
 	m.mu.Lock()
 	closed := m.closed
 	m.mu.Unlock()
 	if closed {
-		return
+		return errLiveMountClosed
 	}
 	m.unmountLocked(name)
 
@@ -198,14 +244,7 @@ func (m *liveMCPMount) mount(ctx context.Context, name string, server mcp.Manage
 
 	var host *mcptools.MountedServer
 	mountOnce := func(attemptCtx context.Context) (func() error, []string, error) {
-		closer, mounted, opened, err := mcptools.MountManagedServerWithOptions(
-			m.processCtx,
-			attemptCtx,
-			m.reg,
-			name,
-			server,
-			mcpMountOptions(ctx, m.strict, server, m.handles),
-		)
+		closer, mounted, opened, err := m.open(m.processCtx, attemptCtx, m.reg, name, server, mcpMountOptions(ctx, m.strict, server, m.handles))
 		if err == nil {
 			host = opened
 		}
@@ -214,7 +253,7 @@ func (m *liveMCPMount) mount(ctx context.Context, name string, server mcp.Manage
 	closer, mounted, err := mcptools.MountWithRetry(handshakeCtx, name, policy, mountOnce)
 	if err != nil {
 		slog.Warn("mcp live mount failed", "server", redact.Line(name), "err", err)
-		return
+		return err
 	}
 	slog.Info("mcp live mounted", "server", redact.Line(name), "tools", len(mounted))
 
@@ -222,7 +261,7 @@ func (m *liveMCPMount) mount(ctx context.Context, name string, server mcp.Manage
 	if m.closed {
 		m.mu.Unlock()
 		_ = closer()
-		return
+		return errLiveMountClosed
 	}
 	m.closers[name] = closer
 	m.hosts[name] = host
@@ -233,8 +272,21 @@ func (m *liveMCPMount) mount(ctx context.Context, name string, server mcp.Manage
 	m.mu.Unlock()
 
 	if host != nil && m.handles.MCPViews != nil && m.handles.MCPViews.HasServer(name) {
-		m.handles.ViewCallers[name] = host
+		m.handles.ViewCallers.Set(name, host)
 	}
+	return nil
+}
+
+// serverLock returns the lock every mount and unmount of name holds.
+func (m *liveMCPMount) serverLock(name string) *sync.Mutex {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	lock, ok := m.serverLocks[name]
+	if !ok {
+		lock = &sync.Mutex{}
+		m.serverLocks[name] = lock
+	}
+	return lock
 }
 
 // box is the launcher box-runtime servers start through, for a probe that must run where
@@ -279,9 +331,13 @@ func (m *liveMCPMount) Unmount(name string) {
 	if m == nil || m.reg == nil {
 		return
 	}
+	lock := m.serverLock(name)
+	lock.Lock()
+	defer lock.Unlock()
 	m.unmountLocked(name)
 }
 
+// unmountLocked runs under the server's lock.
 func (m *liveMCPMount) unmountLocked(name string) {
 	// The bridge namespaces every tool as <server>__<tool> and refuses to register over an
 	// existing name, so a remount MUST clear the previous one first or it fails as a
@@ -303,12 +359,13 @@ func (m *liveMCPMount) unmountLocked(name string) {
 		_ = closer()
 	}
 	if m.handles != nil {
-		delete(m.handles.ViewCallers, name)
+		m.handles.ViewCallers.Delete(name)
 	}
 }
 
-// Close prevents new mounts, joins the deferred reconnect, and closes every session
-// created after boot. Boot-time MCP sessions remain owned by chatEnv.mcpClosers.
+// Close prevents new mounts, ends the late mounts, joins them and the deferred reconnect, and
+// closes every session created after boot, the late mounts' included. Boot-time MCP sessions
+// remain owned by chatEnv.mcpClosers.
 func (m *liveMCPMount) Close() error {
 	if m == nil {
 		return nil
@@ -316,6 +373,7 @@ func (m *liveMCPMount) Close() error {
 	m.mu.Lock()
 	m.closed = true
 	m.mu.Unlock()
+	m.stopLate()
 	m.wg.Wait()
 
 	m.mu.Lock()

@@ -69,6 +69,7 @@ func (s *MountedServer) redialAfterTransport(ctx context.Context, failed *sdkmcp
 
 		var closeFailed bool
 		var closeNext *sdkmcp.ClientSession
+		var outcome string
 		s.mu.Lock()
 		switch {
 		case s.closed:
@@ -84,10 +85,11 @@ func (s *MountedServer) redialAfterTransport(ctx context.Context, failed *sdkmcp
 			s.breakerOpenUntil = time.Time{}
 			s.nextRedialAfter = time.Time{}
 			closeFailed = failed != nil && failed != next
+			outcome = ReconnectRedialled
 			go s.watch(next)
 		}
-		if err != nil && !s.closed {
-			s.recordRedialFailureLocked(time.Now(), err)
+		if err != nil && !s.closed && s.recordRedialFailureLocked(time.Now(), err) {
+			outcome = ReconnectFailed
 		}
 		s.lastRedialSession = next
 		s.lastRedialErr = err
@@ -95,6 +97,9 @@ func (s *MountedServer) redialAfterTransport(ctx context.Context, failed *sdkmcp
 		close(done)
 		s.mu.Unlock()
 
+		if outcome != "" {
+			s.reconnects.Count(ctx, s.name, outcome)
+		}
 		if closeFailed {
 			_ = failed.Close()
 		}
@@ -141,11 +146,14 @@ func (s *MountedServer) redialBreakerErrorLocked(now time.Time) error {
 	return fmt.Errorf("%w: mcp %q reconnect breaker open until %s", mcp.ErrTransport, s.name, s.breakerOpenUntil.Format(time.RFC3339))
 }
 
-func (s *MountedServer) recordRedialFailureLocked(now time.Time, err error) {
+// recordRedialFailureLocked backs the next redial off and reports whether this failure
+// opened the breaker, which is when a redial counts as failed.
+func (s *MountedServer) recordRedialFailureLocked(now time.Time, err error) bool {
 	s.redialFailures++
 	backoff := redialBackoff(s.redialFailures)
 	s.nextRedialAfter = now.Add(backoff)
-	if s.redialFailures >= mcpRedialBreakerAfter {
+	exhausted := s.redialFailures >= mcpRedialBreakerAfter
+	if exhausted {
 		s.breakerOpenUntil = now.Add(mcpRedialCooldown)
 	}
 	slog.Warn("mcp redial failed",
@@ -155,6 +163,7 @@ func (s *MountedServer) recordRedialFailureLocked(now time.Time, err error) {
 		"breaker_open_until", s.breakerOpenUntil.Format(time.RFC3339),
 		"error", err,
 	)
+	return exhausted
 }
 
 // redialBackoff is capped exponential backoff: mcpRedialBackoffMin doubling per

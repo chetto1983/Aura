@@ -94,6 +94,8 @@ type chatEnv struct {
 	toolHandles runtimeToolHandles
 	mcpClosers  []func() error
 	liveMCP     *liveMCPMount
+	// bootMountFailures are the servers serve's boot loop could not mount, for liveMCP to retry.
+	bootMountFailures []string
 	// sandboxRouter is the per-identity box routing seam (Phase 37, plan 37-05) and the ONLY
 	// execution path for shell_exec and the fs_* tools. buildSandboxRouter never returns nil: a
 	// composition failure yields a backend-less router whose every Route denies, because nil

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"sort"
+	"sync"
 
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -202,14 +203,42 @@ func (s *MountedServer) CallReadOnlyTool(ctx context.Context, name string, args 
 // ViewCallers resolves the mounted server a rendered view is allowed to call
 // back into. It is a map and not an interface per server because the ONE thing a
 // caller must not be able to do is reach a server other than the one whose
-// document it is: the lookup is the check.
-type ViewCallers map[string]*MountedServer
+// document it is: the lookup is the check. It is locked because the live mounter
+// adds and drops entries at any time, a late mount included, while views call back.
+type ViewCallers struct {
+	mu    sync.RWMutex
+	hosts map[string]*MountedServer
+}
+
+// NewViewCallers returns an empty set of view callers.
+func NewViewCallers() *ViewCallers {
+	return &ViewCallers{hosts: map[string]*MountedServer{}}
+}
+
+// Set lets server's views call back into host.
+func (c *ViewCallers) Set(server string, host *MountedServer) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.hosts[server] = host
+}
+
+// Delete drops server's callback entry. A nil set holds nothing to drop.
+func (c *ViewCallers) Delete(server string) {
+	if c == nil {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.hosts, server)
+}
 
 // CallForView runs a read-only tool on the named server. An unknown server is an
 // error, never a silent empty result — a view that reached the wrong host should
 // say so rather than render nothing and look merely empty.
-func (c ViewCallers) CallForView(ctx context.Context, server, tool string, args map[string]any) (mcp.ToolPayload, error) {
-	host, ok := c[server]
+func (c *ViewCallers) CallForView(ctx context.Context, server, tool string, args map[string]any) (mcp.ToolPayload, error) {
+	c.mu.RLock()
+	host, ok := c.hosts[server]
+	c.mu.RUnlock()
 	if !ok {
 		return mcp.ToolPayload{}, fmt.Errorf("mcp %q: not mounted, or its views may not call back", server)
 	}

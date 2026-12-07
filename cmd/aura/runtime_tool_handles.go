@@ -43,7 +43,7 @@ type runtimeToolHandles struct {
 	// which mount no MCP server and render nothing; every *ViewCatalog method tolerates
 	// that.
 	MCPViews    *mcp.ViewCatalog
-	ViewCallers mcptools.ViewCallers
+	ViewCallers *mcptools.ViewCallers
 	// MCPFiles materializes the files an MCP tool result carries into the calling
 	// turn's box. Nil on the registry paths that skip buildRegistryWithMCP, which mount
 	// no MCP server. `aura tools` does go through it, so it carries a router-less sink

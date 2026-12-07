@@ -40,6 +40,7 @@ runner_resume_calls|aura.runner.resume|aura_runner_resume_total|counter|1|operat
 runner_resume_duration|aura.runner.resume.duration|aura_runner_resume_duration_seconds|histogram|s|operation,outcome|Runner resume boundary duration.|0.001,0.005,0.01,0.025,0.05,0.1,0.25,0.5,1,2.5,5,10,30,60
 mcp_calls|aura.mcp.call|aura_mcp_call_total|counter|1|operation,transport,outcome,error_class|Total MCP client and bridge calls.|
 mcp_duration|aura.mcp.call.duration|aura_mcp_call_duration_seconds|histogram|s|operation,transport,outcome|MCP client and bridge call duration.|0.001,0.005,0.01,0.025,0.05,0.1,0.25,0.5,1,2.5,5,10,30,60
+mcp_reconnects|aura.mcp.reconnect|aura_mcp_reconnect_total|counter|1|server,outcome|Total MCP server reconnects: redials of a mounted server and late mounts of one that failed at start.|
 container_health|aura.container.health|aura_container_health|gauge|{state}|container,state|Current health state of each container in Aura's Compose project, 1 on that state.|
 container_started_at|aura.container.started_at|aura_container_started_at_seconds|gauge|s|container|Last start time of each container in Aura's Compose project, in Unix seconds.|
 db_calls|aura.db.call|aura_db_call_total|counter|1|operation,outcome,error_class|Total database boundaries.|
@@ -147,6 +148,30 @@ func TestCatalogBoundsContainerHealthLabels(t *testing.T) {
 		if !slices.Contains(MustDescriptor(id).Attributes, AttributeContainer) {
 			t.Errorf("%s does not carry the container label", id)
 		}
+	}
+}
+
+// The server label carries Aura's four own sidecars by name and folds every other server,
+// which an operator names, to other. The CRM and browser recipes are Aura's too, but the
+// label's set is the four the reconnect metric was specified with.
+func TestFoldMCPServer(t *testing.T) {
+	for _, name := range []string{"memory", "calendar", "whatsapp", "mail"} {
+		if got := FoldMCPServer(name); got != name {
+			t.Errorf("FoldMCPServer(%q) = %q, want it kept", name, got)
+		}
+	}
+	for _, name := range []string{"crm", "browser", "linear", "Memory", "memory ", "", "../secret"} {
+		if got := FoldMCPServer(name); got != ValueOther {
+			t.Errorf("FoldMCPServer(%q) = %q, want other", name, got)
+		}
+	}
+	for _, outcome := range []string{"redialled", "late_mounted", "failed"} {
+		if !AllowedAttributeValue(AttributeOutcome, outcome) {
+			t.Errorf("reconnect outcome %q is not a bounded value", outcome)
+		}
+	}
+	if got := MustDescriptor(MCPReconnectsID).Attributes; !slices.Equal(got, []AttributeKey{AttributeServer, AttributeOutcome}) {
+		t.Errorf("reconnect metric attributes = %v, want server and outcome", got)
 	}
 }
 

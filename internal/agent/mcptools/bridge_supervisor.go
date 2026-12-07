@@ -84,6 +84,8 @@ type MountedServer struct {
 	browserBox BrowserBox
 	// browsers keeps each box to maxOpenBrowsers (bridge_browser_sessions.go).
 	browsers browserSessions
+	// reconnects counts this server's redials (bridge_supervisor_redial.go).
+	reconnects ReconnectCounter
 
 	mu                sync.Mutex
 	session           *sdkmcp.ClientSession
@@ -118,6 +120,7 @@ func NewMountedServer(name string, open openSessionFunc) *MountedServer {
 		bridged:           map[string]*bridgedTool{},
 		acceptedToolNames: map[string]struct{}{},
 		processCtx:        context.Background(),
+		reconnects:        processReconnects,
 	}
 }
 

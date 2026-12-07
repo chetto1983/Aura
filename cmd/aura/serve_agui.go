@@ -192,6 +192,9 @@ func wireAGUIServer(ctx context.Context, chat *chatEnv, store *cron.Store, sched
 	// path both change what is mounted, and two mounters would fight over the same registry.
 	live := newLiveMCPMount(ctx, chat)
 	chat.liveMCP = live
+	for _, name := range chat.bootMountFailures {
+		live.scheduleLateMount(ctx, name)
+	}
 	if authService := chat.mcpAuth(); authService != nil {
 		wireSignInRuntime(ctx, chat, aguiServer, authService)
 		// Mount the server as soon as the human authorizes it. Boot could not: it has no

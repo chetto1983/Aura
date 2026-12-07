@@ -11,7 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/chetto1983/aura/internal/agent/mcptools"
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/mcp"
@@ -81,15 +80,10 @@ func withBootMountBudget(t *testing.T) {
 	t.Setenv("AURA_MCP_MOUNT_TIMEOUT", "180")
 }
 
+// newTestLiveMount resolves no grant owner: a test that needs one sets ownerContext.
 func newTestLiveMount() *liveMCPMount {
-	return &liveMCPMount{
-		reg:        tools.NewRegistry(),
-		handles:    &runtimeToolHandles{},
-		processCtx: context.Background(),
-		closers:    map[string]func() error{},
-		hosts:      map[string]*mcptools.MountedServer{},
-		owners:     map[string]string{},
-	}
+	return newLiveMount(context.Background(), tools.NewRegistry(), &runtimeToolHandles{},
+		func(ctx context.Context, _ string, _ mcp.ManagedServer) context.Context { return ctx })
 }
 
 // dyingStdioServer exits before the MCP handshake, a transport failure the boot budget retries;

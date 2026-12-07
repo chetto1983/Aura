@@ -35,6 +35,7 @@ const (
 	AttributeErrorClass AttributeKey = "error_class"
 	AttributeState      AttributeKey = "state"
 	AttributeContainer  AttributeKey = "container"
+	AttributeServer     AttributeKey = "server"
 )
 
 // ValueOther and the ToolClass values form the bounded tool-class vocabulary.
@@ -79,6 +80,7 @@ const (
 	RunnerResumeDurationID       InstrumentID = "runner_resume_duration"
 	MCPCallsID                   InstrumentID = "mcp_calls"
 	MCPDurationID                InstrumentID = "mcp_duration"
+	MCPReconnectsID              InstrumentID = "mcp_reconnects"
 	ContainerHealthID            InstrumentID = "container_health"
 	ContainerStartedAtID         InstrumentID = "container_started_at"
 	DBCallsID                    InstrumentID = "db_calls"
@@ -142,6 +144,7 @@ var descriptors = []Descriptor{
 	histogram(RunnerResumeDurationID, "aura.runner.resume.duration", "aura_runner_resume_duration_seconds", []AttributeKey{AttributeOperation, AttributeOutcome}, "Runner resume boundary duration.", fastDurationBuckets),
 	count(MCPCallsID, "aura.mcp.call", "aura_mcp_call_total", []AttributeKey{AttributeOperation, AttributeTransport, AttributeOutcome, AttributeErrorClass}, "Total MCP client and bridge calls."),
 	histogram(MCPDurationID, "aura.mcp.call.duration", "aura_mcp_call_duration_seconds", []AttributeKey{AttributeOperation, AttributeTransport, AttributeOutcome}, "MCP client and bridge call duration.", fastDurationBuckets),
+	count(MCPReconnectsID, "aura.mcp.reconnect", "aura_mcp_reconnect_total", []AttributeKey{AttributeServer, AttributeOutcome}, "Total MCP server reconnects: redials of a mounted server and late mounts of one that failed at start."),
 	// A unit in braces is an annotation the Prometheus exporter adds no suffix for.
 	gauge(ContainerHealthID, "aura.container.health", "aura_container_health", []AttributeKey{AttributeContainer, AttributeState}, "Current health state of each container in Aura's Compose project, 1 on that state.", "{state}"),
 	gauge(ContainerStartedAtID, "aura.container.started_at", "aura_container_started_at_seconds", []AttributeKey{AttributeContainer}, "Last start time of each container in Aura's Compose project, in Unix seconds.", "s"),
@@ -221,7 +224,7 @@ var allowedAttributeValues = map[AttributeKey]map[string]struct{}{
 		"success", "error", "canceled", "timeout", "paused", "content_stop", "text_response", "max_steps", "budget_exhausted",
 		"panic", "hook_error", "breaker_open", "consumer_stopped", "empty_response", "tool_args_truncated", "tool_call_leaked", "tool_terminal", "refused", "denied",
 		"accepted", "declined", "replayed", "conflict", "in_progress", "indeterminate", "skipped", "allow", "result", "fail_open",
-		"succeeded", "dead_letter", "retry_scheduled", "invalid",
+		"succeeded", "dead_letter", "retry_scheduled", "invalid", "redialled", "late_mounted", "failed",
 		"user", "teacher", "memory", "seeds", "greeting", "fallback", "undecided", "ask", "outside_consent", "recipient", ValueOther,
 	),
 	AttributeErrorClass: finiteSet("none", "canceled", "timeout", "unavailable", "invalid", "conflict", "permission", "panic", "internal", ValueOther),
@@ -230,6 +233,9 @@ var allowedAttributeValues = map[AttributeKey]map[string]struct{}{
 		"healthy", "unhealthy", "none", ValueOther,
 	),
 	AttributeContainer: finiteSet(append(slices.Clone(composeServices), ValueOther)...),
+	// server keeps Aura's four own sidecars by name. Every other server, the CRM and browser
+	// recipes included, is other: an operator names what they install.
+	AttributeServer: finiteSet("memory", "calendar", "whatsapp", "mail", ValueOther),
 }
 
 // composeServices are the services compose.yaml declares; a test holds the two equal. The
@@ -241,6 +247,14 @@ var composeServices = []string{
 	"aura-ingest", "whatsapp", "searxng", "aura-stt", "aura-tts", "aura-ocr-vl", "aura-pim-mcp",
 	"aura-gofer", "aura-crm", "aura-crm-worker", "aura-crm-scheduler", "aura-llm", "prometheus",
 	"tempo-blocks-repair", "tempo", "grafana",
+}
+
+// FoldMCPServer returns name when the server label keeps it, else "other".
+func FoldMCPServer(name string) string {
+	if AllowedAttributeValue(AttributeServer, name) {
+		return name
+	}
+	return ValueOther
 }
 
 func finiteSet(values ...string) map[string]struct{} {

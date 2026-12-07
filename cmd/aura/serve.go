@@ -229,10 +229,14 @@ func runServe(args []string) {
 // failure returns the error so runServe can exit cleanly without a leaked pool/MCP.
 // requestShutdown ends the daemon as SIGTERM does; the web console's restart calls it.
 func bootServe(ctx context.Context, channelOverride func(name string) (enabled, ok bool), requestShutdown func()) (*serveEnv, error) {
-	chat, err := bootServeChatEnv(ctx)
+	var bootMountFailures []string
+	chat, err := bootServeChatEnv(withOnMountFailed(ctx, func(name string) {
+		bootMountFailures = append(bootMountFailures, name)
+	}))
 	if err != nil {
 		return nil, err
 	}
+	chat.bootMountFailures = bootMountFailures
 	// Web and Telegram turns are billed to the identity that owns them, never to the services
 	// key; `aura chat` keeps the process-wide client because it never comes through here.
 	chat.run.SetIdentityLLM(identityLLMResolver(chat))

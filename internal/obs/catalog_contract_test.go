@@ -80,5 +80,5 @@ func ValidateCatalog() error {
 
 // AllAttributeKeys returns the complete finite metric-dimension vocabulary.
 func AllAttributeKeys() []AttributeKey {
-	return []AttributeKey{AttributeOperation, AttributeToolClass, AttributeTransport, AttributeOutcome, AttributeErrorClass, AttributeState, AttributeContainer}
+	return []AttributeKey{AttributeOperation, AttributeToolClass, AttributeTransport, AttributeOutcome, AttributeErrorClass, AttributeState, AttributeContainer, AttributeServer}
 }
