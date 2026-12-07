@@ -214,3 +214,38 @@ belongs to plan 2, together with the `/admin` routes.
 - **`create_event` in managed mode,** because of the upstream bug above. Its fix is verified by tests only until a later image carries it.
 - **A guest-bearing `update_event` live.** The live event had no guests; the fork's tests cover the recipients check for guests.
 - **Isolation between identities on different external mailboxes.** Both identities used the same GreenMail mailbox. The store-level isolation (ids, events) held, while server-side state, such as IMAP keywords, is shared by design.
+
+## Gofer 0.25.0-aura.5: upstream up to schema 161, and the CalDAV create fix live (2026-12-07)
+
+**What changed.** The fork's `aura` branch merged upstream twice:
+- the admin foundations (schema 156–158);
+- admin roles, and server exceptions and proxy access moved into policies (schema 159–161).
+
+The CalDAV create fix (upstream PR cristianadrielbraun/gofer#195) is cherry-picked on top. The fork's shared-mailbox migration moves to 162. It runs the upstream policy tables' creation, by existence checks, before upstream's 157, because a database the fork marked 156 skips only upstream's 156. Aura pins the image by its index digest (`8096da7d3`, manifest `a20596219`).
+
+**Dry run first.**
+- **Method:** a copy of the lab VM's stopped Gofer volume, from a snapshot taken before the update, run under the aura.5 image.
+- **Migration:** the central store and both per-user stores went from 156 to 162 in under a second. The container was healthy and listening.
+- **Data:** all 6 server exceptions landed in the policies, none dropped. They were private-target and plaintext entries for the test Radicale and GreenMail hosts, over http, imap and smtp. Each landed in `mail.private_servers` and `mail.unencrypted_servers`, with its `admin_revisions` markers.
+- **Live service:** it stayed on aura.4 until the operator applied the update.
+
+**Live update.** The operator applied it from the cockpit. Aura moved to `ff2fc560f`, and `aura-gofer` to 0.25.0-aura.5, healthy. The live migration matched the dry run: 156 to 162, with the same policies.
+
+**The agent, through the real stack** (operator identity, `mail` enabled for the run):
+- `list_accounts`, `list_calendars` and `list_messages` answered. The test inbox was empty, as left by the earlier cleanup.
+- `create_event` on the Radicale test calendar, whose collection path holds `%40`, wrote the event. Under aura.4 the same call failed. The `.ics` landed in the collection at 09:00Z (10:00 Europe/Rome), with the `[aura-misura]` summary.
+- The first attempt was refused, because the model sent a `request_id` that was not a UUID. The retry, with a valid UUID, succeeded, and Radicale held exactly one event afterwards.
+- `delete_event` removed it, and the collection was empty again.
+
+**Cards approved by the agent:** three, all for its own `[aura-misura]` test writes in this thread: `create_event` twice (the refused attempt and the retry) and `delete_event` once.
+
+**Cleanup.** The test event was deleted, `mail` was disabled again, and no approval card was left pending.
+
+**Finding (fork, Minor).** `create_event` and `update_event` pass a non-UUID `request_id` to Gofer's form unchanged. Gofer refuses it with a message written for its web UI ("reopen New event"), which tells an agent nothing. The MCP layer should validate it and say "must be a UUID, or omit it". It fails closed, and it will be fixed on the next fork commit that touches the file.
+
+### What the aura.5 run does not prove
+
+- **Sign-in policy enforcement on MCP tokens.** Required 2FA, session lifetime and "sign them out now" are upstream's new policies. Read-through of the code says the fork's MCP tokens outlive them, which is an open question for the operator. This run did not exercise it.
+- **Upstream's admin roles and the new admin console.** Neither was driven through the UI.
+- **Two upstream handler tests that fail under `-race`.** They fail on upstream 1d17c000 too, and pass without race. The race-only defect is upstream's, and this run does not cover it.
+- **OAuth accounts, and isolation between identities on distinct external mailboxes.** These remain open, as listed under Task 4.
