@@ -236,10 +236,14 @@ Fork repo `chetto1983/gofer`, branch `aura`. One image fixes them all.
 
 A deferred tool loaded by `tool_search` in an earlier run, and never called, is admitted but not declared in the API manifest. The model then sends arrays as strings. It fails closed. See the Task 4 section of the verification file.
 
-### VM cleanup pending
+### VM cleanup (done 2026-12-07, with the operator's permission)
 
-It needs the operator's permission. Items:
-- the test identity (`aura identity purge`);
-- the GreenMail and Radicale test containers;
-- the Gofer test accounts, in the central and per-user stores;
-- the six test-host exceptions now in Gofer's Default policy (private-target and plaintext entries for the test hosts).
+- **The operator's GreenMail test account:** removed by the agent with `remove_account`, after one approval card. The operator's Gofer store now lists no account.
+- **The test identity:** purged with `aura identity purge`. Its credentials file on the VM was shredded.
+- **The test identity's Gofer user:** disabled, then deleted in the admin console. Its per-user store is marked removed.
+- **The six test-host entries:** removed from Gofer's Default policy (`mail.private_servers`, `mail.unencrypted_servers`). Neither list holds any entry now.
+- **The test containers:** GreenMail and Radicale were removed, with Radicale's volumes.
+- **Gofer volume snapshots:** only the one taken before aura.5 is kept, as a rollback until plan 2's image.
+- **Left on the VM:** the GreenMail and Radicale images, and the earlier client scripts. Neither was on the approved list.
+
+`aura` and `aura-gofer` stayed healthy throughout, and `mail` is disabled.

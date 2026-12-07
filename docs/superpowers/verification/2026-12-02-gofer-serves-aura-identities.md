@@ -241,6 +241,14 @@ The CalDAV create fix (upstream PR cristianadrielbraun/gofer#195) is cherry-pick
 
 **Cleanup.** The test event was deleted, `mail` was disabled again, and no approval card was left pending.
 
+**Plan teardown (2026-12-07, with the operator's permission):**
+- **The operator's test account:** removed through the agent with `remove_account`, after one card approved by Claude.
+- **The test identity:** purged, and its Gofer user deleted.
+- **Gofer's Default policy:** the six test-host entries are gone.
+- **The test servers:** the GreenMail and Radicale containers are removed.
+
+`aura-gofer` stayed healthy, with 0 restarts.
+
 **Finding (fork, Minor).** `create_event` passes a non-UUID `request_id` to Gofer's form unchanged. Only `create_event` takes a `request_id` from the model: `update_event` uses the one stored with the event's edit data. Gofer refuses it with a message written for its web UI ("reopen New event"), which tells an agent nothing. The cost is also an approval card spent on a call that cannot succeed. The MCP layer should validate it and say "must be a UUID, or omit it". It fails closed, and it will be fixed on the next fork commit that touches the file.
 
 ### What the aura.5 run does not prove
