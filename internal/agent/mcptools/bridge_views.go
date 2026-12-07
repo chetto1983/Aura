@@ -215,8 +215,12 @@ func NewViewCallers() *ViewCallers {
 	return &ViewCallers{hosts: map[string]*MountedServer{}}
 }
 
-// Set lets server's views call back into host.
+// Set lets server's views call back into host. A nil set, as on a registry path that serves
+// no views, keeps nothing.
 func (c *ViewCallers) Set(server string, host *MountedServer) {
+	if c == nil {
+		return
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.hosts[server] = host
@@ -236,9 +240,13 @@ func (c *ViewCallers) Delete(server string) {
 // error, never a silent empty result — a view that reached the wrong host should
 // say so rather than render nothing and look merely empty.
 func (c *ViewCallers) CallForView(ctx context.Context, server, tool string, args map[string]any) (mcp.ToolPayload, error) {
-	c.mu.RLock()
-	host, ok := c.hosts[server]
-	c.mu.RUnlock()
+	var host *MountedServer
+	ok := false
+	if c != nil {
+		c.mu.RLock()
+		host, ok = c.hosts[server]
+		c.mu.RUnlock()
+	}
 	if !ok {
 		return mcp.ToolPayload{}, fmt.Errorf("mcp %q: not mounted, or its views may not call back", server)
 	}

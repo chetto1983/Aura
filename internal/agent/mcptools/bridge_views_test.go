@@ -228,6 +228,16 @@ func TestViewCallers_ResolvesOnlyMountedServers(t *testing.T) {
 	}
 }
 
+// A registry path that serves no views holds a nil set: every method is safe on it.
+func TestViewCallers_NilSetHoldsNothing(t *testing.T) {
+	var callers *ViewCallers
+	callers.Set("fixture", NewMountedServer("fixture", nil))
+	callers.Delete("fixture")
+	if _, err := callers.CallForView(context.Background(), "fixture", "list_messages", nil); err == nil {
+		t.Fatal("a nil set must refuse the call, not panic or answer empty")
+	}
+}
+
 // The whole point of the change: a view-bound call must carry the server's
 // structuredContent out of the bridge, which CallToolText flattened away.
 func TestExecute_CarriesTheViewDescriptorOnTheResultMeta(t *testing.T) {

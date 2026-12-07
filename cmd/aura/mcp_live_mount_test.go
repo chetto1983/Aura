@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/chetto1983/aura/internal/agent/mcptools"
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/mcp"
@@ -72,6 +73,37 @@ func TestMountNowTriesOnceWhateverTheBootBudget(t *testing.T) {
 	}
 }
 
+// An operator's disable cancels a mount of the same server still in its handshake rather than
+// waiting out its budget, 180 s under compose (final review p3).
+func TestUnmountCancelsAMountInItsHandshake(t *testing.T) {
+	withBootMountBudget(t)
+	live := newTestLiveMount()
+	t.Cleanup(func() { _ = live.Close() })
+	entered := make(chan struct{})
+	live.open = func(_, handshakeCtx context.Context, _ *tools.Registry, _ string, _ mcp.ManagedServer, _ mcptools.MountOptions) (func() error, []string, *mcptools.MountedServer, error) {
+		close(entered)
+		<-handshakeCtx.Done()
+		return nil, nil, nil, handshakeCtx.Err()
+	}
+	mounted := make(chan struct{})
+	go func() {
+		live.Mount(context.Background(), "memory", lateServer())
+		close(mounted)
+	}()
+	waitDone(t, entered, "the mount never began its handshake")
+
+	unmounted := make(chan struct{})
+	go func() {
+		live.Unmount("memory")
+		close(unmounted)
+	}()
+	waitDone(t, unmounted, "Unmount waited out the mount's handshake")
+	waitDone(t, mounted, "the cancelled mount never returned")
+	if live.Mounted("memory") {
+		t.Fatal("the cancelled mount left the server mounted")
+	}
+}
+
 // withBootMountBudget sets the retry budget compose gives boot, shrunk to three attempts so a
 // test that wrongly spends it still finishes in seconds.
 func withBootMountBudget(t *testing.T) {
@@ -82,8 +114,7 @@ func withBootMountBudget(t *testing.T) {
 
 // newTestLiveMount resolves no grant owner: a test that needs one sets ownerContext.
 func newTestLiveMount() *liveMCPMount {
-	return newLiveMount(context.Background(), tools.NewRegistry(), &runtimeToolHandles{},
-		func(ctx context.Context, _ string, _ mcp.ManagedServer) context.Context { return ctx })
+	return newLiveMount(context.Background(), tools.NewRegistry(), &runtimeToolHandles{}, noGrantOwner)
 }
 
 // dyingStdioServer exits before the MCP handshake, a transport failure the boot budget retries;

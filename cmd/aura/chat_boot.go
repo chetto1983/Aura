@@ -478,10 +478,6 @@ func assembleChatEnv(
 		steerInbox = newSteerInbox(pool, cfg)
 	}
 	memoryContext := toolHandles.MemoryContext
-	if memoryContext == nil && toolHandles.Memory != nil {
-		memoryContext = newMemoryContextProvider(toolHandles.Memory, cfg.MemoryPreloadTopK, time.Duration(cfg.MemoryPreloadTimeoutMS)*time.Millisecond)
-	}
-	toolHandles.MemoryContext = memoryContext
 	memoryDense := memoryEmbedder(cfg, credentials)
 	// The reasoning classifier embeds on the document query route.
 	documentQuery := newQueryEmbedder(cfg, credentials)

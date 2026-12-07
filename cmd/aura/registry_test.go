@@ -3,12 +3,14 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/chetto1983/aura/internal/agent/mcptools"
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/llm"
@@ -222,6 +224,41 @@ func TestBuildRegistryWithMCPRetainsManagedMemoryHost(t *testing.T) {
 	defer func() { _ = closeMCPServers(closers) }()
 	if handles.Memory == nil {
 		t.Fatal("managed memory mount did not retain its process-owned host client")
+	}
+	if got := handles.MemoryContext.mountedClient(); got != handles.Memory {
+		t.Fatal("the memory preload does not read through the mounted memory host")
+	}
+}
+
+// A boot-path memory that fails to mount still leaves the preload in place, so the late mount's
+// setClient gives it the client (final review p8).
+func TestBuildRegistryWithMCPKeepsThePreloadForAMemoryThatFailedToMount(t *testing.T) {
+	withMemoryMCPRegistry(t)
+	seedMCPRegistry(t, withDefaultOnRecipesOff(mcp.ManagedConfig{MCPServers: map[string]mcp.ManagedServer{
+		"memory": {
+			Type:   mcp.ServerTypeStreamableHTTP,
+			URL:    "http://127.0.0.1:1/mcp/",
+			Env:    []string{"MCP_OAUTH_DISABLED=true"},
+			Source: mcp.SourceRecipeMemory,
+			Trust:  mcp.ManagedTrust{Class: mcp.TrustTrustedRecipe},
+		},
+	}}))
+	withBootMount(t, func(context.Context, context.Context, *tools.Registry, string, mcp.ManagedServer, mcptools.MountOptions) (func() error, []string, *mcptools.MountedServer, error) {
+		return nil, nil, nil, errors.New("connection refused")
+	})
+
+	_, handles, closers, err := buildRegistryWithMCP(context.Background(), config.LoadDB(), nil, nil, nil, nil)
+	if err != nil {
+		t.Fatalf("buildRegistryWithMCP: %v", err)
+	}
+	defer func() { _ = closeMCPServers(closers) }()
+	if handles.Memory != nil || handles.MemoryContext == nil {
+		t.Fatalf("memory = %v, preload = %v: want no host and a preload waiting for one", handles.Memory, handles.MemoryContext)
+	}
+	host := mcptools.NewMountedServer("memory", nil)
+	handles.MemoryContext.setClient(host)
+	if handles.MemoryContext.mountedClient() != host {
+		t.Fatal("a late memory mount did not reach the preload")
 	}
 }
 

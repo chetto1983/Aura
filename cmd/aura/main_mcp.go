@@ -69,18 +69,25 @@ func buildRegistryWithMCP(
 	}
 	sort.Strings(serverNames)
 
-	mountTimeout := mcpMountTimeout()
+	// The memory preload exists whenever a memory server is configured, mounted or not: a
+	// mount that lands after boot (the late mount, or OAuth after the listener) hands it the
+	// client through setClient.
+	for _, server := range mcpPolicies {
+		if mcp.IsSharedAdminGoverned(server) {
+			handles.MemoryContext = newMemoryContextProvider(
+				nil,
+				cfg.MemoryPreloadTopK,
+				time.Duration(cfg.MemoryPreloadTimeoutMS)*time.Millisecond,
+			)
+			break
+		}
+	}
+
 	onMountFailed := onMountFailedFrom(ctx)
+	mountTimeout, retryPolicy := bootMountBudget(onMountFailed != nil)
 	closers := make([]func() error, 0, len(serverNames))
 	for _, name := range serverNames {
 		if server, managed := mcpPolicies[name]; managed && shouldDeferOAuthMount(ctx, server) {
-			if mcp.IsSharedAdminGoverned(server) {
-				handles.MemoryContext = newMemoryContextProvider(
-					nil,
-					cfg.MemoryPreloadTopK,
-					time.Duration(cfg.MemoryPreloadTimeoutMS)*time.Millisecond,
-				)
-			}
 			// A stored grant may need Aura's own token endpoint for refresh. That
 			// endpoint cannot answer until serve boot has bound and started HTTP, so
 			// the live mounter reconnects OAuth servers after the listener starts.
@@ -93,17 +100,22 @@ func buildRegistryWithMCP(
 		// do NOT closeMCPServers, do NOT abort. The non-deferred built-ins keep the
 		// registry valid even when every MCP server is dropped (Pitfall 6).
 		// A transient transport failure (the sidecar is still starting / mid-restart) is
-		// retried with bounded backoff so a boot-race no longer leaves the agent with zero
-		// of a server's tools until the next restart; a permanent error fails immediately.
+		// retried with bounded backoff within mountTimeout; a permanent error fails at once.
+		// Under serve the failure is handed to the late mount, which tries again on its
+		// schedule, so the budget there is MountNow's one attempt in 15 s, not the
+		// AURA_MCP_MOUNT_TIMEOUT and _RETRY_ATTEMPTS one:
+		// these mounts run before the listener binds, and at 180 s each two unreachable
+		// servers kept /healthz silent past aura's 390 s health window, so autoheal restarted
+		// a boot that could not finish (final review f1, 2026-12-07). Every other boot has no
+		// late mount and keeps the whole budget to ride out a sidecar's cold start.
 		//
 		// handshakeCtx is a SEPARATE, narrower context from ctx (the daemon-lifetime
 		// process context): it bounds ONLY this server's mount attempt (all
-		// MountWithRetry attempts + backoff share this one deadline, per AURA_MCP_MOUNT_
-		// TIMEOUT), and is passed to mountOnce as the handshake ctx while ctx itself is
-		// passed unchanged as the process ctx. A hung handshake is dropped and its
-		// subprocess reaped without ctx ever being touched — so an already-mounted,
-		// healthy server (whose subprocess lives on ctx) is never killed once this
-		// server's mount deadline elapses (Pitfall #2).
+		// MountWithRetry attempts + backoff share this one deadline), and is passed to
+		// mountOnce as the handshake ctx while ctx itself is passed unchanged as the process
+		// ctx. A hung handshake is dropped and its subprocess reaped without ctx ever being
+		// touched — so an already-mounted, healthy server (whose subprocess lives on ctx) is
+		// never killed once this server's mount deadline elapses (Pitfall #2).
 		// A server behind OAuth is mounted as the identity that authorized it. Boot has
 		// no request and therefore no identity of its own, and the grant store scopes
 		// every row to one — so without this an already-authorized server comes back from
@@ -119,7 +131,7 @@ func buildRegistryWithMCP(
 			if !managed {
 				return mcptools.MountServer(mountCtx, c, reg, name, mcpServers[name], stdioMountOptions(&handles))
 			}
-			closer, names, host, mountErr := mcptools.MountManagedServerWithOptions(
+			closer, names, host, mountErr := openBootMount(
 				mountCtx,
 				c,
 				reg,
@@ -133,7 +145,7 @@ func buildRegistryWithMCP(
 			}
 			return closer, names, mountErr
 		}
-		closer, mounted, err := mcptools.MountWithRetry(handshakeCtx, name, mcpMountRetryPolicy(), mountOnce)
+		closer, mounted, err := mcptools.MountWithRetry(handshakeCtx, name, retryPolicy, mountOnce)
 		cancel()
 		if err != nil {
 			slog.Warn("mcp mount failed", "server", name, "err", err, "mount_timeout", mountTimeout.String())
@@ -149,6 +161,7 @@ func buildRegistryWithMCP(
 		if mountedHost != nil {
 			if sharedAdmin {
 				handles.Memory = mountedHost
+				handles.MemoryContext.setClient(mountedHost)
 			}
 			// A server earns a callback entry by having served a document, not by
 			// being mounted: the catalog is the record, so the two cannot drift.
@@ -168,6 +181,22 @@ const (
 	defaultMCPMountTimeout   = 10 // seconds (D-06/D-07): AURA_MCP_MOUNT_TIMEOUT override
 	defaultMCPShutdownSecs   = 5  // seconds (D-11): AURA_MCP_SHUTDOWN_TIMEOUT override
 )
+
+// openBootMount opens one managed server for the boot loop; a test swaps in a fake.
+var openBootMount managedMountFunc = mcptools.MountManagedServerWithOptions
+
+// bootMountBudget is one boot-path server's mount budget. Where a late mount retries what boot
+// could not mount (serve) it is MountNow's: one attempt within requestMountTimeout. Everywhere
+// else it is the configured retry budget. A box server's first start still gets its longer
+// mcp.BoxInitTimeout (identitySessionPool's withFirstStart), so its worst case under serve is
+// the larger of the two. It is one attempt because withFirstStart detaches each attempt's start:
+// a retry begun at 14 s would get a fresh 30 s.
+func bootMountBudget(lateMount bool) (time.Duration, mcptools.MountRetryPolicy) {
+	if lateMount {
+		return requestMountTimeout, mcptools.MountRetryPolicy{Attempts: 1}
+	}
+	return mcpMountTimeout(), mcpMountRetryPolicy()
+}
 
 // mcpMountTimeout resolves the per-server bounded handshake deadline (D-06):
 // AURA_MCP_MOUNT_TIMEOUT overrides the default 10s. This bounds ONE server's whole

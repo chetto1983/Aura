@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"sort"
 	"strings"
@@ -31,8 +32,8 @@ type liveMCPMount struct {
 	processCtx context.Context
 	// open is mcptools.MountManagedServerWithOptions; a test swaps in a fake sidecar.
 	open managedMountFunc
-	// ownerContext binds the identity whose grant a late attempt mounts with (mcpOwnerContext).
-	ownerContext func(ctx context.Context, name string, server mcp.ManagedServer) context.Context
+	// ownerContext binds the identity whose grant a late attempt mounts with (resolveMCPOwner).
+	ownerContext func(ctx context.Context, name string, server mcp.ManagedServer) (context.Context, error)
 	// sleep waits between late attempts; a test drives it by hand.
 	sleep      func(ctx context.Context, d time.Duration) error
 	reconnects mcptools.ReconnectCounter
@@ -46,11 +47,14 @@ type liveMCPMount struct {
 	// attempt never open two sessions of it.
 	serverLocks map[string]*sync.Mutex
 	retrying    map[string]struct{}
-	closers     map[string]func() error
-	hosts       map[string]*mcptools.MountedServer
-	owners      map[string]string
-	closed      bool
-	wg          sync.WaitGroup
+	// inflight cancels the handshake running under each server's lock, so an Unmount does not
+	// wait out a mount of the server it is dropping.
+	inflight map[string]context.CancelFunc
+	closers  map[string]func() error
+	hosts    map[string]*mcptools.MountedServer
+	owners   map[string]string
+	closed   bool
+	wg       sync.WaitGroup
 	// grants renews every person's first-party grants before a request-driven mount; nil-safe.
 	grants *firstPartyGrantKeeper
 }
@@ -64,14 +68,14 @@ func deferOAuthMountsUntilListener(ctx context.Context) context.Context {
 }
 
 func newLiveMCPMount(processCtx context.Context, chat *chatEnv) *liveMCPMount {
-	m := newLiveMount(processCtx, chat.reg, &chat.toolHandles, func(ctx context.Context, name string, server mcp.ManagedServer) context.Context {
-		return mcpOwnerContext(ctx, chat.cfg, chat.pool, name, server)
+	m := newLiveMount(processCtx, chat.reg, &chat.toolHandles, func(ctx context.Context, name string, server mcp.ManagedServer) (context.Context, error) {
+		return resolveMCPOwner(ctx, chat.cfg, chat.pool, name, server)
 	})
 	m.strict = chat.cfg.Profile.Strict()
 	return m
 }
 
-func newLiveMount(processCtx context.Context, reg *tools.Registry, handles *runtimeToolHandles, ownerContext func(context.Context, string, mcp.ManagedServer) context.Context) *liveMCPMount {
+func newLiveMount(processCtx context.Context, reg *tools.Registry, handles *runtimeToolHandles, ownerContext func(context.Context, string, mcp.ManagedServer) (context.Context, error)) *liveMCPMount {
 	lateCtx, stopLate := context.WithCancel(processCtx)
 	return &liveMCPMount{
 		reg:          reg,
@@ -85,6 +89,7 @@ func newLiveMount(processCtx context.Context, reg *tools.Registry, handles *runt
 		stopLate:     stopLate,
 		serverLocks:  map[string]*sync.Mutex{},
 		retrying:     map[string]struct{}{},
+		inflight:     map[string]context.CancelFunc{},
 		closers:      map[string]func() error{},
 		hosts:        map[string]*mcptools.MountedServer{},
 		owners:       map[string]string{},
@@ -241,6 +246,14 @@ func (m *liveMCPMount) mountHeld(ctx context.Context, name string, server mcp.Ma
 
 	handshakeCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
+	m.mu.Lock()
+	m.inflight[name] = cancel
+	m.mu.Unlock()
+	defer func() {
+		m.mu.Lock()
+		delete(m.inflight, name)
+		m.mu.Unlock()
+	}()
 
 	var host *mcptools.MountedServer
 	mountOnce := func(attemptCtx context.Context) (func() error, []string, error) {
@@ -326,10 +339,17 @@ func (m *liveMCPMount) Mounted(name string) bool {
 
 // Unmount drops a server's tools and closes its session. A server the operator disabled or
 // removed must stop being offered to the model without waiting for a restart — the same
-// staleness, in the other direction.
+// staleness, in the other direction. A mount of it still in its handshake is cancelled
+// rather than waited out: at boot that wait was up to AURA_MCP_MOUNT_TIMEOUT.
 func (m *liveMCPMount) Unmount(name string) {
 	if m == nil || m.reg == nil {
 		return
+	}
+	m.mu.Lock()
+	cancelMount := m.inflight[name]
+	m.mu.Unlock()
+	if cancelMount != nil {
+		cancelMount()
 	}
 	lock := m.serverLock(name)
 	lock.Lock()
@@ -396,27 +416,38 @@ func (m *liveMCPMount) Close() error {
 // grant but needs a box to read its tools in, so it gets boxDiscoveryIdentity.
 //
 // It is a no-op for everything else: a server with no OAuth, a deployment with no pool or
-// no secret, and a server nobody has authorized all return ctx unchanged.
+// no secret, and a server nobody has authorized all return ctx unchanged. So is a lookup that
+// fails, which boot and the deferred reconnect log and then treat as no owner.
 func mcpOwnerContext(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool, name string, server mcp.ManagedServer) context.Context {
+	owned, err := resolveMCPOwner(ctx, cfg, pool, name, server)
+	if err != nil {
+		slog.Warn("mcp oauth: could not resolve the grant owner", "server", name, "err", err)
+		return ctx
+	}
+	return owned
+}
+
+// resolveMCPOwner is mcpOwnerContext that reports a failed lookup instead, so the late mount
+// can tell a Postgres outage, worth another try, from a server nobody has authorized.
+func resolveMCPOwner(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool, name string, server mcp.ManagedServer) (context.Context, error) {
 	if mcp.IsBoxRuntime(server) {
-		return identityctx.WithIdentityID(ctx, boxDiscoveryIdentity(ctx, pool))
+		return identityctx.WithIdentityID(ctx, boxDiscoveryIdentity(ctx, pool)), nil
 	}
 	if pool == nil || strings.TrimSpace(cfg.AuthulaSecret) == "" {
-		return ctx
+		return ctx, nil
 	}
 	settings, err := mcp.OAuthSettingsFromEnv(server.Env)
 	if err != nil || !mcp.UsesOAuth(server, settings) {
-		return ctx
+		return ctx, nil
 	}
 	store, err := mcpoauth.NewStore(pool, cfg.AuthulaSecret)
 	if err != nil {
-		return ctx
+		return ctx, fmt.Errorf("open the grant store: %w", err)
 	}
 
 	identities, err := identity.New(pool).ListIdentities(ctx)
 	if err != nil {
-		slog.Warn("mcp oauth: could not list identities to resolve the grant owner", "server", name, "err", err)
-		return ctx
+		return ctx, fmt.Errorf("list identities: %w", err)
 	}
 	candidates := make([]string, 0, len(identities))
 	for _, id := range identities {
@@ -425,11 +456,11 @@ func mcpOwnerContext(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool
 		}
 	}
 	owner, err := mcpGrantOwner(ctx, store, name, server, candidates)
+	if errors.Is(err, mcpoauth.ErrNoGrant) {
+		return ctx, nil
+	}
 	if err != nil {
-		if !errors.Is(err, mcpoauth.ErrNoGrant) {
-			slog.Warn("mcp oauth: could not resolve the grant owner", "server", name, "err", err)
-		}
-		return ctx
+		return ctx, err
 	}
 	// Only the identity is bound here; the credentials come from runtimeMCPOAuth, which
 	// every session-opening path shares. And the identity is bound only once an owner is
@@ -438,7 +469,7 @@ func mcpOwnerContext(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool
 	// internal sidecar's mount into "no identity on context". Measured 2026-08-24, when
 	// calendar spent 40 retries on it for a server that has no authorization to do.
 	slog.Info("mcp oauth: mounting with a stored grant", "server", name, "identity", owner)
-	return identityctx.WithIdentityID(ctx, owner)
+	return identityctx.WithIdentityID(ctx, owner), nil
 }
 
 // mcpGrantOwnerStore is the grant store narrowed to the two owner lookups, so the
