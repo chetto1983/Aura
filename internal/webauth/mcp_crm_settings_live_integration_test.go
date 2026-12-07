@@ -46,7 +46,8 @@ func liveCRMREST(t *testing.T, method, route, token, role string, payload any) (
 // An administrator adds a company field, a member fills it, and hiding it keeps every list
 // readable and the value kept for when it is shown again. Deleted, it must be hidden first, and
 // its values go with it. Relaticle 3.14.1 failed the whole list
-// on a hidden field's value (MediaLookup::prime, fixed in aura.patch; prd.md §13, 2026-12-06).
+// on a hidden field's value (MediaLookup::prime; prd.md §13, 2026-12-06). Aura patched it, and
+// 3.14.2 carries the same fix upstream (fb73233), so this test now guards upstream's.
 func testLiveCRMFieldSettings(t *testing.T, tokens *LiveMCPTokenIssuer, crm *pgxpool.Pool, member liveCRMPerson) {
 	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
 	defer cancel()

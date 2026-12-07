@@ -147,20 +147,6 @@ diff -ru a/app/Concerns/ResolvesUpsertMatch.php b/app/Concerns/ResolvesUpsertMat
 +            )));
      }
  }
-diff -ru a/app/Support/Media/MediaLookup.php b/app/Support/Media/MediaLookup.php
---- a/app/Support/Media/MediaLookup.php
-+++ b/app/Support/Media/MediaLookup.php
-@@ -29,7 +29,9 @@
-             }
- 
-             foreach ($model->getRelation('customFieldValues') as $fieldValue) {
--                if (! $fieldValue instanceof CustomFieldValue || ! $fieldValue->relationLoaded('customField')) {
-+                // A value of a field hidden since (inactive) loads its field as null: skip it, as
-+                // RecordNameResolver and FormatsCustomFields do.
-+                if (! $fieldValue instanceof CustomFieldValue || ! isset($fieldValue->getRelations()['customField'])) {
-                     continue;
-                 }
- 
 diff -ru a/app/Support/ActivityLog/StampsActivity.php b/app/Support/ActivityLog/StampsActivity.php
 --- a/app/Support/ActivityLog/StampsActivity.php
 +++ b/app/Support/ActivityLog/StampsActivity.php

@@ -83,6 +83,11 @@ return [
             'benefit_timeline' => 'Email e riunioni sul record giusto',
             'benefit_send' => 'Invia da Relaticle con il tuo indirizzo',
             'skip' => 'Aggiungo io persone e aziende',
+            'skip_confirm' => [
+                'heading' => 'Continuare senza la tua casella di posta?',
+                'description' => 'Se colleghi la tua casella di posta, questo lavoro lo fa lei al posto tuo.',
+                'submit' => 'Sì, continua',
+            ],
         ],
         'sharing' => [
             'heading' => 'Scegli cosa vede il tuo team',
