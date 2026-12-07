@@ -36,7 +36,8 @@ wait_healthy() {
 # on the deadline, so the wait outlasts it by one poll's 3 s at most.
 wait_aura_ready() {
   local timeout="${1:-}" deadline remaining err
-  [[ "${timeout}" =~ ^[0-9]+$ ]] || {
+  # No leading zero: bash reads 08 as an invalid octal number.
+  [[ "${timeout}" =~ ^(0|[1-9][0-9]*)$ ]] || {
     echo "wait_aura_ready: the timeout must be whole seconds, got '${timeout}'" >&2
     return 1
   }

@@ -78,7 +78,7 @@ wait_case 0 503
 ((status == 1 && $(polls) == 1 && elapsed == 0)) || fail "a zero timeout: status $status, $(polls) polls, ${elapsed}s"
 echo "ok: a zero timeout polls once"
 
-for bad in '' 'abc' '-1' '5s' '1 2'; do
+for bad in '' 'abc' '-1' '5s' '1 2' '08' '00'; do
   wait_case "$bad" ready
   ((status == 1 && $(polls) == 0)) || fail "timeout '$bad': status $status, $(polls) polls"
   grep -q 'must be whole seconds' "$fixture/err" || fail "timeout '$bad' was not refused by name: $(cat "$fixture/err")"

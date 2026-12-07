@@ -12,9 +12,9 @@ import (
 	"github.com/chetto1983/aura/internal/readiness"
 )
 
-// ReadinessProbeBudget is the one shared deadline for every dependency probe, so
-// wedge /readyz behind a slow dial — a load balancer polling readiness must get a
-// prompt answer (O-05/AP-14) below the Compose client timeout.
+// ReadinessProbeBudget is the one shared deadline for every dependency probe, so a slow
+// dial cannot wedge /readyz: its poller must get a prompt answer (O-05/AP-14), below the
+// curl --max-time 3 of deploy/aura-health.sh's wait_aura_ready.
 const ReadinessProbeBudget = 2 * time.Second
 
 // ReadinessProbe is one named dependency-readiness check the server runs on
