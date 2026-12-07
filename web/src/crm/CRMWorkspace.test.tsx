@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/i18n/i18n';
@@ -273,12 +275,19 @@ describe('CRMWorkspace', () => {
     expect(await screen.findByRole('complementary', { name: 'Marco Ferraris' })).toBeTruthy();
   });
 
-  it("links the CRM's source, as its licence asks", async () => {
+  // The link names the release the appliance runs: it stayed on 3.14.1 after 959c84d59 moved the pin.
+  it("links the CRM's source, as its licence asks, at the release docker/aura-crm pins", async () => {
+    const dockerfile = readFileSync(
+      resolve(process.cwd(), '../docker/aura-crm/Dockerfile'),
+      'utf8',
+    );
+    const pinned = /^FROM ghcr\.io\/relaticle\/relaticle:([\d.]+)@/m.exec(dockerfile)?.[1];
+    expect(pinned).toBeTruthy();
     stubCRM();
     renderCRM();
-    expect(await screen.findByRole('link', { name: 'Relaticle v3.14.1' })).toHaveProperty(
+    expect(await screen.findByRole('link', { name: `Relaticle v${pinned ?? ''}` })).toHaveProperty(
       'href',
-      'https://github.com/relaticle/relaticle/tree/v3.14.1',
+      `https://github.com/relaticle/relaticle/tree/v${pinned ?? ''}`,
     );
     expect(screen.getByRole('link', { name: 'modifiche di Aura' })).toBeTruthy();
   });

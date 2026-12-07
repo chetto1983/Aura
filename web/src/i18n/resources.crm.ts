@@ -226,7 +226,7 @@ export const crmEn = {
     },
     source: {
       label: 'CRM source (AGPLv3):',
-      upstream: 'Relaticle v3.14.1',
+      upstream: 'Relaticle v{{version}}',
       overlay: "Aura's changes",
     },
     pipeline: {
@@ -510,7 +510,7 @@ export const crmIt = {
     },
     source: {
       label: 'Sorgente del CRM (AGPLv3):',
-      upstream: 'Relaticle v3.14.1',
+      upstream: 'Relaticle v{{version}}',
       overlay: 'modifiche di Aura',
     },
     pipeline: {

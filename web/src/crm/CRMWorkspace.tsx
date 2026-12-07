@@ -43,9 +43,10 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import './crm.css';
 
 /** Relaticle's source, which AGPLv3 §13 asks the cockpit to offer beside the CRM it serves: the
- * upstream release docker/aura-crm's FROM pins (.github/upstream-watch.tsv), and the overlay Aura
- * builds on it. Move UPSTREAM_SOURCE with the pin. */
-const UPSTREAM_SOURCE = 'https://github.com/relaticle/relaticle/tree/v3.14.1';
+ * upstream release docker/aura-crm's FROM pins, and the overlay Aura builds on it.
+ * CRMWorkspace.test.tsx fails when RELATICLE_VERSION and the pin part. */
+const RELATICLE_VERSION = '3.14.2';
+const UPSTREAM_SOURCE = `https://github.com/relaticle/relaticle/tree/v${RELATICLE_VERSION}`;
 const OVERLAY_SOURCE = 'https://github.com/chetto1983/aura/tree/master/docker/aura-crm';
 
 const ENTITIES = ['people', 'companies', 'opportunities'] as const satisfies readonly CRMEntity[];
@@ -397,7 +398,9 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
       </div>
       <footer className="flex justify-end gap-1 border-t border-border px-3 py-1 text-xs text-text-muted">
         <span>{t('crm.source.label')}</span>
-        <SourceLink href={UPSTREAM_SOURCE}>{t('crm.source.upstream')}</SourceLink>
+        <SourceLink href={UPSTREAM_SOURCE}>
+          {t('crm.source.upstream', { version: RELATICLE_VERSION })}
+        </SourceLink>
         <span aria-hidden="true">·</span>
         <SourceLink href={OVERLAY_SOURCE}>{t('crm.source.overlay')}</SourceLink>
       </footer>
