@@ -111,9 +111,9 @@ function FieldsEditor({ entity }: { readonly entity: CRMEntity }) {
           M9). */}
       <div
         aria-hidden="true"
-        className="-mb-2 flex gap-1.5 px-1 text-xs font-medium tracking-wide text-text-muted uppercase"
+        className="-mb-2 flex gap-1.5 text-xs font-medium tracking-wide text-text-muted uppercase"
       >
-        <span className="flex-1">{t('crm.fields.columnName')}</span>
+        <span className="flex-1 pl-3">{t('crm.fields.columnName')}</span>
         <span className="w-24 text-right">{t('crm.fields.columnType')}</span>
         <span style={{ width: actionsWidth(fields.data.fields) }} />
       </div>
@@ -277,12 +277,13 @@ function currencyOption(currency: CRMCurrency) {
   };
 }
 
-/** The room of a row's icon buttons: rename, show and delete, and the choices on a dialog that
- * lists a choice field (FieldRow keeps every row's count the same). */
+/** The room of a row's icon buttons and the gaps between them: rename, show and delete, and the
+ * choices on a dialog that lists a choice field (FieldRow keeps every row's count the same). The
+ * header's own gap stands for the one before the first button. */
 function actionsWidth(fields: readonly CRMField[]): number {
   const anyChoices = fields.some((field) => CHOICE_FIELD_TYPES.includes(field.type));
   const icons = anyChoices ? 4 : 3;
-  return icons * 44 + icons * 6;
+  return icons * 44 + (icons - 1) * 6;
 }
 
 /** The room of an icon button a row does not have, so every row's name is as wide as the others. */
