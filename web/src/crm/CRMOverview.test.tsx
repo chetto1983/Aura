@@ -26,7 +26,7 @@ async function openOverview() {
 describe('CRMOverview', () => {
   it("shows the summary's counts and the pipeline in the board's stage order", async () => {
     const stages = await openOverview();
-    expect(screen.getByText('Al 6 dic 2026')).toBeTruthy();
+    expect(screen.getByText('Situazione: 6 dic 2026')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Contatti 9' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Aziende 6' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Trattative 5' })).toBeTruthy();

@@ -35,7 +35,10 @@ describe('CRMGlobalSearch', () => {
       within(dialog).getByText('Alcuni tipi hanno altri risultati: precisa il testo.'),
     ).toBeTruthy();
     expect(urls).toContain('/api/crm/search?q=Ferraris');
-    fireEvent.click(within(people).getByRole('button', { name: 'Marco Ferraris' }));
+    // The company under the name tells two people of one name apart (UI audit 2026-12-08, M5).
+    fireEvent.click(
+      within(people).getByRole('button', { name: 'Marco Ferraris Officine Meccaniche Ferraris' }),
+    );
     expect(screen.queryByRole('dialog', { name: 'Cerca nel CRM' })).toBeNull();
     expect(await screen.findByRole('complementary', { name: 'Marco Ferraris' })).toBeTruthy();
   });

@@ -86,6 +86,8 @@ export const fieldsEn = {
   description:
     'Add, rename, hide, show or delete a field, edit a choice field’s choices or an amount’s currency. A hidden field leaves the forms and the assistant; its values stay.',
   name: 'Name of the field {{name}}',
+  columnName: 'Field',
+  columnType: 'Type',
   rename: 'Rename {{name}}',
   hide: 'Hide {{name}}',
   show: 'Show {{name}}',
@@ -215,6 +217,8 @@ export const fieldsIt = {
   description:
     'Aggiungi, rinomina, nascondi, mostra o elimina un campo, cambia le scelte di un campo a scelta o la valuta di un importo. Un campo nascosto esce dai moduli e dall’assistente; i suoi valori restano.',
   name: 'Nome del campo {{name}}',
+  columnName: 'Campo',
+  columnType: 'Tipo',
   rename: 'Rinomina {{name}}',
   hide: 'Nascondi {{name}}',
   show: 'Mostra {{name}}',

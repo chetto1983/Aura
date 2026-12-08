@@ -32,6 +32,9 @@ type crmSearchHit struct {
 	Entity string `json:"entity"`
 	ID     string `json:"id"`
 	Title  string `json:"title"`
+	// Subtitle is a person's or a deal's company (aura.patch, SearchTool): two hits of one name
+	// told apart.
+	Subtitle string `json:"subtitle,omitempty"`
 }
 
 // handleCRMSearch searches every record through Relaticle's `search`, as the identity, which
@@ -51,9 +54,10 @@ func (s *Server) handleCRMSearch(w http.ResponseWriter, r *http.Request) {
 	}
 	var found struct {
 		Results []struct {
-			Type  string `json:"type"`
-			URL   string `json:"url"`
-			Title string `json:"title"`
+			Type     string `json:"type"`
+			URL      string `json:"url"`
+			Title    string `json:"title"`
+			Subtitle string `json:"subtitle"`
 		} `json:"results"`
 		Truncated map[string]bool `json:"truncated"`
 	}
@@ -67,7 +71,7 @@ func (s *Server) handleCRMSearch(w http.ResponseWriter, r *http.Request) {
 		entity, ok := crmSearchEntity[hit.Type]
 		id := crmSearchID(entity, hit.URL)
 		if ok && id != "" {
-			hits = append(hits, crmSearchHit{Entity: entity, ID: id, Title: hit.Title})
+			hits = append(hits, crmSearchHit{Entity: entity, ID: id, Title: hit.Title, Subtitle: hit.Subtitle})
 		}
 	}
 	truncated := false

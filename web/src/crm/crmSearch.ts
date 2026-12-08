@@ -6,6 +6,8 @@ export interface CRMSearchHit {
   readonly entity: CRMKind;
   readonly id: string;
   readonly title: string;
+  /** A person's or a deal's company; absent for the other records and for none. */
+  readonly subtitle?: string;
 }
 
 export interface CRMSearchAnswer {
@@ -23,15 +25,15 @@ export function searchCRM(text: string, signal?: AbortSignal): Promise<CRMSearch
 const OWNERS = ['people', 'companies', 'opportunities'] as const satisfies readonly CRMEntity[];
 
 /** The record a task or a note belongs to, which has the panel that shows it: its first person,
- * else its first company, else its first deal; null when it belongs to none. */
+ * else its first company, else its first deal, with its name; null when it belongs to none. */
 export async function ownerOf(
   entity: 'tasks' | 'notes',
   id: string,
-): Promise<{ readonly entity: CRMEntity; readonly id: string } | null> {
+): Promise<{ readonly entity: CRMEntity; readonly id: string; readonly name: string } | null> {
   const { data } = await fetchCRMRecord(entity, id, OWNERS);
   for (const owner of OWNERS) {
     const first = data[owner]?.[0];
-    if (first !== undefined) return { entity: owner, id: first.id };
+    if (first !== undefined) return { entity: owner, id: first.id, name: first.name };
   }
   return null;
 }

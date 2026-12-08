@@ -138,7 +138,10 @@ function SearchBox({ onOpen }: { readonly onOpen: (entity: CRMEntity, id: string
                         choose(hit);
                       }}
                     >
-                      {hit.title}
+                      <span className="block">{hit.title}</span>{' '}
+                      {hit.subtitle !== undefined && (
+                        <span className="block text-xs text-text-muted">{hit.subtitle}</span>
+                      )}
                     </button>
                   </li>
                 ))}

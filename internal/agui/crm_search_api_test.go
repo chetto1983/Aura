@@ -9,13 +9,14 @@ import (
 )
 
 // Relaticle's search answer, its URLs as CanonicalRecordUrl::build gave them on 2026-12-06: a
-// record's page for companies, people and deals, the list's deep link for tasks and notes. The
+// record's page for companies, people and deals, the list's deep link for tasks and notes, and a
+// person's or a deal's company as aura.patch adds it (2026-12-08). The
 // last three hits are what the cockpit cannot open: an unknown type, no URL, a list without its id.
 const crmSearchAnswer = `{"results":[` +
 	`{"type":"company","url":"http://127.0.0.1:8098/app/aura/companies/01co","title":"Officine Meccaniche Ferraris","snippet":"Officine Meccaniche Ferraris"},` +
-	`{"type":"person","url":"http://127.0.0.1:8098/app/aura/people/01pe","title":"Marco Ferraris","snippet":"Marco Ferraris"},` +
-	`{"type":"opportunity","url":"http://127.0.0.1:8098/app/aura/opportunities/01op","title":"Linea di saldatura","snippet":"Linea di saldatura"},` +
-	`{"type":"task","url":"http://127.0.0.1:8098/app/aura/tasks?task=01ta","title":"Richiamare","snippet":"Richiamare"},` +
+	`{"type":"person","url":"http://127.0.0.1:8098/app/aura/people/01pe","title":"Marco Ferraris","snippet":"Marco Ferraris","subtitle":"Officine Meccaniche Ferraris"},` +
+	`{"type":"opportunity","url":"http://127.0.0.1:8098/app/aura/opportunities/01op","title":"Linea di saldatura","snippet":"Linea di saldatura","subtitle":"Officine Meccaniche Ferraris"},` +
+	`{"type":"task","url":"http://127.0.0.1:8098/app/aura/tasks?task=01ta","title":"Richiamare","snippet":"Richiamare","subtitle":""},` +
 	`{"type":"note","url":"http://127.0.0.1:8098/app/aura/notes?tableAction=edit&tableActionRecord=01no","title":"Visita","snippet":"Visita"},` +
 	`{"type":"email","url":"http://127.0.0.1:8098/app/aura/emails/01em","title":"Mail","snippet":"Mail"},` +
 	`{"type":"person","url":"","title":"Senza indirizzo","snippet":""},` +
@@ -30,8 +31,8 @@ func TestCRMSearchAnswersEachHitAsARecordOfTheCockpit(t *testing.T) {
 	}
 	want := `{"results":[` +
 		`{"entity":"companies","id":"01co","title":"Officine Meccaniche Ferraris"},` +
-		`{"entity":"people","id":"01pe","title":"Marco Ferraris"},` +
-		`{"entity":"opportunities","id":"01op","title":"Linea di saldatura"},` +
+		`{"entity":"people","id":"01pe","title":"Marco Ferraris","subtitle":"Officine Meccaniche Ferraris"},` +
+		`{"entity":"opportunities","id":"01op","title":"Linea di saldatura","subtitle":"Officine Meccaniche Ferraris"},` +
 		`{"entity":"tasks","id":"01ta","title":"Richiamare"},` +
 		`{"entity":"notes","id":"01no","title":"Visita"}` +
 		`],"truncated":true}`

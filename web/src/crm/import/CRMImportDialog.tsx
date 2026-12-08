@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent } from 'react';
+import { useRef, useState } from 'react';
 import { Upload } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { CRMEntity, CRMSchema } from '../crmApi';
@@ -26,8 +26,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 
 type Step = { readonly step: 'file'; readonly error: string } | { readonly step: 'map' };
 
@@ -48,6 +46,7 @@ export function CRMImportDialog({ entity, schema }: Props) {
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<Step>({ step: 'file', error: '' });
   const [file, setFile] = useState<FileState | null>(null);
+  const picker = useRef<HTMLInputElement>(null);
   const { run, start, stop, reset: resetRun } = useImportRun(entity);
   const rows = file === null ? [] : importRows(file.csv, file.mapping, entity, schema);
   const ready = rows.filter((row) => row.problems.length === 0).length;
@@ -59,8 +58,7 @@ export function CRMImportDialog({ entity, schema }: Props) {
     setFile(null);
   }
 
-  async function choose(event: ChangeEvent<HTMLInputElement>) {
-    const chosen = event.target.files?.[0];
+  async function choose(chosen: File | undefined) {
     if (chosen === undefined) return;
     if (chosen.size > IMPORT_MAX_BYTES) {
       setStep({ step: 'file', error: t('crm.import.tooBig') });
@@ -99,13 +97,26 @@ export function CRMImportDialog({ entity, schema }: Props) {
           </DialogHeader>
           {run.state === 'idle' && step.step === 'file' && (
             <div className="flex flex-col gap-2">
-              <Label htmlFor="crm-import-file">{t('crm.import.file')}</Label>
-              <Input
-                id="crm-import-file"
+              <Button
+                variant="outline"
+                className="gap-2 self-start"
+                onClick={() => picker.current?.click()}
+              >
+                <Upload aria-hidden="true" className="size-4" />
+                {t('crm.import.choose')}
+              </Button>
+              <input
+                ref={picker}
                 type="file"
                 accept=".csv,text/csv"
+                hidden
+                aria-hidden="true"
+                tabIndex={-1}
+                aria-label={t('crm.import.file')}
                 onChange={(event) => {
-                  void choose(event);
+                  const chosen = event.target.files?.[0];
+                  event.target.value = '';
+                  void choose(chosen);
                 }}
               />
               {step.error !== '' && (

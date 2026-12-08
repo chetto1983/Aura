@@ -322,7 +322,12 @@ export function stubCRM(
         if (q === 'Nessuno') return json({ results: [], truncated: false });
         return json({
           results: [
-            { entity: 'people', id: 'p-1', title: 'Marco Ferraris' },
+            {
+              entity: 'people',
+              id: 'p-1',
+              title: 'Marco Ferraris',
+              subtitle: 'Officine Meccaniche Ferraris',
+            },
             { entity: 'opportunities', id: 'd-1', title: DEALS[0]?.attributes.name },
             { entity: 'tasks', id: 't-1', title: 'Richiamare Marco' },
             { entity: 'notes', id: 'n-1', title: 'Chiamata con Marco' },

@@ -107,6 +107,16 @@ function FieldsEditor({ entity }: { readonly entity: CRMEntity }) {
   }
   return (
     <div className="grid gap-4">
+      {/* What the columns hold; each icon names its action in its tooltip (UI audit 2026-12-08,
+          M9). */}
+      <div
+        aria-hidden="true"
+        className="-mb-2 flex gap-1.5 px-1 text-xs font-medium tracking-wide text-text-muted uppercase"
+      >
+        <span className="flex-1">{t('crm.fields.columnName')}</span>
+        <span className="w-24 text-right">{t('crm.fields.columnType')}</span>
+        <span style={{ width: actionsWidth(fields.data.fields) }} />
+      </div>
       {/* -m-1 p-1: the scroll box would cut the focus ring of the inputs at its edges. */}
       <ul className="-m-1 grid max-h-80 gap-1.5 overflow-y-auto p-1">
         {fields.data.fields.map((field) => (
@@ -199,6 +209,7 @@ function FieldRow({
           size="icon"
           variant="ghost"
           aria-label={t('crm.fields.rename', { name: field.name })}
+          title={t('crm.fields.rename', { name: field.name })}
           disabled={field.system || problem !== null || change.isPending}
         >
           <Check aria-hidden="true" />
@@ -208,7 +219,11 @@ function FieldRow({
           size="icon"
           variant="ghost"
           aria-label={t(shown ? 'crm.fields.hide' : 'crm.fields.show', { name: field.name })}
-          title={field.system ? t('crm.fields.system') : undefined}
+          title={
+            field.system
+              ? t('crm.fields.system')
+              : t(shown ? 'crm.fields.hide' : 'crm.fields.show', { name: field.name })
+          }
           disabled={(field.system && shown) || change.isPending}
           onClick={() => {
             change.mutate({ active: !shown });
@@ -260,6 +275,14 @@ function currencyOption(currency: CRMCurrency) {
     label: currency.code,
     hint: currency.name.replace(/\s*\([A-Z]{3}\)$/, ''),
   };
+}
+
+/** The room of a row's icon buttons: rename, show and delete, and the choices on a dialog that
+ * lists a choice field (FieldRow keeps every row's count the same). */
+function actionsWidth(fields: readonly CRMField[]): number {
+  const anyChoices = fields.some((field) => CHOICE_FIELD_TYPES.includes(field.type));
+  const icons = anyChoices ? 4 : 3;
+  return icons * 44 + icons * 6;
 }
 
 /** The room of an icon button a row does not have, so every row's name is as wide as the others. */

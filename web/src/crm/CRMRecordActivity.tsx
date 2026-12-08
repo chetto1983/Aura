@@ -142,7 +142,7 @@ function Task({ task, onEdit }: { readonly task: CRMRecord; readonly onEdit: Pro
             status.mutate(value);
           }}
           options={[
-            { value: '', label: '—' },
+            { value: '', label: t('crm.record.noStatus') },
             ...(schema.data?.custom_fields.status?.options ?? []).map((option) => ({
               value: option.id,
               label: option.label,

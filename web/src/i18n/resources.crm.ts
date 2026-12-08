@@ -133,6 +133,7 @@ export const crmEn = {
       label: 'Import',
       title: 'Import {{entity}} from a CSV file',
       file: 'CSV file',
+      choose: 'Choose a CSV file',
       fileHint: {
         people:
           'The first line names the columns. A person with an email already in the CRM is updated, not added again; a company column links each person to their company, found by its website or its name, or created.',
@@ -256,6 +257,7 @@ export const crmEn = {
       noNotes: 'No notes yet.',
       noTasks: 'No tasks yet.',
       status: 'Status of {{title}}',
+      noStatus: 'No status',
       due: 'Due {{day}}',
       added: 'Added',
       lastActivity: 'Last activity',
@@ -315,7 +317,7 @@ export const crmIt = {
     noFilterMatch: 'Nessun record corrisponde ai filtri.',
     overview: {
       tab: 'Panoramica',
-      asOf: 'Al {{day}}',
+      asOf: 'Situazione: {{day}}',
       value: 'Valore della pipeline',
       stages: 'Pipeline per fase',
       stage: 'Fase',
@@ -420,6 +422,7 @@ export const crmIt = {
       label: 'Importa',
       title: 'Importa {{entity}} da un file CSV',
       file: 'File CSV',
+      choose: 'Scegli un file CSV',
       fileHint: {
         people:
           "La prima riga nomina le colonne. Chi ha un'email già nel CRM viene aggiornato, non aggiunto di nuovo; una colonna Azienda collega ogni contatto alla sua azienda, trovata per sito o per nome, o creata.",
@@ -542,6 +545,7 @@ export const crmIt = {
       noNotes: 'Ancora nessuna nota.',
       noTasks: 'Ancora nessuna attività.',
       status: 'Stato di {{title}}',
+      noStatus: 'Senza stato',
       due: 'Scadenza {{day}}',
       added: 'Aggiunto',
       lastActivity: 'Ultima attività',

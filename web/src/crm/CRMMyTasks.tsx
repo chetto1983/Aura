@@ -1,7 +1,8 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { fieldText, updateCRMRecord, type CRMEntity, type CRMRecord } from './crmApi';
 import { crmErrorText, formatDay } from './crmModel';
+import { ownerOf } from './crmSearch';
 import { DUE_GROUPS } from './myTasks';
 import { useMyTasks } from './useMyTasks';
 import { useOpenOwner } from './useOpenOwner';
@@ -78,6 +79,7 @@ export function CRMMyTasks({
                 <MyTask
                   key={task.id}
                   task={task}
+                  overdue={group === 'overdue'}
                   done={done}
                   busy={owner.isPending}
                   onOpen={() => {
@@ -93,13 +95,17 @@ export function CRMMyTasks({
   );
 }
 
+/** A task, the record it belongs to under its title (UI audit 2026-12-08, M7): Relaticle's list
+ * does not expand a task's to-many links, so each row reads its own, as a click would. */
 function MyTask({
   task,
+  overdue,
   done,
   busy,
   onOpen,
 }: {
   readonly task: CRMRecord;
+  readonly overdue: boolean;
   readonly done: string | null;
   readonly busy: boolean;
   readonly onOpen: () => void;
@@ -115,6 +121,12 @@ function MyTask({
   const due = typeof fields.due_date === 'string' ? fields.due_date.slice(0, 10) : '';
   const priority = fieldText(fields.priority);
   const title = task.attributes.title ?? '';
+  const owner = useQuery({
+    queryKey: ['crm', 'tasks', task.id, 'owner'],
+    queryFn: () => ownerOf('tasks', task.id),
+    retry: false,
+    staleTime: 60_000,
+  });
   return (
     <li className="flex items-center gap-2 border-b border-border py-1">
       {done !== null && (
@@ -127,17 +139,26 @@ function MyTask({
           }}
         />
       )}
-      <button
-        type="button"
-        className="min-w-0 flex-1 text-left text-sm break-words text-text hover:underline disabled:opacity-60"
-        disabled={busy}
-        onClick={onOpen}
-      >
-        {title}
-      </button>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <button
+          type="button"
+          className="text-left text-sm break-words text-text hover:underline disabled:opacity-60"
+          disabled={busy}
+          onClick={onOpen}
+        >
+          {title}
+        </button>
+        {owner.data?.name !== undefined && (
+          <span className="truncate text-xs text-text-muted">{owner.data.name}</span>
+        )}
+      </div>
       {priority !== '' && <span className="aura-crm-badge text-xs">{priority}</span>}
       {due !== '' && (
-        <span className="shrink-0 text-xs text-text-muted">{formatDay(due, i18n.language)}</span>
+        <span
+          className={`shrink-0 text-xs ${overdue ? 'font-medium text-danger' : 'text-text-muted'}`}
+        >
+          {formatDay(due, i18n.language)}
+        </span>
       )}
       {complete.isError && (
         <span role="alert" className="text-xs text-danger">

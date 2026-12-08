@@ -351,6 +351,35 @@ diff -ru a/app/Support/CustomFieldDefinitionValidator.php b/app/Support/CustomFi
              }
          };
      }
+diff -ru a/app/Mcp/Tools/SearchTool.php b/app/Mcp/Tools/SearchTool.php
+--- a/app/Mcp/Tools/SearchTool.php
++++ b/app/Mcp/Tools/SearchTool.php
+@@ -84,7 +84,7 @@
+             return Response::error('No workspace is bound to this token.');
+         }
+ 
+-        /** @var array<int, array{type: string, url: string, title: string, snippet: string}> $results */
++        /** @var array<int, array{type: string, url: string, title: string, snippet: string, subtitle: string}> $results */
+         $results = [];
+ 
+         /** @var array<string, bool> $truncated */
+@@ -106,6 +106,7 @@
+                 ->orderBy($field)
+                 ->orderBy('id')
+                 ->limit($limit + 1)
++                ->when(in_array($entity, [CrmEntity::People, CrmEntity::Opportunity], true), fn (Builder $builder): Builder => $builder->with('company:id,name'))
+                 ->get();
+ 
+             $truncated[$type] = $hits->count() > $limit;
+@@ -128,6 +129,8 @@
+                     'url' => $url,
+                     'title' => $title,
+                     'snippet' => mb_substr($title, 0, 140),
++                    // Aura: the company a person or a deal belongs to, so two hits that share a name can be told apart.
++                    'subtitle' => in_array($entity, [CrmEntity::People, CrmEntity::Opportunity], true) ? (string) $hit->getRelationValue('company')?->getAttribute('name') : '',
+                 ];
+             }
+         }
 diff -ru a/lang/en.json b/lang/en.json
 --- a/lang/en.json
 +++ b/lang/en.json

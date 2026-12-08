@@ -31,6 +31,8 @@ describe('CRMMyTasks', () => {
     const week = screen.getByRole('region', { name: 'Prossimi 7 giorni' });
     expect(within(week).getByRole('button', { name: 'Richiamare Marco' })).toBeTruthy();
     expect(within(week).getByText('11 dic 2026')).toBeTruthy();
+    // The record a task belongs to, under its title (UI audit 2026-12-08, M7).
+    expect(await within(week).findByText('Marco Ferraris')).toBeTruthy();
     const none = screen.getByRole('region', { name: 'Senza scadenza' });
     expect(within(none).getByRole('button', { name: 'Aggiornare il listino' })).toBeTruthy();
     const today = screen.getByRole('region', { name: 'Oggi' });
