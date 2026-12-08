@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { Settings2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { ToolLabel } from '../ToolLabel';
+import { ToolButton } from '../ToolLabel';
 import { CRMOptionsEditor } from './CRMOptionsEditor';
 import { stagesSource } from './settingsApi';
 import { useCapabilities } from '@/admin/useAdmin';
-import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -23,17 +22,13 @@ export function CRMStageSettings() {
   if (!isAdmin) return null;
   return (
     <>
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
+      <ToolButton
+        icon={<Settings2 aria-hidden="true" />}
+        label={t('crm.stages.open')}
         onClick={() => {
           setOpen(true);
         }}
-      >
-        <Settings2 aria-hidden="true" />
-        <ToolLabel>{t('crm.stages.open')}</ToolLabel>
-      </Button>
+      />
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>

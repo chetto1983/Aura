@@ -63,10 +63,12 @@
   overflow-wrap: anywhere;
 }
 
-/* More stages lie past the right edge: the board fades out there, so a narrow window shows that it
-   scrolls (UI audit 2026-12-08, M6). */
-.aura-crm-pipeline .wx-scroll {
-  mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+/* SVAR's own scrollers take the shell's sideways fade (responsive-containers.css,
+   .aura-scroll-fade): more stages or columns lie past the right edge. */
+.aura-crm-pipeline .wx-scroll,
+.aura-crm-grid .wx-scroll {
+  animation: aura-scroll-fade linear both;
+  animation-timeline: scroll(self inline);
 }
 
 .aura-crm-pipeline .wx-column-header .wx-column-summaries {

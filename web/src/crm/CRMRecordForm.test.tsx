@@ -155,6 +155,8 @@ describe('CRMRecordForm', () => {
     );
     const phone = screen.getByLabelText('Telefono');
     const save = screen.getByRole('button', { name: 'Salva' });
+    // An empty list offers no second entry (UI audit 2026-12-08, L2).
+    expect(screen.queryByRole('button', { name: 'Aggiungi' })).toBeNull();
     fireEvent.focus(phone);
     fireEvent.change(phone, { target: { value: '339 12' } });
     // Still typing: no warning yet.
@@ -169,6 +171,7 @@ describe('CRMRecordForm', () => {
     fireEvent.change(phone, { target: { value: '0141 123456' } });
     fireEvent.blur(phone);
     expect((phone as HTMLInputElement).value).toBe('+39 0141 123456');
+    expect(screen.getByRole('button', { name: 'Aggiungi' })).toBeTruthy();
     expect(phone.getAttribute('aria-invalid')).toBe('false');
     fireEvent.click(save);
     await waitFor(() => {

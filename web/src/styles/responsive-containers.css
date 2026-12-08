@@ -192,3 +192,22 @@
     display: block !important;
   }
 }
+
+/* A strip that scrolls sideways (tabs, a grid's columns, a board's stages) fades out at its right
+   edge while more lies past it (UI audit 2026-12-08, M4, M6, M10, L4). The fade runs on the
+   strip's own scroll timeline: one that does not scroll has an inactive timeline and no fade, and
+   the fade goes once the strip is scrolled to its end. Without scroll timelines, no fade. */
+@keyframes aura-scroll-fade {
+  0%,
+  99% {
+    mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+  }
+  100% {
+    mask-image: none;
+  }
+}
+
+.aura-scroll-fade {
+  animation: aura-scroll-fade linear both;
+  animation-timeline: scroll(self inline);
+}

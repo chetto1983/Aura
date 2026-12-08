@@ -3,15 +3,17 @@ import { Grid, Willow, WillowDark, type IApi } from '@svar-ui/react-grid';
 import { Locale } from '@svar-ui/react-core';
 import { useTranslation } from 'react-i18next';
 import '@/styles/svarWidgets';
-import type { CRMEntity, CRMPage } from './crmApi';
-import { CRMNameCell } from './CRMCells';
+import { stageOf, type CRMEntity, type CRMPage } from './crmApi';
+import { CRMNameCell, CRMStageCell } from './CRMCells';
 import { PickCell, PickPageCell } from './CRMPick';
 import { PickContext, type Picked } from './pickContext';
 import { crmColumns, crmRow } from './crmModel';
 import { useCRMCurrency } from './useCRMCurrency';
+import { useStageColors } from './useStageColors';
 import { documentsWords } from '@/documents/documentsLocale';
 import { useThemeMode } from '@/theme/useThemeMode';
 import { Button } from '@/components/ui/button';
+import { useWideView } from '@/documents/useWideView';
 import { useNow } from '@/lib/useNow';
 
 interface Props {
@@ -45,19 +47,28 @@ export function CRMTable({
   const Theme = useThemeMode() === 'light' ? Willow : WillowDark;
   const now = useNow(60_000);
   const currency = useCRMCurrency(entity, 'amount');
+  const stageColors = useStageColors();
+  const wide = useWideView();
   const columns = useMemo(
     () => [
       { id: 'pick', header: [{ cell: PickPageCell }], cell: PickCell, width: 44, resize: false },
-      ...crmColumns(entity, t, CRMNameCell),
+      ...crmColumns(entity, t, {
+        nameCell: CRMNameCell,
+        stageCell: CRMStageCell,
+        narrow: !wide,
+      }),
     ],
-    [entity, t],
+    [entity, t, wide],
   );
   const rows = useMemo(
     () =>
       page.items.map((record) => ({
         ...crmRow(entity, record, { language: i18n.language, currency, now, t }, toggles, tags),
+        ...(entity === 'opportunities'
+          ? { stage_color: stageColors.get(stageOf(record)) ?? '' }
+          : {}),
       })),
-    [entity, page.items, i18n.language, currency, now, t, toggles, tags],
+    [entity, page.items, i18n.language, currency, now, t, toggles, tags, stageColors],
   );
   const openRef = useRef(onOpen);
   useEffect(() => {

@@ -2,7 +2,7 @@ import { useState, type ChangeEvent } from 'react';
 import { Upload } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { CRMEntity, CRMSchema } from '../crmApi';
-import { ToolLabel } from '../ToolLabel';
+import { ToolButton } from '../ToolLabel';
 import {
   autoMap,
   IMPORT_MAX_BYTES,
@@ -84,17 +84,13 @@ export function CRMImportDialog({ entity, schema }: Props) {
   const entityName = t(`crm.tabs.${entity}`).toLowerCase();
   return (
     <>
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
+      <ToolButton
+        icon={<Upload aria-hidden="true" />}
+        label={t('crm.import.label')}
         onClick={() => {
           setOpen(true);
         }}
-      >
-        <Upload aria-hidden="true" />
-        <ToolLabel>{t('crm.import.label')}</ToolLabel>
-      </Button>
+      />
       <Dialog open={open} onOpenChange={reset}>
         <DialogContent className="max-w-3xl">
           <DialogHeader>

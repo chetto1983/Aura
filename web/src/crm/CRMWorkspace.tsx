@@ -168,7 +168,7 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
         <h1 className="text-base font-semibold text-text">{t('crm.title')}</h1>
         <nav
           aria-label={t('crm.title')}
-          className="flex max-w-full items-center gap-1 overflow-x-auto"
+          className="aura-scroll-fade flex max-w-full items-center gap-1 overflow-x-auto"
         >
           <Tab
             current={board === 'overview'}
@@ -328,6 +328,7 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
             choices={choices}
             owned={entity === 'companies' && me !== null}
             open={filtering}
+            yields={selected !== null}
             onClose={() => {
               setFiltering(false);
             }}

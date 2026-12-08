@@ -17,7 +17,7 @@ export function ModeSwitcher({
   return (
     <nav
       aria-label={t('shell.primaryNav')}
-      className="shell-mode-switcher hidden min-w-0 max-w-full items-center gap-1 overflow-x-auto overscroll-x-contain pb-1 text-text-muted md:flex"
+      className="shell-mode-switcher aura-scroll-fade hidden min-w-0 max-w-full items-center gap-1 overflow-x-auto overscroll-x-contain pb-1 text-text-muted md:flex"
     >
       {modes.map((mode) => (
         <Button

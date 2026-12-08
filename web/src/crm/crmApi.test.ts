@@ -8,6 +8,7 @@ import {
   fieldText,
   firstValue,
   moveDeal,
+  type CRMEntity,
   type CRMRecord,
 } from './crmApi';
 import {
@@ -261,8 +262,19 @@ describe('the CRM values', () => {
     expect(crmColumns('companies', t)).toHaveLength(4);
     expect(crmColumns('opportunities', t)).toHaveLength(5);
     const cell = () => null;
-    expect(crmColumns('people', t, cell)[0]?.cell).toBe(cell);
-    expect(crmColumns('opportunities', t, cell)[0]?.cell).toBeUndefined();
+    expect(crmColumns('people', t, { nameCell: cell })[0]?.cell).toBe(cell);
+    expect(crmColumns('opportunities', t, { nameCell: cell })[0]?.cell).toBeUndefined();
+    expect(crmColumns('opportunities', t, { stageCell: cell })[2]).toMatchObject({
+      id: 'stage',
+      cell,
+    });
+  });
+
+  it('keeps the name and one column on a phone', () => {
+    const narrow = (entity: CRMEntity) => crmColumns(entity, t, { narrow: true }).map((c) => c.id);
+    expect(narrow('people')).toEqual(['name', 'phone']);
+    expect(narrow('companies')).toEqual(['name', 'deals']);
+    expect(narrow('opportunities')).toEqual(['name', 'amount']);
   });
 
   it('formats an amount in the currency Relaticle names, grouped at every size, and a day', () => {

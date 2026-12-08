@@ -21,6 +21,20 @@ export function CRMAvatar({
   );
 }
 
+/** A deal's stage in the list, with the colour its column has on the pipeline. */
+export function CRMStageCell({ row }: ICellProps) {
+  const { stage, stage_color } = row as unknown as {
+    readonly stage: string;
+    readonly stage_color: string;
+  };
+  return (
+    <span className={`flex min-w-0 items-center gap-2 ${stage_color}`}>
+      {stage_color !== '' && <span aria-hidden="true" className="aura-crm-dot" />}
+      <span className="truncate">{stage}</span>
+    </span>
+  );
+}
+
 /** The name column of contacts and companies: the avatar, the name with its badges, and the
  * second line (a person's role at their company, a company's domain), as Atomic CRM lists them. */
 export function CRMNameCell({ row }: ICellProps) {

@@ -25,10 +25,9 @@ import {
   type DealCard,
 } from './crmModel';
 import { CRMPipelineEnd } from './CRMPipelineEnd';
-import { optionColorClass } from './optionColors';
-import { stagesSource } from './settings/settingsApi';
 import { keepsColumn, PipelinePaging, refreshAfterMove, useStageDeals } from './useStageDeals';
 import { useCRMCurrency } from './useCRMCurrency';
+import { useStageColors } from './useStageColors';
 import { boardWords } from '@/board/boardLocale';
 import { useNow } from '@/lib/useNow';
 import { useThemeMode } from '@/theme/useThemeMode';
@@ -121,22 +120,7 @@ export function CRMPipeline({ stages, onOpen }: Props) {
     queryFn: fetchPipelineTotals,
     retry: false,
   });
-  // Each stage's colour, where the field shows colours. The schema carries none, so the board reads
-  // the stage settings, which every CRM identity may read; without them the columns stay plain.
-  const stageSettings = useQuery({
-    queryKey: stagesSource.key,
-    queryFn: stagesSource.fetch,
-    retry: false,
-  });
-  const stageColors = useMemo(
-    () =>
-      new Map(
-        stageSettings.data?.colors === true
-          ? stageSettings.data.options.map((stage) => [stage.id, optionColorClass(stage.color)])
-          : [],
-      ),
-    [stageSettings.data],
-  );
+  const stageColors = useStageColors();
   const stageIds = useMemo(() => stages.map((stage) => stage.id), [stages]);
   const currency = useCRMCurrency('opportunities', 'amount');
   const deals = useStageDeals(stageIds);

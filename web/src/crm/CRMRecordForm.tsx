@@ -463,18 +463,22 @@ function ListInput({
           </div>
         );
       })}
-      <Button
-        type="button"
-        size="sm"
-        variant="ghost"
-        className="self-start"
-        onClick={() => {
-          onChange([...shown, '']);
-        }}
-      >
-        <Plus aria-hidden="true" />
-        {t('crm.form.add')}
-      </Button>
+      {/* Another entry once the last one holds something: under every empty list field it was a
+          row of noise (UI audit 2026-12-08, L2). */}
+      {shown.at(-1)?.trim() !== '' && (
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          className="self-start"
+          onClick={() => {
+            onChange([...shown, '']);
+          }}
+        >
+          <Plus aria-hidden="true" />
+          {t('crm.form.add')}
+        </Button>
+      )}
     </div>
   );
 }

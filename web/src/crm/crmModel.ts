@@ -171,31 +171,50 @@ export function crmRow(
  * it the fixed columns take a phone's width and the name shrinks to SVAR's 17 px. */
 const NAME_MIN_WIDTH = 200;
 
+/** The fixed columns. Their widths and the name's least fit beside the filters in a 1000 px
+ * window, where the deals' name was cut while their stage had room to spare (UI audit 2026-12-08,
+ * M4). */
 const COLUMN_KEYS: Readonly<Record<CRMEntity, readonly (readonly [string, string, number])[]>> = {
   people: [
-    ['email', 'email', 240],
-    ['phone', 'phone', 160],
-    ['updated', 'updated', 150],
+    ['email', 'email', 220],
+    ['phone', 'phone', 150],
+    ['updated', 'updated', 130],
   ],
   companies: [
-    ['people', 'people', 110],
-    ['deals', 'deals', 110],
-    ['updated', 'updated', 150],
+    ['people', 'people', 100],
+    ['deals', 'deals', 100],
+    ['updated', 'updated', 130],
   ],
   opportunities: [
-    ['company', 'company', 220],
-    ['stage', 'stage', 190],
-    ['amount', 'amount', 120],
-    ['close_date', 'closeDate', 130],
+    ['company', 'company', 160],
+    ['stage', 'stage', 170],
+    ['amount', 'amount', 110],
+    ['close_date', 'closeDate', 100],
   ],
 };
 
-/** The name column: contacts and companies show it with an avatar and a second line. */
+/** The one fixed column a phone keeps beside the name. */
+const NARROW_COLUMN: Readonly<Record<CRMEntity, string>> = {
+  people: 'phone',
+  companies: 'deals',
+  opportunities: 'amount',
+};
+
+export interface ColumnOptions {
+  /** Contacts and companies show their name with an avatar and a second line. */
+  readonly nameCell?: IColumnConfig['cell'];
+  /** A deal's stage with its colour, as on the pipeline. */
+  readonly stageCell?: IColumnConfig['cell'];
+  /** A phone: the name and one column, the rest a tap away in the record. */
+  readonly narrow?: boolean;
+}
+
 export function crmColumns(
   entity: CRMEntity,
   t: TFunction,
-  nameCell?: IColumnConfig['cell'],
+  { nameCell, stageCell, narrow = false }: ColumnOptions = {},
 ): IColumnConfig[] {
+  const fixed = COLUMN_KEYS[entity].filter(([id]) => !narrow || id === NARROW_COLUMN[entity]);
   return [
     {
       id: 'name',
@@ -205,11 +224,12 @@ export function crmColumns(
       resize: true,
       ...(nameCell !== undefined && entity !== 'opportunities' ? { cell: nameCell } : {}),
     },
-    ...COLUMN_KEYS[entity].map(([id, label, width]) => ({
+    ...fixed.map(([id, label, width]) => ({
       id,
       header: t(`crm.columns.${label}`),
       width,
       resize: true,
+      ...(id === 'stage' && stageCell !== undefined ? { cell: stageCell } : {}),
     })),
   ];
 }

@@ -10,7 +10,7 @@ import {
 } from './crmApi';
 import { crmCSV, downloadCSV } from './crmExport';
 import { crmErrorText, localDay } from './crmModel';
-import { ToolLabel } from './ToolLabel';
+import { ToolButton } from './ToolLabel';
 import { Button } from '@/components/ui/button';
 
 interface Props {
@@ -116,17 +116,13 @@ export function CRMExportButton({ entity, q, sort, filter, schema }: Props) {
           {t('crm.export.stop')}
         </Button>
       ) : (
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
+        <ToolButton
+          icon={<Download aria-hidden="true" />}
+          label={t('crm.export.label')}
           onClick={() => {
             void start();
           }}
-        >
-          <Download aria-hidden="true" />
-          <ToolLabel>{t('crm.export.label')}</ToolLabel>
-        </Button>
+        />
       )}
     </>
   );

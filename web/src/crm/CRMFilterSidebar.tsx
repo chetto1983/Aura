@@ -22,6 +22,9 @@ interface Props {
   /** On a phone the sidebar has no room beside the list: it covers it while open. */
   readonly open: boolean;
   readonly onClose: () => void;
+  /** A record is open beside the list: below `xl` the sidebar steps aside, or the list kept
+   * ~400 px and cut its names (UI audit 2026-12-08, M3). */
+  readonly yields: boolean;
 }
 
 /** Atomic CRM's filter sidebar: a click sets a filter, a second click takes it off. */
@@ -33,6 +36,7 @@ export function CRMFilterSidebar({
   onChange,
   open,
   onClose,
+  yields,
 }: Props) {
   const { t } = useTranslation();
   const setActivity = (range: ActivityRange) => {
@@ -48,7 +52,7 @@ export function CRMFilterSidebar({
   return (
     <aside
       aria-label={t('crm.filters.title')}
-      className={`${open ? 'flex' : 'hidden'} w-52 shrink-0 flex-col gap-5 overflow-y-auto border-r border-border px-3 py-3 max-md:absolute max-md:inset-0 max-md:z-10 max-md:w-full max-md:bg-bg md:flex`}
+      className={`${open ? 'flex' : 'hidden'} w-52 shrink-0 flex-col gap-5 overflow-y-auto border-r border-border px-3 py-3 max-md:absolute max-md:inset-0 max-md:z-10 max-md:w-full max-md:bg-bg ${yields ? 'xl:flex' : 'md:flex'}`}
     >
       <FilterGroup
         icon={<Clock aria-hidden="true" className="size-3.5" />}
