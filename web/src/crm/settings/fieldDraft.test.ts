@@ -9,11 +9,28 @@ const JOB: CRMField = {
   type: 'text',
   active: true,
   system: false,
+  currency: null,
 };
 const FIELDS: readonly CRMField[] = [
   JOB,
-  { id: 'b', code: 'emails', name: 'Email', type: 'email', active: true, system: true },
-  { id: 'c', code: 'fonte', name: 'Fonte', type: 'text', active: false, system: false },
+  {
+    id: 'b',
+    code: 'emails',
+    name: 'Email',
+    type: 'email',
+    active: true,
+    system: true,
+    currency: null,
+  },
+  {
+    id: 'c',
+    code: 'fonte',
+    name: 'Fonte',
+    type: 'text',
+    active: false,
+    system: false,
+    currency: null,
+  },
 ];
 
 describe('fieldDraft', () => {

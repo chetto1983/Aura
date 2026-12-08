@@ -81,7 +81,7 @@ func (f CRMFields) UpdateField(ctx context.Context, entity, id string, change mc
 	if err != nil {
 		return mcp.CRMAnswer{}, err
 	}
-	if change.Name == nil && change.Active == nil {
+	if change.Name == nil && change.Active == nil && change.Currency == nil {
 		return mcp.CRMAnswer{}, fmt.Errorf("%w: nothing to change", mcp.ErrCRMBadArgument)
 	}
 	if change.Name != nil {

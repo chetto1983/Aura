@@ -8,6 +8,7 @@ import { CRMNameCell } from './CRMCells';
 import { PickCell, PickPageCell } from './CRMPick';
 import { PickContext, type Picked } from './pickContext';
 import { crmColumns, crmRow } from './crmModel';
+import { useCRMCurrency } from './useCRMCurrency';
 import { documentsWords } from '@/documents/documentsLocale';
 import { useThemeMode } from '@/theme/useThemeMode';
 import { Button } from '@/components/ui/button';
@@ -43,6 +44,7 @@ export function CRMTable({
   const { t, i18n } = useTranslation();
   const Theme = useThemeMode() === 'light' ? Willow : WillowDark;
   const now = useNow(60_000);
+  const currency = useCRMCurrency(entity, 'amount');
   const columns = useMemo(
     () => [
       { id: 'pick', header: [{ cell: PickPageCell }], cell: PickCell, width: 44, resize: false },
@@ -53,9 +55,9 @@ export function CRMTable({
   const rows = useMemo(
     () =>
       page.items.map((record) => ({
-        ...crmRow(entity, record, { language: i18n.language, now, t }, toggles, tags),
+        ...crmRow(entity, record, { language: i18n.language, currency, now, t }, toggles, tags),
       })),
-    [entity, page.items, i18n.language, now, t, toggles, tags],
+    [entity, page.items, i18n.language, currency, now, t, toggles, tags],
   );
   const openRef = useRef(onOpen);
   useEffect(() => {

@@ -12,6 +12,7 @@ import {
   type CRMRecord,
   type CRMStageTotal,
 } from './crmApi';
+import { readablePhones } from './phone';
 import { HttpError } from '@/api/json';
 
 /** One grid row: the record's id and the texts its columns show. */
@@ -19,10 +20,15 @@ export type CRMRow = Readonly<Record<string, string | number | readonly string[]
   readonly id: string;
 };
 
-/** Relaticle stores an amount without the currency the cockpit could show: the workspace's
- * amount field carries no currency code (its default would be USD), so the number stands alone. */
-export function formatAmount(amount: number, language: string): string {
-  return new Intl.NumberFormat(language, { maximumFractionDigits: 0 }).format(amount);
+/** An amount in the currency Relaticle formats its field in, when the cockpit knows it. Grouping
+ * is forced: Italian groups no 4-digit number by default, so 9400 stood beside 185.000. */
+export function formatAmount(amount: number, language: string, currency?: string): string {
+  return new Intl.NumberFormat(language, {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+    useGrouping: 'always',
+    ...(currency === undefined ? {} : { style: 'currency', currency }),
+  }).format(amount);
 }
 
 /** The local calendar day of a wall-clock time, as YYYY-MM-DD, to compare with a close date. */
@@ -84,6 +90,7 @@ export function avatarHue(name: string): number {
 
 export interface RowContext {
   readonly language: string;
+  readonly currency?: string | undefined;
   readonly now: number;
   readonly t: TFunction;
 }
@@ -137,7 +144,7 @@ export function crmRow(
       return {
         ...named,
         email: firstValue(fields.emails),
-        phone: firstValue(fields.phone_number),
+        phone: readablePhones(firstValue(fields.phone_number)),
         updated,
       };
     case 'companies':
@@ -153,7 +160,7 @@ export function crmRow(
         name: attributes.name,
         company: record.company?.name ?? '',
         stage: fieldText(fields.stage),
-        amount: formatAmount(amountOf(record), language),
+        amount: formatAmount(amountOf(record), language, context.currency),
         close_date: formatDay(closeDateOf(record), language),
         updated,
       };

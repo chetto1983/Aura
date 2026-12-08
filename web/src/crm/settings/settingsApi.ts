@@ -71,6 +71,19 @@ export interface CRMField {
   readonly type: string;
   readonly active: boolean;
   readonly system: boolean;
+  /** A currency field's ISO code: its own, else the workspace's default (Relaticle's reading). */
+  readonly currency: string | null;
+}
+
+/** A currency a currency field may take: Relaticle's CurrencyProvider, named in its locale. */
+export interface CRMCurrency {
+  readonly code: string;
+  readonly name: string;
+}
+
+export interface CRMFieldList {
+  readonly fields: readonly CRMField[];
+  readonly currencies: readonly CRMCurrency[];
 }
 
 /** The types a new field takes, each one the record panel edits; a multi-select is a set of
@@ -96,16 +109,15 @@ export interface CRMNewField {
 export interface CRMFieldChange {
   readonly name?: string;
   readonly active?: boolean;
+  readonly currency?: string;
 }
 
 function fieldsURL(entity: CRMEntity): string {
   return `${crmBase}/settings/fields/${entity}`;
 }
 
-export async function fetchCRMFields(entity: CRMEntity): Promise<readonly CRMField[]> {
-  return (
-    await getJSON<{ readonly data: { readonly fields: readonly CRMField[] } }>(fieldsURL(entity))
-  ).data.fields;
+export async function fetchCRMFields(entity: CRMEntity): Promise<CRMFieldList> {
+  return (await getJSON<{ readonly data: CRMFieldList }>(fieldsURL(entity))).data;
 }
 
 export async function createCRMField(entity: CRMEntity, field: CRMNewField): Promise<CRMField> {

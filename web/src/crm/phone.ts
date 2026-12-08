@@ -38,3 +38,12 @@ export function e164Phone(entry: string, region = browserRegion()): string | nul
 export function shownPhone(entry: string, region = browserRegion()): string | null {
   return readPhone(entry, region)?.formatInternational() ?? null;
 }
+
+/** A stored value as a person reads it: each E.164 number in it ("+39…, +49…", Relaticle's
+ * history label) in its international form, any other text as it is. */
+export function readablePhones(text: string): string {
+  return text
+    .split(', ')
+    .map((part) => (part.startsWith('+') ? (shownPhone(part) ?? part) : part))
+    .join(', ');
+}

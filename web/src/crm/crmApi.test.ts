@@ -185,7 +185,7 @@ describe('the CRM values', () => {
         'crm.row.roleAt {"role":"Amministratore delegato","company":"Officine Meccaniche Ferraris"}',
       badges: [],
       email: 'm.ferraris@ferraris-om.it',
-      phone: '+390115550123',
+      phone: '+39 011 555 0123',
       updated: '2 ore fa',
     });
     const company: CRMRecord = {
@@ -265,9 +265,12 @@ describe('the CRM values', () => {
     expect(crmColumns('opportunities', t, cell)[0]?.cell).toBeUndefined();
   });
 
-  it('formats an amount without a currency Relaticle does not store, and a day as it is named', () => {
+  it('formats an amount in the currency Relaticle names, grouped at every size, and a day', () => {
     expect(formatAmount(185000, 'it')).toBe('185.000');
+    expect(formatAmount(9400, 'it')).toBe('9.400');
     expect(formatAmount(9400, 'en')).toBe('9,400');
+    expect(formatAmount(9400, 'it', 'EUR')).toBe('9.400\u00a0€');
+    expect(formatAmount(9400.6, 'en', 'USD')).toBe('$9,401');
     expect(closeDateOf(DEAL)).toBe('2026-12-22');
     expect(localDay(new Date(2026, 0, 5, 23, 59).getTime())).toBe('2026-01-05');
   });

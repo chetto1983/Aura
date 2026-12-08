@@ -11,6 +11,8 @@ import {
 } from './crmApi';
 import { entryHref, fieldKind } from './crmForm';
 import { formatAmount, formatDay, relativeTime } from './crmModel';
+import { readablePhones } from './phone';
+import { useCRMCurrency } from './useCRMCurrency';
 import { useNow } from '@/lib/useNow';
 
 interface Props {
@@ -42,7 +44,12 @@ export function CRMRecordView({ entity, record, schema, onOpen, children }: Prop
             <div key={code} className="contents">
               <dt className="text-text-muted">{field.name}</dt>
               <dd className="min-w-0 break-words text-text">
-                <FieldValue field={field} value={attributes.custom_fields[code]} />
+                <FieldValue
+                  entity={entity}
+                  code={code}
+                  field={field}
+                  value={attributes.custom_fields[code]}
+                />
               </dd>
             </div>
           ))}
@@ -113,13 +120,18 @@ export function Section({
 }
 
 function FieldValue({
+  entity,
+  code,
   field,
   value,
 }: {
+  readonly entity: CRMEntity;
+  readonly code: string;
   readonly field: CRMSchemaField;
   readonly value: CRMShow['data']['attributes']['custom_fields'][string] | undefined;
 }) {
   const { t, i18n } = useTranslation();
+  const currency = useCRMCurrency(entity, code);
   if (Array.isArray(value)) {
     const entries = (value as readonly CRMOption[]).map((item) => item.label);
     if (entries.length === 0) return <>—</>;
@@ -128,10 +140,11 @@ function FieldValue({
       <ul className="flex flex-col gap-0.5">
         {entries.map((entry) => {
           const href = entryHref(field, entry);
+          const shown = field.type === 'phone' ? readablePhones : (text: string) => text;
           return (
             <li key={entry} className="wrap-anywhere">
               {href === null ? (
-                entry
+                shown(entry)
               ) : (
                 <a
                   href={href}
@@ -140,7 +153,7 @@ function FieldValue({
                     ? { target: '_blank', rel: 'noopener noreferrer' }
                     : {})}
                 >
-                  {entry}
+                  {shown(entry)}
                 </a>
               )}
             </li>
@@ -151,7 +164,7 @@ function FieldValue({
   }
   if (typeof value === 'boolean') return <>{value ? t('crm.record.yes') : t('crm.record.no')}</>;
   if (field.type === 'currency' && typeof value === 'number')
-    return <>{formatAmount(value, i18n.language)}</>;
+    return <>{formatAmount(value, i18n.language, currency)}</>;
   if (field.type === 'date' && typeof value === 'string')
     return <>{formatDay(value.slice(0, 10), i18n.language)}</>;
   const text = fieldText(value);

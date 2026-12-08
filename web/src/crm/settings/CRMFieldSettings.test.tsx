@@ -2,12 +2,37 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CRMFieldSettings } from './CRMFieldSettings';
+import type { CRMField } from './settingsApi';
 import i18n from '@/i18n/i18n';
 
-const FIELDS = [
-  { id: 'em', code: 'emails', name: 'Email', type: 'email', active: true, system: true },
-  { id: 'jt', code: 'job_title', name: 'Qualifica', type: 'text', active: true, system: false },
-  { id: 'fo', code: 'fonte', name: 'Fonte', type: 'text', active: false, system: false },
+const FIELDS: readonly CRMField[] = [
+  {
+    id: 'em',
+    code: 'emails',
+    name: 'Email',
+    type: 'email',
+    active: true,
+    system: true,
+    currency: null,
+  },
+  {
+    id: 'jt',
+    code: 'job_title',
+    name: 'Qualifica',
+    type: 'text',
+    active: true,
+    system: false,
+    currency: null,
+  },
+  {
+    id: 'fo',
+    code: 'fonte',
+    name: 'Fonte',
+    type: 'text',
+    active: false,
+    system: false,
+    currency: null,
+  },
   {
     id: 'fc',
     code: 'fase_cliente',
@@ -15,7 +40,22 @@ const FIELDS = [
     type: 'select',
     active: true,
     system: false,
+    currency: null,
   },
+  {
+    id: 'am',
+    code: 'budget',
+    name: 'Budget',
+    type: 'currency',
+    active: true,
+    system: false,
+    currency: 'EUR',
+  },
+];
+
+const CURRENCIES = [
+  { code: 'EUR', name: 'euro (EUR)' },
+  { code: 'USD', name: 'dollaro statunitense (USD)' },
 ];
 
 const CHOICES = [
@@ -67,7 +107,9 @@ function stubServer(
               status: write.status,
             }),
           );
-        return Promise.resolve(new Response(JSON.stringify({ data: { fields: stored.fields } })));
+        return Promise.resolve(
+          new Response(JSON.stringify({ data: { fields: stored.fields, currencies: CURRENCIES } })),
+        );
       }
       return Promise.resolve(new Response('{}', { status: 404 }));
     }),
@@ -167,6 +209,22 @@ describe('CRMFieldSettings', () => {
       ['PATCH', '/api/crm/settings/fields/people/jt', { name: 'Ruolo' }],
       ['PATCH', '/api/crm/settings/fields/people/jt', { active: false }],
       ['PATCH', '/api/crm/settings/fields/people/fo', { active: true }],
+    ]);
+  });
+
+  it("sets an amount field's currency, and offers none on another type", async () => {
+    const sent = stubServer(true, { status: 200, body: { data: FIELDS[4] } });
+    const dialog = await openFields();
+    expect(within(dialog).getAllByRole('combobox', { name: /^Valuta di / })).toHaveLength(1);
+    const currency = within(dialog).getByRole('combobox', { name: 'Valuta di Budget' });
+    expect(currency.textContent).toBe('EUR');
+    fireEvent.click(currency);
+    fireEvent.click(await screen.findByRole('option', { name: 'USD' }));
+    await waitFor(() => {
+      expect(writes(sent)).toHaveLength(1);
+    });
+    expect(writes(sent).map(({ method, url, body }) => [method, url, body])).toEqual([
+      ['PATCH', '/api/crm/settings/fields/people/am', { currency: 'USD' }],
     ]);
   });
 

@@ -84,8 +84,10 @@ type CRMFieldCreate struct {
 }
 
 // CRMFieldUpdate renames a custom field, hides it (Active false: it leaves the schema the
-// cockpit and the agent read) or shows it again. A nil member is left as it is.
+// cockpit and the agent read), shows it again, or sets a currency field's ISO code, which
+// Relaticle checks against the currencies it offers. A nil member is left as it is.
 type CRMFieldUpdate struct {
-	Name   *string `json:"name,omitempty"`
-	Active *bool   `json:"active,omitempty"`
+	Name     *string `json:"name,omitempty"`
+	Active   *bool   `json:"active,omitempty"`
+	Currency *string `json:"currency,omitempty"`
 }

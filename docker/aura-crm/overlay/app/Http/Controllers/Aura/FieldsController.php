@@ -13,13 +13,15 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Relaticle\CustomFields\Support\CurrencyProvider;
 
 /**
- * An entity's custom fields for Aura's "Impostazioni CRM": every field, hidden ones included, and
- * a new field, a rename, a hide or a delete through Relaticle's own CreateCustomField,
- * UpdateCustomField and DeleteCustomField. Those check FieldsManage (Admin only), validate the
- * definition (types, unique names, the field cap), keep a system field's name and visibility, and
- * delete only a field that is hidden or holds no value.
+ * An entity's custom fields for Aura's "Impostazioni CRM": every field, hidden ones included, with
+ * the currencies a currency field may take, and a new field, a rename, a hide, a currency or a
+ * delete through Relaticle's own CreateCustomField, UpdateCustomField and DeleteCustomField.
+ * Those check FieldsManage (Admin only), validate the definition (types, unique names, the field
+ * cap, a currency Relaticle offers), keep a system field's name and visibility, and delete only a
+ * field that is hidden or holds no value.
  */
 final readonly class FieldsController
 {
@@ -29,7 +31,11 @@ final readonly class FieldsController
     {
         $fields = $this->fields($request->user(), $entity)->orderBy('sort_order')->get();
 
-        return response()->json(['data' => ['fields' => $fields->map($this->field(...))->values()]]);
+        $currencies = collect(CurrencyProvider::getOptions())
+            ->map(fn (string $name, string $code): array => ['code' => $code, 'name' => $name])
+            ->values();
+
+        return response()->json(['data' => ['fields' => $fields->map($this->field(...))->values(), 'currencies' => $currencies]]);
     }
 
     public function store(Request $request, string $entity, CreateCustomField $create): JsonResponse
@@ -47,7 +53,14 @@ final readonly class FieldsController
         $user = $request->user();
         $definition = $this->definition($user, $entity, $field);
 
-        return response()->json(['data' => $this->field($update->execute($user, $definition, $request->only(['name', 'active'])))]);
+        $change = $request->only(['name', 'active']);
+        if ($request->has('currency')) {
+            // Relaticle's own currency setting: validated against CurrencyProvider's list, and only
+            // on a currency field (CustomFieldSettingsSchema::typeRules).
+            $change['settings'] = ['currency_code' => $request->input('currency')];
+        }
+
+        return response()->json(['data' => $this->field($update->execute($user, $definition, $change))]);
     }
 
     public function destroy(Request $request, string $entity, string $field, DeleteCustomField $delete): Response
@@ -69,6 +82,8 @@ final readonly class FieldsController
             'type' => (string) $field->type,
             'active' => (bool) $field->active,
             'system' => $field->isSystemDefined(),
+            // The field's own currency, else custom-fields.currency.default_code: Relaticle's reading.
+            'currency' => $field->type === 'currency' ? $field->getCurrencySettings()->currencyCode : null,
         ];
     }
 }

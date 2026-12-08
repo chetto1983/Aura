@@ -5,6 +5,7 @@ import { crmErrorText, formatAmount, formatDay } from './crmModel';
 import { DUE_GROUPS } from './myTasks';
 import { optionColorClass } from './optionColors';
 import { stagesSource } from './settings/settingsApi';
+import { useCRMCurrency } from './useCRMCurrency';
 import { useMyTasks } from './useMyTasks';
 import { Button } from '@/components/ui/button';
 
@@ -47,6 +48,7 @@ function stageRows(
  * computed that Relaticle already computes. */
 export function CRMOverview({ onEntity, onPipeline, onMine }: Props) {
   const { t, i18n } = useTranslation();
+  const currency = useCRMCurrency('opportunities', 'amount');
   const summary = useQuery({
     queryKey: ['crm', 'summary'],
     queryFn: ({ signal }) => fetchCRMSummary(signal),
@@ -87,7 +89,7 @@ export function CRMOverview({ onEntity, onPipeline, onMine }: Props) {
     );
   }
   const data = summary.data;
-  const amount = (value: number) => formatAmount(value, i18n.language);
+  const amount = (value: number) => formatAmount(value, i18n.language, currency);
   const rows = stageRows(data, stages.data.options);
   const widest = Math.max(1, ...rows.map((row) => row.amount));
   return (

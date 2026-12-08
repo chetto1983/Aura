@@ -15,6 +15,7 @@ import {
   fieldOptionsSource,
   NEW_FIELD_TYPES,
   updateCRMField,
+  type CRMCurrency,
   type CRMField,
   type CRMFieldChange,
   type CRMNewFieldType,
@@ -112,17 +113,18 @@ function FieldsEditor({ entity }: { readonly entity: CRMEntity }) {
     <div className="grid gap-4">
       {/* -m-1 p-1: the scroll box would cut the focus ring of the inputs at its edges. */}
       <ul className="-m-1 grid max-h-80 gap-1.5 overflow-y-auto p-1">
-        {fields.data.map((field) => (
+        {fields.data.fields.map((field) => (
           <FieldRow
             key={field.id}
             entity={entity}
             field={field}
-            fields={fields.data}
+            fields={fields.data.fields}
+            currencies={fields.data.currencies}
             onChoices={setChoicesOf}
           />
         ))}
       </ul>
-      <NewFieldForm entity={entity} fields={fields.data} />
+      <NewFieldForm entity={entity} fields={fields.data.fields} />
     </div>
   );
 }
@@ -131,11 +133,13 @@ function FieldRow({
   entity,
   field,
   fields,
+  currencies,
   onChoices,
 }: {
   readonly entity: CRMEntity;
   readonly field: CRMField;
   readonly fields: readonly CRMField[];
+  readonly currencies: readonly CRMCurrency[];
   readonly onChoices: (field: CRMField) => void;
 }) {
   const { t } = useTranslation();
@@ -172,11 +176,28 @@ function FieldRow({
             setTyped(event.target.value);
           }}
         />
-        <span className="w-24 truncate text-right text-xs text-text-muted">
-          {shown
-            ? t(`crm.fields.types.${field.type}`, { defaultValue: field.type })
-            : t('crm.fields.hidden')}
-        </span>
+        {field.currency !== null && shown ? (
+          // An amount's type column is its currency, the one thing about its type to choose.
+          <div className="w-24 shrink-0">
+            <Select
+              size="sm"
+              className="w-full text-xs"
+              aria-label={t('crm.fields.currencyOf', { name: field.name })}
+              value={field.currency}
+              disabled={change.isPending}
+              options={currencies.map(currencyOption)}
+              onValueChange={(currency) => {
+                change.mutate({ currency });
+              }}
+            />
+          </div>
+        ) : (
+          <span className="w-24 truncate text-right text-xs text-text-muted">
+            {shown
+              ? t(`crm.fields.types.${field.type}`, { defaultValue: field.type })
+              : t('crm.fields.hidden')}
+          </span>
+        )}
         <Button
           type="submit"
           size="icon"
@@ -233,6 +254,16 @@ function FieldRow({
       )}
     </li>
   );
+}
+
+/** The code in the row, the name beside it in the menu; ICU's name already ends with the code
+ * in brackets, which goes. */
+function currencyOption(currency: CRMCurrency) {
+  return {
+    value: currency.code,
+    label: currency.code,
+    hint: currency.name.replace(/\s*\([A-Z]{3}\)$/, ''),
+  };
 }
 
 /** The room of an icon button a row does not have, so every row's name is as wide as the others. */

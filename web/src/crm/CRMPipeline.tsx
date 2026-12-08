@@ -28,6 +28,7 @@ import { CRMPipelineEnd } from './CRMPipelineEnd';
 import { optionColorClass } from './optionColors';
 import { stagesSource } from './settings/settingsApi';
 import { keepsColumn, PipelinePaging, refreshAfterMove, useStageDeals } from './useStageDeals';
+import { useCRMCurrency } from './useCRMCurrency';
 import { boardWords } from '@/board/boardLocale';
 import { useNow } from '@/lib/useNow';
 import { useThemeMode } from '@/theme/useThemeMode';
@@ -57,6 +58,7 @@ function DealCardContent(props: { readonly card: KanbanCard }) {
   const card = props.card as DealCard;
   const { i18n } = useTranslation();
   const { today, open } = useContext(DealContext);
+  const currency = useCRMCurrency('opportunities', 'amount');
   const overdue = card.closeDate !== '' && card.closeDate < today;
   return (
     <button
@@ -69,7 +71,7 @@ function DealCardContent(props: { readonly card: KanbanCard }) {
       <div className="flex items-start justify-between gap-2">
         <span className="font-medium leading-snug text-text">{card.label}</span>
         <span className="shrink-0 font-semibold tabular-nums text-text">
-          {formatAmount(card.amount, i18n.language)}
+          {formatAmount(card.amount, i18n.language, currency)}
         </span>
       </div>
       {card.company !== '' && (
@@ -136,6 +138,7 @@ export function CRMPipeline({ stages, onOpen }: Props) {
     [stageSettings.data],
   );
   const stageIds = useMemo(() => stages.map((stage) => stage.id), [stages]);
+  const currency = useCRMCurrency('opportunities', 'amount');
   const deals = useStageDeals(stageIds);
   const { loadMore, retry } = deals;
   const paging = useMemo(() => ({ loadMore, retry }), [loadMore, retry]);
@@ -146,7 +149,10 @@ export function CRMPipeline({ stages, onOpen }: Props) {
         stages,
         cards,
         (count, amount) =>
-          t('crm.pipeline.summary', { count, amount: formatAmount(amount, i18n.language) }),
+          t('crm.pipeline.summary', {
+            count,
+            amount: formatAmount(amount, i18n.language, currency),
+          }),
         t('crm.pipeline.noStage'),
         totals.data?.rows,
         keepsColumn(deals.paging[NO_STAGE]),
@@ -155,7 +161,7 @@ export function CRMPipeline({ stages, onOpen }: Props) {
         ...deals.paging[column.id],
         css: stageColors.get(String(column.id)) ?? '',
       })),
-    [stages, cards, t, i18n.language, totals.data, deals.paging, stageColors],
+    [stages, cards, t, i18n.language, currency, totals.data, deals.paging, stageColors],
   );
   const today = localDay(useNow(MINUTE_MS));
   const deal = useMemo(() => ({ today, open: onOpen }), [today, onOpen]);

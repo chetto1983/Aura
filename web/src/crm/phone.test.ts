@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { browserRegion, e164Phone, shownPhone } from './phone';
+import { browserRegion, e164Phone, readablePhones, shownPhone } from './phone';
 
 describe('a phone number', () => {
   it('is written in E.164, a local one read in the given country', () => {
@@ -21,6 +21,13 @@ describe('a phone number', () => {
   it('is shown with its country code', () => {
     expect(shownPhone('0141123456', 'IT')).toBe('+39 0141 123456');
     expect(shownPhone('abc', 'IT')).toBeNull();
+  });
+
+  it('reads a stored list of numbers, and leaves any other text alone', () => {
+    expect(readablePhones('+393397440232, +4989123456')).toBe('+39 339 744 0232, +49 89 123456');
+    expect(readablePhones('0141 123456')).toBe('0141 123456');
+    expect(readablePhones('+1 nope')).toBe('+1 nope');
+    expect(readablePhones('—')).toBe('—');
   });
 
   it("reads the browser's country off its language", () => {

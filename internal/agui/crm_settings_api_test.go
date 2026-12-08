@@ -206,11 +206,15 @@ func TestCRMFieldsReadCreateAndUpdateAsTheIdentity(t *testing.T) {
 	if rec := crmSend(t, handler, http.MethodPatch, "/api/crm/settings/fields/people/01f", "application/json", `{"active":false}`); rec.Code != http.StatusCreated {
 		t.Fatalf("update: %d", rec.Code)
 	}
-	hidden := false
+	if rec := crmSend(t, handler, http.MethodPatch, "/api/crm/settings/fields/opportunities/01a", "application/json", `{"currency":"USD"}`); rec.Code != http.StatusCreated {
+		t.Fatalf("currency: %d", rec.Code)
+	}
+	hidden, dollar := false, "USD"
 	want := []fieldsCall{
 		{identity: "id-1", entity: "companies"},
 		{identity: "id-1", entity: "opportunities", create: mcp.CRMFieldCreate{Name: "Canale", Type: "select", Options: []string{"Fiera", "Web"}}},
 		{identity: "id-1", entity: "people", id: "01f", update: mcp.CRMFieldUpdate{Active: &hidden}},
+		{identity: "id-1", entity: "opportunities", id: "01a", update: mcp.CRMFieldUpdate{Currency: &dollar}},
 	}
 	got, _ := json.Marshal(fields.calls)
 	if wanted, _ := json.Marshal(want); string(got) != string(wanted) {

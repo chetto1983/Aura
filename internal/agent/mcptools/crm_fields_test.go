@@ -28,11 +28,16 @@ func TestCRMFieldsCallTheOverlayAsTheIdentity(t *testing.T) {
 	if _, err := fields.UpdateField(ctx, "people", "01m95axvhm0h2mwa6pp70xfkh1", mcp.CRMFieldUpdate{Name: &name, Active: &hidden}); err != nil {
 		t.Fatalf("update: %v", err)
 	}
+	euro := "EUR"
+	if _, err := fields.UpdateField(ctx, "opportunities", "01m95axvhm0h2mwa6pp70xfkh2", mcp.CRMFieldUpdate{Currency: &euro}); err != nil {
+		t.Fatalf("currency: %v", err)
+	}
 	want := []restCall{
 		{http.MethodGet, "/api/v1/aura/fields/company", "Bearer tok", crmRoleAdmin, ""},
 		{http.MethodPost, "/api/v1/aura/fields/opportunity", "Bearer tok", crmRoleAdmin, `{"name":"Canale","type":"select","options":["Fiera","Web"]}`},
 		{http.MethodPost, "/api/v1/aura/fields/people", "Bearer tok", crmRoleAdmin, `{"name":"Etichette","type":"multi-select","options":["Fiera"]}`},
 		{http.MethodPatch, "/api/v1/aura/fields/people/01m95axvhm0h2mwa6pp70xfkh1", "Bearer tok", crmRoleAdmin, `{"name":"Fonte","active":false}`},
+		{http.MethodPatch, "/api/v1/aura/fields/opportunity/01m95axvhm0h2mwa6pp70xfkh2", "Bearer tok", crmRoleAdmin, `{"currency":"EUR"}`},
 	}
 	if len(calls) != len(want) {
 		t.Fatalf("calls = %+v, want %+v", calls, want)

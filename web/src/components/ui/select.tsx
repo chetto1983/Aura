@@ -16,6 +16,9 @@ const EMPTY_VALUE = '\u0000empty';
 export interface SelectOption {
   readonly value: string;
   readonly label: ReactNode;
+  /** Shown after the label in the menu only: the trigger mirrors the label alone (Radix copies
+   * an item's ItemText into it), so a short label stays whole there. */
+  readonly hint?: string;
   readonly disabled?: boolean;
 }
 
@@ -104,6 +107,9 @@ export function Select({
                 className={selectItemClass}
               >
                 <SelectPrimitive.ItemText>{option.label}</SelectPrimitive.ItemText>
+                {option.hint !== undefined && (
+                  <span className="ml-2 text-text-muted">{option.hint}</span>
+                )}
                 <SelectPrimitive.ItemIndicator className="absolute right-2 inline-flex size-4 items-center justify-center">
                   <Check aria-hidden="true" className="size-3.5" />
                 </SelectPrimitive.ItemIndicator>

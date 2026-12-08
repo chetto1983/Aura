@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { fetchCRMHistory, type CRMEntity, type CRMHistoryEntry } from './crmApi';
 import { crmErrorText, relativeTime } from './crmModel';
 import { Section } from './CRMRecordView';
+import { readablePhones } from './phone';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useNow } from '@/lib/useNow';
@@ -95,7 +96,8 @@ function Entry({ entry }: { readonly entry: CRMHistoryEntry }) {
                 {t(`crm.history.fields.${change.field}`, { defaultValue: change.field })}
               </span>
               {': '}
-              {change.old ?? t('crm.history.empty')} → {change.new ?? t('crm.history.empty')}
+              {readablePhones(change.old ?? t('crm.history.empty'))} →{' '}
+              {readablePhones(change.new ?? t('crm.history.empty'))}
             </li>
           ))}
         </ul>

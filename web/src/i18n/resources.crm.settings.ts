@@ -84,12 +84,13 @@ export const fieldsEn = {
     opportunities: 'CRM settings: deal fields',
   },
   description:
-    'Add, rename, hide, show or delete a field, or edit a choice field’s choices. A hidden field leaves the forms and the assistant; its values stay.',
+    'Add, rename, hide, show or delete a field, edit a choice field’s choices or an amount’s currency. A hidden field leaves the forms and the assistant; its values stay.',
   name: 'Name of the field {{name}}',
   rename: 'Rename {{name}}',
   hide: 'Hide {{name}}',
   show: 'Show {{name}}',
   hidden: 'hidden',
+  currencyOf: 'Currency of {{name}}',
   system: 'A system field keeps its name and stays shown.',
   delete: {
     action: 'Delete {{name}}',
@@ -212,12 +213,13 @@ export const fieldsIt = {
     opportunities: 'Impostazioni CRM: campi delle trattative',
   },
   description:
-    'Aggiungi, rinomina, nascondi, mostra o elimina un campo, o cambia le scelte di un campo a scelta. Un campo nascosto esce dai moduli e dall’assistente; i suoi valori restano.',
+    'Aggiungi, rinomina, nascondi, mostra o elimina un campo, cambia le scelte di un campo a scelta o la valuta di un importo. Un campo nascosto esce dai moduli e dall’assistente; i suoi valori restano.',
   name: 'Nome del campo {{name}}',
   rename: 'Rinomina {{name}}',
   hide: 'Nascondi {{name}}',
   show: 'Mostra {{name}}',
   hidden: 'nascosto',
+  currencyOf: 'Valuta di {{name}}',
   system: 'Un campo di sistema tiene il suo nome e resta visibile.',
   delete: {
     action: 'Elimina {{name}}',

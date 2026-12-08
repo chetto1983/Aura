@@ -1574,6 +1574,9 @@ services:
       # Field and stage names are written in this locale when the workspace is created, and the MCP
       # route answers in it (SetUserLocale runs only on the web routes).
       APP_LOCALE: it
+      # The currency of an amount field that sets none, as the locale above: Relaticle's own default
+      # is USD. Each field's currency is chosen in the cockpit ("Impostazioni CRM", Campi).
+      CUSTOM_FIELDS_DEFAULT_CURRENCY: EUR
       # Laravel encrypts cookies and encrypted columns with it, so it is generated once and kept
       # (scripts/install_env.sh, scripts/appliance_posture.sh).
       APP_KEY: ${AURA_CRM_APP_KEY:-}

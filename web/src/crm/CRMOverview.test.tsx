@@ -35,7 +35,7 @@ describe('CRMOverview', () => {
     expect(rows.map((row) => row.textContent)).toEqual([
       'Prospezione00',
       'Negoziazione/Revisione4500.000',
-      'Fase rinominata11000',
+      'Fase rinominata11.000',
     ]);
     // The stage's colour is the board's: the class its column wears.
     expect(rows[0]?.className).toContain('aura-option-green');

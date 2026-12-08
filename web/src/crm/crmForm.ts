@@ -9,7 +9,7 @@ import {
   type CRMSchemaField,
   type CRMWrite,
 } from './crmApi';
-import { e164Phone } from './phone';
+import { e164Phone, readablePhones } from './phone';
 import { blankHtml } from '@/components/mailHtml';
 
 /**
@@ -97,10 +97,12 @@ function labels(value: CRMFieldValue | undefined): string[] {
   return Array.isArray(value) ? (value as readonly CRMOption[]).map((item) => item.label) : [];
 }
 
-function startValue(kind: FieldKind, value: CRMFieldValue | undefined): FormValue {
-  switch (kind) {
+function startValue(field: CRMSchemaField, value: CRMFieldValue | undefined): FormValue {
+  switch (fieldKind(field)) {
     case 'list':
-      return labels(value);
+      return field.type === 'phone'
+        ? labels(value).map((entry) => readablePhones(entry))
+        : labels(value);
     case 'toggle':
       return value === true;
     case 'date':
@@ -122,7 +124,7 @@ export function startForm(
 ): CRMForm {
   const fields: Record<string, FormValue> = {};
   for (const [code, field] of Object.entries(schema?.custom_fields ?? {})) {
-    fields[code] = startValue(fieldKind(field), record?.attributes.custom_fields[code]);
+    fields[code] = startValue(field, record?.attributes.custom_fields[code]);
   }
   return {
     name: record?.attributes[NAME_FIELD[kind]] ?? '',
