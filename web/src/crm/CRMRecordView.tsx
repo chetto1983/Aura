@@ -57,7 +57,7 @@ export function CRMRecordView({ entity, record, schema, onOpen, children }: Prop
                 <li key={item.id}>
                   <button
                     type="button"
-                    className="aura-crm-related w-full truncate rounded-md border border-border px-2.5 py-1.5 text-left text-text"
+                    className="aura-crm-related w-full rounded-md border border-border px-2.5 py-1.5 text-left wrap-anywhere text-text"
                     onClick={() => {
                       onOpen(target, item.id);
                     }}
@@ -129,7 +129,7 @@ function FieldValue({
         {entries.map((entry) => {
           const href = entryHref(field, entry);
           return (
-            <li key={entry} className="truncate">
+            <li key={entry} className="wrap-anywhere">
               {href === null ? (
                 entry
               ) : (

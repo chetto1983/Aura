@@ -125,7 +125,8 @@ export function CRMRecordPanel({ entity, id, schema, schemaError, onClose, onOpe
           <CRMAvatar name={data.attributes.name} size="lg" />
         )}
         <div className="min-w-0 flex-1">
-          <h2 className="line-clamp-2 text-base font-semibold break-words text-text">{title}</h2>
+          {/* Never clamped: the panel is where a record's whole name is read (UI audit H2). */}
+          <h2 className="text-base font-semibold wrap-anywhere text-text">{title}</h2>
           {/* While editing, the header leads nowhere: a click would drop the edit. */}
           {!creating && !editing && data !== undefined && (
             <Subtitle entity={entity} record={data} onOpen={onOpen} />
@@ -240,7 +241,7 @@ export function CRMRecordPanel({ entity, id, schema, schemaError, onClose, onOpe
 }
 
 /** Under a person's name, their role and the company it links to; under a company's, its
- * domain. */
+ * domain. The company is a line of its own: clamped after a long role, it was cut away. */
 function Subtitle({
   entity,
   record,
@@ -258,13 +259,17 @@ function Subtitle({
   const role = fieldText(fields.job_title);
   const company = record.company;
   return (
-    <p className="line-clamp-2 text-sm text-text-muted">
-      {role}
-      {role !== '' && company ? ` ${t('crm.row.at')} ` : ''}
+    <div className="text-sm text-text-muted">
+      {role !== '' && (
+        <p className="line-clamp-2">
+          {role}
+          {company ? ` ${t('crm.row.at')}` : ''}
+        </p>
+      )}
       {company && (
         <button
           type="button"
-          className="text-accent-text underline decoration-accent-text/40 underline-offset-2 hover:decoration-accent-text"
+          className="block text-left wrap-anywhere text-accent-text underline decoration-accent-text/40 underline-offset-2 hover:decoration-accent-text"
           onClick={() => {
             onOpen('companies', company.id);
           }}
@@ -272,6 +277,6 @@ function Subtitle({
           {company.name}
         </button>
       )}
-    </p>
+    </div>
   );
 }
