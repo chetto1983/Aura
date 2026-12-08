@@ -100,12 +100,12 @@ describe('CRMStageSettings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Aggiungi' }));
     fireEvent.click(screen.getByRole('button', { name: 'Togli Negoziazione' }));
 
-    expect(screen.getByText('«Negoziazione» ha 2 affari: spostali in')).toBeTruthy();
-    expect(screen.getByText('Scegli dove vanno gli affari di ogni fase tolta.')).toBeTruthy();
+    expect(screen.getByText('«Negoziazione» ha 2 trattative: spostale in')).toBeTruthy();
+    expect(screen.getByText('Scegli dove vanno le trattative di ogni fase tolta.')).toBeTruthy();
     const save = screen.getByRole('button', { name: 'Salva' });
     expect((save as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(
-      screen.getByRole('combobox', { name: 'Dove vanno gli affari di Negoziazione' }),
+      screen.getByRole('combobox', { name: 'Dove vanno le trattative di Negoziazione' }),
     );
     fireEvent.click(await screen.findByRole('option', { name: 'Primo contatto' }));
     fireEvent.click(save);

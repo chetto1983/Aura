@@ -55,7 +55,7 @@ export function CRMFieldSettings({ entity }: { readonly entity: CRMEntity }) {
         <ToolLabel>{t('crm.fields.open')}</ToolLabel>
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>{t(`crm.fields.title.${entity}`)}</DialogTitle>
             <DialogDescription>{t('crm.fields.description')}</DialogDescription>

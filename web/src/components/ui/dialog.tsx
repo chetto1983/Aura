@@ -74,7 +74,8 @@ export function DialogHeader({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="dialog-header"
-      className={cn('flex flex-col gap-1 text-left', className)}
+      // pr-10 keeps a long title clear of the absolute close ✕ (44px at right-4).
+      className={cn('flex flex-col gap-1 pr-10 text-left', className)}
       {...props}
     />
   );

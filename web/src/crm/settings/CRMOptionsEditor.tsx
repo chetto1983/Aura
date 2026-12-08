@@ -96,66 +96,73 @@ function OptionsForm({ read, source, words, onDone }: EditorProps & { readonly r
         if (problem === null) save.mutate();
       }}
     >
-      <ol className="-m-1 grid max-h-80 gap-1.5 overflow-y-auto p-1">
+      {/* The dialog scrolls, not the list: a list scrolling inside it stopped mid-row with no
+          cue. A row wraps its controls under the name when the name would get less than 15rem,
+          so a long stage name is read whole on a phone (UI audit 2026-12-08, H1). */}
+      <ol className="grid gap-x-1.5 gap-y-2.5">
         {draft.map((option, index) => (
-          <li key={option.key} className="flex items-center gap-1.5">
-            {colors && (
-              <CRMOptionColor
-                value={option.color}
-                label={t(`${words}.color`, { name: option.name })}
-                onChange={(color) => {
-                  change(option.key, { color });
+          <li key={option.key} className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+            <div className="flex min-w-0 flex-1 basis-60 items-center gap-1.5">
+              {colors && (
+                <CRMOptionColor
+                  value={option.color}
+                  label={t(`${words}.color`, { name: option.name })}
+                  onChange={(color) => {
+                    change(option.key, { color });
+                  }}
+                />
+              )}
+              <Input
+                value={option.name}
+                aria-label={t(`${words}.name`, { n: index + 1 })}
+                className="h-8 min-w-0 flex-1"
+                onChange={(event) => {
+                  change(option.key, { name: event.target.value });
                 }}
               />
-            )}
-            <Input
-              value={option.name}
-              aria-label={t(`${words}.name`, { n: index + 1 })}
-              className="h-8 flex-1"
-              onChange={(event) => {
-                change(option.key, { name: event.target.value });
-              }}
-            />
-            <span className="w-16 text-right text-xs text-text-muted tabular-nums">
-              {option.id === undefined
-                ? t(`${words}.new`)
-                : t(`${words}.records`, { count: records.get(option.id) ?? 0 })}
-            </span>
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              aria-label={t(`${words}.up`, { name: option.name })}
-              disabled={index === 0}
-              onClick={() => {
-                setDraft((current) => moveDraft(current, index, index - 1));
-              }}
-            >
-              <ArrowUp aria-hidden="true" />
-            </Button>
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              aria-label={t(`${words}.down`, { name: option.name })}
-              disabled={index === draft.length - 1}
-              onClick={() => {
-                setDraft((current) => moveDraft(current, index, index + 1));
-              }}
-            >
-              <ArrowDown aria-hidden="true" />
-            </Button>
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              aria-label={t(`${words}.remove`, { name: option.name })}
-              onClick={() => {
-                setDraft((current) => current.filter((item) => item.key !== option.key));
-              }}
-            >
-              <Trash2 aria-hidden="true" />
-            </Button>
+            </div>
+            <div className="ml-auto flex items-center gap-1.5">
+              <span className="min-w-16 whitespace-nowrap text-right text-xs text-text-muted tabular-nums">
+                {option.id === undefined
+                  ? t(`${words}.new`)
+                  : t(`${words}.records`, { count: records.get(option.id) ?? 0 })}
+              </span>
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                aria-label={t(`${words}.up`, { name: option.name })}
+                disabled={index === 0}
+                onClick={() => {
+                  setDraft((current) => moveDraft(current, index, index - 1));
+                }}
+              >
+                <ArrowUp aria-hidden="true" />
+              </Button>
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                aria-label={t(`${words}.down`, { name: option.name })}
+                disabled={index === draft.length - 1}
+                onClick={() => {
+                  setDraft((current) => moveDraft(current, index, index + 1));
+                }}
+              >
+                <ArrowDown aria-hidden="true" />
+              </Button>
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                aria-label={t(`${words}.remove`, { name: option.name })}
+                onClick={() => {
+                  setDraft((current) => current.filter((item) => item.key !== option.key));
+                }}
+              >
+                <Trash2 aria-hidden="true" />
+              </Button>
+            </div>
           </li>
         ))}
       </ol>

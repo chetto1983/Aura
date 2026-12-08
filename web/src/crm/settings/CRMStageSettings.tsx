@@ -35,7 +35,7 @@ export function CRMStageSettings() {
         <ToolLabel>{t('crm.stages.open')}</ToolLabel>
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>{t('crm.stages.title')}</DialogTitle>
             <DialogDescription>{t('crm.stages.description')}</DialogDescription>
