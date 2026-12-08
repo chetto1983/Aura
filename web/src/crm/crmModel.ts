@@ -270,7 +270,9 @@ export function stageColumns(
         : (byLabel.get(key) ?? NONE);
     return {
       id: column.id,
-      label: `${column.label} · ${summary(counted.count, counted.total_amount)}`,
+      // Two lines, the stage's name over its figures (crm.css, .wx-title): on one line a long
+      // stage name wrapped into its own count (UI audit 2026-12-08, M6).
+      label: `${column.label}\n${summary(counted.count, counted.total_amount)}`,
       width: STAGE_WIDTH,
       addCard: false,
     };

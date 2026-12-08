@@ -298,9 +298,9 @@ describe('the pipeline', () => {
     const columns = stageColumns(stages, [card, stageless], summary, 'none');
     // Until Relaticle's totals are in, a label counts the loaded cards; an empty stage says 0.
     expect(columns.map((c) => c.label)).toEqual([
-      'Prospezione · 0/0',
-      'Negoziazione/Revisione · 1/185000',
-      'none · 1/0',
+      'Prospezione\n0/0',
+      'Negoziazione/Revisione\n1/185000',
+      'none\n1/0',
     ]);
   });
 
@@ -320,11 +320,7 @@ describe('the pipeline', () => {
       (column) => column.label,
     );
     // A stage with no row has no deal in the CRM, whatever the loaded cards say.
-    expect(shown).toEqual([
-      'Prospezione · 0/0',
-      'Negoziazione/Revisione · 240/9100000',
-      'none · 3/0',
-    ]);
+    expect(shown).toEqual(['Prospezione\n0/0', 'Negoziazione/Revisione\n240/9100000', 'none\n3/0']);
   });
 
   it('lets the widget move a deal to another stage and do nothing else', () => {

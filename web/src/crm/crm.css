@@ -9,8 +9,9 @@
 }
 
 /* A column's header is two lines, as on Atomic CRM: the stage's whole name, which a ten-stage
-   pipeline would cut short beside its figures, and under it the count and the total, muted. A band
-   on top carries the stage's colour, one of Relaticle's palette (optionColors.ts). */
+   pipeline would cut short beside its figures, and under it the count and the total (the label's
+   line break, stageColumns). A band on top carries the stage's colour, one of Relaticle's palette
+   (optionColors.ts). */
 .aura-crm-pipeline .wx-column-header {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -58,8 +59,14 @@
 }
 
 .aura-crm-pipeline .wx-column-header .wx-title {
-  white-space: normal;
+  white-space: pre-line;
   overflow-wrap: anywhere;
+}
+
+/* More stages lie past the right edge: the board fades out there, so a narrow window shows that it
+   scrolls (UI audit 2026-12-08, M6). */
+.aura-crm-pipeline .wx-scroll {
+  mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
 }
 
 .aura-crm-pipeline .wx-column-header .wx-column-summaries {

@@ -78,24 +78,22 @@ function DealCardContent(props: { readonly card: KanbanCard }) {
           <span className="truncate">{card.company}</span>
         </span>
       )}
-      <div className="flex items-center justify-between gap-2 text-xs text-text-muted">
-        {card.contact !== '' ? (
-          <span className="flex min-w-0 items-center gap-1.5">
-            <UserRound aria-hidden="true" className="size-3.5 shrink-0" />
-            <span className="truncate">{card.contact}</span>
-          </span>
-        ) : (
-          <span />
-        )}
-        {card.closeDate !== '' && (
-          <span
-            className={`flex shrink-0 items-center gap-1 whitespace-nowrap ${overdue ? 'font-medium text-danger' : ''}`}
-          >
-            <CalendarClock aria-hidden="true" className="size-3.5" />
-            {formatDay(card.closeDate, i18n.language)}
-          </span>
-        )}
-      </div>
+      {/* The contact and the close date each have a line: sharing one, the contact was cut to
+          nine letters (UI audit 2026-12-08, H4). */}
+      {card.contact !== '' && (
+        <span className="flex min-w-0 items-center gap-1.5 text-xs text-text-muted">
+          <UserRound aria-hidden="true" className="size-3.5 shrink-0" />
+          <span className="truncate">{card.contact}</span>
+        </span>
+      )}
+      {card.closeDate !== '' && (
+        <span
+          className={`flex items-center gap-1.5 text-xs whitespace-nowrap ${overdue ? 'font-medium text-danger' : 'text-text-muted'}`}
+        >
+          <CalendarClock aria-hidden="true" className="size-3.5 shrink-0" />
+          {formatDay(card.closeDate, i18n.language)}
+        </span>
+      )}
     </button>
   );
 }
