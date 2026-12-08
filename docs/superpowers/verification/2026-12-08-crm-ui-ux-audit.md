@@ -22,6 +22,8 @@ Run in this session's cloud container (Docker 29.9.3), not on the lab VM.
 
 ## Findings
 
+Evidence: `2026-12-08-crm-ui-ux-audit/evidence.png` (H1 at 1000 px and on a phone, H2/H3, H4, M3).
+
 Severity: **High** loses or hides information the person needs on the screen meant for it, or
 makes a control unusable; **Medium** slows the work or misleads; **Low** is polish.
 
