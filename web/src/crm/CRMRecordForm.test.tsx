@@ -33,6 +33,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe('CRMRecordForm', () => {
@@ -123,6 +124,55 @@ describe('CRMRecordForm', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Salva' }));
     await waitFor(() => {
       expect(sent).toEqual([{ custom_fields: { tags: ['t-web'] } }]);
+    });
+  });
+
+  it('writes a phone typed without its country code as the CRM takes it, and flags a wrong one', async () => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('it-IT');
+    const sent: unknown[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+        sent.push(JSON.parse(typeof init?.body === 'string' ? init.body : 'null'));
+        return Promise.resolve(new Response(JSON.stringify({ data: person('') })));
+      }),
+    );
+    const schema: CRMSchema = {
+      custom_fields: { phone_number: { name: 'Telefono', type: 'phone' } },
+    };
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <CRMRecordForm
+          entity="people"
+          id="p-1"
+          schema={schema}
+          start={startForm('people', person(''), schema)}
+          onCancel={() => undefined}
+          onSaved={() => undefined}
+          onDeleted={() => undefined}
+        />
+      </QueryClientProvider>,
+    );
+    const phone = screen.getByLabelText('Telefono');
+    const save = screen.getByRole('button', { name: 'Salva' });
+    fireEvent.focus(phone);
+    fireEvent.change(phone, { target: { value: '339 12' } });
+    // Still typing: no warning yet.
+    expect(phone.getAttribute('aria-invalid')).toBe('false');
+    fireEvent.blur(phone);
+    expect(phone.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByText(/prefisso internazionale/).id).toBe(
+      phone.getAttribute('aria-describedby'),
+    );
+    expect(save.hasAttribute('disabled')).toBe(true);
+    fireEvent.focus(phone);
+    fireEvent.change(phone, { target: { value: '0141 123456' } });
+    fireEvent.blur(phone);
+    expect((phone as HTMLInputElement).value).toBe('+39 0141 123456');
+    expect(phone.getAttribute('aria-invalid')).toBe('false');
+    fireEvent.click(save);
+    await waitFor(() => {
+      expect(sent).toEqual([{ custom_fields: { phone_number: ['+390141123456'] } }]);
     });
   });
 });

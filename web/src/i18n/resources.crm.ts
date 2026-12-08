@@ -126,6 +126,8 @@ export const crmEn = {
         'This text holds what the cockpit cannot edit (an image, a heading, a table): ask the agent to change it.',
       add: 'Add',
       remove: 'Remove',
+      phoneInvalid:
+        'Not a phone number the CRM takes: check it, or write it with its country code (+44 20 7946 0958).',
     },
     import: {
       label: 'Import',
@@ -411,6 +413,8 @@ export const crmIt = {
         "Questo testo contiene elementi che il cockpit non sa modificare (un'immagine, un titolo, una tabella): chiedi all'agente di cambiarlo.",
       add: 'Aggiungi',
       remove: 'Togli',
+      phoneInvalid:
+        'Il CRM non accetta questo numero: controllalo, o scrivilo con il prefisso internazionale (+41 44 668 18 00).',
     },
     import: {
       label: 'Importa',

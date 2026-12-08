@@ -1,8 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CRMRecord, CRMSchema } from './crmApi';
 import { crmCSV } from './crmExport';
 import { activityCondition, listFilter, NO_FILTERS, toggleFields } from './crmFilters';
-import { entryHref, fieldKind, formWrite, isNoop, listInputType, startForm } from './crmForm';
+import {
+  entryHref,
+  fieldKind,
+  formWrite,
+  isNoop,
+  listInputType,
+  startForm,
+  unwritablePhones,
+} from './crmForm';
 
 // Field types and values as Relaticle 3.14.1's schema and records gave them on 2026-12-05.
 const SCHEMA: CRMSchema = {
@@ -44,6 +52,10 @@ const PERSON: CRMRecord = {
   },
   company: { id: 'c-1', name: 'Officine' },
 };
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe('the record form', () => {
   it('edits each field type in the input it takes', () => {
@@ -149,6 +161,49 @@ describe('the record form', () => {
     expect(formWrite(start, { ...start, name: 'Marco F.' }, SCHEMA, false, 'companies')).toEqual({
       name: 'Marco F.',
     });
+  });
+
+  it('writes a phone with its country code, and holds back one the CRM would refuse', () => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('it-IT');
+    const stored = {
+      ...PERSON,
+      attributes: {
+        ...PERSON.attributes,
+        custom_fields: {
+          ...PERSON.attributes.custom_fields,
+          phone_number: [
+            { id: '+393397440232', label: '+393397440232' },
+            { id: '339 12', label: '339 12' },
+          ],
+        },
+      },
+    };
+    const start = startForm('people', stored, SCHEMA);
+    // A stored number shown with its spaces, and a refused one left alone, change nothing.
+    const shown = {
+      ...start,
+      fields: { ...start.fields, phone_number: ['+39 339 744 0232', '339 12'] },
+    };
+    expect(isNoop(formWrite(start, shown, SCHEMA, false, 'people'))).toBe(true);
+    const added = {
+      ...start,
+      fields: { ...start.fields, phone_number: ['+393397440232', '339 12', ' 0141 123456 '] },
+    };
+    const write = formWrite(start, added, SCHEMA, false, 'people');
+    expect(write).toEqual({
+      custom_fields: { phone_number: ['+393397440232', '339 12', '+390141123456'] },
+    });
+    expect(unwritablePhones(write, SCHEMA)).toBe(true);
+    const fixed = {
+      ...start,
+      fields: { ...start.fields, phone_number: ['339 744 0232', '0141 123456'] },
+    };
+    const repaired = formWrite(start, fixed, SCHEMA, false, 'people');
+    expect(repaired).toEqual({
+      custom_fields: { phone_number: ['+393397440232', '+390141123456'] },
+    });
+    expect(unwritablePhones(repaired, SCHEMA)).toBe(false);
+    expect(unwritablePhones({ custom_fields: { emails: ['x'] } }, SCHEMA)).toBe(false);
   });
 
   it('creates a record with its name and the fields given, never the empty ones', () => {

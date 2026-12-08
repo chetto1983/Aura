@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next';
 import type { CRMEntity, CRMSchema, CRMSchemaField, CRMWrite } from '../crmApi';
 import { fieldKind } from '../crmForm';
+import { e164Phone } from '../phone';
 import { spaced } from './nameLookup';
 
 /**
@@ -150,9 +151,11 @@ export function cellValue(field: CRMSchemaField, cell: string): unknown {
       const entries = [...new Set(cell.split(/[;,\n]/).map((entry) => entry.trim()))].filter(
         (entry) => entry !== '',
       );
-      return field.type === 'email' && !entries.every((entry) => EMAIL.test(entry))
-        ? undefined
-        : entries;
+      if (field.type === 'email')
+        return entries.every((entry) => EMAIL.test(entry)) ? entries : undefined;
+      if (field.type !== 'phone') return entries;
+      const phones = entries.map((entry) => e164Phone(entry));
+      return phones.every((phone) => phone !== null) ? [...new Set(phones)] : undefined;
     }
     case 'toggle':
       return YES.test(cell) ? true : NO.test(cell) ? false : undefined;

@@ -58,6 +58,7 @@
     "cytoscape": "3.35.0",
     "cytoscape-fcose": "2.2.0",
     "i18next": "^27.2.10",
+    "libphonenumber-js": "^1.13.18",
     "lucide-react": "^1.87.0",
     "papaparse": "^5.7.1",
     "qrcode.react": "^4.2.0",

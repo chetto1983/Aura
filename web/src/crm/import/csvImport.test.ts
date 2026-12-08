@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { TFunction } from 'i18next';
 import type { CRMSchema } from '../crmApi';
 import {
@@ -109,16 +109,30 @@ describe('mapping the columns', () => {
 });
 
 describe('the values', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   const field = (code: string) => {
     const found = PEOPLE.custom_fields[code];
     if (found === undefined) throw new Error(code);
     return found;
   };
 
-  it('splits a list cell, refuses a malformed email, and keeps a phone as written', () => {
+  it('splits a list cell, refuses a malformed email, and writes a phone as the CRM takes it', () => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('it-IT');
     expect(cellValue(field('emails'), 'a@b.it; c@d.it, a@b.it')).toEqual(['a@b.it', 'c@d.it']);
     expect(cellValue(field('emails'), 'not an email')).toBeUndefined();
-    expect(cellValue(field('phone_number'), '+39 011 555 0123')).toEqual(['+39 011 555 0123']);
+    // Relaticle refuses a phone without its country code (src/crm/phone.ts): a local one is read
+    // in the browser's country.
+    expect(cellValue(field('phone_number'), '+39 011 555 0123; 339 744 0232')).toEqual([
+      '+390115550123',
+      '+393397440232',
+    ]);
+    expect(cellValue(field('phone_number'), '+39 011 555 0123; 011 5550123')).toEqual([
+      '+390115550123',
+    ]);
+    expect(cellValue(field('phone_number'), '+39 011 555 0123; centralino')).toBeUndefined();
   });
 
   it('reads yes and no, Italian and plain numbers, Italian and ISO dates, a choice by its label', () => {

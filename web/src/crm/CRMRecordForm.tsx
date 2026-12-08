@@ -22,11 +22,13 @@ import {
   type CRMForm,
   type FormValue,
   type Relation,
+  unwritablePhones,
 } from './crmForm';
 import { crmErrorText } from './crmModel';
 import { CRMAssignee } from './CRMAssignee';
 import { CRMRecordPicker, type PickedEntity } from './CRMRecordPicker';
 import { CRMRichText } from './CRMRichText';
+import { shownPhone } from './phone';
 import { mailEditorDrops } from '@/components/mailHtml';
 import { RichTextEditor } from '@/components/RichTextEditor';
 import { WarningNote } from '@/components/WarningNote';
@@ -100,7 +102,8 @@ export function CRMRecordForm({
   const setField = (code: string, value: FormValue) => {
     setForm((current) => ({ ...current, fields: { ...current.fields, [code]: value } }));
   };
-  const blocked = form.name.trim() === '' || isNoop(write) || save.isPending;
+  const blocked =
+    form.name.trim() === '' || isNoop(write) || unwritablePhones(write, schema) || save.isPending;
   return (
     <form
       aria-label={id === null ? t(`crm.form.new.${entity}`) : t('crm.form.edit')}
@@ -326,6 +329,7 @@ function FieldInput({
           type={listInputType(field)}
           values={Array.isArray(value) ? (value as readonly string[]) : []}
           onChange={onChange}
+          {...(field.type === 'phone' ? { tidy: shownPhone } : {})}
         />
       );
     case 'toggle':
@@ -390,47 +394,75 @@ function FieldInput({
 }
 
 /** A field that holds several values (emails, phones, links): one input each, and one more to
- * add. */
+ * add. With tidy (a phone), an entry is rewritten as tidy reads it when the input is left, and one
+ * it cannot read is flagged once the typing in it is over. */
 function ListInput({
   id,
   type,
   values,
   onChange,
+  tidy,
 }: {
   readonly id: string;
   readonly type: string;
   readonly values: readonly string[];
   readonly onChange: (values: readonly string[]) => void;
+  readonly tidy?: (entry: string) => string | null;
 }) {
   const { t } = useTranslation();
+  const [typing, setTyping] = useState<number | null>(null);
   const shown = values.length === 0 ? [''] : values;
+  const replace = (index: number, entry: string) => {
+    onChange(shown.map((item, at) => (at === index ? entry : item)));
+  };
   return (
     <div className="flex flex-col gap-1.5">
-      {shown.map((entry, index) => (
-        <div key={index} className="flex items-center gap-1.5">
-          <Input
-            {...(index === 0 ? { id } : {})}
-            type={type}
-            value={entry}
-            onChange={(event) => {
-              onChange(shown.map((item, at) => (at === index ? event.target.value : item)));
-            }}
-          />
-          {shown.length > 1 && (
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              aria-label={t('crm.form.remove')}
-              onClick={() => {
-                onChange(shown.filter((_, at) => at !== index));
-              }}
-            >
-              <X aria-hidden="true" />
-            </Button>
-          )}
-        </div>
-      ))}
+      {shown.map((entry, index) => {
+        const tidied = tidy === undefined || entry.trim() === '' ? entry : tidy(entry);
+        const invalid = tidied === null && typing !== index;
+        const errorId = `${id}-${String(index)}-error`;
+        return (
+          <div key={index} className="flex flex-col gap-1">
+            <div className="flex items-center gap-1.5">
+              <Input
+                {...(index === 0 ? { id } : {})}
+                type={type}
+                value={entry}
+                aria-invalid={invalid}
+                {...(invalid ? { 'aria-describedby': errorId } : {})}
+                onFocus={() => {
+                  setTyping(index);
+                }}
+                onBlur={() => {
+                  setTyping(null);
+                  if (tidied !== null && tidied !== entry) replace(index, tidied);
+                }}
+                onChange={(event) => {
+                  replace(index, event.target.value);
+                }}
+              />
+              {shown.length > 1 && (
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  aria-label={t('crm.form.remove')}
+                  onClick={() => {
+                    onChange(shown.filter((_, at) => at !== index));
+                  }}
+                >
+                  <X aria-hidden="true" />
+                </Button>
+              )}
+            </div>
+            {invalid && (
+              <p id={errorId} className="text-xs text-danger">
+                {t('crm.form.phoneInvalid')}
+              </p>
+            )}
+          </div>
+        );
+      })}
       <Button
         type="button"
         size="sm"

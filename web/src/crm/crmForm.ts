@@ -9,6 +9,7 @@ import {
   type CRMSchemaField,
   type CRMWrite,
 } from './crmApi';
+import { e164Phone } from './phone';
 import { blankHtml } from '@/components/mailHtml';
 
 /**
@@ -17,7 +18,8 @@ import { blankHtml } from '@/components/mailHtml';
  * domains) as `[{id, label}]` and writes it as a list of strings; a choice is read as
  * `{id, label}` and written by its id; a rich text is written as HTML and read back as HTML; a
  * date-time takes a day alone and stores its midnight UTC, as a date does (measured 2026-12-05 on
- * Relaticle 3.14.1).
+ * Relaticle 3.14.1). A phone is written in E.164 (phone.ts); one that is not a number is written as
+ * typed, and unwritablePhones keeps it from being sent.
  */
 
 export type FieldKind =
@@ -132,9 +134,13 @@ export function startForm(
 }
 
 /** A form value as Relaticle writes it; an emptied field is null, which clears it. */
-function written(kind: FieldKind, value: FormValue): unknown {
+function written(field: CRMSchemaField, value: FormValue): unknown {
+  const kind = fieldKind(field);
   if (kind === 'list') {
-    return (value as readonly string[]).map((item) => item.trim()).filter((item) => item !== '');
+    const entries = (value as readonly string[])
+      .map((item) => item.trim())
+      .filter((item) => item !== '');
+    return field.type === 'phone' ? entries.map((entry) => e164Phone(entry) ?? entry) : entries;
   }
   if (kind === 'toggle') return value === true;
   if (kind === 'choices') return value;
@@ -166,10 +172,9 @@ export function formWrite(
 ): CRMWrite {
   const custom: Record<string, unknown> = {};
   for (const [code, field] of Object.entries(schema?.custom_fields ?? {})) {
-    const kind = fieldKind(field);
-    if (kind === 'readonly') continue;
-    const value = written(kind, form.fields[code] ?? '');
-    const before = written(kind, start.fields[code] ?? '');
+    if (fieldKind(field) === 'readonly') continue;
+    const value = written(field, form.fields[code] ?? '');
+    const before = written(field, start.fields[code] ?? '');
     if (isNew ? !isEmpty(value) : JSON.stringify(value) !== JSON.stringify(before)) {
       custom[code] = value;
     }
@@ -189,6 +194,16 @@ export function formWrite(
     ...(assigned && kind === 'companies' ? { account_owner_id: member } : {}),
     ...(Object.keys(custom).length > 0 ? { custom_fields: custom } : {}),
   };
+}
+
+/** Whether the write carries a phone that is not a number: Relaticle would refuse the whole save. */
+export function unwritablePhones(write: CRMWrite, schema: CRMSchema | undefined): boolean {
+  return Object.entries(write.custom_fields ?? {}).some(
+    ([code, value]) =>
+      schema?.custom_fields[code]?.type === 'phone' &&
+      Array.isArray(value) &&
+      (value as readonly string[]).some((entry) => e164Phone(entry) !== entry),
+  );
 }
 
 export function isNoop(write: CRMWrite): boolean {

@@ -45,7 +45,7 @@ describe('contacts as an import', () => {
         name: 'Rubrica Uno',
         custom_fields: {
           emails: ['Rubrica.Uno@aura.test', 'uno.casa@aura.test'],
-          phone_number: ['+39 011 555 0101'],
+          phone_number: ['+390115550101'],
           job_title: 'Buyer',
         },
       },
