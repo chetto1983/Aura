@@ -168,3 +168,13 @@ func TestFoldKeyIsEqualFold(t *testing.T) {
 		}
 	}
 }
+
+func TestEscapedRuneFullRange(t *testing.T) {
+	t.Parallel()
+	if got := escapedRune([]byte("0041")); got != 'A' {
+		t.Errorf("escapedRune(0041) = %U, want U+0041", got)
+	}
+	if got := escapedRune([]byte("FFFF")); got != 0xFFFF {
+		t.Errorf("escapedRune(FFFF) = %U, want U+FFFF", got)
+	}
+}

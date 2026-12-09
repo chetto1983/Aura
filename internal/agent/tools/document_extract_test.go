@@ -234,6 +234,37 @@ func TestColIndexMapsSpreadsheetColumns(t *testing.T) {
 	}
 }
 
+func TestColIndexSaturatesOnOversizedReference(t *testing.T) {
+	for _, tc := range []struct {
+		ref  string
+		want int
+	}{{"", 0}, {"1", 0}, {"A1", 0}, {"Z1", 25}, {"AA1", 26}, {"IV1", 255}} {
+		if got := colIndex(tc.ref); got != tc.want {
+			t.Errorf("colIndex(%q) = %d, want %d", tc.ref, got, tc.want)
+		}
+	}
+	for _, ref := range []string{"AAAA1", strings.Repeat("Z", 40) + "1"} {
+		if got := colIndex(ref); got < maxXlsxCols {
+			t.Errorf("colIndex(%q) = %d, want at least %d", ref, got, maxXlsxCols)
+		}
+	}
+}
+
+func TestXlsxSheetRowsSkipsOversizedReference(t *testing.T) {
+	sheet := `<worksheet xmlns="` + spreadsheetNS + `"><sheetData><row r="1">` +
+		`<c r="A1" t="inlineStr"><is><t>a</t></is></c>` +
+		`<c r="` + strings.Repeat("Z", 40) + `1" t="inlineStr"><is><t>x</t></is></c>` +
+		`</row></sheetData></worksheet>`
+	root, err := parseXMLTree([]byte(sheet))
+	if err != nil {
+		t.Fatalf("parse sheet: %v", err)
+	}
+	rows := xlsxSheetRows(root, nil)
+	if len(rows) != 1 || len(rows[0]) != 1 || rows[0][0] != "a" {
+		t.Fatalf("rows = %q, want [[a]]", rows)
+	}
+}
+
 func TestExtractNotebookRendersCellsByType(t *testing.T) {
 	nb := `{"cells":[
 	  {"cell_type":"markdown","source":["# Titolo\n"]},

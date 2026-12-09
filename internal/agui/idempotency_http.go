@@ -433,6 +433,14 @@ func (w *boundedMutationResponse) copyTo(dst http.ResponseWriter) {
 			dst.Header().Add(name, value)
 		}
 	}
+	dst.Header().Set("X-Content-Type-Options", "nosniff")
+	if w.body.Len() != 0 && dst.Header().Get("Content-Type") == "" {
+		contentType := "text/plain; charset=utf-8"
+		if json.Valid(w.body.Bytes()) {
+			contentType = "application/json"
+		}
+		dst.Header().Set("Content-Type", contentType)
+	}
 	dst.WriteHeader(w.status)
 	if w.body.Len() != 0 {
 		_, _ = dst.Write(w.body.Bytes())

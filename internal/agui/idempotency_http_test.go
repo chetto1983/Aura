@@ -188,6 +188,97 @@ func TestMutationMuxAcquiresAndReplaysBeforeHandler(t *testing.T) {
 	}
 }
 
+// serveMutation runs handler behind idempotencyMutation once, with a valid key, and returns
+// the headers as they were when the status was written.
+func serveMutation(t *testing.T, handler http.HandlerFunc) (*http.Response, string) {
+	t.Helper()
+	server := NewServer(&scriptedRunner{}, nil, ServerConfig{})
+	server.SetOperationRegistry(&memoryHTTPRegistry{})
+	wrapped := server.idempotencyMutation(handler, httpMutationMeta("content_type_probe"))
+	r := httptest.NewRequest(http.MethodPost, "/api/probe", strings.NewReader(`{}`))
+	r.Header.Set("Idempotency-Key", "content-type-probe")
+	r = r.WithContext(identityctx.WithIdentityID(r.Context(), identityctx.LocalOperatorIdentity))
+	rr := httptest.NewRecorder()
+	wrapped.ServeHTTP(rr, r)
+	return rr.Result(), rr.Body.String()
+}
+
+func assertNosniff(t *testing.T, header http.Header) {
+	t.Helper()
+	if got := header.Get("X-Content-Type-Options"); got != "nosniff" {
+		t.Errorf("X-Content-Type-Options = %q, want nosniff", got)
+	}
+}
+
+func TestIdempotencyMutationNonJSONBodyIsNeverSniffedAsHTML(t *testing.T) {
+	t.Parallel()
+	const body = `<script>alert(1)</script>`
+	resp, got := serveMutation(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(body))
+	})
+	assertNosniff(t, resp.Header)
+	if ct := resp.Header.Values("Content-Type"); len(ct) != 1 || ct[0] != "text/plain; charset=utf-8" {
+		t.Errorf("Content-Type = %q, want one text/plain; charset=utf-8", ct)
+	}
+	if got != body {
+		t.Errorf("body = %q, want %q", got, body)
+	}
+}
+
+func TestIdempotencyMutationDefaultsJSONContentType(t *testing.T) {
+	t.Parallel()
+	resp, got := serveMutation(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	})
+	assertNosniff(t, resp.Header)
+	if ct := resp.Header.Values("Content-Type"); len(ct) != 1 || ct[0] != "application/json" {
+		t.Errorf("Content-Type = %q, want one application/json", ct)
+	}
+	if got != `{"ok":true}` {
+		t.Errorf("body = %q", got)
+	}
+}
+
+func TestIdempotencyMutationKeepsHandlerContentType(t *testing.T) {
+	t.Parallel()
+	for name, setHeader := range map[string]func(http.Header){
+		"canonical": func(h http.Header) { h.Set("Content-Type", "application/problem+json") },
+		"lowercase": func(h http.Header) { h["content-type"] = []string{"application/problem+json"} },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			resp, _ := serveMutation(t, func(w http.ResponseWriter, _ *http.Request) {
+				setHeader(w.Header())
+				w.WriteHeader(http.StatusBadRequest)
+				_, _ = w.Write([]byte(`{"title":"bad"}`))
+			})
+			assertNosniff(t, resp.Header)
+			if ct := resp.Header.Values("Content-Type"); len(ct) != 1 || ct[0] != "application/problem+json" {
+				t.Errorf("Content-Type = %q, want only application/problem+json", ct)
+			}
+			if resp.StatusCode != http.StatusBadRequest {
+				t.Errorf("status = %d, want 400", resp.StatusCode)
+			}
+		})
+	}
+}
+
+func TestIdempotencyMutationNoContentTypeForEmptyBody(t *testing.T) {
+	t.Parallel()
+	resp, got := serveMutation(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	})
+	if resp.StatusCode != http.StatusNoContent {
+		t.Errorf("status = %d, want 204", resp.StatusCode)
+	}
+	if ct := resp.Header.Values("Content-Type"); len(ct) != 0 {
+		t.Errorf("Content-Type = %q, want none for an empty body", ct)
+	}
+	if got != "" {
+		t.Errorf("body = %q, want empty", got)
+	}
+}
+
 func TestMutationMuxRequiresKeyBeforeHandler(t *testing.T) {
 	t.Parallel()
 

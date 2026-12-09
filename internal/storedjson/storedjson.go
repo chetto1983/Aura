@@ -184,7 +184,7 @@ func checkStorable(raw []byte) error {
 }
 
 func escapedRune(hex []byte) rune {
-	n, _ := strconv.ParseUint(string(hex), 16, 32)
+	n, _ := strconv.ParseUint(string(hex), 16, 16)
 	return rune(n)
 }
 
