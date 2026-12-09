@@ -215,6 +215,15 @@ describe('the record form', () => {
     });
   });
 
+  it('creates a record with the company it starts with, as from a company’s panel', () => {
+    const blank = startForm('people', undefined, SCHEMA);
+    const preset = { ...blank, company: { id: 'c-1', name: 'Officine' } };
+    expect(formWrite(preset, { ...preset, name: 'Laura' }, SCHEMA, true, 'people')).toEqual({
+      name: 'Laura',
+      company_id: 'c-1',
+    });
+  });
+
   it("writes a deal's company and contact by their ids, only when they change", () => {
     const start = startForm(
       'opportunities',

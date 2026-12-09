@@ -29,11 +29,11 @@ const RECORD_INCLUDE: Readonly<Record<CRMEntity, readonly string[]>> = {
   opportunities: ['company', 'contact', 'creator'],
 };
 
-/** A note or a task open in the panel's form, on the record shown; null record for a new one. */
-interface LinkedEdit {
-  readonly kind: LinkedKind;
-  readonly record: CRMRecord | null;
-}
+/** A note or a task open in the panel's form, on the record shown, null record for a new one; or
+ * a new person of the company shown (#355). */
+type LinkedEdit =
+  | { readonly kind: LinkedKind; readonly record: CRMRecord | null }
+  | { readonly kind: 'people'; readonly record: null };
 
 interface Props {
   readonly entity: CRMEntity;
@@ -88,6 +88,13 @@ export function CRMRecordPanel({ entity, id, schema, schemaError, onClose, onOpe
   /** Where the note's or task's form starts, once what it needs has arrived. */
   function linkedStart(): CRMForm | undefined {
     if (linked === null || linkedSchema.data === undefined) return undefined;
+    if (linked.kind === 'people') {
+      if (data === undefined) return undefined;
+      return {
+        ...startForm('people', undefined, linkedSchema.data),
+        company: { id: data.id, name: data.attributes.name },
+      };
+    }
     if (task === undefined)
       return startForm(linked.kind, linked.record ?? undefined, linkedSchema.data);
     if (task === null) {
@@ -178,7 +185,9 @@ export function CRMRecordPanel({ entity, id, schema, schemaError, onClose, onOpe
               id={linked.record?.id ?? null}
               schema={linkedSchema.data}
               start={start}
-              {...(linked.record === null ? { links: linkTo(entity, id) } : {})}
+              {...(linked.record === null && linked.kind !== 'people'
+                ? { links: linkTo(entity, id) }
+                : {})}
               onCancel={() => {
                 setLinked(null);
               }}
@@ -224,7 +233,15 @@ export function CRMRecordPanel({ entity, id, schema, schemaError, onClose, onOpe
         )
       ) : (
         data !== undefined && (
-          <CRMRecordView entity={entity} record={data} schema={schema} onOpen={onOpen}>
+          <CRMRecordView
+            entity={entity}
+            record={data}
+            schema={schema}
+            onOpen={onOpen}
+            onAddPerson={() => {
+              setLinked({ kind: 'people', record: null });
+            }}
+          >
             <CRMRecordActivity
               entity={entity}
               id={data.id}

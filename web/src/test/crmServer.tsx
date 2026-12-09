@@ -306,6 +306,8 @@ export function stubCRM(
       if (path === '/api/crm/history/people/p-1')
         return json(HISTORY[new URL(url, 'http://x').searchParams.get('page') ?? '']);
       if (path === '/api/crm/companies/c-1') return json({ data: COMPANY });
+      if (path === '/api/crm/companies/c-2')
+        return json({ data: { ...OTHER_COMPANY, people: [] } });
       if (path === '/api/crm/opportunities/d-1') return json({ data: DEALS[0] });
       if (path === '/api/crm/settings/stages')
         return json({

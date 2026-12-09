@@ -279,6 +279,72 @@ describe('CRMRecordPanel', () => {
     expect(screen.getByRole('complementary', { name: 'Marco Ferraris' })).toBeTruthy();
   });
 
+  it('offers "Aggiungi persona" on a company, even with no people, and not on a person', async () => {
+    stubCRM();
+    renderCRM();
+    fireEvent.click(await screen.findByText('Marco Ferraris'));
+    const person = await screen.findByRole('complementary', { name: 'Marco Ferraris' });
+    await within(person).findByRole('button', { name: 'Aggiungi una nota' });
+    expect(within(person).queryByRole('button', { name: 'Aggiungi persona' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Aziende' }));
+    fireEvent.click(await screen.findByText('Cantine Dal Molin'));
+    const company = await screen.findByRole('complementary', { name: 'Cantine Dal Molin' });
+    expect(await within(company).findByRole('button', { name: 'Aggiungi persona' })).toBeTruthy();
+    expect(within(company).getByText('Ancora nessuna persona.')).toBeTruthy();
+  });
+
+  it('adds a person to the company shown, and comes back to the company', async () => {
+    const { sent } = stubCRM();
+    renderCRM();
+    fireEvent.click(await screen.findByText('Marco Ferraris'));
+    const person = await screen.findByRole('complementary', { name: 'Marco Ferraris' });
+    fireEvent.click(
+      await within(person).findByRole('button', { name: 'Officine Meccaniche Ferraris' }),
+    );
+    const panel = await screen.findByRole('complementary', {
+      name: 'Officine Meccaniche Ferraris',
+    });
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Aggiungi persona' }));
+    const form = await within(panel).findByRole('form', { name: 'Nuovo contatto' });
+    expect(within(form).getByRole('button', { name: 'Azienda' }).textContent).toContain(
+      'Officine Meccaniche Ferraris',
+    );
+    fireEvent.change(within(form).getByLabelText('Nome'), { target: { value: 'Laura Bianchi' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Salva' }));
+    await waitFor(() => {
+      expect(sent).toEqual([
+        {
+          method: 'POST',
+          url: '/api/crm/people',
+          body: { name: 'Laura Bianchi', company_id: 'c-1' },
+        },
+      ]);
+    });
+    expect(await within(panel).findByRole('button', { name: 'Aggiungi persona' })).toBeTruthy();
+    expect(
+      screen.getByRole('complementary', { name: 'Officine Meccaniche Ferraris' }),
+    ).toBeTruthy();
+  });
+
+  it('sends nothing when the new person is cancelled', async () => {
+    const { sent } = stubCRM();
+    renderCRM();
+    fireEvent.click(await screen.findByText('Marco Ferraris'));
+    const person = await screen.findByRole('complementary', { name: 'Marco Ferraris' });
+    fireEvent.click(
+      await within(person).findByRole('button', { name: 'Officine Meccaniche Ferraris' }),
+    );
+    const panel = await screen.findByRole('complementary', {
+      name: 'Officine Meccaniche Ferraris',
+    });
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Aggiungi persona' }));
+    const form = await within(panel).findByRole('form', { name: 'Nuovo contatto' });
+    fireEvent.change(within(form).getByLabelText('Nome'), { target: { value: 'Laura Bianchi' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Annulla' }));
+    expect(await within(panel).findByRole('button', { name: 'Marco Ferraris' })).toBeTruthy();
+    expect(sent).toEqual([]);
+  });
+
   it('offers no delete on a record not yet created', async () => {
     stubCRM();
     renderCRM();

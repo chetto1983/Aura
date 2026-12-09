@@ -163,8 +163,9 @@ function isEmpty(value: unknown): boolean {
   return value === null || value === false || (Array.isArray(value) && value.length === 0);
 }
 
-/** The write a save sends: on a new record every field given, on an existing one only the fields
- * that differ from where the form started. */
+/** The write a save sends: on a new record every field and relation given, even one the form
+ * started with (a person added from a company's panel), on an existing one only what differs from
+ * where the form started. */
 export function formWrite(
   start: CRMForm,
   form: CRMForm,
@@ -184,7 +185,8 @@ export function formWrite(
   const links: Partial<Record<(typeof RELATION_FIELD)[Relation], string>> = {};
   for (const relation of FORM_RELATIONS[kind]) {
     const id = form[relation]?.id;
-    if (id !== undefined && id !== start[relation]?.id) links[RELATION_FIELD[relation]] = id;
+    if (id !== undefined && (isNew || id !== start[relation]?.id))
+      links[RELATION_FIELD[relation]] = id;
   }
   const name = form.name.trim();
   const assigned = form.assignee !== (isNew ? '' : start.assignee);

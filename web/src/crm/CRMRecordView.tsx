@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { UserPlus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
   fieldText,
@@ -13,6 +14,7 @@ import { entryHref, fieldKind } from './crmForm';
 import { formatAmount, formatDay, relativeTime } from './crmModel';
 import { readablePhones } from './phone';
 import { useCRMCurrency } from './useCRMCurrency';
+import { Button } from '@/components/ui/button';
 import { useNow } from '@/lib/useNow';
 
 interface Props {
@@ -20,20 +22,22 @@ interface Props {
   readonly record: CRMShow['data'];
   readonly schema: CRMSchema | undefined;
   readonly onOpen: (entity: CRMEntity, id: string) => void;
+  /** Opens a new person, linked to the company shown, in the panel (#355). */
+  readonly onAddPerson: () => void;
   /** What the record carries besides its fields: its tasks and notes. */
   readonly children?: ReactNode;
 }
 
 /** A record as Atomic CRM's aside shows one: its fields, a mail or a phone one click away, the
- * records it links to, its tasks and notes, and when and by whom it was added. */
-export function CRMRecordView({ entity, record, schema, onOpen, children }: Props) {
+ * records it links to, its tasks and notes, and when and by whom it was added. A company always
+ * lists its people, with a way to add one, as Atomic CRM's company page does. */
+export function CRMRecordView({ entity, record, schema, onOpen, onAddPerson, children }: Props) {
   const { t, i18n } = useTranslation();
   const now = useNow(60_000);
   const { attributes } = record;
-  // A record's company is under its name, in the panel's header.
+  // A record's company is under its name, in the panel's header; a company's people come next.
   const related: readonly (readonly [string, CRMEntity, readonly CRMRelated[]])[] = [
     [t('crm.columns.contact'), 'people', record.contact ? [record.contact] : []],
-    [t('crm.tabs.people'), 'people', record.people ?? []],
     [t('crm.tabs.opportunities'), 'opportunities', record.opportunities ?? []],
   ];
   return (
@@ -55,25 +59,28 @@ export function CRMRecordView({ entity, record, schema, onOpen, children }: Prop
           ))}
         </dl>
       </Section>
+      {entity === 'companies' && (
+        <Section
+          title={t('crm.tabs.people')}
+          action={
+            <Button type="button" size="sm" variant="ghost" onClick={onAddPerson}>
+              <UserPlus aria-hidden="true" />
+              {t('crm.record.addPerson')}
+            </Button>
+          }
+        >
+          {record.people === undefined || record.people.length === 0 ? (
+            <p className="text-sm text-text-muted">{t('crm.record.noPeople')}</p>
+          ) : (
+            <RelatedList target="people" records={record.people} onOpen={onOpen} />
+          )}
+        </Section>
+      )}
       {related
         .filter(([, , records]) => records.length > 0)
         .map(([label, target, records]) => (
           <Section key={label} title={label}>
-            <ul className="flex flex-col gap-1 text-sm">
-              {records.map((item) => (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    className="aura-crm-related w-full rounded-md border border-border px-2.5 py-1.5 text-left wrap-anywhere text-text"
-                    onClick={() => {
-                      onOpen(target, item.id);
-                    }}
-                  >
-                    {item.name}
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <RelatedList target={target} records={records} onOpen={onOpen} />
           </Section>
         ))}
       {children}
@@ -95,6 +102,34 @@ export function CRMRecordView({ entity, record, schema, onOpen, children }: Prop
         </dl>
       </Section>
     </div>
+  );
+}
+
+function RelatedList({
+  target,
+  records,
+  onOpen,
+}: {
+  readonly target: CRMEntity;
+  readonly records: readonly CRMRelated[];
+  readonly onOpen: (entity: CRMEntity, id: string) => void;
+}) {
+  return (
+    <ul className="flex flex-col gap-1 text-sm">
+      {records.map((item) => (
+        <li key={item.id}>
+          <button
+            type="button"
+            className="aura-crm-related w-full rounded-md border border-border px-2.5 py-1.5 text-left wrap-anywhere text-text"
+            onClick={() => {
+              onOpen(target, item.id);
+            }}
+          >
+            {item.name}
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }
 
