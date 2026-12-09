@@ -38,19 +38,19 @@ button.
   `web/src/i18n/resources.crm.ts`
 - Test: `web/src/crm/CRMRecordPanel.test.tsx`
 
-- [ ] **Step 1: Write the failing tests** in `CRMRecordPanel.test.tsx`:
+- [x] **Step 1: Write the failing tests** in `CRMRecordPanel.test.tsx`:
   - `offers "Aggiungi persona" on a company, even with no people` (the button and "Ancora nessuna
     persona."; none on a person's panel).
   - `adds a person to the company shown and comes back to it`: click, the form's Azienda shows the
     company, type a name, Salva. One POST to `/api/crm/people` whose body carries the company's id,
     then the company's panel again.
   - `cancelling the new person sends nothing`.
-- [ ] **Step 2: Run them** (WSL: `node node_modules/vitest/vitest.mjs run src/crm/CRMRecordPanel.test.tsx`).
+- [x] **Step 2: Run them** (WSL: `node node_modules/vitest/vitest.mjs run src/crm/CRMRecordPanel.test.tsx`).
   Expected: FAIL, no such button.
-- [ ] **Step 3: Implement** as the spec's Design says.
-- [ ] **Step 4: Run the CRM tests**, then prettier, oxlint and typecheck on the touched files.
+- [x] **Step 3: Implement** as the spec's Design says.
+- [x] **Step 4: Run the CRM tests**, then prettier, oxlint and typecheck on the touched files.
   Expected: all green.
-- [ ] **Step 5: Commit**, then push once the VM is free, update the VM, and run the E2E. In Chrome,
+- [x] **Step 5: Commit**, then push once the VM is free, update the VM, and run the E2E. In Chrome,
   open an `[aura-misura]` company with one person, add a second person with their own role, email
   and phone, check that both are listed and the first is unchanged, and cancel once. Record it in
   `docs/superpowers/verification/2026-12-09-crm-add-person-to-company.md`, and stop with the operator.
