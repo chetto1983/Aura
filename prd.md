@@ -6691,6 +6691,15 @@ sidecar o aura deve ripartire da sola" (`docs/superpowers/specs/2026-12-04-self-
     largest stop timeout.
   - **Not proven:** a live redial count, a late mount of PIM, WhatsApp or Gofer, and the
     unhealthy-for-5-min alert live.
+- **Measured on the lab VM, 2026-12-09** (build `3c28a753b`; the same verification file):
+  - Under `serve`, a boot-path MCP mount gets one attempt within 15 s. A failed attempt goes to
+    the late-mount loop. A box server's first start has its own 30 s budget, so a hung box
+    server costs about 30 s.
+  - With two box servers hung at `initialize`, `/healthz` answered at +94 s against +35 s
+    without them, inside aura's 390 s window. Neither aura nor autoheal restarted anything.
+    Both servers mounted on the late loop's next retry once they answered.
+  - **Not proven:** the 7-server worst case (about 270 s on the VM, computed rather than run),
+    and a hung remote bearer server.
 
 ## 18. Engineering and acceptance
 

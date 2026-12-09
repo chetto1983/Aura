@@ -2,6 +2,8 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+**Status (2026-12-09):** closed. Tasks 1-4 are done and verified live on the lab VM. The final whole-branch review found Critical 0, Important 1 and Minor 2. The Important finding: hung boot-path MCP mounts could outlast aura's health window. One fix wave covered it, and that wave also fixed the swept task minors. The fix was verified live on 2026-12-09 with two hung box servers: `/healthz` answered at +94 s, inside the 390 s window, and there was no restart. Evidence: `docs/superpowers/verification/2026-12-04-self-healing-on-compose.md`.
+
 **Goal:** On one host, a hung container restarts by itself, Aura included. An MCP sidecar missing
 at Aura's start is mounted later without restarting Aura. Prometheus records both.
 

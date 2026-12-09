@@ -144,3 +144,25 @@ The operator moved on to Task 3, then Task 4, before the VM runs of Tasks 2 and 
 - **A server dropped while its late mount was pending.** Only the unit test shows that the loop stops.
 
 **Verdict:** Task 4 closed on the VM, 2026-12-07. With it, every task of the plan has run on the VM; the plan's own verdict follows the final review and the minor sweep.
+
+## Final review fix wave: a hung MCP server no longer holds the boot (2026-12-09, build `3c28a753b`)
+
+The final review found that under `serve` the boot-path MCP mounts ran one after another before the listener, each with up to `AURA_MCP_MOUNT_TIMEOUT=180s`. A few hung servers could keep aura without `/healthz` past its 390 s window (start_period 300 + 3×30), and autoheal would then restart it in a loop. The fix (`2e136391b`) gives each boot-path mount one attempt within `requestMountTimeout` (15 s) and hands a failure to the late-mount loop. The rest of the wave: `603b006b1`, `56e29397e`, `81d57be88`, `2c3ce3bde`, `a1ae1c401`.
+
+1. **The servers.** Two box stdio servers, `aura-misura-f1-a` and `aura-misura-f1-b`, were installed through the cockpit API with the command `sh -c 'if [ -f /workspace/.aura-misura-hang ]; then exec sleep 600; fi; exec gridcraft-cli mcp'`. Without the flag file they start and pass the install check. With it they never answer `initialize`. No token was needed.
+2. **The baseline.** With both servers healthy, `docker restart aura` took 33 s to `listening` and 35 s to `/healthz` 200.
+3. **The hang.** With the flag file in the identity's workspace, the same restart took:
+   - 92 s to `listening` and 94 s to `/healthz` 200, well inside 390 s;
+   - `mcp mount failed` for the two servers at 08:18:17 and 08:18:47Z, each with `mount_timeout=15s`. A box server's first start has its own 30 s budget (`BoxInitTimeout`), so each costs about 30 s, not 15 s;
+   - aura 0 restarts, and autoheal logged nothing.
+4. **The late loop.** Its first retry failed at 08:20:15Z while the flag was still there. After the flag was removed, the next retry mounted both servers at 08:21:16-17Z. `aura_mcp_reconnect_total{server="other",outcome="late_mounted"}` read 2: non-first-party names fold to `other`.
+5. **autoheal on the VM.** `CURL_TIMEOUT=60`, `mem_limit` 32 MiB and `pids_limit` 32 are in force.
+6. **Cleanup.** Both servers were deleted through the cockpit API (204), and the flag file was removed.
+
+**Not shown:**
+- **A remote HTTP server with a bearer token that hangs.** Claude cannot enter the token, so only box stdio servers were used.
+- **A real internet outage at boot.** Only a hang at `initialize` was simulated.
+- **A box server that exits at `initialize`.** That fails fast, so it is cheaper than the case measured.
+- **The worst case.** 7 hung servers (7×30 s + base: about 270 s on the VM, 365 s on CI) was computed, not run.
+
+**Verdict:** the fix wave closed on the VM on 2026-12-09. With Tasks 1-4 and the final review's Important finding all verified live, the plan is closed.
