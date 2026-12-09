@@ -1597,7 +1597,7 @@ jobs:
       # :?-required POSTGRES_PASSWORD. The standalone GHCR image has no compose deps.
       # The same sha compose.yaml pins, so the tier proves the image appliances run;
       # TestThePIMImageIsPinnedEverywhere keeps the two equal.
-      AURA_PIM_MCP_IMAGE: ghcr.io/chetto1983/aura-pim-mcp:68f8935ce8df6d8c18315d8e7ad617aac7768410
+      AURA_PIM_MCP_IMAGE: ghcr.io/chetto1983/aura-pim-mcp:d13b9cf90aa0f50cd962f87509589ae0ca9326fd
       # The container's MCP-over-HTTP path is the root "/" (spike 064); we publish it on
       # host 127.0.0.1:8093 (the container listens on 8080).
       AURA_PIM_MCP_URL: http://127.0.0.1:8093/
@@ -2280,7 +2280,7 @@ jobs:
       # schema production no longer serves -- the same stale image behind
       # .planning/debug/resolved/memory-recall-schema-stale.md.
       AURA_ARCADEDB_MCP_IMAGE: aura-arcadedb-mcp:web-e2e
-      AURA_PIM_MCP_IMAGE: ghcr.io/chetto1983/aura-pim-mcp:68f8935ce8df6d8c18315d8e7ad617aac7768410
+      AURA_PIM_MCP_IMAGE: ghcr.io/chetto1983/aura-pim-mcp:d13b9cf90aa0f50cd962f87509589ae0ca9326fd
       AURA_WHATSAPP_MCP_IMAGE: ghcr.io/chetto1983/whatsapp-mcp:0.3.3@sha256:e276c07690ef9f86d0dca121fab6c7809d9cce947809d3c4f9a1510fe82e637e
     steps:
       - name: Checkout
