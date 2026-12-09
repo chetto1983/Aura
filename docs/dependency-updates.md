@@ -19,7 +19,7 @@ A pin in none of the three goes stale in silence. SearXNG did, from 2026-10-24 t
 | Dockerfile bases, uv included (a named `FROM … AS uv` stage) | `docker/{aura,aura-sandbox,aura-egress,aura-ingest,arcadedb-mcp,caddy,cloudflared}` | Dependabot `docker`, majors ignored |
 | SearXNG (`latest@sha256`), Postgres (`N.N-alpine@sha256`, minors), ArcadeDB, Garage (minors), kokoro, docker-socket-proxy, Prometheus, Tempo, Grafana, aura-stt | `compose.yaml` | Dependabot `docker-compose`, one PR each |
 | llama.cpp server builds | compose files, `.github/compose.ci-cache.yaml`, `ci.yml` | scan row `llama.cpp` |
-| aura-pim-mcp | `compose.yaml` (fork commit sha) | scan row `pim-upstream` (the fork's parent); the fork's own Dependabot for its dependencies |
+| aura-pim-mcp | `compose.yaml` (fork commit sha), `ci.yml`, `scripts/{mcp_live_integration,pim_mail_e2e,pim_tls_mail_up}.sh`, `.claude/skills/aura-model-in-the-loop/pim_up.sh`, `docker/aura/PROVENANCE.md`: `TestThePIMImageIsPinnedEverywhere` names the scripts | scan row `pim-upstream` (the fork's parent); the fork's own Dependabot for its dependencies |
 | whatsapp-mcp | `compose.yaml` (fork release `X.Y.Z@sha256`), `ci.yml`, `scripts/mcp_live_integration.sh` | Dependabot `docker-compose`, which moves compose alone: `TestTheWhatsAppImageIsPinnedEverywhere` names the other two files; scan rows `whatsapp-upstream` and `whatsmeow` |
 | Postgres majors | `compose.yaml` | by hand: a major is a `pg_upgrade` of the volume |
 | Garage majors | `compose.yaml`, `docker/aura/Dockerfile` | by hand: a major can need a layout or metadata migration, and both files move together |
@@ -41,9 +41,9 @@ For each row, look up the newest release, and move the pin in every file listed 
 
 | Tool | Pin | Files | Newest |
 |---|---|---|---|
-| npm | 11.21.1 | `docker/aura/Dockerfile`, `docker/aura-sandbox/Dockerfile` | `npm view npm version` |
+| npm | 11.21.1 | `docker/aura/Dockerfile`, `docker/aura-sandbox/Dockerfile` | `npm view npm version`; when its bundled tar is 8.0.2 or later, drop the node-tar entries in `.trivyignore.yaml` |
 | NodeSource | `setup_24.x` | both Dockerfiles above | the Node LTS line |
-| pnpm | 12.15.0 | `docker/aura-sandbox/Dockerfile` | `npm view pnpm version` |
+| pnpm | 12.15.0 | `docker/aura-sandbox/Dockerfile` | `npm view pnpm version`; check the tar it bundles against the node-tar entries in `.trivyignore.yaml`, which were measured on npm only |
 | parcel (+ `@parcel/config-default`, `parcel-resolver-tspaths`, `html-inline`) | 2.16.4 | `docker/aura-sandbox/Dockerfile` | `npm view parcel version` |
 | agent-browser | 0.38.2, tarball and per-arch binary sha256 | `docker/aura-sandbox/Dockerfile` | `npm view agent-browser version` |
 | landrun | v0.1.17 | `docker/aura-sandbox/Dockerfile` (twice) | `gh api repos/zouuup/landrun/releases/latest` |
