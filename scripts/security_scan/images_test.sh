@@ -31,10 +31,13 @@ services:
     image: ghcr.io/ggml-org/llama.cpp:server-cuda-v1.1.1@sha256:e401af28fa80f68225d6190cec7e7d4c2743bb14cbfa0ec201a36abf12a4a620
 YAML
 # The CPU overlay swaps the embed image: the hosts that select it run that one, so it is scanned too.
+# Its required variable needs a placeholder as much as compose.yaml's do.
 cat >"$fixtures/compose.cpu.yaml" <<'YAML'
 services:
   embed:
     image: ghcr.io/ggml-org/llama.cpp:server-v1.1.1@sha256:274fd90110965ee3c3bf519894745d139eb537c2ea045225c86a9fec8601a21c
+    environment:
+      THREADS: ${EMBED_THREADS:?EMBED_THREADS required in .env}
 YAML
 
 out="$(bash "$here/images.sh" "$fixtures/compose.yaml" acme)"

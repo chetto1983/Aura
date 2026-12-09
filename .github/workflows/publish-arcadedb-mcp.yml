@@ -12,6 +12,7 @@ on:
       - "cmd/arcadedb-mcp/**"
       - "internal/**"
       - "docker/arcadedb-mcp/Dockerfile"
+      - "scripts/apt_week.sh"
       - "go.mod"
       - "go.sum"
       - ".github/workflows/publish-arcadedb-mcp.yml"
@@ -57,8 +58,8 @@ jobs:
           push: true
           build-args: |
             APT_WEEK=${{ steps.apt.outputs.week }}
-          # The per-SHA tag stays the pinning channel compose defaults to; `edge`
-          # is the moving tag deploy/aura-image-update.sh tracks on appliances.
+          # The per-SHA tag names a commit, and the Monday rebuild re-pushes it with a new digest;
+          # nothing pins it. `edge` is the moving tag deploy/aura-image-update.sh tracks on appliances.
           tags: |
             ghcr.io/${{ github.repository_owner }}/aura-arcadedb-mcp:${{ github.sha }}
             ghcr.io/${{ github.repository_owner }}/aura-arcadedb-mcp:edge

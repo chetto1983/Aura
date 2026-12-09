@@ -1,13 +1,14 @@
 # Upstreams Dependabot cannot watch, checked every Monday by security-scan.yml
 # (scripts/security_scan/upstreams.sh). Tab-separated: name, repo, kind (commit|release), ref (the
 # branch for commit, - for release), reviewed (a full sha or a release tag). A moved row turns the
-# scan red until someone reviews the move and bumps `reviewed` here in a commit.
+# scan red until someone reviews the move and bumps `reviewed` here in a commit. A date in
+# parentheses below is the day of the review, not of the commit.
 #
 # pim-upstream: the parent of chetto1983/aura-pim-mcp. Reviewed through fb94213 (2026-12-09): its
 #   PII-logging hunks were hand-ported as fork 16dd23a, the other 16 commits left (AURA-FORK.md change 15).
 # whatsapp-upstream: the parent of chetto1983/whatsapp-mcp, unmoved since 2025-07-13.
 # whatsmeow: what that fork's whatsapp-bridge/go.mod pins (v0.0.0-20261208180039-2e604102efac, fork 0.3.4).
-#   Reviewed through 2e60410 (2026-12-08): 3 additive commits taken, none touching an API the bridge calls.
+#   Reviewed through 2e60410 (2026-12-09): 3 additive commits taken, none touching an API the bridge calls.
 #   Then through c9d56b9 (2026-12-09): one commit, UnwrapRaw now unwraps a BotForwardedMessage, so
 #   such a message reaches the bridge with its inner content; the bridge reads no unwrap flag. Not
 #   taken yet: the fork still pins 2e60410 and gets it on its next bump.

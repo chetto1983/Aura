@@ -17,10 +17,15 @@ compose=${1:-compose.yaml}
 owner=${2:-chetto1983}
 registry="ghcr.io/$owner"
 
+overlays=()
+for overlay in compose.cpu.yaml compose.vulkan.yaml; do
+  [[ -f "$(dirname "$compose")/$overlay" ]] && overlays+=("$(dirname "$compose")/$overlay")
+done
+
 # compose refuses to print a config while a `${VAR:?}` is unset, though only `up` needs the value.
 while read -r name; do
   [[ -n ${!name:-} ]] || export "$name=security-scan-placeholder"
-done < <(grep -oE '\$\{[A-Z0-9_]+:\?' "$compose" | sed -E 's/^\$\{([A-Z0-9_]+):\?$/\1/' | sort -u)
+done < <(grep -ohE '\$\{[A-Z0-9_]+:\?' "$compose" "${overlays[@]}" | sed -E 's/^\$\{([A-Z0-9_]+):\?$/\1/' | sort -u)
 
 export AURA_IMAGE="$registry/aura:edge"
 export AURA_CADDY_IMAGE="$registry/aura-caddy:edge"
@@ -35,9 +40,8 @@ config_images() {
     -f "$compose" "$@" --profile '*' config --images
 }
 images="$(config_images)"
-for overlay in compose.cpu.yaml compose.vulkan.yaml; do
-  [[ -f "$(dirname "$compose")/$overlay" ]] || continue
-  images+=$'\n'"$(config_images -f "$(dirname "$compose")/$overlay")"
+for overlay in "${overlays[@]}"; do
+  images+=$'\n'"$(config_images -f "$overlay")"
 done
 images+=$'\n'"$registry/aura-sandbox:edge"$'\n'"$registry/aura-egress:edge"
 

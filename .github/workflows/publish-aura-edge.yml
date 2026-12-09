@@ -1,8 +1,9 @@
 name: Publish Aura edge image
 
 # Every master push ships the appliance image to ghcr.io as the moving `edge`
-# tag plus an immutable per-commit tag, mirroring publish-arcadedb-mcp's
-# per-push channel. The semver release channel (release.yml) stays the gated
+# tag plus a per-commit `master-<sha>` tag, mirroring publish-arcadedb-mcp's
+# per-push channel. The Monday rebuild re-pushes that tag with a new digest when HEAD has not
+# moved, so it names a commit, not an image; nothing pins it. The semver release channel (release.yml) stays the gated
 # path — readiness check on the exact SHA, multi-arch, SBOMs — while edge is
 # primarily amd64-only and deliberately NOT readiness-gated: it is the "latest changes"
 # convenience channel for the appliance host, not a release.

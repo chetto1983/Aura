@@ -116,7 +116,7 @@ main() {
     pushes+=("${tag}")
   done
   name="${ARCADEDB_MCP%%:*}" file="${ARCADEDB_MCP#*:}" tag="${registry}/${name}:${sha}"
-  build_image "${tag}" "${work}/aura" "${file}" "${sha}" "${AURA_SOURCE}" || return 1
+  build_image "${tag}" "${work}/aura" "${file}" "${sha}" "${AURA_SOURCE}" --build-arg "APT_WEEK=${week}" || return 1
   pushes+=("${tag}")
   moves+=("${registry}/${name}:edge ${tag}")
 
