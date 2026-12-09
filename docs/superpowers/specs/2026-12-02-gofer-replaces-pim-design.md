@@ -15,6 +15,17 @@ Two things stay as they are for the person:
   Gofer tags. Gofer already has per-account tags that sync to Gmail labels, Outlook categories
   and IMAP keywords; the day is those tags, not a second store.
 
+**Amended 2026-12-09 (operator).** The first bullet is replaced. Accounts are connected in
+Gofer's own UI, shown inside the cockpit (section 10), not through a PIM-shaped `/admin` contract.
+The operator's decisions, in order:
+- Aura becomes the OIDC provider that signs people into Gofer (2026-12-07). Section 10
+  supersedes this: under one origin, the edge asserts the identity.
+- The mail opens inside the cockpit, never in its own tab ("assolutamente no", 2026-12-09).
+- Gofer's front end is not rewritten ("no, non rifacciamo il frontend", 2026-12-09).
+- Gofer lives at `/MailClient/` on the cockpit's origin (2026-12-09).
+
+Goals 2, 3 and 7 and sections 1, 4 and 5 are amended to match.
+
 ## Goals
 
 1. One Gofer sidecar, `GOFER_AUTH_MODE=managed`: every Aura identity is a Gofer user with its own
@@ -30,6 +41,11 @@ Two things stay as they are for the person:
    inside the cockpit, as the same identity, with no second sign-in. It is the last plan, and it
    gets its own design once plans 1-4 are live (below).
 
+**Goals amended 2026-12-09.** Goal 2: `/admin` keeps only the watch routes and the instance
+routes (sections 4 and 5). Goal 3: the cockpit's PIM connect flows are not pointed at Gofer;
+they stay on the PIM until it is removed (plan 4), and Gofer's accounts are connected in Gofer's
+UI. Goal 7 is no longer the last plan: it is plan 2, designed in section 10.
+
 ## Non-goals
 
 - Moving OAuth tokens from the PIM to Gofer. The person re-links each account once (three today).
@@ -44,6 +60,9 @@ Two things stay as they are for the person:
   none; the PIM holds them). Gofer holds them, encrypted (AES-GCM, `internal/mailauth/credential.go`).
 - **A second day store.** The day view is never rebuilt from Aura-side copies of subjects or
   bodies; Aura's watch tables keep ids and verdicts only, as now (`0150_pim_watch.up.sql`).
+- **A second mail UI (added 2026-12-09).** The cockpit does not rebuild Gofer's client over MCP,
+  as it did for the CRM (`2026-12-05-crm-cockpit-view-design.md`): the operator refused it, and
+  Gofer's client is the reason Gofer was taken.
 - **One container per identity.** Rejected below.
 
 ## What exists today
@@ -134,11 +153,20 @@ integration; both have the pieces this design needs.
   the person (`packages/api/src/schedules/README.md`). Taken: the watch never prompts; a grant
   that cannot refresh is reported as needing a re-link, which the cockpit already shows
   ("Ricollega").
+- **Framing another app (added 2026-12-09).** LibreChat sends `X-Frame-Options: SAMEORIGIN` by
+  default and documents `X_FRAME_OPTIONS=off` for an install embedded on another origin
+  (`.env.example:113-115`); its MCP Apps controller writes a configured
+  `frame-ancestors <origin>` and falls back to `DENY` when none is set
+  (`packages/api/src/mcp/apps/controller.spec.ts:737-760`). Hermes frames nothing:
+  `frame-ancestors 'none'` (`hermes_cli/webapp_page_policy.py:56`). Not needed in the end:
+  under the cockpit's own origin (section 10), Gofer's stock `frame-ancestors 'self'` already
+  admits the cockpit.
 - **Identity to a shared MCP server.** LibreChat substitutes the user's id or passes the IdP token
   through headers (`{{LIBRECHAT_USER_ID}}`, `{{LIBRECHAT_OPENID_ACCESS_TOKEN}}`,
   `packages/api/src/utils/env.ts`), one connection per user. Hermes has static headers only.
   Aura's signed per-identity JWT is the stronger of these (a header with a user id is only as
-  trustworthy as the network), and it is what the PIM already accepts: kept.
+  trustworthy as the network), and it is what the PIM already accepts: kept. Section 10 uses the
+  same idea for the browser: the edge adds a signed assertion, never a bare user id.
 - **New mail and labels.** Hermes polls IMAP every 15 s (`plugins/platforms/email/adapter.py`),
   receives Graph change notifications (`gateway/platforms/msgraph_webhook.py`) and labels through
   `gmail_modify`; its triage skill reads and drafts only. Gofer already syncs with IDLE, JMAP push
@@ -193,6 +221,16 @@ The port is bound only to the VM's loopback.
 **What this does not prove:** which base URL a browser and Google's redirect need. That is settled by
 plans 2 and 5.
 
+**Amended 2026-12-09.** Settled by section 10:
+- The browser reaches Gofer at `/MailClient/` on the cockpit's own origin, through Caddy, with no
+  path strip.
+- `GOFER_BASE_URL` carries that path.
+- Aura's MCP client dials `http://aura-gofer:8090/MailClient/mcp`.
+- `GOFER_TRUSTED_HOSTS` lists the cockpit's addresses, as well as `aura-gofer:8090`.
+- Google's redirect is the relay.
+
+Plan 2, Task 1 replaces the loopback base URL above on the lab VM.
+
 ### 2. Aura's token is the identity
 
 Threat first (CLAUDE.md): the check protects every identity's mailbox from calls made as another
@@ -237,6 +275,12 @@ Account ids keep the PIM's `{tenant}__{local}` form, so `pimprovider.AccountName
 keys stay valid. Where the PIM's shape and Gofer's model disagree, the builder records it in the
 plan and the PIM's shape wins unless Aura's caller is changed in the same task.
 
+**Amended 2026-12-09.** The account rows of this table are dropped: people connect accounts in
+Gofer's own UI (section 10), which already has Google OAuth, Microsoft device code and IMAP
+discovery (spike 1, Q5). Only `POST /admin/changes` and `POST /admin/items` stay, for plan 3. The
+watch keys accounts by Gofer's own ids; whether it still needs the `{tenant}__{local}` form is
+plan 3's call.
+
 ### 5. Provider apps are a hot setting
 
 Gofer's clients stop being boot-time env only: `PUT /admin/providers/{provider}` (admin scope)
@@ -245,6 +289,11 @@ stores Aura's app in Gofer's system DB, sealed, and refreshes use it from then o
 Google's redirect is the relay; Microsoft's public client follows `pimprovider` rules
 (`outlook.com` = `consumers`). Each grant records the client that minted it; when the provider's
 client changes, older grants read as "needs re-link" in `status` (LibreChat's rule, above).
+
+**Amended 2026-12-09.** Kept, on the instance secret of section 9, because Gofer still reads
+`GOOGLE_OAUTH_*` and `MICROSOFT_OAUTH_*` at boot only and the operator saves the apps in the
+cockpit. The relay redirect is no longer pushed: it is the fork's `GOOGLE_OAUTH_RELAY_URL`
+(fork `630fc011`), a constant of the deployment. The PUT is the one `/admin` route plan 2 adds.
 
 ### 6. The day as tags
 
@@ -322,24 +371,165 @@ fork references are removed.
   (`account_routing.go:300-303`). `/admin` keeps the PIM's `{tenant}__{local}` form as the
   external id and stores the mapping; the plan records which side generates it.
 
+### 10. The mail inside the cockpit (added 2026-12-09)
+
+Gofer's own UI is served at `/MailClient/` on the cockpit's origin, whatever address that is (IP,
+domain or remote tunnel). The cockpit shows it in a "Posta" surface. This was measured in three
+throwaway spikes on local Docker on 2026-12-09, with a mock IdP and Chromium. Their reports are
+not in the repo, so the facts relied on here are copied below.
+
+**Decisions, in order (operator, 2026-12-09).**
+- Mail opens inside the cockpit, never in its own tab ("assolutamente no").
+- Gofer's front end is not rewritten as the CRM's was ("no, non rifacciamo il frontend").
+- Gofer on an origin of its own, with mail "LAN only" through the tunnel, was refused ("una pezza
+  che fa cagare").
+- Gofer under a path of the cockpit was accepted, knowing it shares the cockpit's origin (below).
+- The path is `/MailClient` ("vai con /MailClient").
+
+**Why a path, and what was measured (spike 3, base path).**
+- An origin of its own carried several costs, which spike 2 measured or left open:
+  - a certificate the frame cannot click through on IP installs;
+  - a second tunnel hostname, plus Cloudflare Access inside a frame;
+  - cookies shared across ports;
+  - one `GOFER_BASE_URL` that cannot match every address of the cockpit.
+
+  A path removes all of these.
+- **How the fork learns the path.**
+  - `GOFER_BASE_URL` accepts a path, and Gofer strips it once, in its outermost handler. The proxy
+    passes the path through, so one URL is valid for the browser, for Aura's MCP client and for
+    the audiences.
+  - Gofer still routes as if it lived at `/`. URLs are translated at three choke points:
+    1. response headers: `Location`, `HX-*`, `Refresh`, the `Set-Cookie` `Path` and the CSP
+       `report-uri`;
+    2. HTML, CSS and manifest bodies, through the `x/net/html` tokenizer;
+    3. an external `basepath.js`, which wraps the browser's URL sinks (fetch, XHR, EventSource,
+       history, the element setters, the service worker).
+  - Measured: none of about 400 template URLs, 282 redirects and 10 cookies needed an edit.
+    A codemod changes 112 JS sites.
+  - `auth.Config.BaseURL` stays the origin, because about 80 call sites use it as one. A new
+    `PublicURL` feeds the 6 link builders.
+- **Measured working under the path, in the frame:**
+  - sign-in, inbox, a message body in its nested frame, an attachment download;
+  - a settings write, htmx partials, live updates (SSE), search;
+  - the service worker scope, print, reload and deep links;
+  - an IMAP account added from Gofer's wizard, then synced;
+  - Outlook's device-code page;
+  - Gmail's state carrying the prefixed callback.
+
+  Of 1070 requests, none escaped the path unexpectedly. Not working yet: a reply quoting an inline
+  image drops the image, probably the regex at `assets/js/app.js:20889` (inferred).
+- **The prefix must not be a Gofer first segment.** `/mail` collides with 16 of Gofer's routes,
+  measured. `/MailClient` collides with none (checked against every route pattern in `internal/`).
+- **Guard for upstream merges.** A lint over `assets/js` fails on a new unwrapped navigation or
+  path read: 112 hits upstream, 1 deliberate opt-out. An E2E crawl in Aura's Playwright suite sits
+  behind a proxy whose fallback is a tagged 404, and asserts zero requests outside the path. Go
+  table tests cover the rewrites.
+
+**One origin, threat first.**
+- **What is protected:** the cockpit and the person's identity in it.
+- **From whom:** a bug in Gofer's own pages.
+- **Why the frame cannot isolate:** Gofer now runs as the cockpit's code. Spike 3 measured its
+  frame reading `parent.document` and the cockpit's localStorage, and calling the cockpit's API
+  with the person's cookie. A sandbox without `allow-same-origin` kills Gofer, because CORP blocks
+  its own scripts (measured).
+- **What contains it:**
+  - **A hostile mail body.** It runs in an opaque origin: `sandbox` without `allow-same-origin`
+    (`internal/views/mailview.templ:1249`), with a strict CSP (`handler.go:2008`). This survives the
+    path, measured.
+  - **Injected markup cannot run script.** Gofer's CSP is `script-src 'self'`, so no inline script
+    and no inline handler.
+  - **Injected htmx attributes cannot reach the cockpit's API.** `basepath.js` refuses any request
+    by Gofer's code outside `/MailClient/`. Those attributes are the remaining gadget: they make
+    requests without script.
+- **Accepted by the operator on 2026-12-09:** a real script bug in Gofer's own JS could act as the
+  person in the cockpit.
+- **No longer needed:** `GOFER_FRAME_ANCESTORS`. Gofer's stock `frame-ancestors 'self'` admits the
+  cockpit.
+
+**Sign-in: Aura asserts the identity at the edge (Claude's call, 2026-12-09).**
+- **Why not OIDC.** With Aura as an OIDC provider (spike 1), the issuer is one fixed https URL
+  that the browser and Gofer must both reach. On a cockpit reached by IP, domain and tunnel, no
+  single issuer serves every address. The one-origin design makes this unnecessary: the cockpit's
+  own session cookie (`Path=/`) already reaches `/MailClient/` (measured).
+- **How it works.**
+  - Caddy runs `forward_auth` to Aura for `/MailClient/*`.
+  - Aura checks the session as `RequireAuth` does. It answers 200 with a short-lived first-party
+    JWT in `X-Aura-Identity`: `sub` is the identity, the audience is Gofer's web, and it is signed
+    by the key Gofer already verifies on `/mcp`. Caddy copies the header to the upstream.
+  - A request without a session gets Aura's 401 or the redirect to the login page.
+  - Caddy strips any client-sent `X-Aura-Identity` first; the signature makes a forged one useless
+    anyway.
+- **The fork change.** In managed mode, a request carrying a valid assertion opens or rebinds the
+  Gofer session to the user whose MCP identity has that `sub`, creating the user if missing
+  (`EnsureExternalUser`).
+- **Not built:** Aura's OIDC provider, the issuer migration, and the login-to-MCP identity mapping.
+  Spike 1's reset-guard bug only bites with two OIDC issuers, which this design does not have.
+- **To measure in plan 2, Task 1:**
+  - Gofer's step-up re-auth (spike 2 saw "Sicurezza" ask for a new sign-in after 10 minutes)
+    against an identity with no Gofer password;
+  - the cost of a `forward_auth` call on every request, SSE included.
+
+**Every address of the cockpit.** One `GOFER_BASE_URL` names one origin. Gofer's Origin and
+Referer checks and its `PublicURL` links must instead follow the address the person used. The fork
+accepts the request's own origin when its host is one Caddy forwards for, listed in
+`GOFER_TRUSTED_HOSTS`, and builds `PublicURL` from it, so the Google relay state names the right
+callback. This was not measured in spike 3 (one origin only); plan 2 measures it on the VM by IP
+and through the tunnel.
+
+**Gmail.** Google refuses to be framed: spike 2 measured `X-Frame-Options: DENY` and a 403.
+- The fork changes Gmail's connect, reconnect and calendar-access controls to `target="_blank"`.
+  The tab runs Google, then the relay, then Gofer. It lands on a page that posts on a
+  `BroadcastChannel` and closes itself; the frame then refreshes its accounts.
+- The relay (fork `630fc011`, `aura-connect` `b4e1cba`, live) gains one exact path:
+  `/MailClient/auth/google/mailbox/callback`. The match stays exact, so it is never an open
+  redirect.
+- Outlook and IMAP stay in the frame.
+
+**The cockpit surface.** "Posta" is a plain `<iframe src="/MailClient/">` with no `sandbox` and
+`allow="clipboard-read; clipboard-write"`. Gofer's storage keys already carry a `gofer:` prefix;
+the cockpit keeps its own keys out of that namespace.
+
+**What this does not prove:**
+- No Aura edge assertion ran; the spikes used a mock IdP.
+- No real Google or Microsoft sign-in ran, and the prefixed relay was simulated.
+- Not exercised: push, compose and send beyond one reply, and the calendar and contacts UIs.
+- The body rewrite's performance was not measured.
+- Only Chromium was used.
+- An upstream merge through the guard has not been tried.
+
+Plan 2 measures these on the lab VM, and prd.md records them then.
+
 ## Plans (each at most 6 tasks, each task a vertical slice checked live on the VM)
 
 1. **Gofer serves Aura's identities.** Fork: Aura JWT verifier, user on first sight, MCP in
    managed mode. Aura: the `gofer` service and the recipe mount. Slice: the agent, as one
    identity, adds an IMAP account through `add_account` and reads its inbox; a second identity
    sees nothing of it.
-2. **Accounts from the cockpit.** Fork: `/admin` accounts, Google relay, Microsoft device code,
-   provider-app PUT. Aura: the forwarding layer pointed at Gofer. Slice: Gmail, Outlook and Aruba
-   linked from the cockpit, read by the agent.
+2. **The mail inside the cockpit** (amended 2026-12-09: plans 2 and 5 merged; section 10).
+   1. **Gofer at `/MailClient/`, signed in by the edge.** Fork: the base path, the codemod and its
+      guard, and the edge assertion. Aura: Caddy's route and `forward_auth`, the assertion
+      endpoint, compose. Slice: on the lab VM, the person opens `/MailClient/` and is signed in
+      as their identity, with no Gofer password, and sees the account the agent added.
+   2. **"Posta" in the cockpit.** The surface's frame, and the inline-image fix. Slice: the inbox
+      opens in the cockpit by IP and through the tunnel, and an IMAP account is added from the
+      frame.
+   3. **Gmail.** The provider-app PUT (section 5), the relay's `/MailClient` path, and `_blank` with
+      the closing landing. Slice: Gmail linked from the frame, then read by the agent.
+   4. **Outlook,** linked from the frame through the device code, folded into an earlier task if
+      it needs no code.
+
+   The plan 1 minors carried in that plan's closing status go into the task whose files they
+   touch.
 3. **The day as tags.** Fork: `/admin/changes` and `/admin/items`. Aura: the watch writes tags.
    Slice: a mail to the operator's own address arrives tagged, and shows in Gmail.
 4. **Risk, consent and retirement.** Full risk, consent and draft rows; approval cards on a send;
    the PIM removed.
-5. **The mail inside the cockpit** (goal 7), with its own design. The candidates to weigh then:
-   Gofer's web UI served under the cockpit's origin through Aura's reverse proxy, signed in as the
-   identity (Aura as Gofer's OIDC provider, or the proxy asserting the identity Gofer already
-   trusts from section 2); the same in an embedded frame; or a cockpit-native mail view over
-   Gofer's API. The first reuses Gofer's whole client and is the one to measure first.
+5. ~~The mail inside the cockpit~~ merged into plan 2 on 2026-12-09. Of the candidates listed
+   here, spike 1 found that stock Gofer refuses a base path, and spike 3 taught the fork one, so
+   the path under the cockpit's origin is section 10. The operator refused the cockpit-native view.
+
+**Amended 2026-12-09:** plan 4 also removes the cockpit's PIM connect flows, since Gofer's
+accounts are connected in Gofer's UI.
 
 ## What this design does not settle (left to the builder)
 
