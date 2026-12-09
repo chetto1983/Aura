@@ -10,6 +10,21 @@
       "Bash(docker exec aura-postgres psql *)"
     ]
   },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/payload-manifest-guard.sh\"",
+            "timeout": 30,
+            "statusMessage": "Checking the payload manifest before push"
+          }
+        ]
+      }
+    ]
+  },
   "enabledPlugins": {
     "frontend-design@claude-plugins-official": true,
     "playwright@claude-plugins-official": true,
