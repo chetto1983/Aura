@@ -188,19 +188,29 @@ func TestMutationMuxAcquiresAndReplaysBeforeHandler(t *testing.T) {
 	}
 }
 
-// serveMutation runs handler behind idempotencyMutation once, with a valid key, and returns
-// the headers as they were when the status was written.
-func serveMutation(t *testing.T, handler http.HandlerFunc) (*http.Response, string) {
+// mutationProbe wraps handler in idempotencyMutation over one registry. Each call of the
+// returned func sends the same keyed request: the first executes, a later one replays. Read
+// headers from Result(), which holds them as they were when the status was written.
+func mutationProbe(t *testing.T, handler http.HandlerFunc) func() *httptest.ResponseRecorder {
 	t.Helper()
 	server := NewServer(&scriptedRunner{}, nil, ServerConfig{})
 	server.SetOperationRegistry(&memoryHTTPRegistry{})
 	wrapped := server.idempotencyMutation(handler, httpMutationMeta("content_type_probe"))
-	r := httptest.NewRequest(http.MethodPost, "/api/probe", strings.NewReader(`{}`))
-	r.Header.Set("Idempotency-Key", "content-type-probe")
-	r = r.WithContext(identityctx.WithIdentityID(r.Context(), identityctx.LocalOperatorIdentity))
-	rr := httptest.NewRecorder()
-	wrapped.ServeHTTP(rr, r)
-	return rr.Result(), rr.Body.String()
+	return func() *httptest.ResponseRecorder {
+		r := httptest.NewRequest(http.MethodPost, "/api/probe", strings.NewReader(`{}`))
+		r.Header.Set("Idempotency-Key", "content-type-probe")
+		r = r.WithContext(identityctx.WithIdentityID(r.Context(), identityctx.LocalOperatorIdentity))
+		rr := httptest.NewRecorder()
+		wrapped.ServeHTTP(rr, r)
+		return rr
+	}
+}
+
+func assertReplayed(t *testing.T, header http.Header) {
+	t.Helper()
+	if got := header.Get("Idempotency-Replayed"); got != "true" {
+		t.Errorf("Idempotency-Replayed = %q, want the second response to be a replay", got)
+	}
 }
 
 func assertNosniff(t *testing.T, header http.Header) {
@@ -213,29 +223,35 @@ func assertNosniff(t *testing.T, header http.Header) {
 func TestIdempotencyMutationNonJSONBodyIsNeverSniffedAsHTML(t *testing.T) {
 	t.Parallel()
 	const body = `<script>alert(1)</script>`
-	resp, got := serveMutation(t, func(w http.ResponseWriter, _ *http.Request) {
+	rr := mutationProbe(t, func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(body))
-	})
+	})()
+	resp := rr.Result()
 	assertNosniff(t, resp.Header)
 	if ct := resp.Header.Values("Content-Type"); len(ct) != 1 || ct[0] != "text/plain; charset=utf-8" {
 		t.Errorf("Content-Type = %q, want one text/plain; charset=utf-8", ct)
 	}
-	if got != body {
+	if got := rr.Body.String(); got != body {
 		t.Errorf("body = %q, want %q", got, body)
 	}
 }
 
 func TestIdempotencyMutationDefaultsJSONContentType(t *testing.T) {
 	t.Parallel()
-	resp, got := serveMutation(t, func(w http.ResponseWriter, _ *http.Request) {
+	serve := mutationProbe(t, func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(`{"ok":true}`))
 	})
-	assertNosniff(t, resp.Header)
-	if ct := resp.Header.Values("Content-Type"); len(ct) != 1 || ct[0] != "application/json" {
-		t.Errorf("Content-Type = %q, want one application/json", ct)
-	}
-	if got != `{"ok":true}` {
-		t.Errorf("body = %q", got)
+	first, replay := serve(), serve()
+	assertReplayed(t, replay.Result().Header)
+	for _, rr := range []*httptest.ResponseRecorder{first, replay} {
+		resp := rr.Result()
+		assertNosniff(t, resp.Header)
+		if ct := resp.Header.Values("Content-Type"); len(ct) != 1 || ct[0] != "application/json" {
+			t.Errorf("Content-Type = %q, want one application/json", ct)
+		}
+		if got := rr.Body.String(); got != `{"ok":true}` {
+			t.Errorf("body = %q", got)
+		}
 	}
 }
 
@@ -247,11 +263,11 @@ func TestIdempotencyMutationKeepsHandlerContentType(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			resp, _ := serveMutation(t, func(w http.ResponseWriter, _ *http.Request) {
+			resp := mutationProbe(t, func(w http.ResponseWriter, _ *http.Request) {
 				setHeader(w.Header())
 				w.WriteHeader(http.StatusBadRequest)
 				_, _ = w.Write([]byte(`{"title":"bad"}`))
-			})
+			})().Result()
 			assertNosniff(t, resp.Header)
 			if ct := resp.Header.Values("Content-Type"); len(ct) != 1 || ct[0] != "application/problem+json" {
 				t.Errorf("Content-Type = %q, want only application/problem+json", ct)
@@ -265,17 +281,23 @@ func TestIdempotencyMutationKeepsHandlerContentType(t *testing.T) {
 
 func TestIdempotencyMutationNoContentTypeForEmptyBody(t *testing.T) {
 	t.Parallel()
-	resp, got := serveMutation(t, func(w http.ResponseWriter, _ *http.Request) {
+	serve := mutationProbe(t, func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	})
-	if resp.StatusCode != http.StatusNoContent {
-		t.Errorf("status = %d, want 204", resp.StatusCode)
-	}
-	if ct := resp.Header.Values("Content-Type"); len(ct) != 0 {
-		t.Errorf("Content-Type = %q, want none for an empty body", ct)
-	}
-	if got != "" {
-		t.Errorf("body = %q, want empty", got)
+	first, replay := serve(), serve()
+	assertReplayed(t, replay.Result().Header)
+	assertNosniff(t, replay.Result().Header)
+	for _, rr := range []*httptest.ResponseRecorder{first, replay} {
+		resp := rr.Result()
+		if resp.StatusCode != http.StatusNoContent {
+			t.Errorf("status = %d, want 204", resp.StatusCode)
+		}
+		if ct := resp.Header.Values("Content-Type"); len(ct) != 0 {
+			t.Errorf("Content-Type = %q, want none for an empty body", ct)
+		}
+		if got := rr.Body.String(); got != "" {
+			t.Errorf("body = %q, want empty", got)
+		}
 	}
 }
 

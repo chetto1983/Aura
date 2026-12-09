@@ -470,16 +470,18 @@ func writeIdempotencyDecision(w http.ResponseWriter, decision idempotency.BeginD
 				w.Header().Set(name, value)
 			}
 		}
-		if w.Header().Get("Content-Type") == "" {
+		hasBody := decision.Replay != nil && len(decision.Replay.Body) != 0
+		if hasBody && w.Header().Get("Content-Type") == "" {
 			w.Header().Set("Content-Type", "application/json")
 		}
+		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Idempotency-Replayed", "true")
 		status := http.StatusOK
 		if decision.Replay != nil && decision.Replay.StatusCode != 0 {
 			status = decision.Replay.StatusCode
 		}
 		w.WriteHeader(status)
-		if decision.Replay != nil && len(decision.Replay.Body) != 0 {
+		if hasBody {
 			_, _ = w.Write(decision.Replay.Body)
 		}
 	case idempotency.DecisionResultExpired:

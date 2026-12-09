@@ -227,7 +227,10 @@ func TestColIndexMapsSpreadsheetColumns(t *testing.T) {
 	for _, tc := range []struct {
 		ref  string
 		want int
-	}{{"A1", 0}, {"B3", 1}, {"Z9", 25}, {"AA1", 26}, {"AB2", 27}} {
+	}{
+		{"", 0}, {"1", 0}, {"A1", 0}, {"B3", 1}, {"Z9", 25}, {"AA1", 26}, {"AB2", 27},
+		{"IV1", 255}, {"JA1", 260}, {"ZZ1", 701}, {"AAA1", 702}, {"ZZZ1", 18277},
+	} {
 		if got := colIndex(tc.ref); got != tc.want {
 			t.Errorf("colIndex(%q) = %d, want %d", tc.ref, got, tc.want)
 		}
@@ -235,14 +238,6 @@ func TestColIndexMapsSpreadsheetColumns(t *testing.T) {
 }
 
 func TestColIndexSaturatesOnOversizedReference(t *testing.T) {
-	for _, tc := range []struct {
-		ref  string
-		want int
-	}{{"", 0}, {"1", 0}, {"A1", 0}, {"Z1", 25}, {"AA1", 26}, {"IV1", 255}} {
-		if got := colIndex(tc.ref); got != tc.want {
-			t.Errorf("colIndex(%q) = %d, want %d", tc.ref, got, tc.want)
-		}
-	}
 	for _, ref := range []string{"AAAA1", strings.Repeat("Z", 40) + "1"} {
 		if got := colIndex(ref); got < maxXlsxCols {
 			t.Errorf("colIndex(%q) = %d, want at least %d", ref, got, maxXlsxCols)

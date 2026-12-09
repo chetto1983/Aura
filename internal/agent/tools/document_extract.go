@@ -289,8 +289,8 @@ func extractDocx(raw []byte) (string, error) {
 }
 
 // colIndex converts a spreadsheet cell reference's leading letters ("B3" -> "B") to a 0-based
-// column index (A=0, B=1, ..., Z=25, AA=26, ...). A reference past the last rendered column
-// saturates at maxXlsxCols instead of overflowing, so the caller's bound still skips it.
+// column index (A=0, B=1, ..., Z=25, AA=26, ...). A reference of four letters or more
+// saturates at maxXlsxColRef instead of overflowing.
 func colIndex(ref string) int {
 	idx := 0
 	for _, ch := range ref {
@@ -302,8 +302,8 @@ func colIndex(ref string) int {
 			}
 		}
 		idx = idx*26 + int(ch-'A'+1)
-		if idx > maxXlsxCols {
-			return maxXlsxCols
+		if idx > maxXlsxColRef {
+			return maxXlsxColRef
 		}
 	}
 	if idx == 0 {

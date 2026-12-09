@@ -22,6 +22,10 @@ const packageRelNS = "http://schemas.openxmlformats.org/package/2006/relationshi
 const (
 	maxXlsxRowsPerSheet = 5000
 	maxXlsxCols         = 256
+	// maxXlsxColRef is where colIndex saturates: one past ZZZ, the last three-letter column,
+	// so every reference of up to three letters keeps its exact index and a longer one cannot
+	// overflow. It is above maxXlsxCols, so the caller's bound still skips such a cell.
+	maxXlsxColRef = 26 + 26*26 + 26*26*26
 )
 
 func extractXlsx(raw []byte) (string, error) {
