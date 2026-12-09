@@ -6552,6 +6552,35 @@ nothing forces a sweep. What this leaves unproven: Vulkan, real documents, a run
 new build, and `aura-ocr-vl` and `aura-llm`, which move with the stack on a flag check alone
 (`docs/superpowers/verification/2026-10-31-llama-cpp-b11960.md`).
 
+**Measured 2026-12-09: llama.cpp moves from `b11960` to `v1.1.1` (`b12977`), with no re-embed
+sweep.** GHCR publishes `server[-cuda|-vulkan]-vX.Y.Z` images again, so the pins carry the release
+tag and its index digest.
+- **The measurement.** It ran on an i7-11850H with an RTX A2000 and the live sidecar's
+  EmbeddingGemma Q8_0 GGUF and arguments, over 551 `prd.md` paragraphs and 200 queries.
+- **CPU.** Unlike the 2026-10-31 move, the two builds no longer agree to eight decimals. Every text
+  under 64 tokens moves (281 of 751, median cosine 0.99971, minimum 0.99952). Of the 470 longer
+  texts, 466 are bit-identical.
+  - **The cause** is the CPU flash-attention path. No `-fa` setting on v1.1.1 reproduces b11960's
+    vectors.
+  - **Ranking holds.** Top-1 agreement is 100%, top-5 overlap is 0.993, and self-retrieval
+    recall@1/@5 (0.86/0.98) does not move.
+- **CUDA.** The median cosine is 0.99972, with the minimum and ranking also unchanged.
+- **What does not change.** Tokenization matches on 146 inputs. The `/v1/models` key that
+  `AttestLocal` reads is the same. The oversize error is still HTTP 500 at 2049 tokens, and
+  `/v1/systemone` picks the same option.
+- **The gate for the next move.** The operator accepted the drift: it is the size of the CPU-vs-CUDA
+  gap already tolerated, and ranking did not move. A llama.cpp move now passes on:
+  - CPU cosine minimum ≥ 0.9995, top-1 100% and recall unchanged;
+  - CUDA median ≥ 0.9996 and top-1 100%.
+  Below that, a re-embed sweep is the operator's decision.
+- **What this leaves unproven:**
+  - other CPUs, since the kernel is chosen per CPU model, including the lab VM's (its document
+    search is compared before and after the update instead);
+  - Vulkan;
+  - `aura-ocr-vl` and `aura-llm`;
+  - the decide model on CUDA.
+- **Records:** `docs/superpowers/verification/2026-12-09-weekly-scan-354.md`, Task 5.
+
 **The unit retries a failed start (2026-12-03).** On the lab VM at 13:31 an `aura.service`
 restart hit a cgroup/dbus error while starting `aura-stt`. The error aborted `compose up -d`, the
 unit ended `failed`, and the containers not yet started stayed Created, aura's memory sidecar among
