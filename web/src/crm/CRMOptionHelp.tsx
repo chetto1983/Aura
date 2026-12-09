@@ -27,20 +27,16 @@ export function CRMOptionHelp({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="size-11 shrink-0"
-          aria-label={label}
-        >
+        <Button type="button" variant="ghost" size="icon" aria-label={label}>
           <Info aria-hidden="true" />
         </Button>
       </PopoverTrigger>
       <PopoverContent
         align="end"
         aria-label={label}
-        className="max-h-[60dvh] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto p-3"
+        // Radix shifts a popover only along its side and flips it, so a cap taller than the room
+        // left on a phone would run off the screen; the available height bounds it too.
+        className="max-h-[min(60dvh,var(--radix-popover-content-available-height))] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto p-3"
         onOpenAutoFocus={(event) => {
           // The list can be longer than the popover: bring the chosen option into view.
           const current = (event.currentTarget as HTMLElement).querySelector(
@@ -55,7 +51,6 @@ export function CRMOptionHelp({
             type="button"
             variant="ghost"
             size="icon"
-            className="size-8"
             aria-label={t('crm.optionHelp.close')}
             onClick={() => {
               setOpen(false);
@@ -71,9 +66,14 @@ export function CRMOptionHelp({
               aria-current={option.id === chosen ? 'true' : undefined}
               className="rounded-md px-2 py-1.5 aria-[current=true]:bg-accent aria-[current=true]:text-accent-foreground"
             >
-              <dt className="text-sm font-medium">{option.label}</dt>
+              <dt className="text-sm font-medium">
+                {option.label}
+                {option.id === chosen && (
+                  <span className="sr-only"> {t('crm.optionHelp.current')}</span>
+                )}
+              </dt>
               <dd className="text-xs text-text-muted">
-                {option.description ?? t('crm.optionHelp.none')}
+                {(option.description ?? '') === '' ? t('crm.optionHelp.none') : option.description}
               </dd>
             </div>
           ))}

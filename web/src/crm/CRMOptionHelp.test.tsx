@@ -37,10 +37,11 @@ describe('CRMOptionHelp', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Spiegazione delle fasi' }));
     const help = await screen.findByRole('dialog');
     const terms = within(help).getAllByRole('term');
+    // A screen reader hears which one is chosen: aria-current on a row is not announced by all.
     expect(terms.map((term) => term.textContent)).toEqual([
       'Prospezione',
       'Qualificazione',
-      'Negoziazione',
+      'Negoziazione (attuale)',
     ]);
     expect(
       within(help)
@@ -49,6 +50,17 @@ describe('CRMOptionHelp', () => {
     ).toEqual(['Ricerca di un nuovo cliente.', '—', 'Trattativa su prezzo e condizioni.']);
     expect(terms[2]?.closest('[aria-current="true"]')).not.toBeNull();
     expect(help.querySelectorAll('[aria-current="true"]')).toHaveLength(1);
+  });
+
+  // Radix shifts a popover only along its side and flips it: a fixed cap taller than the room left
+  // on a phone runs off the screen, so the cap is also the height Radix measures as available.
+  it('fits the room left in the viewport', async () => {
+    render(<CRMOptionHelp code="stage" field={STAGE} chosen="pro" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Spiegazione delle fasi' }));
+    const help = await screen.findByRole('dialog');
+    expect(help.className).toContain(
+      'max-h-[min(60dvh,var(--radix-popover-content-available-height))]',
+    );
   });
 
   it('names a field other than the stage by its own name', () => {
@@ -64,6 +76,7 @@ describe('CRMOptionHelp', () => {
     open.focus();
     fireEvent.click(open);
     const help = await screen.findByRole('dialog');
+    expect(document.activeElement).toBe(within(help).getByRole('button', { name: 'Chiudi' }));
     fireEvent.keyDown(help, { key: 'Escape' });
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull();

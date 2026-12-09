@@ -271,3 +271,20 @@ export const fieldsIt = {
     unchanged: 'Il nome non è cambiato.',
   },
 };
+
+/** The help beside a choice field's select, which explains its options (#356). */
+export const optionHelpEn = {
+  stage: 'What the stages mean',
+  current: '(current)',
+  open: 'What the {{field}} choices mean',
+  none: '—',
+  close: 'Close',
+};
+
+export const optionHelpIt = {
+  stage: 'Spiegazione delle fasi',
+  current: '(attuale)',
+  open: 'Spiegazione di {{field}}',
+  none: '—',
+  close: 'Chiudi',
+};
