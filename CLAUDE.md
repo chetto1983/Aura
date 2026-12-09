@@ -62,7 +62,7 @@ commands, task-by-task execution with one atomic commit per task, and a dated fi
 do not invent another.
 
 **Review cadence (operator's rule, 2026-11-30).**
-- **Right the first time.** Risky tasks (gateway, approvals, runner, concurrency, security) get the strongest implementer model. Every implementer brief carries an adversarial self-test to run before committing: fail closed on any error, boundary inputs, Go JSON → jsonb → Go round trips, two answers or resumes racing, a restart in the middle.
+- **Right the first time.** Risky tasks (gateway, approvals, runner, concurrency, security) get `opus` for the implementer and the review, and so does the final whole-branch review. Every other subagent runs on `sonnet`: implementers and reviewers of the other tasks, re-reviews of a fix diff, builder checks and plan reviews. Every dispatch names its model, because an omitted one inherits the session's. Every implementer brief carries an adversarial self-test to run before committing: fail closed on any error, boundary inputs, Go JSON → jsonb → Go round trips, two answers or resumes racing, a restart in the middle.
 - **One review per task.** A fix round opens only for a Critical or Important finding, or for spec ❌.
 - **Minors never get their own round.** They go in the ledger and are fixed in the next commit that touches their files, or in one sweep at phase close. Every minor is still fixed.
 - **One final whole-branch review** before the push.
