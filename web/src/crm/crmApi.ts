@@ -15,6 +15,8 @@ export type CRMKind = CRMEntity | 'notes' | 'tasks';
 export interface CRMOption {
   readonly id: string;
   readonly label: string;
+  /** What the option means, when the CRM's settings give it one. */
+  readonly description?: string;
 }
 
 /** A custom field's value as Relaticle returns it: a scalar, a choice, or a list of choices

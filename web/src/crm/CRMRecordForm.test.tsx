@@ -178,4 +178,71 @@ describe('CRMRecordForm', () => {
       expect(sent).toEqual([{ custom_fields: { phone_number: ['+390141123456'] } }]);
     });
   });
+
+  const STAGE_SCHEMA: CRMSchema = {
+    custom_fields: {
+      stage: {
+        name: 'Fase',
+        type: 'select',
+        options: [
+          { id: 'pro', label: 'Prospezione', description: 'Ricerca di un nuovo cliente.' },
+          { id: 'neg', label: 'Negoziazione', description: 'Trattativa su prezzo e condizioni.' },
+        ],
+      },
+    },
+  };
+
+  function deal(stage: string): CRMRecord {
+    return {
+      id: 'd-1',
+      attributes: {
+        name: 'Fornitura',
+        created_at: '2026-12-06T08:00:00.000000Z',
+        updated_at: '2026-12-06T08:00:00.000000Z',
+        custom_fields: { stage: { id: stage, label: stage } },
+      },
+    };
+  }
+
+  // Opening the help is not a save, and leaves what the person chose and typed as it was.
+  for (const [what, id, record] of [
+    ['an existing deal', 'd-1', deal('neg')],
+    ['a new deal', null, undefined],
+  ] as const) {
+    it(`keeps the chosen stage when the help opens and closes, on ${what}`, async () => {
+      const writes: string[] = [];
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+          if (init?.method === 'POST' || init?.method === 'PATCH') writes.push(init.method);
+          return Promise.resolve(new Response(JSON.stringify({ data: [] })));
+        }),
+      );
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <CRMRecordForm
+            entity="opportunities"
+            id={id}
+            schema={STAGE_SCHEMA}
+            start={startForm('opportunities', record, STAGE_SCHEMA)}
+            onCancel={() => undefined}
+            onSaved={() => undefined}
+            onDeleted={() => undefined}
+          />
+        </QueryClientProvider>,
+      );
+      const name = screen.getByRole<HTMLInputElement>('textbox', { name: 'Nome' });
+      fireEvent.change(name, { target: { value: 'Fornitura ricambi' } });
+      const stage = screen.getByRole('combobox');
+      const before = stage.textContent;
+      fireEvent.click(screen.getByRole('button', { name: 'Spiegazione delle fasi' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Chiudi' }));
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBeNull();
+      });
+      expect(stage.textContent).toBe(before);
+      expect(name.value).toBe('Fornitura ricambi');
+      expect(writes).toEqual([]);
+    });
+  }
 });

@@ -246,6 +246,12 @@ export const crmEn = {
       body: 'It leaves the CRM for the whole team. Neither the cockpit nor the agent can bring it back.',
       confirm: 'Delete',
     },
+    optionHelp: {
+      stage: 'What the stages mean',
+      open: 'What the {{field}} choices mean',
+      none: '—',
+      close: 'Close',
+    },
     record: {
       close: 'Close',
       fields: 'Details',
@@ -533,6 +539,12 @@ export const crmIt = {
       title: 'Eliminare «{{name}}»?',
       body: 'Sparisce dal CRM per tutto il team. Né il cockpit né l’agente possono recuperarlo.',
       confirm: 'Elimina',
+    },
+    optionHelp: {
+      stage: 'Spiegazione delle fasi',
+      open: 'Spiegazione di {{field}}',
+      none: '—',
+      close: 'Chiudi',
     },
     record: {
       close: 'Chiudi',

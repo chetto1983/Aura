@@ -26,6 +26,7 @@ import {
 } from './crmForm';
 import { crmErrorText } from './crmModel';
 import { CRMAssignee } from './CRMAssignee';
+import { CRMOptionHelp } from './CRMOptionHelp';
 import { CRMRecordPicker, type PickedEntity } from './CRMRecordPicker';
 import { CRMRichText } from './CRMRichText';
 import { shownPhone } from './phone';
@@ -156,6 +157,7 @@ export function CRMRecordForm({
           <Field key={code} id={`${base}-${code}`} label={field.name}>
             <FieldInput
               id={`${base}-${code}`}
+              code={code}
               field={field}
               locked={locked.has(code)}
               value={(locked.has(code) ? start : form).fields[code] ?? ''}
@@ -286,12 +288,14 @@ function withoutLocked(form: CRMForm, origin: CRMForm, locked: ReadonlySet<strin
 
 function FieldInput({
   id,
+  code,
   field,
   locked,
   value,
   onChange,
 }: {
   readonly id: string;
+  readonly code: string;
   readonly field: CRMSchemaField;
   readonly locked: boolean;
   readonly value: FormValue;
@@ -344,15 +348,19 @@ function FieldInput({
       );
     case 'select':
       return (
-        <Select
-          id={id}
-          value={text}
-          onValueChange={onChange}
-          options={[
-            { value: '', label: '—' },
-            ...(field.options ?? []).map((option) => ({ value: option.id, label: option.label })),
-          ]}
-        />
+        <div className="flex gap-2">
+          <Select
+            id={id}
+            value={text}
+            onValueChange={onChange}
+            className="min-w-0 flex-1"
+            options={[
+              { value: '', label: '—' },
+              ...(field.options ?? []).map((option) => ({ value: option.id, label: option.label })),
+            ]}
+          />
+          <CRMOptionHelp code={code} field={field} chosen={text} />
+        </div>
       );
     case 'choices':
       return (
