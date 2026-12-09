@@ -25,7 +25,7 @@ RUN npm run build
 # need no change, so their zips go in as they are, pinned by version and SHA-256: nothing is fetched
 # at run time. The wasm and its glue are gzipped here because nothing in front of aura compresses: aura
 # sends the .gz to a browser that accepts it (internal/staticapp).
-FROM alpine:3.24 AS craft-official
+FROM alpine:3.25 AS craft-official
 ADD --checksum=sha256:0ae1cc078775c692fcdb1f034367024d56f41cd143d9e47086f1b63796f07e4e https://github.com/storytold/gridcraft/releases/download/v0.20.0/gridcraft-web-0.20.0.zip /tmp/gridcraft.zip
 ADD --checksum=sha256:b5e754838b000e4ad1633cfe9f73b268a3a1dc905ffcfbfdbadd530c9358dedb https://github.com/storytold/pdfcraft/releases/download/v0.23.2/pdfcraft-web-0.23.2.zip /tmp/pdfcraft.zip
 ADD --checksum=sha256:9a3844d9e7da72a835156cb6bcdef892620950940ec4d29e71cc42fbcddb6598 https://github.com/storytold/wordcraft/releases/download/v0.20.0/wordcraft-web-0.20.0.zip /tmp/wordcraft.zip
