@@ -7,8 +7,8 @@
 # here beside compose.yaml's CUDA one and changes with it (see the comment there).
 services:
   aura-llama-embed:
-    image: ghcr.io/ggml-org/llama.cpp:server-b11960
+    image: ghcr.io/ggml-org/llama.cpp:server-v1.1.1@sha256:274fd90110965ee3c3bf519894745d139eb537c2ea045225c86a9fec8601a21c
     deploy: !reset null
   aura-llama-decide:
-    image: ghcr.io/ggml-org/llama.cpp:server-b11960
+    image: ghcr.io/ggml-org/llama.cpp:server-v1.1.1@sha256:274fd90110965ee3c3bf519894745d139eb537c2ea045225c86a9fec8601a21c
     deploy: !reset null

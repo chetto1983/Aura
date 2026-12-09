@@ -19,11 +19,11 @@ func TestThirdPartyImagesArePinnedWhereTheUpdaterDeliversThem(t *testing.T) {
 		files[rel] = readProjectFile(t, root, rel)
 	}
 
-	// ggml-org stopped publishing server-*-vX.Y.Z images after v0.5.0, so a current pin is the
-	// bNNNN build a GitHub release sits on. Both forms are accepted -- and the single-version
-	// check below still holds CUDA, Vulkan, CPU and CI to ONE llama.cpp, which is the point.
-	llamaBuild := regexp.MustCompile(`llama\.cpp:server(?:-cuda|-vulkan)?-(b\d+|v\d+\.\d+\.\d+)`)
-	builds := map[string][]string{}
+	// One llama.cpp everywhere: a release tag with its index digest (GHCR publishes
+	// server-*-vX.Y.Z again since v1.1.1), one version across CUDA, Vulkan, CPU and CI, and one
+	// reference per variant, so a digest moved in one file and not in another fails here.
+	llamaPin := regexp.MustCompile(`^ghcr\.io/ggml-org/llama\.cpp:(server(?:-cuda|-vulkan)?)-(v\d+\.\d+\.\d+)@sha256:[0-9a-f]{64}$`)
+	versions, variants := map[string][]string{}, map[string]string{}
 	home, others := imageHomes(t, root)
 	homes := append([]string{home}, others...)
 	for rel, contents := range files {
@@ -35,15 +35,26 @@ func TestThirdPartyImagesArePinnedWhereTheUpdaterDeliversThem(t *testing.T) {
 			if !isPinnedImage(ref) {
 				t.Errorf("%s: %s rides a moving tag, which no update re-pulls and no fleet can verify", rel, match[1])
 			}
-			if build := llamaBuild.FindStringSubmatch(ref); build != nil {
-				builds[build[1]] = append(builds[build[1]], rel)
+			if pin := llamaPin.FindStringSubmatch(ref); pin != nil {
+				versions[pin[2]] = append(versions[pin[2]], rel)
+				if seen, ok := variants[pin[1]]; ok && seen != ref {
+					t.Errorf("%s: %s differs from the %s pinned elsewhere", rel, ref, seen)
+				}
+				variants[pin[1]] = ref
 			} else if strings.Contains(ref, "llama.cpp:") {
-				t.Errorf("%s: %s is not pinned to a llama.cpp build or release", rel, match[1])
+				t.Errorf("%s: %s is not a llama.cpp release tag pinned by its index digest", rel, match[1])
 			}
 		}
 	}
-	if len(builds) != 1 {
-		t.Errorf("the stack runs more than one llama.cpp version, so CUDA, Vulkan, CPU and CI hosts do not test the same server: %v", builds)
+	if len(versions) != 1 {
+		t.Errorf("the stack runs more than one llama.cpp version, so CUDA, Vulkan, CPU and CI hosts do not test the same server: %v", versions)
+	}
+	// ci.yml starts the embedding sidecar and a vision server outside any compose file.
+	used := regexp.MustCompile(`ghcr\.io/ggml-org/llama\.cpp:[^\s"'}]+`)
+	for _, ref := range used.FindAllString(readProjectFile(t, root, ".github/workflows/ci.yml"), -1) {
+		if pin := llamaPin.FindStringSubmatch(ref); pin == nil || variants[pin[1]] != ref {
+			t.Errorf(".github/workflows/ci.yml runs %s, not a llama.cpp pin of the compose files %v", ref, variants)
+		}
 	}
 }
 

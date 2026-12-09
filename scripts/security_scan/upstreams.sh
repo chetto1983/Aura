@@ -4,8 +4,8 @@
 #
 #   upstreams.sh .github/upstream-watch.tsv
 #
-# Dependabot cannot see these: llama.cpp's bNNNN builds have no version it compares, and a fork's
-# parent is not a dependency of anything. Each row is `name repo kind ref reviewed`, tab-separated:
+# Dependabot cannot see these: a llama.cpp move waits on an embedding measurement Dependabot cannot
+# run (it ignores the image), and a fork's parent is not a dependency of anything. Each row is `name repo kind ref reviewed`, tab-separated:
 # kind `commit` compares the head of branch `ref` with the reviewed sha, kind `release` compares
 # releases/latest (which skips prereleases) with the reviewed tag. A row that moved, or that could
 # not be looked up, is one Markdown table row on stdout, and the exit status is 1: a lookup that

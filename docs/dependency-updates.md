@@ -58,17 +58,28 @@ For each row, look up the newest release, and move the pin in every file listed 
 The scan's `llama.cpp` row goes red when `releases/latest` moves past the reviewed tag. The
 `bNNNN` builds are prereleases, which that endpoint skips.
 
-1. Pick the release, and the `bNNNN` build on the same commit:
-   `gh api repos/ggml-org/llama.cpp/git/ref/tags/<vX.Y.Z>` (an annotated tag: follow
-   `git/tags/<sha>` to the commit) equals `gh api repos/ggml-org/llama.cpp/git/ref/tags/<bNNNN>`.
-2. Move every reference, the CUDA, Vulkan and CPU variants alike:
+1. Pick the release. GHCR publishes `server-vX.Y.Z`, `server-cuda-vX.Y.Z` and
+   `server-vulkan-vX.Y.Z` again (it did not between v0.5.0 and v1.1.1), so the pin is the release
+   tag with its index digest: `docker buildx imagetools inspect ghcr.io/ggml-org/llama.cpp:<tag>`
+   prints the `Digest:` to pin as `<tag>@sha256:<digest>`.
+2. Measure the embedding space before moving anything (method:
+   `docs/superpowers/verification/2026-12-09-weekly-scan-354.md`, Task 5). Compare the old and
+   new builds on CPU and on CUDA, with the live sidecar's GGUF and arguments. The gate is
+   prd.md §17, 2026-12-09:
+   - CPU: cosine minimum ≥ 0.9995, top-1 100%, recall unchanged;
+   - CUDA: cosine median ≥ 0.9996, top-1 100%.
+
+   Below the gate, stop: a re-embed sweep is the operator's decision.
+3. Move every reference, the CUDA, Vulkan and CPU variants alike:
    - `compose.yaml` (4), `compose.cpu.yaml` (2), `compose.vulkan.yaml` (2),
      `.github/compose.ci-cache.yaml` (2);
-   - `.github/workflows/ci.yml` (7). No test reads these, so `git grep` for the old build;
-   - `cmd/aura/container_decide_test.go` and the `internal/decide/decide.go` header, which name
-     the build.
-3. Commit, then `make payload-manifest` and commit the manifest.
-4. Bump the row's `reviewed` in `.github/upstream-watch.tsv` to the release tag.
+   - `.github/workflows/ci.yml` (7);
+   - the `internal/decide/decide.go` header, which cites the server README of the release.
+
+   `TestThirdPartyImagesArePinnedWhereTheUpdaterDeliversThem` fails while any of them names
+   another version or digest of the same variant.
+4. Commit, then `make payload-manifest` and commit the manifest.
+5. Bump the row's `reviewed` in `.github/upstream-watch.tsv` to the release tag.
 
 A reviewed move that is not taken (a major with a breaking change, say) is acknowledged the
 same way: bump `reviewed` in a commit that says why.

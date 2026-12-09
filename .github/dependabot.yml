@@ -145,9 +145,10 @@ updates:
       - dependency-name: "aura-arcadedb-mcp"
       - dependency-name: "aura-ingest"
       - dependency-name: "aura-crm"
-      # server-cuda-bNNNN has no comparable version (the leading b), and the PIM's pin is a
-      # commit sha, not a version. The weekly security scan watches both upstreams instead
-      # (.github/upstream-watch.tsv).
+      # A llama.cpp move needs the embedding space measured first (prd.md §17, 2026-12-09) and
+      # moves three variants across compose, its overlays and ci.yml in one commit, and the PIM's
+      # pin is a commit sha, not a version. The weekly security scan watches both upstreams
+      # instead (.github/upstream-watch.tsv).
       - dependency-name: "ggml-org/llama.cpp"
       - dependency-name: "chetto1983/aura-pim-mcp"
       # A Postgres major is a data-directory upgrade (pg_upgrade of the volume), never a pin.

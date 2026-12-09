@@ -8,8 +8,8 @@
 # whatsapp-upstream: the parent of chetto1983/whatsapp-mcp, unmoved since 2025-07-13.
 # whatsmeow: what that fork's whatsapp-bridge/go.mod pins (v0.0.0-20261208180039-2e604102efac, fork 0.3.4).
 #   Reviewed through 2e60410 (2026-12-08): 3 additive commits taken, none touching an API the bridge calls.
-# llama.cpp: the release the compose bNNNN builds sit on (b11960 is v0.8.0, commit 8642541b). To
-#   move it, follow docs/dependency-updates.md.
+# llama.cpp: the release compose pins by tag and index digest (v1.1.1 is build b12977, commit
+#   1579b025). To move it, follow docs/dependency-updates.md.
 # gofer-upstream: the parent of chetto1983/gofer, whose `aura` branch the aura-gofer image is built
 #   from. The fork sits on 69f58f0 (2026-12-09), merged and reviewed; the row goes red again when
 #   upstream moves.
@@ -22,7 +22,7 @@
 pim-upstream	MarimerLLC/adjutant	commit	main	fb9421345ca62bc0ec84592ee0ebed08f3f826c7
 whatsapp-upstream	lharries/whatsapp-mcp	commit	main	7d6a06dcdce1f01dfb24f60e1030d5efba9f3b88
 whatsmeow	tulir/whatsmeow	commit	main	2e604102efac5de1f096ac8ebee7843c167090fd
-llama.cpp	ggml-org/llama.cpp	release	-	v0.8.0
+llama.cpp	ggml-org/llama.cpp	release	-	v1.1.1
 gofer-upstream	cristianadrielbraun/gofer	commit	master	69f58f01f7d07b1afe409f29d70fab57b5df77a2
 relaticle	relaticle/relaticle	release	-	v3.15.1
 autoheal	willfarrell/docker-autoheal	commit	main	f535158fbafcc34b2329249b5eaa1f3224cf9a32

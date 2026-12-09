@@ -8,7 +8,7 @@ services:
     # remove the structural device reservation here.
     # The same llama.cpp build compose.yaml pins, CPU variant: CI verifies the server the
     # fleet runs, not whatever the moving tag carried on the day.
-    image: ${AURA_EMBED_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-b11960}
+    image: ${AURA_EMBED_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-v1.1.1@sha256:274fd90110965ee3c3bf519894745d139eb537c2ea045225c86a9fec8601a21c}
     deploy: !reset null
     volumes:
       - ${AURA_CI_LLAMA_CACHE_DIR:?AURA_CI_LLAMA_CACHE_DIR required in CI}/llama.cpp:/root/.cache/llama.cpp
@@ -16,5 +16,5 @@ services:
   # The optional local decision sidecar sits behind a profile CI never enables; the overlay
   # keeps it renderable on a runner with no NVIDIA runtime, on the same build.
   aura-llama-decide:
-    image: ghcr.io/ggml-org/llama.cpp:server-b11960
+    image: ghcr.io/ggml-org/llama.cpp:server-v1.1.1@sha256:274fd90110965ee3c3bf519894745d139eb537c2ea045225c86a9fec8601a21c
     deploy: !reset null

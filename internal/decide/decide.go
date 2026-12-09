@@ -1,5 +1,5 @@
 // Package decide asks a decision model one choice question about a state, on llama.cpp's /v1/systemone
-// (b11960 tools/server/README.md) or OpenRouter's Decisions API (api-reference/alphadecisions). It knows no
+// (v1.1.1 tools/server/README.md) or OpenRouter's Decisions API (api-reference/alphadecisions). It knows no
 // domain. openai-go's typed Client.Decisions is OpenAI's own shape, so the request goes through client.Post.
 package decide
 

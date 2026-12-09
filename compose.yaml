@@ -920,12 +920,12 @@ services:
     # moving server-* tags, which a fleet would each pull unverified, and an installer-written
     # AURA_EMBED_IMAGE in .env outranked this line and froze the build per machine (measured
     # 2026-09-14: the mini PC ran b10884 while b10951 was out). Change the pin here and in
-    # both overlays together. The pin is the bNNNN build a GitHub release sits on: upstream
-    # stopped publishing server-*-vX.Y.Z images after v0.5.0, and b11960 is v0.8.0's commit
-    # (git ls-remote, 2026-10-31). server-cuda stays CUDA 12.8.1. aura-ocr-vl and aura-llm
-    # below take the same build, because the stack runs one llama.cpp
-    # (docs/superpowers/verification/2026-10-31-llama-cpp-b11960.md).
-    image: ghcr.io/ggml-org/llama.cpp:server-cuda-b11960
+    # both overlays together (docs/dependency-updates.md, "Moving llama.cpp"). The pin is the
+    # release tag with its index digest: GHCR publishes server-*-vX.Y.Z images again, and
+    # v1.1.1 is build b12977. server-cuda stays CUDA 12.8.1. aura-ocr-vl and aura-llm below
+    # take the same release, because the stack runs one llama.cpp
+    # (docs/superpowers/verification/2026-12-09-weekly-scan-354.md, Task 5).
+    image: ghcr.io/ggml-org/llama.cpp:server-cuda-v1.1.1@sha256:e401af28fa80f68225d6190cec7e7d4c2743bb14cbfa0ec201a36abf12a4a620
     container_name: aura-llama-embed
     restart: unless-stopped
     labels:
@@ -1019,7 +1019,7 @@ services:
   # volume by scripts/fetch_decide_model.sh, because the sidecar has no egress.
   aura-llama-decide:
     profiles: [localdecide]
-    image: ghcr.io/ggml-org/llama.cpp:server-cuda-b11960
+    image: ghcr.io/ggml-org/llama.cpp:server-cuda-v1.1.1@sha256:e401af28fa80f68225d6190cec7e7d4c2743bb14cbfa0ec201a36abf12a4a620
     container_name: aura-llama-decide
     restart: unless-stopped
     labels:
@@ -1378,7 +1378,7 @@ services:
   # Only reached when the operator-selected model does NOT advertise the image
   # modality; a vision-capable primary reads the image itself and this stays down.
   aura-ocr-vl:
-    image: ${AURA_OCR_VL_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda-b11960}
+    image: ${AURA_OCR_VL_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda-v1.1.1@sha256:e401af28fa80f68225d6190cec7e7d4c2743bb14cbfa0ec201a36abf12a4a620}
     container_name: aura-ocr-vl
     environment:
       LLAMA_ARG_HOST: 0.0.0.0
@@ -1675,7 +1675,7 @@ services:
   # Set the env only to OVERRIDE a model that states its own preference.
   aura-llm:
     profiles: [localllm]
-    image: ${AURA_LLM_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda-b11960}
+    image: ${AURA_LLM_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda-v1.1.1@sha256:e401af28fa80f68225d6190cec7e7d4c2743bb14cbfa0ec201a36abf12a4a620}
     container_name: aura-llm
     restart: unless-stopped
     # No autoheal label: a request queued for the single slot holds one of llama.cpp's

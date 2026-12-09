@@ -875,7 +875,7 @@ jobs:
       AURA_EMBED_BASE_URL: http://127.0.0.1:8081
       COMPOSE_FILE: compose.yaml:.github/compose.ci-cache.yaml
       AURA_CI_LLAMA_CACHE_DIR: /tmp/aura-ci-cache/llama.cpp
-      AURA_EMBED_IMAGE: ghcr.io/ggml-org/llama.cpp:server-b11960
+      AURA_EMBED_IMAGE: ghcr.io/ggml-org/llama.cpp:server-v1.1.1@sha256:274fd90110965ee3c3bf519894745d139eb537c2ea045225c86a9fec8601a21c
       AURA_EMBED_NGL: "0"
       # The memory_search p95 ceiling. On a shared runner p95 sits at 54-160 ms, but one run
       # had two calls stall for 2.2 s (prd.md §18, 2026-12-03); the default stays 1000 ms.
@@ -1071,7 +1071,7 @@ jobs:
       POSTGRES_PASSWORD: ci-test-password
       COMPOSE_FILE: compose.yaml:.github/compose.ci-cache.yaml
       AURA_CI_LLAMA_CACHE_DIR: /tmp/aura-ci-cache/llama.cpp
-      AURA_EMBED_IMAGE: ghcr.io/ggml-org/llama.cpp:server-b11960
+      AURA_EMBED_IMAGE: ghcr.io/ggml-org/llama.cpp:server-v1.1.1@sha256:274fd90110965ee3c3bf519894745d139eb537c2ea045225c86a9fec8601a21c
       AURA_EMBED_NGL: "0"
     steps:
       - name: Checkout
@@ -1190,7 +1190,7 @@ jobs:
       AURA_OBJECTSTORE_PATH_STYLE: "true"
       COMPOSE_FILE: compose.yaml:.github/compose.ci-cache.yaml
       AURA_CI_LLAMA_CACHE_DIR: /tmp/aura-ci-cache/llama.cpp
-      AURA_EMBED_IMAGE: ghcr.io/ggml-org/llama.cpp:server-b11960
+      AURA_EMBED_IMAGE: ghcr.io/ggml-org/llama.cpp:server-v1.1.1@sha256:274fd90110965ee3c3bf519894745d139eb537c2ea045225c86a9fec8601a21c
       AURA_EMBED_NGL: "0"
       AURA_INGEST_E2E_SCOPE: reconcile
     steps:
@@ -1316,7 +1316,7 @@ jobs:
       AURA_EMBED_BASE_URL: http://127.0.0.1:8081
       # CPU image and no GPU offload: the compose default is server-cuda with -ngl 99,
       # which cannot start on a GitHub runner. Same model, same weights, same vectors.
-      AURA_EMBED_IMAGE: ghcr.io/ggml-org/llama.cpp:server-b11960
+      AURA_EMBED_IMAGE: ghcr.io/ggml-org/llama.cpp:server-v1.1.1@sha256:274fd90110965ee3c3bf519894745d139eb537c2ea045225c86a9fec8601a21c
       AURA_EMBED_NGL: "0"
       POSTGRES_PASSWORD: ci-test-password
     steps:
@@ -1724,7 +1724,7 @@ jobs:
       CI: "true"
       COMPOSE_FILE: compose.yaml:.github/compose.ci-cache.yaml
       AURA_CI_LLAMA_CACHE_DIR: /tmp/aura-ci-cache/llama.cpp
-      AURA_EMBED_IMAGE: ghcr.io/ggml-org/llama.cpp:server-b11960
+      AURA_EMBED_IMAGE: ghcr.io/ggml-org/llama.cpp:server-v1.1.1@sha256:274fd90110965ee3c3bf519894745d139eb537c2ea045225c86a9fec8601a21c
       AURA_EMBED_NGL: "0"
       AURA_EMBED_BASE_URL: http://127.0.0.1:8081
       AURA_EMBED_DIMENSIONS: "768"
@@ -2494,7 +2494,7 @@ jobs:
         env:
           COMPOSE_FILE: compose.yaml:.github/compose.ci-cache.yaml:.github/compose.ci-web-e2e.yaml
           AURA_CI_LLAMA_CACHE_DIR: /tmp/aura-ci-cache/llama.cpp
-          AURA_EMBED_IMAGE: ghcr.io/ggml-org/llama.cpp:server-b11960
+          AURA_EMBED_IMAGE: ghcr.io/ggml-org/llama.cpp:server-v1.1.1@sha256:274fd90110965ee3c3bf519894745d139eb537c2ea045225c86a9fec8601a21c
           AURA_EMBED_NGL: "0"
           STT_MODEL: tiny
         run: |
@@ -2604,7 +2604,7 @@ jobs:
           AURA_LOOP_MAX_WALLCLOCK_SEC: "900"
         run: |
           docker run -d --name aura-vision-ci -p 127.0.0.1:8095:8080 -v ~/.cache/aura-vision:/models:ro \
-            ghcr.io/ggml-org/llama.cpp:server-b11960 \
+            ghcr.io/ggml-org/llama.cpp:server-v1.1.1@sha256:274fd90110965ee3c3bf519894745d139eb537c2ea045225c86a9fec8601a21c \
             -m /models/Qwen2.5-VL-3B-Instruct-Q4_K_M.gguf \
             --mmproj /models/mmproj-Qwen2.5-VL-3B-Instruct-Q8_0.gguf \
             --alias qwen2.5-vl-3b --host 0.0.0.0 --port 8080 -c 49152 --parallel 1 --jinja
