@@ -4,10 +4,13 @@
 #
 #   images.sh [compose.yaml] [owner]
 #
-# Every image compose.yaml names, in every profile. Aura's own builds appear at the `:edge` tags
-# that publish-aura-edge.yml and publish-arcadedb-mcp.yml move. The two box images, which the
-# daemon starts and compose does not list, are added. An image left on a local default stops the
-# list rather than leaving the scan.
+# Every image compose.yaml names, in every profile, and every image its CPU and Vulkan overlays
+# swap in (compose.cpu.yaml and compose.vulkan.yaml beside it): the lab VM, CI and the mini PC
+# run those, not the CUDA default. Aura's own builds appear at the `:edge` tags that
+# publish-aura-edge.yml and publish-arcadedb-mcp.yml move. The two box images, which the daemon
+# starts and compose does not list, are added. An image left on a local default stops the list
+# rather than leaving the scan. Two images of one repository, such as llama.cpp's server and
+# server-cuda, are named by repository and variant, so each keeps its own code-scanning category.
 set -euo pipefail
 
 compose=${1:-compose.yaml}
@@ -27,8 +30,15 @@ export AURA_CRM_IMAGE="$registry/aura-crm:edge"
 export AURA_ARCADEDB_MCP_IMAGE="$registry/aura-arcadedb-mcp:edge"
 
 # --env-file /dev/null: a developer's .env must not change what the scan reads.
-images="$(docker compose --env-file /dev/null --project-directory "$(dirname "$compose")" \
-  -f "$compose" --profile '*' config --images)"
+config_images() {
+  docker compose --env-file /dev/null --project-directory "$(dirname "$compose")" \
+    -f "$compose" "$@" --profile '*' config --images
+}
+images="$(config_images)"
+for overlay in compose.cpu.yaml compose.vulkan.yaml; do
+  [[ -f "$(dirname "$compose")/$overlay" ]] || continue
+  images+=$'\n'"$(config_images -f "$(dirname "$compose")/$overlay")"
+done
 images+=$'\n'"$registry/aura-sandbox:edge"$'\n'"$registry/aura-egress:edge"
 
 unresolved="$(grep -E '(^aura[^/]*$|^aura[^/]*:|:local$)' <<<"$images" || true)"
@@ -41,6 +51,9 @@ fi
 # The whisper server is a mirror of someone else's image, so it is held to the third-party gate.
 sort -u <<<"$images" | jq -R -s -c --arg registry "$registry/" '
   [split("\n")[] | select(length > 0)
-   | {image: ., name: (split("@")[0] | sub(":[^/:]+$"; ""))}
-   | .kind = (if (.image | startswith($registry)) and (.name != ($registry + "aura-whisper-server"))
-              then "own" else "third-party" end)]'
+   | {image: ., name: (split("@")[0] | sub(":[^/:]+$"; ""))}]
+  | (group_by(.name) | map(select(length > 1) | .[0].name)) as $shared
+  | [.[]
+     | .kind = (if (.image | startswith($registry)) and (.name != ($registry + "aura-whisper-server"))
+                then "own" else "third-party" end)
+     | if (.name | IN($shared[])) then .name = (.image | split("@")[0] | sub("-?v?[0-9][^/:]*$"; "")) else . end]'

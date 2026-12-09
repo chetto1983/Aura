@@ -269,7 +269,7 @@ if docker compose version >/dev/null 2>&1; then
     case "$(service_image aura-llama-embed)" in
       # A release tag with its index digest (docs/dependency-updates.md); a bare moving tag is not a pin.
       "ghcr.io/ggml-org/llama.cpp:$1"-v[0-9]*@sha256:*) ;;
-      *) echo "FAIL: $2 runs embed image '$(service_image aura-llama-embed)', want the pinned $1 release or build over a stale .env" >&2; exit 1 ;;
+      *) echo "FAIL: $2 runs embed image '$(service_image aura-llama-embed)', want the pinned $1 release and digest over a stale .env" >&2; exit 1 ;;
     esac
   }
   compose_config -f compose.yaml

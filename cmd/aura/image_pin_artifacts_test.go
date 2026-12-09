@@ -15,14 +15,13 @@ import (
 func TestThirdPartyImagesArePinnedWhereTheUpdaterDeliversThem(t *testing.T) {
 	root := repoRootForTest(t)
 	files := map[string]string{}
-	for _, rel := range []string{"compose.yaml", "compose.vulkan.yaml", "compose.cpu.yaml", ".github/compose.ci-cache.yaml"} {
+	for _, rel := range composeFilesWithLlamaPin {
 		files[rel] = readProjectFile(t, root, rel)
 	}
 
-	// One llama.cpp everywhere: a release tag with its index digest (GHCR publishes
-	// server-*-vX.Y.Z again since v1.1.1), one version across CUDA, Vulkan, CPU and CI, and one
-	// reference per variant, so a digest moved in one file and not in another fails here.
-	llamaPin := regexp.MustCompile(`^ghcr\.io/ggml-org/llama\.cpp:(server(?:-cuda|-vulkan)?)-(v\d+\.\d+\.\d+)@sha256:[0-9a-f]{64}$`)
+	// One llama.cpp everywhere: a release tag with its index digest, one version across CUDA,
+	// Vulkan, CPU and CI, each file on its own variant, and one reference per variant, so a
+	// digest moved in one file and not in another fails here.
 	versions, variants := map[string][]string{}, map[string]string{}
 	home, others := imageHomes(t, root)
 	homes := append([]string{home}, others...)
@@ -37,25 +36,64 @@ func TestThirdPartyImagesArePinnedWhereTheUpdaterDeliversThem(t *testing.T) {
 			}
 			if pin := llamaPin.FindStringSubmatch(ref); pin != nil {
 				versions[pin[2]] = append(versions[pin[2]], rel)
-				if seen, ok := variants[pin[1]]; ok && seen != ref {
-					t.Errorf("%s: %s differs from the %s pinned elsewhere", rel, ref, seen)
-				}
-				variants[pin[1]] = ref
+				checkLlamaVariant(t, rel, ref, pin[1], variants)
 			} else if strings.Contains(ref, "llama.cpp:") {
 				t.Errorf("%s: %s is not a llama.cpp release tag pinned by its index digest", rel, match[1])
 			}
 		}
 	}
-	if len(versions) != 1 {
+	switch {
+	case len(versions) == 0:
+		t.Error("no llama.cpp release is pinned in the compose files")
+	case len(versions) > 1:
 		t.Errorf("the stack runs more than one llama.cpp version, so CUDA, Vulkan, CPU and CI hosts do not test the same server: %v", versions)
 	}
-	// ci.yml starts the embedding sidecar and a vision server outside any compose file.
-	used := regexp.MustCompile(`ghcr\.io/ggml-org/llama\.cpp:[^\s"'}]+`)
-	for _, ref := range used.FindAllString(readProjectFile(t, root, ".github/workflows/ci.yml"), -1) {
-		if pin := llamaPin.FindStringSubmatch(ref); pin == nil || variants[pin[1]] != ref {
-			t.Errorf(".github/workflows/ci.yml runs %s, not a llama.cpp pin of the compose files %v", ref, variants)
+	// Each variant is its own image. A digest shared by two tags is one variant's build pasted
+	// onto the other's tag, which Docker would run, since it resolves by digest alone.
+	owner := map[string]string{}
+	for variant, ref := range variants {
+		digest := llamaPin.FindStringSubmatch(ref)[3]
+		if other, ok := owner[digest]; ok {
+			t.Errorf("%s and %s are pinned to the same digest %s", other, variant, digest)
 		}
+		owner[digest] = variant
 	}
+	// ci.yml starts the embedding sidecar and a vision server outside any compose file.
+	const workflow = ".github/workflows/ci.yml"
+	used := regexp.MustCompile(`ghcr\.io/ggml-org/llama\.cpp:[^\s"'}]+`)
+	for _, ref := range used.FindAllString(readProjectFile(t, root, workflow), -1) {
+		pin := llamaPin.FindStringSubmatch(ref)
+		if pin == nil {
+			t.Errorf("%s: %s is not a llama.cpp release tag pinned by its index digest", workflow, ref)
+			continue
+		}
+		checkLlamaVariant(t, workflow, ref, pin[1], variants)
+	}
+}
+
+// llamaPin is a llama.cpp release tag with its index digest: variant, version, digest.
+var llamaPin = regexp.MustCompile(`^ghcr\.io/ggml-org/llama\.cpp:(server(?:-cuda|-vulkan)?)-(v\d+\.\d+\.\d+)@(sha256:[0-9a-f]{64})$`)
+
+// llamaVariantOf is the llama.cpp image each file runs: compose.yaml is the CUDA default, each
+// overlay swaps in its backend, and CI's runners have no GPU.
+var llamaVariantOf = map[string]string{
+	"compose.yaml":                  "server-cuda",
+	"compose.cpu.yaml":              "server",
+	"compose.vulkan.yaml":           "server-vulkan",
+	".github/compose.ci-cache.yaml": "server",
+	".github/workflows/ci.yml":      "server",
+}
+
+// checkLlamaVariant holds a file to its own variant, and the variant to one reference.
+func checkLlamaVariant(t *testing.T, rel, ref, variant string, variants map[string]string) {
+	t.Helper()
+	if want := llamaVariantOf[rel]; variant != want {
+		t.Errorf("%s: %s is the %s image, but this file runs %s", rel, ref, variant, want)
+	}
+	if seen, ok := variants[variant]; ok && seen != ref {
+		t.Errorf("%s: %s differs from the %s pinned elsewhere", rel, ref, seen)
+	}
+	variants[variant] = ref
 }
 
 // Dependabot proposes a newer image only for a tag it can compare (dependabot-core 198c21e0d,

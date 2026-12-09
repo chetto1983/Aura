@@ -58,16 +58,26 @@ For each row, look up the newest release, and move the pin in every file listed 
 The scan's `llama.cpp` row goes red when `releases/latest` moves past the reviewed tag. The
 `bNNNN` builds are prereleases, which that endpoint skips.
 
-1. Pick the release. GHCR publishes `server-vX.Y.Z`, `server-cuda-vX.Y.Z` and
-   `server-vulkan-vX.Y.Z` again (it did not between v0.5.0 and v1.1.1), so the pin is the release
-   tag with its index digest: `docker buildx imagetools inspect ghcr.io/ggml-org/llama.cpp:<tag>`
-   prints the `Digest:` to pin as `<tag>@sha256:<digest>`.
-2. Measure the embedding space before moving anything (method:
-   `docs/superpowers/verification/2026-12-09-weekly-scan-354.md`, Task 5). Compare the old and
-   new builds on CPU and on CUDA, with the live sidecar's GGUF and arguments. The gate is
-   prd.md §17, 2026-12-09:
+1. Pick the release, and check that GHCR has its `server-vX.Y.Z`, `server-cuda-vX.Y.Z` and
+   `server-vulkan-vX.Y.Z` images. Upstream does not publish them for every release. An anonymous
+   manifest lookup on 2026-12-09 found them for v0.5.0, v1.1.0 and v1.1.1, and none for v0.6.0
+   through v1.0.0. The pin is the release tag with its index digest:
+   `docker buildx imagetools inspect ghcr.io/ggml-org/llama.cpp:<tag>` prints the `Digest:` to
+   pin as `<tag>@sha256:<digest>`. If a release has no such image, its `bNNNN` build is the
+   fallback, and `TestThirdPartyImagesArePinnedWhereTheUpdaterDeliversThem` has to accept that
+   shape again.
+2. Measure before moving anything (method: `docs/superpowers/verification/2026-12-09-weekly-scan-354.md`,
+   Task 5). Compare the old and new builds on CPU and on CUDA, with the live sidecar's GGUF and
+   arguments. The gate is prd.md §17, 2026-12-09:
    - CPU: cosine minimum ≥ 0.9995, top-1 100%, recall unchanged;
-   - CUDA: cosine median ≥ 0.9996, top-1 100%.
+   - CUDA: cosine median ≥ 0.9996, top-1 100%;
+   - the API, unchanged on both builds:
+     - tokenization of the 146 inputs;
+     - the `/v1/models` fields `AttestLocal` keys on (`data[0].id`, `n_embd`, `n_params`,
+       `size`, `ftype`);
+     - the `/props` key diff;
+     - the oversize input's status and error;
+     - a `/v1/systemone` answer that `decide`'s decoder parses.
 
    Below the gate, stop: a re-embed sweep is the operator's decision.
 3. Move every reference, the CUDA, Vulkan and CPU variants alike:
@@ -76,8 +86,9 @@ The scan's `llama.cpp` row goes red when `releases/latest` moves past the review
    - `.github/workflows/ci.yml` (7);
    - the `internal/decide/decide.go` header, which cites the server README of the release.
 
-   `TestThirdPartyImagesArePinnedWhereTheUpdaterDeliversThem` fails while any of them names
-   another version or digest of the same variant.
+   `TestThirdPartyImagesArePinnedWhereTheUpdaterDeliversThem` fails while any compose or ci.yml
+   reference names another version or digest of the same variant, sits on another file's
+   variant, or shares its digest with another variant. No test reads the `decide.go` header.
 4. Commit, then `make payload-manifest` and commit the manifest.
 5. Bump the row's `reviewed` in `.github/upstream-watch.tsv` to the release tag.
 

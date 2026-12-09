@@ -36,11 +36,15 @@ func TestDecideSidecarIsOptionalAndPinnedToTheStacksLlamaBuild(t *testing.T) {
 		}
 	}
 
+	// The release and digest, the same in every file, are TestThirdPartyImagesArePinnedWhereTheUpdaterDeliversThem's.
 	for _, file := range composeFilesWithLlamaPin {
 		pinned := composeServiceBlock(t, readProjectFile(t, root, file), decideService)
-		// The release itself, the same in every file, is TestThirdPartyImagesArePinnedWhereTheUpdaterDeliversThem's.
-		if !regexp.MustCompile(`(?m)image: ghcr\.io/ggml-org/llama\.cpp:server(-[a-z]+)?-v\d+\.\d+\.\d+@sha256:[0-9a-f]{64}\s*$`).MatchString(pinned) {
-			t.Fatalf("%s must pin %s to the stack's llama.cpp release and digest:\n%s", file, decideService, pinned)
+		image := composeImageLine.FindStringSubmatch(pinned)
+		if image == nil {
+			t.Fatalf("%s gives %s no image:\n%s", file, decideService, pinned)
+		}
+		if pin := llamaPin.FindStringSubmatch(composeDefault(image[1])); pin == nil || pin[1] != llamaVariantOf[file] {
+			t.Fatalf("%s must pin %s to the %s llama.cpp release and digest:\n%s", file, decideService, llamaVariantOf[file], pinned)
 		}
 	}
 }
