@@ -7,15 +7,17 @@
 **Architecture:**
 - `description` lives in the option's `settings` JSON, beside `color` and `celebrate`.
 - It is written by Relaticle's own `SetCustomFieldOptions` and returned by Aura's `OptionsController` and by the MCP schema (`CustomFieldSchema`).
-- The PHP change is built and tested in the Relaticle clone, on a branch from `v3.14.2`. Its diff becomes new hunks of `docker/aura-crm/aura.patch`, and later an upstream PR.
+- The PHP change is built and tested in the Relaticle clone, on a branch from `v3.15.1`. Its diff becomes new hunks of `docker/aura-crm/aura.patch`, and later an upstream PR.
 - The Go gateway carries the field. The cockpit edits it in `CRMOptionsEditor` and shows it in a Radix Popover beside the select.
 
 **Tech Stack:**
-- Relaticle 3.14.2: Laravel, Spatie Data, Pest on pgsql.
+- Relaticle 3.15.1: Laravel, Spatie Data, Pest on pgsql.
 - Go 1.x gateway (`internal/mcp`, `internal/agent/mcptools`, `internal/agui`).
 - React 19, Radix (`components/ui/popover.tsx`), react-i18next, Vitest.
 
 **Spec:** [docs/superpowers/specs/2026-12-09-crm-stage-descriptions-design.md](../specs/2026-12-09-crm-stage-descriptions-design.md), approved by the operator on 2026-12-09.
+
+**Prerequisite, done on 2026-12-09:** the operator asked for Relaticle 3.15.1 before this plan. It landed as `03719660d` and was checked on the lab VM ([verification](../verification/2026-12-09-crm-relaticle-3-15-1.md)). The custom-fields package now lives in-tree under `Relaticle\CustomAttributes`.
 
 ## Global Constraints
 
@@ -49,7 +51,7 @@
 ### Task 1: The description is stored, returned, and edited in the options dialog
 
 **Files:**
-- Relaticle clone `D:\tmp\upstream\relaticle`, new branch `feat/option-descriptions` from tag `v3.14.2`:
+- Relaticle clone `D:\tmp\upstream\relaticle`, new branch `feat/option-descriptions` from tag `v3.15.1`:
   - Modify `app/Data/StageOptionSettings.php`: add `public ?string $description = null` after `$celebrate`.
   - Modify `app/Support/CustomFieldOptionPlan.php`:
     - `validatedOptions`: `'options.*' => ['array:id,name,was,color,celebrate,description']`, plus `'options.*.description' => ['nullable', 'string', 'max:500']`.
@@ -60,7 +62,7 @@
     - `mergedSettings` changes it when the target's is not `null` and differs from the stored one.
   - Modify `app/Mcp/Schema/CustomFieldSchema.php`: eager-load `options:id,custom_field_id,name,settings`, and add `'description' => …` to an option entry only when non-empty.
   - Test: `tests/Feature/CustomFields/OptionDescriptionTest.php`, new.
-- `docker/aura-crm/aura.patch`: the new hunks, generated as `git diff v3.14.2 -- <the 4 files>`, merged with the existing `CustomFieldSchema.php` hunk.
+- `docker/aura-crm/aura.patch`: the new hunks, generated as `git diff v3.15.1 -- <the 4 files>`, merged with the existing `CustomFieldSchema.php` hunk.
 - `docker/aura-crm/Dockerfile`: the patched-file count in the comment.
 - `docker/aura-crm/overlay/app/Http/Controllers/Aura/OptionsController.php`: `answer()` adds `'description' => $option->settings->description ?? null`.
 - `internal/mcp/crm_records.go`: `CRMOption` gains `Description *string \`json:"description,omitempty"\``.
