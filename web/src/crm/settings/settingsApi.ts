@@ -34,6 +34,8 @@ export interface CRMOptionChange {
 /** A field's options, and whether it shows their colours: a colour sent turns them on. */
 export interface CRMOptions {
   readonly colors: boolean;
+  /** An encrypted field's option names are ciphertext: Relaticle refuses a description on them. */
+  readonly encrypted: boolean;
   readonly options: readonly CRMOption[];
 }
 

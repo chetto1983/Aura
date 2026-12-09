@@ -63,6 +63,16 @@ describe('CRMOptionHelp', () => {
     );
   });
 
+  it('scrolls only the list, so Chiudi stays in view on a short screen', async () => {
+    render(<CRMOptionHelp code="stage" field={STAGE} chosen="pro" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Spiegazione delle fasi' }));
+    const help = await screen.findByRole('dialog');
+    const list = help.querySelector('dl');
+    expect(list?.className).toContain('overflow-y-auto');
+    expect(help.className).not.toContain('overflow-y-auto');
+    expect(list?.contains(within(help).getByRole('button', { name: 'Chiudi' }))).toBe(false);
+  });
+
   it('names a field other than the stage by its own name', () => {
     render(<CRMOptionHelp code="priority" field={{ ...STAGE, name: 'Priorità' }} chosen="" />);
     expect(screen.getAllByRole('button', { name: 'Spiegazione di Priorità' })).toHaveLength(1);

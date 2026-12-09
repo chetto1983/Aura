@@ -450,7 +450,7 @@ index fae97939a..f594d4155 100644
          };
      }
 diff --git a/app/Support/CustomFieldOptionPlan.php b/app/Support/CustomFieldOptionPlan.php
-index 9aceeed29..6edb1a4d0 100644
+index 9aceeed29..208ce7eed 100644
 --- a/app/Support/CustomFieldOptionPlan.php
 +++ b/app/Support/CustomFieldOptionPlan.php
 @@ -20,8 +20,10 @@
@@ -498,7 +498,7 @@ index 9aceeed29..6edb1a4d0 100644
          $removed = $current->except(array_column($options, 'id'));
  
          self::assertRemovalsUnchanged($field, $data, $removed);
-@@ -236,6 +215,55 @@ public static function validated(CustomField $field, array $data, bool $capsClea
+@@ -236,6 +215,56 @@ public static function validated(CustomField $field, array $data, bool $capsClea
          return new self($targets, $removals, ! $keepsColors && self::turnsOnColors($field, $targets), $field->getValueColumn() === 'json_value', $field);
      }
  
@@ -542,7 +542,8 @@ index 9aceeed29..6edb1a4d0 100644
 +        }
 +
 +        // An encrypted field's option names are ciphertext; a plaintext description would tell what they hide.
-+        if ($field->settings->encrypted && array_filter(array_column($targets, 'description')) !== []) {
++        $described = array_filter(array_column($targets, 'description'), static fn (?string $text): bool => (string) $text !== '');
++        if ($field->settings->encrypted && $described !== []) {
 +            throw ValidationException::withMessages([
 +                'options' => __('The options of an encrypted attribute cannot have a description.'),
 +            ]);
@@ -554,7 +555,7 @@ index 9aceeed29..6edb1a4d0 100644
      private static function onlyDeletedRecordsHold(CustomField $field, string $optionId): bool
      {
          return CustomFieldValue::query()->holdingOption($field, $optionId)->exists()
-@@ -297,7 +325,7 @@ private static function assertRemovalsUnchanged(CustomField $field, array $data,
+@@ -297,7 +326,7 @@ private static function assertRemovalsUnchanged(CustomField $field, array $data,
  
      /**
       * @param  array<string, mixed>  $data
@@ -563,7 +564,7 @@ index 9aceeed29..6edb1a4d0 100644
       *
       * @throws ValidationException
       */
-@@ -305,8 +333,9 @@ private static function validatedOptions(array $data): array
+@@ -305,8 +334,9 @@ private static function validatedOptions(array $data): array
      {
          return Validator::make($data, [
              'options' => ['required', 'array', 'list', 'max:'.CustomFieldDefinitionValidator::maxOptions()],
@@ -574,7 +575,7 @@ index 9aceeed29..6edb1a4d0 100644
              'options.*.color' => ['nullable', 'string', Rule::enum(OptionColor::class)],
              'options.*.id' => ['sometimes', 'string', 'distinct'],
              'options.*.was' => ['required_with:options.*.id', 'string'],
-@@ -319,6 +348,7 @@ private static function validatedOptions(array $data): array
+@@ -319,6 +349,7 @@ private static function validatedOptions(array $data): array
              'options.max' => __('Too many options. At most :max per field.'),
              'options.*.id.distinct' => __('Each existing option can appear only once.'),
              'options.*.color.enum' => __('An option color must be one of the palette colors.'),
@@ -582,7 +583,29 @@ index 9aceeed29..6edb1a4d0 100644
          ] + CustomFieldDefinitionValidator::optionNameMessages())->validate()['options'];
      }
  
-@@ -401,7 +431,7 @@ private function changeSummary(): string
+@@ -360,6 +391,10 @@ private function displayRows(): array
+                     $rows[] = $this->confettiRow($target['name'], true);
+                 }
+ 
++                if ((string) $target['description'] !== '') {
++                    $rows[] = $this->descriptionRow($target['name'], (string) $target['description']);
++                }
++
+                 continue;
+             }
+ 
+@@ -374,6 +409,10 @@ private function displayRows(): array
+             if (self::changesCelebration($target)) {
+                 $rows[] = $this->confettiRow($target['name'], (bool) $target['celebrate']);
+             }
++
++            if (self::changesDescription($target)) {
++                $rows[] = $this->descriptionRow($target['name'], (string) $target['description']);
++            }
+         }
+ 
+         if ($added !== []) {
+@@ -401,7 +440,7 @@ private function changeSummary(): string
              $key = match (true) {
                  ! $target['option'] instanceof CustomFieldOption => 'added',
                  $target['option']->name !== $target['name'] => 'renamed',
@@ -591,7 +614,7 @@ index 9aceeed29..6edb1a4d0 100644
                  default => null,
              };
  
-@@ -502,7 +532,7 @@ private static function colorEntry(string $color): array
+@@ -502,7 +541,7 @@ private static function colorEntry(string $color): array
      }
  
      /**
@@ -600,7 +623,7 @@ index 9aceeed29..6edb1a4d0 100644
       */
      private static function changesCelebration(array $target): bool
      {
-@@ -512,7 +542,25 @@ private static function changesCelebration(array $target): bool
+@@ -512,7 +551,25 @@ private static function changesCelebration(array $target): bool
      }
  
      /**
@@ -627,7 +650,7 @@ index 9aceeed29..6edb1a4d0 100644
       */
      private static function recolors(array $target): bool
      {
-@@ -522,7 +570,7 @@ private static function recolors(array $target): bool
+@@ -522,7 +579,7 @@ private static function recolors(array $target): bool
      }
  
      /**
@@ -636,7 +659,22 @@ index 9aceeed29..6edb1a4d0 100644
       */
      private static function turnsOnColors(CustomField $field, array $targets): bool
      {
-@@ -579,7 +627,7 @@ private static function targetIndexByName(array $options, string $name): ?int
+@@ -537,6 +594,14 @@ private function confettiRow(string $name, bool $on): array
+         return ['label' => __('Confetti'), 'value' => $name.': '.($on ? __('On') : __('Off'))];
+     }
+ 
++    /**
++     * @return array{label: string, value: string}
++     */
++    private function descriptionRow(string $name, string $description): array
++    {
++        return ['label' => __('Description'), 'value' => $name.': '.($description === '' ? '—' : $description)];
++    }
++
+     private function colorRow(string $name, string $color): string
+     {
+         return $name.': '.(OptionColor::tryFrom($color)?->label() ?? $color);
+@@ -579,7 +644,7 @@ private static function targetIndexByName(array $options, string $name): ?int
      }
  
      /**
@@ -645,7 +683,7 @@ index 9aceeed29..6edb1a4d0 100644
       */
      private static function targetIndex(array $targets, mixed $reference): ?int
      {
-@@ -617,7 +665,7 @@ private static function changedSinceProposal(CustomField $field): string
+@@ -617,7 +682,7 @@ private static function changedSinceProposal(CustomField $field): string
  
      /**
       * @param  Collection<string, CustomFieldOption>  $current
@@ -654,7 +692,7 @@ index 9aceeed29..6edb1a4d0 100644
       */
      private static function keepsDone(Collection $current, array $targets): bool
      {
-@@ -638,7 +686,7 @@ private static function keepsDone(Collection $current, array $targets): bool
+@@ -638,7 +703,7 @@ private static function keepsDone(Collection $current, array $targets): bool
  
      /**
       * @param  Collection<string, CustomFieldOption>  $current
@@ -663,7 +701,7 @@ index 9aceeed29..6edb1a4d0 100644
       */
      private static function sameList(CustomField $field, Collection $current, array $targets): bool
      {
-@@ -655,6 +703,6 @@ private static function sameList(CustomField $field, Collection $current, array
+@@ -655,6 +720,6 @@ private static function sameList(CustomField $field, Collection $current, array
              $targets,
          );
  

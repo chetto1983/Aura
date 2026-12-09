@@ -9,7 +9,6 @@ use App\Actions\CustomFields\DeleteCustomField;
 use App\Actions\CustomFields\UpdateCustomField;
 use App\Http\Controllers\Aura\Concerns\FindsWorkspaceFields;
 use App\Models\CustomField;
-use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -30,15 +29,14 @@ final readonly class FieldsController
 
     public function index(Request $request, string $entity): JsonResponse
     {
-        $fields = $this->fields($request->user(), $entity)->orderBy('sort_order')->get()->map($this->field(...))->values();
+        $fields = $this->fields($this->user($request), $entity)->orderBy('sort_order')->get()->map($this->field(...))->values();
 
         return response()->json(['data' => ['fields' => $fields, 'currencies' => $this->currencies($fields)]]);
     }
 
     public function store(Request $request, string $entity, CreateCustomField $create): JsonResponse
     {
-        /** @var User $user */
-        $user = $request->user();
+        $user = $this->user($request);
         $definition = [...$request->only(['name', 'type', 'options']), 'entity_type' => $entity];
         if ($request->input('type') === 'currency') {
             // CreateCustomField pins a new field's type settings from CurrencyFieldSettingsData, whose
@@ -53,8 +51,7 @@ final readonly class FieldsController
 
     public function update(Request $request, string $entity, string $field, UpdateCustomField $update): JsonResponse
     {
-        /** @var User $user */
-        $user = $request->user();
+        $user = $this->user($request);
         $definition = $this->definition($user, $entity, $field);
 
         $change = $request->only(['name', 'active']);
@@ -69,14 +66,12 @@ final readonly class FieldsController
 
     public function destroy(Request $request, string $entity, string $field, DeleteCustomField $delete): Response
     {
-        /** @var User $user */
-        $user = $request->user();
+        $user = $this->user($request);
         $delete->execute($user, $this->definition($user, $entity, $field));
 
         return response()->noContent();
     }
 
-    /** @return array<string, mixed> */
     /**
      * The currencies Relaticle accepts that some territory still pays in, plus any a field already
      * uses. Relaticle offers 213 codes, 61 of them retired (the Soviet rouble, the Yugoslav dinars)
@@ -93,11 +88,10 @@ final readonly class FieldsController
         $inUse = $this->currenciesInUse();
         $kept = $fields->pluck('currency')->filter()->all();
 
-        return collect($offered)
+        return array_values(collect($offered)
             ->filter(fn (string $name, string $code): bool => $inUse === null || isset($inUse[$code]) || in_array($code, $kept, true))
             ->map(fn (string $name, string $code): array => ['code' => $code, 'name' => $name])
-            ->values()
-            ->all();
+            ->all());
     }
 
     /** @return array<string, true>|null */
@@ -119,6 +113,7 @@ final readonly class FieldsController
         return $inUse;
     }
 
+    /** @return array<string, mixed> */
     private function field(CustomField $field): array
     {
         return [

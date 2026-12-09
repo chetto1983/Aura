@@ -57,9 +57,13 @@ is a candidate for an upstream PR to Relaticle once it has run on the VM.
 - `description` is an optional option setting of at most 500 characters.
 - In the change list: absent means unchanged, and `""` clears it. That differs from `color` on
   purpose, because a description is removed, never replaced by a default.
-- The model's `saving` hook preserves `celebrate` for Filament's repeater. That save is not
-  reachable from the cockpit. A save through it would drop the description too: an accepted limit,
-  written in the patch comment.
+- The model's `saving` hook preserves `celebrate` for Filament's repeater, and now the description
+  too: a save through the package's own settings class keeps both (Pest "keeps the description when
+  the package saves its own settings class", 2026-12-09). A `StageOptionSettings` assigned whole,
+  from the class or an array, is taken as the whole settings: its null description is a clear,
+  which `SetCustomFieldOptions` relies on.
+- An encrypted field refuses a non-empty description, since its option names are ciphertext. The
+  options answer says `encrypted`, and the cockpit offers no description field there.
 
 **Read.**
 - `OptionsController::answer` adds `description`.

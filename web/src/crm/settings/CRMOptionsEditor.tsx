@@ -54,7 +54,7 @@ function OptionsForm({ read, source, words, onDone }: EditorProps & { readonly r
   // The list as the dialog opened on it, which the draft edits. A refetch while it is open
   // (another administrator's change) must not reach the save: Relaticle refuses a change made on
   // a list it no longer has only if the change names the list that was read.
-  const [{ colors, options: opened }] = useState(read);
+  const [{ colors, encrypted, options: opened }] = useState(read);
   const [draft, setDraft] = useState<DraftOption[]>(() => draftOf(opened));
   const [moves, setMoves] = useState<Record<string, string>>({});
   const [added, setAdded] = useState('');
@@ -168,17 +168,19 @@ function OptionsForm({ read, source, words, onDone }: EditorProps & { readonly r
               </Button>
             </div>
             {/* One row that grows with the text (field-sizing-content); Relaticle keeps 500. */}
-            <Textarea
-              value={option.description}
-              rows={1}
-              maxLength={500}
-              aria-label={t(`${words}.describe`, { name: option.name })}
-              placeholder={t(`${words}.describeHint`)}
-              className="min-h-8 basis-full py-1.5 text-sm"
-              onChange={(event) => {
-                change(option.key, { description: event.target.value });
-              }}
-            />
+            {!encrypted && (
+              <Textarea
+                value={option.description}
+                rows={1}
+                maxLength={500}
+                aria-label={t(`${words}.describe`, { name: option.name })}
+                placeholder={t(`${words}.describeHint`)}
+                className="min-h-8 basis-full py-1.5 text-sm"
+                onChange={(event) => {
+                  change(option.key, { description: event.target.value });
+                }}
+              />
+            )}
           </li>
         ))}
       </ol>

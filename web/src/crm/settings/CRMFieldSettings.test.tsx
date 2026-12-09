@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CRMFieldSettings } from './CRMFieldSettings';
@@ -74,6 +74,11 @@ function stubServer(
   admin: boolean,
   write: { status: number; body: unknown },
   stored: { fields: typeof FIELDS } = { fields: FIELDS },
+  read: { colors: boolean; encrypted: boolean; options: typeof CHOICES } = {
+    colors: false,
+    encrypted: false,
+    options: CHOICES,
+  },
 ) {
   const sent: Sent[] = [];
   vi.stubGlobal(
@@ -92,9 +97,7 @@ function stubServer(
           ),
         );
       if (url.endsWith('/options') && method === 'GET')
-        return Promise.resolve(
-          new Response(JSON.stringify({ data: { colors: false, options: CHOICES } })),
-        );
+        return Promise.resolve(new Response(JSON.stringify({ data: read })));
       if (url.includes('/api/crm/settings/fields/people')) {
         sent.push({
           method,
@@ -336,6 +339,27 @@ describe('CRMFieldSettings', () => {
     expect(
       within(dialog).getByRole<HTMLInputElement>('textbox', { name: 'Nome del campo Fonte' }).value,
     ).toBe('Canale');
+  });
+
+  it('offers a description for each choice, except on an encrypted field', async () => {
+    for (const encrypted of [false, true]) {
+      stubServer(true, { status: 200, body: {} }, undefined, {
+        colors: false,
+        encrypted,
+        options: CHOICES,
+      });
+      const dialog = await openFields();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Scelte di Fase cliente' }));
+      const choices = await within(dialog).findByRole('region', {
+        name: 'Impostazioni CRM: scelte di Fase cliente',
+      });
+      await within(choices).findByText('2 record');
+      expect(
+        within(choices).queryAllByRole('textbox', { name: /^Descrizione di/ }).length,
+        `encrypted: ${String(encrypted)}`,
+      ).toBe(encrypted ? 0 : 2);
+      cleanup();
+    }
   });
 
   it('edits a choice field’s choices in the dialog, then goes back to the fields', async () => {

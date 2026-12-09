@@ -19,7 +19,8 @@ use Illuminate\Http\Request;
  * removes in one transaction, refuses an option still in use unless its records move, refuses a
  * change made on a list someone else has changed since (`was`, `removed`), refuses a field with no
  * options, and lets only an Admin write (FieldsManage). `colors` says whether the field shows
- * its options' colours; a colour sent turns them on. Each option answers its description, or null.
+ * its options' colours; a colour sent turns them on. Each option answers its description, or null;
+ * `encrypted` says the field refuses descriptions, since its option names are ciphertext.
  * The pipeline's stages are the deals' `stage` field, also reached by its code.
  */
 final readonly class OptionsController
@@ -28,30 +29,27 @@ final readonly class OptionsController
 
     public function stages(Request $request): JsonResponse
     {
-        return $this->answer($this->stageField($request->user()));
+        return $this->answer($this->stageField($this->user($request)));
     }
 
     public function updateStages(Request $request, SetCustomFieldOptions $setOptions): JsonResponse
     {
-        return $this->apply($request, $setOptions, $this->stageField($request->user()));
+        return $this->apply($request, $setOptions, $this->stageField($this->user($request)));
     }
 
     public function index(Request $request, string $entity, string $field): JsonResponse
     {
-        return $this->answer($this->definition($request->user(), $entity, $field));
+        return $this->answer($this->definition($this->user($request), $entity, $field));
     }
 
     public function update(Request $request, string $entity, string $field, SetCustomFieldOptions $setOptions): JsonResponse
     {
-        return $this->apply($request, $setOptions, $this->definition($request->user(), $entity, $field));
+        return $this->apply($request, $setOptions, $this->definition($this->user($request), $entity, $field));
     }
 
     private function apply(Request $request, SetCustomFieldOptions $setOptions, CustomField $field): JsonResponse
     {
-        /** @var User $user */
-        $user = $request->user();
-
-        return $this->answer($setOptions->execute($user, $field, $request->only(['options', 'removed', 'replacements'])));
+        return $this->answer($setOptions->execute($this->user($request), $field, $request->only(['options', 'removed', 'replacements'])));
     }
 
     private function stageField(User $user): CustomField
@@ -71,6 +69,7 @@ final readonly class OptionsController
 
         return response()->json(['data' => [
             'colors' => (bool) ($field->settings->enable_option_colors ?? false),
+            'encrypted' => (bool) $field->settings->encrypted,
             'options' => $options->values(),
         ]]);
     }

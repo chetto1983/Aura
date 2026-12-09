@@ -35,8 +35,9 @@ export function CRMOptionHelp({
         align="end"
         aria-label={label}
         // Radix shifts a popover only along its side and flips it, so a cap taller than the room
-        // left on a phone would run off the screen; the available height bounds it too.
-        className="max-h-[min(60dvh,var(--radix-popover-content-available-height))] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto p-3"
+        // left on a phone would run off the screen; the available height bounds it too. Only the
+        // list scrolls, so the field's name and Chiudi stay in view.
+        className="flex max-h-[min(60dvh,var(--radix-popover-content-available-height))] w-[min(22rem,calc(100vw-2rem))] flex-col p-3"
         onOpenAutoFocus={(event) => {
           // The list can be longer than the popover: bring the chosen option into view.
           const current = (event.currentTarget as HTMLElement).querySelector(
@@ -45,7 +46,7 @@ export function CRMOptionHelp({
           current?.scrollIntoView({ block: 'nearest' });
         }}
       >
-        <div className="mb-2 flex items-center justify-between gap-2">
+        <div className="mb-2 flex shrink-0 items-center justify-between gap-2">
           <p className="text-sm font-medium">{field.name}</p>
           <Button
             type="button"
@@ -59,7 +60,7 @@ export function CRMOptionHelp({
             <X aria-hidden="true" />
           </Button>
         </div>
-        <dl className="grid gap-1">
+        <dl className="grid min-h-0 gap-1 overflow-y-auto">
           {options.map((option) => (
             <div
               key={option.id}
