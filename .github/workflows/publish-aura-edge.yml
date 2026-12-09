@@ -9,9 +9,14 @@ name: Publish Aura edge image
 # The small cloudflared supervisor publishes both amd64 and arm64.
 
 # The image carries no prose, so a prose-only push ships nothing: republishing it would only make
-# the appliance's updater restart aura for an identical binary. Filter as in ci.yml.
+# the appliance's updater restart aura for an identical binary. Filter as in ci.yml. The Monday
+# run below ships regardless: its point is the new week's packages, not a new binary.
 on:
   workflow_dispatch:
+  # Monday 02:07 UTC, ahead of security-scan.yml's 04:41: the scan reads `:edge`, and a push-only
+  # rebuild leaves it a week of Debian fixes behind (docs/superpowers/specs/2026-12-09-weekly-scan-354-design.md).
+  schedule:
+    - cron: "7 2 * * 1"
   push:
     branches: [master]
     paths:

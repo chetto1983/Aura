@@ -35,7 +35,13 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 
 FROM alpine:3.24
 
-RUN apk add --no-cache ca-certificates \
+# A cached RUN keeps the packages it installed. The builders pass scripts/apt_week.sh, so this
+# layer runs again once a week and takes the Alpine fixes the base tag lacks (busybox, libcrypto3,
+# libssl3: docs/superpowers/specs/2026-12-09-weekly-scan-354-design.md).
+ARG APT_WEEK=""
+
+RUN apk upgrade --no-cache \
+    && apk add --no-cache ca-certificates \
     && addgroup -S -g 65532 nonroot \
     && adduser -S -D -H -u 65532 -G nonroot nonroot
 
