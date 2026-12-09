@@ -225,8 +225,10 @@ plans 2 and 5.
 - The browser reaches Gofer at `/MailClient/` on the cockpit's own origin, through Caddy, with no
   path strip.
 - `GOFER_BASE_URL` carries that path.
-- Aura's MCP client dials `http://aura-gofer:8090/MailClient/mcp`.
-- `GOFER_TRUSTED_HOSTS` lists the cockpit's addresses, as well as `aura-gofer:8090`.
+- `/mcp`, its `.well-known` metadata and `/healthz` stay at Gofer's root, outside the path:
+  only Aura dials them, so the recipe URL `http://aura-gofer:8090/mcp` is unchanged.
+- `GOFER_TRUSTED_HOSTS` keeps only internal names (`aura-gofer:8090`). The browser's address
+  follows the request (section 10, "Every address").
 - Google's redirect is the relay.
 
 Plan 2, Task 1 replaces the loopback base URL above on the lab VM.
@@ -436,11 +438,21 @@ not in the repo, so the facts relied on here are copied below.
   - **A hostile mail body.** It runs in an opaque origin: `sandbox` without `allow-same-origin`
     (`internal/views/mailview.templ:1249`), with a strict CSP (`handler.go:2008`). This survives the
     path, measured.
+  - **Every other route that serves bytes from a mail** (read on 2026-12-09): attachment download
+    and preview, inline content, remote assets, message source, print, and avatars.
+    - Each sends a CSP carrying `sandbox`, plus `nosniff`. Opened top level, its content still runs
+      in an opaque origin.
+    - `serveMailFile` (`mail_file_response.go`) also downgrades anything that is not a raster image
+      to an `application/octet-stream` attachment.
+    - Plan 2 pins this with a table test over those routes.
   - **Injected markup cannot run script.** Gofer's CSP is `script-src 'self'`, so no inline script
     and no inline handler.
-  - **Injected htmx attributes cannot reach the cockpit's API.** `basepath.js` refuses any request
-    by Gofer's code outside `/MailClient/`. Those attributes are the remaining gadget: they make
-    requests without script.
+  - **Injected htmx attributes cannot reach the cockpit's API.** Those attributes are the remaining
+    gadget: they make requests without script.
+    - `basepath.js` re-roots every root path that Gofer's code requests under `/MailClient/`, so it
+      lands on Gofer.
+    - It refuses an absolute same-origin URL outside the path.
+    - The cockpit's API never receives a request from Gofer's code.
 - **Accepted by the operator on 2026-12-09:** a real script bug in Gofer's own JS could act as the
   person in the cockpit.
 - **No longer needed:** `GOFER_FRAME_ANCESTORS`. Gofer's stock `frame-ancestors 'self'` admits the
@@ -459,6 +471,15 @@ not in the repo, so the facts relied on here are copied below.
   - A request without a session gets Aura's 401 or the redirect to the login page.
   - Caddy strips any client-sent `X-Aura-Identity` first; the signature makes a forged one useless
     anyway.
+  - On the hop to Gofer, Caddy also drops the cockpit's `__Host-authula*` cookies with
+    `header_up`, after `forward_auth` has read them. Gofer's server never holds the person's Aura
+    session. This is the same rule as the `:8444` proxy (prd.md §13).
+  - Minting reads the identity's profile from Postgres, and `forward_auth` fires on every asset,
+    so Aura caches the assertion per identity and reissues it when less than 60 s remain.
+- **Gofer's own admin.** A Gofer admin is not an Aura identity and owns no mailbox (section 9). In
+  edge mode, a request whose Host is a loopback name skips the edge and keeps Gofer's own sign-in.
+  That is the admin door plan 1 used: through an SSH tunnel to `127.0.0.1:8097`, for first-run
+  setup and private-host policy exceptions. Every other request without an assertion gets 401.
 - **The fork change.** In managed mode, a request carrying a valid assertion opens or rebinds the
   Gofer session to the user whose MCP identity has that `sub`, creating the user if missing
   (`EnsureExternalUser`).
@@ -470,10 +491,17 @@ not in the repo, so the facts relied on here are copied below.
   - the cost of a `forward_auth` call on every request, SSE included.
 
 **Every address of the cockpit.** One `GOFER_BASE_URL` names one origin. Gofer's Origin and
-Referer checks and its `PublicURL` links must instead follow the address the person used. The fork
-accepts the request's own origin when its host is one Caddy forwards for, listed in
-`GOFER_TRUSTED_HOSTS`, and builds `PublicURL` from it, so the Google relay state names the right
-callback. This was not measured in spike 3 (one origin only); plan 2 measures it on the VM by IP
+Referer checks and its `PublicURL` links must instead follow the address the person used.
+- **The rule.** In edge mode, the fork takes the public origin from the base URL's scheme plus the
+  request's `Host`. Origin and Referer must equal it, and `PublicURL` is built from it, so the
+  Google relay state names the right callback.
+- **Why not a list.** An IP install with on-demand TLS cannot list its addresses in advance, so
+  `GOFER_TRUSTED_HOSTS` is not used for this.
+- **DNS rebinding** stays contained by the edge: a foreign host carries no Aura cookie, so
+  `forward_auth` answers 401.
+- **Loopback hosts** take `http`.
+
+This was not measured in spike 3, which used one origin only. Plan 2 measures it on the VM, by IP
 and through the tunnel.
 
 **Gmail.** Google refuses to be framed: spike 2 measured `X-Frame-Options: DENY` and a 403.
@@ -506,17 +534,22 @@ Plan 2 measures these on the lab VM, and prd.md records them then.
    identity, adds an IMAP account through `add_account` and reads its inbox; a second identity
    sees nothing of it.
 2. **The mail inside the cockpit** (amended 2026-12-09: plans 2 and 5 merged; section 10).
-   1. **Gofer at `/MailClient/`, signed in by the edge.** Fork: the base path, the codemod and its
-      guard, and the edge assertion. Aura: Caddy's route and `forward_auth`, the assertion
-      endpoint, compose. Slice: on the lab VM, the person opens `/MailClient/` and is signed in
-      as their identity, with no Gofer password, and sees the account the agent added.
-   2. **"Posta" in the cockpit.** The surface's frame, and the inline-image fix. Slice: the inbox
-      opens in the cockpit by IP and through the tunnel, and an IMAP account is added from the
-      frame.
-   3. **Gmail.** The provider-app PUT (section 5), the relay's `/MailClient` path, and `_blank` with
+   1. **The base path.**
+      - Fork: the path, the codemod and its guard, and the mail-file header table test.
+      - Plan 1's minors, in a separate commit.
+      - Slice: the agent still reads mail, and `/MailClient/` renders under the path through the
+        loopback admin door.
+   2. **Signed in by the edge.**
+      - Fork: edge mode.
+      - Aura: the assertion endpoint with its cache, Caddy's route, compose.
+      - Slice: the person opens `/MailClient/` by IP and through the tunnel and is signed in as
+        their identity.
+   3. **"Posta" in the cockpit.** The surface's frame, the inline-image fix and the escape crawl.
+      Slice: an IMAP account is added from the frame.
+   4. **Gmail.** The provider-app PUT (section 5), the relay's `/MailClient` path, and `_blank` with
       the closing landing. Slice: Gmail linked from the frame, then read by the agent.
-   4. **Outlook,** linked from the frame through the device code, folded into an earlier task if
-      it needs no code.
+   5. **Outlook and the closing run,** with no code if the device code already uses the pushed
+      app.
 
    The plan 1 minors carried in that plan's closing status go into the task whose files they
    touch.
