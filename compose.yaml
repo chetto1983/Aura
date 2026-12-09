@@ -1515,7 +1515,7 @@ services:
   # runs; the `mail` recipe is installed per identity and is not default-on, because the PIM above
   # serves mail until Gofer replaces it. Pinned to a fork tag and its digest.
   aura-gofer:
-    image: ${AURA_GOFER_DEV_IMAGE:-ghcr.io/chetto1983/gofer:0.25.0-aura.5@sha256:87e5edb6c385e55d2dbae6769fff26a9ecac2b2518710a809d8c280d5acfa2e7}
+    image: ${AURA_GOFER_DEV_IMAGE:-ghcr.io/chetto1983/gofer:0.25.0-aura.6@sha256:b13ec1c3c503c42f12982cc045365efe5ebc8138e05468a10f1158826043aee2}
     pull_policy: ${AURA_GOFER_PULL_POLICY:-missing}
     container_name: aura-gofer
     restart: unless-stopped

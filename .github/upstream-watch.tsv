@@ -10,7 +10,7 @@
 # llama.cpp: the release the compose bNNNN builds sit on (b11960 is v0.8.0, commit 8642541b). To
 #   move it, follow docs/dependency-updates.md.
 # gofer-upstream: the parent of chetto1983/gofer, whose `aura` branch the aura-gofer image is built
-#   from. The fork sits on 1d17c00 (2026-12-07), merged and reviewed; the row goes red again when
+#   from. The fork sits on 69f58f0 (2026-12-09), merged and reviewed; the row goes red again when
 #   upstream moves.
 # relaticle: the team CRM docker/aura-crm builds on. Dependabot moves its minors and patches and
 #   ignores majors, so a new release turns this row red until it is reviewed: the release notes, the
@@ -22,6 +22,6 @@ pim-upstream	MarimerLLC/adjutant	commit	main	fb9421345ca62bc0ec84592ee0ebed08f3f
 whatsapp-upstream	lharries/whatsapp-mcp	commit	main	7d6a06dcdce1f01dfb24f60e1030d5efba9f3b88
 whatsmeow	tulir/whatsmeow	commit	main	f669d7f55764df4aa99d7fa06eb01fb802ceffe2
 llama.cpp	ggml-org/llama.cpp	release	-	v0.8.0
-gofer-upstream	cristianadrielbraun/gofer	commit	master	1d17c0004a9c5035da66352b36f5a56d419db76d
+gofer-upstream	cristianadrielbraun/gofer	commit	master	69f58f01f7d07b1afe409f29d70fab57b5df77a2
 relaticle	relaticle/relaticle	release	-	v3.15.1
 autoheal	willfarrell/docker-autoheal	commit	main	f535158fbafcc34b2329249b5eaa1f3224cf9a32
