@@ -10,4 +10,11 @@ return [
         'people' => 'Persone',
         'opportunities' => 'Opportunità',
     ],
+    'update' => [
+        'security_heading' => 'Relaticle :latest corregge un problema di sicurezza',
+        'security_description' => 'Questo server usa la versione :current. Aggiorna presto per avere la correzione.',
+        'heading' => 'È disponibile Relaticle :latest',
+        'description' => 'Questo server usa la versione :current.',
+        'upgrade' => 'Come aggiornare',
+    ],
 ];

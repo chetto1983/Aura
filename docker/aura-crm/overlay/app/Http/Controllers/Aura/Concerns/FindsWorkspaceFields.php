@@ -7,9 +7,11 @@ namespace App\Http\Controllers\Aura\Concerns;
 use App\Models\CustomField;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
-use Relaticle\CustomFields\Models\Scopes\CustomFieldsActivableScope;
+use Relaticle\CustomAttributes\Models\Scopes\ActivableScope;
+use Relaticle\CustomAttributes\Models\Scopes\TenantScope;
 
-/** The caller's workspace's custom fields of one entity, hidden ones included. */
+/** The caller's workspace's custom fields of one entity, hidden ones included. The workspace is
+ * named explicitly, so the tenant scope goes too, as Relaticle asks of such readers (#1335). */
 trait FindsWorkspaceFields
 {
     /** @return Builder<CustomField> */
@@ -19,7 +21,7 @@ trait FindsWorkspaceFields
         abort_if($workspaceId === null, 404);
 
         return CustomField::query()
-            ->withoutGlobalScope(CustomFieldsActivableScope::class)
+            ->withoutGlobalScopes([ActivableScope::class, TenantScope::class])
             ->where('tenant_id', $workspaceId)
             ->where('entity_type', $entity);
     }

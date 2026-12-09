@@ -14,7 +14,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Collection;
-use Relaticle\CustomFields\Support\CurrencyProvider;
+use Relaticle\CustomAttributes\Support\CurrencyProvider;
 
 /**
  * An entity's custom fields for Aura's "Impostazioni CRM": every field, hidden ones included, with

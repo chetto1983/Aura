@@ -62,8 +62,8 @@ return [
         ],
         'delete_account' => [
             'title' => 'Elimina account',
-            'description' => 'Elimina definitivamente il tuo account dopo un periodo di tolleranza di 30 giorni.',
-            'notice' => 'Il tuo profilo e il tuo account di accesso verranno eliminati definitivamente dopo 30 giorni. Verranno eliminati anche gli spazi di lavoro di cui fai parte solo tu, compresi i loro dati CRM. I record negli spazi di lavoro condivisi resteranno, senza il tuo profilo. Accedi prima della data di eliminazione per annullarla.',
+            'description' => 'Elimina definitivamente il tuo account dopo un periodo di tolleranza di :days giorni.',
+            'notice' => 'Il tuo profilo e il tuo account di accesso verranno eliminati definitivamente dopo :days giorni. Verranno eliminati anche gli spazi di lavoro di cui fai parte solo tu, compresi i loro dati CRM. I record negli spazi di lavoro condivisi resteranno, senza il tuo profilo. Accedi prima della data di eliminazione per annullarla.',
             'confirm_email_label' => 'Digita l\'email del tuo account per confermare',
             'confirm_email_mismatch' => 'Non corrisponde all\'email del tuo account.',
         ],
@@ -166,7 +166,7 @@ return [
     ],
     'modals' => [
         'delete_account' => [
-            'notice' => 'Il tuo profilo e il tuo account di accesso verranno eliminati dopo 30 giorni. Verranno eliminati anche gli spazi di lavoro di cui fai parte solo tu. I record degli spazi di lavoro condivisi resteranno. Accedi prima della data di eliminazione per annullarla.',
+            'notice' => 'Il tuo profilo e il tuo account di accesso verranno eliminati dopo :days giorni. Verranno eliminati anche gli spazi di lavoro di cui fai parte solo tu. I record degli spazi di lavoro condivisi resteranno. Accedi prima della data di eliminazione per annullarla.',
         ],
         'log_out_other_browsers' => [
             'title' => 'Esci dalle altre sessioni del browser',

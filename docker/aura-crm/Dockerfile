@@ -3,15 +3,15 @@
 # docs/superpowers/plans/2026-12-05-crm-relaticle-serves-aura-identities.md).
 #
 # The published image, pinned by digest, with Aura's files laid over it: no Composer or npm
-# build. Its labels name version 3.14.2 and revision 51a5b84; Dependabot moves the digest in
-# its own group (relaticle). aura.patch edits eleven upstream files and is applied with no fuzz,
+# build. Its labels name version 3.15.1 and revision 7081b2c; Dependabot moves the digest in
+# its own group (relaticle). aura.patch edits twelve upstream files and is applied with no fuzz,
 # so a bump that moved them fails here, which is the signal to look. lang_parity.php fails it
 # the same way when the bump's English outgrows the Italian in overlay/lang (Task 2).
 #
 # AGPLv3 §13: the corresponding source is the upstream revision above plus this directory.
 # Built from the repository root, as compose.yaml, publish-aura-edge.yml and
 # scripts/publish_images.sh build every image of Aura's own.
-FROM ghcr.io/relaticle/relaticle:3.14.2@sha256:4618f296fc6917286fd0a24cf3f1a47757c6d79afa1ed1180674ecbca7649e7d
+FROM ghcr.io/relaticle/relaticle:3.15.1@sha256:1eabf2f7ed4208053643e52559d371bf6ab114a4cafabfa908b2a9a71f8bd793
 
 # Debian's fixes reach the image only through a rebuild: the digest carries the packages of the day
 # it was published (Trivy, 2026-12-05: 93 fixable HIGH in krb5, openssl, zstd and the like, none in

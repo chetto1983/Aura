@@ -15,7 +15,9 @@ return [
         'submit' => 'Continua senza associare',
         'back' => 'Torna indietro',
         'or' => ' o ',
-        'warning' => "Per evitare di creare record duplicati, associa una colonna che identifichi in modo univoco ogni record.\n\nPer :entity, associa una colonna :fields.",
+        'warning' => 'Per evitare di creare record duplicati, associa una colonna che identifichi in modo univoco ogni record.
+
+Per :entity, associa una colonna :fields.',
     ],
     'start_import' => [
         'heading' => 'Avvia importazione',

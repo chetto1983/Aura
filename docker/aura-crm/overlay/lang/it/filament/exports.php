@@ -20,6 +20,8 @@ return [
         'contact_person' => 'Referente',
         'notes_count' => 'Numero di note',
         'tasks_count' => 'Numero di attività',
+        'person_name' => 'Nome',
+        'title' => 'Qualifica',
     ],
     'notifications' => [
         'completed' => [

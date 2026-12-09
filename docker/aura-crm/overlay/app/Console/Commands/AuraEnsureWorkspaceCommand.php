@@ -15,8 +15,7 @@ use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Relaticle\CustomFields\Facades\Entities;
-use Relaticle\CustomFields\Services\Visibility\BackendVisibilityService;
+use Relaticle\CustomAttributes\Facades\Entities;
 
 /**
  * The team workspace every Aura identity joins, made once through Relaticle's own action, so its
@@ -77,7 +76,6 @@ final class AuraEnsureWorkspaceCommand extends Command
                     CustomField::query()->withoutGlobalScopes()->whereKey($field->getKey())->update(['sort_order' => $index + 1]);
                 }
             });
-            BackendVisibilityService::clearCache($entityType);
             CustomFieldSchemaCache::forget($workspace->getKey(), $entityType);
             $this->info("Ordered the {$entityType} fields.");
         }

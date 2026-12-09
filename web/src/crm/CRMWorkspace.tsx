@@ -45,7 +45,7 @@ import './crm.css';
 /** Relaticle's source, which AGPLv3 §13 asks the cockpit to offer beside the CRM it serves: the
  * upstream release docker/aura-crm's FROM pins, and the overlay Aura builds on it.
  * CRMWorkspace.test.tsx fails when RELATICLE_VERSION and the pin part. */
-const RELATICLE_VERSION = '3.14.2';
+const RELATICLE_VERSION = '3.15.1';
 const UPSTREAM_SOURCE = `https://github.com/relaticle/relaticle/tree/v${RELATICLE_VERSION}`;
 const OVERLAY_SOURCE = 'https://github.com/chetto1983/aura/tree/master/docker/aura-crm';
 

@@ -11,7 +11,7 @@ return [
     'plural_card_label' => 'Record',
     'cards_pagination' => ':current di :total :cards',
     'all_cards_loaded' => 'Caricamento completato: :total :cards',
-    'add_card' => 'Aggiungi :card',
+    'add_card' => 'Aggiungi :Card',
     'limit_reached' => 'Limite raggiunto',
     'unknown_column' => 'Questa colonna non è più nella bacheca. Ricarica per vedere gli ultimi aggiornamenti.',
     'unknown_card' => 'Questa scheda non è più nella bacheca. Ricarica per vedere gli ultimi aggiornamenti.',

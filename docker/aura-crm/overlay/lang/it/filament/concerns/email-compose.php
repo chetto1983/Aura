@@ -53,10 +53,6 @@ return [
         'body' => [
             'label' => 'Corpo',
         ],
-        'scheduled_for' => [
-            'label' => 'Data di invio',
-            'helper_text' => 'Lascia vuoto per inviare con 5 secondi di tempo per annullare.',
-        ],
         'signature' => [
             'label' => 'Firma',
             'placeholder' => 'Nessuna firma',

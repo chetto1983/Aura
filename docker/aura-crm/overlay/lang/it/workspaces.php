@@ -35,10 +35,12 @@ return [
         'update_workspace_name' => [
             'title' => 'Nome dello spazio di lavoro',
             'description' => 'Il nome dello spazio di lavoro e le informazioni sul proprietario.',
+            'read_only' => 'Solo il proprietario dello spazio di lavoro può cambiare il nome e l\'URL.',
         ],
         'update_workspace_logo' => [
             'title' => 'Logo dello spazio di lavoro',
             'description' => 'Il tuo logo compare nel selettore degli spazi di lavoro, negli inviti e nella pagina dell\'invito.',
+            'read_only' => 'Solo il proprietario dello spazio di lavoro può cambiare il logo.',
         ],
         'assistant' => [
             'description' => 'Scegli cosa può fare :assistant, l\'assistente IA integrato, per i membri di questo spazio di lavoro.',
@@ -57,8 +59,12 @@ return [
         'delete_workspace' => [
             'title' => 'Elimina spazio di lavoro',
             'description' => 'Programma l\'eliminazione di questo spazio di lavoro.',
-            'notice' => 'Eliminando questo spazio di lavoro ne programmi la rimozione definitiva dopo un periodo di tolleranza di 30 giorni. Puoi annullare l\'eliminazione in qualsiasi momento prima di allora. Trascorso il periodo di tolleranza, tutte le risorse e i dati verranno eliminati definitivamente.',
+            'notice' => 'Eliminando questo spazio di lavoro ne programmi la rimozione definitiva dopo un periodo di tolleranza di :days giorni. Puoi annullare l\'eliminazione in qualsiasi momento prima di allora. Trascorso il periodo di tolleranza, tutte le risorse e i dati verranno eliminati definitivamente.',
             'scheduled_notice' => 'L\'eliminazione di questo spazio di lavoro è programmata per il :date.',
+        ],
+        'leave_workspace' => [
+            'title' => 'Abbandona lo spazio di lavoro',
+            'description' => 'Perdi l\'accesso a questo spazio di lavoro finché qualcuno non ti invita di nuovo.',
         ],
     ],
     'actions' => [
@@ -71,6 +77,7 @@ return [
         'compare_roles_help_link' => 'Leggi il dettaglio completo',
         'remove_workspace_member' => 'Rimuovi',
         'leave_workspace' => 'Abbandona',
+        'leave_this_workspace' => 'Abbandona lo spazio di lavoro',
         'resend_workspace_invitation' => 'Invia di nuovo',
         'revoke_workspace_invitation' => 'Revoca',
         'delete_workspace' => 'Elimina spazio di lavoro',
@@ -141,7 +148,7 @@ return [
             'mailbox_notice' => ':name perde l\'accesso a questo spazio di lavoro. Le caselle di posta che ha collegato qui vengono scollegate e le loro email vengono nascoste a tutti.',
         ],
         'delete_workspace' => [
-            'notice' => 'L\'eliminazione dello spazio di lavoro verrà programmata. Avrai 30 giorni per annullarla prima che tutti i dati vengano eliminati definitivamente.',
+            'notice' => 'L\'eliminazione dello spazio di lavoro verrà programmata. Avrai :days giorni per annullarla prima che tutti i dati vengano eliminati definitivamente.',
         ],
         'cancel_deletion' => [
             'heading' => 'Annullare l\'eliminazione dello spazio di lavoro?',
@@ -249,17 +256,21 @@ return [
         'unknown' => 'Sconosciuto',
         'owner' => [
             'label' => 'Proprietario',
+            'plural' => 'proprietari',
         ],
         'admin' => [
             'label' => 'Amministratore',
+            'plural' => 'amministratori',
             'description' => 'Gestisce membri, attributi personalizzati e impostazioni email. Può eliminare definitivamente i record',
         ],
         'member' => [
             'label' => 'Membro',
+            'plural' => 'membri',
             'description' => 'Crea e modifica i record e può eliminarli spostandoli nel cestino',
         ],
         'viewer' => [
             'label' => 'Visualizzatore',
+            'plural' => 'visualizzatori',
             'description' => 'Vede tutto e non modifica nulla',
         ],
     ],

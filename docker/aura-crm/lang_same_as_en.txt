@@ -13,10 +13,8 @@
 :record: :message
 :weekday,
 API
-ASCII
 Account
 App
-Array
 Auto
 CC
 Cc
@@ -29,20 +27,19 @@ Cloud Scale
 Email
 Enterprise
 File
+GB
 Gemini
 GitHub
 Google
 Home
 ICP
 ID
-IP
-IPv4
-IPv6
 Inbound
-JSON
+KB
 Lime
 Link
 LinkedIn
+MB
 MCP
 Magenta
 Marketing
@@ -62,17 +59,12 @@ Reddit
 Scale
 Term sheet
 Token
-URL
-UUID
 X.com
 YouTube
 cc
 email
 example.com
-heroicon-m-magnifying-glass
-heroicon-o-cube
-heroicon-o-rectangle-group
-heroicon-o-squares-plus
+lucide-box
 maya@acme.com, leo@acme.com
 name@company.com, teammate@company.com
 noisy@example.com

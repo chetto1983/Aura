@@ -1577,6 +1577,10 @@ services:
       # The currency of an amount field that sets none, as the locale above: Relaticle's own default
       # is USD. Each field's currency is chosen in the cockpit ("Impostazioni CRM", Campi).
       CUSTOM_FIELDS_DEFAULT_CURRENCY: EUR
+      # Relaticle 3.15's scheduler would post an instance id and its version to relaticle.com each
+      # day, for a notice only its admin panel shows, which no identity opens. Aura's updater and
+      # Dependabot already follow Relaticle's releases.
+      RELATICLE_UPDATE_CHECK: "false"
       # Laravel encrypts cookies and encrypted columns with it, so it is generated once and kept
       # (scripts/install_env.sh, scripts/appliance_posture.sh).
       APP_KEY: ${AURA_CRM_APP_KEY:-}

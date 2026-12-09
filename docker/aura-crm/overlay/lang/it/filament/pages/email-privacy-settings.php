@@ -14,6 +14,7 @@ return [
         'save' => 'Salva',
     ],
     'visibility' => [
+        'invalid_domain' => '":domain" non è un dominio. Inseriscine uno come acme.com.',
         'heading' => 'Visibilità delle email',
         'description' => 'Nascondi le email e gli eventi del calendario che coinvolgono determinati contatti, ovunque in Relaticle.',
         'add' => 'Aggiungi contatti',

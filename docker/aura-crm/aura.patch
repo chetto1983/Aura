@@ -1,54 +1,5 @@
-diff -ru a/bootstrap/providers.php b/bootstrap/providers.php
---- a/bootstrap/providers.php
-+++ b/bootstrap/providers.php
-@@ -3,6 +3,7 @@
- declare(strict_types=1);
- 
- use App\Providers\AppServiceProvider;
-+use App\Providers\AuraServiceProvider;
- use App\Providers\Filament\AppPanelProvider;
- use App\Providers\FortifyServiceProvider;
- use App\Providers\HealthServiceProvider;
-@@ -19,6 +20,7 @@
- 
- return [
-     AppServiceProvider::class,
-+    AuraServiceProvider::class,
-     AppPanelProvider::class,
-     FortifyServiceProvider::class,
-     HealthServiceProvider::class,
-diff -ru a/routes/ai.php b/routes/ai.php
---- a/routes/ai.php
-+++ b/routes/ai.php
-@@ -19,7 +19,7 @@
- 
- $mcpDomain = config('app.mcp_domain');
- $mcpPath = $mcpDomain ? '/' : '/mcp';
--$mcpMiddleware = [ValidateMcpOrigin::class, 'auth:sanctum,api', SetApiWorkspaceContext::class, 'throttle:mcp', EnsureHostedWorkspaceAccess::class];
-+$mcpMiddleware = [ValidateMcpOrigin::class, 'auth:aura,sanctum', SetApiWorkspaceContext::class, 'throttle:mcp', EnsureHostedWorkspaceAccess::class];
- 
- Route::middleware('throttle:mcp-oauth')->group(static fn () => Mcp::oauthRoutes());
- 
-diff -ru a/routes/api.php b/routes/api.php
---- a/routes/api.php
-+++ b/routes/api.php
-@@ -20,7 +20,7 @@
- use Illuminate\Support\Facades\Route;
- 
- Route::prefix('v1')
--    ->middleware([ForceJsonResponse::class, 'auth:sanctum,api', SetApiWorkspaceContext::class, 'throttle:api', EnsureTokenHasAbility::class, SetCurrentSource::class.':api', EnsureHostedWorkspaceAccess::class])
-+    ->middleware([ForceJsonResponse::class, 'auth:aura,sanctum', SetApiWorkspaceContext::class, 'throttle:api', EnsureTokenHasAbility::class, SetCurrentSource::class.':api', EnsureHostedWorkspaceAccess::class])
-     ->group(function (): void {
-         Route::get('user', function (Request $request) {
-             return new UserResource($request->user());
-@@ -41,4 +41,6 @@
-         }
- 
-         Route::get('custom-fields', [CustomFieldsController::class, 'index'])->name('custom-fields.index');
-+
-+        require __DIR__.'/aura.php';
-     });
-diff -ru a/app/Concerns/ResolvesUpsertMatch.php b/app/Concerns/ResolvesUpsertMatch.php
+diff --git a/app/Concerns/ResolvesUpsertMatch.php b/app/Concerns/ResolvesUpsertMatch.php
+index 61d4b7f44..19ada4702 100644
 --- a/app/Concerns/ResolvesUpsertMatch.php
 +++ b/app/Concerns/ResolvesUpsertMatch.php
 @@ -8,6 +8,7 @@
@@ -59,7 +10,7 @@ diff -ru a/app/Concerns/ResolvesUpsertMatch.php b/app/Concerns/ResolvesUpsertMat
  use App\Support\CustomFields\CanonicalValue;
  use Closure;
  use Illuminate\Contracts\Cache\LockTimeoutException;
-@@ -71,7 +72,13 @@
+@@ -71,7 +72,13 @@ public function messages(): array
      /** @return array<string, mixed> */
      public function upsertData(?Model $matched): array
      {
@@ -74,7 +25,7 @@ diff -ru a/app/Concerns/ResolvesUpsertMatch.php b/app/Concerns/ResolvesUpsertMat
  
          // A record a concurrent upsert created since validation keeps its own values for the match field.
          if ($matched instanceof Model && $this->storesMatchValue) {
-@@ -95,6 +102,7 @@
+@@ -95,6 +102,7 @@ protected function matchRules(): array
      {
          return [
              'match' => ['required', 'array'],
@@ -82,7 +33,7 @@ diff -ru a/app/Concerns/ResolvesUpsertMatch.php b/app/Concerns/ResolvesUpsertMat
              'match.field' => ['required', 'string', Rule::in($this->matchableFields()->keys()->all())],
              'match.value' => ['required', 'string', 'max:'.self::MAX_MATCH_VALUE_LENGTH],
          ];
-@@ -177,8 +185,43 @@
+@@ -177,8 +185,43 @@ private function submittedMatchValue(): ?string
          return is_string($value) && mb_strlen($value) <= self::MAX_MATCH_VALUE_LENGTH ? $value : null;
      }
  
@@ -127,7 +78,7 @@ diff -ru a/app/Concerns/ResolvesUpsertMatch.php b/app/Concerns/ResolvesUpsertMat
      {
          return once(fn (): Collection => CustomField::query()
              ->withoutGlobalScopes()
-@@ -186,11 +229,17 @@
+@@ -186,11 +229,17 @@ private function matchableFields(): Collection
              ->where('entity_type', $this->entity()->value)
              ->active()
              ->get()
@@ -147,10 +98,104 @@ diff -ru a/app/Concerns/ResolvesUpsertMatch.php b/app/Concerns/ResolvesUpsertMat
 +            )));
      }
  }
-diff -ru a/app/Support/ActivityLog/StampsActivity.php b/app/Support/ActivityLog/StampsActivity.php
+diff --git a/app/Listeners/CreateWorkspaceCustomFields.php b/app/Listeners/CreateWorkspaceCustomFields.php
+index fbc0b18d4..fe129e821 100644
+--- a/app/Listeners/CreateWorkspaceCustomFields.php
++++ b/app/Listeners/CreateWorkspaceCustomFields.php
+@@ -29,7 +29,7 @@
+ final readonly class CreateWorkspaceCustomFields
+ {
+     /** @var array<class-string, class-string> */
+-    private const array MODEL_ENUM_MAP = [
++    public const array MODEL_ENUM_MAP = [
+         Company::class => CompanyCustomField::class,
+         Opportunity::class => OpportunityCustomField::class,
+         Note::class => NoteCustomField::class,
+@@ -54,8 +54,10 @@ private function seedDefaultFields(Workspace $workspace): void
+         foreach (self::MODEL_ENUM_MAP as $modelClass => $enumClass) {
+             $entityType = Entities::getEntity($modelClass)?->getAlias() ?? $modelClass;
+ 
+-            foreach ($enumClass::cases() as $enum) {
+-                $field = $this->fieldRow($workspace, $entityType, $enum, $now);
++            foreach ($enumClass::cases() as $position => $enum) {
++                // Aura: each field takes its place in the enum, so a field added later
++                // (CreateCustomField: max + 1) lands after them, not before a NULL.
++                $field = [...$this->fieldRow($workspace, $entityType, $enum, $now), 'sort_order' => $position + 1];
+                 $fields[] = $field;
+ 
+                 array_push($options, ...FieldOptionRows::build(
+diff --git a/app/Mcp/Schema/CustomFieldSchema.php b/app/Mcp/Schema/CustomFieldSchema.php
+index d37152f7a..f8104eb71 100644
+--- a/app/Mcp/Schema/CustomFieldSchema.php
++++ b/app/Mcp/Schema/CustomFieldSchema.php
+@@ -63,6 +63,9 @@ public function fields(User $user, CrmEntity $entity): stdClass
+                 ->active()
+                 ->select('id', 'entity_type', 'code', 'name', 'type')
+                 ->with(['options:id,custom_field_id,name'])
++                // Aura: withoutGlobalScopes() drops SortOrderScope too, so the fields came in
++                // the table's order, not the one the panel shows.
++                ->orderBy('sort_order')
+                 ->get();
+ 
+             return $this->format($fields);
+diff --git a/app/Mcp/Tools/ListActivityTool.php b/app/Mcp/Tools/ListActivityTool.php
+index 0616ee546..d18249bc6 100644
+--- a/app/Mcp/Tools/ListActivityTool.php
++++ b/app/Mcp/Tools/ListActivityTool.php
+@@ -261,6 +261,7 @@ private function entry(User $user, array $group): ?array
+         $subjectType = (string) $base->subject_type;
+         $subjectId = (string) $base->subject_id;
+         $entity = CrmEntity::tryFrom($subjectType);
++        $properties = $this->mergedProperties($group);
+ 
+         return [
+             'at' => $this->occurredAt($user, $base)->toIso8601String(),
+@@ -275,7 +276,9 @@ private function entry(User $user, array $group): ?array
+                     ? $this->urls->build($entity, $subjectId, $user->currentWorkspace)
+                     : null,
+             ],
+-            'changes' => $this->changes($this->mergedProperties($group)),
++            'changes' => $this->changes($properties),
++            // Aura's agent run behind the save, null for a person's own click (StampsActivity).
++            'aura' => is_array($properties['aura'] ?? null) ? $properties['aura'] : null,
+         ];
+     }
+ 
+diff --git a/app/Mcp/Tools/SearchTool.php b/app/Mcp/Tools/SearchTool.php
+index ee253e4d2..f42de1009 100644
+--- a/app/Mcp/Tools/SearchTool.php
++++ b/app/Mcp/Tools/SearchTool.php
+@@ -84,7 +84,7 @@ public function handle(Request $request): Response|ResponseFactory
+             return Response::error('No workspace is bound to this token.');
+         }
+ 
+-        /** @var array<int, array{type: string, url: string, title: string, snippet: string}> $results */
++        /** @var array<int, array{type: string, url: string, title: string, snippet: string, subtitle: string}> $results */
+         $results = [];
+ 
+         /** @var array<string, bool> $truncated */
+@@ -106,6 +106,7 @@ public function handle(Request $request): Response|ResponseFactory
+                 ->orderBy($field)
+                 ->orderBy('id')
+                 ->limit($limit + 1)
++                ->when(in_array($entity, [CrmEntity::People, CrmEntity::Opportunity], true), fn (Builder $builder): Builder => $builder->with('company:id,name'))
+                 ->get();
+ 
+             $truncated[$type] = $hits->count() > $limit;
+@@ -128,6 +129,8 @@ public function handle(Request $request): Response|ResponseFactory
+                     'url' => $url,
+                     'title' => $title,
+                     'snippet' => mb_substr($title, 0, 140),
++                    // Aura: the company a person or a deal belongs to, so two hits that share a name can be told apart.
++                    'subtitle' => in_array($entity, [CrmEntity::People, CrmEntity::Opportunity], true) ? (string) $hit->getRelationValue('company')?->getAttribute('name') : '',
+                 ];
+             }
+         }
+diff --git a/app/Support/ActivityLog/StampsActivity.php b/app/Support/ActivityLog/StampsActivity.php
+index 00bb9f4b0..748a9f0ce 100644
 --- a/app/Support/ActivityLog/StampsActivity.php
 +++ b/app/Support/ActivityLog/StampsActivity.php
-@@ -36,6 +36,12 @@
+@@ -36,6 +36,12 @@ public static function apply(ActivityContract $activity): void
          $activity->properties = ($activity->properties ?? new Collection)
              ->put(Activity::SOURCE_PROPERTY, CurrentSource::get()->value);
  
@@ -163,70 +208,11 @@ diff -ru a/app/Support/ActivityLog/StampsActivity.php b/app/Support/ActivityLog/
          $administratorId = resolve(Impersonator::class)->administratorId(request())
              ?? Context::getHidden('impersonated_by');
  
-diff -ru a/app/Mcp/Tools/ListActivityTool.php b/app/Mcp/Tools/ListActivityTool.php
---- a/app/Mcp/Tools/ListActivityTool.php
-+++ b/app/Mcp/Tools/ListActivityTool.php
-@@ -261,6 +261,7 @@
-         $subjectType = (string) $base->subject_type;
-         $subjectId = (string) $base->subject_id;
-         $entity = CrmEntity::tryFrom($subjectType);
-+        $properties = $this->mergedProperties($group);
- 
-         return [
-             'at' => $this->occurredAt($user, $base)->toIso8601String(),
-@@ -275,7 +276,9 @@
-                     ? $this->urls->build($entity, $subjectId, $user->currentWorkspace)
-                     : null,
-             ],
--            'changes' => $this->changes($this->mergedProperties($group)),
-+            'changes' => $this->changes($properties),
-+            // Aura's agent run behind the save, null for a person's own click (StampsActivity).
-+            'aura' => is_array($properties['aura'] ?? null) ? $properties['aura'] : null,
-         ];
-     }
- 
-diff -ru a/app/Listeners/CreateWorkspaceCustomFields.php b/app/Listeners/CreateWorkspaceCustomFields.php
---- a/app/Listeners/CreateWorkspaceCustomFields.php
-+++ b/app/Listeners/CreateWorkspaceCustomFields.php
-@@ -30,7 +30,7 @@
- final readonly class CreateWorkspaceCustomFields
- {
-     /** @var array<class-string, class-string> */
--    private const array MODEL_ENUM_MAP = [
-+    public const array MODEL_ENUM_MAP = [
-         Company::class => CompanyCustomField::class,
-         Opportunity::class => OpportunityCustomField::class,
-         Note::class => NoteCustomField::class,
-@@ -57,8 +57,10 @@
-             $entityType = Entities::getEntity($modelClass)?->getAlias() ?? $modelClass;
-             $entityTypes[] = $entityType;
- 
--            foreach ($enumClass::cases() as $enum) {
--                $field = $this->fieldRow($workspace, $entityType, $enum, $now);
-+            foreach ($enumClass::cases() as $position => $enum) {
-+                // Aura: each field takes its place in the enum, so a field added later
-+                // (CreateCustomField: max + 1) lands after them, not before a NULL.
-+                $field = [...$this->fieldRow($workspace, $entityType, $enum, $now), 'sort_order' => $position + 1];
-                 $fields[] = $field;
- 
-                 array_push($options, ...FieldOptionRows::build(
-diff -ru a/app/Mcp/Schema/CustomFieldSchema.php b/app/Mcp/Schema/CustomFieldSchema.php
---- a/app/Mcp/Schema/CustomFieldSchema.php
-+++ b/app/Mcp/Schema/CustomFieldSchema.php
-@@ -64,6 +64,9 @@
-                 ->active()
-                 ->select('id', 'entity_type', 'code', 'name', 'type', 'validation_rules')
-                 ->with(['options:id,custom_field_id,name'])
-+                // Aura: withoutGlobalScopes() drops SortOrderScope too, so the fields came in
-+                // the table's order, not the one the panel shows.
-+                ->orderBy('sort_order')
-                 ->get();
- 
-             return $this->format($fields);
-diff -ru a/app/Support/CustomFieldDefinitionValidator.php b/app/Support/CustomFieldDefinitionValidator.php
+diff --git a/app/Support/CustomFieldDefinitionValidator.php b/app/Support/CustomFieldDefinitionValidator.php
+index fae97939a..f594d4155 100644
 --- a/app/Support/CustomFieldDefinitionValidator.php
 +++ b/app/Support/CustomFieldDefinitionValidator.php
-@@ -60,7 +60,7 @@
+@@ -61,7 +61,7 @@ public static function forCreate(User $user, array $data, int $proposedAlongside
              'name' => ['required', 'string', 'max:'.self::NAME_MAX_LENGTH, self::uniqueNameIgnoringCase(
                  $tenantId,
                  $entityType,
@@ -235,8 +221,8 @@ diff -ru a/app/Support/CustomFieldDefinitionValidator.php b/app/Support/CustomFi
              )],
              'code' => ['nullable', 'string', 'max:50', 'alpha_dash', self::uniqueDefinition('code', $tenantId, $entityType)],
              'lookup_type' => ['nullable', $requiresLookupType ? 'required' : 'prohibited', 'string', Rule::in($lookupTypes)],
-@@ -68,20 +68,20 @@
-             'options.*.name' => ['required', 'string', 'max:255', 'distinct:ignore_case'],
+@@ -70,21 +70,21 @@ public static function forCreate(User $user, array $data, int $proposedAlongside
+             'options.*.color' => ['nullable', 'string', Rule::enum(OptionColor::class)],
              'settings' => ['nullable', 'array'],
          ], [
 -            'entity_type.in' => 'Invalid entity type ":input". Must be one of: '.implode(', ', CrmEntity::morphAliases()).'.',
@@ -252,7 +238,6 @@ diff -ru a/app/Support/CustomFieldDefinitionValidator.php b/app/Support/CustomFi
 -            'options.required' => "Field type \"{$type}\" requires at least one option.",
 -            'options.prohibited' => "Field type \"{$type}\" does not support options.",
 -            'options.max' => "Too many options. At most {$maxOptions} per field.",
--            'settings.array' => 'Pass `settings` as an object of setting names to values.',
 +            'entity_type.in' => __('Invalid entity type ":input". Must be one of: :allowed.', ['allowed' => implode(', ', CrmEntity::morphAliases())]),
 +            'type.in' => __('Field type ":input" cannot be created. Allowed types: :allowed.', ['allowed' => implode(', ', $creatableTypes)]),
 +            'name.required' => __('A field name is required.'),
@@ -266,11 +251,13 @@ diff -ru a/app/Support/CustomFieldDefinitionValidator.php b/app/Support/CustomFi
 +            'options.required' => __('Field type ":type" requires at least one option.', ['type' => $type]),
 +            'options.prohibited' => __('Field type ":type" does not support options.', ['type' => $type]),
 +            'options.max' => __('Too many options. At most :max per field.', ['max' => $maxOptions]),
+             'options.*.color.enum' => __('An option color must be one of the palette colors.'),
+-            'settings.array' => 'Pass `settings` as an object of setting names to values.',
 +            'settings.array' => __('Pass `settings` as an object of setting names to values.'),
          ] + self::optionNameMessages())->validate();
  
          $settings = $validated['settings'] ?? [];
-@@ -117,16 +117,16 @@
+@@ -120,16 +120,16 @@ public static function forUpdate(User $user, CustomField $field, array $data): a
  
          if ($field->isSystemDefined() && (array_key_exists('name', $data) || ($data['active'] ?? null) === false)) {
              throw ValidationException::withMessages([
@@ -290,7 +277,7 @@ diff -ru a/app/Support/CustomFieldDefinitionValidator.php b/app/Support/CustomFi
          }
  
          $settingRules = self::settingRules($field, $settings);
-@@ -138,7 +138,7 @@
+@@ -141,7 +141,7 @@ public static function forUpdate(User $user, CustomField $field, array $data): a
                  self::uniqueNameIgnoringCase(
                      $user->currentWorkspace->getKey(),
                      $entityType,
@@ -299,7 +286,7 @@ diff -ru a/app/Support/CustomFieldDefinitionValidator.php b/app/Support/CustomFi
                      $field->getKey(),
                  ),
              ],
-@@ -146,7 +146,7 @@
+@@ -149,7 +149,7 @@ public static function forUpdate(User $user, CustomField $field, array $data): a
              'settings' => ['sometimes', 'array'],
              ...$prefixedSettingRules,
          ], [
@@ -308,25 +295,31 @@ diff -ru a/app/Support/CustomFieldDefinitionValidator.php b/app/Support/CustomFi
              ...CustomFieldSettingsSchema::messages(),
          ], array_combine(array_keys($prefixedSettingRules), array_keys($settingRules)))->validate();
  
-@@ -197,12 +197,11 @@
+@@ -199,14 +199,19 @@ private static function settingRules(CustomField $field, array $settings): array
+         $unsupported = array_diff(array_keys($settings), array_keys($settingRules));
  
          if ($unsupported !== []) {
++            $names = implode(', ', array_keys($settingRules));
+             $accepted = match (true) {
+-                $settingRules === [] => 'It takes no settings.',
+-                isset($settingRules['allow_multiple']) => sprintf('It accepts: %s. max_values only applies alongside allow_multiple set to true in the same call.', implode(', ', array_keys($settingRules))),
+-                default => sprintf('It accepts: %s.', implode(', ', array_keys($settingRules))),
++                $settingRules === [] => __('It takes no settings.'),
++                isset($settingRules['allow_multiple']) => __('It accepts: :accepted. max_values only applies alongside allow_multiple set to true in the same call.', ['accepted' => $names]),
++                default => __('It accepts: :accepted.', ['accepted' => $names]),
+             };
+ 
              throw ValidationException::withMessages([
--                'settings' => sprintf(
--                    'A %s field does not accept: %s. It accepts: %s. Some settings only apply alongside another in the same call: max_values needs allow_multiple set to true, and list_toggleable_hidden needs visible_in_list set to true.',
--                    $field->type,
--                    implode(', ', $unsupported),
--                    implode(', ', array_keys($settingRules)),
--                ),
-+                'settings' => __('A :type field does not accept: :unsupported. It accepts: :accepted. Some settings only apply alongside another in the same call: max_values needs allow_multiple set to true, and list_toggleable_hidden needs visible_in_list set to true.', [
+-                'settings' => sprintf('A %s field does not accept: %s. %s', $field->type, implode(', ', $unsupported), $accepted),
++                'settings' => __('A :type field does not accept: :unsupported. :accepted', [
 +                    'type' => $field->type,
 +                    'unsupported' => implode(', ', $unsupported),
-+                    'accepted' => implode(', ', array_keys($settingRules)),
++                    'accepted' => $accepted,
 +                ]),
              ]);
          }
  
-@@ -216,13 +215,13 @@
+@@ -220,13 +225,13 @@ public static function forDelete(CustomField $field): void
      {
          if ($field->isSystemDefined()) {
              throw ValidationException::withMessages([
@@ -342,7 +335,7 @@ diff -ru a/app/Support/CustomFieldDefinitionValidator.php b/app/Support/CustomFi
              ]);
          }
      }
-@@ -296,7 +295,7 @@
+@@ -300,7 +305,7 @@ private static function withinFieldCap(int|string $tenantId, string $entityType,
                  ->count();
  
              if ($existing + $proposedAlongside >= $max) {
@@ -351,40 +344,49 @@ diff -ru a/app/Support/CustomFieldDefinitionValidator.php b/app/Support/CustomFi
              }
          };
      }
-diff -ru a/app/Mcp/Tools/SearchTool.php b/app/Mcp/Tools/SearchTool.php
---- a/app/Mcp/Tools/SearchTool.php
-+++ b/app/Mcp/Tools/SearchTool.php
-@@ -84,7 +84,7 @@
-             return Response::error('No workspace is bound to this token.');
-         }
+diff --git a/bootstrap/providers.php b/bootstrap/providers.php
+index 0d909e62d..908047d1b 100644
+--- a/bootstrap/providers.php
++++ b/bootstrap/providers.php
+@@ -3,6 +3,7 @@
+ declare(strict_types=1);
  
--        /** @var array<int, array{type: string, url: string, title: string, snippet: string}> $results */
-+        /** @var array<int, array{type: string, url: string, title: string, snippet: string, subtitle: string}> $results */
-         $results = [];
+ use App\Providers\AppServiceProvider;
++use App\Providers\AuraServiceProvider;
+ use App\Providers\Filament\AppPanelProvider;
+ use App\Providers\FortifyServiceProvider;
+ use App\Providers\HealthServiceProvider;
+@@ -20,6 +21,7 @@
  
-         /** @var array<string, bool> $truncated */
-@@ -106,6 +106,7 @@
-                 ->orderBy($field)
-                 ->orderBy('id')
-                 ->limit($limit + 1)
-+                ->when(in_array($entity, [CrmEntity::People, CrmEntity::Opportunity], true), fn (Builder $builder): Builder => $builder->with('company:id,name'))
-                 ->get();
- 
-             $truncated[$type] = $hits->count() > $limit;
-@@ -128,6 +129,8 @@
-                     'url' => $url,
-                     'title' => $title,
-                     'snippet' => mb_substr($title, 0, 140),
-+                    // Aura: the company a person or a deal belongs to, so two hits that share a name can be told apart.
-+                    'subtitle' => in_array($entity, [CrmEntity::People, CrmEntity::Opportunity], true) ? (string) $hit->getRelationValue('company')?->getAttribute('name') : '',
-                 ];
-             }
-         }
-diff -ru a/lang/en.json b/lang/en.json
+ return [
+     AppServiceProvider::class,
++    AuraServiceProvider::class,
+     AppPanelProvider::class,
+     FortifyServiceProvider::class,
+     HealthServiceProvider::class,
+diff --git a/config/custom-fields.php b/config/custom-fields.php
+index cfd8915e3..54af350d5 100644
+--- a/config/custom-fields.php
++++ b/config/custom-fields.php
+@@ -124,4 +124,11 @@
+             'tenant_foreign_key' => 'tenant_id',
+         ],
+     ],
++
++    // Aura: the package's own config defined these until #1335 moved it in-tree; the currency
++    // field and CurrencyProvider still read them, so without them every amount defaults to USD.
++    'currency' => [
++        'default_code' => env('CUSTOM_FIELDS_DEFAULT_CURRENCY', 'USD'),
++        'currencies' => null,
++    ],
+ ];
+diff --git a/lang/en.json b/lang/en.json
+index d2f5d6c13..baf2efb82 100644
 --- a/lang/en.json
 +++ b/lang/en.json
-@@ -1,9 +1,13 @@
+@@ -1,10 +1,14 @@
  {
+     " and ": " and ",
      "\":name\" appears more than once in the list.": "\":name\" appears more than once in the list.",
 +    "\":name\" is a system-defined field and cannot be deleted.": "\":name\" is a system-defined field and cannot be deleted.",
 +    "\":name\" is active and records still hold values for it. Deactivate the field first, then delete it.": "\":name\" is active and records still hold values for it. Deactivate the field first, then delete it.",
@@ -397,11 +399,11 @@ diff -ru a/lang/en.json b/lang/en.json
      "(blank)": "(blank)",
      "(none)": "(none)",
      "+:count more": "+:count more",
-@@ -39,7 +43,13 @@
+@@ -47,7 +51,13 @@
      ":who changed :fields :when, after :assistant proposed this.": ":who changed :fields :when, after :assistant proposed this.",
      ":who cleared :field :when, after :assistant proposed this.": ":who cleared :field :when, after :assistant proposed this.",
      ":who set :field to :value :when, after :assistant proposed this.": ":who set :field to :value :when, after :assistant proposed this.",
-+    "A :type field does not accept: :unsupported. It accepts: :accepted. Some settings only apply alongside another in the same call: max_values needs allow_multiple set to true, and list_toggleable_hidden needs visible_in_list set to true.": "A :type field does not accept: :unsupported. It accepts: :accepted. Some settings only apply alongside another in the same call: max_values needs allow_multiple set to true, and list_toggleable_hidden needs visible_in_list set to true.",
++    "A :type field does not accept: :unsupported. :accepted": "A :type field does not accept: :unsupported. :accepted",
 +    "A field name is required.": "A field name is required.",
 +    "A field named \":input\" already exists on :entity. Field names must be unique per entity. Pick a different name, or update the existing field instead.": "A field named \":input\" already exists on :entity. Field names must be unique per entity. Pick a different name, or update the existing field instead.",
 +    "A field named \":input\" already exists on :entity. Field names must be unique per entity. Pick a different name.": "A field named \":input\" already exists on :entity. Field names must be unique per entity. Pick a different name.",
@@ -411,7 +413,7 @@ diff -ru a/lang/en.json b/lang/en.json
      "A replacement names an option that is not being removed.": "A replacement names an option that is not being removed.",
      "A step this one depends on is no longer available. Ask the assistant to propose it again.": "A step this one depends on is no longer available. Ask the assistant to propose it again.",
      "A to Z": "A to Z",
-@@ -112,6 +122,7 @@
+@@ -122,6 +132,7 @@
      "Cancelled": "Cancelled",
      "Cancelled with the step it depended on.": "Cancelled with the step it depended on.",
      "Cancelled.": "Cancelled.",
@@ -419,7 +421,7 @@ diff -ru a/lang/en.json b/lang/en.json
      "Cannot edit: pending approval": "Cannot edit: pending approval",
      "Cannot edit: sending too fast": "Cannot edit: sending too fast",
      "Cannot regenerate: pending approval": "Cannot regenerate: pending approval",
-@@ -224,7 +235,14 @@
+@@ -237,7 +248,14 @@
      "Error :status: :text": "Error :status: :text",
      "Every change is left out; there is nothing to approve": "Every change is left out; there is nothing to approve",
      "Feedback details": "Feedback details",
@@ -434,16 +436,20 @@ diff -ru a/lang/en.json b/lang/en.json
      "File column": "File column",
      "File no longer available. Please re-upload.": "File no longer available. Please re-upload.",
      "Files up to 10 MB.": "Files up to 10 MB.",
-@@ -254,6 +272,8 @@
+@@ -266,7 +284,12 @@
      "Importing...": "Importing...",
      "In reply to": "In reply to",
      "Inaccurate": "Inaccurate",
 +    "Invalid entity type \":input\". Must be one of: :allowed.": "Invalid entity type \":input\". Must be one of: :allowed.",
 +    "Invalid lookup_type \":input\". Must be one of: :allowed.": "Invalid lookup_type \":input\". Must be one of: :allowed.",
      "Invited": "Invited",
++    "It accepts: :accepted.": "It accepts: :accepted.",
++    "It accepts: :accepted. max_values only applies alongside allow_multiple set to true in the same call.": "It accepts: :accepted. max_values only applies alongside allow_multiple set to true in the same call.",
++    "It takes no settings.": "It takes no settings.",
      "It was deleted after this conversation referenced it.": "It was deleted after this conversation referenced it.",
      "Item index out of range": "Item index out of range",
-@@ -355,6 +375,7 @@
+     "Keep": "Keep",
+@@ -372,6 +395,7 @@
      "Other": "Other",
      "Overwrite": "Overwrite",
      "Own approval": "Own approval",
@@ -451,7 +457,7 @@ diff -ru a/lang/en.json b/lang/en.json
      "Password": "Password",
      "Pending Workspace Invitations": "Pending Workspace Invitations",
      "People": "People",
-@@ -398,6 +419,7 @@
+@@ -416,6 +440,7 @@
      "Proposal awaiting your decision": "Proposal awaiting your decision",
      "Propose again": "Propose again",
      "Propose again: :summary": "Propose again: :summary",
@@ -459,7 +465,7 @@ diff -ru a/lang/en.json b/lang/en.json
      "Provider is busy, retrying (attempt :attempt of :max)…": "Provider is busy, retrying (attempt :attempt of :max)…",
      "Queued again": "Queued again",
      "Queued email to": "Queued email to",
-@@ -535,6 +557,7 @@
+@@ -556,6 +581,7 @@
      "Switch conversation": "Switch conversation",
      "Symbol": "Symbol",
      "System theme": "System theme",
@@ -467,3 +473,36 @@ diff -ru a/lang/en.json b/lang/en.json
      "Task": "Task",
      "Tasks": "Tasks",
      "Tell us more (optional)": "Tell us more (optional)",
+diff --git a/routes/ai.php b/routes/ai.php
+index daa625472..6bc022068 100644
+--- a/routes/ai.php
++++ b/routes/ai.php
+@@ -19,7 +19,7 @@
+ 
+ $mcpDomain = config('app.mcp_domain');
+ $mcpPath = $mcpDomain ? '/' : '/mcp';
+-$mcpMiddleware = [ValidateMcpOrigin::class, 'auth:sanctum,api', SetApiWorkspaceContext::class, 'throttle:mcp', EnsureHostedWorkspaceAccess::class];
++$mcpMiddleware = [ValidateMcpOrigin::class, 'auth:aura,sanctum', SetApiWorkspaceContext::class, 'throttle:mcp', EnsureHostedWorkspaceAccess::class];
+ 
+ Route::middleware('throttle:mcp-oauth')->group(static fn () => Mcp::oauthRoutes());
+ 
+diff --git a/routes/api.php b/routes/api.php
+index 43cbc5f61..8644b50cd 100644
+--- a/routes/api.php
++++ b/routes/api.php
+@@ -22,7 +22,7 @@
+ use Knuckles\Scribe\Attributes\Group;
+ 
+ Route::prefix('v1')
+-    ->middleware([ForceJsonResponse::class, 'auth:sanctum,api', SetApiWorkspaceContext::class, 'throttle:api', EnsureTokenHasAbility::class, SetCurrentSource::class.':api', EnsureHostedWorkspaceAccess::class])
++    ->middleware([ForceJsonResponse::class, 'auth:aura,sanctum', SetApiWorkspaceContext::class, 'throttle:api', EnsureTokenHasAbility::class, SetCurrentSource::class.':api', EnsureHostedWorkspaceAccess::class])
+     ->group(function (): void {
+         Route::get('user', #[Group('Authentication', 'Check which member an access token acts as.')] #[Endpoint('Get the member a token acts as', 'Returns the member the token acts as. Use it to test a new token.')] function (Request $request) {
+             return new UserResource($request->user());
+@@ -43,4 +43,6 @@
+         }
+ 
+         Route::get('custom-fields', [CustomFieldsController::class, 'index'])->name('custom-fields.index');
++
++        require __DIR__.'/aura.php';
+     });
