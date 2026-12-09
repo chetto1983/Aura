@@ -19,6 +19,10 @@
 # relaticle: the team CRM docker/aura-crm builds on. Dependabot moves its minors and patches and
 #   ignores majors, so a new release turns this row red until it is reviewed: the release notes, the
 #   files aura.patch edits, the 39-tool list the CRM tables pin.
+#   v3.15.2 (2026-12-09): aura.patch applies clean and none of its 19 files moved; app/Mcp is
+#   untouched, so the 39 tools stand. It ships the Italian locale (#1344): when the image pin moves
+#   to it, the overlay's Italian files shrink from 98 to the 5 upstream lacks or words differently
+#   (it.json, flowforge.php, custom-fields.php, filament required-mark, email-change-verification).
 # autoheal: the source of willfarrell/autoheal:latest, which compose.yaml pins by digest. The image
 #   is rebuilt daily, so Dependabot's digest PRs carry no source change; a move of main is a change
 #   to the script that holds the Docker socket, and it is read before the pin moves with it.
@@ -27,5 +31,5 @@ whatsapp-upstream	lharries/whatsapp-mcp	commit	main	7d6a06dcdce1f01dfb24f60e1030
 whatsmeow	tulir/whatsmeow	commit	main	c9d56b97bb4c442a549805dc8421e097ad3f72f5
 llama.cpp	ggml-org/llama.cpp	release	-	v1.1.1
 gofer-upstream	cristianadrielbraun/gofer	commit	master	69f58f01f7d07b1afe409f29d70fab57b5df77a2
-relaticle	relaticle/relaticle	release	-	v3.15.1
+relaticle	relaticle/relaticle	release	-	v3.15.2
 autoheal	willfarrell/docker-autoheal	commit	main	f535158fbafcc34b2329249b5eaa1f3224cf9a32
