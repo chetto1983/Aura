@@ -55,27 +55,42 @@ come from this container's environment and are not measured here.
 ## Decisions taken while fixing
 
 - **The currency belongs to the field, not to Aura.** Relaticle already stores it per currency
-  field, and its forms use it. Aura reads it and writes it; it keeps no copy. With no setting
-  stored, Relaticle falls back to `custom-fields.currency.default_code`, which `compose.yaml` now
-  sets to EUR. The upstream default is USD.
+  field, and its forms use it. Aura reads it and writes it; it keeps no copy. `compose.yaml` sets
+  `custom-fields.currency.default_code` to EUR (Relaticle's own is USD). That default only reaches
+  a read of a field with no code stored: Relaticle 3.14.2's `CreateCustomField` pins a new field's
+  settings with a literal USD. The overlay therefore creates a currency field with the configured
+  code (`e56c70b`, measured 2026-12-09; the first version of this file wrongly claimed the
+  compose default was enough).
 - **Amounts show no decimals.** The sample deal of 185000.5 reads "185.001 €". A pipeline reads
   in round figures; the form and the history keep the exact value.
 
-## Seen during the remeasure, not among the audit's findings
+## Fixed after the merge (2026-12-09)
 
-- **The history shows a deal's amount and date raw.** "Importo: vuoto → 185000.5" and
-  "Data di chiusura: vuoto → 2027-01-15", where the panel above reads "185.001 €" and
-  "15 gen 2027". Phones are formatted there since M2; amounts and dates are not.
-- **The currency list is ICU's whole list** as Relaticle's `CurrencyProvider` returns it: 213
-  entries, including obsolete codes. A shorter list would mean keeping our own copy of
-  Relaticle's.
+The first version of this file left two observations open, and CI on master `641170b` was red
+in a job outside the CRM. The operator asked for all three fixed.
 
+| What | Commit | Measured |
+|---|---|---|
+| The history showed a deal's amount and date raw ("185000.5", "2027-01-15") | `d09615e` | The sample deal's history reads "Importo: vuoto → 185.000,50 €" and "Data di chiusura: vuoto → 15 gen 2027". The history keeps the cents that the pipeline rounds. |
+| The currency select offered all 213 codes Relaticle accepts, 61 of them retired or non-tender funds | `e56c70b` | ICU's `CurrencyMap` (current tender, no end date) leaves 152 codes. The cockpit select lists 152, with no SUR, CLF or ANG. A field that already holds a retired code keeps it offered: 153 with SUR. A code Relaticle does not know (XXZ) is refused with 422. The new case in `TestCRMLiveSignsEachIdentityIntoTheTeam` covers all of this on the running CRM. Before the store change it failed: a new currency field read USD. |
+| The sandbox box image failed `Box image runtime contract` | `550d611` | `@radix-ui/react-slot` 1.5.3 (2026-12-07) imports `@radix-ui/utils/react`, which Parcel 2.16.4 resolves only with `packageExports` turned on. A minimal Parcel project fails without the option and builds with it. The box image rebuilt from this tree passes `scripts/sandbox_image_contract_test.sh` (offline init, build, Parcel bundle, browser smoke). |
+
+The box image was built in this container from a copy of `docker/aura-sandbox/Dockerfile`. The copy
+only adds the session proxy's CA and the HTTPS proxy to each stage, because this container's
+egress re-signs TLS. CI builds the unmodified file.
+
+The 13 failures in `src/chat/voice` come from this container's environment and are not measured
+here; this branch does not touch those files.
 ## What this does not prove
 
 - Not the lab VM, not Safari, not a real iPad: Chromium emulated the viewports and touch.
 - Not light mode: every screenshot uses the dark theme.
 - Not the address-book import with real contacts: no mail account was mounted.
 - No CSV import was run to completion; the run stopped at the mapping step.
-- The currency is measured on one field (the deals' Importo). Other currency fields an operator
-  adds go through the same path, but none was tried.
+- The currency is measured on the deals' Importo and on a currency field the live test creates.
+  The Importo field of a freshly created workspace was not remeasured: this run's workspace already
+  had a code stored on it.
+- Relaticle's own admin panel still creates a currency field in USD. The operator works in the
+  cockpit, and the cockpit goes through the overlay.
+- XCG, which replaced ANG in 2025, is not offered: Relaticle 3.14.2's list does not have it.
 - The `dev` profile: no gateway decision was involved, and none is in scope here.
