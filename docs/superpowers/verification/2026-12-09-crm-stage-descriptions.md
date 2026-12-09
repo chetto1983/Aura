@@ -55,8 +55,64 @@ Change under test:
   The first two are covered by the Pest tests. The Filament save path was read in review, and the
   model hook it relies on is Pest-tested.
 - The dialog is about twice as tall now, with one field under every option. The spec left "every
-  option, or only after Aggiungi descrizione" to the builder. This run shows the cost; the operator
-  decides at the stop.
+  option, or only after Aggiungi descrizione" to the builder. At the stop the operator ruled that the
+  field stays visible under every option.
 - Relaticle's `lang:extract --check` stays red on the patched tree. It flags the two Laravel
   validation-summary keys that `aura.patch` adds on purpose for the Italian. Relaticle's tests are
   not part of Aura's CI.
+
+# Task 2: the ⓘ next to a choice field in the deal form (2026-12-09)
+
+Change under test:
+
+- `56016ca5e`: a choice field whose options carry at least one description gets an ⓘ button next to
+  its select in `CRMRecordForm`. The button opens a popover that lists every option with its
+  description, marks the chosen one "(attuale)", and has its own Chiudi button. A field whose
+  options have no description shows no button.
+- `b009a536c`: the review's one Important finding, fixed. The popover was not capped in height and
+  could run off a short screen. Its height is now capped at the room left in the viewport, it
+  scrolls, and it opens scrolled to the chosen option. The review's minors were fixed in the same
+  commit.
+- Vitest: 23 cases across `CRMOptionHelp.test.tsx` and `CRMRecordForm.test.tsx`, green. They cover
+  closing with Escape and with Chiudi, and the stage and typed name surviving an open and close on
+  an existing deal and on a new one, with no POST or PATCH sent.
+
+## Tree and stack
+
+- At 12:26 UTC the operator asked the cockpit to apply `b009a536c`. The updater reported "Aura image
+  update completed; the appliance is healthy" at 12:28. `aura`, `aura-crm`, `aura-crm-worker` and
+  `aura-crm-scheduler` are on `b009a536c`, Relaticle 3.15.1, and all four are healthy.
+- Test data:
+  - #356's texts were set through `PUT /api/crm/settings/stages` on three stages: Prospezione,
+    Qualificazione and Negoziazione/Revisione. The other seven were left empty, so the "—" row also
+    shows.
+  - One company named after a row of the operator's client file, and one deal for it in
+    Prospezione. Both were tagged `[aura-misura]`.
+  - Everything was removed afterwards. The client's name and code stay out of this file.
+- Driven in Chrome as the operator. The window is 1718 px wide. The narrow case ran in a
+  same-origin iframe 386 px wide, overlaid on the page: the window is maximized and does not shrink.
+  The cockpit's media queries follow the iframe's width, so it renders its phone layout, with the
+  bottom tab bar. The clicks were real pointer clicks at screen coordinates.
+
+## What was measured
+
+| Step | What happened | Evidence |
+|---|---|---|
+| Existing deal, wide | Edit opens the form. Fase shows Prospezione with an ⓘ beside it. A click opens "Spiegazione delle fasi": 10 stages, Prospezione highlighted and read as "Prospezione (attuale)", the seven without a text showing "—". Focus lands on Chiudi. The popover's max height is 495.6 px, inside the room below the header | Chrome, DOM |
+| Keyboard | Escape closes it, and focus returns to the ⓘ button. Enter on the ⓘ opens it, and Enter on Chiudi closes it | Chrome, `document.activeElement` |
+| Typed field kept | " test" was typed at the end of the name before opening the help. After closing, the name still carried it and Fase still read Prospezione. Annulla dropped the edit | Chrome, DOM |
+| New deal | Nuova trattativa, name "[aura-misura] nuova prova", Fase set to Qualificazione. The ⓘ opens with Qualificazione "(attuale)" and focus on Chiudi. Enter on Chiudi closes it, focus returns to the ⓘ, and the name and Qualificazione are kept. Annulla: no deal created | Chrome, DOM, the board |
+| No save behind the user's back | The deal's history, opened afterwards, shows only "l'ha creato". No update was recorded from the edits above | the deal panel's Cronologia |
+| Narrow, 386 px | In the edit form the ⓘ sits beside the select. The tap opens the popover from 30 px to 371 px across, and from 19 px to 485 px down a 776 px-high viewport. Its max height is 465.6 px, and its 637 px of content scroll. Scrolled down, "Chiusa persa", the last of the 10, is fully visible | iframe DOM, screenshots |
+| Narrow, close | A tap outside closes it. Fase still reads Prospezione and the name is unchanged. Annulla closes the form | iframe DOM |
+| Clean-up | The three descriptions were cleared: 200, and every stage keeps its colour. Deal and company deleted, 200 and 200. All 10 stages are back to 0 records, and every description reads `null` | `PUT /api/crm/settings/stages`, cockpit API |
+
+## What this does not prove
+
+- No real phone was used. The narrow case was a desktop Chrome iframe driven with a mouse, not touch
+  events on a phone's browser. The new-deal form was run only in the wide window.
+- No screen reader was run. "(attuale)" was read from the DOM's `sr-only` text, not heard.
+- A choice field other than the stage was not run on the VM: the CRM has none with descriptions.
+  The Vitest case "names a field other than the stage by its own name" covers the label.
+- In the narrow popover the Chiudi button scrolls out of view with the list: the header is not
+  sticky. Tapping outside and Escape still close it. This is a minor, recorded in the plan's ledger.
