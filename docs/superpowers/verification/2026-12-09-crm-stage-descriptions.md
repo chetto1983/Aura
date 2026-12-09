@@ -116,3 +116,54 @@ Change under test:
   The Vitest case "names a field other than the stage by its own name" covers the label.
 - In the narrow popover the Chiudi button scrolls out of view with the list: the header is not
   sticky. Tapping outside and Escape still close it. This is a minor, recorded in the plan's ledger.
+
+# Task 3: the 11 stages of #356 in the lab VM's CRM (2026-12-09)
+
+No code. The operator chose the lab VM's CRM, approved the old → new table, and asked for the stages
+to be applied through the PUT. A text field "Motivo della perdita" on deals was also approved, and
+added: no existing field could be reused, since deals had only Importo, Data di chiusura and Fase.
+
+## Before
+
+`GET /api/crm/settings/stages` returned the 10 stages of the default pipeline, all with 0 deals:
+Prospezione, Qualificazione, Analisi delle esigenze, Proposta di valore, Identificazione dei
+decisori, Analisi della percezione, Proposta/Preventivo, Negoziazione/Revisione, Chiusa vinta and
+Chiusa persa.
+
+## The change
+
+| # | Before | After |
+|---|---|---|
+| 1 | Prospezione | Prospezione |
+| 2 | Qualificazione | Qualificazione |
+| 3 | Analisi delle esigenze | Analisi problema / Esigenza (renamed: same id and colour) |
+| 4 | — | Valutazione tecnica (new, magenta) |
+| 5 | Proposta di valore | Proposta tecnica (renamed) |
+| 6 | Proposta/Preventivo | Proposta economica / Preventivo (renamed) |
+| 7 | Negoziazione/Revisione | Negoziazione / Revisione (renamed) |
+| 8 | — | Attesa decisione / Ordine (new, amber) |
+| 9 | — | Sospesa / Posticipata (new, lime) |
+| 10 | Chiusa vinta | Chiusa vinta |
+| 11 | Chiusa persa | Chiusa persa |
+| ✕ | Identificazione dei decisori | removed; replacement Qualificazione (0 deals moved) |
+| ✕ | Analisi della percezione | removed; replacement Negoziazione / Revisione (0 deals moved) |
+
+The 11 descriptions are #356's texts, verbatim.
+
+## What was measured
+
+| Step | What happened | Evidence |
+|---|---|---|
+| First PUT | 422 `crm_refused`: "Il colore di un'opzione deve essere uno dei colori della palette." The slate `#64748b` proposed for Sospesa is not one of Relaticle's twelve. The stages read back unchanged: the refusal is atomic | `PUT /api/crm/settings/stages` |
+| Second PUT | Sospesa took lime `#aabf29`, the one palette colour left free that is not red. 200. The re-read gives the 11 names in #356's order. Each description equals the issue's text, and the record sum is 0 before and 0 after. The renamed stages keep their ids | the same route, the script's assertions |
+| Field | `POST /api/crm/settings/fields/opportunities` `{"name":"Motivo della perdita","type":"text"}`: 201, code `motivo_della_perdita` | cockpit API |
+| Cockpit | The board shows the 11 columns. Nuova trattativa: the form has Fase with its ⓘ and the field Motivo della perdita. The ⓘ lists the 11 stages, each with its text. Annulla: nothing saved | Chrome, DOM |
+
+## What this does not prove
+
+- With 0 deals in the CRM, no replacement moved any deal. The move path is the dialog's, and its
+  tests cover it; this run did not exercise it.
+- Sospesa / Posticipata is an ordinary stage. Today no stage counts as won or lost
+  (`CRMPipeline.tsx`, `CrmSummaryQuery`), so it is never counted as a loss. Nothing makes
+  Motivo della perdita required when a deal moves to Chiusa persa.
+- The appliance's CRM was not changed. The operator chose the lab VM.
