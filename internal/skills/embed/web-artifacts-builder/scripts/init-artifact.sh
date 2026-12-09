@@ -274,6 +274,18 @@ config.compilerOptions.paths = { '@/*': ['./src/*'] };
 fs.writeFileSync(path, JSON.stringify(config, null, 2));
 "
 
+# Parcel reads a package's "exports" map only when asked
+# (https://parceljs.org/features/dependency-resolution/#package-exports). Radix packages since
+# @radix-ui/react-slot 1.5.3 import "@radix-ui/utils/react", which exists only through that
+# map's "./*" entry: without it bundle-artifact.sh fails on "Cannot load file './react'".
+echo "🔧 Letting Parcel read package exports..."
+node -e "
+const fs = require('fs');
+const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+pkg['@parcel/resolver-default'] = { packageExports: true };
+fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\n');
+"
+
 # Update vite.config.ts
 echo "⚙️  Updating Vite configuration..."
 cat > vite.config.ts << 'EOF'
