@@ -33,7 +33,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/arcadedb-mcp ./cmd/arcadedb-mcp
 
-FROM alpine:3.24
+FROM alpine:3.25
 
 # A cached RUN keeps the packages it installed. The builders pass scripts/apt_week.sh, so this
 # layer runs again once a week and takes the Alpine fixes the base tag lacks (busybox, libcrypto3,
