@@ -210,3 +210,127 @@ vulnerabilities:
     purls: *cloudflared-libssl
     statement: "libssl3t64 in cloudflared 2026.12.0's distroless base, the newest image; fixed upstream by a rebuild only"
     expired_at: 2027-03-09
+
+  # aura and aura-sandbox: node-tar 7.5.22, bundled by npm 11.21.1 (in both images) and by pnpm
+  # 12.15.0 (in the box). Every npm release through 12.2.3, the newest on 2026-12-09, bundles it.
+  # 21 of these 22 advisories are fixed only in tar 8.0.0-8.0.2, and tar 8.0 removed the stream
+  # API that npm's pacote pipes into: npm 11.21.1 with tar 8.1.5 fails `npm install`, `npm ci`,
+  # `npx` and `npm pack` (`this.dest.on is not a function`, measured on 2026-12-09, plan
+  # 2026-12-09-weekly-scan-354 Task 2). The harm these advisories describe is an archive escaping
+  # its extraction directory or exhausting memory. Aura's npm runs the install scripts of what
+  # it installs (internal/mcp/mcpenv, internal/skills/installer.go), so a malicious package
+  # already runs code there. pnpm and npm in the box run inside the box boundary. The operator
+  # approved this fallback on 2026-12-09 (issue #354).
+  - id: CVE-2026-140118
+    purls: &node-tar
+      - "pkg:npm/tar@7.5.22"
+    paths: &node-tar-paths
+      - "usr/lib/node_modules/npm/node_modules/tar/package.json"
+      - "usr/lib/node_modules/pnpm/dist/node_modules/tar/package.json"
+    statement: "node-tar 7.5.22 bundled by npm and pnpm; the fix is tar 8, which npm cannot run"
+    expired_at: 2027-03-09
+  - id: CVE-2026-140119
+    purls: *node-tar
+    paths: *node-tar-paths
+    statement: "node-tar 7.5.22 bundled by npm and pnpm; the fix is tar 8, which npm cannot run"
+    expired_at: 2027-03-09
+  - id: CVE-2026-140229
+    purls: *node-tar
+    paths: *node-tar-paths
+    statement: "node-tar 7.5.22 bundled by npm and pnpm; the fix is tar 8, which npm cannot run"
+    expired_at: 2027-03-09
+  - id: CVE-2026-140230
+    purls: *node-tar
+    paths: *node-tar-paths
+    statement: "node-tar 7.5.22 bundled by npm and pnpm; the fix is tar 8, which npm cannot run"
+    expired_at: 2027-03-09
+  - id: CVE-2026-140231
+    purls: *node-tar
+    paths: *node-tar-paths
+    statement: "node-tar 7.5.22 bundled by npm and pnpm; the fix is tar 8, which npm cannot run"
+    expired_at: 2027-03-09
+  - id: CVE-2026-140234
+    purls: *node-tar
+    paths: *node-tar-paths
+    statement: "node-tar 7.5.22 bundled by npm and pnpm; the fix is tar 8, which npm cannot run"
+    expired_at: 2027-03-09
+  - id: CVE-2026-140235
+    purls: *node-tar
+    paths: *node-tar-paths
+    statement: "node-tar 7.5.22 bundled by npm and pnpm; the fix is tar 8, which npm cannot run"
+    expired_at: 2027-03-09
+  - id: CVE-2026-140236
+    purls: *node-tar
+    paths: *node-tar-paths
+    statement: "node-tar 7.5.22 bundled by npm and pnpm; the fix is tar 8, which npm cannot run"
+    expired_at: 2027-03-09
+  - id: CVE-2026-140238
+    purls: *node-tar
+    paths: *node-tar-paths
+    statement: "node-tar 7.5.22 bundled by npm and pnpm; the fix is tar 8, which npm cannot run"
+    expired_at: 2027-03-09
+  - id: CVE-2026-140239
+    purls: *node-tar
+    paths: *node-tar-paths
+    statement: "node-tar 7.5.22 bundled by npm and pnpm; the fix is tar 8, which npm cannot run"
+    expired_at: 2027-03-09
+  - id: CVE-2026-140240
+    purls: *node-tar
+    paths: *node-tar-paths
+    statement: "node-tar 7.5.22 bundled by npm and pnpm; the fix is tar 8, which npm cannot run"
+    expired_at: 2027-03-09
+  - id: CVE-2026-140241
+    purls: *node-tar
+    paths: *node-tar-paths
+    statement: "node-tar 7.5.22 bundled by npm and pnpm; the fix is tar 8, which npm cannot run"
+    expired_at: 2027-03-09
+  - id: CVE-2026-140242
+    purls: *node-tar
+    paths: *node-tar-paths
+    statement: "node-tar 7.5.22 bundled by npm and pnpm; fixed in 7.5.24, which no npm or pnpm release ships yet"
+    expired_at: 2027-03-09
+  - id: CVE-2026-140244
+    purls: *node-tar
+    paths: *node-tar-paths
+    statement: "node-tar 7.5.22 bundled by npm and pnpm; the fix is tar 8, which npm cannot run"
+    expired_at: 2027-03-09
+  - id: CVE-2026-140245
+    purls: *node-tar
+    paths: *node-tar-paths
+    statement: "node-tar 7.5.22 bundled by npm and pnpm; the fix is tar 8, which npm cannot run"
+    expired_at: 2027-03-09
+  - id: CVE-2026-140246
+    purls: *node-tar
+    paths: *node-tar-paths
+    statement: "node-tar 7.5.22 bundled by npm and pnpm; the fix is tar 8, which npm cannot run"
+    expired_at: 2027-03-09
+  - id: CVE-2026-140247
+    purls: *node-tar
+    paths: *node-tar-paths
+    statement: "node-tar 7.5.22 bundled by npm and pnpm; the fix is tar 8, which npm cannot run"
+    expired_at: 2027-03-09
+  - id: CVE-2026-140248
+    purls: *node-tar
+    paths: *node-tar-paths
+    statement: "node-tar 7.5.22 bundled by npm and pnpm; the fix is tar 8, which npm cannot run"
+    expired_at: 2027-03-09
+  - id: CVE-2026-140249
+    purls: *node-tar
+    paths: *node-tar-paths
+    statement: "node-tar 7.5.22 bundled by npm and pnpm; the fix is tar 8, which npm cannot run"
+    expired_at: 2027-03-09
+  - id: CVE-2026-140250
+    purls: *node-tar
+    paths: *node-tar-paths
+    statement: "node-tar 7.5.22 bundled by npm and pnpm; the fix is tar 8, which npm cannot run"
+    expired_at: 2027-03-09
+  - id: CVE-2026-140251
+    purls: *node-tar
+    paths: *node-tar-paths
+    statement: "node-tar 7.5.22 bundled by npm and pnpm; the fix is tar 8, which npm cannot run"
+    expired_at: 2027-03-09
+  - id: CVE-2026-140252
+    purls: *node-tar
+    paths: *node-tar-paths
+    statement: "node-tar 7.5.22 bundled by npm and pnpm; the fix is tar 8, which npm cannot run"
+    expired_at: 2027-03-09
