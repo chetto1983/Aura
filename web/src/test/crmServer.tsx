@@ -312,8 +312,20 @@ export function stubCRM(
           data: {
             colors: true,
             options: [
-              { id: 'pro', name: 'Prospezione', color: '#05d17e', records: 1 },
-              { id: 'neg', name: 'Negoziazione/Revisione', color: null, records: 1 },
+              {
+                id: 'pro',
+                name: 'Prospezione',
+                color: '#05d17e',
+                description: 'Ricerca di un nuovo cliente.',
+                records: 1,
+              },
+              {
+                id: 'neg',
+                name: 'Negoziazione/Revisione',
+                color: null,
+                description: null,
+                records: 1,
+              },
             ],
           },
         });

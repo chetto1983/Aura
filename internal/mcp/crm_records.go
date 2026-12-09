@@ -66,12 +66,14 @@ type CRMOptionChange struct {
 
 // CRMOption is one option of the new list: an existing one carries its id and the name it had
 // when read (Was), a new one only its name. Color, one of Relaticle's OptionColor values, recolours
-// it; left out, the option keeps its colour. Relaticle checks it against its palette.
+// it; left out, the option keeps its colour. Relaticle checks it against its palette. Description
+// explains the option, at most 500 characters: nil keeps the stored one, an empty string clears it.
 type CRMOption struct {
-	ID    string `json:"id,omitempty"`
-	Name  string `json:"name"`
-	Was   string `json:"was,omitempty"`
-	Color string `json:"color,omitempty"`
+	ID          string  `json:"id,omitempty"`
+	Name        string  `json:"name"`
+	Was         string  `json:"was,omitempty"`
+	Color       string  `json:"color,omitempty"`
+	Description *string `json:"description,omitempty"`
 }
 
 // CRMFieldCreate is a new custom field for Relaticle's CreateCustomField

@@ -85,12 +85,13 @@ func TestCRMStagesReadAndChangeAsTheIdentity(t *testing.T) {
 		t.Fatalf("read: %d %s", rec.Code, rec.Body.String())
 	}
 	rec := crmSend(t, handler, http.MethodPut, "/api/crm/settings/stages", "application/json",
-		`{"options":[{"id":"01a","name":"Contatto","was":"Prospezione"},{"name":"Nuova"}],"removed":["01b"],"replacements":{"01b":"01a"}}`)
+		`{"options":[{"id":"01a","name":"Contatto","was":"Prospezione","description":"Ricerca di un nuovo cliente."},{"name":"Nuova"}],"removed":["01b"],"replacements":{"01b":"01a"}}`)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("change: %d %s", rec.Code, rec.Body.String())
 	}
+	description := "Ricerca di un nuovo cliente."
 	want := mcp.CRMOptionChange{
-		Options:      []mcp.CRMOption{{ID: "01a", Name: "Contatto", Was: "Prospezione"}, {Name: "Nuova"}},
+		Options:      []mcp.CRMOption{{ID: "01a", Name: "Contatto", Was: "Prospezione", Description: &description}, {Name: "Nuova"}},
 		Removed:      []string{"01b"},
 		Replacements: map[string]string{"01b": "01a"},
 	}

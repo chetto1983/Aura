@@ -5,9 +5,9 @@ import { CRMStageSettings } from './CRMStageSettings';
 import i18n from '@/i18n/i18n';
 
 const STAGES = [
-  { id: 'pro', name: 'Prospezione', color: '#9b69ff', records: 3 },
-  { id: 'qua', name: 'Qualificazione', color: null, records: 0 },
-  { id: 'neg', name: 'Negoziazione', color: null, records: 2 },
+  { id: 'pro', name: 'Prospezione', color: '#9b69ff', description: null, records: 3 },
+  { id: 'qua', name: 'Qualificazione', color: null, description: null, records: 0 },
+  { id: 'neg', name: 'Negoziazione', color: null, description: null, records: 2 },
 ];
 
 interface Sent {
@@ -161,9 +161,9 @@ describe('CRMStageSettings', () => {
     const first = await screen.findByRole('textbox', { name: 'Nome della fase 1' });
     // Another administrator renames the first stage and adds one while the dialog is open.
     stored.options = [
-      { id: 'pro', name: 'Contatto', color: null, records: 3 },
+      { id: 'pro', name: 'Contatto', color: null, description: null, records: 3 },
       ...STAGES.slice(1),
-      { id: 'fir', name: 'Firmato', color: null, records: 0 },
+      { id: 'fir', name: 'Firmato', color: null, description: null, records: 0 },
     ];
     await act(() => client.invalidateQueries());
     await waitFor(() => {
@@ -198,7 +198,10 @@ describe('CRMStageSettings', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
-    stored.options = [{ id: 'pro', name: 'Contatto', color: null, records: 3 }, ...STAGES.slice(1)];
+    stored.options = [
+      { id: 'pro', name: 'Contatto', color: null, description: null, records: 3 },
+      ...STAGES.slice(1),
+    ];
     fireEvent.click(screen.getByRole('button', { name: 'Fasi' }));
     const first = await screen.findByRole<HTMLInputElement>('textbox', {
       name: 'Nome della fase 1',
@@ -223,6 +226,36 @@ describe('CRMStageSettings', () => {
       options: [
         { id: 'pro', name: 'Prospezione', was: 'Prospezione' },
         { id: 'qua', name: 'Qualificazione', was: 'Qualificazione', color: '#05d17e' },
+        { id: 'neg', name: 'Negoziazione', was: 'Negoziazione' },
+      ],
+      removed: [],
+      replacements: {},
+    });
+  });
+
+  it('saves a stage’s description from the dialog', async () => {
+    const sent = stubServer(true, {
+      status: 200,
+      body: { data: { colors: true, options: STAGES } },
+    });
+    renderSettings();
+    fireEvent.click(await screen.findByRole('button', { name: 'Fasi' }));
+    const description = await screen.findByRole('textbox', { name: 'Descrizione di Prospezione' });
+    expect((description as HTMLTextAreaElement).maxLength).toBe(500);
+    fireEvent.change(description, { target: { value: 'Ricerca di un nuovo cliente.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salva' }));
+    await waitFor(() => {
+      expect(sent.some((call) => call.method === 'PUT')).toBe(true);
+    });
+    expect(sent.find((call) => call.method === 'PUT')?.body).toEqual({
+      options: [
+        {
+          id: 'pro',
+          name: 'Prospezione',
+          was: 'Prospezione',
+          description: 'Ricerca di un nuovo cliente.',
+        },
+        { id: 'qua', name: 'Qualificazione', was: 'Qualificazione' },
         { id: 'neg', name: 'Negoziazione', was: 'Negoziazione' },
       ],
       removed: [],

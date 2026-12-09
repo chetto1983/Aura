@@ -1,3 +1,41 @@
+diff --git a/app/Actions/CustomFields/SetCustomFieldOptions.php b/app/Actions/CustomFields/SetCustomFieldOptions.php
+index 5c0888845..249519167 100644
+--- a/app/Actions/CustomFields/SetCustomFieldOptions.php
++++ b/app/Actions/CustomFields/SetCustomFieldOptions.php
+@@ -108,7 +108,11 @@ private function writeOptions(CustomField $field, CustomFieldOptionPlan $plan):
+                     'custom_field_id' => $field->getKey(),
+                     'name' => $target['name'],
+                     'sort_order' => $sortOrder,
+-                    'settings' => new StageOptionSettings(color: $target['color'], celebrate: $target['celebrate']),
++                    'settings' => new StageOptionSettings(
++                        color: $target['color'],
++                        celebrate: $target['celebrate'],
++                        description: $target['description'] === null ? null : CustomFieldOptionPlan::storedDescription($target['description']),
++                    ),
+                 ]);
+ 
+                 continue;
+@@ -134,7 +138,7 @@ private function writeOptions(CustomField $field, CustomFieldOptionPlan $plan):
+     }
+ 
+     /**
+-     * @param  array{color: ?string, celebrate: ?bool}  $target
++     * @param  array{option: ?CustomFieldOption, name: string, color: ?string, celebrate: ?bool, description: ?string}  $target
+      */
+     private function mergedSettings(CustomFieldOption $option, array $target): ?StageOptionSettings
+     {
+@@ -143,6 +147,11 @@ private function mergedSettings(CustomFieldOption $option, array $target): ?Stag
+             'celebrate' => $target['celebrate'] !== null && $target['celebrate'] !== $option->celebrates() ? $target['celebrate'] : null,
+         ], static fn (mixed $value): bool => $value !== null);
+ 
++        // Outside the filter: a cleared description is a null that must still be written.
++        if (CustomFieldOptionPlan::changesDescription($target)) {
++            $changes['description'] = CustomFieldOptionPlan::storedDescription((string) $target['description']);
++        }
++
+         return $changes === [] ? null : StageOptionSettings::from([...$option->settings->toArray(), ...$changes]);
+     }
+ 
 diff --git a/app/Concerns/ResolvesUpsertMatch.php b/app/Concerns/ResolvesUpsertMatch.php
 index 61d4b7f44..19ada4702 100644
 --- a/app/Concerns/ResolvesUpsertMatch.php
@@ -98,6 +136,18 @@ index 61d4b7f44..19ada4702 100644
 +            )));
      }
  }
+diff --git a/app/Data/StageOptionSettings.php b/app/Data/StageOptionSettings.php
+index 4ff5c7a53..715990da1 100644
+--- a/app/Data/StageOptionSettings.php
++++ b/app/Data/StageOptionSettings.php
+@@ -11,6 +11,7 @@ final class StageOptionSettings extends CustomFieldOptionSettingsData
+     public function __construct(
+         ?string $color = null,
+         public ?bool $celebrate = null,
++        public ?string $description = null,
+     ) {
+         parent::__construct($color);
+     }
 diff --git a/app/Listeners/CreateWorkspaceCustomFields.php b/app/Listeners/CreateWorkspaceCustomFields.php
 index fbc0b18d4..fe129e821 100644
 --- a/app/Listeners/CreateWorkspaceCustomFields.php
@@ -125,19 +175,29 @@ index fbc0b18d4..fe129e821 100644
  
                  array_push($options, ...FieldOptionRows::build(
 diff --git a/app/Mcp/Schema/CustomFieldSchema.php b/app/Mcp/Schema/CustomFieldSchema.php
-index d37152f7a..f8104eb71 100644
+index d37152f7a..d73df85a0 100644
 --- a/app/Mcp/Schema/CustomFieldSchema.php
 +++ b/app/Mcp/Schema/CustomFieldSchema.php
-@@ -63,6 +63,9 @@ public function fields(User $user, CrmEntity $entity): stdClass
+@@ -62,7 +62,10 @@ public function fields(User $user, CrmEntity $entity): stdClass
+                 ->where('entity_type', $entity->value)
                  ->active()
                  ->select('id', 'entity_type', 'code', 'name', 'type')
-                 ->with(['options:id,custom_field_id,name'])
+-                ->with(['options:id,custom_field_id,name'])
++                ->with(['options:id,custom_field_id,name,settings'])
 +                // Aura: withoutGlobalScopes() drops SortOrderScope too, so the fields came in
 +                // the table's order, not the one the panel shows.
 +                ->orderBy('sort_order')
                  ->get();
  
              return $this->format($fields);
+@@ -107,6 +110,7 @@ private function format(Collection $fields): array
+                 $entry['options'] = $field->options->map(fn (CustomFieldOption $option): array => [
+                     'id' => $option->id,
+                     'label' => $option->name,
++                    ...filled($option->describes()) ? ['description' => $option->describes()] : [],
+                 ])->all();
+             }
+ 
 diff --git a/app/Mcp/Tools/ListActivityTool.php b/app/Mcp/Tools/ListActivityTool.php
 index 0616ee546..d18249bc6 100644
 --- a/app/Mcp/Tools/ListActivityTool.php
@@ -191,6 +251,51 @@ index ee253e4d2..f42de1009 100644
                  ];
              }
          }
+diff --git a/app/Models/CustomFieldOption.php b/app/Models/CustomFieldOption.php
+index cb36103f4..d53e369fb 100644
+--- a/app/Models/CustomFieldOption.php
++++ b/app/Models/CustomFieldOption.php
+@@ -37,7 +37,8 @@ protected function casts(): array
+ 
+     protected static function booted(): void
+     {
+-        // The package's repeater and its settings class carry no celebrate flag, so a save through either would drop the stored one.
++        // The package's repeater and its settings class carry no celebrate flag and no description,
++        // so a save through either would drop the stored ones.
+         self::saving(function (self $option): void {
+             if (! $option->isDirty('settings')) {
+                 return;
+@@ -45,9 +46,16 @@ protected static function booted(): void
+ 
+             $settings = $option->settings;
+             $kept = $option->getOriginal('settings');
+-            $celebrate = $option->celebrates() ?? ($kept instanceof StageOptionSettings ? $kept->celebrate : null);
++            $kept = $kept instanceof StageOptionSettings ? $kept : null;
++            $celebrate = $option->celebrates() ?? $kept?->celebrate;
+ 
+-            if (! $settings instanceof StageOptionSettings || $settings->celebrate !== $celebrate) {
++            if (! $settings instanceof StageOptionSettings) {
++                $option->settings = StageOptionSettings::from([...$settings->toArray(), 'celebrate' => $celebrate, 'description' => $kept?->description]);
++
++                return;
++            }
++
++            if ($settings->celebrate !== $celebrate) {
+                 $option->settings = StageOptionSettings::from([...$settings->toArray(), 'celebrate' => $celebrate]);
+             }
+         });
+@@ -58,6 +66,11 @@ public function celebrates(): ?bool
+         return $this->settings instanceof StageOptionSettings ? $this->settings->celebrate : null;
+     }
+ 
++    public function describes(): ?string
++    {
++        return $this->settings instanceof StageOptionSettings ? $this->settings->description : null;
++    }
++
+     public function customField(): BelongsTo
+     {
+         return parent::customField()->withoutGlobalScope(ActivableScope::class);
 diff --git a/app/Support/ActivityLog/StampsActivity.php b/app/Support/ActivityLog/StampsActivity.php
 index 00bb9f4b0..748a9f0ce 100644
 --- a/app/Support/ActivityLog/StampsActivity.php
@@ -344,6 +449,228 @@ index fae97939a..f594d4155 100644
              }
          };
      }
+diff --git a/app/Support/CustomFieldOptionPlan.php b/app/Support/CustomFieldOptionPlan.php
+index 9aceeed29..6edb1a4d0 100644
+--- a/app/Support/CustomFieldOptionPlan.php
++++ b/app/Support/CustomFieldOptionPlan.php
+@@ -20,8 +20,10 @@
+ 
+ final readonly class CustomFieldOptionPlan
+ {
++    public const int DESCRIPTION_MAX_LENGTH = 500;
++
+     /**
+-     * @param  list<array{option: ?CustomFieldOption, name: string, color: ?string, celebrate: ?bool}>  $targets
++     * @param  list<array{option: ?CustomFieldOption, name: string, color: ?string, celebrate: ?bool, description: ?string}>  $targets
+      * @param  list<array{option: CustomFieldOption, replacement: ?int, clears: bool}>  $removals
+      */
+     private function __construct(
+@@ -148,31 +150,8 @@ public static function validated(CustomField $field, array $data, bool $capsClea
+         self::assertChoiceField($field);
+ 
+         $options = self::validatedOptions($data);
+-
+         $current = self::currentOptions($field);
+-        $targets = [];
+-        $vanished = [];
+-
+-        foreach ($options as $option) {
+-            $existing = isset($option['id']) ? $current->get($option['id']) : null;
+-
+-            if (isset($option['id']) && ! $existing instanceof CustomFieldOption) {
+-                $vanished[] = __('An option behind ":name" no longer exists on this field. Read its current options and propose again.', ['name' => $option['name']]);
+-
+-                continue;
+-            }
+-
+-            if ($existing instanceof CustomFieldOption && $existing->name !== ($option['was'] ?? null)) {
+-                throw OptionsChangedException::withMessages(['options' => self::changedSinceProposal($field)]);
+-            }
+-
+-            $targets[] = ['option' => $existing, 'name' => $option['name'], 'color' => filled($option['color'] ?? null) ? $option['color'] : null, 'celebrate' => isset($option['celebrate']) ? (bool) $option['celebrate'] : null];
+-        }
+-
+-        if ($vanished !== []) {
+-            throw OptionsChangedException::withMessages(['options' => $vanished]);
+-        }
+-
++        $targets = self::targets($field, $options, $current);
+         $removed = $current->except(array_column($options, 'id'));
+ 
+         self::assertRemovalsUnchanged($field, $data, $removed);
+@@ -236,6 +215,55 @@ public static function validated(CustomField $field, array $data, bool $capsClea
+         return new self($targets, $removals, ! $keepsColors && self::turnsOnColors($field, $targets), $field->getValueColumn() === 'json_value', $field);
+     }
+ 
++    /**
++     * @param  list<array{id?: string, name: string, was?: string, color?: string, celebrate?: bool, description?: ?string}>  $options
++     * @param  Collection<string, CustomFieldOption>  $current
++     * @return list<array{option: ?CustomFieldOption, name: string, color: ?string, celebrate: ?bool, description: ?string}>
++     *
++     * @throws ValidationException
++     */
++    private static function targets(CustomField $field, array $options, Collection $current): array
++    {
++        $targets = [];
++        $vanished = [];
++
++        foreach ($options as $option) {
++            $existing = isset($option['id']) ? $current->get($option['id']) : null;
++
++            if (isset($option['id']) && ! $existing instanceof CustomFieldOption) {
++                $vanished[] = __('An option behind ":name" no longer exists on this field. Read its current options and propose again.', ['name' => $option['name']]);
++
++                continue;
++            }
++
++            if ($existing instanceof CustomFieldOption && $existing->name !== ($option['was'] ?? null)) {
++                throw OptionsChangedException::withMessages(['options' => self::changedSinceProposal($field)]);
++            }
++
++            $targets[] = [
++                'option' => $existing,
++                'name' => $option['name'],
++                'color' => filled($option['color'] ?? null) ? $option['color'] : null,
++                'celebrate' => isset($option['celebrate']) ? (bool) $option['celebrate'] : null,
++                // Absent keeps the stored description, an empty string clears it.
++                'description' => array_key_exists('description', $option) ? (string) ($option['description'] ?? '') : null,
++            ];
++        }
++
++        if ($vanished !== []) {
++            throw OptionsChangedException::withMessages(['options' => $vanished]);
++        }
++
++        // An encrypted field's option names are ciphertext; a plaintext description would tell what they hide.
++        if ($field->settings->encrypted && array_filter(array_column($targets, 'description')) !== []) {
++            throw ValidationException::withMessages([
++                'options' => __('The options of an encrypted attribute cannot have a description.'),
++            ]);
++        }
++
++        return $targets;
++    }
++
+     private static function onlyDeletedRecordsHold(CustomField $field, string $optionId): bool
+     {
+         return CustomFieldValue::query()->holdingOption($field, $optionId)->exists()
+@@ -297,7 +325,7 @@ private static function assertRemovalsUnchanged(CustomField $field, array $data,
+ 
+     /**
+      * @param  array<string, mixed>  $data
+-     * @return list<array{id?: string, name: string, was?: string, color?: string, celebrate?: bool}>
++     * @return list<array{id?: string, name: string, was?: string, color?: string, celebrate?: bool, description?: ?string}>
+      *
+      * @throws ValidationException
+      */
+@@ -305,8 +333,9 @@ private static function validatedOptions(array $data): array
+     {
+         return Validator::make($data, [
+             'options' => ['required', 'array', 'list', 'max:'.CustomFieldDefinitionValidator::maxOptions()],
+-            'options.*' => ['array:id,name,was,color,celebrate'],
++            'options.*' => ['array:id,name,was,color,celebrate,description'],
+             'options.*.celebrate' => ['nullable', 'boolean'],
++            'options.*.description' => ['nullable', 'string', 'max:'.self::DESCRIPTION_MAX_LENGTH],
+             'options.*.color' => ['nullable', 'string', Rule::enum(OptionColor::class)],
+             'options.*.id' => ['sometimes', 'string', 'distinct'],
+             'options.*.was' => ['required_with:options.*.id', 'string'],
+@@ -319,6 +348,7 @@ private static function validatedOptions(array $data): array
+             'options.max' => __('Too many options. At most :max per field.'),
+             'options.*.id.distinct' => __('Each existing option can appear only once.'),
+             'options.*.color.enum' => __('An option color must be one of the palette colors.'),
++            'options.*.description.max' => __('An option description can be at most :max characters.'),
+         ] + CustomFieldDefinitionValidator::optionNameMessages())->validate()['options'];
+     }
+ 
+@@ -401,7 +431,7 @@ private function changeSummary(): string
+             $key = match (true) {
+                 ! $target['option'] instanceof CustomFieldOption => 'added',
+                 $target['option']->name !== $target['name'] => 'renamed',
+-                ($target['color'] !== null && ($this->enablesColors || self::recolors($target))) || self::changesCelebration($target) => 'changed',
++                ($target['color'] !== null && ($this->enablesColors || self::recolors($target))) || self::changesCelebration($target) || self::changesDescription($target) => 'changed',
+                 default => null,
+             };
+ 
+@@ -502,7 +532,7 @@ private static function colorEntry(string $color): array
+     }
+ 
+     /**
+-     * @param  array{option: ?CustomFieldOption, name: string, color: ?string, celebrate: ?bool}  $target
++     * @param  array{option: ?CustomFieldOption, name: string, color: ?string, celebrate: ?bool, description: ?string}  $target
+      */
+     private static function changesCelebration(array $target): bool
+     {
+@@ -512,7 +542,25 @@ private static function changesCelebration(array $target): bool
+     }
+ 
+     /**
+-     * @param  array{option: ?CustomFieldOption, name: string, color: ?string, celebrate: ?bool}  $target
++     * @param  array{option: ?CustomFieldOption, name: string, color: ?string, celebrate: ?bool, description: ?string}  $target
++     */
++    public static function changesDescription(array $target): bool
++    {
++        return $target['option'] instanceof CustomFieldOption
++            && $target['description'] !== null
++            && self::storedDescription($target['description']) !== $target['option']->describes();
++    }
++
++    /**
++     * The value a target's description is stored as: an empty string clears it.
++     */
++    public static function storedDescription(string $description): ?string
++    {
++        return $description === '' ? null : $description;
++    }
++
++    /**
++     * @param  array{option: ?CustomFieldOption, name: string, color: ?string, celebrate: ?bool, description: ?string}  $target
+      */
+     private static function recolors(array $target): bool
+     {
+@@ -522,7 +570,7 @@ private static function recolors(array $target): bool
+     }
+ 
+     /**
+-     * @param  list<array{option: ?CustomFieldOption, name: string, color: ?string, celebrate: ?bool}>  $targets
++     * @param  list<array{option: ?CustomFieldOption, name: string, color: ?string, celebrate: ?bool, description: ?string}>  $targets
+      */
+     private static function turnsOnColors(CustomField $field, array $targets): bool
+     {
+@@ -579,7 +627,7 @@ private static function targetIndexByName(array $options, string $name): ?int
+     }
+ 
+     /**
+-     * @param  list<array{option: ?CustomFieldOption, name: string, color: ?string, celebrate: ?bool}>  $targets
++     * @param  list<array{option: ?CustomFieldOption, name: string, color: ?string, celebrate: ?bool, description: ?string}>  $targets
+      */
+     private static function targetIndex(array $targets, mixed $reference): ?int
+     {
+@@ -617,7 +665,7 @@ private static function changedSinceProposal(CustomField $field): string
+ 
+     /**
+      * @param  Collection<string, CustomFieldOption>  $current
+-     * @param  list<array{option: ?CustomFieldOption, name: string, color: ?string, celebrate: ?bool}>  $targets
++     * @param  list<array{option: ?CustomFieldOption, name: string, color: ?string, celebrate: ?bool, description: ?string}>  $targets
+      */
+     private static function keepsDone(Collection $current, array $targets): bool
+     {
+@@ -638,7 +686,7 @@ private static function keepsDone(Collection $current, array $targets): bool
+ 
+     /**
+      * @param  Collection<string, CustomFieldOption>  $current
+-     * @param  list<array{option: ?CustomFieldOption, name: string, color: ?string, celebrate: ?bool}>  $targets
++     * @param  list<array{option: ?CustomFieldOption, name: string, color: ?string, celebrate: ?bool, description: ?string}>  $targets
+      */
+     private static function sameList(CustomField $field, Collection $current, array $targets): bool
+     {
+@@ -655,6 +703,6 @@ private static function sameList(CustomField $field, Collection $current, array
+             $targets,
+         );
+ 
+-        return $before === $after && array_filter($targets, self::recolors(...)) === [] && array_filter($targets, self::changesCelebration(...)) === [] && ! self::turnsOnColors($field, $targets);
++        return $before === $after && array_filter($targets, self::recolors(...)) === [] && array_filter($targets, self::changesCelebration(...)) === [] && array_filter($targets, self::changesDescription(...)) === [] && ! self::turnsOnColors($field, $targets);
+     }
+ }
 diff --git a/bootstrap/providers.php b/bootstrap/providers.php
 index 0d909e62d..908047d1b 100644
 --- a/bootstrap/providers.php
@@ -380,8 +707,117 @@ index cfd8915e3..54af350d5 100644
 +        'currencies' => null,
 +    ],
  ];
+diff --git a/lang/de.json b/lang/de.json
+index df8eddf1d..0f0cb5931 100644
+--- a/lang/de.json
++++ b/lang/de.json
+@@ -1,10 +1,14 @@
+ {
+     " and ": " und ",
+     "\":name\" appears more than once in the list.": "„:name“ kommt in der Liste mehrfach vor.",
++    "\":name\" is a system-defined field and cannot be deleted.": "„:name“ ist ein Systemattribut und kann nicht gelöscht werden.",
++    "\":name\" is active and records still hold values for it. Deactivate the field first, then delete it.": "„:name“ ist aktiv, und Einträge haben noch Werte dafür. Deaktivieren Sie das Attribut zuerst und löschen Sie es dann.",
+     "\":name\" was created earlier in this conversation. Approving adds another :entity with that name.": "„:name“ wurde früher in diesem Gespräch erstellt. Mit der Genehmigung entsteht ein weiterer Eintrag vom Typ :entity mit diesem Namen.",
+     "\":option\" is used by :count records. This assistant moves at most :max records in one approval.": "„:option“ wird in :count Einträgen verwendet. Dieser Assistent verschiebt pro Genehmigung höchstens :max Einträge.",
+     "\":option\" would be cleared on :count records. This assistant clears or moves at most :max records in one approval.": "„:option“ würde in :count Einträgen geleert. Dieser Assistent leert oder verschiebt pro Genehmigung höchstens :max Einträge.",
+     "(:fields left out)": "(:fields weggelassen)",
++    "(and :count more error)": "(und :count weiterer Fehler)",
++    "(and :count more errors)": "(und :count weitere Fehler)",
+     "(blank)": "(leer)",
+     "(none)": "(keine)",
+     "+:count more": "+:count weitere",
+@@ -47,7 +51,13 @@
+     ":who changed :fields :when, after :assistant proposed this.": ":who: :fields geändert (:when), nachdem :assistant dies vorgeschlagen hat.",
+     ":who cleared :field :when, after :assistant proposed this.": ":who: :field geleert (:when), nachdem :assistant dies vorgeschlagen hat.",
+     ":who set :field to :value :when, after :assistant proposed this.": ":who: :field auf :value gesetzt (:when), nachdem :assistant dies vorgeschlagen hat.",
++    "A :type field does not accept: :unsupported. :accepted": "Ein Attribut vom Typ :type akzeptiert nicht: :unsupported. :accepted",
++    "A field name is required.": "Ein Attributname ist erforderlich.",
++    "A field named \":input\" already exists on :entity. Field names must be unique per entity. Pick a different name, or update the existing field instead.": "Ein Attribut namens „:input“ existiert bereits für :entity. Attributnamen müssen pro Entität eindeutig sein. Wählen Sie einen anderen Namen oder aktualisieren Sie stattdessen das vorhandene Attribut.",
++    "A field named \":input\" already exists on :entity. Field names must be unique per entity. Pick a different name.": "Ein Attribut namens „:input“ existiert bereits für :entity. Attributnamen müssen pro Entität eindeutig sein. Wählen Sie einen anderen Namen.",
++    "A field with code \":input\" already exists on :entity. Omit the code to auto-generate a unique one, or pick a different code.": "Ein Attribut mit dem Code „:input“ existiert bereits für :entity. Lassen Sie den Code weg, um automatisch einen eindeutigen zu erzeugen, oder wählen Sie einen anderen Code.",
+     "A new verification link has been sent to your email address.": "Ein neuer Bestätigungslink wurde an Ihre E-Mail-Adresse gesendet.",
++    "A record field needs lookup_type, the record type it links to: :allowed.": "Ein Datensatz-Attribut braucht lookup_type, den Datensatztyp, auf den es verweist: :allowed.",
+     "A replacement names an option that is not being removed.": "Eine Ersetzung nennt eine Option, die nicht entfernt wird.",
+     "A step this one depends on is no longer available. Ask the assistant to propose it again.": "Ein Schritt, von dem dieser abhängt, ist nicht mehr verfügbar. Bitten Sie den Assistenten, ihn erneut vorzuschlagen.",
+     "A to Z": "A bis Z",
+@@ -81,6 +91,7 @@
+     "Always ask": "Immer fragen",
+     "An option behind \":name\" no longer exists on this field. Read its current options and propose again.": "Eine Option hinter „:name“ existiert in diesem Attribut nicht mehr. Lesen Sie die aktuellen Optionen und schlagen Sie erneut vor.",
+     "An option color must be one of the palette colors.": "Die Farbe einer Option muss eine der Farben der Palette sein.",
++    "An option description can be at most :max characters.": "Die Beschreibung einer Option darf höchstens :max Zeichen lang sein.",
+     "Analyzing your file...": "Ihre Datei wird analysiert…",
+     "Applied": "Angewendet",
+     "Applied :count change · :when": ":count Änderung angewendet · :when",
+@@ -122,6 +133,7 @@
+     "Cancelled": "Abgebrochen",
+     "Cancelled with the step it depended on.": "Mit dem Schritt abgebrochen, von dem er abhing.",
+     "Cancelled.": "Abgebrochen.",
++    "Cannot create more than :max custom attributes for entity type \":entity\".": "Für den Entitätstyp „:entity“ können nicht mehr als :max benutzerdefinierte Attribute erstellt werden.",
+     "Cannot edit: pending approval": "Bearbeiten nicht möglich: Genehmigung ausstehend",
+     "Cannot edit: sending too fast": "Bearbeiten nicht möglich: zu schnelles Senden",
+     "Cannot regenerate: pending approval": "Neu generieren nicht möglich: Genehmigung ausstehend",
+@@ -237,7 +249,14 @@
+     "Error :status: :text": "Fehler :status: :text",
+     "Every change is left out; there is nothing to approve": "Alle Änderungen sind weggelassen. Es gibt nichts zu genehmigen.",
+     "Feedback details": "Details zum Feedback",
++    "Field codes may only contain letters, numbers, dashes, and underscores.": "Attributcodes dürfen nur Buchstaben, Ziffern, Bindestriche und Unterstriche enthalten.",
++    "Field codes must be 50 characters or fewer.": "Attributcodes dürfen höchstens 50 Zeichen lang sein.",
++    "Field names must be :max characters or fewer.": "Attributnamen dürfen höchstens :max Zeichen lang sein.",
++    "Field type \":input\" cannot be created. Allowed types: :allowed.": "Ein Attribut vom Typ „:input“ kann nicht erstellt werden. Erlaubte Typen: :allowed.",
++    "Field type \":type\" does not support options.": "Der Attributtyp „:type“ unterstützt keine Optionen.",
++    "Field type \":type\" does not take a lookup_type. Only record fields link to another record type.": "Der Attributtyp „:type“ nimmt keinen lookup_type an. Nur Datensatz-Attribute verweisen auf einen anderen Datensatztyp.",
+     "Field type \":type\" has no options. Only select, multi-select, radio, checkbox-list and toggle-buttons fields do.": "Der Attributtyp „:type“ hat keine Optionen. Nur Auswahl, Mehrfachauswahl, Radio, Checkbox-Liste und Schaltflächengruppen haben Optionen.",
++    "Field type \":type\" requires at least one option.": "Der Attributtyp „:type“ erfordert mindestens eine Option.",
+     "File column": "Spalte in der Datei",
+     "File no longer available. Please re-upload.": "Die Datei ist nicht mehr verfügbar. Bitte laden Sie sie erneut hoch.",
+     "Files up to 10 MB.": "Dateien bis 10 MB.",
+@@ -266,7 +285,12 @@
+     "Importing...": "Import läuft…",
+     "In reply to": "Antwort auf",
+     "Inaccurate": "Ungenau",
++    "Invalid entity type \":input\". Must be one of: :allowed.": "Ungültiger Entitätstyp „:input“. Erlaubt ist einer von: :allowed.",
++    "Invalid lookup_type \":input\". Must be one of: :allowed.": "Ungültiger lookup_type „:input“. Erlaubt ist einer von: :allowed.",
+     "Invited": "Eingeladen",
++    "It accepts: :accepted.": "Es akzeptiert: :accepted.",
++    "It accepts: :accepted. max_values only applies alongside allow_multiple set to true in the same call.": "Es akzeptiert: :accepted. max_values gilt nur zusammen mit allow_multiple auf true im selben Aufruf.",
++    "It takes no settings.": "Es nimmt keine Einstellungen an.",
+     "It was deleted after this conversation referenced it.": "Er wurde gelöscht, nachdem dieses Gespräch auf ihn verwiesen hat.",
+     "Item index out of range": "Elementindex außerhalb des Bereichs",
+     "Keep": "Behalten",
+@@ -372,6 +396,7 @@
+     "Other": "Sonstige",
+     "Overwrite": "Überschreiben",
+     "Own approval": "Eigene Genehmigung",
++    "Pass `settings` as an object of setting names to values.": "Übergeben Sie `settings` als Objekt aus Einstellungsnamen und Werten.",
+     "Password": "Passwort",
+     "Pending Workspace Invitations": "Ausstehende Einladungen in den Arbeitsbereich",
+     "People": "Personen",
+@@ -416,6 +441,7 @@
+     "Proposal awaiting your decision": "Vorschlag wartet auf Ihre Entscheidung",
+     "Propose again": "Erneut vorschlagen",
+     "Propose again: :summary": "Erneut vorschlagen: :summary",
++    "Provide at least one of: name, active, settings.": "Geben Sie mindestens eines an: name, active, settings.",
+     "Provider is busy, retrying (attempt :attempt of :max)…": "Der Anbieter ist ausgelastet, neuer Versuch (Versuch :attempt von :max)…",
+     "Queued again": "Erneut eingeplant",
+     "Queued email to": "E-Mail eingeplant an",
+@@ -556,6 +582,7 @@
+     "Switch conversation": "Gespräch wechseln",
+     "Symbol": "Symbol",
+     "System theme": "Systemdesign",
++    "System-defined fields keep their name and cannot be deactivated. Their settings can change, and an inactive one can be reactivated.": "Systemattribute behalten ihren Namen und können nicht deaktiviert werden. Ihre Einstellungen können sich ändern, und ein inaktives kann wieder aktiviert werden.",
+     "Task": "Aufgabe",
+     "Tasks": "Aufgaben",
+     "Tell us more (optional)": "Erzählen Sie uns mehr (optional)",
+@@ -578,6 +605,7 @@
+     "The options being removed are used by :count records in total. This assistant moves at most :max records in one approval.": "Die zu entfernenden Optionen werden insgesamt in :count Einträgen verwendet. Dieser Assistent verschiebt pro Genehmigung höchstens :max Einträge.",
+     "The options being removed touch :count records in total. This assistant clears or moves at most :max records in one approval.": "Die zu entfernenden Optionen betreffen insgesamt :count Einträge. Dieser Assistent leert oder verschiebt pro Genehmigung höchstens :max Einträge.",
+     "The options of \":field\" changed after this proposal. Ask for a fresh one.": "Die Optionen von „:field“ haben sich nach diesem Vorschlag geändert. Fordern Sie einen neuen an.",
++    "The options of an encrypted attribute cannot have a description.": "Die Optionen eines verschlüsselten Attributs können keine Beschreibung haben.",
+     "The task Status option \":name\" marks a task complete, so it cannot be renamed or removed.": "Die Option „:name“ des Aufgaben-Status markiert eine Aufgabe als abgeschlossen und kann daher nicht umbenannt oder entfernt werden.",
+     "The workspace's name and owner information.": "Name und Inhaberinformationen des Arbeitsbereichs.",
+     "Then": "Dann",
 diff --git a/lang/en.json b/lang/en.json
-index d2f5d6c13..baf2efb82 100644
+index d2f5d6c13..8f56a2147 100644
 --- a/lang/en.json
 +++ b/lang/en.json
 @@ -1,10 +1,14 @@
@@ -413,7 +849,15 @@ index d2f5d6c13..baf2efb82 100644
      "A replacement names an option that is not being removed.": "A replacement names an option that is not being removed.",
      "A step this one depends on is no longer available. Ask the assistant to propose it again.": "A step this one depends on is no longer available. Ask the assistant to propose it again.",
      "A to Z": "A to Z",
-@@ -122,6 +132,7 @@
+@@ -81,6 +91,7 @@
+     "Always ask": "Always ask",
+     "An option behind \":name\" no longer exists on this field. Read its current options and propose again.": "An option behind \":name\" no longer exists on this field. Read its current options and propose again.",
+     "An option color must be one of the palette colors.": "An option color must be one of the palette colors.",
++    "An option description can be at most :max characters.": "An option description can be at most :max characters.",
+     "Analyzing your file...": "Analyzing your file...",
+     "Applied": "Applied",
+     "Applied :count change · :when": "Applied :count change · :when",
+@@ -122,6 +133,7 @@
      "Cancelled": "Cancelled",
      "Cancelled with the step it depended on.": "Cancelled with the step it depended on.",
      "Cancelled.": "Cancelled.",
@@ -421,7 +865,7 @@ index d2f5d6c13..baf2efb82 100644
      "Cannot edit: pending approval": "Cannot edit: pending approval",
      "Cannot edit: sending too fast": "Cannot edit: sending too fast",
      "Cannot regenerate: pending approval": "Cannot regenerate: pending approval",
-@@ -237,7 +248,14 @@
+@@ -237,7 +249,14 @@
      "Error :status: :text": "Error :status: :text",
      "Every change is left out; there is nothing to approve": "Every change is left out; there is nothing to approve",
      "Feedback details": "Feedback details",
@@ -436,7 +880,7 @@ index d2f5d6c13..baf2efb82 100644
      "File column": "File column",
      "File no longer available. Please re-upload.": "File no longer available. Please re-upload.",
      "Files up to 10 MB.": "Files up to 10 MB.",
-@@ -266,7 +284,12 @@
+@@ -266,7 +285,12 @@
      "Importing...": "Importing...",
      "In reply to": "In reply to",
      "Inaccurate": "Inaccurate",
@@ -449,7 +893,7 @@ index d2f5d6c13..baf2efb82 100644
      "It was deleted after this conversation referenced it.": "It was deleted after this conversation referenced it.",
      "Item index out of range": "Item index out of range",
      "Keep": "Keep",
-@@ -372,6 +395,7 @@
+@@ -372,6 +396,7 @@
      "Other": "Other",
      "Overwrite": "Overwrite",
      "Own approval": "Own approval",
@@ -457,7 +901,7 @@ index d2f5d6c13..baf2efb82 100644
      "Password": "Password",
      "Pending Workspace Invitations": "Pending Workspace Invitations",
      "People": "People",
-@@ -416,6 +440,7 @@
+@@ -416,6 +441,7 @@
      "Proposal awaiting your decision": "Proposal awaiting your decision",
      "Propose again": "Propose again",
      "Propose again: :summary": "Propose again: :summary",
@@ -465,7 +909,7 @@ index d2f5d6c13..baf2efb82 100644
      "Provider is busy, retrying (attempt :attempt of :max)…": "Provider is busy, retrying (attempt :attempt of :max)…",
      "Queued again": "Queued again",
      "Queued email to": "Queued email to",
-@@ -556,6 +581,7 @@
+@@ -556,6 +582,7 @@
      "Switch conversation": "Switch conversation",
      "Symbol": "Symbol",
      "System theme": "System theme",
@@ -473,6 +917,232 @@ index d2f5d6c13..baf2efb82 100644
      "Task": "Task",
      "Tasks": "Tasks",
      "Tell us more (optional)": "Tell us more (optional)",
+@@ -578,6 +605,7 @@
+     "The options being removed are used by :count records in total. This assistant moves at most :max records in one approval.": "The options being removed are used by :count records in total. This assistant moves at most :max records in one approval.",
+     "The options being removed touch :count records in total. This assistant clears or moves at most :max records in one approval.": "The options being removed touch :count records in total. This assistant clears or moves at most :max records in one approval.",
+     "The options of \":field\" changed after this proposal. Ask for a fresh one.": "The options of \":field\" changed after this proposal. Ask for a fresh one.",
++    "The options of an encrypted attribute cannot have a description.": "The options of an encrypted attribute cannot have a description.",
+     "The task Status option \":name\" marks a task complete, so it cannot be renamed or removed.": "The task Status option \":name\" marks a task complete, so it cannot be renamed or removed.",
+     "The workspace's name and owner information.": "The workspace's name and owner information.",
+     "Then": "Then",
+diff --git a/lang/es.json b/lang/es.json
+index c0259f092..fe43a5910 100644
+--- a/lang/es.json
++++ b/lang/es.json
+@@ -1,10 +1,14 @@
+ {
+     " and ": " y ",
+     "\":name\" appears more than once in the list.": "\":name\" aparece más de una vez en la lista.",
++    "\":name\" is a system-defined field and cannot be deleted.": "\":name\" es un campo del sistema y no se puede eliminar.",
++    "\":name\" is active and records still hold values for it. Deactivate the field first, then delete it.": "\":name\" está activo y aún hay registros con valores en él. Desactive primero el campo y luego elimínelo.",
+     "\":name\" was created earlier in this conversation. Approving adds another :entity with that name.": "\":name\" se creó antes en esta conversación. Al aprobar, se suma otro registro (:entity) con ese nombre.",
+     "\":option\" is used by :count records. This assistant moves at most :max records in one approval.": "\":option\" está en uso en :count registros. Este asistente mueve como máximo :max registros por aprobación.",
+     "\":option\" would be cleared on :count records. This assistant clears or moves at most :max records in one approval.": "\":option\" se borraría en :count registros. Este asistente borra o mueve como máximo :max registros por aprobación.",
+     "(:fields left out)": "(:fields excluidos)",
++    "(and :count more error)": "(y :count error más)",
++    "(and :count more errors)": "(y :count errores más)",
+     "(blank)": "(vacío)",
+     "(none)": "(ninguno)",
+     "+:count more": "+:count más",
+@@ -47,7 +51,13 @@
+     ":who changed :fields :when, after :assistant proposed this.": ":who cambió :fields :when, después de que :assistant propuso esto.",
+     ":who cleared :field :when, after :assistant proposed this.": ":who borró :field :when, después de que :assistant propuso esto.",
+     ":who set :field to :value :when, after :assistant proposed this.": ":who estableció :field en :value :when, después de que :assistant propuso esto.",
++    "A :type field does not accept: :unsupported. :accepted": "Un campo :type no acepta: :unsupported. :accepted",
++    "A field name is required.": "El nombre del campo es obligatorio.",
++    "A field named \":input\" already exists on :entity. Field names must be unique per entity. Pick a different name, or update the existing field instead.": "Ya existe un campo llamado \":input\" en :entity. Los nombres de campo deben ser únicos por entidad. Elija otro nombre o actualice el campo existente.",
++    "A field named \":input\" already exists on :entity. Field names must be unique per entity. Pick a different name.": "Ya existe un campo llamado \":input\" en :entity. Los nombres de campo deben ser únicos por entidad. Elija otro nombre.",
++    "A field with code \":input\" already exists on :entity. Omit the code to auto-generate a unique one, or pick a different code.": "Ya existe un campo con el código \":input\" en :entity. Omita el código para generar uno único automáticamente, o elija otro código.",
+     "A new verification link has been sent to your email address.": "Se ha enviado un nuevo enlace de verificación a su correo electrónico.",
++    "A record field needs lookup_type, the record type it links to: :allowed.": "Un campo de registro necesita lookup_type, el tipo de registro al que enlaza: :allowed.",
+     "A replacement names an option that is not being removed.": "Un reemplazo indica una opción que no se está eliminando.",
+     "A step this one depends on is no longer available. Ask the assistant to propose it again.": "Un paso del que depende este ya no está disponible. Pida al asistente que lo proponga de nuevo.",
+     "A to Z": "De la A a la Z",
+@@ -81,6 +91,7 @@
+     "Always ask": "Preguntar siempre",
+     "An option behind \":name\" no longer exists on this field. Read its current options and propose again.": "Una opción detrás de \":name\" ya no existe en este campo. Lea sus opciones actuales y proponga de nuevo.",
+     "An option color must be one of the palette colors.": "El color de una opción debe ser uno de los colores de la paleta.",
++    "An option description can be at most :max characters.": "La descripción de una opción puede tener como máximo :max caracteres.",
+     "Analyzing your file...": "Analizando su archivo…",
+     "Applied": "Aplicado",
+     "Applied :count change · :when": "Se aplicó :count cambio · :when",
+@@ -122,6 +133,7 @@
+     "Cancelled": "Cancelado",
+     "Cancelled with the step it depended on.": "Cancelado junto con el paso del que dependía.",
+     "Cancelled.": "Cancelado.",
++    "Cannot create more than :max custom attributes for entity type \":entity\".": "No se pueden crear más de :max atributos personalizados para el tipo de entidad \":entity\".",
+     "Cannot edit: pending approval": "No se puede editar: pendiente de aprobación",
+     "Cannot edit: sending too fast": "No se puede editar: envío demasiado rápido",
+     "Cannot regenerate: pending approval": "No se puede regenerar: pendiente de aprobación",
+@@ -237,7 +249,14 @@
+     "Error :status: :text": "Error :status: :text",
+     "Every change is left out; there is nothing to approve": "Todos los cambios están excluidos; no hay nada que aprobar",
+     "Feedback details": "Detalles de los comentarios",
++    "Field codes may only contain letters, numbers, dashes, and underscores.": "Los códigos de campo solo pueden contener letras, números, guiones y guiones bajos.",
++    "Field codes must be 50 characters or fewer.": "Los códigos de campo deben tener como máximo 50 caracteres.",
++    "Field names must be :max characters or fewer.": "Los nombres de campo deben tener como máximo :max caracteres.",
++    "Field type \":input\" cannot be created. Allowed types: :allowed.": "No se puede crear un campo de tipo \":input\". Tipos permitidos: :allowed.",
++    "Field type \":type\" does not support options.": "El tipo de campo \":type\" no admite opciones.",
++    "Field type \":type\" does not take a lookup_type. Only record fields link to another record type.": "El tipo de campo \":type\" no admite lookup_type. Solo los campos de registro enlazan con otro tipo de registro.",
+     "Field type \":type\" has no options. Only select, multi-select, radio, checkbox-list and toggle-buttons fields do.": "El tipo de campo \":type\" no tiene opciones. Solo los campos de selección, selección múltiple, radio, lista de casillas y botones de alternancia las tienen.",
++    "Field type \":type\" requires at least one option.": "El tipo de campo \":type\" requiere al menos una opción.",
+     "File column": "Columna del archivo",
+     "File no longer available. Please re-upload.": "El archivo ya no está disponible. Vuelva a subirlo.",
+     "Files up to 10 MB.": "Archivos de hasta 10 MB.",
+@@ -266,7 +285,12 @@
+     "Importing...": "Importando…",
+     "In reply to": "En respuesta a",
+     "Inaccurate": "Inexacto",
++    "Invalid entity type \":input\". Must be one of: :allowed.": "Tipo de entidad \":input\" no válido. Debe ser uno de: :allowed.",
++    "Invalid lookup_type \":input\". Must be one of: :allowed.": "lookup_type \":input\" no válido. Debe ser uno de: :allowed.",
+     "Invited": "Invitado",
++    "It accepts: :accepted.": "Acepta: :accepted.",
++    "It accepts: :accepted. max_values only applies alongside allow_multiple set to true in the same call.": "Acepta: :accepted. max_values solo se aplica junto con allow_multiple en true en la misma llamada.",
++    "It takes no settings.": "No admite configuración.",
+     "It was deleted after this conversation referenced it.": "Se eliminó después de que esta conversación lo mencionara.",
+     "Item index out of range": "Índice del elemento fuera de rango",
+     "Keep": "Conservar",
+@@ -372,6 +396,7 @@
+     "Other": "Otro",
+     "Overwrite": "Sobrescribir",
+     "Own approval": "Aprobación aparte",
++    "Pass `settings` as an object of setting names to values.": "Pase `settings` como un objeto de nombres de configuración y valores.",
+     "Password": "Contraseña",
+     "Pending Workspace Invitations": "Invitaciones pendientes al espacio de trabajo",
+     "People": "Personas",
+@@ -416,6 +441,7 @@
+     "Proposal awaiting your decision": "Propuesta pendiente de su decisión",
+     "Propose again": "Proponer de nuevo",
+     "Propose again: :summary": "Proponer de nuevo: :summary",
++    "Provide at least one of: name, active, settings.": "Indique al menos uno de: name, active, settings.",
+     "Provider is busy, retrying (attempt :attempt of :max)…": "El proveedor está ocupado, reintentando (intento :attempt de :max)…",
+     "Queued again": "En cola de nuevo",
+     "Queued email to": "Correo electrónico en cola para",
+@@ -556,6 +582,7 @@
+     "Switch conversation": "Cambiar de conversación",
+     "Symbol": "Símbolo",
+     "System theme": "Tema del sistema",
++    "System-defined fields keep their name and cannot be deactivated. Their settings can change, and an inactive one can be reactivated.": "Los campos del sistema conservan su nombre y no se pueden desactivar. Su configuración puede cambiar, y uno inactivo se puede reactivar.",
+     "Task": "Tarea",
+     "Tasks": "Tareas",
+     "Tell us more (optional)": "Cuéntenos más (opcional)",
+@@ -578,6 +605,7 @@
+     "The options being removed are used by :count records in total. This assistant moves at most :max records in one approval.": "Las opciones que se quitan se usan en :count registros en total. Este asistente mueve como máximo :max registros por aprobación.",
+     "The options being removed touch :count records in total. This assistant clears or moves at most :max records in one approval.": "Las opciones que se quitan afectan a :count registros en total. Este asistente borra o mueve como máximo :max registros por aprobación.",
+     "The options of \":field\" changed after this proposal. Ask for a fresh one.": "Las opciones de \":field\" cambiaron después de esta propuesta. Pida una nueva.",
++    "The options of an encrypted attribute cannot have a description.": "Las opciones de un atributo cifrado no pueden tener descripción.",
+     "The task Status option \":name\" marks a task complete, so it cannot be renamed or removed.": "La opción de estado de tarea \":name\" marca una tarea como completada, por lo que no se puede renombrar ni quitar.",
+     "The workspace's name and owner information.": "El nombre del espacio de trabajo y la información de su propietario.",
+     "Then": "Luego",
+diff --git a/lang/fr.json b/lang/fr.json
+index 28d80efba..f78b666bd 100644
+--- a/lang/fr.json
++++ b/lang/fr.json
+@@ -1,10 +1,14 @@
+ {
+     " and ": " et ",
+     "\":name\" appears more than once in the list.": "« :name » apparaît plusieurs fois dans la liste.",
++    "\":name\" is a system-defined field and cannot be deleted.": "« :name » est un attribut système et ne peut pas être supprimé.",
++    "\":name\" is active and records still hold values for it. Deactivate the field first, then delete it.": "« :name » est actif et des enregistrements ont encore des valeurs pour lui. Désactivez d'abord l'attribut, puis supprimez-le.",
+     "\":name\" was created earlier in this conversation. Approving adds another :entity with that name.": "« :name » a été créé plus tôt dans cette conversation. L'approbation ajoute un autre enregistrement de type :entity portant ce nom.",
+     "\":option\" is used by :count records. This assistant moves at most :max records in one approval.": "« :option » est utilisée dans :count enregistrements. Cet assistant déplace au plus :max enregistrements par approbation.",
+     "\":option\" would be cleared on :count records. This assistant clears or moves at most :max records in one approval.": "« :option » serait effacée dans :count enregistrements. Cet assistant efface ou déplace au plus :max enregistrements par approbation.",
+     "(:fields left out)": "(:fields omis)",
++    "(and :count more error)": "(et :count erreur de plus)",
++    "(and :count more errors)": "(et :count erreurs de plus)",
+     "(blank)": "(vide)",
+     "(none)": "(aucun)",
+     "+:count more": "+:count de plus",
+@@ -47,7 +51,13 @@
+     ":who changed :fields :when, after :assistant proposed this.": ":who a modifié :fields :when, après la proposition de :assistant.",
+     ":who cleared :field :when, after :assistant proposed this.": ":who a effacé :field :when, après la proposition de :assistant.",
+     ":who set :field to :value :when, after :assistant proposed this.": ":who a défini :field sur :value :when, après la proposition de :assistant.",
++    "A :type field does not accept: :unsupported. :accepted": "Un attribut :type n'accepte pas : :unsupported. :accepted",
++    "A field name is required.": "Le nom de l'attribut est obligatoire.",
++    "A field named \":input\" already exists on :entity. Field names must be unique per entity. Pick a different name, or update the existing field instead.": "Un attribut nommé « :input » existe déjà sur :entity. Les noms d'attributs doivent être uniques par entité. Choisissez un autre nom, ou modifiez plutôt l'attribut existant.",
++    "A field named \":input\" already exists on :entity. Field names must be unique per entity. Pick a different name.": "Un attribut nommé « :input » existe déjà sur :entity. Les noms d'attributs doivent être uniques par entité. Choisissez un autre nom.",
++    "A field with code \":input\" already exists on :entity. Omit the code to auto-generate a unique one, or pick a different code.": "Un attribut avec le code « :input » existe déjà sur :entity. Omettez le code pour en générer un unique automatiquement, ou choisissez un autre code.",
+     "A new verification link has been sent to your email address.": "Un nouveau lien de vérification a été envoyé à votre adresse e-mail.",
++    "A record field needs lookup_type, the record type it links to: :allowed.": "Un attribut d'enregistrement nécessite lookup_type, le type d'enregistrement auquel il renvoie : :allowed.",
+     "A replacement names an option that is not being removed.": "Un remplacement désigne une option qui n'est pas supprimée.",
+     "A step this one depends on is no longer available. Ask the assistant to propose it again.": "Une étape dont celle-ci dépend n'est plus disponible. Demandez à l'assistant de la proposer à nouveau.",
+     "A to Z": "De A à Z",
+@@ -81,6 +91,7 @@
+     "Always ask": "Toujours demander",
+     "An option behind \":name\" no longer exists on this field. Read its current options and propose again.": "Une option derrière « :name » n'existe plus sur cet attribut. Lisez ses options actuelles et proposez à nouveau.",
+     "An option color must be one of the palette colors.": "La couleur d'une option doit faire partie des couleurs de la palette.",
++    "An option description can be at most :max characters.": "La description d'une option ne peut pas dépasser :max caractères.",
+     "Analyzing your file...": "Analyse de votre fichier…",
+     "Applied": "Appliqué",
+     "Applied :count change · :when": ":count modification appliquée · :when",
+@@ -122,6 +133,7 @@
+     "Cancelled": "Annulé",
+     "Cancelled with the step it depended on.": "Annulé avec l'étape dont il dépendait.",
+     "Cancelled.": "Annulé.",
++    "Cannot create more than :max custom attributes for entity type \":entity\".": "Impossible de créer plus de :max attributs personnalisés pour le type d'entité « :entity ».",
+     "Cannot edit: pending approval": "Modification impossible : approbation en attente",
+     "Cannot edit: sending too fast": "Modification impossible : envoi trop rapide",
+     "Cannot regenerate: pending approval": "Régénération impossible : approbation en attente",
+@@ -237,7 +249,14 @@
+     "Error :status: :text": "Erreur :status : :text",
+     "Every change is left out; there is nothing to approve": "Toutes les modifications sont omises. Il n'y a rien à approuver.",
+     "Feedback details": "Détails du retour",
++    "Field codes may only contain letters, numbers, dashes, and underscores.": "Les codes d'attributs ne peuvent contenir que des lettres, des chiffres, des tirets et des tirets bas.",
++    "Field codes must be 50 characters or fewer.": "Les codes d'attributs ne doivent pas dépasser 50 caractères.",
++    "Field names must be :max characters or fewer.": "Les noms d'attributs ne doivent pas dépasser :max caractères.",
++    "Field type \":input\" cannot be created. Allowed types: :allowed.": "Impossible de créer un attribut de type « :input ». Types autorisés : :allowed.",
++    "Field type \":type\" does not support options.": "Le type d'attribut « :type » ne prend pas en charge les options.",
++    "Field type \":type\" does not take a lookup_type. Only record fields link to another record type.": "Le type d'attribut « :type » n'accepte pas de lookup_type. Seuls les attributs d'enregistrement renvoient à un autre type d'enregistrement.",
+     "Field type \":type\" has no options. Only select, multi-select, radio, checkbox-list and toggle-buttons fields do.": "Le type d'attribut « :type » n'a pas d'options. Seuls les types sélection, sélection multiple, radio, liste de cases à cocher et boutons à bascule en ont.",
++    "Field type \":type\" requires at least one option.": "Le type d'attribut « :type » nécessite au moins une option.",
+     "File column": "Colonne du fichier",
+     "File no longer available. Please re-upload.": "Le fichier n'est plus disponible. Veuillez le téléverser à nouveau.",
+     "Files up to 10 MB.": "Fichiers jusqu'à 10 Mo.",
+@@ -266,7 +285,12 @@
+     "Importing...": "Import en cours…",
+     "In reply to": "En réponse à",
+     "Inaccurate": "Inexact",
++    "Invalid entity type \":input\". Must be one of: :allowed.": "Type d'entité « :input » non valide. Doit être l'un de : :allowed.",
++    "Invalid lookup_type \":input\". Must be one of: :allowed.": "lookup_type « :input » non valide. Doit être l'un de : :allowed.",
+     "Invited": "Invité",
++    "It accepts: :accepted.": "Il accepte : :accepted.",
++    "It accepts: :accepted. max_values only applies alongside allow_multiple set to true in the same call.": "Il accepte : :accepted. max_values ne s'applique qu'avec allow_multiple à true dans le même appel.",
++    "It takes no settings.": "Il n'accepte aucun paramètre.",
+     "It was deleted after this conversation referenced it.": "Cet enregistrement a été supprimé après que cette conversation y a fait référence.",
+     "Item index out of range": "Index d'élément hors limites",
+     "Keep": "Conserver",
+@@ -372,6 +396,7 @@
+     "Other": "Autre",
+     "Overwrite": "Écraser",
+     "Own approval": "Approbation séparée",
++    "Pass `settings` as an object of setting names to values.": "Passez `settings` sous forme d'objet associant des noms de paramètres à des valeurs.",
+     "Password": "Mot de passe",
+     "Pending Workspace Invitations": "Invitations à l'espace de travail en attente",
+     "People": "Personnes",
+@@ -416,6 +441,7 @@
+     "Proposal awaiting your decision": "Proposition en attente de votre décision",
+     "Propose again": "Proposer à nouveau",
+     "Propose again: :summary": "Proposer à nouveau : :summary",
++    "Provide at least one of: name, active, settings.": "Indiquez au moins l'un de : name, active, settings.",
+     "Provider is busy, retrying (attempt :attempt of :max)…": "Le fournisseur est occupé, nouvel essai (tentative :attempt sur :max)…",
+     "Queued again": "Remis en file d'attente",
+     "Queued email to": "E-mail mis en file d'attente pour",
+@@ -556,6 +582,7 @@
+     "Switch conversation": "Changer de conversation",
+     "Symbol": "Symbole",
+     "System theme": "Thème du système",
++    "System-defined fields keep their name and cannot be deactivated. Their settings can change, and an inactive one can be reactivated.": "Les attributs système conservent leur nom et ne peuvent pas être désactivés. Leurs paramètres peuvent changer, et un attribut inactif peut être réactivé.",
+     "Task": "Tâche",
+     "Tasks": "Tâches",
+     "Tell us more (optional)": "Dites-nous-en plus (facultatif)",
+@@ -578,6 +605,7 @@
+     "The options being removed are used by :count records in total. This assistant moves at most :max records in one approval.": "Les options supprimées sont utilisées par :count enregistrements au total. Cet assistant déplace au plus :max enregistrements par approbation.",
+     "The options being removed touch :count records in total. This assistant clears or moves at most :max records in one approval.": "Les options supprimées concernent :count enregistrements au total. Cet assistant efface ou déplace au plus :max enregistrements par approbation.",
+     "The options of \":field\" changed after this proposal. Ask for a fresh one.": "Les options de « :field » ont changé après cette proposition. Demandez-en une nouvelle.",
++    "The options of an encrypted attribute cannot have a description.": "Les options d'un attribut chiffré ne peuvent pas avoir de description.",
+     "The task Status option \":name\" marks a task complete, so it cannot be renamed or removed.": "L'option « :name » du Statut de tâche marque une tâche comme terminée, elle ne peut donc être ni renommée ni supprimée.",
+     "The workspace's name and owner information.": "Le nom de l'espace de travail et les informations sur son propriétaire.",
+     "Then": "Ensuite",
 diff --git a/routes/ai.php b/routes/ai.php
 index daa625472..6bc022068 100644
 --- a/routes/ai.php

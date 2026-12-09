@@ -6,6 +6,8 @@ export interface DraftOption {
   readonly id?: string;
   readonly name: string;
   readonly color: string | null;
+  /** What the option means, as typed; empty when it has none. */
+  readonly description: string;
 }
 
 export type DraftProblem = 'blank' | 'duplicate' | 'move' | 'unchanged';
@@ -16,6 +18,7 @@ export function draftOf(options: readonly CRMOption[]): DraftOption[] {
     id: option.id,
     name: option.name,
     color: option.color,
+    description: option.description ?? '',
   }));
 }
 
@@ -43,7 +46,7 @@ export function moveDraft(draft: readonly DraftOption[], from: number, to: numbe
 
 /** What stops a save, the first one found: a blank name, two options named alike (Relaticle
  * ignores case), a removed option whose records have nowhere to go, or nothing changed, colours
- * included. */
+ * and descriptions included. */
 export function draftProblem(
   options: readonly CRMOption[],
   draft: readonly DraftOption[],
@@ -63,13 +66,15 @@ export function draftProblem(
       (option, index) =>
         option.id === options[index]?.id &&
         names[index] === options[index]?.name &&
-        option.color === options[index]?.color,
+        option.color === options[index]?.color &&
+        option.description.trim() === (options[index].description ?? ''),
     );
   return same ? 'unchanged' : null;
 }
 
-/** The change to send: every option in order, with a colour only where it changes, the removed
- * ones, and where their records go. Relaticle keeps an option's colour when none is sent. */
+/** The change to send: every option in order, with a colour and a description only where they
+ * change, the removed ones, and where their records go. Relaticle keeps an option's colour and
+ * description when none is sent; an empty description clears it. */
 export function optionChange(
   options: readonly CRMOption[],
   draft: readonly DraftOption[],
@@ -89,9 +94,17 @@ export function optionChange(
         option.color !== null && option.color !== (was?.color ?? null)
           ? { color: option.color }
           : {};
+      const text = option.description.trim();
+      const description = text !== (was?.description ?? '') ? { description: text } : {};
       return option.id === undefined
-        ? { name: option.name.trim(), ...color }
-        : { id: option.id, name: option.name.trim(), was: was?.name ?? '', ...color };
+        ? { name: option.name.trim(), ...color, ...description }
+        : {
+            id: option.id,
+            name: option.name.trim(),
+            was: was?.name ?? '',
+            ...color,
+            ...description,
+          };
     }),
     removed: removed.map((option) => option.id),
     replacements,

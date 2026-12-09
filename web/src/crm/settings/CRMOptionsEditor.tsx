@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button';
 import { DialogFooter } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
 
 /** The words an editor speaks: the stages' (deals) or a choice field's (records). */
 export type CRMOptionsWords = 'crm.stages' | 'crm.choices';
@@ -74,7 +75,7 @@ function OptionsForm({ read, source, words, onDone }: EditorProps & { readonly r
     label: option.name,
   }));
 
-  function change(key: string, what: Partial<Pick<DraftOption, 'name' | 'color'>>) {
+  function change(key: string, what: Partial<Pick<DraftOption, 'name' | 'color' | 'description'>>) {
     setDraft((current) =>
       current.map((option) => (option.key === key ? { ...option, ...what } : option)),
     );
@@ -83,7 +84,10 @@ function OptionsForm({ read, source, words, onDone }: EditorProps & { readonly r
   function add() {
     const name = added.trim();
     if (name === '') return;
-    setDraft((current) => [...current, { key: `new-${String(nextKey)}`, name, color: null }]);
+    setDraft((current) => [
+      ...current,
+      { key: `new-${String(nextKey)}`, name, color: null, description: '' },
+    ]);
     setNextKey((key) => key + 1);
     setAdded('');
   }
@@ -163,6 +167,18 @@ function OptionsForm({ read, source, words, onDone }: EditorProps & { readonly r
                 <Trash2 aria-hidden="true" />
               </Button>
             </div>
+            {/* One row that grows with the text (field-sizing-content); Relaticle keeps 500. */}
+            <Textarea
+              value={option.description}
+              rows={1}
+              maxLength={500}
+              aria-label={t(`${words}.describe`, { name: option.name })}
+              placeholder={t(`${words}.describeHint`)}
+              className="min-h-8 basis-full py-1.5 text-sm"
+              onChange={(event) => {
+                change(option.key, { description: event.target.value });
+              }}
+            />
           </li>
         ))}
       </ol>

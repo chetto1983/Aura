@@ -19,8 +19,8 @@ use Illuminate\Http\Request;
  * removes in one transaction, refuses an option still in use unless its records move, refuses a
  * change made on a list someone else has changed since (`was`, `removed`), refuses a field with no
  * options, and lets only an Admin write (FieldsManage). `colors` says whether the field shows
- * its options' colours; a colour sent turns them on. The pipeline's stages are the deals' `stage`
- * field, also reached by its code.
+ * its options' colours; a colour sent turns them on. Each option answers its description, or null.
+ * The pipeline's stages are the deals' `stage` field, also reached by its code.
  */
 final readonly class OptionsController
 {
@@ -65,6 +65,7 @@ final readonly class OptionsController
             'id' => (string) $option->getKey(),
             'name' => (string) $option->name,
             'color' => $option->settings->color,
+            'description' => $option->describes(),
             'records' => CustomFieldValue::query()->holdingOptionOnLiveRecord($field, (string) $option->getKey())->count(),
         ]);
 

@@ -11,18 +11,21 @@ export interface CRMOption {
   readonly id: string;
   readonly name: string;
   readonly color: string | null;
+  readonly description: string | null;
   readonly records: number;
 }
 
 /** The whole new list of options, for Relaticle's SetCustomFieldOptions: an existing option
  * carries its id and the name it was read with, `color` a colour it takes (left out, it keeps its
- * own), `removed` the ids left out, `replacements` where a removed option's records move. */
+ * own), `description` the text that explains it (left out, it keeps its own; empty, it has none),
+ * `removed` the ids left out, `replacements` where a removed option's records move. */
 export interface CRMOptionChange {
   readonly options: readonly {
     readonly id?: string;
     readonly name: string;
     readonly was?: string;
     readonly color?: string;
+    readonly description?: string;
   }[];
   readonly removed: readonly string[];
   readonly replacements: Readonly<Record<string, string>>;

@@ -56,6 +56,28 @@ func TestCRMStagesReadAndChangeOnTheOverlayRoute(t *testing.T) {
 	}
 }
 
+// An absent description keeps the stored one, an empty one clears it: the two must not merge on the wire.
+func TestCRMOptionChangeOmitsAnAbsentDescription(t *testing.T) {
+	var calls []restCall
+	srv := relaticleREST(t, http.StatusOK, `{"data":{"options":[]}}`, &calls)
+	stages := NewCRMOptions(srv.URL, "crm", &fakeCRMTokens{token: "tok"}, &fakeAdmins{admin: map[string]bool{"operator": true}})
+	cleared, text := "", "Ricerca di un nuovo cliente."
+	change := mcp.CRMOptionChange{Options: []mcp.CRMOption{
+		{ID: "01a", Name: "Prospezione", Was: "Prospezione"},
+		{ID: "01b", Name: "Qualifica", Was: "Qualifica", Description: &cleared},
+		{ID: "01c", Name: "Proposta", Was: "Proposta", Description: &text},
+	}}
+	if _, err := stages.SetStages(asIdentity("operator"), change); err != nil {
+		t.Fatalf("change: %v", err)
+	}
+	const want = `{"options":[{"id":"01a","name":"Prospezione","was":"Prospezione"},` +
+		`{"id":"01b","name":"Qualifica","was":"Qualifica","description":""},` +
+		`{"id":"01c","name":"Proposta","was":"Proposta","description":"Ricerca di un nuovo cliente."}],"removed":[]}`
+	if calls[len(calls)-1].body != want {
+		t.Fatalf("body %s\nwant %s", calls[len(calls)-1].body, want)
+	}
+}
+
 // A choice field's options take the field's own route; its id and entity are checked first.
 func TestCRMFieldOptionsReadAndChangeOnTheFieldsRoute(t *testing.T) {
 	var calls []restCall

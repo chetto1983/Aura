@@ -4,7 +4,7 @@
 #
 # The published image, pinned by digest, with Aura's files laid over it: no Composer or npm
 # build. Its labels name version 3.15.1 and revision 7081b2c; Dependabot moves the digest in
-# its own group (relaticle). aura.patch edits twelve upstream files and is applied with no fuzz,
+# its own group (relaticle). aura.patch edits nineteen upstream files and is applied with no fuzz,
 # so a bump that moved them fails here, which is the signal to look. lang_parity.php fails it
 # the same way when the bump's English outgrows the Italian in overlay/lang (Task 2).
 #
