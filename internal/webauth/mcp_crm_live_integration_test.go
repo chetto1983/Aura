@@ -48,6 +48,7 @@ func TestCRMLiveSignsEachIdentityIntoTheTeam(t *testing.T) {
 	t.Run("two people write the same records", func(t *testing.T) { testLiveCRMTeam(t, tokens, crm, a, b) })
 	t.Run("each call seats the role Aura sends", func(t *testing.T) { testLiveCRMRole(t, tokens, crm) })
 	t.Run("an administrator's field, hidden, shown and deleted", func(t *testing.T) { testLiveCRMFieldSettings(t, tokens, crm, a) })
+	t.Run("a currency field offers the currencies in use", func(t *testing.T) { testLiveCRMFieldCurrency(t, tokens, crm) })
 	t.Run("a record's history tells the agent from a click", func(t *testing.T) { testLiveCRMActivity(t, tokens, crm) })
 }
 

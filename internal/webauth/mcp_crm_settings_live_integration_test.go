@@ -112,6 +112,77 @@ func testLiveCRMFieldSettings(t *testing.T, tokens *LiveMCPTokenIssuer, crm *pgx
 	}
 }
 
+// A currency field reads compose.yaml's default (Relaticle's own is USD), the list it offers
+// leaves out retired currencies and funds, and a retired one the field already holds stays offered
+// so the cockpit's select can show it. A code Relaticle does not know is refused, nothing written.
+func testLiveCRMFieldCurrency(t *testing.T, tokens *LiveMCPTokenIssuer, crm *pgxpool.Pool) {
+	adminToken := newLiveCRMPerson("admin", "Misura Admin").token(t, tokens)
+	status, body := liveCRMREST(t, http.MethodPost, "aura/fields/opportunity", adminToken, "admin",
+		map[string]any{"name": "Valore " + uuid.NewString()[:8] + " [aura-misura]", "type": "currency"})
+	if status != http.StatusCreated {
+		t.Fatalf("the administrator could not add a currency field: %d %s", status, body)
+	}
+	var field struct {
+		Data struct{ ID, Currency string } `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(body), &field); err != nil || field.Data.ID == "" {
+		t.Fatalf("no field in %s (%v)", body, err)
+	}
+	t.Cleanup(func() { dropLiveCRMField(t, crm, field.Data.ID) })
+	if field.Data.Currency != "EUR" {
+		t.Fatalf("a new currency field reads %q, not compose.yaml's EUR", field.Data.Currency)
+	}
+
+	offered := func() (map[string]bool, string) {
+		t.Helper()
+		status, body := liveCRMREST(t, http.MethodGet, "aura/fields/opportunity", adminToken, "admin", nil)
+		if status != http.StatusOK {
+			t.Fatalf("list: %d %s", status, body)
+		}
+		var list struct {
+			Data struct {
+				Fields     []struct{ ID, Currency string } `json:"fields"`
+				Currencies []struct{ Code string }         `json:"currencies"`
+			} `json:"data"`
+		}
+		if err := json.Unmarshal([]byte(body), &list); err != nil {
+			t.Fatalf("list %s: %v", body, err)
+		}
+		codes := map[string]bool{}
+		for _, currency := range list.Data.Currencies {
+			codes[currency.Code] = true
+		}
+		for _, listed := range list.Data.Fields {
+			if listed.ID == field.Data.ID {
+				return codes, listed.Currency
+			}
+		}
+		t.Fatalf("the field is not listed: %s", body)
+		return nil, ""
+	}
+	setCurrency := func(code string, want int) {
+		t.Helper()
+		route := "aura/fields/opportunity/" + field.Data.ID
+		if status, body := liveCRMREST(t, http.MethodPatch, route, adminToken, "admin", map[string]any{"currency": code}); status != want {
+			t.Fatalf("currency %s: %d %s, want %d", code, status, body, want)
+		}
+	}
+
+	codes, _ := offered()
+	if !codes["EUR"] || !codes["USD"] || codes["SUR"] || codes["CLF"] {
+		t.Fatalf("the offered currencies: EUR %v USD %v SUR %v CLF %v", codes["EUR"], codes["USD"], codes["SUR"], codes["CLF"])
+	}
+	setCurrency("SUR", http.StatusOK)
+	if codes, held := offered(); held != "SUR" || !codes["SUR"] {
+		t.Fatalf("a field holding SUR reads %q, SUR offered %v", held, codes["SUR"])
+	}
+	setCurrency("XXZ", http.StatusUnprocessableEntity)
+	setCurrency("USD", http.StatusOK)
+	if codes, held := offered(); held != "USD" || codes["SUR"] {
+		t.Fatalf("back on USD the field reads %q, SUR still offered %v", held, codes["SUR"])
+	}
+}
+
 // dropLiveCRMField removes a field the run added, with its values, when the run stops before
 // deleting it through the overlay.
 func dropLiveCRMField(t *testing.T, crm *pgxpool.Pool, id string) {
