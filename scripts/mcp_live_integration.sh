@@ -205,6 +205,7 @@ docker run -d --name "$WHATSAPP" --network host \
 # compose.yaml's aura-crm settings, on the host network: the APP_URL host is the one Laravel trusts.
 docker run -d --name "$CRM" --network host \
   -e AUTORUN_ENABLED=true -e APP_ENV=production -e APP_LOCALE=it -e APP_URL=http://127.0.0.1:8098 \
+  -e CUSTOM_FIELDS_DEFAULT_CURRENCY=EUR \
   -e APP_KEY="base64:$(head -c 32 /dev/urandom | base64)" -e LOG_CHANNEL=stderr \
   -e NGINX_HTTP_PORT=8098 -e NGINX_LISTEN_IP_PROTOCOL=ipv4 \
   -e DB_CONNECTION=pgsql -e DB_HOST=127.0.0.1 -e DB_PORT="$PG_PORT" -e DB_DATABASE=aura_crm \
