@@ -1,10 +1,10 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Bot } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { fetchCRMHistory, type CRMEntity, type CRMHistoryEntry } from './crmApi';
-import { crmErrorText, relativeTime } from './crmModel';
+import { fetchCRMHistory, type CRMEntity, type CRMHistoryEntry, type CRMSchema } from './crmApi';
+import { crmErrorText, historyValue, relativeTime } from './crmModel';
 import { Section } from './CRMRecordView';
-import { readablePhones } from './phone';
+import { useCRMCurrency } from './useCRMCurrency';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useNow } from '@/lib/useNow';
@@ -14,9 +14,12 @@ import { useNow } from '@/lib/useNow';
 export function CRMRecordHistory({
   entity,
   id,
+  schema,
 }: {
   readonly entity: CRMEntity;
   readonly id: string;
+  /** Names each changed field's type, so an amount or a date reads as in the panel above. */
+  readonly schema: CRMSchema | undefined;
 }) {
   const { t } = useTranslation();
   const history = useInfiniteQuery({
@@ -42,7 +45,7 @@ export function CRMRecordHistory({
             key={`${entry.at}:${entry.event}:${entry.aura?.run ?? ''}:${String(entry.changes.length)}`}
             className="rounded-md border border-border px-2.5 py-2 text-sm"
           >
-            <Entry entry={entry} />
+            <Entry entity={entity} entry={entry} schema={schema} />
           </li>
         ))}
       </ol>
@@ -64,7 +67,15 @@ export function CRMRecordHistory({
   );
 }
 
-function Entry({ entry }: { readonly entry: CRMHistoryEntry }) {
+function Entry({
+  entity,
+  entry,
+  schema,
+}: {
+  readonly entity: CRMEntity;
+  readonly entry: CRMHistoryEntry;
+  readonly schema: CRMSchema | undefined;
+}) {
   const { t, i18n } = useTranslation();
   const now = useNow(60_000);
   return (
@@ -91,17 +102,42 @@ function Entry({ entry }: { readonly entry: CRMHistoryEntry }) {
       {entry.changes.length > 0 && (
         <ul className="mt-1 flex flex-col gap-0.5 text-xs text-text-muted">
           {entry.changes.map((change) => (
-            <li key={change.field} className="break-words">
-              <span className="text-text">
-                {t(`crm.history.fields.${change.field}`, { defaultValue: change.field })}
-              </span>
-              {': '}
-              {readablePhones(change.old ?? t('crm.history.empty'))} →{' '}
-              {readablePhones(change.new ?? t('crm.history.empty'))}
-            </li>
+            <Change key={change.field} entity={entity} change={change} schema={schema} />
           ))}
         </ul>
       )}
     </>
+  );
+}
+
+type FieldChange = CRMHistoryEntry['changes'][number];
+
+/** One changed field: Relaticle names a custom field by its name, the schema says its type. */
+function Change({
+  entity,
+  change,
+  schema,
+}: {
+  readonly entity: CRMEntity;
+  readonly change: FieldChange;
+  readonly schema: CRMSchema | undefined;
+}) {
+  const { t, i18n } = useTranslation();
+  const [code, field] = Object.entries(schema?.custom_fields ?? {}).find(
+    ([, candidate]) => candidate.name === change.field,
+  ) ?? ['', undefined];
+  const currency = useCRMCurrency(entity, code);
+  const shown = (value: string | null) =>
+    value === null
+      ? t('crm.history.empty')
+      : historyValue(value, field?.type, i18n.language, currency);
+  return (
+    <li className="break-words">
+      <span className="text-text">
+        {t(`crm.history.fields.${change.field}`, { defaultValue: change.field })}
+      </span>
+      {': '}
+      {shown(change.old)} → {shown(change.new)}
+    </li>
   );
 }

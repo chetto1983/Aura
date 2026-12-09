@@ -23,12 +23,39 @@ export type CRMRow = Readonly<Record<string, string | number | readonly string[]
 /** An amount in the currency Relaticle formats its field in, when the cockpit knows it. Grouping
  * is forced: Italian groups no 4-digit number by default, so 9400 stood beside 185.000. */
 export function formatAmount(amount: number, language: string, currency?: string): string {
-  return new Intl.NumberFormat(language, {
+  return amountFormat(language, currency, {
     minimumFractionDigits: 0,
     maximumFractionDigits: 0,
+  }).format(amount);
+}
+
+function amountFormat(
+  language: string,
+  currency: string | undefined,
+  digits: Intl.NumberFormatOptions,
+): Intl.NumberFormat {
+  return new Intl.NumberFormat(language, {
+    ...digits,
     useGrouping: 'always',
     ...(currency === undefined ? {} : { style: 'currency', currency }),
-  }).format(amount);
+  });
+}
+
+/** A value a record's history shows, as its panel shows it: an amount in its currency, to the
+ * cent (the history tells what was written; the pipeline rounds), a date as a day, a phone as
+ * read. Anything else, or a value that does not parse, stays as Relaticle wrote it. */
+export function historyValue(
+  value: string,
+  type: string | undefined,
+  language: string,
+  currency?: string,
+): string {
+  const amount = Number(value);
+  if (type === 'currency' && value.trim() !== '' && Number.isFinite(amount))
+    return amountFormat(language, currency, {}).format(amount);
+  if (type === 'date' && /^\d{4}-\d{2}-\d{2}/.test(value))
+    return formatDay(value.slice(0, 10), language);
+  return readablePhones(value);
 }
 
 /** The local calendar day of a wall-clock time, as YYYY-MM-DD, to compare with a close date. */

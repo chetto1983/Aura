@@ -232,7 +232,7 @@ export function CRMRecordPanel({ entity, id, schema, schemaError, onClose, onOpe
                 setLinked({ kind, record });
               }}
             />
-            <CRMRecordHistory entity={entity} id={data.id} />
+            <CRMRecordHistory entity={entity} id={data.id} schema={schema} />
           </CRMRecordView>
         )
       )}

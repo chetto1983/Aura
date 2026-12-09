@@ -20,6 +20,7 @@ import {
   relativeTime,
   dealCard,
   formatAmount,
+  historyValue,
   guardPipeline,
   localDay,
   NO_STAGE,
@@ -285,6 +286,19 @@ describe('the CRM values', () => {
     expect(formatAmount(9400.6, 'en', 'USD')).toBe('$9,401');
     expect(closeDateOf(DEAL)).toBe('2026-12-22');
     expect(localDay(new Date(2026, 0, 5, 23, 59).getTime())).toBe('2026-01-05');
+  });
+
+  it('shows a changed value as the panel does, an amount to the cent', () => {
+    expect(historyValue('185000.5', 'currency', 'it', 'EUR')).toBe('185.000,50\u00a0€');
+    expect(historyValue('9400', 'currency', 'it')).toBe('9.400');
+    expect(historyValue('2027-01-15', 'date', 'it')).toBe('15 gen 2027');
+    expect(historyValue('2027-01-15 00:00:00', 'date', 'it')).toBe('15 gen 2027');
+    expect(historyValue('+393397440232', 'phone', 'it')).toBe('+39 339 744 0232');
+    // What does not parse as its type stays as Relaticle wrote it.
+    expect(historyValue('n/d', 'currency', 'it', 'EUR')).toBe('n/d');
+    expect(historyValue('', 'currency', 'it', 'EUR')).toBe('');
+    expect(historyValue('domani', 'date', 'it')).toBe('domani');
+    expect(historyValue('185000.5', undefined, 'it')).toBe('185000.5');
   });
 });
 
