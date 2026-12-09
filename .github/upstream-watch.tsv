@@ -8,6 +8,9 @@
 # whatsapp-upstream: the parent of chetto1983/whatsapp-mcp, unmoved since 2025-07-13.
 # whatsmeow: what that fork's whatsapp-bridge/go.mod pins (v0.0.0-20261208180039-2e604102efac, fork 0.3.4).
 #   Reviewed through 2e60410 (2026-12-08): 3 additive commits taken, none touching an API the bridge calls.
+#   Then through c9d56b9 (2026-12-09): one commit, UnwrapRaw now unwraps a BotForwardedMessage, so
+#   such a message reaches the bridge with its inner content; the bridge reads no unwrap flag. Not
+#   taken yet: the fork still pins 2e60410 and gets it on its next bump.
 # llama.cpp: the release compose pins by tag and index digest (v1.1.1 is build b12977, commit
 #   1579b025). To move it, follow docs/dependency-updates.md.
 # gofer-upstream: the parent of chetto1983/gofer, whose `aura` branch the aura-gofer image is built
@@ -21,7 +24,7 @@
 #   to the script that holds the Docker socket, and it is read before the pin moves with it.
 pim-upstream	MarimerLLC/adjutant	commit	main	fb9421345ca62bc0ec84592ee0ebed08f3f826c7
 whatsapp-upstream	lharries/whatsapp-mcp	commit	main	7d6a06dcdce1f01dfb24f60e1030d5efba9f3b88
-whatsmeow	tulir/whatsmeow	commit	main	2e604102efac5de1f096ac8ebee7843c167090fd
+whatsmeow	tulir/whatsmeow	commit	main	c9d56b97bb4c442a549805dc8421e097ad3f72f5
 llama.cpp	ggml-org/llama.cpp	release	-	v1.1.1
 gofer-upstream	cristianadrielbraun/gofer	commit	master	69f58f01f7d07b1afe409f29d70fab57b5df77a2
 relaticle	relaticle/relaticle	release	-	v3.15.1

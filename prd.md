@@ -6553,10 +6553,12 @@ new build, and `aura-ocr-vl` and `aura-llm`, which move with the stack on a flag
 (`docs/superpowers/verification/2026-10-31-llama-cpp-b11960.md`).
 
 **Measured 2026-12-09: llama.cpp moves from `b11960` to `v1.1.1` (`b12977`), with no re-embed
-sweep.** GHCR publishes `server[-cuda|-vulkan]-vX.Y.Z` images again, so the pins carry the release
-tag and its index digest.
+sweep.** GHCR publishes `server[-cuda|-vulkan]-vX.Y.Z` images for v1.1.1 (and v1.1.0 and v0.5.0,
+not v0.6.0 to v1.0.0), so the pins carry the release tag and its index digest.
 - **The measurement.** It ran on an i7-11850H with an RTX A2000 and the live sidecar's
-  EmbeddingGemma Q8_0 GGUF and arguments, over 551 `prd.md` paragraphs and 200 queries.
+  EmbeddingGemma Q8_0 GGUF and arguments, over 551 `prd.md` paragraphs and 200 queries. The
+  2026-10-31 harness did not survive, so the corpus is a reconstruction from today's `prd.md`, and
+  its recall figures do not compare with 2026-10-31's. Both builds saw byte-identical inputs.
 - **CPU.** Unlike the 2026-10-31 move, the two builds no longer agree to eight decimals. Every text
   under 64 tokens moves (281 of 751, median cosine 0.99971, minimum 0.99952). Of the 470 longer
   texts, 466 are bit-identical.
@@ -6564,18 +6566,31 @@ tag and its index digest.
     vectors.
   - **Ranking holds.** Top-1 agreement is 100%, top-5 overlap is 0.993, and self-retrieval
     recall@1/@5 (0.86/0.98) does not move.
-- **CUDA.** The median cosine is 0.99972, with the minimum and ranking also unchanged.
+- **CUDA.** Every text moves, as on 2026-10-31: median cosine 0.99972, minimum 0.99946. Top-1
+  agreement is 100%, top-5 overlap 0.987, and recall does not move.
 - **What does not change.** Tokenization matches on 146 inputs. The `/v1/models` key that
-  `AttestLocal` reads is the same. The oversize error is still HTTP 500 at 2049 tokens, and
-  `/v1/systemone` picks the same option.
-- **The gate for the next move.** The operator accepted the drift: it is the size of the CPU-vs-CUDA
-  gap already tolerated, and ranking did not move. A llama.cpp move now passes on:
+  `AttestLocal` reads is the same. The oversize error is still HTTP 500 at 2049 tokens.
+  `/v1/systemone` (the local d1-3B on CPU) picks the same option: a realistic mail scores
+  bit-identically, the minimal fixture moves its winning probability from 0.4949 to 0.4890.
+- **On the lab VM's CPU**, after the update, one short Italian query over an `[aura-misura]`
+  document indexed on b11960 returns the same top hit with the same score, to eight digits
+  (0.68367237). That score is the reranked cosine against the stored passage, so this query's
+  v1.1.1 vector did not move on the VM, where on the measuring host every text under 64 tokens
+  moved. Why is not known: the VM's CPU model and the `libggml-cpu-*` variant it loads were not
+  read, and it is one query. A memory fact written and embedded on v1.1.1 is recalled from a new
+  conversation.
+- **The gate for the next move.** The operator accepted the drift: it is the size of the
+  CPU-vs-CUDA gap already tolerated, and ranking did not move. A llama.cpp move now passes on:
   - CPU cosine minimum ≥ 0.9995, top-1 100% and recall unchanged;
   - CUDA median ≥ 0.9996 and top-1 100%.
-  Below that, a re-embed sweep is the operator's decision.
+  The CPU floor sits only 2e-5 under this move's own minimum: it was set from this measurement, not
+  derived independently. Below it, a re-embed sweep is the operator's decision.
 - **What this leaves unproven:**
-  - other CPUs, since the kernel is chosen per CPU model, including the lab VM's (its document
-    search is compared before and after the update instead);
+  - other CPUs, since the kernel is chosen per CPU model. The lab VM's was checked on one
+    query and one fact, not on a corpus;
+  - real documents at scale;
+  - the upstream commit that changed the CPU flash-attention path, which was inferred from the
+    `-fa` probes, not traced;
   - Vulkan;
   - `aura-ocr-vl` and `aura-llm`;
   - the decide model on CUDA.
