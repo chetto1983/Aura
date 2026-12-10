@@ -1,8 +1,9 @@
 # The Ponte mark replaces the raster logo: design
 
 Date: 2026-12-10. Status: **approved by the operator in chat on 2026-12-10** ("sì, porta il kit nel
-repo"), after reviewing the kit and the motion prototype. The working-state motion is designed
-here but lands in a later plan, once the operator picks its surface (§Open).
+repo"), after reviewing the kit and the motion prototype. The working-state motion lands in its own
+plan, `docs/superpowers/plans/2026-12-10-working-line.md`, on the surface the operator chose (§The
+working line).
 
 ## Intent
 
@@ -89,13 +90,12 @@ Read on 2026-12-10 (LibreChat `01941b5`, Hermes `0e8f424d`):
 
 **README.** The logotype in a `<picture>`: ink on light, reversed under `prefers-color-scheme: dark`.
 
-**The working state (designed here, built in a later plan).**
+**The working state.**
 - While a run is live, the mark dims to `text-faint`, and a band in `accent-text` crosses it at
   120°, parallel to the slot.
 - It runs on the same 2200 ms linear cycle as `.aura-thinking-shimmer`, a fifth of a cycle ahead
   of the label, so the light passes from the mark into the text.
-- It is CSS only: a `mask-image` of the mark and a translated gradient. Under
-  `prefers-reduced-motion` it is still.
+- It is CSS only. Under `prefers-reduced-motion` it is still.
 - Measured on the prototype (2026-12-10):
   - with `text-muted` as the base, the band shows at about 1.2:1 against it in dark mode, so it
     vanishes; `text-faint` gives about 1.9:1;
@@ -111,12 +111,41 @@ Read on 2026-12-10 (LibreChat `01941b5`, Hermes `0e8f424d`):
 - The Azure comparison was judged by eye on a shelf test. An IoU silhouette score was tried and
   dropped, because it ranked the shapes against perception.
 
-## Open
+## The working line (operator, 2026-12-10)
 
-- **Where the working state lives.** The chat has no single "Aura is working" line today:
-  `ReasoningPill` shows "Thinking…" only during reasoning, and `RuntimeFooter` shows metrics. The
-  candidates are the header mark while a run is live, or a new status line above the composer.
-  This is the operator's choice, and it opens the next plan.
+The operator chose a status line at the foot of the running turn, in the manner of Claude Code's
+spinner row, over the header mark.
+
+**Measured before designing it** (2026-12-10, `aura serve` with the model-in-the-loop skill, a
+turn parked on the hand endpoint, Chromium at 1280×800): the chat already has a running row. While
+`isRunning` holds, `ExternalStoreChat.tsx` draws `<p role="status">Running...</p>` between the
+thread and the composer, in 12 px `text-muted`. The earlier "Open" note, which said no such line
+existed, was wrong: it read `ReasoningPill` and `RuntimeFooter` and missed this row. The working
+line therefore replaces that row; it adds no new surface.
+
+**Design.**
+- `WorkingLine` (`web/src/chat/WorkingLine.tsx`) takes the row's place: the 16 px mark with the
+  sweep, the label, and the seconds since the line appeared.
+- The label keeps the key `chat.running`, reworded "Working…" / "Sto lavorando…", in the voice of
+  `ReasoningPill`'s "Sto pensando…". It carries `.aura-thinking-shimmer`.
+- The seconds go through `formatElapsed` (`web/src/chat/durationFormat.ts`), the formatter the tool
+  rows and `ReasoningPill` use, in whole seconds: `7 s`, then `1 min 5 s`. They are `aria-hidden`:
+  inside `role="status"` a ticking number would be announced every second. Screen readers hear the
+  label once.
+- The sweep is drawn inside `BrandMark` (`sweep` prop): a rect filled with a 120° gradient whose
+  edges are transparent and whose centre is `accent-text`, clipped by the mark's own polygon and
+  translated by `@keyframes aura-mark-sweep`. The spec's first draft named a `mask-image`; a clip
+  path inside the inline SVG reuses the polygon instead of copying the geometry into CSS. The
+  travel, ±(95%, 55%) of the viewBox, takes the band fully off the mark at both ends, so the loop
+  has no visible jump; the prototype's ±(78%, 45%) left it on a corner.
+- Under `prefers-reduced-motion` the rect is not drawn and the label is plain `text-muted`.
+- No "Esc to interrupt": the chat has no Escape handler, and the composer's Stop button is the
+  interrupt.
+
+**What the seconds are.** They count from the moment the line mounts in this view, not from the
+run's start. Reopening a conversation whose run is live starts again from 0 s. The run's start
+time is not on the client today; carrying it would change the AG-UI contract for a cosmetic
+number.
 
 ## What this design does not prove
 

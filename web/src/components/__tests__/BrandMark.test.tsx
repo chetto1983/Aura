@@ -42,4 +42,36 @@ describe('BrandMark', () => {
   it('paints with the current text colour', () => {
     expect(drawn(40).getAttribute('fill')).toBe('currentColor');
   });
+
+  it('draws no sweep unless asked', () => {
+    const svg = drawn(16);
+    expect(svg.querySelector('clipPath')).toBeNull();
+    expect(svg.querySelector('.aura-mark-sweep')).toBeNull();
+  });
+
+  it('sweeps a gradient band clipped by the mark itself', () => {
+    const { container } = render(<BrandMark size={16} sweep />);
+    const svg = container.querySelector('svg');
+    if (svg === null) throw new Error('no svg rendered');
+    const clip = svg.querySelector('clipPath');
+    const band = svg.querySelector('linearGradient');
+    const rect = svg.querySelector('rect.aura-mark-sweep');
+    expect(clip?.querySelector('polygon')?.getAttribute('points')).toMatch(/^0,15 8,1.14 16,15/);
+    // The clip sits on the group, not the moving rect: on the rect it would travel with it.
+    if (clip === null || band === null || rect === null) throw new Error('no sweep rendered');
+    expect(rect.parentElement?.getAttribute('clip-path')).toBe(`url(#${clip.id})`);
+    expect(rect.getAttribute('fill')).toBe(`url(#${band.id})`);
+  });
+
+  it('gives each sweeping mark its own definitions', () => {
+    const { container } = render(
+      <>
+        <BrandMark size={16} sweep />
+        <BrandMark size={16} sweep />
+      </>,
+    );
+    const ids = [...container.querySelectorAll('clipPath, linearGradient')].map((n) => n.id);
+    expect(new Set(ids).size).toBe(4);
+    for (const id of ids) expect(id).toMatch(/^[A-Za-z0-9_-]+$/);
+  });
 });
