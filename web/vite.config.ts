@@ -12,8 +12,8 @@ const pwaManifest = {
   short_name: 'Aura',
   start_url: '/',
   display: 'standalone',
-  background_color: '#131314',
-  theme_color: '#131314',
+  background_color: '#101214',
+  theme_color: '#101214',
   lang: 'en',
   scope: '/',
   icons: [

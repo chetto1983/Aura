@@ -1,0 +1,184 @@
+[
+ {
+  "command": "file.new",
+  "params": {
+   "width": 470,
+   "height": 151,
+   "units": "Pixels",
+   "title": "Aura"
+  }
+ },
+ {
+  "command": "path.create",
+  "params": {
+   "d": "M0.000 100.000 L59.467 -3.000 L118.934 100.000 Z",
+   "closed": true
+  }
+ },
+ {
+  "command": "path.create",
+  "params": {
+   "d": "M59.467 33.000 L75.056 60.000 L43.879 60.000 Z",
+   "closed": true
+  }
+ },
+ {
+  "command": "path.create",
+  "params": {
+   "d": "M34.526 76.200 L84.409 76.200 L98.727 101.000 L20.207 101.000 Z",
+   "closed": true
+  }
+ },
+ {
+  "command": "path.create",
+  "params": {
+   "d": "M34.526 76.200 L44.341 76.200 L67.435 36.200 L62.527 27.700 Z",
+   "closed": true
+  }
+ },
+ {
+  "command": "select.set",
+  "params": {
+   "ids": [
+    "$1.id",
+    "$2.id",
+    "$3.id",
+    "$4.id"
+   ]
+  }
+ },
+ {
+  "command": "object.pathfinder.minusFront",
+  "params": {
+   "removeRedundantPoints": true
+  }
+ },
+ {
+  "command": "path.create",
+  "params": {
+   "d": "M124.93415545306293 0 L142.93415545306294 0 L142.93415545306294 61.5 A22.0 22.0 0 0 0 186.93415545306294 61.5 L186.93415545306294 0 L204.93415545306294 0 L204.93415545306294 61.5 A40.0 40.0 0 0 1 124.93415545306293 61.5 Z",
+   "closed": true
+  }
+ },
+ {
+  "command": "path.create",
+  "params": {
+   "d": "M221.934 0.000 L239.934 0.000 L239.934 100.000 L221.934 100.000 Z",
+   "closed": true
+  }
+ },
+ {
+  "command": "path.create",
+  "params": {
+   "d": "M221.93415545306294 0 L261.93415545306294 0 A28.0 28.0 0 0 1 261.93415545306294 56 L221.93415545306294 56 Z",
+   "closed": true
+  }
+ },
+ {
+  "command": "path.create",
+  "params": {
+   "d": "M238.393 39.800 L259.178 39.800 L293.934 100.000 L273.150 100.000 Z",
+   "closed": true
+  }
+ },
+ {
+  "command": "select.set",
+  "params": {
+   "ids": [
+    "$8.id",
+    "$9.id",
+    "$10.id"
+   ]
+  }
+ },
+ {
+  "command": "object.pathfinder.unite",
+  "params": {}
+ },
+ {
+  "command": "path.create",
+  "params": {
+   "d": "M239.93415545306294 16.2 L261.93415545306294 16.2 A10.0 11.8 0 0 1 261.93415545306294 39.8 L239.93415545306294 39.8 Z",
+   "closed": true
+  }
+ },
+ {
+  "command": "select.set",
+  "params": {
+   "ids": [
+    "$12.ids.0",
+    "$13.id"
+   ]
+  }
+ },
+ {
+  "command": "object.pathfinder.minusFront",
+  "params": {
+   "removeRedundantPoints": true
+  }
+ },
+ {
+  "command": "path.create",
+  "params": {
+   "d": "M302.934 100.000 L362.401 -3.000 L421.868 100.000 Z",
+   "closed": true
+  }
+ },
+ {
+  "command": "path.create",
+  "params": {
+   "d": "M362.401 33.000 L377.990 60.000 L346.813 60.000 Z",
+   "closed": true
+  }
+ },
+ {
+  "command": "path.create",
+  "params": {
+   "d": "M337.460 76.200 L387.343 76.200 L401.661 101.000 L323.141 101.000 Z",
+   "closed": true
+  }
+ },
+ {
+  "command": "select.set",
+  "params": {
+   "ids": [
+    "$16.id",
+    "$17.id",
+    "$18.id"
+   ]
+  }
+ },
+ {
+  "command": "object.pathfinder.minusFront",
+  "params": {
+   "removeRedundantPoints": true
+  }
+ },
+ {
+  "command": "select.all",
+  "params": {}
+ },
+ {
+  "command": "object.move",
+  "params": {
+   "dx": 24,
+   "dy": 27
+  }
+ },
+ {
+  "command": "select.all",
+  "params": {}
+ },
+ {
+  "command": "paint.setFill",
+  "params": {
+   "color": "#EEF2F6"
+  }
+ },
+ {
+  "command": "paint.setStroke",
+  "params": {
+   "none": true
+  }
+ }
+]

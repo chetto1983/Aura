@@ -83,35 +83,36 @@ node tokens/generate-theme.mjs
 
 ## Brand & PWA icons
 
-The brand/PWA icon set in `public/` is pre-generated once from the repo-root
-`public/Logo.png` (1024×1024) and committed — there is no build-time `sharp` dependency.
-To regenerate (e.g. after a logo change), run a one-off `sharp` script from a scratch
-directory (sharp installed transiently, NOT added to this package):
+The mark is Ponte (`docs/superpowers/specs/2026-12-10-brand-ponte-design.md`). Its masters are
+the SVGs in the repo-root `public/brand/`, built by VectorCraft 0.25.3 from the command lists in
+`public/brand/src/` (`vectorcraft-cli run --commands src/<name>.steps.json --export <name>.svg`).
+The cockpit draws the mark inline through `src/components/BrandMark.tsx`, whose two polygons are
+copied from `aura-mark.svg` and `aura-mark-16.svg`.
+
+`public/favicon.svg` is the 16-pixel cut on a 16 viewBox, in ink, or `#EEF2F6` under
+`prefers-color-scheme: dark`. Keep it free of transforms, or 16 px stops landing on whole pixels.
+The rest is rendered once and committed. After a change to the mark, run this from the repo root
+(it needs `rsvg-convert` and Pillow):
 
 ```bash
-# from a throwaway dir with `npm install sharp`:
-node - "$REPO/public/Logo.png" "$REPO/web/public" <<'JS'
-import sharp from 'sharp';
-const [SRC, OUT] = process.argv.slice(2);
-const BG = { r: 0x0b, g: 0x0e, b: 0x14, alpha: 1 };
-const contain = { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } };
-const square = (size, file, flat) =>
-  (flat
-    ? sharp(SRC).resize(size, size, contain).flatten({ background: BG })
-    : sharp(SRC).resize(size, size, contain)
-  ).png().toFile(`${OUT}/${file}`);
-await square(256, 'logo.png', false);            // header source (transparent)
-await square(180, 'apple-touch-icon.png', true);
-await square(192, 'pwa-192.png', true);
-await square(512, 'pwa-512.png', true);
-// maskable: logo inside an 80% safe zone on the brand background
-const inner = Math.round(512 * 0.8);
-const pad = Math.round((512 - inner) / 2);
-const logo = await sharp(SRC).resize(inner, inner, contain).png().toBuffer();
-await sharp({ create: { width: 512, height: 512, channels: 4, background: BG } })
-  .composite([{ input: logo, top: pad, left: pad }])
-  .png().toFile(`${OUT}/pwa-maskable-512.png`);
-JS
+for n in 16 32 48; do rsvg-convert -w $n -h $n public/brand/aura-mark-16.svg -o /tmp/fav-$n.png; done
+python3 -c "from PIL import Image; i=[Image.open(f'/tmp/fav-{n}.png') for n in (16,32,48)]; i[2].save('web/public/favicon.ico', sizes=[(16,16),(32,32),(48,48)], append_images=i[:2])"
+tile() {  # size, output, the mark's width as a share of the tile
+  python3 - "$@" <<'PY'
+import io, subprocess, sys
+from PIL import Image
+size, out, share = int(sys.argv[1]), sys.argv[2], float(sys.argv[3])
+canvas = round(256 * share * size / 224)  # the mark is 224 wide on its 256 canvas
+svg = open('public/brand/aura-mark.svg').read().replace('#172026', '#EEF2F6')
+png = subprocess.run(['rsvg-convert', '-w', str(canvas), '-h', str(canvas)],
+                     input=svg.encode(), capture_output=True, check=True).stdout
+tile = Image.new('RGBA', (size, size), '#101214')
+tile.alpha_composite(Image.open(io.BytesIO(png)), ((size - canvas) // 2, (size - canvas) // 2))
+tile.convert('RGB').save(out)
+PY
+}
+tile 180 web/public/apple-touch-icon.png 0.6
+tile 192 web/public/pwa-192.png 0.6
+tile 512 web/public/pwa-512.png 0.6
+tile 512 web/public/pwa-maskable-512.png 0.56
 ```
-
-`favicon.svg` embeds a 64×64 PNG of the logo (base64) on the brand background.

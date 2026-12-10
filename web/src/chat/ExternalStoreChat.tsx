@@ -64,6 +64,7 @@ import { VoiceOverlay } from './voice/VoiceOverlay';
 import { useVoiceRuntime } from './voice/useVoiceRuntime';
 import { useApprovalFocus } from './useApprovalFocus';
 import { useWorkerReportRefresh } from './workers/useWorkerReportRefresh';
+import { WorkingLine } from './WorkingLine';
 
 const ignoreDraftPrompt = () => undefined;
 
@@ -471,12 +472,7 @@ export function ExternalStoreChat({
                 </ThreadPrimitive.Messages>
               </ThreadViewport>
 
-              {/* Running-status row: role="status" announces the active turn politely. */}
-              {isRunning ? (
-                <p role="status" className="px-3 py-1 text-[0.75rem] text-text-muted sm:px-4">
-                  {t('chat.running')}
-                </p>
-              ) : null}
+              {isRunning ? <WorkingLine /> : null}
 
               <CompactionStatus
                 running={compaction.running}

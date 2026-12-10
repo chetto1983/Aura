@@ -34,6 +34,15 @@ export ARCADEDB_URL=http://127.0.0.1:2480 ARCADEDB_PASSWORD=ci-test-password ARC
 export ARCADEDB_ADMIN_USER=root ARCADEDB_ADMIN_PASSWORD=ci-test-password
 export AURA_PIM_MCP_URL=http://127.0.0.1:8093 AURA_PIM_MCP_PORT=8093
 
+# docker compose interpolates the whole of compose.yaml before it picks a service, so `make
+# db-migrate memory-up-core` fails on these even though it starts none of their services
+# (measured 2026-12-10). The values are ci.yml's dummies.
+export AURA_ACCESS_TOKEN=ci-not-a-secret AURA_GARAGE_ADMIN_TOKEN=ci-not-a-secret
+export SEARXNG_SECRET=00000000000000000000000000000000000000000000000000000000000000b2
+# The CPU embedder and its model cache, as ci.yml runs them. The overlay mounts
+# $AURA_CI_LLAMA_CACHE_DIR/llama.cpp, the directory AURA_EMBED_MODEL_DIR names above.
+export COMPOSE_FILE=compose.yaml:.github/compose.ci-cache.yaml AURA_CI_LLAMA_CACHE_DIR=/tmp/aura-ci-cache/llama.cpp
+
 # The memory sidecar (cmd/arcadedb-mcp), run natively: these are read only by that process.
 export ARCADEDB_DATABASE=aura_memory ARCADEDB_USER=aura_memory
 export AURA_ARCADEDB_MCP_HOST=127.0.0.1 AURA_ARCADEDB_MCP_PORT=8096
