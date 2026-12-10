@@ -35,12 +35,17 @@ type documentFieldsTrigger struct{ name, event, onType, code string }
 // CocoIndex's write silently. Each body is one statement, so each target has its own trigger: on
 // 26.10.1 a second statement after `;` is a syntax error, though the manual shows one.
 //
-// CocoIndex writes `MERGE (n:Passage {passage_key: $key_0}) SET n += $props` (cocoindex 1.0.25
-// connectors/neo4j/_cypher.py:95-104): the node is created with its key alone, so the stamp goes on
-// the update that follows. df_stamped rises only once source_key is there, so the stamp's own
-// UPDATE fires its trigger once more and matches nothing. The stamp names its row as
-// `$record.@rid`: `UPDATE <type> WHERE @rid = $record.@rid` scans the whole type, 11.6 ms against
-// 2.6 ms per row on 5,000 passages (measured 2026-10-18).
+// CocoIndex writes “MERGE (n:`Passage` {passage_key: $key_0}) SET n += $props“ (cocoindex 1.3.1
+// connectors/neo4j/_cypher.py, build_node_upsert). Through 26.11.1 that created the node with its
+// key alone and wrote it again with its properties, so CREATE fired first and UPDATE second. Since
+// #12648 (26.12.1) the node is written once, with its properties: CREATE alone. So each target
+// carries the same stamp twice, df_stamp_created_<type> on CREATE and df_stamp_<type> on UPDATE.
+// The CREATE twin also stamps a plain INSERT that carries its source_key. The UPDATE stamp stays
+// for the writers that still create, then update: 26.11.1's MERGE and the `UNWIND ... MERGE ...
+// SET` form, whose CREATE finds source_key null and matches nothing. df_stamped rises only once
+// source_key is there, so the stamp's own UPDATE fires its trigger once more and matches nothing.
+// The stamp names its row as `$record.@rid`: `UPDATE <type> WHERE @rid = $record.@rid` scans the
+// whole type, 11.6 ms against 2.6 ms per row on 5,000 passages (measured 2026-10-18).
 func documentFieldsTriggers() []documentFieldsTrigger {
 	fromFields := func(column string) string {
 		return "first((SELECT " + column + " FROM DocumentFields WHERE source_key = $record.source_key))." + column
@@ -54,6 +59,7 @@ func documentFieldsTriggers() []documentFieldsTrigger {
 			documentFieldsTrigger{"df_fields_create_" + suffix, "CREATE", DocumentFieldsType, projectionUpdate(target, copyFields, "$record.source_key")},
 			documentFieldsTrigger{"df_fields_delete_" + suffix, "DELETE", DocumentFieldsType, projectionUpdate(target, clearedField, "$record.source_key")},
 			documentFieldsTrigger{"df_fields_update_" + suffix, "UPDATE", DocumentFieldsType, projectionUpdate(target, copyFields, "$record.source_key")},
+			documentFieldsTrigger{"df_stamp_created_" + suffix, "CREATE", target, stamp},
 			documentFieldsTrigger{"df_stamp_" + suffix, "UPDATE", target, stamp},
 		)
 	}

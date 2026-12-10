@@ -59,6 +59,9 @@ func TestDocumentFieldsTriggersCoverEveryTarget(t *testing.T) {
 		if reached[target+" UPDATE -> "+target] != 1 {
 			t.Errorf("%s has no stamp of its own", target)
 		}
+		if reached[target+" CREATE -> "+target] != 1 {
+			t.Errorf("%s has no stamp at its creation", target)
+		}
 	}
 }
 

@@ -99,6 +99,23 @@ func TestDocumentFieldsTriggersConverge(t *testing.T) {
 	}
 }
 
+// A row written with its source_key at creation (a plain INSERT, or 26.12.1's single-write MERGE)
+// fires CREATE alone, so the stamp rides CREATE too.
+func TestDocumentFieldsTriggersStampARowInsertedWithItsKey(t *testing.T) {
+	c, ctx := disposableArcadeClient(t), context.Background()
+	for _, ddl := range []string{"CREATE VERTEX TYPE Passage IF NOT EXISTS", "CREATE VERTEX TYPE IndexedDocument IF NOT EXISTS"} {
+		mustCommand(t, c, ddl)
+	}
+	if ready, err := c.EnsureDocumentFieldsSchema(ctx); err != nil || !ready {
+		t.Fatalf("ready %v, err %v", ready, err)
+	}
+	mustCommand(t, c, "INSERT INTO DocumentFields SET source_key = 'chat/d.pdf', record_id = 'r-d', type = 'lbl-d'")
+	mustCommand(t, c, "INSERT INTO Passage SET passage_key = 'd#0', source_key = 'chat/d.pdf'")
+	mustCommand(t, c, "INSERT INTO IndexedDocument SET search_document_id = 'doc-d', source_key = 'chat/d.pdf'")
+	assertStamp(t, c, "Passage", "passage_key = 'd#0'", "lbl-d", "<nil>")
+	assertStamp(t, c, "IndexedDocument", "search_document_id = 'doc-d'", "lbl-d", "<nil>")
+}
+
 func mustCommand(t *testing.T, c *Client, statement string) {
 	t.Helper()
 	if _, err := c.Command(context.Background(), statement, nil); err != nil {
