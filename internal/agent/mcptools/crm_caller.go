@@ -17,11 +17,14 @@ const (
 	crmHistoryDays = 30
 )
 
-// crmWorkspaceTools are the verbs that take no entity: each reads across the workspace.
+// crmWorkspaceTools are the verbs that take no entity: three read across the workspace, two upload
+// a file to it.
 var crmWorkspaceTools = map[string]string{
-	mcp.CRMSearch:  "search",
-	mcp.CRMAccount: "who-ami-tool",
-	mcp.CRMSummary: "get-crm-summary-tool",
+	mcp.CRMSearch:     "search",
+	mcp.CRMAccount:    "who-ami-tool",
+	mcp.CRMSummary:    "get-crm-summary-tool",
+	mcp.CRMUploadURL:  "create-upload-url",
+	mcp.CRMUploadFile: "upload-file",
 }
 
 // crmRoute maps an entity and a verb to the one tool it may reach, with the arguments the route

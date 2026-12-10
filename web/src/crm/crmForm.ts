@@ -1,4 +1,5 @@
 import {
+  fieldLabels,
   fieldText,
   type CRMKind,
   type CRMFieldValue,
@@ -9,6 +10,7 @@ import {
   type CRMSchemaField,
   type CRMWrite,
 } from './crmApi';
+import { absoluteMediaLinks } from './crmMedia';
 import { e164Phone, readablePhones } from './phone';
 import { blankHtml } from '@/components/mailHtml';
 
@@ -93,16 +95,12 @@ export interface CRMForm {
   readonly fields: Readonly<Record<string, FormValue>>;
 }
 
-function labels(value: CRMFieldValue | undefined): string[] {
-  return Array.isArray(value) ? (value as readonly CRMOption[]).map((item) => item.label) : [];
-}
-
 function startValue(field: CRMSchemaField, value: CRMFieldValue | undefined): FormValue {
   switch (fieldKind(field)) {
     case 'list':
       return field.type === 'phone'
-        ? labels(value).map((entry) => readablePhones(entry))
-        : labels(value);
+        ? fieldLabels(value).map((entry) => readablePhones(entry))
+        : fieldLabels(value);
     case 'toggle':
       return value === true;
     case 'date':
@@ -111,6 +109,8 @@ function startValue(field: CRMSchemaField, value: CRMFieldValue | undefined): Fo
       return typeof value === 'object' && value !== null && 'id' in value ? value.id : '';
     case 'choices':
       return Array.isArray(value) ? (value as readonly CRMOption[]).map((item) => item.id) : [];
+    case 'rich':
+      return absoluteMediaLinks(fieldText(value));
     default:
       return fieldText(value);
   }

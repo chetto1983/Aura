@@ -332,6 +332,8 @@ type Server struct {
 	crmOptions CRMOptionSettings
 	// crmFields reads and changes an entity's custom fields (crm_settings_api.go).
 	crmFields CRMFieldSettings
+	// crmMedia opens the files a CRM rich text references (crm_media_api.go).
+	crmMedia *crmMedia
 	// addressBook reads the person's own contacts to import (crm_address_book_api.go).
 	addressBook AddressBookSearch
 
