@@ -81,6 +81,33 @@
 		reverse_proxy aura:9081
 	}
 
+	# The mail client: Gofer's web UI on the cockpit's origin (spec 2026-12-02 §10). Aura signs
+	# the person in: forward_auth asks GET /api/mail/edge-identity, which answers 204 with a
+	# short-lived assertion in X-Aura-Identity (copied onto the request), or its own 302/401.
+	# `route` keeps this order: in a plain block forward_auth sorts before request_header
+	# (https://caddyserver.com/docs/caddyfile/directives#directive-order), which would delete
+	# the copied header instead of a forged one. `caddy adapt` shows copy_headers deleting a
+	# client's copy before it copies, but the forward_auth page does not promise it, so
+	# request_header strips it first
+	# (https://caddyserver.com/docs/caddyfile/directives/forward_auth, .../request_header).
+	# header_up's regex replacement drops the cockpit's __Host-authula* cookies, so Gofer never
+	# sees an Aura session (https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#headers).
+	redir /MailClient /MailClient/ 308
+	handle /MailClient/* {
+		route {
+			request_header -X-Aura-Identity
+			forward_auth aura:9080 {
+				uri /api/mail/edge-identity
+				copy_headers X-Aura-Identity
+				header_up X-Forwarded-Proto https
+			}
+			reverse_proxy aura-gofer:8090 {
+				header_up Cookie `(^|;)\s*__Host-authula[^;]*` ""
+				flush_interval -1
+			}
+		}
+	}
+
 	# Everything else → the full cockpit + Authula login on 9080.
 	reverse_proxy aura:9080 {
 		# Both frontdoors terminate browser HTTPS, including the tunnel's HTTP hop.

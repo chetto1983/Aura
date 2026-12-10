@@ -153,6 +153,8 @@ func allowedMCPResource(raw string) bool {
 		return true
 	case host == "aura-gofer" && parsed.Port() == "8090" && path == "/mcp":
 		return true
+	case host == "aura-gofer" && parsed.Port() == "8090" && path == "/MailClient/edge":
+		return true
 	case host == "aura-crm" && parsed.Port() == "8080" && path == "/mcp":
 		return true
 	case isLoopbackHost(host) && parsed.Port() == "8093" && path == "":

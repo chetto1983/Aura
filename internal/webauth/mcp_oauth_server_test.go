@@ -1,6 +1,11 @@
 package webauth
 
-import "testing"
+import (
+	"testing"
+	"time"
+
+	"github.com/chetto1983/aura/internal/mcp"
+)
 
 // The mail recipe dials sidecarurl.Gofer()+"/mcp": the Compose name inside the appliance, the
 // loopback publish outside it. Aura must mint for either spelling, with or without the slash;
@@ -23,6 +28,38 @@ func TestAllowedMCPResourceAcceptsGofer(t *testing.T) {
 		if got := allowedMCPResource(resource); got != want {
 			t.Errorf("allowedMCPResource(%q) = %v, want %v", resource, got, want)
 		}
+	}
+}
+
+// The edge mints Gofer's web client an identity assertion for its own audience; Gofer's /mcp
+// stays allowed beside it, and no neighbouring path borrows the allowance.
+func TestAllowedMCPResourceMailEdge(t *testing.T) {
+	for resource, want := range map[string]bool{
+		mcp.MailEdgeAudience:                       true,
+		mcp.MailEdgeAudience + "/":                 true,
+		"http://aura-gofer:8090/mcp":               true,
+		"http://aura-gofer:8090/MailClient":        false,
+		"http://aura-gofer:8090/MailClient/":       false,
+		"http://aura-gofer:8090/MailClient/edge/x": false,
+		"http://127.0.0.1:8097/MailClient/edge":    false,
+		"https://aura-gofer:8090/MailClient/edge":  false,
+	} {
+		if got := allowedMCPResource(resource); got != want {
+			t.Errorf("allowedMCPResource(%q) = %v, want %v", resource, got, want)
+		}
+	}
+}
+
+// The edge assertion is the same first-party token, bound to the edge audience: its aud is
+// what Gofer compares, and its subject the identity.
+func TestIssueFirstPartyTokenForTheMailEdge(t *testing.T) {
+	server, jwtStub, _ := firstPartyTestServer(t, time.Unix(1_788_303_600, 0).UTC())
+	const identity = "b130c94d-a213-463a-a797-ec124104363a"
+	if _, err := server.IssueFirstPartyToken(t.Context(), mcp.MailEdgeAudience, identity); err != nil {
+		t.Fatal(err)
+	}
+	if jwtStub.claims[mcpResourceClaim] != mcp.MailEdgeAudience || jwtStub.claims[mcpSubjectClaim] != identity {
+		t.Fatalf("claims = %#v", jwtStub.claims)
 	}
 }
 

@@ -1527,7 +1527,9 @@ services:
       GOFER_ADDR: 0.0.0.0:8090
       # The web client answers under /MailClient (spec 2026-12-02 section 10); /mcp, the
       # well-knowns and /healthz stay at the root, so the recipe URL below is unchanged.
-      GOFER_BASE_URL: http://127.0.0.1:8097/MailClient
+      # Caddy serves it on the cockpit's origin: behind the edge Gofer takes the scheme from
+      # here and the host from each signed-in request, so one value covers every address.
+      GOFER_BASE_URL: https://${AURA_PUBLIC_HOST:-localhost}/MailClient
       # Gofer answers 421 to a Host other than its base URL's; Aura dials the Compose name.
       GOFER_TRUSTED_HOSTS: aura-gofer:8090
       # Seals the stored mail credentials. Never blank on an appliance: the installer and the
@@ -1539,6 +1541,11 @@ services:
       # Both spellings of the recipe URL, with and without the slash: the daemon's self-issued
       # grant is pinned to the URL it dials, the Compose name here and the loopback on a host.
       GOFER_MCP_AUDIENCES: http://127.0.0.1:8097/mcp,http://127.0.0.1:8097/mcp/,http://aura-gofer:8090/mcp,http://aura-gofer:8090/mcp/
+      # Caddy's forward_auth copies Aura's assertion of the signed-in person into this header
+      # (caddy/Caddyfile); its audience is internal/mcp.MailEdgeAudience, never an MCP one. The
+      # loopback port stays Gofer's own sign-in, the operator's admin door.
+      GOFER_EDGE_IDENTITY_HEADER: X-Aura-Identity
+      GOFER_EDGE_IDENTITY_AUDIENCE: http://aura-gofer:8090/MailClient/edge
       TZ: ${AURA_SCHEDULER_TZ:-Europe/Rome}
     volumes:
       - aura-gofer-data:/data

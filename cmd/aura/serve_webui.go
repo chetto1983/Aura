@@ -73,6 +73,7 @@ func newServeHandler(aguiHandler http.Handler, auth agui.AuthDeps, authulaProvid
 		auth.AuthBasePath = authBasePath
 	}
 	registerMCPOAuthRoutes(mux, authulaProvider)
+	registerMailEdgeRoute(mux, auth, authulaProvider)
 	var bootstrapProvider bootstrapAvailabilityProvider
 	if candidate, ok := authulaProvider.(bootstrapAvailabilityProvider); ok {
 		bootstrapProvider = candidate

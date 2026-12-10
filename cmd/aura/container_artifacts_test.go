@@ -250,9 +250,10 @@ func TestProductionContainerArtifactsMatchFatImageContract(t *testing.T) {
 	}
 	// The proxy-level token gate was retired when auth moved into the binary (a7beba60).
 	// None of the old token-matcher primitives may reappear — that would re-expose the
-	// pre-Authula posture where the cockpit SPA and login page were never reachable.
+	// pre-Authula posture where the cockpit SPA and login page were never reachable. The mail
+	// client's forward_auth asks Aura who is signed in and guards only Gofer, so it is set aside.
 	for _, retired := range []string{"forward_auth", "@authed", "X-Aura-Token", "respond 401", "AURA_ACCESS_TOKEN"} {
-		if strings.Contains(caddyfile, retired) {
+		if strings.Contains(withoutMailClientBlock(caddyfile), retired) {
 			t.Fatalf("caddy/Caddyfile should not contain retired proxy-token primitive %q:\n%s", retired, caddyfile)
 		}
 	}

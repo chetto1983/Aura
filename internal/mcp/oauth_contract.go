@@ -16,6 +16,11 @@ const (
 	AuraAuthorizationServerJWKSURL = "http://aura:9080/oauth/jwks"
 	AuraOAuthToolsScope            = "mcp:tools"
 	AuraOAuthManageScope           = "mcp:manage"
+	// MailEdgeAudience is the audience of the identity assertion the edge hands Gofer's web
+	// client under /MailClient (spec 2026-12-02 §10). It is not Gofer's /mcp, so a mail
+	// assertion is no MCP token, and Gofer compares it byte for byte
+	// (GOFER_EDGE_IDENTITY_AUDIENCE in compose.yaml).
+	MailEdgeAudience = "http://aura-gofer:8090/MailClient/edge"
 )
 
 // AuraAuthorizationEndpoint is where Aura's own authorization server sends a human. It is

@@ -12,17 +12,16 @@ func TestCockpitFrontdoorsRefuseTheProgrammableSandbox(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	snippet := regexp.MustCompile(`(?ms)^\(aura_frontdoor\)\s*\{\n(.*?)^\}`)
 	deny := regexp.MustCompile(`(?s)handle\s+` + regexp.QuoteMeta(request.Path) + `\s*\{\s*respond\s+404\s*\}`)
 	apps := regexp.MustCompile(`(?s)handle\s+/mcp-sandbox\s*\{\s*reverse_proxy\s+aura:9080\s*\}`)
 	for _, file := range []string{"caddy/Caddyfile", "caddy/Caddyfile.domain"} {
 		t.Run(file, func(t *testing.T) {
 			config := readProjectFile(t, root, file)
-			frontdoor := snippet.FindStringSubmatch(config)
+			frontdoor := frontdoorSnippet.FindStringSubmatch(config)
 			if len(frontdoor) != 2 || !deny.MatchString(frontdoor[1]) {
 				t.Fatalf("%s: collapsed Apps origin exposes the raw sandbox through the cockpit", file)
 			}
-			if !apps.MatchString(snippet.ReplaceAllString(config, "")) {
+			if !apps.MatchString(frontdoorSnippet.ReplaceAllString(config, "")) {
 				t.Fatalf("%s: dedicated Apps origin lost its sandbox route", file)
 			}
 		})
