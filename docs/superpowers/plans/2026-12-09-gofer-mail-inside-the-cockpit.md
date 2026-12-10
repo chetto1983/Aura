@@ -199,7 +199,7 @@ task that lands it.
   path; Task 2 makes the origin per request;
 - `window.goferURL`, `window.goferPath`, `window.goferNav` in `basepath.js`.
 
-- [ ] **Step 1: Failing tests.**
+- [x] **Step 1: Failing tests.**
   - `internal/httpguard/basepath_test.go`:
     - `TestBasePathStripsAndRefusesOutside`: `/MailClient/folder/inbox` reaches the handler as
       `/folder/inbox`, `/folder/inbox` gets 404, and `/MailClient` gets 308 to `/MailClient/`.
@@ -228,11 +228,11 @@ task that lands it.
     Each is fed an HTML, an SVG and a PDF fixture. Every response carries a CSP containing
     `sandbox`, plus `X-Content-Type-Options: nosniff`, and anything other than a raster image
     without `Sec-Fetch-Dest: image` is `Content-Disposition: attachment`.
-- [ ] **Step 2: Run** in WSL:
+- [x] **Step 2: Run** in WSL:
   `go test -count=1 ./internal/httpguard/ ./internal/handler/ -run 'BasePath|ValidateBaseURL|MailFileRoutes'`.
   Expected: the base-path tests FAIL. The mail-file test may already PASS: it pins today's
   behaviour, so it passing first is expected and is recorded in the report.
-- [ ] **Step 3: Implement.**
+- [x] **Step 3: Implement.**
   - **Port `src/basepath.go`,** with the root exemptions above.
     - Wire `ServeUnderBasePath` outermost, inside `withHealth`, and `RewriteBasePathBodies` inside
       `CompressResponses`, in `managed_server.go` and `shared_server.go`.
@@ -244,16 +244,16 @@ task that lands it.
     and add `scripts/basepath_guard.sh`, running it in the fork's CI. It finds zero, apart from
     `// basepath-guard: ok` lines.
   - **Document the path** in `.env.example` and `docs/`.
-- [ ] **Step 4: Run the tests again, then `go test ./...`.** Expected: PASS. Commit.
-- [ ] **Step 5: Plan 1's carried minors.** One fork commit, each with its own test. The list is in
+- [x] **Step 4: Run the tests again, then `go test ./...`.** Expected: PASS. Commit.
+- [x] **Step 5: Plan 1's carried minors.** One fork commit, each with its own test. The list is in
   plan 1's "Closing status": trusted hosts, the MCP connection test, the `migrateV161ToV162`
   comment, the split of `shared_mailbox_migration_test.go`, `MCPInvocationHeader`, `create_event`'s
   `request_id`, the console Network page, MCP's source in Mail operations, and the shared-mailbox
   special-use attributes.
-- [ ] **Step 6: Controller.** Tag `v0.25.0-aura.7` and pin it in `compose.yaml` with
+- [x] **Step 6: Controller.** Tag `v0.25.0-aura.7` and pin it in `compose.yaml` with
   `GOFER_BASE_URL=http://127.0.0.1:8097/MailClient`, for now. Then commit, run the payload manifest,
   and push.
-- [ ] **Step 7: Live.**
+- [x] **Step 7: Live.**
   1. Enable `mail`.
   2. The agent lists the GreenMail inbox through `list_messages`. Expected: unchanged, because
      `/mcp` stays at the root.
