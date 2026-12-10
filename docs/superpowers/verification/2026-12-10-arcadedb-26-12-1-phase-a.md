@@ -8,9 +8,11 @@ development host. It is not an acceptance run.
 **Verdict: the pin and the floor do not move yet.** Aura's live tiers are red on 26.12.1 alone, in
 four tests. The cause is measured: 26.12.1 folds `MERGE … SET n += $props` on a new node into its
 creation, so the node fires CREATE but no UPDATE, and the AFTER UPDATE triggers that stamp a
-document's fields on its passages never run for a node CocoIndex creates. A second question is
-open: after a restart, one of eight vector top-10 lists lost the fact 26.12.1 had just written
-(section "The way back"). The rest:
+document's fields on its passages never run for a node CocoIndex creates. The second question,
+a fresh fact missing from one vector top-10 list after a restart, is settled: it is not a
+26.12.1 regression. 26.11.1 alone loses that fact in every run, before any restart, and 26.12.1
+alone loses it in 2 of 5 graph builds. Both are the approximate graph walk missing a near
+neighbour on a small index, upstream issue #14272 (open). See "The way back", step 9. The rest:
 - the way back by renaming the dictionary opens the volume on 26.11.1 with the same counts,
   full-text answers and indexes, and the records 26.12.1 wrote read back whole; the vector lists
   match a restart of 26.12.1 itself, not the snapshot taken before any restart;
@@ -230,8 +232,7 @@ Median of 7 runs, on the development host, one server at a time:
      a 26.11.1 restart, gave the same lists.
    - 26.12.1 started again on the same volume, after 26.11.1 had opened it, gives the same lists
      as 26.11.1, the miss included. So the miss follows a reload of the vector graph that 26.12.1
-     wrote, not the version that reads it. Whether 26.12.1 loses the record on any restart was
-     not measured: see "What this does not show".
+     wrote, not the version that reads it. Step 9 measures each version alone.
 8. **A 26.12.1 archive on 26.11.1.** `trigger backup` on 26.12.1 wrote a 751,851-byte archive
    holding a `.v2.dict`.
    - `restore database` on 26.11.1 answers 500 with the same `DatabaseMetadataException`.
@@ -239,6 +240,59 @@ Median of 7 runs, on the development host, one server at a time:
      exits 1 on it. A failed restore must be removed by hand before a restart.
    - Renamed to `.v1.dict` inside that directory, the copy opens on 26.11.1 with 151 facts, 61
      turns, every record embedded, the marker found by full-text, and 0 `SEVERE` lines.
+9. **Restart controls, one version per volume.**
+   - **Setup.** Each run gets a fresh volume. On it, one version seeds the tenant of step 3
+     (150 facts, 60 turns), waits 20 s, and writes the marker fact and turn through `UpsertFact`
+     and `ApplyConversationProjection`. It then optionally waits 30 s, reads the 8 top-10 lists of
+     step 7, stops with `docker stop -t 120` (1 to 2 s), starts the same image, and reads the
+     lists again.
+   - **What a list shows.** The table gives the marker fact's place in the list of step 7 (the
+     marker turn's vector over `FACT[embedding]`). When the fact is there, it is #1 at 0.115, and
+     every other candidate is at 0.747 or more. The other 7 lists are the same before and after
+     every restart.
+   - **The run left out.** One more 26.12.1 run without a wait is not counted: its seed wrote
+     nothing, and the index held 1 vector.
+
+   | Version alone | Wait before the stop | Before the stop | After the restart |
+   |---|---|---|---|
+   | 26.12.1 | none, 3 runs | #1, #1, #1 | absent, #1, #1 |
+   | 26.12.1 | 30 s, 2 runs | absent, #1 | absent, #1 |
+   | 26.11.1 | none, 2 runs | absent, absent | absent, absent |
+   | 26.11.1 | 30 s, 2 runs | absent, absent | absent, absent |
+
+   The stats are from ``SELECT FROM schema:index:`FACT[embedding]` ``; `schema:indexes` returns
+   them as null. The engine exposes `graphRebuildCount`, which counts per session, but no time of
+   the last rebuild.
+   - **26.12.1, no wait.** Before the lists, `deltaVectorsCount` is 1, `graphNodeCount` 150 and
+     `graphRebuildCount` 1 (the rebuild after the seed). The 8 lists leave the delta at 1, so no
+     search rebuilds the graph, and the delta buffer is scanned exactly, which is why the fresh
+     fact is always found before the stop.
+   - **26.12.1, at the stop.** The server builds and writes a 151-node graph ("Built graph for
+     index"). After the restart it loads that graph from disk ("Loaded graph from disk: 151
+     nodes"), with `deltaVectorsCount` 0 and `graphRebuildCount` 0.
+     - In one run the build left 1 of the 151 vectors unreachable. The engine serves such a
+       vector from the delta scan and records it in the graph manifest (its log cites #7190).
+       `unreachableGraphNodes` is 1 after that restart, and that run kept the fact.
+   - **26.11.1, no wait.** Before the lists the stats are the same as 26.12.1's (delta 1, 150
+     nodes, 1 rebuild). After the lists the delta is 0, there are 151 nodes and
+     `graphRebuildCount` is 2: the first search rebuilt the graph, and its walk misses the fact
+     from then on, before any restart.
+   - **A 30 s wait, either version.** Before any list: delta 0, 151 nodes, `graphRebuildCount` 2.
+     The inactivity rebuild has run, so the fact is served by the graph on both versions. On
+     26.12.1 the wait makes no difference to the outcome; on 26.11.1 it only moves the rebuild
+     earlier.
+
+   - **Reading.** The miss follows a graph build that contains the fresh fact, not the version.
+     - 26.11.1 builds that graph at the first search after a write, and lost the fact in 4 of 4
+       builds.
+     - 26.12.1 keeps a fresh write in the exactly scanned delta until the inactivity rebuild or
+       the build at the stop, and lost the fact in 2 of 5 builds.
+     - So the behaviour predates 26.12.1. Upstream it is
+       [#14272](https://github.com/ArcadeData/arcadedb/issues/14272), open (bug, vector,
+       severity:minor, reproduced on 26.12.1-SNAPSHOT): `vector.neighbors` on a small LSM_VECTOR
+       index leaves exact copies or the nearest vectors out of the top-k.
+     - [#7190](https://github.com/ArcadeData/arcadedb/issues/7190) (closed), an unreachable
+       vector lost after a reopen, is the case 26.12.1 now serves from the delta scan.
 
 ## Time to healthy
 
@@ -267,10 +321,10 @@ netty-handler 4.1.139.Final (its `pom.properties`), not 4.1.136.Final, so the
 
 ## What this does not show
 
-- **Vector recall after a restart.** Two controls were not run: 26.12.1 restarted before any
-  26.11.1 open, and a record written by 26.11.1 followed by a 26.11.1 restart. Without them it is
-  open whether 26.12.1 persists a graph that loses a fresh record at every restart, or whether
-  26.11.1 does the same.
+- **A recall rate.** Step 9 is 9 counted runs on 151 synthetic facts, one query vector per list,
+  and the graph builds are nondeterministic. "4 of 4" against "2 of 5" says the miss is older
+  than 26.12.1, not that 26.12.1 recalls better, nor how often either misses on the VM's data.
+  Whether the index stats cover every bucket of the type was not checked.
 - **The fix.** No trigger was changed. The AFTER CREATE twin is a probe on four statements.
 - **The phrase senders through Aura's tests.** The phrase table is the engine's `SEARCH_INDEX`;
   the planned live tests of the library's content search and of the exact-term legs were not
