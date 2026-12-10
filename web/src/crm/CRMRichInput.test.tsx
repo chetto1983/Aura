@@ -21,6 +21,7 @@ function Field({ start, seen }: { readonly start: string; readonly seen: (v: str
         seen(next);
         setValue(next);
       }}
+      attaching={{ saving: false, onUploading: () => undefined }}
     />
   );
 }

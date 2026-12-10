@@ -28,7 +28,7 @@ import { crmErrorText } from './crmModel';
 import { CRMAssignee } from './CRMAssignee';
 import { CRMOptionHelp } from './CRMOptionHelp';
 import { CRMRecordPicker, type PickedEntity } from './CRMRecordPicker';
-import { CRMRichInput } from './CRMRichInput';
+import { CRMRichInput, type CRMAttaching } from './CRMRichInput';
 import { shownPhone } from './phone';
 import { mailEditorDrops } from '@/components/mailHtml';
 import { Button } from '@/components/ui/button';
@@ -98,11 +98,23 @@ export function CRMRecordForm({
       onSaved(saved.data);
     },
   });
+  // Files on their way to the CRM: each one's link lands in its text only when its upload ends.
+  const [uploads, setUploads] = useState(0);
+  const attaching: CRMAttaching = {
+    saving: save.isPending,
+    onUploading: (uploading) => {
+      setUploads((n) => n + (uploading ? 1 : -1));
+    },
+  };
   const setField = (code: string, value: FormValue) => {
     setForm((current) => ({ ...current, fields: { ...current.fields, [code]: value } }));
   };
   const blocked =
-    form.name.trim() === '' || isNoop(write) || unwritablePhones(write, schema) || save.isPending;
+    form.name.trim() === '' ||
+    isNoop(write) ||
+    unwritablePhones(write, schema) ||
+    save.isPending ||
+    uploads > 0;
   return (
     <form
       aria-label={id === null ? t(`crm.form.new.${entity}`) : t('crm.form.edit')}
@@ -158,6 +170,7 @@ export function CRMRecordForm({
               code={code}
               field={field}
               locked={locked.has(code)}
+              attaching={attaching}
               value={(locked.has(code) ? start : form).fields[code] ?? ''}
               onChange={(value) => {
                 setField(code, value);
@@ -289,6 +302,7 @@ function FieldInput({
   code,
   field,
   locked,
+  attaching,
   value,
   onChange,
 }: {
@@ -296,6 +310,7 @@ function FieldInput({
   readonly code: string;
   readonly field: CRMSchemaField;
   readonly locked: boolean;
+  readonly attaching: CRMAttaching;
   readonly value: FormValue;
   readonly onChange: (value: FormValue) => void;
 }) {
@@ -304,7 +319,14 @@ function FieldInput({
   switch (fieldKind(field)) {
     case 'rich':
       return (
-        <CRMRichInput id={id} label={field.name} locked={locked} value={text} onChange={onChange} />
+        <CRMRichInput
+          id={id}
+          label={field.name}
+          locked={locked}
+          value={text}
+          onChange={onChange}
+          attaching={attaching}
+        />
       );
     case 'list':
       return (

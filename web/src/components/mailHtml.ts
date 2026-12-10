@@ -55,7 +55,8 @@ export function htmlWithImagesNamed(html: string): string {
     const alt = image.getAttribute('alt')?.trim() ?? '';
     const name = alt === '' ? file : alt;
     const named = doc.createTextNode(name === '' ? '🖼' : `🖼 ${name}`);
-    if (!MAIL_HREF.test(src)) {
+    // An image already inside a link keeps that link: an anchor in an anchor would empty the outer.
+    if (!MAIL_HREF.test(src) || image.closest('a') !== null) {
       image.replaceWith(named);
       continue;
     }

@@ -20,6 +20,14 @@ describe('htmlWithImagesNamed', () => {
     ).toBe('<p><a href="https://aura.lab/api/crm/media/f-1?expires=1">🖼 foto.png</a></p>');
   });
 
+  it('keeps the link an image already sits in', () => {
+    expect(
+      htmlWithImagesNamed(
+        '<p><a href="https://example.org/page"><img alt="foto" src="https://example.org/foto.png"></a></p>',
+      ),
+    ).toBe('<p><a href="https://example.org/page">🖼 foto</a></p>');
+  });
+
   it('leaves a text without images as it is', () => {
     const html = '<p>senza <strong>immagini</strong></p>';
     expect(htmlWithImagesNamed(html)).toBe(html);

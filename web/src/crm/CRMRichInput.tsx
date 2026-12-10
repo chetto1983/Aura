@@ -11,6 +11,13 @@ import { WarningNote } from '@/components/WarningNote';
 import { Button } from '@/components/ui/button';
 import { HttpError } from '@/api/json';
 
+/** How the form and its files wait on each other: no save while a file is on its way, since the
+ * link lands only when the upload ends, and no new file once the save has started. */
+export interface CRMAttaching {
+  readonly saving: boolean;
+  readonly onUploading: (uploading: boolean) => void;
+}
+
 /** Relaticle's own limit (UploadAllowlist::maxBytes): a larger file is not sent at all. */
 const FILE_MAX_BYTES = 10 << 20;
 
@@ -23,12 +30,14 @@ export function CRMRichInput({
   locked,
   value,
   onChange,
+  attaching,
 }: {
   readonly id: string;
   readonly label: string;
   readonly locked: boolean;
   readonly value: string;
   readonly onChange: (value: string) => void;
+  readonly attaching: CRMAttaching;
 }) {
   const { t } = useTranslation();
   // The editor reads its value once: a file added from outside it opens a fresh one.
@@ -56,6 +65,7 @@ export function CRMRichInput({
         />
       </div>
       <AttachFile
+        attaching={attaching}
         onAttached={(file) => {
           onChange(withFileLinked(value, file));
           setSeed((n) => n + 1);
@@ -66,8 +76,10 @@ export function CRMRichInput({
 }
 
 function AttachFile({
+  attaching,
   onAttached,
 }: {
+  readonly attaching: CRMAttaching;
   readonly onAttached: (file: { readonly name: string; readonly url: string }) => void;
 }) {
   const { t } = useTranslation();
@@ -77,7 +89,13 @@ function AttachFile({
       if (file.size > FILE_MAX_BYTES) throw new HttpError(413, 'crm_file_too_large');
       return uploadCRMFile(file);
     },
+    onMutate: () => {
+      attaching.onUploading(true);
+    },
     onSuccess: onAttached,
+    onSettled: () => {
+      attaching.onUploading(false);
+    },
   });
   const failed = upload.error;
   return (
@@ -97,7 +115,7 @@ function AttachFile({
         type="button"
         variant="ghost"
         size="sm"
-        disabled={upload.isPending}
+        disabled={upload.isPending || attaching.saving}
         onClick={() => picker.current?.click()}
       >
         <Paperclip aria-hidden="true" />
