@@ -1515,7 +1515,7 @@ services:
   # runs; the `mail` recipe is installed per identity and is not default-on, because the PIM above
   # serves mail until Gofer replaces it. Pinned to a fork tag and its digest.
   aura-gofer:
-    image: ${AURA_GOFER_DEV_IMAGE:-ghcr.io/chetto1983/gofer:0.25.0-aura.6@sha256:b13ec1c3c503c42f12982cc045365efe5ebc8138e05468a10f1158826043aee2}
+    image: ${AURA_GOFER_DEV_IMAGE:-ghcr.io/chetto1983/gofer:0.25.0-aura.7@sha256:af5babac9456a958058004a12de28b88cf98fe8076a9326a31590e2c4d80c87d}
     pull_policy: ${AURA_GOFER_PULL_POLICY:-missing}
     container_name: aura-gofer
     restart: unless-stopped
@@ -1525,7 +1525,9 @@ services:
     environment:
       GOFER_AUTH_MODE: managed
       GOFER_ADDR: 0.0.0.0:8090
-      GOFER_BASE_URL: http://127.0.0.1:8097
+      # The web client answers under /MailClient (spec 2026-12-02 section 10); /mcp, the
+      # well-knowns and /healthz stay at the root, so the recipe URL below is unchanged.
+      GOFER_BASE_URL: http://127.0.0.1:8097/MailClient
       # Gofer answers 421 to a Host other than its base URL's; Aura dials the Compose name.
       GOFER_TRUSTED_HOSTS: aura-gofer:8090
       # Seals the stored mail credentials. Never blank on an appliance: the installer and the
