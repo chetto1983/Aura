@@ -4480,6 +4480,39 @@ This does not prove:
 
 Evidence: `docs/superpowers/verification/2026-12-02-gofer-serves-aura-identities.md`.
 
+**Files in the CRM, measured before any design (prd.md §13, 2026-12-10).** Measured on the local
+stack, Relaticle 3.14.1 with its files on Garage, as Carla and the operator, through Relaticle's MCP
+with two measurement tokens that were then deleted.
+- **A file lives in a rich text.** `upload-file` (base64 or an `upload_id` from `create-upload-url`;
+  pdf, doc(x), xlsx, pptx and four image types; 10 MB; 60 calls an hour per workspace) stores it
+  as pending and answers a markdown link to `/media/{uuid}`. A note body or task description that
+  references it claims it into the record's `attachments` collection; a file no rich text on the
+  record references any more is deleted on the next save (`UploadClaims`). No tool attaches a file
+  to a person, company or deal on its own.
+- **Stored stable, read signed.** The body is stored with `<a href=".../media/{uuid}">` for a
+  document and `<img data-id="{uuid}">` for an image. Every read rewrites both to
+  `/media/{uuid}?expires=…&signature=…`, valid 30 minutes, the same for every member who reads
+  it.
+- **The signature is the permission.** `/media/{uuid}` checks the signature only. With it: 200,
+  `Content-Disposition: attachment` for a document, `inline` for an image, CSP `sandbox`,
+  `no-store`. Without it, with it altered, or with one more query parameter: 403.
+- **It is signed for the host the call arrived on, not for `APP_URL`.** Read with
+  `Host: 127.0.0.1:9999`, the links read `http://127.0.0.1:9999/media/…`. Fetched over port 8098
+  with that Host they answered 200; with `Host: 127.0.0.1:8098`, 403. A Host that is not trusted
+  answers 400. So a daemon that forwards to the same base it called keeps the signature valid, in
+  Compose and natively alike.
+- **What the cockpit does today (a defect).** The daemon hands the body on unchanged, so the
+  browser receives Relaticle's own address (`http://127.0.0.1:8098/media/…` here,
+  `http://aura-crm:8080/…` in Compose, which a browser cannot reach): the document's link is dead on
+  the appliance. The image shows as its name (`🖼 name`), and the note's text becomes read-only in
+  the cockpit, because the editor keeps no image (`mailEditorDrops`). The agent can call
+  `upload-file` (risk class mutate, no card), but only with the file written out as base64 in its
+  own call.
+- **A note deleted is soft-deleted.** Its files stay in `attachments`, to come back with a restore.
+
+This does not prove: a file over 1 KB (the PDF was 193 bytes, the PNG 123), the hourly limit, a
+member of another workspace, the agent uploading a real file, or the lab VM.
+
 ### Mail accounts: connect and repair in Settings — measured 2026-11-23
 
 **Where accounts are managed.** Every identity adds and repairs its mailboxes in Settings → «Posta e calendario»
