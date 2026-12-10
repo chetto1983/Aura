@@ -53,12 +53,12 @@ measurement in prd.md §13, 2026-12-10.
 
 ## Task 1: A file in a note opens from the cockpit
 
-- [ ] Daemon: the rewrite in `answerCRM`, and `GET /api/crm/media/{uuid}` with its checks; tests
+- [x] Daemon: the rewrite in `answerCRM`, and `GET /api/crm/media/{uuid}` with its checks; tests
   against an httptest CRM (the link rewritten with either separator, another host left alone, the
   key order kept, a forwarded request carrying only the two parameters, the headers copied, 403
   answered as expired, a bad uuid or signature refused before any call).
-- [ ] Cockpit: absolute links before the editor; an image as a link in the read view; tests.
-- [ ] Live: a note written over MCP with a PDF and an image; in the cockpit the PDF downloads and
+- [x] Cockpit: absolute links before the editor; an image as a link in the read view; tests.
+- [x] Live: a note written over MCP with a PDF and an image; in the cockpit the PDF downloads and
   the image opens through `/api/crm/media`; no request leaves for Relaticle's address; a note with
   only a PDF link edits and saves, and its stored body keeps the stable link. Verification file.
 

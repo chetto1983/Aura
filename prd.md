@@ -4513,6 +4513,20 @@ with two measurement tokens that were then deleted.
 This does not prove: a file over 1 KB (the PDF was 193 bytes, the PNG 123), the hourly limit, a
 member of another workspace, the agent uploading a real file, or the lab VM.
 
+**A CRM file opens through the daemon (prd.md §13, 2026-12-10).** The daemon rewrites every signed
+link `<CRM base>/media/<uuid>?expires=…&signature=…` in a CRM answer to
+`/api/crm/media/<uuid>?…`, byte for byte, keeping the separator Relaticle wrote. `GET
+/api/crm/media/{uuid}` needs a session. It forwards only the two signed parameters to the same base
+the MCP route is mounted on (`sidecarurl.CRM()`), so the signature, which is bound to that host,
+stays valid. It hands back the file with Relaticle's type, disposition, cache and CSP headers, and
+answers 403 as `crm_media_expired`. The signature remains the access check. The cockpit makes these
+links absolute before its editor, which keeps only web addresses. A save sends them back absolute,
+and Relaticle stores them as its stable `/media/<uuid>` link. Measured live: the browser asked only
+the cockpit's host; the PDF downloaded and the PNG opened; a tampered signature got 403; a note
+holding only a PDF was edited and saved, and its file stayed claimed. This does not prove the
+Compose address, an expired link (only a tampered one), or the lab VM. Evidence:
+`docs/superpowers/verification/2026-12-10-crm-files-and-vcard.md`.
+
 ### Mail accounts: connect and repair in Settings — measured 2026-11-23
 
 **Where accounts are managed.** Every identity adds and repairs its mailboxes in Settings → «Posta e calendario»

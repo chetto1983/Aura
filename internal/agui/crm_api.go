@@ -36,6 +36,7 @@ func (s *Server) registerCRMRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+crmBase+"/account", s.crmRoute(s.handleCRMAccount))
 	mux.HandleFunc("GET "+crmBase+"/summary", s.crmRoute(s.handleCRMSummary))
 	mux.HandleFunc("GET "+crmBase+"/schema/{entity}", s.crmRoute(s.handleCRMSchema))
+	mux.HandleFunc("GET "+crmBase+"/media/{uuid}", s.crmRoute(s.handleCRMMedia))
 	mux.HandleFunc("GET "+crmBase+"/{entity}", s.crmRoute(s.handleCRMList))
 	mux.HandleFunc("GET "+crmBase+"/{entity}/{id}", s.crmRoute(s.handleCRMShow))
 	mux.HandleFunc("GET "+crmBase+"/history/{entity}/{id}", s.crmRoute(s.handleCRMHistory))
@@ -295,7 +296,7 @@ func (s *Server) answerCRM(ctx context.Context, w http.ResponseWriter, entity, v
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	_, _ = w.Write(body)
+	_, _ = w.Write(s.crmMedia.rewrite(body))
 }
 
 // crmBody prefers the text when it is a JSON object. Laravel's Response::structured sends the

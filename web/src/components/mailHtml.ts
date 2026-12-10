@@ -43,16 +43,26 @@ export function blankHtml(html: string): boolean {
 }
 
 /** `html` with each image written as its name ("🖼 logo.png"), for an editor that keeps no
- * image: the reader sees that one is there. The name is the image's alt, else its file. */
+ * image: the reader sees that one is there, and opens it when its source is a web address. The
+ * name is the image's alt, else its file. */
 export function htmlWithImagesNamed(html: string): string {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const images = [...doc.body.querySelectorAll('img')];
   if (images.length === 0) return html;
   for (const image of images) {
-    const file = (image.getAttribute('src') ?? '').split(/[?#]/)[0]?.split('/').pop() ?? '';
+    const src = image.getAttribute('src') ?? '';
+    const file = src.split(/[?#]/)[0]?.split('/').pop() ?? '';
     const alt = image.getAttribute('alt')?.trim() ?? '';
     const name = alt === '' ? file : alt;
-    image.replaceWith(doc.createTextNode(name === '' ? '🖼' : `🖼 ${name}`));
+    const named = doc.createTextNode(name === '' ? '🖼' : `🖼 ${name}`);
+    if (!MAIL_HREF.test(src)) {
+      image.replaceWith(named);
+      continue;
+    }
+    const link = doc.createElement('a');
+    link.setAttribute('href', src);
+    link.append(named);
+    image.replaceWith(link);
   }
   return doc.body.innerHTML;
 }

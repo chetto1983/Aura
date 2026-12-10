@@ -9,6 +9,7 @@ import {
   type CRMSchemaField,
   type CRMWrite,
 } from './crmApi';
+import { absoluteMediaLinks } from './crmMedia';
 import { e164Phone, readablePhones } from './phone';
 import { blankHtml } from '@/components/mailHtml';
 
@@ -111,6 +112,8 @@ function startValue(field: CRMSchemaField, value: CRMFieldValue | undefined): Fo
       return typeof value === 'object' && value !== null && 'id' in value ? value.id : '';
     case 'choices':
       return Array.isArray(value) ? (value as readonly CRMOption[]).map((item) => item.id) : [];
+    case 'rich':
+      return absoluteMediaLinks(fieldText(value));
     default:
       return fieldText(value);
   }

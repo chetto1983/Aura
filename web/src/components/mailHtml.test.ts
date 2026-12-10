@@ -12,6 +12,14 @@ describe('htmlWithImagesNamed', () => {
     expect(htmlWithImagesNamed('<p><img data-id="f-1"></p>')).toBe('<p>🖼</p>');
   });
 
+  it('names an image on a web address inside a link to it', () => {
+    expect(
+      htmlWithImagesNamed(
+        '<p><img alt="foto.png" src="https://aura.lab/api/crm/media/f-1?expires=1"></p>',
+      ),
+    ).toBe('<p><a href="https://aura.lab/api/crm/media/f-1?expires=1">🖼 foto.png</a></p>');
+  });
+
   it('leaves a text without images as it is', () => {
     const html = '<p>senza <strong>immagini</strong></p>';
     expect(htmlWithImagesNamed(html)).toBe(html);
