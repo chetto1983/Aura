@@ -1,0 +1,272 @@
+# ArcadeDB 26.12.1 on the JVM: phase A, Task 1 (measured, not landed)
+
+Date: 2026-12-10. The operator chose 26.12.1 as Aura's minimum ArcadeDB version ("26.12.1, procedi
+con la fase A"). This file records Task 1's "Measure first" of
+[the phase A plan](../plans/2026-12-10-arcadedb-26-12-1-phase-a.md), on throwaway servers on the
+development host. It is not an acceptance run.
+
+**Verdict: the pin and the floor do not move yet.** Aura's live tiers are red on 26.12.1 alone, in
+four tests. The cause is measured: 26.12.1 folds `MERGE … SET n += $props` on a new node into its
+creation, so the node fires CREATE but no UPDATE, and the AFTER UPDATE triggers that stamp a
+document's fields on its passages never run for a node CocoIndex creates. Everything else
+measured here supports the move:
+- the way back by renaming the dictionary works, with the same counts, neighbours and full-text
+  answers, the records 26.12.1 wrote included;
+- the phrase senders now honour word order and adjacency, with the costs listed below;
+- `where` with a bound parameter returns only the requested space;
+- Trivy reports no HIGH or CRITICAL finding, and netty-handler is now 4.1.139.Final.
+
+## Setup
+
+- **Host.** The development host, Docker driven from WSL. Nothing of Aura's stack was touched: the
+  running `aura-arcadedb` and its volumes were only read, to copy one archive out.
+- **Images.**
+  - 26.11.1: `arcadedata/arcadedb:26.11.1@sha256:22a049898f34f01c256b56a1ba95fb01d32e5e14755d3c4367415c8e55ae5035`,
+    which reports build `a3a5d124572608412aa187f9c4b290e071699473`.
+  - 26.12.1: `arcadedata/arcadedb:26.12.1@sha256:6d1f66511614d59c8d696963eefb6be176bc65d23986df2c66d99871c02f4892`,
+    which reports build `c55540759ba455cde88f8232567779a6142e9984`.
+- **Settings.** Compose's, as on the `arcadedb` service: root password, `defaultDatabases=aura_memory[]`,
+  `restoreImportAllowLocalUrls=true` and the Bolt plugin in `JAVA_OPTS`;
+  `ARCADEDB_OPTS_MEMORY=-Xms256M -Xmx768M`; `--memory 3g`; `docker/arcadedb/backup.json` mounted.
+  The root password was a throwaway one, not the live server's.
+- **Embedder.** A throwaway EmbeddingGemma on CI's CPU image
+  (`ghcr.io/ggml-org/llama.cpp:server-v1.1.1@sha256:274fd901…`), with the model volume mounted
+  read-only, on `127.0.0.1:8081`. So the embedder tests ran on both servers, and none skipped.
+- **The code.** `master` at `7aad7fa72`, `CI` unset.
+
+## Live tiers
+
+`go test -tags arcadedb_integration -p 1 -count=1 -json ./internal/arcadedb/... ./internal/docfields/... ./cmd/arcadedb-mcp/...`,
+with `AURA_ARCADEDB_TENANT_SECRET` set and no `AURA_DB_URL`.
+
+| | 26.11.1 | 26.12.1 |
+|---|---|---|
+| Tests and subtests | 1761 passed, 1 failed | 1752 passed, 10 failed |
+| Skipped | 0 | 0 |
+| Wall time | 271 s | 180 s |
+| `SEVERE` lines in the server log | 0 | 0 |
+
+- **The same on both:** `TestMemoryCrossDenyThroughTheMCPBoundary` (`cmd/arcadedb-mcp`) fails for
+  `AURA_DB_URL is not set`. It needs Postgres, which was left out so that the live dev database was
+  not written to.
+- **Red on 26.12.1 only,** green on 26.11.1:
+  - `TestDocumentFieldsTriggersStampCocoIndexWrites`: passage `a#1` has `df_type` null, want
+    `lbl-fattura`.
+  - `TestDocumentFieldsTriggersConverge`: passage `c#0` has `df_type` null, want `lbl-x`.
+  - `TestIncludeUnreviewedFalseMatchesOperatorValuesOnly` and its 5 subtests: `Passage admits []`.
+  - `TestDocfieldsWritesReachThePassages` (`internal/docfields`): passage `e#0` carries
+    `<nil> <nil> <nil>`.
+- `TestTenantCredentialReadsTheServerVersionLive` passed on both: a tenant user still reads the
+  server version on 26.12.1, which the floor's check needs when there is no admin.
+
+### The cause: MERGE on a new node fires CREATE only
+
+Logging triggers (BEFORE and AFTER, CREATE and UPDATE) on a `Passage` vertex type, on both
+servers:
+
+| Statement | 26.11.1 fires | 26.12.1 fires |
+|---|---|---|
+| `MERGE (n:Passage {passage_key: 'p1'}) SET n += {source_key: 'k1'}`, new node | CREATE (`source_key` null), then UPDATE (`k1`) | CREATE only (`source_key` already `k1`) |
+| The same on an existing node | UPDATE | UPDATE |
+| `MERGE (n:Passage {passage_key: 'p3'}) SET n.source_key = 'k3'`, new node | CREATE only | CREATE only |
+| `UNWIND [...] AS r MERGE (n:Passage {passage_key: r.k}) SET n += r.props`, new node | CREATE, then UPDATE | CREATE, then UPDATE |
+| CocoIndex's own statement over Bolt (neo4j driver 6.4.1): ``MERGE (n:`Passage` {passage_key: $key_0}) SET n += $props``, new node | CREATE, then UPDATE | CREATE only |
+
+- **CocoIndex writes exactly that.** cocoindex 1.3.1, the version HEAD pins, builds
+  ``MERGE (n:`Label` {pk: $key_0}) SET n += $props`` record by record
+  (`connectors/neo4j/_cypher.py`, `build_node_upsert`), with no `UNWIND`.
+- **What stops working.** `df_stamp_passage` and `df_stamp_document`
+  (`internal/arcadedb/document_fields_triggers.go`) are AFTER UPDATE triggers on `Passage` and
+  `IndexedDocument`. On 26.12.1 they never run for a node CocoIndex creates, so a new node whose
+  `DocumentFields` record already exists keeps `df_*` null. The SQL `UPDATE` path, which the
+  record-side triggers use, still fires on both versions. These are the only triggers Aura or the
+  ingest creates.
+- **Who is hit.** A document whose record exists before its nodes are written:
+  - a document moved or renamed in the library: `Store.Move` moves the record, then the ingest
+    writes the passages under the new key (`TestDocfieldsWritesReachThePassages`);
+  - a modified document that gains passages, and any node CocoIndex writes again from scratch.
+
+  A type- or tag-filtered document search then misses that document. Nothing stamps it later:
+  `restampDocumentFields` walks only records whose `stamp_version` is older than the trigger
+  bodies, and an edit of the record's own fields is the only other path.
+- **A candidate fix, probed only.** An AFTER CREATE twin of each stamp trigger, with the same
+  body, stamps CocoIndex's MERGE of a new node on both versions, leaves an unlabelled node with
+  `df_type` null, and also stamps a plain SQL `INSERT`. Not measured: the four tests with it, the
+  `IndexedDocument` twin, and the restamp every host would run because the trigger bodies' hash
+  (`documentFieldsStampVersion`) changes.
+
+## Ingest suite
+
+`make ingest-test`'s `docker run` line, not the target (it would act on the live stack), with:
+- `aura-ingest:local` built from HEAD (cocoindex 1.3.1);
+- `ARCADE_HTTP` and `ARCADE_BOLT` pointed at each throwaway server on a private network;
+- the throwaway embedder;
+- a scratch copy of `services/ingest` whose `tests/disposable.py` saves each database's types,
+  indexes (bucket suffix masked) and per-type counts before it drops it, as step 4 of
+  [2026-11-11-cocoindex-1-1-1.md](2026-11-11-cocoindex-1-1-1.md) describes.
+
+| | 26.11.1 | 26.12.1 |
+|---|---|---|
+| Result | 273 passed, 3 warnings, 81 s | 273 passed, 3 warnings, 70 s |
+| Databases snapshotted before their drop | 11 | 11 |
+| Types, properties, indexes (up to 22 per database) and counts (20,260 records in all) | — | identical, file by file |
+
+The suite does not exercise `internal/arcadedb`'s document-fields triggers, so it stays green on
+the defect above.
+
+## Phrase semantics
+
+`SEARCH_INDEX('<Type>[text]', '"<phrase>"')` on records holding `pump feeds water` (in order),
+`water feeds pump` (reversed), `pump quickly feeds water` (a gap), `machine of learning`,
+`machine the learning`, `machine learning`, `pumps feeding water` and `PUMP FEEDS water`. The three
+analyzers are those Aura's indexes use: StandardAnalyzer on `Passage.text`, `IndexedDocument.card`
+and `file_name_words`; EnglishAnalyzer on `FACT.statement`, `ConversationTurn.content` and
+`ReasoningTrace.provider_summary`; the default on `DocumentNote.text`.
+
+| Phrase | 26.11.1, every analyzer | 26.12.1, Standard and default | 26.12.1, English |
+|---|---|---|---|
+| `"pump feeds"` | in order, reversed, gap, upper (English adds stemmed) | in order, upper | in order, upper, stemmed |
+| `"feeds pump"` | the same four (English adds stemmed) | reversed | reversed |
+| `"machine of learning"` | Standard and default: `of`. English: `of`, `the`, adjacent | `of` | `of`, `the` |
+| `"machine the learning"` | Standard and default: `the`. English: `of`, `the`, adjacent | `the` | `of`, `the` |
+| `"machine learning"` | adjacent, `of`, `the` | adjacent | adjacent |
+| `"pumps feeding"` | Standard and default: stemmed. English: all five pump records | stemmed | in order, upper, stemmed |
+
+- **26.11.1 matched every word of a phrase in any order and at any distance.** 26.12.1 matches
+  the words in order and adjacent.
+- **A stop word is a one-position hole** under EnglishAnalyzer: `"machine of learning"` matches
+  `machine the learning` but no longer `machine learning`.
+- **Stemming still applies inside a phrase** under EnglishAnalyzer: `"pump feeds"` matches
+  `pumps feeding`. StandardAnalyzer and the default neither stem nor drop stop words.
+- **A phrase no longer spans two properties.** On a two-property full-text index `(a, b)` with
+  `a = 'alpha pump'` and `b = 'feeds omega'`, `"pump feeds"` matched on 26.11.1 and does not on
+  26.12.1. Aura has no multi-property full-text index.
+- **The Go-side check stays.** `ExactTerm.CarriedBy` (whole tokens, in order, no stemming, no stop
+  words, split on `.`) still rejects records the engine returns on 26.12.1: a stemmed or
+  stop-word-hole match under EnglishAnalyzer, which memory's indexes use, and the card trailer
+  `document_exact.go` strips. The engine now returns a subset of what 26.11.1 returned, so the
+  check rejects fewer records.
+- **What a quoted query loses.** A record that holds the words out of order or apart is no longer
+  a candidate, where on 26.11.1 it reached the Go check, which dropped it anyway. The library's
+  content search had no Go check, so its answers narrow: `"feeds pump"` no longer lists a
+  document that says `pump feeds`.
+
+### Cost, on 1,000 and 10,000 records
+
+A scratch test (not committed) seeded, per size and seed 42, as many `IndexedDocument` cards,
+`Passage` records (Aura's document DDL, StandardAnalyzer) and `FACT` edges (EnglishAnalyzer), each
+text 40 words long. 1 in 50 carries `pump feeds`, 1 in 50 `feeds pump`, 1 in 50 `pump quickly
+feeds`, and 30% of the rest carry both words apart, so the engine's candidate set is wide.
+
+- **Documents:** `DocumentIndex.ExactTermDocuments` itself, limit 10 (a candidate pool of 40).
+- **Memory:** the exact lane's statement shape alone, `SELECT @rid, $score FROM FACT WHERE
+  SEARCH_INDEX('FACT[statement]', :query) = true AND $score >= 0 LIMIT 200`, without the
+  validity conditions and exclusions `exactMemoryRIDs` adds.
+
+Median of 7 runs, on the development host, one server at a time:
+
+| Records | Query | `ExactTermDocuments` 26.11.1 | 26.12.1 | Memory statement 26.11.1 | 26.12.1 |
+|---|---|---|---|---|---|
+| 1,000 | `"pump feeds"` | 8.9 ms, 3 passages | 8.2 ms, 20 passages | 4.2 ms, 200 rows | 10.6 ms, 20 rows |
+| 1,000 | `"feeds pump"` | 8.7 ms, 3 passages | 12.4 ms, 20 passages | 3.4 ms, 200 rows | 7.5 ms, 20 rows |
+| 10,000 | `"pump feeds"` | 29.0 ms, 3 passages | 28.1 ms, 40 passages | 10.4 ms, 200 rows | 42.7 ms, 200 rows |
+| 10,000 | `"feeds pump"` | 36.9 ms, 3 passages | 27.2 ms, 40 passages | 7.7 ms, 200 rows | 34.5 ms, 200 rows |
+
+- **Documents: the same time, and more carriers found.** On 26.11.1 the pool of 40 filled with
+  records holding the words apart, which the Go check then dropped: 3 carriers reached the agent
+  where 20 (at 1,000) exist. On 26.12.1 the pool holds carriers only, up to its cap of 40.
+- **Memory: the phrase check costs time.** The exact lane's statement is 2.5 to 4.5 times slower,
+  up to 43 ms at 10,000 edges, because 26.12.1 checks the positions of every candidate (#12476).
+  It returns carriers only, where 26.11.1 filled its 200 rows with any record holding both words.
+
+## Saved views
+
+- **The dev host.** Its ArcadeDB holds `aura_memory` alone, with no types at all, so there is no
+  `DocumentSavedView`. The lab VM's views are read separately (the controller's step).
+- **The test fixtures.** The only multi-word phrase in `internal/docfields`' tests is
+  `penale giornaliera`, and its fixture passages hold the two words in order and adjacent. Its
+  meaning does not change.
+
+## The way back, measured
+
+1. **The dev host's archive.** The newest `aura_memory-backup-20261210-093156064.zip` (979 bytes,
+   SHA-256 `63e04881…`) was copied out of `aura_aura-arcadedb-backups` through a read-only mount.
+   The dev host's `aura_memory` is empty, so the archive holds only its configuration, schema and
+   a `dictionary.0.65536.v1.dict`.
+2. **Restore on 26.11.1.** `drop database aura_memory`, then `restore database aura_memory
+   file:///home/arcadedb/backups/<archive>`, as `scripts/restore_drill.sh` does: `ok`, 0 types.
+3. **Seed on 26.11.1, through Aura's code.** `TenantClients.For` provisioned a tenant database
+   (`mem_30000000_…aaaa`) with the full memory schema (68 indexes). `UpsertFact` wrote 150 facts
+   and `ApplyConversationProjection` 60 turns in 3 conversations, all embedded by EmbeddingGemma
+   at 768 dimensions.
+4. **26.12.1 opens the volume.**
+   - It logs, for each database, that its dictionary "is relabelled format version 2, so a build
+     before this one refuses to open the database instead of reading those arrays as null
+     (issue #12234)", and `dictionary.0.65536.v1.dict` becomes `.v2.dict`.
+   - Counts, full-text counts, index names and validity, and the top-10 neighbours on both vector
+     indexes are the same as on 26.11.1. Two distances differ in the sixth decimal.
+5. **26.12.1 writes** one fact and one turn through the same Go calls, each with a 768-d
+   embedding. Each is its own nearest neighbour at distance 0.
+6. **Control.** 26.11.1 on a copy of that volume, not renamed, exits 1 at boot:
+   `Dictionary '…/aura_memory/dictionary.0.65536.v2.dict' was written with format version 2, which
+   this version of ArcadeDB cannot read (latest known is 1)`.
+7. **The rename.** With the server stopped, every `databases/*/dictionary.*.v2.dict` was renamed to
+   `.v1.dict`, as UID 1000, and 26.11.1 started.
+   - It was ready in 2.1 s, with 0 `SEVERE` lines and 0 exceptions in its log.
+   - Its counts (151 facts, 61 turns, 162 entities, 4 conversations, every record embedded),
+     full-text counts and 68 valid indexes are those 26.12.1 left.
+   - Both records 26.12.1 wrote read back at 768 floats, and each is still its own nearest
+     neighbour at distance 0.
+   - Of the 8 top-10 lists, 7 are the same. The eighth, the 26.12.1 turn's vector over
+     `FACT[embedding]`, no longer has the 26.12.1 fact first (distance 0.115). Restarting 26.12.1
+     itself on the same volume gives the same list, so it follows the graph's reload from disk,
+     not the version. Three repeats on 26.11.1, and one restart, gave the same answers.
+8. **A 26.12.1 archive on 26.11.1.** `trigger backup` on 26.12.1 wrote a 751,851-byte archive
+   holding a `.v2.dict`.
+   - `restore database` on 26.11.1 answers 500 with the same `DatabaseMetadataException`.
+   - The restore still leaves the extracted directory in `databases/`, and the next 26.11.1 boot
+     exits 1 on it. A failed restore must be removed by hand before a restart.
+   - Renamed to `.v1.dict` inside that directory, the copy opens on 26.11.1 with 151 facts, 61
+     turns, every record embedded, the marker found by full-text, and 0 `SEVERE` lines.
+
+## Time to healthy
+
+26.12.1's first boot on the 26.11.1 volume of step 4, the relabel of two dictionaries included,
+answered `/api/v1/ready` 204 in 4.3 s, against compose's 160 s window (40 s start period, then
+12 checks 10 s apart).
+
+## `where` with a bound parameter
+
+`vector.neighbors('Doc[embedding]', :v, 40, { where: { embed_space: :space } })`, grouped by
+`embed_space`, on 60 rows (20 in `b`, 40 in `a`), identical on 26.11.1 and 26.12.1:
+
+| `params.space` | Rows |
+|---|---|
+| `b` | 20, all `b` |
+| `a` | 40, all `a` |
+| `zzz` (no rows) | 0 |
+| The literal `'b'` | 20, all `b` |
+
+## Trivy
+
+`aquasec/trivy` 0.76.2, `image --severity HIGH,CRITICAL` on the 26.12.1 digest: 0 findings in 87
+targets (Alpine 3.24.4 and 86 jars). `arcadedb-ha-raft-26.12.1-shaded.jar` now shades
+netty-handler 4.1.139.Final (its `pom.properties`), not 4.1.136.Final, so the
+`.trivyignore.yaml` entry for CVE-2026-75595 can go when the pin moves.
+
+## What this does not show
+
+- **The fix.** No trigger was changed. The AFTER CREATE twin is a probe on four statements.
+- **The phrase senders through Aura's tests.** The phrase table is the engine's `SEARCH_INDEX`;
+  the planned live tests of the library's content search and of the exact-term legs were not
+  written, because the code commit is stopped. No PRD amendment was written either: the pin has
+  not moved.
+- **The lab VM.** Not its data, not its saved views, not the updater. Its databases (68 to 86
+  indexes, real 768-d vectors and documents) were not opened by 26.12.1.
+- **The document schema across the way back.** The rename was measured on a memory database
+  only, with 211 records: not `Passage`, `IndexedDocument`, `DocumentFields` or a large graph.
+- **Time to healthy on real data.** 4.3 s was a small volume with two databases.
+- **The 26.12.1 image under compose,** `aura serve`, `cmd/arcadedb-mcp` against Postgres, and any
+  agent turn. No E2E.
+- **Bolt beyond the probe above and the ingest suite.**
+- **Load, arm64, and the native image.**
