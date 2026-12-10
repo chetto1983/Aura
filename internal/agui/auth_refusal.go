@@ -4,7 +4,9 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"path"
 	"strings"
+	"unicode"
 )
 
 // Why a request was sent to the login page instead of the cockpit. Until 2026-10-04 the gate
@@ -74,10 +76,47 @@ func (d AuthDeps) redirectToLogin(w http.ResponseWriter, r *http.Request) {
 // for, so signing in lands there again -- what the SPA's own expiry redirect already does
 // (web/src/api/sessionExpiry.ts). The root needs no `next`, and an /api/ path is left out:
 // the SPA routes `next` client-side, and an /api/ URL is a file or a response, not a page
-// it can show.
+// it can show. The mail-client check is the exception: its page is the one forward_auth
+// asked about.
 func (d AuthDeps) loginTarget(r *http.Request) string {
+	if r.URL.Path == MailEdgeIdentityPath {
+		if page, ok := mailClientPage(r.Header.Values("X-Forwarded-Uri")); ok {
+			return d.loginPath() + "?next=" + url.QueryEscape(page)
+		}
+		return d.loginPath()
+	}
 	if r.URL.Path == "/" || strings.HasPrefix(r.URL.Path, "/api/") {
 		return d.loginPath()
 	}
 	return d.loginPath() + "?next=" + url.QueryEscape(r.URL.RequestURI())
+}
+
+// mailClientPrefix is where Caddy serves Gofer's web client (caddy/Caddyfile).
+const mailClientPrefix = "/MailClient/"
+
+// mailClientPage is the page Caddy's forward_auth asked about, from the X-Forwarded-Uri it
+// sets: kept only as one plain root-relative path inside the mail client, already clean, with
+// no backslash or control character, so `next` can never leave it. Its query is kept: it is
+// part of the page, and the whole value rides query-escaped.
+func mailClientPage(forwarded []string) (string, bool) {
+	if len(forwarded) != 1 {
+		return "", false
+	}
+	raw := forwarded[0]
+	if strings.ContainsRune(raw, '\\') || strings.IndexFunc(raw, unicode.IsControl) >= 0 {
+		return "", false
+	}
+	page, err := url.ParseRequestURI(raw)
+	if err != nil || page.Scheme != "" || page.Host != "" || page.Opaque != "" {
+		return "", false
+	}
+	p := page.Path
+	clean := path.Clean(p)
+	if strings.HasSuffix(p, "/") {
+		clean += "/"
+	}
+	if !strings.HasPrefix(p, mailClientPrefix) || strings.ContainsRune(p, '\\') || clean != p {
+		return "", false
+	}
+	return raw, true
 }

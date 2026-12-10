@@ -121,3 +121,49 @@ func navigation(target string) *http.Request {
 	req.Header.Set("Accept", "text/html")
 	return req
 }
+
+// Behind Caddy's forward_auth the refused request is the identity check, not the page: the
+// page is in X-Forwarded-Uri, and only a plain path inside the mail client is kept.
+func TestRefusedMailClientNavigationReturnsToTheMailClient(t *testing.T) {
+	for _, tc := range []struct {
+		forwarded []string
+		want      string
+	}{
+		{[]string{"/MailClient/"}, "/login?next=%2FMailClient%2F"},
+		{[]string{"/MailClient/email/42?folder=inbox"}, "/login?next=%2FMailClient%2Femail%2F42%3Ffolder%3Dinbox"},
+		{[]string{"//evil.example/MailClient/"}, "/login"},
+		{[]string{`/\evil.example/MailClient/`}, "/login"},
+		{[]string{"/MailClient/../api/me"}, "/login"},
+		{[]string{"/MailClient/%2e%2e/api/me"}, "/login"},
+		{[]string{"/MailClient//evil.example"}, "/login"},
+		{[]string{`/MailClient/a\b`}, "/login"},
+		{[]string{"/MailClient/%5Cevil"}, "/login"},
+		{[]string{"/MailClient/\r\nSet-Cookie: x=1"}, "/login"},
+		{[]string{"https://evil.example/MailClient/"}, "/login"},
+		{[]string{"/MailClientX/"}, "/login"},
+		{[]string{"/chat/abc"}, "/login"},
+		{[]string{""}, "/login"},
+		{nil, "/login"},
+		{[]string{"/MailClient/", "/MailClient/email/1"}, "/login"},
+	} {
+		request := navigation(MailEdgeIdentityPath)
+		for _, value := range tc.forwarded {
+			request.Header.Add("X-Forwarded-Uri", value)
+		}
+		rec := httptest.NewRecorder()
+		next, _ := nextRecorder()
+		RequireAuth(next, testDeps("operator-secret")).ServeHTTP(rec, request)
+		if loc := rec.Header().Get("Location"); rec.Code != http.StatusFound || loc != tc.want {
+			t.Errorf("X-Forwarded-Uri %q: %d Location %q, want %q", tc.forwarded, rec.Code, loc, tc.want)
+		}
+	}
+	// Elsewhere the header means nothing: the page is the request's own.
+	request := navigation("/chat/abc")
+	request.Header.Set("X-Forwarded-Uri", "/MailClient/")
+	rec := httptest.NewRecorder()
+	next, _ := nextRecorder()
+	RequireAuth(next, testDeps("operator-secret")).ServeHTTP(rec, request)
+	if loc := rec.Header().Get("Location"); loc != "/login?next=%2Fchat%2Fabc" {
+		t.Errorf("a cockpit page with X-Forwarded-Uri: Location %q", loc)
+	}
+}

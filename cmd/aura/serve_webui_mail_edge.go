@@ -11,7 +11,7 @@ import (
 )
 
 // mailEdgeIdentityRoute is Caddy's forward_auth target for /MailClient/* (caddy/Caddyfile).
-const mailEdgeIdentityRoute = "GET /api/mail/edge-identity"
+const mailEdgeIdentityRoute = "GET " + agui.MailEdgeIdentityPath
 
 type mailEdgeIdentityLookup interface {
 	GetIdentityByID(ctx context.Context, id string) (agui.Identity, error)

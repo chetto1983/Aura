@@ -49,11 +49,21 @@
 	# (https://caddyserver.com/docs/caddyfile/directives/forward_auth, .../request_header).
 	# header_up's regex replacement drops the cockpit's __Host-authula* cookies, so Gofer never
 	# sees an Aura session (https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#headers).
+	# Reads of signed message-file links skip forward_auth: the message frame is another site
+	# and sends no cookie, and each link names its owner, session and expiry, which Gofer
+	# checks. The path matcher is cleaned before matching, so ../ cannot reach past it
+	# (https://caddyserver.com/docs/caddyfile/matchers); named matchers live in the site block.
+	@mailClientSignIn {
+		not {
+			method GET HEAD
+			path /MailClient/api/message-file/*
+		}
+	}
 	redir /MailClient /MailClient/ 308
 	handle /MailClient/* {
 		route {
 			request_header -X-Aura-Identity
-			forward_auth aura:9080 {
+			forward_auth @mailClientSignIn aura:9080 {
 				uri /api/mail/edge-identity
 				copy_headers X-Aura-Identity
 				header_up X-Forwarded-Proto https

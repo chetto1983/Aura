@@ -15,6 +15,10 @@ import (
 // cockpit session in front of it, and this answers with a short-lived first-party assertion
 // of the identity for Gofer, which Caddy copies onto the request.
 
+// MailEdgeIdentityPath is the endpoint Caddy's forward_auth asks (caddy/Caddyfile). Its
+// refusal sends a browser to /login with the mail-client page in `next` (loginTarget).
+const MailEdgeIdentityPath = "/api/mail/edge-identity"
+
 // MailEdgeIdentityHeader carries the assertion; Caddy's forward_auth copies it to Gofer
 // (GOFER_EDGE_IDENTITY_HEADER) after stripping any copy the browser sent.
 const MailEdgeIdentityHeader = "X-Aura-Identity"

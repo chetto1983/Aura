@@ -187,6 +187,11 @@ export function LoginPage() {
   function enterCockpit(path: string) {
     queryClient.clear();
     forgetSessionEnd();
+    // The mail client is Gofer's own pages behind Caddy, not a route of this SPA.
+    if (path.startsWith('/MailClient/')) {
+      window.location.assign(path);
+      return;
+    }
     void navigate(path, { replace: path !== '/' });
   }
 

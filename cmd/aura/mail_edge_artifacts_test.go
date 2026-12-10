@@ -19,6 +19,9 @@ var (
 	cookieStrip       = regexp.MustCompile("header_up Cookie `([^`]+)` \"\"")
 )
 
+// mailClientSignIn is every /MailClient request but a read of a signed message-file link.
+const mailClientSignIn = "\t@mailClientSignIn {\n\t\tnot {\n\t\t\tmethod GET HEAD\n\t\t\tpath /MailClient/api/message-file/*\n\t\t}\n\t}\n"
+
 // withoutMailClientBlock is a Caddyfile minus the mail client's forward_auth, the one place a
 // proxy-level sign-in is allowed: it signs a person into Gofer, never into the cockpit.
 func withoutMailClientBlock(caddyfile string) string {
@@ -27,7 +30,9 @@ func withoutMailClientBlock(caddyfile string) string {
 
 // Both frontdoors send /MailClient to Gofer with the person Aura signed in, in this order: a
 // forged assertion is dropped, Aura is asked, Gofer gets the request without the cockpit's
-// session cookies. Order inside `route` is the order Caddy runs it.
+// session cookies. Order inside `route` is the order Caddy runs it. Only reads of signed
+// message-file links skip forward_auth: the message frame sends no cookie, and each link
+// carries its own owner, session and expiry.
 func TestFrontdoorsSignTheMailClientInThroughAura(t *testing.T) {
 	root := repoRootForTest(t)
 	for _, file := range []string{"caddy/Caddyfile", "caddy/Caddyfile.domain"} {
@@ -45,11 +50,14 @@ func TestFrontdoorsSignTheMailClientInThroughAura(t *testing.T) {
 			if strings.Index(frontdoor[1], block) > catchAll || !strings.Contains(frontdoor[1], "redir /MailClient /MailClient/ 308") {
 				t.Fatalf("%s: the mail client must be routed before the cockpit catch-all", file)
 			}
+			if !strings.Contains(frontdoor[1], mailClientSignIn) || strings.Count(block, "forward_auth") != 1 {
+				t.Fatalf("%s: forward_auth must skip exactly GET and HEAD of /MailClient/api/message-file/*:\n%s", file, frontdoor[1])
+			}
 			at := 0
 			for _, step := range []string{
 				"route {",
 				"request_header -" + agui.MailEdgeIdentityHeader,
-				"forward_auth aura:9080 {",
+				"forward_auth @mailClientSignIn aura:9080 {",
 				"uri " + strings.TrimPrefix(mailEdgeIdentityRoute, "GET "),
 				"copy_headers " + agui.MailEdgeIdentityHeader,
 				"reverse_proxy aura-gofer:8090 {",

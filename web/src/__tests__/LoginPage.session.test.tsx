@@ -209,3 +209,41 @@ describe('LoginPage after a sign-out during the password-change notice', () => {
     expect(assign.mock.calls).toEqual([['/login?expired=1&next=%2Fc%2Fthread-1']]);
   });
 });
+
+// The mail client is Gofer's own pages behind Caddy, not a route of this SPA: a sign-in that
+// Caddy's forward_auth sent here returns to it with a full page load.
+describe('LoginPage return to the mail client', () => {
+  const originalLocation = window.location;
+
+  afterEach(() => {
+    Object.defineProperty(window, 'location', { configurable: true, value: originalLocation });
+  });
+
+  it('loads the mail client page after a password sign-in', async () => {
+    const assign = vi.fn();
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: {
+        origin: originalLocation.origin,
+        href: `${originalLocation.origin}/login?next=%2FMailClient%2Femail%2F42`,
+        pathname: '/login',
+        search: '?next=%2FMailClient%2Femail%2F42',
+        assign,
+      },
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(authulaConfig())
+        .mockResolvedValueOnce(new Response('{"session":{"id":"s1"}}', { status: 200 })),
+    );
+    renderWithCachedAdmin('/login?next=%2FMailClient%2Femail%2F42');
+
+    await submitCredentials();
+
+    await vi.waitFor(() => {
+      expect(assign.mock.calls).toEqual([['/MailClient/email/42']]);
+    });
+  });
+});
