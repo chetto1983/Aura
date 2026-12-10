@@ -73,10 +73,10 @@ function AttachFile({
   const { t } = useTranslation();
   const picker = useRef<HTMLInputElement>(null);
   const upload = useMutation({
-    mutationFn: (file: File) =>
-      file.size > FILE_MAX_BYTES
-        ? Promise.reject(new HttpError(413, 'crm_file_too_large'))
-        : uploadCRMFile(file),
+    mutationFn: async (file: File) => {
+      if (file.size > FILE_MAX_BYTES) throw new HttpError(413, 'crm_file_too_large');
+      return uploadCRMFile(file);
+    },
     onSuccess: onAttached,
   });
   const failed = upload.error;
