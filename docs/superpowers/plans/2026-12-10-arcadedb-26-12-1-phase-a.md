@@ -6,7 +6,9 @@ rejected the first draft.
 **Operator, 2026-12-10:**
 - "26.12.1, procedi con la fase A";
 - native for every host, with an x86-64-v3 CPU required;
-- three tasks: the JVM 26.12.1 first, then the native image, then `where`.
+- three tasks: the JVM 26.12.1 first, then the native image, then `where`;
+- after Task 1's measurement found the stamp triggers silent on 26.12.1: "sì, aggiungi la task dei
+  trigger AFTER CREATE", which lands first as Task 0.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development
 > (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use
@@ -16,7 +18,9 @@ rejected the first draft.
 **Goal:** Aura refuses any ArcadeDB older than 26.12.1, runs on its native image, and filters the
 unscoped document query's dense leg by space with `where`.
 
-**Architecture:** three vertical slices, each pushed and proved on the lab VM before the next one.
+**Architecture:** four vertical slices, each pushed and proved on the lab VM before the next one.
+- **Task 0** stamps a document's fields on the passages and documents CocoIndex creates, at their
+  creation, on 26.11.1 and 26.12.1 alike. It lands on 26.11.1, before anything moves.
 - **Task 1** moves the version: the floor plus the JVM 26.12.1 pin, behind a restore point that
   has been proved.
 - **Task 2** moves the runtime: the native image of the same release, plus the installer's CPU
@@ -162,6 +166,9 @@ and 6, decision 2 as amended 2026-12-10, and acceptance 1-10. The measurement it
 
 | File | Task | Change |
 |---|---|---|
+| `internal/arcadedb/document_fields_triggers.go` | 0 | an AFTER CREATE stamp per target; comment on the 26.12.1 single write |
+| `internal/arcadedb/document_fields_schema_test.go`, `document_fields_triggers_live_test.go` | 0 | the CREATE stamp; a row inserted with its key |
+| `docs/superpowers/verification/2026-12-10-document-fields-stamp-on-create.md` | 0 | new: Task 0's measurement and E2E |
 | `docs/superpowers/verification/<date>-arcadedb-26-12-1-phase-a.md` | 1-3 | new: each task's measurement and E2E |
 | `prd.md` §10, after "ArcadeDB 26.11.1 on the JVM, 2026-11-10" (line 1838) | 1-3 | one amendment per task |
 | `compose.yaml` (`arcadedb` service and comment block) | 1, 2 | JVM pin; then native, `command:`, no `JAVA_OPTS`/`ARCADEDB_OPTS_MEMORY` |
@@ -187,7 +194,94 @@ and 6, decision 2 as amended 2026-12-10, and acceptance 1-10. The measurement it
 
 ---
 
+### Task 0: stamp a document's fields on the rows CocoIndex creates
+
+**Why, measured 2026-12-10** (`docs/superpowers/verification/2026-12-10-arcadedb-26-12-1-phase-a.md`,
+"The cause"). Through 26.11.1, CocoIndex's ``MERGE (n:`Passage` {passage_key: $key_0}) SET n += $props``
+created a new node with its key alone, then wrote it again with its properties. CREATE fired
+first and UPDATE second, and the stamp triggers ride UPDATE. Since ArcadeDB #8735 and #12648
+(issue #12640, merged 2026-11-24, shipped in 26.12.1), the MERGE writes a new node once, with its
+properties. Only CREATE fires, so `df_stamp_passage` and `df_stamp_document` never run for a
+node CocoIndex creates.
+
+That ArcadeDB change is intended; the gap is Aura's. A plain `INSERT` of a row that carries its
+`source_key`, or ``MERGE … SET n.x = …``, already fires CREATE alone on 26.11.1, and it is not
+stamped there either.
+
+**Threat in three lines.**
+- **What it protects:** a document's type, counterparty, date and tags, on its passages and on its
+  document row.
+- **From what:** a node whose `DocumentFields` record exists before the node is written, which
+  then drops out of every search filtered by type or tag. That is a rename or move, a re-ingest
+  that writes new keys, and every new passage once 26.12.1 runs.
+- **What already contains it:** nothing. `restampDocumentFields` stamps again only when the
+  trigger bodies change.
+
+**Interfaces:**
+- Produces: a CREATE stamp trigger on `Passage` and on `IndexedDocument`, with the same body as
+  the UPDATE stamp. It works on 26.11.1 and 26.12.1 alike, and Task 1 relies on it.
+
+**Measure first, on throwaway 26.11.1 and 26.12.1 servers** (the Task 1 measurement's setup):
+- [ ] **The twin on both versions.** Create the CREATE twin by hand, then run the four statements
+  in the cause table, CocoIndex's over Bolt included. Expected: each new node is stamped once on
+  both versions. A node with no `DocumentFields` record keeps null. The stamp's own UPDATE matches
+  nothing (`df_stamped` is already true).
+- [ ] **The cost of the boot restamp.** The new bodies change `documentFieldsStampVersion`, so
+  every host walks `DocumentFields` once at the next boot. Time `restampDocumentFields` over 1,000
+  and 10,000 records with their passages on 26.11.1.
+
+**Implement (TDD).**
+- [ ] **RED, unit.** In `TestDocumentFieldsTriggersCoverEveryTarget`, every target also has
+  `reached[target+" CREATE -> "+target] == 1` (message "%s has no stamp at its creation").
+  `TestDocumentFieldsStampTargetsItsRow` and `TestDocumentFieldsTriggerBodiesFitTheirLiteral`
+  already cover the new triggers' bodies. Run
+  `time go test -race -count=1 -run 'DocumentFields' ./internal/arcadedb/` and expect it to fail.
+- [ ] **RED, live.** Add `TestDocumentFieldsTriggersStampARowInsertedWithItsKey` to
+  `document_fields_triggers_live_test.go`:
+  - start from a `DocumentFields` record for `chat/d.pdf` (type `lbl-d`);
+  - run `INSERT INTO Passage SET passage_key = 'd#0', source_key = 'chat/d.pdf'`;
+  - run the same insert into `IndexedDocument` (`search_document_id = 'doc-d'`);
+  - `assertStamp` both rows with `lbl-d`.
+
+  It is red on 26.11.1 too.
+- [ ] **GREEN.** In `documentFieldsTriggers()`:
+  - add `documentFieldsTrigger{"df_stamp_created_" + suffix, "CREATE", target, stamp}` beside
+    `df_stamp_<suffix>`;
+  - keep the old names, so no live trigger is dropped;
+  - rewrite the doc comment: cocoindex 1.3.1's statement, the single write of 26.12.1 (#12648),
+    the CREATE twin that stamps it, and the UPDATE stamp that still covers the create-then-update
+    writers (26.11.1's MERGE, the `UNWIND … MERGE … SET` form).
+
+  The ensure loop creates the triggers it does not find. `TestDocumentFieldsTriggersConverge`
+  counts `documentFieldsTriggers()`, so it follows without an edit.
+- [ ] **Live tiers on both versions:** the Task 1 command, run on 26.11.1 and on 26.12.1.
+  Expected: the four tests red on 26.12.1 alone are green on both, the new test is green on both,
+  and nothing else moves. Record the results in
+  `docs/superpowers/verification/2026-12-10-document-fields-stamp-on-create.md`, with what they do
+  not show.
+- [ ] **Commit** "Stamp a document's fields on the rows CocoIndex creates", by pathspec. The body
+  cites #12648 and the measurement.
+
+**E2E on the lab VM** (still on 26.11.1, before any restore point):
+- [ ] Push, the CI green on the SHA, and the update applied on the operator's click.
+- [ ] Read Aura's boot log for the docfields pass. Record the restamp's duration and the count of
+  `DocumentFields` records, and check that `schema:triggers` lists 10 triggers.
+- [ ] Through the real agent:
+  - upload a document, label it with a type, and see a search filtered by that type find it;
+  - rename it, and see the same filtered search find it under its new name;
+  - writes are `[aura-misura]` and deleted afterwards.
+
+  On 26.11.1 this proves no regression and the restamp's cost on a real library. The fix itself
+  is proved by the 26.12.1 live tier, and again by Task 1's E2E.
+- [ ] Update the verification file, then stop and evaluate it with the operator.
+
 ### Task 1: the floor and the JVM 26.12.1 pin
+
+**Measured 2026-12-10, before Task 0** (commits `de5efc98d`, `9fb258b9e`). The ingest suite, the
+phrase semantics and their cost, saved views (dev-host half), the way back, the time to healthy,
+`where` with `:space` and Trivy all stand. The RED test edits are saved in the SDD workspace
+(`task-1-red-tests.patch`). After Task 0, rerun the live tiers on both versions, and the vector
+restart controls if they are still open. Then go on from "Implement (TDD)".
 
 **Interfaces:**
 - Produces: `minSecureVersion == [3]int{26, 12, 1}`; compose on the JVM 26.12.1 digest; a proved
