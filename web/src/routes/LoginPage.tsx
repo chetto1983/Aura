@@ -16,6 +16,7 @@ import { BootstrapPanel } from '../auth/BootstrapPanel';
 import { PasswordResetPanel } from '../auth/PasswordResetPanel';
 import { LanguageSwitcher } from '../i18n/LanguageSwitcher';
 import { ThemeSwitcher } from '../theme/ThemeSwitcher';
+import { BrandMark } from '@/components/BrandMark';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -282,13 +283,7 @@ export function LoginPage() {
           <LanguageSwitcher />
         </div>
         <div className="flex flex-col items-center gap-3 pb-6">
-          <img
-            src="/logo.png"
-            alt="Aura"
-            width={112}
-            height={112}
-            className="h-24 w-24 rounded-[var(--radius-xl)] object-cover shadow-[0_18px_70px_rgb(26_115_232_/_0.24)] sm:h-28 sm:w-28"
-          />
+          <BrandMark size={112} label="Aura" className="h-24 w-24 text-text sm:h-28 sm:w-28" />
           <h1 className="font-display text-3xl font-medium text-text">{t('login.title')}</h1>
           <p className="text-sm text-text-muted">{t('login.subtitle')}</p>
         </div>

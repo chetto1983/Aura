@@ -86,6 +86,8 @@ node tokens/generate-theme.mjs
 The mark is Ponte (`docs/superpowers/specs/2026-12-10-brand-ponte-design.md`). Its masters are
 the SVGs in the repo-root `public/brand/`, built by VectorCraft 0.25.3 from the command lists in
 `public/brand/src/` (`vectorcraft-cli run --commands src/<name>.steps.json --export <name>.svg`).
+The cockpit draws the mark inline through `src/components/BrandMark.tsx`, whose two polygons are
+copied from `aura-mark.svg` and `aura-mark-16.svg`.
 
 `public/favicon.svg` is the 16-pixel cut on a 16 viewBox, in ink, or `#EEF2F6` under
 `prefers-color-scheme: dark`. Keep it free of transforms, or 16 px stops landing on whole pixels.

@@ -70,7 +70,7 @@ Read on 2026-12-10 (LibreChat `01941b5`, Hermes `0e8f424d`):
 - One `BrandMark` component (`web/src/components/BrandMark.tsx`) draws the polygon inline with
   `fill: currentColor`.
   - At 16 px and below it uses the 16-pixel cut.
-  - It is decorative by default. Where no visible "Aura" sits beside it, it takes an accessible name.
+  - It is decorative unless given a label. Each place keeps the accessible name its image had: "Aura" in the header and the login (`AppShell.shell.test.tsx` asserts the header's), none in the update overlay.
 - It replaces the three `<img src="/logo.png">`:
   - **header**: 40/44 px, no glow, no tile;
   - **login**: 96/112 px, no glow;

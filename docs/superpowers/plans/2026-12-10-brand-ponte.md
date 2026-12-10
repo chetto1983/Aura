@@ -23,7 +23,7 @@
 ## Review Focus
 
 1. **The favicon stays on the pixel grid.** Its viewBox is `0 0 16 16` and it has no transform, so 16 px lands on whole pixels.
-2. **A visible "Aura" beside the mark leaves it decorative**, so a screen reader does not say "Aura Aura". It has an accessible name only where no text names it.
+2. **The accessible names do not change.** The header and login images were "Aura" and the overlay's was empty; the mark keeps exactly that, and `AppShell.shell.test.tsx` already asserts the header's.
 3. **The four `calm-prism` baselines.** They change on purpose, and the new ones come from the CI runner's render.
 
 ## Decisions taken while writing this plan
@@ -48,33 +48,33 @@
 
 ### Task 1: The Ponte sources, the tab and app icons, and the README
 
-- [ ] **Step 1:** Copy the masters into `public/brand/`, in ink, with no editor metadata, and add the command lists to `public/brand/src/`.
-- [ ] **Step 2:** Render `web/public/` from the masters:
+- [x] **Step 1:** Copy the masters into `public/brand/`, in ink, with no editor metadata, and add the command lists to `public/brand/src/`.
+- [x] **Step 2:** Render `web/public/` from the masters:
   - `favicon.svg` is the 16 px cut, adaptive to the colour scheme;
   - `favicon.ico` holds 16, 32 and 48 px renders of the 16 px cut;
   - `apple-touch-icon.png` (180) and `pwa-192.png` / `pwa-512.png` put the mark at 60% on a full-bleed `#101214` tile;
   - `pwa-maskable-512.png` puts it inside the 80% safe zone.
-- [ ] **Step 3:**
+- [x] **Step 3:**
   - `index.html` links `/favicon.ico` (48×48), `/favicon.svg` and the touch icon. Its `theme-color` takes `#F8FAFB` / `#101214`.
   - The manifest's `background_color` and `theme_color` become `#101214`.
-- [ ] **Step 4:** `README.md` shows the logotype through `<picture>`. `public/Logo.png` is deleted. `web/README.md` documents how the icons are rebuilt.
-- [ ] **Step 5:** Verify:
+- [x] **Step 4:** `README.md` shows the logotype through `<picture>`. `public/Logo.png` is deleted. `web/README.md` documents how the icons are rebuilt.
+- [x] **Step 5:** Verify:
   - `npx vite build --outDir <scratch>` (not `npm run build`: its output is the tracked `internal/webui/dist`, which no web change commits since PRD amendment #193), then check that `sw.js` precaches `favicon.ico` and `favicon.svg` with content revisions;
   - a Playwright render of `favicon.svg` at 16 px in light and dark;
   - `svg_audit.py` on the masters.
-- [ ] **Step 6:** Commit "Replace the raster logo's icons with the Ponte mark".
+- [x] **Step 6:** Commit "Replace the raster logo's icons with the Ponte mark".
 
 ### Task 2: `BrandMark` draws the mark in the header, the login and the update overlay
 
-- [ ] **Step 1:** Write `BrandMark.test.tsx` first:
+- [x] **Step 1:** Write `BrandMark.test.tsx` first:
   - `draws the 256 master above 16 px`;
   - `draws the 16-pixel cut at 16 px and below`;
   - `is decorative without a label`;
   - `takes an accessible name when labelled`.
-- [ ] **Step 2:** `BrandMark.tsx`: an inline `<svg>` with one `<polygon>` and `fill="currentColor"`. Props: `size`, an optional `label`, `className`.
-- [ ] **Step 3:** Replace the three `<img src="/logo.png">`. In the header and the login, take out the glow. In `update.css`, `.update-orbit__core img` becomes `.update-orbit__core svg` at 60%, in `--color-text`. Delete `web/public/logo.png`.
-- [ ] **Step 4:** `vitest run` on the touched files, `tsc --noEmit`, `oxlint` on the touched files.
-- [ ] **Step 5:** Commit "Draw the Ponte mark inline where the raster logo was".
+- [x] **Step 2:** `BrandMark.tsx`: an inline `<svg>` with one `<polygon>` and `fill="currentColor"`. Props: `size`, an optional `label`, `className`.
+- [x] **Step 3:** Replace the three `<img src="/logo.png">`. In the header and the login, take out the glow. In `update.css`, `.update-orbit__core img` becomes `.update-orbit__core svg` at 60%, in `--color-text`. Delete `web/public/logo.png`.
+- [x] **Step 4:** `vitest run` on the touched files, `tsc --noEmit`, `oxlint` on the touched files.
+- [x] **Step 5:** Commit "Draw the Ponte mark inline where the raster logo was".
 
 ### After the tasks
 
