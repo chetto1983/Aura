@@ -64,10 +64,10 @@ measurement in prd.md §13, 2026-12-10.
 
 ## Task 2: Attach a file from the cockpit
 
-- [ ] Measure `create-upload-url`'s answer and the PUT it expects.
-- [ ] Daemon: the two verbs and `POST /api/crm/files`; tests.
-- [ ] Cockpit: "Allega un file" in a note's body and a task's description; tests.
-- [ ] Live: a PDF attached to a new note on Giulia, saved, reopened and downloaded; a refused type
+- [x] Measure `create-upload-url`'s answer and the PUT it expects.
+- [x] Daemon: the two verbs and `POST /api/crm/files`; tests.
+- [x] Cockpit: "Allega un file" in a note's body and a task's description; tests.
+- [x] Live: a PDF attached to a new note on Giulia, saved, reopened and downloaded; a refused type
   says why.
 
 ## Task 3: A contact's vCard

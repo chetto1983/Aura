@@ -20,3 +20,19 @@ export function absoluteMediaLinks(html: string, origin = window.location.origin
   }
   return doc.body.innerHTML;
 }
+
+/** `html` with a paragraph at its end that links `file` by its name, absolute for the editor. */
+export function withFileLinked(
+  html: string,
+  file: { readonly name: string; readonly url: string },
+  origin = window.location.origin,
+): string {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const link = doc.createElement('a');
+  link.setAttribute('href', origin + file.url);
+  link.textContent = file.name;
+  const paragraph = doc.createElement('p');
+  paragraph.append(link);
+  doc.body.append(paragraph);
+  return doc.body.innerHTML;
+}

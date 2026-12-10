@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { absoluteMediaLinks } from './crmMedia';
+import { absoluteMediaLinks, withFileLinked } from './crmMedia';
 import { mailEditorDrops } from '@/components/mailHtml';
 
 const UUID = '9f1c2d3e-4a5b-4c6d-8e7f-0a1b2c3d4e5f';
@@ -23,5 +23,22 @@ describe('absoluteMediaLinks', () => {
       '<p><a href="https://example.com/media/x">x</a> <a href="/api/crm/people">y</a></p>';
     expect(absoluteMediaLinks(html, 'https://aura.lab')).toBe(html);
     expect(absoluteMediaLinks('<p>nessun file</p>', 'https://aura.lab')).toBe('<p>nessun file</p>');
+  });
+});
+
+describe('withFileLinked', () => {
+  it('adds a paragraph that links the file by its name, escaped', () => {
+    expect(
+      withFileLinked(
+        '<p>Offerta</p>',
+        { name: 'a<b>.pdf', url: `/api/crm/media/${UUID}?expires=1&signature=s` },
+        'https://aura.lab',
+      ),
+    ).toBe(
+      `<p>Offerta</p><p><a href="https://aura.lab/api/crm/media/${UUID}?expires=1&amp;signature=s">a&lt;b&gt;.pdf</a></p>`,
+    );
+    expect(withFileLinked('', { name: 'a.pdf', url: '/api/crm/media/x' }, 'https://aura.lab')).toBe(
+      '<p><a href="https://aura.lab/api/crm/media/x">a.pdf</a></p>',
+    );
   });
 });

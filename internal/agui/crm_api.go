@@ -37,6 +37,7 @@ func (s *Server) registerCRMRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+crmBase+"/summary", s.crmRoute(s.handleCRMSummary))
 	mux.HandleFunc("GET "+crmBase+"/schema/{entity}", s.crmRoute(s.handleCRMSchema))
 	mux.HandleFunc("GET "+crmBase+"/media/{uuid}", s.crmRoute(s.handleCRMMedia))
+	mux.HandleFunc("POST "+crmBase+"/files", s.crmRoute(s.handleCRMFileUpload))
 	mux.HandleFunc("GET "+crmBase+"/{entity}", s.crmRoute(s.handleCRMList))
 	mux.HandleFunc("GET "+crmBase+"/{entity}/{id}", s.crmRoute(s.handleCRMShow))
 	mux.HandleFunc("GET "+crmBase+"/history/{entity}/{id}", s.crmRoute(s.handleCRMHistory))

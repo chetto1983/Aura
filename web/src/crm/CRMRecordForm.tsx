@@ -28,11 +28,9 @@ import { crmErrorText } from './crmModel';
 import { CRMAssignee } from './CRMAssignee';
 import { CRMOptionHelp } from './CRMOptionHelp';
 import { CRMRecordPicker, type PickedEntity } from './CRMRecordPicker';
-import { CRMRichText } from './CRMRichText';
+import { CRMRichInput } from './CRMRichInput';
 import { shownPhone } from './phone';
 import { mailEditorDrops } from '@/components/mailHtml';
-import { RichTextEditor } from '@/components/RichTextEditor';
-import { WarningNote } from '@/components/WarningNote';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
@@ -305,26 +303,8 @@ function FieldInput({
   const text = typeof value === 'string' ? value : '';
   switch (fieldKind(field)) {
     case 'rich':
-      if (locked) {
-        return (
-          <div id={id} className="flex flex-col gap-1.5">
-            <WarningNote>{t('crm.form.richLocked')}</WarningNote>
-            <div className="rounded-md border border-border px-3 py-2">
-              <CRMRichText value={text} label={field.name} className="text-sm" />
-            </div>
-          </div>
-        );
-      }
       return (
-        <div id={id} className="overflow-hidden rounded-md border border-border">
-          <RichTextEditor
-            format="html"
-            value={text}
-            onChange={onChange}
-            label={field.name}
-            contentClassName="min-h-24 px-3 py-2 [&_a]:text-text [&_a]:underline"
-          />
-        </div>
+        <CRMRichInput id={id} label={field.name} locked={locked} value={text} onChange={onChange} />
       );
     case 'list':
       return (

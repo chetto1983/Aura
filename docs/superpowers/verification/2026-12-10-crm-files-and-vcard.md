@@ -53,3 +53,53 @@ edited). They were kept out of the tree.
 - Both notes were deleted.
 - The three `[aura-misura]` files were removed from `media`.
 - Both measurement tokens were revoked.
+
+## Task 2: attach a file from the cockpit (2026-12-10)
+
+**Stack.** The same as Task 1. The daemon was rebuilt from this branch, on parent `0f1c5ebda`.
+
+**Measured first, over MCP as Carla.** Relaticle 3.15.1 does it in three steps:
+- `create-upload-url {filename}` answers `{upload_id, url, headers: {"Content-Type": "application/octet-stream"}, expires_at}`. The url is `<the base the MCP call reached>/mcp/uploads/<id>?expires=…&signature=…`, valid 5 minutes (`CreateUploadUrlTool`).
+- A PUT of the bytes to that url answers 204. It needs a Content-Length (`ReceiveUploadController`: `signed` middleware, `throttle:60,1`).
+- `upload-file {upload_id, filename}` answers what the base64 form answers: `{file_id, name, url (signed), mime_type, size, suggested_markdown}`.
+
+Relaticle refuses, in Italian:
+- a `.exe` name, at `create-upload-url`: "I file di tipo exe non sono accettati. Consentiti: pdf, …";
+- a `.pdf` whose bytes are text, at `upload-file`: "I file di tipo text/plain non sono accettati. …".
+
+| Check (browser, as Carla, on Giulia Rossetti's panel) | Result |
+|---|---|
+| "Aggiungi una nota", a title and a line typed, then "Allega un file" with `[aura-misura] setup.exe` | an alert in the form: "Il CRM ha rifiutato la richiesta: I file di tipo exe non sono accettati. Consentiti: pdf, doc, docx, xlsx, pptx, jpg, png, gif, webp, jpeg." |
+| "Allega un file" with `[aura-misura] preventivo.pdf` (193 bytes) | `POST /api/crm/files` 200; the answer's `url` is `/api/crm/media/<uuid>?expires=…&signature=…` |
+| The editor after the upload | the typed line, then a paragraph linking `[aura-misura] preventivo.pdf` on `http://127.0.0.1:9080/api/crm/media/…` |
+| Save | `POST /api/crm/notes` 200 |
+| What Relaticle stored | `<p>…</p><p><a href="http://127.0.0.1:8098/media/b46002fe-…">[aura-misura] preventivo.pdf</a></p>`, the stable link |
+| The file (`media`) | `note`, the new note's id, collection `attachments`, 193 bytes |
+| The note on Giulia (`noteables`) | 1 row |
+| The link in the reopened panel, clicked | download `[aura-misura] preventivo.pdf`, 193 bytes, `%PDF-1.4` |
+| Hosts the browser requested | `127.0.0.1:9080` only |
+
+Screenshots (kept out of the tree): `p7t2-refused.png`, `p7t2-form.png` and `p7t2-note.png`.
+
+**Unit evidence.**
+- Go, `go test -race -run TestCRM ./internal/agui/ ./internal/agent/mcptools/`:
+  - the three steps run as the signed-in person, with the name reduced to its last path element;
+  - the PUT carries the bytes, their length and Relaticle's header;
+  - the answer's link is the daemon's;
+  - each failure stops before the next step: no file field, a hidden name, over 10 MiB, a refused type (422 with Relaticle's words), an upload url on another host (502, no PUT), a PUT answered 413 or 403, and `upload-file` refusing;
+  - nothing is sent without the media base or without a session.
+- Vitest, `CRMRichInput.test.tsx` and `crmMedia.test.ts`:
+  - a picked file is sent and linked at the end of the text, and the editor reopens on it;
+  - a refusal is shown in the CRM's words;
+  - a file over 10 MB is not sent.
+
+**Not proven.**
+- A task's description: it is the same field component, and was not run live.
+- An image attached, a file near 10 MB, or the hourly limit.
+- The Compose address.
+- The lab VM.
+
+**Cleanup.**
+- The note was deleted.
+- The two `[aura-misura]` files (the measurement's and the note's) were removed from `media`.
+- The measurement tokens were revoked.

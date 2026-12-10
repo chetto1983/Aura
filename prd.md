@@ -4527,6 +4527,26 @@ holding only a PDF was edited and saved, and its file stayed claimed. This does 
 Compose address, an expired link (only a tampered one), or the lab VM. Evidence:
 `docs/superpowers/verification/2026-12-10-crm-files-and-vcard.md`.
 
+**A file is attached from the cockpit (prd.md §13, 2026-12-10).** Relaticle 3.15.1 receives a
+file in three steps, measured over MCP:
+- `create-upload-url` answers an `upload_id`, and a URL on the MCP route's own base, signed for 5
+  minutes, with the header to send;
+- a PUT of the bytes to that URL answers 204, and needs a Content-Length;
+- `upload-file {upload_id, filename}` answers as its base64 form does.
+
+`POST /api/crm/files` (multipart `file`, at most 10 MiB) runs these steps as the signed-in person.
+It PUTs only to `<CRM base>/mcp/uploads/` and answers upload-file's answer with the link
+rewritten. The two verbs are workspace verbs of the caller's table, so the browser names no tool.
+Relaticle judges the type by name and by content, and its refusal reaches the form in its own
+Italian words. "Allega un file" sits under every editable rich text. It adds a paragraph linking
+the file by its name; saving the text makes Relaticle store the stable link and tie the file to
+the record.
+
+Measured live: a PDF was attached to a new note on Giulia, saved, claimed into the note's
+`attachments`, and downloaded from the reopened panel; a `.exe` was refused, with Relaticle's
+reason shown. This does not prove a task's description live, an image, a file near 10 MB, or the
+lab VM. Evidence: `docs/superpowers/verification/2026-12-10-crm-files-and-vcard.md`.
+
 ### Mail accounts: connect and repair in Settings — measured 2026-11-23
 
 **Where accounts are managed.** Every identity adds and repairs its mailboxes in Settings → «Posta e calendario»
