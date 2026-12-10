@@ -68,6 +68,8 @@ and 6, decision 2 as amended 2026-12-10, and acceptance 1-10. The measurement it
   - That procedure is upstream's, in PR #12239, and is valid only for 26.11.x. The plan runs it
     once on a copy before anything is pushed.
   - Failing that, the way back is the `trigger backup` archive taken right before the upgrade.
+  - Either way, the `aura` image goes back too: a 26.12.1 floor refuses a 26.11.1 server. The way
+    back is a revert of Task 1's commit, which the updater ships like any release.
 - **Aura on 26.12.1, ArcadeDB still on 26.11.1.** For example, the recreate failed, or a host
   overrides the pin. `TenantClients.For` refuses with a message that names 26.12.1, and nothing is
   served degraded. Pinned by the floor tests.
@@ -176,6 +178,7 @@ and 6, decision 2 as amended 2026-12-10, and acceptance 1-10. The measurement it
 | `.env.example:347`, `.github/workflows/ci.yml:544,931` (comments) | 2 | no `JAVA_OPTS` |
 | `scripts/mcp_live_integration.sh:125-130` | 2 | settings as trailing arguments, since it runs compose's image |
 | `scripts/ingest_media_e2e.sh:34-35`, `scripts/ingest_reconcile_e2e.sh:71-72` | 2 | root password from `ARCADEDB_PASSWORD`, not the container env |
+| `services/ingest/tests/test_arcade_integration.py:16` (docstring), `spikes/pii-embedding-vault/up.sh` | 2 | the `rootPassword=` grep on `docker inspect` |
 | `internal/arcadedb/document_retrieval.go` → new `document_retrieval_fused.go` | 3 | `fusedStatement` out; `candidateWhere` returns `scoped` |
 | `internal/arcadedb/document_retrieval_test.go`, `document_retrieval_floor_test.go` | 3 | statement shape; isolation test rewritten |
 | `internal/arcadedb/document_query_variants_bench_test.go` | 3 | "shipped" becomes `where`; the old statement becomes "dense filter subquery" |
@@ -221,9 +224,10 @@ compose's settings (the probe file's Setup). Never use a hot copy of a live volu
 - [ ] **The way back, measured.**
   - Restore a 26.11.1 `trigger backup` archive of the dev host's `aura_memory` with
     `scripts/restore_drill.sh`'s `restore database … file:///…` into a throwaway 26.11.1.
-  - Open it with 26.12.1, then stop it.
+  - Open it with 26.12.1, write a fact with a 768-d embedding and a conversation turn, then stop
+    it.
   - Rename `dictionary.*.v2.dict` back to `.v1.dict` and start 26.11.1. Expected: it opens, with the
-    same counts, vector neighbours and full-text answers.
+    same counts, vector neighbours and full-text answers, the records 26.12.1 wrote included.
   - Record also what a 26.12.1 archive does on 26.11.1, and after the rename inside the restored
     copy.
 - [ ] **Time to healthy.** Record a first 26.12.1 boot on that restored copy, the dictionary
@@ -303,7 +307,13 @@ compose's settings (the probe file's Setup). Never use a hot copy of a live volu
 **Measure first, on a throwaway native server with compose's settings as trailing arguments:**
 - [ ] **CPU.** Check `/proc/cpuinfo` flags on every known edge host. The lab VM was checked on
   2026-12-10: avx2, bmi1, bmi2, fma, movbe, f16c and abm are all present. The mini-PC
-  192.168.1.225 was unreachable that day. A host below v3 stops the task.
+  192.168.1.225 was unreachable that day.
+  - The updater has no CPU guard, so a measured mini-PC is a precondition of the push.
+  - A host below v3 stops the task.
+- [ ] **Memory, before the push.** Run a short throwaway ingest and a one-hour read and write soak
+  on native under `--memory 3g`. Record the slope against #13737.
+- [ ] **Dependabot first.** Check that its tag parser (`docker/lib/dependabot/docker/tag.rb`) moves
+  a `-native` suffix, before the shape test is rewritten.
 - [ ] **Live tiers and ingest suite** on native. Expected: identical to Task 1's JVM 26.12.1
   results.
 - [ ] **Every setting took effect** (spec acceptance 6):
@@ -332,11 +342,14 @@ compose's settings (the probe file's Setup). Never use a hot copy of a live volu
 
 **Implement (TDD).**
 - [ ] **Failing tests.**
-  - `install_preflight_test.sh`: a stubbed `/proc/cpuinfo` without `avx2` fails `preflight_hw` with
-    "Aura requires an x86-64-v3 CPU (AVX2, BMI2, FMA)". A v3 one passes. arm64 skips the check.
+  - `install_preflight_test.sh`: a new `cpu_flags` reader is stubbed, as `cpu_count` is today.
+    - Flags without `avx2` fail `preflight_hw` with "Aura requires an x86-64-v3 CPU (AVX2, BMI1,
+      BMI2, FMA, MOVBE, F16C, LZCNT)".
+    - A v3 set passes.
+    - arm64 and a missing `/proc/cpuinfo` skip the check, and `AURA_INSTALL_SKIP_HW=1` skips it as
+      it skips the rest.
   - `TestComposePinsDependabotCanMove`: the arcadedb shape becomes
-    `^arcadedata/arcadedb:\d+\.\d+\.\d+-native@sha256:[0-9a-f]{64}$`. Check in Dependabot's tag
-    parser (`docker/lib/dependabot/docker/tag.rb`) that a `-native` suffix still moves.
+    `^arcadedata/arcadedb:\d+\.\d+\.\d+-native@sha256:[0-9a-f]{64}$`.
   - `aura_image_update_test.sh`: `ARCADEDB_OPTS_MEMORY` is retired from `.env`.
 - [ ] **Run them.** Expected: FAIL.
 - [ ] **Implement.**
@@ -364,9 +377,17 @@ compose's settings (the probe file's Setup). Never use a hot copy of a live volu
 - Consumes: the 26.12.1 floor; `bindDense` and `denseSpaceFilter` as they are.
 - Produces:
   - `func candidateWhere(filter CandidateFilter) (where string, params map[string]any, scoped bool)`;
-  - `func fusedDenseOptions(where string, scoped bool) string` in `document_retrieval_fused.go`.
-    Unscoped, it returns `{ where: { embed_space: :space }, maxDistance: :max_distance }`. Scoped,
-    it returns today's filter subquery.
+  - `func fusedDenseOptions(scope string) string` in `document_retrieval_fused.go`.
+    - `scope` is the WHERE for the filter subquery when the search is scoped, and empty when it is
+      not.
+    - Empty returns `{ where: { embed_space: :space }, maxDistance: :max_distance }`. Otherwise it
+      returns today's filter subquery over `scope`.
+  - Every caller of `candidateWhere` takes the third value: `document_cards.go`,
+    `document_exact.go`, `document_lexical.go`, `document_retrieval.go`, and the four tests and
+    benches that call it.
+- [ ] **Measure first.** Add the `where` statement to `TestFusedQueryVariants` as a variant, run
+  acceptance 2 on the local stack, and commit the PRD amendment before the code. Below, "shipped"
+  takes its place.
   - `fusedStatement` takes `scoped` and calls it.
 
 - [ ] **Failing unit tests** (`document_retrieval_test.go`).
