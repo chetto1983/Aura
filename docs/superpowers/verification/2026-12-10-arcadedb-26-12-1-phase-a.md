@@ -8,10 +8,12 @@ development host. It is not an acceptance run.
 **Verdict: the pin and the floor do not move yet.** Aura's live tiers are red on 26.12.1 alone, in
 four tests. The cause is measured: 26.12.1 folds `MERGE … SET n += $props` on a new node into its
 creation, so the node fires CREATE but no UPDATE, and the AFTER UPDATE triggers that stamp a
-document's fields on its passages never run for a node CocoIndex creates. Everything else
-measured here supports the move:
-- the way back by renaming the dictionary works, with the same counts, neighbours and full-text
-  answers, the records 26.12.1 wrote included;
+document's fields on its passages never run for a node CocoIndex creates. A second question is
+open: after a restart, one of eight vector top-10 lists lost the fact 26.12.1 had just written
+(section "The way back"). The rest:
+- the way back by renaming the dictionary opens the volume on 26.11.1 with the same counts,
+  full-text answers and indexes, and the records 26.12.1 wrote read back whole; the vector lists
+  match a restart of 26.12.1 itself, not the snapshot taken before any restart;
 - the phrase senders now honour word order and adjacency, with the costs listed below;
 - `where` with a bound parameter returns only the requested space;
 - Trivy reports no HIGH or CRITICAL finding, and netty-handler is now 4.1.139.Final.
@@ -32,7 +34,9 @@ measured here supports the move:
 - **Embedder.** A throwaway EmbeddingGemma on CI's CPU image
   (`ghcr.io/ggml-org/llama.cpp:server-v1.1.1@sha256:274fd901…`), with the model volume mounted
   read-only, on `127.0.0.1:8081`. So the embedder tests ran on both servers, and none skipped.
-- **The code.** `master` at `7aad7fa72`, `CI` unset.
+- **The code.** The live tiers ran on `master` at `7aad7fa72` plus a peer session's uncommitted
+  Gofer and Caddy work, which it committed as `868aee3a0` during the run and which touches no
+  package the tiers test. The ingest image was built from `868aee3a0`. `CI` unset.
 
 ## Live tiers
 
@@ -81,10 +85,13 @@ servers:
   `DocumentFields` record already exists keeps `df_*` null. The SQL `UPDATE` path, which the
   record-side triggers use, still fires on both versions. These are the only triggers Aura or the
   ingest creates.
-- **Who is hit.** A document whose record exists before its nodes are written:
-  - a document moved or renamed in the library: `Store.Move` moves the record, then the ingest
-    writes the passages under the new key (`TestDocfieldsWritesReachThePassages`);
-  - a modified document that gains passages, and any node CocoIndex writes again from scratch.
+- **Who is hit.** A document whose record exists before its nodes are written. A brand-new
+  document is not: its record is created after the ingest, and the record's own SQL triggers
+  stamp its nodes. `df_stamped` is read by the stamp trigger alone, no gate.
+  - Measured: a document moved or renamed in the library. `Store.Move` moves the record, then the
+    ingest writes the passages under the new key (`TestDocfieldsWritesReachThePassages`).
+  - Inferred, not measured: a modified document that gains passages, and any node CocoIndex
+    writes again from scratch.
 
   A type- or tag-filtered document search then misses that document. Nothing stamps it later:
   `restampDocumentFields` walks only records whose `stamp_version` is older than the trigger
@@ -175,7 +182,7 @@ Median of 7 runs, on the development host, one server at a time:
 - **Documents: the same time, and more carriers found.** On 26.11.1 the pool of 40 filled with
   records holding the words apart, which the Go check then dropped: 3 carriers reached the agent
   where 20 (at 1,000) exist. On 26.12.1 the pool holds carriers only, up to its cap of 40.
-- **Memory: the phrase check costs time.** The exact lane's statement is 2.5 to 4.5 times slower,
+- **Memory: the phrase check costs time.** The exact lane's statement is 2.2 to 4.5 times slower,
   up to 43 ms at 10,000 edges, because 26.12.1 checks the positions of every candidate (#12476).
   It returns carriers only, where 26.11.1 filled its 200 rows with any record holding both words.
 
@@ -217,10 +224,14 @@ Median of 7 runs, on the development host, one server at a time:
      full-text counts and 68 valid indexes are those 26.12.1 left.
    - Both records 26.12.1 wrote read back at 768 floats, and each is still its own nearest
      neighbour at distance 0.
-   - Of the 8 top-10 lists, 7 are the same. The eighth, the 26.12.1 turn's vector over
-     `FACT[embedding]`, no longer has the 26.12.1 fact first (distance 0.115). Restarting 26.12.1
-     itself on the same volume gives the same list, so it follows the graph's reload from disk,
-     not the version. Three repeats on 26.11.1, and one restart, gave the same answers.
+   - Of the 8 top-10 lists, 7 are the same as before the stop. In the eighth, the 26.12.1 turn's
+     vector over `FACT[embedding]`, the 26.12.1 fact is missing, though it ranked first at
+     distance 0.115 and every other candidate is at 0.75 or more. Three repeats on 26.11.1, and
+     a 26.11.1 restart, gave the same lists.
+   - 26.12.1 started again on the same volume, after 26.11.1 had opened it, gives the same lists
+     as 26.11.1, the miss included. So the miss follows a reload of the vector graph that 26.12.1
+     wrote, not the version that reads it. Whether 26.12.1 loses the record on any restart was
+     not measured: see "What this does not show".
 8. **A 26.12.1 archive on 26.11.1.** `trigger backup` on 26.12.1 wrote a 751,851-byte archive
    holding a `.v2.dict`.
    - `restore database` on 26.11.1 answers 500 with the same `DatabaseMetadataException`.
@@ -256,6 +267,10 @@ netty-handler 4.1.139.Final (its `pom.properties`), not 4.1.136.Final, so the
 
 ## What this does not show
 
+- **Vector recall after a restart.** Two controls were not run: 26.12.1 restarted before any
+  26.11.1 open, and a record written by 26.11.1 followed by a 26.11.1 restart. Without them it is
+  open whether 26.12.1 persists a graph that loses a fresh record at every restart, or whether
+  26.11.1 does the same.
 - **The fix.** No trigger was changed. The AFTER CREATE twin is a probe on four statements.
 - **The phrase senders through Aura's tests.** The phrase table is the engine's `SEARCH_INDEX`;
   the planned live tests of the library's content search and of the exact-term legs were not
