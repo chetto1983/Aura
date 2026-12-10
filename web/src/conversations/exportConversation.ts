@@ -5,6 +5,8 @@
 // download named by the server's Content-Disposition (RFC-6266: quoted ASCII
 // fallback + filename*=UTF-8'' extended param — internal/agui/content_disposition.go).
 
+import { downloadBlob } from '@/lib/download';
+
 /**
  * Extract the download filename from an RFC-6266 Content-Disposition value.
  * Prefers the unicode `filename*=UTF-8''…` extended param, falls back to the
@@ -24,21 +26,6 @@ export function filenameFromContentDisposition(header: string | null, fallback: 
   }
   const quoted = /filename="([^"]*)"/i.exec(header)?.[1]?.trim();
   return quoted !== undefined && quoted.length > 0 ? quoted : fallback;
-}
-
-/** Standard blob+anchor download; revokes the object URL after the click. */
-function downloadBlob(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob);
-  try {
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = filename;
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-  } finally {
-    URL.revokeObjectURL(url);
-  }
 }
 
 /**

@@ -72,6 +72,6 @@ measurement in prd.md §13, 2026-12-10.
 
 ## Task 3: A contact's vCard
 
-- [ ] Measure `vcard-creator`'s output for a contact with accents, two emails and two phones.
-- [ ] Cockpit: "Scarica vCard" on a person's panel; tests.
-- [ ] Live: the file downloaded for Giulia Rossetti, read back field by field.
+- [x] Measure `vcard-creator`'s output for a contact with accents, two emails and two phones.
+- [x] Cockpit: "Scarica vCard" on a person's panel; tests.
+- [x] Live: the file downloaded for Giulia Rossetti, read back field by field.

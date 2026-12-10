@@ -1,4 +1,5 @@
 import {
+  fieldLabels,
   fieldText,
   type CRMKind,
   type CRMFieldValue,
@@ -94,16 +95,12 @@ export interface CRMForm {
   readonly fields: Readonly<Record<string, FormValue>>;
 }
 
-function labels(value: CRMFieldValue | undefined): string[] {
-  return Array.isArray(value) ? (value as readonly CRMOption[]).map((item) => item.label) : [];
-}
-
 function startValue(field: CRMSchemaField, value: CRMFieldValue | undefined): FormValue {
   switch (fieldKind(field)) {
     case 'list':
       return field.type === 'phone'
-        ? labels(value).map((entry) => readablePhones(entry))
-        : labels(value);
+        ? fieldLabels(value).map((entry) => readablePhones(entry))
+        : fieldLabels(value);
     case 'toggle':
       return value === true;
     case 'date':

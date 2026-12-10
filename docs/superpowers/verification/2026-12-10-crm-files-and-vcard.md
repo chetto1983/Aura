@@ -103,3 +103,46 @@ Screenshots (kept out of the tree): `p7t2-refused.png`, `p7t2-form.png` and `p7t
 - The note was deleted.
 - The two `[aura-misura]` files (the measurement's and the note's) were removed from `media`.
 - The measurement tokens were revoked.
+
+## Task 3: a contact's vCard (2026-12-10)
+
+**Stack.** The same as Task 1. The cockpit was rebuilt from this branch, on parent `2d44c9990`, with
+`vcard-creator` 1.1.0 (MIT, no dependencies).
+
+**Measured first, in node.** The library:
+- writes vCard 3.0 with CRLF line ends and UTF-8 text (`Niccolò`, `D’Amico` kept);
+- escapes `;` and `,` (`ORG:Officine Meccaniche Ferraris\; S.r.l.`, `TITLE:Responsabile acquisti\, Nord-Est`);
+- writes one `EMAIL` and one `TEL` per value;
+- writes `FN` only, without `N`, if `addName` is not called. vCard 3.0 requires `N`, so the cockpit splits Relaticle's single name: the first word is the given name, the rest the family name.
+
+`addSocial` writes `X-SOCIALPROFILE` and an `IMPP` holding an https URL. The cockpit uses `URL` for LinkedIn instead.
+
+**Measured on the live CRM.** `linkedin` is a `link` field, a list like the emails. A write with a
+lone string was refused ("Il campo custom fields.linkedin deve essere un array."), and a read gives
+`[{id, label}]`. The first build read it as text, which joins the labels with ", ". It now writes one `URL` per link.
+
+| Check (browser, as Carla) | Result |
+|---|---|
+| Giulia Rossetti's panel | a "Scarica vCard" icon button (lucide `Contact`) beside Edit |
+| Clicked | `Giulia Rossetti.vcf`: `FN:Giulia Rossetti`, `N:Rossetti;Giulia;;;`, `ORG:Officine Meccaniche Ferraris`, `TITLE:Responsabile acquisti`, `EMAIL:g.rossetti@ferraris-om.it`, `TEL:+390115550145`: each one the panel shows, and no `URL`, as her LinkedIn is empty |
+| `[aura-misura] Niccolò De Ferraris`, created through `/api/crm/people` with two emails, two phones, a title with a comma and two LinkedIn links | `[aura-misura] Niccolò De Ferraris.vcf`: both `EMAIL`, both `TEL`, `TITLE:Responsabile acquisti\, Nord-Est`, two `URL`, and no `ORG` (no company) |
+| A company's panel | no vCard button |
+
+**A trap, measured.** In this container's headless Chromium, a download name with a non-ASCII
+character (`Niccolò`) came out as `download` under the default C locale, and as written under
+`LANG=C.UTF-8`. An ASCII name with brackets is kept either way. The name is the browser's
+filesystem encoding, not the page's. The runs above used `C.UTF-8`.
+
+**Unit evidence.** Vitest, `crmVCard.test.ts`:
+- the full card, byte for byte;
+- a name-only card;
+- the `.vcf` name, with `/` replaced;
+- the `text/vcard;charset=utf-8` type.
+
+**Not proven.**
+- The import into a real phone or mail client: the file was only read back as text.
+- A name the first-word split files wrongly (a compound given name such as "Gian Luca"). The full name stays whole in `FN`, which is what a client shows.
+- The lab VM.
+
+**Cleanup.** The two `[aura-misura]` people created for this check were deleted through
+`DELETE /api/crm/people/<id>`. Relaticle soft-deletes them.

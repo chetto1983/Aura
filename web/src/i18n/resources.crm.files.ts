@@ -1,6 +1,7 @@
-/** Attaching a file to a CRM rich text, under crm.files. */
+/** The CRM's files, under crm.files: one attached to a rich text, and a contact's vCard. */
 export const filesEn = {
   attach: 'Attach a file',
+  vcard: 'Download vCard',
   attaching: 'Attaching {{name}}...',
   errors: {
     crm_file_too_large: 'The file is over the CRM’s 10 MB limit.',
@@ -11,6 +12,7 @@ export const filesEn = {
 
 export const filesIt: typeof filesEn = {
   attach: 'Allega un file',
+  vcard: 'Scarica vCard',
   attaching: 'Allego {{name}}...',
   errors: {
     crm_file_too_large: 'Il file supera il limite del CRM, 10 MB.',

@@ -4547,6 +4547,19 @@ Measured live: a PDF was attached to a new note on Giulia, saved, claimed into t
 reason shown. This does not prove a task's description live, an image, a file near 10 MB, or the
 lab VM. Evidence: `docs/superpowers/verification/2026-12-10-crm-files-and-vcard.md`.
 
+**A contact's vCard (prd.md §13, 2026-12-10).** "Scarica vCard" on a person's panel builds a vCard
+3.0 in the browser with `vcard-creator` 1.1.0 (MIT, no dependencies). It writes:
+- the name, split for `N` at the first word (Relaticle keeps one name);
+- the company and the job title;
+- every email and phone;
+- one `URL` per LinkedIn link.
+
+The card is saved as `<name>.vcf`, and the daemon is not involved. Measured live: `linkedin` is a
+`link` field, a list like the emails (a lone string is refused on write). Giulia Rossetti's file
+and a person with two of each value read back field for field. This does not prove an import into
+a real phone, or the lab VM. Evidence:
+`docs/superpowers/verification/2026-12-10-crm-files-and-vcard.md`.
+
 ### Mail accounts: connect and repair in Settings — measured 2026-11-23
 
 **Where accounts are managed.** Every identity adds and repairs its mailboxes in Settings → «Posta e calendario»

@@ -319,6 +319,11 @@ export function fieldText(value: CRMFieldValue | undefined): string {
   return isOption(value) ? value.label : '';
 }
 
+/** A list field's values (the emails, the phones), each by its label. */
+export function fieldLabels(value: CRMFieldValue | undefined): string[] {
+  return Array.isArray(value) ? (value as readonly CRMOption[]).map((item) => item.label) : [];
+}
+
 /** The first of a list field's values (the main email, the main phone). */
 export function firstValue(value: CRMFieldValue | undefined): string {
   return Array.isArray(value) ? ((value as readonly CRMOption[])[0]?.label ?? '') : '';
