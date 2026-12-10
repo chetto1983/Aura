@@ -9,6 +9,30 @@ RAM").
   covers the tier, the two defects, memory and synthetic latency.
 - The real-library latency and the gold sets still need the lab VM.
 
+**2026-12-10: ArcadeDB 26.12.1 shipped, and its native image closes decision 2's last gap.**
+Probed on throwaway containers:
+[`2026-12-10-arcadedb-26-12-1-native-probe.md`](../verification/2026-12-10-arcadedb-26-12-1-native-probe.md).
+- **The native image** runs as `1000:1000` and ships BusyBox with `sh` and `wget` (#11546), so
+  compose's healthcheck runs in it unchanged. Phase B needs no Aura-built image (decision 2,
+  amended).
+- **The operator's open question below** (how an Aura-built image reaches an appliance) has nothing
+  left to answer: the image is upstream, pinned by digest like the JVM one.
+- **A volume moves between 26.12.1 native and JVM in both directions.** 26.11.1 cannot open it
+  again: the server exits at boot (decision 6, amended).
+- **`where`** still returns only the requested space on 26.12.1.
+- **The release to land is 26.12.1, not 26.11.1.** Its advisories include three that turn a user
+  with `admin` on its own database into the server's root (GHSA-m99h-3c3g-34cp,
+  GHSA-xmq5-3f86-h8rf, GHSA-8r6v-x3ch-hxmr), and every Aura tenant user has `admin` on its database
+  (`internal/arcadedb/tenant_clients.go`).
+  - Whether phase A's floor becomes 26.12.1 rather than 26.11.1 is the operator's call, still open.
+  - Where this spec reads 26.11.1 for the pin and the native base, read the release the floor
+    names.
+- **Before the plan:**
+  - re-run acceptance 2, 5 and 7 on 26.12.1;
+  - measure the full-text phrase-order change (#12165) on the gold sets and MRS, since it changes
+    recall;
+  - measure CocoIndex's Bolt writes under 26.12.1's openCypher changes.
+
 **Status (2026-11-10): 26.11.1 has shipped; the spec waits for the operator's answer below, and is
 not yet approved.** Parked on 2026-10-17 until the release, by the operator: "ora aspettiamo che
 esca la nuova release di ArcadeDB nelle prossime 2 settimane".
@@ -189,6 +213,21 @@ writing" below.
   test's mount line and `scripts/restore_drill.sh`'s `file:///home/arcadedb/…` stay valid.
 - **Distribution.** This is the operator's question, below.
 
+**Amended 2026-12-10: dropped for 26.12.1.** Each reason for the Aura-built image is gone upstream:
+- the UID: the native image runs as `1000:1000` since 26.11.1;
+- the users file: no SEVERE on an existing database since 26.11.1;
+- the probe: `sh` and `wget` ship since 26.12.1, and compose's healthcheck ran healthy inside
+  it, against a control on a closed port that failed.
+
+Phase B therefore pins `arcadedata/arcadedb:<release>-native@sha256:…` in `compose.yaml`, as the
+JVM image is pinned today.
+- **What drops from the Shape table:** `docker/arcadedb/Dockerfile`, its `.dockerignore` entry,
+  the shared 2xx probe package, the `dependabot.yml` move, and the
+  `AURA_ARCADEDB_IMAGE`/`AURA_ARCADEDB_PULL_POLICY` pair.
+- **Decision 3 stands unchanged:** compose's four `-D` settings passed as trailing arguments
+  started the 26.12.1 native with Bolt and the default database.
+- Measured in `2026-12-10-arcadedb-26-12-1-native-probe.md`.
+
 ### 3. Phase B: settings move to the command line
 
 - **Settings.** Compose's `JAVA_OPTS` becomes the service's `command:`, the same four `-D`
@@ -248,6 +287,18 @@ A guard at tenant open that refuses a missing index was considered and dropped.
   Both runtimes run as 1000:1000, so neither leaves a file the other cannot write.
 - **Reverting phase A** restores 26.10.1 and the old floor. Opening data that 26.11.1 has written
   with 26.10.1 is unmeasured.
+
+**Amended 2026-12-10: from 26.12.1, reverting phase A is a restore, not a revert.**
+- **What happened.** On a volume 26.12.1 had opened, 26.11.1 exited at boot with exit 1:
+  "Dictionary … was written with format version 2, which this version of ArcadeDB cannot read".
+  That stops the whole server, so `aura`, `arcadedb-mcp` and `aura-ingest` would wait on
+  `service_healthy` (#12234).
+- **Going back below 26.12.1** therefore means restoring the last backup an older release took,
+  and that backup is taken before the upgrade.
+- **Reverting phase B stays a revert.** The 26.12.1 JVM opened, read and wrote a volume the
+  26.12.1 native last wrote, with every file owned by 1000.
+- **Not tested:** the release notes' `arcadedb.serializer.fixedWidthFloatArrays=false`, and what
+  `deploy/aura-image-update.sh` does when ArcadeDB exits at boot.
 - Acceptance 8 runs both reverts.
 
 ## Measured while writing
