@@ -1,0 +1,72 @@
+[
+ {
+  "command": "file.new",
+  "params": {
+   "width": 16,
+   "height": 16,
+   "units": "Pixels",
+   "title": "Aura"
+  }
+ },
+ {
+  "command": "path.create",
+  "params": {
+   "d": "M0.00 15.00 L8.00 1.14 L16.00 15.00 Z",
+   "closed": true
+  }
+ },
+ {
+  "command": "path.create",
+  "params": {
+   "d": "M8.00 7.21 L9.61 10.00 L6.39 10.00 Z",
+   "closed": true
+  }
+ },
+ {
+  "command": "path.create",
+  "params": {
+   "d": "M5.23 12.00 L10.77 12.00 L13.08 16.00 L2.92 16.00 Z",
+   "closed": true
+  }
+ },
+ {
+  "command": "path.create",
+  "params": {
+   "d": "M5.23 12.00 L6.68 12.00 L9.61 6.92 L8.88 5.67 Z",
+   "closed": true
+  }
+ },
+ {
+  "command": "select.set",
+  "params": {
+   "ids": [
+    "$1.id",
+    "$2.id",
+    "$3.id",
+    "$4.id"
+   ]
+  }
+ },
+ {
+  "command": "object.pathfinder.minusFront",
+  "params": {
+   "removeRedundantPoints": true
+  }
+ },
+ {
+  "command": "select.all",
+  "params": {}
+ },
+ {
+  "command": "paint.setFill",
+  "params": {
+   "color": "#172026"
+  }
+ },
+ {
+  "command": "paint.setStroke",
+  "params": {
+   "none": true
+  }
+ }
+]
