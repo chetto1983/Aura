@@ -5,8 +5,6 @@
   <img src="public/brand/aura-logotype.svg" alt="Aura" width="282" height="91" />
 </picture>
 
-# Aura
-
 **A local-first, provider-neutral AI agent platform — in Go.**
 
 An agent for ongoing work: tools, document retrieval, temporal memory, scheduled
