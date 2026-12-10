@@ -1,264 +1,415 @@
-# ArcadeDB 26.12.1, phase A Implementation Plan
+# ArcadeDB 26.12.1: the floor, the native image and `where` Implementation Plan
 
-**Status (2026-12-10):** written. Operator: "26.12.1, procedi con la fase A".
+**Status (2026-12-10):** revised after three plan reviews (citations, logic, upstream) that each
+rejected the first draft.
+
+**Operator, 2026-12-10:**
+- "26.12.1, procedi con la fase A";
+- native for every host, with an x86-64-v3 CPU required;
+- three tasks: the JVM 26.12.1 first, then the native image, then `where`.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development
 > (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use
 > checkbox (`- [ ]`) syntax for tracking. After each task's E2E on the lab VM, stop and evaluate it
 > with the operator.
 
-**Goal:** Aura runs on the ArcadeDB 26.12.1 JVM image, refuses any older server, and filters the
+**Goal:** Aura refuses any ArcadeDB older than 26.12.1, runs on its native image, and filters the
 unscoped document query's dense leg by space with `where`.
 
-**Architecture:**
-- **Task 1** measures 26.12.1 against Aura's tiers and data. It then records the measurement in
-  the PRD, moves the compose pin and the floor together, and proves the move on the lab VM.
-- **Task 2** swaps the dense leg's filter subquery for `vector.neighbors`' `where` option, only
-  when the caller scoped nothing. It proves the answers unchanged on the gold sets and on the VM.
+**Architecture:** three vertical slices, each pushed and proved on the lab VM before the next one.
+- **Task 1** moves the version: the floor plus the JVM 26.12.1 pin, behind a restore point that
+  has been proved.
+- **Task 2** moves the runtime: the native image of the same release, plus the installer's CPU
+  check. The JVM 26.12.1 pin of Task 1 is its measured fallback.
+- **Task 3** swaps the dense leg's filter subquery for `where`, only when the caller scoped
+  nothing.
 
-**Tech Stack:** Go, ArcadeDB 26.12.1 (JVM image), Docker Compose, golangci-lint v2.14.0.
+**Tech Stack:** Go, ArcadeDB 26.12.1, Docker Compose, bash (installer and updater),
+golangci-lint v2.14.0.
 
-**Spec:** `docs/superpowers/specs/2026-10-17-arcadedb-26-11-native-design.md`, phase A (decisions 1,
-4, 5 and 6, with the 2026-12-10 amendments). Measurement it starts from:
+**Spec:** `docs/superpowers/specs/2026-10-17-arcadedb-26-11-native-design.md`: decisions 1, 3, 4, 5
+and 6, decision 2 as amended 2026-12-10, and acceptance 1-10. The measurement it starts from is
 `docs/superpowers/verification/2026-12-10-arcadedb-26-12-1-native-probe.md`.
 
 ## Global Constraints
 
-- **The image.** `arcadedata/arcadedb:26.12.1@sha256:6d1f66511614d59c8d696963eefb6be176bc65d23986df2c66d99871c02f4892`
-  (multi-arch index digest). The JVM image, not the native one: that is phase B.
-- **The floor.** `minSecureVersion = [3]int{26, 12, 1}` (operator, 2026-12-10).
-- **No commit has a floor above the image compose pins.** Pin and floor land in one commit.
-- **PRD first.** The PRD §10 amendment is committed before the code commit, citing the verification
-  file (CLAUDE.md, §PRD-first principle).
-- **Every file at 600 lines or fewer.** `internal/arcadedb/document_retrieval.go` is 556 lines today.
+- **The images** (multi-arch index digests, checked on Docker Hub):
+  - JVM: `arcadedata/arcadedb:26.12.1@sha256:6d1f66511614d59c8d696963eefb6be176bc65d23986df2c66d99871c02f4892`;
+  - native: `arcadedata/arcadedb:26.12.1-native@sha256:3e66b3fa4cfd5657d43bd80a0536bbf5344541a3362ae3d9beb513d3e0b035b1`.
+- **The floor:** `minSecureVersion = [3]int{26, 12, 1}`.
+- **The CPU floor (Task 2):** amd64 hosts need x86-64-v3 (AVX2, BMI1, BMI2, FMA, MOVBE, F16C,
+  LZCNT), from ArcadeDB's `docs/native-image.md` at 26.12.1, "CPU requirements".
+- **No commit has a floor above the image compose pins.** Task 1's pin and floor are one commit.
+- **A push to master is a fleet release.** `publish-aura-edge.yml` publishes `:edge` on every
+  master push. Edge hosts apply it on the operator's click, or at `AURA_UPDATE_AT` (03:00) with
+  nothing running. The known edge hosts are the lab VM and the mini-PC at 192.168.1.225.
+  Nothing is pushed before the task's restore point is proved.
+- **PRD first.** Each task's PRD §10 amendment is committed before its code commit, citing the
+  verification file.
+- **Every file at 600 lines or fewer.** Every touched file is refactored on touch, stale comments
+  included.
 - **Tests:**
-  - Unit, from WSL: `time go test -race -count=1 -run '<names>' ./internal/arcadedb/`.
-  - Live: tag `arcadedb_integration`, against a throwaway server unless a step names the local
-    stack.
-- **The one-way upgrade.** Never open a live volume (the dev host's or the VM's) with 26.12.1
-  before its restore point exists: 26.11.1 exits at boot on such a volume.
-- **Commits** from WSL with `LEFTHOOK_BIN=$HOME/go/bin/lefthook git -c core.hooksPath=.git/hooks
+  - Unit, from WSL: `time go test -race -count=1 -run '<names>' ./<pkg>/`. The package runs whole
+    once before each commit.
+  - Live: tag `arcadedb_integration`, in `*_integration_test.go` files, against a throwaway server
+    unless a step names the local stack.
+  - Before each push, the coverage scenarios `arcadedb_package_coverage` and
+    `docfields_package_coverage` (`scripts/coverage_package_policy.json`) stay at 85%.
+- **Commits.** From WSL, with `LEFTHOOK_BIN=$HOME/go/bin/lefthook git -c core.hooksPath=.git/hooks
   commit …`.
-  - Run `make payload-manifest` after the `compose.yaml` commit, then commit the manifest.
-  - Push with the WSL recipe of CLAUDE.md.
+  - After a `compose.yaml` or `deploy/` commit, run `make payload-manifest` and commit the manifest.
+  - Push with CLAUDE.md's WSL recipe.
 
 ## Review Focus
 
+- **The way back.**
+  - A 26.12.1 that misbehaves after the upgrade is rolled back as follows: stop the server, rename
+    each database's `dictionary.<id>.<pageSize>.v2.dict` to `.v1.dict`, then run 26.11.1.
+  - That procedure is upstream's, in PR #12239, and is valid only for 26.11.x. The plan runs it
+    once on a copy before anything is pushed.
+  - Failing that, the way back is the `trigger backup` archive taken right before the upgrade.
 - **Aura on 26.12.1, ArcadeDB still on 26.11.1.** For example, the recreate failed, or a host
-  overrides the pin. `TenantClients.For` refuses with a message that names 26.12.1 and the
-  advisories, and nothing is served degraded. Pinned by the refusal tests of Task 1.
-- **Version strings at the boundary.** `26.12.1 (build …)`, `26.12.1-hotfix`, `26.12.0` and
-  `26.11.9`. The first two pass and the last two are refused. Pinned in `version_test.go`.
-- **A scoped document search keeps its subquery.** That covers documents, sources and field
-  filters. `where` was measured only unscoped, and field filters postdate the spec. Pinned in Task 2.
-- **A space with no passages** (a new embedder, before reindexing) returns 0 dense rows, never
-  another space's. That is the #8959 class, now through `where`. Pinned live in Task 2.
-- **The library's content and note search are phrases** (`lucenePhrase`,
-  `internal/docfields/library_search.go:88`). From 26.12.1 the word order counts (#12165). A
-  phrase matches its words in order and adjacent, and not reversed. Pinned live in Task 1.
+  overrides the pin. `TenantClients.For` refuses with a message that names 26.12.1, and nothing is
+  served degraded. Pinned by the floor tests.
+- **The phrase senders change meaning on 26.12.1** (#12165, PR #12180). Order, adjacency and
+  stop-word holes count, and terms are stemmed by the index's analyzer. Aura sends phrases from two
+  places:
+  - the library's content and note search (`internal/docfields/library_search.go:88`);
+  - the exact-term legs of document and memory search (`internal/arcadedb/exact_terms.go:139-150`,
+    used by `document_exact.go:40` and `memory_exact.go:40`).
+
+  Both are pinned live in Task 1. Each candidate record is also re-analyzed at query time, so
+  exact-term latency is timed (#12476).
+- **A host whose CPU is below x86-64-v3** gets a clear installer failure, not an ArcadeDB that
+  exits at boot. Pinned in `install_preflight_test.sh`.
+- **A scoped document search keeps its subquery.** Scope means documents, source keys, source
+  prefixes or field clauses. A `Fields` that normalizes to nothing counts as unscoped. A space with
+  no passages returns 0 dense rows. Pinned in Task 3.
 
 ## Decisions taken while writing this plan
 
-- **Two tasks.** Measuring 26.12.1 has no agent behaviour of its own, so it is Task 1's first half.
-  The PRD amendment records it before the pin moves.
-- **The updater's order is safe for a floor raised with its pin.**
-  - `deploy/aura-image-update.sh` installs the payload, then runs `docker compose up -d --pull
-    missing aura`.
-  - `aura` depends on `arcadedb` with `service_healthy` (`compose.yaml`, aura's `depends_on`), so
-    compose recreates ArcadeDB on the new pin before the new binary checks the floor.
-  - Task 1 reads this in the VM's updater log rather than assuming it.
-- **The restore point.** The updater takes no ArcadeDB backup. The hourly `AutoBackupSchedulerPlugin`
-  archive (`docker/arcadedb/backup.json`) is the restore point.
-  - **The VM:** before the update is applied, every database's newest archive is checked to be
-    under 60 minutes old.
-  - **The dev host:** its volume is copied before its stack recreates ArcadeDB.
-- **Phrase order touches only the library.** Every other `SEARCH_INDEX` input goes through
-  `escapeLucene`, which escapes `"`. Only `lucenePhrase` (content and note search) sends a phrase.
-  Its comment already says it "matches it literally", so 26.12.1 makes the code do what it says.
-- **`where` only when nothing is scoped.** That means `candidateWhere` returned `"1 = 1"` and
-  `bindDense` appended `denseSpaceFilter`, nothing else. Documents, sources and field filters keep
-  the subquery (spec decision 4, non-goals).
-- **`.trivyignore.yaml`** loses the netty-handler 4.1.136.Final entry only if Trivy no longer finds
-  it in the 26.12.1 image.
-- **Out of scope.** Whether #11040's fix lets `tenantOpenSlots` go, the other six
-  `vector.neighbors` filters, and `FACETS` (separate spec).
+- **Three tasks** (operator). The version move and the runtime move have separate failure modes:
+  - the version move is one-way and needs a restore point;
+  - the runtime move is reversible at the same version (probe file) and needs native-only
+    acceptance.
+
+  Split, a regression is attributable, and Task 1's JVM pin is a measured fallback for Task 2.
+- **The restore point** for each upgraded host:
+  - a fresh `trigger backup <db>` per database, the command `scripts/restore_drill.sh:306`
+    already uses;
+  - copied out of the rotating `backups/<db>/` directory into `backups/pre-26-12-1/`, which the
+    retention never touches;
+  - proved restorable once on a copy.
+
+  **On the lab VM** these are a declared one-time safety step over SSH (CLAUDE.md allows state
+  changes over SSH only as a declared bootstrap). They are never a substitute for the updater.
+
+  **The fleet's way back** is the dictionary rename, measured once in Task 1, with the hourly
+  archives as a second line. No updater backup is built.
+  - The harm: an appliance's memory lost to a bad 26.12.1.
+  - What contains it already: the hourly archives (24 kept), plus a rename that needs no archive
+    at all.
+- **`fixedWidthFloatArrays` stays at its default (`true`).** Setting it `false` would keep the v1
+  label and an instant way back. But it is a global setting, it goes against upstream's default,
+  and the rename gives the same way back once measured.
+- **The updater's order, as it runs.**
+  - When `arcadedb-mcp` runs, `deploy/aura-image-update.sh` runs `docker compose up -d --pull
+    missing aura` (line 498). `aura` depends on `arcadedb` with `service_healthy`
+    (`compose.yaml:54`), so ArcadeDB is recreated and healthy before the new binary checks the
+    floor.
+  - Otherwise it runs the whole stack (line 500).
+  - The old `arcadedb-mcp` keeps running on the new ArcadeDB: its old floor is 26.10.1, so that
+    is harmless. The payload-changed `up -d` replaces it.
+  - Each task reads this order in the VM's updater log, and the ArcadeDB time to healthy against
+    the 160 s window (start_period 40 s + 12 × 10 s).
+- **The floor's reason:**
+  - The three advisories that turn a database user into the server's root: GHSA-m99h-3c3g-34cp,
+    GHSA-xmq5-3f86-h8rf and GHSA-8r6v-x3ch-hxmr. Their bodies were not public on 2026-12-10, so
+    the release-note lines are cited.
+  - The grouped advisories that reach a tenant user with `admin` on its database:
+    GHSA-5x6r-24vj-xcqf, GHSA-7qc3-49rr-gxcw and GHSA-m62f-7fpj-pwrr.
+  - The unauthenticated Bolt and HTTP denial of service: GHSA-q5j8-h4w5-h523,
+    GHSA-fx92-g6g4-3frr, GHSA-7c34-mg3g-8p7m and GHSA-jqjg-5x88-g57r.
+
+  The refusal message names 26.12.1 and "a database user can take the server's root". Since
+  #10169 (`where`) is older than the floor, it needs no line of its own.
+- **Native settings as `command:` arguments**, the four `-D` of today in the same order.
+  - The root password then shows in `.Config.Cmd` and `/proc/<pid>/cmdline`, where `JAVA_OPTS`
+    showed it in `.Config.Env`. That is the same exposure, so the plan takes it.
+  - The upstream doc says settings also read from env names, but Aura has not measured it.
+- **The native heap.** There is no `ARCADEDB_OPTS_MEMORY` on native: the binary sizes its heap
+  from `mem_limit` (3 GB). Task 2 measures memory under a real ingest on the VM.
+  - If it overruns, the heap cap becomes an explicit `-Xmx` argument in `command:`, and the
+    native heap-slope soak issue #13737 is cited.
+  - `ARCADEDB_OPTS_MEMORY` joins `RETIRED_ENV_KEYS`.
+- **Native on `/api/v1/query` is not read-only** (GHSA-84m7-76gh-rm42 and its addendum
+  GHSA-ww64-52x2-w3x2): a write nested in a SELECT persists. Aura's tenant user can write anyway,
+  so there is no victim today. The PRD native paragraph records it, so no future caller relies on
+  `Client.Query` being read-only.
+- **The `where` choice is a boolean, not a string match.** `candidateWhere` returns
+  `(where string, params map[string]any, scoped bool)`. `scoped` is true when it adds any of
+  `DocumentIDs`, `SourceKeys`/`SourcePrefixes` or a field clause.
+- **`REBUILD INDEX *` is not run.** Aura has no multi-property FULL_TEXT index, it declares
+  properties before indexing them, and a rebuild would also rebuild the 768-d vector indexes.
+- **`.trivyignore.yaml`:** each task drops the netty-handler entry only if Trivy no longer reports
+  it on the image compose pins.
+- **Out of scope:** `tenantOpenSlots` and #11040, the other six `vector.neighbors` filters, and
+  `FACETS`. The FACETS trial of 2026-12-10 is in the session's notes and goes to its own spec.
 
 ## File structure
 
 | File | Task | Change |
 |---|---|---|
-| `docs/superpowers/verification/<date>-arcadedb-26-12-1-jvm-pin.md` | 1, 2 | new: the measurement, then each task's E2E |
-| `prd.md` §10, after "ArcadeDB 26.11.1 on the JVM, 2026-11-10" | 1 | the amendment |
-| `compose.yaml` (`arcadedb` service) | 1 | the pin and its comment block |
-| `scripts/payload_manifest.txt` | 1 | regenerated |
-| `.trivyignore.yaml` | 1 | per Trivy |
-| `internal/arcadedb/admin.go` | 1 | the floor, its comment and its message |
+| `docs/superpowers/verification/<date>-arcadedb-26-12-1-phase-a.md` | 1-3 | new: each task's measurement and E2E |
+| `prd.md` §10, after "ArcadeDB 26.11.1 on the JVM, 2026-11-10" (line 1838) | 1-3 | one amendment per task |
+| `compose.yaml` (`arcadedb` service and comment block) | 1, 2 | JVM pin; then native, `command:`, no `JAVA_OPTS`/`ARCADEDB_OPTS_MEMORY` |
+| `scripts/payload_manifest.txt` | 1, 2 | regenerated |
+| `.trivyignore.yaml` | 1, 2 | per Trivy |
+| `internal/arcadedb/admin.go` | 1 | floor, comment, message |
 | `internal/arcadedb/version_test.go`, `client_admin_test.go`, `tenant_clients_test.go` | 1 | the new boundary |
-| `internal/docfields/` live test, e.g. `library_search_live_test.go` | 1 | phrase order |
-| `internal/arcadedb/document_retrieval.go` → new `document_retrieval_fused.go` | 2 | `fusedStatement` and its doc comment move out; the `where` choice |
-| `internal/arcadedb/document_retrieval_test.go`, `document_retrieval_floor_test.go` | 2 | the statement, both legs bound to `:space` |
-| `internal/arcadedb/document_query_variants_bench_test.go` | 2 | "shipped" becomes the `where` form; the old one becomes "dense filter subquery" |
-| `internal/arcadedb/` live test, e.g. `document_space_where_live_test.go` | 2 | acceptance 3 and 4 |
-| `docs/superpowers/specs/2026-10-17-fused-query-filter-after-rerank-design.md` | 2 | marked superseded |
+| `internal/arcadedb/exact_terms.go`, `document_exact.go` | 1 | comments on 26.12.1 phrase semantics; the Go check kept or dropped per measurement |
+| `internal/docfields/library_phrase_integration_test.go` (new) | 1 | library phrase semantics |
+| `internal/arcadedb/exact_term_phrase_integration_test.go` (new) | 1 | exact-term phrase semantics |
+| `cmd/aura/image_pin_artifacts_test.go:111` | 2 | the shape admits `-native` |
+| `scripts/install.sh` (`preflight_hw`), `scripts/install_preflight_test.sh` | 2 | x86-64-v3 check |
+| `deploy/aura-image-update.sh` (`RETIRED_ENV_KEYS`), `scripts/aura_image_update_test.sh` | 2 | `ARCADEDB_OPTS_MEMORY` retired |
+| `.env.example:347`, `.github/workflows/ci.yml:544,931` (comments) | 2 | no `JAVA_OPTS` |
+| `scripts/mcp_live_integration.sh:125-130` | 2 | settings as trailing arguments, since it runs compose's image |
+| `scripts/ingest_media_e2e.sh:34-35`, `scripts/ingest_reconcile_e2e.sh:71-72` | 2 | root password from `ARCADEDB_PASSWORD`, not the container env |
+| `internal/arcadedb/document_retrieval.go` → new `document_retrieval_fused.go` | 3 | `fusedStatement` out; `candidateWhere` returns `scoped` |
+| `internal/arcadedb/document_retrieval_test.go`, `document_retrieval_floor_test.go` | 3 | statement shape; isolation test rewritten |
+| `internal/arcadedb/document_query_variants_bench_test.go` | 3 | "shipped" becomes `where`; the old statement becomes "dense filter subquery" |
+| `internal/arcadedb/document_space_where_integration_test.go` (new) | 3 | acceptance 3 and 4 |
+| `docs/superpowers/specs/2026-10-17-fused-query-filter-after-rerank-design.md` | 3 | marked superseded |
 
 ---
 
-### Task 1: the 26.12.1 pin and floor, live on the VM
+### Task 1: the floor and the JVM 26.12.1 pin
 
 **Interfaces:**
-- Produces: `minSecureVersion == [3]int{26, 12, 1}`; compose runs 26.12.1 everywhere; the local
-  stack on 26.12.1 for Task 2's bench.
+- Produces: `minSecureVersion == [3]int{26, 12, 1}`; compose on the JVM 26.12.1 digest; a proved
+  way back.
 
-**Measure first (no code change):**
+**Measure first (no code change).** Use throwaway servers for each runtime and version named, with
+compose's settings (the probe file's Setup). Never use a hot copy of a live volume: copy a
+`trigger backup` archive, or a volume whose server is stopped.
 
-- [ ] **Throwaway server.** Run `arcadedb:26.12.1@sha256:6d1f…` with compose's settings (the probe
-  file's Setup) on `127.0.0.1:12480`, and do the same for `26.11.1@sha256:22a04989…` as the
-  baseline.
-- [ ] **Live tiers on each.** Run `time go test -tags arcadedb_integration -p 1 -count=1
-  ./internal/arcadedb/... ./internal/docfields/... ./cmd/arcadedb-mcp/...`.
-  - Env: `ARCADEDB_URL`, `ARCADEDB_PASSWORD`, `AURA_ARCADEDB_TENANT_SECRET`, and the embedder on
-    `:8081`.
-  - Expected: the same pass, fail and skip counts test by test on both, and SEVERE counts
-    recorded.
-  - A test red on 26.12.1 only is diagnosed before anything moves (systematic-debugging).
-- [ ] **Ingest suite and Bolt.** Run `make ingest-test`'s `docker run` line against each server, as
-  in `2026-11-11-cocoindex-1-1-1.md` step 3.
-  - Expected: 273 passed on both, with identical types, indexes and record counts left behind.
-- [ ] **Real data.** Copy the dev host's ArcadeDB volume to a throwaway volume. Open the copy with
-  26.12.1.
-  - Expected: for every database, the same types, index count and record count per type as the
-    live 26.11.1 reports.
-- [ ] **Answers on real data.** Run `TestFusedQueryVariants` (tag `retrieval_eval`, the bench's
-  header) once against the live 26.11.1 and once against the 26.12.1 copy.
-  - Expected: the "shipped" row gives identical answers, r@k and MRR on both.
-- [ ] **Trivy** on the 26.12.1 image (`aquasec/trivy image`, HIGH and CRITICAL): is
-  netty-handler 4.1.136.Final still there?
-- [ ] **`where` with a bound parameter.** Run `vector.neighbors(…, { where: { embed_space: :space }
-  })` with `params: {space: …}` on the copy.
-  - Expected: only that space's rows. Task 2 depends on the parameter binding inside the map.
-- [ ] **Record it.** Write the verification file, measurement section, in the shape of
-  `2026-11-10-arcadedb-26-11-1-jvm-pin.md`. Then write the PRD §10 amendment "ArcadeDB 26.12.1
-  on the JVM, <date>", in the shape of the 26.11.1 one:
-  - the pin and the floor at 26.12.1, and why (the three GHSAs, tenant users with `admin`);
-  - the one-way upgrade as measured (26.11.1 exits at boot);
-  - phrase order;
-  - what it does not show.
-- [ ] **Commit** the docs: "Record ArcadeDB 26.12.1 against Aura's tiers before the pin".
+- [ ] **Live tiers, JVM 26.12.1 against JVM 26.11.1.**
+  - Run `time go test -tags arcadedb_integration -p 1 -count=1 ./internal/arcadedb/...
+    ./internal/docfields/... ./cmd/arcadedb-mcp/...`.
+  - Env: `ARCADEDB_URL`, `ARCADEDB_PASSWORD`, plus `AURA_ARCADEDB_TENANT_SECRET` for
+    `cmd/arcadedb-mcp`, and the embedder on `:8081`.
+  - Expected: the same pass, fail and skip test by test, and SEVERE counts recorded. A red that
+    appears only on 26.12.1 is diagnosed before anything moves.
+- [ ] **Ingest suite** (Bolt writes, including the cocoindex connector's DDL). Run `make
+  ingest-test`'s `docker run` line against each server, as in `2026-11-11-cocoindex-1-1-1.md`
+  step 3. Expected: 273 passed on both, with identical types, indexes and record counts left
+  behind.
+- [ ] **Phrase semantics, both senders.** On 26.11.1 and on 26.12.1, record:
+  - order: `pump feeds` against `feeds pump`;
+  - adjacency;
+  - a stop-word hole: `machine of learning` against `machine the learning`;
+  - stemming under EnglishAnalyzer: `pump feeds` against `pumps feeding`;
+  - the default analyzer;
+  - a phrase spanning two properties.
 
-**Implement (TDD):**
+  Run each through the library content search and the exact-term legs. Time `ExactTermDocuments`
+  and exact-term memory search on 1,000 and 10,000 records.
+- [ ] **Saved views.** List the queries stored in `DocumentSavedView` on the dev host and the lab
+  VM (read-only), and the phrase fixtures in `internal/docfields` tests. A stored phrase whose
+  meaning changes is named in the verification file.
+- [ ] **The way back, measured.**
+  - Restore a 26.11.1 `trigger backup` archive of the dev host's `aura_memory` with
+    `scripts/restore_drill.sh`'s `restore database … file:///…` into a throwaway 26.11.1.
+  - Open it with 26.12.1, then stop it.
+  - Rename `dictionary.*.v2.dict` back to `.v1.dict` and start 26.11.1. Expected: it opens, with the
+    same counts, vector neighbours and full-text answers.
+  - Record also what a 26.12.1 archive does on 26.11.1, and after the rename inside the restored
+    copy.
+- [ ] **Time to healthy.** Record a first 26.12.1 boot on that restored copy, the dictionary
+  relabel included, against the 160 s healthcheck window.
+- [ ] **`where` with a bound parameter.** Run `{ where: { embed_space: :space } }` with
+  `params.space` on the JVM 26.12.1. Expected: only that space's rows, and 0 for a space with no
+  passages.
+- [ ] **Trivy** on the JVM 26.12.1 image (HIGH and CRITICAL): is netty-handler 4.1.136.Final still
+  there?
+- [ ] **Record it.** Write the verification file and the PRD §10 amendment "ArcadeDB 26.12.1 on the
+  JVM, <date>", in the 26.11.1 amendment's shape:
+  - the floor and why (the Decisions' advisory list);
+  - the upgrade and its way back, as measured;
+  - the phrase semantics and their cost;
+  - what this does not show.
 
+  Commit the docs.
+
+**Implement (TDD).**
 - [ ] **Failing tests.**
-  - In `version_test.go`, the floor test lists `atOrAbove := {"26.12.1", "26.12.1-hotfix",
-    "26.12.2", "27.0.0"}` and below `{"26.12.0", "26.11.9", "26.11.1", "26.10.1"}`.
-  - `client_admin_test.go:86` "patched" answers `26.12.1 (build x)`, and a case with `26.11.1`
-    is refused.
-  - `tenant_clients_test.go:95,455,467,508`: the refusal message contains `26.12.1`.
-- [ ] **Run them.** `time go test -race -count=1 -run 'Version|ServerVersion|SecureVersion|Resolver'
-  ./internal/arcadedb/`. Expected: FAIL on the new boundary.
+  - `TestVersionComparisonAtTheFloor`: `atOrAbove` is `{"26.12.1", "26.12.1-hotfix",
+    "26.12.1 (build x)", "26.12.2", "27.0.0"}`. `below` adds `"26.12.0"`, `"26.11.9"` and
+    `"26.11.1"` to today's list.
+  - `client_admin_test.go:86`: "patched" answers `26.12.1 (build x)`. A new case answering
+    `26.11.1 (build x)` is refused with a message containing `26.12.1`.
+  - `tenant_clients_test.go`: the recorder's default answer (:95) and the post-upgrade answer
+    (:467) become `26.12.1`. The refusal checks (:455 and :508) expect `26.12.1`.
+- [ ] **Run them.** `time go test -race -count=1 -run 'Version|TenantClients|Resolver'
+  ./internal/arcadedb/`. Expected: FAIL.
 - [ ] **The floor.** In `internal/arcadedb/admin.go`, set `minSecureVersion = [3]int{26, 12, 1}`.
-  - The comment gains a paragraph: 26.12.1 raised the floor on <date>. Before it, a user with
-    `admin` on its own database could become the server's root (GHSA-m99h-3c3g-34cp,
-    GHSA-xmq5-3f86-h8rf, GHSA-8r6v-x3ch-hxmr), and every tenant user has `admin` on its database
-    (`tenant_clients.go`).
-  - The error message adds: "and before 26.12.1 a database admin can take the server's root".
-  - Comments elsewhere that cite 26.10.1 as the floor (`tenant_clients.go`, `turn_recall.go:89`)
-    keep citing #8959 for what it fixed.
-- [ ] **Run them again.** Expected: PASS.
-- [ ] **Phrase order, live** (`internal/docfields`, tag `arcadedb_integration`).
-  - The test: `TestLibraryContentSearchMatchesThePhraseInOrder`. A passage reads "the pump feeds
-    the valve".
-  - A content search for `pump feeds` admits its document. `feeds pump` and `valve pump` admit
-    none.
-  - Run it on the throwaway 26.12.1. Expected: PASS. Also run it once on 26.11.1 and record the
-    result in the verification file.
-- [ ] **The pin.** In `compose.yaml`, set `image: arcadedata/arcadedb:26.12.1@sha256:6d1f66511614d59c8d696963eefb6be176bc65d23986df2c66d99871c02f4892`.
-  - "Why 26.12.1" leads the comment block, with the verification file and the one-way exit.
-  - The floor line becomes 26.12.1.
-  - "Why 26.11.1" shrinks to one line under it.
+  - The comment gains a 26.12.1 paragraph that cites the Decisions' advisories.
+  - The message adds "and before 26.12.1 a database user can take the server's root".
+- [ ] **Run them again.** Expected: PASS. Then run the whole package once.
+- [ ] **Phrase tests, live.**
+  - `TestLibraryContentSearchMatchesThePhraseAsWritten` (`internal/docfields`) and
+    `TestExactTermsMatchThePhraseAsWritten` (`internal/arcadedb`) assert the 26.12.1 semantics
+    measured above.
+  - The exact-term test also asserts that the Go-side check in `document_exact.go` still agrees
+    with the engine.
+  - Update the comments of `document_exact.go:28-36` and `exact_terms.go:144-146` to 26.12.1. Drop
+    the Go-side check only if the measurement shows it redundant, and say so.
+- [ ] **The pin.** `compose.yaml` pins the JVM 26.12.1 digest.
+  - The comment block leads with "Why 26.12.1": the floor, the verification file, and the way back.
   - Update `.trivyignore.yaml` per Trivy.
-- [ ] **Commit** the code: "Pin ArcadeDB 26.12.1 and refuse anything older". The body gives the
-  advisories and the one-way upgrade. Then commit the regenerated `scripts/payload_manifest.txt`.
-- [ ] **The dev host.** Copy its ArcadeDB volume to `aura-arcadedb-pre-26-12-1`. Then bring the
-  local stack up on the pin.
-  - Expected: ArcadeDB reports 26.12.1, `aura` is ready, and there is no floor refusal in its log.
-- [ ] **Push and CI.** Every job green on the pushed SHA, Agent Memory MRS included (record its
-  score and `arcadedb_version`).
+- [ ] **Commit** the code: "Pin ArcadeDB 26.12.1 and refuse anything older". Then regenerate and
+  commit the manifest.
+- [ ] **The dev host.**
+  - `trigger backup` its databases and copy the archives out of rotation.
+  - Bring the local stack up on the pin. Expected: ArcadeDB reports 26.12.1, and `aura` is ready
+    with no floor refusal.
+- [ ] **The VM's restore point, before the push.** For every database: `trigger backup <db>`, a
+  non-empty zip, and a copy into `backups/pre-26-12-1/`. It is declared in the verification file as
+  a one-time safety step.
+- [ ] **Push.** Every CI job must be green on the SHA, including Agent Memory MRS (score and
+  `arcadedb_version`) and the DR drill.
 
 **E2E on the lab VM:**
-
-- [ ] **Restore point.** On the VM, every database under the backups volume has an archive under
-  60 minutes old.
-- [ ] **The update.** Apply it with the operator's "Aggiorna subito". The updater log shows
-  ArcadeDB recreated on 26.12.1 before `aura` reports ready. Record it with `sudo journalctl -u
-  aura-image-update.service`.
-- [ ] **The real agent**, through the cockpit:
+- [ ] **Apply** with the operator's "Aggiorna subito". The updater log shows the order of the
+  Decisions, with ArcadeDB healthy inside its window.
+- [ ] **The real agent** through the cockpit:
   - document search with citations;
+  - a quoted exact name in document search and in memory search;
   - a memory write, then recall from a new conversation;
   - period recall of the day's turns;
-  - a restart of the ArcadeDB container mid-session.
+  - an ArcadeDB restart mid-session.
 
   Score above 9.8. Writes are `[aura-misura]` and deleted afterwards.
 - [ ] **The library's content search** in the cockpit, with a phrase in order and reversed.
 - [ ] **Record and stop.** Update the verification file. Stop and evaluate with the operator.
 
-### Task 2: the unscoped document query filters its space with `where`
+### Task 2: the native image
 
 **Interfaces:**
-- Consumes: the 26.12.1 floor (Task 1); `candidateWhere`, `bindDense` and `denseSpaceFilter` as
-  they are.
-- Produces: `func fusedDenseOptions(where string) string` in
-  `internal/arcadedb/document_retrieval_fused.go`.
-  - With nothing scoped, `where == "1 = 1" + denseSpaceFilter`, and it returns
-    `{ where: { embed_space: :space }, maxDistance: :max_distance }`.
-  - Otherwise it returns today's `{ filter: (SELECT @rid FROM Passage WHERE <where>).@rid,
-    maxDistance: :max_distance }`.
-  - `fusedStatement` calls it.
+- Consumes: Task 1's floor and its JVM 26.12.1 digest, the fallback.
+- Produces: compose on the native digest; `preflight_hw` refuses an amd64 CPU below x86-64-v3.
 
-- [ ] **Failing unit tests** (`document_retrieval_test.go`).
-  - `TestFusedStatementUnscopedUsesWhere`: the statement contains `{ where: { embed_space: :space
-    }` once and no `filter:`, and the full-text leg still carries `denseSpaceFilter`.
-  - `TestFusedStatementScopedKeepsTheSubquery`: the subquery is kept for `DocumentIDs`, for
-    `SourceKeys`, and for a `Fields` filter.
-- [ ] **The isolation test, rewritten** (`document_retrieval_floor_test.go:56`). It requires
-  both legs bound to `:space`:
-  - the dense leg by the `where` map or the subquery's `denseSpaceFilter`;
-  - the full-text leg by `denseSpaceFilter`.
+**Measure first, on a throwaway native server with compose's settings as trailing arguments:**
+- [ ] **CPU.** Check `/proc/cpuinfo` flags on every known edge host. The lab VM was checked on
+  2026-12-10: avx2, bmi1, bmi2, fma, movbe, f16c and abm are all present. The mini-PC
+  192.168.1.225 was unreachable that day. A host below v3 stops the task.
+- [ ] **Live tiers and ingest suite** on native. Expected: identical to Task 1's JVM 26.12.1
+  results.
+- [ ] **Every setting took effect** (spec acceptance 6):
+  - root logs in;
+  - `aura_memory` exists, with root's wildcard admin intact;
+  - Bolt takes a CocoIndex write;
+  - `restoreImportAllowLocalUrls` admits the drill's `file://` restore;
+  - the AutoBackup plugin writes an archive from `backup.json`;
+  - that archive restores.
+- [ ] **A real volume, both ways** (spec acceptance 5 and 8). Take the restored `aura_memory`, plus
+  the 479-document project library of the FACETS trial, and run: native, then JVM 26.12.1, then
+  native.
+  - Expected: the same types, index count and per-type record counts; vector and full-text
+    answers per database; 0 SEVERE; files owned by 1000.
+- [ ] **Latency.** Run `TestFusedQueryVariants` (tag `retrieval_eval`), plus the exact-term timing,
+  on native against JVM 26.12.1. The env: `AURA_BENCH_IDENTITY` and `AURA_BENCH_PILOT`, as
+  `TestDenseFilterCost` names them.
+- [ ] **Record it.** Write the verification file and the PRD §10 amendment "ArcadeDB 26.12.1
+  native, <date>":
+  - the CPU floor;
+  - the heap;
+  - the read-only caveat;
+  - what this does not show.
 
-  Also `params["space"]` equals the query's space. The commit body gives the reason (CLAUDE.md,
-  never modify a test to pass).
-- [ ] **Run them.** `time go test -race -count=1 -run 'FusedStatement|DocumentLegs|DenseDocument'
-  ./internal/arcadedb/`. Expected: FAIL.
-- [ ] **Move `fusedStatement`** with its doc comment to `document_retrieval_fused.go`, and add
-  `fusedDenseOptions`.
-  - The doc comment cites #10169, this spec, and the measured cost: 43.7–51.3 ms against 14.5 ms
-    on 7,798 passages.
-  - `document_retrieval.go` drops under 560 lines.
-- [ ] **Run them again.** Expected: PASS.
-- [ ] **The bench** (`document_query_variants_bench_test.go`). "shipped" is now the `where`
-  statement. The old one is the variant "dense filter subquery", built by replacing the `where`
-  options with the subquery options. The clause-count guards check the new clauses.
-- [ ] **Acceptance 3 and 4, live** (tag `arcadedb_integration`).
-  - `TestDocumentSearchStaysInItsSpace`: one library with 50 passages in space A and 500 in
-    space B.
-    - A search in either space returns only its own passages, and as many as its limit.
-    - A search in a space with no passages returns 0.
-    - The latency of A and B is logged, not gated.
-  - `TestScopedDocumentSearchKeepsTheSubquery`: a search scoped to two documents returns only
-    them. The same library unscoped returns from the whole space.
-- [ ] **Acceptance 2.** Run `TestFusedQueryVariants` on the local stack (26.12.1 since Task 1).
-  - Expected: "shipped" and "dense filter subquery" give identical answers on every gold question
-    and on 16 of 16 of the large library.
-  - Record the medians. Any difference stops the task until it is explained.
-- [ ] **Superseded.** Mark `2026-10-17-fused-query-filter-after-rerank-design.md` superseded by the
-  native spec, phase A.
-- [ ] **Commit.** "Filter the unscoped document query's space with where". Push, then CI green on
-  the SHA.
+  Commit the docs.
+
+**Implement (TDD).**
+- [ ] **Failing tests.**
+  - `install_preflight_test.sh`: a stubbed `/proc/cpuinfo` without `avx2` fails `preflight_hw` with
+    "Aura requires an x86-64-v3 CPU (AVX2, BMI2, FMA)". A v3 one passes. arm64 skips the check.
+  - `TestComposePinsDependabotCanMove`: the arcadedb shape becomes
+    `^arcadedata/arcadedb:\d+\.\d+\.\d+-native@sha256:[0-9a-f]{64}$`. Check in Dependabot's tag
+    parser (`docker/lib/dependabot/docker/tag.rb`) that a `-native` suffix still moves.
+  - `aura_image_update_test.sh`: `ARCADEDB_OPTS_MEMORY` is retired from `.env`.
+- [ ] **Run them.** Expected: FAIL.
+- [ ] **Implement.**
+  - `preflight_hw` reads `/proc/cpuinfo` flags.
+  - `compose.yaml`: the native digest; `command:` with the four `-D` settings and their comments;
+    `JAVA_OPTS` and `ARCADEDB_OPTS_MEMORY` gone; the healthcheck unchanged.
+  - `RETIRED_ENV_KEYS` += `ARCADEDB_OPTS_MEMORY`.
+  - The scripts and comments of the File structure table.
+- [ ] **Run them again,** plus `bash scripts/mcp_live_integration.sh` on the new pin. Expected: PASS.
+- [ ] **Commit**: "Run ArcadeDB 26.12.1 native, and require an x86-64-v3 CPU". Then the manifest.
+- [ ] **Push.** CI must be green on the SHA.
 
 **E2E on the lab VM:**
+- [ ] **Apply.** The updater log shows ArcadeDB recreated on native and healthy.
+- [ ] **Memory under a real ingest** (spec acceptance 7): `docker stats` sampled through one full
+  ingest catch-up; idle, peak and any OOM recorded.
+- [ ] **The real agent:** the Task 1 scenario again, including the ArcadeDB restart. Score above
+  9.8.
+- [ ] **Record and stop.** Update the verification file and stop. If this fails, the way back is
+  Task 1's JVM digest, a revert of this commit.
 
-- [ ] **The update.** Apply it with the operator's click.
-- [ ] **The real agent:** document search with citations on questions from the office and code
-  gold sets, unscoped and scoped to a folder. Score above 9.8.
-  - Read the fused query's latency from the trace before and after the update.
-- [ ] **Record and stop.** Update the verification file. Mark phase A done in the spec, with what
-  it does not prove. Stop and evaluate with the operator.
+### Task 3: the unscoped document query filters its space with `where`
+
+**Interfaces:**
+- Consumes: the 26.12.1 floor; `bindDense` and `denseSpaceFilter` as they are.
+- Produces:
+  - `func candidateWhere(filter CandidateFilter) (where string, params map[string]any, scoped bool)`;
+  - `func fusedDenseOptions(where string, scoped bool) string` in `document_retrieval_fused.go`.
+    Unscoped, it returns `{ where: { embed_space: :space }, maxDistance: :max_distance }`. Scoped,
+    it returns today's filter subquery.
+  - `fusedStatement` takes `scoped` and calls it.
+
+- [ ] **Failing unit tests** (`document_retrieval_test.go`).
+  - `TestFusedStatementUnscopedUsesWhere`: the `where` map appears once, there is no `filter:`, and
+    the full-text leg still carries `denseSpaceFilter`.
+  - `TestFusedStatementScopedKeepsTheSubquery`: the subquery stays for `DocumentIDs`, `SourceKeys`,
+    `SourcePrefixes` and a field clause. A `Fields` that normalizes to nothing uses `where`.
+  - Rewrite `TestDenseDocumentLegsReadOnlyTheQuerysSpace` (floor test :56):
+    - the fused statement is bound to `:space` in both legs (the `where` map plus the full-text
+      `denseSpaceFilter`);
+    - the card statement keeps `Count(denseSpaceFilter) == 2`.
+
+    The commit body gives the reason.
+- [ ] **Run them.** `time go test -race -count=1 -run
+  'FusedStatement|FusedCandidates|DocumentLegs|DenseDocument' ./internal/arcadedb/`. Expected: FAIL.
+- [ ] **Implement.**
+  - Move `fusedStatement` and its doc comment to `document_retrieval_fused.go`.
+  - Add `scoped` and `fusedDenseOptions`.
+  - The doc comment cites #10169 and the plan that ran: the `embed_space` index listing or the
+    graph walk.
+- [ ] **Run them again,** then the whole package. Expected: PASS.
+- [ ] **The bench.** "shipped" is the `where` statement, and "dense filter subquery" is the old one.
+  The clause guards check the new clauses.
+- [ ] **Live** (`document_space_where_integration_test.go`).
+  - `TestDocumentSearchStaysInItsSpace`: 50 passages in space A and 500 in B.
+    - Each search returns only its own space, and as many rows as its limit.
+    - A space with no passages returns 0.
+    - The same document present in both spaces stays in its space.
+    - The latencies are logged with the plan that ran.
+  - `TestScopedDocumentSearchKeepsTheSubquery`: a search scoped to two documents returns only them.
+- [ ] **Acceptance 2.** Run `TestFusedQueryVariants` on the local stack (native since Task 2).
+  - Expected: "shipped" equals "dense filter subquery" on every gold question and on 16 of 16 of
+    the large library.
+  - Record the medians.
+- [ ] **Superseded.** Mark `2026-10-17-fused-query-filter-after-rerank-design.md` superseded. Write
+  the PRD §10 amendment. Commit, push, and get CI green.
+
+**E2E on the lab VM:**
+- [ ] **Apply.**
+- [ ] **The real agent:** document search with citations, unscoped and scoped to a folder, on
+  office and code gold questions. Score above 9.8. Read the fused query's latency from the trace,
+  before and after.
+- [ ] **Record and stop.**
+  - Update the verification file.
+  - Mark phase A and phase B done in the spec, with what they do not prove.
+  - Stop and evaluate with the operator.
