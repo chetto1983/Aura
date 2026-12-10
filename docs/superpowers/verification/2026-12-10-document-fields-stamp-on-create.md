@@ -1,8 +1,9 @@
 # Document fields: a CREATE stamp beside the UPDATE stamp (Task 0, development host)
 
-Date: 2026-12-10. This is Task 0 of the [phase A plan](../plans/2026-12-10-arcadedb-26-12-1-phase-a.md),
-up to the commit. The lab VM's E2E is not run yet; it is the controller's, with the operator. The
-cause is in [2026-12-10-arcadedb-26-12-1-phase-a.md](2026-12-10-arcadedb-26-12-1-phase-a.md),
+Date: 2026-12-10. This is Task 0 of the [phase A plan](../plans/2026-12-10-arcadedb-26-12-1-phase-a.md):
+the development-host measurement behind commit `71e356ef2`, then the lab VM's E2E on that build
+(last section but one). The cause is in
+[2026-12-10-arcadedb-26-12-1-phase-a.md](2026-12-10-arcadedb-26-12-1-phase-a.md),
 "The cause: MERGE on a new node fires CREATE only".
 
 **Verdict.** `df_stamp_created_passage` and `df_stamp_created_document`, AFTER CREATE twins with
@@ -23,7 +24,8 @@ servers, the new test is green on both, and nothing else moved.
   sent through the neo4j driver of `ghcr.io/chetto1983/aura-ingest:edge`. That image was not
   rebuilt from HEAD, so its cocoindex is not the 1.3.1 the phase A file used; what it contributes
   here is the driver and the statement text, which are the same.
-- **Code.** `master` at `2bed42cd2` plus a peer session's uncommitted work in other packages.
+- **Code.** The change committed as `71e356ef2`, measured uncommitted on `master` at `2bed42cd2`
+  (the plan's Task 0 commit), beside a peer session's uncommitted work in other packages.
 
 ## The twin, on both versions
 
@@ -102,10 +104,54 @@ not exist", on both servers, until it was set) and no `AURA_DB_URL`.
   `TestDocumentFieldsTriggersStampARowInsertedWithItsKey` failed on 26.11.1 with the new triggers
   removed (`df_type`, `df_tags`, `df_stamped` all nil), and passes with them on both servers.
 
+## E2E on the lab VM (26.11.1)
+
+The VM .158 ran `ghcr.io/chetto1983/aura:edge` at revision `71e356ef2` (the image's
+`org.opencontainers.image.revision` label), started 13:09:53Z after the operator's update, on
+`arcadedata/arcadedb:26.11.1`. The agent was the VM's own model, driven through `/agent/run` with
+the operator's account; the document and the type were set through the cockpit's API
+(`/api/filemanager/upload`, `/api/documents/labels`, `PATCH /api/documents/{id}`,
+`PUT /api/filemanager/files/{path}` rename). The document was a project one: the plan's Task 0
+text with an `[aura-misura]` heading, `aura-misura-stamp-on-create.md`, 3,967 bytes.
+
+- **The triggers and the restamp.** Before the first document-fields call the operator's tenant
+  (`mem_448ddbe1_…`) listed 8 triggers; after it, 10, with `df_stamp_created_document` and
+  `df_stamp_created_passage` on CREATE beside the two UPDATE stamps. The pass runs on the first
+  document-fields call for an identity, not at boot, and logs nothing, so the plan's "boot log"
+  reading has no line to read. The library held 1 `IndexedDocument`, 0 passages and 0
+  `DocumentFields` records before the test: the restamp's cost on this library is nil, and the
+  1,000/10,000 figures above stay the only measure of it.
+- **Upload and type.** Indexed 35 s after the upload. With the type set, its one `Passage` and its
+  `IndexedDocument` carried `df_type` = the label id and `df_stamped` = true.
+- **Search by type, through the agent.** Asked for the documents of type `[aura-misura] Verifica`,
+  the agent called `document_search` with `{"type": ["[aura-misura] Verifica"]}` and named the
+  file. Asked a content question within that type, it called `document_search` with a query and
+  the type: the filter admitted 1 document; the search abstained (`no_qualified_passage`), and the
+  agent opened the document and answered from it, correctly saying the restamp figures were not in
+  that file.
+- **Rename.** The renamed file was reindexed under its new key in 60 s, with the type moved to the
+  new record, no row left under the old name. The new key's `Passage` and `IndexedDocument` carried
+  `df_type` = the label id, `df_stamped` = true. The same content question within the type now
+  returned the document without abstaining (`abstained: false`), and the agent answered from it.
+- **Cleanup.** The three conversations, the document (trashed, then purged) and the label were
+  deleted. A minute later the library, the file manager and the trash held nothing named
+  `aura-misura`, and ArcadeDB held no `DocumentFields`, `Passage` or `IndexedDocument` under
+  either key. The approval cards: none was raised.
+
+One observation, not a defect of this change: a `DocumentFields` record written after the identity's
+pass keeps `stamp_version` null (only the pass writes it), so the next process's pass cascades it
+once more; the moved record above already carried the current version.
+
 ## What this does not show
 
-- **Not the lab VM.** No restamp on a real library, no boot log, no `schema:triggers` on a host
-  that has run for months: that is the E2E, still to run on 26.11.1.
+- **Not 26.12.1 on the VM.** The VM is on 26.11.1, where the UPDATE stamps fire on their own: the
+  E2E proves no regression and the trigger set on a real tenant, not the fix. The fix is proved by
+  the 26.12.1 live tier above, and again by Task 1's E2E.
+- **Not the restamp on a real library.** The operator's library is nearly empty, so its cost on the
+  VM is unmeasured.
+- **Not why the first content search abstained.** The passage was stamped and the filter admitted
+  the document both times; what made the first abstain and the second answer (the vector index
+  just after ingest, or the query's qualification) was not isolated.
 - **Not CocoIndex 1.3.1's own write in this run.** The Bolt statement is CocoIndex's, text and
   driver, sent by hand through the `edge` ingest image; the ingest suite was not run, and a
   document ingested end to end through CocoIndex's connector was not.

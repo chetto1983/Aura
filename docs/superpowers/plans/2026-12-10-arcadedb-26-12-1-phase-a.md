@@ -264,9 +264,9 @@ stamped there either.
 
 **E2E on the lab VM** (still on 26.11.1, before any restore point):
 - [ ] Push, the CI green on the SHA, and the update applied on the operator's click.
-- [ ] Read Aura's boot log for the docfields pass. Record the restamp's duration and the count of
+- [x] Read Aura's boot log for the docfields pass. Record the restamp's duration and the count of
   `DocumentFields` records, and check that `schema:triggers` lists 10 triggers.
-- [ ] Through the real agent:
+- [x] Through the real agent:
   - upload a document, label it with a type, and see a search filtered by that type find it;
   - rename it, and see the same filtered search find it under its new name;
   - writes are `[aura-misura]` and deleted afterwards.
