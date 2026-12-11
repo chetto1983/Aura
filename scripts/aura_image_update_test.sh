@@ -396,17 +396,20 @@ POSTGRES_IMAGE=postgres:18.4-alpine3.24
 AURA_EMBED_IMAGE=ghcr.io/ggml-org/llama.cpp:server-vulkan
 AURA_EMBED_IMAGE_NOTE=a longer key that only starts like a retired one
 AURA_EMBED_NGL=99
+ARCADEDB_OPTS_MEMORY=-Xms256M -Xmx768M
+ARCADEDB_PASSWORD=do-not-print-me-either
 ENV
 chmod 600 "$INSTALL_DIR/.env"
 retire_env_keys >"$fixture/retire1.out"
 [[ "$(cat "$INSTALL_DIR/.env")" == "POSTGRES_PASSWORD=do-not-print-me
 # POSTGRES_IMAGE used to pin the database here
 AURA_EMBED_IMAGE_NOTE=a longer key that only starts like a retired one
-AURA_EMBED_NGL=99" ]] || fail "retiring keys left .env as: $(cat "$INSTALL_DIR/.env")"
+AURA_EMBED_NGL=99
+ARCADEDB_PASSWORD=do-not-print-me-either" ]] || fail "retiring keys left .env as: $(cat "$INSTALL_DIR/.env")"
 [[ "$(mode "$INSTALL_DIR/.env")" == 600 ]] || fail "retiring keys widened .env to $(mode "$INSTALL_DIR/.env")"
-[[ "$(cat "$fixture/retire1.out")" == "env: retired AURA_EMBED_IMAGE POSTGRES_IMAGE removed from .env." ]] ||
+[[ "$(cat "$fixture/retire1.out")" == "env: retired ARCADEDB_OPTS_MEMORY AURA_EMBED_IMAGE POSTGRES_IMAGE removed from .env." ]] ||
   fail "the retired keys were not named in the log: $(cat "$fixture/retire1.out")"
-! grep -q 'do-not-print-me\|server-vulkan' "$fixture/retire1.out" || fail "retiring keys printed .env values"
+! grep -q 'do-not-print-me\|server-vulkan\|Xmx768M' "$fixture/retire1.out" || fail "retiring keys printed .env values"
 retire_env_keys >"$fixture/retire2.out"
 [[ ! -s "$fixture/retire2.out" ]] || fail "a clean .env still reported retirements: $(cat "$fixture/retire2.out")"
 echo "ok: keys no compose file reads any more are removed from .env, and nothing else is"

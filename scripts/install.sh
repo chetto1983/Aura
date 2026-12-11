@@ -139,6 +139,34 @@ disk_free_kib() {
   df -Pk "$probe" | awk 'NR==2 {print $4}'
 }
 
+cpu_arch() { uname -m; }
+
+# One line per logical CPU: the "flags" field of /proc/cpuinfo, or of the file given, empty
+# when the field is. A file it cannot read is a failure, not an empty set of flags.
+cpu_flags() {
+  [ -r "${1:-/proc/cpuinfo}" ] || return 1
+  sed -n 's/^flags[[:space:]]*:[[:space:]]*//p' "${1:-/proc/cpuinfo}"
+}
+
+# ArcadeDB's native image is built for x86-64-v3 and exits at start on less (docs/native-image.md
+# at 26.12.1, "CPU requirements"), so the CPU is refused here, not by a server that never boots.
+# Every logical CPU must print every flag, by the kernel's names (arch/x86/include/asm/
+# cpufeatures.h): LZCNT is "abm", CPUID 0x80000001 ECX bit 5. On amd64 an empty or flagless file
+# is refused; arm64 needs only ARMv8.0, and macOS has no /proc/cpuinfo.
+preflight_cpu() {
+  case "$(cpu_arch)" in x86_64 | amd64) ;; *) return 0 ;; esac
+  cpu_lines="$(cpu_flags)" || { echo "WARN: /proc/cpuinfo is not readable; skipping the x86-64-v3 check." >&2; return 0; }
+  missing=""
+  for flag in avx2 bmi1 bmi2 fma movbe f16c abm; do
+    while IFS= read -r line; do
+      case " $line " in *" $flag "*) ;; *) missing="$missing $flag" && break ;; esac
+    done <<<"$cpu_lines"
+  done
+  [ -n "$missing" ] || return 0
+  echo "FAIL: Aura requires an x86-64-v3 CPU (AVX2, BMI1, BMI2, FMA, MOVBE, F16C, LZCNT); missing:${missing}." >&2
+  return 1
+}
+
 preflight_hw() {
   if [ "${AURA_INSTALL_SKIP_HW:-0}" = "1" ]; then
     echo "WARN: skipping hardware preflight because AURA_INSTALL_SKIP_HW=1" >&2
@@ -150,27 +178,19 @@ preflight_hw() {
   mem_kib="$(ram_kib)"
   free_kib="$(disk_free_kib "$INSTALL_DIR")"
 
-  # 14 GiB, and every step down was forced by a measurement, not by taste. ram_kib reports
-  # MemTotal, which is installed RAM MINUS firmware, kernel and integrated-GPU reservations,
-  # so a 16 GB box never reports 16 GiB: the original 16 GiB floor refused every machine it
-  # was written to admit, on every hardware, always. 15 GiB then refused the reference
-  # appliance itself -- a GEEKOM Mini Air12 with 16 GB reports MemTotal 15610852 KiB =
-  # 14.8877 GiB, which is 117788 KiB short (measured 2026-09-04). A floor that rejects the
-  # very box the footprint was measured on protects nothing.
-  # The headroom is real because the appliance runs NO local LLM: EmbeddingGemma-300M is
-  # the only model it loads, so the ~6.7 GB GGUF the floor was originally sized around is
-  # never resident. Do not raise this back without a box that actually fails at 14.
-  # What the floor is protecting is also smaller than it looks: `docker compose up -d` with
-  # no profile leaves aura-llm (the ~6.7 GB local GGUF), aura-ocr-vl and the observability
-  # trio switched off, and the whole default stack was measured at 7 GB with STT and TTS
-  # running (2026-09-02, operator's 16 GB mini PC). Whether the floor could go lower still
-  # is a separate question needing a measurement under ingestion load, not at rest.
+  # 14 GiB, each step down forced by a measurement. ram_kib reports MemTotal, installed RAM
+  # minus firmware, kernel and integrated-GPU reservations: 16 GiB refused every 16 GB box, and
+  # 15 GiB the reference appliance itself (a GEEKOM Mini Air12 reports 15610852 KiB, measured
+  # 2026-09-04). The default stack runs no local LLM, EmbeddingGemma-300M is its only model,
+  # and it measured 7 GB with STT and TTS (2026-09-02). Do not raise this without a box that
+  # fails at 14; lowering it needs a measurement under ingestion load, not at rest.
   hard_mem=$((14 * 1024 * 1024))
   warn_mem=$((32 * 1024 * 1024))
   hard_disk=$((20 * 1024 * 1024))
   warn_disk=$((50 * 1024 * 1024))
 
   failed=0
+  preflight_cpu || failed=1
   if [ "$cpus" -lt 4 ]; then
     echo "FAIL: Aura requires at least 4 CPU cores; found ${cpus}." >&2
     failed=1
@@ -237,11 +257,10 @@ install_docker() {
   }
 }
 
-# The artifact (scripts/build_installer.sh) unpacks the payload beside this script and
-# points AURA_PAYLOAD_DIR at it, so an appliance install fetches nothing: the files it
-# used to pull from a MOVING git ref, as root, travel with the installer instead. Unset --
-# a repo checkout, or curl | bash -- keeps the network branch, so both entry points still
-# work from one implementation.
+# The artifact (scripts/build_installer.sh) unpacks the payload beside this script and points
+# AURA_PAYLOAD_DIR at it, so an appliance install fetches nothing: the files it used to pull, as
+# root, from a MOVING git ref travel with the installer. Unset (a repo checkout, or curl | bash),
+# the network branch runs, so both entry points share one implementation.
 download_file() {
   src="$1"
   dst="$2"
@@ -260,13 +279,11 @@ download_file() {
   readable_by_sidecars "$dst"
 }
 
-# The payload is configuration, never a secret (those live in .env, 0600), and the sidecars
-# read it as their own non-root users: prometheus as nobody, grafana as 472, tempo as 10001.
-# The npx path runs this installer under a restrictive umask, so a plain cp left every file
-# 0600 and prometheus crash-looping on "permission denied" (measured 2026-09-10); cp over an
-# existing file keeps its old mode, so a re-run has to set it rather than inherit it.
-# Directories are walked for relative paths only: the installer works inside INSTALL_DIR,
-# and walking an absolute path would end at /tmp or / and strip their bits as root.
+# The payload is configuration, never a secret (.env holds those, 0600), read by the sidecars as
+# their own non-root users (prometheus as nobody, grafana 472, tempo 10001). Under the npx umask
+# a plain cp left every file 0600 and prometheus crash-looping on "permission denied"
+# (2026-09-10), and cp over an existing file keeps its mode, so a re-run sets it. Only relative
+# directories are walked: an absolute path would end at /tmp or / and strip their bits as root.
 readable_by_sidecars() {
   chmod 0644 "$1"
   case "$1" in /*) return 0 ;; esac

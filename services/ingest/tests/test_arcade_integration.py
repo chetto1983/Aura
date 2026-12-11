@@ -12,8 +12,8 @@ identities.
 
 Run (rebuild first -- a new module is invisible to the image until then):
     docker build -t aura-ingest:local -f docker/aura-ingest/Dockerfile .
-    PW=$(docker inspect aura-arcadedb --format '{{range .Config.Env}}{{println .}}{{end}}' \
-        | grep -oP '(?<=rootPassword=)\\S+')
+    PW=$(docker inspect aura-ingest --format '{{range .Config.Env}}{{println .}}{{end}}' \
+        | grep -oP '(?<=^ARCADEDB_PASSWORD=)\\S+')
     MSYS_NO_PATHCONV=1 docker run --rm -i --network aura_default \
         -e ARCADEDB_PASSWORD="$PW" --entrypoint python aura-ingest:local \
         -m pytest /app/ingest/tests/test_arcade_integration.py -v

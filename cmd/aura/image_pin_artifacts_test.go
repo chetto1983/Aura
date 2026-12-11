@@ -103,12 +103,15 @@ func checkLlamaVariant(t *testing.T, rel, ref, variant string, variants map[stri
 // Q2). The shape is the contract, not the version, so a correct bump stays green. Postgres is
 // held to 18: a major is a data-directory upgrade (pg_upgrade), never a pin change, and CI starts
 // on a fresh volume, so nothing else would turn a 19.x PR red if the dependabot.yml ignore missed.
+// ArcadeDB runs its native image: tag.rb at 2e9740c20 reads 26.12.1-native as version 26.12.1
+// with suffix -native, and compares it only with another -native tag, so a release moves the pin
+// and never swaps it for the JVM image (measured 2026-12-11).
 func TestComposePinsDependabotCanMove(t *testing.T) {
 	compose := readProjectFile(t, repoRootForTest(t), "compose.yaml")
 	for repo, shape := range map[string]string{
 		"ghcr.io/searxng/searxng": `^ghcr\.io/searxng/searxng:latest@sha256:[0-9a-f]{64}$`,
 		"postgres":                `^postgres:18\.\d+-alpine@sha256:[0-9a-f]{64}$`,
-		"arcadedata/arcadedb":     `^arcadedata/arcadedb:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$`,
+		"arcadedata/arcadedb":     `^arcadedata/arcadedb:\d+\.\d+\.\d+-native@sha256:[0-9a-f]{64}$`,
 		"willfarrell/autoheal":    `^willfarrell/autoheal:latest@sha256:[0-9a-f]{64}$`,
 	} {
 		refs := composeImages(compose, repo)

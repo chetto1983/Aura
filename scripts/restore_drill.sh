@@ -139,13 +139,21 @@ PY
   arcade_http_post "$ARCADE_URL/api/v1/$endpoint/$database" "$response_file"
 }
 
+# arcade_sh SCRIPT [ARG] runs SCRIPT in the ArcadeDB container with ARG, by default the drill's
+# database, as $1. The native image links only BusyBox's sh, wget, cat, grep, ls, ps, tail, df
+# and du, so find, sort, stat and rm are called as `busybox <applet>`, which the JVM image
+# (Alpine) answers too.
+arcade_sh() {
+  "$DOCKER" compose exec -T "$ARCADE_SERVICE" sh -eu -c "$1" sh "${2:-$ARCADE_DATABASE}"
+}
+
 arcade_latest_archive() {
-  "$DOCKER" compose exec -T "$ARCADE_SERVICE" sh -eu -c '
+  arcade_sh '
     if [ -d "backups/$1" ]; then
-      find "backups/$1" -maxdepth 1 -type f -name "$1-backup-*.zip" -print 2>/dev/null \
-        | sort | tail -n 1
+      busybox find "backups/$1" -maxdepth 1 -type f -name "$1-backup-*.zip" -print 2>/dev/null \
+        | busybox sort | tail -n 1
     fi
-  ' sh "$ARCADE_DATABASE" | tr -d '\r'
+  ' | tr -d '\r'
 }
 
 SIDECAR_SOURCE_VOLUME=""
@@ -178,8 +186,7 @@ cleanup() {
     arcade_server_command "drop database $ARCADE_DATABASE" >/dev/null 2>&1
   fi
   if [ "$ARCADE_BACKUP_OWNED" = "1" ]; then
-    "$DOCKER" compose exec -T "$ARCADE_SERVICE" sh -eu -c \
-      'rm -rf -- "backups/$1"' sh "$ARCADE_DATABASE" >/dev/null 2>&1
+    arcade_sh 'busybox rm -rf -- "backups/$1"' >/dev/null 2>&1
   fi
   rm -rf "$WORK_DIR"
 }
@@ -287,8 +294,7 @@ echo "==> DR plane 3/4: Garage authenticated export/delete/restore"
   --output "$WORK_DIR/garage.json"
 
 echo "==> DR plane 4/4: ArcadeDB tenant backup -> drop -> native restore"
-if "$DOCKER" compose exec -T "$ARCADE_SERVICE" sh -eu -c \
-  'test -e "databases/$1" || test -e "backups/$1"' sh "$ARCADE_DATABASE"; then
+if arcade_sh 'test -e "databases/$1" || test -e "backups/$1"'; then
   echo "restore drill: disposable ArcadeDB target already exists" >&2
   exit 1
 fi
@@ -317,8 +323,7 @@ if [ -z "$ARCADE_ARCHIVE" ]; then
   exit 1
 fi
 read -r ARCADE_ARCHIVE_BYTES ARCADE_SNAPSHOT_EPOCH < <(
-  "$DOCKER" compose exec -T "$ARCADE_SERVICE" sh -eu -c \
-    'stat -c "%s %Y" "$1"' sh "$ARCADE_ARCHIVE" | tr -d '\r'
+  arcade_sh 'busybox stat -c "%s %Y" "$1"' "$ARCADE_ARCHIVE" | tr -d '\r'
 )
 if [ "$ARCADE_ARCHIVE_BYTES" -lt 1 ]; then
   echo "restore drill: ArcadeDB backup archive is empty" >&2
@@ -355,8 +360,7 @@ fi
 
 arcade_server_command "drop database $ARCADE_DATABASE" "$WORK_DIR/arcadedb-final-drop.json"
 ARCADE_DATABASE_OWNED=0
-"$DOCKER" compose exec -T "$ARCADE_SERVICE" sh -eu -c \
-  'rm -rf -- "backups/$1"' sh "$ARCADE_DATABASE"
+arcade_sh 'busybox rm -rf -- "backups/$1"'
 ARCADE_BACKUP_OWNED=0
 python3 - "$WORK_DIR/arcadedb.json" \
   "$((ARCADE_SNAPSHOT_EPOCH - ARCADE_FIXTURE_EPOCH))" "$ARCADE_RTO_MS" \

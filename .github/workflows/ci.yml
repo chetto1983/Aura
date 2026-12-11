@@ -540,8 +540,8 @@ jobs:
       AURA_ARCADEDB_TENANT_SECRET: "0000000000000000000000000000000000000000000000000000000000000d1"
       # The arcadedb_integration memory plane (D-10/D-11) — read directly by the new
       # two_identity_memory_harness_test.go through musrEnvOrSkip. ARCADEDB_ADMIN_USER's
-      # password is ARCADEDB_PASSWORD above (root's password, per compose.yaml's
-      # JAVA_OPTS -Darcadedb.server.rootPassword); no separate ARCADEDB_ADMIN_PASSWORD
+      # password is ARCADEDB_PASSWORD above (root's password, per the arcadedb service's
+      # `command:` -Darcadedb.server.rootPassword); no separate ARCADEDB_ADMIN_PASSWORD
       # name is needed because the harness falls back to ARCADEDB_PASSWORD when it is unset.
       ARCADEDB_URL: http://127.0.0.1:2480
       ARCADEDB_DATABASE: aura_memory
@@ -928,7 +928,7 @@ jobs:
         # comment on the arcadedb service in compose.yaml — the bracketed-credential form
         # writes `"aura_memory":[null]` into root's server-users entry and SHADOWS its own
         # `"*":["admin"]`, locking root out of the database it just created), and reproducing
-        # that JAVA_OPTS by hand in a `services:` block is how that footgun comes back.
+        # those settings by hand in a `services:` block is how that footgun comes back.
         # Composing keeps CI on the operator's exact server configuration.
         run: docker compose up -d arcadedb
 

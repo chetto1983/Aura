@@ -68,8 +68,8 @@ for c in aura-postgres aura-arcadedb aura-garage aura-llama-embed aura-ingest; d
   fi
 done
 
-arcade_pw="$(docker inspect aura-arcadedb --format '{{range .Config.Env}}{{println .}}{{end}}' \
-  | grep -oP '(?<=rootPassword=)\S+')"
+# Root's password is .env's ARCADEDB_PASSWORD, which compose hands to aura-ingest as is.
+arcade_pw="$(ingest_container_env ARCADEDB_PASSWORD)"
 settings_db_url="$(ingest_container_env AURA_DB_URL)"
 
 scratch="$(mktemp -d)"

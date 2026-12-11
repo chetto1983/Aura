@@ -31,8 +31,8 @@ if ! docker run --rm --add-host host.docker.internal:host-gateway --entrypoint p
   exit 1
 fi
 
-arcade_password="$(docker inspect aura-arcadedb --format '{{range .Config.Env}}{{println .}}{{end}}' \
-  | grep -oP '(?<=rootPassword=)\S+')"
+# Root's password is .env's ARCADEDB_PASSWORD, which compose hands to aura-ingest as is.
+arcade_password="$(ingest_container_env ARCADEDB_PASSWORD)"
 postgres_password="$(docker inspect aura-postgres --format '{{range .Config.Env}}{{println .}}{{end}}' \
   | grep -oP '(?<=POSTGRES_PASSWORD=)\S+')"
 tenant_secret="$(docker inspect aura --format '{{range .Config.Env}}{{println .}}{{end}}' \

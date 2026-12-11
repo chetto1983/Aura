@@ -122,12 +122,10 @@ trap teardown EXIT
 disposable_stack_bring_up_local "$DB" "$PG_PASSWORD" "$PG_CONTAINER" "$PG_PORT"
 disposable_stack_export_env "$PG_PASSWORD"
 
-# compose.yaml's own JAVA_OPTS form: the empty brackets after the database name are
-# load-bearing (see the arcadedb-integration-test job in ci.yml).
-docker run -d --rm --name "$ARCADE" -p "127.0.0.1:$ARCADE_PORT:2480" \
-  -e ARCADEDB_OPTS_MEMORY="-Xms256M -Xmx768M" \
-  -e JAVA_OPTS="-Darcadedb.server.rootPassword=$ARCADE_PASSWORD -Darcadedb.server.defaultDatabases=aura_memory[]" \
-  "$ARCADE_IMAGE" >/dev/null
+# compose.yaml runs the native image, which takes its settings as trailing -D arguments; the
+# empty brackets after the database name are load-bearing (see the arcadedb service there).
+docker run -d --rm --name "$ARCADE" -p "127.0.0.1:$ARCADE_PORT:2480" --memory 3g "$ARCADE_IMAGE" \
+  "-Darcadedb.server.rootPassword=$ARCADE_PASSWORD" "-Darcadedb.server.defaultDatabases=aura_memory[]" >/dev/null
 
 go build -o "$WORK/aura" ./cmd/aura
 docker build -q -f docker/aura-crm/Dockerfile -t "$CRM_IMAGE" . >/dev/null

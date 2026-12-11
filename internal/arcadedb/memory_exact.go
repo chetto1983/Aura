@@ -28,8 +28,9 @@ const reasonExactTermsFailed = "exact_terms_failed"
 //
 // Each statement reads the memory's whole candidate cap, not the caller's share of it: under
 // EnglishAnalyzer the engine also returns a phrase stemmed or with another stop word in a stop
-// word's place (document_exact.go), and those records share the pool with the carriers. A statement that fails costs its own kind only, as in rankRecallKinds; the error
-// joins every failure.
+// word's place (document_exact.go), and those records share the pool with the carriers. A
+// statement that fails costs its own kind only, as in rankRecallKinds; the error joins every
+// failure.
 func (c *Client) exactMemoryRIDs(
 	ctx context.Context, statements []string, params map[string]any, excluded []string, terms []ExactTerm,
 ) ([]recallRankedRID, error) {
@@ -108,7 +109,9 @@ func recallTexts(rid string, facts map[string]FactHit, turns map[string]Conversa
 
 // exactFactsFirst puts first the facts that carry every exact term of query: those hits already
 // holds, in its order, then those only the exact lane found. The rest of hits follow, to limit.
-func (c *Client) exactFactsFirst(ctx context.Context, query string, hits []FactHit, limit int, asOf time.Time) ([]FactHit, error) {
+func (c *Client) exactFactsFirst(
+	ctx context.Context, query string, hits []FactHit, limit int, asOf time.Time,
+) ([]FactHit, error) {
 	terms := QueryExactTerms(query)
 	if len(terms) == 0 {
 		return hits, nil

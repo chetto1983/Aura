@@ -42,7 +42,8 @@ MCP_RECORD=mcp_sidecars.recorded
 # AURA_PIM_EXTERNAL_BASE_URL went on 2026-09-23: Aura now tells the PIM sidecar the cockpit
 # origin on every Google connect and serves the callback itself. AURA_PIM_MCP_IMAGE and
 # AURA_WHATSAPP_MCP_IMAGE went when those sidecars moved to compose pins (2026-11-24, 2026-11-30).
-RETIRED_ENV_KEYS=(POSTGRES_IMAGE AURA_EMBED_IMAGE AURA_EMBED_MODEL_PATH AURA_EMBED_MODEL_URL AURA_EMBED_DIMENSIONS AURA_OTEL_ENDPOINT AURA_PIM_EXTERNAL_BASE_URL AURA_PIM_MCP_IMAGE AURA_WHATSAPP_MCP_IMAGE)
+# ARCADEDB_OPTS_MEMORY went with ArcadeDB's JVM: the native image sizes its heap from mem_limit.
+RETIRED_ENV_KEYS=(POSTGRES_IMAGE AURA_EMBED_IMAGE AURA_EMBED_MODEL_PATH AURA_EMBED_MODEL_URL AURA_EMBED_DIMENSIONS AURA_OTEL_ENDPOINT AURA_PIM_EXTERNAL_BASE_URL AURA_PIM_MCP_IMAGE AURA_WHATSAPP_MCP_IMAGE ARCADEDB_OPTS_MEMORY)
 # Services refreshed after aura: the repo-built ones on the edge channel's moving tags, and the
 # three forks (aura-pim-mcp, whatsapp, aura-gofer) on compose.yaml's release pins. The CRM's
 # worker and scheduler follow aura-crm, which migrates its database when it starts.

@@ -687,22 +687,30 @@ services:
   # Retrieval is full-text + graph, with an optional dense leg over the sidecar
   # embedder (LSM_VECTOR + vector.fuse); see internal/arcadedb/memory_vector.go.
   arcadedb:
-    # Stable 26.12.1 on the JVM, pinned BY the multi-arch index DIGEST as well as the tag,
-    # so a re-pushed tag cannot change the running engine between two `up` runs with no
-    # commit to show for it.
+    # Stable 26.12.1, the NATIVE image (GraalVM native-image), pinned BY the multi-arch index
+    # DIGEST as well as the tag, so a re-pushed tag cannot change the running engine between two
+    # `up` runs with no commit to show for it.
+    #
+    # Why native: the same release in a fraction of the JVM's memory, with Aura's live tiers,
+    # the ingest suite and a real volume giving the JVM's results:
+    # docs/superpowers/verification/2026-12-10-arcadedb-26-12-1-phase-a.md (Task 2).
+    # On amd64 it needs an x86-64-v3 CPU (AVX2, BMI1, BMI2, FMA, MOVBE, F16C, LZCNT) and exits at
+    # start on less; scripts/install.sh refuses such a CPU, the updater does not check.
+    # The way back is a revert of the commit that moved this pin to native, which restores the
+    # JVM image of the same release and its JAVA_OPTS; each runtime opens a volume the other wrote:
+    # arcadedata/arcadedb:26.12.1@sha256:6d1f66511614d59c8d696963eefb6be176bc65d23986df2c66d99871c02f4892
     #
     # Why 26.12.1: it is the floor. Before it a database user can take the server's root
     # (GHSA-m99h-3c3g-34cp, GHSA-xmq5-3f86-h8rf, GHSA-8r6v-x3ch-hxmr), and every identity is
     # a database user on its own database, so internal/arcadedb/admin.go refuses anything
-    # older. On Aura's live tiers it gives the same results as 26.11.1, test by test:
-    # docs/superpowers/verification/2026-12-10-arcadedb-26-12-1-phase-a.md.
-    # The way back: 26.12.1 relabels each database's dictionary to format 2, which 26.11.1
-    # refuses to open. With the server stopped, renaming every
+    # older. On Aura's live tiers it gives the same results as 26.11.1, test by test (that file).
+    # The way back to 26.11.1: 26.12.1 relabels each database's dictionary to format 2, which
+    # 26.11.1 refuses to open. With the server stopped, renaming every
     # databases/*/dictionary.*.v2.dict to .v1.dict opens the volume on 26.11.1 with the
-    # records 26.12.1 wrote. An archive 26.12.1 takes restores on 26.11.1 only after the same
-    # rename inside it; a failed restore leaves a directory that stops the next boot.
-    # The native image and the `where` filter stay with phase A's Tasks 2 and 3:
-    # docs/superpowers/plans/2026-12-10-arcadedb-26-12-1-phase-a.md.
+    # records 26.12.1 wrote. On 26.11.1, `restore database` of an archive taken by 26.12.1
+    # answers 500 and leaves its extracted directory, which stops the next boot until removed;
+    # that directory opened once renamed the same way. Renaming inside the archive was not
+    # measured.
     #
     # Why 26.11.1 before it: the newest release then. It opened a memory database written by
     # 26.10.2 with the same records, vector neighbours and full-text answers, one way only:
@@ -713,10 +721,10 @@ services:
     # of nothing:
     # docs/superpowers/verification/2026-10-23-cocoindex-neo4j-connector-and-arcadedb-26-10-2.md.
     #
-    # Why 26.10.1 was the floor before 26.12.1: it patches four advisories that reach 26.9.1, among them the critical
-    # GHSA-h2j4-28h8-cj5v (Gremlin scripting with no authorization check, remote code
-    # execution by ANY authenticated user). Every identity here authenticates as its own
-    # scoped user, so on 26.9.1 one tenant's credential was a path to the whole server.
+    # Why 26.10.1 was the floor before 26.12.1: it patches four advisories that reach 26.9.1,
+    # among them the critical GHSA-h2j4-28h8-cj5v (Gremlin scripting with no authorization
+    # check, remote code execution by ANY authenticated user). Every identity here authenticates
+    # as its own scoped user, so on 26.9.1 one tenant's credential was a path to the whole server.
     # It also stops a `vector.neighbors` filter that matches nothing from silently
     # searching without the filter (#8959).
     #
@@ -729,21 +737,24 @@ services:
     # §"Searching Vectors Not Yet in the Graph"). Ungrouped searches — which is what
     # memory recall in memory_vector.go issues — always scored the delta buffer and
     # were never affected.
-    image: arcadedata/arcadedb:26.12.1@sha256:6d1f66511614d59c8d696963eefb6be176bc65d23986df2c66d99871c02f4892
+    image: arcadedata/arcadedb:26.12.1-native@sha256:3e66b3fa4cfd5657d43bd80a0536bbf5344541a3362ae3d9beb513d3e0b035b1
     container_name: aura-arcadedb
     restart: unless-stopped
+    # The whole heap policy. The native binary has no ARCADEDB_OPTS_MEMORY: it sizes its heap
+    # from this limit, and reported a 2.40 GiB maximum (ramHeapMax) under 3 GB.
+    # Measured under it on 2026-12-11: a 62-minute write+search soak peaked at 826 MiB
+    # (heap 709 MiB) and a 34-document ingest at 204 MiB, with no OOM kill. The heap's
+    # 5-minute floor rose by a fitted 153 MiB/h under load; whether it levels off is open
+    # (upstream #13737). The numbers are in the 2026-12-10 phase A verification file.
     mem_limit: 3g
-    environment:
-      # This default is the whole heap policy. bin/server.sh passes the variable through
-      # verbatim; left empty, 26.11.1 runs ZGC with MaxRAMPercentage=75, up to 2.25 GiB
-      # under mem_limit. ZGC holds what a load took for about 10 minutes, then returns it in
-      # steps, so the container must carry that peak, not just the idle figure.
-      # 768 MiB with a small initial heap, as server.sh advises for low-footprint setups:
-      # on Aura's arcadedb_integration tier plus a 20,000-fact bench it passed everything,
-      # with no OutOfMemoryError and latency equal to -Xms2G -Xmx2G within noise, idling at
-      # 359 MiB and peaking at 970 MiB against 2.12 and 2.23 GiB for the fixed 2 GB heap:
-      # docs/superpowers/verification/2026-11-12-arcadedb-jvm-heap-cap.md.
-      ARCADEDB_OPTS_MEMORY: ${ARCADEDB_OPTS_MEMORY:--Xms256M -Xmx768M}
+    # The native image has no bin/server.sh to read JAVA_OPTS: the binary is the entrypoint and
+    # takes every setting as a trailing -D argument, which it reads like a JVM system property
+    # (upstream's docs/native-image.md, "Running the container"). It rejects none, so a typo is
+    # a setting silently not applied: the verification file above checks that each took effect.
+    # The root password now shows in `docker inspect`'s .Config.Cmd where JAVA_OPTS showed it
+    # in .Config.Env, the same exposure to the same readers.
+    command:
+      - -Darcadedb.server.rootPassword=${ARCADEDB_PASSWORD:?ARCADEDB_PASSWORD required in .env}
       # The EMPTY brackets are load-bearing, both of them (measured on 26.7.3, 2026-07-31):
       #   `…defaultDatabases=aura_memory`              boots clean, logs nothing, creates NOTHING.
       #   `…defaultDatabases=aura_memory[root:$pw]`    creates the database AND writes
@@ -752,9 +763,15 @@ services:
       #       ("User 'root' is not allowed to update schema", 403, on the first DDL).
       #   `…defaultDatabases=aura_memory[]`            creates it and grants nothing extra,
       #       so root's wildcard admin still applies. This is the only correct form.
-      # The Bolt plugin ships in the image (lib/arcadedb-bolt-*.jar) but loads only when
-      # enlisted here, and it is LOAD-BEARING: it is how CocoIndex writes. The library's
-      # stock `cocoindex.connectors.neo4j` is a full target (mount_table_target,
+      - -Darcadedb.server.defaultDatabases=${ARCADEDB_DATABASE:-aura_memory}[]
+      # The root-only HTTP restore command must read archives from the separately mounted
+      # backup volume during the production DR drill. ArcadeDB 26.7.3 denies file:// restore
+      # sources unless this is explicit. Port 2480 remains loopback-only and non-root users
+      # still cannot call server restore/import commands.
+      - -Darcadedb.server.restoreImportAllowLocalUrls=true
+      # The Bolt plugin is built into the image but loads only when enlisted here, and it is
+      # LOAD-BEARING: it is how CocoIndex writes. The library's stock
+      # `cocoindex.connectors.neo4j` is a full target (mount_table_target,
       # mount_relation_target, ConnectionFactory) and it speaks Bolt, so enlisting the
       # plugin is what buys us the ingestion target for free. Drop it and the sidecar needs
       # a bespoke writer — the exact thing amendment #118 exists to stop.
@@ -767,15 +784,7 @@ services:
       #
       # Documented Bolt deltas are narrow — RID/UUID arrive as strings, BigDecimal
       # down-converts to double, auth `none` is always rejected.
-      # The root-only HTTP restore command must read archives from the separately mounted
-      # backup volume during the production DR drill. ArcadeDB 26.7.3 denies file:// restore
-      # sources unless this is explicit. Port 2480 remains loopback-only and non-root users
-      # still cannot call server restore/import commands.
-      JAVA_OPTS: >-
-        -Darcadedb.server.rootPassword=${ARCADEDB_PASSWORD:?ARCADEDB_PASSWORD required in .env}
-        -Darcadedb.server.defaultDatabases=${ARCADEDB_DATABASE:-aura_memory}[]
-        -Darcadedb.server.restoreImportAllowLocalUrls=true
-        -Darcadedb.server.plugins=Bolt:com.arcadedb.bolt.BoltProtocolPlugin
+      - -Darcadedb.server.plugins=Bolt:com.arcadedb.bolt.BoltProtocolPlugin
     ports:
       - "127.0.0.1:2480:2480"
       - "127.0.0.1:${ARCADEDB_BOLT_PORT:-7687}:7687"
@@ -798,7 +807,8 @@ services:
     healthcheck:
       # /api/v1/ready answers 204 unauthenticated; every other endpoint needs credentials,
       # so it is the only probe that does not bake the root password into the compose file.
-      # The image has wget and nc, but no curl and no bash.
+      # The native image links only BusyBox's sh, wget, cat, grep, ls, ps, tail, df and du
+      # (#11546): no curl, no bash, no nc. Any other applet is `busybox <applet>`.
       test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:2480/api/v1/ready || exit 1"]
       interval: 10s
       timeout: 5s
