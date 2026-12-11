@@ -26,8 +26,9 @@
 #   (it.json, flowforge.php, custom-fields.php, filament required-mark, email-change-verification).
 #   v3.17.0 (2026-12-11), through v3.16.0: aura.patch still applies clean, though upstream moved
 #   CustomFieldOptionPlan::displayRows (list rows become badges) and lang/*.json; app/Mcp is
-#   untouched, so the 39 tools stand. The rest is Relaticle's own chat, docs and Cloud. Upstream
-#   lang/it.json gained 25 chat status lines the overlay's it.json lacks: merge them when the pin moves.
+#   untouched, so the 39 tools stand. The rest is Relaticle's own chat, docs and Cloud. The pin
+#   moved to it the same day: the overlay's it.json took upstream's 25 new chat status lines, and
+#   overlay/lang dropped the 93 files upstream now ships identical.
 # autoheal: the source of willfarrell/autoheal:latest, which compose.yaml pins by digest. The image
 #   is rebuilt daily, so Dependabot's digest PRs carry no source change; a move of main is a change
 #   to the script that holds the Docker socket, and it is read before the pin moves with it.

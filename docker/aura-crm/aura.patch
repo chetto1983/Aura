@@ -450,7 +450,7 @@ index fae97939a..f594d4155 100644
          };
      }
 diff --git a/app/Support/CustomFieldOptionPlan.php b/app/Support/CustomFieldOptionPlan.php
-index 9aceeed29..208ce7eed 100644
+index 5ca2fef63..094728c47 100644
 --- a/app/Support/CustomFieldOptionPlan.php
 +++ b/app/Support/CustomFieldOptionPlan.php
 @@ -20,8 +20,10 @@
@@ -605,7 +605,7 @@ index 9aceeed29..208ce7eed 100644
          }
  
          if ($added !== []) {
-@@ -401,7 +440,7 @@ private function changeSummary(): string
+@@ -410,7 +449,7 @@ private function changeSummary(): string
              $key = match (true) {
                  ! $target['option'] instanceof CustomFieldOption => 'added',
                  $target['option']->name !== $target['name'] => 'renamed',
@@ -614,7 +614,7 @@ index 9aceeed29..208ce7eed 100644
                  default => null,
              };
  
-@@ -502,7 +541,7 @@ private static function colorEntry(string $color): array
+@@ -511,7 +550,7 @@ private static function colorEntry(string $color): array
      }
  
      /**
@@ -623,7 +623,7 @@ index 9aceeed29..208ce7eed 100644
       */
      private static function changesCelebration(array $target): bool
      {
-@@ -512,7 +551,25 @@ private static function changesCelebration(array $target): bool
+@@ -521,7 +560,25 @@ private static function changesCelebration(array $target): bool
      }
  
      /**
@@ -650,7 +650,7 @@ index 9aceeed29..208ce7eed 100644
       */
      private static function recolors(array $target): bool
      {
-@@ -522,7 +579,7 @@ private static function recolors(array $target): bool
+@@ -531,7 +588,7 @@ private static function recolors(array $target): bool
      }
  
      /**
@@ -659,7 +659,7 @@ index 9aceeed29..208ce7eed 100644
       */
      private static function turnsOnColors(CustomField $field, array $targets): bool
      {
-@@ -537,6 +594,14 @@ private function confettiRow(string $name, bool $on): array
+@@ -546,6 +603,14 @@ private function confettiRow(string $name, bool $on): array
          return ['label' => __('Confetti'), 'value' => $name.': '.($on ? __('On') : __('Off'))];
      }
  
@@ -674,7 +674,7 @@ index 9aceeed29..208ce7eed 100644
      private function colorRow(string $name, string $color): string
      {
          return $name.': '.(OptionColor::tryFrom($color)?->label() ?? $color);
-@@ -579,7 +644,7 @@ private static function targetIndexByName(array $options, string $name): ?int
+@@ -588,7 +653,7 @@ private static function targetIndexByName(array $options, string $name): ?int
      }
  
      /**
@@ -683,7 +683,7 @@ index 9aceeed29..208ce7eed 100644
       */
      private static function targetIndex(array $targets, mixed $reference): ?int
      {
-@@ -617,7 +682,7 @@ private static function changedSinceProposal(CustomField $field): string
+@@ -626,7 +691,7 @@ private static function changedSinceProposal(CustomField $field): string
  
      /**
       * @param  Collection<string, CustomFieldOption>  $current
@@ -692,7 +692,7 @@ index 9aceeed29..208ce7eed 100644
       */
      private static function keepsDone(Collection $current, array $targets): bool
      {
-@@ -638,7 +703,7 @@ private static function keepsDone(Collection $current, array $targets): bool
+@@ -647,7 +712,7 @@ private static function keepsDone(Collection $current, array $targets): bool
  
      /**
       * @param  Collection<string, CustomFieldOption>  $current
@@ -701,7 +701,7 @@ index 9aceeed29..208ce7eed 100644
       */
      private static function sameList(CustomField $field, Collection $current, array $targets): bool
      {
-@@ -655,6 +720,6 @@ private static function sameList(CustomField $field, Collection $current, array
+@@ -664,6 +729,6 @@ private static function sameList(CustomField $field, Collection $current, array
              $targets,
          );
  
@@ -746,7 +746,7 @@ index cfd8915e3..54af350d5 100644
 +    ],
  ];
 diff --git a/lang/de.json b/lang/de.json
-index df8eddf1d..0f0cb5931 100644
+index feb766464..394b875cc 100644
 --- a/lang/de.json
 +++ b/lang/de.json
 @@ -1,10 +1,14 @@
@@ -794,7 +794,7 @@ index df8eddf1d..0f0cb5931 100644
      "Cannot edit: pending approval": "Bearbeiten nicht möglich: Genehmigung ausstehend",
      "Cannot edit: sending too fast": "Bearbeiten nicht möglich: zu schnelles Senden",
      "Cannot regenerate: pending approval": "Neu generieren nicht möglich: Genehmigung ausstehend",
-@@ -237,7 +249,14 @@
+@@ -240,7 +252,14 @@
      "Error :status: :text": "Fehler :status: :text",
      "Every change is left out; there is nothing to approve": "Alle Änderungen sind weggelassen. Es gibt nichts zu genehmigen.",
      "Feedback details": "Details zum Feedback",
@@ -809,7 +809,7 @@ index df8eddf1d..0f0cb5931 100644
      "File column": "Spalte in der Datei",
      "File no longer available. Please re-upload.": "Die Datei ist nicht mehr verfügbar. Bitte laden Sie sie erneut hoch.",
      "Files up to 10 MB.": "Dateien bis 10 MB.",
-@@ -266,7 +285,12 @@
+@@ -270,7 +289,12 @@
      "Importing...": "Import läuft…",
      "In reply to": "Antwort auf",
      "Inaccurate": "Ungenau",
@@ -822,7 +822,7 @@ index df8eddf1d..0f0cb5931 100644
      "It was deleted after this conversation referenced it.": "Er wurde gelöscht, nachdem dieses Gespräch auf ihn verwiesen hat.",
      "Item index out of range": "Elementindex außerhalb des Bereichs",
      "Keep": "Behalten",
-@@ -372,6 +396,7 @@
+@@ -377,6 +401,7 @@
      "Other": "Sonstige",
      "Overwrite": "Überschreiben",
      "Own approval": "Eigene Genehmigung",
@@ -830,7 +830,7 @@ index df8eddf1d..0f0cb5931 100644
      "Password": "Passwort",
      "Pending Workspace Invitations": "Ausstehende Einladungen in den Arbeitsbereich",
      "People": "Personen",
-@@ -416,6 +441,7 @@
+@@ -421,6 +446,7 @@
      "Proposal awaiting your decision": "Vorschlag wartet auf Ihre Entscheidung",
      "Propose again": "Erneut vorschlagen",
      "Propose again: :summary": "Erneut vorschlagen: :summary",
@@ -838,7 +838,7 @@ index df8eddf1d..0f0cb5931 100644
      "Provider is busy, retrying (attempt :attempt of :max)…": "Der Anbieter ist ausgelastet, neuer Versuch (Versuch :attempt von :max)…",
      "Queued again": "Erneut eingeplant",
      "Queued email to": "E-Mail eingeplant an",
-@@ -556,6 +582,7 @@
+@@ -581,6 +607,7 @@
      "Switch conversation": "Gespräch wechseln",
      "Symbol": "Symbol",
      "System theme": "Systemdesign",
@@ -846,7 +846,7 @@ index df8eddf1d..0f0cb5931 100644
      "Task": "Aufgabe",
      "Tasks": "Aufgaben",
      "Tell us more (optional)": "Erzählen Sie uns mehr (optional)",
-@@ -578,6 +605,7 @@
+@@ -603,6 +630,7 @@
      "The options being removed are used by :count records in total. This assistant moves at most :max records in one approval.": "Die zu entfernenden Optionen werden insgesamt in :count Einträgen verwendet. Dieser Assistent verschiebt pro Genehmigung höchstens :max Einträge.",
      "The options being removed touch :count records in total. This assistant clears or moves at most :max records in one approval.": "Die zu entfernenden Optionen betreffen insgesamt :count Einträge. Dieser Assistent leert oder verschiebt pro Genehmigung höchstens :max Einträge.",
      "The options of \":field\" changed after this proposal. Ask for a fresh one.": "Die Optionen von „:field“ haben sich nach diesem Vorschlag geändert. Fordern Sie einen neuen an.",
@@ -855,7 +855,7 @@ index df8eddf1d..0f0cb5931 100644
      "The workspace's name and owner information.": "Name und Inhaberinformationen des Arbeitsbereichs.",
      "Then": "Dann",
 diff --git a/lang/en.json b/lang/en.json
-index d2f5d6c13..8f56a2147 100644
+index 205a73d5d..671cd776b 100644
 --- a/lang/en.json
 +++ b/lang/en.json
 @@ -1,10 +1,14 @@
@@ -903,7 +903,7 @@ index d2f5d6c13..8f56a2147 100644
      "Cannot edit: pending approval": "Cannot edit: pending approval",
      "Cannot edit: sending too fast": "Cannot edit: sending too fast",
      "Cannot regenerate: pending approval": "Cannot regenerate: pending approval",
-@@ -237,7 +249,14 @@
+@@ -240,7 +252,14 @@
      "Error :status: :text": "Error :status: :text",
      "Every change is left out; there is nothing to approve": "Every change is left out; there is nothing to approve",
      "Feedback details": "Feedback details",
@@ -918,7 +918,7 @@ index d2f5d6c13..8f56a2147 100644
      "File column": "File column",
      "File no longer available. Please re-upload.": "File no longer available. Please re-upload.",
      "Files up to 10 MB.": "Files up to 10 MB.",
-@@ -266,7 +285,12 @@
+@@ -270,7 +289,12 @@
      "Importing...": "Importing...",
      "In reply to": "In reply to",
      "Inaccurate": "Inaccurate",
@@ -931,7 +931,7 @@ index d2f5d6c13..8f56a2147 100644
      "It was deleted after this conversation referenced it.": "It was deleted after this conversation referenced it.",
      "Item index out of range": "Item index out of range",
      "Keep": "Keep",
-@@ -372,6 +396,7 @@
+@@ -377,6 +401,7 @@
      "Other": "Other",
      "Overwrite": "Overwrite",
      "Own approval": "Own approval",
@@ -939,7 +939,7 @@ index d2f5d6c13..8f56a2147 100644
      "Password": "Password",
      "Pending Workspace Invitations": "Pending Workspace Invitations",
      "People": "People",
-@@ -416,6 +441,7 @@
+@@ -421,6 +446,7 @@
      "Proposal awaiting your decision": "Proposal awaiting your decision",
      "Propose again": "Propose again",
      "Propose again: :summary": "Propose again: :summary",
@@ -947,7 +947,7 @@ index d2f5d6c13..8f56a2147 100644
      "Provider is busy, retrying (attempt :attempt of :max)…": "Provider is busy, retrying (attempt :attempt of :max)…",
      "Queued again": "Queued again",
      "Queued email to": "Queued email to",
-@@ -556,6 +582,7 @@
+@@ -581,6 +607,7 @@
      "Switch conversation": "Switch conversation",
      "Symbol": "Symbol",
      "System theme": "System theme",
@@ -955,7 +955,7 @@ index d2f5d6c13..8f56a2147 100644
      "Task": "Task",
      "Tasks": "Tasks",
      "Tell us more (optional)": "Tell us more (optional)",
-@@ -578,6 +605,7 @@
+@@ -603,6 +630,7 @@
      "The options being removed are used by :count records in total. This assistant moves at most :max records in one approval.": "The options being removed are used by :count records in total. This assistant moves at most :max records in one approval.",
      "The options being removed touch :count records in total. This assistant clears or moves at most :max records in one approval.": "The options being removed touch :count records in total. This assistant clears or moves at most :max records in one approval.",
      "The options of \":field\" changed after this proposal. Ask for a fresh one.": "The options of \":field\" changed after this proposal. Ask for a fresh one.",
@@ -964,7 +964,7 @@ index d2f5d6c13..8f56a2147 100644
      "The workspace's name and owner information.": "The workspace's name and owner information.",
      "Then": "Then",
 diff --git a/lang/es.json b/lang/es.json
-index c0259f092..fe43a5910 100644
+index f48b04b89..b79281a7d 100644
 --- a/lang/es.json
 +++ b/lang/es.json
 @@ -1,10 +1,14 @@
@@ -1012,7 +1012,7 @@ index c0259f092..fe43a5910 100644
      "Cannot edit: pending approval": "No se puede editar: pendiente de aprobación",
      "Cannot edit: sending too fast": "No se puede editar: envío demasiado rápido",
      "Cannot regenerate: pending approval": "No se puede regenerar: pendiente de aprobación",
-@@ -237,7 +249,14 @@
+@@ -240,7 +252,14 @@
      "Error :status: :text": "Error :status: :text",
      "Every change is left out; there is nothing to approve": "Todos los cambios están excluidos; no hay nada que aprobar",
      "Feedback details": "Detalles de los comentarios",
@@ -1027,7 +1027,7 @@ index c0259f092..fe43a5910 100644
      "File column": "Columna del archivo",
      "File no longer available. Please re-upload.": "El archivo ya no está disponible. Vuelva a subirlo.",
      "Files up to 10 MB.": "Archivos de hasta 10 MB.",
-@@ -266,7 +285,12 @@
+@@ -270,7 +289,12 @@
      "Importing...": "Importando…",
      "In reply to": "En respuesta a",
      "Inaccurate": "Inexacto",
@@ -1040,7 +1040,7 @@ index c0259f092..fe43a5910 100644
      "It was deleted after this conversation referenced it.": "Se eliminó después de que esta conversación lo mencionara.",
      "Item index out of range": "Índice del elemento fuera de rango",
      "Keep": "Conservar",
-@@ -372,6 +396,7 @@
+@@ -377,6 +401,7 @@
      "Other": "Otro",
      "Overwrite": "Sobrescribir",
      "Own approval": "Aprobación aparte",
@@ -1048,7 +1048,7 @@ index c0259f092..fe43a5910 100644
      "Password": "Contraseña",
      "Pending Workspace Invitations": "Invitaciones pendientes al espacio de trabajo",
      "People": "Personas",
-@@ -416,6 +441,7 @@
+@@ -421,6 +446,7 @@
      "Proposal awaiting your decision": "Propuesta pendiente de su decisión",
      "Propose again": "Proponer de nuevo",
      "Propose again: :summary": "Proponer de nuevo: :summary",
@@ -1056,7 +1056,7 @@ index c0259f092..fe43a5910 100644
      "Provider is busy, retrying (attempt :attempt of :max)…": "El proveedor está ocupado, reintentando (intento :attempt de :max)…",
      "Queued again": "En cola de nuevo",
      "Queued email to": "Correo electrónico en cola para",
-@@ -556,6 +582,7 @@
+@@ -581,6 +607,7 @@
      "Switch conversation": "Cambiar de conversación",
      "Symbol": "Símbolo",
      "System theme": "Tema del sistema",
@@ -1064,7 +1064,7 @@ index c0259f092..fe43a5910 100644
      "Task": "Tarea",
      "Tasks": "Tareas",
      "Tell us more (optional)": "Cuéntenos más (opcional)",
-@@ -578,6 +605,7 @@
+@@ -603,6 +630,7 @@
      "The options being removed are used by :count records in total. This assistant moves at most :max records in one approval.": "Las opciones que se quitan se usan en :count registros en total. Este asistente mueve como máximo :max registros por aprobación.",
      "The options being removed touch :count records in total. This assistant clears or moves at most :max records in one approval.": "Las opciones que se quitan afectan a :count registros en total. Este asistente borra o mueve como máximo :max registros por aprobación.",
      "The options of \":field\" changed after this proposal. Ask for a fresh one.": "Las opciones de \":field\" cambiaron después de esta propuesta. Pida una nueva.",
@@ -1073,7 +1073,7 @@ index c0259f092..fe43a5910 100644
      "The workspace's name and owner information.": "El nombre del espacio de trabajo y la información de su propietario.",
      "Then": "Luego",
 diff --git a/lang/fr.json b/lang/fr.json
-index 28d80efba..f78b666bd 100644
+index 00d67fe6b..0ed223f08 100644
 --- a/lang/fr.json
 +++ b/lang/fr.json
 @@ -1,10 +1,14 @@
@@ -1121,7 +1121,7 @@ index 28d80efba..f78b666bd 100644
      "Cannot edit: pending approval": "Modification impossible : approbation en attente",
      "Cannot edit: sending too fast": "Modification impossible : envoi trop rapide",
      "Cannot regenerate: pending approval": "Régénération impossible : approbation en attente",
-@@ -237,7 +249,14 @@
+@@ -240,7 +252,14 @@
      "Error :status: :text": "Erreur :status : :text",
      "Every change is left out; there is nothing to approve": "Toutes les modifications sont omises. Il n'y a rien à approuver.",
      "Feedback details": "Détails du retour",
@@ -1136,7 +1136,7 @@ index 28d80efba..f78b666bd 100644
      "File column": "Colonne du fichier",
      "File no longer available. Please re-upload.": "Le fichier n'est plus disponible. Veuillez le téléverser à nouveau.",
      "Files up to 10 MB.": "Fichiers jusqu'à 10 Mo.",
-@@ -266,7 +285,12 @@
+@@ -270,7 +289,12 @@
      "Importing...": "Import en cours…",
      "In reply to": "En réponse à",
      "Inaccurate": "Inexact",
@@ -1149,7 +1149,7 @@ index 28d80efba..f78b666bd 100644
      "It was deleted after this conversation referenced it.": "Cet enregistrement a été supprimé après que cette conversation y a fait référence.",
      "Item index out of range": "Index d'élément hors limites",
      "Keep": "Conserver",
-@@ -372,6 +396,7 @@
+@@ -377,6 +401,7 @@
      "Other": "Autre",
      "Overwrite": "Écraser",
      "Own approval": "Approbation séparée",
@@ -1157,7 +1157,7 @@ index 28d80efba..f78b666bd 100644
      "Password": "Mot de passe",
      "Pending Workspace Invitations": "Invitations à l'espace de travail en attente",
      "People": "Personnes",
-@@ -416,6 +441,7 @@
+@@ -421,6 +446,7 @@
      "Proposal awaiting your decision": "Proposition en attente de votre décision",
      "Propose again": "Proposer à nouveau",
      "Propose again: :summary": "Proposer à nouveau : :summary",
@@ -1165,7 +1165,7 @@ index 28d80efba..f78b666bd 100644
      "Provider is busy, retrying (attempt :attempt of :max)…": "Le fournisseur est occupé, nouvel essai (tentative :attempt sur :max)…",
      "Queued again": "Remis en file d'attente",
      "Queued email to": "E-mail mis en file d'attente pour",
-@@ -556,6 +582,7 @@
+@@ -581,6 +607,7 @@
      "Switch conversation": "Changer de conversation",
      "Symbol": "Symbole",
      "System theme": "Thème du système",
@@ -1173,7 +1173,7 @@ index 28d80efba..f78b666bd 100644
      "Task": "Tâche",
      "Tasks": "Tâches",
      "Tell us more (optional)": "Dites-nous-en plus (facultatif)",
-@@ -578,6 +605,7 @@
+@@ -603,6 +630,7 @@
      "The options being removed are used by :count records in total. This assistant moves at most :max records in one approval.": "Les options supprimées sont utilisées par :count enregistrements au total. Cet assistant déplace au plus :max enregistrements par approbation.",
      "The options being removed touch :count records in total. This assistant clears or moves at most :max records in one approval.": "Les options supprimées concernent :count enregistrements au total. Cet assistant efface ou déplace au plus :max enregistrements par approbation.",
      "The options of \":field\" changed after this proposal. Ask for a fresh one.": "Les options de « :field » ont changé après cette proposition. Demandez-en une nouvelle.",
