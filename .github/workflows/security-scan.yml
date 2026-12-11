@@ -7,6 +7,8 @@ name: Weekly security scan
 # - the Craft apps' shipped dependency graphs;
 # - the upstreams Dependabot cannot see (llama.cpp releases, the forks' parents), against the
 #   last review recorded in .github/upstream-watch.tsv.
+# The ArcadeDB native image is scanned blind (Trivy sees nothing in a GraalVM binary); the JVM
+# image of the same release, whose digest compose.yaml keeps, is the declared proxy.
 # A fixable finding Aura can act on, or a third-party CRITICAL, turns the run red. A red scheduled
 # run opens or updates an issue labelled security-scan (D3). The decisions live in
 # scripts/security_scan/, each with a test that ci.yml runs; this file holds only the wiring.

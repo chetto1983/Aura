@@ -436,6 +436,10 @@ document trashed and purged. A minute later ArcadeDB held 0 live turns after 19:
   maximum (the soak above).
 - **The mini-PC's CPU.** Stated by the operator, not measured. The updater has no CPU guard, so a
   host below v3 would find out at boot.
+- **The mini-PC's likely path.** Judging by the push times (inferred, not read on the host), it
+  goes from a 26.11.1 JVM volume to 26.12.1 native in one step at its next 03:00 apply, with no
+  restore point. That step was measured in place only by the 2026-12-10 native probe, on a
+  memory-only volume. The hourly archives (24 kept) and the JVM digest kept in compose contain it.
 - **arm64.** Not run: the image is multi-arch and `preflight_cpu` skips arm64, but no arm64 host
   booted it. It is proved later on the customer's DGX Spark.
 - **Security scanning of the native image.** Trivy sees nothing in it (above).

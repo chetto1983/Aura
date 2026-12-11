@@ -486,6 +486,6 @@ deleted. ArcadeDB then held 0 `Passage`, 0 `IndexedDocument`, 0 open `[aura-misu
 
 ## Task 2: the native image and the CPU floor (2026-12-11)
 
-This section moved, verbatim, to [2026-12-11-arcadedb-26-12-1-native.md](2026-12-11-arcadedb-26-12-1-native.md)
-on 2026-12-11, together with the minors its review raised. Task 3, the unscoped document query's
+This section moved to [2026-12-11-arcadedb-26-12-1-native.md](2026-12-11-arcadedb-26-12-1-native.md)
+on 2026-12-11, with the p4 and p5 corrections of the Task 2 review folded in, together with the minors its review raised. Task 3, the unscoped document query's
 `where`, is in [2026-12-11-arcadedb-26-12-1-vector-where.md](2026-12-11-arcadedb-26-12-1-vector-where.md).
