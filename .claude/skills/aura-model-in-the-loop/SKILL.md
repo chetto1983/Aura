@@ -93,8 +93,11 @@ default limit is 30 minutes: it killed the daemon, the memory sidecar and `docke
   - `python3 $C login` once, then `python3 $C post /api/conversations '{}'` gives the thread id;
   - `python3 $C run <thread> '<text>' > out.sse` in the background. A turn that ends on a pause
     ends its stream with `RUN_FINISHED` whose outcome is `interrupt`;
-  - resolve it with `python3 $C post /api/approvals/<token>/resolve '{"action":"accept"}'` or
-    `/api/message-drafts/<id>/resolve '{"action":"send"}'`. An outcome of `continue` means the
+  - resolve it with `python3 $C post /api/approvals/<token>/resolve '{"action":"accept","content":"<option>"}'`
+    or `/api/message-drafts/<id>/resolve '{"action":"send"}'`. The token is the interrupt's
+    `pause_token` in `aura.tool_approvals`; `<option>` is a value from the interrupt's
+    `responseSchema` enum (e.g. `gateway_scope:once:task schedule`): a tool card's accept without
+    one answers 400 "accept one of the card's options" (measured 2026-12-11). An outcome of `continue` means the
     model has more to do: run `python3 $C resume <thread>` in the background, as the cockpit does.
 - **Find the parked request:** `N=$(bash .claude/skills/aura-model-in-the-loop/pending.sh $HAND/llm 120)`.
 - **Read it:** `python3 .claude/skills/aura-model-in-the-loop/show.py $HAND/llm/req-$N.json`. It names

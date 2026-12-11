@@ -9,6 +9,7 @@ package arcadedb
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 )
 
@@ -57,16 +58,61 @@ type SupersedeOutcome struct {
 // or >1 distinct matches, close on exactly 1 (D-16). Ambiguity is never
 // resolved by guessing -- no recency tie-break, no ranking heuristic, no
 // cardinality registry (Pitfall 6).
+//
+// held is true when the fact this write carries already exists under factKey. It still closes
+// what it names: a duplicate under a second predicate folds onto the held fact this way, which
+// answered superseded 0 and closed nothing until 2026-12-11
+// (verification/2026-12-11-memory-tidy-model-in-the-loop.md).
 func (c *Client) closeSuperseded(
 	ctx context.Context,
 	fact Fact,
 	factKey string,
 	validFrom, now time.Time,
+	held bool,
 ) (SupersedeOutcome, error) {
+	if held && fact.TargetFactKey == factKey {
+		return SupersedeOutcome{Refused: true, Reason: "supersedes_fact_key names the fact this write " +
+			"already is; name the other fact to close"}, nil
+	}
 	if fact.TargetFactKey != "" {
 		return c.closeByFactKey(ctx, fact.TargetFactKey, validFrom, now)
 	}
-	return c.closeByCandidateResolution(ctx, fact, factKey, validFrom, now)
+	return c.closeByCandidateResolution(ctx, fact, factKey, validFrom, now, held)
+}
+
+// applySupersede closes what fact's correction names and records the count on written. When it
+// refuses, nothing was closed and the returned write carries the refusal instead.
+//
+// D-11: the authority check runs BEFORE closeSuperseded is ever called, so a worker's refusal
+// issues zero Command calls against the fact it asked to close. Same early-return shape as
+// closeSuperseded's own ambiguity refusal: nothing closed, and a new fact is not created
+// either, so a refused correction never silently becomes a different write than the one asked
+// for.
+func (c *Client) applySupersede(
+	ctx context.Context,
+	written FactWrite,
+	fact Fact,
+	factKey string,
+	validFrom, now time.Time,
+	held bool,
+) (FactWrite, bool, error) {
+	if !fact.Supersedes {
+		return written, false, nil
+	}
+	if allowed, reason := maySupersede(actorFromSource(fact.Source)); !allowed {
+		return FactWrite{Statement: fact.Statement, Refused: true, Reason: reason}, true, nil
+	}
+	outcome, err := c.closeSuperseded(ctx, fact, factKey, validFrom, now, held)
+	if err != nil {
+		return FactWrite{}, false, err
+	}
+	if outcome.Refused {
+		return FactWrite{
+			Statement: fact.Statement, Refused: true, Reason: outcome.Reason, Candidates: outcome.Candidates,
+		}, true, nil
+	}
+	written.Superseded = outcome.Closed
+	return written, false, nil
 }
 
 // closeByCandidateResolution is the legacy path's ambiguity contract
@@ -81,10 +127,18 @@ func (c *Client) closeByCandidateResolution(
 	fact Fact,
 	factKey string,
 	validFrom, now time.Time,
+	held bool,
 ) (SupersedeOutcome, error) {
 	candidates, err := c.candidatesForSupersede(ctx, fact.Subject, fact.Predicate, now)
 	if err != nil {
 		return SupersedeOutcome{}, err
+	}
+	if held {
+		candidates = slices.DeleteFunc(candidates, func(hit FactHit) bool { return hit.FactKey == factKey })
+		if len(candidates) == 0 {
+			// A replayed correction: the value is already the only current one.
+			return SupersedeOutcome{}, nil
+		}
 	}
 	switch len(candidates) {
 	case 0:

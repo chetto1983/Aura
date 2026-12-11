@@ -62,6 +62,9 @@ func classify(spec tools.Spec, rawArgs json.RawMessage) scoring.RiskTier {
 	if mcptools.MemoryForgetDryRun(spec, rawArgs) {
 		return scoring.Safe
 	}
+	if mcptools.MemoryBatchForgets(spec, rawArgs) {
+		return scoring.Destructive
+	}
 	if spec.Destructive {
 		return scoring.Destructive
 	}

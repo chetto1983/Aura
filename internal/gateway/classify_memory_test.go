@@ -62,3 +62,26 @@ func TestClassifyDryRunCarveOutTrustsOnlyTheMemoryRecipe(t *testing.T) {
 		}
 	}
 }
+
+// memoryBatchSpec is memory_batch as the bridge builds it since 2026-12-11: a plain write.
+func memoryBatchSpec() tools.Spec {
+	spec := memoryForgetSpec()
+	spec.Name = "memory__memory_batch"
+	spec.TrustedRecipeTool = "memory_batch"
+	spec.Destructive = false
+	return spec
+}
+
+// A batch runs without a card unless it forgets (prd.md §5, 2026-12-11).
+func TestClassifyMemoryBatchIsDestructiveOnlyWhenItForgets(t *testing.T) {
+	t.Parallel()
+	for raw, want := range map[string]scoring.RiskTier{
+		`{"operations":[{"type":"supersede_fact"},{"type":"merge_entities"}]}`: scoring.Normal,
+		`{"operations":[{"type":"merge_entities"},{"type":"forget"}]}`:         scoring.Destructive,
+		`{"operations":`: scoring.Destructive,
+	} {
+		if got := classify(memoryBatchSpec(), json.RawMessage(raw)); got != want {
+			t.Errorf("classify(memory_batch, %s) = %s, want %s", raw, got, want)
+		}
+	}
+}

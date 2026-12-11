@@ -729,6 +729,20 @@ gateway answered three ways:
 - its dry run passed;
 - `bulk_mark_emails_read` was denied the same way.
 
+**Memory is not destructive: merges and batches run without a card, measured 2026-12-11.** A
+scheduled memory tidy was driven model-in-the-loop in a cloud container
+(`docs/superpowers/verification/2026-12-11-memory-tidy-model-in-the-loop.md`). Its job was denied
+`memory_batch` (three supersedes, an upsert, three merges, no forget) and each
+`memory_merge_entities` with `outside_consent`: the recipe table called both ordinary writes, but
+the server's `DestructiveHint: true` raised them, and an `agent_job` card that declares no tool
+leaves them unrun. The operator ruled the same day that memory is not destructive and Aura does not
+ask for each memory operation. The memory recipe table is now authoritative, like the CRM's and
+craft's: a hint neither raises nor lowers a tool it names, and an unnamed memory tool fails closed.
+`memory_merge_entities` and `memory_batch` are ordinary writes, in chat and in scheduled runs; a
+batch carrying a `forget` operation, or one whose operations cannot be read, is graded Destructive
+by its arguments, so forgetting keeps the 2026-10-30 and 2026-11-29 rules above. Not shown: a real
+model's merges, and the lab VM.
+
 **A refused unreviewed send leaves a ledger row (2026-10-31).** In the same run, `send_email` to
 the attacker was denied with "message review required or claim mismatch". It was the only denial
 with no row in `aura.tool_invocations`. In a chat the Runner writes its own row for every call. A
@@ -1560,6 +1574,17 @@ and whole-transaction retry cannot duplicate logical effects or cross identities
 Entity merge preserves attributable facts, sources and indexed relationships.
 Forgetting and source/conversation/identity deletion propagate to derived records
 according to ownership and retention authority.
+
+**A correction onto a fact already held closes what it names, measured 2026-12-11.** In the same
+tidy (`docs/superpowers/verification/2026-12-11-memory-tidy-model-in-the-loop.md`) moving
+`lavora_presso` onto the `works_at` fact already held, with `supersedes_fact_key`, answered
+`superseded: 0, refused: false` twice and closed nothing: `UpsertFact` and the batch's
+`supersede_fact` returned on an existing fact before reading the correction. Both now close the
+named fact and keep the held one; a key that names the written fact itself is refused, and a
+replayed `supersedes` with no other value stays a no-op. The object rule refused `ACME S.p.A.` as
+prose for its final period; a last word that is a dotted abbreviation (`S.p.A.`, `S.r.l.`) or a
+name suffix (`Inc.`, `Ltd.`, `Jr.`), in an object of at most five words, no longer counts as a
+sentence's end. Not shown: names outside those two forms, and the lab VM.
 
 **`aura memory remember` names its run the way the bridge does, measured 2026-10-31.** Since D-10
 the write schema's `source` takes `memory_ids` only. The CLI still sent `"source":{"run_id":…}`, so

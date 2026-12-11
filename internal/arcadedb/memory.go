@@ -3,6 +3,7 @@ package arcadedb
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -212,10 +213,32 @@ func looksLikeProse(object string) bool {
 		return false
 	}
 	switch trimmed[len(trimmed)-1] {
-	case '.', '!', '?':
+	case '.':
+		return !endsWithNameAbbreviation(trimmed)
+	case '!', '?':
 		return true
 	}
 	return false
+}
+
+// nameSuffixes end company and personal names, not sentences. ACME S.p.A. was refused as
+// prose until 2026-12-11 (verification/2026-12-11-memory-tidy-model-in-the-loop.md).
+var nameSuffixes = map[string]bool{"inc.": true, "ltd.": true, "corp.": true, "co.": true, "jr.": true, "sr.": true}
+
+// dottedAbbreviation is S.p.A., S.r.l., N.V.: short letter groups, each closed by a period.
+var dottedAbbreviation = regexp.MustCompile(`^(\p{L}{1,3}\.){2,}$`)
+
+// nameAbbreviationMaxWords keeps a sentence that happens to end in a company out of the
+// exemption: "Banca Popolare di Sondrio S.c.p.A." is five words.
+const nameAbbreviationMaxWords = 5
+
+func endsWithNameAbbreviation(name string) bool {
+	words := strings.Fields(name)
+	if len(words) > nameAbbreviationMaxWords {
+		return false
+	}
+	last := words[len(words)-1]
+	return nameSuffixes[strings.ToLower(last)] || dottedAbbreviation.MatchString(last)
 }
 
 // Validate rejects a fact that could not be answered for later.
@@ -340,32 +363,12 @@ func (c *Client) UpsertFact(ctx context.Context, fact Fact, now time.Time) (Fact
 		if err := c.mintEntities(ctx, mints); err != nil {
 			return FactWrite{}, err
 		}
-		return written, nil
+		written, _, err = c.applySupersede(ctx, written, fact, factKey, validFrom, now, true)
+		return written, err
 	}
-	if fact.Supersedes {
-		// D-11: the authority check runs BEFORE closeSuperseded is ever called,
-		// so a worker's refusal issues zero Command calls against the fact it
-		// asked to close -- not merely a refusal closeSuperseded itself decides
-		// to make. Same early-return shape as closeSuperseded's own ambiguity
-		// refusal: nothing closed, and the new fact itself is not created
-		// either, so a refused correction never silently becomes a different
-		// write than the one asked for.
-		if allowed, reason := maySupersede(actorFromSource(fact.Source)); !allowed {
-			return FactWrite{Statement: fact.Statement, Refused: true, Reason: reason}, nil
-		}
-		outcome, err := c.closeSuperseded(ctx, fact, factKey, validFrom, now)
-		if err != nil {
-			return FactWrite{}, err
-		}
-		if outcome.Refused {
-			return FactWrite{
-				Statement:  fact.Statement,
-				Refused:    true,
-				Reason:     outcome.Reason,
-				Candidates: outcome.Candidates,
-			}, nil
-		}
-		written.Superseded = outcome.Closed
+	written, refused, err := c.applySupersede(ctx, written, fact, factKey, validFrom, now, false)
+	if err != nil || refused {
+		return written, err
 	}
 	// Past every refusal, so the endpoints are minted for a fact that is about to exist.
 	// They used to be minted before the supersede was resolved, which made a REFUSED
