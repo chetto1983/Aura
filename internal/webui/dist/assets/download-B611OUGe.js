@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-EGe-iR-J.js";function t(e,t){let n=URL.createObjectURL(e);try{let e=document.createElement(`a`);e.href=n,e.download=t,document.body.appendChild(e),e.click(),e.remove()}finally{URL.revokeObjectURL(n)}}function n(){return(n=e((()=>{})))()}export{n,t};

@@ -3,6 +3,7 @@
 // it is clutter that costs a click to discover is dead.
 export const MODES = [
   'chat',
+  'posta',
   'board',
   'crm',
   'studio',
@@ -17,6 +18,7 @@ export type SurfaceIntent = (typeof MODES)[number];
 // What each surface says while its lazy chunk loads.
 export const SURFACE_LOADING = {
   chat: 'chat.loading',
+  posta: 'posta.loading',
   board: 'board.loading',
   crm: 'crm.loading',
   studio: 'studio.loading',

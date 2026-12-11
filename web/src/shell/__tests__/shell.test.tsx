@@ -284,7 +284,9 @@ describe('shell utilities', () => {
     const mobileNav = screen.getByRole('navigation', { name: 'Modes' });
     expect(mobileNav.className).toContain('shell-mode-tabbar');
     expect(mobileNav.className).toContain('flex');
-    expect(mobileNav.className).toContain('overflow-hidden');
+    // Scrolls rather than clips: an admin's nine tabs at the 44 px touch floor outgrow a phone.
+    expect(mobileNav.className).toContain('overflow-x-auto');
+    expect(mobileNav.className).not.toContain('overflow-hidden');
     expect(primary.getByRole('button', { name: 'Governance' }).className).toContain('shrink-0');
     // Studio is a real surface in both navs, with the icon the mobile bar needs.
     expect(primary.getByRole('button', { name: 'Studio' }).getAttribute('data-slot')).toBe(

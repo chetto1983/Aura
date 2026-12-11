@@ -21,6 +21,7 @@ describe('admin-mode gating (MUSR-01 / D-03)', () => {
     // identity scope, not by governance.write, so it must survive the non-admin filter.
     expect(MODES).toEqual([
       'chat',
+      'posta',
       'board',
       'crm',
       'studio',
@@ -37,6 +38,9 @@ describe('admin-mode gating (MUSR-01 / D-03)', () => {
     // The team CRM is every member's: Relaticle names each one as the writer of their own calls.
     expect(isAdminMode('crm')).toBe(false);
     expect(visibleModes(MODES, false)).toContain('crm');
+    // Every member reads their own mail: Posta is no operator privilege.
+    expect(isAdminMode('posta')).toBe(false);
+    expect(visibleModes(MODES, false)).toContain('posta');
   });
 
   it('lists only surfaces that exist — no disabled placeholders', () => {

@@ -3,6 +3,7 @@ import {
   Clapperboard,
   ContactRound,
   FileText,
+  Mail,
   MessageSquareText,
   Network,
   Settings,
@@ -14,6 +15,7 @@ import { Button } from '@/components/ui/button';
 
 const modeIcons = {
   chat: MessageSquareText,
+  posta: Mail,
   board: SquareKanban,
   crm: ContactRound,
   studio: Clapperboard,
@@ -37,7 +39,7 @@ export function ModeTabBar({
   return (
     <nav
       aria-label={t('shell.mobileModes')}
-      className="shell-mode-tabbar flex min-w-0 overflow-hidden border-t border-border bg-surface md:hidden"
+      className="shell-mode-tabbar flex min-w-0 overflow-x-auto overscroll-x-contain border-t border-border bg-surface md:hidden"
     >
       {modes.map((mode) => {
         const Icon = modeIcons[mode];

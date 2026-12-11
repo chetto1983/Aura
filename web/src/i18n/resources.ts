@@ -22,6 +22,7 @@ import { documentsEn, documentsIt } from './resources.documents';
 import { shortcutsEn, shortcutsIt } from './resources.shortcuts';
 import { boardEn, boardIt } from './resources.board';
 import { crmEn, crmIt } from './resources.crm';
+import { postaEn, postaIt } from './resources.posta';
 import { chatEmptyEn, chatEmptyIt } from './resources.empty';
 import { governanceEn, governanceIt } from './resources.governance';
 import { graphEn, graphIt } from './resources.graph';
@@ -82,6 +83,7 @@ export const resources = {
         community: 'Questions and ideas — GitHub Discussions',
         modes: {
           chat: 'Chat',
+          posta: 'Mail',
           board: 'Board',
           crm: 'CRM',
           studio: 'Studio',
@@ -92,6 +94,7 @@ export const resources = {
         },
         modesCompact: {
           chat: 'Chat',
+          posta: 'Mail',
           board: 'Board',
           crm: 'CRM',
           studio: 'Studio',
@@ -212,6 +215,7 @@ export const resources = {
       shortcuts: shortcutsEn,
       ...boardEn,
       ...crmEn,
+      ...postaEn,
       ...governanceEn,
       ...graphEn,
       ...settingsEn,
@@ -350,6 +354,7 @@ export const resources = {
         community: 'Domande e idee — GitHub Discussions',
         modes: {
           chat: 'Chat',
+          posta: 'Posta',
           board: 'Bacheca',
           crm: 'CRM',
           studio: 'Studio',
@@ -360,6 +365,7 @@ export const resources = {
         },
         modesCompact: {
           chat: 'Chat',
+          posta: 'Posta',
           board: 'Bach.',
           crm: 'CRM',
           studio: 'Studio',
@@ -480,6 +486,7 @@ export const resources = {
       shortcuts: shortcutsIt,
       ...boardIt,
       ...crmIt,
+      ...postaIt,
       ...governanceIt,
       ...graphIt,
       ...settingsIt,

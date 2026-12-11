@@ -3,6 +3,7 @@ import {
   Clapperboard,
   ContactRound,
   FileText,
+  Mail,
   MessageSquareText,
   Network,
   Settings,
@@ -15,6 +16,7 @@ import { Button } from '@/components/ui/button';
 
 const modeIcons = {
   chat: MessageSquareText,
+  posta: Mail,
   board: SquareKanban,
   crm: ContactRound,
   studio: Clapperboard,

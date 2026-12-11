@@ -56,6 +56,12 @@ vi.mock('../crm/CRMWorkspace', () => ({
   ),
 }));
 
+// The chat lane is a lazy chunk whose cold module graph (assistant-ui) took 20 s to load on
+// WSL's /mnt/d. No test awaited that import, so it ran on into a later test and starved its
+// timers (the readiness test timed out). These tests read the shell, never the chat lane,
+// which the sibling AppShell suites stub the same way.
+vi.mock('../chat/ExternalStoreChat', () => ({ ExternalStoreChat: () => null }));
+
 vi.mock('../graph/GraphExplorer', () => ({
   default: () => <div data-testid="graph-workspace">Memory graph</div>,
 }));
@@ -369,6 +375,52 @@ describe('AppShell', () => {
     expect(screen.queryByRole('separator', { name: 'Resize conversation sidebar' })).toBeNull();
     expect(container.querySelector('.shell-side-nav')).toBeNull();
     expect(container.querySelector('main')?.className).toContain('lg:grid-cols-[minmax(0,1fr)]');
+  });
+
+  // The footer is the chat's token usage: it means nothing on another surface (operator,
+  // 2026-12-11).
+  it('shows the runtime footer only on the chat surface', async () => {
+    renderShell();
+    const primary = within(screen.getByRole('navigation', { name: 'Primary' }));
+
+    expect(screen.getByTestId('footer-visible-metrics')).toBeTruthy();
+    for (const away of ['Mail', 'Graph', 'Settings']) {
+      fireEvent.click(await primary.findByRole('button', { name: away }));
+      await waitFor(() => {
+        expect(screen.queryByTestId('footer-visible-metrics')).toBeNull();
+      });
+      fireEvent.click(primary.getByRole('button', { name: 'Chat' }));
+      expect(await screen.findByTestId('footer-visible-metrics')).toBeTruthy();
+    }
+  });
+
+  it('keeps the one mail frame across trips to Chat, Graph and Documents and back', async () => {
+    const { container } = renderShell();
+    const primary = within(screen.getByRole('navigation', { name: 'Primary' }));
+    const open = (name: string) => {
+      fireEvent.click(primary.getByRole('button', { name }));
+    };
+
+    expect(container.querySelector('iframe')).toBeNull();
+    open('Mail');
+    const frame = await waitFor(() => {
+      const shown = container.querySelector('iframe[title="Mail"]');
+      expect(shown).not.toBeNull();
+      return shown as HTMLIFrameElement;
+    });
+    // Documents moves the route to /documents/*: the frame must survive the route change too.
+    for (const away of ['Chat', 'Graph', 'Documents']) {
+      open(away);
+      await waitFor(() => {
+        expect(frame.closest('.hidden')).not.toBeNull();
+      });
+      open('Mail');
+      await waitFor(() => {
+        expect(frame.closest('.hidden')).toBeNull();
+      });
+      expect(container.querySelectorAll('iframe')).toHaveLength(1);
+      expect(container.querySelector('iframe')).toBe(frame);
+    }
   });
 
   it('opens the real Aura mobile sidebar from non-chat surfaces', async () => {

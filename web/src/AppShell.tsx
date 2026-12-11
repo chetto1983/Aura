@@ -6,6 +6,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { RuntimeFooter } from './chat/RuntimeFooter';
 import { ArtifactWorkspace } from './chat/artifacts/ArtifactWorkspace';
 import { ConversationSidebar } from './conversations/ConversationSidebar';
+import { PostaWorkspace } from './mail/PostaWorkspace';
 import { BottomDock } from './shell/BottomDock';
 import { Drawer } from './shell/Drawer';
 import { MobileAppSidebar } from './shell/MobileAppSidebar';
@@ -350,6 +351,10 @@ export function AppShell() {
     </MobileAppSidebar>
   );
 
+  // First child of both <main> branches below, so React keeps the one mail frame (and its
+  // open draft) when Chat swaps the rest of the main around it.
+  const posta = <PostaWorkspace active={surface === 'posta'} />;
+
   const workspace = (
     <ArtifactWorkspace scopeKey={`${activeThreadId}:${surface}`} onExpand={closeArtifacts}>
       <section
@@ -443,6 +448,7 @@ export function AppShell() {
           remaining row width; runtime readiness is summarized in the header. */}
           {showConversationNavigation ? (
             <main className="shell-main grid min-h-0 grid-cols-1">
+              {posta}
               <ResizablePanelGroup
                 {...chatShellLayout}
                 id={CHAT_SHELL_LAYOUT_ID}
@@ -501,12 +507,13 @@ export function AppShell() {
             </main>
           ) : (
             <main className="shell-main grid min-h-0 grid-cols-1 lg:grid-cols-[minmax(0,1fr)]">
-              {workspace}
+              {posta}
+              {surface === 'posta' ? null : workspace}
             </main>
           )}
 
           <BottomDock activeMode={surface} onModeSelect={setSurface} modes={liveModes}>
-            {surface !== 'documents' && (
+            {surface === 'chat' && (
               <RuntimeFooter
                 usageState={usageState}
                 conversationId={activeThreadId}
