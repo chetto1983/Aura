@@ -21,7 +21,7 @@
 # Landlock (internal/mcp/manager/catalog_craft.go). It is built from its module, which the Go checksum
 # database verifies, and statically: the release binary needs glibc 2.38 and bookworm has 2.36. The
 # fetch is retried for the reason docker/aura/Dockerfile gives at its `go mod download`.
-FROM --platform=$BUILDPLATFORM golang:1.27.4-bookworm@sha256:ce59b41415e2524ae99926fe1f37ce48ba8c194dcbd2a56a65436cdcefa2bd34 AS landrun
+FROM --platform=$BUILDPLATFORM golang:1.27.5-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f AS landrun
 ARG TARGETARCH
 RUN set -e; \
     for attempt in 1 2 3; do \
