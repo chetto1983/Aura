@@ -57,12 +57,37 @@ func projectionTurnEligible(role, content, toolCallID string, toolCalls []byte) 
 	return strings.TrimSpace(content) != "" && strings.TrimSpace(toolCallID) == "" && len(toolCalls) == 0
 }
 
-// ListProjectionTurns reads one stable page of eligible authoritative turns.
+// ListProjectionTurns reads one stable page of the identity's eligible authoritative turns.
 // It is deliberately independent of SearchConversationTurns: projection must
 // include sidecar-backed content and has no user query to rank against.
 func (s *Store) ListProjectionTurns(
 	ctx context.Context,
 	identityID string,
+	after ProjectionCursor,
+	limit int,
+) ([]ProjectionTurn, ProjectionCursor, error) {
+	return s.listProjectionTurns(ctx, identityID, pgtype.UUID{}, after, limit)
+}
+
+// ListConversationProjectionTurns is ListProjectionTurns bounded to one conversation.
+func (s *Store) ListConversationProjectionTurns(
+	ctx context.Context,
+	identityID, conversationID string,
+	after ProjectionCursor,
+	limit int,
+) ([]ProjectionTurn, ProjectionCursor, error) {
+	conversationUUID, err := db.ParseUUID("conversation_id", conversationID)
+	if err != nil {
+		return nil, after, fmt.Errorf("list conversation projection turns: %w", err)
+	}
+	return s.listProjectionTurns(ctx, identityID, conversationUUID, after, limit)
+}
+
+// listProjectionTurns reads every conversation of the identity when conversation is NULL.
+func (s *Store) listProjectionTurns(
+	ctx context.Context,
+	identityID string,
+	conversation pgtype.UUID,
 	after ProjectionCursor,
 	limit int,
 ) ([]ProjectionTurn, ProjectionCursor, error) {
@@ -87,6 +112,7 @@ SELECT c.identity_id::text, t.conversation_id::text, t.seq, t.role,
   JOIN aura.conversations AS c ON c.id = t.conversation_id
  WHERE c.identity_id = $1
    AND c.status <> 'deleted'
+   AND ($5::uuid IS NULL OR t.conversation_id = $5)
    AND (t.conversation_id::text > $2 OR
         (t.conversation_id::text = $2 AND t.seq > $3))
    AND t.role IN ('user', 'assistant')
@@ -94,7 +120,7 @@ SELECT c.identity_id::text, t.conversation_id::text, t.seq, t.role,
    AND t.tool_calls IS NULL
    AND (NULLIF(BTRIM(t.content), '') IS NOT NULL OR t.content_sidecar_path IS NOT NULL)
  ORDER BY t.conversation_id::text, t.seq
- LIMIT $4`, identityUUID, after.ConversationID, after.Seq, limit)
+ LIMIT $4`, identityUUID, after.ConversationID, after.Seq, limit, conversation)
 		if queryErr != nil {
 			return fmt.Errorf("query projection turns: %w", queryErr)
 		}

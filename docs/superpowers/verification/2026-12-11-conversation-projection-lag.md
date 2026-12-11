@@ -83,7 +83,50 @@ conversation as an optional bound. No mark is kept.
 
 ## Tests
 
-To be filled in with the commit that lands the fix.
+Run in WSL on 2026-12-11. The `db_integration` tier ran against a disposable Postgres
+(`aura_cov` in its own container on `127.0.0.1:5437`, never the live `aura`), and the
+`arcadedb_integration` tier against disposable databases on the dev host's `aura-arcadedb`.
+
+- **Unit, `internal/runner`** (`runner_memory_projection_offer_test.go`), over a fake source and a
+  sink that keeps one record per seq and counts an embedding only for a new content hash:
+  - a v5 id above a v7 one: after a reconcile, the v7 conversation's offer projects its new turn;
+  - a new turn in an older conversation reaches the graph through its offer;
+  - an offer pages to the end of its conversation, page size 1, and writes no neighbour's turn;
+  - a same-seq rewrite (new content and a decision) is re-applied by the next offer, and embedded
+    once per content;
+  - a write that fails every attempt is reported, the replay stops before the turns after it, and
+    the next offer writes them all;
+  - after a restart, the new projector's first offer replays the whole conversation;
+  - offers without an identity or a conversation are refused, and an empty conversation's offer
+    writes nothing;
+  - two goroutines offering the same conversation, a third appending, and five concurrent
+    reconciles, under `-race`: every turn in the graph once, embedded once.
+- **Existing unit tests adapted:** two queued offers for one conversation now write seq 1 and 2
+  twice (`[1 2 1 2]`), embedded once each; the post-commit test counts one offer per eligible
+  commit from the offer's first page, not one source call per offer.
+- **`db_integration`, `internal/conversations`** (`store_projection_integration_test.go`): the
+  conversation-scoped read returns only its conversation's user and answer turns (seqs 1, 4, 5;
+  not the tool call or the tool result), the spilled turn's sidecar content, and a secret
+  configured after the append redacted; paged one at a time it never reaches the conversation
+  whose id sorts above (`ffffffff-…`) or below (`00000000-…`). A tool-only, a soft-deleted and an
+  empty conversation read nothing; an empty or invalid id is refused rather than read
+  identity-wide.
+- **`db_integration && arcadedb_integration`, `internal/runner`**:
+  `TestConversationProjectionLiveOfferReachesAConversationSortingBelowTheLast` on Postgres and
+  ArcadeDB 26.12.1: a conversation with id `ffffffff-ffff-5fff-bfff-…`, a reconcile, a new turn
+  in the v7 chat and its offer: 2 of 2 chat turns in `ConversationTurn` after the flush.
+
+Results:
+
+```
+RED, unfixed code: --- FAIL: TestConversationProjectionOfferReachesAConversationSortingBelowTheLast
+bound removed by hand once: --- FAIL: TestListConversationProjectionTurnsIsBoundedToItsConversation
+    projected seqs = [1 1 4 5 1], want the user, the answer and the spilled turn [1 4 5]
+go test -race -count=1 ./internal/runner/ ./internal/conversations/ ./cmd/aura/          ok ok ok
+go test -tags db_integration -race -count=1 ./internal/conversations/                    ok
+go test -tags "db_integration arcadedb_integration" -race -count=1 ./internal/runner/    ok
+golangci-lint run ./internal/runner/ ./internal/conversations/ ./cmd/aura/              0 issues
+```
 
 ## Live on the lab VM
 
@@ -96,3 +139,6 @@ Left to the controller's run.
 - The cost of a replay for a conversation of thousands of turns: linear by the table, not measured.
 - That nothing else delays a turn: the queue is still one worker, and a full queue still falls back
   to the minute reconcile.
+- Races the reconcile still repairs, unchanged by this fix: an offer that reads a conversation
+  just before its delete can write it back to the graph until the next reconcile's tombstone pass,
+  and an offer and a reconcile can now write the same conversation at once (idempotent upserts).

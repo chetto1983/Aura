@@ -434,7 +434,7 @@ func (r *Runner) appendUserTurn(ctx context.Context, convID, content string) (in
 	if err != nil {
 		return 0, err
 	}
-	r.offerConversationProjection(ctx)
+	r.offerConversationProjection(ctx, convID)
 	return seq, nil
 }
 

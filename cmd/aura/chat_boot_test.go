@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/chetto1983/aura/internal/config"
-	"github.com/chetto1983/aura/internal/conversations"
 	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/llm"
 	"github.com/chetto1983/aura/internal/runner"
@@ -467,17 +466,6 @@ func TestNewSteerInboxDisabledLeavesFieldNil(t *testing.T) {
 	}
 }
 
-type emptyProjectionSource struct{}
-
-func (emptyProjectionSource) ListProjectionTurns(
-	context.Context,
-	string,
-	conversations.ProjectionCursor,
-	int,
-) ([]conversations.ProjectionTurn, conversations.ProjectionCursor, error) {
-	return nil, conversations.ProjectionCursor{}, nil
-}
-
 func TestChatBootMemoryProjection(t *testing.T) {
 	t.Setenv("AURA_ARCADEDB_TENANT_SECRET", strings.Repeat("s", 32))
 	cfg := validBootConfig()
@@ -490,7 +478,7 @@ func TestChatBootMemoryProjection(t *testing.T) {
 	owned := runner.NewConversationProjector(emptyProjectionSource{}, emptyProjectionSink{}, 1)
 	env := &chatEnv{conversationProjector: owned}
 	env.close()
-	if owned.OfferConversation("00000000-0000-0000-0000-000000000001") {
+	if owned.OfferConversation("00000000-0000-0000-0000-000000000001", "00000000-0000-0000-0000-000000000002") {
 		t.Fatal("chat shutdown left the boot-owned projector accepting work")
 	}
 	_ = projector.Close(context.Background())

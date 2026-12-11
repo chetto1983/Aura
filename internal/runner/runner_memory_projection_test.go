@@ -9,34 +9,15 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"sort"
-	"strconv"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
 	"github.com/chetto1983/aura/internal/agent"
 	"github.com/chetto1983/aura/internal/arcadedb"
 	"github.com/chetto1983/aura/internal/conversations"
-	"github.com/chetto1983/aura/internal/db/sqlc"
 	"github.com/chetto1983/aura/internal/identityctx"
-	"github.com/chetto1983/aura/internal/llm"
 )
-
-type tracerProjectionSource struct {
-	turns []conversations.ProjectionTurn
-}
-
-func (s tracerProjectionSource) ListProjectionTurns(
-	context.Context,
-	string,
-	conversations.ProjectionCursor,
-	int,
-) ([]conversations.ProjectionTurn, conversations.ProjectionCursor, error) {
-	return append([]conversations.ProjectionTurn(nil), s.turns...),
-		conversations.ProjectionCursor{ConversationID: "conversation-1", Seq: 1}, nil
-}
 
 func TestConversationProjectionTracer(t *testing.T) {
 	const content = "Remember the blue notebook"
@@ -78,12 +59,8 @@ func TestConversationProjectionTracer(t *testing.T) {
 	projector := NewConversationProjector(source, sink, 16)
 	t.Cleanup(func() { _ = projector.Close(context.Background()) })
 
-	cursor, err := projector.ProjectPage(context.Background(), "identity-a", conversations.ProjectionCursor{})
-	if err != nil {
-		t.Fatalf("ProjectPage: %v", err)
-	}
-	if cursor.ConversationID != "conversation-1" || cursor.Seq != 1 {
-		t.Fatalf("cursor = %+v", cursor)
+	if err := projector.projectConversation(context.Background(), "identity-a", "conversation-1"); err != nil {
+		t.Fatalf("projectConversation: %v", err)
 	}
 	if commandCount != 5 {
 		t.Fatalf("ArcadeDB commands = %d, want conversation upsert, turn upsert (vector cleared in the same"+
@@ -91,126 +68,6 @@ func TestConversationProjectionTracer(t *testing.T) {
 	}
 	if turnParams["content"] != content || turnParams["source_ref"] != "postgres://conversation/conversation-1/turn/1" {
 		t.Fatalf("turn upsert lost content/provenance: %v", turnParams)
-	}
-}
-
-type reconciliationProjectionSource struct {
-	mu    sync.Mutex
-	turns []conversations.ProjectionTurn
-}
-
-func (s *reconciliationProjectionSource) ListProjectionTurns(
-	_ context.Context,
-	identityID string,
-	after conversations.ProjectionCursor,
-	limit int,
-) ([]conversations.ProjectionTurn, conversations.ProjectionCursor, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	turns := append([]conversations.ProjectionTurn(nil), s.turns...)
-	sort.Slice(turns, func(i, j int) bool {
-		if turns[i].ConversationID == turns[j].ConversationID {
-			return turns[i].Seq < turns[j].Seq
-		}
-		return turns[i].ConversationID < turns[j].ConversationID
-	})
-	out := make([]conversations.ProjectionTurn, 0, min(limit, len(turns)))
-	next := after
-	for _, turn := range turns {
-		if turn.IdentityID != identityID || turn.ConversationID < after.ConversationID ||
-			(turn.ConversationID == after.ConversationID && turn.Seq <= after.Seq) {
-			continue
-		}
-		if len(out) == limit {
-			break
-		}
-		out = append(out, turn)
-		next = conversations.ProjectionCursor{ConversationID: turn.ConversationID, Seq: turn.Seq}
-	}
-	return out, next, nil
-}
-
-func (s *reconciliationProjectionSource) replaceContent(content string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	sum := sha256.Sum256([]byte(content))
-	s.turns[0].Content = content
-	s.turns[0].ContentHash = hex.EncodeToString(sum[:])
-}
-
-type reconciliationProjectionSink struct {
-	mu        sync.Mutex
-	turns     map[string]arcadedb.ConversationTurnProjection
-	order     []int
-	failApply int
-}
-
-func newReconciliationProjectionSink() *reconciliationProjectionSink {
-	return &reconciliationProjectionSink{turns: make(map[string]arcadedb.ConversationTurnProjection)}
-}
-
-func (s *reconciliationProjectionSink) ApplyConversationProjection(_ context.Context, p arcadedb.ConversationProjection) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.failApply > 0 {
-		s.failApply--
-		return context.DeadlineExceeded
-	}
-	for _, turn := range p.Turns {
-		key := turn.IdentityID + "/" + turn.ConversationID + "/" + strconv.Itoa(turn.Seq)
-		s.turns[key] = turn
-		s.order = append(s.order, turn.Seq)
-	}
-	return nil
-}
-
-func (s *reconciliationProjectionSink) DeleteConversationProjection(_ context.Context, identityID, conversationID string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for key, turn := range s.turns {
-		if turn.IdentityID == identityID && turn.ConversationID == conversationID {
-			delete(s.turns, key)
-		}
-	}
-	return nil
-}
-
-func (s *reconciliationProjectionSink) DeleteIdentityConversationProjections(_ context.Context, identityID string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for key, turn := range s.turns {
-		if turn.IdentityID == identityID {
-			delete(s.turns, key)
-		}
-	}
-	return nil
-}
-
-func (s *reconciliationProjectionSink) PruneConversationProjections(_ context.Context, identityID string, live []string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	wanted := make(map[string]struct{}, len(live))
-	for _, conversationID := range live {
-		wanted[conversationID] = struct{}{}
-	}
-	for key, turn := range s.turns {
-		if turn.IdentityID != identityID {
-			continue
-		}
-		if _, ok := wanted[turn.ConversationID]; !ok {
-			delete(s.turns, key)
-		}
-	}
-	return nil
-}
-
-func testProjectionTurn(seq int, content string) conversations.ProjectionTurn {
-	sum := sha256.Sum256([]byte(content))
-	return conversations.ProjectionTurn{
-		IdentityID: "identity-a", ConversationID: "conversation-1", Seq: seq,
-		Role: "user", Content: content, ContentHash: hex.EncodeToString(sum[:]),
-		OccurredAt: time.Date(2026, 8, 31, 12, seq, 0, 0, time.UTC),
-		SourceRef:  "postgres://conversation/conversation-1/turn/" + strconv.Itoa(seq),
 	}
 }
 
@@ -242,6 +99,8 @@ func TestConversationProjectionReconcileRepairsRestartGapAndEdit(t *testing.T) {
 	}
 }
 
+// Each offer replays its whole conversation, so two offers write seq 1 and 2 twice, each
+// time in seq order; the graph keeps one record per turn and embeds each once.
 func TestConversationProjectionQueueRetriesAndFlushesInOrder(t *testing.T) {
 	source := &reconciliationProjectionSource{turns: []conversations.ProjectionTurn{
 		testProjectionTurn(1, "first committed turn"),
@@ -254,8 +113,8 @@ func TestConversationProjectionQueueRetriesAndFlushesInOrder(t *testing.T) {
 	// duplicated expression (SA4000). Semantics are unchanged -- `||` evaluates the second
 	// call whenever the first offer succeeded -- and the point is that the bounded queue
 	// accepts BOTH offers, not that either one did.
-	firstOffer := projector.OfferConversation("identity-a")
-	secondOffer := projector.OfferConversation("identity-a")
+	firstOffer := projector.OfferConversation("identity-a", "conversation-1")
+	secondOffer := projector.OfferConversation("identity-a", "conversation-1")
 	if !firstOffer || !secondOffer {
 		t.Fatal("bounded queue rejected available capacity")
 	}
@@ -267,11 +126,15 @@ func TestConversationProjectionQueueRetriesAndFlushesInOrder(t *testing.T) {
 	if err := projector.Close(ctx); err != nil {
 		t.Fatalf("Close: %v", err)
 	}
-	if projector.OfferConversation("identity-a") {
+	if projector.OfferConversation("identity-a", "conversation-1") {
 		t.Fatal("closed projector accepted work")
 	}
-	if len(sink.order) != 2 || sink.order[0] != 1 || sink.order[1] != 2 {
-		t.Fatalf("projection order = %v, want [1 2]", sink.order)
+	if got := sink.order; len(got) != 4 || got[0] != 1 || got[1] != 2 || got[2] != 1 || got[3] != 2 {
+		t.Fatalf("projection order = %v, want [1 2 1 2]", got)
+	}
+	if len(sink.turns) != 2 || sink.embeds[projectionSinkKey("identity-a", "conversation-1", 1)] != 1 ||
+		sink.embeds[projectionSinkKey("identity-a", "conversation-1", 2)] != 1 {
+		t.Fatalf("graph holds %d turns, embeds %v, want 2 turns embedded once each", len(sink.turns), sink.embeds)
 	}
 }
 
@@ -298,111 +161,6 @@ func TestConversationProjectionDeleteConverges(t *testing.T) {
 	}
 }
 
-type postCommitProjectionSource struct {
-	mu               sync.Mutex
-	turns            []conversations.ProjectionTurn
-	calls            int
-	committedAtOffer []int
-	err              error
-	limits           []int
-}
-
-func (s *postCommitProjectionSource) record(ctx context.Context, p conversations.AppendTurnParams) {
-	if (p.Role != llm.RoleUser && p.Role != llm.RoleAssistant) ||
-		strings.TrimSpace(p.Content) == "" || len(p.ToolCalls) != 0 {
-		return
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	sum := sha256.Sum256([]byte(p.Content))
-	seq := len(s.turns) + 1
-	s.turns = append(s.turns, conversations.ProjectionTurn{
-		IdentityID: identityctx.IdentityID(ctx), ConversationID: p.ConversationID,
-		Seq: seq, Role: string(p.Role), Content: p.Content,
-		ContentHash: hex.EncodeToString(sum[:]),
-		OccurredAt:  time.Date(2026, 8, 31, 12, 0, seq, 0, time.UTC),
-		SourceRef:   "postgres://conversation/" + p.ConversationID + "/turn/" + strconv.Itoa(seq),
-	})
-}
-
-func (s *postCommitProjectionSource) ListProjectionTurns(
-	_ context.Context,
-	identityID string,
-	after conversations.ProjectionCursor,
-	limit int,
-) ([]conversations.ProjectionTurn, conversations.ProjectionCursor, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.calls++
-	s.limits = append(s.limits, limit)
-	s.committedAtOffer = append(s.committedAtOffer, len(s.turns))
-	if s.err != nil {
-		return nil, after, s.err
-	}
-	out := make([]conversations.ProjectionTurn, 0, limit)
-	next := after
-	for _, turn := range s.turns {
-		if turn.IdentityID != identityID || turn.ConversationID < after.ConversationID ||
-			(turn.ConversationID == after.ConversationID && turn.Seq <= after.Seq) {
-			continue
-		}
-		if len(out) == limit {
-			break
-		}
-		out = append(out, turn)
-		next = conversations.ProjectionCursor{ConversationID: turn.ConversationID, Seq: turn.Seq}
-	}
-	return out, next, nil
-}
-
-func (s *postCommitProjectionSource) replace(content string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	sum := sha256.Sum256([]byte(content))
-	s.turns[0].Content = content
-	s.turns[0].ContentHash = hex.EncodeToString(sum[:])
-}
-
-func (s *postCommitProjectionSource) clear() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.turns = nil
-}
-
-type postCommitConversationStore struct {
-	*fakeConvStore
-	source *postCommitProjectionSource
-}
-
-func (s *postCommitConversationStore) AppendTurn(ctx context.Context, p conversations.AppendTurnParams) error {
-	if err := s.fakeConvStore.AppendTurn(ctx, p); err != nil {
-		return err
-	}
-	s.source.record(ctx, p)
-	return nil
-}
-
-func (s *postCommitConversationStore) AppendTurnSeq(ctx context.Context, p conversations.AppendTurnParams) (int, error) {
-	seq, err := s.fakeConvStore.AppendTurnSeq(ctx, p)
-	if err != nil {
-		return 0, err
-	}
-	s.source.record(ctx, p)
-	return seq, nil
-}
-
-func (s *postCommitConversationStore) AppendAssistantTurnWithCacheMetric(
-	ctx context.Context,
-	p conversations.AppendTurnParams,
-	metric sqlc.InsertCacheMetricParams,
-) error {
-	if err := s.fakeConvStore.AppendAssistantTurnWithCacheMetric(ctx, p, metric); err != nil {
-		return err
-	}
-	s.source.record(ctx, p)
-	return nil
-}
-
 func newPostCommitProjectionHarness(t *testing.T) (*Runner, *postCommitConversationStore, *postCommitProjectionSource, *reconciliationProjectionSink, context.Context) {
 	t.Helper()
 	source := &postCommitProjectionSource{}
@@ -423,6 +181,8 @@ func newPostCommitProjectionHarness(t *testing.T) (*Runner, *postCommitConversat
 	return r, store, source, sink, ctx
 }
 
+// Every eligible commit offers its own conversation, after the commit; the replays leave
+// one record per turn.
 func TestConversationProjectionPostCommit(t *testing.T) {
 	r, _, source, sink, ctx := newPostCommitProjectionHarness(t)
 	convID := newConvID(t)
@@ -453,19 +213,18 @@ func TestConversationProjectionPostCommit(t *testing.T) {
 			t.Fatalf("offer %d observed only %d committed turns", i+1, committed)
 		}
 	}
-	if got := sink.order; len(got) != 3 || got[0] != 1 || got[1] != 2 || got[2] != 3 {
-		t.Fatalf("projected turn order = %v, want [1 2 3]", got)
+	for seq := 1; seq <= 3; seq++ {
+		if _, ok := sink.turn("identity-a", convID, seq); !ok {
+			t.Fatalf("turn %d of the conversation never reached the graph", seq)
+		}
+	}
+	if len(sink.turns) != 3 {
+		t.Fatalf("graph holds %d turns, want 3", len(sink.turns))
 	}
 
 	tr := &turnTracker{convID: convID}
 	if err := r.persistEvent(ctx, tr, &agent.Event{LLMResponse: &agent.LLMResponse{Reasoning: "private scratch"}}); err != nil {
 		t.Fatalf("persist reasoning event: %v", err)
-	}
-	source.mu.Lock()
-	callsAfterReasoning := source.calls
-	source.mu.Unlock()
-	if callsAfterReasoning != 3 {
-		t.Fatalf("ineligible reasoning event offered projection work: calls=%d", callsAfterReasoning)
 	}
 	for _, event := range []string{agent.ToolInvocationStart, agent.ToolInvocationEnd} {
 		if err := r.persistEvent(ctx, tr, &agent.Event{Actions: agent.Actions{
@@ -480,11 +239,8 @@ func TestConversationProjectionPostCommit(t *testing.T) {
 	if err := r.conversationProjector.Flush(flushCtx); err != nil {
 		t.Fatalf("flush after ineligible events: %v", err)
 	}
-	source.mu.Lock()
-	callsAfterTool := source.calls
-	source.mu.Unlock()
-	if callsAfterTool != callsAfterReasoning {
-		t.Fatalf("tool/system scaffolding offered projection work: before=%d after=%d", callsAfterReasoning, callsAfterTool)
+	if offers := source.offers(); offers != 3 {
+		t.Fatalf("reasoning or tool scaffolding offered projection work: offers=%d, want 3", offers)
 	}
 }
 
@@ -522,7 +278,7 @@ func TestConversationProjectionFailSoft(t *testing.T) {
 	if failedCalls != 0 {
 		t.Fatalf("failed append offered projection work %d times", failedCalls)
 	}
-	if source.calls == 0 {
+	if source.offers() == 0 {
 		t.Fatal("successful source append never reached the projector")
 	}
 }
@@ -543,8 +299,8 @@ func TestConversationProjectorCarriesTheTurnDecision(t *testing.T) {
 	projector := NewConversationProjector(source, sink, 16)
 	t.Cleanup(func() { _ = projector.Close(context.Background()) })
 
-	if _, err := projector.ProjectPage(context.Background(), "identity-a", conversations.ProjectionCursor{}); err != nil {
-		t.Fatalf("ProjectPage: %v", err)
+	if err := projector.projectConversation(context.Background(), "identity-a", "conversation-1"); err != nil {
+		t.Fatalf("projectConversation: %v", err)
 	}
 	if got := sink.turns["identity-a/conversation-1/1"].Decision; got != arcadedb.TurnDecision(decision) {
 		t.Fatalf("projected decision = %+v, want %+v", got, decision)

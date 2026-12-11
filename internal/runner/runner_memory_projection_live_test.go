@@ -15,6 +15,7 @@ import (
 	"github.com/chetto1983/aura/internal/conversations"
 	"github.com/chetto1983/aura/internal/llm"
 	"github.com/chetto1983/aura/internal/testenv"
+	"github.com/google/uuid"
 )
 
 func liveProjectionCount(t *testing.T, client *arcadedb.Client, identityID, conversationID string) int {
@@ -111,5 +112,45 @@ func TestConversationProjectionLiveCrashRecovery(t *testing.T) {
 	if len(rows) != 1 || fmt.Sprint(rows[0]["content"]) != "live crash window cobalt notebook" ||
 		strings.TrimSpace(fmt.Sprint(rows[0]["source_ref"])) == "" {
 		t.Fatalf("live projection lost authoritative content/provenance: %v", rows)
+	}
+}
+
+// The lab VM's shape, 2026-12-11: a reconcile parked the identity's cursor on a UUIDv5
+// conversation above every UUIDv7 chat, and a new chat turn waited for the next reconcile.
+func TestConversationProjectionLiveOfferReachesAConversationSortingBelowTheLast(t *testing.T) {
+	pool := migratedRunnerPool(t)
+	convStore := conversations.New(pool, conversations.Config{RunDir: t.TempDir(), TurnCapBytes: 65536})
+	above := newIntegrationConversationWithID(t, pool, convStore,
+		"ffffffff-ffff-5fff-bfff-"+strings.ReplaceAll(uuid.NewString(), "-", "")[:12])
+	chat := newIntegrationConversation(t, pool, convStore)
+	ctx := ownerCtx()
+	appendTurn := func(conversationID, role, content string) {
+		t.Helper()
+		if err := convStore.AppendTurn(ctx, conversations.AppendTurnParams{
+			ConversationID: conversationID, Role: role, Content: content,
+		}); err != nil {
+			t.Fatalf("append %s turn: %v", role, err)
+		}
+	}
+	appendTurn(above, llm.RoleAssistant, "live scheduled digest")
+	appendTurn(chat, llm.RoleUser, "live first chat question")
+
+	sink := liveProjectionClient(t)
+	projector := NewConversationProjector(convStore, sink, 1)
+	t.Cleanup(func() { _ = projector.Close(context.Background()) })
+	if err := projector.Reconcile(ctx, localIdentityID); err != nil {
+		t.Fatalf("live reconcile: %v", err)
+	}
+	appendTurn(chat, llm.RoleAssistant, "live new chat answer")
+	if !projector.OfferConversation(localIdentityID, chat) {
+		t.Fatal("offer refused")
+	}
+	flushCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := projector.Flush(flushCtx); err != nil {
+		t.Fatalf("Flush: %v", err)
+	}
+	if got := liveProjectionCount(t, sink, localIdentityID, chat); got != 2 {
+		t.Fatalf("chat turns in the graph after its offer = %d, want 2", got)
 	}
 }

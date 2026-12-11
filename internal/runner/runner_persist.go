@@ -25,7 +25,7 @@ import (
 // detached from the caller's (see persistToolInvocationLedger), so it needs its own deadline.
 const ledgerInsertTimeout = 5 * time.Second
 
-func (r *Runner) offerConversationProjection(ctx context.Context) {
+func (r *Runner) offerConversationProjection(ctx context.Context, convID string) {
 	if r == nil || r.conversationProjector == nil {
 		return
 	}
@@ -34,7 +34,7 @@ func (r *Runner) offerConversationProjection(ctx context.Context) {
 		slog.Warn("conversation projection offer missing authenticated identity; reconciliation will repair lag")
 		return
 	}
-	if !r.conversationProjector.OfferConversation(identityID) {
+	if !r.conversationProjector.OfferConversation(identityID, convID) {
 		slog.Warn("conversation projection queue unavailable; reconciliation will repair lag")
 	}
 }
@@ -466,7 +466,7 @@ func (r *Runner) persistAssistantAnswer(ctx context.Context, tr *turnTracker, ev
 	}
 	r.commitSourceTurn(ctx, tr, ev)
 	r.recordTurnDecision(ctx, tr)
-	r.offerConversationProjection(ctx)
+	r.offerConversationProjection(ctx, tr.convID)
 	tr.answered = true
 	return nil
 }

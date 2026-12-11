@@ -4,11 +4,32 @@ import (
 	"context"
 
 	"github.com/chetto1983/aura/internal/arcadedb"
+	"github.com/chetto1983/aura/internal/conversations"
 )
 
-// emptyProjectionSink is the boot tests' projection double: it accepts every write and
-// projects nothing. It lives in its own file because chat_boot_test.go reached the 600-LOC
-// cap when the sink grew its watermark read, and the sink is a fixture rather than a test.
+// emptyProjectionSource and emptyProjectionSink are the boot tests' projection doubles: the
+// source holds no turn and the sink accepts every write. They live in their own file because
+// chat_boot_test.go is near the 600-LOC cap, and they are fixtures rather than tests.
+type emptyProjectionSource struct{}
+
+func (emptyProjectionSource) ListProjectionTurns(
+	context.Context,
+	string,
+	conversations.ProjectionCursor,
+	int,
+) ([]conversations.ProjectionTurn, conversations.ProjectionCursor, error) {
+	return nil, conversations.ProjectionCursor{}, nil
+}
+
+func (emptyProjectionSource) ListConversationProjectionTurns(
+	context.Context,
+	string, string,
+	conversations.ProjectionCursor,
+	int,
+) ([]conversations.ProjectionTurn, conversations.ProjectionCursor, error) {
+	return nil, conversations.ProjectionCursor{}, nil
+}
+
 type emptyProjectionSink struct{}
 
 func (emptyProjectionSink) ApplyConversationProjection(context.Context, arcadedb.ConversationProjection) error {

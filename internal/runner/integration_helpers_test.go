@@ -122,7 +122,11 @@ func newIntegrationRunner(t *testing.T, pool *pgxpool.Pool, client llm.Client) (
 // cascade).
 func newIntegrationConversation(t *testing.T, pool *pgxpool.Pool, convStore *conversations.Store) string {
 	t.Helper()
-	id := uuid.Must(uuid.NewV7()).String()
+	return newIntegrationConversationWithID(t, pool, convStore, uuid.Must(uuid.NewV7()).String())
+}
+
+func newIntegrationConversationWithID(t *testing.T, pool *pgxpool.Pool, convStore *conversations.Store, id string) string {
+	t.Helper()
 	if _, err := convStore.Create(ownerCtx(), conversations.CreateParams{
 		ID: id, IdentityID: localIdentityID, Model: "test-model",
 	}); err != nil {

@@ -20,10 +20,14 @@ const (
 	conversationProjectionWorkTimeout     = 30 * time.Second
 )
 
-// ConversationProjectionSource is the PostgreSQL-authoritative replay feed.
+// ConversationProjectionSource is the PostgreSQL-authoritative replay feed: the identity's
+// turns for the reconcile, one conversation's for an offer.
 type ConversationProjectionSource interface {
 	ListProjectionTurns(context.Context, string, conversations.ProjectionCursor, int) ([]conversations.ProjectionTurn, conversations.ProjectionCursor, error)
+	ListConversationProjectionTurns(context.Context, string, string, conversations.ProjectionCursor, int) ([]conversations.ProjectionTurn, conversations.ProjectionCursor, error)
 }
+
+type projectionPage func(context.Context, conversations.ProjectionCursor) ([]conversations.ProjectionTurn, conversations.ProjectionCursor, error)
 
 type conversationProjectionTombstoneSource interface {
 	ListProjectionTombstones(context.Context, string, string, int) ([]conversations.ProjectionTombstone, string, error)
@@ -64,7 +68,8 @@ func (p *ConversationProjector) ProjectedThroughSeq(
 }
 
 type conversationProjectionOffer struct {
-	identityID string
+	identityID     string
+	conversationID string
 }
 
 // ConversationProjector moves ordered authoritative pages into the derived graph.
@@ -81,7 +86,6 @@ type ConversationProjector struct {
 	pending int
 	drained chan struct{}
 	lastErr error
-	cursors map[string]conversations.ProjectionCursor
 	once    sync.Once
 }
 
@@ -96,34 +100,52 @@ func NewConversationProjector(source ConversationProjectionSource, sink Conversa
 		source: source, sink: sink, pageSize: pageSize,
 		queue:      make(chan conversationProjectionOffer, conversationProjectionQueueSize),
 		workerDone: make(chan struct{}), drained: drained,
-		cursors: make(map[string]conversations.ProjectionCursor),
 	}
 	go p.run()
 	return p
 }
 
-// ProjectPage applies one ordered page and returns its authoritative cursor.
-// The cursor advances only after every graph write succeeds, so a retry replays
-// the whole page instead of skipping a partially projected tail.
-func (p *ConversationProjector) ProjectPage(
+// projectConversation replays one conversation from its first turn. It keeps no mark: the
+// decision is written onto a user row after that row's own offer, and the sink's watermark
+// is written before the turns of the same Apply, so neither bounds what is already there.
+// A replay of unchanged turns re-embeds nothing (prd.md §10, 2026-12-11).
+func (p *ConversationProjector) projectConversation(ctx context.Context, identityID, conversationID string) error {
+	if err := p.validate(identityID); err != nil {
+		return err
+	}
+	page := func(ctx context.Context, after conversations.ProjectionCursor) ([]conversations.ProjectionTurn, conversations.ProjectionCursor, error) {
+		return p.source.ListConversationProjectionTurns(ctx, identityID, conversationID, after, p.pageSize)
+	}
+	if err := p.replay(ctx, identityID, page); err != nil {
+		return fmt.Errorf("runner: project conversation: %w", err)
+	}
+	return nil
+}
+
+// replay applies every page from the start, until a page reads no row. A page whose rows
+// were all ineligible still moves the cursor, so it does not end the replay.
+func (p *ConversationProjector) replay(
 	ctx context.Context,
 	identityID string,
-	after conversations.ProjectionCursor,
-) (conversations.ProjectionCursor, error) {
-	if err := p.validate(identityID); err != nil {
-		return after, err
+	page projectionPage,
+) error {
+	cursor := conversations.ProjectionCursor{}
+	for {
+		turns, next, err := page(ctx, cursor)
+		if err != nil {
+			return err
+		}
+		if next == cursor {
+			if len(turns) > 0 {
+				return fmt.Errorf("source cursor did not advance")
+			}
+			return nil
+		}
+		if err := p.applyTurns(ctx, identityID, turns); err != nil {
+			return err
+		}
+		cursor = next
 	}
-	turns, next, err := p.source.ListProjectionTurns(ctx, identityID, after, p.pageSize)
-	if err != nil {
-		return after, fmt.Errorf("runner: list conversation projection page: %w", err)
-	}
-	if len(turns) > 0 && next == after {
-		return after, fmt.Errorf("runner: conversation projection source did not advance its cursor")
-	}
-	if err := p.applyTurns(ctx, identityID, turns); err != nil {
-		return after, err
-	}
-	return next, nil
 }
 
 func (p *ConversationProjector) applyTurns(
@@ -170,10 +192,10 @@ func (p *ConversationProjector) validate(identityID string) error {
 	return nil
 }
 
-// OfferConversation schedules fail-soft projection work for an identity. A
+// OfferConversation schedules fail-soft projection work for one conversation. A
 // full queue returns false immediately; reconciliation remains the recovery path.
-func (p *ConversationProjector) OfferConversation(identityID string) bool {
-	if p == nil || strings.TrimSpace(identityID) == "" {
+func (p *ConversationProjector) OfferConversation(identityID, conversationID string) bool {
+	if p == nil || strings.TrimSpace(identityID) == "" || strings.TrimSpace(conversationID) == "" {
 		return false
 	}
 	p.mu.Lock()
@@ -182,7 +204,7 @@ func (p *ConversationProjector) OfferConversation(identityID string) bool {
 		return false
 	}
 	select {
-	case p.queue <- conversationProjectionOffer{identityID: identityID}:
+	case p.queue <- conversationProjectionOffer{identityID: identityID, conversationID: conversationID}:
 		if p.pending == 0 {
 			p.drained = make(chan struct{})
 			p.lastErr = nil
@@ -197,25 +219,18 @@ func (p *ConversationProjector) OfferConversation(identityID string) bool {
 func (p *ConversationProjector) run() {
 	defer close(p.workerDone)
 	for offer := range p.queue {
-		err := p.projectOffer(offer.identityID)
+		err := p.projectOffer(offer)
 		p.completeOffer(err)
 	}
 }
 
-func (p *ConversationProjector) projectOffer(identityID string) error {
-	p.mu.Lock()
-	cursor := p.cursors[identityID]
-	p.mu.Unlock()
+func (p *ConversationProjector) projectOffer(offer conversationProjectionOffer) error {
 	var err error
 	for attempt := range conversationProjectionAttempts {
 		ctx, cancel := context.WithTimeout(context.Background(), conversationProjectionWorkTimeout)
-		var next conversations.ProjectionCursor
-		next, err = p.ProjectPage(ctx, identityID, cursor)
+		err = p.projectConversation(ctx, offer.identityID, offer.conversationID)
 		cancel()
 		if err == nil {
-			p.mu.Lock()
-			p.cursors[identityID] = next
-			p.mu.Unlock()
 			return nil
 		}
 		if attempt+1 < conversationProjectionAttempts {
@@ -264,26 +279,16 @@ func (p *ConversationProjector) Reconcile(ctx context.Context, identityID string
 	if err := p.validate(identityID); err != nil {
 		return err
 	}
-	cursor := conversations.ProjectionCursor{}
 	live := make(map[string]struct{})
-	for {
-		turns, next, err := p.source.ListProjectionTurns(ctx, identityID, cursor, p.pageSize)
-		if err != nil {
-			return fmt.Errorf("runner: reconcile conversation projection: %w", err)
-		}
-		if len(turns) > 0 && next == cursor {
-			return fmt.Errorf("runner: reconcile conversation projection: source cursor did not advance")
-		}
+	page := func(ctx context.Context, after conversations.ProjectionCursor) ([]conversations.ProjectionTurn, conversations.ProjectionCursor, error) {
+		turns, next, err := p.source.ListProjectionTurns(ctx, identityID, after, p.pageSize)
 		for _, turn := range turns {
 			live[turn.ConversationID] = struct{}{}
 		}
-		if err := p.applyTurns(ctx, identityID, turns); err != nil {
-			return err
-		}
-		if len(turns) == 0 {
-			break
-		}
-		cursor = next
+		return turns, next, err
+	}
+	if err := p.replay(ctx, identityID, page); err != nil {
+		return fmt.Errorf("runner: reconcile conversation projection: %w", err)
 	}
 	if tombstones, ok := p.source.(conversationProjectionTombstoneSource); ok {
 		if err := p.applyTombstones(ctx, identityID, tombstones); err != nil {
@@ -298,9 +303,6 @@ func (p *ConversationProjector) Reconcile(ctx context.Context, identityID string
 	if err := p.sink.PruneConversationProjections(ctx, identityID, liveIDs); err != nil {
 		return fmt.Errorf("runner: prune conversation projections: %w", err)
 	}
-	p.mu.Lock()
-	p.cursors[identityID] = cursor
-	p.mu.Unlock()
 	return nil
 }
 
