@@ -80,7 +80,7 @@ done
 
 ARCADE_IMAGE="$(sed -nE 's/^    image: (arcadedata\/arcadedb:[^[:space:]]+)$/\1/p' compose.yaml | head -1)"
 [ -n "$ARCADE_IMAGE" ] || { echo "FATAL: no arcadedb image in compose.yaml" >&2; exit 1; }
-PIM_IMAGE="${AURA_PIM_MCP_DEV_IMAGE:-ghcr.io/chetto1983/aura-pim-mcp:d13b9cf90aa0f50cd962f87509589ae0ca9326fd}"
+PIM_IMAGE="${AURA_PIM_MCP_DEV_IMAGE:-ghcr.io/chetto1983/aura-pim-mcp:b6d1db6c383fb7786eca185acc249e955c35d35c}"
 WHATSAPP_IMAGE="${AURA_WHATSAPP_MCP_DEV_IMAGE:-ghcr.io/chetto1983/whatsapp-mcp:0.3.4@sha256:ec274bf8594fe9cf3ee1638b238b2f6048a159dc3e03efa25420ff7e49347a59}"
 CRM_IMAGE=aura-crm:mcp-live
 random_hex() { od -An -tx1 -N"$1" /dev/urandom | tr -d ' \n'; }

@@ -1470,7 +1470,7 @@ services:
     # appliances before the Aura release that matched it, so the PIM now changes only when an
     # Aura release changes this pin. AURA_PIM_MCP_DEV_IMAGE is for development only; the
     # updater retires AURA_PIM_MCP_IMAGE from appliance .env files, where it would outrank the pin.
-    image: ${AURA_PIM_MCP_DEV_IMAGE:-ghcr.io/chetto1983/aura-pim-mcp:d13b9cf90aa0f50cd962f87509589ae0ca9326fd}
+    image: ${AURA_PIM_MCP_DEV_IMAGE:-ghcr.io/chetto1983/aura-pim-mcp:b6d1db6c383fb7786eca185acc249e955c35d35c}
     pull_policy: ${AURA_PIM_MCP_PULL_POLICY:-missing}
     container_name: aura-pim-mcp
     restart: unless-stopped
@@ -1538,7 +1538,7 @@ services:
   # runs; the `mail` recipe is installed per identity and is not default-on, because the PIM above
   # serves mail until Gofer replaces it. Pinned to a fork tag and its digest.
   aura-gofer:
-    image: ${AURA_GOFER_DEV_IMAGE:-ghcr.io/chetto1983/gofer:0.25.0-aura.9@sha256:f5ee79fd8195570f1dfb80a8c2bb32df32918b247ba1137a23248b44664025ef}
+    image: ${AURA_GOFER_DEV_IMAGE:-ghcr.io/chetto1983/gofer:0.25.0-aura.10@sha256:45258f5aa4b75e68b4070b05cd5a3aa49af373ad30dccb8ea0c5ea084dc00ccd}
     pull_policy: ${AURA_GOFER_PULL_POLICY:-missing}
     container_name: aura-gofer
     restart: unless-stopped
