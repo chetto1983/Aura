@@ -291,18 +291,18 @@ restart controls if they are still open. Then go on from "Implement (TDD)".
 compose's settings (the probe file's Setup). Never use a hot copy of a live volume: copy a
 `trigger backup` archive, or a volume whose server is stopped.
 
-- [ ] **Live tiers, JVM 26.12.1 against JVM 26.11.1.**
+- [x] **Live tiers, JVM 26.12.1 against JVM 26.11.1.**
   - Run `time go test -tags arcadedb_integration -p 1 -count=1 ./internal/arcadedb/...
     ./internal/docfields/... ./cmd/arcadedb-mcp/...`.
   - Env: `ARCADEDB_URL`, `ARCADEDB_PASSWORD`, plus `AURA_ARCADEDB_TENANT_SECRET` for
     `cmd/arcadedb-mcp`, and the embedder on `:8081`.
   - Expected: the same pass, fail and skip test by test, and SEVERE counts recorded. A red that
     appears only on 26.12.1 is diagnosed before anything moves.
-- [ ] **Ingest suite** (Bolt writes, including the cocoindex connector's DDL). Run `make
+- [x] **Ingest suite** (Bolt writes, including the cocoindex connector's DDL). Run `make
   ingest-test`'s `docker run` line against each server, as in `2026-11-11-cocoindex-1-1-1.md`
   step 3. Expected: 273 passed on both, with identical types, indexes and record counts left
   behind.
-- [ ] **Phrase semantics, both senders.** On 26.11.1 and on 26.12.1, record:
+- [x] **Phrase semantics, both senders.** On 26.11.1 and on 26.12.1, record:
   - order: `pump feeds` against `feeds pump`;
   - adjacency;
   - a stop-word hole: `machine of learning` against `machine the learning`;
@@ -312,10 +312,10 @@ compose's settings (the probe file's Setup). Never use a hot copy of a live volu
 
   Run each through the library content search and the exact-term legs. Time `ExactTermDocuments`
   and exact-term memory search on 1,000 and 10,000 records.
-- [ ] **Saved views.** List the queries stored in `DocumentSavedView` on the dev host and the lab
+- [x] **Saved views.** List the queries stored in `DocumentSavedView` on the dev host and the lab
   VM (read-only), and the phrase fixtures in `internal/docfields` tests. A stored phrase whose
   meaning changes is named in the verification file.
-- [ ] **The way back, measured.**
+- [x] **The way back, measured.**
   - Restore a 26.11.1 `trigger backup` archive of the dev host's `aura_memory` with
     `scripts/restore_drill.sh`'s `restore database … file:///…` into a throwaway 26.11.1.
   - Open it with 26.12.1, write a fact with a 768-d embedding and a conversation turn, then stop
@@ -324,14 +324,14 @@ compose's settings (the probe file's Setup). Never use a hot copy of a live volu
     same counts, vector neighbours and full-text answers, the records 26.12.1 wrote included.
   - Record also what a 26.12.1 archive does on 26.11.1, and after the rename inside the restored
     copy.
-- [ ] **Time to healthy.** Record a first 26.12.1 boot on that restored copy, the dictionary
+- [x] **Time to healthy.** Record a first 26.12.1 boot on that restored copy, the dictionary
   relabel included, against the 160 s healthcheck window.
-- [ ] **`where` with a bound parameter.** Run `{ where: { embed_space: :space } }` with
+- [x] **`where` with a bound parameter.** Run `{ where: { embed_space: :space } }` with
   `params.space` on the JVM 26.12.1. Expected: only that space's rows, and 0 for a space with no
   passages.
-- [ ] **Trivy** on the JVM 26.12.1 image (HIGH and CRITICAL): is netty-handler 4.1.136.Final still
+- [x] **Trivy** on the JVM 26.12.1 image (HIGH and CRITICAL): is netty-handler 4.1.136.Final still
   there?
-- [ ] **Record it.** Write the verification file and the PRD §10 amendment "ArcadeDB 26.12.1 on the
+- [x] **Record it.** Write the verification file and the PRD §10 amendment "ArcadeDB 26.12.1 on the
   JVM, <date>", in the 26.11.1 amendment's shape:
   - the floor and why (the Decisions' advisory list);
   - the upgrade and its way back, as measured;
@@ -341,7 +341,7 @@ compose's settings (the probe file's Setup). Never use a hot copy of a live volu
   Commit the docs.
 
 **Implement (TDD).**
-- [ ] **Failing tests.**
+- [x] **Failing tests.**
   - `TestVersionComparisonAtTheFloor`: `atOrAbove` is `{"26.12.1", "26.12.1-hotfix",
     "26.12.1 (build x)", "26.12.2", "27.0.0"}`. `below` adds `"26.12.0"`, `"26.11.9"` and
     `"26.11.1"` to today's list.
@@ -349,13 +349,13 @@ compose's settings (the probe file's Setup). Never use a hot copy of a live volu
     `26.11.1 (build x)` is refused with a message containing `26.12.1`.
   - `tenant_clients_test.go`: the recorder's default answer (:95) and the post-upgrade answer
     (:467) become `26.12.1`. The refusal checks (:455 and :508) expect `26.12.1`.
-- [ ] **Run them.** `time go test -race -count=1 -run 'Version|TenantClients|Resolver'
+- [x] **Run them.** `time go test -race -count=1 -run 'Version|TenantClients|Resolver'
   ./internal/arcadedb/`. Expected: FAIL.
-- [ ] **The floor.** In `internal/arcadedb/admin.go`, set `minSecureVersion = [3]int{26, 12, 1}`.
+- [x] **The floor.** In `internal/arcadedb/admin.go`, set `minSecureVersion = [3]int{26, 12, 1}`.
   - The comment gains a 26.12.1 paragraph that cites the Decisions' advisories.
   - The message adds "and before 26.12.1 a database user can take the server's root".
-- [ ] **Run them again.** Expected: PASS. Then run the whole package once.
-- [ ] **Phrase tests, live.**
+- [x] **Run them again.** Expected: PASS. Then run the whole package once.
+- [x] **Phrase tests, live.**
   - `TestLibraryContentSearchMatchesThePhraseAsWritten` (`internal/docfields`) and
     `TestExactTermsMatchThePhraseAsWritten` (`internal/arcadedb`) assert the 26.12.1 semantics
     measured above.
@@ -363,16 +363,16 @@ compose's settings (the probe file's Setup). Never use a hot copy of a live volu
     with the engine.
   - Update the comments of `document_exact.go:28-36` and `exact_terms.go:144-146` to 26.12.1. Drop
     the Go-side check only if the measurement shows it redundant, and say so.
-- [ ] **The pin.** `compose.yaml` pins the JVM 26.12.1 digest.
+- [x] **The pin.** `compose.yaml` pins the JVM 26.12.1 digest.
   - The comment block leads with "Why 26.12.1": the floor, the verification file, and the way back.
   - Update `.trivyignore.yaml` per Trivy.
-- [ ] **Commit** the code: "Pin ArcadeDB 26.12.1 and refuse anything older". Then regenerate and
+- [x] **Commit** the code: "Pin ArcadeDB 26.12.1 and refuse anything older". Then regenerate and
   commit the manifest.
-- [ ] **The dev host.**
+- [x] **The dev host.**
   - `trigger backup` its databases and copy the archives out of rotation.
   - Bring the local stack up on the pin. Expected: ArcadeDB reports 26.12.1, and `aura` is ready
     with no floor refusal.
-- [ ] **The VM's restore point, before the push.** For every database: `trigger backup <db>`, a
+- [x] **The VM's restore point, before the push.** For every database: `trigger backup <db>`, a
   non-empty zip, and a copy into `backups/pre-26-12-1/`. It is declared in the verification file as
   a one-time safety step.
 - [ ] **Push.** Every CI job must be green on the SHA, including Agent Memory MRS (score and

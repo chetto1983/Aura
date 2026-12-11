@@ -395,6 +395,35 @@ targets (Alpine 3.24.4 and 86 jars). `arcadedb-ha-raft-26.12.1-shaded.jar` now s
 netty-handler 4.1.139.Final (its `pom.properties`), not 4.1.136.Final, so the
 `.trivyignore.yaml` entry for CVE-2026-75595 can go when the pin moves.
 
+## The lab VM's restore point (2026-12-11, before the push)
+
+A declared one-time safety step over SSH, on the operator's go-ahead, with the VM still on
+`arcadedata/arcadedb:26.11.1@sha256:22a04989…`. Each of the server's three databases got a fresh
+`trigger backup <db>` at 12:46Z, copied out of its rotating directory into
+`/home/arcadedb/backups/pre-26-12-1/` (volume `aura_aura-arcadedb-backups`):
+
+| Database | Archive bytes | SHA-256 |
+|---|---|---|
+| `mem_448ddbe1_…` (the operator) | 6,537,736 | `bd2055d37ef9e86a…` |
+| `mem_00000000_…_000000000039` | 63,501 | `21b70154353fbeca…` |
+| `aura_memory` | 957 | `54c6d9a9f6698988…` |
+
+**Proved once on a copy.** A throwaway container of the VM's own 26.11.1 image, the backups volume
+mounted read-only and `arcadedb.server.restoreImportAllowLocalUrls=true` (a `file://` restore is
+refused without it), restored the operator's archive with `restore database … file:///…`. Its counts
+equal the live database's: `FACT` 43, `Entity` 37, `Conversation` 127, `ConversationTurn` 710,
+`IndexedDocument` 1, `Passage` 0, `DocumentFields` 0. The container was removed.
+
+**The dev host**, the same day: `trigger backup aura_memory` (979 bytes, its only database) copied
+into its own `backups/pre-26-12-1/`, then `docker compose up -d --no-deps arcadedb` on the pin:
+healthy in 6 s, `/api/v1/ready` 204, 0 `SEVERE` or exception lines; the boot log relabels
+`aura_memory`'s dictionary to format version 2 (issue #12234), the one-way step the way back above
+undoes.
+
+The mini-PC 192.168.1.225, the other edge host, was unreachable from the development host: it has
+no restore point of its own beyond its rotating hourly backups, and it takes the pin at its next
+idle apply.
+
 ## What this does not show
 
 - **A recall rate.** Step 9 is 9 counted runs on 151 synthetic facts, one query vector per list,
