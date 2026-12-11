@@ -82,7 +82,7 @@ export function ShellHeader({
           asChild
           variant="outline"
           size="icon"
-          className="text-text-muted hover:border-border-strong hover:text-text"
+          className="hidden text-text-muted hover:border-border-strong hover:text-text md:inline-flex"
         >
           <a
             href={COMMUNITY_URL}

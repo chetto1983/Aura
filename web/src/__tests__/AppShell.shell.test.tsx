@@ -206,6 +206,13 @@ describe('AppShell', () => {
     expect(link.getAttribute('rel')).toBe('noopener noreferrer');
   });
 
+  it('shows the GitHub Discussions link only from the md breakpoint up', () => {
+    renderShell();
+    const link = screen.getByRole('link', { name: /GitHub Discussions/ });
+    expect(link.classList.contains('hidden')).toBe(true);
+    expect(link.classList.contains('md:inline-flex')).toBe(true);
+  });
+
   it('exposes an accessible conversation rail resizer on the chat surface', () => {
     renderShell();
 
