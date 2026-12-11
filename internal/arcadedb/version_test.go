@@ -9,7 +9,8 @@ func TestParseVersionHandlesWhatTheServerActuallyReports(t *testing.T) {
 		"26.7.3 (build 4ea63d480cdd6caa2c61c663340a77a878a84e8f/1784308304225/26.7.3-hotfix)": {26, 7, 3},
 		// verbatim from a live 26.12.1 server, 2026-12-11
 		"26.12.1 (build c55540759ba455cde88f8232567779a6142e9984/1796770409715/UNKNOWN)": {26, 12, 1},
-		// A pre-release reads as its release: the compose digest decides which build runs.
+		// A pre-release reads as its release: the parser cannot tell 26.12.1-SNAPSHOT from
+		// 26.12.1, so only a release pin keeps a pre-fix build out.
 		"26.12.1-SNAPSHOT":  {26, 12, 1},
 		"26.4.2":            {26, 4, 2},
 		"26.7.3-hotfix":     {26, 7, 3},

@@ -8,6 +8,8 @@ import (
 	"testing"
 )
 
+const unset = "<nil>" // fmt.Sprint(nil): the column is null
+
 // EnsureDocumentFieldsSchema runs the two passes docfields runs in production: the types and
 // indexes, then the triggers that keep their projection on the indexed rows. It reports whether
 // the triggers are in place: they need ingest's Passage and IndexedDocument types, and ArcadeDB
@@ -43,7 +45,7 @@ func TestDocumentFieldsTriggersStampCocoIndexWrites(t *testing.T) {
 	assertStamp(t, c, "Passage", "passage_key = 'a#1'", "lbl-fattura", "[lbl-urgente]")
 	assertStamp(t, c, "IndexedDocument", "search_document_id = 'doc-a'", "lbl-fattura", "[lbl-urgente]")
 	mergePassage(t, c, "z#0", "chat/unlabelled.pdf", "nobody labelled it")
-	assertStamp(t, c, "Passage", "passage_key = 'z#0'", "<nil>", "<nil>")
+	assertStamp(t, c, "Passage", "passage_key = 'z#0'", unset, unset)
 
 	mustCommand(t, c, "UPDATE DocumentFields SET type = 'lbl-contratto', tags = [] WHERE source_key = 'chat/a.pdf'")
 	assertStamp(t, c, "Passage", "source_key = 'chat/a.pdf'", "lbl-contratto", "[]")
@@ -58,7 +60,7 @@ func TestDocumentFieldsTriggersStampCocoIndexWrites(t *testing.T) {
 	assertStamp(t, c, "Passage", "passage_key = 'b#0'", "lbl-contratto", "[]")
 
 	mustCommand(t, c, "DELETE FROM DocumentFields WHERE record_id = 'r-a'")
-	assertStamp(t, c, "Passage", "passage_key = 'b#0'", "<nil>", "<nil>")
+	assertStamp(t, c, "Passage", "passage_key = 'b#0'", unset, unset)
 }
 
 // A trigger whose body differs from the current one is replaced, and the records cascade again.
@@ -75,12 +77,12 @@ func TestDocumentFieldsTriggersConverge(t *testing.T) {
 	mustCommand(t, c, "INSERT INTO DocumentFields SET source_key = 'chat/c.pdf', record_id = 'r-c', type = 'lbl-x'")
 	mergePassage(t, c, "c#0", "chat/c.pdf", "stamped at creation")
 	mustCommand(t, c, "UPDATE DocumentFields SET type = 'lbl-y' WHERE record_id = 'r-c'")
-	assertStamp(t, c, "Passage", "passage_key = 'c#0'", "lbl-x", "<nil>")
+	assertStamp(t, c, "Passage", "passage_key = 'c#0'", "lbl-x", unset)
 
 	if ready, err := c.EnsureDocumentFieldsSchema(ctx); err != nil || !ready {
 		t.Fatalf("ready %v, err %v", ready, err)
 	}
-	assertStamp(t, c, "Passage", "passage_key = 'c#0'", "lbl-y", "<nil>")
+	assertStamp(t, c, "Passage", "passage_key = 'c#0'", "lbl-y", unset)
 	rows, err := c.Query(ctx, "SELECT name, actionCode FROM schema:triggers", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -112,8 +114,8 @@ func TestDocumentFieldsTriggersStampARowInsertedWithItsKey(t *testing.T) {
 	mustCommand(t, c, "INSERT INTO DocumentFields SET source_key = 'chat/d.pdf', record_id = 'r-d', type = 'lbl-d'")
 	mustCommand(t, c, "INSERT INTO Passage SET passage_key = 'd#0', source_key = 'chat/d.pdf'")
 	mustCommand(t, c, "INSERT INTO IndexedDocument SET search_document_id = 'doc-d', source_key = 'chat/d.pdf'")
-	assertStamp(t, c, "Passage", "passage_key = 'd#0'", "lbl-d", "<nil>")
-	assertStamp(t, c, "IndexedDocument", "search_document_id = 'doc-d'", "lbl-d", "<nil>")
+	assertStamp(t, c, "Passage", "passage_key = 'd#0'", "lbl-d", unset)
+	assertStamp(t, c, "IndexedDocument", "search_document_id = 'doc-d'", "lbl-d", unset)
 }
 
 func mustCommand(t *testing.T, c *Client, statement string) {

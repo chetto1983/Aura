@@ -39,11 +39,8 @@ func TestFusedStatementReranksBeforeScoring(t *testing.T) {
 // stored vectors, whose WHERE carries denseSpaceFilter. The card statement still filters its
 // neighbours with a subquery, so it carries denseSpaceFilter in both legs.
 //
-// This test required denseSpaceFilter twice in every dense statement, as the fused neighbours'
-// filter subquery repeated it. An unscoped search now gives the neighbours `where`
-// (document_retrieval_fused.go), which names the space as a map and not as that fragment, so the
-// fused statement counts one fragment and one `where` map. The isolation pinned is unchanged: no
-// dense leg of either statement can rank another space's vector.
+// The invariant pinned: the fused statement carries one denseSpaceFilter and one `where` map, the
+// card statement carries two denseSpaceFilter fragments, and no dense leg ranks another space.
 func TestDenseDocumentLegsReadOnlyTheQuerysSpace(t *testing.T) {
 	index, requests := testDocumentIndex(t, func(recordedRequest) testResponse {
 		return testResponse{Body: `{"result":[]}`}

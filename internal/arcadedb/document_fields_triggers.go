@@ -35,8 +35,11 @@ type documentFieldsTrigger struct{ name, event, onType, code string }
 // CocoIndex's write silently. Each body is one statement, so each target has its own trigger: on
 // 26.10.1 a second statement after `;` is a syntax error, though the manual shows one.
 //
-// CocoIndex writes “MERGE (n:`Passage` {passage_key: $key_0}) SET n += $props“ (cocoindex 1.3.1
-// connectors/neo4j/_cypher.py, build_node_upsert). Through 26.11.1 that created the node with its
+// CocoIndex writes this Cypher (cocoindex 1.3.1 connectors/neo4j/_cypher.py, build_node_upsert):
+//
+//	MERGE (n:`Passage` {passage_key: $key_0}) SET n += $props
+//
+// Through 26.11.1 that created the node with its
 // key alone and wrote it again with its properties, so CREATE fired first and UPDATE second. Since
 // #12648 (26.12.1) the node is written once, with its properties: CREATE alone. So each target
 // carries the same stamp twice, df_stamp_created_<type> on CREATE and df_stamp_<type> on UPDATE.
