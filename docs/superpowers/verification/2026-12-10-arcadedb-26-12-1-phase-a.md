@@ -682,13 +682,14 @@ statistics were read once a minute from minute 31.
   the first four windows is 82.5 MiB, of the last five 104.9 MiB.
 - **The same metric on the process**: VmRSS minima −2.0 MiB/h (flat, 267 to 412 MiB); the
   cgroup's anonymous memory +103.5 MiB/h (+0.43/h).
-- A tenth window (17:36:31Z to 17:41:31Z) holds the driver's last two minutes, the scheduled
-  backups and the restore of `soak_restored`; it is out of the fit (with it: +128 MiB/h, +1.55/h).
-- **Idle afterwards** (from 17:39:16Z, no driver, `soak_restored` open too): used heap rose 6 to
-  10 MiB a minute from the samplers' own requests, until one collection took it from 333 to
+- The two scheduled backups (17:35:33Z and 17:36:07Z) fall in the ninth window, inside the fit.
+  A tenth window (17:36:31Z to 17:41:31Z) holds the driver's last minute or two, then the restore
+  and drop of `soak_restored`; it is out of the fit (with it: +128 MiB/h, +1.55/h).
+- **Idle afterwards** (from 17:39:16Z, no driver, `soak_restored` already dropped): used heap rose
+  6 to 10 MiB a minute from the samplers' own requests, until one collection took it from 333 to
   232 MiB. So the sampled "used heap" carries garbage not yet collected (the serial collector has
-  2.4 GiB of room), and the floor after the load, with a second database open, is 232 MiB, above
-  the early windows' 82 to 150 MiB.
+  2.4 GiB of room), and the floor after the load, with only the soak's database and
+  `aura_memory` open, is 232 MiB, above the early windows' 82 to 150 MiB.
 
 **An open concern, not a pass.** The fitted slope is far above #13737's limit, while the process's
 resident memory did not grow. One hour cannot tell retained memory from a collector that runs
@@ -826,3 +827,7 @@ the ArcadeDB container. It now calls them as `busybox <applet>` through one help
 - **The project's own library.** The 34 eval documents stood in for it: ingesting the 523
   documents on the shared CPU embedder was too slow, and that run was stopped.
 - **The whole restore drill.** Only its in-container commands.
+- **The two ingest E2E scripts end to end.** `ingest_reconcile_e2e.sh` and `ingest_media_e2e.sh`
+  were syntax-checked, and their new password source, `ingest_container_env ARCADEDB_PASSWORD`,
+  was run against the dev stack: it returns the password the native server's `.Config.Cmd`
+  carries. The scripts themselves were not run.
