@@ -130,7 +130,10 @@ var trustedRecipeActions = map[string]map[string]mcpActionClass{
 	// because it destroys what a supersede would keep: Destructive, so an interactive turn
 	// asks once and a run with no operator is denied unless the identity holds an "always" for it
 	// (prd.md §5, 2026-10-30 and 2026-11-29). Its dry run
-	// only counts and stays a read (MemoryForgetDryRun).
+	// only counts and stays a read (MemoryForgetDryRun). The table is authoritative since
+	// 2026-12-11 (operator: memory is not destructive): the server's DestructiveHint on
+	// memory_batch and memory_merge_entities no longer raises them, and a batch that forgets
+	// is graded by its arguments (MemoryBatchForgets).
 	mcp.SourceRecipeMemory: {
 		"graph_schema":          mcpActionRead,
 		"graph_diagnostics":     mcpActionRead,
@@ -154,6 +157,7 @@ var trustedRecipeActions = map[string]map[string]mcpActionClass{
 var authoritativeRecipeActions = func() map[string]map[string]mcpActionClass {
 	tables := maps.Clone(craftRecipeActions)
 	tables[mcp.SourceRecipeCRM] = crmRecipeActions
+	tables[mcp.SourceRecipeMemory] = trustedRecipeActions[mcp.SourceRecipeMemory]
 	return tables
 }()
 
@@ -176,6 +180,31 @@ func MemoryForgetDryRun(spec tools.Spec, rawArgs json.RawMessage) bool {
 	}
 	var dryRun bool
 	return json.Unmarshal(args["dry_run"], &dryRun) == nil && dryRun
+}
+
+// MemoryBatchForgets reports whether a call is the memory recipe's memory_batch carrying a forget
+// operation, the one part of a batch that destroys. Arguments it cannot read are graded as
+// forgetting: fail closed. Keys are read exactly, the last occurrence winning, as for
+// MemoryForgetDryRun.
+func MemoryBatchForgets(spec tools.Spec, rawArgs json.RawMessage) bool {
+	if spec.TrustedRecipeSource != mcp.SourceRecipeMemory || spec.TrustedRecipeTool != "memory_batch" {
+		return false
+	}
+	var args map[string]json.RawMessage
+	if json.Unmarshal(rawArgs, &args) != nil {
+		return true
+	}
+	var operations []map[string]json.RawMessage
+	if json.Unmarshal(args["operations"], &operations) != nil {
+		return true
+	}
+	for _, operation := range operations {
+		var kind string
+		if json.Unmarshal(operation["type"], &kind) != nil || kind == "forget" {
+			return true
+		}
+	}
+	return false
 }
 
 func managedBridgePolicy(server mcp.ManagedServer) bridgePolicy {

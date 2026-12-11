@@ -152,7 +152,10 @@ func TestMemoryBatchRisk(t *testing.T) {
 			ReadOnlyHint: false, DestructiveHint: &destructive, IdempotentHint: true,
 		}),
 	)
-	if !mutating || !gotDestructive {
-		t.Fatalf("memory_batch risk = (%v, %v), want mutating and destructive", mutating, gotDestructive)
+	// The memory table is authoritative since 2026-12-11 (operator: memory is not
+	// destructive), so the server's DestructiveHint no longer raises a batch; a batch that
+	// forgets is graded by its arguments (MemoryBatchForgets).
+	if !mutating || gotDestructive {
+		t.Fatalf("memory_batch risk = (%v, %v), want a plain write", mutating, gotDestructive)
 	}
 }
