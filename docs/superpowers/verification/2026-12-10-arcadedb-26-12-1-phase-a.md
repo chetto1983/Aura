@@ -1,18 +1,26 @@
-# ArcadeDB 26.12.1 on the JVM: phase A, Task 1 (measured, not landed)
+# ArcadeDB 26.12.1 on the JVM: phase A, Task 1
 
-Date: 2026-12-10. The operator chose 26.12.1 as Aura's minimum ArcadeDB version ("26.12.1, procedi
-con la fase A"). This file records Task 1's "Measure first" of
+Dates: 2026-12-10 (the measurement) and 2026-12-11 (the live tiers again, after Task 0). The
+operator chose 26.12.1 as Aura's minimum ArcadeDB version ("26.12.1, procedi con la fase A"). This
+file records Task 1's "Measure first" of
 [the phase A plan](../plans/2026-12-10-arcadedb-26-12-1-phase-a.md), on throwaway servers on the
-development host. It is not an acceptance run.
+development host. It is not an acceptance run: the lab VM's E2E is Task 1's last step, still to
+come.
 
-**Verdict: the pin and the floor do not move yet.** Aura's live tiers are red on 26.12.1 alone, in
-four tests. The cause is measured: 26.12.1 folds `MERGE … SET n += $props` on a new node into its
+**Verdict: the pin and the floor move to 26.12.1.** On 2026-12-10 Aura's live tiers were red on
+26.12.1 alone, in four tests: 26.12.1 folds `MERGE … SET n += $props` on a new node into its
 creation, so the node fires CREATE but no UPDATE, and the AFTER UPDATE triggers that stamp a
-document's fields on its passages never run for a node CocoIndex creates. The second question,
-a fresh fact missing from one vector top-10 list after a restart, is settled: it is not a
-26.12.1 regression. 26.11.1 alone loses that fact in every run, before any restart, and 26.12.1
-alone loses it in 2 of 5 graph builds. Both are the approximate graph walk missing a near
-neighbour on a small index, upstream issue #14272 (open). See "The way back", step 9. The rest:
+document's fields on its passages never ran for a node CocoIndex creates. Task 0 resolved it with
+AFTER CREATE twins of the two stamps (`71e356ef2`,
+[its verification](2026-12-10-document-fields-stamp-on-create.md)). On 2026-12-11, with the twins
+in place, the live tiers give the same result test by test on both versions ("Live tiers, after
+Task 0"). The second question, a fresh fact missing from one vector top-10 list after a restart,
+is settled: it is not a 26.12.1 regression. 26.11.1 alone loses that fact in every run, before any
+restart, and 26.12.1 alone loses it in 2 of 5 graph builds. Both are the approximate graph walk
+missing a near neighbour on a small index, upstream issue #14272 (open), where this case is posted
+([the case](https://github.com/ArcadeData/arcadedb/issues/14272#issuecomment-7584405043),
+[a standalone reproduction](https://github.com/ArcadeData/arcadedb/issues/14272#issuecomment-7586998822)).
+It stays an open ledger item. See "The way back", step 9. The rest:
 - the way back by renaming the dictionary opens the volume on 26.11.1 with the same counts,
   full-text answers and indexes, and the records 26.12.1 wrote read back whole; the vector lists
   match a restart of 26.12.1 itself, not the snapshot taken before any restart;
@@ -38,9 +46,39 @@ neighbour on a small index, upstream issue #14272 (open). See "The way back", st
   read-only, on `127.0.0.1:8081`. So the embedder tests ran on both servers, and none skipped.
 - **The code.** The live tiers ran on `master` at `7aad7fa72` plus a peer session's uncommitted
   Gofer and Caddy work, which it committed as `868aee3a0` during the run and which touches no
-  package the tiers test. The ingest image was built from `868aee3a0`. `CI` unset.
+  package the tiers test. The ingest image was built from `868aee3a0`. `CI` unset. The rerun of
+  2026-12-11 ran on `af1a67d78`, which holds Task 0 (`71e356ef2`), with a clean tree in the
+  packages tested.
 
-## Live tiers
+## Live tiers, after Task 0 (2026-12-11)
+
+The same command as below, `go test -tags arcadedb_integration -p 1 -count=1 -json
+./internal/arcadedb/... ./internal/docfields/... ./cmd/arcadedb-mcp/...`, one server at a time, each
+fresh (`adbt1b-*` containers and volumes, removed afterwards), with the Setup's settings and
+embedder. Env: `ARCADEDB_URL`, `ARCADEDB_PASSWORD`, `ARCADEDB_DATABASE=aura_memory`,
+`AURA_ARCADEDB_TENANT_SECRET` and `AURA_EMBED_BASE_URL`; no `AURA_DB_URL`. Without
+`ARCADEDB_DATABASE` the memory tests look for `aura_memory_it`, which the server does not create,
+and 15 of them fail on both versions (Task 0's file).
+
+| | 26.11.1 | 26.12.1 |
+|---|---|---|
+| Tests and subtests | 1762 passed, 1 failed | 1762 passed, 1 failed |
+| Skipped | 0 | 0 |
+| Wall time | 193 s | 161 s |
+| `SEVERE` lines in the server log | 0 | 0 |
+| `WARNING` lines | 5 | 5 |
+
+- **Test by test, the same.** The (package, test, result) lists of the two `-json` outputs are
+  identical (`diff` empty).
+- **The one failure** is `TestMemoryCrossDenyThroughTheMCPBoundary` (`cmd/arcadedb-mcp`), on both:
+  `AURA_DB_URL is not set`. Postgres was left out, as on 2026-12-10.
+- **The four tests red on 26.12.1 alone on 2026-12-10 pass on it**, and so does Task 0's
+  `TestDocumentFieldsTriggersStampARowInsertedWithItsKey`.
+- **The server logs.** Both servers log the same 68 "Type with name '…' was not found" errors,
+  the tests' own probes of absent types. 26.11.1 prints each with its stack trace; 26.12.1 prints
+  each as one `INFO` line from `PostCommandHandler`.
+
+## Live tiers, before Task 0 (2026-12-10)
 
 `go test -tags arcadedb_integration -p 1 -count=1 -json ./internal/arcadedb/... ./internal/docfields/... ./cmd/arcadedb-mcp/...`,
 with `AURA_ARCADEDB_TENANT_SECRET` set and no `AURA_DB_URL`.
@@ -98,11 +136,12 @@ servers:
   A type- or tag-filtered document search then misses that document. Nothing stamps it later:
   `restampDocumentFields` walks only records whose `stamp_version` is older than the trigger
   bodies, and an edit of the record's own fields is the only other path.
-- **A candidate fix, probed only.** An AFTER CREATE twin of each stamp trigger, with the same
-  body, stamps CocoIndex's MERGE of a new node on both versions, leaves an unlabelled node with
-  `df_type` null, and also stamps a plain SQL `INSERT`. Not measured: the four tests with it, the
-  `IndexedDocument` twin, and the restamp every host would run because the trigger bodies' hash
-  (`documentFieldsStampVersion`) changes.
+- **Resolved by Task 0.** An AFTER CREATE twin of each stamp trigger, with the same body, stamps
+  CocoIndex's MERGE of a new node on both versions, leaves an unlabelled node with `df_type` null,
+  and also stamps a plain SQL `INSERT`. Task 0 landed it for `Passage` and `IndexedDocument`
+  (`71e356ef2`) and measured the four tests, the restamp and the lab VM on 26.11.1:
+  [2026-12-10-document-fields-stamp-on-create.md](2026-12-10-document-fields-stamp-on-create.md).
+  The rerun above is the four tests on 26.12.1 again, with the twins in place.
 
 ## Ingest suite
 
@@ -325,11 +364,12 @@ netty-handler 4.1.139.Final (its `pom.properties`), not 4.1.136.Final, so the
   and the graph builds are nondeterministic. "4 of 4" against "2 of 5" says the miss is older
   than 26.12.1, not that 26.12.1 recalls better, nor how often either misses on the VM's data.
   Whether the index stats cover every bucket of the type was not checked.
-- **The fix.** No trigger was changed. The AFTER CREATE twin is a probe on four statements.
+- **The fix, beyond the live tiers.** Task 0's file holds its own limits; the rerun here adds only
+  the four tests on 26.12.1 with the twins in place.
 - **The phrase senders through Aura's tests.** The phrase table is the engine's `SEARCH_INDEX`;
-  the planned live tests of the library's content search and of the exact-term legs were not
-  written, because the code commit is stopped. No PRD amendment was written either: the pin has
-  not moved.
+  the live tests of the library's content search and of the exact-term legs land with the code
+  commit.
+- **`TestMemoryCrossDenyThroughTheMCPBoundary`** ran on neither version: it needs Postgres.
 - **The lab VM.** Not its data, not its saved views, not the updater. Its databases (68 to 86
   indexes, real 768-d vectors and documents) were not opened by 26.12.1.
 - **The document schema across the way back.** The rename was measured on a memory database

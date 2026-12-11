@@ -1877,6 +1877,54 @@ cocoindex 1.1.1 in the ingestion sidecar, 2026-11-11
 What this does not show: the lab VM, a real corpus or a large state, the extractor matrix with 1.1.1,
 or any agent turn.
 
+ArcadeDB 26.12.1 on the JVM, 2026-12-11
+([verification](docs/superpowers/verification/2026-12-10-arcadedb-26-12-1-phase-a.md)).
+- **The pin and the floor.** The compose pin moves from 26.11.1 to 26.12.1, and the floor in
+  `TenantClients.For` moves from 26.10.1 to 26.12.1. Before 26.12.1 a database user can take the
+  server's root (GHSA-m99h-3c3g-34cp, GHSA-xmq5-3f86-h8rf, GHSA-8r6v-x3ch-hxmr; their bodies were not
+  public on 2026-12-10, so the release notes are the source), and every identity is a database user
+  on its own database. 26.12.1 also closes the advisories that reach a tenant user with `admin` on
+  its database (GHSA-5x6r-24vj-xcqf, GHSA-7qc3-49rr-gxcw, GHSA-m62f-7fpj-pwrr) and an unauthenticated
+  Bolt and HTTP denial of service (GHSA-q5j8-h4w5-h523, GHSA-fx92-g6g4-3frr, GHSA-7c34-mg3g-8p7m,
+  GHSA-jqjg-5x88-g57r).
+- **CocoIndex's MERGE fires CREATE only.** 26.12.1 folds ``MERGE (n:`Passage` {…}) SET n += $props``
+  on a new node into its creation, so the AFTER UPDATE stamps never ran for a node CocoIndex
+  creates, and a moved document dropped out of type- and tag-filtered search. The AFTER CREATE twins
+  of the stamps fix it on both versions (2026-12-10,
+  [verification](docs/superpowers/verification/2026-12-10-document-fields-stamp-on-create.md)).
+- **Aura's live tiers.** With the twins, on throwaway servers with compose's settings and an
+  embedder, `internal/arcadedb`, `internal/docfields` and `cmd/arcadedb-mcp` give 1762 passes, 0
+  skips and the same one failure (it needs Postgres, left out) on each version, test by test.
+  0 `SEVERE` lines on either server. The ingestion suite passes 273 of 273 on both, and leaves
+  identical types, indexes and record counts.
+- **The upgrade is one-way unless the dictionary is renamed.** 26.12.1 relabels each database's
+  dictionary to format 2, and 26.11.1 refuses to boot on it. With the server stopped, renaming every
+  `dictionary.*.v2.dict` back to `.v1.dict` opens the volume on 26.11.1 with the same counts,
+  full-text answers and indexes, and the records 26.12.1 wrote read back whole. An archive 26.12.1
+  takes does not restore on 26.11.1: the restore answers 500 and leaves its directory behind, which
+  stops the next boot until it is removed. Renamed inside, it opens. The first 26.12.1 boot of a
+  26.11.1 volume, relabel included, was ready in 4.3 s against the 160 s healthcheck window.
+- **A quoted phrase means its words in order and adjacent.** Through 26.11.1 the engine matched them
+  in any order and at any distance. EnglishAnalyzer, memory's, still stems inside a phrase and leaves
+  a stop word as a hole any stop word fills, so `ExactTerm.CarriedBy` stays after the engine. The
+  library's content search, which has no such check, narrows: a reversed phrase no longer lists a
+  document. The cost: `ExactTermDocuments` takes the same time and finds more carriers (its pool no
+  longer fills with records holding the words apart); the memory exact lane's statement is 2.2 to
+  4.5 times slower, up to 43 ms at 10,000 facts (#12476).
+- **The image.** Trivy reports no HIGH or CRITICAL finding. netty-handler in `arcadedb-ha-raft` is
+  now 4.1.139.Final, so its `.trivyignore.yaml` entry goes.
+- **`where` with a bound parameter** returns only the requested embedding space, and nothing for a
+  space with no rows, on both versions.
+
+What this does not show:
+- CI on the pin, the lab VM's data and saved views opened by 26.12.1, the updater's order on the
+  VM, and any agent turn: they are the E2E still to come;
+- the way back on the document schema or a large graph: the rename was measured on one memory
+  database of 211 records;
+- a vector recall rate: a fresh fact missing from a top-10 after a graph build happens on both
+  versions (upstream #14272, open), on 151 synthetic facts;
+- time to healthy on real data, load, arm64, and the native image, which is phase A's Task 2.
+
 ## 11. Documents and media
 
 Measured 2026-10-21 on a disposable database in the running ArcadeDB 26.10.1:
