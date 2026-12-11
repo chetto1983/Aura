@@ -527,11 +527,11 @@ compose's settings (the probe file's Setup). Never use a hot copy of a live volu
   the PRD §10 amendment. Commit, push, and get CI green.
 
 **E2E on the lab VM:**
-- [ ] **Apply.**
-- [ ] **The real agent:** document search with citations, unscoped and scoped to a folder, on
+- [x] **Apply.**
+- [x] **The real agent:** document search with citations, unscoped and scoped to a folder, on
   office and code gold questions. Score above 9.8. Read the fused query's latency from the trace,
   before and after.
-- [ ] **Record and stop.**
+- [x] **Record and stop.**
   - Update the verification file.
   - Mark phase A and phase B done in the spec, with what they do not prove.
   - Stop and evaluate with the operator.

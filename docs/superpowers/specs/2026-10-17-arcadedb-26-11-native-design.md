@@ -27,6 +27,26 @@ Probed on throwaway containers:
   - Whether phase A's floor becomes 26.12.1 rather than 26.11.1 is the operator's call, still open.
   - Where this spec reads 26.11.1 for the pin and the native base, read the release the floor
     names.
+
+**2026-12-11: phase A and phase B are done, on 26.12.1.** The operator set the floor at 26.12.1
+(2026-12-10), and the plan
+[`2026-12-10-arcadedb-26-12-1-phase-a.md`](../plans/2026-12-10-arcadedb-26-12-1-phase-a.md) ran
+both phases as its Tasks 0-3. Each has a live run on the lab VM:
+- **Phase A** (the JVM 26.12.1 pin, the floor, `where`):
+  [`2026-12-10-arcadedb-26-12-1-phase-a.md`](../verification/2026-12-10-arcadedb-26-12-1-phase-a.md)
+  and [`2026-12-11-arcadedb-26-12-1-vector-where.md`](../verification/2026-12-11-arcadedb-26-12-1-vector-where.md).
+- **Phase B** (the upstream native image, pinned by digest, with an x86-64-v3 CPU floor in the
+  installer):
+  [`2026-12-11-arcadedb-26-12-1-native.md`](../verification/2026-12-11-arcadedb-26-12-1-native.md).
+- **What they do not prove:**
+  - acceptance 2 on the 7,798-passage library and the code gold sets (not on any host reached);
+  - acceptance 8's way back to 26.10.1, which a 26.12.1 volume no longer allows (decision 6,
+    amended);
+  - whether native's heap floor levels off (one hour, +1.85/h by #13737's metric);
+  - security scanning of the native image (Trivy sees nothing in it);
+  - arm64 (a customer's DGX Spark) and the mini-PC's CPU (stated, not measured);
+  - why a period recall right after a conversation misses it: Aura's turn projection lags the reply
+    by 46-49 s, measured in phase B's E2E, outside this spec.
 - **Before the plan:**
   - re-run acceptance 2, 5 and 7 on 26.12.1;
   - measure the full-text phrase-order change (#12165) on the gold sets and MRS, since it changes

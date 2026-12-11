@@ -103,7 +103,8 @@ beside 500 keeps 9%, under the 20%, the index listing.
   7,798-passage library is the 2026-10-17 record (JVM snapshot), not re-measured on 26.12.1 native.
 - **A scoped search with `where`.** It keeps its filter subquery and was not measured with `where`.
 - **Which plan the engine chose,** as above.
-- **The lab VM, the real agent and a real document search with citations:** the controller's E2E.
+- **The lab VM's E2E beyond its eleven questions** (below): no large library there either, and its
+  latency table is the whole tool call, not the statement.
 - **Coverage of `arcadedb_package_coverage`** was not re-measured: the new code is two small
   branches (`fusedDenseOptions`, `candidateWhere`'s scoped value), both run by the unit tests that
   every tier executes.
@@ -138,3 +139,56 @@ Every question was answered (5 to 7 documents a question), and the recall equals
   returns 20.
 - All pass. The unit tests (`FusedStatement`, `UnscopedSearches`, `DenseDocumentLegs`, and the whole
   package under `-race`) pass; they failed first, 3 of them, before `fusedDenseOptions` existed.
+
+## E2E on the lab VM (2026-12-11, `e44671a6a`, 26.12.1 native)
+
+**Apply.** The operator applied `e44671a6a` (Task 3's `fbc3080a0` plus a Gofer pin) from the
+cockpit; the updater reported the appliance healthy. `aura` started at 19:59:39Z on that revision,
+and `aura-arcadedb` (native, `3e66b3fa…`) stayed up from 19:44:11Z, healthy, with 0 `SEVERE`.
+
+**The library.** The 46 files of Task 2's E2E, under `aura-misura-fase-a/`: the complex corpus
+(11) in `ufficio/`, the retrieval-eval corpus (23) in `contabilita/`, and 12 Aura sources in
+`codice/`, among them `document_retrieval_fused.go`, the file Task 3 moved `fusedStatement` into.
+
+**The real agent** (the VM's model, through `/agent/run` with the operator's account). Gold
+answers from `complex_qrels.json`, `qrels.json` and `coding_agent_questions_it.json`:
+
+| Question | Scope | Tool calls | Answer |
+|---|---|---|---|
+| Daily penalty for late delivery of Line 3 | none | `document_search`, then two scoped to the document | 0.3 % a day up to 12 %, `capitolato_fornitura_linea3.pdf`, Art. 4 |
+| Flash point of the DX45 detergent | none | `document_search` | 72 °C, `scheda_sicurezza_detergente_DX45.pdf`, section 9 |
+| FX200 alarm A012 | none | `document_search`, then one scoped to the document | insufficient air pressure, check the regulator, `manuale_confezionatrice_FX200.pdf` |
+| Warranty months after the site test | none | `document_search` | 36 months from the SAT, `capitolato_fornitura_linea3.pdf`, Art. 5 |
+| Invoice 011 | none | `document_search`, `document_open` | Gialli Import, € 9,272.00, `fattura_2026_011.xlsx` |
+| Per-tenant ArcadeDB password | none | `document_search` | HMAC-SHA256 of the database name, `PasswordFor` in `tenant.go` |
+| A per-key lock over a fixed set of mutexes | none | `document_search` | `Striped`, 256 mutexes, `keylock.go` |
+| Where the fused query is built, and how it filters an unscoped space | none | `document_search` ×2 | `fusedStatement` and `fusedDenseOptions` in `document_retrieval_fused.go` |
+| Warranty months | folder `ufficio` | `document_search` | 36 months, the same file and article |
+| A per-key lock | folder `codice` | `document_search` | `keylock.go` |
+| DX45 flash point (negative control) | folder `contabilita` | `document_search` ×5, list | abstained; the list held only the 23 `contabilita` documents; no value given |
+
+The folder scope is the cockpit's @folder selection, `aura.document_scope: [{kind: folder}]` on the
+run; the tool has no folder argument of its own. Eleven answers out of eleven are right and cite
+their file; the negative control found nothing outside its folder. Two prompts that only asked the
+model to stay in a folder, without the run scope, searched the whole library: the scope is the
+run's, not the prompt's.
+
+**Latency, from the tool trace** (`aura.tool_invocations`, `document_search` with a query, whole
+tool call: query embedding, cards and the fused statement):
+
+| | Calls | Median | p90 | Max |
+|---|---|---|---|---|
+| Before (20 Oct - 9 Dec, the filter subquery, other libraries and versions), unscoped | 58 | 495 ms | 1,351 ms | 3,651 ms |
+| After (this E2E, `where`), unscoped | 15 | 348 ms | 825 ms | 1,537 ms |
+| Before, scoped | 6 | 494 ms | 568 ms | 614 ms |
+| After, scoped (subquery, unchanged) | 3 | 369 ms | 375 ms | 376 ms |
+
+The isolated statement gained 1-1.5 ms in acceptance 2. The tool's time is mostly the query
+embedding, and the "before" rows ran on other libraries and ArcadeDB versions: the table is the
+trace as it is, not a measure of `where`. Today's Task 2 E2E calls on the old code went with their
+conversations when they were deleted.
+
+**Cleanup.** The 11 test conversations were deleted. The 46 files were trashed and purged, and the
+library listed none of them 30 s later. ArcadeDB then held 0 `IndexedDocument` and 0 `Passage`
+under `aura-misura-fase-a/`, 1 `IndexedDocument` in all (the one that was there before), no OOM,
+0 restarts, 0 `SEVERE` in 40 minutes. No approval card was raised.
