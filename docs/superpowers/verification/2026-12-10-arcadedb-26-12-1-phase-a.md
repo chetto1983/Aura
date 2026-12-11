@@ -363,7 +363,10 @@ Median of 7 runs, on the development host, one server at a time:
      - So the behaviour predates 26.12.1. Upstream it is
        [#14272](https://github.com/ArcadeData/arcadedb/issues/14272), open (bug, vector,
        severity:minor, reproduced on 26.12.1-SNAPSHOT): `vector.neighbors` on a small LSM_VECTOR
-       index leaves exact copies or the nearest vectors out of the top-k.
+       index leaves exact copies or the nearest vectors out of the top-k. This case is posted
+       there ([the case](https://github.com/ArcadeData/arcadedb/issues/14272#issuecomment-7584405043),
+       [a standalone reproduction](https://github.com/ArcadeData/arcadedb/issues/14272#issuecomment-7586998822)),
+       and it stays an open ledger item.
      - [#7190](https://github.com/ArcadeData/arcadedb/issues/7190) (closed), an unreachable
        vector lost after a reopen, is the case 26.12.1 now serves from the delta scan.
 
