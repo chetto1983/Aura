@@ -130,8 +130,15 @@ func conversationSchemaStatements() []string {
 
 const upsertConversationProjectionStatement = "UPDATE " + conversationVertexType +
 	" SET identity_id = :identity_id, conversation_id = :conversation_id," +
-	" source_ref = :source_ref, projected_through_seq = :projected_through_seq," +
-	" projection_updated_at = :projection_updated_at UPSERT RETURN AFTER" +
+	" source_ref = :source_ref, projection_updated_at = :projection_updated_at UPSERT RETURN AFTER" +
+	" WHERE identity_id = :identity_id AND conversation_id = :conversation_id"
+
+// raiseConversationWatermarkStatement runs after the turns, so a failed turn write claims
+// nothing, and only raises: an offer replays its conversation a page at a time, and the run
+// that offered reads the watermark meanwhile (prd.md §10, 2026-12-11). Two-argument max()
+// is not the aggregate; it answers the larger argument (sql-functions.adoc, max()).
+const raiseConversationWatermarkStatement = "UPDATE " + conversationVertexType +
+	" SET projected_through_seq = max(ifnull(projected_through_seq, 0), :projected_through_seq)" +
 	" WHERE identity_id = :identity_id AND conversation_id = :conversation_id"
 
 const upsertConversationTurnStatement = "UPDATE " + conversationTurnType +
@@ -174,15 +181,10 @@ func (c *Client) ApplyConversationProjection(ctx context.Context, projection Con
 	if err := validateConversationProjection(projection); err != nil {
 		return err
 	}
-	highWater := 0
-	for _, turn := range projection.Turns {
-		highWater = max(highWater, turn.Seq)
-	}
 	params := map[string]any{
 		"identity_id":           projection.IdentityID,
 		"conversation_id":       projection.ConversationID,
 		"source_ref":            conversationSourceRef(projection.ConversationID),
-		"projected_through_seq": highWater,
 		"projection_updated_at": time.Now().UTC().Format(time.RFC3339Nano),
 	}
 	if _, err := c.Command(ctx, upsertConversationProjectionStatement, params); err != nil {
@@ -241,6 +243,16 @@ func (c *Client) ApplyConversationProjection(ctx context.Context, projection Con
 				"conversation_id", redact.Line(projection.ConversationID),
 				"turn_seq", turn.Seq, "err", redact.Line(err.Error()))
 		}
+	}
+	highWater := 0
+	for _, turn := range projection.Turns {
+		highWater = max(highWater, turn.Seq)
+	}
+	if _, err := c.Command(ctx, raiseConversationWatermarkStatement, map[string]any{
+		"identity_id": projection.IdentityID, "conversation_id": projection.ConversationID,
+		"projected_through_seq": highWater,
+	}); err != nil {
+		return fmt.Errorf("arcadedb: raise conversation watermark: %w", err)
 	}
 	return nil
 }

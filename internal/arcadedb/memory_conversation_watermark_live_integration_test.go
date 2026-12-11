@@ -64,3 +64,39 @@ func TestProjectedThroughSeqReportsWhatTheProjectionWrote(t *testing.T) {
 		t.Fatalf("watermark = %d for another identity, want 0", other)
 	}
 }
+
+// An offer replays its conversation a page at a time, and the run that offered reads the
+// watermark right after (prd.md §10, 2026-12-11): a page of lower seqs must not lower it.
+func TestProjectedThroughSeqNeverDropsWhenAnEarlierPageIsReplayed(t *testing.T) {
+	client := disposableMemoryClient(t)
+	ctx := context.Background()
+	const identity = "watermark-identity"
+	const conversation = "watermark-replayed"
+	page := func(seqs ...int) ConversationProjection {
+		projection := ConversationProjection{IdentityID: identity, ConversationID: conversation}
+		for _, seq := range seqs {
+			content := "turn content"
+			projection.Turns = append(projection.Turns, ConversationTurnProjection{
+				IdentityID: identity, ConversationID: conversation, Seq: seq,
+				Role: "user", Content: content, ContentHash: conversationContentHash(content),
+				OccurredAt: time.Now().UTC(), SourceRef: "postgres://watermark/turn",
+			})
+		}
+		return projection
+	}
+	for _, step := range []struct {
+		seqs []int
+		want int
+	}{{[]int{1, 2, 3}, 3}, {[]int{4, 5, 6}, 6}, {[]int{1, 2, 3}, 6}} {
+		if err := client.ApplyConversationProjection(ctx, page(step.seqs...)); err != nil {
+			t.Fatalf("ApplyConversationProjection(%v): %v", step.seqs, err)
+		}
+		through, err := client.ProjectedThroughSeq(ctx, identity, conversation)
+		if err != nil {
+			t.Fatalf("ProjectedThroughSeq: %v", err)
+		}
+		if through != step.want {
+			t.Fatalf("watermark after page %v = %d, want %d", step.seqs, through, step.want)
+		}
+	}
+}

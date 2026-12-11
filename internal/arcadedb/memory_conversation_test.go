@@ -2,9 +2,12 @@ package arcadedb
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -368,6 +371,48 @@ func TestConversationProjectionWritesTheTurnDecision(t *testing.T) {
 	for _, property := range turnDecisionProperties {
 		if got, ok := assistant[property]; !ok || got != nil {
 			t.Errorf("assistant turn %s = %v (bound %v), want an explicit NULL", property, got, ok)
+		}
+	}
+}
+
+// The watermark tells the context ladder which turns the graph holds, so a turn write that
+// fails must leave it where it was.
+func TestConversationProjectionRaisesTheWatermarkOnlyAfterItsTurns(t *testing.T) {
+	var statements []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var payload struct {
+			Command string `json:"command"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&payload)
+		statements = append(statements, payload.Command)
+		if strings.HasPrefix(payload.Command, "UPDATE "+conversationTurnType+" ") {
+			w.WriteHeader(http.StatusInternalServerError)
+			_, _ = io.WriteString(w, `{"error":"refused"}`)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"result":[]}`)
+	}))
+	t.Cleanup(srv.Close)
+	client, err := New(Config{BaseURL: srv.URL, Database: "aura", User: "root"})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	content := "Remember the blue notebook"
+	err = client.ApplyConversationProjection(context.Background(), ConversationProjection{
+		IdentityID: "identity-a", ConversationID: "conversation-1",
+		Turns: []ConversationTurnProjection{{
+			IdentityID: "identity-a", ConversationID: "conversation-1", Seq: 9, Role: "user",
+			Content: content, ContentHash: conversationContentHash(content),
+			OccurredAt: time.Now().UTC(), SourceRef: "postgres://conversation/conversation-1/turn/9",
+		}},
+	})
+	if err == nil {
+		t.Fatal("a refused turn write was not reported")
+	}
+	for _, statement := range statements {
+		if strings.Contains(statement, "projected_through_seq") {
+			t.Fatalf("the watermark moved although the turn write failed: %s", statement)
 		}
 	}
 }
