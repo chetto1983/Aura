@@ -691,13 +691,14 @@ services:
     # DIGEST as well as the tag, so a re-pushed tag cannot change the running engine between two
     # `up` runs with no commit to show for it.
     #
-    # Why native: the same release in a fraction of the JVM's memory, with Aura's live tiers,
+    # Why native: the same release in a fraction of the JVM's idle memory, with Aura's live tiers,
     # the ingest suite and a real volume giving the JVM's results:
-    # docs/superpowers/verification/2026-12-10-arcadedb-26-12-1-phase-a.md (Task 2).
+    # docs/superpowers/verification/2026-12-11-arcadedb-26-12-1-native.md (Task 2).
     # On amd64 it needs an x86-64-v3 CPU (AVX2, BMI1, BMI2, FMA, MOVBE, F16C, LZCNT) and exits at
     # start on less; scripts/install.sh refuses such a CPU, the updater does not check.
     # The way back is a revert of the commit that moved this pin to native, which restores the
-    # JVM image of the same release and its JAVA_OPTS; each runtime opens a volume the other wrote:
+    # JVM image of the same release and its JAVA_OPTS, then regenerate the manifest
+    # (`make payload-manifest`); each runtime opens a volume the other wrote:
     # arcadedata/arcadedb:26.12.1@sha256:6d1f66511614d59c8d696963eefb6be176bc65d23986df2c66d99871c02f4892
     #
     # Why 26.12.1: it is the floor. Before it a database user can take the server's root
@@ -745,14 +746,15 @@ services:
     # Measured under it on 2026-12-11: a 62-minute write+search soak peaked at 826 MiB
     # (heap 709 MiB) and a 34-document ingest at 204 MiB, with no OOM kill. The heap's
     # 5-minute floor rose by a fitted 153 MiB/h under load; whether it levels off is open
-    # (upstream #13737). The numbers are in the 2026-12-10 phase A verification file.
+    # (upstream #13737). The numbers are in the 2026-12-11 arcadedb-26-12-1-native verification file.
     mem_limit: 3g
     # The native image has no bin/server.sh to read JAVA_OPTS: the binary is the entrypoint and
     # takes every setting as a trailing -D argument, which it reads like a JVM system property
     # (upstream's docs/native-image.md, "Running the container"). It rejects none, so a typo is
     # a setting silently not applied: the verification file above checks that each took effect.
     # The root password now shows in `docker inspect`'s .Config.Cmd where JAVA_OPTS showed it
-    # in .Config.Env, the same exposure to the same readers.
+    # in .Config.Env, the same Docker API readers; on the host, /proc/<pid>/cmdline is
+    # world-readable where environ was not.
     command:
       - -Darcadedb.server.rootPassword=${ARCADEDB_PASSWORD:?ARCADEDB_PASSWORD required in .env}
       # The EMPTY brackets are load-bearing, both of them (measured on 26.7.3, 2026-07-31):
