@@ -1773,15 +1773,23 @@ The projector kept one cursor per identity, ordered by `conversation_id::text, s
 minute reconcile parked it at the highest id: the scheduled-task conversation, a UUIDv5
 (`03b9c7c2-…`) above all 128 UUIDv7 chats. Every offer for a newer chat, or for a new turn of an
 older one, read an empty page, and the turns waited for the next reconcile. An offer now names
-its conversation, and the worker replays that whole conversation from seq 0 through the same
-query bounded to it; no mark is kept. The sink's `projected_through_seq` cannot serve as one,
-because Apply writes it before the turns, and a tail read would miss the decision written onto
-the user row after that row's own offer. A replay of an unchanged conversation measured about
-2.8 ms per turn on the dev host's ArcadeDB 26.12.1 (542-584 ms for 200 turns), with no
-re-embedding; the minute reconcile stays the repair path
+its conversation, and the worker replays it from its last user turn, which the run rewrites
+with its decision after that turn's own offer; it replays from seq 1 after a restart, and each
+applied page moves the start so a retry resumes. The read is the identity query with
+`conversation_id = $5 AND seq > $3` composed in: written as an optional `($5 IS NULL OR …)`
+bound, PostgreSQL 18.7's generic plan scanned every turn of the table, and composed it is a
+range on the primary key. One lock serializes the worker's pages and the reconcile's prune: a
+prune landing inside a page deleted the vertex while the rest of the page re-created turns no
+later prune finds, so a hard-deleted conversation stayed recallable. A conversation the worker
+wrote after a reconcile's replay started is spared by that prune and judged by the next one.
+Apply raises `projected_through_seq` after the turns and never lowers it (two-argument `max()`),
+so a replay of an earlier page cannot hide the offload pointer. A replay of an unchanged
+conversation measured about 2.8 ms per turn on the dev host's ArcadeDB 26.12.1 (542-584 ms for
+200 turns), with no re-embedding; the minute reconcile stays the repair path
 (`docs/superpowers/verification/2026-12-11-conversation-projection-lag.md`). Not shown: the lag on
-the VM after the fix, a replay's cost with an embedder or under the VM's load, and conversations of
-thousands of turns.
+the VM after the fix, a replay's cost with an embedder or under the VM's load, the first replay
+after a boot of a conversation of thousands of turns, and write conflicts with ArcadeDB writers
+other than the projector.
 
 Tool-only reasoning traces and the ArcadeDB floor, 2026-10-06 (`8fa74c3ba`..`e0a0d62fb`).
 The first valid terminal tool event opens a reasoning trace, so a turn that exposes no
