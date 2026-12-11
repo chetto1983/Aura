@@ -1766,6 +1766,23 @@ attempts and explicitly separated stored messages from external delivery proof.
 The real-agent acceptance rubric passed 10/10; scope and reproduction are recorded
 in [the appliance verification](docs/verification/2026-10-06-memory-period.md).
 
+**A conversation's turns reach the graph at its own offer, measured 2026-12-11.** On the lab VM
+(`e44671a6a`) a reply's turns reached `ConversationTurn` 46 s and 49 s after it, and a period
+recall asked 26-60 s after a burst of chats returned 9 of the day's 17 turns with no next cursor.
+The projector kept one cursor per identity, ordered by `conversation_id::text, seq`, and the
+minute reconcile parked it at the highest id: the scheduled-task conversation, a UUIDv5
+(`03b9c7c2-…`) above all 128 UUIDv7 chats. Every offer for a newer chat, or for a new turn of an
+older one, read an empty page, and the turns waited for the next reconcile. An offer now names
+its conversation, and the worker replays that whole conversation from seq 0 through the same
+query bounded to it; no mark is kept. The sink's `projected_through_seq` cannot serve as one,
+because Apply writes it before the turns, and a tail read would miss the decision written onto
+the user row after that row's own offer. A replay of an unchanged conversation measured about
+2.8 ms per turn on the dev host's ArcadeDB 26.12.1 (542-584 ms for 200 turns), with no
+re-embedding; the minute reconcile stays the repair path
+(`docs/superpowers/verification/2026-12-11-conversation-projection-lag.md`). Not shown: the lag on
+the VM after the fix, a replay's cost with an embedder or under the VM's load, and conversations of
+thousands of turns.
+
 Tool-only reasoning traces and the ArcadeDB floor, 2026-10-06 (`8fa74c3ba`..`e0a0d62fb`).
 The first valid terminal tool event opens a reasoning trace, so a turn that exposes no
 reasoning still records the tools it ran. An empty provider summary is accepted only
