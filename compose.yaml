@@ -71,6 +71,8 @@ services:
       AURA_AUTHULA_SECRET: ${AURA_AUTHULA_SECRET:?AURA_AUTHULA_SECRET required in .env}
       AURA_AUTHULA_RATE_LIMIT_MAX: ${AURA_AUTHULA_RATE_LIMIT_MAX:-30}
       AURA_AUTHULA_OPERATOR_IDENTITY: ${AURA_AUTHULA_OPERATOR_IDENTITY:-}
+      # Opens Gofer's instance routes: Aura hands it the PIM provider apps at boot and on each save.
+      AURA_GOFER_ADMIN_SECRET: ${AURA_GOFER_ADMIN_SECRET:-}
       AURA_DB_URL: postgres://${AURA_DB_APP_ROLE:-aura_app}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD required in .env}@postgres:5432/${POSTGRES_DB:-aura}?sslmode=disable
       AURA_DB_MIGRATE_URL: postgres://${AURA_DB_MIGRATE_ROLE:-aura_migrate}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD required in .env}@postgres:5432/${POSTGRES_DB:-aura}?sslmode=disable
       AURA_DB_BOOTSTRAP_URL: postgres://${POSTGRES_USER:-aura}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD required in .env}@postgres:5432/${POSTGRES_DB:-aura}?sslmode=disable
@@ -1483,6 +1485,10 @@ services:
       # URL and the code exchange with this address. The admin panel shows the same one
       # (agui.PIMGoogleRelayRedirectURI); TestPIMSidecarIsToldTheGoogleRelay keeps them equal.
       CALENDAR_MCP_CalendarMcp__GoogleOAuthRelayUrl: https://chetto1983-aura-connect.pages.dev/google/callback/
+      # Moves this sidecar's accounts into Gofer, which replaces it, at start and every hour.
+      # Gofer's import ledger makes a rerun change nothing; without the secret nothing runs.
+      CALENDAR_MCP_CalendarMcp__GoferImport__Url: http://aura-gofer:8090/MailClient
+      CALENDAR_MCP_CalendarMcp__GoferImport__Secret: ${AURA_GOFER_ADMIN_SECRET:-}
       CALENDAR_MCP_OAuth__Issuer: http://127.0.0.1:9080
       CALENDAR_MCP_OAuth__MetadataAddress: http://aura:9080/.well-known/oauth-authorization-server
       # The same widening as the other two sidecars, in this server's config vocabulary:
@@ -1553,6 +1559,9 @@ services:
       # loopback port stays Gofer's own sign-in, the operator's admin door.
       GOFER_EDGE_IDENTITY_HEADER: X-Aura-Identity
       GOFER_EDGE_IDENTITY_AUDIENCE: http://aura-gofer:8090/MailClient/edge
+      # The instance routes (/MailClient/instance/*), for aura and aura-pim-mcp only: Caddy answers
+      # 404 for them on the browser path. Empty turns them off.
+      GOFER_ADMIN_SECRET: ${AURA_GOFER_ADMIN_SECRET:-}
       TZ: ${AURA_SCHEDULER_TZ:-Europe/Rome}
     volumes:
       - aura-gofer-data:/data

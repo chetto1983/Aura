@@ -441,9 +441,11 @@ ensure_internal_env_secrets() {
   ensure_generated_env_secret ARCADEDB_APP_PASSWORD 32
   ensure_generated_env_secret AURA_ARCADEDB_TENANT_SECRET 32
   ensure_generated_env_secret SEARXNG_SECRET 32
-  # Gofer seals stored mail credentials with it, and the team CRM (aura-crm) has its own database
-  # role and Laravel key; appliance_posture.sh adds all three on an update.
+  # Gofer seals stored mail credentials with the first and opens its instance routes (where Aura
+  # and the PIM hand over apps and accounts) with the second; the team CRM (aura-crm) has its own
+  # database role and Laravel key; appliance_posture.sh adds them all on an update.
   ensure_generated_env_secret AURA_GOFER_SECRET_KEY 32
+  ensure_generated_env_secret AURA_GOFER_ADMIN_SECRET 32
   ensure_generated_env_secret AURA_CRM_DB_PASSWORD 32
   # The CRM's own Garage key, in Garage's form (GK and 24 hex): its files' bucket.
   ensure_generated_env_secret AURA_CRM_OBJECTSTORE_ACCESS_KEY 12 GK
