@@ -222,6 +222,10 @@ type Config struct {
 	AuthulaOperatorIdentity string // AURA_AUTHULA_OPERATOR_IDENTITY — optional legacy Aura identity fallback for Authula operator linking
 	AuthulaRateLimitMax     int    // AURA_AUTHULA_RATE_LIMIT_MAX — credential attempts per minute before Authula throttles (default 30)
 
+	// GoferAdminSecret is AURA_GOFER_ADMIN_SECRET, the shared secret of Gofer's instance routes,
+	// where Aura hands over the PIM provider apps. Empty: nothing is handed over.
+	GoferAdminSecret string
+
 	// ServeShutdownGraceSec bounds the in-flight turn drain on a SIGTERM/SIGINT
 	// (audit O-06 / AP-17): on the signal the daemon stops accepting new work, then
 	// gives in-flight turns up to this window to reach a terminal frame before the
@@ -504,6 +508,8 @@ func loadBase() *Config {
 		AuthulaSecret:           os.Getenv("AURA_AUTHULA_SECRET"),
 		AuthulaOperatorIdentity: os.Getenv("AURA_AUTHULA_OPERATOR_IDENTITY"),
 		AuthulaRateLimitMax:     envutil.IntDefault("AURA_AUTHULA_RATE_LIMIT_MAX", 30),
+
+		GoferAdminSecret: os.Getenv("AURA_GOFER_ADMIN_SECRET"),
 
 		ServeShutdownGraceSec: envutil.IntDefault("AURA_SERVE_SHUTDOWN_GRACE_SEC", 25),
 

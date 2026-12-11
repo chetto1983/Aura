@@ -28,6 +28,13 @@ type pimProviderApps interface {
 // and every managed-provider account create answer 503.
 func (s *Server) SetPIMProviderApps(apps pimProviderApps) { s.pimApps = apps }
 
+type goferProviderApps interface {
+	Push(ctx context.Context, app pimprovider.App) error
+}
+
+// SetGoferProviderApps makes every provider-app save reach Gofer too.
+func (s *Server) SetGoferProviderApps(gofer goferProviderApps) { s.goferApps = gofer }
+
 type pimProviderStatus struct {
 	Provider   string `json:"provider"`
 	Configured bool   `json:"configured"`
@@ -127,9 +134,26 @@ func (s *Server) handlePIMProviderPut(w http.ResponseWriter, r *http.Request) {
 		writeJSONStatus(w, http.StatusServiceUnavailable, errPIMAppsUnavailable)
 		return
 	}
+	s.pushProviderAppToGofer(r.Context(), provider)
 	saved := next
 	saved.SecretSet = provider == pimprovider.Google
 	writeJSON(w, pimProviderView(provider, saved, true, true))
+}
+
+// pushProviderAppToGofer hands the saved app to Gofer. It reads the app back because a Google
+// save that keeps the secret carries none. The save already stands, so a failure is logged and
+// the boot push hands the app over again (cmd/aura/serve_pim_providers.go).
+func (s *Server) pushProviderAppToGofer(ctx context.Context, provider string) {
+	if s.goferApps == nil {
+		return
+	}
+	app, err := s.pimApps.Get(ctx, provider)
+	if err == nil {
+		err = s.goferApps.Push(context.WithoutCancel(ctx), app)
+	}
+	if err != nil {
+		slog.Error("pim providers: Gofer did not take the saved app", "provider", provider, "err", err)
+	}
 }
 
 func pimProviderView(provider string, app pimprovider.App, configured, admin bool) any {

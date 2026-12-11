@@ -61,7 +61,7 @@ func (f *fakePIMApps) Upsert(_ context.Context, app pimprovider.App, updatedBy s
 	return nil
 }
 
-func connectPIMServerWithApps(baseURL string, apps pimProviderApps, admin identityAdmin) *httptest.Server {
+func connectPIMServerWithApps(baseURL string, apps pimProviderApps, admin identityAdmin, configure ...func(*Server)) *httptest.Server {
 	s := NewServer(&scriptedRunner{}, nil, ServerConfig{})
 	if baseURL != "" {
 		s.SetCalendarMCP(baseURL, "", staticMCPAccessTokenProvider{token: fakePIMToken})
@@ -71,6 +71,9 @@ func connectPIMServerWithApps(baseURL string, apps pimProviderApps, admin identi
 	}
 	if admin != nil {
 		s.SetIdentityAdmin(admin)
+	}
+	for _, apply := range configure {
+		apply(s)
 	}
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		s.Mux().ServeHTTP(w, withPrincipal(r, fakePIMIdentity))

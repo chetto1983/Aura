@@ -68,6 +68,7 @@ func knobRegistry() []KnobSpec {
 		{Name: "AURA_GARAGE_ADMIN_TOKEN", Kind: KindString},
 		{Name: "AURA_GARAGE_ADMIN_ENDPOINT", Kind: KindString},
 		{Name: "AURA_AUTHULA_SECRET", Kind: KindString},
+		{Name: "AURA_GOFER_ADMIN_SECRET", Kind: KindString},
 		{Name: "AURA_WEB_PUBLIC_URL", Kind: KindString},
 		{Name: "AURA_MCP_SANDBOX_PORT", Kind: KindInt},
 		{Name: "AURA_OBJECTSTORE_BUCKET", Kind: KindString},

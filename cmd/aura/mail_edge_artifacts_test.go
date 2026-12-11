@@ -22,6 +22,10 @@ var (
 // mailClientSignIn is every /MailClient request but a read of a signed message-file link.
 const mailClientSignIn = "\t@mailClientSignIn {\n\t\tnot {\n\t\t\tmethod GET HEAD\n\t\t\tpath /MailClient/api/message-file/*\n\t\t}\n\t}\n"
 
+// goferInstanceRefused keeps the browser off the routes where Aura and the PIM hand Gofer the
+// provider apps and the PIM's accounts.
+const goferInstanceRefused = "\thandle /MailClient/instance/* {\n\t\trespond 404\n\t}\n"
+
 // withoutMailClientBlock is a Caddyfile minus the mail client's forward_auth, the one place a
 // proxy-level sign-in is allowed: it signs a person into Gofer, never into the cockpit.
 func withoutMailClientBlock(caddyfile string) string {
@@ -49,6 +53,10 @@ func TestFrontdoorsSignTheMailClientInThroughAura(t *testing.T) {
 			catchAll := strings.LastIndex(frontdoor[1], "\treverse_proxy aura:9080 {")
 			if strings.Index(frontdoor[1], block) > catchAll || !strings.Contains(frontdoor[1], "redir /MailClient /MailClient/ 308") {
 				t.Fatalf("%s: the mail client must be routed before the cockpit catch-all", file)
+			}
+			// Gofer's instance routes take a shared secret, never a browser's request.
+			if !strings.Contains(frontdoor[1], goferInstanceRefused) {
+				t.Fatalf("%s: (aura_frontdoor) must answer 404 for /MailClient/instance/*:\n%s", file, frontdoor[1])
 			}
 			if !strings.Contains(frontdoor[1], mailClientSignIn) || strings.Count(block, "forward_auth") != 1 {
 				t.Fatalf("%s: forward_auth must skip exactly GET and HEAD of /MailClient/api/message-file/*:\n%s", file, frontdoor[1])
@@ -113,6 +121,27 @@ func TestComposeSignsGoferInBehindTheEdge(t *testing.T) {
 	} {
 		if !hasActiveEnvLine(gofer, want) {
 			t.Fatalf("aura-gofer is missing %q:\n%s", want, gofer)
+		}
+	}
+}
+
+// One secret opens Gofer's instance routes: Aura hands over the provider apps with it and the PIM
+// its accounts, at the address the import route answers on.
+func TestComposeSharesGoferAdminSecret(t *testing.T) {
+	compose := readProjectFile(t, repoRootForTest(t), "compose.yaml")
+	for service, wants := range map[string][]string{
+		"aura":       {"AURA_GOFER_ADMIN_SECRET: ${AURA_GOFER_ADMIN_SECRET:-}"},
+		"aura-gofer": {"GOFER_ADMIN_SECRET: ${AURA_GOFER_ADMIN_SECRET:-}"},
+		"aura-pim-mcp": {
+			"CALENDAR_MCP_CalendarMcp__GoferImport__Url: http://aura-gofer:8090/MailClient",
+			"CALENDAR_MCP_CalendarMcp__GoferImport__Secret: ${AURA_GOFER_ADMIN_SECRET:-}",
+		},
+	} {
+		block := composeServiceBlock(t, compose, service)
+		for _, want := range wants {
+			if !hasActiveEnvLine(block, want) {
+				t.Fatalf("%s is missing %q:\n%s", service, want, block)
+			}
 		}
 	}
 }
