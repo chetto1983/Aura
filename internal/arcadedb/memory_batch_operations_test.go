@@ -110,3 +110,58 @@ func TestMemoryBatch_CompileRejectsMalformedUnion(t *testing.T) {
 		t.Fatalf("error = %v", err)
 	}
 }
+
+// A supersede whose new fact already exists still closes the fact it names: a duplicate
+// written under a second predicate folds onto the one already held, which was a silent
+// no-op until 2026-12-11 (verification/2026-12-11-memory-tidy-model-in-the-loop.md).
+func TestMemoryBatch_SupersedeOntoExistingFactClosesTheTarget(t *testing.T) {
+	const identity = "identity-a"
+	held := memoryBatchTestStoredFact("Marco Rossi", "works_at", "ACME SpA", "run-old")
+	duplicate := memoryBatchTestStoredFact("Marco Rossi", "lavora_presso", "ACME SpA", "run-old")
+	backend := newMemoryBatchFakeBackend(identity, memoryBatchTestState(held, duplicate))
+	fold := memoryBatchTestUpsert("Marco Rossi", "works_at", "ACME SpA", "run-tidy")
+	fold.Type = MemoryBatchSupersedeFact
+	fold.Fact.TargetFactKey = duplicate.FactKey
+	fold.Fact.ValidFrom = duplicate.ValidFrom.Add(time.Hour)
+
+	result, err := applyMemoryBatch(
+		context.Background(), memoryBatchTestActor(identity),
+		MemoryBatchRequest{IdempotencyKey: "fold-1", Operations: []MemoryBatchOperation{fold}},
+		now, defaultMemoryLimits, backend,
+	)
+	if err != nil {
+		t.Fatalf("fold: %v", err)
+	}
+	if result.Operations[0].Superseded != 1 || result.Operations[0].FactKey != held.FactKey {
+		t.Fatalf("result = %+v, want the held fact kept and one closed", result.Operations[0])
+	}
+	for _, fact := range backend.snapshot(identity).Facts {
+		active := memoryBatchFactActive(fact, now)
+		if fact.Fact.Predicate == "lavora_presso" && active {
+			t.Fatalf("the named duplicate is still live: %+v", fact)
+		}
+		if fact.Fact.Predicate == "works_at" && !active {
+			t.Fatalf("the held fact was closed: %+v", fact)
+		}
+	}
+}
+
+// Naming the fact the write already is closes nothing and says so.
+func TestMemoryBatch_SupersedeNamingItselfIsRefused(t *testing.T) {
+	const identity = "identity-a"
+	held := memoryBatchTestStoredFact("Marco Rossi", "works_at", "ACME SpA", "run-old")
+	backend := newMemoryBatchFakeBackend(identity, memoryBatchTestState(held))
+	self := memoryBatchTestUpsert("Marco Rossi", "works_at", "ACME SpA", "run-tidy")
+	self.Type = MemoryBatchSupersedeFact
+	self.Fact.TargetFactKey = held.FactKey
+
+	_, err := applyMemoryBatch(
+		context.Background(), memoryBatchTestActor(identity),
+		MemoryBatchRequest{IdempotencyKey: "self-1", Operations: []MemoryBatchOperation{self}},
+		now, defaultMemoryLimits, backend,
+	)
+	var opErr *MemoryBatchError
+	if !errors.As(err, &opErr) || opErr.Code != "target_not_found" {
+		t.Fatalf("err = %v, want target_not_found", err)
+	}
+}

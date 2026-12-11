@@ -340,32 +340,12 @@ func (c *Client) UpsertFact(ctx context.Context, fact Fact, now time.Time) (Fact
 		if err := c.mintEntities(ctx, mints); err != nil {
 			return FactWrite{}, err
 		}
-		return written, nil
+		written, _, err = c.applySupersede(ctx, written, fact, factKey, validFrom, now, true)
+		return written, err
 	}
-	if fact.Supersedes {
-		// D-11: the authority check runs BEFORE closeSuperseded is ever called,
-		// so a worker's refusal issues zero Command calls against the fact it
-		// asked to close -- not merely a refusal closeSuperseded itself decides
-		// to make. Same early-return shape as closeSuperseded's own ambiguity
-		// refusal: nothing closed, and the new fact itself is not created
-		// either, so a refused correction never silently becomes a different
-		// write than the one asked for.
-		if allowed, reason := maySupersede(actorFromSource(fact.Source)); !allowed {
-			return FactWrite{Statement: fact.Statement, Refused: true, Reason: reason}, nil
-		}
-		outcome, err := c.closeSuperseded(ctx, fact, factKey, validFrom, now)
-		if err != nil {
-			return FactWrite{}, err
-		}
-		if outcome.Refused {
-			return FactWrite{
-				Statement:  fact.Statement,
-				Refused:    true,
-				Reason:     outcome.Reason,
-				Candidates: outcome.Candidates,
-			}, nil
-		}
-		written.Superseded = outcome.Closed
+	written, refused, err := c.applySupersede(ctx, written, fact, factKey, validFrom, now, false)
+	if err != nil || refused {
+		return written, err
 	}
 	// Past every refusal, so the endpoints are minted for a fact that is about to exist.
 	// They used to be minted before the supersede was resolved, which made a REFUSED

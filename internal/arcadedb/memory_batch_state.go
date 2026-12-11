@@ -77,33 +77,21 @@ func applyMemoryBatchFact(
 		validFrom = now
 	}
 	identity := factIdentity(fact)
-	if existingKey, existing, ok := findActiveMemoryBatchFact(state, identity, now); ok {
+	existingKey, existing, exists := findActiveMemoryBatchFact(state, identity, now)
+	result := MemoryBatchOperationResult{Type: operation.Type}
+	if operation.Type == MemoryBatchSupersedeFact {
+		closed, err := closeMemoryBatchSupersedeTarget(state, fact, identity, index, validFrom, now, exists)
+		if err != nil {
+			return MemoryBatchOperationResult{}, err
+		}
+		result.Superseded = closed
+	}
+	if exists {
 		existing.Sources = mergeFactSources(existing.Sources, fact.Source)
 		existing.Fact.Source = existing.Sources[0]
 		state.Facts[existingKey] = existing
-		return MemoryBatchOperationResult{Type: operation.Type, FactKey: existing.FactKey}, nil
-	}
-
-	result := MemoryBatchOperationResult{Type: operation.Type}
-	if operation.Type == MemoryBatchSupersedeFact {
-		targets := resolveMemoryBatchSupersedeTargets(state, fact, identity, now)
-		switch len(targets) {
-		case 0:
-			return MemoryBatchOperationResult{}, memoryBatchOperationError(
-				index, "target_not_found", fmt.Errorf("no still-valid fact matches the supersede target"))
-		case 1:
-			// Exactly one target is the only authorized correction.
-		default:
-			return MemoryBatchOperationResult{}, memoryBatchOperationError(
-				index, "target_ambiguous", fmt.Errorf("%d still-valid facts match the supersede target", len(targets)))
-		}
-		target := state.Facts[targets[0]]
-		target.ValidTo = validFrom
-		target.ExpiredAt = now
-		target.Fact.ValidTo = validFrom
-		target.FactKey = ""
-		state.Facts[targets[0]] = target
-		result.Superseded = 1
+		result.FactKey = existing.FactKey
+		return result, nil
 	}
 
 	fact.Supersedes = false
@@ -135,6 +123,38 @@ func applyMemoryBatchFact(
 		memoryBatchEntity{Kind: fact.ObjectKind, Pole: fact.ObjectPole})
 	result.FactKey = stored.FactKey
 	return result, nil
+}
+
+// closeMemoryBatchSupersedeTarget closes the one fact a supersede_fact names, whether or not
+// the fact it writes is already held: a duplicate under a second predicate folds onto the
+// held one this way (verification/2026-12-11-memory-tidy-model-in-the-loop.md). With no
+// fact_key and the written fact already held, no other value is simply nothing to close.
+func closeMemoryBatchSupersedeTarget(
+	state memoryBatchState,
+	fact Fact,
+	identity string,
+	index int,
+	validFrom, now time.Time,
+	exists bool,
+) (int, error) {
+	targets := resolveMemoryBatchSupersedeTargets(state, fact, identity, now)
+	switch {
+	case len(targets) == 0 && exists && fact.TargetFactKey == "":
+		return 0, nil
+	case len(targets) == 0:
+		return 0, memoryBatchOperationError(
+			index, "target_not_found", fmt.Errorf("no still-valid fact matches the supersede target"))
+	case len(targets) > 1:
+		return 0, memoryBatchOperationError(
+			index, "target_ambiguous", fmt.Errorf("%d still-valid facts match the supersede target", len(targets)))
+	}
+	target := state.Facts[targets[0]]
+	target.ValidTo = validFrom
+	target.ExpiredAt = now
+	target.Fact.ValidTo = validFrom
+	target.FactKey = ""
+	state.Facts[targets[0]] = target
+	return 1, nil
 }
 
 func findActiveMemoryBatchFact(
