@@ -75,6 +75,62 @@ describe('CRMRecordForm', () => {
     });
   });
 
+  it('holds the save while a file is on its way, and saves its link once it lands', async () => {
+    const sent: unknown[] = [];
+    let landed: (response: Response) => void = () => undefined;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: string, init: RequestInit) => {
+        if (input === '/api/crm/files') {
+          return new Promise<Response>((resolve) => {
+            landed = resolve;
+          });
+        }
+        sent.push(JSON.parse(typeof init.body === 'string' ? init.body : 'null'));
+        return Promise.resolve(new Response(JSON.stringify({ data: person('') })));
+      }),
+    );
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <CRMRecordForm
+          entity="people"
+          id="p-1"
+          schema={SCHEMA}
+          start={startForm('people', person('<p>visto</p>'), SCHEMA)}
+          onCancel={() => undefined}
+          onSaved={() => undefined}
+          onDeleted={() => undefined}
+        />
+      </QueryClientProvider>,
+    );
+    fireEvent.change(screen.getByLabelText('Qualifica'), { target: { value: 'CFO' } });
+    const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Salva' });
+    expect(save.disabled).toBe(false);
+    fireEvent.change(screen.getByTestId('crm-attach-input'), {
+      target: { files: [new File(['%PDF'], 'a.pdf')] },
+    });
+    await waitFor(() => {
+      expect(save.disabled).toBe(true);
+    });
+    fireEvent.click(save);
+    expect(sent).toEqual([]);
+    landed(new Response(JSON.stringify({ name: 'a.pdf', url: '/api/crm/media/f-1' })));
+    await waitFor(() => {
+      expect(save.disabled).toBe(false);
+    });
+    fireEvent.click(save);
+    await waitFor(() => {
+      expect(sent).toEqual([
+        {
+          custom_fields: {
+            job_title: 'CFO',
+            profile: `<p>visto</p><p><a href="${window.location.origin}/api/crm/media/f-1">a.pdf</a></p>`,
+          },
+        },
+      ]);
+    });
+  });
+
   it('edits tags as chips, and writes the options held by id', async () => {
     const sent: unknown[] = [];
     vi.stubGlobal(

@@ -1,8 +1,9 @@
 <div align="center">
 
-<img src="public/Logo.png" alt="Aura logo" width="160" height="160" />
-
-# Aura
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="public/brand/aura-logotype-reversed.svg" />
+  <img src="public/brand/aura-logotype.svg" alt="Aura" width="282" height="91" />
+</picture>
 
 **A local-first, provider-neutral AI agent platform — in Go.**
 

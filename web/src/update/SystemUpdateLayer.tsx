@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { useUpdateCenter } from './updateCenterContext';
 import { UpdateDecisionDialog } from './UpdateDecisionDialog';
+import { BrandMark } from '@/components/BrandMark';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 
 // Everyone sees the restart coming (banner) and the restart itself (overlay); only an admin is
@@ -54,7 +55,7 @@ function UpdateOverlay() {
           <span className="update-orbit__track" />
           <span className="update-orbit__arc" />
           <span className="update-orbit__core">
-            <img src="/logo.png" alt="" width={56} height={56} />
+            <BrandMark size={56} />
           </span>
         </div>
         <div className="flex max-w-md flex-col items-center gap-2 text-center">

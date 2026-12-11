@@ -4480,6 +4480,86 @@ This does not prove:
 
 Evidence: `docs/superpowers/verification/2026-12-02-gofer-serves-aura-identities.md`.
 
+**Files in the CRM, measured before any design (prd.md §13, 2026-12-10).** Measured on the local
+stack, Relaticle 3.14.1 with its files on Garage, as Carla and the operator, through Relaticle's MCP
+with two measurement tokens that were then deleted.
+- **A file lives in a rich text.** `upload-file` (base64 or an `upload_id` from `create-upload-url`;
+  pdf, doc(x), xlsx, pptx and four image types; 10 MB; 60 calls an hour per workspace) stores it
+  as pending and answers a markdown link to `/media/{uuid}`. A note body or task description that
+  references it claims it into the record's `attachments` collection; a file no rich text on the
+  record references any more is deleted on the next save (`UploadClaims`). No tool attaches a file
+  to a person, company or deal on its own.
+- **Stored stable, read signed.** The body is stored with `<a href=".../media/{uuid}">` for a
+  document and `<img data-id="{uuid}">` for an image. Every read rewrites both to
+  `/media/{uuid}?expires=…&signature=…`, valid 30 minutes, the same for every member who reads
+  it.
+- **The signature is the permission.** `/media/{uuid}` checks the signature only. With it: 200,
+  `Content-Disposition: attachment` for a document, `inline` for an image, CSP `sandbox`,
+  `no-store`. Without it, with it altered, or with one more query parameter: 403.
+- **It is signed for the host the call arrived on, not for `APP_URL`.** Read with
+  `Host: 127.0.0.1:9999`, the links read `http://127.0.0.1:9999/media/…`. Fetched over port 8098
+  with that Host they answered 200; with `Host: 127.0.0.1:8098`, 403. A Host that is not trusted
+  answers 400. So a daemon that forwards to the same base it called keeps the signature valid, in
+  Compose and natively alike.
+- **What the cockpit does today (a defect).** The daemon hands the body on unchanged, so the
+  browser receives Relaticle's own address (`http://127.0.0.1:8098/media/…` here,
+  `http://aura-crm:8080/…` in Compose, which a browser cannot reach): the document's link is dead on
+  the appliance. The image shows as its name (`🖼 name`), and the note's text becomes read-only in
+  the cockpit, because the editor keeps no image (`mailEditorDrops`). The agent can call
+  `upload-file` (risk class mutate, no card), but only with the file written out as base64 in its
+  own call.
+- **A note deleted is soft-deleted.** Its files stay in `attachments`, to come back with a restore.
+
+This does not prove: a file over 1 KB (the PDF was 193 bytes, the PNG 123), the hourly limit, a
+member of another workspace, the agent uploading a real file, or the lab VM.
+
+**A CRM file opens through the daemon (prd.md §13, 2026-12-10).** The daemon rewrites every signed
+link `<CRM base>/media/<uuid>?expires=…&signature=…` in a CRM answer to
+`/api/crm/media/<uuid>?…`, byte for byte, keeping the separator Relaticle wrote. `GET
+/api/crm/media/{uuid}` needs a session. It forwards only the two signed parameters to the same base
+the MCP route is mounted on (`sidecarurl.CRM()`), so the signature, which is bound to that host,
+stays valid. It hands back the file with Relaticle's type, disposition, cache and CSP headers, and
+answers 403 as `crm_media_expired`. The signature remains the access check. The cockpit makes these
+links absolute before its editor, which keeps only web addresses. A save sends them back absolute,
+and Relaticle stores them as its stable `/media/<uuid>` link. Measured live: the browser asked only
+the cockpit's host; the PDF downloaded and the PNG opened; a tampered signature got 403; a note
+holding only a PDF was edited and saved, and its file stayed claimed. This does not prove the
+Compose address, an expired link (only a tampered one), or the lab VM. Evidence:
+`docs/superpowers/verification/2026-12-10-crm-files-and-vcard.md`.
+
+**A file is attached from the cockpit (prd.md §13, 2026-12-10).** Relaticle 3.15.1 receives a
+file in three steps, measured over MCP:
+- `create-upload-url` answers an `upload_id`, and a URL on the MCP route's own base, signed for 5
+  minutes, with the header to send;
+- a PUT of the bytes to that URL answers 204, and needs a Content-Length;
+- `upload-file {upload_id, filename}` answers as its base64 form does.
+
+`POST /api/crm/files` (multipart `file`, at most 10 MiB) runs these steps as the signed-in person.
+It PUTs only to `<CRM base>/mcp/uploads/` and answers upload-file's answer with the link
+rewritten. The two verbs are workspace verbs of the caller's table, so the browser names no tool.
+Relaticle judges the type by name and by content, and its refusal reaches the form in its own
+Italian words. "Allega un file" sits under every editable rich text. It adds a paragraph linking
+the file by its name; saving the text makes Relaticle store the stable link and tie the file to
+the record.
+
+Measured live: a PDF was attached to a new note on Giulia, saved, claimed into the note's
+`attachments`, and downloaded from the reopened panel; a `.exe` was refused, with Relaticle's
+reason shown. This does not prove a task's description live, an image, a file near 10 MB, or the
+lab VM. Evidence: `docs/superpowers/verification/2026-12-10-crm-files-and-vcard.md`.
+
+**A contact's vCard (prd.md §13, 2026-12-10).** "Scarica vCard" on a person's panel builds a vCard
+3.0 in the browser with `vcard-creator` 1.1.0 (MIT, no dependencies). It writes:
+- the name, split for `N` at the first word (Relaticle keeps one name);
+- the company and the job title;
+- every email and phone;
+- one `URL` per LinkedIn link.
+
+The card is saved as `<name>.vcf`, and the daemon is not involved. Measured live: `linkedin` is a
+`link` field, a list like the emails (a lone string is refused on write). Giulia Rossetti's file
+and a person with two of each value read back field for field. This does not prove an import into
+a real phone, or the lab VM. Evidence:
+`docs/superpowers/verification/2026-12-10-crm-files-and-vcard.md`.
+
 ### Mail accounts: connect and repair in Settings — measured 2026-11-23
 
 **Where accounts are managed.** Every identity adds and repairs its mailboxes in Settings → «Posta e calendario»

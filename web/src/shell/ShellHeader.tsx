@@ -8,6 +8,7 @@ import { UpdateIndicator } from '../update/UpdateIndicator';
 import { ModeSwitcher } from './ModeSwitcher';
 import { RuntimeStatusChip } from './RuntimeStatusChip';
 import type { SurfaceIntent } from './modes';
+import { BrandMark } from '@/components/BrandMark';
 import { Button } from '@/components/ui/button';
 
 const COMMUNITY_URL = 'https://github.com/chetto1983/Aura/discussions';
@@ -55,13 +56,7 @@ export function ShellHeader({
         </Button>
       ) : null}
       <div className="flex min-w-0 items-center gap-2">
-        <img
-          src="/logo.png"
-          alt="Aura"
-          width={44}
-          height={44}
-          className="h-10 w-10 rounded-[var(--radius-md)] object-cover shadow-[0_8px_28px_rgb(26_115_232_/_0.18)] sm:h-11 sm:w-11"
-        />
+        <BrandMark size={44} label="Aura" className="h-10 w-10 text-text sm:h-11 sm:w-11" />
         <div className="min-w-0">
           <p className="font-display text-lg leading-none text-text">Aura</p>
           <p className="hidden truncate text-[0.75rem] uppercase tracking-[0.18em] text-text-faint sm:block">

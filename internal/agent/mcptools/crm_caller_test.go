@@ -112,6 +112,8 @@ func TestCRMRoutesReachOnlyTheirTool(t *testing.T) {
 		{"", mcp.CRMSearch, map[string]any{"query": "Ferraris", "limit": 5}, "search", map[string]any{"query": "Ferraris", "limit": float64(5)}},
 		{"", mcp.CRMAccount, nil, "who-ami-tool", map[string]any{}},
 		{"", mcp.CRMSummary, nil, "get-crm-summary-tool", map[string]any{}},
+		{"", mcp.CRMUploadURL, map[string]any{"filename": "a.pdf"}, "create-upload-url", map[string]any{"filename": "a.pdf"}},
+		{"", mcp.CRMUploadFile, map[string]any{"upload_id": "u", "filename": "a.pdf"}, "upload-file", map[string]any{"upload_id": "u", "filename": "a.pdf"}},
 		{"tasks", mcp.CRMCreate, map[string]any{"title": "Richiamare", "assignee_ids": []string{"01us"}},
 			"create-task-tool", map[string]any{"title": "Richiamare", "assignee_ids": []any{"01us"}}},
 	} {

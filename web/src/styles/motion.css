@@ -1,3 +1,8 @@
+/* Reduced motion draws the working mark without its band. */
+.aura-mark-sweep {
+  display: none;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   :root {
     scroll-behavior: smooth;
@@ -53,6 +58,16 @@
     color: transparent;
   }
 
+  /* The working line's mark (brand-ponte spec, §The working line): a band crossing the mark on
+     the shimmer's cycle, a fifth of a cycle ahead of the label. The rect is three viewBoxes
+     square, so 31.667% / 18.333% of its box are 95% / 55% of the mark: the band leaves the mark
+     at both ends and the loop does not jump. */
+  .aura-mark-sweep {
+    display: inline;
+    animation: aura-mark-sweep 2200ms linear -440ms infinite;
+    transform-box: fill-box;
+  }
+
   /* Body reveal — the ONE high-impact disclosure moment. Runs when the hidden
      attr is removed (display none→block restarts CSS animations); collapse is
      instant by design. */
@@ -98,6 +113,16 @@
 
   to {
     background-position: -140% 0;
+  }
+}
+
+@keyframes aura-mark-sweep {
+  from {
+    transform: translate(-31.667%, -18.333%);
+  }
+
+  to {
+    transform: translate(31.667%, 18.333%);
   }
 }
 

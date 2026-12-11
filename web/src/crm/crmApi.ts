@@ -1,4 +1,4 @@
-import { getJSON, sendJSON } from '@/api/json';
+import { getJSON, httpErrorFrom, sendJSON } from '@/api/json';
 
 /**
  * The team CRM as the cockpit reads it (internal/agui/crm_api.go): Relaticle's own records,
@@ -319,6 +319,11 @@ export function fieldText(value: CRMFieldValue | undefined): string {
   return isOption(value) ? value.label : '';
 }
 
+/** A list field's values (the emails, the phones), each by its label. */
+export function fieldLabels(value: CRMFieldValue | undefined): string[] {
+  return Array.isArray(value) ? (value as readonly CRMOption[]).map((item) => item.label) : [];
+}
+
 /** The first of a list field's values (the main email, the main phone). */
 export function firstValue(value: CRMFieldValue | undefined): string {
   return Array.isArray(value) ? ((value as readonly CRMOption[])[0]?.label ?? '') : '';
@@ -338,4 +343,27 @@ export function amountOf(record: CRMRecord): number {
 export function closeDateOf(record: CRMRecord): string {
   const date = record.attributes.custom_fields.close_date;
   return typeof date === 'string' ? date.slice(0, 10) : '';
+}
+
+/** A file the CRM holds pending until a rich text links it (upload-file's answer). Its url is the
+ * daemon's, signed for 30 minutes. */
+export interface CRMUploadedFile {
+  readonly file_id: string;
+  readonly name: string;
+  readonly url: string;
+  readonly mime_type: string;
+  readonly size: number;
+}
+
+/** Sends a file to the CRM through the daemon (internal/agui/crm_media_api.go). */
+export async function uploadCRMFile(file: File): Promise<CRMUploadedFile> {
+  const form = new FormData();
+  form.append('file', file, file.name);
+  const res = await fetch(`${crmBase}/files`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    body: form,
+  });
+  if (!res.ok) throw await httpErrorFrom(res);
+  return (await res.json()) as CRMUploadedFile;
 }

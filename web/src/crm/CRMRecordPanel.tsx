@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Pencil, X } from 'lucide-react';
+import { Contact, Pencil, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
   accountQuery,
@@ -20,6 +20,7 @@ import { startForm, type CRMForm } from './crmForm';
 import { crmErrorText } from './crmModel';
 import { CRMRecordForm } from './CRMRecordForm';
 import { CRMRecordView } from './CRMRecordView';
+import { downloadVCard } from './crmVCard';
 import { Button } from '@/components/ui/button';
 
 /** The relations and counts a record shows beside its fields. */
@@ -139,6 +140,20 @@ export function CRMRecordPanel({ entity, id, schema, schemaError, onClose, onOpe
             <Subtitle entity={entity} record={data} onOpen={onOpen} />
           )}
         </div>
+        {entity === 'people' && !creating && data !== undefined && (
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            aria-label={t('crm.files.vcard')}
+            title={t('crm.files.vcard')}
+            onClick={() => {
+              downloadVCard(data);
+            }}
+          >
+            <Contact aria-hidden="true" />
+          </Button>
+        )}
         {!creating && !editing && linked === null && data !== undefined && (
           <Button
             type="button"

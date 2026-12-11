@@ -26,15 +26,21 @@ Run each long-lived process with `run_in_background: true` **and `timeout: 72000
 default limit is 30 minutes: it killed the daemon, the memory sidecar and `dockerd` mid-run on
 2026-10-31.
 
-1. **Docker.** In a cloud container the daemon may simply be stopped: start `dockerd` in the
-   background. `docker info` tells you when it is up.
-2. **The core stack**, once per container. This needs the embedding model, which
-   `scripts/fetch_embedding_model.sh` caches under `/tmp/aura-ci-cache`:
+1. **Docker.** In a cloud container the daemon may simply be stopped: start
+   `dockerd --registry-mirror=https://mirror.gcr.io` in the background. `docker info` tells you
+   when it is up. Without the mirror, Docker Hub answered the anonymous pull of the pinned
+   Postgres image with 429 Too Many Requests (2026-12-10); the mirror served the same digest.
+2. **The core stack**, once per container. env.e2e.sh carries everything compose interpolates.
+   The embedding model goes in the directory the CPU overlay mounts, which is
+   `$AURA_CI_LLAMA_CACHE_DIR/llama.cpp`, as in ci.yml. `make db-migrate` migrates the `aura`
+   database and creates the roles step 3 needs. It must not see the `aura_e2e` URLs, which do
+   not exist yet:
    ```bash
-   export POSTGRES_PASSWORD=ci-test-password COMPOSE_FILE=compose.yaml:.github/compose.ci-cache.yaml \
-     AURA_CI_LLAMA_CACHE_DIR=/tmp/aura-ci-cache/llama.cpp   # plus the ARCADEDB_* and AURA_EMBED_* of env.e2e.sh
-   bash scripts/fetch_embedding_model.sh /tmp/aura-ci-cache/llama.cpp/embeddinggemma-300M-Q8_0.gguf
-   make db-migrate memory-up-core
+   export HAND && source .claude/skills/aura-model-in-the-loop/env.e2e.sh
+   mkdir -p "$AURA_CI_LLAMA_CACHE_DIR/llama.cpp" "$AURA_CI_LLAMA_CACHE_DIR/huggingface"
+   bash scripts/fetch_embedding_model.sh "$AURA_CI_LLAMA_CACHE_DIR/llama.cpp/embeddinggemma-300M-Q8_0.gguf"
+   chmod -R a+rwX "$AURA_CI_LLAMA_CACHE_DIR"
+   env -u AURA_DB_URL -u AURA_DB_MIGRATE_URL -u AURA_DB_BOOTSTRAP_URL make db-migrate memory-up-core
    ```
    If the containers `aura-postgres`, `aura-arcadedb` and `aura-llama-embed` already exist,
    `docker start` them instead.

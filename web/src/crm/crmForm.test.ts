@@ -268,6 +268,20 @@ describe('the record form', () => {
       custom_fields: { body: null },
     });
     const blank = startForm('notes', undefined, NOTE_SCHEMA);
+    const withFile = startForm(
+      'notes',
+      {
+        ...note,
+        attributes: {
+          ...note.attributes,
+          custom_fields: { body: '<p><a href="/api/crm/media/f-1">a.pdf</a></p>' },
+        },
+      },
+      NOTE_SCHEMA,
+    );
+    expect(withFile.fields.body).toBe(
+      `<p><a href="${window.location.origin}/api/crm/media/f-1">a.pdf</a></p>`,
+    );
     expect(
       formWrite(
         blank,

@@ -127,7 +127,7 @@ export const resources = {
           retry: 'Retry',
           promote: 'Promote',
         },
-        running: 'Running...',
+        running: 'Working…',
         empty: chatEmptyEn,
         liveRun: {
           hint: 'A run is still in progress. Type to redirect it, or tap Stop.',
@@ -395,7 +395,7 @@ export const resources = {
           retry: 'Riprova',
           promote: 'Promuovi',
         },
-        running: 'In esecuzione...',
+        running: 'Sto lavorando…',
         empty: chatEmptyIt,
         liveRun: {
           hint: "Un'esecuzione è ancora in corso. Scrivi per reindirizzarla, oppure premi Ferma.",

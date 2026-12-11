@@ -24,6 +24,12 @@ const (
 	// CRMSummary is the workspace's counts, its pipeline by stage and its tasks due, counted by
 	// Relaticle in the person's time zone; it takes no entity.
 	CRMSummary = "summary"
+	// CRMUploadURL is a signed address to PUT a file's bytes to, valid 5 minutes; it takes no
+	// entity.
+	CRMUploadURL = "upload_url"
+	// CRMUploadFile turns the bytes PUT there into a pending file a rich text can reference; it
+	// takes no entity.
+	CRMUploadFile = "upload_file"
 )
 
 // CRMSearchArg carries a list's search text to the caller, which turns it into a filter on the
