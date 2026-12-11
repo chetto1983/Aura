@@ -100,7 +100,9 @@ Run in WSL on 2026-12-11. The `db_integration` tier ran against a disposable Pos
   - offers without an identity or a conversation are refused, and an empty conversation's offer
     writes nothing;
   - two goroutines offering the same conversation, a third appending, and five concurrent
-    reconciles, under `-race`: every turn in the graph once, embedded once.
+    reconciles, under `-race`: every turn in the graph once, embedded once. Run 2000 times with
+    no failure, once the chat's first turn exists before the first reconcile (see the prune
+    window below).
 - **Existing unit tests adapted:** two queued offers for one conversation now write seq 1 and 2
   twice (`[1 2 1 2]`), embedded once each; the post-commit test counts one offer per eligible
   commit from the offer's first page, not one source call per offer.
@@ -139,6 +141,20 @@ Left to the controller's run.
 - The cost of a replay for a conversation of thousands of turns: linear by the table, not measured.
 - That nothing else delays a turn: the queue is still one worker, and a full queue still falls back
   to the minute reconcile.
-- Races the reconcile still repairs, unchanged by this fix: an offer that reads a conversation
-  just before its delete can write it back to the graph until the next reconcile's tombstone pass,
-  and an offer and a reconcile can now write the same conversation at once (idempotent upserts).
+- Races the next offer or the minute reconcile repairs, which the offer now reaches more often
+  because it always writes:
+  - **A delete.** An offer that reads a conversation just before its delete can write it back to
+    the graph until the next reconcile's tombstone pass.
+  - **A new conversation during a reconcile.** A reconcile that read its pages before the
+    conversation's first turn leaves it out of its live set. `PruneConversationProjections`
+    (`internal/arcadedb/memory_conversation.go`) then deletes the vertex and the turns an offer
+    wrote meanwhile, vectors included. The next offer writes them and embeds them again, and the
+    unit race test showed it 3 times in 1000 before its chat was seeded ahead of the first
+    reconcile.
+- **The watermark dips during a replay of more than one page.** `ApplyConversationProjection` sets
+  `projected_through_seq` to the highest seq of the page it is handed
+  (`internal/arcadedb/memory_conversation.go`, the upsert before the turns). A conversation over
+  one page (100 eligible turns) therefore reads a lower watermark until its last page lands. The
+  run that just offered its user turn reads it right after (`internal/runner/runner.go`,
+  `cfg.ProjectedThroughSeq`). It under-claims, which is the safe direction, and the minute
+  reconcile already did the same at its page boundaries; the offer makes it more frequent.

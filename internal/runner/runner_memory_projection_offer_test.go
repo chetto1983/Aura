@@ -196,9 +196,14 @@ func TestConversationProjectionOfferBoundaries(t *testing.T) {
 }
 
 // Offers racing each other and the minute reconcile share no projector state beyond the
-// queue; each turn ends in the graph once and is embedded once.
+// queue; each turn ends in the graph once and is embedded once. The chat exists before the
+// first reconcile: a reconcile that read its pages before a conversation's first turn prunes
+// what an offer wrote meanwhile, and the next offer writes and embeds it again.
 func TestConversationProjectionOffersRacingEachOtherAndReconcile(t *testing.T) {
-	projector, source, sink := newOfferHarness(t, 2, conversationTurn(v5ScheduledConversation, 1, "digest"))
+	projector, source, sink := newOfferHarness(t, 2,
+		conversationTurn(v5ScheduledConversation, 1, "digest"),
+		conversationTurn(v7ChatConversation, 1, "turn 1"),
+	)
 	const turns = 20
 	var wg sync.WaitGroup
 	wg.Go(func() {
@@ -215,7 +220,7 @@ func TestConversationProjectionOffersRacingEachOtherAndReconcile(t *testing.T) {
 			}
 		})
 	}
-	for seq := 1; seq <= turns; seq++ {
+	for seq := 2; seq <= turns; seq++ {
 		source.add(conversationTurn(v7ChatConversation, seq, "turn "+strconv.Itoa(seq)))
 		projector.OfferConversation("identity-a", v7ChatConversation)
 	}
