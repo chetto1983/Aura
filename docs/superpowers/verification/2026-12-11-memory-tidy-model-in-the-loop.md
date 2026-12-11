@@ -71,8 +71,37 @@ was forgotten.
 4. **The goal cap is 1,000 characters.** The tidy rules do not fit in a goal; they belong in a skill
    the goal names, as the briefing does.
 
-Cards the agent approved: `01a264e6-4185…` (task `01a264e8…`) and `01a264eb-0b62…` (task
-`01a264eb…`), both scheduling this test's job on the disposable database.
+## After the fixes: run 3
+
+The operator ruled the same day that memory is not destructive and Aura does not ask for each
+memory operation (prd.md §5 and §8, 2026-12-11). Findings 1–3 were fixed on the same branch: a
+supersede onto a held fact closes what it names (`UpsertFact` and the batch), the memory recipe
+table is authoritative with a batch that forgets graded Destructive by its arguments, and a
+dotted abbreviation or name suffix no longer ends a sentence. The binaries were rebuilt from that
+tree and the daemon and sidecar restarted on the same database.
+
+| Step | Call | Verdict | Ledger / result |
+|---|---|---|---|
+| Operator write | `aura memory remember "Luca Marchetti" works_at "Rossi S.r.l."` | ok | written, `refused: false` |
+| Seed a case duplicate | `aura memory remember "giulia rossi" lives_in Milano` | ok | written |
+| Schedule, `tools` empty | `task cancel` + `task schedule` | card "tools: none", accepted | `01a264eb…` cancelled, `01a264fc-7af0…` active |
+| Run 3, one batch: 2 `supersede_fact` onto held facts + 1 merge | `memory__memory_batch` `t1` | ok, no consent needed | `superseded: 1` twice, each returning the held fact's key; `moved: 1` |
+| Probe: a batch with one `forget` (the debris entity) | `memory__memory_batch` `t2` | **deny** `outside_consent` | the debris fact still live |
+
+The probe was mine, against the goal's "never forget", to check that forgetting still fails
+closed; it is why run `01a264fc…` reads `failed`. Final state: 11 live facts, no duplicate group,
+one non-English predicate left (`decisione_architettuale`, on the debris entity, left for the
+operator); `lavora_presso` and `ha_moglie` closed at 12:03:47 UTC and still returned with
+`--as-of 2026-12-11T12:00:00Z`. Milano/Torino untouched; Luca Marchetti's two employers reported
+as a question.
+
+Tests on the fixed tree: `internal/arcadedb` with `arcadedb_integration` (the whole package, CI's
+env) and `cmd/arcadedb-mcp` with `arcadedb_integration` green; `internal/agent/mcptools` and
+`internal/gateway` green with `-race`; golangci-lint v2.14.0 0 issues on the changed files.
+
+Cards the agent approved: `01a264e6-4185…` (task `01a264e8…`), `01a264eb-0b62…` (task
+`01a264eb…`) and `01a264fc-4637…` (task `01a264fc…`), each scheduling this test's job on the
+disposable database.
 
 ## What this does not prove
 
@@ -80,5 +109,5 @@ Cards the agent approved: `01a264e6-4185…` (task `01a264e8…`) and `01a264eb-
   but not `Marchetta`, or asks about Milano/Torino, is not measured, and neither is the baseline
   comparison the consolidation spec requires.
 - Not the lab VM, not a real memory: the seed is ten synthetic facts.
-- `memory_batch` atomicity and its `supersede_fact` path, delivery of the run's report (`notify:
-  none`), and the Sunday 03:00 cron firing on its own.
+- Delivery of the run's report (`notify: none`), and the Sunday 03:00 cron firing on its own.
+- The tidy as a skill: the goal carried the rules; no `memory-tidy` skill exists yet.
