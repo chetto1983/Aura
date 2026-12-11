@@ -62,7 +62,7 @@ task that lands it.
   - the endpoint `GET /api/mail/edge-identity` answers 204 with header `X-Aura-Identity: <jwt>`;
   - the edge audience is `http://aura-gofer:8090/MailClient/edge`.
 - **Relay path added:** `/MailClient/auth/google/mailbox/callback`, matched exactly.
-- **Cockpit surface:** `posta`, labelled "Posta" in both `it` and `en`. The frame is
+- **Cockpit surface:** `posta`, labelled "Posta" in `it` and "Mail" in `en` (operator, 2026-12-11). The frame is
   `<iframe src="/MailClient/" allow="clipboard-read; clipboard-write">`, with no `sandbox`.
 
 **One origin (operator, 2026-12-09; spec section 10)**
@@ -368,7 +368,7 @@ self-test (fail closed, boundary tokens, two identities racing, a restart mid-se
 - **Produces:** `posta` in `MODES`, `SURFACE_LOADING.posta = 'posta.loading'`, and
   `PostaWorkspace` (`web/src/mail/PostaWorkspace.tsx`).
 
-- [ ] **Step 1: Failing tests.**
+- [x] **Step 1: Failing tests.**
   - `web/src/mail/PostaWorkspace.test.tsx`:
     - one iframe, with `src="/MailClient/"`, an `allow` containing `clipboard-write`, no `sandbox`,
       and the title "Posta";
@@ -382,14 +382,14 @@ self-test (fail closed, boundary tokens, two identities racing, a restart mid-se
   - The inline-image loss: a reproduction that fails first, either a Go test over the compose
     sanitizer's allow-list or the e2e step "a reply to a message with an inline image keeps the
     img".
-- [ ] **Step 2: Run them.** Expected: FAIL.
-- [ ] **Step 3: Implement.**
+- [x] **Step 2: Run them.** Expected: FAIL.
+- [x] **Step 3: Implement.**
   - The surface, in `it` and `en`.
   - The fork fix: `goferPath(src)` before the regex at `assets/js/app.js:20889`.
   - Audit the DOM URL reads the spike counted (71), and fix any that tests a root regex.
-- [ ] **Step 4: Run the tests.** Expected: PASS. The fork commits, the tag, the pin and the
+- [x] **Step 4: Run the tests.** Expected: PASS. The fork commits, the tag, the pin and the
   manifest, then the Aura commits.
-- [ ] **Step 5: Live.** On the VM, by IP and through the tunnel:
+- [x] **Step 5: Live.** On the VM, by IP and through the tunnel:
   1. Posta shows the inbox.
   2. A GreenMail IMAP account is added from Gofer's wizard in the frame, and syncs.
   3. Replying to an `[aura-misura]` mail with an inline image keeps the image.

@@ -127,3 +127,56 @@ The rewritten UI setting kept its own value.
 - **The session slide.** Whether Authula extends a session server-side on `forward_auth` calls was not measured.
 - **The `Secure` admin-door cookies in a real browser.** See Findings.
 - **Latency on other links.** The numbers were measured on the lab LAN. They include TLS setup per request, and they are not a gate.
+
+## Task 3: "Posta" in the cockpit (2026-12-11)
+
+### Build under test
+
+- **Gofer:** `ghcr.io/chetto1983/gofer:0.25.0-aura.9@sha256:f5ee79fd…025ef`, fork tag `v0.25.0-aura.9` at `78a22dc6`. It carries Task 3's fork commits `ab67c279`..`46cad3c4` and fix round 1's `aa27fc3d` and `78a22dc6`.
+- **Aura:**
+  - `11a04f757`: the Posta surface, the escape-crawl spec and the rebuilt `internal/webui/dist`;
+  - `5b83ec105`: the pin;
+  - `6284914f4`: the payload manifest.
+
+  The operator clicked the update, and the VM came back on `6284914f4` with `aura-gofer` healthy and the updater state `current`.
+
+### How it ran
+
+- **Identity:** the operator's own, in their Chrome. They opened the cockpit both at the LAN address and at the tunnel hostname (behind Cloudflare Access, which they passed themselves).
+- **Mailboxes:** GreenMail only. The account from Task 1 was already in the operator's Gofer store. A second GreenMail user was added in step 2. The operator typed its password in the wizard, as the agent does not type passwords into forms on these hosts.
+- **Test mail:** `[aura-misura] gofer-t3 …` messages put into GreenMail by SMTP.
+- **`mail`:** stayed disabled. No agent turn ran, and no approval card was raised.
+- **The escape crawl ran by hand, not as `web/e2e/mailclient-escapes.spec.ts`.** The spec signs in with a password, which nobody types for a script on these hosts. The crawl was driven in the operator's Chrome instead. Each step read the frame's `performance` resource and navigation entries and the page's network log.
+
+### Measurements
+
+| Step | Result |
+|---|---|
+| 1. Posta shows the inbox, LAN address | The Posta tab opened Gofer's inbox in the frame, with the GreenMail account in the sidebar. There was no Gofer sign-in. |
+| 1. The same through the tunnel | The inbox, with both accounts once step 2 had run. A "Nessuna email" empty state once showed above a message card. It was gone after a reload. |
+| 2. Add a GreenMail IMAP account from Gofer's wizard in the frame | IMAP 3143 and SMTP 3025 with no encryption (Gofer's admin exception for this host was already approved). Gofer said "Account aggiunto, sincronizzazione iniziale partita", and the `[aura-misura] gofer-t3 seconda casella` mail sent to the new user appeared in its inbox. |
+| 3. Reply to an `[aura-misura]` mail with an inline image | The compose window quoted the blue inline PNG. The reply arrived at a third GreenMail user as `multipart/related`, with an HTML `<img src="cid:…">` and an `image/png` inline part carrying the matching `Content-ID`. |
+| 4. Escape crawl, LAN address: inbox, message, search, settings | 100 requests from the frame, all under `/MailClient/`. `frame.fetch('/api/conversations')` went to `/MailClient/api/conversations` (Gofer's 404). The network log had no cockpit `/api/conversations` request. The only requests outside `/MailClient/` were the cockpit's own pollers (`/readyz`, `/healthz`, `/api/approvals`, `/api/system/update`). |
+| 4. Escape crawl, tunnel: inbox, message, forward, discard | 107 entries from the frame. One was outside `/MailClient/`: `/cdn-cgi/scripts/…/cloudflare-static/email-decode.min.js`. Cloudflare's Email Address Obfuscation injects it into Gofer's HTML, and Gofer's code does not request it (see Findings). After the decoder ran, no `__cf_email__` element was left. |
+
+### Findings
+
+- **Cloudflare rewrites the mail client's HTML.** On the tunnel, the zone's Email Address Obfuscation replaces addresses in Gofer's pages with `__cf_email__` spans and adds its decoder script. The script is served from the same origin, so it runs as cockpit code. Turning the feature off for the zone, or a Configuration Rule for `/MailClient/*`, removes it. That setting belongs to the operator.
+- **The sent copy failed on GreenMail.** GreenMail users have no Sent folder. After the reply was sent, Gofer's background operation "Copia in Inviata" failed with "This account has no Sent folder.". That error is English in the Italian UI. The account showed a red "!", and the page polled `/MailClient/api/outgoing-sends/<id>` about every 10 s.
+  - A `Sent` folder was created by IMAP. "Riprova ora" still failed until Gofer's sync had listed the new folder.
+  - The "Crea una cartella Inviata" link in Folder roles showed nothing, no folder and no toast, when a `Sent` folder already existed.
+  - Once the folder was listed, "Riprova ora" emptied the queue.
+- **A test-message slip, not Gofer.** The first `T3` mail reused Task 2's generator, whose PNG is fully transparent, so its image looked missing. The second mail used a visible PNG and rendered.
+
+**Cleanup:**
+- **GreenMail:** the `[aura-misura] gofer-t3 …` mails (two in the first inbox, one in the second, the reply at the third user, and the sent copy in `Sent`) were deleted by IMAP, and every folder then held 0 messages.
+- **Gofer:** the second account was deleted from Settings → Account, which removes only Gofer's local copy. No draft was left: the account has no Drafts folder, and the composes were discarded. The background operations queue was empty.
+- **Chrome:** the agent's tabs were closed.
+
+### What this does not prove
+
+- **The Playwright spec.** `mailclient-escapes.spec.ts` was never executed. Its checks were done by hand, as above.
+- **Mobile.** The tab bar's horizontal scroll and the frame on a phone were not tried on the VM.
+- **Gmail and Outlook.** Only GreenMail over plain IMAP. Real providers are Tasks 4 and 5.
+- **The admin door's `Secure` cookies in a browser.** Task 2's open point was not exercised in this run.
+- **Folder-role detection.** Only the missing-Sent case on GreenMail was seen. A server that advertises SPECIAL-USE folders was not used.
