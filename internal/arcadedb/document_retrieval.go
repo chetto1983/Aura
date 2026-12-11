@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"math"
 	"sort"
-	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -137,7 +136,7 @@ func (d *DocumentIndex) FusedCandidates(
 	default:
 		return nil, fmt.Errorf("arcadedb: unknown fusion strategy %q", strategy)
 	}
-	where, params := candidateWhere(filter)
+	where, params, scoped := candidateWhere(filter)
 	if where, err = d.config.bindDense(where, params, request.Space); err != nil {
 		return nil, err
 	}
@@ -151,7 +150,7 @@ func (d *DocumentIndex) FusedCandidates(
 	// Over-fetch the rerank: the relevance floor runs after it, so scoring only `limit`
 	// candidates would let a rejected one cost a slot a qualifying passage could have filled.
 	params["candidates"] = min(max(filter.Limit*4, 20), d.config.MaxRetrievalCandidates)
-	rows, err := client.Query(ctx, fusedStatement(where, strategy, filter.Limit), params)
+	rows, err := client.Query(ctx, fusedStatement(where, scoped, strategy, filter.Limit), params)
 	if err != nil {
 		if IsMissingType(err, documentPassageType) {
 			return nil, nil // nothing ingested yet — an empty library, not a failure
@@ -181,50 +180,6 @@ func (cfg DocumentIndexConfig) bindDense(where string, params map[string]any, sp
 	floors := cfg.documentFloors(space)
 	params["space"], params["max_distance"], params["min_relevance"] = space, floors.maxDistance, floors.minRelevance
 	return where + denseSpaceFilter, nil
-}
-
-// fusedStatement is the measured query, parameter for parameter. No outer ORDER BY:
-// `vector.rerank` returns descending by its own score -- measured 2026-09-09 on the live
-// corpus, 0.7530/0.7314/0.7291/0.7216/0.7183/0.7063 in that order.
-//
-// The rerank is not a refinement of the ranking, it is what makes the score MEAN anything.
-// `vector.fuse` emits reciprocal-rank scores, 1/(60+rank), so every source's rank 1 gets the
-// same number whether it is right or wrong: measured the same day, all five out-of-corpus
-// questions scored exactly 0.016393442, while a correct filename lookup found by ONE leg
-// scored that identical 0.016393442 and reranked to 0.7651. Thresholding the fused rank
-// would therefore have rejected a perfect match and kept a nonsense one. See embeddingGemmaFloors.
-// The group key is the CONTENT hash, not the document id. One file uploaded and also
-// attached to a chat is two S3 objects and therefore two IndexedDocument rows -- correctly,
-// since CocoIndex reconciles a row and its passages together -- but it is one file to
-// whoever asked, and grouping by id spent two of their result slots on it. Manual §6.4.19:
-// grouping is "integrated into the index traversal proper", so the copies never enter the
-// candidate pool rather than being filtered out of it afterwards.
-//
-// MEASURED 2026-09-09 and NOT changed as a result: ordering by the fusion's own RRF score
-// instead of by the rerank -- scoring the cosine with `vector.cosineSimilarity` in the
-// projection so the floor and the reported number stayed identical -- produced the SAME
-// ranking for all 16 questions of docs/document-retrieval-order-pilot.json, recall@1 0.875
-// and MRR 0.912 either way. The hypothesis was that reranking discards the lexical leg's
-// evidence, which it does in principle; on this corpus the two legs agree closely enough
-// that it changes nothing. What that does NOT show: one corpus of 118 documents, one
-// embedder, and a lexical leg that rarely disagrees with the dense one at this scale.
-//
-// The scope predicate reaches BOTH sub-pipelines and, when the caller named documents,
-// restricts both to them. Measured 2026-08-08 to leave the
-// ranking bit-identical, so it costs nothing and its absence would have silently ignored
-// a caller's document filter.
-func fusedStatement(where string, strategy FusionStrategy, limit int) string {
-	return "SELECT " + passageCandidateFields + ", score AS fused_score FROM (" +
-		"SELECT expand(`vector.rerank`((SELECT expand(`vector.fuse`(" +
-		"`vector.neighbors`('" + documentPassageType + "[embedding]', :embedding, :fetch, " +
-		"{ filter: (SELECT @rid FROM " + documentPassageType + " WHERE " + where + ").@rid, " +
-		"maxDistance: :max_distance })," +
-		"(SELECT @rid, $score FROM " + documentPassageType +
-		" WHERE SEARCH_INDEX('" + documentPassageType + "[text]', :query) = true AND " + where + ")," +
-		"{ fusion: '" + string(strategy) + "', groupBy: 'raw_sha256', groupSize: " +
-		strconv.Itoa(fusedGroupSize) + " }" +
-		"))), :embedding, '" + documentEmbeddingProperty + "', :candidates)" +
-		")) WHERE score >= :min_relevance LIMIT " + strconv.Itoa(limit)
 }
 
 func (d *DocumentIndex) normalizeCandidateFilter(filter CandidateFilter) (CandidateFilter, error) {
@@ -314,24 +269,25 @@ func normalizeFilterValues(what string, values []string, limit int) ([]string, e
 	return normalized, nil
 }
 
-func candidateWhere(filter CandidateFilter) (string, map[string]any) {
-	params := make(map[string]any)
-	where := "1 = 1"
+// candidateWhere is the predicate a filter names, binding its values into params, and whether it
+// names any: scoped is false for the identity alone, and then every passage of the tenant database
+// is in play.
+func candidateWhere(filter CandidateFilter) (where string, params map[string]any, scoped bool) {
+	params = make(map[string]any)
+	predicates := []string{"1 = 1"}
 	if len(filter.DocumentIDs) > 0 {
-		where += " AND search_document_id IN :document_ids"
+		predicates = append(predicates, "search_document_id IN :document_ids")
 		params["document_ids"] = filter.DocumentIDs
 	}
 	if scope := SourcePredicate(filter.SourceKeys, filter.SourcePrefixes, params); scope != "" {
-		where += " AND " + scope
+		predicates = append(predicates, scope)
 	}
 	if filter.Fields != nil {
-		predicates := []string{where}
 		for _, clause := range fieldClauses(filter.Fields, !filter.Fields.IncludeUnreviewed, params) {
 			predicates = append(predicates, clause.predicate)
 		}
-		where = strings.Join(predicates, " AND ")
 	}
-	return where, params
+	return strings.Join(predicates, " AND "), params, len(predicates) > 1
 }
 
 func validateDenseVector(vector []float64, dimensions int) error {

@@ -37,7 +37,7 @@ func (d *DocumentIndex) ExactTermDocuments(ctx context.Context, filter Candidate
 	if err != nil || len(terms) == 0 {
 		return ExactTermHits{}, err
 	}
-	where, params := candidateWhere(filter)
+	where, params, _ := candidateWhere(filter)
 	params["query"], params["min_lexical_score"] = lucenePhrases(terms), 0
 	client, err := d.tenantClient(ctx, filter.IdentityID)
 	if err != nil {

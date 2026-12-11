@@ -40,7 +40,7 @@ func TestIncludeUnreviewedFalseMatchesOperatorValuesOnly(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			filter := tc.filter
-			where, params := candidateWhere(CandidateFilter{Fields: &filter})
+			where, params, _ := candidateWhere(CandidateFilter{Fields: &filter})
 			for _, typeName := range []string{"Passage", "IndexedDocument"} {
 				rows, err := c.Query(ctx, "SELECT source_key FROM "+typeName+" WHERE "+where+" ORDER BY source_key", params)
 				if err != nil {

@@ -12,7 +12,7 @@ import (
 // it could not at 0.706/0.731/0.794/0.798/0.799. 0.72 keeps all five true matches and drops
 // four of the five others.
 func TestFusedStatementBoundsTheDenseLegByDistance(t *testing.T) {
-	statement := fusedStatement("identity_id = :identity_id", FusionRRF, 20)
+	statement := fusedStatement("identity_id = :identity_id", false, FusionRRF, 20)
 	if !strings.Contains(statement, "maxDistance: :max_distance") {
 		t.Fatalf("fused statement has no dense distance bound, so it can never abstain:\n%s", statement)
 	}
@@ -24,7 +24,7 @@ func TestFusedStatementBoundsTheDenseLegByDistance(t *testing.T) {
 // 1 -- measured 2026-09-09, all five out-of-corpus questions scored exactly 0.016393442 --
 // so no threshold on it carries information. `vector.rerank` replaces it with a real cosine.
 func TestFusedStatementReranksBeforeScoring(t *testing.T) {
-	statement := fusedStatement("identity_id = :identity_id", FusionRRF, 20)
+	statement := fusedStatement("identity_id = :identity_id", false, FusionRRF, 20)
 	if !strings.Contains(statement, "`vector.rerank`") {
 		t.Fatalf("fused statement scores by RRF rank, which cannot separate relevance:\n%s", statement)
 	}
@@ -34,8 +34,16 @@ func TestFusedStatementReranksBeforeScoring(t *testing.T) {
 }
 
 // A vector from another space is never ranked, even inside the 30 s a cached "open" gate
-// lives (Review Focus 3). Both sub-pipelines carry the predicate: the neighbours' filter, and
-// the lexical candidates vector.rerank re-scores against their stored vectors.
+// lives (Review Focus 3). Both sub-pipelines of the fused statement are bound to :space: the
+// neighbours' `where` map, and the lexical candidates vector.rerank re-scores against their
+// stored vectors, whose WHERE carries denseSpaceFilter. The card statement still filters its
+// neighbours with a subquery, so it carries denseSpaceFilter in both legs.
+//
+// This test required denseSpaceFilter twice in every dense statement, as the fused neighbours'
+// filter subquery repeated it. An unscoped search now gives the neighbours `where`
+// (document_retrieval_fused.go), which names the space as a map and not as that fragment, so the
+// fused statement counts one fragment and one `where` map. The isolation pinned is unchanged: no
+// dense leg of either statement can rank another space's vector.
 func TestDenseDocumentLegsReadOnlyTheQuerysSpace(t *testing.T) {
 	index, requests := testDocumentIndex(t, func(recordedRequest) testResponse {
 		return testResponse{Body: `{"result":[]}`}
@@ -50,11 +58,18 @@ func TestDenseDocumentLegsReadOnlyTheQuerysSpace(t *testing.T) {
 	if len(*requests) != 2 {
 		t.Fatalf("requests = %d, want the fused and the card statement", len(*requests))
 	}
-	for _, request := range *requests {
+	const whereMap = "where: { embed_space: :space }"
+	for i, request := range *requests {
 		statement, _ := request.Payload["command"].(string)
 		params, _ := request.Payload["params"].(map[string]any)
-		if strings.Count(statement, denseSpaceFilter) != 2 || params["space"] != "es1-docs" {
-			t.Fatalf("a dense document leg can rank another space's vector:\n%s\nparams=%v", statement, params)
+		wantFragments, wantMaps := 2, 0
+		if i == 0 {
+			wantFragments, wantMaps = 1, 1
+		}
+		if strings.Count(statement, denseSpaceFilter) != wantFragments ||
+			strings.Count(statement, whereMap) != wantMaps || params["space"] != "es1-docs" {
+			t.Fatalf("a dense document leg can rank another space's vector (want %d space fragments and %d `where` maps):\n%s\nparams=%v",
+				wantFragments, wantMaps, statement, params)
 		}
 	}
 }
@@ -148,7 +163,7 @@ func TestDenseDocumentLegsRefuseAQueryWithoutItsSpace(t *testing.T) {
 // "deduped at the index level rather than over-fetched and post-partitioned in the
 // application" -- so the group key is the content hash, not the document id.
 func TestFusedStatementGroupsByContentHash(t *testing.T) {
-	statement := fusedStatement("identity_id = :identity_id", FusionRRF, 20)
+	statement := fusedStatement("identity_id = :identity_id", false, FusionRRF, 20)
 	if !strings.Contains(statement, "groupBy: 'raw_sha256'") {
 		t.Fatalf("fusion groups copies of one file as separate documents:\n%s", statement)
 	}

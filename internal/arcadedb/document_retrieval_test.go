@@ -218,6 +218,76 @@ func TestFusedCandidatesApplyLiteralSourceScopeToBothLegs(t *testing.T) {
 	}
 }
 
+// An unscoped search hands the engine the space as a `where` predicate, tested on each candidate
+// the vector search meets, and no `filter` subquery listing every passage of the tenant first
+// (ArcadeDB #10169). The full-text leg has no such option and keeps the space in its own WHERE.
+func TestFusedStatementUnscopedUsesWhere(t *testing.T) {
+	where, _, scoped := candidateWhere(CandidateFilter{IdentityID: documentTestIdentity})
+	where, err := (DocumentIndexConfig{}).bindDense(where, map[string]any{}, "es1-docs")
+	if err != nil {
+		t.Fatal(err)
+	}
+	statement := fusedStatement(where, scoped, FusionRRF, 20)
+	if got := strings.Count(statement, "{ where: { embed_space: :space }, maxDistance: :max_distance }"); got != 1 {
+		t.Fatalf("the `where` map appears %d times, want once:\n%s", got, statement)
+	}
+	if strings.Contains(statement, "filter:") {
+		t.Fatalf("an unscoped search still carries a filter subquery:\n%s", statement)
+	}
+	if got := strings.Count(statement, denseSpaceFilter); got != 1 {
+		t.Fatalf("the full-text leg carries the space predicate %d times, want once:\n%s", got, statement)
+	}
+}
+
+// Naming documents, sources or fields keeps the filter subquery: it lists the few records in
+// scope, which is what `where` would test one candidate at a time (spec 2026-10-17, non-goals).
+func TestFusedStatementScopedKeepsTheSubquery(t *testing.T) {
+	index, requests := testDocumentIndex(t, func(recordedRequest) testResponse {
+		return testResponse{Body: resultBody([]any{})}
+	})
+	for name, filter := range map[string]CandidateFilter{
+		"documents":       {DocumentIDs: []string{"doc-a"}},
+		"source keys":     {SourceKeys: []string{"manual.pdf"}},
+		"source prefixes": {SourcePrefixes: []string{"finance/"}},
+		"a field clause":  {Fields: &FieldFilter{Types: []string{"lbl-fattura"}}},
+	} {
+		query := fusedFixtureQuery("clienti")
+		query.CandidateFilter = filter
+		query.IdentityID = documentTestIdentity
+		query.Limit = 4
+		if _, err := index.FusedCandidates(t.Context(), query); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		statement, _ := (*requests)[len(*requests)-1].Payload["command"].(string)
+		if !strings.Contains(statement, "{ filter: (SELECT @rid FROM Passage WHERE ") || strings.Contains(statement, "where: {") {
+			t.Fatalf("%s: a scoped search lost its filter subquery:\n%s", name, statement)
+		}
+		if got := strings.Count(statement, denseSpaceFilter); got != 2 {
+			t.Fatalf("%s: the space predicate appears %d times, want in both legs:\n%s", name, got, statement)
+		}
+	}
+}
+
+// Fields that normalize to nothing name no scope, and neither does an identity alone: both use
+// `where`. The un-normalized empty filter shows candidateWhere itself counts clauses, not fields.
+func TestUnscopedSearchesUseWhere(t *testing.T) {
+	if _, _, scoped := candidateWhere(CandidateFilter{Fields: &FieldFilter{IncludeUnreviewed: true}}); scoped {
+		t.Fatal("a Fields with no filter was counted as a scope")
+	}
+	index, requests := testDocumentIndex(t, func(recordedRequest) testResponse {
+		return testResponse{Body: resultBody([]any{})}
+	})
+	query := fusedFixtureQuery("clienti")
+	query.Fields = &FieldFilter{IncludeUnreviewed: true, DateFrom: " "}
+	if _, err := index.FusedCandidates(t.Context(), query); err != nil {
+		t.Fatal(err)
+	}
+	statement, _ := (*requests)[0].Payload["command"].(string)
+	if !strings.Contains(statement, "where: { embed_space: :space }") || strings.Contains(statement, "filter:") {
+		t.Fatalf("a Fields that normalizes to nothing was treated as a scope:\n%s", statement)
+	}
+}
+
 func TestFusedCandidatesRejectAnUnknownStrategy(t *testing.T) {
 	index, _ := testDocumentIndex(t, func(recordedRequest) testResponse {
 		return testResponse{Body: resultBody([]any{})}

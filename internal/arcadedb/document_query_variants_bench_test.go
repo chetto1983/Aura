@@ -50,7 +50,7 @@ func TestFusedQueryVariants(t *testing.T) {
 		t.Fatalf("embedding space: %v", err)
 	}
 
-	where, params := candidateWhere(CandidateFilter{IdentityID: identity})
+	where, params, _ := candidateWhere(CandidateFilter{IdentityID: identity})
 	if where, err = (DocumentIndexConfig{}).bindDense(where, params, space.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -118,14 +118,20 @@ func TestFusedQueryVariants(t *testing.T) {
 // the shipped statement stops carrying the exact clauses the levers replace.
 func fusedQueryVariants(t *testing.T, where string, limit int) []queryVariant {
 	t.Helper()
-	shipped := fusedStatement(where, FusionRRF, limit)
-	filter := "{ filter: (SELECT @rid FROM " + documentPassageType + " WHERE " + where + ").@rid, " +
-		"maxDistance: :max_distance }"
+	shipped := fusedStatement(where, false, FusionRRF, limit)
+	// What a scoped search still sends: the dense leg's filter subquery, which the shipped
+	// statement replaced with `where` for an unscoped one.
+	subquery := fusedStatement(where, true, FusionRRF, limit)
+	filter := fusedDenseOptions(where)
+	whereOption := fusedDenseOptions("")
 	floor := "WHERE score >= :min_relevance"
-	for _, clause := range []string{filter, floor} {
+	for _, clause := range []string{whereOption, floor} {
 		if strings.Count(shipped, clause) != 1 {
 			t.Fatalf("the shipped statement no longer carries %q once:\n%s", clause, shipped)
 		}
+	}
+	if strings.Count(subquery, filter) != 1 || strings.Contains(subquery, "where: {") {
+		t.Fatalf("the scoped statement no longer carries %q once:\n%s", filter, subquery)
 	}
 	// The rerank wrapper, split where the fusion's own options end, so the ranking levers below
 	// replace exactly the clauses they name.
@@ -157,7 +163,7 @@ func fusedQueryVariants(t *testing.T, where string, limit int) []queryVariant {
 		terms, floor := lexicalQuery(query)
 		return map[string]any{"query": escapeLucene(terms), "min_lexical_score": floor}
 	}
-	withFilter := func(replacement string) string { return strings.Replace(shipped, filter, replacement, 1) }
+	withFilter := func(replacement string) string { return strings.Replace(shipped, whereOption, replacement, 1) }
 	postFiltered := strings.Replace(withFilter("{ maxDistance: :max_distance }"), floor,
 		floor+" AND embed_space = :space", 1)
 	// ArcadeDB's maintainers proposed three edits on 2026-10-16: drop the dense filter, keep the
@@ -173,6 +179,7 @@ func fusedQueryVariants(t *testing.T, where string, limit int) []queryVariant {
 	}
 	return []queryVariant{
 		{name: "shipped", statement: shipped},
+		{name: "dense filter subquery", statement: subquery},
 		{name: "no filter", statement: noFilter},
 		{name: "full-text LIMIT :fetch", statement: textLimit(shipped)},
 		{name: "no filter, rerank top 80", statement: rerankTop(noFilter)},

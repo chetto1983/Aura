@@ -41,18 +41,18 @@ func TestDenseFilterCost(t *testing.T) {
 	}
 	t.Logf("embedding space %s", space.ID)
 
-	where, params := candidateWhere(CandidateFilter{IdentityID: identity})
+	where, params, _ := candidateWhere(CandidateFilter{IdentityID: identity})
 	if where, err = (DocumentIndexConfig{}).bindDense(where, params, space.ID); err != nil {
 		t.Fatal(err)
 	}
 	const limit = 20
 	params["fetch"] = fusedDenseNeighbours
 	params["candidates"] = min(max(limit*4, 20), defaultRetrievalCandidateCap)
-	shipped := fusedStatement(where, FusionRRF, limit)
-	filterClause := "{ filter: (SELECT @rid FROM " + documentPassageType + " WHERE " + where +
-		").@rid, maxDistance: :max_distance }"
+	// The scoped statement: it is the one that still sends the filter subquery this bench prices.
+	shipped := fusedStatement(where, true, FusionRRF, limit)
+	filterClause := fusedDenseOptions(where)
 	if strings.Count(shipped, filterClause) != 1 {
-		t.Fatalf("the shipped statement no longer carries the filter this bench drops:\n%s", shipped)
+		t.Fatalf("the scoped statement no longer carries the filter this bench drops:\n%s", shipped)
 	}
 	unfiltered := strings.Replace(shipped, filterClause, "{ maxDistance: :max_distance }", 1)
 	subquery := "SELECT count(*) AS c FROM (SELECT @rid FROM " + documentPassageType + " WHERE " + where + ")"

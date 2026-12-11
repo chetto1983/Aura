@@ -32,7 +32,7 @@ func TestCandidateWhereFieldFilter(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			where, params := candidateWhere(CandidateFilter{IdentityID: "id", Fields: tc.fields})
+			where, params, _ := candidateWhere(CandidateFilter{IdentityID: "id", Fields: tc.fields})
 			want := strings.Join(append([]string{"1 = 1"}, tc.want...), " AND ")
 			if where != want {
 				t.Fatalf("where = %q\nwant    %q", where, want)

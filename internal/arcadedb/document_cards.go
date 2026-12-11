@@ -135,7 +135,7 @@ func (d *DocumentIndex) DocumentCardsScoped(
 	if err := validateDenseVector(embedding, d.config.Dimensions); err != nil {
 		return nil, err
 	}
-	where, params := candidateWhere(filter)
+	where, params, _ := candidateWhere(filter)
 	if where, err = d.config.bindDense(where, params, space); err != nil {
 		return nil, err
 	}

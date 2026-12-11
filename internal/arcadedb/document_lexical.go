@@ -93,7 +93,7 @@ func (d *DocumentIndex) lexicalRequest(filter CandidateFilter, query string) (Ca
 	if terms == "" {
 		return filter, "", nil, nil
 	}
-	where, params := candidateWhere(filter)
+	where, params, _ := candidateWhere(filter)
 	params["query"], params["min_lexical_score"] = escapeLucene(terms), floor
 	return filter, where, params, nil
 }
