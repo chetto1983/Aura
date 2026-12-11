@@ -379,9 +379,9 @@ compose's settings (the probe file's Setup). Never use a hot copy of a live volu
   `arcadedb_version`) and the DR drill.
 
 **E2E on the lab VM:**
-- [ ] **Apply** with the operator's "Aggiorna subito". The updater log shows the order of the
+- [x] **Apply** with the operator's "Aggiorna subito". The updater log shows the order of the
   Decisions, with ArcadeDB healthy inside its window.
-- [ ] **The real agent** through the cockpit:
+- [x] **The real agent** through the cockpit:
   - document search with citations;
   - a quoted exact name in document search and in memory search;
   - a memory write, then recall from a new conversation;
@@ -389,7 +389,7 @@ compose's settings (the probe file's Setup). Never use a hot copy of a live volu
   - an ArcadeDB restart mid-session.
 
   Score above 9.8. Writes are `[aura-misura]` and deleted afterwards.
-- [ ] **The library's content search** in the cockpit, with a phrase in order and reversed.
+- [x] **The library's content search** in the cockpit, with a phrase in order and reversed.
 - [ ] **Record and stop.** Update the verification file. Stop and evaluate with the operator.
 
 ### Task 2: the native image

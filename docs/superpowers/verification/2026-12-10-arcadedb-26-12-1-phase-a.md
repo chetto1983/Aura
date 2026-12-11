@@ -424,6 +424,45 @@ The mini-PC 192.168.1.225, the other edge host, was unreachable from the develop
 no restore point of its own beyond its rotating hourly backups, and it takes the pin at its next
 idle apply.
 
+## E2E on the lab VM (2026-12-11, 26.12.1 on the JVM)
+
+The operator applied `45be85d25` from the cockpit. The updater pulled the images at 13:32Z, started
+`arcadedata/arcadedb:26.12.1@sha256:6d1f6651…` at 13:34:16Z, healthy in about 4 s, with the three
+databases' dictionaries relabelled to format version 2, then `aura` (no floor refusal), and at
+13:36:10Z restarted `aura` a second time and reported "the appliance is healthy" at 13:36:29Z. It
+also removed the 26.11.1 image as superseded by its pin: the way back starts by pulling it again.
+`SEVERE` lines: 0. The agent was the VM's own model, driven through `/agent/run` with the
+operator's account; the test document was a project one (`aura-misura-fase-a-task1.md`, a pump
+sentence with the code `ZEFIRO-2612` and this file's phrase section).
+
+| Scenario | What the agent did | Result |
+|---|---|---|
+| Document search with citations | `document_search`, `document_open`, `search_files` | "linea tre", the file and its sentence quoted |
+| Exact name in documents | `document_search` `"\"ZEFIRO-2612\""`, `exact_terms` set | the one file and the sentence |
+| Memory write | `memory_upsert_fact`, linked to the existing ArcadeDB entity | stored |
+| Recall from a new conversation | `memory_recall` | "Ottavio Brambilla", with the fact's time |
+| Exact name in memory | `memory_recall` `"\"Ottavio Brambilla\""`, entity set | the one fact |
+| Period recall of the day | `memory_recall` mode `period`, the local day | **1 of 7 conversations** (see below) |
+| ArcadeDB restart mid-session | `docker restart aura-arcadedb`: healthy in 5 s, 0 `SEVERE` | recall again correct |
+| Period recall after the restart | the same call | all 8 conversations, with times and topics |
+| Forget | `memory_forget` behind its approval card, approved once | 1 entity, 1 fact; nothing else touched |
+
+**The library's content search** (`/api/documents?search_mode=content`): `pompa alimenta la linea`
+finds the document, `linea alimenta la pompa` finds nothing. 26.12.1's phrase semantics, live.
+
+**The first period recall.** Asked at 13:37:22Z, it returned one conversation (3,003 bytes, the
+12:08Z digest), though the 12:18Z conversation and five of the test's were already written: their
+RIDs (`#44:120833`…`#44:120844`) precede the call's own turn. The same statement run by hand a
+minute later, with and without the active-conversation exclusion, returned all of them, and so did
+every run after. A throwaway 26.12.1 on the VM, fed the pre-upgrade archive, returned 8 turns in 2
+conversations for the previous day on its first boot and after a restart, with and without the
+exclusion. The miss is not reproduced and its cause is not isolated.
+
+**Cleanup.** The fact and its entity were forgotten through the agent (the only card approved:
+`memory__memory_forget`, once). The nine conversations and the document (trashed, then purged) were
+deleted. ArcadeDB then held 0 `Passage`, 0 `IndexedDocument`, 0 open `[aura-misura]` facts, no
+`Ottavio Brambilla` entity and no turn after 13:30Z.
+
 ## What this does not show
 
 - **A recall rate.** Step 9 is 9 counted runs on 151 synthetic facts, one query vector per list,
@@ -436,12 +475,11 @@ idle apply.
   search and the documents' exact lane. The memory exact lane's own path (`exactMemoryRIDs`) was
   measured only as its statement, in the cost table.
 - **`TestMemoryCrossDenyThroughTheMCPBoundary`** ran on neither version: it needs Postgres.
-- **The lab VM.** Not its data, not its saved views, not the updater. Its databases (68 to 86
-  indexes, real 768-d vectors and documents) were not opened by 26.12.1.
+- **The lab VM beyond its E2E.** The E2E above opened its databases with 26.12.1 and drove the
+  agent through them; it did not read its saved views or measure recall on its whole corpus.
 - **The document schema across the way back.** The rename was measured on a memory database
   only, with 211 records: not `Passage`, `IndexedDocument`, `DocumentFields` or a large graph.
 - **Time to healthy on real data.** 4.3 s was a small volume with two databases.
-- **The 26.12.1 image under compose,** `aura serve`, `cmd/arcadedb-mcp` against Postgres, and any
-  agent turn. No E2E.
+- **Why the first period recall after the upgrade missed six conversations.** See the E2E.
 - **Bolt beyond the probe above and the ingest suite.**
 - **Load, arm64, and the native image.**
