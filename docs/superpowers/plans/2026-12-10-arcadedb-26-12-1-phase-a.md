@@ -170,6 +170,7 @@ and 6, decision 2 as amended 2026-12-10, and acceptance 1-10. The measurement it
 | `internal/arcadedb/document_fields_schema_test.go`, `document_fields_triggers_live_test.go` | 0 | the CREATE stamp; a row inserted with its key |
 | `docs/superpowers/verification/2026-12-10-document-fields-stamp-on-create.md` | 0 | new: Task 0's measurement and E2E |
 | `docs/superpowers/verification/<date>-arcadedb-26-12-1-phase-a.md` | 1-3 | new: each task's measurement and E2E |
+| `docs/superpowers/verification/2026-12-11-arcadedb-26-12-1-native.md`, `2026-12-11-arcadedb-26-12-1-vector-where.md` | 2, 3 | Task 2's section moved out of the phase file; Task 3's measurement and E2E |
 | `prd.md` §10, after "ArcadeDB 26.11.1 on the JVM, 2026-11-10" (line 1838) | 1-3 | one amendment per task |
 | `compose.yaml` (`arcadedb` service and comment block) | 1, 2 | JVM pin; then native, `command:`, no `JAVA_OPTS`/`ARCADEDB_OPTS_MEMORY` |
 | `scripts/payload_manifest.txt` | 1, 2 | regenerated |
@@ -483,12 +484,12 @@ compose's settings (the probe file's Setup). Never use a hot copy of a live volu
   - Every caller of `candidateWhere` takes the third value: `document_cards.go`,
     `document_exact.go`, `document_lexical.go`, `document_retrieval.go`, and the four tests and
     benches that call it.
-- [ ] **Measure first.** Add the `where` statement to `TestFusedQueryVariants` as a variant, run
+- [x] **Measure first.** Add the `where` statement to `TestFusedQueryVariants` as a variant, run
   acceptance 2 on the local stack, and commit the PRD amendment before the code. Below, "shipped"
   takes its place.
   - `fusedStatement` takes `scoped` and calls it.
 
-- [ ] **Failing unit tests** (`document_retrieval_test.go`).
+- [x] **Failing unit tests** (`document_retrieval_test.go`).
   - `TestFusedStatementUnscopedUsesWhere`: the `where` map appears once, there is no `filter:`, and
     the full-text leg still carries `denseSpaceFilter`.
   - `TestFusedStatementScopedKeepsTheSubquery`: the subquery stays for `DocumentIDs`, `SourceKeys`,
@@ -499,28 +500,28 @@ compose's settings (the probe file's Setup). Never use a hot copy of a live volu
     - the card statement keeps `Count(denseSpaceFilter) == 2`.
 
     The commit body gives the reason.
-- [ ] **Run them.** `time go test -race -count=1 -run
+- [x] **Run them.** `time go test -race -count=1 -run
   'FusedStatement|FusedCandidates|DocumentLegs|DenseDocument' ./internal/arcadedb/`. Expected: FAIL.
-- [ ] **Implement.**
+- [x] **Implement.**
   - Move `fusedStatement` and its doc comment to `document_retrieval_fused.go`.
   - Add `scoped` and `fusedDenseOptions`.
   - The doc comment cites #10169 and the plan that ran: the `embed_space` index listing or the
     graph walk.
-- [ ] **Run them again,** then the whole package. Expected: PASS.
-- [ ] **The bench.** "shipped" is the `where` statement, and "dense filter subquery" is the old one.
+- [x] **Run them again,** then the whole package. Expected: PASS.
+- [x] **The bench.** "shipped" is the `where` statement, and "dense filter subquery" is the old one.
   The clause guards check the new clauses.
-- [ ] **Live** (`document_space_where_integration_test.go`).
+- [x] **Live** (`document_space_where_integration_test.go`).
   - `TestDocumentSearchStaysInItsSpace`: 50 passages in space A and 500 in B.
     - Each search returns only its own space, and as many rows as its limit.
     - A space with no passages returns 0.
     - The same document present in both spaces stays in its space.
     - The latencies are logged with the plan that ran.
   - `TestScopedDocumentSearchKeepsTheSubquery`: a search scoped to two documents returns only them.
-- [ ] **Acceptance 2.** Run `TestFusedQueryVariants` on the local stack (native since Task 2).
+- [x] **Acceptance 2.** Run `TestFusedQueryVariants` on the local stack (native since Task 2).
   - Expected: "shipped" equals "dense filter subquery" on every gold question and on 16 of 16 of
     the large library.
   - Record the medians.
-- [ ] **Superseded.** Mark `2026-10-17-fused-query-filter-after-rerank-design.md` superseded. Write
+- [x] **Superseded.** Mark `2026-10-17-fused-query-filter-after-rerank-design.md` superseded. Write
   the PRD §10 amendment. Commit, push, and get CI green.
 
 **E2E on the lab VM:**

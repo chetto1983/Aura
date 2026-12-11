@@ -1,5 +1,11 @@
 # Fused query: the dense filter after the rerank
 
+**Superseded on 2026-12-11** by the `where` option of `vector.neighbors`
+(`2026-10-17-arcadedb-26-11-native-design.md`, decision 4; `docs/superpowers/verification/2026-12-11-arcadedb-26-12-1-vector-where.md`).
+The unscoped document query filters its space inside the vector search, with the full `k` from its own
+space, so the post-filter arms P and R that this spec proposed, and the fewer results it accepted while
+two spaces coexist, are not built.
+
 Proposed on 2026-10-17 at `6474984`.
 - **Queued.** The operator queued it after the workbook-row slice ("mettila in coda dopo le righe
   Excel"), so it lands after `2026-10-17-workbook-row-passages.md` closes.

@@ -104,3 +104,37 @@ beside 500 keeps 9%, under the 20%, the index listing.
 - **A scoped search with `where`.** It keeps its filter subquery and was not measured with `where`.
 - **Which plan the engine chose,** as above.
 - **The lab VM, the real agent and a real document search with citations:** the controller's E2E.
+- **Coverage of `arcadedb_package_coverage`** was not re-measured: the new code is two small
+  branches (`fusedDenseOptions`, `candidateWhere`'s scoped value), both run by the unit tests that
+  every tier executes.
+
+## Acceptance 2, on the committed statement
+
+After the code commit `1131c2b76`, "shipped" is the `where` statement and `dense filter subquery` is
+the old one (a scoped search's). Two runs of each set, back to back, on the same loaded host:
+
+| Question set | Questions | shipped (`where`) | dense filter subquery | identical | r@1 / r@3 / r@10 / MRR, both |
+|---|---|---|---|---|---|
+| qrels (office) | 20 | 3.8 ms, 4.5 ms | 4.9 ms, 5.9 ms | 20/20, 20/20 | 0.650 / 0.850 / 1.000 / 0.768 |
+| complex_qrels | 34 | 4.0 ms, 4.3 ms | 5.2 ms, 5.7 ms | 34/34, 34/34 | 0.853 / 1.000 / 1.000 / 0.926 |
+| pilot | 16 | 3.5 ms | 5.0 ms | 16/16 | 0 (no gold in this library) |
+
+Every question was answered (5 to 7 documents a question), and the recall equals Task 2's.
+
+## The live tests (`arcadedb_integration`, a throwaway 26.12.1 native server)
+
+`document_space_where_integration_test.go`, with the production schema (`embed_space` index with
+`NULL_STRATEGY INDEX`, `LSM_VECTOR`), and the four existing `TestDocumentSpaceLive*` tests:
+- **`TestDocumentSearchStaysInItsSpace`:** 50 passages in space A, 500 in B, one document in both.
+  Each space, at limit 1 and 20, returns exactly the limit, only its own passages, and its own copy
+  of the shared document first; a space with no passages returns 0; a search without a space is
+  refused. Median 6.5 ms for A (9% of the passages, 9 runs) and 8.9 ms for B (91%): the small space
+  is not the slow one. Which plan ran is not observable (above).
+- **`TestWhereSpaceBoundAsAParameterNeverWidens`:** blank, unknown, null, quote-shaped and
+  brace-shaped spaces return 0 rows with an unstamped passage in the type; the real space returns
+  its 5.
+- **`TestScopedDocumentSearchKeepsTheSubquery`:** scoped to `a3`, `a7` and a document of the other
+  space, it returns `a3:0` and `a7:0` only; a prefix returns its 11; the same library unscoped
+  returns 20.
+- All pass. The unit tests (`FusedStatement`, `UnscopedSearches`, `DenseDocumentLegs`, and the whole
+  package under `-race`) pass; they failed first, 3 of them, before `fusedDenseOptions` existed.
