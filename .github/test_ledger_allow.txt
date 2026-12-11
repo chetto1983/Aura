@@ -78,6 +78,7 @@ playwright | web/e2e/governance.spec.ts › Phase 28 — Governance boards (desk
 playwright | web/e2e/graph-expand.spec.ts › Graph expansion grows the graph in place › a double click on a node expands it [mobile-chrome] | platform | a double click is a pointer gesture; touch expands from the inspector (the spec's own guard)
 playwright | web/e2e/graph-live-arcadedb.spec.ts [mobile-chrome] | platform | Web E2E runs the live specs on --project=chrome only
 playwright | web/e2e/live-rag-replay.spec.ts | paid | a real agent answers over an uploaded DOCX (AURA_E2E_LIVE_RAG)
+playwright | web/e2e/mailclient-escapes.spec.ts | outward | signs in to and drives the real mail client of a lab VM mailbox, [aura-misura] mail only (AURA_E2E_MAILCLIENT=1)
 playwright | web/e2e/management-key-onboarding-live.spec.ts | outward | mints, bills and caps keys on the operator's OpenRouter account with its management key (AURA_E2E_LIVE_MANAGEMENT_KEY)
 playwright | web/e2e/mcp-cockpit-live.spec.ts › connects a mailbox over TLS from Settings, and removes it [mobile-chrome] | platform | Web E2E runs the live specs on --project=chrome only
 playwright | web/e2e/mcp-cockpit-live.spec.ts › sends through the real agent from a mailbox connected in Settings [chrome] | paid | a real agent sends mail through the PIM MCP (AURA_E2E_REAL_AGENT)

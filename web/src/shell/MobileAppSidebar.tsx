@@ -43,7 +43,7 @@ export function MobileAppSidebar({
   const { t } = useTranslation();
   return (
     <div className="flex h-full min-h-0 flex-col gap-3 bg-bg px-3 py-3 text-text">
-      <nav aria-label={t('shell.mobileModes')} className="grid gap-1">
+      <nav aria-label={t('shell.mobileModes')} className="grid grid-cols-2 gap-1">
         {modes.map((mode) => {
           const Icon = modeIcons[mode];
           return (
@@ -55,7 +55,7 @@ export function MobileAppSidebar({
               onClick={() => {
                 onModeSelect(mode);
               }}
-              className="h-11 min-h-11 justify-start rounded-md px-2 text-[14px] font-medium text-text-muted hover:bg-surface-2 hover:text-text aria-[current=page]:bg-surface-2 aria-[current=page]:text-text"
+              className="h-11 min-h-11 min-w-0 justify-start rounded-md px-2 text-[14px] font-medium text-text-muted hover:bg-surface-2 hover:text-text aria-[current=page]:bg-surface-2 aria-[current=page]:text-text"
             >
               <Icon aria-hidden="true" />
               {t(`shell.modes.${mode}`)}
