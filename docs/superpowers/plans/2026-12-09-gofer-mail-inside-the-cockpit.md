@@ -277,7 +277,7 @@ self-test (fail closed, boundary tokens, two identities racing, a restart mid-se
     caching per identity;
   - `const MailEdgeAudience = "http://aura-gofer:8090/MailClient/edge"`.
 
-- [ ] **Step 1: Fork, failing tests** (`internal/handler/edge_identity_test.go`,
+- [x] **Step 1: Fork, failing tests** (`internal/handler/edge_identity_test.go`,
   `internal/httpguard/edge_test.go`).
   - `TestEdgeAssertionBindsSession`: a valid assertion (test key, a UUID `sub`, the edge audience)
     with no cookie creates the user (`EnsureExternalUser` with the MCP issuer), creates a session,
@@ -302,8 +302,8 @@ self-test (fail closed, boundary tokens, two identities racing, a restart mid-se
     `GOFER_MCP_ISSUER` refuses to start.
   - `TestGoogleStateUsesRequestPublicURL`: the relay state decodes to
     `https://<request host>/MailClient/auth/google/mailbox/callback`.
-- [ ] **Step 2: Run them.** Expected: FAIL.
-- [ ] **Step 3: Fork, implement.**
+- [x] **Step 2: Run them.** Expected: FAIL.
+- [x] **Step 3: Fork, implement.**
   - Edge mode is on when `GOFER_EDGE_IDENTITY_HEADER` is set.
   - `EdgeIdentity` verifies the assertion with the MCP issuer's verifier (`mcp_external.go:94`).
     The audience is compared exactly to `GOFER_EDGE_IDENTITY_AUDIENCE`.
@@ -311,7 +311,7 @@ self-test (fail closed, boundary tokens, two identities racing, a restart mid-se
     now.
   - httpguard uses `PublicOrigin(r)` for the Origin and Referer checks in edge mode.
   - Commit.
-- [ ] **Step 4: Aura, failing tests.**
+- [x] **Step 4: Aura, failing tests.**
   - `internal/agui/mail_edge_api_test.go`:
     - `TestMailEdgeIdentityMintsForSignedInHuman`: 204, and the header decodes with
       `aud == MailEdgeAudience` and `sub ==` the identity.
@@ -325,8 +325,8 @@ self-test (fail closed, boundary tokens, two identities racing, a restart mid-se
       and the two edge vars;
     - both Caddyfiles route `/MailClient*` through `forward_auth`, strip a client
       `X-Aura-Identity`, and drop `__Host-authula*` with `header_up`.
-- [ ] **Step 5: Run them.** Expected: FAIL.
-- [ ] **Step 6: Aura, implement.**
+- [x] **Step 5: Run them.** Expected: FAIL.
+- [x] **Step 6: Aura, implement.**
   - **The handler.** Register it in `serve_webui_routes.go` behind `RequireAuth`. `mint` wraps
     `OAuthServer.IssueFirstPartyToken(ctx, MailEdgeAudience, identityID)`.
   - **Caddy.** In `aura_frontdoor`, in both files, before the catch-all. This is the shape; the
@@ -350,7 +350,7 @@ self-test (fail closed, boundary tokens, two identities racing, a restart mid-se
   - **compose.yaml.** The env vars and the new pin (the controller tags `v0.25.0-aura.8`), then
     `make payload-manifest`.
   - Commit.
-- [ ] **Step 7: Live.**
+- [x] **Step 7: Live.**
   1. Signed in to the cockpit, open `https://<VM>/MailClient/`. Expected: the identity's own
      inbox, with no Gofer password.
   2. Open the same through the tunnel hostname. Expected: the same inbox.

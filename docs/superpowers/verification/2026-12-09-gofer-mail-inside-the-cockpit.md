@@ -64,3 +64,66 @@ These stay in place for the next tasks:
 - **Pages behind the user sign-in.** The browser check covered the sign-in page only. Mail, settings and the compose window under the path are exercised in Task 3, through the cockpit.
 - **The admin console's other upstream pages.** Jobs, Configuration and service accounts are covered by the fork's tests under `/MailClient`, not by this run.
 - **Upgrades of other appliances.** The 162 → 163 upgrade ran on one central database and one user database, the VM's.
+
+## Task 2: the cockpit's person signed in through Caddy (2026-12-10)
+
+### Build under test
+
+- **Gofer:** `ghcr.io/chetto1983/gofer:0.25.0-aura.8@sha256:cb471b6c…0140`, fork commit `fdec0acf`.
+  - Edge mode: `GOFER_EDGE_IDENTITY_HEADER=X-Aura-Identity`, with audience `http://aura-gofer:8090/MailClient/edge`.
+  - `GOFER_BASE_URL=https://localhost/MailClient`. The public origin is taken from each request's `Host`.
+- **Aura:**
+  - `868aee3a0` and `9c4184310`: `GET /api/mail/edge-identity`, plus the `forward_auth` route in both Caddyfiles;
+  - `1cc8474e6`: the pin;
+  - `1724d7947` and `87279b2cf`: the payload manifests;
+  - `be43b7028`: the coverage baseline.
+
+  The VM ran `71e356ef2`, which also carries a peer session's ArcadeDB commit. The operator clicked the update, and the updater reported "the appliance is healthy" at 13:10:42 local time.
+
+### How it ran
+
+- **Identity:** the operator's own.
+  - Scripted checks used separate cockpit sessions, signed in through the Authula API from WSL against the VM's LAN address, so signing them out did not touch the operator's browser.
+  - Browser checks ran in the operator's Chrome through the tunnel hostname, which sits behind Cloudflare Access. The operator passed Access themselves.
+- **Mailbox:** the GreenMail account the agent added in Task 1, which was still in the operator's Gofer store. Gofer's sign-in by edge found the same Gofer user the MCP path had created, because the subject is the same.
+- **Test mail:** three `[aura-misura]` messages put into GreenMail by SMTP, then deleted.
+- **`mail`:** stayed disabled. No agent turn ran, and no approval card was raised.
+
+### Measurements
+
+| Step | Result |
+|---|---|
+| 1. `/MailClient/` with the cockpit cookie, LAN address | 200 with no redirect: the `Gofer - Mail` page, with the inbox. A `gofer_session` was issued with `Path=/MailClient; HttpOnly; Secure; SameSite=Lax`, and there was no Gofer sign-in step. |
+| 2. The same through the tunnel hostname, in Chrome | The Italian `Gofer - Posta` page, with the GreenMail account in the sidebar and no Gofer password. Sync and opening a message worked. The event stream `/MailClient/api/events` stayed open (pending). |
+| 3. Save a setting from each address | `PATCH /MailClient/api/settings/ui`, rewriting an existing key with its own value, returned 200 `{"ok":true}` from the LAN address (curl) and from the tunnel (the page's own `fetch`). |
+| 4. Forged `X-Aura-Identity` and no cookie | `GET /MailClient/` returned 401 `unauthorized`. `/MailClient/api/events` with a forged header returned 401. |
+| 5. Sign out, then reload | The Authula sign-out returned 200. Afterwards:<br>• `GET /MailClient/inbox` (HTML) returned 302 to `/login?next=%2FMailClient%2Finbox`;<br>• `/MailClient/api/events` returned 401;<br>• `/api/me` returned 401. |
+| 5b. An event stream open across the sign-out | Measured 2026-12-11 on a fresh session. `/MailClient/api/events` opened at 13:15:21 and the sign-out came 3 s later. The stream kept delivering until 13:30:21, then ended cleanly (curl: 200, 899.3 s), with no client timeout (the client's limit was 1500 s). That is 900 s after it opened: the 15-minute life of the assertion minted at sign-in. Its reconnect then meets the 401 above. An open stream therefore outlives a sign-out by at most one assertion's life, as fix round 1 accepted. |
+| 6. Gofer's Security page | `GET /MailClient/settings/security` returned 200, `Gofer - Security settings`, with no password or re-authentication prompt. |
+| 7. `forward_auth` cost, 200 requests each, from WSL over the LAN, each a new TLS connection | • `/api/mail/edge-identity` (the call Caddy makes): all 204, p50 12.7 ms, p95 15.8 ms;<br>• `/MailClient/api/settings/ui` (through `forward_auth` and Gofer): all 200, p50 18.5 ms, p95 25.8 ms;<br>• `/api/me` (Aura, no `forward_auth`): p50 18.4 ms, p95 31.8 ms.<br>Each run had one outlier of about 1 s, its first request. |
+| Mail body and an inline image, in Chrome through the tunnel | An HTML message with an inline `cid:` PNG and an attachment rendered: the body text, the blue image and the attachment card. |
+| The signed image link, by curl with no cookie | `GET /MailClient/api/message-file/inline/<id>/<cid>?<signed>` returned 200 `image/png`. On the same path:<br>• `POST` returned 401;<br>• a tampered signature returned 404;<br>• `/MailClient/api/message-file/../settings/ui`, sent as is, returned 401. |
+| The loopback admin door (`http://127.0.0.1:8097/MailClient`, from a script on the VM) | Admin sign-in, TOTP, `/MailClient/admin/overview` 200, and logout all worked under edge mode. |
+
+### Findings
+
+- **The admin door's cookies are marked `Secure` over http.** All four Gofer cookies (`gofer_session`, `gofer_pre_auth`, `gofer_passkey_login`, `gofer_auth_return_to`) carry `Secure`, because the base URL is now https. The scripted client does not enforce `Secure`. Browsers treat `127.0.0.1` and `localhost` as trustworthy origins and accept such cookies over http, but no browser was used at the admin door in this run.
+- **The PWA manifest is stopped by Cloudflare Access.** On the tunnel, `manifest.webmanifest` is fetched without credentials, gets Access's 302, and fails CORS. It is a console error only; the page works. It is specific to Access, and adding `crossorigin="use-credentials"` to the manifest link would fix it.
+- **A test-message slip, not Gofer.** The first test mail's image was built with Python's `add_related(..., filename=…)`, which marks the part `Content-Disposition: attachment`. Gofer correctly left its `cid:` unresolved. With `disposition="inline"` the image rendered.
+- **The Aura session's slide.** No `Set-Cookie` came back on `/api/me`, `/api/mail/edge-identity`, or a `forward_auth`-guarded request. So in this sample Caddy had no cookie to drop.
+
+**Cleanup:**
+- the three `[aura-misura] gofer-t2 …` mails were deleted from GreenMail's INBOX, which then held 0 messages;
+- the scripted cockpit sessions were signed out. The ones not signed out during the run already answered 401 on `/api/me` the next day;
+- the admin door session was logged out.
+
+The rewritten UI setting kept its own value.
+
+### What this does not prove
+
+- **The SPA's return to `/MailClient/` after signing in.** `next` came back as `/MailClient/inbox` in the redirect. But nobody signed in through the cockpit's login page in a browser to watch the full navigation back.
+- **Two people in one browser.** Rebinding a session to another subject, and the revocation of the previous one, are covered by the fork's tests, not by this run. The lab has one human identity.
+- **The MFA-required Gofer user.** Gofer opens no session when a policy or the person's own second factor requires more than one step. No such user was set up on the VM.
+- **The session slide.** Whether Authula extends a session server-side on `forward_auth` calls was not measured.
+- **The `Secure` admin-door cookies in a real browser.** See Findings.
+- **Latency on other links.** The numbers were measured on the lab LAN. They include TLS setup per request, and they are not a gate.
