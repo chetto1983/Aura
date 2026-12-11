@@ -1951,7 +1951,7 @@ What this does not show:
 - time to healthy on real data, load, arm64, and the native image, which is phase A's Task 2.
 
 ArcadeDB 26.12.1 native, 2026-12-11
-([verification](docs/superpowers/verification/2026-12-10-arcadedb-26-12-1-phase-a.md), Task 2).
+([verification](docs/superpowers/verification/2026-12-11-arcadedb-26-12-1-native.md)).
 - **The pin.** Compose moves to the native image of the same release,
   `arcadedata/arcadedb:26.12.1-native`, pinned by digest. Its four settings become trailing `-D`
   arguments in `command:`, since the binary is the entrypoint and reads no `JAVA_OPTS`. Each was
@@ -1980,11 +1980,12 @@ ArcadeDB 26.12.1 native, 2026-12-11
 - **Latency.** On the same library, native's fused document query is 24% to 59% slower than the
   JVM's (5.6 to 6.5 ms against 3.9 to 4.5 ms) with the same recall, and the memory full-text
   statement is faster (about 1 ms against 2 to 3 ms). One run each, on a loaded host.
-- **The read-only door holds.** GHSA-84m7-76gh-rm42 and GHSA-ww64-52x2-w3x2 reported writes nested in
-  a SELECT running through `/api/v1/query` on native 26.10.2; both list 26.11.1 as patched. On
-  26.12.1 native, 10 such shapes over POST (SQL, sqlscript, openCypher, PROFILE) and the GET form
-  were refused as on the JVM, and nothing was written: measured, as root, on 11 shapes against the
-  addendum's 210.
+- **The read-only door refused all 11 nested-write shapes tried, as root.** GHSA-84m7-76gh-rm42 and
+  GHSA-ww64-52x2-w3x2 reported writes nested in a SELECT running through `/api/v1/query` on native
+  26.10.2; both list 26.11.1 as patched. On 26.12.1 native, 10 such shapes over POST (SQL,
+  sqlscript, openCypher, PROFILE) and the GET form were refused as on the JVM, and nothing was
+  written: 11 shapes of the addendum's 210, sent as root only. Callers must not rely on
+  `/api/v1/query` being read-only.
 - **Trivy sees nothing in it.** The image is BusyBox and one static binary, with no OS release and
   no jars, so `security-scan.yml`'s gate passes on it without scanning anything. The JVM image of
   the same release scans clean, but it is a different build.
@@ -1997,6 +1998,31 @@ What this does not show:
 - arm64, which the image supports and no host here booted; the DGX Spark is where it is proved;
 - the mini-PC's CPU flags, stated and not read;
 - latency on a quiet host, and the project's own library, for which 34 eval documents stood in.
+
+ArcadeDB 26.12.1 vector `where`, 2026-12-11
+([verification](docs/superpowers/verification/2026-12-11-arcadedb-26-12-1-vector-where.md)).
+- **The unscoped document query.** An unscoped fused search gives `vector.neighbors` the option
+  `{ where: { embed_space: :space }, maxDistance: :max_distance }` (ArcadeDB #10169, since 26.11.1,
+  so within the 26.12.1 floor) in place of the `filter` subquery that listed every passage of the
+  space on each call. The full-text leg keeps `embed_space = :space` in its own WHERE. A search that
+  names documents, source keys, source prefixes or a field clause keeps the subquery: it lists a few
+  records, and the documentation reserves `where` for a restriction that keeps a sizeable share.
+- **Same answers, less time.** On 561 passages (the 34 eval documents, ingested for this
+  measurement) `where` returned the same ordered answers as the subquery on all 20 office, 34 complex
+  and 16 pilot questions, before and after a server restart, with the same recall as Task 2's
+  (office 0.650 / 0.850 / 1.000 / 0.768, complex 0.853 / 1.000 / 1.000 / 0.926), and ran 26% to 31%
+  faster (3.7 to 4.8 ms against 5.1 to 6.6 ms).
+- **Fail closed.** The space is bound as `:space`. A blank, unknown or `null` space, and values
+  shaped like injection, matched no rows; an unbound parameter is an error.
+
+What this does not show:
+- the 7,798-passage library of 2026-10-17 and the code gold sets, which were not on the host, so the
+  gain on a large library (29 ms there, on the JVM snapshot) is not re-measured, nor are "16 of 16"
+  of that library;
+- which plan the engine ran (the graph walk or the `embed_space` index listing): `PROFILE` does not
+  show it, so it is inferred from the 20% `prefilterMaxSelectivity`;
+- a scoped search with `where`;
+- the lab VM and the real agent: Task 3's E2E, still to come.
 
 ## 11. Documents and media
 
