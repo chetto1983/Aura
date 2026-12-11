@@ -180,3 +180,51 @@ The rewritten UI setting kept its own value.
 - **Gmail and Outlook.** Only GreenMail over plain IMAP. Real providers are Tasks 4 and 5.
 - **The admin door's `Secure` cookies in a browser.** Task 2's open point was not exercised in this run.
 - **Folder-role detection.** Only the missing-Sent case on GreenMail was seen. A server that advertises SPECIAL-USE folders was not used.
+
+## Task 4: the PIM's accounts appear in Posta (2026-12-11)
+
+### Build under test
+
+- **Gofer:** fork tag `v0.25.0-aura.10` at `cb16de33` for the first run, then `v0.25.0-aura.11` at `1fe07b13` (`ghcr.io/chetto1983/gofer:0.25.0-aura.11@sha256:bf552f1f…553e`) after fix round 1. aura.11 adds `b9763469` and `1fe07b13`: an imported Gmail account reads its calendars.
+- **PIM:** `ghcr.io/chetto1983/aura-pim-mcp:b6d1db6c…`, whose GoferImport service pushes its accounts at start and every hour.
+- **Aura:**
+  - first run on `a7ee58b2e`: `e513913d0` (admin secret, Caddy 404), `8d8c5bcf3` (provider apps pushed to Gofer), pins `bb059a7b8` and `a7ee58b2e`;
+  - second run on `e44671a6a`: pin `c4e96101a` and manifest `e44671a6a`.
+
+  Both updates were applied from the cockpit's update dialog, with the operator's go-ahead, and the updater reported "the appliance is healthy" each time.
+
+### How it ran
+
+- **Identity:** the operator's own, in their Chrome at the LAN address. The operator did nothing but open Posta: no sign-in to Gofer, no account added, no consent.
+- **Accounts:** the PIM's own, real ones: one IMAP mailbox at a hosted provider, one Google account (mail, calendar and contacts), one Microsoft 365 account. Every action on them was a read. Nothing was sent, moved or deleted.
+- **Probes:** the PIM's and Gofer's container logs, with addresses masked, and a read-only copy of Gofer's SQLite store, deleted right after.
+
+### Measurements
+
+| Check | Result |
+|---|---|
+| 1. The PIM's accounts are in Gofer under the operator's identity | The IMAP account and the Gmail account appeared in the operator's Gofer store (provider `imap` and `gmail`), created by the import. The import ledger holds one row per PIM source for the operator's subject. |
+| 2. The IMAP account reads its newest message | Its inbox listed 2 messages, and the newest one, an earlier `[aura-misura]` test, opened with its body. |
+| 3. Google calendar and contacts | Contacts: 4884 in the account's "Google Contacts" book. Calendar, first run (aura.10): **failed**. The Calendar view said "Nessun account di calendario ancora configurato". Calendar, after fix round 1 (aura.11): the account is listed as a Google account with its primary calendar selected, 2 other calendars listed unselected, the month's events shown, and "Ultima sincronizzazione" set. |
+| 4. Gmail's mail | **Better than planned.** The plan expected no mail until a consent for the `https://mail.google.com/` scope. The mail syncs anyway: Gofer reads Gmail through the Gmail API (`internal/mail/user_gmail_poll.go`) with the PIM's `gmail.modify` grant. 83 messages were in the unified inbox, and an HTML message opened with its remote content blocked. |
+| 5. Microsoft 365 | The import answers 422 `provider-not-importable`, as ruled for Task 6. The PIM logs it and retries every hour. |
+| 6. A PIM restart changes nothing | After a restart, IMAP and Gmail answered 200 `already-imported` with the same account ids. No account was duplicated. |
+| 7. No secret in the PIM's log | 40 lines. None of the 3 secret values in the PIM's config, nor Gofer's admin secret, appear, and there is no bearer header. |
+| 8. `/MailClient/instance/` from the browser | 404 for `/MailClient/instance/provider-apps` and `/MailClient/instance/import/<uuid>`, both from the operator's signed-in browser and through Caddy on the host. |
+
+### Findings
+
+- **The first import of Gmail hit 409 `provider-app-missing`.** The PIM had started before Aura pushed the Google provider app to Gofer. A PIM restart imported it (201). Without the restart, the PIM would have retried an hour later.
+- **The imported Gmail account had no calendars (fixed in aura.11).** Gofer counts an account in the Calendar view only when one of its calendars is selected, and calendars exist only after a discovery. Gofer's own Gmail connect runs that discovery, and the import did not. aura.11 runs it after every Gmail import, in the owner's own store. It also heals an account imported earlier with no calendar rows at the next `already-imported` push. A deleted account is never touched.
+- **An update applied in between was not this one.** The operator first saw no calendar on `fbc3080a0`, a peer's commit, which still pinned aura.10. The calendar appeared once `e44671a6a` was applied and the PIM had pushed again.
+- **Task 5's premise is wrong for reading Gmail.** No extra consent is needed to read Gmail. Task 5 has to measure what still needs the `https://mail.google.com/` scope before it builds a consent click.
+
+**Cleanup:** nothing was written to the real accounts, so nothing had to be removed. The SQLite copy was deleted on the VM. The agent's Chrome tab stays the operator's.
+
+### What this does not prove
+
+- **Microsoft 365.** Not imported. That is Task 6.
+- **Sending from the imported accounts.** No mail was sent from the IMAP or the Gmail account.
+- **The hourly push by itself.** The heal and the second import were triggered by PIM restarts, not by the hourly timer.
+- **A second person.** Only the operator's identity had PIM accounts.
+- **Gofer's own Gmail connect in managed mode.** It does not discover calendars either (`finishUserAccountOAuth`). Task 5 changes that path.
