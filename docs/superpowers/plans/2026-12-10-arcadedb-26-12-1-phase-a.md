@@ -375,7 +375,7 @@ compose's settings (the probe file's Setup). Never use a hot copy of a live volu
 - [x] **The VM's restore point, before the push.** For every database: `trigger backup <db>`, a
   non-empty zip, and a copy into `backups/pre-26-12-1/`. It is declared in the verification file as
   a one-time safety step.
-- [ ] **Push.** Every CI job must be green on the SHA, including Agent Memory MRS (score and
+- [x] **Push.** Every CI job must be green on the SHA, including Agent Memory MRS (score and
   `arcadedb_version`) and the DR drill.
 
 **E2E on the lab VM:**
@@ -390,7 +390,7 @@ compose's settings (the probe file's Setup). Never use a hot copy of a live volu
 
   Score above 9.8. Writes are `[aura-misura]` and deleted afterwards.
 - [x] **The library's content search** in the cockpit, with a phrase in order and reversed.
-- [ ] **Record and stop.** Update the verification file. Stop and evaluate with the operator.
+- [x] **Record and stop.** Update the verification file. Stop and evaluate with the operator.
 
 ### Task 2: the native image
 
@@ -399,33 +399,37 @@ compose's settings (the probe file's Setup). Never use a hot copy of a live volu
 - Produces: compose on the native digest; `preflight_hw` refuses an amd64 CPU below x86-64-v3.
 
 **Measure first, on a throwaway native server with compose's settings as trailing arguments:**
-- [ ] **CPU.** Check `/proc/cpuinfo` flags on every known edge host. The lab VM was checked on
+- [x] **CPU.** Check `/proc/cpuinfo` flags on every known edge host. The lab VM was checked on
   2026-12-10: avx2, bmi1, bmi2, fma, movbe, f16c and abm are all present. The mini-PC
   192.168.1.225 was unreachable that day.
   - The updater has no CPU guard, so a measured mini-PC is a precondition of the push.
   - A host below v3 stops the task.
-- [ ] **Memory, before the push.** Run a short throwaway ingest and a one-hour read and write soak
+  - 2026-12-11: the mini-PC was not measured. The operator stated it is a 2026 machine ("il mini
+    PC è del 2026 nessun problema"), which stands in for the measurement: stated, not measured.
+- [x] **Memory, before the push.** Run a short throwaway ingest and a one-hour read and write soak
   on native under `--memory 3g`. Record the slope against #13737.
-- [ ] **Dependabot first.** Check that its tag parser (`docker/lib/dependabot/docker/tag.rb`) moves
+  - 2026-12-11: +153 MiB/h on the heap floor, +1.85/h against the 0.05/h limit, resident memory
+    flat: an open concern for the controller (the verification file, "Memory: the soak").
+- [x] **Dependabot first.** Check that its tag parser (`docker/lib/dependabot/docker/tag.rb`) moves
   a `-native` suffix, before the shape test is rewritten.
-- [ ] **Live tiers and ingest suite** on native. Expected: identical to Task 1's JVM 26.12.1
+- [x] **Live tiers and ingest suite** on native. Expected: identical to Task 1's JVM 26.12.1
   results.
-- [ ] **Every setting took effect** (spec acceptance 6):
+- [x] **Every setting took effect** (spec acceptance 6):
   - root logs in;
   - `aura_memory` exists, with root's wildcard admin intact;
   - Bolt takes a CocoIndex write;
   - `restoreImportAllowLocalUrls` admits the drill's `file://` restore;
   - the AutoBackup plugin writes an archive from `backup.json`;
   - that archive restores.
-- [ ] **A real volume, both ways** (spec acceptance 5 and 8). Take the restored `aura_memory`, plus
+- [x] **A real volume, both ways** (spec acceptance 5 and 8). Take the restored `aura_memory`, plus
   the 479-document project library of the FACETS trial, and run: native, then JVM 26.12.1, then
   native.
   - Expected: the same types, index count and per-type record counts; vector and full-text
     answers per database; 0 SEVERE; files owned by 1000.
-- [ ] **Latency.** Run `TestFusedQueryVariants` (tag `retrieval_eval`), plus the exact-term timing,
+- [x] **Latency.** Run `TestFusedQueryVariants` (tag `retrieval_eval`), plus the exact-term timing,
   on native against JVM 26.12.1. The env: `AURA_BENCH_IDENTITY` and `AURA_BENCH_PILOT`, as
   `TestDenseFilterCost` names them.
-- [ ] **Record it.** Write the verification file and the PRD §10 amendment "ArcadeDB 26.12.1
+- [x] **Record it.** Write the verification file and the PRD §10 amendment "ArcadeDB 26.12.1
   native, <date>":
   - the CPU floor;
   - the heap;
@@ -435,7 +439,7 @@ compose's settings (the probe file's Setup). Never use a hot copy of a live volu
   Commit the docs.
 
 **Implement (TDD).**
-- [ ] **Failing tests.**
+- [x] **Failing tests.**
   - `install_preflight_test.sh`: a new `cpu_flags` reader is stubbed, as `cpu_count` is today.
     - Flags without `avx2` fail `preflight_hw` with "Aura requires an x86-64-v3 CPU (AVX2, BMI1,
       BMI2, FMA, MOVBE, F16C, LZCNT)".
@@ -445,15 +449,15 @@ compose's settings (the probe file's Setup). Never use a hot copy of a live volu
   - `TestComposePinsDependabotCanMove`: the arcadedb shape becomes
     `^arcadedata/arcadedb:\d+\.\d+\.\d+-native@sha256:[0-9a-f]{64}$`.
   - `aura_image_update_test.sh`: `ARCADEDB_OPTS_MEMORY` is retired from `.env`.
-- [ ] **Run them.** Expected: FAIL.
-- [ ] **Implement.**
+- [x] **Run them.** Expected: FAIL.
+- [x] **Implement.**
   - `preflight_hw` reads `/proc/cpuinfo` flags.
   - `compose.yaml`: the native digest; `command:` with the four `-D` settings and their comments;
     `JAVA_OPTS` and `ARCADEDB_OPTS_MEMORY` gone; the healthcheck unchanged.
   - `RETIRED_ENV_KEYS` += `ARCADEDB_OPTS_MEMORY`.
   - The scripts and comments of the File structure table.
-- [ ] **Run them again,** plus `bash scripts/mcp_live_integration.sh` on the new pin. Expected: PASS.
-- [ ] **Commit**: "Run ArcadeDB 26.12.1 native, and require an x86-64-v3 CPU". Then the manifest.
+- [x] **Run them again,** plus `bash scripts/mcp_live_integration.sh` on the new pin. Expected: PASS.
+- [x] **Commit**: "Run ArcadeDB 26.12.1 native, and require an x86-64-v3 CPU". Then the manifest.
 - [ ] **Push.** CI must be green on the SHA.
 
 **E2E on the lab VM:**

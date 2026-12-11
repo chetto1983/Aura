@@ -1950,6 +1950,54 @@ What this does not show:
   versions (upstream #14272, open), on 151 synthetic facts;
 - time to healthy on real data, load, arm64, and the native image, which is phase A's Task 2.
 
+ArcadeDB 26.12.1 native, 2026-12-11
+([verification](docs/superpowers/verification/2026-12-10-arcadedb-26-12-1-phase-a.md), Task 2).
+- **The pin.** Compose moves to the native image of the same release,
+  `arcadedata/arcadedb:26.12.1-native`, pinned by digest. Its four settings become trailing `-D`
+  arguments in `command:`, since the binary is the entrypoint and reads no `JAVA_OPTS`. Each was
+  checked to take effect, with a control that fails without it, because an unknown `-D` is accepted
+  silently. Dependabot's tag parser moves a `-native` tag only to another `-native` tag. The way
+  back is the JVM image of the same release, whose digest compose keeps in a comment: both runtimes
+  open a volume the other wrote.
+- **The CPU floor.** On amd64 the binary is built for x86-64-v3 (AVX, AVX2, BMI1, BMI2, FMA, F16C,
+  LZCNT, MOVBE) and exits at start on less; arm64 needs only ARMv8.0. `scripts/install.sh` refuses
+  an amd64 host unless every logical CPU prints `avx2`, `bmi1`, `bmi2`, `fma`, `movbe`, `f16c` and
+  `abm` (the kernel's name for LZCNT). The updater does not check. The lab VM has every flag; the
+  mini-PC is a 2026 machine by the operator's word, not measured.
+- **The heap.** The native binary sizes its heap from the container's limit: under compose's 3 GB
+  it reports a 2.40 GiB maximum (`ramHeapMax`) and runs a serial collector, so `ARCADEDB_OPTS_MEMORY`
+  is retired (the updater removes it from `.env`). A 62-minute write and search soak on a corpus of
+  steady size peaked at 826 MiB with no OOM kill, and a 34-document ingest at 204 MiB. **Open:** the
+  heap's floor by upstream #13737's metric (5-minute minima of used heap after a 15-minute
+  warm-up) rose a fitted +153 MiB/h, +1.85/h relative against the issue's 0.05/h limit, in a
+  sawtooth, while the process's resident memory stayed flat and the vector delta buffer stayed
+  bounded. One hour cannot tell retained memory from a collector that runs late.
+- **Same answers.** Aura's live tiers give the JVM's results test by test, and the ingestion suite
+  passes 273 of 273 on both with identical databases. One volume holding memory tenants, a library
+  ingested over Bolt and `aura_memory` restored from 26.11.1 went native, JVM, native: the same
+  types, indexes, counts, full-text answers and vector neighbours in the same order, with one
+  distance differing in the fifth decimal on the JVM.
+- **Latency.** On the same library, native's fused document query is 24% to 59% slower than the
+  JVM's (5.6 to 6.5 ms against 3.9 to 4.5 ms) with the same recall, and the memory full-text
+  statement is faster (about 1 ms against 2 to 3 ms). One run each, on a loaded host.
+- **The read-only door holds.** GHSA-84m7-76gh-rm42 and GHSA-ww64-52x2-w3x2 reported writes nested in
+  a SELECT running through `/api/v1/query` on native 26.10.2; both list 26.11.1 as patched. On
+  26.12.1 native, 10 such shapes over POST (SQL, sqlscript, openCypher, PROFILE) and the GET form
+  were refused as on the JVM, and nothing was written: measured, as root, on 11 shapes against the
+  addendum's 210.
+- **Trivy sees nothing in it.** The image is BusyBox and one static binary, with no OS release and
+  no jars, so `security-scan.yml`'s gate passes on it without scanning anything. The JVM image of
+  the same release scans clean, but it is a different build.
+
+What this does not show:
+- the lab VM, CI on the pin, the updater's move from the JVM pin on a real volume and any agent
+  turn: Task 2's E2E, still to come;
+- whether the heap's floor levels off: one run of one hour, no JVM control under the same load,
+  nothing near the heap maximum;
+- arm64, which the image supports and no host here booted; the DGX Spark is where it is proved;
+- the mini-PC's CPU flags, stated and not read;
+- latency on a quiet host, and the project's own library, for which 34 eval documents stood in.
+
 ## 11. Documents and media
 
 Measured 2026-10-21 on a disposable database in the running ArcadeDB 26.10.1:
