@@ -48,7 +48,8 @@ UI. Goal 7 is no longer the last plan: it is plan 2, designed in section 10.
 
 ## Non-goals
 
-- Moving OAuth tokens from the PIM to Gofer. The person re-links each account once (three today).
+- ~~Moving OAuth tokens from the PIM to Gofer.~~ Withdrawn 2026-12-11 by the operator ("si fa
+  la migrazione dal PIM, lì c'è già tutto e nessuno deve rifare niente"): see section 8.
 - Designing the embedded mail UI in this spec. Goal 7 is settled; how it is built gets its own
   design after plans 1-4, when the managed Gofer it embeds exists.
 - Upstreaming the managed-mode MCP to Gofer. It stays in the fork until it is proven; a PR
@@ -337,6 +338,54 @@ Both sidecars run until Gofer passes the E2E. The cockpit switches its connect f
 one plan; the person re-links each account. The watch's cursors restart from now. Then the PIM
 service, recipe rows, provider-app injection paths that only it reads, and the `aura-pim-mcp`
 fork references are removed.
+
+**Amended 2026-12-11: the accounts move, nobody re-links them (operator).** Measured that day on
+the lab VM, reading only the `scope` field and counting files in the PIM's `/app/data`:
+- **Three accounts:** one `google` (a FileDataStore `TokenResponse-user` with a refresh token), one
+  `imap` (password, `ENC:` under the PIM's DataProtection keyring), one `microsoft365` (one MSAL
+  cache, a plaintext file on Linux: `M365AuthenticationService.cs:200-205`).
+- **Same clients.** The PIM's Google and Microsoft apps are Aura's (`internal/pimprovider`), the
+  ones Aura pushes to Gofer (section 5). A refresh token works only with the client that minted
+  it, so the move needs that push first.
+- **Same owner key.** The PIM's tenant is the `sub` of Aura's token (`McpTenantClaims.cs`), which
+  is also the Gofer user's subject (section 2). No mapping table.
+- **Google's grant is narrower than Gofer's.** The PIM's token holds `gmail.readonly`,
+  `gmail.send`, `gmail.compose`, `gmail.modify`, `calendar.readonly`, `calendar.events` and
+  `contacts`. Gofer reads Gmail over IMAP with XOAUTH2 (`internal/providers/gmail.go`), which needs
+  `https://mail.google.com/`, never granted to the PIM. Google does not widen a grant without the
+  person. Calendar and contacts move and work; Gmail's mail needs one consent per account.
+  Operator's call, same day: one click on Google's own consent screen, from a prompt in Posta.
+  Rejected: a Gmail-API sync backend in the fork (no click, but a second mail backend kept away
+  from upstream).
+- **Microsoft's grant is narrower too.** The PIM asked for `Mail.Read`, `Mail.Send`,
+  `Mail.ReadWrite`, `Calendars.ReadWrite` and `Contacts.ReadWrite`. Gofer also asks for
+  `MailboxSettings.ReadWrite` and IMAP. Gofer stores `granted_scopes` per credential; whether its
+  refreshes stay inside them is the first measurement of the Microsoft task.
+
+**Who carries the secrets.** The PIM pushes each account straight to Gofer, once, through a Gofer
+admin route on the compose network (`X-Gofer-Admin-Secret`, as section 9). Aura never sees a
+token or a password, so the anti-goal holds. The export code lives in the PIM, which is retired
+afterwards, and the import route is generic. Until retirement both sidecars hold the secrets,
+which is already true while they run side by side.
+
+The push is idempotent on (subject, the PIM's account id), through an import ledger in Gofer's
+system DB:
+- a rerun neither duplicates an account nor resets its sync;
+- an account the person deleted in Posta is not imported again.
+
+The import redeems the refresh token once with the pushed client. That gives the access token
+Gofer stores, the granted scopes from the provider's own answer, and the provider's account id
+(Google's `sub` from tokeninfo, Microsoft's `oid`).
+
+The instance routes of section 9, `PUT …/providers/{provider}` and the import, live under
+`/MailClient/instance/`, not `/MailClient/admin/`. That path is Gofer's admin UI, and Caddy
+answers 404 for `/MailClient/instance/*`. An empty secret turns them off.
+
+**What this does not prove.** The scopes were read on one appliance with one person's accounts.
+Whether Microsoft's refresh works with the narrower grant, and whether Gofer reports a Gmail
+account without the IMAP scope as "needs permission" rather than as a broken account, were not
+measured: the migration tasks measure them first. Nor whether Google's tokeninfo returns `sub`
+for a token minted without `openid`: Task 4 of plan 2 measures it before any code.
 
 ### 9. Calls settled after the builder check (Claude's calls, for the operator to check)
 

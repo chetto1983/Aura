@@ -4,8 +4,10 @@
 
 **Goal:** a person opens "Posta" in the cockpit and uses Gofer's own UI at `/MailClient/` on the
 cockpit's origin. This works whatever address they reached the cockpit by (IP, domain or remote
-tunnel), they are signed in as their Aura identity with no Gofer password, and they connect
-Gmail, Outlook and IMAP accounts there.
+tunnel), and they are signed in as their Aura identity with no Gofer password. The accounts the
+PIM already holds are there without being linked again; Gmail asks for one click, because its
+mail needs a permission the PIM never had (spec section 8, amended 2026-12-11). New accounts are
+connected in Posta.
 
 **Architecture:**
 - **Fork (`chetto1983/gofer`, branch `aura`).** It gains:
@@ -14,7 +16,9 @@ Gmail, Outlook and IMAP accounts there.
   - an edge mode: every browser request carries a signed `X-Aura-Identity` assertion that binds the
     Gofer session to the Aura identity, and the public origin follows the request's host;
   - Gmail's consent in a new tab;
-  - a hot provider-app route.
+  - a hot provider-app route, and an account import route, both behind the admin secret.
+- **PIM (`chetto1983/aura-pim-mcp`).** A one-way push of its accounts into Gofer's import route,
+  which dies with the PIM.
 - **Aura.**
   - Caddy routes `/MailClient*` through `forward_auth` to a new Aura endpoint, which mints the
     assertion with the first-party issuer that already signs Gofer's MCP tokens.
@@ -153,7 +157,15 @@ task that lands it.
   - `GOFER_TRUSTED_HOSTS` keeps only `aura-gofer:8090`.
 - **Plan 1's carried fork minors** (plan `2026-12-02-gofer-serves-aura-identities.md`, "Closing
   status") are one fork commit of their own in Task 1, each fixed with its own test.
-- **The PIM's connect flows in Settings stay** until plan 4.
+- **The PIM's connect flows in Settings stay** until plan 4. The hourly push of Task 4 carries any
+  account connected there in the meantime into Gofer.
+- **The accounts move from the PIM (operator, 2026-12-11).** The old Tasks 4 and 5 asked the
+  operator to link Gmail and Outlook again in Posta. They are replaced by Tasks 4 to 6:
+  - Task 4 moves the accounts;
+  - Task 5 adds Gmail's one click, chosen by the operator over a Gmail-API backend in the fork;
+  - Task 6 handles Microsoft.
+
+  The PIM pushes the accounts straight to Gofer, so Aura never holds a mailbox secret.
 
 ## File structure
 
@@ -397,70 +409,143 @@ self-test (fail closed, boundary tokens, two identities racing, a restart mid-se
 
   Record, then stop.
 
-### Task 4: Gmail from the frame
+### Task 4: the PIM's accounts appear in Posta
 
-**Interfaces (fork), produced:** `PUT /MailClient/admin/providers/{provider}`.
-- `provider` is `google`, `microsoft365` or `outlook.com`.
-- Aura reaches it internally as `http://aura-gofer:8090/MailClient/admin/providers/{provider}`,
-  with Host `aura-gofer:8090`.
-- The header `X-Gofer-Admin-Secret` must equal `GOFER_ADMIN_SECRET`.
-- The body is `{"client_id","client_secret","tenant"}`.
-- The answer is 204, or 401 on a wrong secret.
-- Edge mode exempts this route because it carries the secret.
+Spec section 8, amended 2026-12-11. The operator's ruling: nobody re-links an account the PIM
+already holds.
 
-- [ ] **Step 1: Failing tests.**
+**Interfaces (fork), produced.** These are instance routes under `/MailClient/instance/`, not
+`/MailClient/admin/`, because that path is Gofer's own admin UI (`internal/handler/admin_users.go:23`).
+- **Both routes:**
+  - Aura and the PIM reach them as `http://aura-gofer:8090/MailClient/instance/...`, with Host `aura-gofer:8090`;
+  - the header `X-Gofer-Admin-Secret` is compared with `GOFER_ADMIN_SECRET` in constant time;
+  - an empty `GOFER_ADMIN_SECRET` turns both routes off (404), and is never compared;
+  - edge mode exempts them;
+  - both Caddyfiles answer `respond 404` for `/MailClient/instance/*`, so the browser cannot reach them.
+- **`PUT /MailClient/instance/providers/{provider}`:**
+  - `provider` is `google`, `microsoft365` or `outlook.com`;
+  - the body is `{"client_id","client_secret","tenant"}`, where `client_secret` may be empty for a Microsoft public client and `outlook.com` carries `tenant=consumers`;
+  - it answers 204, 400 on a bad body and 401 on a wrong secret;
+  - the app is stored sealed in the system DB, and every later authorize and refresh reads it (hot).
+- **`POST /MailClient/instance/users/{subject}/imports`:**
+  - `subject` must be a UUID, else 400;
+  - the body is `{"source_id","provider","email","display_name","oauth":{"refresh_token"},"imap":{"imap_host","imap_port","imap_tls","smtp_host","smtp_port","smtp_tls","username","password"}}`, with exactly one of `oauth` and `imap`;
+  - `provider` is `gmail`, `microsoft365`, `outlook.com` or `imap`.
+- **What the import route does, in order.**
+  1. **Checks the import ledger.** A new system-DB table `instance_imports(subject, source_id, account_id, imported_at)` is the idempotency key. A pair already there answers 200 `{"account_id","status":"already-imported"}` and does nothing, even when the person has since deleted the account. An account deleted in Posta never comes back.
+  2. **Finds or creates the Gofer user** with `EnsureExternalUser(issuer, subject)`. The issuer is the one the edge verifier is configured with (`internal/handler/edge_identity.go:98`), so the person's later sign-in reaches the same user.
+  3. **For OAuth: redeems the refresh token once** with the pushed client, which gives the access token `UpsertForUser` requires. It records the scopes from the provider's token response as granted. With no pushed app it answers 409 `provider-app-missing`. If the provider refuses, it answers 502 with the provider's error code only.
+  4. **Resolves `provider_account_id` from the provider:**
+     - Google: `sub` from `https://oauth2.googleapis.com/tokeninfo` on the fresh access token (Step 1 measures that it is there without `openid`);
+     - Microsoft: `oid`, the way Gofer's own Microsoft sign-in reads it.
+  5. **Creates the account** with `UserAccountStore.CreateAccount(owner, *models.CreateAccountRequest)`. OAuth accounts get `AuthMethod="oauth2"`, the resolved `ProviderAccountID` and the provider's IMAP and SMTP hosts. IMAP accounts get the password. If the (owner, provider, `provider_account_id`) key already exists because the person linked the account in Gofer first, nothing is created: the existing account goes into the ledger.
+  6. **Writes the credential** with `UserCredentials.UpsertForUser`, and the ledger row in the same request. It answers 201 `{"account_id","status":"imported"}`.
+  7. **Records the client.** Each credential records the client id that minted it, in a new `client_id` column set at import and at every sign-in. When the provider's client changes, `status` reads "needs re-link" (spec section 5).
+- **Later changes in the PIM do not propagate.** A re-linked token or a changed password stays in the PIM, which is being retired.
+
+**Interfaces (PIM, `D:/tmp/aura-pim-mcp`), produced:** a hosted service, `GoferImport`.
+- **When it runs.**
+  - It is registered with `AddHostedService`, next to the existing services (`Program.cs:107`).
+  - It runs at start, and then every hour, when `CalendarMcp:GoferImport:Url` and `CalendarMcp:GoferImport:Secret` are both set.
+  - The hourly run only carries accounts connected later in the PIM's own flows; the ledger makes reruns free.
+- **What it pushes.** Every account in `CalendarMcp.Accounts[]` (`AccountConfigurationService.cs:259-275`), under its `TenantId` as `subject` and its account id as `source_id`:
+  - Google: the refresh token from `GetGoogleTokenFilePath(accountId)`;
+  - IMAP: the password, through `PasswordProtector.Unprotect`;
+  - Microsoft: the refresh token from `msal_cache_{accountId}.bin`.
+- **What it logs.** One line per account and run, `gofer-import tenant=<uuid> provider=<p> status=<http status>`. Never a token, a password, an address or a response body.
+
+- [ ] **Step 1: Measure, before any test.**
+  - Read Google's tokeninfo documentation. Then, in a fork test against a recorded response, decide whether an access token minted without `openid` returns `sub`.
+  - If it does not, stop and bring the measurement to the operator: the account's identity then needs another source.
+  - Count the PIM's tenants on the VM (only the count and whether each is a UUID).
+- [ ] **Step 2: Failing tests.**
   - Fork:
-    - `TestAdminProvidersPutIsHot`: the next authorize uses the new client id without a restart,
-      and the stored secret is sealed.
-    - `TestAdminProvidersRefusesWrongSecret`.
-    - `TestGrantFromEarlierClientNeedsRelink`: spec section 5.
-    - `TestGmailControlsOpenNewTab`: `target="_blank"` on `#gmail-form`, the Gmail reauth form,
-      the Gmail reconnect button and `GoogleCalendarManageAccess`.
-    - `TestOAuthTabLandingPostsAndCloses`: `/settings/accounts?oauth_tab=1` serves the landing,
-      which posts `accounts-changed` on the `BroadcastChannel` `gofer-accounts` and calls
-      `window.close()`.
-  - Aura: `TestMailProviderAppsPushedOnSave`. Saving the Google app, or booting, PUTs it to Gofer
-    with the secret.
-  - Relay (`D:/tmp/aura-connect`): `/MailClient/auth/google/mailbox/callback` is forwarded, and
-    `/MailClient/x` and `/mailclient/auth/google/mailbox/callback` are refused.
-- [ ] **Step 2: Run them.** Expected: FAIL.
-- [ ] **Step 3: Implement.**
-  - **Fork:**
-    - the route;
-    - the `_blank` sites: spike 2's list, in `settings.templ` ~4034, ~1407, ~2299 and ~5693,
-      `app.js` ~18249 and ~28472, and `settings-page.js`;
-    - the landing, and the frame's channel listener, which refreshes the accounts.
+    - `TestInstanceProvidersPutIsHot`: the next authorize uses the new client id without a restart, and the stored secret is sealed;
+    - `TestInstanceRoutesOffWithoutSecret` (404) and `TestInstanceRoutesRefuseWrongSecret` (401);
+    - `TestImportCreatesUserAndAccount`: an unknown subject gets a user and the account, a later edge sign-in with that subject and the configured issuer sees it, and the first sync uses the redeemed access token;
+    - `TestImportIsIdempotentByLedger`: a second identical import answers 200 `already-imported`, and leaves the credential and the sync cursor untouched;
+    - `TestImportAfterDeleteDoesNotResurrect`;
+    - `TestImportAdoptsAccountLinkedFirstInGofer`;
+    - `TestImportWithoutProviderAppIs409` and `TestImportRejectsBothOrNeitherAuth`;
+    - `TestGrantFromEarlierClientNeedsRelink`, on the new `client_id` column.
+  - PIM:
+    - `GoferImportPushesEachAccountOnce`, against a fake Gofer: three accounts, three POSTs, with the right subject and `source_id` each;
+    - `GoferImportNeverLogsSecrets`. Sentinel token, password and address values go in, and the captured log contains none of them, only the stated line format;
+    - `GoferImportOffWithoutConfig`.
+  - Aura: `TestMailProviderAppsPushedOnSave`. Saving a provider app, or booting, PUTs it to Gofer with the secret.
+  - Caddy: the existing Caddyfile test asserts the 404 for `/MailClient/instance/*`.
+- [ ] **Step 3: Run them.** Expected: FAIL.
+- [ ] **Step 4: Implement.**
+  - **Fork:** both routes, the ledger table and the `client_id` column.
+  - **PIM:** `GoferImport`. It is code that dies with the PIM: no new abstraction, and it reads the files the providers read.
   - **Aura:**
     - the push;
-    - `AURA_GOFER_ADMIN_SECRET`, generated at install like the other sidecar secrets
-      (`scripts/appliance_posture.sh`);
-    - `GOOGLE_OAUTH_RELAY_URL` in compose.
-  - **Relay:** the one path. Deploy it as the earlier relay deploy did, after the operator's
-    go-ahead in chat.
-- [ ] **Step 4: Run the tests.** Expected: PASS. Commit, tag, pin, the manifest, push.
-- [ ] **Step 5: Live.**
-  1. The operator links their Gmail from Posta. Consent opens in a new tab, the tab closes, and the
-     account appears in the frame.
-  2. The agent reads the newest message through `list_messages`.
+    - `AURA_GOFER_ADMIN_SECRET` (already generated by `scripts/appliance_posture.sh:25-31`), given to `aura`, to `aura-gofer` as `GOFER_ADMIN_SECRET`, and to `aura-pim-mcp` as `CALENDAR_MCP_CalendarMcp__GoferImport__Secret`;
+    - `CALENDAR_MCP_CalendarMcp__GoferImport__Url: http://aura-gofer:8090/MailClient` on the PIM;
+    - the Caddy 404.
+- [ ] **Step 5: Run the tests.** Expected: PASS. Then, in this order:
+  - the fork commits, the tag and its image;
+  - the PIM commit and its image;
+  - the Aura commit with both pins and the env;
+  - `make payload-manifest` as its own commit;
+  - push.
+
+  Order on the VM: Aura pushes the apps at boot. Until it has, an import answers 409, and the PIM's next run retries.
+- [ ] **Step 6: Live.** The operator only opens Posta.
+  1. The PIM's accounts are in Gofer, under the operator's identity, with no action from them.
+  2. The IMAP account reads its newest message in the frame.
+  3. The Google account's calendar and contacts read in the frame.
+  4. Gmail's mail does not sync yet. What Gofer shows for it is recorded: Task 5 starts from there.
+  5. The Microsoft account's import status is recorded: Task 6 starts from there.
+  6. Restarting the PIM changes nothing: the same accounts, the same ids, `already-imported` in its log.
+  7. The PIM's log holds no secret.
+  8. `/MailClient/instance/` from the browser answers 404.
 
   Record, then stop.
 
-### Task 5: Outlook from the frame, and the plan's closing run
+### Task 5: Gmail's one click
 
-- [ ] **Step 1: Measure.** Does Outlook's device code use the pushed public client and tenant
-  (`outlook.com` = `consumers`, memory `reference_microsoft_personal_account_needs_consumers`)? If
-  it does, there is no code; go to Step 3.
-- [ ] **Step 2: Only if Step 1 found a gap.** A failing test, the fix, then commit, tag, pin, push.
+**Consumes:** the Google account imported by Task 4, without `https://mail.google.com/`.
+
+- [ ] **Step 1: Failing tests.**
+  - Fork:
+    - `TestGmailMissingIMAPScopeNeedsPermission`: a Gmail credential whose `granted_scopes` lacks `https://mail.google.com/` reads as "needs permission", not as an error, and calendar and contacts keep working;
+    - `TestGmailControlsOpenNewTab`: `target="_blank"` on `#gmail-form`, the Gmail reauth form, the Gmail reconnect button and `GoogleCalendarManageAccess`;
+    - `TestOAuthTabLandingPostsAndCloses`: `/settings/accounts?oauth_tab=1` serves the landing, which posts `accounts-changed` on the `BroadcastChannel` `gofer-accounts` and calls `window.close()`.
+  - Relay (`D:/tmp/aura-connect`): `/MailClient/auth/google/mailbox/callback` is forwarded, and `/MailClient/x` and `/mailclient/auth/google/mailbox/callback` are refused.
+- [ ] **Step 2: Run them.** Expected: FAIL.
+- [ ] **Step 3: Implement.**
+  - **Fork:**
+    - the "needs permission" state, with one button, "Concedi l'accesso alla posta" ("Allow mail access" in `en`). It runs Gofer's existing reconnect with `include_granted_scopes`, so calendar and contacts stay granted;
+    - the `_blank` sites: spike 2's list, in `settings.templ` ~4034, ~1407, ~2299 and ~5693, `app.js` ~18249 and ~28472, and `settings-page.js`;
+    - the landing, and the frame's channel listener, which refreshes the accounts.
+  - **Aura:** `GOOGLE_OAUTH_RELAY_URL` in compose.
+  - **Relay:** the one path. Deploy it as the earlier relay deploy did, after the operator's go-ahead in chat.
+- [ ] **Step 4: Run the tests.** Expected: PASS. Commit, tag, pin, the manifest, push.
+- [ ] **Step 5: Live.**
+  1. The operator presses the one button in Posta. Google's consent opens in a new tab with the account already chosen, the tab closes, and the mail syncs in the frame.
+  2. The agent reads the newest message through `list_messages`. `mail` is enabled for this step only.
+
+  Record, then stop.
+
+### Task 6: Microsoft 365, and the plan's closing run
+
+- [ ] **Step 1: Measure.** The Microsoft account imported by Task 4:
+  - does its refresh succeed with Aura's client and tenant;
+  - do Gofer's refreshes stay inside `granted_scopes` (the PIM never asked for `MailboxSettings.ReadWrite` or IMAP);
+  - does device code for a new account use the pushed public client (`outlook.com` = `consumers`, memory `reference_microsoft_personal_account_needs_consumers`)?
+
+  If all three hold, there is no code; go to Step 3.
+- [ ] **Step 2: Only if Step 1 found a gap.** A failing test, then the fix: refresh asks only for the granted scopes, and a feature whose scope is missing reads as "needs permission", as in Task 5. Then commit, tag, pin, push.
 - [ ] **Step 3: Live.**
-  1. The operator links their Outlook from Posta, and the agent reads it.
+  1. The operator's Microsoft 365 account reads mail and calendar in Posta with no action, and the agent reads it.
   2. The closing run, by IP and through the tunnel:
      - sign-in;
-     - the three providers;
+     - the three accounts;
      - the escape crawl;
      - signing out locks Posta;
      - a second existing identity, named by the operator, sees none of the first's mail.
-  3. Write the verification file's verdict and its "what this does not prove" section, and record
-     the measurements in prd.md §13.
+  3. Write the verification file's verdict and its "what this does not prove" section, and record the measurements in prd.md §13.
   4. Stop.
 
 ---
@@ -473,8 +558,9 @@ self-test (fail closed, boundary tokens, two identities racing, a restart mid-se
   - edge sign-in, the admin door and every address (Task 2);
   - the shim's containment (Task 3, Review Focus 6);
   - the surface (Task 3);
-  - Gmail, the relay and section 5's PUT (Task 4);
-  - Outlook (Task 5).
-- **Section 10's "does not prove" list.** Each item is measured live in Tasks 1 to 5.
-- **Proportion.** Five tasks, with signatures and test names. The algorithms are in the spike
+  - section 5's PUT and the PIM's accounts moved, section 8 as amended 2026-12-11 (Task 4);
+  - Gmail's one click and the relay (Task 5);
+  - Microsoft 365 and the closing run (Task 6).
+- **Section 10's "does not prove" list.** Each item is measured live in Tasks 1 to 6.
+- **Proportion.** Six tasks, with signatures and test names. The algorithms are in the spike
   sources.
