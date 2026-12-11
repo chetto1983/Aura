@@ -459,7 +459,7 @@ compose's settings (the probe file's Setup). Never use a hot copy of a live volu
   - The scripts and comments of the File structure table.
 - [x] **Run them again,** plus `bash scripts/mcp_live_integration.sh` on the new pin. Expected: PASS.
 - [x] **Commit**: "Run ArcadeDB 26.12.1 native, and require an x86-64-v3 CPU". Then the manifest.
-- [ ] **Push.** CI must be green on the SHA.
+- [x] **Push.** CI must be green on the SHA. (Pushed in a7ee58b2e, whose run was cancelled when a later push replaced it. The first green run on a SHA carrying Task 2 is e44671a6a, with all jobs green.)
 
 **E2E on the lab VM:**
 - [x] **Apply.** The updater log shows ArcadeDB recreated on native and healthy.
