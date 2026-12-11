@@ -1493,7 +1493,7 @@ services:
       ASPNETCORE_URLS: http://0.0.0.0:8080
       # Google returns through the shared aura-connect relay, and this sidecar builds the consent
       # URL and the code exchange with this address. The admin panel shows the same one
-      # (agui.PIMGoogleRelayRedirectURI); TestPIMSidecarIsToldTheGoogleRelay keeps them equal.
+      # (agui.PIMGoogleRelayRedirectURI); TestMailSidecarsAreToldTheGoogleRelay keeps them equal.
       CALENDAR_MCP_CalendarMcp__GoogleOAuthRelayUrl: https://chetto1983-aura-connect.pages.dev/google/callback/
       # Moves this sidecar's accounts into Gofer, which replaces it, at start and every hour.
       # Gofer's import ledger makes a rerun change nothing; without the secret nothing runs.
@@ -1572,6 +1572,10 @@ services:
       # The instance routes (/MailClient/instance/*), for aura and aura-pim-mcp only: Caddy answers
       # 404 for them on the browser path. Empty turns them off.
       GOFER_ADMIN_SECRET: ${AURA_GOFER_ADMIN_SECRET:-}
+      # Google returns Gofer's mailbox consent through the same relay as the PIM's, so the one
+      # redirect URI the operator registered already covers it; the relay forwards it on to
+      # /MailClient/auth/google/mailbox/callback (chetto1983/aura-connect).
+      GOOGLE_OAUTH_RELAY_URL: https://chetto1983-aura-connect.pages.dev/google/callback/
       TZ: ${AURA_SCHEDULER_TZ:-Europe/Rome}
     volumes:
       - aura-gofer-data:/data

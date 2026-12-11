@@ -12,9 +12,9 @@ import (
 )
 
 // PIMGoogleRelayRedirectURI is the one redirect URI every install registers in its Google Web
-// client. The sidecar builds the consent URL and the code exchange with its own copy, which
-// compose.yaml sets to this value (CALENDAR_MCP_CalendarMcp__GoogleOAuthRelayUrl), and
-// TestPIMSidecarIsToldTheGoogleRelay keeps the two equal. The relay's address is fixed by
+// client. The PIM sidecar and Gofer build the consent URL and the code exchange with their own
+// copies, which compose.yaml sets to this value (CALENDAR_MCP_CalendarMcp__GoogleOAuthRelayUrl,
+// GOOGLE_OAUTH_RELAY_URL), and TestMailSidecarsAreToldTheGoogleRelay keeps them equal. The relay's address is fixed by
 // design, which is why a constant is enough for the admin panel.
 const PIMGoogleRelayRedirectURI = "https://chetto1983-aura-connect.pages.dev/google/callback/"
 
