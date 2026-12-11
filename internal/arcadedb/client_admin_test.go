@@ -81,22 +81,28 @@ func TestServerVersionAndSecurityBoundary(t *testing.T) {
 		name    string
 		status  int
 		body    string
-		wantErr bool
+		wantErr string
 	}{
-		{name: "patched", status: http.StatusOK, body: `{"version":"26.10.1 (build x)"}`},
-		{name: "below the floor", status: http.StatusOK, body: `{"version":"26.9.1"}`, wantErr: true},
-		{name: "affected", status: http.StatusOK, body: `{"version":"26.4.1"}`, wantErr: true},
-		{name: "unreadable", status: http.StatusOK, body: `{"version":"unknown"}`, wantErr: true},
-		{name: "malformed body", status: http.StatusOK, body: `{"version":`, wantErr: true},
-		{name: "refused", status: http.StatusForbidden, body: `{"detail":"denied"}`, wantErr: true},
+		{name: "patched", status: http.StatusOK, body: `{"version":"26.12.1 (build x)"}`},
+		{name: "the release before the floor", status: http.StatusOK, body: `{"version":"26.11.1 (build x)"}`, wantErr: "26.12.1"},
+		{name: "below the floor", status: http.StatusOK, body: `{"version":"26.9.1"}`, wantErr: "older than"},
+		{name: "affected", status: http.StatusOK, body: `{"version":"26.4.1"}`, wantErr: "older than"},
+		{name: "unreadable", status: http.StatusOK, body: `{"version":"unknown"}`, wantErr: "unreadable"},
+		{name: "empty", status: http.StatusOK, body: `{"version":""}`, wantErr: "unreadable"},
+		{name: "absent", status: http.StatusOK, body: `{}`, wantErr: "unreadable"},
+		{name: "malformed body", status: http.StatusOK, body: `{"version":`, wantErr: "decode"},
+		{name: "refused", status: http.StatusForbidden, body: `{"detail":"denied"}`, wantErr: "denied"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var seen captured
 			srv := fakeServer(t, tt.status, tt.body, &seen)
 			client := mustClient(t, srv.URL)
 			err := client.VerifySecureVersion(context.Background())
-			if (err != nil) != tt.wantErr {
-				t.Fatalf("error = %v, wantErr=%t", err, tt.wantErr)
+			if tt.wantErr == "" && err != nil {
+				t.Fatalf("error = %v, want none", err)
+			}
+			if tt.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tt.wantErr)) {
+				t.Fatalf("error = %v, want one naming %q", err, tt.wantErr)
 			}
 			if seen.path != "/api/v1/server" || seen.auth == "" {
 				t.Fatalf("version request = %+v", seen)

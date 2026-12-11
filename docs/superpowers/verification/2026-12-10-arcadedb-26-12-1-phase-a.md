@@ -78,6 +78,40 @@ and 15 of them fail on both versions (Task 0's file).
   the tests' own probes of absent types. 26.11.1 prints each with its stack trace; 26.12.1 prints
   each as one `INFO` line from `PostCommandHandler`.
 
+### The phrase tests and the floor, live (2026-12-11)
+
+Two live tests pin the phrase semantics below, on Aura's own senders:
+- `TestExactTermsMatchThePhraseAsWritten` (`internal/arcadedb`) asks the engine for the phrase on
+  a StandardAnalyzer `Passage[text]` and on an EnglishAnalyzer index. It also runs
+  `ExactTermDocuments` and `ExactTerm.CarriedBy` on what the engine returns.
+- `TestLibraryContentSearchMatchesThePhraseAsWritten` (`internal/docfields`) runs the library's
+  content search.
+
+Both ran before `admin.go` changed, on fresh throwaway servers of each version:
+
+| | 26.11.1 | 26.12.1 |
+|---|---|---|
+| Engine, Standard, `"pump feeds"` | in order, upper, reversed, gap | in order, upper |
+| Engine, Standard, `"feeds pump"` | in order, upper, reversed, gap | reversed |
+| Engine, English, `"pump feeds"` | in order, stemmed, reversed | in order, stemmed |
+| Engine, English, `"machine of learning"` | `of`, `the`, adjacent | `of`, `the` |
+| Library content search, `"pump feeds"` and `"feeds pump"` | in order, reversed, gap, both times | in order; reversed |
+| Result | both FAIL | both PASS |
+
+- **`ExactTermDocuments`** kept the in-order carriers on both versions. Behind the engine, the Go
+  check agrees with it on the Standard index, where it keeps every passage the engine found.
+- **On the English index** the check drops the stemmed `pumps feeding water` and the stop-word
+  hole `machine the learning`, which 26.12.1 still returns. So the check is not redundant, and it
+  stays.
+
+Then the floor moved. With `admin.go` at 26.12.1, `TestTenantCredentialReadsTheServerVersionLive`
+on 26.11.1 is refused with `arcadedb 26.11.1 (build a3a5d124…) is older than 26.12.1, the oldest
+release Aura's memory is safe on: …`.
+
+The whole live tier then ran again on a fresh 26.12.1 with the final tree:
+- 1769 passed, 1 failed (the same Postgres-bound test), 0 skipped, 0 `SEVERE`, 161 s;
+- against the rerun above, the only new lines are the 7 new tests and subtests, all passing.
+
 ## Live tiers, before Task 0 (2026-12-10)
 
 `go test -tags arcadedb_integration -p 1 -count=1 -json ./internal/arcadedb/... ./internal/docfields/... ./cmd/arcadedb-mcp/...`,
@@ -366,9 +400,9 @@ netty-handler 4.1.139.Final (its `pom.properties`), not 4.1.136.Final, so the
   Whether the index stats cover every bucket of the type was not checked.
 - **The fix, beyond the live tiers.** Task 0's file holds its own limits; the rerun here adds only
   the four tests on 26.12.1 with the twins in place.
-- **The phrase senders through Aura's tests.** The phrase table is the engine's `SEARCH_INDEX`;
-  the live tests of the library's content search and of the exact-term legs land with the code
-  commit.
+- **The phrase senders beyond their tests.** The live tests above cover the library's content
+  search and the documents' exact lane. The memory exact lane's own path (`exactMemoryRIDs`) was
+  measured only as its statement, in the cost table.
 - **`TestMemoryCrossDenyThroughTheMCPBoundary`** ran on neither version: it needs Postgres.
 - **The lab VM.** Not its data, not its saved views, not the updater. Its databases (68 to 86
   indexes, real 768-d vectors and documents) were not opened by 26.12.1.

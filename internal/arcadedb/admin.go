@@ -174,9 +174,17 @@ func (c *Client) CredentialAccepted(ctx context.Context) (bool, error) {
 // would rank another embedding space's vectors, or unlabelled turns, the moment an
 // identity had none matching. It also closes GHSA-h2j4-28h8-cj5v.
 //
+// 26.12.1 raised it again on 2026-12-11 (prd.md §10). Before it, a database user can
+// take the server's root (GHSA-m99h-3c3g-34cp, GHSA-xmq5-3f86-h8rf, GHSA-8r6v-x3ch-hxmr),
+// and every identity is a database user on its own database. It also closes the
+// advisories that reach a user with admin on its database (GHSA-5x6r-24vj-xcqf,
+// GHSA-7qc3-49rr-gxcw, GHSA-m62f-7fpj-pwrr) and an unauthenticated Bolt and HTTP denial
+// of service (GHSA-q5j8-h4w5-h523, GHSA-fx92-g6g4-3frr, GHSA-7c34-mg3g-8p7m,
+// GHSA-jqjg-5x88-g57r).
+//
 // So the pin in compose.yaml is not enough: a downgrade must be a refusal, not a
 // silent loss of isolation.
-var minSecureVersion = [3]int{26, 10, 1}
+var minSecureVersion = [3]int{26, 12, 1}
 
 // ServerVersion reports the running server's version string.
 func (c *Client) ServerVersion(ctx context.Context) (string, error) {
@@ -211,7 +219,8 @@ func (c *Client) VerifySecureVersion(ctx context.Context) error {
 		return fmt.Errorf(
 			"arcadedb %s is older than %d.%d.%d, the oldest release Aura's memory is safe on: "+
 				"before 26.4.2 a database created at runtime is left unauthorized (CVE-2026-44221), "+
-				"and before 26.10.1 a vector filter matching nothing ranks every vector (#8959)",
+				"before 26.10.1 a vector filter matching nothing ranks every vector (#8959), "+
+				"and before 26.12.1 a database user can take the server's root",
 			raw, minSecureVersion[0], minSecureVersion[1], minSecureVersion[2])
 	}
 	return nil

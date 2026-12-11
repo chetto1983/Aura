@@ -26,11 +26,12 @@ type ExactTermHits struct {
 // grow with the terms. Its pool is the index's candidate cap, shared by the terms: what the cap cuts
 // is not seen here.
 //
-// The engine's phrase query finds a record holding every word of the phrase, in any order: read
-// in FullTextQueryExecutor.collectPhraseMatches on 26.10.2, "We can't verify word order without
-// position indexing, so we just require all terms", although the docs promise the order. So each
-// text it returns is checked here, before a file's best passage is chosen, and a card without the
-// sentences Aura writes into it: its trailer, indexed too, names Aura in every card.
+// From 26.12.1 the engine's phrase query keeps the words in order and adjacent (through 26.11.1 it
+// took them in any order). Each text it returns is still checked here, before a file's best passage
+// is chosen, and a card without the sentences Aura writes into it: the card's trailer, indexed too,
+// names Aura in every card, and under EnglishAnalyzer, memory's, the engine stems inside a phrase
+// and lets any stop word fill a stop word's place (TestExactTermsMatchThePhraseAsWritten;
+// docs/superpowers/verification/2026-12-10-arcadedb-26-12-1-phase-a.md, "Phrase semantics").
 func (d *DocumentIndex) ExactTermDocuments(ctx context.Context, filter CandidateFilter, terms []ExactTerm) (ExactTermHits, error) {
 	filter, err := d.normalizeCandidateFilter(filter)
 	if err != nil || len(terms) == 0 {

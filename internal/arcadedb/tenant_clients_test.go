@@ -92,7 +92,7 @@ func (r *tenantHTTPRecorder) serveHTTP(w http.ResponseWriter, request *http.Requ
 		answer := r.version
 		r.mu.Unlock()
 		if answer == "" {
-			answer = "26.10.1 (build test)"
+			answer = "26.12.1 (build test)"
 		}
 		_ = json.NewEncoder(w).Encode(map[string]string{"version": answer})
 		return
@@ -441,10 +441,11 @@ func TestTenantAlreadyExistsClassification(t *testing.T) {
 }
 
 // A server below the floor is refused before anything is provisioned on it, and the refusal
-// is not cached: an upgraded server is accepted without a restart.
+// is not cached: an upgraded server is accepted without a restart. 26.11.1 is the release a
+// host still runs when its ArcadeDB was not recreated with the new binary.
 func TestTenantClientsRefuseAServerBelowTheFloor(t *testing.T) {
 	recorder := newTenantHTTPRecorder(t)
-	recorder.version = "26.9.1"
+	recorder.version = "26.11.1 (build a3a5d124572608412aa187f9c4b290e071699473/1793826579842/main)"
 	admin, err := New(recorder.config("admin", "root", "root-password"))
 	if err != nil {
 		t.Fatalf("admin client: %v", err)
@@ -452,8 +453,8 @@ func TestTenantClientsRefuseAServerBelowTheFloor(t *testing.T) {
 	resolver := NewTenantClients(recorder.config("template", "shared", "shared-password"), admin, nil, resolverCredentials())
 
 	for range 2 {
-		if _, err := resolver.For(t.Context(), resolverIdentity); err == nil || !strings.Contains(err.Error(), "26.10.1") {
-			t.Fatalf("For on 26.9.1 = %v, want the version floor refusal", err)
+		if _, err := resolver.For(t.Context(), resolverIdentity); err == nil || !strings.Contains(err.Error(), "26.12.1") {
+			t.Fatalf("For on 26.11.1 = %v, want the version floor refusal", err)
 		}
 	}
 	if databases, users := recorder.counts(); databases != 0 || users != 0 {
@@ -464,7 +465,7 @@ func TestTenantClientsRefuseAServerBelowTheFloor(t *testing.T) {
 	}
 
 	recorder.mu.Lock()
-	recorder.version = "26.10.1"
+	recorder.version = "26.12.1"
 	recorder.mu.Unlock()
 	if _, err := resolver.For(t.Context(), resolverIdentity); err != nil {
 		t.Fatalf("For after the upgrade: %v", err)
@@ -505,7 +506,7 @@ func TestTenantClientsVerifyTheServerOnce(t *testing.T) {
 			}
 			resolver := NewTenantClients(recorder.config("template", "shared", "shared-password"), admin, nil, resolverCredentials())
 			if tc.wantRefuse {
-				if _, err := resolver.For(t.Context(), resolverIdentity); err == nil || !strings.Contains(err.Error(), "26.10.1") {
+				if _, err := resolver.For(t.Context(), resolverIdentity); err == nil || !strings.Contains(err.Error(), "26.12.1") {
 					t.Fatalf("For on %s = %v, want the version floor refusal", tc.version, err)
 				}
 			} else {

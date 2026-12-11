@@ -142,8 +142,8 @@ func (t ExactTerm) lucenePhrase() string {
 }
 
 // lucenePhrases asks for any of terms in one query: the executor reads OR-ed phrases as SHOULD
-// clauses and returns their union (FullTextQueryExecutor.collectMatches on 26.10.2), so one query
-// per index serves every term, however many the question names.
+// clauses and returns their union, each phrase matched in order and adjacent from 26.12.1 on, so
+// one query per index serves every term, however many the question names.
 func lucenePhrases(terms []ExactTerm) string {
 	phrases := make([]string, len(terms))
 	for i, term := range terms {

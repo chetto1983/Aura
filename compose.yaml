@@ -685,26 +685,33 @@ services:
   # Retrieval is full-text + graph, with an optional dense leg over the sidecar
   # embedder (LSM_VECTOR + vector.fuse); see internal/arcadedb/memory_vector.go.
   arcadedb:
-    # Stable 26.11.1, pinned BY the multi-arch index DIGEST as well as the tag, so a
-    # re-pushed tag cannot change the running engine between two `up` runs with no
+    # Stable 26.12.1 on the JVM, pinned BY the multi-arch index DIGEST as well as the tag,
+    # so a re-pushed tag cannot change the running engine between two `up` runs with no
     # commit to show for it.
     #
-    # Why 26.11.1: the newest release. On Aura's live tier it gives the same results as
-    # 26.10.2, and it opens a memory database written by 26.10.2 with the same records,
-    # vector neighbours and full-text answers:
+    # Why 26.12.1: it is the floor. Before it a database user can take the server's root
+    # (GHSA-m99h-3c3g-34cp, GHSA-xmq5-3f86-h8rf, GHSA-8r6v-x3ch-hxmr), and every identity is
+    # a database user on its own database, so internal/arcadedb/admin.go refuses anything
+    # older. On Aura's live tiers it gives the same results as 26.11.1, test by test:
+    # docs/superpowers/verification/2026-12-10-arcadedb-26-12-1-phase-a.md.
+    # The way back: 26.12.1 relabels each database's dictionary to format 2, which 26.11.1
+    # refuses to open. With the server stopped, renaming every
+    # databases/*/dictionary.*.v2.dict to .v1.dict opens the volume on 26.11.1 with the
+    # records 26.12.1 wrote. An archive 26.12.1 takes restores on 26.11.1 only after the same
+    # rename inside it; a failed restore leaves a directory that stops the next boot.
+    # The native image and the `where` filter stay with phase A's Tasks 2 and 3:
+    # docs/superpowers/plans/2026-12-10-arcadedb-26-12-1-phase-a.md.
+    #
+    # Why 26.11.1 before it: the newest release then. It opened a memory database written by
+    # 26.10.2 with the same records, vector neighbours and full-text answers, one way only:
     # docs/superpowers/verification/2026-11-10-arcadedb-26-11-1-jvm-pin.md.
-    # The floor in internal/arcadedb/admin.go stays 26.10.1: no statement needs 26.11.1.
-    # One way only: 26.10.2 cannot read the float arrays 26.11.1 writes, and drops them from
-    # vector recall. Going back means restoring the last backup 26.10.2 took.
-    # The native image and the `where` filter stay with
-    # docs/superpowers/specs/2026-10-17-arcadedb-26-11-native-design.md.
     #
     # Why 26.10.2 before it: it records the names of Cypher constraints (#9707), so the
     # cocoindex connector's DROP CONSTRAINT removes the unique index it created instead
     # of nothing:
     # docs/superpowers/verification/2026-10-23-cocoindex-neo4j-connector-and-arcadedb-26-10-2.md.
     #
-    # Why 26.10.1 is the floor: it patches four advisories that reach 26.9.1, among them the critical
+    # Why 26.10.1 was the floor before 26.12.1: it patches four advisories that reach 26.9.1, among them the critical
     # GHSA-h2j4-28h8-cj5v (Gremlin scripting with no authorization check, remote code
     # execution by ANY authenticated user). Every identity here authenticates as its own
     # scoped user, so on 26.9.1 one tenant's credential was a path to the whole server.
@@ -720,7 +727,7 @@ services:
     # §"Searching Vectors Not Yet in the Graph"). Ungrouped searches — which is what
     # memory recall in memory_vector.go issues — always scored the delta buffer and
     # were never affected.
-    image: arcadedata/arcadedb:26.11.1@sha256:22a049898f34f01c256b56a1ba95fb01d32e5e14755d3c4367415c8e55ae5035
+    image: arcadedata/arcadedb:26.12.1@sha256:6d1f66511614d59c8d696963eefb6be176bc65d23986df2c66d99871c02f4892
     container_name: aura-arcadedb
     restart: unless-stopped
     mem_limit: 3g

@@ -26,9 +26,9 @@ const reasonExactTermsFailed = "exact_terms_failed"
 // hydrates them and keeps those that carry every term. The phrase's BM25 is dropped: it is not the
 // reranked cosine a recall score reports.
 //
-// Each statement reads the memory's whole candidate cap, not the caller's share of it: the engine
-// returns a phrase's words in any order (document_exact.go), and those records share the pool with
-// the carriers. A statement that fails costs its own kind only, as in rankRecallKinds; the error
+// Each statement reads the memory's whole candidate cap, not the caller's share of it: under
+// EnglishAnalyzer the engine also returns a phrase stemmed or with another stop word in a stop
+// word's place (document_exact.go), and those records share the pool with the carriers. A statement that fails costs its own kind only, as in rankRecallKinds; the error
 // joins every failure.
 func (c *Client) exactMemoryRIDs(
 	ctx context.Context, statements []string, params map[string]any, excluded []string, terms []ExactTerm,
