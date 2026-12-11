@@ -3,6 +3,7 @@ package arcadedb
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -212,10 +213,32 @@ func looksLikeProse(object string) bool {
 		return false
 	}
 	switch trimmed[len(trimmed)-1] {
-	case '.', '!', '?':
+	case '.':
+		return !endsWithNameAbbreviation(trimmed)
+	case '!', '?':
 		return true
 	}
 	return false
+}
+
+// nameSuffixes end company and personal names, not sentences. ACME S.p.A. was refused as
+// prose until 2026-12-11 (verification/2026-12-11-memory-tidy-model-in-the-loop.md).
+var nameSuffixes = map[string]bool{"inc.": true, "ltd.": true, "corp.": true, "co.": true, "jr.": true, "sr.": true}
+
+// dottedAbbreviation is S.p.A., S.r.l., N.V.: short letter groups, each closed by a period.
+var dottedAbbreviation = regexp.MustCompile(`^(\p{L}{1,3}\.){2,}$`)
+
+// nameAbbreviationMaxWords keeps a sentence that happens to end in a company out of the
+// exemption: "Banca Popolare di Sondrio S.c.p.A." is five words.
+const nameAbbreviationMaxWords = 5
+
+func endsWithNameAbbreviation(name string) bool {
+	words := strings.Fields(name)
+	if len(words) > nameAbbreviationMaxWords {
+		return false
+	}
+	last := words[len(words)-1]
+	return nameSuffixes[strings.ToLower(last)] || dottedAbbreviation.MatchString(last)
 }
 
 // Validate rejects a fact that could not be answered for later.

@@ -38,6 +38,17 @@ func TestLooksLikeProse(t *testing.T) {
 
 		// No terminal, within bound, not prose
 		{"entity name", "b130c94d-a213-463a-a797-ec124104363a", false},
+
+		// A company or personal name ends with a period that is not a sentence's
+		// (verification/2026-12-11-memory-tidy-model-in-the-loop.md)
+		{"italian company", "ACME S.p.A.", false},
+		{"italian limited company", "Rossi S.r.l.", false},
+		{"long dotted company", "Banca Popolare di Sondrio S.c.p.A.", false},
+		{"english company", "Acme Inc.", false},
+		{"suffix case-insensitive", "Acme LTD.", false},
+		{"personal suffix", "Martin Luther King Jr.", false},
+		{"italian sentence", "Sono andato a casa.", true},
+		{"sentence ending in a company", "Durante il debug di oggi abbiamo scelto ACME S.p.A.", true},
 	}
 
 	for _, tt := range tests {
