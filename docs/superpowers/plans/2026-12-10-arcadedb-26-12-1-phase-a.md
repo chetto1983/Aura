@@ -462,12 +462,12 @@ compose's settings (the probe file's Setup). Never use a hot copy of a live volu
 - [ ] **Push.** CI must be green on the SHA.
 
 **E2E on the lab VM:**
-- [ ] **Apply.** The updater log shows ArcadeDB recreated on native and healthy.
-- [ ] **Memory under a real ingest** (spec acceptance 7): `docker stats` sampled through one full
+- [x] **Apply.** The updater log shows ArcadeDB recreated on native and healthy.
+- [x] **Memory under a real ingest** (spec acceptance 7): `docker stats` sampled through one full
   ingest catch-up; idle, peak and any OOM recorded.
-- [ ] **The real agent:** the Task 1 scenario again, including the ArcadeDB restart. Score above
+- [x] **The real agent:** the Task 1 scenario again, including the ArcadeDB restart. Score above
   9.8.
-- [ ] **Record and stop.** Update the verification file and stop. If this fails, the way back is
+- [x] **Record and stop.** Update the verification file and stop. If this fails, the way back is
   Task 1's JVM digest, a revert of this commit.
 
 ### Task 3: the unscoped document query filters its space with `where`
@@ -521,6 +521,8 @@ compose's settings (the probe file's Setup). Never use a hot copy of a live volu
   - Expected: "shipped" equals "dense filter subquery" on every gold question and on 16 of 16 of
     the large library.
   - Record the medians.
+  - Ran on a 561-passage rebuild: 20 office, 34 complex and 16 pilot questions agree. The large
+    library and the code gold sets were not run; the lab VM E2E carries the code questions.
 - [x] **Superseded.** Mark `2026-10-17-fused-query-filter-after-rerank-design.md` superseded. Write
   the PRD §10 amendment. Commit, push, and get CI green.
 

@@ -1,7 +1,7 @@
 # ArcadeDB 26.12.1: Task 2, the native image and the CPU floor
 
-Moved here verbatim on 2026-12-11 from [the phase A file](2026-12-10-arcadedb-26-12-1-phase-a.md),
-which had grown to 833 lines. Task 1's record stays there. Task 3's is in
+Moved here on 2026-12-11 from [the phase A file](2026-12-10-arcadedb-26-12-1-phase-a.md), which
+had grown to 833 lines, with the p4 and p5 corrections of the Task 2 review folded in. Task 1's record stays there. Task 3's is in
 [2026-12-11-arcadedb-26-12-1-vector-where.md](2026-12-11-arcadedb-26-12-1-vector-where.md).
 
 ## Task 2: the native image and the CPU floor (2026-12-11)
@@ -355,10 +355,83 @@ the ArcadeDB container. It now calls them as `busybox <applet>` through one help
   `sh -eu` exits 127.
 - The whole drill (Postgres, Garage, sidecars) was not run: it is CI's DR job.
 
+### The lab VM's restore point (2026-12-11, before the push)
+
+Taken at 18:38Z on the JVM 26.12.1 the VM then ran (`6d1f6651…`, healthy), by `trigger backup` on
+each database, copied to `backups/pre-native/` in the volume `aura_aura-arcadedb-backups`:
+
+| Archive | Bytes | SHA-256 |
+|---|---|---|
+| `mem_448ddbe1_…-backup-20261211-183803923.zip` | 6,560,558 | `68a98b95…` |
+| `mem_00000000_…0039-backup-20261211-183807280.zip` | 63,501 | `7d9b29aa…` |
+| `aura_memory-backup-20261211-183809894.zip` | 957 | `7e02daff…` |
+
+Proved by restoring the first into a throwaway JVM 26.12.1 on the VM
+(`restoreImportAllowLocalUrls=true`): FACT 43, Entity 37, Conversation 127, ConversationTurn 711,
+IndexedDocument 1, the live database's counts. The mini-PC was unreachable: it has no restore
+point and applies `:edge` at 03:00.
+
+### E2E on the lab VM (2026-12-11, 26.12.1 native)
+
+**Apply.** The operator applied `a7ee58b2e` from the cockpit ("Aura image update completed; the
+appliance is healthy"). `aura-arcadedb` runs `arcadedata/arcadedb:26.12.1-native@sha256:3e66b3fa…`,
+started 18:58:44Z, healthy, 0 restarts, no OOM, under compose's 3 GiB limit, 86 MiB idle. Its log:
+0 `SEVERE`, and two boot `WARNING`s, `[JvmGcMetrics]` (no GC notifications) and
+`[HotspotVMOptions]` (Lucene not on Hotspot). The updater removed the JVM image as superseded: the
+way back starts by pulling it again.
+
+**Memory under a real ingest** (spec acceptance 7). 46 files were uploaded at 19:25:40Z in 1.8 s
+into `aura-misura-fase-a/`: the complex corpus (11), the retrieval-eval corpus (23) and 12 Aura
+source files (`file_type=code`, which the default document list hides). All were indexed by
+19:28:29Z. `docker stats` every 2-4 s:
+
+| Window | ArcadeDB min / median / max | Max CPU | aura-ingest max |
+|---|---|---|---|
+| Before (4 samples) | 105 / 106 / 106 MiB | 1 % | 296 MiB |
+| Ingest, 19:25:40-19:28:40 (45) | 83 / 114 / **150 MiB** | 89 % | 523 MiB |
+| After, to 19:36:38 (120) | 104 / 116 / 125 MiB | 87 % | 483 MiB |
+
+No OOM, no restart. One ingest attempt failed, on `magazzino_ricambi_2026.xlsx`, with "Connection
+reset by peer"; the retry indexed it.
+
+**The real agent** (the VM's model, through `/agent/run` with the operator's account; test document
+`aura-misura-fase-a-task2.md`, a compressor sentence with the code `LIBECCIO-2612`):
+
+| Scenario | What the agent did | Result |
+|---|---|---|
+| Document search with citations | `document_search` | "linea cinque, reparto stampaggio", the file and its sentence |
+| Exact code in documents | `document_search` `"\"LIBECCIO-2612\""` | the one file and the sentence |
+| Memory write | `memory_batch` upsert | 1 fact applied |
+| Recall from a new conversation | `memory_recall` (query, then entity) | "Ottavio Brambilla" |
+| Exact name in memory | `memory_recall` entity and `"\"Ottavio Brambilla\""` | the one fact, its time, flagged as a test fact |
+| Period recall of the day, 19:38:53Z | `memory_recall` mode `period`, limit 50 | **5 conversations, 9 turns** (see below) |
+| The same, 19:40:38Z | the same call, limit 100 | all 9 conversations |
+| ArcadeDB restart, 19:44:10Z | `docker restart aura-arcadedb` | healthy after 8.1 s including the stop, 0 `SEVERE`, 84 MiB |
+| After the restart | recall, exact code, period | correct; the period found the 13 projected conversations |
+| Forget | `memory_forget` behind its card, approved once | 1 fact, 2 entities; a reread finds nothing |
+
+**Why the period recall came back short, here and in Task 1.** The 19:38:53Z call returned 9 turns
+and no next cursor, so it looked complete. The same statement run by hand at 19:39:47Z returned all
+17, and every turn's `occurred_at` predates the call. The turns reach ArcadeDB through Aura's
+asynchronous projection (`ConversationProjector` in `internal/runner`, offered when a turn is
+persisted), and that lags the reply. Measured twice, from the end of a one-word reply to its turns
+appearing in ArcadeDB: **46 s and 49 s** (19:43:07.5Z → 19:43:56.8Z). The short call came 26-60 s
+after the conversations it missed. The lag is Aura's, not the engine's, and it explains Task 1's
+first period recall on the JVM too. After the restart, the period found every conversation older
+than the lag, and missed only the two of the previous 12 s.
+
+**Cleanup.** The memory card approved: `memory__memory_forget`, once
+(`gateway_scope:once:memory__memory_forget`). The 14 test conversations were deleted, and the test
+document trashed and purged. A minute later ArcadeDB held 0 live turns after 19:37Z, no
+`Ottavio Brambilla` or `LIBECCIO-2612` entity, no open `LIBECCIO` fact, and no test document;
+0 `SEVERE` in 30 minutes. The 46 ingested files stay in the library for Task 3's E2E.
+
 ### What Task 2 does not show
 
-- **The lab VM and the agent.** The push, CI on the SHA, the updater's move from the JVM pin to
-  native on a real volume, and the E2E are the controller's next steps.
+- **The projection lag as a product defect.** Measured, not fixed: a recall right after a
+  conversation misses it for about 50 s. It belongs to the projection, not to ArcadeDB, and is a
+  follow-up outside phase A.
+- **Memory under the VM's real load over time.** Ten minutes of samples around one 46-file ingest.
 - **Whether the heap's floor levels off.** One hour, one run, no JVM control, nothing near the heap
   maximum (the soak above).
 - **The mini-PC's CPU.** Stated by the operator, not measured. The updater has no CPU guard, so a
