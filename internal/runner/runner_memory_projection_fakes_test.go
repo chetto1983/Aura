@@ -64,20 +64,21 @@ type tracerProjectionSource struct {
 }
 
 func (s tracerProjectionSource) ListProjectionTurns(
-	ctx context.Context,
+	_ context.Context,
 	identityID string,
 	after conversations.ProjectionCursor,
 	limit int,
 ) ([]conversations.ProjectionTurn, conversations.ProjectionCursor, error) {
-	return s.ListConversationProjectionTurns(ctx, identityID, "", after, limit)
+	turns, next := pageProjectionTurns(s.turns, identityID, "", after, limit)
+	return turns, next, nil
 }
 
 func (s tracerProjectionSource) ListConversationProjectionTurns(
 	_ context.Context,
 	identityID, conversationID string,
-	after conversations.ProjectionCursor,
-	limit int,
+	afterSeq, limit int,
 ) ([]conversations.ProjectionTurn, conversations.ProjectionCursor, error) {
+	after := conversations.ProjectionCursor{ConversationID: conversationID, Seq: afterSeq}
 	turns, next := pageProjectionTurns(s.turns, identityID, conversationID, after, limit)
 	return turns, next, nil
 }
@@ -88,16 +89,23 @@ type reconciliationProjectionSource struct {
 }
 
 func (s *reconciliationProjectionSource) ListProjectionTurns(
-	ctx context.Context,
+	_ context.Context,
 	identityID string,
 	after conversations.ProjectionCursor,
 	limit int,
 ) ([]conversations.ProjectionTurn, conversations.ProjectionCursor, error) {
-	return s.ListConversationProjectionTurns(ctx, identityID, "", after, limit)
+	return s.list(identityID, "", after, limit)
 }
 
 func (s *reconciliationProjectionSource) ListConversationProjectionTurns(
 	_ context.Context,
+	identityID, conversationID string,
+	afterSeq, limit int,
+) ([]conversations.ProjectionTurn, conversations.ProjectionCursor, error) {
+	return s.list(identityID, conversationID, conversations.ProjectionCursor{ConversationID: conversationID, Seq: afterSeq}, limit)
+}
+
+func (s *reconciliationProjectionSource) list(
 	identityID, conversationID string,
 	after conversations.ProjectionCursor,
 	limit int,
@@ -208,12 +216,14 @@ func (s *reconciliationProjectionSink) PruneConversationProjections(_ context.Co
 }
 
 // postCommitProjectionSource records, for every offer's first page, how many turns were
-// committed when the worker read it.
+// committed when the worker read it. An offer's replay ends on a read with no row, so the
+// read after that one starts the next offer.
 type postCommitProjectionSource struct {
 	mu               sync.Mutex
 	turns            []conversations.ProjectionTurn
 	calls            int
 	committedAtOffer []int
+	replaying        map[string]bool
 	err              error
 	limits           []int
 }
@@ -237,16 +247,23 @@ func (s *postCommitProjectionSource) record(ctx context.Context, p conversations
 }
 
 func (s *postCommitProjectionSource) ListProjectionTurns(
-	ctx context.Context,
+	_ context.Context,
 	identityID string,
 	after conversations.ProjectionCursor,
 	limit int,
 ) ([]conversations.ProjectionTurn, conversations.ProjectionCursor, error) {
-	return s.ListConversationProjectionTurns(ctx, identityID, "", after, limit)
+	return s.list(identityID, "", after, limit)
 }
 
 func (s *postCommitProjectionSource) ListConversationProjectionTurns(
 	_ context.Context,
+	identityID, conversationID string,
+	afterSeq, limit int,
+) ([]conversations.ProjectionTurn, conversations.ProjectionCursor, error) {
+	return s.list(identityID, conversationID, conversations.ProjectionCursor{ConversationID: conversationID, Seq: afterSeq}, limit)
+}
+
+func (s *postCommitProjectionSource) list(
 	identityID, conversationID string,
 	after conversations.ProjectionCursor,
 	limit int,
@@ -255,13 +272,18 @@ func (s *postCommitProjectionSource) ListConversationProjectionTurns(
 	defer s.mu.Unlock()
 	s.calls++
 	s.limits = append(s.limits, limit)
-	if conversationID != "" && after == (conversations.ProjectionCursor{}) {
+	if s.replaying == nil {
+		s.replaying = make(map[string]bool)
+	}
+	if conversationID != "" && !s.replaying[conversationID] {
 		s.committedAtOffer = append(s.committedAtOffer, len(s.turns))
 	}
 	if s.err != nil {
+		s.replaying[conversationID] = false
 		return nil, after, s.err
 	}
 	turns, next := pageProjectionTurns(s.turns, identityID, conversationID, after, limit)
+	s.replaying[conversationID] = next != after
 	return turns, next, nil
 }
 

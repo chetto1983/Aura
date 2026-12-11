@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -24,7 +25,7 @@ const (
 // turns for the reconcile, one conversation's for an offer.
 type ConversationProjectionSource interface {
 	ListProjectionTurns(context.Context, string, conversations.ProjectionCursor, int) ([]conversations.ProjectionTurn, conversations.ProjectionCursor, error)
-	ListConversationProjectionTurns(context.Context, string, string, conversations.ProjectionCursor, int) ([]conversations.ProjectionTurn, conversations.ProjectionCursor, error)
+	ListConversationProjectionTurns(context.Context, string, string, int, int) ([]conversations.ProjectionTurn, conversations.ProjectionCursor, error)
 }
 
 type projectionPage func(context.Context, conversations.ProjectionCursor) ([]conversations.ProjectionTurn, conversations.ProjectionCursor, error)
@@ -72,6 +73,24 @@ type conversationProjectionOffer struct {
 	conversationID string
 }
 
+// conversationReplay is what the worker remembers of a conversation it wrote: where its
+// next replay starts, and the write that last touched it.
+type conversationReplay struct {
+	lastUserSeq int
+	lastSeq     int
+	written     uint64
+}
+
+// from is the seq the next replay starts at. The last user turn is included because the
+// run writes its decision onto that row after the row's own offer; a conversation with no
+// user turn has nothing to rewrite, so only what is new is read.
+func (r conversationReplay) from() int {
+	if r.lastUserSeq > 0 {
+		return r.lastUserSeq
+	}
+	return r.lastSeq + 1
+}
+
 // ConversationProjector moves ordered authoritative pages into the derived graph.
 type ConversationProjector struct {
 	source   ConversationProjectionSource
@@ -87,6 +106,15 @@ type ConversationProjector struct {
 	drained chan struct{}
 	lastErr error
 	once    sync.Once
+
+	// write serializes the graph writes, and guards writes and replays. A prune landing
+	// inside a page the worker applies deletes the Conversation vertex, and the rest of the
+	// page re-creates turns no later prune finds: a hard-deleted conversation would stay
+	// recallable for good. writes counts the worker's pages, so a reconcile can tell which
+	// conversations were written after its replay started.
+	write   sync.Mutex
+	writes  uint64
+	replays map[conversationProjectionOffer]conversationReplay
 }
 
 // NewConversationProjector binds an authoritative source to one derived sink.
@@ -100,36 +128,57 @@ func NewConversationProjector(source ConversationProjectionSource, sink Conversa
 		source: source, sink: sink, pageSize: pageSize,
 		queue:      make(chan conversationProjectionOffer, conversationProjectionQueueSize),
 		workerDone: make(chan struct{}), drained: drained,
+		replays: make(map[conversationProjectionOffer]conversationReplay),
 	}
 	go p.run()
 	return p
 }
 
-// projectConversation replays one conversation from its first turn. It keeps no mark: the
-// decision is written onto a user row after that row's own offer, and the sink's watermark
-// is written before the turns of the same Apply, so neither bounds what is already there.
-// A replay of unchanged turns re-embeds nothing (prd.md §10, 2026-12-11).
+// projectConversation replays one conversation from where its last replay left it, or
+// from its first turn after a restart (prd.md §10, 2026-12-11). Each applied page moves
+// that start, so a retry resumes rather than restarting at seq 0.
 func (p *ConversationProjector) projectConversation(ctx context.Context, identityID, conversationID string) error {
 	if err := p.validate(identityID); err != nil {
 		return err
 	}
-	page := func(ctx context.Context, after conversations.ProjectionCursor) ([]conversations.ProjectionTurn, conversations.ProjectionCursor, error) {
-		return p.source.ListConversationProjectionTurns(ctx, identityID, conversationID, after, p.pageSize)
+	if strings.TrimSpace(conversationID) == "" {
+		return fmt.Errorf("runner: conversation projection requires conversation id")
 	}
-	if err := p.replay(ctx, identityID, page); err != nil {
+	key := conversationProjectionOffer{identityID: identityID, conversationID: conversationID}
+	p.write.Lock()
+	start := conversations.ProjectionCursor{ConversationID: conversationID, Seq: p.replays[key].from() - 1}
+	p.write.Unlock()
+	page := func(ctx context.Context, after conversations.ProjectionCursor) ([]conversations.ProjectionTurn, conversations.ProjectionCursor, error) {
+		return p.source.ListConversationProjectionTurns(ctx, identityID, conversationID, after.Seq, p.pageSize)
+	}
+	applied := func(turns []conversations.ProjectionTurn) {
+		p.writes++
+		replay := p.replays[key]
+		replay.written = p.writes
+		for _, turn := range turns {
+			replay.lastSeq = max(replay.lastSeq, turn.Seq)
+			if turn.Role == "user" {
+				replay.lastUserSeq = max(replay.lastUserSeq, turn.Seq)
+			}
+		}
+		p.replays[key] = replay
+	}
+	if err := p.replay(ctx, identityID, start, page, applied); err != nil {
 		return fmt.Errorf("runner: project conversation: %w", err)
 	}
 	return nil
 }
 
-// replay applies every page from the start, until a page reads no row. A page whose rows
-// were all ineligible still moves the cursor, so it does not end the replay.
+// replay applies every page after start, until a page reads no row. A page whose rows were
+// all ineligible still moves the cursor, so it does not end the replay. applied runs under
+// the write lock once its page is in the graph.
 func (p *ConversationProjector) replay(
 	ctx context.Context,
 	identityID string,
+	cursor conversations.ProjectionCursor,
 	page projectionPage,
+	applied func([]conversations.ProjectionTurn),
 ) error {
-	cursor := conversations.ProjectionCursor{}
 	for {
 		turns, next, err := page(ctx, cursor)
 		if err != nil {
@@ -141,11 +190,28 @@ func (p *ConversationProjector) replay(
 			}
 			return nil
 		}
-		if err := p.applyTurns(ctx, identityID, turns); err != nil {
+		if err := p.applyPage(ctx, identityID, turns, applied); err != nil {
 			return err
 		}
 		cursor = next
 	}
+}
+
+func (p *ConversationProjector) applyPage(
+	ctx context.Context,
+	identityID string,
+	turns []conversations.ProjectionTurn,
+	applied func([]conversations.ProjectionTurn),
+) error {
+	p.write.Lock()
+	defer p.write.Unlock()
+	if err := p.applyTurns(ctx, identityID, turns); err != nil {
+		return err
+	}
+	if applied != nil {
+		applied(turns)
+	}
+	return nil
 }
 
 func (p *ConversationProjector) applyTurns(
@@ -279,6 +345,9 @@ func (p *ConversationProjector) Reconcile(ctx context.Context, identityID string
 	if err := p.validate(identityID); err != nil {
 		return err
 	}
+	p.write.Lock()
+	started := p.writes
+	p.write.Unlock()
 	live := make(map[string]struct{})
 	page := func(ctx context.Context, after conversations.ProjectionCursor) ([]conversations.ProjectionTurn, conversations.ProjectionCursor, error) {
 		turns, next, err := p.source.ListProjectionTurns(ctx, identityID, after, p.pageSize)
@@ -287,7 +356,7 @@ func (p *ConversationProjector) Reconcile(ctx context.Context, identityID string
 		}
 		return turns, next, err
 	}
-	if err := p.replay(ctx, identityID, page); err != nil {
+	if err := p.replay(ctx, identityID, conversations.ProjectionCursor{}, page, nil); err != nil {
 		return fmt.Errorf("runner: reconcile conversation projection: %w", err)
 	}
 	if tombstones, ok := p.source.(conversationProjectionTombstoneSource); ok {
@@ -295,11 +364,26 @@ func (p *ConversationProjector) Reconcile(ctx context.Context, identityID string
 			return err
 		}
 	}
-	liveIDs := make([]string, 0, len(live))
-	for conversationID := range live {
-		liveIDs = append(liveIDs, conversationID)
+	return p.prune(ctx, identityID, live, started)
+}
+
+// prune removes the graph's conversations the replay did not read. One the worker wrote
+// after the replay started may be newer than that read, so it stays until the next
+// reconcile; a pruned one loses its replay start, and its next offer replays it whole.
+func (p *ConversationProjector) prune(ctx context.Context, identityID string, live map[string]struct{}, started uint64) error {
+	p.write.Lock()
+	defer p.write.Unlock()
+	for key, replay := range p.replays {
+		if _, ok := live[key.conversationID]; ok || key.identityID != identityID {
+			continue
+		}
+		if replay.written > started {
+			live[key.conversationID] = struct{}{}
+			continue
+		}
+		delete(p.replays, key)
 	}
-	slices.Sort(liveIDs)
+	liveIDs := slices.Sorted(maps.Keys(live))
 	if err := p.sink.PruneConversationProjections(ctx, identityID, liveIDs); err != nil {
 		return fmt.Errorf("runner: prune conversation projections: %w", err)
 	}
@@ -343,6 +427,9 @@ func (p *ConversationProjector) DeleteConversation(ctx context.Context, identity
 	if strings.TrimSpace(conversationID) == "" {
 		return fmt.Errorf("runner: delete conversation projection requires conversation id")
 	}
+	p.write.Lock()
+	defer p.write.Unlock()
+	delete(p.replays, conversationProjectionOffer{identityID: identityID, conversationID: conversationID})
 	return p.sink.DeleteConversationProjection(ctx, identityID, conversationID)
 }
 
@@ -351,6 +438,11 @@ func (p *ConversationProjector) DeleteIdentity(ctx context.Context, identityID s
 	if err := p.validate(identityID); err != nil {
 		return err
 	}
+	p.write.Lock()
+	defer p.write.Unlock()
+	maps.DeleteFunc(p.replays, func(key conversationProjectionOffer, _ conversationReplay) bool {
+		return key.identityID == identityID
+	})
 	return p.sink.DeleteIdentityConversationProjections(ctx, identityID)
 }
 

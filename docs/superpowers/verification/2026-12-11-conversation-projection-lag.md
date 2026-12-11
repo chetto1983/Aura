@@ -56,15 +56,37 @@ FAIL	github.com/chetto1983/aura/internal/runner	0.044s
 ## The design
 
 An offer names the conversation, `OfferConversation(identityID, conversationID)`, and the worker
-replays that whole conversation from seq 0, paged to exhaustion, through the conversation-scoped
-read `ListConversationProjectionTurns`: the same SQL as `ListProjectionTurns`, with the
-conversation as an optional bound. No mark is kept.
+replays that conversation, paged to exhaustion, through the conversation-scoped read
+`ListConversationProjectionTurns`: the same SQL as `ListProjectionTurns`, with
+`t.conversation_id = $5 AND t.seq > $3` composed in.
 
-- **Why no mark.** The two candidates both fail. The sink's `projected_through_seq` is written
-  before the turns of the same Apply (`internal/arcadedb/memory_conversation.go`), so a half-failed
-  Apply has already advanced it, and a retry from it would skip the failed turns. An in-memory mark
-  past the user row misses the decision written after its offer (above). With no mark, a failed
-  write, a restart and two racing offers all reduce to the same idempotent replay.
+- **Where a replay starts.** The projector remembers, per conversation it wrote, the last user
+  seq and the last seq (`conversationReplay`, `internal/runner/runner_memory_projection.go`). The
+  next replay starts at the last user turn, because its decision is written after its own offer
+  (above); a conversation with no user turn starts after its last seq. Each applied page moves
+  that start, so a retry after a failed page resumes. After a restart the map is empty and the
+  first offer replays from seq 1. Runs on one thread hold its lock (`ErrThreadBusy`,
+  `internal/runner/runner_session.go`), so no second user turn lands before the first one's
+  decision. The sink's `projected_through_seq` is not used as the start: it
+  is the graph's claim for the offload pointer, and the user row's rewrite sits below it.
+- **The bound is composed, not optional.** Measured 2026-12-11 on the disposable PostgreSQL 18.7
+  with 12000 probe turns, `EXPLAIN (GENERIC_PLAN)`, the plan pgx's statement cache settles on:
+  the optional form `($5::uuid IS NULL OR t.conversation_id = $5)` gave a `Seq Scan` over every
+  turn; the composed form gave `Index Scan using conversation_turns_pkey`, `Index Cond:
+  ((conversation_id = $5) AND (seq > $3))`.
+- **One write lock.** The worker's pages, the reconcile's pages, its prune and the deletes run
+  under one mutex. Without it, a prune landing inside a page the worker applies deletes the
+  `Conversation` vertex, and the rest of the page re-creates turns with no vertex; the prune finds
+  conversations by their vertex, so a hard-deleted conversation stayed recallable for good.
+- **A reconcile spares what the worker wrote after its replay started.** Each worker page bumps a
+  counter and stamps its conversation. The prune keeps a conversation absent from the replay's
+  read if its stamp is newer than the replay's start, and the next reconcile judges it.
+- **The watermark only rises, after the turns.** `ApplyConversationProjection` now upserts the
+  vertex without `projected_through_seq`, writes the turns, then runs `UPDATE Conversation SET
+  projected_through_seq = max(ifnull(projected_through_seq, 0), :projected_through_seq)`. The
+  two-argument `max()` is not the aggregate (ArcadeDB docs, `sql-functions.adoc`, `max()`),
+  checked live on 26.12.1. A failed turn write claims nothing, and a replay of an earlier page
+  cannot lower the claim.
 - **What a replay costs.** Measured 2026-12-11 on this dev host's `aura-arcadedb` (26.12.1, a
   disposable database, no embedder), `ApplyConversationProjection` of a conversation already
   projected and unchanged, three runs each:
@@ -76,10 +98,12 @@ conversation as an optional bound. No mark is kept.
   | 200 | 789 ms | 542-584 ms | 4.4 ms |
 
   About 2.8 ms per turn, all of it the four commands per turn; an unchanged content hash is not
-  embedded again. The minute reconcile already pays that for every conversation of the identity,
-  every minute.
-- **The full reconcile** is unchanged: the repair path for crashes, outages, deletes and the
-  teacher's later labels. The identity-wide cursor had no other reader and is removed.
+  embedded again. An offer after the first one replays only the rows from the last user turn,
+  usually two or three, in the range of the one-turn tail column. The first offer after a boot
+  replays the whole conversation, about 2.8 ms per turn of its length.
+- **The full reconcile** still replays every turn and prunes: the repair path for crashes,
+  outages, deletes and the teacher's later labels; only its prune now spares the worker's newer
+  writes. The identity-wide cursor had no other reader and is removed.
 
 ## Tests
 
@@ -100,12 +124,27 @@ Run in WSL on 2026-12-11. The `db_integration` tier ran against a disposable Pos
   - offers without an identity or a conversation are refused, and an empty conversation's offer
     writes nothing;
   - two goroutines offering the same conversation, a third appending, and five concurrent
-    reconciles, under `-race`: every turn in the graph once, embedded once. Run 2000 times with
-    no failure, once the chat's first turn exists before the first reconcile (see the prune
-    window below).
-- **Existing unit tests adapted:** two queued offers for one conversation now write seq 1 and 2
-  twice (`[1 2 1 2]`), embedded once each; the post-commit test counts one offer per eligible
-  commit from the offer's first page, not one source call per offer.
+    reconciles, under `-race`, with the chat's turns appended while the reconciles run:
+    every turn in the graph once, embedded once. Run 2000 times with no failure.
+- **Unit, `internal/runner`** (`runner_memory_projection_write_test.go`), the review's findings:
+  - `TestConversationProjectionPruneNeverLandsInsideAnApply`: a sink that sleeps inside each
+    Apply and Prune counts the calls that overlap; zero across offers racing reconciles;
+  - `TestConversationProjectionReconcileSparesAConversationTheWorkerWroteMeanwhile`: a reconcile
+    held after its read, an offer writing a new conversation, then the prune: the turn stays;
+  - `TestConversationProjectionOfferReplaysFromTheLastUserTurn`: a chat of user 1, answer 2,
+    user 3, answer 4, and a digest of two assistant turns, each offered once; then a new user 5
+    and a new digest turn 3. The second offers write `[3 4 5 3]`: the chat from its last user
+    turn, the digest only its new turn.
+- **Unit, `internal/arcadedb`**: `TestConversationProjectionRaisesTheWatermarkOnlyAfterItsTurns`,
+  an HTTP server that fails the turn write: no statement carrying `projected_through_seq` is sent.
+  Its RED was reasoned, not run: the old upsert carried the watermark ahead of the turns.
+- **`arcadedb_integration`, `internal/arcadedb`**:
+  `TestProjectedThroughSeqNeverDropsWhenAnEarlierPageIsReplayed` on 26.12.1: pages `{1,2,3}`,
+  `{4,5,6}`, then `{1,2,3}` again; the watermark reads 3, 6, 6.
+- **Existing unit tests adapted:** two queued offers for one conversation write `[1 2 2]` (the
+  second starts at the user turn, seq 2 here), embedded once each; the post-commit test counts
+  one offer per eligible commit from the offer's first page; the tracer expects six commands,
+  the watermark last.
 - **`db_integration`, `internal/conversations`** (`store_projection_integration_test.go`): the
   conversation-scoped read returns only its conversation's user and answer turns (seqs 1, 4, 5;
   not the tool call or the tool result), the spilled turn's sidecar content, and a secret
@@ -128,6 +167,23 @@ go test -race -count=1 ./internal/runner/ ./internal/conversations/ ./cmd/aura/ 
 go test -tags db_integration -race -count=1 ./internal/conversations/                    ok
 go test -tags "db_integration arcadedb_integration" -race -count=1 ./internal/runner/    ok
 golangci-lint run ./internal/runner/ ./internal/conversations/ ./cmd/aura/              0 issues
+
+review fixes, RED before each fix:
+--- FAIL: TestProjectedThroughSeqNeverDropsWhenAnEarlierPageIsReplayed
+    watermark after page [1 2 3] = 3, want 6
+--- FAIL: TestConversationProjectionPruneNeverLandsInsideAnApply
+    192 graph writes ran inside another
+--- FAIL: TestConversationProjectionReconcileSparesAConversationTheWorkerWroteMeanwhile
+    turn 1 of 01a26e4b-7c3d-7f00-8a00-000000000001 is not in the graph
+--- FAIL: TestConversationProjectionOfferReplaysFromTheLastUserTurn
+    second offers wrote seqs [1 2 3 4 5 1 2 3], want [3 4 5 3]
+after the fixes:
+go test -race -count=1 ./internal/runner/ ./internal/conversations/ ./internal/arcadedb/ ./cmd/aura/   ok x4
+go test -race -count=2000 -run TestConversationProjectionOffersRacingEachOtherAndReconcile ./internal/runner/  ok
+go test -tags arcadedb_integration -race -count=1 -run "TestProjectedThroughSeq|ConversationProjection" ./internal/arcadedb/  ok
+go test -tags db_integration -race -count=1 ./internal/conversations/                    ok
+go test -tags "db_integration arcadedb_integration" -race -count=1 ./internal/runner/    ok
+golangci-lint run (plain and with both tags) ./internal/runner/ ./internal/conversations/ ./internal/arcadedb/  0 issues
 ```
 
 ## Live on the lab VM
@@ -138,23 +194,24 @@ Left to the controller's run.
 
 - The lag on the VM after the fix: the cost table is this dev host's, without an embedder or the
   VM's load.
-- The cost of a replay for a conversation of thousands of turns: linear by the table, not measured.
+- The first replay after a boot of a conversation of thousands of turns: about 2.8 ms per turn by
+  the table, linear, not measured at that size. It is resumable page by page, and later offers
+  start at the last user turn.
 - That nothing else delays a turn: the queue is still one worker, and a full queue still falls back
-  to the minute reconcile.
-- Races the next offer or the minute reconcile repairs, which the offer now reaches more often
-  because it always writes:
-  - **A delete.** An offer that reads a conversation just before its delete can write it back to
-    the graph until the next reconcile's tombstone pass.
-  - **A new conversation during a reconcile.** A reconcile that read its pages before the
-    conversation's first turn leaves it out of its live set. `PruneConversationProjections`
-    (`internal/arcadedb/memory_conversation.go`) then deletes the vertex and the turns an offer
-    wrote meanwhile, vectors included. The next offer writes them and embeds them again, and the
-    unit race test showed it 3 times in 1000 before its chat was seeded ahead of the first
-    reconcile.
-- **The watermark dips during a replay of more than one page.** `ApplyConversationProjection` sets
-  `projected_through_seq` to the highest seq of the page it is handed
-  (`internal/arcadedb/memory_conversation.go`, the upsert before the turns). A conversation over
-  one page (100 eligible turns) therefore reads a lower watermark until its last page lands. The
-  run that just offered its user turn reads it right after (`internal/runner/runner.go`,
-  `cfg.ProjectedThroughSeq`). It under-claims, which is the safe direction, and the minute
-  reconcile already did the same at its page boundaries; the offer makes it more frequent.
+  to the minute reconcile. A worker page now also waits for a reconcile page or prune that holds
+  the write lock.
+- Write conflicts with ArcadeDB writers other than the projector: the lock serializes only the
+  worker and the reconcile of one process; a conflict there still costs one of the offer's three
+  attempts.
+- **A delete's window.** An offer that read a conversation just before its delete, soft or hard,
+  can write it back after the delete. With the write lock the vertex and its turns land together,
+  so the prune of the first reconcile that starts after that write removes both: about one
+  reconcile interval, not for good. A hard delete leaves no tombstone; the prune, which finds
+  conversations by their vertex, is what removes it.
+- **A new conversation during a reconcile** is no longer pruned: the worker's stamp is newer than
+  the replay's start, so the prune spares it and the next reconcile reads it. The unit race test
+  that showed the deletion 3 times in 1000 runs unseeded, 2000 times, with no failure.
+- **The watermark** no longer dips during a multi-page replay: it is raised after the turns and
+  never lowered, measured live above. A prune can still land between two pages of a replay, only
+  for a conversation its own read found deleted; the next reconcile removes what the later pages
+  wrote.

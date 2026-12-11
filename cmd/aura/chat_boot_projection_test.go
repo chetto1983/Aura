@@ -24,8 +24,7 @@ func (emptyProjectionSource) ListProjectionTurns(
 func (emptyProjectionSource) ListConversationProjectionTurns(
 	context.Context,
 	string, string,
-	conversations.ProjectionCursor,
-	int,
+	int, int,
 ) ([]conversations.ProjectionTurn, conversations.ProjectionCursor, error) {
 	return nil, conversations.ProjectionCursor{}, nil
 }

@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -62,9 +63,9 @@ func TestConversationProjectionTracer(t *testing.T) {
 	if err := projector.projectConversation(context.Background(), "identity-a", "conversation-1"); err != nil {
 		t.Fatalf("projectConversation: %v", err)
 	}
-	if commandCount != 5 {
+	if commandCount != 6 {
 		t.Fatalf("ArcadeDB commands = %d, want conversation upsert, turn upsert (vector cleared in the same"+
-			" statement), HAS_TURN, NEXT_TURN, INITIATED_BY", commandCount)
+			" statement), HAS_TURN, NEXT_TURN, INITIATED_BY, then the watermark", commandCount)
 	}
 	if turnParams["content"] != content || turnParams["source_ref"] != "postgres://conversation/conversation-1/turn/1" {
 		t.Fatalf("turn upsert lost content/provenance: %v", turnParams)
@@ -99,8 +100,8 @@ func TestConversationProjectionReconcileRepairsRestartGapAndEdit(t *testing.T) {
 	}
 }
 
-// Each offer replays its whole conversation, so two offers write seq 1 and 2 twice, each
-// time in seq order; the graph keeps one record per turn and embeds each once.
+// The first offer retries its failed page; the second replays from the last user turn the
+// first wrote (seq 2). The graph keeps one record per turn and embeds each once.
 func TestConversationProjectionQueueRetriesAndFlushesInOrder(t *testing.T) {
 	source := &reconciliationProjectionSource{turns: []conversations.ProjectionTurn{
 		testProjectionTurn(1, "first committed turn"),
@@ -129,8 +130,8 @@ func TestConversationProjectionQueueRetriesAndFlushesInOrder(t *testing.T) {
 	if projector.OfferConversation("identity-a", "conversation-1") {
 		t.Fatal("closed projector accepted work")
 	}
-	if got := sink.order; len(got) != 4 || got[0] != 1 || got[1] != 2 || got[2] != 1 || got[3] != 2 {
-		t.Fatalf("projection order = %v, want [1 2 1 2]", got)
+	if got := sink.order; !slices.Equal(got, []int{1, 2, 2}) {
+		t.Fatalf("projection order = %v, want [1 2 2]", got)
 	}
 	if len(sink.turns) != 2 || sink.embeds[projectionSinkKey("identity-a", "conversation-1", 1)] != 1 ||
 		sink.embeds[projectionSinkKey("identity-a", "conversation-1", 2)] != 1 {

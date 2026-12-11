@@ -35,9 +35,9 @@ func appendProjectionTurn(t *testing.T, s *Store, p AppendTurnParams) {
 func listConversationProjection(t *testing.T, s *Store, conversationID string, limit int) []ProjectionTurn {
 	t.Helper()
 	var out []ProjectionTurn
-	after := ProjectionCursor{}
+	after := ProjectionCursor{ConversationID: conversationID}
 	for {
-		turns, next, err := s.ListConversationProjectionTurns(ownerCtx(), localID, conversationID, after, limit)
+		turns, next, err := s.ListConversationProjectionTurns(ownerCtx(), localID, conversationID, after.Seq, limit)
 		if err != nil {
 			t.Fatalf("ListConversationProjectionTurns: %v", err)
 		}
@@ -124,7 +124,7 @@ func TestListConversationProjectionTurnsReadsNothingItMustNotProject(t *testing.
 		}
 	}
 	for _, id := range []string{"", "not-a-uuid"} {
-		if _, _, err := s.ListConversationProjectionTurns(ownerCtx(), localID, id, ProjectionCursor{}, 10); err == nil {
+		if _, _, err := s.ListConversationProjectionTurns(ownerCtx(), localID, id, 0, 10); err == nil {
 			t.Errorf("conversation id %q read without an error, want a refusal rather than the identity's turns", id)
 		}
 	}

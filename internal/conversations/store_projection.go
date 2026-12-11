@@ -66,30 +66,60 @@ func (s *Store) ListProjectionTurns(
 	after ProjectionCursor,
 	limit int,
 ) ([]ProjectionTurn, ProjectionCursor, error) {
-	return s.listProjectionTurns(ctx, identityID, pgtype.UUID{}, after, limit)
+	return s.listProjectionTurns(ctx, identityID, after, limit, projectionTurnsSelect+projectionTurnsOrder)
 }
 
-// ListConversationProjectionTurns is ListProjectionTurns bounded to one conversation.
+// ListConversationProjectionTurns is ListProjectionTurns bounded to one conversation's turns
+// after afterSeq.
 func (s *Store) ListConversationProjectionTurns(
 	ctx context.Context,
 	identityID, conversationID string,
-	after ProjectionCursor,
-	limit int,
+	afterSeq, limit int,
 ) ([]ProjectionTurn, ProjectionCursor, error) {
+	after := ProjectionCursor{ConversationID: conversationID, Seq: afterSeq}
 	conversationUUID, err := db.ParseUUID("conversation_id", conversationID)
 	if err != nil {
 		return nil, after, fmt.Errorf("list conversation projection turns: %w", err)
 	}
-	return s.listProjectionTurns(ctx, identityID, conversationUUID, after, limit)
+	return s.listProjectionTurns(ctx, identityID, after, limit,
+		projectionTurnsSelect+projectionConversationBound+projectionTurnsOrder, conversationUUID)
 }
 
-// listProjectionTurns reads every conversation of the identity when conversation is NULL.
+// The two reads share one statement body. The conversation bound is a statement of its
+// own, not a NULL-able parameter: under a generic plan `($5 IS NULL OR id = $5)` scanned
+// every turn in the table, measured with EXPLAIN (GENERIC_PLAN) on PostgreSQL 18
+// (prd.md §10, 2026-12-11), while `id = $5 AND seq > $3` is a primary-key range.
+const (
+	projectionTurnsSelect = `
+SELECT c.identity_id::text, t.conversation_id::text, t.seq, t.role,
+       COALESCE(t.content, ''), COALESCE(t.content_sidecar_path, ''), t.created_at,
+       t.recall_context_key, t.reasoning_effort, t.reasoning_effort_requested,
+       t.reasoning_effort_source, t.reasoning_effort_route_key,
+       t.reasoning_effort_policy_version, t.reasoning_effort_origin_ref
+  FROM aura.conversation_turns AS t
+  JOIN aura.conversations AS c ON c.id = t.conversation_id
+ WHERE c.identity_id = $1
+   AND c.status <> 'deleted'
+   AND (t.conversation_id::text > $2 OR
+        (t.conversation_id::text = $2 AND t.seq > $3))
+   AND t.role IN ('user', 'assistant')
+   AND t.tool_call_id IS NULL
+   AND t.tool_calls IS NULL
+   AND (NULLIF(BTRIM(t.content), '') IS NOT NULL OR t.content_sidecar_path IS NOT NULL)`
+	projectionConversationBound = `
+   AND t.conversation_id = $5 AND t.seq > $3`
+	projectionTurnsOrder = `
+ ORDER BY t.conversation_id::text, t.seq
+ LIMIT $4`
+)
+
 func (s *Store) listProjectionTurns(
 	ctx context.Context,
 	identityID string,
-	conversation pgtype.UUID,
 	after ProjectionCursor,
 	limit int,
+	query string,
+	bound ...any,
 ) ([]ProjectionTurn, ProjectionCursor, error) {
 	identityUUID, err := db.ParseUUID("identity_id", identityID)
 	if err != nil {
@@ -102,25 +132,8 @@ func (s *Store) listProjectionTurns(
 	out := make([]ProjectionTurn, 0, limit)
 	next := after
 	err = db.WithIdentityTxRaw(ctx, s.pool, identityID, func(tx pgx.Tx) error {
-		rows, queryErr := tx.Query(ctx, `
-SELECT c.identity_id::text, t.conversation_id::text, t.seq, t.role,
-       COALESCE(t.content, ''), COALESCE(t.content_sidecar_path, ''), t.created_at,
-       t.recall_context_key, t.reasoning_effort, t.reasoning_effort_requested,
-       t.reasoning_effort_source, t.reasoning_effort_route_key,
-       t.reasoning_effort_policy_version, t.reasoning_effort_origin_ref
-  FROM aura.conversation_turns AS t
-  JOIN aura.conversations AS c ON c.id = t.conversation_id
- WHERE c.identity_id = $1
-   AND c.status <> 'deleted'
-   AND ($5::uuid IS NULL OR t.conversation_id = $5)
-   AND (t.conversation_id::text > $2 OR
-        (t.conversation_id::text = $2 AND t.seq > $3))
-   AND t.role IN ('user', 'assistant')
-   AND t.tool_call_id IS NULL
-   AND t.tool_calls IS NULL
-   AND (NULLIF(BTRIM(t.content), '') IS NOT NULL OR t.content_sidecar_path IS NOT NULL)
- ORDER BY t.conversation_id::text, t.seq
- LIMIT $4`, identityUUID, after.ConversationID, after.Seq, limit, conversation)
+		args := append([]any{identityUUID, after.ConversationID, after.Seq, limit}, bound...)
+		rows, queryErr := tx.Query(ctx, query, args...)
 		if queryErr != nil {
 			return fmt.Errorf("query projection turns: %w", queryErr)
 		}
