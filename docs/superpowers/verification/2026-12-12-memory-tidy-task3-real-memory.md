@@ -63,7 +63,8 @@ The rules missed one longer form, and they have no debris check.
 ## Decision
 
 The operator was offered a second trial, with defects of their own, or the weekly schedule, and
-took neither (2026-12-12). No weekly job exists, and the skill stays available on request.
+took neither (2026-12-12). Later that day they asked for the weekly tidy as a hidden system job, on
+by default: `specs/2026-12-12-memory-tidy-system-job-design.md`.
 
 ## What this does not prove
 

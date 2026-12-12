@@ -266,8 +266,10 @@ settle Task 4's verdict.
 **Closed without a verdict on 2026-12-12.** Asked to choose between a second trial, with defects of
 their own, and the weekly schedule, the operator took neither and left things as they are. No
 weekly job exists. The skill stays, for a tidy asked for in chat. BASELINE OR DROP is still
-unsettled, so a weekly job needs an out-of-sample run first. The steps below are the plan as
-written.
+unsettled. The steps below are the plan as written.
+
+Later the same day the operator asked for the weekly tidy as a hidden system job, on by default:
+`specs/2026-12-12-memory-tidy-system-job-design.md`.
 
 - **If the model pass won:**
   - [ ] The operator schedules the tidy on the real memory from a cockpit turn.
