@@ -32,6 +32,13 @@ vi.mock('../governanceApi', () => ({
   editSchedulerTask: (id: string, req: unknown) => editSchedulerTask(id, req),
 }));
 
+const fetchMemoryTidy = vi.fn();
+
+vi.mock('../memoryTidyApi', () => ({
+  fetchMemoryTidy: () => fetchMemoryTidy() as Promise<unknown>,
+  setMemoryTidy: vi.fn(),
+}));
+
 const { SchedulerBoard } = await import('../SchedulerBoard');
 
 const TASK_ID = '11111111-1111-1111-1111-111111111111';
@@ -92,6 +99,7 @@ describe('SchedulerBoard (GOV-03)', () => {
   beforeEach(() => {
     fetchSchedulerTasks.mockReset();
     fetchSchedulerRuns.mockReset();
+    fetchMemoryTidy.mockReset().mockResolvedValue(null);
     runSchedulerTask.mockClear();
     cancelSchedulerTask.mockClear();
     editSchedulerTask.mockClear();
@@ -223,6 +231,26 @@ describe('SchedulerBoard (GOV-03)', () => {
     await waitFor(() => {
       expect(screen.getByText('No scheduled tasks')).toBeTruthy();
     });
+  });
+
+  it.each([
+    ['under the list', TASKS, '1 scheduled'],
+    ['under the empty state', [], 'No scheduled tasks'],
+  ])('keeps the memory tidy’s switch %s, outside the count', async (_where, tasks, shown) => {
+    fetchSchedulerTasks.mockResolvedValue(tasks);
+    fetchMemoryTidy.mockResolvedValue({
+      enabled: false,
+      next_run_at: null,
+      last_run_failed: false,
+    });
+
+    render(<SchedulerBoard />, {
+      wrapper: ({ children }) => <Wrapper qc={client()}>{children}</Wrapper>,
+    });
+
+    expect(await screen.findByRole('switch', { name: 'Memory tidy' })).toBeInTheDocument();
+    expect(screen.getByText(shown)).toBeInTheDocument();
+    expect(screen.queryAllByRole('listitem')).toHaveLength(tasks.length);
   });
 
   it('renders a visible auth-error when the task fetch 401s', async () => {

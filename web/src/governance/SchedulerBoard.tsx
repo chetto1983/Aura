@@ -6,6 +6,7 @@ import type { TFunction } from 'i18next';
 import { Spinner } from '../components/Spinner';
 import { BoardLayout } from './BoardLayout';
 import { BoardStateView, boardStatus } from './governanceView';
+import { MemoryTidyRow } from './MemoryTidyRow';
 import { TaskRunHistory } from './TaskRunHistory';
 import { SchedulerEditDialog } from './SchedulerEditDialog';
 import { readSchedule } from './scheduleForm';
@@ -26,7 +27,8 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 // (green=active, amber pulsing=awaiting approval, steady amber=paused), the task's name, what it
 // does, and when it runs, in words and on the task's own clock, with the operator verbs (run /
 // pause / resume / edit / delete) underneath. The server leaves the system's own tasks out, the
-// backups included. Selecting a row opens its run history.
+// backups included; the one a person decides on, the memory tidy, is a switch under the list, and
+// under the empty state too. Selecting a row opens its run history.
 
 // ledClass + chipClass map a status to its control-panel color: active is a steady green,
 // awaiting-approval an amber that pulses for attention, paused a steady amber, anything else a
@@ -286,39 +288,49 @@ export function SchedulerBoard() {
           );
         })}
       </ul>
+      <MemoryTidyRow />
     </div>
   );
 
   return (
     <>
-      <BoardStateView
-        status={status}
-        emptyHeading={t('governance.scheduler.emptyHeading')}
-        emptyBody={t('governance.scheduler.emptyBody')}
-        onRetry={() => {
-          void tasks.refetch();
-        }}
-      >
-        <BoardLayout
-          master={master}
-          detail={
-            selectedTask !== undefined ? (
-              <TaskRunHistory
-                task={selectedTask}
-                onClose={() => {
-                  setSelected(undefined);
-                }}
-              />
-            ) : undefined
-          }
-          detailOpen={selectedTask !== undefined}
-          onCloseDetail={() => {
-            setSelected(undefined);
-          }}
-          restoreFocusRef={restoreFocusRef}
-          detailLabel={t('governance.detailEmpty')}
-        />
-      </BoardStateView>
+      <div className="flex h-full min-h-0 flex-col">
+        <div className="min-h-0 flex-1">
+          <BoardStateView
+            status={status}
+            emptyHeading={t('governance.scheduler.emptyHeading')}
+            emptyBody={t('governance.scheduler.emptyBody')}
+            onRetry={() => {
+              void tasks.refetch();
+            }}
+          >
+            <BoardLayout
+              master={master}
+              detail={
+                selectedTask !== undefined ? (
+                  <TaskRunHistory
+                    task={selectedTask}
+                    onClose={() => {
+                      setSelected(undefined);
+                    }}
+                  />
+                ) : undefined
+              }
+              detailOpen={selectedTask !== undefined}
+              onCloseDetail={() => {
+                setSelected(undefined);
+              }}
+              restoreFocusRef={restoreFocusRef}
+              detailLabel={t('governance.detailEmpty')}
+            />
+          </BoardStateView>
+        </div>
+        {status === 'empty' ? (
+          <div className="mx-auto w-full max-w-md">
+            <MemoryTidyRow />
+          </div>
+        ) : null}
+      </div>
 
       {editing !== null && (
         <SchedulerEditDialog

@@ -34,6 +34,15 @@ export const schedulerEn = {
     weekly: 'Every {{day}} at {{time}}',
   },
   next: 'next {{when}}',
+  memoryTidy: {
+    label: 'Memory tidy',
+    pitch:
+      'Every Sunday at 03:00 Aura tidies duplicates and muddled sentences in your memory. It deletes nothing, and writes to you only if something changed or it has a question.',
+    on: 'Every Sunday at 03:00 · next {{when}}',
+    failed: 'The last run failed.',
+    retries: 'Aura tries again at the next one.',
+    error: 'Could not save. Try again.',
+  },
   actions: {
     run: 'Run now',
     edit: 'Edit',
@@ -119,6 +128,15 @@ export const schedulerIt = {
     weekly: 'Ogni {{day}} alle {{time}}',
   },
   next: 'prossima {{when}}',
+  memoryTidy: {
+    label: 'Riordino della memoria',
+    pitch:
+      'Ogni domenica alle 03:00 Aura sistema doppioni e frasi confuse nella tua memoria. Non cancella nulla e ti scrive solo se cambia qualcosa o ha una domanda.',
+    on: 'Ogni domenica alle 03:00 · prossima {{when}}',
+    failed: 'L’ultima esecuzione non è riuscita.',
+    retries: 'Aura riprova alla prossima.',
+    error: 'Impossibile salvare. Riprova.',
+  },
   actions: {
     run: 'Esegui ora',
     edit: 'Modifica',
