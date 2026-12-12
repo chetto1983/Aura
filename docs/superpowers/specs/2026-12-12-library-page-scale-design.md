@@ -134,20 +134,24 @@ documents took about 2 s.
 ### Plan 2: count once per filter
 
 - `GET /api/documents` takes `counts`: `facets` (the default, so an open tab on the old page keeps
-  working), `total`, or `none`. Anything else is a 400. `ListQuery` carries the same choice.
+  working), `total`, `only` (the total and no rows), or `none`. Anything else is a 400. `ListQuery`
+  carries the same choice. `only` was added while writing plan 2: one row cost more than the count.
 - The page asks for `facets` when it does not hold the counts of the current filter, and for `none`
   otherwise. A write from the cockpit, a retry, or coming back to the page counts again. While the
   operator only turns pages, documents the ingest adds meanwhile show up in the rows before they
   show up in the total. A bulk edit is safe from that: the server already compares the count the
-  operator confirmed with its own and asks again when they differ.
-- The "Suggerimenti" number, the overview's two numbers and the custom-field counts ask for `total`.
-  So do the agent's listing and note filter. `total` is a `count(*)` under the same filter: it
-  needs no facet, so it has no incomplete answer to handle.
+  operator confirmed with its own and asks again when they differ. The values to clear come from the
+  counts, so selecting the whole filter counts again, and so does that second question.
+- The "Suggerimenti" number, the overview's inbox number and the custom-field counts ask for `only`.
+  The overview's recent list, the agent's listing and its note filter ask for `total`. Both are a
+  `count(*)` under the same filter: it needs no facet, so it has no incomplete answer to handle.
 - **Previous and next** come from `GET /api/documents/{id}/neighbors`, with the list's filter and
   sort. It answers the document's position in that list and the ids on either side, or nothing when
-  the filter no longer admits the document. Two reads, wherever the document is: how many documents
-  come before it, then the rows around that position. The order must
-  agree with the list's for equal names, equal dates and documents with no date.
+  the filter no longer admits the document. Aura first reads the list page the document was opened
+  from. Only when the document is not there does it count the documents before it and read the one on
+  either side. The order must agree with the list's for equal names, equal dates and documents with
+  no date. (Amended while writing plan 2: "two reads, wherever the document is" was three times
+  today's work for the usual case, and 20 people waited 31 s instead of 10.)
   `documentNeighbors.ts` stops paging through the list.
 - The counterparty menu draws every label. Plan 2 measures opening it with 5,000 in a real browser.
   If it takes more than 200 ms, it draws only the rows in view; the list and its search stay
@@ -199,7 +203,7 @@ bench is run by hand. CI gets no time limits, because its machines are shared.
 | Opening the page | 1.3 s, twice | 0.6 s, plus one total |
 | Turning a page or changing the sort | 1.3 to 1.6 s | 0.4 s |
 | Inbox | 3.8 s | 0.6 s |
-| Previous and next | at least one full list | 0.6 s, and 1 s from the middle of the list |
+| Previous and next | at least one full list | 0.6 s; in the middle of the list, what that page costs (1.6 s at 128,000 documents). From a copied link, 1 s once plan 3 is in |
 | Content, a common phrase on natural texts | measured first in plan 4 | half, and under 2 s |
 
 - Every view of the table above gives the same rows, order, total and counts as before the plan.
