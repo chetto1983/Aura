@@ -219,6 +219,12 @@ Read "Agreed with the operator", "Decisions" and "Acceptance" first.
 
 ## Task 3: The acceptance on a copy of the operator's memory
 
+**Done on 2026-12-12, in another form the operator chose that day**
+(`verification/2026-12-12-memory-tidy-task3-real-memory.md`). It ran on the operator's real
+memory, with planted facts deleted at the end, in place of a restored copy and the operator's own
+labels. The steps below are the plan as written. The result is therefore in-sample, so it does not
+settle Task 4's verdict.
+
 - [ ] **Step 1: Restore, measured first.**
   - Bring up a disposable Aura on the lab VM.
   - Restore the operator's latest hourly ArcadeDB backup into its operator identity's memory
@@ -235,7 +241,9 @@ Read "Agreed with the operator", "Decisions" and "Acceptance" first.
   3. `restore database mem_<its uuid> file:///home/arcadedb/backups/mem_<operator uuid>/<latest archive>`.
 
   The tenant user survives the drop, because its grant and its derived password are keyed by
-  the database name. The disposable Aura must run the production `AURA_EMBED_*`.
+  the database name. The disposable Aura must use the production embedding model, which is the
+  `AURA_EMBED_MODEL` row in `aura.settings`: on the VM the environment's `AURA_EMBED_*` still name
+  the local model.
 - [ ] **Step 2: Export and label.**
   - Export the copy, and run the baseline from the frozen SHA.
   - The operator labels a read-only export: the baseline's candidates plus their own additions.

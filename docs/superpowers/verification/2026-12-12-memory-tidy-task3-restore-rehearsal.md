@@ -63,7 +63,9 @@ The `[aura-misura]` writes were made on the copy, in `aura_e2e2`, which is dispo
 - **The same server and the same tenant secret.** If the VM's disposable Aura used another
   `AURA_ARCADEDB_TENANT_SECRET` it would not matter, since provisioning creates the user under
   the new secret. That case was not run.
-- **The same embedder.** The copy keeps the source's vectors. The disposable Aura must run the
-  production `AURA_EMBED_*` (fingerprint and revision). Under another embedder, recall searches
-  a space the vectors were not written in. This was not run.
+- **The same embedder.** The copy keeps the source's vectors. The disposable Aura must use the
+  production embedding model. Corrected the same day on the VM: that model is the
+  `AURA_EMBED_MODEL` row in `aura.settings`, and the environment's `AURA_EMBED_*` still name the
+  local one. Under another embedder, recall skips the vectors until the backfill rewrites them.
+  This was not run.
 - **Nothing about the tidy.** This step only shows that the copy is usable.
