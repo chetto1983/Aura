@@ -102,11 +102,15 @@ they are, predicate included.
 
 ## The report
 
-Your last message is the report, in the operator's language, at most 2,000 characters:
+Your last message is the report, in the operator's language, at most 2,000 characters.
+Write it for the person who reads their own memory, in everyday words and whole sentences.
+No `fact_key`, predicate name, tool name, count of what you read or limit you did not reach.
 
-1. **Changes**: one line each, before → after, with the `fact_key` it closed.
+1. **Changes**: one line each, what the memory said → what it says now. A predicate you moved is
+   the same fact, now filed like the others.
 2. **Questions**: the folds you did not make, the two current values, the debris.
-3. **Not read**: what `covered: false` left out, and the changes over the cap.
+3. **Not read**, only when something was left out: the rest of a `covered: false` digest, and the
+   changes over the cap.
 
 A clean memory is one line, unless the goal asks for another answer: "Memory checked, nothing
 to tidy."

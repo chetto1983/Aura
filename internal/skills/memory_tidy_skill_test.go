@@ -21,6 +21,8 @@ var memoryTidySkillMarkers = []string{
 	"2,000 characters",
 	"`covered: false`",
 	"never in a report",
+	"Write it for the person",
+	"No `fact_key`",
 	"unless the goal asks for another answer",
 	"Do not schedule a job for",
 	"### Duplicate entities",

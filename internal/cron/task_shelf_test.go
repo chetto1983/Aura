@@ -99,14 +99,14 @@ func TestATidysRecordIsSignedWithItsTitle(t *testing.T) {
 	t.Parallel()
 	run := newShelfRun()
 	run.dispatch(tidyTask(""), &tellingHandler{record: "Ho unito due voci."})
-	if got := run.appended[0].text; got != "Riordino della memoria\nHo unito due voci." {
+	if got := run.appended[0].text; got != "Riordino della memoria\n\nHo unito due voci." {
 		t.Errorf("record = %q", got)
 	}
 	untitled := tidyTask("")
 	untitled.Payload = nil
 	run = newShelfRun()
 	run.dispatch(untitled, &tellingHandler{record: "Ho unito due voci."})
-	if got := run.appended[0].text; got != "[Scheduled task memory_tidy task-1]\nHo unito due voci." {
+	if got := run.appended[0].text; got != "[Scheduled task memory_tidy task-1]\n\nHo unito due voci." {
 		t.Errorf("record of a task with no title = %q", got)
 	}
 }

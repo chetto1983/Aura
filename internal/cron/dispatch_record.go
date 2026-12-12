@@ -91,9 +91,10 @@ func (d *Dispatch) steerToOrigin(task Task, text string) {
 // scheduledRecordText prefixes a record with its author, so a later turn reading the history
 // does not take the report for its own words. The id is whole: it is what task action=history
 // takes, and a UUIDv7's first characters are only its timestamp, shared by a task and the one
-// that replaced it a minute later.
+// that replaced it a minute later. The blank line keeps the two apart where the record is shown:
+// Markdown joins one line to the next.
 func scheduledRecordText(task Task, text string) string {
-	return scheduledAuthor(task) + "\n" + text
+	return scheduledAuthor(task) + "\n\n" + text
 }
 
 // scheduledAuthor is the line a record opens with. A memory tidy signs with its title: the person

@@ -7,7 +7,7 @@ import (
 )
 
 // reminderPrefix is the author line every record of task "task-1", a reminder, starts with.
-const reminderPrefix = "[Scheduled task reminder task-1]\n"
+const reminderPrefix = "[Scheduled task reminder task-1]\n\n"
 
 // fakeConversationRecorder captures what a finished run wrote back to the
 // conversation it was scheduled from.
@@ -37,7 +37,7 @@ func (f *fakeConversationRecorder) AppendReportTurn(_ context.Context, conversat
 	if f.err != nil {
 		return f.err
 	}
-	f.appended = append(f.appended, recordedTurn{conversationID: conversationID, text: author + "\n" + report + note, report: report, note: note})
+	f.appended = append(f.appended, recordedTurn{conversationID: conversationID, text: author + "\n\n" + report + note, report: report, note: note})
 	return nil
 }
 
@@ -121,7 +121,7 @@ func TestAgentJobRecordIsSteeredToItsConversation(t *testing.T) {
 	pub := &fakeReportSteerer{}
 	recorder := dispatchRecorded(t, KindAgentJob, pub)
 
-	want := "[Scheduled task agent_job 01a221d9-2502-7170-afd4-b4ae70dbd81c]\nNessuna anomalia rilevata"
+	want := "[Scheduled task agent_job 01a221d9-2502-7170-afd4-b4ae70dbd81c]\n\nNessuna anomalia rilevata"
 	if recorder.appended[0].text != want {
 		t.Fatalf("record = %q, want %q", recorder.appended[0].text, want)
 	}

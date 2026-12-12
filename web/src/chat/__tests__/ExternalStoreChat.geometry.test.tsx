@@ -115,6 +115,24 @@ describe('ExternalStoreChat message geometry', () => {
     ).toBe(false);
   });
 
+  it('numbers and bullets the lists of an answer', async () => {
+    renderMarkdownMessage(
+      ['1. Prima modifica.', '2. Seconda modifica.', '', 'Poi:', '', '- Un punto.'].join('\n'),
+    );
+
+    await screen.findByText('Prima modifica.');
+    const [numbered, bulleted] = screen.getAllByRole('list');
+    expect(numbered).toHaveClass('list-decimal');
+    expect(bulleted).toHaveClass('list-disc');
+  });
+
+  it('goes on counting in a list that a paragraph interrupts', async () => {
+    renderMarkdownMessage(['1. Prima.', '', 'Nel mezzo.', '', '2. Seconda.'].join('\n'));
+
+    await screen.findByText('Seconda.');
+    expect(screen.getAllByRole('list')[1]).toHaveAttribute('start', '2');
+  });
+
   it('keeps a quoted GFM table outside prose caps', async () => {
     renderMarkdownMessage(
       [

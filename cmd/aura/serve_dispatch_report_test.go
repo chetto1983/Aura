@@ -14,7 +14,7 @@ func TestAScheduledReportIsRecordedInItsLiveEnvelope(t *testing.T) {
 	note := "\n\nNot delivered via telegram: network down"
 	got := scheduledReportRecord("[Scheduled task agent_job t-1]", report, note)
 
-	if !strings.HasPrefix(got, "[Scheduled task agent_job t-1]\n"+`<tool_output source="`+steer.SourceScheduler+`" trust="untrusted" nonce="`) {
+	if !strings.HasPrefix(got, "[Scheduled task agent_job t-1]\n\n"+`<tool_output source="`+steer.SourceScheduler+`" trust="untrusted" nonce="`) {
 		t.Fatalf("record %q, want the author line, then the report in the scheduler envelope", got)
 	}
 	if strings.Contains(got, "<user_steer") || strings.Contains(got, "</tool_output> <user") {
@@ -24,7 +24,7 @@ func TestAScheduledReportIsRecordedInItsLiveEnvelope(t *testing.T) {
 	if !strings.HasSuffix(got, "\n</tool_output>"+note) {
 		t.Fatalf("record %q, want Aura's delivery note after the envelope", got)
 	}
-	if shown := agent.PlainRecord(got); shown != "[Scheduled task agent_job t-1]\n"+report+note {
+	if shown := agent.PlainRecord(got); shown != "[Scheduled task agent_job t-1]\n\n"+report+note {
 		t.Fatalf("a person reads %q", shown)
 	}
 }

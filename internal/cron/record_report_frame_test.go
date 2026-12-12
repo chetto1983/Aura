@@ -42,7 +42,7 @@ func TestAnAgentJobsDeliveryNoteStaysOutOfItsReport(t *testing.T) {
 	if len(recorder.appended) != 1 || recorder.appended[0].report != "report body" || recorder.appended[0].note != note {
 		t.Fatalf("recorded %+v, want the report and Aura's note apart", recorder.appended)
 	}
-	if len(pub.steered) != 1 || pub.steered[0].text != "[Scheduled task agent_job task-1]\nreport body"+note {
+	if len(pub.steered) != 1 || pub.steered[0].text != "[Scheduled task agent_job task-1]\n\nreport body"+note {
 		t.Fatalf("steered %+v", pub.steered)
 	}
 }

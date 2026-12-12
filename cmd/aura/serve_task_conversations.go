@@ -98,5 +98,5 @@ func (r conversationRecorder) AppendReportTurn(ctx context.Context, conversation
 // envelope agent.MarkSteer gives its steer copy (steer.SourceScheduler), then Aura's own note
 // outside it. The nonce is minted once and stored, so every reload replays the same bytes.
 func scheduledReportRecord(author, report, note string) string {
-	return author + "\n" + agent.FrameUntrustedPromptContent(steer.SourceScheduler, report) + note
+	return author + "\n\n" + agent.FrameUntrustedPromptContent(steer.SourceScheduler, report) + note
 }

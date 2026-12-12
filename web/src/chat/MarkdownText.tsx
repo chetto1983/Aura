@@ -39,9 +39,25 @@ function containsTable(node: Element | undefined): boolean {
   );
 }
 
-function structuralProseProps(node: Element | undefined) {
-  return containsTable(node) ? {} : { 'data-message-prose': true, className: PROSE_BLOCK_CLASS };
+function structuralProseProps(node: Element | undefined, className = '') {
+  return containsTable(node)
+    ? { className }
+    : { 'data-message-prose': true, className: `${PROSE_BLOCK_CLASS} ${className}` };
 }
+
+// Tailwind's reset takes the markers off every list. They hang in the padding, and the message
+// clips what leaves it, so a numbered list leaves room for two digits.
+const ORDERED_LIST_CLASS = 'my-2 list-decimal ps-8 [&_li]:my-1';
+const BULLET_LIST_CLASS = 'my-2 list-disc ps-6 [&_li]:my-1';
+
+const listComponents = {
+  ol: ({ start, children }) => (
+    <ol start={start} className={ORDERED_LIST_CLASS}>
+      {children}
+    </ol>
+  ),
+  ul: ({ children }) => <ul className={BULLET_LIST_CLASS}>{children}</ul>,
+} satisfies ExtraMarkdownComponents;
 
 const constrainedProseComponents = {
   p: ({ children }) => (
@@ -82,8 +98,14 @@ const constrainedProseComponents = {
   blockquote: ({ node, children }) => (
     <blockquote {...structuralProseProps(node)}>{children}</blockquote>
   ),
-  ol: ({ node, children }) => <ol {...structuralProseProps(node)}>{children}</ol>,
-  ul: ({ node, children }) => <ul {...structuralProseProps(node)}>{children}</ul>,
+  ol: ({ node, start, children }) => (
+    <ol start={start} {...structuralProseProps(node, ORDERED_LIST_CLASS)}>
+      {children}
+    </ol>
+  ),
+  ul: ({ node, children }) => (
+    <ul {...structuralProseProps(node, BULLET_LIST_CLASS)}>{children}</ul>
+  ),
 } satisfies ExtraMarkdownComponents;
 
 export function MarkdownText({
@@ -94,6 +116,7 @@ export function MarkdownText({
 }: MarkdownTextProps) {
   const components = {
     ...baseMarkdownComponents,
+    ...listComponents,
     // The primitive routes every fenced block through SyntaxHighlighter when one is
     // supplied, and falls back to the plain pre/code renderers when it is not — which is
     // what Aura shipped until now. Callers can still override it via extraComponents.
