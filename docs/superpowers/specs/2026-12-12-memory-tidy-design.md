@@ -174,15 +174,27 @@ ArcadeDB tenant database as it is:
   | Two live objects on a predicate that holds one (`lives_in`, `works_at`) | report only: which value is current is the operator's knowledge, not the model's |
   | Debris: an entity that is a description, or a fact about a past session | report only: removing it is a forget, and forget is the operator's |
 
-- **Evidence for a fold.** The skill folds two entities only when both hold:
-  - their names are equal after folding case, accents and punctuation, or one name is the other
-    plus a legal suffix (`S.p.A.`, `S.r.l.`, `Inc.`) or a surname or first name the other lacks;
-  - and they share at least one neighbour (the same object, or the same subject on the same
-    predicate), with no fact on one that contradicts a fact on the other.
+- **Evidence for a fold**, in two passes (amended 2026-12-12 while writing the skill, below):
+  - **Same name, two spellings.** Names equal after folding case, accents and punctuation are
+    folded with no further evidence, in the first pass. The memory keys an entity by its name,
+    so two people both called "Marco Rossi" are already one entity, and a second spelling adds
+    no risk.
+  - **A name and its longer form.** One name is the other plus a legal suffix (`S.p.A.`,
+    `S.r.l.`, `Inc.`) or a surname or first name the other lacks. These are folded only when
+    the two share at least one neighbour (the same entity on the same predicate, in the same
+    direction) and no fact on one contradicts a fact on the other. This pass runs after the
+    predicate variants.
 
   Anything else (`Marchetti`/`Marchetta`, a nickname, a shared first name alone) is a question.
+
+  **Why two passes.** The first wording required a shared neighbour for every fold. On the
+  2026-12-11 seed that deadlocks:
+  - `marco rossi` shares a neighbour with `Marco Rossi` only once `Acme` is folded onto
+    `ACME S.p.A.`;
+  - that fold needs the two Marcos folded first;
+  - and `Giulia`/`Giulia Rossi` share `Marco Rossi` only once `ha_moglie` becomes `has_wife`.
 - **Bounded and reported.**
-  - At most 30 changes per run, one `memory_batch` per class.
+  - At most 30 changes per run, one `memory_batch` per pass.
   - The report lists every change with the fact keys it closed, so the operator can read back
     with `--as-of` and reverse it.
   - When `memory_digest` says `covered: false`, the run tidies what it read and says so.

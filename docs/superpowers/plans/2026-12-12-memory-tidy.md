@@ -31,9 +31,11 @@ Read "Agreed with the operator", "Decisions" and "Acceptance" first.
 
 - **Never forget.** The skill names no forget, and the job declares no tools, so the gateway
   denies one (`outside_consent`). No step of this plan adds a forget path.
-- **Fold only on the spec's evidence.** Names equal after folding case, accents and punctuation,
-  or one name equal to the other plus a legal suffix or a missing first or last name. The two
-  must also share a neighbour and hold no contradicting fact. Anything else is a question.
+- **Fold only on the spec's evidence, in two passes.**
+  - First, names equal after folding case, accents and punctuation.
+  - After the predicate variants, a name and its longer form (a legal suffix, or a missing first
+    or last name), only with a shared neighbour on the same predicate and no contradicting fact.
+  - Anything else is a question.
 - **The report never goes to Telegram** (operator, 2026-12-12).
 - **Out of sample.**
   - The skill and the baseline are frozen by commit SHA before anyone writing or checking them
@@ -99,7 +101,7 @@ Read "Agreed with the operator", "Decisions" and "Acceptance" first.
 
 ## Task 1: The skill, run by a scheduled job
 
-- [ ] **Step 1: Failing tests.**
+- [x] **Step 1: Failing tests.**
   - `BuiltinNames()` carries `memory-tidy-aura`.
   - `memory_tidy_skill_test.go` reads the embedded file and requires:
     - the six classes, each with its act;
@@ -110,7 +112,7 @@ Read "Agreed with the operator", "Decisions" and "Acceptance" first.
     - `covered: false` handling;
     - a scheduling section naming `notify: stdout` and empty `tools`.
   - It also requires the body to stay at 120 lines or fewer.
-- [ ] **Step 2: Write the skill** per spec §Shape:
+- [x] **Step 2: Write the skill** per spec §Shape:
   - the reads: `memory_digest`, `memory_entities`, then `memory_facts_about` per candidate group;
   - the classes and acts, with the fold evidence;
   - one `memory_batch` per class, using `supersede_fact` and `merge_entities`;
@@ -121,11 +123,11 @@ Read "Agreed with the operator", "Decisions" and "Acceptance" first.
   - the scheduling section.
   
   The description triggers on "tidy / riordina / pulisci la memoria" and on the job's goal.
-- [ ] **Step 3: Gates on the touched files.**
+- [x] **Step 3: Gates on the touched files.**
   - `go test -race -count=1 -run 'TestBuiltinNames|TestMemoryTidySkill|TestBuiltin' ./internal/skills/`;
   - `scripts/check-file-size.sh`;
   - commit with the pre-commit hook.
-- [ ] **Step 4: Live, container.**
+- [x] **Step 4: Live, container.**
   - Run `aura-model-in-the-loop` on the 2026-12-11 seed.
   - From a cockpit turn, ask for a weekly tidy. Check that the turn schedules it with
     `notify: stdout` and `tools` empty.
@@ -142,6 +144,8 @@ Read "Agreed with the operator", "Decisions" and "Acceptance" first.
   - Record each item of Step 4 for a real model. It is in-sample: this is a smoke test, not the
     gate.
 - [ ] **Step 6: Commit, verification file, push.** Then stop and evaluate with the operator.
+  Steps 1–4 are in `verification/2026-12-12-memory-tidy-task1-skill-model-in-the-loop.md`;
+  Step 5 needs the lab VM.
 
 ## Task 2: The baseline and the scorer
 
