@@ -511,22 +511,22 @@ already holds.
 
 **Measured 2026-12-11 on the VM:** sending (Gmail API `messages/send`) and moving to Trash work with the PIM's grant. Only a permanent delete fails: Google answers 403 `ACCESS_TOKEN_SCOPE_INSUFFICIENT` on `BatchDeleteMessages`, and Gofer shows it as a generic failed background operation ("Elimina 1 messaggio — non riuscita"). An `[aura-misura] gofer-t5` mail was left in the Gmail Trash, with that failed operation, as Step 5's fixture. So "needs permission" is raised by that 403, on the failed operation and the account, not by the stored scopes, and reading and sending never show it. The consent is the same as below. After it, "Riprova" on the operation deletes the fixture for good. Step 1's first fork test becomes `TestGmailScopeInsufficientNeedsPermission`: a Gmail 403 `ACCESS_TOKEN_SCOPE_INSUFFICIENT` on a queued mutation marks it "needs permission", not failed, and calendar, contacts, reading and sending keep working. Also call `startGoogleAccountServices` from `finishUserAccountOAuth`, so a Gmail connected or re-consented in managed mode reads its calendars.
 
-- [ ] **Step 1: Failing tests.**
+- [x] **Step 1: Failing tests.**
   - Fork:
     - `TestGmailMissingIMAPScopeNeedsPermission`: a Gmail credential whose `granted_scopes` lacks `https://mail.google.com/` reads as "needs permission", not as an error, and calendar and contacts keep working;
     - `TestGmailControlsOpenNewTab`: `target="_blank"` on `#gmail-form`, the Gmail reauth form, the Gmail reconnect button and `GoogleCalendarManageAccess`;
     - `TestOAuthTabLandingPostsAndCloses`: `/settings/accounts?oauth_tab=1` serves the landing, which posts `accounts-changed` on the `BroadcastChannel` `gofer-accounts` and calls `window.close()`.
   - Relay (`D:/tmp/aura-connect`): `/MailClient/auth/google/mailbox/callback` is forwarded, and `/MailClient/x` and `/mailclient/auth/google/mailbox/callback` are refused.
-- [ ] **Step 2: Run them.** Expected: FAIL.
-- [ ] **Step 3: Implement.**
+- [x] **Step 2: Run them.** Expected: FAIL.
+- [x] **Step 3: Implement.**
   - **Fork:**
     - the "needs permission" state, with one button, "Concedi l'accesso alla posta" ("Allow mail access" in `en`). It runs Gofer's existing reconnect with `include_granted_scopes`, so calendar and contacts stay granted;
     - the `_blank` sites: spike 2's list, in `settings.templ` ~4034, ~1407, ~2299 and ~5693, `app.js` ~18249 and ~28472, and `settings-page.js`;
     - the landing, and the frame's channel listener, which refreshes the accounts.
   - **Aura:** `GOOGLE_OAUTH_RELAY_URL` in compose.
   - **Relay:** the one path. Deploy it as the earlier relay deploy did, after the operator's go-ahead in chat.
-- [ ] **Step 4: Run the tests.** Expected: PASS. Commit, tag, pin, the manifest, push.
-- [ ] **Step 5: Live.**
+- [x] **Step 4: Run the tests.** Expected: PASS. Commit, tag, pin, the manifest, push.
+- [x] **Step 5: Live.**
   1. The operator presses the one button in Posta. Google's consent opens in a new tab with the account already chosen, the tab closes, and the mail syncs in the frame.
   2. The agent reads the newest message through `list_messages`. `mail` is enabled for this step only.
 

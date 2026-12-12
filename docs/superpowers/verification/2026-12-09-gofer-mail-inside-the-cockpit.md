@@ -228,3 +228,45 @@ The rewritten UI setting kept its own value.
 - **The hourly push by itself.** The heal and the second import were triggered by PIM restarts, not by the hourly timer.
 - **A second person.** Only the operator's identity had PIM accounts.
 - **Gofer's own Gmail connect in managed mode.** It does not discover calendars either (`finishUserAccountOAuth`). Task 5 changes that path.
+
+## Task 5: Gmail's one click (2026-12-12)
+
+### Build under test
+
+- **Gofer:** fork tag `v0.25.0-aura.12` at `0513a221` (`ghcr.io/chetto1983/gofer:0.25.0-aura.12@sha256:afafc8ad…061d`).
+- **Relay:** `aura-connect` `1e887e1`. The published `relay.js` was compared with the commit: identical.
+- **Aura:** `e39c055c0`, with `fb8df4f87` (the consent's return), `7a308b2da` (`GOOGLE_OAUTH_RELAY_URL`), the pin `9a913a1b2` and its manifest. Applied from the cockpit's update dialog with the operator's go-ahead. The updater reported "the appliance is healthy".
+
+### How it ran
+
+- **Identity:** the operator's own, in their Chrome at the LAN address, on the real Gmail account imported from the PIM.
+- **Fixture:** one `[aura-misura]` mail from the account to itself, in Gmail's Trash since 2026-12-11, with its failed "Elimina 1 messaggio" operation.
+- **Who did what:** the operator pressed "Concedi l'accesso alla posta" and gave Google's consent. The agent did the rest: the two retries, the checks and the agent turn.
+
+### Measurements
+
+| Check | Result |
+|---|---|
+| 1. Google's refusal becomes "needs permission" | On aura.12 one retry failed again with Google's 403 `ACCESS_TOKEN_SCOPE_INSUFFICIENT`. The card then read "Serve il permesso", said that Google asks for the permission first, and showed "Concedi l'accesso alla posta" (a form with `target="_blank"`). |
+| 2. The consent comes back to Gofer | Aura logged exactly one cookie-less navigation on the edge check, at the return from Google. No login followed. Two seconds later Gofer opened the mailbox over IMAP, which had been refused until then. |
+| 3. The operation succeeds after it | One retry, and the operation left the list (0 operations, no attention badge). A search for the fixture's subject finds nothing in the Trash or in all accounts. |
+| 4. Calendar and contacts stay granted | The calendar lists its 3 calendars and the month's events, synced at the minute of the consent. Contacts: 5387. |
+| 5. The agent reads the newest mail | With `mail` enabled for this step, one `tool_search` and one `list_messages` gave the subject, sender and time of the newest inbox message: Google's own security notice about this consent, received in the same minute. |
+| 6. Nothing sensitive in the logs | 0 lines with a `code=` or `state=` query in the logs of Aura, Caddy and Gofer. |
+
+### Findings
+
+- **The consent would have ended on Aura's login page (fixed before this run, `fb8df4f87`).** The session cookie is `SameSite=Strict`, so the browser withholds it on the way back from Google, and `forward_auth` saw nobody signed in. The review found it in the code and a browser measurement confirmed it. For that one path, Aura now answers a 401 page that asks for the same URL again from our own origin.
+- **The grant also turns on instant delivery.** With the PIM's grant, Gmail refuses Gofer's IMAP login, so new mail arrives only by polling. After the consent, Gofer watches the inbox.
+- **An older failure needs one more retry.** The refusal is recognised when it happens. A failure recorded by aura.11 or earlier shows the button only after another retry.
+- **Gofer watches a Sent folder that does not exist.** It opens `[Gmail]/Sent Mail` over IMAP, a name Gmail translates with the account's language. Here Gmail answers `NONEXISTENT`, and Gofer retries with a growing delay. Sent mail still syncs through the Gmail API. To fix in the fork.
+- **The card still prints Google's raw JSON** under the plain sentence. To fix in the fork.
+
+**Cleanup:** the fixture is deleted for good, by the check itself. `mail` is disabled again. The agent's test chat is archived. No approval card was raised.
+
+### What this does not prove
+
+- **The tunnel's address.** The consent ran from the LAN address only.
+- **Other browsers.** Chrome here, and Chromium and WebKit in the lab measurement. Firefox was not tried.
+- **A refused or partial consent.** Neither was tried with the real Google.
+- **A new Gmail account** connected from Posta instead of imported.
