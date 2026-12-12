@@ -84,6 +84,14 @@ also holds an exchange of the operator's, so it was not deleted. The test chat i
 3. **The cockpit's chat shows lists without numbers or bullets**, in every conversation: the
    report's numbered changes read as loose lines. `MarkdownText` gives `ol` and `ul` no marker.
 
+**All three were fixed the same evening (`6a3a7da98`) and checked live.** Aura ran `847c7e016`. The
+same six facts were planted again and the tidy ran once: 27.4 s, 6 model calls, $0.22, the same
+three corrections. In the operator's Chrome the title is on its own line, the changes are numbered,
+and the report has no key, predicate or tool name: "Ettore Grandi: «abita a Pistoia» era archiviato
+con una dicitura diversa dagli altri fatti di residenza". It named the open question about Ruggero
+Salvi as still open, and it noticed that the earlier corrections, forgotten in the cleanup, were
+gone. The memory was cleaned and is identical to both exports. The switch is off.
+
 ## What this does not prove
 
 - The Sunday run by the clock, and the run caught up after a restart. The wait for the memory server

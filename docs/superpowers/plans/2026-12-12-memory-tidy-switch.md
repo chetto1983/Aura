@@ -307,10 +307,10 @@ type TaskConversationShelf interface {
 - [x] **Step 3: Clean up.** Forget the planted entities with `aura memory forget … --apply`, compare
   with the export, delete the conversation, turn the switch off. The conversation stayed: it holds
   an exchange of the operator's.
-- [ ] **Step 4: Record.** Finish the verification file, with every card the agent accepted and what
+- [x] **Step 4: Record.** Finish the verification file, with every card the agent accepted and what
   the runs do not prove. Write the prd.md §8 paragraph. Update the memory note. Push, and check CI
   green on the last SHA with code.
-- [ ] **Step 5: Stop.** Show the operator the cost of one run. They decide whether to turn it on;
+- [x] **Step 5: Stop.** The operator had the three report faults fixed and left the switch off. Show the operator the cost of one run. They decide whether to turn it on;
   if they do, the first Sunday is added to the verification file when it happens.
 
 ## What a run costs to prove
