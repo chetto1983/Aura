@@ -227,6 +227,15 @@ Read "Agreed with the operator", "Decisions" and "Acceptance" first.
 
   If the derived credential does not reach the restored database, stop. Record the failure, and
   ask the operator before writing any code.
+
+  **Rehearsed in a container on 2026-12-12** (`verification/2026-12-12-memory-tidy-task3-restore-rehearsal.md`).
+  The order that works:
+  1. bootstrap the disposable operator;
+  2. `drop database mem_<its uuid>`, the database provisioning made;
+  3. `restore database mem_<its uuid> file:///home/arcadedb/backups/mem_<operator uuid>/<latest archive>`.
+
+  The tenant user survives the drop, because its grant and its derived password are keyed by
+  the database name. The disposable Aura must run the production `AURA_EMBED_*`.
 - [ ] **Step 2: Export and label.**
   - Export the copy, and run the baseline from the frozen SHA.
   - The operator labels a read-only export: the baseline's candidates plus their own additions.
