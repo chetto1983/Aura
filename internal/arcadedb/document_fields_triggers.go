@@ -110,7 +110,9 @@ func documentFieldsStampVersion() string {
 // schema:triggers: one that differs is dropped and created again. The cascade finds a document's
 // rows by source_key, and the pass finds new documents by indexed_at; ingest declares both
 // (services/ingest/arcade.py, the same types) but indexes neither, so the indexes come first, and
-// an index needs its property declared.
+// an index needs its property declared. The three COLUMNAR indexes let the database count the
+// library's types, counterparties and tags while it reads a page (docfields.readLibrary); they too
+// need their property declared, and df_tags is counted item by item.
 func (c *Client) ensureDocumentFieldsTriggers(ctx context.Context) error {
 	statements := []string{
 		"CREATE PROPERTY " + IndexedDocumentType + ".indexed_at IF NOT EXISTS DATETIME",
@@ -121,6 +123,13 @@ func (c *Client) ensureDocumentFieldsTriggers(ctx context.Context) error {
 			"CREATE PROPERTY "+target+".source_key IF NOT EXISTS STRING",
 			"CREATE INDEX IF NOT EXISTS ON "+target+" (source_key) NOTUNIQUE")
 	}
+	statements = append(statements,
+		"CREATE PROPERTY "+IndexedDocumentType+".df_type IF NOT EXISTS STRING",
+		"CREATE PROPERTY "+IndexedDocumentType+".df_counterparty IF NOT EXISTS STRING",
+		"CREATE PROPERTY "+IndexedDocumentType+".df_tags IF NOT EXISTS LIST OF STRING",
+		"CREATE INDEX IF NOT EXISTS ON "+IndexedDocumentType+" (df_type) COLUMNAR",
+		"CREATE INDEX IF NOT EXISTS ON "+IndexedDocumentType+" (df_counterparty) COLUMNAR",
+		"CREATE INDEX IF NOT EXISTS ON "+IndexedDocumentType+" (df_tags BY ITEM) COLUMNAR")
 	for _, statement := range statements {
 		if _, err := c.Command(ctx, statement, nil); err != nil {
 			return fmt.Errorf("arcadedb: index for document fields: %w", err)

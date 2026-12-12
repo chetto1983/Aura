@@ -99,6 +99,10 @@ func TestDocumentFieldsTriggersConverge(t *testing.T) {
 			t.Errorf("%v kept an old body: %v", row["name"], row["actionCode"])
 		}
 	}
+	indexes, err := c.Query(ctx, "SELECT name FROM schema:indexes WHERE typeName = 'IndexedDocument' AND name LIKE '%_columnar'", nil)
+	if err != nil || len(indexes) != 3 {
+		t.Fatalf("columnar indexes = %v, %v; want df_type's, df_counterparty's and df_tags'", indexes, err)
+	}
 }
 
 // A row written with its source_key at creation (a plain INSERT, or 26.12.1's single-write MERGE)

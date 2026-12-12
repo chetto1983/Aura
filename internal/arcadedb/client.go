@@ -331,6 +331,17 @@ func (c *Client) executeSession(
 	if strings.TrimSpace(statement) == "" {
 		return nil, ErrEmptyStatement
 	}
+	var decoded struct {
+		Result []map[string]any `json:"result"`
+	}
+	if err := c.executeJSON(ctx, endpoint, sessionID, statementPayload(language, statement, params), &decoded); err != nil {
+		return nil, err
+	}
+	return decoded.Result, nil
+}
+
+// statementPayload is the body of a query or command request.
+func statementPayload(language, statement string, params map[string]any) map[string]any {
 	// limit: -1 lifts ArcadeDB's HTTP default cap (httpQueryDefaultLimit, 20000
 	// rows), which cuts a result short with HTTP 200. A co-occurrence query over
 	// 48561 entity pairs once returned exactly 20000, and the community detection
@@ -346,13 +357,7 @@ func (c *Client) executeSession(
 	if len(params) > 0 {
 		payload["params"] = params
 	}
-	var decoded struct {
-		Result []map[string]any `json:"result"`
-	}
-	if err := c.executeJSON(ctx, endpoint, sessionID, payload, &decoded); err != nil {
-		return nil, err
-	}
-	return decoded.Result, nil
+	return payload
 }
 
 // executeJSON is the shared authenticated HTTP transport. ArcadeDB serializers

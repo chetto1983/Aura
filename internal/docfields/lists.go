@@ -32,7 +32,8 @@ func (s *Store) LibraryLists(ctx context.Context, identityID string) (LibraryLis
 	if err != nil {
 		return LibraryLists{}, err
 	}
-	library, _, err := libraryCounts(ctx, c, where, params)
+	// Only the counts are read, and a page of one row costs them nothing.
+	library, _, _, err := readLibrary(ctx, c, where, params, libraryPage{order: "source_key", limit: 1}, facetTop)
 	if err != nil {
 		return LibraryLists{}, err
 	}

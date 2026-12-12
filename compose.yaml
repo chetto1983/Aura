@@ -771,6 +771,10 @@ services:
       # sources unless this is explicit. Port 2480 remains loopback-only and non-root users
       # still cannot call server restore/import commands.
       - -Darcadedb.server.restoreImportAllowLocalUrls=true
+      # How many values a facet may return. The default of 1,000 is too low for a library's
+      # counterparties, and a larger TOP is a 400. The number is facetTop in
+      # internal/docfields/library_counts.go.
+      - -Darcadedb.columnar.topMax=20000
       # The Bolt plugin is built into the image but loads only when enlisted here, and it is
       # LOAD-BEARING: it is how CocoIndex writes. The library's stock
       # `cocoindex.connectors.neo4j` is a full target (mount_table_target,
