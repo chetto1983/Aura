@@ -12,6 +12,19 @@ The consolidation spec rejected "OpenClaw's nightly dreaming" as "a model call w
 the model pass ships only if it beats a rule-based sweep on the operator's real memory, and is
 dropped otherwise (CLAUDE.md, BASELINE OR DROP).
 
+## Agreed with the operator, 2026-12-12
+
+- **Folds only on strong evidence** (open question 1, option b). The skill folds on the evidence
+  in Decisions and puts every other candidate in the report as a question. No `SAME_AS` link or
+  alias is built in this release.
+- **No report on Telegram** (open question 2). The job is scheduled with `notify: stdout`, so the
+  report lands in the conversation that scheduled it.
+- **Cadence and statement shortening were not answered** (open questions 3 and 4). The defaults
+  stand unless the operator objects: weekly, Sunday at 03:00 in the identity's zone, and
+  shortening included, with its meaning checked by the operator in acceptance item 4.
+
+Plan: `docs/superpowers/plans/2026-12-12-memory-tidy.md`.
+
 ## What step 0 measured (2026-12-11)
 
 These were measured in a cloud container on a synthetic seed of 10 facts, with me playing the model:
@@ -147,8 +160,8 @@ ArcadeDB tenant database as it is:
 - **A skill and a scheduled job, no new subsystem.**
   - The skill is an embedded `memory-tidy-aura`.
   - The operator schedules it through `task` like any `agent_job`, with the goal "Tidy my memory:
-    load the memory-tidy-aura skill first." The agent proposes it at most once and does not
-    create it unasked (as the briefing does).
+    load the memory-tidy-aura skill first.", with `notify: stdout` and `tools` empty. The agent
+    proposes it at most once and does not create it unasked (as the briefing does).
   - No new tool, table, cockpit page or server code, unless the acceptance measures a need.
 - **Six defect classes, each with one act:**
 
@@ -228,9 +241,13 @@ ArcadeDB tenant database as it is:
 
 1. **The skill is frozen first.** Its SHA is recorded before the operator's memory is read by
    anyone writing or checking it.
-2. **A copy, not the memory.** The run goes to a test identity whose memory database is restored
-   from the operator's latest hourly backup, so a wrong merge costs nothing. Whether a restored
-   database accepts the test identity's derived credential is task 1's first measurement.
+2. **A copy, not the memory.** The run goes to a disposable Aura on the lab VM: the
+   `aura-model-in-the-loop` setup on its own Postgres database, with the operator's model route
+   instead of the parking endpoint. Its operator identity's memory database is restored from
+   the operator's latest hourly backup, so a wrong merge costs nothing. It is the operator
+   identity because `aura memory` resolves only that one (`cmd/aura/memory.go`,
+   `withOperatorIdentity`). Whether a restored database accepts that identity's derived
+   credential is the first measurement of the acceptance task.
 3. **The operator labels.** Before the run, the operator marks each defect on a read-only
    export: the baseline's candidates plus anything the operator adds. Each defect gets one
    class and the right act.
@@ -255,9 +272,11 @@ ArcadeDB tenant database as it is:
 - **That a weekly cadence is right.** One labelled run and one live run say nothing about how
   fast a memory degrades.
 - **That the fold evidence generalises.** It is written from ten synthetic facts.
-- **That the restore-into-a-test-identity procedure works.** That is the first thing measured.
+- **That restoring a backup into a disposable Aura works.** That is the first thing measured.
 
 ## Open questions for the operator
+
+Answered on 2026-12-12; see "Agreed with the operator" above.
 
 1. **A merge cannot be undone.** Options:
    - (a) accept it as it is, with the hourly backup as the only way back;
