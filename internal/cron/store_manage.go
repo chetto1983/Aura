@@ -17,29 +17,24 @@ import (
 	"github.com/chetto1983/aura/internal/db/sqlc"
 )
 
-// personKinds is what a person schedules and may stop. It is also all an identity's deactivation
-// or purge may touch: enrolment hands the deployment's sweeps to the operator's identity
-// (retireLegacyLocalIdentity), so owning a task does not make it that person's. The queries take
-// this list as a parameter, so Go and SQL cannot name two different sets.
+// personKinds is what a person schedules and may stop. With the memory tidy, which only its switch
+// stops, it is also all an identity's deactivation or purge may touch: enrolment hands the
+// deployment's sweeps to the operator's identity (retireLegacyLocalIdentity), so owning a task
+// does not make it that person's. The queries take the list as a parameter, so Go and SQL cannot
+// name two different sets.
 var personKinds = []TaskKind{KindReminder, KindAgentJob, KindPIMWatch, KindPIMDigest, KindMessage}
 
-// pausableIdentityKinds is personKinds without the one kind a deactivation cancels instead.
+// pausableIdentityKinds is identityTaskKinds without the one kind a deactivation cancels instead.
 func pausableIdentityKinds() []string {
-	kinds := make([]string, 0, len(personKinds))
-	for _, kind := range personKinds {
-		if IsPausableKind(kind) {
-			kinds = append(kinds, string(kind))
-		}
-	}
-	return kinds
+	return slices.DeleteFunc(identityTaskKinds(), func(kind string) bool { return kind == string(KindMessage) })
 }
 
 func identityTaskKinds() []string {
-	kinds := make([]string, 0, len(personKinds))
+	kinds := make([]string, 0, len(personKinds)+1)
 	for _, kind := range personKinds {
 		kinds = append(kinds, string(kind))
 	}
-	return kinds
+	return append(kinds, string(KindMemoryTidy))
 }
 
 // IsUserManageableKind reports whether a task kind is operator-managed (reminder,

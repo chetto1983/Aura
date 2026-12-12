@@ -33,10 +33,10 @@ type TaskOriginSetter interface {
 }
 
 // answersInItsOwnConversation is a kind that needs a conversation even when nobody scheduled it
-// from one: agent_job for its ledger key, and the mail watch because its record is how the agent
-// knows which mail "aprila" means.
+// from one: agent_job and the memory tidy for their ledger key, and the mail watch because its
+// record is how the agent knows which mail "aprila" means.
 func answersInItsOwnConversation(kind TaskKind) bool {
-	return kind == KindAgentJob || kind == KindPIMWatch || kind == KindPIMDigest
+	return kind == KindAgentJob || kind == KindMemoryTidy || kind == KindPIMWatch || kind == KindPIMDigest
 }
 
 // homeTask gives a task a conversation of its own when the one it answers in is gone or was

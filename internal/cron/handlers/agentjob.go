@@ -71,12 +71,8 @@ func (h AgentJobHandler) Meta() HandlerMeta {
 	return HandlerMeta{Kind: KindAgentJob, MaxDuration: d, ReschedulesOnRecovery: true}
 }
 
-// Run constructs the ephemeral LlmAgent, drains its Event stream, and returns the
-// final assistant content as the audit summary. The step budget is taken from the
-// row (Job.StepBudget) so a job scheduled with step_budget=10 terminates at 10, not
-// the default 25 (SC#4 / D-24). On an ask_user pause it auto-rejects and re-runs
-// within the SAME shared budget (D-25), never blocking; the wall-clock MaxDuration
-// bounds the whole job end-to-end.
+// Run runs the goal in the task's payload and returns the final assistant content as the audit
+// summary.
 func (h AgentJobHandler) Run(ctx context.Context, job Job) (string, error) {
 	payload := parseAgentJobPayload(job.Payload)
 	goal := payload.Goal
@@ -95,12 +91,28 @@ func (h AgentJobHandler) Run(ctx context.Context, job Job) (string, error) {
 			}
 		}()
 	}
+	outcome, err := h.runGoal(ctx, job, goal, kept)
+	return outcome.summary, err
+}
 
+// goalOutcome is what a goal's run leaves: its audit summary, and whether it may have changed the
+// person's memory (memoryWrites).
+type goalOutcome struct {
+	summary     string
+	wroteMemory bool
+}
+
+// runGoal constructs the ephemeral LlmAgent and drains its Event stream. The step budget is taken
+// from the row (Job.StepBudget) so a job scheduled with step_budget=10 terminates at 10, not
+// the default 25 (SC#4 / D-24). On an ask_user pause it auto-rejects and re-runs
+// within the SAME shared budget (D-25), never blocking; the wall-clock MaxDuration
+// bounds the whole job end-to-end.
+func (h AgentJobHandler) runGoal(ctx context.Context, job Job, goal string, kept *resultLog) (goalOutcome, error) {
 	runCtx, cancel := context.WithTimeout(ctx, h.Meta().MaxDuration)
 	defer cancel()
 	runCtx, err := h.withConsent(runCtx, job)
 	if err != nil {
-		return "", err
+		return goalOutcome{}, err
 	}
 	// The credential is resolved ONCE per run, before the retry loop, so every
 	// auto-reject re-Run within one job stays on the SAME client (mirrors the
@@ -108,11 +120,11 @@ func (h AgentJobHandler) Run(ctx context.Context, job Job) (string, error) {
 	// changes Settings while it is active" behavior — a later run resolves fresh).
 	client, cfg, err := h.resolveLLM(runCtx)
 	if err != nil {
-		return "", fmt.Errorf("agent_job: resolve llm credential: %w", err)
+		return goalOutcome{}, fmt.Errorf("agent_job: resolve llm credential: %w", err)
 	}
 	budget, err := newJobBudget(job.StepBudget, cfg)
 	if err != nil {
-		return "", fmt.Errorf("agent_job: budget: %w", err)
+		return goalOutcome{}, fmt.Errorf("agent_job: budget: %w", err)
 	}
 
 	prior := []llm.Message{
@@ -125,16 +137,17 @@ func (h AgentJobHandler) Run(ctx context.Context, job Job) (string, error) {
 	// settle ends the run on every return: a send refused against the consent is named after
 	// whatever the model claimed, and a run in which any call was refused fails, naming each.
 	var refused []refusedCall
-	settle := func(err error) (string, error) {
+	writes := memoryWrites{}
+	settle := func(err error) (goalOutcome, error) {
 		for _, line := range refusedRecipientLines(refused) {
 			appendLine(&summary, line)
 		}
-		return summary.String(), h.settleRefused(ctx, job, refused, err)
+		return goalOutcome{summary: summary.String(), wroteMemory: len(writes) > 0}, h.settleRefused(ctx, job, refused, err)
 	}
 
 	for attempt := 0; attempt <= maxAutoRejects; attempt++ {
 		worker := newAgentWorker(h.Deps, client, cfg, loc, job.RunID, job.OriginConversationID, prior)
-		res, runErr := drain(runCtx, worker, budget, h, kept)
+		res, runErr := drain(runCtx, worker, budget, h, kept, writes)
 		askedMutating = askedMutating || res.askedMutating
 		refused = append(refused, res.refused...)
 		if runErr != nil {
@@ -215,7 +228,7 @@ type drainResult struct {
 // row it opens. Unmarked, a job's calls stayed open and read as live runs, holding off the
 // updater's quiet-spell apply (lab VM, 2026-10-14). It is not a worker's dispatch, which would
 // also take a per-run MCP session.
-func drain(ctx context.Context, worker *agent.LlmAgent, budget *agent.Budget, h AgentJobHandler, kept *resultLog) (drainResult, error) {
+func drain(ctx context.Context, worker *agent.LlmAgent, budget *agent.Budget, h AgentJobHandler, kept *resultLog, writes memoryWrites) (drainResult, error) {
 	ic := agent.InvocationContext{
 		Ctx:       tools.WithUnobservedDispatch(ctx),
 		RequestID: uuid.Must(uuid.NewV7()),
@@ -233,6 +246,7 @@ func drain(ctx context.Context, worker *agent.LlmAgent, budget *agent.Budget, h 
 			return res, err
 		}
 		res.askedMutating = res.askedMutating || ev.AsksForChange(h.Deps.Registry)
+		writes.observe(h.Deps.Registry, ev.Actions.ToolInvocation)
 		if call, ok := h.refusedCallOf(ctx, ev.Actions.ToolInvocation); ok {
 			res.refused = append(res.refused, call)
 		}

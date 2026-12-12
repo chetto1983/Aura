@@ -393,6 +393,10 @@ const crmSubtreeRoute = "/api/crm/"
 const mailWatchRoutePrefix = "/api/mail-watch"
 const mailWatchSubtreeRoute = "/api/mail-watch/"
 
+// The weekly memory tidy's switch (internal/agui/memory_tidy_api.go) schedules a run, so it takes
+// governance.write, as the Scheduler board beside it does.
+const memoryTidyRoute = "/api/memory-tidy"
+
 // The Documenti view (internal/agui/documents_api.go) too: the library is the principal's own.
 const documentsRoutePrefix = "/api/documents"
 const documentsSubtreeRoute = "/api/documents/"

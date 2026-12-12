@@ -103,14 +103,14 @@ type memoryTidyService interface {
 func (s *Server) SetMemoryTidy(service memoryTidyService)
 ```
 
-- [ ] **Step 1: The migration.**
+- [x] **Step 1: The migration.**
   - `ls internal/db/migrations/ | tail -2` gives the number (0171 is the last on 2026-12-12).
   - Up: the 0155 kind list plus `memory_tidy`, and a unique index `scheduler_tasks_one_memory_tidy`
     on `(identity_id)` where `kind = 'memory_tidy' AND status IN ('active', 'paused')`.
   - Down: the index, the kind's runs, its rows, then the old check, as 0150's down does.
   - `grep -rln "backup_objects\|pim_digest" --include=*_test.go internal cmd` lists the tests that
     count kinds or migrations. Update them in this step.
-- [ ] **Step 2: Failing tests for the kind.**
+- [x] **Step 2: Failing tests for the kind.**
   - `identity_tasks_test.go`: `memory_tidy` is in `identityTaskKinds()` and
     `pausableIdentityKinds()`, and `IsCancellableKind`, `IsUserManageableKind`,
     `IsAgentStoppableKind` and `IsPausableKind` are all false for it.
@@ -120,21 +120,21 @@ func (s *Server) SetMemoryTidy(service memoryTidyService)
   - `record_origin_test.go`: its record goes through `AppendReportTurn`, and nothing is steered.
   - `memory_tidy_integration_test.go` (`db_integration`): a second `CreateTask` for the same
     identity is a unique violation, also while the first is paused. A cancelled one frees the slot.
-- [ ] **Step 3: Implement the kind.** The two list functions add `KindMemoryTidy` to `personKinds`.
+- [x] **Step 3: Implement the kind.** The two list functions add `KindMemoryTidy` to `personKinds`.
   `personKinds` itself does not change.
-- [ ] **Step 4: Failing tests for the handler** (`handlers/memory_tidy_test.go`):
+- [x] **Step 4: Failing tests for the handler** (`handlers/memory_tidy_test.go`):
   - the goal sent to the model is `memoryTidyGoal`, whatever the task's payload says;
   - `Tell` gets an empty notice and the report;
   - `Meta()` is the kind, the job's `MaxDuration`, and `ReschedulesOnRecovery: true`;
   - `wroteMemory` is true after `memory__memory_batch` ends with no error, and false when that call
     is refused, ends in error, or is `memory__memory_digest`.
-- [ ] **Step 5: Implement `runGoal` and `MemoryTidyHandler.Run`.** `AgentJobHandler.Run` keeps its
+- [x] **Step 5: Implement `runGoal` and `MemoryTidyHandler.Run`.** `AgentJobHandler.Run` keeps its
   behaviour and calls `runGoal`. The goal:
 
   ```
   Tidy my memory: load the memory-tidy-aura skill first and follow it. This is the weekly run.
   ```
-- [ ] **Step 6: Failing tests for the service and the routes.**
+- [x] **Step 6: Failing tests for the service and the routes.**
   - `cmd/aura/serve_memory_tidy_test.go`: on with no row creates one with the cron, the person's
     zone, route `stdout`, and the payload text "Riordino della memoria" or "Memory tidy" by
     `Locale.Language`; on with a paused row resumes it; on twice leaves one row, and a unique
@@ -143,12 +143,12 @@ func (s *Server) SetMemoryTidy(service memoryTidyService)
   - `internal/agui/memory_tidy_api_test.go`: the identity is the principal's, so a body naming
     another one is refused (strict decode); no service answers 503 `memory_tidy_unavailable`; any
     other failure answers 500 `memory_tidy_failed`, with the cause only in the log.
-- [ ] **Step 7: Implement them.**
+- [x] **Step 7: Implement them.**
   - The service is nil, and the route answers 503, when `memoryTenantWalk` is nil.
   - Mount `/api/memory-tidy` in `serve_webui_routes.go` under `governance.write`, as
     `/api/mail-watch` is. Add `PUT /api/memory-tidy` to `idempotency_http.go`.
   - Register the handler in `buildDispatch`.
-- [ ] **Step 8: The skill.** Replace "Scheduling the tidy" with:
+- [x] **Step 8: The skill.** Replace "Scheduling the tidy" with:
 
   ```
   ## Asked for a regular tidy
@@ -162,7 +162,7 @@ func (s *Server) SetMemoryTidy(service memoryTidyService)
   go, because the section they pinned is gone. `Do not schedule a job for it` comes in. The
   frontmatter's "and when asked to schedule a regular tidy" stays, so that the skill still loads
   for that question.
-- [ ] **Step 9: Run and commit.** In WSL:
+- [x] **Step 9: Run and commit.** In WSL:
   `go test -race -count=1 ./internal/cron/ ./internal/cron/handlers/ ./internal/agui/ ./internal/skills/`
   and `-run 'MemoryTidy' ./cmd/aura/`, then the `db_integration` tests of `internal/cron` against a
   disposable database, the migration's round trip included. Commit: "Give each person a weekly

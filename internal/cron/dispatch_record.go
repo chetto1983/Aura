@@ -57,13 +57,13 @@ func undeliveredNote(task Task, undelivered error) string {
 	return fmt.Sprintf("\n\nNot delivered via %s: %v", task.NotifyRoute, undelivered)
 }
 
-// record writes the outcome under its author, then Aura's delivery note. An agent_job's outcome
-// is generated text that may relay what its run read, and it goes through the report seam, which
-// frames it as its steer copy is framed live and keeps the note outside the frame, as Aura's own
-// words; until 2026-11-28 it was stored raw and reached every later turn unescaped. A reminder is
-// the operator's own words, and a watch's record frames the mail already.
+// record writes the outcome under its author, then Aura's delivery note. An agent_job's outcome,
+// and a memory tidy's, is generated text that may relay what its run read. It goes through the
+// report seam, which frames it as its steer copy is framed live and keeps the note outside the
+// frame, as Aura's own words; until 2026-11-28 it was stored raw and reached every later turn
+// unescaped. A reminder is the operator's own words, and a watch's record frames the mail already.
 func (d *Dispatch) record(ctx context.Context, task Task, text, note string) error {
-	if task.Kind == KindAgentJob {
+	if task.Kind == KindAgentJob || task.Kind == KindMemoryTidy {
 		return d.deps.ConversationRecorder.AppendReportTurn(ctx, task.OriginConversationID, scheduledAuthor(task), text, note)
 	}
 	return d.deps.ConversationRecorder.AppendAssistantTurn(ctx, task.OriginConversationID, scheduledRecordText(task, text+note))

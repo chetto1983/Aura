@@ -74,6 +74,10 @@ type TaskKind string
 // creates them, never the task tool's schedule action, because a watch needs two tasks and a
 // conversation of its own. The person may list, pause, resume and cancel them. Their literals MUST
 // equal handlers.KindPIMWatch and handlers.KindPIMDigest.
+//
+// KindMemoryTidy is a person's weekly memory tidy, one per identity (migration 0172). Only the
+// cockpit's switch creates, pauses and resumes it; it is on no board and no task list. Its literal
+// MUST equal handlers.KindMemoryTidy.
 const (
 	KindReminder           TaskKind = "reminder"
 	KindAgentJob           TaskKind = "agent_job"
@@ -93,6 +97,7 @@ const (
 
 	KindMemoryEmbedBackfill TaskKind = "memory_embed_backfill"
 	KindMemoryMentionLink   TaskKind = "memory_mention_link"
+	KindMemoryTidy          TaskKind = "memory_tidy"
 )
 
 // Store wraps a pgx pool and the generated Queries — the identity-04-02 canonical

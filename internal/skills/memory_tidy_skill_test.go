@@ -7,8 +7,8 @@ import (
 
 // The tidy runs headless, so its skill is the only place its limits are stated to the model.
 // These markers pin the ones the spec (2026-12-12-memory-tidy-design.md) makes binding: no
-// forget in any form, a fold only on the stated evidence, a bounded run, and a report that
-// goes to the scheduling conversation, never to Telegram (operator, 2026-12-12).
+// forget in any form, a fold only on the stated evidence, a bounded run, and the weekly run left
+// to the cockpit's switch (operator, 2026-12-12).
 var memoryTidySkillMarkers = []string{
 	"Never call `memory_forget`",
 	"never put a `forget` operation",
@@ -20,9 +20,7 @@ var memoryTidySkillMarkers = []string{
 	"at most 30 changes",
 	"2,000 characters",
 	"`covered: false`",
-	"`notify: stdout`",
-	"`tools` empty",
-	"never Telegram",
+	"Do not schedule a job for it",
 	"### Duplicate entities",
 	"### Predicate variants",
 	"### Long statements",

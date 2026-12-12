@@ -110,10 +110,8 @@ Your last message is the report, in the operator's language, at most 2,000 chara
 
 A clean memory is one line: "Memory checked, nothing to tidy."
 
-## Scheduling the tidy
+## Asked for a regular tidy
 
-When the operator asks for a regular tidy, schedule it with `task`: `kind` `agent_job`,
-`schedule_kind` `cron`, `cron` `0 3 * * 0` (Sunday at 03:00, the identity's zone), the goal
-"Tidy my memory: load the memory-tidy-aura skill first.", `notify: stdout` and `tools` empty.
-The report goes to the conversation that scheduled it, never Telegram. Propose it at most once
-and never create it unasked. When you are the scheduled run, do not schedule anything.
+The weekly tidy is a switch in the cockpit, Governance → Pianificazione (Scheduler in
+English): Sunday at 03:00, off until the person turns it on. Say where it is: you cannot turn
+it on yourself. Do not schedule a job for it. Asked to tidy now, do it now.

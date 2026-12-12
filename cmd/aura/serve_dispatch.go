@@ -66,10 +66,11 @@ func buildDispatch(chat *chatEnv, store *cron.Store, reg *channels.Registry, swe
 	}
 	watch := chat.pimWatch()
 	real := map[cron.TaskKind]handlers.Handler{
-		cron.KindPIMWatch:  handlers.PIMWatchHandler{Watcher: watch.watcher, Locale: watch.locale},
-		cron.KindPIMDigest: handlers.PIMDigestHandler{Digester: watch.digester, Locale: watch.locale},
-		cron.KindReminder:  handlers.ReminderHandler{},
-		cron.KindAgentJob:  handlers.AgentJobHandler{Deps: agentDeps},
+		cron.KindPIMWatch:   handlers.PIMWatchHandler{Watcher: watch.watcher, Locale: watch.locale},
+		cron.KindPIMDigest:  handlers.PIMDigestHandler{Digester: watch.digester, Locale: watch.locale},
+		cron.KindReminder:   handlers.ReminderHandler{},
+		cron.KindAgentJob:   handlers.AgentJobHandler{Deps: agentDeps},
+		cron.KindMemoryTidy: handlers.MemoryTidyHandler{Job: handlers.AgentJobHandler{Deps: agentDeps}},
 		// A reviewed message is sent once at its time through the trusted tool it was reviewed
 		// against, under the same gateway and zone as a scheduled job (spec 2026-11-05 Part 2).
 		cron.KindMessage: handlers.MessageHandler{

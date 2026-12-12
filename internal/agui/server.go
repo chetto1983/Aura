@@ -148,6 +148,7 @@ type Server struct {
 	// board serves the work board (board_api.go); nil ⇒ its routes answer 503.
 	board             boardStore
 	mailWatch         mailWatchService
+	memoryTidy        memoryTidyService
 	pimAttempts       *pimAttemptLimiter
 	documents         documentsStore
 	documentsTrash    documentsTrash

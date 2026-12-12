@@ -437,15 +437,17 @@ func TestWithoutASidecarThereIsNoClientToReadThrough(t *testing.T) {
 	}
 }
 
-// The watch's routes sit behind the session, then behind governance.write, and the subtree mount
-// gates a route nobody has listed yet.
-func TestServeWebuiMailWatchRoutesAreGated(t *testing.T) {
+// The watch's routes and the memory tidy's sit behind the session, then behind governance.write, and
+// the watch's subtree mount gates a route nobody has listed yet.
+func TestServeWebuiWatchAndTidyRoutesAreGated(t *testing.T) {
 	const localID = "00000000-0000-0000-0000-000000000001"
 	routes := []struct{ method, path string }{
 		{http.MethodGet, "/api/mail-watch"},
 		{http.MethodPost, "/api/mail-watch/accounts/work/enable"},
 		{http.MethodDelete, "/api/mail-watch/rules/r1"},
 		{http.MethodGet, "/api/mail-watch/not-yet-written"},
+		{http.MethodGet, "/api/memory-tidy"},
+		{http.MethodPut, "/api/memory-tidy"},
 	}
 	for name, c := range map[string]struct {
 		identities aguiIdentityStore

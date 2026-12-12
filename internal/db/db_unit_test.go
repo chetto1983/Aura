@@ -415,8 +415,9 @@ func TestMigrationHeadMatchesEmbeddedCatalog(t *testing.T) {
 	// 0169 drops the consent's trial mark: an agent_job is scheduled with no trial.
 	// 0170 lets the consent log record the upgrade notice, upgrade_notified.
 	// 0171 drops the agent_job approval reminder's throttle stamp, approval_reminded_at.
-	if head != 171 {
-		t.Fatalf("MigrationHead=%d, want embedded head 171", head)
+	// 0172 adds the weekly memory tidy: its kind, and one live task per identity.
+	if head != 172 {
+		t.Fatalf("MigrationHead=%d, want embedded head 172", head)
 	}
 }
 
