@@ -71,7 +71,7 @@ func (m facetMember) termFacet() (TermFacet, string) {
 	switch {
 	case m.Source == "unavailable":
 		return TermFacet{}, "unavailable, " + m.Reason
-	case m.Missing == nil || m.OtherCount == nil:
+	case m.Missing == nil || m.OtherCount == nil || m.Buckets == nil:
 		return TermFacet{}, "no counts in the answer"
 	case *m.OtherCount != 0:
 		return TermFacet{}, fmt.Sprintf("values left out, counted %d times", *m.OtherCount)
@@ -81,6 +81,9 @@ func (m facetMember) termFacet() (TermFacet, string) {
 		value, _ := bucket.Value.(string)
 		if value == "" {
 			return TermFacet{}, "a count of no value"
+		}
+		if _, repeated := facet.Counts[value]; repeated {
+			return TermFacet{}, "a value counted twice"
 		}
 		facet.Counts[value] = bucket.Count
 	}

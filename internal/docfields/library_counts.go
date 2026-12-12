@@ -15,7 +15,7 @@ import (
 const facetTop = 20000
 
 // facetProperties are the stamped properties the library counts, in the order it asks for them.
-var facetProperties = []string{"df_type", "df_counterparty", "df_tags"}
+var facetProperties = []string{fieldProperties["type"], fieldProperties["counterparty"], fieldProperties["tags"]}
 
 type libraryPage struct {
 	order       string
@@ -50,7 +50,7 @@ func readLibrary(ctx context.Context, c *arcadedb.Client, where string, params m
 	reason := facets.Incomplete
 	if refusal, ok := errors.AsType[*arcadedb.ServerError](err); ok {
 		// Not its detail, which can quote the operator's search.
-		reason = fmt.Sprintf("http %d %s", refusal.Status, refusal.Exception)
+		reason = strings.TrimSpace(fmt.Sprintf("http %d %s", refusal.Status, refusal.Exception))
 	} else if err != nil {
 		return ListResult{}, nil, false, fmt.Errorf("read the library: %w", err)
 	}
@@ -67,10 +67,12 @@ func readLibrary(ctx context.Context, c *arcadedb.Client, where string, params m
 	return result, rows, true, nil
 }
 
-// countByFacets takes the total from the type, which a document holds once or not at all.
+// countByFacets takes the total from the type, which a document holds once or not at all. A tag's
+// facet counts documents where countByScan counts list items: the two agree because a record never
+// holds a tag twice (Fields.set, suggest and adopt each look for it first).
 func countByFacets(facets arcadedb.TermFacets) ListResult {
 	result := emptyLibrary()
-	for field, property := range unassignable {
+	for field, property := range fieldProperties {
 		facet := facets.ByProperty[property]
 		result.Facets[field] = facet.Counts
 		if facet.Missing > 0 {

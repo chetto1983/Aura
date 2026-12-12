@@ -37,6 +37,9 @@ func TestQueryTermFacetsSaysWhenTheCountsAreIncomplete(t *testing.T) {
 		{name: "values left out not said", facets: facets(exactMeta, typeFacet, tagsWith(`"otherCount":0,`, ``))},
 		{name: "matches with no value not said", facets: facets(exactMeta, typeFacet, tagsWith(`"missing":6,`, ``))},
 		{name: "a bucket of no value", facets: facets(exactMeta, typeFacet, tagsWith(`"lbl-t"`, `null`))},
+		{name: "no buckets", reason: "no counts", facets: facets(exactMeta, typeFacet, tagsWith(`,"buckets":[{"value":"lbl-t","count":1}]`, ``))},
+		{name: "a value in two buckets", reason: "counted twice",
+			facets: facets(exactMeta, typeFacet, tagsWith(`"buckets":[`, `"buckets":[{"value":"lbl-t","count":2},`))},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			srv := fakeServer(t, http.StatusOK, `{"result":[{"source_key":"a"},{"source_key":"b"}]`+tc.facets+`}`, nil)

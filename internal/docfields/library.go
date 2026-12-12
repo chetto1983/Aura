@@ -80,9 +80,9 @@ type ListQuery struct {
 	Limit  int
 }
 
-// unassignable maps a field the facets count, and a filter may ask to be empty, to its stamped
-// property; tags are empty when the list is.
-var unassignable = map[string]string{"type": "df_type", "counterparty": "df_counterparty", "tags": "df_tags"}
+// fieldProperties maps a field the library counts, and a filter may ask to be empty, to its
+// stamped property; tags are empty when the list is.
+var fieldProperties = map[string]string{"type": "df_type", "counterparty": "df_counterparty", "tags": "df_tags"}
 
 // Facets counts, per field, how many documents of a result hold each value.
 type Facets map[string]map[string]int
@@ -253,7 +253,7 @@ func libraryPredicates(q ListQuery, params map[string]any) ([]string, error) {
 		out = append(out, fmt.Sprintf("(%[1]s IS NULL OR NOT (%[1]s CONTAINSANY :not_tags))", property("df_tags")))
 	}
 	for _, field := range q.Unassigned {
-		name, ok := unassignable[field]
+		name, ok := fieldProperties[field]
 		if !ok {
 			return nil, invalid("unknown field %q to find unassigned", field)
 		}

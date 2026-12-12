@@ -741,8 +741,9 @@ services:
     image: arcadedata/arcadedb:26.12.1-native@sha256:3e66b3fa4cfd5657d43bd80a0536bbf5344541a3362ae3d9beb513d3e0b035b1
     container_name: aura-arcadedb
     restart: unless-stopped
-    # The whole heap policy. The native binary has no ARCADEDB_OPTS_MEMORY: it sizes its heap
-    # from this limit, and reported a 2.40 GiB maximum (ramHeapMax) under 3 GB.
+    # The whole heap policy, apart from the page cache's share of it (maxPageRAM below). The
+    # native binary has no ARCADEDB_OPTS_MEMORY: it sizes its heap from this limit, and
+    # reported a 2.40 GiB maximum (ramHeapMax) under 3 GB.
     # Measured under it on 2026-12-11: a 62-minute write+search soak peaked at 826 MiB
     # (heap 709 MiB) and a 34-document ingest at 204 MiB, with no OOM kill. The heap's
     # 5-minute floor rose by a fitted 153 MiB/h under load; whether it levels off is open
@@ -775,6 +776,12 @@ services:
       # counterparties, and a larger TOP is a 400. The number is facetTop in
       # internal/docfields/library_counts.go.
       - -Darcadedb.columnar.topMax=20000
+      # The page cache in MB, one for the whole server. Unset, it is a quarter of the heap, about
+      # 600 MB under this mem_limit, and a library larger than the cache is read from disk again at
+      # each opening. Measured 2026-12-12, opening the page at 124,000 documents: 2.0 s at 600 MB,
+      # 0.6 s at 900 and 1,200 MB, with memory peaks of 3.3, 2.4 and 2.7 GB. Upstream advises
+      # 40-50% of the heap when the database is larger than the cache (ArcadeData/arcadedb#9168).
+      - -Darcadedb.maxPageRAM=1024
       # The Bolt plugin is built into the image but loads only when enlisted here, and it is
       # LOAD-BEARING: it is how CocoIndex writes. The library's stock
       # `cocoindex.connectors.neo4j` is a full target (mount_table_target,

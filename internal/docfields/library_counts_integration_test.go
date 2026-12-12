@@ -12,9 +12,12 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/chetto1983/aura/internal/arcadedb"
 	"github.com/google/uuid"
@@ -100,6 +103,43 @@ func asJSON(t *testing.T, v any) string {
 	return string(raw)
 }
 
+// waitForIndexes returns once the server counts all three facets from their index. While it builds
+// one it counts the records itself, which no production type says.
+func waitForIndexes(t *testing.T, c *arcadedb.Client) {
+	t.Helper()
+	ctx := context.Background()
+	database, err := c.Query(ctx, "SELECT name FROM schema:database", nil)
+	if err != nil || len(database) != 1 {
+		t.Fatalf("the database's name = %v, %v", database, err)
+	}
+	statement := libraryPage{order: "source_key", limit: 1}.statement("1 = 1", facetsClause(facetTop))
+	body := asJSON(t, map[string]any{"language": "sql", "command": statement})
+	var answer struct {
+		Facets map[string]struct{ Source string }
+	}
+	for deadline := time.Now().Add(30 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost,
+			os.Getenv("ARCADEDB_URL")+"/api/v1/query/"+str(database[0]["name"]), strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.SetBasicAuth(envOr("ARCADEDB_USER", "root"), os.Getenv("ARCADEDB_PASSWORD"))
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = json.NewDecoder(resp.Body).Decode(&answer)
+		_ = resp.Body.Close()
+		if err != nil || resp.StatusCode != http.StatusOK {
+			t.Fatalf("http %d, %v", resp.StatusCode, err)
+		}
+		if !slices.ContainsFunc(facetProperties, func(p string) bool { return answer.Facets[p].Source != "index" }) {
+			return
+		}
+	}
+	t.Fatalf("the indexes do not answer after 30 s: %v", answer.Facets)
+}
+
 func TestLibraryCountsMatchTheScan(t *testing.T) {
 	s, ctx, id, c, fattura := countsLibrary(t)
 	compare := func(t *testing.T) {
@@ -140,6 +180,7 @@ func TestLibraryCountsMatchTheScan(t *testing.T) {
 			})
 		}
 	}
+	waitForIndexes(t, c)
 	t.Run("with the indexes", compare)
 	for _, property := range []string{"df_type", "df_counterparty", "df_tagsbyitem"} {
 		if _, err := c.Command(ctx, "DROP INDEX `IndexedDocument["+property+"]_columnar`", nil); err != nil {
@@ -151,7 +192,8 @@ func TestLibraryCountsMatchTheScan(t *testing.T) {
 }
 
 func TestLibraryCountsFollowAnEditAtOnce(t *testing.T) {
-	s, ctx, id, _, fattura := countsLibrary(t)
+	s, ctx, id, c, fattura := countsLibrary(t)
+	waitForIndexes(t, c)
 	logged := scanWarnings(t)
 	before, err := s.List(ctx, id, ListQuery{})
 	if err != nil {
