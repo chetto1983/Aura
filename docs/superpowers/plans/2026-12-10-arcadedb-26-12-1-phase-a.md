@@ -223,21 +223,21 @@ stamped there either.
   the UPDATE stamp. It works on 26.11.1 and 26.12.1 alike, and Task 1 relies on it.
 
 **Measure first, on throwaway 26.11.1 and 26.12.1 servers** (the Task 1 measurement's setup):
-- [ ] **The twin on both versions.** Create the CREATE twin by hand, then run the four statements
+- [x] **The twin on both versions.** Create the CREATE twin by hand, then run the four statements
   in the cause table, CocoIndex's over Bolt included. Expected: each new node is stamped once on
   both versions. A node with no `DocumentFields` record keeps null. The stamp's own UPDATE matches
   nothing (`df_stamped` is already true).
-- [ ] **The cost of the boot restamp.** The new bodies change `documentFieldsStampVersion`, so
+- [x] **The cost of the boot restamp.** The new bodies change `documentFieldsStampVersion`, so
   every host walks `DocumentFields` once at the next boot. Time `restampDocumentFields` over 1,000
   and 10,000 records with their passages on 26.11.1.
 
 **Implement (TDD).**
-- [ ] **RED, unit.** In `TestDocumentFieldsTriggersCoverEveryTarget`, every target also has
+- [x] **RED, unit.** In `TestDocumentFieldsTriggersCoverEveryTarget`, every target also has
   `reached[target+" CREATE -> "+target] == 1` (message "%s has no stamp at its creation").
   `TestDocumentFieldsStampTargetsItsRow` and `TestDocumentFieldsTriggerBodiesFitTheirLiteral`
   already cover the new triggers' bodies. Run
   `time go test -race -count=1 -run 'DocumentFields' ./internal/arcadedb/` and expect it to fail.
-- [ ] **RED, live.** Add `TestDocumentFieldsTriggersStampARowInsertedWithItsKey` to
+- [x] **RED, live.** Add `TestDocumentFieldsTriggersStampARowInsertedWithItsKey` to
   `document_fields_triggers_live_test.go`:
   - start from a `DocumentFields` record for `chat/d.pdf` (type `lbl-d`);
   - run `INSERT INTO Passage SET passage_key = 'd#0', source_key = 'chat/d.pdf'`;
@@ -245,7 +245,7 @@ stamped there either.
   - `assertStamp` both rows with `lbl-d`.
 
   It is red on 26.11.1 too.
-- [ ] **GREEN.** In `documentFieldsTriggers()`:
+- [x] **GREEN.** In `documentFieldsTriggers()`:
   - add `documentFieldsTrigger{"df_stamp_created_" + suffix, "CREATE", target, stamp}` beside
     `df_stamp_<suffix>`;
   - keep the old names, so no live trigger is dropped;
@@ -255,16 +255,18 @@ stamped there either.
 
   The ensure loop creates the triggers it does not find. `TestDocumentFieldsTriggersConverge`
   counts `documentFieldsTriggers()`, so it follows without an edit.
-- [ ] **Live tiers on both versions:** the Task 1 command, run on 26.11.1 and on 26.12.1.
+- [x] **Live tiers on both versions:** the Task 1 command, run on 26.11.1 and on 26.12.1.
   Expected: the four tests red on 26.12.1 alone are green on both, the new test is green on both,
   and nothing else moves. Record the results in
   `docs/superpowers/verification/2026-12-10-document-fields-stamp-on-create.md`, with what they do
   not show.
-- [ ] **Commit** "Stamp a document's fields on the rows CocoIndex creates", by pathspec. The body
+- [x] **Commit** "Stamp a document's fields on the rows CocoIndex creates", by pathspec. The body
   cites #12648 and the measurement.
 
 **E2E on the lab VM** (still on 26.11.1, before any restore point):
-- [ ] Push, the CI green on the SHA, and the update applied on the operator's click.
+- [x] Push, the CI green on the SHA, and the update applied on the operator's click.
+  (71e356ef2's own CI was red on the owned-surface coverage gate and the Test ledger; every
+  workflow is green on e44671a6a, which contains it.)
 - [x] Read Aura's boot log for the docfields pass. Record the restamp's duration and the count of
   `DocumentFields` records, and check that `schema:triggers` lists 10 triggers.
 - [x] Through the real agent:
@@ -274,7 +276,7 @@ stamped there either.
 
   On 26.11.1 this proves no regression and the restamp's cost on a real library. The fix itself
   is proved by the 26.12.1 live tier, and again by Task 1's E2E.
-- [ ] Update the verification file, then stop and evaluate it with the operator.
+- [x] Update the verification file, then stop and evaluate it with the operator.
 
 ### Task 1: the floor and the JVM 26.12.1 pin
 
