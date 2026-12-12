@@ -368,7 +368,7 @@ func (d *Dispatch) notify(ctx context.Context, task Task, runID, summary string,
 	}
 	text := summary
 	if runErr != nil {
-		text = failureText(task, runErr)
+		text = failureText(task, runErr, summary)
 	}
 
 	if d.deferNotification(task, runErr) {

@@ -195,7 +195,7 @@ func mergeMoveParams(row map[string]any, source, target string, sourceIsSubject 
 	return map[string]any{
 		"subject_name": subject,
 		"object_name":  object,
-		"statement":    strings.ReplaceAll(rowString(row, "statement"), source, target),
+		"statement":    renameInStatement(rowString(row, "statement"), source, target),
 		"predicate":    rowString(row, "predicate"),
 		"valid_from":   row["valid_from"],
 		"valid_to":     row["valid_to"],

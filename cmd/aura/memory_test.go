@@ -537,3 +537,21 @@ func TestABlankPositionalIsMissing(t *testing.T) {
 		}
 	}
 }
+
+// The memory tidy's baseline exports the whole memory through this verb, so it must reach the
+// server's cap of 100 entities, not the tool's default of 50.
+func TestMemoryEntitiesTakesALimit(t *testing.T) {
+	t.Parallel()
+	call, err := memoryCallFor([]string{"entities", "--limit", "100"}, time.Now())
+	if err != nil {
+		t.Fatalf("memoryCallFor: %v", err)
+	}
+	if got, _ := call.args["limit"].(int); got != 100 {
+		t.Fatalf("limit = %v, want 100", call.args["limit"])
+	}
+	for _, bad := range []string{"0", "-3", "many"} {
+		if _, err := memoryCallFor([]string{"entities", "--limit", bad}, time.Now()); err == nil {
+			t.Errorf("--limit %q was accepted", bad)
+		}
+	}
+}

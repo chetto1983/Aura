@@ -180,6 +180,33 @@ func TestFailedRunAlsoLandsInItsOriginConversation(t *testing.T) {
 	}
 }
 
+// TestFailedRunKeepsItsReport pins the defect measured live on 2026-12-12
+// (verification/2026-12-12-memory-tidy-task1-skill-model-in-the-loop.md): a memory tidy wrote its
+// whole report, one call of the run was refused, and the conversation received only "agent_job
+// failed: refused calls…". The report reached agent_job_runs.summary and nothing the operator reads.
+func TestFailedRunKeepsItsReport(t *testing.T) {
+	t.Parallel()
+
+	recorder := &fakeConversationRecorder{}
+	handler := &fakeHandler{summary: "Memoria riordinata: 7 modifiche.", err: errors.New("refused calls: outside_consent: memory__memory_batch")}
+	d := NewDispatch(map[TaskKind]Handler{KindAgentJob: handler}, DispatchDeps{
+		Store:                &fakeCompleter{},
+		ConversationRecorder: recorder,
+	})
+
+	task := Task{ID: "task-1", Kind: KindAgentJob, NotifyRoute: "stdout", OriginConversationID: "conv-1"}
+	if err := d.Dispatch(context.Background(), task, &Claim{RunID: "run-1"}); err == nil {
+		t.Fatal("a failing handler must still surface its error")
+	}
+	if len(recorder.appended) != 1 {
+		t.Fatalf("appended %d turn(s), want 1", len(recorder.appended))
+	}
+	want := "Memoria riordinata: 7 modifiche.\n\nagent_job failed: refused calls: outside_consent: memory__memory_batch"
+	if got := recorder.appended[0].report; got != want {
+		t.Fatalf("report = %q, want the run's report and then its failure, %q", got, want)
+	}
+}
+
 // TestHousekeepingSweepsDoNotLandInAConversation proves the explicit `none` route
 // suppresses conversation projection even if malformed input carries an origin id.
 func TestHousekeepingSweepsDoNotLandInAConversation(t *testing.T) {

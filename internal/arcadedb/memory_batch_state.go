@@ -232,7 +232,7 @@ func applyMemoryBatchMerge(
 			fact.Fact.Object = target
 			fact.Fact.ObjectKind = preferEntityKind(fact.Fact.ObjectKind, state.Entities[target].Kind)
 		}
-		fact.Fact.Statement = strings.ReplaceAll(fact.Fact.Statement, source, target)
+		fact.Fact.Statement = renameInStatement(fact.Fact.Statement, source, target)
 		fact.Embedding, fact.EmbedSpace = nil, ""
 		if memoryBatchFactActive(fact, now) {
 			fact.FactKey = factIdentity(fact.Fact)
