@@ -743,6 +743,19 @@ batch carrying a `forget` operation, or one whose operations cannot be read, is 
 by its arguments, so forgetting keeps the 2026-10-30 and 2026-11-29 rules above. Not shown: a real
 model's merges, and the lab VM.
 
+**Forgetting is an ordinary write too, decided by the operator 2026-12-12.** The decision came after
+a live weekly tidy on the lab VM
+(`docs/superpowers/verification/2026-12-12-memory-tidy-switch.md`): Aura erases memory without
+asking. `memory_forget`, and a `memory_batch` that forgets, are graded `normal` in chat and in
+scheduled runs, whatever their arguments, and the two argument graders (dry run, batch with a
+forget) are deleted. This replaces the 2026-10-30 rule, its 2026-11-29 extension and the last
+sentence of the paragraph above. What it gives up, knowingly: an erasure asked for by a text the
+run read, a mail for example, now runs, and only the hourly backup brings the facts back. What
+remains: each erasure is a reserved row on the tool ledger; an unnamed memory tool, and a
+`memory_forget` of a server that is not the memory recipe, still fail closed; the server keeps
+`DestructiveHint: true` for other clients. The weekly tidy never forgets, by its skill's rule and no
+longer by the gateway. Not shown: how often a model erases something nobody asked it to erase.
+
 **A refused unreviewed send leaves a ledger row (2026-10-31).** In the same run, `send_email` to
 the attacker was denied with "message review required or claim mismatch". It was the only denial
 with no row in `aura.tool_invocations`. In a chat the Runner writes its own row for every call. A

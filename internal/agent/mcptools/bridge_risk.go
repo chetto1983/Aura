@@ -1,7 +1,6 @@
 package mcptools
 
 import (
-	"encoding/json"
 	"log/slog"
 	"maps"
 	"slices"
@@ -9,7 +8,6 @@ import (
 
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/mcp"
 	mcpmanager "github.com/chetto1983/aura/internal/mcp/manager"
 )
@@ -126,14 +124,10 @@ var trustedRecipeActions = map[string]map[string]mcpActionClass{
 	// cockpit on 2026-08-03 on memory_upsert_fact.
 	//
 	// Memory writes execute in the requesting turn: the gateway must not turn an explicit
-	// memory operation into a second confirmation loop. memory_forget is the exception,
-	// because it destroys what a supersede would keep: Destructive, so an interactive turn
-	// asks once and a run with no operator is denied unless the identity holds an "always" for it
-	// (prd.md §5, 2026-10-30 and 2026-11-29). Its dry run
-	// only counts and stays a read (MemoryForgetDryRun). The table is authoritative since
-	// 2026-12-11 (operator: memory is not destructive): the server's DestructiveHint on
-	// memory_batch and memory_merge_entities no longer raises them, and a batch that forgets
-	// is graded by its arguments (MemoryBatchForgets).
+	// memory operation into a second confirmation loop. That covers memory_forget and a batch
+	// that forgets too: memory is not destructive (operator, 2026-12-11 and 2026-12-12; prd.md
+	// §5). The table is authoritative, so the DestructiveHint the server declares for other
+	// clients raises none of them.
 	mcp.SourceRecipeMemory: {
 		"graph_schema":          mcpActionRead,
 		"graph_diagnostics":     mcpActionRead,
@@ -147,7 +141,7 @@ var trustedRecipeActions = map[string]map[string]mcpActionClass{
 		"memory_batch":          mcpActionMutate,
 		"memory_merge_entities": mcpActionMutate,
 		"memory_reembed":        mcpActionMutate,
-		"memory_forget":         mcpActionDestructive,
+		"memory_forget":         mcpActionMutate,
 	},
 }
 
@@ -160,52 +154,6 @@ var authoritativeRecipeActions = func() map[string]map[string]mcpActionClass {
 	tables[mcp.SourceRecipeMemory] = trustedRecipeActions[mcp.SourceRecipeMemory]
 	return tables
 }()
-
-// MemoryForgetDryRun reports whether a call is the memory recipe's memory_forget asked only to
-// count. The server answers a dry run before any write (internal/arcadedb/forget.go), so the
-// gateway classifies it as a read. The recipe fields are assigned only by this bridge, never by a
-// server or the model.
-//
-// The key is read exactly, the last occurrence winning, because that is what reaches the server:
-// the bridge re-encodes the arguments from a map (bridge_call.go), and go-sdk v1.8.0 decodes them
-// case-sensitively (its internal/json sets DontMatchCaseInsensitiveStructFields). Decoding into a
-// struct with encoding/json would also take "DRY_RUN", which the server ignores.
-func MemoryForgetDryRun(spec tools.Spec, rawArgs json.RawMessage) bool {
-	if spec.TrustedRecipeSource != mcp.SourceRecipeMemory || spec.TrustedRecipeTool != "memory_forget" {
-		return false
-	}
-	var args map[string]json.RawMessage
-	if json.Unmarshal(rawArgs, &args) != nil {
-		return false
-	}
-	var dryRun bool
-	return json.Unmarshal(args["dry_run"], &dryRun) == nil && dryRun
-}
-
-// MemoryBatchForgets reports whether a call is the memory recipe's memory_batch carrying a forget
-// operation, the one part of a batch that destroys. Arguments it cannot read are graded as
-// forgetting: fail closed. Keys are read exactly, the last occurrence winning, as for
-// MemoryForgetDryRun.
-func MemoryBatchForgets(spec tools.Spec, rawArgs json.RawMessage) bool {
-	if spec.TrustedRecipeSource != mcp.SourceRecipeMemory || spec.TrustedRecipeTool != "memory_batch" {
-		return false
-	}
-	var args map[string]json.RawMessage
-	if json.Unmarshal(rawArgs, &args) != nil {
-		return true
-	}
-	var operations []map[string]json.RawMessage
-	if json.Unmarshal(args["operations"], &operations) != nil {
-		return true
-	}
-	for _, operation := range operations {
-		var kind string
-		if json.Unmarshal(operation["type"], &kind) != nil || kind == "forget" {
-			return true
-		}
-	}
-	return false
-}
 
 func managedBridgePolicy(server mcp.ManagedServer) bridgePolicy {
 	policy := bridgePolicy{memorySurface: mcp.IsSharedAdminGoverned(server)}

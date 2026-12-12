@@ -21,7 +21,8 @@ sqlc, React and Vitest (`web/src/governance`).
 
 - Off until a person turns it on: no `memory_tidy` row exists before that.
 - Cron `0 3 * * 0`, in the person's own zone, else the scheduler's default. Route `stdout`.
-- The consent is empty, so a forget is denied. The skill's six classes are not touched.
+- The consent is empty. The skill forbids a forget, and since the operator's decision of 2026-12-12
+  the gateway does not refuse one (prd.md §5). The skill's six classes are not touched.
 - No report text in the process log, on success or failure.
 - `memory_tidy` is not in the board's list, and the agent's `task` tool and the cockpit's
   run/edit/pause/cancel routes refuse it.
@@ -196,7 +197,7 @@ func (s *Server) SetMemoryTidy(service memoryTidyService)
 - [x] **Step 4: Run and commit.** From `D:\Aura\web`: vitest on the touched specs, `tsc`, lint,
   format, knip, then `npm run build` on a clean tree. Commit the source with `internal/webui/dist`:
   "Show the memory tidy's switch under the scheduled jobs".
-- [ ] **Step 5: Push, CI green, then live on the VM** once the operator has applied the update.
+- [x] **Step 5: Push, CI green, then live on the VM** once the operator has applied the update.
   - The switch is there and off, and `aura.scheduler_tasks` has no `memory_tidy` row.
   - On, off, on: one row, next run on the right Sunday at 03:00 in the operator's zone.
   - `aura task run_now` once: the run completes and its report is in its own conversation.
@@ -205,6 +206,16 @@ func (s *Server) SetMemoryTidy(service memoryTidyService)
     operator.**
 
 ### Task 3: Silent unless there is something to say
+
+Added by the operator on 2026-12-12, after Task 2's live run:
+
+- [x] **Step 0a: Forgetting is an ordinary write.** Its own commit, tests first: the recipe table, the
+  two argument graders deleted, CLAUDE.md, prd.md §5.
+- [ ] **Step 0b: The report's three defects.** `MemoryTidyHandler` gains `Locale pimwatch.Locale`, and
+  the goal names the report's language. The goal and the skill keep the switch out of the weekly
+  report. The record's author line is the task's title, without kind and id, and a failure after a
+  report is said without `memory_tidy failed: agent_job run:`. Tests pin each; the proof is Task 4's
+  report.
 
 **Interfaces, produced:**
 
@@ -288,6 +299,11 @@ type TaskConversationShelf interface {
   | 3 | one clean planted fact added | silent or a report without the old question; the conversation is not touched if silent |
 
   Read the provider's usage before run 1 and after it: that is the cost of one run.
+
+  The task's conversation is active since Task 2's run, so it is archived by hand before run 3: that
+  is the state run 3 must leave. That no run forgot anything is read from the tool ledger, not from
+  the report. The four paid runs end here: one was Task 2's, and the last is a chat turn that asks
+  Aura to forget one `[aura-misura]` fact and must raise no card.
 - [ ] **Step 3: Clean up.** Forget the planted entities with `aura memory forget … --apply`, compare
   with the export, delete the conversation, turn the switch off.
 - [ ] **Step 4: Record.** Finish the verification file, with every card the agent accepted and what

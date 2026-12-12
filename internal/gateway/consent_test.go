@@ -140,8 +140,6 @@ func TestDeclaredBoundAgreesWithTheRun(t *testing.T) {
 	t.Parallel()
 	pimSend := tools.Spec{Name: "calendar__send_email", MCPServer: "calendar", Mutating: true, Destructive: true,
 		TrustedRecipeSource: "recipe:calendar", TrustedRecipeTool: "send_email"}
-	forget := tools.Spec{Name: "memory__memory_forget", MCPServer: "memory", Mutating: true, Destructive: true,
-		TrustedRecipeSource: "recipe:memory", TrustedRecipeTool: "memory_forget"}
 	skill := tools.Spec{Name: "skill_manage", Mutating: true, Multiplexed: true}
 	board := tools.Spec{Name: "board", Mutating: true, Multiplexed: true}
 	task := tools.Spec{Name: "task", Mutating: true, Multiplexed: true}
@@ -157,7 +155,7 @@ func TestDeclaredBoundAgreesWithTheRun(t *testing.T) {
 		{ordinaryWriteSpec(), "", `{"command":"rm -rf /workspace/tmp"}`, false, true},
 		{pimSend, "", `{"to":["a@x.it"],"subject":"s","body":"b"}`, true, true},
 		{deleteEmailSpec(), "", `{"id":"m1"}`, true, true},
-		{forget, "", `{"subject":"operator"}`, true, true},
+		{memoryWriteSpec("memory_forget"), "", `{"subject":"operator"}`, false, true},
 		{skill, "delete", `{"action":"delete","name":"old"}`, true, true},
 		{skill, "create", `{"action":"create","name":"new"}`, false, true},
 		{board, "delete", `{"action":"delete","id":"c1"}`, true, true},

@@ -116,10 +116,11 @@ func TestAGoalRunSaysWhetherItMayHaveWrittenToTheMemory(t *testing.T) {
 		tool memoryTool
 		want bool
 	}{
-		"a batch":          {memoryTool{name: "memory_batch", mutating: true}, true},
-		"a failed batch":   {memoryTool{name: "memory_batch", mutating: true, err: errors.New("deadline exceeded")}, true},
-		"a read":           {memoryTool{name: "memory_digest"}, false},
-		"a refused forget": {memoryTool{name: "memory_forget", mutating: true, destructive: true}, false},
+		"a batch":        {memoryTool{name: "memory_batch", mutating: true}, true},
+		"a failed batch": {memoryTool{name: "memory_batch", mutating: true, err: errors.New("deadline exceeded")}, true},
+		"a read":         {memoryTool{name: "memory_digest"}, false},
+		"a forget":       {memoryTool{name: "memory_forget", mutating: true}, true},
+		"a refused call": {memoryTool{name: "memory_unlisted", mutating: true, destructive: true}, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

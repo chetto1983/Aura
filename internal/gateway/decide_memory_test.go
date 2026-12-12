@@ -3,7 +3,6 @@ package gateway
 import (
 	"context"
 	"encoding/json"
-	"strings"
 	"testing"
 
 	"github.com/chetto1983/aura/internal/config"
@@ -15,11 +14,11 @@ func acquiringOperations() *fakeOperationRegistry {
 	return &fakeOperationRegistry{decision: idempotency.BeginDecision{Decision: idempotency.DecisionAcquired, ClaimToken: 1}}
 }
 
-// A scheduled agent_job has no responder: on a strict profile it must not erase memory, whatever
-// the text it read asked for (docs/superpowers/specs/2026-10-30-headless-memory-erase-design.md).
-func TestAHeadlessRunCannotEraseMemory(t *testing.T) {
+// A scheduled run erases memory without a responder and without a consent naming it
+// (operator, 2026-12-12; prd.md §5). It is still reserved, so the ledger says what was erased.
+func TestAHeadlessRunErasesMemoryAndTheLedgerKeepsIt(t *testing.T) {
 	t.Parallel()
-	spec := memoryForgetSpec()
+	spec := ordinaryMCPSpec("memory__memory_forget")
 	args := json.RawMessage(`{"entity":"throwaway"}`)
 	store := &fakeStore{}
 	g := New(config.ProfileSingleUserHardened, store)
@@ -29,38 +28,20 @@ func TestAHeadlessRunCannotEraseMemory(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Decide: %v", err)
 	}
-	if v.Decision != Deny || v.Tier != scoring.Destructive || !strings.Contains(v.Reason, "no interactive approver") {
-		t.Fatalf("verdict = %+v, want deny/destructive with no interactive approver", v)
+	if v.Decision != Allow || v.Tier != scoring.Normal {
+		t.Fatalf("verdict = %+v, want allow/normal", v)
 	}
-	if len(store.reserves()) != 0 {
-		t.Fatal("a denied erasure reached the reservation")
-	}
-}
-
-func TestAHeadlessRunMayCountWhatAnErasureWouldTake(t *testing.T) {
-	t.Parallel()
-	spec := memoryForgetSpec()
-	args := json.RawMessage(`{"entity":"throwaway","dry_run":true}`)
-	g := New(config.ProfileSingleUserHardened, &fakeStore{})
-	g.SetOperationRegistry(acquiringOperations())
-
-	v, err := g.Decide(injectionOperationContext(t, spec, args, "count"), spec, args, testKey())
-	if err != nil {
-		t.Fatalf("Decide: %v", err)
-	}
-	if v.Decision != Allow || v.Tier != scoring.Safe {
-		t.Fatalf("verdict = %+v, want allow/safe with no approval", v)
+	if len(store.reserves()) != 1 {
+		t.Fatalf("%d reservations, want the erasure on the ledger once", len(store.reserves()))
 	}
 }
 
-func TestAnInteractiveErasureAsksTheOperator(t *testing.T) {
+func TestAnInteractiveErasureDoesNotAskTheOperator(t *testing.T) {
 	t.Parallel()
-	spec := memoryForgetSpec()
-	args := json.RawMessage(`{"entity":"throwaway"}`)
 	g := New(config.ProfileSingleUserHardened, &fakeStore{})
-
-	r, err := g.Review(WithResponder(context.Background()), spec, args, testKey(), nil)
-	if err != nil || !r.Needed {
-		t.Fatalf("Review = %+v, %v; want the operator's card", r, err)
+	r, err := g.Review(WithResponder(context.Background()), ordinaryMCPSpec("memory__memory_forget"),
+		json.RawMessage(`{"entity":"throwaway"}`), testKey(), nil)
+	if err != nil || r.Needed {
+		t.Fatalf("Review = %+v, %v; want no card", r, err)
 	}
 }

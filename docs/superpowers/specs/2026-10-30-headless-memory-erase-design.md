@@ -1,5 +1,8 @@
 # A run with no operator cannot erase memory — design
 
+> **Superseded on 2026-12-12** by the operator's decision that forgetting is an ordinary write
+> (prd.md §5, 2026-12-12). Kept as the record of what was decided and why.
+
 Date: 2026-10-30
 Status: **approved by the operator on 2026-10-30**, who asked for the implementation before the
 lab VM was available. Found by a code read during the productivity-repositories read

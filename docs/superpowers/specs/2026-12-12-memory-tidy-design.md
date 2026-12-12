@@ -150,7 +150,8 @@ ArcadeDB tenant database as it is:
 - **What already contains it:**
   - A rewritten statement is a supersede, undone with `--as-of` and a second supersede.
   - A wrong merge is contained only by the hourly backup.
-  - A forget is denied headless by the gateway.
+  - A forget is denied headless by the gateway. (Until later on 2026-12-12: prd.md §5. Since then
+    only the skill's rule keeps a tidy from forgetting.)
 - **So the only harm that needs a defence is a wrong merge.** The defence is not a gate,
   because the operator ruled that merges run without a card. It is a rule in the skill (fold only
   on the evidence below, report the rest), and an acceptance that fails on a single wrong merge.

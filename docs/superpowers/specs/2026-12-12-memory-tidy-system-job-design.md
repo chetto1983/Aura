@@ -127,7 +127,9 @@ A fixed row under the list in Pianificazione, shown also when the list is empty:
    `expired_at` after the last completed run ended. If none has, or if the person has no memory
    database, the run completes with no model call. With no earlier run, it goes on.
 2. **The model pass.** The existing `agent_job` path, with a fixed goal that loads
-   `memory-tidy-aura`, and an empty consent, so a forget is denied.
+   `memory-tidy-aura`, and an empty consent. The skill forbids a forget; the gateway no longer
+   refuses one (operator, 2026-12-12; prd.md §5). A forget made anyway counts as a write, so it can
+   never be silent.
 3. **Questions are not repeated.** The goal carries the last report that was not silent, framed as
    untrusted text, and asks to leave out the questions already asked there.
 4. **Silence.** The goal asks for exactly `[SILENT]` when nothing was changed and there is no new
@@ -140,6 +142,9 @@ A fixed row under the list in Pianificazione, shown also when the list is empty:
   the person's locale. The tool ledger has its key, and the chat list shows nothing.
 - It becomes active when a run changed something or asks something new, with the report as its last
   message. The person can answer there and archive it again.
+- The report is in the person's language, opens with the task's title and not with its kind and id,
+  and says nothing about the switch: the person who reads it has already turned it on (operator,
+  2026-12-12, after reading the first live report).
 - A clean run writes nothing.
 - A failed run that changed nothing shows only on the switch's row. A failed run that changed
   something also opens the conversation, with its report and the failure.
@@ -155,8 +160,8 @@ frozen for the first acceptance ends with this change. The six classes are not t
 ## Threat before defence
 
 - **What is at risk:** a memory changed wrongly while nobody is looking.
-- **What contains it:** a correction keeps the old fact readable. A forget is denied. A wrong
-  merge can be undone only from the hourly backup.
+- **What contains it:** a correction keeps the old fact readable. A wrong merge, or a forget made
+  against the skill's rule, can be undone only from the hourly backup.
 - **What this job adds:** it runs unattended, on whatever model the deployment uses. The answer is
   that a person chose it and that no change is silent. No new gate is built.
 
