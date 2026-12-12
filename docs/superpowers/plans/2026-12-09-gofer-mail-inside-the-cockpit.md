@@ -540,6 +540,23 @@ already holds.
 - Step 1 measures live what works with the PIM's grant: read, send, trash, permanent delete, calendar, contacts.
 - A consent is asked only for what fails, raised by Microsoft's own insufficient-scope error on that operation, in a new tab, as Task 5 does for Gmail.
 
+**Measured 2026-12-12 on the VM,** read-only, with the PIM's own refresh token and the output masked:
+- The account is personal (`tid` `9188040d-6c67-4c5b-b112-36a304b66dad`), linked by the PIM as `microsoft365` with tenant `common`.
+- Microsoft refuses the whole refresh when one scope was never granted: 400 `invalid_grant`, code 70000.
+  - Accepted, under `common` and `consumers`: `openid profile offline_access` with Graph `Mail.ReadWrite Mail.Send Calendars.ReadWrite Contacts.ReadWrite`.
+  - Refused: any set with `email`, `MailboxSettings.*`, `User.Read`, IMAP or `.default`.
+- A new refresh token comes back only when `offline_access` is asked.
+- The `id_token` has `sub`, `oid`, `tid`, `preferred_username` and `name`, and no `email`.
+- Graph reads: messages, mail folders, calendars, contacts and master categories answer 200. `mailboxSettings` and the inbox `messageRules` answer 403 `ErrorAccessDenied`.
+- Aura's two Microsoft rows (`microsoft365` on `common`, `outlook.com` on `consumers`) hold the same client id, the one that issued the PIM's grant. The client id alone therefore does not say which app a grant belongs to.
+- Gofer stores both pushed apps but signs in and refreshes with its own configured client. Its mail refresh always asks for `MailboxSettings.ReadWrite`, so it would fail on this grant.
+
+So the task is two slices, each checked on the VM:
+- **6a, the account arrives:** the import, the app recorded on each grant, a refresh that asks only for granted scopes.
+- **6b, what 6a's live run shows failing:** expected are the creation of an Outlook category (`MailboxSettings.ReadWrite`) and instant delivery (IMAP), with the consent raised on the refused operation; and new accounts signing in with the pushed app, where a personal one needs `consumers`.
+
+Does not prove: a work or school account, a tenant that requires an admin's consent, or any write.
+
 - [ ] **Step 1: Measure.** The Microsoft account imported by Task 4:
   - does its refresh succeed with Aura's client and tenant;
   - do Gofer's refreshes stay inside `granted_scopes` (the PIM never asked for `MailboxSettings.ReadWrite` or IMAP);
