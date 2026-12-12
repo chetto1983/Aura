@@ -554,6 +554,20 @@ already holds.
 - Aura's two Microsoft rows (`microsoft365` on `common`, `outlook.com` on `consumers`) hold the same client id, the one that issued the PIM's grant. The client id alone therefore does not say which app a grant belongs to.
 - Gofer stores both pushed apps but signs in and refreshes with its own configured client. Its mail refresh always asks for `MailboxSettings.ReadWrite`, so it would fail on this grant.
 
+**Measured 2026-12-12 on the VM, after 6a: sending.** The operator's rule: the Microsoft account must be able to send.
+- **Microsoft refuses what an outside app sends through Graph from this personal account.** Graph answers 202, then a bounce arrives: `550 5.7.501 Service unavailable. Spam abuse detected from IP range. AS(130)`.
+  - Refused: Posta to the same account, Posta to Gmail, a plain Graph JSON send without Gofer, and the PIM's send from Aura's chat.
+  - Delivered: the same kind of message written in outlook.com in the browser. So the account is not blocked; the channel is.
+  - Other developers have reported the same since about 2026-11-10 (Microsoft Q&A 6098099, 6098495, 6074232), with no official fix.
+- **SMTP delivers.** With the PIM's app (public client, `consumers`) and one device-code consent for `https://outlook.office.com/SMTP.Send` and `https://outlook.office.com/IMAP.AccessAsUser.All`:
+  - `smtp-mail.outlook.com:587` with STARTTLS and XOAUTH2 put the message in Gmail's inbox, with no bounce;
+  - Microsoft files the Sent copy by itself, so Gofer must not add a second one;
+  - `outlook.office365.com:993` with XOAUTH2 opens the mailbox and offers IDLE, so the same consent also gives instant delivery.
+
+So 6b starts with sending: a personal Outlook account sends over SMTP, and one click asks for SMTP and IMAP together. It is built after the fork is aligned with upstream, which changed the Outlook sign-in.
+
+Does not prove: that every personal account may use SMTP (some report it disabled), a work account's sends, or the same refusal a month from now. One message was sent over SMTP.
+
 So the task is two slices, each checked on the VM:
 - **6a, the account arrives:** the import, the app recorded on each grant, a refresh that asks only for granted scopes.
 - **6b, what 6a's live run shows failing:** expected are the creation of an Outlook category (`MailboxSettings.ReadWrite`) and instant delivery (IMAP), with the consent raised on the refused operation; and new accounts signing in with the pushed app, where a personal one needs `consumers`.
