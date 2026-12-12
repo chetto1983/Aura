@@ -36,8 +36,17 @@ const tidyReport = "Ho corretto due predicati."
 // tidyCorrection is the arguments of a tidy's batch.
 const tidyCorrection = `{"operations":[{"type":"merge_entities"}]}`
 
-// tidyRun is a model that calls each of called in turn, then answers with its last words.
+// tidyRead is the read every tidy starts with.
+var tidyRead = memoryTool{name: "memory_schema"}
+
+// tidyRun is a model that reads the memory, calls each of called in turn, then answers with its last
+// words.
 func tidyRun(answer string, called ...memoryTool) (AgentJobHandler, *agenttest.FakeClient) {
+	return tidyCalls(answer, append([]memoryTool{tidyRead}, called...)...)
+}
+
+// tidyCalls is a model that calls each of called in turn and nothing else.
+func tidyCalls(answer string, called ...memoryTool) (AgentJobHandler, *agenttest.FakeClient) {
 	registry := tools.NewRegistry()
 	var turns []agenttest.FakeTurn
 	for _, tool := range called {

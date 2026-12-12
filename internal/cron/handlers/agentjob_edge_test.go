@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -145,5 +146,24 @@ func TestAskUserKindDefaultsClarification(t *testing.T) {
 	if !strings.Contains(turn.ToolCalls[0].Function.Arguments, "clarification") {
 		t.Fatalf("blank-kind reconstruction must default kind to clarification, args=%q",
 			turn.ToolCalls[0].Function.Arguments)
+	}
+}
+
+// The question holds the person's facts and the process log is read by whoever runs the machine.
+// It swaps the process logger, so it does not run in parallel.
+func TestAnUnansweredQuestionStaysOutOfTheProcessLog(t *testing.T) {
+	var logs strings.Builder
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	client := agenttest.NewFakeClient(
+		agenttest.ToolCallTurn(agenttest.MakeToolCall("ask", "ask_user", `{"question":"Unisco Marco e Marco Rossi?","kind":"clarification"}`)),
+		agenttest.TextChunks("stop", "fatto"))
+	h := AgentJobHandler{Deps: AgentDeps{Client: client, Registry: jobRegistry(), Consents: approved()}}
+	if _, err := h.runGoal(tidyCtx(), consentJob(), "tidy", nil); err != nil {
+		t.Fatalf("runGoal: %v", err)
+	}
+	if text := logs.String(); !strings.Contains(text, "agent_job.ask_user.auto_rejected") || strings.Contains(text, "Marco") {
+		t.Fatalf("logs = %s", text)
 	}
 }

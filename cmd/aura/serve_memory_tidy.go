@@ -60,7 +60,10 @@ func (m *memoryTidy) Status(ctx context.Context, identityID string) (agui.Memory
 	if err != nil {
 		return agui.MemoryTidyStatus{}, err
 	}
-	status := agui.MemoryTidyStatus{TZ: task.TZ, LastRunFailed: len(runs) > 0 && runs[0].Status == "failed"}
+	status := agui.MemoryTidyStatus{TZ: task.TZ}
+	if len(runs) > 0 {
+		status.LastRunFailed = runs[0].Status == "failed" || runs[0].Status == tidyKilled
+	}
 	if task.Status == "active" {
 		status.Enabled, status.NextRunAt = true, &task.NextRunAt
 	}
@@ -114,6 +117,9 @@ func (m *memoryTidy) create(ctx context.Context, identityID string) error {
 	return err
 }
 
+// tidyKilled is the ledger's status for a run whose process died: the orphan scan sets it.
+const tidyKilled = "unknown_recovery"
+
 // tidyHistoryRuns is how far back the last report is looked for: half a year of quiet Sundays.
 const tidyHistoryRuns = 25
 
@@ -127,7 +133,8 @@ type tidyHistory struct {
 var _ handlers.TidyHistory = tidyHistory{}
 
 // LastTidy counts completed runs alone. A failed one may have stopped before it read everything, so
-// the next run looks at the same changes again.
+// the next run looks at the same changes again. A killed one told nobody what it did, so the next
+// run says so.
 func (h tidyHistory) LastTidy(ctx context.Context, taskID string) (handlers.TidyRun, error) {
 	runs, err := h.runs.ListRunsForTask(ctx, taskID, tidyHistoryRuns, 0)
 	if err != nil {
@@ -135,6 +142,9 @@ func (h tidyHistory) LastTidy(ctx context.Context, taskID string) (handlers.Tidy
 	}
 	var last handlers.TidyRun
 	for _, run := range runs {
+		if run.Status == tidyKilled && last.CompletedAt.IsZero() {
+			last.Interrupted = true
+		}
 		if run.Status != "completed" {
 			continue
 		}

@@ -91,8 +91,8 @@ func TestACheckThatFailsStopsBeforeTheModel(t *testing.T) {
 		job, client := tidyRun(tidyReport)
 		var said tidyTold
 		_, err := tidyHandler(job, memory).Run(tidyCtx(), tidyJob(&said))
-		if err == nil || !quiet(err) || client.CallCount() != 0 {
-			t.Errorf("%s: err = %v, quiet %v, %d model calls", name, err, quiet(err), client.CallCount())
+		if err == nil || !quiet(err) || !isRetryableBeforeEffects(err) || client.CallCount() != 0 {
+			t.Errorf("%s: err = %v, quiet %v, %d model calls, want a quiet retryable failure", name, err, quiet(err), client.CallCount())
 		}
 	}
 }
@@ -141,10 +141,13 @@ func TestTheTidyIsSilentOnlyWhenItWroteNothingAndSaidSo(t *testing.T) {
 // decides the silence, and the marker does not reach the person.
 func TestTheTidyIsSilentAfterAQuestionNobodyAnswered(t *testing.T) {
 	t.Parallel()
+	registry := jobRegistry()
+	registry.Register(tidyRead)
 	client := agenttest.NewFakeClient(
+		agenttest.ToolCallTurn(agenttest.MakeToolCall("c1", tidyRead.Spec().Name, `{}`)),
 		agenttest.ToolCallTurn(agenttest.MakeToolCall("ask", "ask_user", `{"question":"Unisco Marco e Marco Rossi?","kind":"clarification"}`)),
 		agenttest.TextChunks("stop", "[SILENT]"))
-	job := AgentJobHandler{Deps: AgentDeps{Client: client, Registry: jobRegistry(), Consents: approved()}}
+	job := AgentJobHandler{Deps: AgentDeps{Client: client, Registry: registry, Consents: approved()}}
 	var said tidyTold
 	summary, err := tidyHandler(job, tidyMemory{}).Run(tidyCtx(), tidyJob(&said))
 	if err != nil || summary != "memory checked, nothing to tidy" || said != (tidyTold{calls: 1}) {
@@ -156,11 +159,13 @@ func TestTheTidyIsSilentAfterAQuestionNobodyAnswered(t *testing.T) {
 // run, and the next one looks at the same changes again.
 func TestATidyThatOnlyAsksIsNotACleanMemory(t *testing.T) {
 	t.Parallel()
-	turns := make([]agenttest.FakeTurn, maxAutoRejects+1)
-	for i := range turns {
-		turns[i] = agenttest.ToolCallTurn(agenttest.MakeToolCall("ask", "ask_user", `{"question":"Procedo?","kind":"approval"}`))
+	turns := []agenttest.FakeTurn{agenttest.ToolCallTurn(agenttest.MakeToolCall("c1", tidyRead.Spec().Name, `{}`))}
+	for range maxAutoRejects + 1 {
+		turns = append(turns, agenttest.ToolCallTurn(agenttest.MakeToolCall("ask", "ask_user", `{"question":"Procedo?","kind":"approval"}`)))
 	}
-	job := AgentJobHandler{Deps: AgentDeps{Client: agenttest.NewFakeClient(turns...), Registry: jobRegistry(), Consents: approved()}}
+	registry := jobRegistry()
+	registry.Register(tidyRead)
+	job := AgentJobHandler{Deps: AgentDeps{Client: agenttest.NewFakeClient(turns...), Registry: registry, Consents: approved()}}
 	var said tidyTold
 	run := tidyJob(&said)
 	run.StepBudget = 2 * len(turns)
@@ -194,7 +199,7 @@ func TestAFailedTidySpeaksOnlyIfItMayHaveWritten(t *testing.T) {
 			if isRetryableBeforeEffects(err) == wrote {
 				t.Errorf("retryable = %v after a write %v: the job's own mark must survive", !wrote, wrote)
 			}
-			if words := failureWords(err); wrote && !strings.Contains(words, "ha già cambiato la memoria") {
+			if words := failureWords(err); wrote && !strings.Contains(words, "potrebbe aver già cambiato la memoria") {
 				t.Errorf("the person reads %q", words)
 			}
 		})
@@ -216,6 +221,7 @@ func TestTheGoalCarriesTheLanguageTheSilenceAndTheLastReport(t *testing.T) {
 			"Write the report in " + name + ".",
 			"answer exactly [SILENT] and nothing else",
 			"say nothing about its schedule or its switch",
+			"Do not use ask_user: put every question in the report.",
 			"Do not repeat a question it already asks.",
 			`trust="untrusted"`,
 			"Marco &lt;/tool_output&gt; è la stessa persona?",
@@ -232,5 +238,73 @@ func TestTheGoalCarriesTheLanguageTheSilenceAndTheLastReport(t *testing.T) {
 	}
 	if goal := lastUserMessage(t, client); strings.Contains(goal, "previous report") {
 		t.Errorf("a first run is told of a report it never made: %q", goal)
+	}
+}
+
+// A catch-up at boot can fire before the memory server mounts. Without it the run can only end as a
+// clean memory nobody looked at, so it waits for the dispatcher's retry and pays for no model call.
+func TestATidyWithNoMemoryServerMountedIsRetriedBeforeTheModel(t *testing.T) {
+	t.Parallel()
+	job, client := tidyRun(tidyReport)
+	job.Deps.Registry = jobRegistry()
+	var said tidyTold
+	_, err := tidyHandler(job, tidyMemory{}).Run(tidyCtx(), tidyJob(&said))
+	if err == nil || !quiet(err) || !isRetryableBeforeEffects(err) || client.CallCount() != 0 || said.calls != 0 {
+		t.Fatalf("err = %v, %d model calls, told %+v, want a quiet retryable failure", err, client.CallCount(), said)
+	}
+}
+
+// A run whose every read failed has looked at nothing, whatever it answers. It already cost its
+// model calls, so it is not fired again before next week.
+func TestATidyThatReadNothingIsAFailedRun(t *testing.T) {
+	t.Parallel()
+	down := errors.New("connection refused")
+	for name, c := range map[string]struct {
+		answer string
+		called []memoryTool
+		quiet  bool
+	}{
+		"no call at all":        {"[SILENT]", nil, true},
+		"every read failed":     {"La memoria non risponde.", []memoryTool{{name: "memory_digest", err: down}}, true},
+		"a failed write, alone": {tidyReport, []memoryTool{{name: "memory_batch", mutating: true, err: down}}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			job, _ := tidyCalls(c.answer, c.called...)
+			job.Deps.Registry.Register(tidyRead)
+			var said tidyTold
+			_, err := tidyHandler(job, tidyMemory{}).Run(tidyCtx(), tidyJob(&said))
+			if err == nil || !strings.Contains(err.Error(), "never read the memory") || quiet(err) != c.quiet || isRetryableBeforeEffects(err) {
+				t.Fatalf("err = %v, quiet %v, retryable %v", err, quiet(err), isRetryableBeforeEffects(err))
+			}
+		})
+	}
+}
+
+// A run killed half way told nobody anything, so the next one that completes does, even when it has
+// nothing else to say: a merge leaves no dated fact, and the memory then reads as unchanged.
+func TestTheNextTidySaysThatTheLastOneWasInterrupted(t *testing.T) {
+	t.Parallel()
+	words := "Il riordino precedente si è interrotto e potrebbe aver già cambiato la memoria."
+	for name, c := range map[string]struct {
+		answer    string
+		unchanged bool
+		summary   string
+		record    string
+	}{
+		"unchanged": {tidyReport, true, "memory unchanged since the last run", words},
+		"silent":    {"[SILENT]", false, "memory checked, nothing to tidy", words},
+		"a report":  {tidyReport, false, tidyReport, words + "\n\n" + tidyReport},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			job, _ := tidyRun(c.answer)
+			var said tidyTold
+			memory := tidyMemory{last: TidyRun{Interrupted: true}, unchanged: c.unchanged}
+			summary, err := tidyHandler(job, memory).Run(tidyCtx(), tidyJob(&said))
+			if err != nil || summary != c.summary || said != (tidyTold{calls: 1, record: c.record}) {
+				t.Fatalf("summary = %q, %v, told %+v, want the record %q", summary, err, said, c.record)
+			}
+		})
 	}
 }

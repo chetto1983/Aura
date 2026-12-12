@@ -83,6 +83,21 @@ func TestDispatchCountsASuccess(t *testing.T) {
 	}
 }
 
+// The outcome also ends a chain of transient retries, so a tidy's is recorded though it is never
+// paused: unrecorded, the retries of one bad night would leave none for any later Sunday.
+func TestATidysOutcomeIsRecordedAndNeverPausesIt(t *testing.T) {
+	t.Parallel()
+	h := &fakeHandler{meta: HandlerMeta{Kind: KindMemoryTidy}, err: errors.New("model is down")}
+	rec := &fakeOutcomeRecorder{}
+	d, c := newDispatchFor(t, h, KindMemoryTidy, DispatchDeps{
+		Store: &fakeCompleter{}, Notifier: &captureNotifier{}, OutcomeRecorder: rec, PauseAfterFailures: new(1),
+	})
+	_ = d.Dispatch(context.Background(), Task{ID: "m", Kind: KindMemoryTidy, NotifyRoute: "stdout"}, c)
+	if got := rec.calls; len(got) != 1 || got[0] != (recordedOutcome{taskID: "m"}) {
+		t.Fatalf("recorded outcomes = %+v, want one failure that cannot pause", got)
+	}
+}
+
 func TestDispatchNeverCountsATaskThatCannotBePaused(t *testing.T) {
 	t.Parallel()
 	h := &fakeHandler{meta: HandlerMeta{Kind: KindBackupPostgres}, err: errors.New("disk full")}

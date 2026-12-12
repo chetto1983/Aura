@@ -96,10 +96,11 @@ func (h AgentJobHandler) Run(ctx context.Context, job Job) (string, error) {
 }
 
 // goalOutcome is what a goal's run leaves: its audit summary, the model's last answer alone, and
-// whether it may have changed the person's memory (memoryWrites).
+// whether it read the person's memory and may have changed it (memoryCalls).
 type goalOutcome struct {
 	summary     string
 	answer      string
+	readMemory  bool
 	wroteMemory bool
 }
 
@@ -139,17 +140,18 @@ func (h AgentJobHandler) runGoal(ctx context.Context, job Job, goal string, kept
 	// settle ends the run on every return: a send refused against the consent is named after
 	// whatever the model claimed, and a run in which any call was refused fails, naming each.
 	var refused []refusedCall
-	writes := memoryWrites{}
+	memory := &memoryCalls{writes: map[string]struct{}{}}
 	settle := func(err error) (goalOutcome, error) {
 		for _, line := range refusedRecipientLines(refused) {
 			appendLine(&summary, line)
 		}
-		return goalOutcome{summary: summary.String(), answer: answer, wroteMemory: len(writes) > 0}, h.settleRefused(ctx, job, refused, err)
+		outcome := goalOutcome{summary: summary.String(), answer: answer, readMemory: memory.answered, wroteMemory: len(memory.writes) > 0}
+		return outcome, h.settleRefused(ctx, job, refused, err)
 	}
 
 	for attempt := 0; attempt <= maxAutoRejects; attempt++ {
 		worker := newAgentWorker(h.Deps, client, cfg, loc, job.RunID, job.OriginConversationID, prior)
-		res, runErr := drain(runCtx, worker, budget, h, kept, writes)
+		res, runErr := drain(runCtx, worker, budget, h, kept, memory)
 		askedMutating = askedMutating || res.askedMutating
 		refused = append(refused, res.refused...)
 		answer = res.content
@@ -167,7 +169,7 @@ func (h AgentJobHandler) runGoal(ctx context.Context, job Job, goal string, kept
 		// auto-rejected RoleTool answer keyed to the pause's tool_call_id, then re-Run a
 		// fresh LlmAgent with the extended history within the remaining shared budget.
 		appendLine(&summary, autoRejectMarker)
-		slog.Info("agent_job.ask_user.auto_rejected", "run", job.RunID, "question", pause.Question)
+		slog.Info("agent_job.ask_user.auto_rejected", "run", job.RunID, "question_bytes", len(pause.Question))
 		prior = append(prior,
 			assistantAskUserTurn(pause),
 			llm.Message{Role: llm.RoleTool, ToolCallID: pause.ToolCallID, Content: autoRejectMarker},
@@ -231,7 +233,7 @@ type drainResult struct {
 // row it opens. Unmarked, a job's calls stayed open and read as live runs, holding off the
 // updater's quiet-spell apply (lab VM, 2026-10-14). It is not a worker's dispatch, which would
 // also take a per-run MCP session.
-func drain(ctx context.Context, worker *agent.LlmAgent, budget *agent.Budget, h AgentJobHandler, kept *resultLog, writes memoryWrites) (drainResult, error) {
+func drain(ctx context.Context, worker *agent.LlmAgent, budget *agent.Budget, h AgentJobHandler, kept *resultLog, memory *memoryCalls) (drainResult, error) {
 	ic := agent.InvocationContext{
 		Ctx:       tools.WithUnobservedDispatch(ctx),
 		RequestID: uuid.Must(uuid.NewV7()),
@@ -249,7 +251,7 @@ func drain(ctx context.Context, worker *agent.LlmAgent, budget *agent.Budget, h 
 			return res, err
 		}
 		res.askedMutating = res.askedMutating || ev.AsksForChange(h.Deps.Registry)
-		writes.observe(h.Deps.Registry, ev.Actions.ToolInvocation)
+		memory.observe(h.Deps.Registry, ev.Actions.ToolInvocation)
 		if call, ok := h.refusedCallOf(ctx, ev.Actions.ToolInvocation); ok {
 			res.refused = append(res.refused, call)
 		}

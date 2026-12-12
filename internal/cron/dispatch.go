@@ -235,14 +235,20 @@ func (d *Dispatch) Dispatch(ctx context.Context, task Task, c *Claim) (err error
 // recordOutcome applies the run to its task's failure count and returns the error to report.
 // When this failure paused the task, the report says so, so the operator learns why it stopped
 // firing from the same notification that told them it failed. The run ledger keeps the raw
-// error (complete ran first). A task the operator may not stop is never counted or paused.
+// error (complete ran first). A task the operator may not stop is never counted or paused. A memory
+// tidy is counted, because the outcome also ends its chain of transient retries, and never paused:
+// its switch alone stops it.
 func (d *Dispatch) recordOutcome(ctx context.Context, task Task, runErr error) error {
-	if d.deps.OutcomeRecorder == nil || !IsPausableKind(task.Kind) {
+	pauseAfter := *d.deps.PauseAfterFailures
+	if task.Kind == KindMemoryTidy {
+		pauseAfter = 0
+	}
+	if d.deps.OutcomeRecorder == nil || (!IsPausableKind(task.Kind) && task.Kind != KindMemoryTidy) {
 		return runErr
 	}
 	writeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), completeRunTimeout)
 	defer cancel()
-	outcome, err := d.deps.OutcomeRecorder.RecordRunOutcome(writeCtx, task.ID, runErr == nil, *d.deps.PauseAfterFailures)
+	outcome, err := d.deps.OutcomeRecorder.RecordRunOutcome(writeCtx, task.ID, runErr == nil, pauseAfter)
 	if err != nil {
 		slog.Warn("dispatch record run outcome", "task", task.ID, "err", err)
 		return runErr

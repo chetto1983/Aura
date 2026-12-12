@@ -244,11 +244,11 @@ ArcadeDB tenant database as it is:
 
 | Case | Behaviour |
 |---|---|
-| memory sidecar down | the run fails on the scheduler's existing path; three in a row pause the task |
+| memory sidecar down | the run fails before the model and is fired again within the hour; nothing but the switch pauses the task |
 | `covered: false` | tidy what was read, and name the remainder in the report |
 | a batch is refused (`target_ambiguous`, `target_not_found`) | the batch is atomic, nothing was written; the run reports the class and goes on with the others |
 | more than 30 candidate changes | the first 30 by class order; the rest are counted in the report |
-| a forget attempted anyway | the gateway denies it with `outside_consent`; the run reads `failed`, which is the signal |
+| a forget attempted anyway | it runs: forgetting is an ordinary write since 2026-12-12 (prd.md §5), and the skill's rule is what keeps the tidy from it |
 
 ## Acceptance (lab VM, one dated file in `docs/superpowers/verification/`)
 

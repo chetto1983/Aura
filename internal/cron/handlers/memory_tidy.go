@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -41,10 +42,11 @@ type MemoryChanges interface {
 	FactsChangedSince(ctx context.Context, identityID string, since time.Time) (bool, error)
 }
 
-// TidyRun is what the task's earlier runs left: when the last one completed, zero if none did, and
-// the newest report the person read, "" if there is none.
+// TidyRun is what the task's earlier runs left: when the last one completed, zero if none did,
+// whether one was killed since, and the newest report the person read, "" if there is none.
 type TidyRun struct {
 	CompletedAt time.Time
+	Interrupted bool
 	Report      string
 }
 
@@ -55,7 +57,7 @@ type TidyHistory interface {
 
 // MemoryTidyHandler runs the tidy as an agent_job with a fixed goal, as the task's owner. It starts
 // the model only when the memory changed since the last run, and it speaks only when it changed
-// something or has a question.
+// something, has a question, or follows a run that was killed.
 type MemoryTidyHandler struct {
 	Job     AgentJobHandler
 	Changes MemoryChanges
@@ -75,21 +77,32 @@ func (h MemoryTidyHandler) Meta() HandlerMeta {
 func (h MemoryTidyHandler) Run(ctx context.Context, job Job) (string, error) {
 	last, err := h.History.LastTidy(ctx, job.TaskID)
 	if err != nil {
-		return "", quietTidyError{fmt.Errorf("read the last tidy: %w", err)}
+		return "", notStarted(fmt.Errorf("read the last tidy: %w", err))
 	}
 	changed, err := h.Changes.FactsChangedSince(ctx, identityctx.IdentityID(ctx), last.CompletedAt)
 	if err != nil {
-		return "", quietTidyError{fmt.Errorf("check the memory for changes: %w", err)}
+		return "", notStarted(fmt.Errorf("check the memory for changes: %w", err))
+	}
+	lang := reportLanguage(ctx, h.Locale)
+	interrupted := ""
+	if last.Interrupted {
+		interrupted = tidyInterrupted[lang]
 	}
 	if !changed {
-		job.Tell("", "")
+		job.Tell("", interrupted)
 		return tidyUnchanged, nil
 	}
+	if !memoryMounted(h.Job.Deps.Registry) {
+		return "", notStarted(errors.New("the memory server is not mounted"))
+	}
 
-	lang := reportLanguage(ctx, h.Locale)
 	outcome, err := h.Job.runGoal(ctx, job, memoryTidyGoal(lang, last.Report), nil)
 	report := strings.TrimSpace(outcome.answer)
-	if err == nil && report == "" {
+	switch {
+	case err != nil:
+	case !outcome.readMemory:
+		err = errors.New("the tidy never read the memory")
+	case report == "":
 		err = errors.New("the tidy ended without a report")
 	}
 	if report == silentAnswer {
@@ -98,7 +111,7 @@ func (h MemoryTidyHandler) Run(ctx context.Context, job Job) (string, error) {
 	if err != nil && !outcome.wroteMemory {
 		return outcome.summary, quietTidyError{err}
 	}
-	job.Tell("", report)
+	job.Tell("", strings.TrimSpace(interrupted+"\n\n"+report))
 	switch {
 	case err != nil:
 		return outcome.summary, toldTidyError{err, tidyIncomplete[lang]}
@@ -120,7 +133,8 @@ func memoryTidyGoal(lang pimwatch.Lang, previous string) string {
 		language = "Italian"
 	}
 	goal := "Tidy my memory: load the memory-tidy-aura skill first and follow it. This is the weekly run, " +
-		"already switched on: say nothing about its schedule or its switch. Write the report in " + language + ".\n" +
+		"already switched on: say nothing about its schedule or its switch. Write the report in " + language + ". " +
+		"Do not use ask_user: put every question in the report.\n" +
 		"If you changed nothing and have no new question, answer exactly " + silentAnswer + " and nothing else."
 	if previous == "" {
 		return goal
@@ -130,11 +144,16 @@ func memoryTidyGoal(lang pimwatch.Lang, previous string) string {
 }
 
 // tidyIncomplete and tidyUnreported are what the person reads of a run that failed after it may
-// have changed the memory. The cause stays on the ledger.
+// have changed the memory. The cause stays on the ledger. tidyInterrupted is what the next run says
+// of one that was killed and could say nothing.
 var (
+	tidyInterrupted = map[pimwatch.Lang]string{
+		pimwatch.LangIT: "Il riordino precedente si è interrotto e potrebbe aver già cambiato la memoria.",
+		pimwatch.LangEN: "The previous tidy was interrupted and may have already changed the memory.",
+	}
 	tidyIncomplete = map[pimwatch.Lang]string{
-		pimwatch.LangIT: "Il riordino non è arrivato in fondo, ma ha già cambiato la memoria.",
-		pimwatch.LangEN: "The tidy did not complete, but it had already changed the memory.",
+		pimwatch.LangIT: "Il riordino non è arrivato in fondo e potrebbe aver già cambiato la memoria.",
+		pimwatch.LangEN: "The tidy did not complete and may have already changed the memory.",
 	}
 	tidyUnreported = map[pimwatch.Lang]string{
 		pimwatch.LangIT: "Il riordino ha cambiato la memoria senza dire che cosa.",
@@ -150,6 +169,10 @@ func (e quietTidyError) Unwrap() error { return e.error }
 // SuppressSchedulerNotification keeps the failure out of the notification and the record.
 func (quietTidyError) SuppressSchedulerNotification() bool { return true }
 
+// notStarted is a run that could not begin. It cost nothing, so the dispatcher fires it again soon:
+// a catch-up at boot can come before the databases and the memory server answer.
+func notStarted(err error) error { return quietTidyError{retryableBeforeEffectsError{err}} }
+
 // toldTidyError is a run that failed after it may have changed the memory.
 type toldTidyError struct {
 	error
@@ -161,22 +184,39 @@ func (e toldTidyError) Unwrap() error { return e.error }
 // FailureReport is the failure in the person's language, for the conversation record.
 func (e toldTidyError) FailureReport() string { return e.words }
 
-// memoryWrites are the calls of a run that may have changed the person's memory, by call id. A
-// call counts from its start: one cut off by the run's deadline never ends, and one that ended in
-// an error may have written before it did. Only a call that was refused or held never ran.
-type memoryWrites map[string]struct{}
+// memoryMounted reports whether the memory server's tools are registered. A server that was down at
+// boot joins the registry later.
+func memoryMounted(registry *tools.Registry) bool {
+	return registry != nil && slices.ContainsFunc(registry.All(), isMemoryTool)
+}
 
-func (w memoryWrites) observe(registry *tools.Registry, inv *agent.ToolInvocation) {
+func isMemoryTool(tool tools.Tool) bool { return tool.Spec().MCPServer == "memory" }
+
+// memoryCalls is what a run did to the person's memory. answered is whether any call succeeded.
+// writes are the calls that may have changed it, by call id. A write counts from its start: one cut
+// off by the run's deadline never ends, and one that ended in an error may have written before it
+// did. Only a call that was refused or held never ran.
+type memoryCalls struct {
+	answered bool
+	writes   map[string]struct{}
+}
+
+func (c *memoryCalls) observe(registry *tools.Registry, inv *agent.ToolInvocation) {
 	if inv == nil || registry == nil {
 		return
 	}
 	tool, ok := registry.Get(inv.ToolName)
-	if !ok || tool.Spec().MCPServer != "memory" || !tool.Spec().Mutating {
+	if !ok || !isMemoryTool(tool) {
 		return
 	}
 	if inv.Refused || inv.Held {
-		delete(w, inv.ToolCallID)
+		delete(c.writes, inv.ToolCallID)
 		return
 	}
-	w[inv.ToolCallID] = struct{}{}
+	if inv.Event == agent.ToolInvocationEnd && inv.Error == "" {
+		c.answered = true
+	}
+	if tool.Spec().Mutating {
+		c.writes[inv.ToolCallID] = struct{}{}
+	}
 }

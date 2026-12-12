@@ -158,6 +158,7 @@ func TestOnlyTheNewestRunSaysTheTidyFailed(t *testing.T) {
 		"the newest failed":       {[]string{"failed", "completed"}, true},
 		"an older one failed":     {[]string{"completed", "failed"}, false},
 		"running after a failure": {[]string{"running", "failed"}, false},
+		"the newest was killed":   {[]string{"unknown_recovery", "completed"}, true},
 	} {
 		tasks := &fakeTidyTasks{tasks: []cron.Task{{ID: "t1", Status: "active", TZ: "Europe/Rome"}}}
 		for _, status := range c.runs {
@@ -190,6 +191,7 @@ func TestWithoutAMemoryServerThereIsNoTidyToSwitch(t *testing.T) {
 func TestTheLastTidyIsTheLastThatCompletedAndTheLastThatSpoke(t *testing.T) {
 	day := func(d int) time.Time { return time.Date(2026, 12, d, 2, 0, 0, 0, time.UTC) }
 	running := cron.Run{Status: "running"}
+	killed := cron.Run{Status: "unknown_recovery"}
 	failed := cron.Run{Status: "failed", Summary: "half a report", CompletedAt: day(27)}
 	unchanged := cron.Run{Status: "completed", Summary: "memory unchanged since the last run", CompletedAt: day(20)}
 	clean := cron.Run{Status: "completed", Summary: "memory checked, nothing to tidy", CompletedAt: day(13)}
@@ -201,6 +203,9 @@ func TestTheLastTidyIsTheLastThatCompletedAndTheLastThatSpoke(t *testing.T) {
 		"the first run":        {[]cron.Run{running}, handlers.TidyRun{}},
 		"never completed":      {[]cron.Run{running, failed}, handlers.TidyRun{}},
 		"quiet since it spoke": {[]cron.Run{running, failed, unchanged, clean, spoke}, handlers.TidyRun{CompletedAt: day(20), Report: "Marco è Marco Rossi?"}},
+		"killed since":         {[]cron.Run{running, failed, killed, clean}, handlers.TidyRun{CompletedAt: day(13), Interrupted: true}},
+		"killed long ago":      {[]cron.Run{running, clean, killed, spoke}, handlers.TidyRun{CompletedAt: day(13), Report: "Marco è Marco Rossi?"}},
+		"only ever killed":     {[]cron.Run{running, killed}, handlers.TidyRun{Interrupted: true}},
 		"never spoke":          {[]cron.Run{clean}, handlers.TidyRun{CompletedAt: day(13)}},
 	} {
 		got, err := tidyHistory{runs: &fakeTidyTasks{runs: c.runs}}.LastTidy(context.Background(), "t1")

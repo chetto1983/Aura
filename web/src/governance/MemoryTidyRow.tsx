@@ -81,7 +81,7 @@ function TidyState({ tidy }: { readonly tidy: MemoryTidyStatus }) {
       {tidy.last_run_failed ? (
         <p className="flex items-start gap-1.5 text-warning">
           <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
-          {/* Three failed runs in a row switch it off, and then there is no next one. */}
+          {/* Switched off after a failed run, it has no next one to promise. */}
           <span>
             {tidy.enabled ? `${failed} ${t('governance.scheduler.memoryTidy.retries')}` : failed}
           </span>
