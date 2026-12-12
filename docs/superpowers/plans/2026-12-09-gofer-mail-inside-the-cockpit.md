@@ -546,6 +546,9 @@ already holds.
   - Accepted, under `common` and `consumers`: `openid profile offline_access` with Graph `Mail.ReadWrite Mail.Send Calendars.ReadWrite Contacts.ReadWrite`.
   - Refused: any set with `email`, `MailboxSettings.*`, `User.Read`, IMAP or `.default`.
 - A new refresh token comes back only when `offline_access` is asked.
+- A chain of narrow refreshes keeps the whole grant (measured after 6a's review asked for it): contacts only, then mail, then calendar, then mail again, each with the refresh token the previous one returned, all answer 200 and read from Graph. The PIM's own refresh token still works afterwards.
+- `Calendars.Read` is refused on a grant that has `Calendars.ReadWrite`: 400 `invalid_grant`, code 70000. Asking for the granted name is therefore required, not only prudent.
+- The answer's `scope` lists the whole grant, not what was asked, with full Graph URLs for the mail, calendar and contacts scopes, plus `Mail.Read` and `profile`. The order changes from one answer to the next.
 - The `id_token` has `sub`, `oid`, `tid`, `preferred_username` and `name`, and no `email`.
 - Graph reads: messages, mail folders, calendars, contacts and master categories answer 200. `mailboxSettings` and the inbox `messageRules` answer 403 `ErrorAccessDenied`.
 - Aura's two Microsoft rows (`microsoft365` on `common`, `outlook.com` on `consumers`) hold the same client id, the one that issued the PIM's grant. The client id alone therefore does not say which app a grant belongs to.
