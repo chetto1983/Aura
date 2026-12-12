@@ -3065,7 +3065,8 @@ Measured on the development host with synthetic documents
   failed at their 30 s limit.
 - ArcadeDB's page cache is set to 1,024 MB (`arcadedb.maxPageRAM`, one cache for the whole server).
   Unset it is about 600 MB under the 3 GB limit, and a library that outgrows it is read from disk
-  again at each opening: at 124,000 documents, 2.0 s against 0.6 s. An `-Xmx` made it worse.
+  again at each opening: at 124,000 documents, 2.0 s against 0.6 s at 900 and 1,200 MB. From 10
+  people at once, an `-Xmx` of 1 or 1.5 GB made it worse.
 
 What this does not establish:
 - a customer's times: the documents are synthetic and no browser was timed;
