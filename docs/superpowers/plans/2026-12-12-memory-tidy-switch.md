@@ -211,7 +211,7 @@ Added by the operator on 2026-12-12, after Task 2's live run:
 
 - [x] **Step 0a: Forgetting is an ordinary write.** Its own commit, tests first: the recipe table, the
   two argument graders deleted, CLAUDE.md, prd.md §5.
-- [ ] **Step 0b: The report's three defects.** `MemoryTidyHandler` gains `Locale pimwatch.Locale`, and
+- [x] **Step 0b: The report's three defects.** `MemoryTidyHandler` gains `Locale pimwatch.Locale`, and
   the goal names the report's language. The goal and the skill keep the switch out of the weekly
   report. The record's author line is the task's title, without kind and id, and a failure after a
   report is said without `memory_tidy failed: agent_job run:`. Tests pin each; the proof is Task 4's
@@ -238,14 +238,14 @@ type TaskConversationShelf interface {
 }
 ```
 
-- [ ] **Step 1: Failing tests for the change check.** `arcadedb_integration`, on a disposable
+- [x] **Step 1: Failing tests for the change check.** `arcadedb_integration`, on a disposable
   tenant: no database is false; an empty one is false; a fact created after `since` is true; one
   only closed after `since` (`expired_at`) is true; nothing after `since` is false; a merge alone
   is false. The comparison uses `>` on the bound RFC3339 value, which ArcadeDB coerces for range
   operators (`memory_fact_selector.go`, `rfc3339Instant`). A daemon-free test covers the statement
   and the not-configured error.
-- [ ] **Step 2: Implement it** with `sweepTenant`.
-- [ ] **Step 3: Failing tests for the handler:**
+- [x] **Step 2: Implement it** with `sweepTenant`.
+- [x] **Step 3: Failing tests for the handler:**
 
   | Given | Then |
   |---|---|
@@ -259,7 +259,7 @@ type TaskConversationShelf interface {
   | a previous report exists | the goal carries it through `agent.FrameUntrustedPromptContent` |
 
   A suppressed failure keeps `RetryableBeforeEffects` when the job's own error had it.
-- [ ] **Step 4: Implement it.** The goal gains:
+- [x] **Step 4: Implement it.** The goal gains:
 
   ```
   If you changed nothing and have no new question, answer exactly [SILENT] and nothing else.
@@ -270,7 +270,7 @@ type TaskConversationShelf interface {
   ```
   Your previous report follows. Do not repeat a question it already asks.
   ```
-- [ ] **Step 5: Failing tests for the conversation:**
+- [x] **Step 5: Failing tests for the conversation:**
   - `task_home_test.go`: a conversation opened for `memory_tidy` is shelved, and one for
     `agent_job` is not. If the shelving fails, the run goes on and logs a warning.
   - `record_origin_test.go`: a `memory_tidy` record shows the conversation before it is appended,
@@ -278,10 +278,10 @@ type TaskConversationShelf interface {
   - A failed run with a report prints only the failure on the `stdout` route.
   - `cmd/aura` integration: shelve and show change `archived` and `active` through
     `UpdateStatusForIdentity`, and refuse another identity's conversation.
-- [ ] **Step 6: Implement it** in `task_home.go`, `dispatch_record.go` and `conversationRecorder`.
+- [x] **Step 6: Implement it** in `task_home.go`, `dispatch_record.go` and `conversationRecorder`.
   `serve_dispatch.go` has 510 lines: move `conversationRecorder` to `serve_task_conversations.go`
   in this commit.
-- [ ] **Step 7: Run and commit.** The touched packages with `-race`, the two integration tiers on
+- [x] **Step 7: Run and commit.** The touched packages with `-race`, the two integration tiers on
   disposable databases. Commit: "Keep the memory tidy silent unless it has something to say".
 - [ ] **Step 8: Push, CI green, the operator's update.** Task 4 is this task's live check.
 

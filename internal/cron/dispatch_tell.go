@@ -48,7 +48,20 @@ func failureText(task Task, runErr error, report string) string {
 	if paused, ok := errors.AsType[pausedRunError](runErr); ok && paused.report != "" {
 		return paused.report
 	}
-	failure := fmt.Sprintf("%s failed: %s", task.Kind, runErr.Error())
+	return afterReport(report, fmt.Sprintf("%s failed: %s", task.Kind, runErr.Error()))
+}
+
+// recordedFailure is failureText for the conversation. A failure its handler wrote words for is
+// told there in those words: the cause goes to the ledger and the notification.
+func recordedFailure(task Task, runErr error, report string) string {
+	var worded interface{ FailureReport() string }
+	if errors.As(runErr, &worded) {
+		return afterReport(report, worded.FailureReport())
+	}
+	return failureText(task, runErr, report)
+}
+
+func afterReport(report, failure string) string {
 	if strings.TrimSpace(report) == "" {
 		return failure
 	}

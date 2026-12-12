@@ -33,8 +33,7 @@ func (m memoryTool) Execute(context.Context, json.RawMessage) (tools.ToolResult,
 
 const tidyReport = "Ho corretto due predicati."
 
-// tidyCorrection is a batch with nothing to forget: one whose operations the gateway cannot read is
-// graded as forgetting, and refused.
+// tidyCorrection is the arguments of a tidy's batch.
 const tidyCorrection = `{"operations":[{"type":"merge_entities"}]}`
 
 // tidyRun is a model that calls each of called in turn, then answers with its last words.
@@ -83,7 +82,7 @@ func TestTheMemoryTidyRunsItsOwnGoalAndTellsOnlyTheRecord(t *testing.T) {
 	t.Parallel()
 	job, client := tidyRun(tidyReport, memoryTool{name: "memory_batch", mutating: true})
 	var said tidyTold
-	summary, err := MemoryTidyHandler{Job: job}.Run(tidyCtx(), tidyJob(&said))
+	summary, err := tidyHandler(job, tidyMemory{}).Run(tidyCtx(), tidyJob(&said))
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}

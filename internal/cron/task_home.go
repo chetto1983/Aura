@@ -26,6 +26,14 @@ type TaskThreadRestorer interface {
 	RestoreTaskConversation(ctx context.Context, conversationID, identityID string) error
 }
 
+// TaskConversationShelf keeps a conversation off the person's list until there is something to read
+// in it. The memory tidy's needs it: a run takes its conversation before it knows whether it has
+// anything to say.
+type TaskConversationShelf interface {
+	ShelveTaskConversation(ctx context.Context, conversationID, identityID string) error
+	ShowTaskConversation(ctx context.Context, conversationID, identityID string) error
+}
+
 // TaskOriginSetter records the conversation a task answers in from now on. *Store
 // satisfies it.
 type TaskOriginSetter interface {
@@ -108,18 +116,29 @@ func (d *Dispatch) openTaskConversation(ctx context.Context, task Task, moved st
 	}
 	slog.Info(moved, "task", task.ID, "previous", task.OriginConversationID, "conversation", id)
 	task.OriginConversationID = id
+	if shelf := d.shelfOf(task); shelf != nil {
+		if err := shelf.ShelveTaskConversation(ctx, id, task.IdentityID); err != nil {
+			slog.Warn("cron: the task's conversation stays in the chat list with nothing in it yet",
+				"task", task.ID, "conversation", id, "err", err)
+		}
+	}
 	return task, nil
+}
+
+// shelfOf is where a task's conversation waits while the task has nothing to say: the memory
+// tidy's alone.
+func (d *Dispatch) shelfOf(task Task) TaskConversationShelf {
+	if task.Kind != KindMemoryTidy {
+		return nil
+	}
+	shelf, _ := d.deps.TaskConversations.(TaskConversationShelf)
+	return shelf
 }
 
 // taskConversationTitle names a task's own conversation after what the task does: an
 // agent_job's goal or a reminder's text, else its kind.
 func taskConversationTitle(task Task) string {
-	var payload struct {
-		Goal string `json:"goal"`
-		Text string `json:"text"`
-	}
-	_ = json.Unmarshal(task.Payload, &payload)
-	what := strings.Join(strings.Fields(payload.Goal+" "+payload.Text), " ")
+	what := taskWords(task)
 	if what == "" {
 		what = string(task.Kind)
 	}
@@ -128,4 +147,14 @@ func taskConversationTitle(task Task) string {
 		return title
 	}
 	return string([]rune(title)[:taskTitleRunes-1]) + "…"
+}
+
+// taskWords is what the task was created to say or do, on one line.
+func taskWords(task Task) string {
+	var payload struct {
+		Goal string `json:"goal"`
+		Text string `json:"text"`
+	}
+	_ = json.Unmarshal(task.Payload, &payload)
+	return strings.Join(strings.Fields(payload.Goal+" "+payload.Text), " ")
 }

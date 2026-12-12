@@ -11,6 +11,7 @@ import (
 
 	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/cron"
+	"github.com/chetto1983/aura/internal/cron/handlers"
 	"github.com/chetto1983/aura/internal/pimwatch"
 )
 
@@ -183,5 +184,28 @@ func TestATidyThatCannotBeReadIsAnError(t *testing.T) {
 func TestWithoutAMemoryServerThereIsNoTidyToSwitch(t *testing.T) {
 	if tidy := newMemoryTidy(&chatEnv{cfg: &config.Config{}}); tidy != nil {
 		t.Fatalf("tidy = %+v", tidy)
+	}
+}
+
+func TestTheLastTidyIsTheLastThatCompletedAndTheLastThatSpoke(t *testing.T) {
+	day := func(d int) time.Time { return time.Date(2026, 12, d, 2, 0, 0, 0, time.UTC) }
+	running := cron.Run{Status: "running"}
+	failed := cron.Run{Status: "failed", Summary: "half a report", CompletedAt: day(27)}
+	unchanged := cron.Run{Status: "completed", Summary: "memory unchanged since the last run", CompletedAt: day(20)}
+	clean := cron.Run{Status: "completed", Summary: "memory checked, nothing to tidy", CompletedAt: day(13)}
+	spoke := cron.Run{Status: "completed", Summary: "Marco è Marco Rossi?", CompletedAt: day(6)}
+	for name, c := range map[string]struct {
+		runs []cron.Run
+		want handlers.TidyRun
+	}{
+		"the first run":        {[]cron.Run{running}, handlers.TidyRun{}},
+		"never completed":      {[]cron.Run{running, failed}, handlers.TidyRun{}},
+		"quiet since it spoke": {[]cron.Run{running, failed, unchanged, clean, spoke}, handlers.TidyRun{CompletedAt: day(20), Report: "Marco è Marco Rossi?"}},
+		"never spoke":          {[]cron.Run{clean}, handlers.TidyRun{CompletedAt: day(13)}},
+	} {
+		got, err := tidyHistory{runs: &fakeTidyTasks{runs: c.runs}}.LastTidy(context.Background(), "t1")
+		if err != nil || got != c.want {
+			t.Errorf("%s: last = %+v, %v, want %+v", name, got, err, c.want)
+		}
 	}
 }

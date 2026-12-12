@@ -108,10 +108,12 @@ Your last message is the report, in the operator's language, at most 2,000 chara
 2. **Questions**: the folds you did not make, the two current values, the debris.
 3. **Not read**: what `covered: false` left out, and the changes over the cap.
 
-A clean memory is one line: "Memory checked, nothing to tidy."
+A clean memory is one line, unless the goal asks for another answer: "Memory checked, nothing
+to tidy."
 
-## Asked for a regular tidy
+## Asked in chat for a regular tidy
 
-The weekly tidy is a switch in the cockpit, Governance → Pianificazione (Scheduler in
-English): Sunday at 03:00, off until the person turns it on. Say where it is: you cannot turn
-it on yourself. Do not schedule a job for it. Asked to tidy now, do it now.
+Only for a person asking in chat, never in a report. The weekly tidy is a switch in the
+cockpit, Governance → Pianificazione (Scheduler in English): Sunday at 03:00, off until the
+person turns it on. Say where it is: you cannot turn it on yourself. Do not schedule a job for
+it. Asked to tidy now, do it now.

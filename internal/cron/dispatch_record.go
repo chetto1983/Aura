@@ -36,10 +36,16 @@ func (d *Dispatch) recordToOrigin(ctx context.Context, task Task, summary string
 	}
 	text := summary
 	if runErr != nil {
-		text = failureText(task, runErr, summary)
+		text = recordedFailure(task, runErr, summary)
 	}
 	if text == "" {
 		return
+	}
+	if shelf := d.shelfOf(task); shelf != nil {
+		if err := shelf.ShowTaskConversation(ctx, task.OriginConversationID, task.IdentityID); err != nil {
+			slog.Warn("cron: the report is in a conversation that stays archived",
+				"task", task.ID, "conversation", task.OriginConversationID, "err", err)
+		}
 	}
 	note := undeliveredNote(task, undelivered)
 	if err := d.record(ctx, task, text, note); err != nil {
@@ -90,6 +96,12 @@ func scheduledRecordText(task Task, text string) string {
 	return scheduledAuthor(task) + "\n" + text
 }
 
+// scheduledAuthor is the line a record opens with. A memory tidy signs with its title: the person
+// reads the line, and the agent's task tool cannot reach a tidy by its id (operator, 2026-12-12, on
+// the first live report).
 func scheduledAuthor(task Task) string {
+	if title := taskWords(task); task.Kind == KindMemoryTidy && title != "" {
+		return title
+	}
 	return fmt.Sprintf("[Scheduled task %s %s]", task.Kind, task.ID)
 }

@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"testing"
 
 	"github.com/chetto1983/aura/internal/conversations"
@@ -10,25 +11,33 @@ import (
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/runner"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+// taskHomes is the adapter over a fresh person with one conversation of theirs.
+func taskHomes(t *testing.T) (homes conversationRecorder, pool *pgxpool.Pool, owner, convID string) {
+	t.Helper()
+	pool = mcpAuditMigratedPool(t)
+	owner, convID = uuid.NewString(), uuid.NewString()
+	ctx := identityctx.WithIdentityID(t.Context(), owner)
+	if _, err := pool.Exec(ctx, "INSERT INTO aura.identities (id, name, kind) VALUES ($1,$2,'user')", owner, "task-home-"+owner); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), "DELETE FROM aura.identities WHERE id=$1", owner) })
+	conv := conversations.New(pool, conversations.Config{RunDir: t.TempDir(), TurnCapBytes: 65536})
+	if _, err := conv.Create(ctx, conversations.CreateParams{ID: convID, IdentityID: owner, Model: "test"}); err != nil {
+		t.Fatal(err)
+	}
+	return conversationRecorder{store: conv, runner: runner.New(runner.Deps{Conv: conv, Identity: identity.New(pool)})}, pool, owner, convID
+}
 
 // TestTaskConversationsSeeADeletedConversationAndOpenAnOwnedOne drives the adapter the cron
 // dispatch uses when a task's conversation was deleted (internal/cron/task_home.go): a
 // conversation soft-deleted from the cockpit or removed outright counts as gone, and the
 // replacement belongs to the task's identity and carries the task's title.
 func TestTaskConversationsSeeADeletedConversationAndOpenAnOwnedOne(t *testing.T) {
-	pool := mcpAuditMigratedPool(t)
-	owner, convID := uuid.NewString(), uuid.NewString()
-	ctx := identityctx.WithIdentityID(t.Context(), owner)
-	if _, err := pool.Exec(ctx, "INSERT INTO aura.identities (id, name, kind) VALUES ($1,$2,'user')", owner, "task-home-"+owner); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _, _ = pool.Exec(t.Context(), "DELETE FROM aura.identities WHERE id=$1", owner) })
-	conv := conversations.New(pool, conversations.Config{RunDir: t.TempDir(), TurnCapBytes: 65536})
-	if _, err := conv.Create(ctx, conversations.CreateParams{ID: convID, IdentityID: owner, Model: "test"}); err != nil {
-		t.Fatal(err)
-	}
-	homes := conversationRecorder{store: conv, runner: runner.New(runner.Deps{Conv: conv, Identity: identity.New(pool)})}
+	homes, pool, owner, convID := taskHomes(t)
+	conv, ctx := homes.store, identityctx.WithIdentityID(t.Context(), owner)
 
 	if exists, err := homes.ConversationExists(ctx, convID, owner); err != nil || !exists {
 		t.Fatalf("a live conversation: exists=%v err=%v", exists, err)
@@ -57,4 +66,41 @@ func TestTaskConversationsSeeADeletedConversationAndOpenAnOwnedOne(t *testing.T)
 	if got.Title != "⏰ le notizie del giorno" || got.Status != conversations.StatusActive {
 		t.Fatalf("the task's conversation is %q/%q, want the task's title and active", got.Title, got.Status)
 	}
+}
+
+// The memory tidy's conversation waits in the archive and comes back with its report. The shelf
+// moves nothing else: not another person's conversation, and not one deleted during the run.
+func TestTheShelfArchivesAndBringsBackOnlyItsOwnersConversation(t *testing.T) {
+	homes, _, owner, convID := taskHomes(t)
+	ctx := identityctx.WithIdentityID(t.Context(), owner)
+	status := func(step, want string) {
+		t.Helper()
+		got, err := homes.store.GetForIdentity(ctx, convID, owner)
+		if err != nil || got.Status != want {
+			t.Errorf("%s: status = %q, %v, want %q", step, got.Status, err, want)
+		}
+	}
+	if err := homes.ShelveTaskConversation(ctx, convID, owner); err != nil {
+		t.Fatalf("ShelveTaskConversation: %v", err)
+	}
+	status("shelved", conversations.StatusArchived)
+
+	stranger := uuid.NewString()
+	if err := homes.ShowTaskConversation(t.Context(), convID, stranger); err == nil {
+		t.Error("another identity's conversation was shown")
+	}
+	status("after a stranger's call", conversations.StatusArchived)
+
+	if err := homes.ShowTaskConversation(ctx, convID, owner); err != nil {
+		t.Fatalf("ShowTaskConversation: %v", err)
+	}
+	status("shown", conversations.StatusActive)
+
+	if err := homes.store.UpdateStatus(ctx, convID, conversations.StatusDeleted); err != nil {
+		t.Fatal(err)
+	}
+	if err := homes.ShowTaskConversation(ctx, convID, owner); err != nil {
+		t.Fatalf("show a deleted conversation: %v", err)
+	}
+	status("deleted during the run", conversations.StatusDeleted)
 }

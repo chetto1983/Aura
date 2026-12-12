@@ -95,10 +95,11 @@ func (h AgentJobHandler) Run(ctx context.Context, job Job) (string, error) {
 	return outcome.summary, err
 }
 
-// goalOutcome is what a goal's run leaves: its audit summary, and whether it may have changed the
-// person's memory (memoryWrites).
+// goalOutcome is what a goal's run leaves: its audit summary, the model's last answer alone, and
+// whether it may have changed the person's memory (memoryWrites).
 type goalOutcome struct {
 	summary     string
+	answer      string
 	wroteMemory bool
 }
 
@@ -132,6 +133,7 @@ func (h AgentJobHandler) runGoal(ctx context.Context, job Job, goal string, kept
 		{Role: llm.RoleUser, Content: goal},
 	}
 	var summary strings.Builder
+	var answer string
 	askedMutating := false
 	loc := h.Deps.clockLocation(runCtx)
 	// settle ends the run on every return: a send refused against the consent is named after
@@ -142,7 +144,7 @@ func (h AgentJobHandler) runGoal(ctx context.Context, job Job, goal string, kept
 		for _, line := range refusedRecipientLines(refused) {
 			appendLine(&summary, line)
 		}
-		return goalOutcome{summary: summary.String(), wroteMemory: len(writes) > 0}, h.settleRefused(ctx, job, refused, err)
+		return goalOutcome{summary: summary.String(), answer: answer, wroteMemory: len(writes) > 0}, h.settleRefused(ctx, job, refused, err)
 	}
 
 	for attempt := 0; attempt <= maxAutoRejects; attempt++ {
@@ -150,6 +152,7 @@ func (h AgentJobHandler) runGoal(ctx context.Context, job Job, goal string, kept
 		res, runErr := drain(runCtx, worker, budget, h, kept, writes)
 		askedMutating = askedMutating || res.askedMutating
 		refused = append(refused, res.refused...)
+		answer = res.content
 		if runErr != nil {
 			return settle(runFailure(runCtx, runErr, askedMutating))
 		}

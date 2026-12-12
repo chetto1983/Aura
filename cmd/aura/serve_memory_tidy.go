@@ -11,6 +11,7 @@ import (
 
 	"github.com/chetto1983/aura/internal/agui"
 	"github.com/chetto1983/aura/internal/cron"
+	"github.com/chetto1983/aura/internal/cron/handlers"
 	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/pimwatch"
 )
@@ -111,4 +112,39 @@ func (m *memoryTidy) create(ctx context.Context, identityID string) error {
 		NotifyRoute: "stdout", IdentityID: identityID,
 	})
 	return err
+}
+
+// tidyHistoryRuns is how far back the last report is looked for: half a year of quiet Sundays.
+const tidyHistoryRuns = 25
+
+// tidyHistory reads a tidy's earlier runs from the scheduler's ledger.
+type tidyHistory struct {
+	runs interface {
+		ListRunsForTask(ctx context.Context, taskID string, limit, offset int) ([]cron.Run, error)
+	}
+}
+
+var _ handlers.TidyHistory = tidyHistory{}
+
+// LastTidy counts completed runs alone. A failed one may have stopped before it read everything, so
+// the next run looks at the same changes again.
+func (h tidyHistory) LastTidy(ctx context.Context, taskID string) (handlers.TidyRun, error) {
+	runs, err := h.runs.ListRunsForTask(ctx, taskID, tidyHistoryRuns, 0)
+	if err != nil {
+		return handlers.TidyRun{}, err
+	}
+	var last handlers.TidyRun
+	for _, run := range runs {
+		if run.Status != "completed" {
+			continue
+		}
+		if last.CompletedAt.IsZero() {
+			last.CompletedAt = run.CompletedAt
+		}
+		if !handlers.IsQuietTidy(run.Summary) {
+			last.Report = run.Summary
+			break
+		}
+	}
+	return last, nil
 }
