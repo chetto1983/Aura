@@ -187,7 +187,7 @@ RUN set -eu; \
         arm64) bin=agent-browser-linux-arm64; bin_sha=690c02d952de8497bba4f8cc58b59acbf27dc27b346755869b518f4b411c7f40 ;; \
         *) echo "agent-browser: unsupported arch ${TARGETARCH}" >&2; exit 1 ;; \
     esac; \
-    curl -fsSL -o /tmp/agent-browser.tgz https://registry.npmjs.org/agent-browser/-/agent-browser-0.38.2.tgz; \
+    curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 -o /tmp/agent-browser.tgz https://registry.npmjs.org/agent-browser/-/agent-browser-0.38.2.tgz; \
     echo "2bb1d6e4660b2a109c912c8bb552f727125dbcd681c6d1eefc1af573b4546c49  /tmp/agent-browser.tgz" | sha256sum -c -; \
     tar -xzf /tmp/agent-browser.tgz -C /tmp "package/bin/${bin}" package/LICENSE; \
     echo "${bin_sha}  /tmp/package/bin/${bin}" | sha256sum -c -; \
@@ -230,7 +230,7 @@ RUN set -eu; \
     craft() { \
         app=$1; ver=$2; asset="$3-linux-$arch.tar.gz"; \
         if [ "$arch" = x86_64 ]; then sha=$4; else sha=$5; fi; \
-        curl -fsSL -o /tmp/craft.tgz "https://github.com/storytold/$app/releases/download/v$ver/$asset"; \
+        curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 -o /tmp/craft.tgz "https://github.com/storytold/$app/releases/download/v$ver/$asset"; \
         echo "$sha  /tmp/craft.tgz" | sha256sum -c -; \
         mkdir /tmp/craft && tar -xzf /tmp/craft.tgz -C /tmp/craft --strip-components 1; \
         install -D -m 0755 "$(find /tmp/craft -type f -perm -u+x -name "$app-cli" | head -1)" "/usr/local/bin/$app-cli"; \
