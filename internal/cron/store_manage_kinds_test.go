@@ -81,11 +81,15 @@ func TestStoreFakeListLiveTasksOfKindProjectsItsRows(t *testing.T) {
 	}
 }
 
-func TestStoreFakeListManageableTasksLeavesSystemSweepsOut(t *testing.T) {
+func TestStoreFakeListManageableTasksLeavesSystemTasksOut(t *testing.T) {
 	t.Parallel()
-	sweep := schedulerTaskRow(t)
-	sweep[1] = string(KindIdentityPurge)
-	f := &cronFakeDBTX{queryRows: &cronFakeRows{rows: [][]any{schedulerTaskRow(t), sweep}}}
+	rows := [][]any{schedulerTaskRow(t)}
+	for _, kind := range []TaskKind{KindIdentityPurge, KindBackupPostgres, KindBackupObjects} {
+		system := schedulerTaskRow(t)
+		system[1] = string(kind)
+		rows = append(rows, system)
+	}
+	f := &cronFakeDBTX{queryRows: &cronFakeRows{rows: rows}}
 
 	got, err := storeWithFake(f).ListManageableTasks(context.Background())
 	if err != nil {

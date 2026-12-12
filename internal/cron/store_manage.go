@@ -3,7 +3,7 @@ package cron
 // store_manage.go holds the cockpit scheduler-management reads/writes (GOV-03 write):
 // the active+pending board list and the run-now / reschedule verbs the
 // governance API exposes. They are thin sqlc wrappers (the :execrows queries return
-// rows-affected so a miss maps to ErrTaskNotFound). The board read leaves system sweeps
+// rows-affected so a miss maps to ErrTaskNotFound). The board read leaves system tasks
 // out; the write guard lives in the handler (IsUserManageableKind, IsCancellableKind) —
 // a store method mutates by id + status only.
 
@@ -92,10 +92,10 @@ func (s *Store) DeleteIdentityTasks(ctx context.Context, identityID string) erro
 	return nil
 }
 
-// ListManageableTasks returns the active, pending_approval and paused tasks of operator-managed
-// kinds (the cockpit board), so a message awaiting its draft review shows beside the running
-// tasks and a paused one can be resumed.
-// System sweeps are left out: the board has nothing to offer for them.
+// ListManageableTasks returns the active, pending_approval and paused tasks a person scheduled
+// (the cockpit board), so a message awaiting its draft review shows beside the running tasks and
+// a paused one can be resumed. System tasks are left out, the two backups included (operator,
+// 2026-12-12): they keep running, and `aura task run_now` still runs one.
 func (s *Store) ListManageableTasks(ctx context.Context) ([]Task, error) {
 	rows, err := s.q.ListManageableTasks(ctx)
 	if err != nil {
@@ -103,7 +103,7 @@ func (s *Store) ListManageableTasks(ctx context.Context) ([]Task, error) {
 	}
 	out := make([]Task, 0, len(rows))
 	for _, r := range rows {
-		if task := taskFromRow(r); IsUserManageableKind(task.Kind) {
+		if task := taskFromRow(r); IsCancellableKind(task.Kind) {
 			out = append(out, task)
 		}
 	}
