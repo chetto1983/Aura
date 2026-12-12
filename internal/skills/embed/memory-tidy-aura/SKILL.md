@@ -17,8 +17,9 @@ for the operator instead of a change.
 `memory_digest` and `memory_facts_about` are deferred: load them first with `tool_search`
 (`select:memory__memory_digest,memory__memory_facts_about`). Then:
 
-1. `memory_digest` with `{}`: the whole memory, one line per entity. When it says
-   `covered: false`, tidy only what it shows and name the remainder in the report.
+1. `memory_digest` with `{"limit":100,"facts_per_entity":20}`, the most it serves: the whole
+   memory, one line per entity. When it says `covered: false`, tidy only what it shows and
+   name the remainder in the report.
 2. `memory_entities`: the names, and the predicates in use with how many facts use each.
 3. `memory_facts_about` for each entity you mean to change: the live facts with their
    `fact_key` and `valid_from`. A correction names a `fact_key` you read, never one you guess.

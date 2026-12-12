@@ -75,11 +75,15 @@ That makes 16 entities and 11 facts.
 3. **A failed run's report never reaches the conversation.** When a call is refused,
    `recordToOrigin` (`internal/cron/dispatch_record.go`) records only `failureText`. Run 1's
    whole report is in `agent_job_runs.summary`, but the operator read only "agent_job failed:
-   refused calls…". **Not fixed:** that is scheduler behaviour for every job, so it is outside
-   this plan.
+   refused calls…". **Fixed afterwards** in `149c956`, on the operator's word: the report
+   comes first and the failure after it.
 4. **A merge doubles a sentence's full stop.** `merge.go` replaces the old name inside
-   statements, so "Marco lavora presso Acme." became "Marco lavora presso ACME S.p.A..". **Not
-   fixed:** it is in the merge code, outside this plan.
+   statements, so "Marco lavora presso Acme." became "Marco lavora presso ACME S.p.A..".
+   **Fixed afterwards** in `03b2763`, with two more defects of the same rewrite, which
+   `memory_batch` shares:
+   - folding `Giulia` onto `Giulia Rossi` wrote "Giulia Rossi Rossi" where a statement already
+     named the survivor;
+   - a name was replaced inside a longer word ("Acmeville").
 5. **The skill left a precedence open:** a debris entity's non-English predicate is both a
    predicate variant and debris. **Fixed:** debris facts are left as they are, predicate
    included.

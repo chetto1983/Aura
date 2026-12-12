@@ -15,6 +15,7 @@ import (
 	"io"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -30,7 +31,7 @@ const memoryServerName = "memory"
 
 // memoryUsage mirrors the ArcadeDB memory MCP surface, one verb per tool.
 const memoryUsage = "usage: aura memory {search <query> [--as-of <RFC3339>]|" +
-	"facts <entity> [predicate] [--as-of <RFC3339>]|entities|digest|" +
+	"facts <entity> [predicate] [--as-of <RFC3339>]|entities [--limit <n>]|digest|" +
 	"remember <subject> <predicate> <object> <statement> [--subject-kind <kind>] [--object-kind <kind>] [--supersedes] [--run <id>]|" +
 	"merge <duplicate> <survivor>|" +
 	"forget [--entity <name>] [--subject <s> --predicate <p> --object <o>] [--run <id>] [--apply]|" +
@@ -132,7 +133,7 @@ func memoryVerbToTool(verb string, args []string) (string, map[string]any, error
 		}
 		return "memory_facts_about", call, nil
 	case "entities":
-		return "memory_entities", map[string]any{}, nil
+		return memoryEntitiesArgs(args)
 	case "digest":
 		return "memory_digest", map[string]any{}, nil
 	case "remember":
@@ -239,6 +240,19 @@ func memoryForgetArgs(args []string) (string, map[string]any, error) {
 
 // takeFlag removes "--name value" from args and returns the value. It rebinds args to a copy,
 // never writing through it: the caller's array can be a table shared by parallel tests.
+// memoryEntitiesArgs lets an export reach the server's cap rather than the tool's default of 50.
+func memoryEntitiesArgs(args []string) (string, map[string]any, error) {
+	call := map[string]any{}
+	if raw := takeFlag(&args, "--limit"); raw != "" {
+		limit, err := strconv.Atoi(raw)
+		if err != nil || limit < 1 {
+			return "", nil, fmt.Errorf("entities --limit must be a positive integer, got %q", raw)
+		}
+		call["limit"] = limit
+	}
+	return "memory_entities", call, nil
+}
+
 func takeFlag(args *[]string, name string) string {
 	for i, a := range *args {
 		if a == name && i+1 < len(*args) {

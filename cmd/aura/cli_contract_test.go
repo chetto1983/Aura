@@ -31,6 +31,7 @@ var memoryVerbCalls = [][]string{
 	{"facts", "Mario Rossi"},
 	{"facts", "Mario Rossi", "lives_in", "--as-of", "2026-01-01T00:00:00Z"},
 	{"entities"},
+	{"entities", "--limit", "100"},
 	{"digest"},
 	{"remember", "Mario", "KNOWS", "Luigi", "Mario knows Luigi."},
 	{"remember", "--supersedes", "--subject-kind", "Person", "--object-kind", "Person", "--run", "import-2026",

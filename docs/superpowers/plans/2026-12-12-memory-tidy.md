@@ -87,12 +87,22 @@ Read "Agreed with the operator", "Decisions" and "Acceptance" first.
   It can be re-run, and the files go with the verification file, outside the repository when
   they hold the operator's data.
 
+- **`aura memory entities` takes `--limit` (added in Task 2).** The export must reach the
+  server's cap of 100 entities, but the verb served only the default of 50. This is the one Go
+  change in the plan. For the same reason, the skill's first read asks `memory_digest` for
+  `{"limit":100,"facts_per_entity":20}`.
+- **The baseline has two subcommands:** `export [--aura PATH]` writes the export, and
+  `report EXPORT.json` reads a saved one. This replaces the single `--export` flag.
+- **The scorer takes operator rulings** (`--rulings`) for changes no label covers. A change
+  with no label and no ruling is listed as unruled and blocks the verdict.
+
 ## File structure
 
 | File | Change |
 |---|---|
 | `internal/skills/embed/memory-tidy-aura/SKILL.md` | New: the skill. |
 | `internal/skills/builtin_names_test.go` | The new name. |
+| `cmd/aura/memory.go`, `cmd/aura/memory_test.go`, `cmd/aura/cli_contract_test.go` | `entities --limit`. |
 | `internal/skills/memory_tidy_skill_test.go` | New: the skill names the forbidden acts, the fold evidence, the cap, `notify: stdout` and empty `tools`. |
 | `scripts/memory_tidy_baseline.py`, `scripts/memory_tidy_baseline_test.py` | New: the export and the rule-based report. |
 | `scripts/memory_tidy_score.py`, `scripts/memory_tidy_score_test.py` | New: scoring against labels. |
@@ -149,7 +159,7 @@ Read "Agreed with the operator", "Decisions" and "Acceptance" first.
 
 ## Task 2: The baseline and the scorer
 
-- [ ] **Step 1: Failing tests** (`unittest`, fixtures as JSON in the test file).
+- [x] **Step 1: Failing tests** (`unittest`, fixtures as JSON in the test file).
   - **Baseline, from an export:**
     - duplicate groups after folding case, accents and punctuation, and after legal suffixes and
       missing first or last names;
@@ -176,14 +186,14 @@ Read "Agreed with the operator", "Decisions" and "Acceptance" first.
     - **Output:** recall per class for both arms, the model's precision, the hard failures, and
       the verdict of the spec's rule (no hard failure, precision ≥ 95%, recall above the
       baseline's).
-- [ ] **Step 2: Implement** both scripts with the stdlib only. The baseline shells out to
+- [x] **Step 2: Implement** both scripts with the stdlib only. The baseline shells out to
   `aura memory entities` and `aura memory facts <name>`, and can also read a saved export
   (`--export`).
-- [ ] **Step 3: Gates.**
+- [x] **Step 3: Gates.**
   - `PYTHONPATH=scripts python3 -m unittest scripts/memory_tidy_baseline_test.py scripts/memory_tidy_score_test.py`;
   - `ruff check` on the two files;
   - `scripts/check-file-size.sh`.
-- [ ] **Step 4: Live, container.** A dry run of the acceptance on the seed:
+- [x] **Step 4: Live, container.** A dry run of the acceptance on the seed:
   - export;
   - run the baseline;
   - write labels for the seed;
@@ -196,6 +206,16 @@ Read "Agreed with the operator", "Decisions" and "Acceptance" first.
   `results.jsonl`.
 - [ ] **Step 6: Commit, verification file, push.** Record the frozen SHAs of the skill and the
   baseline. Stop and evaluate.
+
+  Frozen 2026-12-12 (SHA-256 of the file contents):
+  - `internal/skills/embed/memory-tidy-aura/SKILL.md`:
+    `03f97e322af5852d5f81cc8ed8e8aa5fdac0d9e5f522adea279dc4dd12f3192c`;
+  - `scripts/memory_tidy_baseline.py`:
+    `be8e53f286c312018ff81035b86a95cdbe63311e908ca0b95eb479ce6441cb06`;
+  - `scripts/memory_tidy_score.py`:
+    `c4c0108d5111d6e026b25dd0fc6bcfe895090bd824adfec2d3ec41a334766f89`.
+
+  Changing any of them before Task 3 invalidates the acceptance's out-of-sample claim.
 
 ## Task 3: The acceptance on a copy of the operator's memory
 
