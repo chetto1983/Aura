@@ -24,11 +24,12 @@ import {
   stageColumns,
   type DealCard,
 } from './crmModel';
-import { CRMPipelineEnd } from './CRMPipelineEnd';
+import { CRMPipelineEnd, CRMStageFailed } from './CRMPipelineEnd';
 import { keepsColumn, PipelinePaging, refreshAfterMove, useStageDeals } from './useStageDeals';
 import { useCRMCurrency } from './useCRMCurrency';
 import { useStageColors } from './useStageColors';
 import { boardWords } from '@/board/boardLocale';
+import { useWideView } from '@/documents/useWideView';
 import { useNow } from '@/lib/useNow';
 import { useThemeMode } from '@/theme/useThemeMode';
 
@@ -41,7 +42,10 @@ const NO_FILTERS = new Map<string, FilterPredicate>();
 /** No virtualizeCards: a column holds only the pages scrolled to, and measured live (2026-12-06)
  * the virtualized column looped at its end, 11 and 17 cards drawn on alternate frames, because a
  * deal card's height varies with what it shows. */
-const RENDER = { fixedColumnWidth: true };
+const SIDE_BY_SIDE = { fixedColumnWidth: true };
+/** On a phone the stages are stacked in one vertical scroll, where a swipe on a deal scrolls
+ * instead of dragging it; a deal changes stage from its form there (BoardWorkspace.tsx). */
+const STACKED = { layout: 'stack' } as const;
 
 interface DealContextValue {
   readonly today: string;
@@ -115,6 +119,9 @@ export function CRMPipeline({ stages, onOpen }: Props) {
   // A refused move leaves the CRM's data as it was, so the refetch hands the widget the same
   // cards and it keeps the card where it was dropped: a refusal remounts the board instead.
   const [refusals, setRefusals] = useState(0);
+  // Each page read hands the widget new columns, which would open every closed stage again.
+  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
+  const wide = useWideView();
   const totals = useQuery({
     queryKey: ['crm', 'opportunities', 'pipeline'],
     queryFn: fetchPipelineTotals,
@@ -144,14 +151,31 @@ export function CRMPipeline({ stages, onOpen }: Props) {
         ...column,
         ...deals.paging[column.id],
         css: stageColors.get(String(column.id)) ?? '',
+        collapsed: closed.has(String(column.id)),
       })),
-    [stages, cards, t, i18n.language, currency, totals.data, deals.paging, stageColors],
+    [stages, cards, t, i18n.language, currency, totals.data, deals.paging, stageColors, closed],
   );
+  const unseen = wide
+    ? []
+    : [...stages, { id: NO_STAGE, label: t('crm.pipeline.noStage') }].filter(
+        ({ id }) => deals.paging[id]?.failed === true && !cards.some((card) => card.column === id),
+      );
   const today = localDay(useNow(MINUTE_MS));
   const deal = useMemo(() => ({ today, open: onOpen }), [today, onOpen]);
 
   const init = useCallback(
     (kanban: KanbanInstanceApi) => {
+      kanban.on('update-column', ({ id, column }) => {
+        if (column.collapsed === undefined) return;
+        const stage = String(id);
+        const close = column.collapsed;
+        setClosed((current) => {
+          const next = new Set(current);
+          if (close) next.add(stage);
+          else next.delete(stage);
+          return next;
+        });
+      });
       guardPipeline(kanban, (id, stage) => {
         setMoveError(null);
         moveDeal(id, stage)
@@ -186,6 +210,15 @@ export function CRMPipeline({ stages, onOpen }: Props) {
           {t('crm.pipeline.moveFailed', { message: crmErrorText(moveError, t) })}
         </p>
       )}
+      {unseen.map(({ id, label }) => (
+        <CRMStageFailed
+          key={id}
+          name={label}
+          onRetry={() => {
+            retry(id);
+          }}
+        />
+      ))}
       <div className="min-h-0 min-w-0 flex-1 [&>*]:h-full">
         <Theme fonts={false}>
           <Locale words={boardWords(i18n.language)}>
@@ -198,7 +231,7 @@ export function CRMPipeline({ stages, onOpen }: Props) {
                   filters={NO_FILTERS}
                   cardContent={DealCardContent}
                   cardListEnd={CRMPipelineEnd}
-                  render={RENDER}
+                  render={wide ? SIDE_BY_SIDE : STACKED}
                   init={init}
                 />
               </PipelinePaging.Provider>

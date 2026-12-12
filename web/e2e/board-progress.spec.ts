@@ -53,7 +53,7 @@ test('card progress is saved, reloaded, reset and completed through the real API
     { timeout: 10_000 },
   );
   await page
-    .getByRole('button', { name: /^(Add card to|Aggiungi scheda a) / })
+    .getByRole('button', { name: /^((Add card to|Aggiungi scheda a) |(New card|Nuova scheda)$)/ })
     .first()
     .click();
   const created = await added;

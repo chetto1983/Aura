@@ -32,7 +32,8 @@
   background: var(--color-info);
 }
 
-.wx-column.wx-over-limit {
+.wx-column.wx-over-limit,
+.wx-stack-group.wx-over-limit {
   background: color-mix(in srgb, var(--color-danger) 14%, var(--wx-kanban-column-bg));
 }
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, Columns3, SlidersHorizontal } from 'lucide-react';
+import { ChevronDown, Columns3, Plus, SlidersHorizontal } from 'lucide-react';
 import {
   CardActionMenu,
   Editor,
@@ -26,7 +26,14 @@ import { BoardCardContent } from './BoardCardContent';
 import { BoardCardContext } from './boardCardContext';
 import { BoardColumnsDialog } from './BoardColumnsDialog';
 import { BoardViewsBar } from './BoardViewsBar';
-import { boardTags, filterPredicate, overLimitCss, widgetColumn } from './boardModel';
+import {
+  boardTags,
+  cardMenu,
+  filterPredicate,
+  menuColumn,
+  overLimitCss,
+  widgetColumn,
+} from './boardModel';
 import { boardWords } from './boardLocale';
 import { TagsEditorItem } from './TagsEditorItem';
 import {
@@ -41,9 +48,16 @@ import { SCHEDULER_QUERY_KEY } from '@/governance/useSchedulerMutations';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { HttpError } from '@/api/json';
+import { useWideView } from '@/documents/useWideView';
 import { useNow } from '@/lib/useNow';
 import { useThemeMode } from '@/theme/useThemeMode';
 import './board.css';
+
+/** What the widget's card menu hands to onClick, which its types leave as any. */
+interface CardMenuClick {
+  readonly action?: { readonly id?: unknown } | null;
+  readonly context: KanbanCard;
+}
 
 interface BoardWorkspaceProps {
   readonly mobileMenu?: ReactNode;
@@ -55,6 +69,11 @@ interface BoardWorkspaceProps {
 // opens through the CardActionMenu around the board. An identity's board has one user and
 // no cover images, so the rest stay off.
 const CARD_SHAPE: CardShape = { menu: true };
+// Side by side, a card takes every touch for its drag (touch-action: none), so a swipe moved the
+// card and never scrolled. SVAR's stack layout is one vertical scroll without a drag, and the
+// widget leaves the breakpoint to its host (upstream demos/cases/Responsive.jsx).
+const SIDE_BY_SIDE = { fixedColumnWidth: false };
+const STACKED = { layout: 'stack' } as const;
 const MINUTE_MS = 60_000;
 
 /**
@@ -103,6 +122,7 @@ export default function BoardWorkspace({ mobileMenu, onDiscuss }: BoardWorkspace
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const confirmedDelete = useRef<string | null>(null);
   const controlsId = useId();
+  const wide = useWideView();
   const now = useNow(MINUTE_MS);
 
   const errorText = useCallback(
@@ -224,6 +244,18 @@ export default function BoardWorkspace({ mobileMenu, onDiscuss }: BoardWorkspace
     [api, onDiscuss, t],
   );
 
+  // The stack has neither the "+" of a column's header nor the columns without cards.
+  function addCard() {
+    const column = board.data?.columns[0]?.id;
+    if (api !== null && column !== undefined)
+      void api.exec('add-card', { card: { column }, edit: true });
+  }
+
+  function moveCard({ action, context }: CardMenuClick) {
+    const column = menuColumn(action?.id);
+    if (api !== null && column !== null) void api.exec('move-card', { id: context.id, column });
+  }
+
   function selectView(view: BoardView | null) {
     setActiveViewId(view?.id ?? '');
     setFilters(view?.filters ?? {});
@@ -265,6 +297,18 @@ export default function BoardWorkspace({ mobileMenu, onDiscuss }: BoardWorkspace
                 {t('board.filters.active', { count: activeFilterCount })}
               </span>
             </span>
+          )}
+          {!wide && (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              aria-label={t('board.newCard')}
+              disabled={api === null}
+              onClick={addCard}
+            >
+              <Plus data-icon="inline-start" aria-hidden="true" />
+            </Button>
           )}
           <Button
             type="button"
@@ -344,14 +388,22 @@ export default function BoardWorkspace({ mobileMenu, onDiscuss }: BoardWorkspace
           <Theme fonts={false}>
             <Locale words={boardWords(i18n.language)}>
               <BoardCardContext.Provider value={cardContext}>
-                <CardActionMenu api={api}>
+                <CardActionMenu
+                  api={api}
+                  options={(card) =>
+                    cardMenu(board.data?.columns ?? [], card, (column) =>
+                      t('board.card.moveTo', { column }),
+                    )
+                  }
+                  onClick={moveCard}
+                >
                   <Kanban
                     cards={cards}
                     columns={columns}
                     columnCss={overLimitCss}
                     card={CARD_SHAPE}
                     cardContent={BoardCardContent}
-                    render={{ fixedColumnWidth: false }}
+                    render={wide ? SIDE_BY_SIDE : STACKED}
                     init={init}
                   />
                 </CardActionMenu>

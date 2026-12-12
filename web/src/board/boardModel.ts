@@ -1,4 +1,9 @@
-import type { ColumnConfig, ColumnCssFn, KanbanCard } from '@svar-ui/react-kanban';
+import {
+  getMenuOptions,
+  type ColumnConfig,
+  type ColumnCssFn,
+  type KanbanCard,
+} from '@svar-ui/react-kanban';
 import type { BoardColumn, BoardFilters, BoardView, WidgetCard } from './boardApi';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -68,6 +73,29 @@ export function widgetColumn(column: BoardColumn): ColumnConfig {
       },
     ],
   };
+}
+
+const MOVE = 'move-to:';
+
+/** A card's menu: the widget's own items, then one per other column. It is the only way to move a
+ * card where the columns are stacked, since the widget's stack layout has no drag. */
+export function cardMenu(
+  columns: readonly BoardColumn[],
+  card: KanbanCard,
+  moveTo: (column: string) => string,
+) {
+  return [
+    ...getMenuOptions(),
+    { comp: 'separator' },
+    ...columns
+      .filter((column) => column.id !== card.column)
+      .map((column) => ({ id: `${MOVE}${column.id}`, text: moveTo(column.label) })),
+  ];
+}
+
+/** The column a menu item moves its card to, or null for one of the widget's own items. */
+export function menuColumn(item: unknown): string | null {
+  return typeof item === 'string' && item.startsWith(MOVE) ? item.slice(MOVE.length) : null;
 }
 
 /** The widget's column class hook: a column holding more cards than its limit is marked. */

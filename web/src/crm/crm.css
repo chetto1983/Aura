@@ -21,6 +21,11 @@
   border-top: 3px solid var(--aura-option-color, transparent);
 }
 
+/* The stacked stages of a phone: the same band and the same two lines. */
+.aura-crm-pipeline .wx-stack-header {
+  border-top: 3px solid var(--aura-option-color, transparent);
+}
+
 .aura-option-red {
   --aura-option-color: #ff5454;
 }
@@ -58,7 +63,8 @@
   --aura-option-color: #a2a4a7;
 }
 
-.aura-crm-pipeline .wx-column-header .wx-title {
+.aura-crm-pipeline .wx-column-header .wx-title,
+.aura-crm-pipeline .wx-stack-header .wx-title {
   white-space: pre-line;
   overflow-wrap: anywhere;
 }

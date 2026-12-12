@@ -1,0 +1,1 @@
+import{t as e}from"./web-BuBBLj6o.js";e();

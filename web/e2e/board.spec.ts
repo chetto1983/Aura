@@ -57,16 +57,25 @@ function column(page: Page, id: string) {
   return page.locator(`[data-kanban-column-cards=":${id}"]`);
 }
 
-test('a card added, renamed and dragged to Doing is where the server left it after a reload', async ({
+test('a card added, renamed and moved to Doing is where the server left it after a reload', async ({
   page,
 }, testInfo) => {
   const label = `e2e drag ${testInfo.project.name} ${String(Date.now())}`;
+  // A phone stacks the columns, where a swipe scrolls: the card is added from the header and
+  // moved from its menu instead of by a drag.
+  const stacked = testInfo.project.name !== 'chrome';
   await openBoard(page, testInfo.project.name);
   try {
     const added = page.waitForResponse(
       (r) => r.url().endsWith('/api/board/cards') && r.request().method() === 'POST',
     );
-    await page.getByRole('button', { name: 'Add card to To do' }).click();
+    await page
+      .getByRole(
+        'button',
+        stacked ? { name: 'New card', exact: true } : { name: 'Add card to To do' },
+      )
+      .first()
+      .click();
     expect((await added).ok()).toBe(true);
 
     await expect(page.getByText('Discuss in chat')).toBeVisible();
@@ -85,17 +94,26 @@ test('a card added, renamed and dragged to Doing is where the server left it aft
     // pointer drag only starts on a card under the pointer.
     await card.scrollIntoViewIfNeeded();
     await expect(card).toBeInViewport();
-    const from = await card.boundingBox();
-    const to = await column(page, 'doing').boundingBox();
-    if (from === null || to === null)
-      throw new Error('the card or the Doing column is not laid out');
     const moved = page.waitForResponse(
       (r) => r.url().endsWith('/move') && r.request().method() === 'PUT',
     );
-    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(to.x + to.width / 2, to.y + 40, { steps: 12 });
-    await page.mouse.up();
+    if (stacked) {
+      await page
+        .locator('[data-kanban-card-id]')
+        .filter({ hasText: label })
+        .locator('[data-action="menu"]')
+        .click();
+      await page.getByText('Move to: Doing', { exact: true }).click();
+    } else {
+      const from = await card.boundingBox();
+      const to = await column(page, 'doing').boundingBox();
+      if (from === null || to === null)
+        throw new Error('the card or the Doing column is not laid out');
+      await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(to.x + to.width / 2, to.y + 40, { steps: 12 });
+      await page.mouse.up();
+    }
     expect((await moved).ok()).toBe(true);
 
     await page.reload({ waitUntil: 'domcontentloaded' });
@@ -107,6 +125,47 @@ test('a card added, renamed and dragged to Doing is where the server left it aft
     });
   } finally {
     await removeCards(page, label);
+  }
+});
+
+test('a swipe that starts on a card scrolls the phone board and moves no card', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'mobile-chrome', 'touch events go through Chromium CDP');
+  const prefix = `e2e swipe ${String(Date.now())}`;
+  await openBoard(page, testInfo.project.name);
+  try {
+    for (let n = 0; n < 8; n += 1) {
+      await api(page, 'POST', '/api/board/cards', {
+        label: `${prefix} ${String(n)}`,
+        column: 'todo',
+      });
+    }
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    const scroller = page.locator('.wx-kanban .wx-scroll');
+    const card = page.locator('[data-kanban-card-id]').nth(1);
+    await expect(card).toBeVisible();
+    const box = await card.boundingBox();
+    if (box === null) throw new Error('the card is not laid out');
+    const moves: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().endsWith('/move')) moves.push(request.url());
+    });
+    const cdp = await page.context().newCDPSession(page);
+    const x = box.x + box.width * 0.8;
+    const y = box.y + box.height / 2;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    for (let step = 1; step <= 12; step += 1) {
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ x, y: y - step * 18 }],
+      });
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect.poll(() => scroller.evaluate((node) => node.scrollTop)).toBeGreaterThan(100);
+    expect(moves).toEqual([]);
+  } finally {
+    await removeCards(page, prefix);
   }
 });
 

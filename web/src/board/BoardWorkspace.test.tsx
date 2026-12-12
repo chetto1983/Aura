@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import BoardWorkspace from './BoardWorkspace';
 import i18n from '@/i18n/i18n';
+import { mediaQueryList } from '@/test/mediaQuery';
 
 // BoardWorkspace mounts the real SVAR Kanban against a stubbed server. What it pins is what the
 // widget alone would get wrong: a delete with no confirmation, a refused write that looks
@@ -369,6 +370,45 @@ describe('BoardWorkspace', () => {
         ['DELETE', '/api/board/views/v-1', undefined],
       ]);
     });
+  });
+
+  it('moves a card to another column from its menu', async () => {
+    await act(() => i18n.changeLanguage('en'));
+    const calls = stubServer();
+    renderBoard();
+    await openCardMenu('Pay the invoice');
+    expect(await screen.findByText('Move to: To do')).toBeTruthy();
+    expect(screen.queryByText('Move to: Doing')).toBeNull();
+    fireEvent.click(screen.getByText('Move to: Done'));
+    await waitFor(() => {
+      const move = calls.find((c) => c.url === '/api/board/cards/c-2/move');
+      expect(move).toMatchObject({ method: 'PUT', body: { id: 'c-2', column: 'done' } });
+    });
+  });
+
+  it('stacks the columns on a phone, where a swipe scrolls, and adds a card from the header', async () => {
+    await act(() => i18n.changeLanguage('en'));
+    vi.stubGlobal('matchMedia', (query: string) => mediaQueryList(query, true));
+    const calls = stubServer();
+    renderBoard();
+    await screen.findByText('Call the supplier');
+    expect(document.querySelector('.wx-layout-stack')).not.toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add card to To do' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'New card' }));
+    await waitFor(() => {
+      const post = calls.find((c) => c.method === 'POST' && c.url === '/api/board/cards');
+      expect(post?.body).toMatchObject({ label: 'New card', column: 'todo' });
+    });
+    expect(await screen.findByText('Discuss in chat')).toBeTruthy();
+  });
+
+  it('keeps the columns side by side on a wide screen, with no second add button', async () => {
+    await act(() => i18n.changeLanguage('en'));
+    stubServer();
+    renderBoard();
+    await screen.findByText('Call the supplier');
+    expect(document.querySelector('.wx-layout-stack')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'New card' })).toBeNull();
   });
 
   it('keeps the column editor open on a refused save and says why', async () => {

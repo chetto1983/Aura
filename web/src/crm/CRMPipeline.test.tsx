@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/i18n/i18n';
 import { renderCRM, stubCRM } from '@/test/crmServer';
+import { mediaQueryList } from '@/test/mediaQuery';
 
 // The pipeline reads each stage by pages, as its column's end comes into view. jsdom has no
 // IntersectionObserver: this one records what each column's end watches, and `reach` scrolls it
@@ -155,6 +156,67 @@ describe('CRMPipeline', () => {
     // The same card node: the board was never swapped for the loading message.
     expect(card.isConnected).toBe(true);
     expect(urls.filter((url) => url.includes('is_empty'))).toHaveLength(2);
+  });
+
+  it('stacks the stages on a phone, where a swipe scrolls, and opens a deal by a tap', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => mediaQueryList(query, true));
+    stubCRM();
+    await openPipeline();
+    const card = await screen.findByText('Linea di saldatura robotizzata');
+    expect(document.querySelector('.wx-layout-stack')).not.toBeNull();
+    fireEvent.click(card);
+    await waitFor(() => {
+      expect(document.querySelector('.aura-crm-panel')).not.toBeNull();
+    });
+  });
+
+  it('keeps the retry of a stage without deals on a phone, where the stack leaves the stage out', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => mediaQueryList(query, true));
+    const { urls } = stubCRM({ deals: deals(3), failNoStage: Promise.resolve() });
+    await openPipeline();
+    await screen.findByText('Trattativa 01');
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Senza fase');
+    expect(alert.textContent).toContain('Questa fase non si è caricata.');
+    fireEvent.click(screen.getByRole('button', { name: 'Riprova' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+    expect(urls.filter((url) => url.includes('is_empty'))).toHaveLength(2);
+  });
+
+  it("keeps a closed stage closed when another stage's page arrives", async () => {
+    vi.stubGlobal('matchMedia', (query: string) => mediaQueryList(query, true));
+    const [first] = deals(1);
+    if (first === undefined) throw new Error('no deal');
+    const closing = {
+      id: 'd-neg',
+      attributes: {
+        ...first.attributes,
+        name: 'In revisione',
+        custom_fields: { amount: 1, stage: { id: 'neg', label: 'Negoziazione/Revisione' } },
+      },
+    };
+    stubCRM({ deals: [...deals(30), closing] });
+    await openPipeline();
+    const group = (await screen.findByText('In revisione')).closest('.wx-stack-group');
+    const closed = () => document.querySelector('[data-stack-column=":neg"].wx-collapsed');
+    const toggle = () => {
+      const button = group?.querySelector('.wx-toggle');
+      if (!(button instanceof HTMLElement)) throw new Error('no toggle on the stage');
+      fireEvent.click(button);
+    };
+    toggle();
+    await waitFor(() => {
+      expect(closed()).not.toBeNull();
+    });
+    reach('pro');
+    await screen.findByText('Trattativa 30');
+    expect(closed()).not.toBeNull();
+    toggle();
+    await waitFor(() => {
+      expect(closed()).toBeNull();
+    });
   });
 
   it('says the CRM is missing when no stage can be read, instead of an empty board', async () => {
