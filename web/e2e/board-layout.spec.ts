@@ -31,8 +31,9 @@ test('the mobile card editor and its save action fit the viewport', async ({ pag
     (response) =>
       response.url().endsWith('/api/board/cards') && response.request().method() === 'POST',
   );
-  await board
-    .getByRole('button', { name: /^((Add card to|Aggiungi scheda a) |(New card|Nuova scheda)$)/ })
+  // The stacked columns have no add button of their own: it is in the header, above the board.
+  await page
+    .getByRole('button', { name: /^(New card|Nuova scheda)$/ })
     .first()
     .click();
   const response = await added;
