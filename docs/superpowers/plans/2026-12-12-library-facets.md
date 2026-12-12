@@ -131,7 +131,7 @@ func readLibrary(ctx context.Context, c *arcadedb.Client, where string, params m
 func countByScan(ctx context.Context, c *arcadedb.Client, where string, params map[string]any) (ListResult, bool, error)
 ```
 
-- [ ] **Step 1: The server argument.** In `compose.yaml`, service `arcadedb`, after
+- [x] **Step 1: The server argument.** In `compose.yaml`, service `arcadedb`, after
   `restoreImportAllowLocalUrls`, add `- -Darcadedb.columnar.topMax=20000`. Its comment says: the
   default of 1,000 values per facet is too low for a library's counterparties, a larger `TOP` is a
   400, and the number is `facetTop` in `internal/docfields/library_counts.go`. Then
@@ -140,7 +140,7 @@ func countByScan(ctx context.Context, c *arcadedb.Client, where string, params m
     `docker inspect aura-arcadedb --format '{{json .Config.Cmd}}'` holds the argument and the
     container is `healthy`.
 
-- [ ] **Step 2: The answer's reader, test first.** `facets_test.go`, no build tag, with the fake
+- [x] **Step 2: The answer's reader, test first.** `facets_test.go`, no build tag, with the fake
   server helper `client_test.go` already has. One table test,
   `TestQueryTermFacetsSaysWhenTheCountsAreIncomplete`, asking for `df_type` and `df_tags`:
 
@@ -159,13 +159,13 @@ func countByScan(ctx context.Context, c *arcadedb.Client, where string, params m
   `TestQueryTermFacetsReturnsTheServersRefusal`, answers 400 and asserts `errors.As` a
   `*ServerError` with `Status == 400`.
 
-- [ ] **Step 3: Implement `QueryTermFacets`.** The wire shape of `facets` is one object per property
+- [x] **Step 3: Implement `QueryTermFacets`.** The wire shape of `facets` is one object per property
   (`source`, `reason`, `otherCount`, `missing`, `buckets: [{value, count}]`) and `meta: {exact}`.
   The payload, `limit: -1` and its comment included, comes from a `statementPayload(language,
   statement, params)` that `executeSession` uses too.
   - Run: `time go test -race -count=1 -run 'TestQueryTermFacets' ./internal/arcadedb/` → PASS.
 
-- [ ] **Step 4: The counts against the scan, test first.** `library_counts_integration_test.go`
+- [x] **Step 4: The counts against the scan, test first.** `library_counts_integration_test.go`
   (tag `arcadedb_integration`). Build on `officeLibrary`, then add: one document with a
   counterparty and two tags, one whose only tag was removed again (its record keeps an empty list),
   one image, and two documents with the same bytes.
@@ -180,7 +180,7 @@ func countByScan(ctx context.Context, c *arcadedb.Client, where string, params m
   - `TestLibraryCountsFollowAnEditAtOnce`: ten times in a row, change one document's type with
     `ApplyToDocuments` and call `s.List` immediately. The old type loses one, the new one gains one.
 
-- [ ] **Step 5: The two fallbacks on the real server, test first.** Same file.
+- [x] **Step 5: The two fallbacks on the real server, test first.** Same file.
   - `TestLibraryCountsFallBackWhenAFieldHoldsMoreValues`: `readLibrary(…, 1)` on a library with two
     types. `otherCount` is then above zero, and the result equals `countByScan`.
   - `TestLibraryCountsFallBackWhenTheServerRefuses`: `readLibrary(…, facetTop+1)`. The test first
@@ -188,7 +188,7 @@ func countByScan(ctx context.Context, c *arcadedb.Client, where string, params m
   - `TestLibraryOfNothingIngested`: a tenant without the `IndexedDocument` type gives
     `ingested == false`, zero rows and the four empty maps.
 
-- [ ] **Step 6: The indexes.** `ensureDocumentFieldsTriggers` appends these statements for
+- [x] **Step 6: The indexes.** `ensureDocumentFieldsTriggers` appends these statements for
   `IndexedDocument` only:
 
   ```sql
@@ -205,7 +205,7 @@ func countByScan(ctx context.Context, c *arcadedb.Client, where string, params m
     assert that `schema:indexes` holds exactly three indexes of `IndexedDocument` whose `name` ends
     in `_columnar`.
 
-- [ ] **Step 7: Implement `readLibrary`** and use it. Facets, in this order and with these names:
+- [x] **Step 7: Implement `readLibrary`** and use it. Facets, in this order and with these names:
   `df_type`, `df_counterparty`, `df_tags`, each `TERMS TOP <top> ORDER BY VALUE`.
   - `Facets["unassigned"][field]` is set only when it is above zero, as the scan does.
   - On an incomplete answer or a `ServerError`: `slog.Warn("document library counted by scan",
@@ -217,11 +217,11 @@ func countByScan(ctx context.Context, c *arcadedb.Client, where string, params m
     'TestLibrary|TestDocumentFieldsTriggers' ./internal/docfields/ ./internal/arcadedb/` against
     the local stack → PASS.
 
-- [ ] **Step 8: The adversarial self-test.** By hand, and reported with its output: stop and start
+- [x] **Step 8: The adversarial self-test.** By hand, and reported with its output: stop and start
   the local ArcadeDB between an edit and a `List`; two goroutines calling `List` while a third
   edits; a content search and a note search through `List`, both with the facets answering.
 
-- [ ] **Step 9: Run both packages** with the tag, read the pre-commit hook, commit by pathspec:
+- [x] **Step 9: Run both packages** with the tag, read the pre-commit hook, commit by pathspec:
   `Let the database count the document library`. Do not push.
 
 ---
@@ -236,12 +236,12 @@ Run by the session that holds the plan, not by a subagent.
   a figure changes)
 - Create: `docs/superpowers/verification/<date>-library-facets.md`
 
-- [ ] **Step 1: The bench on the real code.** In `D:/tmp/library-bench`, point `overlay.json`,
+- [x] **Step 1: The bench on the real code.** In `D:/tmp/library-bench`, point `overlay.json`,
   `build.sh` and `env.sh` at that folder (`t2-env.sh` is there). `benchFacets` and `BenchFacets`
   go: "with FACETS" is `s.List`, "today" is `countByScan` plus the page query. The run fails if
   `s.List` logs `counted by scan` outside the "building" scenario.
 
-- [ ] **Step 2: Measure.** Container of the pinned native image, 3 GB, the new argument, 100,000
+- [x] **Step 2: Measure.** Container of the pinned native image, 3 GB, the new argument, 100,000
   documents, 5,000 counterparties. One heavy run at a time, nothing else on the machine. Medians of:
   - the 15 views, today and now, with the answers compared;
   - writes without and with the indexes: one edit, an edit of 500 documents, 100 new documents;
@@ -249,25 +249,25 @@ Run by the session that holds the plan, not by a subagent.
   - 20 people opening the page while the indexes are built: errors, answers by scan, time;
   - ArcadeDB's peak memory, after a restart, so that the load's own peak is left out.
 
-- [ ] **Step 3: The gate.** Stop and tell the operator, without pushing, if any of these fails:
+- [x] **Step 3: The gate.** Stop and tell the operator, without pushing, if any of these fails:
   - every view gives the same total, counts, rows and order;
   - opening the page takes 0.6 s or less;
   - an edit of 500 documents costs at most 25% more than without the indexes;
   - 20 people at once wait no longer than today, and nobody gets an error, also while building;
   - no out-of-memory, and the peak stays under 3 GB.
 
-- [ ] **Step 4: Backup and restore.** On the bench database: back it up, restore it under another
+- [x] **Step 4: Backup and restore.** On the bench database: back it up, restore it under another
   name with the commands `scripts/restore_drill.sh` uses, then compare the "all files" counts of
   the two. Equal on the first read.
 
-- [ ] **Step 5: The VM before.** Read-only, through the cockpit's API with the operator's account:
+- [x] **Step 5: The VM before.** Read-only, through the cockpit's API with the operator's account:
   save the answers of `GET /api/documents` for the library, "all files", the inbox, "needs review"
   and one type, and the time of each.
 
-- [ ] **Step 6: Ship.** Whole-branch review (`opus`), fix wave, push from WSL with the recipe in
+- [x] **Step 6: Ship.** Whole-branch review (`opus`), fix wave, push from WSL with the recipe in
   `CLAUDE.md`, all jobs of the pushed SHA green. The operator applies the update from the cockpit.
 
-- [ ] **Step 7: The VM after.**
+- [x] **Step 7: The VM after.**
   - `docker inspect aura-arcadedb` shows the new argument.
   - The answers of step 5 are equal, apart from documents that arrived meanwhile.
   - In the cockpit, with one `[aura-misura]` document and labels made for the test: give it a type
@@ -278,7 +278,7 @@ Run by the session that holds the plan, not by a subagent.
   - The daemon's log has no `counted by scan` since the update.
   - Delete the test document and its labels.
 
-- [ ] **Step 8: Record.** The verification file says how the bench library was built, every figure
+- [x] **Step 8: Record.** The verification file says how the bench library was built, every figure
   of step 2, what the VM showed, and what it does not prove: synthetic documents, one machine, no
   browser timing. prd.md §11 gets the dated paragraph. Commit, push, then **stop and evaluate with
   the operator** before writing plan 2.

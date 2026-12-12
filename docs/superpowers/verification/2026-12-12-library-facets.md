@@ -2,8 +2,7 @@
 
 Part 1 of [the library page at scale](../specs/2026-12-12-library-page-scale-design.md), by
 [its plan](../plans/2026-12-12-library-facets.md). Measured on 2026-12-12 on the development host;
-the lab VM's run is still to
-do, after the update is applied.
+the lab VM's run has its own section below.
 
 **Verdict: the gate passes, with one setting the plan did not have.** Every view gives the same
 answer as before, the page opens in 0.51 s instead of 1.36 s, and 20 people at once get an answer
@@ -113,6 +112,43 @@ killed.
 
 The bench database, by then 128,000 documents, backed up (673 MB) and restored under another name in 15 s: on the first read,
 totals, counts and rows were equal to the source's, from the index.
+
+## The lab VM, 2026-12-12, 18:55 to 19:05 UTC
+
+Aura `a64ffca9a`, applied from the cockpit by an administrator. The update recreated ArcadeDB with
+both arguments, and its `cacheMax` reads 1073741824. Every container came back healthy.
+
+The VM's library held one file, so its answers before and after the update were equal (0 documents,
+1 file) and prove little. The check used four small `[aura-misura]` documents, two types and two
+tags, through the cockpit's API with the operator's account. Each list answer was compared with
+counts recomputed from its own rows.
+
+- **Counters.** A type and two tags given to one document, the tags taken away again, then five
+  changes of type in a row, each read at once: every total, count and "unassigned" was right.
+- **Views.** One type, documents only, inbox, needs review, no counterparty, name search, content
+  search and duplicates: all right.
+- **A whole filter.** Clearing the type of everything the filter showed changed its 2 documents and
+  no other.
+- **The agent.** Asked in chat for the types and tags with their numbers, it called
+  `document_search` once and gave the page's numbers.
+- **The fallback.** `counted by scan` appears 0 times in the daemon's log since the update.
+- **Cleanup.** The conversation, the documents, their trash records and the four labels are deleted,
+  and the library is back to its one file.
+
+No approval card was raised.
+
+The same day the cockpit itself was checked in the operator's Chrome, on four new test documents:
+
+- The Type menu read 2 and 2, the Tag menu 2 and 2 unassigned, as the rows did.
+- One document went from the first type to the second and took a tag, saved from its page. Back on
+  the list the menus read 1 and 3, and 2, 1 and 1 unassigned.
+- With the list filtered by the second type, "select all" and "no type" changed the 3 documents
+  shown. The menu then read 3 unassigned, 1 and 0, and the fourth document kept its type.
+- `counted by scan` was still at 0. The documents and the labels are deleted.
+
+That run found a defect older than this change: in the bar shown while documents are selected, the
+Type, Counterparty and Tag buttons turned dark on dark under the pointer. It is fixed in
+`web/src/documents/BulkBar.tsx`, and the fix has not been seen on the VM yet.
 
 ## What this does not prove
 
