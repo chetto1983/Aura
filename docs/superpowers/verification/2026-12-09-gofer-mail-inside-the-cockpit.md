@@ -270,3 +270,49 @@ The rewritten UI setting kept its own value.
 - **Other browsers.** Chrome here, and Chromium and WebKit in the lab measurement. Firefox was not tried.
 - **A refused or partial consent.** Neither was tried with the real Google.
 - **A new Gmail account** connected from Posta instead of imported.
+
+## Task 6a: the Microsoft account arrives, and Gmail's attachments show (2026-12-12)
+
+### Build under test
+
+- **Gofer:** fork tag `v0.25.0-aura.13` at `2a02f0c2` (`ghcr.io/chetto1983/gofer:0.25.0-aura.13@sha256:3c101a15…6b6f`), then `v0.25.0-aura.14` at `9e15a78a` (`@sha256:6b981567…d300`).
+- **Aura:** `a64ffca9a` with aura.13, then `847c7e016` with aura.14. Both applied from the cockpit's update dialog.
+
+### How it ran
+
+- **Identity:** the operator's own, in their Chrome through the tunnel, on the real Gmail and Microsoft accounts.
+- **Who did what:** the operator signed in and gave Microsoft's consent for the SMTP test. The agent did the rest.
+- **Approvals:** the operator approved the one card raised, for the PIM's test send from Aura's chat.
+- **Writes:** only `[aura-misura]` messages between the operator's own addresses.
+
+### Measurements
+
+| Check | Result |
+|---|---|
+| 1. The Microsoft account moves in with no action | The PIM's hourly push created it (201). Nobody signed in again. 370 messages, 543 contacts and 4 calendars; mail, calendar and contacts active on the account card. |
+| 2. Trash on Outlook | A test conversation moved to the trash from Posta. |
+| 3. Sending from Outlook | **Failed, on every path through Graph.** Posta to the same account, Posta to Gmail, a plain Graph JSON send without Gofer and the PIM's send from the chat: each was accepted, then bounced with `550 5.7.501 … Spam abuse detected from IP range. AS(130)`. The same kind of message from outlook.com in the browser was delivered. |
+| 4. Sending from Outlook over SMTP | **Delivered to Gmail's inbox, no bounce.** A script used the PIM's app and a consent for `SMTP.Send` and IMAP. Microsoft filed the Sent copy itself, and IMAP opened with IDLE. The tokens were not stored. |
+| 5. Gmail's field mask | 24 real messages read with `format=full` and the mask: the same headers, labels, snippet, date and size as `metadata`, and no body data. |
+| 6. Gmail's attachments on mail already synced | Flagged messages went 1, 21, 82, 216 in about an hour, on 2,635 messages, newest first and by itself. |
+| 7. Attachments in the reader | The conversation the operator had reported lists its PDF, and the download answers 200 with the whole file. A message never opened before got its file at the first opening. The filter lists only messages with files. |
+| 8. The empty sender icon | The sender's row went back to lookup after the start, and no row points to the 0-byte file any more. |
+| 9. A first opening marks the message read (aura.14) | With the wait set to 5 seconds for that page only, an unread Gmail message never opened before asked for its attachment list, then became read 5 seconds after the opening. Only `…/3043/read` was sent, and no `…/attachments/read`. |
+| 10. The agent reads the Microsoft mail (aura.14) | With `mail` enabled for this step, the agent named the newest inbox message's subject, sender and time, and counted the 4 calendars. Both match Posta. |
+
+### Findings
+
+- **Microsoft refuses mail sent through Graph by an outside app from this personal account.** 6b starts by moving these sends to SMTP. The measurement is in the plan's Task 6.
+- **A first opening no longer marked the message read (found on aura.13, fixed in aura.14).** The new request for the attachment list was taken for another opening, so the wait of the first one was dropped, and a request for `…/attachments/read` got a 404.
+- **The red "!" on the two IMAP accounts** means that no folder has the Archive role. It is not an error of the sync.
+- **The imported Microsoft account polls for mail.** The PIM's grant has no IMAP, so instant delivery waits for 6b's consent.
+- **Through the tunnel, Cloudflare hides mail addresses** in the bodies ("[email protected]"). The LAN address is not affected. Open since Task 3.
+
+**Cleanup:** `mail` is disabled again and the two test chats are archived. The 12 `[aura-misura]` messages and bounces of this run are still in the two mailboxes: deleting them for good waits for the operator's confirmation.
+
+### What this does not prove
+
+- **A work or school Microsoft account**, or a second personal one.
+- **Writes on Outlook other than trash and send.** Permanent delete and the creation of a category were not tried.
+- **SMTP from Gofer.** One message was sent by a script. Gofer still sends through Graph, so Outlook sends from Posta keep failing until 6b.
+- **The end of Gmail's correction.** When last read it had flagged 320 messages and was back to July 2019.
