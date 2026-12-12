@@ -167,3 +167,130 @@ func TestRefusedMailClientNavigationReturnsToTheMailClient(t *testing.T) {
 		t.Errorf("a cockpit page with X-Forwarded-Uri: Location %q", loc)
 	}
 }
+
+const consentReturn = mailConsentCallbackPath + "?state=secret-state&code=secret-code&scope=a+b"
+
+// consentReturnRequest is forward_auth's question about Google's return, with the headers
+// Chromium 153 and WebKit 26.5 sent (measured 2026-12-12): no session cookie, cross-site.
+func consentReturnRequest() *http.Request {
+	request := navigation(MailEdgeIdentityPath)
+	request.Header.Set("X-Forwarded-Method", http.MethodGet)
+	request.Header.Set("X-Forwarded-Uri", consentReturn)
+	request.Header.Set("Sec-Fetch-Site", "cross-site")
+	request.Header.Set("Sec-Fetch-Mode", "navigate")
+	return request
+}
+
+func refuse(t *testing.T, deps AuthDeps, request *http.Request) *httptest.ResponseRecorder {
+	t.Helper()
+	rec := httptest.NewRecorder()
+	next, hit := nextRecorder()
+	RequireAuth(next, deps).ServeHTTP(rec, request)
+	if *hit {
+		t.Fatal("next was reached without a session")
+	}
+	return rec
+}
+
+// The browser withholds the Strict session cookie from Google's return, so a signed-in person
+// looked signed out and lost the consent at the login page. The page asks again from our origin.
+func TestMailConsentReturnIsAskedAgainFromOurOrigin(t *testing.T) {
+	logs := captureRefusals(t)
+	rec := refuse(t, testDeps("operator-secret"), consentReturnRequest())
+	// forward_auth lets any 2xx through to Gofer, which would get no identity.
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("status = %d, want 401", rec.Code)
+	}
+	for name, want := range map[string]string{
+		"Content-Type":            "text/html; charset=utf-8",
+		"Cache-Control":           "no-store",
+		"Referrer-Policy":         "no-referrer",
+		"Content-Security-Policy": "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+		"WWW-Authenticate":        sessionChallenge,
+		"Location":                "",
+	} {
+		if got := rec.Header().Get(name); got != want {
+			t.Errorf("%s = %q, want %q", name, got, want)
+		}
+	}
+	escaped := mailConsentCallbackPath + "?state=secret-state&amp;code=secret-code&amp;scope=a+b"
+	for _, want := range []string{`<meta http-equiv="refresh" content="0;url=` + escaped + `">`, `href="` + escaped + `"`} {
+		if !strings.Contains(rec.Body.String(), want) {
+			t.Errorf("the page does not carry %s: %s", want, rec.Body)
+		}
+	}
+	if line := logs.String(); !strings.Contains(line, "reason=no_cookie") || strings.Contains(line, "secret-") {
+		t.Errorf("log = %q, want the reason and neither code nor state", line)
+	}
+}
+
+func TestOnlyTheMailConsentReturnIsAskedAgain(t *testing.T) {
+	forwarded := func(uri string) func(*http.Request) {
+		return func(r *http.Request) { r.Header.Set("X-Forwarded-Uri", uri) }
+	}
+	header := func(name string, values ...string) func(*http.Request) {
+		return func(r *http.Request) { r.Header[name] = values }
+	}
+	const login = "/login?next=%2FMailClient%2Fauth%2Fgoogle%2Fmailbox%2Fcallback%3Fstate%3Dsecret-state%26code%3Dsecret-code%26scope%3Da%2Bb"
+	for _, tc := range []struct {
+		name   string
+		change func(*http.Request)
+		want   string // the login page; empty for the plain 401
+	}{
+		{"the second request, with no session", header("Sec-Fetch-Site", "same-origin"), login},
+		{"same-site", header("Sec-Fetch-Site", "same-site"), login},
+		{"no Sec-Fetch-Site", header("Sec-Fetch-Site"), login},
+		{"two Sec-Fetch-Site", header("Sec-Fetch-Site", "cross-site", "cross-site"), login},
+		{"a fetch", header("Sec-Fetch-Mode", "cors"), login},
+		{"no Sec-Fetch-Mode", header("Sec-Fetch-Mode"), login},
+		{"a POST", header("X-Forwarded-Method", http.MethodPost), login},
+		{"no method", header("X-Forwarded-Method"), login},
+		{"an XHR", header("Accept", "application/json"), ""},
+		{"a refused cookie", func(r *http.Request) { r.AddCookie(&http.Cookie{Name: testSessionCookie, Value: "forged"}) }, login},
+		{"another page", forwarded("/MailClient/email/1"), "/login?next=%2FMailClient%2Femail%2F1"},
+		{"a suffix", forwarded(mailConsentCallbackPath + "/x"), "/login?next=%2FMailClient%2Fauth%2Fgoogle%2Fmailbox%2Fcallback%2Fx"},
+		{"a trailing slash", forwarded(mailConsentCallbackPath + "/"), "/login?next=%2FMailClient%2Fauth%2Fgoogle%2Fmailbox%2Fcallback%2F"},
+		{"an encoded path", forwarded("/MailClient/auth/google/mailbox/%63allback"), "/login?next=%2FMailClient%2Fauth%2Fgoogle%2Fmailbox%2F%2563allback"},
+		{"another host", forwarded("//evil.example" + mailConsentCallbackPath), "/login"},
+		{"a backslash", forwarded(mailConsentCallbackPath + `?a=\`), "/login"},
+		{"two pages", header("X-Forwarded-Uri", consentReturn, consentReturn), "/login"},
+		{"another endpoint", func(r *http.Request) { r.URL.Path = "/api/me" }, "/login"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			request := consentReturnRequest()
+			tc.change(request)
+			rec := refuse(t, testDeps("operator-secret"), request)
+			if tc.want == "" {
+				if rec.Code != http.StatusUnauthorized || rec.Body.String() != "unauthorized\n" {
+					t.Fatalf("answer = %d %q, want the plain 401", rec.Code, rec.Body)
+				}
+				return
+			}
+			if got := rec.Header().Get("Location"); rec.Code != http.StatusFound || got != tc.want {
+				t.Fatalf("answer = %d Location %q, want 302 %q", rec.Code, got, tc.want)
+			}
+		})
+	}
+	t.Run("an identity that is gone", func(t *testing.T) {
+		deps := testDeps("operator-secret")
+		deps.Identities = &fakeIdentities{known: map[string]Identity{}}
+		request := consentReturnRequest()
+		for _, cookie := range validCookieReq(deps, "/", true).Cookies() {
+			request.AddCookie(cookie)
+		}
+		if rec := refuse(t, deps, request); rec.Code != http.StatusFound || rec.Header().Get("Location") != login {
+			t.Fatalf("answer = %d Location %q", rec.Code, rec.Header().Get("Location"))
+		}
+	})
+}
+
+func TestMailConsentReturnCannotLeaveItsAttribute(t *testing.T) {
+	request := consentReturnRequest()
+	request.Header.Set("X-Forwarded-Uri", mailConsentCallbackPath+`?a="><script>alert(1)</script>&b='//evil.example`)
+	rec := refuse(t, testDeps("operator-secret"), request)
+	escaped := mailConsentCallbackPath + `?a=&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;&amp;b=&#39;//evil.example`
+	body := rec.Body.String()
+	if rec.Code != http.StatusUnauthorized || strings.Count(body, escaped) != 3 || strings.Contains(body, "<script") {
+		t.Fatalf("answer = %d %s", rec.Code, body)
+	}
+}

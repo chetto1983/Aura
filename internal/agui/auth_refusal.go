@@ -1,6 +1,8 @@
 package agui
 
 import (
+	"html"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -57,6 +59,10 @@ func (d AuthDeps) refuseSession(w http.ResponseWriter, r *http.Request, reason s
 	slog.Log(r.Context(), level, "web session refused",
 		"reason", reason, "method", r.Method, "path", r.URL.Path,
 		"navigation", navigation, "user_agent", userAgent)
+	if page, ok := mailConsentReturn(r, reason); ok {
+		askAgainFromOurOrigin(w, page)
+		return
+	}
 	d.redirectToLogin(w, r)
 }
 
@@ -119,4 +125,53 @@ func mailClientPage(forwarded []string) (string, bool) {
 		return "", false
 	}
 	return raw, true
+}
+
+// mailConsentCallbackPath is where Google's consent for a mailbox returns, through the
+// aura-connect relay: Gofer's callback under mailClientPrefix.
+const mailConsentCallbackPath = mailClientPrefix + "auth/google/mailbox/callback"
+
+// mailConsentReturn is the page to ask again when a refusal is Google's consent coming back to
+// the mailbox callback. That navigation starts on the relay's site, so the browser withholds the
+// SameSite=Strict session cookie and a signed-in person looks signed out. The callback cannot be
+// a public route as the PIM's is, because Gofer needs to know who the person is.
+//
+// It cannot loop: the page asks again from our own origin, so the second request is same-origin,
+// and a person with no session then gets the ordinary login.
+func mailConsentReturn(r *http.Request, reason string) (string, bool) {
+	if reason != refusedNoCookie || r.URL.Path != MailEdgeIdentityPath || !wantsHTML(r) ||
+		!headerIs(r, "X-Forwarded-Method", http.MethodGet) ||
+		!headerIs(r, "Sec-Fetch-Site", "cross-site") || !headerIs(r, "Sec-Fetch-Mode", "navigate") {
+		return "", false
+	}
+	page, ok := mailClientPage(r.Header.Values("X-Forwarded-Uri"))
+	if !ok {
+		return "", false
+	}
+	requested, _, _ := strings.Cut(page, "?")
+	return page, requested == mailConsentCallbackPath
+}
+
+func headerIs(r *http.Request, name, want string) bool {
+	values := r.Header.Values(name)
+	return len(values) == 1 && values[0] == want
+}
+
+// askAgainFromOurOrigin answers with a page that asks for page once more. The status is never a
+// 2xx: Caddy's forward_auth reads one as a yes, and would pass the request on with no identity
+// (https://caddyserver.com/docs/caddyfile/directives/forward_auth). Browsers follow the refresh on
+// a 401, and the second request carries the cookie (measured 2026-12-12, Chromium 153 and WebKit
+// 26.5). page carries Google's code and state, so nothing may keep or refer it.
+func askAgainFromOurOrigin(w http.ResponseWriter, page string) {
+	target := html.EscapeString(page)
+	h := w.Header()
+	h.Set("Content-Type", "text/html; charset=utf-8")
+	h.Set("Cache-Control", "no-store")
+	h.Set("Referrer-Policy", "no-referrer")
+	h.Set("Content-Security-Policy", "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+	h.Set("WWW-Authenticate", sessionChallenge)
+	w.WriteHeader(http.StatusUnauthorized)
+	_, _ = io.WriteString(w, `<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">`+
+		`<meta http-equiv="refresh" content="0;url=`+target+`"><title>Aura</title></head><body>`+
+		`<p><a href="`+target+`">Continua in Aura</a> · <a lang="en" href="`+target+`">Continue in Aura</a></p></body></html>`)
 }
