@@ -281,7 +281,7 @@ bash scripts/go_test_ledger.sh musr-e2e -race -count=1 -p 1 -tags 'garage_integr
 echo "==> runner memory capture and projection on live ArcadeDB (./internal/runner/)"
 bash scripts/go_test_ledger.sh musr-e2e -race -count=1 -p 1 \
   -tags 'db_integration arcadedb_integration' \
-  -run 'TestMemoryCaptureLive_|TestConversationProjectionLiveCrashRecovery' \
+  -run 'TestMemoryCaptureLive_|TestConversationProjectionLive' \
   ./internal/runner/
 
 # Last: booting aura serve retires the legacy `local` identity in this database.
