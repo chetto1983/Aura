@@ -174,7 +174,7 @@ func (s *Server) SetMemoryTidy(service memoryTidyService)
 `fetchMemoryTidy(): Promise<MemoryTidyStatus | null>` (null on 503),
 `setMemoryTidy(enabled: boolean): Promise<MemoryTidyStatus>` and `<MemoryTidyRow />`.
 
-- [ ] **Step 1: Failing tests** (`__tests__/MemoryTidyRow.test.tsx`, `SchedulerBoard.test.tsx`):
+- [x] **Step 1: Failing tests** (`__tests__/MemoryTidyRow.test.tsx`, `SchedulerBoard.test.tsx`):
   - off: the switch is unchecked, and the text is the pitch below;
   - on: checked, with the next run in the row's own zone;
   - on and failed: "L'ultima esecuzione non è riuscita. Aura riprova alla prossima." / "The last
@@ -183,17 +183,17 @@ func (s *Server) SetMemoryTidy(service memoryTidyService)
   - null status: nothing is drawn;
   - the board shows the row under the list **and** under the empty state, and the count in the
     header does not include it.
-- [ ] **Step 2: Implement.**
+- [x] **Step 2: Implement.**
   - Follow `mailWatch/AccountWatch.tsx` for the switch, its label and its pending state, and
     `runWords` for the date.
   - The pitch, as approved: "Ogni domenica alle 03:00 Aura sistema doppioni e frasi confuse nella
     tua memoria. Non cancella nulla e ti scrive solo se cambia qualcosa o ha una domanda." /
     "Every Sunday at 03:00 Aura tidies duplicates and muddled sentences in your memory. It deletes
     nothing, and writes to you only if something changed or it has a question."
-- [ ] **Step 3: Look at it.** With the mocked cockpit in a browser, at the panel's narrow width
+- [x] **Step 3: Look at it.** With the mocked cockpit in a browser, at the panel's narrow width
   (about 300 px) and on a phone: nothing is cut, with no tasks and with four. The board's last
   change passed every test with the names cut to "R…".
-- [ ] **Step 4: Run and commit.** From `D:\Aura\web`: vitest on the touched specs, `tsc`, lint,
+- [x] **Step 4: Run and commit.** From `D:\Aura\web`: vitest on the touched specs, `tsc`, lint,
   format, knip, then `npm run build` on a clean tree. Commit the source with `internal/webui/dist`:
   "Show the memory tidy's switch under the scheduled jobs".
 - [ ] **Step 5: Push, CI green, then live on the VM** once the operator has applied the update.
