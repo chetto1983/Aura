@@ -143,6 +143,9 @@ Code's `/steward` and became `aura-pr`.
   - **Where:** shallow clones in `D:/tmp/LibreChat` and `D:/tmp/hermes-agent`. `git pull` them when stale. Read only; never run their code.
   - **In the spec:** a "LibreChat / Hermes" section with file paths, the commit read, and what Aura takes and why.
   - **The 2026-11-30 instance:** LibreChat's consent-at-creation model for scheduled runs beat both Hermes's deny-at-once and Aura's own model (`docs/superpowers/specs/2026-11-30-scheduled-task-consent-design.md`).
+- **FORK ALIGNED BEFORE A TASK (operator, 2026-12-12).** Before starting a task on a fork Aura builds (Gofer and any other), check that it is aligned with upstream's main branch: `git fetch upstream`, then count the commits behind.
+  - **Behind:** align it first, as its own step with its own tests, then start the task. A task already running is finished first.
+  - **Measured cost:** after three days the Gofer fork was 65 commits behind with 34 files in conflict, and upstream had changed the Outlook sign-in on the day Aura was working on Microsoft accounts.
 - **CLAUDE.md AND MEMORY STAY ALIGNED.** A standing rule given in chat lands in this file and in the session memory in the same step. When the two disagree, fix the wrong one at once. Personal facts (credentials, private details, machine paths) stay out of this public file.
 - **NOT MY WORK.** If you find a bug or a gap, fix it on touch. Never skip it. The one exception: a red that traces to code a live parallel session owns and is still working on is theirs — name the job and the file in one line, and wait for their commit.
 - **READ BEFORE EDIT.** Re-read a file you haven't touched in the last 5 messages.
