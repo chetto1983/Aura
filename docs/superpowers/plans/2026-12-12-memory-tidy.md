@@ -268,7 +268,8 @@ their own, and the weekly schedule, the operator took neither and left things as
 weekly job exists. The skill stays, for a tidy asked for in chat. BASELINE OR DROP is still
 unsettled. The steps below are the plan as written.
 
-Later the same day the operator asked for the weekly tidy as a hidden system job, on by default:
+Later the same day the operator asked for the weekly tidy as a switch in Pianificazione, off by
+default:
 `specs/2026-12-12-memory-tidy-system-job-design.md`.
 
 - **If the model pass won:**

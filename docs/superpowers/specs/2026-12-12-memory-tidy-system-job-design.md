@@ -1,57 +1,53 @@
-# The memory tidy as a hidden system job
+# The weekly memory tidy, off by default, switched on from Pianificazione
 
-Proposed on 2026-12-12 at `a2913029b`. It changes how the tidy of
-`2026-12-12-memory-tidy-design.md` starts and reports. The skill's six classes, its fold evidence
-and its ban on forgetting stay as they are. Everything below is a reading of the code unless a
-measurement is named.
+Proposed on 2026-12-12 at `466a33c65`, replacing this file's first version, which had the job on by
+default and hidden. It changes how the tidy of `2026-12-12-memory-tidy-design.md` starts and
+reports. The skill's six classes, its fold evidence and its ban on forgetting stay as they are.
+Everything below is a reading of the code unless a measurement is named.
 
 ## Intent
 
-The operator wants the weekly memory check on by default, as a system job out of sight. My reading
-of why: a person should not have to know the tidy exists, ask for it, or keep it alive, and should
-hear from it only when it has something to say.
+The operator wants the weekly tidy to be something Aura offers, and not something a person has to
+ask for in chat. It is off until a person turns it on, and it is turned on where the other
+scheduled jobs are: Governance → Pianificazione.
 
 ## Agreed with the operator, 2026-12-12
 
-- On by default, hidden from the board, like the backups.
-- Sunday at 03:00, for every identity, on its own memory.
+- Off by default, switched on from the cockpit, in Pianificazione.
+- Sunday at 03:00, on the memory of the person who turned it on.
 - It starts the model only when the memory changed since the last run.
 - It writes only when it changed something or has a question, in a conversation of its own. Never
   on Telegram.
 - No "dreams": no free-form reflections, and nothing speculative written to memory.
 
-## The exception to BASELINE OR DROP
+## BASELINE OR DROP
 
-The rule drops a learned component that has not beaten its baseline out of sample. The tidy beat
-the rules 11 labels to 9 on one run, but I wrote the labels, the defects and the skill
-(`verification/2026-12-12-memory-tidy-task3-real-memory.md`). The operator did not take up a second
-trial, was told that a default-on job goes against the rule, and asked for this design.
-
-It would ship as a **dated exception for this component only**. The rule does not change. Proposed
-condition: one wrong merge, or one fact lost, on a real memory sets the default to off until an
-out-of-sample run passes.
+The tidy is not proven out of sample: it beat the rules 11 labels to 9 on one run, and I wrote the
+labels, the defects and the skill
+(`verification/2026-12-12-memory-tidy-task3-real-memory.md`). So it ships as a choice the person
+makes, never as a default. Turning it on by default later needs an out-of-sample run first.
 
 ## Goals
 
-- Every active identity with a memory gets the weekly tidy, with nothing to set up.
+- One switch per person, for that person's own memory.
 - A week with no new or closed fact costs no model call.
-- A clean run leaves nothing for the person to see.
+- A clean run leaves nothing in the chat list.
 - A change or a question is always visible to the person it belongs to, also when the run failed
   after making the change.
-- A deployment can turn it off.
 
 ## Non-goals
 
-- A cockpit switch, a board entry, or a setting per person.
+- Choosing the day, the hour or the cadence.
+- Turning it on for someone else, or for the whole deployment.
+- Letting the agent turn it on or off.
 - A new report format, a pending-changes store, or any forget.
-- Running more often than weekly, or when Aura is idle.
 
 ## How it works today, read in the tree
 
-- **System sweeps** are seeded at every `aura serve` start (`cmd/aura/serve_seed_tasks.go`). Two
-  already walk every identity's memory. None calls a model.
-- **The board** lists only `personKinds` (`internal/cron/store_manage.go`), so any other kind is
-  hidden there, and the cockpit and the agent cannot edit or cancel it.
+- **The board** lists `personKinds` only (`internal/cron/store_manage.go`). A member sees their own
+  tasks and an admin sees everyone's (`internal/agui/governance_scheduler_read.go`).
+- **With no task, the board draws an empty state in place of the list**
+  (`web/src/governance/SchedulerBoard.tsx`). The switch has to be there in that case too.
 - **An `agent_job` takes its identity from its task row.** The model credential, the memory
   database, the ledger key and the conversation all follow from it
   (`internal/cron/dispatch.go`, `internal/cron/handlers/agentjob.go`).
@@ -62,13 +58,14 @@ out-of-sample run passes.
   dropped, and the conversation record is the delivery.
 - **Facts carry `created_at` and `expired_at`**: when Aura learned a fact, and when it stopped
   believing it (`internal/arcadedb/memory.go`).
+- **The mail watch is the model for a switch that owns a task.** Turning it on resumes the task if
+  there is one, and creates it otherwise (`internal/pimwatch/service.go`, `Enable`).
 
 ## Prior art
 
 - **Hermes** (`0f229601e3`):
-  - `agent/curator.py` runs every 7 days, on by default, as a deterministic sweep. Its model pass
-    is off by default (`DEFAULT_CONSOLIDATE = False`). Aura takes the weekly default and departs
-    on the model pass, which is the exception above.
+  - `agent/curator.py` runs every 7 days as a deterministic sweep. Its model pass is off by
+    default (`DEFAULT_CONSOLIDATE = False`), and the person opts in. Aura now does the same.
   - `cron/scheduler.py:546` defines `[SILENT]`, the answer of a run with nothing to deliver. Its
     comments record that a loose match swallowed real reports. Aura takes the marker, and accepts
     it only as the whole answer.
@@ -83,32 +80,51 @@ out-of-sample run passes.
 
 | | What | For | Against |
 |---|---|---|---|
-| **A. One hidden row per identity (recommended)** | a system kind `memory_tidy`, one task row owned by each identity | credential, memory, ledger, conversation, retry and catch-up already follow from the row's owner | rows must be created at enrolment and removed at purge |
-| B. One row that walks the identities | like the embedding sweep | one row to seed | the handler must rebuild per identity what the dispatcher does, and one slow identity delays the others |
-| C. An `agent_job` with a "hidden" flag | today's kind, filtered out | no new kind | hidden by convention: every list, pause and cancel path has to remember the flag |
+| **A. A kind of its own, one task per person, made by the switch (recommended)** | `memory_tidy`, created when the switch is first turned on, then paused and resumed | credential, memory, ledger, conversation and catch-up already follow from the row's owner; off means nothing exists | a migration and a small API |
+| B. One task that walks everyone who turned it on | like the embedding sweep | one row | a separate place to store who is on, and the handler rebuilds per person what the dispatcher does |
+| C. The switch creates an ordinary `agent_job` | today's kind | no migration | it can be edited, renamed and deleted like any other job, so the switch and the job can disagree |
 
 The operator has not seen this table before. Approving the document approves A.
 
 ## Design
 
+### The switch
+
+A fixed row under the list in Pianificazione, shown also when the list is empty:
+
+```
+ PIANIFICAZIONE                                    4 pianificate
+ ● Controllo di posta e calendario …          ▷  ⏸  ✎  🗑
+ ● Riepilogo di posta e calendario …          ▷  ⏸  ✎  🗑
+ ─────────────────────────────────────────────────────────────
+ Riordino della memoria                                   ( ○)
+ Ogni domenica alle 03:00 Aura sistema doppioni e frasi
+ confuse nella tua memoria. Non cancella nulla e ti scrive
+ solo se cambia qualcosa o ha una domanda.
+```
+
+- **On:** the text gives the next run, as the other rows do. If the last run failed, it says so.
+- **No run, edit or delete buttons.** The row is not counted in "4 pianificate".
+- **It is always the signed-in person's own.** An admin does not see or change other people's.
+- **If the deployment has no memory server**, the row is not drawn.
+
 ### The task
 
-- Kind `memory_tidy`, outside `personKinds`. A migration widens the kind check.
-- One active row per active identity: cron `0 3 * * 0` in the identity's own zone, else the
+- Kind `memory_tidy`. A migration widens the kind check and allows one live row per identity, so
+  two clicks or two tabs cannot create two.
+- **On** resumes the paused row, or creates it: cron `0 3 * * 0` in the person's own zone, else the
   scheduler's default; route `stdout`.
-- One idempotent function creates missing rows. It runs at every start and when an identity is
-  enrolled, so the next start repairs a failed enrolment step.
-- A deactivated identity is skipped when the job fires. A purged identity's row is deleted with
-  its other tasks: the purge's kind list gains `memory_tidy`, and the pause and cancel lists do
-  not.
+- **Off** pauses it. Its conversation and its last run survive, and the Sundays missed while off are
+  not replayed. A run already in progress finishes.
+- It stays out of the board's list and of what the agent's `task` tool may touch.
+- Deactivating a person pauses the row, and purging one deletes it, with their other tasks. Both
+  kind lists gain `memory_tidy`.
 - A fire missed because the machine was off runs at the next start, as an `agent_job`'s does.
-- `AURA_MEMORY_TIDY_ENABLED`, default `true`. When `false`, no row is created, and an existing one
-  does nothing when it fires.
 
 ### The run
 
 1. **Is there anything to look at?** One read-only query asks whether any fact has `created_at` or
-   `expired_at` after the last completed run ended. If none has, or if the identity has no memory
+   `expired_at` after the last completed run ended. If none has, or if the person has no memory
    database, the run completes with no model call. With no earlier run, it goes on.
 2. **The model pass.** The existing `agent_job` path, with a fixed goal that loads
    `memory-tidy-aura`, and an empty consent, so a forget is denied.
@@ -118,59 +134,59 @@ The operator has not seen this table before. Approving the document approves A.
    question. The handler accepts it only if no memory write succeeded in the run. A silent answer
    after a write is an error, and it is reported.
 
-### What the person sees
+### What the person sees after a run
 
 - The conversation is created **archived**, titled "Riordino della memoria" or "Memory tidy" by
-  the identity's locale. The tool ledger has its key, and the chat list shows nothing.
+  the person's locale. The tool ledger has its key, and the chat list shows nothing.
 - It becomes active when a run changed something or asks something new, with the report as its last
   message. The person can answer there and archive it again.
 - A clean run writes nothing.
-- A failed run that changed nothing stays in the run ledger and the log. A failed run that changed
-  something opens the conversation, with its report and the failure.
+- A failed run that changed nothing shows only on the switch's row. A failed run that changed
+  something also opens the conversation, with its report and the failure.
 - No report text goes to the process log, on success or failure, because it holds the person's
   facts.
 
 ### The skill
 
-The "Scheduling the tidy" section goes. In its place: the weekly tidy is a system job, so do not
-schedule one; asked to tidy in chat, do it now. The SHA frozen for the first acceptance ends with
-this change. The six classes are not touched.
+The "Scheduling the tidy" section goes. In its place: asked for a regular tidy, say that the switch
+is in Governance → Pianificazione, and do not schedule a job; asked to tidy now, do it now. The SHA
+frozen for the first acceptance ends with this change. The six classes are not touched.
 
 ## Threat before defence
 
 - **What is at risk:** a memory changed wrongly while nobody is looking.
 - **What contains it:** a correction keeps the old fact readable. A forget is denied. A wrong
   merge can be undone only from the hourly backup.
-- **What this job makes worse:** it reaches people who never asked for it, on whatever model their
-  deployment uses. The answer is that no change is silent, plus the off switch and the condition
-  in the exception. No new gate is built.
+- **What this job adds:** it runs unattended, on whatever model the deployment uses. The answer is
+  that a person chose it and that no change is silent. No new gate is built.
 
 ## Errors
 
 | Case | Behaviour |
 |---|---|
-| Memory server down | the run fails in the ledger, nothing was changed, next Sunday tries again |
-| No model credential for the identity | the same |
+| Memory server down | the run fails, nothing was changed, the row says so, next Sunday tries again |
+| No model credential for the person | the same |
 | The change check fails | the run fails; it does not go on to the model |
+| The switch cannot be saved | it goes back to where it was, with the error beside it |
 | The conversation was deleted | a new archived one is opened, by the existing path |
 | More than 30 changes | 30 are made and the report counts the rest, which wait for the next week in which the memory changes |
 
 ## Acceptance, on the lab VM
 
-1. After the operator's update, each active identity has one `memory_tidy` row. The board and the
-   agent's task list do not show it.
-2. A run on an unchanged memory completes with no model call.
-3. A run on a memory with planted defects makes the changes and opens the conversation. The
+1. After the operator's update the switch is in Pianificazione, off, and no `memory_tidy` row
+   exists.
+2. Turning it on creates one row with the right next Sunday. Off and on again leaves one row.
+3. A run on an unchanged memory completes with no model call.
+4. A run on a memory with planted defects makes the changes and opens the conversation. The
    planted facts are deleted afterwards.
-4. A run on a clean but changed memory is silent, and the conversation stays archived.
-5. The same open question is not asked twice in two runs.
-6. The off switch leaves the row inert. This is checked in a container, because the VM's
-   configuration is not to be changed.
+5. A run on a clean but changed memory is silent, and the conversation stays archived.
+6. The same open question is not asked twice in two runs.
 7. The cost of one run is read from the provider's usage, because the earlier scheduled run left no
    row in `aura.cache_metrics`. The operator sees the number before the job is called done.
-8. One real Sunday fire, recorded when it happens.
+8. The switch is left off at the end, unless the operator turns it on. If they do, the first real
+   Sunday fire is recorded when it happens.
 
-The numbers become a prd.md §8 paragraph, with the exception and its condition.
+The numbers become a prd.md §8 paragraph.
 
 ## What this does not establish
 
@@ -182,5 +198,5 @@ The numbers become a prd.md §8 paragraph, with the exception and its condition.
 
 ## Left to the builder
 
-The handler's name and file, the shape of the change query, and how the enrolment step calls the
-seeding function.
+The handler's name and file, the shape of the change query, the API route's name, and the final
+wording of the row in both languages.
