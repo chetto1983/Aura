@@ -3051,6 +3051,27 @@ What this does not establish:
 - that `POST /admin/items` answers within the digest's time budget on a real account. It is built
   against spec §5.1 with a fake PIM, and the fork's endpoint has its own contract fixture.
 
+**2026-12-12: the database counts the document library.** The Documenti page gets its rows and its
+counts in one statement, with ArcadeDB's `FACETS` over three `COLUMNAR` indexes on
+`IndexedDocument` (type, counterparty, tags). Aura uses the counts only when the answer is complete
+(exact, every facet there, no value left out). Otherwise, or when the server refuses, it counts
+every row as before and logs why, so a wrong count is never shown.
+
+Measured on the development host with synthetic documents
+(`docs/superpowers/verification/2026-12-12-library-facets.md`):
+- The 15 views give the same rows, order, totals and counts as before. At 104,000 documents the page
+  opens in 507 ms instead of 1,365 ms.
+- 20 people opening it at once get an answer with no error, in about 11 s. Before, all 100 requests
+  failed at their 30 s limit.
+- ArcadeDB's page cache is set to 1,024 MB (`arcadedb.maxPageRAM`, one cache for the whole server).
+  Unset it is about 600 MB under the 3 GB limit, and a library that outgrows it is read from disk
+  again at each opening: at 124,000 documents, 2.0 s against 0.6 s. An `-Xmx` made it worse.
+
+What this does not establish:
+- a customer's times: the documents are synthetic and no browser was timed;
+- a library beyond 124,000 documents, which should outgrow the larger cache too;
+- what the larger cache does to long-term memory and ingestion under load.
+
 ## 12. Workspace, shell and web
 
 Tools and artifact delivery resolve the persistent working root consistently. Sandbox

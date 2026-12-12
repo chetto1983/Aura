@@ -13,11 +13,14 @@ to stay exact.
 ## Agreed with the operator, 2026-12-12
 
 - The size to design for is 100,000 documents and 5,000 counterparties, not the lab VM.
-- ArcadeDB keeps its 3 GB.
+- ArcadeDB keeps its 3 GB, with no `-Xmx`. Its page cache is set to 1,024 MB (added the same day,
+  after plan 1 measured it).
 - The content search is part of this work.
 - Approach B: the database's own facets first, then the causes, in four small plans, each checked
   live before the next one starts.
 - The counterparty list stays complete, and the content search keeps finding the exact phrase.
+- After plan 4, the document search is measured for correctness with EnterpriseRAG-Bench
+  (arXiv 2605.05253), 10 questions first. These four plans measure only speed.
 
 ## Goals
 
@@ -69,9 +72,9 @@ documents took about 2 s.
 
 - The content figures come from texts with about 52 distinct words, so nearly every passage holds
   every word. They show where the time goes, not what a customer would wait.
-- At 100,000 documents nobody measured writes with the indexes in place, 20 people at once, or
-  reads while an index is being built. At 2,000 to 6,000 documents: a 500-document edit went from
-  356 to 368 ms, and 20 people at once waited 0.96 s instead of 2.4 s.
+- Writes with the indexes in place, 20 people at once and reads while an index is built were
+  measured later the same day, with plan 1:
+  [the verification file](../verification/2026-12-12-library-facets.md).
 - No browser was measured, only the store.
 
 ## Where the time goes today
