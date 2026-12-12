@@ -429,8 +429,8 @@ document trashed and purged. A minute later ArcadeDB held 0 live turns after 19:
 ### What Task 2 does not show
 
 - **The projection lag as a product defect.** Measured, not fixed: a recall right after a
-  conversation misses it for about 50 s. It belongs to the projection, not to ArcadeDB, and is a
-  follow-up outside phase A.
+  conversation misses it for about 50 s. It belongs to the projection, not to ArcadeDB. Fixed
+  afterwards, outside phase A: `2026-12-11-conversation-projection-lag.md`.
 - **Memory under the VM's real load over time.** Ten minutes of samples around one 46-file ingest.
 - **Whether the heap's floor levels off.** One hour, one run, no JVM control, nothing near the heap
   maximum (the soak above).

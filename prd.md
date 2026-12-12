@@ -1786,10 +1786,11 @@ Apply raises `projected_through_seq` after the turns and never lowers it (two-ar
 so a replay of an earlier page cannot hide the offload pointer. A replay of an unchanged
 conversation measured about 2.8 ms per turn on the dev host's ArcadeDB 26.12.1 (542-584 ms for
 200 turns), with no re-embedding; the minute reconcile stays the repair path
-(`docs/superpowers/verification/2026-12-11-conversation-projection-lag.md`). Not shown: the lag on
-the VM after the fix, a replay's cost with an embedder or under the VM's load, the first replay
-after a boot of a conversation of thousands of turns, and write conflicts with ArcadeDB writers
-other than the projector.
+(`docs/superpowers/verification/2026-12-11-conversation-projection-lag.md`). On the lab VM, measured
+2026-12-12 on `ba4c8fdc8`, 13 replies reached the graph with a median of 1.7 s and a maximum of
+9.7 s, and the agent recalled a chat that had just ended. Not shown: the lag under a heavy load, the
+first replay after a boot of a conversation of thousands of turns, and write conflicts with
+ArcadeDB writers other than the projector.
 
 Tool-only reasoning traces and the ArcadeDB floor, 2026-10-06 (`8fa74c3ba`..`e0a0d62fb`).
 The first valid terminal tool event opens a reasoning trace, so a turn that exposes no

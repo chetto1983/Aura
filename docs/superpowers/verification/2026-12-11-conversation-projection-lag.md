@@ -188,12 +188,51 @@ golangci-lint run (plain and with both tags) ./internal/runner/ ./internal/conve
 
 ## Live on the lab VM
 
-Left to the controller's run.
+Run on 2026-12-12 on the lab VM (`ba4c8fdc8`, ArcadeDB 26.12.1 native, embeddings on the VM), through
+the cockpit's `/agent/run`. All times are UTC. The UUIDv5 conversation that caused the bug is still
+there, one against 136 UUIDv7, so the runs exercise the failing case.
+
+**Method.** A poller started on the VM before each message reads `ConversationTurn` every 0.2 s. The
+lag is the first time a turn is seen there minus its `created_at` in PostgreSQL, both on the VM's
+clock.
+
+**Before,** on `e44671a6a` the same day: 20.0 s for one reply. A second reply took 94.7 s, but Aura was
+restarted by an update 45 s after it, so that number is discarded. The day before: 46 s and 49 s.
+
+**After:**
+
+| Turns | Samples | Median | Range |
+|---|---|---|---|
+| Replies | 13 | 1.7 s | 0.65-9.7 s, 12 of them within 3.5 s |
+| User messages | 13 | 2.2 s | 0.6-6.5 s |
+
+- Four samples of each are new chats; nine are new turns of an existing chat, the other shape of
+  the bug. Eight of those nine came after a restart of Aura, the first of them replaying the chat
+  from seq 1.
+- The slowest pair, 6.5 s and 9.7 s, is that first one. It was sent 1 s after an updater tick ended, and
+  Aura logged `turn recall failed … embedding_failed` in the same seconds. The embedder being slow is
+  the likely cause, not a proved one.
+
+**Recall through the agent:**
+
+| Asked | Answer |
+|---|---|
+| A code name and a contact, given in a chat that had just ended (period, then recent) | both right, citing that chat's turn |
+| The words asked for in the last three test chats, the last one ended less than 20 s before the answer (recent) | all three chats, newest first |
+
+The first answer took 43 s, so it alone does not rule out a reconcile; the lag table does.
+
+**One 502,** at 11:10:05: the updater had restarted Aura 8 s earlier to remount the sidecars it had
+replaced. It is the updater's documented behaviour, not the fix's.
+
+**Cleanup.** The 8 test chats were deleted. 90 s later they had no row in PostgreSQL, no `Conversation`
+and no `ConversationTurn` in ArcadeDB, and still no turn after a further 75 s. No `Entity` or `FACT`
+mentions the test. No approval card was raised.
 
 ## What this does not show
 
-- The lag on the VM after the fix: the cost table is this dev host's, without an embedder or the
-  VM's load.
+- The lag under a heavy load, such as a large ingest: these samples ran at a load of 2 to 5.
+- How long a deleted chat stays in ArcadeDB: the first valid check came 90 s after the delete.
 - The first replay after a boot of a conversation of thousands of turns: about 2.8 ms per turn by
   the table, linear, not measured at that size. It is resumable page by page, and later offers
   start at the last user turn.

@@ -45,8 +45,9 @@ both phases as its Tasks 0-3. Each has a live run on the lab VM:
   - whether native's heap floor levels off (one hour, +1.85/h by #13737's metric);
   - security scanning of the native image (Trivy sees nothing in it);
   - arm64 (a customer's DGX Spark) and the mini-PC's CPU (stated, not measured);
-  - why a period recall right after a conversation misses it: Aura's turn projection lags the reply
-    by 46-49 s, measured in phase B's E2E, outside this spec.
+  - the period recall that missed a conversation just ended, seen in phase B's E2E: Aura's turn
+    projection lagged the reply by 46-49 s. Outside this spec, and fixed on 2026-12-12
+    (`docs/superpowers/verification/2026-12-11-conversation-projection-lag.md`).
 - **Before the plan:**
   - re-run acceptance 2, 5 and 7 on 26.12.1;
   - measure the full-text phrase-order change (#12165) on the gold sets and MRS, since it changes
