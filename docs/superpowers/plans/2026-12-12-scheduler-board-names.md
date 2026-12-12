@@ -56,4 +56,5 @@ schedules in words, and never drop payload fields on an edit.
 
 - [x] Push, the VM updated, the spec's first three acceptance points driven live, and the
   verification file written (`verification/2026-12-12-scheduler-board-names.md`).
-- [ ] CI green, and the operator's look at both screens. Stop and evaluate with the operator.
+- [x] The operator's look at both screens.
+- [ ] CI green on the pushed SHA. Stop and evaluate with the operator.

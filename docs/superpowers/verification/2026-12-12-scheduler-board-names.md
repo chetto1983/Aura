@@ -3,7 +3,7 @@
 **Question:** does a job scheduled from the chat reach the board with a readable name, and does
 changing its hour leave the rest of it alone?
 
-**Answer:** yes to both. The operator's own look at the screens is still to come.
+**Answer:** yes to both, and the operator accepted the result the same day.
 
 ## Stack
 
@@ -18,7 +18,7 @@ signed in as the operator, at 1280×900 and 390×844.
 | 1. A name | Asked in chat for a weekly calendar summary, with `keep_results`, marked `[aura-misura]`. The request did not mention a name | `payload.title` = "Appuntamenti settimana dopo", shown as the row's heading |
 | 2. No backups | Read the board, then the table | 5 rows, no backup. `backup_postgres` and `backup_objects` still active, with the same next fires before and after (00:00 and 00:30 UTC) |
 | 3. Only the hour | In the edit dialog, 23:50 became 23:40, then Save | PATCH 200. Stored: cron `40 23 * * 0`, the same title, `keep_results` true, the goal's 349 characters unchanged |
-| 4. The operator's look | | open |
+| 4. The operator's look | Asked to look at the board on the PC and the phone | "va bene, chiudi il lavoro" |
 
 - **The row reads:** "Ogni domenica alle 23:40 · prossima dom 13 dic, 23:40".
 - **Phone:** the list and the dialog fit 390 px, and Save is reached by scrolling the dialog.
