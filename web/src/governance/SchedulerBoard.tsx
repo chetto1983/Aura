@@ -69,8 +69,11 @@ function resumable(task: SchedulerTask): boolean {
 }
 
 // taskName is the name the agent or the operator gave the task; one without a name says its kind.
+// A mail watch's text is its kind and the account it reads, so there the text is the fuller name.
 function taskName(task: SchedulerTask, t: TFunction): string {
-  return payloadTitle(task.Payload) || kindLabel(task.Kind, t);
+  const kind = kindLabel(task.Kind, t);
+  const text = payloadText(task.Kind, task.Payload);
+  return payloadTitle(task.Payload) || (text.startsWith(kind) ? text : kind);
 }
 
 // A paused task has no next run: the stored one is where it stopped.
@@ -138,6 +141,8 @@ export function SchedulerBoard() {
       <ul aria-label={t('governance.sections.scheduler')} className="flex flex-col">
         {rows.map((task) => {
           const isSelected = selected === task.ID;
+          const name = taskName(task, t);
+          const text = payloadText(task.Kind, task.Payload);
           return (
             <li
               key={task.ID}
@@ -161,13 +166,13 @@ export function SchedulerBoard() {
                 className="flex min-w-0 flex-col items-start gap-0.5 text-left"
               >
                 <span className="line-clamp-2 w-full break-words text-[15px] font-semibold text-text">
-                  {taskName(task, t)}
+                  {name}
                 </span>
                 {/* The sentence the operator dictated, on the row itself: without it the text
                     was unreadable until the task fired (reported 2026-09-07). */}
-                {payloadText(task.Kind, task.Payload) !== '' && (
+                {text !== '' && text !== name && (
                   <span className="line-clamp-1 w-full break-words text-[13px] text-text-muted">
-                    {payloadText(task.Kind, task.Payload)}
+                    {text}
                   </span>
                 )}
                 <span className="w-full break-words text-[12px] tabular-nums text-text-muted">
