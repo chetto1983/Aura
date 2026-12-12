@@ -534,6 +534,12 @@ already holds.
 
 ### Task 6: Microsoft 365, and the plan's closing run
 
+**Operator, 2026-12-11: the same as Gmail.**
+- The Microsoft account moves in from the PIM, and nobody re-links it.
+- Aura pushes the Microsoft app saved in "App OAuth dei provider" to Gofer, as it does Google's. That panel moves to Impostazioni with the PIM's retirement.
+- Step 1 measures live what works with the PIM's grant: read, send, trash, permanent delete, calendar, contacts.
+- A consent is asked only for what fails, raised by Microsoft's own insufficient-scope error on that operation, in a new tab, as Task 5 does for Gmail.
+
 - [ ] **Step 1: Measure.** The Microsoft account imported by Task 4:
   - does its refresh succeed with Aura's client and tenant;
   - do Gofer's refreshes stay inside `granted_scopes` (the PIM never asked for `MailboxSettings.ReadWrite` or IMAP);
