@@ -23,7 +23,8 @@
     "test:e2e": "playwright test",
     "mutation": "stryker run",
     "mutation:contract": "node scripts/stryker-filter-contract.mjs",
-    "contrast": "node scripts/contrast-check.mjs"
+    "contrast": "node scripts/contrast-check.mjs",
+    "windows:tooling": "node scripts/windows-tooling.mjs"
   },
   "dependencies": {
     "@assistant-ui/core": "^0.3.38",

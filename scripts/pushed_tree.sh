@@ -61,6 +61,18 @@ is_our_worktree() {
   [ "$ours" = "$theirs" ]
 }
 
+on_windows() { case "$(uname -s)" in MINGW* | MSYS*) return 0 ;; *) return 1 ;; esac; }
+
+# link_dir makes $2 a link to the directory $1. Git Bash's `ln -s` copies the directory instead
+# (measured 2026-12-12), so Windows gets a junction, which `[ -L ]` and `rm` treat as a symlink.
+link_dir() {
+  if on_windows; then
+    MSYS_NO_PATHCONV=1 cmd /c mklink /J "$(cygpath -w "$2")" "$(cygpath -w "$1")" >/dev/null
+  else
+    ln -sfn "$1" "$2"
+  fi
+}
+
 prepare() {
   local commit main
   commit="$(pushed_commit)"
@@ -88,9 +100,12 @@ prepare() {
   main="$(git rev-parse --show-toplevel)"
   for dir in $node_dirs; do
     if [ -d "$main/$dir/node_modules" ]; then
-      ln -sfn "$main/$dir/node_modules" "$tree/$dir/node_modules"
+      link_dir "$main/$dir/node_modules" "$tree/$dir/node_modules"
     fi
   done
+  if on_windows && [ -d "$main/web/node_modules" ]; then
+    node "$main/web/scripts/windows-tooling.mjs"
+  fi
   echo "$commit" >"$marker"
   echo "pre-push gates run on $(git log --oneline -1 "$commit") in $tree"
 }
