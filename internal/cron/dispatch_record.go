@@ -36,7 +36,7 @@ func (d *Dispatch) recordToOrigin(ctx context.Context, task Task, summary string
 	}
 	text := summary
 	if runErr != nil {
-		text = failureText(task, runErr)
+		text = failureText(task, runErr, summary)
 	}
 	if text == "" {
 		return

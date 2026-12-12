@@ -3,6 +3,7 @@ package cron
 import (
 	"errors"
 	"fmt"
+	"strings"
 )
 
 // dispatch_tell.go is the seam that lets one run say different things to different readers
@@ -40,12 +41,18 @@ func suppressed(runErr error) bool {
 }
 
 // failureText is what a failed run reports. A pause its handler wrote words for reads as those
-// alone, because a person reads them: the kind and the cause stay on the ledger.
-func failureText(task Task, runErr error) string {
+// alone, because a person reads them: the kind and the cause stay on the ledger. A run that wrote
+// a report before it failed keeps it, with the failure after it: measured 2026-12-12, a memory
+// tidy's whole report reached only the ledger when one of its calls was refused.
+func failureText(task Task, runErr error, report string) string {
 	if paused, ok := errors.AsType[pausedRunError](runErr); ok && paused.report != "" {
 		return paused.report
 	}
-	return fmt.Sprintf("%s failed: %s", task.Kind, runErr.Error())
+	failure := fmt.Sprintf("%s failed: %s", task.Kind, runErr.Error())
+	if strings.TrimSpace(report) == "" {
+		return failure
+	}
+	return report + "\n\n" + failure
 }
 
 // pausedRunError reports the failure that paused a task. It always answers false to suppressed,
