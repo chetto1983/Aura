@@ -160,6 +160,9 @@ export function CRMPipeline({ stages, onOpen }: Props) {
     : [...stages, { id: NO_STAGE, label: t('crm.pipeline.noStage') }].filter(
         ({ id }) => deals.paging[id]?.failed === true && !cards.some((card) => card.column === id),
       );
+  // The stack leaves out every stage without deals: with none at all it draws nothing.
+  const empty =
+    !wide && cards.length === 0 && !Object.values(deals.paging).some((page) => keepsColumn(page));
   const today = localDay(useNow(MINUTE_MS));
   const deal = useMemo(() => ({ today, open: onOpen }), [today, onOpen]);
 
@@ -219,7 +222,15 @@ export function CRMPipeline({ stages, onOpen }: Props) {
           }}
         />
       ))}
-      <div className="min-h-0 min-w-0 flex-1 [&>*]:h-full">
+      <div className="relative min-h-0 min-w-0 flex-1 [&>*]:h-full">
+        {empty && (
+          <p
+            role="status"
+            className="pointer-events-none absolute inset-0 z-10 grid place-items-center text-sm text-text-muted"
+          >
+            {t('crm.empty')}
+          </p>
+        )}
         <Theme fonts={false}>
           <Locale words={boardWords(i18n.language)}>
             <DealContext.Provider value={deal}>

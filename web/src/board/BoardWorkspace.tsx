@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, Columns3, Plus, SlidersHorizontal } from 'lucide-react';
 import {
@@ -9,6 +9,7 @@ import {
   Willow,
   WillowDark,
   type CardShape,
+  type FilterPredicate,
   type KanbanCard,
   type KanbanInstanceApi,
 } from '@svar-ui/react-kanban';
@@ -43,6 +44,7 @@ import {
   useSaveColumns,
   useSaveView,
 } from './useBoard';
+import { useShownCards } from './useShownCards';
 import { fetchSchedulerTasks } from '@/governance/governanceApi';
 import { SCHEDULER_QUERY_KEY } from '@/governance/useSchedulerMutations';
 import { Button } from '@/components/ui/button';
@@ -75,6 +77,9 @@ const CARD_SHAPE: CardShape = { menu: true };
 const SIDE_BY_SIDE = { fixedColumnWidth: false };
 const STACKED = { layout: 'stack' } as const;
 const MINUTE_MS = 60_000;
+/** A stable Map: the widget's default is a new one on each render, and a new one starts its store
+ * over from the cards it was given. */
+const NO_FILTERS = new Map<string, FilterPredicate>();
 
 /**
  * The work board IS the component: SVAR React Kanban (MIT) driven by its own RestDataProvider
@@ -123,6 +128,7 @@ export default function BoardWorkspace({ mobileMenu, onDiscuss }: BoardWorkspace
   const confirmedDelete = useRef<string | null>(null);
   const controlsId = useId();
   const wide = useWideView();
+  const shown = useShownCards(api);
   const now = useNow(MINUTE_MS);
 
   const errorText = useCallback(
@@ -198,13 +204,10 @@ export default function BoardWorkspace({ mobileMenu, onDiscuss }: BoardWorkspace
     [i18n, provider],
   );
 
-  // The widget re-initialises its store whenever cards or columns change, which drops any
-  // filter it was given by action; a view is put back after every such reset. A parent effect
-  // runs after the widget's own, so this lands on the store that reset just built.
-  useEffect(() => {
-    if (api === null) return;
-    void api.exec('filter-cards', { filter: filterPredicate(filters, new Date(now)), tag: 'view' });
-  }, [api, cards, columns, filters, now]);
+  const widgetFilters = useMemo(() => {
+    const predicate = filterPredicate(filters, new Date(now));
+    return predicate === null ? NO_FILTERS : new Map([['view', predicate]]);
+  }, [filters, now]);
 
   const topBar = useMemo(
     () => ({
@@ -384,7 +387,15 @@ export default function BoardWorkspace({ mobileMenu, onDiscuss }: BoardWorkspace
           {t('board.loading')}
         </p>
       ) : (
-        <div className="min-h-0 flex-1 [&>*]:h-full">
+        <div className="relative min-h-0 flex-1 [&>*]:h-full">
+          {!wide && shown === 0 && (
+            <p
+              role="status"
+              className="pointer-events-none absolute inset-0 z-10 grid place-items-center text-sm text-text-muted"
+            >
+              {t(activeFilterCount > 0 ? 'board.noFilterMatch' : 'board.empty')}
+            </p>
+          )}
           <Theme fonts={false}>
             <Locale words={boardWords(i18n.language)}>
               <BoardCardContext.Provider value={cardContext}>
@@ -400,6 +411,7 @@ export default function BoardWorkspace({ mobileMenu, onDiscuss }: BoardWorkspace
                   <Kanban
                     cards={cards}
                     columns={columns}
+                    filters={widgetFilters}
                     columnCss={overLimitCss}
                     card={CARD_SHAPE}
                     cardContent={BoardCardContent}

@@ -3,6 +3,8 @@ export const boardEn = {
     title: 'Board',
     loading: 'Loading the board...',
     newCard: 'New card',
+    empty: 'No cards yet.',
+    noFilterMatch: 'No card matches the filters.',
     discussDraft: 'About the card "{{label}}" on my Aura board (id {{id}}, column {{column}}): ',
     errors: {
       generic: 'The board could not save that change; it now shows what is stored.',
@@ -97,6 +99,8 @@ export const boardIt = {
     title: 'Bacheca',
     loading: 'Caricamento della bacheca...',
     newCard: 'Nuova scheda',
+    empty: 'Ancora nessuna scheda.',
+    noFilterMatch: 'Nessuna scheda corrisponde ai filtri.',
     discussDraft:
       'A proposito della scheda "{{label}}" della mia bacheca di Aura (board, id {{id}}, colonna {{column}}): ',
     errors: {

@@ -60,6 +60,7 @@ function stubServer(
     readonly writeStatus?: number;
     readonly writeBody?: unknown;
     readonly views?: unknown;
+    readonly cards?: unknown;
   } = {},
 ) {
   const calls: Call[] = [];
@@ -72,7 +73,7 @@ function stubServer(
       calls.push({ url, method, body });
       if (method === 'GET') {
         const read = url.endsWith('/cards')
-          ? CARDS
+          ? (opts.cards ?? CARDS)
           : url.endsWith('/views')
             ? (opts.views ?? [])
             : url.includes('/governance/scheduler')
@@ -386,6 +387,30 @@ describe('BoardWorkspace', () => {
     });
   });
 
+  it('keeps a moved card where it is when the filters change', async () => {
+    await act(() => i18n.changeLanguage('en'));
+    stubServer();
+    renderBoard();
+    await openCardMenu('Pay the invoice');
+    fireEvent.click(await screen.findByText('Move to: Done'));
+    const columnOf = () =>
+      screen
+        .queryByText('Pay the invoice')
+        ?.closest('[data-kanban-column-cards]')
+        ?.getAttribute('data-kanban-column-cards');
+    await waitFor(() => {
+      expect(columnOf()).toBe(':done');
+    });
+    await selectFilter('Source', 'You');
+    await waitFor(() => {
+      expect(screen.queryByText('Call the supplier')).toBeNull();
+    });
+    expect(columnOf()).toBe(':done');
+    fireEvent.click(screen.getByRole('button', { name: 'All cards' }));
+    await screen.findByText('Call the supplier');
+    expect(columnOf()).toBe(':done');
+  });
+
   it('stacks the columns on a phone, where a swipe scrolls, and adds a card from the header', async () => {
     await act(() => i18n.changeLanguage('en'));
     vi.stubGlobal('matchMedia', (query: string) => mediaQueryList(query, true));
@@ -400,6 +425,31 @@ describe('BoardWorkspace', () => {
       expect(post?.body).toMatchObject({ label: 'New card', column: 'todo' });
     });
     expect(await screen.findByText('Discuss in chat')).toBeTruthy();
+  });
+
+  it('says a phone board has no cards, where the stack draws nothing, until one is added', async () => {
+    await act(() => i18n.changeLanguage('en'));
+    vi.stubGlobal('matchMedia', (query: string) => mediaQueryList(query, true));
+    stubServer({ cards: [] });
+    renderBoard();
+    expect(await screen.findByText('No cards yet.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'New card' }));
+    await waitFor(() => {
+      expect(screen.queryByText('No cards yet.')).toBeNull();
+    });
+  });
+
+  it('says on a phone when the filters leave no card', async () => {
+    await act(() => i18n.changeLanguage('en'));
+    vi.stubGlobal('matchMedia', (query: string) => mediaQueryList(query, true));
+    stubServer();
+    renderBoard();
+    await screen.findByText('Call the supplier');
+    await selectFilter('Source', 'Aura in background');
+    expect(await screen.findByText('No card matches the filters.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'All cards' }));
+    await screen.findByText('Call the supplier');
+    expect(screen.queryByText('No card matches the filters.')).toBeNull();
   });
 
   it('keeps the columns side by side on a wide screen, with no second add button', async () => {

@@ -185,6 +185,13 @@ describe('CRMPipeline', () => {
     expect(urls.filter((url) => url.includes('is_empty'))).toHaveLength(2);
   });
 
+  it('says a phone pipeline has no deals, where the stack draws no stage', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => mediaQueryList(query, true));
+    stubCRM({ deals: [] });
+    await openPipeline();
+    expect(await screen.findByText('Ancora nessun record.')).toBeTruthy();
+  });
+
   it("keeps a closed stage closed when another stage's page arrives", async () => {
     vi.stubGlobal('matchMedia', (query: string) => mediaQueryList(query, true));
     const [first] = deals(1);
