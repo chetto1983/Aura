@@ -1608,6 +1608,17 @@ so it now carries the run in the actor headers: `--run`, or `cli-<day>` by defau
 bridge's own header function. `aura memory forget --run cli-<day>` then finds that day's facts
 again. Not shown: that this undo is used.
 
+**A weekly tidy that speaks only when it has something to say, measured 2026-12-12.** A person turns it
+on in Governance → Pianificazione; it is off by default and runs on Sunday at 03:00 in their zone. On
+the lab VM, on the operator's real memory with planted defects
+(`docs/superpowers/verification/2026-12-12-memory-tidy-switch.md`), one run folded a duplicate, moved
+a predicate onto the one in use, dated a relative day and asked which of two addresses is current, in
+26.5 s and for $0.22 on `claude-sonnet-5-5`. With no fact learned or closed since the last completed
+run it starts no model: 22 ms. With one clean fact added it read the memory for $0.19, wrote nothing
+and said nothing. The check is `FactsChangedSince`, on `created_at` and `expired_at`: an erased fact
+and a fold leave neither, so they do not wake it. Not shown: the Sunday run by the clock, a run caught
+up after a restart, and any defect not planted by the skill's author, so BASELINE OR DROP stays open.
+
 ## 9. Memory retrieval, graph paths and evidence classes
 
 `memory_recall` is the unified deep-read operation, with semantic, recent, open, scroll

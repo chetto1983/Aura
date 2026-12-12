@@ -283,13 +283,13 @@ type TaskConversationShelf interface {
   in this commit.
 - [x] **Step 7: Run and commit.** The touched packages with `-race`, the two integration tiers on
   disposable databases. Commit: "Keep the memory tidy silent unless it has something to say".
-- [ ] **Step 8: Push, CI green, the operator's update.** Task 4 is this task's live check.
+- [ ] **Step 8: Push (`a64ffca9a`, done), CI green, the operator's update (done).** Task 4 is this task's live check.
 
 ### Task 4: Acceptance on the lab VM
 
-- [ ] **Step 1:** Export the operator's memory first, and check that the last hourly backup is
+- [x] **Step 1:** Export the operator's memory first, and check that the last hourly backup is
   newer than the last fact.
-- [ ] **Step 2: Drive the spec's points 3 to 7.** Turn the switch on, start each run with
+- [x] **Step 2: Drive the spec's points 3 to 7.** Turn the switch on, start each run with
   `aura task run_now`, and read the result from the ledger, the conversation and the memory:
 
   | Run | Before it | Expected |
@@ -304,8 +304,9 @@ type TaskConversationShelf interface {
   is the state run 3 must leave. That no run forgot anything is read from the tool ledger, not from
   the report. The four paid runs end here: one was Task 2's, and the last is a chat turn that asks
   Aura to forget one `[aura-misura]` fact and must raise no card.
-- [ ] **Step 3: Clean up.** Forget the planted entities with `aura memory forget … --apply`, compare
-  with the export, delete the conversation, turn the switch off.
+- [x] **Step 3: Clean up.** Forget the planted entities with `aura memory forget … --apply`, compare
+  with the export, delete the conversation, turn the switch off. The conversation stayed: it holds
+  an exchange of the operator's.
 - [ ] **Step 4: Record.** Finish the verification file, with every card the agent accepted and what
   the runs do not prove. Write the prd.md §8 paragraph. Update the memory note. Push, and check CI
   green on the last SHA with code.
