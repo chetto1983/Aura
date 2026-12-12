@@ -231,7 +231,8 @@ mentions the test. No approval card was raised.
 
 ## What this does not show
 
-- The lag under a heavy load, such as a large ingest: these samples ran at a load of 2 to 5.
+- The lag under a heavy load, such as a large ingest. The load was recorded only for the last six
+  samples, at 2.0 to 2.5.
 - How long a deleted chat stays in ArcadeDB: the first valid check came 90 s after the delete.
 - The first replay after a boot of a conversation of thousands of turns: about 2.8 ms per turn by
   the table, linear, not measured at that size. It is resumable page by page, and later offers
