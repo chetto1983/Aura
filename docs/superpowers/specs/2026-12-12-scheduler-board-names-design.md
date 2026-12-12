@@ -49,9 +49,13 @@ already ships `cronstrue`, which the consent card uses (`web/src/approvals/caden
    database backup visible. The cockpit loses their "Run now" and "Edit"; `aura task run_now`
    still runs one.
 3. **The row:** name, status, what the job does, then the cadence in words and the next run in the
-   task's own zone.
-4. **The edit dialog:** name, what to do, when, where to answer. The cron expression and the time
-   zone sit under "Advanced".
+   task's own zone. The status and the verbs sit under the text: beside it, they left the master
+   panel about 20 px for the name (seen in the browser, with every test green).
+   - The server refuses to run, pause or edit a message, so its row offers only Delete.
+   - Every listed task is cancellable now, so the `Cancellable` field is gone from the API. The
+     server still refuses to cancel a backup.
+4. **The edit dialog:** name, what to do, when, where to answer. The time zone sits under
+   "Advanced". A cron expression shows only for a custom cadence, beside "When".
    - "When" offers once, every day, weekdays, every week, every N minutes and custom.
    - A cron is read as a preset only when it is exactly one. Anything else opens as custom,
      unchanged.

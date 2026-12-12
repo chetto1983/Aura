@@ -26,6 +26,9 @@ schedules in words, and never drop payload fields on an edit.
 - `title` is capped in the dialog at 80 characters. The server does not validate it: the board
   truncates the row.
 
+- Tasks 2 and 3 land in one commit: they share the schedule reader, the words and the strings
+  file.
+
 ## Task 1: The server side
 
 - [x] Failing tests: `ListManageableTasks` leaves both backups out
@@ -36,18 +39,18 @@ schedules in words, and never drop payload fields on an edit.
 
 ## Task 2: The list
 
-- [ ] Failing tests: the name, its fallback per kind, the cadence in words, the next run in the
+- [x] Failing tests: the name, its fallback per kind, the cadence in words, the next run in the
   task's zone.
-- [ ] `schedulerPayload.ts` (`payloadTitle`, `editedPayload`), `scheduleForm.ts` (preset to cron and
+- [x] `schedulerPayload.ts` (`payloadTitle`, `editedPayload`), `scheduleForm.ts` (preset to cron and
   back, next run), `scheduleWords.ts` (words) and `zonedTime.ts`. Use them in `SchedulerBoard.tsx`, the delete prompt included.
-- [ ] Vitest, `tsc`, lint. Commit.
+- [x] Vitest, `tsc`, lint. Commit.
 
 ## Task 3: The edit dialog
 
-- [ ] Failing tests: `keep_results` and the title survive a schedule-only edit; each preset round
+- [x] Failing tests: `keep_results` and the title survive a schedule-only edit; each preset round
   trips; an unusual cron opens as custom and is sent back unchanged; `none` is selectable.
-- [ ] Rewrite the dialog's fields per the spec.
-- [ ] Vitest, `tsc`, lint. Commit.
+- [x] Rewrite the dialog's fields per the spec.
+- [x] Vitest, `tsc`, lint. Commit.
 
 ## Closing
 

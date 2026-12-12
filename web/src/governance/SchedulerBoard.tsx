@@ -8,7 +8,9 @@ import { BoardLayout } from './BoardLayout';
 import { BoardStateView, boardStatus } from './governanceView';
 import { TaskRunHistory } from './TaskRunHistory';
 import { SchedulerEditDialog } from './SchedulerEditDialog';
-import { payloadText } from './schedulerPayload';
+import { readSchedule } from './scheduleForm';
+import { payloadText, payloadTitle } from './schedulerPayload';
+import { kindLabel, runWords, scheduleWords } from './scheduleWords';
 import {
   SCHEDULER_QUERY_KEY,
   useCancelTask,
@@ -20,36 +22,11 @@ import { fetchSchedulerTasks, type SchedulerTask } from './governanceApi';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
-// SchedulerBoard (GOV-03) is the mission-control scheduler: a dense, monospace task strip
-// where each row is a channel — a status LED (green=active, amber pulsing=awaiting approval,
-// steady amber=paused), the kind, the schedule + next fire as first-class monospace literals,
-// and the operator verbs (run / pause / resume / edit / delete) as a compact 44px icon
-// rail on the trailing edge — a
-// dense-list pattern that keeps the body wide enough for the schedule literal to stay readable
-// in the ~300px master panel. The server leaves system-seeded sweeps out of the list and marks
-// the database backup non-cancellable, so its row has no Delete and no Pause. Selecting a row opens its run
-// history. The signature is the LED status
-// system + the tabular next-fire; everything else stays quiet.
-
-// scheduleText renders the schedule as a monospace literal: the cron string, the every-N
-// interval, or the one-shot instant — falling back to a dash for an unschedulable row.
-// eslint-disable-next-line react-refresh/only-export-components
-export function scheduleText(task: SchedulerTask, dash: string): string {
-  if (task.CronExpr !== '') return task.CronExpr;
-  if (task.EveryMinutes > 0) return `every ${String(task.EveryMinutes)}m`;
-  if (task.RunAt !== '' && !task.RunAt.startsWith('0001-01-01')) return task.RunAt;
-  return dash;
-}
-
-// formatFire trims the RFC-3339 next-fire to a compact "YYYY-MM-DD HH:MM:SSZ" and guards the
-// zero-time (0001-…) an unschedulable task carries — the raw value the old board leaked.
-function formatFire(raw: string, dash: string): string {
-  if (raw === '' || raw.startsWith('0001')) return dash;
-  const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})/.exec(raw);
-  const date = m?.[1];
-  const time = m?.[2];
-  return date !== undefined && time !== undefined ? `${date} ${time}Z` : raw;
-}
+// SchedulerBoard (GOV-03) lists what the operator scheduled. Each row has a status LED
+// (green=active, amber pulsing=awaiting approval, steady amber=paused), the task's name, what it
+// does, and when it runs, in words and on the task's own clock, with the operator verbs (run /
+// pause / resume / edit / delete) underneath. The server leaves the system's own tasks out, the
+// backups included. Selecting a row opens its run history.
 
 // ledClass + chipClass map a status to its control-panel color: active is a steady green,
 // awaiting-approval an amber that pulses for attention, paused a steady amber, anything else a
@@ -71,6 +48,7 @@ function chipClass(status: string): string {
 // stopped it, so the operator knows to look at the run history before resuming.
 function statusLabel(task: SchedulerTask, t: TFunction): string {
   if (task.Status === 'pending_approval') return t('governance.scheduler.awaiting');
+  if (task.Status === 'active') return t('governance.scheduler.active');
   if (task.Status !== 'paused') return task.Status;
   if (task.PausedReason === 'failures') {
     return t('governance.scheduler.pausedAfterFailures', { count: task.ConsecutiveFailures });
@@ -87,25 +65,32 @@ function statusLabel(task: SchedulerTask, t: TFunction): string {
 // A task paused for its consent comes back only through a new schedule from chat: the server
 // refuses its resume (409), so the board does not offer one.
 function resumable(task: SchedulerTask): boolean {
-  return task.Cancellable && task.Status === 'paused' && task.PausedReason !== 'consent';
+  return task.Status === 'paused' && task.PausedReason !== 'consent';
 }
 
-// kindLabel gives the mail watch's two kinds a readable name, because nobody typed them. Every
-// other kind stays the word it has always shown.
-function kindLabel(kind: string, t: TFunction): string {
-  if (kind === 'pim_watch' || kind === 'pim_digest') {
-    return t(`governance.scheduler.kind.${kind}`);
-  }
-  return kind;
+// taskName is the name the agent or the operator gave the task; one without a name says its kind.
+function taskName(task: SchedulerTask, t: TFunction): string {
+  return payloadTitle(task.Payload) || kindLabel(task.Kind, t);
+}
+
+// A paused task has no next run: the stored one is where it stopped.
+function nextRunText(task: SchedulerTask, language: string, t: TFunction): string {
+  const when = task.Status === 'paused' ? '' : runWords(task.NextRunAt, task.TZ, language);
+  return when === '' ? '' : ` · ${t('governance.scheduler.next', { when })}`;
+}
+
+// A message goes out as it was reviewed or not at all: the server refuses to run, pause or edit
+// one (409), so its row offers only Delete.
+function changeable(task: SchedulerTask): boolean {
+  return task.Kind !== 'message';
 }
 
 export function SchedulerBoard() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [selected, setSelected] = useState<string | undefined>(undefined);
   const [editing, setEditing] = useState<SchedulerTask | null>(null);
   const [pendingDelete, setPendingDelete] = useState<SchedulerTask | null>(null);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
-  const dash = t('governance.scheduler.field.none');
 
   const run = useRunTask();
   const pause = usePauseTask();
@@ -156,14 +141,14 @@ export function SchedulerBoard() {
           return (
             <li
               key={task.ID}
-              className={`group grid grid-cols-[auto_1fr_auto] items-center gap-3 border-b border-border/60 px-3 py-2 transition-colors ${
+              className={`grid grid-cols-[auto_1fr] gap-x-3 border-b border-border/60 px-3 pt-3 pb-1 transition-colors ${
                 isSelected ? 'bg-surface-3' : 'hover:bg-surface-2'
               }`}
             >
               {/* Status LED rail */}
               <span
                 aria-hidden
-                className={`h-2.5 w-2.5 shrink-0 rounded-full ${ledClass(task.Status)}`}
+                className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${ledClass(task.Status)}`}
               />
 
               {/* Selectable channel body → opens the run history */}
@@ -175,47 +160,32 @@ export function SchedulerBoard() {
                 }}
                 className="flex min-w-0 flex-col items-start gap-0.5 text-left"
               >
-                <span className="flex min-w-0 max-w-full items-center gap-2">
-                  <span className="truncate text-[15px] font-semibold text-text">
-                    {kindLabel(task.Kind, t)}
-                  </span>
-                  <span
-                    className={`rounded-sm border px-1.5 py-px font-mono text-[10px] uppercase tracking-wider ${chipClass(task.Status)}`}
-                  >
-                    {statusLabel(task, t)}
-                  </span>
+                <span className="line-clamp-2 w-full break-words text-[15px] font-semibold text-text">
+                  {taskName(task, t)}
                 </span>
-                {/* The sentence the operator dictated, on the row itself. Without it the list
-                    said only "reminder" and the text was unreadable until the task fired —
-                    reported 2026-09-07. Rendered only when the payload carries one, so a
-                    backup, which carries none, shows nothing rather than a blob. */}
+                {/* The sentence the operator dictated, on the row itself: without it the text
+                    was unreadable until the task fired (reported 2026-09-07). */}
                 {payloadText(task.Payload) !== '' && (
                   <span className="line-clamp-1 w-full break-words text-[13px] text-text-muted">
                     {payloadText(task.Payload)}
                   </span>
                 )}
-                {/* One truncation context, schedule literal first: the cron/interval/one-shot
-                    is the row's identity and always renders; the secondary next-fire ellipsizes
-                    when the panel is narrow, so neither can collapse to a zero-width span. */}
-                <span className="block w-full truncate font-mono text-[12px] text-text-muted">
-                  <span>{scheduleText(task, dash)}</span>
-                  <span aria-hidden className="px-1 text-text-disabled">
-                    ·
-                  </span>
-                  <span className="tabular-nums text-text-faint">
-                    {formatFire(task.NextRunAt, dash)}
-                  </span>
+                <span className="w-full break-words text-[12px] tabular-nums text-text-muted">
+                  {scheduleWords(readSchedule(task), i18n.language, t)}
+                  <span className="text-text-faint">{nextRunText(task, i18n.language, t)}</span>
                 </span>
               </button>
 
-              {/* Operator verbs — a compact, always-visible 44px icon rail (WCAG 2.5.8 target
-                  size) on the trailing edge. Icon-only + aria-label keeps each verb keyboard/
-                  screen-reader usable while leaving the body wide enough that the schedule literal
-                  is never squeezed to a zero-width span; the destructive Delete is last and
-                  confirm-gated. An always-visible rail (not a hover-reveal) avoids the reflow that
-                  makes a row's own click target move out from under a tap on a touch viewport. */}
-              <div className="flex items-center gap-0.5 justify-self-end">
-                {task.Status === 'active' && (
+              {/* The state, then the operator verbs: an always-visible rail of 44px icons (WCAG
+                  2.5.8 target size), Delete last and confirm-gated. They sit under the text,
+                  because beside it they left the ~300px master panel no room for the name. */}
+              <div className="col-start-2 flex items-center gap-0.5">
+                <span
+                  className={`mr-auto rounded-sm border px-1.5 py-px font-mono text-[10px] uppercase tracking-wider ${chipClass(task.Status)}`}
+                >
+                  {statusLabel(task, t)}
+                </span>
+                {changeable(task) && task.Status === 'active' && (
                   <Button
                     type="button"
                     size="icon"
@@ -237,7 +207,7 @@ export function SchedulerBoard() {
                     )}
                   </Button>
                 )}
-                {task.Cancellable && task.Status === 'active' && (
+                {changeable(task) && task.Status === 'active' && (
                   <Button
                     type="button"
                     size="icon"
@@ -281,31 +251,31 @@ export function SchedulerBoard() {
                     )}
                   </Button>
                 )}
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="ghost"
-                  aria-label={t('governance.scheduler.actions.edit')}
-                  onClick={() => {
-                    setEditing(task);
-                  }}
-                >
-                  <Pencil data-icon aria-hidden="true" className="size-4" />
-                </Button>
-                {task.Cancellable && (
+                {changeable(task) && (
                   <Button
                     type="button"
                     size="icon"
                     variant="ghost"
-                    aria-label={t('governance.scheduler.actions.delete')}
-                    className="text-danger hover:text-danger"
+                    aria-label={t('governance.scheduler.actions.edit')}
                     onClick={() => {
-                      setPendingDelete(task);
+                      setEditing(task);
                     }}
                   >
-                    <Trash2 data-icon aria-hidden="true" className="size-4" />
+                    <Pencil data-icon aria-hidden="true" className="size-4" />
                   </Button>
                 )}
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  aria-label={t('governance.scheduler.actions.delete')}
+                  className="text-danger hover:text-danger"
+                  onClick={() => {
+                    setPendingDelete(task);
+                  }}
+                >
+                  <Trash2 data-icon aria-hidden="true" className="size-4" />
+                </Button>
               </div>
             </li>
           );
@@ -362,7 +332,7 @@ export function SchedulerBoard() {
         }}
         title={t('governance.scheduler.delete.title')}
         description={t('governance.scheduler.delete.body', {
-          kind: kindLabel(pendingDelete?.Kind ?? '', t),
+          name: pendingDelete === null ? '' : taskName(pendingDelete, t),
         })}
         cancelLabel={t('governance.scheduler.delete.cancel')}
         confirmLabel={t('governance.scheduler.delete.confirm')}

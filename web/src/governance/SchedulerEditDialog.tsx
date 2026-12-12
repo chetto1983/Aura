@@ -1,8 +1,12 @@
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { payloadText } from './schedulerPayload';
+import { Field, ScheduleFields } from './ScheduleFields';
+import { formIsComplete, nextRunOf, readSchedule, writeSchedule } from './scheduleForm';
+import { kindLabel, runWords } from './scheduleWords';
+import { editedPayload, payloadIsEditable, payloadText, payloadTitle } from './schedulerPayload';
 import { useEditTask } from './useSchedulerMutations';
-import type { SchedulerEditRequest, SchedulerTask } from './governanceApi';
+import { zoneIsValid } from './zonedTime';
+import type { SchedulerTask } from './governanceApi';
 import {
   Dialog,
   DialogContent,
@@ -14,15 +18,15 @@ import {
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 
-// SchedulerEditDialog reschedules + re-payloads a user task (GOV-03 edit). It prefills the
-// schedule grammar from the row (the payload is server-side, so its field is blank with a
-// "leave blank to keep current" hint), validates client-side only for empties, and lets the
-// backend cron engine do the authoritative grammar validation (a 400 surfaces as the inline
-// error). On success the mutation invalidates the board and the dialog closes.
+// SchedulerEditDialog renames, rewords and reschedules a task (GOV-03 edit). It opens on what is
+// stored and sends back only what it owns: an unusual cron and the payload's other keys survive
+// the edit. The server's cron engine stays the judge of the grammar, and its 400 surfaces as the
+// inline error.
+
+const TITLE_MAX = 80;
 
 export interface SchedulerEditDialogProps {
   readonly task: SchedulerTask;
@@ -30,175 +34,124 @@ export interface SchedulerEditDialogProps {
   readonly onClose: () => void;
 }
 
-// payloadForKind wraps the free-text payload in the shape the task kind expects: a reminder
-// carries {text}, an agent_job carries {goal}. Backups take no payload.
-function payloadForKind(kind: string, text: string): unknown {
-  const trimmed = text.trim();
-  if (trimmed === '') return undefined;
-  if (kind === 'agent_job') return { goal: trimmed };
-  if (kind === 'reminder') return { text: trimmed };
-  return undefined;
-}
-
 export function SchedulerEditDialog({ task, open, onClose }: SchedulerEditDialogProps) {
-  const { t } = useTranslation();
-  const fieldId = useId();
+  const { t, i18n } = useTranslation();
+  const id = useId();
   const edit = useEditTask();
 
-  const [scheduleKind, setScheduleKind] = useState(task.ScheduleKind || 'cron');
-  const [cron, setCron] = useState(task.CronExpr);
-  const [everyMinutes, setEveryMinutes] = useState(String(task.EveryMinutes || 5));
-  const [at, setAt] = useState(task.RunAt.startsWith('0001') ? '' : task.RunAt);
+  const [title, setTitle] = useState(payloadTitle(task.Payload));
+  const [text, setText] = useState(payloadText(task.Payload));
+  const [form, setForm] = useState(() => readSchedule(task));
   const [tz, setTz] = useState(task.TZ);
-  const [payload, setPayload] = useState(payloadText(task.Payload));
   const [notify, setNotify] = useState(task.NotifyRoute);
+  const [openedAt] = useState(() => new Date());
 
-  function submit() {
-    const body = payloadForKind(task.Kind, payload);
-    const req: SchedulerEditRequest = {
-      schedule_kind: scheduleKind,
-      tz,
-      notify,
-      ...(scheduleKind === 'cron' ? { cron: cron.trim() } : {}),
-      ...(scheduleKind === 'every' ? { every_minutes: Number(everyMinutes) } : {}),
-      ...(scheduleKind === 'at' ? { at: at.trim() } : {}),
-      ...(body !== undefined ? { payload: body } : {}),
-    };
-    edit.mutate(
-      { id: task.ID, req },
-      {
-        onSuccess: () => {
-          edit.reset();
-          onClose();
-        },
-      },
-    );
+  const next = nextRunOf(form, tz, openedAt);
+  const canSave = form.preset === 'custom' ? formIsComplete(form, tz) : next !== null;
+
+  function close() {
+    edit.reset();
+    onClose();
   }
 
-  const showPayload = task.Kind === 'reminder' || task.Kind === 'agent_job';
+  function submit() {
+    const payload = editedPayload(task.Kind, task.Payload, title, text);
+    edit.mutate(
+      {
+        id: task.ID,
+        req: {
+          ...writeSchedule(form, task, tz),
+          tz,
+          notify,
+          ...(payload === undefined ? {} : { payload }),
+        },
+      },
+      { onSuccess: close },
+    );
+  }
 
   return (
     <Dialog
       open={open}
-      onOpenChange={(next) => {
-        if (!next) {
-          edit.reset();
-          onClose();
-        }
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) close();
       }}
     >
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-h-[90dvh] max-w-md overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="font-mono uppercase tracking-wide">
-            {t('governance.scheduler.edit.title')}
-          </DialogTitle>
-          <DialogDescription className="font-mono text-[12px]">{task.Kind}</DialogDescription>
+          <DialogTitle>{t('governance.scheduler.edit.title')}</DialogTitle>
+          <DialogDescription>{kindLabel(task.Kind, t)}</DialogDescription>
         </DialogHeader>
 
         <div className="flex flex-col gap-3">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor={`${fieldId}-kind`}>{t('governance.scheduler.edit.scheduleKind')}</Label>
+          {payloadIsEditable(task.Kind) && (
+            <>
+              <Field id={`${id}-name`} label={t('governance.scheduler.edit.name')}>
+                <Input
+                  id={`${id}-name`}
+                  value={title}
+                  maxLength={TITLE_MAX}
+                  placeholder={t('governance.scheduler.edit.nameHint')}
+                  onChange={(e) => {
+                    setTitle(e.currentTarget.value);
+                  }}
+                />
+              </Field>
+              <Field id={`${id}-what`} label={t('governance.scheduler.edit.what')}>
+                <Textarea
+                  id={`${id}-what`}
+                  rows={4}
+                  value={text}
+                  placeholder={t('governance.scheduler.edit.whatHint')}
+                  onChange={(e) => {
+                    setText(e.currentTarget.value);
+                  }}
+                />
+              </Field>
+            </>
+          )}
+
+          <ScheduleFields form={form} onChange={setForm} />
+          {next !== null && (
+            <p className="text-[13px] tabular-nums text-text-muted">
+              {t('governance.scheduler.edit.next', { when: runWords(next, tz, i18n.language) })}
+            </p>
+          )}
+
+          <Field id={`${id}-notify`} label={t('governance.scheduler.edit.notify')}>
             <Select
-              id={`${fieldId}-kind`}
-              value={scheduleKind}
-              onValueChange={setScheduleKind}
-              options={[
-                { value: 'at', label: t('governance.scheduler.edit.kindAt') },
-                { value: 'every', label: t('governance.scheduler.edit.kindEvery') },
-                { value: 'cron', label: t('governance.scheduler.edit.kindCron') },
-              ]}
-            />
-          </div>
-
-          {scheduleKind === 'cron' && (
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor={`${fieldId}-cron`}>{t('governance.scheduler.edit.cron')}</Label>
-              <Input
-                id={`${fieldId}-cron`}
-                className="font-mono"
-                value={cron}
-                placeholder={t('governance.scheduler.edit.cronHint')}
-                onChange={(e) => {
-                  setCron(e.currentTarget.value);
-                }}
-              />
-            </div>
-          )}
-          {scheduleKind === 'every' && (
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor={`${fieldId}-every`}>
-                {t('governance.scheduler.edit.everyMinutes')}
-              </Label>
-              <Input
-                id={`${fieldId}-every`}
-                className="font-mono"
-                type="number"
-                min={5}
-                value={everyMinutes}
-                onChange={(e) => {
-                  setEveryMinutes(e.currentTarget.value);
-                }}
-              />
-            </div>
-          )}
-          {scheduleKind === 'at' && (
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor={`${fieldId}-at`}>{t('governance.scheduler.edit.at')}</Label>
-              <Input
-                id={`${fieldId}-at`}
-                className="font-mono"
-                value={at}
-                placeholder="2030-01-01T09:30:00Z"
-                onChange={(e) => {
-                  setAt(e.currentTarget.value);
-                }}
-              />
-            </div>
-          )}
-
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor={`${fieldId}-tz`}>{t('governance.scheduler.edit.tz')}</Label>
-            <Input
-              id={`${fieldId}-tz`}
-              className="font-mono"
-              value={tz}
-              placeholder="Europe/Rome"
-              onChange={(e) => {
-                setTz(e.currentTarget.value);
-              }}
-            />
-          </div>
-
-          {showPayload && (
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor={`${fieldId}-payload`}>{t('governance.scheduler.edit.payload')}</Label>
-              <Textarea
-                id={`${fieldId}-payload`}
-                rows={2}
-                value={payload}
-                placeholder={t('governance.scheduler.edit.payloadHint')}
-                onChange={(e) => {
-                  setPayload(e.currentTarget.value);
-                }}
-              />
-            </div>
-          )}
-
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor={`${fieldId}-notify`}>{t('governance.scheduler.edit.notify')}</Label>
-            <Select
-              id={`${fieldId}-notify`}
+              id={`${id}-notify`}
               value={notify}
               onValueChange={setNotify}
               options={[
-                { value: '', label: t('governance.scheduler.edit.notifyDefault') },
-                ...['telegram', 'whatsapp', 'email', 'stdout'].map((channel) => ({
-                  value: channel,
-                  label: channel,
-                })),
+                { value: '', label: t('governance.scheduler.edit.route.default') },
+                { value: 'stdout', label: t('governance.scheduler.edit.route.stdout') },
+                { value: 'telegram', label: 'Telegram' },
+                { value: 'whatsapp', label: 'WhatsApp' },
+                { value: 'email', label: 'Email' },
+                { value: 'none', label: t('governance.scheduler.edit.route.none') },
               ]}
             />
-          </div>
+          </Field>
+
+          <details className="rounded-md border border-border px-3 py-2">
+            <summary className="cursor-pointer text-[13px] font-semibold text-text-muted">
+              {t('governance.scheduler.edit.advanced')}
+            </summary>
+            <div className="mt-3">
+              <Field id={`${id}-tz`} label={t('governance.scheduler.edit.tz')}>
+                <Input
+                  id={`${id}-tz`}
+                  value={tz}
+                  placeholder="Europe/Rome"
+                  aria-invalid={zoneIsValid(tz) ? undefined : true}
+                  onChange={(e) => {
+                    setTz(e.currentTarget.value);
+                  }}
+                />
+              </Field>
+            </div>
+          </details>
 
           {edit.isError && (
             <Alert variant="destructive">
@@ -208,17 +161,10 @@ export function SchedulerEditDialog({ task, open, onClose }: SchedulerEditDialog
         </div>
 
         <DialogFooter>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              edit.reset();
-              onClose();
-            }}
-          >
+          <Button type="button" variant="outline" onClick={close}>
             {t('governance.scheduler.edit.cancel')}
           </Button>
-          <Button type="button" onClick={submit} disabled={edit.isPending}>
+          <Button type="button" onClick={submit} disabled={edit.isPending || !canSave}>
             {edit.isPending
               ? t('governance.scheduler.edit.saving')
               : t('governance.scheduler.edit.save')}

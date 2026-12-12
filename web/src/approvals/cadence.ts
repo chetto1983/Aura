@@ -15,6 +15,16 @@ export interface Cadence {
 const CRON = /^cron "(.+)"$/;
 const EVERY = /^every (\d+)m$/;
 
+/** A cron expression in words, or null when it is not one cronstrue can read. */
+export function cronWords(expr: string, language: string): string | null {
+  try {
+    const locale = language.startsWith('it') ? 'it' : 'en';
+    return cronstrue.toString(expr, { locale, use24HourTimeFormat: true, verbose: true });
+  } catch {
+    return null;
+  }
+}
+
 export function cadenceText(schedule: string, language: string, t: TFunction): Cadence {
   if (schedule === 'once') return { text: t('approval.question.once') };
   const every = EVERY.exec(schedule);
@@ -25,13 +35,6 @@ export function cadenceText(schedule: string, language: string, t: TFunction): C
   }
   const expr = CRON.exec(schedule)?.[1];
   if (expr === undefined) return { text: schedule };
-  try {
-    const locale = language.startsWith('it') ? 'it' : 'en';
-    return {
-      text: cronstrue.toString(expr, { locale, use24HourTimeFormat: true, verbose: true }),
-      expr,
-    };
-  } catch {
-    return { text: schedule };
-  }
+  const text = cronWords(expr, language);
+  return text === null ? { text: schedule } : { text, expr };
 }

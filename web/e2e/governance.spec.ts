@@ -221,11 +221,11 @@ test.describe('Phase 28 — Governance boards (desktop + mobile)', () => {
     await openGovernance(page);
     await railItem(page, 'Scheduler').click();
 
-    await expect(page.getByText('reminder')).toBeVisible({ timeout: 15000 });
-    await expect(page.getByText('0 9 * * *')).toBeVisible();
+    await expect(page.getByText('Reminder')).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText('Every day at 09:00')).toBeVisible();
 
     await page
-      .getByRole('button', { name: /reminder/ })
+      .getByRole('button', { name: /Reminder/ })
       .first()
       .click();
     await expect(page.getByText('Run history')).toBeVisible();

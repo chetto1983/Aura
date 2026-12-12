@@ -19,3 +19,37 @@ export function payloadText(payload: unknown): string {
   }
   return '';
 }
+
+const TEXT_KEY: Readonly<Partial<Record<string, string>>> = { reminder: 'text', agent_job: 'goal' };
+
+/** Whether the operator may rename the task and reword what it does. */
+export function payloadIsEditable(kind: string): boolean {
+  return TEXT_KEY[kind] !== undefined;
+}
+
+/** The name on the board: payload.title, which the task tool asks for. '' when there is none. */
+export function payloadTitle(payload: unknown): string {
+  if (payload === null || typeof payload !== 'object') return '';
+  const title = (payload as Record<string, unknown>).title;
+  return typeof title === 'string' ? title.trim() : '';
+}
+
+/**
+ * editedPayload is the stored payload with the two fields the dialog owns replaced. Every other
+ * key stays: the dialog used to send {goal} alone, and changing the hour of a job dropped its
+ * keep_results. A blank text keeps the stored one, because a task cannot fire without it.
+ */
+export function editedPayload(
+  kind: string,
+  stored: unknown,
+  title: string,
+  text: string,
+): Record<string, unknown> | undefined {
+  const textKey = TEXT_KEY[kind];
+  if (textKey === undefined) return undefined;
+  const next: Record<string, unknown> = { ...(stored as Record<string, unknown> | undefined) };
+  delete next.title;
+  if (text.trim() !== '') next[textKey] = text.trim();
+  if (title.trim() !== '') next.title = title.trim();
+  return next;
+}

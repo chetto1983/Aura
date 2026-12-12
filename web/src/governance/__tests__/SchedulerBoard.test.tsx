@@ -51,7 +51,6 @@ const TASKS: SchedulerTask[] = [
     NotifyRoute: 'telegram',
     CreatedAt: '2026-06-01T09:00:00Z',
     UpdatedAt: '2026-06-01T09:00:00Z',
-    Cancellable: true,
     ConsecutiveFailures: 0,
   },
 ];
@@ -101,7 +100,7 @@ describe('SchedulerBoard (GOV-03)', () => {
     vi.clearAllMocks();
   });
 
-  it('renders task rows with the cron schedule + status, and marks the selected row aria-pressed', async () => {
+  it('renders task rows with their cadence in words + status, and marks the selected row aria-pressed', async () => {
     fetchSchedulerTasks.mockResolvedValue(TASKS);
     fetchSchedulerRuns.mockResolvedValue([]);
 
@@ -110,14 +109,13 @@ describe('SchedulerBoard (GOV-03)', () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByText('reminder')).toBeTruthy();
+      expect(screen.getByText('Reminder')).toBeTruthy();
     });
-    expect(screen.getByText('0 9 * * *')).toBeTruthy();
-    // The row shows the task status + the compact (T→space) next-run time.
-    expect(screen.getByText('active')).toBeTruthy();
-    expect(screen.getByText('2026-06-21 09:00:00Z')).toBeTruthy();
+    expect(screen.getByText('Every day at 09:00')).toBeTruthy();
+    expect(screen.getByText('Active')).toBeTruthy();
+    expect(screen.getByText(/next Sun.*Jun 21.*09:00/)).toBeTruthy();
 
-    const row = screen.getByText('reminder').closest('button');
+    const row = screen.getByText('Reminder').closest('button');
     if (row === null) throw new Error('task row button not found');
     expect(row.getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(row);
@@ -138,9 +136,9 @@ describe('SchedulerBoard (GOV-03)', () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByText('reminder')).toBeTruthy();
+      expect(screen.getByText('Reminder')).toBeTruthy();
     });
-    fireEvent.click(screen.getByText('reminder'));
+    fireEvent.click(screen.getByText('Reminder'));
 
     // The run-history pane shows the page status + a Show-more control on a full first page.
     await waitFor(() => {
@@ -170,9 +168,9 @@ describe('SchedulerBoard (GOV-03)', () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByText('reminder')).toBeTruthy();
+      expect(screen.getByText('Reminder')).toBeTruthy();
     });
-    fireEvent.click(screen.getByText('reminder'));
+    fireEvent.click(screen.getByText('Reminder'));
 
     // Wait for the runs query to resolve (the summary text appears with the run rows).
     await waitFor(() => {
@@ -206,9 +204,9 @@ describe('SchedulerBoard (GOV-03)', () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByText('reminder')).toBeTruthy();
+      expect(screen.getByText('Reminder')).toBeTruthy();
     });
-    fireEvent.click(screen.getByText('reminder'));
+    fireEvent.click(screen.getByText('Reminder'));
 
     await waitFor(() => {
       expect(screen.getByText('No runs recorded for this task yet.')).toBeTruthy();
@@ -239,40 +237,61 @@ describe('SchedulerBoard (GOV-03)', () => {
     });
   });
 
-  it('renders the schedule fallbacks: every-N-minutes, one-shot RunAt, and the dash', async () => {
-    const base = TASKS[0];
-    if (base === undefined) throw new Error('base task fixture missing');
-    const variants: SchedulerTask[] = [
-      { ...base, ID: 'every', Kind: 'agent_job', CronExpr: '', EveryMinutes: 15 },
+  it('says when each task runs, on its own clock, and nothing for a run that will not come', async () => {
+    fetchSchedulerTasks.mockResolvedValue([
+      { ...baseTask(), ID: 'every', ScheduleKind: 'every', CronExpr: '', EveryMinutes: 15 },
       {
-        ...base,
-        ID: 'oneshot',
-        Kind: 'backup_postgres',
+        ...baseTask(),
+        ID: 'once',
+        ScheduleKind: 'at',
         CronExpr: '',
-        EveryMinutes: 0,
-        RunAt: '2026-07-01T00:00:00Z',
+        RunAt: '2026-07-01T10:00:00Z',
+        NextRunAt: '2026-07-01T10:00:00Z',
+        TZ: 'Europe/Rome',
       },
-      {
-        ...base,
-        ID: 'none',
-        Kind: 'backup_postgres',
-        CronExpr: '',
-        EveryMinutes: 0,
-        RunAt: '0001-01-01T00:00:00Z',
-      },
-    ];
-    fetchSchedulerTasks.mockResolvedValue(variants);
+      { ...baseTask(), ID: 'paused', CronExpr: '0 3 * * 0', Status: 'paused' },
+    ]);
 
     render(<SchedulerBoard />, {
       wrapper: ({ children }) => <Wrapper qc={client()}>{children}</Wrapper>,
     });
 
-    await waitFor(() => {
-      expect(screen.getByText('every 15m')).toBeTruthy();
+    expect(await screen.findByText('Every 15 minutes')).toBeTruthy();
+    expect(screen.getByText('Once').textContent).toMatch(/Jul 1.*12:00/);
+    expect(screen.getByText('Every Sunday at 03:00').textContent).toBe('Every Sunday at 03:00');
+  });
+
+  it('calls a task by its name, on the row and in the delete prompt', async () => {
+    fetchSchedulerTasks.mockResolvedValue([
+      {
+        ...baseTask(),
+        Kind: 'agent_job',
+        Payload: { title: 'Riordino della memoria', goal: 'Tidy my memory' },
+      },
+    ]);
+
+    render(<SchedulerBoard />, {
+      wrapper: ({ children }) => <Wrapper qc={client()}>{children}</Wrapper>,
     });
-    expect(screen.getByText('2026-07-01T00:00:00Z')).toBeTruthy();
-    // The no-schedule task shows the dash placeholder (—) at least once.
-    expect(screen.getAllByText('—').length).toBeGreaterThan(0);
+
+    expect(await screen.findByText('Riordino della memoria')).toBeTruthy();
+    expect(screen.getByText('Tidy my memory')).toBeTruthy();
+    expect(screen.queryByText('Task for Aura')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect((await screen.findByRole('dialog')).textContent).toContain('Riordino della memoria');
+  });
+
+  it('a reviewed message waiting for its time offers only Delete', async () => {
+    fetchSchedulerTasks.mockResolvedValue([{ ...baseTask(), Kind: 'message' }]);
+
+    render(<SchedulerBoard />, {
+      wrapper: ({ children }) => <Wrapper qc={client()}>{children}</Wrapper>,
+    });
+
+    expect(await screen.findByRole('button', { name: 'Delete' })).toBeTruthy();
+    for (const name of ['Run now', 'Pause', 'Edit']) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    }
   });
 
   // A message awaiting review is approved from its draft card, never from the board.
@@ -322,28 +341,6 @@ describe('SchedulerBoard (GOV-03)', () => {
     await waitFor(() => {
       expect(cancelSchedulerTask).toHaveBeenCalledWith(TASK_ID);
     });
-  });
-
-  it('a non-cancellable task (the database backup) keeps Run now and Edit but offers no Delete', async () => {
-    const backup: SchedulerTask = {
-      ...baseTask(),
-      ID: 'backup',
-      Kind: 'backup_postgres',
-      Status: 'active',
-      Cancellable: false,
-    };
-    fetchSchedulerTasks.mockResolvedValue([backup]);
-
-    render(<SchedulerBoard />, {
-      wrapper: ({ children }) => <Wrapper qc={client()}>{children}</Wrapper>,
-    });
-
-    await waitFor(() => {
-      expect(screen.getByText('backup_postgres')).toBeTruthy();
-    });
-    expect(screen.getByRole('button', { name: 'Run now' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Edit' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
   });
 
   it('an active task offers Pause, not Resume, and clicking it calls the pause API', async () => {
@@ -416,6 +413,8 @@ describe('SchedulerBoard (GOV-03)', () => {
   });
 
   it.each([
+    ['agent_job', 'Task for Aura'],
+    ['message', 'Message'],
     ['pim_watch', 'Mail and calendar watch'],
     ['pim_digest', 'Mail and calendar digest'],
   ])('reads the kind %s as words, here and in the delete prompt', async (kind, name) => {
@@ -431,39 +430,6 @@ describe('SchedulerBoard (GOV-03)', () => {
     expect((await screen.findByRole('dialog')).textContent).toContain(name);
   });
 
-  it('leaves every other kind as the word it has always shown', async () => {
-    fetchSchedulerTasks.mockResolvedValue([{ ...baseTask(), Kind: 'agent_job' }]);
-
-    render(<SchedulerBoard />, {
-      wrapper: ({ children }) => <Wrapper qc={client()}>{children}</Wrapper>,
-    });
-
-    expect(await screen.findByText('agent_job')).toBeTruthy();
-  });
-
-  it('the database backup cannot be paused or resumed', async () => {
-    fetchSchedulerTasks.mockResolvedValue([
-      { ...baseTask(), Kind: 'backup_postgres', Cancellable: false },
-      {
-        ...baseTask(),
-        ID: 'paused-backup',
-        Kind: 'backup_postgres',
-        Status: 'paused',
-        Cancellable: false,
-      },
-    ]);
-
-    render(<SchedulerBoard />, {
-      wrapper: ({ children }) => <Wrapper qc={client()}>{children}</Wrapper>,
-    });
-
-    await waitFor(() => {
-      expect(screen.getAllByText('backup_postgres')).toHaveLength(2);
-    });
-    expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Resume' })).toBeNull();
-  });
-
   it('closing the run-history detail returns to the detail-empty state', async () => {
     fetchSchedulerTasks.mockResolvedValue(TASKS);
     fetchSchedulerRuns.mockResolvedValue([]);
@@ -473,9 +439,9 @@ describe('SchedulerBoard (GOV-03)', () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByText('reminder')).toBeTruthy();
+      expect(screen.getByText('Reminder')).toBeTruthy();
     });
-    fireEvent.click(screen.getByText('reminder'));
+    fireEvent.click(screen.getByText('Reminder'));
     await waitFor(() => {
       expect(screen.getByText('Run history')).toBeTruthy();
     });

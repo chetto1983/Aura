@@ -107,9 +107,6 @@ export interface SchedulerTask {
   readonly CreatedAt: string;
   readonly UpdatedAt: string;
   readonly Payload?: unknown;
-  /** False for the database backup, which the operator may run or edit but never stop:
-   * neither delete nor pause. */
-  readonly Cancellable: boolean;
   /** Why a paused task stopped: 'operator', 'failures' when the scheduler paused it after
    * repeated failed runs, or 'identity_deactivated' when its identity was deactivated. Absent
    * unless Status is 'paused'. */

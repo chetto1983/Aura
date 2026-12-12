@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { statusLabel } from '../McpBoard';
-import { scheduleText } from '../SchedulerBoard';
 import { boardStatus, isAuthError } from '../governanceView';
-import type { SchedulerTask } from '../governanceApi';
 
 // Pure-helper unit tests — they exercise every branch + the returned tone/text/status values
 // directly (mutation hardening: the branch ORDER, the equality operators, the tone strings, and
@@ -49,45 +47,6 @@ describe('statusLabel (MCP probe → row status)', () => {
     const r = statusLabel(t, { ok: false, tool_count: 0, detail: 'dial failed' }, false, false);
     expect(r.text).toBe('governance.mcp.status.error{state=dial failed}');
     expect(r.tone).toBe('text-danger');
-  });
-});
-
-describe('scheduleText (scheduler row schedule cell)', () => {
-  function task(over: Partial<SchedulerTask>): SchedulerTask {
-    return {
-      ID: 't',
-      Kind: 'reminder',
-      ScheduleKind: 'cron',
-      CronExpr: '',
-      EveryMinutes: 0,
-      RunAt: '0001-01-01T00:00:00Z',
-      TZ: 'UTC',
-      StepBudget: 0,
-      Status: 'active',
-      NextRunAt: '',
-      NotifyRoute: '',
-      CreatedAt: '',
-      UpdatedAt: '',
-      Cancellable: true,
-      ConsecutiveFailures: 0,
-      ...over,
-    };
-  }
-
-  it('prefers the cron expression', () => {
-    expect(scheduleText(task({ CronExpr: '0 9 * * *' }), '—')).toBe('0 9 * * *');
-  });
-
-  it('falls back to every-N-minutes when there is no cron', () => {
-    expect(scheduleText(task({ EveryMinutes: 15 }), '—')).toBe('every 15m');
-  });
-
-  it('falls back to a one-shot RunAt when neither cron nor interval is set', () => {
-    expect(scheduleText(task({ RunAt: '2026-07-01T00:00:00Z' }), '—')).toBe('2026-07-01T00:00:00Z');
-  });
-
-  it('returns the dash for the zero-value RunAt (no schedule at all)', () => {
-    expect(scheduleText(task({}), '—')).toBe('—');
   });
 });
 
