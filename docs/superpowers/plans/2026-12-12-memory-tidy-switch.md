@@ -283,7 +283,7 @@ type TaskConversationShelf interface {
   in this commit.
 - [x] **Step 7: Run and commit.** The touched packages with `-race`, the two integration tiers on
   disposable databases. Commit: "Keep the memory tidy silent unless it has something to say".
-- [ ] **Step 8: Push (`a64ffca9a`, done), CI green, the operator's update (done).** Task 4 is this task's live check.
+- [x] **Step 8: Push, CI green, the operator's update.** All on `a64ffca9a`, 2026-12-12. Task 4 is this task's live check.
 
 ### Task 4: Acceptance on the lab VM
 
