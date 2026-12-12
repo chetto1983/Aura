@@ -12,10 +12,6 @@ import { ShareModal } from './ShareModal';
 // functions are mocked (no listShares call — this modal is a self-contained mint-and-manage
 // session per its own decision log, never fetching a pre-existing share on open);
 // useConversation is mocked to control the stale-detection TurnCount signal.
-//
-// This project does not register @testing-library/jest-dom matchers (see src/test/setup.ts) —
-// every assertion below uses plain DOM properties/attributes (.checked, .getAttribute,
-// .disabled, .textContent), matching web/src/shell/ShareShell.test.tsx's own convention.
 
 vi.mock('./shareApi', () => ({
   createShare: vi.fn(),
