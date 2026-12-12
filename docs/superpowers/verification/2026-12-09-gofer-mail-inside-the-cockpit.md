@@ -248,7 +248,7 @@ The rewritten UI setting kept its own value.
 | Check | Result |
 |---|---|
 | 1. Google's refusal becomes "needs permission" | On aura.12 one retry failed again with Google's 403 `ACCESS_TOKEN_SCOPE_INSUFFICIENT`. The card then read "Serve il permesso", said that Google asks for the permission first, and showed "Concedi l'accesso alla posta" (a form with `target="_blank"`). |
-| 2. The consent comes back to Gofer | Aura logged exactly one cookie-less navigation on the edge check, at the return from Google. No login followed. Two seconds later Gofer opened the mailbox over IMAP, which had been refused until then. |
+| 2. The consent comes back to Gofer | Aura logged exactly one cookie-less navigation on the edge check, at the return from Google. No login followed. Two seconds later Gofer opened the mailbox over IMAP, which had been refused until then. The tab closed by itself, as the operator confirmed. |
 | 3. The operation succeeds after it | One retry, and the operation left the list (0 operations, no attention badge). A search for the fixture's subject finds nothing in the Trash or in all accounts. |
 | 4. Calendar and contacts stay granted | The calendar lists its 3 calendars and the month's events, synced at the minute of the consent. Contacts: 5387. |
 | 5. The agent reads the newest mail | With `mail` enabled for this step, one `tool_search` and one `list_messages` gave the subject, sender and time of the newest inbox message: Google's own security notice about this consent, received in the same minute. |
