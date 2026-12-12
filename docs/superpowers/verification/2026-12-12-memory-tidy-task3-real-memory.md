@@ -60,6 +60,11 @@ The rules missed one longer form, and they have no debris check.
 - Exports, labels, rulings and the list of changed facts are on the VM, in
   `~/memory-tidy-acceptance` (mode 700), and not in this repository.
 
+## Decision
+
+The operator was offered a second trial, with defects of their own, or the weekly schedule, and
+took neither (2026-12-12). No weekly job exists, and the skill stays available on request.
+
 ## What this does not prove
 
 - **It is not out of sample.** I wrote the skill, the baseline, the labels and the seed. Only the

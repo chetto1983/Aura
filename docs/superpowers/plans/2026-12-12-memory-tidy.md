@@ -263,6 +263,12 @@ settle Task 4's verdict.
 
 ## Task 4: The verdict lands
 
+**Closed without a verdict on 2026-12-12.** Asked to choose between a second trial, with defects of
+their own, and the weekly schedule, the operator took neither and left things as they are. No
+weekly job exists. The skill stays, for a tidy asked for in chat. BASELINE OR DROP is still
+unsettled, so a weekly job needs an out-of-sample run first. The steps below are the plan as
+written.
+
 - **If the model pass won:**
   - [ ] The operator schedules the tidy on the real memory from a cockpit turn.
   - [ ] Its first Sunday 03:00 fire runs on its own cron, and the report arrives in the
