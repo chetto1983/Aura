@@ -44,6 +44,7 @@ playwright | web/e2e/artifact-render-live.spec.ts | paid | a real agent renders 
 playwright | web/e2e/attachment-filename.spec.ts › a chat attachment carries its real name to the object store [mobile-chrome] | platform | one upload path, proven once on desktop (the spec's own guard)
 playwright | web/e2e/background-shell-completion-real.spec.ts | paid | a real agent collects a background shell's output (AURA_E2E_REAL_AGENT)
 playwright | web/e2e/board-layout.spec.ts › the desktop board fills its width and keeps its controls compact [mobile-chrome] | platform | desktop board geometry; mobile uses the scrolling board (the spec's own guard)
+playwright | web/e2e/board.spec.ts › a swipe that starts on a card scrolls the phone board and moves no card [chrome] | platform | a touch swipe, sent through Chromium's CDP on the phone project (the spec's own guard)
 playwright | web/e2e/board.spec.ts › a column over its limit is marked, and the cards stay [mobile-chrome] | platform | column limits are board-wide, one project owns them (the spec's own guard)
 playwright | web/e2e/browser-sidecar-live.spec.ts | paid | a real agent drives the browser sidecar (AURA_E2E_BROWSER_SIDECAR)
 playwright | web/e2e/chat-branches-live.spec.ts | paid | a real model continues a conversation tree (AURA_E2E_REAL_AGENT)
