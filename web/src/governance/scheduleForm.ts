@@ -22,7 +22,7 @@ export interface ScheduleForm {
 
 export type ScheduledTask = Pick<
   SchedulerTask,
-  'ScheduleKind' | 'CronExpr' | 'EveryMinutes' | 'RunAt' | 'TZ'
+  'ScheduleKind' | 'CronExpr' | 'EveryMinutes' | 'RunAt' | 'TZ' | 'NextRunAt'
 >;
 
 const PRESET_CRON = /^(\d{1,2}) (\d{1,2}) \* \* (\*|1-5|[0-6])$/;
@@ -46,7 +46,7 @@ export function cronOf(form: ScheduleForm): string {
   if (form.preset === 'daily') return `${at} *`;
   if (form.preset === 'weekdays') return `${at} 1-5`;
   if (form.preset === 'weekly') return `${at} ${String(form.weekday)}`;
-  return form.cron.trim();
+  return form.cron;
 }
 
 function cronPreset(days: string): Preset {
@@ -92,7 +92,10 @@ function wallOf(local: string): WallTime | null {
 export function formIsComplete(form: ScheduleForm, timeZone: string): boolean {
   if (!zoneIsValid(timeZone)) return false;
   if (form.preset === 'once') return wallOf(form.at) !== null;
-  if (form.preset === 'interval') return Number(form.everyMinutes) >= 5;
+  if (form.preset === 'interval') {
+    const minutes = Number(form.everyMinutes);
+    return Number.isInteger(minutes) && minutes >= 5;
+  }
   if (form.preset === 'custom') return form.cron.trim() !== '';
   return /^\d{2}:\d{2}/.test(form.time);
 }
@@ -121,9 +124,19 @@ export function writeSchedule(
  * The next run the dialog can name by itself. Null when there is none to come, and for a custom
  * cron, which the server computes.
  */
-export function nextRunOf(form: ScheduleForm, timeZone: string, now: Date): Date | null {
+export function nextRunOf(
+  form: ScheduleForm,
+  task: ScheduledTask,
+  timeZone: string,
+  now: Date,
+): Date | null {
   if (!formIsComplete(form, timeZone) || form.preset === 'custom') return null;
   if (form.preset === 'interval') {
+    const stored = new Date(task.NextRunAt);
+    const unchanged =
+      task.ScheduleKind === 'every' && Number(form.everyMinutes) === task.EveryMinutes;
+    // The server keeps the run of an interval nobody changed; a new one counts from now.
+    if (unchanged && stored > now) return stored;
     return new Date(now.getTime() + Number(form.everyMinutes) * 60_000);
   }
   if (form.preset === 'once') {
@@ -133,7 +146,7 @@ export function nextRunOf(form: ScheduleForm, timeZone: string, now: Date): Date
   }
   const today = wallTimeIn(now, timeZone);
   const midnight = Date.UTC(today.year, today.month - 1, today.day);
-  for (let ahead = 0; ahead <= 7; ahead += 1) {
+  for (let ahead = 0; ahead <= 14; ahead += 1) {
     const date = new Date(midnight + ahead * DAY_MS);
     const weekday = date.getUTCDay();
     if (form.preset === 'weekdays' && (weekday === 0 || weekday === 6)) continue;
@@ -145,7 +158,8 @@ export function nextRunOf(form: ScheduleForm, timeZone: string, now: Date): Date
       ...clockOf(form.time),
     };
     const run = instantOf(wall, timeZone);
-    if (run > now) return run;
+    // An hour the clocks skip in spring does not exist that day, and the server skips the day too.
+    if (run > now && wallTimeIn(run, timeZone).hour === wall.hour) return run;
   }
   return null;
 }

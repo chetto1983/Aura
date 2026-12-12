@@ -40,14 +40,15 @@ export function SchedulerEditDialog({ task, open, onClose }: SchedulerEditDialog
   const edit = useEditTask();
 
   const [title, setTitle] = useState(payloadTitle(task.Payload));
-  const [text, setText] = useState(payloadText(task.Payload));
+  const [text, setText] = useState(payloadText(task.Kind, task.Payload));
   const [form, setForm] = useState(() => readSchedule(task));
   const [tz, setTz] = useState(task.TZ);
   const [notify, setNotify] = useState(task.NotifyRoute);
   const [openedAt] = useState(() => new Date());
 
-  const next = nextRunOf(form, tz, openedAt);
-  const canSave = form.preset === 'custom' ? formIsComplete(form, tz) : next !== null;
+  const next = nextRunOf(form, task, tz, openedAt);
+  const complete = formIsComplete(form, tz);
+  const canSave = form.preset === 'custom' ? complete : next !== null;
 
   function close() {
     edit.reset();
@@ -112,7 +113,12 @@ export function SchedulerEditDialog({ task, open, onClose }: SchedulerEditDialog
           )}
 
           <ScheduleFields form={form} onChange={setForm} />
-          {next !== null && (
+          {form.preset === 'once' && complete && next === null && (
+            <p role="alert" className="text-[13px] text-danger">
+              {t('governance.scheduler.edit.past')}
+            </p>
+          )}
+          {next !== null && task.Status !== 'paused' && (
             <p className="text-[13px] tabular-nums text-text-muted">
               {t('governance.scheduler.edit.next', { when: runWords(next, tz, i18n.language) })}
             </p>
@@ -124,7 +130,6 @@ export function SchedulerEditDialog({ task, open, onClose }: SchedulerEditDialog
               value={notify}
               onValueChange={setNotify}
               options={[
-                { value: '', label: t('governance.scheduler.edit.route.default') },
                 { value: 'stdout', label: t('governance.scheduler.edit.route.stdout') },
                 { value: 'telegram', label: 'Telegram' },
                 { value: 'whatsapp', label: 'WhatsApp' },

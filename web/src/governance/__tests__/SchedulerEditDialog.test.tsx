@@ -31,7 +31,7 @@ const TASK: SchedulerTask = {
   TZ: 'Europe/Rome',
   Status: 'active',
   NextRunAt: '2026-08-01T09:00:00Z',
-  NotifyRoute: '',
+  NotifyRoute: 'stdout',
 } as SchedulerTask;
 
 function wrapper({ children }: { readonly children: ReactNode }) {
@@ -44,7 +44,6 @@ describe('SchedulerEditDialog', () => {
     render(<SchedulerEditDialog task={TASK} open onClose={vi.fn()} />, { wrapper });
 
     expect(await optionNames('Where to answer')).toEqual([
-      'Default channel',
       'In the chat',
       'Telegram',
       'WhatsApp',
@@ -109,7 +108,7 @@ describe('SchedulerEditDialog', () => {
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Memoria' } });
     fireEvent.change(screen.getByLabelText('What it does'), { target: { value: 'Tidy it' } });
     await chooseOption('Day', 'Friday');
-    await chooseOption('When', 'On weekdays');
+    await chooseOption('When', 'Monday to Friday');
 
     expect(await saved()).toMatchObject({
       cron: '0 3 * * 1-5',
@@ -142,14 +141,25 @@ describe('SchedulerEditDialog', () => {
     const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save changes' });
 
     expect(save.disabled).toBe(true);
+    expect(screen.getByRole('alert').textContent).toContain('That time has passed');
     await chooseOption('When', 'Every N minutes');
     expect(save.disabled).toBe(false);
+    expect(screen.queryByRole('alert')).toBeNull();
     fireEvent.change(screen.getByLabelText(/Minutes between runs/), { target: { value: '4' } });
     expect(save.disabled).toBe(true);
     await chooseOption('When', 'Every day');
     expect(save.disabled).toBe(false);
     fireEvent.change(screen.getByLabelText('Timezone'), { target: { value: 'Roma' } });
     expect(save.disabled).toBe(true);
+  });
+
+  it('names no next run for a paused task, which still saves', async () => {
+    render(<SchedulerEditDialog task={{ ...JOB, Status: 'paused' }} open onClose={vi.fn()} />, {
+      wrapper,
+    });
+
+    expect(screen.queryByText(/^Next run/)).toBeNull();
+    expect(await saved()).toMatchObject({ cron: '0 3 * * 0' });
   });
 
   it('asks a mail digest only when and where, and leaves its payload alone', async () => {

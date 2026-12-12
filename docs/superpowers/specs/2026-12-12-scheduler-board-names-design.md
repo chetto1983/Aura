@@ -27,7 +27,7 @@ Read in shallow clones, code not run.
 | | LibreChat `0587a819` | Hermes `0f229601e3` | Aura takes |
 |---|---|---|---|
 | Name | required (`SchedulePanelEditor.tsx`, `register('name', { required })`) | falls back to the first 50 characters of the prompt (`cron/jobs.py`, `_normalize_job_record`) | a name the model writes, optional, with a readable fallback |
-| Cadence in words | one sentence per preset; a cron is shown verbatim, because "a wrong summary … is worse" (`SidePanel/Schedules/cadence.ts`, `describeCadence`) | the stored expression | words for presets and for crons, with the expression kept beside a custom one |
+| Cadence in words | one sentence per preset; a cron is shown verbatim, because "a wrong summary … is worse" (`SidePanel/Schedules/cadence.ts`, `describeCadence`) | the stored expression | words for presets and for crons; the expression of a custom one is in the dialog |
 | Editing the cadence | frequency, days, time; cron as one more frequency; a preview of the next runs | presets plus `custom`; an expression that fits no preset opens as `custom` (`app/cron/index.tsx`, `scheduleOptionForExpr`) | presets plus custom, and Hermes's rule for what fits |
 | Saving | the whole form | only the fields the editor owns (`cronEditorUpdates`) | only the fields the dialog owns; the rest of the payload is kept |
 
@@ -57,6 +57,8 @@ already ships `cronstrue`, which the consent card uses (`web/src/approvals/caden
 4. **The edit dialog:** name, what to do, when, where to answer. The time zone sits under
    "Advanced". A cron expression shows only for a custom cadence, beside "When".
    - "When" offers once, every day, weekdays, every week, every N minutes and custom.
+   - An interval nobody changed keeps its next run: the server counted it from the moment of the
+     save, so a rename moved a daily job to another hour (found in review).
    - A cron is read as a preset only when it is exactly one. Anything else opens as custom,
      unchanged.
 5. **An edit writes only its own fields.** The dialog starts from the stored payload and replaces

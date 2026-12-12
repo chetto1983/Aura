@@ -264,6 +264,28 @@ func TestSchedulerEditValid(t *testing.T) {
 	}
 }
 
+func TestSchedulerEditKeepsTheNextRunOfAnUnchangedInterval(t *testing.T) {
+	stored := time.Now().Add(12 * time.Hour).UTC().Truncate(time.Second)
+	for body, kept := range map[string]bool{
+		`{"schedule_kind":"every","every_minutes":1440,"notify":"stdout","payload":{"text":"x","title":"Nome"}}`: true,
+		`{"schedule_kind":"every","every_minutes":60,"notify":"stdout"}`:                                         false,
+		`{"schedule_kind":"cron","cron":"0 9 * * *","notify":"stdout"}`:                                          false,
+	} {
+		board := &scriptedSchedulerBoard{getTask: cron.Task{
+			Kind: cron.KindReminder, Status: "active", ScheduleKind: cron.KindEvery, EveryMinutes: 1440,
+			NextRunAt: stored, Payload: []byte(`{"text":"x"}`),
+		}}
+		s := govServer(GovernanceProviders{Scheduler: board})
+		rec := doGovBody(t, s, http.MethodPatch, "/api/governance/scheduler/"+schedTaskID, body)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s: status = %d, want 200: %s", body, rec.Code, rec.Body.String())
+		}
+		if got := board.updated.NextRunAt.Equal(stored); got != kept {
+			t.Errorf("%s: next run %s, stored %s, want kept=%v", body, board.updated.NextRunAt, stored, kept)
+		}
+	}
+}
+
 func TestSchedulerEditBadSchedule(t *testing.T) {
 	board := &scriptedSchedulerBoard{getTask: cron.Task{Kind: cron.KindReminder, Status: "active"}}
 	s := govServer(GovernanceProviders{Scheduler: board})

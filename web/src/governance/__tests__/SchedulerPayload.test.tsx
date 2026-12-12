@@ -45,11 +45,13 @@ function wrapper({ children }: { readonly children: ReactNode }) {
 
 describe('the scheduled text an operator dictated', () => {
   it('is readable on the row, so it does not take a click to find out what fires', () => {
-    expect(payloadText(REMINDER.Payload)).toBe('Telefona ad Andrea');
-    expect(payloadText({ goal: 'chiudi la milestone' })).toBe('chiudi la milestone');
+    expect(payloadText('reminder', REMINDER.Payload)).toBe('Telefona ad Andrea');
+    expect(payloadText('agent_job', { text: 'altro', goal: 'chiudi la milestone' })).toBe(
+      'chiudi la milestone',
+    );
     // Anything the dialog cannot edit renders nothing rather than a JSON blob.
-    expect(payloadText({ table: 'aura.runs' })).toBe('');
-    expect(payloadText(undefined)).toBe('');
+    expect(payloadText('reminder', { table: 'aura.runs' })).toBe('');
+    expect(payloadText('reminder', undefined)).toBe('');
   });
 
   it('prefills the edit dialog so a change is an edit, not a retype', () => {

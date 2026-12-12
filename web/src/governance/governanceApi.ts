@@ -90,8 +90,7 @@ export interface AuditRow {
 
 /** One scheduler task (GET /api/governance/scheduler). Identity-linkage fields stay
  * server-side; the payload does NOT — it is the sentence the operator dictated, and hiding it
- * made the board unreadable until the task fired (2026-09-07). Absent on a kind that carries
- * none, such as a backup. */
+ * made the board unreadable until the task fired (2026-09-07). */
 export interface SchedulerTask {
   readonly ID: string;
   readonly Kind: string;

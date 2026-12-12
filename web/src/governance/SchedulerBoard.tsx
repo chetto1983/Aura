@@ -165,9 +165,9 @@ export function SchedulerBoard() {
                 </span>
                 {/* The sentence the operator dictated, on the row itself: without it the text
                     was unreadable until the task fired (reported 2026-09-07). */}
-                {payloadText(task.Payload) !== '' && (
+                {payloadText(task.Kind, task.Payload) !== '' && (
                   <span className="line-clamp-1 w-full break-words text-[13px] text-text-muted">
-                    {payloadText(task.Payload)}
+                    {payloadText(task.Kind, task.Payload)}
                   </span>
                 )}
                 <span className="w-full break-words text-[12px] tabular-nums text-text-muted">

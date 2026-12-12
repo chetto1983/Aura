@@ -10,7 +10,15 @@ const ZERO = '0001-01-01T00:00:00Z';
 const ROME = 'Europe/Rome';
 
 function task(over: Partial<ScheduledTask> = {}): ScheduledTask {
-  return { ScheduleKind: 'cron', CronExpr: '', EveryMinutes: 0, RunAt: ZERO, TZ: ROME, ...over };
+  return {
+    ScheduleKind: 'cron',
+    CronExpr: '',
+    EveryMinutes: 0,
+    RunAt: ZERO,
+    NextRunAt: ZERO,
+    TZ: ROME,
+    ...over,
+  };
 }
 
 describe('reading a schedule', () => {
@@ -30,6 +38,7 @@ describe('reading a schedule', () => {
     '0 9 * * 1,3',
     '0 25 * * *',
     '0 9 * * MON',
+    ' 0 9 * * 1',
   ])('%s opens as custom and goes back unchanged', (cron) => {
     const stored = task({ CronExpr: cron });
     const form = readSchedule(stored);
@@ -73,6 +82,9 @@ describe('completeness and the next run', () => {
     expect(formIsComplete(weekly, ROME)).toBe(true);
     expect(formIsComplete(weekly, 'Roma')).toBe(false);
     expect(formIsComplete({ ...weekly, preset: 'interval', everyMinutes: '4' }, ROME)).toBe(false);
+    expect(formIsComplete({ ...weekly, preset: 'interval', everyMinutes: '7.5' }, ROME)).toBe(
+      false,
+    );
     expect(formIsComplete({ ...weekly, preset: 'once', at: '' }, ROME)).toBe(false);
     expect(formIsComplete({ ...weekly, preset: 'custom', cron: ' ' }, ROME)).toBe(false);
     expect(formIsComplete({ ...weekly, time: '' }, ROME)).toBe(false);
@@ -80,15 +92,37 @@ describe('completeness and the next run', () => {
 
   it('names the next run on the clock of the zone', () => {
     const next = (over: Partial<ScheduleForm>) =>
-      nextRunOf({ ...weekly, ...over }, ROME, now)?.toISOString();
+      nextRunOf({ ...weekly, ...over }, task(), ROME, now)?.toISOString();
     expect(next({})).toBe('2026-12-13T02:00:00.000Z');
     expect(next({ weekday: 6 })).toBe('2026-12-19T02:00:00.000Z');
     expect(next({ preset: 'weekdays' })).toBe('2026-12-14T02:00:00.000Z');
     expect(next({ preset: 'daily', time: '16:00' })).toBe('2026-12-12T15:00:00.000Z');
     expect(next({ preset: 'interval', everyMinutes: '30' })).toBe('2026-12-12T14:30:00.000Z');
     expect(next({ preset: 'once', at: '2026-12-24T20:00' })).toBe('2026-12-24T19:00:00.000Z');
-    expect(nextRunOf({ ...weekly, preset: 'custom' }, ROME, now)).toBeNull();
-    expect(nextRunOf(weekly, 'Roma', now)).toBeNull();
+    expect(nextRunOf({ ...weekly, preset: 'custom' }, task(), ROME, now)).toBeNull();
+    expect(next({ preset: 'once', at: '2026-12-01T20:00' })).toBeUndefined();
+    expect(nextRunOf(weekly, task(), 'Roma', now)).toBeNull();
+  });
+
+  it('keeps the stored run of an interval nobody changed', () => {
+    const stored = task({
+      ScheduleKind: 'every',
+      EveryMinutes: 1440,
+      NextRunAt: '2026-12-13T07:00:00Z',
+    });
+    const form = readSchedule(stored);
+    expect(nextRunOf(form, stored, ROME, now)?.toISOString()).toBe('2026-12-13T07:00:00.000Z');
+    expect(nextRunOf({ ...form, everyMinutes: '60' }, stored, ROME, now)?.toISOString()).toBe(
+      '2026-12-12T15:00:00.000Z',
+    );
+  });
+
+  it('skips a day whose clocks jump over the hour, as the server does', () => {
+    const eve = new Date('2027-03-27T12:00:00Z');
+    const at = (cron: string) =>
+      nextRunOf(readSchedule(task({ CronExpr: cron })), task(), ROME, eve)?.toISOString();
+    expect(at('30 2 * * *')).toBe('2027-03-29T00:30:00.000Z');
+    expect(at('30 2 * * 0')).toBe('2027-04-04T00:30:00.000Z');
   });
 });
 
@@ -110,7 +144,7 @@ describe('a schedule in words', () => {
   it.each([
     ['0 3 * * 0', 'Ogni domenica alle 03:00', 'Every Sunday at 03:00'],
     ['0 18 * * *', 'Ogni giorno alle 18:00', 'Every day at 18:00'],
-    ['30 7 * * 1-5', 'Nei giorni feriali alle 07:30', 'On weekdays at 07:30'],
+    ['30 7 * * 1-5', 'Dal lunedì al venerdì alle 07:30', 'Monday to Friday at 07:30'],
   ])('%s', (cron, italian, english) => {
     const form = readSchedule(task({ CronExpr: cron }));
     expect(scheduleWords(form, 'it', i18n.getFixedT('it'))).toBe(italian);

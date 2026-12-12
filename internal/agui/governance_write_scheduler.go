@@ -187,6 +187,10 @@ func (s *Server) handleSchedulerEdit(w http.ResponseWriter, r *http.Request) {
 		writeJSONStatus(w, http.StatusBadRequest, map[string]string{"error": sanitizeErr(err)})
 		return
 	}
+	// An interval counts from now, so without this a rename would move the task to another hour.
+	if spec.Kind == cron.KindEvery && spec.EveryMinutes == task.EveryMinutes && task.NextRunAt.After(time.Now()) {
+		next = task.NextRunAt
+	}
 	payload := []byte(body.Payload)
 	if len(payload) == 0 {
 		payload = task.Payload // an omitted payload keeps the current one (schedule-only edit).

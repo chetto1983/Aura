@@ -128,7 +128,7 @@ func TestListScheduledTasksRunsAndStaysInsideTheIdentity(t *testing.T) {
 
 // Enrolment hands the system sweeps and the database backup to the operator's identity, so the
 // owner scope alone let the agent list the sweeps and cancel the backup (measured 2026-10-05).
-// The agent sees what the board shows, and cancels only what the board would.
+// The agent sees the backup, which the board does not list, and cancels only what the board would.
 func TestAgentTaskListAndCancelLeaveSystemTasksAlone(t *testing.T) {
 	pool := schedulerScopePool(t)
 	store := &cronTaskStore{pool: pool}
