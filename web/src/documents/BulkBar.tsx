@@ -147,7 +147,7 @@ function BulkFieldMenu({
           variant="outline"
           size="sm"
           aria-label={label}
-          className="bg-transparent text-bg"
+          className="bg-transparent text-bg hover:text-text"
         >
           {label}
           <ChevronDown aria-hidden="true" data-icon="inline-end" />
