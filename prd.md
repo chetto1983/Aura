@@ -5564,6 +5564,15 @@ backup had stayed `local`; where it was handed over too, the agent could have ca
 agent's list therefore shows only operator-managed kinds, and its `cancel` refuses the system
 sweeps and the backup, by the same rule the board uses.
 
+**Amended 2026-12-12 (measured on the lab VM): the board lists only what a person scheduled.**
+The backups left the board, on the operator's request; they keep running, and their next fires
+were the same before and after. The agent's `task list` still shows them, so it no longer follows
+the board's rule. A task carries its name in `payload.title`: asked for a weekly job without
+mentioning a name, the model wrote one in Italian. An edit keeps the payload keys it does not
+own, and an interval nobody changed keeps its next run. One job and one model were measured, so
+this does not show that a title is always written; a task without one shows its kind
+(`docs/superpowers/verification/2026-12-12-scheduler-board-names.md`).
+
 The cascade works under the application role, which has no `DELETE` on the run ledger or the
 notification table (measured 2026-10-05, `TestDeleteSettledOneShots`, `aura_app` on a disposable
 Postgres 18.4 with all 111 migrations). One `DeleteSettledOneShots` removed four one-shots: a
