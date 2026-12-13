@@ -163,6 +163,9 @@ func mcpInstall(ctx context.Context, pool *pgxpool.Pool, args []string, out io.W
 	}
 	server := recipe.Server
 	server.Env = append(append([]string(nil), server.Env...), env...)
+	if err := mcp.RefuseIgnoredRemoteEnv(name, server); err != nil {
+		return err
+	}
 	doc.MCPServers[name] = server
 	doc.AddToProfile(doc.ActiveProfileName(), name)
 	if err := mcpWriteManagedConfig(ctx, pool, doc, "install", name, ""); err != nil {

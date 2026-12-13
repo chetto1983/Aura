@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import '../../i18n/i18n';
+import i18n from '../../i18n/i18n';
+import { HttpError } from '../../api/json';
 import type { McpEnvChip, McpWriteResponse } from '../governanceApi';
 
 // McpEnvEditForm test (MCPW-02 / T-29-04-01). It mocks setMcpServerEnv so it can assert:
@@ -153,6 +154,23 @@ describe('McpEnvEditForm (MCPW-02)', () => {
     await waitFor(() => {
       expect(setMcpServerEnv).toHaveBeenCalledWith('github', ['API_KEY=rotated-value']);
     });
+  });
+
+  // The lab VM's Maps key, 2026-12-13: a name the server would never send must be refused with
+  // the server's sentence, which is the only thing that says what to type instead.
+  it("shows the server's own sentence when the save is refused", async () => {
+    const reason = 'MCP server "maps" is remote, so GOOGLE_MAPS_API_KEY would never be sent.';
+    setMcpServerEnv.mockRejectedValue(new HttpError(400, reason));
+    renderForm({ envKeys: [{ key: 'PLAIN', redacted: false }] });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect((await screen.findByRole('alert')).textContent).toContain(reason);
+  });
+
+  it('keeps the generic error when the refusal carries no sentence', async () => {
+    setMcpServerEnv.mockRejectedValue(new HttpError(502));
+    renderForm({ envKeys: [{ key: 'PLAIN', redacted: false }] });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect((await screen.findByRole('alert')).textContent).toContain(i18n.t('governance.error'));
   });
 
   it('Discard changes calls onClose without a request', () => {

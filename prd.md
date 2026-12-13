@@ -5141,6 +5141,31 @@ is over the slot rule anyway.
   - the per-turn manifest characters after the split;
   - token counts.
 
+**2026-12-13 — a remote server's Env.** A `streamable_http` server has no process environment.
+From its Env Aura reads only:
+- `MCP_HEADER_<NAME>`, sent as the HTTP header `NAME` with `_` as `-`;
+- `MCP_BEARER_TOKEN`;
+- the `MCP_OAUTH_*` settings.
+
+Measured on the lab VM: the Google Maps MCP (`https://mapstools.googleapis.com/mcp`) refused every
+call for an afternoon. Its key was stored as `GOOGLE_MAPS_API_KEY`, which no request ever carried.
+Google needs `X-Goog-Api-Key`, which is `MCP_HEADER_X_GOOG_API_KEY`. Any other key on a remote
+server is now refused when it is saved, from the cockpit's env edit and install, `aura mcp add` and
+`aura mcp install`. The refusal names the convention. It is checked on the server being written,
+never across the registry, so a stale row cannot block an unrelated write.
+
+The same afternoon showed that an env or trust edit never reached the mounted server: it kept the
+declaration it was mounted with until a disable/enable. Both edits now remount a server the runtime
+set would run (`cmd/aura/serve_governance_write.go`).
+
+Neither the protocol nor the registry would have named the key. MCP standardises discovery for
+OAuth only, and the official registry's entry for this server, `com.googleapis.mapstools/mcp`,
+declares no `remotes[].headers`. Only Google's documentation names the header
+(`docs/superpowers/specs/2026-12-13-mcp-remote-credentials-design.md`).
+
+**Not shown:** that a header whose name contains `_` can be sent. The convention cannot express one,
+and no server measured needs one.
+
 ## 14. Skills and sharing
 
 Postgres owns catalog and grants; filesystem roots hold bodies. Names are owner-scoped.

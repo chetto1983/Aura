@@ -2,11 +2,13 @@ package main
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"reflect"
 	"slices"
 	"testing"
 
+	"github.com/chetto1983/aura/internal/agui"
 	"github.com/chetto1983/aura/internal/mcp"
 )
 
@@ -89,6 +91,37 @@ func TestTrustApproveLeavesADisabledServerUnmounted(t *testing.T) {
 	}
 	if got := starts(); got != 1 {
 		t.Fatalf("server starts = %d, want 1: the probe only, no mount of a disabled server", got)
+	}
+}
+
+// A refused edit saves nothing: the check runs inside the registry transaction, before it commits.
+func TestSetServerEnvRefusesAKeyARemoteServerIgnores(t *testing.T) {
+	withMemoryMCPRegistry(t)
+	seedMCPRegistry(t, mcp.ManagedConfig{MCPServers: map[string]mcp.ManagedServer{
+		"maps": {Type: mcp.ServerTypeStreamableHTTP, URL: "https://mapstools.googleapis.com/mcp"},
+	}})
+
+	_, err := (mcpWriteAdapter{live: newTestLiveMount()}).SetServerEnv(context.Background(), "admin", "maps", []string{"GOOGLE_MAPS_API_KEY=x"})
+	if ignored, ok := errors.AsType[*mcp.RemoteEnvIgnoredError](err); !ok || ignored.Key != "GOOGLE_MAPS_API_KEY" {
+		t.Fatalf("SetServerEnv = %v, want *mcp.RemoteEnvIgnoredError for GOOGLE_MAPS_API_KEY", err)
+	}
+	if env := readMCPRegistry(t).MCPServers["maps"].Env; len(env) != 0 {
+		t.Fatalf("maps Env = %v after a refused edit, want it unchanged (empty)", env)
+	}
+}
+
+func TestInstallServerRefusesAKeyARemoteServerIgnores(t *testing.T) {
+	withMemoryMCPRegistry(t)
+	seedMCPRegistry(t, mcp.ManagedConfig{})
+
+	_, err := (mcpWriteAdapter{live: newTestLiveMount()}).InstallServer(context.Background(), "admin", agui.MCPInstallRequest{
+		Name: "maps", URL: "https://mapstools.googleapis.com/mcp", Env: []string{"GOOGLE_MAPS_API_KEY=x"},
+	})
+	if _, ok := errors.AsType[*mcp.RemoteEnvIgnoredError](err); !ok {
+		t.Fatalf("InstallServer = %v, want *mcp.RemoteEnvIgnoredError", err)
+	}
+	if _, ok := readMCPRegistry(t).MCPServers["maps"]; ok {
+		t.Fatal("a refused install left a registry row")
 	}
 }
 

@@ -105,7 +105,10 @@ func parseMCPAddArgs(args []string) (string, mcp.ManagedServer, error) {
 			return "", mcp.ManagedServer{}, err
 		}
 	}
-	return name, server, checkMCPAddShape(server)
+	if err := checkMCPAddShape(server); err != nil {
+		return name, server, err
+	}
+	return name, server, mcp.RefuseIgnoredRemoteEnv(name, server)
 }
 
 var mcpAddValueName = map[string]string{

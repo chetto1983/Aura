@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"sort"
@@ -409,6 +410,27 @@ func TestGovernanceWriteSanitizedError(t *testing.T) {
 	}
 	if strings.Contains(rec.Body.String(), "sk-leakedsecret") {
 		t.Fatalf("sanitized error leaked a secret: %q", rec.Body.String())
+	}
+}
+
+// An env key the server refuses is the operator's to fix, so it is a 400 whose sentence the
+// form shows, not a 502 that reads as Aura's own failure.
+func TestMCPWriteErrorMapsAnIgnoredRemoteKeyTo400(t *testing.T) {
+	fake := newFakeMCPWrite()
+	refusal := &mcp.RemoteEnvIgnoredError{Server: "maps", Key: "GOOGLE_MAPS_API_KEY"}
+	fake.failWith = fmt.Errorf("mcp env edit: %w", refusal)
+	s, _ := govWriteServer(fake)
+
+	rec := doGovWrite(t, s, http.MethodPatch, "/api/governance/mcp/maps/env", `{"env":["GOOGLE_MAPS_API_KEY=x"]}`, true)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", rec.Code)
+	}
+	var body map[string]string
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("body %q is not JSON: %v", rec.Body.String(), err)
+	}
+	if body["error"] != SanitizeString(fake.failWith.Error()) || !strings.Contains(body["error"], "GOOGLE_MAPS_API_KEY would never be sent") {
+		t.Fatalf("error = %q, want the refusal's own sentence", body["error"])
 	}
 }
 

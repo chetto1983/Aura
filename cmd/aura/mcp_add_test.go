@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
+	"io"
 	"slices"
 	"strings"
 	"testing"
@@ -52,10 +54,25 @@ func TestParseMCPAddArgsRefusals(t *testing.T) {
 		{[]string{"x", "--url", "https://a.test", "--box"}, "apply to a stdio server"},
 		{[]string{"x", "--url", "https://a.test", "--trust", "local"}, "apply to a stdio server"},
 		{[]string{"x", "--url", "https://a.test", "--init-timeout", "60"}, "apply to a stdio server"},
+		{[]string{"x", "--url", "https://a.test", "--env", "GOOGLE_MAPS_API_KEY=k"}, "GOOGLE_MAPS_API_KEY would never be sent"},
 	} {
 		if _, _, err := parseMCPAddArgs(tc.args); err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%q: err = %v, want %q", tc.args, err, tc.want)
 		}
+	}
+}
+
+// Every HTTP recipe is a remote server, so an --env it would never send is refused before the
+// registry is written.
+func TestMCPInstallRefusesAKeyARemoteRecipeIgnores(t *testing.T) {
+	withMemoryMCPRegistry(t)
+	seedMCPRegistry(t, mcp.ManagedConfig{})
+	err := runMCPCommand(context.Background(), nil, []string{"install", "whatsapp", "--env", "WHATSAPP_TOKEN=k"}, io.Discard)
+	if ignored, ok := errors.AsType[*mcp.RemoteEnvIgnoredError](err); !ok || ignored.Key != "WHATSAPP_TOKEN" {
+		t.Fatalf("mcp install = %v, want *mcp.RemoteEnvIgnoredError for WHATSAPP_TOKEN", err)
+	}
+	if _, ok := readMCPRegistry(t).MCPServers["whatsapp"]; ok {
+		t.Fatal("a refused install left a registry row")
 	}
 }
 

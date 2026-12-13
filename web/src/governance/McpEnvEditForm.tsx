@@ -2,6 +2,7 @@ import { useId, useMemo, useState, type ComponentProps } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Trash2 } from 'lucide-react';
+import { HttpError } from '../api/json';
 import { Spinner } from '../components/Spinner';
 import { setMcpServerEnv, type McpEnvChip } from './governanceApi';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -272,7 +273,11 @@ export function McpEnvEditForm({
 
       {mutation.isError ? (
         <Alert variant="destructive">
-          <AlertDescription>{t('governance.error')}</AlertDescription>
+          <AlertDescription>
+            {mutation.error instanceof HttpError && mutation.error.reason !== ''
+              ? mutation.error.reason
+              : t('governance.error')}
+          </AlertDescription>
         </Alert>
       ) : null}
 

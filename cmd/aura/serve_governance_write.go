@@ -64,6 +64,9 @@ func (a mcpWriteAdapter) InstallServer(ctx context.Context, actor string, req ag
 	if err != nil {
 		return agui.MCPWriteResult{}, err
 	}
+	if err := mcp.RefuseIgnoredRemoteEnv(name, server); err != nil {
+		return agui.MCPWriteResult{}, err
+	}
 	// Amendment #211: prepare and verify BEFORE the save. This handler used to save first and
 	// probe after, fail-soft, so a stdio server that could not start was stored and merely
 	// annotated — the operator read "installed" and got a row that would never mount.
@@ -113,6 +116,9 @@ func (a mcpWriteAdapter) SetServerEnv(ctx context.Context, actor, name string, s
 	}, func(doc *mcp.ManagedConfig) error {
 		if err := mcpmanager.SetServerEnv(doc, name, submitted); err != nil {
 			return mapManagerErr(err)
+		}
+		if err := mcp.RefuseIgnoredRemoteEnv(name, doc.MCPServers[name]); err != nil {
+			return err
 		}
 		var err error
 		server, runnable, err = runnableAfter(doc, name)

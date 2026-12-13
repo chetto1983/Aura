@@ -394,10 +394,10 @@ func httpAuthFromEnv(env []string) (map[string]string, string) {
 			continue
 		}
 		switch {
-		case key == "MCP_BEARER_TOKEN":
+		case key == envBearerToken:
 			bearer = value
-		case strings.HasPrefix(key, "MCP_HEADER_"):
-			header := strings.ReplaceAll(strings.TrimPrefix(key, "MCP_HEADER_"), "_", "-")
+		case strings.HasPrefix(key, envHeaderPrefix):
+			header := strings.ReplaceAll(strings.TrimPrefix(key, envHeaderPrefix), "_", "-")
 			if header != "" {
 				headers[header] = value
 			}
