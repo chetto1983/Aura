@@ -200,7 +200,7 @@ func (s *Store) completeLibrary(ctx context.Context, identityID string) error
 func (s *Store) stored(ctx context.Context, identityID string, c *arcadedb.Client) (bool, error)
 ```
 
-- [ ] **Step 1: The triggers, test first.** In `document_fields_complete_live_test.go` (tag
+- [x] **Step 1: The triggers, test first.** In `document_fields_complete_live_test.go` (tag
   `arcadedb_integration`, `disposableArcadeClient`):
   - `TestDocumentFieldsExtensionFollowsTheName`: each name is written both by `INSERT` and by
     CocoIndex's `MERGE … SET n += $props`. `Offerta.PDF` stores `pdf`, `LEGGIMI` stores `""`,
@@ -229,7 +229,7 @@ func (s *Store) stored(ctx context.Context, identityID string, c *arcadedb.Clien
       does replacing a trigger.
   - Run: `time go test -race -count=1 -tags arcadedb_integration -run 'TestDocumentFields' ./internal/arcadedb/` → FAIL.
 
-- [ ] **Step 2: Implement the database side.**
+- [x] **Step 2: Implement the database side.**
   - `documentFieldsProjection` gains `{"df_reviewed_at", "reviewed_at"}`, marked as the
     document's alone: `projectionSet` leaves it out for `Passage`.
   - `documentFieldsTriggers()` gains `df_ext_created_document` (AFTER CREATE) and `df_ext_document`
@@ -251,7 +251,7 @@ func (s *Store) stored(ctx context.Context, identityID string, c *arcadedb.Clien
     `document_space_live_integration_test.go`) call `CompleteDocumentFields` until done.
   - Run the step 1 command, plus `-run 'TestDocumentFieldsTriggers|TestDocumentSpace'` → PASS.
 
-- [ ] **Step 3: The Store, test first.** `complete_integration_test.go` (tag `arcadedb_integration`):
+- [x] **Step 3: The Store, test first.** `complete_integration_test.go` (tag `arcadedb_integration`):
   - `TestFirstRequestDoesNotWaitForCompletion`: on a library of 1,200 documents with stale stamps,
     the first `List` answers with today's totals, and afterwards some records are still unstamped.
     Each `RunPass` completes at most `completeBatchesPerTick` batches. After enough passes `stored`
@@ -263,7 +263,7 @@ func (s *Store) stored(ctx context.Context, identityID string, c *arcadedb.Clien
     error, `RunPass` returns no error, and `stored` is false.
   - Run: `time go test -race -count=1 -tags arcadedb_integration -run 'TestFirstRequest|TestPassStill|TestLibraryWithNothing' ./internal/docfields/` → FAIL.
 
-- [ ] **Step 4: Implement the Store side.**
+- [x] **Step 4: Implement the Store side.**
   - `schemaState` gains `schemaComplete` after `schemaReady`.
   - `completeLibrary` returns at once when the state is `schemaComplete`. It calls `s.client` and does
     nothing until the state is `schemaReady`. Then it runs up to `completeBatchesPerTick` calls of
@@ -276,7 +276,7 @@ func (s *Store) stored(ctx context.Context, identityID string, c *arcadedb.Clien
   - Run the step 3 command and the package's existing pass tests,
     `-run 'TestFirstRequest|TestPassStill|TestLibraryWithNothing|TestPass|TestRunRule'` → PASS.
 
-- [ ] **Step 5: The adversarial self-test.** By hand, reported with its output:
+- [x] **Step 5: The adversarial self-test.** By hand, reported with its output:
   - a batch while CocoIndex merges the same document;
   - an operator's edit arriving during a batch, which waits at most one batch;
   - a process stopped halfway through the completion, which a new process resumes with no mark
@@ -284,7 +284,7 @@ func (s *Store) stored(ctx context.Context, identityID string, c *arcadedb.Clien
   - two Stores of one identity, one completing while the other reads the mark;
   - a `reviewed_at` written by Go and read back as `df_reviewed_at` text, unchanged.
 
-- [ ] **Step 6: Commit, review, measure, ship, prove it on the VM.**
+- [x] **Step 6: Commit, review, measure, ship, prove it on the VM.**
   - Commit by pathspec: `Store a document's extension and review date, completed in the background`.
     The body says why the re-stamp tests changed. Then the task review, and one fix round if it
     opens.
