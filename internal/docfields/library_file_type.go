@@ -65,22 +65,34 @@ func fileTypeFromName(name string) string {
 	return "other"
 }
 
-func fileTypePredicate(kind string, params map[string]any) string {
+// fileTypeExtensions is every extension of a file type, "documents" being the document groups.
+func fileTypeExtensions(kind string) []string {
+	var out []string
+	for _, group := range fileTypeGroups {
+		if kind == group.kind || kind == "documents" && group.document {
+			out = append(out, group.extensions...)
+		}
+	}
+	return out
+}
+
+// fileTypePredicate admits the documents of a file type: by the extension the triggers stored once
+// the library is complete, by the name until then.
+func fileTypePredicate(kind string, params map[string]any, stored bool) string {
 	kind = NormalizeFileType(kind)
 	if kind == "all" {
 		return ""
 	}
-	var alternatives []string
-	for _, group := range fileTypeGroups {
-		included := kind == group.kind || kind == "documents" && group.document
-		if !included {
-			continue
-		}
-		for _, extension := range group.extensions {
-			param := fmt.Sprintf("file_extension_%d", len(alternatives))
-			params[param] = "%." + extension
-			alternatives = append(alternatives, "file_name.toLowerCase() LIKE :"+param)
-		}
+	extensions := fileTypeExtensions(kind)
+	if stored {
+		params["file_extensions"] = extensions
+		return "df_ext IN :file_extensions"
+	}
+	alternatives := make([]string, 0, len(extensions))
+	for i, extension := range extensions {
+		param := fmt.Sprintf("file_extension_%d", i)
+		params[param] = "%." + extension
+		alternatives = append(alternatives, "file_name.toLowerCase() LIKE :"+param)
 	}
 	return "(" + strings.Join(alternatives, " OR ") + ")"
 }

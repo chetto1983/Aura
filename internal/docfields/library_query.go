@@ -68,7 +68,7 @@ func ParseListQuery(v url.Values) (ListQuery, error) {
 	if _, err = arcadedb.FieldPredicate(q.Fields, map[string]any{}); err != nil {
 		return ListQuery{}, invalid("%v", err)
 	}
-	if _, err = libraryPredicates(q, map[string]any{}); err != nil {
+	if _, err = libraryPredicates(q, map[string]any{}, false); err != nil {
 		return ListQuery{}, err
 	}
 	return q, nil

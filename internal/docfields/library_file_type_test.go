@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"net/url"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/chetto1983/aura/internal/documents/filecard"
@@ -76,5 +78,35 @@ func TestDocumentRowInfersFileTypeFromFinalExtension(t *testing.T) {
 				t.Fatalf("%q file_type=%v, want %s", c.filename, row["file_type"], c.want)
 			}
 		})
+	}
+}
+
+func TestFileTypeExtensionsOfEachKind(t *testing.T) {
+	var documents []string
+	for _, group := range fileTypeGroups {
+		if got := fileTypeExtensions(group.kind); !slices.Equal(got, group.extensions) {
+			t.Errorf("%s = %v, want %v", group.kind, got, group.extensions)
+		}
+		if group.document {
+			documents = append(documents, group.extensions...)
+		}
+	}
+	if got := fileTypeExtensions("documents"); !slices.Equal(got, documents) || len(got) != 37 {
+		t.Errorf("documents = %v, want the 37 of the document groups %v", got, documents)
+	}
+	if got := fileTypeExtensions("all"); got != nil {
+		t.Errorf("all = %v, want no extension to filter by", got)
+	}
+}
+
+// The stored extension is the lower-cased part after the last dot, so an extension holding a dot
+// or a capital would never match it.
+func TestNoFileTypeExtensionHoldsADot(t *testing.T) {
+	for _, group := range fileTypeGroups {
+		for _, extension := range group.extensions {
+			if extension == "" || strings.Contains(extension, ".") || extension != strings.ToLower(extension) {
+				t.Errorf("%s holds %q", group.kind, extension)
+			}
+		}
 	}
 }

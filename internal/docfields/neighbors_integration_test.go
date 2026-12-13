@@ -220,10 +220,16 @@ func countRequests(t *testing.T) *atomic.Int32 {
 }
 
 // The list's page answers when the document is there with both sides in view: one request. Its
-// own place costs the page, its values, the count and one read on each side.
+// own place costs the page, its values, the count and one read on each side. The library is
+// complete, as it stays once completed: until then each request also reads the mark.
 func TestNeighborsReadThePageFirst(t *testing.T) {
 	requests := countRequests(t)
 	s, ctx, id, _ := neighborsLibrary(t)
+	c, err := s.tenants.For(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	completeStored(t, s, ctx, id, c)
 	q := ListQuery{FileType: "all", Sort: "file_name", Limit: 5}
 	ids := listIDs(t, s, ctx, id, q)
 	for _, c := range []struct {

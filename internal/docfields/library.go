@@ -178,31 +178,48 @@ func (s *Store) ReviewDocuments(ctx context.Context, identityID string, document
 	return s.MarkReviewed(ctx, identityID, recordIDs)
 }
 
-// libraryScope resolves the identity's client and the query's predicate.
+// libraryScope resolves the identity's client and the query's predicate, in the stored form once
+// the library is complete. A query is refused before any database is resolved.
 func (s *Store) libraryScope(ctx context.Context, identityID string, q ListQuery) (*arcadedb.Client, string, map[string]any, error) {
 	params := map[string]any{}
 	where, err := arcadedb.FieldPredicate(q.Fields, params)
 	if err != nil {
 		return nil, "", nil, fmt.Errorf("%w: %v", ErrInvalid, err)
 	}
-	extra, err := libraryPredicates(q, params)
-	if err != nil {
+	if err := validateWorkspaceQuery(q); err != nil {
 		return nil, "", nil, err
 	}
 	c, err := s.client(ctx, identityID)
-	if err == nil && q.SearchMode == "content" && strings.TrimSpace(q.Search) != "" {
-		var rows []map[string]any
-		rows, err = c.Query(ctx, "SELECT name FROM schema:types WHERE name = :name", map[string]any{"name": arcadedb.IndexedDocumentType})
-		if err == nil && len(rows) == 0 {
+	if err != nil {
+		return nil, "", nil, err
+	}
+	stored, err := s.stored(ctx, identityID, c)
+	if err != nil {
+		return nil, "", nil, err
+	}
+	extra, err := libraryPredicates(q, params, stored)
+	if err != nil {
+		return nil, "", nil, err
+	}
+	if q.SearchMode == "content" && strings.TrimSpace(q.Search) != "" {
+		rows, err := c.Query(ctx, "SELECT name FROM schema:types WHERE name = :name", map[string]any{"name": arcadedb.IndexedDocumentType})
+		if err != nil {
+			return nil, "", nil, err
+		}
+		if len(rows) == 0 {
 			return c, "1 = 0", params, nil
 		}
 	}
-	return c, strings.Join(append([]string{where}, extra...), " AND "), params, err
+	return c, strings.Join(append([]string{where}, extra...), " AND "), params, nil
 }
 
 // libraryPredicates are the list's own filters beside the search's: exclusions, empty fields, the
-// name search and the review state. A document holding no value passes an exclusion.
-func libraryPredicates(q ListQuery, params map[string]any) ([]string, error) {
+// name search and the review state, the file type and the inbox read from what is stored when
+// stored is true. A document holding no value passes an exclusion.
+func libraryPredicates(q ListQuery, params map[string]any, stored bool) ([]string, error) {
+	if err := validateWorkspaceQuery(q); err != nil {
+		return nil, err
+	}
 	property := func(name string) string {
 		if q.Fields.IncludeUnreviewed {
 			return name
@@ -224,18 +241,12 @@ func libraryPredicates(q ListQuery, params map[string]any) ([]string, error) {
 		out = append(out, fmt.Sprintf("(%[1]s IS NULL OR NOT (%[1]s CONTAINSANY :not_tags))", property("df_tags")))
 	}
 	for _, field := range q.Unassigned {
-		name, ok := fieldProperties[field]
-		if !ok {
-			return nil, invalid("unknown field %q to find unassigned", field)
-		}
+		name := fieldProperties[field]
 		if field == "tags" {
 			out = append(out, fmt.Sprintf("(%[1]s IS NULL OR %[1]s.size() = 0)", property(name)))
 		} else {
 			out = append(out, property(name)+" IS NULL")
 		}
-	}
-	if err := validateWorkspaceQuery(q); err != nil {
-		return nil, err
 	}
 	if search := strings.TrimSpace(q.Search); search != "" && q.SearchMode != "content" {
 		params["search"] = "%" + arcadedb.EscapeLike(strings.ToLower(search)) + "%"
@@ -247,7 +258,7 @@ func libraryPredicates(q ListQuery, params map[string]any) ([]string, error) {
 	if q.DuplicatesOnly {
 		out = append(out, duplicatesPredicate)
 	}
-	out = append(out, workspacePredicates(q, params)...)
+	out = append(out, workspacePredicates(q, params, stored)...)
 	return out, nil
 }
 
