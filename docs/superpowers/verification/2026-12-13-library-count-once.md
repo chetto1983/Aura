@@ -214,6 +214,9 @@ Ditta Prova" at "Ditta Pr…". The cut predated Task 3. Both menus are now 384 p
 the screen. A name wraps onto two lines inside the same 44 px row and shows whole under the pointer
 (`cba3e8853`, `13742311b`). In the browser two lines take 38.75 px, which leaves a gap between one name
 and the next. The filter's menu still opens in 28 ms with 5,000 names.
+On the lab VM (`d02e5635f`), with 60 `[aura-misura]` counterparties of short and very long names,
+the names read on two lines with a gap between rows. Those over two lines end in "…", and every
+row's `title` holds the whole name. The 60 were deleted afterwards.
 
 The selection bar's menu was not opened on the VM: it needs a document selected, and the VM's only
 document is the operator's.
