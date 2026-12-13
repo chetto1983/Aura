@@ -17,9 +17,18 @@ import (
 
 // The static-credential keys a remote server's Env carries.
 const (
-	envBearerToken  = "MCP_BEARER_TOKEN" //nolint:gosec // G101 false positive: env var NAME, not a credential
-	envHeaderPrefix = "MCP_HEADER_"
+	BearerTokenEnvKey = "MCP_BEARER_TOKEN" //nolint:gosec // G101 false positive: env var NAME, not a credential
+	envHeaderPrefix   = "MCP_HEADER_"
 )
+
+// HeaderEnvKey is the Env key that sends the header name. A name with "_" is refused: a stored
+// "_" is sent as "-" (httpAuthFromEnv), so the header would not go out as named.
+func HeaderEnvKey(name string) (string, error) {
+	if strings.Contains(name, "_") || !httpguts.ValidHeaderFieldName(name) {
+		return "", fmt.Errorf("%q is not an HTTP header name: no space, colon or underscore", name)
+	}
+	return envHeaderPrefix + name, nil
+}
 
 // oauthEnvKeys are read by OAuthSettingsFromEnv, which trims the key; the bearer token and the
 // headers are read by httpAuthFromEnv, which does not. Both skip an entry without "=".
@@ -68,7 +77,7 @@ func readsRemoteEnvKey(key string) bool {
 	if header, ok := strings.CutPrefix(key, envHeaderPrefix); ok {
 		return httpguts.ValidHeaderFieldName(strings.ReplaceAll(header, "_", "-"))
 	}
-	if key == envBearerToken {
+	if key == BearerTokenEnvKey {
 		return true
 	}
 	_, ok := oauthEnvKeys[strings.TrimSpace(key)]

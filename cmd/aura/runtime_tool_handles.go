@@ -17,7 +17,10 @@ type runtimeToolHandles struct {
 	SkillManage *tools.SkillManageTool
 	// Pack is plugin_pack, retained so serve boot can bind its plugin backend once the live
 	// mount exists.
-	Pack          *tools.PackTool
+	Pack *tools.PackTool
+	// MCPServer is mcp_server, retained so serve boot can bind it to the cockpit's MCP write
+	// provider once the live mount exists.
+	MCPServer     *tools.MCPServerTool
 	Memory        *mcptools.MountedServer
 	MemoryContext *mountedMemoryContext
 	// ShellPoll / ShellKill are retained so serve boot can wire their .Caps to the live

@@ -28,11 +28,13 @@ func TestParseMCPAddArgsReadsBothShapes(t *testing.T) {
 		t.Fatalf("remote: %v", err)
 	}
 	if remote.URL != "https://mcp.example.test/mcp" || remote.Type != mcp.ServerTypeStreamableHTTP ||
-		remote.Command != "" || *remote.Enabled || remote.Trust.Class != mcp.TrustBlocked {
+		remote.Command != "" || *remote.Enabled || remote.Trust.Class != "" {
 		t.Fatalf("remote = %#v", remote)
 	}
-	if kind, _, err := mcp.Classify(remote); err != nil || kind != mcp.ServerTypeStreamableHTTP {
-		t.Fatalf("classify remote = %q, %v", kind, err)
+	// An added URL takes the trust its transport resolves to, as the cockpit's install does:
+	// stored blocked, it could never mount until a second command approved it (2026-12-13).
+	if kind, trust, err := mcp.Classify(remote); err != nil || kind != mcp.ServerTypeStreamableHTTP || trust != mcp.TrustRemoteHTTP {
+		t.Fatalf("classify remote = %q/%q, %v", kind, trust, err)
 	}
 }
 
@@ -109,13 +111,7 @@ func TestMCPAddURLStoresARemoteServer(t *testing.T) {
 	if !ok || server.URL != "https://mcp.example.test/mcp" || server.Type != mcp.ServerTypeStreamableHTTP {
 		t.Fatalf("stored %#v", server)
 	}
-	if kind, trust, _ := mcp.Classify(server); kind != mcp.ServerTypeStreamableHTTP || trust != mcp.TrustBlocked {
-		t.Fatalf("an added URL is %q/%q, want blocked until approved", kind, trust)
-	}
-	if err := runMCPCommand(context.Background(), nil, []string{"trust", "gh", "--class", mcp.TrustRemoteHTTP, "--reason", "reviewed"}, &out); err != nil {
-		t.Fatalf("mcp trust --class remote_http: %v", err)
-	}
-	if _, trust, err := mcp.Classify(readMCPRegistry(t).MCPServers["gh"]); err != nil || trust != mcp.TrustRemoteHTTP {
-		t.Fatalf("after trust: %q, %v", trust, err)
+	if kind, trust, _ := mcp.Classify(server); kind != mcp.ServerTypeStreamableHTTP || trust != mcp.TrustRemoteHTTP {
+		t.Fatalf("an added URL is %q/%q, want remote_http as the cockpit stores it", kind, trust)
 	}
 }

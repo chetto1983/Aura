@@ -397,7 +397,7 @@ func httpAuthFromEnv(env []string) (map[string]string, string) {
 			continue
 		}
 		switch {
-		case key == envBearerToken:
+		case key == BearerTokenEnvKey:
 			bearer = value
 		case strings.HasPrefix(key, envHeaderPrefix):
 			header := strings.ReplaceAll(strings.TrimPrefix(key, envHeaderPrefix), "_", "-")

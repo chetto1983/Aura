@@ -1,0 +1,232 @@
+package tools
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/chetto1983/aura/internal/identityctx"
+	"github.com/chetto1983/aura/internal/mcp"
+)
+
+const (
+	mcpOperator = "operator-1"
+	mapsURL     = "https://mapstools.googleapis.com/mcp"
+	mapsCockpit = `Governance → Server MCP → "maps-aura-misura" → "Modifica ambiente"`
+)
+
+// fakeMCPServerBackend answers as cmd/aura's adapter does, recording what reached it.
+type fakeMCPServerBackend struct {
+	admins     map[string]bool
+	servers    map[string]mcp.ManagedServer
+	removable  map[string]bool
+	probe      *mcp.ProbeResult
+	installErr error
+	installs   []MCPServerInstall
+	removes    []string
+	actors     []string
+}
+
+func newFakeMCPServerBackend() *fakeMCPServerBackend {
+	return &fakeMCPServerBackend{
+		admins:    map[string]bool{mcpOperator: true},
+		servers:   map[string]mcp.ManagedServer{},
+		removable: map[string]bool{},
+		probe:     &mcp.ProbeResult{OK: true, ToolCount: 3},
+	}
+}
+
+func (f *fakeMCPServerBackend) MayAdminister(_ context.Context, id string) (bool, error) {
+	return f.admins[id], nil
+}
+func (f *fakeMCPServerBackend) Servers() mcp.ManagedConfig {
+	return mcp.ManagedConfig{MCPServers: f.servers}
+}
+func (f *fakeMCPServerBackend) RemovableServers() map[string]bool { return f.removable }
+func (f *fakeMCPServerBackend) Mounted(name string) bool          { _, ok := f.servers[name]; return ok }
+func (f *fakeMCPServerBackend) Install(_ context.Context, actor string, req MCPServerInstall) (*mcp.ProbeResult, error) {
+	f.installs = append(f.installs, req)
+	f.actors = append(f.actors, actor)
+	if f.installErr != nil {
+		return nil, f.installErr
+	}
+	return f.probe, nil
+}
+func (f *fakeMCPServerBackend) Remove(_ context.Context, actor, name string) error {
+	f.removes = append(f.removes, name)
+	f.actors = append(f.actors, actor)
+	delete(f.servers, name)
+	return nil
+}
+
+func runMCPServer(t *testing.T, tool *MCPServerTool, ctx context.Context, identity, args string) (ToolResult, error) {
+	t.Helper()
+	ctx = WithToolCallContext(ctx, "conv-mcp", "call-1", t.TempDir(), 1<<16)
+	return tool.Execute(identityctx.WithIdentityID(ctx, identity), json.RawMessage(args))
+}
+
+func TestMCPServerRefusesNonOperator(t *testing.T) {
+	backend := newFakeMCPServerBackend()
+	tool := &MCPServerTool{Backend: backend}
+	for _, args := range []string{
+		`{"action":"list"}`,
+		`{"action":"add","name":"maps-aura-misura","url":"` + mapsURL + `"}`,
+	} {
+		_, err := runMCPServer(t, tool, context.Background(), "someone-else", args)
+		if err == nil || !strings.Contains(err.Error(), "Governance → Server MCP") {
+			t.Errorf("%s: err = %v, want the operator refusal", args, err)
+		}
+	}
+	if len(backend.installs) != 0 {
+		t.Fatalf("installs = %v, want none", backend.installs)
+	}
+}
+
+func TestMCPServerAddRemote(t *testing.T) {
+	backend := newFakeMCPServerBackend()
+	tool := &MCPServerTool{Backend: backend}
+	res, err := runMCPServer(t, tool, context.Background(), mcpOperator,
+		`{"action":"add","name":"maps-aura-misura","url":"`+mapsURL+`","headers":["X-Goog-Api-Key"]}`)
+	if err != nil {
+		t.Fatalf("add: %v", err)
+	}
+	want := MCPServerInstall{Name: "maps-aura-misura", URL: mapsURL, Env: []string{"MCP_HEADER_X-Goog-Api-Key="}}
+	if len(backend.installs) != 1 || !sameInstall(backend.installs[0], want) || backend.actors[0] != mcpOperator {
+		t.Fatalf("installs = %#v by %v, want %#v", backend.installs, backend.actors, want)
+	}
+	for _, s := range []string{"X-Goog-Api-Key", mapsCockpit, "3 tools"} {
+		if !strings.Contains(res.Preview, s) {
+			t.Errorf("reply lacks %q:\n%s", s, res.Preview)
+		}
+	}
+}
+
+func TestMCPServerAddRemoteBearer(t *testing.T) {
+	backend := newFakeMCPServerBackend()
+	tool := &MCPServerTool{Backend: backend}
+	if _, err := runMCPServer(t, tool, context.Background(), mcpOperator,
+		`{"action":"add","name":"gh-aura-misura","url":"https://api.example.test/mcp","bearer":true}`); err != nil {
+		t.Fatalf("add: %v", err)
+	}
+	if len(backend.installs) != 1 || !slices.Equal(backend.installs[0].Env, []string{"MCP_BEARER_TOKEN="}) {
+		t.Fatalf("installs = %#v", backend.installs)
+	}
+}
+
+func TestMCPServerAddRefusals(t *testing.T) {
+	for _, tc := range []struct{ name, args, want string }{
+		{"http", `{"action":"add","name":"x","url":"http://example.com/mcp"}`, "https"},
+		{"no name", `{"action":"add","url":"` + mapsURL + `"}`, "name"},
+		{"no url", `{"action":"add","name":"x"}`, "url"},
+		{"bad header", `{"action":"add","name":"x","url":"` + mapsURL + `","headers":["X_Key"]}`, "X_Key"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			backend := newFakeMCPServerBackend()
+			_, err := runMCPServer(t, &MCPServerTool{Backend: backend}, context.Background(), mcpOperator, tc.args)
+			if err == nil || !strings.Contains(err.Error(), tc.want) || len(backend.installs) != 0 {
+				t.Fatalf("err = %v (installs %v), want %q and no install", err, backend.installs, tc.want)
+			}
+		})
+	}
+}
+
+func TestMCPServerAddRefusesValueInName(t *testing.T) {
+	backend := newFakeMCPServerBackend()
+	_, err := runMCPServer(t, &MCPServerTool{Backend: backend}, context.Background(), mcpOperator,
+		`{"action":"add","name":"x","url":"`+mapsURL+`","headers":["X-Goog-Api-Key=AIzaSECRET"]}`)
+	if err == nil || !strings.Contains(err.Error(), "names only") || strings.Contains(err.Error(), "AIzaSECRET") {
+		t.Fatalf("err = %v, want the names-only refusal without the value", err)
+	}
+	if len(backend.installs) != 0 {
+		t.Fatalf("installs = %v", backend.installs)
+	}
+}
+
+func TestMCPServerAddDuplicateHeader(t *testing.T) {
+	backend := newFakeMCPServerBackend()
+	_, err := runMCPServer(t, &MCPServerTool{Backend: backend}, context.Background(), mcpOperator,
+		`{"action":"add","name":"x","url":"`+mapsURL+`","headers":["X-Key","x-key"]}`)
+	if err == nil || len(backend.installs) != 0 {
+		t.Fatalf("err = %v, installs %v, want a refusal", err, backend.installs)
+	}
+}
+
+func TestMCPServerAddExistingName(t *testing.T) {
+	backend := newFakeMCPServerBackend()
+	backend.installErr = ErrMCPServerExists
+	_, err := runMCPServer(t, &MCPServerTool{Backend: backend}, context.Background(), mcpOperator,
+		`{"action":"add","name":"maps-aura-misura","url":"`+mapsURL+`"}`)
+	if err == nil || !strings.Contains(err.Error(), "already installed") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestMCPServerAddReportsFailedProbe(t *testing.T) {
+	backend := newFakeMCPServerBackend()
+	backend.probe = &mcp.ProbeResult{OK: false, Err: "HTTP 401"}
+	res, err := runMCPServer(t, &MCPServerTool{Backend: backend}, context.Background(), mcpOperator,
+		`{"action":"add","name":"maps-aura-misura","url":"`+mapsURL+`","headers":["X-Goog-Api-Key"]}`)
+	if err != nil {
+		t.Fatalf("add: %v", err)
+	}
+	if !strings.Contains(res.Preview, "HTTP 401") || !strings.Contains(res.Preview, mapsCockpit) {
+		t.Fatalf("reply = %s", res.Preview)
+	}
+}
+
+func TestMCPServerMutationsRefusedUnobserved(t *testing.T) {
+	backend := newFakeMCPServerBackend()
+	backend.servers["maps-aura-misura"] = mcp.ManagedServer{URL: mapsURL}
+	backend.removable["maps-aura-misura"] = true
+	ctx := WithUnobservedDispatch(context.Background())
+	for _, args := range []string{
+		`{"action":"add","name":"x","url":"` + mapsURL + `"}`,
+	} {
+		_, err := runMCPServer(t, &MCPServerTool{Backend: backend}, ctx, mcpOperator, args)
+		if _, ok := errors.AsType[*OperatorRequiredError](err); !ok {
+			t.Errorf("%s: err = %v, want OperatorRequiredError", args, err)
+		}
+	}
+	if len(backend.installs) != 0 || len(backend.removes) != 0 {
+		t.Fatalf("installs %v removes %v, want none", backend.installs, backend.removes)
+	}
+}
+
+func TestMCPServerList(t *testing.T) {
+	backend := newFakeMCPServerBackend()
+	backend.servers["maps"] = mcp.ManagedServer{URL: mapsURL, Env: []string{"MCP_HEADER_X-Goog-Api-Key=secretvalue", "MCP_BEARER_TOKEN=tok123"}}
+	backend.servers["time"] = mcp.ManagedServer{Command: "uvx", Args: []string{"mcp-server-time"}, Env: []string{"TZ=Europe/Rome"},
+		Runtime: mcp.ManagedRuntime{Kind: mcp.RuntimeKindBox}}
+	backend.removable["maps"] = true
+	for _, ctx := range []context.Context{context.Background(), WithUnobservedDispatch(context.Background())} {
+		res, err := runMCPServer(t, &MCPServerTool{Backend: backend}, ctx, mcpOperator, `{"action":"list"}`)
+		if err != nil {
+			t.Fatalf("list: %v", err)
+		}
+		for _, s := range []string{"maps", mapsURL, "X-Goog-Api-Key", "Bearer", "time", "uvx mcp-server-time", "TZ", "box"} {
+			if !strings.Contains(res.Preview, s) {
+				t.Errorf("list lacks %q:\n%s", s, res.Preview)
+			}
+		}
+		for _, s := range []string{"secretvalue", "tok123", "Europe/Rome"} {
+			if strings.Contains(res.Preview, s) {
+				t.Errorf("list leaks %q:\n%s", s, res.Preview)
+			}
+		}
+	}
+}
+
+func TestMCPServerNoBackend(t *testing.T) {
+	_, err := runMCPServer(t, &MCPServerTool{}, context.Background(), mcpOperator, `{"action":"list"}`)
+	if err == nil || !strings.Contains(err.Error(), "not available") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func sameInstall(a, b MCPServerInstall) bool {
+	return a.Name == b.Name && a.URL == b.URL && a.Command == b.Command && a.Box == b.Box &&
+		slices.Equal(a.Args, b.Args) && slices.Equal(a.Env, b.Env)
+}

@@ -106,7 +106,11 @@ The tool gives the model that path for the operator, with three limits:
      data to its tools.
    - What contains it already: nothing more than for `web_fetch`, which reaches any public URL
      without asking (CLAUDE.md, "Not a prison"). The new server opens no channel the model does
-     not already have. Its results are marked untrusted by the MCP bridge (`tools/spec.go`).
+     not already have. Unlike `web_fetch`'s, its results are NOT wrapped as untrusted: the MCP
+     bridge marks every mounted server's output `TrustTrusted`
+     (`internal/agent/mcptools/bridge_call.go`), as operator-configured infrastructure. This is
+     accepted as is (ruled 2026-12-13 while implementing): the operator is in the run (see 6) and
+     reads the install in the reply.
    - Nothing is built for chat. For runs with nobody present, see 6.
 6. **An install from a run with nobody present.**
    - Harm: a scheduled run triggered by a poisoned mail installs a server, and the operator never

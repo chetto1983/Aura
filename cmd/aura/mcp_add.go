@@ -60,7 +60,9 @@ func mcpAdd(ctx context.Context, pool *pgxpool.Pool, args []string, out io.Write
 }
 
 // parseMCPAddArgs reads `mcp add` into the server it declares: a stdio command after "--", or a
-// streamable-HTTP server with --url. Either is stored blocked unless --trust says otherwise.
+// streamable-HTTP server with --url. A stdio command is stored blocked unless --trust says
+// otherwise; a URL takes no trust class, so Classify resolves remote_http as the cockpit's
+// install does (stored blocked, it could never mount until a second command approved it).
 func parseMCPAddArgs(args []string) (string, mcp.ManagedServer, error) {
 	if len(args) == 0 {
 		return "", mcp.ManagedServer{}, errors.New(mcpAddUsage)
@@ -76,7 +78,7 @@ func parseMCPAddArgs(args []string) (string, mcp.ManagedServer, error) {
 		Trust:   mcp.ManagedTrust{Class: mcp.TrustBlocked},
 	}
 	rest := args[1:]
-	headers := false
+	headers, trust := false, false
 	for len(rest) > 0 {
 		flag := rest[0]
 		rest = rest[1:]
@@ -96,7 +98,9 @@ func parseMCPAddArgs(args []string) (string, mcp.ManagedServer, error) {
 			continue
 		case "--header":
 			headers = true
-		case "--env", "--trust", "--init-timeout", "--url":
+		case "--trust":
+			trust = true
+		case "--env", "--init-timeout", "--url":
 		default:
 			return "", mcp.ManagedServer{}, fmt.Errorf("unknown mcp add option %q", flag)
 		}
@@ -109,8 +113,11 @@ func parseMCPAddArgs(args []string) (string, mcp.ManagedServer, error) {
 			return "", mcp.ManagedServer{}, err
 		}
 	}
-	if err := checkMCPAddShape(server, headers); err != nil {
+	if err := checkMCPAddShape(server, headers, trust); err != nil {
 		return name, server, err
+	}
+	if server.URL != "" {
+		server.Trust.Class = ""
 	}
 	return name, server, mcp.RefuseIgnoredRemoteEnv(name, server)
 }
@@ -154,19 +161,17 @@ func setMCPAddValue(server *mcp.ManagedServer, flag, value string) error {
 	return nil
 }
 
-// headerEnvEntry stores "Name: value" as the env entry httpAuthFromEnv sends. A name with "_" is
-// refused: a stored "_" is sent as "-", so the header would not go out as typed. Header names
-// are case-insensitive, and httpAuthFromEnv sets them from a map, so a second spelling of one
+// headerEnvEntry stores "Name: value" as the env entry httpAuthFromEnv sends, its name checked by
+// mcp.HeaderEnvKey. Header names are case-insensitive, and httpAuthFromEnv sets them from a map, so a second spelling of one
 // would win at random.
 func headerEnvEntry(value string, env []string) (string, error) {
 	name, val, ok := strings.Cut(value, ":")
 	name, val = strings.TrimSpace(name), strings.TrimSpace(val)
-	if !ok || strings.Contains(name, "_") || !httpguts.ValidHeaderFieldName(name) ||
-		val == "" || !httpguts.ValidHeaderFieldValue(val) {
+	key, err := mcp.HeaderEnvKey(name)
+	if !ok || err != nil || val == "" || !httpguts.ValidHeaderFieldValue(val) {
 		return "", fmt.Errorf(`--header value %q must be "Name: value", with an HTTP header name `+
 			"(no space, colon or underscore) and a value on one line", value)
 	}
-	key := "MCP_HEADER_" + name
 	for _, entry := range env {
 		if stored, _, _ := strings.Cut(entry, "="); strings.EqualFold(stored, key) {
 			return "", fmt.Errorf("--header %s is given twice", name)
@@ -177,7 +182,7 @@ func headerEnvEntry(value string, env []string) (string, error) {
 
 // checkMCPAddShape refuses a mix of the two shapes. The stdio-only flags would otherwise be
 // stored on an HTTP server, where nothing reads them.
-func checkMCPAddShape(server mcp.ManagedServer, headers bool) error {
+func checkMCPAddShape(server mcp.ManagedServer, headers, trust bool) error {
 	switch {
 	case headers && server.URL == "":
 		return fmt.Errorf("mcp add: --header applies to a --url server, not to a stdio command")
@@ -185,7 +190,7 @@ func checkMCPAddShape(server mcp.ManagedServer, headers bool) error {
 		return errors.New(mcpAddUsage)
 	case server.URL != "" && server.Command != "":
 		return fmt.Errorf("mcp add: --url and a command after -- declare two different servers")
-	case server.URL != "" && (server.Runtime.Kind != "" || server.Runtime.InitTimeoutSec != 0 || server.Trust.Class != mcp.TrustBlocked):
+	case server.URL != "" && (server.Runtime.Kind != "" || server.Runtime.InitTimeoutSec != 0 || trust):
 		return fmt.Errorf("mcp add: --trust, --box and --init-timeout apply to a stdio server, not to --url")
 	}
 	return nil

@@ -203,6 +203,9 @@ func buildBaseRegistryWithHandles(
 	// the durable, gated Writer (11-05); the pool-free manifest path (`aura tools`) gets
 	// a read-only tool whose write actions error loudly.
 	handles.SkillManage, handles.Pack = registerSkillTools(reg, cfg, taskStorePool(ts))
+	// mcp_server is bound at serve boot to the cockpit's MCP write provider (bindMCPServerTool).
+	handles.MCPServer = &tools.MCPServerTool{}
+	reg.Register(handles.MCPServer)
 	webEngine := web.NewClient(cfg)
 	// web_fetch / web_search are DELIBERATELY NOT routed into the box (D-11): they stay host-side,
 	// already SSRF-guarded — passing sandboxRouter here would be a scope error.

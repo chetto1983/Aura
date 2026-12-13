@@ -34,6 +34,7 @@ var multiplexedClassifiers = map[string]func(json.RawMessage) scoring.RiskTier{
 	"swarm_spawn":  classifySwarmSpawn,
 	"board":        classifyBoard,
 	"plugin_pack":  classifyPluginPack,
+	"mcp_server":   classifyMCPServer,
 	"mail_watch":   classifyMailWatch,
 }
 
@@ -182,6 +183,20 @@ var pluginPackFixedTiers = map[string]scoring.RiskTier{
 
 func classifyPluginPack(raw json.RawMessage) scoring.RiskTier {
 	return fixedTier(raw, pluginPackFixedTiers)
+}
+
+// mcpServerFixedTiers grades mcp_server (spec 2026-12-13-mcp-server-agent-tool). search and
+// list read. add is Normal: it asks nothing (operator, 2026-12-13). remove is Normal too: its
+// own card is the one question it asks, and a gated grade would ask a second time.
+var mcpServerFixedTiers = map[string]scoring.RiskTier{
+	"search": scoring.Safe,
+	"list":   scoring.Safe,
+	"add":    scoring.Normal,
+	"remove": scoring.Normal,
+}
+
+func classifyMCPServer(raw json.RawMessage) scoring.RiskTier {
+	return fixedTier(raw, mcpServerFixedTiers)
 }
 
 // taskFixedTiers allow-lists the task actions with a FIXED tier: list and history (reads)

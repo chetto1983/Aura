@@ -24,6 +24,8 @@ func boardSpec() tools.Spec      { return (&tools.BoardTool{}).Spec() }
 func mailWatchSpec() tools.Spec  { return (&tools.MailWatchTool{}).Spec() }
 func pluginPackSpec() tools.Spec { return (&tools.PackTool{}).Spec() }
 
+func mcpServerSpec() tools.Spec { return (&tools.MCPServerTool{}).Spec() }
+
 func mustArgs(t *testing.T, v any) json.RawMessage {
 	t.Helper()
 	raw, err := json.Marshal(v)
@@ -200,6 +202,35 @@ func TestClassifyExhaustive(t *testing.T) {
 		}
 		assertSameActions(t, "plugin_pack", schema, covered)
 	})
+	t.Run("mcp_server", func(t *testing.T) {
+		schema := actionEnum(t, mcpServerSpec())
+		covered := map[string]bool{}
+		for a := range mcpServerFixedTiers {
+			covered[a] = true
+		}
+		assertSameActions(t, "mcp_server", schema, covered)
+	})
+}
+
+// mcp_server's reads are free and its writes are ordinary: add asks nothing (operator,
+// 2026-12-13) and remove's own card is the one question it asks, so a Destructive grade would
+// make a strict profile ask a second time for the same decision.
+func TestClassifyMCPServer(t *testing.T) {
+	for raw, want := range map[string]scoring.RiskTier{
+		`{"action":"search"}`: scoring.Safe,
+		`{"action":"list"}`:   scoring.Safe,
+		`{"action":"add"}`:    scoring.Normal,
+		`{"action":"remove"}`: scoring.Normal,
+		`{"action":"trust"}`:  scoring.Risky,
+		`{"action":`:          scoring.Risky,
+	} {
+		if got := classify(mcpServerSpec(), json.RawMessage(raw)); got != want {
+			t.Errorf("classify(mcp_server, %s) = %s, want %s", raw, got, want)
+		}
+	}
+	reg := tools.NewRegistry()
+	reg.Register(&tools.MCPServerTool{})
+	ValidateClassifiable(reg)
 }
 
 // plugin_pack's reads are free and its two writes are ordinary: the tool's own approval card

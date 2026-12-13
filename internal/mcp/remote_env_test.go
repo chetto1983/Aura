@@ -72,3 +72,14 @@ func TestRemoteEnvIgnoredErrorWording(t *testing.T) {
 		t.Fatalf("Error() =\n%s\nwant\n%s", err.Error(), want)
 	}
 }
+
+func TestHeaderEnvKey(t *testing.T) {
+	if key, err := HeaderEnvKey("X-Goog-Api-Key"); err != nil || key != "MCP_HEADER_X-Goog-Api-Key" {
+		t.Fatalf("HeaderEnvKey = %q, %v", key, err)
+	}
+	for _, name := range []string{"X_Key", "X Key", "", "X:Key"} {
+		if key, err := HeaderEnvKey(name); err == nil {
+			t.Errorf("HeaderEnvKey(%q) = %q, want an error", name, key)
+		}
+	}
+}
