@@ -34,7 +34,7 @@ func (t *DocumentSearch) listDocuments(ctx context.Context, owner string, fields
 	keys, prefixes := documents.ArcadeSourceFilters(scopes)
 	q := docfields.ListQuery{
 		FileType: "all", SourceKeys: keys, SourcePrefixes: prefixes, DocumentIDs: args.DocumentIDs, Note: args.Note,
-		Sort: "-indexed_at", Offset: args.Offset, Limit: effectiveDocumentLimit(args.Limit),
+		Sort: "-indexed_at", Offset: args.Offset, Limit: effectiveDocumentLimit(args.Limit), Counts: docfields.CountTotal,
 	}
 	if fields != nil {
 		q.Fields = *fields

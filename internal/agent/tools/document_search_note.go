@@ -19,7 +19,7 @@ func (t *DocumentSearch) noteFilter(ctx context.Context, owner string, args docu
 		return documentFilterReport{}, nil, fmt.Errorf("document fields are not configured, so note cannot filter")
 	}
 	matched, err := t.Fields.List(ctx, owner, docfields.ListQuery{
-		FileType: "all", Note: args.Note, Sort: "-indexed_at", Limit: documents.DefaultMaxDocumentIDs,
+		FileType: "all", Note: args.Note, Sort: "-indexed_at", Limit: documents.DefaultMaxDocumentIDs, Counts: docfields.CountTotal,
 	})
 	if err != nil {
 		return documentFilterReport{}, nil, err

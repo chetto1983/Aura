@@ -50,20 +50,25 @@ interface BulkEditInput {
   readonly total: number;
   readonly filter: DocumentsFilter;
   readonly facets: Facets;
+  /** recount reads the filter's counts again, and rejects when they could not be read. */
+  readonly recount: () => Promise<void>;
 }
 
 /**
  * useBulkEdit holds a bulk edit from selection to write: what is selected, what the operator
  * touched, the confirmation, and the request. A filter selection carries the count the operator
- * confirmed, and a changed count asks again with the new one.
+ * confirmed, and a changed count asks again with the new one. The values a filter selection
+ * clears come from its facets, so selecting the whole filter and a changed count both count it
+ * again first: the page may have held its counts while the operator turned pages.
  */
-export function useBulkEdit({ rows, total, filter, facets }: BulkEditInput) {
+export function useBulkEdit({ rows, total, filter, facets, recount }: BulkEditInput) {
   const { t } = useTranslation();
   const { identityId } = useCapabilities();
   const queryClient = useQueryClient();
   const [selection, setSelection] = useState<Selection>(null);
   const [pending, setPending] = useState<BulkPending>(NO_PENDING);
   const [confirm, setConfirm] = useState<ConfirmState>(CLOSED);
+  const [counting, setCounting] = useState<Selection>(null);
   const resultKey = JSON.stringify(filter);
   const [selectedResult, setSelectedResult] = useState(resultKey);
   if (selectedResult !== resultKey) {
@@ -71,6 +76,7 @@ export function useBulkEdit({ rows, total, filter, facets }: BulkEditInput) {
     setSelection(null);
     setPending(NO_PENDING);
     setConfirm(CLOSED);
+    setCounting(null);
   }
 
   const count =
@@ -84,6 +90,7 @@ export function useBulkEdit({ rows, total, filter, facets }: BulkEditInput) {
     setSelection(null);
     setPending(NO_PENDING);
     setConfirm(CLOSED);
+    setCounting(null);
   }, []);
 
   const isSelected = useCallback(
@@ -152,6 +159,17 @@ export function useBulkEdit({ rows, total, filter, facets }: BulkEditInput) {
       await queryClient.invalidateQueries({ queryKey: ['documents-review'] });
     } catch (error) {
       if (error instanceof CountChangedError) {
+        try {
+          await recount();
+        } catch (failure) {
+          const message = errorMessage(failure);
+          setConfirm((c) => ({
+            ...c,
+            busy: false,
+            error: t('documents.bulk.failed', { message }),
+          }));
+          return;
+        }
         setConfirm({
           open: true,
           expected: error.count,
@@ -175,7 +193,21 @@ export function useBulkEdit({ rows, total, filter, facets }: BulkEditInput) {
       count,
       filterTotal: selection?.kind === 'ids' && total > count ? total : null,
       onSelectFilter: () => {
-        setSelection({ kind: 'filter', exclude: [] });
+        const ticked = selection;
+        const whole: Selection = { kind: 'filter', exclude: [] };
+        setSelection(whole);
+        setCounting(whole);
+        // The values to clear are the counts' own: until they are read again nothing applies, and
+        // when they cannot be, the whole filter is not selected.
+        recount().then(
+          () => {
+            setCounting((current) => (current === whole ? null : current));
+          },
+          () => {
+            setCounting((current) => (current === whole ? null : current));
+            setSelection((current) => (current?.kind === 'filter' ? ticked : current));
+          },
+        );
         setPending((current) => ({
           ...current,
           custom: Object.fromEntries(
@@ -188,6 +220,7 @@ export function useBulkEdit({ rows, total, filter, facets }: BulkEditInput) {
       pending,
       onPendingChange: setPending,
       canApply:
+        counting === null &&
         !isEmptyDiff(diff) &&
         !Object.values(pending.custom ?? {}).some(
           (value) => typeof value === 'string' && !value.trim(),

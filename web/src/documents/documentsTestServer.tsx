@@ -189,19 +189,36 @@ export interface Write {
 const json = (body: unknown, status = 200) =>
   Promise.resolve(new Response(JSON.stringify(body), { status }));
 
-/** stubServer answers the documents API, records every list request's query, every bulk
+/** counted is a list's answer as the server gives it for the counts the request asked: a count it
+ * did not ask for is absent. ignoreCounts answers in full, as a server that predates them. */
+function counted(page: DocumentsPage, counts: string | null, ignoreCounts: boolean) {
+  if (ignoreCounts || counts === null || counts === 'facets') return json(page);
+  if (counts === 'total') return json({ rows: page.rows, total: page.total });
+  if (counts === 'only') return json({ rows: [], total: page.total });
+  if (counts === 'none') return json({ rows: page.rows });
+  return json({ error: 'invalid_query' }, 400);
+}
+
+/** stubServer answers the documents API, records every list request's query (requests also the
+ * suggestions counter's, which lists leaves out), every bulk
  * request's body and every other write, answers the bulk route with the given responses in turn,
- * and every other write with refuse when one is given. */
+ * and every other write with refuse when one is given. A list answers library.page, which a test
+ * may replace, shaped by the request's counts unless library.ignoreCounts. */
 export function stubServer(
   reviewCount = 7,
   bulk: readonly BulkAnswer[] = [{ status: 200, body: { applied: 1 } }],
   refuse?: BulkAnswer,
 ) {
   const lists: URLSearchParams[] = [];
+  const requests: URLSearchParams[] = [];
   const posts: unknown[] = [];
   const writes: Write[] = [];
   const notes = [{ id: 'n1', text: '<b>x</b>', author: 'operator', at: '2026-12-05T09:00:00Z' }];
   const trash = [...TRASH];
+  const library: { page: DocumentsPage; ignoreCounts: boolean } = {
+    page: PAGE,
+    ignoreCounts: false,
+  };
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -264,16 +281,20 @@ export function stubServer(
         return id in DETAILS ? json(DETAILS[id]) : json({ error: 'not_found' }, 404);
       }
       if (url.pathname !== '/api/documents') return json({ error: 'not_found' }, 404);
-      if (url.searchParams.get('needs_review') === 'true') {
-        const limit = url.searchParams.get('limit');
-        if (limit === '1') return json({ rows: [], total: reviewCount, facets: {} });
-        if (limit === '2') return json({ rows: [DETAILS.d3], total: reviewCount - 1, facets: {} });
+      requests.push(url.searchParams);
+      const counts = url.searchParams.get('counts');
+      if (
+        url.searchParams.get('needs_review') === 'true' &&
+        url.searchParams.get('limit') === '1'
+      ) {
+        const review = { rows: [], total: reviewCount, facets: {} };
+        return counted(review, counts, library.ignoreCounts);
       }
       lists.push(url.searchParams);
-      return json(PAGE);
+      return counted(library.page, counts, library.ignoreCounts);
     }),
   );
-  return { lists, posts, writes, trash };
+  return { lists, requests, posts, writes, trash, library };
 }
 
 /** The trash the stub starts with: "occupato" was deleted from a name another file holds now. */
@@ -328,12 +349,13 @@ export function renderDocuments(path = '/documents/library') {
   const router = createMemoryRouter([{ path: '/documents/*', element: <DocumentsSurface /> }], {
     initialEntries: [path],
   });
+  const client = newClient();
   const view = render(
-    <QueryClientProvider client={newClient()}>
+    <QueryClientProvider client={client}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  return { ...view, router };
+  return { ...view, router, client };
 }
 
 /** renderDetail opens one document's detail on its own, with the callbacks it reports to. */

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { EMPTY_FILTER, fetchDocuments } from './documentsApi';
+import { EMPTY_FILTER, fetchDocuments, fetchTotal } from './documentsApi';
 import { documentHref, readDocumentQuery, savedViewHref } from './documentRoute';
 import type { SavedView } from './workspaceApi';
 import { Button } from '@/components/ui/button';
@@ -20,12 +20,11 @@ export function DocumentsOverview({
   const recent = useQuery({
     queryKey: ['documents', identity, 'recent'],
     queryFn: ({ signal }) =>
-      fetchDocuments(EMPTY_FILTER, { sort: '-indexed_at', offset: 0, limit: 6 }, signal),
+      fetchDocuments(EMPTY_FILTER, { sort: '-indexed_at', offset: 0, limit: 6 }, 'total', signal),
   });
   const inbox = useQuery({
     queryKey: ['documents', identity, 'inbox-count'],
-    queryFn: ({ signal }) =>
-      fetchDocuments({ ...EMPTY_FILTER, inbox: true }, { sort: '', offset: 0, limit: 1 }, signal),
+    queryFn: ({ signal }) => fetchTotal({ ...EMPTY_FILTER, inbox: true }, signal),
   });
   return (
     <section className="h-full overflow-y-auto p-4 md:p-8">
@@ -45,7 +44,7 @@ export function DocumentsOverview({
         </Link>
         <Link to="/documents/inbox" className="rounded-xl border border-border bg-info/5 p-5">
           <span className="text-sm text-info">{t('documents.workspace.inbox')}</span>
-          <strong className="mt-2 block font-display text-4xl">{inbox.data?.total ?? '—'}</strong>
+          <strong className="mt-2 block font-display text-4xl">{inbox.data ?? '—'}</strong>
           <p className="mt-2 text-xs text-text-muted">{t('documents.workspace.inboxHint')}</p>
         </Link>
       </div>

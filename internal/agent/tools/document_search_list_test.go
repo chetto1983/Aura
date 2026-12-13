@@ -167,3 +167,25 @@ func TestDocumentSearchListOfNothingAbstains(t *testing.T) {
 		t.Fatalf("listing = %+v", out.RetrievalResponse)
 	}
 }
+
+// The agent reads the total and never the facets: a listing and a note filter ask for the rows
+// and how many documents match, which is what matching_documents, next_offset and the abstention
+// read.
+func TestDocumentSearchListingAndNoteFilterAskTheTotal(t *testing.T) {
+	t.Parallel()
+	fields := listingFilters()
+	out := runFiltered(t, &DocumentSearch{Library: &fakeLibrary{}, Fields: fields}, `{"tags":["urgente"],"limit":2}`)
+	if q := fields.listAsked; q == nil || q.Counts != docfields.CountTotal || out.Matching != 3 || out.NextOffset != 2 {
+		t.Fatalf("listing asked %+v, matching %d, next %d", q, out.Matching, out.NextOffset)
+	}
+	for _, raw := range []string{`{"note":"pagata"}`, `{"note":"pagata","query":"fatture"}`} {
+		noted := notedFilters("doc_a")
+		runFiltered(t, &DocumentSearch{Library: &fakeLibrary{}, Fields: noted}, raw)
+		if q := noted.noteAsked; q == nil || q.Counts != docfields.CountTotal {
+			t.Errorf("%s: note filter asked %+v", raw, q)
+		}
+		if q := noted.listAsked; q != nil && q.Counts != docfields.CountTotal {
+			t.Errorf("%s: listing asked %+v", raw, q)
+		}
+	}
+}

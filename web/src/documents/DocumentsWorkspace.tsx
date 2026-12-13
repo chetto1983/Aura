@@ -2,13 +2,14 @@ import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { EMPTY_FILTER, fetchDocuments, withField, type DocumentsFilter } from './documentsApi';
+import { EMPTY_FILTER, fetchTotal, withField, type DocumentsFilter } from './documentsApi';
 import { BulkBar } from './BulkBar';
 import { BulkConfirmDialog } from './BulkConfirmDialog';
 import { FilterBar } from './FilterBar';
 import { useBulkEdit } from './useBulkEdit';
 import { readShownFields, saveShownFields } from './documentsPrefs';
 import { useDocumentLists } from './useDocumentLists';
+import { useLibraryPage } from './useLibraryPage';
 import { useWideView } from './useWideView';
 import {
   documentHref,
@@ -58,24 +59,15 @@ export default function DocumentsWorkspace({ upload }: { readonly upload?: React
   const [shownFields, setShownFields] = useState(readShownFields);
   const { lists, names, customFields } = useDocumentLists();
   const wide = useWideView();
-  const page = useQuery({
-    queryKey: ['documents', identityId, filter, request],
-    queryFn: ({ signal }) => fetchDocuments(filter, request, signal),
-    enabled: !!identityId,
-  });
+  const page = useLibraryPage(filter, request);
   const count = useQuery({
     queryKey: ['documents', identityId, 'suggestions', filter.fileType],
     queryFn: ({ signal }) =>
-      fetchDocuments(
-        { ...EMPTY_FILTER, fileType: filter.fileType, needsReview: true },
-        { sort: '', offset: 0, limit: 1 },
-        signal,
-      ),
+      fetchTotal({ ...EMPTY_FILTER, fileType: filter.fileType, needsReview: true }, signal),
     enabled: !!identityId,
   });
-  const rows = page.data?.rows ?? [];
-  const total = page.data?.total ?? 0;
-  const bulk = useBulkEdit({ rows, total, filter, facets: page.data?.facets ?? {} });
+  const { rows, total, facets } = page;
+  const bulk = useBulkEdit({ rows, total, filter, facets, recount: page.recount });
   const open = (id: string) => {
     void navigate(documentHref(id, pathname, query));
   };
@@ -103,8 +95,7 @@ export default function DocumentsWorkspace({ upload }: { readonly upload?: React
           changeFilter({ ...filter, needsReview: !filter.needsReview });
         }}
       >
-        {t('documents.workspace.suggestions')}{' '}
-        <span className="ml-1">{count.data?.total ?? '—'}</span>
+        {t('documents.workspace.suggestions')} <span className="ml-1">{count.data ?? '—'}</span>
       </Button>
       <Button
         size="sm"
@@ -181,7 +172,12 @@ export default function DocumentsWorkspace({ upload }: { readonly upload?: React
           <h1 className="font-display text-xl font-semibold">
             {t(`documents.workspace.${filter.inbox ? 'inbox' : 'library'}`)}
           </h1>
-          <span className="text-xs text-text-muted">{t('documents.total', { count: total })}</span>
+          {/* While the counts are missing the total is 0 and pending: no false zero is shown. */}
+          {(!page.isPending || total > 0) && (
+            <span className="text-xs text-text-muted">
+              {t('documents.total', { count: total })}
+            </span>
+          )}
         </div>
         {upload}
         <SaveViewButton identity={identityId} query={query} />
@@ -195,7 +191,7 @@ export default function DocumentsWorkspace({ upload }: { readonly upload?: React
             children={!wide ? controls : undefined}
             filter={filter}
             onChange={changeFilter}
-            facets={page.data?.facets ?? {}}
+            facets={facets}
             lists={lists}
             names={names}
             customFields={customFields}
@@ -215,7 +211,8 @@ export default function DocumentsWorkspace({ upload }: { readonly upload?: React
           <Button
             variant="outline"
             onClick={() => {
-              void page.refetch();
+              // A failed recount leaves this alert in place.
+              page.recount().catch(() => undefined);
             }}
           >
             {t('documents.workspace.retry')}

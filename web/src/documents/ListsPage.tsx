@@ -3,7 +3,14 @@ import { useQueries, useQuery } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { CustomFieldsAdmin } from './CustomFieldsAdmin';
-import { EMPTY_FILTER, fetchDocuments, type FilterField, type LabelKind } from './documentsApi';
+import {
+  EMPTY_FILTER,
+  fetchDocuments,
+  fetchTotal,
+  type Facets,
+  type FilterField,
+  type LabelKind,
+} from './documentsApi';
 import { KIND_OF } from './documentsModel';
 import { LabelsAdmin } from './LabelsAdmin';
 import { useDocumentLists } from './useDocumentLists';
@@ -38,32 +45,36 @@ export function ListsPage({ onClose, onFilter }: ListsPageProps) {
   const library = useQuery({
     queryKey: ['documents', identityId, 'organization-counts'],
     enabled: !!identityId,
-    queryFn: ({ signal }) =>
-      fetchDocuments(
+    queryFn: async ({ signal }): Promise<{ total: number; facets: Facets }> => {
+      const { total, facets } = await fetchDocuments(
         { ...EMPTY_FILTER, fileType: 'all' },
         { sort: '', offset: 0, limit: 1 },
+        'facets',
         signal,
-      ),
+      );
+      if (total === undefined || facets === undefined)
+        throw new Error('the library answered without its counts');
+      return { total, facets };
+    },
   });
   const fieldCounts = useQueries({
     queries: customFields.map((field) => ({
       queryKey: ['documents', identityId, 'field-count', field.id],
       enabled: !!identityId && tab === FIELDS_TAB,
       queryFn: ({ signal }: { signal: AbortSignal }) =>
-        fetchDocuments(
+        fetchTotal(
           {
             ...EMPTY_FILTER,
             fileType: 'all',
             custom: [{ field: `custom:${field.id}`, operator: 'unassigned' }],
           },
-          { sort: '', offset: 0, limit: 1 },
           signal,
         ),
     })),
   });
   const counts: Record<string, number> = {};
   customFields.forEach((field, index) => {
-    const unassigned = fieldCounts[index]?.data?.total;
+    const unassigned = fieldCounts[index]?.data;
     if (unassigned !== undefined && library.data)
       counts[field.id] = Math.max(0, library.data.total - unassigned);
   });

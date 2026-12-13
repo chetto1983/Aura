@@ -2,8 +2,10 @@ package agui
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -41,10 +43,20 @@ func (f *fakeDocumentsStore) note(identity, call string, ids ...string) error {
 	return nil
 }
 
+// List answers as the store does: the rows unless only the total was asked, the total unless
+// none was, and the facets only by default.
 func (f *fakeDocumentsStore) List(_ context.Context, id string, q docfields.ListQuery) (docfields.ListResult, error) {
 	f.query = q
-	return docfields.ListResult{Rows: []docfields.DocumentRow{{ID: "d1", Values: []docfields.Value{}}}, Total: 1,
-		Facets: docfields.Facets{"type": {"t1": 1}}}, f.note(id, "list")
+	result := docfields.ListResult{Rows: []docfields.DocumentRow{{ID: "d1", Values: []docfields.Value{}}}, Total: 1}
+	switch q.Counts {
+	case docfields.CountFacets:
+		result.Facets = docfields.Facets{"type": {"t1": 1}}
+	case docfields.CountOnly:
+		result.Rows = []docfields.DocumentRow{}
+	case docfields.CountNone:
+		result.Total = 0
+	}
+	return result, f.note(id, "list")
 }
 
 func (f *fakeDocumentsStore) Select(_ context.Context, id string, q docfields.ListQuery, exclude []string) ([]string, error) {
@@ -173,6 +185,42 @@ func TestDocumentsListReadsTheFilterAndThePrincipal(t *testing.T) {
 	documentsRequest(t, documentsServer(unfiltered), http.MethodGet, "/api/documents", "")
 	if !unfiltered.query.Fields.IncludeUnreviewed {
 		t.Fatal("include_unreviewed did not default to true")
+	}
+}
+
+// counts shapes the answer: a count the request did not ask for is absent, never a zero.
+func TestDocumentsListAnswersWhatItsCountsAsk(t *testing.T) {
+	for _, c := range []struct {
+		counts string
+		keys   []string
+		rows   int
+	}{
+		{"", []string{"facets", "rows", "total"}, 1},
+		{"&counts=facets", []string{"facets", "rows", "total"}, 1},
+		{"&counts=total", []string{"rows", "total"}, 1},
+		{"&counts=only", []string{"rows", "total"}, 0},
+		{"&counts=none", []string{"rows"}, 1},
+	} {
+		store := &fakeDocumentsStore{}
+		code, body := documentsRequest(t, documentsServer(store), http.MethodGet, "/api/documents?limit=5"+c.counts, "")
+		rows, isList := body["rows"].([]any)
+		if keys := slices.Sorted(maps.Keys(body)); code != http.StatusOK || !slices.Equal(keys, c.keys) || !isList || len(rows) != c.rows {
+			t.Errorf("counts %q = %d %v, want the keys %v and %d rows", c.counts, code, body, c.keys, c.rows)
+		}
+		if _, counted := body["total"]; counted && body["total"] != float64(1) {
+			t.Errorf("counts %q: total %v", c.counts, body["total"])
+		}
+	}
+	store := &fakeDocumentsStore{}
+	if code, body := documentsRequest(t, documentsServer(store), http.MethodGet, "/api/documents?counts=some", ""); code != http.StatusBadRequest || len(store.calls) != 0 {
+		t.Fatalf("counts=some = %d %v, store asked %v", code, body, store.calls)
+	}
+	// A total of zero that was asked for is said: it is the filter admitting nothing.
+	for mode, want := range map[docfields.CountMode]string{docfields.CountTotal: `{"rows":[],"total":0}`, docfields.CountOnly: `{"rows":[],"total":0}`, docfields.CountNone: `{"rows":[]}`} {
+		raw, err := json.Marshal(documentsAnswer(mode, docfields.ListResult{Rows: []docfields.DocumentRow{}}))
+		if err != nil || string(raw) != want {
+			t.Errorf("%q answers %s, %v; want %s", mode, raw, err, want)
+		}
 	}
 }
 

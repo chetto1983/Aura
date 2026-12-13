@@ -56,6 +56,9 @@ func ParseListQuery(v url.Values) (ListQuery, error) {
 		}
 	}
 	var err error
+	if q.Counts, err = parseCountMode(v.Get("counts")); err != nil {
+		return ListQuery{}, err
+	}
 	if q.Custom, err = ParseCustomFilters(v.Get("custom")); err != nil {
 		return ListQuery{}, err
 	}

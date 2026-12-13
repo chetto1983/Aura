@@ -16,11 +16,6 @@ import (
 // labelled it, with its fields. A document is named by its IndexedDocument.search_document_id,
 // the id document_search returns too, and its record is created when it is first written.
 
-const (
-	defaultPageSize = 50
-	maxPageSize     = 200
-)
-
 // sortColumns are the orders a list may ask for, each by its IndexedDocument property.
 var sortColumns = map[string]string{"file_name": "file_name", "indexed_at": "indexed_at", "document_date": "df_date"}
 
@@ -58,7 +53,8 @@ type DocumentDetail struct {
 // SourceKeys and SourcePrefixes are a scope: the objects named, or any below a folder. DocumentIDs
 // narrows to known documents by the id the search returns. DuplicatesOnly keeps the documents
 // whose bytes another document also holds.
-// Sort is a column of sortColumns, descending with a leading "-".
+// Sort is a column of sortColumns, descending with a leading "-". Counts is how much of the
+// result List counts.
 type ListQuery struct {
 	Fields         arcadedb.FieldFilter
 	Exclude        arcadedb.FieldFilter
@@ -78,6 +74,7 @@ type ListQuery struct {
 	Sort   string
 	Offset int
 	Limit  int
+	Counts CountMode
 }
 
 // fieldProperties maps a field the library counts, and a filter may ask to be empty, to its
@@ -87,7 +84,8 @@ var fieldProperties = map[string]string{"type": "df_type", "counterparty": "df_c
 // Facets counts, per field, how many documents of a result hold each value.
 type Facets map[string]map[string]int
 
-// ListResult is one page of the library, the size of the whole result and its facets.
+// ListResult is one page of the library, the size of the whole result and its facets, as far as
+// its query's Counts asked for them.
 type ListResult struct {
 	Rows   []DocumentRow `json:"rows"`
 	Total  int           `json:"total"`
@@ -95,33 +93,6 @@ type ListResult struct {
 }
 
 const documentRowColumns = "search_document_id, source_key, file_name, size_bytes, indexed_at, raw_sha256"
-
-// List reads a page of the library. The total and the facets count the whole result, so the
-// view can say how many documents a filter holds before the operator pages through them.
-func (s *Store) List(ctx context.Context, identityID string, q ListQuery) (ListResult, error) {
-	order, err := listOrder(q.Sort)
-	if err != nil {
-		return ListResult{}, err
-	}
-	limit := q.Limit
-	if limit <= 0 {
-		limit = defaultPageSize
-	}
-	limit = min(limit, maxPageSize)
-	c, where, params, err := s.libraryScope(ctx, identityID, q)
-	if err != nil {
-		return ListResult{}, err
-	}
-	result, rows, ingested, err := readLibrary(ctx, c, where, params,
-		libraryPage{order: order, skip: max(q.Offset, 0), limit: limit}, facetTop)
-	if err != nil || !ingested {
-		return result, err
-	}
-	if result.Rows, err = withFields(ctx, c, decodeRows(rows)); err != nil {
-		return ListResult{}, err
-	}
-	return result, withMatches(ctx, c, result.Rows, params)
-}
 
 // Select is every document a query admits, minus the ones excluded: what "select all in the
 // filter" applies to.

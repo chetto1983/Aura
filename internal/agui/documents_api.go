@@ -129,7 +129,19 @@ func (s *Server) handleDocumentsList(w http.ResponseWriter, r *http.Request, sto
 		writeDocumentsError(w, err)
 		return
 	}
-	writeJSON(w, result)
+	writeJSON(w, documentsAnswer(q.Counts, result))
+}
+
+// documentsAnswer carries what the request counted and nothing else: a total or facets it did not
+// ask for would read as a zero.
+func documentsAnswer(mode docfields.CountMode, result docfields.ListResult) any {
+	switch mode {
+	case docfields.CountNone:
+		return map[string]any{"rows": result.Rows}
+	case docfields.CountTotal, docfields.CountOnly:
+		return map[string]any{"rows": result.Rows, "total": result.Total}
+	}
+	return result
 }
 
 func (s *Server) handleDocument(w http.ResponseWriter, r *http.Request, store documentsStore, identityID string) {

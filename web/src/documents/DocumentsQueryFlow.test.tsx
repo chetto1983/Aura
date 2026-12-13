@@ -8,7 +8,7 @@ afterEach(() => {
 });
 it('keeps late content results out of a newer filename query and recovers from empty/error states', async () => {
   await act(() => i18n.changeLanguage('en'));
-  stubServer();
+  const server = stubServer();
   const original = fetch;
   let finish: (response: Response) => void = () => undefined;
   let requestSignal: AbortSignal | null | undefined;
@@ -47,13 +47,23 @@ it('keeps late content results out of a newer filename query and recovers from e
   });
   expect(requestSignal?.aborted).toBe(true);
   expect(screen.queryByText('fattura_2026_044.pdf')).toBeNull();
+  // The late answer counted another filter: its 24 never shows under this one.
+  expect(screen.getByText('0 documents')).toBeTruthy();
+  expect(screen.queryByText('24 documents')).toBeNull();
   fireEvent.keyDown(screen.getByRole('combobox', { name: 'Search in' }), { key: 'ArrowDown' });
   fireEvent.click(await screen.findByRole('option', { name: 'Filename' }));
   fireEvent.change(input, { target: { value: 'retry' } });
   expect(await screen.findByRole('alert')).toBeTruthy();
   retry = true;
+  const before = server.lists.length;
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(await screen.findByText('fattura_2026_044.pdf')).toBeTruthy();
+  expect(
+    server.lists
+      .slice(before)
+      .find((params) => params.get('q') === 'retry')
+      ?.get('counts'),
+  ).toBe('facets');
 });
 
 it('keeps custom equality/unassigned chips and confirms a custom bulk value on the displayed media filter', async () => {

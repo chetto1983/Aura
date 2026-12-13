@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"strings"
 
 	"github.com/chetto1983/aura/internal/arcadedb"
@@ -39,8 +40,9 @@ func facetsClause(top int) string {
 
 // readLibrary reads one page of the documents where admits, and the counts of all of them.
 // ingested is false when nothing was ingested yet. The database counts while it reads the page;
-// when it refuses, or its counts are not complete, they come from a scan, so a wrong count is
-// never shown.
+// when it refuses the FACETS (a 400), or its counts are not complete, they come from a scan, so a
+// wrong count is never shown. Any other fault is returned: a 500 or a 503 meant "no memory left"
+// on the bench, and a scan needs more of it.
 func readLibrary(ctx context.Context, c *arcadedb.Client, where string, params map[string]any,
 	page libraryPage, top int) (result ListResult, rows []map[string]any, ingested bool, err error) {
 	rows, facets, err := c.QueryTermFacets(ctx, page.statement(where, facetsClause(top)), params, facetProperties...)
@@ -48,7 +50,7 @@ func readLibrary(ctx context.Context, c *arcadedb.Client, where string, params m
 		return emptyLibrary(), nil, false, nil
 	}
 	reason := facets.Incomplete
-	if refusal, ok := errors.AsType[*arcadedb.ServerError](err); ok {
+	if refusal, ok := errors.AsType[*arcadedb.ServerError](err); ok && refusal.Status == http.StatusBadRequest {
 		// Not its detail, which can quote the operator's search.
 		reason = strings.TrimSpace(fmt.Sprintf("http %d %s", refusal.Status, refusal.Exception))
 	} else if err != nil {
@@ -113,6 +115,27 @@ func countByScan(ctx context.Context, c *arcadedb.Client, where string, params m
 		}
 	}
 	return result, true, nil
+}
+
+// countOnly is how many documents where admits, without facets: a count needs no index of the
+// fields, so it has no incomplete answer to fall back from. ingested is false when nothing was
+// ingested yet.
+func countOnly(ctx context.Context, c *arcadedb.Client, where string, params map[string]any) (total int, ingested bool, err error) {
+	rows, err := c.Query(ctx, "SELECT count(*) AS total FROM IndexedDocument WHERE "+where, params)
+	if arcadedb.IsMissingType(err, arcadedb.IndexedDocumentType) {
+		return 0, false, nil
+	}
+	if err != nil {
+		return 0, false, fmt.Errorf("count the library: %w", err)
+	}
+	if len(rows) != 1 {
+		return 0, false, fmt.Errorf("count the library: %d rows in the answer", len(rows))
+	}
+	n, ok := rows[0]["total"].(float64)
+	if !ok {
+		return 0, false, fmt.Errorf("count the library: no number in the answer")
+	}
+	return int(n), true, nil
 }
 
 func emptyLibrary() ListResult {

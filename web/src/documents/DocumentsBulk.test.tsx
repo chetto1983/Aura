@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { renderDocuments, stubServer } from './documentsTestServer';
+import { PAGE, renderDocuments, stubServer } from './documentsTestServer';
 import i18n from '@/i18n/i18n';
 
 afterEach(() => {
@@ -12,6 +12,28 @@ async function selectBoth() {
   fireEvent.click(screen.getByRole('checkbox', { name: 'Seleziona fattura_2026_044.pdf' }));
   return screen.getByRole('toolbar', { name: 'Modifica in blocco' });
 }
+
+/** clearType asks "no type" on the selection and confirms it. */
+async function clearType(bar: HTMLElement) {
+  fireEvent.click(within(bar).getByRole('button', { name: 'Tipo' }));
+  fireEvent.click(await screen.findByRole('button', { name: /Nessun tipo/ }));
+  await waitFor(() => {
+    expect(within(bar).getByRole('button', { name: 'Applica' }).hasAttribute('disabled')).toBe(
+      false,
+    );
+  });
+  fireEvent.click(within(bar).getByRole('button', { name: 'Applica' }));
+  const confirm = await screen.findByRole('dialog', { name: 'Confermi la modifica?' });
+  fireEvent.click(within(confirm).getByRole('button', { name: 'Conferma' }));
+}
+
+const facetRequests = (lists: readonly URLSearchParams[]) =>
+  lists.filter((params) => params.get('counts') === 'facets').length;
+
+interface Removed {
+  diff: { remove: { field: string; value_key: string }[] };
+}
+const removedTypes = (post: unknown) => (post as Removed).diff.remove.map((v) => v.value_key);
 
 describe('bulk edit', () => {
   it('shows each value on all, some or none of the selected documents', async () => {
@@ -90,5 +112,64 @@ describe('bulk edit', () => {
     expect(first.selection.expected_count).toBe(24);
     expect(first.selection.exclude).toEqual([]);
     expect(second.selection.expected_count).toBe(25);
+  });
+
+  it('counts the whole filter again when it is selected after turning pages', async () => {
+    await act(() => i18n.changeLanguage('it'));
+    const server = stubServer();
+    server.library.page = { ...PAGE, total: 120 };
+    renderDocuments('/documents/library?limit=25');
+    await screen.findByText('120 documenti');
+    fireEvent.click(screen.getByRole('button', { name: 'Pagina successiva' }));
+    await screen.findByText('26–50 di 120');
+    server.library.page = {
+      ...PAGE,
+      total: 120,
+      facets: { ...PAGE.facets, type: { 't-fattura': 20, 't-nuovo': 3 } },
+    };
+    const bar = await selectBoth();
+    const counted = facetRequests(server.lists);
+    fireEvent.click(within(bar).getByRole('button', { name: 'seleziona tutti i 120 del filtro' }));
+    await waitFor(() => {
+      expect(facetRequests(server.lists)).toBe(counted + 1);
+    });
+    await clearType(bar);
+    await waitFor(() => {
+      expect(server.posts).toHaveLength(1);
+    });
+    expect(removedTypes(server.posts[0])).toEqual(['t-fattura', 't-nuovo']);
+  });
+
+  it('counts again on a changed count, and removes what the second count names', async () => {
+    await act(() => i18n.changeLanguage('it'));
+    const server = stubServer(7, [
+      { status: 409, body: { error: 'count_changed', count: 25 } },
+      { status: 200, body: { applied: 25 } },
+    ]);
+    renderDocuments();
+    const bar = await selectBoth();
+    fireEvent.click(within(bar).getByRole('button', { name: 'seleziona tutti i 24 del filtro' }));
+    await waitFor(() => {
+      expect(facetRequests(server.lists)).toBe(2);
+    });
+    server.library.page = {
+      ...PAGE,
+      total: 25,
+      facets: { ...PAGE.facets, type: { 't-fattura': 20, 't-altro': 1 } },
+    };
+    await clearType(bar);
+    await waitFor(() => {
+      expect(screen.getByRole('dialog', { name: 'Confermi la modifica?' }).textContent).toContain(
+        'Il filtro ora contiene 25 documenti',
+      );
+    });
+    expect(facetRequests(server.lists)).toBe(3);
+    const confirm = screen.getByRole('dialog', { name: 'Confermi la modifica?' });
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Conferma' }));
+    await waitFor(() => {
+      expect(server.posts).toHaveLength(2);
+    });
+    expect(removedTypes(server.posts[0])).toEqual(['t-fattura']);
+    expect(removedTypes(server.posts[1])).toEqual(['t-altro', 't-fattura']);
   });
 });

@@ -17,13 +17,15 @@ export async function fetchNeighbors(
 ): Promise<DocumentNeighbors> {
   const { filter, page } = query;
   let offset = page.offset;
-  let result = await fetchDocuments(filter, { ...page, offset }, signal);
+  let result = await fetchDocuments(filter, { ...page, offset }, 'total', signal);
+  const total = result.total;
+  if (total === undefined) throw new Error('the library answered without its total');
   let index = result.rows.findIndex((row) => row.id === id);
   // A copied link can outlive sorting/index changes. Locate its document in the same result.
   if (index < 0) {
-    for (let start = 0; start < result.total; start += page.limit) {
+    for (let start = 0; start < total; start += page.limit) {
       if (start === page.offset) continue;
-      result = await fetchDocuments(filter, { ...page, offset: start }, signal);
+      result = await fetchDocuments(filter, { ...page, offset: start }, 'none', signal);
       index = result.rows.findIndex((row) => row.id === id);
       if (index >= 0) {
         offset = start;
@@ -42,13 +44,19 @@ export async function fetchNeighbors(
     const before = await fetchDocuments(
       filter,
       { ...page, offset: Math.max(0, offset - page.limit) },
+      'none',
       signal,
     );
     const row = before.rows.at(-1);
     if (row) previous = { id: row.id, offset: Math.max(0, offset - page.limit) };
   }
-  if (index === result.rows.length - 1 && offset + result.rows.length < result.total) {
-    const after = await fetchDocuments(filter, { ...page, offset: offset + page.limit }, signal);
+  if (index === result.rows.length - 1 && offset + result.rows.length < total) {
+    const after = await fetchDocuments(
+      filter,
+      { ...page, offset: offset + page.limit },
+      'none',
+      signal,
+    );
     const row = after.rows[0];
     if (row) next = { id: row.id, offset: offset + page.limit };
   }

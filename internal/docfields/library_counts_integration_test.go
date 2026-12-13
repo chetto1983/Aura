@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -56,16 +55,6 @@ func countsLibrary(t *testing.T) (*Store, context.Context, string, *arcadedb.Cli
 		t.Fatal(err)
 	}
 	return s, ctx, id, c, fattura
-}
-
-// scanWarnings captures what the store logs, to tell an answer by facets from one by scan.
-func scanWarnings(t *testing.T) *bytes.Buffer {
-	t.Helper()
-	var logged bytes.Buffer
-	previous := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
-	t.Cleanup(func() { slog.SetDefault(previous) })
-	return &logged
 }
 
 // assertReadsAsScanned compares readLibrary with the scan's two statements: the counts as the

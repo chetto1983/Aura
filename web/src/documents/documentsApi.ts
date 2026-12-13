@@ -55,6 +55,17 @@ export interface DocumentsPage {
   readonly facets: Facets;
 }
 
+/** How much of a result a list request counts: facets brings the total and the facets, total the
+ * total alone, only the total and no rows, none the rows alone. */
+export type CountMode = 'facets' | 'total' | 'only' | 'none';
+
+/** What a list request brings: total and facets are absent when the request did not ask. */
+export interface DocumentsAnswer {
+  readonly rows: readonly DocumentRow[];
+  readonly total?: number;
+  readonly facets?: Facets;
+}
+
 export type LabelKind = 'type' | 'counterparty' | 'tag';
 
 export interface Label {
@@ -248,9 +259,20 @@ export function sourceOf(setBy: string): ValueSource | null {
 export function fetchDocuments(
   filter: DocumentsFilter,
   page: DocumentsPageRequest,
+  counts: CountMode,
   signal?: AbortSignal,
-): Promise<DocumentsPage> {
-  return getJSON<DocumentsPage>(`${documentsBase}?${documentsQuery(filter, page)}`, signal);
+): Promise<DocumentsAnswer> {
+  return getJSON<DocumentsAnswer>(
+    `${documentsBase}?${documentsQuery(filter, page)}&counts=${counts}`,
+    signal,
+  );
+}
+
+/** fetchTotal is how many documents a filter admits, without reading any. */
+export async function fetchTotal(filter: DocumentsFilter, signal?: AbortSignal): Promise<number> {
+  const answer = await fetchDocuments(filter, { sort: '', offset: 0, limit: 1 }, 'only', signal);
+  if (answer.total === undefined) throw new Error('the library answered without its total');
+  return answer.total;
 }
 
 export async function fetchLabels(

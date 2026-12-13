@@ -119,3 +119,25 @@ func TestTheDuplicatesFilterIsAQueryAndASavedViewParameter(t *testing.T) {
 		t.Fatalf("predicates %v hold no duplicates filter", predicates)
 	}
 }
+
+// counts says how much of a result a list counts: absent, empty and "facets" are the full count a
+// page that does not know the parameter expects, and anything else is refused before any query.
+func TestWorkspaceListQueryReadsCounts(t *testing.T) {
+	for raw, want := range map[string]CountMode{"": CountFacets, "facets": CountFacets, "total": CountTotal, "only": CountOnly, "none": CountNone} {
+		q, err := ParseListQuery(url.Values{"counts": {raw}})
+		if err != nil || q.Counts != want {
+			t.Errorf("counts=%q parsed as %q, %v; want %q", raw, q.Counts, err, want)
+		}
+	}
+	if q, err := ParseListQuery(url.Values{}); err != nil || q.Counts != CountFacets {
+		t.Errorf("no counts parsed as %q, %v", q.Counts, err)
+	}
+	for _, raw := range []string{"some", "FACETS", "none "} {
+		if _, err := ParseListQuery(url.Values{"counts": {raw}}); !errors.Is(err, ErrInvalid) {
+			t.Errorf("counts=%q: %v, want ErrInvalid", raw, err)
+		}
+	}
+	if _, err := New(nil).List(context.Background(), "owner", ListQuery{Counts: "facets "}); !errors.Is(err, ErrInvalid) {
+		t.Errorf("an unknown mode listed: %v", err)
+	}
+}
