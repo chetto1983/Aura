@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"regexp"
 	"strings"
 
 	"github.com/chetto1983/aura/internal/mcp"
@@ -30,10 +31,15 @@ func (t *MCPServerTool) add(ctx context.Context, a mcpServerArgs) (ToolResult, e
 		return ToolResult{}, err
 	}
 	probe, err := t.Backend.Install(ctx, actor, req)
-	if errors.Is(err, ErrMCPServerExists) {
+	switch {
+	case errors.Is(err, ErrMCPServerExists):
 		return ToolResult{}, fmt.Errorf("mcp_server add: server %q is already installed; mcp_server action=list shows it", a.Name)
-	}
-	if err != nil {
+	case err != nil && req.Box:
+		// Nothing was stored (amendment #211): a stdio server that needs its key to start gets it
+		// at install, which only the cockpit can take without the model seeing it.
+		return ToolResult{}, fmt.Errorf("mcp_server add %s: %w. If the server needs its key to start, "+
+			"install it from the cockpit (Governance → Server MCP → install) with the key filled in", a.Name, err)
+	case err != nil:
 		return ToolResult{}, fmt.Errorf("mcp_server add %s: %w", a.Name, err)
 	}
 	return NewResult(ctx, emptyRowsReply(a.Name, probe, shown))
@@ -48,7 +54,7 @@ func installRequest(a mcpServerArgs) (MCPServerInstall, []string, error) {
 	case hasURL:
 		return remoteInstall(a)
 	case hasPackage:
-		return MCPServerInstall{}, nil, errors.New("mcp_server add: a package server is not available yet")
+		return stdioInstall(a)
 	default:
 		return MCPServerInstall{}, nil, errors.New("mcp_server add: give url (a remote server) or package (an npx/uvx server)")
 	}
@@ -85,6 +91,51 @@ func remoteInstall(a mcpServerArgs) (MCPServerInstall, []string, error) {
 		shown = append(shown, "Bearer token")
 	}
 	return req, shown, nil
+}
+
+func stdioInstall(a mcpServerArgs) (MCPServerInstall, []string, error) {
+	command, args, err := stdioLaunch(a.RuntimeHint, a.Package, a.Version, a.Args)
+	if err != nil {
+		return MCPServerInstall{}, nil, err
+	}
+	req := MCPServerInstall{Name: a.Name, Command: command, Args: args, Box: true}
+	var shown []string
+	for _, name := range a.Env {
+		name = strings.TrimSpace(name)
+		if strings.Contains(name, "=") {
+			return MCPServerInstall{}, nil, errors.New("mcp_server add: env takes variable " + errValueNotName)
+		}
+		if !envNamePattern.MatchString(name) {
+			return MCPServerInstall{}, nil, fmt.Errorf("mcp_server add: %q is not an environment variable name", name)
+		}
+		req.Env = append(req.Env, name+"=")
+		shown = append(shown, name)
+	}
+	return req, shown, nil
+}
+
+var envNamePattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+
+// stdioLaunch is the box command for a registry package: npx for npm, with -y so it never stops
+// at its install prompt, and uvx for pypi, which installs without asking
+// (docs.astral.sh/uv/guides/tools). A version pins the package as each documents it:
+// pkg@version for both.
+func stdioLaunch(hint, pkg, version string, args []string) (string, []string, error) {
+	hint, pkg, version = strings.TrimSpace(hint), strings.TrimSpace(pkg), strings.TrimSpace(version)
+	if hint != "npx" && hint != "uvx" {
+		return "", nil, fmt.Errorf("mcp_server add: runtime_hint %q must be npx or uvx; other launches are installed from the cockpit", hint)
+	}
+	if pkg == "" || strings.HasPrefix(pkg, "-") || strings.ContainsAny(pkg, " \t\n") || strings.ContainsAny(version, " \t\n@") {
+		return "", nil, fmt.Errorf("mcp_server add: package %q version %q is not a package and version", pkg, version)
+	}
+	if version != "" {
+		pkg += "@" + version
+	}
+	launch := []string{pkg}
+	if hint == "npx" {
+		launch = []string{"-y", pkg}
+	}
+	return hint, append(launch, args...), nil
 }
 
 // emptyRowsReply tells the model what was installed and what the operator still has to fill.

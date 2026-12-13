@@ -230,3 +230,75 @@ func sameInstall(a, b MCPServerInstall) bool {
 	return a.Name == b.Name && a.URL == b.URL && a.Command == b.Command && a.Box == b.Box &&
 		slices.Equal(a.Args, b.Args) && slices.Equal(a.Env, b.Env)
 }
+
+func TestStdioLaunch(t *testing.T) {
+	for _, tc := range []struct {
+		hint, pkg, version string
+		args               []string
+		wantCmd            string
+		wantArgs           []string
+	}{
+		{"npx", "@modelcontextprotocol/server-everything", "1.2.0", []string{"stdio"}, "npx", []string{"-y", "@modelcontextprotocol/server-everything@1.2.0", "stdio"}},
+		{"npx", "@scope/pkg", "", nil, "npx", []string{"-y", "@scope/pkg"}},
+		{"uvx", "mcp-server-time", "", nil, "uvx", []string{"mcp-server-time"}},
+		// uv documents the bare form as command@<version> (docs.astral.sh/uv/guides/tools).
+		{"uvx", "mcp-server-time", "0.6.2", []string{"--local-timezone", "Europe/Rome"}, "uvx", []string{"mcp-server-time@0.6.2", "--local-timezone", "Europe/Rome"}},
+	} {
+		cmd, args, err := stdioLaunch(tc.hint, tc.pkg, tc.version, tc.args)
+		if err != nil || cmd != tc.wantCmd || !slices.Equal(args, tc.wantArgs) {
+			t.Errorf("stdioLaunch(%q, %q, %q) = %q %q, %v; want %q %q", tc.hint, tc.pkg, tc.version, cmd, args, err, tc.wantCmd, tc.wantArgs)
+		}
+	}
+	for _, hint := range []string{"docker", "node", ""} {
+		if _, _, err := stdioLaunch(hint, "pkg", "", nil); err == nil || !strings.Contains(err.Error(), "npx or uvx") {
+			t.Errorf("stdioLaunch(%q) err = %v", hint, err)
+		}
+	}
+	if _, _, err := stdioLaunch("npx", "pkg", "1 2", nil); err == nil {
+		t.Error("a version with a space must be refused")
+	}
+}
+
+func TestMCPServerAddStdio(t *testing.T) {
+	backend := newFakeMCPServerBackend()
+	res, err := runMCPServer(t, &MCPServerTool{Backend: backend}, context.Background(), mcpOperator,
+		`{"action":"add","name":"time-aura-misura","runtime_hint":"uvx","package":"mcp-server-time","env":["TZ_KEY"]}`)
+	if err != nil {
+		t.Fatalf("add: %v", err)
+	}
+	want := MCPServerInstall{Name: "time-aura-misura", Command: "uvx", Args: []string{"mcp-server-time"}, Env: []string{"TZ_KEY="}, Box: true}
+	if len(backend.installs) != 1 || !sameInstall(backend.installs[0], want) {
+		t.Fatalf("installs = %#v, want %#v", backend.installs, want)
+	}
+	if !strings.Contains(res.Preview, "TZ_KEY") || !strings.Contains(res.Preview, `Governance → Server MCP → "time-aura-misura"`) {
+		t.Fatalf("reply = %s", res.Preview)
+	}
+}
+
+func TestMCPServerAddStdioRefusals(t *testing.T) {
+	for _, tc := range []struct{ name, args, want, absent string }{
+		{"value in env", `{"action":"add","name":"x","runtime_hint":"npx","package":"p","env":["TOKEN=abc"]}`, "names only", "abc"},
+		{"bad env name", `{"action":"add","name":"x","runtime_hint":"npx","package":"p","env":["1BAD"]}`, "1BAD", ""},
+		{"url and package", `{"action":"add","name":"x","url":"` + mapsURL + `","runtime_hint":"npx","package":"p"}`, "not both", ""},
+		{"docker", `{"action":"add","name":"x","runtime_hint":"docker","package":"p"}`, "npx or uvx", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			backend := newFakeMCPServerBackend()
+			_, err := runMCPServer(t, &MCPServerTool{Backend: backend}, context.Background(), mcpOperator, tc.args)
+			if err == nil || !strings.Contains(err.Error(), tc.want) || (tc.absent != "" && strings.Contains(err.Error(), tc.absent)) || len(backend.installs) != 0 {
+				t.Fatalf("err = %v (installs %v), want %q", err, backend.installs, tc.want)
+			}
+		})
+	}
+}
+
+func TestMCPServerAddStdioHandshakeFailed(t *testing.T) {
+	backend := newFakeMCPServerBackend()
+	backend.installErr = errors.New(`verify "x": the server did not complete an MCP handshake, so it was not installed: exit 1`)
+	_, err := runMCPServer(t, &MCPServerTool{Backend: backend}, context.Background(), mcpOperator,
+		`{"action":"add","name":"x","runtime_hint":"npx","package":"p","env":["API_KEY"]}`)
+	if err == nil || !strings.Contains(err.Error(), "did not complete an MCP handshake") ||
+		!strings.Contains(err.Error(), "install it from the cockpit (Governance → Server MCP → install) with the key filled in") {
+		t.Fatalf("err = %v", err)
+	}
+}
