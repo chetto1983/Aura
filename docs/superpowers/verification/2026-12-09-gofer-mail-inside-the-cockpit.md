@@ -341,7 +341,7 @@ The rewritten UI setting kept its own value.
 ### Findings
 
 - **The merge kept the fork's read-only mark on `get_send_status`.** Upstream drops the mark because the tool can cancel a waiting send, and upstream's test caught it. Fixed in `56f62ac5`: the tool now declares itself not destructive. Without that, Aura's annotation fallback would ask before every status check.
-- **`TestMicrosoftAlreadyImportedHealsMissingCalendars` was flaky before the alignment too** (2 of 5 red on the first merge). A re-imported Microsoft account could stay without calendars. The cause: the post-import discovery ended on "mailbox authorization changed during refresh" when a mail sync refreshed the same token, and it never tried again. It is fixed in the next fork tag.
+- **`TestMicrosoftAlreadyImportedHealsMissingCalendars` was flaky before the alignment too** (2 of 5 red on the first merge). A re-imported Microsoft account could stay without calendars. The cause: the post-import discovery ended on "mailbox authorization changed during refresh" when a mail sync refreshed the same token, and it never tried again. Fixed in `v0.27.0-aura.2` (`15f287bb`): the listing runs again, up to four times, on the three "changed, try again" errors. The test then passed 10 runs out of 10. Aura `30b9ab140` runs it on the VM. There Gofer is healthy with no panic or fatal line, no calendar discovery failed, and the Outlook account keeps its 4 calendars and Gmail its 3. A live re-import racing a token refresh was not provoked.
 - **A disabled `mail` row says "Errore — dial failed" in the cockpit.** Aura stops minting the identity token for a disabled server, but the status path still dials it. This is a minor in the ledger.
 
 ### What this does not prove
