@@ -74,7 +74,7 @@ type MCPWriteResult struct {
 
 // MCPWriteProvider is the operator-only MCP config-mutation surface (MCPW-01/02/03). Each
 // method persists atomically with its audit row (WriteConfigWithAudit) and is reachable
-// behind RequireCapability(governance.write), and for the model only through the mcp_server
+// behind RequireCapability(identity.create), and for the model only through the mcp_server
 // tool (internal/agent/tools/mcp_server.go), which installs and removes for the operator. Install
 // rejects a duplicate name (ErrServerExists → 409); env-edit preserves untouched secrets;
 // trust-approve populates the today-empty ApprovedBy/At/Reason + re-probes; enable/disable

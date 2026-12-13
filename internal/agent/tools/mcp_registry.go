@@ -64,9 +64,12 @@ type registryClient struct {
 	client *http.Client
 }
 
-// NewRegistryClient searches the registry at baseURL with httpClient.
+// NewRegistryClient searches the registry at baseURL with a copy of httpClient that follows no
+// redirect: the registry answers its own URL, so a redirect is an error, not a new destination.
 func NewRegistryClient(baseURL string, httpClient *http.Client) RegistrySearcher {
-	return registryClient{base: strings.TrimRight(baseURL, "/"), client: httpClient}
+	client := *httpClient
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return registryClient{base: strings.TrimRight(baseURL, "/"), client: &client}
 }
 
 func (c registryClient) Search(ctx context.Context, query string, limit int) ([]RegistryServer, error) {

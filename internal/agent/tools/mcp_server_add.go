@@ -72,12 +72,11 @@ func remoteInstall(a mcpServerArgs) (MCPServerInstall, []string, error) {
 	seen := map[string]bool{}
 	for _, header := range a.Headers {
 		header = strings.TrimSpace(header)
-		if strings.Contains(header, "=") {
-			return MCPServerInstall{}, nil, errors.New("mcp_server add: headers takes header " + errValueNotName)
-		}
 		key, err := mcp.HeaderEnvKey(header)
 		if err != nil {
-			return MCPServerInstall{}, nil, fmt.Errorf("mcp_server add: %w", err)
+			// Not echoed: what fails here is often a value typed after the name.
+			return MCPServerInstall{}, nil, errors.New("mcp_server add: each header is an HTTP field name " +
+				"(no space, colon, = or underscore); " + errValueNotName)
 		}
 		if seen[strings.ToLower(header)] {
 			return MCPServerInstall{}, nil, fmt.Errorf("mcp_server add: header %s is given twice", header)
@@ -100,14 +99,17 @@ func stdioInstall(a mcpServerArgs) (MCPServerInstall, []string, error) {
 	}
 	req := MCPServerInstall{Name: a.Name, Command: command, Args: args, Box: true}
 	var shown []string
+	seen := map[string]bool{}
 	for _, name := range a.Env {
 		name = strings.TrimSpace(name)
-		if strings.Contains(name, "=") {
-			return MCPServerInstall{}, nil, errors.New("mcp_server add: env takes variable " + errValueNotName)
-		}
 		if !envNamePattern.MatchString(name) {
-			return MCPServerInstall{}, nil, fmt.Errorf("mcp_server add: %q is not an environment variable name", name)
+			// Not echoed: what fails here is often a value typed after the name.
+			return MCPServerInstall{}, nil, errors.New("mcp_server add: each env entry is an environment variable name; " + errValueNotName)
 		}
+		if seen[name] {
+			return MCPServerInstall{}, nil, fmt.Errorf("mcp_server add: env %s is given twice", name)
+		}
+		seen[name] = true
 		req.Env = append(req.Env, name+"=")
 		shown = append(shown, name)
 	}
@@ -147,7 +149,7 @@ func emptyRowsReply(name string, probe *mcp.ProbeResult, empty []string) string 
 	case probe.OK:
 		fmt.Fprintf(&b, " It answered with %d tools.", probe.ToolCount)
 	default:
-		fmt.Fprintf(&b, " Its first check failed: %s.", strings.TrimSpace(probe.Err))
+		fmt.Fprintf(&b, " Its first check failed: %s.", mcp.RedactSecrets(strings.TrimSpace(probe.Err)))
 	}
 	if len(empty) > 0 {
 		fmt.Fprintf(&b, "\nStored EMPTY, for the operator to fill: %s. Its tools fail until they are filled. "+

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -82,20 +83,21 @@ func (t *MCPServerTool) removableServer(name string) (mcp.ManagedServer, error) 
 	return server, nil
 }
 
+// mcpRemoveDigest pins the whole definition the card stands for: launch, runtime and the names
+// of the credentials it deletes. Values stay out: the card never shows them.
 func mcpRemoveDigest(name string, s mcp.ManagedServer) string {
-	return approvalDigest("remove", name, s.URL, s.Command, strings.Join(s.Args, "\x00"))
+	keys := make([]string, 0, len(s.Env))
+	for _, entry := range s.Env {
+		key, _, _ := strings.Cut(entry, "=")
+		keys = append(keys, key)
+	}
+	slices.Sort(keys)
+	return approvalDigest("remove", name, s.URL, s.Command, strings.Join(s.Args, "\x00"),
+		s.Type, s.Runtime.Kind, strings.Join(keys, "\x00"))
 }
 
 // mcpRemoveQuestion is the card approvaltext's MCPRemoveKey line card reads, line by line.
 func mcpRemoveQuestion(name string, s mcp.ManagedServer, digest string) string {
-	runs := strconv.Quote(s.URL)
-	if s.URL == "" {
-		argv := make([]string, 0, 1+len(s.Args))
-		for _, arg := range append([]string{s.Command}, s.Args...) {
-			argv = append(argv, strconv.Quote(arg))
-		}
-		runs = strings.Join(argv, " ")
-	}
 	credentials := "none"
 	if names := credentialNames(s); len(names) > 0 {
 		credentials = strings.Join(names, ", ")
@@ -103,7 +105,7 @@ func mcpRemoveQuestion(name string, s mcp.ManagedServer, digest string) string {
 	return strings.Join([]string{
 		"Approve MCP server removal?",
 		"server: " + strconv.Quote(name),
-		"runs: " + runs,
+		"runs: " + strconv.Quote(shownLaunch(s)),
 		"credentials deleted: " + credentials,
 		"sha256: " + digest,
 	}, "\n")

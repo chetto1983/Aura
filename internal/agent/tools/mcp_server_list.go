@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"net/url"
 	"slices"
 	"strings"
 
@@ -28,12 +29,8 @@ func (t *MCPServerTool) list(ctx context.Context) (ToolResult, error) {
 }
 
 func writeServerLine(b *strings.Builder, name string, s mcp.ManagedServer, mounted, removable bool) {
-	runs := s.URL
-	if runs == "" {
-		runs = strings.Join(append([]string{s.Command}, s.Args...), " ")
-	}
 	_, trust, _ := mcp.Classify(s)
-	fmt.Fprintf(b, "- %s: %s", name, runs)
+	fmt.Fprintf(b, "- %s: %s", name, shownLaunch(s))
 	if mcp.IsBoxRuntime(s) {
 		b.WriteString(" (in the box)")
 	}
@@ -42,6 +39,41 @@ func writeServerLine(b *strings.Builder, name string, s mcp.ManagedServer, mount
 		fmt.Fprintf(b, "; credentials: %s", strings.Join(keys, ", "))
 	}
 	b.WriteString("\n")
+}
+
+// shownLaunch is where a server runs, without a credential its launch line may carry, which the
+// cockpit board never shows either: a URL as its scheme and host, and a command up to its
+// package, any URL among those arguments likewise, the arguments after it counted.
+func shownLaunch(s mcp.ManagedServer) string {
+	if s.URL != "" {
+		return shownURL(s.URL)
+	}
+	shown := []string{s.Command}
+	for i, arg := range s.Args {
+		if u, err := url.Parse(arg); err == nil && u.Scheme != "" && u.Host != "" {
+			arg = shownURL(arg)
+		}
+		shown = append(shown, mcp.RedactSecrets(arg))
+		if !strings.HasPrefix(arg, "-") && (i == 0 || !strings.HasPrefix(s.Args[i-1], "--")) {
+			if rest := len(s.Args) - i - 1; rest > 0 {
+				shown = append(shown, fmt.Sprintf("… (%d more arguments)", rest))
+			}
+			break
+		}
+	}
+	return strings.Join(shown, " ")
+}
+
+func shownURL(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" {
+		return "(a URL)"
+	}
+	shown := u.Scheme + "://" + u.Host
+	if strings.Trim(u.Path, "/") != "" || u.RawQuery != "" {
+		shown += "/…"
+	}
+	return shown
 }
 
 // credentialNames names each stored Env key as the cockpit shows it: a remote server's as the

@@ -96,6 +96,15 @@ func TestMCPServerSearchRegistryFailure(t *testing.T) {
 	}
 }
 
+func TestRegistryClientFollowsNoRedirect(t *testing.T) {
+	elsewhere := registryServer(t, http.StatusOK, mapsRegistryAnswer, nil)
+	srv := httptest.NewServer(http.RedirectHandler(elsewhere.URL+"/v0/servers", http.StatusFound))
+	t.Cleanup(srv.Close)
+	if got, err := NewRegistryClient(srv.URL, srv.Client()).Search(context.Background(), "maps", 10); err == nil || !strings.Contains(err.Error(), "HTTP 302") {
+		t.Fatalf("Search = %v, %v; want the redirect refused", got, err)
+	}
+}
+
 func TestMCPServerSearchUnobservedAndEmpty(t *testing.T) {
 	srv := registryServer(t, http.StatusOK, `{"servers":[]}`, nil)
 	tool := &MCPServerTool{Backend: newFakeMCPServerBackend(), Registry: NewRegistryClient(srv.URL, srv.Client())}

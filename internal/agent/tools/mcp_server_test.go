@@ -121,7 +121,7 @@ func TestMCPServerAddRefusals(t *testing.T) {
 		{"http", `{"action":"add","name":"x","url":"http://example.com/mcp"}`, "https"},
 		{"no name", `{"action":"add","url":"` + mapsURL + `"}`, "name"},
 		{"no url", `{"action":"add","name":"x"}`, "url"},
-		{"bad header", `{"action":"add","name":"x","url":"` + mapsURL + `","headers":["X_Key"]}`, "X_Key"},
+		{"bad header", `{"action":"add","name":"x","url":"` + mapsURL + `","headers":["X_Key"]}`, "HTTP field name"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			backend := newFakeMCPServerBackend()
@@ -206,7 +206,7 @@ func TestMCPServerList(t *testing.T) {
 		if err != nil {
 			t.Fatalf("list: %v", err)
 		}
-		for _, s := range []string{"maps", mapsURL, "X-Goog-Api-Key", "Bearer", "time", "uvx mcp-server-time", "TZ", "box"} {
+		for _, s := range []string{"maps", "https://mapstools.googleapis.com/…", "X-Goog-Api-Key", "Bearer", "time", "uvx mcp-server-time", "TZ", "box"} {
 			if !strings.Contains(res.Preview, s) {
 				t.Errorf("list lacks %q:\n%s", s, res.Preview)
 			}
@@ -278,7 +278,9 @@ func TestMCPServerAddStdio(t *testing.T) {
 func TestMCPServerAddStdioRefusals(t *testing.T) {
 	for _, tc := range []struct{ name, args, want, absent string }{
 		{"value in env", `{"action":"add","name":"x","runtime_hint":"npx","package":"p","env":["TOKEN=abc"]}`, "names only", "abc"},
-		{"bad env name", `{"action":"add","name":"x","runtime_hint":"npx","package":"p","env":["1BAD"]}`, "1BAD", ""},
+		{"bad env name", `{"action":"add","name":"x","runtime_hint":"npx","package":"p","env":["1BAD"]}`, "environment variable name", ""},
+		{"value after a space", `{"action":"add","name":"x","runtime_hint":"npx","package":"p","env":["TOKEN abc"]}`, "names only", "abc"},
+		{"duplicate env", `{"action":"add","name":"x","runtime_hint":"npx","package":"p","env":["A","A"]}`, "twice", ""},
 		{"url and package", `{"action":"add","name":"x","url":"` + mapsURL + `","runtime_hint":"npx","package":"p"}`, "not both", ""},
 		{"docker", `{"action":"add","name":"x","runtime_hint":"docker","package":"p"}`, "npx or uvx", ""},
 	} {
@@ -332,7 +334,7 @@ func TestMCPServerReviewRemoveCard(t *testing.T) {
 	if !review.Needed || review.Presentation.Key != "approval.mcp.remove" {
 		t.Fatalf("review = %#v", review)
 	}
-	for _, s := range []string{`server: "maps-aura-misura"`, `runs: "` + mapsURL + `"`, "credentials deleted: header X-Goog-Api-Key"} {
+	for _, s := range []string{`server: "maps-aura-misura"`, `runs: "https://mapstools.googleapis.com/…"`, "credentials deleted: header X-Goog-Api-Key"} {
 		if !strings.Contains(review.Question, s) {
 			t.Errorf("card lacks %q:\n%s", s, review.Question)
 		}
@@ -410,5 +412,78 @@ func TestMCPServerRemoveRefusedUnobserved(t *testing.T) {
 	_, err := runMCPServer(t, tool, ctx, mcpOperator, string(review.ExecuteArgs))
 	if _, ok := errors.AsType[*OperatorRequiredError](err); !ok || len(backend.removes) != 0 {
 		t.Fatalf("err = %v, removes %v", err, backend.removes)
+	}
+}
+
+func TestMCPServerAddRefusesValueAfterSeparator(t *testing.T) {
+	for _, header := range []string{"X-Goog-Api-Key: AIzaSECRET", "Bearer AIzaSECRET"} {
+		backend := newFakeMCPServerBackend()
+		args, _ := json.Marshal(map[string]any{"action": "add", "name": "x", "url": mapsURL, "headers": []string{header}})
+		_, err := runMCPServer(t, &MCPServerTool{Backend: backend}, context.Background(), mcpOperator, string(args))
+		if err == nil || !strings.Contains(err.Error(), "names only") || strings.Contains(err.Error(), "AIzaSECRET") || len(backend.installs) != 0 {
+			t.Errorf("%q: err = %v, installs %v", header, err, backend.installs)
+		}
+	}
+}
+
+// A credential the operator put in a launch line, not in env, is the cockpit's to hide too: the
+// board shows neither URL nor args, so list and the removal card show where a server runs, not
+// the secret in it.
+func TestMCPServerHidesCredentialsInLaunch(t *testing.T) {
+	backend := newFakeMCPServerBackend()
+	backend.servers["pg"] = mcp.ManagedServer{Command: "npx", Args: []string{"-y", "@modelcontextprotocol/server-postgres", "postgresql://app:PGSECRET@db/app"}}
+	backend.servers["zap"] = mcp.ManagedServer{URL: "https://actions.zapier.com/mcp/ZAPSECRET/sse?api_key=QUERYSECRET"}
+	backend.servers["git"] = mcp.ManagedServer{Command: "uvx", Args: []string{"--from", "git+https://tok:GITSECRET@github.com/o/r", "srv"}}
+	for name := range backend.servers {
+		backend.removable[name] = true
+	}
+	tool := &MCPServerTool{Backend: backend}
+	res, err := runMCPServer(t, tool, context.Background(), mcpOperator, `{"action":"list"}`)
+	if err != nil {
+		t.Fatalf("list: %v", err)
+	}
+	texts := map[string]string{"list": res.Preview}
+	for name := range backend.servers {
+		texts["card "+name] = reviewMCPRemove(t, tool, `{"action":"remove","name":"`+name+`"}`).Question
+	}
+	for where, text := range texts {
+		for _, secret := range []string{"PGSECRET", "ZAPSECRET", "QUERYSECRET", "GITSECRET"} {
+			if strings.Contains(text, secret) {
+				t.Errorf("%s leaks %s:\n%s", where, secret, text)
+			}
+		}
+	}
+	for _, s := range []string{"@modelcontextprotocol/server-postgres", "https://actions.zapier.com", "github.com"} {
+		if !strings.Contains(res.Preview, s) {
+			t.Errorf("list lacks %q:\n%s", s, res.Preview)
+		}
+	}
+}
+
+func TestMCPServerAddRedactsProbeError(t *testing.T) {
+	backend := newFakeMCPServerBackend()
+	backend.probe = &mcp.ProbeResult{OK: false, Err: "401: Authorization: Bearer LEAKEDTOKEN"}
+	res, err := runMCPServer(t, &MCPServerTool{Backend: backend}, context.Background(), mcpOperator,
+		`{"action":"add","name":"x","url":"`+mapsURL+`","bearer":true}`)
+	if err != nil || strings.Contains(res.Preview, "LEAKEDTOKEN") {
+		t.Fatalf("reply = %q, %v", res.Preview, err)
+	}
+}
+
+// The card's credentials line is pinned with the rest: a server re-added under the same name and
+// launch but with other credentials, or another runtime, is not the one the card showed.
+func TestMCPServerRemoveDigestPinsCredentialsAndRuntime(t *testing.T) {
+	base := mcp.ManagedServer{Command: "npx", Args: []string{"-y", "p"}, Env: []string{"A=1"}}
+	moreKeys := base
+	moreKeys.Env = []string{"A=1", "B=2"}
+	inBox := base
+	inBox.Runtime = mcp.ManagedRuntime{Kind: mcp.RuntimeKindBox}
+	newValue := base
+	newValue.Env = []string{"A=changed"}
+	if mcpRemoveDigest("p", base) == mcpRemoveDigest("p", moreKeys) || mcpRemoveDigest("p", base) == mcpRemoveDigest("p", inBox) {
+		t.Fatal("the digest must change with the credential names and the runtime")
+	}
+	if mcpRemoveDigest("p", base) != mcpRemoveDigest("p", newValue) {
+		t.Fatal("a changed value must not change the digest: the card never shows values")
 	}
 }
