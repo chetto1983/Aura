@@ -385,6 +385,19 @@ Plan: `docs/superpowers/plans/2026-12-13-outlook-sends-over-smtp.md`.
   - **The fix.** `v0.27.0-aura.4` (`16f77b05`, `9c3c233a`) matches the copy to the local row by that header, exactly and within the same account, through Gofer's existing reconciliation of a provider copy with its local row.
   - **Checked live.** Aura `3cf60223e` runs it on the VM. A third send (`sent` on the first attempt, no fallback) left **one** Sent row: the local row, now carrying Microsoft's remote id. The message reached Gmail.
   - **Cleanup.** Both later test messages were deleted for good after the checks, with the operator's yes.
+- **The plan's close (`v0.27.0-aura.5`, Aura `ff3e2b952`).** The final review's fixes are live:
+  - the consent asks for `SMTP.Send` only from the "needs permission" button, or when the grant already holds it;
+  - Graph is used only when Microsoft answers 5.7.139 (SMTP AUTH off for the tenant).
+
+  A fourth send went from Outlook to Gmail with a Bcc to Outlook itself:
+  - `sent` on the first attempt, with no fallback.
+  - One Sent row, adopted by Microsoft's copy, still listing the Bcc.
+  - Gmail's copy carries no Bcc.
+  - A reply from Gmail, answering the Message-ID Gmail received, landed in Outlook in the same conversation as the sent message.
+
+  Once the self-Bcc copy reached Outlook's inbox, Posta merged it into the same row and the row's recipients lost the Bcc; the stored original still has it. Gofer already merges copies by Message-ID, so this does not come from the SMTP change.
+
+  A bulk delete given the same message in two folders deleted one copy; a second call deleted the other. That is Gofer's existing per-message dedupe. All five test rows were then deleted for good, with the operator's yes.
 - **An IMAP account's IDLE on `[Gmail]/Sent Mail` fails** with `NONEXISTENT`, and Gofer keeps retrying it. A mailbox in another language names that folder differently. This is unrelated to SMTP and goes in the ledger.
 
 ### What this does not prove
