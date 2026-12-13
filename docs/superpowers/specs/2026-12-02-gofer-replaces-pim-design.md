@@ -320,6 +320,50 @@ Aura's catalogue, edited in the cockpit as now; each label is one Gofer tag of t
 "Orari" tabs stay Aura's too. Whether some of this later moves onto Gofer's own rules engine
 (`internal/mailrules`) is looked at in plan 3, not assumed.
 
+**Amended 2026-12-13: Gofer's rules engine sorts, and the tags carry no `Aura/` prefix
+(operator).** This rests on a reading of the fork's code at `15f287bb`, not on a live run.
+- **What Gofer's engine does.**
+  - Conditions on from, to, cc, recipients, subject, `List-Id`, folder and flag colour, with
+    contains, is, starts with, ends with and regular expressions. Conditions are ANDed in groups,
+    and the groups are ORed.
+  - Actions: move, archive, trash, spam, mark read, star, flag colour and `label`. `label` queues
+    the same provider mutation as any other tag change.
+  - Rules run on the server when the mail arrives, with no browser open, on Gmail, Outlook, IMAP
+    and JMAP. They can also run on demand over mail already there, and every run is logged.
+    (`internal/models/mail_rule.go`, `internal/storage/mail_rules_apply.go`,
+    `internal/mail/mail_rules.go`.)
+- **What it lacks.**
+  - No model of any kind.
+  - No time of day, alert, digest or push tied to a rule.
+  - No condition on the body, on headers such as `Importance` or authentication results, or on
+    "the person has written to this sender".
+  - No MCP tool or API route for rules: only the session-authenticated settings UI
+    (`/api/settings/rules/*`).
+  - Rules stay inside Gofer: they are not pushed to Gmail filters, Outlook rules or Sieve.
+- **The split.**
+  - The person's fixed rules move to Gofer's engine and are edited in Posta's settings.
+  - The tier and label tags are named `Ora`, `Oggi`, `Dopo` and the label's own name, with no
+    `Aura/` namespace.
+  - Aura keeps only what the engine cannot do: the ladder's rungs it cannot express (authentication
+    failed, written to, provider category and importance, invitation), the decision model for
+    mail no rule tagged (written through `tag_messages`), the alert cap, the "Orari" hours and the
+    digest.
+  - The cockpit's "Regole" tab goes away. The rules in `aura.pim_watch_rules` (sender or domain to
+    tier and/or label) move to Gofer once, and any rule that Gofer's conditions cannot express is
+    listed to the person before the move.
+- **Open for plan 3:**
+  - **Learned rules.** Today two corrections of the same sender, outside one 15-minute burst,
+    write a rule by themselves (`internal/pimwatch/service_rules.go`). With no rules API in Gofer,
+    Aura cannot write that rule. Plan 3 chooses between giving the fork an MCP or `/admin` route
+    for rules (an upstream PR candidate) and dropping the learning.
+  - **Mail a rule tagged.** How the watch recognises it, so the decision model leaves it alone: a
+    tier tag already present in `/admin/changes` is the first candidate.
+  - **Name clashes.** A name that collides with a label or category the person already has.
+
+Does not prove: that every rule in `aura.pim_watch_rules` on the VM fits Gofer's conditions (not
+counted yet), how fast a `label` action reaches Gmail and Outlook, or that an Outlook category
+can be created, which needs `MailboxSettings.ReadWrite` (6b).
+
 Calendar verdicts stay in Aura: Gofer tags attach to messages only. "Apri la giornata" stays in
 the cockpit until plan 5 brings the mail inside Aura, then becomes the mail view filtered by the
 day's tags.
