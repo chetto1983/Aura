@@ -380,7 +380,11 @@ Plan: `docs/superpowers/plans/2026-12-13-outlook-sends-over-smtp.md`.
 ### Findings
 
 - **Outlook mail from Posta is delivered again.** On 2026-12-12, every Graph path bounced with `550 5.7.501 AS(130)`. Over SMTP, the same account's mail reaches Gmail.
-- **Exchange gives an SMTP submission a new `Message-ID`**, so Posta cannot match its local Sent row to Microsoft's copy, and the Sent view shows the message twice. Only one message left the account. The fix is the next commit on the fork, before the upstream PR.
+- **Exchange gives an SMTP submission a new `Message-ID`**, so Posta cannot match its local Sent row to Microsoft's copy, and the Sent view shows the message twice. Only one message left the account.
+  - **The header Exchange keeps.** A second `[aura-misura]` send measured it. Microsoft's copy carries `X-Microsoft-Original-Message-ID: <…@gofer>`, equal to Posta's local Message-ID.
+  - **The fix.** `v0.27.0-aura.4` (`16f77b05`, `9c3c233a`) matches the copy to the local row by that header, exactly and within the same account, through Gofer's existing reconciliation of a provider copy with its local row.
+  - **Checked live.** Aura `3cf60223e` runs it on the VM. A third send (`sent` on the first attempt, no fallback) left **one** Sent row: the local row, now carrying Microsoft's remote id. The message reached Gmail.
+  - **Cleanup.** Both later test messages were deleted for good after the checks, with the operator's yes.
 - **An IMAP account's IDLE on `[Gmail]/Sent Mail` fails** with `NONEXISTENT`, and Gofer keeps retrying it. A mailbox in another language names that folder differently. This is unrelated to SMTP and goes in the ledger.
 
 ### What this does not prove
