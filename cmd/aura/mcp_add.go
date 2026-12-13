@@ -9,13 +9,14 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"golang.org/x/net/http/httpguts"
 
 	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/mcp"
 )
 
 const mcpAddUsage = "usage: aura mcp add <name> [--env KEY=VALUE] [--disabled] " +
-	"(--url URL | [--trust local] [--box [--init-timeout SECONDS]] -- <command> [args...])"
+	"(--url URL [--header \"Name: value\"] | [--trust local] [--box [--init-timeout SECONDS]] -- <command> [args...])"
 
 func mcpAdd(ctx context.Context, pool *pgxpool.Pool, args []string, out io.Writer) error {
 	name, server, err := parseMCPAddArgs(args)
@@ -75,6 +76,7 @@ func parseMCPAddArgs(args []string) (string, mcp.ManagedServer, error) {
 		Trust:   mcp.ManagedTrust{Class: mcp.TrustBlocked},
 	}
 	rest := args[1:]
+	headers := false
 	for len(rest) > 0 {
 		flag := rest[0]
 		rest = rest[1:]
@@ -92,6 +94,8 @@ func parseMCPAddArgs(args []string) (string, mcp.ManagedServer, error) {
 		case "--box":
 			server.Runtime.Kind = mcp.RuntimeKindBox
 			continue
+		case "--header":
+			headers = true
 		case "--env", "--trust", "--init-timeout", "--url":
 		default:
 			return "", mcp.ManagedServer{}, fmt.Errorf("unknown mcp add option %q", flag)
@@ -105,7 +109,7 @@ func parseMCPAddArgs(args []string) (string, mcp.ManagedServer, error) {
 			return "", mcp.ManagedServer{}, err
 		}
 	}
-	if err := checkMCPAddShape(server); err != nil {
+	if err := checkMCPAddShape(server, headers); err != nil {
 		return name, server, err
 	}
 	return name, server, mcp.RefuseIgnoredRemoteEnv(name, server)
@@ -116,6 +120,7 @@ var mcpAddValueName = map[string]string{
 	"--trust":        "local",
 	"--init-timeout": "a number of seconds",
 	"--url":          "a URL",
+	"--header":       `"Name: value"`,
 }
 
 func setMCPAddValue(server *mcp.ManagedServer, flag, value string) error {
@@ -139,14 +144,34 @@ func setMCPAddValue(server *mcp.ManagedServer, flag, value string) error {
 	case "--url":
 		server.URL = strings.TrimSpace(value)
 		server.Type = mcp.ServerTypeStreamableHTTP
+	case "--header":
+		entry, err := headerEnvEntry(value)
+		if err != nil {
+			return err
+		}
+		server.Env = append(server.Env, entry)
 	}
 	return nil
 }
 
+// headerEnvEntry stores "Name: value" as the env entry httpAuthFromEnv sends. A name with "_" is
+// refused: a stored "_" is sent as "-", so the header would not go out as typed.
+func headerEnvEntry(value string) (string, error) {
+	name, val, ok := strings.Cut(value, ":")
+	name = strings.TrimSpace(name)
+	if !ok || strings.Contains(name, "_") || !httpguts.ValidHeaderFieldName(name) {
+		return "", fmt.Errorf(`--header value %q must be "Name: value", with an HTTP header name `+
+			"(no space, colon or underscore)", value)
+	}
+	return "MCP_HEADER_" + name + "=" + strings.TrimSpace(val), nil
+}
+
 // checkMCPAddShape refuses a mix of the two shapes. The stdio-only flags would otherwise be
 // stored on an HTTP server, where nothing reads them.
-func checkMCPAddShape(server mcp.ManagedServer) error {
+func checkMCPAddShape(server mcp.ManagedServer, headers bool) error {
 	switch {
+	case headers && server.URL == "":
+		return fmt.Errorf("mcp add: --header applies to a --url server, not to a stdio command")
 	case server.URL == "" && server.Command == "":
 		return errors.New(mcpAddUsage)
 	case server.URL != "" && server.Command != "":

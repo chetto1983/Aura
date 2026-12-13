@@ -3,6 +3,8 @@ package mcp
 import (
 	"fmt"
 	"strings"
+
+	"golang.org/x/net/http/httpguts"
 )
 
 // remote_env.go refuses an Env key a remote server would never use. A stdio server is a
@@ -38,9 +40,10 @@ type RemoteEnvIgnoredError struct {
 }
 
 func (e *RemoteEnvIgnoredError) Error() string {
-	return fmt.Sprintf("MCP server %q is remote, so %s would never be sent. "+
-		`A remote server reads only MCP_HEADER_<NAME> (sent as the HTTP header NAME, with "_" as "-": `+
-		"MCP_HEADER_X_GOOG_API_KEY is sent as X-Goog-Api-Key), MCP_BEARER_TOKEN and the MCP_OAUTH_* settings.",
+	return fmt.Sprintf("MCP server %q is remote, so %s is never sent. "+
+		`A remote server sends only HTTP headers (Governance → Server MCP → "Modifica ambiente" → Header HTTP, `+
+		`or aura mcp add --header "Name: value"), a Bearer token and the MCP_OAUTH_* settings, `+
+		"and a header name is an HTTP field name: no space, colon or underscore.",
 		e.Server, e.Key)
 }
 
@@ -60,8 +63,10 @@ func RefuseIgnoredRemoteEnv(name string, server ManagedServer) error {
 }
 
 func readsRemoteEnvKey(key string) bool {
+	// A stored "_" is sent as "-" (httpAuthFromEnv), the shape rows written before headers were
+	// named as typed still have.
 	if header, ok := strings.CutPrefix(key, envHeaderPrefix); ok {
-		return header != ""
+		return httpguts.ValidHeaderFieldName(strings.ReplaceAll(header, "_", "-"))
 	}
 	if key == envBearerToken {
 		return true

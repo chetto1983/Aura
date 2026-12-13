@@ -63,7 +63,7 @@ func withoutRefusalWatch(ctx context.Context) context.Context {
 // identity that has not signed in to an OAuth server is not an operator's credential: its error
 // already names `aura mcp login`, and a static token set by the operator would replace every
 // identity's own sign-in.
-func RefusalError(err error, r Refusal) error {
+func RefusalError(server string, err error, r Refusal) error {
 	if errors.Is(err, ErrOAuthAuthorizationRequired) {
 		return err
 	}
@@ -71,9 +71,9 @@ func RefusalError(err error, r Refusal) error {
 	if r.Text != "" {
 		quoted = `"` + r.Text + `" `
 	}
-	return fmt.Errorf("the server refused the call (HTTP %d): %sIts credentials are set by an operator in "+
-		`Governance → Server MCP → "Modifica ambiente", as MCP_HEADER_<NAME> (an HTTP header) or `+
-		"MCP_BEARER_TOKEN; Aura cannot change them. (%w)", r.Status, quoted, err)
+	return fmt.Errorf("the server refused the call (HTTP %d): %sIts credential is set by an operator in "+
+		`Governance → Server MCP → %q → "Modifica ambiente", as an HTTP header or a Bearer token; `+
+		"Aura cannot change it. (%w)", r.Status, quoted, server, err)
 }
 
 type refusalRoundTripper struct{ base http.RoundTripper }

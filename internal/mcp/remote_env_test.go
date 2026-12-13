@@ -24,6 +24,7 @@ func TestRefuseIgnoredRemoteEnv(t *testing.T) {
 		envOAuthRedirectURL + "=https://aura.example/cb",
 		envOAuthDisabled + "=true",
 		" " + envOAuthScopes + " =x",
+		"MCP_HEADER_X-Goog-Api-Key=x",
 	}
 	for _, entry := range accepted {
 		if err := RefuseIgnoredRemoteEnv("maps", remote(entry)); err != nil {
@@ -37,6 +38,8 @@ func TestRefuseIgnoredRemoteEnv(t *testing.T) {
 		"NOEQUALS":              "NOEQUALS",
 		"MCP_BEARER_TOKEN":      "MCP_BEARER_TOKEN",
 		"MCP_HEADER_X_KEY":      "MCP_HEADER_X_KEY",
+		"MCP_HEADER_X Goog=x":   "MCP_HEADER_X Goog",
+		"MCP_HEADER_X:Goog=x":   "MCP_HEADER_X:Goog",
 	}
 	for entry, key := range refused {
 		err := RefuseIgnoredRemoteEnv("maps", remote("MCP_BEARER_TOKEN=x", entry))
@@ -47,8 +50,8 @@ func TestRefuseIgnoredRemoteEnv(t *testing.T) {
 		if ignored.Server != "maps" || ignored.Key != key {
 			t.Errorf("%s: got server %q key %q, want maps %q", entry, ignored.Server, ignored.Key, key)
 		}
-		if !strings.Contains(err.Error(), "MCP_HEADER_X_GOOG_API_KEY is sent as X-Goog-Api-Key") {
-			t.Errorf("%s: message %q does not show the header convention", entry, err)
+		if !strings.Contains(err.Error(), `aura mcp add --header "Name: value"`) {
+			t.Errorf("%s: message %q does not say how to send a header", entry, err)
 		}
 	}
 
@@ -61,9 +64,10 @@ func TestRefuseIgnoredRemoteEnv(t *testing.T) {
 func TestRemoteEnvIgnoredErrorWording(t *testing.T) {
 	t.Parallel()
 	err := &RemoteEnvIgnoredError{Server: "maps", Key: "GOOGLE_MAPS_API_KEY"}
-	want := `MCP server "maps" is remote, so GOOGLE_MAPS_API_KEY would never be sent. ` +
-		`A remote server reads only MCP_HEADER_<NAME> (sent as the HTTP header NAME, with "_" as "-": ` +
-		`MCP_HEADER_X_GOOG_API_KEY is sent as X-Goog-Api-Key), MCP_BEARER_TOKEN and the MCP_OAUTH_* settings.`
+	want := `MCP server "maps" is remote, so GOOGLE_MAPS_API_KEY is never sent. ` +
+		`A remote server sends only HTTP headers (Governance → Server MCP → "Modifica ambiente" → Header HTTP, ` +
+		`or aura mcp add --header "Name: value"), a Bearer token and the MCP_OAUTH_* settings, ` +
+		`and a header name is an HTTP field name: no space, colon or underscore.`
 	if err.Error() != want {
 		t.Fatalf("Error() =\n%s\nwant\n%s", err.Error(), want)
 	}

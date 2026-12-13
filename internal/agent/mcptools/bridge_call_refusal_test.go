@@ -64,7 +64,7 @@ func TestABridgedCallCarriesTheServersRefusal(t *testing.T) {
 	if err == nil {
 		t.Fatal("a refused call returned no error")
 	}
-	for _, want := range []string{"HTTP 403", "Permission denied on the service.", "MCP_HEADER_<NAME>", "Modifica ambiente"} {
+	for _, want := range []string{"HTTP 403", "Permission denied on the service.", `"maps"`, "an HTTP header or a Bearer token", "Modifica ambiente"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error %q lacks %q", err, want)
 		}
@@ -76,7 +76,7 @@ func TestABridgedServerErrorIsNotACredentialRefusal(t *testing.T) {
 	if err == nil {
 		t.Fatal("a 500 returned no error")
 	}
-	if strings.Contains(err.Error(), "MCP_HEADER_") {
+	if strings.Contains(err.Error(), "Bearer token") {
 		t.Fatalf("a 500 was explained as a credential refusal: %q", err)
 	}
 }

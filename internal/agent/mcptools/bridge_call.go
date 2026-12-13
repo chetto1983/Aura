@@ -88,7 +88,7 @@ func (b *bridgedTool) Execute(ctx context.Context, raw json.RawMessage) (tools.T
 	}
 	if err != nil {
 		if refusal, ok := refused(); ok {
-			err = mcp.RefusalError(err, refusal)
+			err = mcp.RefusalError(b.srv.name, err, refusal)
 		}
 		observeErr = err
 		if downloadFooter != "" {

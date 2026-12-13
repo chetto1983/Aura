@@ -225,14 +225,16 @@ func mcpWriteResponseFrom(res MCPWriteResult) mcpWriteResponse {
 // sanitized 502 (a backend/FS/DB failure is not the client's fault). The typed sentinels are
 // declared in governance_write_seam.go; the concrete provider returns them.
 func writeMCPWriteError(w http.ResponseWriter, err error) {
-	_, ignored := errors.AsType[*mcp.RemoteEnvIgnoredError](err)
+	ignoredKey, ignored := errors.AsType[*mcp.RemoteEnvIgnoredError](err)
 	switch {
 	case errors.Is(err, ErrMCPServerExists):
 		http.Error(w, "mcp server already exists", http.StatusConflict)
 	case errors.Is(err, ErrMCPServerNotFound):
 		http.Error(w, "mcp server not found", http.StatusNotFound)
 	case ignored:
-		writeJSONStatus(w, http.StatusBadRequest, map[string]string{"error": sanitizeErr(err)})
+		writeJSONStatus(w, http.StatusBadRequest, map[string]string{
+			"error": sanitizeErr(err), "code": "remote_env_ignored", "key": ignoredKey.Key,
+		})
 	default:
 		writeJSONStatus(w, http.StatusBadGateway, map[string]string{"error": sanitizeErr(err)})
 	}

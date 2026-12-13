@@ -429,8 +429,11 @@ func TestMCPWriteErrorMapsAnIgnoredRemoteKeyTo400(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatalf("body %q is not JSON: %v", rec.Body.String(), err)
 	}
-	if body["error"] != SanitizeString(fake.failWith.Error()) || !strings.Contains(body["error"], "GOOGLE_MAPS_API_KEY would never be sent") {
+	if body["error"] != SanitizeString(fake.failWith.Error()) || !strings.Contains(body["error"], "GOOGLE_MAPS_API_KEY is never sent") {
 		t.Fatalf("error = %q, want the refusal's own sentence", body["error"])
+	}
+	if body["code"] != "remote_env_ignored" || body["key"] != "GOOGLE_MAPS_API_KEY" {
+		t.Fatalf("code, key = %q, %q, want remote_env_ignored, GOOGLE_MAPS_API_KEY: the cockpit words it in its own language", body["code"], body["key"])
 	}
 }
 

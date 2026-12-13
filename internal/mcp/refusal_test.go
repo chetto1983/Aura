@@ -202,10 +202,10 @@ func TestRefusalTextShapes(t *testing.T) {
 func TestRefusalErrorWording(t *testing.T) {
 	t.Parallel()
 	base := errors.New(`sending "tools/call": Forbidden`)
-	got := RefusalError(base, Refusal{Status: 403, Text: "Permission denied on the service."})
+	got := RefusalError("maps-aura-misura", base, Refusal{Status: 403, Text: "Permission denied on the service."})
 	want := `the server refused the call (HTTP 403): "Permission denied on the service." ` +
-		`Its credentials are set by an operator in Governance → Server MCP → "Modifica ambiente", ` +
-		`as MCP_HEADER_<NAME> (an HTTP header) or MCP_BEARER_TOKEN; Aura cannot change them. ` +
+		`Its credential is set by an operator in Governance → Server MCP → "maps-aura-misura" → "Modifica ambiente", ` +
+		`as an HTTP header or a Bearer token; Aura cannot change it. ` +
 		`(sending "tools/call": Forbidden)`
 	if got.Error() != want {
 		t.Fatalf("RefusalError =\n%s\nwant\n%s", got, want)
@@ -214,11 +214,15 @@ func TestRefusalErrorWording(t *testing.T) {
 		t.Fatal("RefusalError does not wrap the SDK's error")
 	}
 	signIn := fmt.Errorf(`sending "tools/call": %w`, ErrOAuthAuthorizationRequired)
-	if got := RefusalError(signIn, Refusal{Status: 401}); got != signIn {
+	if got := RefusalError("crm", signIn, Refusal{Status: 401}); got != signIn {
 		t.Fatalf("an identity's missing sign-in was explained as an operator credential: %q", got)
 	}
-	bare := RefusalError(base, Refusal{Status: 401})
-	if !strings.HasPrefix(bare.Error(), "the server refused the call (HTTP 401): Its credentials") {
+	bare := RefusalError("maps", base, Refusal{Status: 401})
+	if !strings.HasPrefix(bare.Error(), "the server refused the call (HTTP 401): Its credential") {
 		t.Fatalf("RefusalError without text = %q", bare)
+	}
+	long := RefusalError("maps-aura-misura", base, Refusal{Status: 403, Text: strings.Repeat("é", refusalTextRunes)})
+	if n := len(long.Error()); n >= 2048 {
+		t.Fatalf("a refusal with the longest text is %d bytes, over the 2048-byte error cap", n)
 	}
 }

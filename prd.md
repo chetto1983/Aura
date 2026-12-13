@@ -5183,6 +5183,11 @@ server is now refused when it is saved, from the cockpit's env edit and install,
 `aura mcp install`. The refusal names the convention. It is checked on the server being written,
 never across the registry, so a stale row cannot block an unrelated write.
 
+Since the same day, the cockpit and the CLI name a header as the vendor does
+(`aura mcp add --header "X-Goog-Api-Key: …"`), stored as `MCP_HEADER_<name>` with the name
+verbatim; a header name is an HTTP field name, with no `_`. A refusal the model reads names the
+server's place in Governance, and the cockpit's 400 carries `code: remote_env_ignored` and `key`.
+
 The same afternoon showed that an env or trust edit never reached the mounted server: it kept the
 declaration it was mounted with until a disable/enable. Both edits now remount a server the runtime
 set would run (`cmd/aura/serve_governance_write.go`).

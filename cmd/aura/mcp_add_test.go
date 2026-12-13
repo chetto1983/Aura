@@ -36,6 +36,18 @@ func TestParseMCPAddArgsReadsBothShapes(t *testing.T) {
 	}
 }
 
+// A remote server's credential is named the way its vendor documents it, the header itself.
+func TestParseMCPAddArgsTakesHeaders(t *testing.T) {
+	_, server, err := parseMCPAddArgs([]string{"maps", "--url", "https://a.test/mcp",
+		"--header", "X-Goog-Api-Key: k", "--header", " X-Aura-Misura :1 "})
+	if err != nil {
+		t.Fatalf("parseMCPAddArgs: %v", err)
+	}
+	if want := []string{"MCP_HEADER_X-Goog-Api-Key=k", "MCP_HEADER_X-Aura-Misura=1"}; !slices.Equal(server.Env, want) {
+		t.Fatalf("Env = %q, want %q", server.Env, want)
+	}
+}
+
 func TestParseMCPAddArgsRefusals(t *testing.T) {
 	for _, tc := range []struct {
 		args []string
@@ -54,7 +66,13 @@ func TestParseMCPAddArgsRefusals(t *testing.T) {
 		{[]string{"x", "--url", "https://a.test", "--box"}, "apply to a stdio server"},
 		{[]string{"x", "--url", "https://a.test", "--trust", "local"}, "apply to a stdio server"},
 		{[]string{"x", "--url", "https://a.test", "--init-timeout", "60"}, "apply to a stdio server"},
-		{[]string{"x", "--url", "https://a.test", "--env", "GOOGLE_MAPS_API_KEY=k"}, "GOOGLE_MAPS_API_KEY would never be sent"},
+		{[]string{"x", "--url", "https://a.test", "--env", "GOOGLE_MAPS_API_KEY=k"}, "GOOGLE_MAPS_API_KEY is never sent"},
+		{[]string{"x", "--url", "https://a.test", "--header"}, `--header requires "Name: value"`},
+		{[]string{"x", "--url", "https://a.test", "--header", "X-Goog-Api-Key"}, "--header"},
+		{[]string{"x", "--url", "https://a.test", "--header", ": k"}, "--header"},
+		{[]string{"x", "--url", "https://a.test", "--header", "X Goog: k"}, "--header"},
+		{[]string{"x", "--url", "https://a.test", "--header", "X_Goog: k"}, "--header"},
+		{[]string{"x", "--header", "X-K: v", "--", "srv"}, "--header"},
 	} {
 		if _, _, err := parseMCPAddArgs(tc.args); err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%q: err = %v, want %q", tc.args, err, tc.want)
