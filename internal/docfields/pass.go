@@ -2,11 +2,13 @@ package docfields
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/chetto1983/aura/internal/arcadedb"
 	"github.com/chetto1983/aura/internal/docfields/rules"
 )
 
@@ -151,8 +153,10 @@ func matchText(doc DocumentText) string {
 	return text
 }
 
-// RunPass suggests values for the documents no pass has read at their current indexed_at, a batch
-// at a time, and marks them read. An identity with nothing indexed costs one schema read.
+// RunPass completes a few batches of the library, then suggests values for the documents no pass
+// has read at their current indexed_at, a batch at a time, and marks them read. A failed batch of
+// the completion does not hold the suggestions back: its error is joined with the pass's, and the
+// next pass tries again. An identity with nothing indexed costs one schema read.
 func (s *Store) RunPass(ctx context.Context, identityID string) (PassResult, error) {
 	c, err := s.tenants.For(ctx, identityID)
 	if err != nil {
@@ -162,6 +166,12 @@ func (s *Store) RunPass(ctx context.Context, identityID string) (PassResult, err
 	if err != nil || !indexed {
 		return PassResult{}, err
 	}
+	completeErr := s.completeLibrary(ctx, identityID)
+	result, err := s.suggestDue(ctx, identityID, c)
+	return result, errors.Join(err, completeErr)
+}
+
+func (s *Store) suggestDue(ctx context.Context, identityID string, c *arcadedb.Client) (PassResult, error) {
 	docs, err := documentsDue(ctx, c, passBatch)
 	if err != nil || len(docs) == 0 {
 		return PassResult{}, err

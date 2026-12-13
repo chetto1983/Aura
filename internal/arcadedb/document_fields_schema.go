@@ -54,6 +54,10 @@ func documentFieldsSchemaStatements() []string {
 		"CREATE INDEX IF NOT EXISTS ON DocumentNote (record_id) NOTUNIQUE",
 		// The note filter searches it with SEARCH_INDEX, as the content search does Passage[text].
 		"CREATE INDEX IF NOT EXISTS ON DocumentNote (text) FULL_TEXT",
+		"CREATE DOCUMENT TYPE DocumentFieldsStamp IF NOT EXISTS",
+		"CREATE PROPERTY DocumentFieldsStamp.id IF NOT EXISTS STRING",
+		"CREATE PROPERTY DocumentFieldsStamp.version IF NOT EXISTS STRING",
+		"CREATE INDEX IF NOT EXISTS ON DocumentFieldsStamp (id) UNIQUE",
 	}
 }
 
@@ -70,7 +74,8 @@ func (c *Client) EnsureDocumentFieldsTypes(ctx context.Context) error {
 }
 
 // EnsureDocumentFieldsTriggers puts the triggers in place once ingest's types exist, and reports
-// whether they are.
+// whether they are. It completes nothing: the rows written before the current triggers are left to
+// CompleteDocumentFields, so the first request after an update does not wait on them.
 func (c *Client) EnsureDocumentFieldsTriggers(ctx context.Context) (bool, error) {
 	rows, err := c.Query(ctx, "SELECT name FROM schema:types WHERE name IN :names",
 		map[string]any{"names": documentFieldsTargets})
@@ -81,9 +86,6 @@ func (c *Client) EnsureDocumentFieldsTriggers(ctx context.Context) (bool, error)
 		return false, nil
 	}
 	if err := c.ensureDocumentFieldsTriggers(ctx); err != nil {
-		return false, err
-	}
-	if err := c.restampDocumentFields(ctx); err != nil {
 		return false, err
 	}
 	return true, nil

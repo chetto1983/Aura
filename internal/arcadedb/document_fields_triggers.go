@@ -11,21 +11,30 @@ import (
 
 // documentFieldsProjection pairs each property the triggers keep on Passage and IndexedDocument
 // with the DocumentFields column it copies. The _ok columns hold only what the operator set or
-// accepted.
-var documentFieldsProjection = []struct{ stamped, column string }{
-	{"df_type", "type"}, {"df_type_ok", "type_ok"},
-	{"df_counterparty", "counterparty"}, {"df_counterparty_ok", "counterparty_ok"},
-	{"df_date", "document_date"}, {"df_date_ok", "document_date_ok"},
-	{"df_tags", "tags"}, {"df_tags_ok", "tags_ok"},
-	{"df_needs_review", "needs_review"},
+// accepted. The review date is the document's alone: nothing reads it on a passage, and copied
+// there each review would rewrite every passage of the document.
+var documentFieldsProjection = []struct {
+	stamped, column string
+	documentOnly    bool
+}{
+	{"df_type", "type", false}, {"df_type_ok", "type_ok", false},
+	{"df_counterparty", "counterparty", false}, {"df_counterparty_ok", "counterparty_ok", false},
+	{"df_date", "document_date", false}, {"df_date_ok", "document_date_ok", false},
+	{"df_tags", "tags", false}, {"df_tags_ok", "tags_ok", false},
+	{"df_needs_review", "needs_review", false},
+	{"df_reviewed_at", "reviewed_at", true},
 }
+
+// extensionExpression is the lower-cased last extension of file_name, "" when it has none. It
+// answers as today's LIKE '%.<ext>' does for every group, no extension in fileTypeGroups holding a
+// dot. The condition needs its own parentheses inside an UPDATE's SET, and ifnull turns a missing
+// name's null into "", so df_ext IS NULL means only "not computed yet" (probed 2026-12-13 on
+// 26.12.1). Its literals are double-quoted: the body travels inside EXECUTE SQL '...'.
+const extensionExpression = `ifnull(if((file_name.lastIndexOf(".") >= 0), ` +
+	`file_name.subString(file_name.lastIndexOf(".") + 1).toLowerCase(), ""), "")`
 
 // documentFieldsTargets are the indexed types the projection is kept on.
 var documentFieldsTargets = []string{IndexedDocumentType, documentPassageType}
-
-// restampBatch bounds one request of the re-stamp, so a large library is stamped across several
-// requests that each fit the client timeout, and an interrupted pass resumes where it stopped.
-const restampBatch = 500
 
 type documentFieldsTrigger struct{ name, event, onType, code string }
 
@@ -49,15 +58,24 @@ type documentFieldsTrigger struct{ name, event, onType, code string }
 // source_key is there, so the stamp's own UPDATE fires its trigger once more and matches nothing.
 // The stamp names its row as `$record.@rid`: `UPDATE <type> WHERE @rid = $record.@rid` scans the
 // whole type, 11.6 ms against 2.6 ms per row on 5,000 passages (measured 2026-10-18).
+//
+// The extension has triggers of its own on IndexedDocument: it comes from the document's own row,
+// and the stamp writes a row once, so a rename would keep the old extension. They write whenever
+// the stored extension differs from the name's, so their own UPDATE matches nothing.
 func documentFieldsTriggers() []documentFieldsTrigger {
 	fromFields := func(column string) string {
 		return "first((SELECT " + column + " FROM DocumentFields WHERE source_key = $record.source_key))." + column
 	}
 	copyFields := func(column string) string { return "$record." + column }
-	stamp := "UPDATE $record.@rid SET " + projectionSet(fromFields) + " WHERE df_stamped IS NULL AND source_key IS NOT NULL"
-	var triggers []documentFieldsTrigger
+	extension := "UPDATE $record.@rid SET df_ext = " + extensionExpression +
+		" WHERE df_ext IS NULL OR df_ext <> " + extensionExpression
+	triggers := []documentFieldsTrigger{
+		{"df_ext_created_document", "CREATE", IndexedDocumentType, extension},
+		{"df_ext_document", "UPDATE", IndexedDocumentType, extension},
+	}
 	for _, target := range documentFieldsTargets {
 		suffix := strings.ToLower(strings.TrimPrefix(target, "Indexed"))
+		stamp := "UPDATE $record.@rid SET " + projectionSet(target, fromFields) + " WHERE df_stamped IS NULL AND source_key IS NOT NULL"
 		triggers = append(triggers,
 			documentFieldsTrigger{"df_fields_create_" + suffix, "CREATE", DocumentFieldsType, projectionUpdate(target, copyFields, "$record.source_key")},
 			documentFieldsTrigger{"df_fields_delete_" + suffix, "DELETE", DocumentFieldsType, projectionUpdate(target, clearedField, "$record.source_key")},
@@ -83,12 +101,15 @@ func ClearDocumentFields(key string) []string {
 }
 
 func projectionUpdate(target string, value func(column string) string, key string) string {
-	return "UPDATE " + target + " SET " + projectionSet(value) + " WHERE source_key = " + key
+	return "UPDATE " + target + " SET " + projectionSet(target, value) + " WHERE source_key = " + key
 }
 
-func projectionSet(value func(column string) string) string {
+func projectionSet(target string, value func(column string) string) string {
 	items := make([]string, 0, len(documentFieldsProjection)+1)
 	for _, p := range documentFieldsProjection {
+		if p.documentOnly && target != IndexedDocumentType {
+			continue
+		}
 		items = append(items, p.stamped+" = "+value(p.column))
 	}
 	return strings.Join(append(items, "df_stamped = true"), ", ")
@@ -96,9 +117,9 @@ func projectionSet(value func(column string) string) string {
 
 func clearedField(string) string { return "null" }
 
-// documentFieldsStampVersion names the trigger bodies: a record stamped under other bodies is
-// stamped again.
-func documentFieldsStampVersion() string {
+// DocumentFieldsStampVersion names the trigger bodies: a record stamped under other bodies is
+// stamped again, and a library completed under them is completed again.
+func DocumentFieldsStampVersion() string {
 	h := sha256.New()
 	for _, t := range documentFieldsTriggers() {
 		h.Write([]byte(t.name + "\x00" + t.code + "\x00"))
@@ -112,7 +133,12 @@ func documentFieldsStampVersion() string {
 // (services/ingest/arcade.py, the same types) but indexes neither, so the indexes come first, and
 // an index needs its property declared. The three COLUMNAR indexes let the database count the
 // library's types, counterparties and tags while it reads a page (docfields.readLibrary); they too
-// need their property declared, and df_tags is counted item by item.
+// need their property declared, and df_tags is counted item by item. df_ext is declared and left
+// without an index: measured on 128,000 documents, ArcadeDB uses one and every view gets slower.
+//
+// Before it creates or replaces a trigger it deletes the library's mark: the old bodies may have
+// left rows the new ones would write otherwise, as an older Aura's triggers never copied the review
+// date. Deleted first, a stop halfway through the replacement leaves no mark naming new bodies.
 func (c *Client) ensureDocumentFieldsTriggers(ctx context.Context) error {
 	statements := []string{
 		"CREATE PROPERTY " + IndexedDocumentType + ".indexed_at IF NOT EXISTS DATETIME",
@@ -127,6 +153,7 @@ func (c *Client) ensureDocumentFieldsTriggers(ctx context.Context) error {
 		"CREATE PROPERTY "+IndexedDocumentType+".df_type IF NOT EXISTS STRING",
 		"CREATE PROPERTY "+IndexedDocumentType+".df_counterparty IF NOT EXISTS STRING",
 		"CREATE PROPERTY "+IndexedDocumentType+".df_tags IF NOT EXISTS LIST OF STRING",
+		"CREATE PROPERTY "+IndexedDocumentType+".df_ext IF NOT EXISTS STRING",
 		"CREATE INDEX IF NOT EXISTS ON "+IndexedDocumentType+" (df_type) COLUMNAR",
 		"CREATE INDEX IF NOT EXISTS ON "+IndexedDocumentType+" (df_counterparty) COLUMNAR",
 		"CREATE INDEX IF NOT EXISTS ON "+IndexedDocumentType+" (df_tags BY ITEM) COLUMNAR")
@@ -143,6 +170,7 @@ func (c *Client) ensureDocumentFieldsTriggers(ctx context.Context) error {
 	for _, row := range rows {
 		current[fmt.Sprint(row["name"])] = row["actionCode"]
 	}
+	markDeleted := false
 	for _, t := range documentFieldsTriggers() {
 		code, exists := current[t.name]
 		if exists && code == t.code {
@@ -153,6 +181,10 @@ func (c *Client) ensureDocumentFieldsTriggers(ctx context.Context) error {
 		if exists {
 			statements = append([]string{"DROP TRIGGER IF EXISTS " + t.name}, statements...)
 		}
+		if !markDeleted {
+			statements = append([]string{"DELETE FROM " + DocumentFieldsStampType}, statements...)
+			markDeleted = true
+		}
 		for _, statement := range statements {
 			if _, err := c.Command(ctx, statement, nil); err != nil {
 				return fmt.Errorf("arcadedb: ensure trigger %s: %w", t.name, err)
@@ -160,22 +192,4 @@ func (c *Client) ensureDocumentFieldsTriggers(ctx context.Context) error {
 		}
 	}
 	return nil
-}
-
-// restampDocumentFields cascades every record not yet stamped under the current trigger bodies:
-// writing its stamp_version is the change that fires the cascade, since an UPDATE that changes
-// nothing is not written and fires no trigger (measured 2026-10-18 on 26.10.1). Only records are
-// walked: a row of a document with no record needs no stamp, its df_* being null either way.
-func (c *Client) restampDocumentFields(ctx context.Context) error {
-	params := map[string]any{"version": documentFieldsStampVersion()}
-	for {
-		rows, err := c.Command(ctx, fmt.Sprintf("UPDATE DocumentFields SET stamp_version = :version "+
-			"WHERE stamp_version IS NULL OR stamp_version <> :version LIMIT %d", restampBatch), params)
-		if err != nil {
-			return fmt.Errorf("arcadedb: stamp document fields onto the indexed rows: %w", err)
-		}
-		if countUpdated(rows) < restampBatch {
-			return nil
-		}
-	}
 }

@@ -38,6 +38,7 @@ func TestDocumentFieldsTriggersStampCocoIndexWrites(t *testing.T) {
 	if ready, err := c.EnsureDocumentFieldsSchema(ctx); err != nil || !ready {
 		t.Fatalf("after ingest: ready %v, err %v", ready, err)
 	}
+	completeDocumentFields(t, c)
 	assertStamp(t, c, "Passage", "passage_key = 'a#0'", "lbl-fattura", "[lbl-urgente]")
 
 	mergePassage(t, c, "a#1", "chat/a.pdf", "indexed after")
@@ -82,6 +83,7 @@ func TestDocumentFieldsTriggersConverge(t *testing.T) {
 	if ready, err := c.EnsureDocumentFieldsSchema(ctx); err != nil || !ready {
 		t.Fatalf("ready %v, err %v", ready, err)
 	}
+	completeDocumentFields(t, c)
 	assertStamp(t, c, "Passage", "passage_key = 'c#0'", "lbl-y", unset)
 	rows, err := c.Query(ctx, "SELECT name, actionCode FROM schema:triggers", nil)
 	if err != nil {
@@ -120,6 +122,20 @@ func TestDocumentFieldsTriggersStampARowInsertedWithItsKey(t *testing.T) {
 	mustCommand(t, c, "INSERT INTO IndexedDocument SET search_document_id = 'doc-d', source_key = 'chat/d.pdf'")
 	assertStamp(t, c, "Passage", "passage_key = 'd#0'", "lbl-d", unset)
 	assertStamp(t, c, "IndexedDocument", "search_document_id = 'doc-d'", "lbl-d", unset)
+}
+
+// completeDocumentFields drives the completion to its end, as the pass does a batch per tick.
+func completeDocumentFields(t *testing.T, c *Client) {
+	t.Helper()
+	for {
+		done, err := c.CompleteDocumentFields(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if done {
+			return
+		}
+	}
 }
 
 func mustCommand(t *testing.T, c *Client, statement string) {

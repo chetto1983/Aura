@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Every refusal below happens before the store resolves a database: a Store with no resolver
@@ -91,5 +92,26 @@ func TestAffectedReadsTheCount(t *testing.T) {
 		if got := affected(tc.rows); got != tc.want {
 			t.Fatalf("affected(%v) = %d, want %d", tc.rows, got, tc.want)
 		}
+	}
+}
+
+// The completion locks again right after each batch: a release must hand the lock to the edit
+// already waiting, or the edit waits for a second batch.
+func TestLockIdentityHandsOverToTheWaiter(t *testing.T) {
+	const id = "lock-handover"
+	release := lockIdentity(id)
+	edited := make(chan struct{})
+	go func() {
+		unlock := lockIdentity(id)
+		close(edited)
+		unlock()
+	}()
+	time.Sleep(20 * time.Millisecond) // the edit is queued on the lock
+	release()
+	defer lockIdentity(id)()
+	select {
+	case <-edited:
+	default:
+		t.Fatal("the releasing goroutine took the lock back before the edit waiting on it")
 	}
 }

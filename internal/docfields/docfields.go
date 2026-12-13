@@ -36,13 +36,15 @@ type Store struct {
 	ensured map[string]schemaState
 }
 
-// schemaState is how far an identity's database has been prepared.
+// schemaState is how far an identity's database has been prepared: schemaComplete once the
+// library's mark names the current triggers, so every row reads what is stored.
 type schemaState int
 
 const (
 	schemaUnseen schemaState = iota
 	schemaTypes
 	schemaReady
+	schemaComplete
 )
 
 // New builds a Store over the tenant resolver. It performs no I/O.
@@ -59,11 +61,12 @@ func (s *Store) client(ctx context.Context, identityID string) (*arcadedb.Client
 	if err != nil {
 		return nil, fmt.Errorf("document fields for %s: %w", identityID, err)
 	}
-	if s.state(identityID) == schemaReady {
+	if s.state(identityID) >= schemaReady {
 		return c, nil
 	}
 	defer lockIdentity(identityID)()
 	state := s.state(identityID)
+	from := state
 	if state == schemaUnseen {
 		if err := c.EnsureDocumentFieldsTypes(ctx); err != nil {
 			return nil, err
@@ -79,9 +82,7 @@ func (s *Store) client(ctx context.Context, identityID string) (*arcadedb.Client
 			state = schemaReady
 		}
 	}
-	s.mu.Lock()
-	s.ensured[identityID] = state
-	s.mu.Unlock()
+	s.advance(identityID, from, state)
 	return c, nil
 }
 
@@ -91,17 +92,32 @@ func (s *Store) state(identityID string) schemaState {
 	return s.ensured[identityID]
 }
 
+// advance moves the identity's state from one step to a later one, and leaves a state another
+// caller has already moved alone.
+func (s *Store) advance(identityID string, from, to schemaState) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.ensured[identityID] == from {
+		s.ensured[identityID] = to
+	}
+}
+
 // identityWrites serializes the writes to one identity's records within this process, the only
 // writer: change and carry read a record, alter it and write it back whole, so an operator's edit
 // and the pass's suggestion on the same document must not interleave. Package level, because the
 // file manager, the search and the pass each build their own Store.
+//
+// Each lock is a channel of one slot, not a sync.Mutex, because it hands over in order: a release
+// passes the slot to the oldest waiter. The completion locks again right after each batch, and a
+// sync.Mutex let it win over an edit woken by the release, so the edit waited for a second batch
+// (measured 2026-12-13: 200-230 ms against batches of 110-140 ms).
 var identityWrites sync.Map
 
 func lockIdentity(identityID string) func() {
-	held, _ := identityWrites.LoadOrStore(identityID, &sync.Mutex{})
-	mu := held.(*sync.Mutex)
-	mu.Lock()
-	return mu.Unlock
+	held, _ := identityWrites.LoadOrStore(identityID, make(chan struct{}, 1))
+	slot := held.(chan struct{})
+	slot <- struct{}{}
+	return func() { <-slot }
 }
 
 func invalid(format string, a ...any) error {
