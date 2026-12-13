@@ -106,6 +106,117 @@ The library's total is back to 1. After the purge, six of the documents stayed i
 few minutes while the server already answered "gone" for them. That lag predates this task and is
 not measured here.
 
+## Task 2: previous and next without paging through the list
+
+`GET /api/documents/{id}/neighbors` answers with a document's position and the ids beside it. It
+reads the page the document was opened from first, and looks for the document's own place in the
+list only when it is not there. Code: `97b8ef027`.
+
+### On the bench, twice
+
+`TestNeighborsBench` checks positions 0, 49, 50, the middle and the last in the default view, all
+files and the inbox, opened from their page and from a page far away. Each answer is compared with
+the list. `TestNeighborsSorts` checks four places in six orders, and `TestNeighborsCrowd` has 20
+people opening documents at once. The library is the 128,000-document one of the earlier runs.
+
+**First, on `97b8ef027` alone (2026-12-13):** every position was right, but two of the plan's
+gates were missed.
+- **From its page,** the top of the list cost 0.30 to 0.34 s against 0.65 to 0.82 s for one list,
+  but the middle cost 1.39 s against 1.29, and the last 1.18 s against 0.99.
+- **The own place alone took 1.08 to 1.52 s** in the default view, over the 1.2 s gate. In the inbox
+  it took 5 to 9 s.
+- **20 people at once:** median 9.2 s, no error, no wrong answer.
+
+The operator then had plan 3 done first, which stores a document's extension and review date. The
+task was not reverted.
+
+**Again, on `abe113698`, with plan 3's stored values (2026-12-13, a fresh copy, completed first):**
+- **Every answer is right:** the 15 positions and the 24 places in six orders.
+- **From its page:** 57 to 487 ms, against 360 to 931 ms for one list on the same code. The page's
+  way is now cheaper everywhere.
+- **The own place alone:** 0.31 to 0.36 s in the default view, and 0.09 to 0.36 s in the six orders.
+- **From far away:** 0.27 to 0.97 s.
+- **20 people at once:** median 2.1 s, p95 2.5 s, no error, no wrong answer.
+
+**After the fix wave (`a8959dc06`), on the same completed copy:** every answer is still right. The
+own place takes 0.33 to 0.52 s in the default view and 0.11 to 0.41 s in the other orders; from its
+page 44 to 674 ms. The fix wave compares `indexed_at` in an explicit UTC zone. This run is not a
+clean comparison with the one above: the first opening took 5.4 s, and the container reached its
+memory limit 4,356 times in the first test, with no process killed.
+
+During the completion before these readings, the container reached its memory limit 523 times. The
+kernel reclaimed memory each time, and no process was killed. The earlier runs of plan 3 did not
+record this counter.
+
+**How many requests.** From its page, a document's neighbours take one request to the database, and
+from far away five. A content search adds one: it reads the database's types first, so it takes
+two and six.
+
+### On the lab VM
+
+On `17c532238`, which holds this task and plan 3. 60 `[aura-misura]` documents were indexed in
+48 s, and 10 of them were reviewed.
+- **Crossing a page's edge.** In the operator's Chrome, sorted by name, `p3-51` was opened from page
+  2 of all files. ← led to `p3-50`, on page 1, then → to 51 and 52. The buttons went from 52 back to
+  49 and forward again to 51.
+- **Three reviews in a row.** In the inbox, "Rivisto, salva e avanti" on `p3-02` led to 03, then 04,
+  then 05. Each reviewed document left the list.
+- **A copied link whose sort was changed by hand.** `p3-05`'s link with `sort=-file_name`, opened in
+  a new tab, asked `/neighbors` once and got 200. ← led to `p3-06`, the next one up, since 01 to 04
+  were reviewed.
+- **Every document against the list, by the API.** Four views (all files, all files in the inbox,
+  documents, text in the inbox), in three orders each (name both ways, newest first). For each
+  document, the neighbours were asked with no page, so past position 50 they came from far away.
+  That made 522 checks with 0 differences. The inbox held 47 and its text 22, as the reviews make.
+- **A cleared field is null.** `p3-06` got a counterparty through the document's own edit, and
+  `p3-07` through the bulk edit. Both were then cleared the same ways. `counterparty`,
+  `counterparty_ok` and their `df_` copies on the document went back to null, not `""`. In the whole
+  VM database no type, counterparty or document date, nor their `_ok` and `df_` copies, holds `""`.
+  The code writes null for an empty value (`orNil`, `internal/docfields/script.go`).
+- **Logs.** Nothing from the library or ArcadeDB.
+- **Cleanup.** The documents and the test counterparty were deleted. The library is back to one
+  document, with no record left in the bin.
+
+## Task 3: the counterparty menu with 5,000 names
+
+Measured on 2026-12-13 in headless Chromium on the development host (i7-11850H), with the built
+cockpit and its API mocked by Playwright. There were 5,000 counterparties with Italian company
+names and their counts. Each case was timed ten times, from the click to the first frame with rows
+drawn, and the median is reported. A screenshot of each case shows the rows.
+
+| Case | Before | After `2f270c328` |
+|---|---|---|
+| Opening the filter's menu | 1,527 ms | 49 ms |
+| One letter typed in its search | 120 ms | 23 ms |
+| The same menu in the bar shown while documents are selected | 581 ms | 37 ms |
+| The Counterparties page of Organizzazione, only reported | 1,491 ms | 2,088 ms, unchanged code |
+
+Two of the first three cases were over the plan's 200 ms, so the menu now draws only the rows in
+view: 13 rows in the page instead of 5,001, in both menus. The list stays complete, and so do its
+counts. The search finds names that are not drawn, and a ticked name stays ticked after scrolling
+away and back. The list is one Tab stop: the arrow keys, Home, End and the page keys reach rows that
+are not drawn. Each row tells a screen reader its place and the list's size.
+
+The Organizzazione page still draws all 5,000 rows and opens in about 1.5 to 2 s. The spec promises
+nothing for it, so the operator decides. Its two medians differ by noise: its code did not change.
+
+## The final review
+
+The whole-plan review found no Critical or Important finding and 20 minors. With the minors left
+from the three tasks, all were fixed in `7b89a8c31` (Go) and `a8959dc06` (web). The ones a person
+would notice:
+- **Error messages no longer carry the database's detail.** A refused query could quote the search
+  into the error the page shows and into the agent's log. The list, the neighbours and the bulk
+  selection now return the error without its detail.
+- **The page no longer re-sends a read the database refused** for lack of memory: "Riprova" is
+  there for that.
+- **A whole-filter selection that is cleared and made again** while the first count fails no
+  longer reverts to the old one.
+- **A page turn during select-all** reads the counts again instead of falling back silently.
+
+A scoped re-review approved the fixes. Its one open minor, a test for the error scrubbing on each
+of the three paths, goes with plan 4, which changes the list's search.
+
 ## Not proven here
 
 - Whether a crowd turns pages faster (see above).
@@ -113,4 +224,16 @@ not measured here.
   and the two first reads both count. This was seen once.
 - Step 8's fourth case, a label deleted in another tab while the operator turns pages, was reasoned
   through, not run.
-- Task 2 (previous and next) and Task 3 (the counterparty menu) have not started.
+- **Task 2's single list baseline.** The second bench compares against a list on the same code,
+  which already reads the stored values. Today's list before plan 3 is in the first bench.
+- **A whole-filter edit uses the counts read when the filter was selected.** A value added between
+  that moment and Apply is not removed: by the operator in another tab, or by the background pass
+  that suggests types. A change in the number of documents is caught (409 and a new read); a change
+  of values alone is not. Accepted: the result shows on the page.
+- **The menu on a real machine and with a screen reader.** Task 3 was timed in headless Chromium
+  with a mocked API, which leaves out the time to fetch the 5,000 names. No screen reader was run:
+  only the attributes are tested.
+- **The memory limit reached during a run.** Two runs recorded it, and nothing measures whether it
+  slows the page.
+- **A flaky first test under a full web run.** The fixer saw a cold first test time out about one
+  run in two when the whole documents folder ran together. Each file passed alone. CI decides.

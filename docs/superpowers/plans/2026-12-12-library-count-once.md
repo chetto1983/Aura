@@ -295,7 +295,7 @@ func (s *Store) Neighbors(ctx context.Context, identityID, documentID string, q 
 
   Route: `GET /api/documents/{id}/neighbors`, with the list's own query parameters.
 
-- [ ] **Step 1: The position against the list, test first.** `neighbors_integration_test.go`: 20
+- [x] **Step 1: The position against the list, test first.** `neighbors_integration_test.go`: 20
   documents whose names include `a.pdf` three times, `A.pdf`, `è.pdf`, `é.pdf`, an emoji, `10.pdf`,
   `9.pdf`, `x%.pdf`, `x'.pdf`, with equal `indexed_at` values and a third of them with no date.
   - `TestNeighborsAgreeWithTheList`: for each of the six orders, the default order and the filters
@@ -308,12 +308,12 @@ func (s *Store) Neighbors(ctx context.Context, identityID, documentID string, q 
     reviewed out of the inbox give `Neighbors{}` and no error. So does a library where nothing was
     ingested.
 
-- [ ] **Step 2: Which way answered, test first.** In the same file, count the requests with a
+- [x] **Step 2: Which way answered, test first.** In the same file, count the requests with a
   recording `http.RoundTripper` or the fake the package already has: one request when the document is
   on its page, with its neighbours in view. Five at most when it is not: the page, the document's own
   values under the filter, then the count, the previous and the next one.
 
-- [ ] **Step 3: Implement `Neighbors`.**
+- [x] **Step 3: Implement `Neighbors`.**
   - **The page:** `SELECT search_document_id … SKIP max(offset-2, 0) LIMIT` up to two past the
     page's end. It answers when the document is there and is neither the first row of a window that
     starts after zero, nor the last row of a full window.
@@ -336,24 +336,24 @@ func (s *Store) Neighbors(ctx context.Context, identityID, documentID string, q 
   - Run: `time go test -race -count=1 -tags arcadedb_integration -run 'TestNeighbors'
     ./internal/docfields/` → PASS.
 
-- [ ] **Step 4: The route, test first.** `documents_api_test.go`: the identity is the session's, the
+- [x] **Step 4: The route, test first.** `documents_api_test.go`: the identity is the session's, the
   id is the path's, the query reaches the store as the list's does, a bad query is a 400,
   `Neighbors{}` is the body `{}`, and position 0 is written.
 
-- [ ] **Step 5: The page, test first.** `documentNeighbors.test.ts`: one request, whatever the
+- [x] **Step 5: The page, test first.** `documentNeighbors.test.ts`: one request, whatever the
   position. Position 25 with `limit=25` gives the previous neighbour `offset: 0` and the next one
   `offset: 25`; an answer `{}` gives no neighbours. `DocumentDetail.workspace.test.tsx`: "reviewed,
   save and next" opens the next one and its address holds that neighbour's page.
   `fetchNeighbors` keeps its signature, so `DocumentDetail.tsx` changes only if a test asks for it.
 
-- [ ] **Step 6: The adversarial self-test.** By hand: review ten inbox documents in a row with the
+- [x] **Step 6: The adversarial self-test.** By hand: review ten inbox documents in a row with the
   button and compare the order with the list read before; a content search and a note search as the
   list; a document trashed between the list and its opening.
 
-- [ ] **Step 7: Run both packages** with the tag and the web tests of `src/documents`, build, commit
+- [x] **Step 7: Run both packages** with the tag and the web tests of `src/documents`, build, commit
   by pathspec: `Find a document's neighbours without paging the list`. Then the task review.
 
-- [ ] **Step 8: Measure, ship, prove it on the VM.**
+- [x] **Step 8: Measure, ship, prove it on the VM.**
   - Bench: the positions 0, 49, 50, the middle and the last, for the default view, all files and the
     inbox, from their page and from a page far away; 20 people at once. Every answer is compared with
     the list. **Stop without pushing** if one is wrong, if the page's way costs more than one list
@@ -375,23 +375,23 @@ func (s *Store) Neighbors(ctx context.Context, identityID, documentID string, q 
   `web/package.json`, `web/package-lock.json`
 - Create, only then: `web/src/documents/VirtualRows.tsx`, `VirtualRows.test.tsx`
 
-- [ ] **Step 1: Measure in a real browser.** The built cockpit with its API mocked by Playwright's
+- [x] **Step 1: Measure in a real browser.** The built cockpit with its API mocked by Playwright's
   routes, 5,000 counterparties with counts. Ten times each, median, from the click to the first frame
   with the rows drawn (`performance.now()` and two `requestAnimationFrame`): opening the filter's
   menu, typing one letter in its search, opening the same menu in the bar shown while documents are
   selected, opening the Counterparties page of Organizzazione. Report the four numbers.
 
-- [ ] **Step 2: Decide.** At 200 ms or less for the first three, nothing is built: write the numbers
+- [x] **Step 2: Decide.** At 200 ms or less for the first three, nothing is built: write the numbers
   in the verification file and go to step 5. The Organizzazione page is only reported: the spec
   promises nothing for it, and the operator decides.
 
-- [ ] **Step 3: Draw only the rows in view, test first.** `@tanstack/react-virtual`, pinned like its
+- [x] **Step 3: Draw only the rows in view, test first.** `@tanstack/react-virtual`, pinned like its
   neighbours in `package.json`. One `VirtualRows` for both menus. Tests: with 5,000 labels fewer than
   60 rows are in the page; the search finds a name that was not drawn; a ticked value stays ticked
   after scrolling away and back; Tab and the arrow keys reach rows that were not drawn; each row says
   its place and the list's size to a screen reader (`aria-posinset`, `aria-setsize`).
 
-- [ ] **Step 4: Measure again:** 200 ms or less. Commit by pathspec:
+- [x] **Step 4: Measure again:** 200 ms or less. Commit by pathspec:
   `Draw only the rows in view of a long label menu`.
 
 - [ ] **Step 5: Close the plan.** Whole-branch review (`opus`), fix wave, push, all jobs green, the

@@ -3090,6 +3090,34 @@ What this does not establish:
 - a library beyond 124,000 documents, which should outgrow the larger cache too;
 - what the larger cache does to long-term memory and ingestion under load.
 
+**2026-12-13: a filter is counted once, and a document finds its neighbours in one request.** The
+Documenti page asks for its counts only when the filter changes. A page turn or a new sort asks for
+rows alone (`counts` = `facets`, `total`, `only` or `none`; absent means `facets`, so an old tab
+still works). Opening a document asks `GET /api/documents/{id}/neighbors` for its position and the
+ids beside it. The page reads the place the document was opened from first, and looks for its own
+place only when it is not there. The counterparty menu draws only the rows in view, and the list
+stays complete.
+
+Measured on the development host at 128,000 synthetic documents and on the lab VM
+(`docs/superpowers/verification/2026-12-13-library-count-once.md`):
+- The 15 views give the same rows, order, totals and counts in the four modes. A page turn in the
+  default view takes 0.36 to 0.39 s instead of 0.65 to 0.69 s.
+- With the stored values of the paragraph below, a document's neighbours take 57 to 487 ms from its
+  page and 0.09 to 0.36 s from its own place, in every order. Each answer equals the list. 20
+  people opening documents at once wait a median 2.1 s, with no error.
+- With 5,000 counterparties the filter's menu opens in 49 ms instead of 1,527 ms, and the selection
+  bar's menu in 37 ms instead of 581.
+- On the lab VM, the page's edge was crossed both ways with the keys and the buttons, three
+  reviews in a row each opened the next document, and 522 neighbours matched the list. A cleared
+  type or counterparty is stored as null, never `""`: the VM's database holds none.
+
+What this does not establish:
+- that a crowd turns pages faster: times drifted between containers, so no gain is claimed;
+- the menu on a real machine or with a screen reader. It was timed in headless Chromium with a
+  mocked API;
+- the Counterparties page of Organizzazione, which still draws every name, about 1.5 to 2 s at
+  5,000.
+
 **2026-12-13: a document carries its extension and its review date.** `IndexedDocument` stores
 `df_ext`, the lower-cased extension of its file name (`""` when there is none), kept by its triggers.
 It also stores `df_reviewed_at`, the review date copied from its fields. Neither has an index: on the
