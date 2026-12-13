@@ -309,6 +309,24 @@ func TestTheNextTidySaysThatTheLastOneWasInterrupted(t *testing.T) {
 	}
 }
 
+// A run that uses its last step stops because it sees no step left, not because it is done: live on
+// 2026-12-13 one wrote "I ran out of steps before two corrections" and counted as completed.
+func TestATidyThatAnswersOnItsLastStepIsNoCompletedRun(t *testing.T) {
+	t.Parallel()
+	own := "Ho esaurito i passaggi prima di due correzioni."
+	job, _ := tidyRun(own)
+	var said tidyTold
+	run := tidyJob(&said)
+	run.StepBudget = 2
+	_, err := tidyHandler(job, tidyMemory{}).Run(tidyCtx(), run)
+	if err == nil || !strings.Contains(err.Error(), "ran out of its step or time budget") || quiet(err) {
+		t.Fatalf("err = %v, quiet = %v, want the budget told", err, quiet(err))
+	}
+	if said != (tidyTold{calls: 1, record: own}) {
+		t.Errorf("told %+v, want its own answer", said)
+	}
+}
+
 // A run that spends its step budget has not looked at everything, so it is no completed run and the
 // next one looks at the same changes again. Its answer after the agent's last nudge is its own and is
 // told; a summary the agent forces out of it when it keeps calling tools is not.

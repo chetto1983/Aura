@@ -98,7 +98,9 @@ func (h AgentJobHandler) Run(ctx context.Context, job Job) (string, error) {
 // goalOutcome is what a goal's run leaves: its audit summary, the model's last answer alone, and
 // whether it read the person's memory and may have changed it (memoryCalls).
 // finished is whether answer is the model's own last word: no error, pause or forced summary
-// after it. outOfBudget is whether a step was refused, even if the model then answered.
+// after it. outOfBudget is whether a step was refused, even if the model then answered, or the run
+// used its last one: the model sees how many it has left, and with none it stops wherever it is
+// (lab VM, 2026-12-13).
 type goalOutcome struct {
 	summary     string
 	answer      string
@@ -150,7 +152,7 @@ func (h AgentJobHandler) runGoal(ctx context.Context, job Job, goal string, kept
 		for _, line := range refusedRecipientLines(refused) {
 			appendLine(&summary, line)
 		}
-		outcome := goalOutcome{summary: summary.String(), answer: answer, finished: finished, outOfBudget: budget.Tripped(),
+		outcome := goalOutcome{summary: summary.String(), answer: answer, finished: finished, outOfBudget: budget.Tripped() || budget.Remaining() == 0,
 			readMemory: memory.answered, wroteMemory: len(memory.writes) > 0}
 		return outcome, h.settleRefused(ctx, job, refused, err)
 	}

@@ -153,8 +153,10 @@ A fixed row under the list in Pianificazione, shown also when the list is empty:
   report on a memory it read, as when one call was refused: then the conversation shows that report
   and the failure. A failed run that changed something also opens the conversation, with its report
   and the failure.
-- A run that spends its step or time budget is a failed run, so the next one looks at the same
-  changes again. The answer the model gives after the agent's last nudge is its own and is told; a
+- A run that spends its step or time budget, or uses its last step, is a failed run, so the next
+  one looks at the same changes again. The model sees how many steps it has left and stops where it
+  is when none is: on the lab VM a run wrote that it had run out of steps before two corrections, on
+  its last step, and counted as completed (2026-12-13). The answer the model gives after the agent's last nudge is its own and is told; a
   summary the agent forces out of it is never told (2026-12-13).
 - No report text goes to the process log, on success or failure, because it holds the person's
   facts.

@@ -1618,7 +1618,11 @@ run it starts no model: 22 ms. With one clean fact added it read the memory for 
 and said nothing. The check is `FactsChangedSince`, on `created_at` and `expired_at`: an erased fact
 and a fold leave neither, so they do not wake it. Since 2026-12-13 it counts from the start of the
 last completed run, so a fact learned while it ran is not skipped, and a run that spends its step or
-time budget is no completed run; both are pinned by unit tests, not yet measured live. Not shown: the Sunday run by the clock, a run caught
+time budget, or uses its last step, is no completed run. Measured on the lab VM on 2026-12-13
+(`docs/superpowers/verification/2026-12-13-memory-tidy-minors.md`): with a 3-step budget a run folded
+one duplicate and wrote, on its last step, that it had run out of steps before two corrections, and it
+counted as completed; the last-step rule comes from that run. Not shown live: a run told after a
+refused call, and the start-time rule, because a fold leaves no dated fact to find. Not shown: the Sunday run by the clock, a run caught
 up after a restart, and any defect not planted by the skill's author, so BASELINE OR DROP stays open.
 
 ## 9. Memory retrieval, graph paths and evidence classes
