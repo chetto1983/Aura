@@ -250,6 +250,19 @@ export const governanceEn = {
           body: "These required variables are still empty or placeholders. You can save now — the server stays blocked until they're set:",
         },
       },
+      remote: {
+        headersHeading: 'HTTP headers',
+        headerName: 'Header name',
+        addHeader: 'Add header',
+        headerInvalid:
+          'A header name is an HTTP field name: letters, digits and "-", with no space, colon or underscore.',
+        headerDuplicate: 'This header is already set.',
+        bearerHeading: 'Token (Bearer)',
+        oauthHeading: 'Advanced: OAuth',
+        notSent: 'not sent',
+        ignored:
+          '{{key}} is never sent to a remote server. Delete it, and set the credential as an HTTP header or a Bearer token.',
+      },
       lifecycle: {
         enabled: 'Enabled',
         disabled: 'Disabled',
@@ -519,6 +532,19 @@ export const governanceIt = {
           heading: 'Valori obbligatori ancora mancanti',
           body: 'Queste variabili obbligatorie sono ancora vuote o segnaposto. Puoi salvare ora — il server resta bloccato finché non le imposti:',
         },
+      },
+      remote: {
+        headersHeading: 'Header HTTP',
+        headerName: "Nome dell'header",
+        addHeader: 'Aggiungi header',
+        headerInvalid:
+          'Il nome di un header è un nome di campo HTTP: lettere, cifre e "-", senza spazi, due punti o trattini bassi.',
+        headerDuplicate: "Questo header c'è già.",
+        bearerHeading: 'Token (Bearer)',
+        oauthHeading: 'Avanzate: OAuth',
+        notSent: 'non inviata',
+        ignored:
+          '{{key}} non viene mai inviata a un server remoto. Eliminala e imposta la credenziale come header HTTP o token Bearer.',
       },
       lifecycle: {
         enabled: 'Abilitato',

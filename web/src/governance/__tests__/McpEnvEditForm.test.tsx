@@ -173,6 +173,16 @@ describe('McpEnvEditForm (MCPW-02)', () => {
     expect((await screen.findByRole('alert')).textContent).toContain(i18n.t('governance.error'));
   });
 
+  // "Segreto memorizzato" under a row the operator has just typed was a lie: nothing is stored
+  // until the save (the VM run of 2026-12-13).
+  it('shows no stored-secret hint under a row added in the form', () => {
+    renderForm({ envKeys: [] });
+    fireEvent.change(screen.getByLabelText('New variable name'), { target: { value: 'NEW_KEY' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add variable' }));
+    expect(screen.getByLabelText('NEW_KEY')).toBeTruthy();
+    expect(screen.queryByText(i18n.t('governance.mcp.env.secretHint'))).toBeNull();
+  });
+
   it('Discard changes calls onClose without a request', () => {
     const onClose = vi.fn();
     renderForm({ envKeys: [{ key: 'PLAIN', redacted: false }], onClose });

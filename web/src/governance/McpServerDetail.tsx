@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Pencil, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { McpEnvEditForm } from './McpEnvEditForm';
+import { McpRemoteAuthForm } from './McpRemoteAuthForm';
+import { headerNameOf } from './remoteHeaders';
 import { McpLifecycleCluster } from './McpLifecycleCluster';
 import { McpAuthorizationPanel } from './McpAuthorizationPanel';
 import { WhatsAppConnect } from './WhatsAppConnect';
@@ -38,6 +40,9 @@ export function McpServerDetail({ server, probe, probeLoading, onClose }: McpSer
   const none = t('governance.mcp.detail.none');
   const [editingEnv, setEditingEnv] = useState(false);
   const [secretPreserved, setSecretPreserved] = useState(false);
+  // A remote server sends its env only as HTTP headers, a Bearer token and the OAuth settings.
+  const remote = server.runtime === 'remote_http';
+  const EnvForm = remote ? McpRemoteAuthForm : McpEnvEditForm;
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-4">
@@ -87,7 +92,7 @@ export function McpServerDetail({ server, probe, probeLoading, onClose }: McpSer
       {isCalendarServer(server) ? <CalendarConnect /> : null}
 
       {editingEnv ? (
-        <McpEnvEditForm
+        <EnvForm
           serverName={server.name}
           envKeys={server.envKeys}
           onSaved={(preserved) => {
@@ -128,7 +133,9 @@ export function McpServerDetail({ server, probe, probeLoading, onClose }: McpSer
                   className="flex items-center gap-1 rounded-sm bg-surface-3 px-2 py-1 font-mono text-[13px] text-text-muted"
                 >
                   {/* The KEY name (React-escaped); the VALUE never reaches the DOM. */}
-                  <span className="break-all text-text">{chip.key}</span>
+                  <span className="break-all text-text">
+                    {remote ? (headerNameOf(chip.key) ?? chip.key) : chip.key}
+                  </span>
                   {chip.redacted ? (
                     <span className="text-text-muted">· {t('governance.mcp.redacted')}</span>
                   ) : null}

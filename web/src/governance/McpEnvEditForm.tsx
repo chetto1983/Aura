@@ -1,17 +1,14 @@
-import { useId, useMemo, useState, type ComponentProps } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Trash2 } from 'lucide-react';
-import { HttpError } from '../api/json';
-import { Spinner } from '../components/Spinner';
-import { setMcpServerEnv, type McpEnvChip } from './governanceApi';
-import { Alert, AlertDescription } from '@/components/ui/alert';
+import type { McpEnvChip } from './governanceApi';
+import { initialRows, newRow, placeholderToken, type EnvRow } from './envRows';
+import { EnvFormFooter, EnvValueInput, RemoveButton } from './envFields';
+import { envSaveError, useEnvSave } from './useEnvSave';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { SecretInput } from '@/components/ui/secret-input';
 
 // McpEnvEditForm (MCPW-02): the four-state redacted env editor that replaces the read-only
 // env-keys section of McpServerDetail in edit mode. It renders the four env states
@@ -40,18 +37,6 @@ const STATE_LABEL: Record<EnvState, string> = {
   placeholder: 'governance.mcp.env.state.placeholder',
 };
 
-function placeholderToken(key: string): string {
-  return `\${${key}}`;
-}
-
-interface EnvRow {
-  readonly key: string;
-  readonly secret: boolean;
-  readonly required: boolean;
-  readonly present: boolean;
-  value: string;
-}
-
 function deriveState(row: EnvRow): EnvState {
   if (row.required && !row.present) return 'missing';
   if (row.required && row.value === placeholderToken(row.key)) return 'placeholder';
@@ -75,34 +60,9 @@ export function McpEnvEditForm({
   onClose,
 }: McpEnvEditFormProps) {
   const { t } = useTranslation();
-  const queryClient = useQueryClient();
   const headingId = useId();
-
-  const requiredSet = useMemo(() => new Set(requiredEnv), [requiredEnv]);
-
-  const [rows, setRows] = useState<EnvRow[]>(() => {
-    const present = envKeys.map<EnvRow>((chip) => ({
-      key: chip.key,
-      secret: chip.redacted,
-      required: requiredSet.has(chip.key),
-      present: true,
-      value: chip.redacted ? placeholderToken(chip.key) : '',
-    }));
-    const missing = requiredEnv
-      .filter((key) => !envKeys.some((chip) => chip.key === key))
-      .map<EnvRow>((key) => ({ key, secret: true, required: true, present: false, value: '' }));
-    return [...present, ...missing];
-  });
-
-  const mutation = useMutation({
-    mutationFn: (vars: { readonly env: readonly string[]; readonly preserved: boolean }) =>
-      setMcpServerEnv(serverName, vars.env).then(() => vars.preserved),
-    onSuccess: (preserved: boolean) => {
-      void queryClient.invalidateQueries({ queryKey: ['governance', 'mcp'] });
-      onSaved?.(preserved);
-      onClose();
-    },
-  });
+  const [rows, setRows] = useState<EnvRow[]>(() => initialRows(envKeys, requiredEnv));
+  const { mutation, save } = useEnvSave(serverName, onSaved, onClose);
 
   function setRowValue(key: string, value: string) {
     setRows((prev) => prev.map((row) => (row.key === key ? { ...row, value } : row)));
@@ -130,10 +90,7 @@ export function McpEnvEditForm({
 
   function addRow() {
     if (!newKeyValid) return;
-    setRows((prev) => [
-      ...prev,
-      { key: normalizedNewKey, secret: true, required: false, present: false, value: '' },
-    ]);
+    setRows((prev) => [...prev, newRow(normalizedNewKey)]);
     setNewKey('');
   }
 
@@ -141,16 +98,6 @@ export function McpEnvEditForm({
     .filter((row) => row.required)
     .filter((row) => !row.present || row.value === '' || row.value === placeholderToken(row.key))
     .map((row) => row.key);
-
-  function submit() {
-    const preserved = rows.some(
-      (row) => row.secret && row.present && row.value === placeholderToken(row.key),
-    );
-    const env = rows
-      .filter((row) => row.present || row.value !== '')
-      .map((row) => `${row.key}=${row.value}`);
-    mutation.mutate({ env, preserved });
-  }
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-4">
@@ -188,18 +135,12 @@ export function McpEnvEditForm({
                   {/* A required key belongs to its recipe and cannot be deleted; anything
                       else can, which is the only way to undo a mistyped variable name. */}
                   {row.required ? null : (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      aria-label={t('governance.mcp.env.removeKey', { key: row.key })}
+                    <RemoveButton
+                      label={t('governance.mcp.env.removeKey', { key: row.key })}
                       onClick={() => {
                         removeRow(row.key);
                       }}
-                      className="text-text-muted hover:text-danger"
-                    >
-                      <Trash2 data-icon aria-hidden="true" className="size-4" />
-                    </Button>
+                    />
                   )}
                 </span>
               </span>
@@ -214,10 +155,11 @@ export function McpEnvEditForm({
                   setRowValue(row.key, event.target.value);
                 }}
                 placeholder={row.present ? undefined : '-'}
-                aria-describedby={row.secret ? `${fieldId}-hint` : undefined}
+                aria-describedby={row.secret && row.present ? `${fieldId}-hint` : undefined}
                 className="font-mono text-[13px]"
               />
-              {row.secret ? (
+              {/* Nothing is stored for a row typed in this form until the save. */}
+              {row.secret && row.present ? (
                 <span id={`${fieldId}-hint`} className="text-[13px] text-text-muted">
                   {t('governance.mcp.env.secretHint')}
                 </span>
@@ -271,45 +213,16 @@ export function McpEnvEditForm({
         </Card>
       ) : null}
 
-      {mutation.isError ? (
-        <Alert variant="destructive">
-          <AlertDescription>
-            {mutation.error instanceof HttpError && mutation.error.reason !== ''
-              ? mutation.error.reason
-              : t('governance.error')}
-          </AlertDescription>
-        </Alert>
-      ) : null}
-
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          disabled={mutation.isPending}
-          aria-busy={mutation.isPending}
-          onClick={submit}
-        >
-          {mutation.isPending ? <Spinner /> : null}
-          {t('governance.mcp.env.save')}
-        </Button>
-        <Button type="button" variant="outline" disabled={mutation.isPending} onClick={onClose}>
-          {t('governance.mcp.env.discard')}
-        </Button>
-      </div>
+      <EnvFormFooter
+        error={mutation.isError ? envSaveError(mutation.error, t) : null}
+        pending={mutation.isPending}
+        onSave={() => {
+          save(rows);
+        }}
+        onClose={onClose}
+      />
     </section>
   );
-}
-
-interface EnvValueInputProps extends ComponentProps<'input'> {
-  readonly secret: boolean;
-  readonly showLabel: string;
-  readonly hideLabel: string;
-}
-
-function EnvValueInput({ hideLabel, secret, showLabel, type, ...props }: EnvValueInputProps) {
-  if (secret) {
-    return <SecretInput {...props} showLabel={showLabel} hideLabel={hideLabel} />;
-  }
-  return <Input {...props} type={type} />;
 }
 
 function stateTone(state: EnvState): string {
