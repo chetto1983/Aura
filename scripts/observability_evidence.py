@@ -211,6 +211,19 @@ def collect(args: argparse.Namespace) -> dict[str, Any]:
     return build_report(candidate, checks)
 
 
+def failure_details(checks: list[dict[str, Any]]) -> list[str]:
+    commands = [
+        command
+        for check in checks
+        for command in (check, check.get("negative_fixture", {}))
+    ]
+    return [
+        f"{command['id']}: {command['detail'].strip()}"
+        for command in commands
+        if command.get("passed") is False and "detail" in command
+    ]
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Aura observability release evidence")
     parser.add_argument(
@@ -249,6 +262,8 @@ def main() -> int:
             f"observability-evidence: FAIL: checks failed: {failed}",
             file=sys.stderr,
         )
+        for detail in failure_details(report["checks"]):
+            print(detail, file=sys.stderr)
         return 1
     print(
         f"observability-evidence: PASS: {len(REQUIRED_CHECKS)}/{len(REQUIRED_CHECKS)}"

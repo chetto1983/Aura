@@ -87,6 +87,31 @@ class ObservabilityEvidenceTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "candidate"):
                 observability_evidence.endpoint_checks_from_load(path, candidate)
 
+    def test_failure_output_names_the_command_that_failed(self) -> None:
+        checks = [
+            {
+                "id": "static_contract",
+                "passed": False,
+                "detail": "static ok",
+                "negative_fixture": {
+                    "id": "negative_fixtures",
+                    "passed": False,
+                    "detail": "toomanyrequests: pull rate limit\n",
+                },
+            },
+            {"id": "runtime_smoke", "passed": False, "detail": "exit 125\n"},
+            {"id": "live_healthz", "passed": True, "detail": "fine"},
+            {"id": "dashboards", "passed": False, "source": "static_contract"},
+        ]
+        self.assertEqual(
+            observability_evidence.failure_details(checks),
+            [
+                "static_contract: static ok",
+                "negative_fixtures: toomanyrequests: pull rate limit",
+                "runtime_smoke: exit 125",
+            ],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
