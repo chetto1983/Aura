@@ -19,6 +19,8 @@ type MCPServerTool struct {
 	// Backend is bound at serve boot (cmd/aura serve_mcp_server_tool.go); nil answers "not
 	// available".
 	Backend MCPServerBackend
+	// Registry is the seam search reads; nil is the official MCP registry.
+	Registry RegistrySearcher
 }
 
 // MCPServerBackend is the cockpit's MCP registry as this tool reaches it.
@@ -118,7 +120,7 @@ func (t *MCPServerTool) Execute(ctx context.Context, raw json.RawMessage) (ToolR
 		return ToolResult{}, fmt.Errorf("mcp_server args: %w", err)
 	}
 	a.Name = strings.TrimSpace(a.Name)
-	switch action := strings.TrimSpace(a.Action); action {
+	switch strings.TrimSpace(a.Action) {
 	case "list":
 		return t.list(ctx)
 	case "add":
@@ -126,7 +128,7 @@ func (t *MCPServerTool) Execute(ctx context.Context, raw json.RawMessage) (ToolR
 	case "remove":
 		return t.remove(ctx, raw, a)
 	case "search":
-		return ToolResult{}, fmt.Errorf("mcp_server: action %q is not available yet", action)
+		return t.search(ctx, a)
 	default:
 		return ToolResult{}, fmt.Errorf("mcp_server: unknown action %q (want search, list, add or remove)", a.Action)
 	}
