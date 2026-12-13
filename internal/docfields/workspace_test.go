@@ -48,7 +48,7 @@ func TestWorkspaceFilterValidation(t *testing.T) {
 		{Custom: []CustomFilter{{Field: "custom:", Operator: "eq", Value: "1"}}},
 		{Custom: []CustomFilter{{Field: "custom:x", Operator: "unassigned", Value: "1"}}},
 	} {
-		if _, err := libraryPredicates(q, map[string]any{}, false); !errors.Is(err, ErrInvalid) {
+		if err := validateWorkspaceQuery(q); !errors.Is(err, ErrInvalid) {
 			t.Fatalf("%+v: %v", q, err)
 		}
 	}
@@ -70,15 +70,12 @@ func TestCustomFilterQueryBoundary(t *testing.T) {
 // same clause the search builds; past 200 entries it is refused before any query.
 func TestListScopeJoinsKeysAndFolders(t *testing.T) {
 	params := map[string]any{}
-	predicates, err := libraryPredicates(ListQuery{FileType: "all", SourceKeys: []string{"altro/c.pdf"}, SourcePrefixes: []string{"archivio/"}}, params, false)
-	if err != nil {
-		t.Fatal(err)
-	}
+	predicates := libraryPredicates(ListQuery{FileType: "all", SourceKeys: []string{"altro/c.pdf"}, SourcePrefixes: []string{"archivio/"}}, params, false)
 	if !slices.Contains(predicates, "(source_key IN :source_keys OR source_key LIKE :source_prefix_0)") || params["source_prefix_0"] != "archivio/%" {
 		t.Fatalf("predicates = %v, params = %v", predicates, params)
 	}
 	wide := ListQuery{SourcePrefixes: make([]string, 150), SourceKeys: make([]string, 51)}
-	if _, err := libraryPredicates(wide, map[string]any{}, false); !errors.Is(err, ErrInvalid) {
+	if err := validateWorkspaceQuery(wide); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("a scope of 201 entries: %v", err)
 	}
 }
@@ -86,14 +83,11 @@ func TestListScopeJoinsKeysAndFolders(t *testing.T) {
 // Known ids narrow a listing by the id the search returns; past 200 they are refused before any query.
 func TestListDocumentIDsNarrowTheListing(t *testing.T) {
 	params := map[string]any{}
-	predicates, err := libraryPredicates(ListQuery{FileType: "all", DocumentIDs: []string{"doc_a"}}, params, false)
-	if err != nil {
-		t.Fatal(err)
-	}
+	predicates := libraryPredicates(ListQuery{FileType: "all", DocumentIDs: []string{"doc_a"}}, params, false)
 	if !slices.Contains(predicates, "search_document_id IN :document_ids") || !slices.Equal(params["document_ids"].([]string), []string{"doc_a"}) {
 		t.Fatalf("predicates = %v, params = %v", predicates, params)
 	}
-	if _, err := libraryPredicates(ListQuery{DocumentIDs: make([]string, 201)}, map[string]any{}, false); !errors.Is(err, ErrInvalid) {
+	if err := validateWorkspaceQuery(ListQuery{DocumentIDs: make([]string, 201)}); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("201 ids: %v", err)
 	}
 }
@@ -111,10 +105,7 @@ func TestTheDuplicatesFilterIsAQueryAndASavedViewParameter(t *testing.T) {
 		t.Fatalf("a saved view of the duplicates: %v", err)
 	}
 	params := map[string]any{}
-	predicates, err := libraryPredicates(ListQuery{DuplicatesOnly: true}, params, false)
-	if err != nil {
-		t.Fatal(err)
-	}
+	predicates := libraryPredicates(ListQuery{DuplicatesOnly: true}, params, false)
 	if !slices.ContainsFunc(predicates, func(p string) bool { return strings.Contains(p, "raw_sha256 IN") }) {
 		t.Fatalf("predicates %v hold no duplicates filter", predicates)
 	}
@@ -146,10 +137,7 @@ func TestWorkspaceListQueryReadsCounts(t *testing.T) {
 // read the stored extension and review date, and "all" adds no file-type predicate in either.
 func TestWorkspaceFileTypeAndInboxReadTheStoredForm(t *testing.T) {
 	today, params := ListQuery{FileType: "documents", Inbox: true}, map[string]any{}
-	predicates, err := libraryPredicates(today, params, false)
-	if err != nil {
-		t.Fatal(err)
-	}
+	predicates := libraryPredicates(today, params, false)
 	if !strings.HasPrefix(predicates[0], "(file_name.toLowerCase() LIKE :file_extension_0 OR ") || params["file_extension_0"] != "%.pdf" ||
 		!slices.Contains(predicates, "source_key NOT IN (SELECT source_key FROM DocumentFields WHERE reviewed_at IS NOT NULL)") {
 		t.Fatalf("today's form = %v, params %v", predicates, params)
@@ -159,10 +147,7 @@ func TestWorkspaceFileTypeAndInboxReadTheStoredForm(t *testing.T) {
 	}
 
 	params = map[string]any{}
-	predicates, err = libraryPredicates(today, params, true)
-	if err != nil {
-		t.Fatal(err)
-	}
+	predicates = libraryPredicates(today, params, true)
 	if !slices.Equal(predicates, []string{"df_ext IN :file_extensions", "df_reviewed_at IS NULL"}) ||
 		!slices.Equal(params["file_extensions"].([]string), fileTypeExtensions("documents")) || len(params) != 1 {
 		t.Fatalf("the stored form = %v, params %v", predicates, params)
@@ -170,9 +155,9 @@ func TestWorkspaceFileTypeAndInboxReadTheStoredForm(t *testing.T) {
 
 	for _, stored := range []bool{false, true} {
 		params = map[string]any{}
-		predicates, err = libraryPredicates(ListQuery{FileType: "all"}, params, stored)
-		if err != nil || len(predicates) != 0 || len(params) != 0 {
-			t.Fatalf("all, stored %v: %v, params %v, %v", stored, predicates, params, err)
+		predicates = libraryPredicates(ListQuery{FileType: "all"}, params, stored)
+		if len(predicates) != 0 || len(params) != 0 {
+			t.Fatalf("all, stored %v: %v, params %v", stored, predicates, params)
 		}
 	}
 }

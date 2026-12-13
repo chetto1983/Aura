@@ -116,12 +116,20 @@ func TestDocumentFieldsCompleteInBatches(t *testing.T) {
 	assertComplete(t, c, false)
 
 	version := DocumentFieldsStampVersion()
+	// After each call: the records still stamped under other triggers, and the documents with no
+	// df_ext, which the cascade of a re-stamped record fills before the walk reaches the others.
+	remaining := [][2]int{{600, 1800}, {100, 1300}, {0, 700}, {0, 200}, {0, 0}}
 	steps := 0
 	for ; ; steps++ {
 		done, err := c.CompleteDocumentFields(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
+		if steps >= len(remaining) {
+			t.Fatalf("call %d: the completion has not finished after %d calls", steps+1, len(remaining))
+		}
+		assertCount(t, c, "DocumentFields WHERE stamp_version IS NULL OR stamp_version <> '"+version+"'", remaining[steps][0])
+		assertCount(t, c, "IndexedDocument WHERE df_ext IS NULL", remaining[steps][1])
 		if done {
 			break
 		}

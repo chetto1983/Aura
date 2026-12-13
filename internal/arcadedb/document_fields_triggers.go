@@ -29,7 +29,9 @@ var documentFieldsProjection = []struct {
 // answers as today's LIKE '%.<ext>' does for every group, no extension in fileTypeGroups holding a
 // dot. The condition needs its own parentheses inside an UPDATE's SET, and ifnull turns a missing
 // name's null into "", so df_ext IS NULL means only "not computed yet" (probed 2026-12-13 on
-// 26.12.1). Its literals are double-quoted: the body travels inside EXECUTE SQL '...'.
+// 26.12.1). Its literals are double-quoted: the body travels inside EXECUTE SQL '...'. Changing it
+// does not refresh documents whose df_ext is already non-null, because the completion fills only
+// df_ext IS NULL.
 const extensionExpression = `ifnull(if((file_name.lastIndexOf(".") >= 0), ` +
 	`file_name.subString(file_name.lastIndexOf(".") + 1).toLowerCase(), ""), "")`
 

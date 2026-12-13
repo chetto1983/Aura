@@ -136,15 +136,7 @@ func TestDocumentFieldsCarryTheNewestNotes(t *testing.T) {
 		}
 		added[text] = note
 	}
-	countRecords := func() float64 {
-		t.Helper()
-		rows, err := c.Query(ctx, "SELECT count(*) AS n FROM DocumentFields", nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return rows[0]["n"].(float64)
-	}
-	before := countRecords()
+	before := countWhere(t, c, "DocumentFields")
 	named, err := s.DocumentFields(ctx, id, []string{docID("chat/noted.pdf"), docID("chat/bare.pdf")})
 	if err != nil {
 		t.Fatal(err)
@@ -164,7 +156,7 @@ func TestDocumentFieldsCarryTheNewestNotes(t *testing.T) {
 	if bare := named[docID("chat/bare.pdf")]; bare.Notes != nil || bare.NotesTotal != 0 {
 		t.Fatalf("a document with no notes = %+v", bare)
 	}
-	if after := countRecords(); after != before {
+	if after := countWhere(t, c, "DocumentFields"); after != before {
 		t.Fatalf("reading the notes wrote records: %v before, %v after", before, after)
 	}
 }

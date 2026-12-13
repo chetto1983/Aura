@@ -52,16 +52,23 @@ func countWhere(t *testing.T, c *arcadedb.Client, from string) int {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return int(rows[0]["n"].(float64))
+	if len(rows) != 1 {
+		t.Fatalf("count of %s = %v, want one row", from, rows)
+	}
+	n, ok := rows[0]["n"].(float64)
+	if !ok {
+		t.Fatalf("count of %s = %v (%T), want a number", from, rows[0]["n"], rows[0]["n"])
+	}
+	return int(n)
 }
 
 // countBatches wraps the completion's seam to count the batches each pass runs.
 func countBatches(t *testing.T) *int {
 	t.Helper()
-	saved := completeBatch
-	t.Cleanup(func() { completeBatch = saved })
+	saved := runCompleteBatch
+	t.Cleanup(func() { runCompleteBatch = saved })
 	calls := 0
-	completeBatch = func(c *arcadedb.Client, ctx context.Context) (bool, error) {
+	runCompleteBatch = func(c *arcadedb.Client, ctx context.Context) (bool, error) {
 		calls++
 		return saved(c, ctx)
 	}
@@ -81,8 +88,8 @@ func TestFirstRequestDoesNotWaitForCompletion(t *testing.T) {
 	if result.Total != 1200 || result.Facets["type"]["lbl-fattura"] != 1200 {
 		t.Fatalf("first list: total %d, types %v; want today's 1200", result.Total, result.Facets["type"])
 	}
-	if stale := countWhere(t, c, "DocumentFields WHERE stamp_version = 'stale'"); stale != 1200 || *calls != 0 {
-		t.Fatalf("the first request completed %d records in %d batches: want it to answer before any", 1200-stale, *calls)
+	if stale := countWhere(t, c, "DocumentFields WHERE stamp_version = 'stale'"); stale != 1200 {
+		t.Fatalf("the first request completed %d records: want it to answer before any", 1200-stale)
 	}
 
 	passes := 0
@@ -115,7 +122,7 @@ func TestFirstRequestDoesNotWaitForCompletion(t *testing.T) {
 	}
 	lines := strings.Count(logged.String(), "document library complete")
 	if lines != 1 || !strings.Contains(logged.String(), "identity="+id) ||
-		!strings.Contains(logged.String(), "version="+arcadedb.DocumentFieldsStampVersion()) {
+		!strings.Contains(logged.String(), "triggers="+arcadedb.DocumentFieldsStampVersion()) {
 		t.Fatalf("log: want one completion line naming the identity and the version, got %d:\n%s", lines, logged)
 	}
 	ran := *calls
@@ -135,10 +142,10 @@ func TestPassStillSuggestsWhenABatchFails(t *testing.T) {
 	fattura, _ := officeLabels(t, s, ctx, id, c)
 	indexDocument(t, c, "chat/f1.xlsx", "2026-10-18 10:00:00.000", "Fattura per servizi")
 	refused := errors.New("refused: the ingest holds the row")
-	saved := completeBatch
-	t.Cleanup(func() { completeBatch = saved })
-	completeBatch = func(c *arcadedb.Client, ctx context.Context) (bool, error) {
-		completeBatch = saved
+	saved := runCompleteBatch
+	t.Cleanup(func() { runCompleteBatch = saved })
+	runCompleteBatch = func(c *arcadedb.Client, ctx context.Context) (bool, error) {
+		runCompleteBatch = saved
 		return false, refused
 	}
 

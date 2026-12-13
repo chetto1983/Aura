@@ -265,3 +265,28 @@ func TestStoredFiltersWaitForTheMark(t *testing.T) {
 		t.Errorf("the current mark: inbox = %v, want %s gone with its stored date", keys, unreviewed)
 	}
 }
+
+// A move on a Store that has reached the stored form still empties the old key's rows: the ingest
+// drops them only at its next scan, and a stored inbox or file type would find a key with no object.
+func TestMoveOnACompleteStoreClearsTheOldKey(t *testing.T) {
+	s, ctx, id, c, _ := storedLibrary(t)
+	completeStored(t, s, ctx, id, c)
+	from := storedKey("b.pdf")
+	row := func() map[string]any {
+		t.Helper()
+		rows, err := c.Query(ctx, "SELECT df_type, df_reviewed_at FROM IndexedDocument WHERE source_key = :k", map[string]any{"k": from})
+		if err != nil || len(rows) != 1 {
+			t.Fatalf("the old key's document = %v (err %v), want one row", rows, err)
+		}
+		return rows[0]
+	}
+	if row()["df_reviewed_at"] == nil {
+		t.Fatalf("%s carries no review date before the move: the fixture does not prove the clearing", from)
+	}
+	if err := s.Move(ctx, id, from, storedKey("moved.pdf")); err != nil {
+		t.Fatal(err)
+	}
+	if after := row(); after["df_type"] != nil || after["df_reviewed_at"] != nil {
+		t.Fatalf("the old key's document after the move = %v, want no type and no review date", after)
+	}
+}

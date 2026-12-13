@@ -12,8 +12,8 @@ import (
 // each second on it (measured 2026-12-13).
 const completeBatchesPerTick = 2
 
-// completeBatch runs one batch of the completion; a test replaces it to make a batch fail.
-var completeBatch = (*arcadedb.Client).CompleteDocumentFields
+// runCompleteBatch runs one batch of the completion; a test replaces it to make a batch fail.
+var runCompleteBatch = (*arcadedb.Client).CompleteDocumentFields
 
 // completeLibrary completes, a few batches per pass, the rows written before the current triggers,
 // so the first request after an update never waits on them. Each batch holds the identity's lock,
@@ -32,14 +32,14 @@ func (s *Store) completeLibrary(ctx context.Context, identityID string) error {
 	}
 	for range completeBatchesPerTick {
 		unlock := lockIdentity(identityID)
-		done, err := completeBatch(c, ctx)
+		done, err := runCompleteBatch(c, ctx)
 		unlock()
 		if err != nil {
 			return err
 		}
 		if done {
 			s.advance(identityID, schemaReady, schemaComplete)
-			slog.Info("document library complete", "identity", identityID, "version", arcadedb.DocumentFieldsStampVersion())
+			slog.Info("document library complete", "identity", identityID, "triggers", arcadedb.DocumentFieldsStampVersion())
 			return nil
 		}
 	}

@@ -5,9 +5,6 @@ import (
 	"fmt"
 )
 
-// DocumentFieldsStampType holds the mark of a complete library: one row, id "library".
-const DocumentFieldsStampType = "DocumentFieldsStamp"
-
 // completeBatch bounds the rows one statement of the completion writes, so a large library is
 // completed across many short requests, each fitting the client timeout, and one batch holds an
 // operator's edit back for about 150 ms (measured 2026-12-13 on 128,000 documents).

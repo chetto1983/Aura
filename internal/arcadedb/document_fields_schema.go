@@ -17,6 +17,8 @@ const (
 	DocumentFieldEventType  = "DocumentFieldEvent"
 	DocumentSavedViewType   = "DocumentSavedView"
 	DocumentNoteType        = "DocumentNote"
+	// DocumentFieldsStampType holds the mark of a complete library: one row, id "library".
+	DocumentFieldsStampType = "DocumentFieldsStamp"
 )
 
 func documentFieldsSchemaStatements() []string {

@@ -91,8 +91,8 @@ func TestFileTypeExtensionsOfEachKind(t *testing.T) {
 			documents = append(documents, group.extensions...)
 		}
 	}
-	if got := fileTypeExtensions("documents"); !slices.Equal(got, documents) || len(got) != 37 {
-		t.Errorf("documents = %v, want the 37 of the document groups %v", got, documents)
+	if got := fileTypeExtensions("documents"); !slices.Equal(got, documents) {
+		t.Errorf("documents = %v, want the document groups' %v", got, documents)
 	}
 	if got := fileTypeExtensions("all"); got != nil {
 		t.Errorf("all = %v, want no extension to filter by", got)

@@ -15,8 +15,9 @@ type documentFieldsRunner interface {
 
 // documentFieldsPass suggests document fields for what each active identity indexed since its last
 // pass (spec decision 3 of docs/superpowers/specs/2026-10-18-document-fields-design.md), on the
-// asset worker's cadence with no interval of its own. An identity with nothing new costs one
-// schema read, so a quiet library costs almost nothing per tick.
+// asset worker's cadence with no interval of its own. An identity with nothing new costs a schema
+// read and the due-documents query, plus, until its library is complete, a mark read and up to two
+// completion batches.
 type documentFieldsPass struct {
 	identities runtimeIdentityLister
 	fields     documentFieldsRunner

@@ -110,7 +110,10 @@ func (s *Store) advance(identityID string, from, to schemaState) {
 // Each lock is a channel of one slot, not a sync.Mutex, because it hands over in order: a release
 // passes the slot to the oldest waiter. The completion locks again right after each batch, and a
 // sync.Mutex let it win over an edit woken by the release, so the edit waited for a second batch
-// (measured 2026-12-13: 200-230 ms against batches of 110-140 ms).
+// (measured 2026-12-13: 200-230 ms against batches of 110-140 ms). The hand-over is the runtime's
+// behaviour for a receive on a full channel with a queued sender, pinned by
+// TestLockIdentityHandsOverToTheWaiter; a release called twice blocks for good, where a
+// sync.Mutex panicked, so every caller releases once.
 var identityWrites sync.Map
 
 func lockIdentity(identityID string) func() {

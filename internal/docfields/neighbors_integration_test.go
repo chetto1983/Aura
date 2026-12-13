@@ -225,11 +225,11 @@ func countRequests(t *testing.T) *atomic.Int32 {
 func TestNeighborsReadThePageFirst(t *testing.T) {
 	requests := countRequests(t)
 	s, ctx, id, _ := neighborsLibrary(t)
-	c, err := s.tenants.For(ctx, id)
+	client, err := s.tenants.For(ctx, id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	completeStored(t, s, ctx, id, c)
+	completeStored(t, s, ctx, id, client)
 	q := ListQuery{FileType: "all", Sort: "file_name", Limit: 5}
 	ids := listIDs(t, s, ctx, id, q)
 	for _, c := range []struct {

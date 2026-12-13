@@ -208,7 +208,7 @@ func (s *Store) carry(ctx context.Context, identityID, fromKey, toKey string, co
 				" WHERE record_id = " + sc.bind(source.RecordID))
 			// Before ingest's types exist no row carries fields, and the UPDATE would name a
 			// missing type.
-			if s.state(identityID) == schemaReady {
+			if s.state(identityID) >= schemaReady {
 				for _, clear := range arcadedb.ClearDocumentFields(sc.bind(fromKey)) {
 					sc.add(clear)
 				}

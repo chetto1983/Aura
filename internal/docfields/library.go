@@ -197,10 +197,7 @@ func (s *Store) libraryScope(ctx context.Context, identityID string, q ListQuery
 	if err != nil {
 		return nil, "", nil, err
 	}
-	extra, err := libraryPredicates(q, params, stored)
-	if err != nil {
-		return nil, "", nil, err
-	}
+	extra := libraryPredicates(q, params, stored)
 	if q.SearchMode == "content" && strings.TrimSpace(q.Search) != "" {
 		rows, err := c.Query(ctx, "SELECT name FROM schema:types WHERE name = :name", map[string]any{"name": arcadedb.IndexedDocumentType})
 		if err != nil {
@@ -216,10 +213,7 @@ func (s *Store) libraryScope(ctx context.Context, identityID string, q ListQuery
 // libraryPredicates are the list's own filters beside the search's: exclusions, empty fields, the
 // name search and the review state, the file type and the inbox read from what is stored when
 // stored is true. A document holding no value passes an exclusion.
-func libraryPredicates(q ListQuery, params map[string]any, stored bool) ([]string, error) {
-	if err := validateWorkspaceQuery(q); err != nil {
-		return nil, err
-	}
+func libraryPredicates(q ListQuery, params map[string]any, stored bool) []string {
 	property := func(name string) string {
 		if q.Fields.IncludeUnreviewed {
 			return name
@@ -258,8 +252,7 @@ func libraryPredicates(q ListQuery, params map[string]any, stored bool) ([]strin
 	if q.DuplicatesOnly {
 		out = append(out, duplicatesPredicate)
 	}
-	out = append(out, workspacePredicates(q, params, stored)...)
-	return out, nil
+	return append(out, workspacePredicates(q, params, stored)...)
 }
 
 // documentRecords is the record id of each named document, in order, created for those that have
