@@ -163,7 +163,7 @@ function MenuRow(
       <Checkbox id={id} checked={checked} tabIndex={tabIndex} onCheckedChange={onToggle} />
       <span
         title={name}
-        className={`flex-1 line-clamp-2 break-words ${checked ? 'font-semibold' : ''}`}
+        className={`flex-1 line-clamp-2 break-words leading-tight ${checked ? 'font-semibold' : ''}`}
       >
         {name}
       </span>

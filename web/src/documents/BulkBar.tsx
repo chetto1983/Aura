@@ -227,7 +227,7 @@ function BulkRow(
           <Minus className="size-4" />
         ) : null}
       </span>
-      <span title={name} className="flex-1 line-clamp-2 break-words">
+      <span title={name} className="flex-1 line-clamp-2 break-words leading-tight">
         {name}
       </span>
       <span

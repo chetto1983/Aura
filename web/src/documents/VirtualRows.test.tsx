@@ -172,6 +172,7 @@ describe('a long counterparty name in the filter menu', () => {
     const name = within(menu).getByText(LONG_NAME);
     expect(name.getAttribute('title')).toBe(LONG_NAME);
     expect(name.className).toContain('line-clamp-2');
+    expect(name.className).toContain('leading-tight');
     expect(name.className).not.toContain('truncate');
     expect(menu.className).toContain('w-96');
   });
