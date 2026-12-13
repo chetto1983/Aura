@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { BulkPending, ValueState } from './bulkModel';
 import type { CustomField, FilterField, Label } from './documentsApi';
 import { BulkCustomFields } from './BulkCustomFields';
+import { VirtualRows, type RowSlot } from './VirtualRows';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
@@ -158,39 +159,40 @@ function BulkFieldMenu({
         align="end"
         className="flex w-80 flex-col gap-1 p-3"
       >
-        <ul className="flex max-h-72 flex-col overflow-y-auto">
-          {lists[field].map((l) => {
-            const { state, count: held } = stateOf(field, l.id);
-            return (
-              <li key={l.id}>
+        <VirtualRows
+          items={single ? [...lists[field], null] : lists[field]}
+          itemKey={(l) => l?.id ?? 'none'}
+          renderRow={(l, slot) => {
+            if (l === null)
+              return (
                 <BulkRow
-                  name={l.name}
-                  state={state}
-                  detail={`${stateText(state, held)} ${change(l.id)}`.trim()}
-                  touched={change(l.id) !== ''}
+                  {...slot}
+                  name={t(
+                    field === 'type' ? 'documents.bulk.noType' : 'documents.bulk.noCounterparty',
+                  )}
+                  state="none"
+                  detail={target === null ? t('documents.bulk.toAll') : ''}
+                  touched={target === null}
                   onClick={() => {
-                    toggle(l.id, state);
+                    onPendingChange({ ...pending, [field]: target === null ? undefined : null });
                   }}
                 />
-              </li>
-            );
-          })}
-          {single && (
-            <li>
+              );
+            const { state, count: held } = stateOf(field, l.id);
+            return (
               <BulkRow
-                name={t(
-                  field === 'type' ? 'documents.bulk.noType' : 'documents.bulk.noCounterparty',
-                )}
-                state="none"
-                detail={target === null ? t('documents.bulk.toAll') : ''}
-                touched={target === null}
+                {...slot}
+                name={l.name}
+                state={state}
+                detail={`${stateText(state, held)} ${change(l.id)}`.trim()}
+                touched={change(l.id) !== ''}
                 onClick={() => {
-                  onPendingChange({ ...pending, [field]: target === null ? undefined : null });
+                  toggle(l.id, state);
                 }}
               />
-            </li>
-          )}
-        </ul>
+            );
+          }}
+        />
         <p className="border-t border-border pt-2 text-xs text-text-muted">
           {t('documents.bulk.legend')}
         </p>
@@ -199,19 +201,22 @@ function BulkFieldMenu({
   );
 }
 
-function BulkRow(props: {
-  readonly name: string;
-  readonly state: ValueState;
-  readonly detail: string;
-  readonly touched: boolean;
-  readonly onClick: () => void;
-}) {
-  const { name, state, detail, touched, onClick } = props;
+function BulkRow(
+  props: RowSlot & {
+    readonly name: string;
+    readonly state: ValueState;
+    readonly detail: string;
+    readonly touched: boolean;
+    readonly onClick: () => void;
+  },
+) {
+  const { name, state, detail, touched, tabIndex, onClick } = props;
   return (
     <button
       type="button"
+      tabIndex={tabIndex}
       onClick={onClick}
-      className={`flex min-h-[44px] w-full items-center gap-2 rounded-md px-1.5 text-left hover:bg-surface-3 ${
+      className={`flex h-full w-full items-center gap-2 rounded-md px-1.5 text-left hover:bg-surface-3 ${
         touched ? 'bg-success/10' : ''
       }`}
     >

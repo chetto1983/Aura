@@ -65,6 +65,17 @@ if (typeof Range !== 'undefined' && typeof Element !== 'undefined') {
   }
 }
 
+// jsdom implements no layout, so a scroll box reports clientHeight 0 and a virtualised list
+// (documents/VirtualRows) would draw no row. Report the pixel height a box declares inline.
+if (typeof HTMLElement !== 'undefined') {
+  Object.defineProperty(HTMLElement.prototype, 'clientHeight', {
+    configurable: true,
+    get(this: HTMLElement) {
+      return this.style.height.endsWith('px') ? parseFloat(this.style.height) : 0;
+    },
+  });
+}
+
 // Session storage outlives a test in jsdom: a form's draft (useElicitationDraft) or a dismissed
 // setup (useFirstRunGate) written by one test would otherwise reach the next.
 afterEach(() => {

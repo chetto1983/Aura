@@ -8,6 +8,7 @@ import {
   type FilterField,
   type Label,
 } from './documentsApi';
+import { VirtualRows, type RowSlot } from './VirtualRows';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -94,35 +95,41 @@ export function FieldMenu({ field, label, labels, facets, filter, onChange }: Fi
             </ToggleGroupItem>
           </ToggleGroup>
         )}
-        <ul className="flex max-h-72 flex-col overflow-y-auto">
-          <MenuRow
-            id={`${field}-unassigned`}
-            name={t('documents.filters.unassigned')}
-            count={facets.unassigned?.[field] ?? 0}
-            checked={unassigned}
-            muted
-            onToggle={() => {
-              onChange({
-                ...filter,
-                unassigned: unassigned
-                  ? filter.unassigned.filter((f) => f !== field)
-                  : [...filter.unassigned, field],
-              });
-            }}
-          />
-          {shown.map((l) => (
-            <MenuRow
-              key={l.id}
-              id={`${field}-${l.id}`}
-              name={l.name}
-              count={counts[l.id] ?? 0}
-              checked={filter[side][field].includes(l.id)}
-              onToggle={() => {
-                onChange(withField(filter, side, field, l.id));
-              }}
-            />
-          ))}
-        </ul>
+        <VirtualRows
+          items={[null, ...shown]}
+          itemKey={(l) => l?.id ?? 'unassigned'}
+          renderRow={(l, slot) =>
+            l === null ? (
+              <MenuRow
+                {...slot}
+                id={`${field}-unassigned`}
+                name={t('documents.filters.unassigned')}
+                count={facets.unassigned?.[field] ?? 0}
+                checked={unassigned}
+                muted
+                onToggle={() => {
+                  onChange({
+                    ...filter,
+                    unassigned: unassigned
+                      ? filter.unassigned.filter((f) => f !== field)
+                      : [...filter.unassigned, field],
+                  });
+                }}
+              />
+            ) : (
+              <MenuRow
+                {...slot}
+                id={`${field}-${l.id}`}
+                name={l.name}
+                count={counts[l.id] ?? 0}
+                checked={filter[side][field].includes(l.id)}
+                onToggle={() => {
+                  onChange(withField(filter, side, field, l.id));
+                }}
+              />
+            )
+          }
+        />
         <p className="border-t border-border pt-2 text-xs text-text-muted">
           {t('documents.filters.counts')}
         </p>
@@ -131,27 +138,27 @@ export function FieldMenu({ field, label, labels, facets, filter, onChange }: Fi
   );
 }
 
-function MenuRow(props: {
-  readonly id: string;
-  readonly name: string;
-  readonly count: number;
-  readonly checked: boolean;
-  readonly muted?: boolean;
-  readonly onToggle: () => void;
-}) {
-  const { id, name, count, checked, muted, onToggle } = props;
+function MenuRow(
+  props: RowSlot & {
+    readonly id: string;
+    readonly name: string;
+    readonly count: number;
+    readonly checked: boolean;
+    readonly muted?: boolean;
+    readonly onToggle: () => void;
+  },
+) {
+  const { id, name, count, checked, muted, tabIndex, onToggle } = props;
   return (
-    <li>
-      <label
-        htmlFor={id}
-        className={`flex min-h-[44px] cursor-pointer items-center gap-2 rounded-md px-1 hover:bg-surface-3 ${
-          count === 0 && !checked ? 'text-text-muted' : muted ? 'text-text-muted' : 'text-text'
-        }`}
-      >
-        <Checkbox id={id} checked={checked} onCheckedChange={onToggle} />
-        <span className={`flex-1 truncate ${checked ? 'font-semibold' : ''}`}>{name}</span>
-        <span className="tabular-nums">{count}</span>
-      </label>
-    </li>
+    <label
+      htmlFor={id}
+      className={`flex h-full cursor-pointer items-center gap-2 rounded-md px-1 hover:bg-surface-3 ${
+        count === 0 && !checked ? 'text-text-muted' : muted ? 'text-text-muted' : 'text-text'
+      }`}
+    >
+      <Checkbox id={id} checked={checked} tabIndex={tabIndex} onCheckedChange={onToggle} />
+      <span className={`flex-1 truncate ${checked ? 'font-semibold' : ''}`}>{name}</span>
+      <span className="tabular-nums">{count}</span>
+    </label>
   );
 }

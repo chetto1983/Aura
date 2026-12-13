@@ -48,6 +48,7 @@
     "@svar-ui/react-grid": "2.7.9",
     "@svar-ui/react-kanban": "^2.7.0",
     "@tanstack/react-query": "^5.108.6",
+    "@tanstack/react-virtual": "^3.14.34",
     "@tiptap/pm": "^3.35.1",
     "@tiptap/react": "^3.35.1",
     "@tiptap/starter-kit": "^3.35.1",
