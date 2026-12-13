@@ -197,6 +197,27 @@ counts. The search finds names that are not drawn, and a ticked name stays ticke
 away and back. The list is one Tab stop: the arrow keys, Home, End and the page keys reach rows that
 are not drawn. Each row tells a screen reader its place and the list's size.
 
+**On the lab VM** (`ff3e2b952`, which holds the fix wave), with 300 `[aura-misura]` counterparties
+created through the API:
+- **Opening.** In the operator's Chrome the filter's menu opened with 13 rows drawn out of 301, in a
+  `role="list"` with one Tab stop.
+- **Keys.** End moved the focus to row 301 and Home back to row 1, still with 13 rows drawn.
+- **Search.** "cp-250", a name never drawn, gave "Non assegnata" and `cp-250`. Ticking it applied
+  the filter: 0 documents, and the chip named it.
+- **Scrolling.** With the search cleared, the list scrolled to the bottom and back to row 248. There
+  `cp-250` was still ticked, with 20 rows drawn.
+- **Cleanup.** The 300 counterparties were deleted. After a reload the menu held "Non assegnata"
+  alone.
+
+**Names cut to one line.** The operator saw it on the VM: the menu, 320 px wide, cut "aura-misura-cp-250
+Ditta Prova" at "Ditta Pr…". The cut predated Task 3. Both menus are now 384 px wide, never wider than
+the screen. A name wraps onto two lines inside the same 44 px row and shows whole under the pointer
+(`cba3e8853`, `13742311b`). In the browser two lines take 38.75 px, which leaves a gap between one name
+and the next. The filter's menu still opens in 28 ms with 5,000 names.
+
+The selection bar's menu was not opened on the VM: it needs a document selected, and the VM's only
+document is the operator's.
+
 The Organizzazione page still draws all 5,000 rows and opens in about 1.5 to 2 s. The spec promises
 nothing for it, so the operator decides. Its two medians differ by noise: its code did not change.
 
