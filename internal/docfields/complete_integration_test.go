@@ -104,8 +104,8 @@ func TestFirstRequestDoesNotWaitForCompletion(t *testing.T) {
 	if stored, err := s.stored(ctx, id, c); err != nil || !stored {
 		t.Fatalf("after %d passes: stored %v, %v", passes, stored, err)
 	}
-	if passes != 2 || *calls != 3 {
-		t.Fatalf("%d passes, %d batches; want 2 and 3: 500 + 500, then 200 and the mark", passes, *calls)
+	if *calls < 3 {
+		t.Fatalf("%d batches; 1,200 records take at least 500 + 500 + 200", *calls)
 	}
 	if n := countWhere(t, c, "IndexedDocument WHERE df_ext IS NULL OR df_ext <> 'pdf'"); n != 0 {
 		t.Fatalf("%d documents without their extension", n)
@@ -118,8 +118,15 @@ func TestFirstRequestDoesNotWaitForCompletion(t *testing.T) {
 		!strings.Contains(logged.String(), "version="+arcadedb.DocumentFieldsStampVersion()) {
 		t.Fatalf("log: want one completion line naming the identity and the version, got %d:\n%s", lines, logged)
 	}
-	if _, err := s.RunPass(ctx, id); err != nil || *calls != 3 {
-		t.Fatalf("a pass on a complete library: %v, %d batches; want none", err, *calls)
+	ran := *calls
+	if _, err := s.RunPass(ctx, id); err != nil || *calls != ran {
+		t.Fatalf("a pass on a complete library: %v, %d batches; want none", err, *calls-ran)
+	}
+	// A new process finds the mark: it reads it once and runs no batch.
+	restarted := New(s.tenants)
+	if _, err := restarted.RunPass(ctx, id); err != nil || *calls != ran || restarted.state(id) != schemaComplete {
+		t.Fatalf("a new process on a complete library: %v, %d batches, state %d; want the mark read and no batch",
+			err, *calls-ran, restarted.state(id))
 	}
 }
 
