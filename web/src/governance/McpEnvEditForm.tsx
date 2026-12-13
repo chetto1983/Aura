@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { McpEnvChip } from './governanceApi';
 import { initialRows, newRow, placeholderToken, type EnvRow } from './envRows';
-import { EnvFormFooter, EnvValueInput, RemoveButton } from './envFields';
+import { EnvFormFooter, EnvRowInput, RemoveButton } from './envFields';
 import { envSaveError, useEnvSave } from './useEnvSave';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -144,26 +144,14 @@ export function McpEnvEditForm({
                   )}
                 </span>
               </span>
-              <EnvValueInput
-                secret={row.secret}
-                showLabel={t('secret.show', { label: row.key })}
-                hideLabel={t('secret.hide', { label: row.key })}
-                id={fieldId}
-                type="text"
-                value={row.value}
-                onChange={(event) => {
-                  setRowValue(row.key, event.target.value);
+              <EnvRowInput
+                row={row}
+                label={row.key}
+                fieldId={fieldId}
+                onChange={(value) => {
+                  setRowValue(row.key, value);
                 }}
-                placeholder={row.present ? undefined : '-'}
-                aria-describedby={row.secret && row.present ? `${fieldId}-hint` : undefined}
-                className="font-mono text-[13px]"
               />
-              {/* Nothing is stored for a row typed in this form until the save. */}
-              {row.secret && row.present ? (
-                <span id={`${fieldId}-hint`} className="text-[13px] text-text-muted">
-                  {t('governance.mcp.env.secretHint')}
-                </span>
-              ) : null}
             </li>
           );
         })}

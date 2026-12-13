@@ -73,6 +73,9 @@ func TestParseMCPAddArgsRefusals(t *testing.T) {
 		{[]string{"x", "--url", "https://a.test", "--header", "X Goog: k"}, "--header"},
 		{[]string{"x", "--url", "https://a.test", "--header", "X_Goog: k"}, "--header"},
 		{[]string{"x", "--header", "X-K: v", "--", "srv"}, "--header"},
+		{[]string{"x", "--url", "https://a.test", "--header", "X-K:"}, "--header"},
+		{[]string{"x", "--url", "https://a.test", "--header", "X-K: a\r\nX-Evil: b"}, "--header"},
+		{[]string{"x", "--url", "https://a.test", "--header", "X-K: a", "--header", "x-k: b"}, "--header"},
 	} {
 		if _, _, err := parseMCPAddArgs(tc.args); err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%q: err = %v, want %q", tc.args, err, tc.want)

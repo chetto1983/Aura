@@ -183,6 +183,14 @@ describe('McpEnvEditForm (MCPW-02)', () => {
     expect(screen.queryByText(i18n.t('governance.mcp.env.secretHint'))).toBeNull();
   });
 
+  it('keeps an untouched non-secret value the cockpit never received', async () => {
+    renderForm({ envKeys: [{ key: 'GITHUB_ORG', redacted: false }] });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => {
+      expect(setMcpServerEnv).toHaveBeenCalledWith('github', ['GITHUB_ORG=${GITHUB_ORG}']);
+    });
+  });
+
   it('Discard changes calls onClose without a request', () => {
     const onClose = vi.fn();
     renderForm({ envKeys: [{ key: 'PLAIN', redacted: false }], onClose });

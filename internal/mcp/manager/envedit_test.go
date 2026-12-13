@@ -67,6 +67,26 @@ func TestSetServerEnvPreservesUntouchedSecret(t *testing.T) {
 	}
 }
 
+// The cockpit never receives a stored value, so it submits ${KEY} for a row the operator left
+// untouched. A header without a secret marker (X-Tenant-Id) was stored empty by every save that
+// came after it (final review of the remote headers plan, 2026-12-13).
+func TestSetServerEnvKeepsAnUntouchedNonSecret(t *testing.T) {
+	t.Parallel()
+
+	doc := &mcp.ManagedConfig{
+		MCPServers: map[string]mcp.ManagedServer{
+			"crm": {URL: "https://crm.test/mcp", Env: []string{"MCP_HEADER_X-Tenant-Id=acme", "MCP_BEARER_TOKEN=old"}},
+		},
+	}
+	submitted := []string{"MCP_HEADER_X-Tenant-Id=${MCP_HEADER_X-Tenant-Id}", "MCP_BEARER_TOKEN=new"}
+	if err := SetServerEnv(doc, "crm", submitted); err != nil {
+		t.Fatalf("SetServerEnv: %v", err)
+	}
+	if v, _ := envValue(doc.MCPServers["crm"].Env, "MCP_HEADER_X-Tenant-Id"); v != "acme" {
+		t.Fatalf("untouched non-secret = %q, want acme", v)
+	}
+}
+
 // TestSetServerEnvUnknownServer asserts a 404-style sentinel for an absent server name and
 // a nil/empty doc, so the handler can map it to a clean 404 without a panic.
 func TestSetServerEnvUnknownServer(t *testing.T) {

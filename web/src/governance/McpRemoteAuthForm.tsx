@@ -2,10 +2,11 @@ import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { McpEnvChip } from './governanceApi';
 import { initialRows, newRow, type EnvRow } from './envRows';
-import { EnvFormFooter, EnvValueInput, RemoveButton } from './envFields';
+import { EnvFormFooter, EnvRowInput, RemoveButton } from './envFields';
 import { envSaveError, useEnvSave } from './useEnvSave';
 import {
   BEARER_KEY,
+  OAUTH_KEYS,
   classifyRemoteKey,
   headerKey,
   headerNameOf,
@@ -23,8 +24,6 @@ import { Label } from '@/components/ui/label';
 // storage, the redaction and the four-state merge are McpEnvEditForm's (envRows.ts): an existing
 // row keeps its stored key verbatim, because renaming it would store the placeholder in place of
 // the secret.
-
-const OAUTH_KEY = /^MCP_OAUTH_[A-Z0-9_]+$/;
 
 export interface McpRemoteAuthFormProps {
   readonly serverName: string;
@@ -63,7 +62,7 @@ export function McpRemoteAuthForm({
 
   const [newOauth, setNewOauth] = useState('');
   const oauthKey = newOauth.trim().toUpperCase();
-  const canAddOauth = OAUTH_KEY.test(oauthKey) && !rows.some((row) => row.key === oauthKey);
+  const canAddOauth = OAUTH_KEYS.has(oauthKey) && !rows.some((row) => row.key === oauthKey);
 
   function setRowValue(key: string, value: string) {
     setRows((prev) => prev.map((row) => (row.key === key ? { ...row, value } : row)));
@@ -230,7 +229,6 @@ interface RowFieldProps {
 
 function RowField({ row, label, fieldId, onChange, onRemove }: RowFieldProps) {
   const { t } = useTranslation();
-  const stored = row.secret && row.present;
   return (
     <li className="flex flex-col gap-1">
       <span className="flex items-center justify-between gap-2">
@@ -247,26 +245,7 @@ function RowField({ row, label, fieldId, onChange, onRemove }: RowFieldProps) {
           />
         )}
       </span>
-      <EnvValueInput
-        secret={row.secret}
-        showLabel={t('secret.show', { label })}
-        hideLabel={t('secret.hide', { label })}
-        id={fieldId}
-        type="text"
-        value={row.value}
-        onChange={(event) => {
-          onChange(event.target.value);
-        }}
-        placeholder={row.present ? undefined : '-'}
-        aria-describedby={stored ? `${fieldId}-hint` : undefined}
-        className="font-mono text-[13px]"
-      />
-      {/* Nothing is stored for a row typed in this form until the save. */}
-      {stored ? (
-        <span id={`${fieldId}-hint`} className="text-[13px] text-text-muted">
-          {t('governance.mcp.env.secretHint')}
-        </span>
-      ) : null}
+      <EnvRowInput row={row} label={label} fieldId={fieldId} onChange={onChange} />
     </li>
   );
 }

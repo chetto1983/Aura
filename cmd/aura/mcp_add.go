@@ -145,7 +145,7 @@ func setMCPAddValue(server *mcp.ManagedServer, flag, value string) error {
 		server.URL = strings.TrimSpace(value)
 		server.Type = mcp.ServerTypeStreamableHTTP
 	case "--header":
-		entry, err := headerEnvEntry(value)
+		entry, err := headerEnvEntry(value, server.Env)
 		if err != nil {
 			return err
 		}
@@ -155,15 +155,24 @@ func setMCPAddValue(server *mcp.ManagedServer, flag, value string) error {
 }
 
 // headerEnvEntry stores "Name: value" as the env entry httpAuthFromEnv sends. A name with "_" is
-// refused: a stored "_" is sent as "-", so the header would not go out as typed.
-func headerEnvEntry(value string) (string, error) {
+// refused: a stored "_" is sent as "-", so the header would not go out as typed. Header names
+// are case-insensitive, and httpAuthFromEnv sets them from a map, so a second spelling of one
+// would win at random.
+func headerEnvEntry(value string, env []string) (string, error) {
 	name, val, ok := strings.Cut(value, ":")
-	name = strings.TrimSpace(name)
-	if !ok || strings.Contains(name, "_") || !httpguts.ValidHeaderFieldName(name) {
+	name, val = strings.TrimSpace(name), strings.TrimSpace(val)
+	if !ok || strings.Contains(name, "_") || !httpguts.ValidHeaderFieldName(name) ||
+		val == "" || !httpguts.ValidHeaderFieldValue(val) {
 		return "", fmt.Errorf(`--header value %q must be "Name: value", with an HTTP header name `+
-			"(no space, colon or underscore)", value)
+			"(no space, colon or underscore) and a value on one line", value)
 	}
-	return "MCP_HEADER_" + name + "=" + strings.TrimSpace(val), nil
+	key := "MCP_HEADER_" + name
+	for _, entry := range env {
+		if stored, _, _ := strings.Cut(entry, "="); strings.EqualFold(stored, key) {
+			return "", fmt.Errorf("--header %s is given twice", name)
+		}
+	}
+	return key + "=" + val, nil
 }
 
 // checkMCPAddShape refuses a mix of the two shapes. The stdio-only flags would otherwise be

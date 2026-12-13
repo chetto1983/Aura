@@ -67,7 +67,7 @@ func TestRemoteEnvIgnoredErrorWording(t *testing.T) {
 	want := `MCP server "maps" is remote, so GOOGLE_MAPS_API_KEY is never sent. ` +
 		`A remote server sends only HTTP headers (Governance → Server MCP → "Modifica ambiente" → Header HTTP, ` +
 		`or aura mcp add --header "Name: value"), a Bearer token and the MCP_OAUTH_* settings, ` +
-		`and a header name is an HTTP field name: no space, colon or underscore.`
+		`and a header name is an HTTP field name, with no space or colon.`
 	if err.Error() != want {
 		t.Fatalf("Error() =\n%s\nwant\n%s", err.Error(), want)
 	}

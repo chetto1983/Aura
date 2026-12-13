@@ -238,6 +238,7 @@ export const governanceEn = {
         save: 'Save changes',
         discard: 'Discard changes',
         secretHint: 'Stored secret — leave unchanged to keep it; type a new value to replace it.',
+        storedHint: 'Stored value — leave empty to keep it; type a new value to replace it.',
         secretPreserved: 'Unchanged secrets were preserved.',
         state: {
           required: 'Required',
@@ -521,6 +522,8 @@ export const governanceIt = {
         discard: 'Annulla modifiche',
         secretHint:
           'Segreto memorizzato — lascia invariato per conservarlo; digita un nuovo valore per sostituirlo.',
+        storedHint:
+          'Valore memorizzato — lascia vuoto per conservarlo; digita un nuovo valore per sostituirlo.',
         secretPreserved: 'I segreti non modificati sono stati preservati.',
         state: {
           required: 'Obbligatoria',

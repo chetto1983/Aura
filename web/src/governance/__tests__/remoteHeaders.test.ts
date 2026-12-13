@@ -25,5 +25,7 @@ describe('remoteHeaders', () => {
     expect(classifyRemoteKey('MCP_OAUTH_SCOPES')).toBe('oauth');
     expect(classifyRemoteKey('MCP_HEADER_X-K')).toBe('header');
     expect(classifyRemoteKey('GOOGLE_MAPS_API_KEY')).toBe('ignored');
+    expect(classifyRemoteKey('MCP_HEADER_X Goog')).toBe('ignored');
+    expect(classifyRemoteKey('MCP_OAUTH_CLIENTID')).toBe('ignored');
   });
 });

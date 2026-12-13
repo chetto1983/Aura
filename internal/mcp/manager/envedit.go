@@ -50,9 +50,9 @@ func SetServerEnv(doc *mcp.ManagedConfig, name string, submitted []string) error
 	return nil
 }
 
-// mergeSubmittedEnv applies the operator-submitted env over existing, preserving a stored
-// secret only when the submitted value is the redacted ${KEY} placeholder (or empty for a
-// secret key).
+// mergeSubmittedEnv applies the operator-submitted env over existing, preserving a stored value
+// when the submitted one is the ${KEY} placeholder, which the cockpit sends for any row it never
+// received a value for (or empty for a secret key).
 //
 // The submitted list is AUTHORITATIVE: a key the operator did not submit is removed. It
 // used to be retained, and that made a mistyped variable name permanent — the editor
@@ -78,10 +78,9 @@ func mergeSubmittedEnv(existing, submitted []string) []string {
 			continue
 		}
 		seen[key] = struct{}{}
-		// A secret key whose submitted value is the redacted placeholder is unchanged: keep
-		// the stored real secret, never the "${KEY}" text. Otherwise the submitted value
-		// wins (rotation, non-secret edit, or clearing a non-secret).
-		if prior, had := existingByKey[key]; had && secret.IsSecretEnvKey(key) && isPlaceholderValue(key, value) && !isPlaceholderValue(key, prior) {
+		// A placeholder submission is unchanged: keep the stored value, never the "${KEY}"
+		// text. Otherwise the submitted value wins (rotation, edit, or clearing a non-secret).
+		if prior, had := existingByKey[key]; had && keepsStored(key, value) && !isPlaceholderValue(key, prior) {
 			out = append(out, key+"="+prior)
 			continue
 		}
@@ -96,6 +95,10 @@ func cutEnv(entry string) (key, value string, ok bool) {
 		return "", "", false
 	}
 	return key, value, true
+}
+
+func keepsStored(key, value string) bool {
+	return value == "${"+key+"}" || (value == "" && secret.IsSecretEnvKey(key))
 }
 
 func isPlaceholderValue(key, value string) bool {

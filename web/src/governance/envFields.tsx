@@ -2,6 +2,7 @@ import type { ComponentProps } from 'react';
 import { Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Spinner } from '../components/Spinner';
+import { storedHintKey, type EnvRow } from './envRows';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -15,13 +16,7 @@ interface EnvValueInputProps extends ComponentProps<'input'> {
   readonly hideLabel: string;
 }
 
-export function EnvValueInput({
-  hideLabel,
-  secret,
-  showLabel,
-  type,
-  ...props
-}: EnvValueInputProps) {
+function EnvValueInput({ hideLabel, secret, showLabel, type, ...props }: EnvValueInputProps) {
   if (secret) {
     return <SecretInput {...props} showLabel={showLabel} hideLabel={hideLabel} />;
   }
@@ -74,6 +69,42 @@ export function EnvFormFooter({ error, pending, onSave, onClose }: EnvFormFooter
           {t('governance.mcp.env.discard')}
         </Button>
       </div>
+    </>
+  );
+}
+
+interface EnvRowInputProps {
+  readonly row: EnvRow;
+  readonly label: string;
+  readonly fieldId: string;
+  readonly onChange: (value: string) => void;
+}
+
+/** A row's value field and, under a stored row, the hint that an untouched field keeps it. */
+export function EnvRowInput({ row, label, fieldId, onChange }: EnvRowInputProps) {
+  const { t } = useTranslation();
+  const hint = storedHintKey(row);
+  return (
+    <>
+      <EnvValueInput
+        secret={row.secret}
+        showLabel={t('secret.show', { label })}
+        hideLabel={t('secret.hide', { label })}
+        id={fieldId}
+        type="text"
+        value={row.value}
+        onChange={(event) => {
+          onChange(event.target.value);
+        }}
+        placeholder={row.present ? undefined : '-'}
+        aria-describedby={hint === null ? undefined : `${fieldId}-hint`}
+        className="font-mono text-[13px]"
+      />
+      {hint === null ? null : (
+        <span id={`${fieldId}-hint`} className="text-[13px] text-text-muted">
+          {t(hint)}
+        </span>
+      )}
     </>
   );
 }

@@ -131,8 +131,37 @@ describe('McpRemoteAuthForm', () => {
     });
   });
 
+  // The cockpit never receives a stored value: a header with no secret marker was stored empty
+  // by any later save (final review, 2026-12-13).
+  it('keeps a stored header with no secret marker when it is left untouched', async () => {
+    renderForm([{ key: 'MCP_HEADER_X-Tenant-Id', redacted: false }]);
+    expect(screen.getByText(t('governance.mcp.env.storedHint'))).toBeTruthy();
+    save();
+    await waitFor(() => {
+      expect(setMcpServerEnv).toHaveBeenCalledWith('maps', [
+        'MCP_HEADER_X-Tenant-Id=${MCP_HEADER_X-Tenant-Id}',
+      ]);
+    });
+  });
+
+  it('shows a stored header Aura cannot send as not sent', () => {
+    renderForm([{ key: 'MCP_HEADER_X Goog', redacted: false }]);
+    expect(screen.getByText('MCP_HEADER_X Goog')).toBeTruthy();
+    expect(screen.getByText(t('governance.mcp.remote.notSent'))).toBeTruthy();
+  });
+
+  it('adds only an OAuth setting Aura reads', () => {
+    renderForm([]);
+    const field = screen.getByLabelText(t('governance.mcp.env.addKeyLabel'));
+    const add = screen.getByRole('button', { name: t('governance.mcp.env.addKey') });
+    fireEvent.change(field, { target: { value: 'MCP_OAUTH_CLIENTID' } });
+    expect((add as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(field, { target: { value: 'mcp_oauth_client_id' } });
+    expect((add as HTMLButtonElement).disabled).toBe(false);
+  });
+
   it('keeps the OAuth settings under Advanced', () => {
-    renderForm([{ key: 'MCP_OAUTH_CLIENT_ID', redacted: false }]);
+    renderForm([{ key: 'MCP_OAUTH_CLIENT_ID', redacted: true }]);
     const field = screen.getByLabelText('MCP_OAUTH_CLIENT_ID');
     expect(field.closest('details')).not.toBeNull();
     expect(screen.getByText(t('governance.mcp.remote.oauthHeading'))).toBeTruthy();
