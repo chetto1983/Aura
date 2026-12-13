@@ -1,9 +1,19 @@
-import { act, fireEvent, renderHook, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { gate, PAGE, renderDocuments, stubServer, urlOf } from './documentsTestServer';
 import { EMPTY_FILTER } from './documentsApi';
 import { useBulkEdit } from './useBulkEdit';
+import { BulkBar } from './BulkBar';
+import { NO_PENDING } from './bulkModel';
 import i18n from '@/i18n/i18n';
 
 afterEach(() => {
@@ -57,6 +67,50 @@ function failCounts() {
   );
   return state;
 }
+
+describe('a long counterparty name in the bulk bar menu', () => {
+  it('keeps its full text, carries it as a title and wraps on two lines instead of truncating', async () => {
+    await act(() => i18n.changeLanguage('it'));
+    const long =
+      'Studio Commercialista Rossi Bianchi e Associati Società tra Professionisti S.r.l.';
+    const empty = { type: [], counterparty: [], tags: [] };
+    render(
+      <BulkBar
+        customFields={[]}
+        canClearCustom={false}
+        count={2}
+        filterTotal={null}
+        onSelectFilter={vi.fn()}
+        onClear={vi.fn()}
+        lists={{
+          ...empty,
+          counterparty: [
+            {
+              id: 'c-long',
+              kind: 'counterparty',
+              name: long,
+              match_algorithm: 'none',
+              match_pattern: '',
+              case_insensitive: true,
+            },
+          ],
+        }}
+        stateOf={() => ({ state: 'none', count: 0 })}
+        pending={NO_PENDING}
+        onPendingChange={vi.fn()}
+        canApply={false}
+        onApply={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Controparte' }));
+    const menu = await screen.findByRole('dialog', { name: 'Controparte, sui 2 selezionati' });
+    const name = within(menu).getByText(long);
+    expect(name.getAttribute('title')).toBe(long);
+    expect(name.className).toContain('line-clamp-2');
+    expect(name.className).not.toContain('truncate');
+    expect(menu.className).toContain('w-96');
+  });
+});
 
 describe('bulk edit', () => {
   it('shows each value on all, some or none of the selected documents', async () => {

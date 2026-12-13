@@ -51,7 +51,11 @@ export function FieldMenu({ field, label, labels, facets, filter, onChange }: Fi
           <ChevronDown aria-hidden="true" data-icon="inline-end" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent aria-label={label} align="start" className="flex w-80 flex-col gap-2 p-3">
+      <PopoverContent
+        aria-label={label}
+        align="start"
+        className="flex w-96 max-w-[calc(100vw-2rem)] flex-col gap-2 p-3"
+      >
         <Input
           aria-label={t('documents.filters.narrow')}
           placeholder={t('documents.filters.narrow')}
@@ -157,7 +161,12 @@ function MenuRow(
       }`}
     >
       <Checkbox id={id} checked={checked} tabIndex={tabIndex} onCheckedChange={onToggle} />
-      <span className={`flex-1 truncate ${checked ? 'font-semibold' : ''}`}>{name}</span>
+      <span
+        title={name}
+        className={`flex-1 line-clamp-2 break-words ${checked ? 'font-semibold' : ''}`}
+      >
+        {name}
+      </span>
       <span className="tabular-nums">{count}</span>
     </label>
   );

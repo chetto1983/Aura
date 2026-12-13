@@ -157,7 +157,7 @@ function BulkFieldMenu({
       <PopoverContent
         aria-label={t('documents.bulk.menu', { field: label, count })}
         align="end"
-        className="flex w-80 flex-col gap-1 p-3"
+        className="flex w-96 max-w-[calc(100vw-2rem)] flex-col gap-1 p-3"
       >
         <VirtualRows
           items={single ? [...lists[field], null] : lists[field]}
@@ -227,7 +227,9 @@ function BulkRow(
           <Minus className="size-4" />
         ) : null}
       </span>
-      <span className="flex-1 truncate">{name}</span>
+      <span title={name} className="flex-1 line-clamp-2 break-words">
+        {name}
+      </span>
       <span
         className={`whitespace-nowrap text-xs ${touched ? 'font-semibold text-success' : 'text-text-muted'}`}
       >

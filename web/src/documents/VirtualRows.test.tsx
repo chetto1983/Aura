@@ -26,6 +26,8 @@ function counterparties(count: number): readonly Label[] {
   }));
 }
 
+const LONG_NAME =
+  'Studio Commercialista Rossi Bianchi e Associati Società tra Professionisti S.r.l.';
 const LABELS = counterparties(5000);
 const FACETS = {
   counterparty: Object.fromEntries(LABELS.map((l, i) => [l.id, i % 50])),
@@ -159,6 +161,19 @@ describe('VirtualRows in the counterparty menu', () => {
   it('draws one label and the unassigned row', () => {
     const one = openMenu(counterparties(1));
     expect(within(one).getAllByRole('listitem')).toHaveLength(2);
+  });
+});
+
+describe('a long counterparty name in the filter menu', () => {
+  it('keeps its full text, carries it as a title and wraps on two lines instead of truncating', () => {
+    const [first] = counterparties(1);
+    const long = { ...need(first), name: LONG_NAME };
+    const menu = openMenu([long]);
+    const name = within(menu).getByText(LONG_NAME);
+    expect(name.getAttribute('title')).toBe(LONG_NAME);
+    expect(name.className).toContain('line-clamp-2');
+    expect(name.className).not.toContain('truncate');
+    expect(menu.className).toContain('w-96');
   });
 });
 
