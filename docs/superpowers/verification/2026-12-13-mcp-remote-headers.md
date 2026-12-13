@@ -40,4 +40,40 @@ afterwards. No approval card was raised.
 - A real key sent as a header: the run sent a harmless header and no key, so Google's 403 is a
   refusal of a missing key, not proof that a stored `X-Goog-Api-Key` header reaches Google. The
   earlier run (`2026-12-13-mcp-remote-credentials.md`) showed the `MCP_HEADER_` path sending one.
-- The cockpit form: Task 2.
+- The cockpit form: Task 2, below.
+
+## Task 2: the cockpit's Header HTTP form, and the final review's fix
+
+Aura ran `2f270c328`, which carries Task 2 (`1b32b8695`) and the final review's fix (`e862f5cfc`):
+the updater saw it at 20:39:00 UTC, an admin consent was given through the cockpit's own update API
+(`POST /api/system/update/apply` → 202), and "the appliance is healthy" came at 20:43:34. Everything
+was driven in the operator's own Chrome, signed in as the operator, on the real `maps` server
+(`remote_http`, the operator's Google key stored as `MCP_HEADER_X_GOOG_API_KEY`). The test writes
+were the header `X-Aura-Misura: 1` and the chat `01a27126-eb5d-7c53-998b-958245305838`, whose
+message carried `[aura-misura]`; both were removed. No approval card was raised.
+
+| Check | Result |
+|---|---|
+| `maps` → "Modifica ambiente" | "Header HTTP" shows `X-GOOG-API-KEY` with "Segreto memorizzato", "Token (Bearer)" is empty, "Avanzate: OAuth" is closed |
+| Header name `X Goog` | refused before saving: "Il nome di un header è un nome di campo HTTP: lettere, cifre e "-", senza spazi, due punti o trattini bassi."; "Aggiungi header" disabled |
+| Header name `x-goog-api-key` | refused as a duplicate of the stored `_` row: "Questo header c'è già." |
+| Add `X-Aura-Misura`, value `1`, save | the new row showed no stored-value hint; audit `edit maps` 20:44:22, `mcp live mounted server=maps tools=6` 20:44:23; the keys are now `MCP_HEADER_X_GOOG_API_KEY` (unchanged, redacted) and `MCP_HEADER_X-Aura-Misura` (the name as typed) |
+| Reopen and save untouched (the final review's Important) | `X-Aura-Misura` showed "Valore memorizzato — lascia vuoto per conservarlo"; the PATCH body carried `MCP_HEADER_X-Aura-Misura=${MCP_HEADER_X-Aura-Misura}`, not `=`; audit `edit maps` 20:44:52, remounted 20:44:53 |
+| Maps search after both saves | `maps__search_places "pizzerie a Caraglio"` returned places at 20:45:14: the stored key survived two saves of the new form |
+| Remove `X-Aura-Misura`, save | audit `edit maps` 20:45:37, remounted 20:45:39; only `MCP_HEADER_X_GOOG_API_KEY` is left; the chat deleted (204) |
+
+### What it showed that the tests did not
+
+- **The push gates need the Linux native packages.** A peer session's `npm install` from Windows
+  (21:07 local) left `web/node_modules` with only the win32 bindings, so the pre-push `web` and
+  `web-deadcode` gates in WSL failed on `@oxlint/binding-linux-x64-gnu`. Nine linux-x64 packages
+  were added beside the win32 ones, each checked against the lockfile integrity, the mirror of
+  `web/scripts/windows-tooling.mjs`. The repo has no script for this direction.
+
+### What it does not prove
+
+- That the merge kept `1` under `X-Aura-Misura`: the value is sealed and no API returns it. The run
+  shows the cockpit sent the placeholder; `TestSetServerEnvKeepsAnUntouchedNonSecret` covers the
+  merge, and the Maps search shows the untouched secret row was kept.
+- The "non inviata" row and the Italian 400 on the real stack: `maps` has no ignored key any more
+  (it was removed on 2026-12-13 by the earlier plan). The vitest suite covers both.
