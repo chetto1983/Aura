@@ -59,6 +59,9 @@ func TestListReadsWhatItsCountsAsk(t *testing.T) {
 			if total := list(CountTotal); asJSON(t, total.Rows) != asJSON(t, full.Rows) || total.Total != full.Total || len(total.Facets) != 0 {
 				t.Errorf("total: %d rows of %d, facets %v; want %d rows of %d", len(total.Rows), total.Total, total.Facets, len(full.Rows), full.Total)
 			}
+			if named := list("facets"); asJSON(t, named) != asJSON(t, full) {
+				t.Errorf("facets by name: %s, want %s", asJSON(t, named), asJSON(t, full))
+			}
 			if none := list(CountNone); asJSON(t, none.Rows) != asJSON(t, full.Rows) || none.Total != 0 || len(none.Facets) != 0 {
 				t.Errorf("none: %s, total %d, facets %v; want %s", asJSON(t, none.Rows), none.Total, none.Facets, asJSON(t, full.Rows))
 			}

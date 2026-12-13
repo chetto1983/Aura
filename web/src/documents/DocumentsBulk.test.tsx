@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { PAGE, renderDocuments, stubServer } from './documentsTestServer';
+import { PAGE, renderDocuments, stubServer, urlOf } from './documentsTestServer';
 import i18n from '@/i18n/i18n';
 
 afterEach(() => {
@@ -34,6 +34,26 @@ interface Removed {
   diff: { remove: { field: string; value_key: string }[] };
 }
 const removedTypes = (post: unknown) => (post as Removed).diff.remove.map((v) => v.value_key);
+
+/** failCounts makes every facets request answer 503 while it is on. */
+function failCounts() {
+  const original = fetch;
+  const state = { on: false };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(urlOf(input), 'http://cockpit.test');
+      if (
+        state.on &&
+        url.pathname === '/api/documents' &&
+        url.searchParams.get('counts') === 'facets'
+      )
+        return Promise.resolve(new Response('{}', { status: 503 }));
+      return original(input, init);
+    }),
+  );
+  return state;
+}
 
 describe('bulk edit', () => {
   it('shows each value on all, some or none of the selected documents', async () => {
@@ -171,5 +191,44 @@ describe('bulk edit', () => {
     });
     expect(removedTypes(server.posts[0])).toEqual(['t-fattura']);
     expect(removedTypes(server.posts[1])).toEqual(['t-altro', 't-fattura']);
+  });
+
+  it('keeps the ticked documents when the whole filter cannot be counted again', async () => {
+    await act(() => i18n.changeLanguage('it'));
+    const server = stubServer();
+    const counts = failCounts();
+    renderDocuments();
+    const bar = await selectBoth();
+    counts.on = true;
+    fireEvent.click(within(bar).getByRole('button', { name: 'seleziona tutti i 24 del filtro' }));
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    await waitFor(() => {
+      expect(within(bar).getByText('2 selezionati')).toBeTruthy();
+    });
+    expect(
+      within(bar).getByRole('button', { name: 'seleziona tutti i 24 del filtro' }),
+    ).toBeTruthy();
+    expect(server.posts).toHaveLength(0);
+  });
+
+  it('says so, and sends nothing more, when a changed count cannot be counted again', async () => {
+    await act(() => i18n.changeLanguage('it'));
+    const server = stubServer(7, [{ status: 409, body: { error: 'count_changed', count: 25 } }]);
+    const counts = failCounts();
+    renderDocuments();
+    const bar = await selectBoth();
+    fireEvent.click(within(bar).getByRole('button', { name: 'seleziona tutti i 24 del filtro' }));
+    await waitFor(() => {
+      expect(facetRequests(server.lists)).toBe(2);
+    });
+    counts.on = true;
+    await clearType(bar);
+    const failed = await within(
+      screen.getByRole('dialog', { name: 'Confermi la modifica?' }),
+    ).findByRole('alert');
+    expect(failed.textContent).toBe(
+      "La modifica non è andata a buon fine: Impossibile caricare l'archivio.",
+    );
+    expect(server.posts).toHaveLength(1);
   });
 });

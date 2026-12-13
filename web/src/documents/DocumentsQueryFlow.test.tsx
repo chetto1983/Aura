@@ -13,6 +13,7 @@ it('keeps late content results out of a newer filename query and recovers from e
   let finish: (response: Response) => void = () => undefined;
   let requestSignal: AbortSignal | null | undefined;
   let retry = false;
+  const oldCounts: (string | null)[] = [];
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -20,6 +21,7 @@ it('keeps late content results out of a newer filename query and recovers from e
       const url = new URL(raw, 'http://test');
       if (url.pathname === '/api/documents' && url.searchParams.get('q') === 'old') {
         requestSignal = init?.signal;
+        oldCounts.push(url.searchParams.get('counts'));
         return new Promise<Response>((resolve) => {
           finish = resolve;
         });
@@ -47,9 +49,15 @@ it('keeps late content results out of a newer filename query and recovers from e
   });
   expect(requestSignal?.aborted).toBe(true);
   expect(screen.queryByText('fattura_2026_044.pdf')).toBeNull();
-  // The late answer counted another filter: its 24 never shows under this one.
+  // The late answer counted another filter: its 24 never shows under this one, and is not kept
+  // for that filter either, which counts again when it comes back.
   expect(screen.getByText('0 documents')).toBeTruthy();
   expect(screen.queryByText('24 documents')).toBeNull();
+  fireEvent.change(input, { target: { value: 'old' } });
+  await waitFor(() => {
+    expect(oldCounts).toHaveLength(2);
+  });
+  expect(oldCounts[1]).toBe('facets');
   fireEvent.keyDown(screen.getByRole('combobox', { name: 'Search in' }), { key: 'ArrowDown' });
   fireEvent.click(await screen.findByRole('option', { name: 'Filename' }));
   fireEvent.change(input, { target: { value: 'retry' } });

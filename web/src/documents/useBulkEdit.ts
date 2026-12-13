@@ -161,8 +161,9 @@ export function useBulkEdit({ rows, total, filter, facets, recount }: BulkEditIn
       if (error instanceof CountChangedError) {
         try {
           await recount();
-        } catch (failure) {
-          const message = errorMessage(failure);
+        } catch {
+          // recount's error is internal English: the operator reads the library's own failure.
+          const message = t('documents.loadFailed');
           setConfirm((c) => ({
             ...c,
             busy: false,

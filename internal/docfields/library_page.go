@@ -42,7 +42,7 @@ func (s *Store) List(ctx context.Context, identityID string, q ListQuery) (ListR
 	if err != nil {
 		return ListResult{}, err
 	}
-	if _, err := parseCountMode(string(q.Counts)); err != nil {
+	if q.Counts, err = parseCountMode(string(q.Counts)); err != nil {
 		return ListResult{}, err
 	}
 	limit := q.Limit
