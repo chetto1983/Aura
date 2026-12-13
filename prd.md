@@ -5259,6 +5259,18 @@ declares no `remotes[].headers`. Only Google's documentation names the header
 **Not shown:** that a header whose name contains `_` can be sent. The convention cannot express one,
 and no server measured needs one.
 
+**2026-12-13 — the model installs MCP servers for the operator.** The `mcp_server` tool
+(`internal/agent/tools/mcp_server*.go`) is the first model-facing path to the cockpit's MCP write
+provider. It searches the official registry, lists, adds and removes, for the `identity.create`
+operator only. A secret never passes through the model: it passes header and variable NAMES,
+stored as empty rows the operator fills in Governance → Server MCP. Add asks nothing; remove
+asks on its own card; both refuse in a run nobody watches. A remote add must be `https`; a stdio
+add is an `npx`/`uvx` package run in the box. `aura mcp add --url` stopped storing the server
+`blocked` the same day (`docs/superpowers/specs/2026-12-13-mcp-server-agent-tool-design.md`).
+The live run is `docs/superpowers/verification/2026-12-13-mcp-server-agent-tool.md`.
+**Not shown:** a key the operator fills into a row the model created, followed by a working call;
+the refusal in a scheduled run live (unit-tested only); an `npx` install live.
+
 ## 14. Skills and sharing
 
 Postgres owns catalog and grants; filesystem roots hold bodies. Names are owner-scoped.

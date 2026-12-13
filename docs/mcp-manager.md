@@ -76,13 +76,23 @@ aura mcp doctor local-demo
 aura mcp trust local-demo --reason "reviewed server.js"
 ```
 
-A streamable-HTTP server is added with `--url` instead of a command, and is stored `blocked`
-the same way:
+A streamable-HTTP server is added with `--url` instead of a command. Since 2026-12-13 it is
+stored with no class and resolves to `remote_http`, as one installed from the cockpit does:
+stored `blocked`, it never mounted until a second command approved it.
 
 ```bash
-aura mcp add gh --url https://mcp.example.com/mcp
-aura mcp trust gh --class remote_http --reason "reviewed the hosted server"
+aura mcp add gh --url https://mcp.example.com/mcp --header "X-Api-Key: …"
 ```
+
+## From chat: the `mcp_server` tool
+
+The operator can ask Aura to do the same (spec `2026-12-13-mcp-server-agent-tool-design.md`).
+`mcp_server` searches the official MCP registry, lists the installed servers with the names of
+their credentials, adds a server (an `https` URL, or an `npx`/`uvx` package run in the box)
+without asking, and removes one after the operator accepts its card. The model passes
+credential names only: they are stored empty, and the reply sends the operator to Governance →
+Server MCP → name → "Modifica ambiente" to type the values. Only the operator may use it, and
+add and remove refuse in a run with nobody in it (scheduled, delegated).
 
 `aura mcp trust <name> --reason <text> [--class <class>]` records the class with who approved
 it and why. A server written without any class, such as one in an imported config, gets one
