@@ -335,7 +335,7 @@ func libraryPredicates(q ListQuery, params map[string]any, stored bool) ([]strin
 func workspacePredicates(q ListQuery, params map[string]any, stored bool) []string
 ```
 
-- [ ] **Step 1: Same answers in both forms, test first.** `library_stored_integration_test.go` (tag
+- [x] **Step 1: Same answers in both forms, test first.** `library_stored_integration_test.go` (tag
   `arcadedb_integration`).
   - The library: `A.PDF`, `b.pdf`, `c.tar.gz`, `LEGGIMI`, `file.`, `.pdf`, `foto.JPG`, `dati.CSV`,
     `x.docx.bak`, `Relazione è.Docx`, and a document with no name. Two of them are reviewed, one was
@@ -351,7 +351,7 @@ func workspacePredicates(q ListQuery, params map[string]any, stored bool) []stri
     brings it back, each on the next `List`.
   - Run: `time go test -race -count=1 -tags arcadedb_integration -run 'TestStoredFilters' ./internal/docfields/` → PASS before any change: it proves today's answers are the baseline.
 
-- [ ] **Step 2: The switch, test first.**
+- [x] **Step 2: The switch, test first.**
   - `workspace_test.go`: `libraryPredicates` with `stored` false gives today's text. With `stored`
     true, "documents" gives `df_ext IN :file_extensions`, with every document extension in the
     parameter. The inbox gives `df_reviewed_at IS NULL`. "all" adds no file-type predicate.
@@ -365,7 +365,7 @@ func workspacePredicates(q ListQuery, params map[string]any, stored bool) []stri
   - Run: `time go test -race -count=1 -run 'TestWorkspace|TestFileType' ./internal/docfields/` and
     `time go test -race -count=1 -tags arcadedb_integration -run 'TestStoredFiltersWaitForTheMark' ./internal/docfields/` → FAIL.
 
-- [ ] **Step 3: Implement.**
+- [x] **Step 3: Implement.**
   - `libraryScope` resolves the client first, then `s.stored`, then the predicates.
   - The file-type predicate in the stored form is `df_ext IN :file_extensions`, with
     `fileTypeExtensions(kind)` as the parameter. The inbox is `df_reviewed_at IS NULL`.
@@ -374,7 +374,7 @@ func workspacePredicates(q ListQuery, params map[string]any, stored bool) []stri
     `fileTypeExtensions`.
   - Run the commands of steps 1 and 2, then `-run 'TestList|TestLibrary|TestNeighbors'` with the tag → PASS.
 
-- [ ] **Step 4: The adversarial self-test.** By hand, reported with its output:
+- [x] **Step 4: The adversarial self-test.** By hand, reported with its output:
   - the mark written while a `List` reads it;
   - a document reviewed in the cockpit and the inbox reloaded at once;
   - a 37-extension parameter against a name in capitals;

@@ -3090,6 +3090,37 @@ What this does not establish:
 - a library beyond 124,000 documents, which should outgrow the larger cache too;
 - what the larger cache does to long-term memory and ingestion under load.
 
+**2026-12-13: a document carries its extension and its review date.** `IndexedDocument` stores
+`df_ext`, the lower-cased extension of its file name (`""` when there is none), kept by its triggers.
+It also stores `df_reviewed_at`, the review date copied from its fields. Neither has an index: on the
+bench an index on them made every view slower. A process that finds a library stamped under older
+triggers no longer re-stamps it before answering. It completes it in the background, 500 documents at
+a time, two batches every pass, and writes a mark, `DocumentFieldsStamp`, when the whole library is
+done. Until that mark is read the filters keep their old form. After it, a file type is
+`df_ext IN (…)` and the inbox is `df_reviewed_at IS NULL`, in the list, the counts and the
+neighbours.
+
+Measured on the development host at 128,000 synthetic documents and on the lab VM
+(`docs/superpowers/verification/2026-12-13-library-stored-fields.md`):
+- The 37 views give the same totals, rows and counts in both forms. The first request after a
+  change of the triggers answers in 3.0 to 5.6 s instead of 30 to 34 s. The completion takes about
+  5 minutes, and the page answers meanwhile.
+- The inbox opens in 0.26 s instead of 1.5 to 2.9 s. A file type in the inbox opens in 0.05 to
+  0.19 s instead of 1.2 to 2.3 s. A document's neighbours from its own place take 0.22 to 0.36 s
+  instead of 1.0 to 8.9 s.
+- An edit of 500 records costs 17% more and a review of 500 costs 9% more. ArcadeDB's peak memory
+  stays under its 3 GiB.
+- On the lab VM, 60 `[aura-misura]` documents gave the counts their extensions give. A rename moved
+  a document's type within 40 s, and the 37 inbox documents found the same neighbours from a fresh
+  request as in the list.
+
+What this does not establish:
+- a crowd on the stored form: one person was timed;
+- a process that keeps running after its mark is deleted by hand, which keeps the stored form
+  until it restarts. Only a new binary changes the triggers, so the case is accepted;
+- that the ingest never loses a race with a completion batch on the same document. The batch fails
+  and is retried at the next pass.
+
 ## 12. Workspace, shell and web
 
 Tools and artifact delivery resolve the persistent working root consistently. Sandbox
