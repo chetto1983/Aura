@@ -191,6 +191,9 @@ func openSDKHTTP(ctx context.Context, name string, server ManagedServer, egress 
 	// A server that rate-limits (Relaticle: 120 MCP calls a minute per user) is waited out here,
 	// once for every caller: the cockpit's routes and the agent's tools alike.
 	httpClient = withBusyRetry(httpClient)
+	// Last, and after the authorization flow was built from the bare client: only requests to
+	// the MCP endpoint are watched, never the authorization server's (refusal.go).
+	httpClient = withRefusalWatch(httpClient)
 
 	// Bounded because the SDK is not: see bounded_call.go.
 	transport := &sdkmcp.StreamableClientTransport{

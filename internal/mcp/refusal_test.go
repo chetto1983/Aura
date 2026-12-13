@@ -1,0 +1,164 @@
+package mcp
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+	"unicode/utf8"
+
+	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+// googleRefusal is what mapstools.googleapis.com answered a tools/call without a key, measured
+// 2026-12-13: a 403 whose body is a JSON-RPC RESULT, which go-sdk v1.9.0 drops for "Forbidden".
+const googleRefusal = `{"id":2,"jsonrpc":"2.0","result":{"content":[{"text":"Permission denied on the service.","type":"text"}],"isError":true}}`
+
+// startRefusingSDKServer serves a real SDK endpoint that answers every tools/call with status and
+// body, as Google's Maps MCP does without a key, while initialize and tools/list pass.
+func startRefusingSDKServer(t *testing.T, status int, body string) *httptest.Server {
+	t.Helper()
+	srv := newSDKFixtureServer(1, 0)
+	handler := sdkmcp.NewStreamableHTTPHandler(func(*http.Request) *sdkmcp.Server { return srv }, nil)
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		r.Body = io.NopCloser(bytes.NewReader(raw))
+		if bytes.Contains(raw, []byte(`"tools/call"`)) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(status)
+			_, _ = io.WriteString(w, body)
+			return
+		}
+		handler.ServeHTTP(w, r)
+	}))
+	t.Cleanup(func() {
+		for session := range srv.Sessions() {
+			_ = session.Close()
+		}
+		ts.Close()
+	})
+	return ts
+}
+
+func openRefusing(t *testing.T, ts *httptest.Server, env ...string) *sdkmcp.ClientSession {
+	t.Helper()
+	server := ManagedServer{Type: ServerTypeStreamableHTTP, URL: ts.URL, Env: env}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	t.Cleanup(cancel)
+	session, err := OpenSDKSession(ctx, "maps", server, RuntimeEgressPolicy(false, server), SessionOptions{})
+	if err != nil {
+		t.Fatalf("OpenSDKSession: %v", err)
+	}
+	t.Cleanup(func() { _ = session.Close() })
+	return session
+}
+
+func callWatched(t *testing.T, session *sdkmcp.ClientSession) (Refusal, bool, error) {
+	t.Helper()
+	ctx, refused := WatchRefusals(context.Background())
+	_, err := session.CallTool(ctx, &sdkmcp.CallToolParams{Name: "echo", Arguments: map[string]any{"text": "x"}})
+	r, ok := refused()
+	return r, ok, err
+}
+
+func TestARefusedCallRecordsTheServersText(t *testing.T) {
+	session := openRefusing(t, startRefusingSDKServer(t, http.StatusForbidden, googleRefusal), "MCP_OAUTH_DISABLED=true")
+	r, ok, err := callWatched(t, session)
+	if err == nil {
+		t.Fatal("CallTool succeeded against a 403")
+	}
+	if !ok || r != (Refusal{Status: http.StatusForbidden, Text: "Permission denied on the service."}) {
+		t.Fatalf("refusal = %+v, %v, want 403 with Google's text", r, ok)
+	}
+}
+
+// With no OAuth settings a remote server carries an authorization handler, and the SDK hands it
+// the 403 before any error forms; the refusal must survive that round.
+func TestARefusalSurvivesTheAuthorizationRetry(t *testing.T) {
+	session := openRefusing(t, startRefusingSDKServer(t, http.StatusForbidden, googleRefusal))
+	r, ok, err := callWatched(t, session)
+	if err == nil {
+		t.Fatal("CallTool succeeded against a 403")
+	}
+	if !ok || r.Text != "Permission denied on the service." {
+		t.Fatalf("refusal = %+v, %v, want Google's text after the authorization round", r, ok)
+	}
+}
+
+// The peek must hand the SDK the body it would have read: a JSON-RPC error still reaches the
+// caller as the SDK formats it.
+func TestTheSDKStillReadsARefusedBody(t *testing.T) {
+	body := `{"jsonrpc":"2.0","id":2,"error":{"code":-32001,"message":"quota exhausted for this key"}}`
+	session := openRefusing(t, startRefusingSDKServer(t, http.StatusForbidden, body), "MCP_OAUTH_DISABLED=true")
+	r, ok, err := callWatched(t, session)
+	if err == nil || !strings.Contains(err.Error(), "quota exhausted for this key") {
+		t.Fatalf("CallTool error = %v, want the SDK's own JSON-RPC error", err)
+	}
+	if !ok || r.Text != "quota exhausted for this key" {
+		t.Fatalf("refusal = %+v, %v", r, ok)
+	}
+}
+
+func TestAnUnwatchedOrSuccessfulCallRecordsNothing(t *testing.T) {
+	session := openRefusing(t, startRefusingSDKServer(t, http.StatusInternalServerError, "boom"), "MCP_OAUTH_DISABLED=true")
+	if _, ok, _ := callWatched(t, session); ok {
+		t.Fatal("a 500 was recorded as a refusal")
+	}
+}
+
+func TestConcurrentRefusalsStayInTheirOwnSlot(t *testing.T) {
+	session := openRefusing(t, startRefusingSDKServer(t, http.StatusForbidden, googleRefusal), "MCP_OAUTH_DISABLED=true")
+	var wg sync.WaitGroup
+	for range 2 {
+		wg.Go(func() {
+			if r, ok, _ := callWatched(t, session); !ok || r.Status != http.StatusForbidden {
+				t.Errorf("refusal = %+v, %v", r, ok)
+			}
+		})
+	}
+	wg.Wait()
+}
+
+func TestRefusalTextShapes(t *testing.T) {
+	t.Parallel()
+	long := strings.Repeat("é", 10_000)
+	for name, tc := range map[string]struct{ body, want string }{
+		"json-rpc result": {googleRefusal, "Permission denied on the service."},
+		"json-rpc error":  {`{"jsonrpc":"2.0","id":1,"error":{"code":1,"message":"bad key"}}`, "bad key"},
+		"plain text":      {"Forbidden by policy\n", "Forbidden by policy"},
+		"long text":       {long, strings.Repeat("é", 300)},
+		"not utf-8":       {"\xff\xfe\xfd", ""},
+		"empty":           {"", ""},
+	} {
+		got := refusalText([]byte(tc.body))
+		if got != tc.want {
+			t.Errorf("%s: refusalText = %q (%d runes), want %q", name, got, utf8.RuneCountInString(got), tc.want)
+		}
+	}
+}
+
+func TestRefusalErrorWording(t *testing.T) {
+	t.Parallel()
+	base := errors.New(`sending "tools/call": Forbidden`)
+	got := RefusalError(base, Refusal{Status: 403, Text: "Permission denied on the service."})
+	want := `the server refused the call (HTTP 403): "Permission denied on the service." ` +
+		`Its credentials are set by an operator in Governance → Server MCP → "Modifica ambiente", ` +
+		`as MCP_HEADER_<NAME> (an HTTP header) or MCP_BEARER_TOKEN; Aura cannot change them. ` +
+		`(sending "tools/call": Forbidden)`
+	if got.Error() != want {
+		t.Fatalf("RefusalError =\n%s\nwant\n%s", got, want)
+	}
+	if !errors.Is(got, base) {
+		t.Fatal("RefusalError does not wrap the SDK's error")
+	}
+	bare := RefusalError(base, Refusal{Status: 401})
+	if !strings.HasPrefix(bare.Error(), "the server refused the call (HTTP 401): Its credentials") {
+		t.Fatalf("RefusalError without text = %q", bare)
+	}
+}

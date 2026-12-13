@@ -80,12 +80,16 @@ func (b *bridgedTool) Execute(ctx context.Context, raw json.RawMessage) (tools.T
 		}
 		madeRoom = room
 	}
+	callCtx, refused := mcp.WatchRefusals(callCtx)
 	payload, err := b.srv.CallTool(callCtx, b.name, args)
 	var downloadFooter string
 	if browser {
 		downloadFooter = b.downloadFooter(callCtx)
 	}
 	if err != nil {
+		if refusal, ok := refused(); ok {
+			err = mcp.RefusalError(err, refusal)
+		}
 		observeErr = err
 		if downloadFooter != "" {
 			return tools.ToolResult{}, fmt.Errorf("%w%s", boundedMCPError(err), downloadFooter)
