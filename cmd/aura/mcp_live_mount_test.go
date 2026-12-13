@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -118,7 +119,7 @@ func newTestLiveMount() *liveMCPMount {
 }
 
 // dyingStdioServer exits before the MCP handshake, a transport failure the boot budget retries;
-// starts counts its launches.
+// starts counts its launches, zero when it never started.
 func dyingStdioServer(t *testing.T) (mcp.ManagedServer, func() int) {
 	t.Helper()
 	log := filepath.Join(t.TempDir(), "starts")
@@ -126,8 +127,11 @@ func dyingStdioServer(t *testing.T) (mcp.ManagedServer, func() int) {
 	server := mcp.ManagedServer{Command: "sh", Args: []string{"-c", "echo start >> " + filepath.ToSlash(log) + "; exit 1"}}
 	return server, func() int {
 		raw, err := os.ReadFile(log)
+		if errors.Is(err, fs.ErrNotExist) {
+			return 0
+		}
 		if err != nil {
-			t.Fatalf("the server never started: %v", err)
+			t.Fatalf("read the server's start log: %v", err)
 		}
 		return strings.Count(string(raw), "start")
 	}

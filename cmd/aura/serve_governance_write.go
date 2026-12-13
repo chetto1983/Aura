@@ -30,9 +30,9 @@ import (
 // mutation is always applied over the freshest servers.
 type mcpWriteAdapter struct {
 	pool *pgxpool.Pool
-	// live mounts and unmounts against the running registry, so an install is usable and
-	// a remove stops being offered without a restart. Nil under `aura chat`, where there
-	// is no long-lived registry to keep in step.
+	// live mounts and unmounts against the running registry, so an install is usable, an
+	// env or trust edit takes effect, and a remove stops being offered without a restart. Nil
+	// under `aura chat`, where there is no long-lived registry to keep in step.
 	live *liveMCPMount
 	// prep materialises a stdio server's environment at install (#211). Nil is a
 	// passthrough, which keeps a deployment with no configured root working exactly as
@@ -107,17 +107,20 @@ func (a mcpWriteAdapter) InstallServer(ctx context.Context, actor string, req ag
 
 func (a mcpWriteAdapter) SetServerEnv(ctx context.Context, actor, name string, submitted []string) (agui.MCPWriteResult, error) {
 	var server mcp.ManagedServer
+	var runnable bool
 	if err := a.update(ctx, mcpmanager.MCPAuditInsert{
 		ActorIdentityID: actor, Action: "edit", ServerName: name,
 	}, func(doc *mcp.ManagedConfig) error {
 		if err := mcpmanager.SetServerEnv(doc, name, submitted); err != nil {
 			return mapManagerErr(err)
 		}
-		server = doc.MCPServers[name]
-		return nil
+		var err error
+		server, runnable, err = runnableAfter(doc, name)
+		return err
 	}); err != nil {
 		return agui.MCPWriteResult{}, err
 	}
+	a.remountIf(ctx, runnable, name, server)
 	return agui.MCPWriteResult{
 		Name:     name,
 		Server:   server,
@@ -131,6 +134,7 @@ func (a mcpWriteAdapter) TrustApprove(ctx context.Context, actor, name, class, r
 		return agui.MCPWriteResult{}, err
 	}
 	var server mcp.ManagedServer
+	var runnable bool
 	if err := a.update(ctx, mcpmanager.MCPAuditInsert{
 		ActorIdentityID: actor, Action: "trust", ServerName: name, Reason: reason,
 	}, func(doc *mcp.ManagedConfig) error {
@@ -146,11 +150,35 @@ func (a mcpWriteAdapter) TrustApprove(ctx context.Context, actor, name, class, r
 			Reason:     reason,
 		}
 		doc.MCPServers[name] = server
-		return nil
+		var err error
+		server, runnable, err = runnableAfter(doc, name)
+		return err
 	}); err != nil {
 		return agui.MCPWriteResult{}, err
 	}
+	a.remountIf(ctx, runnable, name, server)
 	return agui.MCPWriteResult{Name: name, Server: server, Probe: a.probe(ctx, name, server)}, nil
+}
+
+// runnableAfter reads name back from a document just changed, and whether the runtime set
+// would run it: a disabled server, or one outside the active profile, is not mounted at boot,
+// and an edit must not mount it either.
+func runnableAfter(doc *mcp.ManagedConfig, name string) (mcp.ManagedServer, bool, error) {
+	runnable, err := mcpmanager.RunnableManagedServers(*doc)
+	if err != nil {
+		return mcp.ManagedServer{}, false, err
+	}
+	_, ok := runnable[name]
+	return doc.MCPServers[name], ok, nil
+}
+
+// remountIf replaces a runnable server's live mount after an edit. A mounted server keeps the
+// declaration it was opened with and every reconnect reuses it, so without this an env or trust
+// change waited for the next disable/enable or restart (the lab VM's Maps key, 2026-12-13).
+func (a mcpWriteAdapter) remountIf(ctx context.Context, runnable bool, name string, server mcp.ManagedServer) {
+	if runnable {
+		a.live.MountNow(ctx, name, server)
+	}
 }
 
 // validateTrustClassReason is the single source of truth for MCPH-03/D-13's trust-approve

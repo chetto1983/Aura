@@ -27,6 +27,71 @@ func TestSetEnabledMountsWithoutTheBootBudget(t *testing.T) {
 	}
 }
 
+// The Maps MCP on the lab VM, 2026-12-13: an env edit was saved, but the mounted server kept
+// dialling with the Env it was mounted with, so the new key took effect only after a manual
+// disable/enable.
+func TestSetServerEnvRemountsARunnableServer(t *testing.T) {
+	withBootMountBudget(t)
+	withMemoryMCPRegistry(t)
+	server, starts := dyingStdioServer(t)
+	seedMCPRegistry(t, mcp.ManagedConfig{MCPServers: map[string]mcp.ManagedServer{"slow": server}})
+
+	if _, err := (mcpWriteAdapter{live: newTestLiveMount()}).SetServerEnv(context.Background(), "admin", "slow", []string{"FLAG=1"}); err != nil {
+		t.Fatalf("SetServerEnv: %v", err)
+	}
+	if got := starts(); got != 1 {
+		t.Fatalf("server starts = %d, want 1: the edit must remount the server", got)
+	}
+}
+
+func TestSetServerEnvLeavesADisabledServerUnmounted(t *testing.T) {
+	withBootMountBudget(t)
+	withMemoryMCPRegistry(t)
+	server, starts := dyingStdioServer(t)
+	off := false
+	server.Enabled = &off
+	seedMCPRegistry(t, mcp.ManagedConfig{MCPServers: map[string]mcp.ManagedServer{"slow": server}})
+
+	if _, err := (mcpWriteAdapter{live: newTestLiveMount()}).SetServerEnv(context.Background(), "admin", "slow", []string{"FLAG=1"}); err != nil {
+		t.Fatalf("SetServerEnv: %v", err)
+	}
+	if got := starts(); got != 0 {
+		t.Fatalf("server starts = %d, want 0: an edit must not bring back a disabled server", got)
+	}
+}
+
+// TrustApprove still probes for the live tool count, so a runnable server starts twice: the
+// remount and the probe.
+func TestTrustApproveRemountsARunnableServer(t *testing.T) {
+	withBootMountBudget(t)
+	withMemoryMCPRegistry(t)
+	server, starts := dyingStdioServer(t)
+	seedMCPRegistry(t, mcp.ManagedConfig{MCPServers: map[string]mcp.ManagedServer{"slow": server}})
+
+	if _, err := (mcpWriteAdapter{live: newTestLiveMount()}).TrustApprove(context.Background(), "admin", "slow", mcp.TrustTrustedLocal, "e2e"); err != nil {
+		t.Fatalf("TrustApprove: %v", err)
+	}
+	if got := starts(); got != 2 {
+		t.Fatalf("server starts = %d, want 2: the remount and the probe", got)
+	}
+}
+
+func TestTrustApproveLeavesADisabledServerUnmounted(t *testing.T) {
+	withBootMountBudget(t)
+	withMemoryMCPRegistry(t)
+	server, starts := dyingStdioServer(t)
+	off := false
+	server.Enabled = &off
+	seedMCPRegistry(t, mcp.ManagedConfig{MCPServers: map[string]mcp.ManagedServer{"slow": server}})
+
+	if _, err := (mcpWriteAdapter{live: newTestLiveMount()}).TrustApprove(context.Background(), "admin", "slow", mcp.TrustTrustedLocal, "e2e"); err != nil {
+		t.Fatalf("TrustApprove: %v", err)
+	}
+	if got := starts(); got != 1 {
+		t.Fatalf("server starts = %d, want 1: the probe only, no mount of a disabled server", got)
+	}
+}
+
 func TestSetEnabledCanDisableAnImplicitDefaultOnRecipe(t *testing.T) {
 	t.Setenv("AURA_IN_CONTAINER", "1")
 	withMemoryMCPRegistry(t)
