@@ -19,8 +19,9 @@ const (
 	envHeaderPrefix = "MCP_HEADER_"
 )
 
-var remoteEnvKeys = map[string]struct{}{
-	envBearerToken:       {},
+// oauthEnvKeys are read by OAuthSettingsFromEnv, which trims the key; the bearer token and the
+// headers are read by httpAuthFromEnv, which does not. Both skip an entry without "=".
+var oauthEnvKeys = map[string]struct{}{
 	envOAuthClientID:     {},
 	envOAuthClientSecret: {},
 	envOAuthScopes:       {},
@@ -50,8 +51,8 @@ func RefuseIgnoredRemoteEnv(name string, server ManagedServer) error {
 		return nil
 	}
 	for _, entry := range server.Env {
-		key, _, _ := strings.Cut(entry, "=")
-		if !readsRemoteEnvKey(key) {
+		key, _, hasValue := strings.Cut(entry, "=")
+		if !hasValue || !readsRemoteEnvKey(key) {
 			return &RemoteEnvIgnoredError{Server: name, Key: key}
 		}
 	}
@@ -62,6 +63,9 @@ func readsRemoteEnvKey(key string) bool {
 	if header, ok := strings.CutPrefix(key, envHeaderPrefix); ok {
 		return header != ""
 	}
-	_, ok := remoteEnvKeys[key]
+	if key == envBearerToken {
+		return true
+	}
+	_, ok := oauthEnvKeys[strings.TrimSpace(key)]
 	return ok
 }

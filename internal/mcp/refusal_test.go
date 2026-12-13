@@ -3,12 +3,15 @@ package mcp
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 	"unicode/utf8"
@@ -24,12 +27,19 @@ const googleRefusal = `{"id":2,"jsonrpc":"2.0","result":{"content":[{"text":"Per
 // body, as Google's Maps MCP does without a key, while initialize and tools/list pass.
 func startRefusingSDKServer(t *testing.T, status int, body string) *httptest.Server {
 	t.Helper()
+	return startAnsweringSDKServer(t, func([]byte) (int, string) { return status, body })
+}
+
+// startAnsweringSDKServer is startRefusingSDKServer with the answer chosen per tools/call request.
+func startAnsweringSDKServer(t *testing.T, answer func(call []byte) (int, string)) *httptest.Server {
+	t.Helper()
 	srv := newSDKFixtureServer(1, 0)
 	handler := sdkmcp.NewStreamableHTTPHandler(func(*http.Request) *sdkmcp.Server { return srv }, nil)
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)
 		r.Body = io.NopCloser(bytes.NewReader(raw))
 		if bytes.Contains(raw, []byte(`"tools/call"`)) {
+			status, body := answer(raw)
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(status)
 			_, _ = io.WriteString(w, body)
@@ -61,8 +71,13 @@ func openRefusing(t *testing.T, ts *httptest.Server, env ...string) *sdkmcp.Clie
 
 func callWatched(t *testing.T, session *sdkmcp.ClientSession) (Refusal, bool, error) {
 	t.Helper()
+	return callWatchedWith(t, session, "x")
+}
+
+func callWatchedWith(t *testing.T, session *sdkmcp.ClientSession, text string) (Refusal, bool, error) {
+	t.Helper()
 	ctx, refused := WatchRefusals(context.Background())
-	_, err := session.CallTool(ctx, &sdkmcp.CallToolParams{Name: "echo", Arguments: map[string]any{"text": "x"}})
+	_, err := session.CallTool(ctx, &sdkmcp.CallToolParams{Name: "echo", Arguments: map[string]any{"text": text}})
 	r, ok := refused()
 	return r, ok, err
 }
@@ -112,17 +127,57 @@ func TestAnUnwatchedOrSuccessfulCallRecordsNothing(t *testing.T) {
 	}
 }
 
+// Each call is refused with its own argument in the text, so a slot holding the other call's
+// refusal shows.
 func TestConcurrentRefusalsStayInTheirOwnSlot(t *testing.T) {
-	session := openRefusing(t, startRefusingSDKServer(t, http.StatusForbidden, googleRefusal), "MCP_OAUTH_DISABLED=true")
+	ts := startAnsweringSDKServer(t, func(call []byte) (int, string) {
+		var req struct {
+			Params struct {
+				Arguments struct {
+					Text string `json:"text"`
+				} `json:"arguments"`
+			} `json:"params"`
+		}
+		_ = json.Unmarshal(call, &req)
+		return http.StatusForbidden, "denied for " + req.Params.Arguments.Text
+	})
+	session := openRefusing(t, ts, "MCP_OAUTH_DISABLED=true")
 	var wg sync.WaitGroup
-	for range 2 {
+	for _, text := range []string{"first", "second", "third", "fourth"} {
 		wg.Go(func() {
-			if r, ok, _ := callWatched(t, session); !ok || r.Status != http.StatusForbidden {
-				t.Errorf("refusal = %+v, %v", r, ok)
+			if r, ok, _ := callWatchedWith(t, session, text); !ok || r.Text != "denied for "+text {
+				t.Errorf("call %q: refusal = %+v, %v", text, r, ok)
 			}
 		})
 	}
 	wg.Wait()
+}
+
+// A refusal answered by a later attempt (a retry after authorization, a busy retry) is no longer
+// the call's last word.
+func TestALaterAnswerClearsTheRefusal(t *testing.T) {
+	var calls atomic.Int32
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if calls.Add(1) == 1 {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	t.Cleanup(ts.Close)
+	client := withRefusalWatch(ts.Client())
+	ctx, refused := WatchRefusals(context.Background())
+	for range 2 {
+		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, ts.URL, nil)
+		resp, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+	}
+	if r, ok := refused(); ok {
+		t.Fatalf("refusal = %+v after a 500 answered the retry", r)
+	}
 }
 
 func TestRefusalTextShapes(t *testing.T) {
@@ -134,6 +189,8 @@ func TestRefusalTextShapes(t *testing.T) {
 		"plain text":      {"Forbidden by policy\n", "Forbidden by policy"},
 		"long text":       {long, strings.Repeat("é", 300)},
 		"not utf-8":       {"\xff\xfe\xfd", ""},
+		"cut mid-rune":    {"denied: caffè"[:len("denied: caffè")-1], "denied: caff"},
+		"json, no rpc":    {`{"detail":"Not authenticated"}`, `{"detail":"Not authenticated"}`},
 		"empty":           {"", ""},
 	} {
 		got := refusalText([]byte(tc.body))
@@ -156,6 +213,10 @@ func TestRefusalErrorWording(t *testing.T) {
 	}
 	if !errors.Is(got, base) {
 		t.Fatal("RefusalError does not wrap the SDK's error")
+	}
+	signIn := fmt.Errorf(`sending "tools/call": %w`, ErrOAuthAuthorizationRequired)
+	if got := RefusalError(signIn, Refusal{Status: 401}); got != signIn {
+		t.Fatalf("an identity's missing sign-in was explained as an operator credential: %q", got)
 	}
 	bare := RefusalError(base, Refusal{Status: 401})
 	if !strings.HasPrefix(bare.Error(), "the server refused the call (HTTP 401): Its credentials") {

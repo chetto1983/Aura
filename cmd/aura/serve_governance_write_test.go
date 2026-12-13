@@ -8,6 +8,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/chetto1983/aura/internal/agent/mcptools"
+	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/agui"
 	"github.com/chetto1983/aura/internal/mcp"
 )
@@ -91,6 +93,26 @@ func TestTrustApproveLeavesADisabledServerUnmounted(t *testing.T) {
 	}
 	if got := starts(); got != 1 {
 		t.Fatalf("server starts = %d, want 1: the probe only, no mount of a disabled server", got)
+	}
+}
+
+// Blocking a server's trust takes it out of the runnable set, and out of the live mount with it.
+func TestTrustApproveBlockedUnmountsTheServer(t *testing.T) {
+	withMemoryMCPRegistry(t)
+	seedMCPRegistry(t, mcp.ManagedConfig{MCPServers: map[string]mcp.ManagedServer{"srv": {Command: "srv-bin"}}})
+	live := newTestLiveMount()
+	t.Cleanup(func() { _ = live.Close() })
+	closed := false
+	live.open = func(_, _ context.Context, _ *tools.Registry, _ string, _ mcp.ManagedServer, _ mcptools.MountOptions) (func() error, []string, *mcptools.MountedServer, error) {
+		return func() error { closed = true; return nil }, nil, nil, nil
+	}
+	live.MountNow(context.Background(), "srv", mcp.ManagedServer{Command: "srv-bin"})
+
+	if _, err := (mcpWriteAdapter{live: live}).TrustApprove(context.Background(), "admin", "srv", mcp.TrustBlocked, "e2e"); err != nil {
+		t.Fatalf("TrustApprove: %v", err)
+	}
+	if !closed {
+		t.Fatal("a blocked server's session is still open")
 	}
 }
 

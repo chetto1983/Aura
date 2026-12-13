@@ -178,12 +178,15 @@ func runnableAfter(doc *mcp.ManagedConfig, name string) (mcp.ManagedServer, bool
 	return doc.MCPServers[name], ok, nil
 }
 
-// remountIf replaces a runnable server's live mount after an edit. A mounted server keeps the
-// declaration it was opened with and every reconnect reuses it, so without this an env or trust
-// change waited for the next disable/enable or restart (the lab VM's Maps key, 2026-12-13).
+// remountIf replaces a runnable server's live mount after an edit, and drops one the edit made
+// unrunnable (trust set to blocked). A mounted server keeps the declaration it was opened with
+// and every reconnect reuses it, so without this an env or trust change waited for the next
+// disable/enable or restart (the lab VM's Maps key, 2026-12-13).
 func (a mcpWriteAdapter) remountIf(ctx context.Context, runnable bool, name string, server mcp.ManagedServer) {
 	if runnable {
 		a.live.MountNow(ctx, name, server)
+	} else {
+		a.live.Unmount(name)
 	}
 }
 

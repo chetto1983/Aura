@@ -23,6 +23,7 @@ func TestRefuseIgnoredRemoteEnv(t *testing.T) {
 		envOAuthTokenURL + "=https://auth.example/token",
 		envOAuthRedirectURL + "=https://aura.example/cb",
 		envOAuthDisabled + "=true",
+		" " + envOAuthScopes + " =x",
 	}
 	for _, entry := range accepted {
 		if err := RefuseIgnoredRemoteEnv("maps", remote(entry)); err != nil {
@@ -34,6 +35,8 @@ func TestRefuseIgnoredRemoteEnv(t *testing.T) {
 		"GOOGLE_MAPS_API_KEY=x": "GOOGLE_MAPS_API_KEY",
 		"MCP_HEADER_=x":         "MCP_HEADER_",
 		"NOEQUALS":              "NOEQUALS",
+		"MCP_BEARER_TOKEN":      "MCP_BEARER_TOKEN",
+		"MCP_HEADER_X_KEY":      "MCP_HEADER_X_KEY",
 	}
 	for entry, key := range refused {
 		err := RefuseIgnoredRemoteEnv("maps", remote("MCP_BEARER_TOKEN=x", entry))

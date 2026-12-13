@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -51,8 +52,21 @@ func WatchRefusals(ctx context.Context) (context.Context, func() (Refusal, bool)
 	}
 }
 
-// RefusalError says what the server answered and where its credential is set, wrapping err.
+// withoutRefusalWatch keeps a session opened inside a watched call out of that call's slot: the
+// SDK detaches the context of Connect but keeps its values for the session's own requests (the
+// standalone GET, its reconnects, the closing DELETE), whose answers are no call's refusal.
+func withoutRefusalWatch(ctx context.Context) context.Context {
+	return context.WithValue(ctx, refusalKey{}, (*refusalSlot)(nil))
+}
+
+// RefusalError says what the server answered and where its credential is set, wrapping err. An
+// identity that has not signed in to an OAuth server is not an operator's credential: its error
+// already names `aura mcp login`, and a static token set by the operator would replace every
+// identity's own sign-in.
 func RefusalError(err error, r Refusal) error {
+	if errors.Is(err, ErrOAuthAuthorizationRequired) {
+		return err
+	}
 	quoted := ""
 	if r.Text != "" {
 		quoted = `"` + r.Text + `" `
@@ -66,20 +80,22 @@ type refusalRoundTripper struct{ base http.RoundTripper }
 
 func (rt *refusalRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
 	resp, err := rt.base.RoundTrip(req)
-	if err != nil || (resp.StatusCode != http.StatusUnauthorized && resp.StatusCode != http.StatusForbidden) {
+	slot, _ := req.Context().Value(refusalKey{}).(*refusalSlot)
+	if err != nil || slot == nil {
 		return resp, err
 	}
-	slot, ok := req.Context().Value(refusalKey{}).(*refusalSlot)
-	if !ok {
-		return resp, nil
+	// A later answer (the retry after authorization, a busy retry) is the call's last word.
+	refusal, seen := Refusal{}, false
+	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
+		peek, _ := io.ReadAll(io.LimitReader(resp.Body, refusalPeekBytes))
+		resp.Body = struct {
+			io.Reader
+			io.Closer
+		}{io.MultiReader(bytes.NewReader(peek), resp.Body), resp.Body}
+		refusal, seen = Refusal{Status: resp.StatusCode, Text: refusalText(peek)}, true
 	}
-	peek, _ := io.ReadAll(io.LimitReader(resp.Body, refusalPeekBytes))
-	resp.Body = struct {
-		io.Reader
-		io.Closer
-	}{io.MultiReader(bytes.NewReader(peek), resp.Body), resp.Body}
 	slot.mu.Lock()
-	slot.refusal, slot.seen = Refusal{Status: resp.StatusCode, Text: refusalText(peek)}, true
+	slot.refusal, slot.seen = refusal, seen
 	slot.mu.Unlock()
 	return resp, nil
 }
@@ -97,9 +113,10 @@ func withRefusalWatch(base *http.Client) *http.Client {
 }
 
 // refusalText is the server's own sentence: a JSON-RPC result's text content or error message,
-// else the body as text. A body that is not UTF-8 yields nothing rather than garbage.
+// else the body as text. A body that is not UTF-8 yields nothing rather than garbage; one the peek
+// cut inside a rune loses only that rune.
 func refusalText(body []byte) string {
-	body = bytes.TrimSpace(body)
+	body = bytes.TrimSpace(trimPartialRune(body))
 	if len(body) == 0 || !utf8.Valid(body) {
 		return ""
 	}
@@ -126,11 +143,27 @@ func refusalText(body []byte) string {
 		if message.Error != nil && message.Error.Message != "" {
 			parts = append(parts, message.Error.Message)
 		}
-		text = strings.Join(parts, " ")
+		if len(parts) > 0 {
+			text = strings.Join(parts, " ")
+		}
 	}
 	text = strings.TrimSpace(text)
 	if utf8.RuneCountInString(text) > refusalTextRunes {
 		text = string([]rune(text)[:refusalTextRunes])
 	}
 	return text
+}
+
+// trimPartialRune drops an incomplete UTF-8 sequence at the end of body, at most utf8.UTFMax-1
+// bytes, so a peek cut inside a rune keeps the text before it.
+func trimPartialRune(body []byte) []byte {
+	for cut := 1; cut < utf8.UTFMax && cut <= len(body); cut++ {
+		if utf8.RuneStart(body[len(body)-cut]) {
+			if !utf8.FullRune(body[len(body)-cut:]) {
+				return body[:len(body)-cut]
+			}
+			break
+		}
+	}
+	return body
 }
