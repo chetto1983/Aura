@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { PAGE, renderDocuments, stubServer, urlOf } from './documentsTestServer';
+import { gate, PAGE, renderDocuments, stubServer, urlOf } from './documentsTestServer';
 import i18n from '@/i18n/i18n';
 
 afterEach(() => {
@@ -15,41 +15,6 @@ function pageCounts(server: Server): (string | null)[] {
   return server.lists
     .map((params) => params.get('counts'))
     .filter((counts) => counts !== 'only' && counts !== 'total');
-}
-
-/** gate holds the list requests a test names until it opens them again, or answers them 503. */
-function gate(holds: (params: URLSearchParams) => boolean) {
-  const original = fetch;
-  let release: () => void = () => undefined;
-  let held = Promise.resolve();
-  let failing = false;
-  const state = {
-    close() {
-      held = new Promise((resolve) => {
-        release = resolve;
-      });
-    },
-    open() {
-      release();
-    },
-    fail(on: boolean) {
-      failing = on;
-    },
-  };
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = new URL(urlOf(input), 'http://cockpit.test');
-      // The server records the request at once, and answers it once the gate opens.
-      const answer = original(input, init);
-      if (url.pathname === '/api/documents' && holds(url.searchParams)) {
-        await held;
-        if (failing) return new Response('{}', { status: 503 });
-      }
-      return answer;
-    }),
-  );
-  return state;
 }
 
 const asks = (counts: string) => (params: URLSearchParams) => params.get('counts') === counts;
@@ -179,6 +144,23 @@ describe('useLibraryPage', () => {
     });
     expect(await screen.findByText('fattura_2026_044.pdf')).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('sends a refused page read once, and again only on Riprova', async () => {
+    await act(() => i18n.changeLanguage('it'));
+    const server = stubServer();
+    const counts = gate(asks('facets'));
+    counts.fail(true);
+    renderDocuments('/documents/library', 1);
+    const alert = await screen.findByRole('alert');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(pageCounts(server)).toEqual(['facets']);
+    counts.fail(false);
+    fireEvent.click(within(alert).getByRole('button', { name: 'Riprova' }));
+    await waitFor(() => {
+      expect(pageCounts(server)).toEqual(['facets', 'facets']);
+    });
+    expect(await screen.findByText('fattura_2026_044.pdf')).toBeTruthy();
   });
 
   it('asks only the total for a number, and the total with the overview’s recent rows', async () => {

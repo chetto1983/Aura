@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { errorMessage, type DocumentsPage } from './documentsApi';
+import { errorMessage, type DocumentsAnswer } from './documentsApi';
 import { getJSON } from '@/api/json';
 import { createFileManagerProvider } from '@/files/filesApi';
 
@@ -128,11 +128,11 @@ export function useDocumentUploads(identity: string) {
     queryKey: ['documents-upload-lookup', identity, pendingKeys],
     enabled: !!identity && pendingKeys.length > 0,
     queryFn: ({ signal }) => {
-      const query = new URLSearchParams({ file_type: 'all', limit: '100' });
+      const query = new URLSearchParams({ file_type: 'all', limit: '100', counts: 'none' });
       pendingKeys.forEach((key) => {
         query.append('source_key', key);
       });
-      return getJSON<DocumentsPage>(`/api/documents?${query.toString()}`, signal);
+      return getJSON<Pick<DocumentsAnswer, 'rows'>>(`/api/documents?${query.toString()}`, signal);
     },
     refetchInterval: 3000,
     retry: false,

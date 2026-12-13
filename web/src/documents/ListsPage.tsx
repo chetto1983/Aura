@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { CustomFieldsAdmin } from './CustomFieldsAdmin';
 import {
   EMPTY_FILTER,
-  fetchDocuments,
+  fetchCounted,
   fetchTotal,
   type Facets,
   type FilterField,
@@ -46,14 +46,11 @@ export function ListsPage({ onClose, onFilter }: ListsPageProps) {
     queryKey: ['documents', identityId, 'organization-counts'],
     enabled: !!identityId,
     queryFn: async ({ signal }): Promise<{ total: number; facets: Facets }> => {
-      const { total, facets } = await fetchDocuments(
+      const { total, facets } = await fetchCounted(
         { ...EMPTY_FILTER, fileType: 'all' },
         { sort: '', offset: 0, limit: 1 },
-        'facets',
         signal,
       );
-      if (total === undefined || facets === undefined)
-        throw new Error('the library answered without its counts');
       return { total, facets };
     },
   });

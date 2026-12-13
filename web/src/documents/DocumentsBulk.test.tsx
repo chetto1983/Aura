@@ -1,6 +1,9 @@
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, renderHook, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { PAGE, renderDocuments, stubServer, urlOf } from './documentsTestServer';
+import { gate, PAGE, renderDocuments, stubServer, urlOf } from './documentsTestServer';
+import { EMPTY_FILTER } from './documentsApi';
+import { useBulkEdit } from './useBulkEdit';
 import i18n from '@/i18n/i18n';
 
 afterEach(() => {
@@ -230,5 +233,86 @@ describe('bulk edit', () => {
       "La modifica non è andata a buon fine: Impossibile caricare l'archivio.",
     );
     expect(server.posts).toHaveLength(1);
+  });
+
+  it('keeps the whole filter selected when the page is turned while it is counted', async () => {
+    await act(() => i18n.changeLanguage('it'));
+    const server = stubServer();
+    server.library.page = { ...PAGE, total: 120 };
+    const counts = gate((params) => params.get('counts') === 'facets');
+    renderDocuments('/documents/library?limit=25');
+    await screen.findByText('120 documenti');
+    const bar = await selectBoth();
+    counts.close();
+    fireEvent.click(within(bar).getByRole('button', { name: 'seleziona tutti i 120 del filtro' }));
+    await waitFor(() => {
+      expect(facetRequests(server.lists)).toBe(2);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Pagina successiva' }));
+    await waitFor(() => {
+      expect(facetRequests(server.lists)).toBe(3);
+    });
+    counts.open();
+    await screen.findByText('26–50 di 120');
+    await waitFor(() => {
+      expect(within(bar).getByRole('button', { name: 'Applica' })).toBeTruthy();
+    });
+    expect(within(bar).getByText('120 selezionati')).toBeTruthy();
+  });
+
+  it('keeps a second select-all when the first count fails after a clear', async () => {
+    stubServer();
+    const recounts: { resolve: () => void; reject: () => void }[] = [];
+    const recount = () =>
+      new Promise<void>((resolve, reject) => {
+        recounts.push({
+          resolve,
+          reject: () => {
+            reject(new Error('not counted'));
+          },
+        });
+      });
+    const { result } = renderHook(
+      () =>
+        useBulkEdit({
+          rows: PAGE.rows,
+          total: 24,
+          filter: EMPTY_FILTER,
+          facets: PAGE.facets,
+          recount,
+        }),
+      {
+        wrapper: ({ children }) => (
+          <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+        ),
+      },
+    );
+    const tickTwo = () => {
+      act(() => {
+        PAGE.rows.forEach((row) => {
+          result.current.selectionApi.toggle(row);
+        });
+      });
+    };
+    tickTwo();
+    act(() => {
+      result.current.bar.onSelectFilter();
+    });
+    act(() => {
+      result.current.clear();
+    });
+    tickTwo();
+    act(() => {
+      result.current.bar.onSelectFilter();
+    });
+    await act(async () => {
+      recounts[1]?.resolve();
+      await Promise.resolve();
+    });
+    await act(async () => {
+      recounts[0]?.reject();
+      await Promise.resolve();
+    });
+    expect(result.current.bar.count).toBe(24);
   });
 });

@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  fetchCounted,
   fetchDocuments,
   type DocumentRow,
   type DocumentsFilter,
@@ -46,35 +47,43 @@ export function useLibraryPage(
   const counts = useQuery<LibraryCounts>({
     queryKey: countsKey,
     queryFn: skipToken,
-    enabled: false,
     gcTime: 0,
   });
   const page = useQuery({
     queryKey: ['documents', identityId, filter, request],
     queryFn: async ({ signal }) => {
       const held = client.getQueryState(countsKey);
-      const counted = held?.data !== undefined && !held.isInvalidated;
-      const answer = await fetchDocuments(filter, request, counted ? 'none' : 'facets', signal);
-      const { total, facets } = answer;
-      if (total === undefined || facets === undefined) {
-        if (!counted) throw new Error('the library answered without its counts');
-        return answer.rows;
+      if (held?.data !== undefined && !held.isInvalidated) {
+        return (await fetchDocuments(filter, request, 'none', signal)).rows;
       }
+      const answer = await fetchCounted(filter, request, signal);
       // A late answer for a filter the page has left finds no entry, and writes none.
       if (!signal.aborted && client.getQueryCache().find({ queryKey: countsKey, exact: true })) {
-        client.setQueryData<LibraryCounts>(countsKey, { total, facets });
+        client.setQueryData<LibraryCounts>(countsKey, {
+          total: answer.total,
+          facets: answer.facets,
+        });
       }
       return answer.rows;
     },
+    retry: false,
     enabled: !!identityId,
   });
   const recount = useCallback(async () => {
+    const counted = () => {
+      const state = client.getQueryState(countsKey);
+      return state?.data !== undefined && !state.isInvalidated;
+    };
     await client.invalidateQueries({ queryKey: ['documents', identityId] });
-    const state = client.getQueryState(countsKey);
-    if (state?.data === undefined || state.isInvalidated) {
-      throw new Error('the library could not be counted');
+    // A page turned meanwhile cancelled the refetch that would have counted: join the new page's.
+    if (!counted()) {
+      await client.refetchQueries(
+        { queryKey: ['documents', identityId, filter], type: 'active' },
+        { cancelRefetch: false },
+      );
     }
-  }, [client, identityId, countsKey]);
+    if (!counted()) throw new Error('the library could not be counted');
+  }, [client, identityId, countsKey, filter]);
   return {
     rows: page.data ?? NO_ROWS,
     total: counts.data?.total ?? 0,

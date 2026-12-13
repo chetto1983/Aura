@@ -133,7 +133,30 @@ describe('VirtualRows in the counterparty menu', () => {
     expect(stops()[0]?.closest('li')?.getAttribute('aria-posinset')).toBe('5001');
   });
 
-  it('draws one label and the unassigned row, and nothing else for an empty list', () => {
+  it('keeps the row that holds the Tab stop when it scrolls out of view', () => {
+    const menu = openMenu();
+    const list = need(within(menu).getAllByRole('list')[0]);
+    const row = () =>
+      within(menu)
+        .getAllByRole('listitem')
+        .find((item) => item.getAttribute('aria-posinset') === '4');
+    need(need(row()).querySelector<HTMLElement>('[role=checkbox]')).focus();
+    scrollTo(list, 44 * 3000);
+    expect(row()).toBeTruthy();
+    expect(row()?.contains(document.activeElement)).toBe(true);
+  });
+
+  it('moves a page with PageDown and PageUp', () => {
+    const menu = openMenu();
+    const first = need(within(menu).getAllByRole('checkbox')[0]);
+    first.focus();
+    fireEvent.keyDown(first, { key: 'PageDown' });
+    expect(document.activeElement?.closest('li')?.getAttribute('aria-posinset')).toBe('7');
+    fireEvent.keyDown(need(document.activeElement), { key: 'PageUp' });
+    expect(document.activeElement?.closest('li')?.getAttribute('aria-posinset')).toBe('1');
+  });
+
+  it('draws one label and the unassigned row', () => {
     const one = openMenu(counterparties(1));
     expect(within(one).getAllByRole('listitem')).toHaveLength(2);
   });

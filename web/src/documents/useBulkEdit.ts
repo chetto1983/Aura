@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import {
@@ -68,7 +68,9 @@ export function useBulkEdit({ rows, total, filter, facets, recount }: BulkEditIn
   const [selection, setSelection] = useState<Selection>(null);
   const [pending, setPending] = useState<BulkPending>(NO_PENDING);
   const [confirm, setConfirm] = useState<ConfirmState>(CLOSED);
-  const [counting, setCounting] = useState<Selection>(null);
+  const [counting, setCounting] = useState(false);
+  // Which select-all the counts answer: a clear or a newer select-all outdates an older one.
+  const selectRun = useRef(0);
   const resultKey = JSON.stringify(filter);
   const [selectedResult, setSelectedResult] = useState(resultKey);
   if (selectedResult !== resultKey) {
@@ -76,8 +78,11 @@ export function useBulkEdit({ rows, total, filter, facets, recount }: BulkEditIn
     setSelection(null);
     setPending(NO_PENDING);
     setConfirm(CLOSED);
-    setCounting(null);
+    setCounting(false);
   }
+  useEffect(() => {
+    selectRun.current++;
+  }, [resultKey]);
 
   const count =
     selection === null
@@ -90,7 +95,8 @@ export function useBulkEdit({ rows, total, filter, facets, recount }: BulkEditIn
     setSelection(null);
     setPending(NO_PENDING);
     setConfirm(CLOSED);
-    setCounting(null);
+    selectRun.current++;
+    setCounting(false);
   }, []);
 
   const isSelected = useCallback(
@@ -197,15 +203,17 @@ export function useBulkEdit({ rows, total, filter, facets, recount }: BulkEditIn
         const ticked = selection;
         const whole: Selection = { kind: 'filter', exclude: [] };
         setSelection(whole);
-        setCounting(whole);
+        const run = ++selectRun.current;
+        setCounting(true);
         // The values to clear are the counts' own: until they are read again nothing applies, and
         // when they cannot be, the whole filter is not selected.
         recount().then(
           () => {
-            setCounting((current) => (current === whole ? null : current));
+            if (selectRun.current === run) setCounting(false);
           },
           () => {
-            setCounting((current) => (current === whole ? null : current));
+            if (selectRun.current !== run) return;
+            setCounting(false);
             setSelection((current) => (current?.kind === 'filter' ? ticked : current));
           },
         );
@@ -221,7 +229,7 @@ export function useBulkEdit({ rows, total, filter, facets, recount }: BulkEditIn
       pending,
       onPendingChange: setPending,
       canApply:
-        counting === null &&
+        !counting &&
         !isEmptyDiff(diff) &&
         !Object.values(pending.custom ?? {}).some(
           (value) => typeof value === 'string' && !value.trim(),

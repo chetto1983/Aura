@@ -4,6 +4,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type SyntheticEvent,
   type ReactNode,
 } from 'react';
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual';
@@ -49,7 +50,7 @@ export function VirtualRows<T>({ items, itemKey, renderRow }: VirtualRowsProps<T
   // The row that holds the Tab stop stays in the page even when it is scrolled out of view.
   const rangeExtractor = useCallback(
     (range: Parameters<typeof defaultRangeExtractor>[0]) => {
-      const indexes = defaultRangeExtractor({ ...range, overscan: OVERSCAN });
+      const indexes = defaultRangeExtractor(range);
       if (range.count === 0 || indexes.includes(current)) return indexes;
       return [...indexes, current].sort((a, b) => a - b);
     },
@@ -61,8 +62,10 @@ export function VirtualRows<T>({ items, itemKey, renderRow }: VirtualRowsProps<T
     count: items.length,
     getScrollElement: () => scroller.current,
     estimateSize: () => ROW_HEIGHT,
+    overscan: OVERSCAN,
     initialRect: { width: 0, height: MAX_HEIGHT },
     rangeExtractor,
+    // The casts below only satisfy noUncheckedIndexedAccess: every index asked for is in range.
     getItemKey: (index) => itemKey(items[index] as T),
   });
 
@@ -74,6 +77,12 @@ export function VirtualRows<T>({ items, itemKey, renderRow }: VirtualRowsProps<T
     wanted.current = null;
     control.focus();
   });
+
+  function onReach(event: SyntheticEvent<HTMLUListElement>) {
+    if (!(event.target instanceof HTMLElement)) return;
+    const index = event.target.closest('li')?.dataset.index;
+    if (index !== undefined) setActive(Number(index));
+  }
 
   function onKeyDown(event: KeyboardEvent<HTMLUListElement>) {
     const step = KEY_STEP[event.key];
@@ -91,16 +100,18 @@ export function VirtualRows<T>({ items, itemKey, renderRow }: VirtualRowsProps<T
       className="overflow-y-auto"
       style={{ height: Math.min(items.length * ROW_HEIGHT, MAX_HEIGHT) }}
     >
-      {/* The arrow keys walk the rows, which are the interactive elements; the list only listens. */}
+      {/* The arrow keys walk the rows, which are the interactive elements; the list only listens.
+          list-style: none makes Safari drop the list's semantics, and the posinset with them, so
+          the role is not redundant. */}
       {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
       <ul
+        // oxlint-disable-next-line jsx-a11y/no-redundant-roles
+        role="list"
         className="relative"
         style={{ height: virtualizer.getTotalSize() }}
         onKeyDown={onKeyDown}
-        onFocus={(event) => {
-          const index = event.target.closest('li')?.dataset.index;
-          if (index !== undefined) setActive(Number(index));
-        }}
+        onFocus={onReach}
+        onPointerDown={onReach}
       >
         {virtualizer.getVirtualItems().map((row) => {
           const item = items[row.index] as T;

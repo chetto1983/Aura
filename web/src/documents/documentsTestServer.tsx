@@ -199,15 +199,56 @@ function counted(page: DocumentsPage, counts: string | null, ignoreCounts: boole
   return json({ error: 'invalid_query' }, 400);
 }
 
+/** The header of the stub's own list request, which no test counts. */
+const INTERNAL = 'x-stub-internal';
+
 /** neighborsIn answers where id stands in the list the same query reads, as whatever answers the
  * list now does: a test that replaces the list moves the neighbours with it. */
 async function neighborsIn(url: URL, id: string): Promise<Response> {
   const list = new URL(`/api/documents${url.search}`, url);
   list.searchParams.set('counts', 'none');
-  const { rows } = (await (await fetch(list.href)).json()) as { rows: readonly DocumentRow[] };
+  const { rows } = (await (await fetch(list.href, { headers: { [INTERNAL]: '1' } })).json()) as {
+    rows: readonly DocumentRow[];
+  };
+  // The stub's list is the whole list whatever its offset, so an index in it is the position.
   const position = rows.findIndex((row) => row.id === id);
   if (position < 0) return json({});
   return json({ position, previous: rows[position - 1]?.id, next: rows[position + 1]?.id });
+}
+
+/** gate holds the list requests a test names until it opens them again, or answers them 503. */
+export function gate(holds: (params: URLSearchParams) => boolean) {
+  const original = fetch;
+  let release: () => void = () => undefined;
+  let held = Promise.resolve();
+  let failing = false;
+  const state = {
+    close() {
+      held = new Promise((resolve) => {
+        release = resolve;
+      });
+    },
+    open() {
+      release();
+    },
+    fail(on: boolean) {
+      failing = on;
+    },
+  };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(urlOf(input), 'http://cockpit.test');
+      // The server records the request at once, and answers it once the gate opens.
+      const answer = original(input, init);
+      if (url.pathname === '/api/documents' && holds(url.searchParams)) {
+        await held;
+        if (failing) return new Response('{}', { status: 503 });
+      }
+      return answer;
+    }),
+  );
+  return state;
 }
 
 /** stubServer answers the documents API, records every list request's query (requests also the
@@ -294,7 +335,8 @@ export function stubServer(
         return id in DETAILS ? json(DETAILS[id]) : json({ error: 'not_found' }, 404);
       }
       if (url.pathname !== '/api/documents') return json({ error: 'not_found' }, 404);
-      requests.push(url.searchParams);
+      const internal = new Headers(init?.headers).has(INTERNAL);
+      if (!internal) requests.push(url.searchParams);
       const counts = url.searchParams.get('counts');
       if (
         url.searchParams.get('needs_review') === 'true' &&
@@ -303,7 +345,7 @@ export function stubServer(
         const review = { rows: [], total: reviewCount, facets: {} };
         return counted(review, counts, library.ignoreCounts);
       }
-      lists.push(url.searchParams);
+      if (!internal) lists.push(url.searchParams);
       return counted(library.page, counts, library.ignoreCounts);
     }),
   );
@@ -354,15 +396,17 @@ function trashRoute(trash: Trashed[], method: string, path: string): Promise<Res
   return entry[2] === undefined ? json({ ok: true }) : json({ source_key: doc?.original_key });
 }
 
-function newClient() {
-  return new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function newClient(retry: number | false) {
+  return new QueryClient({ defaultOptions: { queries: { retry, retryDelay: 1 } } });
 }
 
-export function renderDocuments(path = '/documents/library') {
+/** renderDocuments opens the cockpit's documents; retry is what the app's query client retries,
+ * which a query that sets its own retry must not follow. */
+export function renderDocuments(path = '/documents/library', retry: number | false = false) {
   const router = createMemoryRouter([{ path: '/documents/*', element: <DocumentsSurface /> }], {
     initialEntries: [path],
   });
-  const client = newClient();
+  const client = newClient(retry);
   const view = render(
     <QueryClientProvider client={client}>
       <RouterProvider router={router} />
@@ -376,7 +420,7 @@ export function renderDetail(id: string) {
   const onClose = vi.fn();
   const onOpen = vi.fn();
   const onTrashed = vi.fn();
-  const client = newClient();
+  const client = newClient(false);
   const router = createMemoryRouter(
     [
       {

@@ -268,6 +268,19 @@ export function fetchDocuments(
   );
 }
 
+/** fetchCounted reads a page with its total and facets, and fails when the library leaves either
+ * out. */
+export async function fetchCounted(
+  filter: DocumentsFilter,
+  page: DocumentsPageRequest,
+  signal?: AbortSignal,
+): Promise<DocumentsPage> {
+  const { rows, total, facets } = await fetchDocuments(filter, page, 'facets', signal);
+  if (total === undefined || facets === undefined)
+    throw new Error('the library answered without its counts');
+  return { rows, total, facets };
+}
+
 /** fetchTotal is how many documents a filter admits, without reading any. */
 export async function fetchTotal(filter: DocumentsFilter, signal?: AbortSignal): Promise<number> {
   const answer = await fetchDocuments(filter, { sort: '', offset: 0, limit: 1 }, 'only', signal);

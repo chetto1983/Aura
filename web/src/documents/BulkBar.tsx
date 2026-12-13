@@ -228,7 +228,9 @@ function BulkRow(
         ) : null}
       </span>
       <span className="flex-1 truncate">{name}</span>
-      <span className={`text-xs ${touched ? 'font-semibold text-success' : 'text-text-muted'}`}>
+      <span
+        className={`whitespace-nowrap text-xs ${touched ? 'font-semibold text-success' : 'text-text-muted'}`}
+      >
         {detail}
       </span>
     </button>
