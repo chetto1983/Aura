@@ -349,3 +349,43 @@ The rewritten UI setting kept its own value.
 - **An agent turn through the aligned `mail` MCP.** `mail` stays disabled on the VM.
 - **Upstream's new features** (v0.26 and v0.27) were not driven one by one in the UI.
 - **A database at a fork schema other than 163.** The repair is unit-tested for 162 and for upstream's own numbers; only 163 was measured live.
+
+## Task 6b: Outlook sends over SMTP (2026-12-13)
+
+Plan: `docs/superpowers/plans/2026-12-13-outlook-sends-over-smtp.md`.
+
+### Build under test
+
+- **Gofer:** fork tag `v0.27.0-aura.3` at `00eef818` (`ghcr.io/chetto1983/gofer:0.27.0-aura.3@sha256:cb7815c6…c360`). It carries the plan's two tasks: `da0d9913` (a reconnect asks for `SMTP.Send` through the grant's own app) and `00eef818` (the send goes over SMTP when the grant holds `SMTP.Send`). It is 0 commits behind upstream.
+- **Aura:** `efc23d274`, applied through the updater's API with the operator's session.
+
+### How it ran
+
+- **Identity:** the operator's own, on the real Gmail and Outlook accounts.
+- **Who did what:** the operator said yes to the test send and to the deletion, and confirmed that the message reached Gmail. The agent did the rest.
+- **Not through the browser:** Claude in Chrome was not connected. The send, the reply and the deletion went to Posta's own endpoints (`POST /MailClient/compose`, `POST /MailClient/api/messages/delete`) with the operator's cockpit session, the same requests the compose and delete buttons make. The checks read Gofer's store on the VM read-only.
+- **No consent click:** before the run, the Outlook grant already recorded `SMTP.Send` (under both its Graph and `outlook.office.com` names), `provider_app=outlook.com` and the subject of its account. So the note stayed hidden and no reconnect was needed. Task 1's live check therefore ran together with Task 2's.
+- **Writes:** only `[aura-misura]` messages between the operator's own addresses.
+
+### Measurements
+
+| Check | Result |
+|---|---|
+| 1. The update | `state=current` on `efc23d274`. Gofer is healthy on aura.3, with no panic or fatal line and no error in the first 10 minutes. |
+| 2. Outlook to Gmail from Posta | `202` from compose, then `sent` on the first attempt with no error. Gofer logged no "refused the SMTP sign-in", so it did not fall back to Graph. The message reached Gmail's inbox (Posta's store, and the operator in Gmail), and no bounce came back within the run. |
+| 3. The Sent copy | Microsoft filed one copy by itself. Posta shows **two** rows in Outlook's Sent: its own local row (`Message-ID …@gofer`) and Microsoft's (`…@…PROD.OUTLOOK.COM`). |
+| 4. Gmail to Outlook from Posta | `sent` on the first attempt. The reply reached Outlook's inbox. |
+| 5. Cleanup | With the operator's yes, the 5 `[aura-misura]` rows were deleted for good (`for_good`, `updated: 5`). All five were marked deleted and synced with the providers 2 seconds later, and no delete was left waiting in the queue. |
+
+### Findings
+
+- **Outlook mail from Posta is delivered again.** On 2026-12-12, every Graph path bounced with `550 5.7.501 AS(130)`. Over SMTP, the same account's mail reaches Gmail.
+- **Exchange gives an SMTP submission a new `Message-ID`**, so Posta cannot match its local Sent row to Microsoft's copy, and the Sent view shows the message twice. Only one message left the account. The fix is the next commit on the fork, before the upstream PR.
+- **An IMAP account's IDLE on `[Gmail]/Sent Mail` fails** with `NONEXISTENT`, and Gofer keeps retrying it. A mailbox in another language names that folder differently. This is unrelated to SMTP and goes in the ledger.
+
+### What this does not prove
+
+- **The fallback to Graph** (`535` at AUTH) and the ambiguous send after `DATA`. Both are tested against a fake server only.
+- **A reconnect through the pushed app:** the device-code consent, whether Microsoft's answer lists `SMTP.Send`, and whether the app allows public-client flows. The only Outlook grant already held `SMTP.Send`.
+- **A work or school account**, or a new Outlook account added in Posta (it signs in without `SMTP.Send`).
+- **Delivery to other domains**, Bcc, or attachments over SMTP.

@@ -4705,6 +4705,35 @@ This does not prove:
 
 Evidence: `docs/superpowers/verification/2026-12-02-gofer-serves-aura-identities.md`.
 
+**Outlook mail leaves over SMTP, measured (prd.md §13, 2026-12-13).** Microsoft bounces mail
+sent through Graph `/me/sendMail` by an outside app from a personal outlook.com account
+(`550 5.7.501 … AS(130)`; measured 2026-12-12 on every Graph path, reported by others on
+Microsoft Q&A since about 2026-11-30, with no fix from Microsoft). Gofer `0.27.0-aura.3` sends
+an Outlook message over `smtp-mail.outlook.com:587`, with STARTTLS and XOAUTH2, when the grant
+holds `SMTP.Send`. The token is refreshed by the grant's own app, for
+`https://outlook.office.com/SMTP.Send`.
+- **Measured on the lab VM:**
+  - a message from Posta's Outlook account reached the operator's Gmail inbox, sent on the first
+    attempt, with no fallback to Graph and no bounce;
+  - a reply from Gmail came back to Outlook;
+  - Microsoft filed the Sent copy by itself.
+- **Exchange rewrites the `Message-ID` of an SMTP submission.** Posta's local Sent row and
+  Microsoft's copy therefore do not match, and the Sent view showed the message twice.
+- **The rule:**
+  - Graph is used only when Microsoft refuses SMTP authentication, before `MAIL FROM`;
+  - a failure after `DATA` is ambiguous and never resent;
+  - a grant without `SMTP.Send` stays on Graph;
+  - a reconnect asks for `SMTP.Send` through the grant's own app, with Graph names only, because
+    device code refuses mixed resources.
+
+This does not prove:
+- the Graph fallback or the ambiguous case, which were tested against a fake server only;
+- a reconnect consent through the pushed app, because the only grant already held `SMTP.Send`;
+- work or school accounts;
+- new Outlook accounts added in Posta, which sign in without `SMTP.Send`.
+
+Evidence: `docs/superpowers/verification/2026-12-09-gofer-mail-inside-the-cockpit.md` (Task 6b).
+
 **Files in the CRM, measured before any design (prd.md §13, 2026-12-10).** Measured on the local
 stack, Relaticle 3.14.1 with its files on Garage, as Carla and the operator, through Relaticle's MCP
 with two measurement tokens that were then deleted.
