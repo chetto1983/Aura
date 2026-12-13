@@ -188,25 +188,30 @@ func TestWithoutAMemoryServerThereIsNoTidyToSwitch(t *testing.T) {
 	}
 }
 
+// A fact learned while a run was working may have come after the run read that part, so the next run
+// looks at what changed since the last completed one started, its own writes included.
 func TestTheLastTidyIsTheLastThatCompletedAndTheLastThatSpoke(t *testing.T) {
 	day := func(d int) time.Time { return time.Date(2026, 12, d, 2, 0, 0, 0, time.UTC) }
+	ran := func(status, summary string, d int) cron.Run {
+		return cron.Run{Status: status, Summary: summary, StartedAt: day(d), CompletedAt: day(d).Add(time.Minute)}
+	}
 	running := cron.Run{Status: "running"}
 	killed := cron.Run{Status: "unknown_recovery"}
-	failed := cron.Run{Status: "failed", Summary: "half a report", CompletedAt: day(27)}
-	unchanged := cron.Run{Status: "completed", Summary: "memory unchanged since the last run", CompletedAt: day(20)}
-	clean := cron.Run{Status: "completed", Summary: "memory checked, nothing to tidy", CompletedAt: day(13)}
-	spoke := cron.Run{Status: "completed", Summary: "Marco è Marco Rossi?", CompletedAt: day(6)}
+	failed := ran("failed", "half a report", 27)
+	unchanged := ran("completed", "memory unchanged since the last run", 20)
+	clean := ran("completed", "memory checked, nothing to tidy", 13)
+	spoke := ran("completed", "Marco è Marco Rossi?", 6)
 	for name, c := range map[string]struct {
 		runs []cron.Run
 		want handlers.TidyRun
 	}{
 		"the first run":        {[]cron.Run{running}, handlers.TidyRun{}},
 		"never completed":      {[]cron.Run{running, failed}, handlers.TidyRun{}},
-		"quiet since it spoke": {[]cron.Run{running, failed, unchanged, clean, spoke}, handlers.TidyRun{CompletedAt: day(20), Report: "Marco è Marco Rossi?"}},
-		"killed since":         {[]cron.Run{running, failed, killed, clean}, handlers.TidyRun{CompletedAt: day(13), Interrupted: true}},
-		"killed long ago":      {[]cron.Run{running, clean, killed, spoke}, handlers.TidyRun{CompletedAt: day(13), Report: "Marco è Marco Rossi?"}},
+		"quiet since it spoke": {[]cron.Run{running, failed, unchanged, clean, spoke}, handlers.TidyRun{StartedAt: day(20), Report: "Marco è Marco Rossi?"}},
+		"killed since":         {[]cron.Run{running, failed, killed, clean}, handlers.TidyRun{StartedAt: day(13), Interrupted: true}},
+		"killed long ago":      {[]cron.Run{running, clean, killed, spoke}, handlers.TidyRun{StartedAt: day(13), Report: "Marco è Marco Rossi?"}},
 		"only ever killed":     {[]cron.Run{running, killed}, handlers.TidyRun{Interrupted: true}},
-		"never spoke":          {[]cron.Run{clean}, handlers.TidyRun{CompletedAt: day(13)}},
+		"never spoke":          {[]cron.Run{clean}, handlers.TidyRun{StartedAt: day(13)}},
 	} {
 		got, err := tidyHistory{runs: &fakeTidyTasks{runs: c.runs}}.LastTidy(context.Background(), "t1")
 		if err != nil || got != c.want {

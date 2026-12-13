@@ -65,11 +65,11 @@ func failureWords(err error) string {
 
 func TestAnUnchangedMemoryCostsNoModelCall(t *testing.T) {
 	t.Parallel()
-	ended := time.Date(2026, 12, 6, 2, 1, 43, 0, time.UTC)
+	started := time.Date(2026, 12, 6, 2, 0, 0, 0, time.UTC)
 	var asked time.Time
 	job, client := tidyRun(tidyReport)
 	var said tidyTold
-	memory := tidyMemory{last: TidyRun{CompletedAt: ended}, unchanged: true, asked: &asked}
+	memory := tidyMemory{last: TidyRun{StartedAt: started}, unchanged: true, asked: &asked}
 	summary, err := tidyHandler(job, memory).Run(tidyCtx(), tidyJob(&said))
 	if err != nil || summary != "memory unchanged since the last run" || client.CallCount() != 0 {
 		t.Fatalf("summary = %q, %v, %d model calls", summary, err, client.CallCount())
@@ -77,8 +77,8 @@ func TestAnUnchangedMemoryCostsNoModelCall(t *testing.T) {
 	if said != (tidyTold{calls: 1}) {
 		t.Errorf("told %+v, want nothing said", said)
 	}
-	if !asked.Equal(ended) {
-		t.Errorf("asked about changes since %v, want the end of the last run", asked)
+	if !asked.Equal(started) {
+		t.Errorf("asked about changes since %v, want the start of the last run", asked)
 	}
 }
 
@@ -306,5 +306,83 @@ func TestTheNextTidySaysThatTheLastOneWasInterrupted(t *testing.T) {
 				t.Fatalf("summary = %q, %v, told %+v, want the record %q", summary, err, said, c.record)
 			}
 		})
+	}
+}
+
+// A run that spends its step budget has not looked at everything, so it is no completed run and the
+// next one looks at the same changes again. Its answer after the agent's last nudge is its own and is
+// told; a summary the agent forces out of it when it keeps calling tools is not.
+func TestATidyThatRunsOutOfBudgetIsNoCompletedRun(t *testing.T) {
+	t.Parallel()
+	batch := memoryTool{name: "memory_batch", mutating: true}
+	own, forced := "Ho guardato metà della memoria.", "Sintesi forzata dal budget."
+	for name, c := range map[string]struct {
+		called []memoryTool
+		after  []agenttest.FakeTurn
+		record string
+	}{
+		"answers, nothing written": {nil, []agenttest.FakeTurn{agenttest.TextChunks("stop", own)}, own},
+		"answers, a write":         {[]memoryTool{batch}, []agenttest.FakeTurn{agenttest.TextChunks("stop", own)}, own},
+		"keeps calling, nothing written": {nil, []agenttest.FakeTurn{
+			agenttest.ToolCallTurn(agenttest.MakeToolCall("again", tidyRead.Spec().Name, `{"again":true}`)),
+			agenttest.TextChunks("stop", forced), agenttest.TextChunks("stop", forced)}, ""},
+		"keeps calling, a write": {[]memoryTool{batch}, []agenttest.FakeTurn{
+			agenttest.ToolCallTurn(agenttest.MakeToolCall("again", tidyRead.Spec().Name, `{"again":true}`)),
+			agenttest.TextChunks("stop", forced), agenttest.TextChunks("stop", forced)}, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			called := append([]memoryTool{tidyRead}, c.called...)
+			registry := tools.NewRegistry()
+			var turns []agenttest.FakeTurn
+			for _, tool := range called {
+				registry.Register(tool)
+				turns = append(turns, agenttest.ToolCallTurn(agenttest.MakeToolCall("c-"+tool.name, tool.Spec().Name, tidyCorrection)))
+			}
+			job := AgentJobHandler{Deps: AgentDeps{Client: agenttest.NewFakeClient(append(turns, c.after...)...), Registry: registry, Consents: approved()}}
+			var said tidyTold
+			run := tidyJob(&said)
+			run.StepBudget = len(called)
+			wrote := len(c.called) > 0
+			_, err := tidyHandler(job, tidyMemory{}).Run(tidyCtx(), run)
+			if err == nil || !strings.Contains(err.Error(), "ran out of its step or time budget") {
+				t.Fatalf("err = %v, want the budget named", err)
+			}
+			if spoke := c.record != "" || wrote; quiet(err) == spoke || said.record != c.record {
+				t.Fatalf("quiet = %v, told %+v, want the record %q", quiet(err), said, c.record)
+			}
+			words, want := failureWords(err), "la memoria non è cambiata"
+			if wrote {
+				want = "potrebbe aver già cambiato la memoria"
+			}
+			if !quiet(err) && !strings.Contains(words, want) {
+				t.Errorf("the person reads %q, want %q", words, want)
+			}
+		})
+	}
+}
+
+// A run that finished its report but had a call refused on the way changed nothing. It still fails,
+// and the person reads the report, with the failure after it.
+func TestATidyWithARefusedCallStillTellsItsReport(t *testing.T) {
+	t.Parallel()
+	registry := jobRegistry()
+	registry.Register(tidyRead)
+	registry.Register(&calendarDelete{})
+	client := agenttest.NewFakeClient(
+		agenttest.ToolCallTurn(agenttest.MakeToolCall("c1", tidyRead.Spec().Name, `{}`)),
+		agenttest.ToolCallTurn(agenttest.MakeToolCall("c2", "calendar__delete_email", `{}`)),
+		agenttest.TextChunks("stop", tidyReport))
+	job := AgentJobHandler{Deps: AgentDeps{Client: client, Registry: registry, Consents: approved()}}
+	var said tidyTold
+	_, err := tidyHandler(job, tidyMemory{}).Run(tidyCtx(), tidyJob(&said))
+	if err == nil || quiet(err) || !strings.Contains(err.Error(), "outside_consent") {
+		t.Fatalf("err = %v, quiet = %v, want the refusal told", err, quiet(err))
+	}
+	if said != (tidyTold{calls: 1, record: tidyReport}) {
+		t.Errorf("told %+v, want the report", said)
+	}
+	if words := failureWords(err); !strings.Contains(words, "la memoria non è cambiata") {
+		t.Errorf("the person reads %q", words)
 	}
 }

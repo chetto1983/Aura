@@ -124,8 +124,11 @@ A fixed row under the list in Pianificazione, shown also when the list is empty:
 ### The run
 
 1. **Is there anything to look at?** One read-only query asks whether any fact has `created_at` or
-   `expired_at` after the last completed run ended. If none has, or if the person has no memory
-   database, the run completes with no model call. With no earlier run, it goes on.
+   `expired_at` after the last completed run started. If none has, or if the person has no memory
+   database, the run completes with no model call. With no earlier run, it goes on. The start, not
+   the end (2026-12-13): a fact learned while a run worked may come after it read that part. The
+   run's own writes then wake the next one, which costs one more model pass the week after a run
+   that changed something; a run that changes nothing does not wake the next.
 2. **The model pass.** The existing `agent_job` path, with a fixed goal that loads
    `memory-tidy-aura`, and an empty consent. The skill forbids a forget; the gateway no longer
    refuses one (operator, 2026-12-12; prd.md §5). A forget made anyway counts as a write, so it can
@@ -146,8 +149,13 @@ A fixed row under the list in Pianificazione, shown also when the list is empty:
   and says nothing about the switch: the person who reads it has already turned it on (operator,
   2026-12-12, after reading the first live report).
 - A clean run writes nothing.
-- A failed run that changed nothing shows only on the switch's row. A failed run that changed
-  something also opens the conversation, with its report and the failure.
+- A failed run that changed nothing shows only on the switch's row, unless the model finished a
+  report on a memory it read, as when one call was refused: then the conversation shows that report
+  and the failure. A failed run that changed something also opens the conversation, with its report
+  and the failure.
+- A run that spends its step or time budget is a failed run, so the next one looks at the same
+  changes again. The answer the model gives after the agent's last nudge is its own and is told; a
+  summary the agent forces out of it is never told (2026-12-13).
 - No report text goes to the process log, on success or failure, because it holds the person's
   facts.
 

@@ -87,6 +87,23 @@ func TestBudget_ConsumeStep_OverspendReason(t *testing.T) {
 	}
 }
 
+// Tripped tells a run that ended on a refused step from one that used its last step exactly: the
+// agent gives the model one more turn after a refusal, so the answer alone does not show it.
+func TestBudget_Tripped_OnlyAfterARefusedStep(t *testing.T) {
+	b := newTestBudget(1, 3)
+	if ok, _ := b.ConsumeStep(); !ok || b.Tripped() {
+		t.Fatalf("the last step: ok = %v, tripped = %v", ok, b.Tripped())
+	}
+	if ok, _ := b.ConsumeStep(); ok || !b.Tripped() {
+		t.Fatalf("a step past the cap: ok = %v, tripped = %v", ok, b.Tripped())
+	}
+	late := newTestBudget(5, 3)
+	late.deadlineWallclock = time.Now().Add(-time.Second)
+	if ok, reason := late.ConsumeStep(); ok || reason != "wallclock" || !late.Tripped() {
+		t.Fatalf("past the deadline: ok = %v, reason = %q, tripped = %v", ok, reason, late.Tripped())
+	}
+}
+
 func TestBudget_ConsumeStep_OverspendRestoresCounter(t *testing.T) {
 	b := newTestBudget(0, 3)
 	ok, reason := b.ConsumeStep()

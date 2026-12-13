@@ -121,6 +121,16 @@ describe('MemoryTidyRow', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  it('says it could not read the switch instead of vanishing', async () => {
+    serve({ status: 500, body: { error: 'memory_tidy_failed' } });
+    draw();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not read the memory tidy. Try again later.',
+    );
+    expect(screen.getByText('Memory tidy')).toBeInTheDocument();
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+  });
+
   it('speaks Italian', async () => {
     await i18n.changeLanguage('it');
     serve({ status: 200, body: OFF });

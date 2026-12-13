@@ -142,14 +142,14 @@ func (h tidyHistory) LastTidy(ctx context.Context, taskID string) (handlers.Tidy
 	}
 	var last handlers.TidyRun
 	for _, run := range runs {
-		if run.Status == tidyKilled && last.CompletedAt.IsZero() {
+		if run.Status == tidyKilled && last.StartedAt.IsZero() {
 			last.Interrupted = true
 		}
 		if run.Status != "completed" {
 			continue
 		}
-		if last.CompletedAt.IsZero() {
-			last.CompletedAt = run.CompletedAt
+		if last.StartedAt.IsZero() {
+			last.StartedAt = run.StartedAt
 		}
 		if !handlers.IsQuietTidy(run.Summary) {
 			last.Report = run.Summary

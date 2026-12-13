@@ -42,10 +42,11 @@ type MemoryChanges interface {
 	FactsChangedSince(ctx context.Context, identityID string, since time.Time) (bool, error)
 }
 
-// TidyRun is what the task's earlier runs left: when the last one completed, zero if none did,
-// whether one was killed since, and the newest report the person read, "" if there is none.
+// TidyRun is what the task's earlier runs left: when the last completed one started, zero if none
+// did, whether one was killed since, and the newest report the person read, "" if there is none. The
+// start, not the end: a fact learned while that run worked may have come after it read that part.
 type TidyRun struct {
-	CompletedAt time.Time
+	StartedAt   time.Time
 	Interrupted bool
 	Report      string
 }
@@ -73,13 +74,15 @@ func (h MemoryTidyHandler) Meta() HandlerMeta {
 }
 
 // Run tells the report to the record alone: it holds the person's facts, and a notice on stdout
-// goes to the process log. A failure is told only when the memory may have changed before it.
+// goes to the process log. A failure is told only when the memory may have changed before it, or
+// after a report the model finished on a memory it read. A summary the agent forced out of the
+// model is never its report.
 func (h MemoryTidyHandler) Run(ctx context.Context, job Job) (string, error) {
 	last, err := h.History.LastTidy(ctx, job.TaskID)
 	if err != nil {
 		return "", notStarted(fmt.Errorf("read the last tidy: %w", err))
 	}
-	changed, err := h.Changes.FactsChangedSince(ctx, identityctx.IdentityID(ctx), last.CompletedAt)
+	changed, err := h.Changes.FactsChangedSince(ctx, identityctx.IdentityID(ctx), last.StartedAt)
 	if err != nil {
 		return "", notStarted(fmt.Errorf("check the memory for changes: %w", err))
 	}
@@ -97,24 +100,31 @@ func (h MemoryTidyHandler) Run(ctx context.Context, job Job) (string, error) {
 	}
 
 	outcome, err := h.Job.runGoal(ctx, job, memoryTidyGoal(lang, last.Report), nil)
-	report := strings.TrimSpace(outcome.answer)
+	report := ""
+	if outcome.finished {
+		report = strings.TrimSpace(outcome.answer)
+	}
 	switch {
 	case err != nil:
 	case !outcome.readMemory:
 		err = errors.New("the tidy never read the memory")
+	case outcome.outOfBudget:
+		err = errors.New("the tidy ran out of its step or time budget")
 	case report == "":
 		err = errors.New("the tidy ended without a report")
 	}
 	if report == silentAnswer {
 		report = ""
 	}
-	if err != nil && !outcome.wroteMemory {
+	if err != nil && !outcome.wroteMemory && (report == "" || !outcome.readMemory) {
 		return outcome.summary, quietTidyError{err}
 	}
 	job.Tell("", strings.TrimSpace(interrupted+"\n\n"+report))
 	switch {
-	case err != nil:
+	case err != nil && outcome.wroteMemory:
 		return outcome.summary, toldTidyError{err, tidyIncomplete[lang]}
+	case err != nil:
+		return outcome.summary, toldTidyError{err, tidyPartial[lang]}
 	case report == "" && outcome.wroteMemory:
 		return outcome.summary, toldTidyError{errors.New("the tidy changed the memory and reported nothing"), tidyUnreported[lang]}
 	case report == "":
@@ -144,7 +154,8 @@ func memoryTidyGoal(lang pimwatch.Lang, previous string) string {
 }
 
 // tidyIncomplete and tidyUnreported are what the person reads of a run that failed after it may
-// have changed the memory. The cause stays on the ledger. tidyInterrupted is what the next run says
+// have changed the memory, tidyPartial of one that failed after its report and changed nothing. The
+// cause stays on the ledger. tidyInterrupted is what the next run says
 // of one that was killed and could say nothing.
 var (
 	tidyInterrupted = map[pimwatch.Lang]string{
@@ -155,13 +166,18 @@ var (
 		pimwatch.LangIT: "Il riordino non è arrivato in fondo e potrebbe aver già cambiato la memoria.",
 		pimwatch.LangEN: "The tidy did not complete and may have already changed the memory.",
 	}
+	tidyPartial = map[pimwatch.Lang]string{
+		pimwatch.LangIT: "Una parte del riordino non è riuscita; la memoria non è cambiata.",
+		pimwatch.LangEN: "Part of the tidy failed; the memory did not change.",
+	}
 	tidyUnreported = map[pimwatch.Lang]string{
 		pimwatch.LangIT: "Il riordino ha cambiato la memoria senza dire che cosa.",
 		pimwatch.LangEN: "The tidy changed the memory without saying what it changed.",
 	}
 )
 
-// quietTidyError is a run that failed and changed nothing: it shows on the switch's row alone.
+// quietTidyError is a run that failed, changed nothing and has no report: it shows on the switch's
+// row alone.
 type quietTidyError struct{ error }
 
 func (e quietTidyError) Unwrap() error { return e.error }

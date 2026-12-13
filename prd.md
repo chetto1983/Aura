@@ -1616,7 +1616,9 @@ a predicate onto the one in use, dated a relative day and asked which of two add
 26.5 s and for $0.22 on `claude-sonnet-5-5`. With no fact learned or closed since the last completed
 run it starts no model: 22 ms. With one clean fact added it read the memory for $0.19, wrote nothing
 and said nothing. The check is `FactsChangedSince`, on `created_at` and `expired_at`: an erased fact
-and a fold leave neither, so they do not wake it. Not shown: the Sunday run by the clock, a run caught
+and a fold leave neither, so they do not wake it. Since 2026-12-13 it counts from the start of the
+last completed run, so a fact learned while it ran is not skipped, and a run that spends its step or
+time budget is no completed run; both are pinned by unit tests, not yet measured live. Not shown: the Sunday run by the clock, a run caught
 up after a restart, and any defect not planted by the skill's author, so BASELINE OR DROP stays open.
 
 ## 9. Memory retrieval, graph paths and evidence classes

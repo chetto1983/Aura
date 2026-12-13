@@ -69,6 +69,7 @@ type Budget struct {
 	dedupWindow    int                 // consecutive-repeat threshold (default 3, D-20)
 	dedupRing      *dedupRing          // per-branch two-phase dedup state (budget_dedup.go); distinct per Child (D-09)
 	branchConsumed atomic.Int32        // steps this branch has consumed: the <budget> "used" count
+	tripped        atomic.Bool         // ConsumeStep refused a step on this budget
 	exemptTools    map[string]struct{} // AURA_LOOP_DEDUP_EXEMPT_TOOLS allowlist (D-19)
 	resultCap      int                 // dedup result-preview byte cap (A7)
 	nodeTimeout    time.Duration       // optional per-node soft timeout (D-13); 0 = disabled
@@ -272,16 +273,22 @@ func envIntFailFast(key string, fallback int) (int, error) {
 // back. Only HARD terminal reasons are returned ("max_steps" | "wallclock").
 func (b *Budget) ConsumeStep() (ok bool, reason string) {
 	if b.now().After(b.deadlineWallclock.Add(b.clock.Held())) {
+		b.tripped.Store(true)
 		return false, "wallclock"
 	}
 	if n := b.steps.Add(-1); n < 0 {
 		b.steps.Add(1) // restore — every overshooting goroutine undoes its decrement
+		b.tripped.Store(true)
 		return false, "max_steps"
 	}
 	b.branchConsumed.Add(1)
 	recordBudgetConsumeStep()
 	return true, ""
 }
+
+// Tripped reports whether ConsumeStep refused a step on this budget, not on a Child. The agent
+// gives the model one more turn after the first refusal, so a run's last answer does not show it.
+func (b *Budget) Tripped() bool { return b.tripped.Load() }
 
 // TryReserve atomically removes n steps from the shared pool, returning true on
 // success. It is the TOCTOU-safe form of a Remaining() check (AG-038): a swarm

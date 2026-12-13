@@ -10,7 +10,8 @@ import { Switch } from '@/components/ui/switch';
 
 // MemoryTidyRow is the weekly memory tidy under the Scheduler's list: a switch, not a job, because
 // the tidy is Aura's own and the person only decides whether it runs. It draws nothing until its
-// state is known, and nothing where there is no memory to tidy.
+// state is known, and nothing where there is no memory to tidy. A state it could not read is said,
+// so the switch does not vanish without a word.
 
 const MEMORY_TIDY_KEY = ['governance', 'memory-tidy'] as const;
 
@@ -32,6 +33,18 @@ export function MemoryTidyRow() {
     },
   });
 
+  if (status.isError) {
+    return (
+      <section className="flex flex-col border-t border-border px-3 pt-1 pb-3">
+        <p className="flex min-h-11 items-center text-[15px] font-semibold text-text">
+          {t('governance.scheduler.memoryTidy.label')}
+        </p>
+        <p role="alert" className="text-[13px] text-danger">
+          {t('governance.scheduler.memoryTidy.unread')}
+        </p>
+      </section>
+    );
+  }
   const tidy = status.data;
   if (tidy === undefined || tidy === null) return null;
 

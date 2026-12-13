@@ -97,9 +97,13 @@ func (h AgentJobHandler) Run(ctx context.Context, job Job) (string, error) {
 
 // goalOutcome is what a goal's run leaves: its audit summary, the model's last answer alone, and
 // whether it read the person's memory and may have changed it (memoryCalls).
+// finished is whether answer is the model's own last word: no error, pause or forced summary
+// after it. outOfBudget is whether a step was refused, even if the model then answered.
 type goalOutcome struct {
 	summary     string
 	answer      string
+	finished    bool
+	outOfBudget bool
 	readMemory  bool
 	wroteMemory bool
 }
@@ -135,6 +139,7 @@ func (h AgentJobHandler) runGoal(ctx context.Context, job Job, goal string, kept
 	}
 	var summary strings.Builder
 	var answer string
+	finished := false
 	askedMutating := false
 	loc := h.Deps.clockLocation(runCtx)
 	// settle ends the run on every return: a send refused against the consent is named after
@@ -145,7 +150,8 @@ func (h AgentJobHandler) runGoal(ctx context.Context, job Job, goal string, kept
 		for _, line := range refusedRecipientLines(refused) {
 			appendLine(&summary, line)
 		}
-		outcome := goalOutcome{summary: summary.String(), answer: answer, readMemory: memory.answered, wroteMemory: len(memory.writes) > 0}
+		outcome := goalOutcome{summary: summary.String(), answer: answer, finished: finished, outOfBudget: budget.Tripped(),
+			readMemory: memory.answered, wroteMemory: len(memory.writes) > 0}
 		return outcome, h.settleRefused(ctx, job, refused, err)
 	}
 
@@ -163,6 +169,7 @@ func (h AgentJobHandler) runGoal(ctx context.Context, job Job, goal string, kept
 		}
 		pause := res.pause
 		if pause == nil {
+			finished = !res.forced
 			return settle(nil)
 		}
 		// D-25 inject-and-continue: synthesize the assistant ask_user turn + the
@@ -215,11 +222,13 @@ func (h AgentJobHandler) resolveLLM(ctx context.Context) (llm.Client, llm.Config
 	return nil, llm.Config{}, errAgentJobNoCredential
 }
 
-// drainResult is what one LlmAgent invocation left: the final assistant content, the FIRST
-// ask_user pause (nil when the run finished without one), whether the model asked for a tool that
-// changes state, and every call that was refused.
+// drainResult is what one LlmAgent invocation left: the final assistant content, whether the agent
+// forced it out of the model with a summary of its own, the FIRST ask_user pause (nil when the run
+// finished without one), whether the model asked for a tool that changes state, and every call that
+// was refused.
 type drainResult struct {
 	content       string
+	forced        bool
 	pause         *agent.AwaitingInput
 	askedMutating bool
 	refused       []refusedCall
@@ -261,6 +270,9 @@ func drain(ctx context.Context, worker *agent.LlmAgent, budget *agent.Budget, h 
 		}
 		if ev.LLMResponse != nil && ev.LLMResponse.Content != "" {
 			res.content = ev.LLMResponse.Content
+		}
+		if _, ok := ev.Actions.StateDelta["termination_reason"]; ok {
+			res.forced = true
 		}
 	}
 	return res, nil

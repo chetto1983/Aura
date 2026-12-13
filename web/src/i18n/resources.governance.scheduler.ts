@@ -42,6 +42,7 @@ export const schedulerEn = {
     failed: 'The last run failed.',
     retries: 'Aura tries again at the next one.',
     error: 'Could not save. Try again.',
+    unread: 'Could not read the memory tidy. Try again later.',
   },
   actions: {
     run: 'Run now',
@@ -136,6 +137,7 @@ export const schedulerIt = {
     failed: 'L’ultima esecuzione non è riuscita.',
     retries: 'Aura riprova alla prossima.',
     error: 'Impossibile salvare. Riprova.',
+    unread: 'Impossibile leggere il riordino della memoria. Riprova più tardi.',
   },
   actions: {
     run: 'Esegui ora',
