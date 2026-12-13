@@ -3,7 +3,6 @@ package mcp
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -27,19 +26,12 @@ const googleRefusal = `{"id":2,"jsonrpc":"2.0","result":{"content":[{"text":"Per
 // body, as Google's Maps MCP does without a key, while initialize and tools/list pass.
 func startRefusingSDKServer(t *testing.T, status int, body string) *httptest.Server {
 	t.Helper()
-	return startAnsweringSDKServer(t, func([]byte) (int, string) { return status, body })
-}
-
-// startAnsweringSDKServer is startRefusingSDKServer with the answer chosen per tools/call request.
-func startAnsweringSDKServer(t *testing.T, answer func(call []byte) (int, string)) *httptest.Server {
-	t.Helper()
 	srv := newSDKFixtureServer(1, 0)
 	handler := sdkmcp.NewStreamableHTTPHandler(func(*http.Request) *sdkmcp.Server { return srv }, nil)
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)
 		r.Body = io.NopCloser(bytes.NewReader(raw))
 		if bytes.Contains(raw, []byte(`"tools/call"`)) {
-			status, body := answer(raw)
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(status)
 			_, _ = io.WriteString(w, body)
@@ -71,13 +63,8 @@ func openRefusing(t *testing.T, ts *httptest.Server, env ...string) *sdkmcp.Clie
 
 func callWatched(t *testing.T, session *sdkmcp.ClientSession) (Refusal, bool, error) {
 	t.Helper()
-	return callWatchedWith(t, session, "x")
-}
-
-func callWatchedWith(t *testing.T, session *sdkmcp.ClientSession, text string) (Refusal, bool, error) {
-	t.Helper()
 	ctx, refused := WatchRefusals(context.Background())
-	_, err := session.CallTool(ctx, &sdkmcp.CallToolParams{Name: "echo", Arguments: map[string]any{"text": text}})
+	_, err := session.CallTool(ctx, &sdkmcp.CallToolParams{Name: "echo", Arguments: map[string]any{"text": "x"}})
 	r, ok := refused()
 	return r, ok, err
 }
@@ -127,25 +114,37 @@ func TestAnUnwatchedOrSuccessfulCallRecordsNothing(t *testing.T) {
 	}
 }
 
-// Each call is refused with its own argument in the text, so a slot holding the other call's
-// refusal shows.
+// Concurrent requests keep their own slots: each is refused with its own text, and the server
+// answers only once all of them are in flight, so a shared slot would show. It runs at the
+// transport because go-sdk v1.9.0 fails a whole session on a 403 whose body is not JSON-RPC
+// (streamable.go, failConnection), and a call written after that never reaches the wire: through
+// a session, how many calls are in flight together depends on the runner's timing.
 func TestConcurrentRefusalsStayInTheirOwnSlot(t *testing.T) {
-	ts := startAnsweringSDKServer(t, func(call []byte) (int, string) {
-		var req struct {
-			Params struct {
-				Arguments struct {
-					Text string `json:"text"`
-				} `json:"arguments"`
-			} `json:"params"`
-		}
-		_ = json.Unmarshal(call, &req)
-		return http.StatusForbidden, "denied for " + req.Params.Arguments.Text
-	})
-	session := openRefusing(t, ts, "MCP_OAUTH_DISABLED=true")
+	texts := []string{"first", "second", "third", "fourth"}
+	var arrived sync.WaitGroup
+	arrived.Add(len(texts))
+	allIn := make(chan struct{})
+	go func() { arrived.Wait(); close(allIn) }()
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		arrived.Done()
+		<-allIn
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = io.WriteString(w, "denied for "+r.URL.Query().Get("call"))
+	}))
+	t.Cleanup(ts.Close)
+	client := withRefusalWatch(ts.Client())
 	var wg sync.WaitGroup
-	for _, text := range []string{"first", "second", "third", "fourth"} {
+	for _, text := range texts {
 		wg.Go(func() {
-			if r, ok, _ := callWatchedWith(t, session, text); !ok || r.Text != "denied for "+text {
+			ctx, refused := WatchRefusals(context.Background())
+			req, _ := http.NewRequestWithContext(ctx, http.MethodPost, ts.URL+"?call="+text, nil)
+			resp, err := client.Do(req)
+			if err != nil {
+				t.Errorf("call %q: %v", text, err)
+				return
+			}
+			_ = resp.Body.Close()
+			if r, ok := refused(); !ok || r.Text != "denied for "+text {
 				t.Errorf("call %q: refusal = %+v, %v", text, r, ok)
 			}
 		})
