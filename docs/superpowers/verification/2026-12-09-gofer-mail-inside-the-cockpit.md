@@ -308,11 +308,44 @@ The rewritten UI setting kept its own value.
 - **The imported Microsoft account polls for mail.** The PIM's grant has no IMAP, so instant delivery waits for 6b's consent.
 - **Through the tunnel, Cloudflare hides mail addresses** in the bodies ("[email protected]"). The LAN address is not affected. Open since Task 3.
 
-**Cleanup:** `mail` is disabled again and the two test chats are archived. The 12 `[aura-misura]` messages and bounces of this run are still in the two mailboxes: deleting them for good waits for the operator's confirmation.
+**Cleanup:** `mail` is disabled again and the two test chats are archived. With the operator's yes, the 12 `[aura-misura]` messages and bounces of this run were deleted for good from Posta (`permanent=1`, all 200), and none was left in the real Gmail and Outlook mailboxes. That also exercised permanent delete on Outlook.
 
 ### What this does not prove
 
 - **A work or school Microsoft account**, or a second personal one.
-- **Writes on Outlook other than trash and send.** Permanent delete and the creation of a category were not tried.
+- **Writes on Outlook other than trash, send and permanent delete.** The creation of a category was not tried.
 - **SMTP from Gofer.** One message was sent by a script. Gofer still sends through Graph, so Outlook sends from Posta keep failing until 6b.
 - **The end of Gmail's correction.** When last read it had flagged 320 messages and was back to July 2019.
+
+## The fork aligned with upstream v0.27.0 (2026-12-13)
+
+### Build under test
+
+- **Gofer:** fork tag `v0.27.0-aura.1` at `56f62ac5` (`ghcr.io/chetto1983/gofer:0.27.0-aura.1@sha256:b903d1d1…9eb2`). It is 0 commits behind upstream `acfc1b6a`, which includes the v0.27.0 release.
+- **Aura:** `e93e3a832`, applied from the cockpit's update dialog.
+
+### How it ran
+
+- **Copy first.** The VM's Gofer volume was copied with SQLite's backup API. A test image of the merge was then started on the copy, with the real settings and no network. Only after that was the real volume updated.
+- **Then the real data**, through the normal update.
+
+### Measurements
+
+| Check | Result |
+|---|---|
+| 1. Migration on the copy | Both stores went from schema 163 to 166 in under a second. The container was healthy, with no error, panic or fatal line in the log. |
+| 2. Nothing lost on the copy | No table was dropped; the only new one is upstream's `mcp_oauth_spent_refresh`. Messages stayed at 3,041. Accounts (5), users and the MCP tables kept their rows. The only rows gone were 6 of 2,347 conversations: exactly the 6 the live store held with no message in them. The empty-conversation cleanup already in aura.14 removes those. |
+| 3. Migration on the real data | Both stores went from 163 to 166 in under a second. Gofer was healthy, with no panic or fatal line in the log. |
+| 4. Posta after the update | `/MailClient/` answers 200 through the edge with the operator's session, and the sync walked the folders again. |
+
+### Findings
+
+- **The merge kept the fork's read-only mark on `get_send_status`.** Upstream drops the mark because the tool can cancel a waiting send, and upstream's test caught it. Fixed in `56f62ac5`: the tool now declares itself not destructive. Without that, Aura's annotation fallback would ask before every status check.
+- **`TestMicrosoftAlreadyImportedHealsMissingCalendars` was flaky before the alignment too** (2 of 5 red on the first merge). A re-imported Microsoft account could stay without calendars. The cause: the post-import discovery ended on "mailbox authorization changed during refresh" when a mail sync refreshed the same token, and it never tried again. It is fixed in the next fork tag.
+- **A disabled `mail` row says "Errore — dial failed" in the cockpit.** Aura stops minting the identity token for a disabled server, but the status path still dials it. This is a minor in the ledger.
+
+### What this does not prove
+
+- **An agent turn through the aligned `mail` MCP.** `mail` stays disabled on the VM.
+- **Upstream's new features** (v0.26 and v0.27) were not driven one by one in the UI.
+- **A database at a fork schema other than 163.** The repair is unit-tested for 162 and for upstream's own numbers; only 163 was measured live.
