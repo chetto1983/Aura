@@ -96,7 +96,8 @@ const documentRowColumns = "search_document_id, source_key, file_name, size_byte
 
 // Select is every document a query admits, minus the ones excluded: what "select all in the
 // filter" applies to.
-func (s *Store) Select(ctx context.Context, identityID string, q ListQuery, exclude []string) ([]string, error) {
+func (s *Store) Select(ctx context.Context, identityID string, q ListQuery, exclude []string) (ids []string, err error) {
+	defer func() { err = withoutDetail(err) }()
 	c, where, params, err := s.libraryScope(ctx, identityID, q)
 	if err != nil {
 		return nil, err
@@ -108,7 +109,7 @@ func (s *Store) Select(ctx context.Context, identityID string, q ListQuery, excl
 	if err != nil {
 		return nil, fmt.Errorf("select documents: %w", err)
 	}
-	ids := make([]string, 0, len(rows))
+	ids = make([]string, 0, len(rows))
 	for _, row := range rows {
 		if id := str(row["search_document_id"]); !slices.Contains(exclude, id) {
 			ids = append(ids, id)
@@ -359,16 +360,34 @@ func decodeRows(rows []map[string]any) []DocumentRow {
 	return out
 }
 
-func listOrder(sort string) (string, error) {
+// sortKey is the column a sort orders by and whether it descends. The list's default is the
+// newest first.
+func sortKey(sort string) (column string, desc bool, err error) {
 	if sort == "" {
-		return "indexed_at DESC, source_key", nil
+		return "indexed_at", true, nil
 	}
 	column, ok := sortColumns[strings.TrimPrefix(sort, "-")]
 	if !ok {
-		return "", invalid("unknown sort %q", sort)
+		return "", false, invalid("unknown sort %q", sort)
 	}
-	if strings.HasPrefix(sort, "-") {
-		return column + " DESC, source_key", nil
+	return column, strings.HasPrefix(sort, "-"), nil
+}
+
+// orderBy orders by column, then by source_key, which breaks a tie; keyDesc reverses the tie too.
+func orderBy(column string, desc, keyDesc bool) string {
+	direction := func(desc bool) string {
+		if desc {
+			return " DESC"
+		}
+		return ""
 	}
-	return column + ", source_key", nil
+	return column + direction(desc) + ", source_key" + direction(keyDesc)
+}
+
+func listOrder(sort string) (string, error) {
+	column, desc, err := sortKey(sort)
+	if err != nil {
+		return "", err
+	}
+	return orderBy(column, desc, false), nil
 }

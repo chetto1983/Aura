@@ -107,3 +107,22 @@ func TestLibraryCountOnlyFailsClosed(t *testing.T) {
 		}
 	}
 }
+
+// A fault's detail can quote the operator's search, so it never leaves the store: its status and
+// exception stay.
+func TestWithoutDetailKeepsTheFaultAndDropsTheSearch(t *testing.T) {
+	c, _ := faultyServer(t, http.StatusInternalServerError,
+		`{"error":"Error on command execution","detail":"Cannot parse fattura rossi","exception":"com.arcadedb.exception.CommandSQLParsingException"}`)
+	_, _, err := readCounted(context.Background(), c, "1 = 1", nil, libraryPage{order: "source_key", limit: 1}, CountNone)
+	err = withoutDetail(err)
+	fault, ok := errors.AsType[*arcadedb.ServerError](err)
+	if !ok || fault.Status != http.StatusInternalServerError || fault.Exception != "com.arcadedb.exception.CommandSQLParsingException" {
+		t.Fatalf("err = %v, want the server's fault kept", err)
+	}
+	if strings.Contains(err.Error(), "fattura rossi") {
+		t.Errorf("err = %q, still names the search", err)
+	}
+	if withoutDetail(nil) != nil {
+		t.Error("withoutDetail(nil) is not nil")
+	}
+}

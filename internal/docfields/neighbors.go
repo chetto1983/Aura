@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"strings"
 
 	"github.com/chetto1983/aura/internal/arcadedb"
 )
@@ -26,8 +25,9 @@ const neighborsMargin = 2
 // opened from, where it usually still is. Only when it is not there, or sits on the edge of what
 // was read, is it found by its own place in the order: its values, then the count of the
 // documents before it and the nearest one on each side.
-func (s *Store) Neighbors(ctx context.Context, identityID, documentID string, q ListQuery) (Neighbors, error) {
-	order, err := listOrder(q.Sort)
+func (s *Store) Neighbors(ctx context.Context, identityID, documentID string, q ListQuery) (found Neighbors, err error) {
+	defer func() { err = withoutDetail(err) }()
+	column, desc, err := sortKey(q.Sort)
 	if err != nil {
 		return Neighbors{}, err
 	}
@@ -35,11 +35,11 @@ func (s *Store) Neighbors(ctx context.Context, identityID, documentID string, q 
 	if err != nil {
 		return Neighbors{}, err
 	}
-	found, answered, err := neighborsOnPage(ctx, c, where, params, order, documentID, max(q.Offset, 0), pageLimit(q.Limit))
+	found, answered, err := neighborsOnPage(ctx, c, where, params, orderBy(column, desc, false), documentID, max(q.Offset, 0), pageLimit(q.Limit))
 	if answered || err != nil {
 		return found, err
 	}
-	return neighborsByPlace(ctx, c, where, params, q.Sort, documentID)
+	return neighborsByPlace(ctx, c, where, params, column, desc, documentID)
 }
 
 // neighborsOnPage answers from the page, read neighborsMargin rows wider on each side, when the
@@ -75,14 +75,11 @@ func neighborsOnPage(ctx context.Context, c *arcadedb.Client, where string, para
 // neighborsByPlace reads the document's own sort value and key under the list's filter, and from
 // them its position and the nearest document on each side. A filter that no longer admits the
 // document answers Neighbors{}.
-func neighborsByPlace(ctx context.Context, c *arcadedb.Client, where string, params map[string]any, sort, documentID string) (Neighbors, error) {
-	column, compared, desc := sortedBy(sort)
+func neighborsByPlace(ctx context.Context, c *arcadedb.Client, where string, params map[string]any, column string, desc bool, documentID string) (Neighbors, error) {
+	expr := compared(column)
 	p := maps.Clone(params)
 	p["at_id"] = documentID
-	at, err := c.Query(ctx, "SELECT source_key, "+compared+" AS at_value FROM IndexedDocument WHERE search_document_id = :at_id AND "+where, p)
-	if arcadedb.IsMissingType(err, arcadedb.IndexedDocumentType) {
-		return Neighbors{}, nil
-	}
+	at, err := c.Query(ctx, "SELECT source_key, "+expr+" AS at_value FROM IndexedDocument WHERE search_document_id = :at_id AND "+where, p)
 	if err != nil {
 		return Neighbors{}, fmt.Errorf("read the place of a document: %w", err)
 	}
@@ -94,41 +91,31 @@ func neighborsByPlace(ctx context.Context, c *arcadedb.Client, where string, par
 	if !null {
 		p["at_value"] = at[0]["at_value"]
 	}
-	before, after := precedes(compared, desc, null, "<"), precedes(compared, !desc, null, ">")
+	before, after := precedes(expr, desc, null, "<"), precedes(expr, !desc, null, ">")
 	position, _, err := countOnly(ctx, c, where+" AND "+before, p)
 	if err != nil {
 		return Neighbors{}, err
 	}
-	reversed := column + " DESC, source_key DESC"
-	if desc {
-		reversed = column + ", source_key DESC"
-	}
-	order, _ := listOrder(sort)
 	found := Neighbors{Position: &position}
-	if found.Previous, err = firstDocument(ctx, c, where+" AND "+before, reversed, p); err != nil {
+	if found.Previous, err = firstDocument(ctx, c, where+" AND "+before, orderBy(column, !desc, true), p); err != nil {
 		return Neighbors{}, err
 	}
-	if found.Next, err = firstDocument(ctx, c, where+" AND "+after, order, p); err != nil {
+	if found.Next, err = firstDocument(ctx, c, where+" AND "+after, orderBy(column, desc, false), p); err != nil {
 		return Neighbors{}, err
 	}
 	return found, nil
 }
 
-// sortedBy is the column a sort orders by, the expression Neighbors compares it as, and whether
-// the order descends. The list's default is the newest first.
-func sortedBy(sort string) (column, compared string, desc bool) {
-	if sort == "" {
-		sort = "-indexed_at"
-	}
-	desc = strings.HasPrefix(sort, "-")
-	column = sortColumns[strings.TrimPrefix(sort, "-")]
+// compared is the expression Neighbors compares a sort column as.
+func compared(column string) string {
 	if column != "indexed_at" {
-		return column, column, desc
+		return column
 	}
 	// Compared as fixed-width text, which sorts as the date does: on the column itself, the
 	// planner reads the date index once per file extension the filter names, 28 s at 128,000
-	// documents (measured 2026-12-12).
-	return column, "indexed_at.format('yyyy-MM-dd HH:mm:ss.SSS')", desc
+	// documents (measured 2026-12-12). In UTC, so the repeated hour of a daylight-saving change
+	// cannot sort out of order.
+	return "indexed_at.format('yyyy-MM-dd HH:mm:ss.SSS', 'UTC')"
 }
 
 // precedes is the documents an order by c, descending or not, puts before the one whose value is

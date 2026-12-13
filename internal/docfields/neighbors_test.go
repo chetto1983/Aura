@@ -35,11 +35,11 @@ func scriptedServer(t *testing.T, fault int, bodies ...string) *arcadedb.Client 
 
 func neighborsOf(c *arcadedb.Client, documentID string) (Neighbors, error) {
 	ctx, params := context.Background(), map[string]any{}
-	found, answered, err := neighborsOnPage(ctx, c, "1 = 1", params, "file_name, source_key", documentID, 0, 5)
+	found, answered, err := neighborsOnPage(ctx, c, "1 = 1", params, orderBy("file_name", false, false), documentID, 0, 5)
 	if answered || err != nil {
 		return found, err
 	}
-	return neighborsByPlace(ctx, c, "1 = 1", params, "file_name", documentID)
+	return neighborsByPlace(ctx, c, "1 = 1", params, "file_name", false, documentID)
 }
 
 func idRows(names ...string) string {

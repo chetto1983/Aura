@@ -138,6 +138,15 @@ func countOnly(ctx context.Context, c *arcadedb.Client, where string, params map
 	return int(n), true, nil
 }
 
+// withoutDetail replaces an ArcadeDB fault by its status, kind and exception without the detail,
+// which can quote the operator's search; the wrapping text, which may carry it too, goes with it.
+func withoutDetail(err error) error {
+	if fault, ok := errors.AsType[*arcadedb.ServerError](err); ok {
+		return &arcadedb.ServerError{Status: fault.Status, Kind: fault.Kind, Exception: fault.Exception}
+	}
+	return err
+}
+
 func emptyLibrary() ListResult {
 	return ListResult{Rows: []DocumentRow{}, Facets: Facets{"type": {}, "counterparty": {}, "tags": {}, "unassigned": {}}}
 }

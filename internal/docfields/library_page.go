@@ -37,7 +37,8 @@ func parseCountMode(raw string) (CountMode, error) {
 
 // List reads a page of the library and counts as much of the whole result as q.Counts asks, so a
 // view counts a filter once and then pages through it reading rows alone.
-func (s *Store) List(ctx context.Context, identityID string, q ListQuery) (ListResult, error) {
+func (s *Store) List(ctx context.Context, identityID string, q ListQuery) (result ListResult, err error) {
+	defer func() { err = withoutDetail(err) }()
 	order, err := listOrder(q.Sort)
 	if err != nil {
 		return ListResult{}, err
