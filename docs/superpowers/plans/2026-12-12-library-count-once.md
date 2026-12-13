@@ -182,7 +182,7 @@ export interface LibraryPage {
 export function useLibraryPage(filter: DocumentsFilter, request: DocumentsPageRequest): LibraryPage;
 ```
 
-- [ ] **Step 1: Each mode against the full answer, test first.**
+- [x] **Step 1: Each mode against the full answer, test first.**
   `library_page_integration_test.go` (tag `arcadedb_integration`), on `countsLibrary`.
   - `TestListReadsWhatItsCountsAsk`: for no filter, `FileType: "all"`, a type, `Inbox`, `Note`,
     `Search: "a"`, a content search, `Sort: "file_name"` with `Offset: 1, Limit: 2`, and a filter
@@ -191,14 +191,14 @@ export function useLibraryPage(filter: DocumentsFilter, request: DocumentsPageRe
   - `TestListOfNothingIngested`: without the `IndexedDocument` type, each mode answers zero
     documents and no error.
 
-- [ ] **Step 2: Only a refusal falls back, test first.** `library_counts_integration_test.go` keeps
+- [x] **Step 2: Only a refusal falls back, test first.** `library_counts_integration_test.go` keeps
   its three fallback tests. Add `TestLibraryCountsReturnAServerFault`, no build tag, in a new
   `library_counts_test.go` with a fake server (`httptest`) whose first answer is, in turn, a 500
   `Garbage-collected heap size exceeded` and a 503 `Query heap budget exceeded`. Assert that
   `readLibrary` returns the `*arcadedb.ServerError`, that the server got one request, and that
   nothing was logged. A 400 still gives two more requests and one warning.
 
-- [ ] **Step 3: Implement.** `List` moves to `library_page.go`. `CountTotal` runs `count(*)` with the
+- [x] **Step 3: Implement.** `List` moves to `library_page.go`. `CountTotal` runs `count(*)` with the
   filter's predicate, then the page's statement, which is skipped when the total is zero.
   `CountOnly` runs the count alone, and `CountNone` the page alone. `withFields` and `withMatches`
   run whenever there are rows. `ParseListQuery` reads `counts`: `facets` and an absent value are
@@ -206,7 +206,7 @@ export function useLibraryPage(filter: DocumentsFilter, request: DocumentsPageRe
   - Run: `time go test -race -count=1 -tags arcadedb_integration -run 'TestList|TestLibrary|TestWorkspace'
     ./internal/docfields/` against the local stack → PASS.
 
-- [ ] **Step 4: The HTTP answer and the agent, test first.**
+- [x] **Step 4: The HTTP answer and the agent, test first.**
   - `documents_api_test.go`: `counts=none` answers an object whose only key is `rows`; `total` has
     `rows` and `total`; `only` has `total` and `rows: []`; no `counts` has the three keys as today;
     `counts=some` is a 400 and the store is not called.
@@ -215,7 +215,7 @@ export function useLibraryPage(filter: DocumentsFilter, request: DocumentsPageRe
   - Run: `time go test -race -count=1 -run 'TestDocuments|TestDocumentSearch' ./internal/agui/
     ./internal/agent/tools/` → PASS.
 
-- [ ] **Step 5: The page's rows and counts, test first.** `useLibraryPage.test.tsx` renders the
+- [x] **Step 5: The page's rows and counts, test first.** `useLibraryPage.test.tsx` renders the
   surface with `renderDocuments`, reading the requests from `stubServer().lists`.
   - Opening asks `counts=facets` once. Next page, previous page, another sort and another page size
     ask `counts=none`, and the total, the footer and the filter menus keep their numbers meanwhile.
@@ -227,13 +227,13 @@ export function useLibraryPage(filter: DocumentsFilter, request: DocumentsPageRe
   - "Suggerimenti", the overview's inbox number and the custom-field counts ask `counts=only`; the
     overview's recent list asks `total`.
 
-- [ ] **Step 6: The whole filter counts again, test first.** `DocumentsBulk.test.tsx`:
+- [x] **Step 6: The whole filter counts again, test first.** `DocumentsBulk.test.tsx`:
   - After turning a page, "select all N in the filter" sends a `facets` request. The server now
     holds a value `t-nuovo` that the first count did not have: "no type" then removes it too.
   - A 409 sends a `facets` request before the dialog shows the new number, and confirming removes
     the values of the second count.
 
-- [ ] **Step 7: Implement `useLibraryPage`.** The counts are their own entry,
+- [x] **Step 7: Implement `useLibraryPage`.** The counts are their own entry,
   `['documents', identity, 'counts', filter]`, with `gcTime: 0` and no request of its own. The page
   keeps its key `['documents', identity, filter, request]`: its request asks `none` when that entry
   has data and is not invalidated, and otherwise `facets`, then writes the entry. Every existing
@@ -242,15 +242,15 @@ export function useLibraryPage(filter: DocumentsFilter, request: DocumentsPageRe
   - Run on Windows, from `D:\Aura\web`: `npx vitest run src/documents`, `npm run typecheck`,
     `npx oxlint --type-aware --max-warnings=0 src/documents` → PASS, then `npm run build`.
 
-- [ ] **Step 8: The adversarial self-test.** By hand, reported with its output: an old page's request
+- [x] **Step 8: The adversarial self-test.** By hand, reported with its output: an old page's request
   (no `counts`) against the new server; the new page against a server that ignores `counts` (it
   answers everything, and the page must still work); two quick filter changes where the first answer
   arrives last; a label deleted in another tab while the operator turns pages.
 
-- [ ] **Step 9: Commit** by pathspec, `internal/webui/dist` included: `Count a document filter once`.
+- [x] **Step 9: Commit** by pathspec, `internal/webui/dist` included: `Count a document filter once`.
   Then the task review, and one fix round if it opens.
 
-- [ ] **Step 10: Measure, ship, prove it on the VM** (the session that holds the plan).
+- [x] **Step 10: Measure, ship, prove it on the VM** (the session that holds the plan).
   - Bench at 100,000 documents, before and after: the 15 views equal, turning a page, changing the
     sort, the three totals, 20 people turning pages at once. **Stop without pushing** if an answer
     differs, if turning a page takes more than 0.4 s on the default view, or if anybody gets an error.
