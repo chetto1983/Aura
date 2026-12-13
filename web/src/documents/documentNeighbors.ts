@@ -1,4 +1,4 @@
-import { fetchDocuments } from './documentsApi';
+import { fetchDocumentPlace, type DocumentsPageRequest } from './documentsApi';
 import type { DocumentQuery } from './documentRoute';
 
 export interface DocumentNeighbor {
@@ -10,55 +10,25 @@ export interface DocumentNeighbors {
   readonly next?: DocumentNeighbor | undefined;
 }
 
+/** fetchNeighbors asks the server where the document stands in the list its address names, and
+ * gives each neighbour the page that holds it, stepping by the limit from the address's page. An
+ * answer it cannot place throws: it is never read as the end of the list. */
 export async function fetchNeighbors(
   id: string,
   query: DocumentQuery,
   signal: AbortSignal,
 ): Promise<DocumentNeighbors> {
   const { filter, page } = query;
-  let offset = page.offset;
-  let result = await fetchDocuments(filter, { ...page, offset }, 'total', signal);
-  const total = result.total;
-  if (total === undefined) throw new Error('the library answered without its total');
-  let index = result.rows.findIndex((row) => row.id === id);
-  // A copied link can outlive sorting/index changes. Locate its document in the same result.
-  if (index < 0) {
-    for (let start = 0; start < total; start += page.limit) {
-      if (start === page.offset) continue;
-      result = await fetchDocuments(filter, { ...page, offset: start }, 'none', signal);
-      index = result.rows.findIndex((row) => row.id === id);
-      if (index >= 0) {
-        offset = start;
-        break;
-      }
-    }
+  const { position, previous, next } = await fetchDocumentPlace(id, filter, page, signal);
+  if (position === undefined && previous === undefined && next === undefined) return {};
+  if (position === undefined || !Number.isSafeInteger(position) || position < 0) {
+    throw new Error('the library answered a place it cannot have');
   }
-  if (index < 0) return {};
-  const neighbor = (position: number): DocumentNeighbor | undefined => {
-    const row = result.rows[position];
-    return row ? { id: row.id, offset } : undefined;
-  };
-  let previous = neighbor(index - 1);
-  let next = neighbor(index + 1);
-  if (index === 0 && offset > 0) {
-    const before = await fetchDocuments(
-      filter,
-      { ...page, offset: Math.max(0, offset - page.limit) },
-      'none',
-      signal,
-    );
-    const row = before.rows.at(-1);
-    if (row) previous = { id: row.id, offset: Math.max(0, offset - page.limit) };
-  }
-  if (index === result.rows.length - 1 && offset + result.rows.length < total) {
-    const after = await fetchDocuments(
-      filter,
-      { ...page, offset: offset + page.limit },
-      'none',
-      signal,
-    );
-    const row = after.rows[0];
-    if (row) next = { id: row.id, offset: offset + page.limit };
-  }
-  return { previous, next };
+  const neighbor = (neighborId: string | undefined, at: number) =>
+    neighborId === undefined ? undefined : { id: neighborId, offset: pageOf(at, page) };
+  return { previous: neighbor(previous, position - 1), next: neighbor(next, position + 1) };
+}
+
+function pageOf(position: number, { offset, limit }: DocumentsPageRequest): number {
+  return Math.max(0, offset + Math.floor((position - offset) / limit) * limit);
 }

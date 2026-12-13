@@ -45,16 +45,11 @@ func (s *Store) List(ctx context.Context, identityID string, q ListQuery) (ListR
 	if q.Counts, err = parseCountMode(string(q.Counts)); err != nil {
 		return ListResult{}, err
 	}
-	limit := q.Limit
-	if limit <= 0 {
-		limit = defaultPageSize
-	}
-	limit = min(limit, maxPageSize)
 	c, where, params, err := s.libraryScope(ctx, identityID, q)
 	if err != nil {
 		return ListResult{}, err
 	}
-	result, rows, err := readCounted(ctx, c, where, params, libraryPage{order: order, skip: max(q.Offset, 0), limit: limit}, q.Counts)
+	result, rows, err := readCounted(ctx, c, where, params, libraryPage{order: order, skip: max(q.Offset, 0), limit: pageLimit(q.Limit)}, q.Counts)
 	if err != nil || len(rows) == 0 {
 		return result, err
 	}
@@ -62,6 +57,15 @@ func (s *Store) List(ctx context.Context, identityID string, q ListQuery) (ListR
 		return ListResult{}, err
 	}
 	return result, withMatches(ctx, c, result.Rows, params)
+}
+
+// pageLimit is how many rows a page of limit holds: the default when it names none, at most
+// maxPageSize.
+func pageLimit(limit int) int {
+	if limit <= 0 {
+		return defaultPageSize
+	}
+	return min(limit, maxPageSize)
 }
 
 // readCounted runs the statements mode needs: the page with its facets, or the count and then

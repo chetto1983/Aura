@@ -199,6 +199,17 @@ function counted(page: DocumentsPage, counts: string | null, ignoreCounts: boole
   return json({ error: 'invalid_query' }, 400);
 }
 
+/** neighborsIn answers where id stands in the list the same query reads, as whatever answers the
+ * list now does: a test that replaces the list moves the neighbours with it. */
+async function neighborsIn(url: URL, id: string): Promise<Response> {
+  const list = new URL(`/api/documents${url.search}`, url);
+  list.searchParams.set('counts', 'none');
+  const { rows } = (await (await fetch(list.href)).json()) as { rows: readonly DocumentRow[] };
+  const position = rows.findIndex((row) => row.id === id);
+  if (position < 0) return json({});
+  return json({ position, previous: rows[position - 1]?.id, next: rows[position + 1]?.id });
+}
+
 /** stubServer answers the documents API, records every list request's query (requests also the
  * suggestions counter's, which lists leaves out), every bulk
  * request's body and every other write, answers the bulk route with the given responses in turn,
@@ -274,6 +285,8 @@ export function stubServer(
         return json({ labels: LABELS[url.searchParams.get('kind') ?? ''] ?? [] });
       }
       if (url.pathname === '/api/documents/custom-fields') return json({ fields: CUSTOM_FIELDS });
+      const placed = /^\/api\/documents\/([^/]+)\/neighbors$/.exec(url.pathname)?.[1];
+      if (placed !== undefined) return neighborsIn(url, placed);
       const similar = /^\/api\/documents\/([^/]+)\/similar$/.exec(url.pathname)?.[1];
       if (similar !== undefined) return json(SIMILAR[similar] ?? { documents: [], legs: 'dense' });
       if (url.pathname.startsWith('/api/documents/')) {

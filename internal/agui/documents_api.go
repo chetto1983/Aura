@@ -26,6 +26,7 @@ type documentsStore interface {
 	List(ctx context.Context, identityID string, q docfields.ListQuery) (docfields.ListResult, error)
 	Select(ctx context.Context, identityID string, q docfields.ListQuery, exclude []string) ([]string, error)
 	Document(ctx context.Context, identityID, documentID string) (docfields.DocumentDetail, error)
+	Neighbors(ctx context.Context, identityID, documentID string, q docfields.ListQuery) (docfields.Neighbors, error)
 	Similar(ctx context.Context, identityID, documentID string) (docfields.Similar, error)
 	Notes(ctx context.Context, identityID, documentID string) ([]docfields.Note, error)
 	AddNote(ctx context.Context, identityID, documentID, text string) (docfields.Note, error)
@@ -49,6 +50,7 @@ func (s *Server) registerDocumentRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+documentsBase, s.documentsRoute(s.handleDocumentsList))
 	mux.HandleFunc("POST "+documentsBase+"/bulk", s.documentsRoute(s.handleDocumentsBulk))
 	mux.HandleFunc("GET "+documentsBase+"/{id}", s.documentsRoute(s.handleDocument))
+	mux.HandleFunc("GET "+documentsBase+"/{id}/neighbors", s.documentsRoute(s.handleDocumentNeighbors))
 	mux.HandleFunc("GET "+documentsBase+"/{id}/similar", s.documentsRoute(s.handleDocumentSimilar))
 	mux.HandleFunc("PATCH "+documentsBase+"/{id}", s.documentsRoute(s.handleDocumentPatch))
 	mux.HandleFunc("POST "+documentsBase+"/{id}/review", s.documentsRoute(s.handleDocumentReview))
@@ -118,10 +120,18 @@ func (f documentsFilter) query() docfields.ListQuery {
 	}
 }
 
-func (s *Server) handleDocumentsList(w http.ResponseWriter, r *http.Request, store documentsStore, identityID string) {
+// listQuery reads the list's query parameters, answering a 400 when they name no list.
+func listQuery(w http.ResponseWriter, r *http.Request) (docfields.ListQuery, bool) {
 	q, err := docfields.ParseListQuery(r.URL.Query())
 	if err != nil {
 		writeJSONStatus(w, http.StatusBadRequest, map[string]string{"error": "invalid_query"})
+	}
+	return q, err == nil
+}
+
+func (s *Server) handleDocumentsList(w http.ResponseWriter, r *http.Request, store documentsStore, identityID string) {
+	q, ok := listQuery(w, r)
+	if !ok {
 		return
 	}
 	result, err := store.List(r.Context(), identityID, q)
@@ -151,6 +161,21 @@ func (s *Server) handleDocument(w http.ResponseWriter, r *http.Request, store do
 		return
 	}
 	writeJSON(w, detail)
+}
+
+// handleDocumentNeighbors finds the document in the list its query names, as the list reads that
+// query: the answer is {} when the list no longer holds it.
+func (s *Server) handleDocumentNeighbors(w http.ResponseWriter, r *http.Request, store documentsStore, identityID string) {
+	q, ok := listQuery(w, r)
+	if !ok {
+		return
+	}
+	neighbors, err := store.Neighbors(r.Context(), identityID, r.PathValue("id"), q)
+	if err != nil {
+		writeDocumentsError(w, err)
+		return
+	}
+	writeJSON(w, neighbors)
 }
 
 func (s *Server) handleDocumentSimilar(w http.ResponseWriter, r *http.Request, store documentsStore, identityID string) {

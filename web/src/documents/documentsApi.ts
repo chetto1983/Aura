@@ -377,6 +377,26 @@ export function fetchDocument(id: string, signal?: AbortSignal): Promise<Documen
   return getJSON<DocumentDetail>(documentURL(id), signal);
 }
 
+/** Where a document stands in a list, from zero, and the ids beside it (docfields.Neighbors):
+ * nothing at all when the list no longer holds it. */
+export interface DocumentPlace {
+  readonly position?: number;
+  readonly previous?: string;
+  readonly next?: string;
+}
+
+export function fetchDocumentPlace(
+  id: string,
+  filter: DocumentsFilter,
+  page: DocumentsPageRequest,
+  signal?: AbortSignal,
+): Promise<DocumentPlace> {
+  return getJSON<DocumentPlace>(
+    `${documentURL(id)}/neighbors?${documentsQuery(filter, page)}`,
+    signal,
+  );
+}
+
 /** The documents most like one, best first (docfields.Similar): "dense" normally, "lexical" when
  * the document has no vector and only its words could rank them. */
 export interface SimilarDocuments {

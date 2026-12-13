@@ -69,6 +69,21 @@ func (f *fakeDocumentsStore) Document(_ context.Context, id, documentID string) 
 		f.note(id, "document", documentID)
 }
 
+// Neighbors answers the document's place in the fake's list: d1 first, then d2.
+func (f *fakeDocumentsStore) Neighbors(_ context.Context, id, documentID string, q docfields.ListQuery) (docfields.Neighbors, error) {
+	f.query, f.ids = q, []string{documentID}
+	err := f.note(id, "neighbors", documentID)
+	switch documentID {
+	case "d1":
+		first := 0
+		return docfields.Neighbors{Position: &first, Next: "d2"}, err
+	case "d2":
+		second := 1
+		return docfields.Neighbors{Position: &second, Previous: "d1"}, err
+	}
+	return docfields.Neighbors{}, err
+}
+
 func (f *fakeDocumentsStore) Similar(_ context.Context, id, documentID string) (docfields.Similar, error) {
 	return docfields.Similar{Documents: []docfields.DocumentRef{{ID: "d2", FileName: "b.pdf"}}, Legs: "dense"},
 		f.note(id, "similar", documentID)
@@ -139,6 +154,7 @@ func TestDocumentsRoutesAnswer503Unwired(t *testing.T) {
 	for _, c := range []struct{ method, path, body string }{
 		{http.MethodGet, "/api/documents", ""},
 		{http.MethodGet, "/api/documents/d1", ""},
+		{http.MethodGet, "/api/documents/d1/neighbors", ""},
 		{http.MethodPatch, "/api/documents/d1", `{}`},
 		{http.MethodPost, "/api/documents/d1/review", ""},
 		{http.MethodGet, "/api/documents/d1/notes", ""},
@@ -221,6 +237,39 @@ func TestDocumentsListAnswersWhatItsCountsAsk(t *testing.T) {
 		if err != nil || string(raw) != want {
 			t.Errorf("%q answers %s, %v; want %s", mode, raw, err, want)
 		}
+	}
+}
+
+// The neighbours are the principal's, of the document the path names, in the list the query names
+// as it names the list itself. The answer is the store's: a position of 0 is said, and a document
+// the list does not hold is {}.
+func TestDocumentsNeighborsReadTheListsQuery(t *testing.T) {
+	store := &fakeDocumentsStore{}
+	s := documentsServer(store)
+	for path, want := range map[string]string{
+		"/api/documents/d1/neighbors?inbox=true&file_type=all&sort=file_name&offset=25&limit=25&identity=someone-else": `{"position":0,"next":"d2"}`,
+		"/api/documents/d2/neighbors?q=fattura":          `{"position":1,"previous":"d1"}`,
+		"/api/documents/gone/neighbors?sort=-indexed_at": `{}`,
+	} {
+		rec := policyRequest(t, s, http.MethodGet, path, "", documentsOwner)
+		if got := strings.TrimSpace(rec.Body.String()); rec.Code != http.StatusOK || got != want {
+			t.Errorf("%s = %d %s, want %s", path, rec.Code, got, want)
+		}
+	}
+	documentsRequest(t, s, http.MethodGet, "/api/documents/d1/neighbors?inbox=true&file_type=all&sort=file_name&offset=25&limit=25", "")
+	if q := store.query; store.identity != documentsOwner || !slices.Equal(store.ids, []string{"d1"}) || !q.Inbox || q.FileType != "all" ||
+		q.Sort != "file_name" || q.Offset != 25 || q.Limit != 25 || !q.Fields.IncludeUnreviewed {
+		t.Fatalf("identity %s, ids %v, query %+v", store.identity, store.ids, q)
+	}
+	for _, bad := range []string{"sort=size", "limit=many", "counts=some", "file_type=movies"} {
+		refused := &fakeDocumentsStore{}
+		if code, _ := documentsRequest(t, documentsServer(refused), http.MethodGet, "/api/documents/d1/neighbors?"+bad, ""); code != http.StatusBadRequest || len(refused.calls) != 0 {
+			t.Errorf("%s = %d, store asked %v; want 400 and no call", bad, code, refused.calls)
+		}
+	}
+	failing := &fakeDocumentsStore{missing: []string{"d1"}}
+	if code, _ := documentsRequest(t, documentsServer(failing), http.MethodGet, "/api/documents/d1/neighbors", ""); code != http.StatusNotFound {
+		t.Errorf("a store error = %d, want its kind's status", code)
 	}
 }
 

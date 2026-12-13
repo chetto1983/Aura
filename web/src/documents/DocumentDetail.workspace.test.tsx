@@ -69,6 +69,34 @@ it('navigates previous and next within current Inbox results without a suggestio
   ).toBe(false);
 });
 
+it('"Reviewed, save and next" opens the next one at the page that holds it', async () => {
+  const { writes } = server();
+  const original = fetch;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
+      new URL(urlOf(input), location.origin).pathname === '/api/documents/d2/neighbors'
+        ? Promise.resolve(Response.json({ position: 24, previous: 'd1', next: 'd3' }))
+        : original(input, init),
+    ),
+  );
+  const { router } = renderDocuments(path);
+  const review = await screen.findByRole('button', { name: 'Reviewed, save and next' });
+  await waitFor(() => {
+    expect(review).toHaveProperty('disabled', false);
+  });
+  fireEvent.click(review);
+  expect(await screen.findByRole('heading', { name: note.file_name })).toBeTruthy();
+  expect(router.state.location.pathname).toBe('/documents/document/d3');
+  const address = new URLSearchParams(router.state.location.search);
+  expect([address.get('offset'), address.get('limit'), address.get('inbox')]).toEqual([
+    '25',
+    '25',
+    'true',
+  ]);
+  expect(writes.map((w) => `${w.method} ${w.path}`)).toEqual(['POST /api/documents/d2/review']);
+});
+
 it('keeps the native iframe mounted across tabs and cancellation dispatches no review', async () => {
   const { writes } = server();
   renderDocuments(path);
