@@ -28,6 +28,8 @@ const (
 	// ScheduledConsentKey identifies the card that creates a scheduled agent_job with the consent
 	// its operator approves.
 	ScheduledConsentKey = "approval.scheduled.consent"
+	// MCPRemoveKey identifies the mcp_server tool's approval to remove an MCP server.
+	MCPRemoveKey = "approval.mcp.remove"
 
 	maxShortParamBytes = 256
 	maxArgsBytes       = 1024
@@ -102,7 +104,7 @@ func Valid(p Presentation) bool {
 			"cwd": maxArgsBytes, "command": maxCommandBytes, "digest": maxShortParamBytes,
 			"env": maxArgsBytes, "background": maxShortParamBytes, "timeout_ms": maxShortParamBytes,
 		}
-	case PluginInstallKey, PluginRemoveKey, TaskCancelKey, ScheduledConsentKey:
+	case PluginInstallKey, PluginRemoveKey, TaskCancelKey, ScheduledConsentKey, MCPRemoveKey:
 		limits = cardLimits(p.Key)
 	default:
 		return false
@@ -127,7 +129,7 @@ func requiredParams(key string) []string {
 		return []string{"tool", "risk", "args"}
 	case ShellKey:
 		return []string{"cwd", "command", "digest"}
-	case PluginInstallKey, PluginRemoveKey, TaskCancelKey, ScheduledConsentKey:
+	case PluginInstallKey, PluginRemoveKey, TaskCancelKey, ScheduledConsentKey, MCPRemoveKey:
 		return cardRequired(key)
 	default:
 		return nil
@@ -156,7 +158,7 @@ func RenderItalian(p Presentation, fallback string) string {
 		return fmt.Sprintf("Approva il comando shell_exec?\ndirectory: %s\ncomando:\n%s\nsha256: %s", p.Params["cwd"], p.Params["command"], p.Params["digest"]) +
 			italianShellOptions(p.Params) +
 			"\nL'approvazione vale per il testo di questo comando in questa directory, e per ciò a cui quel testo rimanda quando viene eseguito."
-	case PluginInstallKey, PluginRemoveKey, TaskCancelKey, ScheduledConsentKey:
+	case PluginInstallKey, PluginRemoveKey, TaskCancelKey, ScheduledConsentKey, MCPRemoveKey:
 		return renderCardItalian(p)
 	default:
 		return fallback

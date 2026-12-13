@@ -78,8 +78,20 @@ var scheduledConsentCards = []lineCard{{
 	},
 }}
 
+// mcpRemoveCards mirror the mcp_server tool's removal card (tools.mcpRemoveQuestion).
+var mcpRemoveCards = []lineCard{{
+	key:           MCPRemoveKey,
+	header:        "Approve MCP server removal?",
+	italianHeader: "Approva la rimozione del server MCP?",
+	lines: []cardLine{
+		{"server", "server: ", "server: "},
+		{"runs", "runs: ", "esegue: "},
+		{"credentials", "credentials deleted: ", "credenziali eliminate: "},
+	},
+}}
+
 func cardFor(key string) (lineCard, bool) {
-	for _, card := range slices.Concat(pluginCards, taskCancelCards, scheduledConsentCards) {
+	for _, card := range slices.Concat(pluginCards, taskCancelCards, scheduledConsentCards, mcpRemoveCards) {
 		if card.key == key {
 			return card, true
 		}
@@ -139,7 +151,8 @@ func renderCardItalian(p Presentation) string {
 }
 
 // italianCardValue translates the words a card owns: an empty plugin list, the mcp state, what
-// happens to the plugin's data, a task's schedule and a task with no next run. Words inside a list stay as the card
+// happens to the plugin's data, a task's schedule, a task with no next run and an MCP server with
+// no stored credential. Words inside a list stay as the card
 // wrote them, beside the plugin's own quoted strings, and every other value (a task's payload
 // above all, the operator's own text) is rendered verbatim.
 func italianCardValue(param, value string) string {
@@ -158,7 +171,7 @@ func italianCardValue(param, value string) string {
 		case "deleted in your box":
 			return "eliminati nel tuo box"
 		}
-	case "next":
+	case "next", "credentials":
 		if value == "none" {
 			return "nessuna"
 		}

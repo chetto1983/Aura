@@ -46,6 +46,11 @@ export const approvalEn = {
         dataKept: 'kept',
         dataDeleted: 'deleted in your box',
       },
+      mcp: {
+        remove:
+          'Approve MCP server removal?\nserver: {{server}}\nruns: {{runs}}\ncredentials deleted: {{credentials}}\nsha256: {{digest}}',
+        noCredentials: 'none',
+      },
       task: {
         cancel:
           'Approve cancelling a task not scheduled in this chat?\ntask: {{task}}\nkind: {{kind}}\nschedule: {{schedule}}\nnext run: {{next}}\npayload: {{payload}}\nsha256: {{digest}}',
@@ -141,6 +146,11 @@ export const approvalIt = {
         mcpDisabled: 'disattivato — {{reason}}',
         dataKept: 'conservati',
         dataDeleted: 'eliminati nel tuo box',
+      },
+      mcp: {
+        remove:
+          'Approva la rimozione del server MCP?\nserver: {{server}}\nesegue: {{runs}}\ncredenziali eliminate: {{credentials}}\nsha256: {{digest}}',
+        noCredentials: 'nessuna',
       },
       task: {
         cancel:

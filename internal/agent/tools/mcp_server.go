@@ -123,7 +123,9 @@ func (t *MCPServerTool) Execute(ctx context.Context, raw json.RawMessage) (ToolR
 		return t.list(ctx)
 	case "add":
 		return t.add(ctx, a)
-	case "search", "remove":
+	case "remove":
+		return t.remove(ctx, raw, a)
+	case "search":
 		return ToolResult{}, fmt.Errorf("mcp_server: action %q is not available yet", action)
 	default:
 		return ToolResult{}, fmt.Errorf("mcp_server: unknown action %q (want search, list, add or remove)", a.Action)

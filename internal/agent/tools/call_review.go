@@ -5,9 +5,11 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"strings"
 
 	"github.com/chetto1983/aura/internal/approvaltext"
+	"github.com/chetto1983/aura/internal/identityctx"
 )
 
 // CallReviewer is a tool whose call can need the operator by its own reading, whatever the
@@ -67,4 +69,26 @@ func RequireApproval(ctx context.Context, toolName string, raw json.RawMessage, 
 func approvalDigest(parts ...string) string {
 	sum := sha256.Sum256([]byte(strings.Join(parts, "\x00")))
 	return hex.EncodeToString(sum[:])
+}
+
+// requireAdministratorAccept lets a call run only on the accept of exactly this call by an
+// identity mayAdminister allows; notOperator refuses any other. The caller is checked before:
+// an accept by the caller itself needs no second lookup.
+func requireAdministratorAccept(ctx context.Context, toolName string, raw json.RawMessage, what string,
+	mayAdminister func(context.Context, string) (bool, error), notOperator error) error {
+	if err := RequireApproval(ctx, toolName, raw, what); err != nil {
+		return err
+	}
+	call, _ := ApprovedCallFor(ctx)
+	if call.OperatorID == identityctx.IdentityID(ctx) {
+		return nil
+	}
+	ok, err := mayAdminister(ctx, call.OperatorID)
+	if err != nil {
+		return fmt.Errorf("%s: check who approved: %w", toolName, err)
+	}
+	if !ok {
+		return notOperator
+	}
+	return nil
 }

@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/chetto1983/aura/internal/approvaltext"
-	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/packs"
 	"github.com/chetto1983/aura/internal/plugins"
 )
@@ -153,19 +152,5 @@ func (t *PackTool) installedFrom(ref string) (plugins.Record, bool, error) {
 // hook ruled. operator() has already checked the caller. An accept that names nobody is refused:
 // the record's row policy needs an identity to decide it (migration 0160), so it never happens.
 func (t *PackTool) requireOperatorAccept(ctx context.Context, raw json.RawMessage, what string) error {
-	if err := RequireApproval(ctx, "plugin_pack", raw, what); err != nil {
-		return err
-	}
-	call, _ := ApprovedCallFor(ctx)
-	if call.OperatorID == identityctx.IdentityID(ctx) {
-		return nil
-	}
-	ok, err := t.Backend.MayAdminister(ctx, call.OperatorID)
-	if err != nil {
-		return fmt.Errorf("plugin_pack: check who approved: %w", err)
-	}
-	if !ok {
-		return errPluginNotOperator
-	}
-	return nil
+	return requireAdministratorAccept(ctx, "plugin_pack", raw, what, t.Backend.MayAdminister, errPluginNotOperator)
 }

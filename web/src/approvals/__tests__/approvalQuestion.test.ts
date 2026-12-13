@@ -181,12 +181,42 @@ describe('approvalQuestion', () => {
     );
   });
 
+  it('renders an MCP server removal in either language', async () => {
+    const params = {
+      server: '"maps"',
+      runs: '"https://mapstools.googleapis.com/mcp"',
+      credentials: 'none',
+      digest: 'deadbeef',
+    };
+    const row = approval({ presentation: { key: 'approval.mcp.remove', params } });
+
+    await i18n.changeLanguage('en');
+    expect(approvalQuestion(row, i18n.t)).toBe(
+      'Approve MCP server removal?\nserver: "maps"\nruns: "https://mapstools.googleapis.com/mcp"\ncredentials deleted: none\nsha256: deadbeef',
+    );
+
+    await i18n.changeLanguage('it');
+    expect(approvalQuestion(row, i18n.t)).toBe(
+      'Approva la rimozione del server MCP?\nserver: "maps"\nesegue: "https://mapstools.googleapis.com/mcp"\ncredenziali eliminate: nessuna\nsha256: deadbeef',
+    );
+    const withKeys = approval({
+      presentation: {
+        key: 'approval.mcp.remove',
+        params: { ...params, credentials: 'header X-Goog-Api-Key' },
+      },
+    });
+    expect(approvalQuestion(withKeys, i18n.t)).toContain(
+      '\ncredenziali eliminate: header X-Goog-Api-Key\n',
+    );
+  });
+
   it('falls back verbatim for unknown or incomplete metadata', () => {
     for (const presentation of [
       { key: 'approval.forged', params: {} },
       { key: 'approval.shell.command', params: { cwd: '/' } },
       { key: 'approval.plugin.install', params: { plugin: '"p" ""' } },
       { key: 'approval.plugin.remove', params: { plugin: '"p" ""', digest: 'd' } },
+      { key: 'approval.mcp.remove', params: { server: '"maps"', digest: 'd' } },
       {
         key: 'approval.task.cancel',
         params: { task: 't', kind: 'reminder', next: 'none', digest: 'd' },

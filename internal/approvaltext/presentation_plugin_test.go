@@ -263,3 +263,22 @@ func TestACardWithNothingDestructiveSaysSo(t *testing.T) {
 		t.Fatalf("Italian card:\n%s\nwant the line saying its runs use no destructive action", got)
 	}
 }
+
+// The mcp_server removal card derives into its three lines and renders in Italian.
+func TestLineCardMCPRemove(t *testing.T) {
+	t.Parallel()
+	question := "Approve MCP server removal?\n" +
+		"server: \"maps\"\n" +
+		"runs: \"https://mapstools.googleapis.com/mcp\"\n" +
+		"credentials deleted: none\n" +
+		"sha256: " + pluginApprovalDigest
+	p, ok := derived(MCPRemoveKey, question)
+	if !ok || p.Params["server"] != `"maps"` || p.Params["credentials"] != "none" {
+		t.Fatalf("LineCard = %#v, %v", p, ok)
+	}
+	it := RenderItalian(p, "fallback")
+	if !strings.HasPrefix(it, "Approva la rimozione del server MCP?\nserver: \"maps\"\nesegue: ") ||
+		!strings.Contains(it, "credenziali eliminate: nessuna") {
+		t.Fatalf("RenderItalian = %q", it)
+	}
+}

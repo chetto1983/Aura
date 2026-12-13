@@ -11,6 +11,7 @@ const SHELL_KEY = 'approval.shell.command';
 const PLUGIN_INSTALL_KEY = 'approval.plugin.install';
 const PLUGIN_REMOVE_KEY = 'approval.plugin.remove';
 const TASK_CANCEL_KEY = 'approval.task.cancel';
+const MCP_REMOVE_KEY = 'approval.mcp.remove';
 
 // An agent_job's consent card as text, one destructive subject per line, or the line saying its
 // runs use none: the list and the fallback of the structured card (ScheduledConsentCard).
@@ -127,6 +128,19 @@ export function approvalQuestion(approval: Approval, t: TFunction): string {
           presentation.params.next === 'none'
             ? t('approval.question.task.noNextRun')
             : presentation.params.next,
+      });
+    // An MCP server removal card's own word is an empty credential list: the server and what it
+    // runs are the registry's, verbatim (internal/approvaltext/presentation_plugin.go).
+    case MCP_REMOVE_KEY:
+      if (!hasParams(presentation, 'server', 'runs', 'credentials', 'digest')) {
+        return approval.question;
+      }
+      return t('approval.question.mcp.remove', {
+        ...presentation.params,
+        credentials:
+          presentation.params.credentials === 'none'
+            ? t('approval.question.mcp.noCredentials')
+            : presentation.params.credentials,
       });
     case SCHEDULED_CONSENT_KEY: {
       const consent = parseScheduledConsent(presentation);

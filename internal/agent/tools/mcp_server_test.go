@@ -302,3 +302,113 @@ func TestMCPServerAddStdioHandshakeFailed(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func removableMaps(backend *fakeMCPServerBackend) {
+	backend.servers["maps-aura-misura"] = mcp.ManagedServer{URL: mapsURL, Env: []string{"MCP_HEADER_X-Goog-Api-Key=secretvalue"}}
+	backend.removable["maps-aura-misura"] = true
+}
+
+func reviewMCPRemove(t *testing.T, tool *MCPServerTool, args string) CallReview {
+	t.Helper()
+	ctx := identityctx.WithIdentityID(WithToolCallContext(t.Context(), "conv-mcp", "call-1", t.TempDir(), 1<<16), mcpOperator)
+	review, err := tool.ReviewCall(ctx, json.RawMessage(args))
+	if err != nil {
+		t.Fatalf("ReviewCall(%s): %v", args, err)
+	}
+	return review
+}
+
+func acceptMCPRemove(review CallReview) ApprovedCall {
+	return ApprovedCall{
+		ConversationID: "conv-mcp", ToolCallID: "call-1", ToolName: "mcp_server",
+		Arguments: review.ExecuteArgs, Fingerprint: CallFingerprint(review.ExecuteArgs), OperatorID: mcpOperator,
+	}
+}
+
+func TestMCPServerReviewRemoveCard(t *testing.T) {
+	backend := newFakeMCPServerBackend()
+	removableMaps(backend)
+	review := reviewMCPRemove(t, &MCPServerTool{Backend: backend}, `{"action":"remove","name":"maps-aura-misura"}`)
+	if !review.Needed || review.Presentation.Key != "approval.mcp.remove" {
+		t.Fatalf("review = %#v", review)
+	}
+	for _, s := range []string{`server: "maps-aura-misura"`, `runs: "` + mapsURL + `"`, "credentials deleted: header X-Goog-Api-Key"} {
+		if !strings.Contains(review.Question, s) {
+			t.Errorf("card lacks %q:\n%s", s, review.Question)
+		}
+	}
+	if strings.Contains(review.Question, "secretvalue") {
+		t.Fatalf("card leaks the value:\n%s", review.Question)
+	}
+	for _, args := range []string{`{"action":"list"}`, `{"action":"add","name":"x","url":"` + mapsURL + `"}`} {
+		if r := reviewMCPRemove(t, &MCPServerTool{Backend: backend}, args); r.Needed {
+			t.Errorf("%s needs no card, got %#v", args, r)
+		}
+	}
+}
+
+func TestMCPServerReviewRemoveNotRemovable(t *testing.T) {
+	backend := newFakeMCPServerBackend()
+	backend.servers["memory"] = mcp.ManagedServer{URL: "http://aura-memory:8080/mcp"}
+	tool := &MCPServerTool{Backend: backend}
+	if r := reviewMCPRemove(t, tool, `{"action":"remove","name":"memory"}`); r.Needed {
+		t.Fatalf("a recipe that cannot be removed got a card: %#v", r)
+	}
+	_, err := runMCPServer(t, tool, context.Background(), mcpOperator, `{"action":"remove","name":"memory"}`)
+	if err == nil || !strings.Contains(err.Error(), "cannot be removed") || !strings.Contains(err.Error(), "disable it") {
+		t.Fatalf("err = %v", err)
+	}
+	_, err = runMCPServer(t, tool, context.Background(), mcpOperator, `{"action":"remove","name":"nope"}`)
+	if err == nil || !strings.Contains(err.Error(), "not installed") {
+		t.Fatalf("unknown: err = %v", err)
+	}
+}
+
+func TestMCPServerRemoveWithoutAcceptRefused(t *testing.T) {
+	backend := newFakeMCPServerBackend()
+	removableMaps(backend)
+	_, err := runMCPServer(t, &MCPServerTool{Backend: backend}, context.Background(), mcpOperator, `{"action":"remove","name":"maps-aura-misura"}`)
+	if _, ok := errors.AsType[*OperatorRequiredError](err); !ok || len(backend.removes) != 0 {
+		t.Fatalf("err = %v, removes %v", err, backend.removes)
+	}
+}
+
+func TestMCPServerRemoveAccepted(t *testing.T) {
+	backend := newFakeMCPServerBackend()
+	removableMaps(backend)
+	tool := &MCPServerTool{Backend: backend}
+	review := reviewMCPRemove(t, tool, `{"action":"remove","name":"maps-aura-misura"}`)
+	ctx := WithApprovedCalls(context.Background(), []ApprovedCall{acceptMCPRemove(review)})
+	res, err := runMCPServer(t, tool, ctx, mcpOperator, string(review.ExecuteArgs))
+	if err != nil || !slices.Equal(backend.removes, []string{"maps-aura-misura"}) || backend.actors[0] != mcpOperator {
+		t.Fatalf("remove: %v, removes %v by %v", err, backend.removes, backend.actors)
+	}
+	if !strings.Contains(res.Preview, "maps-aura-misura") {
+		t.Fatalf("reply = %s", res.Preview)
+	}
+}
+
+func TestMCPServerRemoveRefusesChangedServer(t *testing.T) {
+	backend := newFakeMCPServerBackend()
+	removableMaps(backend)
+	tool := &MCPServerTool{Backend: backend}
+	review := reviewMCPRemove(t, tool, `{"action":"remove","name":"maps-aura-misura"}`)
+	backend.servers["maps-aura-misura"] = mcp.ManagedServer{URL: "https://other.example/mcp"}
+	ctx := WithApprovedCalls(context.Background(), []ApprovedCall{acceptMCPRemove(review)})
+	_, err := runMCPServer(t, tool, ctx, mcpOperator, string(review.ExecuteArgs))
+	if err == nil || !strings.Contains(err.Error(), "changed since") || len(backend.removes) != 0 {
+		t.Fatalf("err = %v, removes %v", err, backend.removes)
+	}
+}
+
+func TestMCPServerRemoveRefusedUnobserved(t *testing.T) {
+	backend := newFakeMCPServerBackend()
+	removableMaps(backend)
+	tool := &MCPServerTool{Backend: backend}
+	review := reviewMCPRemove(t, tool, `{"action":"remove","name":"maps-aura-misura"}`)
+	ctx := WithUnobservedDispatch(WithApprovedCalls(context.Background(), []ApprovedCall{acceptMCPRemove(review)}))
+	_, err := runMCPServer(t, tool, ctx, mcpOperator, string(review.ExecuteArgs))
+	if _, ok := errors.AsType[*OperatorRequiredError](err); !ok || len(backend.removes) != 0 {
+		t.Fatalf("err = %v, removes %v", err, backend.removes)
+	}
+}
