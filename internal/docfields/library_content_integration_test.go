@@ -199,7 +199,42 @@ func TestContentSearchCountsWhatItLists(t *testing.T) {
 	}
 }
 
+// TestContentSearchShowsOnlyTheRowsOwnPassage re-ingests b while a search is remembered and moves
+// a's remembered best passage to b, as a record id reused by the ingest would: that passage must
+// not stand in for b's, nor stay with a.
+func TestContentSearchShowsOnlyTheRowsOwnPassage(t *testing.T) {
+	s, ctx, id, c := contentLibrary(t)
+	indexDocument(t, c, "chat/a.txt", "2026-12-14 10:00:00.000", "pump feeds the tank")
+	indexDocument(t, c, "chat/b.txt", "2026-12-14 10:01:00.000", "pump feeds")
+	q := ListQuery{Search: "pump feeds", SearchMode: "content", Sort: "file_name"}
+	if _, err := s.List(ctx, id, q); err != nil {
+		t.Fatal(err)
+	}
+	for _, statement := range []string{
+		"DELETE FROM Passage WHERE source_key = 'chat/b.txt'",
+		"UPDATE Passage SET source_key = 'chat/b.txt' WHERE source_key = 'chat/a.txt'",
+	} {
+		if _, err := c.Command(ctx, statement, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r, err := s.List(ctx, id, q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := keysOf(r.Rows); !slices.Equal(got, []string{"chat/a.txt", "chat/b.txt"}) {
+		t.Fatalf("rows = %v", got)
+	}
+	if m := r.Rows[0].Match; m != nil {
+		t.Errorf("a.txt match = %+v, want none: its passage now belongs to b.txt", m)
+	}
+	if m := r.Rows[1].Match; m != nil {
+		t.Errorf("b.txt match = %+v, want none: its remembered passage is gone", m)
+	}
+}
+
 func TestContentSearchFindingNothing(t *testing.T) {
+	logged := scanWarnings(t)
 	s, ctx, id, c := contentLibrary(t)
 	indexDocument(t, c, "chat/a.txt", "2026-12-14 10:00:00.000", "the pump feeds water")
 	q := ListQuery{Search: "turbine blade", SearchMode: "content"}
@@ -219,6 +254,9 @@ func TestContentSearchFindingNothing(t *testing.T) {
 	empty, ctx2 := liveStore(t)
 	if r, err := empty.List(ctx2, "0f2f7c1e-5c55-4f0e-9d0b-0000000000e1", q); err != nil || len(r.Rows) != 0 || r.Total != 0 {
 		t.Errorf("a library with nothing ingested = %+v, %v", r, err)
+	}
+	if strings.Contains(logged.String(), "counted by scan") {
+		t.Errorf("a search that finds nothing was counted by scan: %q", logged.String())
 	}
 }
 

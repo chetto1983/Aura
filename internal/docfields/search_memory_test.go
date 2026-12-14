@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -225,5 +226,20 @@ func TestSearchMemoryExpiresWhenTheClockStepsBack(t *testing.T) {
 	mustHits(t, m, "id-1", `"valve"`, memoryStart.Add(-time.Second), read)
 	if reads.Load() != 2 {
 		t.Fatalf("%d reads: a reading from the future was reused", reads.Load())
+	}
+}
+
+func TestSearchMemoryReadsALongPhraseEveryTime(t *testing.T) {
+	m := newSearchMemory(searchMemoryTTL, searchMemoryMaxKeys)
+	for _, tc := range []struct {
+		size, reads int64
+	}{{searchMemoryMaxPhrase, 1}, {searchMemoryMaxPhrase + 1, 2}} {
+		phrase := `"` + strings.Repeat("v", int(tc.size)-2) + `"`
+		read, reads := countingRead()
+		mustHits(t, m, "id-1", phrase, memoryStart, read)
+		mustHits(t, m, "id-1", phrase, memoryStart.Add(time.Second), read)
+		if reads.Load() != tc.reads {
+			t.Errorf("a phrase of %d bytes read %d times, want %d", tc.size, reads.Load(), tc.reads)
+		}
 	}
 }

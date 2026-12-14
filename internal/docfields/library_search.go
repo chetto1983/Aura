@@ -3,6 +3,8 @@ package docfields
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -132,25 +134,29 @@ func readContentHits(ctx context.Context, c *arcadedb.Client, phrase string) (co
 }
 
 // withMatches gives each row of a content search the passage hits names for it; any other search
-// leaves rows without one.
+// leaves rows without one. A remembered record id may since hold another document's passage, as
+// after a re-ingest, so a passage counts only for the document it was asked for.
 func withMatches(ctx context.Context, c *arcadedb.Client, rows []DocumentRow, hits *contentHits) error {
 	if hits == nil || len(rows) == 0 {
 		return nil
 	}
-	rids := make([]string, 0, len(rows))
+	asked := make(map[string]string, len(rows)) // @rid → source_key
 	for _, row := range rows {
 		if rid, ok := hits.best[row.SourceKey]; ok {
-			rids = append(rids, rid)
+			asked[rid] = row.SourceKey
 		}
 	}
-	passages, err := c.Query(ctx, "SELECT source_key, text, ordinal, char_start, char_end FROM Passage WHERE @rid IN :rids",
-		map[string]any{"rids": rids})
+	passages, err := c.Query(ctx,
+		"SELECT @rid AS rid, source_key, text, ordinal, char_start, char_end FROM Passage WHERE @rid IN :rids",
+		map[string]any{"rids": slices.Collect(maps.Keys(asked))})
 	if err != nil {
 		return fmt.Errorf("read the matching passages: %w", err)
 	}
 	best := make(map[string]*PassageMatch, len(passages))
 	for _, p := range passages {
-		best[str(p["source_key"])] = &PassageMatch{Text: str(p["text"]), Locator: passageLocator(p)}
+		if key := str(p["source_key"]); asked[str(p["rid"])] == key {
+			best[key] = &PassageMatch{Text: str(p["text"]), Locator: passageLocator(p)}
+		}
 	}
 	for i := range rows {
 		rows[i].Match = best[rows[i].SourceKey]

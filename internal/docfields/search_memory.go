@@ -17,6 +17,9 @@ const (
 	// searchMemoryMaxKeys bounds the memory across every identity, each reading weighing its keys
 	// plus one, so a search that found nothing counts too: 70,550 keys took about 12 MB.
 	searchMemoryMaxKeys = 200_000
+	// searchMemoryMaxPhrase bounds the phrase a reading is kept under: the request allows 16 KB,
+	// so 200,000 readings that found nothing could otherwise hold 3.2 GB of phrases.
+	searchMemoryMaxPhrase = 256
 )
 
 type searchKey struct{ identityID, phrase string }
@@ -98,8 +101,11 @@ func (m *searchMemory) expired(entry searchEntry, now time.Time) bool {
 func weight(hits contentHits) int { return 1 + len(hits.keys) }
 
 // keep remembers a reading, dropping the oldest ones until the bound holds. A reading larger
-// than the bound is not kept.
+// than the bound, or under a phrase longer than searchMemoryMaxPhrase, is not kept.
 func (m *searchMemory) keep(key searchKey, hits contentHits, now time.Time) {
+	if len(key.phrase) > searchMemoryMaxPhrase {
+		return
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.forget(key)
