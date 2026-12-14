@@ -3220,6 +3220,25 @@ What this does not establish:
 - more than one Aura process: the memory lives in the process;
 - the first request's wait on the lab VM: 64 documents are read in milliseconds there.
 
+**2026-12-14, a remembered content search ends when the library changes, measured.** The plan had
+kept a reading for its five minutes whatever the ingest wrote. CI run 49276196975 on `5ba771d1e`
+disproved that: `documents-search-snippets-live` uploads a PDF, waits until it is listed, and
+searches a phrase it holds. The search kept serving the reading taken before the upload, so
+the document did not appear within the test's wait: the 1440 px case passed on its retry, and
+the 390 px case failed twice. On `d6e7db224`, which
+read the index on every request, the same test passed. Someone who has just uploaded a file and
+searches for its text would wait up to five minutes. A reading is now kept with the library's
+version: its number of passages and its latest `indexed_at`. Every content search reads that
+version first, and reads the index again when it differs. On the 100,000-document library the
+version statement answered in 16-18 ms from the host, about 10 ms of that the client's own
+round trip, and 47 ms the first time after a cold start.
+
+What this does not establish:
+- a re-ingest that rewrites a document with as many passages and an `indexed_at` no later than
+  the library's latest: the version stays the same, and the reading expires within five minutes;
+- the cost on a library under a running ingest: every write changes the version, so the memory
+  helps only between writes.
+
 ## 12. Workspace, shell and web
 
 Tools and artifact delivery resolve the persistent working root consistently. Sandbox
