@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// The briefing finds the mail and calendar tools through tool_search in plain words, so it works
+// The briefing finds the mail, calendar and CRM tools through tool_search in plain words, so it works
 // with whichever server provides them; naming one server's tools would tie it to that server.
 func TestBriefingSkillNamesNoMCPTool(t *testing.T) {
 	t.Parallel()
@@ -14,9 +14,9 @@ func TestBriefingSkillNamesNoMCPTool(t *testing.T) {
 		t.Fatalf("read the embedded briefing skill: %v", err)
 	}
 	text := string(raw)
-	for _, banned := range []string{"calendar__", "mail__"} {
+	for _, banned := range []string{"calendar__", "mail__", "crm__"} {
 		if strings.Contains(text, banned) {
-			t.Errorf("SKILL.md names a %q tool; it must find mail and calendar tools by asking tool_search in words", banned)
+			t.Errorf("SKILL.md names a %q tool; it must find mail, calendar and CRM tools by asking tool_search in words", banned)
 		}
 	}
 	for _, want := range []string{"`board`", "`tool_search`"} {
