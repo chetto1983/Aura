@@ -18,17 +18,17 @@ dates are in UTC: convert each one to that zone before you compare it with today
 
 ## The three reads
 
-The tools are deferred: load them first with `tool_search`
-(`select:board,calendar__get_calendar_events,calendar__get_emails`). Then make the three reads in
+The tools are deferred: load them first with `tool_search`. Load `board` by name, and find the
+mail and calendar tools by asking for them in plain words: a tool that lists today's calendar
+events, and a tool that lists the unread mail in the inbox. Then make the three reads in
 parallel, because none depends on another:
 
 1. `board` with `{"action":"list"}`. Its first section lists what is due within 24 hours,
    overdue first; the columns follow.
-2. `calendar__get_calendar_events` with `{"timeZone":"<your clock's zone>",
-   "startDate":"<today>","endDate":"<today>"}`.
-3. `calendar__get_emails` with `{"unreadOnly":true,"count":20}`.
+2. Today's calendar events, from the start to the end of today in your clock's zone.
+3. The unread mail in the inbox, the most recent twenty at most.
 
-When `tool_search` loads no `calendar__` tool, no mailbox is connected: skip reads 2 and 3
+When `tool_search` finds no mail or calendar tool, no mailbox is connected: skip reads 2 and 3
 and say so in one line. When a read fails, name it in one line ("calendar unavailable") and go
 on with the others. Never retry a failed read more than once.
 
@@ -52,11 +52,10 @@ scheduled you.
 
 ## Forbidden
 
-- Any write: `board` add, update, move or delete; `calendar__create_event`,
-  `calendar__update_event`, `calendar__respond_to_event`, `calendar__send_email`, or anything
-  that marks mail read.
-- Opening a message: no `calendar__get_email_details`, no `calendar__search_emails`. The briefing
-  works from what `calendar__get_emails` returns.
+- Any write: `board` add, update, move or delete; creating, changing or answering a calendar
+  event; changing, moving or deleting mail; anything that marks mail read.
+- Sending anything: no mail, no reply, no invitation.
+- Opening a message or searching the mailbox: the briefing works from the list it read.
 - Memory, the web, files: the briefing has three sources and no others.
 - Scheduling: you are the scheduled run. Do not create, change or cancel a task.
 - Inventing: an event, a card or a message you did not read in this run does not exist.
