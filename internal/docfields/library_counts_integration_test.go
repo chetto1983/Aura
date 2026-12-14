@@ -150,10 +150,11 @@ func TestLibraryCountsMatchTheScan(t *testing.T) {
 			{"nothing", ListQuery{Search: "nessuno"}, 0},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
-				_, where, params, err := s.libraryScope(ctx, id, tc.q)
+				sc, err := s.libraryScope(ctx, id, tc.q)
 				if err != nil {
 					t.Fatal(err)
 				}
+				where, params := sc.where, sc.params
 				order, err := listOrder(tc.q.Sort)
 				if err != nil {
 					t.Fatal(err)
@@ -213,10 +214,11 @@ func TestLibraryCountsFallBackWhenAFieldHoldsMoreValues(t *testing.T) {
 	if err := s.ApplyToDocuments(ctx, id, []string{docID("chat/c.txt")}, Diff{Set: []Value{{Field: FieldType, ValueKey: "lbl-ordine"}}}); err != nil {
 		t.Fatal(err)
 	}
-	_, where, params, err := s.libraryScope(ctx, id, ListQuery{})
+	sc, err := s.libraryScope(ctx, id, ListQuery{})
 	if err != nil {
 		t.Fatal(err)
 	}
+	where, params := sc.where, sc.params
 	logged := scanWarnings(t)
 	got := assertReadsAsScanned(t, c, where, params, libraryPage{order: "source_key", limit: 2}, 1)
 	if len(got.Facets["type"]) != 2 {
@@ -227,10 +229,11 @@ func TestLibraryCountsFallBackWhenAFieldHoldsMoreValues(t *testing.T) {
 
 func TestLibraryCountsFallBackWhenTheServerRefuses(t *testing.T) {
 	s, ctx, id, c, _ := countsLibrary(t)
-	_, where, params, err := s.libraryScope(ctx, id, ListQuery{Search: "chat"})
+	sc, err := s.libraryScope(ctx, id, ListQuery{Search: "chat"})
 	if err != nil {
 		t.Fatal(err)
 	}
+	where, params := sc.where, sc.params
 	page := libraryPage{order: "source_key", limit: 2}
 	_, _, err = c.QueryTermFacets(ctx, page.statement(where, facetsClause(facetTop+1)), params, facetProperties...)
 	var refusal *arcadedb.ServerError
@@ -251,10 +254,11 @@ func assertScannedOnce(t *testing.T, logged *bytes.Buffer, reason string) {
 
 func TestLibraryOfNothingIngested(t *testing.T) {
 	s, ctx := liveStore(t)
-	c, where, params, err := s.libraryScope(ctx, uuid.NewString(), ListQuery{})
+	sc, err := s.libraryScope(ctx, uuid.NewString(), ListQuery{})
 	if err != nil {
 		t.Fatal(err)
 	}
+	c, where, params := sc.client, sc.where, sc.params
 	logged := scanWarnings(t)
 	result, rows, ingested, err := readLibrary(ctx, c, where, params, libraryPage{order: "source_key", limit: 1}, facetTop)
 	if err != nil || ingested || len(rows) != 0 {

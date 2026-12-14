@@ -46,18 +46,18 @@ func (s *Store) List(ctx context.Context, identityID string, q ListQuery) (resul
 	if q.Counts, err = parseCountMode(string(q.Counts)); err != nil {
 		return ListResult{}, err
 	}
-	c, where, params, err := s.libraryScope(ctx, identityID, q)
+	sc, err := s.libraryScope(ctx, identityID, q)
 	if err != nil {
 		return ListResult{}, err
 	}
-	result, rows, err := readCounted(ctx, c, where, params, libraryPage{order: order, skip: max(q.Offset, 0), limit: pageLimit(q.Limit)}, q.Counts)
+	result, rows, err := readCounted(ctx, sc.client, sc.where, sc.params, libraryPage{order: order, skip: max(q.Offset, 0), limit: pageLimit(q.Limit)}, q.Counts)
 	if err != nil || len(rows) == 0 {
 		return result, err
 	}
-	if result.Rows, err = withFields(ctx, c, decodeRows(rows)); err != nil {
+	if result.Rows, err = withFields(ctx, sc.client, decodeRows(rows)); err != nil {
 		return ListResult{}, err
 	}
-	return result, withMatches(ctx, c, result.Rows, params)
+	return result, withMatches(ctx, sc.client, result.Rows, sc.hits)
 }
 
 // pageLimit is how many rows a page of limit holds: the default when it names none, at most

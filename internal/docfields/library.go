@@ -98,11 +98,11 @@ const documentRowColumns = "search_document_id, source_key, file_name, size_byte
 // filter" applies to.
 func (s *Store) Select(ctx context.Context, identityID string, q ListQuery, exclude []string) (ids []string, err error) {
 	defer func() { err = withoutDetail(err) }()
-	c, where, params, err := s.libraryScope(ctx, identityID, q)
+	sc, err := s.libraryScope(ctx, identityID, q)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := c.Query(ctx, "SELECT search_document_id FROM IndexedDocument WHERE "+where+" ORDER BY search_document_id", params)
+	rows, err := sc.client.Query(ctx, "SELECT search_document_id FROM IndexedDocument WHERE "+sc.where+" ORDER BY search_document_id", sc.params)
 	if arcadedb.IsMissingType(err, arcadedb.IndexedDocumentType) {
 		return []string{}, nil
 	}
@@ -179,36 +179,57 @@ func (s *Store) ReviewDocuments(ctx context.Context, identityID string, document
 	return s.MarkReviewed(ctx, identityID, recordIDs)
 }
 
+// scope is a query resolved against an identity's library: its client, its filter and the
+// filter's parameters, and the content search's matches when it has one.
+type scope struct {
+	client *arcadedb.Client
+	where  string
+	params map[string]any
+	hits   *contentHits
+}
+
 // libraryScope resolves the identity's client and the query's predicate, in the stored form once
-// the library is complete. A query is refused before any database is resolved.
-func (s *Store) libraryScope(ctx context.Context, identityID string, q ListQuery) (*arcadedb.Client, string, map[string]any, error) {
+// the library is complete. A query is refused before any database is resolved. A content search
+// reads the passages here, once, and the predicate names the documents it found.
+func (s *Store) libraryScope(ctx context.Context, identityID string, q ListQuery) (scope, error) {
 	params := map[string]any{}
 	where, err := arcadedb.FieldPredicate(q.Fields, params)
 	if err != nil {
-		return nil, "", nil, fmt.Errorf("%w: %v", ErrInvalid, err)
+		return scope{}, fmt.Errorf("%w: %v", ErrInvalid, err)
 	}
 	if err := validateWorkspaceQuery(q); err != nil {
-		return nil, "", nil, err
+		return scope{}, err
 	}
 	c, err := s.client(ctx, identityID)
 	if err != nil {
-		return nil, "", nil, err
+		return scope{}, err
 	}
 	stored, err := s.stored(ctx, identityID, c)
 	if err != nil {
-		return nil, "", nil, err
+		return scope{}, err
 	}
-	extra := libraryPredicates(q, params, stored)
-	if q.SearchMode == "content" && strings.TrimSpace(q.Search) != "" {
-		rows, err := c.Query(ctx, "SELECT name FROM schema:types WHERE name = :name", map[string]any{"name": arcadedb.IndexedDocumentType})
-		if err != nil {
-			return nil, "", nil, err
-		}
-		if len(rows) == 0 {
-			return c, "1 = 0", params, nil
-		}
+	predicates := append([]string{where}, libraryPredicates(q, params, stored)...)
+	phrase := strings.TrimSpace(q.Search)
+	if q.SearchMode != "content" || phrase == "" {
+		return scope{client: c, where: strings.Join(predicates, " AND "), params: params}, nil
 	}
-	return c, strings.Join(append([]string{where}, extra...), " AND "), params, nil
+	rows, err := c.Query(ctx, "SELECT name FROM schema:types WHERE name = :name", map[string]any{"name": arcadedb.IndexedDocumentType})
+	if err != nil {
+		return scope{}, err
+	}
+	if len(rows) == 0 {
+		return scope{client: c, where: "1 = 0", params: params}, nil
+	}
+	hits, err := readContentHits(ctx, c, phrase)
+	if err != nil {
+		return scope{}, err
+	}
+	if len(hits.keys) == 0 {
+		return scope{client: c, where: "1 = 0", params: params, hits: &hits}, nil
+	}
+	params["content_keys"] = hits.keys
+	predicates = append(predicates, "source_key IN :content_keys")
+	return scope{client: c, where: strings.Join(predicates, " AND "), params: params, hits: &hits}, nil
 }
 
 // libraryPredicates are the list's own filters beside the search's: exclusions, empty fields, the

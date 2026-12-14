@@ -50,10 +50,6 @@ func workspacePredicates(q ListQuery, params map[string]any, stored bool) []stri
 	if predicate := fileTypePredicate(q.FileType, params, stored); predicate != "" {
 		out = append(out, predicate)
 	}
-	if q.SearchMode == "content" && strings.TrimSpace(q.Search) != "" {
-		params["content_search"] = lucenePhrase(q.Search)
-		out = append(out, "source_key IN (SELECT source_key FROM Passage WHERE SEARCH_INDEX('Passage[text]', :content_search))")
-	}
 	if strings.TrimSpace(q.Note) != "" {
 		params["note_search"] = lucenePhrase(q.Note)
 		out = append(out, "source_key IN (SELECT source_key FROM DocumentFields WHERE record_id IN "+
@@ -104,32 +100,57 @@ type PassageMatch struct {
 	Locator string `json:"locator"`
 }
 
-// bestPassagesStatement re-runs the content filter's SEARCH_INDEX over the page's documents only,
-// best score first ($score, full-text-index docs).
-const bestPassagesStatement = "SELECT source_key, text, ordinal, char_start, char_end, $score AS score FROM Passage " +
-	"WHERE SEARCH_INDEX('Passage[text]', :content_search) = true AND source_key IN :page_keys ORDER BY $score DESC"
+// contentHits is one reading of a content search: the documents holding the phrase, by key, each
+// with the record id of its best passage.
+type contentHits struct {
+	keys []string          // in the order of each document's best passage
+	best map[string]string // source_key → @rid of its best passage
+}
 
-// withMatches gives each row of a content search its best-scoring passage; any other search
+// contentHitsStatement reads every passage holding the phrase, best score first ($score,
+// full-text-index docs), so each document's first row is its best passage. The rid breaks a tie.
+const contentHitsStatement = "SELECT @rid AS rid, source_key FROM Passage " +
+	"WHERE SEARCH_INDEX('Passage[text]', :content_search) = true ORDER BY $score DESC, @rid"
+
+// readContentHits searches the passages for the phrase once. The rows, counts and neighbours of a
+// request then filter by the keys it found: a sub-query would search again in every statement,
+// 2 to 5 times per request (measured 2026-12-14 on 100,000 documents).
+func readContentHits(ctx context.Context, c *arcadedb.Client, phrase string) (contentHits, error) {
+	rows, err := c.Query(ctx, contentHitsStatement, map[string]any{"content_search": lucenePhrase(phrase)})
+	if err != nil {
+		return contentHits{}, fmt.Errorf("search the passages: %w", err)
+	}
+	hits := contentHits{keys: []string{}, best: map[string]string{}}
+	for _, row := range rows {
+		key := str(row["source_key"])
+		if _, seen := hits.best[key]; !seen {
+			hits.best[key] = str(row["rid"])
+			hits.keys = append(hits.keys, key)
+		}
+	}
+	return hits, nil
+}
+
+// withMatches gives each row of a content search the passage hits names for it; any other search
 // leaves rows without one.
-func withMatches(ctx context.Context, c *arcadedb.Client, rows []DocumentRow, params map[string]any) error {
-	search, ok := params["content_search"]
-	if !ok || len(rows) == 0 {
+func withMatches(ctx context.Context, c *arcadedb.Client, rows []DocumentRow, hits *contentHits) error {
+	if hits == nil || len(rows) == 0 {
 		return nil
 	}
-	keys := make([]string, 0, len(rows))
+	rids := make([]string, 0, len(rows))
 	for _, row := range rows {
-		keys = append(keys, row.SourceKey)
+		if rid, ok := hits.best[row.SourceKey]; ok {
+			rids = append(rids, rid)
+		}
 	}
-	passages, err := c.Query(ctx, bestPassagesStatement, map[string]any{"content_search": search, "page_keys": keys})
+	passages, err := c.Query(ctx, "SELECT source_key, text, ordinal, char_start, char_end FROM Passage WHERE @rid IN :rids",
+		map[string]any{"rids": rids})
 	if err != nil {
 		return fmt.Errorf("read the matching passages: %w", err)
 	}
-	best := map[string]*PassageMatch{}
+	best := make(map[string]*PassageMatch, len(passages))
 	for _, p := range passages {
-		key := str(p["source_key"])
-		if _, seen := best[key]; !seen {
-			best[key] = &PassageMatch{Text: str(p["text"]), Locator: passageLocator(p)}
-		}
+		best[str(p["source_key"])] = &PassageMatch{Text: str(p["text"]), Locator: passageLocator(p)}
 	}
 	for i := range rows {
 		rows[i].Match = best[rows[i].SourceKey]

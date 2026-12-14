@@ -28,12 +28,12 @@ type LibraryLists struct {
 // LibraryLists counts the whole library, every file type, suggestions included: the counts the
 // cockpit's lists page shows, and the values a search filter admits by default.
 func (s *Store) LibraryLists(ctx context.Context, identityID string) (LibraryLists, error) {
-	c, where, params, err := s.libraryScope(ctx, identityID, ListQuery{FileType: "all"})
+	sc, err := s.libraryScope(ctx, identityID, ListQuery{FileType: "all"})
 	if err != nil {
 		return LibraryLists{}, err
 	}
 	// Only the counts are read, and a page of one row costs them nothing.
-	library, _, _, err := readLibrary(ctx, c, where, params, libraryPage{order: "source_key", limit: 1}, facetTop)
+	library, _, _, err := readLibrary(ctx, sc.client, sc.where, sc.params, libraryPage{order: "source_key", limit: 1}, facetTop)
 	if err != nil {
 		return LibraryLists{}, err
 	}

@@ -31,15 +31,15 @@ func (s *Store) Neighbors(ctx context.Context, identityID, documentID string, q 
 	if err != nil {
 		return Neighbors{}, err
 	}
-	c, where, params, err := s.libraryScope(ctx, identityID, q)
+	sc, err := s.libraryScope(ctx, identityID, q)
 	if err != nil {
 		return Neighbors{}, err
 	}
-	found, answered, err := neighborsOnPage(ctx, c, where, params, orderBy(column, desc, false), documentID, max(q.Offset, 0), pageLimit(q.Limit))
+	found, answered, err := neighborsOnPage(ctx, sc.client, sc.where, sc.params, orderBy(column, desc, false), documentID, max(q.Offset, 0), pageLimit(q.Limit))
 	if answered || err != nil {
 		return found, err
 	}
-	return neighborsByPlace(ctx, c, where, params, column, desc, documentID)
+	return neighborsByPlace(ctx, sc.client, sc.where, sc.params, column, desc, documentID)
 }
 
 // neighborsOnPage answers from the page, read neighborsMargin rows wider on each side, when the
