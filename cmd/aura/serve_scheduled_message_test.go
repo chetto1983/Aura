@@ -46,7 +46,7 @@ func TestScheduledMessageChannelsWhatsAppOnly(t *testing.T) {
 func TestTheRegisteredTaskToolIsHostReviewed(t *testing.T) {
 	t.Parallel()
 	reg := tools.NewRegistry()
-	live := newTaskTool(newCronTaskStore(nil, nil), nil, "", reg, nil)
+	live := newTaskTool(newCronTaskStore(nil, nil), nil, "", reg)
 	if live.MessageDrafts == nil {
 		t.Fatal("the live task tool has no drafts seam")
 	}
@@ -61,7 +61,7 @@ func TestTheRegisteredTaskToolIsHostReviewed(t *testing.T) {
 	if _, ok := registered.(tools.CallReviewer); !ok {
 		t.Fatal("the registered task tool is not a CallReviewer")
 	}
-	if got := newTaskTool(nil, nil, "", nil, nil); got.MessageDrafts != nil {
+	if got := newTaskTool(nil, nil, "", nil); got.MessageDrafts != nil {
 		t.Fatal("the pool-free task tool carries a drafts seam")
 	}
 }
