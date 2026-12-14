@@ -131,3 +131,56 @@ Cards approved by Claude in this run: the send in step 2, and the five cleanup c
 - `forward_message`, the calendar tools that email guests, `empty_folder`, `remove_account`: gated
   by annotation, not called live.
 - An appliance whose `mail` row was explicitly disabled before this update: the lab VM had none.
+
+## Task 3: The briefing names no tool (2026-12-14)
+
+### Build under test
+
+- **Aura:** `1d5c8bd24` (the skill finds its mail and calendar tools with `tool_search` in words,
+  and `TestBriefingSkillNamesNoMCPTool`). The operator asked Claude to apply the update: the
+  cockpit's "Aggiorna subito" at 13:34 UTC, `aura` healthy at 13:35:08.
+- **Gofer:** unchanged, `0.27.0-aura.7`.
+- **The PIM's `calendar` server** was in "Errore — dial failed" on the Governance board during the
+  run, so only Gofer's family could serve the reads.
+
+### How it ran
+
+No briefing job is scheduled on the VM (the Pianificazione list holds the PIM's mail checks, the
+PIM's evening digest and the memory tidy), so the briefing ran from the operator's chat with the
+skill's own trigger phrase, "Buongiorno, cosa ho oggi? Fammi il briefing della giornata."
+
+1. `skill use` `briefing-aura`.
+2. One `tool_search`: `select:board,mail__list_events,mail__get_unread_summary,mail__list_messages,
+   mail__list_calendars,mail__read_message`. The model took the names from the deferred roster
+   with `select:`, not from a query in words; the skill names none of them.
+3. Three reads in one parallel group, all `ok`, no card: `board list`; `mail__list_events`
+   `{from: 2026-12-14, to: 2026-12-14}` → `{events: [], time_zone: Europe/Berlin}`;
+   `mail__list_messages` `{folder_id: inbox, unread_only: true, limit: 20}`.
+4. The message: a light day, no events, no card due, the board's open columns, 334 unread with
+   three that ask something (two birthday reminders, a Google security notice), the rest named as
+   notifications and promotions.
+
+### Checked against Posta
+
+- **Calendar:** Posta's month view shows nothing on Monday 14 December across the Google and
+  Microsoft calendars. Matches.
+- **Unread mail:** Posta in arrivo shows 334. Matches the count in the briefing.
+- **The generic card (Decision 22):** each Gofer read renders as a collapsible row with its
+  arguments in the title (`2026-12-14`, `inbox`) and the request and result as indented JSON.
+  Legible.
+
+### Added after the run
+
+The operator asked for the CRM in the briefing. `b5bef9847` adds a fourth read, the CRM tasks
+assigned to the operator, not done, due before tomorrow (the filter measured on 2026-12-06), a
+"CRM tasks" section, and every CRM write forbidden; the test also bans `crm__`. The operator will
+try it themselves.
+
+### What this does not prove
+
+- The scheduled run: no briefing job exists on the VM, so the run was a chat turn, not a `task`
+  job with its consent and notify route.
+- A query in words: the model used `select:` with roster names; a model that does not see the
+  roster, or a renamed tool, was not tried.
+- A day with events or overdue cards: the calendar was empty and no card had a due date.
+- The CRM read of `b5bef9847`: not run on the VM.

@@ -566,12 +566,12 @@ The skill today loads `select:board,calendar__get_calendar_events,calendar__get_
 - "Forbidden" says, in words: no write to the board, the calendar or the mail; no send; nothing that
   marks mail read; no opening a message, the briefing works from the list it read.
 
-- [ ] **Step 1: Failing test.** `internal/skills`: `TestBriefingSkillNamesNoMCPTool`: `SKILL.md`
+- [x] **Step 1: Failing test.** `internal/skills`: `TestBriefingSkillNamesNoMCPTool`: `SKILL.md`
   holds no `calendar__` and no `mail__`, and still names `board` and `tool_search`.
-- [ ] **Step 2: Run** `go test -race -count=1 -run 'TestBriefingSkillNamesNoMCPTool' ./internal/skills/`.
+- [x] **Step 2: Run** `go test -race -count=1 -run 'TestBriefingSkillNamesNoMCPTool' ./internal/skills/`.
   Expected: FAIL.
-- [ ] **Step 3: Implement.** Rewrite the two sections. Run Step 2 and expect PASS. Commit, then push.
-- [ ] **Step 4: Live.**
+- [x] **Step 3: Implement.** Rewrite the two sections. Run Step 2 and expect PASS. Commit, then push.
+- [x] **Step 4: Live.**
   1. Run the scheduled briefing now. Its events match Posta's calendar for today, and its unread mail
      matches Posta's inbox. Record which family it read through (both are mounted until Task 5) and
      its `tool_search` queries.
