@@ -3149,6 +3149,29 @@ What this does not establish:
 - that the ingest never loses a race with a completion batch on the same document. The batch fails
   and is retried at the next pass.
 
+**2026-12-14: a content search keeps its exact phrase, and a common phrase stays slow until
+ArcadeDB stores word positions.** ArcadeDB 26.12.1 checks a phrase by re-reading every passage that
+holds all its words, because its full-text postings store no positions. Measured on 100,000
+EnterpriseRAG-Bench documents (`docs/superpowers/verification/2026-12-14-library-content-search.md`):
+- One search of a common phrase costs 5.6 to 8.5 s. Today the page runs it two or three times and
+  takes up to 37 s.
+- Matching all the words, or asking only for the best matches by relevance, does not bring a phrase
+  under 2 s. Relevance alone is fast for a single word only.
+- Passing the matched keys back as a parameter gives the page and its counts in 0.02 to 1.5 s, the
+  same rows and counts as today. A `LET` kept inside the statement costs more.
+
+The operator kept the exact phrase and the exact counts. The search runs once per request and its
+keys are passed as a parameter. Aura keeps a search's matches for a few minutes, so a page turn
+does not search again. The 2 s target for the first search of a common phrase waits for positional
+postings (ArcadeData/arcadedb#13972, written from #13976).
+
+What this does not establish:
+- a customer's library: the texts are English and synthetic, from one company, with generated
+  labels;
+- more than one person searching at once;
+- a word found in most of the library: "thanks" (70,550 keys) still costs 4.5 s for the page and
+  its counts.
+
 ## 12. Workspace, shell and web
 
 Tools and artifact delivery resolve the persistent working root consistently. Sandbox

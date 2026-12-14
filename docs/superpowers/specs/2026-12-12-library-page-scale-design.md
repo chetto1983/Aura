@@ -193,6 +193,30 @@ documents took about 2 s.
 - If a common phrase still takes more than 2 s on natural texts, the work stops there and the
   operator decides between keeping the exact phrase as the default and matching all the words.
 
+**Measured and decided on 2026-12-14.** The search was measured on 100,000 real documents of
+EnterpriseRAG-Bench (110,373 passages; [the verification file](../verification/2026-12-14-library-content-search.md)):
+
+- One search of a common phrase costs 5.6 s ("next steps", 27,331 documents) to 8.5 s ("the
+  customer"), and matching all the words instead does not bring it under 2 s either (15 s against 29
+  s on the generated text). ArcadeDB 26.12.1 stores no word positions, so it checks a phrase by
+  re-reading every passage that holds its words. Asking only for the best matches by relevance does
+  not help a phrase (5.5 s for 200 passages), only a single word (12 ms).
+- Of the two ways to pass the matches on, the keys as a parameter win: 0.02 to 1.5 s for the page
+  and its counts, against 0.4 to 22 s for a `LET` kept inside the statement. Rows, totals and
+  counts were the same as today in all eight searches.
+- The same reading, ordered by relevance, gives each document's best passage. The page's passages
+  are then read by their record id in about 5 ms, the same passages as today, and today's second
+  search (0.4 to 11 s) goes.
+- The operator kept the exact phrase and the exact counts, and chose the keys as a parameter. Aura
+  also keeps a search's matches for a few minutes, so a page turn, the neighbours and the counts do
+  not search again. The 2 s target is not met on the first search of a common phrase: that waits
+  for ArcadeDB's positional postings (ArcadeData/arcadedb#13972, written by #13976), after 27.2.1.
+
+What this does not establish: the documents are English and synthetic (one software company),
+their labels are generated, and passages are cut about as the ingest cuts them; one person was
+timed, on the development host. A word found in most of the library stays slow even from memory:
+"thanks", 70,550 keys, costs 4.5 s for the page and its counts.
+
 ## Acceptance
 
 Measured on the same bench before and after each plan, at 100,000 documents, one user, medians. The
