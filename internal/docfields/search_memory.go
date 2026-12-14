@@ -14,7 +14,8 @@ const (
 	// neighbours and the counts of one search stop paying the 1-8 s of reading it (measured
 	// 2026-12-14 on 100,000 documents). A document ingested meanwhile shows up when it expires.
 	searchMemoryTTL = 5 * time.Minute
-	// searchMemoryMaxKeys bounds the memory across every identity: 70,550 keys took about 12 MB.
+	// searchMemoryMaxKeys bounds the memory across every identity, each reading weighing its keys
+	// plus one, so a search that found nothing counts too: 70,550 keys took about 12 MB.
 	searchMemoryMaxKeys = 200_000
 )
 
@@ -34,7 +35,7 @@ type searchMemory struct {
 	mu      sync.Mutex
 	entries map[searchKey]searchEntry
 	order   []searchKey // oldest first
-	keys    int         // the keys every entry holds
+	weight  int         // the weight of every entry kept
 	reads   singleflight.Group
 }
 
@@ -86,11 +87,15 @@ func (m *searchMemory) recall(key searchKey, now time.Time) (contentHits, bool) 
 	return entry.hits, true
 }
 
-// expired is a reading no longer younger than the ttl. The entries are swept from the oldest
-// kept, so one kept later with an earlier clock is checked on its own too.
+// expired is a reading no longer younger than the ttl, or one from the future: the store's clock
+// is the wall clock, which can step back. The entries are swept from the oldest kept, so one kept
+// later with an earlier clock is checked on its own too.
 func (m *searchMemory) expired(entry searchEntry, now time.Time) bool {
-	return now.Sub(entry.at) >= m.ttl
+	age := now.Sub(entry.at)
+	return age < 0 || age >= m.ttl
 }
+
+func weight(hits contentHits) int { return 1 + len(hits.keys) }
 
 // keep remembers a reading, dropping the oldest ones until the bound holds. A reading larger
 // than the bound is not kept.
@@ -98,15 +103,15 @@ func (m *searchMemory) keep(key searchKey, hits contentHits, now time.Time) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.forget(key)
-	if len(hits.keys) > m.maxKeys {
+	if weight(hits) > m.maxKeys {
 		return
 	}
-	for m.keys+len(hits.keys) > m.maxKeys {
+	for m.weight+weight(hits) > m.maxKeys {
 		m.forget(m.order[0])
 	}
 	m.entries[key] = searchEntry{hits: hits, at: now}
 	m.order = append(m.order, key)
-	m.keys += len(hits.keys)
+	m.weight += weight(hits)
 }
 
 // sweep forgets the readings older than the ttl. Caller holds m.mu.
@@ -123,6 +128,10 @@ func (m *searchMemory) forget(key searchKey) {
 		return
 	}
 	delete(m.entries, key)
-	m.order = slices.DeleteFunc(m.order, func(k searchKey) bool { return k == key })
-	m.keys -= len(entry.hits.keys)
+	if m.order[0] == key {
+		m.order = m.order[1:] // the sweep and the bound always drop the oldest
+	} else {
+		m.order = slices.DeleteFunc(m.order, func(k searchKey) bool { return k == key })
+	}
+	m.weight -= weight(entry.hits)
 }

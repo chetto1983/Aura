@@ -136,12 +136,19 @@ func TestSearchMemorySurvivesACancelledCaller(t *testing.T) {
 	if err := <-first; !errors.Is(err, context.Canceled) {
 		t.Fatalf("the cancelled caller got %v", err)
 	}
-	second := make(chan contentHits, 1)
-	go func() { second <- mustHits(t, m, "id-1", `"valve"`, memoryStart, read) }()
+	type answer struct {
+		hits contentHits
+		err  error
+	}
+	second := make(chan answer, 1)
+	go func() {
+		hits, err := m.hits(context.Background(), "id-1", `"valve"`, memoryStart, read)
+		second <- answer{hits, err}
+	}()
 	time.Sleep(20 * time.Millisecond)
 	close(release)
-	if got := <-second; !slices.Equal(got.keys, []string{"a"}) {
-		t.Fatalf("the second caller got %v", got.keys)
+	if got := <-second; got.err != nil || !slices.Equal(got.hits.keys, []string{"a"}) {
+		t.Fatalf("the second caller got %v %v", got.hits.keys, got.err)
 	}
 	if got := mustHits(t, m, "id-1", `"valve"`, memoryStart, read); !slices.Equal(got.keys, []string{"a"}) || reads.Load() != 1 {
 		t.Fatalf("the third caller got %v after %d reads", got.keys, reads.Load())
@@ -197,5 +204,26 @@ func TestSearchMemoryDropsTheOldestOverItsKeys(t *testing.T) {
 	mustHits(t, m, "id-1", `"big"`, memoryStart, big)
 	if bigReads.Load() != 2 {
 		t.Fatalf("a reading over the bound was kept: %d reads", bigReads.Load())
+	}
+}
+
+func TestSearchMemoryCountsAnEmptyReading(t *testing.T) {
+	m := newSearchMemory(searchMemoryTTL, 3)
+	read, reads := countingRead()
+	for _, phrase := range []string{`"a"`, `"b"`, `"c"`, `"d"`, `"a"`} {
+		mustHits(t, m, "id-1", phrase, memoryStart, read)
+	}
+	if reads.Load() != 5 {
+		t.Fatalf("%d reads: four empty readings fit a bound of 3", reads.Load())
+	}
+}
+
+func TestSearchMemoryExpiresWhenTheClockStepsBack(t *testing.T) {
+	m := newSearchMemory(searchMemoryTTL, searchMemoryMaxKeys)
+	read, reads := countingRead("a")
+	mustHits(t, m, "id-1", `"valve"`, memoryStart, read)
+	mustHits(t, m, "id-1", `"valve"`, memoryStart.Add(-time.Second), read)
+	if reads.Load() != 2 {
+		t.Fatalf("%d reads: a reading from the future was reused", reads.Load())
 	}
 }

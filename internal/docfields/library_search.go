@@ -143,9 +143,6 @@ func withMatches(ctx context.Context, c *arcadedb.Client, rows []DocumentRow, hi
 			rids = append(rids, rid)
 		}
 	}
-	if len(rids) == 0 {
-		return nil
-	}
 	passages, err := c.Query(ctx, "SELECT source_key, text, ordinal, char_start, char_end FROM Passage WHERE @rid IN :rids",
 		map[string]any{"rids": rids})
 	if err != nil {
