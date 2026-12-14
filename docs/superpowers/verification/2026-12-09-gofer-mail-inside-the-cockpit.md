@@ -405,4 +405,36 @@ Plan: `docs/superpowers/plans/2026-12-13-outlook-sends-over-smtp.md`.
 - **The fallback to Graph** (`535` at AUTH) and the ambiguous send after `DATA`. Both are tested against a fake server only.
 - **A reconnect through the pushed app:** the device-code consent, whether Microsoft's answer lists `SMTP.Send`, and whether the app allows public-client flows. The only Outlook grant already held `SMTP.Send`.
 - **A work or school account**, or a new Outlook account added in Posta (it signs in without `SMTP.Send`).
-- **Delivery to other domains**, Bcc, or attachments over SMTP.
+- **Delivery to other domains**, or attachments over SMTP.
+
+## Task 6b: Outlook categories and instant delivery (2026-12-14)
+
+### Build under test
+
+- **Gofer:** `v0.27.0-aura.5` (`28b53e13`), unchanged since the SMTP plan's close.
+- **Aura:** `ff3e2b952`. The VM had rebooted at 07:17 UTC.
+- **The grant:** the Outlook account's consent of 2026-12-13 widened it to `SMTP.Send`, IMAP and `MailboxSettings.ReadWrite`, so 6b's two expected gaps were measured with no new consent.
+
+### How it ran
+
+- The agent sent an `[aura-misura]` message from Gmail to Outlook through `POST /MailClient/compose`, then labelled the Outlook copy through `POST /MailClient/api/messages/{id}/label`, with the operator's cockpit session. These are the requests Posta's own buttons make. The checks read Gofer's store and logs on the VM read-only.
+- With the operator's yes, both copies were then deleted for good, and the `aura-misura` test account left from 2026-12-10 was removed (`DELETE /MailClient/api/accounts/{id}`, `202`).
+
+### Measurements
+
+| Check | Result |
+|---|---|
+| 1. Creating an Outlook category | `200`, `{"updated":1,"remote_failed":0}`. Gofer checked Outlook's master category list, created `aura-misura` and set it on the message through Graph; the label is stored with provider `outlook`. Removing it answered `200` the same way. |
+| 2. Instant delivery with Posta open (2026-12-13, 22:38-22:49) | Gofer watched Outlook's `Inbox` and `Sent` over IMAP IDLE and logged notifications for both within seconds of the test sends. |
+| 3. Instant delivery with Posta closed (2026-12-14) | Gofer started no IDLE watcher after the reboot. The message reached Outlook's copy in Posta 3 min 42 s after it was sent, on the next scheduled poll. |
+
+### Findings
+
+- **Categories need no new code.** The widened grant is enough.
+- **IDLE runs only while the owner has Posta open.** This is upstream's design for managed mode (`internal/mail/user_imap_background.go`, `reconcileWatches`: "Only owners with Gofer open are watched; others are polled"), the same for every account. When nobody has Posta open, mail reaches Gofer, and so Aura, on the poll interval. Nothing is built for it: a delay of minutes is not a harm the plan's acceptance names.
+- **Posta cannot delete or rename an Outlook category.** `handleDeleteLabel` and `handleRenameLabel` handle only Gmail labels (`ownedGmailLabel`). The `aura-misura` category is therefore removed in outlook.com by the operator. This goes in the ledger as a gap for upstream.
+
+### What this does not prove
+
+- A category on a work or school account, or on an account whose grant lacks `MailboxSettings.ReadWrite`. There, the consent would have to be raised on the refused operation, and that path was not exercised.
+- How long the poll interval is under load, or IDLE with more than one owner online.
