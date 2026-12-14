@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '../../i18n/i18n';
-import { chooseOption, shownOption } from '../../test/chooseOption';
+import { chooseOption, optionNames, shownOption } from '../../test/chooseOption';
 import { ProfilePanel } from '../ProfilePanel';
 import type { ProfileDoc } from '../profileApi';
 
@@ -166,6 +166,21 @@ describe('ProfilePanel', () => {
       expect(put).toHaveBeenCalledTimes(2);
     });
     expect(sentProfile(put, 1).defaultNotify).toBe('whatsapp');
+  });
+
+  // No Email: a mail later is the mail tool's send_at (plan 2026-12-14, decision 15).
+  it('offers no email default channel', async () => {
+    stubProfileFetch(storedProfile());
+    render(<ProfilePanel />);
+
+    await screen.findByDisplayValue('Ada');
+    expect(await optionNames('Channel for reminders and scheduled results')).toEqual([
+      'Ask me every time',
+      'Telegram',
+      'WhatsApp',
+      'The conversation it was scheduled from',
+      'No notification',
+    ]);
   });
 
   it('offers a retry when the profile cannot be loaded', async () => {

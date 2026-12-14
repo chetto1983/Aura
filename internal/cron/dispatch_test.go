@@ -154,7 +154,7 @@ func TestDispatchFailureCompletesFailedAndNotifies(t *testing.T) {
 	notif := &captureNotifier{}
 	d, c := newDispatchFor(t, h, KindAgentJob, DispatchDeps{Store: comp, Notifier: notif})
 
-	task := Task{ID: "t2", Kind: KindAgentJob, NotifyRoute: "email"}
+	task := Task{ID: "t2", Kind: KindAgentJob, NotifyRoute: "whatsapp"}
 	err := d.Dispatch(context.Background(), task, c)
 	if err == nil {
 		t.Fatal("a handler error must propagate")
@@ -344,7 +344,7 @@ func TestDispatchNotifyFailurePersistsFailedNotification(t *testing.T) {
 	notif := &captureNotifier{err: errors.New("mcp send failed")}
 	d, c := newDispatchFor(t, h, KindAgentJob, DispatchDeps{Store: store, Notifier: notif})
 
-	task := Task{ID: "t5c", Kind: KindAgentJob, Payload: []byte(`{"goal":"summarize the news"}`), NotifyRoute: "email"}
+	task := Task{ID: "t5c", Kind: KindAgentJob, Payload: []byte(`{"goal":"summarize the news"}`), NotifyRoute: "whatsapp"}
 	if err := d.Dispatch(context.Background(), task, c); err != nil {
 		t.Fatalf("Dispatch: %v", err)
 	}
@@ -352,7 +352,7 @@ func TestDispatchNotifyFailurePersistsFailedNotification(t *testing.T) {
 		t.Fatalf("failed notification must be persisted, got %+v", store.inserted)
 	}
 	got := store.inserted[0]
-	if got.Status != "failed" || got.Attempts != 0 || got.NotifyRoute != "email" || got.Body != "routine summary" {
+	if got.Status != "failed" || got.Attempts != 0 || got.NotifyRoute != "whatsapp" || got.Body != "routine summary" {
 		t.Fatalf("failed notification mismatch: %+v", got)
 	}
 	if got.LastError != "mcp send failed" {
@@ -364,7 +364,7 @@ func TestDispatchSweepNotificationsMarksDeliveredAndFailed(t *testing.T) {
 	t.Parallel()
 	store := &fakeNotificationStore{sweepRows: []PendingNotification{
 		{ID: "n1", NotifyRoute: "whatsapp", Body: "delivered"},
-		{ID: "n2", NotifyRoute: "email", Body: "retry later"},
+		{ID: "n2", NotifyRoute: "whatsapp", Body: "retry later"},
 	}}
 	notif := &captureNotifier{errs: []error{nil, errors.New("still down")}}
 	d := NewDispatch(nil, DispatchDeps{Store: store, Notifier: notif})
@@ -409,7 +409,7 @@ func TestDispatchSweepNotificationsSendAsTheRowOwner(t *testing.T) {
 	const tenant = "448ddbe1-96ea-405d-8219-4a3d52a425c0"
 	store := &fakeNotificationStore{sweepRows: []PendingNotification{
 		{ID: "n1", IdentityID: tenant, NotifyRoute: "whatsapp", Body: "drink water"},
-		{ID: "n2", IdentityID: "local", NotifyRoute: "email", Body: "system digest"},
+		{ID: "n2", IdentityID: "local", NotifyRoute: "whatsapp", Body: "system digest"},
 	}}
 	notif := &captureNotifier{}
 	d := NewDispatch(nil, DispatchDeps{Store: store, Notifier: notif})

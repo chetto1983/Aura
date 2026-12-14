@@ -160,17 +160,6 @@ func TestAMessageIsScheduledPendingWithItsDraftAndAReviewPause(t *testing.T) {
 	jsonEqual(t, draft.Args, `{"recipient":"10000000000","message":"Ciao"}`)
 }
 
-func TestAnEmailMessageMapsToTheSendEmailTool(t *testing.T) {
-	t.Parallel()
-	tool, _, drafts := messageTool()
-	payload := `{"channel":"email","account":"acc-1","to":["someone@example.com"],"subject":"Hi","text":"Text"}`
-	if _, ok := tool.hostReviewMessage(context.Background(), "conv-1", "call-1", messageArgs(t, time.Now().Add(time.Hour), payload, `,"notify":"none"`)); !ok {
-		t.Fatal("the email was not parked")
-	}
-	jsonEqual(t, drafts.inputs[0].Args,
-		`{"accountId":"acc-1","to":["someone@example.com"],"subject":"Hi","body":"Text","bodyFormat":"text"}`)
-}
-
 func TestAMessageRefusesRecurrenceTheFarFutureAndThePast(t *testing.T) {
 	t.Parallel()
 	every := messageArgs(t, time.Now().Add(time.Hour), whatsappPayload, `,"notify":"none"`)

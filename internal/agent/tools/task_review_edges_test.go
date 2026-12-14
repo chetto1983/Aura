@@ -95,8 +95,7 @@ func TestAMessageMustNameItsChannelRecipientAndText(t *testing.T) {
 	at := time.Now().Add(time.Hour)
 	for name, payload := range map[string]string{
 		"a blank WhatsApp recipient": `{"channel":"whatsapp","recipient":"  ","text":"Ciao"}`,
-		"an email with no one":       `{"channel":"email","to":[],"subject":"s","text":"Ciao"}`,
-		"an email given a recipient": `{"channel":"email","recipient":"10000000000","text":"Ciao"}`,
+		"a mail":                     `{"channel":"email","recipient":"someone@example.com","text":"Ciao"}`,
 		"WhatsApp given a list":      `{"channel":"whatsapp","to":["someone@example.com"],"text":"Ciao"}`,
 		"another channel":            `{"channel":"sms","recipient":"10000000000","text":"Ciao"}`,
 		"a blank text":               `{"channel":"whatsapp","recipient":"10000000000","text":"  "}`,

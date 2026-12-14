@@ -133,7 +133,6 @@ export function SchedulerEditDialog({ task, open, onClose }: SchedulerEditDialog
                 { value: 'stdout', label: t('governance.scheduler.edit.route.stdout') },
                 { value: 'telegram', label: 'Telegram' },
                 { value: 'whatsapp', label: 'WhatsApp' },
-                { value: 'email', label: 'Email' },
                 { value: 'none', label: t('governance.scheduler.edit.route.none') },
               ]}
             />

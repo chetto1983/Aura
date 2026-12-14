@@ -40,14 +40,14 @@ function wrapper({ children }: { readonly children: ReactNode }) {
 }
 
 describe('SchedulerEditDialog', () => {
-  it('offers telegram alongside the other delivery routes', async () => {
+  // No Email: a mail later is the mail tool's send_at (plan 2026-12-14, decision 15).
+  it('offers telegram alongside the other delivery routes, and no email', async () => {
     render(<SchedulerEditDialog task={TASK} open onClose={vi.fn()} />, { wrapper });
 
     expect(await optionNames('Where to answer')).toEqual([
       'In the chat',
       'Telegram',
       'WhatsApp',
-      'Email',
       'Run history only',
     ]);
   });

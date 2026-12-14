@@ -10,7 +10,6 @@ import (
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/cron"
-	"github.com/chetto1983/aura/internal/identity"
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/whatsappbridge"
 )
@@ -38,7 +37,7 @@ func (r *recipeTool) Execute(ctx context.Context, args json.RawMessage) (tools.T
 func TestTaskToolChecksRoutesOnlyWithAStore(t *testing.T) {
 	t.Parallel()
 
-	notifier := newSchedulerNotifier(&config.Config{}, tools.NewRegistry(), nil)
+	notifier := newSchedulerNotifier(&config.Config{}, tools.NewRegistry())
 	if got := newTaskTool(nil, notifier, "", nil, nil); got.Destinations != nil {
 		t.Fatal("the pool-free task tool must not carry a route check")
 	}
@@ -103,29 +102,8 @@ func TestOwnAddresses(t *testing.T) {
 	if _, err := own.OwnAddress(ctx, cron.RouteWhatsApp, "id-1"); !errors.Is(err, whatsappbridge.ErrNotConfigured) {
 		t.Fatalf("whatsapp without a bridge = %v, want ErrNotConfigured", err)
 	}
-	if _, err := own.OwnAddress(ctx, cron.RouteEmail, "id-1"); err == nil || !strings.Contains(err.Error(), "no identity store") {
-		t.Fatalf("email without an identity store = %v, want the missing-store reason", err)
-	}
 	if _, err := own.OwnAddress(ctx, cron.RouteStdout, "id-1"); err == nil {
 		t.Fatal("stdout has no own address, got none refused")
-	}
-}
-
-// TestSignInEmail: a user identity's name is the Authula email it signs in with
-// (serve_auth.go joins the two); anything else has no address to default to.
-func TestSignInEmail(t *testing.T) {
-	t.Parallel()
-
-	if got, err := signInEmail(identity.Identity{Kind: "user", Name: "owner@example.com"}); err != nil || got != "owner@example.com" {
-		t.Fatalf("signInEmail(user) = %q, %v", got, err)
-	}
-	for _, owner := range []identity.Identity{
-		{Kind: "service", Name: "cli@example.com"},
-		{Kind: "user", Name: "local"},
-	} {
-		if got, err := signInEmail(owner); err == nil {
-			t.Fatalf("signInEmail(%+v) = %q, want an error", owner, got)
-		}
 	}
 }
 

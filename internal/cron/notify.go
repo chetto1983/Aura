@@ -1,8 +1,8 @@
 package cron
 
 // notify.go is the composite Notifier (D-19): scheduled-job output reaches the user
-// via the ALREADY-MOUNTED WhatsApp / PIM-mail MCP self-send, addressed to the configured
-// recipient or to the task identity's own number or address. The task tool
+// via the ALREADY-MOUNTED WhatsApp MCP self-send, addressed to the configured
+// recipient or to the task identity's own number. The task tool
 // asks the same Notifier where a route would deliver before it persists a task. On a
 // delivery failure it falls back to stdout AND reports notification-undelivered so
 // the dispatcher can bound-retry on a later tick (D-22), mirroring the Phase-9
@@ -11,7 +11,7 @@ package cron
 // consults the scheduler's Now-based DuringQuietHours predicate before delivering a
 // non-destructive notification.
 //
-// The MCP self-send tools (WhatsApp send_message, the PIM's send_email) are resolved
+// The MCP self-send tool (WhatsApp send_message) is resolved
 // through a cron-local SelfSendResolver interface, NOT a concrete *tools.Registry import: that
 // keeps package cron free of an internal/agent/tools import (tools/task.go already
 // imports cron — the reverse import would be a cycle). The composition root (cmd/aura,
@@ -31,17 +31,17 @@ import (
 // NotifyRoute is the per-task delivery instruction (D-20).
 type NotifyRoute string
 
-// The delivery routes. WhatsApp and email are MCP self-sends (D-19) this composite
+// The delivery routes. WhatsApp is the MCP self-send (D-19) this composite
 // performs itself; stdout is the always-available fallback sink. Telegram is neither:
 // it is a CHANNEL route, delivered one layer up by the Dispatch origin gate through
 // ChannelDeliverer, which is the only place holding the task's identity and the live
 // channel registry. It is listed here because it is a value the enum must accept —
 // reaching this composite WITH it means the origin gate already declined, and
-// sendViaMCP says so rather than mis-sending it as a WhatsApp message.
+// sendViaMCP says so rather than mis-sending it as a WhatsApp message. Mail is no route: a
+// mail later is the mail server's own send_at (plan 2026-12-14, decision 15).
 const (
 	RouteNone     NotifyRoute = "none"
 	RouteWhatsApp NotifyRoute = "whatsapp"
-	RouteEmail    NotifyRoute = "email"
 	RouteStdout   NotifyRoute = "stdout"
 	RouteTelegram NotifyRoute = "telegram"
 )
@@ -51,7 +51,7 @@ const (
 // invalid: omission must reach the operator-choice flow rather than an implicit default.
 func ValidNotifyRoute(route string) bool {
 	switch NotifyRoute(route) {
-	case RouteNone, RouteWhatsApp, RouteEmail, RouteStdout, RouteTelegram:
+	case RouteNone, RouteWhatsApp, RouteStdout, RouteTelegram:
 		return true
 	default:
 		return false
@@ -70,7 +70,6 @@ var selfSendRoutes = map[NotifyRoute]selfSendRoute{
 	RouteWhatsApp: {recipe: "recipe:whatsapp", tool: "send_message", args: func(recipient, text string) map[string]any {
 		return map[string]any{"recipient": recipient, "message": text}
 	}},
-	RouteEmail: {recipe: "recipe:calendar", tool: "send_email", args: emailArgs},
 }
 
 // SelfSendResolver resolves the MCP tool mounted from a managed recipe to an executable
@@ -89,7 +88,7 @@ type SelfSendTool interface {
 }
 
 // OwnAddresses names where an identity itself is reached on an external route: the
-// number of the WhatsApp account it paired in the cockpit, the address it signs in with.
+// number of the WhatsApp account it paired in the cockpit.
 type OwnAddresses interface {
 	OwnAddress(ctx context.Context, route NotifyRoute, identityID string) (string, error)
 }

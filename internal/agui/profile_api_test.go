@@ -147,9 +147,9 @@ func TestProfilePutClearsFieldsAndTrims(t *testing.T) {
 }
 
 // The channel is a delivery route or not set: anything else would reach the task tool as a
-// default it cannot deliver to.
+// default it cannot deliver to. Email is no route since mail is the mail tool's (plan 2026-12-14).
 func TestProfileDefaultNotifyIsValidated(t *testing.T) {
-	for route, want := range map[string]int{"whatsapp": http.StatusOK, " telegram ": http.StatusOK, "": http.StatusOK, "sms": http.StatusBadRequest} {
+	for route, want := range map[string]int{"whatsapp": http.StatusOK, " telegram ": http.StatusOK, "": http.StatusOK, "sms": http.StatusBadRequest, "email": http.StatusBadRequest} {
 		t.Run(route, func(t *testing.T) {
 			editor := &fakeProfileEditor{}
 			s := &Server{profiles: editor}

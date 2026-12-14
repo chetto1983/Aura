@@ -91,7 +91,7 @@ func TestScheduleTransientRetryKeepsAnEarlierRegularFire(t *testing.T) {
 	regular := time.Now().UTC().Add(time.Minute).Truncate(time.Second)
 	task, err := s.CreateTask(ctx, CreateTaskParams{
 		Kind: KindAgentJob, Spec: spec, Payload: []byte(`{"goal":"summarize the news"}`),
-		NextRunAt: regular, NotifyRoute: "email",
+		NextRunAt: regular, NotifyRoute: "whatsapp",
 	})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
@@ -117,7 +117,7 @@ func TestScheduleTransientRetrySkipsAPausedTask(t *testing.T) {
 	spec, _ := ParseSchedule("every", "", 5, time.Time{}, "Europe/Rome")
 	task, err := s.CreateTask(ctx, CreateTaskParams{
 		Kind: KindAgentJob, Spec: spec, Payload: []byte(`{"goal":"summarize the news"}`),
-		NextRunAt: time.Now().Add(5 * time.Minute), NotifyRoute: "email",
+		NextRunAt: time.Now().Add(5 * time.Minute), NotifyRoute: "whatsapp",
 	})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)

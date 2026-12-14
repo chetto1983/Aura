@@ -73,7 +73,6 @@ const DEFAULT_NOTIFY_ROUTES: readonly DefaultNotify[] = [
   '',
   'telegram',
   'whatsapp',
-  'email',
   'stdout',
   'none',
 ];

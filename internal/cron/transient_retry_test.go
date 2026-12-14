@@ -60,7 +60,7 @@ func newRetryFixture(t *testing.T, runErr error, sched *fakeRetryScheduler) retr
 }
 
 var retryTask = Task{
-	ID: "t1", Kind: KindAgentJob, NotifyRoute: "email",
+	ID: "t1", Kind: KindAgentJob, NotifyRoute: "whatsapp",
 	OriginConversationID: "11111111-1111-1111-1111-111111111111",
 }
 

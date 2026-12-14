@@ -10,7 +10,7 @@
 
 // Where reminders and scheduled results go when a request names no channel. '' is "not set":
 // the agent then asks, as it always did.
-export type DefaultNotify = '' | 'none' | 'stdout' | 'telegram' | 'whatsapp' | 'email';
+export type DefaultNotify = '' | 'none' | 'stdout' | 'telegram' | 'whatsapp';
 
 export interface ProfileDoc {
   readonly name: string;

@@ -11,7 +11,7 @@ import (
 // silent choice.
 func TestValidNotifyRoute(t *testing.T) {
 	t.Parallel()
-	for _, ok := range []string{"none", "whatsapp", "email", "stdout", "telegram"} {
+	for _, ok := range []string{"none", "whatsapp", "stdout", "telegram"} {
 		if !ValidNotifyRoute(ok) {
 			t.Errorf("ValidNotifyRoute(%q) = false, want true", ok)
 		}
@@ -24,8 +24,8 @@ func TestValidNotifyRoute(t *testing.T) {
 }
 
 // TestOriginPreferringSplitsRouteIntent guards the distinction the origin gate turns on:
-// whatsapp/email are alternate DESTINATIONS that pre-empt the origin channel (R7), while
-// stdout and telegram are channel projections. `none` and the external routes are not.
+// whatsapp is an alternate DESTINATION that pre-empts the origin channel (R7), while
+// stdout and telegram are channel projections. `none` and the external route are not.
 func TestOriginPreferringSplitsRouteIntent(t *testing.T) {
 	t.Parallel()
 	for _, defers := range []string{"stdout", "telegram"} {
@@ -33,7 +33,7 @@ func TestOriginPreferringSplitsRouteIntent(t *testing.T) {
 			t.Errorf("originPreferring(%q) = false, want true (must defer to the origin channel)", defers)
 		}
 	}
-	for _, preempts := range []string{"", "none", "whatsapp", "email"} {
+	for _, preempts := range []string{"", "none", "whatsapp"} {
 		if originPreferring(preempts) {
 			t.Errorf("originPreferring(%q) = true, want false (R7: a deliberate alternate channel)", preempts)
 		}
@@ -67,5 +67,25 @@ func TestSendViaMCPRefusesTelegram(t *testing.T) {
 	}
 	if got := err.Error(); !strings.Contains(got, "no MCP self-send") {
 		t.Errorf("error = %q, want it to say telegram has no MCP self-send", got)
+	}
+}
+
+// Mail is Gofer's now (plan 2026-12-14, decision 15): a mail later is the mail tool's send_at,
+// so email is no delivery route, and no self-send carries it.
+func TestNotifyRouteRejectsEmail(t *testing.T) {
+	t.Parallel()
+	if ValidNotifyRoute("email") {
+		t.Fatal(`ValidNotifyRoute("email") = true, want false`)
+	}
+	if _, ok := selfSendRoutes[NotifyRoute("email")]; ok {
+		t.Fatal("selfSendRoutes still carries email")
+	}
+	var journal bytes.Buffer
+	n := &compositeNotifier{resolver: &fakeSelfSend{}, own: ownAddressBook(), out: &journal}
+	if err := n.Notify(ownerCtx(), NotifyRoute("email"), "report"); err == nil || !strings.Contains(err.Error(), "invalid explicit route") {
+		t.Fatalf(`Notify("email") = %v, want the invalid-route refusal`, err)
+	}
+	if journal.Len() != 0 {
+		t.Fatalf("an invalid route wrote %q", journal.String())
 	}
 }

@@ -53,33 +53,20 @@ func pimAccountListing(ctx context.Context, reg *tools.Registry) (string, error)
 	return result.Preview, nil
 }
 
-type pimAccount struct {
-	AccountID   string `json:"accountId"`
-	Email       string `json:"email"`
-	Permissions struct {
-		EmailSend bool `json:"emailSend"`
-	} `json:"permissions"`
-}
-
-// pimAccountsIn reads a list_accounts answer. A listing that cannot be read is an error, so a PIM
-// fault never reads as "no such account".
-func pimAccountsIn(listing string) ([]pimAccount, error) {
+// senderIn finds an account in a list_accounts answer. An account the listing does not name is
+// unknown, and a listing that cannot be read is an error, so a PIM fault never reads as "no such
+// account".
+func senderIn(listing, accountID string) (string, bool, error) {
 	var answer struct {
-		Accounts []pimAccount `json:"accounts"`
+		Accounts []struct {
+			AccountID string `json:"accountId"`
+			Email     string `json:"email"`
+		} `json:"accounts"`
 	}
 	if err := json.Unmarshal([]byte(listing), &answer); err != nil {
-		return nil, fmt.Errorf("read the account listing: %w", err)
+		return "", false, fmt.Errorf("read the account listing: %w", err)
 	}
-	return answer.Accounts, nil
-}
-
-// senderIn finds an account in a list_accounts answer. An account the listing does not name is unknown.
-func senderIn(listing, accountID string) (string, bool, error) {
-	accounts, err := pimAccountsIn(listing)
-	if err != nil {
-		return "", false, err
-	}
-	for _, account := range accounts {
+	for _, account := range answer.Accounts {
 		if account.AccountID == accountID {
 			return account.Email, true, nil
 		}

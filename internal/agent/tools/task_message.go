@@ -34,7 +34,7 @@ type HostReviewer interface {
 // against the mounted trusted tool.
 type ScheduledMessageDraft struct {
 	ConversationID, ToolCallID, TaskID string
-	Channel                            string          // whatsapp | email
+	Channel                            string          // whatsapp
 	Args                               json.RawMessage // the trusted recipe tool's arguments
 	SendAt                             time.Time
 }
@@ -47,32 +47,36 @@ type taskMessageDrafts interface {
 
 // messagePayload is a message task's payload (decision 6).
 type messagePayload struct {
-	Channel   string   `json:"channel"`
-	Recipient string   `json:"recipient"`
-	To        []string `json:"to"`
-	Account   string   `json:"account"`
-	Subject   string   `json:"subject"`
-	Text      string   `json:"text"`
+	Channel   string `json:"channel"`
+	Recipient string `json:"recipient"`
+	Text      string `json:"text"`
 }
 
-// recipeArgs are the arguments the trusted recipe tool takes. Email is sent as plain text,
-// because the PIM's default body format is HTML.
+// recipeArgs are the arguments the WhatsApp recipe's send tool takes.
 func (p messagePayload) recipeArgs() (json.RawMessage, error) {
-	switch p.Channel {
-	case "whatsapp":
-		return json.Marshal(map[string]string{"recipient": p.Recipient, "message": p.Text})
-	case "email":
-		return json.Marshal(map[string]any{"accountId": p.Account, "to": p.To, "subject": p.Subject, "body": p.Text, "bodyFormat": "text"})
-	default:
+	if p.Channel != "whatsapp" {
 		return nil, errMessagePayload
 	}
+	return json.Marshal(map[string]string{"recipient": p.Recipient, "message": p.Text})
 }
 
-var errMessagePayload = errors.New("task schedule: a message needs channel whatsapp or email, a recipient and a text. Nothing was scheduled")
+var errMessagePayload = errors.New("task schedule: a message needs channel whatsapp, a recipient and a text. Nothing was scheduled")
 
-// errMessageNeedsAccount: the PIM refuses a send without accountId (aura-pim-mcp 63365df,
-// 2026-11-23), and with several accounts only the operator knows which one a message leaves from.
-var errMessageNeedsAccount = errors.New("task schedule: an email message needs payload.account, the account it is sent from. List the operator's accounts with calendar__list_accounts and, when there is more than one, ask the operator which to send from. Nothing was scheduled")
+// errMessageIsMail: a mail is Gofer's (plan 2026-12-14, decision 15). A fixed mail later is one
+// send the operator approves now and the mail server queues; a computed one is a job's own send.
+var errMessageIsMail = errors.New("task schedule: a mail is not a scheduled message. To send a fixed mail at a later time, send it now with the mail tool's send_at set to that time; a mail whose content is computed when it goes out is an agent_job whose run sends it. Nothing was scheduled")
+
+// refuseMail is the mail refusal for a message whose payload names the email channel, the shape
+// rows stored before decision 15 still hold.
+func refuseMail(a taskArgs) error {
+	var p struct {
+		Channel string `json:"channel"`
+	}
+	if a.Kind == "message" && json.Unmarshal(a.Payload, &p) == nil && strings.TrimSpace(p.Channel) == "email" {
+		return errMessageIsMail
+	}
+	return nil
+}
 
 // messageSchedule checks that a message is one send, ahead, within the review's lifetime, and
 // that its payload names a channel, a recipient and a text.
@@ -92,13 +96,8 @@ func (t *TaskTool) messageSchedule(a taskArgs, now time.Time) (resolvedSpec, mes
 		return resolvedSpec{}, messagePayload{}, errMessagePayload
 	}
 	p.Channel, p.Recipient, p.Text = strings.TrimSpace(p.Channel), strings.TrimSpace(p.Recipient), strings.TrimSpace(p.Text)
-	p.Account = strings.TrimSpace(p.Account)
-	reaches := (p.Channel == "whatsapp" && p.Recipient != "") || (p.Channel == "email" && len(p.To) > 0)
-	if !reaches || p.Text == "" {
+	if p.Channel != "whatsapp" || p.Recipient == "" || p.Text == "" {
 		return resolvedSpec{}, messagePayload{}, errMessagePayload
-	}
-	if p.Channel == "email" && p.Account == "" {
-		return resolvedSpec{}, messagePayload{}, errMessageNeedsAccount
 	}
 	spec, _, err := t.resolveSchedule(a)
 	if err != nil {
@@ -115,6 +114,9 @@ func validateSchedule(a taskArgs) error {
 		return errors.New("task schedule: kind is required")
 	}
 	if err := storablePayload(a.Payload); err != nil {
+		return err
+	}
+	if err := refuseMail(a); err != nil {
 		return err
 	}
 	return requireTaskPayload(a.Kind, a.Payload)

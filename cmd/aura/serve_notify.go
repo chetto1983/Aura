@@ -1,24 +1,20 @@
 package main
 
 // serve_notify.go wires the scheduler notifier (cron.Notifier) onto the live runtime: the
-// MCP tools mounted from the WhatsApp and PIM recipes, and where each identity itself is
-// reached (the WhatsApp number it paired, the email it signs in with). One notifier both
-// delivers at fire time and answers the `task` tool's schedule-time route check.
+// MCP tool mounted from the WhatsApp recipe, and where each identity itself is reached (the
+// WhatsApp number it paired). One notifier both delivers at fire time and answers the `task`
+// tool's schedule-time route check.
 
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"net/mail"
 	"sync/atomic"
 
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/cron"
-	"github.com/chetto1983/aura/internal/identity"
 	"github.com/chetto1983/aura/internal/whatsappbridge"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // schedulerNotifySessionID is a valid, reserved UUID naming the scheduler's own tool calls,
@@ -32,13 +28,9 @@ const schedulerNotifySessionID = "00000000-0000-0000-0000-000000000044"
 var schedulerNotifyCallSeq atomic.Uint64
 
 // newSchedulerNotifier is the notifier the scheduler delivers through and the `task` tool
-// checks a route against before persisting. A nil pool leaves email without a default
-// recipient; that is only the pool-free manifest path, whose task tool never checks.
-func newSchedulerNotifier(cfg *config.Config, reg *tools.Registry, pool *pgxpool.Pool) cron.Notifier {
+// checks a route against before persisting.
+func newSchedulerNotifier(cfg *config.Config, reg *tools.Registry) cron.Notifier {
 	own := ownAddresses{whatsapp: whatsappbridge.New(cfg.WhatsAppBridgeURL, cfg.WhatsAppBridgeToken)}
-	if pool != nil {
-		own.identities = identity.New(pool)
-	}
 	return cron.NewNotifier(selfSendResolver{reg: reg, runDir: cfg.RunDir, previewCap: cfg.ToolPreviewCap}, own)
 }
 
@@ -58,11 +50,7 @@ func (r selfSendResolver) Resolve(recipe, tool string) (cron.SelfSendTool, bool)
 	if !ok {
 		return nil, false
 	}
-	send := selfSendTool{tool: t, runDir: r.runDir, previewCap: r.previewCap}
-	if recipe == "recipe:calendar" && tool == "send_email" {
-		return pimSelfSendTool{send: send, reg: r.reg}, true
-	}
-	return send, true
+	return selfSendTool{tool: t, runDir: r.runDir, previewCap: r.previewCap}, true
 }
 
 // selfSendTool executes a resolved MCP tool with the arguments the notifier built. An
@@ -87,36 +75,12 @@ func (s selfSendTool) callContext(ctx context.Context) context.Context {
 
 // ownAddresses reads where an identity itself is reached on an external route.
 type ownAddresses struct {
-	whatsapp   whatsappbridge.Client
-	identities *identity.Store
+	whatsapp whatsappbridge.Client
 }
 
 func (a ownAddresses) OwnAddress(ctx context.Context, route cron.NotifyRoute, identityID string) (string, error) {
-	switch route {
-	case cron.RouteWhatsApp:
-		return a.whatsapp.LinkedNumber(ctx, identityID)
-	case cron.RouteEmail:
-		if a.identities == nil {
-			return "", errors.New("no identity store to read the sign-in email from")
-		}
-		owner, err := a.identities.GetIdentityByID(ctx, identityID)
-		if err != nil {
-			return "", err
-		}
-		return signInEmail(owner)
-	default:
+	if route != cron.RouteWhatsApp {
 		return "", fmt.Errorf("route %s addresses no one", route)
 	}
-}
-
-// signInEmail is the address a user identity signs in with: its name, which serve_auth.go
-// joins to the Authula user's email.
-func signInEmail(owner identity.Identity) (string, error) {
-	if owner.Kind != "user" {
-		return "", fmt.Errorf("a %s identity has no sign-in email", owner.Kind)
-	}
-	if _, err := mail.ParseAddress(owner.Name); err != nil {
-		return "", errors.New("the identity's sign-in name is not an email address")
-	}
-	return owner.Name, nil
+	return a.whatsapp.LinkedNumber(ctx, identityID)
 }

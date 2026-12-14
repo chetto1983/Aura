@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -9,12 +10,29 @@ import (
 	"github.com/chetto1983/aura/internal/agent/tools"
 )
 
+const pimListing = `{"accounts":[
+  {"accountId":"t__lavoro","provider":"imap","displayName":"tecnico","email":"tecnico@example.com"},
+  {"accountId":"t__calendario","provider":"ics","displayName":"Ferie"}]}`
+
+// pimTool is one tool the bridge mounted from the PIM recipe. It records every call's raw
+// arguments and answers each with the same text.
+type pimTool struct {
+	tool, answer string
+	calls        []json.RawMessage
+}
+
+func (p *pimTool) Spec() tools.Spec {
+	return tools.Spec{Name: "calendar__" + p.tool, TrustedRecipeSource: "recipe:calendar", TrustedRecipeTool: p.tool}
+}
+
+func (p *pimTool) Execute(ctx context.Context, args json.RawMessage) (tools.ToolResult, error) {
+	p.calls = append(p.calls, args)
+	return tools.NewResult(ctx, p.answer)
+}
+
 // The PIM's list_accounts names each account's sending address (aura-pim-mcp #4). An account it
 // does not list is unknown; one it lists without an address is known, with none.
 func TestTheSenderIsReadFromTheAccountListing(t *testing.T) {
-	listing := `{"accounts":[
-	  {"accountId":"t__lavoro","provider":"imap","displayName":"tecnico","email":"tecnico@example.com"},
-	  {"accountId":"t__calendario","provider":"ics","displayName":"Ferie"}]}`
 	cases := []struct {
 		account, address string
 		known            bool
@@ -24,7 +42,7 @@ func TestTheSenderIsReadFromTheAccountListing(t *testing.T) {
 		{"t__inventato", "", false},
 	}
 	for _, tc := range cases {
-		address, known, err := senderIn(listing, tc.account)
+		address, known, err := senderIn(pimListing, tc.account)
 		if err != nil || address != tc.address || known != tc.known {
 			t.Errorf("%s: senderIn = %q, %v, %v", tc.account, address, known, err)
 		}
@@ -35,7 +53,7 @@ func TestTheSenderIsReadFromTheAccountListing(t *testing.T) {
 }
 
 func TestSendingAddressUsesListAccountsTool(t *testing.T) {
-	accounts := &pimTool{tool: "list_accounts", answer: notifyListing}
+	accounts := &pimTool{tool: "list_accounts", answer: pimListing}
 	reg := tools.NewRegistry()
 	reg.Register(accounts)
 	senders := pimSenders{reg: reg, runDir: t.TempDir(), previewCap: 4096}

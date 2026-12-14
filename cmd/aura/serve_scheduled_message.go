@@ -19,10 +19,10 @@ type scheduledMessageDrafts struct {
 }
 
 // scheduledMessageChannels maps a message's channel to the recipe tool that sends it, and to
-// the words the operator reads when that tool is not mounted.
+// the words the operator reads when that tool is not mounted. A mail later is the mail tool's
+// own send_at (plan 2026-12-14, decision 15), not a channel here.
 var scheduledMessageChannels = map[string]struct{ recipe, tool, missing string }{
 	"whatsapp": {"recipe:whatsapp", "send_message", "WhatsApp is not connected"},
-	"email":    {"recipe:calendar", "send_email", "email is not connected"},
 }
 
 func (d scheduledMessageDrafts) CreateScheduledMessageDraft(ctx context.Context, in tools.ScheduledMessageDraft) (string, error) {

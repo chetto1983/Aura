@@ -55,7 +55,7 @@ func ownerCtx() context.Context {
 }
 
 func ownAddressBook() *fakeOwn {
-	return &fakeOwn{address: map[NotifyRoute]string{RouteWhatsApp: "393331112222", RouteEmail: "owner@example.com"}}
+	return &fakeOwn{address: map[NotifyRoute]string{RouteWhatsApp: "393331112222"}}
 }
 
 func sentArgs(t *testing.T, fss *fakeSelfSend) map[string]any {
@@ -105,30 +105,6 @@ func TestNotifyDefaultsToTheIdentitysOwnAddress(t *testing.T) {
 	}
 	if len(own.asked) != 1 || own.asked[0] != "whatsapp "+ownerIdentity {
 		t.Fatalf("own address asked %v, want the task identity on whatsapp", own.asked)
-	}
-}
-
-// TestEmailNotificationRidesSendEmail: the PIM advertises one tool per operation, so an
-// email notification is the send_email tool the calendar recipe mounted, called without
-// the retired action discriminator.
-func TestEmailNotificationRidesSendEmail(t *testing.T) {
-	t.Setenv("AURA_SCHEDULER_NOTIFY_RECIPIENT", "")
-	fss := &fakeSelfSend{}
-	n := NewNotifier(fss, ownAddressBook())
-	if err := n.Notify(ownerCtx(), RouteEmail, "report"); err != nil {
-		t.Fatalf("Notify: %v", err)
-	}
-	if len(fss.resolved) != 1 || fss.resolved[0] != "recipe:calendar send_email" {
-		t.Fatalf("email must resolve the calendar recipe's send_email tool, got %v", fss.resolved)
-	}
-	got := sentArgs(t, fss)
-	to, _ := got["to"].([]any)
-	if _, multiplexed := got["action"]; multiplexed || len(to) != 1 || to[0] != "owner@example.com" ||
-		got["subject"] != "Aura scheduled task" || got["textBody"] != "report" || got["bodyFormat"] != "multipart" {
-		t.Fatalf("unexpected send_email args: %v", got)
-	}
-	if _, picked := got["accountId"]; picked {
-		t.Fatal("the host's PIM self-send names the account from list_accounts; the notifier must not guess one")
 	}
 }
 
@@ -236,10 +212,8 @@ func TestDestinationResolvesWithoutSending(t *testing.T) {
 	fss := &fakeSelfSend{}
 	n := &compositeNotifier{resolver: fss, own: ownAddressBook()}
 
-	for route, want := range map[NotifyRoute]string{RouteWhatsApp: "393331112222", RouteEmail: "owner@example.com"} {
-		if got, err := n.Destination(ownerCtx(), route); err != nil || got != want {
-			t.Fatalf("Destination(%s) = %q, %v; want %q", route, got, err, want)
-		}
+	if got, err := n.Destination(ownerCtx(), RouteWhatsApp); err != nil || got != "393331112222" {
+		t.Fatalf("Destination(whatsapp) = %q, %v; want the paired number", got, err)
 	}
 	if len(fss.sent) != 0 {
 		t.Fatal("Destination sent a message")
@@ -254,8 +228,8 @@ func TestDestinationResolvesWithoutSending(t *testing.T) {
 		t.Fatal("a route that addresses no one resolved an MCP tool")
 	}
 
-	unmounted := &compositeNotifier{resolver: &fakeSelfSend{missing: map[string]bool{"recipe:calendar send_email": true}}, own: ownAddressBook()}
-	if _, err := unmounted.Destination(ownerCtx(), RouteEmail); err == nil || !strings.Contains(err.Error(), "no MCP tool mounted for route email") {
-		t.Fatalf("Destination(email) with no PIM mounted = %v, want the missing-tool reason", err)
+	unmounted := &compositeNotifier{resolver: &fakeSelfSend{missing: map[string]bool{"recipe:whatsapp send_message": true}}, own: ownAddressBook()}
+	if _, err := unmounted.Destination(ownerCtx(), RouteWhatsApp); err == nil || !strings.Contains(err.Error(), "no MCP tool mounted for route whatsapp") {
+		t.Fatalf("Destination(whatsapp) with no WhatsApp mounted = %v, want the missing-tool reason", err)
 	}
 }

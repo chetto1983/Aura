@@ -85,7 +85,7 @@ func taskSchedule(ctx context.Context, cfg *config.Config, args []string) {
 	every := fs.Int("every", 0, "recurring interval in minutes (minimum 5)")
 	kind := fs.String("kind", "", "reminder|backup_postgres")
 	argsJSON := fs.String("args", "", "JSON payload, e.g. '{\"text\":\"...\"}'")
-	notify := fs.String("notify", "", "none|whatsapp|email|stdout|telegram")
+	notify := fs.String("notify", "", "none|whatsapp|stdout|telegram")
 	telegramRecipients := fs.String("telegram-recipients", "", "with --notify=telegram: comma-separated Telegram user ids of linked accounts, or all")
 	tz := fs.String("tz", defaultSchedulerTZ(), "IANA timezone for a cron schedule")
 	_ = fs.Parse(args)
@@ -105,7 +105,7 @@ func taskSchedule(ctx context.Context, cfg *config.Config, args []string) {
 		os.Exit(exitUsage)
 	}
 	if !cron.ValidNotifyRoute(*notify) {
-		fmt.Fprintln(os.Stderr, "aura task schedule: --notify must be none|whatsapp|email|stdout|telegram")
+		fmt.Fprintln(os.Stderr, "aura task schedule: --notify must be none|whatsapp|stdout|telegram")
 		os.Exit(exitUsage)
 	}
 	scheduleKind, runAt := triadToSpec(*cronExpr, *at, *every)

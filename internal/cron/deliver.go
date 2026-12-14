@@ -35,7 +35,7 @@ type ChannelDeliverer interface {
 //
 // The gate order is load-bearing:
 //  1. no ChannelDeliverer → false.
-//  2. none/whatsapp/email are already authoritative destinations; an un-owned identity
+//  2. none/whatsapp are already authoritative destinations; an un-owned identity
 //     ("" / "local") cannot be projected to a channel.
 //
 // stdout means the exact origin conversation when one exists; without one it remains
@@ -54,7 +54,7 @@ func (d *Dispatch) originGate(identityID, conversationID, notifyRoute string) bo
 }
 
 // originPreferring splits the routes that DEFER to the origin channel from the ones that
-// deliberately pre-empt it. none, whatsapp and email skip this projection; stdout and
+// deliberately pre-empt it. none and whatsapp skip this projection; stdout and
 // telegram are the two routes this layer can deliver.
 func originPreferring(route string) bool {
 	switch route {

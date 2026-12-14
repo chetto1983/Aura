@@ -53,7 +53,7 @@ func TestDispatchReportsTheFailureThatPausedTheTask(t *testing.T) {
 		Store: comp, Notifier: notif, OutcomeRecorder: rec, PauseAfterFailures: new(3),
 	})
 
-	err := d.Dispatch(context.Background(), Task{ID: "t", Kind: KindAgentJob, NotifyRoute: "email"}, c)
+	err := d.Dispatch(context.Background(), Task{ID: "t", Kind: KindAgentJob, NotifyRoute: "whatsapp"}, c)
 	if err == nil || err.Error() != "token expired" {
 		t.Fatalf("Dispatch returned %v, want the handler's own error", err)
 	}
@@ -106,7 +106,7 @@ func TestDispatchNeverCountsATaskThatCannotBePaused(t *testing.T) {
 	d, c := newDispatchFor(t, h, KindBackupPostgres, DispatchDeps{
 		Store: &fakeCompleter{}, Notifier: notif, OutcomeRecorder: rec, PauseAfterFailures: new(1),
 	})
-	_ = d.Dispatch(context.Background(), Task{ID: "b", Kind: KindBackupPostgres, NotifyRoute: "email"}, c)
+	_ = d.Dispatch(context.Background(), Task{ID: "b", Kind: KindBackupPostgres, NotifyRoute: "whatsapp"}, c)
 	if len(rec.calls) != 0 {
 		t.Fatalf("the backup must never be counted toward a pause: %+v", rec.calls)
 	}
@@ -123,7 +123,7 @@ func TestDispatchKeepsTheRunErrorWhenTheOutcomeCannotBeRecorded(t *testing.T) {
 	d, c := newDispatchFor(t, h, KindAgentJob, DispatchDeps{
 		Store: &fakeCompleter{}, Notifier: notif, OutcomeRecorder: rec, PauseAfterFailures: new(1),
 	})
-	_ = d.Dispatch(context.Background(), Task{ID: "a", Kind: KindAgentJob, NotifyRoute: "email"}, c)
+	_ = d.Dispatch(context.Background(), Task{ID: "a", Kind: KindAgentJob, NotifyRoute: "whatsapp"}, c)
 	if len(notif.texts) != 1 || strings.Contains(notif.texts[0], "paused") || !strings.Contains(notif.texts[0], "boom") {
 		t.Fatalf("a failed outcome write must leave the report as the run error: %v", notif.texts)
 	}

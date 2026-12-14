@@ -416,8 +416,9 @@ func TestMigrationHeadMatchesEmbeddedCatalog(t *testing.T) {
 	// 0170 lets the consent log record the upgrade notice, upgrade_notified.
 	// 0171 drops the agent_job approval reminder's throttle stamp, approval_reminded_at.
 	// 0172 adds the weekly memory tidy: its kind, and one live task per identity.
-	if head != 172 {
-		t.Fatalf("MigrationHead=%d, want embedded head 172", head)
+	// 0173 removes the email delivery route: its rows move to stdout or are cancelled.
+	if head != 173 {
+		t.Fatalf("MigrationHead=%d, want embedded head 173", head)
 	}
 }
 

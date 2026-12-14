@@ -24,7 +24,7 @@ func pendingRow(t *testing.T) []any {
 	return []any{
 		uuidVal(t, fakeNotifID), // id
 		uuidVal(t, fakeRunID),   // run_id
-		"email",                 // notify_route
+		"whatsapp",              // notify_route
 		"late summary",          // body
 		pgtype.Timestamptz{Time: now, Valid: true}, // notify_after
 		int32(2),                                 // attempts

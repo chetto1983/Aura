@@ -177,10 +177,10 @@ func TestTaskScheduleMissingNotifyRequiresChoiceBeforePersist(t *testing.T) {
 	if err := json.Unmarshal([]byte(res.Preview), &got); err != nil {
 		t.Fatalf("choice directive is not JSON: %v; preview=%q", err, res.Preview)
 	}
-	if got.Status != "delivery_choice_required" || len(got.Options) != 5 {
-		t.Fatalf("directive = status %q options %d, want delivery_choice_required/5", got.Status, len(got.Options))
+	if got.Status != "delivery_choice_required" || len(got.Options) != 4 {
+		t.Fatalf("directive = status %q options %d, want delivery_choice_required/4", got.Status, len(got.Options))
 	}
-	want := map[string]string{"No notification": "none", "This conversation": "stdout", "Telegram": "telegram", "WhatsApp": "whatsapp", "Email": "email"}
+	want := map[string]string{"No notification": "none", "This conversation": "stdout", "Telegram": "telegram", "WhatsApp": "whatsapp"}
 	for _, option := range got.Options {
 		if want[option.Label] != option.Value {
 			t.Errorf("option %q=%q is not in %v", option.Label, option.Value, want)
