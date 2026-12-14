@@ -81,17 +81,17 @@ func BuiltInCatalog() []CatalogEntry {
 		},
 		{
 			// The managed Gofer (chetto1983/gofer, branch aura): one Gofer user per Aura
-			// identity, named by the identity's own token. Install-on-demand until it
-			// replaces the calendar PIM, so an appliance never mounts two mail tool sets.
+			// identity, named by the identity's own token. Default-on in the appliance
+			// container (runtimeset.go).
 			Name:       MailServerName,
 			Summary:    "Gofer mail, calendar and contacts, one Gofer user per Aura identity (streamable-HTTP)",
-			Source:     "recipe:mail",
+			Source:     mcp.SourceRecipeMail,
 			TrustClass: mcp.TrustTrustedRecipe,
 			Runtime:    "local",
 			Server: mcp.ManagedServer{
 				Type:   mcp.ServerTypeStreamableHTTP,
 				URL:    mailRecipeURL(),
-				Source: "recipe:mail",
+				Source: mcp.SourceRecipeMail,
 				Trust:  mcp.ManagedTrust{Class: mcp.TrustTrustedRecipe},
 			},
 		},

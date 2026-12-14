@@ -288,7 +288,7 @@ func TestSidecarRecipesNotDefaultOnOutsideContainer(t *testing.T) {
 	t.Setenv("AURA_IN_CONTAINER", "")
 
 	policies := runtimePolicies(t, mcp.ManagedConfig{})
-	for _, name := range []string{"calendar", "whatsapp", "crm", "calculator"} {
+	for _, name := range []string{"calendar", "whatsapp", "crm", MailServerName, "calculator"} {
 		if _, ok := policies[name]; ok {
 			t.Fatalf("%s default-on outside the container: %#v", name, policies)
 		}
@@ -299,14 +299,44 @@ func TestSidecarRecipesNotDefaultOnOutsideContainer(t *testing.T) {
 	}
 }
 
-// The PIM still serves mail until Gofer replaces it, so the appliance must not mount two
-// mail tool sets at once: Gofer's recipe is installed from the catalog, never by default.
-func TestMailRecipeNotDefaultOnInTheContainer(t *testing.T) {
+// Gofer is the agent's mail: the appliance mounts it out of the box, next to the PIM until
+// the PIM retires.
+func TestMailDefaultOnInContainer(t *testing.T) {
 	clearMCPEnv(t)
 	t.Setenv("AURA_IN_CONTAINER", "1")
 
-	if _, ok := runtimePolicies(t, mcp.ManagedConfig{})["mail"]; ok {
-		t.Fatal("mail mounted by default in the appliance container")
+	policies := runtimePolicies(t, mcp.ManagedConfig{})
+	want, ok := LookupCatalog(MailServerName)
+	if !ok {
+		t.Fatalf("LookupCatalog(%q) not found", MailServerName)
+	}
+	if got, ok := policies[MailServerName]; !ok || !reflect.DeepEqual(got, want.Server) {
+		t.Fatalf("mail policy = %#v (present %v), want LookupCatalog(%q).Server %#v", got, ok, MailServerName, want.Server)
+	}
+	if _, ok := policies["calendar"]; !ok {
+		t.Fatalf("calendar missing next to mail: %#v", policies)
+	}
+}
+
+func TestExplicitMailDisableStillWins(t *testing.T) {
+	clearMCPEnv(t)
+	t.Setenv("AURA_IN_CONTAINER", "1")
+
+	if _, ok := runtimePolicies(t, mcp.ManagedConfig{})[MailServerName]; !ok {
+		t.Fatal("mail is not default-on, so a disable proves nothing")
+	}
+	disabled := false
+	doc := mcp.ManagedConfig{MCPServers: map[string]mcp.ManagedServer{
+		MailServerName: {
+			Type:    mcp.ServerTypeStreamableHTTP,
+			URL:     "http://aura-gofer:8090/mcp",
+			Source:  mcp.SourceRecipeMail,
+			Enabled: &disabled,
+			Trust:   mcp.ManagedTrust{Class: mcp.TrustTrustedRecipe},
+		},
+	}}
+	if _, ok := runtimePolicies(t, doc)[MailServerName]; ok {
+		t.Fatal("mail mounted despite an explicit disable")
 	}
 }
 

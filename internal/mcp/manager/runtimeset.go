@@ -50,7 +50,10 @@ const BrowserRecipeSource = mcp.BrowserRecipeSource
 // crm: the updater brings aura-crm up on every appliance, and the same trap followed. On the lab
 // VM on 2026-12-07 the sidecar was healthy while the agent mounted no crm tools and the cockpit's
 // CRM read "not installed" (prd.md §13, 2026-12-07).
-var containerDefaultOnRecipes = append([]string{calendarRecipeName, whatsappRecipeName, browserRecipeName, CRMServerName},
+//
+// mail: Gofer is the agent's mail, and its sidecar aura-gofer always runs in the same compose
+// file. It mounts next to the PIM's calendar until the PIM retires.
+var containerDefaultOnRecipes = append([]string{calendarRecipeName, whatsappRecipeName, browserRecipeName, CRMServerName, MailServerName},
 	mcp.CraftServers...)
 
 // RuntimeSet composes what this host will actually mount from `managed`: the runnable

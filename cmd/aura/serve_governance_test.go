@@ -79,6 +79,23 @@ func TestGovernanceMCPBoardShowsDefaultOnMemory(t *testing.T) {
 	}
 }
 
+func TestGovernanceShowsMailRecipe(t *testing.T) {
+	t.Setenv("AURA_IN_CONTAINER", "1")
+	withMemoryMCPRegistry(t)
+
+	providers := buildGovernanceProviders(&config.Config{}, nil, nil, nil, nil)
+	server, ok := providers.MCP.Servers().MCPServers["mail"]
+	if !ok {
+		t.Fatalf("mail is missing from the board: %#v", providers.MCP.Servers().MCPServers)
+	}
+	if server.Source != mcp.SourceRecipeMail {
+		t.Fatalf("mail source = %q, want %q", server.Source, mcp.SourceRecipeMail)
+	}
+	if providers.MCP.RemovableServers()["mail"] {
+		t.Fatal("implicit mail recipe reported as removable")
+	}
+}
+
 func TestGovernanceMCPBoardDoesNotOfferRemoveForADefaultOnOverride(t *testing.T) {
 	t.Setenv("AURA_IN_CONTAINER", "1")
 	withMemoryMCPRegistry(t)
