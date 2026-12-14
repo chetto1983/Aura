@@ -22,7 +22,8 @@ flows, its CI and its docs. This plan does neither.
 - **Fork (`chetto1983/gofer`, branch `aura`).** One new instance route, `DELETE /instance/users/{subject}`,
   behind the instance secret, which queues Gofer's own user-removal worker (Task 1). Honest MCP
   annotations on the tools whose current ones miss the approved tiers, and one test pinning all 65
-  tools' annotations (Task 2).
+  tools' annotations (Task 2). A built-in style `aura` that follows the cockpit's light and dark
+  mode inside Posta (Task 6).
 - **Aura, in task order:**
   1. a `mailboxes` step in the deprovision saga;
   2. `mail` default-on and visible on the governance board;
@@ -343,7 +344,23 @@ default-on, or withholds one that something still calls.
 23. **A send through Gofer is queued, not delivered.** Gofer's `send_message` answers
     `status: "sending"` (or waiting, with `send_at`); Gofer's sender delivers and retries it. Live steps
     check arrival in the recipient's mailbox, not the tool's answer.
-24. **No task is merged.** Each of the five has its own live check.
+24. **No task is merged.** Each of the six has its own live check.
+25. **Posta wears the cockpit's look, light and dark (operator, 2026-12-14; Task 6).** Inventory:
+    Gofer already ships styles as shadcn CSS variables under `[data-theme="<style>"]`
+    (`assets/css/themes/classic.css`, `minimal.css`, `express.css`), with a light/dark mode
+    (`prefs.theme`) and a style (`prefs.theme_style`, choices `classic`, `minimal`, `express`). The
+    cockpit uses the same shadcn token names (`web/src/styles/shadcn.css`), keeps its mode in
+    `localStorage` under `aura.theme`, and shows Posta in a same-origin iframe
+    (`web/src/mail/PostaWorkspace.tsx`, `src="/MailClient/"`). So:
+    - the fork adds a built-in style `aura` (`assets/css/themes/aura.css`), its light and dark
+      values copied from the cockpit's tokens, blue accent included (memory: the cockpit's palette is
+      blue, not graphite); it joins `ThemeStyle`'s choices;
+    - in managed mode (an edge issuer configured) the default style is `aura`, and the mode follows
+      the cockpit: Gofer's page reads `aura.theme` and listens to the `storage` event, so a toggle in
+      the cockpit repaints Posta without a reload. A person's own explicit style choice in Gofer still
+      wins; the mode is not saved into Gofer's preferences;
+    - Aura adds no code: same origin makes the key readable. The coupling lives in the fork, which is
+      fork-only like the instance routes.
 
 ## File structure
 
@@ -657,9 +674,34 @@ The skill today loads `select:board,calendar__get_calendar_events,calendar__get_
      phrase.
   7. Amend prd.md §13, citing the date and the evidence. Stop.
 
----
+### Task 6: Posta wears the cockpit's look, light and dark
 
-## Self-review notes
+**Interfaces (fork), produced:** style `aura` in `assets/css/themes/aura.css` (light block under
+`[data-theme="aura"]`, dark block under the selector Gofer's other styles use for dark); `"aura"` in
+`policy.ThemeStyle`'s choices; in managed mode the default style is `aura` and the page follows
+`localStorage["aura.theme"]` (`light` or `dark`) at load and on `storage` events.
+
+- [ ] **Step 0: Fork alignment,** as in Task 1.
+- [ ] **Step 1: Fork, failing tests.**
+  - `TestManagedModeDefaultsToAuraStyle`: a managed fixture's first page renders with
+    `data-theme="aura"`; a person who chose `classic` keeps `classic`.
+  - `TestStandaloneDefaultStyleUnchanged`: with no edge issuer the default stays `classic`.
+  - `TestAuraStyleCoversEveryToken`: every CSS variable `classic.css` sets, in light and in dark, is
+    set by `aura.css` too.
+- [ ] **Step 2: Run** them in WSL with `-run`. Expected: FAIL.
+- [ ] **Step 3: Fork, implement.** Copy the token values from Aura's `web/src/styles/shadcn.css`
+  (light and dark) into `aura.css`, by token name; a token Gofer has and the cockpit lacks takes the
+  nearest cockpit token, named in a comment. The mode script runs before first paint (no flash),
+  reads `aura.theme` only in managed mode, and ignores any other value. Run Step 2 and expect PASS,
+  then `go test ./...`. Commit. Controller: tag the next `v0.27.0-aura.N`, pin it in `compose.yaml`
+  with `make payload-manifest`, push.
+- [ ] **Step 4: Live, in the operator's Chrome.**
+  1. After the update, Posta in the cockpit has the cockpit's colours: screenshots of the cockpit and
+     of Posta side by side, light and dark.
+  2. Toggle the cockpit's mode: Posta repaints without a reload.
+  3. The message body, the composer and the settings page are readable in both modes.
+  4. Record in the verification file, then stop.
+
 
 - **Spec coverage.** Section 7: Task 2 (tiers from the fork's annotations; every tool with
   `recipient_fields` is gated, so the consent binds them). The spec's draft-target row is dropped by
