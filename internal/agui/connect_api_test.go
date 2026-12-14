@@ -262,15 +262,14 @@ func TestWhatsAppUnwired503(t *testing.T) {
 	}
 }
 
+// refusedURL refuses every connection: nothing unprivileged can listen on port 1. A closed
+// httptest server's port is free again, and a test in another package can bind it and answer.
+const refusedURL = "http://127.0.0.1:1"
+
 // TestWhatsAppBridgeUnreachable502: a wired-but-dead bridge → a sanitized 502 (the bridge
 // host never leaks).
 func TestWhatsAppBridgeUnreachable502(t *testing.T) {
-	// A closed httptest server → connection refused.
-	dead := httptest.NewServer(http.NewServeMux())
-	deadURL := dead.URL
-	dead.Close()
-
-	srv := connectServer(deadURL)
+	srv := connectServer(refusedURL)
 	defer srv.Close()
 
 	resp, err := http.Get(srv.URL + "/api/connect/whatsapp/status")

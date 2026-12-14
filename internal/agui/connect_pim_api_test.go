@@ -458,11 +458,7 @@ func TestPIMNon2xxPassthrough(t *testing.T) {
 
 // TestPIMSidecarUnreachable502: a wired-but-dead sidecar → a sanitized 502 (the host never leaks).
 func TestPIMSidecarUnreachable502(t *testing.T) {
-	dead := httptest.NewServer(http.NewServeMux())
-	deadURL := dead.URL
-	dead.Close()
-
-	srv := connectPIMServer(deadURL, fakePIMToken)
+	srv := connectPIMServer(refusedURL, fakePIMToken)
 	defer srv.Close()
 
 	resp, err := http.Get(srv.URL + "/api/connect/pim/accounts")

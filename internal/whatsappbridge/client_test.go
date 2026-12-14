@@ -97,10 +97,8 @@ func TestUnconfiguredClientNeverDials(t *testing.T) {
 }
 
 func TestLinkedNumberUnreachableBridge(t *testing.T) {
-	dead := httptest.NewServer(http.NewServeMux())
-	deadURL := dead.URL
-	dead.Close()
-	if _, err := New(deadURL, testToken).LinkedNumber(context.Background(), testIdentity); err == nil {
+	// Nothing unprivileged listens on port 1; a closed httptest server's port can be rebound.
+	if _, err := New("http://127.0.0.1:1", testToken).LinkedNumber(context.Background(), testIdentity); err == nil {
 		t.Fatal("an unreachable bridge returned no error")
 	}
 }
