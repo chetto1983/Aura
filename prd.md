@@ -370,6 +370,19 @@ This does not establish:
 - Telegram and the mini app: they sit outside the gate, so a marked identity's Telegram
   channel is not refused by it.
 
+**Removing an identity removes its Gofer user, measured (prd.md §3, 2026-12-14).** The purge saga
+has a `mailboxes` step right after `sandbox`: Aura calls Gofer's fork-only instance route
+`DELETE /instance/users/{subject}` with the admin secret, and Gofer deletes the person's user,
+identity link, per-user store and mailbox credentials, then answers 410 to any later import for
+that subject. 202 and 200 (`absent`) are success; anything else stops the saga, which resumes from
+that step. On the lab VM a fresh test identity that had opened Posta was removed from the cockpit:
+every saga step `done`, its Gofer user, store file and identity link gone, its subject tombstoned.
+The same route then removed the Gofer user left behind by an identity removed earlier the same day
+with the old code (202, then `absent`). Evidence:
+`docs/superpowers/verification/2026-12-14-gofer-is-the-agents-mail.md`. This does not establish: a
+removal with an imported mail account (fork tests only), a removal while Gofer is down (tests
+only), or the PIM's hourly push for a removed subject on the VM.
+
 ## 4. Agent lifecycle, tools and completion
 
 The open `Agent` interface returns `iter.Seq2[*Event, error]`. Termination, budget

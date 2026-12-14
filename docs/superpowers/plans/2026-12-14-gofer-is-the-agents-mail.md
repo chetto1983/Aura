@@ -401,9 +401,9 @@ default-on, or withholds one that something still calls.
   success; any other status is an error naming the status, never the secret.
 - `func mailboxPurgerFor(cfg *config.Config) agui.MailboxPurger`: a true nil without the secret.
 
-- [ ] **Step 0: Fork alignment.** `git fetch upstream` and count the commits behind. If any, align
+- [x] **Step 0: Fork alignment.** `git fetch upstream` and count the commits behind. If any, align
   first as its own commit, with the fork suite green.
-- [ ] **Step 1: Fork, failing tests.**
+- [x] **Step 1: Fork, failing tests.**
   - `internal/auth/instance_user_deletion_test.go`:
     - `TestPrepareInstanceUserDeletionMarksActiveUser`: an active webmail user linked as (issuer,
       subject). After the call: `status='disabled'` and its sessions revoked; `deletion_pending=1`
@@ -427,11 +427,11 @@ default-on, or withholds one that something still calls.
     - `TestInstanceDeleteUserLeavesOthers`: a second subject's user, accounts and store are untouched.
     - `TestImportRefusesRemovedSubject`: after the deletion, an import with a new `source_id` answers
       410 `subject-removed` and creates no user; the old `source_id` answers 200 `already-imported`.
-- [ ] **Step 2: Run** in WSL:
+- [x] **Step 2: Run** in WSL:
   `go test -race -count=1 -run 'PrepareInstanceUserDeletion' ./internal/auth/` and
   `go test -race -count=1 -run 'InstanceDeleteUser|ImportRefusesRemovedSubject' ./internal/handler/`.
   Expected: FAIL.
-- [ ] **Step 3: Fork, implement.** The handler resolves the issuer with `h.edgeVerifier()`, as the
+- [x] **Step 3: Fork, implement.** The handler resolves the issuer with `h.edgeVerifier()`, as the
   import does. The order of its writes is the one thing the signatures do not fix:
   1. write the tombstone first, so a crash leaves a tombstone and a retry resumes;
   2. call `PrepareInstanceUserDeletion`;
@@ -441,7 +441,7 @@ default-on, or withholds one that something still calls.
 
   Document the route in `docs/mcp.md`. Run Step 2's commands and expect PASS, then `go test ./...` in
   the fork. Commit.
-- [ ] **Step 4: Aura, failing tests.**
+- [x] **Step 4: Aura, failing tests.**
   - `internal/agui/deprovision_mail_test.go`:
     - `TestPurgeRemovesMailboxesAfterSandbox`: the recorded order is `scheduled_tasks`, `sandbox`,
       `mailboxes`, `conversations`.
@@ -458,14 +458,14 @@ default-on, or withholds one that something still calls.
     - `TestMailboxPurgerForIsTrueNilWithoutSecret`: `mailboxPurgerFor(&config.Config{}) == nil` as an
       interface.
     - `TestDeprovisionDepsWiresMailboxes`: with the secret set, `Mailboxes` is non-nil.
-- [ ] **Step 5: Run** `go test -race -count=1 -run 'PurgeRemovesMailboxes|PurgeMailboxFailure|PurgeWithoutMailbox' ./internal/agui/`,
+- [x] **Step 5: Run** `go test -race -count=1 -run 'PurgeRemovesMailboxes|PurgeMailboxFailure|PurgeWithoutMailbox' ./internal/agui/`,
   then the `pimprovider` and `cmd/aura` names likewise. Expected: FAIL.
-- [ ] **Step 6: Aura, implement.** The step goes in `Purge` right after `sagaStepSandbox`, and the
+- [x] **Step 6: Aura, implement.** The step goes in `Purge` right after `sagaStepSandbox`, and the
   header comment's plane list is updated. Wire `Mailboxes: mailboxPurgerFor(chat.cfg)` in
   `deprovisionDeps`. Run Step 5's commands and expect PASS. Commit.
-- [ ] **Step 7: Controller.** Push the fork branch and tag `v0.27.0-aura.6`. Pin it in `compose.yaml`
+- [x] **Step 7: Controller.** Push the fork branch and tag `v0.27.0-aura.6`. Pin it in `compose.yaml`
   by tag and digest, run `make payload-manifest` as its own commit, and push.
-- [ ] **Step 8: Live.**
+- [x] **Step 8: Live.**
   1. *Before.* Through Gofer's loopback admin door, record that the test identity has a Gofer user and
      how many accounts it holds. With `docker exec aura-gofer`, record that its store file
      `gofer.db.users/<uuid>.db` exists.
