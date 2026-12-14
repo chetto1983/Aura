@@ -394,7 +394,7 @@ func (s *Store) Neighbors(ctx context.Context, identityID, documentID string, q 
 - [x] **Step 4: Measure again:** 200 ms or less. Commit by pathspec:
   `Draw only the rows in view of a long label menu`.
 
-- [ ] **Step 5: Close the plan.** Whole-branch review (`opus`), fix wave, push, all jobs green, the
+- [x] **Step 5: Close the plan.** Whole-branch review (`opus`), fix wave, push, all jobs green, the
   VM updated and the menu opened there. The verification file gets the final numbers and what they
   do not prove; prd.md §11 its dated paragraph. Then **stop and evaluate with the operator** before
   writing plan 3.
