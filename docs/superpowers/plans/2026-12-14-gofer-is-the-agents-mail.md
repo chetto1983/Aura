@@ -456,8 +456,8 @@ default-on, or withholds one that something still calls.
      `startUserDeletion`. `errUserRemovalBusy` still answers 202: the intent is durable and the
      recovery pass picks it up.
 
-  Document the route in `docs/mcp.md`. Run Step 2's commands and expect PASS, then `go test ./...` in
-  the fork. Commit.
+  Document the route in `docs/mcp.md`. Run Step 2's commands and expect PASS (only
+  the changed code's tests, by `-run`; the full suite is CI's). Commit.
 - [x] **Step 4: Aura, failing tests.**
   - `internal/agui/deprovision_mail_test.go`:
     - `TestPurgeRemovesMailboxesAfterSandbox`: the recorded order is `scheduled_tasks`, `sandbox`,
@@ -517,8 +517,8 @@ place of its two literals (plan 1's carried minor).
 - [ ] **Step 2: Run** `go test -race -count=1 -run 'TestMCPToolAnnotationsArePinned' ./internal/handler/`.
   Expected: FAIL on the rows Decision 11 changes, and on nothing else.
 - [ ] **Step 3: Fork, implement.** Change only those annotations; `mark_folder_read` gets its own
-  value instead of the shared `changes`. Run Step 2 and expect PASS, then `go test ./...` in the
-  fork. Commit, and open the upstream PR with this commit only.
+  value instead of the shared `changes`. Run Step 2 and expect PASS (only the
+  changed code's tests). Commit, and open the upstream PR with this commit only.
 - [ ] **Step 4: Aura, failing tests.** `internal/mcp/manager`: `TestMailDefaultOnInContainer` (with
   `AURA_IN_CONTAINER=1` and an empty doc, both `mail` and `calendar` are in the policies) and
   `TestExplicitMailDisableStillWins`. `cmd/aura`: `TestGovernanceShowsMailRecipe`.
@@ -693,7 +693,7 @@ The skill today loads `select:board,calendar__get_calendar_events,calendar__get_
   (light and dark) into `aura.css`, by token name; a token Gofer has and the cockpit lacks takes the
   nearest cockpit token, named in a comment. The mode script runs before first paint (no flash),
   reads `aura.theme` only in managed mode, and ignores any other value. Run Step 2 and expect PASS,
-  then `go test ./...`. Commit. Controller: tag the next `v0.27.0-aura.N`, pin it in `compose.yaml`
+  with no full-suite run. Commit. Controller: tag the next `v0.27.0-aura.N`, pin it in `compose.yaml`
   with `make payload-manifest`, push.
 - [ ] **Step 4: Live, in the operator's Chrome.**
   1. After the update, Posta in the cockpit has the cockpit's colours: screenshots of the cockpit and
