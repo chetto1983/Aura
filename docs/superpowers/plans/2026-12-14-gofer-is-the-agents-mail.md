@@ -185,7 +185,8 @@ default-on, or withholds one that something still calls.
    Craft) contradict the rule. The next plan, "No per-MCP code in Aura", removes them (about 1,490
    LOC) and the dead code around them (about 470 LOC, `internal/pimsplit` included). This plan adds
    none and removes what it touches.
-9. **The target tiers, approved by the operator on 2026-12-14** (17 read, 17 gated, 31 writes):
+9. **The target tiers, approved by the operator on 2026-12-14** (17 read, 19 gated, 29 writes
+   after Task 2's review; see the last paragraph):
    - **Read (17):** `list_accounts`, `list_folders`, `list_messages`, `read_message`,
      `search_messages`, `get_unread_summary`, `list_tags`, `list_identities`, `list_signatures`,
      `get_settings`, `list_calendars`, `list_events`, `read_event`, `search_contacts`, `read_contact`,
@@ -211,6 +212,14 @@ default-on, or withholds one that something still calls.
    `set_account_services` become plain writes, departing from spec section 9. `create_event` is gated
    as a whole even without guests, because a tier is per tool; accepted. Every tool that declares
    `recipient_fields` is gated, so the bridge keeps them all and the consent binds the recipients.
+
+   **Changed after Task 2's review (operator, 2026-12-14).** `update_account` and
+   `set_account_services` stay gated, as spec section 9 had them: both can make Gofer sign in with
+   the stored mailbox password to a host or URL named in the call (a new IMAP/SMTP host; a
+   `carddav_url` or `caldav_url`), so an injected instruction could send the password to an
+   attacker's server. Their honest annotation is destructive (a non-additive update, in the MCP
+   spec's words), idempotent and open-world (fork `0c978a36`). Final tally: 17 read, 19 gated, 29
+   plain writes.
 10. **Measured from the fork's code at `v0.27.0-aura.5`** (each annotation run through the
     classifier's rules by hand; no running stack):
     - Every target-gated tool is gated today except `mark_folder_read`: it shares
