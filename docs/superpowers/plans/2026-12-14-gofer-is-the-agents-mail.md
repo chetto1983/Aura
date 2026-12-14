@@ -517,26 +517,26 @@ actually registers.
 `governanceVisibleContainerRecipes` gains `"mail"`; `catalog.go` uses `mcp.SourceRecipeMail` in
 place of its two literals (plan 1's carried minor).
 
-- [ ] **Step 0: Fork alignment,** as in Task 1.
-- [ ] **Step 1: Fork, failing test.** `TestMCPToolAnnotationsArePinned` holds the annotations Decision
+- [x] **Step 0: Fork alignment,** as in Task 1.
+- [x] **Step 1: Fork, failing test.** `TestMCPToolAnnotationsArePinned` holds the annotations Decision
   11 sets. It fails on any difference, and names a tool served but not listed, or listed but not
   served. Before writing each row, read the tool's handler: for `add_account`, whether a second add
   of the same account is refused; for `subscribe_calendar`, whether the subscriptions API keeps one
   subscription per URL. Record both answers in the commit message.
-- [ ] **Step 2: Run** `go test -race -count=1 -run 'TestMCPToolAnnotationsArePinned' ./internal/handler/`.
+- [x] **Step 2: Run** `go test -race -count=1 -run 'TestMCPToolAnnotationsArePinned' ./internal/handler/`.
   Expected: FAIL on the rows Decision 11 changes, and on nothing else.
-- [ ] **Step 3: Fork, implement.** Change only those annotations; `mark_folder_read` gets its own
+- [x] **Step 3: Fork, implement.** Change only those annotations; `mark_folder_read` gets its own
   value instead of the shared `changes`. Run Step 2 and expect PASS (only the
   changed code's tests). Commit, and open the upstream PR with this commit only.
-- [ ] **Step 4: Aura, failing tests.** `internal/mcp/manager`: `TestMailDefaultOnInContainer` (with
+- [x] **Step 4: Aura, failing tests.** `internal/mcp/manager`: `TestMailDefaultOnInContainer` (with
   `AURA_IN_CONTAINER=1` and an empty doc, both `mail` and `calendar` are in the policies) and
   `TestExplicitMailDisableStillWins`. `cmd/aura`: `TestGovernanceShowsMailRecipe`.
-- [ ] **Step 5: Run** each package's names with `-run`. Expected: FAIL.
-- [ ] **Step 6: Aura, implement.** The default-on and governance lists, the catalog literal, and the
+- [x] **Step 5: Run** each package's names with `-run`. Expected: FAIL.
+- [x] **Step 6: Aura, implement.** The default-on and governance lists, the catalog literal, and the
   `compose.yaml` comment on `aura-gofer` ("not default-on"). Run Step 5 and expect PASS. Commit.
-- [ ] **Step 7: Controller.** Push the fork branch and tag `v0.27.0-aura.7`. Pin it in `compose.yaml`
+- [x] **Step 7: Controller.** Push the fork branch and tag `v0.27.0-aura.7`. Pin it in `compose.yaml`
   by tag and digest, run `make payload-manifest` as its own commit, and push.
-- [ ] **Step 8: Live.** This is what proves the tiers in Aura. Every step passes only on `mail__…`.
+- [x] **Step 8: Live.** This is what proves the tiers in Aura. Every step passes only on `mail__…`.
   1. After the update, the boot log has `mcp mounted server=mail`. If the VM holds an explicit `mail`
      disable from plans 1 and 2, the operator enables it on the MCP board first (Decision 20). The
      board lists `mail` among the governed recipes.

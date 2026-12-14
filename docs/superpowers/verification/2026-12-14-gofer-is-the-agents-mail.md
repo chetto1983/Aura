@@ -65,3 +65,69 @@ Gofer's state was read with a read-only SQLite open of its volume, from a throwa
   (`TestPurgeMailboxFailureResumes`); not run live.
 - An identity with an imported mail account: the test identity had none, so the deletion of
   `gofer_mailbox_credentials` rows was shown by the fork's tests only.
+
+## Task 2: Gofer's tools carry honest annotations, and `mail` is default-on (2026-12-14)
+
+### Build under test
+
+- **Gofer:** `ghcr.io/chetto1983/gofer:0.27.0-aura.7@sha256:7d36add7…e3b7`, fork commits `92268e8e`
+  (honest annotations and `TestMCPToolAnnotationsArePinned` over all 65 tools) and `0c978a36`
+  (`update_account` and `set_account_services` destructive and open-world, after the task review).
+- **Aura:** `d51038b8c` (`mail` default-on in the container and on the governance board),
+  `ee863d249` (the pin), `5ba771d1e` (the payload manifest). The operator asked Claude to apply the
+  update: the cockpit's "Aggiorna subito" at 11:44 UTC; finished 11:47:38, `aura` and `aura-gofer`
+  healthy.
+- **Disk:** 22 GB free after the pre-pull (67 GB root).
+
+### How it ran
+
+The operator's identity, in the cockpit's chat on the IP origin, in the operator's Chrome. Every
+call below was `mail__…`.
+
+1. **Mount.** The boot log has `mcp live mounted server=mail tools=65` at 11:47:31 with the stored
+   grant. The Governance board lists `mail · trusted_recipe · Integro · 65 strumenti · recipe:mail`.
+2. **Send.** "Send a mail from my Outlook account to my Gmail, subject `[aura-misura] prova card
+   Gofer`": `mail__send_message` raised the approval card (`rischio=destructive`). The call's
+   request, shown in the expanded tool row above the card, held the Outlook sender, the Gmail
+   recipient, the subject and the body. Approved once; Gofer answered `sent`; the copy reached
+   Gmail (in Spam).
+3. **Move to Trash.** The first phrasing ("sposta nel Cestino") made the model pick
+   `mail__delete_messages` (`message_ids` only, no `permanent`), which raised a card: declined.
+   Asked to use the move tool, `mail__move_messages` to Trash ran with no card.
+4. **Plain writes, no card:** `mail__move_messages` back to Sent and into a new folder,
+   `mail__create_folder` `[aura-misura]`, `mail__mark_messages` read, `mail__archive_messages`,
+   `mail__save_contact` (`Aura Misura Prova`, an `.invalid` address), `mail__set_account_color`
+   (red, then back to the original violet).
+5. **Gated, declined:** `mail__mark_folder_read` on the test folder; `mail__reply_to_message`. The
+   reply's request carried an explicit `recipients` array (the Gmail address), visible in the
+   expanded row: Decision 13's open item is closed, the consent can see who a reply goes to.
+6. **Cleanup, every card approved once:** `mail__delete_messages` 3168 and 3169 with `permanent`
+   (the Outlook copy and the Gmail copy, both `[aura-misura] prova card Gofer`, checked in Gofer's
+   store before approving; `updated: 2`); `mail__delete_contact` `4fb85c32…`;
+   `mail__delete_folder` (first to Trash, then `permanent`). Nothing `[aura-misura]` is left.
+
+Cards approved by Claude in this run: the send in step 2, and the five cleanup cards in step 6.
+
+### Findings
+
+- **The generic card names the arguments, not their values** (`argomenti: account_id, body, from,
+  subject, to`). The values are one click away in the tool row above it, but the card itself does
+  not show who a mail goes to. The shell already had this gap and got its own card on 2026-11-30;
+  for MCP tools the fix is generic (the card renders the call's arguments), and belongs to the
+  next plan, "No per-MCP code in Aura", not to Gofer.
+- **"Sposta nel Cestino" picked `delete_messages`.** Gofer's `delete_messages` moves to Trash
+  unless `permanent`, but its honest annotation is destructive, so the card appears. Moves are not
+  gated only when the model picks `move_messages`. The fix, if wanted, is Gofer's descriptions
+  (Decision 17): `move_messages` says it is the way to put mail in Trash.
+- **`update_account` and `set_account_services` stay gated** (review finding, operator's decision):
+  both can make Gofer sign in with the stored mailbox password to a host or URL the call names.
+- **No tool is "gated by its honest annotation" against its target:** `add_account` and
+  `subscribe_calendar` refuse a repeat with the same arguments, so they are idempotent plain writes.
+
+### What this does not prove
+
+- The tier of every one of the 65 tools in a running Aura: 12 were driven live; the rest rest on
+  the fork's pin test and the classifier's rules applied by hand.
+- `forward_message`, the calendar tools that email guests, `empty_folder`, `remove_account`: gated
+  by annotation, not called live.
+- An appliance whose `mail` row was explicitly disabled before this update: the lab VM had none.

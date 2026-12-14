@@ -915,6 +915,23 @@ call could happen three times. The operator chose the scheduled task's rule: aft
 changes state, refused or not, the failure is delivered and the row ends `dead_letter`. Not
 covered: a reclaimed lease (crash, restart, failed heartbeat or write) still runs it again.
 
+**Gofer's tools are tiered by the annotations Gofer declares, measured (prd.md §5, 2026-12-14).**
+Aura carries no table for the `mail` recipe: its one classifier reads each tool's MCP annotations
+(read-only → read; destructive → card; open-world and not idempotent → card; otherwise a plain
+write), and the fork pins all 65 tools' annotations in a test, so an upstream change fails there
+before an image exists. The tally is 17 reads, 19 behind a card (every tool that emails someone,
+every permanent delete, `mark_folder_read`, and `update_account` and `set_account_services`,
+which can make Gofer sign in with the stored mailbox password to a host or URL the call names), 29
+plain writes, moves to Trash included. `mail` is default-on in the appliance and on the governance
+board. On the lab VM, driven through the operator's chat: a send raised a card and was delivered
+once approved; moves, a new folder, mark-read, archive, a contact and an account colour ran with no
+card; folder-wide mark-read, a reply and permanent deletes raised cards. Evidence:
+`docs/superpowers/verification/2026-12-14-gofer-is-the-agents-mail.md`. This does not establish:
+the tier of the tools not called live (forward, the calendar tools that email guests,
+`empty_folder`, `remove_account`), or that the model picks `move_messages` for "move to Trash" (it
+picked `delete_messages` once, which raises a card). The generic card names a call's arguments but
+not their values; the values are in the tool row above it.
+
 ## 6. Model runtime and hot settings
 
 Provider, endpoint, model, supported reasoning settings, limits, credentials, loop
