@@ -183,11 +183,33 @@ func TestPrompt_FullToolSurfaceDoctrine(t *testing.T) {
 func TestPrompt_ChannelReminderIsAScheduledJob(t *testing.T) {
 	for _, needle := range []string{
 		"a reminder or message the operator wants at a later time",
-		"even when the request names WhatsApp, Telegram or email",
+		"even when the request names WhatsApp or Telegram",
 		"send now",
 	} {
 		if !strings.Contains(SystemPrompt, needle) {
 			t.Errorf("system prompt no longer routes a channel reminder to scheduling: missing %q", needle)
+		}
+	}
+}
+
+// TestPrompt_AMailForLaterIsAScheduledSend: mail is the agent's through the mail server
+// (plan 2026-12-14, decision 15). A mail at a later time is one send set to go out then, a
+// computed one a scheduled agent job, and the prompt says it in words. It names neither the
+// MCP tool nor its send_at argument: the prompt refers to a deferred family by capability, and
+// TestPromptCodeNamesExist refuses a code name no registered tool declares.
+func TestPrompt_AMailForLaterIsAScheduledSend(t *testing.T) {
+	for _, needle := range []string{
+		"A mail at a later time is not: it is one mail send now, set to go out at that time through the mail tool's own scheduled send",
+		"a mail whose content is computed when it goes out is a scheduled agent job that sends it",
+		"a mail for later is a mail send set to go out at that time",
+	} {
+		if !strings.Contains(SystemPrompt, needle) {
+			t.Errorf("system prompt does not route a mail for later to a scheduled send: missing %q", needle)
+		}
+	}
+	for _, stale := range []string{"mail__", "Telegram or email", "a message for later is a scheduling job"} {
+		if strings.Contains(SystemPrompt, stale) {
+			t.Errorf("system prompt still carries %q", stale)
 		}
 	}
 }

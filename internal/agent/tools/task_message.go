@@ -62,9 +62,12 @@ func (p messagePayload) recipeArgs() (json.RawMessage, error) {
 
 var errMessagePayload = errors.New("task schedule: a message needs channel whatsapp, a recipient and a text. Nothing was scheduled")
 
-// errMessageIsMail: a mail is Gofer's (plan 2026-12-14, decision 15). A fixed mail later is one
-// send the operator approves now and the mail server queues; a computed one is a job's own send.
-var errMessageIsMail = errors.New("task schedule: a mail is not a scheduled message. To send a fixed mail at a later time, send it now with the mail tool's send_at set to that time; a mail whose content is computed when it goes out is an agent_job whose run sends it. Nothing was scheduled")
+// mailLater is where a mail for later goes instead: a mail is Gofer's (plan 2026-12-14, decision
+// 15). A fixed mail later is one send the operator approves now and the mail server queues; a
+// computed one is a job's own send.
+const mailLater = "To send a fixed mail at a later time, send it now with the mail tool's send_at set to that time; a mail whose content is computed when it goes out is an agent_job whose run sends it"
+
+var errMessageIsMail = errors.New("task schedule: a mail is not a scheduled message. " + mailLater + ". Nothing was scheduled")
 
 // refuseMail is the mail refusal for a message whose payload names the email channel, the shape
 // rows stored before decision 15 still hold.

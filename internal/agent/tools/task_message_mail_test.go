@@ -45,6 +45,14 @@ func TestTaskNotifyEnumHasNoEmail(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), `notify "email" is not a delivery route`) || strings.Contains(err.Error(), "|email") {
 		t.Fatalf("notify=email = %v, want the not-a-route refusal naming the routes left", err)
 	}
+	for _, want := range []string{"send it now with the mail tool's send_at set to that time", "an agent_job whose run sends it"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("notify=email refusal %q gives no way forward: lacks %q", err, want)
+		}
+	}
+	if strings.Contains(err.Error(), "__") {
+		t.Errorf("notify=email refusal %q names an MCP tool", err)
+	}
 	if store.created.Kind != "" {
 		t.Fatalf("notify=email created %+v", store.created)
 	}

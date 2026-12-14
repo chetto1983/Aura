@@ -35,6 +35,10 @@ func TestEmailRouteMigrationConvertsRows(t *testing.T) {
 		{`SELECT status || '/' || coalesce(paused_reason, '') FROM aura.scheduler_tasks WHERE id = '` + seed.mailPaused + `'`, "cancelled/"},
 		{`SELECT status FROM aura.scheduler_tasks WHERE id = '` + seed.mailPending + `'`, "cancelled"},
 		{`SELECT status FROM aura.message_drafts WHERE scheduled_task_id = '` + seed.mailActive + `'`, "declined"},
+		{`SELECT status FROM aura.message_drafts WHERE scheduled_task_id = '` + seed.mailPending + `'`, "declined"},
+		{`SELECT status FROM aura.scheduler_tasks WHERE id = '` + seed.mailSending + `'`, "cancelled"},
+		// A claimed draft is sent, or is being: the migration leaves it as the cancel path does.
+		{`SELECT status FROM aura.message_drafts WHERE scheduled_task_id = '` + seed.mailSending + `'`, "dispatching"},
 		{`SELECT status FROM aura.scheduler_tasks WHERE id = '` + seed.whatsApp + `'`, "active"},
 		{`SELECT status FROM aura.message_drafts WHERE scheduled_task_id = '` + seed.whatsApp + `'`, "approved"},
 	} {
@@ -45,13 +49,13 @@ func TestEmailRouteMigrationConvertsRows(t *testing.T) {
 	}
 	emailRefused := func(refused bool) {
 		t.Helper()
-		for _, insert := range []string{
+		for _, setEmail := range []string{
 			`UPDATE aura.scheduler_tasks SET notify_route = 'email' WHERE id = '` + seed.reminder + `'`,
 			`UPDATE aura.pending_notifications SET notify_route = 'email' WHERE id = '` + seed.notification + `'`,
 			`UPDATE aura.identity_profiles SET default_notify = 'email' WHERE identity_id = '` + identityID + `'`,
 		} {
-			if _, err := admin.Exec(ctx, insert); (err != nil) != refused {
-				t.Errorf("%s: err = %v, want refused %v", insert, err, refused)
+			if _, err := admin.Exec(ctx, setEmail); (err != nil) != refused {
+				t.Errorf("%s: err = %v, want refused %v", setEmail, err, refused)
 			}
 		}
 	}
@@ -73,7 +77,7 @@ func TestEmailRouteMigrationConvertsRows(t *testing.T) {
 }
 
 type emailRouteSeed struct {
-	reminder, notification, mailActive, mailPaused, mailPending, whatsApp string
+	reminder, notification, mailActive, mailPaused, mailPending, mailSending, whatsApp string
 }
 
 func seedEmailRoutes(t *testing.T, ctx context.Context, admin *pgxpool.Pool, identityID string) emailRouteSeed {
@@ -95,15 +99,20 @@ func seedEmailRoutes(t *testing.T, ctx context.Context, admin *pgxpool.Pool, ide
 VALUES ($1, $2, 'at', $3, $4, $5, $6::jsonb, $7)`, id, kind, status, reason, route, payload, identityID)
 		return id
 	}
-	draft := func(taskID, call string) {
+	// A pending draft has no reviewed arguments yet; an approved or dispatching one has them, and a
+	// dispatching one its claim time (0134, 0155).
+	draft := func(taskID, call, status string) {
 		t.Helper()
 		sendAt := time.Now().Add(time.Hour)
 		exec(`INSERT INTO aura.message_drafts
 (identity_id, conversation_id, tool_call_id, recipe, tool_name, registered_tool_name, action,
  original_args, original_fingerprint, expires_at, scheduled_task_id, send_at, status,
- effective_args, effective_fingerprint)
+ effective_args, effective_fingerprint, dispatch_started_at)
 VALUES ($1, 'c', $2, 'recipe:whatsapp', 'send_message', 'wa__send_message', '', '{}', repeat('a', 64),
- $3, $4, $5, 'approved', '{}', repeat('b', 64))`, identityID, call, sendAt.Add(15*time.Minute), taskID, sendAt)
+ $3, $4, $5, $6::text,
+ CASE WHEN $6::text = 'pending' THEN NULL ELSE '{}'::jsonb END,
+ CASE WHEN $6::text = 'pending' THEN NULL ELSE repeat('b', 64) END,
+ CASE WHEN $6::text = 'dispatching' THEN now() END)`, identityID, call, sendAt.Add(15*time.Minute), taskID, sendAt, status)
 	}
 	const mail = `{"channel":"email","account":"acc-1","to":["someone@example.com"],"subject":"Hi","text":"Ciao"}`
 	s := emailRouteSeed{
@@ -111,10 +120,13 @@ VALUES ($1, 'c', $2, 'recipe:whatsapp', 'send_message', 'wa__send_message', '', 
 		mailActive:  task("message", "active", "none", mail),
 		mailPaused:  task("message", "paused", "none", mail),
 		mailPending: task("message", "pending_approval", "none", mail),
+		mailSending: task("message", "active", "none", mail),
 		whatsApp:    task("message", "active", "none", `{"channel":"whatsapp","recipient":"10000000000","text":"Ciao"}`),
 	}
-	draft(s.mailActive, "d-mail")
-	draft(s.whatsApp, "d-whatsapp")
+	draft(s.mailActive, "d-mail", "approved")
+	draft(s.mailPending, "d-mail-pending", "pending")
+	draft(s.mailSending, "d-mail-sending", "dispatching")
+	draft(s.whatsApp, "d-whatsapp", "approved")
 	run := uuid.NewString()
 	exec(`INSERT INTO aura.agent_job_runs (id, task_id, status) VALUES ($1, $2, 'failed')`, run, s.reminder)
 	s.notification = uuid.NewString()

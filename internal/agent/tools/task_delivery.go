@@ -31,7 +31,7 @@ func (t *TaskTool) resolveDelivery(ctx context.Context, a *taskArgs) (deliveryPl
 	// The JSON-schema enum is advisory: an OpenAI-compat provider may pass anything
 	// through. Reject it here, where the model can still correct itself.
 	if !cron.ValidNotifyRoute(a.Notify) {
-		return deliveryPlan{}, nil, fmt.Errorf("task schedule: notify %q is not a delivery route (want none|whatsapp|stdout|telegram)", a.Notify)
+		return deliveryPlan{}, nil, fmt.Errorf("task schedule: notify %q is not a delivery route (want none|whatsapp|stdout|telegram). %s", a.Notify, mailLater)
 	}
 	// Measured 2026-10-05: a whatsapp reminder with no recipient was accepted here, fired
 	// and reached nobody, while the model promised it "on your work number". A route that
