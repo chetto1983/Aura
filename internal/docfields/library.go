@@ -190,8 +190,8 @@ type scope struct {
 
 // libraryScope resolves the identity's client and the query's predicate, in the stored form once
 // the library is complete. A query is refused before any database is resolved. A content search
-// reads the passages here, once, or takes them from the identity's searches of the last minutes,
-// and the predicate names the documents it found.
+// reads the passages here, once, or takes them from the identity's searches of the last minutes
+// while its library has not changed, and the predicate names the documents it found.
 func (s *Store) libraryScope(ctx context.Context, identityID string, q ListQuery) (scope, error) {
 	params := map[string]any{}
 	where, err := arcadedb.FieldPredicate(q.Fields, params)
@@ -220,8 +220,12 @@ func (s *Store) libraryScope(ctx context.Context, identityID string, q ListQuery
 	if len(rows) == 0 {
 		return scope{client: c, where: "1 = 0", params: params}, nil
 	}
+	version, err := readLibraryVersion(ctx, c)
+	if err != nil {
+		return scope{}, err
+	}
 	phrase := lucenePhrase(q.Search)
-	hits, err := s.searches.hits(ctx, identityID, phrase, s.now(), func(ctx context.Context) (contentHits, error) {
+	hits, err := s.searches.hits(ctx, identityID, phrase, version, s.now(), func(ctx context.Context) (contentHits, error) {
 		return readContentHits(ctx, c, phrase)
 	})
 	if err != nil {

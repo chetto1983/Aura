@@ -15,6 +15,8 @@ import (
 
 var memoryStart = time.Date(2026, 12, 14, 10, 0, 0, 0, time.UTC)
 
+var libraryV1 = libraryVersion{passages: 3, latest: "2026-12-14 10:00:00.000"}
+
 // countingRead is a read that answers keys and counts how often it ran.
 func countingRead(keys ...string) (func(context.Context) (contentHits, error), *atomic.Int64) {
 	var reads atomic.Int64
@@ -34,7 +36,7 @@ func hitsOf(keys ...string) contentHits {
 
 func mustHits(t *testing.T, m *searchMemory, identity, phrase string, now time.Time, read func(context.Context) (contentHits, error)) contentHits {
 	t.Helper()
-	hits, err := m.hits(context.Background(), identity, phrase, now, read)
+	hits, err := m.hits(context.Background(), identity, phrase, libraryV1, now, read)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,6 +54,33 @@ func TestSearchMemoryKeepsAReadingForItsTTL(t *testing.T) {
 	mustHits(t, m, "id-1", `"valve"`, memoryStart.Add(5*time.Minute+time.Second), read)
 	if reads.Load() != 2 {
 		t.Fatalf("after the ttl: %d reads, want 2", reads.Load())
+	}
+}
+
+// TestSearchMemoryRereadsWhenTheLibraryChanges: a reading is kept for the library it was taken
+// from, so a document indexed meanwhile, which changes the version, is found at once.
+func TestSearchMemoryRereadsWhenTheLibraryChanges(t *testing.T) {
+	m := newSearchMemory(searchMemoryTTL, searchMemoryMaxKeys)
+	read, reads := countingRead("a")
+	at := func(version libraryVersion) {
+		t.Helper()
+		if _, err := m.hits(context.Background(), "id-1", `"valve"`, version, memoryStart, read); err != nil {
+			t.Fatal(err)
+		}
+	}
+	at(libraryV1)
+	at(libraryV1)
+	if reads.Load() != 1 {
+		t.Fatalf("same library: %d reads, want 1", reads.Load())
+	}
+	at(libraryVersion{passages: 4, latest: libraryV1.latest})
+	at(libraryVersion{passages: 4, latest: "2026-12-14 10:05:00.000"})
+	if reads.Load() != 3 {
+		t.Fatalf("after two changes: %d reads, want 3", reads.Load())
+	}
+	at(libraryVersion{passages: 4, latest: "2026-12-14 10:05:00.000"})
+	if reads.Load() != 3 || m.weight != 2 {
+		t.Fatalf("the changed library again: %d reads and weight %d, want 3 and one reading kept", reads.Load(), m.weight)
 	}
 }
 
@@ -94,7 +123,9 @@ func TestSearchMemoryReadsOnceForConcurrentCallers(t *testing.T) {
 	got := make([]contentHits, 20)
 	errs := make([]error, 20)
 	for i := range 20 {
-		wg.Go(func() { got[i], errs[i] = m.hits(context.Background(), "id-1", `"valve"`, memoryStart, read) })
+		wg.Go(func() {
+			got[i], errs[i] = m.hits(context.Background(), "id-1", `"valve"`, libraryV1, memoryStart, read)
+		})
 	}
 	for reads.Load() == 0 {
 		time.Sleep(time.Millisecond)
@@ -129,7 +160,7 @@ func TestSearchMemorySurvivesACancelledCaller(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	first := make(chan error, 1)
 	go func() {
-		_, err := m.hits(ctx, "id-1", `"valve"`, memoryStart, read)
+		_, err := m.hits(ctx, "id-1", `"valve"`, libraryV1, memoryStart, read)
 		first <- err
 	}()
 	<-started
@@ -143,7 +174,7 @@ func TestSearchMemorySurvivesACancelledCaller(t *testing.T) {
 	}
 	second := make(chan answer, 1)
 	go func() {
-		hits, err := m.hits(context.Background(), "id-1", `"valve"`, memoryStart, read)
+		hits, err := m.hits(context.Background(), "id-1", `"valve"`, libraryV1, memoryStart, read)
 		second <- answer{hits, err}
 	}()
 	time.Sleep(20 * time.Millisecond)
@@ -166,7 +197,7 @@ func TestSearchMemoryForgetsAFailedReading(t *testing.T) {
 		}
 		return hitsOf("a"), nil
 	}
-	if _, err := m.hits(context.Background(), "id-1", `"valve"`, memoryStart, read); !errors.Is(err, fault) {
+	if _, err := m.hits(context.Background(), "id-1", `"valve"`, libraryV1, memoryStart, read); !errors.Is(err, fault) {
 		t.Fatalf("got %v, want the fault", err)
 	}
 	if got := mustHits(t, m, "id-1", `"valve"`, memoryStart, read); !slices.Equal(got.keys, []string{"a"}) || reads.Load() != 2 {

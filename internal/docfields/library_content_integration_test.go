@@ -210,9 +210,12 @@ func TestContentSearchShowsOnlyTheRowsOwnPassage(t *testing.T) {
 	if _, err := s.List(ctx, id, q); err != nil {
 		t.Fatal(err)
 	}
+	// The passages trade documents and the library's version stays the same, so the memory still
+	// names each document by the passage that now belongs to the other.
 	for _, statement := range []string{
-		"DELETE FROM Passage WHERE source_key = 'chat/b.txt'",
-		"UPDATE Passage SET source_key = 'chat/b.txt' WHERE source_key = 'chat/a.txt'",
+		"UPDATE Passage SET source_key = 'chat/swap' WHERE source_key = 'chat/a.txt'",
+		"UPDATE Passage SET source_key = 'chat/a.txt' WHERE source_key = 'chat/b.txt'",
+		"UPDATE Passage SET source_key = 'chat/b.txt' WHERE source_key = 'chat/swap'",
 	} {
 		if _, err := c.Command(ctx, statement, nil); err != nil {
 			t.Fatal(err)
@@ -229,7 +232,7 @@ func TestContentSearchShowsOnlyTheRowsOwnPassage(t *testing.T) {
 		t.Errorf("a.txt match = %+v, want none: its passage now belongs to b.txt", m)
 	}
 	if m := r.Rows[1].Match; m != nil {
-		t.Errorf("b.txt match = %+v, want none: its remembered passage is gone", m)
+		t.Errorf("b.txt match = %+v, want none: its passage now belongs to a.txt", m)
 	}
 }
 

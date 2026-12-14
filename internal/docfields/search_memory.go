@@ -2,6 +2,7 @@ package docfields
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"sync"
 	"time"
@@ -12,7 +13,8 @@ import (
 const (
 	// searchMemoryTTL is how long a content search's documents are reused: a page turn, the
 	// neighbours and the counts of one search stop paying the 1-8 s of reading it (measured
-	// 2026-12-14 on 100,000 documents). A document ingested meanwhile shows up when it expires.
+	// 2026-12-14 on 100,000 documents). A document ingested meanwhile changes the library's
+	// version, which ends the reading at once.
 	searchMemoryTTL = 5 * time.Minute
 	// searchMemoryMaxKeys bounds the memory across every identity, each reading weighing its keys
 	// plus one, so a search that found nothing counts too: 70,550 keys took about 12 MB.
@@ -24,9 +26,17 @@ const (
 
 type searchKey struct{ identityID, phrase string }
 
+// libraryVersion is what the ingest changes in an identity's library: its passage count, and the
+// latest time a document was indexed. A document added, removed or indexed again moves it.
+type libraryVersion struct {
+	passages int64
+	latest   string
+}
+
 type searchEntry struct {
-	hits contentHits
-	at   time.Time
+	hits    contentHits
+	version libraryVersion
+	at      time.Time
 }
 
 // searchMemory keeps each identity's content search readings for its ttl, swept when it is
@@ -47,24 +57,27 @@ func newSearchMemory(ttl time.Duration, maxKeys int) *searchMemory {
 }
 
 // hits returns the reading of phrase for identityID, from memory while it is younger than the
-// ttl, otherwise from read, which runs once for concurrent callers. The reading does not stop
+// ttl and was taken from the same version of the library, otherwise from read, which runs once
+// for concurrent callers. The reading does not stop
 // when its caller gives up, so the request that replaced an abandoned one gets its answer; the
 // client's own timeout still bounds it. A failed reading is not kept.
-func (m *searchMemory) hits(ctx context.Context, identityID, phrase string, now time.Time,
+func (m *searchMemory) hits(ctx context.Context, identityID, phrase string, version libraryVersion, now time.Time,
 	read func(context.Context) (contentHits, error)) (contentHits, error) {
 	key := searchKey{identityID, phrase}
-	if hits, ok := m.recall(key, now); ok {
+	if hits, ok := m.recall(key, version, now); ok {
 		return hits, nil
 	}
-	// The identity is a UUID, so a NUL after it cannot be part of it.
-	done := m.reads.DoChan(identityID+"\x00"+phrase, func() (any, error) {
+	// Neither the identity, a UUID, nor the version holds a NUL, so the phrase after them is
+	// told apart even when it does.
+	flight := fmt.Sprintf("%s\x00%d\x00%s\x00%s", identityID, version.passages, version.latest, phrase)
+	done := m.reads.DoChan(flight, func() (any, error) {
 		// A flight that ended between the recall above and this one has kept its reading.
-		if hits, ok := m.recall(key, now); ok {
+		if hits, ok := m.recall(key, version, now); ok {
 			return hits, nil
 		}
 		hits, err := read(context.WithoutCancel(ctx))
 		if err == nil {
-			m.keep(key, hits, now)
+			m.keep(key, hits, version, now)
 		}
 		return hits, err
 	})
@@ -79,12 +92,12 @@ func (m *searchMemory) hits(ctx context.Context, identityID, phrase string, now 
 	}
 }
 
-func (m *searchMemory) recall(key searchKey, now time.Time) (contentHits, bool) {
+func (m *searchMemory) recall(key searchKey, version libraryVersion, now time.Time) (contentHits, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.sweep(now)
 	entry, ok := m.entries[key]
-	if !ok || m.expired(entry, now) {
+	if !ok || entry.version != version || m.expired(entry, now) {
 		return contentHits{}, false
 	}
 	return entry.hits, true
@@ -100,9 +113,10 @@ func (m *searchMemory) expired(entry searchEntry, now time.Time) bool {
 
 func weight(hits contentHits) int { return 1 + len(hits.keys) }
 
-// keep remembers a reading, dropping the oldest ones until the bound holds. A reading larger
-// than the bound, or under a phrase longer than searchMemoryMaxPhrase, is not kept.
-func (m *searchMemory) keep(key searchKey, hits contentHits, now time.Time) {
+// keep remembers a reading in place of the phrase's earlier one, dropping the oldest ones until
+// the bound holds. A reading larger than the bound, or under a phrase longer than
+// searchMemoryMaxPhrase, is not kept.
+func (m *searchMemory) keep(key searchKey, hits contentHits, version libraryVersion, now time.Time) {
 	if len(key.phrase) > searchMemoryMaxPhrase {
 		return
 	}
@@ -115,7 +129,7 @@ func (m *searchMemory) keep(key searchKey, hits contentHits, now time.Time) {
 	for m.weight+weight(hits) > m.maxKeys {
 		m.forget(m.order[0])
 	}
-	m.entries[key] = searchEntry{hits: hits, at: now}
+	m.entries[key] = searchEntry{hits: hits, version: version, at: now}
 	m.order = append(m.order, key)
 	m.weight += weight(hits)
 }
