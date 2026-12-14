@@ -190,6 +190,12 @@ the reading's time; that difference is the bench's, above. Aura's log held no li
 and no warning from the library. The 64 documents were moved to the bin and purged; the library,
 the phrase and the bin then counted 0.
 
+**After the final review** (`d2c17a526`: a passage counts only for the document it was asked for;
+a phrase over 256 bytes is not kept), on the lab VM over the API: 3 `[aura-misura]` documents, 2
+with the phrase. The search listed those 2, each with an excerpt from its own text, twice in a
+row; a 332-byte phrase answered 200 with nothing found, twice. Aura's log held no line with the
+phrase and no warning from the library. The documents were purged and the library counted 0.
+
 ## What this does not establish
 
 - A customer's library: the texts are English and synthetic, from one company, the labels are
