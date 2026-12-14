@@ -48,7 +48,7 @@ jobs:
         # Exports ACTIONS_CACHE_URL + ACTIONS_RUNTIME_TOKEN so goreleaser's raw
         # `docker buildx build --cache-to=type=gha` works (build-push-action does
         # this implicitly; goreleaser calls buildx directly so we set it here).
-        uses: crazy-max/ghaction-github-runtime@04d248b84655b509d8c44dc1d6f990c879747487 # v4
+        uses: crazy-max/ghaction-github-runtime@878d8b7a6623bf7103d29f99dc61bf060c1253a5 # v4
 
       - name: Log in to ghcr.io
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
