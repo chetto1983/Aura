@@ -28,7 +28,7 @@
     "sync:floors": "node scripts/sync-preflight-floors.mjs"
   },
   "dependencies": {
-    "@inquirer/prompts": "^8.7.0",
+    "@inquirer/prompts": "^9.0.0",
     "execa": "^10.0.1"
   },
   "devDependencies": {
