@@ -287,8 +287,9 @@ func (d *Deprovisioner) Deactivate(ctx context.Context, identityID string) error
 
 // Purge runs the symmetric reverse saga after the grace window: the OpenRouter key, then the
 // scheduled tasks with their runs and notifications, then the sandbox box, then the Gofer user
-// with its mailboxes, then conversations, then the memory database, then the Garage bucket+key, then the per-identity dirs, then the
-// aura identity (cascading grants + link + object-store row), then the Authula user. Journaled
+// with its mailboxes, then conversations, then the memory database, then the Garage
+// bucket+key, then the per-identity dirs, then the aura identity (cascading grants + link +
+// object-store row), then the Authula user. Journaled
 // (kind=deprovision), idempotent, and resumable — a re-run skips the steps the journal
 // marks done and re-runs the rest until the identity is fully removed with no orphans.
 func (d *Deprovisioner) Purge(ctx context.Context, target DeprovisionTarget) error {

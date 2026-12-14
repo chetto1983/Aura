@@ -30,6 +30,7 @@ package agui
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 
 	"github.com/google/uuid"
@@ -102,6 +103,7 @@ func (s *Server) handleRemoveIdentity(w http.ResponseWriter, r *http.Request) {
 			writeJSONStatus(w, http.StatusForbidden, map[string]string{"error": SanitizeString(err.Error())})
 			return
 		}
+		slog.Error("agui: identity removal failed", "identity_id", targetID, "err", sanitizeErr(err))
 		writeJSONStatus(w, http.StatusBadGateway, map[string]string{"error": "identity removal failed"})
 		return
 	}
