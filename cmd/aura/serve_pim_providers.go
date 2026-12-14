@@ -6,7 +6,6 @@ import (
 
 	"github.com/chetto1983/aura/internal/agui"
 	"github.com/chetto1983/aura/internal/pimprovider"
-	"github.com/chetto1983/aura/internal/sidecarurl"
 )
 
 func wirePIMProviderApps(ctx context.Context, server *agui.Server, chat *chatEnv) {
@@ -16,8 +15,7 @@ func wirePIMProviderApps(ctx context.Context, server *agui.Server, chat *chatEnv
 		return
 	}
 	server.SetPIMProviderApps(store)
-	// Gofer serves its instance routes under its web root, /MailClient.
-	gofer := pimprovider.NewGoferApps(sidecarurl.Gofer()+"/MailClient", chat.cfg.GoferAdminSecret)
+	gofer := goferInstanceClient(chat.cfg)
 	if gofer == nil {
 		return
 	}

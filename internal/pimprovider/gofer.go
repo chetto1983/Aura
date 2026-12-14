@@ -17,9 +17,10 @@ import (
 // goferSecretHeader carries AURA_GOFER_ADMIN_SECRET to Gofer's instance routes.
 const goferSecretHeader = "X-Gofer-Admin-Secret" // #nosec G101 -- a header name, not a credential.
 
-// GoferApps hands the admin-set provider apps to Gofer, which takes over the PIM's mail and
-// redeems the grants the PIM holds with the same clients (spec 2026-12-02-gofer-replaces-pim,
-// section 8). Gofer stores each app sealed and uses it from the next sign-in on.
+// GoferApps calls Gofer's instance routes. It hands the admin-set provider apps to Gofer, which
+// takes over the PIM's mail and redeems the grants the PIM holds with the same clients (spec
+// 2026-12-02-gofer-replaces-pim, section 8); Gofer stores each app sealed and uses it from the
+// next sign-in on. It also removes a removed identity's Gofer user (gofer_users.go).
 type GoferApps struct {
 	base       string
 	secret     string
@@ -53,23 +54,34 @@ func (g *GoferApps) Push(ctx context.Context, app App) error {
 	if err != nil {
 		return err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPut,
-		g.base+"/instance/providers/"+url.PathEscape(app.Provider), bytes.NewReader(body))
-	if err != nil {
-		return err
-	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set(goferSecretHeader, g.secret)
-	resp, err := g.client.Do(req)
+	status, err := g.call(ctx, http.MethodPut, "/instance/providers/"+url.PathEscape(app.Provider), body)
 	if err != nil {
 		return fmt.Errorf("pimprovider: hand the %s app to Gofer: %w", app.Provider, err)
 	}
-	defer func() { _ = resp.Body.Close() }()
-	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4<<10))
-	if resp.StatusCode != http.StatusNoContent {
-		return fmt.Errorf("pimprovider: Gofer answered %d to the %s app", resp.StatusCode, app.Provider)
+	if status != http.StatusNoContent {
+		return fmt.Errorf("pimprovider: Gofer answered %d to the %s app", status, app.Provider)
 	}
 	return nil
+}
+
+// call sends one request to Gofer's instance route at path, with the secret, and returns the
+// status. The answer's body is drained and dropped: the status is the contract.
+func (g *GoferApps) call(ctx context.Context, method, path string, body []byte) (int, error) {
+	req, err := http.NewRequestWithContext(ctx, method, g.base+path, bytes.NewReader(body))
+	if err != nil {
+		return 0, err
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	req.Header.Set(goferSecretHeader, g.secret)
+	resp, err := g.client.Do(req)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4<<10))
+	return resp.StatusCode, nil
 }
 
 type appReader interface {

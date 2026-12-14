@@ -408,6 +408,7 @@ func deprovisionDeps(chat *chatEnv) agui.DeprovisionDeps {
 		ObjectStore:    objProv,
 		Filesystem:     fsProv,
 		Sandbox:        sandboxPurgerFor(chat.sandboxRouter),
+		Mailboxes:      mailboxPurgerFor(chat.cfg),
 		OpenRouterKey:  revoker,
 		KeyDisabler:    openRouterKeyDisablerFor(chat),
 		IdentityDelete: auraLegAdapter{pool: chat.pool},

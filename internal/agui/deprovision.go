@@ -16,12 +16,13 @@ import (
 // tasks, stamp deactivated_at + a grace-window purge_after) and retains the data for a grace
 // window; Purge runs AFTER the grace window and tears down every plane the provisioning saga
 // built, in reverse order — the OpenRouter key (plan 02-06, CRED-08), the scheduled tasks, the
-// sandbox box, conversations, memory, the Garage bucket/key, the per-identity dirs, then the
-// aura identity row and the Authula user. Every step is journaled on
+// sandbox box, the Gofer user with its mailboxes, conversations, memory, the Garage bucket/key,
+// the per-identity dirs, then the aura identity row and the Authula user. Every step is journaled on
 // aura.provisioning_saga with kind='deprovision' (migration 0028) and is idempotent
 // (Delete/Deny by-id 404=success, RemoveAll, FK-cascade delete), so an interrupted purge
 // re-runs and converges to a fully-removed identity with NO orphaned Authula user, Garage
-// bucket, :User graph edge, per-identity directory, or live OpenRouter key (T-36-08-I).
+// bucket, :User graph edge, per-identity directory, Gofer user, or live OpenRouter key
+// (T-36-08-I).
 //
 // Like the provisioning saga, every teardown is a narrow consumer-side port so the agui
 // package stays free of the concrete stores; the composition root wires the adapters and
@@ -157,6 +158,15 @@ type IdentityDeleter interface {
 	DeleteIdentity(ctx context.Context, identityName string) error
 }
 
+// MailboxPurger deletes the identity's Gofer user: its mailboxes, its per-user store and its
+// sealed provider credentials, and keeps Gofer from importing that identity's accounts again.
+// Gofer answers once the deletion is durable and finishes it on its own, after a restart too, so
+// a success means "under way", not "gone". Idempotent: an identity with no Gofer user is a
+// success. The provider-side grants are untouched: the PIM still holds the same ones.
+type MailboxPurger interface {
+	PurgeMailboxes(ctx context.Context, identityID string) error
+}
+
 // AuthulaUserDeleter removes the Authula user (the account cascades) — the reverse of Leg B.
 // Idempotent.
 type AuthulaUserDeleter interface {
@@ -177,6 +187,7 @@ type DeprovisionDeps struct {
 	ObjectStore    ObjectStoreProvisioner
 	Filesystem     FilesystemProvisioner
 	Sandbox        SandboxPurger
+	Mailboxes      MailboxPurger
 	OpenRouterKey  OpenRouterKeyRevoker
 	KeyDisabler    OpenRouterKeyDisabler
 	IdentityDelete IdentityDeleter
@@ -275,8 +286,8 @@ func (d *Deprovisioner) Deactivate(ctx context.Context, identityID string) error
 }
 
 // Purge runs the symmetric reverse saga after the grace window: the OpenRouter key, then the
-// scheduled tasks with their runs and notifications, then the sandbox box, then conversations,
-// then the memory database, then the Garage bucket+key, then the per-identity dirs, then the
+// scheduled tasks with their runs and notifications, then the sandbox box, then the Gofer user
+// with its mailboxes, then conversations, then the memory database, then the Garage bucket+key, then the per-identity dirs, then the
 // aura identity (cascading grants + link + object-store row), then the Authula user. Journaled
 // (kind=deprovision), idempotent, and resumable — a re-run skips the steps the journal
 // marks done and re-runs the rest until the identity is fully removed with no orphans.
@@ -337,6 +348,15 @@ func (d *Deprovisioner) Purge(ctx context.Context, target DeprovisionTarget) err
 	if d.deps.Sandbox != nil {
 		if err := run.step(ctx, sagaStepSandbox, func(ctx context.Context) error {
 			return d.deps.Sandbox.DestroySandbox(ctx, target.IdentityID)
+		}); err != nil {
+			return err
+		}
+	}
+	// Right after the box, the last thing that could still act as the identity: its mail goes
+	// before its own data, so a refusal here stops the saga while everything is still findable.
+	if d.deps.Mailboxes != nil {
+		if err := run.step(ctx, sagaStepMailboxes, func(ctx context.Context) error {
+			return d.deps.Mailboxes.PurgeMailboxes(ctx, target.IdentityID)
 		}); err != nil {
 			return err
 		}

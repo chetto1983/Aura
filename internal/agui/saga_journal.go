@@ -53,6 +53,7 @@ const (
 	sagaStepObjectStore    = "objectstore"
 	sagaStepDirs           = "dirs"
 	sagaStepSandbox        = "sandbox"
+	sagaStepMailboxes      = "mailboxes"
 	sagaStepIdentityRow    = "identity_row"
 	sagaStepAuthula        = "authula"
 	// The credit leg both sagas share (plan 02-06): forward, mint and journal the
