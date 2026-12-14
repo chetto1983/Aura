@@ -438,3 +438,43 @@ Plan: `docs/superpowers/plans/2026-12-13-outlook-sends-over-smtp.md`.
 
 - A category on a work or school account, or on an account whose grant lacks `MailboxSettings.ReadWrite`. There, the consent would have to be raised on the refused operation, and that path was not exercised.
 - How long the poll interval is under load, or IDLE with more than one owner online.
+
+## The plan's closing run (2026-12-14)
+
+### Build under test
+
+- **Gofer:** `v0.27.0-aura.5` (`28b53e13`).
+- **Aura:** `ff3e2b952`, on the lab VM after its 07:17 UTC reboot. An update (`8cc1acf8f`) was waiting and was not applied.
+
+### How it ran
+
+- **Browser:** the operator's own Chrome, driven by the agent through Claude in Chrome, by LAN address and through the tunnel. Each crawl read the page's `performance` resource and navigation entries after clicking through Inbox, Sent, Archive, Starred, a message, compose, contacts and calendar, and on the LAN address also the settings.
+- **Second identity:** with the operator's word, a test identity was created for this run through the cockpit's "Crea identità" wizard. The operator typed its password and security answer and enrolled its TOTP; the agent then used its session on the LAN address.
+
+### Measurements
+
+| Check | Result |
+|---|---|
+| 1. Sign-in | The operator's session opened Posta by LAN address and through the tunnel. |
+| 2. The three accounts | Posta lists the IMAP account, Gmail and Outlook, each with its folders, plus the local folders. |
+| 3. Escape crawl, LAN address | 93 requests, all under `/MailClient/`. |
+| 4. Escape crawl, tunnel | 94 requests. One was outside `/MailClient/`: Cloudflare's injected `email-decode.min.js`, as on 2026-12-11. No `__cf_email__` element was left. |
+| 5. Signing out locks Posta | After "Disconnetti" on the tunnel, the cockpit showed `/login`, and `/MailClient/`, an inbox, `/MailClient/api/accounts` and a message each answered `401` with no mail in the body. |
+| 6. A second identity sees none of the first's mail | Gofer created a user of its own for the test identity on its first visit, with its own store: one local account, 0 messages. The operator's store kept its 4 accounts and 3118 messages. With the test identity's session, the operator's message (`/MailClient/email/{id}` and its source) answered `404`. Inbox, Outlook and Gmail folders opened by their real ids listed 0 messages and named none of the operator's accounts; contacts, calendar, settings and `/MailClient/api/accounts` carried none of the operator's data. |
+| 7. The Microsoft account reads with no action | Covered by Task 6a (measurement 10, the agent) and Task 6b (sends, categories, IDLE). No new action was needed today. |
+
+### Findings
+
+- **The VM's disk filled up during the run.** The updater had pre-pulled about 10 GB of images for the waiting update, and the 57 GB disk reached 100%. ArcadeDB then could not create the first attempt's memory database (`No space left on device`), the onboarding saga stopped at "memory provision" and rolled back cleanly (no identity row, no database directory left), and Postgres restarted. 6.5 GB of images no container used, plus 0.36 GB of journal, were removed, and every container came back healthy. The disk is too small for an update that pulls before it frees; this goes in the ledger.
+- **The cockpit's old "Posta e calendario" panel** under Impostazioni still says the PIM's accounts are not configured. It goes with the PIM's retirement.
+
+### Verdict
+
+Plan 2 is closed. The mail lives inside the cockpit under `/MailClient/`, signed in by the cockpit's session, for the three accounts the operator uses, and a second identity sees none of the first's mail.
+
+### What this does not prove
+
+- Isolation when the second identity links its own external mailbox. It had only Gofer's local folders.
+- Isolation through Aura's agent: the test identity's agent was not asked to read mail.
+- Writes made with another identity's message ids (label, delete). Only reads were tried.
+- More than two identities, or two identities online at the same time.

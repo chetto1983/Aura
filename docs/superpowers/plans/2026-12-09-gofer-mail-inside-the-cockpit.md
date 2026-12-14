@@ -574,21 +574,21 @@ So the task is two slices, each checked on the VM:
 
 Does not prove: a work or school account, a tenant that requires an admin's consent, or any write.
 
-- [ ] **Step 1: Measure.** The Microsoft account imported by Task 4:
+- [x] **Step 1: Measure.** The Microsoft account imported by Task 4:
   - does its refresh succeed with Aura's client and tenant;
   - do Gofer's refreshes stay inside `granted_scopes` (the PIM never asked for `MailboxSettings.ReadWrite` or IMAP);
   - does device code for a new account use the pushed public client (`outlook.com` = `consumers`, memory `reference_microsoft_personal_account_needs_consumers`)?
 
   If all three hold, there is no code; go to Step 3.
-- [ ] **Step 2: Only if Step 1 found a gap.** A failing test, then the fix: refresh asks only for the granted scopes, and a feature whose scope is missing reads as "needs permission", as in Task 5. Then commit, tag, pin, push.
-- [ ] **Step 3: Live.**
+- [x] **Step 2: Only if Step 1 found a gap.** A failing test, then the fix: refresh asks only for the granted scopes, and a feature whose scope is missing reads as "needs permission", as in Task 5. Then commit, tag, pin, push.
+- [x] **Step 3: Live.**
   1. The operator's Microsoft 365 account reads mail and calendar in Posta with no action, and the agent reads it.
   2. The closing run, by IP and through the tunnel:
      - sign-in;
      - the three accounts;
      - the escape crawl;
      - signing out locks Posta;
-     - a second existing identity, named by the operator, sees none of the first's mail.
+     - a second identity sees none of the first's mail (the operator chose a test identity created for the run, 2026-12-14).
   3. Write the verification file's verdict and its "what this does not prove" section, and record the measurements in prd.md §13.
   4. Stop.
 
