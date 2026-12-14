@@ -3185,6 +3185,24 @@ What this does not establish:
 - a word found in most of the library: "thanks" (70,550 keys) still costs 4.5 s for the page and
   its counts.
 
+**2026-12-14, the content search reads once and remembers for five minutes, measured.**
+`libraryScope` reads the passages once per request. Every statement filters by the keys found, and
+each row's passage is read by record id (`d6e7db224`). The `Store` keeps each identity's reading of
+a phrase for five minutes, at most 200,000 keys in all. Concurrent requests share one reading,
+which a cancelled request does not abort (`dcd29bbbe`, `777a9a267`). Measured on the same 100,000
+documents, every answer was equal before and after. With the reading remembered, the next page,
+the neighbours on the page, the total and "select all" take 0.4-1.1 s instead of 10-13 s for "the
+customer" (8,230 documents), and 1.4-4.4 s instead of 11-23 s for "next steps" (24,069). The first
+search of a phrase still costs its reading: 10-14 s for those two. Twenty requests at once for one
+phrase finished in 18-21 s instead of 58-61 s. On the lab VM, a search over 64 documents was paged
+through three pages and its neighbours walked across a page edge.
+
+What this does not establish:
+- that a very common word gets fast: with 62,135 documents found, "thanks" still takes 5-14 s per
+  remembered step, and 43-55 s for the neighbours by place, because the key list itself costs;
+- more than one Aura process: the memory lives in the process;
+- the first request's wait on the lab VM: 64 documents are read in milliseconds there.
+
 ## 12. Workspace, shell and web
 
 Tools and artifact delivery resolve the persistent working root consistently. Sandbox
