@@ -29,8 +29,9 @@ var (
 
 // Store reads and writes one identity's document fields at a time.
 type Store struct {
-	tenants arcadedb.TenantClientResolver
-	now     func() time.Time
+	tenants  arcadedb.TenantClientResolver
+	now      func() time.Time
+	searches *searchMemory
 
 	mu      sync.Mutex
 	ensured map[string]schemaState
@@ -49,7 +50,8 @@ const (
 
 // New builds a Store over the tenant resolver. It performs no I/O.
 func New(tenants arcadedb.TenantClientResolver) *Store {
-	return &Store{tenants: tenants, now: func() time.Time { return time.Now().UTC() }, ensured: map[string]schemaState{}}
+	return &Store{tenants: tenants, now: func() time.Time { return time.Now().UTC() },
+		searches: newSearchMemory(searchMemoryTTL, searchMemoryMaxKeys), ensured: map[string]schemaState{}}
 }
 
 // client resolves the identity's database and prepares it: the types once, then the triggers,

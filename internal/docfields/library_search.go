@@ -103,7 +103,7 @@ type PassageMatch struct {
 // contentHits is one reading of a content search: the documents holding the phrase, by key, each
 // with the record id of its best passage.
 type contentHits struct {
-	keys []string          // in the order of each document's best passage
+	keys []string
 	best map[string]string // source_key → @rid of its best passage
 }
 
@@ -112,11 +112,11 @@ type contentHits struct {
 const contentHitsStatement = "SELECT @rid AS rid, source_key FROM Passage " +
 	"WHERE SEARCH_INDEX('Passage[text]', :content_search) = true ORDER BY $score DESC, @rid"
 
-// readContentHits searches the passages for the phrase once. The rows, counts and neighbours of a
-// request then filter by the keys it found: a sub-query would search again in every statement,
-// 2 to 5 times per request (measured 2026-12-14 on 100,000 documents).
+// readContentHits searches the passages once for phrase, a query lucenePhrase wrote. The rows,
+// counts and neighbours of a request then filter by the keys it found: a sub-query would search
+// again in every statement, 2 to 5 times per request (measured 2026-12-14 on 100,000 documents).
 func readContentHits(ctx context.Context, c *arcadedb.Client, phrase string) (contentHits, error) {
-	rows, err := c.Query(ctx, contentHitsStatement, map[string]any{"content_search": lucenePhrase(phrase)})
+	rows, err := c.Query(ctx, contentHitsStatement, map[string]any{"content_search": phrase})
 	if err != nil {
 		return contentHits{}, fmt.Errorf("search the passages: %w", err)
 	}
@@ -142,6 +142,9 @@ func withMatches(ctx context.Context, c *arcadedb.Client, rows []DocumentRow, hi
 		if rid, ok := hits.best[row.SourceKey]; ok {
 			rids = append(rids, rid)
 		}
+	}
+	if len(rids) == 0 {
+		return nil
 	}
 	passages, err := c.Query(ctx, "SELECT source_key, text, ordinal, char_start, char_end FROM Passage WHERE @rid IN :rids",
 		map[string]any{"rids": rids})

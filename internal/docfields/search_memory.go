@@ -1,0 +1,128 @@
+package docfields
+
+import (
+	"context"
+	"slices"
+	"sync"
+	"time"
+
+	"golang.org/x/sync/singleflight"
+)
+
+const (
+	// searchMemoryTTL is how long a content search's documents are reused: a page turn, the
+	// neighbours and the counts of one search stop paying the 1-8 s of reading it (measured
+	// 2026-12-14 on 100,000 documents). A document ingested meanwhile shows up when it expires.
+	searchMemoryTTL = 5 * time.Minute
+	// searchMemoryMaxKeys bounds the memory across every identity: 70,550 keys took about 12 MB.
+	searchMemoryMaxKeys = 200_000
+)
+
+type searchKey struct{ identityID, phrase string }
+
+type searchEntry struct {
+	hits contentHits
+	at   time.Time
+}
+
+// searchMemory keeps each identity's content search readings for its ttl, swept when it is
+// touched (as internal/skills/loader.go does), so it runs no goroutine of its own.
+type searchMemory struct {
+	ttl     time.Duration
+	maxKeys int
+
+	mu      sync.Mutex
+	entries map[searchKey]searchEntry
+	order   []searchKey // oldest first
+	keys    int         // the keys every entry holds
+	reads   singleflight.Group
+}
+
+func newSearchMemory(ttl time.Duration, maxKeys int) *searchMemory {
+	return &searchMemory{ttl: ttl, maxKeys: maxKeys, entries: map[searchKey]searchEntry{}}
+}
+
+// hits returns the reading of phrase for identityID, from memory while it is younger than the
+// ttl, otherwise from read, which runs once for concurrent callers. The reading does not stop
+// when its caller gives up, so the request that replaced an abandoned one gets its answer; the
+// client's own timeout still bounds it. A failed reading is not kept.
+func (m *searchMemory) hits(ctx context.Context, identityID, phrase string, now time.Time,
+	read func(context.Context) (contentHits, error)) (contentHits, error) {
+	key := searchKey{identityID, phrase}
+	if hits, ok := m.recall(key, now); ok {
+		return hits, nil
+	}
+	// The identity is a UUID, so a NUL after it cannot be part of it.
+	done := m.reads.DoChan(identityID+"\x00"+phrase, func() (any, error) {
+		// A flight that ended between the recall above and this one has kept its reading.
+		if hits, ok := m.recall(key, now); ok {
+			return hits, nil
+		}
+		hits, err := read(context.WithoutCancel(ctx))
+		if err == nil {
+			m.keep(key, hits, now)
+		}
+		return hits, err
+	})
+	select {
+	case <-ctx.Done():
+		return contentHits{}, ctx.Err()
+	case answer := <-done:
+		if answer.Err != nil {
+			return contentHits{}, answer.Err
+		}
+		return answer.Val.(contentHits), nil
+	}
+}
+
+func (m *searchMemory) recall(key searchKey, now time.Time) (contentHits, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.sweep(now)
+	entry, ok := m.entries[key]
+	if !ok || m.expired(entry, now) {
+		return contentHits{}, false
+	}
+	return entry.hits, true
+}
+
+// expired is a reading no longer younger than the ttl. The entries are swept from the oldest
+// kept, so one kept later with an earlier clock is checked on its own too.
+func (m *searchMemory) expired(entry searchEntry, now time.Time) bool {
+	return now.Sub(entry.at) >= m.ttl
+}
+
+// keep remembers a reading, dropping the oldest ones until the bound holds. A reading larger
+// than the bound is not kept.
+func (m *searchMemory) keep(key searchKey, hits contentHits, now time.Time) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.forget(key)
+	if len(hits.keys) > m.maxKeys {
+		return
+	}
+	for m.keys+len(hits.keys) > m.maxKeys {
+		m.forget(m.order[0])
+	}
+	m.entries[key] = searchEntry{hits: hits, at: now}
+	m.order = append(m.order, key)
+	m.keys += len(hits.keys)
+}
+
+// sweep forgets the readings older than the ttl. Caller holds m.mu.
+func (m *searchMemory) sweep(now time.Time) {
+	for len(m.order) > 0 && m.expired(m.entries[m.order[0]], now) {
+		m.forget(m.order[0])
+	}
+}
+
+// forget drops one reading, if it is kept. Caller holds m.mu.
+func (m *searchMemory) forget(key searchKey) {
+	entry, ok := m.entries[key]
+	if !ok {
+		return
+	}
+	delete(m.entries, key)
+	m.order = slices.DeleteFunc(m.order, func(k searchKey) bool { return k == key })
+	m.keys -= len(entry.hits.keys)
+}

@@ -16,6 +16,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/chetto1983/aura/internal/arcadedb"
 )
@@ -75,10 +76,14 @@ func TestContentSearchReadsTheIndexOnce(t *testing.T) {
 	for i, key := range []string{"chat/a.txt", "chat/b.txt", "chat/c.txt"} {
 		indexDocument(t, c, key, "2026-12-14 10:0"+string(rune('0'+i))+":00.000", "the valve leaks at the flange")
 	}
+	// Each request comes a ttl after the last, so none finds the search remembered.
+	at := memoryStart
+	s.now = func() time.Time { return at }
+	fresh := func() { at = at.Add(searchMemoryTTL); searches.Store(0) }
 	q := ListQuery{Search: "valve leaks", SearchMode: "content", Fields: arcadedb.FieldFilter{IncludeUnreviewed: true}}
 	for _, mode := range []CountMode{CountFacets, CountTotal, CountOnly, CountNone} {
 		q.Counts = mode
-		searches.Store(0)
+		fresh()
 		if _, err := s.List(ctx, id, q); err != nil {
 			t.Fatal(err)
 		}
@@ -87,19 +92,26 @@ func TestContentSearchReadsTheIndexOnce(t *testing.T) {
 		}
 	}
 	q.Counts, q.Offset, q.Limit = CountFacets, 40, 1 // a page it is not on: found by its own place
-	searches.Store(0)
+	fresh()
 	if _, err := s.Neighbors(ctx, id, docID("chat/b.txt"), q); err != nil {
 		t.Fatal(err)
 	}
 	if n := searches.Load(); n != 1 {
 		t.Errorf("Neighbors searched the index %d times, want 1", n)
 	}
-	searches.Store(0)
+	fresh()
 	if _, err := s.Select(ctx, id, q, nil); err != nil {
 		t.Fatal(err)
 	}
 	if n := searches.Load(); n != 1 {
 		t.Errorf("Select searched the index %d times, want 1", n)
+	}
+	searches.Store(0)
+	if _, err := s.List(ctx, id, q); err != nil {
+		t.Fatal(err)
+	}
+	if n := searches.Load(); n != 0 {
+		t.Errorf("a List within the ttl searched the index %d times, want 0", n)
 	}
 }
 
@@ -177,6 +189,8 @@ func TestContentSearchCountsWhatItLists(t *testing.T) {
 		t.Errorf("quoted phrase found %v", keysOf(r.Rows))
 	}
 	indexDocument(t, c, "chat/e.txt", "2026-12-14 10:09:00.000", `a 5" "pipe \ dn50 è here`)
+	// A document ingested while the search is remembered shows up once it expires.
+	s.now = func() time.Time { return time.Now().UTC().Add(searchMemoryTTL) }
 	if r, err = s.List(ctx, id, ListQuery{Search: `5" "pipe \ dn50 è`, SearchMode: "content"}); err != nil {
 		t.Fatal(err)
 	}
