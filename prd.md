@@ -4793,6 +4793,28 @@ This does not prove:
 
 Evidence: `docs/superpowers/verification/2026-12-09-gofer-mail-inside-the-cockpit.md` (Task 6b).
 
+**The mail inside the cockpit is closed, measured (prd.md §13, 2026-12-14).** Gofer
+`0.27.0-aura.5` serves Posta under `/MailClient/`, signed in by the cockpit's session.
+- **Measured on the lab VM**, by LAN address and through the tunnel:
+  - the IMAP, Gmail and Outlook accounts open in Posta;
+  - every request a crawl of Posta made stayed under `/MailClient/`, except Cloudflare's injected
+    email decoder;
+  - signing out of the cockpit turns every Posta path into `401`;
+  - a second identity gets a Gofer user and store of its own, and the first identity's message
+    ids answer `404` or list nothing;
+  - the widened Outlook grant creates categories through Graph with no new consent.
+- **IMAP IDLE runs only while the owner has Posta open**: upstream's managed mode polls everyone
+  else. With Posta closed, a message reached Posta, and so Aura, 3 min 42 s after it was sent.
+- **Posta cannot delete or rename an Outlook category**; only Gmail labels have those actions.
+
+This does not prove:
+- isolation when the second identity links its own external mailbox, or through its agent;
+- writes made with another identity's message ids;
+- more than two identities, or both online at once.
+
+Evidence: `docs/superpowers/verification/2026-12-09-gofer-mail-inside-the-cockpit.md` (the
+closing run).
+
 **Files in the CRM, measured before any design (prd.md §13, 2026-12-10).** Measured on the local
 stack, Relaticle 3.14.1 with its files on Garage, as Carla and the operator, through Relaticle's MCP
 with two measurement tokens that were then deleted.
