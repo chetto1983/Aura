@@ -32,7 +32,7 @@ var craftRecipeActions = map[string]map[string]mcpActionClass{
 		[]string{"doc_open", "doc_save", "doc_close", "doc_combine", "doc_split", "edit_undo", "command_run",
 			"command_batch", "tool_call"}),
 	mcp.CraftRecipeSource("photocraft"): craftActions(
-		[]string{"command_list", "doc_inspect", "doc_render_preview", "render_preview", "session_list", "jobs_list"},
+		[]string{"agent_folders", "command_list", "doc_inspect", "render_preview", "session_list", "jobs_list"},
 		[]string{"command_batch", "command_run", "doc_close", "doc_export", "doc_export_data_sets", "doc_export_layers",
 			"doc_import_data_sets", "doc_new", "doc_open", "doc_place", "doc_replace_smart_object", "doc_save",
 			"doc_select", "jobs_cancel"}),

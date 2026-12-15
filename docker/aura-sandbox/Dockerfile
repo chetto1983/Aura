@@ -257,9 +257,9 @@ RUN set -eu; \
     craft deckcraft 0.20.0 deckcraft-0.20.0 \
         3ba276cb994b598aa20dfc3d32aaa39a025deeac59aeaba2c55c120b07d920c8 \
         f0a66c96490484d99cdcd1c2079ee378551e45171f12e1e54beb3b8387b8fea4; \
-    craft photocraft 0.23.1 photocraft-0.23.1 \
-        4383aef67a07cc370ad250a6ed60015205d3e6c463faf3ff4b0f67b8178ccfc8 \
-        fcc81c38ae62c72fa9f4fd1ec3d18396493ba261662792d6995cc35905ce71d2; \
+    craft photocraft 0.24.6 photocraft-0.24.6 \
+        b4fe2594df1481a3c24348ecfaab2611e8594f757373b70975f5802635a27859 \
+        329099cdee20a8bb7938d80e80cf1d19c0b70be1ba359d653aaeb598bad44e7f; \
     craft filmcraft 0.17.1 filmcraft-0.17.1 \
         397ae9fece559b37863b4b076af46a63b6e4387c35f781709e4efad14fe71ebe \
         225d6d815fad8cdfb720b5ce382196b60edd6ee10a9216660bcdabb28beaaa95

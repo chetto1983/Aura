@@ -27,4 +27,3 @@ A Smart Object's contents: `photocraft__doc_replace_smart_object {path, layer?}`
 ## Limits (measured 2026-10-18, PhotoCraft 0.10.0, early alpha; the round trip re-run 2026-10-29 on 0.17.0)
 
 - About 1 s for a resize and an adjustment of a 19-megapixel photo, about 330 MB of memory.
-- The `ui_*` and `control_call` tools need a desktop app and fail here.

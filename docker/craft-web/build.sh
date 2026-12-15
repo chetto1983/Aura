@@ -5,10 +5,10 @@
 #   build.sh <app> <tag> <commit> <out>
 #
 # The release tag's source, checked against its commit, plus <app>.patch beside this script: what
-# the app lacks upstream (the `?host=parent` bridge the cockpit opens and saves files through, the
-# browser's language), and the ArtCraft marks the brand terms (docs/brand/LICENSE-brand.txt
-# upstream) keep out of a modified build. The tools come from PATH (trunk, wasm-bindgen, wasm-opt,
-# pinned by the Dockerfile), never downloaded here.
+# the app lacks upstream (the `?host=parent` bridge the cockpit opens and saves files through), and
+# the ArtCraft marks the brand terms (docs/brand/LICENSE-brand.txt upstream) keep out of a modified
+# build. The tools come from PATH (trunk, wasm-opt, and wasm-bindgen, pinned by the Dockerfile once
+# per version), never downloaded here.
 set -eu
 
 app=$1 tag=$2 commit=$3 out=$4
@@ -38,6 +38,16 @@ fi
 if [ -d "$catalogs" ]; then
     find "$catalogs" -name '*.tsv' -exec sed -i '/artcraft/Id' {} +
 fi
+
+# trunk and cargo xtask need the wasm-bindgen CLI of exactly the version the app's Cargo.lock names.
+# The image keeps one per version under /opt/wasm-bindgen; a version it lacks fails here, not in a
+# schema-mismatch error from deep inside the build.
+bindgen=$(awk '$0 == "name = \"wasm-bindgen\"" { getline; gsub(/[^0-9.]/, "", $3); print $3; exit }' "$src/Cargo.lock")
+if [ ! -x "/opt/wasm-bindgen/$bindgen/wasm-bindgen" ]; then
+    echo "craft-web: $app $tag locks wasm-bindgen '$bindgen', which the image does not carry" >&2
+    exit 1
+fi
+PATH=/opt/wasm-bindgen/$bindgen:$PATH
 
 export CARGO_TARGET_DIR="$work/target"
 if [ "$app" = filmcraft ]; then

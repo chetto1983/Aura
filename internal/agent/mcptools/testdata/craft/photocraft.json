@@ -1,5 +1,22 @@
 [
  {
+  "name": "agent_folders",
+  "title": "Agent folders",
+  "description": "Where this app opens and saves files for agents. Put files the app should open in read_folder (or a folder below it) and find what it saves in write_folder. Both are usually the app's agent folder in Documents/ArtCraft/Agents; the person may have set others. null means the app has no such folder now. Paths passed to other tools may be relative to these folders.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {},
+   "type": "object"
+  },
+  "annotations": {
+   "title": "Agent folders",
+   "readOnlyHint": true,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false
+  }
+ },
+ {
   "name": "command_batch",
   "title": "Command batch",
   "description": "Run several engine commands in one call, in order (fewer round trips). Returns {completed, failed, results:[{ok, result|error}]}; stops at the first error unless stop_on_error is false. Not an atomic transaction: earlier successful steps stay applied (no rollback).",
@@ -18,7 +35,7 @@
        },
        "params": {
         "default": null,
-        "description": "Command parameters as a JSON object (see the `params` doc in `command_list`)."
+        "description": "Command parameters as a JSON object (see `command_list` with this id for the `params` doc)."
        },
        "wait": {
         "default": null,
@@ -61,11 +78,19 @@
  {
   "name": "command_list",
   "title": "Command list",
-  "description": "List engine commands. Returns a JSON array (no wrapper object) of {id, label, menu: [path], shortcut: string|null, params: doc string, enabled: bool, disabledReason: string|null, needsDocument: bool}. `disabledReason` says why a command is off (null when enabled); `needsDocument` is true when it is off because no document is open: create or open one first (doc_new, doc_open).",
+  "description": "Discover engine commands with {\"compact\": true} for rows with id, label and enabled. Pass {\"id\": \"command.id\"} for one exact command's full row, including its params doc and disabled reason. All modes return a bare JSON array. Full rows (the default) have id, label, menu, shortcut, params, enabled, disabledReason and needsDocument. A lookup with no matching command returns an empty array. When needsDocument is true, open or create one with doc_open or doc_new.",
   "inputSchema": {
    "$schema": "https://json-schema.org/draft/2020-12/schema",
    "additionalProperties": false,
    "properties": {
+    "compact": {
+     "default": null,
+     "description": "Return only id, label and current enabled state for each matching command.",
+     "type": [
+      "boolean",
+      "null"
+     ]
+    },
     "enabled_only": {
      "default": null,
      "description": "Only commands that can run right now.",
@@ -77,6 +102,14 @@
     "filter": {
      "default": null,
      "description": "Only commands whose id, label or keywords contain this text (case-insensitive).",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "id": {
+     "default": null,
+     "description": "Only the command with this exact id. Omit `compact` to include its parameter docs and disabled reason.",
      "type": [
       "string",
       "null"
@@ -107,7 +140,7 @@
     },
     "params": {
      "default": null,
-     "description": "Command parameters as a JSON object (see the `params` doc in `command_list`)."
+     "description": "Command parameters as a JSON object (see `command_list` with this id for the `params` doc)."
     },
     "wait": {
      "default": null,
@@ -125,35 +158,6 @@
   },
   "annotations": {
    "title": "Command run",
-   "readOnlyHint": false,
-   "destructiveHint": true,
-   "idempotentHint": false,
-   "openWorldHint": false
-  }
- },
- {
-  "name": "control_call",
-  "title": "Control call",
-  "description": "Bridge mode: call any control-protocol method (docs/control-protocol.md) with raw params.",
-  "inputSchema": {
-   "$schema": "https://json-schema.org/draft/2020-12/schema",
-   "additionalProperties": false,
-   "properties": {
-    "method": {
-     "description": "Any control-protocol method, e.g. `ui.dialog.open`.",
-     "type": "string"
-    },
-    "params": {
-     "default": null
-    }
-   },
-   "required": [
-    "method"
-   ],
-   "type": "object"
-  },
-  "annotations": {
-   "title": "Control call",
    "readOnlyHint": false,
    "destructiveHint": true,
    "idempotentHint": false,
@@ -332,7 +336,7 @@
  {
   "name": "doc_export_data_sets",
   "title": "Doc export data sets",
-  "description": "Export every data set of the document as its own flattened file beneath the write root (the capability-scoped Export Data Sets). The batch is planned first, so colliding filenames are refused before any file is written.",
+  "description": "Export every data set of the document as its own file (a layered PSD unless `format` names another) beneath the write root (the capability-scoped Export Data Sets). The batch is planned first, so colliding filenames are refused before any file is written.",
   "inputSchema": {
    "$schema": "https://json-schema.org/draft/2020-12/schema",
    "additionalProperties": false,
@@ -352,9 +356,17 @@
      "description": "Directory beneath the configured automation write root: relative (forward slashes) or absolute.",
      "type": "string"
     },
+    "extension": {
+     "default": null,
+     "description": "File extension of the written PSDs: `.psd` (default) or `.PSD`.",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
     "format": {
      "default": null,
-     "description": "Export format (default png).",
+     "description": "Format name (default `psd`, a layered PSD); another bare name such as `png`, `jpg` or `psb` writes each data set in that format, as Save As writes it.",
      "type": [
       "string",
       "null"
@@ -395,7 +407,7 @@
  {
   "name": "doc_export_layers",
   "title": "Doc export layers",
-  "description": "Export top-level layers as files (groups merged). Returns files and skipped: [{layer, name, reason}] for hidden layers (visible_only) and adjustments with no pixels of their own. Workspace exports resolve beneath the write root, also return count of written files, and reject existing files instead of overwriting them. Trusted-local/bridge exports use the engine command's file access policy.",
+  "description": "Export each layer as a file; groups are walked (a group gets no file, each layer in it does, named <prefix>_<group index>s_<index>_<name>). Returns files and skipped: [{layer, name, reason}] for hidden layers (visible_only, including the layers of a hidden group) and adjustments with no pixels of their own. Workspace exports resolve beneath the write root, also return count of written files, and reject existing files instead of overwriting them. Trusted-local exports use the engine command's file access policy.",
   "inputSchema": {
    "$schema": "https://json-schema.org/draft/2020-12/schema",
    "additionalProperties": false,
@@ -716,45 +728,6 @@
   }
  },
  {
-  "name": "doc_render_preview",
-  "title": "Doc render preview",
-  "description": "Render the flattened document and return it as a PNG image (bridge mode: window screenshot).",
-  "inputSchema": {
-   "$schema": "https://json-schema.org/draft/2020-12/schema",
-   "additionalProperties": false,
-   "properties": {
-    "index": {
-     "default": null,
-     "description": "Headless mode only: document index (default: the active document).\nBridge previews capture the app window and reject `index`.",
-     "format": "uint",
-     "minimum": 0,
-     "type": [
-      "integer",
-      "null"
-     ]
-    },
-    "max_side": {
-     "default": null,
-     "description": "Longest side of a headless preview (default 1024, maximum 2048).\nZero requests full size within that ceiling. Bridge mode returns the window screenshot.",
-     "format": "uint32",
-     "minimum": 0,
-     "type": [
-      "integer",
-      "null"
-     ]
-    }
-   },
-   "type": "object"
-  },
-  "annotations": {
-   "title": "Doc render preview",
-   "readOnlyHint": true,
-   "destructiveHint": false,
-   "idempotentHint": true,
-   "openWorldHint": false
-  }
- },
- {
   "name": "doc_replace_smart_object",
   "title": "Doc replace smart object",
   "description": "Replace a Smart Object's contents with the file at `path` beneath the read root, keeping its transform and filters (the capability-scoped Replace Contents). `layer` is the Smart Object's id or name (default: the active layer).",
@@ -1010,7 +983,7 @@
  {
   "name": "render_preview",
   "title": "Render preview",
-  "description": "Render a bounded flattened PNG preview (bridge mode: app window screenshot).",
+  "description": "Render the flattened document and return it as a PNG image (bridge mode: window screenshot).",
   "inputSchema": {
    "$schema": "https://json-schema.org/draft/2020-12/schema",
    "additionalProperties": false,
@@ -1060,208 +1033,6 @@
    "readOnlyHint": true,
    "destructiveHint": false,
    "idempotentHint": true,
-   "openWorldHint": false
-  }
- },
- {
-  "name": "ui_inspect",
-  "title": "Ui inspect",
-  "description": "Bridge mode: full UI state of the live app (tool, panels, views, dialogs, windows). For the menu tree, call `control_call` with method `ui.menu.list`.",
-  "inputSchema": {
-   "additionalProperties": false,
-   "properties": {},
-   "type": "object"
-  },
-  "annotations": {
-   "title": "Ui inspect",
-   "readOnlyHint": true,
-   "destructiveHint": false,
-   "idempotentHint": true,
-   "openWorldHint": false
-  }
- },
- {
-  "name": "ui_menu_invoke",
-  "title": "Ui menu invoke",
-  "description": "Bridge mode: activate a menu item by id.",
-  "inputSchema": {
-   "$schema": "https://json-schema.org/draft/2020-12/schema",
-   "additionalProperties": false,
-   "properties": {
-    "id": {
-     "description": "Menu item / command id.",
-     "type": "string"
-    }
-   },
-   "required": [
-    "id"
-   ],
-   "type": "object"
-  },
-  "annotations": {
-   "title": "Ui menu invoke",
-   "readOnlyHint": false,
-   "destructiveHint": true,
-   "idempotentHint": false,
-   "openWorldHint": false
-  }
- },
- {
-  "name": "ui_pointer",
-  "title": "Ui pointer",
-  "description": "Bridge mode: send pointer events (document coordinates) to the active tool; with a Color Picker open they sample the image into it instead.",
-  "inputSchema": {
-   "$schema": "https://json-schema.org/draft/2020-12/schema",
-   "additionalProperties": false,
-   "properties": {
-    "button": {
-     "default": null,
-     "description": "Mouse button: `left` (default), or `right` / `secondary`: with the Move tool or\n`{\"command\":true}` it opens the canvas layer menu, with a painting tool the Brush Preset\npicker.",
-     "type": [
-      "string",
-      "null"
-     ]
-    },
-    "events": {
-     "description": "Events in document coordinates: `[{\"kind\":\"down|move|up\",\"x\":..,\"y\":..,\"pressure\":..}]`.",
-     "items": {
-      "description": "One `ui_pointer` event, for the tool schema only: events are forwarded to `ui.pointer` as JSON.",
-      "properties": {
-       "kind": {
-        "anyOf": [
-         {
-          "enum": [
-           "down",
-           "move",
-           "up"
-          ],
-          "type": "string"
-         },
-         {
-          "type": "null"
-         }
-        ],
-        "description": "`down`, `move` (default) or `up`."
-       },
-       "pressure": {
-        "description": "Pen pressure 0..1 (default 1).",
-        "format": "double",
-        "type": [
-         "number",
-         "null"
-        ]
-       },
-       "rotation": {
-        "description": "A simulated pen's barrel rotation.",
-        "format": "double",
-        "type": [
-         "number",
-         "null"
-        ]
-       },
-       "tiltX": {
-        "description": "A simulated pen's tilt, as a stylus reports it.",
-        "format": "double",
-        "type": [
-         "number",
-         "null"
-        ]
-       },
-       "tiltY": {
-        "format": "double",
-        "type": [
-         "number",
-         "null"
-        ]
-       },
-       "x": {
-        "description": "Document x in pixels.",
-        "format": "double",
-        "type": "number"
-       },
-       "y": {
-        "description": "Document y in pixels.",
-        "format": "double",
-        "type": "number"
-       }
-      },
-      "required": [
-       "x",
-       "y"
-      ],
-      "type": "object"
-     },
-     "type": "array"
-    },
-    "modifiers": {
-     "default": null,
-     "description": "Modifier keys, e.g. `{\"shift\":true}` (also `alt`, `command`, `ctrl`, `space`)."
-    }
-   },
-   "required": [
-    "events"
-   ],
-   "type": "object"
-  },
-  "annotations": {
-   "title": "Ui pointer",
-   "readOnlyHint": false,
-   "destructiveHint": true,
-   "idempotentHint": false,
-   "openWorldHint": false
-  }
- },
- {
-  "name": "ui_screenshot",
-  "title": "Ui screenshot",
-  "description": "Bridge mode: screenshot of the live app window as PNG.",
-  "inputSchema": {
-   "$schema": "https://json-schema.org/draft/2020-12/schema",
-   "additionalProperties": false,
-   "properties": {
-    "max_side": {
-     "default": null,
-     "description": "Downscale the window screenshot to this longest side (maximum 2048).\nOmit or pass zero to keep the original size.",
-     "format": "uint32",
-     "minimum": 0,
-     "type": [
-      "integer",
-      "null"
-     ]
-    }
-   },
-   "type": "object"
-  },
-  "annotations": {
-   "title": "Ui screenshot",
-   "readOnlyHint": true,
-   "destructiveHint": false,
-   "idempotentHint": true,
-   "openWorldHint": false
-  }
- },
- {
-  "name": "ui_set",
-  "title": "Ui set",
-  "description": "Bridge mode: change UI state (tool, panels, dock, zoom, center, fit, theme, brush settings; see `fields`). Unknown fields are an error.",
-  "inputSchema": {
-   "$schema": "https://json-schema.org/draft/2020-12/schema",
-   "additionalProperties": false,
-   "properties": {
-    "fields": {
-     "description": "Fields for the control method `ui.set`: tool, moveShowTransform (bool, the Move tool's\nShow Transform Controls option), panels, dock, dockTabs, dockWidth, colorPanel\n({background: bool} picks which swatch the Color panel edits), maskTarget,\nvectorMaskTarget, filterMaskTarget (paint the active smart object's filter mask), selectionMode, zoom, center, rotation (view angle in degrees), fit, theme (pro, proMedium, studio,\nstudioLight, classic, solarizedDark, adwaita, adwaitaDark, breezeLight, breezeDark, softLight, softDark), brushSection, brushTab,\nbrushesView, brushPicker ([x, y] opens the Brush Preset picker there, null closes it),\nbrushPickerName, brushPickerStroke, brushPickerTip (the picker card's parts, at least one\non), brushPickerScale (the picker footer's card-scale slider, 0.15 to 2, 1 the standard),\nbrushSize, gradientBlendMode\n(a blend mode name, for the Gradient tool), gradientClassic (bool), eyedropperSampleSize\n(\"point\" or 1, 3, 5, 11, 31, 51, 101), eyedropperSample (current, currentAndBelow, all,\nallNoAdjustments, currentAndBelowNoAdjustments), eyedropperRing (bool), cropOverlay (thirds,\ngrid, diagonal, triangle, goldenRatio, goldenSpiral), cropOverlayShow (auto, always, never),\ncropOverlayOrientation (0..3), cropShield (an object patching show_cropped_area, enabled,\ncolor (\"matchCanvas\" or \"custom\"), custom_color ([r, g, b]), opacity (0..100),\nauto_adjust, classic_mode and auto_center_preview), cropFill (background or contentAware,\nthe Crop tool's Fill), penMode (path or shape, the Pen tools' mode), penPathOp (newLayer,\ncombine, subtract, intersect or exclude: how the next Pen path joins the selected shape\nlayer or path), shapeStroke (an object patching width, align, cap, join, miterLimit,\ndashes, dashOffset and opacity; null disables the stroke). Shape stroke fields use\n`shape.edit` names and units; colour comes from `tools.setColors`. frameShape (rectangle,\nellipse, triangle, polygon or custom: the Frame tool's shape), frameSides (3..100, the\npolygon's sides), frameTarget (frame, content or both: what the selected frame's handles\nedit). camTransformOnDrop (bool,\nthe Content-Aware Move tool's Transform On Drop). tileGrid (bool, a developer overlay of the\nactive layer's storage tiles). layerFilter (an object patching by (\"kind\", \"name\", \"effect\",\n\"mode\", \"attribute\", \"color\", \"smartObject\" or \"artboard\", which lists the artboards that\nhold the selected layers), kinds (a list of layer kinds), name (matches part of the layer\nname), effect (\"bevelEmboss\", \"stroke\", \"innerShadow\", \"innerGlow\", \"satin\", \"overlay\",\n\"outerGlow\" or \"dropShadow\"), mode (a blend mode name), attribute (\"visible\", \"locked\",\n\"empty\", \"linked\", \"clipped\", \"layerMask\", \"vectorMask\", \"layerEffects\",\n\"advancedBlending\", or \"notVisible\" \u2026 \"noAdvancedBlending\"), color (a layer colour label,\nor \"none\") and smart (a list of \"linked\", \"missing\" and \"embedded\") for the Layers panel\nfilter). strokeTrace (true, false, \"stderr\" or \"off\": the stroke latency trace at runtime; a\nCSV file is set at launch with --stroke-trace, not over this channel). updatesOpen (bool,\nthe Help \u203a Check for Updates window).\nhistogramPanel (an object patching view (\"compact\", \"expanded\" or \"allChannels\"), channel\n(\"composite\", \"red\", \"green\", \"blue\", \"cyan\", \"magenta\", \"yellow\", \"black\", \"a\", \"b\",\n\"luminosity\" or \"colors\"), showChannelsInColor, showStatistics and source (\"entireImage\",\n\"selectedLayer\" or \"adjustmentComposite\") for the Histogram panel), histogramRange ([from,\nto] levels 0..255 whose Count and Percentile the panel shows, or null) and histogramRefresh\n(true: an Uncached Refresh); `ui.inspect` reports them and the statistics under\n`histogram`. Other fields are an error."
-    }
-   },
-   "required": [
-    "fields"
-   ],
-   "type": "object"
-  },
-  "annotations": {
-   "title": "Ui set",
-   "readOnlyHint": false,
-   "destructiveHint": true,
-   "idempotentHint": false,
    "openWorldHint": false
   }
  }

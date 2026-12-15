@@ -30,9 +30,6 @@ var hiddenTools = map[string][]string{
 	mcp.CraftRecipeSource("filmcraft"): {
 		"ui_click", "ui_control", "ui_drag", "ui_elements", "ui_inspect", "ui_key", "ui_screenshot", "ui_type",
 	},
-	mcp.CraftRecipeSource("photocraft"): {
-		"control_call", "ui_inspect", "ui_menu_invoke", "ui_pointer", "ui_screenshot", "ui_set",
-	},
 	mcp.SourceRecipeCRM: crmEmailTools,
 	mcpmanager.BrowserRecipeSource: {
 		"agent_browser_flow_list", "agent_browser_flow_run", "agent_browser_flow_save", "agent_browser_flow_steps",

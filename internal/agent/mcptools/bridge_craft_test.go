@@ -41,7 +41,7 @@ func toolNames(tools []*sdkmcp.Tool) []string {
 // hidden name must still be a tool of the pinned version: one renamed by an upgrade fails here instead of
 // reaching the agent.
 func TestCraftDesktopOnlyToolsAreLeftOut(t *testing.T) {
-	want := map[string]int{"deckcraft": 2, "filmcraft": 8, "gridcraft": 1, "pdfcraft": 0, "photocraft": 6, "wordcraft": 4}
+	want := map[string]int{"deckcraft": 2, "filmcraft": 8, "gridcraft": 1, "pdfcraft": 0, "photocraft": 0, "wordcraft": 4}
 	total := 0
 	for _, server := range mcp.CraftServers {
 		source := mcp.CraftRecipeSource(server)
@@ -63,8 +63,8 @@ func TestCraftDesktopOnlyToolsAreLeftOut(t *testing.T) {
 		}
 		total += len(hidden)
 	}
-	if total != 21 {
-		t.Errorf("hidden %d tools, want 21", total)
+	if total != 15 {
+		t.Errorf("hidden %d tools, want 15", total)
 	}
 }
 

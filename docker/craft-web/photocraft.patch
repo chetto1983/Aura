@@ -1,8 +1,8 @@
 diff --git a/apps/photocraft-web/Cargo.toml b/apps/photocraft-web/Cargo.toml
-index 7054d67..12ee82c 100644
+index 8171db5..a275018 100644
 --- a/apps/photocraft-web/Cargo.toml
 +++ b/apps/photocraft-web/Cargo.toml
-@@ -35,7 +35,7 @@ rfd = { workspace = true }
+@@ -36,7 +36,7 @@ rfd = { workspace = true }
  wasm-bindgen = "0.2"
  wasm-bindgen-futures = "0.4"
  js-sys = "0.3"
@@ -10,7 +10,7 @@ index 7054d67..12ee82c 100644
 +web-sys = { version = "0.3", features = ["Window", "Document", "Element", "HtmlElement", "HtmlCanvasElement", "DomRect", "HtmlAnchorElement", "Blob", "BlobPropertyBag", "Url", "Location", "CssStyleDeclaration", "Storage", "Event", "EventTarget", "MouseEvent", "PointerEvent", "BeforeUnloadEvent", "AbortController", "AbortSignal", "DomException", "Response", "IdbFactory", "IdbOpenDbRequest", "IdbDatabase", "IdbRequest", "IdbTransaction", "IdbTransactionMode", "IdbObjectStore", "IdbCursor", "IdbCursorWithValue", "RequestInit", "RequestMode", "Navigator", "ErrorEvent", "PromiseRejectionEvent", "MessageEvent", "UrlSearchParams"] }
  
  [dev-dependencies]
- serde_json = { workspace = true }
+ photocraft-paint = { workspace = true }
 diff --git a/apps/photocraft-web/src/host.rs b/apps/photocraft-web/src/host.rs
 new file mode 100644
 index 0000000..f17c650
@@ -188,10 +188,10 @@ index 6084619..23b4b4e 100644
  mod diagnostics;
  
 diff --git a/apps/photocraft-web/src/web.rs b/apps/photocraft-web/src/web.rs
-index 5f6b71e..7375378 100644
+index fe25657..9255a78 100644
 --- a/apps/photocraft-web/src/web.rs
 +++ b/apps/photocraft-web/src/web.rs
-@@ -82,6 +82,10 @@ pub fn start() {
+@@ -84,6 +84,10 @@ pub fn start() {
              }
          };
          let pen_target = canvas.clone();
@@ -202,28 +202,32 @@ index 5f6b71e..7375378 100644
          let runner = eframe::WebRunner::new();
          // After the runner's own panic handler, so the message is kept and the runner's handler
          // still runs (a panic aborts the module).
-@@ -102,7 +106,11 @@ pub fn start() {
-                     let (session, warnings) = crate::preset_bridge::session(presets.clone());
+@@ -105,6 +109,9 @@ pub fn start() {
                      preset_warnings.extend(warnings);
                      let drag = listen_drag(&pen_target);
--                    let mut app = PhotocraftApp::new(session, services(inbox.clone(), place_inbox.clone(), drag_pos_service(pen_target.clone(), drag)));
-+                    let mut services = services(inbox.clone(), place_inbox.clone(), drag_pos_service(pen_target.clone(), drag));
+                     let mut services = services(inbox.clone(), place_inbox.clone(), drag_pos_service(pen_target.clone(), drag));
 +                    if let Some(bridge) = &app_bridge {
 +                        bridge.connect(&mut services, cc.egui_ctx.clone());
 +                    }
-+                    let mut app = PhotocraftApp::new(session, services);
-                     if !preset_warnings.is_empty() {
-                         photocraft_ui_egui::notices::post(&mut app, i18n::t("Some brush presets could not be loaded"), preset_warnings, true, None);
-                     }
-@@ -116,10 +124,16 @@ pub fn start() {
+                     let mut initial = Some(load_initial_preferences(&presets, database.is_some() && !session.actions().list.actions().is_empty()));
+                     services.load_prefs = Some(Box::new(move || initial.take().unwrap_or_else(stored_preferences)));
+                     let mut app = PhotocraftApp::with_context(cc.egui_ctx.clone(), session, services);
+@@ -127,6 +134,9 @@ pub fn start() {
                      }
                      let unsaved = Arc::new(AtomicBool::new(false));
                      guard_unload(unsaved.clone());
--                    Ok(Box::new(WebShell { app, inbox, place_inbox, unsaved, served, database, presets, ui_language: "" }))
 +                    if let Some(bridge) = &app_bridge {
 +                        bridge.post_ready();
 +                    }
-+                    Ok(Box::new(WebShell { app, inbox, place_inbox, unsaved, served, database, presets, ui_language: "", bridge: app_bridge }))
+                     Ok(Box::new(WebShell {
+                         app,
+                         inbox,
+@@ -138,10 +148,14 @@ pub fn start() {
+                         ui_language: "",
+                         actions_revision,
+                         prefs_revision: None,
++                        bridge: app_bridge,
+                     }))
                  }),
              )
              .await;
@@ -233,7 +237,7 @@ index 5f6b71e..7375378 100644
          if let Some(el) = document.get_element_by_id("photocraft_loading") {
              match result {
                  Ok(()) => el.remove(),
-@@ -278,6 +292,10 @@ fn query() -> String {
+@@ -300,6 +314,10 @@ fn query() -> String {
      web_sys::window().and_then(|w| w.location().search().ok()).unwrap_or_default()
  }
  
@@ -244,8 +248,8 @@ index 5f6b71e..7375378 100644
  /// Reads the served font manifest, if the host has one, and lists its families in the font menus.
  fn load_font_manifest(served: Served, ctx: egui::Context) {
      wasm_bindgen_futures::spawn_local(async move {
-@@ -353,6 +371,8 @@ struct WebShell {
-     presets: crate::preset_bridge::Bridge,
+@@ -383,6 +401,8 @@ struct WebShell {
+     prefs_revision: Option<u64>,
      /// The interface language whose served script font was last asked for.
      ui_language: &'static str,
 +    /// The framing page's bridge, in host mode.
@@ -253,7 +257,7 @@ index 5f6b71e..7375378 100644
  }
  
  impl WebShell {
-@@ -464,6 +484,9 @@ impl eframe::App for WebShell {
+@@ -505,6 +525,9 @@ impl eframe::App for WebShell {
              });
          }
          self.serve_fonts(ctx);
@@ -262,24 +266,24 @@ index 5f6b71e..7375378 100644
 +        }
          self.app.logic_frame(ctx, frame);
          self.save_presets(ctx);
-         self.app.finish_type_reset_logic(ctx);
-@@ -495,6 +518,9 @@ impl eframe::App for WebShell {
+     }
+@@ -554,6 +577,9 @@ impl eframe::App for WebShell {
          }
          self.app.ui_frame(ui, frame);
          self.save_presets(ui.ctx());
 +        if let Some(bridge) = &self.bridge {
 +            bridge.sync(&self.app);
 +        }
-         self.app.finish_type_reset_pass(ui.ctx());
      }
  }
-diff --git a/crates/engine/src/shell_commands.rs b/crates/engine/src/shell_commands.rs
-index 7aaf58f..97632ed 100644
---- a/crates/engine/src/shell_commands.rs
-+++ b/crates/engine/src/shell_commands.rs
-@@ -93,9 +93,9 @@ pub const SHELL_COMMANDS: &[(&str, &str, &[&str], Option<&str>)] = &[
-     ("window.theme.softLight", "Soft", &["Window", "Theme", "Light Theme"], None),
-     ("window.theme.system", "Sync with system", &["Window", "Theme"], None),
+ 
+diff --git a/crates/engine-core/src/shell_commands.rs b/crates/engine-core/src/shell_commands.rs
+index 1ebc43d..a7a439f 100644
+--- a/crates/engine-core/src/shell_commands.rs
++++ b/crates/engine-core/src/shell_commands.rs
+@@ -82,9 +82,9 @@ pub const SHELL_COMMANDS: &[(&str, &str, &[&str], Option<&str>)] = &[
+     ("window.nextDocument", "Next Document", &[], Some("Ctrl+Tab")),
+     ("window.previousDocument", "Previous Document", &[], Some("Ctrl+Shift+Tab")),
      ("edit.search", "Search…", &["Edit"], Some("Cmd+F")),
 -    ("help.discord", "Join the ArtCraft Discord…", &["Help"], None),
 +    ("help.discord", "Join the PhotoCraft Discord…", &["Help"], None),
@@ -288,92 +292,47 @@ index 7aaf58f..97632ed 100644
 +    ("help.artcraftWebsite", "Crafting Apps Website", &["Help"], None),
      ("help.github", "PhotoCraft on GitHub", &["Help"], None),
      ("help.reportIssue", "Report an Issue…", &["Help"], None),
-     ("help.systemInfo", "System Info…", &["Help"], None),
-diff --git a/crates/ui-egui/Cargo.toml b/crates/ui-egui/Cargo.toml
-index 10b1838..6bdffd0 100644
---- a/crates/ui-egui/Cargo.toml
-+++ b/crates/ui-egui/Cargo.toml
-@@ -58,6 +58,10 @@ rayon = { workspace = true }
- # Safe native UI-language APIs (Windows/macOS); no subprocess or web dependency.
- sys-locale = "=0.3.2"
- 
-+[target.'cfg(target_arch = "wasm32")'.dependencies]
-+# The browser's UI languages (`navigator.languages`) for Auto.
-+sys-locale = { version = "=0.3.2", features = ["js"] }
-+
- # Installed RAM for the GPU memory budget (`gpu_canvas::physical_memory`) and the user's decimal
- # symbol (`i18n::decimal_separator`, a registry read): the safe binding the desktop app already
- # uses, pinned to the same version.
-diff --git a/crates/ui-egui/src/dialogs.rs b/crates/ui-egui/src/dialogs.rs
-index 43a219c..6f34f3d 100644
---- a/crates/ui-egui/src/dialogs.rs
-+++ b/crates/ui-egui/src/dialogs.rs
-@@ -841,6 +841,7 @@ fn about_tab_body(app: &mut PhotocraftApp, ui: &mut egui::Ui, tab: &str) {
-         "models" => crate::credits::models_ui(ui),
-         _ => {
-             ui.label(tl!("PhotoCraft — an open-source, native image editor written in Rust."));
-+            ui.label(tl!("This build is modified to open and save files inside Aura; it is based on PhotoCraft by the ArtCraft team."));
-             ui.label(crate::i18n::fmt(tl!("Version {version}"), &[("version", &photocraft_engine::build_info::long_version())]));
-             ui.add_space(12.0);
-             ui.vertical_centered(|ui| {
-diff --git a/crates/ui-egui/src/i18n/system.rs b/crates/ui-egui/src/i18n/system.rs
-index fc8b9ba..91e0fd6 100644
---- a/crates/ui-egui/src/i18n/system.rs
-+++ b/crates/ui-egui/src/i18n/system.rs
-@@ -1,10 +1,9 @@
--//! Native UI-language preferences, queried once without subprocesses or registry parsing.
-+//! The system's UI-language preferences (the browser's on the web), queried once without
-+//! subprocesses or registry parsing.
- 
- use super::{Lang, lang_from_tag};
- 
--#[cfg(not(target_arch = "wasm32"))]
- const MAX_SYSTEM_TAGS: usize = 64;
--#[cfg(not(target_arch = "wasm32"))]
- const MAX_SYSTEM_TAG_BYTES: usize = 128;
- 
- /// Resolve Auto against the current registry. Cache the OS's tags, rather than a language,
-@@ -26,7 +25,6 @@ fn resolve(tags: &[String]) -> Lang {
-     tags.iter().find_map(|tag| lang_from_tag(tag)).unwrap_or(Lang::EN)
- }
- 
--#[cfg(not(target_arch = "wasm32"))]
- fn bounded_tags(tags: impl IntoIterator<Item = String>) -> Vec<String> {
-     tags.into_iter()
-         .take(MAX_SYSTEM_TAGS)
-@@ -52,9 +50,10 @@ fn detect_system_tags() -> Vec<String> {
-     std::panic::catch_unwind(|| bounded_tags(sys_locale::get_locales())).unwrap_or_default()
- }
- 
-+/// The browser's languages in its order (`navigator.languages`, through sys-locale's `js` feature).
- #[cfg(all(not(test), target_arch = "wasm32"))]
- fn detect_system_tags() -> Vec<String> {
--    Vec::new()
-+    bounded_tags(sys_locale::get_locales())
- }
- 
- /// The decimal separator of the system's number format (Windows: Region › Decimal symbol), when it
-diff --git a/crates/ui-egui/src/links.rs b/crates/ui-egui/src/links.rs
-index dc935b3..50c577e 100644
---- a/crates/ui-egui/src/links.rs
-+++ b/crates/ui-egui/src/links.rs
-@@ -42,15 +42,15 @@ pub fn discord_button(app: &mut PhotocraftApp, ui: &mut egui::Ui, min_width: f32
-     r
- }
- 
--/// "PhotoCraft website · GitHub · ArtCraft" as links, centred. Clicks route through [`open`] (the
--/// platform browser service) rather than `ui.hyperlink_to`, which uses the unreliable `ctx.open_url`.
-+/// "PhotoCraft website · GitHub" as links, centred. Clicks route through [`open`] (the platform
-+/// browser service) rather than `ui.hyperlink_to`, which uses the unreliable `ctx.open_url`.
- pub fn link_row(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
-     let t = crate::theme::Tokens::get(ui.ctx());
--    let links = [(tl!("PhotoCraft website"), APP_PAGE), (tl!("GitHub"), GITHUB), (tl!("ArtCraft"), ARTCRAFT_WEBSITE)];
-+    let links = [(tl!("PhotoCraft website"), APP_PAGE), (tl!("GitHub"), GITHUB)];
-     let font = egui::FontId::proportional(12.5);
-     let sep = "  ·  ";
-     let width: f32 = links.iter().map(|(l, _)| ui.painter().layout_no_wrap((*l).into(), font.clone(), t.text).size().x).sum::<f32>()
--        + 2.0 * ui.painter().layout_no_wrap(sep.into(), font.clone(), t.text).size().x;
-+        + (links.len() - 1) as f32 * ui.painter().layout_no_wrap(sep.into(), font.clone(), t.text).size().x;
-     let mut clicked: Option<&str> = None;
-     ui.horizontal(|ui| {
-         ui.spacing_mut().item_spacing.x = 0.0;
+     ("help.checkForUpdates", "Check for Updates…", &["Help"], None),
+diff --git a/crates/ui-egui/src/dialogs/credits.rs b/crates/ui-egui/src/dialogs/credits.rs
+index d3518b9..56e74f1 100644
+--- a/crates/ui-egui/src/dialogs/credits.rs
++++ b/crates/ui-egui/src/dialogs/credits.rs
+@@ -87,14 +87,18 @@ fn about_info_for(identity: crate::os_window::LaunchIdentity, version: String, c
+     let mut links = vec![
+         AboutLink::new(tl!("PhotoCraft website"), crate::links::APP_PAGE),
+         AboutLink::new(tl!("GitHub"), crate::links::GITHUB),
+-        AboutLink::new(tl!("ArtCraft"), crate::links::ARTCRAFT_WEBSITE),
+     ];
+     if nightly {
+         // Opens only after a user click. No diagnostics, paths or documents are sent automatically.
+         links.push(AboutLink::new(tl!("Report a problem"), crate::links::ISSUES));
+     }
+     let version = if nightly { nightly_about_version(&version, commit) } else { version };
+-    AboutInfo::new(crate::os_window::name_for(identity), tl!("PhotoCraft — an open-source, native image editor written in Rust."), version)
++    let blurb = format!(
++        "{}\n{}",
++        tl!("PhotoCraft — an open-source, native image editor written in Rust."),
++        tl!("This build is modified to open and save files inside Aura; it is based on PhotoCraft by the ArtCraft team.")
++    );
++    AboutInfo::new(crate::os_window::name_for(identity), blurb, version)
+         .community(AboutLink::new(tl!("Join us on Discord"), crate::links::DISCORD))
+         .links(links)
+         .built_with("egui · wgpu · photocraft-engine")
+@@ -142,7 +146,7 @@ mod nightly_about_tests {
+         assert_eq!(info.version, expected.version);
+         assert_eq!(
+             info.links.iter().map(|link| link.url.as_str()).collect::<Vec<_>>(),
+-            [crate::links::APP_PAGE, crate::links::GITHUB, crate::links::ARTCRAFT_WEBSITE]
++            [crate::links::APP_PAGE, crate::links::GITHUB]
+         );
+         assert_eq!(info.community.unwrap().url, crate::links::DISCORD);
+     }
+@@ -155,7 +159,7 @@ mod nightly_about_tests {
+         let expected = AboutInfo::new("PhotoCraft Nightly", "", nightly_about_version(version, Some(commit)));
+         assert_eq!(info.app_name, expected.app_name);
+         assert_eq!(info.version, expected.version);
+-        assert_eq!(info.links.len(), 4);
++        assert_eq!(info.links.len(), 3);
+         assert_eq!(info.links.last().unwrap().url, crate::links::ISSUES);
+         assert_eq!(info.community.unwrap().url, crate::links::DISCORD);
+     }
