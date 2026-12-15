@@ -54,6 +54,9 @@ if [ "$app" = filmcraft ]; then
     (cd "$src" && cargo xtask web)
     dist=$CARGO_TARGET_DIR/web/dist
 else
+    # trunk downloads only the default-feature graph, then builds offline with the features
+    # index.html names: PhotoCraft from v0.24 asks for heif, whose heic-rs it never fetched.
+    (cd "$src" && cargo fetch --locked)
     (cd "$src/apps/$app-web" && trunk build --release --offline)
     dist=$src/dist/web
 fi
