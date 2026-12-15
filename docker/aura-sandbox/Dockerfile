@@ -161,12 +161,16 @@ COPY internal/skills/embed/web-artifacts-builder/scripts/init-artifact.sh intern
 # pulls minimist 1.1.3 and 0.0.10, both CVE-2021-44906 (CRITICAL). The override in the template's
 # pnpm-workspace.yaml resolves both to 1.2.8, and every project init-artifact.sh copies from the
 # template keeps it. Measured on 2026-10-24 in node:24-bookworm-slim: html-inline still runs.
+# @lezer/lr 1.4.14 (2026-12-14) throws "Undefined dialect json specified" on the JSON dialect
+# Parcel's @mischnic/json-sourcemap 0.1.1 asks for, so every Parcel build fails (CI on master
+# 0b73b3249, 2026-12-15; reproduced with pnpm 12.15.0 and Parcel 2.16.4); 1.4.13 parses it. The pin
+# goes when a later @lezer/lr or json-sourcemap parses `{"a":1}` with dialect JSON again.
 RUN npm install -g pnpm@12.15.0 \
     && mkdir -p /opt/aura-artifacts \
     && cd /opt/aura-artifacts \
     && bash /opt/aura-artifact-bootstrap/init-artifact.sh template \
     && cd template \
-    && printf '\noverrides:\n  minimist: "^1.2.8"\n' >> pnpm-workspace.yaml \
+    && printf '\noverrides:\n  minimist: "^1.2.8"\n  "@lezer/lr": "1.4.13"\n' >> pnpm-workspace.yaml \
     && pnpm add -D parcel@2.16.4 @parcel/config-default@2.16.4 parcel-resolver-tspaths@0.0.9 html-inline@1.2.0 \
     && pnpm run build
 RUN ln -s /opt/aura-artifacts/template/node_modules/typescript/bin/tsc /usr/local/bin/tsc \
