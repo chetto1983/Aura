@@ -15,6 +15,7 @@ var browserRecipeActions = map[string]mcpActionClass{
 	"agent_browser_wait_for_text":     mcpActionRead,
 	"agent_browser_wait_for_load":     mcpActionRead,
 	"agent_browser_tab_list":          mcpActionRead,
+	"agent_browser_dialog_status":     mcpActionRead,
 	"agent_browser_open":              mcpActionMutate,
 	"agent_browser_click":             mcpActionMutate,
 	"agent_browser_fill":              mcpActionMutate,
@@ -32,4 +33,6 @@ var browserRecipeActions = map[string]mcpActionClass{
 	"agent_browser_tab_switch":        mcpActionMutate,
 	"agent_browser_tab_close":         mcpActionMutate,
 	"agent_browser_close":             mcpActionMutate,
+	"agent_browser_dialog_accept":     mcpActionMutate,
+	"agent_browser_dialog_dismiss":    mcpActionMutate,
 }

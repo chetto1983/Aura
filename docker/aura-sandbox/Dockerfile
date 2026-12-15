@@ -174,26 +174,32 @@ RUN ln -s /opt/aura-artifacts/template/node_modules/typescript/bin/tsc /usr/loca
 COPY internal/skills/embed/web-artifacts-builder /opt/aura-skills/web-artifacts-builder
 
 # agent-browser — the measured authenticated browser (prd.md §12). The native daemon needs no
-# Node; it drives the Playwright Chromium above. Both the npm tarball and the extracted binary are
-# sha256-pinned (0.38.2, resolved 2026-10-06 against registry dist.integrity sha512-b/7hvo2R…).
-# 0.38.2 drains Chrome's stderr for the browser's lifetime: 0.38.1 stopped reading it after launch,
-# and Chrome freezes once its log fills the 64 KiB pipe (upstream #2003; prd.md §12).
+# Node; it drives the Playwright Chromium above. Since 0.45 the binary ships in a per-platform
+# package (@agent-browser/cli-linux-<arch>-gnu) and the main tarball carries only the JS shim and
+# the LICENSE. Both tarballs and the extracted binary are sha256-pinned (0.45.1, resolved
+# 2026-12-15 against registry dist.integrity: main sha512-Uqhols+f…, x64 and arm64 checked the same
+# way). 0.38.2 and later drain Chrome's stderr for the browser's lifetime: 0.38.1 stopped reading
+# it after launch, and Chrome freezes once its log fills the 64 KiB pipe (upstream #2003; prd.md §12).
 # /usr/local/bin/agent-browser is Aura's entry point, which supplies the per-identity state key,
 # the workspace-volume HOME and the short autosave the box lifecycle needs.
 ARG TARGETARCH
 RUN set -eu; \
     case "${TARGETARCH:-amd64}" in \
-        amd64) bin=agent-browser-linux-x64;   bin_sha=a54b765192db774666f0513fa8b545a298753b6f29e73bcdf4a1e78f18e7c0e1 ;; \
-        arm64) bin=agent-browser-linux-arm64; bin_sha=690c02d952de8497bba4f8cc58b59acbf27dc27b346755869b518f4b411c7f40 ;; \
+        amd64) pkg=cli-linux-x64-gnu;   pkg_sha=1ef2edd9df1c5522ccc9b2d68ce3469e17815205025ca41929aee6291a74f7a6; bin_sha=02a8212b11c45807eea77cee4dd3cd394f5b7574106d3b7f9d289fc23b934603 ;; \
+        arm64) pkg=cli-linux-arm64-gnu; pkg_sha=1d3443581d2c1e6d8e25841235c8c32c22e4a6beb14be83df0400f4148e100a0; bin_sha=dfb777dc8730ed24ddbb9f832265307d3027c302660a04bd6c83f60fc7dc78c3 ;; \
         *) echo "agent-browser: unsupported arch ${TARGETARCH}" >&2; exit 1 ;; \
     esac; \
-    curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 -o /tmp/agent-browser.tgz https://registry.npmjs.org/agent-browser/-/agent-browser-0.38.2.tgz; \
-    echo "2bb1d6e4660b2a109c912c8bb552f727125dbcd681c6d1eefc1af573b4546c49  /tmp/agent-browser.tgz" | sha256sum -c -; \
-    tar -xzf /tmp/agent-browser.tgz -C /tmp "package/bin/${bin}" package/LICENSE; \
-    echo "${bin_sha}  /tmp/package/bin/${bin}" | sha256sum -c -; \
-    install -D -m 0755 "/tmp/package/bin/${bin}" /usr/local/lib/agent-browser/agent-browser; \
-    install -D -m 0644 /tmp/package/LICENSE /usr/local/share/licenses/agent-browser/LICENSE; \
-    rm -rf /tmp/agent-browser.tgz /tmp/package
+    mkdir /tmp/agent-browser /tmp/agent-browser-bin; \
+    curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 -o /tmp/agent-browser.tgz https://registry.npmjs.org/agent-browser/-/agent-browser-0.45.1.tgz; \
+    echo "a53242fcac9709ea795726da14d622a2dcdd11a7aa7c82749ce16511ce430526  /tmp/agent-browser.tgz" | sha256sum -c -; \
+    curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 -o /tmp/agent-browser-bin.tgz "https://registry.npmjs.org/@agent-browser/${pkg}/-/${pkg}-0.45.1.tgz"; \
+    echo "${pkg_sha}  /tmp/agent-browser-bin.tgz" | sha256sum -c -; \
+    tar -xzf /tmp/agent-browser.tgz -C /tmp/agent-browser package/LICENSE; \
+    tar -xzf /tmp/agent-browser-bin.tgz -C /tmp/agent-browser-bin package/bin/agent-browser; \
+    echo "${bin_sha}  /tmp/agent-browser-bin/package/bin/agent-browser" | sha256sum -c -; \
+    install -D -m 0755 /tmp/agent-browser-bin/package/bin/agent-browser /usr/local/lib/agent-browser/agent-browser; \
+    install -D -m 0644 /tmp/agent-browser/package/LICENSE /usr/local/share/licenses/agent-browser/LICENSE; \
+    rm -rf /tmp/agent-browser.tgz /tmp/agent-browser-bin.tgz /tmp/agent-browser /tmp/agent-browser-bin
 # Google refuses to sign anyone in to a browser that announces automation. Measured 2026-09-27 in
 # a box: the stock headless Chromium (user agent `HeadlessChrome/151`, navigator.webdriver true)
 # was sent to accounts.google.com/v3/signin/rejected at the email step, while with

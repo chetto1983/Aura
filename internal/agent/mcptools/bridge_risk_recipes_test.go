@@ -38,6 +38,7 @@ func TestMCPToolRiskRecipeTablesUnchanged(t *testing.T) {
 			"agent_browser_wait_for_text":     {false, false},
 			"agent_browser_wait_for_load":     {false, false},
 			"agent_browser_tab_list":          {false, false},
+			"agent_browser_dialog_status":     {false, false},
 			"agent_browser_open":              {true, false},
 			"agent_browser_click":             {true, false},
 			"agent_browser_fill":              {true, false},
@@ -55,6 +56,8 @@ func TestMCPToolRiskRecipeTablesUnchanged(t *testing.T) {
 			"agent_browser_tab_switch":        {true, false},
 			"agent_browser_tab_close":         {true, false},
 			"agent_browser_close":             {true, false},
+			"agent_browser_dialog_accept":     {true, false},
+			"agent_browser_dialog_dismiss":    {true, false},
 		},
 		calendarRecipeSource: {
 			"list_accounts":              {false, false},

@@ -45,7 +45,7 @@ For each row, look up the newest release, and move the pin in every file listed 
 | NodeSource | `setup_24.x` | both Dockerfiles above | the Node LTS line |
 | pnpm | 12.15.0 | `docker/aura-sandbox/Dockerfile` | `npm view pnpm version`; check the tar it bundles against the node-tar entries in `.trivyignore.yaml`, which were measured on npm only |
 | parcel (+ `@parcel/config-default`, `parcel-resolver-tspaths`, `html-inline`) | 2.16.4 | `docker/aura-sandbox/Dockerfile` | `npm view parcel version` |
-| agent-browser | 0.38.2, tarball and per-arch binary sha256 | `docker/aura-sandbox/Dockerfile` | `npm view agent-browser version` |
+| agent-browser | 0.45.1, main tarball, per-arch `@agent-browser/cli-linux-<arch>-gnu` tarball and binary sha256 | `docker/aura-sandbox/Dockerfile` | `npm view agent-browser version` |
 | landrun | v0.1.17 | `docker/aura-sandbox/Dockerfile` (twice) | `gh api repos/zouuup/landrun/releases/latest` |
 | golangci-lint | v2.14.0 | `Makefile`, `.github/workflows/ci.yml`, `.gitlab-ci.yml` | `gh api repos/golangci/golangci-lint/releases/latest` |
 | sqlc | v1.31.1 | `Makefile`, `.github/workflows/ci.yml` | `gh api repos/sqlc-dev/sqlc/releases/latest` |

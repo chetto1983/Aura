@@ -7,7 +7,7 @@ import (
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// Pinned agent-browser v0.38.2 tools/list, captured without opening a browser.
+// Pinned agent-browser v0.45.1 tools/list, captured without opening a browser.
 // Boot discovery must not consume a running-browser admission slot.
 //
 //go:embed browser-tools.json

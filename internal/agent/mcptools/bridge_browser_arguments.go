@@ -23,6 +23,7 @@ var browserArgumentFields = map[string]string{
 	"scroll": "amount direction selector", "wait_ms": "ms", "wait_for_selector": "selector waitTimeoutMs",
 	"wait_for_text": "text waitTimeoutMs", "wait_for_load": "state waitTimeoutMs", "get_text": "selector",
 	"eval": "script", "close": "all", "tab_new": "label url", "tab_switch": "tab", "tab_close": "tab",
+	"dialog_status": "", "dialog_accept": "text", "dialog_dismiss": "",
 	"screenshot": "annotate format fullPage ifChanged quality selector threshold",
 }
 

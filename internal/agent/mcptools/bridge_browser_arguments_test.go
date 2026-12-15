@@ -1,7 +1,10 @@
 package mcptools
 
 import (
+	"strings"
 	"testing"
+
+	mcpmanager "github.com/chetto1983/aura/internal/mcp/manager"
 )
 
 func TestBrowserArgumentsAreAnAllowlist(t *testing.T) {
@@ -42,5 +45,33 @@ func TestBrowserArgumentsAreAnAllowlist(t *testing.T) {
 func TestBrowserEvalRequiresDestructiveApproval(t *testing.T) {
 	if browserRecipeActions["agent_browser_eval"] != mcpActionDestructive {
 		t.Fatal("eval must require destructive approval")
+	}
+}
+
+// Every tool in the pinned agent-browser manifest is either admitted, with an argument allowlist and a risk
+// class, or hidden. A bump that brings a new tool fails here until someone decides which.
+func TestEveryPinnedBrowserToolIsAdmittedOrHidden(t *testing.T) {
+	advertised, err := mcpmanager.BrowserTools()
+	if err != nil {
+		t.Fatalf("BrowserTools: %v", err)
+	}
+	hidden := hiddenTools[mcpmanager.BrowserRecipeSource]
+	visible := visibleTools(mcpmanager.BrowserRecipeSource, advertised)
+	if len(visible)+len(hidden) != len(advertised) {
+		t.Fatalf("visible %d + hidden %d != pinned %d: a hidden name is not in the manifest", len(visible), len(hidden), len(advertised))
+	}
+	for _, tool := range visible {
+		if _, ok := browserArgumentFields[strings.TrimPrefix(tool.Name, "agent_browser_")]; !ok {
+			t.Errorf("%s has no argument allowlist", tool.Name)
+		}
+		if _, ok := browserRecipeActions[tool.Name]; !ok {
+			t.Errorf("%s has no risk class", tool.Name)
+		}
+	}
+	if err := validateBrowserArguments("agent_browser_dialog_accept", map[string]any{"text": "yes"}); err != nil {
+		t.Errorf("dialog_accept with text: %v", err)
+	}
+	if err := validateBrowserArguments("agent_browser_flow_run", map[string]any{"name": "login"}); err == nil {
+		t.Error("flow_run was admitted")
 	}
 }
