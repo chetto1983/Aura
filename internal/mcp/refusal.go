@@ -52,10 +52,11 @@ func WatchRefusals(ctx context.Context) (context.Context, func() (Refusal, bool)
 	}
 }
 
-// withoutRefusalWatch keeps a session opened inside a watched call out of that call's slot: the
-// SDK detaches the context of Connect but keeps its values for the session's own requests (the
-// standalone GET, its reconnects, the closing DELETE), whose answers are no call's refusal.
-func withoutRefusalWatch(ctx context.Context) context.Context {
+// WithoutRefusalWatch keeps a session's own requests out of the slot of the call they happen
+// inside: a session opened there (the SDK detaches the context of Connect but keeps its values for
+// the standalone GET, its reconnects, the closing DELETE) and a redial's re-read of the tools.
+// Their answers are no call's refusal, and a 200 among them would erase the one the call met.
+func WithoutRefusalWatch(ctx context.Context) context.Context {
 	return context.WithValue(ctx, refusalKey{}, (*refusalSlot)(nil))
 }
 

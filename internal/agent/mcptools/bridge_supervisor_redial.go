@@ -28,6 +28,9 @@ import (
 // back as a new session and pushes no tools/list_changed, so without the re-read
 // the model kept the old descriptions until Aura restarted (measured 2026-11-23).
 func (s *MountedServer) redialAfterTransport(ctx context.Context, failed *sdkmcp.ClientSession) (*sdkmcp.ClientSession, error) {
+	// The redial is the session's, not the calling tool's: its re-read of the tools answers 200
+	// and would erase the 401/403 the call met (bridge_call.go reads that refusal back).
+	ctx = mcp.WithoutRefusalWatch(ctx)
 	for {
 		s.mu.Lock()
 		if s.closed {

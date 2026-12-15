@@ -202,7 +202,7 @@ func openSDKHTTP(ctx context.Context, name string, server ManagedServer, egress 
 		OAuthHandler: oauthHandler,
 	}
 	client := newSDKClient(o)
-	session, err := BoundedCall(withoutRefusalWatch(ctx),
+	session, err := BoundedCall(WithoutRefusalWatch(ctx),
 		func(ctx context.Context) (*sdkmcp.ClientSession, error) { return client.Connect(ctx, transport, nil) },
 		closeSession)
 	if err != nil {

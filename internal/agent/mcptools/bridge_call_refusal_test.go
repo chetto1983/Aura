@@ -13,6 +13,7 @@ import (
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/chetto1983/aura/internal/agent/tools"
+	"github.com/chetto1983/aura/internal/mcp"
 )
 
 // refusingSDKFixture is a real SDK endpoint whose every tools/call is answered with status and
@@ -78,5 +79,40 @@ func TestABridgedServerErrorIsNotACredentialRefusal(t *testing.T) {
 	}
 	if strings.Contains(err.Error(), "Bearer token") {
 		t.Fatalf("a 500 was explained as a credential refusal: %q", err)
+	}
+}
+
+// A refused call can find its session dead and redial before it returns. The redial's own requests
+// (the new session's handshake, the re-read of its tools) answer 200 and are no answer to the call, so
+// the refusal it met must survive them. In CI the redial raced the call 1 run in 10 and the model got
+// a bare "Forbidden" again (measured 2026-12-15).
+func TestARedialKeepsTheCallsRefusal(t *testing.T) {
+	reg := tools.NewRegistry()
+	ts := refusingSDKFixture(t, http.StatusForbidden,
+		`{"id":2,"jsonrpc":"2.0","result":{"content":[{"text":"Permission denied on the service.","type":"text"}],"isError":true}}`)
+	if _, err := mountFixtureURL(t, reg, "maps", ts.URL); err != nil {
+		t.Fatalf("mount: %v", err)
+	}
+	bridged, ok := reg.Get("maps__search_places")
+	if !ok {
+		t.Fatal("maps__search_places was not mounted")
+	}
+	srv := bridged.(*bridgedTool).srv
+	session, err := srv.currentSession()
+	if err != nil {
+		t.Fatalf("session: %v", err)
+	}
+	ctx, refused := mcp.WatchRefusals(context.Background())
+	if _, err := callOnSession(ctx, session, "search_places", map[string]any{"textQuery": "pizza"}); err == nil {
+		t.Fatal("a refused call returned no error")
+	}
+	if _, ok := refused(); !ok {
+		t.Fatal("the 403 was not recorded")
+	}
+	if _, err := srv.redialAfterTransport(ctx, session); err != nil {
+		t.Fatalf("redial: %v", err)
+	}
+	if r, ok := refused(); !ok || r.Status != http.StatusForbidden || r.Text != "Permission denied on the service." {
+		t.Fatalf("after the redial the call's refusal is %+v (recorded %v), want the 403 and its text", r, ok)
 	}
 }
