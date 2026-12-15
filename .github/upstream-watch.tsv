@@ -12,11 +12,15 @@
 #   Then through c9d56b9 (2026-12-09): one commit, UnwrapRaw now unwraps a BotForwardedMessage, so
 #   such a message reaches the bridge with its inner content; the bridge reads no unwrap flag. Not
 #   taken yet: the fork still pins 2e60410 and gets it on its next bump.
+#   Then through 46e3a36 (2026-12-15, issue #374): one commit, FetchStickerPack now query-escapes the
+#   pack id; the bridge never calls FetchStickerPack.
 # llama.cpp: the release compose pins by tag and index digest (v1.1.1 is build b12977, commit
 #   1579b025). To move it, follow docs/dependency-updates.md.
 # gofer-upstream: the parent of chetto1983/gofer, whose `aura` branch the aura-gofer image is built
 #   from. The fork sits on 69f58f0 (2026-12-09), merged and reviewed; the row goes red again when
-#   upstream moves.
+#   upstream moves. Through acfc1b6 (2026-12-15, issue #374): v0.27.0 and its release-upload fix,
+#   already merged in the fork's `aura` branch, which the 0.27.0-aura.9 image is built from. The
+#   49 commits after it (the shadcn-templ v2 migration among them) are not merged yet.
 # relaticle: the team CRM docker/aura-crm builds on. Dependabot moves its minors and patches and
 #   ignores majors, so a new release turns this row red until it is reviewed: the release notes, the
 #   files aura.patch edits, the 39-tool list the CRM tables pin.
@@ -34,8 +38,8 @@
 #   to the script that holds the Docker socket, and it is read before the pin moves with it.
 pim-upstream	MarimerLLC/adjutant	commit	main	fb9421345ca62bc0ec84592ee0ebed08f3f826c7
 whatsapp-upstream	lharries/whatsapp-mcp	commit	main	7d6a06dcdce1f01dfb24f60e1030d5efba9f3b88
-whatsmeow	tulir/whatsmeow	commit	main	c9d56b97bb4c442a549805dc8421e097ad3f72f5
+whatsmeow	tulir/whatsmeow	commit	main	46e3a362c91994df9abbec43137b466f8ba323f0
 llama.cpp	ggml-org/llama.cpp	release	-	v1.1.1
-gofer-upstream	cristianadrielbraun/gofer	commit	master	69f58f01f7d07b1afe409f29d70fab57b5df77a2
+gofer-upstream	cristianadrielbraun/gofer	commit	master	acfc1b6adae16b3f91161d3aeb1e6067f1dc9e45
 relaticle	relaticle/relaticle	release	-	v3.17.0
 autoheal	willfarrell/docker-autoheal	commit	main	f535158fbafcc34b2329249b5eaa1f3224cf9a32
