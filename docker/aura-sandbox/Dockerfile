@@ -251,9 +251,9 @@ RUN set -eu; \
     craft pdfcraft 0.23.2 pdfcraft-cli-0.23.2 \
         39a39bffa0509b3579639c6588024a7bc3b5e749d7701a41ec41ddcc95b7e4d1 \
         ded1d375cf279804524f76d2f1b5f5efd9303d5829231a01e54e5e57517d6ed6; \
-    craft wordcraft 0.20.0 wordcraft-0.20.0 \
-        f6087e7b4ae3b1ecd4ef9fe9e32db107ca23717cece1a11b7b6140d41ea716af \
-        4f7551cf638783dc551d13f7743ec3f05a93017e035654771f12982bb932991e; \
+    craft wordcraft 0.21.0 wordcraft-0.21.0 \
+        c2528a92a18eed37bd19439323cf86fb67d05088b5c9ef925a5105c2e9b5dde7 \
+        ccc5fe7b0b705c13dd7ab136f16a62689f58a7abbd85f3f98da9735488b3b0be; \
     craft deckcraft 0.20.0 deckcraft-0.20.0 \
         3ba276cb994b598aa20dfc3d32aaa39a025deeac59aeaba2c55c120b07d920c8 \
         f0a66c96490484d99cdcd1c2079ee378551e45171f12e1e54beb3b8387b8fea4; \

@@ -15,7 +15,7 @@ var craftRecipeActions = map[string]map[string]mcpActionClass{
 		[]string{"execute_command", "write_range", "set_cell", "select", "format_range", "insert_chart", "create_table",
 			"sort_range", "filter", "open_workbook", "save_workbook", "new_workbook", "undo", "redo"}),
 	mcp.CraftRecipeSource("wordcraft"): craftActions(
-		[]string{"list_commands", "get_text", "inspect_document", "render_page", "parity", "list_documents"},
+		[]string{"list_commands", "get_text", "inspect_document", "render_page", "parity", "list_documents", "agent_folders"},
 		[]string{"execute", "batch", "new_document", "open_document", "save_document", "type_text", "select_text",
 			"insert_table"}),
 	mcp.CraftRecipeSource("deckcraft"): craftActions(
