@@ -326,3 +326,20 @@ vulnerabilities:
     paths: *node-tar-paths
     statement: "node-tar 7.5.22 bundled by npm and pnpm; the fix is tar 8, which npm cannot run"
     expired_at: 2027-03-09
+
+  # aura-caddy: Caddy v2.11.9, the newest release, links smallstep/certificates v0.30.2 (the
+  # newest release, 2026-03-19), which requires go-jose/v3; v3.0.5 is the last v3 and has no fix
+  # (GO-2026-6810: crafted RSA JWKs make PrivateKey.Validate take cubic time; fixed only in
+  # go-jose/v4 4.1.6, which Caddy already links). smallstep's master dropped v3, so its next
+  # release closes this. Aura's Caddyfiles use `tls internal` only, never `acme_server`, the path
+  # where smallstep parses JWKs that come from outside; govulncheck still finds the symbols linked,
+  # since binary mode cannot see the configuration. The operator approved this on 2026-12-15
+  # (issue #374).
+  - id: CVE-2026-116587
+    purls:
+      - "pkg:golang/github.com/go-jose/go-jose/v3@v3.0.5"
+    paths:
+      - "usr/bin/caddy"
+    statement: "go-jose/v3 via smallstep/certificates in Caddy; no v3 fix, and Aura's Caddy runs no ACME server"
+    expired_at: 2027-03-15
+
