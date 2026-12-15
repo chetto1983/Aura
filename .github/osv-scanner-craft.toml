@@ -41,3 +41,16 @@ reason = "zip extract() symlink buffer: not called by DeckCraft, and not compile
 id = "GHSA-m665-v7pm-7grj"
 ignoreUntil = 2027-02-01
 reason = "zip ZipStreamReader::extract() to a filesystem: not called by DeckCraft, and wasm32-unknown-unknown has no filesystem"
+
+# ecdsa 0.17.0 in PdfCraft v0.23.2, the newest release (fixed in 0.17.1). The advisory is a P-521
+# signing defect: bytes2scalar keeps the low 521 bits of a prehash of 66 bytes or more, so two
+# chosen prehashes repeat the RFC 6979 nonce and give away the private key. PdfCraft v0.23.2
+# signs with RSA, P-256, P-384 or an external key only (crates/sign/src/keys.rs, enum Inner):
+# P-521 appears only as a public key it verifies, and a PDF signature's digest (SHA-512 at most,
+# 64 bytes) never reaches the 66 bytes the defect needs. Upstream moved to 0.17.1 on main on
+# 2026-12-10 (#9602); the next release carries it. The operator approved this on 2026-12-15
+# (issue #374).
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0675"
+ignoreUntil = 2027-01-15
+reason = "ecdsa P-521 prehash signing: PdfCraft v0.23.2 never signs with P-521, and its digests stay under 66 bytes"
