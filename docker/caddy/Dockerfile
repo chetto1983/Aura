@@ -20,9 +20,13 @@
 # version in the binary, and Trivy reports nothing for it. Drop it once upstream carries it: a
 # replace pins a version, it does not raise a floor, so once Caddy requires a newer one this line
 # would downgrade it. The go-jose/v4 replace went for that reason: v2.11.9 requires v4.1.6 itself.
+# klauspost/compress has the same shape: v2.11.9 requires v1.20.1, whose zstd decoder panics on a
+# crafted two-block frame (CVE-2026-116591, fixed in v1.20.2; weekly scan, 2026-12-14, issue #374).
+# v1.20.3 is what Caddy's master already requires, so the next release reaches it on its own.
 FROM caddy:2-builder AS build
 RUN xcaddy build --with github.com/caddy-dns/desec \
-      --replace golang.org/x/net=golang.org/x/net@v0.62.0
+      --replace golang.org/x/net=golang.org/x/net@v0.62.0 \
+      --replace github.com/klauspost/compress=github.com/klauspost/compress@v1.20.3
 
 FROM caddy:2
 # caddy:2's Alpine base trails Alpine's own fixes: brotli-libs 1.2.0-r0 on 2026-10-24
