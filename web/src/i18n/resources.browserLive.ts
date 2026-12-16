@@ -3,6 +3,8 @@
 export const browserLiveEn = {
   browserLive: {
     title: 'Live browser',
+    card: { label: 'Browser session', open: 'Open', shown: 'Open on the right' },
+    panel: { close: 'Close the browser panel', resize: 'Resize browser panel' },
     done: 'Done',
     keyboard: 'Show keyboard',
     click: 'click',
@@ -29,6 +31,8 @@ export const browserLiveEn = {
 export const browserLiveIt = {
   browserLive: {
     title: 'Browser dal vivo',
+    card: { label: 'Sessione browser', open: 'Apri', shown: 'Aperto a destra' },
+    panel: { close: 'Chiudi il pannello del browser', resize: 'Ridimensiona pannello browser' },
     done: 'Fatto',
     keyboard: 'Mostra tastiera',
     click: 'clic',

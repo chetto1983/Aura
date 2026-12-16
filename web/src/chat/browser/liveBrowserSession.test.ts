@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { turnBrowserSession } from './liveBrowserSession';
+import { turnBrowser } from './liveBrowserSession';
 
 function call(toolName: string, args: object | string, result?: string, isError?: boolean) {
   return {
@@ -17,9 +17,10 @@ const open = (args: object | string, result = 'YouTube') =>
 const user = (text: string) => ({ role: 'user', content: [{ type: 'text', text }] });
 const assistant = (...content: unknown[]) => ({ role: 'assistant', content });
 /** One turn: the user's message and a single assistant message holding `parts`. */
-const turn = (...parts: unknown[]) => turnBrowserSession([user('go'), assistant(...parts)]);
+const turn = (...parts: unknown[]) =>
+  turnBrowser([user('go'), assistant(...parts)])?.session ?? null;
 
-describe('turnBrowserSession', () => {
+describe('turnBrowser', () => {
   it('names the session the turn opened', () => {
     expect(turn(open({ url: 'https://example.com', session: 'bank' }))).toBe('bank');
   });
@@ -48,7 +49,7 @@ describe('turnBrowserSession', () => {
       assistant(open({ session: 'yt' })),
       assistant({ type: 'text', text: 'Sign in when ready.' }),
     ];
-    expect(turnBrowserSession(messages)).toBe('yt');
+    expect(turnBrowser(messages)?.session).toBe('yt');
   });
 
   it("never shows an earlier turn's browser", () => {
@@ -58,7 +59,7 @@ describe('turnBrowserSession', () => {
       user('what time is it?'),
       assistant({ type: 'text', text: 'Noon.' }),
     ];
-    expect(turnBrowserSession(messages)).toBeNull();
+    expect(turnBrowser(messages)).toBeNull();
   });
 
   it('passes over a running or failed call to the one before it', () => {
@@ -81,14 +82,44 @@ describe('turnBrowserSession', () => {
   });
 
   it('shows nothing for a turn without browser calls', () => {
-    expect(turnBrowserSession([])).toBeNull();
-    expect(turnBrowserSession([assistant({ type: 'text', text: 'hi' })])).toBeNull();
+    expect(turnBrowser([])).toBeNull();
+    expect(turnBrowser([assistant({ type: 'text', text: 'hi' })])).toBeNull();
     expect(turn({ type: 'text', text: 'hi' }, call('shell_exec', { cmd: 'ls' }, 'a'), null)).toBe(
       null,
     );
-    expect(turnBrowserSession([user('hi'), { role: 'assistant', content: 'plain text' }])).toBe(
-      null,
-    );
+    expect(turnBrowser([user('hi'), { role: 'assistant', content: 'plain text' }])).toBeNull();
+  });
+
+  it('reports the site of the last open', () => {
+    const result = turnBrowser([user('go'), assistant(open({ url: 'https://www.example.it/x' }))]);
+    expect(result?.site).toBe('www.example.it');
+    expect(result?.session).toBe('default');
+    expect(result?.turnStart).toBe(1);
+  });
+
+  it('keeps the site of the last open that has a readable url', () => {
+    const result = turnBrowser([
+      user('go'),
+      assistant(
+        open({ url: 'https://first.example/' }),
+        open({ url: 'https://second.example/page' }),
+        open({ url: 'not a url' }),
+      ),
+    ]);
+    expect(result?.site).toBe('second.example');
+  });
+
+  it('has an empty site when the turn never opened a url', () => {
+    const result = turnBrowser([
+      user('go'),
+      assistant(call('browser__agent_browser_snapshot', { session: 'bank' }, 'page')),
+    ]);
+    expect(result?.site).toBe('');
+    expect(result?.session).toBe('bank');
+  });
+
+  it('is null for a turn without browser calls', () => {
+    expect(turnBrowser([user('hi'), assistant({ type: 'text', text: 'hello' })])).toBeNull();
   });
 
   it('refuses a name the relay would refuse, and arguments it cannot read', () => {

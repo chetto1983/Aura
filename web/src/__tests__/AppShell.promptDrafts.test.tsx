@@ -74,9 +74,9 @@ vi.mock('../shell/ChatWorkspaceControls', () => ({ ChatWorkspaceControls: () => 
 vi.mock('../chat/RuntimeFooter', () => ({ RuntimeFooter: () => null }));
 vi.mock('../shell/BottomDock', () => ({ BottomDock: () => null }));
 vi.mock('../shell/Drawer', () => ({ Drawer: () => null }));
-vi.mock('../shell/ArtifactsShell', () => ({
-  ArtifactsDrawer: () => null,
-  ArtifactsResizablePanel: () => null,
+vi.mock('../shell/ChatSidePanel', () => ({
+  SidePanelDrawer: () => null,
+  SidePanelResizable: () => null,
 }));
 vi.mock('../approvals/ThreadApprovalCards', () => ({ ThreadApprovalCards: () => null }));
 vi.mock('../approvals/useThreadApprovals', () => ({

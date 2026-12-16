@@ -152,7 +152,7 @@ describe('AppShell — Artefatti panel mount (desktop ResizablePanel / mobile Dr
     await screen.findByTestId('chat-lane');
     fireEvent.click(screen.getByLabelText(TOGGLE_LABEL));
     await screen.findByTestId('artifacts-panel');
-    expect(localStorage.getItem('aura.shell.artifacts-open')).toBe('1');
+    expect(localStorage.getItem('aura.shell.side-panel')).toBe('{"kind":"list"}');
     first.unmount();
 
     renderShell();

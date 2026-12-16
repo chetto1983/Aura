@@ -454,7 +454,7 @@ export function ExternalStoreChat({
                           onAssetPromote={handleAssetPromote}
                         />
                       ) : (
-                        <AssistantMessage />
+                        <AssistantMessage conversationId={threadId} />
                       )}
                       {/* The marker belongs BETWEEN two turns, so it is drawn after the last
                       message the summary speaks for rather than as a message of its own —

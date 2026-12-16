@@ -1,10 +1,12 @@
 // Which agent-browser session a turn leaves open for the user to see (prd.md §12). The chat
-// shows the live view itself rather than waiting for the model to write its link: measured
+// offers the live view itself (a card that opens the panel) rather than waiting for the model to
+// write its link: measured
 // 2026-09-27 on the lab VM, a model that never loaded the browser skill opened a login page and
 // told the user to sign in, with no link and no session name.
 
 const BROWSER_TOOL_PREFIX = 'browser__agent_browser_';
 const CLOSE_TOOL = `${BROWSER_TOOL_PREFIX}close`;
+const OPEN_TOOL = `${BROWSER_TOOL_PREFIX}open`;
 // agent-browser's own name for a call that names none (AGENT_BROWSER_SESSION).
 const DEFAULT_SESSION = 'default';
 // The relay and the server accept no other name.
@@ -23,19 +25,29 @@ interface TurnMessage {
   readonly content: unknown;
 }
 
+export interface TurnBrowser {
+  /** What the turn's last settled browser call left open: null once that call closed it. */
+  readonly session: string | null;
+  /** Index of the turn's first message after the user's. */
+  readonly turnStart: number;
+  /** Hostname of the last `open` call's url, else ''. */
+  readonly site: string;
+}
+
 /**
- * The session the thread's latest turn left open: the one of its last settled browser call, or
- * null when that call closed it or the turn made none. The turn is every message after the user's
- * last one, since a replayed turn arrives as one assistant message per model call. Running and
- * failed calls are passed over: neither leaves a page to show.
+ * The browser the thread's latest turn left open: the session of its last settled browser call,
+ * or null when that call closed it or the turn made none. The turn is every message after the
+ * user's last one, since a replayed turn arrives as one assistant message per model call. Running
+ * and failed calls are passed over: neither leaves a page to show.
  */
-export function turnBrowserSession(messages: readonly TurnMessage[]): string | null {
-  let start = messages.length;
-  while (start > 0 && messages[start - 1]?.role !== 'user') start -= 1;
+export function turnBrowser(messages: readonly TurnMessage[]): TurnBrowser | null {
+  let turnStart = messages.length;
+  while (turnStart > 0 && messages[turnStart - 1]?.role !== 'user') turnStart -= 1;
   const parts = messages
-    .slice(start)
+    .slice(turnStart)
     .flatMap((message) => (Array.isArray(message.content) ? (message.content as unknown[]) : []));
-  return lastBrowserSession(parts);
+  const session = lastBrowserSession(parts);
+  return session === null ? null : { session, turnStart, site: lastOpenSite(parts) };
 }
 
 function lastBrowserSession(content: readonly unknown[]): string | null {
@@ -59,4 +71,25 @@ function sessionArg(argsText: unknown): string | null {
   }
   const session = (args as { session?: unknown } | null)?.session ?? DEFAULT_SESSION;
   return typeof session === 'string' && SESSION_NAME.test(session) ? session : null;
+}
+
+function lastOpenSite(content: readonly unknown[]): string {
+  for (let i = content.length - 1; i >= 0; i -= 1) {
+    const part = content[i] as ToolCallPart | null;
+    if (part?.type !== 'tool-call' || part.toolName !== OPEN_TOOL) continue;
+    const site = hostnameArg(part.argsText);
+    if (site !== '') return site;
+  }
+  return '';
+}
+
+function hostnameArg(argsText: unknown): string {
+  try {
+    const url = (
+      JSON.parse(typeof argsText === 'string' ? argsText : '') as { url?: unknown } | null
+    )?.url;
+    return typeof url === 'string' ? new URL(url).hostname : '';
+  } catch {
+    return '';
+  }
 }

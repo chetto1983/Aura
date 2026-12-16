@@ -1,0 +1,256 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { CloseIntent, SurfaceRestore } from './useSurfaceRestore';
+
+// The slot after the chat holds one tenant at a time: the artifact list, a worker or the agent's
+// browser. The last one opened replaces the one before. The panel ids are dynamic (no layout-key
+// bump): react-resizable-panels namespaces the saved layout per panel-id set.
+
+export type SidePanelTenant =
+  | { readonly kind: 'list' }
+  | { readonly kind: 'worker'; readonly childId: string }
+  | { readonly kind: 'browser'; readonly session: string };
+
+export const SIDE_PANEL_IDS = {
+  list: 'chat-artifacts',
+  worker: 'chat-worker',
+  browser: 'chat-browser',
+} as const;
+
+// The `lg` breakpoint (64rem) mirrors the CSS container-query at which the chat rail collapses;
+// at/above it the slot is a ResizablePanel, below it a right Drawer. Its DOM membership is decided
+// in JS: a CSS-hidden panel would still claim group width.
+const DESKTOP_QUERY = '(min-width: 64rem)';
+const STORAGE_KEY = 'aura.shell.side-panel';
+const RETIRED_KEYS = ['aura.shell.artifacts-open', 'aura.shell.worker-pane'];
+
+export interface SidePanelState {
+  readonly isDesktop: boolean;
+  readonly tenant: SidePanelTenant | null;
+  /** Visible: the desktop panel, or the mobile drawer while open. */
+  readonly active: boolean;
+  /** The desktop ResizablePanel is mounted. */
+  readonly panelMounted: boolean;
+  readonly panelIds: readonly string[];
+  readonly open: (tenant: SidePanelTenant) => void;
+  /** Takes an empty slot or the list, never a worker or a browser; once per `onceKey`. */
+  readonly autoOpen: (tenant: SidePanelTenant, onceKey?: string) => void;
+  readonly toggleList: () => void;
+  readonly close: (intent?: CloseIntent) => void;
+}
+
+// What the slot holds. `ownerId` is the conversation a worker belongs to: it stays when the
+// conversation is not yet known, and is dropped when another one becomes active.
+interface Slot {
+  readonly conversationId: string;
+  readonly tenant: SidePanelTenant | null;
+  readonly ownerId: string;
+  readonly resetCount: number;
+}
+
+function useIsDesktop(): boolean {
+  const [isDesktop, setIsDesktop] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return true;
+    return window.matchMedia(DESKTOP_QUERY).matches;
+  });
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const media = window.matchMedia(DESKTOP_QUERY);
+    const onChange = () => {
+      setIsDesktop(media.matches);
+    };
+    onChange();
+    media.addEventListener('change', onChange);
+    return () => {
+      media.removeEventListener('change', onChange);
+    };
+  }, []);
+  return isDesktop;
+}
+
+function readStored(): { tenant: SidePanelTenant | null; ownerId: string } {
+  const closed = { tenant: null, ownerId: '' };
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    const value: unknown = raw === null ? null : JSON.parse(raw);
+    if (typeof value !== 'object' || value === null || !('kind' in value)) return closed;
+    if (value.kind === 'list') return { tenant: { kind: 'list' }, ownerId: '' };
+    if (
+      value.kind === 'worker' &&
+      'conversationId' in value &&
+      typeof value.conversationId === 'string' &&
+      'childId' in value &&
+      typeof value.childId === 'string' &&
+      value.childId.length > 0
+    ) {
+      return {
+        tenant: { kind: 'worker', childId: value.childId },
+        ownerId: value.conversationId,
+      };
+    }
+    return closed;
+  } catch {
+    return closed;
+  }
+}
+
+function writeStored(slot: Slot): void {
+  try {
+    const { tenant } = slot;
+    if (tenant?.kind === 'list') {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(tenant));
+    } else if (tenant?.kind === 'worker') {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ ...tenant, conversationId: slot.ownerId }),
+      );
+    } else {
+      localStorage.removeItem(STORAGE_KEY);
+    }
+  } catch {
+    // Persistence is best-effort; the current slot state remains authoritative.
+  }
+}
+
+function removeRetiredKeys(): void {
+  try {
+    for (const key of RETIRED_KEYS) localStorage.removeItem(key);
+  } catch {
+    // Best-effort cleanup of keys nothing reads any more.
+  }
+}
+
+function followConversation(slot: Slot, conversationId: string): Slot {
+  if (slot.conversationId === conversationId) return slot;
+  const { tenant } = slot;
+  const drop =
+    tenant?.kind === 'browser' ||
+    (tenant?.kind === 'worker' && conversationId.length > 0 && slot.ownerId !== conversationId);
+  return {
+    conversationId,
+    tenant: drop ? null : tenant,
+    ownerId: slot.ownerId,
+    resetCount: slot.resetCount + (drop ? 1 : 0),
+  };
+}
+
+function initialSlot(conversationId: string): Slot {
+  const stored = readStored();
+  return followConversation({ ...stored, conversationId: '', resetCount: 0 }, conversationId);
+}
+
+// A worker is shown only under the conversation it belongs to; until the conversation is known
+// (hydration) the stored one waits.
+function shownTenant(slot: Slot, conversationId: string): SidePanelTenant | null {
+  if (slot.tenant?.kind !== 'worker') return slot.tenant;
+  return conversationId.length > 0 && slot.ownerId === conversationId ? slot.tenant : null;
+}
+
+function tenantPanelIds(basePanelIds: readonly string[], tenant: SidePanelTenant | null) {
+  return tenant === null ? basePanelIds : [...basePanelIds, SIDE_PANEL_IDS[tenant.kind]];
+}
+
+export function useSidePanel(
+  surfaces: SurfaceRestore,
+  basePanelIds: readonly string[],
+  conversationId: string,
+): SidePanelState {
+  const isDesktop = useIsDesktop();
+  const { closeOverlay, openOverlay, overlayOpen } = surfaces;
+  const [stored, setSlot] = useState(() => initialSlot(conversationId));
+  let slot = stored;
+  if (stored.conversationId !== conversationId) {
+    slot = followConversation(stored, conversationId);
+    setSlot(slot);
+  }
+  const tenant = shownTenant(slot, conversationId);
+
+  const tenantRef = useRef(tenant);
+  useEffect(() => {
+    tenantRef.current = tenant;
+  }, [tenant]);
+  const onceKeys = useRef<Set<string>>(new Set());
+
+  useEffect(removeRetiredKeys, []);
+  useEffect(() => {
+    writeStored(slot);
+  }, [slot]);
+
+  // A saved worker comes back on a phone once the conversation is known; the list never does.
+  const restorePending = useRef(true);
+  useEffect(() => {
+    if (!restorePending.current || conversationId.length === 0) return;
+    restorePending.current = false;
+    if (tenant?.kind === 'worker' && !isDesktop) openOverlay();
+  }, [conversationId, isDesktop, openOverlay, tenant?.kind]);
+
+  const handledReset = useRef(0);
+  useEffect(() => {
+    if (handledReset.current === slot.resetCount) return;
+    handledReset.current = slot.resetCount;
+    if (!isDesktop && overlayOpen) closeOverlay('explicit');
+  }, [closeOverlay, isDesktop, overlayOpen, slot.resetCount]);
+
+  const show = useCallback(
+    (next: SidePanelTenant) => {
+      setSlot((current) => ({
+        conversationId,
+        tenant: next,
+        ownerId: conversationId,
+        resetCount: current.resetCount,
+      }));
+      if (!isDesktop && !overlayOpen) openOverlay();
+    },
+    [conversationId, isDesktop, openOverlay, overlayOpen],
+  );
+
+  const open = useCallback(
+    (next: SidePanelTenant) => {
+      if (next.kind === 'worker' && (next.childId.length === 0 || conversationId.length === 0)) {
+        return;
+      }
+      if (next.kind === 'browser' && next.session.length === 0) return;
+      show(next);
+    },
+    [conversationId, show],
+  );
+
+  const autoOpen = useCallback(
+    (next: SidePanelTenant, onceKey?: string) => {
+      if (onceKey !== undefined) {
+        if (onceKeys.current.has(onceKey)) return;
+        onceKeys.current.add(onceKey);
+      }
+      const held = tenantRef.current;
+      if (held === null || held.kind === 'list') open(next);
+    },
+    [open],
+  );
+
+  const close = useCallback(
+    (intent: CloseIntent = 'explicit') => {
+      setSlot((current) => ({ ...current, conversationId, tenant: null }));
+      if (!isDesktop && overlayOpen) closeOverlay(intent);
+    },
+    [closeOverlay, conversationId, isDesktop, overlayOpen],
+  );
+
+  const active = tenant !== null && (isDesktop || overlayOpen);
+  const listShown = tenant?.kind === 'list' && active;
+  const toggleList = useCallback(() => {
+    if (listShown) close();
+    else open({ kind: 'list' });
+  }, [close, listShown, open]);
+
+  const panelMounted = isDesktop && tenant !== null;
+  return {
+    isDesktop,
+    tenant,
+    active,
+    panelMounted,
+    panelIds: panelMounted ? tenantPanelIds(basePanelIds, tenant) : basePanelIds,
+    open,
+    autoOpen,
+    toggleList,
+    close,
+  };
+}

@@ -18,11 +18,13 @@ export interface DrawerProps {
   readonly open: boolean;
   readonly title: string;
   readonly side: 'left' | 'right';
+  /** Full width on a phone, for a tenant that is a page rather than a menu. */
+  readonly wide?: boolean;
   readonly onClose: (intent?: DrawerCloseIntent) => void;
   readonly children: ReactNode;
 }
 
-export function Drawer({ open, title, side, onClose, children }: DrawerProps) {
+export function Drawer({ open, title, side, wide = false, onClose, children }: DrawerProps) {
   const { t } = useTranslation();
   const panelRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -73,7 +75,7 @@ export function Drawer({ open, title, side, onClose, children }: DrawerProps) {
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`absolute top-0 flex h-[100dvh] w-[min(22rem,88vw)] flex-col overflow-hidden border-border bg-surface shadow-[var(--shadow-drawer)] ${
+        className={`absolute top-0 flex h-[100dvh] ${wide ? 'w-full' : 'w-[min(22rem,88vw)]'} flex-col overflow-hidden border-border bg-surface shadow-[var(--shadow-drawer)] ${
           side === 'left' ? 'left-0 border-r' : 'right-0 border-l'
         }`}
       >

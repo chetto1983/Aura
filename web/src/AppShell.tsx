@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Menu, SquarePen } from 'lucide-react';
 import { useDefaultLayout } from 'react-resizable-panels';
 import { useTranslation } from 'react-i18next';
@@ -23,12 +23,11 @@ import { useFirstRunGate } from './onboarding/useFirstRunGate';
 import { useRunUsageOwner } from './chat/useRunUsageOwner';
 import type { ComposerDraftPrompt } from './chat/Composer';
 import { useCreateConversation } from './conversations/useConversations';
-import { ArtifactsDrawer, ArtifactsResizablePanel } from './shell/ArtifactsShell';
+import { SidePanelDrawer, SidePanelResizable } from './shell/ChatSidePanel';
 import { WorkerWatchProvider } from './chat/workers/WorkerWatchProvider';
 import { ChatWorkspaceControls } from './shell/ChatWorkspaceControls';
-import { useArtifactsPanel } from './shell/useArtifactsPanel';
-import { WorkerDrawer, WorkerResizablePanel } from './shell/WorkerPaneShell';
-import { useWorkerPane } from './shell/useWorkerPane';
+import { SidePanelContext, type SidePanelBrowser } from './shell/sidePanelContext';
+import { useSidePanel } from './shell/useSidePanel';
 import { useLogoutSession } from './shell/useLogoutSession';
 import { useRunSignals } from './shell/useRunSignals';
 import { useSharePanel } from './shell/useSharePanel';
@@ -132,33 +131,32 @@ export function AppShell() {
   }
 
   const activeThreadId = selectedId;
-  const closeWorkerRef = useRef<() => void>(() => undefined);
-  const closeWorkerBeforeArtifacts = useCallback(() => {
-    closeWorkerRef.current();
-  }, []);
 
-  // 37B: useArtifactsPanel owns desktop/mobile, persisted open state, and dynamic panel IDs.
-  const {
-    isDesktop: artifactsDesktop,
-    artifactsActive,
-    artifactsPanelMounted,
-    panelIds: artifactPanelIds,
-    openArtifacts,
-    toggleArtifacts,
-    closeDesktopPanel,
-    closePanel: closeArtifacts,
-  } = useArtifactsPanel(surfaces, CHAT_SHELL_PANEL_IDS, closeWorkerBeforeArtifacts);
-  const workerPane = useWorkerPane(surfaces, artifactPanelIds, closeArtifacts, activeThreadId);
-  useEffect(() => {
-    closeWorkerRef.current = workerPane.closeWorker;
-  }, [workerPane.closeWorker]);
+  // useSidePanel owns the slot after the chat: its one tenant (list, worker or browser),
+  // desktop/mobile, the persisted choice, and the dynamic panel IDs.
+  const side = useSidePanel(surfaces, CHAT_SHELL_PANEL_IDS, activeThreadId);
+  const { autoOpen, open: openSide } = side;
+  const sideBrowser = useMemo<SidePanelBrowser>(
+    () => ({
+      shownSession: side.tenant?.kind === 'browser' ? side.tenant.session : null,
+      openBrowser: (session) => {
+        openSide({ kind: 'browser', session });
+      },
+      autoOpenBrowser: (session, onceKey) => {
+        autoOpen({ kind: 'browser', session }, onceKey);
+      },
+    }),
+    [autoOpen, openSide, side.tenant],
+  );
 
   // 37F plan 14: useSharePanel owns the share modal's open/closed state (not persisted, no
   // desktop/mobile split — see useSharePanel.ts). Plan 37F-15 (below) mounts the actual
   // ShareModal via the conditional-mount idiom, gated on shareModalState.
   const { shareModalState, openShare, closeShare } = useSharePanel();
 
-  const { onArtifact: handleArtifact } = useRunSignals(activeThreadId, openArtifacts);
+  const { onArtifact: handleArtifact } = useRunSignals(activeThreadId, () => {
+    autoOpen({ kind: 'list' });
+  });
 
   // `?settings=<section>` opens the Settings surface on one pane, then cleans the URL — the
   // same one-shot idiom as ?onboarding=1 (useFirstRunGate). Surfaces are not routed in this
@@ -278,7 +276,7 @@ export function AppShell() {
   // Pattern 1 / D-02, no CHAT_SHELL_LAYOUT_ID bump).
   const chatShellLayout = useDefaultLayout({
     id: CHAT_SHELL_LAYOUT_ID,
-    panelIds: [...workerPane.panelIds],
+    panelIds: [...side.panelIds],
     onlySaveAfterUserInteractions: true,
   });
 
@@ -356,7 +354,7 @@ export function AppShell() {
   const posta = <PostaWorkspace active={surface === 'posta'} />;
 
   const workspace = (
-    <ArtifactWorkspace scopeKey={`${activeThreadId}:${surface}`} onExpand={closeArtifacts}>
+    <ArtifactWorkspace scopeKey={`${activeThreadId}:${surface}`} onExpand={side.close}>
       <section
         aria-label={t(surface === 'documents' ? 'documents.title' : 'shell.chatRegion')}
         className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-bg"
@@ -407,8 +405,12 @@ export function AppShell() {
     <SystemUpdateProvider>
       <WorkerWatchProvider
         conversationId={activeThreadId}
-        onWatchWorker={workerPane.openWorker}
-        onViewReport={openArtifacts}
+        onWatchWorker={(childId) => {
+          openSide({ kind: 'worker', childId });
+        }}
+        onViewReport={() => {
+          openSide({ kind: 'list' });
+        }}
       >
         {/* `relative` is load-bearing, not cosmetic: it makes the shell the containing
           block for stray position:absolute descendants (sr-only status spans in the
@@ -486,22 +488,22 @@ export function AppShell() {
                   <VoiceModeProvider>
                     <div className="grid h-full min-h-0 grid-rows-[auto_minmax(0,1fr)]">
                       <ChatWorkspaceControls
-                        artifactsActive={artifactsActive}
-                        onArtifactsToggle={toggleArtifacts}
+                        artifactsActive={side.active && side.tenant?.kind === 'list'}
+                        onArtifactsToggle={side.toggleList}
                         onShareOpen={openShare}
                       />
-                      {workspace}
+                      <SidePanelContext.Provider value={sideBrowser}>
+                        {workspace}
+                      </SidePanelContext.Provider>
                     </div>
                   </VoiceModeProvider>
                 </ResizablePanel>
-                {workerPane.workerPanelMounted ? (
-                  <WorkerResizablePanel
+                {side.panelMounted && side.tenant !== null ? (
+                  <SidePanelResizable
+                    tenant={side.tenant}
                     conversationId={activeThreadId}
-                    childId={workerPane.watchedChildId}
-                    onClose={workerPane.closeWorker}
+                    onClose={side.close}
                   />
-                ) : artifactsPanelMounted ? (
-                  <ArtifactsResizablePanel threadId={activeThreadId} onClose={closeDesktopPanel} />
                 ) : null}
               </ResizablePanelGroup>
             </main>
@@ -527,19 +529,14 @@ export function AppShell() {
             {mobileNavigation}
           </Drawer>
 
-          {/* D-04: below `lg` the Artefatti panel collapses into the shared right Drawer, routed
-          through useSurfaceRestore's overlay slot so it obeys "one heavy overlay at a time"
-          against the nav drawer. Opened by the same toggle; identical portal/trap/Esc UX. */}
-          <ArtifactsDrawer
-            open={!artifactsDesktop && artifactsActive}
-            threadId={activeThreadId}
-            onClose={closeArtifacts}
-          />
-          <WorkerDrawer
-            open={!workerPane.isDesktop && workerPane.workerActive}
+          {/* D-04: below `lg` the slot collapses into the shared right Drawer, routed through
+          useSurfaceRestore's overlay slot so it obeys "one heavy overlay at a time" against the
+          nav drawer. Opened by the same toggle; identical portal/trap/Esc UX. */}
+          <SidePanelDrawer
+            open={!side.isDesktop && side.active}
+            tenant={side.tenant}
             conversationId={activeThreadId}
-            childId={workerPane.watchedChildId}
-            onClose={workerPane.closeWorker}
+            onClose={side.close}
           />
 
           {/* Full-screen onboarding wizard overlay (D-04) — a lazy chunk covering the shell when

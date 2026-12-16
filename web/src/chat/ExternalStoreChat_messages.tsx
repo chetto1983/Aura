@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Square, Volume2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -10,7 +11,6 @@ import {
   type ToolCallMessagePartComponent,
 } from '@assistant-ui/react';
 import { useCapabilities } from '../admin/useAdmin';
-import { BrowserLiveView } from '../browserLive/BrowserLiveView';
 import { ToolCallReceipts } from '../questions/ToolCallReceipts';
 import { useVoiceMode } from './voice/voiceModeContext';
 import { AttachmentCard } from './attachments/AttachmentCard';
@@ -18,7 +18,8 @@ import type { Asset } from './attachments/types';
 import { trustedImageDisplays } from './artifacts/trustedImageCandidates';
 import { TrustedImageGallery } from './artifacts/renderers/TrustedImageGallery';
 import { BranchPicker } from './BranchPicker';
-import { turnBrowserSession } from './browser/liveBrowserSession';
+import { BrowserTurnCard } from './browser/BrowserTurnCard';
+import { turnBrowser } from './browser/liveBrowserSession';
 import { messageBudgetLimit } from './budgetLimit';
 import { BudgetLimitNotice } from './BudgetLimitNotice';
 import { DisplayRouter } from './displays/DisplayRouter';
@@ -157,13 +158,15 @@ function isCreditExhausted(message: ThreadMessageLike): boolean {
   );
 }
 
-export function AssistantMessage() {
+export function AssistantMessage({ conversationId }: { readonly conversationId: string }) {
   const { t } = useTranslation();
   const message = useAuiState((s) => s.message) as ThreadMessageLike;
-  // Only the latest turn shows its browser, under its last message: the server keeps one viewer
-  // per session, and an older turn's view would take the page from the current one.
-  const browserSession = useAuiState((s) =>
-    s.message.isLast ? turnBrowserSession(s.thread.messages) : null,
+  // Only the latest turn shows its browser card, under its last message: the server keeps one
+  // viewer per session, and an older turn's would take the page from the current one.
+  const turnMessages = useAuiState((s) => (s.message.isLast ? s.thread.messages : null));
+  const browser = useMemo(
+    () => (turnMessages === null ? null : turnBrowser(turnMessages)),
+    [turnMessages],
   );
   const { identityName } = useCapabilities();
   const answered = hasAnswerText(message);
@@ -192,12 +195,8 @@ export function AssistantMessage() {
           }}
         />
       </div>
-      {browserSession !== null ? (
-        <BrowserLiveView
-          key={browserSession}
-          session={browserSession}
-          className="h-[min(70dvh,40rem)] overflow-hidden rounded-lg border border-border"
-        />
+      {browser !== null ? (
+        <BrowserTurnCard browser={browser} conversationId={conversationId} />
       ) : null}
       {/* Amendment #188: a turn the loop budget cut says so under its answer. */}
       <BudgetLimitNotice limit={messageBudgetLimit(message)} />
