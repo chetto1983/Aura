@@ -72,13 +72,59 @@ describe('turnBrowser', () => {
     ).toBe('docs');
   });
 
-  it('shows nothing once the last browser call closed the session', () => {
-    expect(
-      turn(
-        open({ session: 'bank' }),
+  it('keeps the turn after the agent closes the browser', () => {
+    const result = turnBrowser([
+      user('go'),
+      assistant(
+        open({ url: 'https://example.com', session: 'bank' }),
         call('browser__agent_browser_close', { session: 'bank' }, 'closed'),
       ),
-    ).toBeNull();
+    ]);
+    expect(result).not.toBeNull();
+    expect(result?.session).toBeNull();
+    expect(result?.step?.verb).toBe('close');
+    expect(result?.site).toBe('example.com');
+  });
+
+  it('keeps a turn whose only call is a close', () => {
+    const result = turnBrowser([
+      user('go'),
+      assistant(call('browser__agent_browser_close', '{}', 'closed')),
+    ]);
+    expect(result?.session).toBeNull();
+    expect(result?.step).toEqual({ verb: 'close', summary: '', running: false });
+  });
+
+  it('takes the step from the last call, running included', () => {
+    const result = turnBrowser([
+      user('go'),
+      assistant(
+        open({ session: 'docs' }),
+        call('browser__agent_browser_fill', { selector: '#q', text: 'aura', session: 'docs' }),
+      ),
+    ]);
+    expect(result?.session).toBe('docs');
+    expect(result?.step).toEqual({ verb: 'fill', summary: '#q', running: true });
+  });
+
+  it('has a step but no session while the first call still runs, or when it failed', () => {
+    const running = turnBrowser([user('go'), assistant(call('browser__agent_browser_open', {}))]);
+    expect(running?.session).toBeNull();
+    expect(running?.step?.running).toBe(true);
+    const failed = turnBrowser([
+      user('go'),
+      assistant(call('browser__agent_browser_open', {}, 'boom', true)),
+    ]);
+    expect(failed?.session).toBeNull();
+    expect(failed?.step?.running).toBe(false);
+  });
+
+  it('gives an empty summary for arguments that are not JSON', () => {
+    const result = turnBrowser([
+      user('go'),
+      assistant(call('browser__agent_browser_click', 'not json', 'ok')),
+    ]);
+    expect(result?.step).toEqual({ verb: 'click', summary: '', running: false });
   });
 
   it('shows nothing for a turn without browser calls', () => {

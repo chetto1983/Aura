@@ -4,7 +4,7 @@ import { useSharePanel } from './useSharePanel';
 
 // useSharePanel.test.ts — covers every <behavior> row from 37F-14-PLAN.md Task 2, including the
 // no-persistence assertion (open -> remount -> closed), which is the mutant a copied
-// localStorage block from useArtifactsPanel would introduce (T-37F-68).
+// localStorage block from useSidePanel would introduce (T-37F-68).
 
 describe('useSharePanel', () => {
   it('starts closed', () => {
@@ -39,7 +39,7 @@ describe('useSharePanel', () => {
   });
 
   it('grep sentinel: never touches localStorage/sessionStorage', () => {
-    // Guards against a copy-paste of useArtifactsPanel's persistence block regressing this hook.
+    // Guards against a copy-paste of useSidePanel's persistence block regressing this hook.
     expect(useSharePanel.toString()).not.toMatch(/localStorage|sessionStorage/);
   });
 

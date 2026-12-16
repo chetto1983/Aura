@@ -135,6 +135,10 @@ export function AppShell() {
   // useSidePanel owns the slot after the chat: its one tenant (list, worker or browser),
   // desktop/mobile, the persisted choice, and the dynamic panel IDs.
   const side = useSidePanel(surfaces, CHAT_SHELL_PANEL_IDS, activeThreadId);
+  // Handlers get a click event; `side.close` would read it as its `intent`.
+  const closeSide = () => {
+    side.close();
+  };
   const { autoOpen, open: openSide } = side;
   const sideBrowser = useMemo<SidePanelBrowser>(
     () => ({
@@ -354,7 +358,7 @@ export function AppShell() {
   const posta = <PostaWorkspace active={surface === 'posta'} />;
 
   const workspace = (
-    <ArtifactWorkspace scopeKey={`${activeThreadId}:${surface}`} onExpand={side.close}>
+    <ArtifactWorkspace scopeKey={`${activeThreadId}:${surface}`} onExpand={closeSide}>
       <section
         aria-label={t(surface === 'documents' ? 'documents.title' : 'shell.chatRegion')}
         className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-bg"
@@ -502,7 +506,7 @@ export function AppShell() {
                   <SidePanelResizable
                     tenant={side.tenant}
                     conversationId={activeThreadId}
-                    onClose={side.close}
+                    onClose={closeSide}
                   />
                 ) : null}
               </ResizablePanelGroup>
@@ -536,7 +540,7 @@ export function AppShell() {
             open={!side.isDesktop && side.active}
             tenant={side.tenant}
             conversationId={activeThreadId}
-            onClose={side.close}
+            onClose={closeSide}
           />
 
           {/* Full-screen onboarding wizard overlay (D-04) — a lazy chunk covering the shell when

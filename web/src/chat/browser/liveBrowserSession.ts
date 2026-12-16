@@ -1,8 +1,9 @@
 // Which agent-browser session a turn leaves open for the user to see (prd.md §12). The chat
 // offers the live view itself (a card that opens the panel) rather than waiting for the model to
-// write its link: measured
-// 2026-09-27 on the lab VM, a model that never loaded the browser skill opened a login page and
-// told the user to sign in, with no link and no session name.
+// write its link: measured 2026-09-27 on the lab VM, a model that never loaded the browser skill
+// opened a login page and told the user to sign in, with no link and no session name.
+
+import { summarizeArgs } from '../toolSummary';
 
 const BROWSER_TOOL_PREFIX = 'browser__agent_browser_';
 const CLOSE_TOOL = `${BROWSER_TOOL_PREFIX}close`;
@@ -25,20 +26,31 @@ interface TurnMessage {
   readonly content: unknown;
 }
 
+export interface TurnBrowserStep {
+  /** The tool name after `browser__agent_browser_`. */
+  readonly verb: string;
+  readonly summary: string;
+  /** No result yet: a card with no session is still waiting for this call, not ended. */
+  readonly running: boolean;
+}
+
 export interface TurnBrowser {
-  /** What the turn's last settled browser call left open: null once that call closed it. */
+  /** What the turn's last settled browser call left open: null once closed, or never settled. */
   readonly session: string | null;
   /** Index of the turn's first message after the user's. */
   readonly turnStart: number;
   /** Hostname of the last `open` call's url, else ''. */
   readonly site: string;
+  /** The turn's last browser call, running included. */
+  readonly step: TurnBrowserStep | null;
 }
 
 /**
- * The browser the thread's latest turn left open: the session of its last settled browser call,
- * or null when that call closed it or the turn made none. The turn is every message after the
- * user's last one, since a replayed turn arrives as one assistant message per model call. Running
- * and failed calls are passed over: neither leaves a page to show.
+ * What the thread's latest turn did with the browser, or null when it made no browser call. Its
+ * session is the one its last settled call left open, null once that call closed it. The turn is
+ * every message after the user's last one, since a replayed turn arrives as one assistant message
+ * per model call. Running and failed calls leave no page to show, so they do not set the session,
+ * but the last of them is still the step.
  */
 export function turnBrowser(messages: readonly TurnMessage[]): TurnBrowser | null {
   let turnStart = messages.length;
@@ -46,8 +58,24 @@ export function turnBrowser(messages: readonly TurnMessage[]): TurnBrowser | nul
   const parts = messages
     .slice(turnStart)
     .flatMap((message) => (Array.isArray(message.content) ? (message.content as unknown[]) : []));
-  const session = lastBrowserSession(parts);
-  return session === null ? null : { session, turnStart, site: lastOpenSite(parts) };
+  const step = lastStep(parts);
+  if (step === null) return null;
+  return { session: lastBrowserSession(parts), turnStart, site: lastOpenSite(parts), step };
+}
+
+function lastStep(content: readonly unknown[]): TurnBrowserStep | null {
+  for (let i = content.length - 1; i >= 0; i -= 1) {
+    const part = content[i] as ToolCallPart | null;
+    if (part?.type !== 'tool-call' || typeof part.toolName !== 'string') continue;
+    if (!part.toolName.startsWith(BROWSER_TOOL_PREFIX)) continue;
+    const argsText = typeof part.argsText === 'string' ? part.argsText : '';
+    return {
+      verb: part.toolName.slice(BROWSER_TOOL_PREFIX.length),
+      summary: summarizeArgs(part.toolName, argsText),
+      running: typeof part.result !== 'string',
+    };
+  }
+  return null;
 }
 
 function lastBrowserSession(content: readonly unknown[]): string | null {
