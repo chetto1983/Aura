@@ -118,8 +118,15 @@ they do for every task. A tick:
    `internal/agent/mcptools/address_book.go` does: the inbox of every account, newest first, back to
    the task's high-water mark. Gofer filters by date only (no cursor, measured 2026-12-16 in
    `handler/mcp_tools_read.go`), so the tick reads by date and drops ids already in the ledger.
-2. **Skip without a model.** Mail the operator sent, mail not in an inbox (a Gofer rule moved it),
-   and bulk or list mail, if Gofer's answer says so (the builder measures which fields it returns).
+2. **Skip without a model.** Mail the operator sent, and mail not in an inbox (a Gofer rule moved
+   it).
+   - **List mail is not skipped (measured 2026-12-16).** It is a context fact, `list_id`, which Gofer
+     returns from aura.13.
+   - **Why:** the operator's first 13 `avviso` tags were 12 GitHub notifications of failed runs and
+     one personal mail, and all 12 notifications carry a List-Id. Skipping list mail would have lost
+     12 of 13 alerts.
+   - **Not proven:** that list mail is rarely important for other senders. The measurement weighs
+     `list_id` with the other facts.
 3. **Gather context, in Go, per sender:**
    - **CRM:** a person or a company with the sender's address or domain, and any open opportunity,
      through the `crm` mount's search (`internal/agent/mcptools/crm_caller.go`).
@@ -205,6 +212,10 @@ retirement.
 - **Thread signals.** Plan 1 opens with a go/no-go check: Gofer must return a thread id (or the
   reply headers) and a searchable Sent folder for each account. Without them, the thread arm leaves
   both the baseline and the model, and the design says so.
+  - **Measured 2026-12-16:** both are there. Every account with an inbox has a Sent folder. Gofer
+    threads per account, across folders.
+  - **How the arm is read:** from aura.13, list rows carry `thread_id`. "Answers the operator's own
+    thread" is a `thread_id` that also appears on a row of the same account's Sent folder.
 - **Corpus size.** The measurement needs at least 30 mails the operator marked yes. Below that, a
   second batch of 100 is drawn from older mail; still below, the baseline ships and the model is not
   built, and the verification file says why. The threshold is chosen on half the marked mail and
@@ -214,8 +225,7 @@ retirement.
 
 ## Left to the builder
 
-- Which Gofer tool and arguments read "the inbox of every account since a date", and which fields
-  tell bulk or list mail.
+- Which Gofer tool and arguments read "the inbox of every account since a date".
 - The ledger's table shape and its retention.
 - The prompt's exact wording, and the threshold within what the measurement shows.
 - The split into plans of at most 5-6 tasks: first the measurement on the VM's real mail (it decides

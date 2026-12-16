@@ -130,8 +130,18 @@ question; nothing here schedules, stores or alerts.
 
 **Interfaces:**
 - Consumes: Task 1's `Caller`, `Mail`, `Inbox`, `Tagged`, `WroteTo`.
+- Changes to Task 1's code. Task 1's live run measured all of these (verification file,
+  2026-12-16), and Gofer aura.13 adds the two row fields:
+  - `Mail.ThreadID` is read from the rows' `thread_id`.
+  - `Mail.Bulk` is read from a non-empty `list_id`.
+  - `Probe` drops `ThreadRows`.
+  - `HasThreadID` samples 10 reads spread across the window, not the 10 newest.
+  - `sentSearches` counts only accounts that have an inbox folder.
 - Produces:
-  - `type Context struct { InCRM, OpenDeal, WroteBefore, OwnThread bool }`
+  - `type Context struct { InCRM, OpenDeal, WroteBefore, OwnThread, List bool }`
+    - `OwnThread`: the mail's `ThreadID` is on a row of the same account's Sent folder.
+    - `List`: `Mail.Bulk`, a context fact and not a skip, since 12 of the first 13 yeses carry a
+      List-Id.
   - `type CRM interface { Lookup(ctx context.Context, address string) (inCRM, openDeal bool, err error) }`,
     implemented over the `crm` mount's `search` verb (`internal/mcp/crm_records.go`, `CRMSearch`).
   - `func Gather(ctx context.Context, c Caller, crm CRM, m Mail) (Context, error)`
@@ -145,6 +155,13 @@ question; nothing here schedules, stores or alerts.
     vs precision 0.5 recall 0.8).
   - `TestSplitKeepsYesesInBothHalves`: 10 yes and 190 no; each half holds 5 yeses.
   - `TestGatherMatchesCRMOnBareAddress`: a CRM fake keyed `ada@x.it` matches `"Ada <ADA@x.it>"`.
+  - `TestGatherOwnThreadFromSentRows`: an inbox mail whose `thread_id` is on a Sent row of the same
+    account is `OwnThread`. The same `thread_id` on another account's Sent row is not.
+  - `TestGatherListIsContextNotSkip`: a row with `list_id` gives `List` true and is still gathered.
+  - `TestProbeSentSearchSkipsAccountsWithoutInbox`: a folderless "local" account next to two with
+    inbox and Sent gives `SentSearch` true.
+  - `TestProbeSamplesAcrossTheWindow`: the sample reads indexes `i*len/10` for i in 0..9. In 200
+    mails only index 140 has `in_reply_to`, and `HasThreadID` is true.
   - `TestMeasureCountsGoneMailApart`: a tagged id missing from the window is counted "gone", in
     neither score.
   - `TestMeasurePrintsNoMail`: `measure`'s output holds counts and scores only.
