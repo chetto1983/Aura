@@ -59,6 +59,8 @@ else
     (cd "$src" && cargo fetch --locked)
     (cd "$src/apps/$app-web" && trunk build --release --offline)
     dist=$src/dist/web
+    # trunk 0.22 leaves the empty lock it holds on dist during a build; it is not part of the app.
+    rm -f "$dist/.trunk-lock"
 fi
 
 mkdir -p "$out/$app"

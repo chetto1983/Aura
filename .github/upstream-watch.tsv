@@ -60,6 +60,8 @@ autoheal	willfarrell/docker-autoheal	commit	main	f535158fbafcc34b2329249b5eaa1f3
 # npm: 12.2.3 declined (2026-12-16). npm 12 blocks dependency lifecycle scripts unless the root
 #   package's allowScripts allows them, and Aura's npx-prepared MCP servers and skill installs run
 #   them. 11.21.3 is taken: the first to bundle the fixed undici 6.29.1.
+# trunk: from 0.22 it hashes PhotoCraft's js and wasm separately (staticapp's contentHash matches
+#   both) and leaves an empty .trunk-lock in dist, which docker/craft-web/build.sh removes.
 # go-mutesting: no release since 2021; the Makefile and CI install a master commit.
 #   Through 9ce5f731 (2026-12-16): go 1.27 and x/tools v0.31 -> v0.50, no mutator changed. A move
 #   re-measures every Go mutation scope once: go_mutation_cache.py fingerprints the build.
@@ -78,10 +80,10 @@ wordcraft	storytold/wordcraft	release	-	v0.21.0	docker/aura-sandbox/Dockerfile,d
 deckcraft	storytold/deckcraft	release	-	v0.20.0	docker/aura-sandbox/Dockerfile,docker/aura/Dockerfile	-
 photocraft	storytold/photocraft	release	-	v0.24.6	docker/aura-sandbox/Dockerfile,docker/aura-craft-web/Dockerfile	-
 filmcraft	storytold/filmcraft	release	-	v0.17.1	docker/aura-sandbox/Dockerfile,docker/aura-craft-web/Dockerfile	v0.21.1
-trunk	trunk-rs/trunk	release	-	v0.21.14	docker/aura-craft-web/Dockerfile	-
+trunk	trunk-rs/trunk	release	-	v0.22.2	docker/aura-craft-web/Dockerfile	-
 wasm-bindgen-0.2.129	wasm-bindgen/wasm-bindgen	pinned	-	0.2.129	docker/aura-craft-web/Dockerfile	-
 wasm-bindgen-0.2.130	wasm-bindgen/wasm-bindgen	pinned	-	0.2.130	docker/aura-craft-web/Dockerfile	-
-binaryen	WebAssembly/binaryen	release	-	version_123	docker/aura-craft-web/Dockerfile	-
+binaryen	WebAssembly/binaryen	release	-	version_134.a	docker/aura-craft-web/Dockerfile	-
 golangci-lint	golangci/golangci-lint	release	-	v2.15.0	Makefile,.gitlab-ci.yml,.github/workflows/ci.yml	v2.16.0
 govulncheck	golang.org/x/vuln	go	-	v1.11.0	Makefile,.gitlab-ci.yml,.github/workflows/ci.yml,.github/workflows/production-readiness.yml,.github/workflows/security-scan.yml	-
 deadcode	golang.org/x/tools	go	-	v0.54.0	Makefile,.gitlab-ci.yml,.github/workflows/ci.yml	-
