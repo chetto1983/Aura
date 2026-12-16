@@ -1,6 +1,10 @@
 package mailalert
 
-import "context"
+import (
+	"context"
+	"errors"
+	"time"
+)
 
 // Context is what the operator's own data says about one mail's sender and conversation.
 // List is a fact like the others, not a skip.
@@ -43,7 +47,8 @@ func (s CRMSearcher) search(ctx context.Context, query string) ([]crmHit, error)
 }
 
 // Lookup finds the address among the CRM's people and companies. Relaticle's search gives no
-// stage, so a deal counts as open when one carries the found record's company as its subtitle.
+// stage, so openDeal says only that a deal, open or closed, matches the address or carries the
+// found record's company as its subtitle: a hit, not an open deal.
 func (s CRMSearcher) Lookup(ctx context.Context, address string) (bool, bool, error) {
 	hits, err := s.search(ctx, address)
 	if err != nil {
@@ -78,34 +83,49 @@ func (s CRMSearcher) Lookup(ctx context.Context, address string) (bool, bool, er
 	return true, false, nil
 }
 
-// Gatherer gathers a Context per mail and remembers what it read of the Sent folders.
+// Gatherer gathers a Context per mail. It remembers what it asked, so a sender or an account is
+// read once per run, an error included.
 type Gatherer struct {
-	c       Caller
-	crm     CRM
-	threads map[string]map[string]bool
-	wrote   map[string]bool
+	c          Caller
+	crm        CRM
+	deals      map[string]crmAnswer
+	firstWrote map[string]time.Time
+	threads    map[string]sentThreads
 }
 
-// NewGatherer gathers over one session pair and keeps what it reads of the Sent folders.
+type crmAnswer struct{ inCRM, openDeal bool }
+
+// sentThreads is an account's Sent threads, each at the date of its oldest row, or the error
+// that read failed with.
+type sentThreads struct {
+	first map[string]time.Time
+	err   error
+}
+
+// NewGatherer gathers over one mail session and one CRM.
 func NewGatherer(c Caller, crm CRM) *Gatherer {
-	return &Gatherer{c: c, crm: crm, threads: map[string]map[string]bool{}, wrote: map[string]bool{}}
+	return &Gatherer{
+		c: c, crm: crm, deals: map[string]crmAnswer{},
+		firstWrote: map[string]time.Time{}, threads: map[string]sentThreads{},
+	}
 }
 
-// Gather is one mail's Context. A call that fails is an error: a mail is never gathered as
-// "no" for want of an answer.
-func Gather(ctx context.Context, c Caller, crm CRM, m Mail) (Context, error) {
-	return NewGatherer(c, crm).Gather(ctx, m)
-}
-
-// Gather is Gather on this Gatherer's caches.
+// Gather is one mail's Context as it stood when the mail arrived: a Sent row counts only when it
+// is older than m.Received, since a reply sent after is the operator's answer to the mail, not
+// something known on arrival. A call that fails is an error: a mail is never gathered as "no"
+// for want of an answer.
 func (g *Gatherer) Gather(ctx context.Context, m Mail) (Context, error) {
 	address := bareAddress(m.From)
+	if address == "" {
+		return Context{}, errors.New("a mail with no sender")
+	}
 	x := Context{List: m.Bulk}
-	var err error
-	if x.InCRM, x.OpenDeal, err = g.crm.Lookup(ctx, address); err != nil {
+	crm, err := g.lookup(ctx, address)
+	if err != nil {
 		return Context{}, err
 	}
-	if x.WroteBefore, err = g.wroteTo(ctx, address); err != nil {
+	x.InCRM, x.OpenDeal = crm.inCRM, crm.openDeal
+	if x.WroteBefore, err = g.wroteBefore(ctx, address, m.Received); err != nil {
 		return Context{}, err
 	}
 	if x.OwnThread, err = g.ownThread(ctx, m); err != nil {
@@ -114,47 +134,69 @@ func (g *Gatherer) Gather(ctx context.Context, m Mail) (Context, error) {
 	return x, nil
 }
 
-func (g *Gatherer) wroteTo(ctx context.Context, address string) (bool, error) {
-	if got, ok := g.wrote[address]; ok {
+func (g *Gatherer) lookup(ctx context.Context, address string) (crmAnswer, error) {
+	if got, ok := g.deals[address]; ok {
 		return got, nil
 	}
-	got, err := WroteTo(ctx, g.c, address)
-	if err == nil {
-		g.wrote[address] = got
+	in, deal, err := g.crm.Lookup(ctx, address)
+	if err != nil {
+		return crmAnswer{}, err
 	}
-	return got, err
+	g.deals[address] = crmAnswer{in, deal}
+	return g.deals[address], nil
+}
+
+func (g *Gatherer) wroteBefore(ctx context.Context, address string, at time.Time) (bool, error) {
+	first, ok := g.firstWrote[address]
+	if !ok {
+		var err error
+		if first, err = FirstWroteTo(ctx, g.c, address); err != nil {
+			return false, err
+		}
+		g.firstWrote[address] = first
+	}
+	return !first.IsZero() && first.Before(at), nil
 }
 
 func (g *Gatherer) ownThread(ctx context.Context, m Mail) (bool, error) {
 	if m.ThreadID == "" {
 		return false, nil
 	}
-	if _, ok := g.threads[m.Account]; !ok {
-		ids, err := g.sentThreads(ctx, m.Account)
-		if err != nil {
-			return false, err
-		}
-		g.threads[m.Account] = ids
+	read, ok := g.threads[m.Account]
+	if !ok {
+		read.first, read.err = g.readSentThreads(ctx, m.Account)
+		g.threads[m.Account] = read
 	}
-	return g.threads[m.Account][m.ThreadID], nil
+	if read.err != nil {
+		return false, read.err
+	}
+	first, found := read.first[m.ThreadID]
+	return found && first.Before(m.Received), nil
 }
 
-// sentThreads is the thread ids of the rows in the account's own Sent folders: a thread id is
+// readSentThreads is the thread ids of the rows in the account's own Sent folders: a thread id is
 // one conversation per account, so another account's equal string means nothing.
-func (g *Gatherer) sentThreads(ctx context.Context, account string) (map[string]bool, error) {
+func (g *Gatherer) readSentThreads(ctx context.Context, account string) (map[string]time.Time, error) {
 	sent, err := foldersWithRole(ctx, g.c, "sent")
 	if err != nil {
 		return nil, err
 	}
-	ids := map[string]bool{}
+	first := map[string]time.Time{}
 	for _, f := range sent {
 		if f.AccountID != account {
 			continue
 		}
 		args := map[string]any{"folder_id": f.ID, "by_message": true}
 		err := readPages(ctx, g.c, "list_messages", args, func(m wireMessage) (bool, error) {
-			if m.ThreadID != "" {
-				ids[m.ThreadID] = true
+			if m.ThreadID == "" {
+				return true, nil
+			}
+			got, err := toMail(m, false)
+			if err != nil {
+				return false, err
+			}
+			if at, seen := first[m.ThreadID]; !seen || got.Received.Before(at) {
+				first[m.ThreadID] = got.Received
 			}
 			return true, nil
 		})
@@ -162,5 +204,5 @@ func (g *Gatherer) sentThreads(ctx context.Context, account string) (map[string]
 			return nil, err
 		}
 	}
-	return ids, nil
+	return first, nil
 }

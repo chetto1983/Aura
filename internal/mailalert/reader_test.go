@@ -93,26 +93,28 @@ func TestInboxWithNoMailIsEmptyNotAnError(t *testing.T) {
 	}
 }
 
-func TestWroteToMatchesBareAddress(t *testing.T) {
+func TestFirstWroteToIsTheOldestMatchingRow(t *testing.T) {
 	g := twoAccounts()
-	g.sent = []map[string]any{{
-		"id": "9", "account_id": "a1", "date": fixedNow().Format(time.RFC3339),
-		"to": []map[string]any{{"email": "ada@x.it"}},
-	}}
-	ok, err := WroteTo(context.Background(), g, "Ada <ADA@x.it>")
-	if err != nil || !ok {
-		t.Fatalf("ok %v, err %v", ok, err)
+	older, newer := fixedNow().Add(-48*time.Hour), fixedNow()
+	to := []map[string]any{{"email": "ada@x.it"}}
+	g.sent = []map[string]any{
+		{"id": "9", "account_id": "a1", "date": newer.Format(time.RFC3339), "to": to},
+		{"id": "8", "account_id": "a1", "date": older.Format(time.RFC3339), "to": to},
 	}
-	ok, err = WroteTo(context.Background(), g, "grace@x.it")
-	if err != nil || ok {
-		t.Fatalf("a substring hit is not a match: ok %v, err %v", ok, err)
+	first, err := FirstWroteTo(context.Background(), g, "Ada <ADA@x.it>")
+	if err != nil || !first.Equal(older) {
+		t.Fatalf("first %v, err %v", first, err)
 	}
-	if _, err := WroteTo(context.Background(), g, "  "); err == nil {
+	first, err = FirstWroteTo(context.Background(), g, "grace@x.it")
+	if err != nil || !first.IsZero() {
+		t.Fatalf("a substring hit is not a match: %v, err %v", first, err)
+	}
+	if _, err := FirstWroteTo(context.Background(), g, "  "); err == nil {
 		t.Fatal("an empty address must be an error")
 	}
 	g.folders = g.folders[:2]
-	if _, err := WroteTo(context.Background(), g, "ada@x.it"); err == nil {
-		t.Fatal("no Sent folder must be an error, not false")
+	if _, err := FirstWroteTo(context.Background(), g, "ada@x.it"); err == nil {
+		t.Fatal("no Sent folder must be an error, not none")
 	}
 }
 

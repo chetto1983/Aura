@@ -11,6 +11,7 @@ import (
 
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/mailalert"
+	"github.com/chetto1983/aura/internal/mcp"
 )
 
 const mailAlertIdentity = "11111111-1111-1111-1111-111111111111"
@@ -162,9 +163,25 @@ func TestMeasurePrintsNoMail(t *testing.T) {
 			t.Fatalf("measure printed %q: %s", secret, text)
 		}
 	}
-	for _, want := range []string{"yes: 1", "no: 0", "gone: 0", "in_crm: 1", "list_yes: 1", "baseline_f05:"} {
+	for _, want := range []string{"yes: 1", "no: 0", "gone: 0", "in_crm_yes: 1", "in_crm_no: 0", "list_yes: 1", "context_errors_yes: 0", "baseline_f05:"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("missing %q in %s", want, text)
+		}
+	}
+}
+
+func TestJSONAnswerFallsBackToStructuredContent(t *testing.T) {
+	structured := json.RawMessage(`{"results":[1]}`)
+	for name, c := range map[string]struct {
+		in   mcp.ToolPayload
+		want string
+	}{
+		"text is the object": {mcp.ToolPayload{Text: `{"a":1}`, Structured: structured}, `{"a":1}`},
+		"text is prose":      {mcp.ToolPayload{Text: "Found 1 result", Structured: structured}, string(structured)},
+		"no structured":      {mcp.ToolPayload{Text: "plain"}, "plain"},
+	} {
+		if got := jsonAnswer(c.in); got != c.want {
+			t.Fatalf("%s: got %q, want %q", name, got, c.want)
 		}
 	}
 }

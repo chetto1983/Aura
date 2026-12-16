@@ -79,16 +79,18 @@ func (s Score) F05() float64 {
 	return 1.25 * p * r / (0.25*p + r)
 }
 
-// Report is one measurement: counts and scores, never a mail.
+// Arms counts the mails that hit each context fact. DealHits is a deal of any stage: Relaticle's
+// search does not say which are open.
+type Arms struct{ InCRM, DealHits, WroteBefore, OwnThread, List int }
+
+// Report is one measurement: counts and scores, never a mail. Gone is tagged mail that is not in
+// the window's inbox; ErrorsYes and ErrorsNo are window mail whose context could not be gathered.
+// Neither is in a score.
 type Report struct {
-	Yes, No int
-	// Gone counts tagged mail that is not in the window's inbox; ContextErrors counts window
-	// mail whose context could not be gathered. Neither is in a score.
-	Gone, ContextErrors                     int
-	InCRM, OpenDeal, WroteBefore, OwnThread int
-	ListYes, ListNo                         int
-	Tune, Test                              int
-	Baseline                                Score
+	Yes, No, Gone, ErrorsYes, ErrorsNo int
+	ArmsYes, ArmsNo                    Arms
+	Tune, Test                         int
+	Baseline                           Score
 }
 
 const splitSeed = 20261216
@@ -100,7 +102,7 @@ func Measure(ctx context.Context, c Caller, crm CRM, tag string, from, to time.T
 	if tag == "" || to.Before(from) {
 		return Report{}, errors.New("a tag and a window that ends after it starts")
 	}
-	inbox, failed, err := Inbox(ctx, c, from)
+	inbox, failed, err := InboxBetween(ctx, c, from, to)
 	if err != nil {
 		return Report{}, err
 	}
@@ -119,9 +121,6 @@ func Measure(ctx context.Context, c Caller, crm CRM, tag string, from, to time.T
 	var marked []Marked
 	g := NewGatherer(c, crm)
 	for _, m := range inbox {
-		if m.Received.After(to) {
-			continue
-		}
 		id := m.Account + "/" + m.ID
 		isYes := pending[id]
 		delete(pending, id)
@@ -130,7 +129,11 @@ func Measure(ctx context.Context, c Caller, crm CRM, tag string, from, to time.T
 			if ctx.Err() != nil {
 				return Report{}, ctx.Err()
 			}
-			r.ContextErrors++
+			if isYes {
+				r.ErrorsYes++
+			} else {
+				r.ErrorsNo++
+			}
 			continue
 		}
 		marked = append(marked, Marked{Mail: m, Yes: isYes, Ctx: x})
@@ -146,35 +149,38 @@ func Measure(ctx context.Context, c Caller, crm CRM, tag string, from, to time.T
 }
 
 func (r *Report) count(yes bool, x Context) {
+	arms := &r.ArmsNo
 	if yes {
 		r.Yes++
+		arms = &r.ArmsYes
 	} else {
 		r.No++
 	}
 	for _, arm := range []struct {
 		hit bool
 		n   *int
-	}{{x.InCRM, &r.InCRM}, {x.OpenDeal, &r.OpenDeal}, {x.WroteBefore, &r.WroteBefore}, {x.OwnThread, &r.OwnThread}} {
+	}{{x.InCRM, &arms.InCRM}, {x.OpenDeal, &arms.DealHits}, {x.WroteBefore, &arms.WroteBefore}, {x.OwnThread, &arms.OwnThread}, {x.List, &arms.List}} {
 		if arm.hit {
 			*arm.n++
 		}
 	}
-	switch {
-	case x.List && yes:
-		r.ListYes++
-	case x.List:
-		r.ListNo++
-	}
 }
 
-// WriteText prints the report as key: value lines.
+// WriteText prints the report as key: value lines, each arm split by the operator's mark.
 func (r Report) WriteText(w io.Writer) {
-	_, _ = fmt.Fprintf(w, "yes: %d\nno: %d\ngone: %d\ncontext_errors: %d\n"+
-		"in_crm: %d\nopen_deal: %d\nwrote_before: %d\nown_thread: %d\nlist_yes: %d\nlist_no: %d\n"+
-		"tune: %d\ntest: %d\nbaseline_tp: %d\nbaseline_fp: %d\nbaseline_fn: %d\nbaseline_tn: %d\n"+
+	_, _ = fmt.Fprintf(w, "yes: %d\nno: %d\ngone: %d\ncontext_errors_yes: %d\ncontext_errors_no: %d\n", r.Yes, r.No, r.Gone, r.ErrorsYes, r.ErrorsNo)
+	for _, arm := range []struct {
+		name    string
+		yes, no int
+	}{
+		{"in_crm", r.ArmsYes.InCRM, r.ArmsNo.InCRM}, {"deal_hits", r.ArmsYes.DealHits, r.ArmsNo.DealHits},
+		{"wrote_before", r.ArmsYes.WroteBefore, r.ArmsNo.WroteBefore}, {"own_thread", r.ArmsYes.OwnThread, r.ArmsNo.OwnThread},
+		{"list", r.ArmsYes.List, r.ArmsNo.List},
+	} {
+		_, _ = fmt.Fprintf(w, "%s_yes: %d\n%s_no: %d\n", arm.name, arm.yes, arm.name, arm.no)
+	}
+	_, _ = fmt.Fprintf(w, "tune: %d\ntest: %d\nbaseline_tp: %d\nbaseline_fp: %d\nbaseline_fn: %d\nbaseline_tn: %d\n"+
 		"baseline_precision: %.3f\nbaseline_recall: %.3f\nbaseline_f05: %.3f\n",
-		r.Yes, r.No, r.Gone, r.ContextErrors,
-		r.InCRM, r.OpenDeal, r.WroteBefore, r.OwnThread, r.ListYes, r.ListNo,
 		r.Tune, r.Test, r.Baseline.TP, r.Baseline.FP, r.Baseline.FN, r.Baseline.TN,
 		r.Baseline.Precision(), r.Baseline.Recall(), r.Baseline.F05())
 }

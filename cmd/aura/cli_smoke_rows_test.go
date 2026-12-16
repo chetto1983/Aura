@@ -36,6 +36,7 @@ var cliSmokeRows = []cliSmokeRow{
 	{name: "doctor_checks_postgres", argv: []string{"doctor"}, exit: anyExit, stdout: "PASS postgres"},
 	{name: "cache_stats", argv: []string{"cache-stats", "--since=1h"}, stdout: "cache metrics since"},
 	{name: "agent_dry_run", argv: []string{"agent", "dry-run"}, stdout: `"request_id"`},
+	{name: "mail_alert_without_a_verb_prints_usage", argv: []string{"mail-alert"}, exit: 64, stderr: "usage: aura mail-alert"},
 
 	{name: "config_show", argv: []string{"config", "show"}, stdout: "provider:"},
 	{name: "config_get", argv: []string{"config", "get", "llm.model"}, stdout: "cli-smoke"},

@@ -170,7 +170,7 @@ func sentSearches(ctx context.Context, c Caller) (bool, error) {
 			return false, nil
 		}
 	}
-	if _, err = WroteTo(ctx, c, probeAddress); err != nil {
+	if _, err = FirstWroteTo(ctx, c, probeAddress); err != nil {
 		return false, err
 	}
 	return true, nil

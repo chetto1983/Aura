@@ -8,6 +8,8 @@ package main
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -19,6 +21,7 @@ import (
 
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/mailalert"
+	"github.com/chetto1983/aura/internal/mcp"
 	mcpmanager "github.com/chetto1983/aura/internal/mcp/manager"
 )
 
@@ -140,8 +143,30 @@ type sessionCaller struct {
 	server  string
 }
 
+// Call answers with the tool's text when that is a JSON object, else with its structured content,
+// as the cockpit's CRM routes read an answer (agui crmBody): a server may send either.
 func (s sessionCaller) Call(ctx context.Context, tool string, args map[string]any) (string, error) {
-	return callSessionText(ctx, s.session, s.server, tool, args, true)
+	if identityctx.IdentityID(ctx) == "" {
+		return "", errors.New("the call has no identity to scope to")
+	}
+	res, err := s.session.CallTool(ctx, &sdkmcp.CallToolParams{Name: tool, Arguments: args})
+	if err != nil {
+		return "", err
+	}
+	payload, isErr := mcp.DecodeToolPayload(res)
+	if isErr {
+		return "", mcp.DecodeToolCallError(s.server, tool, payload.Text)
+	}
+	return jsonAnswer(payload), nil
+}
+
+func jsonAnswer(payload mcp.ToolPayload) string {
+	text := strings.TrimSpace(payload.Text)
+	textIsObject := strings.HasPrefix(text, "{") && json.Valid([]byte(text))
+	if len(payload.Structured) > 0 && !textIsObject {
+		return string(payload.Structured)
+	}
+	return payload.Text
 }
 
 func openMountCaller(name string) mailCallerOpener {

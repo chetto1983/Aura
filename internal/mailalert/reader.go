@@ -170,10 +170,13 @@ func readPages(ctx context.Context, c Caller, tool string, args map[string]any, 
 }
 
 // inboxOf reads one account's inbox, newest first, until visit stops it.
-func inboxOf(ctx context.Context, c Caller, account, after string, visit func(Mail) bool) error {
+func inboxOf(ctx context.Context, c Caller, account, after, before string, visit func(Mail) bool) error {
 	args := map[string]any{"folder_id": "inbox", "account_id": account, "by_message": true}
 	if after != "" {
 		args["after"] = after
+	}
+	if before != "" {
+		args["before"] = before
 	}
 	return readPages(ctx, c, "list_messages", args, func(m wireMessage) (bool, error) {
 		got, err := toMail(m, true)
@@ -220,11 +223,21 @@ func newestFirst(mails []Mail) {
 
 // Inbox is every account's inbox mail received at or after since, newest first.
 func Inbox(ctx context.Context, c Caller, since time.Time) ([]Mail, []AccountError, error) {
+	return InboxBetween(ctx, c, since, time.Time{})
+}
+
+// InboxBetween is Inbox up to until, the zero time meaning no upper bound. The bound goes to
+// Gofer too, so an older window does not page through everything newer.
+func InboxBetween(ctx context.Context, c Caller, since, until time.Time) ([]Mail, []AccountError, error) {
 	after := since.Add(-dayFilterSlack).UTC().Format(dateLayout)
+	before := ""
+	if !until.IsZero() {
+		before = until.Add(dayFilterSlack).UTC().Format(dateLayout)
+	}
 	return eachAccount(ctx, c, func(a wireAccount) ([]Mail, error) {
 		var got []Mail
-		err := inboxOf(ctx, c, a.ID, after, func(m Mail) bool {
-			if !m.Received.Before(since) {
+		err := inboxOf(ctx, c, a.ID, after, before, func(m Mail) bool {
+			if !m.Received.Before(since) && (until.IsZero() || !m.Received.After(until)) {
 				got = append(got, m)
 			}
 			return true
@@ -237,7 +250,7 @@ func Inbox(ctx context.Context, c Caller, since time.Time) ([]Mail, []AccountErr
 func newest(ctx context.Context, c Caller, n int) ([]Mail, []AccountError, error) {
 	mails, failed, err := eachAccount(ctx, c, func(a wireAccount) ([]Mail, error) {
 		var got []Mail
-		err := inboxOf(ctx, c, a.ID, "", func(m Mail) bool {
+		err := inboxOf(ctx, c, a.ID, "", "", func(m Mail) bool {
 			got = append(got, m)
 			return len(got) < n
 		})
@@ -295,33 +308,42 @@ func hasTag(tags []string, tag string) bool {
 	return false
 }
 
-// WroteTo says whether a Sent folder of any account holds a mail to address.
-func WroteTo(ctx context.Context, c Caller, address string) (bool, error) {
+// FirstWroteTo is the date of the oldest mail in any Sent folder addressed to address, and the
+// zero time when there is none. A caller that asks "had the operator written before t" compares
+// it with t: a later reply is not something known at t.
+func FirstWroteTo(ctx context.Context, c Caller, address string) (time.Time, error) {
 	bare := bareAddress(address)
 	if bare == "" {
-		return false, errors.New("no address to look for")
+		return time.Time{}, errors.New("no address to look for")
 	}
 	sent, err := foldersWithRole(ctx, c, "sent")
 	if err != nil {
-		return false, err
+		return time.Time{}, err
 	}
 	if len(sent) == 0 {
-		return false, errors.New("no account has a Sent folder")
+		return time.Time{}, errors.New("no account has a Sent folder")
 	}
 	ids := make([]string, 0, len(sent))
 	for _, f := range sent {
 		ids = append(ids, f.ID)
 	}
-	found := false
+	var first time.Time
 	args := map[string]any{"to": bare, "folder_ids": ids}
 	err = readPages(ctx, c, "search_messages", args, func(m wireMessage) (bool, error) {
 		for _, to := range m.To {
-			if bareAddress(to.Email) == bare {
-				found = true
-				return false, nil
+			if bareAddress(to.Email) != bare {
+				continue
 			}
+			got, err := toMail(m, false)
+			if err != nil {
+				return false, err
+			}
+			if first.IsZero() || got.Received.Before(first) {
+				first = got.Received
+			}
+			break
 		}
 		return true, nil
 	})
-	return found, err
+	return first, err
 }
