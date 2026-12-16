@@ -92,14 +92,14 @@ func (b *bridgedTool) makeBrowserRoom(ctx context.Context, args map[string]any) 
 	if err != nil || evict == "" {
 		return "", err
 	}
-	closeArgs, err := withBrowserProfile(map[string]any{"session": evict})
+	closeArgs, err := withBrowserSession(map[string]any{"session": evict})
 	if err != nil {
 		return "", err
 	}
 	if _, err := b.srv.CallTool(ctx, browserCloseTool, closeArgs); err != nil {
 		slog.Warn("mcp browser: closing the least recently used session failed", "session", evict, "err", err)
 	}
-	return fmt.Sprintf("\n\nClosed browser session %q to make room: Aura keeps %d open in your sandbox, and its profile keeps the login.",
+	return fmt.Sprintf("\n\nClosed browser session %q to make room: Aura keeps %d open in your sandbox, and its saved state keeps the login.",
 		evict, maxOpenBrowsers), nil
 }
 

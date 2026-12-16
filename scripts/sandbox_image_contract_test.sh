@@ -83,7 +83,7 @@ PY
 # with one it must drive Chromium, keep its state on the workspace volume and write no key file.
 # The page must not see an automated browser, since Google refuses sign-in to one, and Chrome
 # must not sign itself in to the account logged into on the web (both in the Dockerfile). A
-# session's cookies must outlast its browser, on the session's own profile on /workspace.
+# session's cookies must outlast its browser, in the state agent-browser restores, on /workspace.
 docker run --rm --network none --entrypoint bash "$img" -c '
 set -eE
 trap "echo \"FAIL: agent-browser step exited \$?: \$BASH_COMMAND\" >&2" ERR
@@ -121,7 +121,7 @@ agent-browser --session kept eval "document.cookie=\"probe=kept; max-age=86400; 
 closed kept
 agent-browser --session kept open http://127.0.0.1:8765/ >/dev/null
 agent-browser --session kept eval document.cookie | grep -qx "\"probe=kept\"" || { echo "FAIL: a session lost its cookie when its browser restarted" >&2; exit 1; }
-[ -f /workspace/.agent-browser-home/profiles/kept/Default/Cookies ] || { echo "FAIL: the session profile is not on /workspace" >&2; exit 1; }
+[ -f /workspace/.agent-browser-home/.agent-browser/sessions/v2@.aura.kept.json.enc ] || { echo "FAIL: the session state is not on /workspace" >&2; exit 1; }
 agent-browser --session kept close >/dev/null
 '
 echo "ok: agent-browser refuses without the Aura key, and with it runs Chromium offline without announcing automation or signing Chrome in, and keeps a session's cookies across restarts"

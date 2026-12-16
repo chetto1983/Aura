@@ -46,12 +46,12 @@ func (b *bridgedTool) Execute(ctx context.Context, raw json.RawMessage) (tools.T
 			observeErr = err
 			return tools.ToolResult{}, err
 		}
-		profiled, err := withBrowserProfile(args)
+		named, err := withBrowserSession(args)
 		if err != nil {
 			observeErr = err
 			return tools.ToolResult{}, err
 		}
-		args = profiled
+		args = named
 		if err := browserGuard(b.srv.browser, browserIdentity(ctx), b.name, args); err != nil {
 			observeErr = err
 			return tools.ToolResult{}, err

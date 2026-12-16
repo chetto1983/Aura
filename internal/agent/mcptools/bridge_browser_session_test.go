@@ -13,24 +13,24 @@ import (
 	mcpmanager "github.com/chetto1983/aura/internal/mcp/manager"
 )
 
-func TestWithBrowserProfileGivesEachSessionItsOwnProfile(t *testing.T) {
-	profile := func(session string, extra ...any) map[string]any {
-		return map[string]any{"session": session, "extraArgs": append(extra, "--profile", "~/profiles/"+session)}
+func TestWithBrowserSessionNamesEveryCallsSession(t *testing.T) {
+	named := func(session string) map[string]any {
+		return map[string]any{"session": session}
 	}
 	cases := []struct {
 		name string
 		args map[string]any
 		want map[string]any
 	}{
-		{"no args drive the default session", nil, profile("default")},
-		{"a null session is no session", map[string]any{"session": nil}, profile("default")},
+		{"no args drive the default session", nil, named("default")},
+		{"a null session is no session", map[string]any{"session": nil}, named("default")},
 		{"a named session keeps its other args", map[string]any{"session": "bank", "url": "https://bank.example/"},
-			map[string]any{"session": "bank", "url": "https://bank.example/", "extraArgs": []any{"--profile", "~/profiles/bank"}}},
-		{"48 characters is the longest name", map[string]any{"session": strings.Repeat("a", 48)}, profile(strings.Repeat("a", 48))},
+			map[string]any{"session": "bank", "url": "https://bank.example/"}},
+		{"48 characters is the longest name", map[string]any{"session": strings.Repeat("a", 48)}, named(strings.Repeat("a", 48))},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			got, err := withBrowserProfile(c.args)
+			got, err := withBrowserSession(c.args)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -41,9 +41,9 @@ func TestWithBrowserProfileGivesEachSessionItsOwnProfile(t *testing.T) {
 	}
 }
 
-func TestWithBrowserProfileLeavesTheCallersArgsAlone(t *testing.T) {
+func TestWithBrowserSessionLeavesTheCallersArgsAlone(t *testing.T) {
 	args := map[string]any{"session": "bank", "script": "document.title"}
-	if _, err := withBrowserProfile(args); err != nil {
+	if _, err := withBrowserSession(args); err != nil {
 		t.Fatal(err)
 	}
 	if want := (map[string]any{"session": "bank", "script": "document.title"}); !reflect.DeepEqual(args, want) {
@@ -51,7 +51,7 @@ func TestWithBrowserProfileLeavesTheCallersArgsAlone(t *testing.T) {
 	}
 }
 
-func TestWithBrowserProfileRefusesWhatWouldMoveTheProfile(t *testing.T) {
+func TestWithBrowserSessionRefusesBadNamesAndExtraArgs(t *testing.T) {
 	for name, args := range map[string]map[string]any{
 		"a path in the name":        {"session": "../etc"},
 		"an empty name":             {"session": ""},
@@ -66,7 +66,7 @@ func TestWithBrowserProfileRefusesWhatWouldMoveTheProfile(t *testing.T) {
 		"the model's own profile":   {"extraArgs": []any{"--profile", "/tmp/x"}},
 		"the model's profile, =":    {"extraArgs": []any{"--profile=/tmp/x"}},
 	} {
-		if got, err := withBrowserProfile(args); err == nil {
+		if got, err := withBrowserSession(args); err == nil {
 			t.Errorf("%s: accepted as %v", name, got)
 		}
 	}
@@ -128,7 +128,7 @@ func echoNamedCaller(t *testing.T, server mcp.ManagedServer, browser BrowserCont
 	}
 }
 
-func TestBrowserRecipeCallsReachTheBoxWithTheirSessionProfile(t *testing.T) {
+func TestBrowserRecipeCallsReachTheBoxWithTheirSession(t *testing.T) {
 	recipe, ok := mcpmanager.LookupCatalog("browser")
 	if !ok {
 		t.Fatal("browser recipe missing from the catalog")
@@ -138,7 +138,7 @@ func TestBrowserRecipeCallsReachTheBoxWithTheirSessionProfile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]any{"script": "document.title", "session": "default", "extraArgs": []any{"--profile", "~/profiles/default"}}
+	want := map[string]any{"script": "document.title", "session": "default"}
 	if !reflect.DeepEqual(seen, want) {
 		t.Fatalf("the box saw %v, want %v", seen, want)
 	}
@@ -147,7 +147,7 @@ func TestBrowserRecipeCallsReachTheBoxWithTheirSessionProfile(t *testing.T) {
 	}
 }
 
-func TestOtherBoxServersGetNoBrowserProfile(t *testing.T) {
+func TestOtherBoxServersGetNoBrowserSession(t *testing.T) {
 	call := echoCaller(t, boxServer, nil)
 	seen, err := call(`{"session":"../etc"}`)
 	if err != nil {
