@@ -7550,6 +7550,25 @@ Not shown:
 
 Evidence: `docs/superpowers/verification/2026-12-01-sidecar-update-tracking.md`.
 
+**The manual list is gone; a CI check keeps the watch list complete (2026-12-16).** The release-cut
+checklist was not read: agent-browser stayed on its September release until 2026-12-15, and the
+Craft apps, trunk, binaryen, go-mutesting, lefthook, ruff, vegeta and osv-scanner were on no
+list at all. Every tool a Dockerfile, the Makefile, `.gitlab-ci.yml` or a workflow pins is now a
+row of `.github/upstream-watch.tsv`, with the files that pin it, and `upstreams.sh` looks up npm,
+PyPI, the Go proxy and go.dev besides GitHub. `scripts/security_scan/pins.sh` runs in CI on every
+push and fails on a pin no row watches, or a row whose files lost its version.
+
+Measured: the first live run of `upstreams.sh` over the 35 rows (2026-12-16, from the dev host)
+reported 16 moved, 14 of them rows never watched before: npm 11.21.1 → 12.2.3, pnpm 12.15.0 →
+12.29.0, landrun v0.1.17 → v0.2.0, filmcraft v0.17.1 → v0.21.1, trunk v0.21.14 → v0.22.2,
+binaryen version_123 → version_134.a, golangci-lint v2.14.0 → v2.16.0, govulncheck v1.6.0 →
+v1.11.0, deadcode v0.48.0 → v0.54.0, go-mutesting, lefthook v2.2.1 → v2.3.3, ruff 0.17.1 →
+0.17.7, osv-scanner v2.7.0 → v2.7.1, Trivy v0.76.2 → v0.77.0.
+
+Not shown: that `pins.sh`'s patterns find every way a pin can be written. It finds the shapes in
+the tree on 2026-12-16; a new way of installing a tool by version needs a new pattern, and until
+then it is invisible to both checks.
+
 The CLI subprocess used for idempotent commands must inherit the caller's standard
 input. On 2026-09-14, `aura chat new` on the appliance printed its prompt and exited
 without a turn, with both piped input and a TTY. Its child executor omitted stdin;

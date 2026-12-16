@@ -1,8 +1,13 @@
 # Upstreams Dependabot cannot watch, checked every Monday by security-scan.yml
-# (scripts/security_scan/upstreams.sh). Tab-separated: name, repo, kind (commit|release), ref (the
-# branch for commit, - for release), reviewed (a full sha or a release tag). A moved row turns the
-# scan red until someone reviews the move and bumps `reviewed` here in a commit. A date in
-# parentheses below is the day of the review, not of the commit.
+# (scripts/security_scan/upstreams.sh). Tab-separated: name, repo (a GitHub repo, an npm or PyPI
+# package, a Go module), kind (commit|release|npm|pypi|go|golang|pinned), ref (the branch for
+# commit, - otherwise), reviewed (a full sha or the version), files (where the pin lives,
+# comma-separated, or -). A moved row turns the scan red until someone reviews the move and bumps
+# `reviewed` here, and the pin in `files`, in one commit. scripts/security_scan/pins.sh (CI, every
+# push) fails when a version a Dockerfile, the Makefile or a workflow pins has no row here, or a
+# row disagrees with its files: the manual release-cut checklist this replaces let agent-browser
+# sit on a September release until 2026-12-15. A date in parentheses below is the day of the
+# review, not of the commit.
 #
 # pim-upstream: the parent of chetto1983/aura-pim-mcp. Reviewed through fb94213 (2026-12-09): its
 #   PII-logging hunks were hand-ported as fork 16dd23a, the other 16 commits left (AURA-FORK.md change 15).
@@ -38,10 +43,50 @@
 # autoheal: the source of willfarrell/autoheal:latest, which compose.yaml pins by digest. The image
 #   is rebuilt daily, so Dependabot's digest PRs carry no source change; a move of main is a change
 #   to the script that holds the Docker socket, and it is read before the pin moves with it.
-pim-upstream	MarimerLLC/adjutant	commit	main	fb9421345ca62bc0ec84592ee0ebed08f3f826c7
-whatsapp-upstream	lharries/whatsapp-mcp	commit	main	7d6a06dcdce1f01dfb24f60e1030d5efba9f3b88
-whatsmeow	tulir/whatsmeow	commit	main	46e3a362c91994df9abbec43137b466f8ba323f0
-llama.cpp	ggml-org/llama.cpp	release	-	v1.1.1
-gofer-upstream	cristianadrielbraun/gofer	commit	master	7600a402191ee4964aa47456774ec4d645f32698
-relaticle	relaticle/relaticle	release	-	v3.17.0
-autoheal	willfarrell/docker-autoheal	commit	main	f535158fbafcc34b2329249b5eaa1f3224cf9a32
+pim-upstream	MarimerLLC/adjutant	commit	main	fb9421345ca62bc0ec84592ee0ebed08f3f826c7	-
+whatsapp-upstream	lharries/whatsapp-mcp	commit	main	7d6a06dcdce1f01dfb24f60e1030d5efba9f3b88	-
+whatsmeow	tulir/whatsmeow	commit	main	46e3a362c91994df9abbec43137b466f8ba323f0	-
+llama.cpp	ggml-org/llama.cpp	release	-	v1.1.1	-
+gofer-upstream	cristianadrielbraun/gofer	commit	master	7600a402191ee4964aa47456774ec4d645f32698	-
+relaticle	relaticle/relaticle	release	-	v3.17.0	-
+autoheal	willfarrell/docker-autoheal	commit	main	f535158fbafcc34b2329249b5eaa1f3224cf9a32	-
+
+# Tools the images and the CI install by version (inventoried 2026-12-16, when the manual checklist
+# went). Each row still sits on the version that was pinned that day: the first scan that turns
+# them red is the review they never had.
+# craft apps: the box's CLIs and the cockpit's web builds (docker/aura/Dockerfile,
+#   docker/aura-craft-web/Dockerfile) move together, one commit per app, with both checksums.
+#   filmcraft is held at 0.17.1 until its H.264 export is measured in the browser.
+# wasm-bindgen: pinned, not looked up. Each craft app's Cargo.lock names the wasm-bindgen its build
+#   needs, and the image carries exactly those; a version moves when an app's lock moves.
+# go-mutesting: no release since 2021; the Makefile and CI install a master commit.
+# go-toolchain: go.mod's go directive and the GitLab copy's golang image. Dependabot moves the
+#   Dockerfiles' golang images but neither of these, and GitHub's jobs read go.mod.
+agent-browser	agent-browser	npm	-	0.45.1	docker/aura-sandbox/Dockerfile
+npm	npm	npm	-	11.21.1	docker/aura-sandbox/Dockerfile,docker/aura/Dockerfile
+pnpm	pnpm	npm	-	12.15.0	docker/aura-sandbox/Dockerfile
+parcel	parcel	npm	-	2.16.4	docker/aura-sandbox/Dockerfile
+parcel-resolver-tspaths	parcel-resolver-tspaths	npm	-	0.0.9	docker/aura-sandbox/Dockerfile
+html-inline	html-inline	npm	-	1.2.0	docker/aura-sandbox/Dockerfile
+landrun	github.com/zouuup/landrun	go	-	v0.1.17	docker/aura-sandbox/Dockerfile
+gridcraft	storytold/gridcraft	release	-	v0.20.0	docker/aura-sandbox/Dockerfile,docker/aura/Dockerfile
+pdfcraft	storytold/pdfcraft	release	-	v0.23.2	docker/aura-sandbox/Dockerfile,docker/aura/Dockerfile
+wordcraft	storytold/wordcraft	release	-	v0.21.0	docker/aura-sandbox/Dockerfile,docker/aura/Dockerfile
+deckcraft	storytold/deckcraft	release	-	v0.20.0	docker/aura-sandbox/Dockerfile,docker/aura/Dockerfile
+photocraft	storytold/photocraft	release	-	v0.24.6	docker/aura-sandbox/Dockerfile,docker/aura-craft-web/Dockerfile
+filmcraft	storytold/filmcraft	release	-	v0.17.1	docker/aura-sandbox/Dockerfile,docker/aura-craft-web/Dockerfile
+trunk	trunk-rs/trunk	release	-	v0.21.14	docker/aura-craft-web/Dockerfile
+wasm-bindgen-0.2.129	wasm-bindgen/wasm-bindgen	pinned	-	0.2.129	docker/aura-craft-web/Dockerfile
+wasm-bindgen-0.2.130	wasm-bindgen/wasm-bindgen	pinned	-	0.2.130	docker/aura-craft-web/Dockerfile
+binaryen	WebAssembly/binaryen	release	-	version_123	docker/aura-craft-web/Dockerfile
+golangci-lint	golangci/golangci-lint	release	-	v2.14.0	Makefile,.gitlab-ci.yml,.github/workflows/ci.yml
+govulncheck	golang.org/x/vuln	go	-	v1.6.0	Makefile,.gitlab-ci.yml,.github/workflows/ci.yml,.github/workflows/production-readiness.yml,.github/workflows/security-scan.yml
+deadcode	golang.org/x/tools	go	-	v0.48.0	Makefile,.gitlab-ci.yml,.github/workflows/ci.yml
+go-mutesting	avito-tech/go-mutesting	commit	master	48d0401f00fbfb9502adc2c5138497ad8ccfafb9	Makefile,.github/workflows/ci.yml,.github/workflows/skills.yml
+lefthook	evilmartians/lefthook	release	-	v2.2.1	Makefile
+sqlc	sqlc-dev/sqlc	release	-	v1.31.1	Makefile,.github/workflows/ci.yml
+ruff	ruff	pypi	-	0.17.1	Makefile,.gitlab-ci.yml,.github/workflows/ci.yml
+vegeta	tsenart/vegeta	release	-	v12.13.0	.github/workflows/ci.yml
+osv-scanner	google/osv-scanner	release	-	v2.7.0	.github/workflows/security-scan.yml
+trivy	aquasecurity/trivy	release	-	v0.76.2	.github/workflows/security-scan.yml
+go-toolchain	golang/go	golang	-	1.27.5	go.mod,.gitlab-ci.yml

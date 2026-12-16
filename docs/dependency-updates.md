@@ -1,12 +1,17 @@
 # Dependency updates: what watches each pin
 
-Every version Aura pins is watched by one of three things: a Dependabot entry
-(`.github/dependabot.yml`), the upstream job of the weekly security scan
-(`.github/upstream-watch.tsv`, `scripts/security_scan/upstreams.sh`), or the manual checklist
-below, read at each release cut. Design:
+Every version Aura pins is watched by one of two things: a Dependabot entry
+(`.github/dependabot.yml`), or a row of `.github/upstream-watch.tsv`, which the upstream job of
+the weekly security scan looks up (`scripts/security_scan/upstreams.sh`). Design:
 [2026-11-30-sidecar-update-tracking](superpowers/specs/2026-11-30-sidecar-update-tracking-design.md).
 
-A pin in none of the three goes stale in silence. SearXNG did, from 2026-10-24 to 2026-11-29.
+A pin in neither goes stale in silence. SearXNG did, from 2026-10-24 to 2026-11-29, and
+agent-browser, on a manual release-cut checklist nobody read, from 2026-09-26 to 2026-12-15. So
+`scripts/security_scan/pins.sh` runs in CI on every push (`pins_test.sh`, through
+`scripts/run_script_tests.sh`): it fails when a Dockerfile, the Makefile, `.gitlab-ci.yml` or a
+workflow pins a version no row watches (a release download, an npm tarball, an npm, pnpm, pip or
+go install, a Craft app, a workflow image by x.y.z tag), or when a row's `files` no longer hold its
+`reviewed` version. Its patterns are in the script; a new way to pin a tool needs a new pattern.
 
 ## Watchers
 
@@ -24,7 +29,8 @@ A pin in none of the three goes stale in silence. SearXNG did, from 2026-10-24 t
 | Postgres majors | `compose.yaml` | by hand: a major is a `pg_upgrade` of the volume |
 | Garage majors | `compose.yaml`, `docker/aura/Dockerfile` | by hand: a major can need a layout or metadata migration, and both files move together |
 | Craft web build base | `docker/aura-craft-web` | by hand, when the Craft image is republished (`TestCraftWebImagePinMatchesItsInputs`) |
-| The rest | see the checklist | release cut |
+| Tools the images and the CI install by version: npm, pnpm, parcel, agent-browser, landrun, the Craft apps, trunk, wasm-bindgen, binaryen, golangci-lint, govulncheck, deadcode, go-mutesting, lefthook, sqlc, ruff, vegeta, osv-scanner, Trivy, the Go toolchain | `docker/*/Dockerfile`, `Makefile`, `.gitlab-ci.yml`, `.github/workflows/`, `go.mod` | scan rows of the same names (npm, PyPI and Go proxy lookups included); `pins.sh` keeps the list complete |
+| NodeSource | `setup_24.x` in `docker/aura/Dockerfile`, `docker/aura-sandbox/Dockerfile` | nothing: it follows the Node 24 line by itself; the line moves by hand at the next LTS |
 
 Three Dependabot PRs need more than compose moved, and a test says which. A `dependabot/*` branch
 is never pushed to: close the PR and move compose.yaml and the other files in one commit on master
@@ -35,23 +41,18 @@ is never pushed to: close the PR and move compose.yaml and the other files in on
   `scripts/mcp_live_integration.sh` (`TestTheWhatsAppImageIsPinnedEverywhere`).
 - **A SearXNG digest PR:** re-check `searxng/settings.yml` against the new image.
 
-## Manual checklist, at each release cut
+## When a tool row moves
 
-For each row, look up the newest release, and move the pin in every file listed when it is behind.
-
-| Tool | Pin | Files | Newest |
-|---|---|---|---|
-| npm | 11.21.1 | `docker/aura/Dockerfile`, `docker/aura-sandbox/Dockerfile` | `npm view npm version`; when its bundled tar is 8.0.2 or later, drop the node-tar entries in `.trivyignore.yaml` |
-| NodeSource | `setup_24.x` | both Dockerfiles above | the Node LTS line |
-| pnpm | 12.15.0 | `docker/aura-sandbox/Dockerfile` | `npm view pnpm version`; check the tar it bundles against the node-tar entries in `.trivyignore.yaml`, which were measured on npm only |
-| parcel (+ `@parcel/config-default`, `parcel-resolver-tspaths`, `html-inline`) | 2.16.4 | `docker/aura-sandbox/Dockerfile` | `npm view parcel version` |
-| agent-browser | 0.45.1, main tarball, per-arch `@agent-browser/cli-linux-<arch>-gnu` tarball and binary sha256 | `docker/aura-sandbox/Dockerfile` | `npm view agent-browser version` |
-| landrun | v0.1.17 | `docker/aura-sandbox/Dockerfile` (twice) | `gh api repos/zouuup/landrun/releases/latest` |
-| golangci-lint | v2.14.0 | `Makefile`, `.github/workflows/ci.yml`, `.gitlab-ci.yml` | `gh api repos/golangci/golangci-lint/releases/latest` |
-| sqlc | v1.31.1 | `Makefile`, `.github/workflows/ci.yml` | `gh api repos/sqlc-dev/sqlc/releases/latest` |
-| govulncheck | v1.6.0 | `Makefile`, `.github/workflows/{ci,production-readiness,security-scan}.yml`, `.gitlab-ci.yml` | `go list -m -versions golang.org/x/vuln` |
-| Go directive | 1.27.4 | `go.mod`, `.gitlab-ci.yml` (`golang:1.27.4-bookworm`) | go.dev/dl |
-| Trivy | `aquasec/trivy` digest | `.github/workflows/security-scan.yml` `TRIVY_IMAGE` | the signature check in that file's comment |
+Move the pin in every file of the row's `files`, and `reviewed` with it, in one commit; `pins.sh`
+fails the push that moves one without the other. What else moves with some of them:
+- **npm:** when its bundled tar is 8.0.2 or later, drop the node-tar entries in `.trivyignore.yaml`.
+- **pnpm:** check the tar it bundles against those node-tar entries, which were measured on npm only.
+- **agent-browser:** the main tarball's sha256, and each per-arch `@agent-browser/cli-linux-<arch>-gnu`
+  tarball's and binary's.
+- **The Craft apps:** both checksums of each artifact, in every file of the row; filmcraft is held
+  (the watch list's comment says why).
+- **Trivy:** the index digest in `TRIVY_IMAGE`, after the signature check its comment describes.
+- **Go toolchain:** `go.mod`'s go directive and the GitLab copy's `golang` image together.
 
 ## Moving llama.cpp
 

@@ -5,7 +5,8 @@ name: Weekly security scan
 # - the Go graph, through govulncheck;
 # - that Dependabot itself ran;
 # - the Craft apps' shipped dependency graphs;
-# - the upstreams Dependabot cannot see (llama.cpp releases, the forks' parents), against the
+# - the upstreams Dependabot cannot see (llama.cpp releases, the forks' parents, the tools the
+#   images and the CI install by version), against the
 #   last review recorded in .github/upstream-watch.tsv.
 # The ArcadeDB native image is scanned blind (Trivy sees nothing in a GraalVM binary); the JVM
 # image of the same release, whose digest compose.yaml keeps, is the declared proxy.
