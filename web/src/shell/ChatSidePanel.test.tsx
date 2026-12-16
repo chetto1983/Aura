@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../i18n/i18n';
 import { SidePanelDrawer, SidePanelResizable } from './ChatSidePanel';
@@ -17,10 +18,21 @@ vi.mock('@/components/ui/resizable', () => ({
   },
 }));
 vi.mock('../chat/artifacts/HtmlArtifactViewer', () => ({
-  default: ({ assetId, onClose }: { assetId: string; onClose?: () => void }) => (
-    <button type="button" data-testid={`viewer-${assetId}`} onClick={onClose}>
-      close-viewer
-    </button>
+  default: ({
+    assetId,
+    onClose,
+    headerExtra,
+  }: {
+    assetId: string;
+    onClose?: () => void;
+    headerExtra?: ReactNode;
+  }) => (
+    <>
+      <button type="button" data-testid={`viewer-${assetId}`} onClick={onClose}>
+        close-viewer
+      </button>
+      {headerExtra}
+    </>
   ),
 }));
 vi.mock('../chat/workers/WorkerPane', () => ({
@@ -44,6 +56,8 @@ class FakeEventSource {
   }
 }
 
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
 function drawer(
   tenant: SidePanelTenant | null,
   open = true,
@@ -51,13 +65,15 @@ function drawer(
   onShowList = vi.fn(),
 ) {
   return (
-    <SidePanelDrawer
-      open={open}
-      tenant={tenant}
-      conversationId="conv-1"
-      onClose={onClose}
-      onShowList={onShowList}
-    />
+    <QueryClientProvider client={queryClient}>
+      <SidePanelDrawer
+        open={open}
+        tenant={tenant}
+        conversationId="conv-1"
+        onClose={onClose}
+        onShowList={onShowList}
+      />
+    </QueryClientProvider>
   );
 }
 
@@ -206,17 +222,71 @@ describe('SidePanelResizable artifact tenant', () => {
   it('renders the artifact panel at 50% with a 24rem floor', async () => {
     panels.length = 0;
     render(
-      <SidePanelResizable
-        tenant={artifactFrom('chat')}
-        conversationId="conv-1"
-        onClose={vi.fn()}
-        onShowList={vi.fn()}
-      />,
+      <QueryClientProvider client={queryClient}>
+        <SidePanelResizable
+          tenant={artifactFrom('chat')}
+          conversationId="conv-1"
+          onClose={vi.fn()}
+          onShowList={vi.fn()}
+        />
+      </QueryClientProvider>,
     );
     await screen.findByTestId('viewer-html-1');
     expect(panels).toEqual([
       expect.objectContaining({ id: 'chat-artifact', defaultSize: '50%', minSize: '24rem' }),
     ]);
     expect(panels[0]).not.toHaveProperty('groupResizeBehavior');
+  });
+});
+
+describe('the version stepper in both renderings', () => {
+  const html = (id: string, day: number) => ({
+    id,
+    status: 'accepted',
+    modality: 'document',
+    file_name: 'kpi.html',
+    mime_type: 'text/html',
+    declared_size_bytes: 1,
+    size_bytes: 1,
+    source_kind: 'agent',
+    content_hash: id,
+    metadata: { box_path: '/workspace/kpi.html' },
+    created_at: `2026-12-0${String(day)}T00:00:00Z`,
+  });
+  const seeded = () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+    });
+    client.setQueryData(['assets', 'conv-1'], [html('html-0', 1), html('html-1', 2)]);
+    return client;
+  };
+
+  it('shows in the desktop panel', async () => {
+    render(
+      <QueryClientProvider client={seeded()}>
+        <SidePanelResizable
+          tenant={artifactFrom('chat')}
+          conversationId="conv-1"
+          onClose={vi.fn()}
+          onShowList={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText('v2 of 2')).toBeTruthy();
+  });
+
+  it('shows in the drawer', async () => {
+    render(
+      <QueryClientProvider client={seeded()}>
+        <SidePanelDrawer
+          open
+          tenant={artifactFrom('chat')}
+          conversationId="conv-1"
+          onClose={vi.fn()}
+          onShowList={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText('v2 of 2')).toBeTruthy();
   });
 });

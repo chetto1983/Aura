@@ -76,6 +76,8 @@ function TenantContent({
       ) : tenant.kind === 'artifact' ? (
         <ArtifactPanelView
           artifact={tenant}
+          from={tenant.from}
+          conversationId={conversationId}
           onClose={tenant.from === 'list' ? onShowList : onClose}
         />
       ) : (

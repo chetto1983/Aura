@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Code2, Download, FileCode2, Maximize2, Play, X } from 'lucide-react';
 import { ArtifactFrame } from './renderers/HtmlPreview';
@@ -13,6 +13,8 @@ interface Props extends RendererProps {
   readonly expanded?: boolean;
   readonly onExpand?: () => void;
   readonly onClose?: () => void;
+  /** Rendered after the file name when expanded: the panel's version stepper. */
+  readonly headerExtra?: ReactNode;
 }
 
 const narrowQuery = '(max-width: 639px)';
@@ -32,6 +34,7 @@ export default function HtmlArtifactViewer({
   expanded = false,
   onExpand,
   onClose,
+  headerExtra,
 }: Props) {
   const { t } = useTranslation();
   const { assetUrl } = useAssetSource();
@@ -83,6 +86,7 @@ export default function HtmlArtifactViewer({
             <span className="min-w-0 flex-1 truncate px-2 text-xs text-text-muted" title={fileName}>
               {fileName}
             </span>
+            {headerExtra}
             <ArtifactCopyButton assetId={assetId} />
             <Button asChild variant="ghost" size="icon">
               <a
