@@ -101,11 +101,19 @@ only place that extracts and embeds.
 
 ## Design
 
-- **The change rows.** A new table, `aura.object_changes`, holds `seq bigserial`, `identity_id`,
-  `object_key`, `op` (`put` or `delete`) and `created_at`. RLS follows the other per-identity
-  tables. A trigger or the writer sends `NOTIFY aura_object_changes`, with the identity id as
-  payload. Rows older than a retention window (for example 7 days) are deleted by the
-  existing retention job. The migration number is assigned at landing.
+- **The change rows.** A new table, `aura.object_changes`, holds `seq bigserial` and
+  `identity_id`, plus the columns of RustFS's PostgreSQL notification target in its `access`
+  format: `event_id` (unique), `event_name` (`s3:ObjectCreated:Put`, `s3:ObjectCreated:Copy`,
+  `s3:ObjectRemoved:Delete`), `key` (`<bucket>/<object key>`), `value jsonb` and
+  `queued_at_ms` (read in `crates/targets/src/target/postgres.rs` at RustFS 1.0.7). Given that
+  shape, if Aura moves to RustFS (probed in a container on 2026-12-16: per-bucket keys, CORS
+  and notifications that survive a dead receiver and a restart), only the writer of the rows
+  changes. RLS follows the other per-identity tables. The writer sends
+  `NOTIFY aura_object_changes` in the same transaction, with the identity id as payload. The
+  migration number is assigned at landing.
+- **Retention.** The ingest deletes its own identity's rows older than 7 days after each full
+  pass. The retention job's sweepers run without an identity, which the table's RLS refuses;
+  the ingest is already bound to one.
 - **Aura writes the rows.** The writer is one decorator around `objectstore.Store` for the
   identity buckets, recording `Put` and the destination of `Copy` as `put`, and `Delete` as
   `delete`. An accepted presigned upload records `put` when Aura accepts it, because the
@@ -115,13 +123,15 @@ only place that extracts and embeds.
 - **The ingest reads them.** A `LiveMapView` in `services/ingest/source.py` wraps the
   existing walker:
   - `__aiter__()` is the current listing.
-  - `watch()` first runs `update_all()` (the full pass at start) and `mark_ready()`. It then
-    loops: read the identity's rows with `seq` greater than its cursor, in order; for a
-    `put`, build the file with the connector's own `amazon_s3.get_object(client, bucket, key)`
-    (a HEAD, `_s3file_from_head`) and call `update(key, S3File)`, or call `delete(key)` if
-    the object is gone; for a `delete`, call `delete(key)`.
-  - The cursor is kept with `write_committed_state`, so a restart resumes from the last
-    applied row rather than from a full pass.
+  - `watch()` first takes the highest `seq` as its cursor, then runs `update_all()` (the
+    full pass at start) and `mark_ready()`. It then loops: read the identity's rows with `seq`
+    greater than its cursor, in order; for an `s3:ObjectCreated:*` row, build the file with a
+    HEAD (the connector's `amazon_s3.get_object(client, bucket, key)`) and call
+    `update(key, S3File)`, or call `delete(key)` if the object is gone; for an
+    `s3:ObjectRemoved:*` row, call `delete(key)`.
+  - The cursor lives in memory. A restart runs the full pass again, which covers every change
+    made while the ingest was down, so no cursor needs to survive it. A change made during the
+    pass is applied again after it, which is harmless.
   - It wakes on `NOTIFY`, and polls every 30 seconds anyway in case a notification is lost.
 - **The rare full pass.** `update_all()` runs again every `AURA_INGEST_FULL_PASS_SEC` (default
   1800 s, a new knob that replaces `AURA_INGEST_INTERVAL_SEC`). It catches files written
@@ -148,9 +158,7 @@ only place that extracts and embeds.
 
 ## Left to the builder
 
-- Whether `NOTIFY` comes from a trigger or from the writer.
 - The decorator's file and name.
-- The retention window, within the bound above.
 - Keeping the change path's file identical to the walker's, or the memo key differs and every
   changed file is extracted twice (once from the change, once from the next full pass). Read in
   `connectors/amazon_s3/_source.py` (1.4.0): both build the fingerprint with
