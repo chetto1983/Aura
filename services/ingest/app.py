@@ -4,16 +4,17 @@ CocoIndex reconciles one identity's Garage bucket into ArcadeDB (FINDINGS.md's "
 incrementale" already proved add/modify/delete with zero code of ours). This file wires
 that proven behaviour to OUR extractor, chunker and passage identity.
 
-Live is NOT `-L` alone: amazon_s3 has no live/watch anything, so `update_blocking(live=
-True)` alone keeps the app alive but re-scans nothing. `coco.auto_refresh` is what
-re-runs the scan on an interval, and it degrades to exactly one pass in catch-up mode --
-so `reconcile` is always wrapped the same way and AURA_INGEST_LIVE only picks whether
-`update_blocking` returns after that one pass or keeps the interval loop running.
+amazon_s3 has no live mode, so the bucket is mounted through live_source.ChangeFeed: a full
+pass at start and every AURA_INGEST_FULL_PASS_SEC, and between passes the changes Aura
+recorded in aura.object_changes (changes.py), applied one object at a time. In catch-up mode
+the feed's mark_ready ends it after the first pass, so AURA_INGEST_LIVE only picks whether
+the app returns after that pass or keeps following the changes.
 """
 
 import asyncio
 import dataclasses
 import datetime
+import functools
 import hashlib
 import json
 import os
@@ -26,7 +27,7 @@ import tempfile
 import cocoindex as coco
 from cocoindex.connectors import amazon_s3, neo4j
 
-from ingest import arcade, chunk, embed, extract, identity, media, outline, rows, source
+from ingest import arcade, changes, chunk, embed, extract, identity, live_source, media, outline, rows, source
 
 ARCADE_HTTP = os.environ.get("ARCADE_HTTP", "http://aura-arcadedb:2480")
 ARCADE_BOLT = os.environ.get("ARCADE_BOLT", "bolt://aura-arcadedb:7687")
@@ -38,7 +39,10 @@ _S3_CONFIG = source.config_from_env()
 ARCADE_DB = identity.database_for(_S3_CONFIG.identity_id)
 SCHEMA_VERSION = arcade.schema_version(embed.DIMENSIONS)
 _LIVE = os.environ.get("AURA_INGEST_LIVE", "").strip().lower() in {"1", "true", "yes", "on"}
-_INTERVAL_S = float(os.environ.get("AURA_INGEST_INTERVAL_SEC", "60"))
+_FULL_PASS_S = float(os.environ.get("AURA_INGEST_FULL_PASS_SEC", "1800"))
+# The daemon's aura_app DSN, inherited from the supervisor's environment. Read with .get: a
+# catch-up run without it still makes its one pass, and only the change cursor goes unread.
+_DB_URL = os.environ.get("AURA_DB_URL", "")
 
 KG_DB = coco.ContextKey[neo4j.ConnectionFactory]("kg_db")
 S3 = coco.ContextKey[object]("s3_client")
@@ -371,21 +375,22 @@ async def index_object(
     ))
 
 
-@coco.fn
-async def reconcile(
-    identity_id: str, table: neo4j.TableTarget[Passage],
-    documents: neo4j.TableTarget[IndexedDocument],
-) -> None:
-    walker = source.walk(coco.use_context(S3), _S3_CONFIG)
-    await coco.mount_each(process_file, walker.items(), identity_id, table, documents)
-    # The audit belongs HERE, at the end of a cycle, and only in live mode. Catch-up runs
-    # it once from __main__ where its count becomes the exit code; live never returns, so
-    # without this the only thing that can tell a lost document from an empty one never
-    # executes at all — which is how two documents went missing on 2026-08-09 under a
-    # clean-looking log. mount_each is awaited, so by this line the cycle's work is done
-    # and nothing in flight can be mistaken for something lost.
-    if _LIVE:
-        audit_cycle()
+async def _after_full_pass(change_rows: changes.ChangeRows) -> None:
+    """The audit, then the pruning of old change rows, in live mode only.
+
+    Catch-up runs the audit once from __main__, where its count becomes the exit code; live
+    never returns, so without this the only thing that can tell a lost document from an empty
+    one never executes at all — which is how two documents went missing on 2026-08-09 under
+    a clean-looking log. update_all() has returned, so the pass's work is done and nothing in
+    flight can be mistaken for something lost. In a thread: the audit's listing and its reads
+    of every indexed key block, and would otherwise hold the event loop CocoIndex runs on.
+    """
+    if not _LIVE:
+        return
+    await asyncio.to_thread(audit_cycle)
+    pruned = await change_rows.prune()
+    if pruned:
+        print(f"[changes] {change_rows.identity_id}: {pruned} pruned", flush=True)
 
 
 async def mount_targets() -> tuple[neo4j.TableTarget[Passage], neo4j.TableTarget[IndexedDocument]]:
@@ -408,18 +413,29 @@ async def mount_targets() -> tuple[neo4j.TableTarget[Passage], neo4j.TableTarget
     return table, documents
 
 
+# Where every file's component lives: the path auto_refresh(reconcile) gave them. The memo is
+# kept per path, so mounting the feed under its default path re-extracted every file on the
+# first run (measured 2026-12-16: 3 of 3 on a state the auto_refresh app had written).
+_FILES_PATH = coco.component_subpath(coco.Symbol("reconcile"), coco.Symbol("process_file"))
+
+
 @coco.fn
-async def app_main(identity_id: str, interval_s: float) -> None:
+async def app_main(identity_id: str, full_pass_s: float) -> None:
     table, documents = await mount_targets()
-    await coco.mount(
-        coco.auto_refresh(reconcile, interval=datetime.timedelta(seconds=interval_s)),
-        identity_id, table, documents,
+    client = coco.use_context(S3)
+    change_rows = changes.ChangeRows(_DB_URL, identity_id, _S3_CONFIG.bucket)
+    feed = live_source.ChangeFeed(
+        source.walk(client, _S3_CONFIG), change_rows,
+        functools.partial(source.head_file, client, _S3_CONFIG),
+        functools.partial(source.included_key, _S3_CONFIG),
+        full_pass_s, functools.partial(_after_full_pass, change_rows),
     )
+    await coco.mount_each(_FILES_PATH, process_file, feed, identity_id, table, documents)
 
 
 app = coco.App(
     coco.AppConfig(name=f"aura-ingest/{_S3_CONFIG.identity_id}"),
-    app_main, _S3_CONFIG.identity_id, _INTERVAL_S,
+    app_main, _S3_CONFIG.identity_id, _FULL_PASS_S,
 )
 
 def audit_pass(errors: int) -> int:
@@ -462,7 +478,8 @@ _orphaned_previous_cycle: set[str] = set()
 def audit_cycle() -> None:
     """Name what stayed missing across TWO consecutive live cycles, and remove what stayed orphaned.
 
-    One cycle is not evidence of loss. An object uploaded after this cycle's walker listed
+    A cycle is one full pass of the change feed, every AURA_INGEST_FULL_PASS_SEC. One cycle is
+    not evidence of loss. An object uploaded after this cycle's walker listed
     the bucket has simply not been offered to the pipeline yet, and reporting it would train
     a reader to ignore the line that matters. Two cycles is the cheapest bound that
     distinguishes them, and it is measured in the pipeline's own cadence rather than in a

@@ -1178,7 +1178,9 @@ services:
       # clean-looking log. app.py compares the bucket against IndexedDocument after a
       # catch-up pass and across consecutive live cycles, naming every persistent loss.
       AURA_INGEST_LIVE: ${AURA_INGEST_LIVE:-true}
-      AURA_INGEST_INTERVAL_SEC: ${AURA_INGEST_INTERVAL_SEC:-60}
+      # Between full passes the ingest applies the changes Aura records in aura.object_changes,
+      # within seconds; the pass finds what was written to the bucket from outside Aura.
+      AURA_INGEST_FULL_PASS_SEC: ${AURA_INGEST_FULL_PASS_SEC:-1800}
       AURA_INGEST_S3_PREFIX: ${AURA_INGEST_S3_PREFIX:-}
       AURA_INGEST_SUPERVISOR_INTERVAL: ${AURA_INGEST_SUPERVISOR_INTERVAL:-15s}
       AURA_INGEST_STATE_ROOT: /state

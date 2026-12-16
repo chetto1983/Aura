@@ -385,9 +385,13 @@ ingest-image:
 # With AURA_TEST_LEDGER_DIR set, pytest writes there the node ids it collects and its JUnit report
 # (docs/superpowers/specs/2026-11-25-test-ledger-design.md §4.2); the container runs as root.
 # docker run -v reads a relative source as a named volume, so the host path is made absolute.
+#
+# db-migrate: test_change_rows_integration.py reads aura.object_changes as aura_app, the role
+# the ingest reads it with, so the compose Postgres is migrated first, as the
+# ingest-reconcile-e2e job does. The test makes two identities of its own and deletes them.
 INGEST_TEST_LEDGER = $(if $(AURA_TEST_LEDGER_DIR),-v "$(abspath $(AURA_TEST_LEDGER_DIR)):/ledger" -e LEDGER=/ledger)
-ingest-test: memory-up-core ingest-image
-	@# @-silenced: make echoes the recipe line and ARCADEDB_PASSWORD sits on it.
+ingest-test: db-migrate memory-up-core ingest-image
+	@# @-silenced: make echoes the recipe line and ARCADEDB_PASSWORD and POSTGRES_PASSWORD sit on it.
 	@# The image ships without pip (docker/aura-ingest/Dockerfile); ensurepip puts the bundled
 	@# one back in this throwaway container, for pytest only.
 	@$(if $(AURA_TEST_LEDGER_DIR),mkdir -p "$(AURA_TEST_LEDGER_DIR)")
@@ -396,6 +400,8 @@ ingest-test: memory-up-core ingest-image
 	  -v "$(CURDIR)/scripts/fixtures/document_pipeline_e2e:/fx:ro" \
 	  -v "$(CURDIR)/scripts/fixtures/document_retrieval_eval:/eval:ro" \
 	  -e ARCADEDB_PASSWORD="$(ARCADEDB_PASSWORD)" \
+	  -e AURA_DB_URL="postgres://aura_app:$(POSTGRES_PASSWORD)@postgres:5432/$(or $(POSTGRES_DB),aura)?sslmode=disable" \
+	  -e CI="$(CI)" \
 	  -e ARCADE_HTTP=http://arcadedb:2480 \
 	  -e ARCADE_BOLT=bolt://arcadedb:7687 \
 	  -e AURA_EMBED_BASE_URL=http://aura-llama-embed:8081 \

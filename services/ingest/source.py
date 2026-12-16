@@ -19,7 +19,9 @@ import re
 import urllib.parse
 
 from aiobotocore.session import get_session
+from botocore.exceptions import ClientError
 from botocore.session import get_session as sync_get_session
+from cocoindex.connectorkits._object_store import folder_prefix, is_key_included, relative_key
 from cocoindex.connectors import amazon_s3
 from cocoindex.resources.file import PatternFilePathMatcher
 
@@ -122,6 +124,43 @@ def walk(client: object, config: S3Config) -> amazon_s3.S3Walker:
         prefix=config.prefix,
         path_matcher=path_matcher(),
     )
+
+
+def included_key(config: S3Config, key: str) -> str | None:
+    """The key walk() gives this object, or None for one it never offers.
+
+    The connector's own helpers in S3Walker.items()'s order (cocoindex 1.4.0), so a recorded
+    change cannot admit what a pass skips: a key outside the prefix, a folder marker, an
+    exclusion of path_matcher(). walk() sets no size limit, so there is none to mirror.
+    """
+    relative = relative_key(key, folder_prefix(config.prefix))
+    if relative is None or not is_key_included(path_matcher(), relative):
+        return None
+    return relative
+
+
+async def head_file(client: object, config: S3Config, key: str) -> amazon_s3.S3File | None:
+    """The file a recorded change names, built as the walker builds it; None once it is gone.
+
+    Not amazon_s3.get_object: that sets the path to the whole key, the walker to the key
+    relative to the prefix, and the path is the memo key, so with a prefix every changed file
+    would be extracted twice. size() runs the connector's own HEAD (S3File._fetch_metadata),
+    which fingerprints the ETag as the listing does.
+
+    Only a 404 means gone. Any other failure raises: a store that blips must not delete a
+    document from the index.
+    """
+    relative = included_key(config, key)
+    if relative is None:
+        raise ValueError("a recorded change outside what the walker offers")
+    file = amazon_s3.S3File(client, amazon_s3.S3FilePath(config.bucket, relative, object_key=key))
+    try:
+        await file.size()
+    except ClientError as exc:
+        if exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode") == 404:
+            return None
+        raise
+    return file
 
 
 def decode_file_name(encoded: str | None) -> str | None:

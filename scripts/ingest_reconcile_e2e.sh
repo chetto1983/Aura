@@ -416,7 +416,7 @@ container_id="$(docker run -d --network "$net" \
   -e AURA_INGEST_IDENTITY_ID="$identity_id" \
   -e AURA_INGEST_S3_ENDPOINT="http://aura-garage:3900" -e AURA_INGEST_S3_BUCKET="$bucket" \
   -e AURA_INGEST_S3_ACCESS_KEY_ID="$access_key" -e AURA_INGEST_S3_SECRET_ACCESS_KEY="$secret_key" \
-  -e AURA_INGEST_LIVE=1 -e AURA_INGEST_INTERVAL_SEC=5 \
+  -e AURA_INGEST_LIVE=1 -e AURA_INGEST_FULL_PASS_SEC=5 \
   --env-file "$embed_env" \
   -v "$volume:/state" --entrypoint python "$img" -m ingest.app)"
 sleep 3
@@ -438,7 +438,7 @@ PY
 sleep 10
 delta_lines="$(docker logs "$container_id" 2>&1 | grep -c '^\[extract\] delta.txt' || true)"
 docker stop "$container_id" >/dev/null; docker rm "$container_id" >/dev/null; container_id=""
-[ "$delta_lines" -ge 1 ] || { echo "FAIL: an object added after the live process started was never picked up -- auto_refresh is not re-scanning" >&2; exit 1; }
+[ "$delta_lines" -ge 1 ] || { echo "FAIL: an object added after the live process started was never picked up -- the live full pass is not re-scanning" >&2; exit 1; }
 run_py <<'PY'
 import os
 from ingest.arcade import _post
@@ -450,7 +450,7 @@ rows = _post("http://aura-arcadedb:2480", f"/api/v1/query/{os.environ['ARCADE_DB
              ("root", os.environ["ARCADEDB_PASSWORD"]), 30.0)["result"]
 n = rows[0]["n"]
 assert n == 1, f"delta.txt was extracted but no Passage row landed ({n})"
-print("ok: object added after the live process started was reconciled within one AURA_INGEST_INTERVAL_SEC, no restart")
+print("ok: object added after the live process started was reconciled within one AURA_INGEST_FULL_PASS_SEC, no restart")
 PY
 
 echo "== Identity B: separate bucket, state and ArcadeDB database =="
