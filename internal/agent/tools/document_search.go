@@ -47,6 +47,7 @@ type documentSearchResult struct {
 	Lists   *docfields.LibraryLists `json:"library_lists,omitempty"`
 	listingPage
 	DocumentFields map[string]docfields.FieldNames `json:"document_fields,omitempty"`
+	Omitted        []omittedDocument               `json:"omitted_documents,omitempty"`
 	documents.RetrievalResponse
 	Documents []viewDocument `json:"documents"`
 }
@@ -94,6 +95,10 @@ func (t *DocumentSearch) Spec() Spec {
 			"document's similarity to the question, and 0 for a document that only an exact term admitted: " +
 			"its exact evidence carries the term's match score, and its place in the list, not its score, " +
 			"says it answers first. " +
+			"When the documents do not all fit in one result, the lowest-ranked ones are named in " +
+			"omitted_documents, with id, title and score, and their text is not shown: to read them, search " +
+			"again with the same query and document_ids set to those ids. A larger limit only adds names " +
+			"there. " +
 			"Omit query to list up to " +
 			"limit of the documents type, counterparty, tags or a date bound admit, or of the whole library with no " +
 			"filter, most recently added first, with matching_documents saying how many there are in all: that is " +
@@ -199,13 +204,17 @@ func (t *DocumentSearch) Execute(ctx context.Context, raw json.RawMessage) (Tool
 	if err != nil {
 		return ToolResult{}, fmt.Errorf("document_search: %w", err)
 	}
-	out, err := json.Marshal(documentSearchResult{
+	fitTo := PreviewCap(ctx)
+	if listing {
+		fitTo = 0 // a listing pages with next_offset
+	}
+	out, err := marshalFitted(documentSearchResult{
 		RetrievalResponse: response, Documents: searchView(response.Documents),
 		Filters: filters, Lists: t.libraryLists(ctx, owner), listingPage: page,
 		DocumentFields: t.documentFields(ctx, owner, response.Documents),
-	})
+	}, fitTo)
 	if err != nil {
-		return ToolResult{}, fmt.Errorf("document_search: marshal results: %w", err)
+		return ToolResult{}, fmt.Errorf("document_search: %w", err)
 	}
 	result, err := NewResult(ctx, string(out))
 	if err != nil {

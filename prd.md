@@ -3298,6 +3298,24 @@ What this does not establish:
   `limit`;
 - any effect on the answers: the rerun on the VM measures that, against the 2026-12-16 answers.
 
+**2026-12-16, a document search fits whole documents under the cap, measured.** The rerun of
+the first 20 of those questions on the lab VM (`817ecd810`) cost $2.08 against $3.21 on the 19
+both runs answered, with uncached input down from 1.19 M to 0.74 M tokens. But 41 of 60 results
+still passed the 30,000-character cap: the model set `limit` itself in 49 of 60 calls (8 or 10
+in 39), and an ERB document is one passage of 3,000 to 8,000 characters, so five documents
+filled the cap half the time. A search now keeps whole documents from the top of the ranking and
+names the ones that did not fit in `omitted_documents` (id, title, score), readable with the same
+query and `document_ids`. A listing is not fitted: it pages with `next_offset`. In the same run
+one call failed on `"counterparty": "Bank"`, a string where the schema asks for a list, and 16
+searches in 11 minutes lost their passage-leg titles because the name lookup refused more than
+100 ids; `type`, `counterparty` and `tags` now take one name as a string, and the lookup asks in
+batches of the filter ceiling.
+
+What this does not establish:
+- that the model reads `omitted_documents` when the answer is there: the resumed rerun
+  measures how often it searches them;
+- the answers' accuracy: the same rerun grades them against the 2026-12-16 answers.
+
 ## 12. Workspace, shell and web
 
 Tools and artifact delivery resolve the persistent working root consistently. Sandbox

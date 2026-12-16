@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -274,6 +275,19 @@ func (d *DocumentIndex) DocumentByID(
 // Shared by every by-id lookup so a malformed id is refused identically in each, and so
 // the bound on how many ids one statement may carry lives in a single place.
 func (d *DocumentIndex) normalizeDocumentIDs(documentIDs []string) ([]string, error) {
+	requested, err := validDocumentIDs(documentIDs)
+	if err != nil {
+		return nil, err
+	}
+	if len(requested) > d.config.MaxDocumentFilters {
+		return nil, fmt.Errorf(
+			"arcadedb: document filter count %d exceeds maximum %d",
+			len(requested), d.config.MaxDocumentFilters)
+	}
+	return requested, nil
+}
+
+func validDocumentIDs(documentIDs []string) ([]string, error) {
 	requested := make([]string, 0, len(documentIDs))
 	seen := make(map[string]struct{}, len(documentIDs))
 	for _, id := range documentIDs {
@@ -290,11 +304,6 @@ func (d *DocumentIndex) normalizeDocumentIDs(documentIDs []string) ([]string, er
 		seen[id] = struct{}{}
 		requested = append(requested, id)
 	}
-	if len(requested) > d.config.MaxDocumentFilters {
-		return nil, fmt.Errorf(
-			"arcadedb: document filter count %d exceeds maximum %d",
-			len(requested), d.config.MaxDocumentFilters)
-	}
 	return requested, nil
 }
 
@@ -304,7 +313,9 @@ func (d *DocumentIndex) normalizeDocumentIDs(documentIDs []string) ([]string, er
 // reached the answer through the passage leg alone would be titled with the tail of its
 // key, and a chat attachment's key is a uuid on purpose. The name is one record away in
 // this same database, keyed by the id the hit already carries -- the same lookup
-// document_open makes -- so it costs one statement rather than a field on every chunk.
+// document_open makes -- so it costs one statement per filter ceiling of ids rather than a
+// field on every chunk. The passage leg can bring more documents than one statement may
+// carry (240 measured on the lab VM, 2026-12-16), so the ids go in batches.
 func (d *DocumentIndex) DocumentNames(
 	ctx context.Context,
 	identityID string,
@@ -314,7 +325,7 @@ func (d *DocumentIndex) DocumentNames(
 	if err := validateIdentifier("document identity", identityID); err != nil {
 		return nil, err
 	}
-	requested, err := d.normalizeDocumentIDs(documentIDs)
+	requested, err := validDocumentIDs(documentIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -325,29 +336,38 @@ func (d *DocumentIndex) DocumentNames(
 	if err != nil {
 		return nil, err
 	}
-	rows, err := client.Query(ctx,
-		"SELECT search_document_id, file_name FROM "+IndexedDocumentType+
-			" WHERE search_document_id IN :ids",
-		map[string]any{"ids": requested})
-	if err != nil {
-		if missingIndexedDocumentType(err) {
-			return nil, nil // no library, so no names to resolve
+	names := make(map[string]string, len(requested))
+	for batch := range slices.Chunk(requested, d.config.MaxDocumentFilters) {
+		rows, err := client.Query(ctx,
+			"SELECT search_document_id, file_name FROM "+IndexedDocumentType+
+				" WHERE search_document_id IN :ids",
+			map[string]any{"ids": batch})
+		if err != nil {
+			if missingIndexedDocumentType(err) {
+				return nil, nil // no library, so no names to resolve
+			}
+			return nil, fmt.Errorf("arcadedb: document names: %w", err)
 		}
-		return nil, fmt.Errorf("arcadedb: document names: %w", err)
+		if err := collectDocumentNames(names, rows); err != nil {
+			return nil, err
+		}
 	}
-	names := make(map[string]string, len(rows))
+	return names, nil
+}
+
+func collectDocumentNames(names map[string]string, rows []map[string]any) error {
 	for index, row := range rows {
 		id, err := requiredString(row, "search_document_id")
 		if err != nil {
-			return nil, fmt.Errorf("arcadedb: document name %d: %w", index, err)
+			return fmt.Errorf("arcadedb: document name %d: %w", index, err)
 		}
 		name, err := requiredString(row, "file_name")
 		if err != nil {
-			return nil, fmt.Errorf("arcadedb: document name %s: %w", id, err)
+			return fmt.Errorf("arcadedb: document name %s: %w", id, err)
 		}
 		names[id] = name
 	}
-	return names, nil
+	return nil
 }
 
 func decodeDocumentCard(row map[string]any) (DocumentCard, error) {

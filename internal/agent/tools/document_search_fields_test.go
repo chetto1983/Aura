@@ -143,7 +143,6 @@ func TestDocumentSearchSevenArgumentsStrict(t *testing.T) {
 	for _, raw := range []string{
 		`{"query":"x","owner":"me"}`,
 		`{"query":"x","tags":["urgente"],"tags_mode":"some"}`,
-		`{"query":"x","type":"Fattura"}`,
 		`{"query":"x","include_unreviewed":"no"}`,
 	} {
 		if _, err := tool.Execute(toolTestContext(t), json.RawMessage(raw)); err == nil {

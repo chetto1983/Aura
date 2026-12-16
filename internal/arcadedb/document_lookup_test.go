@@ -110,14 +110,37 @@ func TestDocumentNamesResolvesOnlyWhatItCan(t *testing.T) {
 		}
 	})
 
-	t.Run("more filters than the configured ceiling", func(t *testing.T) {
+	// Measured 2026-12-16 on the lab VM: the passage leg brought up to 240 documents, and a
+	// lookup past the ceiling failed whole, so each of them was titled with its key's tail.
+	t.Run("more ids than the ceiling are asked in batches", func(t *testing.T) {
 		t.Parallel()
-		index, _ := testDocumentIndex(t, func(recordedRequest) testResponse {
-			return testResponse{Body: resultBody([]any{})}
+		index, requests := testDocumentIndex(t, func(request recordedRequest) testResponse {
+			params, _ := request.Payload["params"].(map[string]any)
+			asked, _ := params["ids"].([]any)
+			rows := make([]any, 0, len(asked))
+			for _, id := range asked {
+				rows = append(rows, map[string]any{"search_document_id": id, "file_name": id.(string) + ".pdf"})
+			}
+			return testResponse{Body: resultBody(rows)}
 		})
 		ids := []string{"doc-a", "doc-b", "doc-c", "doc-d"}
-		if _, err := index.DocumentNames(t.Context(), documentTestIdentity, ids); err == nil {
-			t.Fatal("DocumentNames accepted more filters than the ceiling allows")
+		names, err := index.DocumentNames(t.Context(), documentTestIdentity, ids)
+		if err != nil {
+			t.Fatalf("DocumentNames: %v", err)
+		}
+		for _, id := range ids {
+			if names[id] != id+".pdf" {
+				t.Fatalf("names = %v, want all four", names)
+			}
+		}
+		if len(*requests) != 2 {
+			t.Fatalf("four ids under a ceiling of 3 cost %d statements, want 2", len(*requests))
+		}
+		for _, request := range *requests {
+			params, _ := request.Payload["params"].(map[string]any)
+			if asked, _ := params["ids"].([]any); len(asked) > 3 {
+				t.Fatalf("one statement carried %d ids past the ceiling of 3", len(asked))
+			}
 		}
 	})
 

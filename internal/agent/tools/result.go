@@ -94,6 +94,13 @@ func newSidecarID(toolCallID string) string {
 	return fmt.Sprintf("%s-%x", toolCallID, time.Now().UnixNano())
 }
 
+// PreviewCap is the size past which NewResult cuts this call's result, 0 without a tool-call
+// context. A tool that can shorten its own answer at a clean boundary fits it here first.
+func PreviewCap(ctx context.Context) int {
+	tc, _ := toolCallCtx(ctx)
+	return tc.cap
+}
+
 func toolCallCtx(ctx context.Context) (toolCallContext, bool) {
 	v, ok := ctx.Value(toolCallContextKey{}).(toolCallContext)
 	return v, ok

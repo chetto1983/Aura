@@ -103,3 +103,43 @@ The change is in the tool's view of the answer (`internal/agent/tools`), not in
 ## Left to the builder
 
 The view type's name and file, and whether the card rule reads `Passages` or `RequiresOpen`.
+
+## Follow-up after the first rerun (2026-12-16, afternoon)
+
+**What the rerun measured** (lab VM at `817ecd810`, the first 20 ERB questions; the rerun was
+stopped there by the operator to fix what follows):
+
+- Cost on the 19 questions both runs answered: $3.21 before, $2.08 after (-35%); uncached input
+  1.19 M to 0.74 M tokens (-38%).
+- 41 of 60 `document_search` results still passed the 30,000-character cap. The model set
+  `limit` itself in 49 of 60 calls (8 or 10 in 39), and an ERB document is one passage of
+  3,000-8,000 characters, so even 5 documents fill the cap half the time. Each cut result cost a
+  `read_tool_output` round; qst_0329 went from $0.21 to $0.41 with 17 tool calls.
+- One call failed outright: `"counterparty": "Bank"`, a string where the schema asks for a
+  list, refused with a Go decoding error.
+- 16 searches in 11 minutes logged `document filter count 230 exceeds maximum 100`: the title
+  lookup for documents only the passage leg found refuses more ids than one statement may carry,
+  so every such document fell back to its key's tail for a title.
+
+**Threat before defence.** The first two cost money and rounds on every search, for every
+identity; the third mislabels documents (a chat attachment's key is a uuid). Nothing contains
+them today.
+
+**Design.**
+
+1. **Fit to the cap.** After the search, the tool drops whole documents from the bottom of the
+   ranking until the result fits the tool-call preview cap, and lists each dropped one in
+   `omitted_documents` with its `document_id`, `title` and `score`. The description says how to
+   read them: the same query with `document_ids` set to those ids. A single document that does
+   not fit on its own is still cut by the cap, as today. A listing is left alone: it pages with
+   `next_offset`. LibreChat truncates over-long results once at execution time; Aura cuts at a
+   document boundary instead, so the model never reads half a passage and always knows what it
+   did not see.
+2. **A name or a list.** `type`, `counterparty` and `tags` accept a single string as a
+   one-name list. The schema still says array.
+3. **Titles in batches.** `DocumentNames` asks in statements of at most the configured filter
+   ceiling, instead of refusing a longer list.
+
+**Acceptance.** Unit tests for each; on the VM, the stopped rerun resumes and the comparison
+above is redone on all 56 questions: results past the cap, `read_tool_output` calls, cost a
+question, and no question right before and wrong after.

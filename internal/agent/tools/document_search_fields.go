@@ -1,7 +1,9 @@
 package tools
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -27,14 +29,31 @@ type DocumentFieldFilters interface {
 // 5 of docs/superpowers/specs/2026-10-18-document-fields-design.md). Names, not ids: the agent
 // reads them from the operator, and the tool resolves them against the operator's lists.
 type documentFieldArgs struct {
-	Type         []string `json:"type"`
-	Counterparty []string `json:"counterparty"`
-	Tags         []string `json:"tags"`
+	Type         nameList `json:"type"`
+	Counterparty nameList `json:"counterparty"`
+	Tags         nameList `json:"tags"`
 	TagsMode     string   `json:"tags_mode"`
 	DateFrom     string   `json:"date_from"`
 	DateTo       string   `json:"date_to"`
 	// IncludeUnreviewed defaults to true, so a library nobody reviewed still answers.
 	IncludeUnreviewed *bool `json:"include_unreviewed"`
+}
+
+// nameList is a list of names that also takes one name as a string. Measured 2026-12-16 on the
+// lab VM: "counterparty":"Bank" failed the whole search with a decoding error, and the model
+// spent a round finding out why. The schema still asks for a list.
+type nameList []string
+
+func (l *nameList) UnmarshalJSON(raw []byte) error {
+	if raw = bytes.TrimSpace(raw); len(raw) > 0 && raw[0] == '"' {
+		var one string
+		if err := json.Unmarshal(raw, &one); err != nil {
+			return err
+		}
+		*l = nameList{one}
+		return nil
+	}
+	return json.Unmarshal(raw, (*[]string)(l))
 }
 
 func (a documentFieldArgs) empty() bool {
