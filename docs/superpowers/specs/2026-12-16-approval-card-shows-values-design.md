@@ -71,6 +71,29 @@ Read at LibreChat `0587a819` and Hermes `0f229601e3`.
 - **Unchanged:** the fingerprint, the scopes, the three options, the shell card, the message-draft
   card, the scheduled-consent card.
 
+### Rulings taken while building it (2026-12-16)
+
+- **One text on every surface.** The cockpit's approvals endpoint passed the card through the
+  log redactor, which turned `••••` into `[REDACTED]` and rewrote unmarked values that looked like
+  tokens. The gateway card now reaches the cockpit as the gateway built it; the schema mask is the
+  only mask.
+- **A cut Telegram card is approved in the cockpit.** Telegram cuts each value, never a whole
+  argument, so every name shows. When it had to cut anything, the card says how many characters it
+  left out and offers no Approve on Telegram; declining stays there. A card that fits keeps its
+  buttons. This follows the operator's rule that nobody accepts what they cannot see.
+- **A card the gateway cut stays approvable in the cockpit.** Past 16 KiB of values the gateway
+  shortens the longest values and says how many characters and arguments it left out; the tool
+  call's own row, above the card, holds the whole call.
+- **No forged lines.** A value's continuation lines are indented by two spaces, so only a real
+  argument line starts at the margin, and the `oggetto:` line is always last. A name is one line
+  without `: `.
+- **Invisible characters.** Values drop the invisible format characters names already drop (line
+  breaks and tabs kept). Emoji joined by ZWJ and text that needs ZWNJ may show slightly differently
+  from what is sent.
+- **Schemas Aura cannot read are masked.** The walk reads `properties`, `additionalProperties`,
+  `items`, `allOf`/`anyOf`/`oneOf` and local `$ref`/`$defs`. A value that only `patternProperties`,
+  `prefixItems` or a tuple `items` describes is masked, not shown.
+
 ## Not in scope
 
 - A card for a tool whose server marks no secret but takes one: fixed in that server, as Gofer is.
