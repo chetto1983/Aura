@@ -11,8 +11,11 @@
 # sit on a September release until 2026-12-15. A date in parentheses below is the day of the
 # review, not of the commit.
 #
-# pim-upstream: the parent of chetto1983/aura-pim-mcp. Reviewed through fb94213 (2026-12-09): its
-#   PII-logging hunks were hand-ported as fork 16dd23a, the other 16 commits left (AURA-FORK.md change 15).
+# Not watched, by the operator's decision (2026-12-16): the PIM's parent (MarimerLLC/adjutant), since
+#   aura-pim-mcp is retiring for Gofer and takes no upstream port, only security pins; and Relaticle,
+#   held at 3.17.0 until the Go rewrite of the CRM backend replaces it (3.17.1 renamed custom fields to
+#   custom attributes in the API, MCP and tables, with no alias). Trivy's weekly scan still covers
+#   both images.
 # whatsapp-upstream: the parent of chetto1983/whatsapp-mcp, unmoved since 2025-07-13.
 # whatsmeow: what that fork's whatsapp-bridge/go.mod pins (v0.0.0-20261208180039-2e604102efac, fork 0.3.4).
 #   Reviewed through 2e60410 (2026-12-09): 3 additive commits taken, none touching an API the bridge calls.
@@ -30,27 +33,13 @@
 #   Through 7600a402 (2026-12-16): merged in the fork's `aura` (3611516b) and built as
 #   0.27.0-aura.11, with MCP managed mode, Outlook SMTP, the contacts and calendar tools and
 #   Mailvelope. Gofer's schema moves 166 to 167 one way: aura.10 refuses a store aura.11 opened.
-# relaticle: the team CRM docker/aura-crm builds on. Dependabot moves its minors and patches and
-#   ignores majors, so a new release turns this row red until it is reviewed: the release notes, the
-#   files aura.patch edits, the 39-tool list the CRM tables pin.
-#   v3.15.2 (2026-12-09): aura.patch applies clean and none of its 19 files moved; app/Mcp is
-#   untouched, so the 39 tools stand. It ships the Italian locale (#1344): when the image pin moves
-#   to it, the overlay's Italian files shrink from 98 to the 5 upstream lacks or words differently
-#   (it.json, flowforge.php, custom-fields.php, filament required-mark, email-change-verification).
-#   v3.17.0 (2026-12-11), through v3.16.0: aura.patch still applies clean, though upstream moved
-#   CustomFieldOptionPlan::displayRows (list rows become badges) and lang/*.json; app/Mcp is
-#   untouched, so the 39 tools stand. The rest is Relaticle's own chat, docs and Cloud. The pin
-#   moved to it the same day: the overlay's it.json took upstream's 25 new chat status lines, and
-#   overlay/lang dropped the 93 files upstream now ships identical.
 # autoheal: the source of willfarrell/autoheal:latest, which compose.yaml pins by digest. The image
 #   is rebuilt daily, so Dependabot's digest PRs carry no source change; a move of main is a change
 #   to the script that holds the Docker socket, and it is read before the pin moves with it.
-pim-upstream	MarimerLLC/adjutant	commit	main	fb9421345ca62bc0ec84592ee0ebed08f3f826c7	-	-
 whatsapp-upstream	lharries/whatsapp-mcp	commit	main	7d6a06dcdce1f01dfb24f60e1030d5efba9f3b88	-	-
 whatsmeow	tulir/whatsmeow	commit	main	46e3a362c91994df9abbec43137b466f8ba323f0	-	-
 llama.cpp	ggml-org/llama.cpp	release	-	v1.1.1	-	-
 gofer-upstream	cristianadrielbraun/gofer	commit	master	7600a402191ee4964aa47456774ec4d645f32698	-	-
-relaticle	relaticle/relaticle	release	-	v3.17.0	-	-
 autoheal	willfarrell/docker-autoheal	commit	main	f535158fbafcc34b2329249b5eaa1f3224cf9a32	-	-
 
 # Tools the images and the CI install by version (inventoried 2026-12-16, when the manual checklist

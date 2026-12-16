@@ -24,7 +24,7 @@ go install, a Craft app, a workflow image by x.y.z tag), or when a row's `files`
 | Dockerfile bases, uv included (a named `FROM … AS uv` stage) | `docker/{aura,aura-sandbox,aura-egress,aura-ingest,arcadedb-mcp,caddy,cloudflared}` | Dependabot `docker`, majors ignored |
 | SearXNG (`latest@sha256`), Postgres (`N.N-alpine@sha256`, minors), ArcadeDB, Garage (minors), kokoro, docker-socket-proxy, Prometheus, Tempo, Grafana, aura-stt | `compose.yaml` | Dependabot `docker-compose`, one PR each |
 | llama.cpp server builds | compose files, `.github/compose.ci-cache.yaml`, `ci.yml` | scan row `llama.cpp` |
-| aura-pim-mcp | `compose.yaml` (fork commit sha), `ci.yml`, `scripts/{mcp_live_integration,pim_mail_e2e,pim_tls_mail_up}.sh`, `.claude/skills/aura-model-in-the-loop/pim_up.sh`, `docker/aura/PROVENANCE.md`: `TestThePIMImageIsPinnedEverywhere` names the scripts | scan row `pim-upstream` (the fork's parent); the fork's own Dependabot for its dependencies |
+| aura-pim-mcp | `compose.yaml` (fork commit sha), `ci.yml`, `scripts/{mcp_live_integration,pim_mail_e2e,pim_tls_mail_up}.sh`, `.claude/skills/aura-model-in-the-loop/pim_up.sh`, `docker/aura/PROVENANCE.md`: `TestThePIMImageIsPinnedEverywhere` names the scripts | the fork's own Dependabot for its dependencies; its parent is not watched, since the PIM is retiring for Gofer |
 | whatsapp-mcp | `compose.yaml` (fork release `X.Y.Z@sha256`), `ci.yml`, `scripts/mcp_live_integration.sh` | Dependabot `docker-compose`, which moves compose alone: `TestTheWhatsAppImageIsPinnedEverywhere` names the other two files; scan rows `whatsapp-upstream` and `whatsmeow` |
 | Postgres majors | `compose.yaml` | by hand: a major is a `pg_upgrade` of the volume |
 | Garage majors | `compose.yaml`, `docker/aura/Dockerfile` | by hand: a major can need a layout or metadata migration, and both files move together |
@@ -105,4 +105,5 @@ same way: bump `reviewed` in a commit that says why.
 `.github/dependabot.yml`. On a fork, GitHub runs version updates only after the owner turns
 them on in the fork's settings: that switch is the operator's, and was turned on for both on
 2026-11-30. An upstream commit reaches a fork only by a reviewed merge, which is what the scan's
-`pim-upstream`, `whatsapp-upstream` and `whatsmeow` rows ask for; after the review, bump the row.
+`whatsapp-upstream` and `whatsmeow` rows ask for; after the review, bump the row. The PIM's parent is
+not watched: aura-pim-mcp is retiring for Gofer and takes no upstream port.
