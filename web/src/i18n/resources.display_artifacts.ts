@@ -21,6 +21,8 @@ export const artifactsEn = {
   empty: 'No artifacts in this conversation',
   emptyHint: 'Files the agent delivers appear here.',
   toggleAria: 'Toggle the artifacts panel',
+  version: 'v{{count}}',
+  versionAria: 'Version {{count}} of {{count}}',
   category: {
     document: 'Document',
     spreadsheet: 'Spreadsheet',
@@ -93,6 +95,8 @@ export const artifactsIt = {
   empty: 'Nessun artefatto in questa conversazione',
   emptyHint: "I file consegnati dall'agente compaiono qui.",
   toggleAria: 'Mostra o nascondi il pannello artefatti',
+  version: 'v{{count}}',
+  versionAria: 'Versione {{count}} di {{count}}',
   category: {
     document: 'Documento',
     spreadsheet: 'Foglio',

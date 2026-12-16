@@ -101,6 +101,38 @@ describe('ArtifactsPanel', () => {
     expect(screen.queryByTestId('preview-modal')).toBeNull();
   });
 
+  it('shows one row per artifact with its version count', async () => {
+    const box = { box_path: '/workspace/artifacts/kpi.html' };
+    mockList.mockResolvedValue([
+      asset({
+        id: 'k1',
+        file_name: 'kpi.html',
+        mime_type: 'text/html',
+        content_hash: 'A',
+        metadata: box,
+        created_at: '2026-12-01T00:00:00Z',
+      }),
+      asset({
+        id: 'k2',
+        file_name: 'kpi.html',
+        mime_type: 'text/html',
+        content_hash: 'B',
+        metadata: box,
+        created_at: '2026-12-02T00:00:00Z',
+      }),
+    ]);
+    const slot = slotSpies();
+    const { container } = renderPanel('t-1', slot);
+    fireEvent.click(await screen.findByRole('button', { name: /kpi\.html/ }));
+    expect(container.querySelectorAll('li')).toHaveLength(1);
+    expect(screen.getByText('v2')).toBeTruthy();
+    expect(screen.getByText('Version 2 of 2')).toBeTruthy();
+    expect(slot.openArtifact).toHaveBeenCalledWith(
+      { assetId: 'k2', fileName: 'kpi.html', mimeType: 'text/html' },
+      'list',
+    );
+  });
+
   it('a non-HTML row still opens the preview modal', async () => {
     mockList.mockResolvedValue([asset({ id: 'd1', file_name: 'doc.docx' })]);
     const slot = slotSpies();

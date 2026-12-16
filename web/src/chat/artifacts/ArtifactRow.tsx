@@ -22,9 +22,11 @@ export interface ArtifactRowProps {
   readonly asset: Asset;
   /** Opens the in-cockpit preview for this asset (accepted rows only). */
   readonly onPreview: (asset: Asset) => void;
+  /** How many versions the artifact has; the `v{n}` label shows above 1. */
+  readonly versionCount?: number;
 }
 
-export function ArtifactRow({ asset, onPreview }: ArtifactRowProps) {
+export function ArtifactRow({ asset, onPreview, versionCount = 1 }: ArtifactRowProps) {
   const { t } = useTranslation();
   const Icon = categoryIcon(asset.mime_type, asset.file_name);
   const label = categoryLabel(asset.mime_type, asset.file_name, t);
@@ -61,7 +63,10 @@ export function ArtifactRow({ asset, onPreview }: ArtifactRowProps) {
             }}
             className="flex min-w-0 flex-1 cursor-pointer flex-col gap-0.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
-            <ArtifactName name={asset.file_name} />
+            <span className="flex min-w-0 items-center gap-2">
+              <ArtifactName name={asset.file_name} />
+              {versionCount > 1 && <VersionBadge count={versionCount} />}
+            </span>
             <span className="truncate text-[0.75rem] uppercase tracking-wide text-text-faint">
               {label} · {size}
             </span>
@@ -105,6 +110,16 @@ function IconTile({ Icon, degraded }: { Icon: LucideIcon; degraded: boolean }) {
       }
     >
       <Icon aria-hidden="true" className="size-[1.125rem]" strokeWidth={1.75} />
+    </span>
+  );
+}
+
+function VersionBadge({ count }: { count: number }) {
+  const { t } = useTranslation();
+  return (
+    <span className="shrink-0 rounded-full bg-surface px-1.5 text-[0.6875rem] font-medium text-accent-text ring-1 ring-border">
+      <span aria-hidden="true">{t('artifacts.version', { count })}</span>
+      <span className="sr-only">{t('artifacts.versionAria', { count })}</span>
     </span>
   );
 }

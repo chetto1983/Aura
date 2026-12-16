@@ -32,6 +32,8 @@ export interface Asset {
   readonly mime_type: string;
   readonly declared_size_bytes: number;
   readonly size_bytes: number;
+  readonly content_hash?: string;
+  readonly metadata?: Readonly<Record<string, unknown>>;
   readonly document_id?: string;
   readonly summary?: string;
   readonly error_code?: string;

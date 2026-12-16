@@ -6,6 +6,7 @@ import type { Asset } from '../attachments/types';
 import { SharedSection } from '../share/SharedSection';
 import { ArtifactRow } from './ArtifactRow';
 import { previewKind } from './artifactMeta';
+import { groupArtifactVersions } from './artifactVersions';
 import { assetLinks, downloadAll } from './downloadAll';
 import { SaveIcon } from './SaveFileLink';
 import { sameLinks, useSaveLabel, useShareFiles } from './useSaveFile';
@@ -49,6 +50,12 @@ export function ArtifactsPanel({ threadId, onClose }: ArtifactsPanelProps) {
   const { data, isLoading } = useThreadArtifacts(threadId);
   const slot = useSidePanelSlot();
   const rows = data ?? [];
+  const entries = groupArtifactVersions(rows).flatMap((group) => {
+    const newest = group.versions.at(-1);
+    return newest === undefined
+      ? []
+      : [{ key: group.key, asset: newest.asset, versionCount: group.versions.length }];
+  });
   const acceptedCount = rows.reduce((n, a) => (a.status === 'accepted' ? n + 1 : n), 0);
 
   const [active, setActive] = useState<Asset | undefined>(undefined);
@@ -149,13 +156,17 @@ export function ArtifactsPanel({ threadId, onClose }: ArtifactsPanelProps) {
           )
         ) : (
           <ul className="flex flex-col gap-1.5">
-            {rows.map((asset, index) => (
+            {entries.map((entry, index) => (
               <li
-                key={asset.id}
+                key={entry.key}
                 className="animate-in fade-in-0 slide-in-from-bottom-1 fill-mode-backwards"
                 style={{ animationDelay: `${String(Math.min(index, 8) * 40)}ms` }}
               >
-                <ArtifactRow asset={asset} onPreview={preview} />
+                <ArtifactRow
+                  asset={entry.asset}
+                  versionCount={entry.versionCount}
+                  onPreview={preview}
+                />
               </li>
             ))}
           </ul>
