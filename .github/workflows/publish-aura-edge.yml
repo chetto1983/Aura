@@ -30,11 +30,15 @@ permissions:
   contents: read
   packages: write
 
-# A newer push supersedes an in-flight edge build: only the latest image
-# matters on this channel (unlike the MCP publisher, which keeps every build).
+# Only the latest image matters on this channel (unlike the MCP publisher, which keeps every
+# build), but an in-flight build finishes: GitHub keeps one run pending per group and a newer
+# push replaces it, so a burst of pushes skips the middle ones without starving the channel.
+# Measured 2026-12-16: with cancel-in-progress, peers and Dependabot pushed four times while a
+# change waited to reach the lab VM, and each push cancelled the build before it; a finished
+# build takes 6 to 10 minutes.
 concurrency:
   group: publish-aura-edge-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   publish:
@@ -227,7 +231,7 @@ jobs:
 
       # The edge tags move only here, together and aura last, once every image of this commit is
       # in the registry. They used to move image by image as each build finished, aura first, so
-      # a run cancelled by the next push (concurrency above) or failing half way left aura:edge
+      # a run cancelled (by the next push, before concurrency let in-flight runs finish) or failing half way left aura:edge
       # ahead of the images it needs. Measured 2026-09-27 on the lab VM: the run for 148707f was
       # cancelled after its first build, the updater applied that aura, and the boxes still ran a
       # sandbox image without agent-browser, so the browser recipe died at its handshake.
