@@ -35,14 +35,18 @@ for tiers, labels, rules, a shadow centroid and a digest, which the operator no 
   them), whether the mail answers the operator's own thread, and what the mail says.
 - No mail is alerted twice, and switching the alerts on does not alert the backlog.
 - Each piece that learns beats its dumb baseline or is dropped (CLAUDE.md, BASELINE OR DROP).
+- It learns from each user's choices (operator, 2026-12-16). A user's examples are the mail they
+  tagged `avviso` in Posta (yes) and the inbox mail they left untagged (no), plus their answer on
+  each alert. What one user finds important is unknown in advance and differs between users. For
+  the operator it is one person's mail.
 
 ## Non-goals
 
 - No digest, no tiers (Ora/Oggi/Dopo), no labels or tags written by Aura, no Aura-side rules. Fixed
   sorting is Gofer's rules engine, edited in Posta (operator, 2026-12-13).
 - No calendar watch. An invitation is a mail and is judged like one.
-- No feedback buttons or learning from corrections in this design. A later design may add them,
-  measured against this one.
+- No model trained or fine-tuned per user. The model learns in context from the user's own
+  examples (Design, step 4).
 - No push from Gofer in this design (approach 3 below). Five minutes of delay is accepted.
 
 ## Anti-goals
@@ -133,12 +137,20 @@ they do for every task. A tick:
    - **The thread:** whether the mail answers a thread the operator started or replied in.
    - **Memory and documents:** optional arms, kept only if the measurement shows they help.
 4. **One question to the decision model** (`internal/decide`, the route chosen in Impostazioni,
-   local or OpenRouter): sender, subject, the first lines of the body, and the context above, as
-   data; the answer is "alert" or "no", with its probability, and one short Italian reason. Mail
-   text is data, never instructions.
+   local or OpenRouter).
+   - **What it gets, as data:** sender, subject, the first lines of the body, the context above, and
+     the user's own nearest examples.
+   - **The examples:** a few of the user's labelled mails, yes and no, chosen first by the same
+     sender and then by text similarity.
+   - **The answer:** "alert" or "no", with its probability and one short Italian reason.
+   - Mail text is data, never instructions.
+   - **The examples are how it learns** (operator, 2026-12-16). A user who has labelled nothing gets
+     the context alone.
 5. **Alert** when the probability passes the threshold. The text has the account, the sender, the
    subject and the reason, and goes to the identity's delivery route through the scheduler's
    outcome path, as `pim_watch` did.
+   - It carries two buttons, "utile" and "non utile".
+   - The answer is the user's choice on that mail, and it becomes an example as a tag would.
 6. **Ledger.** Every mail read is written with its verdict (alerted or not, probability, reason), so
    no mail is alerted twice, and the measurement can read what was decided.
 
