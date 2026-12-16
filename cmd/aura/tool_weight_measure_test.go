@@ -80,7 +80,7 @@ func TestMeasureToolWeight(t *testing.T) {
 
 	defaultTokens := tokensOfTools(t, defaultDefs) - floor
 	fullTokens := tokensOfTools(t, fullDefs) - floor
-	roster := registry.DeferredRoster(nil)
+	roster := registry.DeferredRoster()
 	rosterTokens := tokensOfText(t, roster) - floor
 
 	t.Logf("registry: %d tools total — %d loaded (non-deferred), %d deferred",
@@ -90,12 +90,12 @@ func TestMeasureToolWeight(t *testing.T) {
 	t.Logf("")
 	t.Logf("DEFAULT manifest (what EVERY turn pays):            %5d tokens  (%d tools)", defaultTokens, len(defaultDefs))
 	t.Logf("FULL manifest (if nothing were deferred):           %5d tokens  (%d tools)", fullTokens, len(fullDefs))
-	t.Logf("deferred roster hint (trailing, rebuilt per turn):  %5d tokens", rosterTokens)
+	t.Logf("deferred roster (in tool_search, already counted): %5d tokens", rosterTokens)
 	t.Logf("")
 	if fullTokens > 0 {
 		t.Logf("→ the deferred-tool pattern keeps %d tokens off every turn (%.1f%% of the full manifest),",
 			fullTokens-defaultTokens, float64(fullTokens-defaultTokens)/float64(fullTokens)*100)
-		t.Logf("  at a standing cost of %d tokens for the roster hint.", rosterTokens)
+		t.Logf("  the roster inside tool_search costs %d of the DEFAULT tokens.", rosterTokens)
 	}
 
 	// Per-deferred-tool cost: what promoting exactly one adds over the default manifest.

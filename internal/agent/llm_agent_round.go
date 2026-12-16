@@ -34,12 +34,9 @@ func (a *LlmAgent) roundBudget(ic InvocationContext) prompt.Budget {
 	budget := a.groundingBudget(ic.Budget.Now())
 	budget.Used = ic.Budget.BranchConsumed()
 	budget.Remaining = ic.Budget.Remaining()
-	// The roster of what is still unloaded, minus what this run already promoted —
-	// so it shrinks as the turn goes and never tells the model to load something it
-	// is already holding. It travels here rather than in tool_search's Description
-	// for the same reason as Sources: the cached prefix is the wrong distance from
-	// the decision.
-	budget.DeferredTools = a.registry.DeferredRoster(a.activated)
+	// The rule for deferred tools rides here, next to the decision; their names ride
+	// tool_search's cached definition (prd.md §4, 2026-12-16).
+	budget.DeferredRule = a.registry.HasDeferred()
 	budget.LoadedHistory = a.loadedHistory
 	return budget
 }

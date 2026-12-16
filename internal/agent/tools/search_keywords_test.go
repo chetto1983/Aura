@@ -102,10 +102,10 @@ func TestRetrievalKeywordsRecoverLiveStackMisses(t *testing.T) {
 // An empty ranking is a vocabulary miss before it is a capability gap: the reply must
 // send the model to the roster of deferred names before it suggests installing a skill.
 func TestNoMatchOrientationPointsAtRosterBeforeSkills(t *testing.T) {
-	roster := strings.Index(noMatchOrientation, "<deferred_tools>")
+	roster := strings.Index(noMatchOrientation, deferredRosterHeader)
 	skills := strings.Index(noMatchOrientation, "find-skills-aura")
-	if roster < 0 || skills < 0 || roster > skills {
-		t.Fatalf("no-match reply must name <deferred_tools> before find-skills-aura: %q", noMatchOrientation)
+	if roster < 0 || skills < 0 || roster > skills || strings.Contains(noMatchOrientation, "<deferred_tools>") {
+		t.Fatalf("no-match reply must name the roster in tool_search's description before find-skills-aura: %q", noMatchOrientation)
 	}
 	if strings.Contains(noMatchOrientation, "recurring workflows") {
 		t.Fatal("no-match reply routes recurring work to skill install; that is the task tool")

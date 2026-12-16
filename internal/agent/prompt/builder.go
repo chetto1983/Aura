@@ -41,14 +41,12 @@ type Budget struct {
 	CurrentTime string
 	Today       string
 	Sources     string
-	// DeferredTools is the roster of tools whose schemas are not loaded yet
-	// (Registry.DeferredRoster). It rides here, and not in the cached manifest where
-	// it used to live, for the same reason Sources does: it is volatile — it shrinks
-	// as tool_search promotes tools — and it is only useful ADJACENT to the decision
-	// it governs. Measured 2026-08-03: with the full rule sitting at token ~0 of a
-	// 5.8k-token prefix, a live turn still called shell_exec unloaded and spent 2.6s
-	// on the refusal.
-	DeferredTools string
+	// DeferredRule renders the rule for deferred tools, ADJACENT to the decision it
+	// governs. Measured 2026-08-03: with the whole rule at token ~0 of a 5.8k-token
+	// prefix, a live turn called shell_exec unloaded and spent 2.6s on the refusal. The
+	// tool names are not here: they ride tool_search's cached definition, because
+	// repeated every round they were 19% of the full-price input (prd.md §4, 2026-12-16).
+	DeferredRule bool
 	// LoadedHistory is how many leading history messages precede the current user
 	// message, recorded once when the run starts: the system prompt, the conversation
 	// store's turns, and the transient memory block the runner puts right before the
@@ -57,10 +55,10 @@ type Budget struct {
 	LoadedHistory int
 }
 
-// deferredToolsRubric prefixes the roster inside <deferred_tools>. It is a
-// constant, not a per-turn string, so the only thing that varies between two turns
-// is the roster itself.
-const deferredToolsRubric = "Schemas NOT loaded. Calling one of these directly does not run it: " +
+// deferredToolsRubric is the whole <deferred_tools> block: a constant, so the tail does not
+// vary with it.
+const deferredToolsRubric = "The tools listed under \"Deferred tools\" in tool_search's description are not " +
+	"callable until their schema is loaded. Calling one before that does not run it: " +
 	"the call is refused, the side effect does not happen, and the round trip is spent. " +
 	"Load first with tool_search 'select:<name>[,<name>...]' — put everything this turn " +
 	"needs in ONE call, because one search per tool costs one round trip per tool."
@@ -69,12 +67,12 @@ const deferredToolsRubric = "Schemas NOT loaded. Calling one of these directly d
 // value (counts 0, no workspace/time/sources) is the backward-compatible omit case.
 func (b Budget) present() bool {
 	return b.Used != 0 || b.Remaining != 0 || b.Workspace != "" || b.CurrentTime != "" ||
-		b.Today != "" || b.Sources != "" || b.DeferredTools != ""
+		b.Today != "" || b.Sources != "" || b.DeferredRule
 }
 
 // Grounding renders the volatile FACTS the turn was handed, and nothing else:
 // where its workspace is, what time it is, what day it is, which sources it
-// consulted. The step counts and the deferred roster stay out — those are
+// consulted. The step counts and the deferred rule stay out — those are
 // instructions to the model, not facts about the world.
 //
 // These facts belong in the volatile tail, outside the reusable prompt prefix.
@@ -96,7 +94,7 @@ func (b Budget) Grounding() string {
 }
 
 // block renders the directional hint: the D-06 budget line (omitted when both
-// counts are zero), then the Grounding facts, then the deferred roster. The source
+// counts are zero), then the Grounding facts, then the deferred rule. The source
 // block mirrors <current_time>: an XML-tagged volatile line that rides the tail-
 // inject copy, never messages[0].
 func (b Budget) block() string {
@@ -107,14 +105,11 @@ func (b Budget) block() string {
 	if grounding := b.Grounding(); grounding != "" {
 		lines = append(lines, grounding)
 	}
-	// Last, so it is the nearest thing to the decision it governs. The three parts
-	// are the ones Claude Code's own deferred-tool reminder carries, in the same
-	// order: the roster, the exact consequence of calling one unloaded, and the
-	// query form — plural, with commas, because one search per tool is one round
-	// trip per tool.
-	if b.DeferredTools != "" {
-		lines = append(lines, fmt.Sprintf("<deferred_tools>\n%s\n%s\n</deferred_tools>",
-			deferredToolsRubric, b.DeferredTools))
+	// Last, so it is the nearest thing to the decision it governs: where the names are,
+	// the exact consequence of calling one unloaded, and the query form — plural, with
+	// commas, because one search per tool is one round trip per tool.
+	if b.DeferredRule {
+		lines = append(lines, "<deferred_tools>\n"+deferredToolsRubric+"\n</deferred_tools>")
 	}
 	return strings.Join(lines, "\n")
 }

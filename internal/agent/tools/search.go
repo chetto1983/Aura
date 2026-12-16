@@ -99,10 +99,7 @@ const toolSearchLeadIn = "# Tool discovery\n\n" +
 	"never works; it only costs a round trip.\n\n" +
 	"Use 'select:Name1,Name2' when you know the names — several at once, uncapped — or a natural-language phrase " +
 	"ranked over deferred tool names, summaries, and argument names when you do not. Load everything the task " +
-	"will need in ONE call rather than one search per tool.\n\n" +
-	"Which tools are still deferred is volatile — it shrinks as you load them — so the roster does not live here, " +
-	"in the cached manifest. It rides the <deferred_tools> hint at the end of the conversation, next to the turn " +
-	"you are about to take."
+	"will need in ONE call rather than one search per tool."
 
 // noMatchOrientation is the fixed no-result reply (amendment #49, retargeted #52/D-41).
 //
@@ -119,7 +116,8 @@ const toolSearchLeadIn = "# Tool discovery\n\n" +
 // NAMING path (a select: named a tool that is not registered), which reports the bad
 // name and the closest registered ones.
 const noMatchOrientation = "no matching tools. " +
-	"Keyword matching misses phrasings that share no word with a tool, so read the tool names in <deferred_tools> first: " +
+	"Keyword matching misses phrasings that share no word with a tool, so read the list under \"" + deferredRosterHeader +
+	"\" in tool_search's description first: " +
 	"if one fits, load it with tool_search 'select:<name>'. " +
 	"Only if none fits is the capability missing. If it is a packaged task family (spreadsheets, documents, file formats, integrations), " +
 	"load the find-skills-aura skill (skill action=use name=find-skills-aura): it teaches how to discover and install skills from the open ecosystem — " +
@@ -131,14 +129,9 @@ const noMatchOrientation = "no matching tools. " +
 // delimiter is a stable cross-package contract, not shared state.
 const nsDelimiterStr = "__"
 
-// The roster of deferred tools used to be concatenated here, built by enumerating
-// the Registry. It now lives in Registry.DeferredRoster and rides the tail-injected
-// <deferred_tools> hint instead — see that method for why position, not wording,
-// was the defect. Two consequences worth naming: this Description is now a
-// compile-time constant, so it cannot vary between two turns and cannot bust the
-// OpenRouter implicit cache (T-08.1-07) by construction rather than by discipline;
-// and Spec() no longer touches the Registry, so the self-referential recursion the
-// old code guarded against — Spec()→Description→roster→Spec() — is gone with it.
+// The roster of deferred tools is not part of this constant Description: the Registry
+// appends it when it renders tool_search's definition (Registry.DeferredRoster), so Spec()
+// never touches the Registry and cannot recurse into itself.
 
 // Execute resolves the query to matching deferred specs and returns their full
 // Description + Parameters as the result text. On a successful match it ALSO promotes

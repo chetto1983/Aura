@@ -654,6 +654,24 @@ What this does not establish:
 - the effect on any answer: the text the model reads is unchanged;
 - the cap a small local window needs: no run on one was measured.
 
+**2026-12-16, the deferred-tool roster rides the cached prefix again, measured.** On the lab VM
+the 38 benchmark questions made 319 model calls with 4.83M input tokens paid at full price.
+0.92M of them (19%) was the same 3,479-token tail paid again on every call after the first. That
+tail is the `<deferred_tools>` block with the names of 314 deferred tools. The builder appends it
+after the last cache breakpoint and drops it the next round. Since 2026-08-03 the roster had lived
+there, after a live turn called `shell_exec` unloaded while the roster sat at the top of the
+prefix. That miss now costs one round trip: the dispatch gate answers with the schema and loads
+the tool. On the VM it happened 4 times in 2,064 tool results, all `mail__` tools. Hermes and
+LibreChat both list deferred tools in `tool_search`'s description. Aura now does the same: the
+whole roster, loaded or not, is appended to `tool_search`'s definition, so it is stable and
+cached. The tail keeps only the rule: load before calling, with one `select:`
+(`docs/superpowers/specs/2026-12-16-deferred-roster-in-cached-prefix-design.md`).
+
+What this does not establish:
+- that unloaded calls stay as rare with the names farther from the decision: the VM rerun counts
+  them against the 4-in-2,064 baseline;
+- a bound on the roster's size: 3.5k tokens today, and it grows with every mounted server.
+
 ## 5. Approvals and durable grants
 
 Approvals are host-issued and bound to identity, operation and effective arguments.

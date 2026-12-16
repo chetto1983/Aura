@@ -23,9 +23,9 @@ func (r *Runner) manifestOverheadTokens() int {
 		if r.registry == nil {
 			return
 		}
-		// The deferred roster plus the always-visible defs is what actually goes on the
-		// wire: a deferred tool contributes its one-line summary, not its schema, which is
-		// the whole point of the deferred-tool pattern. The count is the ladder's own
+		// The always-visible defs are what goes on the wire, the deferred roster included:
+		// it rides tool_search's definition (prd.md §4, 2026-12-16), and a deferred tool
+		// contributes its name, not its schema. The count is the ladder's own
 		// estimate, on its offline vocabulary: a second encoder here fetched the vocabulary
 		// over the network whenever it ran before the ladder's had been set up.
 		defs := r.registry.RenderToolDefs(nil)
@@ -37,11 +37,7 @@ func (r *Runner) manifestOverheadTokens() int {
 		if err != nil {
 			return
 		}
-		roster, err := conversations.CountTokens(r.registry.DeferredRoster(nil))
-		if err != nil {
-			return
-		}
-		r.overheadTokens = schemas + roster
+		r.overheadTokens = schemas
 	})
 	return r.overheadTokens
 }

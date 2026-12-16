@@ -71,21 +71,14 @@ func TestRenderToolDefs(t *testing.T) {
 
 // TestDeferredRoster carries the invariants that used to live on the tool_search
 // Description (grouped by the "__" namespace prefix else "built-in", sorted, no
-// non-deferred tool, no tool_search) — they moved here with the roster itself —
-// plus the one the old home could not express: a tool `activated` has already
-// promoted is GONE from the list. That last one is the point of the move. The
-// roster's whole job is to say "load me before calling me", and repeating it for a
-// tool whose schema the model is already holding invites the round trip the hint
-// exists to prevent.
+// non-deferred tool, no tool_search). It lists every deferred tool, loaded or not: it
+// rides tool_search's cached definition, so it must not change as tools load
+// (prd.md §4, 2026-12-16).
 func TestDeferredRoster(t *testing.T) {
-	r := NewRegistry()
-	r.Register(&ToolSearch{Registry: r}) // non-deferred, and must not describe itself
-	r.Register(bm25Tool{name: "web_fetch", summary: "retrieve a url"})
-	r.Register(bm25Tool{name: "github__create_issue", summary: "open an issue"})
-	r.Register(bm25Tool{name: "github__list_prs", summary: "list pull requests"})
+	r := rosterRegistry()
 	r.Register(nonDeferredTool{name: "active_cap"})
 
-	roster := r.DeferredRoster(nil)
+	roster := r.DeferredRoster()
 	if want := "- built-in: web_fetch\n- github: github__create_issue, github__list_prs"; roster != want {
 		t.Fatalf("roster =\n%q\nwant\n%q", roster, want)
 	}
@@ -94,22 +87,61 @@ func TestDeferredRoster(t *testing.T) {
 			t.Errorf("roster listed the non-deferred tool %q:\n%s", leaked, roster)
 		}
 	}
-
-	// Promoting a tool removes it; promoting the last of a source removes the whole
-	// source line, so the model is never pointed at an empty group.
-	if got, want := r.DeferredRoster(map[string]struct{}{"web_fetch": {}}),
-		"- github: github__create_issue, github__list_prs"; got != want {
-		t.Errorf("after promoting web_fetch roster = %q, want %q", got, want)
-	}
-
-	// Nothing left to load ⇒ empty string ⇒ the <deferred_tools> block is omitted
-	// entirely rather than rendered around a blank list.
-	all := map[string]struct{}{"web_fetch": {}, "github__create_issue": {}, "github__list_prs": {}}
-	if got := r.DeferredRoster(all); got != "" {
-		t.Errorf("fully promoted roster = %q, want empty", got)
-	}
-	if got := NewRegistry().DeferredRoster(nil); got != "" {
+	if got := NewRegistry().DeferredRoster(); got != "" {
 		t.Errorf("empty registry roster = %q, want empty", got)
+	}
+}
+
+func rosterRegistry() *Registry {
+	r := NewRegistry()
+	r.Register(&ToolSearch{Registry: r})
+	r.Register(bm25Tool{name: "web_fetch", summary: "retrieve a url"})
+	r.Register(bm25Tool{name: "github__create_issue", summary: "open an issue"})
+	r.Register(bm25Tool{name: "github__list_prs", summary: "list pull requests"})
+	return r
+}
+
+func toolDefDescription(t *testing.T, r *Registry, activated map[string]struct{}, name string) string {
+	t.Helper()
+	for _, d := range r.RenderToolDefs(activated) {
+		if d.Function.Name == name {
+			return d.Function.Description
+		}
+	}
+	t.Fatalf("%s not rendered", name)
+	return ""
+}
+
+// Measured 2026-12-16 on the lab VM: the roster rode the per-round tail, after the last cache
+// breakpoint, and was 19% of the input paid at full price. In tool_search's definition it is
+// cached, as long as it does not move when a tool loads.
+func TestRenderToolDefsCarriesTheRosterInToolSearch(t *testing.T) {
+	r := rosterRegistry()
+	none := toolDefDescription(t, r, nil, toolSearchName)
+	loaded := toolDefDescription(t, r, map[string]struct{}{"web_fetch": {}, "github__list_prs": {}}, toolSearchName)
+	if none != loaded {
+		t.Fatalf("tool_search's definition changed when tools loaded:\n%q\n%q", none, loaded)
+	}
+	roster := r.DeferredRoster()
+	if !strings.HasSuffix(none, "\n\n"+deferredRosterHeader+"\n"+roster) {
+		t.Fatalf("tool_search's definition does not end with the roster:\n%s", none)
+	}
+	if !strings.HasPrefix(none, toolSearchLeadIn) {
+		t.Fatalf("tool_search's own description was not kept:\n%s", none)
+	}
+	if web := toolDefDescription(t, r, map[string]struct{}{"web_fetch": {}}, "web_fetch"); strings.Contains(web, deferredRosterHeader) {
+		t.Fatalf("the roster leaked into another definition: %q", web)
+	}
+}
+
+func TestRenderToolDefsWithoutDeferredToolsHasNoRoster(t *testing.T) {
+	r := NewRegistry()
+	r.Register(&ToolSearch{Registry: r})
+	if got := toolDefDescription(t, r, nil, toolSearchName); got != toolSearchLeadIn {
+		t.Fatalf("tool_search with nothing deferred = %q", got)
+	}
+	if r.HasDeferred() || !rosterRegistry().HasDeferred() {
+		t.Fatal("HasDeferred does not report the deferred tools")
 	}
 }
 
