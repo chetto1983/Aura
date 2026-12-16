@@ -129,12 +129,14 @@ RUN apt-get update \
 # in the `webbuild` stage above and baked into the Go binary before runtime — no Node
 # touches the SPA at runtime. Do not read this as a D-06 "no Node for the SPA" violation.
 #
-# npm 11.21.1 replaces the npm NodeSource bundles (11.19.1): its own brace-expansion and undici
-# carried fixable HIGHs (weekly security scan, 2026-10-24). docker/aura-sandbox/Dockerfile moves
-# with it.
+# npm 11.21.3 replaces the npm NodeSource bundles (11.19.1): that one's brace-expansion and undici
+# carried fixable HIGHs (weekly security scan, 2026-10-24), and 11.21.3 is the first to bundle the
+# fixed undici 6.29.1. npm 12 blocks dependency lifecycle scripts unless the root package allows
+# them, which Aura's npx-prepared MCP servers and skill installs rely on: it is not taken yet.
+# docker/aura-sandbox/Dockerfile moves with it.
 RUN curl -fsSL https://deb.nodesource.com/setup_24.x | bash - \
     && apt-get install -y --no-install-recommends nodejs \
-    && npm install -g npm@11.21.1 \
+    && npm install -g npm@11.21.3 \
     && npm cache clean --force \
     && rm -rf /var/lib/apt/lists/*
 

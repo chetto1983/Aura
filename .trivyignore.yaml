@@ -25,32 +25,8 @@ vulnerabilities:
   # Aura's own images, where the vulnerable code sits inside a binary or package only upstream
   # ships. Each entry also carries the path, so the same version elsewhere in an image is still
   # reported (measured with Trivy 0.70.0 on 2026-10-24: a copy of the same undici at another path
-  # stays in the report). The operator approved the first on 2026-10-24, the rest on 2026-11-03
-  # (issue #212).
-
-  # aura and aura-sandbox: the undici npm bundles. npm 11.21.1, the newest 11.x, and 12.2.1, the
-  # newest of all, both ship 6.29.0 (still so on 2026-11-03); the fix is 6.29.1.
-  - id: CVE-2026-109869
-    purls:
-      - "pkg:npm/undici@6.29.0"
-    paths:
-      - "usr/lib/node_modules/npm/node_modules/undici/package.json"
-    statement: "undici bundled inside npm 11.21.1; no npm release ships the fixed 6.29.1 yet"
-    expired_at: 2027-01-22
-  - id: CVE-2026-109383
-    purls:
-      - "pkg:npm/undici@6.29.0"
-    paths:
-      - "usr/lib/node_modules/npm/node_modules/undici/package.json"
-    statement: "undici bundled inside npm 11.21.1; no npm release ships the fixed 6.29.1 yet"
-    expired_at: 2027-02-01
-  - id: CVE-2026-87018
-    purls:
-      - "pkg:npm/undici@6.29.0"
-    paths:
-      - "usr/lib/node_modules/npm/node_modules/undici/package.json"
-    statement: "undici bundled inside npm 11.21.1; no npm release ships the fixed 6.29.1 yet"
-    expired_at: 2027-02-01
+  # stays in the report). The undici entries the operator approved on 2026-10-24 and 2026-11-03
+  # (issue #212) went on 2026-12-16 with npm 11.21.3, the first to bundle the fixed undici 6.29.1.
 
   # aura-sandbox: tsc in the artifact template is TypeScript 7.0.2's native binary, which
   # Microsoft built with Go 1.26.4 and golang.org/x/text v0.38.0. 7.0.2 is the newest release
@@ -203,7 +179,7 @@ vulnerabilities:
     statement: "libssl3t64 in cloudflared 2026.12.0's distroless base, the newest image; fixed upstream by a rebuild only"
     expired_at: 2027-03-09
 
-  # aura and aura-sandbox: node-tar 7.5.22, bundled by npm 11.21.1 (in both images) and by pnpm
+  # aura and aura-sandbox: node-tar 7.5.22, bundled by npm 11.21.3 (in both images) and by pnpm
   # 12.15.0 (in the box). Every npm release through 12.2.3, the newest on 2026-12-09, bundles it.
   # 21 of these 22 advisories are fixed only in tar 8.0.0-8.0.2, and tar 8.0 removed the stream
   # API that npm's pacote pipes into: npm 11.21.1 with tar 8.1.5 fails `npm install`, `npm ci`,

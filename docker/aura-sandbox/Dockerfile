@@ -79,10 +79,10 @@ RUN install -d -m 0755 /etc/apt/keyrings \
 # Node 24 LTS (Debian bookworm ships Node 18, too old). NodeSource bundles npm/npx — the
 # box's JS skill snippets (internal/skills/snippet.go LangJS -> node) and the
 # `npx skills find/add` self-extension loop both need it. Mirrors docker/aura/Dockerfile,
-# npm 11.21.1 included.
+# npm 11.21.3 included.
 RUN curl -fsSL https://deb.nodesource.com/setup_24.x | bash - \
     && apt-get install -y --no-install-recommends nodejs \
-    && npm install -g npm@11.21.1 \
+    && npm install -g npm@11.21.3 \
     && npm cache clean --force \
     && rm -rf /var/lib/apt/lists/*
 

@@ -57,13 +57,16 @@ autoheal	willfarrell/docker-autoheal	commit	main	f535158fbafcc34b2329249b5eaa1f3
 # govulncheck, deadcode: from v1.11.0 and v0.54.0 they type-check the standard library at the
 #   version of the `go` on PATH, so they need Go 1.27 there, as CI's setup-go gives; a go1.26
 #   on PATH that switches toolchains through GOTOOLCHAIN fails with "requires go1.27 or later".
+# npm: 12.2.3 declined (2026-12-16). npm 12 blocks dependency lifecycle scripts unless the root
+#   package's allowScripts allows them, and Aura's npx-prepared MCP servers and skill installs run
+#   them. 11.21.3 is taken: the first to bundle the fixed undici 6.29.1.
 # go-mutesting: no release since 2021; the Makefile and CI install a master commit.
 #   Through 9ce5f731 (2026-12-16): go 1.27 and x/tools v0.31 -> v0.50, no mutator changed. A move
 #   re-measures every Go mutation scope once: go_mutation_cache.py fingerprints the build.
 # golang: go.mod's go directive and the GitLab copy's golang image. Dependabot moves the
 #   Dockerfiles' golang images but neither of these, and GitHub's jobs read go.mod.
 agent-browser	agent-browser	npm	-	0.45.1	docker/aura-sandbox/Dockerfile	-
-npm	npm	npm	-	11.21.1	docker/aura-sandbox/Dockerfile,docker/aura/Dockerfile	-
+npm	npm	npm	-	11.21.3	docker/aura-sandbox/Dockerfile,docker/aura/Dockerfile	12.2.3
 pnpm	pnpm	npm	-	12.15.0	docker/aura-sandbox/Dockerfile	-
 parcel	parcel	npm	-	2.16.4	docker/aura-sandbox/Dockerfile	-
 parcel-resolver-tspaths	parcel-resolver-tspaths	npm	-	0.0.9	docker/aura-sandbox/Dockerfile	-
