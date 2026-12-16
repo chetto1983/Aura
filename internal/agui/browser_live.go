@@ -56,7 +56,14 @@ type browserViewers struct {
 type browserViewer struct {
 	mu sync.Mutex // one input line at a time, never interleaved
 	in *io.PipeWriter
+	// replaced closes when a newer viewer takes the session, so this one's stream can say why it
+	// ends instead of looking like a dropped connection.
+	replaced chan struct{}
 }
+
+// browserTakenOver is the line a replaced viewer's stream ends with; the cockpit already maps
+// the reason to its "open in another window" message.
+var browserTakenOver = []byte("data: {\"type\":\"relay_error\",\"reason\":\"taken_over\"}\n\n")
 
 func (s *Server) registerBrowserLiveRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/browser/sessions/{session}/stream", s.handleBrowserStream)
@@ -123,7 +130,16 @@ func (s *Server) handleBrowserStream(w http.ResponseWriter, r *http.Request) {
 		case <-ctx.Done():
 			return
 		case <-ended:
-			return
+			// A replaced viewer's relay ends because its input closed: say why, whichever case
+			// the select saw first.
+			select {
+			case <-viewer.replaced:
+				frame = browserTakenOver
+			default:
+				return
+			}
+		case <-viewer.replaced:
+			frame = browserTakenOver
 		case <-heartbeatC:
 			frame = sseHeartbeatComment
 		case line := <-lines:
@@ -134,6 +150,9 @@ func (s *Server) handleBrowserStream(w http.ResponseWriter, r *http.Request) {
 		}
 		if flusher != nil {
 			flusher.Flush()
+		}
+		if bytes.Equal(frame, browserTakenOver) {
+			return
 		}
 	}
 }
@@ -194,9 +213,10 @@ func (v *browserViewers) claim(key string, pw *io.PipeWriter) *browserViewer {
 		v.m = map[string]*browserViewer{}
 	}
 	if old := v.m[key]; old != nil {
+		close(old.replaced)
 		_ = old.in.Close()
 	}
-	viewer := &browserViewer{in: pw}
+	viewer := &browserViewer{in: pw, replaced: make(chan struct{})}
 	v.m[key] = viewer
 	return viewer
 }

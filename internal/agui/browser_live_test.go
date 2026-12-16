@@ -199,6 +199,9 @@ func TestBrowserLiveSecondViewerTakesOver(t *testing.T) {
 	defer second.close()
 	second.next(t)
 
+	if got := first.next(t); !strings.Contains(got, `"reason":"taken_over"`) {
+		t.Fatalf("the replaced viewer got %s, want it told the session was taken over", got)
+	}
 	select {
 	case _, ok := <-first.lines:
 		if ok {
