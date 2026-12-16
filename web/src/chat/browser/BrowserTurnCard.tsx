@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
+import { useAuiState } from '@assistant-ui/react';
 import { Globe } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useSidePanelBrowser } from '../../shell/sidePanelContext';
@@ -18,15 +19,15 @@ export function BrowserTurnCard({
   const slot = useSidePanelBrowser();
   const { session, turnStart, site, step } = browser;
   const autoOpenBrowser = slot?.autoOpenBrowser;
-  // A session already there when the card mounts comes from a conversation loaded from history:
-  // only one that appears while the page is live opens the panel.
-  const mountedSession = useRef(session);
+  // Only a turn in progress opens the panel: a conversation loaded from history shows the card
+  // and leaves the choice to the button.
+  const running = useAuiState((s) => s.thread.isRunning);
   // Once per turn and session: the panel's own once-key set holds a close for the rest of the turn.
   useEffect(() => {
-    if (session !== null && session !== mountedSession.current)
+    if (running && session !== null)
       autoOpenBrowser?.(session, `${conversationId}:${String(turnStart)}:${session}`);
-  }, [autoOpenBrowser, conversationId, session, turnStart]);
-  const ended = session === null && step?.running !== true;
+  }, [autoOpenBrowser, conversationId, running, session, turnStart]);
+  const stopped = session === null && step?.running !== true;
 
   return (
     <section
@@ -35,15 +36,18 @@ export function BrowserTurnCard({
     >
       <Globe aria-hidden="true" className="size-4 shrink-0 text-text-muted" />
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-sm text-text">{site || session}</span>
+        <span className="truncate text-sm text-text">{site || t('browserLive.card.label')}</span>
         {step === null ? null : (
           <span className="truncate text-xs text-text-muted">
             {step.summary === '' ? step.verb : `${step.verb} · ${step.summary}`}
           </span>
         )}
       </span>
-      {ended ? (
-        <span className="shrink-0 text-xs text-text-muted">{t('browserLive.card.ended')}</span>
+      {stopped ? (
+        <span className="flex shrink-0 items-center gap-1.5 text-xs text-text-muted">
+          <span aria-hidden className="size-2 rounded-full bg-text-muted" />
+          {t(step?.failed === true ? 'browserLive.card.failed' : 'browserLive.card.ended')}
+        </span>
       ) : null}
       {session === null ? null : slot === null ? (
         <Button asChild variant="outline" size="sm">

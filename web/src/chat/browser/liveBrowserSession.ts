@@ -32,6 +32,8 @@ export interface TurnBrowserStep {
   readonly summary: string;
   /** No result yet: a card with no session is still waiting for this call, not ended. */
   readonly running: boolean;
+  /** The call errored: a card with no session says so, rather than that the browser closed. */
+  readonly failed: boolean;
 }
 
 export interface TurnBrowser {
@@ -63,31 +65,39 @@ export function turnBrowser(messages: readonly TurnMessage[]): TurnBrowser | nul
   return { session: lastBrowserSession(parts), turnStart, site: lastOpenSite(parts), step };
 }
 
-function lastStep(content: readonly unknown[]): TurnBrowserStep | null {
+/** The turn's last browser tool call that `accept` takes, whatever its state. */
+function lastBrowserCall(
+  content: readonly unknown[],
+  accept: (part: ToolCallPart) => boolean = () => true,
+): ToolCallPart | null {
   for (let i = content.length - 1; i >= 0; i -= 1) {
     const part = content[i] as ToolCallPart | null;
     if (part?.type !== 'tool-call' || typeof part.toolName !== 'string') continue;
-    if (!part.toolName.startsWith(BROWSER_TOOL_PREFIX)) continue;
-    const argsText = typeof part.argsText === 'string' ? part.argsText : '';
-    return {
-      verb: part.toolName.slice(BROWSER_TOOL_PREFIX.length),
-      summary: summarizeArgs(part.toolName, argsText),
-      running: typeof part.result !== 'string',
-    };
+    if (part.toolName.startsWith(BROWSER_TOOL_PREFIX) && accept(part)) return part;
   }
   return null;
 }
 
+function lastStep(content: readonly unknown[]): TurnBrowserStep | null {
+  const part = lastBrowserCall(content);
+  if (part === null) return null;
+  const toolName = part.toolName as string;
+  const settled = typeof part.result === 'string';
+  return {
+    verb: toolName.slice(BROWSER_TOOL_PREFIX.length),
+    summary: summarizeArgs(toolName, typeof part.argsText === 'string' ? part.argsText : ''),
+    running: !settled,
+    failed: settled && part.isError === true,
+  };
+}
+
 function lastBrowserSession(content: readonly unknown[]): string | null {
-  for (let i = content.length - 1; i >= 0; i -= 1) {
-    const part = content[i] as ToolCallPart | null;
-    if (part?.type !== 'tool-call' || typeof part.toolName !== 'string') continue;
-    if (!part.toolName.startsWith(BROWSER_TOOL_PREFIX)) continue;
-    if (typeof part.result !== 'string' || part.isError === true) continue;
-    if (part.toolName === CLOSE_TOOL) return null;
-    return sessionArg(part.argsText);
-  }
-  return null;
+  const part = lastBrowserCall(
+    content,
+    (call) => typeof call.result === 'string' && call.isError !== true,
+  );
+  if (part === null || part.toolName === CLOSE_TOOL) return null;
+  return sessionArg(part.argsText);
 }
 
 function sessionArg(argsText: unknown): string | null {

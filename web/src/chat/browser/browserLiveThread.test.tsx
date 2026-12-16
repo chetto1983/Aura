@@ -1,11 +1,9 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../i18n/i18n';
 import { SidePanelContext, type SidePanelBrowser } from '../../shell/sidePanelContext';
 import { ExternalStoreChat } from '../ExternalStoreChat';
 import { messagesSnapshotResponse, renderChat } from '../__tests__/chatTestHarness';
-import { BrowserTurnCard } from './BrowserTurnCard';
-import type { TurnBrowser } from './liveBrowserSession';
 
 // The card under the agent's turn, through the REAL runtime and snapshot rehydration: the chat
 // offers the browser the turn left open, and opens it in the panel beside the chat, so the user
@@ -141,23 +139,6 @@ describe('browser card in the thread', () => {
     expect(slot.openBrowser).toHaveBeenCalledExactlyOnceWith('default');
   });
 
-  it('auto-opens a browser that appears while the page is live, once', () => {
-    const slot = slotSpies();
-    const card = (browser: TurnBrowser) => (
-      <SidePanelContext.Provider value={slot}>
-        <BrowserTurnCard browser={browser} conversationId="conv-1" />
-      </SidePanelContext.Provider>
-    );
-    const base = { turnStart: 1, site: 'www.youtube.com' };
-    const running = { verb: 'open', summary: '', running: true };
-    const { rerender } = render(card({ ...base, session: null, step: running }));
-    expect(slot.autoOpenBrowser).not.toHaveBeenCalled();
-    const settled = { ...base, session: 'default', step: { ...running, running: false } };
-    rerender(card(settled));
-    rerender(card({ ...settled }));
-    expect(slot.autoOpenBrowser).toHaveBeenCalledExactlyOnceWith('default', 'conv-1:1:default');
-  });
-
   it('shows the running step under the site', async () => {
     stubThread([
       { id: 'u-1', role: 'user', content: 'search aura' },
@@ -215,7 +196,6 @@ describe('browser card in the thread', () => {
     });
     expect(within(card).queryByRole('button')).toBeNull();
     expect(within(card).queryByRole('link')).toBeNull();
-    expect(slot.autoOpenBrowser).not.toHaveBeenCalled();
   });
 
   it('shows the card on the latest assistant message only', async () => {

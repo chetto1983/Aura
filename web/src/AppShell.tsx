@@ -136,9 +136,9 @@ export function AppShell() {
   // desktop/mobile, the persisted choice, and the dynamic panel IDs.
   const side = useSidePanel(surfaces, CHAT_SHELL_PANEL_IDS, activeThreadId);
   // Handlers get a click event; `side.close` would read it as its `intent`.
-  const closeSide = () => {
+  const closeSide = useCallback(() => {
     side.close();
-  };
+  }, [side]);
   const { autoOpen, open: openSide } = side;
   const sideBrowser = useMemo<SidePanelBrowser>(
     () => ({

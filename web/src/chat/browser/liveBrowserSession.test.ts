@@ -92,7 +92,7 @@ describe('turnBrowser', () => {
       assistant(call('browser__agent_browser_close', '{}', 'closed')),
     ]);
     expect(result?.session).toBeNull();
-    expect(result?.step).toEqual({ verb: 'close', summary: '', running: false });
+    expect(result?.step).toEqual({ verb: 'close', summary: '', running: false, failed: false });
   });
 
   it('takes the step from the last call, running included', () => {
@@ -104,19 +104,19 @@ describe('turnBrowser', () => {
       ),
     ]);
     expect(result?.session).toBe('docs');
-    expect(result?.step).toEqual({ verb: 'fill', summary: '#q', running: true });
+    expect(result?.step).toEqual({ verb: 'fill', summary: '#q', running: true, failed: false });
   });
 
   it('has a step but no session while the first call still runs, or when it failed', () => {
     const running = turnBrowser([user('go'), assistant(call('browser__agent_browser_open', {}))]);
     expect(running?.session).toBeNull();
-    expect(running?.step?.running).toBe(true);
+    expect(running?.step).toMatchObject({ running: true, failed: false });
     const failed = turnBrowser([
       user('go'),
       assistant(call('browser__agent_browser_open', {}, 'boom', true)),
     ]);
     expect(failed?.session).toBeNull();
-    expect(failed?.step?.running).toBe(false);
+    expect(failed?.step).toMatchObject({ running: false, failed: true });
   });
 
   it('gives an empty summary for arguments that are not JSON', () => {
@@ -124,7 +124,7 @@ describe('turnBrowser', () => {
       user('go'),
       assistant(call('browser__agent_browser_click', 'not json', 'ok')),
     ]);
-    expect(result?.step).toEqual({ verb: 'click', summary: '', running: false });
+    expect(result?.step).toEqual({ verb: 'click', summary: '', running: false, failed: false });
   });
 
   it('shows nothing for a turn without browser calls', () => {
