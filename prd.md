@@ -632,6 +632,28 @@ close a tag. `EscapePromptText` now escapes those three and keeps quotes. The `s
 keeps its full escaping, and NFKC folding is unchanged. Not shown: whether a model reads JSON
 better without the entities. That would take a real model, and the reviewer played it here.
 
+**2026-12-16, a JSON tool result reaches the model compact, measured.** The lab VM held 2,064 tool
+results from 2026-10-12 to 2026-12-16. Outside that day's benchmark there were 1,757, 5.19 MB in
+all. Writing their JSON without indentation and with `&`, `<` and `>` in place of `\u0026`,
+`\u003c` and `\u003e` saves 163 KB, about 3%. Most of it comes from MCP servers that indent their
+answers: 38% of `calendar__list_accounts`, 21% of `calendar__calendar` and 17% of
+`broker-analysis__risk_metrics`. Dropping `null` fields would save 16 KB more, and is not done:
+an absent field and a null one are not always the same answer. `NewResult` and `NewWholeResult`
+now compact a result that is a whole JSON object or array before the preview cap. Key order,
+number literals and every other escape are kept. Any other text is left as it is. Every MCP
+server is covered with no per-server code. An untrusted result still has `&`, `<` and `>` escaped
+by its envelope.
+
+The same reading measured the 30,000-byte preview cap. It cut 147 of the 2,064 results, 16 of the
+1,757 outside the benchmark. After the benchmark's 131 cut `document_search` results, the model
+paged the rest back 36 times. A cap at 15% of the window, as Hermes sets it, would rise to
+100,000 bytes on the VM's window and put about twice the text in front of the model. So the cap
+is unchanged.
+
+What this does not establish:
+- the effect on any answer: the text the model reads is unchanged;
+- the cap a small local window needs: no run on one was measured.
+
 ## 5. Approvals and durable grants
 
 Approvals are host-issued and bound to identity, operation and effective arguments.

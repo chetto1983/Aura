@@ -255,7 +255,7 @@ func NewResult(ctx context.Context, content string) (ToolResult, error) {
 	if !ok {
 		return ToolResult{}, fmt.Errorf("tools.NewResult: missing tool-call context (call WithToolCallContext first)")
 	}
-	content = secret.RedactConfigured(content)
+	content = compactJSON(secret.RedactConfigured(content))
 	total := len(content)
 	if total <= tc.cap {
 		return retainedResult(tc, content, total), nil
@@ -305,7 +305,7 @@ func NewWholeResult(ctx context.Context, content string) (ToolResult, error) {
 	if !ok {
 		return ToolResult{}, fmt.Errorf("tools.NewWholeResult: missing tool-call context (call WithToolCallContext first)")
 	}
-	content = secret.RedactConfigured(content)
+	content = compactJSON(secret.RedactConfigured(content))
 	return retainedResult(tc, content, len(content)), nil
 }
 
