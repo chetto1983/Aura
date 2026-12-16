@@ -74,8 +74,11 @@ func (s *secretSchema) add(v any, depth int) {
 	s.nodes = append(s.nodes, node)
 }
 
+// child is the schema one level down in the call's value. Past maxSchemaDepth it masks, schema
+// or none, which also bounds the walk over the value.
 func (s secretSchema) child() secretSchema {
-	return secretSchema{root: s.root, secret: s.secret, depth: s.depth + 1}
+	depth := s.depth + 1
+	return secretSchema{root: s.root, secret: s.secret || depth > maxSchemaDepth, depth: depth}
 }
 
 // property is the schema of an object's member: its properties entry, or the patternProperties

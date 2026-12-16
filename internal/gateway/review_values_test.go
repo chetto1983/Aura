@@ -135,12 +135,52 @@ func TestReviewCardMasksWriteOnlyAtAnyDepth(t *testing.T) {
 			`{"password":"s3cret"}`,
 			"password: ••••",
 		},
+		{
+			"in a prefixItems position",
+			`{"properties":{"pair":{"prefixItems":[{"type":"string"},{"writeOnly":true}]}}}`,
+			`{"pair":["user","s3cret"]}`,
+			`pair: ["user","••••"]`,
+		},
+		{
+			"in a tuple items position",
+			`{"properties":{"pair":{"items":[{},{"writeOnly":true}]}}}`,
+			`{"pair":["user","s3cret"]}`,
+			`pair: ["user","••••"]`,
+		},
+		{
+			"through a $ref with escaped names and an array index",
+			`{"properties":{"a":{"$ref":"#/$defs/x~0~1y/anyOf/1"}},"$defs":{"x~/y":{"anyOf":[{},{"properties":{"password":{"writeOnly":true}}}]}}}`,
+			`{"a":{"password":"s3cret"}}`,
+			`a: {"password":"••••"}`,
+		},
+		{
+			"beside boolean subschemas",
+			`{"properties":{"note":true,"password":{"allOf":[true,{"writeOnly":true}]}}}`,
+			`{"note":"hi","password":"s3cret"}`,
+			"note: hi\npassword: ••••",
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			assertShown(t, reviewCard(t, mailSpec(tc.schema), tc.args), tc.want, "s3cret")
 		})
+	}
+}
+
+// Past maxSchemaDepth levels of a call's value the card masks, with or without a schema, so
+// no walk follows a value further than that.
+func TestReviewCardMasksPastItsDepth(t *testing.T) {
+	t.Parallel()
+	nested := `"s3cret"`
+	for range maxSchemaDepth + 5 {
+		nested = `{"a":` + nested + `}`
+	}
+	for _, schema := range []string{"", `{"properties":{"a":{"$ref":"#"}}}`} {
+		r := reviewCard(t, mailSpec(schema), nested)
+		if args := r.Presentation.Params["args"]; !strings.Contains(args, hiddenValue) || strings.Contains(args+r.Question, "s3cret") {
+			t.Fatalf("schema %q: args = %q, want the value past the depth masked", schema, args)
+		}
 	}
 }
 
