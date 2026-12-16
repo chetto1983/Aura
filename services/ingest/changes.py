@@ -23,6 +23,8 @@ CHANNEL = "aura_object_changes"
 _PUT = "s3:ObjectCreated:"
 _DELETE = "s3:ObjectRemoved:"
 _CONNECT_TIMEOUT_S = 10.0
+# A query stuck on a lock or a dead peer raises instead of holding the feed forever.
+_COMMAND_TIMEOUT_S = 30.0
 
 # Filtered here, before the LIMIT: a page of rows this reader would drop afterwards would come
 # back empty, and a cursor that only moves past returned rows would never pass it.
@@ -105,7 +107,7 @@ class ChangeRows:
     @contextlib.asynccontextmanager
     async def _identity_tx(self) -> AsyncIterator[asyncpg.Connection]:
         if self._conn is None or self._conn.is_closed():
-            self._conn = await asyncpg.connect(self._dsn, timeout=_CONNECT_TIMEOUT_S)
+            self._conn = await self._connect()
         async with self._conn.transaction():
             await self._conn.execute("SELECT set_config('app.current_identity', $1, true)", self.identity_id)
             yield self._conn
@@ -113,8 +115,11 @@ class ChangeRows:
     async def _listen(self) -> None:
         if self._listener is not None and not self._listener.is_closed():
             return
-        self._listener = await asyncpg.connect(self._dsn, timeout=_CONNECT_TIMEOUT_S)
+        self._listener = await self._connect()
         await self._listener.add_listener(CHANNEL, self._on_notify)
+
+    async def _connect(self) -> asyncpg.Connection:
+        return await asyncpg.connect(self._dsn, timeout=_CONNECT_TIMEOUT_S, command_timeout=_COMMAND_TIMEOUT_S)
 
     def _on_notify(self, _conn: object, _pid: int, _channel: str, payload: str) -> None:
         if payload == self.identity_id:

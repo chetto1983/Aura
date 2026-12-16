@@ -6,9 +6,8 @@ that proven behaviour to OUR extractor, chunker and passage identity.
 
 amazon_s3 has no live mode, so the bucket is mounted through live_source.ChangeFeed: a full
 pass at start and every AURA_INGEST_FULL_PASS_SEC, and between passes the changes Aura
-recorded in aura.object_changes (changes.py), applied one object at a time. In catch-up mode
-the feed's mark_ready ends it after the first pass, so AURA_INGEST_LIVE only picks whether
-the app returns after that pass or keeps following the changes.
+recorded in aura.object_changes (changes.py). In catch-up mode the feed makes that first pass
+and nothing else, and its mark_ready ends the run.
 """
 
 import asyncio
@@ -41,7 +40,7 @@ SCHEMA_VERSION = arcade.schema_version(embed.DIMENSIONS)
 _LIVE = os.environ.get("AURA_INGEST_LIVE", "").strip().lower() in {"1", "true", "yes", "on"}
 _FULL_PASS_S = float(os.environ.get("AURA_INGEST_FULL_PASS_SEC", "1800"))
 # The daemon's aura_app DSN, inherited from the supervisor's environment. Read with .get: a
-# catch-up run without it still makes its one pass, and only the change cursor goes unread.
+# catch-up run reads no change rows and needs none; __main__ refuses live mode without it.
 _DB_URL = os.environ.get("AURA_DB_URL", "")
 
 KG_DB = coco.ContextKey[neo4j.ConnectionFactory]("kg_db")
@@ -376,7 +375,7 @@ async def index_object(
 
 
 async def _after_full_pass(change_rows: changes.ChangeRows) -> None:
-    """The audit, then the pruning of old change rows, in live mode only.
+    """The audit, then the pruning of old change rows; the feed runs it in live mode only.
 
     Catch-up runs the audit once from __main__, where its count becomes the exit code; live
     never returns, so without this the only thing that can tell a lost document from an empty
@@ -385,8 +384,6 @@ async def _after_full_pass(change_rows: changes.ChangeRows) -> None:
     flight can be mistaken for something lost. In a thread: the audit's listing and its reads
     of every indexed key block, and would otherwise hold the event loop CocoIndex runs on.
     """
-    if not _LIVE:
-        return
     await asyncio.to_thread(audit_cycle)
     pruned = await change_rows.prune()
     if pruned:
@@ -428,7 +425,7 @@ async def app_main(identity_id: str, full_pass_s: float) -> None:
         source.walk(client, _S3_CONFIG), change_rows,
         functools.partial(source.head_file, client, _S3_CONFIG),
         functools.partial(source.included_key, _S3_CONFIG),
-        full_pass_s, functools.partial(_after_full_pass, change_rows),
+        full_pass_s, functools.partial(_after_full_pass, change_rows), live=_LIVE,
     )
     await coco.mount_each(_FILES_PATH, process_file, feed, identity_id, table, documents)
 
@@ -586,6 +583,8 @@ def _catch_up() -> int:
 if __name__ == "__main__":
     # Live never returns, so there is no pass to audit and no exit code to carry one.
     if _LIVE:
+        if not _DB_URL:
+            sys.exit("ingest: live mode follows aura.object_changes and needs AURA_DB_URL")
         asyncio.run(_update_publishing_status())
     else:
         sys.exit(_catch_up())

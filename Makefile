@@ -382,38 +382,10 @@ ingest-image:
 # compiles the five Craft apps from source. On 2026-10-21 that cut the CI job off at its
 # 25-minute cap in the third Rust build, before a single test ran.
 #
-# With AURA_TEST_LEDGER_DIR set, pytest writes there the node ids it collects and its JUnit report
-# (docs/superpowers/specs/2026-11-25-test-ledger-design.md §4.2); the container runs as root.
-# docker run -v reads a relative source as a named volume, so the host path is made absolute.
-#
-# db-migrate: test_change_rows_integration.py reads aura.object_changes as aura_app, the role
-# the ingest reads it with, so the compose Postgres is migrated first, as the
-# ingest-reconcile-e2e job does. The test makes two identities of its own and deletes them.
-INGEST_TEST_LEDGER = $(if $(AURA_TEST_LEDGER_DIR),-v "$(abspath $(AURA_TEST_LEDGER_DIR)):/ledger" -e LEDGER=/ledger)
-ingest-test: db-migrate memory-up-core ingest-image
-	@# @-silenced: make echoes the recipe line and ARCADEDB_PASSWORD and POSTGRES_PASSWORD sit on it.
-	@# The image ships without pip (docker/aura-ingest/Dockerfile); ensurepip puts the bundled
-	@# one back in this throwaway container, for pytest only.
-	@$(if $(AURA_TEST_LEDGER_DIR),mkdir -p "$(AURA_TEST_LEDGER_DIR)")
-	@docker run --rm --network aura_default --entrypoint sh $(INGEST_TEST_LEDGER) \
-	  -v "$(CURDIR)/services/ingest:/app/ingest:ro" \
-	  -v "$(CURDIR)/scripts/fixtures/document_pipeline_e2e:/fx:ro" \
-	  -v "$(CURDIR)/scripts/fixtures/document_retrieval_eval:/eval:ro" \
-	  -e ARCADEDB_PASSWORD="$(ARCADEDB_PASSWORD)" \
-	  -e AURA_DB_URL="postgres://aura_app:$(POSTGRES_PASSWORD)@postgres:5432/$(or $(POSTGRES_DB),aura)?sslmode=disable" \
-	  -e CI="$(CI)" \
-	  -e ARCADE_HTTP=http://arcadedb:2480 \
-	  -e ARCADE_BOLT=bolt://arcadedb:7687 \
-	  -e AURA_EMBED_BASE_URL=http://aura-llama-embed:8081 \
-	  -e AURA_EMBED_TOKENIZER_URL=http://aura-llama-embed:8081 \
-	  -e AURA_EMBED_SPACE=es1-ingest-test \
-	  -e AURA_INGEST_IDENTITY_ID=00000000-0000-0000-0000-000000000001 \
-	  -e AURA_INGEST_S3_BUCKET=aura-ingest-test \
-	  -e AURA_INGEST_S3_ACCESS_KEY_ID=test \
-	  -e AURA_INGEST_S3_SECRET_ACCESS_KEY=test \
-	  aura-ingest:local -c 'python -m ensurepip >/dev/null && python -m pip install --quiet pytest && cd /app && \
-	    if [ -n "$${LEDGER:-}" ]; then python -m pytest ingest/tests --collect-only -q >"$$LEDGER/pytest-ingest.collected" && set -- "--junitxml=$$LEDGER/pytest-ingest.xml"; fi && \
-	    python -m pytest ingest/tests -q "$$@"'
+# scripts/ingest_test.sh runs the suite against a disposable Postgres of its own: the change rows
+# test needs a migrated database, and the compose one is the operator's live `aura`.
+ingest-test: memory-up-core ingest-image
+	bash scripts/ingest_test.sh
 
 # The extractor's format matrix: every fixture format opens, and the canary sentence
 # survives verbatim and un-reflowed. Needs the image and the fixtures, nothing else --

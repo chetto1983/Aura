@@ -139,8 +139,10 @@ def included_key(config: S3Config, key: str) -> str | None:
     return relative
 
 
-async def head_file(client: object, config: S3Config, key: str) -> amazon_s3.S3File | None:
+async def head_file(client: object, config: S3Config, key: str, relative: str) -> amazon_s3.S3File | None:
     """The file a recorded change names, built as the walker builds it; None once it is gone.
+
+    relative is included_key(config, key): the caller has already dropped what walk() skips.
 
     Not amazon_s3.get_object: that sets the path to the whole key, the walker to the key
     relative to the prefix, and the path is the memo key, so with a prefix every changed file
@@ -150,9 +152,6 @@ async def head_file(client: object, config: S3Config, key: str) -> amazon_s3.S3F
     Only a 404 means gone. Any other failure raises: a store that blips must not delete a
     document from the index.
     """
-    relative = included_key(config, key)
-    if relative is None:
-        raise ValueError("a recorded change outside what the walker offers")
     file = amazon_s3.S3File(client, amazon_s3.S3FilePath(config.bucket, relative, object_key=key))
     try:
         await file.size()

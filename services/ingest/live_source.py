@@ -14,6 +14,7 @@ covers whatever changed while the ingest was down.
 
 from __future__ import annotations
 
+import asyncio
 import sys
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
@@ -26,6 +27,8 @@ from ingest.changes import Change, ChangeRows
 # The longest a change waits when its notification is lost.
 _POLL_S = 30.0
 _BATCH = 500
+# Changes dispatched whose processing has not finished, as localfs's _MAX_APPLYING bounds them.
+_MAX_PENDING = 1024
 
 
 class ChangeFeed:
@@ -33,10 +36,12 @@ class ChangeFeed:
         self,
         walker: Any,
         rows: ChangeRows,
-        head_file: Callable[[str], Awaitable[Any | None]],
+        head_file: Callable[[str, str], Awaitable[Any | None]],
         included_key: Callable[[str], str | None],
         full_pass_s: float,
         after_full_pass: Callable[[], Awaitable[None]],
+        *,
+        live: bool,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._walker = walker
@@ -45,10 +50,13 @@ class ChangeFeed:
         self._included_key = included_key
         self._full_pass_s = full_pass_s
         self._after_full_pass = after_full_pass
+        self._live = live
         self._clock = clock
         self._guard = SingleWatcherGuard("ingest change feed")
         self._cursor = 0
         self._next_pass = 0.0
+        self._pending: set[asyncio.Task[None]] = set()
+        self._failing: type[Exception] | None = None
 
     def __aiter__(self) -> AsyncIterator[tuple[str, Any]]:
         return self._walker.items()
@@ -60,17 +68,27 @@ class ChangeFeed:
             try:
                 await self._watch(subscriber)
             finally:
+                for task in self._pending:
+                    task.cancel()
                 await self._rows.close()
 
     async def _watch(self, subscriber: Any) -> None:
+        if not self._live:
+            await subscriber.update_all()
+            await subscriber.mark_ready()
+            return
         self._cursor = await self._first_cursor()
         await self._full_pass(subscriber)
         await subscriber.mark_ready()
         while True:
             try:
                 await self._apply_recorded(subscriber)
+                self._failing = None
             except Exception as exc:  # the rows stay after the cursor and are read again
-                self._log("changes not applied", exc)
+                # Once per kind of failure: a database without the table fails every poll.
+                if type(exc) is not self._failing:
+                    self._log("changes not applied", exc)
+                self._failing = type(exc)
             if self._clock() >= self._next_pass:
                 await self._full_pass(subscriber)
             await self._rows.wait(max(0.0, min(_POLL_S, self._next_pass - self._clock())))
@@ -103,15 +121,29 @@ class ChangeFeed:
             print(f"[changes] {self._rows.identity_id}: {applied} applied", flush=True)
 
     async def _apply(self, subscriber: Any, change: Change) -> bool:
-        key = self._included_key(change.key)
-        if key is None:
+        relative = self._included_key(change.key)
+        if relative is None:
             return False
-        file = await self._head_file(change.key) if change.op == "put" else None
-        handle = await (subscriber.update(key, file) if file is not None else subscriber.delete(key))
-        await handle.ready()
+        file = await self._head_file(change.key, relative) if change.op == "put" else None
+        # Dispatched, not awaited: one slow extraction must not hold every later change. The
+        # engine runs one op at a time per key, the latest queued winning, so two changes to
+        # one key still land in seq order (cocoindex 1.4.0, rust/core/src/engine/
+        # live_component.rs, LiveComponentController::update and dispatch).
+        handle = await (subscriber.update(relative, file) if file is not None else subscriber.delete(relative))
+        if len(self._pending) >= _MAX_PENDING:
+            await asyncio.wait(self._pending, return_when=asyncio.FIRST_COMPLETED)
+        task = asyncio.ensure_future(handle.ready())
+        self._pending.add(task)
+        task.add_done_callback(self._processed)
         return True
 
-    def _log(self, what: str, exc: Exception) -> None:
+    def _processed(self, task: asyncio.Task[None]) -> None:
+        self._pending.discard(task)
+        if not task.cancelled() and task.exception() is not None:
+            # The memo keeps no result for a failed file, so the next full pass tries it again.
+            self._log("change not processed", task.exception())
+
+    def _log(self, what: str, exc: BaseException) -> None:
         # The type, not the message: a botocore or path error carries the object key.
         print(f"[changes] {self._rows.identity_id}: {what}: {type(exc).__name__}",
               file=sys.stderr, flush=True)

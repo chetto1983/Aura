@@ -8,6 +8,7 @@ the feed's, and the bucket matcher is the walker's own.
 """
 
 import asyncio
+import contextlib
 import datetime
 import functools
 
@@ -27,13 +28,24 @@ class Stop(BaseException):
 
 
 class Handle:
+    def __init__(self, calls, key, processing):
+        self.calls = calls
+        self.key = key
+        self.processing = processing
+
     async def ready(self):
-        return None
+        await self.processing(self.key)
+        self.calls.append(("ready", self.key))
+
+
+async def processed_at_once(_key):
+    return None
 
 
 class Subscriber:
-    def __init__(self, calls):
+    def __init__(self, calls, processing=processed_at_once):
         self.calls = calls
+        self.processing = processing
 
     async def update_all(self):
         self.calls.append(("update_all",))
@@ -43,11 +55,11 @@ class Subscriber:
 
     async def update(self, key, value):
         self.calls.append(("update", key, value))
-        return Handle()
+        return Handle(self.calls, key, self.processing)
 
     async def delete(self, key):
         self.calls.append(("delete", key))
-        return Handle()
+        return Handle(self.calls, key, self.processing)
 
 
 class Rows:
@@ -74,6 +86,7 @@ class Rows:
     async def wait(self, timeout_s):
         self.waits.append(timeout_s)
         self.clock.now += timeout_s
+        await asyncio.sleep(0)  # the dispatched changes run while the feed waits
         if len(self.waits) >= self.waits_before_stop:
             raise Stop
 
@@ -88,14 +101,15 @@ class Clock:
         return self.now
 
 
-def run_feed(answers, *, files=None, waits=1, full_pass_s=1800.0, head_file=None):
+def run_feed(answers, *, files=None, waits=1, full_pass_s=1800.0, head_file=None, live=True,
+             processing=processed_at_once):
     """Watch until the `waits`-th wait; the calls every fake saw, in order, and the rows."""
     calls: list[tuple] = []
     clock = Clock()
     rows = Rows(calls, clock, answers, waits)
     present = files or {}
 
-    async def head(key):
+    async def head(key, _relative):
         return present.get(key)
 
     async def after_full_pass():
@@ -104,15 +118,22 @@ def run_feed(answers, *, files=None, waits=1, full_pass_s=1800.0, head_file=None
     feed = live_source.ChangeFeed(
         walker=None, rows=rows, head_file=head_file or head,
         included_key=functools.partial(source.included_key, fake_s3.config()),
-        full_pass_s=full_pass_s, after_full_pass=after_full_pass, clock=clock,
+        full_pass_s=full_pass_s, after_full_pass=after_full_pass, live=live, clock=clock,
     )
-    with pytest.raises(Stop):
-        asyncio.run(feed.watch(Subscriber(calls)))
+    # The real mark_ready ends a catch-up run by cancelling it; the fake one returns.
+    with pytest.raises(Stop) if live else contextlib.nullcontext():
+        asyncio.run(feed.watch(Subscriber(calls, processing)))
     return calls, rows
 
 
 def applied(calls):
     return [call for call in calls if call[0] in ("update", "delete")]
+
+
+def test_catch_up_makes_one_pass_and_reads_no_change_rows():
+    calls, _ = run_feed([[Change(5, "put", "notes/a.txt")]], live=False)
+
+    assert calls == [("update_all",), ("mark_ready",), ("close",)]
 
 
 def test_feed_takes_the_cursor_before_the_first_pass():
@@ -195,7 +216,7 @@ def test_feed_survives_a_read_error(capsys):
 def test_a_row_that_fails_is_read_again_and_the_rows_before_it_are_not(capsys):
     failed = []
 
-    async def head(key):
+    async def head(key, _relative):
         if key == "b.txt" and not failed:
             failed.append(key)
             raise ClientError({"Error": {"Code": "503"}, "ResponseMetadata": {"HTTPStatusCode": 503}},
@@ -208,6 +229,53 @@ def test_a_row_that_fails_is_read_again_and_the_rows_before_it_are_not(capsys):
     assert applied(calls) == [("update", "a.txt", FILE), ("update", "b.txt", FILE)]
     assert [call for call in calls if call[0] == "after"] == [("after", START), ("after", 5)]
     assert "b.txt" not in capsys.readouterr().err, "a key is never logged"
+
+
+def test_a_slow_change_does_not_hold_the_next_one():
+    release = asyncio.Event()
+
+    async def processing(key):
+        if key == "slow.pdf":
+            await release.wait()
+
+    rows = [Change(5, "put", "slow.pdf"), Change(6, "delete", "b.txt")]
+    calls, _ = run_feed([rows], files={"slow.pdf": FILE}, processing=processing)
+
+    assert applied(calls) == [("update", "slow.pdf", FILE), ("delete", "b.txt")]
+    assert ("ready", "b.txt") in calls
+    assert ("ready", "slow.pdf") not in calls, "the slow extraction is still running when the feed waits"
+
+
+def test_dispatched_changes_are_bounded(monkeypatch):
+    monkeypatch.setattr(live_source, "_MAX_PENDING", 1)
+
+    async def processing(key):
+        if key == "a.txt":
+            await asyncio.sleep(0.01)
+
+    rows = [Change(5, "delete", "a.txt"), Change(6, "delete", "b.txt"), Change(7, "delete", "c.txt")]
+    calls, _ = run_feed([rows], processing=processing)
+
+    assert calls.index(("ready", "a.txt")) < calls.index(("delete", "c.txt")), (
+        "past the bound the feed waits for a change to finish before taking the next")
+
+
+def test_a_change_that_fails_processing_is_logged_by_type(capsys):
+    async def processing(key):
+        raise RuntimeError(f"extract failed for {key}")
+
+    calls, _ = run_feed([[Change(5, "delete", "notes/a.txt")], []], processing=processing, waits=2)
+
+    err = capsys.readouterr().err
+    assert "change not processed: RuntimeError" in err
+    assert "notes/a.txt" not in err, "a key is never logged"
+    assert [call for call in calls if call[0] == "after"] == [("after", START), ("after", 5)]
+
+
+def test_the_same_read_failure_is_logged_once(capsys):
+    run_feed([RuntimeError("no table"), RuntimeError("no table"), []], waits=3)
+
+    assert capsys.readouterr().err.count("changes not applied: RuntimeError") == 1
 
 
 # --- The change path builds the walker's file -------------------------------------------------
@@ -249,7 +317,7 @@ def test_head_file_builds_the_walkers_file(prefix):
 
     async def both():
         listed = [pair async for pair in source.walk(client, config).items()]
-        return listed, await source.head_file(client, config, key)
+        return listed, await source.head_file(client, config, key, source.included_key(config, key))
 
     [(walker_key, walked)], headed = asyncio.run(both())
 
@@ -261,7 +329,7 @@ def test_head_file_builds_the_walkers_file(prefix):
 
 def test_head_file_is_none_only_when_the_object_is_gone():
     config = fake_s3.config()
-    assert asyncio.run(source.head_file(_Bucket("other.txt"), config, "notes/a.txt")) is None
+    assert asyncio.run(source.head_file(_Bucket("other.txt"), config, "notes/a.txt", "notes/a.txt")) is None
 
     class _Down(_Bucket):
         async def head_object(self, Bucket, Key):
@@ -269,7 +337,7 @@ def test_head_file_is_none_only_when_the_object_is_gone():
                               "HeadObject")
 
     with pytest.raises(ClientError):
-        asyncio.run(source.head_file(_Down("notes/a.txt"), config, "notes/a.txt"))
+        asyncio.run(source.head_file(_Down("notes/a.txt"), config, "notes/a.txt", "notes/a.txt"))
 
 
 @pytest.mark.parametrize("key, expected", [
@@ -288,7 +356,7 @@ def test_feed_iterates_the_walkers_items():
         yield "a.txt", FILE
 
     walker = type("W", (), {"items": lambda _self: items()})()
-    feed = live_source.ChangeFeed(walker, None, None, None, 1800.0, None)
+    feed = live_source.ChangeFeed(walker, None, None, None, 1800.0, None, live=True)
 
     async def listed():
         return [pair async for pair in feed]

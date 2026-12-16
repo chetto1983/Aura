@@ -6,6 +6,8 @@ document from an empty one does not execute at all — which is how two document
 missing on 2026-08-09 under a clean-looking log.
 """
 
+import asyncio
+
 import pytest
 
 from ingest import app
@@ -166,3 +168,20 @@ def test_a_failed_lookup_is_printed_and_acts_on_nothing(monkeypatch, capsys, rem
     assert app._orphaned_previous_cycle == {"chat/gone.md"}, "the last cycle that read is kept"
     assert "[audit] skipped: POST /api/v1/query/mem_x: HTTP 413: too many rows" in (
         capsys.readouterr().err)
+
+
+def test_after_a_full_pass_the_audit_runs_then_the_old_rows_are_pruned(monkeypatch, capsys):
+    order: list[str] = []
+    monkeypatch.setattr(app, "audit_cycle", lambda: order.append("audit"))
+
+    class Rows:
+        identity_id = "11111111-1111-1111-1111-111111111111"
+
+        async def prune(self):
+            order.append("prune")
+            return 3
+
+    asyncio.run(app._after_full_pass(Rows()))
+
+    assert order == ["audit", "prune"]
+    assert f"[changes] {Rows.identity_id}: 3 pruned" in capsys.readouterr().out

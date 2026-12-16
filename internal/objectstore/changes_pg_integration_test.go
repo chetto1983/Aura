@@ -176,6 +176,55 @@ func TestPgChangeLogRacingRecordsGetTheirOwnRows(t *testing.T) {
 	}
 }
 
+func TestPgChangeLogSeqOrderIsCommitOrder(t *testing.T) {
+	pool := migratedObjPool(t)
+	a := seedIdentity(t, pool)
+	b := seedIdentity(t, pool)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+
+	held, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin: %v", err)
+	}
+	defer func() { _ = held.Rollback(context.Background()) }()
+	if _, err := held.Exec(ctx, "SELECT set_config('app.current_identity', $1, true)", a); err != nil {
+		t.Fatalf("set identity: %v", err)
+	}
+	if _, err := held.Exec(ctx, lockIdentityChanges, a); err != nil {
+		t.Fatalf("lock: %v", err)
+	}
+	var first int64
+	if err := held.QueryRow(ctx, `INSERT INTO aura.object_changes (identity_id, event_id, event_name, key, queued_at_ms)
+		VALUES ($1, $2, $3, $4, $5) RETURNING seq`,
+		a, uuid.NewString(), EventPut, "bucket-a/first.txt", time.Now().UnixMilli()).Scan(&first); err != nil {
+		t.Fatalf("insert first: %v", err)
+	}
+
+	log := NewPgChangeLog(pool)
+	if err := log.Record(ctx, b, ObjectRef{Bucket: "bucket-b", Key: "other.txt"}, EventPut); err != nil {
+		t.Fatalf("another identity's Record waited on A's lock: %v", err)
+	}
+	second := make(chan error, 1)
+	go func() { second <- log.Record(ctx, a, ObjectRef{Bucket: "bucket-a", Key: "second.txt"}, EventPut) }()
+	select {
+	case err := <-second:
+		t.Fatalf("Record returned (%v) while an earlier change of the same identity was uncommitted", err)
+	case <-time.After(500 * time.Millisecond):
+	}
+	if err := held.Commit(ctx); err != nil {
+		t.Fatalf("commit first: %v", err)
+	}
+	if err := <-second; err != nil {
+		t.Fatalf("Record: %v", err)
+	}
+
+	rows := readObjectChanges(t, pool, a)
+	if len(rows) != 2 || rows[0].seq != first || rows[1].key != "bucket-a/second.txt" || rows[1].seq <= first {
+		t.Fatalf("rows = %+v, want the first change at seq %d before the second", rows, first)
+	}
+}
+
 func TestObjectChangesGrantsAuraAppNoUpdate(t *testing.T) {
 	pool := migratedObjPool(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
