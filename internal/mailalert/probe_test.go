@@ -122,16 +122,41 @@ func TestProbeTextHoldsNoMail(t *testing.T) {
 	}
 }
 
-func TestProbeCountsTaggedAndThreadRows(t *testing.T) {
+func TestProbeCountsTaggedRows(t *testing.T) {
 	noSettle(t)
 	now := fixedNow()
 	g := twoAccounts()
-	threaded := row("1", "a1", "ada@x.it", now.Add(-time.Hour))
-	threaded["thread_count"] = 3
-	g.inbox["a1"] = []map[string]any{threaded, row("2", "a1", "bob@x.it", now.Add(-2*time.Hour), "important")}
+	g.inbox["a1"] = []map[string]any{row("1", "a1", "ada@x.it", now.Add(-time.Hour)), row("2", "a1", "bob@x.it", now.Add(-2*time.Hour), "important")}
 	g.all = g.inbox["a1"]
 	p, err := RunProbe(context.Background(), g, now, 200)
-	if err != nil || p.ThreadRows != 1 || p.TaggedRows != 1 || !p.TagFilter {
+	if err != nil || p.TaggedRows != 1 || !p.TagFilter {
+		t.Fatalf("probe %+v, err %v", p, err)
+	}
+}
+
+func TestProbeSentSearchSkipsAccountsWithoutInbox(t *testing.T) {
+	noSettle(t)
+	g := twoAccounts()
+	g.accounts = []map[string]any{account("a1", "gmail"), account("a2", "outlook"), account("local", "local")}
+	g.folders = []map[string]any{
+		{"id": "a1-inbox", "account_id": "a1", "role": "inbox"}, {"id": "a1-sent", "account_id": "a1", "role": "sent"},
+		{"id": "a2-inbox", "account_id": "a2", "role": "inbox"}, {"id": "a2-sent", "account_id": "a2", "role": "sent"},
+	}
+	g.sent = []map[string]any{}
+	ok, err := sentSearches(context.Background(), g)
+	if err != nil || !ok {
+		t.Fatalf("sentSearches = %v, %v", ok, err)
+	}
+}
+
+func TestProbeSamplesAcrossTheWindow(t *testing.T) {
+	noSettle(t)
+	now := fixedNow()
+	g := twoAccounts()
+	g.inbox["a1"] = manyMails(now, 200)
+	g.read = map[string]map[string]any{"141": {"id": "141", "in_reply_to": "<p@x>", "format": "text", "body": ""}}
+	p, err := RunProbe(context.Background(), g, now, 200)
+	if err != nil || !p.HasThreadID {
 		t.Fatalf("probe %+v, err %v", p, err)
 	}
 }

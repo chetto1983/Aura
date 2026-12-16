@@ -21,10 +21,9 @@ type Probe struct {
 	// answers on them. StableIDs: the window's ids are the same after sync_accounts.
 	HasThreadID, HasBulk, TagFilter, SentSearch, StableIDs bool
 	// TaggedRows counts window mails that carry a tag, so a false TagFilter reads apart: zero
-	// means no tagged mail yet, more means Tagged could not find what the rows show. ThreadRows
-	// counts window rows Gofer groups into a conversation (thread_count), not a thread id.
+	// means no tagged mail yet, more means Tagged could not find what the rows show.
 	// SampleFailures counts read_message calls that failed and were skipped.
-	TaggedRows, ThreadRows, SampleFailures int
+	TaggedRows, SampleFailures int
 	// Failing holds the provider kinds that could not be read, each with its count ("gmail x2").
 	Failing []string
 }
@@ -69,9 +68,6 @@ func RunProbe(ctx context.Context, c Caller, now time.Time, window int) (Probe, 
 		if len(m.Tags) > 0 {
 			p.TaggedRows++
 		}
-		if m.threadCount > 1 {
-			p.ThreadRows++
-		}
 	}
 	if p.HasThreadID, p.HasBulk, p.SampleFailures, err = sampleHeaders(ctx, c, recent); err != nil {
 		return Probe{}, err
@@ -109,11 +105,12 @@ func kinds(reads ...[]AccountError) []string {
 	return out
 }
 
-// sampleHeaders reads the newest mails one by one: Gofer lists no thread id, so a reply header
-// (in_reply_to) or a thread or bulk key in read_message is the only place one could be. A read
-// that fails is counted and skipped, unless the context is done.
+// sampleHeaders reads sampleReads mails spread across the window, one by one: a reply header
+// (in_reply_to) or a thread or bulk key in read_message says what the full message carries. A
+// read that fails is counted and skipped, unless the context is done.
 func sampleHeaders(ctx context.Context, c Caller, mails []Mail) (thread, bulk bool, failures int, err error) {
-	for _, m := range mails[:min(sampleReads, len(mails))] {
+	for i := range min(sampleReads, len(mails)) {
+		m := mails[i*len(mails)/sampleReads]
 		var raw map[string]any
 		if err := call(ctx, c, "read_message", map[string]any{"message_id": m.ID, "max_chars": 1}, &raw); err != nil {
 			if ctx.Err() != nil {
@@ -146,7 +143,7 @@ func tagFound(ctx context.Context, c Caller, window []Mail) (bool, error) {
 	return false, nil
 }
 
-// sentSearches is true when every account has a Sent folder and search_messages answers on them.
+// sentSearches is true when every account that has an inbox folder has a Sent folder and search_messages answers on them.
 // A call that fails is an error, not "no Sent folder".
 func sentSearches(ctx context.Context, c Caller) (bool, error) {
 	accounts, err := mailAccounts(ctx, c)
@@ -157,12 +154,19 @@ func sentSearches(ctx context.Context, c Caller) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	has := map[string]bool{}
+	inboxes, err := foldersWithRole(ctx, c, "inbox")
+	if err != nil {
+		return false, err
+	}
+	has, hasInbox := map[string]bool{}, map[string]bool{}
 	for _, f := range sent {
 		has[f.AccountID] = true
 	}
+	for _, f := range inboxes {
+		hasInbox[f.AccountID] = true
+	}
 	for _, a := range accounts {
-		if !has[a.ID] {
+		if hasInbox[a.ID] && !has[a.ID] {
 			return false, nil
 		}
 	}
@@ -219,8 +223,8 @@ func (p Probe) WriteText(w io.Writer) {
 		failing = strings.Join(p.Failing, ", ")
 	}
 	_, _ = fmt.Fprintf(w, "accounts: %d\ninbox_2d: %d\nwindow_mails: %d\nwindow_from: %s\nwindow_to: %s\n"+
-		"has_thread_id: %t\nhas_bulk: %t\ntag_filter: %t\ntagged_rows: %d\nthread_rows: %d\nsample_failures: %d\n"+
+		"has_thread_id: %t\nhas_bulk: %t\ntag_filter: %t\ntagged_rows: %d\nsample_failures: %d\n"+
 		"sent_search: %t\nstable_ids: %t\nfailing: %s\n",
 		p.Accounts, p.Inbox2d, p.WindowMails, date(p.WindowFrom), date(p.WindowTo),
-		p.HasThreadID, p.HasBulk, p.TagFilter, p.TaggedRows, p.ThreadRows, p.SampleFailures, p.SentSearch, p.StableIDs, failing)
+		p.HasThreadID, p.HasBulk, p.TagFilter, p.TaggedRows, p.SampleFailures, p.SentSearch, p.StableIDs, failing)
 }

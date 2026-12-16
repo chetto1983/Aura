@@ -16,6 +16,7 @@ type fakeGofer struct {
 	inbox                map[string][]map[string]any
 	all                  []map[string]any
 	sent                 []map[string]any
+	sentFolders          map[string][]map[string]any
 	read                 map[string]map[string]any
 	failList             map[string]bool
 	syncs                int
@@ -42,6 +43,9 @@ func (f *fakeGofer) Call(_ context.Context, tool string, args map[string]any) (s
 	case "list_messages":
 		if args["folder_id"] == "all" {
 			return page(f.all, args), nil
+		}
+		if rows, ok := f.sentFolders[args["folder_id"].(string)]; ok {
+			return page(rows, args), nil
 		}
 		account := args["account_id"].(string)
 		if f.failList[account] {

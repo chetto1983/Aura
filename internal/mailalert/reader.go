@@ -1,6 +1,6 @@
 // Package mailalert reads the identity's mail through Gofer's MCP tools on the `mail` mount.
 // Every shape below is the fork's own (internal/handler/mcp_tools_read.go, branch aura): a
-// message row carries its tags and a thread count but no thread id, and no tool lists by tag, so
+// message row carries its tags, its thread id and its List-Id, and no tool lists by tag, so
 // Tagged filters the rows' own tag lists.
 package mailalert
 
@@ -21,19 +21,18 @@ type Caller interface {
 }
 
 // Mail is one message as the alert pipeline needs it. From is the lower-cased bare address.
-// ThreadID and Bulk stay empty: Gofer's list rows carry neither (Probe says whether read_message does).
+// ThreadID is the row's thread_id (one conversation per account, across folders); Bulk is a
+// non-empty list_id, the List-Id of mailing-list mail.
 type Mail struct {
 	Account, ID, ThreadID, From string
 	Received                    time.Time
 	Inbox, Bulk                 bool
 	Tags                        []string
-	threadCount                 int
 }
 
 // AccountError is one account that could not be read. Kind is its provider, never its address.
 type AccountError struct {
 	Kind string
-	Err  error
 }
 
 const (
@@ -58,8 +57,8 @@ type wireMessage struct {
 	From      wireAddress   `json:"from"`
 	To        []wireAddress `json:"to"`
 	Tags      []string      `json:"tags"`
-	// ThreadCount is Gofer's size of the conversation the row belongs to, left out when 1 or less.
-	ThreadCount int `json:"thread_count"`
+	ThreadID  string        `json:"thread_id"`
+	ListID    string        `json:"list_id"`
 }
 
 type wirePage struct {
@@ -141,7 +140,8 @@ func toMail(m wireMessage, inbox bool) (Mail, error) {
 	}
 	return Mail{
 		Account: m.AccountID, ID: m.ID, From: bareAddress(m.From.Email),
-		Received: received, Inbox: inbox, Tags: m.Tags, threadCount: m.ThreadCount,
+		Received: received, Inbox: inbox, Tags: m.Tags,
+		ThreadID: m.ThreadID, Bulk: m.ListID != "",
 	}, nil
 }
 
@@ -195,12 +195,12 @@ func eachAccount(ctx context.Context, c Caller, read func(wireAccount) ([]Mail, 
 	var failed []AccountError
 	for _, a := range accounts {
 		if a.SyncError != "" {
-			failed = append(failed, AccountError{Kind: a.Provider, Err: errors.New("its last sync failed")})
+			failed = append(failed, AccountError{Kind: a.Provider})
 			continue
 		}
 		got, err := read(a)
 		if err != nil {
-			failed = append(failed, AccountError{Kind: a.Provider, Err: err})
+			failed = append(failed, AccountError{Kind: a.Provider})
 			continue
 		}
 		mails = append(mails, got...)
