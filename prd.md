@@ -3994,6 +3994,39 @@ Google may end it for other reasons; a stale lock whose pid now belongs to anoth
 a profile's caches grow; and what `restore`, which the tool schema still offers, does on top of a
 profile.
 
+**agent-browser 0.45 keeps the login through `restore`, not `--profile`, measured 2026-12-16.**
+- **What broke.** From 0.45, `agent-browser mcp` refuses `extraArgs` that set global flags that
+  change file, network or policy access ("Tool arguments may not set --profile; configure it in
+  the MCP server's environment or config"; docs `commands.mdx` at v0.45.1, "MCP"). Since the image
+  moved to 0.45.1 on 2026-12-15, every `browser__agent_browser_open` failed on the lab VM, and the
+  agent could not open a page.
+- **Why not the server's own profile.** The server's environment or config can set one profile
+  only, while one directory serves one session at a time (the `SingletonLock` above).
+- **What was measured.** In the operator's browser box on the lab VM, with agent-browser 0.45.1
+  driven through `agent-browser mcp call`, `AGENT_BROWSER_RESTORE` was set in the environment and
+  there was no profile. The operator signed in to their own Google account through the live view.
+  In each of three cases `restoreStatus` was `loaded`, and myaccount.google.com showed a sign-out
+  link and no sign-in link:
+  - after `close` and a new `open`;
+  - after the daemon was killed with `kill -9`;
+  - after the box container was restarted.
+- **The state on disk.** After the restart the session held 24 distinct Google cookies, `SID`,
+  `SAPISID`, `LSID` and `__Secure-*PSID` among them: the set the persistent profile kept on
+  2026-09-27. The state lives on the workspace volume as one file per session,
+  `.agent-browser/sessions/v2@.<key>.<session>.json.enc`. It is encrypted with the key the entry
+  point already exports and is mode 0600.
+- **What changed upstream since September.** The 2026-09-27 run of `restore`, which brought back
+  only the two `*PSIDTS` cookies, no longer holds: since then upstream rewrote its state format
+  (`v2@`) and the restore path.
+- **The change.** The entry point exports `AGENT_BROWSER_RESTORE` for `agent-browser mcp`, and the
+  bridge stops sending `extraArgs`. It still fixes the session and still refuses `extraArgs` from
+  the model.
+- **Not shown:**
+  - that the login lasts for days;
+  - sites that keep their login in IndexedDB or a service worker, which `restore` does not save;
+  - a box removed and created again rather than restarted, though the file sits on the same volume;
+  - Logins kept in the old per-session profiles are not carried over: each needs one new sign-in.
+
 **agent-browser 0.38.2 keeps reading Chrome's stderr, measured 2026-10-06.** 0.38.1 pipes
 Chrome's stderr and stops reading it once the browser is up; upstream #2003 reports Chrome
 freezing when a log line meets the full 64 KiB pipe. In the box image under 0.38.1, that pipe held
