@@ -75,6 +75,7 @@ func buildAssetService(cfg *config.Config, pool *pgxpool.Pool, objectStore objec
 	if bundle := buildObjectResolverBundle(cfg, pool); bundle != nil {
 		svc.IdentityObjects = bundle.Resolver
 		svc.PerIdentityStore = bundle.PerIdentityStore
+		svc.Changes = bundle.Changes
 		imageProc.PerIdentityObjects = bundle
 		audioProc.PerIdentityObjects = bundle
 	}
@@ -98,6 +99,7 @@ func buildObjectResolverBundle(cfg *config.Config, pool *pgxpool.Pool) *assets.O
 		Resolver:         ensuringObjectResolver(cfg, resolver),
 		PerIdentityStore: newCachingPerIdentityStoreFactory(cfg),
 		SharedBucket:     cfg.ObjectStoreBucket,
+		Changes:          objectstore.NewPgChangeLog(pool),
 	}
 }
 

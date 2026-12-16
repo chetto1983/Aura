@@ -70,6 +70,8 @@ type Service struct {
 	// key. Both nil → the shared Objects store handles every op (backward compat).
 	IdentityObjects  ObjectResolver
 	PerIdentityStore StoreFactory
+	// Changes records every write to an identity's bucket for the ingest. Nil records none.
+	Changes objectstore.ChangeLog
 	// DocumentScope answers which of a thread's documents the index actually holds, which is
 	// what decides the knowledge catalog now that the status column cannot. Optional: nil
 	// advertises nothing, which is the honest answer when there is no index to ask.
@@ -84,7 +86,7 @@ type Service struct {
 // objectsFor resolves the object Store + bucket for the identity carried on ctx (the caller
 // stamps the asset owner). A nil resolver/factory → the shared store+bucket.
 func (s *Service) objectsFor(ctx context.Context) (objectstore.Store, string, error) {
-	return resolveObjects(ctx, s.IdentityObjects, s.PerIdentityStore, s.Objects, s.Bucket)
+	return resolveObjects(ctx, s.IdentityObjects, s.PerIdentityStore, s.Objects, s.Bucket, s.Changes)
 }
 
 type PresignRequest struct {

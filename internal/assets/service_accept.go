@@ -101,5 +101,10 @@ func (s *Service) accept(ctx context.Context, identityID, assetID string, allowe
 	if err != nil {
 		return Asset{}, err
 	}
-	return s.Store.MarkAccepted(ctx, asset.ID, identityID, attrs.SizeBytes, hash, sniffed)
+	asset, err = s.Store.MarkAccepted(ctx, asset.ID, identityID, attrs.SizeBytes, hash, sniffed)
+	if err != nil {
+		return asset, err
+	}
+	objectstore.RecordChange(ctx, s.Changes, identityID, ref, objectstore.EventPut)
+	return asset, nil
 }

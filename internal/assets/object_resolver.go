@@ -35,7 +35,19 @@ type StoreFactory func(objectstore.Credentials) (objectstore.Store, error)
 //   - creds.Bucket == sharedBucket  → the shared store (IdentityStore.Resolve returns the
 //     shared creds for the local/empty principal, D-11 operator-unchanged; no client rebuild).
 //   - otherwise                     → a per-identity store built from the resolved creds.
-func resolveObjects(ctx context.Context, resolver ObjectResolver, factory StoreFactory, shared objectstore.Store, sharedBucket string) (objectstore.Store, string, error) {
+//
+// Every write through the returned store is recorded in changes under the identity ctx
+// carries now, not the one the later write's ctx carries: the agent ingest writes with its
+// caller's context, which may carry none.
+func resolveObjects(ctx context.Context, resolver ObjectResolver, factory StoreFactory, shared objectstore.Store, sharedBucket string, changes objectstore.ChangeLog) (objectstore.Store, string, error) {
+	st, bucket, err := pickObjects(ctx, resolver, factory, shared, sharedBucket)
+	if err != nil {
+		return nil, "", err
+	}
+	return objectstore.RecordChanges(st, identityctx.IdentityID(ctx), changes), bucket, nil
+}
+
+func pickObjects(ctx context.Context, resolver ObjectResolver, factory StoreFactory, shared objectstore.Store, sharedBucket string) (objectstore.Store, string, error) {
 	if resolver == nil || factory == nil {
 		return shared, sharedBucket, nil
 	}
@@ -84,6 +96,7 @@ type ObjectResolverBundle struct {
 	Resolver         ObjectResolver
 	PerIdentityStore StoreFactory
 	SharedBucket     string
+	Changes          objectstore.ChangeLog
 }
 
 // ResolveForIdentity returns the exact store and bucket belonging to a durable
@@ -98,7 +111,7 @@ func (b *ObjectResolverBundle) ResolveForIdentity(
 		return nil, "", errors.New("asset object resolver is not configured")
 	}
 	ownerCtx := identityctx.WithIdentityID(ctx, identityID)
-	return resolveObjects(ownerCtx, b.Resolver, b.PerIdentityStore, shared, b.SharedBucket)
+	return resolveObjects(ownerCtx, b.Resolver, b.PerIdentityStore, shared, b.SharedBucket, b.Changes)
 }
 
 // storeForAsset returns the object Store to read asset's bytes with, resolving the ASSET
@@ -113,6 +126,6 @@ func (b *ObjectResolverBundle) storeForAsset(ctx context.Context, shared objects
 		return shared, nil
 	}
 	ictx := identityctx.WithIdentityID(ctx, asset.IdentityID)
-	st, _, err := resolveObjects(ictx, b.Resolver, b.PerIdentityStore, shared, b.SharedBucket)
+	st, _, err := resolveObjects(ictx, b.Resolver, b.PerIdentityStore, shared, b.SharedBucket, b.Changes)
 	return st, err
 }

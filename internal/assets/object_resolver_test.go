@@ -145,7 +145,7 @@ func TestAssetObjectStoreCrossDenyLive(t *testing.T) {
 	// An UNPROVISIONED identity C resolves to NOTHING: no store, no bucket, an error that
 	// says why (F-007 fail-closed, resolveObjects). The shared bucket is never the fallback.
 	idC := uuid.NewString()
-	objC, bucketC, err := resolveObjects(identityctx.WithIdentityID(ctx, idC), resolver, factory, sharedStore, sharedBucket)
+	objC, bucketC, err := resolveObjects(identityctx.WithIdentityID(ctx, idC), resolver, factory, sharedStore, sharedBucket, nil)
 	if !errors.Is(err, pgx.ErrNoRows) {
 		t.Fatalf("unprovisioned C resolve err = %v, want fail-closed pgx.ErrNoRows", err)
 	}

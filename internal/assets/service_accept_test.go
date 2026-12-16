@@ -3,6 +3,7 @@ package assets
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -230,4 +231,49 @@ func TestServiceRefusalLogsAnObjectItCouldNotRemove(t *testing.T) {
 			}
 		})
 	}
+}
+
+// The browser writes a presigned upload's bytes, so Aura never sees a Put: the acceptance is
+// where the ingest learns of the file. A refused upload is dropped, and only that is recorded.
+func TestAcceptRecordsTheUpload(t *testing.T) {
+	t.Run("accepted upload records its put", func(t *testing.T) {
+		svc, _ := newAssetServiceTestRig(t, Limits{MaxDocumentBytes: 100, MaxImageBytes: 100, MaxAudioBytes: 100})
+		svc.ProcessingJobs = &recordingProcessingQueue{}
+		log := &recordingChangeLog{}
+		svc.Changes = log
+		upload := storeUpload(t, svc, PresignRequest{ThreadID: "thread-1", FileName: "manual.pdf", MIMEType: "application/pdf"}, "%PDF test")
+
+		if _, err := svc.Finalize(context.Background(), serviceIdentityID, upload.ID); err != nil {
+			t.Fatalf("Finalize: %v", err)
+		}
+		want := []recordedChange{{identityID: serviceIdentityID, ref: assetRef(upload), eventName: objectstore.EventPut}}
+		if got := log.recorded(); !slices.Equal(got, want) {
+			t.Fatalf("recorded = %+v, want %+v", got, want)
+		}
+	})
+
+	t.Run("refused upload records its delete only", func(t *testing.T) {
+		svc, _ := newAssetServiceTestRig(t, Limits{MaxDocumentBytes: 5, MaxImageBytes: 5, MaxAudioBytes: 5})
+		log := &recordingChangeLog{}
+		svc.Changes = log
+		resp, err := svc.Presign(context.Background(), PresignRequest{
+			IdentityID: serviceIdentityID, SourceKind: SourceWeb, ThreadID: "thread-1",
+			FileName: "manual.pdf", MIMEType: "application/pdf", DeclaredSizeBytes: 4,
+		})
+		if err != nil {
+			t.Fatalf("Presign: %v", err)
+		}
+		upload := resp.Asset
+		if _, err := svc.Objects.Put(context.Background(), assetRef(upload), strings.NewReader("123456"), objectstore.PutOptions{Size: 6}); err != nil {
+			t.Fatalf("Put: %v", err)
+		}
+
+		if _, err := svc.Finalize(context.Background(), serviceIdentityID, upload.ID); !errors.Is(err, ErrAssetTooLarge) {
+			t.Fatalf("Finalize = %v, want ErrAssetTooLarge", err)
+		}
+		want := []recordedChange{{identityID: serviceIdentityID, ref: assetRef(upload), eventName: objectstore.EventDelete}}
+		if got := log.recorded(); !slices.Equal(got, want) {
+			t.Fatalf("recorded = %+v, want %+v", got, want)
+		}
+	})
 }

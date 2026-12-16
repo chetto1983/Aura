@@ -1,0 +1,145 @@
+package objectstore
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+)
+
+const changesIdentity = "5b1c1f9e-2d43-4b8a-9a43-6f1d2c3b4a5e"
+
+type recordedChange struct {
+	identityID string
+	ref        ObjectRef
+	eventName  string
+}
+
+type fakeChangeLog struct {
+	mu      sync.Mutex
+	changes []recordedChange
+	err     error
+}
+
+func (l *fakeChangeLog) Record(_ context.Context, identityID string, ref ObjectRef, eventName string) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.changes = append(l.changes, recordedChange{identityID: identityID, ref: ref, eventName: eventName})
+	return l.err
+}
+
+func (l *fakeChangeLog) recorded() []recordedChange {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return slices.Clone(l.changes)
+}
+
+func TestRecordChangesRecordsSucceededWrites(t *testing.T) {
+	ctx := context.Background()
+	log := &fakeChangeLog{}
+	store := RecordChanges(NewFake(), changesIdentity, log)
+	one := ObjectRef{Bucket: "bucket-a", Key: "x/one file è.txt"}
+	two := ObjectRef{Bucket: "bucket-a", Key: "x/two.txt"}
+
+	if _, err := store.Put(ctx, one, strings.NewReader("hello"), PutOptions{MIMEType: "text/plain"}); err != nil {
+		t.Fatalf("Put: %v", err)
+	}
+	if err := store.Copy(ctx, one, two, CopyOptions{}); err != nil {
+		t.Fatalf("Copy: %v", err)
+	}
+	if err := store.Delete(ctx, one); err != nil {
+		t.Fatalf("Delete: %v", err)
+	}
+	afterWrites := len(log.recorded())
+
+	if _, err := store.Head(ctx, two); err != nil {
+		t.Fatalf("Head: %v", err)
+	}
+	body, _, err := store.Get(ctx, two)
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	_ = body.Close()
+	from, err := store.GetFrom(ctx, two, 1)
+	if err != nil {
+		t.Fatalf("GetFrom: %v", err)
+	}
+	_ = from.Close()
+	if _, err := store.List(ctx, ListRequest{Bucket: "bucket-a"}); err != nil {
+		t.Fatalf("List: %v", err)
+	}
+	if _, err := store.PresignPut(ctx, PresignPutRequest{Ref: ObjectRef{Bucket: "bucket-a", Key: "x/three.txt"}}); err != nil {
+		t.Fatalf("PresignPut: %v", err)
+	}
+
+	want := []recordedChange{
+		{identityID: changesIdentity, ref: one, eventName: EventPut},
+		{identityID: changesIdentity, ref: two, eventName: EventCopy},
+		{identityID: changesIdentity, ref: one, eventName: EventDelete},
+	}
+	if got := log.recorded(); !slices.Equal(got, want) {
+		t.Fatalf("recorded = %+v, want %+v", got, want)
+	}
+	if afterWrites != len(want) {
+		t.Fatalf("recorded %d changes after the writes, want %d", afterWrites, len(want))
+	}
+}
+
+func TestRecordChangesSkipsAFailedWrite(t *testing.T) {
+	log := &fakeChangeLog{}
+	store := RecordChanges(NewFake(), changesIdentity, log)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	ref := ObjectRef{Bucket: "bucket-a", Key: "x/one.txt"}
+
+	if _, err := store.Put(ctx, ref, strings.NewReader("hello"), PutOptions{}); err == nil {
+		t.Fatal("Put on a cancelled context succeeded, want the store's refusal")
+	}
+	if err := store.Copy(context.Background(), ref, ObjectRef{Bucket: "bucket-a", Key: "x/two.txt"}, CopyOptions{}); err == nil {
+		t.Fatal("Copy of a missing source succeeded, want the store's refusal")
+	}
+	if err := store.Delete(ctx, ref); err == nil {
+		t.Fatal("Delete on a cancelled context succeeded, want the store's refusal")
+	}
+	if got := log.recorded(); len(got) != 0 {
+		t.Fatalf("recorded = %+v, want nothing for failed writes", got)
+	}
+}
+
+func TestRecordChangesKeepsAWriteWhenTheLogFails(t *testing.T) {
+	ctx := context.Background()
+	inner := NewFake()
+	log := &fakeChangeLog{err: errors.New("postgres down")}
+	store := RecordChanges(inner, changesIdentity, log)
+	ref := ObjectRef{Bucket: "bucket-a", Key: "x/one.txt"}
+
+	attrs, err := store.Put(ctx, ref, strings.NewReader("hello"), PutOptions{MIMEType: "text/plain"})
+	if err != nil {
+		t.Fatalf("Put = %v, want nil when only the log fails", err)
+	}
+	stored, err := inner.Head(ctx, ref)
+	if err != nil {
+		t.Fatalf("Head on the inner store: %v", err)
+	}
+	if attrs.ETag != stored.ETag || attrs.SizeBytes != 5 {
+		t.Fatalf("Put attrs = %+v, want the store's %+v", attrs, stored)
+	}
+	if len(log.recorded()) != 1 {
+		t.Fatalf("log calls = %d, want 1", len(log.recorded()))
+	}
+}
+
+func TestRecordChangesLeavesANonUUIDIdentityUnwrapped(t *testing.T) {
+	inner := NewFake()
+	log := &fakeChangeLog{}
+	for _, identityID := range []string{"", "local", "not-a-uuid"} {
+		if got := RecordChanges(inner, identityID, log); got != Store(inner) {
+			t.Fatalf("RecordChanges(%q) wrapped the store, want it unwrapped", identityID)
+		}
+	}
+	if got := RecordChanges(inner, changesIdentity, nil); got != Store(inner) {
+		t.Fatal("RecordChanges with a nil log wrapped the store, want it unwrapped")
+	}
+}

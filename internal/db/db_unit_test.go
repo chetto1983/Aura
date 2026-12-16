@@ -417,8 +417,9 @@ func TestMigrationHeadMatchesEmbeddedCatalog(t *testing.T) {
 	// 0171 drops the agent_job approval reminder's throttle stamp, approval_reminded_at.
 	// 0172 adds the weekly memory tidy: its kind, and one live task per identity.
 	// 0173 removes the email delivery route: its rows move to stdout or are cancelled.
-	if head != 173 {
-		t.Fatalf("MigrationHead=%d, want embedded head 173", head)
+	// 0174 adds aura.object_changes, every write to an identity bucket, for the ingest.
+	if head != 174 {
+		t.Fatalf("MigrationHead=%d, want embedded head 174", head)
 	}
 }
 

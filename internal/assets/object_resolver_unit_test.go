@@ -4,9 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 
+	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/objectstore"
 	"github.com/jackc/pgx/v5"
 )
@@ -45,11 +48,11 @@ func TestResolveObjectsFallbackDiscipline(t *testing.T) {
 
 	t.Run("nil resolver/factory -> shared", func(t *testing.T) {
 		rf := &recordingFactory{store: perID}
-		got, bucket, err := resolveObjects(context.Background(), nil, rf.factory, shared, unitSharedBucket)
+		got, bucket, err := resolveObjects(context.Background(), nil, rf.factory, shared, unitSharedBucket, nil)
 		if err != nil || got != shared || bucket != unitSharedBucket {
 			t.Fatalf("nil resolver = (%v,%q,%v), want shared", got != shared, bucket, err)
 		}
-		got, bucket, err = resolveObjects(context.Background(), fakeResolver{creds: objectstore.Credentials{Bucket: unitOwnerBucketA}}, nil, shared, unitSharedBucket)
+		got, bucket, err = resolveObjects(context.Background(), fakeResolver{creds: objectstore.Credentials{Bucket: unitOwnerBucketA}}, nil, shared, unitSharedBucket, nil)
 		if err != nil || got != shared || bucket != unitSharedBucket {
 			t.Fatalf("nil factory = (%v,%q,%v), want shared", got != shared, bucket, err)
 		}
@@ -69,7 +72,7 @@ func TestResolveObjectsFallbackDiscipline(t *testing.T) {
 	t.Run("unprovisioned -> fail closed, never the shared bucket", func(t *testing.T) {
 		rf := &recordingFactory{store: perID}
 		res := fakeResolver{err: fmt.Errorf("objectstore identity: resolve: %w", pgx.ErrNoRows)}
-		got, bucket, err := resolveObjects(context.Background(), res, rf.factory, shared, unitSharedBucket)
+		got, bucket, err := resolveObjects(context.Background(), res, rf.factory, shared, unitSharedBucket, nil)
 		if err == nil {
 			t.Fatalf("unprovisioned resolved to (%q) instead of failing closed", bucket)
 		}
@@ -87,7 +90,7 @@ func TestResolveObjectsFallbackDiscipline(t *testing.T) {
 	t.Run("local/shared principal (creds.Bucket==shared) -> shared, no rebuild", func(t *testing.T) {
 		rf := &recordingFactory{store: perID}
 		res := fakeResolver{creds: objectstore.Credentials{Bucket: unitSharedBucket, AccessKey: "SHARED"}}
-		got, bucket, err := resolveObjects(context.Background(), res, rf.factory, shared, unitSharedBucket)
+		got, bucket, err := resolveObjects(context.Background(), res, rf.factory, shared, unitSharedBucket, nil)
 		if err != nil || got != shared || bucket != unitSharedBucket {
 			t.Fatalf("local = (%v,%q,%v), want shared", got != shared, bucket, err)
 		}
@@ -99,7 +102,7 @@ func TestResolveObjectsFallbackDiscipline(t *testing.T) {
 	t.Run("per-identity -> factory store + owner bucket", func(t *testing.T) {
 		rf := &recordingFactory{store: perID}
 		res := fakeResolver{creds: objectstore.Credentials{Bucket: unitOwnerBucketA, AccessKey: "AKA", SecretKey: "SKA"}}
-		got, bucket, err := resolveObjects(context.Background(), res, rf.factory, shared, unitSharedBucket)
+		got, bucket, err := resolveObjects(context.Background(), res, rf.factory, shared, unitSharedBucket, nil)
 		if err != nil {
 			t.Fatalf("per-identity resolve err = %v", err)
 		}
@@ -114,7 +117,7 @@ func TestResolveObjectsFallbackDiscipline(t *testing.T) {
 	t.Run("real resolve error propagates", func(t *testing.T) {
 		rf := &recordingFactory{store: perID}
 		boom := errors.New("decrypt failed")
-		_, _, err := resolveObjects(context.Background(), fakeResolver{err: boom}, rf.factory, shared, unitSharedBucket)
+		_, _, err := resolveObjects(context.Background(), fakeResolver{err: boom}, rf.factory, shared, unitSharedBucket, nil)
 		if !errors.Is(err, boom) {
 			t.Fatalf("resolve error = %v, want propagated %v", err, boom)
 		}
@@ -124,7 +127,7 @@ func TestResolveObjectsFallbackDiscipline(t *testing.T) {
 		boom := errors.New("s3 build failed")
 		rf := &recordingFactory{err: boom}
 		res := fakeResolver{creds: objectstore.Credentials{Bucket: unitOwnerBucketA, AccessKey: "AKA"}}
-		if _, _, err := resolveObjects(context.Background(), res, rf.factory, shared, unitSharedBucket); !errors.Is(err, boom) {
+		if _, _, err := resolveObjects(context.Background(), res, rf.factory, shared, unitSharedBucket, nil); !errors.Is(err, boom) {
 			t.Fatalf("factory error = %v, want propagated %v", err, boom)
 		}
 	})
@@ -244,5 +247,74 @@ func TestServicePresignNilResolverKeepsSharedBucket(t *testing.T) {
 	}
 	if resp.Asset.ObjectBucket != unitSharedBucket {
 		t.Fatalf("nil-resolver Presign bucket = %q, want shared %q", resp.Asset.ObjectBucket, unitSharedBucket)
+	}
+}
+
+type recordedChange struct {
+	identityID string
+	ref        objectstore.ObjectRef
+	eventName  string
+}
+
+type recordingChangeLog struct {
+	mu      sync.Mutex
+	changes []recordedChange
+}
+
+func (l *recordingChangeLog) Record(_ context.Context, identityID string, ref objectstore.ObjectRef, eventName string) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.changes = append(l.changes, recordedChange{identityID: identityID, ref: ref, eventName: eventName})
+	return nil
+}
+
+func (l *recordingChangeLog) recorded() []recordedChange {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return slices.Clone(l.changes)
+}
+
+// The agent ingest resolves its store under a stamped context and writes with the caller's,
+// which may carry no identity: the row must name the identity the store was resolved for.
+func TestResolveObjectsRecordsTheResolvedIdentity(t *testing.T) {
+	ownerCreds := objectstore.Credentials{Bucket: unitOwnerBucketA, AccessKey: "AKA"}
+	ownerCtx := identityctx.WithIdentityID(context.Background(), unitOwnerA)
+	for name, resolve := range map[string]func(objectstore.ChangeLog) (objectstore.Store, error){
+		"per-identity bucket": func(log objectstore.ChangeLog) (objectstore.Store, error) {
+			st, _, err := resolveObjects(ownerCtx, fakeResolver{creds: ownerCreds},
+				(&recordingFactory{store: objectstore.NewFake()}).factory, objectstore.NewFake(), unitSharedBucket, log)
+			return st, err
+		},
+		"shared bucket": func(log objectstore.ChangeLog) (objectstore.Store, error) {
+			st, _, err := resolveObjects(ownerCtx, fakeResolver{creds: objectstore.Credentials{Bucket: unitSharedBucket}},
+				(&recordingFactory{}).factory, objectstore.NewFake(), unitSharedBucket, log)
+			return st, err
+		},
+		"background owner": func(log objectstore.ChangeLog) (objectstore.Store, error) {
+			b := &ObjectResolverBundle{
+				Resolver:         fakeResolver{creds: ownerCreds},
+				PerIdentityStore: (&recordingFactory{store: objectstore.NewFake()}).factory,
+				SharedBucket:     unitSharedBucket,
+				Changes:          log,
+			}
+			st, _, err := b.ResolveForIdentity(context.Background(), objectstore.NewFake(), unitOwnerA)
+			return st, err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			log := &recordingChangeLog{}
+			st, err := resolve(log)
+			if err != nil {
+				t.Fatalf("resolve: %v", err)
+			}
+			ref := objectstore.ObjectRef{Bucket: unitOwnerBucketA, Key: "Documenti/nota.txt"}
+			if _, err := st.Put(context.Background(), ref, strings.NewReader("nota"), objectstore.PutOptions{}); err != nil {
+				t.Fatalf("Put: %v", err)
+			}
+			want := []recordedChange{{identityID: unitOwnerA, ref: ref, eventName: objectstore.EventPut}}
+			if got := log.recorded(); !slices.Equal(got, want) {
+				t.Fatalf("recorded = %+v, want %+v", got, want)
+			}
+		})
 	}
 }
