@@ -71,7 +71,7 @@ func (p *execProcess) Stop(ctx context.Context) error {
 	p.cancel()
 	_ = procgroup.KillProcessGroup(p.cmd)
 	select {
-	case <-p.done:
+	case <-p.done: //nolint:errcheck // the process was just killed: its exit error says only that
 		return nil
 	case <-ctx.Done():
 		return ctx.Err()

@@ -38,7 +38,7 @@ env:
   # March 2026 compromise (CVE-2026-33634). Dependabot does not track this pin: a move checks the
   # index digest's signature with cosign v3 (v2 finds none), signer
   # github.com/aquasecurity/trivy/.github/workflows/...@refs/tags/v<version>.
-  TRIVY_IMAGE: aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+  TRIVY_IMAGE: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
 
 jobs:
   images:
@@ -141,7 +141,7 @@ jobs:
       # The same command as ci.yml's vulncheck job, which runs only when code changes.
       - name: govulncheck
         run: |
-          go install golang.org/x/vuln/cmd/govulncheck@v1.6.0
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
           listed="$(bash scripts/go_packages.sh)"
           mapfile -t packages <<<"$listed"
           "$(go env GOPATH)/bin/govulncheck" "${packages[@]}"
@@ -197,8 +197,8 @@ jobs:
           echo RUSTUP_TOOLCHAIN=1.97.0 >> "$GITHUB_ENV"
           mkdir -p "$RUNNER_TEMP/bin"
           curl -sSfL -o "$RUNNER_TEMP/bin/osv-scanner" \
-            https://github.com/google/osv-scanner/releases/download/v2.7.0/osv-scanner_linux_amd64
-          echo "160c6253e2922e9e0a6a9771c5c4c40a4b3c6090b34a3cdd5e80c96cc2e4218b  $RUNNER_TEMP/bin/osv-scanner" | sha256sum -c -
+            https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64
+          echo "fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8  $RUNNER_TEMP/bin/osv-scanner" | sha256sum -c -
           chmod +x "$RUNNER_TEMP/bin/osv-scanner"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 

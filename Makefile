@@ -70,16 +70,16 @@ help:
 # `lefthook@latest` stayed on 1.13.6 for a year. v2 needs encoding/json/v2, so it builds
 # WITHOUT GOEXPERIMENT=nojsonv2, which the 1.x line required.
 tools:
-	go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.14.0
+	go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
 	go install honnef.co/go/tools/cmd/staticcheck@latest
-	go install golang.org/x/vuln/cmd/govulncheck@v1.6.0
+	go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
 	go install github.com/mibk/dupl@latest
 	go install gotest.tools/gotestsum@latest
-	go install golang.org/x/tools/cmd/deadcode@v0.48.0
+	go install golang.org/x/tools/cmd/deadcode@v0.54.0
 	go install golang.org/x/tools/cmd/goimports@latest
 	go install github.com/avito-tech/go-mutesting/cmd/go-mutesting@v0.0.0-20251226130216-48d0401f00fb
-	go install github.com/evilmartians/lefthook/v2@v2.2.1
-	python3 -m pip install --user --quiet ruff==0.17.1 || python -m pip install --user --quiet ruff==0.17.1
+	go install github.com/evilmartians/lefthook/v2@v2.3.3
+	python3 -m pip install --user --quiet ruff==0.17.7 || python -m pip install --user --quiet ruff==0.17.7
 	@echo "now run: lefthook install   (wires the git pre-commit/pre-push hooks)"
 
 sqlc:

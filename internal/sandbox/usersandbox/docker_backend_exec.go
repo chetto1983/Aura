@@ -75,7 +75,7 @@ func (b *DockerBackend) Exec(ctx context.Context, h BoxHandle, req ExecRequest) 
 		// pre-fix behaviour) leaves the process running with no handle left to kill it.
 		_, stopErr := killBoxProcessGroup(b.cli, h.ContainerID, pidFile, ec.ID)
 		att.Close()
-		<-copyDone
+		<-copyDone //nolint:errcheck // the stream was just closed under it: ctx.Err() is the cause
 		return ExecResult{}, errors.Join(ctx.Err(), stopErr)
 	case cerr := <-copyDone:
 		if cerr != nil && !errors.Is(cerr, io.EOF) {

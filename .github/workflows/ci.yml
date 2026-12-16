@@ -88,7 +88,7 @@ jobs:
 
       - name: Python lint (ruff; ruff.toml pins the version and the rules)
         run: |
-          python3 -m pip install --user --quiet ruff==0.17.1
+          python3 -m pip install --user --quiet ruff==0.17.7
           bash scripts/ruff.sh check .
 
       - name: Workflow pin gate
@@ -163,14 +163,14 @@ jobs:
         # tests call, against scripts/deadcode_production_allowlist.txt. Its self-test,
         # like every gate's here, runs in the self-tests step below and fails the job.
         run: |
-          go install golang.org/x/tools/cmd/deadcode@v0.48.0
+          go install golang.org/x/tools/cmd/deadcode@v0.54.0
           go build -C tools/deadexport -o "$RUNNER_TEMP/deadexport" .
           bash scripts/deadcode_gate.sh "$(go env GOPATH)/bin/deadcode" -test $(bash scripts/go_packages.sh)
           bash scripts/deadcode_production_gate.sh "$(go env GOPATH)/bin/deadcode" "$RUNNER_TEMP/deadexport"
 
       - name: golangci-lint
         run: |
-          go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.14.0
+          go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
           "$(go env GOPATH)/bin/golangci-lint" run --timeout=5m $(bash scripts/go_packages.sh)
           # Files behind a build tag compile only when it is set; the untagged run above still
           # covers the files a tag excludes (!web_integration).
@@ -328,7 +328,7 @@ jobs:
 
       - name: govulncheck
         run: |
-          go install golang.org/x/vuln/cmd/govulncheck@v1.6.0
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
           "$(go env GOPATH)/bin/govulncheck" $(bash scripts/go_packages.sh)
 
   observability-contract:

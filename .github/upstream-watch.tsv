@@ -62,6 +62,12 @@ autoheal	willfarrell/docker-autoheal	commit	main	f535158fbafcc34b2329249b5eaa1f3
 #   declined for that reason (2026-12-16), and any later release turns the row red again.
 # wasm-bindgen: pinned, not looked up. Each craft app's Cargo.lock names the wasm-bindgen its build
 #   needs, and the image carries exactly those; a version moves when an app's lock moves.
+# golangci-lint: v2.16.0 declined (2026-12-16). It bundles gosec v2.30.0, whose G602 reports a
+#   slice read behind `if len(s) == 0 { return }` as out of range (securego/gosec#1877, open):
+#   6 false findings here. v2.15.0 is taken; its errcheck 1.30 checks channel receives.
+# govulncheck, deadcode: from v1.11.0 and v0.54.0 they type-check the standard library at the
+#   version of the `go` on PATH, so they need Go 1.27 there, as CI's setup-go gives; a go1.26
+#   on PATH that switches toolchains through GOTOOLCHAIN fails with "requires go1.27 or later".
 # go-mutesting: no release since 2021; the Makefile and CI install a master commit.
 # golang: go.mod's go directive and the GitLab copy's golang image. Dependabot moves the
 #   Dockerfiles' golang images but neither of these, and GitHub's jobs read go.mod.
@@ -82,14 +88,14 @@ trunk	trunk-rs/trunk	release	-	v0.21.14	docker/aura-craft-web/Dockerfile	-
 wasm-bindgen-0.2.129	wasm-bindgen/wasm-bindgen	pinned	-	0.2.129	docker/aura-craft-web/Dockerfile	-
 wasm-bindgen-0.2.130	wasm-bindgen/wasm-bindgen	pinned	-	0.2.130	docker/aura-craft-web/Dockerfile	-
 binaryen	WebAssembly/binaryen	release	-	version_123	docker/aura-craft-web/Dockerfile	-
-golangci-lint	golangci/golangci-lint	release	-	v2.14.0	Makefile,.gitlab-ci.yml,.github/workflows/ci.yml	-
-govulncheck	golang.org/x/vuln	go	-	v1.6.0	Makefile,.gitlab-ci.yml,.github/workflows/ci.yml,.github/workflows/production-readiness.yml,.github/workflows/security-scan.yml	-
-deadcode	golang.org/x/tools	go	-	v0.48.0	Makefile,.gitlab-ci.yml,.github/workflows/ci.yml	-
+golangci-lint	golangci/golangci-lint	release	-	v2.15.0	Makefile,.gitlab-ci.yml,.github/workflows/ci.yml	v2.16.0
+govulncheck	golang.org/x/vuln	go	-	v1.11.0	Makefile,.gitlab-ci.yml,.github/workflows/ci.yml,.github/workflows/production-readiness.yml,.github/workflows/security-scan.yml	-
+deadcode	golang.org/x/tools	go	-	v0.54.0	Makefile,.gitlab-ci.yml,.github/workflows/ci.yml	-
 go-mutesting	avito-tech/go-mutesting	commit	master	48d0401f00fbfb9502adc2c5138497ad8ccfafb9	Makefile,.github/workflows/ci.yml,.github/workflows/skills.yml	-
-lefthook	evilmartians/lefthook	release	-	v2.2.1	Makefile,lefthook.yml	-
+lefthook	evilmartians/lefthook	release	-	v2.3.3	Makefile,lefthook.yml	-
 sqlc	sqlc-dev/sqlc	release	-	v1.31.1	Makefile,.github/workflows/ci.yml	-
-ruff	ruff	pypi	-	0.17.1	ruff.toml,scripts/ruff.sh,Makefile,.gitlab-ci.yml,.github/workflows/ci.yml	-
+ruff	ruff	pypi	-	0.17.7	ruff.toml,scripts/ruff.sh,Makefile,.gitlab-ci.yml,.github/workflows/ci.yml	-
 vegeta	tsenart/vegeta	release	-	v12.13.0	.github/workflows/ci.yml	-
-osv-scanner	google/osv-scanner	release	-	v2.7.0	.github/workflows/security-scan.yml	-
-trivy	aquasecurity/trivy	release	-	v0.76.2	.github/workflows/security-scan.yml	-
+osv-scanner	google/osv-scanner	release	-	v2.7.1	.github/workflows/security-scan.yml	-
+trivy	aquasecurity/trivy	release	-	v0.77.0	.github/workflows/security-scan.yml	-
 golang	golang/go	golang	-	1.27.5	go.mod,.gitlab-ci.yml	-

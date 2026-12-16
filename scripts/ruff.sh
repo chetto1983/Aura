@@ -16,5 +16,5 @@ for python in python3 python; do
     exec "$python" -m ruff "$@"
   fi
 done
-echo "ruff is not installed: pip install --user ruff==0.17.1 (the version ruff.toml requires)" >&2
+echo "ruff is not installed: pip install --user ruff==0.17.7 (the version ruff.toml requires)" >&2
 exit 1

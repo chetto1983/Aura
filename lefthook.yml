@@ -2,7 +2,7 @@
 # so problems are caught at commit/push time, not in CI.
 #
 # Install once per clone:  lefthook install
-#   (binary: `go install github.com/evilmartians/lefthook/v2@v2.2.1`, or `make tools`)
+#   (binary: `go install github.com/evilmartians/lefthook/v2@v2.3.3`, or `make tools`)
 # Bypass in an emergency:  git commit --no-verify   /   git push --no-verify
 #
 # Heavy gates (race, integration, coverage, mutation) intentionally stay in CI /

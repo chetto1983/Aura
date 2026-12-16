@@ -156,6 +156,12 @@ func (l *DelegationClaimLoop) runWithHeartbeat(ctx context.Context, job document
 	go func() {
 		heartbeatErr <- l.maintainLease(runCtx, cancel, job)
 	}()
+	// abort stops the heartbeat before an early return; the setup error is the one reported.
+	abort := func(err error) (ChildReport, []llm.Message, error) {
+		cancel()
+		<-heartbeatErr //nolint:errcheck // after cancel it says only that it was cancelled
+		return ChildReport{}, nil, err
+	}
 
 	rc.ConvID = payload.ConversationID
 	rc.Depth = payload.Depth
@@ -174,9 +180,7 @@ func (l *DelegationClaimLoop) runWithHeartbeat(ctx context.Context, job document
 	if rc.Controls != nil {
 		cancelStore, ok := l.Store.(workerCancellationStore)
 		if !ok {
-			cancel()
-			<-heartbeatErr
-			return ChildReport{}, nil, fmt.Errorf("worker controls require durable cancellation support")
+			return abort(fmt.Errorf("worker controls require durable cancellation support"))
 		}
 		rc.RecordCancellation = func(controlCtx context.Context, childID string) error {
 			return cancelStore.RequestWorkerCancellation(controlCtx, documents.WorkerCancellationRequest{
@@ -195,9 +199,7 @@ func (l *DelegationClaimLoop) runWithHeartbeat(ctx context.Context, job document
 
 	budget, err := delegationBudget(rc)
 	if err != nil {
-		cancel()
-		<-heartbeatErr
-		return ChildReport{}, nil, fmt.Errorf("delegation job budget: %w", err)
+		return abort(fmt.Errorf("delegation job budget: %w", err))
 	}
 
 	// Mint the ROOT operation context here, mirroring cron/dispatch.go's
@@ -215,9 +217,7 @@ func (l *DelegationClaimLoop) runWithHeartbeat(ctx context.Context, job document
 	// attempt's stale result, exactly like a scheduler reclaim's fresh RunID.
 	delegationCtx, err := delegationOperationContext(runCtx, job, payload)
 	if err != nil {
-		cancel()
-		<-heartbeatErr
-		return ChildReport{}, nil, fmt.Errorf("delegation operation context: %w", err)
+		return abort(fmt.Errorf("delegation operation context: %w", err))
 	}
 
 	report, history := runChild(delegationCtx, rc, budget, 0, payload.Goal)
