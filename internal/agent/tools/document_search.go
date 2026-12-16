@@ -40,13 +40,15 @@ type documentSearchArgs struct {
 // documentSearchResult is the retrieval answer plus what each field filter did and the lists a
 // filter can name. Those two come first: encoding/json writes fields in declaration order, and a
 // result past the preview cap is cut inside the passages, while the agent picks its next filter
-// from them.
+// from them. Documents is the model's view of the answer's documents (document_search_view.go),
+// which shadows the embedded response's own.
 type documentSearchResult struct {
 	Filters []documentFilterReport  `json:"filters,omitempty"`
 	Lists   *docfields.LibraryLists `json:"library_lists,omitempty"`
 	listingPage
 	DocumentFields map[string]docfields.FieldNames `json:"document_fields,omitempty"`
 	documents.RetrievalResponse
+	Documents []viewDocument `json:"documents"`
 }
 
 func (t *DocumentSearch) Spec() Spec {
@@ -58,9 +60,10 @@ func (t *DocumentSearch) Spec() Spec {
 		// is measured there is what the agent is actually told here.
 		Description: "THE tool for questions about the operator's uploaded documents (PDF, DOCX, XLSX, PPTX, " +
 			"CSV, HTML, MD, TXT and more). It returns reconciled documents with bounded passages; each passage " +
-			"carries a citation_token, the source SHA-256 and a locator holding the document's OWN heading_path " +
-			"and character span, each document carries per-leg retrieval evidence with its size, passage count " +
-			"and index time, and the answer carries an explicit degradation or abstention status. " +
+			"carries a citation_token, which holds the source hash and the character span, and a locator holding " +
+			"the document's OWN heading_path; each document carries the source SHA-256 and per-leg retrieval " +
+			"evidence with its size, passage count and index time, and the answer carries an explicit " +
+			"degradation or abstention status. " +
 			"Read the passages before answering: a filename match alone is not evidence, and abstained:true " +
 			"means this library does not hold the answer -- say so rather than answering from your own " +
 			"knowledge. " +
@@ -126,7 +129,7 @@ func (t *DocumentSearch) Spec() Spec {
   "type": "object",
   "properties": {
     "query": {"type": "string", "minLength": 1, "description": "Natural-language question, fact, topic, or filename; quote a name that must appear verbatim. Omit it to list the documents the filters admit, or the whole library."},
-    "limit": {"type": "integer", "minimum": 1, "maximum": 50, "description": "Maximum documents to return. Default 8."},
+    "limit": {"type": "integer", "minimum": 1, "maximum": 50, "description": "Maximum documents to return. Default 5 for a search, 8 for a listing."},
     "document_ids": {"type": "array", "maxItems": 100, "items": {"type": "string", "minLength": 1}, "description": "Optional owner-scoped document ids: narrow a search, or with no query list those documents."},
     "note": {"type": "string", "minLength": 1, "maxLength": 1000, "description": "Words or a phrase to find in the operator's notes on documents, e.g. pagata. With no query it lists the noted documents; with a query it ranks only them."},
     "offset": {"type": "integer", "minimum": 0, "description": "Listing only (no query): skip this many documents; next_offset says where the next page starts."},
@@ -189,7 +192,7 @@ func (t *DocumentSearch) Execute(ctx context.Context, raw json.RawMessage) (Tool
 	default:
 		response, err = t.Library.Retrieve(ctx, documents.RetrievalRequest{
 			IdentityID: owner, Query: args.Query,
-			Limit: effectiveDocumentLimit(args.Limit), DocumentIDs: scope,
+			Limit: effectiveDocumentLimit(args.Limit, defaultSearchDocuments), DocumentIDs: scope,
 			Neighbours: args.Neighbours, SourceScopes: documents.SourceScopesFromContext(ctx), Fields: fields,
 		})
 	}
@@ -197,7 +200,8 @@ func (t *DocumentSearch) Execute(ctx context.Context, raw json.RawMessage) (Tool
 		return ToolResult{}, fmt.Errorf("document_search: %w", err)
 	}
 	out, err := json.Marshal(documentSearchResult{
-		RetrievalResponse: response, Filters: filters, Lists: t.libraryLists(ctx, owner), listingPage: page,
+		RetrievalResponse: response, Documents: searchView(response.Documents),
+		Filters: filters, Lists: t.libraryLists(ctx, owner), listingPage: page,
 		DocumentFields: t.documentFields(ctx, owner, response.Documents),
 	})
 	if err != nil {
@@ -229,14 +233,4 @@ func decodeStrictArgs(raw json.RawMessage, dst any) error {
 		return err
 	}
 	return nil
-}
-
-func effectiveDocumentLimit(limit int) int {
-	if limit <= 0 {
-		return 8
-	}
-	if limit > 50 {
-		return 50
-	}
-	return limit
 }

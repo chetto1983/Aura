@@ -3239,6 +3239,25 @@ What this does not establish:
 - the cost on a library under a running ingest: every write changes the version, so the memory
   helps only between writes.
 
+**2026-12-16, a document search shows the model five documents and no repeated text, measured.**
+On the lab VM, 38 EnterpriseRAG-Bench questions were asked to the real agent
+(claude-sonnet-5-5) over a 20,035-document library. Of 130 `document_search` results, 112 passed
+the 30,000-character preview. The model saw a median of 4 of the 8 documents it asked for, and
+paged the rest with `read_tool_output`, 496 KB in all. Of what a result held, passage text was
+63%, the document card 19% and per-passage metadata 17%. The card restates the start of a file
+that the passage already holds, and the metadata repeats the span and hash that
+`citation_token` carries. Tool output was 69% of the input billed at full price. When the right
+document was found, its best rank was 1 (26 questions) or 2 (5). The model's view now has a
+default of 5 documents for a search (8 for a listing). A document that carries a passage carries
+no card. A passage keeps its text, ordinal, `citation_token`, heading path and evidence. The
+stored document and the HTTP API are unchanged
+(`docs/superpowers/specs/2026-12-16-document-search-result-size-design.md`).
+
+What this does not establish:
+- that five documents are enough for a question that needs many documents: the model can pass
+  `limit`;
+- any effect on the answers: the rerun on the VM measures that, against the 2026-12-16 answers.
+
 ## 12. Workspace, shell and web
 
 Tools and artifact delivery resolve the persistent working root consistently. Sandbox

@@ -101,6 +101,9 @@ func TestDocumentSearchWithNothingListsTheWholeLibrary(t *testing.T) {
 		if q == nil || q.FileType != "all" || q.Fields.Tags != nil || q.DocumentIDs != nil || q.SourceKeys != nil || q.SourcePrefixes != nil {
 			t.Fatalf("args %s: list query = %+v", raw, q)
 		}
+		if raw == `{}` && q.Limit != 8 {
+			t.Fatalf("a listing with no limit asked for %d rows, want 8", q.Limit)
+		}
 		if out.Profile != documentListProfile || out.Matching != 3 || out.Abstained {
 			t.Fatalf("args %s: listing = %+v, matching %d", raw, out.RetrievalResponse, out.Matching)
 		}

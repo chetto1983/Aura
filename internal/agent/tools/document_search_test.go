@@ -65,7 +65,7 @@ func TestDocumentSearchReturnsProvenanceBearingPassages(t *testing.T) {
 		payload.Documents[0].OriginalSHA256 == "" {
 		t.Fatalf("provenance missing: %#v", payload.Documents[0])
 	}
-	if library.request.Query != "codice cliente WPT" || library.request.Limit != 8 ||
+	if library.request.Query != "codice cliente WPT" || library.request.Limit != 5 ||
 		len(library.request.DocumentIDs) != 1 {
 		t.Fatalf("library request = %#v", library.request)
 	}
@@ -92,7 +92,7 @@ func TestDocumentSearchLimit(t *testing.T) {
 	t.Parallel()
 	library := &fakeLibrary{}
 	tool := &DocumentSearch{Library: library}
-	for _, tc := range []struct{ in, want int }{{0, 8}, {3, 3}, {500, 50}} {
+	for _, tc := range []struct{ in, want int }{{0, 5}, {3, 3}, {500, 50}} {
 		raw, err := json.Marshal(map[string]any{"query": "fatture clienti", "limit": tc.in})
 		if err != nil {
 			t.Fatal(err)
