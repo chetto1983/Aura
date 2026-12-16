@@ -34,6 +34,7 @@ export function BrowserLiveView({ session, actions, className }: BrowserLiveView
   const frameRef = useRef<HTMLImageElement>(null);
   const softKeys = useRef<HTMLInputElement>(null);
   const [clicks, setClicks] = useState<readonly ComputerStep[]>([]);
+  const [aspect, setAspect] = useState<number | null>(null);
   const clickSeq = useRef(0);
   const live = state.phase === 'live';
 
@@ -150,17 +151,29 @@ export function BrowserLiveView({ session, actions, className }: BrowserLiveView
           >
             {state.frame ? (
               // The frame is the whole screen box, with no border or padding: a click maps 1:1 and
-              // the element's cursor percentages land where the click did. The height cap leaves
-              // room for the address bar and the action line.
+              // the element's cursor percentages land where the click did. It grows to the panel,
+              // keeping the page's aspect so the mapping holds; the height leaves room for the
+              // address bar and the action line.
               <img
                 ref={frameRef}
                 src={state.frame}
                 alt={t('browserLive.frameAlt')}
                 draggable={false}
+                onLoad={(e) => {
+                  const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
+                  if (w > 0 && h > 0) setAspect(w / h);
+                }}
+                style={
+                  aspect
+                    ? {
+                        width: `min(calc(100cqw - 2px), calc((100cqh - 5.5rem) * ${String(aspect)}))`,
+                      }
+                    : undefined
+                }
                 className="block max-h-[calc(100cqh-5.5rem)] max-w-[calc(100cqw-2px)] select-none"
               />
             ) : (
-              <div className="aspect-video w-[min(40rem,calc(100cqw-2px))]" />
+              <div className="h-[calc(100cqh-5.5rem)] w-[calc(100cqw-2px)]" />
             )}
             {state.phase !== 'live' ? (
               <p
