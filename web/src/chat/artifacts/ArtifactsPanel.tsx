@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DownloadCloud, PackageOpen, X } from 'lucide-react';
 import { useSidePanelSlot } from '../../shell/sidePanelContext';
@@ -49,13 +49,17 @@ export function ArtifactsPanel({ threadId, onClose }: ArtifactsPanelProps) {
   const { t } = useTranslation();
   const { data, isLoading } = useThreadArtifacts(threadId);
   const slot = useSidePanelSlot();
-  const rows = data ?? [];
-  const entries = groupArtifactVersions(rows).flatMap((group) => {
-    const newest = group.versions.at(-1);
-    return newest === undefined
-      ? []
-      : [{ key: group.key, asset: newest.asset, versionCount: group.versions.length }];
-  });
+  const rows = useMemo(() => data ?? [], [data]);
+  const entries = useMemo(
+    () =>
+      groupArtifactVersions(rows).flatMap((group) => {
+        const newest = group.versions.at(-1);
+        return newest === undefined
+          ? []
+          : [{ key: group.key, asset: newest.asset, versionCount: group.versions.length }];
+      }),
+    [rows],
+  );
   const acceptedCount = rows.reduce((n, a) => (a.status === 'accepted' ? n + 1 : n), 0);
 
   const [active, setActive] = useState<Asset | undefined>(undefined);

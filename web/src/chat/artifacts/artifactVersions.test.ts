@@ -94,6 +94,41 @@ describe('groupArtifactVersions', () => {
   });
 });
 
+describe('groupArtifactVersions ordering', () => {
+  it('orders by the instant, not by the text of created_at', () => {
+    const groups = groupArtifactVersions([
+      asset('late', {
+        created_at: '2026-12-01T00:30:00Z',
+        metadata: { box_path: '/workspace/x.html' },
+      }),
+      asset('early', {
+        created_at: '2026-12-01T01:00:00+02:00',
+        metadata: { box_path: '/workspace/x.html' },
+      }),
+    ]);
+    expect(groups[0]?.versions.map((v) => v.asset.id)).toEqual(['early', 'late']);
+  });
+
+  it('sorts an unparseable created_at last, keeping the order of ties', () => {
+    const box = { box_path: '/workspace/x.html' };
+    const groups = groupArtifactVersions([
+      asset('bad1', { created_at: 'not a date', metadata: box }),
+      asset('ok2', { created_at: at(2), content_hash: 'B', metadata: box }),
+      asset('bad2', { metadata: box }),
+      asset('ok1', { created_at: at(1), content_hash: 'A', metadata: box }),
+    ]);
+    expect(groups[0]?.versions.map((v) => v.asset.id)).toEqual(['ok1', 'ok2', 'bad1', 'bad2']);
+  });
+
+  it('sorts a group with no parseable time after the dated ones', () => {
+    const groups = groupArtifactVersions([
+      asset('undated', { metadata: { box_path: '/workspace/u.html' } }),
+      delivery('dated', 1, 'A', '/workspace/d.html'),
+    ]);
+    expect(groups.map((g) => g.key)).toEqual(['/workspace/d.html', '/workspace/u.html']);
+  });
+});
+
 describe('versionOf', () => {
   it('finds a collapsed asset id', () => {
     const groups = groupArtifactVersions([

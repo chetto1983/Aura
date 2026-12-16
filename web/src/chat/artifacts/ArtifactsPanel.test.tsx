@@ -139,6 +139,8 @@ describe('ArtifactsPanel', () => {
     renderPanel('t-1', slot);
     fireEvent.click(await screen.findByRole('button', { name: /doc\.docx/ }));
     expect(slot.openArtifact).not.toHaveBeenCalled();
+    const modal = await screen.findByTestId('preview-modal');
+    expect(modal.textContent).toContain('doc.docx');
   });
 
   it('renders rows newest-first from the ASC server list', async () => {

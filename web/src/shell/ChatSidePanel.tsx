@@ -177,7 +177,11 @@ export function SidePanelDrawer({
       hideHeader={ownHeader}
       title={panelTitle(tenant, t)}
       onClose={(intent) => {
-        onClose(intent ?? 'explicit');
+        if (tenant.kind === 'artifact' && tenant.from === 'list' && intent !== 'swipe') {
+          onShowList();
+        } else {
+          onClose(intent ?? 'explicit');
+        }
       }}
     >
       <TenantContent

@@ -162,6 +162,36 @@ describe('SidePanelDrawer artifact tenant', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it('Escape on an artifact opened from the list shows the list again', async () => {
+    const onClose = vi.fn();
+    const onShowList = vi.fn();
+    render(drawer(artifactFrom('list'), true, onClose, onShowList));
+    await screen.findByTestId('viewer-html-1');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onShowList).toHaveBeenCalledOnce();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('a backdrop tap on an artifact opened from the list shows the list again', async () => {
+    const onClose = vi.fn();
+    const onShowList = vi.fn();
+    render(drawer(artifactFrom('list'), true, onClose, onShowList));
+    await screen.findByTestId('viewer-html-1');
+    fireEvent.click(screen.getByRole('button', { name: 'Close panel' }));
+    expect(onShowList).toHaveBeenCalledOnce();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('Escape on an artifact opened from the chat empties the slot', async () => {
+    const onClose = vi.fn();
+    const onShowList = vi.fn();
+    render(drawer(artifactFrom('chat'), true, onClose, onShowList));
+    await screen.findByTestId('viewer-html-1');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledWith('explicit');
+    expect(onShowList).not.toHaveBeenCalled();
+  });
+
   it('closing an artifact opened from the chat empties the slot', async () => {
     const onClose = vi.fn();
     const onShowList = vi.fn();
@@ -187,5 +217,6 @@ describe('SidePanelResizable artifact tenant', () => {
     expect(panels).toEqual([
       expect.objectContaining({ id: 'chat-artifact', defaultSize: '50%', minSize: '24rem' }),
     ]);
+    expect(panels[0]).not.toHaveProperty('groupResizeBehavior');
   });
 });

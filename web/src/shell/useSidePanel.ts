@@ -3,8 +3,8 @@ import type { SidePanelSlot } from './sidePanelContext';
 import type { CloseIntent, SurfaceRestore } from './useSurfaceRestore';
 
 // The slot after the chat holds one tenant at a time: the artifact list, a worker, the agent's
-// browser or one HTML artifact. The last one opened replaces the one before. The panel ids are dynamic (no layout-key
-// bump): react-resizable-panels namespaces the saved layout per panel-id set.
+// browser or one HTML artifact. The last one opened replaces the one before. The panel ids are
+// dynamic (no layout-key bump): react-resizable-panels namespaces the saved layout per panel-id set.
 
 export type SidePanelTenant =
   | { readonly kind: 'list' }

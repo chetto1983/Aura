@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { Asset } from '../attachments/types';
 import { listThreadAssets } from '../attachments/api';
+import { isLiveAgentAsset } from './artifactVersions';
 
 // useThreadArtifacts (D-10/D-14/WEBART-07): the single derived view behind the
 // "Artefatti" panel. It reuses the identity-scoped GET /api/assets?thread_id=
@@ -32,7 +33,7 @@ export function useThreadArtifacts(threadId: string) {
  *  coverage of the filter + newest-first sort without a React render). */
 export function selectAgentArtifacts(assets: readonly Asset[]): Asset[] {
   return assets
-    .filter((a) => a.source_kind === 'agent' && a.status !== 'deleted' && a.status !== 'canceled')
+    .filter(isLiveAgentAsset)
     .slice()
     .sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''));
 }

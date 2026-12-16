@@ -17,7 +17,19 @@ export interface ArtifactGroup {
   readonly versions: readonly ArtifactVersion[];
 }
 
-const created = (a: Asset) => a.created_at ?? '';
+/** An agent delivery still in play: not deleted, not canceled. */
+export function isLiveAgentAsset(asset: Asset): boolean {
+  return asset.source_kind === 'agent' && asset.status !== 'deleted' && asset.status !== 'canceled';
+}
+
+const created = (a: Asset) => Date.parse(a.created_at ?? '');
+
+// An unparseable time (NaN) sorts last in either direction; Array.sort is stable, so ties keep order.
+function compareTimes(a: number, b: number, direction: 1 | -1): number {
+  if (Number.isNaN(a)) return Number.isNaN(b) ? 0 : 1;
+  if (Number.isNaN(b)) return -1;
+  return direction * (a - b);
+}
 
 function groupKey(asset: Asset): string {
   const boxPath = asset.metadata?.box_path;
@@ -44,20 +56,20 @@ function collapseEqualHashes(deliveries: readonly Asset[]): ArtifactVersion[] {
 export function groupArtifactVersions(assets: readonly Asset[]): ArtifactGroup[] {
   const byKey = new Map<string, Asset[]>();
   const oldestFirst = assets
-    .filter((a) => a.source_kind === 'agent' && a.status !== 'deleted' && a.status !== 'canceled')
-    .sort((a, b) => created(a).localeCompare(created(b)));
+    .filter(isLiveAgentAsset)
+    .sort((a, b) => compareTimes(created(a), created(b), 1));
   for (const asset of oldestFirst) {
     const key = groupKey(asset);
     byKey.set(key, [...(byKey.get(key) ?? []), asset]);
   }
   return [...byKey.entries()]
     .map(([key, deliveries]) => ({ key, versions: collapseEqualHashes(deliveries) }))
-    .sort((a, b) => newestCreated(b).localeCompare(newestCreated(a)));
+    .sort((a, b) => compareTimes(newestCreated(a), newestCreated(b), -1));
 }
 
-function newestCreated(group: ArtifactGroup): string {
+function newestCreated(group: ArtifactGroup): number {
   const last = group.versions.at(-1);
-  return last === undefined ? '' : created(last.asset);
+  return last === undefined ? Number.NaN : created(last.asset);
 }
 
 /** The group holding `assetId` (a collapsed asset included) and its version index. */
