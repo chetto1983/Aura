@@ -18,18 +18,34 @@ import (
 	"github.com/chetto1983/aura/internal/redact"
 )
 
-// AssetDeliverer stores a host-file's bytes under the identity's object store and returns the
-// created thread-scoped asset id. toolCallID names the call delivering it, which is what lets a
-// reopened thread put the card back on that call (migration 0126). It is primitive-typed on
-// purpose: the tools package must not import internal/assets (the substrate is
-// delivery-mechanism unaware). Best-effort — any error makes the caller degrade to a path-only
-// descriptor (D-02).
+// AgentDelivery is one file an agent tool hands to the AssetDeliverer. ToolCallID names the call
+// delivering it, which is what lets a reopened thread put the card back on that call (migration
+// 0126). BoxPath is the /workspace path the model delivered from, empty when the file never lived
+// in the box (a generated image): deliveries of the same BoxPath are versions of one artifact.
+// HostPath is the staged host copy whose bytes are stored. The fields are primitives on purpose:
+// the tools package must not import internal/assets.
+type AgentDelivery struct {
+	IdentityID string
+	ThreadID   string
+	ToolCallID string
+	BoxPath    string
+	HostPath   string
+	FileName   string
+	MIMEType   string
+	Size       int64
+}
+
+// AssetDeliverer stores a delivery's bytes under the identity's object store and returns the
+// created thread-scoped asset id. The tools package must not import internal/assets (the
+// substrate is delivery-mechanism unaware). Best-effort — any error makes the caller degrade to
+// a path-only descriptor (D-02).
 type AssetDeliverer interface {
-	IngestAgentDelivery(ctx context.Context, identityID, threadID, toolCallID, hostPath, filename, mimeType string, size int64) (assetID string, err error)
+	IngestAgentDelivery(ctx context.Context, d AgentDelivery) (assetID string, err error)
 }
 
 // ingestForDelivery best-effort ingests a workspace-fenced host file as an owned, thread-scoped
-// asset and returns its id + the guessed mime on success. It DEGRADES (ok=false) — the caller
+// asset and returns its id + the guessed mime on success. boxPath is the box path it was
+// delivered from, or "" when it has none. It DEGRADES (ok=false) — the caller
 // keeps the path-only descriptor, no turn error — whenever the deliverer is nil (path-only
 // registry paths, D-02), the identity is unscoped (CLI / no principal), the ambient thread id
 // (sessionID == ConvID) is empty (D-05), or the underlying IngestAgentDelivery errors (D-02
@@ -39,7 +55,7 @@ type AssetDeliverer interface {
 // Only the last miss is logged: the first three are the designed path-only modes, while a failed
 // ingest leaves send_file's model believing the file was queued and image_generate's paid image
 // undelivered, with the web card as the only other sign — and it carries no cause.
-func ingestForDelivery(ctx context.Context, deliverer AssetDeliverer, hostPath, filename string, size int64) (assetID, mimeType string, ok bool) {
+func ingestForDelivery(ctx context.Context, deliverer AssetDeliverer, boxPath, hostPath, filename string, size int64) (assetID, mimeType string, ok bool) {
 	if deliverer == nil {
 		return "", "", false
 	}
@@ -52,7 +68,10 @@ func ingestForDelivery(ctx context.Context, deliverer AssetDeliverer, hostPath, 
 		return "", "", false
 	}
 	mimeType = guessDeliveryMIME(filename)
-	id, err := deliverer.IngestAgentDelivery(ctx, identityID, tc.sessionID, tc.toolCallID, hostPath, filename, mimeType, size)
+	id, err := deliverer.IngestAgentDelivery(ctx, AgentDelivery{
+		IdentityID: identityID, ThreadID: tc.sessionID, ToolCallID: tc.toolCallID,
+		BoxPath: boxPath, HostPath: hostPath, FileName: filename, MIMEType: mimeType, Size: size,
+	})
 	if err == nil && id == "" {
 		err = errors.New("ingest returned no asset id")
 	}

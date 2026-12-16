@@ -129,6 +129,8 @@ After every source change, rerun `bash /skills/web-artifacts-builder/scripts/bun
 assertions. Only then use `send_file` on that final `bundle.html`. Build success
 is not proof of data accuracy; report exactly what the verification checked.
 
+When you change an artifact you already delivered, rebuild it and `send_file` the same path you delivered the first time: Aura then shows the new delivery as the next version of the same artifact.
+
 ## Reference
 
 - **shadcn/ui components**: https://ui.shadcn.com/docs/components

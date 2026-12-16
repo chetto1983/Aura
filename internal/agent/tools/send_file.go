@@ -130,7 +130,7 @@ func (s *SendFile) Execute(ctx context.Context, raw json.RawMessage) (ToolResult
 	return s.deliverFromBox(ctx, boxHandle, path, a.Caption)
 }
 
-// emitDelivery is the delivery tail applied to the staged host-side copy: it stats the
+// emitDelivery is the delivery tail applied to the staged host-side copy of boxPath: it stats the
 // (already fenced) file, gates the size, and emits the channel-agnostic artifact
 // descriptor. A too-large or unreadable path returns an inline {error,message} the model
 // self-corrects on, NEVER a Go error / artifact Meta.
@@ -145,7 +145,7 @@ func (s *SendFile) Execute(ctx context.Context, raw json.RawMessage) (ToolResult
 // error) leaves them off and the descriptor stays {path,filename,caption,tool_call_id,size_bytes}
 // (D-02 best-effort degrade — the turn never errors). A path-consuming channel reads only path and
 // ignores the extra keys, so it stays byte-for-byte unregressed.
-func (s *SendFile) emitDelivery(ctx context.Context, path, caption string) ToolResult {
+func (s *SendFile) emitDelivery(ctx context.Context, boxPath, path, caption string) ToolResult {
 	info, err := os.Stat(path)
 	if err != nil {
 		return errorResult("file_unreadable", fmt.Sprintf("cannot read %q: %v", path, err))
@@ -171,7 +171,7 @@ func (s *SendFile) emitDelivery(ctx context.Context, path, caption string) ToolR
 	}
 	descriptor["size_bytes"] = size
 	// Best-effort ingest (D-01): the ingest-derived keys ride ONLY on success; any miss degrades silently.
-	if assetID, mimeType, ok := ingestForDelivery(ctx, s.Assets, path, filename, size); ok {
+	if assetID, mimeType, ok := ingestForDelivery(ctx, s.Assets, boxPath, path, filename, size); ok {
 		descriptor["asset_id"] = assetID
 		descriptor["mime_type"] = mimeType
 	}

@@ -168,12 +168,15 @@ type DocumentIngestRequest struct {
 // send_file leaves it empty, while durable producers use a namespaced stable key to make a
 // retried delivery resolve the same asset row and object key. ToolCallID is the call that
 // delivered the file: send_file sets it, producers outside a tool call leave it empty. The
-// caller opens the host file and closes the Reader after ingest.
+// caller opens the host file and closes the Reader after ingest. BoxPath is the /workspace path
+// a send_file delivery came from; it is recorded in the asset's metadata so deliveries of one path
+// read as versions of one artifact. Empty for a file with no box path.
 type AgentIngestRequest struct {
 	IdentityID string
 	ThreadID   string
 	SourceRef  string
 	ToolCallID string
+	BoxPath    string
 	FileName   string
 	MIMEType   string
 	Modality   Modality

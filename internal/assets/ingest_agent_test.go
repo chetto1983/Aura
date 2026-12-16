@@ -246,3 +246,37 @@ func TestAnUnrelatedCreateFailureIsNotTreatedAsAReingest(t *testing.T) {
 		t.Fatal("an unrelated store failure was swallowed as a re-ingest")
 	}
 }
+
+func TestIngestAgentFileRecordsTheCleanBoxPath(t *testing.T) {
+	cases := []struct {
+		name, boxPath string
+		want          any
+		present       bool
+	}{
+		{"redundant separators", "/workspace/a//b/./bundle.html", "/workspace/a/b/bundle.html", true},
+		{"trailing slash", "/workspace/a/b/", "/workspace/a/b", true},
+		{"spaces and unicode", "/workspace/città/my file.html", "/workspace/città/my file.html", true},
+		{"empty stays absent", "", nil, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			svc, _ := newAssetServiceTestRig(t, Limits{})
+			asset, err := svc.IngestAgentFile(context.Background(), AgentIngestRequest{
+				IdentityID: serviceIdentityID,
+				ThreadID:   "thread-box",
+				FileName:   "bundle.html",
+				MIMEType:   "text/html",
+				BoxPath:    tc.boxPath,
+				SizeBytes:  1,
+				Reader:     strings.NewReader("x"),
+			})
+			if err != nil {
+				t.Fatalf("IngestAgentFile() error = %v", err)
+			}
+			got, present := asset.Metadata["box_path"]
+			if present != tc.present || got != tc.want && tc.present {
+				t.Fatalf("metadata = %#v, want box_path %v (present %v)", asset.Metadata, tc.want, tc.present)
+			}
+		})
+	}
+}

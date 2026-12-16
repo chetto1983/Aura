@@ -27,14 +27,16 @@ type fakeDeliverer struct {
 	gotThread string
 	gotCall   string
 	gotPath   string
+	gotBox    string
 	gotName   string
 	gotMIME   string
 	gotSize   int64
 }
 
-func (f *fakeDeliverer) IngestAgentDelivery(_ context.Context, identityID, threadID, toolCallID, hostPath, filename, mimeType string, size int64) (string, error) {
+func (f *fakeDeliverer) IngestAgentDelivery(_ context.Context, d AgentDelivery) (string, error) {
 	f.calls++
-	f.gotID, f.gotThread, f.gotCall, f.gotPath, f.gotName, f.gotMIME, f.gotSize = identityID, threadID, toolCallID, hostPath, filename, mimeType, size
+	f.gotID, f.gotThread, f.gotCall, f.gotPath, f.gotBox, f.gotName, f.gotMIME, f.gotSize =
+		d.IdentityID, d.ThreadID, d.ToolCallID, d.HostPath, d.BoxPath, d.FileName, d.MIMEType, d.Size
 	if f.err != nil {
 		return "", f.err
 	}
@@ -125,6 +127,25 @@ func TestSendFile_IngestSuccess(t *testing.T) {
 	}
 	if fake.gotSize != int64(len("small spreadsheet bytes")) {
 		t.Fatalf("ingest size = %d, want %d", fake.gotSize, len("small spreadsheet bytes"))
+	}
+}
+
+// TestSendFileHandsTheBoxPathToTheDeliverer: the box path the model asked for is what versions
+// group on, so it must reach the deliverer next to the staged host copy.
+func TestSendFileHandsTheBoxPathToTheDeliverer(t *testing.T) {
+	fake := &fakeDeliverer{retID: "asset-box"}
+	ctx := ctxWithIdentity(t, "conv-box", "call-box", "id-box")
+
+	res, err := (&SendFile{Router: boxDelivery(t, "bundle.html", "<html></html>"), Assets: fake}).
+		Execute(ctx, sfArgs(t, "/workspace/artifacts/kpi/bundle.html", ""))
+	if err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+	if fake.gotBox != "/workspace/artifacts/kpi/bundle.html" {
+		t.Fatalf("BoxPath = %q, want the path the model delivered", fake.gotBox)
+	}
+	if fake.gotPath != artifactMap(t, res)["path"] || fake.gotPath == fake.gotBox {
+		t.Fatalf("HostPath = %q, want the staged copy %v", fake.gotPath, artifactMap(t, res)["path"])
 	}
 }
 
@@ -220,7 +241,7 @@ func TestSendFile_DegradeMatrix(t *testing.T) {
 // bytes but names nothing to download them from.
 type noAssetIDDeliverer struct{}
 
-func (noAssetIDDeliverer) IngestAgentDelivery(context.Context, string, string, string, string, string, string, int64) (string, error) {
+func (noAssetIDDeliverer) IngestAgentDelivery(context.Context, AgentDelivery) (string, error) {
 	return "", nil
 }
 

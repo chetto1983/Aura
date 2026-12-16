@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"path"
 
 	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/identityctx"
@@ -143,6 +144,10 @@ func (s *Service) ingestObject(ctx context.Context, in objectIngest) (Asset, err
 // NOT enforce the per-modality Limits cap (D-04) and does NOT route the asset through processAsset
 // (D-03), so the returned asset is Accepted rather than processed. The caller closes req.Reader.
 func (s *Service) IngestAgentFile(ctx context.Context, req AgentIngestRequest) (Asset, error) {
+	var metadata map[string]any
+	if req.BoxPath != "" {
+		metadata = map[string]any{"box_path": path.Clean(req.BoxPath)}
+	}
 	return s.ingestObject(ctx, objectIngest{
 		identityID:    req.IdentityID,
 		threadID:      req.ThreadID,
@@ -155,6 +160,7 @@ func (s *Service) IngestAgentFile(ctx context.Context, req AgentIngestRequest) (
 		sizeBytes:     req.SizeBytes,
 		reader:        req.Reader,
 		scope:         ScopeThread,
+		metadata:      metadata,
 		enforceLimits: false,
 		process:       false,
 	})

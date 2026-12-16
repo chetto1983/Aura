@@ -95,7 +95,7 @@ func (g *ImageGenerate) Execute(ctx context.Context, raw json.RawMessage) (ToolR
 		return errorResult("job_failed", "The image was generated but could not be staged for delivery."), nil
 	}
 	size := int64(len(generated.Result.Bytes))
-	assetID, mimeType, delivered := ingestForDelivery(ctx, g.Assets, path, filename, size)
+	assetID, mimeType, delivered := ingestForDelivery(ctx, g.Assets, "", path, filename, size)
 	if !delivered {
 		discardStagedMedia(path)
 		return errorResult("job_failed", "The image was generated but could not be saved, so it was not delivered."), nil
