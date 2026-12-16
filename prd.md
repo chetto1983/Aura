@@ -3980,7 +3980,8 @@ The bridge therefore gives every `browser__agent_browser_*` call `extraArgs: ["-
 call when the name is not 1-48 letters, digits, `-` or `_`, and when the model passes its own
 `--profile`. agent-browser expands `~` against the `HOME` the entry point sets, so the directory
 layout stays in the image. The entry point gives CLI calls the same directory, and the skill no
-longer asks for `restore`; the `restore` advice in the paragraphs above is superseded.
+longer asks for `restore`; the `restore` advice in the paragraphs above is superseded. This design
+is itself superseded by the 2026-12-16 paragraph below: agent-browser 0.45 refuses the `--profile`.
 
 A box killed with its browser leaves the profile's `SingletonLock` behind, naming the container's
 hostname and Chrome's pid. With the same hostname, Chrome takes the lock over, even when that pid
@@ -4012,20 +4013,30 @@ profile.
   - after the box container was restarted.
 - **The state on disk.** After the restart the session held 24 distinct Google cookies, `SID`,
   `SAPISID`, `LSID` and `__Secure-*PSID` among them: the set the persistent profile kept on
-  2026-09-27. The state lives on the workspace volume as one file per session,
-  `.agent-browser/sessions/v2@.<key>.<session>.json.enc`. It is encrypted with the key the entry
-  point already exports and is mode 0600.
+  2026-09-27. The state lives on the workspace volume, saved as
+  `.agent-browser/sessions/v2@.<key>.<session>.json.enc`, encrypted with the key the entry point
+  already exports, mode 0600.
+- **One key per session, measured the same day.** A launch loads the newest file for its restore
+  key, whatever session saved it (`find_auto_state_file`, `cli/src/native/state.rs` at v0.45.1).
+  In the browser box, two sessions `alpha` and `beta` each set their own cookie, `beta` saved
+  last, and both were closed. With one key `aura` in the environment, the reopened `alpha` came up
+  with `beta`'s cookie. With `restore: true` on each call and no key in the environment, each
+  session saved to `v2@.<session>.<session>.json.enc` and came back with its own cookie.
 - **What changed upstream since September.** The 2026-09-27 run of `restore`, which brought back
   only the two `*PSIDTS` cookies, no longer holds: since then upstream rewrote its state format
   (`v2@`) and the restore path.
-- **The change.** The entry point exports `AGENT_BROWSER_RESTORE` for `agent-browser mcp`, and the
-  bridge stops sending `extraArgs`. It still fixes the session and still refuses `extraArgs` from
-  the model.
+- **The change.** The bridge sends `restore: true` on every `browser__agent_browser_*` call
+  instead of the `--profile` `extraArgs`, so the key is the session's own name. It still fixes the
+  session, and the model can set neither `restore` nor `extraArgs`. The entry point sets no restore
+  key.
 - **Not shown:**
   - that the login lasts for days;
   - sites that keep their login in IndexedDB or a service worker, which `restore` does not save;
   - a box removed and created again rather than restarted, though the file sits on the same volume;
-  - Logins kept in the old per-session profiles are not carried over: each needs one new sign-in.
+  - more than two sessions saving at once.
+- **Left behind.** Logins kept in the old per-session profiles are not carried over, so each needs
+  one new sign-in. The old `profiles/` directories stay on the browser volumes, which the shell
+  box cannot reach.
 
 **agent-browser 0.38.2 keeps reading Chrome's stderr, measured 2026-10-06.** 0.38.1 pipes
 Chrome's stderr and stops reading it once the browser is up; upstream #2003 reports Chrome
