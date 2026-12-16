@@ -1,0 +1,40 @@
+# Chat side panel, plan 2 (the artifact beside the chat) — live on the lab VM
+
+Plan: `docs/superpowers/plans/2026-12-16-chat-side-panel-artifacts.md`. Spec: `docs/superpowers/specs/2026-12-16-chat-side-panel-design.md`.
+
+## Task 1 — the artifact opens in the panel (2026-12-16)
+
+**Build under test.**
+- `aura:lab-3073f9945`, put on the lab VM (192.168.101.158) with `scripts/lab_vm_deploy.sh aura`. It carries d92403aff and 3073f9945, with no push.
+- The box runs `ghcr.io/chetto1983/aura-sandbox:edge`, revision a2476b212, which already holds plan 1's restore fix. The `AURA_SANDBOX_IMAGE` override from plan 1 is no longer needed.
+
+**How it was driven.**
+- The operator's Chrome, through Claude in Chrome, at a 1435 px viewport and then at the 500 px minimum width of Chrome's window.
+- Conversation "Dashboard HTML con tre KPI vendite" (`01a27fa1-b4d7-76ef-a1d7-56163e97b610`). The prompt was "[aura-misura] Costruisci una piccola dashboard HTML con tre KPI di vendite inventati e mandamela".
+
+**What the agent did.**
+- It loaded the web-artifacts-builder skill, then initialised `/workspace/kpi-vendite-dashboard` (32 s) and wrote `src/App.tsx`.
+- It bundled `bundle.html` (269 099 bytes), copied it to `/workspace/artifacts/dashboard-vendite.html`, and delivered that copy with `send_file`.
+- It ran its own checks: build, desktop and mobile console, the selector, a screenshot, and lint (0 errors, 6 warnings from the template's components).
+- The whole turn took about 3.5 minutes.
+
+**pnpm.** `pnpm --version` in the identity box (`aura-box-448ddbe1-…`) answers **12.29.0**, and the template's install and bundle completed under it.
+
+| Scenario | Result |
+|---|---|
+| The expand control on the chat card opens the artifact in the slot, at about half the width, with the chat (about 490 px) beside it | PASS |
+| The chat composer accepts text while the artifact is open (typed, then cleared; nothing sent) | PASS |
+| The artifact is live in the panel: its "3 mesi" control changes revenue from € 613k to € 376k | PASS |
+| The viewer's X on an artifact opened from the chat empties the slot | PASS |
+| The list's HTML row opens the artifact in the slot; its X brings the list back | PASS |
+| At 500 px the chat card opens the artifact in the right drawer at full width, with only the viewer's header; its X closes the drawer | PASS |
+| Changing conversation with the artifact open closes the slot | PASS |
+
+**Not shown.**
+- **A 390 px viewport.** Chrome's window does not go below 500 px; the unit tests cover the drawer below that.
+- **Escape and the backdrop on the drawer.** Not exercised. The review's minor says they empty the slot even for an artifact opened from the list.
+- **The e2e spec.** `web/e2e/artifact-render-live.spec.ts`, rewritten for the panel, was not run against this stack.
+
+**Noticed.**
+- **An unexplained open.** During the build, one screenshot showed the artifact open in the panel before any click of mine. At the same moment the window size changed (1512×715 to 1435×840), so the operator was probably at the same window. The code has no path that opens the `artifact` tenant on delivery: only the chat card's click and the list row call `openArtifact`. The delivery's auto-open targets the list, as before. It did not happen again in the controlled sequence.
+- **Where the agent delivered from.** The agent delivered a copy in `/workspace/artifacts/`, not the bundle's own path. Task 2's grouping keys on the delivered path, so a rebuild that copies to the same name groups correctly. The skill line Task 2 adds must name the path it sends, not only the folder it builds in.
