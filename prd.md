@@ -5831,6 +5831,29 @@ Ledger: `docs/superpowers/verification/2026-11-25-pim-tool-split-vm-checks.md`. 
 - the PIM's warning, on every notify, about the Microsoft account's sending address. It is queued, not
   explained.
 
+**The email route is retired, measured on the lab VM 2026-12-14/16.** A mail for later is a mail
+tool's own scheduled send (Gofer's `send_message` with `send_at`); a mail whose content is computed
+at fire time is an `agent_job` that sends it. Notify routes are `none`, `stdout`, `telegram` and
+`whatsapp`; migration 0173 moved any `email` row to `stdout` and cancelled `email` messages.
+- **Before and after.** The VM held no `email` row in tasks, pending notifications, profiles or
+  message payloads, before 0173 and after it, so the migration changed nothing there.
+- **A mail sent later.** The agent called `mail__send_message` with `send_at`
+  `17:25+01:00`, one approval card; Gofer queued it for 16:25:00 UTC and sent it at 16:25:47, not
+  before. Two Gofer defects were found and fixed on the way: `send_at` lost the user's own time zone
+  (PR #225, merged upstream) and the schedule reply named no `send_id`, so `get_send_status` got 404
+  (PR #232). Gofer schedules on five-minute steps: the tool description says so, and the model picks
+  a multiple of 5.
+- **A mail computed at fire time.** "In 3 minutes mail my Gmail how many unread mails I have" raised
+  one consent card at creation, naming the recipient; at 17:30 the job read 309 unread and sent
+  once, with no card.
+- **Notifications.** The scheduler editor offers Nella chat, Telegram, WhatsApp and Solo nella
+  cronologia; the profile default has no Email. A one-shot job notifying "Nella chat" (`stdout`)
+  delivered its answer to its conversation.
+
+Ledger: `docs/superpowers/verification/2026-12-14-gofer-is-the-agents-mail.md`. Not shown: a
+`send_at` across a day or a DST change; the cockpit chat showing a scheduled result without a
+reload; delivery from an account other than Outlook.
+
 A one-shot task that has fired is deleted (2026-10-05). Measured on the lab VM after the probes
 above: every fired `at` reminder stayed `status=active` with `next_run_at` NULL, because firing
 only clears the next fire. The cockpit board listed all of them as active, among eight system

@@ -184,3 +184,76 @@ try it themselves.
   roster, or a renamed tool, was not tried.
 - A day with events or overdue cards: the calendar was empty and no card had a due date.
 - The CRM read of `b5bef9847`: not run on the VM.
+
+## Task 4: The email route is retired (2026-12-14 to 2026-12-16)
+
+### Build under test
+
+- **Aura:** `815c7d14c` removes the email route, the self-send and the Email option, with
+  migration 0173; `42060db3a` pins Gofer `0.27.0-aura.9`. The VM ran migration 173.
+- **Gofer:** `0.27.0-aura.9` for Steps 5 and 6. `0.27.0-aura.11` (upstream aligned, with the
+  `send_id` fix) is on the VM since 2026-12-16 08:37 UTC; its status check runs in the E2E of
+  `docs/superpowers/plans/2026-12-16-approval-card-shows-values.md`, because the first try stopped
+  on a card that showed no values.
+
+### Step 1 and Step 8: the rows
+
+Read-only counts on the VM, before the code and after migration 173: `email` rows in
+`scheduler_tasks` 0, in `pending_notifications` 0, in `identity_profiles.default_notify` 0, and
+`kind=message` tasks with `channel=email` 0. Routes after: `none` 17, `stdout` 10, `telegram` 28.
+No task was moved, no profile default cleared and no scheduled email message cancelled, so the
+operator had nothing to recreate.
+
+### Step 5: a mail sent later
+
+"Fra 4 minuti manda una mail dal mio account Outlook al mio Gmail, oggetto "[aura-misura] invio
+differito" … Non deve partire prima." The agent called `mail__send_message` with
+`send_at: 2026-12-14T17:25:00+01:00`, a five-minute step, and raised the generic card. Claude
+approved it once. Gofer's row: `send_after` 16:25:00 UTC, `sent` at 16:25:47.
+
+Three attempts before it failed, and each failure is fixed:
+1. `send_at` 16:08 was refused: Gofer schedules on five-minute steps. The tool description now says
+   so (fork); no rounding code in Aura or Gofer.
+2. and 3. "Choose a time at least 1 minute in the future" for a time 30 minutes ahead: Gofer read
+   `send_at` as a wall-clock time in the user's stored zone (Europe/Berlin) while the container ran
+   Europe/Rome. Since `0.27.0-aura.9` the MCP sends an instant (`schedule_at`); upstream PR #225,
+   merged.
+
+The agent then called `mail__get_send_status` with the `draft_id` and got `404 page not found`: the
+schedule reply carried no `send_id`. Fixed in the fork (`d3c360b1`, `0.27.0-aura.10`, kept by
+`0.27.0-aura.11`) and proposed upstream as PR #232.
+
+### Step 6: a mail computed at fire time
+
+"Fra 3 minuti mandami una mail dal mio account Outlook al mio Gmail con oggetto "[aura-misura] mail
+non lette" e nel testo quante mail non lette ho in quel momento." The task was created with one
+consent card: a one-shot at 17:30 Europe/Rome, the destructive tool `mail__send_message`, the Gmail
+recipient. Claude approved it once. At 17:30:57 the job read the unread summary (309) and sent
+once, with no card; Gofer's row is `sent` at 16:30:59 UTC. The Telegram notification reported the
+count and the send (the operator read it).
+
+### Step 7: notifications
+
+- The profile panel's "Canale per promemoria e risultati pianificati": Chiedimi ogni volta,
+  Telegram, WhatsApp, La conversazione da cui è stato pianificato, Nessuna notifica. No Email.
+- The scheduler editor's "Dove rispondere": Nella chat, Telegram, WhatsApp, Solo nella cronologia.
+  No Email.
+- "Fra 2 minuti dimmi qui in questa chat quante card ci sono sulla bacheca": one consent card
+  (no destructive tool), a one-shot at 17:37:20 with route `stdout`. It ran, and its answer (11
+  cards) is in the conversation.
+
+### Cleanup
+
+The operator had the agent move the four `[aura-misura]` mails (two in Gmail, two in Outlook's
+Sent) to Trash and then delete them for good, approving the cards themselves.
+
+### What this does not prove
+
+- `send_at` across a day boundary or a daylight-saving change.
+- A scheduled result appearing in an open chat: the answer showed only after a reload.
+- Sending from an account other than Outlook.
+- On Gmail the delayed mail landed in Spam and shows 17:20, the draft's time, not 17:25: Gofer
+  keeps the draft's `Date`. Not investigated.
+- A move to Trash through `mail__delete_messages` raises a card, because the whole tool is
+  annotated destructive for its permanent mode; `mail__move_messages` to Trash raises none. The
+  agent chose the gated one. Not fixed.
