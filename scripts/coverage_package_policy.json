@@ -64,6 +64,7 @@
     "github.com/chetto1983/aura/internal/llm/anthropic": {"mode": "target"},
     "github.com/chetto1983/aura/internal/llm/chatgpt": {"mode": "target"},
     "github.com/chetto1983/aura/internal/llm/openai_compat": {"mode": "target"},
+    "github.com/chetto1983/aura/internal/mailalert": {"mode": "target"},
     "github.com/chetto1983/aura/internal/mcp": {"mode": "target"},
     "github.com/chetto1983/aura/internal/mcp/manager": {"mode": "target"},
     "github.com/chetto1983/aura/internal/mcp/mcpenv": {"mode": "target"},
