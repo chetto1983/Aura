@@ -12,8 +12,9 @@ var craftRoots = []string{"--automation-read-root", "/workspace", "--automation-
 
 // craftFence is landrun's Landlock ruleset around every Craft server: it writes only in the workspace and
 // /dev (/dev/null, shared memory), while reading, executing and the network stay as they were. landrun
-// passes no environment it is not named. --best-effort is what lets landrun, which asks for Landlock ABI
-// 10, run on the WSL2 kernel's ABI 7; the box image contract proves the fence holds
+// passes no environment it is not named. --best-effort is what lets landrun, which targets Landlock ABI
+// 11, run on an older kernel, the WSL2 kernel's ABI 7 among them, where it prints one [landrun:warn] line
+// on stderr naming what that kernel cannot fence; the box image contract proves the fence holds
 // (scripts/sandbox_image_contract_test.sh).
 var craftFence = []string{"--best-effort", "--rox", "/", "--rw", "/workspace", "--rw", "/dev",
 	"--unrestricted-network", "--unrestricted-scoped", "--env", "HOME", "--env", "PATH", "--"}

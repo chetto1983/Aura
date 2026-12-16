@@ -79,7 +79,7 @@ pnpm	pnpm	npm	-	12.15.0	docker/aura-sandbox/Dockerfile	-
 parcel	parcel	npm	-	2.16.4	docker/aura-sandbox/Dockerfile	-
 parcel-resolver-tspaths	parcel-resolver-tspaths	npm	-	0.0.9	docker/aura-sandbox/Dockerfile	-
 html-inline	html-inline	npm	-	1.2.0	docker/aura-sandbox/Dockerfile	-
-landrun	github.com/zouuup/landrun	go	-	v0.1.17	docker/aura-sandbox/Dockerfile	-
+landrun	github.com/zouuup/landrun	go	-	v0.2.0	docker/aura-sandbox/Dockerfile	-
 gridcraft	storytold/gridcraft	release	-	v0.20.0	docker/aura-sandbox/Dockerfile,docker/aura/Dockerfile	-
 pdfcraft	storytold/pdfcraft	release	-	v0.23.2	docker/aura-sandbox/Dockerfile,docker/aura/Dockerfile	-
 wordcraft	storytold/wordcraft	release	-	v0.21.0	docker/aura-sandbox/Dockerfile,docker/aura/Dockerfile	-

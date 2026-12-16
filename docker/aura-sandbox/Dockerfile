@@ -19,18 +19,18 @@
 #
 # landrun (MIT, github.com/zouuup/landrun) fences the Craft MCP servers' writes to /workspace with
 # Landlock (internal/mcp/manager/catalog_craft.go). It is built from its module, which the Go checksum
-# database verifies, and statically: the release binary needs glibc 2.38 and bookworm has 2.36. The
-# fetch is retried for the reason docker/aura/Dockerfile gives at its `go mod download`.
+# database verifies, and statically. The fetch is retried for the reason docker/aura/Dockerfile gives at
+# its `go mod download`.
 FROM --platform=$BUILDPLATFORM golang:1.27.5-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f AS landrun
 ARG TARGETARCH
 RUN set -e; \
     for attempt in 1 2 3; do \
       if CGO_ENABLED=0 GOOS=linux GOARCH="$TARGETARCH" GOBIN=/out \
-           go install -trimpath -ldflags="-s -w" github.com/zouuup/landrun/cmd/landrun@v0.1.17; then break; fi; \
+           go install -trimpath -ldflags="-s -w" github.com/zouuup/landrun/cmd/landrun@v0.2.0; then break; fi; \
       if [ "$attempt" = 3 ]; then echo "landrun install failed after 3 attempts" >&2; exit 1; fi; \
       sleep $((attempt * 5)); \
     done; \
-    cp "$(go env GOMODCACHE)/github.com/zouuup/landrun@v0.1.17/LICENSE" /out/LICENSE
+    cp "$(go env GOMODCACHE)/github.com/zouuup/landrun@v0.2.0/LICENSE" /out/LICENSE
 
 # A named stage, not a COPY --from image: Dependabot parses FROM lines only. Same uv as
 # docker/aura/Dockerfile, so the box's and the daemon's shell work agree.
