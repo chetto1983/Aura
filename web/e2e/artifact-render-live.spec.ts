@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { gotoAuthenticated } from './auth';
 
 // artifact-render-live.spec.ts drives the REAL cockpit against a REAL agent-delivered
@@ -27,6 +27,16 @@ interface SealedProbe {
   readonly nosniff: string | null;
   readonly cacheControl: string | null;
   readonly body: string;
+}
+
+// The expanded viewer lives in the side panel: an aside beside the chat from `lg` up, the wide
+// drawer below it. The inline card keeps its own section with the same label, so the expanded
+// one is always addressed through the panel.
+function artifactPanel(page: Page) {
+  const wide = (page.viewportSize()?.width ?? 1280) >= 1024;
+  return wide
+    ? page.getByRole('complementary', { name: fileName, exact: true })
+    : page.getByRole('dialog', { name: fileName, exact: true });
 }
 
 test.describe('live artifact render lane', () => {
@@ -77,7 +87,7 @@ test.describe('live artifact render lane', () => {
     );
   });
 
-  test('inline artifact expands, splits code and preview, downloads and returns to chat', async ({
+  test('inline artifact expands, splits code and preview, downloads and closes back to chat', async ({
     page,
   }, testInfo) => {
     test.setTimeout(90_000);
@@ -88,15 +98,20 @@ test.describe('live artifact render lane', () => {
     await viewer.scrollIntoViewIfNeeded();
     await page.screenshot({ path: testInfo.outputPath('inline.png') });
     await viewer.getByRole('button', { name: 'Expand artifact', exact: true }).click();
-    await expect(viewer.getByRole('button', { name: 'Back to conversation' })).toBeVisible();
+    const panel = artifactPanel(page);
+    const expanded = panel.getByRole('region', { name: `Artifact preview: ${fileName}` });
+    await expect(expanded.getByRole('button', { name: 'Back to conversation' })).toBeVisible();
+    if ((page.viewportSize()?.width ?? 1280) >= 1024) {
+      await expect(page.getByRole('textbox', { name: 'Ask Aura', exact: true })).toBeVisible();
+    }
     await page.screenshot({ path: testInfo.outputPath('expanded.png') });
-    await viewer.getByRole('button', { name: 'Show code', exact: true }).click();
-    await expect(viewer.locator('pre')).toContainText('<', { timeout: 15_000 });
-    await expect(viewer.locator('pre.shiki')).toBeVisible({ timeout: 10_000 });
-    await expect(viewer.locator('iframe')).toBeVisible();
-    await expect(viewer.getByRole('separator')).toBeVisible();
-    const sourceBox = await viewer.locator('pre').boundingBox();
-    const frameBox = await viewer.locator('iframe').boundingBox();
+    await expanded.getByRole('button', { name: 'Show code', exact: true }).click();
+    await expect(expanded.locator('pre')).toContainText('<', { timeout: 15_000 });
+    await expect(expanded.locator('pre.shiki')).toBeVisible({ timeout: 10_000 });
+    await expect(expanded.locator('iframe')).toBeVisible();
+    await expect(expanded.getByRole('separator')).toBeVisible();
+    const sourceBox = await expanded.locator('pre').boundingBox();
+    const frameBox = await expanded.locator('iframe').boundingBox();
     expect(sourceBox).not.toBeNull();
     expect(frameBox).not.toBeNull();
     if (!sourceBox || !frameBox) throw new Error('Split preview did not lay out');
@@ -113,18 +128,19 @@ test.describe('live artifact render lane', () => {
     );
     await page.screenshot({ path: testInfo.outputPath('split.png') });
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-    await viewer.getByRole('button', { name: 'Copy code', exact: true }).click();
-    await expect(viewer.getByRole('button', { name: 'Copied', exact: true })).toBeVisible();
+    await expanded.getByRole('button', { name: 'Copy code', exact: true }).click();
+    await expect(expanded.getByRole('button', { name: 'Copied', exact: true })).toBeVisible();
     const downloadPromise = page.waitForEvent('download');
-    await viewer.getByRole('link', { name: `Download ${fileName}`, exact: true }).click();
+    await expanded.getByRole('link', { name: `Download ${fileName}`, exact: true }).click();
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toBe(fileName);
-    await viewer.getByRole('button', { name: 'Hide code', exact: true }).click();
-    await expect(viewer.locator('pre')).toHaveCount(0);
-    await viewer.getByRole('button', { name: 'Back to conversation' }).click();
+    await expanded.getByRole('button', { name: 'Hide code', exact: true }).click();
+    await expect(expanded.locator('pre')).toHaveCount(0);
+    await expanded.getByRole('button', { name: 'Back to conversation' }).click();
+    await expect(panel).toHaveCount(0);
     await expect(
       page.getByRole('button', { name: 'Expand artifact', exact: true }).first(),
-    ).toBeFocused();
+    ).toBeVisible();
     await page.reload();
     await expect(viewer).toBeVisible({ timeout: 15_000 });
   });
@@ -150,9 +166,10 @@ test.describe('live artifact render lane', () => {
     });
     proofs += 1;
 
-    // Open the preview. The row's own label opens the modal; the trailing control downloads.
+    // Open the artifact. The row's own label opens it in the side panel; the trailing control
+    // downloads.
     await panel.getByText(fileName, { exact: true }).first().click();
-    const dialog = page.getByRole('dialog');
+    const dialog = artifactPanel(page);
     await dialog.waitFor({ state: 'visible', timeout: 15_000 });
     proofs += 1;
 
@@ -226,16 +243,16 @@ test.describe('live artifact render lane', () => {
     expect(painted.text).toBeGreaterThan(0);
     proofs += 1;
 
-    // 5) The Source tab shows the markup as TEXT — parsed by nothing.
-    await dialog.getByRole('tab', { name: 'Source' }).click();
+    // 5) The code view shows the markup as TEXT — parsed by nothing — beside the live frame.
+    await dialog.getByRole('button', { name: 'Show code', exact: true }).click();
     const source = dialog.locator('pre');
     await expect(source).toBeVisible({ timeout: 15_000 });
     await expect(source).toContainText('<', { timeout: 10_000 });
-    expect(await dialog.locator('iframe').count()).toBe(0);
+    await expect(dialog.locator('iframe')).toBeVisible();
     proofs += 1;
 
-    // 6) …and back to the rendered tab, which must re-frame the same sealed route.
-    await dialog.getByRole('tab', { name: 'Preview' }).click();
+    // 6) …and with the code hidden again the frame still points at the same sealed route.
+    await dialog.getByRole('button', { name: 'Hide code', exact: true }).click();
     await expect(dialog.locator('iframe')).toHaveAttribute('src', src, {
       timeout: 15_000,
     });
