@@ -60,7 +60,7 @@ autoheal	willfarrell/docker-autoheal	commit	main	f535158fbafcc34b2329249b5eaa1f3
 # wasm-bindgen: pinned, not looked up. Each craft app's Cargo.lock names the wasm-bindgen its build
 #   needs, and the image carries exactly those; a version moves when an app's lock moves.
 # go-mutesting: no release since 2021; the Makefile and CI install a master commit.
-# go-toolchain: go.mod's go directive and the GitLab copy's golang image. Dependabot moves the
+# golang: go.mod's go directive and the GitLab copy's golang image. Dependabot moves the
 #   Dockerfiles' golang images but neither of these, and GitHub's jobs read go.mod.
 agent-browser	agent-browser	npm	-	0.45.1	docker/aura-sandbox/Dockerfile
 npm	npm	npm	-	11.21.1	docker/aura-sandbox/Dockerfile,docker/aura/Dockerfile
@@ -83,10 +83,10 @@ golangci-lint	golangci/golangci-lint	release	-	v2.14.0	Makefile,.gitlab-ci.yml,.
 govulncheck	golang.org/x/vuln	go	-	v1.6.0	Makefile,.gitlab-ci.yml,.github/workflows/ci.yml,.github/workflows/production-readiness.yml,.github/workflows/security-scan.yml
 deadcode	golang.org/x/tools	go	-	v0.48.0	Makefile,.gitlab-ci.yml,.github/workflows/ci.yml
 go-mutesting	avito-tech/go-mutesting	commit	master	48d0401f00fbfb9502adc2c5138497ad8ccfafb9	Makefile,.github/workflows/ci.yml,.github/workflows/skills.yml
-lefthook	evilmartians/lefthook	release	-	v2.2.1	Makefile
+lefthook	evilmartians/lefthook	release	-	v2.2.1	Makefile,lefthook.yml
 sqlc	sqlc-dev/sqlc	release	-	v1.31.1	Makefile,.github/workflows/ci.yml
-ruff	ruff	pypi	-	0.17.1	Makefile,.gitlab-ci.yml,.github/workflows/ci.yml
+ruff	ruff	pypi	-	0.17.1	ruff.toml,scripts/ruff.sh,Makefile,.gitlab-ci.yml,.github/workflows/ci.yml
 vegeta	tsenart/vegeta	release	-	v12.13.0	.github/workflows/ci.yml
 osv-scanner	google/osv-scanner	release	-	v2.7.0	.github/workflows/security-scan.yml
 trivy	aquasecurity/trivy	release	-	v0.76.2	.github/workflows/security-scan.yml
-go-toolchain	golang/go	golang	-	1.27.5	go.mod,.gitlab-ci.yml
+golang	golang/go	golang	-	1.27.5	go.mod,.gitlab-ci.yml

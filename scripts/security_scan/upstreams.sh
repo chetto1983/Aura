@@ -18,8 +18,8 @@
 #   row names (pins.sh still requires it to be in its files).
 # `files` (comma-separated, or -) is where the pin lives; pins.sh checks it against them. A row
 # that moved, or that could not be looked up, is one Markdown table row on stdout, and the exit
-# status is 1: a lookup that failed is never read as "nothing moved". Bumping `reviewed` in a
-# commit acknowledges a move.
+# status is 1: a lookup that failed is never read as "nothing moved". A commit acknowledges a move
+# by bumping `reviewed` and, for a row with files, the pin in them: pins.sh holds the two together.
 set -euo pipefail
 
 watch=${1:?usage: upstreams.sh <watch.tsv>}

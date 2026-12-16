@@ -19,6 +19,7 @@ RUN curl -fsSL -o /tmp/b.tgz https://registry.npmjs.org/browser/-/browser-0.45.1
 RUN curl -fsSL -o /tmp/t.tgz "https://github.com/acme/trunk/releases/download/v0.21.14/trunk-$arch.tar.gz"
 RUN set -e; \
     craft gridcraft 0.20.0 gridcraft-0.20.0; \
+    craft deckcraft 0.21.0 deckcraft-0.21.0; \
     /craft-web/build.sh photocraft v0.24.6 3d66f4ef /apps
 RUN npm install -g "npm@${NPM_VERSION}"
 EOF
@@ -46,6 +47,7 @@ bundler\tbundler\tnpm\t-\t2.16.4\t$box
 browser\tbrowser\tnpm\t-\t0.45.1\t$box
 trunk\tacme/trunk\trelease\t-\tv0.21.14\t$box
 gridcraft\tstorytold/gridcraft\trelease\t-\tv0.20.0\t$box
+deckcraft\tstorytold/deckcraft\trelease\t-\tv0.21.0\t$box
 photocraft\tstorytold/photocraft\trelease\t-\tv0.24.6\t$box
 mutator\tacme/mutator\tcommit\tmaster\t48d0401f00fbfb9502adc2c5138497ad8ccfafb9\tMakefile
 linter\tlinter\tpypi\t-\t0.17.1\tMakefile
@@ -70,7 +72,7 @@ expect_unwatched bundler "$box:3" 2.16.4
 expect_unwatched browser "$box:4" 0.45.1
 expect_unwatched trunk "$box:5" v0.21.14
 expect_unwatched gridcraft "$box:7" 0.20.0
-expect_unwatched photocraft "$box:8" v0.24.6
+expect_unwatched photocraft "$box:9" v0.24.6
 expect_unwatched mutator Makefile:2 v0.0.0-20251226130216-48d0401f00fb
 expect_unwatched linter Makefile:3 0.17.1
 expect_unwatched scanner .github/workflows/ci.yml:2 0.76.2
@@ -82,6 +84,18 @@ if out="$(pins)"; then fail "stale rows exited 0: $out"; fi
 grep -qxF "browser: $box does not pin 0.46.0, the reviewed version" <<<"$out" || fail "stale row: $out"
 grep -qxF "$box:4: 0.45.1 is pinned, and no row of watch.tsv watches it" <<<"$out" || fail "the pin the stale row left: $out"
 grep -qxF 'ghost: docker/ghost/Dockerfile does not exist' <<<"$out" || fail "missing file: $out"
+
+# two tools on one version: a gridcraft bump that missed its row, or a row bumped without its pin,
+# is not taken for deckcraft's 0.21.0, though the file holds that version.
+cp "$root/$box" "$root/box.orig"
+tsv "$full"
+sed -i 's/craft gridcraft 0.20.0 gridcraft-0.20.0/craft gridcraft 0.21.0 gridcraft-0.21.0/' "$root/$box"
+if out="$(pins)"; then fail "a gridcraft pin bumped alone exited 0: $out"; fi
+grep -qxF "$box:7: 0.21.0 is pinned, and no row of watch.tsv watches it" <<<"$out" || fail "pin bumped alone: $out"
+cp "$root/box.orig" "$root/$box"
+tsv "$(printf '%b' "$full" | sed 's/\tv0.20.0\t/\tv0.21.0\t/')\n"
+if out="$(pins)"; then fail "a gridcraft row bumped alone exited 0: $out"; fi
+grep -qxF "$box:7: 0.20.0 is pinned, and no row of watch.tsv watches it" <<<"$out" || fail "row bumped alone: $out"
 
 # a missing watch list is an error.
 if out="$(bash "$here/pins.sh" "$root/absent.tsv" "$root" 2>&1)"; then fail "a missing watch list exited 0: $out"; fi

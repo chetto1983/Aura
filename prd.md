@@ -7556,7 +7556,9 @@ Craft apps, trunk, binaryen, go-mutesting, lefthook, ruff, vegeta and osv-scanne
 list at all. Every tool a Dockerfile, the Makefile, `.gitlab-ci.yml` or a workflow pins is now a
 row of `.github/upstream-watch.tsv`, with the files that pin it, and `upstreams.sh` looks up npm,
 PyPI, the Go proxy and go.dev besides GitHub. `scripts/security_scan/pins.sh` runs in CI on every
-push and fails on a pin no row watches, or a row whose files lost its version.
+push and fails on a pin no row watches, or a row whose files lost its version; a row claims a
+version only on a line that also names it, so two tools on one version (gridcraft and deckcraft,
+0.20.0) cannot cover for each other.
 
 Measured: the first live run of `upstreams.sh` over the 35 rows (2026-12-16, from the dev host)
 reported 16 moved, 14 of them rows never watched before: npm 11.21.1 → 12.2.3, pnpm 12.15.0 →
@@ -7565,9 +7567,16 @@ binaryen version_123 → version_134.a, golangci-lint v2.14.0 → v2.16.0, govul
 v1.11.0, deadcode v0.48.0 → v0.54.0, go-mutesting, lefthook v2.2.1 → v2.3.3, ruff 0.17.1 →
 0.17.7, osv-scanner v2.7.0 → v2.7.1, Trivy v0.76.2 → v0.77.0.
 
-Not shown: that `pins.sh`'s patterns find every way a pin can be written. It finds the shapes in
-the tree on 2026-12-16; a new way of installing a tool by version needs a new pattern, and until
-then it is invisible to both checks.
+Not shown:
+- that `pins.sh`'s patterns find every way a pin can be written. It finds the shapes in the tree on
+  2026-12-16; a new way of installing a tool by version needs a new pattern, and until then it is
+  invisible to both checks;
+- pins outside the scanned files: `scripts/` is not scanned (on 2026-12-16 it held only the RAGAS
+  eval harness's `ragas==0.2.15`, and messages naming the ruff and lefthook pins, which their rows
+  list as files);
+- a run on the GitHub runner: the npm, PyPI, Go proxy and go.dev lookups ran from the dev host only;
+- a held row (filmcraft, waiting on its H.264 measurement) cannot be acknowledged without taking the
+  release, because `reviewed` must equal the pin: until that changes, it keeps the scan red.
 
 The CLI subprocess used for idempotent commands must inherit the caller's standard
 input. On 2026-09-14, `aura chat new` on the appliance printed its prompt and exited

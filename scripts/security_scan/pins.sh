@@ -10,8 +10,9 @@
 # network:
 # - every row whose `files` is not - names a version found in each of those files: its `reviewed`
 #   without a leading v, or the first 12 characters of a commit row's sha (a Go pseudo-version);
-# - every version the patterns below find in the scanned files is that version of some row that
-#   lists the file.
+# - every version the patterns below find in the scanned files is that version of a row that lists
+#   the file and whose name is on the same line: gridcraft and deckcraft are both 0.20.0, and a
+#   gridcraft bump that missed its row must not pass as deckcraft's pin.
 # The scanned files are every docker/*/Dockerfile, the Makefile, .gitlab-ci.yml and
 # .github/workflows/*.yml. Each finding is one line on stdout, and the exit status is 1.
 set -euo pipefail
@@ -23,8 +24,8 @@ root=${2:-.}
 # bare VERSION: the version as a file spells it, without a leading v before a digit.
 bare() { local v=$1; [[ $v =~ ^v[0-9] ]] && v=${v#v}; printf '%s' "$v"; }
 
-declare -A claims=() # "file|version" -> row name
-commits=()           # "file|sha12" of commit rows: a Go pseudo-version names its commit
+declare -A claims=() # "file|version" -> the names of the rows pinning it, one per line
+commits=()           # "file|sha12|name" of commit rows: a Go pseudo-version names its commit
 findings=()
 while IFS= read -r line || [[ -n $line ]]; do
   line=${line%$'\r'}
@@ -42,8 +43,8 @@ while IFS= read -r line || [[ -n $line ]]; do
     elif ! grep -qF -- "$version" "$root/$file"; then
       findings+=("$name: $file does not pin $version, the reviewed version")
     fi
-    claims["$file|$version"]=$name
-    [[ $kind == commit ]] && commits+=("$file|$version")
+    claims["$file|$version"]+="$name"$'\n'
+    [[ $kind == commit ]] && commits+=("$file|$version|$name")
   done
 done <"$watch"
 
@@ -67,7 +68,7 @@ pins_in() {
         if [[ $text != *releases/download/* && $text != *registry.npmjs.org* ]]; then
           grep -oE '(^|[[:space:]=])[a-z][a-z0-9./-]*:[0-9]+\.[0-9]+\.[0-9]+' <<<"$text" | sed -E 's/.*:([0-9.]+)$/\1/' || true
         fi
-      } | while IFS= read -r version; do [[ -n $version ]] && printf '%s\t%s\n' "$n" "$version"; done
+      } | while IFS= read -r version; do [[ -n $version ]] && printf '%s\t%s\t%s\n' "$n" "$version" "$text"; done
     done
 }
 
@@ -75,16 +76,19 @@ shopt -s nullglob
 for path in "$root"/docker/*/Dockerfile "$root/Makefile" "$root/.gitlab-ci.yml" "$root"/.github/workflows/*.yml; do
   [[ -f $path ]] || continue
   file=${path#"$root"/}
-  while IFS=$'\t' read -r n version; do
+  while IFS=$'\t' read -r n version text; do
     [[ $version == *'$'* ]] && continue # a shell variable, not a pin: its value is a pin elsewhere
     found=$(bare "$version")
-    [[ -n ${claims["$file|$found"]:-} ]] && continue
     claimed=""
+    while IFS= read -r name; do
+      [[ -n $name && $text == *"$name"* ]] && { claimed=1; break; }
+    done <<<"${claims["$file|$found"]:-}"
     for key in "${commits[@]}"; do
-      [[ ${key%%|*} == "$file" && $found == *"${key#*|}"* ]] && { claimed=1; break; }
+      IFS='|' read -r kfile sha name <<<"$key"
+      [[ $kfile == "$file" && $found == *"$sha"* && $text == *"$name"* ]] && { claimed=1; break; }
     done
     [[ -n $claimed ]] || findings+=("$file:$n: $version is pinned, and no row of $(basename "$watch") watches it")
-  done < <(pins_in "$path" | awk '!seen[$0]++')
+  done < <(pins_in "$path" | awk -F'\t' '!seen[$1 FS $2]++')
 done
 
 ((${#findings[@]})) || exit 0
