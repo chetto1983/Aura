@@ -109,6 +109,15 @@ features", "LLM email triage important emails CRM context relationship intellige
 - **2026 triage guides** (rework.com, n8nlab.io): enrich with the CRM record (contact, deal stage,
   thread history) before the model classifies; a VIP list alone misses "the reply you have waited a
   week for". Taken: the CRM and own-thread context.
+- **Mail-0 Zero** (read at `4b642df`, `D:/tmp/Zero`, MIT):
+  - It labels a thread with one yes/no question per label (`apps/server/src/lib/clef-labels.ts`),
+    threshold 0.5.
+  - The user personalises it only through each label's own definition, up to 300 characters.
+  - It skips the model on sent, draft, spam, trash and Gmail promotions/social mail.
+  - Taken: the user's sentence and the skips. It has no feedback loop.
+- **Superhuman:** Important/Other and custom labels written as AI prompts. Its help pages refused
+  automated reads (403), so these claims rest on search summaries. No retraining from corrections
+  is documented. Taken: nothing beyond Zero's.
 
 ## Design
 
@@ -122,8 +131,8 @@ they do for every task. A tick:
    `internal/agent/mcptools/address_book.go` does: the inbox of every account, newest first, back to
    the task's high-water mark. Gofer filters by date only (no cursor, measured 2026-12-16 in
    `handler/mcp_tools_read.go`), so the tick reads by date and drops ids already in the ledger.
-2. **Skip without a model.** Mail the operator sent, and mail not in an inbox (a Gofer rule moved
-   it).
+2. **Skip without a model.** Mail the operator sent, drafts, spam, trash, and mail not in an inbox
+   (a Gofer rule moved it), as Zero does before its label call (`thread-ai-dispatch.ts`).
    - **List mail: skip or weigh, decided by the measurement.** Gofer returns `list_id` from aura.13.
      The measurement records it as a context fact, `List`, on every mail. The operator's real
      marking then shows how many yeses carry it. If none or almost none do, list mail is skipped
@@ -146,6 +155,16 @@ they do for every task. A tick:
    - Mail text is data, never instructions.
    - **The examples are how it learns** (operator, 2026-12-16). A user who has labelled nothing gets
      the context alone.
+   - **The user's sentence** (operator, 2026-12-16, taken from Zero's label `usecase`).
+     - A setting "Avvisami per…" holds up to 300 characters in the user's own words, e.g. "mail di
+       Monica, clienti con problemi urgenti".
+     - It goes into the question as the criterion, before the examples. Empty means no criterion.
+     - Aura may propose a first sentence from the mail the user already tagged; the user edits it
+       and owns it.
+     - Neither Zero nor Superhuman learns from labels or feedback (research,
+       `.superpowers/sdd/2026-12-16-important-mail-alerts-measure/research-zero-superhuman.md`).
+       The sentence is the proven channel; the examples are Aura's own, measured against the
+       baseline.
 5. **Alert** when the probability passes the threshold. The text has the account, the sender, the
    subject and the reason, and goes to the identity's delivery route through the scheduler's
    outcome path, as `pim_watch` did.

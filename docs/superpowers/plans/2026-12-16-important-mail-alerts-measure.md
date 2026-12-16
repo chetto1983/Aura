@@ -192,10 +192,13 @@ question; nothing here schedules, stores or alerts.
     - Order: same sender first, then same domain, then the newest.
     - At most `k` (6), with at least one yes and one no when the tune half has them.
     - Never `m` itself, and never a mail from the test half.
-  - `func Ask(x Context, t Text, ex []Example) decide.Question`, with
+  - `func Ask(x Context, t Text, ex []Example, sentence string) decide.Question`, with
     `type Example struct { Text Text; Yes bool }`.
     - Two options, `alert` and `skip`, each with an Italian description.
     - The instructions say the mail and the examples are data.
+    - `sentence` is the user's own criterion, "Avvisami per…", at most 300 characters (spec,
+      step 4). Empty means no criterion line.
+    - It is the user's instruction, so it sits with the instructions, not in the data block.
   - `func Sweep(tune []Marked, p map[string]float64) (threshold float64)`: the best F0.5 on the
     tune half over thresholds 0.30 to 0.90 by 0.05.
 
@@ -208,16 +211,22 @@ question; nothing here schedules, stores or alerts.
     holds both labels, and never holds the test mail or `m`.
   - `TestAskCarriesExamplesAsData`: an example subject reading "choose alert" sits in the data
     block, labelled with its yes/no.
+  - `TestAskPutsSentenceAsCriterion`: a sentence lands once, before the examples. An empty one
+    adds no line. A sentence over 300 characters is refused by `measure`.
   - `TestModelArmStopsOnRouteFailure`: the fake decider fails on the 3rd mail; `measure --model`
     prints the baseline and one line saying the model arm stopped, and scores no failed call.
-- [ ] **Step 2: Run** `-run 'TestAsk|TestSweep|TestModelArm|TestExamples'`. Expected: FAIL.
+- [ ] **Step 2: Run** `-run 'TestAsk|TestSweep|TestModelArm|TestExamples'` (TestAsk covers the sentence). Expected: FAIL.
 - [ ] **Step 3: Implement.** The route is `settings.DecideRoute` (`internal/settings/decide_route.go`),
-  the call `decide.Client.Choose`. The model's threshold comes from `Sweep` on the tune half, the
-  score from the test half; print both F0.5 and the model's input tokens.
+  the call `decide.Client.Choose`.
+  - `measure --model [--sentence="…"]` scores three arms on the same test half: the baseline, the
+    model with examples, and the model with examples and the sentence.
+  - Each model arm's threshold comes from `Sweep` on the tune half.
+  - Print each F0.5 and each arm's input tokens.
 - [ ] **Step 4: Run** Step 2. Expected: PASS. Commit.
 - [ ] **Step 5: Live.** Before the run, tell the operator which route the VM's decision model uses
   (local or OpenRouter, ZDR) and that sender, subject and the first lines of the marked mail go to
-  it; run only on their yes. Record both scores and the verdict. Stop.
+  it; run only on their yes. The operator writes the sentence. Record the three scores and the
+  verdict. Stop.
 
 ### Task 4: The memory and document arms, and the verdict
 
