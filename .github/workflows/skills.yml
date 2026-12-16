@@ -228,7 +228,7 @@ jobs:
         env:
           GOFLAGS: "-tags=db_integration"
         run: |
-          go install github.com/avito-tech/go-mutesting/cmd/go-mutesting@v0.0.0-20251226130216-48d0401f00fb
+          go install github.com/avito-tech/go-mutesting/cmd/go-mutesting@v0.0.0-20261002081621-9ce5f731e321
           PYTHONPATH=scripts python3 scripts/go_mutation_cache.py \
             --go-mutesting "$(go env GOPATH)/bin/go-mutesting" \
             --cache-dir artifacts/skills-mutation-cache --log-dir artifacts/skills-mutation-logs \

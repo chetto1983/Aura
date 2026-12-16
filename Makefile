@@ -77,7 +77,7 @@ tools:
 	go install gotest.tools/gotestsum@latest
 	go install golang.org/x/tools/cmd/deadcode@v0.54.0
 	go install golang.org/x/tools/cmd/goimports@latest
-	go install github.com/avito-tech/go-mutesting/cmd/go-mutesting@v0.0.0-20251226130216-48d0401f00fb
+	go install github.com/avito-tech/go-mutesting/cmd/go-mutesting@v0.0.0-20261002081621-9ce5f731e321
 	go install github.com/evilmartians/lefthook/v2@v2.3.3
 	python3 -m pip install --user --quiet ruff==0.17.7 || python -m pip install --user --quiet ruff==0.17.7
 	@echo "now run: lefthook install   (wires the git pre-commit/pre-push hooks)"

@@ -2129,7 +2129,7 @@ jobs:
 
       - name: Install pinned Go mutation runner
         run: |
-          go install github.com/avito-tech/go-mutesting/cmd/go-mutesting@v0.0.0-20251226130216-48d0401f00fb
+          go install github.com/avito-tech/go-mutesting/cmd/go-mutesting@v0.0.0-20261002081621-9ce5f731e321
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
 
       - name: Measure this group's Go scopes
@@ -2198,7 +2198,7 @@ jobs:
       # Not to mutate: the fingerprint names the go-mutesting build, so the gate needs the pin.
       - name: Install pinned Go mutation runner
         run: |
-          go install github.com/avito-tech/go-mutesting/cmd/go-mutesting@v0.0.0-20251226130216-48d0401f00fb
+          go install github.com/avito-tech/go-mutesting/cmd/go-mutesting@v0.0.0-20261002081621-9ce5f731e321
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
 
       - name: Download every group's Go measurements

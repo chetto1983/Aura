@@ -69,6 +69,8 @@ autoheal	willfarrell/docker-autoheal	commit	main	f535158fbafcc34b2329249b5eaa1f3
 #   version of the `go` on PATH, so they need Go 1.27 there, as CI's setup-go gives; a go1.26
 #   on PATH that switches toolchains through GOTOOLCHAIN fails with "requires go1.27 or later".
 # go-mutesting: no release since 2021; the Makefile and CI install a master commit.
+#   Through 9ce5f731 (2026-12-16): go 1.27 and x/tools v0.31 -> v0.50, no mutator changed. A move
+#   re-measures every Go mutation scope once: go_mutation_cache.py fingerprints the build.
 # golang: go.mod's go directive and the GitLab copy's golang image. Dependabot moves the
 #   Dockerfiles' golang images but neither of these, and GitHub's jobs read go.mod.
 agent-browser	agent-browser	npm	-	0.45.1	docker/aura-sandbox/Dockerfile	-
@@ -91,7 +93,7 @@ binaryen	WebAssembly/binaryen	release	-	version_123	docker/aura-craft-web/Docker
 golangci-lint	golangci/golangci-lint	release	-	v2.15.0	Makefile,.gitlab-ci.yml,.github/workflows/ci.yml	v2.16.0
 govulncheck	golang.org/x/vuln	go	-	v1.11.0	Makefile,.gitlab-ci.yml,.github/workflows/ci.yml,.github/workflows/production-readiness.yml,.github/workflows/security-scan.yml	-
 deadcode	golang.org/x/tools	go	-	v0.54.0	Makefile,.gitlab-ci.yml,.github/workflows/ci.yml	-
-go-mutesting	avito-tech/go-mutesting	commit	master	48d0401f00fbfb9502adc2c5138497ad8ccfafb9	Makefile,.github/workflows/ci.yml,.github/workflows/skills.yml	-
+go-mutesting	avito-tech/go-mutesting	commit	master	9ce5f731e32140feacf391dc683ff8bd32c3aa41	Makefile,.github/workflows/ci.yml,.github/workflows/skills.yml	-
 lefthook	evilmartians/lefthook	release	-	v2.3.3	Makefile,lefthook.yml	-
 sqlc	sqlc-dev/sqlc	release	-	v1.31.1	Makefile,.github/workflows/ci.yml	-
 ruff	ruff	pypi	-	0.17.7	ruff.toml,scripts/ruff.sh,Makefile,.gitlab-ci.yml,.github/workflows/ci.yml	-
