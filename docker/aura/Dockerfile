@@ -181,7 +181,7 @@ COPY --from=craft-official /apps /usr/share/aura/apps
 # The two Craft apps compiled from Rust come prebuilt: docker/aura-craft-web, published by
 # publish-craft-web.yml under the hash of its inputs. TestCraftWebImagePinMatchesItsInputs fails
 # when docker/craft-web/ changes and this pin does not follow.
-COPY --from=ghcr.io/chetto1983/aura-craft-web:3a4b5c671f6634e8@sha256:e1990b993b456b5cbc64a49f1d601b542eb935848ac314095d71a25116d2c6de /apps /usr/share/aura/apps
+COPY --from=ghcr.io/chetto1983/aura-craft-web:b3d47989ae6f18b1@sha256:66f5d3252117c3a07756a015cedbc72d1c17ae2062f883d0e3adf2250992c7af /apps /usr/share/aura/apps
 COPY --from=build /out/aura /usr/local/bin/aura
 COPY --from=garagebin /garage /usr/local/bin/garage
 COPY docker/aura/aura-garage-bootstrap.sh /usr/local/bin/aura-garage-bootstrap.sh
