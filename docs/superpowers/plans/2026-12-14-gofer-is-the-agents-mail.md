@@ -585,14 +585,14 @@ The skill today loads `select:board,calendar__get_calendar_events,calendar__get_
 `messagePayload` (`To`, `Account`, `Subject`, `errMessageNeedsAccount`), and `"email"` in the
 `task` tool's `notify` enum and delivery-choice directive.
 
-- [ ] **Step 1: Count on the lab VM before any code**, read-only, with the operator's go-ahead:
+- [x] **Step 1: Count on the lab VM before any code**, read-only, with the operator's go-ahead:
   - `aura.scheduler_tasks` with `notify_route='email'`, by `kind` and `status`;
   - `aura.pending_notifications` with `notify_route='email'`;
   - `aura.identity_profiles` with `default_notify='email'`;
   - `kind='message'` tasks with `payload->>'channel'='email'`, by `status`, with their labels.
 
   Record counts and labels only. They are the "before" of Step 8.
-- [ ] **Step 2: Failing tests.**
+- [x] **Step 2: Failing tests.**
   - `internal/cron`: `TestNotifyRouteRejectsEmail`: `ValidNotifyRoute("email")` is false, and
     `selfSendRoutes` has no email row.
   - `internal/agent/tools`: `TestTaskNotifyEnumHasNoEmail` (the schema and the directive's choices);
@@ -605,20 +605,20 @@ The skill today loads `select:board,calendar__get_calendar_events,calendar__get_
     an insert with `email` is refused by each CHECK; the down migration accepts it again.
   - `web/src/governance/SchedulerEditDialog.test.tsx` and `web/src/settings/ProfilePanel.test.tsx`:
     neither picker offers "Email".
-- [ ] **Step 3: Run** each package's names with `-run`, and the two web specs. Expected: FAIL.
-- [ ] **Step 4: Implement.** Delete the files and branches the interfaces list; write the migration
+- [x] **Step 3: Run** each package's names with `-run`, and the two web specs. Expected: FAIL.
+- [x] **Step 4: Implement.** Delete the files and branches the interfaces list; write the migration
   (Decision 16); update the `task` description text so a later mail is a mail send with `send_at` and
   a computed one is a scheduled agent job. Run Step 3 and expect PASS. Commit, then push.
-- [ ] **Step 5: Live, a mail sent later.** In chat: "mail my own Gmail `[aura-misura]` in 4 minutes".
+- [x] **Step 5: Live, a mail sent later.** In chat: "mail my own Gmail `[aura-misura]` in 4 minutes".
   The agent calls `mail__send_message` with `send_at` four minutes ahead: one approval card, approved.
   `mail__get_send_status` shows it waiting. The mail arrives at that time, not before.
-- [ ] **Step 6: Live, a mail computed at send time.** In chat: "in 3 minutes, mail my own Gmail how
+- [x] **Step 6: Live, a mail computed at send time.** In chat: "in 3 minutes, mail my own Gmail how
   many unread mails I have". The task is created with its consent card naming the Gmail address. At
   run time the agent reads the count and calls `mail__send_message` with no new card; the mail
   arrives with the count of that moment.
-- [ ] **Step 7: Live, notifications.** The cockpit's scheduler editor and profile panel offer no
+- [x] **Step 7: Live, notifications.** The cockpit's scheduler editor and profile panel offer no
   "Email". A one-shot `agent_job` at now+2 min notifying the cockpit delivers there.
-- [ ] **Step 8: Live, the rows.** Re-run Step 1's counts: no `email` row is left. Tell the operator, by
+- [x] **Step 8: Live, the rows.** Re-run Step 1's counts: no `email` row is left. Tell the operator, by
   task label, which tasks now notify in the cockpit, which profile defaults were cleared, and which
   scheduled email messages were cancelled, with how to recreate each through `send_at`. Delete the
   test mails. Record, then stop. Amend prd.md §13.

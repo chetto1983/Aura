@@ -74,16 +74,16 @@ password fields `writeOnly`.
 - Produces: in `tools/list`, every input-schema property named `password` or `smtp_password` of
   Gofer's MCP tools has `"writeOnly": true`.
 
-- [ ] **Step 1: Failing test** `TestMCPSecretsAreWriteOnly`: list the tools over the test MCP
+- [x] **Step 1: Failing test** `TestMCPSecretsAreWriteOnly`: list the tools over the test MCP
   session, walk each input schema's properties at every depth, and require `writeOnly: true` on
   every property named `password` or `smtp_password`. It must find at least the two of
   `add_account` and the two of `update_account`.
-- [ ] **Step 2: Run it.** `go test -run TestMCPSecretsAreWriteOnly ./internal/handler/`. Expected:
+- [x] **Step 2: Run it.** `go test -run TestMCPSecretsAreWriteOnly ./internal/handler/`. Expected:
   FAIL.
-- [ ] **Step 3: Implement.** Set `WriteOnly` on those properties of the inferred input schemas
+- [x] **Step 3: Implement.** Set `WriteOnly` on those properties of the inferred input schemas
   (the tools' `InputSchema` built from `jsonschema.For`, then marked), keeping their descriptions.
-- [ ] **Step 4: Run** Step 2's command and the annotation pin test. Expected: PASS.
-- [ ] **Step 5: Commit, tag `v0.27.0-aura.12`, push the fork.** The controller opens the upstream
+- [x] **Step 4: Run** Step 2's command and the annotation pin test. Expected: PASS.
+- [x] **Step 5: Commit, tag `v0.27.0-aura.12`, push the fork.** The controller opens the upstream
   PR from a branch on upstream `master`.
 
 ### Task 2: The card shows the values
@@ -100,7 +100,7 @@ password fields `writeOnly`.
 - Consumes: Task 1's `writeOnly` marks, through `tools.Spec.Parameters`.
 - Produces: `approvaltext.Presentation{Key: GatewayKey}` whose `args` is `name: value` lines.
 
-- [ ] **Step 1: Failing tests.**
+- [x] **Step 1: Failing tests.**
   - `internal/gateway`: `TestReviewCardShowsArgumentValues`. A spec whose `Parameters` mark
     `password` `writeOnly`, called with `{"to":["a@example.net"],"subject":"Ciao","body":"riga 1\nriga 2","password":"s3cret"}`:
     `args` contains `to: a@example.net`, `subject: Ciao`, `body: riga 1\nriga 2` and
@@ -111,15 +111,15 @@ password fields `writeOnly`.
     at most 4096 characters and says how many characters it left out.
   - Web: `approvalQuestion` keeps the line breaks of `args`; the card shows the body's lines, and an
     HTML body as text.
-- [ ] **Step 2: Run** each package's tests by name with `-run`, and the touched web spec. Expected:
+- [x] **Step 2: Run** each package's tests by name with `-run`, and the touched web spec. Expected:
   FAIL.
-- [ ] **Step 3: Implement** to the spec's "Shape". Remove `argKeySummary` and the "NOT values"
+- [x] **Step 3: Implement** to the spec's "Shape". Remove `argKeySummary` and the "NOT values"
   comments it leaves wrong.
-- [ ] **Step 4: Run** Step 2. Expected: PASS. Commit; rebuild `internal/webui/dist` if the web
+- [x] **Step 4: Run** Step 2. Expected: PASS. Commit; rebuild `internal/webui/dist` if the web
   changed, as its own commit.
-- [ ] **Step 5: Controller.** Pin the fork's `v0.27.0-aura.12` by digest, `make payload-manifest`
+- [x] **Step 5: Controller.** Pin the fork's `v0.27.0-aura.12` by digest, `make payload-manifest`
   as its own commit, push, update the VM.
-- [ ] **Step 6: Live.**
+- [x] **Step 6: Live.**
   1. In chat: "programma una mail dal mio Outlook al mio Gmail per domani alle 9, oggetto
      `[aura-misura] card`, testo su due righe". The card shows the recipient, subject, `send_at`
      and both lines of the body, in the cockpit and on Telegram. Approve, then have the agent cancel
