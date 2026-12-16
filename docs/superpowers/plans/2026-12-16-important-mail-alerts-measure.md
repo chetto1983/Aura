@@ -97,7 +97,7 @@ question; nothing here schedules, stores or alerts.
   - `type Probe struct { Accounts, Inbox2d, WindowMails int; WindowFrom, WindowTo time.Time; HasThreadID, HasBulk, TagFilter, SentSearch, StableIDs bool; Failing []string }`
   - `func RunProbe(ctx context.Context, c Caller, now time.Time, window int) (Probe, error)`
 
-- [ ] **Step 1: Failing tests.** With a fake `Caller` that answers fixtures shaped as Gofer's tools
+- [x] **Step 1: Failing tests.** With a fake `Caller` that answers fixtures shaped as Gofer's tools
   (copy the real shapes from `docs/mcp.md` in the fork, `D:/tmp/gofer-mcp`, read-only):
   - `TestInboxReadsEveryAccountSince`: two accounts, mail on both sides of `since`; only the newer
     mail returns, `From` lower-cased without display name.
@@ -107,16 +107,16 @@ question; nothing here schedules, stores or alerts.
   - `TestProbeWindowHoldsTheLast200`: 250 mails; `WindowMails` 200, `WindowFrom` the 200th newest.
   - `TestMailAlertUsage`: `aura mail-alert` with no or an unknown verb exits 64 and prints usage;
     the probe's text holds no address or subject from the fixtures.
-- [ ] **Step 2: Run** `go test -race -count=1 -run 'TestInbox|TestWroteTo|TestProbe' ./internal/mailalert/`
+- [x] **Step 2: Run** `go test -race -count=1 -run 'TestInbox|TestWroteTo|TestProbe' ./internal/mailalert/`
   and `-run TestMailAlertUsage ./cmd/aura/`. Expected: FAIL (undefined).
-- [ ] **Step 3: Implement.** Read Gofer's tool schemas first (`aura mcp tools mail --json` on the VM,
+- [x] **Step 3: Implement.** Read Gofer's tool schemas first (`aura mcp tools mail --json` on the VM,
   and the fork's `internal/handler/mcp_tools_read.go`): `list_accounts`, `list_messages`,
   `search_messages`, `read_message`, `sync_accounts`. `StableIDs` reads the window twice around one
   `sync_accounts` and compares ids. The CLI resolves `--identity=<uuid>`, opens the `mail` session
   with `openManagedMCPSession` under `identityctx.WithIdentityID`, and prints the `Probe` as
   `key: value` lines.
-- [ ] **Step 4: Run** Step 2's commands. Expected: PASS. Commit.
-- [ ] **Step 5: Live.** Push; update the VM through its updater; run
+- [x] **Step 4: Run** Step 2's commands. Expected: PASS. Commit.
+- [x] **Step 5: Live.** Push; update the VM through its updater; run
   `docker exec aura aura mail-alert probe --identity=<operator>`. Record every line in the
   verification file. Go/no-go: `TagFilter` (or the `read_message` fallback) and `StableIDs` must be
   true; `HasThreadID` and `SentSearch` false take the thread and "written to" arms out of both the
