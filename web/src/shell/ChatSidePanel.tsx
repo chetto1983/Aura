@@ -52,11 +52,7 @@ function TenantContent({
   tenant,
   conversationId,
   onClose,
-  closeBrowserButton,
-}: SidePanelProps & {
-  readonly onClose: () => void;
-  readonly closeBrowserButton: boolean;
-}) {
+}: SidePanelProps & { readonly onClose: () => void }) {
   const { t } = useTranslation();
   return (
     <Suspense fallback={null}>
@@ -66,22 +62,20 @@ function TenantContent({
         <WorkerPane conversationId={conversationId} childId={tenant.childId} onClose={onClose} />
       ) : (
         <BrowserLiveView
-          key={tenant.session}
+          key={`${tenant.session}:${String(tenant.epoch)}`}
           session={tenant.session}
           className="h-full"
           actions={
-            closeBrowserButton ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={t('browserLive.panel.close')}
-                onClick={onClose}
-                className="text-text-muted hover:bg-surface-2 hover:text-text"
-              >
-                <X data-icon="icon" aria-hidden="true" focusable="false" />
-              </Button>
-            ) : null
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={t('browserLive.panel.close')}
+              onClick={onClose}
+              className="text-text-muted hover:bg-surface-2 hover:text-text"
+            >
+              <X data-icon="icon" aria-hidden="true" focusable="false" />
+            </Button>
           }
         />
       )}
@@ -122,12 +116,7 @@ export function SidePanelResizable({
           aria-label={t(titleKey(tenant))}
           className="flex h-full min-h-0 flex-col border-l border-border bg-surface"
         >
-          <TenantContent
-            tenant={tenant}
-            conversationId={conversationId}
-            onClose={onClose}
-            closeBrowserButton
-          />
+          <TenantContent tenant={tenant} conversationId={conversationId} onClose={onClose} />
         </aside>
       </ResizablePanel>
     </>
@@ -135,7 +124,8 @@ export function SidePanelResizable({
 }
 
 // Below `lg` the slot is routed through useSurfaceRestore's overlay slot, so it obeys "one heavy
-// overlay at a time" against the nav drawer. The Drawer has its own close control.
+// overlay at a time" against the nav drawer. The Drawer has its own close control, except for
+// the browser, whose view carries the close in its header (as on desktop).
 export function SidePanelDrawer({
   open,
   tenant,
@@ -154,6 +144,7 @@ export function SidePanelDrawer({
       open={open}
       side="right"
       wide={tenant.kind === 'browser'}
+      hideHeader={tenant.kind === 'browser'}
       title={t(titleKey(tenant))}
       onClose={(intent) => {
         onClose(intent ?? 'explicit');
@@ -165,7 +156,6 @@ export function SidePanelDrawer({
         onClose={() => {
           onClose('explicit');
         }}
-        closeBrowserButton={false}
       />
     </Drawer>
   );

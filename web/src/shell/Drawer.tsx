@@ -20,11 +20,21 @@ export interface DrawerProps {
   readonly side: 'left' | 'right';
   /** Full width on a phone, for a tenant that is a page rather than a menu. */
   readonly wide?: boolean;
+  /** For a tenant whose own header already holds the title and a close control. */
+  readonly hideHeader?: boolean;
   readonly onClose: (intent?: DrawerCloseIntent) => void;
   readonly children: ReactNode;
 }
 
-export function Drawer({ open, title, side, wide = false, onClose, children }: DrawerProps) {
+export function Drawer({
+  open,
+  title,
+  side,
+  wide = false,
+  hideHeader = false,
+  onClose,
+  children,
+}: DrawerProps) {
   const { t } = useTranslation();
   const panelRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -79,21 +89,23 @@ export function Drawer({ open, title, side, wide = false, onClose, children }: D
           side === 'left' ? 'left-0 border-r' : 'right-0 border-l'
         }`}
       >
-        <div className="flex min-h-14 items-center justify-between gap-3 border-b border-border px-3">
-          <h2 className="font-display text-base text-text">{title}</h2>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={() => {
-              onClose('explicit');
-            }}
-            aria-label={t('shell.closePanel')}
-            className="text-text-muted hover:bg-surface-2 hover:text-text"
-          >
-            <X data-icon="icon" aria-hidden="true" focusable="false" />
-          </Button>
-        </div>
+        {hideHeader ? null : (
+          <div className="flex min-h-14 items-center justify-between gap-3 border-b border-border px-3">
+            <h2 className="font-display text-base text-text">{title}</h2>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => {
+                onClose('explicit');
+              }}
+              aria-label={t('shell.closePanel')}
+              className="text-text-muted hover:bg-surface-2 hover:text-text"
+            >
+              <X data-icon="icon" aria-hidden="true" focusable="false" />
+            </Button>
+          </div>
+        )}
         <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
       </div>
     </div>,

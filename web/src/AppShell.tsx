@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Menu, SquarePen } from 'lucide-react';
 import { useDefaultLayout } from 'react-resizable-panels';
 import { useTranslation } from 'react-i18next';
@@ -26,7 +26,7 @@ import { useCreateConversation } from './conversations/useConversations';
 import { SidePanelDrawer, SidePanelResizable } from './shell/ChatSidePanel';
 import { WorkerWatchProvider } from './chat/workers/WorkerWatchProvider';
 import { ChatWorkspaceControls } from './shell/ChatWorkspaceControls';
-import { SidePanelContext, type SidePanelBrowser } from './shell/sidePanelContext';
+import { SidePanelContext } from './shell/sidePanelContext';
 import { useSidePanel } from './shell/useSidePanel';
 import { useLogoutSession } from './shell/useLogoutSession';
 import { useRunSignals } from './shell/useRunSignals';
@@ -135,23 +135,20 @@ export function AppShell() {
   // useSidePanel owns the slot after the chat: its one tenant (list, worker or browser),
   // desktop/mobile, the persisted choice, and the dynamic panel IDs.
   const side = useSidePanel(surfaces, CHAT_SHELL_PANEL_IDS, activeThreadId);
-  // Handlers get a click event; `side.close` would read it as its `intent`.
+  const { autoOpen, close: closeSidePanel, open: openSide } = side;
+  // Handlers get a click event; `close` would read it as its `intent`.
   const closeSide = useCallback(() => {
-    side.close();
-  }, [side]);
-  const { autoOpen, open: openSide } = side;
-  const sideBrowser = useMemo<SidePanelBrowser>(
-    () => ({
-      shownSession: side.tenant?.kind === 'browser' ? side.tenant.session : null,
-      openBrowser: (session) => {
-        openSide({ kind: 'browser', session });
-      },
-      autoOpenBrowser: (session, onceKey) => {
-        autoOpen({ kind: 'browser', session }, onceKey);
-      },
-    }),
-    [autoOpen, openSide, side.tenant],
+    closeSidePanel();
+  }, [closeSidePanel]);
+  const watchWorker = useCallback(
+    (childId: string) => {
+      openSide({ kind: 'worker', childId });
+    },
+    [openSide],
   );
+  const viewReport = useCallback(() => {
+    openSide({ kind: 'list' });
+  }, [openSide]);
 
   // 37F plan 14: useSharePanel owns the share modal's open/closed state (not persisted, no
   // desktop/mobile split — see useSharePanel.ts). Plan 37F-15 (below) mounts the actual
@@ -409,12 +406,8 @@ export function AppShell() {
     <SystemUpdateProvider>
       <WorkerWatchProvider
         conversationId={activeThreadId}
-        onWatchWorker={(childId) => {
-          openSide({ kind: 'worker', childId });
-        }}
-        onViewReport={() => {
-          openSide({ kind: 'list' });
-        }}
+        onWatchWorker={watchWorker}
+        onViewReport={viewReport}
       >
         {/* `relative` is load-bearing, not cosmetic: it makes the shell the containing
           block for stray position:absolute descendants (sr-only status spans in the
@@ -496,7 +489,7 @@ export function AppShell() {
                         onArtifactsToggle={side.toggleList}
                         onShareOpen={openShare}
                       />
-                      <SidePanelContext.Provider value={sideBrowser}>
+                      <SidePanelContext.Provider value={side.browser}>
                         {workspace}
                       </SidePanelContext.Provider>
                     </div>

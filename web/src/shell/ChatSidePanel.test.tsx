@@ -32,7 +32,7 @@ function drawer(tenant: SidePanelTenant | null, open = true) {
   return <SidePanelDrawer open={open} tenant={tenant} conversationId="conv-1" onClose={vi.fn()} />;
 }
 
-const BROWSER: SidePanelTenant = { kind: 'browser', session: 'default' };
+const BROWSER: SidePanelTenant = { kind: 'browser', session: 'default', epoch: 1 };
 
 describe('SidePanelDrawer browser tenant', () => {
   beforeEach(() => {
@@ -60,7 +60,7 @@ describe('SidePanelDrawer browser tenant', () => {
     expect(first?.closed).toBe(true);
     expect(FakeEventSource.opened).toHaveLength(1);
 
-    rerender(drawer({ kind: 'browser', session: 'bank' }));
+    rerender(drawer({ kind: 'browser', session: 'bank', epoch: 2 }));
     await waitFor(() => {
       expect(FakeEventSource.opened).toHaveLength(2);
     });
@@ -70,11 +70,28 @@ describe('SidePanelDrawer browser tenant', () => {
 
   it('opens one stream per session when the browser moves to another session', () => {
     const { rerender } = render(drawer(BROWSER));
-    rerender(drawer({ kind: 'browser', session: 'bank' }));
+    rerender(drawer({ kind: 'browser', session: 'bank', epoch: 2 }));
     expect(FakeEventSource.opened.map((s) => [s.url, s.closed])).toEqual([
       ['/api/browser/sessions/default/stream', true],
       ['/api/browser/sessions/bank/stream', false],
     ]);
+  });
+
+  it('remounts the view on an epoch bump: the old stream closes and exactly one new one opens', () => {
+    const { rerender } = render(drawer(BROWSER));
+    rerender(drawer({ ...BROWSER, epoch: 2 }));
+    expect(FakeEventSource.opened.map((s) => [s.url, s.closed])).toEqual([
+      ['/api/browser/sessions/default/stream', true],
+      ['/api/browser/sessions/default/stream', false],
+    ]);
+    rerender(drawer({ ...BROWSER, epoch: 2 }));
+    expect(FakeEventSource.opened).toHaveLength(2);
+  });
+
+  it('has one header: the view carries the close control', () => {
+    render(drawer(BROWSER));
+    expect(screen.getAllByRole('heading', { name: 'Live browser' })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Close the browser panel' })).toBeTruthy();
   });
 
   it('leaves no stream open once the slot is empty or the drawer closed', () => {

@@ -1,12 +1,12 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mediaQueryList } from '../test/mediaQuery';
-import { SIDE_PANEL_IDS, useSidePanel, type SidePanelTenant } from './useSidePanel';
+import { SIDE_PANEL_IDS, useSidePanel } from './useSidePanel';
 import { useSurfaceRestore } from './useSurfaceRestore';
 
 const BASE_PANEL_IDS = ['chat-navigation', 'chat-workspace'] as const;
 const STORAGE_KEY = 'aura.shell.side-panel';
-const BROWSER: SidePanelTenant = { kind: 'browser', session: 'default' };
+const BROWSER = { kind: 'browser', session: 'default' } as const;
 let desktop = true;
 
 beforeEach(() => {
@@ -73,7 +73,7 @@ describe('useSidePanel', () => {
     act(() => {
       result.current.side.open(BROWSER);
     });
-    expect(result.current.side.tenant).toEqual(BROWSER);
+    expect(result.current.side.tenant).toMatchObject(BROWSER);
     expect(result.current.side.panelIds).toEqual([...BASE_PANEL_IDS, SIDE_PANEL_IDS.browser]);
 
     act(() => {
@@ -151,13 +151,13 @@ describe('useSidePanel', () => {
     });
   });
 
-  it('autoOpen takes an empty slot or the list, never a worker or a browser', () => {
+  it('autoOpen takes an empty slot, the list or a browser, never a worker', () => {
     const { result } = renderHook(() => useSlot());
 
     act(() => {
       result.current.side.autoOpen(BROWSER);
     });
-    expect(result.current.side.tenant).toEqual(BROWSER);
+    expect(result.current.side.tenant).toMatchObject(BROWSER);
 
     act(() => {
       result.current.side.close();
@@ -174,12 +174,78 @@ describe('useSidePanel', () => {
     act(() => {
       result.current.side.autoOpen(BROWSER);
     });
-    expect(result.current.side.tenant).toEqual(BROWSER);
+    expect(result.current.side.tenant).toMatchObject(BROWSER);
 
     act(() => {
       result.current.side.autoOpen({ kind: 'list' });
     });
-    expect(result.current.side.tenant).toEqual(BROWSER);
+    expect(result.current.side.tenant).toMatchObject(BROWSER);
+  });
+
+  it('re-keys a held browser: every open bumps its epoch, an auto-open only under a new once-key', () => {
+    const { result } = renderHook(() => useSlot());
+    const epoch = () =>
+      result.current.side.tenant?.kind === 'browser' ? result.current.side.tenant.epoch : -1;
+
+    act(() => {
+      result.current.side.autoOpen(BROWSER, 'c1:1:default');
+    });
+    const first = epoch();
+    expect(first).toBeGreaterThan(0);
+    act(() => {
+      result.current.side.autoOpen(BROWSER, 'c1:1:default');
+    });
+    expect(epoch()).toBe(first);
+    act(() => {
+      result.current.side.autoOpen(BROWSER, 'c1:5:default');
+    });
+    const second = epoch();
+    expect(second).toBeGreaterThan(first);
+    act(() => {
+      result.current.side.open(BROWSER);
+    });
+    expect(epoch()).toBeGreaterThan(second);
+    act(() => {
+      result.current.side.autoOpen({ kind: 'browser', session: 'bank' }, 'c1:9:bank');
+    });
+    expect(result.current.side.tenant).toMatchObject({ kind: 'browser', session: 'bank' });
+  });
+
+  it('an invisible browser neither blocks auto-open nor reads as shown', async () => {
+    desktop = false;
+    const { result } = renderHook(() => useSlot());
+    act(() => {
+      result.current.side.open(BROWSER);
+    });
+    await waitFor(() => {
+      expect(result.current.side.browser.shownSession).toBe('default');
+    });
+    act(() => {
+      result.current.surfaces.closeOverlay('explicit');
+    });
+    expect(result.current.side.tenant?.kind).toBe('browser');
+    expect(result.current.side.browser.shownSession).toBeNull();
+    act(() => {
+      result.current.side.autoOpen(BROWSER, 'c1:7:default');
+    });
+    await waitFor(() => {
+      expect(result.current.side.browser.shownSession).toBe('default');
+    });
+  });
+
+  it('keeps its callbacks stable across renders', () => {
+    const { result, rerender } = renderHook(() => useSlot());
+    const before = result.current.side;
+    rerender();
+    const { open, close, autoOpen, toggleList } = result.current.side;
+    expect([open, close, autoOpen, toggleList]).toEqual([
+      before.open,
+      before.close,
+      before.autoOpen,
+      before.toggleList,
+    ]);
+    expect(open).toBe(before.open);
+    expect(close).toBe(before.close);
   });
 
   it('auto-opens once per once-key', () => {
@@ -188,7 +254,7 @@ describe('useSidePanel', () => {
     act(() => {
       result.current.side.autoOpen(BROWSER, 'c1:4:default');
     });
-    expect(result.current.side.tenant).toEqual(BROWSER);
+    expect(result.current.side.tenant).toMatchObject(BROWSER);
     act(() => {
       result.current.side.close();
     });
@@ -200,7 +266,7 @@ describe('useSidePanel', () => {
     act(() => {
       result.current.side.autoOpen(BROWSER, 'c1:9:default');
     });
-    expect(result.current.side.tenant).toEqual(BROWSER);
+    expect(result.current.side.tenant).toMatchObject(BROWSER);
   });
 
   it('never persists the browser tenant', async () => {
@@ -227,7 +293,7 @@ describe('useSidePanel', () => {
     act(() => {
       result.current.side.open(BROWSER);
     });
-    expect(result.current.side.tenant).toEqual(BROWSER);
+    expect(result.current.side.tenant).toMatchObject(BROWSER);
 
     rerender({ conversationId: 'thread-b' });
 

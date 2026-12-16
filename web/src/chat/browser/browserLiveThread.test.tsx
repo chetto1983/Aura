@@ -111,7 +111,9 @@ describe('browser card in the thread', () => {
       </SidePanelContext.Provider>,
     );
     await screen.findByText('Open. Sign in when you are ready.');
-    expect(screen.getByRole('button', { name: 'Open on the right' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Shown on the right' }).hasAttribute('disabled'),
+    ).toBe(false);
     expect(screen.queryByRole('button', { name: 'Open' })).toBeNull();
   });
 
@@ -226,7 +228,7 @@ describe('browser card in the thread', () => {
     ]);
     renderChat(<ExternalStoreChat threadId="conv-1" />);
     await screen.findByText('You are welcome.');
-    expect(screen.queryByRole('region', { name: 'Live browser' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Browser session' })).toBeNull();
     expect(FakeEventSource.opened).toEqual([]);
   });
 });

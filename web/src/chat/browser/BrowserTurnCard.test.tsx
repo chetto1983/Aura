@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../i18n/i18n';
 import { SidePanelContext, type SidePanelBrowser } from '../../shell/sidePanelContext';
@@ -51,6 +51,22 @@ describe('BrowserTurnCard auto-open', () => {
     render(card(slot, { ...BASE, session: 'default', step: OPEN_STEP }));
     expect(slot.autoOpenBrowser).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Open' })).toBeTruthy();
+  });
+});
+
+describe('BrowserTurnCard button', () => {
+  it('stays enabled while the panel shows the session, and a click opens it again', () => {
+    const slot = { ...slotSpies(), shownSession: 'default' };
+    render(card(slot, { ...BASE, session: 'default', step: OPEN_STEP }));
+    const button = screen.getByRole('button', { name: 'Shown on the right' });
+    expect(button.hasAttribute('disabled')).toBe(false);
+    fireEvent.click(button);
+    expect(slot.openBrowser).toHaveBeenCalledExactlyOnceWith('default');
+  });
+
+  it('titles the card with the session when no site is known', () => {
+    render(card(slotSpies(), { turnStart: 1, site: '', session: 'bank', step: OPEN_STEP }));
+    expect(screen.getByText('bank')).toBeTruthy();
   });
 });
 

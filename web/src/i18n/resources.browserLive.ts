@@ -6,7 +6,7 @@ export const browserLiveEn = {
     card: {
       label: 'Browser session',
       open: 'Open',
-      shown: 'Open on the right',
+      shown: 'Shown on the right',
       ended: 'Browser closed',
       failed: 'Browser step failed',
     },

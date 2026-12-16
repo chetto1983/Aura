@@ -1,8 +1,7 @@
 import { useCallback, useState } from 'react';
 
 // 37F plan 14 — the share modal state seam, extracted from AppShell.tsx so the shell stays under
-// the 600-LOC cap (refactor-on-touch), mirroring useSidePanel.ts's stated reason for
-// existing. The presentational piece lives in ./ShareShell.
+// the 600-LOC cap (refactor-on-touch). The presentational piece lives in ./ShareShell.
 //
 // Deliberately NOT copied from useSidePanel: its browser-storage persistence block and the
 // desktop/mobile split. A share modal is not a persisted panel — persisting the open flag would

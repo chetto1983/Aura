@@ -44,7 +44,7 @@ export interface TurnBrowser {
   /** Hostname of the last `open` call's url, else ''. */
   readonly site: string;
   /** The turn's last browser call, running included. */
-  readonly step: TurnBrowserStep | null;
+  readonly step: TurnBrowserStep;
 }
 
 /**
@@ -60,9 +60,14 @@ export function turnBrowser(messages: readonly TurnMessage[]): TurnBrowser | nul
   const parts = messages
     .slice(turnStart)
     .flatMap((message) => (Array.isArray(message.content) ? (message.content as unknown[]) : []));
-  const step = lastStep(parts);
-  if (step === null) return null;
-  return { session: lastBrowserSession(parts), turnStart, site: lastOpenSite(parts), step };
+  const last = lastBrowserCall(parts);
+  if (last === null) return null;
+  return {
+    session: lastBrowserSession(parts),
+    turnStart,
+    site: lastOpenSite(parts),
+    step: stepOf(last),
+  };
 }
 
 /** The turn's last browser tool call that `accept` takes, whatever its state. */
@@ -78,9 +83,7 @@ function lastBrowserCall(
   return null;
 }
 
-function lastStep(content: readonly unknown[]): TurnBrowserStep | null {
-  const part = lastBrowserCall(content);
-  if (part === null) return null;
+function stepOf(part: ToolCallPart): TurnBrowserStep {
   const toolName = part.toolName as string;
   const settled = typeof part.result === 'string';
   return {

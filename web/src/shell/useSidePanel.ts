@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { SidePanelBrowser } from './sidePanelContext';
 import type { CloseIntent, SurfaceRestore } from './useSurfaceRestore';
 
 // The slot after the chat holds one tenant at a time: the artifact list, a worker or the agent's
@@ -8,7 +9,19 @@ import type { CloseIntent, SurfaceRestore } from './useSurfaceRestore';
 export type SidePanelTenant =
   | { readonly kind: 'list' }
   | { readonly kind: 'worker'; readonly childId: string }
-  | { readonly kind: 'browser'; readonly session: string };
+  | { readonly kind: 'browser'; readonly session: string; readonly epoch: number };
+
+/**
+ * What a caller asks to show. A browser's epoch is the slot's own: every open bumps it, so the
+ * view mounts afresh even for the session it already shows (a view that ended stays dead until
+ * something remounts it).
+ */
+export type SidePanelRequest =
+  | Exclude<SidePanelTenant, { kind: 'browser' }>
+  | {
+      readonly kind: 'browser';
+      readonly session: string;
+    };
 
 export const SIDE_PANEL_IDS = {
   list: 'chat-artifacts',
@@ -31,11 +44,13 @@ export interface SidePanelState {
   /** The desktop ResizablePanel is mounted. */
   readonly panelMounted: boolean;
   readonly panelIds: readonly string[];
-  readonly open: (tenant: SidePanelTenant) => void;
-  /** Takes an empty slot or the list, never a worker or a browser; once per `onceKey`. */
-  readonly autoOpen: (tenant: SidePanelTenant, onceKey?: string) => void;
+  readonly open: (request: SidePanelRequest) => void;
+  /** Takes an empty slot or the list; a browser also replaces or re-keys a browser. Once per `onceKey`. */
+  readonly autoOpen: (request: SidePanelRequest, onceKey?: string) => void;
   readonly toggleList: () => void;
   readonly close: (intent?: CloseIntent) => void;
+  /** What the chat's browser card needs of the slot. */
+  readonly browser: SidePanelBrowser;
 }
 
 // What the slot holds. `ownerId` is the conversation a worker belongs to: it stays when the
@@ -45,6 +60,7 @@ interface Slot {
   readonly tenant: SidePanelTenant | null;
   readonly ownerId: string;
   readonly resetCount: number;
+  readonly browserEpoch: number;
 }
 
 function useIsDesktop(): boolean {
@@ -130,12 +146,16 @@ function followConversation(slot: Slot, conversationId: string): Slot {
     tenant: drop ? null : tenant,
     ownerId: slot.ownerId,
     resetCount: slot.resetCount + (drop ? 1 : 0),
+    browserEpoch: slot.browserEpoch,
   };
 }
 
 function initialSlot(conversationId: string): Slot {
   const stored = readStored();
-  return followConversation({ ...stored, conversationId: '', resetCount: 0 }, conversationId);
+  return followConversation(
+    { ...stored, conversationId: '', resetCount: 0, browserEpoch: 0 },
+    conversationId,
+  );
 }
 
 // A worker is shown only under the conversation it belongs to; until the conversation is known
@@ -163,6 +183,7 @@ export function useSidePanel(
     setSlot(slot);
   }
   const tenant = shownTenant(slot, conversationId);
+  const active = tenant !== null && (isDesktop || overlayOpen);
 
   const tenantRef = useRef(tenant);
   useEffect(() => {
@@ -191,20 +212,24 @@ export function useSidePanel(
   }, [closeOverlay, isDesktop, overlayOpen, slot.resetCount]);
 
   const show = useCallback(
-    (next: SidePanelTenant) => {
-      setSlot((current) => ({
-        conversationId,
-        tenant: next,
-        ownerId: conversationId,
-        resetCount: current.resetCount,
-      }));
+    (next: SidePanelRequest) => {
+      setSlot((current) => {
+        const browserEpoch = current.browserEpoch + (next.kind === 'browser' ? 1 : 0);
+        return {
+          conversationId,
+          tenant: next.kind === 'browser' ? { ...next, epoch: browserEpoch } : next,
+          ownerId: conversationId,
+          resetCount: current.resetCount,
+          browserEpoch,
+        };
+      });
       if (!isDesktop && !overlayOpen) openOverlay();
     },
     [conversationId, isDesktop, openOverlay, overlayOpen],
   );
 
   const open = useCallback(
-    (next: SidePanelTenant) => {
+    (next: SidePanelRequest) => {
       if (next.kind === 'worker' && (next.childId.length === 0 || conversationId.length === 0)) {
         return;
       }
@@ -215,13 +240,15 @@ export function useSidePanel(
   );
 
   const autoOpen = useCallback(
-    (next: SidePanelTenant, onceKey?: string) => {
+    (next: SidePanelRequest, onceKey?: string) => {
       if (onceKey !== undefined) {
         if (onceKeys.current.has(onceKey)) return;
         onceKeys.current.add(onceKey);
       }
       const held = tenantRef.current;
-      if (held === null || held.kind === 'list') open(next);
+      const blocked =
+        held?.kind === 'worker' || (held?.kind === 'browser' && next.kind !== 'browser');
+      if (!blocked) open(next);
     },
     [open],
   );
@@ -234,12 +261,25 @@ export function useSidePanel(
     [closeOverlay, conversationId, isDesktop, overlayOpen],
   );
 
-  const active = tenant !== null && (isDesktop || overlayOpen);
   const listShown = tenant?.kind === 'list' && active;
   const toggleList = useCallback(() => {
     if (listShown) close();
     else open({ kind: 'list' });
   }, [close, listShown, open]);
+
+  const browserSession = tenant?.kind === 'browser' && active ? tenant.session : null;
+  const browser = useMemo<SidePanelBrowser>(
+    () => ({
+      shownSession: browserSession,
+      openBrowser: (session) => {
+        open({ kind: 'browser', session });
+      },
+      autoOpenBrowser: (session, onceKey) => {
+        autoOpen({ kind: 'browser', session }, onceKey);
+      },
+    }),
+    [autoOpen, browserSession, open],
+  );
 
   const panelMounted = isDesktop && tenant !== null;
   return {
@@ -252,5 +292,6 @@ export function useSidePanel(
     autoOpen,
     toggleList,
     close,
+    browser,
   };
 }

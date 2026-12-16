@@ -27,7 +27,7 @@ export function BrowserTurnCard({
     if (running && session !== null)
       autoOpenBrowser?.(session, `${conversationId}:${String(turnStart)}:${session}`);
   }, [autoOpenBrowser, conversationId, running, session, turnStart]);
-  const stopped = session === null && step?.running !== true;
+  const stopped = session === null && !step.running;
 
   return (
     <section
@@ -36,17 +36,17 @@ export function BrowserTurnCard({
     >
       <Globe aria-hidden="true" className="size-4 shrink-0 text-text-muted" />
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-sm text-text">{site || t('browserLive.card.label')}</span>
-        {step === null ? null : (
-          <span className="truncate text-xs text-text-muted">
-            {step.summary === '' ? step.verb : `${step.verb} · ${step.summary}`}
-          </span>
-        )}
+        <span className="truncate text-sm text-text">
+          {site || (session ?? t('browserLive.card.label'))}
+        </span>
+        <span className="truncate text-xs text-text-muted">
+          {step.summary === '' ? step.verb : `${step.verb} · ${step.summary}`}
+        </span>
       </span>
       {stopped ? (
         <span className="flex shrink-0 items-center gap-1.5 text-xs text-text-muted">
           <span aria-hidden className="size-2 rounded-full bg-text-muted" />
-          {t(step?.failed === true ? 'browserLive.card.failed' : 'browserLive.card.ended')}
+          {t(step.failed ? 'browserLive.card.failed' : 'browserLive.card.ended')}
         </span>
       ) : null}
       {session === null ? null : slot === null ? (
@@ -60,7 +60,6 @@ export function BrowserTurnCard({
           type="button"
           variant="outline"
           size="sm"
-          disabled={slot.shownSession === session}
           onClick={() => {
             slot.openBrowser(session);
           }}
