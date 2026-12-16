@@ -83,7 +83,8 @@ PY
 # with one it must drive Chromium, keep its state on the workspace volume and write no key file.
 # The page must not see an automated browser, since Google refuses sign-in to one, and Chrome
 # must not sign itself in to the account logged into on the web (both in the Dockerfile). A
-# session's cookies must outlast its browser, in the state agent-browser restores, on /workspace.
+# session's cookies must outlast its browser, in the state agent-browser restores for that session
+# alone, on /workspace.
 docker run --rm --network none --entrypoint bash "$img" -c '
 set -eE
 trap "echo \"FAIL: agent-browser step exited \$?: \$BASH_COMMAND\" >&2" ERR
@@ -116,12 +117,15 @@ agent-browser close >/dev/null
 python3 -m http.server 8765 --bind 127.0.0.1 --directory /tmp >/dev/null 2>&1 &
 for _ in 1 2 3 4 5 6 7 8 9 10; do curl -so /dev/null http://127.0.0.1:8765/ && break; sleep 0.5; done
 curl -so /dev/null http://127.0.0.1:8765/ || { echo "FAIL: the local page server never answered on 127.0.0.1:8765" >&2; exit 1; }
-agent-browser --session kept open http://127.0.0.1:8765/ >/dev/null
-agent-browser --session kept eval "document.cookie=\"probe=kept; max-age=86400; path=/\"" >/dev/null
-closed kept
-agent-browser --session kept open http://127.0.0.1:8765/ >/dev/null
-agent-browser --session kept eval document.cookie | grep -qx "\"probe=kept\"" || { echo "FAIL: a session lost its cookie when its browser restarted" >&2; exit 1; }
-[ -f /workspace/.agent-browser-home/.agent-browser/sessions/v2@.aura.kept.json.enc ] || { echo "FAIL: the session state is not on /workspace" >&2; exit 1; }
+for s in kept other; do
+  agent-browser --session $s --restore open http://127.0.0.1:8765/ >/dev/null
+  agent-browser --session $s --restore eval "document.cookie=\"probe=$s; max-age=86400; path=/\"" >/dev/null
+  sleep 3
+done
+closed kept; closed other
+agent-browser --session kept --restore open http://127.0.0.1:8765/ >/dev/null
+agent-browser --session kept --restore eval document.cookie | grep -qx "\"probe=kept\"" || { echo "FAIL: a session lost its own cookie when its browser restarted" >&2; exit 1; }
+[ -f /workspace/.agent-browser-home/.agent-browser/sessions/v2@.kept.kept.json.enc ] || { echo "FAIL: the session state is not on /workspace" >&2; exit 1; }
 agent-browser --session kept close >/dev/null
 '
 echo "ok: agent-browser refuses without the Aura key, and with it runs Chromium offline without announcing automation or signing Chrome in, and keeps a session's cookies across restarts"

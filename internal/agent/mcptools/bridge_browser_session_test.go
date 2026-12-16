@@ -15,7 +15,7 @@ import (
 
 func TestWithBrowserSessionNamesEveryCallsSession(t *testing.T) {
 	named := func(session string) map[string]any {
-		return map[string]any{"session": session}
+		return map[string]any{"session": session, "restore": true}
 	}
 	cases := []struct {
 		name string
@@ -25,7 +25,7 @@ func TestWithBrowserSessionNamesEveryCallsSession(t *testing.T) {
 		{"no args drive the default session", nil, named("default")},
 		{"a null session is no session", map[string]any{"session": nil}, named("default")},
 		{"a named session keeps its other args", map[string]any{"session": "bank", "url": "https://bank.example/"},
-			map[string]any{"session": "bank", "url": "https://bank.example/"}},
+			map[string]any{"session": "bank", "url": "https://bank.example/", "restore": true}},
 		{"48 characters is the longest name", map[string]any{"session": strings.Repeat("a", 48)}, named(strings.Repeat("a", 48))},
 	}
 	for _, c := range cases {
@@ -51,20 +51,12 @@ func TestWithBrowserSessionLeavesTheCallersArgsAlone(t *testing.T) {
 	}
 }
 
-func TestWithBrowserSessionRefusesBadNamesAndExtraArgs(t *testing.T) {
+func TestWithBrowserSessionRefusesBadNames(t *testing.T) {
 	for name, args := range map[string]map[string]any{
-		"a path in the name":        {"session": "../etc"},
-		"an empty name":             {"session": ""},
-		"a 49-character name":       {"session": strings.Repeat("a", 49)},
-		"a name that is no string":  {"session": 7},
-		"extraArgs that are a line": {"extraArgs": "--headed"},
-		"extraArgs with a number":   {"extraArgs": []any{1}},
-		"arbitrary launch flag":     {"extraArgs": []any{"--headed"}},
-		"state export flag":         {"extraArgs": []any{"--state", "/tmp/state"}},
-		"empty CLI option list":     {"extraArgs": []any{}},
-		"null CLI option list":      {"extraArgs": nil},
-		"the model's own profile":   {"extraArgs": []any{"--profile", "/tmp/x"}},
-		"the model's profile, =":    {"extraArgs": []any{"--profile=/tmp/x"}},
+		"a path in the name":       {"session": "../etc"},
+		"an empty name":            {"session": ""},
+		"a 49-character name":      {"session": strings.Repeat("a", 49)},
+		"a name that is no string": {"session": 7},
 	} {
 		if got, err := withBrowserSession(args); err == nil {
 			t.Errorf("%s: accepted as %v", name, got)
@@ -138,12 +130,15 @@ func TestBrowserRecipeCallsReachTheBoxWithTheirSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]any{"script": "document.title", "session": "default"}
+	want := map[string]any{"script": "document.title", "session": "default", "restore": true}
 	if !reflect.DeepEqual(seen, want) {
 		t.Fatalf("the box saw %v, want %v", seen, want)
 	}
 	if _, err := call(`{"session":"../etc"}`); err == nil || !strings.Contains(err.Error(), "browser session") {
 		t.Fatalf("a path as session = %v, want the bridge to refuse it", err)
+	}
+	if _, err := call(`{"script":"1","restore":"shared"}`); err == nil {
+		t.Fatal("the model chose the restore key, want the bridge to refuse it")
 	}
 }
 

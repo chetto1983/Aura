@@ -1,7 +1,6 @@
 package mcptools
 
 import (
-	"errors"
 	"fmt"
 	"maps"
 
@@ -12,15 +11,13 @@ import (
 const browserDefaultSession = "default"
 
 // withBrowserSession names the session of an agent-browser call, `default` when the call names
-// none, and refuses a name that is not one. The session is what keeps a login: the box's entry
-// point gives `agent-browser mcp` a restore key, so each session saves and reloads its own cookies
-// and storage on the workspace volume (prd.md §12, 2026-12-16). extraArgs are refused because they
-// carry launch flags that would relaunch the browser, and agent-browser itself refuses the ones that
-// change file, network or policy access.
+// none, refuses a name that is not one, and asks for the session's saved state. `restore: true`
+// keys the state by the session's own name, so each session saves to and loads from its own
+// encrypted file on the workspace volume. One key shared by every session would load whichever
+// session saved last (prd.md §12, 2026-12-16). Every call carries it, so no call launches the
+// session's browser with other settings. The model sets neither: validateBrowserArguments refuses
+// `restore` and `extraArgs`.
 func withBrowserSession(args map[string]any) (map[string]any, error) {
-	if _, supplied := args["extraArgs"]; supplied {
-		return nil, errors.New("browser extraArgs are not accepted; use typed tool arguments")
-	}
 	session := browserDefaultSession
 	if raw := args["session"]; raw != nil {
 		name, ok := raw.(string)
@@ -34,5 +31,6 @@ func withBrowserSession(args map[string]any) (map[string]any, error) {
 		out = map[string]any{}
 	}
 	out["session"] = session
+	out["restore"] = true
 	return out, nil
 }

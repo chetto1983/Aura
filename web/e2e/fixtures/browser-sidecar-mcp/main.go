@@ -183,7 +183,7 @@ func run(o options) error {
 	if err != nil || len(manifest.Tools) != 29 || manifest.NextCursor != "" {
 		return errors.New("MCP inventory differs from pinned 29-tool core profile")
 	}
-	argsMap := map[string]any{"session": o.session, "extraArgs": []string{"--profile", "~/profiles/" + o.session}}
+	argsMap := map[string]any{"session": o.session, "restore": true}
 	if o.mode == "close" {
 		return call(ctx, session, "agent_browser_close", argsMap)
 	}
@@ -199,7 +199,7 @@ func run(o options) error {
 }
 
 func googleBaseline(ctx context.Context, client *sdkmcp.ClientSession, name string) error {
-	args := map[string]any{"session": name, "extraArgs": []string{"--profile", "~/profiles/" + name}, "url": "https://www.youtube.com/"}
+	args := map[string]any{"session": name, "restore": true, "url": "https://www.youtube.com/"}
 	result, err := client.CallTool(ctx, &sdkmcp.CallToolParams{Name: "agent_browser_open", Arguments: args})
 	if err != nil || result == nil || result.IsError {
 		return errors.New("baseline navigation to Google failed (content withheld)")

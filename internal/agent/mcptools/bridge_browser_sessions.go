@@ -123,7 +123,7 @@ func browserOpenRule(policy bridgePolicy, tool, name string) string {
 	}
 	return fmt.Sprintf("\n\nEach session is its own Chromium in your sandbox, about 200 processes and up to 900 MB. "+
 		"Aura keeps %d open, and a session past them closes the one used least recently. Reuse the site's session "+
-		"name, and call %s with it when the site is done: its profile keeps the login for the next open.",
+		"name, and call %s with it when the site is done: its saved state keeps the login for the next open.",
 		maxOpenBrowsers, browserCloseName(name))
 }
 

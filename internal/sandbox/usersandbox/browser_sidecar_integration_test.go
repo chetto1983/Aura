@@ -126,7 +126,7 @@ func TestBrowserSidecarLazyIsolationPersistenceAndPurge(t *testing.T) {
 	if strings.TrimSpace(mode) != "600" {
 		t.Fatalf("browser key mode %q", mode)
 	}
-	requireSidecarCommand(t, cli, browser, "mkdir -p /workspace/.agent-browser-home/.agent-browser/sessions; printf synthetic-login > /workspace/.agent-browser-home/.agent-browser/sessions/v2@.aura.test.json.enc; printf browser-only > /workspace/browser-marker")
+	requireSidecarCommand(t, cli, browser, "mkdir -p /workspace/.agent-browser-home/.agent-browser/sessions; printf synthetic-login > /workspace/.agent-browser-home/.agent-browser/sessions/v2@.test.test.json.enc; printf browser-only > /workspace/browser-marker")
 	requireSidecarCommand(t, cli, shell, "test ! -e /workspace/browser-marker; test ! -e /run/aura/agent-browser.key; test ! -e /var/run/docker.sock; test -z \"$(find /workspace -name Cookies -o -name 'Login Data' -o -name '*.json.enc')\"; ! grep -q aura-browser- /proc/self/mountinfo")
 	process, err := backend.ExecStream(ctx, browser, ExecRequest{Command: "exec sleep 19999"}, nil, io.Discard)
 	if err != nil {
@@ -151,7 +151,7 @@ func TestBrowserSidecarLazyIsolationPersistenceAndPurge(t *testing.T) {
 	if resumed.ContainerID != browser.ContainerID {
 		t.Fatal("browser was recreated instead of resumed")
 	}
-	if body := requireSidecarCommand(t, cli, resumed, "cat /workspace/.agent-browser-home/.agent-browser/sessions/v2@.aura.test.json.enc"); body != "synthetic-login" {
+	if body := requireSidecarCommand(t, cli, resumed, "cat /workspace/.agent-browser-home/.agent-browser/sessions/v2@.test.test.json.enc"); body != "synthetic-login" {
 		t.Fatal("synthetic login did not survive stop/start")
 	}
 	if err := router.Destroy(ctx, id); err != nil {
