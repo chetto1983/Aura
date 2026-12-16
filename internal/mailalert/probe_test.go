@@ -1,0 +1,122 @@
+package mailalert
+
+import (
+	"context"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+)
+
+func manyMails(now time.Time, n int) []map[string]any {
+	rows := make([]map[string]any, n)
+	for i := range rows {
+		rows[i] = row(strconv.Itoa(i+1), "a1", "x@y.it", now.Add(-time.Duration(i+1)*time.Hour))
+	}
+	return rows
+}
+
+func TestProbeWindowHoldsTheLast200(t *testing.T) {
+	noSettle(t)
+	now := fixedNow()
+	g := twoAccounts()
+	g.inbox["a1"] = manyMails(now, 250)
+	p, err := RunProbe(context.Background(), g, now, 200)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.WindowMails != 200 || p.Accounts != 2 {
+		t.Fatalf("probe = %+v", p)
+	}
+	if want := now.Add(-200 * time.Hour); !p.WindowFrom.Equal(want) {
+		t.Fatalf("WindowFrom = %v, want %v", p.WindowFrom, want)
+	}
+	if want := now.Add(-time.Hour); !p.WindowTo.Equal(want) {
+		t.Fatalf("WindowTo = %v, want %v", p.WindowTo, want)
+	}
+	if p.Inbox2d != 48 || !p.StableIDs || g.syncs != 1 {
+		t.Fatalf("inbox2d %d, stable %v, syncs %d", p.Inbox2d, p.StableIDs, g.syncs)
+	}
+}
+
+func TestProbeBoundaryWindows(t *testing.T) {
+	noSettle(t)
+	now := fixedNow()
+	for _, n := range []int{0, 200} {
+		g := twoAccounts()
+		g.inbox["a1"] = manyMails(now, n)
+		p, err := RunProbe(context.Background(), g, now, 200)
+		if err != nil || p.WindowMails != n {
+			t.Fatalf("n=%d: %+v, %v", n, p, err)
+		}
+		if n == 0 && (p.StableIDs || !p.WindowFrom.IsZero()) {
+			t.Fatalf("an empty window proves nothing: %+v", p)
+		}
+	}
+	if _, err := RunProbe(context.Background(), twoAccounts(), now, 0); err == nil {
+		t.Fatal("a zero window must be an error")
+	}
+}
+
+func TestProbeSignalsAndFailingKinds(t *testing.T) {
+	noSettle(t)
+	now := fixedNow()
+	g := twoAccounts()
+	g.inbox["a1"] = []map[string]any{
+		row("1", "a1", "ada@x.it", now.Add(-time.Hour), "important"),
+		row("2", "a1", "bob@x.it", now.Add(-2*time.Hour)),
+	}
+	g.failList = map[string]bool{"a2": true}
+	g.all = g.inbox["a1"]
+	g.read = map[string]map[string]any{
+		"1": {"id": "1", "in_reply_to": "<p@x>", "internet_message_id": "<m@x>", "format": "text", "body": ""},
+		"2": {"id": "2", "format": "text", "body": ""},
+	}
+	g.sent = []map[string]any{}
+	p, err := RunProbe(context.Background(), g, now, 200)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !p.HasThreadID || p.HasBulk || !p.TagFilter {
+		t.Fatalf("probe = %+v", p)
+	}
+	if p.SentSearch {
+		t.Fatal("account a2 has no Sent folder, so the Sent search cannot be claimed")
+	}
+	if len(p.Failing) != 1 || p.Failing[0] != "outlook" {
+		t.Fatalf("failing = %v", p.Failing)
+	}
+}
+
+type renumbering struct{ *fakeGofer }
+
+func (r *renumbering) Call(ctx context.Context, tool string, args map[string]any) (string, error) {
+	if tool == "sync_accounts" {
+		for _, m := range r.inbox["a1"] {
+			m["id"] = "re-" + m["id"].(string)
+		}
+	}
+	return r.fakeGofer.Call(ctx, tool, args)
+}
+
+func TestProbeStableIDsFalseWhenAnIdMoves(t *testing.T) {
+	noSettle(t)
+	now := fixedNow()
+	g := twoAccounts()
+	g.inbox["a1"] = manyMails(now, 5)
+	p, err := RunProbe(context.Background(), &renumbering{fakeGofer: g}, now, 200)
+	if err != nil || p.StableIDs {
+		t.Fatalf("ids changed across the sync but StableIDs = %v, err %v", p.StableIDs, err)
+	}
+}
+
+func TestProbeTextHoldsNoMail(t *testing.T) {
+	p := Probe{Accounts: 2, WindowMails: 3, Failing: []string{"gmail"}, WindowFrom: fixedNow()}
+	var b strings.Builder
+	p.WriteText(&b)
+	for _, want := range []string{"accounts: 2", "window_from: 2026-12-16", "window_to: none", "failing: gmail"} {
+		if !strings.Contains(b.String(), want) {
+			t.Fatalf("missing %q in %q", want, b.String())
+		}
+	}
+}

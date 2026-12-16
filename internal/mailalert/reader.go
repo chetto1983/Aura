@@ -1,0 +1,323 @@
+// Package mailalert reads the identity's mail through Gofer's MCP tools on the `mail` mount.
+// Every shape below is the fork's own (internal/handler/mcp_tools_read.go, branch aura): a
+// message row carries its tags and a thread count but no thread id, and no tool lists by tag, so
+// Tagged filters the rows' own tag lists.
+package mailalert
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/mail"
+	"sort"
+	"strings"
+	"time"
+)
+
+// Caller makes one call on the identity's `mail` session and returns the tool's text (JSON).
+type Caller interface {
+	Call(ctx context.Context, tool string, args map[string]any) (string, error)
+}
+
+// Mail is one message as the alert pipeline needs it. From is the lower-cased bare address.
+// ThreadID and Bulk stay empty: Gofer's list rows carry neither (Probe says whether read_message does).
+type Mail struct {
+	Account, ID, ThreadID, From string
+	Received                    time.Time
+	Inbox, Bulk                 bool
+	Tags                        []string
+}
+
+// AccountError is one account that could not be read. Kind is its provider, never its address.
+type AccountError struct {
+	Kind string
+	Err  error
+}
+
+func (e AccountError) Error() string { return fmt.Sprintf("%s account: %v", e.Kind, e.Err) }
+
+const (
+	pageLimit = 100
+	// maxPages bounds one read: 5000 rows. A longer one is an error, never a silent cut.
+	maxPages = 50
+	// dayFilterSlack widens Gofer's date-only filters, which count days in the user's timezone.
+	dayFilterSlack = 24 * time.Hour
+	dateLayout     = "2006-01-02"
+)
+
+type wireAddress struct {
+	Name  string `json:"name"`
+	Email string `json:"email"`
+}
+
+type wireMessage struct {
+	ID        string        `json:"id"`
+	AccountID string        `json:"account_id"`
+	FolderID  string        `json:"folder_id"`
+	Date      string        `json:"date"`
+	From      wireAddress   `json:"from"`
+	To        []wireAddress `json:"to"`
+	Tags      []string      `json:"tags"`
+}
+
+type wirePage struct {
+	Messages   []wireMessage `json:"messages"`
+	NextOffset int           `json:"next_offset"`
+}
+
+type wireAccount struct {
+	ID        string `json:"id"`
+	Provider  string `json:"provider"`
+	MailSync  bool   `json:"mail_sync"`
+	SyncError string `json:"sync_error"`
+}
+
+type wireFolder struct {
+	ID        string `json:"id"`
+	AccountID string `json:"account_id"`
+	Role      string `json:"role"`
+}
+
+func call(ctx context.Context, c Caller, tool string, args map[string]any, out any) error {
+	text, err := c.Call(ctx, tool, args)
+	if err != nil {
+		return fmt.Errorf("%s: %w", tool, err)
+	}
+	if err := json.Unmarshal([]byte(text), out); err != nil {
+		return fmt.Errorf("%s: unreadable answer: %w", tool, err)
+	}
+	return nil
+}
+
+func mailAccounts(ctx context.Context, c Caller) ([]wireAccount, error) {
+	var answer struct {
+		Accounts []wireAccount `json:"accounts"`
+	}
+	if err := call(ctx, c, "list_accounts", map[string]any{}, &answer); err != nil {
+		return nil, err
+	}
+	var out []wireAccount
+	for _, a := range answer.Accounts {
+		if a.MailSync {
+			out = append(out, a)
+		}
+	}
+	return out, nil
+}
+
+func foldersWithRole(ctx context.Context, c Caller, role string) ([]wireFolder, error) {
+	var answer struct {
+		Folders []wireFolder `json:"folders"`
+	}
+	if err := call(ctx, c, "list_folders", map[string]any{}, &answer); err != nil {
+		return nil, err
+	}
+	var out []wireFolder
+	for _, f := range answer.Folders {
+		if f.Role == role {
+			out = append(out, f)
+		}
+	}
+	return out, nil
+}
+
+// bareAddress is the lower-cased address of "Ada <ADA@x.it>" or "ADA@x.it".
+func bareAddress(s string) string {
+	if parsed, err := mail.ParseAddress(strings.TrimSpace(s)); err == nil {
+		return strings.ToLower(parsed.Address)
+	}
+	return strings.ToLower(strings.TrimSpace(s))
+}
+
+func toMail(m wireMessage, inbox bool) (Mail, error) {
+	received, err := time.Parse(time.RFC3339, m.Date)
+	if err != nil {
+		return Mail{}, fmt.Errorf("a message with the date %q: %w", m.Date, err)
+	}
+	return Mail{
+		Account: m.AccountID, ID: m.ID, From: bareAddress(m.From.Email),
+		Received: received, Inbox: inbox, Tags: m.Tags,
+	}, nil
+}
+
+// readPages calls tool page after page, newest first, and hands each row to visit until it says stop.
+func readPages(ctx context.Context, c Caller, tool string, args map[string]any, visit func(wireMessage) (more bool, err error)) error {
+	args["limit"] = pageLimit
+	offset := 0
+	for range maxPages {
+		args["offset"] = offset
+		var page wirePage
+		if err := call(ctx, c, tool, args, &page); err != nil {
+			return err
+		}
+		for _, m := range page.Messages {
+			more, err := visit(m)
+			if err != nil || !more {
+				return err
+			}
+		}
+		if page.NextOffset <= offset {
+			return nil
+		}
+		offset = page.NextOffset
+	}
+	return fmt.Errorf("%s: more than %d pages", tool, maxPages)
+}
+
+// inboxOf reads one account's inbox, newest first, until visit stops it.
+func inboxOf(ctx context.Context, c Caller, account, after string, visit func(Mail) bool) error {
+	args := map[string]any{"folder_id": "inbox", "account_id": account, "by_message": true}
+	if after != "" {
+		args["after"] = after
+	}
+	return readPages(ctx, c, "list_messages", args, func(m wireMessage) (bool, error) {
+		got, err := toMail(m, true)
+		if err != nil {
+			return false, err
+		}
+		return visit(got), nil
+	})
+}
+
+// eachAccount runs read on every mail account. An account that cannot be read, or that Gofer
+// says failed its last sync, is one AccountError: its mail is stale, not absent.
+func eachAccount(ctx context.Context, c Caller, read func(wireAccount) ([]Mail, error)) ([]Mail, []AccountError, error) {
+	accounts, err := mailAccounts(ctx, c)
+	if err != nil {
+		return nil, nil, err
+	}
+	var mails []Mail
+	var failed []AccountError
+	for _, a := range accounts {
+		if a.SyncError != "" {
+			failed = append(failed, AccountError{Kind: a.Provider, Err: errors.New("its last sync failed")})
+			continue
+		}
+		got, err := read(a)
+		if err != nil {
+			failed = append(failed, AccountError{Kind: a.Provider, Err: err})
+			continue
+		}
+		mails = append(mails, got...)
+	}
+	newestFirst(mails)
+	return mails, failed, nil
+}
+
+func newestFirst(mails []Mail) {
+	sort.SliceStable(mails, func(i, j int) bool {
+		if !mails[i].Received.Equal(mails[j].Received) {
+			return mails[i].Received.After(mails[j].Received)
+		}
+		return mails[i].ID > mails[j].ID
+	})
+}
+
+// Inbox is every account's inbox mail received at or after since, newest first.
+func Inbox(ctx context.Context, c Caller, since time.Time) ([]Mail, []AccountError, error) {
+	after := since.Add(-dayFilterSlack).UTC().Format(dateLayout)
+	return eachAccount(ctx, c, func(a wireAccount) ([]Mail, error) {
+		var got []Mail
+		err := inboxOf(ctx, c, a.ID, after, func(m Mail) bool {
+			if !m.Received.Before(since) {
+				got = append(got, m)
+			}
+			return true
+		})
+		return got, err
+	})
+}
+
+// newest is the n newest inbox mails across the accounts, newest first.
+func newest(ctx context.Context, c Caller, n int) ([]Mail, []AccountError, error) {
+	mails, failed, err := eachAccount(ctx, c, func(a wireAccount) ([]Mail, error) {
+		var got []Mail
+		err := inboxOf(ctx, c, a.ID, "", func(m Mail) bool {
+			got = append(got, m)
+			return len(got) < n
+		})
+		return got, err
+	})
+	if len(mails) > n {
+		mails = mails[:n]
+	}
+	return mails, failed, err
+}
+
+// Tagged is the mail of every folder but Spam and Trash that carries tag, received in [from, to].
+// Gofer has no tag filter; the rows list their tags, so this reads the dates and filters.
+func Tagged(ctx context.Context, c Caller, tag string, from, to time.Time) ([]Mail, error) {
+	folders, err := foldersWithRole(ctx, c, "inbox")
+	if err != nil {
+		return nil, err
+	}
+	inboxes := map[string]bool{}
+	for _, f := range folders {
+		inboxes[f.ID] = true
+	}
+	args := map[string]any{
+		"folder_id": "all", "by_message": true,
+		"after":  from.Add(-dayFilterSlack).UTC().Format(dateLayout),
+		"before": to.Add(dayFilterSlack).UTC().Format(dateLayout),
+	}
+	var out []Mail
+	err = readPages(ctx, c, "list_messages", args, func(m wireMessage) (bool, error) {
+		if !hasTag(m.Tags, tag) {
+			return true, nil
+		}
+		got, err := toMail(m, inboxes[m.FolderID])
+		if err != nil {
+			return false, err
+		}
+		if !got.Received.Before(from) && !got.Received.After(to) {
+			out = append(out, got)
+		}
+		return true, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	newestFirst(out)
+	return out, nil
+}
+
+func hasTag(tags []string, tag string) bool {
+	for _, t := range tags {
+		if strings.EqualFold(t, tag) {
+			return true
+		}
+	}
+	return false
+}
+
+// WroteTo says whether a Sent folder of any account holds a mail to address.
+func WroteTo(ctx context.Context, c Caller, address string) (bool, error) {
+	bare := bareAddress(address)
+	if bare == "" {
+		return false, errors.New("no address to look for")
+	}
+	sent, err := foldersWithRole(ctx, c, "sent")
+	if err != nil {
+		return false, err
+	}
+	if len(sent) == 0 {
+		return false, errors.New("no account has a Sent folder")
+	}
+	ids := make([]string, 0, len(sent))
+	for _, f := range sent {
+		ids = append(ids, f.ID)
+	}
+	found := false
+	args := map[string]any{"to": bare, "folder_ids": ids}
+	err = readPages(ctx, c, "search_messages", args, func(m wireMessage) (bool, error) {
+		for _, to := range m.To {
+			if bareAddress(to.Email) == bare {
+				found = true
+				return false, nil
+			}
+		}
+		return true, nil
+	})
+	return found, err
+}
