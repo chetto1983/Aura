@@ -55,11 +55,13 @@ in a thread, and 5 carry a `list_id`.
 - **`tag_filter`: go.**
   - At the first run, `tag_filter: false` came with `tagged_rows: 0`: no mail carried a tag, so there
     was nothing to find.
-  - At 15:30 UTC the operator asked for the first `avviso` tags: the failed-run notifications from
-    GitHub and the mail from one named sender, since 2026-12-02. Aura's agent tagged them in the
-    cockpit with `mail__search_messages` and `mail__tag_messages`: 12 and 1. Gofer's store holds 13
-    `avviso` labels.
+  - At 15:30 UTC the operator asked for test tags: the failed-run notifications from GitHub and the
+    mail from one named sender, since 2026-12-02. Aura's agent tagged them in the cockpit with
+    `mail__search_messages` and `mail__tag_messages`: 12 and 1. Gofer's store holds 13 `avviso`
+    labels.
   - The probe, run again, read `tag_filter: true` and `tagged_rows: 13`.
+  - These were a test of the tagging, not the operator's marking, and they are removed before the
+    real marking.
 - **`has_thread_id: false`: a sampling artefact. Go, through `read_message`.**
   - `read_message` returns `in_reply_to` (fork, `mcp_tools_read.go`).
   - The probe sampled the 10 newest mails, and none of those is a reply. Across the window, 36 of

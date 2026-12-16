@@ -120,13 +120,12 @@ they do for every task. A tick:
    `handler/mcp_tools_read.go`), so the tick reads by date and drops ids already in the ledger.
 2. **Skip without a model.** Mail the operator sent, and mail not in an inbox (a Gofer rule moved
    it).
-   - **List mail is not skipped (measured 2026-12-16).** It is a context fact, `list_id`, which Gofer
-     returns from aura.13.
-   - **Why:** the operator's first 13 `avviso` tags were 12 GitHub notifications of failed runs and
-     one personal mail, and all 12 notifications carry a List-Id. Skipping list mail would have lost
-     12 of 13 alerts.
-   - **Not proven:** that list mail is rarely important for other senders. The measurement weighs
-     `list_id` with the other facts.
+   - **List mail: skip or weigh, decided by the measurement.** Gofer returns `list_id` from aura.13.
+     The measurement records it as a context fact, `List`, on every mail. The operator's real
+     marking then shows how many yeses carry it. If none or almost none do, list mail is skipped
+     before the model. If not, it stays as context.
+   - **Measured 2026-12-16:** 92 of the 200 newest inbox mails carry a List-Id. A first 13 tags were
+     a test of the tagging, not ground truth, and decide nothing here.
 3. **Gather context, in Go, per sender:**
    - **CRM:** a person or a company with the sender's address or domain, and any open opportunity,
      through the `crm` mount's search (`internal/agent/mcptools/crm_caller.go`).

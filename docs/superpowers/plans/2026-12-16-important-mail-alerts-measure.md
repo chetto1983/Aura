@@ -140,8 +140,8 @@ question; nothing here schedules, stores or alerts.
 - Produces:
   - `type Context struct { InCRM, OpenDeal, WroteBefore, OwnThread, List bool }`
     - `OwnThread`: the mail's `ThreadID` is on a row of the same account's Sent folder.
-    - `List`: `Mail.Bulk`, a context fact and not a skip, since 12 of the first 13 yeses carry a
-      List-Id.
+    - `List`: `Mail.Bulk`, recorded on every mail. `measure` prints how many yeses carry it, which
+      decides whether plan 2 skips list mail (spec, step 2).
   - `type CRM interface { Lookup(ctx context.Context, address string) (inCRM, openDeal bool, err error) }`,
     implemented over the `crm` mount's `search` verb (`internal/mcp/crm_records.go`, `CRMSearch`).
   - `func Gather(ctx context.Context, c Caller, crm CRM, m Mail) (Context, error)`
