@@ -7575,8 +7575,9 @@ Not shown:
   eval harness's `ragas==0.2.15`, and messages naming the ruff and lefthook pins, which their rows
   list as files);
 - a run on the GitHub runner: the npm, PyPI, Go proxy and go.dev lookups ran from the dev host only;
-- a held row (filmcraft, waiting on its H.264 measurement) cannot be acknowledged without taking the
-  release, because `reviewed` must equal the pin: until that changes, it keeps the scan red.
+- that a `declined` entry is right: the scan trusts it. The column (a seventh, added the same day)
+  records a move reviewed and not taken; filmcraft's v0.21.1 is its first entry, held for the
+  H.264 measurement, and with it the live run reported 15 rows instead of 16.
 
 The CLI subprocess used for idempotent commands must inherit the caller's standard
 input. On 2026-09-14, `aura chat new` on the appliance printed its prompt and exited

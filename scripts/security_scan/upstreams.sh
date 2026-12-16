@@ -7,7 +7,7 @@
 # Dependabot cannot see these: a llama.cpp move waits on an embedding measurement Dependabot cannot
 # run (it ignores the image), a fork's parent is not a dependency of anything, and a tool a
 # Dockerfile, the Makefile or a workflow installs by version is in no manifest Dependabot reads.
-# Each row is `name repo kind ref reviewed files`, tab-separated:
+# Each row is `name repo kind ref reviewed files declined`, tab-separated:
 # - kind `commit` compares the head of branch `ref` with the reviewed sha;
 # - kind `release` compares releases/latest (which skips prereleases) with the reviewed tag;
 # - kind `npm` compares the registry's `latest` dist-tag of package `repo`;
@@ -20,6 +20,9 @@
 # that moved, or that could not be looked up, is one Markdown table row on stdout, and the exit
 # status is 1: a lookup that failed is never read as "nothing moved". A commit acknowledges a move
 # by bumping `reviewed` and, for a row with files, the pin in them: pins.sh holds the two together.
+# A move reviewed and not taken (a release held for a measurement, a major not adopted yet) is
+# acknowledged by writing it in `declined` (- when none), with the reason in a comment above the
+# row: the row stays quiet while upstream stays there, and turns red again when it moves past.
 set -euo pipefail
 
 watch=${1:?usage: upstreams.sh <watch.tsv>}
@@ -39,11 +42,11 @@ while IFS= read -r line || [[ -n $line ]]; do
   [[ $line =~ ^[[:space:]]*(#|$) ]] && continue
   IFS=$'\t' read -r -a cols <<<"$line"
   name=${cols[0]}
-  if ((${#cols[@]} != 6)); then
-    rows+=("| $name | ERROR | line $line_no: want 6 tab-separated columns, got ${#cols[@]} | |")
+  if ((${#cols[@]} != 7)); then
+    rows+=("| $name | ERROR | line $line_no: want 7 tab-separated columns, got ${#cols[@]} | |")
     continue
   fi
-  repo=${cols[1]} kind=${cols[2]} ref=${cols[3]} reviewed=${cols[4]}
+  repo=${cols[1]} kind=${cols[2]} ref=${cols[3]} reviewed=${cols[4]} declined=${cols[6]}
   case $kind in
     commit)
       if [[ ! $reviewed =~ ^[0-9a-f]{40}$ ]]; then
@@ -83,7 +86,12 @@ while IFS= read -r line || [[ -n $line ]]; do
     continue
   fi
   [[ $now == "$reviewed" ]] && continue
-  rows+=("| $name | $reviewed | $now | ${link//\{now\}/$now} |")
+  shown=$reviewed
+  if [[ $declined != - ]]; then
+    [[ $now == "$declined" ]] && continue
+    shown="$reviewed, declined $declined"
+  fi
+  rows+=("| $name | $shown | $now | ${link//\{now\}/$now} |")
 done <"$watch"
 
 ((${#rows[@]})) || exit 0

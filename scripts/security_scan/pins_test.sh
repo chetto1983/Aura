@@ -41,18 +41,18 @@ jobs:
 EOF
 
 box=docker/box/Dockerfile
-full="sandboxer\tgithub.com/acme/sandboxer\tgo\t-\tv0.1.17\t$box
-pnpm\tpnpm\tnpm\t-\t12.15.0\t$box
-bundler\tbundler\tnpm\t-\t2.16.4\t$box
-browser\tbrowser\tnpm\t-\t0.45.1\t$box
-trunk\tacme/trunk\trelease\t-\tv0.21.14\t$box
-gridcraft\tstorytold/gridcraft\trelease\t-\tv0.20.0\t$box
-deckcraft\tstorytold/deckcraft\trelease\t-\tv0.21.0\t$box
-photocraft\tstorytold/photocraft\trelease\t-\tv0.24.6\t$box
-mutator\tacme/mutator\tcommit\tmaster\t48d0401f00fbfb9502adc2c5138497ad8ccfafb9\tMakefile
-linter\tlinter\tpypi\t-\t0.17.1\tMakefile
-scanner\tacme/scanner\trelease\t-\tv0.76.2\t.github/workflows/ci.yml
-unwatched\tacme/other\trelease\t-\tv9.9.9\t-\n"
+full="sandboxer\tgithub.com/acme/sandboxer\tgo\t-\tv0.1.17\t$box\t-
+pnpm\tpnpm\tnpm\t-\t12.15.0\t$box\t-
+bundler\tbundler\tnpm\t-\t2.16.4\t$box\t-
+browser\tbrowser\tnpm\t-\t0.45.1\t$box\t-
+trunk\tacme/trunk\trelease\t-\tv0.21.14\t$box\t-
+gridcraft\tstorytold/gridcraft\trelease\t-\tv0.20.0\t$box\t-
+deckcraft\tstorytold/deckcraft\trelease\t-\tv0.21.0\t$box\t-
+photocraft\tstorytold/photocraft\trelease\t-\tv0.24.6\t$box\t-
+mutator\tacme/mutator\tcommit\tmaster\t48d0401f00fbfb9502adc2c5138497ad8ccfafb9\tMakefile\t-
+linter\tlinter\tpypi\t-\t0.17.1\tMakefile\t-
+scanner\tacme/scanner\trelease\t-\tv0.76.2\t.github/workflows/ci.yml\t-
+unwatched\tacme/other\trelease\t-\tv9.9.9\t-\t-\n"
 
 # every pin claimed: silent, exit 0. FROM and `uses:` are Dependabot's, a $ variable is a pin
 # elsewhere, an image of ghcr.io/chetto1983 is Aura's own fork, python:3.12 is no full x.y.z tag.
@@ -79,7 +79,7 @@ expect_unwatched scanner .github/workflows/ci.yml:2 0.76.2
 
 # a row whose files no longer hold its version (a bump that missed the row, or the row that
 # missed the bump), and a row naming a file that does not exist.
-tsv "$(printf '%b' "$full" | sed 's/\t0.45.1\t/\t0.46.0\t/')\nghost\tacme/ghost\trelease\t-\tv1.0.0\tdocker/ghost/Dockerfile\n"
+tsv "$(printf '%b' "$full" | sed 's/\t0.45.1\t/\t0.46.0\t/')\nghost\tacme/ghost\trelease\t-\tv1.0.0\tdocker/ghost/Dockerfile\t-\n"
 if out="$(pins)"; then fail "stale rows exited 0: $out"; fi
 grep -qxF "browser: $box does not pin 0.46.0, the reviewed version" <<<"$out" || fail "stale row: $out"
 grep -qxF "$box:4: 0.45.1 is pinned, and no row of watch.tsv watches it" <<<"$out" || fail "the pin the stale row left: $out"

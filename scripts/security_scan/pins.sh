@@ -31,7 +31,7 @@ while IFS= read -r line || [[ -n $line ]]; do
   line=${line%$'\r'}
   [[ $line =~ ^[[:space:]]*(#|$) ]] && continue
   IFS=$'\t' read -r -a cols <<<"$line"
-  ((${#cols[@]} == 6)) || continue # upstreams.sh reports the malformed row
+  ((${#cols[@]} == 7)) || continue # upstreams.sh reports the malformed row
   name=${cols[0]} kind=${cols[2]} reviewed=${cols[4]} files=${cols[5]}
   [[ $files == - ]] && continue
   version=$(bare "$reviewed")

@@ -44,13 +44,16 @@ is never pushed to: close the PR and move compose.yaml and the other files in on
 ## When a tool row moves
 
 Move the pin in every file of the row's `files`, and `reviewed` with it, in one commit; `pins.sh`
-fails the push that moves one without the other. What else moves with some of them:
+fails the push that moves one without the other. A move reviewed and not taken (a release held for
+a measurement, a major not adopted yet) goes in the row's `declined` column instead, with the
+reason in the comment above the row: the row stays quiet while upstream stays there, and turns red
+again when it moves past. What else moves with some tools:
 - **npm:** when its bundled tar is 8.0.2 or later, drop the node-tar entries in `.trivyignore.yaml`.
 - **pnpm:** check the tar it bundles against those node-tar entries, which were measured on npm only.
 - **agent-browser:** the main tarball's sha256, and each per-arch `@agent-browser/cli-linux-<arch>-gnu`
   tarball's and binary's.
-- **The Craft apps:** both checksums of each artifact, in every file of the row; filmcraft is held
-  (the watch list's comment says why).
+- **The Craft apps:** both checksums of each artifact, in every file of the row; filmcraft is held,
+  its v0.21.1 declined (the watch list's comment says why).
 - **Trivy:** the index digest in `TRIVY_IMAGE`, after the signature check its comment describes.
 - **Go toolchain:** `go.mod`'s go directive and the GitLab copy's `golang` image together.
 
