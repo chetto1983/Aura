@@ -52,9 +52,14 @@ in a thread, and 5 carry a `list_id`.
 ### Go/no-go, read against the store
 
 - **`stable_ids: true`: go.** The window's ids survive a `sync_accounts`.
-- **`tag_filter: false`: not yet decided.** `tagged_rows: 0` means no mail in the window carries a
-  tag yet, so there was nothing to find. The first `avviso` tags the operator puts on decide it.
-  Task 2's `measure` counts them.
+- **`tag_filter`: go.**
+  - At the first run, `tag_filter: false` came with `tagged_rows: 0`: no mail carried a tag, so there
+    was nothing to find.
+  - At 15:30 UTC the operator asked for the first `avviso` tags: the failed-run notifications from
+    GitHub and the mail from one named sender, since 2026-12-02. Aura's agent tagged them in the
+    cockpit with `mail__search_messages` and `mail__tag_messages`: 12 and 1. Gofer's store holds 13
+    `avviso` labels.
+  - The probe, run again, read `tag_filter: true` and `tagged_rows: 13`.
 - **`has_thread_id: false`: a sampling artefact. Go, through `read_message`.**
   - `read_message` returns `in_reply_to` (fork, `mcp_tools_read.go`).
   - The probe sampled the 10 newest mails, and none of those is a reply. Across the window, 36 of
@@ -75,6 +80,7 @@ in a thread, and 5 carry a `list_id`.
   - Until the fork exposes it, the "skip bulk mail" step has no signal, and the baseline and the
     model see newsletters as well.
   - The fix belongs in Gofer's MCP summary, not in Aura: no per-MCP code (CLAUDE.md, 2026-12-14).
+  - The operator approved it the same day, in the fork and as an upstream PR.
 
 ### The window to tag
 
@@ -84,7 +90,6 @@ in a thread, and 5 carry a `list_id`.
 
 ### What this does not prove
 
-- That `Tagged` finds a tag. Nothing was tagged yet.
 - That `in_reply_to` tells the operator's own threads apart from other people's threads. It only
   shows that a mail is a reply.
 - Anything about the operator's other identities, or about accounts that receive no mail.
