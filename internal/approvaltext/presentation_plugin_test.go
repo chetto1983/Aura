@@ -111,7 +111,7 @@ func TestRenderItalianPluginInstall(t *testing.T) {
 		"mcp: attivo\n" +
 		"note (0): nessuno\n" +
 		"sha256: " + pluginApprovalDigest
-	if got := RenderItalian(p, "fallback"); got != want {
+	if got := italianText(p, "fallback"); got != want {
 		t.Errorf("RenderItalian =\n%s\nwant\n%s", got, want)
 	}
 
@@ -129,7 +129,7 @@ func TestRenderItalianPluginInstall(t *testing.T) {
 	if !ok {
 		t.Fatal("the second install card derived nothing")
 	}
-	got := RenderItalian(p, "fallback")
+	got := italianText(p, "fallback")
 	// The card's words inside a list stay as it wrote them: only whole values are translated.
 	for _, want := range []string{"\nconnettori (0): nessuno\n", ", and 3 more\n", "\nmcp: disattivato — \"mcp.json resolves outside the plugin\"\n"} {
 		if !strings.Contains(got, want) {
@@ -147,7 +147,7 @@ func TestRenderItalianPluginInstall(t *testing.T) {
 		if !ok {
 			t.Fatal("removal card derived nothing")
 		}
-		got := RenderItalian(p, "fallback")
+		got := italianText(p, "fallback")
 		if !strings.HasPrefix(got, "Approva la rimozione del plugin?\n") || !strings.Contains(got, "\n"+want+"\n") {
 			t.Errorf("removal (data deleted %v) =\n%s", deleteData, got)
 		}
@@ -166,7 +166,7 @@ func TestDeriveTaskCancelCard(t *testing.T) {
 	}
 	want := "Approva l'annullamento di un'attività non pianificata in questa chat?\nattività: 019f9349-e0e5-77cc-9639-804bcf88b968\ntipo: reminder\n" +
 		"pianificazione: at\nprossima esecuzione: nessuna\ncontenuto: {\"text\": \"call Monica\"}\nsha256: " + pluginApprovalDigest
-	if got := RenderItalian(p, question); got != want {
+	if got := italianText(p, question); got != want {
 		t.Fatalf("italian =\n%s\nwant\n%s", got, want)
 	}
 	if p, ok := derived(PluginInstallKey, question); ok {
@@ -190,7 +190,7 @@ func TestRenderItalianKeepsATaskPayloadVerbatim(t *testing.T) {
 	if !ok {
 		t.Fatal("the task card derived nothing")
 	}
-	if got := RenderItalian(p, question); !strings.Contains(got, "\ncontenuto: tasks (0): none\n") {
+	if got := italianText(p, question); !strings.Contains(got, "\ncontenuto: tasks (0): none\n") {
 		t.Fatalf("italian rewrote the payload:\n%s", got)
 	}
 }
@@ -221,18 +221,18 @@ func TestTheConsentCardRendersInItalian(t *testing.T) {
 		"- board delete",
 		"sha256: " + pluginApprovalDigest,
 	}, "\n")
-	if got := RenderItalian(p, question); got != want {
+	if got := italianText(p, question); got != want {
 		t.Fatalf("Italian card:\n%s\nwant:\n%s", got, want)
 	}
-	if got := RenderItalian(p, question); strings.Contains(got, " \n") {
+	if got := italianText(p, question); strings.Contains(got, " \n") {
 		t.Errorf("Italian card has a line ending in a space:\n%q", got)
 	}
 	if Brief(p) != "scheduled agent_job: [aura-misura] summarise go.dev" {
 		t.Fatalf("brief = %q", Brief(p))
 	}
 	daily := strings.Replace(question, "schedule: once", `schedule: cron "0 21 * * *"`, 1)
-	if p, ok := derived(ScheduledConsentKey, daily); !ok || !strings.Contains(RenderItalian(p, daily), "pianificazione: Alle 21:00, ogni giorno (0 21 * * *)") {
-		t.Fatalf("a daily card reads %q", RenderItalian(p, daily))
+	if p, ok := derived(ScheduledConsentKey, daily); !ok || !strings.Contains(italianText(p, daily), "pianificazione: Alle 21:00, ogni giorno (0 21 * * *)") {
+		t.Fatalf("a daily card reads %q", italianText(p, daily))
 	}
 	forged := strings.Replace(question, "goal: [aura-misura] summarise go.dev", "tools: - shell_exec", 1)
 	if _, ok := derived(ScheduledConsentKey, forged); ok {
@@ -259,7 +259,7 @@ func TestACardWithNothingDestructiveSaysSo(t *testing.T) {
 	if !ok || p.Params["tools"] != "none" {
 		t.Fatalf("presentation = %+v, %v", p, ok)
 	}
-	if got := RenderItalian(p, question); !strings.Contains(got, "\nstrumenti: nessuno, le sue esecuzioni non usano azioni distruttive\nsha256: ") {
+	if got := italianText(p, question); !strings.Contains(got, "\nstrumenti: nessuno, le sue esecuzioni non usano azioni distruttive\nsha256: ") {
 		t.Fatalf("Italian card:\n%s\nwant the line saying its runs use no destructive action", got)
 	}
 }
@@ -276,7 +276,7 @@ func TestLineCardMCPRemove(t *testing.T) {
 	if !ok || p.Params["server"] != `"maps"` || p.Params["credentials"] != "none" {
 		t.Fatalf("LineCard = %#v, %v", p, ok)
 	}
-	it := RenderItalian(p, "fallback")
+	it := italianText(p, "fallback")
 	if !strings.HasPrefix(it, "Approva la rimozione del server MCP?\nserver: \"maps\"\nesegue: ") ||
 		!strings.Contains(it, "credenziali eliminate: nessuna") {
 		t.Fatalf("RenderItalian = %q", it)

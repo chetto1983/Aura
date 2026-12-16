@@ -259,7 +259,7 @@ func TestTaskCancelQuestionCapsAndFlattensThePayload(t *testing.T) {
 func TestTaskCancelCardRendersInItalian(t *testing.T) {
 	tool, _ := newCancelTool(cancelTask("t-1", ""))
 	review := reviewCancel(t, tool, cancelCtx(t), cancelArgs("t-1"))
-	italian := approvaltext.RenderItalian(review.Presentation, review.Question)
+	italian, _ := approvaltext.RenderItalian(review.Presentation, review.Question)
 	if !strings.HasPrefix(italian, "Approva l'annullamento di un'attività non pianificata in questa chat?\nattività: t-1\n") {
 		t.Fatalf("italian =\n%s", italian)
 	}

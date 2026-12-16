@@ -54,8 +54,7 @@ func TestReviewNeedsADestructiveCallWithAPerson(t *testing.T) {
 		t.Fatalf("question = %q, want the gateway's own", r.Question)
 	}
 	p := r.Presentation
-	const fallback = "not rendered"
-	if p.Key != approvaltext.GatewayKey || approvaltext.RenderItalian(p, fallback) == fallback {
+	if p.Key != approvaltext.GatewayKey || !approvaltext.Valid(p) {
 		t.Fatalf("presentation %+v is not a valid gateway card", p)
 	}
 	if p.Params["args"] != "action: delete\nname: obsolete-skill" {
@@ -177,8 +176,7 @@ func TestReviewReturnsOnlyAValidCard(t *testing.T) {
 		t.Fatal(err)
 	}
 	r, err := g.Review(ctx, gatedSpec(), raw, testKey(), nil)
-	const fallback = "not rendered"
-	if err != nil || !r.Needed || approvaltext.RenderItalian(r.Presentation, fallback) == fallback {
+	if err != nil || !r.Needed || !approvaltext.Valid(r.Presentation) {
 		t.Fatalf("Review of a call with many argument keys: needed %v, err %v, args %d bytes; want a valid card",
 			r.Needed, err, len(r.Presentation.Params["args"]))
 	}

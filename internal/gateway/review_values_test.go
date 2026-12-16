@@ -49,7 +49,7 @@ func assertShown(t *testing.T, r Review, want, secret string) {
 	if got := r.Presentation.Params["args"]; got != want {
 		t.Fatalf("args = %q, want %q", got, want)
 	}
-	italian := approvaltext.RenderItalian(r.Presentation, "fallback")
+	italian, _ := approvaltext.RenderItalian(r.Presentation, "fallback")
 	for surface, text := range map[string]string{"question": r.Question, "telegram": italian, "card": strings.Join([]string{r.Presentation.Params["args"], r.Presentation.Params["target"]}, "\n")} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("%s = %q, want it to show %q", surface, text, want)
@@ -287,7 +287,7 @@ func TestReviewCardCutsTheLongValueNotTheLaterArguments(t *testing.T) {
 	if want := "\n… " + strconv.Itoa(omitted) + " more characters not shown"; !strings.Contains(r.Question, want) {
 		t.Fatalf("question does not say %q", want)
 	}
-	if strings.Contains(r.Question+approvaltext.RenderItalian(r.Presentation, ""), "s3cret") {
+	if italian, _ := approvaltext.RenderItalian(r.Presentation, ""); strings.Contains(r.Question+italian, "s3cret") {
 		t.Fatal("a cut card shows the writeOnly value")
 	}
 }

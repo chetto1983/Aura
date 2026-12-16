@@ -95,20 +95,26 @@ func TestMalformedAndUnknownContextsFailClosed(t *testing.T) {
 	}
 }
 
+// italianText is RenderItalian's text, for the tests that read only what a card says.
+func italianText(p Presentation, fallback string) string {
+	text, _ := RenderItalian(p, fallback)
+	return text
+}
+
 func TestRenderItalian(t *testing.T) {
 	t.Parallel()
 	p := Presentation{Key: GatewayKey, Params: map[string]string{
 		"tool": "files.delete", "risk": "high", "args": "(none)",
 	}}
 	want := "Approva files.delete (rischio=high)?\nQuesta azione mutante resta BLOCCATA finché non accetti.\nargomenti: (nessuno)"
-	if got := RenderItalian(p, "fallback"); got != want {
-		t.Fatalf("RenderItalian = %q, want %q", got, want)
+	if got, whole := RenderItalian(p, "fallback"); got != want || !whole {
+		t.Fatalf("RenderItalian = %q, %v; want %q whole", got, whole, want)
 	}
-	if got := RenderItalian(Presentation{Key: "forged", Params: map[string]string{}}, "fallback"); got != "fallback" {
-		t.Fatalf("invalid presentation = %q, want fallback", got)
+	if got, whole := RenderItalian(Presentation{Key: "forged", Params: map[string]string{}}, "fallback"); got != "fallback" || !whole {
+		t.Fatalf("invalid presentation = %q, %v; want the fallback whole", got, whole)
 	}
 	retired := Presentation{Key: "approval.scheduled.task", Params: map[string]string{"task": "019f9349", "kind": "agent_job"}}
-	if got := RenderItalian(retired, "fallback"); got != "fallback" {
+	if got := italianText(retired, "fallback"); got != "fallback" {
 		t.Fatalf("retired scheduled card = %q, want fallback", got)
 	}
 }
@@ -150,7 +156,7 @@ func TestRenderItalianRecognizedVariants(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := RenderItalian(tt.p, "fallback"); got != tt.want {
+			if got := italianText(tt.p, "fallback"); got != tt.want {
 				t.Fatalf("RenderItalian = %q, want %q", got, tt.want)
 			}
 		})

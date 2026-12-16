@@ -254,7 +254,7 @@ func localizedApprovalQuestion(p askuser.Pending) (string, bool) {
 	if !ok {
 		return p.Question, true
 	}
-	return approvaltext.RenderItalianCard(presentation, p.Question)
+	return approvaltext.RenderItalian(presentation, p.Question)
 }
 
 // handleTextReply resolves a free-text ForceReply answer: it reads the first

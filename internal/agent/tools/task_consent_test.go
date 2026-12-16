@@ -178,7 +178,7 @@ func TestTheCardShowsNoMark(t *testing.T) {
 	if err != nil || !review.Needed {
 		t.Fatalf("review = %+v, %v", review, err)
 	}
-	italian := approvaltext.RenderItalian(review.Presentation, review.Question)
+	italian, _ := approvaltext.RenderItalian(review.Presentation, review.Question)
 	for name, tc := range map[string]struct{ card, send, notes string }{
 		"english": {review.Question, "\ntools: - calendar__send_email (recipients: davide@example.com); - notes add\n", ""},
 		"italian": {italian, "\n- calendar__send_email (destinatari: davide@example.com)\n", "\n- notes add\n"},

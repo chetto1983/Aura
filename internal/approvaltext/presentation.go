@@ -139,37 +139,26 @@ func requiredParams(key string) []string {
 	}
 }
 
-// RenderItalian is the Telegram channel's fixed-Italian renderer. Browser surfaces use the same
-// key/params through i18next. Fallback is the canonical consent question for legacy/unknown data.
-func RenderItalian(p Presentation, fallback string) string {
-	text, _ := RenderItalianCard(p, fallback)
-	return text
-}
-
-// RenderItalianCard is RenderItalian and whether the text shows the whole card. A gateway card
-// longer than one Telegram message is cut to fit it: Telegram then offers no approval, because
-// nobody can accept what they cannot see.
-func RenderItalianCard(p Presentation, fallback string) (string, bool) {
-	if Valid(p) && p.Key == GatewayKey {
-		return renderGatewayItalian(p.Params)
-	}
-	return renderItalian(p, fallback), true
-}
-
-func renderItalian(p Presentation, fallback string) string {
+// RenderItalian is the Telegram channel's fixed-Italian renderer, and whether its text shows the
+// whole card. Browser surfaces use the same key/params through i18next. Fallback is the canonical
+// consent question for legacy/unknown data. A gateway card longer than one Telegram message is
+// cut to fit it: Telegram then offers no approval, because nobody can accept what they cannot see.
+func RenderItalian(p Presentation, fallback string) (string, bool) {
 	if !Valid(p) {
-		return fallback
+		return fallback, true
 	}
 	switch p.Key {
+	case GatewayKey:
+		return renderGatewayItalian(p.Params)
 	case ShellKey:
 		//nolint:misspell // "comando" is the correct Italian noun, not English "commando".
 		return fmt.Sprintf("Approva il comando shell_exec?\ndirectory: %s\ncomando:\n%s\nsha256: %s", p.Params["cwd"], p.Params["command"], p.Params["digest"]) +
 			italianShellOptions(p.Params) +
-			"\nL'approvazione vale per il testo di questo comando in questa directory, e per ciò a cui quel testo rimanda quando viene eseguito."
+			"\nL'approvazione vale per il testo di questo comando in questa directory, e per ciò a cui quel testo rimanda quando viene eseguito.", true
 	case PluginInstallKey, PluginRemoveKey, TaskCancelKey, ScheduledConsentKey, MCPRemoveKey:
-		return renderCardItalian(p)
+		return renderCardItalian(p), true
 	default:
-		return fallback
+		return fallback, true
 	}
 }
 

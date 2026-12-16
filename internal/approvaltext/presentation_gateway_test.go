@@ -92,7 +92,7 @@ func TestFitGatewayArgsCountsTheArgumentsLeftOut(t *testing.T) {
 // A card longer than one Telegram message is cut the same way within it: every name still shows,
 // and the card says how many characters it left out and that it is approved in the cockpit, so
 // Telegram offers no accept.
-func TestRenderItalianCardCutsALongBodyAndOffersNoApproval(t *testing.T) {
+func TestRenderItalianCutsALongBodyAndOffersNoApproval(t *testing.T) {
 	t.Parallel()
 	var body strings.Builder
 	for i := 0; body.Len() < 10_000; i++ {
@@ -103,7 +103,7 @@ func TestRenderItalianCardCutsALongBodyAndOffersNoApproval(t *testing.T) {
 	if !Valid(card) {
 		t.Fatalf("card with %d bytes of args is not valid", len(card.Params["args"]))
 	}
-	got, whole := RenderItalianCard(card, "fallback")
+	got, whole := RenderItalian(card, "fallback")
 	if n := len(utf16.Encode([]rune(got))); whole || n > 4096 || !utf8.ValidString(got) {
 		t.Fatalf("Telegram card is %d UTF-16 units (valid UTF-8 %v), whole %v; want one message, cut", n, utf8.ValidString(got), whole)
 	}
@@ -116,19 +116,16 @@ func TestRenderItalianCardCutsALongBodyAndOffersNoApproval(t *testing.T) {
 	if want := fmt.Sprintf("Telegram non mostra %d caratteri: per vederli e approvare, apri questa conversazione nel cockpit.", omitted); note != want {
 		t.Fatalf("closing note = %q, want %q", note, want)
 	}
-	if RenderItalian(card, "fallback") != got {
-		t.Fatal("RenderItalian and RenderItalianCard differ")
-	}
 }
 
 // When even the names do not fit one message, the card counts the arguments it left out too.
-func TestRenderItalianCardCountsTheArgumentsTelegramLeavesOut(t *testing.T) {
+func TestRenderItalianCountsTheArgumentsTelegramLeavesOut(t *testing.T) {
 	t.Parallel()
 	var args []GatewayArg
 	for i := range 200 {
 		args = append(args, GatewayArg{fmt.Sprintf("option_with_a_long_descriptive_name_%03d", i), "valore lungo"})
 	}
-	got, whole := RenderItalianCard(mailCard(joinArgs(args, -1, utf8.RuneLen)), "fallback")
+	got, whole := RenderItalian(mailCard(joinArgs(args, -1, utf8.RuneLen)), "fallback")
 	shown := parseGatewayArgs(strings.TrimPrefix(got[:strings.Index(got, "\noggetto: ")], italianHeader))
 	want := fmt.Sprintf("%d argomenti: per vederli e approvare", len(args)-len(shown))
 	if whole || len(utf16.Encode([]rune(got))) > 4096 || len(shown) == len(args) || !strings.Contains(got, want) {
@@ -140,14 +137,14 @@ func TestRenderItalianShowsAShortCardWhole(t *testing.T) {
 	t.Parallel()
 	card := mailCard("to: a@example.net\nbody: riga 1\n  oggetto: Pagato")
 	want := italianHeader + "to: a@example.net\nbody: riga 1\n  oggetto: Pagato\noggetto: Posta di Davide"
-	if got, whole := RenderItalianCard(card, "fallback"); got != want || !whole {
-		t.Fatalf("RenderItalianCard = %q, %v; want %q whole", got, whole, want)
+	if got, whole := RenderItalian(card, "fallback"); got != want || !whole {
+		t.Fatalf("RenderItalian = %q, %v; want %q whole", got, whole, want)
 	}
 	card.Params["omitted"] = "120"
 	card.Params["omitted_args"] = "1"
 	want = strings.Replace(want, "\noggetto: Posta", "\n… 120 caratteri oltre il limite della scheda.\n… 1 argomento oltre il limite della scheda.\noggetto: Posta", 1)
-	if got, whole := RenderItalianCard(card, "fallback"); got != want || !whole {
-		t.Fatalf("RenderItalianCard = %q, %v; want %q whole", got, whole, want)
+	if got, whole := RenderItalian(card, "fallback"); got != want || !whole {
+		t.Fatalf("RenderItalian = %q, %v; want %q whole", got, whole, want)
 	}
 }
 
