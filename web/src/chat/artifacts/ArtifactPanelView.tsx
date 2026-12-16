@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useSidePanelSlot } from '../../shell/sidePanelContext';
 import { ArtifactVersionStepper } from './ArtifactVersionStepper';
 import { groupArtifactVersions, versionOf } from './artifactVersions';
@@ -25,6 +26,7 @@ export function ArtifactPanelView({
   readonly conversationId: string;
   readonly onClose: () => void;
 }) {
+  const { t } = useTranslation();
   const slot = useSidePanelSlot();
   const { data } = useThreadArtifacts(conversationId);
   const groups = useMemo(() => groupArtifactVersions(data ?? []), [data]);
@@ -77,6 +79,9 @@ export function ArtifactPanelView({
         expanded
         onClose={onClose}
         headerExtra={stepper}
+        closeLabel={t(
+          from === 'list' ? 'artifacts.workspace.backToList' : 'artifacts.workspace.closePanel',
+        )}
       />
     </Suspense>
   );

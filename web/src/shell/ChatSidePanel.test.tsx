@@ -290,3 +290,79 @@ describe('the version stepper in both renderings', () => {
     expect(await screen.findByText('v2 of 2')).toBeTruthy();
   });
 });
+
+describe('the desktop artifact panel focus and Escape', () => {
+  function desktop(tenant: SidePanelTenant | null, onClose = vi.fn(), onShowList = vi.fn()) {
+    return (
+      <QueryClientProvider client={queryClient}>
+        <button type="button">opener</button>
+        {tenant !== null && (
+          <SidePanelResizable
+            tenant={tenant}
+            conversationId="conv-1"
+            onClose={onClose}
+            onShowList={onShowList}
+          />
+        )}
+      </QueryClientProvider>
+    );
+  }
+  const panel = () => screen.getByRole('complementary', { name: 'kpi.html' });
+  const opener = () => screen.getByRole('button', { name: 'opener' });
+
+  it('moves focus into the panel when the artifact opens', async () => {
+    const { rerender } = render(desktop(null));
+    opener().focus();
+    rerender(desktop(artifactFrom('chat')));
+    await screen.findByTestId('viewer-html-1');
+    expect(document.activeElement).toBe(panel());
+  });
+
+  it('Escape inside the panel closes it by the rule of the close button', async () => {
+    const onClose = vi.fn();
+    const onShowList = vi.fn();
+    const { rerender } = render(desktop(artifactFrom('chat'), onClose, onShowList));
+    fireEvent.keyDown(await screen.findByTestId('viewer-html-1'), { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(onShowList).not.toHaveBeenCalled();
+
+    onClose.mockClear();
+    rerender(desktop(artifactFrom('list'), onClose, onShowList));
+    fireEvent.keyDown(await screen.findByTestId('viewer-html-1'), { key: 'Escape' });
+    expect(onShowList).toHaveBeenCalledOnce();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('Escape outside the panel does nothing', async () => {
+    const onClose = vi.fn();
+    const onShowList = vi.fn();
+    render(desktop(artifactFrom('list'), onClose, onShowList));
+    await screen.findByTestId('viewer-html-1');
+    fireEvent.keyDown(opener(), { key: 'Escape' });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(onShowList).not.toHaveBeenCalled();
+  });
+
+  it('gives focus back to the opener when the artifact closes', async () => {
+    const { rerender } = render(desktop(null));
+    opener().focus();
+    rerender(desktop(artifactFrom('chat')));
+    await screen.findByTestId('viewer-html-1');
+    expect(document.activeElement).toBe(panel());
+    rerender(desktop(null));
+    expect(document.activeElement).toBe(opener());
+  });
+
+  it('keeps the first opener and does not steal focus when stepping to another version', async () => {
+    const { rerender } = render(desktop(null));
+    opener().focus();
+    rerender(desktop(artifactFrom('chat')));
+    await screen.findByTestId('viewer-html-1');
+    screen.getByTestId('viewer-html-1').focus();
+    rerender(desktop({ ...artifactFrom('chat'), assetId: 'html-2' }));
+    await screen.findByTestId('viewer-html-2');
+    expect(document.activeElement).not.toBe(panel());
+    rerender(desktop(null));
+    expect(document.activeElement).toBe(opener());
+  });
+});

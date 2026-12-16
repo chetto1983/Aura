@@ -100,7 +100,7 @@ test.describe('live artifact render lane', () => {
     await viewer.getByRole('button', { name: 'Expand artifact', exact: true }).click();
     const panel = artifactPanel(page);
     const expanded = panel.getByRole('region', { name: `Artifact preview: ${fileName}` });
-    await expect(expanded.getByRole('button', { name: 'Back to conversation' })).toBeVisible();
+    await expect(expanded.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
     if ((page.viewportSize()?.width ?? 1280) >= 1024) {
       await expect(page.getByRole('textbox', { name: 'Ask Aura', exact: true })).toBeVisible();
     }
@@ -136,7 +136,7 @@ test.describe('live artifact render lane', () => {
     expect(download.suggestedFilename()).toBe(fileName);
     await expanded.getByRole('button', { name: 'Hide code', exact: true }).click();
     await expect(expanded.locator('pre')).toHaveCount(0);
-    await expanded.getByRole('button', { name: 'Back to conversation' }).click();
+    await expanded.getByRole('button', { name: 'Close', exact: true }).click();
     await expect(panel).toHaveCount(0);
     await expect(
       page.getByRole('button', { name: 'Expand artifact', exact: true }).first(),

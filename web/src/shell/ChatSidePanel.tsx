@@ -1,4 +1,4 @@
-import { Suspense, lazy } from 'react';
+import { Suspense, lazy, useEffect, useRef } from 'react';
 import type { TFunction } from 'i18next';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -110,6 +110,33 @@ const SIZES = {
   artifact: { defaultSize: '50%', minSize: '24rem' },
 } as const;
 
+// The drawer below `lg` traps and restores focus itself; the desktop panel does it here, only for
+// the artifact: focus goes into the panel when it opens, and back to what opened it on close.
+function useArtifactFocus(isArtifact: boolean, onEscape: () => void) {
+  const panel = useRef<HTMLElement>(null);
+  const escapeRef = useRef(onEscape);
+  useEffect(() => {
+    escapeRef.current = onEscape;
+  }, [onEscape]);
+  useEffect(() => {
+    const element = panel.current;
+    if (!isArtifact || element === null) return;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    element.focus({ preventScroll: true });
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      event.preventDefault();
+      escapeRef.current();
+    };
+    element.addEventListener('keydown', onKeyDown);
+    return () => {
+      element.removeEventListener('keydown', onKeyDown);
+      if (opener?.isConnected && opener !== document.body) opener.focus();
+    };
+  }, [isArtifact]);
+  return panel;
+}
+
 export function SidePanelResizable({
   tenant,
   conversationId,
@@ -118,6 +145,8 @@ export function SidePanelResizable({
 }: SidePanelProps & PanelCallbacks) {
   const { t } = useTranslation();
   const id = SIDE_PANEL_IDS[tenant.kind];
+  const closeArtifact = tenant.kind === 'artifact' && tenant.from === 'list' ? onShowList : onClose;
+  const panel = useArtifactFocus(tenant.kind === 'artifact', closeArtifact);
   return (
     <>
       <ResizableHandle
@@ -137,8 +166,10 @@ export function SidePanelResizable({
         className="h-full min-h-0"
       >
         <aside
+          ref={panel}
           aria-label={panelTitle(tenant, t)}
-          className="flex h-full min-h-0 flex-col border-l border-border bg-surface"
+          tabIndex={tenant.kind === 'artifact' ? -1 : undefined}
+          className="flex h-full min-h-0 flex-col border-l border-border bg-surface outline-none"
         >
           <TenantContent
             tenant={tenant}

@@ -15,6 +15,8 @@ interface Props extends RendererProps {
   readonly onClose?: () => void;
   /** Rendered after the file name when expanded: the panel's version stepper. */
   readonly headerExtra?: ReactNode;
+  /** The close control's name; the dialog fallback keeps "Back to conversation". */
+  readonly closeLabel?: string;
 }
 
 const narrowQuery = '(max-width: 639px)';
@@ -35,6 +37,7 @@ export default function HtmlArtifactViewer({
   onExpand,
   onClose,
   headerExtra,
+  closeLabel,
 }: Props) {
   const { t } = useTranslation();
   const { assetUrl } = useAssetSource();
@@ -51,8 +54,8 @@ export default function HtmlArtifactViewer({
             variant="ghost"
             size="icon"
             onClick={onClose}
-            aria-label={t('artifacts.workspace.close')}
-            title={t('artifacts.workspace.close')}
+            aria-label={closeLabel ?? t('artifacts.workspace.close')}
+            title={closeLabel ?? t('artifacts.workspace.close')}
           >
             <X />
           </Button>

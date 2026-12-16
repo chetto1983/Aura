@@ -9,8 +9,19 @@ import { ArtifactPanelView } from './ArtifactPanelView';
 
 vi.mock('../attachments/api', () => ({ listThreadAssets: vi.fn() }));
 vi.mock('./HtmlArtifactViewer', () => ({
-  default: ({ assetId, headerExtra }: { assetId: string; headerExtra?: ReactNode }) => (
-    <div data-testid={`viewer-${assetId}`}>{headerExtra}</div>
+  default: ({
+    assetId,
+    headerExtra,
+    closeLabel,
+  }: {
+    assetId: string;
+    headerExtra?: ReactNode;
+    closeLabel?: string;
+  }) => (
+    <div data-testid={`viewer-${assetId}`}>
+      <span data-testid="close-label">{closeLabel}</span>
+      {headerExtra}
+    </div>
   ),
 }));
 
@@ -131,6 +142,20 @@ describe('ArtifactPanelView stepper', () => {
       expect(screen.queryByText(/ of /)).toBeNull();
       unmount();
     }
+  });
+});
+
+describe('ArtifactPanelView close label', () => {
+  it.each([
+    ['en', 'list', 'Back to artifacts'],
+    ['en', 'chat', 'Close'],
+    ['it', 'list', 'Torna agli artefatti'],
+    ['it', 'chat', 'Chiudi'],
+  ] as const)('%s, opened from the %s: %s', async (lang, from, label) => {
+    await i18n.changeLanguage(lang);
+    setup([V1], 'v1', from);
+    expect((await screen.findByTestId('close-label')).textContent).toBe(label);
+    await i18n.changeLanguage('en');
   });
 });
 
