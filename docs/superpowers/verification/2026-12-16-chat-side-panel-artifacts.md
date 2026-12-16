@@ -38,3 +38,31 @@ Plan: `docs/superpowers/plans/2026-12-16-chat-side-panel-artifacts.md`. Spec: `d
 **Noticed.**
 - **An unexplained open.** During the build, one screenshot showed the artifact open in the panel before any click of mine. At the same moment the window size changed (1512×715 to 1435×840), so the operator was probably at the same window. The code has no path that opens the `artifact` tenant on delivery: only the chat card's click and the list row call `openArtifact`. The delivery's auto-open targets the list, as before. It did not happen again in the controlled sequence.
 - **Where the agent delivered from.** The agent delivered a copy in `/workspace/artifacts/`, not the bundle's own path. Task 2's grouping keys on the delivered path, so a rebuild that copies to the same name groups correctly. The skill line Task 2 adds must name the path it sends, not only the folder it builds in.
+
+## Task 2 — versions recorded, one row per artifact (2026-12-16)
+
+**Build under test.** `aura:lab-06d961599`, put on the lab VM with `scripts/lab_vm_deploy.sh aura`. It carries 3092b376a and 06d961599, with no push. The box image is the same as in Task 1.
+
+**How it was driven.**
+- A fresh conversation, "Dashboard HTML KPI magazzino inventato" (`01a27fc3-5fd5-7ac2-ae45-51e64d7542c5`). It had to be fresh because an asset delivered before this build carries no `box_path`, so it stays a group of its own.
+- First prompt: "[aura-misura] Costruisci una piccola dashboard HTML con tre KPI di un magazzino inventato (scorte, ordini in uscita, resi) e mandamela".
+- Second prompt: "[aura-misura] Nella stessa dashboard aggiungi un grafico a barre dei resi mensili e rimandamela".
+
+**What `GET /api/assets?thread_id=` returned**, read from the cockpit's own session:
+
+| Asset | `metadata.box_path` | `content_hash` (prefix) | `created_at` |
+|---|---|---|---|
+| `88810c50…` | `/workspace/artifacts/dashboard-magazzino.html` | `2b91355805` | 16:52:33Z |
+| `0b8fe1bd…` | `/workspace/artifacts/dashboard-magazzino.html` | `4614506b65` | 16:54:40Z |
+
+| Scenario | Result |
+|---|---|
+| `send_file` records the delivered box path in `metadata.box_path` | PASS |
+| The agent rebuilds and sends the same path the second time. Its reply says it did so "so it should appear as a new version", which is the skill's new line at work | PASS |
+| The list shows one row for the two deliveries, labelled `v2`, with the accessible name "Versione 2 di 2" | PASS |
+| The row opens the newest version in the panel: the dashboard with the "Resi mensili" bar chart | PASS |
+
+**Not shown.**
+- **Two identical deliveries in a row.** Collapsing them into one version is covered by the unit test `collapses consecutive equal content hashes` only.
+- **Deleting a version.** Not exercised live.
+- **An artifact delivered before this build.** Its row stays a group of its own. This is expected, not a defect: the old row has no path to group on.
