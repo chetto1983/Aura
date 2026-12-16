@@ -550,6 +550,17 @@ type AuraMessageDrafts struct {
 	SenderAddress        string             `json:"sender_address"`
 }
 
+// Every write Aura makes to an identity bucket, in RustFS's access notification format, followed by the ingest.
+type AuraObjectChanges struct {
+	Seq        int64       `json:"seq"`
+	IdentityID pgtype.UUID `json:"identity_id"`
+	EventID    string      `json:"event_id"`
+	EventName  string      `json:"event_name"`
+	Key        string      `json:"key"`
+	Value      []byte      `json:"value"`
+	QueuedAtMs int64       `json:"queued_at_ms"`
+}
+
 // Short-lived Telegram code challenges for self-service Authula password reset.
 type AuraPasswordResetChallenges struct {
 	ID             pgtype.UUID        `json:"id"`
