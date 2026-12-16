@@ -49,7 +49,8 @@ a measurement, a major not adopted yet) goes in the row's `declined` column inst
 reason in the comment above the row: the row stays quiet while upstream stays there, and turns red
 again when it moves past. What else moves with some tools:
 - **npm:** when its bundled tar is 8.0.2 or later, drop the node-tar entries in `.trivyignore.yaml`.
-- **pnpm:** check the tar it bundles against those node-tar entries, which were measured on npm only.
+- **pnpm:** check the tar it bundles: from 12.29.0 it is tar 8, so the node-tar entries name npm's
+  path only, and a pnpm that brought tar 7 back would need its path there again.
 - **agent-browser:** the main tarball's sha256, and each per-arch `@agent-browser/cli-linux-<arch>-gnu`
   tarball's and binary's.
 - **The Craft apps:** both checksums of each artifact, in every file of the row; filmcraft is held,

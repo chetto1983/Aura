@@ -157,7 +157,8 @@ RUN python3 -m pip install --no-cache-dir -r /tmp/requirements.txt \
 RUN mkdir -p /workspace /root/.cache/uv /root/.npm /root/.cache/pip
 
 COPY internal/skills/embed/web-artifacts-builder/scripts/init-artifact.sh internal/skills/embed/web-artifacts-builder/scripts/shadcn-components.tar.gz /opt/aura-artifact-bootstrap/
-# pnpm 12.15.0 bundles undici 6.29.1; 12.3.4's 6.28.0 carried two fixable HIGHs. html-inline 1.2.0
+# pnpm 12.29.0 bundles undici 7.30.5 and tar 8.1.5, so none of the node-tar advisories npm still
+# carries reach pnpm (Trivy 0.77.0, 2026-12-16). html-inline 1.2.0
 # pulls minimist 1.1.3 and 0.0.10, both CVE-2021-44906 (CRITICAL). The override in the template's
 # pnpm-workspace.yaml resolves both to 1.2.8, and every project init-artifact.sh copies from the
 # template keeps it. Measured on 2026-10-24 in node:24-bookworm-slim: html-inline still runs.
@@ -165,7 +166,7 @@ COPY internal/skills/embed/web-artifacts-builder/scripts/init-artifact.sh intern
 # Parcel's @mischnic/json-sourcemap 0.1.1 asks for, so every Parcel build fails (CI on master
 # 0b73b3249, 2026-12-15; reproduced with pnpm 12.15.0 and Parcel 2.16.4); 1.4.13 parses it. The pin
 # goes when a later @lezer/lr or json-sourcemap parses `{"a":1}` with dialect JSON again.
-RUN npm install -g pnpm@12.15.0 \
+RUN npm install -g pnpm@12.29.0 \
     && mkdir -p /opt/aura-artifacts \
     && cd /opt/aura-artifacts \
     && bash /opt/aura-artifact-bootstrap/init-artifact.sh template \

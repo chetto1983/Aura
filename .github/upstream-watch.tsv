@@ -67,7 +67,7 @@ autoheal	willfarrell/docker-autoheal	commit	main	f535158fbafcc34b2329249b5eaa1f3
 #   Dockerfiles' golang images but neither of these, and GitHub's jobs read go.mod.
 agent-browser	agent-browser	npm	-	0.45.1	docker/aura-sandbox/Dockerfile	-
 npm	npm	npm	-	11.21.3	docker/aura-sandbox/Dockerfile,docker/aura/Dockerfile	12.2.3
-pnpm	pnpm	npm	-	12.15.0	docker/aura-sandbox/Dockerfile	-
+pnpm	pnpm	npm	-	12.29.0	docker/aura-sandbox/Dockerfile	-
 parcel	parcel	npm	-	2.16.4	docker/aura-sandbox/Dockerfile	-
 parcel-resolver-tspaths	parcel-resolver-tspaths	npm	-	0.0.9	docker/aura-sandbox/Dockerfile	-
 html-inline	html-inline	npm	-	1.2.0	docker/aura-sandbox/Dockerfile	-
