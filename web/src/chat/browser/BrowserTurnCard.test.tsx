@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../i18n/i18n';
-import { SidePanelContext, type SidePanelBrowser } from '../../shell/sidePanelContext';
+import { SidePanelContext, type SidePanelSlot } from '../../shell/sidePanelContext';
 import { BrowserTurnCard } from './BrowserTurnCard';
 import type { TurnBrowser } from './liveBrowserSession';
 
@@ -15,11 +15,17 @@ vi.mock('@assistant-ui/react', () => ({
 const BASE = { turnStart: 1, site: 'www.youtube.com' };
 const OPEN_STEP = { verb: 'open', summary: '', running: false, failed: false };
 
-function slotSpies(): SidePanelBrowser {
-  return { shownSession: null, openBrowser: vi.fn(), autoOpenBrowser: vi.fn() };
+function slotSpies(): SidePanelSlot {
+  return {
+    shownSession: null,
+    openBrowser: vi.fn(),
+    autoOpenBrowser: vi.fn(),
+    shownArtifactId: null,
+    openArtifact: vi.fn(),
+  };
 }
 
-function card(slot: SidePanelBrowser, browser: TurnBrowser) {
+function card(slot: SidePanelSlot, browser: TurnBrowser) {
   return (
     <SidePanelContext.Provider value={slot}>
       <BrowserTurnCard browser={browser} conversationId="conv-1" />

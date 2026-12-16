@@ -7,6 +7,13 @@ import { useSurfaceRestore } from './useSurfaceRestore';
 const BASE_PANEL_IDS = ['chat-navigation', 'chat-workspace'] as const;
 const STORAGE_KEY = 'aura.shell.side-panel';
 const BROWSER = { kind: 'browser', session: 'default' } as const;
+const ARTIFACT = {
+  kind: 'artifact',
+  assetId: 'html-1',
+  fileName: 'kpi.html',
+  mimeType: 'text/html',
+  from: 'chat',
+} as const;
 let desktop = true;
 
 beforeEach(() => {
@@ -218,18 +225,18 @@ describe('useSidePanel', () => {
       result.current.side.open(BROWSER);
     });
     await waitFor(() => {
-      expect(result.current.side.browser.shownSession).toBe('default');
+      expect(result.current.side.slot.shownSession).toBe('default');
     });
     act(() => {
       result.current.surfaces.closeOverlay('explicit');
     });
     expect(result.current.side.tenant?.kind).toBe('browser');
-    expect(result.current.side.browser.shownSession).toBeNull();
+    expect(result.current.side.slot.shownSession).toBeNull();
     act(() => {
       result.current.side.autoOpen(BROWSER, 'c1:7:default');
     });
     await waitFor(() => {
-      expect(result.current.side.browser.shownSession).toBe('default');
+      expect(result.current.side.slot.shownSession).toBe('default');
     });
   });
 
@@ -246,6 +253,55 @@ describe('useSidePanel', () => {
     ]);
     expect(open).toBe(before.open);
     expect(close).toBe(before.close);
+  });
+
+  it('opens an artifact in the slot and replaces the browser', () => {
+    const { result } = renderHook(() => useSlot());
+    act(() => {
+      result.current.side.open(BROWSER);
+    });
+    act(() => {
+      result.current.side.slot.openArtifact(
+        { assetId: 'html-1', fileName: 'kpi.html', mimeType: 'text/html' },
+        'chat',
+      );
+    });
+    expect(result.current.side.tenant).toEqual(ARTIFACT);
+    expect(result.current.side.slot.shownArtifactId).toBe('html-1');
+    expect(result.current.side.panelIds).toEqual([...BASE_PANEL_IDS, 'chat-artifact']);
+    act(() => {
+      result.current.side.open(BROWSER);
+    });
+    expect(result.current.side.slot.shownArtifactId).toBeNull();
+  });
+
+  it('never auto-opens an artifact', () => {
+    const { result } = renderHook(() => useSlot());
+    act(() => {
+      result.current.side.autoOpen(ARTIFACT);
+    });
+    expect(result.current.side.tenant).toBeNull();
+  });
+
+  it('closes the artifact tenant when the conversation changes', () => {
+    const { result, rerender } = renderHook(({ id }) => useSlot(id), {
+      initialProps: { id: 'thread-1' },
+    });
+    act(() => {
+      result.current.side.open(ARTIFACT);
+    });
+    expect(result.current.side.tenant?.kind).toBe('artifact');
+    rerender({ id: 'thread-2' });
+    expect(result.current.side.tenant).toBeNull();
+  });
+
+  it('does not persist the artifact tenant', () => {
+    const { result } = renderHook(() => useSlot());
+    act(() => {
+      result.current.side.open(ARTIFACT);
+    });
+    expect(result.current.side.tenant?.kind).toBe('artifact');
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
   });
 
   it('auto-opens once per once-key', () => {

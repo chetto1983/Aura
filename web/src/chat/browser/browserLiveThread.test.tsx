@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../i18n/i18n';
-import { SidePanelContext, type SidePanelBrowser } from '../../shell/sidePanelContext';
+import { SidePanelContext, type SidePanelSlot } from '../../shell/sidePanelContext';
 import { ExternalStoreChat } from '../ExternalStoreChat';
 import { messagesSnapshotResponse, renderChat } from '../__tests__/chatTestHarness';
 
@@ -68,7 +68,9 @@ function slotSpies(shownSession: string | null = null) {
     shownSession,
     openBrowser: vi.fn(),
     autoOpenBrowser: vi.fn(),
-  } satisfies SidePanelBrowser;
+    shownArtifactId: null,
+    openArtifact: vi.fn(),
+  } satisfies SidePanelSlot;
 }
 
 describe('browser card in the thread', () => {

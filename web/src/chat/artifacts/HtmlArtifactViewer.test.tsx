@@ -1,9 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import '../../i18n/i18n';
 import HtmlArtifactViewer from './HtmlArtifactViewer';
-import InlineHtmlArtifact from './InlineHtmlArtifact';
-import { ArtifactWorkspace } from './ArtifactWorkspace';
 import { ArtifactCopyButton } from './ArtifactCopyButton';
 import { AssetSourceContext } from './renderers/assetSourceContext';
 
@@ -62,63 +60,6 @@ describe('HTML artifact workflow', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Hide code' }));
     expect(screen.queryByText(source)).toBeNull();
     expect(container.querySelector('iframe')).toBe(frame);
-  });
-
-  it('expands from chat, preserves the conversation, and restores trigger focus on Escape', async () => {
-    const onExpand = vi.fn();
-    render(
-      <ArtifactWorkspace onExpand={onExpand}>
-        <p>Conversation stays mounted</p>
-        <InlineHtmlArtifact {...artifact} />
-      </ArtifactWorkspace>,
-    );
-    const trigger = screen.getByRole('button', { name: 'Expand artifact' });
-    trigger.focus();
-    fireEvent.click(trigger);
-    await screen.findByRole('button', { name: 'Back to conversation' });
-    expect(onExpand).toHaveBeenCalledOnce();
-    expect(screen.getByText('Conversation stays mounted')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Expand artifact' })).toBeNull();
-    fireEvent.keyDown(document, { key: 'Escape' });
-    await waitFor(() => {
-      expect(document.activeElement).toBe(trigger);
-    });
-    expect(screen.queryByRole('button', { name: 'Back to conversation' })).toBeNull();
-  });
-
-  it('uses a dialog when a standalone shared artifact has no workspace', async () => {
-    render(<InlineHtmlArtifact {...artifact} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Expand artifact' }));
-    expect(await screen.findByRole('dialog')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Back to conversation' }));
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog')).toBeNull();
-    });
-  });
-
-  it('clears selection on a thread change without remounting the conversation', async () => {
-    const child = (
-      <>
-        <input aria-label="Draft" defaultValue="Keep my draft" />
-        <InlineHtmlArtifact {...artifact} />
-      </>
-    );
-    const onExpand = vi.fn();
-    const { rerender } = render(
-      <ArtifactWorkspace scopeKey="one" onExpand={onExpand}>
-        {child}
-      </ArtifactWorkspace>,
-    );
-    const draft = screen.getByRole('textbox', { name: 'Draft' });
-    fireEvent.click(screen.getByRole('button', { name: 'Expand artifact' }));
-    await screen.findByRole('button', { name: 'Back to conversation' });
-    rerender(
-      <ArtifactWorkspace scopeKey="two" onExpand={onExpand}>
-        {child}
-      </ArtifactWorkspace>,
-    );
-    expect(screen.queryByRole('button', { name: 'Back to conversation' })).toBeNull();
-    expect(screen.getByRole('textbox', { name: 'Draft' })).toBe(draft);
   });
 
   it('copies original bytes through the active asset source, with truthful failure and retry', async () => {

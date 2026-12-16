@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Download, FileCode2 } from 'lucide-react';
-import { useArtifactWorkspace } from './artifactWorkspaceContext';
+import { useSidePanelSlot } from '../../shell/sidePanelContext';
 import { useAssetSource } from './renderers/assetSourceContext';
 import type { RendererProps } from './renderers/PreviewStatus';
 import HtmlArtifactViewer from './HtmlArtifactViewer';
@@ -9,11 +9,11 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 
 export default function InlineHtmlArtifact(props: RendererProps) {
   const { t } = useTranslation();
-  const openWorkspace = useArtifactWorkspace();
+  const slot = useSidePanelSlot();
   const { assetUrl } = useAssetSource();
   const [expanded, setExpanded] = useState(false);
   function open() {
-    if (openWorkspace) openWorkspace(props);
+    if (slot) slot.openArtifact(props, 'chat');
     else setExpanded(true);
   }
   return (

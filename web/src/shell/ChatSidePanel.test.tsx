@@ -1,11 +1,27 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../i18n/i18n';
-import { SidePanelDrawer } from './ChatSidePanel';
+import { SidePanelDrawer, SidePanelResizable } from './ChatSidePanel';
 import type { SidePanelTenant } from './useSidePanel';
 
 vi.mock('../chat/artifacts/ArtifactsPanel', () => ({
   ArtifactsPanel: () => <div data-testid="artifacts-panel" />,
+}));
+const panels = vi.hoisted(() => [] as Record<string, unknown>[]);
+vi.mock('@/components/ui/resizable', () => ({
+  ResizableHandle: () => null,
+  ResizablePanel: ({ children, ...props }: { children: ReactNode }) => {
+    panels.push(props);
+    return <div>{children}</div>;
+  },
+}));
+vi.mock('../chat/artifacts/HtmlArtifactViewer', () => ({
+  default: ({ assetId, onClose }: { assetId: string; onClose?: () => void }) => (
+    <button type="button" data-testid={`viewer-${assetId}`} onClick={onClose}>
+      close-viewer
+    </button>
+  ),
 }));
 vi.mock('../chat/workers/WorkerPane', () => ({
   WorkerPane: () => <div data-testid="worker-pane" />,
@@ -28,8 +44,21 @@ class FakeEventSource {
   }
 }
 
-function drawer(tenant: SidePanelTenant | null, open = true) {
-  return <SidePanelDrawer open={open} tenant={tenant} conversationId="conv-1" onClose={vi.fn()} />;
+function drawer(
+  tenant: SidePanelTenant | null,
+  open = true,
+  onClose = vi.fn(),
+  onShowList = vi.fn(),
+) {
+  return (
+    <SidePanelDrawer
+      open={open}
+      tenant={tenant}
+      conversationId="conv-1"
+      onClose={onClose}
+      onShowList={onShowList}
+    />
+  );
 }
 
 const BROWSER: SidePanelTenant = { kind: 'browser', session: 'default', epoch: 1 };
@@ -102,5 +131,61 @@ describe('SidePanelDrawer browser tenant', () => {
     rerender(drawer(BROWSER, false));
     expect(FakeEventSource.opened.every((s) => s.closed)).toBe(true);
     expect(FakeEventSource.opened).toHaveLength(2);
+  });
+});
+
+const artifactFrom = (from: 'chat' | 'list') => ({
+  kind: 'artifact' as const,
+  assetId: 'html-1',
+  fileName: 'kpi.html',
+  mimeType: 'text/html',
+  from,
+});
+
+describe('SidePanelDrawer artifact tenant', () => {
+  it('renders wide with the view carrying the close, and re-keys per asset', async () => {
+    const { rerender } = render(drawer(artifactFrom('chat')));
+    await screen.findByTestId('viewer-html-1');
+    expect(screen.getByRole('dialog', { name: 'kpi.html' })).toBeTruthy();
+    expect(screen.queryAllByRole('heading', { name: 'kpi.html' })).toHaveLength(0);
+    rerender(drawer({ ...artifactFrom('chat'), assetId: 'html-2' }));
+    await screen.findByTestId('viewer-html-2');
+    expect(screen.queryByTestId('viewer-html-1')).toBeNull();
+  });
+
+  it('closing an artifact opened from the list shows the list again', async () => {
+    const onClose = vi.fn();
+    const onShowList = vi.fn();
+    render(drawer(artifactFrom('list'), true, onClose, onShowList));
+    fireEvent.click(await screen.findByTestId('viewer-html-1'));
+    expect(onShowList).toHaveBeenCalledOnce();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('closing an artifact opened from the chat empties the slot', async () => {
+    const onClose = vi.fn();
+    const onShowList = vi.fn();
+    render(drawer(artifactFrom('chat'), true, onClose, onShowList));
+    fireEvent.click(await screen.findByTestId('viewer-html-1'));
+    expect(onClose).toHaveBeenCalledWith('explicit');
+    expect(onShowList).not.toHaveBeenCalled();
+  });
+});
+
+describe('SidePanelResizable artifact tenant', () => {
+  it('renders the artifact panel at 50% with a 24rem floor', async () => {
+    panels.length = 0;
+    render(
+      <SidePanelResizable
+        tenant={artifactFrom('chat')}
+        conversationId="conv-1"
+        onClose={vi.fn()}
+        onShowList={vi.fn()}
+      />,
+    );
+    await screen.findByTestId('viewer-html-1');
+    expect(panels).toEqual([
+      expect.objectContaining({ id: 'chat-artifact', defaultSize: '50%', minSize: '24rem' }),
+    ]);
   });
 });

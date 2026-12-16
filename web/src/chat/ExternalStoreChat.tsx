@@ -417,7 +417,7 @@ export function ExternalStoreChat({
           <ToolCallReceiptsProvider receipts={elicitations.receipts}>
             <ThreadPrimitive.Root className="flex h-full min-h-0 flex-col overflow-hidden">
               {/* relative: the tool rows' sr-only status words are position:absolute, and with no
-                positioned ancestor here they escaped this scroller into ArtifactWorkspace's
+                positioned ancestor here they escaped this scroller into the workspace's
                 overflow-hidden wrapper, which the browser then scrolled when a card closed,
                 lifting the composer off the bottom (lab VM, 2026-11-27). */}
               <ThreadViewport

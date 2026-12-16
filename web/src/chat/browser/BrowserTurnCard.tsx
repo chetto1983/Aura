@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useAuiState } from '@assistant-ui/react';
 import { Globe } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useSidePanelBrowser } from '../../shell/sidePanelContext';
+import { useSidePanelSlot } from '../../shell/sidePanelContext';
 import type { TurnBrowser } from './liveBrowserSession';
 import { Button } from '@/components/ui/button';
 
@@ -16,7 +16,7 @@ export function BrowserTurnCard({
   readonly conversationId: string;
 }) {
   const { t } = useTranslation();
-  const slot = useSidePanelBrowser();
+  const slot = useSidePanelSlot();
   const { session, turnStart, site, step } = browser;
   const autoOpenBrowser = slot?.autoOpenBrowser;
   // Only a turn in progress opens the panel: a conversation loaded from history shows the card

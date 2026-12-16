@@ -1,15 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { SidePanelBrowser } from './sidePanelContext';
+import type { SidePanelSlot } from './sidePanelContext';
 import type { CloseIntent, SurfaceRestore } from './useSurfaceRestore';
 
-// The slot after the chat holds one tenant at a time: the artifact list, a worker or the agent's
-// browser. The last one opened replaces the one before. The panel ids are dynamic (no layout-key
+// The slot after the chat holds one tenant at a time: the artifact list, a worker, the agent's
+// browser or one HTML artifact. The last one opened replaces the one before. The panel ids are dynamic (no layout-key
 // bump): react-resizable-panels namespaces the saved layout per panel-id set.
 
 export type SidePanelTenant =
   | { readonly kind: 'list' }
   | { readonly kind: 'worker'; readonly childId: string }
-  | { readonly kind: 'browser'; readonly session: string; readonly epoch: number };
+  | { readonly kind: 'browser'; readonly session: string; readonly epoch: number }
+  | {
+      readonly kind: 'artifact';
+      readonly assetId: string;
+      readonly fileName: string;
+      readonly mimeType: string;
+      /** Where closing it goes back to: the list it was picked from, or the chat's empty slot. */
+      readonly from: 'chat' | 'list';
+    };
 
 /**
  * What a caller asks to show. A browser's epoch is the slot's own: every open bumps it, so the
@@ -27,6 +35,7 @@ export const SIDE_PANEL_IDS = {
   list: 'chat-artifacts',
   worker: 'chat-worker',
   browser: 'chat-browser',
+  artifact: 'chat-artifact',
 } as const;
 
 // The `lg` breakpoint (64rem) mirrors the CSS container-query at which the chat rail collapses;
@@ -50,7 +59,7 @@ export interface SidePanelState {
   readonly toggleList: () => void;
   readonly close: (intent?: CloseIntent) => void;
   /** What the chat's browser card needs of the slot. */
-  readonly browser: SidePanelBrowser;
+  readonly slot: SidePanelSlot;
 }
 
 // What the slot holds. `ownerId` is the conversation a worker belongs to: it stays when the
@@ -140,6 +149,7 @@ function followConversation(slot: Slot, conversationId: string): Slot {
   const { tenant } = slot;
   const drop =
     tenant?.kind === 'browser' ||
+    tenant?.kind === 'artifact' ||
     (tenant?.kind === 'worker' && conversationId.length > 0 && slot.ownerId !== conversationId);
   return {
     conversationId,
@@ -241,6 +251,7 @@ export function useSidePanel(
 
   const autoOpen = useCallback(
     (next: SidePanelRequest, onceKey?: string) => {
+      if (next.kind === 'artifact') return;
       if (onceKey !== undefined) {
         if (onceKeys.current.has(onceKey)) return;
         onceKeys.current.add(onceKey);
@@ -268,7 +279,8 @@ export function useSidePanel(
   }, [close, listShown, open]);
 
   const browserSession = tenant?.kind === 'browser' && active ? tenant.session : null;
-  const browser = useMemo<SidePanelBrowser>(
+  const shownArtifactId = tenant?.kind === 'artifact' && active ? tenant.assetId : null;
+  const slotApi = useMemo<SidePanelSlot>(
     () => ({
       shownSession: browserSession,
       openBrowser: (session) => {
@@ -277,8 +289,12 @@ export function useSidePanel(
       autoOpenBrowser: (session, onceKey) => {
         autoOpen({ kind: 'browser', session }, onceKey);
       },
+      shownArtifactId,
+      openArtifact: ({ assetId, fileName, mimeType }, from) => {
+        open({ kind: 'artifact', assetId, fileName, mimeType, from });
+      },
     }),
-    [autoOpen, browserSession, open],
+    [autoOpen, browserSession, open, shownArtifactId],
   );
 
   const panelMounted = isDesktop && tenant !== null;
@@ -292,6 +308,6 @@ export function useSidePanel(
     autoOpen,
     toggleList,
     close,
-    browser,
+    slot: slotApi,
   };
 }

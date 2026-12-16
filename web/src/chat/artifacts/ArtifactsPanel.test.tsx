@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '../../i18n/i18n'; // side-effect: initialise i18next so the panel's t() keys resolve
 import type { Asset } from '../attachments/types';
 import { listThreadAssets } from '../attachments/api';
+import { SidePanelContext, type SidePanelSlot } from '../../shell/sidePanelContext';
 import { downloadAll } from './downloadAll';
 import { ArtifactsPanel } from './ArtifactsPanel';
 import { emulateHomeScreen, leaveHomeScreen, sharedFiles } from '@/test/iosHomeScreen';
@@ -57,11 +58,15 @@ const ASC_LIST: readonly Asset[] = [
   asset({ id: 'new', file_name: 'new.docx', created_at: '2026-01-09T00:00:00Z' }),
 ];
 
-function renderPanel(threadId = 't-1') {
+function renderPanel(threadId = 't-1', slot: SidePanelSlot | null = null) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const onClose = vi.fn();
   function Wrapper({ children }: { children: ReactNode }) {
-    return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+    return (
+      <SidePanelContext.Provider value={slot}>
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      </SidePanelContext.Provider>
+    );
   }
   const utils = render(<ArtifactsPanel threadId={threadId} onClose={onClose} />, {
     wrapper: Wrapper,
@@ -72,6 +77,36 @@ function renderPanel(threadId = 't-1') {
 describe('ArtifactsPanel', () => {
   afterEach(() => {
     vi.clearAllMocks();
+  });
+
+  const slotSpies = (): SidePanelSlot => ({
+    shownSession: null,
+    openBrowser: vi.fn(),
+    autoOpenBrowser: vi.fn(),
+    shownArtifactId: null,
+    openArtifact: vi.fn(),
+  });
+
+  it('an HTML row opens the artifact tenant', async () => {
+    mockList.mockResolvedValue([
+      asset({ id: 'h1', file_name: 'kpi.html', mime_type: 'text/html' }),
+    ]);
+    const slot = slotSpies();
+    renderPanel('t-1', slot);
+    fireEvent.click(await screen.findByRole('button', { name: /kpi\.html/ }));
+    expect(slot.openArtifact).toHaveBeenCalledWith(
+      { assetId: 'h1', fileName: 'kpi.html', mimeType: 'text/html' },
+      'list',
+    );
+    expect(screen.queryByTestId('preview-modal')).toBeNull();
+  });
+
+  it('a non-HTML row still opens the preview modal', async () => {
+    mockList.mockResolvedValue([asset({ id: 'd1', file_name: 'doc.docx' })]);
+    const slot = slotSpies();
+    renderPanel('t-1', slot);
+    fireEvent.click(await screen.findByRole('button', { name: /doc\.docx/ }));
+    expect(slot.openArtifact).not.toHaveBeenCalled();
   });
 
   it('renders rows newest-first from the ASC server list', async () => {

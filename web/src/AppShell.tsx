@@ -4,7 +4,6 @@ import { useDefaultLayout } from 'react-resizable-panels';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { RuntimeFooter } from './chat/RuntimeFooter';
-import { ArtifactWorkspace } from './chat/artifacts/ArtifactWorkspace';
 import { ConversationSidebar } from './conversations/ConversationSidebar';
 import { PostaWorkspace } from './mail/PostaWorkspace';
 import { BottomDock } from './shell/BottomDock';
@@ -132,7 +131,7 @@ export function AppShell() {
 
   const activeThreadId = selectedId;
 
-  // useSidePanel owns the slot after the chat: its one tenant (list, worker or browser),
+  // useSidePanel owns the slot after the chat: its one tenant (list, worker, browser or artifact),
   // desktop/mobile, the persisted choice, and the dynamic panel IDs.
   const side = useSidePanel(surfaces, CHAT_SHELL_PANEL_IDS, activeThreadId);
   const { autoOpen, close: closeSidePanel, open: openSide } = side;
@@ -146,7 +145,7 @@ export function AppShell() {
     },
     [openSide],
   );
-  const viewReport = useCallback(() => {
+  const showList = useCallback(() => {
     openSide({ kind: 'list' });
   }, [openSide]);
 
@@ -355,235 +354,235 @@ export function AppShell() {
   const posta = <PostaWorkspace active={surface === 'posta'} />;
 
   const workspace = (
-    <ArtifactWorkspace scopeKey={`${activeThreadId}:${surface}`} onExpand={closeSide}>
-      <section
-        aria-label={t(surface === 'documents' ? 'documents.title' : 'shell.chatRegion')}
-        className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-bg"
-      >
-        <div className="min-h-0 flex-1 overflow-hidden">
-          <Suspense
-            fallback={
-              <div role="status" className="grid h-full place-items-center text-sm text-text-muted">
-                {t(SURFACE_LOADING[surface])}
-              </div>
-            }
-          >
-            {surface === 'studio' ? (
-              <StudioWorkspace />
-            ) : surface === 'graph' ? (
-              <GraphExplorer />
-            ) : surface === 'governance' ? (
-              <GovernanceWorkspace />
-            ) : surface === 'documents' ? (
-              <DocumentsSurface mobileMenu={mobileNavButton} />
-            ) : surface === 'board' ? (
-              <BoardWorkspace mobileMenu={mobileNavButton} onDiscuss={discussCard} />
-            ) : surface === 'crm' ? (
-              <CRMWorkspace mobileMenu={mobileNavButton} />
-            ) : surface === 'settings' ? (
-              <SettingsWorkspace onCreateIdentity={openCreateIdentity} />
-            ) : (
-              <ExternalStoreChat
-                threadId={activeThreadId}
-                onEnsureThread={ensureThread}
-                onUsage={acceptUsage}
-                onUsageBaseline={acceptUsageBaseline}
-                allocateUsageRunId={allocateUsageRunId}
-                onArtifact={handleArtifact}
-                draftPrompt={composerDraftPrompt}
-                onDraftPromptConsumed={consumeComposerDraft}
-                onRequestDraftPrompt={requestComposerDraft}
-                openAt={openAt}
-              />
-            )}
-          </Suspense>
-        </div>
-      </section>
-    </ArtifactWorkspace>
+    <section
+      aria-label={t(surface === 'documents' ? 'documents.title' : 'shell.chatRegion')}
+      className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-bg"
+    >
+      <div className="min-h-0 flex-1 overflow-hidden">
+        <Suspense
+          fallback={
+            <div role="status" className="grid h-full place-items-center text-sm text-text-muted">
+              {t(SURFACE_LOADING[surface])}
+            </div>
+          }
+        >
+          {surface === 'studio' ? (
+            <StudioWorkspace />
+          ) : surface === 'graph' ? (
+            <GraphExplorer />
+          ) : surface === 'governance' ? (
+            <GovernanceWorkspace />
+          ) : surface === 'documents' ? (
+            <DocumentsSurface mobileMenu={mobileNavButton} />
+          ) : surface === 'board' ? (
+            <BoardWorkspace mobileMenu={mobileNavButton} onDiscuss={discussCard} />
+          ) : surface === 'crm' ? (
+            <CRMWorkspace mobileMenu={mobileNavButton} />
+          ) : surface === 'settings' ? (
+            <SettingsWorkspace onCreateIdentity={openCreateIdentity} />
+          ) : (
+            <ExternalStoreChat
+              threadId={activeThreadId}
+              onEnsureThread={ensureThread}
+              onUsage={acceptUsage}
+              onUsageBaseline={acceptUsageBaseline}
+              allocateUsageRunId={allocateUsageRunId}
+              onArtifact={handleArtifact}
+              draftPrompt={composerDraftPrompt}
+              onDraftPromptConsumed={consumeComposerDraft}
+              onRequestDraftPrompt={requestComposerDraft}
+              openAt={openAt}
+            />
+          )}
+        </Suspense>
+      </div>
+    </section>
   );
 
   return (
     <SystemUpdateProvider>
-      <WorkerWatchProvider
-        conversationId={activeThreadId}
-        onWatchWorker={watchWorker}
-        onViewReport={viewReport}
-      >
-        {/* `relative` is load-bearing, not cosmetic: it makes the shell the containing
+      <SidePanelContext.Provider value={side.slot}>
+        <WorkerWatchProvider
+          conversationId={activeThreadId}
+          onWatchWorker={watchWorker}
+          onViewReport={showList}
+        >
+          {/* `relative` is load-bearing, not cosmetic: it makes the shell the containing
           block for stray position:absolute descendants (sr-only status spans in the
           chat/tool cards) that would otherwise resolve to the ICB at their deep static
           Y in a long chat, escape every overflow-y-auto clip, and extend the document
           height — the "empty band below the footer" over-scroll. With the shell as
           their containing block, its overflow-hidden clips them at 100dvh. */}
-        <div
-          className="aura-shell relative grid h-[100dvh] min-h-0 overflow-hidden bg-bg text-text [grid-template-rows:auto_minmax(0,1fr)_auto]"
-          data-surface={surface}
-          {...edgeSwipe}
-        >
-          <ShellHeader
-            activeMode={surface}
-            approvalsOpen={approvalsOpen}
-            modes={desktopModes}
-            onModeSelect={(next) => {
-              setSurface(next);
-              if (next !== 'chat') surfaces.closeNav();
-            }}
-            onNavigationOpen={surfaces.openNav}
-            navigationAvailable
-            onApprovalsToggle={() => {
-              setApprovalsOpen((v) => !v);
-            }}
-            onApprovalOpen={(id) => {
-              selectThread(id);
-              setApprovalsOpen(false);
-            }}
-            logoutPending={logoutPending}
-            onLogout={() => {
-              void logout();
-            }}
-          />
+          <div
+            className="aura-shell relative grid h-[100dvh] min-h-0 overflow-hidden bg-bg text-text [grid-template-rows:auto_minmax(0,1fr)_auto]"
+            data-surface={surface}
+            {...edgeSwipe}
+          >
+            <ShellHeader
+              activeMode={surface}
+              approvalsOpen={approvalsOpen}
+              modes={desktopModes}
+              onModeSelect={(next) => {
+                setSurface(next);
+                if (next !== 'chat') surfaces.closeNav();
+              }}
+              onNavigationOpen={surfaces.openNav}
+              navigationAvailable
+              onApprovalsToggle={() => {
+                setApprovalsOpen((v) => !v);
+              }}
+              onApprovalOpen={(id) => {
+                selectThread(id);
+                setApprovalsOpen(false);
+              }}
+              logoutPending={logoutPending}
+              onLogout={() => {
+                void logout();
+              }}
+            />
 
-          {/* Chat keeps the resizable conversation rail while the workspace gets the
+            {/* Chat keeps the resizable conversation rail while the workspace gets the
           remaining row width; runtime readiness is summarized in the header. */}
-          {showConversationNavigation ? (
-            <main className="shell-main grid min-h-0 grid-cols-1">
-              {posta}
-              <ResizablePanelGroup
-                {...chatShellLayout}
-                id={CHAT_SHELL_LAYOUT_ID}
-                orientation="horizontal"
-                resizeTargetMinimumSize={{ coarse: 32, fine: 12 }}
-                className="shell-main-resizable min-w-0"
-              >
-                <ResizablePanel
-                  id="chat-navigation"
-                  defaultSize="15rem"
-                  minSize="13rem"
-                  maxSize="28rem"
-                  groupResizeBehavior="preserve-pixel-size"
-                  className="h-full min-h-0"
+            {showConversationNavigation ? (
+              <main className="shell-main grid min-h-0 grid-cols-1">
+                {posta}
+                <ResizablePanelGroup
+                  {...chatShellLayout}
+                  id={CHAT_SHELL_LAYOUT_ID}
+                  orientation="horizontal"
+                  resizeTargetMinimumSize={{ coarse: 32, fine: 12 }}
+                  className="shell-main-resizable min-w-0"
                 >
-                  <aside
-                    aria-label={t('shell.navigation')}
-                    className="shell-side-nav flex h-full min-h-0 flex-col border-r border-border bg-surface"
+                  <ResizablePanel
+                    id="chat-navigation"
+                    defaultSize="15rem"
+                    minSize="13rem"
+                    maxSize="28rem"
+                    groupResizeBehavior="preserve-pixel-size"
+                    className="h-full min-h-0"
                   >
-                    {navigation}
-                  </aside>
-                </ResizablePanel>
-                <ResizableHandle
-                  id="chat-navigation-resizer"
-                  aria-label={t('shell.resizeNavigation')}
-                  className="shell-nav-resize-handle"
-                  withHandle
-                />
-                <ResizablePanel
-                  id="chat-workspace"
-                  minSize={CHAT_WORKSPACE_MIN_WIDTH}
-                  className="h-full min-h-0"
-                  style={{ overflow: 'hidden' }}
-                >
-                  <VoiceModeProvider>
-                    <div className="grid h-full min-h-0 grid-rows-[auto_minmax(0,1fr)]">
-                      <ChatWorkspaceControls
-                        artifactsActive={side.active && side.tenant?.kind === 'list'}
-                        onArtifactsToggle={side.toggleList}
-                        onShareOpen={openShare}
-                      />
-                      <SidePanelContext.Provider value={side.browser}>
-                        {workspace}
-                      </SidePanelContext.Provider>
-                    </div>
-                  </VoiceModeProvider>
-                </ResizablePanel>
-                {side.panelMounted && side.tenant !== null ? (
-                  <SidePanelResizable
-                    tenant={side.tenant}
-                    conversationId={activeThreadId}
-                    onClose={closeSide}
+                    <aside
+                      aria-label={t('shell.navigation')}
+                      className="shell-side-nav flex h-full min-h-0 flex-col border-r border-border bg-surface"
+                    >
+                      {navigation}
+                    </aside>
+                  </ResizablePanel>
+                  <ResizableHandle
+                    id="chat-navigation-resizer"
+                    aria-label={t('shell.resizeNavigation')}
+                    className="shell-nav-resize-handle"
+                    withHandle
                   />
-                ) : null}
-              </ResizablePanelGroup>
-            </main>
-          ) : (
-            <main className="shell-main grid min-h-0 grid-cols-1 lg:grid-cols-[minmax(0,1fr)]">
-              {posta}
-              {surface === 'posta' ? null : workspace}
-            </main>
-          )}
-
-          <BottomDock activeMode={surface} onModeSelect={setSurface} modes={liveModes}>
-            {surface === 'chat' && (
-              <RuntimeFooter
-                usageState={usageState}
-                conversationId={activeThreadId}
-                {...(contextWindow !== undefined ? { windowTokens: contextWindow } : {})}
-                {...(sessionBaseline !== undefined ? { sessionBaseline } : {})}
-              />
+                  <ResizablePanel
+                    id="chat-workspace"
+                    minSize={CHAT_WORKSPACE_MIN_WIDTH}
+                    className="h-full min-h-0"
+                    style={{ overflow: 'hidden' }}
+                  >
+                    <VoiceModeProvider>
+                      <div className="grid h-full min-h-0 grid-rows-[auto_minmax(0,1fr)]">
+                        <ChatWorkspaceControls
+                          artifactsActive={side.active && side.tenant?.kind === 'list'}
+                          onArtifactsToggle={side.toggleList}
+                          onShareOpen={openShare}
+                        />
+                        {workspace}
+                      </div>
+                    </VoiceModeProvider>
+                  </ResizablePanel>
+                  {side.panelMounted && side.tenant !== null ? (
+                    <SidePanelResizable
+                      tenant={side.tenant}
+                      conversationId={activeThreadId}
+                      onClose={closeSide}
+                      onShowList={showList}
+                    />
+                  ) : null}
+                </ResizablePanelGroup>
+              </main>
+            ) : (
+              <main className="shell-main grid min-h-0 grid-cols-1 lg:grid-cols-[minmax(0,1fr)]">
+                {posta}
+                {surface === 'posta' ? null : workspace}
+              </main>
             )}
-          </BottomDock>
 
-          <Drawer open={surfaces.navOpen} side="left" title="Aura" onClose={surfaces.closeNav}>
-            {mobileNavigation}
-          </Drawer>
+            <BottomDock activeMode={surface} onModeSelect={setSurface} modes={liveModes}>
+              {surface === 'chat' && (
+                <RuntimeFooter
+                  usageState={usageState}
+                  conversationId={activeThreadId}
+                  {...(contextWindow !== undefined ? { windowTokens: contextWindow } : {})}
+                  {...(sessionBaseline !== undefined ? { sessionBaseline } : {})}
+                />
+              )}
+            </BottomDock>
 
-          {/* D-04: below `lg` the slot collapses into the shared right Drawer, routed through
+            <Drawer open={surfaces.navOpen} side="left" title="Aura" onClose={surfaces.closeNav}>
+              {mobileNavigation}
+            </Drawer>
+
+            {/* D-04: below `lg` the slot collapses into the shared right Drawer, routed through
           useSurfaceRestore's overlay slot so it obeys "one heavy overlay at a time" against the
           nav drawer. Opened by the same toggle; identical portal/trap/Esc UX. */}
-          <SidePanelDrawer
-            open={!side.isDesktop && side.active}
-            tenant={side.tenant}
-            conversationId={activeThreadId}
-            onClose={closeSide}
-          />
+            <SidePanelDrawer
+              open={!side.isDesktop && side.active}
+              tenant={side.tenant}
+              conversationId={activeThreadId}
+              onClose={closeSide}
+              onShowList={showList}
+            />
 
-          {/* Full-screen onboarding wizard overlay (D-04) — a lazy chunk covering the shell when
+            {/* Full-screen onboarding wizard overlay (D-04) — a lazy chunk covering the shell when
           active. It is NOT a surface/mode; an explicit trigger opens it and its own close button
           (or completion) dismisses it. */}
-          {onboardingOpen ? (
-            <Suspense
-              fallback={
-                <div
-                  role="status"
-                  className="fixed inset-0 z-50 grid place-items-center bg-bg text-sm text-text-muted"
-                >
-                  {t('onboarding.starting')}
-                </div>
-              }
-            >
-              <OnboardingWizard
-                onClose={() => {
-                  setOnboardingOpen(false);
-                }}
-              />
-            </Suspense>
-          ) : null}
-          {firstRun.open ? (
-            <Suspense
-              fallback={
-                <div
-                  role="status"
-                  className="fixed inset-0 z-50 grid place-items-center bg-bg text-sm text-text-muted"
-                >
-                  {t('onboarding.starting')}
-                </div>
-              }
-            >
-              <FirstRunSetup
-                onClose={firstRun.close}
-                profileRequired={firstRun.status?.required ?? true}
-                routeRequired={firstRun.status?.routeRequired ?? false}
-              />
-            </Suspense>
-          ) : null}
-          {/* 37F plan 15: the conditional-mount idiom above (onboarding/profile wizards) — mounted
+            {onboardingOpen ? (
+              <Suspense
+                fallback={
+                  <div
+                    role="status"
+                    className="fixed inset-0 z-50 grid place-items-center bg-bg text-sm text-text-muted"
+                  >
+                    {t('onboarding.starting')}
+                  </div>
+                }
+              >
+                <OnboardingWizard
+                  onClose={() => {
+                    setOnboardingOpen(false);
+                  }}
+                />
+              </Suspense>
+            ) : null}
+            {firstRun.open ? (
+              <Suspense
+                fallback={
+                  <div
+                    role="status"
+                    className="fixed inset-0 z-50 grid place-items-center bg-bg text-sm text-text-muted"
+                  >
+                    {t('onboarding.starting')}
+                  </div>
+                }
+              >
+                <FirstRunSetup
+                  onClose={firstRun.close}
+                  profileRequired={firstRun.status?.required ?? true}
+                  routeRequired={firstRun.status?.routeRequired ?? false}
+                />
+              </Suspense>
+            ) : null}
+            {/* 37F plan 15: the conditional-mount idiom above (onboarding/profile wizards) — mounted
           only while open, so ShareModal's internal state resets to 'idle' fresh every time
           (D-01: never resumes a stale tier selection or a previous mint's state). */}
-          {shareModalState === 'open' ? (
-            <ShareModal threadId={activeThreadId} onClose={closeShare} />
-          ) : null}
-          <SystemUpdateLayer suppressed={onboardingOpen || firstRun.open} />
-        </div>
-      </WorkerWatchProvider>
+            {shareModalState === 'open' ? (
+              <ShareModal threadId={activeThreadId} onClose={closeShare} />
+            ) : null}
+            <SystemUpdateLayer suppressed={onboardingOpen || firstRun.open} />
+          </div>
+        </WorkerWatchProvider>
+      </SidePanelContext.Provider>
     </SystemUpdateProvider>
   );
 }

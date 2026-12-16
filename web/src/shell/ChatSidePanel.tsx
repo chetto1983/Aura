@@ -1,6 +1,8 @@
 import { Suspense, lazy } from 'react';
+import type { TFunction } from 'i18next';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { ArtifactPanelView } from '../chat/artifacts/ArtifactPanelView';
 import { BrowserLiveView } from '../browserLive/BrowserLiveView';
 import { Drawer } from './Drawer';
 import { SIDE_PANEL_IDS, type SidePanelTenant } from './useSidePanel';
@@ -24,14 +26,16 @@ interface SidePanelProps {
   readonly conversationId: string;
 }
 
-function titleKey(tenant: SidePanelTenant): string {
+function panelTitle(tenant: SidePanelTenant, t: TFunction): string {
   switch (tenant.kind) {
     case 'list':
-      return 'artifacts.title';
+      return t('artifacts.title');
     case 'worker':
-      return 'swarm.pane.title';
+      return t('swarm.pane.title');
     case 'browser':
-      return 'browserLive.title';
+      return t('browserLive.title');
+    case 'artifact':
+      return tenant.fileName;
   }
 }
 
@@ -43,7 +47,15 @@ function resizeKey(tenant: SidePanelTenant): string {
       return 'shell.resizeWorker';
     case 'browser':
       return 'browserLive.panel.resize';
+    case 'artifact':
+      return 'shell.resizeArtifact';
   }
+}
+
+interface PanelCallbacks {
+  readonly onClose: () => void;
+  /** Reopens the list: where an artifact picked from it goes back to. */
+  readonly onShowList: () => void;
 }
 
 // Only this component mounts the live view, and only while the browser is the tenant: replacing
@@ -52,7 +64,8 @@ function TenantContent({
   tenant,
   conversationId,
   onClose,
-}: SidePanelProps & { readonly onClose: () => void }) {
+  onShowList,
+}: SidePanelProps & PanelCallbacks) {
   const { t } = useTranslation();
   return (
     <Suspense fallback={null}>
@@ -60,6 +73,11 @@ function TenantContent({
         <ArtifactsPanel threadId={conversationId} onClose={onClose} />
       ) : tenant.kind === 'worker' ? (
         <WorkerPane conversationId={conversationId} childId={tenant.childId} onClose={onClose} />
+      ) : tenant.kind === 'artifact' ? (
+        <ArtifactPanelView
+          artifact={tenant}
+          onClose={tenant.from === 'list' ? onShowList : onClose}
+        />
       ) : (
         <BrowserLiveView
           key={`${tenant.session}:${String(tenant.epoch)}`}
@@ -87,13 +105,15 @@ const SIZES = {
   list: { defaultSize: '19rem', minSize: '16rem', maxSize: '32rem' },
   worker: { defaultSize: '24rem', minSize: '18rem', maxSize: '40rem' },
   browser: { defaultSize: '50%', minSize: '24rem' },
+  artifact: { defaultSize: '50%', minSize: '24rem' },
 } as const;
 
 export function SidePanelResizable({
   tenant,
   conversationId,
   onClose,
-}: SidePanelProps & { readonly onClose: () => void }) {
+  onShowList,
+}: SidePanelProps & PanelCallbacks) {
   const { t } = useTranslation();
   const id = SIDE_PANEL_IDS[tenant.kind];
   return (
@@ -109,14 +129,21 @@ export function SidePanelResizable({
         key={id}
         id={id}
         {...SIZES[tenant.kind]}
-        {...(tenant.kind === 'browser' ? {} : { groupResizeBehavior: 'preserve-pixel-size' })}
+        {...(tenant.kind === 'browser' || tenant.kind === 'artifact'
+          ? {}
+          : { groupResizeBehavior: 'preserve-pixel-size' })}
         className="h-full min-h-0"
       >
         <aside
-          aria-label={t(titleKey(tenant))}
+          aria-label={panelTitle(tenant, t)}
           className="flex h-full min-h-0 flex-col border-l border-border bg-surface"
         >
-          <TenantContent tenant={tenant} conversationId={conversationId} onClose={onClose} />
+          <TenantContent
+            tenant={tenant}
+            conversationId={conversationId}
+            onClose={onClose}
+            onShowList={onShowList}
+          />
         </aside>
       </ResizablePanel>
     </>
@@ -125,27 +152,30 @@ export function SidePanelResizable({
 
 // Below `lg` the slot is routed through useSurfaceRestore's overlay slot, so it obeys "one heavy
 // overlay at a time" against the nav drawer. The Drawer has its own close control, except for
-// the browser, whose view carries the close in its header (as on desktop).
+// the browser and the artifact, whose views carry the close in their header (as on desktop).
 export function SidePanelDrawer({
   open,
   tenant,
   conversationId,
   onClose,
+  onShowList,
 }: {
   readonly open: boolean;
   readonly tenant: SidePanelTenant | null;
   readonly conversationId: string;
   readonly onClose: (intent: CloseIntent) => void;
+  readonly onShowList: () => void;
 }) {
   const { t } = useTranslation();
   if (tenant === null) return null;
+  const ownHeader = tenant.kind === 'browser' || tenant.kind === 'artifact';
   return (
     <Drawer
       open={open}
       side="right"
-      wide={tenant.kind === 'browser'}
-      hideHeader={tenant.kind === 'browser'}
-      title={t(titleKey(tenant))}
+      wide={ownHeader}
+      hideHeader={ownHeader}
+      title={panelTitle(tenant, t)}
       onClose={(intent) => {
         onClose(intent ?? 'explicit');
       }}
@@ -156,6 +186,7 @@ export function SidePanelDrawer({
         onClose={() => {
           onClose('explicit');
         }}
+        onShowList={onShowList}
       />
     </Drawer>
   );

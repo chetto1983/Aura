@@ -1,9 +1,11 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DownloadCloud, PackageOpen, X } from 'lucide-react';
+import { useSidePanelSlot } from '../../shell/sidePanelContext';
 import type { Asset } from '../attachments/types';
 import { SharedSection } from '../share/SharedSection';
 import { ArtifactRow } from './ArtifactRow';
+import { previewKind } from './artifactMeta';
 import { assetLinks, downloadAll } from './downloadAll';
 import { SaveIcon } from './SaveFileLink';
 import { sameLinks, useSaveLabel, useShareFiles } from './useSaveFile';
@@ -45,6 +47,7 @@ interface Progress {
 export function ArtifactsPanel({ threadId, onClose }: ArtifactsPanelProps) {
   const { t } = useTranslation();
   const { data, isLoading } = useThreadArtifacts(threadId);
+  const slot = useSidePanelSlot();
   const rows = data ?? [];
   const acceptedCount = rows.reduce((n, a) => (a.status === 'accepted' ? n + 1 : n), 0);
 
@@ -66,6 +69,18 @@ export function ArtifactsPanel({ threadId, onClose }: ArtifactsPanelProps) {
       abortRef.current = null;
     };
   }, [threadId]);
+
+  // An HTML row opens in the slot beside the chat; every other kind keeps the preview modal.
+  function preview(asset: Asset) {
+    if (slot && previewKind(asset.mime_type, asset.file_name) === 'html') {
+      slot.openArtifact(
+        { assetId: asset.id, fileName: asset.file_name, mimeType: asset.mime_type },
+        'list',
+      );
+    } else {
+      setActive(asset);
+    }
+  }
 
   async function handleDownloadAll() {
     if (running || acceptedCount === 0) return;
@@ -140,7 +155,7 @@ export function ArtifactsPanel({ threadId, onClose }: ArtifactsPanelProps) {
                 className="animate-in fade-in-0 slide-in-from-bottom-1 fill-mode-backwards"
                 style={{ animationDelay: `${String(Math.min(index, 8) * 40)}ms` }}
               >
-                <ArtifactRow asset={asset} onPreview={setActive} />
+                <ArtifactRow asset={asset} onPreview={preview} />
               </li>
             ))}
           </ul>
