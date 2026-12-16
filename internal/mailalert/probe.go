@@ -20,7 +20,12 @@ type Probe struct {
 	// found again by Tagged. SentSearch: every account has a Sent folder and search_messages
 	// answers on them. StableIDs: the window's ids are the same after sync_accounts.
 	HasThreadID, HasBulk, TagFilter, SentSearch, StableIDs bool
-	// Failing holds the provider kinds that could not be read.
+	// TaggedRows counts window mails that carry a tag, so a false TagFilter reads apart: zero
+	// means no tagged mail yet, more means Tagged could not find what the rows show. ThreadRows
+	// counts window rows Gofer groups into a conversation (thread_count), not a thread id.
+	// SampleFailures counts read_message calls that failed and were skipped.
+	TaggedRows, ThreadRows, SampleFailures int
+	// Failing holds the provider kinds that could not be read, each with its count ("gmail x2").
 	Failing []string
 }
 
@@ -59,40 +64,63 @@ func RunProbe(ctx context.Context, c Caller, now time.Time, window int) (Probe, 
 		return Probe{}, err
 	}
 	p.Inbox2d = len(lately)
-	p.Failing = kinds(append(failed, failedLately...))
-	if p.HasThreadID, p.HasBulk, err = sampleHeaders(ctx, c, recent); err != nil {
+	p.Failing = kinds(failed, failedLately)
+	for _, m := range recent {
+		if len(m.Tags) > 0 {
+			p.TaggedRows++
+		}
+		if m.threadCount > 1 {
+			p.ThreadRows++
+		}
+	}
+	if p.HasThreadID, p.HasBulk, p.SampleFailures, err = sampleHeaders(ctx, c, recent); err != nil {
 		return Probe{}, err
 	}
 	if p.TagFilter, err = tagFound(ctx, c, recent); err != nil {
 		return Probe{}, err
 	}
-	p.SentSearch = sentSearches(ctx, c)
+	if p.SentSearch, err = sentSearches(ctx, c); err != nil {
+		return Probe{}, err
+	}
 	if p.StableIDs, err = stableIDs(ctx, c, recent, window); err != nil {
 		return Probe{}, err
 	}
 	return p, nil
 }
 
-func kinds(failed []AccountError) []string {
-	seen := map[string]bool{}
-	var out []string
-	for _, f := range failed {
-		if !seen[f.Kind] {
-			seen[f.Kind] = true
-			out = append(out, f.Kind)
+// kinds counts the failed accounts per provider kind: "gmail x2". Both reads see the same
+// accounts, so a kind is counted at its larger count, not summed.
+func kinds(reads ...[]AccountError) []string {
+	count := map[string]int{}
+	for _, failed := range reads {
+		perRead := map[string]int{}
+		for _, f := range failed {
+			perRead[f.Kind]++
 		}
+		for kind, n := range perRead {
+			count[kind] = max(count[kind], n)
+		}
+	}
+	out := make([]string, 0, len(count))
+	for kind, n := range count {
+		out = append(out, fmt.Sprintf("%s x%d", kind, n))
 	}
 	sort.Strings(out)
 	return out
 }
 
 // sampleHeaders reads the newest mails one by one: Gofer lists no thread id, so a reply header
-// (in_reply_to) or a thread or bulk key in read_message is the only place one could be.
-func sampleHeaders(ctx context.Context, c Caller, mails []Mail) (thread, bulk bool, err error) {
+// (in_reply_to) or a thread or bulk key in read_message is the only place one could be. A read
+// that fails is counted and skipped, unless the context is done.
+func sampleHeaders(ctx context.Context, c Caller, mails []Mail) (thread, bulk bool, failures int, err error) {
 	for _, m := range mails[:min(sampleReads, len(mails))] {
 		var raw map[string]any
 		if err := call(ctx, c, "read_message", map[string]any{"message_id": m.ID, "max_chars": 1}, &raw); err != nil {
-			return false, false, err
+			if ctx.Err() != nil {
+				return false, false, failures, ctx.Err()
+			}
+			failures++
+			continue
 		}
 		if reply, _ := raw["in_reply_to"].(string); reply != "" || raw["thread_id"] != nil {
 			thread = true
@@ -103,7 +131,7 @@ func sampleHeaders(ctx context.Context, c Caller, mails []Mail) (thread, bulk bo
 			}
 		}
 	}
-	return thread, bulk, nil
+	return thread, bulk, failures, nil
 }
 
 // tagFound takes a tag seen on the window's rows and asks Tagged for it over the window's dates.
@@ -119,14 +147,15 @@ func tagFound(ctx context.Context, c Caller, window []Mail) (bool, error) {
 }
 
 // sentSearches is true when every account has a Sent folder and search_messages answers on them.
-func sentSearches(ctx context.Context, c Caller) bool {
+// A call that fails is an error, not "no Sent folder".
+func sentSearches(ctx context.Context, c Caller) (bool, error) {
 	accounts, err := mailAccounts(ctx, c)
-	if err != nil {
-		return false
+	if err != nil || len(accounts) == 0 {
+		return false, err
 	}
 	sent, err := foldersWithRole(ctx, c, "sent")
 	if err != nil {
-		return false
+		return false, err
 	}
 	has := map[string]bool{}
 	for _, f := range sent {
@@ -134,11 +163,13 @@ func sentSearches(ctx context.Context, c Caller) bool {
 	}
 	for _, a := range accounts {
 		if !has[a.ID] {
-			return false
+			return false, nil
 		}
 	}
-	_, err = WroteTo(ctx, c, probeAddress)
-	return err == nil
+	if _, err = WroteTo(ctx, c, probeAddress); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // stableIDs reads the window again after one sync_accounts. Every id of the first read that is
@@ -148,7 +179,7 @@ func stableIDs(ctx context.Context, c Caller, first []Mail, window int) (bool, e
 		return false, nil
 	}
 	if _, err := c.Call(ctx, "sync_accounts", map[string]any{}); err != nil {
-		return false, fmt.Errorf("sync_accounts: %w", err)
+		return false, errors.New("sync_accounts: call failed")
 	}
 	select {
 	case <-time.After(syncSettle):
@@ -185,10 +216,11 @@ func (p Probe) WriteText(w io.Writer) {
 	}
 	failing := "none"
 	if len(p.Failing) > 0 {
-		failing = strings.Join(p.Failing, ",")
+		failing = strings.Join(p.Failing, ", ")
 	}
 	_, _ = fmt.Fprintf(w, "accounts: %d\ninbox_2d: %d\nwindow_mails: %d\nwindow_from: %s\nwindow_to: %s\n"+
-		"has_thread_id: %t\nhas_bulk: %t\ntag_filter: %t\nsent_search: %t\nstable_ids: %t\nfailing: %s\n",
+		"has_thread_id: %t\nhas_bulk: %t\ntag_filter: %t\ntagged_rows: %d\nthread_rows: %d\nsample_failures: %d\n"+
+		"sent_search: %t\nstable_ids: %t\nfailing: %s\n",
 		p.Accounts, p.Inbox2d, p.WindowMails, date(p.WindowFrom), date(p.WindowTo),
-		p.HasThreadID, p.HasBulk, p.TagFilter, p.SentSearch, p.StableIDs, failing)
+		p.HasThreadID, p.HasBulk, p.TagFilter, p.TaggedRows, p.ThreadRows, p.SampleFailures, p.SentSearch, p.StableIDs, failing)
 }

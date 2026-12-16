@@ -2,6 +2,7 @@ package mailalert
 
 import (
 	"context"
+	"errors"
 	"strconv"
 	"strings"
 	"testing"
@@ -83,7 +84,7 @@ func TestProbeSignalsAndFailingKinds(t *testing.T) {
 	if p.SentSearch {
 		t.Fatal("account a2 has no Sent folder, so the Sent search cannot be claimed")
 	}
-	if len(p.Failing) != 1 || p.Failing[0] != "outlook" {
+	if len(p.Failing) != 1 || p.Failing[0] != "outlook x1" {
 		t.Fatalf("failing = %v", p.Failing)
 	}
 }
@@ -111,12 +112,101 @@ func TestProbeStableIDsFalseWhenAnIdMoves(t *testing.T) {
 }
 
 func TestProbeTextHoldsNoMail(t *testing.T) {
-	p := Probe{Accounts: 2, WindowMails: 3, Failing: []string{"gmail"}, WindowFrom: fixedNow()}
+	p := Probe{Accounts: 2, WindowMails: 3, Failing: []string{"gmail x2"}, WindowFrom: fixedNow()}
 	var b strings.Builder
 	p.WriteText(&b)
-	for _, want := range []string{"accounts: 2", "window_from: 2026-12-16", "window_to: none", "failing: gmail"} {
+	for _, want := range []string{"accounts: 2", "window_from: 2026-12-16", "window_to: none", "tagged_rows: 0", "failing: gmail x2"} {
 		if !strings.Contains(b.String(), want) {
 			t.Fatalf("missing %q in %q", want, b.String())
 		}
+	}
+}
+
+func TestProbeCountsTaggedAndThreadRows(t *testing.T) {
+	noSettle(t)
+	now := fixedNow()
+	g := twoAccounts()
+	threaded := row("1", "a1", "ada@x.it", now.Add(-time.Hour))
+	threaded["thread_count"] = 3
+	g.inbox["a1"] = []map[string]any{threaded, row("2", "a1", "bob@x.it", now.Add(-2*time.Hour), "important")}
+	g.all = g.inbox["a1"]
+	p, err := RunProbe(context.Background(), g, now, 200)
+	if err != nil || p.ThreadRows != 1 || p.TaggedRows != 1 || !p.TagFilter {
+		t.Fatalf("probe %+v, err %v", p, err)
+	}
+}
+
+func TestProbeCountsReadFailuresAndGoesOn(t *testing.T) {
+	noSettle(t)
+	now := fixedNow()
+	g := twoAccounts()
+	g.inbox["a1"] = manyMails(now, 3)
+	g.failRead = true
+	p, err := RunProbe(context.Background(), g, now, 200)
+	if err != nil || p.SampleFailures != 3 || !p.StableIDs {
+		t.Fatalf("probe %+v, err %v", p, err)
+	}
+}
+
+func TestProbeSentSearchErrorSurfaces(t *testing.T) {
+	noSettle(t)
+	now := fixedNow()
+	g := twoAccounts()
+	g.accounts = g.accounts[:1]
+	g.folders = append(g.folders, map[string]any{"id": "x", "account_id": "a1", "role": "sent"})
+	g.failSearch = true
+	_, err := RunProbe(context.Background(), g, now, 200)
+	if err == nil || strings.Contains(err.Error(), "search down") || !strings.Contains(err.Error(), "search_messages") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestProbeErrorTextHoldsNoServerMessage(t *testing.T) {
+	g := twoAccounts()
+	g.inbox["a1"] = manyMails(fixedNow(), 1)
+	_, err := RunProbe(context.Background(), failingList{g}, fixedNow(), 200)
+	if err == nil || strings.Contains(err.Error(), "ada@secret.test") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+type failingList struct{ *fakeGofer }
+
+func (f failingList) Call(ctx context.Context, tool string, args map[string]any) (string, error) {
+	if tool == "list_accounts" {
+		return "", errors.New("denied for ada@secret.test")
+	}
+	return f.fakeGofer.Call(ctx, tool, args)
+}
+
+type cancelOnSync struct {
+	*fakeGofer
+	cancel context.CancelFunc
+}
+
+func (c cancelOnSync) Call(ctx context.Context, tool string, args map[string]any) (string, error) {
+	if tool == "sync_accounts" {
+		c.cancel()
+	}
+	return c.fakeGofer.Call(ctx, tool, args)
+}
+
+func TestProbeStopsWhenTheContextEndsDuringTheSyncWait(t *testing.T) {
+	old := syncSettle
+	syncSettle = time.Hour
+	t.Cleanup(func() { syncSettle = old })
+	g := twoAccounts()
+	g.inbox["a1"] = manyMails(fixedNow(), 2)
+	ctx, cancel := context.WithCancel(context.Background())
+	_, err := RunProbe(ctx, cancelOnSync{g, cancel}, fixedNow(), 200)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestKindsCountsPerProvider(t *testing.T) {
+	got := kinds([]AccountError{{Kind: "gmail"}, {Kind: "outlook"}, {Kind: "gmail"}}, []AccountError{{Kind: "gmail"}})
+	if len(got) != 2 || got[0] != "gmail x2" || got[1] != "outlook x1" {
+		t.Fatalf("kinds = %v", got)
 	}
 }

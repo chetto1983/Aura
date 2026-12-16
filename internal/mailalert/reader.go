@@ -27,6 +27,7 @@ type Mail struct {
 	Received                    time.Time
 	Inbox, Bulk                 bool
 	Tags                        []string
+	threadCount                 int
 }
 
 // AccountError is one account that could not be read. Kind is its provider, never its address.
@@ -34,8 +35,6 @@ type AccountError struct {
 	Kind string
 	Err  error
 }
-
-func (e AccountError) Error() string { return fmt.Sprintf("%s account: %v", e.Kind, e.Err) }
 
 const (
 	pageLimit = 100
@@ -59,6 +58,8 @@ type wireMessage struct {
 	From      wireAddress   `json:"from"`
 	To        []wireAddress `json:"to"`
 	Tags      []string      `json:"tags"`
+	// ThreadCount is Gofer's size of the conversation the row belongs to, left out when 1 or less.
+	ThreadCount int `json:"thread_count"`
 }
 
 type wirePage struct {
@@ -82,10 +83,13 @@ type wireFolder struct {
 func call(ctx context.Context, c Caller, tool string, args map[string]any, out any) error {
 	text, err := c.Call(ctx, tool, args)
 	if err != nil {
-		return fmt.Errorf("%s: %w", tool, err)
+		if ctx.Err() != nil {
+			return fmt.Errorf("%s: %w", tool, ctx.Err())
+		}
+		return fmt.Errorf("%s: call failed", tool)
 	}
 	if err := json.Unmarshal([]byte(text), out); err != nil {
-		return fmt.Errorf("%s: unreadable answer: %w", tool, err)
+		return fmt.Errorf("%s: unreadable answer", tool)
 	}
 	return nil
 }
@@ -133,11 +137,11 @@ func bareAddress(s string) string {
 func toMail(m wireMessage, inbox bool) (Mail, error) {
 	received, err := time.Parse(time.RFC3339, m.Date)
 	if err != nil {
-		return Mail{}, fmt.Errorf("a message with the date %q: %w", m.Date, err)
+		return Mail{}, errors.New("a message with an unreadable date")
 	}
 	return Mail{
 		Account: m.AccountID, ID: m.ID, From: bareAddress(m.From.Email),
-		Received: received, Inbox: inbox, Tags: m.Tags,
+		Received: received, Inbox: inbox, Tags: m.Tags, threadCount: m.ThreadCount,
 	}, nil
 }
 

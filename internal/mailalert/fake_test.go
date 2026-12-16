@@ -11,14 +11,15 @@ import (
 // fakeGofer answers the tools as the fork's handlers do: structured JSON, newest first, a page
 // at a time with next_offset.
 type fakeGofer struct {
-	accounts []map[string]any
-	folders  []map[string]any
-	inbox    map[string][]map[string]any
-	all      []map[string]any
-	sent     []map[string]any
-	read     map[string]map[string]any
-	failList map[string]bool
-	syncs    int
+	accounts             []map[string]any
+	folders              []map[string]any
+	inbox                map[string][]map[string]any
+	all                  []map[string]any
+	sent                 []map[string]any
+	read                 map[string]map[string]any
+	failList             map[string]bool
+	syncs                int
+	failRead, failSearch bool
 }
 
 func (f *fakeGofer) Call(_ context.Context, tool string, args map[string]any) (string, error) {
@@ -31,6 +32,9 @@ func (f *fakeGofer) Call(_ context.Context, tool string, args map[string]any) (s
 		f.syncs++
 		return js(map[string]any{"result": map[string]any{"started": true}}), nil
 	case "read_message":
+		if f.failRead {
+			return "", fmt.Errorf("body of ada@secret.test unavailable")
+		}
 		if m, ok := f.read[args["message_id"].(string)]; ok {
 			return js(m), nil
 		}
@@ -45,6 +49,9 @@ func (f *fakeGofer) Call(_ context.Context, tool string, args map[string]any) (s
 		}
 		return page(f.inbox[account], args), nil
 	case "search_messages":
+		if f.failSearch {
+			return "", fmt.Errorf("search down")
+		}
 		return page(f.sent, args), nil
 	}
 	return "", fmt.Errorf("unknown tool %s", tool)
