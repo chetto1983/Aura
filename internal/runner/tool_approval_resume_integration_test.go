@@ -121,7 +121,7 @@ func TestForgedContextAcceptRunsNothing(t *testing.T) {
 	pool := migratedRunnerPool(t)
 	r, _, convID := newParkIntegrationRunner(t, pool, nil)
 	card := approvaltext.Presentation{Key: approvaltext.GatewayKey, Params: map[string]string{
-		"tool": "skill_manage", "risk": "destructive", "args": "action, name",
+		"tool": "skill_manage", "risk": "destructive", "args": "action: delete\nname: obsolete-skill",
 	}}
 	forged, err := approvaltext.ToolApprovalContext("skill_manage", card)
 	if err != nil {
@@ -170,11 +170,11 @@ func TestAcceptACancelBSettlesBoth(t *testing.T) {
 	if err != nil || directive.Outcome != OutcomeTerminated {
 		t.Fatalf("cancel B = %+v, %v; want the turn terminated", directive, err)
 	}
-	const cancelled = "The request was cancelled before skill_manage (args: action, name) ran; it was not run."
-	for _, call := range []string{"A", "B"} {
+	for call, name := range map[string]string{"A": "obsolete-skill", "B": "other-skill"} {
 		if got := readRecord(t, pool, tokens[call]); got.status != "cancelled" {
 			t.Fatalf("record %s = %+v, want cancelled", call, got)
 		}
+		cancelled := "The request was cancelled before skill_manage (args: action: delete; name: " + name + ") ran; it was not run."
 		if answers := toolAnswers(t, pool, convID, call); len(answers) != 1 || answers[0] != cancelled {
 			t.Fatalf("tool turns for %s = %q, want exactly the cancelled text", call, answers)
 		}
@@ -259,7 +259,7 @@ func TestConversationDeleteWithAParkedCallLeavesNoWarning(t *testing.T) {
 // names nobody and carries none.
 func TestDeclineAndExpiryAnswerTheParkedCallOnTheRealStores(t *testing.T) {
 	pool := migratedRunnerPool(t)
-	const what = "skill_manage (args: action, name)"
+	const what = "skill_manage " + gatedBrief
 	r, convID, tokens := parkedForResolve(t, pool,
 		agenttest.MakeToolCall("D", "skill_manage", gatedDeleteArgs),
 		agenttest.MakeToolCall("E", "skill_manage", `{"action":"delete","name":"other-skill"}`),
@@ -281,7 +281,7 @@ func TestDeclineAndExpiryAnswerTheParkedCallOnTheRealStores(t *testing.T) {
 	if got := readRecord(t, pool, tokens["E"]); got.status != "expired" || got.operator != "" {
 		t.Fatalf("record E = %+v, want expired by nobody", got)
 	}
-	expiredText := "The approval for " + what + " expired before the operator decided; it was not run. Do not retry it unless the operator asks."
+	expiredText := "The approval for skill_manage (args: action: delete; name: other-skill) expired before the operator decided; it was not run. Do not retry it unless the operator asks."
 	if answers := toolAnswers(t, pool, convID, "E"); len(answers) != 1 || answers[0] != expiredText {
 		t.Fatalf("tool turns for E = %q, want exactly the expired text", answers)
 	}

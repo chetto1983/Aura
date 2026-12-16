@@ -23,7 +23,7 @@ import (
 const parkOwner = "00000000-0000-0000-0000-000000000001"
 
 // gatedBrief is the card's short "what" of gatedDeleteArgs.
-const gatedBrief = "(args: action, name)"
+const gatedBrief = "(args: action: delete; name: obsolete-skill)"
 
 // visibleReplySuffix opens the instruction answerTurn appends to an interactive answer.
 const visibleReplySuffix = "\n\nAlways respond to the user with a visible assistant message"
@@ -514,9 +514,9 @@ func TestCloseParkedTurnSettlesWhatHasNotRun(t *testing.T) {
 	if err := h.r.closeParkedTurn(ownedCtx(), h.convID, records, toolapprovals.StatusNotRun); err != nil {
 		t.Fatalf("closeParkedTurn: %v", err)
 	}
-	for _, call := range []string{"G1", "G2"} {
+	for call, name := range map[string]string{"G1": "obsolete-skill", "G2": "other-skill"} {
 		got := toolTurnsFor(h, call)
-		if len(got) != 1 || !strings.HasPrefix(got[0].Content, "skill_manage (args: action, name) was not run: the conversation moved on") {
+		if len(got) != 1 || !strings.HasPrefix(got[0].Content, "skill_manage (args: action: delete; name: "+name+") was not run: the conversation moved on") {
 			t.Fatalf("tool turns for %s = %+v, want one not-run answer", call, got)
 		}
 		if s := c.statusOf(c.tokenOf(t, call)); s != toolapprovals.StatusNotRun {

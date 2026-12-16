@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	tele "gopkg.in/telebot.v4"
 
@@ -31,8 +32,29 @@ func parkedPause(t *testing.T, card approvaltext.Presentation, options json.RawM
 }
 
 var gatewayCard = approvaltext.Presentation{Key: approvaltext.GatewayKey, Params: map[string]string{
-	"tool": "skill_manage", "risk": "destructive", "args": "action, name", "target": "Skill obsoleta",
+	"tool": "skill_manage", "risk": "destructive", "args": "action: delete\nname: obsolete-skill", "target": "Skill obsoleta",
 }}
+
+// A card whose values are longer than one Telegram message is still one message: the body's
+// middle gives way to a line that says how much it left out and that the cockpit shows it.
+func TestLongToolApprovalPromptFitsOneMessage(t *testing.T) {
+	t.Parallel()
+	long := approvaltext.Presentation{Key: approvaltext.GatewayKey, Params: map[string]string{
+		"tool": "mail__send_message", "risk": "destructive",
+		"args": "to: a@example.net\nbody: " + strings.Repeat("riga del messaggio\n", 600) + "send_at: 2026-12-17T09:00:00+01:00",
+	}}
+	bot := &hitlBot{}
+	newHitl(&fakeResume{pending: []askuser.Pending{parkedPause(t, long, scopeOptions(t))}}, nil).prompt(context.Background(), bot, 42, "conv")
+	sends := bot.recorded()
+	if len(sends) != 1 {
+		t.Fatalf("sends = %d, want one card", len(sends))
+	}
+	text := sends[0].text
+	if n := utf8.RuneCountInString(text); n > 4096 || !strings.Contains(text, "caratteri non mostrati qui: li vedi nel cockpit]") ||
+		!strings.Contains(text, "\nbody: riga del messaggio\n") || !strings.HasSuffix(text, "\nsend_at: 2026-12-17T09:00:00+01:00") {
+		t.Fatalf("card of %d runes = %q, want one message with the start, the end and the cut said", n, text)
+	}
+}
 
 func scopeOptions(t *testing.T) json.RawMessage {
 	return optsJSON(t,
@@ -90,7 +112,7 @@ func TestToolApprovalRendersItalian(t *testing.T) {
 		card approvaltext.Presentation
 		want string
 	}{
-		{gatewayCard, "Approva skill_manage (rischio=destructive)?\nQuesta azione mutante resta BLOCCATA finché non accetti.\nargomenti: action, name\noggetto: Skill obsoleta"},
+		{gatewayCard, "Approva skill_manage (rischio=destructive)?\nQuesta azione mutante resta BLOCCATA finché non accetti.\nargomenti: action: delete\nname: obsolete-skill\noggetto: Skill obsoleta"},
 		{approvaltext.Presentation{Key: approvaltext.ShellKey, Params: map[string]string{
 			"cwd": "/workspace", "command": "rm -rf build", "digest": "ab12",
 		}}, "Approva il comando shell_exec?\ndirectory: /workspace\ncomando:\nrm -rf build\nsha256: ab12" + //nolint:misspell // "comando" is the Italian noun, not English "commando".

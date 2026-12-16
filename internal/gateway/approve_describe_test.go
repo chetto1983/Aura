@@ -27,7 +27,7 @@ var _ tools.ApprovalDescriber = (*countingDescriber)(nil)
 // card without a target.
 func TestDescribedTargetIsOneLineOnTheCard(t *testing.T) {
 	t.Parallel()
-	const question = "Approve skill_manage (risk=destructive)?\nThis mutating action is WITHHELD until you accept.\nargs: action, name"
+	const question = "Approve skill_manage (risk=destructive)?\nThis mutating action is WITHHELD until you accept.\nargs: action: delete\nname: x"
 	tests := []struct {
 		name, label, want string
 	}{

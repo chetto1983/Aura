@@ -75,15 +75,22 @@ export function approvalQuestion(approval: Approval, t: TFunction): string {
   if (!presentation) return approval.question;
 
   switch (presentation.key) {
+    // The gateway card's args are the call's values, one "name: value" per line, writeOnly ones
+    // masked; omitted counts the characters the card's limit left out (internal/gateway/approve_args.go).
     case GATEWAY_KEY: {
       if (!hasParams(presentation, 'tool', 'risk', 'args')) return approval.question;
       const args =
         presentation.params.args === '(none)'
           ? t('approval.question.none')
           : presentation.params.args;
-      const question = t('approval.question.gateway', { ...presentation.params, args });
-      const target = presentation.params.target;
-      return target ? `${question}\n${t('approval.question.target', { target })}` : question;
+      const { omitted, target } = presentation.params;
+      return [
+        t('approval.question.gateway', { ...presentation.params, args }),
+        omitted && t('approval.question.omitted', { chars: omitted }),
+        target && t('approval.question.target', { target }),
+      ]
+        .filter(Boolean)
+        .join('\n');
     }
     case SHELL_KEY: {
       if (!hasParams(presentation, 'cwd', 'command', 'digest')) return approval.question;

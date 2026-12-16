@@ -50,7 +50,7 @@ func TestReviewNeedsADestructiveCallWithAPerson(t *testing.T) {
 	if len(r.Options) != 3 || r.Options[2].Value != scopeOptionValue(ScopeAlways, subjectFor(gatedSpec(), obsoleteSkillArgs)) {
 		t.Fatalf("options = %+v, want once, session and always", r.Options)
 	}
-	if r.Question != gatewayApprovalQuestion(gatedSpec(), scoring.Destructive, obsoleteSkillArgs) {
+	if r.Question != "Approve skill_manage (risk=destructive)?\nThis mutating action is WITHHELD until you accept.\nargs: action: delete\nname: obsolete-skill" {
 		t.Fatalf("question = %q, want the gateway's own", r.Question)
 	}
 	p := r.Presentation
@@ -58,8 +58,8 @@ func TestReviewNeedsADestructiveCallWithAPerson(t *testing.T) {
 	if p.Key != approvaltext.GatewayKey || approvaltext.RenderItalian(p, fallback) == fallback {
 		t.Fatalf("presentation %+v is not a valid gateway card", p)
 	}
-	if p.Params["args"] != "action, name" || strings.Contains(p.Params["args"], "obsolete-skill") {
-		t.Fatalf("args = %q, want the keys only", p.Params["args"])
+	if p.Params["args"] != "action: delete\nname: obsolete-skill" {
+		t.Fatalf("args = %q, want each argument with its value", p.Params["args"])
 	}
 	if p.Params["target"] != describer.target || describer.calls != 1 {
 		t.Fatalf("target = %q after %d describes, want the describer's once", p.Params["target"], describer.calls)
@@ -163,8 +163,8 @@ func TestReviewIsNotNeededWhen(t *testing.T) {
 }
 
 // The card is the operator's only view of a parked call, so Review never hands back one the
-// surfaces would refuse to render: the argument keys are cut to the card's limit, and a call
-// whose card cannot be valid is an error, which sends it to its normal dispatch.
+// surfaces would refuse to render: the arguments fit the card's limit, and a call whose card
+// cannot be valid is an error, which refuses it.
 func TestReviewReturnsOnlyAValidCard(t *testing.T) {
 	t.Parallel()
 	g, store, ctx := approvedGateway()
@@ -182,8 +182,9 @@ func TestReviewReturnsOnlyAValidCard(t *testing.T) {
 		t.Fatalf("Review of a call with many argument keys: needed %v, err %v, args %d bytes; want a valid card",
 			r.Needed, err, len(r.Presentation.Params["args"]))
 	}
-	if summary := r.Presentation.Params["args"]; len(summary) > 1024 || !strings.HasPrefix(summary, "action, name, option_") {
-		t.Fatalf("args summary is %d bytes: %q", len(summary), summary)
+	if shown := r.Presentation.Params["args"]; len(shown) > approvaltext.MaxGatewayArgsBytes ||
+		!strings.HasPrefix(shown, "action: delete\nname: obsolete-skill\noption_with_a_long_descriptive_name_00: x\n") {
+		t.Fatalf("args is %d bytes: %q", len(shown), shown)
 	}
 
 	long := tools.Spec{Name: strings.Repeat("t", 300), Mutating: true, Destructive: true}

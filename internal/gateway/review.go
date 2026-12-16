@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strconv"
 
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/approvaltext"
@@ -157,10 +158,11 @@ var errInvalidCard = errors.New("gateway: the approval card for this call is not
 
 // Review reports whether the call needs the operator and, if so, the card to park it with.
 // It reserves nothing and records nothing; the call's dispatch decides again after the
-// accept. A send the message review owns is never the gateway's card. The describer is asked
-// only for a call that needs the operator. Its error, like errInvalidCard for a call whose card
-// would not be valid, parks nothing: the caller refuses the call with the error's text, and the
-// call is never dispatched.
+// accept. A send the message review owns is never the gateway's card. The card shows every
+// argument's value, a writeOnly one masked (renderCardArgs); what runs is pinned by the stored
+// fingerprint. The describer is asked only for a call that needs the operator. Its error, like
+// errInvalidCard for a call whose card would not be valid, parks nothing: the caller refuses the
+// call with the error's text, and the call is never dispatched.
 func (g *Gateway) Review(ctx context.Context, spec tools.Spec, raw json.RawMessage, key ReservationKey, describer tools.ApprovalDescriber) (Review, error) {
 	if g == nil || !g.profile.Strict() {
 		return Review{}, nil
@@ -172,15 +174,20 @@ func (g *Gateway) Review(ctx context.Context, spec tools.Spec, raw json.RawMessa
 	if n.kind != needApproval {
 		return Review{Tier: n.tier, Denied: n.kind.refused()}, nil
 	}
+	args, err := renderCardArgs(n.spec.Parameters, raw)
+	if err != nil {
+		return Review{Tier: n.tier}, errInvalidCard
+	}
 	target, err := describeTarget(ctx, describer, raw)
 	if err != nil {
 		return Review{Tier: n.tier}, err
 	}
-	// The gateway card shows the argument keys, never their values, so secrets and message
-	// bodies stay off the channel. What runs is pinned by the stored fingerprint, not displayed.
 	card := approvaltext.Presentation{Key: approvaltext.GatewayKey, Params: map[string]string{
-		"tool": n.spec.Name, "risk": string(n.tier), "args": argKeySummary(raw),
+		"tool": n.spec.Name, "risk": string(n.tier), "args": args.text,
 	}}
+	if args.omitted > 0 {
+		card.Params["omitted"] = strconv.Itoa(args.omitted)
+	}
 	if target != "" {
 		card.Params["target"] = target
 	}
@@ -190,7 +197,7 @@ func (g *Gateway) Review(ctx context.Context, spec tools.Spec, raw json.RawMessa
 	return Review{
 		Needed:        true,
 		Tier:          n.tier,
-		Question:      gatewayApprovalQuestion(n.spec, n.tier, raw),
+		Question:      gatewayApprovalQuestion(n.spec, n.tier, args),
 		Presentation:  card,
 		Options:       scopeOptions(n.subject, n.policy),
 		SubjectTool:   n.subject.Tool,

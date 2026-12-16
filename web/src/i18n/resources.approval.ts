@@ -26,6 +26,7 @@ export const approvalEn = {
       none: '(none)',
       gateway:
         'Approve {{tool}} (risk={{risk}})?\nThis mutating action is WITHHELD until you accept.\nargs: {{args}}',
+      omitted: '… {{chars}} more characters not shown: the card has a length limit.',
       target: 'target: {{target}}',
       shell:
         'Approve the shell_exec command?\ndirectory: {{cwd}}\ncommand:\n{{command}}\nsha256: {{digest}}',
@@ -127,6 +128,7 @@ export const approvalIt = {
       none: '(nessuno)',
       gateway:
         'Approva {{tool}} (rischio={{risk}})?\nQuesta azione mutante resta BLOCCATA finché non accetti.\nargomenti: {{args}}',
+      omitted: '… altri {{chars}} caratteri non mostrati: la scheda ha un limite di lunghezza.',
       target: 'oggetto: {{target}}',
       shell:
         'Approva il comando shell_exec?\ndirectory: {{cwd}}\ncomando:\n{{command}}\nsha256: {{digest}}',

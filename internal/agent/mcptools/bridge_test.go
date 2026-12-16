@@ -428,3 +428,32 @@ func TestMount_CollisionHash(t *testing.T) {
 		}
 	}
 }
+
+// The gateway's approval card masks a value its server marks writeOnly, so the bridged spec
+// keeps the mark wherever the server put it (spec 2026-12-16).
+func TestBridgedSpecKeepsWriteOnlyMarks(t *testing.T) {
+	t.Parallel()
+	secret := map[string]any{"type": "string", "writeOnly": true}
+	schema := map[string]any{"type": "object", "properties": map[string]any{
+		"password": secret,
+		"account":  map[string]any{"type": "object", "properties": map[string]any{"password": secret}},
+	}}
+	spec := specFromToolDefWithPolicy("mail", mustTool("update_account", "Update an account.", schema, nil), bridgePolicy{})
+	var got struct {
+		Properties struct {
+			Password struct {
+				WriteOnly bool `json:"writeOnly"`
+			} `json:"password"`
+			Account struct {
+				Properties struct {
+					Password struct {
+						WriteOnly bool `json:"writeOnly"`
+					} `json:"password"`
+				} `json:"properties"`
+			} `json:"account"`
+		} `json:"properties"`
+	}
+	if err := json.Unmarshal(spec.Parameters, &got); err != nil || !got.Properties.Password.WriteOnly || !got.Properties.Account.Properties.Password.WriteOnly {
+		t.Fatalf("bridged schema %s lost a writeOnly mark (%v)", spec.Parameters, err)
+	}
+}

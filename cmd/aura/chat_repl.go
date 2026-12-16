@@ -233,7 +233,7 @@ func promptForPause(d replDeps, p askuser.Pending, reader *bufio.Reader) runner.
 const replDeclineLabel = "Decline"
 
 // pauseText is the card's question, plus the target its presentation names: the gateway's
-// question lists argument keys only.
+// question carries the arguments, not the target.
 func pauseText(p askuser.Pending) string {
 	if card, ok := approvaltext.FromContext(p.ResumeContext); ok && card.Params["target"] != "" {
 		return p.Question + "\ntarget: " + card.Params["target"]

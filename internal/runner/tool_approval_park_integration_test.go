@@ -66,7 +66,7 @@ func countRows(t *testing.T, pool *pgxpool.Pool, query, convID string) int {
 func parkedRoundEvent(fingerprint string) *agent.Event {
 	call := agenttest.MakeToolCall("G", "skill_manage", gatedDeleteArgs)
 	card := approvaltext.Presentation{Key: approvaltext.GatewayKey, Params: map[string]string{
-		"tool": "skill_manage", "risk": "destructive", "args": "action, name",
+		"tool": "skill_manage", "risk": "destructive", "args": "action: delete\nname: obsolete-skill",
 	}}
 	pause := &agent.AwaitingInput{
 		Question: "Approve skill_manage?", Kind: "approval", ToolCallID: "G",

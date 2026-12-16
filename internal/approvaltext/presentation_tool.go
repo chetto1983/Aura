@@ -40,8 +40,8 @@ func IsToolApproval(raw json.RawMessage) bool {
 	return RootString(fields, "type") == ToolApprovalType
 }
 
-// Brief is a card's short "what": the gateway's argument keys and target, the shell's first
-// command line and directory, the plugin, or the task to cancel. It is "" for any other card.
+// Brief is a card's short "what": the gateway's arguments on one line and its target, the shell's
+// first command line and directory, the plugin, or the task to cancel. It is "" for any other card.
 func Brief(p Presentation) string {
 	if !Valid(p) {
 		return ""
@@ -49,7 +49,7 @@ func Brief(p Presentation) string {
 	var brief string
 	switch p.Key {
 	case GatewayKey:
-		brief = "(args: " + p.Params["args"] + ")"
+		brief = "(args: " + strings.ReplaceAll(p.Params["args"], "\n", "; ") + ")"
 		if target := p.Params["target"]; target != "" {
 			brief += " on " + target
 		}

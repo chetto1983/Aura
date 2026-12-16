@@ -98,7 +98,10 @@ func Valid(p Presentation) bool {
 	var limits map[string]int
 	switch p.Key {
 	case GatewayKey:
-		limits = map[string]int{"tool": maxShortParamBytes, "risk": maxShortParamBytes, "args": maxArgsBytes, "target": maxTargetBytes}
+		limits = map[string]int{
+			"tool": maxShortParamBytes, "risk": maxShortParamBytes, "args": MaxGatewayArgsBytes,
+			"omitted": maxShortParamBytes, "target": maxTargetBytes,
+		}
 	case ShellKey:
 		limits = map[string]int{
 			"cwd": maxArgsBytes, "command": maxCommandBytes, "digest": maxShortParamBytes,
@@ -144,15 +147,7 @@ func RenderItalian(p Presentation, fallback string) string {
 	}
 	switch p.Key {
 	case GatewayKey:
-		args := p.Params["args"]
-		if args == "(none)" {
-			args = "(nessuno)"
-		}
-		question := fmt.Sprintf("Approva %s (rischio=%s)?\nQuesta azione mutante resta BLOCCATA finché non accetti.\nargomenti: %s", p.Params["tool"], p.Params["risk"], args)
-		if target := p.Params["target"]; target != "" {
-			question += "\noggetto: " + target
-		}
-		return question
+		return renderGatewayItalian(p.Params)
 	case ShellKey:
 		//nolint:misspell // "comando" is the correct Italian noun, not English "commando".
 		return fmt.Sprintf("Approva il comando shell_exec?\ndirectory: %s\ncomando:\n%s\nsha256: %s", p.Params["cwd"], p.Params["command"], p.Params["digest"]) +

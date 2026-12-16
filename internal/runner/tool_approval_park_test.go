@@ -190,7 +190,7 @@ func TestParkedTurnCommitsAllCallsOnce(t *testing.T) {
 		PauseToken: h.pause.lastInsert.Token, ToolCallID: "G", AssistantSeq: parked + 1, CallIndex: 1,
 		ToolName: "skill_manage", Source: toolapprovals.SourceGateway, ExecuteArgs: json.RawMessage(gatedDeleteArgs),
 		Fingerprint: tools.CallFingerprint(json.RawMessage(gatedDeleteArgs)),
-		Brief:       "(args: action, name)", GrantTool: "skill_manage", GrantAction: "delete",
+		Brief:       gatedBrief, GrantTool: "skill_manage", GrantAction: "delete",
 	}
 	if rec.IdentityID != want.IdentityID || rec.ConversationID != want.ConversationID || rec.PauseToken != want.PauseToken ||
 		rec.ToolCallID != want.ToolCallID || rec.AssistantSeq != want.AssistantSeq || rec.CallIndex != want.CallIndex ||
@@ -199,8 +199,8 @@ func TestParkedTurnCommitsAllCallsOnce(t *testing.T) {
 		t.Fatalf("record = %+v\nwant     %+v", rec, want)
 	}
 	saved := h.pause.lastInsert.ResumeContext
-	if !approvaltext.IsToolApproval(saved) || strings.Contains(string(saved), "execute_args") || strings.Contains(string(saved), "obsolete-skill") {
-		t.Fatalf("pause context = %s, want a tool_approval context without the arguments", saved)
+	if !approvaltext.IsToolApproval(saved) || strings.Contains(string(saved), "execute_args") {
+		t.Fatalf("pause context = %s, want a tool_approval context without the arguments to run", saved)
 	}
 	if p, ok := approvaltext.FromContext(saved); !ok || p.Key != approvaltext.GatewayKey {
 		t.Fatalf("pause card = %+v, %v, want the gateway card", p, ok)

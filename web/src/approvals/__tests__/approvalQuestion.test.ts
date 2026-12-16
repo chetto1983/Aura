@@ -58,6 +58,35 @@ describe('approvalQuestion', () => {
     );
   });
 
+  // Spec 2026-12-16: the card shows the call's values, one per line, a body's line breaks kept;
+  // a value is the model's text, never a template or markup to interpret.
+  it("keeps the values' line breaks and text verbatim and says what the card left out", async () => {
+    const args =
+      'to: a@example.net\nbody: <b>riga 1</b> {{tool}} $t(approval.question.none)\nriga 2\npassword: ••••';
+    const row = approval({
+      presentation: {
+        key: 'approval.gateway.mutation',
+        params: {
+          tool: 'mail__send_message',
+          risk: 'destructive',
+          args,
+          omitted: '120',
+          target: 'Posta',
+        },
+      },
+    });
+
+    await i18n.changeLanguage('en');
+    expect(approvalQuestion(row, i18n.t)).toBe(
+      `Approve mail__send_message (risk=destructive)?\nThis mutating action is WITHHELD until you accept.\nargs: ${args}\n… 120 more characters not shown: the card has a length limit.\ntarget: Posta`,
+    );
+
+    await i18n.changeLanguage('it');
+    expect(approvalQuestion(row, i18n.t)).toBe(
+      `Approva mail__send_message (rischio=destructive)?\nQuesta azione mutante resta BLOCCATA finché non accetti.\nargomenti: ${args}\n… altri 120 caratteri non mostrati: la scheda ha un limite di lunghezza.\noggetto: Posta`,
+    );
+  });
+
   it('renders shell approvals without changing the canonical payload', async () => {
     await i18n.changeLanguage('it');
     const shell = approval({

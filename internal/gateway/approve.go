@@ -1,5 +1,5 @@
 // approve.go holds what the gateway's approval reading shares with its refusals:
-// responder-presence detection, the card's question and argument-key summary, the tool's
+// responder-presence detection, the card's question, the tool's
 // description of its target, and the terminal deny-fact recorder. Approval is host-side
 // only: no tool schema exposes it (D-03c), and the host parks a call that needs the
 // operator before it is dispatched, so the model never relays an approval.
@@ -11,8 +11,6 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
-	"sort"
-	"strings"
 	"time"
 
 	"github.com/chetto1983/aura/internal/agent/tools"
@@ -67,49 +65,15 @@ type ResolvedApproval struct {
 }
 
 // gatewayApprovalQuestion is the card's canonical question: the tool name, the tier and the
-// sorted top-level argument KEYS, never their values, so a secret-bearing argument never
-// reaches the card or the pending list.
-func gatewayApprovalQuestion(spec tools.Spec, tier scoring.RiskTier, rawArgs json.RawMessage) string {
-	return fmt.Sprintf(
+// arguments as the card shows them, writeOnly values masked (renderCardArgs).
+func gatewayApprovalQuestion(spec tools.Spec, tier scoring.RiskTier, args cardArgs) string {
+	question := fmt.Sprintf(
 		"Approve %s (risk=%s)?\nThis mutating action is WITHHELD until you accept.\nargs: %s",
-		spec.Name, tier, argKeySummary(rawArgs))
-}
-
-// maxArgKeySummaryBytes is the approval card's limit on its args parameter
-// (approvaltext's maxArgsBytes): a longer summary makes the whole card invalid.
-const maxArgKeySummaryBytes = 1024
-
-// argKeySummary renders the sorted top-level argument keys (NOT values — secret-safe) so
-// the operator sees the shape of the parked action without any secret value surfacing.
-// A key is the model's own text, so each one is cut to one line by approvalLine. The list is
-// cut at a key boundary to fit the card, so a cut never splits a rune.
-func argKeySummary(rawArgs json.RawMessage) string {
-	var obj map[string]json.RawMessage
-	if err := json.Unmarshal(rawArgs, &obj); err != nil || len(obj) == 0 {
-		return "(none)"
+		spec.Name, tier, args.text)
+	if args.omitted > 0 {
+		question += fmt.Sprintf("\n… %d more characters not shown: the card has a length limit.", args.omitted)
 	}
-	keys := make([]string, 0, len(obj))
-	for k := range obj {
-		keys = append(keys, approvalLine(k))
-	}
-	sort.Strings(keys)
-	if summary := strings.Join(keys, ", "); len(summary) <= maxArgKeySummaryBytes {
-		return summary
-	}
-	const elided = ", …"
-	var b strings.Builder
-	for _, k := range keys {
-		next := k
-		if b.Len() > 0 {
-			next = ", " + k
-		}
-		if b.Len()+len(next)+len(elided) > maxArgKeySummaryBytes {
-			break
-		}
-		b.WriteString(next)
-	}
-	b.WriteString(elided)
-	return b.String()
+	return question
 }
 
 // stampScheduledRun names the scheduled run a ledger row belongs to, so a refusal in a run is

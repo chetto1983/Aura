@@ -17,8 +17,8 @@ const crmTargetNameRunes = 70
 const crmDescribeTimeout = 5 * time.Second
 
 // DescribeForApproval names the record a CRM delete removes, for the operator asked to approve
-// it (tools.ApprovalDescriber): "trattativa «Impianto fotovoltaico» · <id>". The card otherwise
-// shows only the argument key "id". The record is read with the same identity's session, through
+// it (tools.ApprovalDescriber): "trattativa «Impianto fotovoltaico» · <id>". The card's arguments
+// otherwise show only the id. The record is read with the same identity's session, through
 // the matching show tool. When it cannot be read the card still names the kind and the id: the
 // delete fails on its own if the record is gone, and a failed read must not stop a delete the
 // operator may still approve. Every other bridged tool has nothing to add.

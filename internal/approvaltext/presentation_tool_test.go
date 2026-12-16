@@ -50,7 +50,7 @@ func TestToolApprovalContextRejectsInvalidPresentation(t *testing.T) {
 	unknownParam := gatewayCard()
 	unknownParam.Params["body"] = "secret"
 	oversized := gatewayCard()
-	oversized.Params["args"] = strings.Repeat("a", maxArgsBytes+1)
+	oversized.Params["args"] = strings.Repeat("a", MaxGatewayArgsBytes+1)
 	for name, p := range map[string]Presentation{
 		"unknown key":      {Key: "approval.forged", Params: map[string]string{"tool": "x"}},
 		"no params":        {Key: GatewayKey},
@@ -105,6 +105,9 @@ func TestBriefPerKey(t *testing.T) {
 	}{
 		"gateway with target": {gatewayCard(), "(args: action, name) on Skill obsoleta"},
 		"gateway":             {noTarget, "(args: action, name)"},
+		"gateway values": {Presentation{Key: GatewayKey, Params: map[string]string{
+			"tool": "mail__send_message", "risk": "destructive", "args": "to: a@example.net\nbody: riga 1\nriga 2",
+		}}, "(args: to: a@example.net; body: riga 1; riga 2)"},
 		"shell": {Presentation{Key: ShellKey, Params: map[string]string{
 			"cwd": "/workspace/proj", "command": "rm -rf build\necho done", "digest": "abc",
 		}}, "`rm -rf build` in /workspace/proj"},
