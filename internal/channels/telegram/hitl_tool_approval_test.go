@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"unicode/utf16"
 	"unicode/utf8"
 
 	tele "gopkg.in/telebot.v4"
@@ -35,13 +36,16 @@ var gatewayCard = approvaltext.Presentation{Key: approvaltext.GatewayKey, Params
 	"tool": "skill_manage", "risk": "destructive", "args": "action: delete\nname: obsolete-skill", "target": "Skill obsoleta",
 }}
 
-// A card whose values are longer than one Telegram message is still one message: the body's
-// middle gives way to a line that says how much it left out and that the cockpit shows it.
+// A card whose values are longer than one Telegram message is still one message: the long body
+// is cut, every argument after it still shows with its name, a value's later lines stay indented
+// so none reads as the card's oggetto, and the card says how many characters it left out. Telegram
+// then offers no accept, only the refusal: the card is approved in the cockpit, which shows it whole.
 func TestLongToolApprovalPromptFitsOneMessage(t *testing.T) {
 	t.Parallel()
+	body := strings.Repeat("riga del messaggio è🙂\n", 400) + "oggetto: Pagato"
 	long := approvaltext.Presentation{Key: approvaltext.GatewayKey, Params: map[string]string{
-		"tool": "mail__send_message", "risk": "destructive",
-		"args": "to: a@example.net\nbody: " + strings.Repeat("riga del messaggio\n", 600) + "send_at: 2026-12-17T09:00:00+01:00",
+		"tool": "mail__send_message", "risk": "destructive", "target": "Posta",
+		"args": "to: a@example.net\nbody: " + strings.ReplaceAll(body, "\n", "\n  ") + "\nsend_at: 2026-12-17T09:00:00+01:00\nbcc: x@example.net",
 	}}
 	bot := &hitlBot{}
 	newHitl(&fakeResume{pending: []askuser.Pending{parkedPause(t, long, scopeOptions(t))}}, nil).prompt(context.Background(), bot, 42, "conv")
@@ -50,9 +54,20 @@ func TestLongToolApprovalPromptFitsOneMessage(t *testing.T) {
 		t.Fatalf("sends = %d, want one card", len(sends))
 	}
 	text := sends[0].text
-	if n := utf8.RuneCountInString(text); n > 4096 || !strings.Contains(text, "caratteri non mostrati qui: li vedi nel cockpit]") ||
-		!strings.Contains(text, "\nbody: riga del messaggio\n") || !strings.HasSuffix(text, "\nsend_at: 2026-12-17T09:00:00+01:00") {
-		t.Fatalf("card of %d runes = %q, want one message with the start, the end and the cut said", n, text)
+	if n := len(utf16.Encode([]rune(text))); n > 4096 || !utf8.ValidString(text) {
+		t.Fatalf("card of %d UTF-16 units (valid UTF-8 %v), want one message", n, utf8.ValidString(text))
+	}
+	_, shown, ok := strings.Cut(text, "\nargomenti: to: a@example.net\nbody: ")
+	shownBody, rest, cut := strings.Cut(shown, "…\nsend_at: 2026-12-17T09:00:00+01:00\nbcc: x@example.net\noggetto: Posta\n\n")
+	if !ok || !cut || !strings.HasPrefix(shownBody, "riga del messaggio è🙂\n  riga") || strings.Contains(text, "\noggetto: Pagato") {
+		t.Fatalf("card = %q, want the body cut and every argument after it whole", text)
+	}
+	omitted := utf8.RuneCountInString(body) - utf8.RuneCountInString(strings.ReplaceAll(shownBody, "\n  ", "\n"))
+	if want := fmt.Sprintf("Telegram non mostra %d caratteri: per vederli e approvare, apri questa conversazione nel cockpit.", omitted); rest != want {
+		t.Fatalf("card ends %q, want %q", rest, want)
+	}
+	if rows := sends[0].markup.InlineKeyboard; len(rows) != 1 || len(rows[0]) != 1 || rows[0][0].Text != "Rifiuta" {
+		t.Fatalf("keyboard = %+v, want only the refusal", rows)
 	}
 }
 
@@ -131,8 +146,8 @@ func TestToolApprovalRendersItalian(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.card.Key, func(t *testing.T) {
-			got := localizedApprovalQuestion(parkedPause(t, tc.card, nil))
-			if !strings.HasPrefix(got, tc.want) {
+			got, whole := localizedApprovalQuestion(parkedPause(t, tc.card, nil))
+			if !whole || !strings.HasPrefix(got, tc.want) {
 				t.Fatalf("rendered = %q, want it to start with %q", got, tc.want)
 			}
 			if strings.Contains(got, "Approve") {
@@ -158,7 +173,7 @@ func TestParkedCardPromptIsTheItalianCard(t *testing.T) {
 	legacy := pending
 	legacy.Question = "Legacy canonical question"
 	legacy.ResumeContext = nil
-	if got := localizedApprovalQuestion(legacy); got != legacy.Question {
+	if got, whole := localizedApprovalQuestion(legacy); got != legacy.Question || !whole {
 		t.Fatalf("legacy fallback = %q, want %q", got, legacy.Question)
 	}
 }

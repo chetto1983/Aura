@@ -106,8 +106,8 @@ func TestBriefPerKey(t *testing.T) {
 		"gateway with target": {gatewayCard(), "(args: action, name) on Skill obsoleta"},
 		"gateway":             {noTarget, "(args: action, name)"},
 		"gateway values": {Presentation{Key: GatewayKey, Params: map[string]string{
-			"tool": "mail__send_message", "risk": "destructive", "args": "to: a@example.net\nbody: riga 1\nriga 2",
-		}}, "(args: to: a@example.net; body: riga 1; riga 2)"},
+			"tool": "mail__send_message", "risk": "destructive", "args": "to: a@example.net\nbody: riga 1\n  riga 2",
+		}}, "(args: to: a@example.net; body: riga 1 riga 2)"},
 		"shell": {Presentation{Key: ShellKey, Params: map[string]string{
 			"cwd": "/workspace/proj", "command": "rm -rf build\necho done", "digest": "abc",
 		}}, "`rm -rf build` in /workspace/proj"},

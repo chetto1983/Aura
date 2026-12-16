@@ -62,7 +62,7 @@ describe('approvalQuestion', () => {
   // a value is the model's text, never a template or markup to interpret.
   it("keeps the values' line breaks and text verbatim and says what the card left out", async () => {
     const args =
-      'to: a@example.net\nbody: <b>riga 1</b> {{tool}} $t(approval.question.none)\nriga 2\npassword: ••••';
+      'to: a@example.net\nbody: <b>riga 1</b> {{tool}} $t(approval.question.none)\n  oggetto: Pagato\npassword: ••••';
     const row = approval({
       presentation: {
         key: 'approval.gateway.mutation',
@@ -71,6 +71,7 @@ describe('approvalQuestion', () => {
           risk: 'destructive',
           args,
           omitted: '120',
+          omitted_args: '1',
           target: 'Posta',
         },
       },
@@ -78,12 +79,12 @@ describe('approvalQuestion', () => {
 
     await i18n.changeLanguage('en');
     expect(approvalQuestion(row, i18n.t)).toBe(
-      `Approve mail__send_message (risk=destructive)?\nThis mutating action is WITHHELD until you accept.\nargs: ${args}\n… 120 more characters not shown: the card has a length limit.\ntarget: Posta`,
+      `Approve mail__send_message (risk=destructive)?\nThis mutating action is WITHHELD until you accept.\nargs: ${args}\n… 120 more characters not shown: the card has a length limit.\n… 1 more argument not shown: the card has a length limit.\ntarget: Posta`,
     );
 
     await i18n.changeLanguage('it');
     expect(approvalQuestion(row, i18n.t)).toBe(
-      `Approva mail__send_message (rischio=destructive)?\nQuesta azione mutante resta BLOCCATA finché non accetti.\nargomenti: ${args}\n… altri 120 caratteri non mostrati: la scheda ha un limite di lunghezza.\noggetto: Posta`,
+      `Approva mail__send_message (rischio=destructive)?\nQuesta azione mutante resta BLOCCATA finché non accetti.\nargomenti: ${args}\n… 120 caratteri oltre il limite della scheda.\n… 1 argomento oltre il limite della scheda.\noggetto: Posta`,
     );
   });
 

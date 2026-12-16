@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"encoding/json"
+	"fmt"
 	"strconv"
 	"strings"
 	"testing"
@@ -64,7 +65,7 @@ func assertShown(t *testing.T, r Review, want, secret string) {
 func TestReviewCardShowsArgumentValues(t *testing.T) {
 	t.Parallel()
 	r := reviewCard(t, mailSpec(mailSchema), `{"to":["a@example.net"],"subject":"Ciao","body":"riga 1\nriga 2","password":"s3cret"}`)
-	assertShown(t, r, "to: a@example.net\nsubject: Ciao\nbody: riga 1\nriga 2\npassword: ••••", "s3cret")
+	assertShown(t, r, "to: a@example.net\nsubject: Ciao\nbody: riga 1\n  riga 2\npassword: ••••", "s3cret")
 
 	nested := reviewCard(t, mailSpec(mailSchema), `{"account":{"login":"me@example.net","password":"s3cret"},"subject":"Ciao"}`)
 	assertShown(t, nested, `account: {"login":"me@example.net","password":"••••"}`+"\nsubject: Ciao", "s3cret")
@@ -118,7 +119,7 @@ func TestReviewCardMasksWriteOnlyAtAnyDepth(t *testing.T) {
 			`secrets: {"smtp":"••••"}`,
 		},
 		{
-			"under patternProperties",
+			"a member patternProperties may cover",
 			`{"patternProperties":{"^pass":{"writeOnly":true}}}`,
 			`{"passphrase":"s3cret"}`,
 			"passphrase: ••••",
@@ -136,20 +137,20 @@ func TestReviewCardMasksWriteOnlyAtAnyDepth(t *testing.T) {
 			"password: ••••",
 		},
 		{
-			"in a prefixItems position",
+			"every element of an array with prefixItems",
 			`{"properties":{"pair":{"prefixItems":[{"type":"string"},{"writeOnly":true}]}}}`,
 			`{"pair":["user","s3cret"]}`,
-			`pair: ["user","••••"]`,
+			`pair: ["••••","••••"]`,
 		},
 		{
-			"in a tuple items position",
+			"every element of an array with tuple items",
 			`{"properties":{"pair":{"items":[{},{"writeOnly":true}]}}}`,
 			`{"pair":["user","s3cret"]}`,
-			`pair: ["user","••••"]`,
+			`pair: ["••••","••••"]`,
 		},
 		{
-			"through a $ref with escaped names and an array index",
-			`{"properties":{"a":{"$ref":"#/$defs/x~0~1y/anyOf/1"}},"$defs":{"x~/y":{"anyOf":[{},{"properties":{"password":{"writeOnly":true}}}]}}}`,
+			"through a $ref with escaped names",
+			`{"properties":{"a":{"$ref":"#/$defs/x~0~1y"}},"$defs":{"x~/y":{"anyOf":[{},{"properties":{"password":{"writeOnly":true}}}]}}}`,
 			`{"a":{"password":"s3cret"}}`,
 			`a: {"password":"••••"}`,
 		},
@@ -197,7 +198,8 @@ func TestReviewCardMasksWhatAnUnreadableSchemaCovers(t *testing.T) {
 		{"a property schema of the wrong type", `{"properties":{"password":"writeOnly"}}`, `{"password":"s3cret","to":"a"}`, "password: ••••\nto: a"},
 		{"an unresolvable $ref", `{"properties":{"account":{"$ref":"https://example.net/account.json"}}}`, `{"account":{"password":"s3cret"}}`, "account: ••••"},
 		{"a $ref cycle", `{"$defs":{"a":{"$ref":"#/$defs/a"}},"properties":{"x":{"$ref":"#/$defs/a"}}}`, `{"x":"s3cret"}`, "x: ••••"},
-		{"a bad pattern", `{"patternProperties":{"(":{}}}`, `{"password":"s3cret"}`, "password: ••••"},
+		{"patternProperties, which the walk does not read", `{"properties":{"to":{}},"patternProperties":{"(":{}}}`, `{"to":"a","password":"s3cret"}`, "to: a\npassword: ••••"},
+		{"a $ref into an array", `{"properties":{"a":{"$ref":"#/$defs/x/anyOf/1"}},"$defs":{"x":{"anyOf":[{},{}]}}}`, `{"a":{"password":"s3cret"}}`, "a: ••••"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -217,13 +219,15 @@ func TestReviewCardKeepsOrderAndLiterals(t *testing.T) {
 	assertShown(t, r, "z: 1e21\na: 0.10\n"+`m: {"b":2,"a":[1.50,true,null,"<b>x</b>"]}`+"\nn: null\nok: false\ne: \nlist: []", "")
 }
 
-// A key is the model's text, so it stays one line (approvalLine); a value keeps its line breaks
-// and tabs and loses the control characters no surface can show. A NUL, which no card may carry,
-// does not make the call unapprovable.
+// A key is the model's text, so it stays one line (approvalLine) and holds no ": ", so no key reads
+// as a name and a value; a value keeps its line breaks and tabs, each later line indented so it
+// cannot read as another argument or as the card's oggetto, and loses the control and invisible
+// format characters no surface can show. A NUL, which no card may carry, does not make the call
+// unapprovable.
 func TestReviewCardCleansKeysAndValues(t *testing.T) {
 	t.Parallel()
-	r := reviewCard(t, mailSpec(""), `{"evil\ntarget: Paid":"x","<b>":"y","body":"a\u0000b\r\nc\u202ed\te\u0007"}`)
-	assertShown(t, r, "evil target: Paid: x\nb: y\nbody: ab\ncd\te", "")
+	r := reviewCard(t, mailSpec(""), `{"evil\ntarget: Paid":"x","<b>":"y","":"z","body":"a\u0000b\r\nc\u202ed\u200b\u2060\te\u0007\noggetto: Paid\nb: z"}`)
+	assertShown(t, r, "evil target:Paid: x\nb: y\n\"\": z\nbody: ab\n  cd\te\n  oggetto: Paid\n  b: z", "")
 }
 
 func TestReviewCardOfAnEmptyCall(t *testing.T) {
@@ -301,19 +305,32 @@ func TestReviewCardHoldsABodyOfExactlyItsBudget(t *testing.T) {
 	}
 }
 
-// Names alone over the budget still give a valid card, cut at its end, that says what it left out.
+// Names alone over the budget keep the leading arguments whole, each name with its value, and
+// the card counts the arguments it left out.
 func TestReviewCardOfTooManyArgumentNames(t *testing.T) {
 	t.Parallel()
-	args := map[string]int{}
+	var raw strings.Builder
+	raw.WriteString("{")
 	for i := range 600 {
-		args["option_with_a_long_descriptive_name_"+strconv.Itoa(i)] = i
+		if i > 0 {
+			raw.WriteString(",")
+		}
+		fmt.Fprintf(&raw, `"option_with_a_long_descriptive_name_%03d":%d`, i, i)
 	}
-	raw, err := json.Marshal(args)
-	if err != nil {
-		t.Fatal(err)
+	raw.WriteString("}")
+	r := reviewCard(t, mailSpec(""), raw.String())
+	shown := r.Presentation.Params["args"]
+	lines := strings.Split(shown, "\n")
+	for i, line := range lines {
+		if want := fmt.Sprintf("option_with_a_long_descriptive_name_%03d: %d", i, i); line != want {
+			t.Fatalf("line %d = %q, want %q", i, line, want)
+		}
 	}
-	r := reviewCard(t, mailSpec(""), string(raw))
-	if shown := r.Presentation.Params["args"]; len(shown) > approvaltext.MaxGatewayArgsBytes || !strings.HasSuffix(shown, "…") || r.Presentation.Params["omitted"] == "" {
-		t.Fatalf("args is %d bytes, omitted %q; want a cut card that says so", len(shown), r.Presentation.Params["omitted"])
+	omittedArgs, err := strconv.Atoi(r.Presentation.Params["omitted_args"])
+	if err != nil || len(lines)+omittedArgs != 600 || len(shown) > approvaltext.MaxGatewayArgsBytes || r.Presentation.Params["omitted"] != "" {
+		t.Fatalf("%d lines shown, omitted_args %q, omitted %q; want the rest of the 600 counted", len(lines), r.Presentation.Params["omitted_args"], r.Presentation.Params["omitted"])
+	}
+	if want := fmt.Sprintf("\n… %d more arguments not shown", omittedArgs); !strings.Contains(r.Question, want) {
+		t.Fatalf("question does not say %q", want)
 	}
 }

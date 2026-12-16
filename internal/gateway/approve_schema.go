@@ -3,8 +3,6 @@ package gateway
 import (
 	"bytes"
 	"encoding/json"
-	"regexp"
-	"strconv"
 	"strings"
 )
 
@@ -81,8 +79,8 @@ func (s secretSchema) child() secretSchema {
 	return secretSchema{root: s.root, secret: s.secret || depth > maxSchemaDepth, depth: depth}
 }
 
-// property is the schema of an object's member: its properties entry, or the patternProperties
-// it matches and additionalProperties.
+// property is the schema of an object's member: its properties entry, else additionalProperties.
+// A member that patternProperties might cover masks: the walk reads no patterns.
 func (s secretSchema) property(name string) secretSchema {
 	c := s.child()
 	if c.secret {
@@ -105,18 +103,9 @@ func (s secretSchema) property(name string) secretSchema {
 				}
 			}
 		}
-		if patterns, ok := n["patternProperties"].(map[string]any); ok {
-			for pattern, p := range patterns {
-				re, err := regexp.Compile(pattern)
-				if err != nil {
-					c.secret = true
-					return c
-				}
-				if re.MatchString(name) {
-					c.add(p, c.depth)
-					matched = true
-				}
-			}
+		if _, has := n["patternProperties"]; has && !matched {
+			c.secret = true
+			return c
 		}
 		if extra, has := n["additionalProperties"]; has && !matched {
 			c.add(extra, c.depth)
@@ -125,32 +114,27 @@ func (s secretSchema) property(name string) secretSchema {
 	return c
 }
 
-// item is the schema of an array's element i: its prefixItems entry, or items.
-func (s secretSchema) item(i int) secretSchema {
+// item is the schema of an array's element: items. An array whose positions have schemas of
+// their own (prefixItems, or items as a list) masks: the walk reads no positions.
+func (s secretSchema) item() secretSchema {
 	c := s.child()
 	if c.secret {
 		return c
 	}
 	for _, n := range s.nodes {
-		if prefix, ok := n["prefixItems"].([]any); ok && i < len(prefix) {
-			c.add(prefix[i], c.depth)
-			continue
+		if _, has := n["prefixItems"]; has {
+			c.secret = true
+			return c
 		}
-		switch items := n["items"].(type) {
-		case []any:
-			if i < len(items) {
-				c.add(items[i], c.depth)
-			}
-		case nil:
-		default:
+		if items, has := n["items"]; has {
 			c.add(items, c.depth)
 		}
 	}
 	return c
 }
 
-// resolveRef follows a $ref within the schema itself ("#", "#/$defs/x"); any other reference is
-// one the card cannot read.
+// resolveRef follows a $ref within the schema's own objects ("#", "#/$defs/x"); any other
+// reference is one the card cannot read.
 func resolveRef(root, ref any) (any, bool) {
 	pointer, ok := ref.(string)
 	if !ok || (pointer != "#" && !strings.HasPrefix(pointer, "#/")) {
@@ -158,19 +142,11 @@ func resolveRef(root, ref any) (any, bool) {
 	}
 	at := root
 	for _, token := range strings.Split(pointer, "/")[1:] {
-		token = strings.ReplaceAll(strings.ReplaceAll(token, "~1", "/"), "~0", "~")
-		switch v := at.(type) {
-		case map[string]any:
-			if at, ok = v[token]; !ok {
-				return nil, false
-			}
-		case []any:
-			i, err := strconv.Atoi(token)
-			if err != nil || i < 0 || i >= len(v) {
-				return nil, false
-			}
-			at = v[i]
-		default:
+		object, isObject := at.(map[string]any)
+		if !isObject {
+			return nil, false
+		}
+		if at, ok = object[strings.ReplaceAll(strings.ReplaceAll(token, "~1", "/"), "~0", "~")]; !ok {
 			return nil, false
 		}
 	}

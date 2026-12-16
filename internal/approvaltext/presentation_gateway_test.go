@@ -10,7 +10,7 @@ import (
 	"unicode/utf8"
 )
 
-const telegramCut = "\n[… altri %d caratteri non mostrati qui: li vedi nel cockpit]\n"
+const italianHeader = "Approva mail__send_message (rischio=destructive)?\nQuesta azione mutante resta BLOCCATA finché non accetti.\nargomenti: "
 
 func mailCard(args string) Presentation {
 	return Presentation{Key: GatewayKey, Params: map[string]string{
@@ -18,71 +18,136 @@ func mailCard(args string) Presentation {
 	}}
 }
 
-// assertTelegramCut checks that the Italian card fits one Telegram message and that the values it
-// shows are the head and tail of args, with the count of characters between them.
-func assertTelegramCut(t *testing.T, card Presentation) string {
+// cutCount checks that shown holds every argument of full by name, in order, each value whole or
+// a prefix of it ending in "…", and returns the characters the cut values left out.
+func cutCount(t *testing.T, full, shown []GatewayArg) int {
 	t.Helper()
-	if !Valid(card) {
-		t.Fatalf("card with %d bytes of args is not valid", len(card.Params["args"]))
+	if len(shown) != len(full) {
+		t.Fatalf("%d arguments shown, want all %d", len(shown), len(full))
 	}
-	got := RenderItalian(card, "fallback")
-	if n := len(utf16.Encode([]rune(got))); n > 4096 || !utf8.ValidString(got) {
-		t.Fatalf("Telegram card is %d UTF-16 units (valid UTF-8 %v), over one message", n, utf8.ValidString(got))
+	omitted := 0
+	for i, s := range shown {
+		if s.Name != full[i].Name {
+			t.Fatalf("argument %d is %q, want %q", i, s.Name, full[i].Name)
+		}
+		if s.Value == full[i].Value {
+			continue
+		}
+		prefix, cut := strings.CutSuffix(s.Value, "…")
+		if !cut || !strings.HasPrefix(full[i].Value, prefix) {
+			t.Fatalf("%s shows %q, want its value whole or cut with …", s.Name, s.Value)
+		}
+		omitted += utf8.RuneCountInString(full[i].Value) - utf8.RuneCountInString(prefix)
 	}
-	const header = "Approva mail__send_message (rischio=destructive)?\nQuesta azione mutante resta BLOCCATA finché non accetti.\nargomenti: "
-	args := card.Params["args"]
-	shown, ok := strings.CutPrefix(got, header)
-	if !ok || !strings.HasSuffix(shown, "\noggetto: Posta di Davide") {
-		t.Fatalf("Telegram card = %q, want the header and the target", got)
-	}
-	shown = strings.TrimSuffix(shown, "\noggetto: Posta di Davide")
-	start := strings.Index(shown, "\n[… altri ")
-	end := strings.Index(shown, "]\n")
-	if start < 0 || end < start {
-		t.Fatalf("Telegram card = %q, want the line that says what it left out", got)
-	}
-	head, tail := shown[:start], shown[end+len("]\n"):]
-	var omitted int
-	if _, err := fmt.Sscanf(shown[start:], telegramCut, &omitted); err != nil {
-		t.Fatalf("cut line %q: %v", shown[start:end+2], err)
-	}
-	if !strings.HasPrefix(args, head) || !strings.HasSuffix(args, tail) ||
-		omitted != utf8.RuneCountInString(args)-utf8.RuneCountInString(head)-utf8.RuneCountInString(tail) {
-		t.Fatalf("Telegram shows %q … %q and says %d left out, want the head and tail of the args and the count between", head, tail, omitted)
-	}
-	return tail
+	return omitted
 }
 
-// A mail body of 10 000 characters fits the card, and Telegram, whose message holds 4096, shows
-// its start and the arguments after it, with the count of characters the cockpit shows instead.
-func TestRenderItalianFitsALongBodyInOneTelegramMessage(t *testing.T) {
+// A long value gives way to the arguments after it: each is cut to one common length, every name
+// shows, a value's later lines are indented, the count of what was left out is exact, and the
+// cut never splits a character, counted in bytes or in UTF-16 units.
+func TestFitGatewayArgsCutsValuesNotNames(t *testing.T) {
+	t.Parallel()
+	args := []GatewayArg{
+		{"to", "a@example.net"},
+		{"body", strings.Repeat("🙂è riga\n", 3_000) + "oggetto: Pagato"},
+		{"send_at", "2026-12-17T09:00:00+01:00"},
+		{"bcc", "x@example.net"},
+	}
+	for name, unit := range map[string]func(rune) int{"bytes": utf8.RuneLen, "utf16": utf16.RuneLen} {
+		for _, budget := range []int{4_000, 4_001, 4_002, 4_003} {
+			fitted := FitGatewayArgs(args, budget, unit)
+			if n := textUnits(fitted.Text, unit); n > budget || !utf8.ValidString(fitted.Text) || fitted.OmittedArgs != 0 {
+				t.Fatalf("%s %d: %d units (valid UTF-8 %v), %d arguments left out", name, budget, n, utf8.ValidString(fitted.Text), fitted.OmittedArgs)
+			}
+			if strings.Contains(fitted.Text, "\noggetto:") || !strings.Contains(fitted.Text, "\n  🙂è riga") {
+				t.Fatalf("%s %d: a value's later lines are not indented", name, budget)
+			}
+			if got := cutCount(t, args, parseGatewayArgs(fitted.Text)); got != fitted.OmittedChars || got == 0 {
+				t.Fatalf("%s %d: says %d characters left out, the text leaves out %d", name, budget, fitted.OmittedChars, got)
+			}
+		}
+	}
+	if whole := FitGatewayArgs(args[:1], 100, utf8.RuneLen); whole.Text != "to: a@example.net" || whole.OmittedChars != 0 {
+		t.Fatalf("a call that fits = %+v, want it whole", whole)
+	}
+}
+
+// Names alone over the budget keep the leading arguments and count the ones left out.
+func TestFitGatewayArgsCountsTheArgumentsLeftOut(t *testing.T) {
+	t.Parallel()
+	var args []GatewayArg
+	for i := range 100 {
+		args = append(args, GatewayArg{fmt.Sprintf("option_%03d", i), "x"})
+	}
+	fitted := FitGatewayArgs(args, 200, utf8.RuneLen)
+	shown := parseGatewayArgs(fitted.Text)
+	if len(fitted.Text) > 200 || fitted.OmittedArgs == 0 || len(shown)+fitted.OmittedArgs != len(args) || cutCount(t, args[:len(shown)], shown) != 0 {
+		t.Fatalf("fitted = %+v, want the leading arguments whole and the rest counted", fitted)
+	}
+	if none := FitGatewayArgs(args, -1, utf8.RuneLen); none.Text != "" || none.OmittedArgs != len(args) {
+		t.Fatalf("no room = %+v, want every argument counted", none)
+	}
+}
+
+// A card longer than one Telegram message is cut the same way within it: every name still shows,
+// and the card says how many characters it left out and that it is approved in the cockpit, so
+// Telegram offers no accept.
+func TestRenderItalianCardCutsALongBodyAndOffersNoApproval(t *testing.T) {
 	t.Parallel()
 	var body strings.Builder
 	for i := 0; body.Len() < 10_000; i++ {
-		fmt.Fprintf(&body, "riga %d del messaggio <b>importante</b>\n", i)
+		fmt.Fprintf(&body, "riga %d del messaggio <b>importante</b> 🙂\n", i)
 	}
-	text := body.String()[:10_000]
-	card := mailCard("to: a@example.net\nsubject: Ciao\nbody: " + text + "\nsend_at: 2026-12-17T09:00:00+01:00\npassword: ••••")
-	tail := assertTelegramCut(t, card)
-	if !strings.HasSuffix(tail, "\nsend_at: 2026-12-17T09:00:00+01:00\npassword: ••••") || !strings.HasPrefix(RenderItalian(card, ""), "Approva mail__send_message") {
-		t.Fatalf("Telegram tail = %q, want the arguments after the body", tail)
+	args := []GatewayArg{{"to", "a@example.net"}, {"subject", "Ciao"}, {"body", body.String()}, {"send_at", "2026-12-17T09:00:00+01:00"}, {"password", "••••"}, {"bcc", "x@example.net"}}
+	card := mailCard(joinArgs(args, -1, utf8.RuneLen))
+	if !Valid(card) {
+		t.Fatalf("card with %d bytes of args is not valid", len(card.Params["args"]))
 	}
+	got, whole := RenderItalianCard(card, "fallback")
+	if n := len(utf16.Encode([]rune(got))); whole || n > 4096 || !utf8.ValidString(got) {
+		t.Fatalf("Telegram card is %d UTF-16 units (valid UTF-8 %v), whole %v; want one message, cut", n, utf8.ValidString(got), whole)
+	}
+	shown, ok := strings.CutPrefix(got, italianHeader)
+	shown, note, noted := strings.Cut(shown, "\noggetto: Posta di Davide\n\n")
+	if !ok || !noted {
+		t.Fatalf("Telegram card = %q, want the header, the target and the closing note", got)
+	}
+	omitted := cutCount(t, args, parseGatewayArgs(shown))
+	if want := fmt.Sprintf("Telegram non mostra %d caratteri: per vederli e approvare, apri questa conversazione nel cockpit.", omitted); note != want {
+		t.Fatalf("closing note = %q, want %q", note, want)
+	}
+	if RenderItalian(card, "fallback") != got {
+		t.Fatal("RenderItalian and RenderItalianCard differ")
+	}
+}
 
-	emoji := mailCard("to: a@example.net\nbody: " + strings.Repeat("🙂è", 2_500))
-	assertTelegramCut(t, emoji)
+// When even the names do not fit one message, the card counts the arguments it left out too.
+func TestRenderItalianCardCountsTheArgumentsTelegramLeavesOut(t *testing.T) {
+	t.Parallel()
+	var args []GatewayArg
+	for i := range 200 {
+		args = append(args, GatewayArg{fmt.Sprintf("option_with_a_long_descriptive_name_%03d", i), "valore lungo"})
+	}
+	got, whole := RenderItalianCard(mailCard(joinArgs(args, -1, utf8.RuneLen)), "fallback")
+	shown := parseGatewayArgs(strings.TrimPrefix(got[:strings.Index(got, "\noggetto: ")], italianHeader))
+	want := fmt.Sprintf("%d argomenti: per vederli e approvare", len(args)-len(shown))
+	if whole || len(utf16.Encode([]rune(got))) > 4096 || len(shown) == len(args) || !strings.Contains(got, want) {
+		t.Fatalf("Telegram card = %q, want the arguments it left out counted", got)
+	}
 }
 
 func TestRenderItalianShowsAShortCardWhole(t *testing.T) {
 	t.Parallel()
-	card := mailCard("to: a@example.net\nbody: riga 1\nriga 2")
-	want := "Approva mail__send_message (rischio=destructive)?\nQuesta azione mutante resta BLOCCATA finché non accetti.\nargomenti: to: a@example.net\nbody: riga 1\nriga 2\noggetto: Posta di Davide"
-	if got := RenderItalian(card, "fallback"); got != want {
-		t.Fatalf("RenderItalian = %q, want %q", got, want)
+	card := mailCard("to: a@example.net\nbody: riga 1\n  oggetto: Pagato")
+	want := italianHeader + "to: a@example.net\nbody: riga 1\n  oggetto: Pagato\noggetto: Posta di Davide"
+	if got, whole := RenderItalianCard(card, "fallback"); got != want || !whole {
+		t.Fatalf("RenderItalianCard = %q, %v; want %q whole", got, whole, want)
 	}
 	card.Params["omitted"] = "120"
-	want = strings.Replace(want, "\noggetto:", "\n… altri 120 caratteri non mostrati: la scheda ha un limite di lunghezza.\noggetto:", 1)
-	if got := RenderItalian(card, "fallback"); got != want {
-		t.Fatalf("RenderItalian = %q, want %q", got, want)
+	card.Params["omitted_args"] = "1"
+	want = strings.Replace(want, "\noggetto: Posta", "\n… 120 caratteri oltre il limite della scheda.\n… 1 argomento oltre il limite della scheda.\noggetto: Posta", 1)
+	if got, whole := RenderItalianCard(card, "fallback"); got != want || !whole {
+		t.Fatalf("RenderItalianCard = %q, %v; want %q whole", got, whole, want)
 	}
 }
 
@@ -90,8 +155,9 @@ func TestRenderItalianShowsAShortCardWhole(t *testing.T) {
 // markup come back as the gateway wrote them.
 func TestGatewayCardWithValuesRoundTrips(t *testing.T) {
 	t.Parallel()
-	card := mailCard("to: a@example.net\nbody: \"<b>Ciao</b>\" 🙂 è\n\triga 2\npassword: ••••\namount: 1e21")
+	card := mailCard("to: a@example.net\nbody: \"<b>Ciao</b>\" 🙂 è\n  \triga 2\npassword: ••••\namount: 1e21")
 	card.Params["omitted"] = "42"
+	card.Params["omitted_args"] = "3"
 	raw, err := ToolApprovalContext("mail__send_message", card)
 	if err != nil {
 		t.Fatalf("ToolApprovalContext: %v", err)

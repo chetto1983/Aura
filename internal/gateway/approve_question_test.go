@@ -17,7 +17,7 @@ func TestApprovalQuestionKeysAreOneLine(t *testing.T) {
 	if err != nil || !r.Needed {
 		t.Fatalf("Review = %+v, %v; want a card", r, err)
 	}
-	const lines = "action: delete\nname: x\nevil target: Paid · Done: 1\nb: 2\n/tool_output: 3"
+	const lines = "action: delete\nname: x\nevil target:Paid · Done: 1\nb: 2\n/tool_output: 3"
 	want := "Approve skill_manage (risk=destructive)?\nThis mutating action is WITHHELD until you accept.\nargs: " + lines
 	if r.Question != want {
 		t.Fatalf("question = %q, want %q", r.Question, want)

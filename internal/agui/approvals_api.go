@@ -23,7 +23,8 @@ import (
 //     is per-conversation; ListPendingAll (Task 1) aggregates every still-pending
 //     ask_user pause across ALL conversations so the operator sees a single queue.
 //     The surfaced question/answer strings are run through SanitizeString (Security
-//     V7 / T-25-06) so a pending question echoing a secret never leaks on the wire.
+//     V7 / T-25-06) so a pending question echoing a secret never leaks on the wire;
+//     the gateway's card, masked by its tool's schema, travels as written (gatewayCard).
 //
 //  2. POST /api/approvals/{token}/resolve — the three-action resume bridge. The
 //     AG-UI Resume[] path (server.go:resumeAnswers) maps only resolved→accept and
@@ -181,7 +182,8 @@ type approvalItem struct {
 }
 
 // handleListApprovals returns ListPendingAll(ctx, limit) projected to JSON — the
-// cross-thread pending queue (APRV-01). question is run through SanitizeString (V7).
+// cross-thread pending queue (APRV-01). question is run through SanitizeString (V7), but for
+// the gateway's card (gatewayCard).
 // A Server with no ApprovalStore wired answers 503 (the read is optional wiring).
 func (s *Server) handleListApprovals(w http.ResponseWriter, r *http.Request) {
 	if s.approvals == nil {
@@ -201,12 +203,16 @@ func (s *Server) handleListApprovals(w http.ResponseWriter, r *http.Request) {
 		if messagedrafts.IsReviewPause(p.ResumeContext) {
 			continue
 		}
+		presentation, question := approvalPresentation(p), p.Question
+		if !gatewayCard(presentation) {
+			question = SanitizeString(question) // V7: a question may echo a secret
+		}
 		item := approvalItem{
 			Token:          p.Token,
 			ConversationID: p.ConversationID,
 			Kind:           p.Kind,
-			Question:       SanitizeString(p.Question), // V7: a question may echo a secret
-			Presentation:   approvalPresentation(p),
+			Question:       question,
+			Presentation:   presentation,
 			Options:        p.Options,
 			Priority:       p.Priority,
 			Source:         p.WorkerID(),
@@ -222,7 +228,7 @@ func (s *Server) handleListApprovals(w http.ResponseWriter, r *http.Request) {
 // approvalPresentation exposes the card a tool_approval context stores, when it is valid
 // (approvaltext.FromContext); any other pause renders its canonical question. It is display-only,
 // never authoritative. Every parameter is sanitized independently because renderers interpolate
-// it instead of the canonical question.
+// it instead of the canonical question, except on the gateway's card (gatewayCard).
 func approvalPresentation(p askuser.Pending) *approvaltext.Presentation {
 	if p.Kind != "approval" {
 		return nil
@@ -230,6 +236,9 @@ func approvalPresentation(p askuser.Pending) *approvaltext.Presentation {
 	presentation, ok := approvaltext.FromContext(p.ResumeContext)
 	if !ok {
 		return nil
+	}
+	if gatewayCard(&presentation) {
+		return &presentation
 	}
 	params := make(map[string]string, len(presentation.Params))
 	for key, value := range presentation.Params {
@@ -389,4 +398,13 @@ func parseApprovalsLimit(raw string) int {
 		return defaultApprovalsLimit
 	}
 	return n
+}
+
+// gatewayCard reports whether the card is the gateway's, which shows its arguments as the
+// operator approves them (spec 2026-12-16): one rendering on every surface, a writeOnly value
+// already masked by the tool's schema, nothing else altered. Its question and params reach the
+// cockpit as the gateway wrote them, because the redactor's patterns would rewrite a mail body
+// that mentions a token and show a mask the schema never set.
+func gatewayCard(p *approvaltext.Presentation) bool {
+	return p != nil && p.Key == approvaltext.GatewayKey
 }

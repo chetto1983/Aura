@@ -49,7 +49,7 @@ func Brief(p Presentation) string {
 	var brief string
 	switch p.Key {
 	case GatewayKey:
-		brief = "(args: " + strings.ReplaceAll(p.Params["args"], "\n", "; ") + ")"
+		brief = "(args: " + strings.NewReplacer("\n"+continuationIndent, " ", "\n", "; ").Replace(p.Params["args"]) + ")"
 		if target := p.Params["target"]; target != "" {
 			brief += " on " + target
 		}

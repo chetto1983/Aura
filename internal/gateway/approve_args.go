@@ -5,28 +5,17 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"sort"
 	"strings"
 	"unicode"
 	"unicode/utf8"
 
 	"github.com/chetto1983/aura/internal/approvaltext"
-	"github.com/chetto1983/aura/internal/utf8cut"
 )
 
 // hiddenValue is what the card shows for a value its tool's schema marks writeOnly.
 const hiddenValue = "••••"
 
 var errArgsNotJSON = errors.New("gateway: the call's arguments are not JSON")
-
-// cardArgs is what the card shows of a call's arguments: one "name: value" line per argument,
-// and the count of characters the card's limit left out.
-type cardArgs struct {
-	text    string
-	omitted int
-}
-
-type cardLine struct{ name, value string }
 
 type member struct {
 	key   string
@@ -35,39 +24,54 @@ type member struct {
 
 // renderCardArgs is the arguments as the operator reads them on the card, the question and
 // Telegram alike (spec 2026-12-16): every value, in the call's order, a writeOnly one masked
-// before anything is cut. A name is the model's text, cut to one line by approvalLine; a value
-// keeps its line breaks. Arguments that are JSON but not an object show as one value: the
-// agent refuses to park them with its own reason (unparkableReason). Arguments that are not
-// JSON have nothing the card can show.
-func renderCardArgs(schema, raw json.RawMessage) (cardArgs, error) {
+// before anything is cut (approvaltext.FitGatewayArgs). A name is the model's text, cut to one
+// line by cardName; a value keeps its line breaks. Arguments that are JSON but not an object
+// show as one value: the agent refuses to park them with its own reason (unparkableReason).
+// Arguments that are not JSON have nothing the card can show.
+func renderCardArgs(schema, raw json.RawMessage) (approvaltext.FittedArgs, error) {
 	raw = bytes.TrimSpace(raw)
 	if len(raw) == 0 || bytes.Equal(raw, []byte("null")) {
-		return cardArgs{text: "(none)"}, nil
+		return approvaltext.FittedArgs{Text: "(none)"}, nil
 	}
 	if !json.Valid(raw) {
-		return cardArgs{}, errArgsNotJSON
+		return approvaltext.FittedArgs{}, errArgsNotJSON
 	}
 	root := parseSecretSchema(schema)
 	if raw[0] != '{' {
 		value, err := cardValue(raw, root)
-		return cutEnd(visibleText(value), approvaltext.MaxGatewayArgsBytes), err
+		return fitCardArgs([]approvaltext.GatewayArg{{Value: visibleText(value)}}), err
 	}
 	members, err := objectMembers(raw)
 	if err != nil {
-		return cardArgs{}, err
+		return approvaltext.FittedArgs{}, err
 	}
 	if len(members) == 0 {
-		return cardArgs{text: "(none)"}, nil
+		return approvaltext.FittedArgs{Text: "(none)"}, nil
 	}
-	lines := make([]cardLine, 0, len(members))
+	args := make([]approvaltext.GatewayArg, 0, len(members))
 	for _, m := range members {
 		value, err := cardValue(m.value, root.property(m.key))
 		if err != nil {
-			return cardArgs{}, err
+			return approvaltext.FittedArgs{}, err
 		}
-		lines = append(lines, cardLine{name: approvalLine(m.key), value: visibleText(value)})
+		args = append(args, approvaltext.GatewayArg{Name: cardName(m.key), Value: visibleText(value)})
 	}
-	return fitCard(lines, approvaltext.MaxGatewayArgsBytes), nil
+	return fitCardArgs(args), nil
+}
+
+func fitCardArgs(args []approvaltext.GatewayArg) approvaltext.FittedArgs {
+	return approvaltext.FitGatewayArgs(args, approvaltext.MaxGatewayArgsBytes, utf8.RuneLen)
+}
+
+// cardName is an argument's name on one line, holding no ": " so the name ends at the first one
+// on every surface: Telegram reads the names back to cut the values, never a name. An empty name
+// shows as "".
+func cardName(key string) string {
+	name := strings.ReplaceAll(approvalLine(key), ": ", ":")
+	if name == "" {
+		return `""`
+	}
+	return name
 }
 
 // cardValue prints one value: a string as it is, an array of strings joined with ", ", any other
@@ -94,12 +98,12 @@ func cardValue(raw json.RawMessage, s secretSchema) (string, error) {
 // joinedStrings is a non-empty array of strings, none of them a secret, joined with ", ".
 func joinedStrings(raw json.RawMessage, s secretSchema) (string, bool) {
 	items, err := arrayItems(raw)
-	if err != nil || len(items) == 0 {
+	if err != nil || len(items) == 0 || s.item().secret {
 		return "", false
 	}
 	texts := make([]string, len(items))
 	for i, item := range items {
-		if item[0] != '"' || s.item(i).secret || json.Unmarshal(item, &texts[i]) != nil {
+		if item[0] != '"' || json.Unmarshal(item, &texts[i]) != nil {
 			return "", false
 		}
 	}
@@ -137,12 +141,13 @@ func writeMasked(b *bytes.Buffer, raw json.RawMessage, s secretSchema) error {
 		if err != nil {
 			return err
 		}
+		itemSchema := s.item()
 		b.WriteByte('[')
 		for i, item := range items {
 			if i > 0 {
 				b.WriteByte(',')
 			}
-			if err := writeMasked(b, item, s.item(i)); err != nil {
+			if err := writeMasked(b, item, itemSchema); err != nil {
 				return err
 			}
 		}
@@ -214,74 +219,16 @@ func walkJSON(raw []byte, open json.Delim, each func(*json.Decoder) error) error
 }
 
 // visibleText drops what no surface can show and a card may not carry: control characters, NUL
-// included, other than line breaks and tabs, and the bidi controls that reorder what is read.
+// included, other than line breaks and tabs, and the invisible format characters (bidi controls,
+// zero-width and tag characters) approvalLine drops from names.
 func visibleText(s string) string {
 	return strings.Map(func(r rune) rune {
 		if r == '\n' || r == '\t' {
 			return r
 		}
-		if unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r) {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
 			return -1
 		}
 		return r
 	}, strings.ToValidUTF8(s, "�"))
-}
-
-// fitCard joins the lines within budget bytes. When they do not fit, the longest values are cut
-// to a common length, so a long body gives way and the arguments after it still show; each cut
-// value ends in "…". Only names that alone exceed the budget cut the card's end.
-func fitCard(lines []cardLine, budget int) cardArgs {
-	full := joinCardLines(lines, -1)
-	if len(full) <= budget {
-		return cardArgs{text: full}
-	}
-	longest := 0
-	for _, l := range lines {
-		longest = max(longest, len(l.value))
-	}
-	// The card's length grows with the limit, so the search finds the largest limit that fits.
-	limit := sort.Search(longest+1, func(limit int) bool { return len(joinCardLines(lines, limit)) > budget }) - 1
-	if limit < 0 {
-		return cutEnd(full, budget)
-	}
-	omitted := 0
-	for _, l := range lines {
-		if shown := capValue(l.value, limit); shown != l.value {
-			omitted += utf8.RuneCountInString(l.value) - utf8.RuneCountInString(shown[:len(shown)-len("…")])
-		}
-	}
-	return cardArgs{text: joinCardLines(lines, limit), omitted: omitted}
-}
-
-// cutEnd fits text in budget bytes by cutting its end.
-func cutEnd(text string, budget int) cardArgs {
-	if len(text) <= budget {
-		return cardArgs{text: text}
-	}
-	shown := utf8cut.Prefix(text, budget-len("…"))
-	return cardArgs{text: shown + "…", omitted: utf8.RuneCountInString(text) - utf8.RuneCountInString(shown)}
-}
-
-// joinCardLines prints the lines, each value cut to limit bytes when limit is not negative.
-func joinCardLines(lines []cardLine, limit int) string {
-	var b strings.Builder
-	for i, l := range lines {
-		if i > 0 {
-			b.WriteByte('\n')
-		}
-		value := l.value
-		if limit >= 0 {
-			value = capValue(value, limit)
-		}
-		b.WriteString(l.name + ": " + value)
-	}
-	return b.String()
-}
-
-// capValue cuts a value longer than limit bytes to fit them with its "…".
-func capValue(value string, limit int) string {
-	if len(value) <= limit {
-		return value
-	}
-	return utf8cut.Prefix(value, limit-len("…")) + "…"
 }

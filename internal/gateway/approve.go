@@ -11,9 +11,11 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"strings"
 	"time"
 
 	"github.com/chetto1983/aura/internal/agent/tools"
+	"github.com/chetto1983/aura/internal/approvaltext"
 	"github.com/chetto1983/aura/internal/scoring"
 	"github.com/chetto1983/aura/internal/toolinvocations"
 )
@@ -66,14 +68,23 @@ type ResolvedApproval struct {
 
 // gatewayApprovalQuestion is the card's canonical question: the tool name, the tier and the
 // arguments as the card shows them, writeOnly values masked (renderCardArgs).
-func gatewayApprovalQuestion(spec tools.Spec, tier scoring.RiskTier, args cardArgs) string {
-	question := fmt.Sprintf(
-		"Approve %s (risk=%s)?\nThis mutating action is WITHHELD until you accept.\nargs: %s",
-		spec.Name, tier, args.text)
-	if args.omitted > 0 {
-		question += fmt.Sprintf("\n… %d more characters not shown: the card has a length limit.", args.omitted)
+func gatewayApprovalQuestion(spec tools.Spec, tier scoring.RiskTier, args approvaltext.FittedArgs) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "Approve %s (risk=%s)?\nThis mutating action is WITHHELD until you accept.\nargs: %s",
+		spec.Name, tier, args.Text)
+	for _, left := range []struct {
+		count       int
+		one, plural string
+	}{{args.OmittedChars, "character", "characters"}, {args.OmittedArgs, "argument", "arguments"}} {
+		word := left.plural
+		if left.count == 1 {
+			word = left.one
+		}
+		if left.count > 0 {
+			fmt.Fprintf(&b, "\n… %d more %s not shown: the card has a length limit.", left.count, word)
+		}
 	}
-	return question
+	return b.String()
 }
 
 // stampScheduledRun names the scheduled run a ledger row belongs to, so a refusal in a run is

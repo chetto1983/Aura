@@ -1,12 +1,13 @@
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { MessageSquareText, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { ariaInvalid } from '../a11y/aria';
 import { CancelControl } from '../questions/CancelControl';
 import { QuestionCard } from '../questions/QuestionCard';
 import { QuestionOptions } from '../questions/QuestionOptions';
 import { QuestionReceipt, type ReceiptTone } from '../questions/QuestionReceipt';
-import { approvalQuestion } from './approvalQuestion';
+import { approvalQuestion, gatewayQuestionParts } from './approvalQuestion';
 import { ScheduledConsentCard } from './ScheduledConsentCard';
 import { parseScheduledConsent } from './scheduledConsent';
 import {
@@ -37,6 +38,22 @@ import { Textarea } from '@/components/ui/textarea';
 // remain escaped React text, and the URL capability token never appears as a visible field.
 
 type CardState = 'pending' | 'answered' | 'declined' | 'cancelled';
+
+// The gateway card's arguments can run to a long mail body: they scroll in a box of their own, so
+// the card's buttons stay in reach, and stay selectable as text.
+function approvalDescription(approval: Approval, t: TFunction): ReactNode {
+  const parts = gatewayQuestionParts(approval, t);
+  if (!parts) return approvalQuestion(approval, t);
+  return (
+    <>
+      {parts.head}
+      <span data-testid="approval-args" className="block max-h-80 overflow-y-auto select-text">
+        {parts.args}
+      </span>
+      {parts.tail}
+    </>
+  );
+}
 
 interface Receipt {
   readonly tone: ReceiptTone;
@@ -170,7 +187,7 @@ export function InlineApprovalCard({
         descriptionId={`${baseId}-question`}
         icon={<FrameIcon approval={isApproval} destructive={destructive} />}
         title={t(isApproval ? 'approval.frame.approval' : 'approval.frame.input')}
-        {...(consent === null ? { description: approvalQuestion(approval, t) } : {})}
+        {...(consent === null ? { description: approvalDescription(approval, t) } : {})}
         variant={destructive ? 'destructive' : 'default'}
         dataAttributes={{ 'data-approval-token': approval.token }}
         {...(footer !== undefined ? { footer } : {})}

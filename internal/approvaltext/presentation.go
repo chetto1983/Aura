@@ -32,7 +32,7 @@ const (
 	MCPRemoveKey = "approval.mcp.remove"
 
 	maxShortParamBytes = 256
-	maxArgsBytes       = 1024
+	maxShellParamBytes = 1024
 	maxCommandBytes    = 8192
 	// maxTargetBytes holds the gateway's 120-rune target at four bytes a rune.
 	maxTargetBytes = 512
@@ -100,12 +100,12 @@ func Valid(p Presentation) bool {
 	case GatewayKey:
 		limits = map[string]int{
 			"tool": maxShortParamBytes, "risk": maxShortParamBytes, "args": MaxGatewayArgsBytes,
-			"omitted": maxShortParamBytes, "target": maxTargetBytes,
+			"omitted": maxShortParamBytes, "omitted_args": maxShortParamBytes, "target": maxTargetBytes,
 		}
 	case ShellKey:
 		limits = map[string]int{
-			"cwd": maxArgsBytes, "command": maxCommandBytes, "digest": maxShortParamBytes,
-			"env": maxArgsBytes, "background": maxShortParamBytes, "timeout_ms": maxShortParamBytes,
+			"cwd": maxShellParamBytes, "command": maxCommandBytes, "digest": maxShortParamBytes,
+			"env": maxShellParamBytes, "background": maxShortParamBytes, "timeout_ms": maxShortParamBytes,
 		}
 	case PluginInstallKey, PluginRemoveKey, TaskCancelKey, ScheduledConsentKey, MCPRemoveKey:
 		limits = cardLimits(p.Key)
@@ -142,12 +142,25 @@ func requiredParams(key string) []string {
 // RenderItalian is the Telegram channel's fixed-Italian renderer. Browser surfaces use the same
 // key/params through i18next. Fallback is the canonical consent question for legacy/unknown data.
 func RenderItalian(p Presentation, fallback string) string {
+	text, _ := RenderItalianCard(p, fallback)
+	return text
+}
+
+// RenderItalianCard is RenderItalian and whether the text shows the whole card. A gateway card
+// longer than one Telegram message is cut to fit it: Telegram then offers no approval, because
+// nobody can accept what they cannot see.
+func RenderItalianCard(p Presentation, fallback string) (string, bool) {
+	if Valid(p) && p.Key == GatewayKey {
+		return renderGatewayItalian(p.Params)
+	}
+	return renderItalian(p, fallback), true
+}
+
+func renderItalian(p Presentation, fallback string) string {
 	if !Valid(p) {
 		return fallback
 	}
 	switch p.Key {
-	case GatewayKey:
-		return renderGatewayItalian(p.Params)
 	case ShellKey:
 		//nolint:misspell // "comando" is the correct Italian noun, not English "commando".
 		return fmt.Sprintf("Approva il comando shell_exec?\ndirectory: %s\ncomando:\n%s\nsha256: %s", p.Params["cwd"], p.Params["command"], p.Params["digest"]) +

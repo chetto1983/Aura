@@ -121,7 +121,12 @@ func (h *hitl) prompt(ctx context.Context, bot botSender, chatID int64, convID s
 	}
 	switch p.Kind {
 	case "approval":
-		question := localizedApprovalQuestion(p)
+		question, whole := localizedApprovalQuestion(p)
+		if !whole {
+			// Telegram cut the card to fit one message, so it offers no accept: nobody can
+			// approve what they cannot see. The card says the cockpit shows it whole.
+			return h.send(bot, to, question, &tele.ReplyMarkup{InlineKeyboard: [][]tele.InlineButton{approvalDecisionRow(p.Token)[1:]}})
+		}
 		// An approval that carries options is one the gateway attached approval SCOPES to
 		// (amendment #127): the operator picks how long their yes lasts, not merely whether
 		// it is a yes. Without this branch the fixed Sì/No keyboard answered with an empty
@@ -237,18 +242,19 @@ func (h *hitl) resolveChoiceValue(ctx context.Context, convID, token, value stri
 	return value
 }
 
-// localizedApprovalQuestion renders only the card the host wrote beside a parked call (FromContext).
-// Ordinary and legacy pauses retain their question verbatim; consent verification still
-// uses the canonical persisted value, never this display-only string.
-func localizedApprovalQuestion(p askuser.Pending) string {
+// localizedApprovalQuestion renders only the card the host wrote beside a parked call (FromContext),
+// and whether the text shows the whole card. Ordinary and legacy pauses retain their question
+// verbatim; consent verification still uses the canonical persisted value, never this
+// display-only string.
+func localizedApprovalQuestion(p askuser.Pending) (string, bool) {
 	if p.Kind != "approval" {
-		return p.Question
+		return p.Question, true
 	}
 	presentation, ok := approvaltext.FromContext(p.ResumeContext)
 	if !ok {
-		return p.Question
+		return p.Question, true
 	}
-	return approvaltext.RenderItalian(presentation, p.Question)
+	return approvaltext.RenderItalianCard(presentation, p.Question)
 }
 
 // handleTextReply resolves a free-text ForceReply answer: it reads the first
