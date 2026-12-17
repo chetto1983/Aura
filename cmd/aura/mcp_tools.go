@@ -189,7 +189,7 @@ func callSessionPayload(ctx context.Context, session *sdkmcp.ClientSession, serv
 	return payload, nil
 }
 
-// callSessionText is callSessionPayload's text, as mcp.DecodeToolResult is DecodeToolPayload's.
+// callSessionText is callSessionPayload's text, for the callers that read nothing else.
 func callSessionText(ctx context.Context, session *sdkmcp.ClientSession, server, tool string, args map[string]any) (string, error) {
 	payload, err := callSessionPayload(ctx, session, server, tool, args)
 	return payload.Text, err

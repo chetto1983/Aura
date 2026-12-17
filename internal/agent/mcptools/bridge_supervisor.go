@@ -245,8 +245,8 @@ func (s *MountedServer) sessionOrDeath() (session *sdkmcp.ClientSession, termina
 // decodeResult decodes every result an agent-side call gets back (RESEARCH Pitfall 1):
 // bridgedTool.Execute, the two cmd/aura host-memory callers and the readiness check
 // all route through CallTool, so the domain-outcome chain cannot be bypassed by adding
-// a caller. cmd/aura's callSessionText runs the CLI's own sessions through
-// mcp.DecodeToolResult, the text projection of the mcp.DecodeToolPayload this calls.
+// a caller. cmd/aura's callSessionPayload runs the CLI's own sessions through the same
+// mcp.DecodeToolPayload this calls.
 // A successful result's links are read back on session, the one that made the call
 // (bridge_links.go), as part of that call (bridge_inflight.go), so CallToolText
 // callers pay for those reads too; no server they call returns links today.

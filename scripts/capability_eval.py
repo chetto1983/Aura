@@ -40,7 +40,7 @@ SCENARIOS = (
     # every time an implementation is swapped stops measuring the system and starts
     # measuring the file names.
     Scenario("mcp.initialize.valid", "mcp_contract", "positive", "./internal/mcp", "TestOpenSDKSessionStreamableHTTP"),
-    Scenario("mcp.domain_error.typed", "mcp_contract", "negative", "./internal/mcp", "TestDecodeToolResultRejectsExplicitDomainFailure"),
+    Scenario("mcp.domain_error.typed", "mcp_contract", "negative", "./internal/mcp", "TestDecodeToolPayloadRejectsExplicitDomainFailure"),
     Scenario("mcp.timeout.bounded", "mcp_contract", "negative", "./internal/mcp", "TestOpenSDKSessionHTTPHonoursCallerDeadline"),
     # Re-pointed twice now, for the reason stated above; the first move was from
     # TestMountForIdentityRemoteTrustOverrideIgnored to the F-013 guard

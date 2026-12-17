@@ -237,7 +237,8 @@ func testLiveMemoryIsolation(t *testing.T, tokens *LiveMCPTokenIssuer) {
 	if err != nil {
 		t.Fatalf("Memory metadata-forgery probe: %v", err)
 	}
-	text, isError := auramcp.DecodeToolResult(response)
+	payload, isError := auramcp.DecodeToolPayload(response)
+	text := payload.Text
 	if isError || !strings.Contains(text, statementA) || strings.Contains(text, statementB) {
 		t.Fatalf("Memory client metadata changed the OAuth subject boundary: %s", text)
 	}
@@ -301,7 +302,8 @@ func callLiveToolText(t *testing.T, ctx context.Context, session *sdkmcp.ClientS
 	if err != nil {
 		t.Fatalf("call %s: %v", name, err)
 	}
-	text, isError := auramcp.DecodeToolResult(result)
+	payload, isError := auramcp.DecodeToolPayload(result)
+	text := payload.Text
 	if isError {
 		t.Fatalf("call %s returned isError: %s", name, text)
 	}

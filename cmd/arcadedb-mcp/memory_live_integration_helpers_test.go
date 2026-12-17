@@ -297,7 +297,8 @@ func callAgentMemoryLiveJSON[T any](
 	if err != nil {
 		t.Fatalf("call %s: %v", tool, err)
 	}
-	text, isErr := auramcp.DecodeToolResult(res)
+	payload, isErr := auramcp.DecodeToolPayload(res)
+	text := payload.Text
 	if isErr {
 		t.Fatalf("call %s: %v", tool, auramcp.DecodeToolCallError("agent-memory-live", tool, text))
 	}

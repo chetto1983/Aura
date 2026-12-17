@@ -8,73 +8,73 @@ import (
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-func TestDecodeToolResult_ConcatenatesTextParts(t *testing.T) {
+func TestDecodeToolPayload_ConcatenatesTextParts(t *testing.T) {
 	result := &sdkmcp.CallToolResult{
 		Content: []sdkmcp.Content{
 			&sdkmcp.TextContent{Text: "hello\n"},
 			&sdkmcp.TextContent{Text: "world\n"},
 		},
 	}
-	text, isError := DecodeToolResult(result)
-	if text != "hello\nworld" {
-		t.Fatalf("text = %q, want concatenated+right-trimmed", text)
+	payload, isError := DecodeToolPayload(result)
+	if payload.Text != "hello\nworld" {
+		t.Fatalf("text = %q, want concatenated+right-trimmed", payload.Text)
 	}
 	if isError {
 		t.Fatal("isError = true, want false")
 	}
 }
 
-func TestDecodeToolResult_SkipsNonTextContent(t *testing.T) {
+func TestDecodeToolPayload_SkipsNonTextContent(t *testing.T) {
 	result := &sdkmcp.CallToolResult{
 		Content: []sdkmcp.Content{
 			&sdkmcp.TextContent{Text: "kept"},
 			&sdkmcp.ImageContent{Data: []byte("binary"), MIMEType: "image/png"},
 		},
 	}
-	text, _ := DecodeToolResult(result)
-	if text != "kept" {
-		t.Fatalf("text = %q, want non-text content skipped, not stringified", text)
+	payload, _ := DecodeToolPayload(result)
+	if payload.Text != "kept" {
+		t.Fatalf("text = %q, want non-text content skipped, not stringified", payload.Text)
 	}
 }
 
-func TestDecodeToolResult_IsErrorTruePropagates(t *testing.T) {
+func TestDecodeToolPayload_IsErrorTruePropagates(t *testing.T) {
 	result := &sdkmcp.CallToolResult{
 		Content: []sdkmcp.Content{&sdkmcp.TextContent{Text: "boom"}},
 		IsError: true,
 	}
-	_, isError := DecodeToolResult(result)
+	_, isError := DecodeToolPayload(result)
 	if !isError {
 		t.Fatal("IsError:true on the wire must propagate as isError=true")
 	}
 }
 
-func TestDecodeToolResult_StructuredContentExplicitFailureEscalates(t *testing.T) {
+func TestDecodeToolPayload_StructuredContentExplicitFailureEscalates(t *testing.T) {
 	result := &sdkmcp.CallToolResult{
 		Content:           []sdkmcp.Content{&sdkmcp.TextContent{Text: "ok"}},
 		StructuredContent: map[string]any{"success": false},
 		IsError:           false,
 	}
-	_, isError := DecodeToolResult(result)
+	_, isError := DecodeToolPayload(result)
 	if !isError {
 		t.Fatal("StructuredContent success:false must escalate isError to true even though IsError=false on the wire")
 	}
 }
 
-func TestDecodeToolResult_TextJSONExplicitFailureEscalates(t *testing.T) {
+func TestDecodeToolPayload_TextJSONExplicitFailureEscalates(t *testing.T) {
 	result := &sdkmcp.CallToolResult{
 		Content: []sdkmcp.Content{&sdkmcp.TextContent{Text: `{"success": false, "reason": "not found"}`}},
 		IsError: false,
 	}
-	_, isError := DecodeToolResult(result)
+	_, isError := DecodeToolPayload(result)
 	if !isError {
 		t.Fatal("a text body that is itself JSON {success:false} must escalate isError to true")
 	}
 }
 
-func TestDecodeToolResult_NilResultIsSafe(t *testing.T) {
-	text, isError := DecodeToolResult(nil)
-	if text != "" || isError {
-		t.Fatalf("DecodeToolResult(nil) = (%q, %v), want (\"\", false)", text, isError)
+func TestDecodeToolPayload_NilResultIsSafe(t *testing.T) {
+	payload, isError := DecodeToolPayload(nil)
+	if !reflect.DeepEqual(payload, ToolPayload{}) || isError {
+		t.Fatalf("DecodeToolPayload(nil) = (%#v, %v), want the zero payload and false", payload, isError)
 	}
 }
 

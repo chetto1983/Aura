@@ -12,7 +12,7 @@ import (
 // (also deleted in 45.1-03) was the only caller of that chain. Two production sites
 // decode a call's result now, both through here so the domain-outcome chain cannot be
 // bypassed (RESEARCH Pitfall 1): bridge_supervisor.go's decodeResult, for every call an
-// agent makes, and cmd/aura's callSessionText, for the CLI's own sessions.
+// agent makes, and cmd/aura's callSessionPayload, for the CLI's own sessions.
 
 // ToolPayload is one tools/call result decoded into what Aura actually consumes: the
 // concatenated text the MODEL reads, the structured payload a VIEW reads (MCP Apps
@@ -35,25 +35,13 @@ type ToolPayload struct {
 	Links []*sdkmcp.ResourceLink
 }
 
-// DecodeToolResult extracts the concatenated text content and error flag from an
-// SDK tools/call result. Non-text content parts (images, resource links, ...) are
-// skipped from this text projection rather than stringified — mirrors
-// decodeToolResult's old content[].type=="text" filter, just against typed fields
-// instead of a raw JSON envelope; DecodeToolPayload keeps them as Files and Links.
-// isError escalates from false to true when the result's structured content (or,
-// failing that, its text re-parsed as JSON) carries an explicit domain failure
-// (explicitDomainFailure, UNCHANGED) even though the server reported IsError:false —
-// the false-negative case the pre-SDK chain also caught.
-func DecodeToolResult(result *sdkmcp.CallToolResult) (text string, isError bool) {
-	payload, isError := DecodeToolPayload(result)
-	return payload.Text, isError
-}
-
-// DecodeToolPayload is DecodeToolResult plus the structured payload, files and links.
-// The text, files and links come from one walk over the content blocks; Structured comes
-// from the result's StructuredContent, which is not a content block. DecodeToolResult is
-// the text-only projection of it, kept because most callers want exactly that and should
-// not carry fields they ignore.
+// DecodeToolPayload decodes an SDK tools/call result in one walk over its content blocks:
+// the text blocks concatenate into Text, the image, audio and embedded-resource blocks
+// become Files, and resource links become Links. Structured comes from the result's
+// StructuredContent, which is not a content block. isError escalates from false to true
+// when the structured content (or, failing that, the text re-parsed as JSON) carries an
+// explicit domain failure (explicitDomainFailure, UNCHANGED) even though the server
+// reported IsError:false: the false-negative case the pre-SDK chain also caught.
 func DecodeToolPayload(result *sdkmcp.CallToolResult) (payload ToolPayload, isError bool) {
 	if result == nil {
 		return ToolPayload{}, false

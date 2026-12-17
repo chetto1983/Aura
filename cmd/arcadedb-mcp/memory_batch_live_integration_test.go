@@ -138,7 +138,8 @@ func assertAgentMemoryBatchError(
 	if err != nil {
 		t.Fatalf("memory_batch transport: %v", err)
 	}
-	text, isError := auramcp.DecodeToolResult(result)
+	payload, isError := auramcp.DecodeToolPayload(result)
+	text := payload.Text
 	if !isError || !strings.Contains(text, want) {
 		t.Fatalf("memory_batch error = isError:%v %q, want %q", isError, text, want)
 	}

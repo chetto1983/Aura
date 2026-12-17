@@ -160,7 +160,8 @@ func TestAgentMemoryMCPLiveInitializeListCallAndIsolation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("call memory_facts_about with client metadata: transport error %v", err)
 	}
-	text, isErr := auramcp.DecodeToolResult(res)
+	payload, isErr := auramcp.DecodeToolPayload(res)
+	text := payload.Text
 	if isErr || !strings.Contains(text, "Ada Lovelace keeps the Analytical Engine notes.") {
 		t.Fatalf("client metadata changed tenant resolution: (isError=%v) %q", isErr, text)
 	}

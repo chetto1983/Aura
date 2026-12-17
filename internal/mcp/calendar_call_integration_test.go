@@ -15,5 +15,6 @@ func callPIM(t *testing.T, ctx context.Context, session *sdkmcp.ClientSession, t
 	if err != nil {
 		t.Fatalf("CallTool %s: %v", tool, err)
 	}
-	return DecodeToolResult(res)
+	payload, isError := DecodeToolPayload(res)
+	return payload.Text, isError
 }

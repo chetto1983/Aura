@@ -45,8 +45,8 @@ func TestCRMLiveSpeaksItalian(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if text, isError := auramcp.DecodeToolResult(result); !isError || !strings.Contains(text, "obbligatori") {
-			t.Fatalf("a company with no name answered isError=%v %q, want an Italian validation error", isError, text)
+		if payload, isError := auramcp.DecodeToolPayload(result); !isError || !strings.Contains(payload.Text, "obbligatori") {
+			t.Fatalf("a company with no name answered isError=%v %q, want an Italian validation error", isError, payload.Text)
 		}
 	})
 	// TaskField::doneNames finds the done option by its name in every offered locale; without `it`

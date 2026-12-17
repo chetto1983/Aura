@@ -8,13 +8,13 @@ import (
 )
 
 // domain_outcome_test.go exercises explicitDomainFailure (UNCHANGED logic) through
-// its SDK-era call site: DecodeToolResult -> DecodeToolCallError, the chain
-// bridge_supervisor.go's decodeResult and cmd/aura's callSessionText both use. The
+// its SDK-era call site: DecodeToolPayload -> DecodeToolCallError, the chain
+// bridge_supervisor.go's decodeResult and cmd/aura's callSessionPayload both use. The
 // pre-SDK glue this used to drive directly (callToolWith, tool_methods.go) is
 // deleted in plan 45.1-03; the fixtures below are unchanged, only the entry point
 // moved to typed *sdkmcp.CallToolResult fields instead of a raw JSON envelope.
 
-func TestDecodeToolResultRejectsExplicitDomainFailure(t *testing.T) {
+func TestDecodeToolPayloadRejectsExplicitDomainFailure(t *testing.T) {
 	t.Parallel()
 
 	cases := []struct {
@@ -47,18 +47,18 @@ func TestDecodeToolResultRejectsExplicitDomainFailure(t *testing.T) {
 				Content:           []sdkmcp.Content{&sdkmcp.TextContent{Text: tc.text}},
 				StructuredContent: tc.structured,
 			}
-			text, isErr := DecodeToolResult(result)
+			decoded, isErr := DecodeToolPayload(result)
 			if !isErr {
 				t.Fatalf("isError = false, want true (explicit domain failure) for %q", tc.text)
 			}
-			if toolErr := DecodeToolCallError("whatsapp", "download_media", text); toolErr == nil {
+			if toolErr := DecodeToolCallError("whatsapp", "download_media", decoded.Text); toolErr == nil {
 				t.Fatal("DecodeToolCallError returned nil for an explicit domain failure")
 			}
 		})
 	}
 }
 
-func TestDecodeToolResultPreservesFalseDataFields(t *testing.T) {
+func TestDecodeToolPayloadPreservesFalseDataFields(t *testing.T) {
 	t.Parallel()
 
 	cases := []string{
@@ -78,12 +78,12 @@ func TestDecodeToolResultPreservesFalseDataFields(t *testing.T) {
 				Content:           []sdkmcp.Content{&sdkmcp.TextContent{Text: payload}},
 				StructuredContent: structured,
 			}
-			text, isErr := DecodeToolResult(result)
+			decoded, isErr := DecodeToolPayload(result)
 			if isErr {
 				t.Fatalf("isError = true, want false for %q", payload)
 			}
-			if text != payload {
-				t.Fatalf("text = %q, want %q", text, payload)
+			if decoded.Text != payload {
+				t.Fatalf("text = %q, want %q", decoded.Text, payload)
 			}
 		})
 	}

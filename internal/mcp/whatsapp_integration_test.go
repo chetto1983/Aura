@@ -135,7 +135,8 @@ func callWhatsApp(t *testing.T, ctx context.Context, session *sdkmcp.ClientSessi
 	if err != nil {
 		t.Fatalf("CallTool list_chats: %v", err)
 	}
-	text, isError := DecodeToolResult(result)
+	payload, isError := DecodeToolPayload(result)
+	text := payload.Text
 	if isError {
 		t.Fatalf("CallTool list_chats returned isError: %s", text)
 	}

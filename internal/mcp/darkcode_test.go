@@ -15,7 +15,7 @@
 //     what this guard exists to catch.
 //   - Comments are stripped before matching (go/scanner, COMMENT tokens dropped).
 //     internal/mcp/sdkclient.go documents that SEP-2575 removes the Mcp-Session-Id
-//     header, and result.go documents what DecodeToolResult replaced — both name a
+//     header, and result.go documents what DecodeToolPayload replaced — both name a
 //     deleted symbol in PROSE, which CLAUDE.md's documentation-first rule wants
 //     (cite the surprising behaviour), not in code. Rewriting that prose to dodge a
 //     naive substring match would be exactly the "special-casing" the plan's own
@@ -56,9 +56,8 @@ func forbiddenFramingTokens() map[string]string {
 	tokens["notifications/"+"initialized"] = "the initialized handshake notification, hand-sent (internal/mcp/client.go + http_client.go, deleted; SEP-2575 removes the handshake)"
 	tokens["callTool"+"With"] = "callToolWith (internal/mcp/tool_methods.go, deleted)"
 	tokens["listTools"+"With"] = "listToolsWith (internal/mcp/tool_methods.go, deleted)"
-	// Lowercase initial only, compared case-sensitively: the exported
-	// DecodeToolResult (result.go) is the SDK-era survivor and must not match.
-	tokens["decode"+"ToolResult"] = "decodeToolResult (internal/mcp/client.go, deleted — not the exported DecodeToolResult)"
+	// Lowercase initial only, compared case-sensitively: the pre-SDK chain's name.
+	tokens["decode"+"ToolResult"] = "decodeToolResult (internal/mcp/client.go, deleted; DecodeToolPayload in result.go replaced it)"
 	return tokens
 }
 
