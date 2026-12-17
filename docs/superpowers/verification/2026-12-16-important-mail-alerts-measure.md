@@ -102,3 +102,61 @@ in a thread, and 5 carry a `list_id`.
 
   These are in the ledger and land with Task 2's first commit on these files. They do not change
   the decision recorded here.
+
+## Task 2: context and baseline, live (2026-12-17)
+
+### Setup
+
+- Aura `edge` at `7ac2da8fb`, applied through the updater by the operator's "Aggiorna subito".
+- Gofer `0.27.0-aura.13`. Its MCP rows now carry `thread_id` and `list_id` (fork commit
+  `305e316d`, upstream PR #235). Both Gofer databases moved from schema 167 to 168 at start.
+  A backup of `/data` was taken first, on aura.12.
+- The ground truth is the `avviso` tag on the operator's real inbox: every mail from one
+  correspondent the operator named. Trash and Sent are never tagged, and the window is the inbox
+  only (operator, 2026-12-16). The 13 test tags of Task 1 were removed before this run.
+- Command: `aura mail-alert measure --identity=<operator> --tag=avviso --from=2026-10-13
+  --to=2026-12-16`. It ran in 6.6 s and printed counts only.
+
+### Counts
+
+| | yes | no |
+|---|---|---|
+| mails | 8 | 421 |
+| in CRM | 0 | 0 |
+| open deal | 0 | 0 |
+| wrote to the sender before | 8 | 42 |
+| answers the operator's own thread | 0 | 8 |
+| list mail (`list_id`) | 0 | 200 |
+
+There were no context errors and no mails gone.
+
+### Baseline on the test half
+
+Split: tune 214, test 215.
+
+| TP | FP | FN | TN | precision | recall | F0.5 |
+|---|---|---|---|---|---|---|
+| 4 | 21 | 0 | 190 | 0.160 | 1.000 | 0.192 |
+
+### What this shows
+
+- **The two arms that were empty on aura.12 now read data.**
+  - `own_thread` and `list` are now filled.
+  - Not one of the 8 `yes` mails is list mail.
+  - 200 of the 421 `no` mails are list mail.
+- **"Wrote to the sender before" catches every `yes`**, but it also catches 42 `no` mails.
+  Precision 0.16 means about one alert in six would be right.
+- **The CRM arm says nothing yet.** The operator's CRM holds no people, companies or deals, so
+  `in_crm` and `deal_hits` are 0 on both sides.
+
+### What this does not prove
+
+- **Too few `yes` mails.** There are 8 here, below the 30 the plan asked for, so precision and
+  F0.5 on 4 test positives are noisy. A second correspondent or a longer window would be needed
+  for a stable number.
+- **Recall 1.000 is four out of four.** It is not evidence that the baseline never misses.
+- **The skip and weigh question is still open.** That every `yes` mail lacks `list_id` here
+  suggests that skipping list mail would cost no recall on this ground truth. Task 3 measures it
+  with the model arms.
+- **One identity only.** This is one operator's mail, tagged by one rule: "all of one
+  correspondent's mail".
