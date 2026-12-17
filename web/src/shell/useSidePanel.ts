@@ -257,8 +257,11 @@ export function useSidePanel(
         onceKeys.current.add(onceKey);
       }
       const held = tenantRef.current;
+      // A delivery auto-opens the list; an artifact on screen stays and follows the new version.
       const blocked =
-        held?.kind === 'worker' || (held?.kind === 'browser' && next.kind !== 'browser');
+        held?.kind === 'worker' ||
+        (held?.kind === 'browser' && next.kind !== 'browser') ||
+        (held?.kind === 'artifact' && next.kind === 'list');
       if (!blocked) open(next);
     },
     [open],

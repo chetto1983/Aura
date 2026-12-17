@@ -275,6 +275,17 @@ describe('useSidePanel', () => {
     expect(result.current.side.slot.shownArtifactId).toBeNull();
   });
 
+  it('a delivery does not replace an open artifact with the list', () => {
+    const { result } = renderHook(() => useSlot());
+    act(() => {
+      result.current.side.open(ARTIFACT);
+    });
+    act(() => {
+      result.current.side.autoOpen({ kind: 'list' });
+    });
+    expect(result.current.side.tenant).toEqual(ARTIFACT);
+  });
+
   it('never auto-opens an artifact', () => {
     const { result } = renderHook(() => useSlot());
     act(() => {
