@@ -55,7 +55,6 @@ function setup(assets: Asset[] | undefined, assetId: string, from: 'chat' | 'lis
     shownSession: null,
     openBrowser: vi.fn(),
     autoOpenBrowser: vi.fn(),
-    shownArtifactId: assetId,
     openArtifact,
   };
   const wrapper = ({ children }: { children: ReactNode }) => (

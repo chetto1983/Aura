@@ -6,7 +6,6 @@ export interface SidePanelSlot {
   readonly shownSession: string | null;
   readonly openBrowser: (session: string) => void;
   readonly autoOpenBrowser: (session: string, onceKey: string) => void;
-  readonly shownArtifactId: string | null;
   readonly openArtifact: (artifact: RendererProps, from: 'chat' | 'list') => void;
 }
 

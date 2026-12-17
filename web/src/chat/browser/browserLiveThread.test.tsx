@@ -68,7 +68,6 @@ function slotSpies(shownSession: string | null = null) {
     shownSession,
     openBrowser: vi.fn(),
     autoOpenBrowser: vi.fn(),
-    shownArtifactId: null,
     openArtifact: vi.fn(),
   } satisfies SidePanelSlot;
 }

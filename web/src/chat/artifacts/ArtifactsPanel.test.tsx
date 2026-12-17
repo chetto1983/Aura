@@ -83,7 +83,6 @@ describe('ArtifactsPanel', () => {
     shownSession: null,
     openBrowser: vi.fn(),
     autoOpenBrowser: vi.fn(),
-    shownArtifactId: null,
     openArtifact: vi.fn(),
   });
 

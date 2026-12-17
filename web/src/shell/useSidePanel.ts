@@ -54,11 +54,11 @@ export interface SidePanelState {
   readonly panelMounted: boolean;
   readonly panelIds: readonly string[];
   readonly open: (request: SidePanelRequest) => void;
-  /** Takes an empty slot or the list; a browser also replaces or re-keys a browser. Once per `onceKey`. */
+  /** Takes an empty slot or the list, never a worker or an artifact; a browser also re-keys a browser. Once per `onceKey`. */
   readonly autoOpen: (request: SidePanelRequest, onceKey?: string) => void;
   readonly toggleList: () => void;
   readonly close: (intent?: CloseIntent) => void;
-  /** What the chat's browser card needs of the slot. */
+  /** What the chat's cards and the artifact views need of the slot. */
   readonly slot: SidePanelSlot;
 }
 
@@ -257,11 +257,12 @@ export function useSidePanel(
         onceKeys.current.add(onceKey);
       }
       const held = tenantRef.current;
-      // A delivery auto-opens the list; an artifact on screen stays and follows the new version.
+      // What the operator opened stays: a worker or an artifact blocks every auto-open (an artifact
+      // follows its new version itself), and a held browser yields only to another browser.
       const blocked =
         held?.kind === 'worker' ||
-        (held?.kind === 'browser' && next.kind !== 'browser') ||
-        (held?.kind === 'artifact' && next.kind === 'list');
+        held?.kind === 'artifact' ||
+        (held?.kind === 'browser' && next.kind !== 'browser');
       if (!blocked) open(next);
     },
     [open],
@@ -282,7 +283,6 @@ export function useSidePanel(
   }, [close, listShown, open]);
 
   const browserSession = tenant?.kind === 'browser' && active ? tenant.session : null;
-  const shownArtifactId = tenant?.kind === 'artifact' && active ? tenant.assetId : null;
   const slotApi = useMemo<SidePanelSlot>(
     () => ({
       shownSession: browserSession,
@@ -292,12 +292,11 @@ export function useSidePanel(
       autoOpenBrowser: (session, onceKey) => {
         autoOpen({ kind: 'browser', session }, onceKey);
       },
-      shownArtifactId,
       openArtifact: ({ assetId, fileName, mimeType }, from) => {
         open({ kind: 'artifact', assetId, fileName, mimeType, from });
       },
     }),
-    [autoOpen, browserSession, open, shownArtifactId],
+    [autoOpen, browserSession, open],
   );
 
   const panelMounted = isDesktop && tenant !== null;

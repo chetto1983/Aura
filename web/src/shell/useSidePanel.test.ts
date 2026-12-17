@@ -267,12 +267,11 @@ describe('useSidePanel', () => {
       );
     });
     expect(result.current.side.tenant).toEqual(ARTIFACT);
-    expect(result.current.side.slot.shownArtifactId).toBe('html-1');
     expect(result.current.side.panelIds).toEqual([...BASE_PANEL_IDS, 'chat-artifact']);
     act(() => {
       result.current.side.open(BROWSER);
     });
-    expect(result.current.side.slot.shownArtifactId).toBeNull();
+    expect(result.current.side.tenant).toMatchObject(BROWSER);
   });
 
   it('a delivery does not replace an open artifact with the list', () => {
@@ -282,6 +281,17 @@ describe('useSidePanel', () => {
     });
     act(() => {
       result.current.side.autoOpen({ kind: 'list' });
+    });
+    expect(result.current.side.tenant).toEqual(ARTIFACT);
+  });
+
+  it('a browser auto-open leaves an artifact the operator opened', () => {
+    const { result } = renderHook(() => useSlot());
+    act(() => {
+      result.current.side.open(ARTIFACT);
+    });
+    act(() => {
+      result.current.side.autoOpen({ kind: 'browser', session: 'x' }, 'c1:2:x');
     });
     expect(result.current.side.tenant).toEqual(ARTIFACT);
   });

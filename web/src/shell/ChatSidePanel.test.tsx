@@ -393,7 +393,8 @@ describe('the desktop artifact panel focus and Escape', () => {
     (await screen.findByRole('button', { name: 'Next version' })).focus();
     rerender(desktop(at(2), vi.fn(), vi.fn(), steps));
     await screen.findByTestId('viewer-html-2');
-    expect(document.activeElement).toBe(panel());
+    expect(document.activeElement).not.toBe(document.body);
+    expect(panel().contains(document.activeElement)).toBe(true);
   });
 
   it('a follow while the operator types in the composer leaves focus there', async () => {
@@ -415,5 +416,76 @@ describe('the desktop artifact panel focus and Escape', () => {
     rerender(desktop({ kind: 'list' }));
     await screen.findByTestId('artifacts-panel');
     expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'composer' }));
+  });
+});
+
+describe('the drawer artifact panel keeps focus through a step', () => {
+  const steps = seededClient(3);
+  const at = (n: number) => ({ ...artifactFrom('chat'), assetId: `html-${String(n)}` });
+  function shown(tenant: SidePanelTenant) {
+    return (
+      <QueryClientProvider client={steps}>
+        <input aria-label="composer" />
+        <SidePanelDrawer
+          open
+          tenant={tenant}
+          conversationId="conv-1"
+          onClose={vi.fn()}
+          onShowList={vi.fn()}
+        />
+      </QueryClientProvider>
+    );
+  }
+  const dialog = () => screen.getByRole('dialog', { name: 'kpi.html' });
+
+  it('a step leaves focus on the new next button, and on the dialog content when it is disabled', async () => {
+    const { rerender } = render(shown(at(0)));
+    const next = await screen.findByRole('button', { name: 'Next version' });
+    next.focus();
+    rerender(shown(at(1)));
+    await screen.findByTestId('viewer-html-1');
+    const pressed = screen.getByRole('button', { name: 'Next version' });
+    expect(pressed).not.toBe(next);
+    expect(document.activeElement).toBe(pressed);
+
+    rerender(shown(at(2)));
+    await screen.findByTestId('viewer-html-2');
+    expect(document.activeElement).not.toBe(document.body);
+    expect(dialog().contains(document.activeElement)).toBe(true);
+
+    screen.getByRole('button', { name: 'Previous version' }).focus();
+    rerender(shown(at(1)));
+    await screen.findByTestId('viewer-html-1');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Previous version' }));
+  });
+
+  it('a follow while focus sits outside the drawer leaves it there', async () => {
+    const { rerender } = render(shown(at(1)));
+    await screen.findByTestId('viewer-html-1');
+    screen.getByRole('textbox', { name: 'composer' }).focus();
+    rerender(shown(at(2)));
+    await screen.findByTestId('viewer-html-2');
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'composer' }));
+  });
+
+  it('Escape after a step still closes the drawer', async () => {
+    const onClose = vi.fn();
+    const view = (tenant: SidePanelTenant) => (
+      <QueryClientProvider client={steps}>
+        <SidePanelDrawer
+          open
+          tenant={tenant}
+          conversationId="conv-1"
+          onClose={onClose}
+          onShowList={vi.fn()}
+        />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(view(at(0)));
+    (await screen.findByRole('button', { name: 'Next version' })).focus();
+    rerender(view(at(1)));
+    await screen.findByTestId('viewer-html-1');
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledWith('explicit');
   });
 });
