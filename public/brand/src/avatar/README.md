@@ -5,7 +5,7 @@ cuts it into one transparent WebP per pose, 440×460, feet on baseline y = 448, 
 never makes the figure jump. `poses.json` holds the frame and each pose's crop and cell.
 
 ```sh
-python3 -I build.py <photocraft-cli> sheet.webp <out dir>
+PATH=<photocraft bin dir>:$PATH python3 -I build.py <out dir>
 ```
 
 PhotoCraft 0.24.6 (headless `photocraft-cli`) keys out the magenta and crops; Pillow encodes the

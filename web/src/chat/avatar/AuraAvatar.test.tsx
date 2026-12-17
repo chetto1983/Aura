@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { AuraAvatar } from './AuraAvatar';
-import { AVATAR_POSES } from './poses';
+import { AVATAR_POSE_SOURCES } from './poses';
+
+const AVATAR_POSES = AVATAR_POSE_SOURCES.map(([pose]) => pose);
 
 // The avatar is decoration over words that already carry the state, so the contract worth
 // pinning is: every shipped pose is in the DOM from the first render (a pose change is a

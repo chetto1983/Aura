@@ -1,4 +1,4 @@
-import { AVATAR_POSES, AVATAR_SOURCES, type AvatarPose } from './poses';
+import { AVATAR_POSE_SOURCES, type AvatarPose } from './poses';
 
 // AuraAvatar — Aura drawn in the pose of the agent's state. Presentational: it takes the
 // pose and draws it; avatar.css moves it per pose.
@@ -14,10 +14,10 @@ export function AuraAvatar({ pose }: { readonly pose: AvatarPose }) {
   return (
     <div className="aura-avatar" data-pose={pose} data-testid="aura-avatar" aria-hidden="true">
       <div className="aura-avatar__figure">
-        {AVATAR_POSES.map((name) => (
+        {AVATAR_POSE_SOURCES.map(([name, src]) => (
           <img
             key={name}
-            src={AVATAR_SOURCES[name]}
+            src={src}
             alt=""
             width={440}
             height={460}

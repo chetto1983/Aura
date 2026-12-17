@@ -5,7 +5,7 @@ switching state never makes the figure jump. PhotoCraft keys the sheet and crops
 (Pillow) encodes, because PhotoCraft 0.24.6 writes a WebP's alpha chunk uncompressed
 (202 KB of 217 KB on a 440x460 pose).
 
-Usage: build.py <photocraft-cli> <sheet image> <out dir>
+Usage: build.py <out dir>, with photocraft-cli on PATH. The sheet is sheet.webp beside this file.
 """
 
 import json
@@ -27,11 +27,14 @@ KEY = [  # magenta out, anywhere on the sheet, counters and gaps included
 ]
 
 
-def photocraft(cli, src, out, steps):
-    args = [cli, "run", str(src)]
-    for command, params in steps:
-        args += ["--cmd", command, "--params", json.dumps(params)]
-    result = subprocess.run([*args, "--out", str(out)], capture_output=True, text=True)
+def photocraft(src, out, steps):
+    flags = [arg for command, params in steps for arg in ("--cmd", command, "--params", json.dumps(params))]
+    result = subprocess.run(
+        ["photocraft-cli", "run", str(src), *flags, "--out", str(out)],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
     if result.returncode != 0:
         sys.exit(f"photocraft-cli failed on {out.name}:\n{result.stderr}")
 
@@ -51,15 +54,15 @@ def pose_steps(spec, frame):
 
 
 def main():
-    cli, sheet, out = sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3])
+    out = Path(sys.argv[1])
     cfg = json.loads((HERE / "poses.json").read_text())
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         keyed = Path(tmp) / "keyed.png"
-        photocraft(cli, sheet, keyed, KEY)
+        photocraft(HERE / "sheet.webp", keyed, KEY)
         for name, spec in cfg["poses"].items():
             png = Path(tmp) / f"{name}.png"
-            photocraft(cli, keyed, png, pose_steps(spec, cfg["frame"]))
+            photocraft(keyed, png, pose_steps(spec, cfg["frame"]))
             Image.open(png).save(out / f"{name}.webp", quality=82, alpha_quality=90, method=6)
             print(name, (out / f"{name}.webp").stat().st_size, "bytes")
 
