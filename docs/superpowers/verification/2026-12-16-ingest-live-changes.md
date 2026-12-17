@@ -60,3 +60,49 @@ gone, so each becomes a delete) and prunes them after seven days.
 - Writes from outside Aura (`aws s3 cp`, the `aura objectstore restore` CLI, deprovisioning) are
   not recorded by design; the full pass covers them.
 - Volume: six actions, not a bulk move of thousands of files (one transaction per object).
+
+## Task 2: the ingest follows the rows (2026-12-17)
+
+### Build under test
+
+- **Commits:** Task 2 `6f511c893`, fix round `9a96c9247` (the change log takes a per-identity
+  advisory lock, so per identity `seq` order is commit order). Local, not pushed.
+- **On the VM:** `bash scripts/lab_vm_deploy.sh all` at HEAD `cce504a28` (5 min 15 s):
+  `aura-ingest:lab-cce504a28`. At 14:57 a peer session put its own lab build of Aura,
+  `aura:lab-f5e62215b`, which contains `9a96c9247`; every Aura-side measurement below ran on it.
+- **The library:** the operator's identity `448ddbe1-…`, the only one with an ingest. Its bucket
+  holds **20,041 objects** (100 MB, `garage bucket info`), and ArcadeDB indexes 20,040 documents,
+  20,034 of them under `aura-misura-rag/`. The spec's "about 160,000" came from the
+  `indexing.finished` counter, not from the bucket: every claim here is at 20,041 objects.
+
+### The run
+
+| Check | Result |
+|---|---|
+| First start after the old `auto_refresh` app (memo kept at `/reconcile/process_file/<key>`) | Full pass 14:53:41 → about 14:55:30, **0 `[extract]` lines**: no file re-extracted or re-embedded |
+| Upload `[aura-misura] cambi live.txt` from Documenti, then poll the content search for its phrase | Found **1.0 s** after the upload started. Row 14 at 15:00:44.211, `[extract]`, embeddings at 44.307 and 44.687 |
+| Elimina in the file manager, then poll the same search | Gone **1.0 s** after the click (row 15 Copy into `.aura-trash/`, skipped by the feed; row 16 Delete, applied). The trash mark alone would also hide it, so ArcadeDB was read: `IndexedDocument` has no row for the key, while row 13's key (a positive check) has one |
+| A file put into the bucket from outside Aura (botocore inside the ingest container, with the child's own credentials, never printed), `AURA_INGEST_FULL_PASS_SEC=300` for this check only | No change row for it. Put at 15:06:36; the next full pass extracted it at **15:09:06**, about 300 s after the ingest's start |
+| CPU between changes, 12 samples over 2 min after a pass | `aura-ingest` 0.00-0.04%; `aura-arcadedb` 9-12%, with one 87% sample at 15:10:33 that came with `aura` at 26% while the ingest stayed at 0% |
+| An unrelated write made in the cockpit meanwhile (`dashboard-magazzino.html`, row 13) | Applied by the feed on its own (`[changes] … 1 applied`, `[extract]`) |
+
+The full pass still costs what it did: at its end the ingest reached 89-97% and ArcadeDB
+90-119% for about two minutes, the listing plus the audit. It now runs every 30 minutes
+instead of every minute.
+
+### Cleanup
+
+Both test files were deleted from the file manager and purged from the Cestino;
+`IndexedDocument` has no `[aura-misura]` key. The VM's lab overlay is back to the default full
+pass (no `AURA_INGEST_FULL_PASS_SEC` in the container).
+
+### What this does not prove
+
+- The 10 s target at 160,000 objects: the library holds 20,041.
+- That `document_search`, the agent's tool, finds the file in the same time: the checks used the
+  cockpit's content search (`/api/documents?search_mode=content`), not a model turn.
+- Two writes committing out of order, or a slow extraction holding the next change: the
+  `db_integration` and feed tests cover those, not this run.
+- That the benchmark's `document_search` calls no longer time out: the benchmark was not rerun.
+- That the audit and the pruning of 7-day-old rows ran: the audit prints only what is missing or
+  orphaned, and no row was old enough to prune.
