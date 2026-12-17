@@ -178,3 +178,18 @@ The test file was purged as above. The five benchmark conversations were deleted
   measurement.
 - The answers' accuracy: qst_0065 was asked in other words and was not graded; the others were
   not checked against the gold documents.
+
+## Plan-end minors sweep (2026-12-17)
+
+Commits `7beed105c`, `8565a604f`, `5ec92fc87`, put on the VM with `bash scripts/lab_vm_deploy.sh all`
+at `5ec92fc87` (`aura:lab-5ec92fc87`, `aura-ingest:lab-5ec92fc87`).
+
+| Check | Result |
+|---|---|
+| First start | **All 20,041 files re-extracted** (16:25 → about 16:36 UTC, ingest near 90 % CPU). The sweep moved two helpers out of `app.py` and changed a call inside `_extract`, a `memo=True` function: CocoIndex re-runs a memoized function for every input when its code changes. The ingest child embeds through OpenRouter (`perplexity/pplx-embed-v1-4b`); whether the unchanged `embed_text` memo spared those calls was not measured |
+| After it | Ingest 0-4 % CPU |
+| Upload `[aura-misura] cambi sweep.txt` at 16:37:32 | Found by the content search **1.5 s** later |
+| Cestino, then purge | Gone from the search **0.6 s** later; `IndexedDocument` has no row for the key; 20,034 rows under `aura-misura-rag/` (positive check) |
+
+What this does not prove: the OpenRouter cost of the re-extraction; the retry of a failed change
+at the next poll on the real stack (covered by `test_change_feed.py`, not seen here).
