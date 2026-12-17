@@ -382,10 +382,10 @@ ingest-image:
 # compiles the five Craft apps from source. On 2026-10-21 that cut the CI job off at its
 # 25-minute cap in the third Rust build, before a single test ran.
 #
-# scripts/ingest_test.sh runs the suite against a disposable Postgres of its own: the change rows
+# scripts/ingest_suite.sh runs the suite against a disposable Postgres of its own: the change rows
 # test needs a migrated database, and the compose one is the operator's live `aura`.
 ingest-test: memory-up-core ingest-image
-	bash scripts/ingest_test.sh
+	bash scripts/ingest_suite.sh
 
 # The extractor's format matrix: every fixture format opens, and the canary sentence
 # survives verbatim and un-reflowed. Needs the image and the fixtures, nothing else --

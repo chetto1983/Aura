@@ -1079,7 +1079,7 @@ jobs:
 
       - name: Set up Go
         # make ingest-test migrates a disposable Postgres with `go run ./cmd/aura db migrate`: the
-        # change rows test reads aura.object_changes. scripts/ingest_test.sh composes and exports
+        # change rows test reads aura.object_changes. scripts/ingest_suite.sh composes and exports
         # every AURA_DB_* URL and POSTGRES_* primitive from POSTGRES_PASSWORD above, as
         # coverage_docker.sh does, so the job sets no DSN of its own.
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
