@@ -33,7 +33,19 @@ Measured in those screenshots:
 - **Poses.** Every phase shows its own pose. Only the active pose is visible.
 - **Halo colour.** The halo is in `--color-ring`, and in `--color-danger` on the failed transcription.
 - **Level.** The stage's `--voice-level` was sampled 12 times, every 150 ms, while listening on Chromium's fake microphone tone. It moved between 0.019 and 1 in all four variants, so the level reaches the halo.
-- **Phone width.** The figure is 149 px wide at 393 px and 213 px at 1440 px. Nothing overlaps the status line or the controls.
+- **Phone width.** The figure was 149 px wide at 393 px and 213 px at 1440 px. Nothing overlapped the status line or the controls.
+
+### Second run, after the size and halo fix (same day, same stack)
+
+Two findings of the first run were fixed in `voice.css`:
+- **Phone width.** The figure was 149 px wide at 393 px, with the dialog half empty below it.
+- **Dark theme.** The halo was faint.
+
+The stage is now `clamp(10rem, min(52vw, 30dvh), 15rem)`: 204 px on the phone, 240 px on desktop.
+The halo mixes 52% of the hue in the dark theme (30% before) and 32% in the light theme (30% before).
+
+`e2e/voice.spec.ts` and the throwaway spec ran again on `chrome` and `mobile-chrome`: 18 passed
+(56.1 s). At 393×852 the status line, the controls and the hint stay on screen, in both themes.
 
 ### What this does not prove
 

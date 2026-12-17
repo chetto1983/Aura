@@ -2,15 +2,24 @@
    One hue for every phase (the accent blue the rest of the cockpit reserves for the
    primary action); only `error` breaks it. The live microphone level arrives as ONE
    --voice-level custom property (0..1) and swells the halo, never the figure. Phases
-   with no microphone to read (thinking, speaking) give the halo a cadence instead. */
+   with no microphone to read (thinking, speaking) give the halo a cadence instead.
+   The figure takes half a phone's width but never more than a third of the window's
+   height, so a short landscape screen keeps the status line and controls in view. */
 
 .voice-stage {
   --voice-level: 0;
   --voice-hue: var(--color-ring);
+  --voice-halo-mix: 32%;
   position: relative;
   display: grid;
   place-items: center;
-  inline-size: clamp(9rem, 38vmin, 15rem);
+  inline-size: clamp(10rem, min(52vw, 30dvh), 15rem);
+}
+
+/* On the dark surface the same mix reads as a smudge; the halo needs more of the hue. */
+:root[data-theme='dark'] .voice-stage,
+:root:not([data-theme]) .voice-stage {
+  --voice-halo-mix: 52%;
 }
 
 .voice-stage[data-phase='error'] {
@@ -25,7 +34,7 @@
   border-radius: 50%;
   background: radial-gradient(
     circle at 50% 48%,
-    color-mix(in oklab, var(--voice-hue) 30%, transparent),
+    color-mix(in oklab, var(--voice-hue) var(--voice-halo-mix), transparent),
     transparent 66%
   );
   transform: scale(calc(1 + var(--voice-level) * 0.28));
