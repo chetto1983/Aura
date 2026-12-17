@@ -196,3 +196,52 @@ Split: tune 220, test 221.
   - They come from five correspondents, so the test half is mostly "these people", not "this
     kind of mail".
   - The baseline here still sees list mail. The skip decided on 2026-12-17 lands in Task 3.
+
+## Task 3: the decision model against the baseline, live (2026-12-17)
+
+### Setup
+
+- Aura `aura:lab-9012b724c`, put on the lab VM with `scripts/lab_vm_deploy.sh aura`, not pushed.
+- Gofer `0.27.0-aura.13`.
+- Decision route: the VM's `AURA_DECIDE_MODEL`, an OpenRouter model (`liquid/d1.3-ultra`). The
+  operator agreed (2026-12-17) that sender, subject and the first 600 characters of each marked
+  mail go to it, for this measurement only.
+- Ground truth: the 26 `avviso` mails of the second Task 2 run. The window is 2026-10-13 to
+  2026-12-17.
+- List mail is skipped before every arm (spec step 2, 2026-12-17): 206 no mails and 0 yes mails.
+- Sentence (the operator chose Claude's proposal): "Avvisami per le mail di clienti, colleghi e
+  persone con cui sto trattando qualcosa, e per scadenze o problemi che richiedono una mia
+  azione."
+- Command: `aura mail-alert measure … --model --sentence="…"`. It ran in 3 min 29 s, with no read
+  errors and no failed calls.
+
+### Scores on the test half
+
+Split: tune 117, test 118 (13 yes).
+
+| arm | threshold | TP | FP | FN | TN | precision | recall | F0.5 | input tokens |
+|---|---|---|---|---|---|---|---|---|---|
+| baseline | – | 8 | 17 | 5 | 88 | 0.320 | 0.615 | 0.354 | – |
+| model + examples | 0.70 | 5 | 0 | 8 | 105 | 1.000 | 0.385 | 0.758 | 325,840 |
+| model + examples + sentence | 0.45 | 7 | 0 | 6 | 105 | 1.000 | 0.538 | 0.854 | 337,355 |
+
+### Verdict
+
+- **The model ships.** Both model arms beat the baseline's F0.5 on the held-out half, with
+  0.758 and 0.854 against 0.354: the gate the plan set (Global Constraints).
+- **The sentence earns its place.** It raises the model's F0.5 from 0.758 to 0.854, two more true
+  alerts at no false alarm, for about 3.5% more input tokens.
+- **Precision is what the model buys.** It sent no false alert on 105 no mails, where the
+  baseline sent 17. Recall is what it costs: it still misses 6 of the 13 test positives.
+
+### What this does not prove
+
+- **The test half holds 13 positives.** One alert more or less moves recall by 0.077. The
+  ranking of the arms is clear, but the exact figures are not.
+- **The positives are five correspondents.** The examples can match on the sender, so this
+  measures "learns this user's people" more than "recognises an important mail it has never
+  seen the like of".
+- **The thresholds come from 13 tune positives,** so they are coarse.
+- **Cost is not measured.** The run used about 660k input tokens for 470 calls. The price per
+  token of the route is not recorded here.
+- **The memory and document arms of the spec were not run.**
