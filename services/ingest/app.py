@@ -27,6 +27,7 @@ import cocoindex as coco
 from cocoindex.connectors import amazon_s3, neo4j
 
 from ingest import arcade, changes, chunk, embed, extract, identity, live_source, media, outline, rows, source
+from ingest.status_dedup import OnChange
 
 ARCADE_HTTP = os.environ.get("ARCADE_HTTP", "http://aura-arcadedb:2480")
 ARCADE_BOLT = os.environ.get("ARCADE_BOLT", "bolt://aura-arcadedb:7687")
@@ -518,27 +519,36 @@ def _remove_orphans(keys: set[str]) -> None:
             print(f"[audit] ORPHAN {key} removed", flush=True)
 
 
+_status_gate = OnChange()
+
+
 def _publish_status(snapshot: coco.UpdateSnapshot) -> None:
-    """Write one CocoIndex status snapshot where the retriever can read it.
+    """Write one CocoIndex status snapshot where the retriever can read it, if it changed.
 
     Swallows its own failure on purpose: the passages are the product, and a status row
     that could not be written is not a reason to stop writing them. It is reported on
-    stderr so a reader that never sees the row can tell a broken publisher from a
-    reconciler that has genuinely never caught up.
+    stderr so a reader can tell a broken publisher from a reconciler that has never caught
+    up; a failed write is not remembered, so the next snapshot retries it.
     """
     total = snapshot.stats.total
-    try:
+    status = getattr(snapshot.status, "value", str(snapshot.status))
+    counts = tuple(getattr(total, f"num_{n}", 0) for n in ("in_progress", "finished", "errors"))
+
+    def write() -> None:
         arcade.record_status(
             ARCADE_HTTP,
             ARCADE_DB,
             ("root", ARCADE_PASSWORD),
             _S3_CONFIG.identity_id,
-            getattr(snapshot.status, "value", str(snapshot.status)),
+            status,
             observed_at=datetime.datetime.now(datetime.UTC).isoformat(),
-            in_progress=getattr(total, "num_in_progress", 0),
-            finished=getattr(total, "num_finished", 0),
-            errors=getattr(total, "num_errors", 0),
+            in_progress=counts[0],
+            finished=counts[1],
+            errors=counts[2],
         )
+
+    try:
+        _status_gate.publish((status, *counts), write)
     except Exception as exc:  # see the docstring
         print(f"ingest status not published: {exc}", file=sys.stderr, flush=True)
 
