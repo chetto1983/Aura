@@ -79,7 +79,7 @@
 - [x] **Run the checks.** The touched vitest specs, then typecheck, lint, format and knip, then the voice e2e spec, then `npm run build`.
   - 2026-12-17, in the cloud session:
     - green: vitest (`src/chat/avatar`, `src/chat/voice`: 14 files, 107 tests), typecheck, lint, prettier, knip, `npm run build`, and `go test -race ./internal/webui/`;
-    - not run there: the voice e2e spec. It needs the compose stack (no docker in that container), so CI's `web-e2e` job runs it on the push.
+    - the voice e2e spec, run later the same day on a local compose stack: 10 passed on `chrome` and `mobile-chrome` (verification file, Task 1).
   - A Vite harness screenshotted every phase in both themes, at 600 and 393 px, with reduced motion emulated. Under reduced motion the figure has no animation; with motion on, speaking runs `aura-avatar-bob`.
 - [x] **Commit.** One atomic commit, `internal/webui/dist` included.
 - [ ] **Live run on the lab VM.**
