@@ -133,10 +133,14 @@ they do for every task. A tick:
    `handler/mcp_tools_read.go`), so the tick reads by date and drops ids already in the ledger.
 2. **Skip without a model.** Mail the operator sent, drafts, spam, trash, and mail not in an inbox
    (a Gofer rule moved it), as Zero does before its label call (`thread-ai-dispatch.ts`).
-   - **List mail: skip or weigh, decided by the measurement.** Gofer returns `list_id` from aura.13.
-     The measurement records it as a context fact, `List`, on every mail. The operator's real
-     marking then shows how many yeses carry it. If none or almost none do, list mail is skipped
-     before the model. If not, it stays as context.
+   - **List mail is skipped before the model** (operator, 2026-12-17). Gofer returns `list_id` from
+     aura.13.
+   - **Measured 2026-12-17** on the whole inbox, 2026-10-13 to 12-16, with Gofer aura.13: 0 of the 8
+     `avviso` mails carry a `list_id`, against 200 of the 421 others. Skipping list mail cost no
+     recall on this ground truth and removes about half the mail before any model call.
+   - **What it does not prove.** The ground truth is one correspondent's mail. A user who wants
+     alerts from a mailing list gets none, because the skip runs before the model and the
+     sentence. Plan 2 settles whether that user can turn the skip off.
    - **Measured 2026-12-16:** 92 of the 200 newest inbox mails carry a List-Id. A first 13 tags were
      a test of the tagging, not ground truth, and decide nothing here.
 3. **Gather context, in Go, per sender:**
