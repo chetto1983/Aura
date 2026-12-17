@@ -301,8 +301,13 @@ operational, the model's endpoint was up, and the account held about $9.
   | Task 4, documents run | 0.690 | 0.367 |
 
   It sent no false alert in any run.
-- **The memory and document arms are not built.** Neither raised the model's F0.5 in its own run,
-  0.690 against 0.690, so each failed its gate (plan, Global Constraints).
+- **The memory and document arms stay, on the operator's decision (2026-12-17).** Neither raised
+  the model's F0.5 in its own run, 0.690 against 0.690, so on this inbox each failed its gate
+  (plan, Global Constraints). The operator kept them anyway, because they can help someone else:
+  a user whose senders Aura remembers, or whose mail cites their documents. Here, the arms
+  found nothing for about half the important mail.
+  - Plan 2 keeps both as context for the model.
+  - Each user's own marks and feedback measure whether an arm earns its place for that user.
 - **No fixed threshold ships.** The threshold chosen on tune moved between 0.45 and 0.90 across
   runs, on 13 positives.
   - Plan 2 picks each user's threshold with the same sweep, on that user's own marked mail and

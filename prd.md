@@ -6608,7 +6608,7 @@ The record is `docs/superpowers/verification/2026-12-16-important-mail-alerts-me
 | List mail (Gofer's `list_id`, aura.13) is skipped before any model call | 0 of 26 alert-worthy mails carry it, against 206 of 416 others |
 | The decision model judges each mail with up to 6 of the user's own marked mails as examples, only ones received before it, plus the user's sentence "Avvisami per…" (at most 300 characters) | F0.5 on the held-out half: 0.854 against the baseline's 0.354 (Task 3), and 0.690 against 0.367 (Task 4). No false alert in any run |
 | The baseline (in CRM, written to before, answers the operator's thread) is not what ships | Precision 0.32 to 0.33, recall 0.62 |
-| Memory recall and the top document passage are not added to the question | Each scored 0.690 with and 0.690 without |
+| Memory recall (as of the mail's arrival) and the top document passage stay in the question, on the operator's decision: they can help another user | Each scored 0.690 with and 0.690 without, on an inbox where they found nothing for about half the important mail |
 | The threshold is swept per user on their own marks and feedback, from 0.5 | The tune sweep chose between 0.45 and 0.90 across runs |
 
 What this does not establish:

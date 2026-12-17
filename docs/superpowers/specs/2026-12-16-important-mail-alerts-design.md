@@ -219,8 +219,10 @@ VM where the operator marks any wrong or missing alert in chat, recorded in a ve
 - **The model ships with the user's examples and sentence.** On the held-out half it scored F0.5
   0.854 against the baseline's 0.354 (Task 3), then 0.690 against 0.367 (Task 4, both arm runs).
   It sent no false alert in any run.
-- **The memory and document arms do not ship.** Each scored the same as the model without it,
-  0.690 against 0.690.
+- **The memory and document arms stay (operator, 2026-12-17).** Each scored the same as the model
+  without it, 0.690 against 0.690, on an inbox where they found nothing for about half the
+  important mail. They are kept because they can help another user. Each user's marks and feedback
+  measure them in plan 2.
 - **There is no fixed threshold.** The tune sweep chose between 0.45 and 0.90 across runs. Plan 2
   sweeps each user's own marks and feedback, starting at 0.5.
 - **The reason comes from the context, not the model.** `decide` returns a choice and its
