@@ -38,20 +38,22 @@ func openMailAlertArm(ctx context.Context, name string) (mailalert.ArmLookup, fu
 }
 
 func boundedLookup(lookup mailalert.ArmLookup) mailalert.ArmLookup {
-	return func(ctx context.Context, query string) (string, error) {
+	return func(ctx context.Context, query string, asOf time.Time) (string, error) {
 		ctx, cancel := context.WithTimeout(ctx, mailAlertArmTimeout)
 		defer cancel()
-		return lookup(ctx, query)
+		return lookup(ctx, query, asOf)
 	}
 }
 
 // memoryArmLookup recalls what the memory holds about a sender with the arguments the turn preload
 // sends (serve_memory_context.go), and renders it as the preload does. The address is quoted:
-// memory_recall's schema ranks first a fact or turn carrying a quoted phrase verbatim.
+// memory_recall's schema ranks first a fact or turn carrying a quoted phrase verbatim. as_of, an
+// RFC3339 instant in that schema, keeps out facts that were not yet valid when the mail arrived.
 func memoryArmLookup(c mailalert.Caller) mailalert.ArmLookup {
-	return func(ctx context.Context, address string) (string, error) {
+	return func(ctx context.Context, address string, asOf time.Time) (string, error) {
 		text, err := c.Call(ctx, "memory_recall", map[string]any{
 			"mode": "semantic", "query": `"` + address + `"`, "limit": defaultPreloadTopK,
+			"as_of": asOf.UTC().Format(time.RFC3339),
 		})
 		if err != nil {
 			return "", err
@@ -69,9 +71,9 @@ func memoryArmLookup(c mailalert.Caller) mailalert.ArmLookup {
 
 // documentArmLookup is the top passage for a subject, from the retrieval document_search runs,
 // scoped to the identity on the context. A document with no passage is skipped: its text is not
-// in the answer.
+// in the answer. Retrieval has no time bound, so asOf is not used.
 func documentArmLookup(library tools.DocumentLibrary) mailalert.ArmLookup {
-	return func(ctx context.Context, subject string) (string, error) {
+	return func(ctx context.Context, subject string, _ time.Time) (string, error) {
 		response, err := library.Retrieve(ctx, documents.RetrievalRequest{
 			IdentityID: identityctx.IdentityID(ctx), Query: subject, Limit: 1,
 		})

@@ -2,7 +2,10 @@ package mailalert
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"strings"
+	"time"
 )
 
 // The optional context arms (spec, step 3): each is measured alone against the model without it.
@@ -14,8 +17,10 @@ const (
 	armLabel = "Found in the person's own memory or documents: "
 )
 
-// ArmLookup reads what the identity's memory or documents hold about query; "" for nothing.
-type ArmLookup func(ctx context.Context, query string) (string, error)
+// ArmLookup reads what the identity's memory or documents hold about query as of the mail's
+// arrival, which a live alert could not see past; "" for nothing. A source with no time bound
+// ignores asOf.
+type ArmLookup func(ctx context.Context, query string, asOf time.Time) (string, error)
 
 // ArmSource is one context arm. Name picks the query: the sender's bare address for memory, the
 // subject for documents.
@@ -27,6 +32,14 @@ type ArmSource struct {
 // ArmReads counts the scored mails whose arm came back empty, or whose lookup failed: those are
 // asked without arm text, never dropped, so the arm scores the reference's own test half.
 type ArmReads struct{ Empty, Errors ByMark }
+
+// ArmStop is a context arm stopped before its first decision call: Name is its key prefix, Class
+// the error class of its source.
+type ArmStop struct{ Name, Class string }
+
+// errArmDown is every lookup failing: the source is down, not empty, and its arm would be a paid
+// re-run of the reference under the arm's name.
+var errArmDown = errors.New("every arm lookup failed")
 
 // WithArm appends at most armRunes of extra to the mail's data, on one line: collapsed first, so a
 // fact or a passage cannot forge the judged-mail header or an example line.
@@ -47,27 +60,36 @@ func (s ArmSource) query(m Mail, t Text) string {
 	return strings.TrimSpace(t.Subject)
 }
 
-// readArm looks each mail up once, for both halves' calls. Only a cancelled run stops it.
+// readArm looks each mail up once, for both halves' calls, before the arm's first decision call.
+// A cancelled run stops it; every lookup failing returns the counts with errArmDown.
 func readArm(ctx context.Context, s ArmSource, mails []Marked) (map[string]string, ArmReads, error) {
 	texts := map[string]string{}
 	var reads ArmReads
+	var lookups, failed int
+	var last error
 	for _, it := range mails {
 		query := s.query(it.Mail, it.Text)
 		if query == "" {
 			reads.Empty.add(it.Yes)
 			continue
 		}
-		text, err := s.Lookup(ctx, query)
+		lookups++
+		text, err := s.Lookup(ctx, query, it.Mail.Received)
 		switch {
 		case ctx.Err() != nil:
 			return nil, ArmReads{}, ctx.Err()
 		case err != nil:
+			failed++
+			last = err
 			reads.Errors.add(it.Yes)
 		case oneLine(text) == "":
 			reads.Empty.add(it.Yes)
 		default:
 			texts[it.Mail.key()] = text
 		}
+	}
+	if lookups > 0 && failed == lookups {
+		return nil, reads, fmt.Errorf("%w: %w", errArmDown, last)
 	}
 	return texts, reads, nil
 }

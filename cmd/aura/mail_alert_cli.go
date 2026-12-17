@@ -155,7 +155,7 @@ func measureMail(ctx context.Context, caller mailalert.Caller, flags mailAlertFl
 		_, _ = fmt.Fprintf(out, "model_stopped: %s\n", noModel)
 		return 1
 	}
-	if report.Model != nil && report.Model.Stopped != "" {
+	if report.Model != nil && (report.Model.Stopped != "" || report.Model.ArmStopped != nil) {
 		return 1
 	}
 	return 0

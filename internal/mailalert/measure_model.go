@@ -2,6 +2,7 @@ package mailalert
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -25,11 +26,12 @@ type Arm struct {
 
 // ModelReport is the arms that finished. Stopped is the error class of the call that ended the
 // rest: a failed call is never scored, so an arm it cut prints no score at all. Reads is set when
-// a context arm's lookups ran.
+// a context arm's lookups ran, and ArmStopped when every one of them failed.
 type ModelReport struct {
-	Arms    []Arm
-	Reads   *ArmReads
-	Stopped string
+	Arms       []Arm
+	Reads      *ArmReads
+	ArmStopped *ArmStop
+	Stopped    string
 }
 
 // stoppedEmptyHalf is the stop when a half holds no mail: a threshold swept on nothing, or a score
@@ -70,7 +72,13 @@ func runModel(ctx context.Context, d Decider, sentence string, arm *ArmSource, t
 		if p.withArm {
 			var reads ArmReads
 			var err error
-			if texts, reads, err = readArm(ctx, *arm, slices.Concat(tune, test)); err != nil {
+			texts, reads, err = readArm(ctx, *arm, slices.Concat(tune, test))
+			if errors.Is(err, errArmDown) {
+				report.Reads = &reads
+				report.ArmStopped = &ArmStop{Name: p.name, Class: decide.ErrorClass(err)}
+				return report
+			}
+			if err != nil {
 				report.Stopped = decide.ErrorClass(err)
 				return report
 			}
@@ -144,6 +152,9 @@ func (m ModelReport) writeText(w io.Writer) {
 		_, _ = fmt.Fprintf(w, "%s_threshold: %.2f\n", arm.Name, arm.Threshold)
 		writeScore(w, arm.Name, arm.Score)
 		_, _ = fmt.Fprintf(w, "%s_input_tokens: %d\n", arm.Name, arm.InputTokens)
+	}
+	if m.ArmStopped != nil {
+		_, _ = fmt.Fprintf(w, "%s_stopped: %s\n", m.ArmStopped.Name, m.ArmStopped.Class)
 	}
 	if m.Stopped != "" {
 		_, _ = fmt.Fprintf(w, "model_stopped: %s\n", m.Stopped)

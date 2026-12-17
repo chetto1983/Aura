@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -70,12 +71,17 @@ func linesStarting(state, prefix string) int {
 // armWorld is a lookup that answers by query: an error for some, nothing for others, else a fact.
 type armWorld struct {
 	queries []string
+	asOf    map[string]time.Time
 	fail    map[string]bool
 	none    map[string]bool
 }
 
-func (a *armWorld) lookup(_ context.Context, query string) (string, error) {
+func (a *armWorld) lookup(_ context.Context, query string, asOf time.Time) (string, error) {
 	a.queries = append(a.queries, query)
+	if a.asOf == nil {
+		a.asOf = map[string]time.Time{}
+	}
+	a.asOf[query] = asOf
 	switch {
 	case a.fail[query]:
 		return "", errors.New("memory unreachable for " + query)
@@ -107,9 +113,14 @@ func TestArmRunsAloneAgainstTheReference(t *testing.T) {
 	if d.calls != 16 || len(world.queries) != 8 {
 		t.Fatalf("calls %d, lookups %d: one lookup per mail, one call per mail per arm", d.calls, len(world.queries))
 	}
+	now := fixedNow()
 	for _, q := range world.queries {
 		if q != strings.ToLower(q) || strings.ContainsAny(q, "<> ") {
 			t.Fatalf("the memory query is not the bare lower-cased address: %q", q)
+		}
+		i, _ := strconv.Atoi(strings.TrimSuffix(strings.TrimPrefix(q, "p"), "@x.it"))
+		if want := now.Add(-time.Duration(i+1) * time.Minute); !world.asOf[q].Equal(want) {
+			t.Fatalf("the lookup for %s is as of %v, want the mail's arrival %v", q, world.asOf[q], want)
 		}
 	}
 	reads := r.Model.Reads
@@ -161,15 +172,40 @@ func TestArmWithoutSentenceUsesTheExamplesArm(t *testing.T) {
 	}
 }
 
-func TestArmStopsOnAModelFailureNotOnALookupFailure(t *testing.T) {
+// A source whose every lookup failed is down, not empty: its arm would be a paid re-run of the
+// reference under the arm's name, so it stops before any decision call, and the reference stays.
+func TestArmStopsWhenEveryLookupFailed(t *testing.T) {
 	all := &armWorld{fail: map[string]bool{}}
 	for i := range 8 {
-		all.fail["p"+string(rune('0'+i))+"@x.it"] = true
+		all.fail["p"+strconv.Itoa(i)+"@x.it"] = true
 	}
-	r := measureArm(t, &fakeDecider{}, "", ArmSource{Name: ArmMemory, Lookup: all.lookup})
-	if r.Model.Stopped != "" || len(r.Model.Arms) != 2 || r.Model.Reads.Errors != (ByMark{Yes: 4, No: 4}) {
-		t.Fatalf("a failing lookup sends the mail without arm text: %+v", r.Model)
+	d := &fakeDecider{}
+	r := measureArm(t, d, "", ArmSource{Name: ArmMemory, Lookup: all.lookup})
+	if r.Model.Stopped != "" || len(r.Model.Arms) != 1 || r.Model.Arms[0].Name != "model_examples" || d.calls != 8 ||
+		r.Model.ArmStopped == nil || *r.Model.ArmStopped != (ArmStop{Name: "model_memory", Class: "unreachable"}) ||
+		r.Model.Reads.Errors != (ByMark{Yes: 4, No: 4}) {
+		t.Fatalf("model %+v, calls %d", r.Model, d.calls)
 	}
+	var out bytes.Buffer
+	r.WriteText(&out)
+	for _, want := range []string{"baseline_f05:", "model_examples_f05:", "arm_errors_yes: 4", "model_memory_stopped: unreachable\n"} {
+		if !strings.Contains(out.String(), want) {
+			t.Fatalf("missing %q in %s", want, out.String())
+		}
+	}
+	if strings.Contains(out.String(), "model_memory_f05") || strings.Contains(out.String(), "model_stopped") {
+		t.Fatalf("a stopped arm prints no score: %s", out.String())
+	}
+	allButOne := &armWorld{fail: map[string]bool{}}
+	for i := range 7 {
+		allButOne.fail["p"+strconv.Itoa(i)+"@x.it"] = true
+	}
+	if r := measureArm(t, &fakeDecider{}, "", ArmSource{Name: ArmMemory, Lookup: allButOne.lookup}); r.Model.ArmStopped != nil || len(r.Model.Arms) != 2 {
+		t.Fatalf("one lookup that answered keeps the arm: %+v", r.Model)
+	}
+}
+
+func TestArmStopsOnAModelFailure(t *testing.T) {
 	cut := measureArm(t, &fakeDecider{failAt: 12, err: context.DeadlineExceeded}, "", ArmSource{Name: ArmMemory, Lookup: (&armWorld{}).lookup})
 	if len(cut.Model.Arms) != 1 || cut.Model.Stopped != "timeout" {
 		t.Fatalf("a failed model call stops the arm and keeps the reference: %+v", cut.Model)
@@ -189,7 +225,7 @@ func TestArmEmptyQueryAsksNothing(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	failing := ArmSource{Name: ArmMemory, Lookup: func(ctx context.Context, _ string) (string, error) { return "", ctx.Err() }}
+	failing := ArmSource{Name: ArmMemory, Lookup: func(ctx context.Context, _ string, _ time.Time) (string, error) { return "", ctx.Err() }}
 	if _, _, err := readArm(ctx, failing, mails); !errors.Is(err, context.Canceled) {
 		t.Fatalf("a cancelled run stops the reads: %v", err)
 	}

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/chetto1983/aura/internal/db/sqlc"
 	"github.com/chetto1983/aura/internal/documents"
@@ -18,7 +19,7 @@ import (
 // fails the rest with an error that names them too: neither may reach the output.
 func secretArm(lookups *int) armOpener {
 	return func(context.Context, string) (mailalert.ArmLookup, func(), error) {
-		return func(_ context.Context, query string) (string, error) {
+		return func(_ context.Context, query string, _ time.Time) (string, error) {
 			*lookups++
 			if *lookups%2 == 0 {
 				return "", errors.New("memory down for " + query)
@@ -65,6 +66,31 @@ func TestModelArmOpenFailureExitsBeforeAnyCall(t *testing.T) {
 	}
 }
 
+func TestModelArmStopsWhenEveryLookupFailed(t *testing.T) {
+	var out, errOut bytes.Buffer
+	reads, calls := 0, 0
+	open := measureOpeners(4, &reads, alertingDecider(&calls, 0))
+	open.arm = func(context.Context, string) (mailalert.ArmLookup, func(), error) {
+		return func(context.Context, string, time.Time) (string, error) {
+			return "", errors.New("document library is not configured: postgres://secret")
+		}, func() {}, nil
+	}
+	code := mailAlertMain(context.Background(), measureArgs("--model", "--arm=documents"), &out, &errOut, open)
+	text := out.String()
+	if code != 1 || calls != 4 {
+		t.Fatalf("exit %d, calls %d: the reference only, %s", code, calls, text)
+	}
+	assertNoMailIn(t, text+errOut.String())
+	for _, want := range []string{"baseline_f05:", "model_examples_f05:", "arm_errors_yes: 2", "model_documents_stopped: unreachable\n"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("missing %q in %s", want, text)
+		}
+	}
+	if strings.Contains(text, "model_documents_f05") {
+		t.Fatalf("a stopped arm prints no score: %s", text)
+	}
+}
+
 // recallCaller answers memory_recall with answer and keeps the call it got.
 type recallCaller struct {
 	answer string
@@ -79,20 +105,21 @@ func (r *recallCaller) Call(_ context.Context, tool string, args map[string]any)
 
 func TestMemoryArmLookupRecallsTheSender(t *testing.T) {
 	caller := &recallCaller{answer: `{"evidence":[{"fact":{"statement":"Ada is the buyer at Acme."}}],"retrieval":{"abstained":false}}`}
-	got, err := memoryArmLookup(caller)(context.Background(), "ada@acme.it")
+	arrived := time.Date(2026, 11, 3, 9, 30, 0, 0, time.FixedZone("CET", 3600))
+	got, err := memoryArmLookup(caller)(context.Background(), "ada@acme.it", arrived)
 	if err != nil || got != "- Ada is the buyer at Acme." {
 		t.Fatalf("got %q, %v", got, err)
 	}
 	if caller.tool != "memory_recall" || caller.args["mode"] != "semantic" || caller.args["query"] != `"ada@acme.it"` ||
-		caller.args["limit"] != defaultPreloadTopK {
+		caller.args["limit"] != defaultPreloadTopK || caller.args["as_of"] != "2026-11-03T08:30:00Z" {
 		t.Fatalf("call %s %v", caller.tool, caller.args)
 	}
 	caller.answer = `{"evidence":[{"fact":{"statement":"weak"}}],"retrieval":{"abstained":true}}`
-	if got, err := memoryArmLookup(caller)(context.Background(), "ada@acme.it"); got != "" || err != nil {
+	if got, err := memoryArmLookup(caller)(context.Background(), "ada@acme.it", arrived); got != "" || err != nil {
 		t.Fatalf("an abstention is empty: %q, %v", got, err)
 	}
 	caller.answer = "not json"
-	if _, err := memoryArmLookup(caller)(context.Background(), "ada@acme.it"); err == nil {
+	if _, err := memoryArmLookup(caller)(context.Background(), "ada@acme.it", arrived); err == nil {
 		t.Fatal("an unreadable answer is an arm error")
 	}
 }
@@ -114,7 +141,7 @@ func TestDocumentArmLookupTakesTheTopPassage(t *testing.T) {
 		{DocumentID: "d2", Passages: []documents.RetrievalPassage{{Text: "  "}, {Text: "Offer 42 expires Friday."}}},
 	}}}
 	ctx := identityctx.WithIdentityID(context.Background(), mailAlertIdentity)
-	got, err := documentArmLookup(library)(ctx, "Offerta 42")
+	got, err := documentArmLookup(library)(ctx, "Offerta 42", time.Now())
 	if err != nil || got != "Offer 42 expires Friday." {
 		t.Fatalf("got %q, %v", got, err)
 	}
@@ -122,11 +149,11 @@ func TestDocumentArmLookupTakesTheTopPassage(t *testing.T) {
 		t.Fatalf("request %+v", library.request)
 	}
 	library.response.Abstained = true
-	if got, err := documentArmLookup(library)(ctx, "Offerta 42"); got != "" || err != nil {
+	if got, err := documentArmLookup(library)(ctx, "Offerta 42", time.Now()); got != "" || err != nil {
 		t.Fatalf("an abstention is empty: %q, %v", got, err)
 	}
 	library.err = errors.New("arcadedb down")
-	if _, err := documentArmLookup(library)(ctx, "Offerta 42"); err == nil {
+	if _, err := documentArmLookup(library)(ctx, "Offerta 42", time.Now()); err == nil {
 		t.Fatal("a failed retrieval is an arm error")
 	}
 }
