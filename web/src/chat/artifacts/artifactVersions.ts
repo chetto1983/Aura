@@ -22,10 +22,10 @@ export function isLiveAgentAsset(asset: Asset): boolean {
   return asset.source_kind === 'agent' && asset.status !== 'deleted' && asset.status !== 'canceled';
 }
 
-const created = (a: Asset) => Date.parse(a.created_at ?? '');
+export const created = (a: Asset) => Date.parse(a.created_at ?? '');
 
 // An unparseable time (NaN) sorts last in either direction; Array.sort is stable, so ties keep order.
-function compareTimes(a: number, b: number, direction: 1 | -1): number {
+export function compareTimes(a: number, b: number, direction: 1 | -1): number {
   if (Number.isNaN(a)) return Number.isNaN(b) ? 0 : 1;
   if (Number.isNaN(b)) return -1;
   return direction * (a - b);

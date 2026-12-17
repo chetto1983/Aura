@@ -20,6 +20,7 @@ export function ArtifactVersionStepper({
       <Button
         variant="ghost"
         size="icon"
+        data-version-step="previous"
         disabled={index <= 0}
         onClick={() => {
           onStep(-1);
@@ -35,6 +36,7 @@ export function ArtifactVersionStepper({
       <Button
         variant="ghost"
         size="icon"
+        data-version-step="next"
         disabled={index >= count - 1}
         onClick={() => {
           onStep(1);

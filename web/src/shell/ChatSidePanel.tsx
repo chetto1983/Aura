@@ -111,10 +111,14 @@ const SIZES = {
 } as const;
 
 // The drawer below `lg` traps and restores focus itself; the desktop panel does it here, only for
-// the artifact: focus goes into the panel when it opens, and back to what opened it on close.
-function useArtifactFocus(isArtifact: boolean, onEscape: () => void) {
+// the artifact: focus goes into the panel when it opens, and back to what opened it on close, but
+// only if focus was lost with the panel. A list-opened artifact has no surviving opener (the row
+// unmounts) and Safari does not focus a clicked button: in both cases `opener` is the body and
+// nothing is restored.
+function useArtifactFocus(isArtifact: boolean, assetId: string, onEscape: () => void) {
   const panel = useRef<HTMLElement>(null);
   const escapeRef = useRef(onEscape);
+  const lastStep = useRef<string | null>(null);
   useEffect(() => {
     escapeRef.current = onEscape;
   }, [onEscape]);
@@ -128,13 +132,37 @@ function useArtifactFocus(isArtifact: boolean, onEscape: () => void) {
       event.preventDefault();
       escapeRef.current();
     };
+    const onFocusIn = (event: FocusEvent) => {
+      lastStep.current =
+        event.target instanceof HTMLElement ? (event.target.dataset.versionStep ?? null) : null;
+    };
     element.addEventListener('keydown', onKeyDown);
+    element.addEventListener('focusin', onFocusIn);
     return () => {
       element.removeEventListener('keydown', onKeyDown);
-      if (opener?.isConnected && opener !== document.body) opener.focus();
+      element.removeEventListener('focusin', onFocusIn);
+      if (focusIsLost() && opener?.isConnected && opener !== document.body) opener.focus();
     };
   }, [isArtifact]);
+
+  // A step or a follow remounts the keyed viewer, and the focused control goes with it: put focus
+  // back on the stepper button that was pressed, or on the panel, unless it is somewhere else.
+  useEffect(() => {
+    const element = panel.current;
+    if (!isArtifact || element === null || !focusIsLost()) return;
+    const step = lastStep.current;
+    const button =
+      step === null
+        ? null
+        : element.querySelector<HTMLElement>(`[data-version-step="${step}"]:not(:disabled)`);
+    (button ?? element).focus({ preventScroll: true });
+  }, [assetId, isArtifact]);
   return panel;
+}
+
+function focusIsLost(): boolean {
+  const active = document.activeElement;
+  return active === null || active === document.body || !active.isConnected;
 }
 
 export function SidePanelResizable({
@@ -146,7 +174,11 @@ export function SidePanelResizable({
   const { t } = useTranslation();
   const id = SIDE_PANEL_IDS[tenant.kind];
   const closeArtifact = tenant.kind === 'artifact' && tenant.from === 'list' ? onShowList : onClose;
-  const panel = useArtifactFocus(tenant.kind === 'artifact', closeArtifact);
+  const panel = useArtifactFocus(
+    tenant.kind === 'artifact',
+    tenant.kind === 'artifact' ? tenant.assetId : '',
+    closeArtifact,
+  );
   return (
     <>
       <ResizableHandle

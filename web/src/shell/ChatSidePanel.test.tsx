@@ -6,6 +6,9 @@ import '../i18n/i18n';
 import { SidePanelDrawer, SidePanelResizable } from './ChatSidePanel';
 import type { SidePanelTenant } from './useSidePanel';
 
+vi.mock('../chat/attachments/api', () => ({
+  listThreadAssets: vi.fn(() => Promise.resolve([])),
+}));
 vi.mock('../chat/artifacts/ArtifactsPanel', () => ({
   ArtifactsPanel: () => <div data-testid="artifacts-panel" />,
 }));
@@ -239,31 +242,35 @@ describe('SidePanelResizable artifact tenant', () => {
   });
 });
 
-describe('the version stepper in both renderings', () => {
-  const html = (id: string, day: number) => ({
-    id,
-    status: 'accepted',
-    modality: 'document',
-    file_name: 'kpi.html',
-    mime_type: 'text/html',
-    declared_size_bytes: 1,
-    size_bytes: 1,
-    source_kind: 'agent',
-    content_hash: id,
-    metadata: { box_path: '/workspace/kpi.html' },
-    created_at: `2026-12-0${String(day)}T00:00:00Z`,
-  });
-  const seeded = () => {
-    const client = new QueryClient({
-      defaultOptions: { queries: { retry: false, staleTime: Infinity } },
-    });
-    client.setQueryData(['assets', 'conv-1'], [html('html-0', 1), html('html-1', 2)]);
-    return client;
-  };
+const html = (id: string, day: number) => ({
+  id,
+  status: 'accepted',
+  modality: 'document',
+  file_name: 'kpi.html',
+  mime_type: 'text/html',
+  declared_size_bytes: 1,
+  size_bytes: 1,
+  source_kind: 'agent',
+  content_hash: id,
+  metadata: { box_path: '/workspace/kpi.html' },
+  created_at: `2026-12-0${String(day)}T00:00:00Z`,
+});
 
+function seededClient(count = 2) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+  });
+  client.setQueryData(
+    ['assets', 'conv-1'],
+    Array.from({ length: count }, (_, i) => html(`html-${String(i)}`, i + 1)),
+  );
+  return client;
+}
+
+describe('the version stepper in both renderings', () => {
   it('shows in the desktop panel', async () => {
     render(
-      <QueryClientProvider client={seeded()}>
+      <QueryClientProvider client={seededClient()}>
         <SidePanelResizable
           tenant={artifactFrom('chat')}
           conversationId="conv-1"
@@ -277,7 +284,7 @@ describe('the version stepper in both renderings', () => {
 
   it('shows in the drawer', async () => {
     render(
-      <QueryClientProvider client={seeded()}>
+      <QueryClientProvider client={seededClient()}>
         <SidePanelDrawer
           open
           tenant={artifactFrom('chat')}
@@ -292,10 +299,17 @@ describe('the version stepper in both renderings', () => {
 });
 
 describe('the desktop artifact panel focus and Escape', () => {
-  function desktop(tenant: SidePanelTenant | null, onClose = vi.fn(), onShowList = vi.fn()) {
+  const steps = seededClient(3);
+  function desktop(
+    tenant: SidePanelTenant | null,
+    onClose = vi.fn(),
+    onShowList = vi.fn(),
+    client = queryClient,
+  ) {
     return (
-      <QueryClientProvider client={queryClient}>
+      <QueryClientProvider client={client}>
         <button type="button">opener</button>
+        <input aria-label="composer" />
         {tenant !== null && (
           <SidePanelResizable
             tenant={tenant}
@@ -353,16 +367,53 @@ describe('the desktop artifact panel focus and Escape', () => {
     expect(document.activeElement).toBe(opener());
   });
 
-  it('keeps the first opener and does not steal focus when stepping to another version', async () => {
+  it('keeps the first opener, and a step leaves focus on the pressed button inside the panel', async () => {
+    const onClose = vi.fn();
+    const at = (n: number) => ({ ...artifactFrom('chat'), assetId: `html-${String(n)}` });
+    const { rerender } = render(desktop(null, onClose, vi.fn(), steps));
+    opener().focus();
+    rerender(desktop(at(0), onClose, vi.fn(), steps));
+    const next = await screen.findByRole('button', { name: 'Next version' });
+    next.focus();
+    rerender(desktop(at(1), onClose, vi.fn(), steps));
+    await screen.findByTestId('viewer-html-1');
+    const pressed = screen.getByRole('button', { name: 'Next version' });
+    expect(pressed).not.toBe(next);
+    expect(document.activeElement).toBe(pressed);
+    expect(panel().contains(document.activeElement)).toBe(true);
+    fireEvent.keyDown(pressed, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledOnce();
+    rerender(desktop(null, onClose, vi.fn(), steps));
+    expect(document.activeElement).toBe(opener());
+  });
+
+  it('falls back to the panel when the pressed step button is now disabled', async () => {
+    const at = (n: number) => ({ ...artifactFrom('chat'), assetId: `html-${String(n)}` });
+    const { rerender } = render(desktop(at(1), vi.fn(), vi.fn(), steps));
+    (await screen.findByRole('button', { name: 'Next version' })).focus();
+    rerender(desktop(at(2), vi.fn(), vi.fn(), steps));
+    await screen.findByTestId('viewer-html-2');
+    expect(document.activeElement).toBe(panel());
+  });
+
+  it('a follow while the operator types in the composer leaves focus there', async () => {
+    const at = (n: number) => ({ ...artifactFrom('chat'), assetId: `html-${String(n)}` });
+    const { rerender } = render(desktop(at(1), vi.fn(), vi.fn(), steps));
+    await screen.findByTestId('viewer-html-1');
+    screen.getByRole('textbox', { name: 'composer' }).focus();
+    rerender(desktop(at(2), vi.fn(), vi.fn(), steps));
+    await screen.findByTestId('viewer-html-2');
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'composer' }));
+  });
+
+  it('a tenant swap leaves focus where the operator put it', async () => {
     const { rerender } = render(desktop(null));
     opener().focus();
     rerender(desktop(artifactFrom('chat')));
     await screen.findByTestId('viewer-html-1');
-    screen.getByTestId('viewer-html-1').focus();
-    rerender(desktop({ ...artifactFrom('chat'), assetId: 'html-2' }));
-    await screen.findByTestId('viewer-html-2');
-    expect(document.activeElement).not.toBe(panel());
-    rerender(desktop(null));
-    expect(document.activeElement).toBe(opener());
+    screen.getByRole('textbox', { name: 'composer' }).focus();
+    rerender(desktop({ kind: 'list' }));
+    await screen.findByTestId('artifacts-panel');
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'composer' }));
   });
 });
