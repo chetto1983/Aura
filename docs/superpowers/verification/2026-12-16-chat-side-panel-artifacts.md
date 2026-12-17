@@ -36,7 +36,7 @@ Plan: `docs/superpowers/plans/2026-12-16-chat-side-panel-artifacts.md`. Spec: `d
 - **The e2e spec.** `web/e2e/artifact-render-live.spec.ts`, rewritten for the panel, was not run against this stack.
 
 **Noticed.**
-- **An unexplained open.** During the build, one screenshot showed the artifact open in the panel before any click of mine. At the same moment the window size changed (1512×715 to 1435×840), so the operator was probably at the same window. The code has no path that opens the `artifact` tenant on delivery: only the chat card's click and the list row call `openArtifact`. The delivery's auto-open targets the list, as before. It did not happen again in the controlled sequence.
+- **An open during the build.** One screenshot showed the artifact open in the panel before any click of mine. The operator confirmed it was their own click in the same window. The code has no path that opens the `artifact` tenant on delivery: only the chat card's click and the list row call `openArtifact`. The delivery's auto-open targets the list, as before.
 - **Where the agent delivered from.** The agent delivered a copy in `/workspace/artifacts/`, not the bundle's own path. Task 2's grouping keys on the delivered path, so a rebuild that copies to the same name groups correctly. The skill line Task 2 adds must name the path it sends, not only the folder it builds in.
 
 ## Task 2 — versions recorded, one row per artifact (2026-12-16)
@@ -66,3 +66,37 @@ Plan: `docs/superpowers/plans/2026-12-16-chat-side-panel-artifacts.md`. Spec: `d
 - **Two identical deliveries in a row.** Collapsing them into one version is covered by the unit test `collapses consecutive equal content hashes` only.
 - **Deleting a version.** Not exercised live.
 - **An artifact delivered before this build.** Its row stays a group of its own. This is expected, not a defect: the old row has no path to group on.
+
+## Task 3 — the version stepper (2026-12-17)
+
+**Builds under test.**
+- `aura:lab-f5e62215b`: it carries 1e361e688, 22fc62705, d1f4f2ab6 and 758426c78.
+- `aura:lab-93b2814b5`: it adds the fix for the failure found by this run.
+
+Both were put on the lab VM with `scripts/lab_vm_deploy.sh aura`, with no push.
+
+**How it was driven.**
+- The Task 2 conversation (`01a27fc3-5fd5-7ac2-ae45-51e64d7542c5`), at a 1568 px viewport.
+- Two more prompts:
+  - "[aura-misura] Nella stessa dashboard cambia il nome del deposito in "Deposito Sud" e rimandamela" (v3);
+  - "[aura-misura] Nella stessa dashboard aggiorna la data dell'intestazione a oggi e rimandamela" (v4).
+- All four deliveries carry `metadata.box_path` `/workspace/artifacts/dashboard-magazzino.html`, with four distinct content hashes.
+
+| Scenario | Result |
+|---|---|
+| The first chat card opens "v1 di 2": previous is disabled and focus moves into the panel | PASS |
+| From the keyboard (Enter on "Versione successiva"), the stepper goes to "v2 di 2". Next is then disabled, and focus stays inside the panel instead of dropping to `<body>` | PASS (after fix round 1) |
+| v1 ends with the "Resi" card; v2 adds the "Resi mensili" bar chart | PASS |
+| Escape inside the panel closes it, and focus returns to the chat card that opened it | PASS |
+| The second chat card opens "v2 di 2"; the third opens "v3 di 3" | PASS |
+| A new delivery while the newest version is shown moves the panel to it | **FAIL on f5e62215b, PASS on 93b2814b5** |
+
+**The failure and its fix.**
+- On f5e62215b the v3 delivery replaced the open artifact with the artifacts list.
+- The cause: each delivery calls `autoOpen({ kind: 'list' })`, and that auto-open was blocked by a held worker or browser but not by a held artifact. That gap dates from Task 1.
+- 93b2814b5 makes a held artifact block the list's auto-open.
+- On that build, with "v3 di 3" open, the v4 delivery moved the panel to "v4 di 4" by itself. The dashboard then showed "Deposito Sud" and "Aggiornato al 17/12/2026".
+
+**Not shown live.**
+- **Staying on an older version when a new one arrives.** It is covered by the unit test `follows a new version only from the newest` only.
+- **Focus after sending a prompt.** After the agent's turn, `document.activeElement` was `<body>`. That is the composer's existing behaviour (the send control becomes the stop control during a run), not the panel's, and it was left as it is.
