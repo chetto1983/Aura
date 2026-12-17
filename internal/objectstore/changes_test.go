@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 const changesIdentity = "5b1c1f9e-2d43-4b8a-9a43-6f1d2c3b4a5e"
@@ -159,14 +160,31 @@ func TestRecordChangeSurvivesACancelledContext(t *testing.T) {
 	}
 }
 
+// Detached from the request, the row still needs a bound of its own: a stuck Postgres must not
+// hold the write's caller.
+func TestRecordChangeBoundsTheRecordInTime(t *testing.T) {
+	log := &ctxCheckingLog{}
+
+	RecordChange(context.Background(), log, changesIdentity, ObjectRef{Bucket: "bucket-a", Key: "x/one.txt"}, EventPut)
+
+	if !log.hasDeadline || log.untilDeadline > recordTimeout {
+		t.Fatalf("Record deadline set = %v, %v away, want one within %v", log.hasDeadline, log.untilDeadline, recordTimeout)
+	}
+}
+
 type ctxCheckingLog struct {
-	calls  int
-	ctxErr error
+	calls         int
+	ctxErr        error
+	hasDeadline   bool
+	untilDeadline time.Duration
 }
 
 func (l *ctxCheckingLog) Record(ctx context.Context, _ string, _ ObjectRef, _ string) error {
 	l.calls++
 	l.ctxErr = ctx.Err()
+	var deadline time.Time
+	deadline, l.hasDeadline = ctx.Deadline()
+	l.untilDeadline = time.Until(deadline)
 	return nil
 }
 

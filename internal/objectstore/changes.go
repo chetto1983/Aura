@@ -4,9 +4,13 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"time"
 
 	"github.com/google/uuid"
 )
+
+// recordTimeout bounds one row's insert, which runs detached from its request.
+const recordTimeout = 5 * time.Second
 
 // The event names of RustFS's bucket notifications, so a switch to RustFS changes only who
 // writes the rows the ingest follows.
@@ -42,7 +46,9 @@ func RecordChange(ctx context.Context, log ChangeLog, identityID string, ref Obj
 	if !ok {
 		return
 	}
-	if err := log.Record(context.WithoutCancel(ctx), id, ref, eventName); err != nil {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), recordTimeout)
+	defer cancel()
+	if err := log.Record(ctx, id, ref, eventName); err != nil {
 		slog.Warn("object change not recorded",
 			"identity_id", id, "bucket", ref.Bucket, "event", eventName, "err", err)
 	}

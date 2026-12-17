@@ -103,10 +103,10 @@ class Clock:
 
 
 def run_feed(answers, *, files=None, waits=1, full_pass_s=1800.0, head_file=None, live=True,
-             processing=processed_at_once, pending_after=None):
+             processing=processed_at_once, on_end=None):
     """Watch until the `waits`-th wait; the calls every fake saw, in order, and the rows.
 
-    `pending_after` collects what the feed still holds the moment its watch ends."""
+    `on_end` runs once the watch has ended and the tasks it cancelled have had their turn."""
     calls: list[tuple] = []
     clock = Clock()
     rows = Rows(calls, clock, answers, waits)
@@ -128,8 +128,9 @@ def run_feed(answers, *, files=None, waits=1, full_pass_s=1800.0, head_file=None
         try:
             await feed.watch(Subscriber(calls, processing))
         finally:
-            if pending_after is not None:
-                pending_after.append(set(feed._pending))
+            if on_end is not None:
+                await asyncio.sleep(0)
+                on_end()
 
     # The real mark_ready ends a catch-up run by cancelling it; the fake one returns.
     with pytest.raises(Stop) if live else contextlib.nullcontext():
@@ -331,16 +332,22 @@ def test_a_change_that_keeps_failing_waits_for_the_poll_and_does_not_spin(capsys
     assert "a.txt" not in capsys.readouterr().err
 
 
-def test_dispatched_changes_are_forgotten_when_the_feed_is_cancelled():
+def test_dispatched_changes_are_cancelled_with_the_feed():
     release = asyncio.Event()
+    cancelled: list[str] = []
+    seen_at_end: list[list[str]] = []
 
-    async def processing(_key):
-        await release.wait()
+    async def processing(key):
+        try:
+            await release.wait()
+        except asyncio.CancelledError:
+            cancelled.append(key)
+            raise
 
-    pending_after = []
-    run_feed([[Change(5, "delete", "slow.pdf")]], processing=processing, pending_after=pending_after)
+    run_feed([[Change(5, "delete", "slow.pdf")]], processing=processing,
+             on_end=lambda: seen_at_end.append(list(cancelled)))
 
-    assert pending_after == [set()], "a task cancelled with the feed is not kept"
+    assert seen_at_end == [["slow.pdf"]], "a change still in flight outlives its feed"
 
 
 def test_the_same_read_failure_is_logged_once(capsys):
