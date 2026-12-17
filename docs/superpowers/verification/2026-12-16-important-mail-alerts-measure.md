@@ -160,3 +160,39 @@ Split: tune 214, test 215.
   with the model arms.
 - **One identity only.** This is one operator's mail, tagged by one rule: "all of one
   correspondent's mail".
+
+### Second run: four more correspondents (2026-12-17)
+
+- **Why.** 8 positives were too few. Claude listed the window's non-list senders, and the
+  operator picked four more correspondents whose mail deserves an alert: two business contacts,
+  one colleague (both of his addresses), and a garage.
+- **Tagging.** Aura's own agent, asked in the cockpit chat, added `avviso` to their 18 inbox
+  mails. Trash and Sent were not touched. The count matches Claude's own count from Gofer's
+  store.
+- **Window.** 2026-10-13 to 2026-12-17.
+
+| | yes | no |
+|---|---|---|
+| mails | 26 | 415 |
+| wrote to the sender before | 15 | 36 |
+| answers the operator's own thread | 9 | 0 |
+| list mail | 0 | 206 |
+
+There were no context errors. The CRM is still empty.
+
+Split: tune 220, test 221.
+
+| TP | FP | FN | TN | precision | recall | F0.5 |
+|---|---|---|---|---|---|---|
+| 8 | 19 | 5 | 189 | 0.296 | 0.615 | 0.331 |
+
+- **"Answers the operator's own thread" is the cleanest arm.** It holds on 9 yes mails and on no
+  no mail.
+- **"Wrote before" has lost its recall.** Only 15 of the 26 yes mails carry it. The baseline now
+  misses 5 of the 13 test positives.
+- **Still no list mail among the yes mails.**
+- **What this does not prove:**
+  - 26 positives are still below the plan's 30.
+  - They come from five correspondents, so the test half is mostly "these people", not "this
+    kind of mail".
+  - The baseline here still sees list mail. The skip decided on 2026-12-17 lands in Task 3.
