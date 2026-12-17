@@ -13,7 +13,7 @@
   position: relative;
   display: grid;
   place-items: center;
-  inline-size: clamp(10rem, min(52vw, 30dvh), 15rem);
+  inline-size: clamp(min(10rem, 30dvh), min(52vw, 30dvh), 15rem);
 }
 
 /* On the dark surface the same mix reads as a smudge; the halo needs more of the hue. */

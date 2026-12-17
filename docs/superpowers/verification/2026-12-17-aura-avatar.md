@@ -41,7 +41,7 @@ Two findings of the first run were fixed in `voice.css`:
 - **Phone width.** The figure was 149 px wide at 393 px, with the dialog half empty below it.
 - **Dark theme.** The halo was faint.
 
-The stage is now `clamp(10rem, min(52vw, 30dvh), 15rem)`: 204 px on the phone, 240 px on desktop.
+The stage is now `clamp(min(10rem, 30dvh), min(52vw, 30dvh), 15rem)`: 204 px on the phone, 240 px on desktop. The floor is capped at 30dvh too (CodeRabbit on #384), so a short landscape window keeps the figure at a third of its height: 117.9 px at 851×393, measured in Chromium, where the bare `10rem` floor gave 160 px (41%).
 The halo mixes 52% of the hue in the dark theme (30% before) and 32% in the light theme (30% before).
 
 `e2e/voice.spec.ts` and the throwaway spec ran again on `chrome` and `mobile-chrome`: 18 passed
