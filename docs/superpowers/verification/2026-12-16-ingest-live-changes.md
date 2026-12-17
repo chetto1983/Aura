@@ -106,3 +106,75 @@ pass (no `AURA_INGEST_FULL_PASS_SEC` in the container).
 - That the benchmark's `document_search` calls no longer time out: the benchmark was not rerun.
 - That the audit and the pruning of 7-day-old rows ran: the audit prints only what is missing or
   orphaned, and no row was old enough to prune.
+
+## Task 3: the status written only when it changes, and the library under load (2026-12-17)
+
+- **On the VM:** `bash scripts/lab_vm_deploy.sh ingest`: `aura-ingest:lab-6bf375b05`, which
+  contains `b22143e47` (this task) and `9a96c9247`. Aura was a peer's lab build,
+  `aura:lab-9f4cd2d02` from 15:26, which contains the change log's lock. ArcadeDB had been
+  running since the Task 2 deploy at 14:45.
+- **The library:** the same identity, **20,041 objects**. The brief's "160,000" was not
+  reached: every number below is at 20,041.
+
+### Ten minutes with no change
+
+`docker stats` every 10 s from 15:26:32 to 15:38:35, after the start's full pass. No change row
+was recorded and no "status not published" line appeared in that window.
+
+| Container | Samples | Mean CPU | Max | Samples ≥ 100 % | Brief's bar (mean < 5 %, none at 100 %) |
+|---|---|---|---|---|---|
+| `aura-ingest` | 60 | **0.34 %** | 4.40 % | 0 | met |
+| `aura-arcadedb` | 60 | **20.38 %** | 104.16 % | 2 (15:35:57, 15:36:46) | **not met** |
+
+ArcadeDB wrote no log line in the window. Aura's memory embed backfill sweep runs every 5
+minutes (15:26:42, 15:31:42, 15:36:42, each with `count: 0` over 2 tenants), and two of the three
+largest samples (93.5 % at 15:26:44, 104.2 % at 15:36:46) began 2-4 s after it. 102.6 % at
+15:35:57 matches nothing logged. A peer's chat turn at 15:28:09-15:28:22 (a browser tool) fell in
+the window too. The ingest did no work during this window, so the ingest is not the cause. The
+sweep is the likely one, not proven.
+
+### Five benchmark questions through the cockpit
+
+Sonnet 5.5 on the cockpit chat, one new conversation each, $0.59 in all (operator's go). The
+durations are `aura.tool_invocations.duration_ms` for `document_search`.
+
+| Question | Searches | Each search (ms) | Answer |
+|---|---|---|---|
+| qst_0058 (feature-flag renewal, peak burst) | 1 | **21,842** | found it, with source |
+| qst_0065 (November 2025 us-east incident), typed from memory, not the benchmark's wording | 12 | 4,622 · 7,996 · 5,417 · 109 · 125 · 2,146 · 2,442 · 4,928 · 4,539 · 3,006 · 6,077 · 3,821 | did not find it; asked for the incident's id |
+| qst_0071 (Private VPC storyboard, out of scope) | 1 | 4,029 | found it, with source |
+| qst_0091 (per-tenant KEK rotation interval) | 2 | 2,604 · 619 | found it, with source |
+| qst_0094 (edge route agent, emergency simplify) | 1 | 2,815 | found it, with source |
+
+All 17 calls returned `ok`; none timed out. One waited more than 10 s: the first, at 15:39:36,
+the first vector query since ArcadeDB's restart at 14:45. ArcadeDB's log shows it loading the
+persisted graphs of `IndexedDocument` and `Passage` from disk during that call (15:39:45 →
+15:39:53, "Loaded graph from disk: 24020 nodes"). The other 16 took 0.1-8.0 s; the single-search
+questions took 2.6-4.0 s, against 2.2-3.7 s for the same query on 2026-12-16 (median of that day's
+306 calls: 2.6 s). The 4.5-8.0 s ones ran two or three at a time in one turn.
+
+### Upload and delete, timed
+
+| Step | Result |
+|---|---|
+| Upload `[aura-misura] cambi task3.txt` through the Documenti file field at 15:45:24.321 | Row 22 `Put` at 24.625, `[extract]`, found by the content search **2.2 s** after the upload started |
+| Move to the Cestino (`POST …/trash`) at 15:46:11.753 | Rows 23 `Copy` into `.aura-trash/` and 24 `Delete`; gone from the search **0.6 s** later |
+| Purge from the Cestino at 15:46:16.772 | Row 25 `Delete` of the trash copy |
+| ArcadeDB afterwards | `IndexedDocument` has no row whose key contains `task3`; 20,034 rows under `aura-misura-rag/` (the positive check) |
+
+### Cleanup
+
+The test file was purged as above. The five benchmark conversations were deleted (`DELETE
+/api/conversations/<id>`, 204 each).
+
+### What this does not prove
+
+- Anything at 160,000 objects: the library holds 20,041.
+- Concurrent uploads, or many changes at once: one file at a time.
+- The full pass's own cost under load: it was not measured again (Task 2: about two minutes near
+  100 % for the ingest and ArcadeDB, now every 30 minutes).
+- That ArcadeDB's idle CPU comes from the memory backfill sweep: timestamps only, two of three.
+- That the first search after every ArcadeDB restart takes about 20 s: one restart, one
+  measurement.
+- The answers' accuracy: qst_0065 was asked in other words and was not graded; the others were
+  not checked against the gold documents.

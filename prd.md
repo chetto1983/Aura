@@ -2193,8 +2193,9 @@ acceptance. Extraction is unchanged. Evidence:
 `docs/superpowers/verification/2026-10-21-paperless-document-file-types.md`.
 
 Identity-bound originals live in Garage. The ingestion supervisor resolves existing
-provisioning bindings and manages CocoIndex workers. Live refresh actually rescans
-sources. Add/modify/delete reconciles cards and passages; source identity and scope
+provisioning bindings and manages CocoIndex workers. Live refresh follows the changes Aura
+records for each write (`aura.object_changes`) and rescans the whole bucket only on the full
+pass, every 30 minutes (2026-12-17 below). Add/modify/delete reconciles cards and passages; source identity and scope
 agree between Python writers and Go readers.
 
 Measured 2026-10-21 with the deployed Craft CLIs: isolated native processes rendered
@@ -3315,6 +3316,29 @@ What this does not establish:
 - that the model reads `omitted_documents` when the answer is there: the resumed rerun
   measures how often it searches them;
 - the answers' accuracy: the same rerun grades them against the 2026-12-16 answers.
+
+**Live ingest from recorded changes, 2026-12-17.** The ingest no longer lists the bucket every
+minute. Every write Aura makes to an identity's bucket leaves a row in `aura.object_changes`
+(migration 0174, one Postgres transaction per write, NOTIFY `aura_object_changes`), and the
+ingest applies those rows as they come; a full pass over the bucket, then the audit, runs every
+`AURA_INGEST_FULL_PASS_SEC` (default 1800 s) and catches what was written from outside Aura. The
+ingest publishes its status row only when the status changes. Measured on the lab VM, the
+operator's identity, **20,041 objects** (the spec's 160,000 was a counter, not the bucket): a
+file uploaded from Documenti is found by the content search 1.0 s and 2.2 s after the upload,
+and a deleted one is gone in 0.6-1.0 s, with ArcadeDB read to confirm it; a file put from outside
+Aura is picked up by the next full pass; between changes the ingest averages 0.34 % CPU over
+10 minutes (max 4.4 %). Seventeen `document_search` calls from five benchmark questions all
+returned; the first after an ArcadeDB restart took 21.8 s, because ArcadeDB loads a vector
+index's graph from disk on its first query, and the other sixteen took 0.1-8.0 s. ArcadeDB itself
+averaged 20 % CPU with two samples over 100 % in the same quiet window, with no change applied
+and no status written. Two of the three spikes began 2-4 s after Aura's 5-minute memory embed
+backfill sweep, a likely but unproven cause. Evidence:
+`docs/superpowers/verification/2026-12-16-ingest-live-changes.md`.
+
+What this does not establish: the behaviour at 160,000 objects; concurrent uploads; the full
+pass's cost under load (about two minutes near 100 % for the ingest and ArcadeDB, unchanged, now
+every 30 minutes instead of every minute); ArcadeDB's idle CPU under 5 %, which the run measured
+above it and did not trace to its cause.
 
 ## 12. Workspace, shell and web
 
