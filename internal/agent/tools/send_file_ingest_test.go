@@ -350,3 +350,23 @@ func TestSendFile_DeniesWhenTheBoxIsUnreachable(t *testing.T) {
 func unitSandboxCfg() config.SandboxConfig {
 	return config.SandboxConfig{IdleTTLSec: 1800, CPULimit: 2, MemoryLimit: 2 << 30, PidsLimit: 512, Image: "aura-sandbox:latest"}
 }
+
+// TestSendFileStoresOneBoxPathForEverySpelling: the fence accepts a path without its leading slash
+// and with "." or ".." parts, so the stored box path (what versions group on) is the canonical
+// absolute one for all of them.
+func TestSendFileStoresOneBoxPathForEverySpelling(t *testing.T) {
+	for _, spelling := range []string{
+		"/workspace/a.html", "workspace/a.html", "/workspace//a.html",
+		"workspace/./a.html", "../workspace/a.html", " /workspace/a.html ",
+	} {
+		fake := &fakeDeliverer{retID: "asset-box"}
+		ctx := ctxWithIdentity(t, "conv-box", "call-box", "id-box")
+		if _, err := (&SendFile{Router: boxDelivery(t, "a.html", "<html></html>"), Assets: fake}).
+			Execute(ctx, sfArgs(t, spelling, "")); err != nil {
+			t.Fatalf("%q: Execute: %v", spelling, err)
+		}
+		if fake.gotBox != "/workspace/a.html" {
+			t.Errorf("%q: BoxPath = %q, want /workspace/a.html", spelling, fake.gotBox)
+		}
+	}
+}

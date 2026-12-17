@@ -20,10 +20,12 @@ import (
 // so the symlink-escape and size invariants still hold — on the one copy that IS a host file.
 
 // deliverFromBox stages a box /workspace artifact out and delivers the vetted host-side copy.
-func (s *SendFile) deliverFromBox(ctx context.Context, h usersandbox.BoxHandle, boxPath, caption string) (ToolResult, error) {
-	// (1) Pre-copy fence: the box path must be under the literal /workspace root.
+func (s *SendFile) deliverFromBox(ctx context.Context, h usersandbox.BoxHandle, requested, caption string) (ToolResult, error) {
+	// (1) Pre-copy fence: the box path must be under the literal /workspace root. The fenced,
+	// copied and stored path is the canonical absolute one, whatever spelling was requested.
+	boxPath := cleanBoxPath(requested)
 	if !withinBoxWorkspace(boxPath) {
-		return outsideWorkspaceResult(boxPath, boxWorkspaceRoot), nil
+		return outsideWorkspaceResult(requested, boxWorkspaceRoot), nil
 	}
 	rc, err := s.Router.CopyArtifactOut(ctx, h, boxPath)
 	if err != nil {

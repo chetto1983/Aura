@@ -76,12 +76,18 @@ func boxEnv(extra map[string]string) []string {
 	return out
 }
 
+// cleanBoxPath is the one canonical absolute form of a box path: a missing leading slash is added
+// and "." / ".." / repeated slashes are folded, so every spelling of a file gives the same string.
+func cleanBoxPath(p string) string {
+	return pathpkg.Clean("/" + strings.TrimPrefix(strings.TrimSpace(p), "/"))
+}
+
 // withinBoxWorkspace reports whether a box path resolves under /workspace — the pre-copy fence
 // send_file applies BEFORE CopyArtifactsOut. A box path is not a host path and cannot be host-stat'd,
 // so this literal-root prefix check is the box-side half; fenceWithinRoot re-verifies the STAGED
 // copy afterward.
 func withinBoxWorkspace(p string) bool {
-	c := pathpkg.Clean("/" + strings.TrimPrefix(strings.TrimSpace(p), "/"))
+	c := cleanBoxPath(p)
 	return c == boxWorkspaceRoot || strings.HasPrefix(c, boxWorkspaceRoot+"/")
 }
 
@@ -90,7 +96,7 @@ func withinBoxWorkspace(p string) bool {
 // skills-library fence; the tmpfs scratch mount is refused because the copy would vanish
 // (usersandbox.OnScratchMount). Both are the model's own error, so they must not read as an outage.
 func boxWriteRefusal(tool, p string) error {
-	c := pathpkg.Clean("/" + strings.TrimPrefix(strings.TrimSpace(p), "/"))
+	c := cleanBoxPath(p)
 	switch {
 	case c == boxSkillsRoot || strings.HasPrefix(c, boxSkillsRoot+"/"):
 		return fmt.Errorf("%s: %s is inside the sandbox skills mount; author skills through the gated "+
