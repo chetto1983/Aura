@@ -117,7 +117,7 @@ function IconTile({ Icon, degraded }: { Icon: LucideIcon; degraded: boolean }) {
 function VersionBadge({ count }: { count: number }) {
   const { t } = useTranslation();
   return (
-    <span className="shrink-0 rounded-full bg-surface px-1.5 text-[0.6875rem] font-medium text-accent-text ring-1 ring-border">
+    <span className="shrink-0 rounded-full bg-surface px-1.5 text-[0.75rem] font-medium text-accent-text ring-1 ring-border">
       <span aria-hidden="true">{t('artifacts.version', { count })}</span>
       <span className="sr-only">{t('artifacts.versionAria', { count })}</span>
     </span>
