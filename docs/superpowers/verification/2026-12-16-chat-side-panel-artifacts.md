@@ -100,3 +100,16 @@ Both were put on the lab VM with `scripts/lab_vm_deploy.sh aura`, with no push.
 **Not shown live.**
 - **Staying on an older version when a new one arrives.** It is covered by the unit test `follows a new version only from the newest` only.
 - **Focus after sending a prompt.** After the agent's turn, `document.activeElement` was `<body>`. That is the composer's existing behaviour (the send control becomes the stop control during a run), not the panel's, and it was left as it is.
+
+## Final review fixes (2026-12-17)
+
+**Build under test.** `aura:lab-9f4cd2d02`, put on the lab VM with `scripts/lab_vm_deploy.sh aura`, with no push. It carries 6bf375b05 (web) and 9f4cd2d02 (Go).
+
+| Scenario | Result |
+|---|---|
+| With "v4 di 4" open on desktop, the operator asks the agent to open example.com in browser session "esempio". The agent opens it and answers "Example Domain"; its card shows "Apri"; the panel keeps the artifact at "v4 di 4" | PASS |
+| At an 804 px viewport, in the drawer: Enter on "Versione successiva" goes from v1 to v2 of 4, and focus lands on the new "Versione successiva" inside the drawer | PASS |
+| Two more Enters reach "v4 di 4". "Versione successiva" is disabled there, and focus lands on the viewer's root inside the drawer, not on `<body>` | PASS |
+
+**Not shown live.**
+- **One file under four spellings.** The fix stores `metadata.box_path` the same whether `send_file` is given `workspace/x`, `/workspace/x`, `/workspace//x` or `/workspace/./x`. Only its Go tests show this: the agent used the canonical spelling in every run.
