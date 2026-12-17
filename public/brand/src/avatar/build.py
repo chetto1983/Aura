@@ -7,6 +7,7 @@ switching state never makes the figure jump. PhotoCraft keys the sheet and crops
 
 Usage: build.py <photocraft-cli> <sheet image> <out dir>
 """
+
 import json
 import subprocess
 import sys
@@ -19,8 +20,10 @@ HERE = Path(__file__).parent
 KEY = [  # magenta out, anywhere on the sheet, counters and gaps included
     ("select.magicWand", {"x": 3, "y": 3, "tolerance": 70, "contiguous": False, "antiAlias": True}),
     ("select.inverse", {}),
-    ("select.refineEdge", {"smooth": 6, "feather": 0.5, "shiftEdge": -15, "decontaminate": True,
-                           "output": "layerMask"}),
+    (
+        "select.refineEdge",
+        {"smooth": 6, "feather": 0.5, "shiftEdge": -15, "decontaminate": True, "output": "layerMask"},
+    ),
 ]
 
 
@@ -28,7 +31,7 @@ def photocraft(cli, src, out, steps):
     args = [cli, "run", str(src)]
     for command, params in steps:
         args += ["--cmd", command, "--params", json.dumps(params)]
-    result = subprocess.run(args + ["--out", str(out)], capture_output=True, text=True)
+    result = subprocess.run([*args, "--out", str(out)], capture_output=True, text=True)
     if result.returncode != 0:
         sys.exit(f"photocraft-cli failed on {out.name}:\n{result.stderr}")
 
