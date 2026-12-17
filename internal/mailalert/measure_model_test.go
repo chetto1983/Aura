@@ -39,6 +39,7 @@ func modelWorld(now time.Time, n int) *fakeGofer {
 type fakeDecider struct {
 	calls, failAt int
 	err           error
+	noAlert       float64
 	dropAlert     bool
 	nanAlert      bool
 	states        []string
@@ -52,6 +53,9 @@ func (f *fakeDecider) decide(_ context.Context, state string, q decide.Question)
 		return decide.Answer{}, f.err
 	}
 	p := 0.2
+	if f.noAlert > 0 {
+		p = f.noAlert
+	}
 	if strings.Contains(state[strings.Index(state, judgedHeader):], "yes\nLead:") {
 		p = 0.8
 	}

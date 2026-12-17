@@ -9,8 +9,8 @@ import (
 )
 
 // Text is what the decision model reads of a mail, each field on one line: the sender, the
-// subject and the body's first leadRunes characters.
-type Text struct{ From, Subject, Lead string }
+// subject, the body's first leadRunes characters, and the arm's text when one is measured.
+type Text struct{ From, Subject, Lead, Arm string }
 
 // Example is one of the user's own marked mails, shown to the model as data.
 type Example struct {
@@ -67,6 +67,9 @@ func Ask(x Context, t Text, ex []Example, sentence string) (decide.Question, str
 
 func writeText(b *strings.Builder, t Text) {
 	_, _ = fmt.Fprintf(b, "From: %s\nSubject: %s\nLead: %s\n", t.From, t.Subject, t.Lead)
+	if t.Arm != "" {
+		b.WriteString(armLabel + t.Arm + "\n")
+	}
 }
 
 func yesNo(v bool) string {
@@ -77,7 +80,7 @@ func yesNo(v bool) string {
 }
 
 // Examples is at most k of the tune half's mails to show the model about m: the same sender
-// first, then the same domain, then the newest. Only mail received strictly before m is a
+// first, then the same domain unless it is public webmail, then the newest. Only mail received strictly before m is a
 // candidate, since a live alert cannot see a label given to later mail; m itself is never one.
 // When that pool holds both marks and the first k miss one, the last is swapped for the
 // best-ranked mail that carries it. The caller passes only the tune half, so a test mail cannot be
@@ -92,7 +95,7 @@ func Examples(tune []Marked, m Mail, k int) []Marked {
 		switch {
 		case address == from:
 			return 0
-		case domainOf(address) != "" && domainOf(address) == domainOf(from):
+		case sameOrganisation(address, from):
 			return 1
 		}
 		return 2
@@ -139,6 +142,22 @@ func holds(items []Marked, yes bool) bool {
 func domainOf(address string) string {
 	_, domain, _ := strings.CutLast(address, "@")
 	return domain
+}
+
+// publicWebmail is the providers' first label: two strangers on gmail.com share nothing, so
+// their domain says nothing about each other.
+var publicWebmail = map[string]bool{
+	"gmail": true, "googlemail": true, "yahoo": true, "hotmail": true, "outlook": true, "live": true,
+	"msn": true, "icloud": true, "libero": true, "virgilio": true, "tiscali": true, "alice": true, "tin": true,
+}
+
+func sameOrganisation(a, b string) bool {
+	domain := domainOf(a)
+	if domain == "" || domain != domainOf(b) {
+		return false
+	}
+	provider, _, _ := strings.Cut(domain, ".")
+	return !publicWebmail[provider]
 }
 
 // Sweep is the threshold with the best F0.5 on the tune half, from 0.30 to 0.90 by 0.05. A tie

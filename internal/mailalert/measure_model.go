@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/chetto1983/aura/internal/decide"
@@ -23,52 +24,90 @@ type Arm struct {
 }
 
 // ModelReport is the arms that finished. Stopped is the error class of the call that ended the
-// rest: a failed call is never scored, so an arm it cut prints no score at all.
+// rest: a failed call is never scored, so an arm it cut prints no score at all. Reads is set when
+// a context arm's lookups ran.
 type ModelReport struct {
 	Arms    []Arm
+	Reads   *ArmReads
 	Stopped string
 }
 
-// runModel scores the model with the user's examples, then with their sentence as well when there
-// is one: without it the second arm would repeat the first.
-func runModel(ctx context.Context, d Decider, sentence string, tune, test []Marked) *ModelReport {
-	arms := []struct{ name, sentence string }{{"model_examples", ""}}
-	if strings.TrimSpace(sentence) != "" {
-		arms = append(arms, struct{ name, sentence string }{"model_sentence", sentence})
+// stoppedEmptyHalf is the stop when a half holds no mail: a threshold swept on nothing, or a score
+// over nothing, would print as a measurement.
+const stoppedEmptyHalf = "empty_half"
+
+type armPlan struct {
+	name, sentence string
+	withArm        bool
+}
+
+// modelPlan is the model with the user's examples, then with their sentence as well when there is
+// one: without it the second arm would repeat the first. With a context arm, the reference is the
+// best of those alone, and the arm runs once on top of it.
+func modelPlan(sentence string, arm *ArmSource) []armPlan {
+	examples := armPlan{name: "model_examples"}
+	if strings.TrimSpace(sentence) == "" {
+		if arm == nil {
+			return []armPlan{examples}
+		}
+		return []armPlan{examples, {name: "model_" + arm.Name, withArm: true}}
 	}
+	withSentence := armPlan{name: "model_sentence", sentence: sentence}
+	if arm == nil {
+		return []armPlan{examples, withSentence}
+	}
+	return []armPlan{withSentence, {name: "model_" + arm.Name, sentence: sentence, withArm: true}}
+}
+
+func runModel(ctx context.Context, d Decider, sentence string, arm *ArmSource, tune, test []Marked) *ModelReport {
 	report := &ModelReport{}
-	for _, a := range arms {
-		arm, err := runArm(ctx, d, a.sentence, tune, test)
+	if len(tune) == 0 || len(test) == 0 {
+		report.Stopped = stoppedEmptyHalf
+		return report
+	}
+	for _, p := range modelPlan(sentence, arm) {
+		var texts map[string]string
+		if p.withArm {
+			var reads ArmReads
+			var err error
+			if texts, reads, err = readArm(ctx, *arm, slices.Concat(tune, test)); err != nil {
+				report.Stopped = decide.ErrorClass(err)
+				return report
+			}
+			report.Reads = &reads
+		}
+		scored, err := runArm(ctx, d, p.sentence, texts, tune, test)
 		if err != nil {
 			report.Stopped = decide.ErrorClass(err)
 			return report
 		}
-		arm.Name = a.name
-		report.Arms = append(report.Arms, arm)
+		scored.Name = p.name
+		report.Arms = append(report.Arms, scored)
 	}
 	return report
 }
 
-func runArm(ctx context.Context, d Decider, sentence string, tune, test []Marked) (Arm, error) {
-	onTune, tuneTokens, err := alertProbabilities(ctx, d, sentence, tune, tune)
+func runArm(ctx context.Context, d Decider, sentence string, arm map[string]string, tune, test []Marked) (Arm, error) {
+	onTune, tuneTokens, err := alertProbabilities(ctx, d, sentence, arm, tune, tune)
 	if err != nil {
 		return Arm{}, err
 	}
-	onTest, testTokens, err := alertProbabilities(ctx, d, sentence, tune, test)
+	onTest, testTokens, err := alertProbabilities(ctx, d, sentence, arm, tune, test)
 	if err != nil {
 		return Arm{}, err
 	}
-	arm := Arm{Threshold: Sweep(tune, onTune), InputTokens: tuneTokens + testTokens}
+	scored := Arm{Threshold: Sweep(tune, onTune), InputTokens: tuneTokens + testTokens}
 	for _, it := range test {
-		arm.Score.add(onTest[it.Mail.key()] >= arm.Threshold, it.Yes)
+		scored.Score.add(onTest[it.Mail.key()] >= scored.Threshold, it.Yes)
 	}
-	return arm, nil
+	return scored, nil
 }
 
-// alertProbabilities asks about each mail, with its examples drawn from the tune half. An answer
-// with no usable probability for alert is malformed: read as 0, or as NaN, which passes no
-// threshold, it would score a silent no.
-func alertProbabilities(ctx context.Context, d Decider, sentence string, tune, mails []Marked) (map[string]float64, int, error) {
+// alertProbabilities asks about each mail, with its examples drawn from the tune half and its
+// arm text, when arm is set, on the judged mail alone: the examples stay as the reference shows
+// them, so the arm is the only difference. An answer with no usable probability for alert is
+// malformed: read as 0, or as NaN, which passes no threshold, it would score a silent no.
+func alertProbabilities(ctx context.Context, d Decider, sentence string, arm map[string]string, tune, mails []Marked) (map[string]float64, int, error) {
 	p := make(map[string]float64, len(mails))
 	tokens := 0
 	for _, it := range mails {
@@ -77,7 +116,11 @@ func alertProbabilities(ctx context.Context, d Decider, sentence string, tune, m
 		for i, e := range picked {
 			ex[i] = Example{Text: e.Text, Yes: e.Yes}
 		}
-		q, state := Ask(it.Ctx, it.Text, ex, sentence)
+		judged := it.Text
+		if arm != nil {
+			judged = WithArm(judged, arm[it.Mail.key()])
+		}
+		q, state := Ask(it.Ctx, judged, ex, sentence)
 		answer, err := d(ctx, state, q)
 		if err != nil {
 			return nil, 0, err
@@ -93,6 +136,10 @@ func alertProbabilities(ctx context.Context, d Decider, sentence string, tune, m
 }
 
 func (m ModelReport) writeText(w io.Writer) {
+	if m.Reads != nil {
+		writeByMark(w, "arm_empty", m.Reads.Empty)
+		writeByMark(w, "arm_errors", m.Reads.Errors)
+	}
 	for _, arm := range m.Arms {
 		_, _ = fmt.Fprintf(w, "%s_threshold: %.2f\n", arm.Name, arm.Threshold)
 		writeScore(w, arm.Name, arm.Score)

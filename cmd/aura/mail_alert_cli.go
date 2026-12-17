@@ -1,10 +1,11 @@
 // `aura mail-alert probe --identity=<uuid> [--window=200]` prints what Gofer's mail tools give on
 // one identity's mail (docs/superpowers/specs/2026-12-16-important-mail-alerts-design.md, "Calls
 // made"): counts, dates and yes/no answers. `aura mail-alert measure --identity=<uuid> --tag=<tag>
-// --from=<date> --to=<date> [--model [--sentence=<text>]]` scores the baseline on the mail the
-// operator tagged, and with --model the decision model's arms on the same halves. Neither prints a
-// sender, subject, address or message id: §5.5 keeps the mail where it is, and no developer reads
-// it to measure.
+// --from=<date> --to=<date> [--model [--sentence=<text>] [--arm=memory|documents]]` scores the
+// baseline on the mail the operator tagged, and with --model the decision model's arms on the same
+// halves, a context arm among them when asked. Neither prints a sender, subject, address, message
+// id, memory or document text: §5.5 keeps the mail where it is, and no developer reads it to
+// measure.
 package main
 
 import (
@@ -31,13 +32,14 @@ import (
 
 const (
 	mailAlertUsage = "usage: aura mail-alert probe --identity=<uuid> [--window=200]\n" +
-		"       aura mail-alert measure --identity=<uuid> --tag=<tag> --from=<YYYY-MM-DD> --to=<YYYY-MM-DD> [--model [--sentence=<text>]]"
+		"       aura mail-alert measure --identity=<uuid> --tag=<tag> --from=<YYYY-MM-DD> --to=<YYYY-MM-DD> [--model [--sentence=<text>] [--arm=memory|documents]]"
 	// mailAlertWindow is the count of newest inbox mails the measurement reads.
 	mailAlertWindow = 200
 	// mailAlertProbeTimeout bounds one verb: many reads, one sync, or a CRM lookup per mail.
 	mailAlertProbeTimeout = 5 * time.Minute
-	// mailAlertModelTimeout bounds measure --model: a body read per mail, then two decision calls
-	// per mail and arm, one after the other.
+	// mailAlertModelTimeout bounds measure --model: a body read per mail, then one decision call per
+	// mail and arm, one after the other, and with --arm one lookup per mail. Not measured: on the
+	// Task 2 window, about 240 scored mails and two arms, it allows 15 s a call on average.
 	mailAlertModelTimeout = 2 * time.Hour
 	// mailAlertDecideTimeout bounds one decision call.
 	mailAlertDecideTimeout = time.Minute
@@ -51,11 +53,15 @@ type mailCallerOpener func(ctx context.Context) (mailalert.Caller, func(), error
 // returned func closes what the route's key is read from.
 type deciderOpener func(ctx context.Context) (mailalert.Decider, func(), error)
 
-// mailAlertOpeners opens the `mail` session, the `crm` one that `measure` also needs, and the
-// decision route that `measure --model` asks.
+// armOpener opens the named context arm's lookup; the returned func closes what it reads from.
+type armOpener func(ctx context.Context, name string) (mailalert.ArmLookup, func(), error)
+
+// mailAlertOpeners opens the `mail` session, the `crm` one that `measure` also needs, the
+// decision route that `measure --model` asks, and the context arm of `--arm`.
 type mailAlertOpeners struct {
 	mail, crm mailCallerOpener
 	decide    deciderOpener
+	arm       armOpener
 }
 
 func runMailAlert(args []string) {
@@ -63,6 +69,7 @@ func runMailAlert(args []string) {
 		mail:   openMountCaller(mcpmanager.MailServerName),
 		crm:    openMountCaller(mcpmanager.CRMServerName),
 		decide: openDecider,
+		arm:    openMailAlertArm,
 	}
 	os.Exit(mailAlertMain(context.Background(), args, os.Stdout, os.Stderr, open))
 }
@@ -103,8 +110,9 @@ func mailAlertMain(ctx context.Context, args []string, out, errOut io.Writer, op
 	return 0
 }
 
-// measureMail prints the report. The decision route is read before any mail body is. A route that
-// cannot be read or is off, or a model arm that stopped, still prints the baseline, then exits 1.
+// measureMail prints the report. The decision route is read, and the context arm opened, before any
+// mail body is. A route that cannot be read or is off, or a model arm that stopped, still prints
+// the baseline, then exits 1; an arm that cannot be opened exits 1 before any decision call.
 func measureMail(ctx context.Context, caller mailalert.Caller, flags mailAlertFlags, open mailAlertOpeners, out, errOut io.Writer) int {
 	crmCaller, closeCRM, err := open.crm(ctx)
 	if err != nil {
@@ -127,6 +135,15 @@ func measureMail(ctx context.Context, caller mailalert.Caller, flags mailAlertFl
 		if closeRoute != nil {
 			defer closeRoute()
 		}
+	}
+	if req.Decide != nil && flags.arm != "" {
+		lookup, closeArm, err := open.arm(ctx, flags.arm)
+		if err != nil {
+			_, _ = fmt.Fprintf(errOut, "could not open the %s arm\n", flags.arm)
+			return 1
+		}
+		defer closeArm()
+		req.Arm = &mailalert.ArmSource{Name: flags.arm, Lookup: lookup}
 	}
 	report, err := mailalert.Measure(ctx, caller, mailalert.CRMSearcher{Caller: crmCaller}, req)
 	if err != nil {
@@ -166,15 +183,16 @@ func openDecider(ctx context.Context) (mailalert.Decider, func(), error) {
 }
 
 type mailAlertFlags struct {
-	identity, tag, sentence string
-	window                  int
-	from, to                time.Time
-	model                   bool
+	identity, tag, sentence, arm string
+	window                       int
+	from, to                     time.Time
+	model                        bool
 }
 
 // parseMailAlertFlags reads --identity, required, and per verb --window, a positive count of
 // mails (probe), or --tag and the dates --from and --to, the whole last day included, then
-// --model and its optional --sentence of at most mailalert.SentenceRunes characters (measure).
+// --model with its optional --sentence of at most mailalert.SentenceRunes characters and --arm,
+// memory or documents (measure).
 func parseMailAlertFlags(verb string, args []string) (mailAlertFlags, bool) {
 	var f mailAlertFlags
 	var from, to string
@@ -189,6 +207,7 @@ func parseMailAlertFlags(verb string, args []string) (mailAlertFlags, bool) {
 		set.StringVar(&to, "to", "", "")
 		set.BoolVar(&f.model, "model", false, "")
 		set.StringVar(&f.sentence, "sentence", "", "")
+		set.StringVar(&f.arm, "arm", "", "")
 	}
 	if err := set.Parse(args); err != nil || set.NArg() > 0 {
 		return mailAlertFlags{}, false
@@ -206,6 +225,9 @@ func parseMailAlertFlags(verb string, args []string) (mailAlertFlags, bool) {
 		return mailAlertFlags{}, false
 	}
 	if utf8.RuneCountInString(f.sentence) > mailalert.SentenceRunes || (f.sentence != "" && !f.model) {
+		return mailAlertFlags{}, false
+	}
+	if f.arm != "" && (!f.model || (f.arm != mailalert.ArmMemory && f.arm != mailalert.ArmDocuments)) {
 		return mailAlertFlags{}, false
 	}
 	f.from, f.to = start, end.Add(24*time.Hour-time.Nanosecond)

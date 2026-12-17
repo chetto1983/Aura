@@ -27,7 +27,11 @@ func neverOpened(t *testing.T) mailAlertOpeners {
 		t.Fatal("a usage error must not read the decision route")
 		return nil, nil, nil
 	}
-	return mailAlertOpeners{mail: never, crm: never, decide: noRoute}
+	noArm := func(context.Context, string) (mailalert.ArmLookup, func(), error) {
+		t.Fatal("a usage error must not open an arm")
+		return nil, nil, nil
+	}
+	return mailAlertOpeners{mail: never, crm: never, decide: noRoute, arm: noArm}
 }
 
 func TestMailAlertUsage(t *testing.T) {
@@ -46,6 +50,9 @@ func TestMailAlertUsage(t *testing.T) {
 		"probe with model": {"probe", "--identity=" + mailAlertIdentity, "--model"},
 		"sentence 301":     measureArgs("--model", "--sentence="+strings.Repeat("è", mailalert.SentenceRunes+1)),
 		"sentence alone":   measureArgs("--sentence=Avvisami per i clienti."),
+		"arm alone":        measureArgs("--arm=memory"),
+		"unknown arm":      measureArgs("--model", "--arm=crm"),
+		"probe with arm":   {"probe", "--identity=" + mailAlertIdentity, "--arm=memory"},
 	} {
 		var out, errOut bytes.Buffer
 		if code := mailAlertMain(context.Background(), args, &out, &errOut, neverOpened(t)); code != exitUsage {

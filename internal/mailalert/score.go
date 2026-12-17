@@ -111,12 +111,13 @@ type Report struct {
 
 // Request is one measurement: the window's inbox mail tagged Tag is the yes. With Decide set, the
 // decision model's arms run on the same halves as the baseline; Sentence is the user's own
-// criterion, empty for none.
+// criterion, empty for none, and Arm a context arm to measure, nil for none.
 type Request struct {
 	Tag      string
 	From, To time.Time
 	Decide   Decider
 	Sentence string
+	Arm      *ArmSource
 }
 
 const splitSeed = 20261216
@@ -155,7 +156,7 @@ func Measure(ctx context.Context, c Caller, crm CRM, req Request) (Report, error
 		r.Baseline.add(Baseline(it.Ctx), it.Yes)
 	}
 	if req.Decide != nil {
-		r.Model = runModel(ctx, req.Decide, req.Sentence, tune, test)
+		r.Model = runModel(ctx, req.Decide, req.Sentence, req.Arm, tune, test)
 	}
 	return r, nil
 }
@@ -217,28 +218,30 @@ func (r *Report) count(yes bool, x Context) {
 // read errors and the model arms print only when the model was asked.
 func (r Report) WriteText(w io.Writer) {
 	_, _ = fmt.Fprintf(w, "yes: %d\nno: %d\ngone: %d\n", r.Scored.Yes, r.Scored.No, r.Gone)
-	counts := []struct {
-		name    string
-		yes, no int
-	}{
-		{"list_skipped", r.ListSkipped.Yes, r.ListSkipped.No}, {"context_errors", r.ContextErrors.Yes, r.ContextErrors.No},
-		{"in_crm", r.ArmsYes.InCRM, r.ArmsNo.InCRM}, {"deal_hits", r.ArmsYes.DealHits, r.ArmsNo.DealHits},
-		{"wrote_before", r.ArmsYes.WroteBefore, r.ArmsNo.WroteBefore}, {"own_thread", r.ArmsYes.OwnThread, r.ArmsNo.OwnThread},
+	type count struct {
+		name string
+		by   ByMark
+	}
+	counts := []count{
+		{"list_skipped", r.ListSkipped}, {"context_errors", r.ContextErrors},
+		{"in_crm", ByMark{r.ArmsYes.InCRM, r.ArmsNo.InCRM}}, {"deal_hits", ByMark{r.ArmsYes.DealHits, r.ArmsNo.DealHits}},
+		{"wrote_before", ByMark{r.ArmsYes.WroteBefore, r.ArmsNo.WroteBefore}}, {"own_thread", ByMark{r.ArmsYes.OwnThread, r.ArmsNo.OwnThread}},
 	}
 	if r.Model != nil {
-		counts = append(counts, struct {
-			name    string
-			yes, no int
-		}{"read_errors", r.ReadErrors.Yes, r.ReadErrors.No})
+		counts = append(counts, count{"read_errors", r.ReadErrors})
 	}
-	for _, n := range counts {
-		_, _ = fmt.Fprintf(w, "%s_yes: %d\n%s_no: %d\n", n.name, n.yes, n.name, n.no)
+	for _, c := range counts {
+		writeByMark(w, c.name, c.by)
 	}
 	_, _ = fmt.Fprintf(w, "tune: %d\ntest: %d\n", r.Tune, r.Test)
 	writeScore(w, "baseline", r.Baseline)
 	if r.Model != nil {
 		r.Model.writeText(w)
 	}
+}
+
+func writeByMark(w io.Writer, name string, b ByMark) {
+	_, _ = fmt.Fprintf(w, "%s_yes: %d\n%s_no: %d\n", name, b.Yes, name, b.No)
 }
 
 func writeScore(w io.Writer, name string, s Score) {

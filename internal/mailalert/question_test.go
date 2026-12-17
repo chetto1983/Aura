@@ -88,7 +88,11 @@ func TestSweepPicksBestF05(t *testing.T) {
 	}
 }
 
-func TestExamplesPreferSameSenderAndNeverTest(t *testing.T) {
+// Only the tune half is passed to Examples, so a test mail cannot be one:
+// TestModelArmScoresBothArmsOnTheTestHalf owns that. Here the judged mail is also in the pool
+// under its own key with an older date, as a mail in both halves would be, so only the key
+// keeps it out: the strict-before filter alone would pick it as the newest same-sender mail.
+func TestExamplesPreferSameSenderAndNeverTheJudgedMail(t *testing.T) {
 	now := fixedNow()
 	var tune []Marked
 	for i, yes := range []bool{true, false, true} {
@@ -98,17 +102,18 @@ func TestExamplesPreferSameSenderAndNeverTest(t *testing.T) {
 		tune = append(tune, marked("o"+strconv.Itoa(i), "o"+strconv.Itoa(i)+"@other.it", false, now.Add(-time.Duration(i+1)*time.Hour)))
 	}
 	tune = append(tune, marked("d", "colleague@x.it", false, now.Add(-30*time.Hour)))
-	testMail := marked("t", "ada@x.it", true, now).Mail
 	m := marked("m", "ada@x.it", true, now).Mail
-	tune = append(tune, Marked{Mail: m, Yes: true})
+	earlierCopy := m
+	earlierCopy.Received = now.Add(-time.Minute)
+	tune = append(tune, Marked{Mail: m, Yes: true}, Marked{Mail: earlierCopy, Yes: true})
 	got := Examples(tune, m, exampleCount)
 	if len(got) != exampleCount {
 		t.Fatalf("got %d examples", len(got))
 	}
 	yes, no := 0, 0
 	for i, e := range got {
-		if e.Mail.key() == m.key() || e.Mail.key() == testMail.key() {
-			t.Fatalf("example %d is the judged or a test mail", i)
+		if e.Mail.key() == m.key() {
+			t.Fatalf("example %d is the judged mail", i)
 		}
 		if i < 3 && bareAddress(e.Mail.From) != "ada@x.it" {
 			t.Fatalf("example %d is not the same sender: %+v", i, got)
