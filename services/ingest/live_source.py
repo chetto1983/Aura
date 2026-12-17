@@ -15,6 +15,7 @@ covers whatever changed while the ingest was down.
 from __future__ import annotations
 
 import asyncio
+import functools
 import sys
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
@@ -56,6 +57,8 @@ class ChangeFeed:
         self._cursor = 0
         self._next_pass = 0.0
         self._pending: set[asyncio.Task[None]] = set()
+        # Keys whose change was dispatched and failed in processing: tried again at the next poll.
+        self._failed: set[str] = set()
         self._failing: type[Exception] | None = None
 
     def __aiter__(self) -> AsyncIterator[tuple[str, Any]]:
@@ -70,6 +73,8 @@ class ChangeFeed:
             finally:
                 for task in self._pending:
                     task.cancel()
+                self._pending.clear()
+                self._failed.clear()
                 await self._rows.close()
 
     async def _watch(self, subscriber: Any) -> None:
@@ -108,8 +113,25 @@ class ChangeFeed:
         except Exception as exc:  # the next pass runs it again
             self._log("after the full pass", exc)
 
+    async def _retry_failed(self, subscriber: Any) -> int:
+        """Dispatch again each key whose last change failed in processing, as the object is now.
+
+        One try per poll, so a key that always fails costs one extraction per poll and never
+        spins. It is dispatched as a put: no object means a delete, and an object put back since
+        is indexed instead of deleted again.
+        """
+        retried = 0
+        for key in sorted(self._failed):
+            self._failed.discard(key)  # put back by _processed if this try fails too
+            try:
+                retried += await self._apply(subscriber, Change(seq=self._cursor, op="put", key=key))
+            except Exception:
+                self._failed.add(key)
+                raise
+        return retried
+
     async def _apply_recorded(self, subscriber: Any) -> None:
-        applied = 0
+        applied = await self._retry_failed(subscriber)
         while True:
             batch = await self._rows.after(self._cursor, _BATCH)
             for change in batch:
@@ -134,13 +156,14 @@ class ChangeFeed:
             await asyncio.wait(self._pending, return_when=asyncio.FIRST_COMPLETED)
         task = asyncio.ensure_future(handle.ready())
         self._pending.add(task)
-        task.add_done_callback(self._processed)
+        task.add_done_callback(functools.partial(self._processed, change.key))
         return True
 
-    def _processed(self, task: asyncio.Task[None]) -> None:
+    def _processed(self, key: str, task: asyncio.Task[None]) -> None:
         self._pending.discard(task)
         if not task.cancelled() and task.exception() is not None:
-            # The memo keeps no result for a failed file, so the next full pass tries it again.
+            # The memo keeps no result for a failed file; the next poll tries it again.
+            self._failed.add(key)
             self._log("change not processed", task.exception())
 
     def _log(self, what: str, exc: BaseException) -> None:

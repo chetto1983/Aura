@@ -24,8 +24,9 @@ import {
 
 const live = process.env.AURA_E2E_LIVE_DOCUMENTS === '1';
 
-// The ingest scans the bucket every AURA_INGEST_INTERVAL_SEC, 60 s on the dev stack, so a file
-// operation reaches the index within one scan and its processing.
+// Aura records each file operation in aura.object_changes and the ingest's change feed applies it,
+// so it reaches the index within the change's processing; a full pass of the bucket every
+// AURA_INGEST_FULL_PASS_SEC (default 1800 s) catches whatever no row named.
 const INDEXED_WITHIN_MS = 90_000;
 
 interface Detail extends LiveRow {

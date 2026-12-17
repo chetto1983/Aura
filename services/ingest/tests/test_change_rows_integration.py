@@ -4,32 +4,46 @@ Rows are written the way Aura's writer writes them (internal/objectstore/changes
 transaction that sets app.current_identity, then pg_notify('aura_object_changes', <identity>).
 The two identities are made here and deleted at the end; the FK cascades their rows.
 
-Needs AURA_DB_URL (role aura_app) on a database migrated past 0174. Locally a missing one
-skips; under $CI it fails, so the job cannot go green without running this.
+Needs AURA_DB_URL (role aura_app) on a database migrated past 0174; see testenv.require_env.
 """
 
 import asyncio
 import contextlib
-import os
 import time
 import uuid
+from urllib.parse import quote
 
 import asyncpg
 import pytest
 
+from ingest import live_source
 from ingest.changes import CHANNEL, Change, ChangeRows
+from ingest.tests.testenv import require_env
 
 DAY_MS = 86_400_000
 
 
 @pytest.fixture
 def dsn():
-    value = os.environ.get("AURA_DB_URL", "")
-    if not value:
-        if os.environ.get("CI"):
-            pytest.fail("AURA_DB_URL is unset under CI: the change rows were never read")
-        pytest.skip("AURA_DB_URL is unset")
-    return value
+    return require_env("AURA_DB_URL")
+
+
+def _named(dsn, application_name):
+    """The same DSN, its sessions named so a test can find them in pg_stat_activity."""
+    return dsn + ("&" if "?" in dsn else "?") + "application_name=" + quote(application_name)
+
+
+async def _sessions(conn, application_name, expected=None):
+    """How many sessions carry the name; with `expected`, whether that is how many."""
+    count = await conn.fetchval("SELECT count(*) FROM pg_stat_activity WHERE application_name = $1", application_name)
+    return count if expected is None else count == expected
+
+
+async def _wait_for(condition, what, timeout_s=10.0):
+    deadline = time.monotonic() + timeout_s
+    while not await condition():
+        assert time.monotonic() < deadline, f"timed out waiting for {what}"
+        await asyncio.sleep(0.05)
 
 
 async def _record(conn, identity, event_name, key, queued_at_ms=None):
@@ -133,12 +147,14 @@ def test_prune_deletes_its_own_rows_older_than_seven_days(dsn):
 
 def test_a_dropped_connection_is_opened_again(dsn):
     async def body(conn, a, _b):
-        rows = ChangeRows(dsn, a, f"aura-{a}")
+        name = f"ingest-rows-{a}"
+        rows = ChangeRows(_named(dsn, name), a, f"aura-{a}")
         try:
             assert await rows.max_seq() == 0
             await rows.wait(0.1)
-            for victim in (rows._conn, rows._listener):
-                await conn.execute("SELECT pg_terminate_backend($1)", victim.get_server_pid())
+            assert await _sessions(conn, name) == 2, "the reader and the listener are connected"
+            await conn.execute(
+                "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name = $1", name)
             await asyncio.sleep(0.2)
             # The drop may surface once; the next query must connect again.
             with contextlib.suppress(asyncpg.PostgresError, asyncpg.InterfaceError, OSError):
@@ -153,5 +169,73 @@ def test_a_dropped_connection_is_opened_again(dsn):
             assert time.monotonic() - started < 10.0, "the listener was not opened again"
         finally:
             await rows.close()
+
+    asyncio.run(_with_identities(dsn, body))
+
+
+class _Dispatched:
+    async def ready(self):
+        return None
+
+
+class _Subscriber:
+    """The LiveMapSubscriber's end of the feed: what it was told to apply, and when it was ready."""
+
+    def __init__(self):
+        self.ready = asyncio.Event()
+        self.arrived = asyncio.Event()
+        self.applied: list[tuple] = []
+
+    async def update_all(self):
+        pass
+
+    async def mark_ready(self):
+        self.ready.set()
+
+    async def update(self, key, value):
+        return self._dispatch(("update", key, value))
+
+    async def delete(self, key):
+        return self._dispatch(("delete", key))
+
+    def _dispatch(self, call):
+        self.applied.append(call)
+        self.arrived.set()
+        return _Dispatched()
+
+
+def test_a_recorded_row_reaches_the_feed_through_the_real_listener(dsn):
+    """Aura's writer, Postgres, the real ChangeRows and the real feed: only the engine is a fake."""
+    async def body(conn, a, _b):
+        await _record(conn, a, "s3:ObjectCreated:Put", f"aura-{a}/notes/before.txt")  # the full pass's, not the feed's
+        name = f"ingest-feed-{a}"
+        subscriber = _Subscriber()
+
+        async def head_file(key, _relative):
+            return key
+
+        async def nothing():
+            return None
+
+        feed = live_source.ChangeFeed(
+            walker=None, rows=ChangeRows(_named(dsn, name), a, f"aura-{a}"), head_file=head_file,
+            included_key=lambda key: key, full_pass_s=1800.0, after_full_pass=nothing, live=True)
+        watching = asyncio.create_task(feed.watch(subscriber))
+        try:
+            await asyncio.wait_for(subscriber.ready.wait(), 10)
+            await _wait_for(lambda: _sessions(conn, name, 2), "the feed's reader and listener")
+
+            started = time.monotonic()
+            await _record(conn, a, "s3:ObjectCreated:Put", f"aura-{a}/notes/live.txt")
+            await asyncio.wait_for(subscriber.arrived.wait(), 10)
+            assert time.monotonic() - started < 10.0, "a recorded change waited for the 30 s poll"
+
+            subscriber.arrived.clear()
+            await _record(conn, a, "s3:ObjectRemoved:Delete", f"aura-{a}/notes/live.txt")
+            await asyncio.wait_for(subscriber.arrived.wait(), 10)
+            assert subscriber.applied == [("update", "notes/live.txt", "notes/live.txt"), ("delete", "notes/live.txt")]
+        finally:
+            watching.cancel()
+            await asyncio.gather(watching, return_exceptions=True)
 
     asyncio.run(_with_identities(dsn, body))

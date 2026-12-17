@@ -86,7 +86,8 @@ class Rows:
     async def wait(self, timeout_s):
         self.waits.append(timeout_s)
         self.clock.now += timeout_s
-        await asyncio.sleep(0)  # the dispatched changes run while the feed waits
+        for _ in range(3):  # the dispatched changes run, and their callbacks, while the feed waits
+            await asyncio.sleep(0)
         if len(self.waits) >= self.waits_before_stop:
             raise Stop
 
@@ -102,8 +103,10 @@ class Clock:
 
 
 def run_feed(answers, *, files=None, waits=1, full_pass_s=1800.0, head_file=None, live=True,
-             processing=processed_at_once):
-    """Watch until the `waits`-th wait; the calls every fake saw, in order, and the rows."""
+             processing=processed_at_once, pending_after=None):
+    """Watch until the `waits`-th wait; the calls every fake saw, in order, and the rows.
+
+    `pending_after` collects what the feed still holds the moment its watch ends."""
     calls: list[tuple] = []
     clock = Clock()
     rows = Rows(calls, clock, answers, waits)
@@ -120,9 +123,17 @@ def run_feed(answers, *, files=None, waits=1, full_pass_s=1800.0, head_file=None
         included_key=functools.partial(source.included_key, fake_s3.config()),
         full_pass_s=full_pass_s, after_full_pass=after_full_pass, live=live, clock=clock,
     )
+
+    async def watch():
+        try:
+            await feed.watch(Subscriber(calls, processing))
+        finally:
+            if pending_after is not None:
+                pending_after.append(set(feed._pending))
+
     # The real mark_ready ends a catch-up run by cancelling it; the fake one returns.
     with pytest.raises(Stop) if live else contextlib.nullcontext():
-        asyncio.run(feed.watch(Subscriber(calls, processing)))
+        asyncio.run(watch())
     return calls, rows
 
 
@@ -270,6 +281,66 @@ def test_a_change_that_fails_processing_is_logged_by_type(capsys):
     assert "change not processed: RuntimeError" in err
     assert "notes/a.txt" not in err, "a key is never logged"
     assert [call for call in calls if call[0] == "after"] == [("after", START), ("after", 5)]
+
+
+def test_a_change_that_failed_processing_is_tried_again_at_the_next_poll():
+    attempts = []
+
+    async def processing(key):
+        attempts.append(key)
+        if len(attempts) == 1:
+            raise RuntimeError("extract failed")
+
+    calls, _ = run_feed([[Change(5, "delete", "a.txt")], [], []], processing=processing, waits=3)
+
+    assert applied(calls) == [("delete", "a.txt"), ("delete", "a.txt")], (
+        "the failed key is dispatched again by the poll after it failed, and once it succeeded not again")
+    assert attempts == ["a.txt", "a.txt"]
+
+
+def failing_once():
+    attempts = []
+
+    async def processing(key):
+        attempts.append(key)
+        if len(attempts) == 1:
+            raise RuntimeError("extract failed")
+
+    return processing
+
+
+def test_a_retry_follows_the_object_as_it_is_now():
+    # The delete failed and the object is still gone: deleted again.
+    calls, _ = run_feed([[Change(5, "delete", "a.txt")], []], processing=failing_once(), waits=2)
+    assert applied(calls) == [("delete", "a.txt"), ("delete", "a.txt")]
+
+    # The delete failed and the object was put back before the retry: indexed, not deleted again.
+    calls, _ = run_feed([[Change(5, "delete", "a.txt")], []], processing=failing_once(), waits=2,
+                        files={"a.txt": FILE})
+    assert applied(calls) == [("delete", "a.txt"), ("update", "a.txt", FILE)]
+
+
+def test_a_change_that_keeps_failing_waits_for_the_poll_and_does_not_spin(capsys):
+    async def processing(_key):
+        raise RuntimeError("extract failed")
+
+    calls, rows = run_feed([[Change(5, "delete", "a.txt")]], processing=processing, waits=4)
+
+    assert len(applied(calls)) == 4, "one try per poll: the first dispatch, then one retry at each later poll"
+    assert len(rows.waits) == 4
+    assert "a.txt" not in capsys.readouterr().err
+
+
+def test_dispatched_changes_are_forgotten_when_the_feed_is_cancelled():
+    release = asyncio.Event()
+
+    async def processing(_key):
+        await release.wait()
+
+    pending_after = []
+    run_feed([[Change(5, "delete", "slow.pdf")]], processing=processing, pending_after=pending_after)
+
+    assert pending_after == [set()], "a task cancelled with the feed is not kept"
 
 
 def test_the_same_read_failure_is_logged_once(capsys):

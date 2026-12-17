@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # The ingest sidecar's image contract.
 #
-# It asserts the four capabilities the pipeline cannot run without, because each
+# It asserts the capabilities the pipeline cannot run without, because each
 # of them fails QUIETLY rather than loudly when absent:
 #
-#   - cocoindex with auto_refresh, which is the only way a non-live source becomes
-#     live (`cocoindex update -L` on such a source prints "Watching for changes"
-#     and exits 0 while watching nothing).
+#   - the change feed's three imports: cocoindex's LiveMapView and connectorkits
+#     (the feed is a LiveMapView; amazon_s3 has no live mode, so `cocoindex update -L`
+#     on the bare connector prints "Watching for changes" and exits 0 while watching
+#     nothing) and asyncpg (the feed reads aura.object_changes with it; without it
+#     ingest.changes fails to import only when a live ingest starts).
 #   - cocoindex.connectors.amazon_s3 actually importable. A bare `cocoindex==1.0.19`
 #     pin raises ImportError ("aiobotocore is required ... install cocoindex[amazon_s3]")
 #     with no earlier symptom -- the image builds clean, and the failure only
@@ -33,10 +35,14 @@ cocoindex_pin="$(sed -n 's/^cocoindex\[[^]]*\]==\([0-9][0-9.]*\)$/\1/p' "$requir
 # bare `docker run <img> python -c …` APPENDS to it instead of replacing it.
 docker run --rm -e COCOINDEX_PIN="$cocoindex_pin" --entrypoint python "$img" -c "
 import os, sys
-import cocoindex, iscc_tika
+import cocoindex, iscc_tika, asyncpg
 from cocoindex.connectors import amazon_s3
+from cocoindex.connectorkits import SingleWatcherGuard
+from ingest import changes, live_source
 assert cocoindex.__version__ == os.environ['COCOINDEX_PIN'], (cocoindex.__version__, os.environ['COCOINDEX_PIN'])
-assert 'auto_refresh' in cocoindex.__all__, 'auto_refresh missing from the public API'
+assert 'LiveMapView' in cocoindex.__all__, 'LiveMapView missing from the public API: the change feed cannot mount'
+assert SingleWatcherGuard and asyncpg.connect, 'change feed dependencies missing'
+assert callable(live_source.ChangeFeed.watch) and changes.ChangeRows, 'ingest change feed missing from the image'
 assert 'extractous' not in sys.modules, 'extractous must not be importable beside iscc-tika'
 assert amazon_s3.list_objects, 'amazon_s3 connector did not import cleanly'
 print('python ok: cocoindex', cocoindex.__version__)

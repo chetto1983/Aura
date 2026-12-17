@@ -3,6 +3,10 @@
 Between changes CocoIndex keeps yielding the same counts, and each snapshot was one
 ArcadeDB write; on the lab VM that write timed out under load. The row says where the
 reconciler is now, so a repeat of what it already says carries nothing.
+
+The remembered state is per process. A status row that someone else recreates or empties is
+not rewritten until the counts next change, and a restart writes once. Because of that,
+observed_at in the row means "when the status last changed", not "when it was last polled".
 """
 
 from collections.abc import Callable

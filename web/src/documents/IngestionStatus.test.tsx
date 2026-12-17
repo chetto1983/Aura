@@ -19,6 +19,6 @@ it('describes active work despite ready and keeps raw component counters in a cl
   expect(screen.getByText('Indexing documents')).toBeTruthy();
   expect(screen.getByText('Reported indexing issues: 2')).toBeTruthy();
   expect(container.querySelector('details')?.open).toBe(false);
-  expect(screen.queryByText(/Last observation: 2026-10-22T/)).toBeNull();
+  expect(screen.queryByText(/Last change: 2026-10-22T/)).toBeNull();
   expect(container.textContent).not.toContain('failed files');
 });

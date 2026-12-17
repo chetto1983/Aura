@@ -3,7 +3,7 @@
 # minutes instead of waiting for CI and the edge image; the push happens once, when every task
 # of the plan is done (operator, 2026-12-16).
 #
-#   scripts/lab_vm_deploy.sh aura|ingest|all      (run in WSL, from any directory)
+#   bash scripts/lab_vm_deploy.sh aura|ingest|all      (run in WSL; the script is not executable)
 #
 # aura    rebuilds cmd/aura, runs the migrations with it (aura-migrate), restarts aura.
 # ingest  rebuilds cmd/aura-ingest-supervisor and copies services/ingest, restarts aura-ingest.

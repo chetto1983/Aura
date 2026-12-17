@@ -19,6 +19,7 @@ literal failed in the PDF parser. They are plain text, and _read_text reads them
 
 import codecs
 import contextlib
+import hashlib
 import pathlib
 import subprocess
 import tempfile
@@ -146,3 +147,18 @@ def extract_text(path: str) -> str:
         if "true" in metadata.get("X-TIKA:EXCEPTION:write_limit_reached", []):
             raise RuntimeError(f"document text extraction truncated at its write limit: {path}")
         return text
+
+
+def text_fingerprint(text: str) -> str:
+    """The extracted text's hash, and EMPTY when there is no text.
+
+    Hashing nothing is not evidence that two files say the same thing, and every file
+    routed away from text extraction has none: a spreadsheet is answered from its card, its
+    rows and the file itself, so media.index_text returns "" for all of them. Hashed anyway,
+    all of them carry sha256("") = e3b0c442... -- measured 2026-09-09 on the live corpus,
+    four unrelated .xlsx did -- and retrieval, which collapses documents that share this
+    hash, would have shown one spreadsheet in place of every other.
+    """
+    if not text:
+        return ""
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()

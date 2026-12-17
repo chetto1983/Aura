@@ -81,7 +81,7 @@ export const workspaceEn = {
   status: 'Pipeline: {{status}}',
   components:
     '{{active}} active · {{finished}} finished · {{errors}} errors (work components, not files)',
-  observed: 'Last observation: {{time}}',
+  observed: 'Last change: {{time}}',
   processingHint:
     'A stored file becomes searchable when its exact source appears in the index. Pipeline errors cannot be assigned to individual uploads.',
   saveView: 'Save this view',
@@ -188,7 +188,7 @@ export const workspaceIt = {
   status: 'Pipeline: {{status}}',
   components:
     '{{active}} attivi · {{finished}} completati · {{errors}} errori (componenti, non file)',
-  observed: 'Ultima osservazione: {{time}}',
+  observed: 'Ultimo cambiamento: {{time}}',
   processingHint:
     'Un file salvato è ricercabile quando la sua fonte esatta compare nell’indice. Gli errori della pipeline non identificano singoli caricamenti.',
   saveView: 'Salva questa vista',

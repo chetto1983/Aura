@@ -18,7 +18,6 @@ import hashlib
 import json
 import os
 import pathlib
-import re
 import subprocess
 import sys
 import tempfile
@@ -26,7 +25,20 @@ import tempfile
 import cocoindex as coco
 from cocoindex.connectors import amazon_s3, neo4j
 
-from ingest import arcade, changes, chunk, embed, extract, identity, live_source, media, outline, rows, source
+from ingest import (
+    arcade,
+    changes,
+    chunk,
+    embed,
+    extract,
+    file_names,
+    identity,
+    live_source,
+    media,
+    outline,
+    rows,
+    source,
+)
 from ingest.status_dedup import OnChange
 
 ARCADE_HTTP = os.environ.get("ARCADE_HTTP", "http://aura-arcadedb:2480")
@@ -125,32 +137,6 @@ class Passage:
     embed_space: str
 
 
-def _name_words(file_name: str) -> str:
-    """The name as written plus its non-alphanumeric runs split, for the full-text index."""
-    return file_name + " " + re.sub(r"[^0-9A-Za-z]+", " ", file_name)
-
-
-def _card_name(file_name: str, converted_path: str) -> str:
-    """The real stem under the extension filecard will actually parse.
-
-    The name filecard is given does TWO jobs and both have to be served here.
-
-    It ROUTES: Request.ext() prefers FileName over Path, so carding a converted .ods under
-    the name "x.ods" falls through to "file, 12 KB" -- the conversion happens and is then
-    thrown away. MEASURED: 12/12 fixture formats card structurally when the CONVERTED
-    extension is used, against 4/12 before.
-
-    And it is DISPLAYED: the card opens with this name, that first line is indexed, and the
-    agent reads it back. Passing the converted temp file's whole basename served the routing
-    and lost the name -- measured 2026-08-16, a chat attachment carded as "tmptq9teunw.pdf"
-    while the file_name stored beside it was already correct.
-
-    LibreOffice keeps the stem, so this only ever changes the extension, which is an honest
-    statement of what was parsed. source_key on the row still carries the true original key.
-    """
-    return pathlib.PurePosixPath(file_name).stem + pathlib.PurePosixPath(converted_path).suffix
-
-
 @dataclasses.dataclass(frozen=True, slots=True)
 class Card:
     """filecard's two renderings of one file, the card a reader opens and its description, and
@@ -232,21 +218,6 @@ async def process_chunk(
     ))
 
 
-def _text_fingerprint(text: str) -> str:
-    """The extracted text's hash, and EMPTY when there is no text.
-
-    Hashing nothing is not evidence that two files say the same thing, and every file
-    routed away from text extraction has none: a spreadsheet is answered from its card, its
-    rows and the file itself, so media.index_text returns "" for all of them. Hashed anyway,
-    all of them carry sha256("") = e3b0c442... -- measured 2026-09-09 on the live corpus,
-    four unrelated .xlsx did -- and retrieval, which collapses documents that share this
-    hash, would have shown one spreadsheet in place of every other.
-    """
-    if not text:
-        return ""
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
-
-
 @dataclasses.dataclass(frozen=True, slots=True)
 class Extracted:
     """What one file says: its text, its card, the card's description, where its sections start
@@ -296,7 +267,7 @@ def _extract(content: bytes, suffix: str, file_name: str, content_type: str | No
             # existing after it. A document with no usable outline yields no anchors and
             # every chunk keeps the empty heading_path it has today.
             anchors = outline.anchors_in(text, outline.titles_of(ready))
-            card = _card(ready, _card_name(file_name, ready))
+            card = _card(ready, file_names.card_name(file_name, ready))
     return Extracted(text=text, card=card.text, description=card.description, anchors=list(anchors),
                      rows=card.rows, header=card.header)
 
@@ -359,9 +330,9 @@ async def index_object(
         source_kind=source_kind,
         source_key=key,
         file_name=file_name,
-        file_name_words=_name_words(file_name),
+        file_name_words=file_names.name_words(file_name),
         raw_sha256=raw_sha256,
-        normalized_text_sha256=_text_fingerprint(extracted.text),
+        normalized_text_sha256=extract.text_fingerprint(extracted.text),
         size_bytes=len(content),
         passage_count=len(pieces),
         card=extracted.card,
@@ -532,7 +503,7 @@ def _publish_status(snapshot: coco.UpdateSnapshot) -> None:
     """
     total = snapshot.stats.total
     status = getattr(snapshot.status, "value", str(snapshot.status))
-    counts = tuple(getattr(total, f"num_{n}", 0) for n in ("in_progress", "finished", "errors"))
+    in_progress, finished, errors = (getattr(total, f"num_{n}", 0) for n in ("in_progress", "finished", "errors"))
 
     def write() -> None:
         arcade.record_status(
@@ -542,13 +513,13 @@ def _publish_status(snapshot: coco.UpdateSnapshot) -> None:
             _S3_CONFIG.identity_id,
             status,
             observed_at=datetime.datetime.now(datetime.UTC).isoformat(),
-            in_progress=counts[0],
-            finished=counts[1],
-            errors=counts[2],
+            in_progress=in_progress,
+            finished=finished,
+            errors=errors,
         )
 
     try:
-        _status_gate.publish((status, *counts), write)
+        _status_gate.publish((status, in_progress, finished, errors), write)
     except Exception as exc:  # see the docstring
         print(f"ingest status not published: {exc}", file=sys.stderr, flush=True)
 
