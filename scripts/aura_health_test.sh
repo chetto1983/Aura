@@ -36,20 +36,25 @@ docker() {
     *) fail "unknown answer ${ANSWERS[$((n - 1))]}" ;;
   esac
 }
-# The clock moves only when the wait sleeps, so a case's elapsed time is exact.
-sleep() { SECONDS=$((SECONDS + $1)); }
+# The wait reads its clock from SECONDS, so a sleep moves SECONDS forward. A case's elapsed time
+# is the sum of its sleeps: SECONDS itself also follows the wall clock, and on a slow runner it
+# crossed one more second than the wait slept (CI, 2026-12-17: 16 s for 15 s of sleeps).
+sleep() {
+  slept=$((slept + $1))
+  SECONDS=$((SECONDS + $1))
+}
 polls() { wc -l <"$attempts"; }
 # wait_case <timeout> <answer>...: runs the wait, leaving its status, output and elapsed time.
 wait_case() {
-  local timeout="$1" start
+  local timeout="$1"
   shift
   ANSWERS=("$@")
   : >"$attempts"
   SECONDS=0
-  start=$SECONDS
+  slept=0
   status=0
   wait_aura_ready "$timeout" >"$fixture/out" 2>"$fixture/err" || status=$?
-  elapsed=$((SECONDS - start))
+  elapsed=$slept
 }
 
 wait_case 30 ready
