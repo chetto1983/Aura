@@ -1,7 +1,8 @@
 // `aura mail-alert probe --identity=<uuid> [--window=200]` prints what Gofer's mail tools give on
 // one identity's mail (docs/superpowers/specs/2026-12-16-important-mail-alerts-design.md, "Calls
 // made"): counts, dates and yes/no answers. `aura mail-alert measure --identity=<uuid> --tag=<tag>
-// --from=<date> --to=<date>` scores the baseline on the mail the operator tagged. Neither prints a
+// --from=<date> --to=<date> [--model [--sentence=<text>]]` scores the baseline on the mail the
+// operator tagged, and with --model the decision model's arms on the same halves. Neither prints a
 // sender, subject, address or message id: §5.5 keeps the mail where it is, and no developer reads
 // it to measure.
 package main
@@ -9,42 +10,59 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/chetto1983/aura/internal/decide"
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/mailalert"
 	"github.com/chetto1983/aura/internal/mcp"
 	mcpmanager "github.com/chetto1983/aura/internal/mcp/manager"
+	"github.com/chetto1983/aura/internal/settings"
 )
 
 const (
 	mailAlertUsage = "usage: aura mail-alert probe --identity=<uuid> [--window=200]\n" +
-		"       aura mail-alert measure --identity=<uuid> --tag=<tag> --from=<YYYY-MM-DD> --to=<YYYY-MM-DD>"
+		"       aura mail-alert measure --identity=<uuid> --tag=<tag> --from=<YYYY-MM-DD> --to=<YYYY-MM-DD> [--model [--sentence=<text>]]"
 	// mailAlertWindow is the count of newest inbox mails the measurement reads.
 	mailAlertWindow = 200
 	// mailAlertProbeTimeout bounds one verb: many reads, one sync, or a CRM lookup per mail.
 	mailAlertProbeTimeout = 5 * time.Minute
-	mailAlertDateLayout   = "2006-01-02"
+	// mailAlertModelTimeout bounds measure --model: a body read per mail, then two decision calls
+	// per mail and arm, one after the other.
+	mailAlertModelTimeout = 2 * time.Hour
+	// mailAlertDecideTimeout bounds one decision call.
+	mailAlertDecideTimeout = time.Minute
+	mailAlertDateLayout    = "2006-01-02"
 )
 
 // mailCallerOpener opens the identity's session on one mount; the returned func closes it.
 type mailCallerOpener func(ctx context.Context) (mailalert.Caller, func(), error)
 
-// mailAlertOpeners opens the `mail` session, and the `crm` one that `measure` also needs.
-type mailAlertOpeners struct{ mail, crm mailCallerOpener }
+// deciderOpener reads the decision model's route; a route that is off is a nil Decider. The
+// returned func closes what the route's key is read from.
+type deciderOpener func(ctx context.Context) (mailalert.Decider, func(), error)
+
+// mailAlertOpeners opens the `mail` session, the `crm` one that `measure` also needs, and the
+// decision route that `measure --model` asks.
+type mailAlertOpeners struct {
+	mail, crm mailCallerOpener
+	decide    deciderOpener
+}
 
 func runMailAlert(args []string) {
 	open := mailAlertOpeners{
-		mail: openMountCaller(mcpmanager.MailServerName),
-		crm:  openMountCaller(mcpmanager.CRMServerName),
+		mail:   openMountCaller(mcpmanager.MailServerName),
+		crm:    openMountCaller(mcpmanager.CRMServerName),
+		decide: openDecider,
 	}
 	os.Exit(mailAlertMain(context.Background(), args, os.Stdout, os.Stderr, open))
 }
@@ -61,7 +79,11 @@ func mailAlertMain(ctx context.Context, args []string, out, errOut io.Writer, op
 		_, _ = fmt.Fprintln(errOut, mailAlertUsage)
 		return exitUsage
 	}
-	ctx, cancel := context.WithTimeout(identityctx.WithIdentityID(ctx, flags.identity), mailAlertProbeTimeout)
+	timeout := mailAlertProbeTimeout
+	if flags.model {
+		timeout = mailAlertModelTimeout
+	}
+	ctx, cancel := context.WithTimeout(identityctx.WithIdentityID(ctx, flags.identity), timeout)
 	defer cancel()
 	caller, closeSession, err := open.mail(ctx)
 	if err != nil {
@@ -70,7 +92,7 @@ func mailAlertMain(ctx context.Context, args []string, out, errOut io.Writer, op
 	}
 	defer closeSession()
 	if verb == "measure" {
-		return measureMail(ctx, caller, flags, open.crm, out, errOut)
+		return measureMail(ctx, caller, flags, open, out, errOut)
 	}
 	probe, err := mailalert.RunProbe(ctx, caller, time.Now().UTC(), flags.window)
 	if err != nil {
@@ -81,30 +103,72 @@ func mailAlertMain(ctx context.Context, args []string, out, errOut io.Writer, op
 	return 0
 }
 
-func measureMail(ctx context.Context, caller mailalert.Caller, flags mailAlertFlags, openCRM mailCallerOpener, out, errOut io.Writer) int {
-	crmCaller, closeCRM, err := openCRM(ctx)
+// measureMail prints the report. The decision route is read before any mail body is, and a route
+// that is off or a model arm that stopped still prints the baseline, then exits 1.
+func measureMail(ctx context.Context, caller mailalert.Caller, flags mailAlertFlags, open mailAlertOpeners, out, errOut io.Writer) int {
+	crmCaller, closeCRM, err := open.crm(ctx)
 	if err != nil {
 		_, _ = fmt.Fprintln(errOut, "could not open the crm session")
 		return 1
 	}
 	defer closeCRM()
-	report, err := mailalert.Measure(ctx, caller, mailalert.CRMSearcher{Caller: crmCaller}, flags.tag, flags.from, flags.to)
+	req := mailalert.Request{Tag: flags.tag, From: flags.from, To: flags.to, Sentence: flags.sentence}
+	if flags.model {
+		decider, closeRoute, err := open.decide(ctx)
+		if err != nil {
+			_, _ = fmt.Fprintln(errOut, "could not read the decision route")
+			return 1
+		}
+		defer closeRoute()
+		req.Decide = decider
+	}
+	report, err := mailalert.Measure(ctx, caller, mailalert.CRMSearcher{Caller: crmCaller}, req)
 	if err != nil {
 		_, _ = fmt.Fprintln(errOut, err)
 		return 1
 	}
 	report.WriteText(out)
+	switch {
+	case flags.model && req.Decide == nil:
+		_, _ = fmt.Fprintln(out, "model_stopped: no_route")
+		return 1
+	case report.Model != nil && report.Model.Stopped != "":
+		return 1
+	}
 	return 0
 }
 
+// openDecider reads the route once for the run, as the mail watch reads it per tick
+// (pimDecider): the settings store stays open because a hosted route reads its key per call.
+func openDecider(ctx context.Context) (mailalert.Decider, func(), error) {
+	store, closeStore, why := settingsListerForCLI(ctx)
+	if store == nil {
+		return nil, nil, fmt.Errorf("decision route: %s", why)
+	}
+	route, err := settings.DecideRoute(ctx, store, bootDecideLookup)
+	if err != nil {
+		closeStore()
+		return nil, nil, err
+	}
+	if route.Off() || route.BaseURL == "" {
+		return nil, closeStore, nil
+	}
+	client := decide.Client{HTTP: &http.Client{Timeout: mailAlertDecideTimeout}}
+	return func(ctx context.Context, state string, q decide.Question) (decide.Answer, error) {
+		return client.Choose(ctx, route, state, q)
+	}, closeStore, nil
+}
+
 type mailAlertFlags struct {
-	identity, tag string
-	window        int
-	from, to      time.Time
+	identity, tag, sentence string
+	window                  int
+	from, to                time.Time
+	model                   bool
 }
 
 // parseMailAlertFlags reads --identity, required, and per verb --window, a positive count of
-// mails (probe), or --tag and the dates --from and --to, the whole last day included (measure).
+// mails (probe), or --tag and the dates --from and --to, the whole last day included, then
+// --model and its optional --sentence of at most mailalert.SentenceRunes characters (measure).
 func parseMailAlertFlags(verb string, args []string) (mailAlertFlags, bool) {
 	var f mailAlertFlags
 	var from, to string
@@ -117,11 +181,13 @@ func parseMailAlertFlags(verb string, args []string) (mailAlertFlags, bool) {
 		set.StringVar(&f.tag, "tag", "", "")
 		set.StringVar(&from, "from", "", "")
 		set.StringVar(&to, "to", "", "")
+		set.BoolVar(&f.model, "model", false, "")
+		set.StringVar(&f.sentence, "sentence", "", "")
 	}
 	if err := set.Parse(args); err != nil || set.NArg() > 0 {
 		return mailAlertFlags{}, false
 	}
-	f.identity, f.tag = strings.TrimSpace(f.identity), strings.TrimSpace(f.tag)
+	f.identity, f.tag, f.sentence = strings.TrimSpace(f.identity), strings.TrimSpace(f.tag), strings.TrimSpace(f.sentence)
 	if f.identity == "" {
 		return mailAlertFlags{}, false
 	}
@@ -131,6 +197,9 @@ func parseMailAlertFlags(verb string, args []string) (mailAlertFlags, bool) {
 	start, errFrom := time.Parse(mailAlertDateLayout, from)
 	end, errTo := time.Parse(mailAlertDateLayout, to)
 	if f.tag == "" || errFrom != nil || errTo != nil || end.Before(start) {
+		return mailAlertFlags{}, false
+	}
+	if utf8.RuneCountInString(f.sentence) > mailalert.SentenceRunes || (f.sentence != "" && !f.model) {
 		return mailAlertFlags{}, false
 	}
 	f.from, f.to = start, end.Add(24*time.Hour-time.Nanosecond)
@@ -146,16 +215,9 @@ type sessionCaller struct {
 // Call answers with the tool's text when that is a JSON object, else with its structured content,
 // as the cockpit's CRM routes read an answer (agui crmBody): a server may send either.
 func (s sessionCaller) Call(ctx context.Context, tool string, args map[string]any) (string, error) {
-	if identityctx.IdentityID(ctx) == "" {
-		return "", errors.New("the call has no identity to scope to")
-	}
-	res, err := s.session.CallTool(ctx, &sdkmcp.CallToolParams{Name: tool, Arguments: args})
+	payload, err := callSessionPayload(ctx, s.session, s.server, tool, args)
 	if err != nil {
 		return "", err
-	}
-	payload, isErr := mcp.DecodeToolPayload(res)
-	if isErr {
-		return "", mcp.DecodeToolCallError(s.server, tool, payload.Text)
 	}
 	return jsonAnswer(payload), nil
 }

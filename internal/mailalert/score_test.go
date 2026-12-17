@@ -59,35 +59,84 @@ func measureWorld(now time.Time) *fakeGofer {
 	return g
 }
 
+func lastDay(now time.Time) Request {
+	return Request{Tag: "avviso", From: now.Add(-24 * time.Hour), To: now}
+}
+
 func TestMeasureCountsGoneMailApart(t *testing.T) {
 	now := fixedNow()
 	crm := &fakeCRM{known: map[string][2]bool{"ada@x.it": {true, false}}}
-	r, err := Measure(context.Background(), measureWorld(now), crm, "avviso", now.Add(-24*time.Hour), now)
+	r, err := Measure(context.Background(), measureWorld(now), crm, lastDay(now))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r.Yes != 2 || r.No != 2 || r.Gone != 1 || r.ArmsNo.List != 1 || r.ArmsYes.List != 0 || r.ArmsYes.InCRM != 1 || r.ArmsNo.InCRM != 0 {
+	if r.Scored.Yes != 2 || r.Scored.No != 1 || r.Gone != 1 || r.ListSkipped.No != 1 || r.ListSkipped.Yes != 0 || r.ArmsYes.InCRM != 1 || r.ArmsNo.InCRM != 0 {
 		t.Fatalf("report %+v", r)
 	}
-	if got := r.Baseline.TP + r.Baseline.FP + r.Baseline.FN + r.Baseline.TN; got != r.Test || r.Tune+r.Test != 4 {
+	if got := r.Baseline.TP + r.Baseline.FP + r.Baseline.FN + r.Baseline.TN; got != r.Test || r.Tune+r.Test != 3 {
 		t.Fatalf("report %+v", r)
+	}
+}
+
+func TestMeasureSkipsListMailBeforeEveryArm(t *testing.T) {
+	now := fixedNow()
+	g := modelWorld(now, 6)
+	g.inbox["a1"][0]["list_id"] = "<news.x.it>"
+	g.inbox["a1"][1]["list_id"] = "<news.x.it>"
+	crm := &fakeCRM{}
+	d := &fakeDecider{}
+	req := lastDay(now)
+	req.Decide = d.decide
+	r, err := Measure(context.Background(), g, crm, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.ListSkipped.Yes != 1 || r.ListSkipped.No != 1 || r.Scored.Yes+r.Scored.No != 4 || r.Tune+r.Test != 4 {
+		t.Fatalf("report %+v", r)
+	}
+	for _, address := range crm.seen {
+		if address == "p0@x.it" || address == "p1@x.it" {
+			t.Fatalf("a list sender reached the CRM: %v", crm.seen)
+		}
+	}
+	for _, state := range d.states {
+		if strings.Contains(state, "subject-0 ") || strings.Contains(state, "subject-1 ") {
+			t.Fatalf("a list mail reached the model: %q", state)
+		}
+	}
+}
+
+func TestMeasureCountsReadFailuresApart(t *testing.T) {
+	now := fixedNow()
+	g := modelWorld(now, 4)
+	g.failRead = true
+	d := &fakeDecider{}
+	req := lastDay(now)
+	req.Decide = d.decide
+	r, err := Measure(context.Background(), g, &fakeCRM{}, req)
+	if err != nil || r.ReadErrors.Yes != 2 || r.ReadErrors.No != 2 || r.Tune+r.Test != 0 || d.calls != 0 {
+		t.Fatalf("report %+v, calls %d, err %v", r, d.calls, err)
+	}
+	baselineOnly, err := Measure(context.Background(), g, &fakeCRM{}, lastDay(now))
+	if err != nil || baselineOnly.ReadErrors.Yes+baselineOnly.ReadErrors.No != 0 || baselineOnly.Tune+baselineOnly.Test != 4 {
+		t.Fatalf("without the model no text is read: %+v, %v", baselineOnly, err)
 	}
 }
 
 func TestMeasureEdges(t *testing.T) {
 	now := fixedNow()
 	window := func(g *fakeGofer) (Report, error) {
-		return Measure(context.Background(), g, &fakeCRM{}, "avviso", now.Add(-24*time.Hour), now)
+		return Measure(context.Background(), g, &fakeCRM{}, lastDay(now))
 	}
 	empty := twoAccounts()
-	if r, err := window(empty); err != nil || r.Yes+r.No+r.Gone != 0 || r.Test != 0 {
+	if r, err := window(empty); err != nil || r.Scored.Yes+r.Scored.No+r.Gone != 0 || r.Test != 0 {
 		t.Fatalf("empty window: %+v, %v", r, err)
 	}
 	noYes := measureWorld(now)
 	for _, m := range noYes.all {
 		delete(m, "tags")
 	}
-	if r, err := window(noYes); err != nil || r.Yes != 0 || r.Baseline.F05() != 0 {
+	if r, err := window(noYes); err != nil || r.Scored.Yes != 0 || r.Baseline.F05() != 0 {
 		t.Fatalf("no yes: %+v, %v", r, err)
 	}
 	failing := measureWorld(now)
@@ -96,8 +145,8 @@ func TestMeasureEdges(t *testing.T) {
 		t.Fatalf("every account failing: %v", err)
 	}
 	crmDown := measureWorld(now)
-	r, err := Measure(context.Background(), crmDown, &fakeCRM{err: context.DeadlineExceeded}, "avviso", now.Add(-24*time.Hour), now)
-	if err != nil || r.ErrorsYes != 2 || r.ErrorsNo != 2 || r.Yes+r.No != 0 {
+	r, err := Measure(context.Background(), crmDown, &fakeCRM{err: context.DeadlineExceeded}, lastDay(now))
+	if err != nil || r.ContextErrors.Yes != 2 || r.ContextErrors.No != 1 || r.Scored.Yes+r.Scored.No != 0 {
 		t.Fatalf("crm down: %+v, %v", r, err)
 	}
 }
@@ -136,8 +185,8 @@ func (f failingFor) Lookup(_ context.Context, address string) (bool, bool, error
 func TestMeasurePartialContextFailureCountsOnlyThatMail(t *testing.T) {
 	now := fixedNow()
 	g := measureWorld(now)
-	r, err := Measure(context.Background(), g, failingFor{g, "ada@x.it"}, "avviso", now.Add(-24*time.Hour), now)
-	if err != nil || r.ErrorsYes != 1 || r.ErrorsNo != 0 || r.Yes != 1 || r.No != 2 || r.Gone != 1 {
+	r, err := Measure(context.Background(), g, failingFor{g, "ada@x.it"}, lastDay(now))
+	if err != nil || r.ContextErrors.Yes != 1 || r.ContextErrors.No != 0 || r.Scored.Yes != 1 || r.Scored.No != 1 || r.Gone != 1 {
 		t.Fatalf("report %+v, err %v", r, err)
 	}
 }
@@ -157,7 +206,8 @@ func (b *boundSpy) Call(ctx context.Context, tool string, args map[string]any) (
 func TestMeasureBoundsTheInboxReadAbove(t *testing.T) {
 	now := fixedNow()
 	spy := &boundSpy{Caller: measureWorld(now)}
-	if _, err := Measure(context.Background(), spy, &fakeCRM{}, "avviso", now.Add(-72*time.Hour), now.Add(-48*time.Hour)); err != nil {
+	req := Request{Tag: "avviso", From: now.Add(-72 * time.Hour), To: now.Add(-48 * time.Hour)}
+	if _, err := Measure(context.Background(), spy, &fakeCRM{}, req); err != nil {
 		t.Fatal(err)
 	}
 	if len(spy.before) == 0 || spy.before[0] != "2026-12-15" {

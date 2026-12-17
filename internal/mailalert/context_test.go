@@ -58,9 +58,8 @@ func TestGatherOwnThreadFromSentRows(t *testing.T) {
 	}
 }
 
-func TestGatherListIsContextNotSkip(t *testing.T) {
+func TestInboxMarksListMailBulk(t *testing.T) {
 	g := twoAccounts()
-	g.sent = []map[string]any{}
 	r := row("1", "a1", "news@x.it", fixedNow())
 	r["list_id"] = "<news.x.it>"
 	g.inbox["a1"] = []map[string]any{r}
@@ -68,9 +67,35 @@ func TestGatherListIsContextNotSkip(t *testing.T) {
 	if err != nil || len(mails) != 1 || !mails[0].Bulk {
 		t.Fatalf("mails %+v, err %v", mails, err)
 	}
-	x, err := NewGatherer(g, &fakeCRM{}).Gather(context.Background(), mails[0])
-	if err != nil || !x.List {
+}
+
+// A Sent row dated at Go's zero time would read as written to before every mail: the read fails
+// closed instead, and the mail's context is an error, never a "wrote before".
+func TestGatherRefusesAZeroDate(t *testing.T) {
+	g := twoAccounts()
+	g.sent = []map[string]any{{"id": "9", "account_id": "a1", "date": time.Time{}.Format(time.RFC3339), "to": []map[string]any{{"email": "x@y.it"}}}}
+	x, err := NewGatherer(g, &fakeCRM{}).Gather(context.Background(), Mail{Account: "a1", ID: "1", From: "x@y.it", Received: fixedNow()})
+	if err == nil || x.WroteBefore {
 		t.Fatalf("ctx %+v, err %v", x, err)
+	}
+	g.inbox["a1"] = []map[string]any{{"id": "1", "account_id": "a1", "from": map[string]any{"email": "x@y.it"}}}
+	if _, failed, err := Inbox(context.Background(), g, time.Time{}); err != nil || len(failed) != 1 {
+		t.Fatalf("a row with no date must fail its account: %v %v", failed, err)
+	}
+}
+
+func TestGathererCachesAFailedSentSearch(t *testing.T) {
+	g := twoAccounts()
+	g.failSearch = true
+	counter := &countingCaller{Caller: g, calls: map[string]int{}}
+	gr := NewGatherer(counter, &fakeCRM{})
+	for range 3 {
+		if _, err := gr.Gather(context.Background(), Mail{Account: "a1", ID: "1", From: "x@y.it", Received: fixedNow()}); err == nil {
+			t.Fatal("a failing Sent search must be an error")
+		}
+	}
+	if counter.calls["search_messages"] != 1 {
+		t.Fatalf("calls %v", counter.calls)
 	}
 }
 

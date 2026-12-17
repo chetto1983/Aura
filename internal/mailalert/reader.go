@@ -30,6 +30,9 @@ type Mail struct {
 	Tags                        []string
 }
 
+// key is the mail's id across accounts.
+func (m Mail) key() string { return m.Account + "/" + m.ID }
+
 // AccountError is one account that could not be read. Kind is its provider, never its address.
 type AccountError struct {
 	Kind string
@@ -42,6 +45,10 @@ const (
 	// dayFilterSlack widens Gofer's date-only filters, which count days in the user's timezone.
 	dayFilterSlack = 24 * time.Hour
 	dateLayout     = "2006-01-02"
+	// leadRunes is how much of a body the decision model reads.
+	leadRunes = 600
+	// cutMark is what Gofer's mcpTruncate appends to a body it cut; it is not the mail's text.
+	cutMark = "\n[…]"
 )
 
 type wireAddress struct {
@@ -134,8 +141,9 @@ func bareAddress(s string) string {
 }
 
 func toMail(m wireMessage, inbox bool) (Mail, error) {
+	// A zero date would make every Sent row count as written before the mail, or after it.
 	received, err := time.Parse(time.RFC3339, m.Date)
-	if err != nil {
+	if err != nil || received.IsZero() {
 		return Mail{}, errors.New("a message with an unreadable date")
 	}
 	return Mail{
@@ -347,3 +355,30 @@ func FirstWroteTo(ctx context.Context, c Caller, address string) (time.Time, err
 	})
 	return first, err
 }
+
+// ReadText is one mail's sender, subject and lead from read_message, whose answer is the fork's
+// mcpMessage: the row's from and subject, and the body as text, cut by max_chars. Each field is
+// put on one line, so a mail's own line breaks cannot draw the question's layout.
+func ReadText(ctx context.Context, c Caller, m Mail) (Text, error) {
+	var answer struct {
+		From      wireAddress `json:"from"`
+		Subject   string      `json:"subject"`
+		Body      string      `json:"body"`
+		Truncated bool        `json:"truncated"`
+	}
+	if err := call(ctx, c, "read_message", map[string]any{"message_id": m.ID, "max_chars": leadRunes}, &answer); err != nil {
+		return Text{}, err
+	}
+	body := answer.Body
+	if answer.Truncated {
+		body = strings.TrimSuffix(body, cutMark)
+	}
+	lead := []rune(oneLine(body))
+	from := oneLine(answer.From.Email)
+	if name := oneLine(answer.From.Name); name != "" {
+		from = name + " <" + from + ">"
+	}
+	return Text{From: from, Subject: oneLine(answer.Subject), Lead: string(lead[:min(len(lead), leadRunes)])}, nil
+}
+
+func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }

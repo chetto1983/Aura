@@ -7,9 +7,8 @@ import (
 )
 
 // Context is what the operator's own data says about one mail's sender and conversation.
-// List is a fact like the others, not a skip.
 type Context struct {
-	InCRM, OpenDeal, WroteBefore, OwnThread, List bool
+	InCRM, OpenDeal, WroteBefore, OwnThread bool
 }
 
 // CRM looks an address up in the team CRM.
@@ -83,17 +82,24 @@ func (s CRMSearcher) Lookup(ctx context.Context, address string) (bool, bool, er
 	return true, false, nil
 }
 
-// Gatherer gathers a Context per mail. It remembers what it asked, so a sender or an account is
-// read once per run, an error included.
+// Gatherer gathers a Context per mail. It remembers what it asked, so a sender's Sent search and
+// an account's Sent folders are read once per run, an error included; a CRM lookup is kept only
+// when it answers.
 type Gatherer struct {
 	c          Caller
 	crm        CRM
 	deals      map[string]crmAnswer
-	firstWrote map[string]time.Time
+	firstWrote map[string]firstWrite
 	threads    map[string]sentThreads
 }
 
 type crmAnswer struct{ inCRM, openDeal bool }
+
+// firstWrite is FirstWroteTo's answer for one address, or the error its search failed with.
+type firstWrite struct {
+	at  time.Time
+	err error
+}
 
 // sentThreads is an account's Sent threads, each at the date of its oldest row, or the error
 // that read failed with.
@@ -106,7 +112,7 @@ type sentThreads struct {
 func NewGatherer(c Caller, crm CRM) *Gatherer {
 	return &Gatherer{
 		c: c, crm: crm, deals: map[string]crmAnswer{},
-		firstWrote: map[string]time.Time{}, threads: map[string]sentThreads{},
+		firstWrote: map[string]firstWrite{}, threads: map[string]sentThreads{},
 	}
 }
 
@@ -119,7 +125,7 @@ func (g *Gatherer) Gather(ctx context.Context, m Mail) (Context, error) {
 	if address == "" {
 		return Context{}, errors.New("a mail with no sender")
 	}
-	x := Context{List: m.Bulk}
+	var x Context
 	crm, err := g.lookup(ctx, address)
 	if err != nil {
 		return Context{}, err
@@ -149,13 +155,13 @@ func (g *Gatherer) lookup(ctx context.Context, address string) (crmAnswer, error
 func (g *Gatherer) wroteBefore(ctx context.Context, address string, at time.Time) (bool, error) {
 	first, ok := g.firstWrote[address]
 	if !ok {
-		var err error
-		if first, err = FirstWroteTo(ctx, g.c, address); err != nil {
-			return false, err
-		}
+		first.at, first.err = FirstWroteTo(ctx, g.c, address)
 		g.firstWrote[address] = first
 	}
-	return !first.IsZero() && first.Before(at), nil
+	if first.err != nil {
+		return false, first.err
+	}
+	return !first.at.IsZero() && first.at.Before(at), nil
 }
 
 func (g *Gatherer) ownThread(ctx context.Context, m Mail) (bool, error) {

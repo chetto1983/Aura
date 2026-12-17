@@ -314,7 +314,7 @@ func callMemoryToolText(ctx context.Context, tool string, args map[string]any) (
 	defer func() { _ = session.Close() }()
 	// The identity requirement is checked again at dispatch. The session opened
 	// above restores the OAuth grant for that same identity.
-	return callSessionText(callCtx, session, memoryServerName, tool, args, true)
+	return callSessionText(callCtx, session, memoryServerName, tool, args)
 }
 
 func arg(args []string, i int, verb, placeholder string) (string, error) {

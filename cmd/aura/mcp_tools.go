@@ -166,30 +166,33 @@ func openAndListManagedMCPTools(ctx context.Context, name string, server mcp.Man
 	return session, advertised, nil
 }
 
-// callSessionText calls tool on session and decodes its result through the shared
+// callSessionPayload calls tool on session and decodes its result through the shared
 // domain-outcome chain — the ONE CLI decode site in the tree (RESEARCH Pitfall 1;
 // mirrors bridge_supervisor.go's decodeResult). server names the MCP server the
 // session belongs to, for the decoded error's "mcp %q: tool ..." shape.
 //
-// requireIdentity prevents a memory call from proceeding unless the session was
-// opened from an identity-scoped context. The OAuth bearer, not the tool request,
-// carries that subject to the resource server.
-func callSessionText(ctx context.Context, session *sdkmcp.ClientSession, server, tool string, args map[string]any, requireIdentity bool) (string, error) {
-	if requireIdentity {
-		if identityctx.IdentityID(ctx) == "" {
-			return "", errors.New(
-				"memory call has no identity to scope to: resolve the operator identity before calling")
-		}
+// A context with no identity is refused before the call: the OAuth bearer of the
+// session opened from it, not the tool request, carries that subject to the server.
+func callSessionPayload(ctx context.Context, session *sdkmcp.ClientSession, server, tool string, args map[string]any) (mcp.ToolPayload, error) {
+	if identityctx.IdentityID(ctx) == "" {
+		return mcp.ToolPayload{}, errors.New(
+			"the call has no identity to scope to: resolve the operator identity before calling")
 	}
 	res, err := session.CallTool(ctx, &sdkmcp.CallToolParams{Name: tool, Arguments: args})
 	if err != nil {
-		return "", err
+		return mcp.ToolPayload{}, err
 	}
-	text, isErr := mcp.DecodeToolResult(res)
+	payload, isErr := mcp.DecodeToolPayload(res)
 	if isErr {
-		return "", mcp.DecodeToolCallError(server, tool, text)
+		return mcp.ToolPayload{}, mcp.DecodeToolCallError(server, tool, payload.Text)
 	}
-	return text, nil
+	return payload, nil
+}
+
+// callSessionText is callSessionPayload's text, as mcp.DecodeToolResult is DecodeToolPayload's.
+func callSessionText(ctx context.Context, session *sdkmcp.ClientSession, server, tool string, args map[string]any) (string, error) {
+	payload, err := callSessionPayload(ctx, session, server, tool, args)
+	return payload.Text, err
 }
 
 func firstMCPDescriptionLine(s string) string {
