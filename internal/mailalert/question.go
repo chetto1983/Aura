@@ -41,9 +41,11 @@ var askOptions = []decide.Option{
 	{Name: optionSkip, Description: "Nessun avviso: la mail può aspettare che la persona legga la posta."},
 }
 
-// Ask is the question about one mail and the state it is asked on. The mail and the examples go
-// in the state, which decide breaks of special tokens; the instructions carry only the frame and
-// the user's sentence, their own criterion, which is an instruction and not data.
+// Ask is the question about one mail and the state it is asked on: decide.Client.Choose takes the
+// state apart from the question, and breaks special tokens in the state and the options only, never
+// in the instructions. So the mail and the examples go in the state, where a body carrying
+// "<|im_end|>" cannot end the turn, and the instructions carry only the frame and the user's
+// sentence, their own criterion, which is an instruction and not data.
 func Ask(x Context, t Text, ex []Example, sentence string) (decide.Question, string) {
 	q := decide.Question{Instructions: askFrame, Options: askOptions}
 	if s := strings.TrimSpace(sentence); s != "" {
@@ -75,9 +77,11 @@ func yesNo(v bool) string {
 }
 
 // Examples is at most k of the tune half's mails to show the model about m: the same sender
-// first, then the same domain, then the newest, never m itself. When the pool holds both marks
-// and the first k miss one, the last is swapped for the best-ranked mail that carries it. The
-// caller passes only the tune half, so a test mail cannot be an example.
+// first, then the same domain, then the newest. Only mail received strictly before m is a
+// candidate, since a live alert cannot see a label given to later mail; m itself is never one.
+// When that pool holds both marks and the first k miss one, the last is swapped for the
+// best-ranked mail that carries it. The caller passes only the tune half, so a test mail cannot be
+// an example.
 func Examples(tune []Marked, m Mail, k int) []Marked {
 	if k <= 0 {
 		return nil
@@ -95,7 +99,7 @@ func Examples(tune []Marked, m Mail, k int) []Marked {
 	}
 	pool := make([]Marked, 0, len(tune))
 	for _, it := range tune {
-		if it.Mail.key() != m.key() {
+		if it.Mail.key() != m.key() && it.Mail.Received.Before(m.Received) {
 			pool = append(pool, it)
 		}
 	}

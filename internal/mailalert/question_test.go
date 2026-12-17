@@ -95,7 +95,7 @@ func TestExamplesPreferSameSenderAndNeverTest(t *testing.T) {
 		tune = append(tune, marked("s"+strconv.Itoa(i), "Ada <ADA@x.it>", yes, now.Add(-time.Duration(i+20)*time.Hour)))
 	}
 	for i := range 10 {
-		tune = append(tune, marked("o"+strconv.Itoa(i), "o"+strconv.Itoa(i)+"@other.it", false, now.Add(-time.Duration(i)*time.Hour)))
+		tune = append(tune, marked("o"+strconv.Itoa(i), "o"+strconv.Itoa(i)+"@other.it", false, now.Add(-time.Duration(i+1)*time.Hour)))
 	}
 	tune = append(tune, marked("d", "colleague@x.it", false, now.Add(-30*time.Hour)))
 	testMail := marked("t", "ada@x.it", true, now).Mail
@@ -130,13 +130,13 @@ func TestExamplesEdges(t *testing.T) {
 	if got := Examples(nil, m, exampleCount); len(got) != 0 {
 		t.Fatalf("an empty tune half gives none: %+v", got)
 	}
-	small := []Marked{marked("1", "a@y.it", true, now), marked("2", "b@y.it", false, now)}
+	small := []Marked{marked("1", "a@y.it", true, now.Add(-time.Hour)), marked("2", "b@y.it", false, now.Add(-time.Hour))}
 	if got := Examples(small, m, exampleCount); len(got) != 2 {
 		t.Fatalf("k larger than the pool gives the pool: %+v", got)
 	}
 	var allNo []Marked
 	for i := range 8 {
-		allNo = append(allNo, marked(strconv.Itoa(i), "ada@x.it", false, now.Add(-time.Duration(i)*time.Hour)))
+		allNo = append(allNo, marked(strconv.Itoa(i), "ada@x.it", false, now.Add(-time.Duration(i+1)*time.Hour)))
 	}
 	allNo = append(allNo, marked("y", "far@z.it", true, now.Add(-100*time.Hour)))
 	got := Examples(allNo, m, exampleCount)
@@ -145,5 +145,29 @@ func TestExamplesEdges(t *testing.T) {
 	}
 	if got := Examples(small, m, 0); len(got) != 0 {
 		t.Fatalf("k zero gives none: %+v", got)
+	}
+}
+
+// A live alert cannot see a label given to later mail: a newer tune mail, even from the same
+// sender, is never an example, and the yes the pool must hold comes from the older mail.
+func TestExamplesOnlyBeforeTheJudgedMail(t *testing.T) {
+	now := fixedNow()
+	m := marked("m", "ada@x.it", false, now).Mail
+	tune := []Marked{
+		marked("newer", "ada@x.it", true, now.Add(time.Minute)),
+		marked("same", "ada@x.it", true, now),
+		marked("old-yes", "far@z.it", true, now.Add(-100*time.Hour)),
+	}
+	for i := range 8 {
+		tune = append(tune, marked("no"+strconv.Itoa(i), "ada@x.it", false, now.Add(-time.Duration(i+1)*time.Hour)))
+	}
+	got := Examples(tune, m, exampleCount)
+	if len(got) != exampleCount || got[len(got)-1].Mail.ID != "old-yes" {
+		t.Fatalf("examples %+v", got)
+	}
+	for _, e := range got {
+		if !e.Mail.Received.Before(m.Received) {
+			t.Fatalf("example %s is not older than the judged mail", e.Mail.ID)
+		}
 	}
 }
