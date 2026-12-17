@@ -285,11 +285,6 @@ func TestResolveObjectsRecordsTheResolvedIdentity(t *testing.T) {
 				(&recordingFactory{store: objectstore.NewFake()}).factory, objectstore.NewFake(), unitSharedBucket, log)
 			return st, err
 		},
-		"shared bucket": func(log objectstore.ChangeLog) (objectstore.Store, error) {
-			st, _, err := resolveObjects(ownerCtx, fakeResolver{creds: objectstore.Credentials{Bucket: unitSharedBucket}},
-				(&recordingFactory{}).factory, objectstore.NewFake(), unitSharedBucket, log)
-			return st, err
-		},
 		"background owner": func(log objectstore.ChangeLog) (objectstore.Store, error) {
 			b := &ObjectResolverBundle{
 				Resolver:         fakeResolver{creds: ownerCreds},
@@ -314,6 +309,37 @@ func TestResolveObjectsRecordsTheResolvedIdentity(t *testing.T) {
 			want := []recordedChange{{identityID: unitOwnerA, ref: ref, eventName: objectstore.EventPut}}
 			if got := log.recorded(); !slices.Equal(got, want) {
 				t.Fatalf("recorded = %+v, want %+v", got, want)
+			}
+		})
+	}
+}
+
+// The shared bucket has no ingest, so its rows would never be pruned: only identity buckets record.
+func TestResolveObjectsDoesNotRecordTheSharedBucket(t *testing.T) {
+	ownerCtx := identityctx.WithIdentityID(context.Background(), unitOwnerA)
+	ref := objectstore.ObjectRef{Bucket: unitSharedBucket, Key: "Documenti/nota.txt"}
+	for name, resolve := range map[string]func(objectstore.ChangeLog) (objectstore.Store, error){
+		"resolver returns the shared bucket": func(log objectstore.ChangeLog) (objectstore.Store, error) {
+			st, _, err := resolveObjects(ownerCtx, fakeResolver{creds: objectstore.Credentials{Bucket: unitSharedBucket}},
+				(&recordingFactory{}).factory, objectstore.NewFake(), unitSharedBucket, log)
+			return st, err
+		},
+		"no resolver": func(log objectstore.ChangeLog) (objectstore.Store, error) {
+			st, _, err := resolveObjects(ownerCtx, nil, nil, objectstore.NewFake(), unitSharedBucket, log)
+			return st, err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			log := &recordingChangeLog{}
+			st, err := resolve(log)
+			if err != nil {
+				t.Fatalf("resolve: %v", err)
+			}
+			if _, err := st.Put(context.Background(), ref, strings.NewReader("nota"), objectstore.PutOptions{}); err != nil {
+				t.Fatalf("Put: %v", err)
+			}
+			if got := log.recorded(); len(got) != 0 {
+				t.Fatalf("recorded = %+v, want nothing for the shared bucket", got)
 			}
 		})
 	}

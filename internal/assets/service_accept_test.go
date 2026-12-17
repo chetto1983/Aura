@@ -236,11 +236,17 @@ func TestServiceRefusalLogsAnObjectItCouldNotRemove(t *testing.T) {
 // The browser writes a presigned upload's bytes, so Aura never sees a Put: the acceptance is
 // where the ingest learns of the file. A refused upload is dropped, and only that is recorded.
 func TestAcceptRecordsTheUpload(t *testing.T) {
+	// Only an identity's own bucket is recorded: the rig's shared bucket has no ingest.
+	identityBucket := func(svc *Service) {
+		svc.IdentityObjects = fakeResolver{creds: objectstore.Credentials{Bucket: unitOwnerBucketA}}
+		svc.PerIdentityStore = func(objectstore.Credentials) (objectstore.Store, error) { return svc.Objects, nil }
+	}
 	t.Run("accepted upload records its put", func(t *testing.T) {
 		svc, _ := newAssetServiceTestRig(t, Limits{MaxDocumentBytes: 100, MaxImageBytes: 100, MaxAudioBytes: 100})
 		svc.ProcessingJobs = &recordingProcessingQueue{}
 		log := &recordingChangeLog{}
 		svc.Changes = log
+		identityBucket(svc)
 		upload := storeUpload(t, svc, PresignRequest{ThreadID: "thread-1", FileName: "manual.pdf", MIMEType: "application/pdf"}, "%PDF test")
 
 		if _, err := svc.Finalize(context.Background(), serviceIdentityID, upload.ID); err != nil {
@@ -256,6 +262,7 @@ func TestAcceptRecordsTheUpload(t *testing.T) {
 		svc, _ := newAssetServiceTestRig(t, Limits{MaxDocumentBytes: 5, MaxImageBytes: 5, MaxAudioBytes: 5})
 		log := &recordingChangeLog{}
 		svc.Changes = log
+		identityBucket(svc)
 		resp, err := svc.Presign(context.Background(), PresignRequest{
 			IdentityID: serviceIdentityID, SourceKind: SourceWeb, ThreadID: "thread-1",
 			FileName: "manual.pdf", MIMEType: "application/pdf", DeclaredSizeBytes: 4,
@@ -274,6 +281,21 @@ func TestAcceptRecordsTheUpload(t *testing.T) {
 		want := []recordedChange{{identityID: serviceIdentityID, ref: assetRef(upload), eventName: objectstore.EventDelete}}
 		if got := log.recorded(); !slices.Equal(got, want) {
 			t.Fatalf("recorded = %+v, want %+v", got, want)
+		}
+	})
+
+	t.Run("shared bucket records nothing", func(t *testing.T) {
+		svc, _ := newAssetServiceTestRig(t, Limits{MaxDocumentBytes: 100, MaxImageBytes: 100, MaxAudioBytes: 100})
+		svc.ProcessingJobs = &recordingProcessingQueue{}
+		log := &recordingChangeLog{}
+		svc.Changes = log
+		upload := storeUpload(t, svc, PresignRequest{ThreadID: "thread-1", FileName: "manual.pdf", MIMEType: "application/pdf"}, "%PDF test")
+
+		if _, err := svc.Finalize(context.Background(), serviceIdentityID, upload.ID); err != nil {
+			t.Fatalf("Finalize: %v", err)
+		}
+		if got := log.recorded(); len(got) != 0 {
+			t.Fatalf("recorded = %+v, want nothing for the shared bucket", got)
 		}
 	})
 }

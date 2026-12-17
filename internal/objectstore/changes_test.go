@@ -1,8 +1,10 @@
 package objectstore
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
 	"strings"
 	"sync"
@@ -141,5 +143,47 @@ func TestRecordChangesLeavesANonUUIDIdentityUnwrapped(t *testing.T) {
 	}
 	if got := RecordChanges(inner, changesIdentity, nil); got != Store(inner) {
 		t.Fatal("RecordChanges with a nil log wrapped the store, want it unwrapped")
+	}
+}
+
+// A request cancelled right after its write must not lose the row: the write is done.
+func TestRecordChangeSurvivesACancelledContext(t *testing.T) {
+	log := &ctxCheckingLog{}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	RecordChange(ctx, log, changesIdentity, ObjectRef{Bucket: "bucket-a", Key: "x/one.txt"}, EventPut)
+
+	if log.calls != 1 || log.ctxErr != nil {
+		t.Fatalf("Record calls = %d, ctx err = %v, want 1 call with a live context", log.calls, log.ctxErr)
+	}
+}
+
+type ctxCheckingLog struct {
+	calls  int
+	ctxErr error
+}
+
+func (l *ctxCheckingLog) Record(ctx context.Context, _ string, _ ObjectRef, _ string) error {
+	l.calls++
+	l.ctxErr = ctx.Err()
+	return nil
+}
+
+func TestRecordChangeWarningNeverNamesTheFile(t *testing.T) {
+	var logged bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+
+	RecordChange(context.Background(), &fakeChangeLog{err: errors.New("postgres down")}, changesIdentity,
+		ObjectRef{Bucket: "bucket-a", Key: "x/secret-plan.txt"}, EventPut)
+
+	out := logged.String()
+	if !strings.Contains(out, "postgres down") || !strings.Contains(out, "bucket-a") || !strings.Contains(out, changesIdentity) {
+		t.Fatalf("log = %q, want the identity, bucket and cause", out)
+	}
+	if strings.Contains(out, "secret-plan") {
+		t.Fatalf("log = %q, carries the file name", out)
 	}
 }

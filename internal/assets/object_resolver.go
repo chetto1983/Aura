@@ -36,13 +36,17 @@ type StoreFactory func(objectstore.Credentials) (objectstore.Store, error)
 //     shared creds for the local/empty principal, D-11 operator-unchanged; no client rebuild).
 //   - otherwise                     → a per-identity store built from the resolved creds.
 //
-// Every write through the returned store is recorded in changes under the identity ctx
+// Every write through an identity bucket's store is recorded in changes under the identity ctx
 // carries now, not the one the later write's ctx carries: the agent ingest writes with its
-// caller's context, which may carry none.
+// caller's context, which may carry none. The shared bucket is not recorded: no ingest follows
+// it, so its rows would never be pruned.
 func resolveObjects(ctx context.Context, resolver ObjectResolver, factory StoreFactory, shared objectstore.Store, sharedBucket string, changes objectstore.ChangeLog) (objectstore.Store, string, error) {
 	st, bucket, err := pickObjects(ctx, resolver, factory, shared, sharedBucket)
 	if err != nil {
 		return nil, "", err
+	}
+	if bucket == sharedBucket {
+		return st, bucket, nil
 	}
 	return objectstore.RecordChanges(st, identityctx.IdentityID(ctx), changes), bucket, nil
 }

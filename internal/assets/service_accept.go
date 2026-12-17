@@ -77,7 +77,7 @@ func (s *Service) accept(ctx context.Context, identityID, assetID string, allowe
 		!slices.Contains(allowed, InferModality(asset.FileName, asset.MIMEType))) {
 		return Asset{}, ErrWrongModality
 	}
-	objects, _, err := s.objectsFor(identityctx.WithIdentityID(ctx, identityID))
+	objects, bucket, err := s.objectsFor(identityctx.WithIdentityID(ctx, identityID))
 	if err != nil {
 		return Asset{}, err
 	}
@@ -105,6 +105,8 @@ func (s *Service) accept(ctx context.Context, identityID, assetID string, allowe
 	if err != nil {
 		return asset, err
 	}
-	objectstore.RecordChange(ctx, s.Changes, identityID, ref, objectstore.EventPut)
+	if bucket != s.Bucket {
+		objectstore.RecordChange(ctx, s.Changes, identityID, ref, objectstore.EventPut)
+	}
 	return asset, nil
 }

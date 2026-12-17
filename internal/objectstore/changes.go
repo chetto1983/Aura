@@ -23,8 +23,9 @@ type ChangeLog interface {
 }
 
 // RecordChanges returns store with every successful Put, Copy and Delete recorded in log for
-// identityID. With no log, or an identity that is not a UUID (the local principal, which no
-// ingest follows), it returns store itself.
+// identityID. With no log, or an identityID that is not a UUID (no identity row can own it),
+// it returns store itself. Whether the store's bucket is one an ingest follows is the caller's
+// to say: the shared bucket has no ingest, so the caller does not wrap it.
 func RecordChanges(store Store, identityID string, log ChangeLog) Store {
 	id, ok := recordableIdentity(identityID, log)
 	if !ok {
@@ -34,15 +35,16 @@ func RecordChanges(store Store, identityID string, log ChangeLog) Store {
 }
 
 // RecordChange records one write the caller has already made. It never fails the write: a
-// lost row only delays the file to the ingest's next full pass, which lists the bucket.
+// lost row only delays the file to the ingest's next full pass, which lists the bucket. The
+// write is already done, so a cancelled ctx must not lose its row.
 func RecordChange(ctx context.Context, log ChangeLog, identityID string, ref ObjectRef, eventName string) {
 	id, ok := recordableIdentity(identityID, log)
 	if !ok {
 		return
 	}
-	if err := log.Record(ctx, id, ref, eventName); err != nil {
+	if err := log.Record(context.WithoutCancel(ctx), id, ref, eventName); err != nil {
 		slog.Warn("object change not recorded",
-			"identity_id", id, "key", ref.Bucket+"/"+ref.Key, "event", eventName, "err", err)
+			"identity_id", id, "bucket", ref.Bucket, "event", eventName, "err", err)
 	}
 }
 
