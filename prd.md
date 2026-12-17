@@ -3366,12 +3366,24 @@ Measured that day on the lab VM: every container ran on `runc`, `AURA_RUNTIME` w
   closes when a new version of the wizard is published.
 
 Delivered HTML artifacts have an inline preview with filename, source/preview and
-expand controls. The expanded workspace retains conversation navigation, offers a
-resizable source/preview split (stacked on narrow screens), copies original source
-and downloads the delivered file. Closing returns to the originating chat without
-remounting its runtime. The same card is used for live deliveries and saved-message
+expand controls. The same card is used for live deliveries and saved-message
 attachments. Rendering reuses the authenticated sealed document route and an
 opaque-origin iframe; source highlighting never executes artifact markup.
+
+**An artifact opens beside the chat, and its deliveries are versions, measured 2026-12-16/17.**
+- **What was measured.** On the lab VM (`docs/superpowers/verification/2026-12-16-chat-side-panel-artifacts.md`):
+  - Expanding a card, or clicking an HTML row of the artifacts list, opens the artifact in the chat's side panel slot. On desktop it takes half the width with a 24rem floor, and the chat stays usable beside it. Below `lg` it opens in a full-width drawer.
+  - The full-screen workspace that covered the chat is gone.
+  - `send_file` records the box path it delivered as `metadata.box_path`, cleaned with `path.Clean`. `source_ref` stays the idempotency key and is not used for this.
+  - The cockpit groups a thread's agent deliveries by that path into versions: oldest first, with consecutive equal `content_hash` counted once.
+  - Four rebuilds of one dashboard by the agent showed as one list row labelled `v4`. A stepper moves between them. Each chat card opens the version it delivered, and a new delivery moves the panel to it when the newest version was shown.
+- **The skill.** The web-artifacts-builder skill tells the agent to re-send the path it delivered the first time. The run showed why: the agent delivers a copy under `/workspace/artifacts/`, not the project's `bundle.html`.
+- **What this does not show.** These are covered by unit tests only, not live:
+  - two identical deliveries in a row collapsing into one version;
+  - the deletion of a version;
+  - the panel staying on an older version when a new one arrives.
+
+  Deliveries made before this change carry no box path and stay artifacts of their own. Nothing groups by content, so an agent that delivers a change under a new name starts a new artifact.
 
 The multi-track video editor is one dense full-screen workspace, not a preview,
 inspector and timeline stacked as unrelated blocks. Measured 2026-09-21 against the
