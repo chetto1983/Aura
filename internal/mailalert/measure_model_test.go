@@ -92,11 +92,24 @@ func TestModelArmScoresBothArmsOnTheTestHalf(t *testing.T) {
 	if d.calls != 16 {
 		t.Fatalf("calls %d, want one per mail per arm", d.calls)
 	}
+	judgedSubject := func(state string) string {
+		judged := state[strings.Index(state, judgedHeader):]
+		return judged[strings.Index(judged, "Subject: "):strings.Index(judged, "\nLead:")]
+	}
+	tuneSubjects := map[string]bool{}
+	for _, state := range d.states[:r.Tune] {
+		tuneSubjects[judgedSubject(state)] = true
+	}
 	for i, state := range d.states {
 		judged := state[strings.Index(state, judgedHeader):]
-		subject := judged[strings.Index(judged, "Subject: "):strings.Index(judged, "\nLead:")]
+		subject := judgedSubject(state)
 		if strings.Count(state, subject+"\n") != 1 {
 			t.Fatalf("call %d shows the judged mail as an example: %q", i, state)
+		}
+		for line := range strings.SplitSeq(state[:strings.Index(state, judgedHeader)], "\n") {
+			if strings.HasPrefix(line, "Subject: ") && !tuneSubjects[line] {
+				t.Fatalf("call %d shows a mail of the test half as an example: %q", i, line)
+			}
 		}
 		if lead := judged[strings.Index(judged, "Lead: ")+len("Lead: "):]; strings.Contains(lead[:strings.Index(lead, "\n")], "[…]") ||
 			len([]rune(lead[:strings.Index(lead, "\n")])) != leadRunes {

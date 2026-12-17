@@ -272,6 +272,17 @@ func TestModelArmRouteOffPrintsTheBaseline(t *testing.T) {
 	if code != 1 || reads != 0 || !strings.Contains(text, "baseline_f05:") || !strings.Contains(text, "model_stopped: no_route") {
 		t.Fatalf("exit %d, reads %d, out %s", code, reads, text)
 	}
+	unreadable := measureOpeners(4, &reads, nil)
+	unreadable.decide = func(context.Context) (mailalert.Decider, func(), error) {
+		return nil, nil, errors.New("aura.settings unreachable: postgres://secret")
+	}
+	out.Reset()
+	code = mailAlertMain(context.Background(), measureArgs("--model"), &out, &errOut, unreadable)
+	text = out.String()
+	if code != 1 || reads != 0 || !strings.Contains(text, "baseline_f05:") || !strings.Contains(text, "model_stopped: route_unreadable") {
+		t.Fatalf("exit %d, reads %d, out %s", code, reads, text)
+	}
+	assertNoMailIn(t, text+errOut.String())
 }
 
 func TestJSONAnswerFallsBackToStructuredContent(t *testing.T) {

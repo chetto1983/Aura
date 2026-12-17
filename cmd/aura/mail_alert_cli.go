@@ -103,8 +103,8 @@ func mailAlertMain(ctx context.Context, args []string, out, errOut io.Writer, op
 	return 0
 }
 
-// measureMail prints the report. The decision route is read before any mail body is, and a route
-// that is off or a model arm that stopped still prints the baseline, then exits 1.
+// measureMail prints the report. The decision route is read before any mail body is. A route that
+// cannot be read or is off, or a model arm that stopped, still prints the baseline, then exits 1.
 func measureMail(ctx context.Context, caller mailalert.Caller, flags mailAlertFlags, open mailAlertOpeners, out, errOut io.Writer) int {
 	crmCaller, closeCRM, err := open.crm(ctx)
 	if err != nil {
@@ -113,14 +113,20 @@ func measureMail(ctx context.Context, caller mailalert.Caller, flags mailAlertFl
 	}
 	defer closeCRM()
 	req := mailalert.Request{Tag: flags.tag, From: flags.from, To: flags.to, Sentence: flags.sentence}
+	noModel := ""
 	if flags.model {
 		decider, closeRoute, err := open.decide(ctx)
-		if err != nil {
-			_, _ = fmt.Fprintln(errOut, "could not read the decision route")
-			return 1
+		switch {
+		case err != nil:
+			noModel = "route_unreadable"
+		case decider == nil:
+			noModel = "no_route"
+		default:
+			req.Decide = decider
 		}
-		defer closeRoute()
-		req.Decide = decider
+		if closeRoute != nil {
+			defer closeRoute()
+		}
 	}
 	report, err := mailalert.Measure(ctx, caller, mailalert.CRMSearcher{Caller: crmCaller}, req)
 	if err != nil {
@@ -128,11 +134,11 @@ func measureMail(ctx context.Context, caller mailalert.Caller, flags mailAlertFl
 		return 1
 	}
 	report.WriteText(out)
-	switch {
-	case flags.model && req.Decide == nil:
-		_, _ = fmt.Fprintln(out, "model_stopped: no_route")
+	if noModel != "" {
+		_, _ = fmt.Fprintf(out, "model_stopped: %s\n", noModel)
 		return 1
-	case report.Model != nil && report.Model.Stopped != "":
+	}
+	if report.Model != nil && report.Model.Stopped != "" {
 		return 1
 	}
 	return 0
