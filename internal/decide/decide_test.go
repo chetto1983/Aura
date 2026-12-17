@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -207,6 +208,7 @@ func TestAnErrorStatusIsOneRequestAndClassified(t *testing.T) {
 		require.True(t, ok)
 		assert.Equal(t, 402, apiErr.StatusCode)
 		assert.Equal(t, "rejected", ErrorClass(err))
+		assert.Equal(t, 402, ErrorStatus(err))
 		assert.EqualValues(t, 1, hits.Load())
 	})
 	t.Run("a local 503 is loading", func(t *testing.T) {
@@ -223,6 +225,7 @@ func TestAnErrorStatusIsOneRequestAndClassified(t *testing.T) {
 		_, err := Client{HTTP: srv.Client()}.Choose(t.Context(), Route{BaseURL: srv.URL, Model: "m", Key: key("k")}, "s", threeOptions)
 
 		assert.Equal(t, "upstream", ErrorClass(err))
+		assert.Equal(t, 503, ErrorStatus(fmt.Errorf("asking: %w", err)))
 	})
 	t.Run("an unreachable host", func(t *testing.T) {
 		srv := httptest.NewServer(http.NotFoundHandler())
@@ -232,6 +235,7 @@ func TestAnErrorStatusIsOneRequestAndClassified(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Equal(t, "unreachable", ErrorClass(err))
+		assert.Zero(t, ErrorStatus(err))
 	})
 	t.Run("a cut context is a timeout", func(t *testing.T) {
 		release := make(chan struct{})
@@ -248,5 +252,7 @@ func TestAnErrorStatusIsOneRequestAndClassified(t *testing.T) {
 	})
 	t.Run("no error has no class", func(t *testing.T) {
 		assert.Empty(t, ErrorClass(nil))
+		assert.Zero(t, ErrorStatus(nil))
+		assert.Zero(t, ErrorStatus(ErrNoCredential))
 	})
 }

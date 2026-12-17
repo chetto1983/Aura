@@ -91,6 +91,16 @@ func (c Client) Choose(ctx context.Context, route Route, state string, q Questio
 	return parseAnswer(raw, original)
 }
 
+// ErrorStatus is the HTTP status the route answered with, 0 when the error carries none. A class
+// such as "rejected" covers every 4xx; the number tells a 402 (no credits) from a 429 (rate limit)
+// without printing the answer's body.
+func ErrorStatus(err error) int {
+	if apiErr, ok := errors.AsType[*openai.Error](err); ok {
+		return apiErr.StatusCode
+	}
+	return 0
+}
+
 // ErrorClass names an error for a person, with no text from the answer:
 // "no_credential", "unreachable", "loading" (local 503), "rejected" (4xx), "upstream" (5xx), "malformed", "timeout".
 func ErrorClass(err error) string {

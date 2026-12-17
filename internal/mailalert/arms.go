@@ -34,8 +34,11 @@ type ArmSource struct {
 type ArmReads struct{ Empty, Errors ByMark }
 
 // ArmStop is a context arm stopped before its first decision call: Name is its key prefix, Class
-// the error class of its source.
-type ArmStop struct{ Name, Class string }
+// and Status the error class and HTTP status, 0 for none, of its source's last failure.
+type ArmStop struct {
+	Name, Class string
+	Status      int
+}
 
 // errArmDown is every lookup failing: the source is down, not empty, and its arm would be a paid
 // re-run of the reference under the arm's name.
