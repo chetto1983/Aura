@@ -101,7 +101,7 @@ func TestSendFileExecuteSetsArtifactMeta(t *testing.T) {
 // path naming something outside the box's workspace mount. The symlink-resolving fence itself is
 // not gone — fenceWithinRoot still runs over the STAGED copy (send_file_sandbox.go).
 func TestSendFileFencesToBoxWorkspace(t *testing.T) {
-	for _, outside := range []string{"/etc/passwd", "/skills/calc/calc.py", "/workspace/../etc/shadow"} {
+	for _, outside := range []string{"/etc/passwd", "/skills/calc/calc.py", "/workspace/../etc/shadow", "/workspace /", "/workspace /.", "/workspace\t/"} {
 		t.Run(outside, func(t *testing.T) {
 			raw, _ := json.Marshal(map[string]string{"path": outside})
 			res, err := (&SendFile{Router: boxDelivery(t, "leak.txt", "leaked")}).

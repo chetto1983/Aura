@@ -21,12 +21,14 @@ import (
 
 // deliverFromBox stages a box /workspace artifact out and delivers the vetted host-side copy.
 func (s *SendFile) deliverFromBox(ctx context.Context, h usersandbox.BoxHandle, requested, caption string) (ToolResult, error) {
-	// (1) Pre-copy fence: the box path must be under the literal /workspace root. The fenced,
-	// copied and stored path is the canonical absolute one, whatever spelling was requested.
-	boxPath := cleanBoxPath(requested)
-	if !withinBoxWorkspace(boxPath) {
+	// (1) Pre-copy fence: the box path must be under the literal /workspace root. The fence takes
+	// the requested spelling, because cleanBoxPath is not idempotent on whitespace ("/workspace /"
+	// cleans to "/workspace ", which a second clean would trim back to the root); the copied and
+	// stored path is that same single clean.
+	if !withinBoxWorkspace(requested) {
 		return outsideWorkspaceResult(requested, boxWorkspaceRoot), nil
 	}
+	boxPath := cleanBoxPath(requested)
 	rc, err := s.Router.CopyArtifactOut(ctx, h, boxPath)
 	if err != nil {
 		return sandboxUnavailableResult("send_file", err), nil
