@@ -124,6 +124,39 @@ func TestMemoryArmLookupRecallsTheSender(t *testing.T) {
 	}
 }
 
+// as_of bounds facts and entities on the server, never conversation turns, so the lookup keeps
+// only the turns said before the mail arrived. The hydrated format is ArcadeDB's DATETIME string
+// ("2026-09-01 06:28:11.917", measured on the live graph, serve_memory_preload_test.go); an
+// RFC3339 one is read too, and one that is neither is dropped.
+func TestMemoryArmLookupKeepsOnlyTurnsBeforeTheMail(t *testing.T) {
+	turn := func(content, at string) string {
+		return `{"conversation":{"anchor_seq":1,"turns":[{"seq":1,"role":"user","content":"` + content + `","occurred_at":"` + at + `"}]}}`
+	}
+	caller := &recallCaller{answer: `{"evidence":[` + strings.Join([]string{
+		turn("before-arcadedb", "2026-11-03 08:29:59.917"),
+		turn("before-rfc3339", "2026-11-03T08:00:00Z"),
+		turn("at-arrival", "2026-11-03 08:30:00"),
+		turn("after-reply ada@acme.it importante", "2026-11-04 10:00:00.100"),
+		turn("unparsable", "ieri"),
+		turn("no-date", ""),
+	}, ",") + `],"retrieval":{"abstained":false}}`}
+	arrived := time.Date(2026, 11, 3, 9, 30, 0, 0, time.FixedZone("CET", 3600))
+	got, err := memoryArmLookup(caller)(context.Background(), "ada@acme.it", arrived)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"before-arcadedb", "before-rfc3339"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing the earlier turn %q in %q", want, got)
+		}
+	}
+	for _, leak := range []string{"at-arrival", "after-reply", "unparsable", "no-date"} {
+		if strings.Contains(got, leak) {
+			t.Fatalf("the arm read %q, not said before the mail: %q", leak, got)
+		}
+	}
+}
+
 type fakeLibrary struct {
 	request  documents.RetrievalRequest
 	response documents.RetrievalResponse

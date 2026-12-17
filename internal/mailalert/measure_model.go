@@ -2,7 +2,6 @@ package mailalert
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -47,7 +46,7 @@ type armPlan struct {
 
 // modelPlan is the model with the user's examples, then with their sentence as well when there is
 // one: without it the second arm would repeat the first. With a context arm, the reference is the
-// best of those alone, and the arm runs once on top of it.
+// sentence arm when there is a sentence, else the examples arm, and the arm runs once on top of it.
 func modelPlan(sentence string, arm *ArmSource) []armPlan {
 	examples := armPlan{name: "model_examples"}
 	if strings.TrimSpace(sentence) == "" {
@@ -75,9 +74,9 @@ func runModel(ctx context.Context, d Decider, sentence string, arm *ArmSource, t
 			var reads ArmReads
 			var err error
 			texts, reads, err = readArm(ctx, *arm, slices.Concat(tune, test))
-			if errors.Is(err, errArmDown) {
+			if class := armStopClass(err); class != "" {
 				report.Reads = &reads
-				report.ArmStopped = &ArmStop{Name: p.name, Class: decide.ErrorClass(err), Status: decide.ErrorStatus(err)}
+				report.ArmStopped = &ArmStop{Name: p.name, Class: class, Status: decide.ErrorStatus(err)}
 				return report
 			}
 			if err != nil {

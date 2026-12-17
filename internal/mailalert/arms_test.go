@@ -205,6 +205,30 @@ func TestArmStopsWhenEveryLookupFailed(t *testing.T) {
 	}
 }
 
+// m1: with no query to ask, the arm would be a paid re-run of the reference under its name.
+func TestArmStopsWhenNoMailHasAQuery(t *testing.T) {
+	now := fixedNow()
+	g := modelWorld(now, 8)
+	for _, m := range g.read {
+		m["subject"] = "  "
+	}
+	world := &armWorld{}
+	d := &fakeDecider{}
+	req := lastDay(now)
+	req.Decide, req.Arm = d.decide, &ArmSource{Name: ArmDocuments, Lookup: world.lookup}
+	r, err := Measure(context.Background(), g, &fakeCRM{}, req)
+	if err != nil || len(world.queries) != 0 || d.calls != 8 || len(r.Model.Arms) != 1 || r.Model.Stopped != "" ||
+		r.Model.ArmStopped == nil || *r.Model.ArmStopped != (ArmStop{Name: "model_documents", Class: "empty"}) ||
+		r.Model.Reads.Empty != (ByMark{Yes: 4, No: 4}) {
+		t.Fatalf("model %+v, calls %d, queries %v, err %v", r.Model, d.calls, world.queries, err)
+	}
+	var out bytes.Buffer
+	r.WriteText(&out)
+	if !strings.Contains(out.String(), "model_documents_stopped: empty\n") || strings.Contains(out.String(), "model_documents_f05") {
+		t.Fatalf("output %s", out.String())
+	}
+}
+
 func TestArmStopsOnAModelFailure(t *testing.T) {
 	cut := measureArm(t, &fakeDecider{failAt: 12, err: context.DeadlineExceeded}, "", ArmSource{Name: ArmMemory, Lookup: (&armWorld{}).lookup})
 	if len(cut.Model.Arms) != 1 || cut.Model.Stopped != "timeout" {
@@ -220,7 +244,7 @@ func TestArmEmptyQueryAsksNothing(t *testing.T) {
 		{Mail: Mail{ID: "2", From: "ada@x.it", Received: now}, Text: Text{Subject: "  "}},
 	}
 	texts, reads, err := readArm(context.Background(), ArmSource{Name: ArmDocuments, Lookup: world.lookup}, mails)
-	if err != nil || len(world.queries) != 0 || reads.Empty != (ByMark{Yes: 1, No: 1}) || len(texts) != 0 {
+	if !errors.Is(err, errArmNoQuery) || len(world.queries) != 0 || reads.Empty != (ByMark{Yes: 1, No: 1}) || len(texts) != 0 {
 		t.Fatalf("texts %v, reads %+v, queries %v, err %v", texts, reads, world.queries, err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())

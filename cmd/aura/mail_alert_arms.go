@@ -65,8 +65,40 @@ func memoryArmLookup(c mailalert.Caller) mailalert.ArmLookup {
 		if out.Retrieval.Abstained {
 			return "", nil
 		}
+		keepTurnsBefore(&out, asOf)
 		return renderMemoryPreload(out), nil
 	}
+}
+
+// keepTurnsBefore drops every recalled turn not said strictly before asOf. as_of bounds facts and
+// entities on the server, never conversation turns (internal/arcadedb/memory_recall.go), and a
+// later turn can be the watch's notice of this very mail or the operator's verdict on it. A turn
+// whose time cannot be read is dropped too.
+func keepTurnsBefore(out *memoryPreloadResult, asOf time.Time) {
+	for _, item := range out.Evidence {
+		if item.Conversation == nil {
+			continue
+		}
+		var kept []preloadTurn
+		for _, turn := range item.Conversation.Turns {
+			if at, ok := turnTime(turn.OccurredAt); ok && at.Before(asOf) {
+				kept = append(kept, turn)
+			}
+		}
+		item.Conversation.Turns = kept
+	}
+}
+
+// turnTime reads a hydrated turn's occurred_at: ArcadeDB's DATETIME string in its default
+// `yyyy-MM-dd HH:mm:ss` format, with milliseconds when it has them, in UTC, which is how the
+// projector writes it (memory_conversation.go), or RFC3339.
+func turnTime(value string) (time.Time, bool) {
+	for _, layout := range []string{"2006-01-02 15:04:05.999999999", time.RFC3339Nano} {
+		if at, err := time.ParseInLocation(layout, value, time.UTC); err == nil {
+			return at, true
+		}
+	}
+	return time.Time{}, false
 }
 
 // documentArmLookup is the top passage for a subject, from the retrieval document_search runs,

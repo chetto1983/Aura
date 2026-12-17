@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/chetto1983/aura/internal/decide"
 )
 
 // The optional context arms (spec, step 3): each is measured alone against the model without it.
@@ -40,9 +42,24 @@ type ArmStop struct {
 	Status      int
 }
 
-// errArmDown is every lookup failing: the source is down, not empty, and its arm would be a paid
-// re-run of the reference under the arm's name.
-var errArmDown = errors.New("every arm lookup failed")
+// errArmDown is every lookup failing, and errArmNoQuery no mail having a query to look up: either
+// way no mail gets arm text, and the arm would be a paid re-run of the reference under its name.
+var (
+	errArmDown    = errors.New("every arm lookup failed")
+	errArmNoQuery = errors.New("no mail has a query for the arm")
+)
+
+// armStopClass names why an arm stopped before its first call; armStopClass of any other error is
+// "".
+func armStopClass(err error) string {
+	switch {
+	case errors.Is(err, errArmNoQuery):
+		return "empty"
+	case errors.Is(err, errArmDown):
+		return decide.ErrorClass(err)
+	}
+	return ""
+}
 
 // WithArm appends at most armRunes of extra to the mail's data, on one line: collapsed first, so a
 // fact or a passage cannot forge the judged-mail header or an example line.
@@ -64,7 +81,8 @@ func (s ArmSource) query(m Mail, t Text) string {
 }
 
 // readArm looks each mail up once, for both halves' calls, before the arm's first decision call.
-// A cancelled run stops it; every lookup failing returns the counts with errArmDown.
+// A cancelled run stops it; every lookup failing, or no lookup to make, returns the counts with
+// errArmDown or errArmNoQuery.
 func readArm(ctx context.Context, s ArmSource, mails []Marked) (map[string]string, ArmReads, error) {
 	texts := map[string]string{}
 	var reads ArmReads
@@ -91,7 +109,10 @@ func readArm(ctx context.Context, s ArmSource, mails []Marked) (map[string]strin
 			texts[it.Mail.key()] = text
 		}
 	}
-	if lookups > 0 && failed == lookups {
+	switch {
+	case lookups == 0:
+		return nil, reads, errArmNoQuery
+	case failed == lookups:
 		return nil, reads, fmt.Errorf("%w: %w", errArmDown, last)
 	}
 	return texts, reads, nil
