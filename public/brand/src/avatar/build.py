@@ -9,7 +9,7 @@ Usage: build.py <out dir>, with photocraft-cli on PATH. The sheet is sheet.webp 
 """
 
 import json
-import subprocess
+import subprocess  # nosec B404
 import sys
 import tempfile
 from pathlib import Path
@@ -29,7 +29,9 @@ KEY = [  # magenta out, anywhere on the sheet, counters and gaps included
 
 def photocraft(src, out, steps):
     flags = [arg for command, params in steps for arg in ("--cmd", command, "--params", json.dumps(params))]
-    result = subprocess.run(
+    # Bandit's B603/B607 are silenced on purpose: a hand-run dev script Aura never ships or
+    # runs, with a fixed program name, an argument list and no shell.
+    result = subprocess.run(  # nosec B603 B607
         ["photocraft-cli", "run", str(src), *flags, "--out", str(out)],
         check=False,
         capture_output=True,
