@@ -141,7 +141,7 @@
 | `web/src/chat/avatar/poses.ts` | All shipped poses with their head square; `VOICE_POSES`, `PRESENCE_POSES` |
 | `web/src/chat/avatar/AuraAvatar.tsx`, `.test.tsx` | `poses`, `crop` |
 | `web/src/styles/avatar.css` | Head crop, presence motion |
-| `web/src/chat/presence/presenceState.ts`, `.test.ts` | `derivePresenceState`, the run beat |
+| `web/src/chat/presence/presenceState.ts`, `.test.ts` | `derivePresenceState`; `useThreadRun`, the run as the thread sees it and its beat |
 | `web/src/chat/presence/chatActivity.ts`, `.test.tsx` | Contexts, `useChatActivity`, `usePublishChatActivity` |
 | `web/src/chat/presence/ChatActivityProvider.tsx` | The provider, component-only (`only-export-components`) |
 | `web/src/chat/presence/AgentPresence.tsx`, `.test.tsx` | The disc, name and state line |

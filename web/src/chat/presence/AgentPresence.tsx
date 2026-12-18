@@ -5,7 +5,7 @@ import { PRESENCE_POSES } from '../avatar/poses';
 import { formatElapsed } from '../durationFormat';
 import { liveWorkerStatus, useWatchWorker } from '../workers/workerWatchControls';
 import { useChatActivity } from './chatActivity';
-import { derivePresenceState, useRunBeat, type PresenceState } from './presenceState';
+import { derivePresenceState, useThreadRun, type PresenceState } from './presenceState';
 import { useNow } from '@/lib/useNow';
 
 // AgentPresence — Aura's face, name and state at the left of the chat's toolbar row. The face
@@ -55,17 +55,17 @@ export function AgentPresence() {
   const { t } = useTranslation();
   const activity = useChatActivity();
   const { workers, statuses } = useWatchWorker();
-  const beat = useRunBeat(activity.threadId, activity.running, activity.lastTurnFailed);
+  const run = useThreadRun(activity.threadId, activity.running, activity.lastTurnFailed);
   const workerStatuses = workers.map((worker) => liveWorkerStatus(worker, statuses));
   const workerRunning = workerStatuses.includes('running');
   const state = derivePresenceState({
-    running: activity.running,
+    running: run.running,
     approvalPending: activity.approvalPending,
     questionPending: activity.questionPending,
     workerRunning,
     workerAsking: workerStatuses.includes('needs_user_input'),
     workerQueued: workerStatuses.includes('queued'),
-    beat,
+    beat: run.beat,
   });
 
   return (
@@ -82,7 +82,7 @@ export function AgentPresence() {
           <span role="status" className="truncate">
             {t(lineKey(state))}
           </span>
-          {activity.running || workerRunning ? <Elapsed shown={state === 'working'} /> : null}
+          {run.running || workerRunning ? <Elapsed shown={state === 'working'} /> : null}
         </span>
       </span>
     </div>

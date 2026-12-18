@@ -47,12 +47,20 @@ interface RunTrack {
   readonly beat: ThreadBeat | null;
 }
 
+export interface ThreadRun {
+  /** Whether a run of this thread is running. */
+  readonly running: boolean;
+  readonly beat: RunBeat | null;
+}
+
 /**
- * The beat of the run that just ended in this thread: error when its last turn failed,
- * success otherwise, for BEAT_MS. A new run clears it at once, and a run that stops because
- * the operator left its thread has no beat: nothing finished there that they saw.
+ * The chat's run as this thread sees it. `running` holds only for a run that belongs to the
+ * thread: the chat publishes the run it left for one commit after a thread switch. `beat` is
+ * the moment the thread's run ended: error when its last turn failed, success otherwise, for
+ * BEAT_MS. A new run clears it at once, and a run that stops because the operator left its
+ * thread has no beat: nothing finished there that they saw.
  */
-export function useRunBeat(threadId: string, running: boolean, failed: boolean): RunBeat | null {
+export function useThreadRun(threadId: string, running: boolean, failed: boolean): ThreadRun {
   const [track, setTrack] = useState<RunTrack>(() => ({
     running,
     runThread: running ? threadId : null,
@@ -87,5 +95,8 @@ export function useRunBeat(threadId: string, running: boolean, failed: boolean):
     };
   }, [beat]);
 
-  return beat?.threadId === threadId ? beat.kind : null;
+  return {
+    running: running && track.runThread === threadId,
+    beat: beat?.threadId === threadId ? beat.kind : null,
+  };
 }

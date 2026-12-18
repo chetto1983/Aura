@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BEAT_MS,
   derivePresenceState,
-  useRunBeat,
+  useThreadRun,
   type PresenceSignals,
   type PresenceState,
 } from './presenceState';
@@ -51,7 +51,7 @@ describe('derivePresenceState', () => {
   });
 });
 
-describe('useRunBeat', () => {
+describe('useThreadRun', () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });
@@ -62,7 +62,7 @@ describe('useRunBeat', () => {
   const mount = (threadId: string, running: boolean, failed = false) =>
     renderHook(
       (props: { threadId: string; running: boolean; failed: boolean }) =>
-        useRunBeat(props.threadId, props.running, props.failed),
+        useThreadRun(props.threadId, props.running, props.failed).beat,
       { initialProps: { threadId, running, failed } },
     );
 
@@ -139,5 +139,28 @@ describe('useRunBeat', () => {
     hook.rerender({ threadId: 't1', running: true, failed: false });
     hook.rerender({ threadId: 't1', running: false, failed: false });
     expect(hook.result.current).toBe('success');
+  });
+
+  const mountRunning = (threadId: string) =>
+    renderHook(
+      (props: { threadId: string; running: boolean }) =>
+        useThreadRun(props.threadId, props.running, false).running,
+      { initialProps: { threadId, running: true } },
+    );
+
+  it('runs in the thread the run started in', () => {
+    expect(mountRunning('t1').result.current).toBe(true);
+  });
+
+  it('does not run in a thread the operator moved to while the left run is still published', () => {
+    const hook = mountRunning('t1');
+    hook.rerender({ threadId: 't2', running: true });
+    expect(hook.result.current).toBe(false);
+  });
+
+  it('runs in the thread the server names for a new chat', () => {
+    const hook = mountRunning('');
+    hook.rerender({ threadId: 't1', running: true });
+    expect(hook.result.current).toBe(true);
   });
 });
