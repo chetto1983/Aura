@@ -55,7 +55,7 @@ export function AgentPresence() {
   const { t } = useTranslation();
   const activity = useChatActivity();
   const { workers, statuses } = useWatchWorker();
-  const run = useThreadRun(activity.threadId, activity.running, activity.lastTurnFailed);
+  const run = useThreadRun(activity);
   const workerStatuses = workers.map((worker) => liveWorkerStatus(worker, statuses));
   const workerRunning = workerStatuses.includes('running');
   const state = derivePresenceState({

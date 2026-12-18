@@ -59,108 +59,112 @@ describe('useThreadRun', () => {
     vi.useRealTimers();
   });
 
-  const mount = (threadId: string, running: boolean, failed = false) =>
-    renderHook(
-      (props: { threadId: string; running: boolean; failed: boolean }) =>
-        useThreadRun(props.threadId, props.running, props.failed).beat,
-      { initialProps: { threadId, running, failed } },
-    );
+  interface Snapshot {
+    readonly threadId: string;
+    readonly running: boolean;
+    readonly runThreadId: string;
+    readonly lastTurnFailed: boolean;
+  }
+
+  /** What the chat publishes: the thread on screen, whether a run runs, and the run's thread. */
+  const at = (threadId: string, running: boolean, runThreadId = threadId, failed = false) => ({
+    threadId,
+    running,
+    runThreadId,
+    lastTurnFailed: failed,
+  });
+
+  const mount = (first: Snapshot) =>
+    renderHook((props: Snapshot) => useThreadRun(props), { initialProps: first });
 
   it('has no beat before any run', () => {
-    expect(mount('t1', false).result.current).toBeNull();
+    expect(mount(at('t1', false)).result.current.beat).toBeNull();
   });
 
   it('beats success when a run ends, then falls back', () => {
-    const hook = mount('t1', true);
-    expect(hook.result.current).toBeNull();
-    hook.rerender({ threadId: 't1', running: false, failed: false });
-    expect(hook.result.current).toBe('success');
+    const hook = mount(at('t1', true));
+    expect(hook.result.current.beat).toBeNull();
+    hook.rerender(at('t1', false));
+    expect(hook.result.current.beat).toBe('success');
     act(() => {
       vi.advanceTimersByTime(BEAT_MS);
     });
-    expect(hook.result.current).toBeNull();
+    expect(hook.result.current.beat).toBeNull();
   });
 
   it('beats error when the run’s last turn failed', () => {
-    const hook = mount('t1', true);
-    hook.rerender({ threadId: 't1', running: false, failed: true });
-    expect(hook.result.current).toBe('error');
+    const hook = mount(at('t1', true));
+    hook.rerender(at('t1', false, 't1', true));
+    expect(hook.result.current.beat).toBe('error');
   });
 
   it('keeps the beat when the failure flag changes after the end', () => {
-    const hook = mount('t1', true);
-    hook.rerender({ threadId: 't1', running: false, failed: false });
-    hook.rerender({ threadId: 't1', running: false, failed: true });
-    expect(hook.result.current).toBe('success');
+    const hook = mount(at('t1', true));
+    hook.rerender(at('t1', false));
+    hook.rerender(at('t1', false, 't1', true));
+    expect(hook.result.current.beat).toBe('success');
     act(() => {
       vi.advanceTimersByTime(BEAT_MS);
     });
-    expect(hook.result.current).toBeNull();
+    expect(hook.result.current.beat).toBeNull();
   });
 
   it('drops the first run’s beat as soon as a second run starts', () => {
-    const hook = mount('t1', true);
-    hook.rerender({ threadId: 't1', running: false, failed: true });
-    expect(hook.result.current).toBe('error');
-    hook.rerender({ threadId: 't1', running: true, failed: false });
-    expect(hook.result.current).toBeNull();
+    const hook = mount(at('t1', true));
+    hook.rerender(at('t1', false, 't1', true));
+    expect(hook.result.current.beat).toBe('error');
+    hook.rerender(at('t1', true));
+    expect(hook.result.current.beat).toBeNull();
     act(() => {
       vi.advanceTimersByTime(BEAT_MS);
     });
-    expect(hook.result.current).toBeNull();
-    hook.rerender({ threadId: 't1', running: false, failed: false });
-    expect(hook.result.current).toBe('success');
+    expect(hook.result.current.beat).toBeNull();
+    hook.rerender(at('t1', false));
+    expect(hook.result.current.beat).toBe('success');
   });
 
   it('has no beat when the run stops because the operator left its thread', () => {
-    const hook = mount('t1', true);
-    hook.rerender({ threadId: 't2', running: false, failed: false });
-    expect(hook.result.current).toBeNull();
+    const hook = mount(at('t1', true));
+    hook.rerender(at('t2', false, 't1'));
+    expect(hook.result.current.beat).toBeNull();
   });
 
   it('drops a beat when the operator switches thread during it', () => {
-    const hook = mount('t1', true);
-    hook.rerender({ threadId: 't1', running: false, failed: false });
-    hook.rerender({ threadId: 't2', running: false, failed: false });
-    expect(hook.result.current).toBeNull();
+    const hook = mount(at('t1', true));
+    hook.rerender(at('t1', false));
+    hook.rerender(at('t2', false, 't1'));
+    expect(hook.result.current.beat).toBeNull();
   });
 
   it('has no beat when the chat publishes the left run under the new thread for one commit', () => {
     // ExternalStoreChat aborts the old run in an effect, so the first commit of the new thread
     // still says running.
-    const hook = mount('t1', true);
-    hook.rerender({ threadId: 't2', running: true, failed: false });
-    hook.rerender({ threadId: 't2', running: false, failed: false });
-    expect(hook.result.current).toBeNull();
+    const hook = mount(at('t1', true));
+    hook.rerender(at('t2', true, 't1'));
+    expect(hook.result.current.running).toBe(false);
+    hook.rerender(at('t2', false, 't1'));
+    expect(hook.result.current.beat).toBeNull();
   });
 
   it('beats for a new chat once the server names its thread', () => {
-    const hook = mount('', true);
-    hook.rerender({ threadId: 't1', running: true, failed: false });
-    hook.rerender({ threadId: 't1', running: false, failed: false });
-    expect(hook.result.current).toBe('success');
+    const hook = mount(at('', true));
+    hook.rerender(at('t1', true));
+    expect(hook.result.current.running).toBe(true);
+    hook.rerender(at('t1', false));
+    expect(hook.result.current.beat).toBe('success');
   });
 
-  const mountRunning = (threadId: string) =>
-    renderHook(
-      (props: { threadId: string; running: boolean }) =>
-        useThreadRun(props.threadId, props.running, false).running,
-      { initialProps: { threadId, running: true } },
-    );
+  it('gives a thread opened while a new chat is created neither the run nor its end', () => {
+    // The operator selects an existing thread before onEnsureThread resolves: the chat still
+    // says running for one commit, then aborts the run it left.
+    const hook = mount(at('', true));
+    hook.rerender(at('b', true, ''));
+    expect(hook.result.current.running).toBe(false);
+    hook.rerender(at('b', false, ''));
+    expect(hook.result.current.beat).toBeNull();
+  });
 
   it('runs in the thread the run started in', () => {
-    expect(mountRunning('t1').result.current).toBe(true);
-  });
-
-  it('does not run in a thread the operator moved to while the left run is still published', () => {
-    const hook = mountRunning('t1');
-    hook.rerender({ threadId: 't2', running: true });
-    expect(hook.result.current).toBe(false);
-  });
-
-  it('runs in the thread the server names for a new chat', () => {
-    const hook = mountRunning('');
-    hook.rerender({ threadId: 't1', running: true });
-    expect(hook.result.current).toBe(true);
+    expect(mount(at('t1', true)).result.current.running).toBe(true);
   });
 });

@@ -32,7 +32,7 @@ function view(activity: Partial<ChatActivity>, workers: readonly DisplayChildRep
     <WorkerWatchContext.Provider value={controller(workers)}>
       <ChatActivityProvider>
         <AgentPresence />
-        <Chat {...IDLE_CHAT_ACTIVITY} threadId="t1" {...activity} />
+        <Chat {...IDLE_CHAT_ACTIVITY} threadId="t1" runThreadId="t1" {...activity} />
       </ChatActivityProvider>
     </WorkerWatchContext.Provider>
   );

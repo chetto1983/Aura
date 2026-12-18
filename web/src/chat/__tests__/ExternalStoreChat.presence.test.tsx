@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import i18n from '../../i18n/i18n';
 import type { Approval } from '../../approvals/useApprovals';
 import type { MessageDraft } from '../../approvals/useThreadMessageDrafts';
@@ -9,7 +9,8 @@ import { useChatActivity } from '../presence/chatActivity';
 import { ChatActivityProvider } from '../presence/ChatActivityProvider';
 
 // What ExternalStoreChat publishes to the toolbar's presence: a parked approval, and a message
-// draft awaiting review, both read as "waiting for your approval".
+// draft awaiting review, both read as "waiting for your approval"; and the thread a run belongs
+// to, which a new chat learns only once its thread is created.
 
 function json(value: unknown): Response {
   return new Response(JSON.stringify(value), {
@@ -61,7 +62,7 @@ function published(): Record<string, unknown> {
   return JSON.parse(screen.getByTestId('activity').textContent ?? '{}') as Record<string, unknown>;
 }
 
-function renderChat() {
+function renderChat(chat = <ExternalStoreChat threadId="c-1" />) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -69,10 +70,18 @@ function renderChat() {
     <QueryClientProvider client={client}>
       <ChatActivityProvider>
         <Reader />
-        <ExternalStoreChat threadId="c-1" />
+        {chat}
       </ChatActivityProvider>
     </QueryClientProvider>,
   );
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
 }
 
 beforeEach(async () => {
@@ -102,6 +111,26 @@ describe('ExternalStoreChat presence signals', () => {
     renderChat();
     await waitFor(() => {
       expect(published().approvalPending).toBe(true);
+    });
+  });
+
+  it('names the run’s thread only once a new chat’s thread is created', async () => {
+    stubFetch([], []);
+    const created = deferred<string>();
+    renderChat(<ExternalStoreChat threadId="" onEnsureThread={() => created.promise} />);
+    const input = screen.getByPlaceholderText('Ask Aura');
+    fireEvent.change(input, { target: { value: 'Lunch on Friday?' } });
+    fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
+    await waitFor(() => {
+      expect(published()).toMatchObject({ running: true, runThreadId: '' });
+    });
+
+    await act(async () => {
+      created.resolve('c-new');
+      await created.promise;
+    });
+    await waitFor(() => {
+      expect(published().runThreadId).toBe('c-new');
     });
   });
 });

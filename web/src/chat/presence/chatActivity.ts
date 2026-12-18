@@ -10,6 +10,9 @@ import { createContext, useContext, useEffect } from 'react';
 export interface ChatActivity {
   readonly threadId: string;
   readonly running: boolean;
+  /** The thread the chat's run belongs to: '' while a new chat's thread is being created. It
+   *  keeps its value after the run ends, so the end can be told apart from a thread switch. */
+  readonly runThreadId: string;
   readonly approvalPending: boolean;
   readonly questionPending: boolean;
   /** Whether the thread's last turn ended in an error. */
@@ -19,6 +22,7 @@ export interface ChatActivity {
 export const IDLE_CHAT_ACTIVITY: ChatActivity = {
   threadId: '',
   running: false,
+  runThreadId: '',
   approvalPending: false,
   questionPending: false,
   lastTurnFailed: false,
@@ -38,14 +42,15 @@ export function useChatActivity(): ChatActivity {
 export function usePublishChatActivity({
   threadId,
   running,
+  runThreadId,
   approvalPending,
   questionPending,
   lastTurnFailed,
 }: ChatActivity): void {
   const publish = useContext(PublishChatActivityContext);
   useEffect(() => {
-    publish?.({ threadId, running, approvalPending, questionPending, lastTurnFailed });
-  }, [publish, threadId, running, approvalPending, questionPending, lastTurnFailed]);
+    publish?.({ threadId, running, runThreadId, approvalPending, questionPending, lastTurnFailed });
+  }, [publish, threadId, running, runThreadId, approvalPending, questionPending, lastTurnFailed]);
   useEffect(
     () => () => {
       publish?.(IDLE_CHAT_ACTIVITY);

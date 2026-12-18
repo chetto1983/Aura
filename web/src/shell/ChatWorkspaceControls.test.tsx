@@ -24,7 +24,12 @@ const VOICE_ENABLED: VoiceModeState = {
 };
 
 function RunningChat() {
-  usePublishChatActivity({ ...IDLE_CHAT_ACTIVITY, threadId: 't1', running: true });
+  usePublishChatActivity({
+    ...IDLE_CHAT_ACTIVITY,
+    threadId: 't1',
+    runThreadId: 't1',
+    running: true,
+  });
   return null;
 }
 

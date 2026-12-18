@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { PRESENCE_POSES } from '../avatar/poses';
+import type { ChatActivity } from './chatActivity';
 
 // What the chat presence shows: one ranked rule over the signals the cockpit already holds
 // (spec 2026-12-17-aura-avatar-design.md, "LibreChat / Hermes"). The order is Hermes's
@@ -42,8 +43,6 @@ interface ThreadBeat {
 
 interface RunTrack {
   readonly running: boolean;
-  /** The thread the current run belongs to, while it runs. */
-  readonly runThread: string | null;
   readonly beat: ThreadBeat | null;
 }
 
@@ -54,33 +53,32 @@ export interface ThreadRun {
 }
 
 /**
- * The chat's run as this thread sees it. `running` holds only for a run that belongs to the
- * thread: the chat publishes the run it left for one commit after a thread switch. `beat` is
- * the moment the thread's run ended: error when its last turn failed, success otherwise, for
- * BEAT_MS. A new run clears it at once, and a run that stops because the operator left its
- * thread has no beat: nothing finished there that they saw.
+ * The chat's run as this thread sees it. A run belongs to the thread the chat names for it
+ * (`runThreadId`), never to whichever thread is on screen: after a switch the chat still
+ * publishes the run it left for one commit, and a new chat's run is created while the
+ * operator may open another thread. `beat` is the moment the thread's run ended: error when
+ * its last turn failed, success otherwise, for BEAT_MS. A new run clears it at once, and a run
+ * that stops because the operator left its thread has no beat: nothing finished there that
+ * they saw.
  */
-export function useThreadRun(threadId: string, running: boolean, failed: boolean): ThreadRun {
-  const [track, setTrack] = useState<RunTrack>(() => ({
-    running,
-    runThread: running ? threadId : null,
-    beat: null,
-  }));
+export function useThreadRun({
+  threadId,
+  running,
+  runThreadId,
+  lastTurnFailed,
+}: Pick<ChatActivity, 'threadId' | 'running' | 'runThreadId' | 'lastTurnFailed'>): ThreadRun {
+  const [track, setTrack] = useState<RunTrack>(() => ({ running, beat: null }));
+  const ownsRun = runThreadId === threadId;
 
   // Adjusted during render, not in an effect (react.dev, "Adjusting some state when a prop
-  // changes"). `failed` is read only at the end of a run: the messages that decide it change
-  // after the end too (a history refresh), and must not rewrite the beat already shown.
-  // A run belongs to the thread it started in. The one exception is a new chat, whose thread
-  // the server names mid-run (''); any other thread change means the operator left the run.
-  const adopts = track.runThread === '' && threadId !== '';
-  if (running && (!track.running || adopts)) {
-    setTrack({ running, runThread: threadId, beat: null });
+  // changes"). `lastTurnFailed` is read only at the end of a run: the messages that decide it
+  // change after the end too (a history refresh), and must not rewrite the beat already shown.
+  if (running && !track.running) {
+    setTrack({ running, beat: null });
   } else if (!running && track.running) {
-    const endedHere = track.runThread === threadId;
     setTrack({
       running,
-      runThread: null,
-      beat: endedHere ? { kind: failed ? 'error' : 'success', threadId } : null,
+      beat: ownsRun ? { kind: lastTurnFailed ? 'error' : 'success', threadId } : null,
     });
   }
 
@@ -96,7 +94,7 @@ export function useThreadRun(threadId: string, running: boolean, failed: boolean
   }, [beat]);
 
   return {
-    running: running && track.runThread === threadId,
+    running: running && ownsRun,
     beat: beat?.threadId === threadId ? beat.kind : null,
   };
 }

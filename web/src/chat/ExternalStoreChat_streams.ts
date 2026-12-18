@@ -26,6 +26,8 @@ export interface StreamFoldDeps {
   readonly activeRunIdRef: RefObject<string | null>;
   readonly usageThreadRef: RefObject<string | null>;
   readonly setIsRunning: (running: boolean) => void;
+  /** Names the thread the run belongs to, for the presence (chatActivity.ts). */
+  readonly setRunThreadId: (threadId: string) => void;
   readonly setMessages: (update: React.SetStateAction<ThreadMessageLike[]>) => void;
   readonly usageLifecycle: {
     readonly start: () => number;
@@ -78,6 +80,7 @@ export function useStreamFolds(deps: StreamFoldDeps): StreamFolds {
     activeRunIdRef,
     usageThreadRef,
     setIsRunning,
+    setRunThreadId,
     setMessages,
     usageLifecycle,
     prepareUsageBaseline,
@@ -99,6 +102,7 @@ export function useStreamFolds(deps: StreamFoldDeps): StreamFolds {
       usageThreadRef.current = runThreadId;
       isRunningRef.current = true;
       setIsRunning(true);
+      setRunThreadId(runThreadId);
       return controller;
     },
     [
@@ -108,6 +112,7 @@ export function useStreamFolds(deps: StreamFoldDeps): StreamFolds {
       runGenerationRef,
       isRunningRef,
       setIsRunning,
+      setRunThreadId,
       usageThreadRef,
     ],
   );

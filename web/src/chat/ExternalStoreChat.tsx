@@ -92,6 +92,8 @@ export function ExternalStoreChat({
     messagesRef.current = messages;
   }, [messages]);
   const [isRunning, setIsRunning] = useState(false);
+  // The thread the run belongs to, for the presence above the chat (chatActivity.ts).
+  const [runThreadId, setRunThreadId] = useState('');
   const abortRef = useRef<AbortController | null>(null);
   const historyAbortRef = useRef<AbortController | null>(null);
   const historyRequestRef = useRef(0);
@@ -204,11 +206,13 @@ export function ExternalStoreChat({
       abortRef.current = controller;
       let runThreadId = threadId;
       usageThreadRef.current = runThreadId;
+      setRunThreadId(runThreadId);
       const usageRunId = usageLifecycle.start();
       try {
         if (runThreadId.length === 0 && onEnsureThread !== undefined) {
           runThreadId = await onEnsureThread(text);
           usageThreadRef.current = runThreadId;
+          setRunThreadId(runThreadId);
         }
         if (controller.signal.aborted) return;
         if (runThreadId.length === 0) {
@@ -326,6 +330,7 @@ export function ExternalStoreChat({
     activeRunIdRef,
     usageThreadRef,
     setIsRunning,
+    setRunThreadId,
     setMessages,
     usageLifecycle,
     prepareUsageBaseline,
@@ -360,6 +365,7 @@ export function ExternalStoreChat({
   usePublishChatActivity({
     threadId,
     running: isRunning,
+    runThreadId,
     // A draft awaiting review locks the composer as an approval does, so it is one.
     approvalPending: threadApprovals.isPending || messageDrafts.isPending,
     questionPending: elicitations.items.some(isPendingQuestion),
