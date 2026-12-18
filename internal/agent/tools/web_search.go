@@ -59,6 +59,10 @@ func (e *WebSearch) Spec() Spec {
 		Summary: "Search the public web via the configured SearXNG instance.",
 		Description: "Search the public web through the configured private SearXNG meta-search instance and get back a ranked list of {title, url, snippet} results. " +
 			"Use it to find pages, recent news, or candidate URLs you can then read with web_fetch. " +
+			"Research that needs several searches or several pages read with web_fetch belongs in a worker: " +
+			"call swarm_spawn with one goal that states the question and the answer format, with the source URL of each fact, " +
+			"so the pages are read in the worker's context and only its report enters this conversation. " +
+			"A single fact or one page: search here yourself. " +
 			"Freshness matters: the general category returns broad web results (good for reference and current structured facts like a live price or a definition) but its snippets can be cached and undated. " +
 			"For the latest developments, breaking news, or anything time-sensitive ('today', 'latest', 'recent'), set category:news together with time_range:day or week, and pass include_metadata:true to read each result's published_at so you can prefer the freshest. " +
 			"You can also narrow with a language hint and a domains allowlist of bare hostnames. " +

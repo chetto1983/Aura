@@ -68,6 +68,11 @@ func (t *DocumentSearch) Spec() Spec {
 			"Read the passages before answering: a filename match alone is not evidence, and abstained:true " +
 			"means this library does not hold the answer -- say so rather than answering from your own " +
 			"knowledge. " +
+			"A question that will take more than a few searches or many long passages -- a comparison across " +
+			"documents, everything the library says on a topic -- belongs in a worker: call swarm_spawn with one " +
+			"goal that states the question, the answer format and that each fact must carry its citation_token, " +
+			"so the passages are read in the worker's context and only its report enters this conversation. " +
+			"One or two lookups: search here yourself. " +
 			"Before calling an empty answer final, read indexing: it is how far the ingest has got, and " +
 			"status \"running\" means the library has not caught up yet, so a document added moments ago may " +
 			"simply not be there YET rather than be absent -- say that, and search again instead of " +

@@ -41,6 +41,24 @@ func TestSwarmSpawnDescriptionLiteral(t *testing.T) {
 	}
 }
 
+// A research that takes many searches fills the conversation with passages and pages it reads once:
+// on the 2026-12-16 ERB run, qst_0209 and qst_0489 made 20-24 document searches in the main
+// context. The search tools say when the work belongs in a worker, and swarm_spawn takes it.
+func TestSearchToolsSendLongResearchToAWorker(t *testing.T) {
+	descriptions := map[string]string{
+		"document_search": (&DocumentSearch{}).Spec().Description,
+		"web_search":      (&WebSearch{}).Spec().Description,
+	}
+	for name, desc := range descriptions {
+		if !strings.Contains(desc, "call swarm_spawn with one goal") {
+			t.Errorf("%s never sends a long research to a worker:\n%s", name, desc)
+		}
+	}
+	if desc := (&SwarmSpawn{}).Spec().Description; !strings.Contains(desc, "ONE research subtask") {
+		t.Errorf("swarm_spawn never takes a single research subtask:\n%s", desc)
+	}
+}
+
 // TestSwarmSpawnGoalsCap asserts an over-cap call returns a model-readable error
 // string and NEVER reaches the runner (D-13).
 func TestSwarmSpawnGoalsCap(t *testing.T) {

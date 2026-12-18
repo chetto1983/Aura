@@ -54,8 +54,11 @@ type SwarmCaps struct {
 //   - the worker cannot see the conversation
 const swarmSpawnDescription = "Run several independent subtasks in parallel as headless worker agents and " +
 	"get back one report per subtask. " +
-	"Use this ONLY when the work splits into 2 or more independent, self-contained subtasks that can run at the same time. " +
-	"A simple single task is NOT a reason to spawn — answer it directly yourself instead of spawning a swarm. " +
+	"Use this when the work splits into 2 or more independent, self-contained subtasks that can run at the same time, " +
+	"or for ONE research subtask that would take many searches or long reads (several document_search or web_search calls, " +
+	"pages read with web_fetch): the worker reads them in its own context and returns only its report, so this " +
+	"conversation keeps the conclusion, not the passages. " +
+	"A simple single task, a handful of tool calls, is NOT a reason to spawn — answer it directly yourself instead of spawning a swarm. " +
 	"Each goal must be a complete, standalone brief: state its objective, the output format you expect, and its boundaries, " +
 	"because the worker cannot see the conversation, the user, the other workers, or anything outside the goal text you give it. " +
 	"Each worker returns a single final report; you read those reports and synthesize the answer. " +
@@ -98,6 +101,7 @@ func (e *SwarmSpawn) Spec() Spec {
 		// qualifier here.
 		Summary: "Run 2 or more independent subtasks in parallel as worker agents and collect their reports. " +
 			"Whenever the user asks for multiple unrelated things in one request, call this instead of doing them one by one. " +
+			"Also for ONE research that would take many searches or long reads, so this conversation keeps only the report. " +
 			`Call shape: {"goals":["<complete brief for subtask 1>","<complete brief for subtask 2>"]}.`,
 		Description: description,
 		Parameters:  params,
