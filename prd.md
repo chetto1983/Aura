@@ -3220,6 +3220,33 @@ What this does not establish:
 - that the ingest never loses a race with a completion batch on the same document. The batch fails
   and is retried at the next pass.
 
+**2026-12-18: the document fields pass reads the library only when it changed.** The pass runs
+every second. Its due read (`indexed_at IS NOT NULL AND (df_passed_at IS NULL OR df_passed_at <>
+indexed_at)`) cannot use an index, so it scanned `IndexedDocument` every second, even with nothing
+due. Aura now adds a NOTUNIQUE index on `IndexedDocument.indexed_at` along with the triggers. The pass
+first reads the library's signature: `count(*)` and `max(indexed_at)`. It skips the due read when
+both hold:
+- the signature equals the one recorded after its last pass that left nothing due;
+- that record is less than 5 minutes old.
+
+The record is kept in memory, per identity; a restart empties it. If the signature cannot be read,
+the pass runs the due read as before. The 5-minute read catches a document re-indexed late under an
+older stamp, which changes neither the count nor the maximum.
+
+Measured (`docs/superpowers/specs/2026-12-18-document-fields-pass-gate-design.md`):
+- On the lab VM at rest: 90 due reads and 180 schema reads in 90 s; ArcadeDB at 17 to 28% of one
+  core, of which its parallel scan threads took about 11%.
+- On a throwaway ArcadeDB 26.12.1 with 20,000 documents of about 6 KB, medians:
+  - the due read: 9.7 ms;
+  - `count(*)`: 1.1 ms;
+  - `max(indexed_at)`: 8.0 ms without the index, 1.0 ms with it;
+  - `ORDER BY indexed_at DESC LIMIT 1`: 7.5 ms even with the index, which it does not use.
+
+What this does not establish:
+- the timings on the VM's disk and CPU: they were taken on the development host;
+- how much of ArcadeDB's idle CPU the scan caused: that share is inferred from the threads. The VM
+  run of this change measures it.
+
 **2026-12-14: a content search keeps its exact phrase, and a common phrase stays slow until
 ArcadeDB stores word positions.** ArcadeDB 26.12.1 checks a phrase by re-reading every passage that
 holds all its words, because its full-text postings store no positions. Measured on 100,000
