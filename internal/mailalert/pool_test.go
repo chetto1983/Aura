@@ -108,6 +108,24 @@ func TestPoolMarks(t *testing.T) {
 		}
 	})
 
+	t.Run("a pass leaves the tick's two days to the tick", func(t *testing.T) {
+		g := tickWorld(now, row("1", "a1", "eve@y.it", now.Add(-time.Minute)), row("2", "a1", "ivo@y.it", now.Add(-2*time.Minute)))
+		g.all = []map[string]any{
+			row("1", "a1", "eve@y.it", now.Add(-time.Minute), "avviso"),
+			row("2", "a1", "ivo@y.it", now.Add(-2*time.Minute), "avviso"),
+		}
+		ledger := newFakeLedger()
+		waiting := Key{Account: "a1", MessageID: "2"}
+		ledger.rows[waiting] = Row{Key: waiting, Received: now.Add(-2 * time.Minute), Verdict: VerdictUnjudged}
+		s := chosen("")
+		s.TagsReadAt = time.Time{}
+		out := tick(t, modelWatch(g, ledger, now, &tickDecider{p: map[string]float64{"1": 0.9, "2": 0.9}}, s))
+		if got := ledger.verdicts(); got["1"] != VerdictAlerted || got["2"] != VerdictAlerted ||
+			!strings.Contains(out.Notice, "Offerta 1") || !strings.Contains(out.Notice, "Offerta 2") || len(ledger.marked) != 1 {
+			t.Fatalf("a mail tagged on arrival was settled by the pass: verdicts %v, notice %q, marked %v", got, out.Notice, ledger.marked)
+		}
+	})
+
 	t.Run("a tag pass that fails blocks no alert and is not done", func(t *testing.T) {
 		g := tickWorld(now, row("1", "a1", "bob@x.it", now.Add(-time.Minute)))
 		g.failAll = true

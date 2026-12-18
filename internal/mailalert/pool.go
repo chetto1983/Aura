@@ -68,10 +68,11 @@ func (w *Watch) tagPass(ctx context.Context, identityID string, s Settings, now 
 	return tagsRead
 }
 
-// readTags writes the tagged mail the ledger has not settled as seen with its text, then sets the
-// tags whole, so a mail untagged since loses its mark. A new mail the person tagged before a tick
-// judged it is one they already read, so it is settled, not alerted. A tagged mail whose text
-// cannot be read is left out until the next pass, and counted.
+// readTags writes the tagged mail older than the tick's two days that the ledger has not settled,
+// as seen with its text, then sets the tags whole, so a mail untagged since loses its mark. Younger
+// mail is the tick's to judge: a Gofer rule can tag a mail on arrival, and settling it here would
+// swallow its alert; a later pass marks it. A tagged mail whose text cannot be read is left out
+// until the next pass, and counted.
 func (w *Watch) readTags(ctx context.Context, identityID string, now time.Time) (int, error) {
 	tagged, err := Tagged(ctx, w.Mail, alertTag, now.Add(-ledgerKeep), now)
 	if err != nil {
@@ -88,7 +89,7 @@ func (w *Watch) readTags(ctx context.Context, identityID string, now time.Time) 
 	var rows []Row
 	unread := 0
 	for _, m := range tagged {
-		if settledKeys[m.ledgerKey()] {
+		if settledKeys[m.ledgerKey()] || !m.Received.Before(now.Add(-inboxLookback)) {
 			continue
 		}
 		text, err := ReadText(ctx, w.Mail, m)

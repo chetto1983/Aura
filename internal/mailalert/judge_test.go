@@ -185,6 +185,30 @@ func TestJudgeFailureLeavesMailUnjudged(t *testing.T) {
 	}
 }
 
+// With the model on, a settings, pool or call count that cannot be read fails the tick before any
+// row is written: a mail asked without the person's criterion, examples or cap would be judged on
+// a guess.
+func TestJudgeReadErrorsFailTheTickBeforeAnyRow(t *testing.T) {
+	now := fixedNow()
+	broken := errors.New("postgres down")
+	for name, breakIt := range map[string]func(*fakeLedger, *fakeSettings){
+		"settings": func(_ *fakeLedger, s *fakeSettings) { s.err = broken },
+		"pool":     func(l *fakeLedger, _ *fakeSettings) { l.failPool = broken },
+		"count":    func(l *fakeLedger, _ *fakeSettings) { l.failCalls = broken },
+	} {
+		ledger := newFakeLedger()
+		settings := &fakeSettings{s: chosen("")}
+		breakIt(ledger, settings)
+		d := &tickDecider{p: map[string]float64{"1": 0.9}}
+		w := tickWatch(tickWorld(now, row("1", "a1", "bob@x.it", now.Add(-time.Minute))), &fakeCRM{}, ledger, now)
+		w.Decide, w.Settings = d.decide, settings
+		out, err := w.Tick(context.Background(), tickOwner)
+		if !errors.Is(err, broken) || out.Notice != "" || ledger.records != 0 || len(d.states) != 0 {
+			t.Fatalf("%s: notice %q, records %d, calls %d, err %v", name, out.Notice, ledger.records, len(d.states), err)
+		}
+	}
+}
+
 // A mail that could not be judged inside the two days is dropped with a ledger line; a younger one
 // waits. With the route off too: the drop is the ledger's, not the model's.
 func TestUnjudgedPastTwoDaysIsDropped(t *testing.T) {
