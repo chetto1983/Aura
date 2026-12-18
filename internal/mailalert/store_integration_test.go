@@ -234,3 +234,57 @@ func TestTheAlertSettingsDefaultUntilThePersonChooses(t *testing.T) {
 		t.Fatalf("another identity reads %+v, %v", got, err)
 	}
 }
+
+// I2: a NUL in a subject reaches the ledger as a row, not as a failed tick.
+func TestTheLedgerWritesAMailWhoseSubjectHeldANul(t *testing.T) {
+	pool := migratedPool(t)
+	store := NewStore(pool)
+	ctx := context.Background()
+	owner := seedIdentity(t, pool)
+	g := twoAccounts()
+	g.read = map[string]map[string]any{"1": {
+		"id": "1", "from": map[string]any{"name": "Bo\u0000b", "email": "bob@x.it"},
+		"subject": "Off\u0000erta", "body": "Ciao\u0000 a tutti",
+	}}
+	text, err := ReadText(ctx, g, Mail{Account: "a1", ID: "1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	row := Row{Account: "a1", MessageID: "1", Received: time.Now().UTC(), Verdict: VerdictQuiet, Text: text}
+	if err := store.Record(ctx, owner, []Row{row}); err != nil {
+		t.Fatalf("record: %v", err)
+	}
+	if got, ok := readRow(t, pool, owner, row.Key); !ok || *got.subject != "Offerta" || *got.from != "Bob <bob@x.it>" || *got.lead != "Ciao a tutti" {
+		t.Fatalf("row = %+v", got)
+	}
+}
+
+// I4: the accounts the alerts know are a set, kept per person.
+func TestTheLedgerRemembersTheAccountsItKnows(t *testing.T) {
+	pool := migratedPool(t)
+	store := NewStore(pool)
+	ctx := context.Background()
+	owner := seedIdentity(t, pool)
+	if known, err := store.Known(ctx, owner); err != nil || len(known) != 0 {
+		t.Fatalf("known before any switch-on = %v, %v", known, err)
+	}
+	if err := store.Learn(ctx, owner, []string{"a1", "a2"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Learn(ctx, owner, []string{"a2", "a3"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Learn(ctx, owner, nil); err != nil {
+		t.Fatal(err)
+	}
+	known, err := store.Known(ctx, owner)
+	if err != nil || len(known) != 3 || !known["a1"] || !known["a2"] || !known["a3"] {
+		t.Fatalf("known = %v, %v", known, err)
+	}
+	if other, err := store.Known(ctx, seedIdentity(t, pool)); err != nil || len(other) != 0 {
+		t.Fatalf("another identity knows %v, %v", other, err)
+	}
+	if got, err := store.Settings(ctx, owner); err != nil || got != (Settings{}) {
+		t.Fatalf("learning an account changed the settings: %+v, %v", got, err)
+	}
+}

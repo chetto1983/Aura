@@ -11,6 +11,9 @@ type Context struct {
 	InCRM, OpenDeal, WroteBefore, OwnThread bool
 }
 
+// ErrNotConfigured is a mount the person does not have: the caller answers it without a call.
+var ErrNotConfigured = errors.New("the mount is not configured")
+
 // CRM looks an address up in the team CRM.
 type CRM interface {
 	Lookup(ctx context.Context, address string) (inCRM, openDeal bool, err error)
@@ -84,10 +87,12 @@ func (s CRMSearcher) Lookup(ctx context.Context, address string) (bool, bool, er
 
 // Gatherer gathers a Context per mail. It remembers what it asked, so a sender's Sent search and
 // an account's Sent folders are read once per run, an error included; a CRM lookup is kept only
-// when it answers.
+// when it answers. A CRM the person does not have gives no CRM facts (Ruling 4), and is not asked
+// again in the run.
 type Gatherer struct {
 	c          Caller
 	crm        CRM
+	noCRM      bool
 	deals      map[string]crmAnswer
 	firstWrote map[string]firstWrite
 	threads    map[string]sentThreads
@@ -141,10 +146,14 @@ func (g *Gatherer) Gather(ctx context.Context, m Mail) (Context, error) {
 }
 
 func (g *Gatherer) lookup(ctx context.Context, address string) (crmAnswer, error) {
-	if got, ok := g.deals[address]; ok {
+	if got, ok := g.deals[address]; ok || g.noCRM {
 		return got, nil
 	}
 	in, deal, err := g.crm.Lookup(ctx, address)
+	if errors.Is(err, ErrNotConfigured) {
+		g.noCRM = true
+		return crmAnswer{}, nil
+	}
 	if err != nil {
 		return crmAnswer{}, err
 	}

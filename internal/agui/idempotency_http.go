@@ -87,10 +87,11 @@ var httpMutationRoutes = map[string]mutationRouteMeta{
 	"DELETE /api/board/cards/{id}":         httpMutationMeta("board_card_delete"),
 	"PUT /api/board/views":                 httpMutationMeta("board_view_save"),
 	"DELETE /api/board/views/{id}":         httpMutationMeta("board_view_delete"),
+	// The switches of the memory tidy and the mail alerts (switch_api.go).
+	"PUT /api/memory-tidy": httpMutationMeta("memory_tidy_put"),
+	"PUT /api/mail-alert":  httpMutationMeta("mail_alert_put"),
 	// The mail and calendar watch (pim_watch_api.go). A replayed enable, correction or rule
 	// answers the stored response: a correction applied twice would teach a rule from one click.
-	"PUT /api/memory-tidy":                                 httpMutationMeta("memory_tidy_put"),
-	"PUT /api/mail-alert":                                  httpMutationMeta("mail_alert_put"),
 	"PUT /api/mail-watch/settings":                         httpMutationMeta("mail_watch_settings"),
 	"POST /api/mail-watch/accounts/{id}/enable":            httpMutationMeta("mail_watch_enable"),
 	"POST /api/mail-watch/accounts/{id}/disable":           httpMutationMeta("mail_watch_disable"),

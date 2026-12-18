@@ -150,6 +150,26 @@ func (s *Store) SetTaskOrigin(ctx context.Context, id, conversationID string) er
 	return nil
 }
 
+// SetTaskDelivery moves an active or paused task's delivery. An empty origin lets the task open a
+// conversation of its own at its next run; nil recipients push to every linked account the route
+// reaches. A task that is not live is ErrTaskNotFound.
+func (s *Store) SetTaskDelivery(ctx context.Context, id, route, origin string, recipients []int64) error {
+	u, err := db.ParseUUID("uuid", id)
+	if err != nil {
+		return fmt.Errorf("set task delivery: %w", err)
+	}
+	n, err := s.q.SetTaskDeliveryRow(ctx, sqlc.SetTaskDeliveryRowParams{
+		ID: u, NotifyRoute: route, OriginConversationID: uuidOrNull(origin), TelegramRecipients: recipients,
+	})
+	if err != nil {
+		return fmt.Errorf("set task delivery %q: %w", id, err)
+	}
+	if n == 0 {
+		return fmt.Errorf("set task delivery %q: %w", id, ErrTaskNotFound)
+	}
+	return nil
+}
+
 // UpdateTaskParams carries a reschedule edit: the new grammar (validated by the caller
 // via ParseSchedule + FirstFire), the recomputed first fire, and the payload/notify. An empty
 // OriginConversationID or TelegramRecipients keeps the task's own.

@@ -11,8 +11,19 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const getMailAlertKnownAccounts = `-- name: GetMailAlertKnownAccounts :one
+SELECT known_accounts FROM aura.mail_alert_settings WHERE identity_id = $1
+`
+
+func (q *Queries) GetMailAlertKnownAccounts(ctx context.Context, identityID pgtype.UUID) ([]string, error) {
+	row := q.db.QueryRow(ctx, getMailAlertKnownAccounts, identityID)
+	var known_accounts []string
+	err := row.Scan(&known_accounts)
+	return known_accounts, err
+}
+
 const getMailAlertSettings = `-- name: GetMailAlertSettings :one
-SELECT identity_id, sentence, memory, documents, threshold, updated_at FROM aura.mail_alert_settings WHERE identity_id = $1
+SELECT identity_id, sentence, memory, documents, threshold, updated_at, known_accounts FROM aura.mail_alert_settings WHERE identity_id = $1
 `
 
 func (q *Queries) GetMailAlertSettings(ctx context.Context, identityID pgtype.UUID) (AuraMailAlertSettings, error) {
@@ -25,8 +36,31 @@ func (q *Queries) GetMailAlertSettings(ctx context.Context, identityID pgtype.UU
 		&i.Documents,
 		&i.Threshold,
 		&i.UpdatedAt,
+		&i.KnownAccounts,
 	)
 	return i, err
+}
+
+const learnMailAlertAccounts = `-- name: LearnMailAlertAccounts :exec
+INSERT INTO aura.mail_alert_settings (identity_id, known_accounts)
+VALUES ($1, $2::text[])
+ON CONFLICT (identity_id) DO UPDATE SET
+    known_accounts = ARRAY(
+        SELECT DISTINCT a FROM unnest(aura.mail_alert_settings.known_accounts || EXCLUDED.known_accounts) AS a
+        ORDER BY a),
+    updated_at = now()
+`
+
+type LearnMailAlertAccountsParams struct {
+	IdentityID pgtype.UUID `json:"identity_id"`
+	Accounts   []string    `json:"accounts"`
+}
+
+// Adds accounts to the known set, creating the person's settings row with its defaults if they
+// never chose any.
+func (q *Queries) LearnMailAlertAccounts(ctx context.Context, arg LearnMailAlertAccountsParams) error {
+	_, err := q.db.Exec(ctx, learnMailAlertAccounts, arg.IdentityID, arg.Accounts)
+	return err
 }
 
 const pruneMailAlertLedger = `-- name: PruneMailAlertLedger :exec

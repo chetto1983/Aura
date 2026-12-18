@@ -126,6 +126,16 @@ UPDATE aura.scheduler_tasks
 SET origin_conversation_id = $2, updated_at = now()
 WHERE id = $1 AND status <> 'cancelled';
 
+-- name: SetTaskDeliveryRow :execrows
+-- Move a live task's delivery: its route, the conversation it answers in and the Telegram users it
+-- pushes to. A NULL conversation lets the task open its own at its next run (task_home.go).
+UPDATE aura.scheduler_tasks
+SET notify_route = @notify_route,
+    origin_conversation_id = sqlc.narg('origin_conversation_id')::uuid,
+    telegram_recipients = sqlc.narg('telegram_recipients')::bigint[],
+    updated_at = now()
+WHERE id = @id AND status IN ('active', 'paused');
+
 -- name: UpdateTaskScheduleRow :execrows
 -- Reschedule + re-payload a user task (the cockpit edit): rewrite the schedule grammar,
 -- payload, notify route, and the recomputed first fire. Guarded to active/pending/paused rows

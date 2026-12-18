@@ -16,6 +16,15 @@ import (
 )
 
 // watchStopRefused is what the task tool answers for the mail watch (cron.IsAgentStoppableKind).
+// unstoppable refuses to pause or cancel a kind the task tool may not stop; action is "paused"
+// or "cancelled". The mail alerts name their switch, so the model can tell the person where it is.
+func unstoppable(id string, kind cron.TaskKind, action string) error {
+	if kind == cron.KindMailAlert {
+		return fmt.Errorf("task %s is the important-mail alerts, which cannot be %s here: only their switch turns them on or off, in Impostazioni → Posta e calendario", id, action)
+	}
+	return fmt.Errorf("task %s is a %s task, which cannot be %s", id, kind, action)
+}
+
 func watchStopRefused(id string) error {
 	return fmt.Errorf("task %s is the mail watch, which the task tool cannot stop: use mail_watch with action disable, which asks the operator first", id)
 }
@@ -70,7 +79,7 @@ func (s *cronTaskStore) ownedPausable(ctx context.Context, id string) (cron.Task
 		return "", fmt.Errorf("task %s: %w", id, err)
 	}
 	if !cron.IsPausableKind(kind) {
-		return "", fmt.Errorf("task %s is a %s task, which cannot be paused", id, kind)
+		return "", unstoppable(id, kind, "paused")
 	}
 	return kind, nil
 }

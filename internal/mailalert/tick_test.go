@@ -3,6 +3,7 @@ package mailalert
 import (
 	"context"
 	"errors"
+	"maps"
 	"strings"
 	"testing"
 	"time"
@@ -11,16 +12,40 @@ import (
 const tickOwner = "11111111-1111-1111-1111-111111111111"
 
 // fakeLedger keeps rows as the Postgres ledger does: a settled row is never rewritten, and an
-// unjudged one is not settled.
+// unjudged one is not settled. It knows tickWorld's two accounts, as a switch-on would have left it.
 type fakeLedger struct {
 	rows       map[Key]Row
+	known      map[string]bool
 	records    int
 	pruned     []time.Time
 	failRecord error
 	failSeen   error
+	failLearn  error
 }
 
-func newFakeLedger() *fakeLedger { return &fakeLedger{rows: map[Key]Row{}} }
+func newFakeLedger() *fakeLedger {
+	return &fakeLedger{rows: map[Key]Row{}, known: map[string]bool{"a1": true, "a2": true}}
+}
+
+func (f *fakeLedger) Known(_ context.Context, identityID string) (map[string]bool, error) {
+	if identityID != tickOwner {
+		return nil, errors.New("another identity's ledger")
+	}
+	return maps.Clone(f.known), nil
+}
+
+func (f *fakeLedger) Learn(_ context.Context, identityID string, accounts []string) error {
+	if identityID != tickOwner {
+		return errors.New("another identity's ledger")
+	}
+	if f.failLearn != nil {
+		return f.failLearn
+	}
+	for _, a := range accounts {
+		f.known[a] = true
+	}
+	return nil
+}
 
 func (f *fakeLedger) Seen(_ context.Context, identityID string, keys []Key) (map[Key]bool, error) {
 	if identityID != tickOwner {

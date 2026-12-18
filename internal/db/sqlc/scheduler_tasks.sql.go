@@ -788,6 +788,37 @@ func (q *Queries) ScheduleTransientRetry(ctx context.Context, arg ScheduleTransi
 	return i, err
 }
 
+const setTaskDeliveryRow = `-- name: SetTaskDeliveryRow :execrows
+UPDATE aura.scheduler_tasks
+SET notify_route = $1,
+    origin_conversation_id = $2::uuid,
+    telegram_recipients = $3::bigint[],
+    updated_at = now()
+WHERE id = $4 AND status IN ('active', 'paused')
+`
+
+type SetTaskDeliveryRowParams struct {
+	NotifyRoute          string      `json:"notify_route"`
+	OriginConversationID pgtype.UUID `json:"origin_conversation_id"`
+	TelegramRecipients   []int64     `json:"telegram_recipients"`
+	ID                   pgtype.UUID `json:"id"`
+}
+
+// Move a live task's delivery: its route, the conversation it answers in and the Telegram users it
+// pushes to. A NULL conversation lets the task open its own at its next run (task_home.go).
+func (q *Queries) SetTaskDeliveryRow(ctx context.Context, arg SetTaskDeliveryRowParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setTaskDeliveryRow,
+		arg.NotifyRoute,
+		arg.OriginConversationID,
+		arg.TelegramRecipients,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const setTaskOriginRow = `-- name: SetTaskOriginRow :execrows
 UPDATE aura.scheduler_tasks
 SET origin_conversation_id = $2, updated_at = now()

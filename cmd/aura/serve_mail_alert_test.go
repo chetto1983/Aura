@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -24,6 +25,7 @@ type fakeAlertTasks struct {
 	tasks     []cron.Task
 	created   []cron.CreateTaskParams
 	cancelled []string
+	moved     int
 	// lost is the task another click created between this one's read and its insert.
 	lost *cron.Task
 }
@@ -47,7 +49,10 @@ func (f *fakeAlertTasks) CreateTask(_ context.Context, p cron.CreateTaskParams) 
 		return cron.Task{}, fmt.Errorf("create: %w", &pgconn.PgError{Code: "23505"})
 	}
 	f.created = append(f.created, p)
-	task := cron.Task{ID: "alert", Kind: p.Kind, Status: "active", TZ: p.Spec.TZ}
+	task := cron.Task{
+		ID: "alert", Kind: p.Kind, Status: "active", TZ: p.Spec.TZ, NotifyRoute: p.NotifyRoute,
+		OriginConversationID: p.OriginConversationID, TelegramRecipients: p.TelegramRecipients,
+	}
 	f.tasks = append(f.tasks, task)
 	return task, nil
 }
@@ -68,6 +73,17 @@ func (f *fakeAlertTasks) PauseTask(_ context.Context, id string) error {
 
 func (f *fakeAlertTasks) ResumeTask(_ context.Context, id string, now time.Time) (time.Time, error) {
 	return now, f.setStatus(id, "paused", "active")
+}
+
+func (f *fakeAlertTasks) SetTaskDelivery(_ context.Context, id, route, origin string, recipients []int64) error {
+	for i := range f.tasks {
+		if f.tasks[i].ID == id && (f.tasks[i].Status == "active" || f.tasks[i].Status == "paused") {
+			f.moved++
+			f.tasks[i].NotifyRoute, f.tasks[i].OriginConversationID, f.tasks[i].TelegramRecipients = route, origin, recipients
+			return nil
+		}
+	}
+	return fmt.Errorf("%s: %w", id, cron.ErrTaskNotFound)
 }
 
 func (f *fakeAlertTasks) CancelTask(_ context.Context, id string) error {
@@ -138,13 +154,80 @@ func TestSwitchOnCancelsPIMWatchAndMarksSeen(t *testing.T) {
 func TestTheAlertsReportInTheLinkedTelegramThread(t *testing.T) {
 	tasks := &fakeAlertTasks{}
 	alerts := alertSwitch(tasks, &fakeMarker{})
-	alerts.routes = mailAlertRoute{accounts: stubAccounts{account: telegram.Account{TelegramUserID: 42}}, threads: &stubThreads{}}
+	threads := &stubThreads{}
+	alerts.routes = mailAlertRoute{accounts: stubAccounts{account: telegram.Account{TelegramUserID: 42}}, threads: threads}
 	if _, err := alerts.SetEnabled(context.Background(), alertOwner, true); err != nil {
 		t.Fatal(err)
 	}
 	got := tasks.created[0]
 	if got.NotifyRoute != "telegram" || got.OriginConversationID != telegram.ThreadConversationID(42) || fmt.Sprint(got.TelegramRecipients) != "[42]" {
 		t.Fatalf("created %+v", got)
+	}
+	if threads.ensured != telegram.ThreadConversationID(42) || threads.identity != alertOwner {
+		t.Fatalf("ensured %q as %q", threads.ensured, threads.identity)
+	}
+}
+
+// I3: a person who links Telegram after switching on gets the pushes from the next switch-on,
+// whether the alerts were off in between or still running.
+func TestASwitchOnMovesTheRouteToALinkedTelegram(t *testing.T) {
+	for _, offBetween := range []bool{true, false} {
+		tasks := &fakeAlertTasks{}
+		alerts := alertSwitch(tasks, &fakeMarker{})
+		if _, err := alerts.SetEnabled(context.Background(), alertOwner, true); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := alerts.SetEnabled(context.Background(), alertOwner, true); err != nil || tasks.moved != 0 {
+			t.Fatalf("an unchanged route was rewritten: moved %d, %v", tasks.moved, err)
+		}
+		if offBetween {
+			if _, err := alerts.SetEnabled(context.Background(), alertOwner, false); err != nil {
+				t.Fatal(err)
+			}
+		}
+		alerts.routes = mailAlertRoute{accounts: stubAccounts{account: telegram.Account{TelegramUserID: 42}}, threads: &stubThreads{}}
+		status, err := alerts.SetEnabled(context.Background(), alertOwner, true)
+		if err != nil || !status.Enabled {
+			t.Fatalf("status = %+v, %v", status, err)
+		}
+		got := tasks.tasks[0]
+		if len(tasks.tasks) != 1 || got.NotifyRoute != "telegram" || got.OriginConversationID != telegram.ThreadConversationID(42) || fmt.Sprint(got.TelegramRecipients) != "[42]" {
+			t.Fatalf("off between %v: task %+v", offBetween, got)
+		}
+	}
+}
+
+// A route that cannot be read leaves a paused alert off: it would push nowhere it should.
+func TestARouteThatCannotBeReadLeavesTheAlertsOff(t *testing.T) {
+	broken := errors.New("telegram store down")
+	tasks := &fakeAlertTasks{tasks: []cron.Task{{ID: "alert", Kind: cron.KindMailAlert, Status: "paused", NotifyRoute: "stdout"}}}
+	alerts := alertSwitch(tasks, &fakeMarker{})
+	alerts.routes = mailAlertRoute{accounts: stubAccounts{err: broken}, threads: &stubThreads{}}
+	if _, err := alerts.SetEnabled(context.Background(), alertOwner, true); !errors.Is(err, broken) || tasks.tasks[0].Status != "paused" {
+		t.Fatalf("err %v, status %s", err, tasks.tasks[0].Status)
+	}
+}
+
+// m7: a click that lost its race to an off click leaves the alerts off, so the watch stays.
+func TestTheWatchStaysWhenTheAlertsEndUpOff(t *testing.T) {
+	tasks := &fakeAlertTasks{
+		tasks: []cron.Task{{ID: "watch", Kind: cron.KindPIMWatch, Status: "active"}},
+		lost:  &cron.Task{ID: "other", Kind: cron.KindMailAlert, Status: "paused"},
+	}
+	status, err := alertSwitch(tasks, &fakeMarker{}).SetEnabled(context.Background(), alertOwner, true)
+	if err != nil || status.Enabled || len(tasks.cancelled) != 0 {
+		t.Fatalf("status %+v, cancelled %v, err %v", status, tasks.cancelled, err)
+	}
+}
+
+// m4: the agent is told where the alerts' control is, so it can tell the person.
+func TestTheTaskToolNamesTheSwitchOfTheMailAlerts(t *testing.T) {
+	err := unstoppable("t1", cron.KindMailAlert, "paused")
+	if !strings.Contains(err.Error(), "cannot be paused") || !strings.Contains(err.Error(), "Impostazioni → Posta e calendario") {
+		t.Fatalf("err = %v", err)
+	}
+	if got := unstoppable("t2", cron.KindBackupPostgres, "cancelled").Error(); got != "task t2 is a backup_postgres task, which cannot be cancelled" {
+		t.Fatalf("err = %q", got)
 	}
 }
 
@@ -212,7 +295,7 @@ func TestAMountCallNeedsAnIdentityAndAMount(t *testing.T) {
 		t.Fatalf("no identity: %v", err)
 	}
 	ctx := identityctx.WithIdentityID(context.Background(), alertOwner)
-	if _, err := caller.Call(ctx, "list_accounts", nil); !errors.Is(err, errMountAbsent) {
+	if _, err := caller.Call(ctx, "list_accounts", nil); !errors.Is(err, mailalert.ErrNotConfigured) {
 		t.Fatalf("no mount: %v", err)
 	}
 }

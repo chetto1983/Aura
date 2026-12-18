@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -33,6 +34,7 @@ type mailAlertTasks interface {
 	PauseTask(ctx context.Context, id string) error
 	ResumeTask(ctx context.Context, id string, now time.Time) (time.Time, error)
 	CancelTask(ctx context.Context, id string) error
+	SetTaskDelivery(ctx context.Context, id, route, origin string, recipients []int64) error
 }
 
 // mailAlertWatch is the part of *mailalert.Watch the switch uses.
@@ -122,9 +124,10 @@ func (m *mailAlert) Status(ctx context.Context, identityID string) (agui.MailAle
 
 // SetEnabled marks the last two days seen before the task can tick, so switching on alerts nothing
 // already in the inbox; a mark that fails leaves the alerts off. An active task is not marked
-// again: what arrived since its last tick is still to be judged. The old watch and digest stop
-// once the alerts run, so the person is not told the same mail twice. The state is read again
-// after: a second click that lost its race finds what the first one left.
+// again: what arrived since its last tick is still to be judged. Each switch-on moves the task to
+// where the person's mail reports now. The state is read again after: a second click that lost
+// its race finds what the first one left, and only alerts that ended up on stop the old watch and
+// digest, so the person is not told the same mail twice.
 func (m *mailAlert) SetEnabled(ctx context.Context, identityID string, on bool) (agui.MailAlertStatus, error) {
 	task, found, err := m.task(ctx, identityID)
 	if err != nil {
@@ -132,6 +135,7 @@ func (m *mailAlert) SetEnabled(ctx context.Context, identityID string, on bool) 
 	}
 	switch {
 	case on && found && task.Status == "active":
+		err = m.reroute(ctx, identityID, task)
 	case on:
 		err = m.switchOn(ctx, identityID, task, found)
 	case found && task.Status == "active":
@@ -140,23 +144,38 @@ func (m *mailAlert) SetEnabled(ctx context.Context, identityID string, on bool) 
 	if err != nil && !db.IsUniqueViolation(err) && !errors.Is(err, cron.ErrTaskNotFound) {
 		return agui.MailAlertStatus{}, err
 	}
-	if on {
-		if err := m.cancelWatches(ctx, identityID); err != nil {
-			return agui.MailAlertStatus{}, err
-		}
+	status, err := m.Status(ctx, identityID)
+	if err != nil || !on || !status.Enabled {
+		return status, err
 	}
-	return m.Status(ctx, identityID)
+	if err := m.cancelWatches(ctx, identityID); err != nil {
+		return agui.MailAlertStatus{}, err
+	}
+	return status, nil
 }
 
 func (m *mailAlert) switchOn(ctx context.Context, identityID string, task cron.Task, found bool) error {
 	if err := m.watch.MarkSeen(ctx, identityID); err != nil {
 		return err
 	}
-	if found {
-		_, err := m.tasks.ResumeTask(ctx, task.ID, time.Now().UTC())
+	if !found {
+		return m.create(ctx, identityID)
+	}
+	if err := m.reroute(ctx, identityID, task); err != nil {
 		return err
 	}
-	return m.create(ctx, identityID)
+	_, err := m.tasks.ResumeTask(ctx, task.ID, time.Now().UTC())
+	return err
+}
+
+// reroute moves the task to where the person's mail reports now: a Telegram linked after the
+// switch-on gets the pushes from the next switch-on (I3).
+func (m *mailAlert) reroute(ctx context.Context, identityID string, task cron.Task) error {
+	delivery, err := m.routes.DeliveryFor(ctx, identityID)
+	if err != nil || !delivery.movedFrom(task) {
+		return err
+	}
+	return m.tasks.SetTaskDelivery(ctx, task.ID, delivery.Route, delivery.OriginConversationID, delivery.TelegramRecipients)
 }
 
 // create schedules the tick every five minutes, the scheduler's shortest, on the person's route.
@@ -206,18 +225,17 @@ type mountCaller struct {
 	host func() *mcptools.MountedServer
 }
 
-var (
-	errMountNoIdentity = errors.New("a mount call needs an identity to scope to")
-	errMountAbsent     = errors.New("the mount is not installed")
-)
+var errMountNoIdentity = errors.New("a mount call needs an identity to scope to")
 
+// Call answers an absent mount with mailalert.ErrNotConfigured: a person without the CRM module
+// is judged without CRM facts, not left unjudged (Ruling 4).
 func (c mountCaller) Call(ctx context.Context, tool string, args map[string]any) (string, error) {
 	if identityctx.IdentityID(ctx) == "" {
 		return "", errMountNoIdentity
 	}
 	host := c.host()
 	if host == nil {
-		return "", errMountAbsent
+		return "", mailalert.ErrNotConfigured
 	}
 	payload, err := host.CallTool(ctx, tool, args)
 	if err != nil {
@@ -247,6 +265,16 @@ type mailDelivery struct {
 	Route                string
 	OriginConversationID string
 	TelegramRecipients   []int64
+}
+
+// movedFrom reports whether d is not where task reports. A cockpit delivery names no conversation:
+// a task that already reports in the cockpit keeps the one it opened.
+func (d mailDelivery) movedFrom(task cron.Task) bool {
+	if task.NotifyRoute != d.Route {
+		return true
+	}
+	return d.Route == string(cron.RouteTelegram) &&
+		(task.OriginConversationID != d.OriginConversationID || !slices.Equal(task.TelegramRecipients, d.TelegramRecipients))
 }
 
 // mailAlertRoute finds where a person's mail tasks report: their linked Telegram thread, else a

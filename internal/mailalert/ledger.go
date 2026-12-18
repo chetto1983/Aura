@@ -38,9 +38,12 @@ type Row struct {
 
 // Ledger is every mail an identity's alerts read. Seen answers which keys a tick already settled;
 // Record writes rows, never rewriting a settled one; Prune drops rows of mail received before
-// before.
+// before. Known is the accounts whose inbox the alerts already settled once, and Learn adds to
+// them: an account they do not know has a backlog, not news.
 type Ledger interface {
 	Seen(ctx context.Context, identityID string, keys []Key) (map[Key]bool, error)
 	Record(ctx context.Context, identityID string, rows []Row) error
 	Prune(ctx context.Context, identityID string, before time.Time) error
+	Known(ctx context.Context, identityID string) (map[string]bool, error)
+	Learn(ctx context.Context, identityID string, accounts []string) error
 }

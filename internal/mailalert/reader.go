@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // Caller makes one call on the identity's `mail` session and returns the tool's text (JSON).
@@ -90,6 +91,9 @@ func call(ctx context.Context, c Caller, tool string, args map[string]any, out a
 	if err != nil {
 		if ctx.Err() != nil {
 			return fmt.Errorf("%s: %w", tool, ctx.Err())
+		}
+		if errors.Is(err, ErrNotConfigured) {
+			return fmt.Errorf("%s: %w", tool, ErrNotConfigured)
 		}
 		return fmt.Errorf("%s: call failed", tool)
 	}
@@ -194,32 +198,40 @@ func inboxOf(ctx context.Context, c Caller, account, after, before string, visit
 	})
 }
 
+// accountsRead is the mail of every account that could be read, newest first, the ids of those
+// accounts, empty inboxes included, and one AccountError per account that could not.
+type accountsRead struct {
+	mails  []Mail
+	read   []string
+	failed []AccountError
+}
+
 // eachAccount runs read on every mail account. An account that cannot be read, or that Gofer
 // says failed its last sync, is one AccountError: its mail is stale, not absent.
-func eachAccount(ctx context.Context, c Caller, read func(wireAccount) ([]Mail, error)) ([]Mail, []AccountError, error) {
+func eachAccount(ctx context.Context, c Caller, read func(wireAccount) ([]Mail, error)) (accountsRead, error) {
 	accounts, err := mailAccounts(ctx, c)
 	if err != nil {
-		return nil, nil, err
+		return accountsRead{}, err
 	}
-	var mails []Mail
-	var failed []AccountError
+	var got accountsRead
 	for _, a := range accounts {
 		if a.SyncError != "" {
-			failed = append(failed, AccountError{Kind: a.Provider})
+			got.failed = append(got.failed, AccountError{Kind: a.Provider})
 			continue
 		}
-		got, err := read(a)
+		mails, err := read(a)
 		if err != nil {
-			failed = append(failed, AccountError{Kind: a.Provider})
+			got.failed = append(got.failed, AccountError{Kind: a.Provider})
 			continue
 		}
-		for i := range got {
-			got[i].Kind = a.Provider
+		for i := range mails {
+			mails[i].Kind = a.Provider
 		}
-		mails = append(mails, got...)
+		got.mails = append(got.mails, mails...)
+		got.read = append(got.read, a.ID)
 	}
-	newestFirst(mails)
-	return mails, failed, nil
+	newestFirst(got.mails)
+	return got, nil
 }
 
 func newestFirst(mails []Mail) {
@@ -236,9 +248,19 @@ func Inbox(ctx context.Context, c Caller, since time.Time) ([]Mail, []AccountErr
 	return InboxBetween(ctx, c, since, time.Time{})
 }
 
+// inboxSince is Inbox with the accounts it read.
+func inboxSince(ctx context.Context, c Caller, since time.Time) (accountsRead, error) {
+	return inboxBetween(ctx, c, since, time.Time{})
+}
+
 // InboxBetween is Inbox up to until, the zero time meaning no upper bound. The bound goes to
 // Gofer too, so an older window does not page through everything newer.
 func InboxBetween(ctx context.Context, c Caller, since, until time.Time) ([]Mail, []AccountError, error) {
+	got, err := inboxBetween(ctx, c, since, until)
+	return got.mails, got.failed, err
+}
+
+func inboxBetween(ctx context.Context, c Caller, since, until time.Time) (accountsRead, error) {
 	after := since.Add(-dayFilterSlack).UTC().Format(time.DateOnly)
 	before := ""
 	if !until.IsZero() {
@@ -258,7 +280,7 @@ func InboxBetween(ctx context.Context, c Caller, since, until time.Time) ([]Mail
 
 // newest is the n newest inbox mails across the accounts, newest first.
 func newest(ctx context.Context, c Caller, n int) ([]Mail, []AccountError, error) {
-	mails, failed, err := eachAccount(ctx, c, func(a wireAccount) ([]Mail, error) {
+	read, err := eachAccount(ctx, c, func(a wireAccount) ([]Mail, error) {
 		var got []Mail
 		err := inboxOf(ctx, c, a.ID, "", "", func(m Mail) bool {
 			got = append(got, m)
@@ -266,10 +288,11 @@ func newest(ctx context.Context, c Caller, n int) ([]Mail, []AccountError, error
 		})
 		return got, err
 	})
+	mails := read.mails
 	if len(mails) > n {
 		mails = mails[:n]
 	}
-	return mails, failed, err
+	return mails, read.failed, err
 }
 
 // Tagged is the mail of every folder but Spam and Trash that carries tag, received in [from, to].
@@ -375,4 +398,15 @@ func ReadText(ctx context.Context, c Caller, m Mail) (Text, error) {
 	return Text{From: from, Subject: oneLine(answer.Subject), Lead: string(lead[:min(len(lead), leadRunes)])}, nil
 }
 
-func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
+// oneLine also drops every control character that is not a line break or a tab: Postgres text
+// refuses U+0000, and the tick writes its rows together, so one such byte in a subject would fail
+// every tick while the mail is in the window (I2).
+func oneLine(s string) string {
+	s = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) && !unicode.IsSpace(r) {
+			return -1
+		}
+		return r
+	}, s)
+	return strings.Join(strings.Fields(s), " ")
+}

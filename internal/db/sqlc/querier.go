@@ -330,6 +330,7 @@ type Querier interface {
 	GetIdentityRecoveryByIdentity(ctx context.Context, identityID pgtype.UUID) (AuraIdentityRecovery, error)
 	// The turn path wants one string, not a row: the clock is rendered on every request.
 	GetIdentityTimezone(ctx context.Context, identityID pgtype.UUID) (string, error)
+	GetMailAlertKnownAccounts(ctx context.Context, identityID pgtype.UUID) ([]string, error)
 	GetMailAlertSettings(ctx context.Context, identityID pgtype.UUID) (AuraMailAlertSettings, error)
 	GetMediaJobForIdentity(ctx context.Context, arg GetMediaJobForIdentityParams) (AuraMediaJob, error)
 	GetMessageDraftByCall(ctx context.Context, arg GetMessageDraftByCallParams) (AuraMessageDrafts, error)
@@ -472,6 +473,9 @@ type Querier interface {
 	// scheduled delivery, a channel without a branch picker) and where a reload opens. 0 for a
 	// conversation with no turns.
 	LatestTurnSeq(ctx context.Context, conversationID pgtype.UUID) (int32, error)
+	// Adds accounts to the known set, creating the person's settings row with its defaults if they
+	// never chose any.
+	LearnMailAlertAccounts(ctx context.Context, arg LearnMailAlertAccountsParams) error
 	// The grantee's half of the two-query read LibreChat runs (findAccessibleResources → the
 	// domain query filtered on those ids): which resources of this type may this identity see
 	// with AT LEAST these permission bits. The bitmask test is `& want = want`, so a view query
@@ -922,6 +926,9 @@ type Querier interface {
 	// watch off and on does not take it back.
 	SetPIMWatchCloudDecide(ctx context.Context, arg SetPIMWatchCloudDecideParams) error
 	SetPIMWatchLastDigest(ctx context.Context, arg SetPIMWatchLastDigestParams) error
+	// Move a live task's delivery: its route, the conversation it answers in and the Telegram users it
+	// pushes to. A NULL conversation lets the task open its own at its next run (task_home.go).
+	SetTaskDeliveryRow(ctx context.Context, arg SetTaskDeliveryRowParams) (int64, error)
 	// Move a task into the conversation it answers in from now on, when the one it was
 	// scheduled from was deleted. A cancelled task's outbox already targets its origin.
 	SetTaskOriginRow(ctx context.Context, arg SetTaskOriginRowParams) (int64, error)

@@ -4,6 +4,8 @@ package cron
 
 import (
 	"context"
+	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -107,5 +109,78 @@ func TestTheMailAlertKindMigratesBothWays(t *testing.T) {
 	}
 	if _, err := store.CreateTask(ctx, mailAlertParams(t, uuid.NewString())); err != nil {
 		t.Fatalf("create after re-applying 0175: %v", err)
+	}
+}
+
+// I3: the switch moves a live alert task's delivery when the person links or unlinks Telegram. A
+// cockpit delivery names no conversation, so the task opens its own at its next run.
+func TestAMailAlertMovesItsDelivery(t *testing.T) {
+	pool := migratedPool(t)
+	store := New(pool)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	task, err := store.CreateTask(ctx, mailAlertParams(t, uuid.NewString()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { cleanupTask(t, pool, task.ID) })
+
+	thread := uuid.NewString()
+	if err := store.SetTaskDelivery(ctx, task.ID, string(RouteTelegram), thread, []int64{42}); err != nil {
+		t.Fatalf("move to telegram: %v", err)
+	}
+	got, err := store.GetTask(ctx, task.ID)
+	if err != nil || got.NotifyRoute != "telegram" || got.OriginConversationID != thread || !slices.Equal(got.TelegramRecipients, []int64{42}) || got.Status != "active" {
+		t.Fatalf("task = %+v, %v", got, err)
+	}
+	if err := store.PauseTask(ctx, task.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetTaskDelivery(ctx, task.ID, string(RouteStdout), "", nil); err != nil {
+		t.Fatalf("move back to the cockpit: %v", err)
+	}
+	got, err = store.GetTask(ctx, task.ID)
+	if err != nil || got.NotifyRoute != "stdout" || got.OriginConversationID != "" || got.TelegramRecipients != nil || got.Status != "paused" {
+		t.Fatalf("task = %+v, %v", got, err)
+	}
+	if err := store.CancelTask(ctx, task.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetTaskDelivery(ctx, task.ID, string(RouteStdout), "", nil); !errors.Is(err, ErrTaskNotFound) {
+		t.Fatalf("a cancelled task's delivery moved: %v", err)
+	}
+}
+
+// 0176 only adds a column with a default, so it reverts and re-applies over a person's settings.
+func TestTheMailAlertKnownAccountsMigrateBothWays(t *testing.T) {
+	migrateURL := disposableMigrateURL(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	positionDisposableMigration(t, ctx, migrateURL, 176)
+	pool, err := db.Open(ctx, &db.Config{URL: migrateURL})
+	if err != nil {
+		t.Fatalf("open disposable database: %v", err)
+	}
+	defer pool.Close()
+	owner := uuid.NewString()
+	if _, err := pool.Exec(ctx, `INSERT INTO aura.identities (id, name, kind) VALUES ($1, 'known-accounts', 'user')`, owner); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO aura.mail_alert_settings (identity_id, sentence, known_accounts) VALUES ($1, 'clienti', '{a1}')`, owner); err != nil {
+		t.Fatalf("a settings row under 0176: %v", err)
+	}
+	if err := db.MigrateSteps(ctx, migrateURL, -1); err != nil {
+		t.Fatalf("revert 0176: %v", err)
+	}
+	if err := db.MigrateSteps(ctx, migrateURL, 1); err != nil {
+		t.Fatalf("re-apply 0176: %v", err)
+	}
+	var sentence string
+	var known []string
+	if err := pool.QueryRow(ctx, `SELECT sentence, known_accounts FROM aura.mail_alert_settings WHERE identity_id = $1`, owner).Scan(&sentence, &known); err != nil {
+		t.Fatal(err)
+	}
+	if sentence != "clienti" || len(known) != 0 {
+		t.Fatalf("after 0176 both ways: sentence %q, known %v", sentence, known)
 	}
 }

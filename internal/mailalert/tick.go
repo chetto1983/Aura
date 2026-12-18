@@ -62,45 +62,85 @@ func (w *Watch) Tick(ctx context.Context, identityID string) (Outcome, error) {
 	if err := w.Ledger.Prune(ctx, identityID, now.Add(-ledgerKeep)); err != nil {
 		return Outcome{}, err
 	}
-	mails, failed, err := Inbox(ctx, w.Mail, now.Add(-inboxLookback))
+	read, err := inboxSince(ctx, w.Mail, now.Add(-inboxLookback))
 	if err != nil {
 		return Outcome{}, err
 	}
+	known, err := w.Ledger.Known(ctx, identityID)
+	if err != nil {
+		return Outcome{}, err
+	}
+	mails, backlog, learned := splitUnknown(read, known)
 	fresh, err := w.unsettled(ctx, identityID, mails)
 	if err != nil {
 		return Outcome{}, err
 	}
-	t := tally{inbox: len(mails), fresh: len(fresh), failing: kinds(failed)}
+	t := tally{inbox: len(read.mails), fresh: len(fresh), failing: kinds(read.failed)}
 	rows, alerts, err := w.judge(ctx, fresh, &t)
 	if err != nil {
 		return Outcome{}, err
 	}
-	if err := w.Ledger.Record(ctx, identityID, rows); err != nil {
+	if err := w.settle(ctx, identityID, append(rows, seenRows(backlog)...), learned); err != nil {
 		return Outcome{}, err
 	}
 	return Outcome{Notice: notice(alerts, now, w.zone(ctx, identityID)), Summary: t.String()}, nil
 }
 
+// settle writes the rows, then learns the accounts. An account whose backlog was written but which
+// was not learned is settled again by the next tick, its news with it, so a failed Learn fails the
+// tick and tells nothing.
+func (w *Watch) settle(ctx context.Context, identityID string, rows []Row, learned []string) error {
+	if err := w.Ledger.Record(ctx, identityID, rows); err != nil {
+		return err
+	}
+	if len(learned) == 0 {
+		return nil
+	}
+	return w.Ledger.Learn(ctx, identityID, learned)
+}
+
+// splitUnknown takes out the mail of the accounts the alerts do not know yet, an account added
+// after the switch-on (I4): its two days are a backlog to settle, not news to judge.
+func splitUnknown(read accountsRead, known map[string]bool) (mails, backlog []Mail, learned []string) {
+	for _, account := range read.read {
+		if !known[account] {
+			learned = append(learned, account)
+		}
+	}
+	for _, m := range read.mails {
+		if known[m.Account] {
+			mails = append(mails, m)
+		} else {
+			backlog = append(backlog, m)
+		}
+	}
+	return mails, backlog, learned
+}
+
+func seenRows(mails []Mail) []Row {
+	rows := make([]Row, 0, len(mails))
+	for _, m := range mails {
+		rows = append(rows, Row{Key: m.ledgerKey(), Received: m.Received, Verdict: VerdictSeen})
+	}
+	return rows
+}
+
 // MarkSeen settles the inbox of the last two days, so switching the alerts on does not alert the
-// backlog (spec, Switching it on). An account that cannot be read fails it: its backlog would be
-// alerted by the first tick that reads it.
+// backlog (spec, Switching it on), and learns every account it read, an empty one too, so that
+// account's first mail is news. An account that cannot be read fails it.
 func (w *Watch) MarkSeen(ctx context.Context, identityID string) error {
 	ctx, err := scoped(ctx, identityID)
 	if err != nil {
 		return err
 	}
-	mails, failed, err := Inbox(ctx, w.Mail, w.now().Add(-inboxLookback))
+	read, err := inboxSince(ctx, w.Mail, w.now().Add(-inboxLookback))
 	if err != nil {
 		return err
 	}
-	if len(failed) > 0 {
-		return fmt.Errorf("%d accounts could not be read (%v)", len(failed), kinds(failed))
+	if len(read.failed) > 0 {
+		return fmt.Errorf("%d accounts could not be read (%v)", len(read.failed), kinds(read.failed))
 	}
-	rows := make([]Row, 0, len(mails))
-	for _, m := range mails {
-		rows = append(rows, Row{Key: m.ledgerKey(), Received: m.Received, Verdict: VerdictSeen})
-	}
-	return w.Ledger.Record(ctx, identityID, rows)
+	return w.settle(ctx, identityID, seenRows(read.mails), read.read)
 }
 
 // scoped puts the identity on ctx, so every Gofer and CRM call runs on that person's session.

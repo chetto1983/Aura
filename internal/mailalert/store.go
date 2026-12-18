@@ -82,6 +82,38 @@ func (s *Store) Prune(ctx context.Context, identityID string, before time.Time) 
 	})
 }
 
+// Known is the accounts the alerts have settled once; a person who never switched on knows none.
+func (s *Store) Known(ctx context.Context, identityID string) (map[string]bool, error) {
+	known := map[string]bool{}
+	err := s.tx(ctx, identityID, func(q *sqlc.Queries, id pgtype.UUID) error {
+		accounts, err := q.GetMailAlertKnownAccounts(ctx, id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		for _, a := range accounts {
+			known[a] = true
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return known, nil
+}
+
+// Learn adds accounts to the known ones.
+func (s *Store) Learn(ctx context.Context, identityID string, accounts []string) error {
+	if len(accounts) == 0 {
+		return nil
+	}
+	return s.tx(ctx, identityID, func(q *sqlc.Queries, id pgtype.UUID) error {
+		return q.LearnMailAlertAccounts(ctx, sqlc.LearnMailAlertAccountsParams{IdentityID: id, Accounts: accounts})
+	})
+}
+
 // Settings reads the person's choices; a person who never chose has the defaults.
 func (s *Store) Settings(ctx context.Context, identityID string) (Settings, error) {
 	var got Settings

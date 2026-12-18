@@ -27,3 +27,17 @@ DELETE FROM aura.mail_alert_ledger WHERE identity_id = @identity_id AND received
 
 -- name: GetMailAlertSettings :one
 SELECT * FROM aura.mail_alert_settings WHERE identity_id = $1;
+
+-- name: GetMailAlertKnownAccounts :one
+SELECT known_accounts FROM aura.mail_alert_settings WHERE identity_id = $1;
+
+-- name: LearnMailAlertAccounts :exec
+-- Adds accounts to the known set, creating the person's settings row with its defaults if they
+-- never chose any.
+INSERT INTO aura.mail_alert_settings (identity_id, known_accounts)
+VALUES (@identity_id, @accounts::text[])
+ON CONFLICT (identity_id) DO UPDATE SET
+    known_accounts = ARRAY(
+        SELECT DISTINCT a FROM unnest(aura.mail_alert_settings.known_accounts || EXCLUDED.known_accounts) AS a
+        ORDER BY a),
+    updated_at = now();

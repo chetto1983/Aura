@@ -75,7 +75,7 @@ func (s *cronTaskStore) cancelTarget(ctx context.Context, id string) (string, to
 		return "", tools.ScheduledTask{}, fmt.Errorf("cancel task %s: %w", id, err)
 	}
 	if !cron.IsCancellableKind(cron.TaskKind(task.Kind)) {
-		return "", tools.ScheduledTask{}, fmt.Errorf("task %s is a %s task, which cannot be cancelled", id, task.Kind)
+		return "", tools.ScheduledTask{}, unstoppable(id, cron.TaskKind(task.Kind), "cancelled")
 	}
 	if !cron.IsAgentStoppableKind(cron.TaskKind(task.Kind)) {
 		return "", tools.ScheduledTask{}, watchStopRefused(id)
