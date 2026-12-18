@@ -119,6 +119,11 @@ if [ "$TARGET" != aura ]; then
   sleep 10
   echo "aura-ingest state=$(S docker inspect -f '{{.State.Status}}' aura-ingest) image=$ingest_image"
 fi
+# Every run leaves an image and its build cache behind: by 2026-12-18 they had filled the VM's
+# disk to 97%. A lab image no container uses goes after an hour, so a session that has just
+# built one keeps it; the build cache goes after a day (operator, 2026-12-18).
+S docker image prune -a -f --filter label=aura.lab.base --filter until=1h | tail -1
+S docker builder prune -f --filter until=24h | tail -1
 rm -rf "$DIR"
 REMOTE
 } | sshpass -e ssh "${ssh_opts[@]}" "$login" "bash -s"
