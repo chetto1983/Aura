@@ -350,9 +350,11 @@ with plan 1's verdict in "Measured 2026-12-17" and in
   - `Watch` gains `Decide Decider`, `Settings SettingsStore`, `Memory, Documents ArmLookup`.
   - `SettingsStore.Get(ctx, identityID) (Settings, error)`, with
     `Settings{Sentence string; Memory, Documents bool; Threshold float64}`.
-  - `Ledger` gains `Pool(ctx, identityID string, since time.Time) ([]Marked, []Text, error)`,
-    `ModelCallsSince(ctx, identityID string, since time.Time) (int, error)`, and
-    `MarkTagged(ctx, identityID string, keys []Key) error`.
+  - `Ledger` gains `Pool(ctx, identityID string, since time.Time) ([]Marked, error)`,
+    `TakeModelCall(ctx, identityID string, day time.Time) (bool, error)` (the cap counts every
+    call started, answered or not: ruling 7, 2026-12-18),
+    `MarkTagged(ctx, identityID string, keys []Key) error`, and
+    `DropUnjudged(ctx, identityID string, before time.Time) (int, error)`.
 
 - [ ] **Step 1: Failing tests.**
   - `TestJudgeAsksWithExamplesAndSentence`: the state carries 6 pool examples chosen by `Examples`.
