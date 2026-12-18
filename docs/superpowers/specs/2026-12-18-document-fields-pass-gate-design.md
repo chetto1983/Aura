@@ -83,8 +83,9 @@ counts, not from a profiler.
    empties the memory, so the first tick runs a due read.
 4. **The case the signature misses.** The ingest stamps `indexed_at` before the row becomes
    visible. A re-indexed document (count unchanged) that becomes visible with an `indexed_at` older
-   than the current maximum leaves the signature unchanged. The 5-minute due read picks it up. That
-   is the latency of this rare case; the anti-goal holds.
+   than the current maximum leaves the signature unchanged. The 5-minute due read picks it up, so
+   such a document waits up to 5 minutes for its suggestions; the anti-goal holds. The case is not
+   rare: a batch re-index makes documents visible out of stamp order (8 of 14 on 2026-10-23).
 
 ## Acceptance
 

@@ -13,8 +13,9 @@ import (
 const dueReadEvery = 5 * time.Minute
 
 // librarySignature is what the pass reads before its due read: the documents and the newest stamp.
-// Both answer from the indexed_at index the triggers create, about 1 ms each where the due read
-// scans the type (2026-12-18, 20,000 documents: 9.7 ms; prd.md §11, 2026-12-18).
+// count(*) needs no index and max() answers from the indexed_at index the triggers create, about
+// 1 ms each where the due read scans the type (2026-12-18, 20,000 documents: 9.7 ms; prd.md §11,
+// 2026-12-18).
 type librarySignature struct {
 	documents   int
 	lastIndexed string

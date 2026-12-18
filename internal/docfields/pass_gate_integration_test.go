@@ -162,7 +162,7 @@ func TestPassFallsBackToTheDueReadWhenTheSignatureFails(t *testing.T) {
 	}
 }
 
-func TestPassCreatesTheIndexedAtIndex(t *testing.T) {
+func TestPassSignatureHasItsIndexedAtIndex(t *testing.T) {
 	s, ctx, id, c := indexedLibrary(t)
 	if _, err := s.Record(ctx, id, "chat/a.pdf"); err != nil {
 		t.Fatal(err)

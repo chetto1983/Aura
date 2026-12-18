@@ -26,7 +26,7 @@
 2. **A batch that leaves documents due:** 202 documents indexed at one instant must all be read over consecutive ticks, with no 5-minute wait in between. `TestPassReadsEveryDocumentOfAnInstantABatchSplits` must stay green unchanged.
 3. **A late, older-stamped document becoming visible** with the count unchanged (a re-index): it waits at most 5 minutes, and is then read. Test in Task 1, step 1.
 4. **The memory starts empty after a restart:** the first tick of a new `Store` runs the due read. Covered by every test, each of which builds a fresh `Store`, so it needs no test of its own.
-5. **An identity whose triggers were not ensured yet** (so no index): `max()` still answers, at scan cost, and the gate still works. Expected: no error. Covered by the `indexedLibrary` fixture, which runs `RunPass` without `client()`.
+5. **An identity whose triggers were not ensured yet** (so no index): `max()` still answers, at scan cost, and the gate still works. Expected: no error. Not covered by a test: `completeLibrary` runs `client()`, which creates the index before the signature is read (corrected after the final review, 2026-12-18).
 
 ## Decisions taken while writing this plan
 

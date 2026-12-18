@@ -3223,15 +3223,17 @@ What this does not establish:
 **2026-12-18: the document fields pass reads the library only when it changed.** The pass runs
 every second. Its due read (`indexed_at IS NOT NULL AND (df_passed_at IS NULL OR df_passed_at <>
 indexed_at)`) cannot use an index, so it scanned `IndexedDocument` every second, even with nothing
-due. The pass now first reads the library's signature: `count(*)` and `max(indexed_at)`. Both
-answer from the NOTUNIQUE index on `IndexedDocument.indexed_at` that the triggers' step already
-creates. It skips the due read when both hold:
+due. The pass now first reads the library's signature: `count(*)` and `max(indexed_at)`. `max()`
+answers from the NOTUNIQUE index on `IndexedDocument.indexed_at` that the triggers' step already
+creates; `count(*)` needs no index. The pass skips the due read when both hold:
 - the signature equals the one recorded after its last pass that left nothing due;
 - that record is less than 5 minutes old.
 
 The record is kept in memory, per identity; a restart empties it. If the signature cannot be read,
 the pass runs the due read as before. The 5-minute read catches a document re-indexed late under an
-older stamp, which changes neither the count nor the maximum.
+older stamp, which changes neither the count nor the maximum. That is not rare: a batch re-index
+makes documents visible out of stamp order (8 of 14 on 2026-10-23), so such a document waits up to
+5 minutes for its suggestions.
 
 Measured (`docs/superpowers/specs/2026-12-18-document-fields-pass-gate-design.md`):
 - On the lab VM at rest: 90 due reads and 180 schema reads in 90 s; ArcadeDB at 17 to 28% of one
