@@ -1,6 +1,16 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, type RefObject } from 'react';
+import {
+  Suspense,
+  lazy,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { MapPin } from 'lucide-react';
+import type { Asset } from '../attachments/types';
 import { useSidePanelSlot } from '../../shell/sidePanelContext';
 import { ArtifactVersionStepper } from './ArtifactVersionStepper';
 import { groupArtifactVersions, versionOf } from './artifactVersions';
@@ -8,6 +18,7 @@ import { PinList } from './pins/PinList';
 import { packPins } from './pins/packPins';
 import { usePins } from './pins/usePins';
 import { PreviewLoading, type RendererProps } from './renderers/PreviewStatus';
+import { PreviewCloseGuardContext } from './renderers/previewCloseGuardContext';
 import { useThreadArtifacts } from './useThreadArtifacts';
 import { Button } from '@/components/ui/button';
 
@@ -84,6 +95,36 @@ export function ArtifactPanelView({
 
   const frame = useRef<HTMLIFrameElement>(null);
   const { pins, commenting, setCommenting, setNote, remove, clear } = usePins(frame);
+  const unsent = pins.length > 0;
+  const guard = useContext(PreviewCloseGuardContext);
+  const setUnsaved = guard?.setUnsaved;
+  useEffect(() => {
+    setUnsaved?.(unsent);
+  }, [setUnsaved, unsent]);
+  useEffect(
+    () => () => {
+      setUnsaved?.(false);
+    },
+    [setUnsaved],
+  );
+  // A step or a version offer with unsent pins is held once, as a close is; like the close, the
+  // hold ends when no pin is left to lose.
+  const [stepHeld, setStepHeld] = useState(false);
+  if (!unsent && stepHeld) setStepHeld(false);
+  const goTo = (target: Asset) => {
+    if (unsent && !stepHeld) {
+      setStepHeld(true);
+      return;
+    }
+    slot?.openArtifact(
+      { assetId: target.id, fileName: target.file_name, mimeType: target.mime_type },
+      from,
+    );
+  };
+  // An asset shown while it was the newest and no longer is has been held back from a new
+  // delivery (the follow below needs no unsent pin): the panel offers the newest instead.
+  const [newestOn, setNewestOn] = useState<string | null>(null);
+  if (isNewest && newestOn !== artifact.assetId) setNewestOn(artifact.assetId);
   // Pins point into one version's document: another version starts with none.
   useEffect(() => {
     clear();
@@ -119,6 +160,7 @@ export function ArtifactPanelView({
     if (previous?.groupKey !== groupKey) return;
     if (previous.assetIds.includes(newest.asset.id)) return;
     if (!previous.assetIds.includes(artifact.assetId)) return;
+    if (unsent) return;
     slot?.openArtifact(
       {
         assetId: newest.asset.id,
@@ -127,7 +169,7 @@ export function ArtifactPanelView({
       },
       from,
     );
-  }, [artifact.assetId, from, groupKey, newest, slot]);
+  }, [artifact.assetId, from, groupKey, newest, slot, unsent]);
 
   const stepper =
     found !== null && versions !== undefined && versions.length > 1 ? (
@@ -136,13 +178,23 @@ export function ArtifactPanelView({
         count={versions.length}
         onStep={(delta) => {
           const target = versions[found.index + delta]?.asset;
-          if (target === undefined) return;
-          slot?.openArtifact(
-            { assetId: target.id, fileName: target.file_name, mimeType: target.mime_type },
-            from,
-          );
+          if (target !== undefined) goTo(target);
         }}
       />
+    ) : undefined;
+
+  const offer =
+    newestOn === artifact.assetId && !isNewest && newest !== undefined && versions !== undefined ? (
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={() => {
+          goTo(newest.asset);
+        }}
+        className="text-accent-text"
+      >
+        {t('artifacts.pins.newer', { n: versions.length })}
+      </Button>
     ) : undefined;
 
   const comment = isNewest ? (
@@ -171,6 +223,7 @@ export function ArtifactPanelView({
           headerExtra={
             <>
               {stepper}
+              {offer}
               {comment}
             </>
           }
@@ -180,8 +233,15 @@ export function ArtifactPanelView({
           annotate={isNewest}
           frameRef={frame}
           footer={
-            pins.length > 0 ? (
-              <PinList pins={pins} onNote={setNote} onRemove={remove} onSend={sendPins} />
+            unsent ? (
+              <>
+                {stepHeld || guard?.held === true ? (
+                  <p role="alert" className="bg-warning/15 px-4 py-2 text-[13px] text-text">
+                    {t('artifacts.pins.held', { count: pins.length })}
+                  </p>
+                ) : null}
+                <PinList pins={pins} onNote={setNote} onRemove={remove} onSend={sendPins} />
+              </>
             ) : undefined
           }
         />

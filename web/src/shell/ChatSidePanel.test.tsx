@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { ReactNode, RefObject } from 'react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../i18n/i18n';
@@ -25,16 +25,22 @@ vi.mock('../chat/artifacts/HtmlArtifactViewer', () => ({
     assetId,
     onClose,
     headerExtra,
+    frameRef,
+    footer,
   }: {
     assetId: string;
     onClose?: () => void;
     headerExtra?: ReactNode;
+    frameRef?: RefObject<HTMLIFrameElement | null>;
+    footer?: ReactNode;
   }) => (
     <>
       <button type="button" data-testid={`viewer-${assetId}`} onClick={onClose}>
         close-viewer
       </button>
       {headerExtra}
+      <iframe title="artifact frame" ref={frameRef} />
+      {footer}
     </>
   ),
 }));
@@ -487,5 +493,87 @@ describe('the drawer artifact panel keeps focus through a step', () => {
     await screen.findByTestId('viewer-html-1');
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledWith('explicit');
+  });
+});
+
+describe('the held close while pins are unsent', () => {
+  const pick = {
+    source: 'aura-annotate',
+    type: 'pick',
+    kind: 'element',
+    selector: '#kpi',
+    tag: 'h2',
+    text: 'Ordini',
+    rect: { x: 0, y: 0, width: 100, height: 20 },
+  };
+  const held = () => screen.queryByText('You have 1 unsent pins: repeat to discard them.');
+  async function pin() {
+    fireEvent.click(await screen.findByRole('button', { name: 'Comment' }));
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          data: pick,
+          source: screen.getByTitle<HTMLIFrameElement>('artifact frame').contentWindow,
+        }),
+      );
+    });
+    await screen.findByRole('textbox', { name: 'Note for pin 1' });
+  }
+  const routes: [string, boolean, () => void][] = [
+    ['the ✕', false, () => fireEvent.click(screen.getByTestId('viewer-html-1'))],
+    [
+      'desktop Escape',
+      false,
+      () => fireEvent.keyDown(screen.getByTestId('viewer-html-1'), { key: 'Escape' }),
+    ],
+    ['drawer Escape', true, () => fireEvent.keyDown(document, { key: 'Escape' })],
+    [
+      'the drawer backdrop',
+      true,
+      () => fireEvent.click(screen.getByRole('button', { name: 'Close panel' })),
+    ],
+    ['the drawer ✕', true, () => fireEvent.click(screen.getByTestId('viewer-html-1'))],
+  ];
+  const mount = (inDrawer: boolean, onClose: () => void) => (
+    <QueryClientProvider client={seededClient()}>
+      {inDrawer ? (
+        <SidePanelDrawer
+          open
+          tenant={artifactFrom('chat')}
+          conversationId="conv-1"
+          onClose={onClose}
+          onShowList={vi.fn()}
+        />
+      ) : (
+        <SidePanelResizable
+          tenant={artifactFrom('chat')}
+          conversationId="conv-1"
+          onClose={onClose}
+          onShowList={vi.fn()}
+        />
+      )}
+    </QueryClientProvider>
+  );
+
+  it.each(routes)(
+    'holds the first close from %s, the second closes',
+    async (_name, inDrawer, close) => {
+      const onClose = vi.fn();
+      render(mount(inDrawer, onClose));
+      await pin();
+      close();
+      expect(onClose).not.toHaveBeenCalled();
+      expect(held()).toBeTruthy();
+      close();
+      expect(onClose).toHaveBeenCalledOnce();
+    },
+  );
+
+  it.each(routes)('closes at once from %s with no pins', async (_name, inDrawer, close) => {
+    const onClose = vi.fn();
+    render(mount(inDrawer, onClose));
+    await screen.findByTestId('viewer-html-1');
+    close();
+    expect(onClose).toHaveBeenCalledOnce();
   });
 });

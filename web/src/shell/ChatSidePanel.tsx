@@ -1,8 +1,10 @@
-import { Suspense, lazy, useEffect, useRef } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef } from 'react';
 import type { TFunction } from 'i18next';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ArtifactPanelView } from '../chat/artifacts/ArtifactPanelView';
+import { PreviewCloseGuardContext } from '../chat/artifacts/renderers/previewCloseGuardContext';
+import { useHeldClose } from '../chat/artifacts/renderers/useHeldClose';
 import { BrowserLiveView } from '../browserLive/BrowserLiveView';
 import { Drawer } from './Drawer';
 import { SIDE_PANEL_IDS, type SidePanelTenant } from './useSidePanel';
@@ -58,14 +60,16 @@ interface PanelCallbacks {
   readonly onShowList: () => void;
 }
 
+// Pins an operator has not sent are lost by closing the artifact: every route that closes it
+// (✕, Escape, backdrop) goes through the one hold. Opening another tenant discards them unasked.
+
 // Only this component mounts the live view, and only while the browser is the tenant: replacing
 // or closing the tenant unmounts it, which closes its stream and gives back take-control.
 function TenantContent({
   tenant,
   conversationId,
   onClose,
-  onShowList,
-}: SidePanelProps & PanelCallbacks) {
+}: SidePanelProps & Pick<PanelCallbacks, 'onClose'>) {
   const { t } = useTranslation();
   return (
     <Suspense fallback={null}>
@@ -78,7 +82,7 @@ function TenantContent({
           artifact={tenant}
           from={tenant.from}
           conversationId={conversationId}
-          onClose={tenant.from === 'list' ? onShowList : onClose}
+          onClose={onClose}
         />
       ) : (
         <BrowserLiveView
@@ -154,7 +158,8 @@ export function SidePanelResizable({
   const { t } = useTranslation();
   const id = SIDE_PANEL_IDS[tenant.kind];
   const closeArtifact = tenant.kind === 'artifact' && tenant.from === 'list' ? onShowList : onClose;
-  const panel = useArtifactFocus(tenant.kind === 'artifact', closeArtifact);
+  const { guard, requestClose } = useHeldClose(closeArtifact);
+  const panel = useArtifactFocus(tenant.kind === 'artifact', requestClose);
   return (
     <>
       <ResizableHandle
@@ -179,12 +184,13 @@ export function SidePanelResizable({
           tabIndex={tenant.kind === 'artifact' ? -1 : undefined}
           className="flex h-full min-h-0 flex-col border-l border-border bg-surface outline-none"
         >
-          <TenantContent
-            tenant={tenant}
-            conversationId={conversationId}
-            onClose={onClose}
-            onShowList={onShowList}
-          />
+          <PreviewCloseGuardContext.Provider value={guard}>
+            <TenantContent
+              tenant={tenant}
+              conversationId={conversationId}
+              onClose={tenant.kind === 'artifact' ? requestClose : onClose}
+            />
+          </PreviewCloseGuardContext.Provider>
         </aside>
       </ResizablePanel>
     </>
@@ -208,6 +214,21 @@ export function SidePanelDrawer({
   readonly onShowList: () => void;
 }) {
   const { t } = useTranslation();
+  // The Drawer's close says how it was asked (a swipe from a list-opened artifact is not "back").
+  const intent = useRef<CloseIntent | undefined>(undefined);
+  const closeNow = useCallback(() => {
+    if (tenant?.kind === 'artifact' && tenant.from === 'list' && intent.current !== 'swipe') {
+      onShowList();
+    } else {
+      onClose(intent.current ?? 'explicit');
+    }
+  }, [tenant, onClose, onShowList]);
+  const { guard, requestClose } = useHeldClose(closeNow);
+  const ask = (asked: CloseIntent) => {
+    intent.current = asked;
+    if (tenant?.kind === 'artifact') requestClose();
+    else closeNow();
+  };
   if (tenant === null) return null;
   const ownHeader = tenant.kind === 'browser' || tenant.kind === 'artifact';
   return (
@@ -217,22 +238,19 @@ export function SidePanelDrawer({
       wide={ownHeader}
       hideHeader={ownHeader}
       title={panelTitle(tenant, t)}
-      onClose={(intent) => {
-        if (tenant.kind === 'artifact' && tenant.from === 'list' && intent !== 'swipe') {
-          onShowList();
-        } else {
-          onClose(intent ?? 'explicit');
-        }
+      onClose={(asked) => {
+        ask(asked ?? 'explicit');
       }}
     >
-      <TenantContent
-        tenant={tenant}
-        conversationId={conversationId}
-        onClose={() => {
-          onClose('explicit');
-        }}
-        onShowList={onShowList}
-      />
+      <PreviewCloseGuardContext.Provider value={guard}>
+        <TenantContent
+          tenant={tenant}
+          conversationId={conversationId}
+          onClose={() => {
+            ask('explicit');
+          }}
+        />
+      </PreviewCloseGuardContext.Provider>
     </Drawer>
   );
 }

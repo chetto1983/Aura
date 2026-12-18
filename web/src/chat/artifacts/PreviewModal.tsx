@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useMemo, useState } from 'react';
+import { Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FileDown } from 'lucide-react';
 import type { Asset } from '../attachments/types';
@@ -9,6 +9,7 @@ import { PreviewByKind } from './renderers/previewDispatch';
 import { useAssetSource } from './renderers/assetSourceContext';
 import { PreviewActionsContext, previewActionClass } from './renderers/previewActionsContext';
 import { PreviewCloseGuardContext } from './renderers/previewCloseGuardContext';
+import { useHeldClose } from './renderers/useHeldClose';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 
 // PreviewModal (WEBART-05 / D-09): a ~90vw×90vh Radix Dialog that previews an agent-
@@ -77,24 +78,12 @@ export function PreviewModal({ active, onClose }: PreviewModalProps) {
   const { t } = useTranslation();
   const { assetUrl } = useAssetSource();
   const [actions, setActions] = useState<HTMLElement | null>(null);
-  const [unsaved, setUnsavedFlag] = useState(false);
-  const [held, setHeld] = useState(false);
-  const setUnsaved = useCallback((value: boolean) => {
-    setUnsavedFlag(value);
-    if (!value) setHeld(false);
-  }, []);
-  const guard = useMemo(() => ({ setUnsaved, held }), [setUnsaved, held]);
+  const { guard, requestClose } = useHeldClose(onClose);
   return (
     <Dialog
       open={active !== undefined}
       onOpenChange={(open) => {
-        if (open) return;
-        if (unsaved && !held) {
-          setHeld(true);
-          return;
-        }
-        setHeld(false);
-        onClose();
+        if (!open) requestClose();
       }}
     >
       <DialogContent className="flex h-[90vh] w-[90vw] max-w-[90vw] flex-col gap-0 overflow-hidden p-0">

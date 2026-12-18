@@ -383,4 +383,87 @@ describe('ArtifactPanelView pins', () => {
     show('v1');
     expect(screen.queryByRole('textbox', { name: 'Note for pin 1' })).toBeNull();
   });
+
+  describe('with unsent pins', () => {
+    const heldLine = (n: number) => `You have ${String(n)} unsent pins: repeat to discard them.`;
+    const pinOne = async () => {
+      await startCommenting();
+      send(pick('Ordini'), panelFrame().contentWindow);
+    };
+    const deliver = async (client: QueryClient, assets: Asset[]) => {
+      await act(async () => {
+        client.setQueryData(['assets', 't-1'], assets);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+    };
+
+    it('does not follow a new version while pins are unsent and offers it', async () => {
+      const { client, openArtifact } = setup([V1, V2], 'v2');
+      await pinOne();
+      await deliver(client, [V1, V2, V3]);
+      expect(openArtifact).not.toHaveBeenCalled();
+      expect(screen.getByText('v2 of 3')).toBeTruthy();
+      fireEvent.click(button('v3 available'));
+      expect(openArtifact).not.toHaveBeenCalled();
+      expect(screen.getByText(heldLine(1))).toBeTruthy();
+      fireEvent.click(button('v3 available'));
+      expect(openArtifact).toHaveBeenCalledExactlyOnceWith(shown('v3'), 'chat');
+    });
+
+    it('offers the newest of two new versions', async () => {
+      const { client, openArtifact } = setup([V1, V2], 'v2');
+      await pinOne();
+      await deliver(client, [V1, V2, V3]);
+      await deliver(client, [V1, V2, V3, version('v4', 4, 'D')]);
+      fireEvent.click(button('v4 available'));
+      fireEvent.click(button('v4 available'));
+      expect(openArtifact).toHaveBeenCalledExactlyOnceWith(shown('v4'), 'chat');
+    });
+
+    it('follows a new version when no pin is unsent', async () => {
+      const { client, openArtifact } = setup([V1, V2], 'v2');
+      await pinOne();
+      fireEvent.click(button('Remove pin 1'));
+      await deliver(client, [V1, V2, V3]);
+      expect(openArtifact).toHaveBeenCalledExactlyOnceWith(shown('v3'), 'chat');
+    });
+
+    it('holds a step with unsent pins once', async () => {
+      const { openArtifact } = setup([V1, V2], 'v2');
+      await pinOne();
+      fireEvent.click(button('Previous version'));
+      expect(openArtifact).not.toHaveBeenCalled();
+      expect(screen.getByText(heldLine(1))).toBeTruthy();
+      fireEvent.click(button('Previous version'));
+      expect(openArtifact).toHaveBeenCalledExactlyOnceWith(shown('v1'), 'chat');
+    });
+
+    it('does not hold a step once the last pin is removed', async () => {
+      const { openArtifact } = setup([V1, V2], 'v2');
+      await pinOne();
+      fireEvent.click(button('Previous version'));
+      fireEvent.click(button('Remove pin 1'));
+      expect(screen.queryByText(heldLine(1))).toBeNull();
+      fireEvent.click(button('Previous version'));
+      expect(openArtifact).toHaveBeenCalledExactlyOnceWith(shown('v1'), 'chat');
+    });
+
+    it('never holds on an older version', async () => {
+      const { openArtifact } = setup([V1, V2], 'v1');
+      await screen.findByText('v1 of 2');
+      fireEvent.click(button('Next version'));
+      expect(openArtifact).toHaveBeenCalledOnce();
+    });
+
+    it('tells the operator in Italian, with the count', async () => {
+      await i18n.changeLanguage('it');
+      setup([V1, V2], 'v2');
+      fireEvent.click(await screen.findByRole('button', { name: 'Commenta' }));
+      send(pick('A'), panelFrame().contentWindow);
+      send(pick('B'), panelFrame().contentWindow);
+      send(pick('C'), panelFrame().contentWindow);
+      fireEvent.click(button('Versione precedente'));
+      expect(screen.getByText('Hai 3 pin non inviati: ripeti per scartarli.')).toBeTruthy();
+    });
+  });
 });
