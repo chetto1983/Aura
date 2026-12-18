@@ -116,7 +116,7 @@ type scope struct {
 func (s *Store) libraryScope(ctx context.Context, identityID string, q ListQuery) (scope, error)
 ```
 
-- [ ] **Step 1: The tests first.** In `library_content_integration_test.go` (tag
+- [x] **Step 1: The tests first.** In `library_content_integration_test.go` (tag
   `arcadedb_integration`, `indexedLibrary` with the full-text index created as
   `library_phrase_integration_test.go` creates it):
   - `TestContentSearchGivesEachRowItsBestPassage`: a document with two passages, "the pump feeds
@@ -141,7 +141,7 @@ func (s *Store) libraryScope(ctx context.Context, identityID string, q ListQuery
     → the new ones FAIL where today's code differs; the error test may already pass, which proves
     today's baseline.
 
-- [ ] **Step 2: Implement.**
+- [x] **Step 2: Implement.**
   - `workspacePredicates` no longer writes the content predicate.
   - `libraryScope`, after the `IndexedDocument` check, calls `readContentHits` for a content search
     and adds `source_key IN :content_keys`, or `1 = 0` when it found nothing.
@@ -151,11 +151,11 @@ func (s *Store) libraryScope(ctx context.Context, identityID string, q ListQuery
   - Run step 1's command, then `-run 'TestList|TestLibrary|TestNeighbors|TestSelect|TestStored|TestWorkspace'`
     with the tag → PASS.
 
-- [ ] **Step 3: The adversarial self-test.** By hand, reported with its output: two passages of one
+- [x] **Step 3: The adversarial self-test.** By hand, reported with its output: two passages of one
   document with the same score; a document deleted between the reading and the page; a phrase that
   matches 5,000 documents in a test library, with its page and counts equal to today's.
 
-- [ ] **Step 4: Commit, review, measure, ship, prove it on the VM.**
+- [x] **Step 4: Commit, review, measure, ship, prove it on the VM.**
   - Commit by pathspec: `Search a phrase once per request and pass its documents as keys`. Then
     the task review, and one fix round if it opens.
   - Bench on the EnterpriseRAG-Bench library (`adbt2-erb`), today's binary against this one, the
@@ -197,7 +197,7 @@ func (m *searchMemory) hits(ctx context.Context, identityID, phrase string, now 
 `Store` gains `searches *searchMemory`, built in `New`; `libraryScope` reads through it with
 `s.now()`.
 
-- [ ] **Step 1: The tests first.**
+- [x] **Step 1: The tests first.**
   - In `search_memory_test.go` (no tag), with a clock and a counting `read`:
     - `TestSearchMemoryKeepsAReadingForItsTTL`: a second call within 5 minutes reads nothing; at
       5 minutes and 1 second it reads again.
@@ -222,15 +222,15 @@ func (m *searchMemory) hits(ctx context.Context, identityID, phrase string, now 
     `time go test -race -count=1 -tags arcadedb_integration -run 'TestContentSearchIsRemembered' ./internal/docfields/`
     → FAIL.
 
-- [ ] **Step 2: Implement** `searchMemory` and its use in `libraryScope`. The reading runs under
+- [x] **Step 2: Implement** `searchMemory` and its use in `libraryScope`. The reading runs under
   `context.WithoutCancel`. The key holds the identity and the phrase as `lucenePhrase` writes it.
   Run step 1's commands, then Task 1's → PASS, with `goleak` quiet.
 
-- [ ] **Step 3: The adversarial self-test.** By hand, reported with its output: two identities
+- [x] **Step 3: The adversarial self-test.** By hand, reported with its output: two identities
   racing the same phrase under `-race`; a reading that times out while others wait on it; the bound
   crossed while a reading is being kept.
 
-- [ ] **Step 4: Commit, review, measure, ship, prove it on the VM, close the plan.**
+- [x] **Step 4: Commit, review, measure, ship, prove it on the VM, close the plan.**
   - Commit by pathspec: `Keep a content search's documents for five minutes`. Then the task
     review, and one fix round if it opens.
   - Bench on `adbt2-erb`: a page turn, `Neighbors` and the counts of a remembered search, against
