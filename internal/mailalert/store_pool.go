@@ -2,8 +2,10 @@ package mailalert
 
 import (
 	"context"
+	"errors"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/chetto1983/aura/internal/db/sqlc"
@@ -34,15 +36,20 @@ func (s *Store) Pool(ctx context.Context, identityID string, since time.Time) ([
 	return out, nil
 }
 
-// ModelCallsSince counts the mails the decision model answered since since.
-func (s *Store) ModelCallsSince(ctx context.Context, identityID string, since time.Time) (int, error) {
-	var n int64
+// TakeModelCall counts one decision call of the day that began at day, before it is made, and is
+// false once the day holds dailyModelCalls: one atomic upsert, so ticks racing on the identity
+// never take more between them.
+func (s *Store) TakeModelCall(ctx context.Context, identityID string, day time.Time) (bool, error) {
+	taken := true
 	err := s.tx(ctx, identityID, func(q *sqlc.Queries, id pgtype.UUID) error {
-		var err error
-		n, err = q.CountMailAlertModelCalls(ctx, sqlc.CountMailAlertModelCallsParams{IdentityID: id, Since: pgTime(since)})
+		_, err := q.TakeMailAlertModelCall(ctx, sqlc.TakeMailAlertModelCallParams{IdentityID: id, Day: pgTime(day), Cap: dailyModelCalls})
+		if errors.Is(err, pgx.ErrNoRows) {
+			taken = false
+			return nil
+		}
 		return err
 	})
-	return int(n), err
+	return taken && err == nil, err
 }
 
 // MarkTagged sets the tags whole in one transaction, the rows of keys tagged and every other one

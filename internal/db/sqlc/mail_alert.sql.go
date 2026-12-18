@@ -11,24 +11,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const countMailAlertModelCalls = `-- name: CountMailAlertModelCalls :one
-SELECT count(*) FROM aura.mail_alert_ledger
-WHERE identity_id = $1 AND probability IS NOT NULL AND judged_at >= $2
-`
-
-type CountMailAlertModelCallsParams struct {
-	IdentityID pgtype.UUID        `json:"identity_id"`
-	Since      pgtype.Timestamptz `json:"since"`
-}
-
-// The mails the decision model answered since @since: the day's cap counts them.
-func (q *Queries) CountMailAlertModelCalls(ctx context.Context, arg CountMailAlertModelCallsParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countMailAlertModelCalls, arg.IdentityID, arg.Since)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const dropMailAlertUnjudged = `-- name: DropMailAlertUnjudged :execrows
 UPDATE aura.mail_alert_ledger SET verdict = 'dropped', judged_at = now()
 WHERE identity_id = $1 AND verdict = 'unjudged' AND received_at < $2
@@ -60,7 +42,7 @@ func (q *Queries) GetMailAlertKnownAccounts(ctx context.Context, identityID pgty
 }
 
 const getMailAlertSettings = `-- name: GetMailAlertSettings :one
-SELECT identity_id, sentence, memory, documents, threshold, updated_at, known_accounts, tags_read_at FROM aura.mail_alert_settings WHERE identity_id = $1
+SELECT identity_id, sentence, memory, documents, threshold, updated_at, known_accounts, tags_read_at, model_calls, model_calls_since FROM aura.mail_alert_settings WHERE identity_id = $1
 `
 
 func (q *Queries) GetMailAlertSettings(ctx context.Context, identityID pgtype.UUID) (AuraMailAlertSettings, error) {
@@ -75,6 +57,8 @@ func (q *Queries) GetMailAlertSettings(ctx context.Context, identityID pgtype.UU
 		&i.UpdatedAt,
 		&i.KnownAccounts,
 		&i.TagsReadAt,
+		&i.ModelCalls,
+		&i.ModelCallsSince,
 	)
 	return i, err
 }
@@ -300,6 +284,34 @@ type TagMailAlertRowParams struct {
 func (q *Queries) TagMailAlertRow(ctx context.Context, arg TagMailAlertRowParams) error {
 	_, err := q.db.Exec(ctx, tagMailAlertRow, arg.IdentityID, arg.Account, arg.MessageID)
 	return err
+}
+
+const takeMailAlertModelCall = `-- name: TakeMailAlertModelCall :one
+INSERT INTO aura.mail_alert_settings AS s (identity_id, model_calls, model_calls_since)
+VALUES ($1, 1, $2)
+ON CONFLICT (identity_id) DO UPDATE SET
+    model_calls = CASE WHEN s.model_calls_since >= $2 THEN s.model_calls + 1 ELSE 1 END,
+    model_calls_since = GREATEST(s.model_calls_since, $2)
+WHERE s.model_calls_since IS NULL OR s.model_calls_since < $2 OR s.model_calls < $3::integer
+RETURNING model_calls
+`
+
+type TakeMailAlertModelCallParams struct {
+	IdentityID pgtype.UUID        `json:"identity_id"`
+	Day        pgtype.Timestamptz `json:"day"`
+	Cap        int32              `json:"cap"`
+}
+
+// One decision call of the day that began at @day, taken before the call is made: no row when the
+// day already holds @cap. ON CONFLICT DO UPDATE locks the person's row and re-checks the WHERE on
+// its latest version, so two ticks racing never take more than @cap between them
+// (https://www.postgresql.org/docs/current/sql-insert.html#SQL-ON-CONFLICT). A call of an earlier
+// day, from a tick that began before midnight, counts on the newer day rather than going back.
+func (q *Queries) TakeMailAlertModelCall(ctx context.Context, arg TakeMailAlertModelCallParams) (int32, error) {
+	row := q.db.QueryRow(ctx, takeMailAlertModelCall, arg.IdentityID, arg.Day, arg.Cap)
+	var model_calls int32
+	err := row.Scan(&model_calls)
+	return model_calls, err
 }
 
 const untagMailAlertRows = `-- name: UntagMailAlertRows :exec

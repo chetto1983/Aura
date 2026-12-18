@@ -13,7 +13,7 @@ import (
 	"github.com/chetto1983/aura/internal/db/sqlc"
 )
 
-// Store is the Ledger and the settings in Postgres (migrations 0175 to 0177). Every call runs as the
+// Store is the Ledger and the settings in Postgres (migrations 0175 to 0178). Every call runs as the
 // identity, so RLS keeps one person's mail out of another's reach.
 type Store struct {
 	pool *pgxpool.Pool

@@ -185,37 +185,40 @@ func TestTheMailAlertKnownAccountsMigrateBothWays(t *testing.T) {
 	}
 }
 
-// 0177 only adds a nullable column, so it reverts and re-applies over a person's settings, and the
-// next tick reads the tags again.
-func TestTheMailAlertTagPassMigratesBothWays(t *testing.T) {
+// 0177 and 0178 only add columns, so they revert and re-apply over a person's settings: the next
+// tick reads the tags again and the day's call count starts from none.
+func TestTheMailAlertJudgeColumnsMigrateBothWays(t *testing.T) {
 	migrateURL := disposableMigrateURL(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
-	positionDisposableMigration(t, ctx, migrateURL, 177)
+	positionDisposableMigration(t, ctx, migrateURL, 178)
 	pool, err := db.Open(ctx, &db.Config{URL: migrateURL})
 	if err != nil {
 		t.Fatalf("open disposable database: %v", err)
 	}
 	defer pool.Close()
 	owner := uuid.NewString()
-	if _, err := pool.Exec(ctx, `INSERT INTO aura.identities (id, name, kind) VALUES ($1, 'tag-pass', 'user')`, owner); err != nil {
+	if _, err := pool.Exec(ctx, `INSERT INTO aura.identities (id, name, kind) VALUES ($1, 'judge-columns', 'user')`, owner); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pool.Exec(ctx, `INSERT INTO aura.mail_alert_settings (identity_id, sentence, tags_read_at) VALUES ($1, 'clienti', now())`, owner); err != nil {
-		t.Fatalf("a settings row under 0177: %v", err)
+	if _, err := pool.Exec(ctx, `INSERT INTO aura.mail_alert_settings (identity_id, sentence, tags_read_at, model_calls, model_calls_since)
+		VALUES ($1, 'clienti', now(), 7, now())`, owner); err != nil {
+		t.Fatalf("a settings row under 0178: %v", err)
 	}
-	if err := db.MigrateSteps(ctx, migrateURL, -1); err != nil {
-		t.Fatalf("revert 0177: %v", err)
+	if err := db.MigrateSteps(ctx, migrateURL, -2); err != nil {
+		t.Fatalf("revert 0178 and 0177: %v", err)
 	}
-	if err := db.MigrateSteps(ctx, migrateURL, 1); err != nil {
-		t.Fatalf("re-apply 0177: %v", err)
+	if err := db.MigrateSteps(ctx, migrateURL, 2); err != nil {
+		t.Fatalf("re-apply 0177 and 0178: %v", err)
 	}
 	var sentence string
-	var readAt *time.Time
-	if err := pool.QueryRow(ctx, `SELECT sentence, tags_read_at FROM aura.mail_alert_settings WHERE identity_id = $1`, owner).Scan(&sentence, &readAt); err != nil {
+	var readAt, callsSince *time.Time
+	var calls int
+	if err := pool.QueryRow(ctx, `SELECT sentence, tags_read_at, model_calls, model_calls_since FROM aura.mail_alert_settings WHERE identity_id = $1`,
+		owner).Scan(&sentence, &readAt, &calls, &callsSince); err != nil {
 		t.Fatal(err)
 	}
-	if sentence != "clienti" || readAt != nil {
-		t.Fatalf("after 0177 both ways: sentence %q, tags read at %v", sentence, readAt)
+	if sentence != "clienti" || readAt != nil || calls != 0 || callsSince != nil {
+		t.Fatalf("after 0177 and 0178 both ways: sentence %q, tags read at %v, calls %d since %v", sentence, readAt, calls, callsSince)
 	}
 }

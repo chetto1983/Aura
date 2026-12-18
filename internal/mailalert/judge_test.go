@@ -159,7 +159,7 @@ func TestJudgeAlertsAtTheIdentityThreshold(t *testing.T) {
 }
 
 // A model that fails, or answers no usable probability, leaves the mail for the next tick: never
-// quiet on a guess, and never a lost row.
+// quiet on a guess, and never a lost row. The call was still made, so it is asked and counted (I1).
 func TestJudgeFailureLeavesMailUnjudged(t *testing.T) {
 	now := fixedNow()
 	g := tickWorld(now, row("1", "a1", "eve@y.it", now.Add(-time.Minute)))
@@ -174,7 +174,7 @@ func TestJudgeFailureLeavesMailUnjudged(t *testing.T) {
 		out := tick(t, modelWatch(g, ledger, now, d, chosen("")))
 		r := ledger.rows[key]
 		if out.Notice != "" || r.Verdict != VerdictUnjudged || r.Probability != nil || r.Text.Subject != "Offerta 1" ||
-			!strings.Contains(out.Summary, "unjudged=1 asked=0 ") {
+			!strings.Contains(out.Summary, "unjudged=1 asked=1 ") || ledger.calls != 1 {
 			t.Fatalf("%s: notice %q, row %+v, summary %q", name, out.Notice, r, out.Summary)
 		}
 		next := &tickDecider{p: map[string]float64{"1": 0.9}}
@@ -185,16 +185,14 @@ func TestJudgeFailureLeavesMailUnjudged(t *testing.T) {
 	}
 }
 
-// With the model on, a settings, pool or call count that cannot be read fails the tick before any
-// row is written: a mail asked without the person's criterion, examples or cap would be judged on
-// a guess.
+// With the model on, a settings or pool that cannot be read fails the tick before any row is
+// written: a mail asked without the person's criterion or examples would be judged on a guess.
 func TestJudgeReadErrorsFailTheTickBeforeAnyRow(t *testing.T) {
 	now := fixedNow()
 	broken := errors.New("postgres down")
 	for name, breakIt := range map[string]func(*fakeLedger, *fakeSettings){
 		"settings": func(_ *fakeLedger, s *fakeSettings) { s.err = broken },
 		"pool":     func(l *fakeLedger, _ *fakeSettings) { l.failPool = broken },
-		"count":    func(l *fakeLedger, _ *fakeSettings) { l.failCalls = broken },
 	} {
 		ledger := newFakeLedger()
 		settings := &fakeSettings{s: chosen("")}
@@ -230,38 +228,104 @@ func TestUnjudgedPastTwoDaysIsDropped(t *testing.T) {
 	}
 }
 
-// The day's calls are counted from midnight in the person's zone, the ledger's and this tick's
-// together: past 200 the baseline decides, and the row says so.
+// The day's calls are counted from midnight in the person's zone: past 200 the baseline decides
+// and the row says so, and the next local day starts again from none.
 func TestCapHandsOverToBaseline(t *testing.T) {
 	rome, err := time.LoadLocation("Europe/Rome")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, c := range map[string]struct{ now, midnight time.Time }{
-		"just after midnight in Rome":  {time.Date(2026, 12, 16, 23, 30, 0, 0, time.UTC), time.Date(2026, 12, 16, 23, 0, 0, 0, time.UTC)},
-		"just before midnight in Rome": {time.Date(2026, 12, 16, 22, 59, 0, 0, time.UTC), time.Date(2026, 12, 15, 23, 0, 0, 0, time.UTC)},
+	midnight := time.Date(2026, 12, 15, 23, 0, 0, 0, time.UTC) // 16 December begins in Rome
+	for name, c := range map[string]struct {
+		now, day      time.Time
+		asked, capped int
+	}{
+		"just before midnight in Rome": {time.Date(2026, 12, 16, 22, 59, 0, 0, time.UTC), midnight, 2, 1},
+		"just after midnight in Rome":  {time.Date(2026, 12, 16, 23, 30, 0, 0, time.UTC), midnight.Add(24 * time.Hour), 3, 0},
 	} {
 		now := c.now
 		g := tickWorld(now, row("1", "a1", "bob@x.it", now.Add(-time.Minute)), row("2", "a1", "bob@x.it", now.Add(-2*time.Minute)),
 			row("3", "a1", "bob@x.it", now.Add(-3*time.Minute)))
 		ledger := newFakeLedger()
-		ledger.modelCalls = dailyModelCalls - 2
+		ledger.callsDay, ledger.calls = midnight, dailyModelCalls-2
 		d := &tickDecider{}
 		w := modelWatch(g, ledger, now, d, chosen(""))
 		w.Zone = func(context.Context, string) *time.Location { return rome }
 		out := tick(t, w)
-		if len(ledger.callsSince) != 1 || !ledger.callsSince[0].Equal(c.midnight) {
-			t.Fatalf("%s: calls counted since %v, want %v", name, ledger.callsSince, c.midnight)
+		if len(d.states) != c.asked || len(ledger.takes) == 0 || !ledger.takes[0].Equal(c.day) || !ledger.callsDay.Equal(c.day) {
+			t.Fatalf("%s: calls %d, taken on %v, counted since %v, want %v", name, len(d.states), ledger.takes, ledger.callsDay, c.day)
+		}
+		if !strings.Contains(out.Summary, fmt.Sprintf("asked=%d capped=%d ", c.asked, c.capped)) {
+			t.Fatalf("%s: summary %q", name, out.Summary)
+		}
+		if c.capped == 0 {
+			continue
 		}
 		capped := ledger.rows[Key{Account: "a1", MessageID: "3"}]
-		if len(d.states) != 2 || ledger.verdicts()["1"] != VerdictQuiet || ledger.verdicts()["2"] != VerdictQuiet ||
+		if ledger.verdicts()["1"] != VerdictQuiet || ledger.verdicts()["2"] != VerdictQuiet ||
 			capped.Verdict != VerdictBaselineCap || capped.Probability != nil || capped.Reason != "le hai già scritto" {
-			t.Fatalf("%s: calls %d, verdicts %v, capped %+v", name, len(d.states), ledger.verdicts(), capped)
+			t.Fatalf("%s: verdicts %v, capped %+v", name, ledger.verdicts(), capped)
 		}
-		if !strings.Contains(out.Notice, "Offerta 3") || strings.Contains(out.Notice, "Offerta 1") ||
-			!strings.Contains(out.Summary, "asked=2 capped=1 ") {
+		if !strings.Contains(out.Notice, "Offerta 3") || strings.Contains(out.Notice, "Offerta 1") {
 			t.Fatalf("%s: the baseline's alert goes out: %+v", name, out)
 		}
+	}
+}
+
+// I1: every call started counts, answered or not. A route that always fails is called until the
+// day's 200 are spent; then the baseline decides, and no later tick that day calls it again.
+func TestARouteThatAlwaysFailsStopsAtTheCap(t *testing.T) {
+	now := fixedNow()
+	g := tickWorld(now, row("1", "a1", "bob@x.it", now.Add(-time.Minute)), row("2", "a1", "eve@y.it", now.Add(-2*time.Minute)),
+		row("3", "a1", "bob@x.it", now.Add(-3*time.Minute)))
+	ledger := newFakeLedger()
+	d := &tickDecider{err: errors.New("502 from the route")}
+	for range 80 {
+		tick(t, modelWatch(g, ledger, now, d, chosen("")))
+	}
+	if len(d.states) != dailyModelCalls || ledger.calls != dailyModelCalls {
+		t.Fatalf("calls %d, counted %d, want %d", len(d.states), ledger.calls, dailyModelCalls)
+	}
+	for id, v := range ledger.verdicts() {
+		if v != VerdictBaselineCap {
+			t.Fatalf("mail %s is %s past the cap: %v", id, v, ledger.verdicts())
+		}
+	}
+}
+
+// A call the day's counter cannot take is not made: the mail waits unjudged, never asked uncounted.
+func TestACallTheCounterCannotTakeIsNotMade(t *testing.T) {
+	now := fixedNow()
+	ledger := newFakeLedger()
+	ledger.failTake = errors.New("postgres down")
+	d := &tickDecider{p: map[string]float64{"1": 0.9}}
+	out := tick(t, modelWatch(tickWorld(now, row("1", "a1", "eve@y.it", now.Add(-time.Minute))), ledger, now, d, chosen("")))
+	if len(d.states) != 0 || ledger.verdicts()["1"] != VerdictUnjudged || out.Notice != "" ||
+		!strings.Contains(out.Summary, "unjudged=1 asked=0 ") {
+		t.Fatalf("calls %d, verdicts %v, outcome %+v", len(d.states), ledger.verdicts(), out)
+	}
+}
+
+// m6: the margin holds at every call start. Reads and arms that eat into it leave the mail
+// unjudged with its text, and no call is made or counted.
+func TestNoCallStartsInsideTheMargin(t *testing.T) {
+	now := fixedNow()
+	ledger := newFakeLedger()
+	d := &tickDecider{p: map[string]float64{"1": 0.9}}
+	settings := chosen("")
+	settings.Memory = true
+	w := modelWatch(tickWorld(now, row("1", "a1", "bob@x.it", now.Add(-time.Minute))), ledger, now, d, settings)
+	w.Memory = func(context.Context, string, time.Time) (string, error) {
+		time.Sleep(time.Second)
+		return "", nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), settleGrace+askMargin+500*time.Millisecond)
+	defer cancel()
+	out, err := w.Tick(ctx, tickOwner)
+	r := ledger.rows[Key{Account: "a1", MessageID: "1"}]
+	if err != nil || len(d.states) != 0 || len(ledger.takes) != 0 || out.Notice != "" ||
+		r.Verdict != VerdictUnjudged || r.Text.Subject != "Offerta 1" {
+		t.Fatalf("calls %d, takes %d, row %+v, notice %q, err %v", len(d.states), len(ledger.takes), r, out.Notice, err)
 	}
 }
 
@@ -283,12 +347,12 @@ func TestReasonFallsBackWhenNoFactHolds(t *testing.T) {
 	}
 }
 
-// With the route off the model's state is never read: no settings, no pool, no count.
+// With the route off the model's state is never read: no settings, no pool, no counter.
 func TestRouteOffUsesBaseline(t *testing.T) {
 	now := fixedNow()
 	g := tickWorld(now, row("1", "a1", "bob@x.it", now.Add(-2*time.Minute)), row("2", "a1", "eve@y.it", now.Add(-3*time.Minute)))
 	ledger := newFakeLedger()
-	ledger.failPool, ledger.failCalls = errors.New("pool down"), errors.New("count down")
+	ledger.failPool, ledger.failTake = errors.New("pool down"), errors.New("counter down")
 	settings := &fakeSettings{err: errors.New("settings down")}
 	w := tickWatch(g, &fakeCRM{}, ledger, now)
 	w.Settings = settings
@@ -297,8 +361,8 @@ func TestRouteOffUsesBaseline(t *testing.T) {
 		ledger.verdicts()["1"] != VerdictAlerted || ledger.verdicts()["2"] != VerdictQuiet {
 		t.Fatalf("notice %q, verdicts %v", out.Notice, ledger.verdicts())
 	}
-	if settings.reads != 0 || len(ledger.callsSince) != 0 || g.allReads != 0 {
-		t.Fatalf("the route is off, yet settings %d, counts %d, tag reads %d", settings.reads, len(ledger.callsSince), g.allReads)
+	if settings.reads != 0 || len(ledger.takes) != 0 || g.allReads != 0 {
+		t.Fatalf("the route is off, yet settings %d, counter %d, tag reads %d", settings.reads, len(ledger.takes), g.allReads)
 	}
 }
 

@@ -1,15 +1,16 @@
 //go:build db_integration
 
 // The live-Postgres tier of what the decision model reads: the person's sentence, the example
-// pool and its marks, the day's call count, and the drop of mail no tick could judge.
+// pool and its marks, the day's call counter, and the drop of mail no tick could judge.
 //
-//	go test -tags db_integration -run 'TestMailAlertSentence|TestTheLedgerPools|TestTheLedgerCounts' ./internal/mailalert/
+//	go test -tags db_integration -run 'TestMailAlertSentence|TestTheLedgerPools|TestTheLedger|TestTwoTicks|TestTheTick' ./internal/mailalert/
 package mailalert
 
 import (
 	"context"
 	"errors"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 	"unicode/utf8"
@@ -109,30 +110,94 @@ func TestTheLedgerPoolsWhatThePersonMarked(t *testing.T) {
 	}
 }
 
-// The cap counts the rows a model answered since a time; the drop settles unjudged mail older than
-// the window and leaves the younger to the next tick.
-func TestTheLedgerCountsCallsAndDropsWhatItCouldNotJudge(t *testing.T) {
+// takesLeft takes the day's calls until the counter refuses one, and says how many it took.
+func takesLeft(t *testing.T, store *Store, identityID string, day time.Time) int {
+	t.Helper()
+	for n := 0; n <= dailyModelCalls; n++ {
+		ok, err := store.TakeModelCall(context.Background(), identityID, day)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !ok {
+			return n
+		}
+	}
+	t.Fatalf("the counter took more than %d calls on %v", dailyModelCalls, day)
+	return 0
+}
+
+// The counter starts each local day from none, counts a late tick's call on the newer day rather
+// than going back, and is one per identity.
+func TestTheLedgerCountsEveryCallOfTheDay(t *testing.T) {
+	pool := migratedPool(t)
+	store := NewStore(pool)
+	ctx := context.Background()
+	owner := seedIdentity(t, pool)
+	day := time.Date(2026, 12, 15, 23, 0, 0, 0, time.UTC)
+	if n := takesLeft(t, store, owner, day); n != dailyModelCalls {
+		t.Fatalf("a fresh day took %d calls", n)
+	}
+	next := day.Add(24 * time.Hour)
+	for _, d := range []time.Time{next, day} {
+		if ok, err := store.TakeModelCall(ctx, owner, d); err != nil || !ok {
+			t.Fatalf("take on %v: %v, %v", d, ok, err)
+		}
+	}
+	if n := takesLeft(t, store, owner, next); n != dailyModelCalls-2 {
+		t.Fatalf("the next day took %d more, want %d: a late call goes on the newer day", n, dailyModelCalls-2)
+	}
+	if n := takesLeft(t, store, seedIdentity(t, pool), next); n != dailyModelCalls {
+		t.Fatalf("another identity took %d calls", n)
+	}
+	if got, err := store.Get(ctx, owner); err != nil || got != defaultSettings {
+		t.Fatalf("the counter changed the person's settings: %+v, %v", got, err)
+	}
+}
+
+// I1 on Postgres: two ticks racing on one identity never start more than the day's calls between
+// them, because each call is taken with one atomic upsert.
+func TestTwoTicksRacingNeverPassTheCap(t *testing.T) {
+	pool := migratedPool(t)
+	store := NewStore(pool)
+	owner := seedIdentity(t, pool)
+	day := time.Date(2026, 12, 15, 23, 0, 0, 0, time.UTC)
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	taken, failed := 0, 0
+	for range 2 {
+		wg.Go(func() {
+			for range dailyModelCalls * 3 / 4 {
+				ok, err := store.TakeModelCall(context.Background(), owner, day)
+				mu.Lock()
+				switch {
+				case err != nil:
+					failed++
+				case ok:
+					taken++
+				}
+				mu.Unlock()
+			}
+		})
+	}
+	wg.Wait()
+	if failed != 0 || taken != dailyModelCalls {
+		t.Fatalf("taken %d, failed %d, want %d taken", taken, failed, dailyModelCalls)
+	}
+}
+
+// The drop settles unjudged mail older than the window and leaves the younger to the next tick.
+func TestTheLedgerDropsWhatItCouldNotJudge(t *testing.T) {
 	pool := migratedPool(t)
 	store := NewStore(pool)
 	ctx := context.Background()
 	owner := seedIdentity(t, pool)
 	now := time.Now().UTC()
-	p := 0.4
 	rows := []Row{
-		{Account: "w", MessageID: "asked1", Received: now, Verdict: VerdictQuiet, Probability: &p},
-		{Account: "w", MessageID: "asked2", Received: now, Verdict: VerdictAlerted, Probability: &p},
-		{Account: "w", MessageID: "capped", Received: now, Verdict: VerdictBaselineCap},
 		{Account: "w", MessageID: "old", Received: now.Add(-49 * time.Hour), Verdict: VerdictUnjudged},
 		{Account: "w", MessageID: "young", Received: now.Add(-47 * time.Hour), Verdict: VerdictUnjudged},
 	}
 	if err := store.Record(ctx, owner, rows); err != nil {
 		t.Fatal(err)
-	}
-	if n, err := store.ModelCallsSince(ctx, owner, now.Add(-time.Hour)); err != nil || n != 2 {
-		t.Fatalf("calls %d, %v", n, err)
-	}
-	if n, err := store.ModelCallsSince(ctx, owner, now.Add(time.Hour)); err != nil || n != 0 {
-		t.Fatalf("calls after the hour %d, %v", n, err)
 	}
 	if n, err := store.DropUnjudged(ctx, owner, now.Add(-48*time.Hour)); err != nil || n != 1 {
 		t.Fatalf("dropped %d, %v", n, err)
@@ -143,14 +208,11 @@ func TestTheLedgerCountsCallsAndDropsWhatItCouldNotJudge(t *testing.T) {
 	if got, _ := readRow(t, pool, owner, Key{Account: "w", MessageID: "young"}); got.verdict != "unjudged" {
 		t.Fatalf("young row %+v", got)
 	}
-	if n, err := store.ModelCallsSince(ctx, seedIdentity(t, pool), time.Time{}); err != nil || n != 0 {
-		t.Fatalf("another identity counts %d, %v", n, err)
-	}
 }
 
 // A tick on the Postgres ledger: a model that fails leaves the mail unjudged in the table, the tag
 // pass writes the tagged mail it never saw and stamps itself, and the next tick asks again with the
-// person's sentence and that mail as its example, then counts its calls from the table.
+// person's sentence and that mail as its example. Every call of both ticks is on the day's counter.
 func TestTheTickJudgesOnWhatTheLedgerKeeps(t *testing.T) {
 	pool := migratedPool(t)
 	store := NewStore(pool)
@@ -192,7 +254,7 @@ func TestTheTickJudgesOnWhatTheLedgerKeeps(t *testing.T) {
 	if alerted.verdict != "alerted" || *alerted.probability != 0.9 || *alerted.threshold != DefaultThreshold || alerted.reason != reasonSentence {
 		t.Fatalf("alerted row %+v", alerted)
 	}
-	if n, err := store.ModelCallsSince(ctx, owner, now.Add(-time.Hour)); err != nil || n != 2 {
-		t.Fatalf("calls %d, %v", n, err)
+	if n := takesLeft(t, store, owner, startOfDay(now, time.UTC)); n != dailyModelCalls-4 {
+		t.Fatalf("the day has %d calls left after four, the two failed ones included", n)
 	}
 }

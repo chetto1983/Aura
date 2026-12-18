@@ -13,8 +13,8 @@ const tickOwner = "11111111-1111-1111-1111-111111111111"
 
 // fakeLedger keeps rows as the Postgres ledger does: a settled row is never rewritten, an unjudged
 // one is not settled, and a write on a context that ended fails. It knows tickWorld's two accounts,
-// as a switch-on would have left it. modelCalls is what ModelCallsSince answers, and callsSince
-// what it was asked.
+// as a switch-on would have left it. calls is the day's decision calls since the midnight
+// callsDay, counted as Postgres counts them, and takes the day of each call asked for.
 type fakeLedger struct {
 	rows       map[Key]Row
 	known      map[string]bool
@@ -23,13 +23,14 @@ type fakeLedger struct {
 	records    int
 	pruned     []time.Time
 	marked     [][]Key
-	modelCalls int
-	callsSince []time.Time
+	calls      int
+	callsDay   time.Time
+	takes      []time.Time
 	failRecord error
 	failSeen   error
 	failLearn  error
 	failPool   error
-	failCalls  error
+	failTake   error
 }
 
 func newFakeLedger() *fakeLedger {
@@ -58,12 +59,22 @@ func (f *fakeLedger) Pool(_ context.Context, identityID string, since time.Time)
 	return out, nil
 }
 
-func (f *fakeLedger) ModelCallsSince(_ context.Context, identityID string, since time.Time) (int, error) {
+func (f *fakeLedger) TakeModelCall(_ context.Context, identityID string, day time.Time) (bool, error) {
 	if identityID != tickOwner {
-		return 0, errors.New("another identity's ledger")
+		return false, errors.New("another identity's ledger")
 	}
-	f.callsSince = append(f.callsSince, since)
-	return f.modelCalls, f.failCalls
+	f.takes = append(f.takes, day)
+	if f.failTake != nil {
+		return false, f.failTake
+	}
+	if f.callsDay.Before(day) {
+		f.callsDay, f.calls = day, 0
+	}
+	if f.calls >= dailyModelCalls {
+		return false, nil
+	}
+	f.calls++
+	return true, nil
 }
 
 func (f *fakeLedger) MarkTagged(_ context.Context, identityID string, keys []Key) error {

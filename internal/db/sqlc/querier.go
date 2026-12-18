@@ -126,8 +126,6 @@ type Querier interface {
 	CorrectPIMWatchVerdict(ctx context.Context, arg CorrectPIMWatchVerdictParams) (AuraPimWatchVerdicts, error)
 	CountConversationsForIdentityPurge(ctx context.Context, identityID pgtype.UUID) (int64, error)
 	CountIngestionJobsByStatus(ctx context.Context, arg CountIngestionJobsByStatusParams) (int64, error)
-	// The mails the decision model answered since @since: the day's cap counts them.
-	CountMailAlertModelCalls(ctx context.Context, arg CountMailAlertModelCallsParams) (int64, error)
 	// What the account pushed since this local midnight, mail and calendar together.
 	CountPIMWatchAlertsOfDay(ctx context.Context, arg CountPIMWatchAlertsOfDayParams) (int32, error)
 	// The discarded mail of a digest's window, counted on the window the digest lists.
@@ -971,6 +969,12 @@ type Querier interface {
 	SumIdentitySpendSince(ctx context.Context, arg SumIdentitySpendSinceParams) (interface{}, error)
 	SweepDueNotifications(ctx context.Context, arg SweepDueNotificationsParams) ([]SweepDueNotificationsRow, error)
 	TagMailAlertRow(ctx context.Context, arg TagMailAlertRowParams) error
+	// One decision call of the day that began at @day, taken before the call is made: no row when the
+	// day already holds @cap. ON CONFLICT DO UPDATE locks the person's row and re-checks the WHERE on
+	// its latest version, so two ticks racing never take more than @cap between them
+	// (https://www.postgresql.org/docs/current/sql-insert.html#SQL-ON-CONFLICT). A call of an earlier
+	// day, from a tick that began before midnight, counts on the newer day rather than going back.
+	TakeMailAlertModelCall(ctx context.Context, arg TakeMailAlertModelCallParams) (int32, error)
 	// A row still on an earlier day starts over at what this page told.
 	TallyPIMWatchAlerts(ctx context.Context, arg TallyPIMWatchAlertsParams) error
 	TouchTelegramLastSeen(ctx context.Context, telegramUserID int64) error

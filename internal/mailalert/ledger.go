@@ -47,7 +47,7 @@ type Ledger interface {
 	Known(ctx context.Context, identityID string) (map[string]bool, error)
 	Learn(ctx context.Context, identityID string, accounts []string) error
 	Pool(ctx context.Context, identityID string, since time.Time) ([]Marked, error)
-	ModelCallsSince(ctx context.Context, identityID string, since time.Time) (int, error)
+	TakeModelCall(ctx context.Context, identityID string, day time.Time) (bool, error)
 	MarkTagged(ctx context.Context, identityID string, keys []Key) error
 	DropUnjudged(ctx context.Context, identityID string, before time.Time) (int, error)
 }

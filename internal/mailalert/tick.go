@@ -41,7 +41,7 @@ type alert struct {
 	kind string
 }
 
-// tally counts one tick's mail for its summary: asked is the model's answers, capped the mail the
+// tally counts one tick's mail for its summary: asked is the decision calls started, capped the mail the
 // baseline decided past the day's cap, dropped the mail no tick could judge in two days, and tags
 // the day's tag pass when it ran.
 type tally struct {
@@ -60,9 +60,6 @@ func (t *tally) count(row Row, alerted bool) {
 		t.alerted++
 	default:
 		t.quiet++
-	}
-	if row.Probability != nil {
-		t.asked++
 	}
 	if row.Verdict == VerdictBaselineCap {
 		t.capped++
