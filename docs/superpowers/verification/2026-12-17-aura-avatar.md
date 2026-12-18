@@ -82,6 +82,8 @@ Measured in the screenshots: each state shows its own face, centred in the disc 
 
 **The visual baselines.** `chat-calm-prism.spec.ts` photographs the toolbar row, where the presence now sits. Its diff is red only there (1239 to 1704 pixels, under 1% of the image); the rest is yellow anti-aliasing, which Playwright does not count. The baselines are the CI runner's own render (`ci.yml`, "Playwright E2E"), so the new ones come from the failed CI run's `-actual` screenshots, not from this container's Chromium.
 
+On #385's first CI run (Actions run 50245515504, head `be361e0`), `Web E2E` failed on those four and nothing else: 4 failed, 223 passed. In the runner's `-actual` renders the difference from the old baselines is confined to the presence (244,71 to 433,114 on desktop; 12,69 to 201,111 on the phone), which reads "Waiting for your approval" over the matrix's pending approval. The retry rendered the same images, except 4 sidebar pixels one level apart in desktop-dark. Those first-attempt renders are the new baselines.
+
 `queued` and `needs-input` were not reached in this run: the golden frames have no worker and no question card. Both are covered by `AgentPresence.test.tsx` and `presenceState.test.ts` (a worker queued, a worker asking, an open question).
 
 ### What this does not prove

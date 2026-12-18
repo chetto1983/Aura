@@ -165,7 +165,7 @@
 - [x] Gates: vitest on the touched specs; typecheck, lint, format, knip, build.
 - [x] The voice e2e spec, and the chat e2e specs that run a turn, on a local stack. Screenshots of
       every state at desktop and phone width, light and dark.
-- [ ] The four `calm-prism` baselines replaced by the CI runner's render: the presence is in the
+- [x] The four `calm-prism` baselines replaced by the CI runner's render: the presence is in the
       toolbar row they photograph.
 - [ ] Live run on the lab VM through the operator's Chrome, then stop.
 
