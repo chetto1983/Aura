@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { DisplayChildReport } from '../displays/types';
+import type { SwarmStatus } from '../displays/swarmRow';
 import type { CoordinatorRunStatus, WorkerStatus } from './workerStream';
 
 export interface WorkerWatchController {
@@ -26,4 +27,12 @@ export const WorkerWatchContext = createContext<WorkerWatchController | null>(nu
 
 export function useWatchWorker(): WorkerWatchController {
   return useContext(WorkerWatchContext) ?? NOOP_CONTROLLER;
+}
+
+/** A worker's status as the live stream last reported it, or its report's when none has. */
+export function liveWorkerStatus(
+  worker: DisplayChildReport,
+  statuses: ReadonlyMap<string, WorkerStatus>,
+): SwarmStatus {
+  return statuses.get(worker.child_id)?.status ?? worker.status;
 }

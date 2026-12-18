@@ -19,7 +19,7 @@ import { ThreadApprovalCards } from '../approvals/ThreadApprovalCards';
 import { useThreadMessageDrafts } from '../approvals/useThreadMessageDrafts';
 import { useThreadApprovals } from '../approvals/useThreadApprovals';
 import { ToolCallReceiptsProvider } from '../questions/ToolCallReceipts';
-import { useThreadElicitations } from '../questions/useThreadElicitations';
+import { isPendingQuestion, useThreadElicitations } from '../questions/useThreadElicitations';
 import type { Approval } from '../approvals/useApprovals';
 import { Composer } from './Composer';
 import { EmptyThreadStarters } from './EmptyThreadStarters';
@@ -36,9 +36,11 @@ import { SourceExplorerProvider } from './displays/SourceExplorerContext';
 import { CollectedJobsContext } from './generation/collectedJobsContext';
 import { collectedJobIds } from './generation/generationState';
 import { AssistantMessage, UserMessage } from './ExternalStoreChat_messages';
+import { usePublishChatActivity } from './presence/chatActivity';
 import {
   appendMessageText,
   assistantErrorMessage,
+  endsInError,
   isAbortError,
   placeAssistant,
   refuseDeclinedCall,
@@ -64,7 +66,6 @@ import { VoiceOverlay } from './voice/VoiceOverlay';
 import { useVoiceRuntime } from './voice/useVoiceRuntime';
 import { useApprovalFocus } from './useApprovalFocus';
 import { useWorkerReportRefresh } from './workers/useWorkerReportRefresh';
-import { WorkingLine } from './WorkingLine';
 
 const ignoreDraftPrompt = () => undefined;
 
@@ -91,6 +92,8 @@ export function ExternalStoreChat({
     messagesRef.current = messages;
   }, [messages]);
   const [isRunning, setIsRunning] = useState(false);
+  // The thread the run belongs to, for the presence above the chat (chatActivity.ts).
+  const [runThreadId, setRunThreadId] = useState('');
   const abortRef = useRef<AbortController | null>(null);
   const historyAbortRef = useRef<AbortController | null>(null);
   const historyRequestRef = useRef(0);
@@ -203,11 +206,13 @@ export function ExternalStoreChat({
       abortRef.current = controller;
       let runThreadId = threadId;
       usageThreadRef.current = runThreadId;
+      setRunThreadId(runThreadId);
       const usageRunId = usageLifecycle.start();
       try {
         if (runThreadId.length === 0 && onEnsureThread !== undefined) {
           runThreadId = await onEnsureThread(text);
           usageThreadRef.current = runThreadId;
+          setRunThreadId(runThreadId);
         }
         if (controller.signal.aborted) return;
         if (runThreadId.length === 0) {
@@ -325,6 +330,7 @@ export function ExternalStoreChat({
     activeRunIdRef,
     usageThreadRef,
     setIsRunning,
+    setRunThreadId,
     setMessages,
     usageLifecycle,
     prepareUsageBaseline,
@@ -356,6 +362,15 @@ export function ExternalStoreChat({
 
   const threadApprovals = useThreadApprovals(threadId, resumeRun, dispatchApprovalFocus);
   const messageDrafts = useThreadMessageDrafts(threadId, isRunning, resumeRun);
+  usePublishChatActivity({
+    threadId,
+    running: isRunning,
+    runThreadId,
+    // A draft awaiting review locks the composer as an approval does, so it is one.
+    approvalPending: threadApprovals.isPending || messageDrafts.isPending,
+    questionPending: elicitations.items.some(isPendingQuestion),
+    lastTurnFailed: endsInError(messages),
+  });
   const requestApprovalFocus = useApprovalFocus(
     threadId,
     threadApprovals.isPending,
@@ -471,8 +486,6 @@ export function ExternalStoreChat({
                   )}
                 </ThreadPrimitive.Messages>
               </ThreadViewport>
-
-              {isRunning ? <WorkingLine /> : null}
 
               <CompactionStatus
                 running={compaction.running}

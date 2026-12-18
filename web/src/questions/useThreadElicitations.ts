@@ -19,6 +19,11 @@ export interface ElicitationItem {
   readonly outcome?: ElicitationOutcome;
 }
 
+/** A question still waiting on the operator: not answered, and not refused by the gateway. */
+export function isPendingQuestion(item: ElicitationItem): boolean {
+  return item.outcome === undefined && item.question.refusal === undefined;
+}
+
 function outcomeOf(resolved: ElicitationResolved): ElicitationOutcome {
   if (resolved.expired === true) return 'expired';
   if (resolved.action === 'accept') return 'accepted';

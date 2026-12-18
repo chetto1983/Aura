@@ -33,6 +33,7 @@ import { useSharePanel } from './shell/useSharePanel';
 import { ShareModal } from './chat/share/ShareModal';
 import type { ThreadOpenAt } from './chat/ExternalStoreChat_props';
 import { VoiceModeProvider } from './chat/voice/VoiceModeProvider';
+import { ChatActivityProvider } from './chat/presence/ChatActivityProvider';
 import { SystemUpdateLayer } from './update/SystemUpdateLayer';
 import { SystemUpdateProvider } from './update/SystemUpdateProvider';
 import { Button } from '@/components/ui/button';
@@ -475,14 +476,16 @@ export function AppShell() {
                     style={{ overflow: 'hidden' }}
                   >
                     <VoiceModeProvider>
-                      <div className="grid h-full min-h-0 grid-rows-[auto_minmax(0,1fr)]">
-                        <ChatWorkspaceControls
-                          artifactsActive={side.active && side.tenant?.kind === 'list'}
-                          onArtifactsToggle={side.toggleList}
-                          onShareOpen={openShare}
-                        />
-                        {workspace}
-                      </div>
+                      <ChatActivityProvider>
+                        <div className="grid h-full min-h-0 grid-rows-[auto_minmax(0,1fr)]">
+                          <ChatWorkspaceControls
+                            artifactsActive={side.active && side.tenant?.kind === 'list'}
+                            onArtifactsToggle={side.toggleList}
+                            onShareOpen={openShare}
+                          />
+                          {workspace}
+                        </div>
+                      </ChatActivityProvider>
                     </VoiceModeProvider>
                   </ResizablePanel>
                   {side.panelMounted && side.tenant !== null ? (
