@@ -213,6 +213,34 @@ func TestBackgroundCallsMovesASlowCallAndHandsItsResultOverOnce(t *testing.T) {
 	}
 }
 
+// The 2026-12-16 run on the lab VM: a document_search moved to the background, its turn's
+// request closed, the search failed on an ArcadeDB timeout, and the model's tool_poll read
+// "unknown task_id" instead of the failure.
+func TestBackgroundCallsHandAFailedCallsErrorOverAfterItsTurnEnded(t *testing.T) {
+	calls := NewBackgroundCalls()
+	defer stopCalls(t, calls)
+	got := recordCompletions(calls)
+	turn, _ := backgroundTurn(t, "id-1", "sess-1")
+	turn, endTurn := context.WithCancel(turn)
+	tool := newGateTool("document_search")
+	tool.err = errors.New("arcadedb: request: context deadline exceeded")
+
+	notice := promote(t, calls, turn, tool)
+	<-tool.started
+	endTurn()
+	close(tool.release)
+	if c := awaitCompletion(t, got); c.Status != BackgroundCallFailed {
+		t.Fatalf("completion status = %q, want %q", c.Status, BackgroundCallFailed)
+	}
+
+	reader, _ := backgroundTurn(t, "id-1", "sess-1")
+	_, err := pollTask(reader, calls, notice.TaskID, false)
+	if err == nil || !strings.Contains(err.Error(), "document_search failed") ||
+		!strings.Contains(err.Error(), "context deadline exceeded") {
+		t.Fatalf("tool_poll err = %v, want the call's own failure", err)
+	}
+}
+
 func TestBackgroundCallsCancelsACallWhoseTurnEndsInsideTheWindow(t *testing.T) {
 	calls := NewBackgroundCalls()
 	defer stopCalls(t, calls)

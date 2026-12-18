@@ -293,6 +293,8 @@ func (b *BackgroundCalls) settle(task *backgroundCall, done <-chan callOutcome) 
 	task.settled, task.status, task.result, task.err = true, status, out.result, out.err
 	drop := task.discarded || b.closed
 	clean := task.discarded && !b.closed
+	// A call TerminateSession already took out was logged there.
+	_, present := b.calls[task.id]
 	if drop {
 		delete(b.calls, task.id)
 	} else {
@@ -301,6 +303,13 @@ func (b *BackgroundCalls) settle(task *backgroundCall, done <-chan callOutcome) 
 	hook := b.hook
 	b.mu.Unlock()
 
+	if drop && present {
+		reason := removedShutdown
+		if task.discarded {
+			reason = removedCancelled
+		}
+		logRemoved(task, reason)
+	}
 	if clean {
 		task.call.runCleanup()
 	}
@@ -371,8 +380,24 @@ func (b *BackgroundCalls) expire(id string) {
 	delete(b.calls, id)
 	b.mu.Unlock()
 	if ok {
+		logRemoved(task, removedExpired)
 		task.call.runCleanup()
 	}
+}
+
+// Why a call left the registry. tool_poll tells the model only "unknown task_id"; this line and
+// tool_poll's own are how the operator learns which (the 2026-12-16 lab VM run could not).
+const (
+	removedRead                = "read"
+	removedCancelled           = "cancelled"
+	removedExpired             = "expired_unread"
+	removedConversationDeleted = "conversation_deleted"
+	removedShutdown            = "shutdown"
+)
+
+func logRemoved(task *backgroundCall, reason string) {
+	slog.Info("background tool call removed",
+		"task_id", task.id, "tool", task.tool, "session_id", task.sessionID, "reason", reason)
 }
 
 // backgroundCallState is what tool_poll learns about one call.
@@ -388,10 +413,18 @@ type backgroundCallState struct {
 // is set; a settled one is handed over once, its files to the caller's turn, and
 // forgotten. A call of another identity or conversation reads as missing.
 func (b *BackgroundCalls) poll(ctx context.Context, id string, cancel bool) (backgroundCallState, bool) {
+	owner, session := ownerFromContext(ctx), SessionIDFromContext(ctx)
 	b.mu.Lock()
 	task, ok := b.calls[id]
-	if !ok || task.ownerID != ownerFromContext(ctx) || task.sessionID != SessionIDFromContext(ctx) {
+	if !ok {
 		b.mu.Unlock()
+		slog.Warn("tool_poll: no background call under this task id", "task_id", id, "session_id", session)
+		return backgroundCallState{}, false
+	}
+	if task.ownerID != owner || task.sessionID != session {
+		b.mu.Unlock()
+		slog.Warn("tool_poll: the background call belongs to another conversation", "task_id", id,
+			"call_owner", task.ownerID, "call_session", task.sessionID, "poll_owner", owner, "poll_session", session)
 		return backgroundCallState{}, false
 	}
 	state := backgroundCallState{tool: task.tool, status: task.status, elapsed: time.Since(task.startedAt)}
@@ -409,6 +442,7 @@ func (b *BackgroundCalls) poll(ctx context.Context, id string, cancel bool) (bac
 	delete(b.calls, id)
 	task.read = true
 	b.mu.Unlock()
+	logRemoved(task, removedRead)
 	task.call.handOverCleanup(ctx)
 	state.result, state.err = task.result, task.err
 	return state, true
@@ -435,9 +469,11 @@ func (b *BackgroundCalls) TerminateSession(ownerID, sessionID string) {
 	}
 	b.mu.Unlock()
 	for _, task := range running {
+		logRemoved(task, removedConversationDeleted)
 		task.call.cancel()
 	}
 	for _, task := range settled {
+		logRemoved(task, removedConversationDeleted)
 		task.call.runCleanup()
 	}
 }
@@ -452,15 +488,19 @@ func (b *BackgroundCalls) Stop(ctx context.Context) error {
 	}
 	b.mu.Lock()
 	b.closed = true
-	var running []*backgroundCall
+	var running, settled []*backgroundCall
 	for id, task := range b.calls {
 		if task.settled {
 			delete(b.calls, id)
+			settled = append(settled, task)
 		} else {
 			running = append(running, task)
 		}
 	}
 	b.mu.Unlock()
+	for _, task := range settled {
+		logRemoved(task, removedShutdown)
+	}
 	for _, task := range running {
 		task.call.cancel()
 	}
