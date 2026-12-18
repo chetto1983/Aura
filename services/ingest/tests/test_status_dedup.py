@@ -1,6 +1,7 @@
 """The status row is written when the state changes, not on every snapshot."""
 
 import asyncio
+import threading
 from types import SimpleNamespace
 
 import pytest
@@ -109,3 +110,29 @@ def test_the_full_pass_writes_the_status_again(monkeypatch, writes):
     asyncio.run(app._after_full_pass(Rows()))
 
     assert len(writes) == 2
+
+
+def test_the_full_pass_writes_the_status_on_the_publishing_thread(monkeypatch):
+    # A publish runs on the loop thread; a rewrite from another thread could land after a
+    # newer publish and put the older counts back.
+    monkeypatch.setattr(app, "_status_gate", OnChange())
+    threads = []
+    monkeypatch.setattr(
+        app.arcade, "record_status", lambda *a, **k: threads.append(threading.get_ident())
+    )
+    monkeypatch.setattr(app, "audit_cycle", lambda: None)
+
+    class Rows:
+        identity_id = "x"
+
+        async def prune(self):
+            return 0
+
+    async def pass_end():
+        app._publish_status(snapshot())
+        await app._after_full_pass(Rows())
+
+    asyncio.run(pass_end())
+
+    assert len(threads) == 2
+    assert threads[0] == threads[1]

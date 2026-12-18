@@ -352,12 +352,15 @@ async def _after_full_pass(change_rows: changes.ChangeRows) -> None:
     Catch-up runs the audit once from __main__, where its count becomes the exit code; live
     never returns, so without this the only thing that can tell a lost document from an empty
     one never executes at all — which is how two documents went missing on 2026-08-09 under
-    a clean-looking log. The status row is written again first, whatever the counts: a row
-    that was recreated or restored comes back within one pass. update_all() has returned, so the pass's work is done and nothing in
+    a clean-looking log. update_all() has returned, so the pass's work is done and nothing in
     flight can be mistaken for something lost. In a thread: the audit's listing and its reads
     of every indexed key block, and would otherwise hold the event loop CocoIndex runs on.
+
+    The status row is written again first, whatever the counts, so a row that was recreated
+    or restored comes back within one pass. On the loop, like every publish: from a thread it
+    could land after a newer publish and put the older counts back.
     """
-    await asyncio.to_thread(_republish_status)
+    _republish_status()
     await asyncio.to_thread(audit_cycle)
     pruned = await change_rows.prune()
     if pruned:
