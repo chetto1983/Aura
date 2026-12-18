@@ -110,7 +110,7 @@ func (s *Server) handleBrowserStream(w http.ResponseWriter, r *http.Request) {
 		s.browserViewers.release(key, viewer)
 		h.Kill()
 		_ = pw.Close()
-		<-ended
+		drainBrowserLines(lines, ended, nil)
 	}()
 
 	w.Header().Set("Content-Type", "text/event-stream")
@@ -177,16 +177,22 @@ func endBrowserStream(out sseOut, viewer *browserViewer, lines <-chan []byte, en
 }
 
 // awaitRelayEnd waits at most grace for the relay to end. It does not watch the request: the
-// cockpit closes its stream as soon as it reads taken_over. What the relay still writes is
-// dropped, so a relay_error waiting for room never stalls the exec's pump.
+// cockpit closes its stream as soon as it reads taken_over.
 func awaitRelayEnd(lines <-chan []byte, ended <-chan struct{}, grace time.Duration) {
 	timer := time.NewTimer(grace)
 	defer timer.Stop()
+	drainBrowserLines(lines, ended, timer.C)
+}
+
+// drainBrowserLines drops what the relay still writes until it has ended, or until stop fires
+// (a nil stop never does): a relay_error waiting for room would otherwise hold the exec's pump,
+// and Wait with it.
+func drainBrowserLines(lines <-chan []byte, ended <-chan struct{}, stop <-chan time.Time) {
 	for {
 		select {
 		case <-ended:
 			return
-		case <-timer.C:
+		case <-stop:
 			return
 		case <-lines:
 		}

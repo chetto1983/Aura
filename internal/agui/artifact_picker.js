@@ -137,8 +137,18 @@
     return same.length > 1 ? same.indexOf(node) + 1 : 0;
   };
 
+  // The document answers to its named forms and images as a form does to its controls.
+  var query = function (selector) {
+    try {
+      return Document.prototype.querySelector.call(document, selector);
+    } catch (e) {
+      return null;
+    }
+  };
+
   // The panel clips a selector at this length; one cut short may no longer parse, so the picker
-  // fits it itself: outer levels go first, then the classes of the one level left.
+  // fits it itself: outer levels go first, then the classes of the one level left. A path that
+  // lost the level telling the element apart finds another one first: the pick then has none.
   var MAX_SELECTOR = 180;
 
   var cssPath = function (el) {
@@ -161,10 +171,11 @@
     }
     while (parts.length > 1 && parts.join('>').length > MAX_SELECTOR) parts.shift();
     var path = parts.join('>');
-    if (path.length <= MAX_SELECTOR) return path;
-    var bare = read(el, 'tagName').toLowerCase();
-    var at = sameTagIndex(el);
-    return at ? bare + ':nth-of-type(' + at + ')' : bare;
+    if (path.length > MAX_SELECTOR) {
+      var at = sameTagIndex(el);
+      path = read(el, 'tagName').toLowerCase() + (at ? ':nth-of-type(' + at + ')' : '');
+    }
+    return path.length <= MAX_SELECTOR && query(path) === el ? path : null;
   };
 
   var clip = function (text) {
@@ -319,19 +330,14 @@
   };
 
   // The element a pin points at: the one this pin already had, else the one just picked under
-  // the same selector, else what the selector finds now. A selector clipped by the panel may
-  // no longer parse; the pin then stays at its rect.
+  // the same selector, else what the selector finds now. A pin with no selector, or one that
+  // finds nothing, stays at its rect.
   var resolve = function (pin, previous) {
     if (previous && previous.el && read(previous.el, 'isConnected')) return previous.el;
     if (!pin.selector) return null;
     var picked = recent.get(pin.selector);
-    recent.delete(pin.selector);
     if (picked && read(picked, 'isConnected')) return picked;
-    try {
-      return document.querySelector(pin.selector);
-    } catch (e) {
-      return null;
-    }
+    return query(pin.selector);
   };
 
   var validPin = function (raw) {
@@ -360,6 +366,9 @@
       mount();
       draw();
     }
+    // A pick this echo left out was dropped by the panel (past 20, or posted as comment mode
+    // ended), or a later echo finds it by its selector, which found the picked element.
+    recent.clear();
     dropHostWhenIdle();
   };
 
@@ -454,21 +463,26 @@
     }
     var target = event.target;
     if (!pickable(target)) return;
-    var selector = cssPath(target);
-    recent.set(selector, target);
-    post({
+    var pick = {
       type: 'pick',
       kind: 'element',
-      selector: selector,
       tag: tagOf(target),
       text: isControl(target) ? labelOf(target) : textOf(target),
       rect: shift(viewBox(target), 1)
-    });
+    };
+    var selector = cssPath(target);
+    if (selector) {
+      pick.selector = selector;
+      recent.set(selector, target);
+    }
+    post(pick);
   }, true);
 
-  // Pointer events precede the mouse events: the page's own pointer handlers are kept out
-  // too. No preventDefault here, which would cancel the mouse events the picker reads.
-  ['pointerdown', 'pointerup', 'dblclick', 'auxclick', 'contextmenu'].forEach(function (type) {
+  // Pointer and touch events precede the mouse events: the page's own handlers for them are
+  // kept out too. No preventDefault here, which would cancel the mouse events the picker reads
+  // and, on a touch screen, the scroll.
+  ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'dblclick', 'auxclick',
+    'contextmenu'].forEach(function (type) {
     window.addEventListener(type, function (event) {
       if (on) event.stopImmediatePropagation();
     }, true);
@@ -491,7 +505,11 @@
     else if (data.type === 'pins' && Array.isArray(data.pins)) showPins(data.pins);
   });
 
-  // Capture: an inner scroller's scroll event does not bubble to window.
-  window.addEventListener('scroll', draw, true);
+  // Capture: an inner scroller's scroll event does not bubble to window. A scroll moves the page
+  // under a still mouse, so the hover outline would mark what was there before.
+  window.addEventListener('scroll', function () {
+    hide(hover);
+    draw();
+  }, true);
   window.addEventListener('resize', draw);
 })();

@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { X } from 'lucide-react';
+import { elementTarget } from './packPins';
 import { PIN_CAPS, type Pin } from './pinProtocol';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -12,11 +13,12 @@ function targetLine(pin: Pin, t: TFunction): string {
       h: Math.round(pin.rect.height),
     });
   }
-  if (pin.text === undefined) return pin.selector ?? pin.tag ?? '';
-  return pin.tag === undefined ? `"${pin.text}"` : `${pin.tag} "${pin.text}"`;
+  // Only a forged pick has neither a tag nor a text: the selector is all it names.
+  return elementTarget(pin) || (pin.selector ?? '');
 }
 
-/** The numbered pins under the artifact, each with its target and the operator's note. */
+/** The numbered pins under the artifact, each with its target and the operator's note. With no
+ *  `onSend` (no composer to send to) there is no send button. */
 export function PinList({
   pins,
   onNote,
@@ -26,7 +28,7 @@ export function PinList({
   readonly pins: readonly Pin[];
   readonly onNote: (n: number, note: string) => void;
   readonly onRemove: (n: number) => void;
-  readonly onSend: () => void;
+  readonly onSend?: (() => void) | undefined;
 }) {
   const { t } = useTranslation();
   return (
@@ -78,11 +80,13 @@ export function PinList({
           {t('artifacts.pins.full')}
         </p>
       )}
-      <div className="sticky bottom-0 flex justify-end bg-surface py-2">
-        <Button disabled={pins.length === 0} onClick={onSend}>
-          {t('artifacts.pins.send', { count: pins.length })}
-        </Button>
-      </div>
+      {onSend !== undefined && (
+        <div className="sticky bottom-0 flex justify-end bg-surface py-2">
+          <Button disabled={pins.length === 0} onClick={onSend}>
+            {t('artifacts.pins.send', { count: pins.length })}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

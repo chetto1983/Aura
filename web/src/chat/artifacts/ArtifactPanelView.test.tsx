@@ -233,6 +233,8 @@ describe('ArtifactPanelView following', () => {
     expect(openArtifact).not.toHaveBeenCalled();
   });
 
+  // Pins that the ref tracks the current slot; the follow's re-run on a new slot, which the ref
+  // replaced, was idempotent and is not observable, so this is not its proof.
   it('follows through the slot it holds when the version lands, not an earlier one', async () => {
     const { client, openArtifact, newSlot } = setup([V1, V2], 'v2');
     await screen.findByText('v2 of 2');
@@ -337,7 +339,7 @@ describe('ArtifactPanelView pins', () => {
     send(bad, panelFrame().contentWindow);
     send(pick('Ordini'), panelFrame().contentWindow);
     expect(screen.getByRole('textbox', { name: 'Note for pin 1' })).toBeTruthy();
-    expect(screen.getByText('h2 "Ordini"')).toBeTruthy();
+    expect(screen.getByText('<h2> "Ordini"')).toBeTruthy();
     expect(button('Send to the agent (1)').disabled).toBe(false);
   });
 
@@ -346,7 +348,7 @@ describe('ArtifactPanelView pins', () => {
     await startCommenting();
     for (let i = 1; i <= 21; i++) send(pick(`kpi ${String(i)}`), panelFrame().contentWindow);
     expect(screen.getAllByRole('textbox', { name: /^Note for pin / })).toHaveLength(20);
-    expect(screen.queryByText('h2 "kpi 21"')).toBeNull();
+    expect(screen.queryByText('<h2> "kpi 21"')).toBeNull();
     expect(screen.getByRole('status').textContent).toBe('20 pins reached');
   });
 
@@ -422,8 +424,27 @@ describe('ArtifactPanelView pins', () => {
     expect(screen.queryByRole('textbox', { name: 'Note for pin 1' })).toBeNull();
   });
 
+  it('offers no send button outside the shell, where there is no composer', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+    client.setQueryData(['assets', 't-1'], [V1]);
+    render(
+      <QueryClientProvider client={client}>
+        <ArtifactPanelView
+          artifact={shown('v1')}
+          from="chat"
+          conversationId="t-1"
+          onClose={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+    await startCommenting();
+    send(pick('Ordini'), panelFrame().contentWindow);
+    expect(screen.getByRole('textbox', { name: 'Note for pin 1' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Send to the agent/ })).toBeNull();
+  });
+
   describe('with unsent pins', () => {
-    const heldLine = (n: number) => `You have ${String(n)} unsent pins: repeat to discard them.`;
+    const heldOne = 'You have 1 unsent pin: repeat to discard it.';
     const pinOne = async () => {
       await startCommenting();
       send(pick('Ordini'), panelFrame().contentWindow);
@@ -437,7 +458,7 @@ describe('ArtifactPanelView pins', () => {
       expect(screen.getByText('v2 of 3')).toBeTruthy();
       fireEvent.click(button('v3 available'));
       expect(openArtifact).not.toHaveBeenCalled();
-      expect(screen.getByText(heldLine(1))).toBeTruthy();
+      expect(screen.getByText(heldOne)).toBeTruthy();
       fireEvent.click(button('v3 available'));
       expect(openArtifact).toHaveBeenCalledExactlyOnceWith(shown('v3'), 'chat');
     });
@@ -450,6 +471,45 @@ describe('ArtifactPanelView pins', () => {
       fireEvent.click(button('v4 available'));
       fireEvent.click(button('v4 available'));
       expect(openArtifact).toHaveBeenCalledExactlyOnceWith(shown('v4'), 'chat');
+    });
+
+    it('keeps the frame and its markers when newer versions land, until the pins are sent', async () => {
+      const { client, openArtifact } = setup([V1, V2], 'v2');
+      await pinOne();
+      const before = panelFrame();
+      await deliver(client, [V1, V2, V3]);
+      await deliver(client, [V1, V2, V3, version('v4', 4, 'D')]);
+      expect(panelFrame()).toBe(before);
+      expect(before.dataset.annotate).toBe('true');
+      // Only the newest takes pins: comment mode ends, and "Comment" is not offered.
+      expect(screen.queryByRole('button', { name: 'Comment' })).toBeNull();
+      send(pick('late'), before.contentWindow);
+      expect(screen.queryByRole('textbox', { name: 'Note for pin 2' })).toBeNull();
+
+      fireEvent.click(button('Send to the agent (1)'));
+      expect(before.dataset.annotate).toBe('false');
+      fireEvent.click(button('v4 available'));
+      expect(openArtifact).toHaveBeenCalledExactlyOnceWith(shown('v4'), 'chat');
+    });
+
+    it('keeps the offer once the last pin is removed while a newer version waits', async () => {
+      const { client, openArtifact } = setup([V1, V2], 'v2');
+      await pinOne();
+      await deliver(client, [V1, V2, V3]);
+      fireEvent.click(button('Remove pin 1'));
+      expect(openArtifact).not.toHaveBeenCalled();
+      fireEvent.click(button('v3 available'));
+      expect(openArtifact).toHaveBeenCalledExactlyOnceWith(shown('v3'), 'chat');
+    });
+
+    it('offers nothing on a version that was not held back, though it was once the newest', async () => {
+      const { client, show } = setup([V1, V2], 'v2');
+      await screen.findByText('v2 of 2');
+      show('v1');
+      await deliver(client, [V1, V2, V3]);
+      show('v2');
+      expect(screen.getByText('v2 of 3')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'v3 available' })).toBeNull();
     });
 
     it('follows a new version when no pin is unsent', async () => {
@@ -465,7 +525,7 @@ describe('ArtifactPanelView pins', () => {
       await pinOne();
       fireEvent.click(button('Previous version'));
       expect(openArtifact).not.toHaveBeenCalled();
-      expect(screen.getByText(heldLine(1))).toBeTruthy();
+      expect(screen.getByText(heldOne)).toBeTruthy();
       fireEvent.click(button('Previous version'));
       expect(openArtifact).toHaveBeenCalledExactlyOnceWith(shown('v1'), 'chat');
     });
@@ -475,7 +535,7 @@ describe('ArtifactPanelView pins', () => {
       await pinOne();
       fireEvent.click(button('Previous version'));
       fireEvent.click(button('Remove pin 1'));
-      expect(screen.queryByText(heldLine(1))).toBeNull();
+      expect(screen.queryByText(heldOne)).toBeNull();
       fireEvent.click(button('Previous version'));
       expect(openArtifact).toHaveBeenCalledExactlyOnceWith(shown('v1'), 'chat');
     });
@@ -487,15 +547,18 @@ describe('ArtifactPanelView pins', () => {
       expect(openArtifact).toHaveBeenCalledOnce();
     });
 
-    it('tells the operator in Italian, with the count', async () => {
-      await i18n.changeLanguage('it');
+    it.each([
+      ['en', 1, 'Comment', 'Previous version', heldOne],
+      ['en', 3, 'Comment', 'Previous version', 'You have 3 unsent pins: repeat to discard them.'],
+      ['it', 1, 'Commenta', 'Versione precedente', 'Hai 1 pin non inviato: ripeti per scartarlo.'],
+      ['it', 3, 'Commenta', 'Versione precedente', 'Hai 3 pin non inviati: ripeti per scartarli.'],
+    ])('tells the operator in %s with %i pins', async (lang, count, comment, previous, line) => {
+      await i18n.changeLanguage(lang);
       setup([V1, V2], 'v2');
-      fireEvent.click(await screen.findByRole('button', { name: 'Commenta' }));
-      send(pick('A'), panelFrame().contentWindow);
-      send(pick('B'), panelFrame().contentWindow);
-      send(pick('C'), panelFrame().contentWindow);
-      fireEvent.click(button('Versione precedente'));
-      expect(screen.getByText('Hai 3 pin non inviati: ripeti per scartarli.')).toBeTruthy();
+      fireEvent.click(await screen.findByRole('button', { name: comment }));
+      for (let i = 0; i < count; i++) send(pick(String(i)), panelFrame().contentWindow);
+      fireEvent.click(button(previous));
+      expect(screen.getByText(line)).toBeTruthy();
     });
   });
 });

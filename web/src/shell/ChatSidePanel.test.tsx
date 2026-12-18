@@ -379,7 +379,7 @@ describe('the held close while pins are unsent', () => {
     text: 'Ordini',
     rect: { x: 0, y: 0, width: 100, height: 20 },
   };
-  const held = () => screen.queryByText('You have 1 unsent pins: repeat to discard them.');
+  const held = () => screen.queryByText('You have 1 unsent pin: repeat to discard it.');
   async function pin() {
     fireEvent.click(await screen.findByRole('button', { name: 'Comment' }));
     act(() => {
@@ -447,6 +447,38 @@ describe('the held close while pins are unsent', () => {
     render(mount(inDrawer, onClose));
     await screen.findByTestId('viewer-html-1');
     close();
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  // useSidePanel empties the slot on a conversation change (useSidePanel.test).
+  it.each([
+    ['another tenant', { kind: 'list' } as const],
+    ['a conversation change', null],
+  ])('discards the pins unasked when %s replaces the artifact', async (_name, next) => {
+    const onClose = vi.fn();
+    const client = seededClient();
+    const drawerWith = (tenant: SidePanelTenant | null) => (
+      <QueryClientProvider client={client}>
+        <SidePanelDrawer
+          open
+          tenant={tenant}
+          conversationId="conv-1"
+          onClose={onClose}
+          onShowList={vi.fn()}
+        />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(drawerWith(artifactFrom('chat')));
+    await pin();
+    rerender(drawerWith(next));
+    expect(held()).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Note for pin 1' })).toBeNull();
+
+    rerender(drawerWith(artifactFrom('chat')));
+    await screen.findByTestId('viewer-html-1');
+    expect(screen.queryByRole('textbox', { name: 'Note for pin 1' })).toBeNull();
+    // Nothing is left to lose: the close is not held.
+    fireEvent.click(screen.getByTestId('viewer-html-1'));
     expect(onClose).toHaveBeenCalledOnce();
   });
 });

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../i18n/i18n';
+import { useComposerDraft } from '../../shell/useComposerDraft';
 import { Composer } from '../Composer';
 
 const h = vi.hoisted(() => ({
@@ -84,6 +85,49 @@ describe('Composer draft prompt ownership', () => {
     h.auiState.composer.text = 'typed while locked';
     rerender(<Composer draftPrompt={draftPrompt} />);
     expect(h.setText).toHaveBeenCalledExactlyOnceWith('X\n\ntyped while locked');
+  });
+
+  it('keeps both packs sent while locked, the newer first, as typed text is kept', () => {
+    h.auiState.composer.text = 'typed';
+    // The shell's draft state with the panel's "send to the agent" as one button per pack.
+    function Shell({ locked }: { locked: boolean }) {
+      const { draftPrompt, requestComposerDraft, consumeComposerDraft } = useComposerDraft(
+        () => undefined,
+      );
+      return (
+        <>
+          {['pack 1', 'pack 2', 'pack 3'].map((text) => (
+            <button
+              key={text}
+              type="button"
+              onClick={() => {
+                requestComposerDraft(text, true);
+              }}
+            >
+              {text}
+            </button>
+          ))}
+          <Composer
+            approvalLocked={locked}
+            draftPrompt={draftPrompt}
+            onDraftPromptConsumed={consumeComposerDraft}
+          />
+        </>
+      );
+    }
+    const pack = (name: string) => {
+      fireEvent.click(screen.getByRole('button', { name }));
+    };
+    const { rerender } = render(<Shell locked />);
+    pack('pack 1');
+    pack('pack 2');
+    expect(h.setText).not.toHaveBeenCalled();
+    rerender(<Shell locked={false} />);
+    expect(h.setText).toHaveBeenCalledExactlyOnceWith('pack 2\n\npack 1\n\ntyped');
+
+    // Once applied, the next pack goes ahead of the composer text alone.
+    pack('pack 3');
+    expect(h.setText).toHaveBeenLastCalledWith('pack 3\n\ntyped');
   });
 
   it('puts the packed pins alone into an empty composer', () => {

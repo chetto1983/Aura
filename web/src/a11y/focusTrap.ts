@@ -40,10 +40,11 @@ export function focusFirstWhenLost(root: HTMLElement): () => void {
   };
 }
 
-// Tab wraps inside root. From an element of root outside the tab order (a container focused by
-// script, such as a view root with tabIndex -1) it goes to the edge it moves towards, instead of
-// leaving to whatever precedes or follows root in the document. Focus outside root is not its
-// business: it may sit in a dialog opened over root.
+// Tab wraps inside root. From a container of root outside the tab order that holds the edge it
+// moves past (a view root with tabIndex -1, focused by script) it goes to that edge, instead of
+// leaving to whatever precedes or follows root in the document; from any other element outside
+// the tab order the browser moves on as usual. Focus outside root is not its business: it may sit
+// in a dialog opened over root.
 export function trapTabKey(event: KeyboardEvent, root: HTMLElement | null | undefined): void {
   if (event.key !== 'Tab' || !root) return;
   const active = document.activeElement;
@@ -52,11 +53,11 @@ export function trapTabKey(event: KeyboardEvent, root: HTMLElement | null | unde
   const first = nodes.at(0);
   const last = nodes.at(-1);
   if (first === undefined || last === undefined) return;
-  const inOrder = active.tabIndex >= 0;
-  if (event.shiftKey && (active === first || !inOrder)) {
+  const holds = (edge: HTMLElement) => active.tabIndex < 0 && active.contains(edge);
+  if (event.shiftKey && (active === first || holds(last))) {
     event.preventDefault();
     last.focus();
-  } else if (!event.shiftKey && (active === last || !inOrder)) {
+  } else if (!event.shiftKey && (active === last || holds(first))) {
     event.preventDefault();
     first.focus();
   }

@@ -1,1 +1,0 @@
-import{t as e}from"./web-CF8Ek_J2.js";e();

@@ -493,8 +493,9 @@ func TestPrepareArtifactHTML_AnnotateInjectsPicker(t *testing.T) {
 	}
 }
 
-// Without annotate the document is today's: the annotated output minus the picker's script.
-// The pre-change hashes of these fixtures were compared once by hand when annotate landed.
+// Annotate adds only the picker's script: the annotated document minus that script is the plain
+// one. It does not compare the plain document with the output before annotate landed: that rests
+// on the false path being the old code, which the scrub, shim and policy tests still pin.
 func TestPrepareArtifactHTML_WithoutAnnotateIsUnchanged(t *testing.T) {
 	t.Parallel()
 	for _, in := range []string{

@@ -61,9 +61,6 @@ interface PanelCallbacks {
   readonly onShowList: () => void;
 }
 
-// Pins an operator has not sent are lost by closing the artifact: every route that closes it
-// (✕, Escape, backdrop) goes through the one hold. Opening another tenant discards them unasked.
-
 // Only this component mounts the live view, and only while the browser is the tenant: replacing
 // or closing the tenant unmounts it, which closes its stream and gives back take-control.
 function TenantContent({
@@ -154,6 +151,9 @@ export function SidePanelResizable({
   const { t } = useTranslation();
   const id = SIDE_PANEL_IDS[tenant.kind];
   const closeArtifact = tenant.kind === 'artifact' && tenant.from === 'list' ? onShowList : onClose;
+  // Pins an operator has not sent are lost by closing the artifact: every route that closes it,
+  // here and in the drawer (✕, Escape, backdrop), goes through this one hold. Another tenant or
+  // conversation replaces the artifact and discards them unasked.
   const { guard, requestClose } = useHeldClose(closeArtifact);
   const panel = useArtifactFocus(tenant.kind === 'artifact', requestClose);
   return (

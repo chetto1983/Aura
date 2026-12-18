@@ -225,6 +225,57 @@ describe('the artifact picker', () => {
     expect(doc.querySelector(selector)).toBe(first);
   });
 
+  it.each([
+    ['keeps a 180-character selector', 179, `#${'a'.repeat(179)}`],
+    ['fits a 181-character selector', 180, 'p:nth-of-type(2)'],
+  ])('%s', (_, idLength, want) => {
+    const { doc, fromPanel, posted } = loadPicker(`<p>a</p><p id="${'a'.repeat(idLength)}">b</p>`);
+    fromPanel({ type: 'mode', on: true });
+    const second = doc.querySelectorAll('p')[1];
+    if (second === undefined) throw new Error('fixture');
+    fireEvent.click(second);
+    expect(posted()[0]?.selector).toBe(want);
+    expect(doc.querySelector(want)).toBe(second);
+  });
+
+  it('sends no selector when the fitted one finds another element first', () => {
+    const { doc, fromPanel, posted } = loadPicker(
+      `<div><span class="x">first</span></div><div class="${'b'.repeat(200)}"><span class="x">second</span></div>`,
+    );
+    fromPanel({ type: 'mode', on: true });
+    const second = doc.querySelectorAll('span')[1];
+    if (second === undefined) throw new Error('fixture');
+    fireEvent.click(second);
+    const [pick] = posted();
+    expect(pick).toMatchObject({ kind: 'element', tag: 'span', text: 'second' });
+    expect(pick).not.toHaveProperty('selector');
+  });
+
+  it("keeps a tap from the artifact's own touch handlers, and lets it scroll", () => {
+    const { byId, fromPanel } = loadPicker('<h2 id="kpi">Ordini</h2>');
+    const own = vi.fn();
+    byId('kpi').addEventListener('touchstart', own);
+    byId('kpi').addEventListener('touchend', own);
+    fromPanel({ type: 'mode', on: true });
+    expect(fireEvent.touchStart(byId('kpi'))).toBe(true);
+    expect(fireEvent.touchEnd(byId('kpi'))).toBe(true);
+    expect(own).not.toHaveBeenCalled();
+    fromPanel({ type: 'mode', on: false });
+    fireEvent.touchStart(byId('kpi'));
+    expect(own).toHaveBeenCalledOnce();
+  });
+
+  it('hides the hover outline when the page scrolls under the mouse', () => {
+    const { byId, doc, fromPanel } = loadPicker('<h2 id="kpi">Ordini</h2>');
+    fromPanel({ type: 'mode', on: true });
+    fireEvent.mouseMove(byId('kpi'));
+    // The host's shadow holds the pins' layer, then the hover outline, then the drag marquee.
+    const hover = doc.querySelector('aura-annotate')?.shadowRoot?.children[1] as HTMLElement;
+    expect(hover.style.display).toBe('block');
+    fireEvent.scroll(doc.defaultView as Window);
+    expect(hover.style.display).toBe('none');
+  });
+
   it('picks inside a form whose controls are named id, tagName and getAttribute', () => {
     const { doc, fromPanel, posted } = loadPicker(
       '<form class="f"><input name="tagName"><input name="id"><input name="getAttribute">' +

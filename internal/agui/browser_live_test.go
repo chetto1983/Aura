@@ -20,14 +20,16 @@ import (
 // echoRelay stands in for the in-box relay: it announces itself, then echoes every input line
 // it receives on stdin back out, the way a browser answers a click with a new frame. failWith
 // makes it end on its own after its status line with that relay_error reason, and endDelay is
-// how long it takes to exit once its input closes.
+// how long it takes to exit once its input closes. errsOnKill makes a relay killed after its
+// input closed write a buffer's worth of frames and a relay_error before it exits.
 type echoRelay struct {
-	openErr  error
-	failWith string
-	endDelay time.Duration
-	mu       sync.Mutex
-	sessions []string
-	handles  []*echoHandle
+	openErr    error
+	failWith   string
+	endDelay   time.Duration
+	errsOnKill bool
+	mu         sync.Mutex
+	sessions   []string
+	handles    []*echoHandle
 }
 
 type echoHandle struct {
@@ -85,6 +87,7 @@ func (e *echoRelay) Open(ctx context.Context, session string, in io.ReadCloser, 
 				if !ok {
 					select {
 					case <-h.stop:
+						e.errOnKill(out)
 					case <-time.After(e.endDelay):
 					}
 					return
@@ -94,6 +97,16 @@ func (e *echoRelay) Open(ctx context.Context, session string, in io.ReadCloser, 
 		}
 	}()
 	return h, nil
+}
+
+func (e *echoRelay) errOnKill(out io.Writer) {
+	if !e.errsOnKill {
+		return
+	}
+	for range browserLineBuffer {
+		_, _ = io.WriteString(out, `{"type":"frame"}`+"\n")
+	}
+	_, _ = io.WriteString(out, `{"type":"relay_error","reason":"stream_closed"}`+"\n")
 }
 
 func (e *echoRelay) handle(i int) *echoHandle {
@@ -318,21 +331,40 @@ func TestEndBrowserStream(t *testing.T) {
 			t.Fatalf("wrote %q, want only taken_over", buf.String())
 		}
 	})
-	t.Run("an old relay that never ends is waited for no longer than the grace", func(t *testing.T) {
+	t.Run("a line the old relay writes while it is waited for never stalls it", func(t *testing.T) {
 		var buf bytes.Buffer
 		viewer := &browserViewer{replaced: closed()}
 		lines := make(chan []byte)
+		ended := make(chan struct{})
 		returned := make(chan struct{})
-		start := time.Now()
 		go func() {
 			defer close(returned)
-			endBrowserStream(sseOut{w: &buf}, viewer, lines, make(chan struct{}), 50*time.Millisecond)
+			endBrowserStream(sseOut{w: &buf}, viewer, lines, ended, time.Hour)
 		}()
 		select {
 		case lines <- []byte(reason):
 		case <-time.After(5 * time.Second):
 			t.Fatal("a relay line written during the wait stalled")
 		}
+		close(ended)
+		<-returned
+		if buf.String() != string(browserTakenOver) {
+			t.Fatalf("wrote %q, want only taken_over", buf.String())
+		}
+	})
+	t.Run("an old relay that never ends is waited for no longer than the grace", func(t *testing.T) {
+		var buf bytes.Buffer
+		viewer := &browserViewer{replaced: closed()}
+		// Room for the line: a runner that stalls this goroutine past the grace must not turn
+		// the send into a false red. The subtest above pins the drain itself.
+		lines := make(chan []byte, 1)
+		lines <- []byte(reason)
+		returned := make(chan struct{})
+		start := time.Now()
+		go func() {
+			defer close(returned)
+			endBrowserStream(sseOut{w: &buf}, viewer, lines, make(chan struct{}), 50*time.Millisecond)
+		}()
 		select {
 		case <-returned:
 		case <-time.After(5 * time.Second):

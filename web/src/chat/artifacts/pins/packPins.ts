@@ -9,17 +9,22 @@ interface PackInput {
   readonly pins: readonly Pin[];
 }
 
-// The labels are English like every prompt Aura gives a model; the operator's note goes in as typed.
-function targetOf(pin: Pin): string {
-  if (pin.kind === 'area') {
-    return `area on the page (${String(Math.round(pin.rect.width))}×${String(Math.round(pin.rect.height))}px)`;
-  }
+/** An element pin's target, `<tag> "text"`, as the pin list shows it and the agent reads it. */
+export function elementTarget(pin: Pin): string {
   return [
     pin.tag === undefined ? '' : `<${pin.tag}>`,
     pin.text === undefined ? '' : `"${pin.text}"`,
   ]
     .filter((part) => part !== '')
     .join(' ');
+}
+
+// The labels are English like every prompt Aura gives a model; the operator's note goes in as typed.
+function targetOf(pin: Pin): string {
+  if (pin.kind === 'area') {
+    return `area on the page (${String(Math.round(pin.rect.width))}×${String(Math.round(pin.rect.height))}px)`;
+  }
+  return elementTarget(pin);
 }
 
 function packPin(pin: Pin): string {

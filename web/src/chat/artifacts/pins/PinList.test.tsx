@@ -49,10 +49,11 @@ describe('PinList', () => {
     pickFromFrame({ selector: 'main>svg', tag: 'svg' });
     pickFromFrame({ kind: 'area' });
 
+    // The same target line the packed text carries for the agent.
     expect(items().map((item) => item.textContent)).toEqual([
-      '1h2 "Ordini"',
-      '2div "Fatturato 12k"',
-      '3main>svg',
+      '1<h2> "Ordini"',
+      '2<div> "Fatturato 12k"',
+      '3<svg>',
       '4Area 120×40',
     ]);
     for (const n of [1, 2, 3, 4]) {
@@ -66,7 +67,18 @@ describe('PinList', () => {
   it('shows the tag before the text of a table cell, like a heading', () => {
     render(<Harness />);
     pickFromFrame({ selector: 'tr>td', tag: 'td', text: '1.240' });
-    expect(items()[0]?.textContent).toBe('1td "1.240"');
+    expect(items()[0]?.textContent).toBe('1<td> "1.240"');
+  });
+
+  it('names a pick with neither tag nor text by its selector', () => {
+    render(<Harness />);
+    pickFromFrame({ selector: 'main>svg' });
+    expect(items()[0]?.textContent).toBe('1main>svg');
+  });
+
+  it('offers no send button when there is nowhere to send', () => {
+    render(<PinList pins={[]} onNote={vi.fn()} onRemove={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: /^Send to the agent/ })).toBeNull();
   });
 
   it('caps its height and scrolls, so the frame keeps the rest', () => {

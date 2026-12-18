@@ -70,13 +70,32 @@ function useStepFocus(assetId: string): RefObject<HTMLDivElement | null> {
   return root;
 }
 
+/** The version on show since the panel last moved, if it was the newest while shown. */
+interface Showing {
+  readonly assetId: string;
+  /** A newer version landed while this one held unsent pins. */
+  readonly heldBack: boolean;
+}
+
+function showingNow(
+  showing: Showing | null,
+  assetId: string,
+  isNewest: boolean,
+  unsent: boolean,
+): Showing | null {
+  if (isNewest) return { assetId, heldBack: false };
+  if (showing?.assetId !== assetId) return null;
+  return { assetId, heldBack: showing.heldBack || unsent };
+}
+
 function versionStepOf(target: EventTarget | null): string | null {
   return target instanceof HTMLElement ? (target.dataset.versionStep ?? null) : null;
 }
 
 /** One HTML artifact in the side panel; the viewer's own header carries the close control and,
  *  for an artifact with several versions, the stepper between them. The newest version also
- *  takes pins: it always loads with the picker, which stays inert until "Commenta". */
+ *  takes pins: it always loads with the picker, which stays inert until "Commenta". A version
+ *  held back by its unsent pins keeps the picker for their markers. */
 export function ArtifactPanelView({
   artifact,
   from,
@@ -134,10 +153,18 @@ export function ArtifactPanelView({
       from,
     );
   };
-  // An asset shown while it was the newest and no longer is has been held back from a new
-  // delivery (the follow below needs no unsent pin): the panel offers the newest instead.
-  const [newestOn, setNewestOn] = useState<string | null>(null);
-  if (isNewest && newestOn !== artifact.assetId) setNewestOn(artifact.assetId);
+  // A newer version that lands while the shown one, then the newest, holds unsent pins does not
+  // pull the panel along (the follow below): the panel is held back, and offers the newest until
+  // it leaves this version, even once the pins are sent or removed. The held-back version keeps
+  // its picker while it holds pins, so its frame does not reload and drop their markers; it takes
+  // no new pin, as only the newest does.
+  const [showing, setShowing] = useState<Showing | null>(null);
+  const nextShowing = showingNow(showing, artifact.assetId, isNewest, unsent);
+  if (nextShowing?.assetId !== showing?.assetId || nextShowing?.heldBack !== showing?.heldBack) {
+    setShowing(nextShowing);
+  }
+  const heldBack = nextShowing?.heldBack === true;
+  if (commenting && !isNewest) setCommenting(false);
   // Pins point into one version's document: another version starts with none.
   useEffect(() => {
     clear();
@@ -146,22 +173,25 @@ export function ArtifactPanelView({
 
   // The pins become composer text the operator reads and sends; the list and comment mode end
   // with it, so a pick the frame posts afterwards is dropped until "Commenta" is pressed again.
-  const sendPins = () => {
-    if (slot === null || pins.length === 0) return;
-    const boxPath = newest?.asset.metadata?.box_path;
-    const text = packPins({
-      fileName: artifact.fileName,
-      version:
-        found !== null && versions !== undefined && versions.length > 1
-          ? { index: found.index + 1, count: versions.length }
-          : null,
-      boxPath: typeof boxPath === 'string' && boxPath !== '' ? boxPath : null,
-      pins,
-    });
-    clear();
-    setCommenting(false);
-    slot.draftToComposer(text);
-  };
+  // Outside the shell there is no composer to send to.
+  const sendPins =
+    slot === null
+      ? undefined
+      : () => {
+          const boxPath = newest?.asset.metadata?.box_path;
+          const text = packPins({
+            fileName: artifact.fileName,
+            version:
+              found !== null && versions !== undefined && versions.length > 1
+                ? { index: found.index + 1, count: versions.length }
+                : null,
+            boxPath: typeof boxPath === 'string' && boxPath !== '' ? boxPath : null,
+            pins,
+          });
+          clear();
+          setCommenting(false);
+          slot.draftToComposer(text);
+        };
 
   // A new newest version pulls the panel along only from the previous newest: stepping back to an
   // older version means the reader is comparing, and a new delivery must not take that away.
@@ -197,7 +227,7 @@ export function ArtifactPanelView({
     ) : undefined;
 
   const offer =
-    newestOn === artifact.assetId && !isNewest && newest !== undefined && versions !== undefined ? (
+    heldBack && newest !== undefined && versions !== undefined ? (
       <Button
         variant="ghost"
         size="sm"
@@ -243,7 +273,7 @@ export function ArtifactPanelView({
           closeLabel={t(
             from === 'list' ? 'artifacts.workspace.backToList' : 'artifacts.workspace.closePanel',
           )}
-          annotate={isNewest}
+          annotate={isNewest || (heldBack && unsent)}
           frameRef={frame}
           footer={
             unsent ? (
