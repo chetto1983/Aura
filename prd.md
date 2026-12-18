@@ -3223,9 +3223,9 @@ What this does not establish:
 **2026-12-18: the document fields pass reads the library only when it changed.** The pass runs
 every second. Its due read (`indexed_at IS NOT NULL AND (df_passed_at IS NULL OR df_passed_at <>
 indexed_at)`) cannot use an index, so it scanned `IndexedDocument` every second, even with nothing
-due. Aura now adds a NOTUNIQUE index on `IndexedDocument.indexed_at` along with the triggers. The pass
-first reads the library's signature: `count(*)` and `max(indexed_at)`. It skips the due read when
-both hold:
+due. The pass now first reads the library's signature: `count(*)` and `max(indexed_at)`. Both
+answer from the NOTUNIQUE index on `IndexedDocument.indexed_at` that the triggers' step already
+creates. It skips the due read when both hold:
 - the signature equals the one recorded after its last pass that left nothing due;
 - that record is less than 5 minutes old.
 

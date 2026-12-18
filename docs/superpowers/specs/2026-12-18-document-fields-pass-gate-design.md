@@ -66,11 +66,11 @@ counts, not from a profiler.
 
 ## Design
 
-1. **The index.** Aura adds `CREATE INDEX IF NOT EXISTS ON IndexedDocument (indexed_at) NOTUNIQUE
-   NULL_STRATEGY SKIP` in the step that puts its triggers on the ingest's types
-   (`EnsureDocumentFieldsTriggers`), which already runs once the ingest's types exist. Aura's own
-   additions to the ingest's type stay in one place. Without the index, `max()` still answers, at
-   scan cost.
+1. **The index.** The signature reads use the NOTUNIQUE index on `IndexedDocument.indexed_at` that
+   `ensureDocumentFieldsTriggers` (`internal/arcadedb/document_fields_triggers.go`) already creates,
+   once the ingest's types exist. Nothing is added. Corrected while implementing the plan, 2026-12-18:
+   this paragraph first proposed adding the index, which had been there all along. Without the
+   index, `max()` still answers, at scan cost.
 2. **The gate, in `Store.RunPass` / `suggestDue`.** The `Store` keeps, per identity and in memory,
    the last signature and the time of the last due read.
    - Read the signature first.
