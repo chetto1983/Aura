@@ -184,3 +184,6 @@ pre-push:
           - name: create-aura
             glob: "packages/create-aura/**"
             run: bash scripts/pushed_tree.sh bash scripts/create_aura_hook.sh
+    # Last, with no glob: every push to origin that got this far also updates GitLab.
+    - name: mirror-gitlab
+      run: bash scripts/mirror_gitlab.sh {1}
