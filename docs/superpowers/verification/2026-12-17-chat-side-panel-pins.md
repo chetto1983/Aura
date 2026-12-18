@@ -136,3 +136,11 @@ Note: [aura-misura] rendilo più piccolo, circa metà dell'altezza attuale
 - **A worker drawer's Tab order** (4a review Minor 1's caveat about a scroller that may be a tab stop): this conversation has no worker.
 - **The mobile list auto-open with a hidden held browser and the `tools_profiles`-only session (4a items 9-10):** unit tests only.
 - **Touch on a real phone (4b item 4):** jsdom only.
+
+## Final review fix wave (2026-12-18)
+
+**What changed.** The final whole-branch review found two Important seams; both are fixed in code and unit-tested, and **neither is measured live yet**.
+- **I1, a deep mark in a repeated card.** The picker's selector now climbs until it finds the picked element itself (no 5-level cap), drops classes before levels to fit 180 characters, and sends none when no fitting path finds the element. A pin that still has no selector packs a `Position:` line (page x, y and size) for the agent, and its marker follows the element. Measured in jsdom only: three identical cards with a `section › div › svg › g › g › rect` mark each get a selector that finds their own mark.
+- **I2, crossing the `lg` breakpoint.** The unsent pins, notes and numbering are kept above the desktop panel and the drawer, so the remount at the breakpoint finds them; going down with pins opens the drawer. Comment mode ends on the swap. Another tenant, a conversation change and a close that went through still discard them. Measured in jsdom through the real `AppShell`.
+
+**Not shown live.** A pin on a deep mark in a repeated card, and a breakpoint flip with unsent pins, have not been run on the lab VM.

@@ -3447,6 +3447,7 @@ opaque-origin iframe; source highlighting never executes artifact markup.
   - It does not show that pins beat a plain description on every artifact. Free-text feedback stays, and nothing is gated on pins.
   - The fingerprint ignores backgrounds, borders, the inside of an svg and elements with no text of their own.
   - The measurement compared one viewport width only, and did not send several pins in one message live.
+  - The 3/3 was measured before the selector-uniqueness change (a selector is sent only if it finds the picked element) and the final review's fix wave (2026-12-18). Since then a mark deep in one of several identical cards carries a selector that finds it or, when no path of 180 characters does, its page position. Neither was measured live.
 
 The multi-track video editor is one dense full-screen workspace, not a preview,
 inspector and timeline stacked as unrelated blocks. Measured 2026-09-21 against the
