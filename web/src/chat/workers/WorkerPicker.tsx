@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { DisplayChildReport } from '../displays/types';
 import { statusDotClass } from '../displays/swarmRow';
 import type { WorkerStatus } from './workerStream';
+import { liveWorkerStatus } from './workerWatchControls';
 
 export interface WorkerPickerProps {
   readonly workers: readonly DisplayChildReport[];
@@ -72,7 +73,7 @@ export function WorkerPicker({ workers, statuses, watchedChildId, onSelect }: Wo
     >
       {workers.map((worker, index) => {
         const active = worker.child_id === watchedChildId;
-        const status = statuses.get(worker.child_id)?.status ?? worker.status;
+        const status = liveWorkerStatus(worker, statuses);
         const goal = worker.goal ?? worker.child_id;
         return (
           <button

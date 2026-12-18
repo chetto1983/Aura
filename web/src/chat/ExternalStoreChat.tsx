@@ -19,7 +19,7 @@ import { ThreadApprovalCards } from '../approvals/ThreadApprovalCards';
 import { useThreadMessageDrafts } from '../approvals/useThreadMessageDrafts';
 import { useThreadApprovals } from '../approvals/useThreadApprovals';
 import { ToolCallReceiptsProvider } from '../questions/ToolCallReceipts';
-import { useThreadElicitations } from '../questions/useThreadElicitations';
+import { isPendingQuestion, useThreadElicitations } from '../questions/useThreadElicitations';
 import type { Approval } from '../approvals/useApprovals';
 import { Composer } from './Composer';
 import { EmptyThreadStarters } from './EmptyThreadStarters';
@@ -36,9 +36,11 @@ import { SourceExplorerProvider } from './displays/SourceExplorerContext';
 import { CollectedJobsContext } from './generation/collectedJobsContext';
 import { collectedJobIds } from './generation/generationState';
 import { AssistantMessage, UserMessage } from './ExternalStoreChat_messages';
+import { usePublishChatActivity } from './presence/chatActivity';
 import {
   appendMessageText,
   assistantErrorMessage,
+  endsInError,
   isAbortError,
   placeAssistant,
   refuseDeclinedCall,
@@ -64,7 +66,6 @@ import { VoiceOverlay } from './voice/VoiceOverlay';
 import { useVoiceRuntime } from './voice/useVoiceRuntime';
 import { useApprovalFocus } from './useApprovalFocus';
 import { useWorkerReportRefresh } from './workers/useWorkerReportRefresh';
-import { WorkingLine } from './WorkingLine';
 
 const ignoreDraftPrompt = () => undefined;
 
@@ -355,6 +356,13 @@ export function ExternalStoreChat({
   });
 
   const threadApprovals = useThreadApprovals(threadId, resumeRun, dispatchApprovalFocus);
+  usePublishChatActivity({
+    threadId,
+    running: isRunning,
+    approvalPending: threadApprovals.isPending,
+    questionPending: elicitations.items.some(isPendingQuestion),
+    lastTurnFailed: endsInError(messages),
+  });
   const messageDrafts = useThreadMessageDrafts(threadId, isRunning, resumeRun);
   const requestApprovalFocus = useApprovalFocus(
     threadId,
@@ -471,8 +479,6 @@ export function ExternalStoreChat({
                   )}
                 </ThreadPrimitive.Messages>
               </ThreadViewport>
-
-              {isRunning ? <WorkingLine /> : null}
 
               <CompactionStatus
                 running={compaction.running}

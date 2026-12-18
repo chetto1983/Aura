@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import type { VoicePhase } from './voiceSessionMachine';
 import { AuraAvatar } from '@/chat/avatar/AuraAvatar';
+import { VOICE_POSES } from '@/chat/avatar/poses';
 
 // VoiceStage — Aura in the pose of the voice phase, over a halo that swells with the
 // microphone. The level rides ONE inline custom property, so the browser animates the
@@ -23,7 +24,7 @@ export function VoiceStage({ phase, level }: VoiceStageProps) {
       data-testid="voice-stage"
       style={{ '--voice-level': clamped } as CSSProperties}
     >
-      <AuraAvatar pose={phase} />
+      <AuraAvatar pose={phase} poses={VOICE_POSES} />
     </div>
   );
 }

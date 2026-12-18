@@ -53,3 +53,39 @@ The halo mixes 52% of the hue in the dark theme (30% before) and 32% in the ligh
 - **No real speech.** The microphone was Chromium's synthetic tone. A voice, a phone and Safari were not tried.
 - **Reduced motion.** It was checked in a Vite harness (computed `animation-name: none` on the figure), not on a device with the setting on.
 - **The rest of the suite.** The other Playwright specs and the visual baselines were not run. The baselines are renders from the CI runner's branded Chrome, which this container's Chromium does not match pixel for pixel.
+
+## Task 2: the chat presence (2026-12-18, local stack, not the lab VM)
+
+### Build under test
+
+- **Tree.** The Task 2 commit on `claude/focused-hopper-c067vg`, with `internal/webui/dist` rebuilt in it.
+- **Stack.** The same as Task 1's: Postgres with 149 migrations, ArcadeDB, Garage on the IPv4 config, `aura serve` behind `scripts/web_e2e_ci.sh`'s TLS proxy, Chromium 158.0.8127.88.
+
+### The runs
+
+| Run | What | Result |
+|---|---|---|
+| `npx vitest run` | The whole web unit suite | 507 files, 5017 tests passed |
+| `e2e/chat.spec.ts`, `e2e/voice.spec.ts`, `e2e/approval-card-reach.spec.ts`, projects `chrome` and `mobile-chrome`, `CI=true` | A turn streamed, parked on an `ask_user`, answered and resumed; the voice lane; the approval cards | 18 passed (23.2 s) |
+| A throwaway spec (not committed), project `chrome` | `chat.spec.ts`'s golden routes, with `/agent/run` held open, then a third run ending in `RUN_ERROR` | 4 passed (22.6 s), 40 screenshots |
+| `e2e/chat-calm-prism.spec.ts` | The four visual baselines | 4 failed, as expected: see below |
+
+The throwaway spec drove one thread through every state the cockpit can reach without a worker, and read the presence's `data-state` at each step. In all four variants (1440×900 and 393×852, light and dark, reduced motion on):
+
+- `idle` ("Available") on opening;
+- `working` ("Working…") as soon as the prompt was sent, with the seconds counting (`2 s` after 2.2 s);
+- `awaiting-approval` ("Waiting for your approval") once the run parked, not `success`: the parked run's stream had ended, and the ranking kept the wait above the beat;
+- `success` ("Done") after the answer resumed the run, then `idle` again;
+- `error` ("Something went wrong") after the failing run, then `idle` again.
+
+Measured in the screenshots: each state shows its own face, centred in the disc on the accent plate, in both themes. The name and the state line fit at 393 px, with the row's share and document buttons on the right.
+
+**The visual baselines.** `chat-calm-prism.spec.ts` photographs the toolbar row, where the presence now sits. Its diff is red only there (1239 to 1704 pixels, under 1% of the image); the rest is yellow anti-aliasing, which Playwright does not count. The baselines are the CI runner's own render (`ci.yml`, "Playwright E2E"), so the new ones come from the failed CI run's `-actual` screenshots, not from this container's Chromium.
+
+`queued` and `needs-input` were not reached in this run: the golden frames have no worker and no question card. Both are covered by `AgentPresence.test.tsx` and `presenceState.test.ts` (a worker queued, a worker asking, an open question).
+
+### What this does not prove
+
+- **Not the lab VM.** The run through the operator's Chrome on the lab VM is still owed, for Task 1 and Task 2.
+- **No real model.** The turns are the golden captured frames. A real run's length and a real worker were not watched.
+- **Reduced motion off.** The screenshots were taken with reduced motion on, so the breathing and the dot's pulse were not photographed.

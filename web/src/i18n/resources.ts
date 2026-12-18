@@ -1,6 +1,7 @@
 import { conversationsEn, conversationsIt } from './resources.conversations';
 import { adminEn, adminIt } from './resources.admin';
 import { chatReasoningEn, chatReasoningIt, chatToolEn, chatToolIt } from './resources.chatactivity';
+import { chatPresenceEn, chatPresenceIt } from './resources.presence';
 import { messageDraftEn, messageDraftIt } from './resources.messageDraft';
 import { richTextEn, richTextIt } from './resources.richText';
 import {
@@ -131,7 +132,7 @@ export const resources = {
           retry: 'Retry',
           promote: 'Promote',
         },
-        running: 'Working…',
+        presence: chatPresenceEn,
         empty: chatEmptyEn,
         liveRun: {
           hint: 'A run is still in progress. Type to redirect it, or tap Stop.',
@@ -403,7 +404,7 @@ export const resources = {
           retry: 'Riprova',
           promote: 'Promuovi',
         },
-        running: 'Sto lavorando…',
+        presence: chatPresenceIt,
         empty: chatEmptyIt,
         liveRun: {
           hint: "Un'esecuzione è ancora in corso. Scrivi per reindirizzarla, oppure premi Ferma.",

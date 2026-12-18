@@ -88,7 +88,7 @@
   - Check the halo swells with the voice in both themes and at phone width.
   - Check the figure is still with reduced motion emulated.
   - Write the verification file.
-- [ ] **Stop for the operator.** Collect the three open decisions of the spec for Task 2.
+- [x] **Stop for the operator.** Collect the three open decisions of the spec for Task 2.
 
 ## Task 2: chat presence
 
@@ -98,8 +98,9 @@
 - `WorkingLine` is removed. Its elapsed seconds move to the presence's state line.
 
 **Shape.**
-- **Poses.** Task 2 ships `working`, `awaiting-approval`, `needs-input` and `success`. They are cut
-  by the same `build.py`.
+- **Poses.** Task 2 ships `working`, `awaiting-approval`, `needs-input`, `queued` and `success`.
+  They are cut by the same `build.py`. `paused` stays in the sheet: the cockpit has no chat signal
+  for it.
 - **The disc.**
   - It crops the shipped poses with CSS, so it adds no image.
   - `build.py` also writes `heads.json`: per pose, a square around the face, found from the eyes,
@@ -114,7 +115,8 @@
   - The presence adds the swarm workers from `useWatchWorker`, which the row already reads.
 - **`derivePresenceState`, a pure function.**
   - The order, highest first: error beat, awaiting approval, needs input (a question, or a worker
-    asking), success beat, working (the run, or a worker running), idle.
+    asking), success beat, working (the run, or a worker running), queued (a worker queued),
+    idle.
   - The beats last 1.6 s after a run ends, as Hermes's `flashPet` does.
   - Unlike Hermes, a pending approval or question outranks the success beat. A run that parks on
     an approval ends its stream, and "done" would then be false.
@@ -135,30 +137,36 @@
 | File | What |
 |---|---|
 | `public/brand/src/avatar/build.py`, `README.md` | Also write `heads.json` |
-| `web/src/chat/avatar/poses/{working,awaiting-approval,needs-input,success}.webp`, `heads.json` | Shipped |
+| `web/src/chat/avatar/poses/{working,awaiting-approval,needs-input,queued,success}.webp`, `heads.json` | Shipped |
 | `web/src/chat/avatar/poses.ts` | All shipped poses with their head square; `VOICE_POSES`, `PRESENCE_POSES` |
 | `web/src/chat/avatar/AuraAvatar.tsx`, `.test.tsx` | `poses`, `crop` |
 | `web/src/styles/avatar.css` | Head crop, presence motion |
 | `web/src/chat/presence/presenceState.ts`, `.test.ts` | `derivePresenceState`, the run beat |
-| `web/src/chat/presence/ChatActivityProvider.tsx`, `.test.tsx` | Context, `usePublishChatActivity` |
+| `web/src/chat/presence/chatActivity.ts`, `.test.tsx` | Contexts, `useChatActivity`, `usePublishChatActivity` |
+| `web/src/chat/presence/ChatActivityProvider.tsx` | The provider, component-only (`only-export-components`) |
 | `web/src/chat/presence/AgentPresence.tsx`, `.test.tsx` | The disc, name and state line |
 | `web/src/i18n/resources.presence.ts`, `resources.ts` | `chat.presence.*` en/it; `chat.running` goes |
 | `web/src/shell/ChatWorkspaceControls.tsx`, `.test.tsx` | The presence at the left |
 | `web/src/AppShell.tsx` | `ChatActivityProvider` around the row and the chat |
-| `web/src/chat/ExternalStoreChat.tsx` | Publish; `WorkingLine` out |
+| `web/src/chat/ExternalStoreChat.tsx`, `ExternalStoreChat_folds.ts` | Publish; `endsInError`; `WorkingLine` out |
+| `web/src/questions/useThreadElicitations.ts` | `isPendingQuestion` |
+| `web/src/chat/workers/workerWatchControls.ts`, `WorkerActivityButton.tsx`, `WorkerPicker.tsx` | `liveWorkerStatus`, shared by the presence and the team controls |
+| `web/src/styles/presence.css`, `index.css` | The presence row |
 | `web/src/chat/WorkingLine.tsx`, `.test.tsx`, `BrandMark` sweep | Deleted |
 | `web/src/chat/voice/VoiceStage.tsx` | `poses={VOICE_POSES}` |
 
 **Steps.**
-- [ ] Cut the four poses and `heads.json` with `build.py`. The six Task 1 poses come out
+- [x] Cut the five poses and `heads.json` with `build.py`. The six Task 1 poses come out
       byte-identical.
-- [ ] `presenceState` tests first: the order, both beats, a run that parks on an approval, a
+- [x] `presenceState` tests first: the order, both beats, a run that parks on an approval, a
       worker asking or running with the chat idle, the beat expiring.
-- [ ] `AuraAvatar`: a surface's subset and the head crop.
-- [ ] Provider, presence and row; `WorkingLine` and `sweep` out; strings en/it.
-- [ ] Gates: vitest on the touched specs; typecheck, lint, format, knip, build.
-- [ ] The voice e2e spec, and the chat e2e specs that run a turn, on a local stack. Screenshots of
+- [x] `AuraAvatar`: a surface's subset and the head crop.
+- [x] Provider, presence and row; `WorkingLine` and `sweep` out; strings en/it.
+- [x] Gates: vitest on the touched specs; typecheck, lint, format, knip, build.
+- [x] The voice e2e spec, and the chat e2e specs that run a turn, on a local stack. Screenshots of
       every state at desktop and phone width, light and dark.
+- [ ] The four `calm-prism` baselines replaced by the CI runner's render: the presence is in the
+      toolbar row they photograph.
 - [ ] Live run on the lab VM through the operator's Chrome, then stop.
 
 **Adversarial self-test.**

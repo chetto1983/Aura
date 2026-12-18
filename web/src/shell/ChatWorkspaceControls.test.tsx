@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import '../i18n/i18n';
+import { IDLE_CHAT_ACTIVITY, usePublishChatActivity } from '../chat/presence/chatActivity';
+import { ChatActivityProvider } from '../chat/presence/ChatActivityProvider';
 import { VoiceModeContext, type VoiceModeState } from '../chat/voice/voiceModeContext';
 import { ChatWorkspaceControls } from './ChatWorkspaceControls';
 
@@ -21,15 +23,23 @@ const VOICE_ENABLED: VoiceModeState = {
   clearTurnDictated: () => undefined,
 };
 
-function renderControls(onShareOpen = vi.fn(), onArtifactsToggle = vi.fn()) {
+function RunningChat() {
+  usePublishChatActivity({ ...IDLE_CHAT_ACTIVITY, threadId: 't1', running: true });
+  return null;
+}
+
+function renderControls(onShareOpen = vi.fn(), onArtifactsToggle = vi.fn(), running = false) {
   return render(
-    <VoiceModeContext.Provider value={VOICE_ENABLED}>
-      <ChatWorkspaceControls
-        artifactsActive={false}
-        onArtifactsToggle={onArtifactsToggle}
-        onShareOpen={onShareOpen}
-      />
-    </VoiceModeContext.Provider>,
+    <ChatActivityProvider>
+      <VoiceModeContext.Provider value={VOICE_ENABLED}>
+        <ChatWorkspaceControls
+          artifactsActive={false}
+          onArtifactsToggle={onArtifactsToggle}
+          onShareOpen={onShareOpen}
+        />
+      </VoiceModeContext.Provider>
+      {running ? <RunningChat /> : null}
+    </ChatActivityProvider>,
   );
 }
 
@@ -56,5 +66,14 @@ describe('ChatWorkspaceControls', () => {
     renderControls();
     const button = screen.getByRole('button', { name: 'Share conversation' });
     expect(button.getAttribute('data-shared')).toBe('false');
+  });
+
+  it('puts Aura first, saying what the chat it sits over is doing', () => {
+    const { container } = renderControls(vi.fn(), vi.fn(), true);
+    const row = container.querySelector('[data-chat-workspace-controls]');
+    const presence = screen.getByTestId('agent-presence');
+    expect(row?.firstElementChild?.firstElementChild).toBe(presence);
+    expect(presence.dataset.state).toBe('working');
+    expect(screen.getByRole('status').textContent).toBe('Working…');
   });
 });

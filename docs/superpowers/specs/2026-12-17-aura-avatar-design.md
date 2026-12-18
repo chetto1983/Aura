@@ -192,12 +192,13 @@ images. There is no harm to contain, so no check is designed.
 
 **What ships when.** A task ships only the poses it renders:
 - Task 1 ships idle, listening, transcribing, thinking, speaking and error;
-- Task 2 ships working, awaiting-approval, needs-input and success.
+- Task 2 ships working, awaiting-approval, needs-input, queued and success.
 
-**Task 2 ships four poses, not six (2026-12-18).** The cockpit holds no chat signal for queued or
-paused: a grep of `web/src` finds `paused` only in the scheduler board, and nothing queues a turn.
-Those two poses stay in the sheet until a surface has a state to show with them. This does not
-prove that the backend has no such state, only that the cockpit does not hold one.
+**Task 2 ships five poses, not six (2026-12-18).** The cockpit holds no chat signal for paused: a
+grep of `web/src` finds `paused` only in the scheduler board. `queued` is a swarm worker's status
+(`web/src/chat/displays/swarmRow.ts`), so the presence shows it for a queued worker when nothing
+else is under way. The paused pose stays in the sheet until a surface has a state to show with it.
+This does not prove that the backend has no paused state, only that the cockpit does not hold one.
 
 ### Component
 

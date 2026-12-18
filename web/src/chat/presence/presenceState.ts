@@ -1,0 +1,88 @@
+import { useEffect, useState } from 'react';
+import type { PRESENCE_POSES } from '../avatar/poses';
+
+// What the chat presence shows: one ranked rule over the signals the cockpit already holds
+// (spec 2026-12-17-aura-avatar-design.md, "LibreChat / Hermes"). The order is Hermes's
+// derive_pet_state with one change: a pending approval or question outranks the success beat,
+// because a run that parks on an approval ends its stream, and "done" would then be false.
+
+export type PresenceState = (typeof PRESENCE_POSES)[number];
+
+/** The moment a run ends, shown for BEAT_MS before the steady state returns. */
+export type RunBeat = 'success' | 'error';
+
+export const BEAT_MS = 1600;
+
+export interface PresenceSignals {
+  readonly running: boolean;
+  readonly approvalPending: boolean;
+  readonly questionPending: boolean;
+  readonly workerRunning: boolean;
+  readonly workerAsking: boolean;
+  readonly workerQueued: boolean;
+  readonly beat: RunBeat | null;
+}
+
+export function derivePresenceState(signals: PresenceSignals): PresenceState {
+  const ranked: readonly (readonly [boolean, PresenceState])[] = [
+    [signals.beat === 'error', 'error'],
+    [signals.approvalPending, 'awaiting-approval'],
+    [signals.questionPending || signals.workerAsking, 'needs-input'],
+    [signals.beat === 'success', 'success'],
+    [signals.running || signals.workerRunning, 'working'],
+    [signals.workerQueued, 'queued'],
+  ];
+  return ranked.find(([shown]) => shown)?.[1] ?? 'idle';
+}
+
+interface ThreadBeat {
+  readonly kind: RunBeat;
+  readonly threadId: string;
+}
+
+interface RunTrack {
+  readonly running: boolean;
+  /** The thread the current run belongs to, while it runs. */
+  readonly runThread: string | null;
+  readonly beat: ThreadBeat | null;
+}
+
+/**
+ * The beat of the run that just ended in this thread: error when its last turn failed,
+ * success otherwise, for BEAT_MS. A new run clears it at once, and a run that stops because
+ * the operator left its thread has no beat: nothing finished there that they saw.
+ */
+export function useRunBeat(threadId: string, running: boolean, failed: boolean): RunBeat | null {
+  const [track, setTrack] = useState<RunTrack>(() => ({
+    running,
+    runThread: running ? threadId : null,
+    beat: null,
+  }));
+
+  // Adjusted during render, not in an effect (react.dev, "Adjusting some state when a prop
+  // changes"). `failed` is read only at the end of a run: the messages that decide it change
+  // after the end too (a history refresh), and must not rewrite the beat already shown.
+  if (running && (!track.running || track.runThread !== threadId)) {
+    setTrack({ running, runThread: threadId, beat: null });
+  } else if (!running && track.running) {
+    const endedHere = track.runThread === threadId;
+    setTrack({
+      running,
+      runThread: null,
+      beat: endedHere ? { kind: failed ? 'error' : 'success', threadId } : null,
+    });
+  }
+
+  const { beat } = track;
+  useEffect(() => {
+    if (beat === null) return undefined;
+    const timer = window.setTimeout(() => {
+      setTrack((current) => (current.beat === beat ? { ...current, beat: null } : current));
+    }, BEAT_MS);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [beat]);
+
+  return beat?.threadId === threadId ? beat.kind : null;
+}
