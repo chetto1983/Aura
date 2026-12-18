@@ -26,7 +26,7 @@ const BARGE_IN_SAMPLES = 3;
 const BARGE_IN_LEVEL = 0.18;
 
 export interface VoiceSession extends VoiceSessionState {
-  /** 0..1 microphone level, for the orb. Always 0 where no AudioContext exists. */
+  /** 0..1 microphone level, for the voice stage's halo. Always 0 where no AudioContext exists. */
   readonly level: number;
   /** End the current utterance now (the overlay's stop button). */
   readonly endUtterance: () => void;
@@ -114,7 +114,7 @@ export function useVoiceSession(active: boolean): VoiceSession {
     };
   }, [active, stopPlayback]);
 
-  // ── the orb's level, whatever the phase ──────────────────────────────────────
+  // ── the halo's level, whatever the phase ─────────────────────────────────────
   useEffect(() => {
     const mic = micRef.current;
     if (!active || mic === undefined || state.phase === 'idle') return;

@@ -29,7 +29,7 @@ export interface Microphone {
   readonly close: () => void;
 }
 
-/** How often the meter samples the analyser. 60ms is ~16Hz — smooth enough for an orb. */
+/** How often the meter samples the analyser. 60ms is ~16Hz — smooth enough for a swelling halo. */
 const METER_INTERVAL_MS = 60;
 
 type AudioContextCtor = new () => AudioContext;
