@@ -13,6 +13,10 @@ import (
 
 // PgChangeLog appends each change to aura.object_changes under the identity's RLS, and
 // notifies aura_object_changes in the same transaction, so a listener wakes only on commit.
+//
+// Rows are pruned only by that identity's ingest, after a full pass (services/ingest/app.py).
+// An identity without a running ingest (deactivated, no embed route, no supervisor) keeps
+// about one small row per write until it is purged.
 type PgChangeLog struct {
 	pool *pgxpool.Pool
 }

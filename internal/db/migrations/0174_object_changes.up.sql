@@ -1,5 +1,5 @@
 -- Every write Aura makes to an identity's bucket, so the ingest follows the changes instead of
--- re-listing 160,000 objects every minute.
+-- re-listing the whole bucket every minute (20,041 objects measured on the lab VM).
 -- Slot measured with `ls internal/db/migrations/ | tail -1`: 0173 was the head.
 -- Spec: docs/superpowers/specs/2026-12-16-ingest-live-changes-design.md, §Design.
 --
