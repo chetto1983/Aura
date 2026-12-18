@@ -352,3 +352,22 @@ func TestPrompt_HostOwnsApprovals(t *testing.T) {
 		}
 	}
 }
+
+// A long search read in this conversation fills its context with passages; the prompt
+// sends it to one worker, and its old blanket "never delegate a single job" line, which
+// the model obeyed over the tools' descriptions on the lab VM (2026-12-18), is gone.
+func TestPrompt_LongResearchGoesToOneWorker(t *testing.T) {
+	for _, needle := range []string{
+		"or one long research as a single worker",
+		"goes to ONE worker through the delegation capability",
+		"only its report enters this conversation",
+		"One or two lookups: do them yourself.",
+	} {
+		if !strings.Contains(SystemPrompt, needle) {
+			t.Errorf("the delegation doctrine no longer sends long research to a worker: missing %q", needle)
+		}
+	}
+	if strings.Contains(SystemPrompt, "Do not delegate a single or sequential job") {
+		t.Error("the prompt still forbids delegating any single job, long research included")
+	}
+}
