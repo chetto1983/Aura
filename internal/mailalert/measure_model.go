@@ -2,7 +2,6 @@ package mailalert
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -25,13 +24,15 @@ type Arm struct {
 }
 
 // ModelReport is the arms that finished. Stopped is the error class of the call that ended the
-// rest: a failed call is never scored, so an arm it cut prints no score at all. Reads is set when
-// a context arm's lookups ran, and ArmStopped when every one of them failed.
+// rest, and StoppedStatus its HTTP status, 0 for none: a failed call is never scored, so an arm it
+// cut prints no score at all. Reads is set when a context arm's lookups ran, and ArmStopped when
+// every one of them failed.
 type ModelReport struct {
-	Arms       []Arm
-	Reads      *ArmReads
-	ArmStopped *ArmStop
-	Stopped    string
+	Arms          []Arm
+	Reads         *ArmReads
+	ArmStopped    *ArmStop
+	Stopped       string
+	StoppedStatus int
 }
 
 // stoppedEmptyHalf is the stop when a half holds no mail: a threshold swept on nothing, or a score
@@ -45,7 +46,7 @@ type armPlan struct {
 
 // modelPlan is the model with the user's examples, then with their sentence as well when there is
 // one: without it the second arm would repeat the first. With a context arm, the reference is the
-// best of those alone, and the arm runs once on top of it.
+// sentence arm when there is a sentence, else the examples arm, and the arm runs once on top of it.
 func modelPlan(sentence string, arm *ArmSource) []armPlan {
 	examples := armPlan{name: "model_examples"}
 	if strings.TrimSpace(sentence) == "" {
@@ -73,26 +74,30 @@ func runModel(ctx context.Context, d Decider, sentence string, arm *ArmSource, t
 			var reads ArmReads
 			var err error
 			texts, reads, err = readArm(ctx, *arm, slices.Concat(tune, test))
-			if errors.Is(err, errArmDown) {
+			if class := armStopClass(err); class != "" {
 				report.Reads = &reads
-				report.ArmStopped = &ArmStop{Name: p.name, Class: decide.ErrorClass(err)}
+				report.ArmStopped = &ArmStop{Name: p.name, Class: class, Status: decide.ErrorStatus(err)}
 				return report
 			}
 			if err != nil {
-				report.Stopped = decide.ErrorClass(err)
+				report.stop(err)
 				return report
 			}
 			report.Reads = &reads
 		}
 		scored, err := runArm(ctx, d, p.sentence, texts, tune, test)
 		if err != nil {
-			report.Stopped = decide.ErrorClass(err)
+			report.stop(err)
 			return report
 		}
 		scored.Name = p.name
 		report.Arms = append(report.Arms, scored)
 	}
 	return report
+}
+
+func (m *ModelReport) stop(err error) {
+	m.Stopped, m.StoppedStatus = decide.ErrorClass(err), decide.ErrorStatus(err)
 }
 
 func runArm(ctx context.Context, d Decider, sentence string, arm map[string]string, tune, test []Marked) (Arm, error) {
@@ -154,9 +159,17 @@ func (m ModelReport) writeText(w io.Writer) {
 		_, _ = fmt.Fprintf(w, "%s_input_tokens: %d\n", arm.Name, arm.InputTokens)
 	}
 	if m.ArmStopped != nil {
-		_, _ = fmt.Fprintf(w, "%s_stopped: %s\n", m.ArmStopped.Name, m.ArmStopped.Class)
+		writeStop(w, m.ArmStopped.Name, m.ArmStopped.Class, m.ArmStopped.Status)
 	}
 	if m.Stopped != "" {
-		_, _ = fmt.Fprintf(w, "model_stopped: %s\n", m.Stopped)
+		writeStop(w, "model", m.Stopped, m.StoppedStatus)
+	}
+}
+
+// writeStop prints the stop's class, then its HTTP status when it has one: a number, never the body.
+func writeStop(w io.Writer, name, class string, status int) {
+	_, _ = fmt.Fprintf(w, "%s_stopped: %s\n", name, class)
+	if status != 0 {
+		_, _ = fmt.Fprintf(w, "%s_stopped_status: %d\n", name, status)
 	}
 }

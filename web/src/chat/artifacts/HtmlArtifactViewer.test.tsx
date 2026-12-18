@@ -1,3 +1,4 @@
+import { createRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import '../../i18n/i18n';
@@ -60,6 +61,28 @@ describe('HTML artifact workflow', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Hide code' }));
     expect(screen.queryByText(source)).toBeNull();
     expect(container.querySelector('iframe')).toBe(frame);
+  });
+
+  it('asks for the pin picker only in the expanded frame it is told to, and renders the footer', () => {
+    const frameRef = createRef<HTMLIFrameElement>();
+    const { container, rerender } = render(
+      <HtmlArtifactViewer
+        {...artifact}
+        expanded
+        annotate
+        frameRef={frameRef}
+        footer={<p>pins</p>}
+      />,
+    );
+    const frame = container.querySelector('iframe');
+    expect(frame?.getAttribute('src')).toBe('/api/assets/html-1/render?annotate=1');
+    expect(frameRef.current).toBe(frame);
+    expect(screen.getByText('pins')).toBeTruthy();
+
+    rerender(<HtmlArtifactViewer {...artifact} annotate frameRef={frameRef} />);
+    expect(container.querySelector('iframe')?.getAttribute('src')).toBe(
+      '/api/assets/html-1/render',
+    );
   });
 
   it('copies original bytes through the active asset source, with truthful failure and retry', async () => {

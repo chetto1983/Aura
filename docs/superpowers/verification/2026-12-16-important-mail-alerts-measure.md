@@ -245,3 +245,93 @@ Split: tune 117, test 118 (13 yes).
 - **Cost is not measured.** The run used about 660k input tokens for 470 calls. The price per
   token of the route is not recorded here.
 - **The memory and document arms of the spec were not run.**
+
+## Task 4: the memory and document arms, and the verdict (2026-12-17)
+
+### Setup
+
+- Aura `aura:lab-db6889626` on the lab VM, put there with `scripts/lab_vm_deploy.sh aura`.
+- The window, the ground truth (26 `avviso` mails), the sentence and the route are those of Task 3.
+  The list skip drops 206 no mails. One more inbox mail arrived since Task 3, so there are
+  210 no mails against Task 3's 209.
+- The operator agreed (2026-12-17) that memory facts and document passages go to the decision
+  route too, for this measurement only.
+- Each arm runs alone. Each run scores the baseline, the reference (model + examples + sentence)
+  and the reference plus the arm, on the same test half: tune 118, test 118 (13 yes).
+- Memory: `memory_recall` on the sender's address, with `as_of` set to the mail's arrival.
+  Conversation turns from that arrival on are dropped.
+- Documents: the top passage for the subject.
+- The arm text is capped at 600 characters and sent as data.
+- There were no read errors, no arm errors and no stopped calls. The memory run took 3 min 21 s,
+  the documents run 5 min 50 s.
+
+### Scores on the test half
+
+| run | arm | threshold | TP | FP | FN | TN | precision | recall | F0.5 |
+|---|---|---|---|---|---|---|---|---|---|
+| both | baseline | – | 8 | 16 | 5 | 89 | 0.333 | 0.615 | 0.367 |
+| memory | reference | 0.90 | 4 | 0 | 9 | 105 | 1.000 | 0.308 | 0.690 |
+| memory | reference + memory | 0.85 | 4 | 0 | 9 | 105 | 1.000 | 0.308 | 0.690 |
+| documents | reference | 0.85 | 4 | 0 | 9 | 105 | 1.000 | 0.308 | 0.690 |
+| documents | reference + documents | 0.80 | 4 | 0 | 9 | 105 | 1.000 | 0.308 | 0.690 |
+
+- The memory arm found nothing for 15 of the 26 yes mails and for 24 of the no mails.
+- The documents arm found nothing for 12 of the 26 yes mails and for 188 of the no mails.
+- Each arm added about 2% to the input tokens.
+
+### An incident, not a result
+
+At about 17:20 UTC every decision call came back 4xx ("rejected"), with or without an arm. That
+was an hour after Task 3's run of about 470 calls. OpenRouter's status page showed every system
+operational, the model's endpoint was up, and the account held about $9.
+- The calls answered again by about 17:45 UTC, so the outage was transient.
+- Its status code was not printed at the time. `measure` now prints `model_stopped_status: N`
+  (commit `b6b488df2`).
+- The likeliest cause is a rate limit after the burst. This is not proven.
+
+### Verdict
+
+- **Plan 2 builds the decision model with the user's examples and the user's sentence.** It beat
+  the baseline in every run.
+
+  | run | model F0.5 | baseline F0.5 |
+  |---|---|---|
+  | Task 3 | 0.854 | 0.354 |
+  | Task 4, memory run | 0.690 | 0.367 |
+  | Task 4, documents run | 0.690 | 0.367 |
+
+  It sent no false alert in any run.
+- **The memory and document arms stay, on the operator's decision (2026-12-17).** Neither raised
+  the model's F0.5 in its own run, 0.690 against 0.690, so on this inbox each failed its gate
+  (plan, Global Constraints). The operator kept them anyway, because they can help someone else:
+  a user whose senders Aura remembers, or whose mail cites their documents. Here, the arms
+  found nothing for about half the important mail.
+  - Plan 2 keeps both as context for the model.
+  - Each user's own marks and feedback measure whether an arm earns its place for that user.
+- **No fixed threshold ships.** The threshold chosen on tune moved between 0.45 and 0.90 across
+  runs, on 13 positives.
+  - Plan 2 picks each user's threshold with the same sweep, on that user's own marked mail and
+    on their "utile" / "non utile" feedback.
+  - Until a user has marked enough mail, plan 2 starts at 0.5, the probability rule the labels
+    design already uses (prd.md §15, 2026-11-03).
+- **Recall is the gap.** The model finds about half the important mail or less. Plan 2's feedback
+  buttons are how a missed alert becomes a new example.
+
+### What this does not prove
+
+- **The difference between runs is not explained.** Task 3's F0.5 of 0.854 and Task 4's 0.690
+  differ between runs of almost the same code.
+  - In between, the same-domain example tier stopped matching public webmail, and one mail
+    joined the window.
+  - With 13 test positives, two alerts are the whole difference.
+  - The ranking holds in every run. The level does not.
+- **The scale is small:**
+  - one operator;
+  - one window of about two months;
+  - one decision route;
+  - one person's choice of five correspondents as "important".
+- **The arms could look better than they are, and still tied.** Documents have no time bound.
+  A fact's `valid_from` can be backdated. ArcadeDB's DATETIME is read as UTC, an assumption that
+  was not measured.
+- **Cost:** about 400k input tokens per run of two arms, at the route's price of $0.042 per
+  million input tokens. Neither the per-user cost in production nor the rate limit is measured.

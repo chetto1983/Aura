@@ -45,10 +45,17 @@ func resolveObjects(ctx context.Context, resolver ObjectResolver, factory StoreF
 	if err != nil {
 		return nil, "", err
 	}
-	if bucket == sharedBucket {
+	if !recordsChanges(bucket, sharedBucket) {
 		return st, bucket, nil
 	}
 	return objectstore.RecordChanges(st, identityctx.IdentityID(ctx), changes), bucket, nil
+}
+
+// recordsChanges is the one rule for which writes the ingest is told about: those to an
+// identity bucket. resolveObjects applies it to every store it returns; Service.Accept applies
+// it by hand, because a direct upload to the bucket makes no Put through a store.
+func recordsChanges(bucket, sharedBucket string) bool {
+	return bucket != sharedBucket
 }
 
 func pickObjects(ctx context.Context, resolver ObjectResolver, factory StoreFactory, shared objectstore.Store, sharedBucket string) (objectstore.Store, string, error) {

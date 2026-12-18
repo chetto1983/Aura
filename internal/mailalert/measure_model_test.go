@@ -3,11 +3,14 @@ package mailalert
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"math"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	openai "github.com/openai/openai-go/v3"
 
 	"github.com/chetto1983/aura/internal/decide"
 )
@@ -156,6 +159,17 @@ func TestModelArmStopsWithTheErrorClass(t *testing.T) {
 		if r := measureModel(t, d, ""); r.Model.Stopped != "malformed" || len(r.Model.Arms) != 0 || d.calls != 1 {
 			t.Fatalf("a missing or NaN alert probability must stop the arm at once: %+v, calls %d", r.Model, d.calls)
 		}
+	}
+	refused := measureModel(t, &fakeDecider{failAt: 1, err: fmt.Errorf("choose: %w", &openai.Error{StatusCode: 429})}, "")
+	out.Reset()
+	refused.WriteText(&out)
+	if !strings.Contains(out.String(), "model_stopped: rejected\nmodel_stopped_status: 429\n") {
+		t.Fatalf("a refused call prints its HTTP status after the stop line: %s", out.String())
+	}
+	out.Reset()
+	r.WriteText(&out)
+	if strings.Contains(out.String(), "_status") {
+		t.Fatalf("an error with no HTTP status prints none: %s", out.String())
 	}
 	second := measureModel(t, &fakeDecider{failAt: 10, err: context.DeadlineExceeded}, "Avvisami.")
 	if len(second.Model.Arms) != 1 || second.Model.Stopped != "timeout" {

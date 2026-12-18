@@ -6597,6 +6597,29 @@ What this does not establish:
 - the threshold with 11 or more options (G1 measured 6, and 4), or snippets longer than 255 characters;
 - the speed on an appliance CPU, or the hosted model's probabilities between identical calls (they move by a few hundredths).
 
+### Mail watch: important-mail alerts on Gofer, measured (2026-12-17)
+
+`docs/superpowers/specs/2026-12-16-important-mail-alerts-design.md` replaces the PIM watch with a small
+watch on Gofer. Plan 1 measured, on the operator's real inbox, whether a decision model earns its call.
+The record is `docs/superpowers/verification/2026-12-16-important-mail-alerts-measure.md`.
+
+| Decided | Measured |
+|---|---|
+| List mail (Gofer's `list_id`, aura.13) is skipped before any model call | 0 of 26 alert-worthy mails carry it, against 206 of 416 others |
+| The decision model judges each mail with up to 6 of the user's own marked mails as examples, only ones received before it, plus the user's sentence "Avvisami per…" (at most 300 characters) | F0.5 on the held-out half: 0.854 against the baseline's 0.354 (Task 3), and 0.690 against 0.367 (Task 4). No false alert in any run |
+| The baseline (in CRM, written to before, answers the operator's thread) is not what ships | Precision 0.32 to 0.33, recall 0.62 |
+| Memory recall (as of the mail's arrival) and the top document passage stay in the question, on the operator's decision: they can help another user | Each scored 0.690 with and 0.690 without, on an inbox where they found nothing for about half the important mail |
+| The threshold is swept per user on their own marks and feedback, from 0.5 | The tune sweep chose between 0.45 and 0.90 across runs |
+
+What this does not establish:
+- **Small and narrow ground truth:** one operator, one window of about two months, one route
+  (`liquid/d1.3-ultra` on OpenRouter), 13 test positives from five correspondents;
+- **why the level moved between runs:** 0.854 against 0.690, after a change to the same-domain
+  example tier and one new mail;
+- **recall beyond half the important mail,** which plan 2's feedback buttons address;
+- **the per-user cost and the route's rate limit:** a burst of about 470 calls was followed by
+  some 25 minutes of 4xx answers, and their cause was not recorded.
+
 ### Scheduled delivery: default channel, scheduled messages, approval where it is asked (2026-11-12, amendment #213)
 
 Spec `docs/superpowers/specs/2026-11-05-scheduled-delivery-defaults-and-messages-design.md`; plan

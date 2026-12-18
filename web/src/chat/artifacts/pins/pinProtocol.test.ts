@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest';
+import { PIN_CAPS, isPickerEnd, parsePick } from './pinProtocol';
+
+const rect = { x: 10, y: 20, width: 100, height: 30 };
+const pick = (fields: Record<string, unknown>) => ({
+  source: 'aura-annotate',
+  type: 'pick',
+  kind: 'element',
+  rect,
+  ...fields,
+});
+
+describe('parsePick', () => {
+  it('reads a pick in the shape the picker sends', () => {
+    expect(parsePick(pick({ selector: '#kpi', tag: 'h2', text: 'Ordini' }))).toEqual({
+      kind: 'element',
+      selector: '#kpi',
+      tag: 'h2',
+      text: 'Ordini',
+      rect,
+    });
+    expect(parsePick(pick({ kind: 'area' }))).toEqual({ kind: 'area', rect });
+  });
+
+  it('parsePick clips every field to its cap and rejects a non-finite rect', () => {
+    const long = parsePick(
+      pick({ selector: 's'.repeat(10_000), tag: 't'.repeat(100), text: 'x'.repeat(1 << 20) }),
+    );
+    expect(long?.selector).toHaveLength(PIN_CAPS.selector);
+    expect(long?.tag).toHaveLength(PIN_CAPS.tag);
+    expect(long?.text).toHaveLength(PIN_CAPS.text);
+
+    for (const bad of [Number.NaN, Infinity, -Infinity, '10', undefined]) {
+      expect(parsePick(pick({ rect: { ...rect, x: bad } }))).toBeNull();
+    }
+    expect(parsePick(pick({ rect: { ...rect, width: -1 } }))).toBeNull();
+    expect(parsePick(pick({ rect: null }))).toBeNull();
+    expect(parsePick(pick({ kind: 'script' }))).toBeNull();
+    for (const notAnObject of [null, undefined, 'pick', 42, true]) {
+      expect(parsePick(notAnObject)).toBeNull();
+    }
+  });
+
+  it('drops a field that is not a string and keeps the pick', () => {
+    expect(parsePick(pick({ selector: { toString: '#x' }, text: 7, tag: '' }))).toEqual({
+      kind: 'element',
+      rect,
+    });
+  });
+
+  it('parsePick ignores a message without source aura-annotate or type pick', () => {
+    expect(parsePick({ ...pick({}), source: 'other' })).toBeNull();
+    expect(parsePick({ ...pick({}), source: undefined })).toBeNull();
+    expect(parsePick({ ...pick({}), type: 'end' })).toBeNull();
+    expect(parsePick({ ...pick({}), type: undefined })).toBeNull();
+  });
+});
+
+describe('isPickerEnd', () => {
+  it('knows the end message and nothing else', () => {
+    expect(isPickerEnd({ source: 'aura-annotate', type: 'end' })).toBe(true);
+    expect(isPickerEnd({ source: 'other', type: 'end' })).toBe(false);
+    expect(isPickerEnd(pick({}))).toBe(false);
+    expect(isPickerEnd(null)).toBe(false);
+  });
+});

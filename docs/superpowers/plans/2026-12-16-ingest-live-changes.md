@@ -112,7 +112,7 @@ Python CocoIndex 1.4.0 (`LiveMapView`, `LiveMapSubscriber`), asyncpg (already in
   index `(identity_id, seq)`; `aura_app` gets `SELECT, INSERT, DELETE`, `USAGE` on the sequence;
   channel `aura_object_changes`, payload = identity id.
 
-- [ ] **Step 1: Write the failing unit tests** in `changes_test.go`, over `objectstore.NewFake()`
+- [x] **Step 1: Write the failing unit tests** in `changes_test.go`, over `objectstore.NewFake()`
   and a recording fake `ChangeLog`:
   - `TestRecordChangesRecordsSucceededWrites`: `Put` → `(id, {b,k}, EventPut)`; `Copy(src, dst)` →
     `(id, dst, EventCopy)`; `Delete` → `(id, ref, EventDelete)`; `Get`, `Head`, `List`,
@@ -122,14 +122,14 @@ Python CocoIndex 1.4.0 (`LiveMapView`, `LiveMapSubscriber`), asyncpg (already in
     store's attrs and `nil`.
   - `TestRecordChangesLeavesANonUUIDIdentityUnwrapped`: `RecordChanges(s, "local", log)` returns
     `s` itself; so does a nil log.
-- [ ] **Step 2: Run them, watch them fail.**
+- [x] **Step 2: Run them, watch them fail.**
   Run (WSL): `go test -race -count=1 -run 'TestRecordChanges' ./internal/objectstore/`
   Expected: FAIL, `undefined: RecordChanges`.
-- [ ] **Step 3: Implement `changes.go`.** A struct embedding `Store`, overriding `Put`, `Copy`,
+- [x] **Step 3: Implement `changes.go`.** A struct embedding `Store`, overriding `Put`, `Copy`,
   `Delete`; record only after the inner call returned `nil`; a `Record` error goes to
   `slog.Warn("object change not recorded", …)` with identity, key and error.
-- [ ] **Step 4: Run them, watch them pass.** Same command. Expected: PASS.
-- [ ] **Step 5: Write the failing integration test** `TestPgChangeLogRecordsAndNotifies`
+- [x] **Step 4: Run them, watch them pass.** Same command. Expected: PASS.
+- [x] **Step 5: Write the failing integration test** `TestPgChangeLogRecordsAndNotifies`
   (db_integration): with two identities A and B seeded as the other integration tests seed them,
   `LISTEN aura_object_changes` on a raw connection; `Record(A, {bucket-a, x/one.txt}, EventPut)`
   → one notification with payload A; under A's identity the row reads
@@ -140,7 +140,7 @@ Python CocoIndex 1.4.0 (`LiveMapView`, `LiveMapSubscriber`), asyncpg (already in
   `SELECT pg_notify('aura_object_changes', $1)`.
   Run: `go test -race -count=1 -tags db_integration -run 'TestPgChangeLog' ./internal/objectstore/`
   with the composed DSNs exported. Expected: FAIL before, PASS after.
-- [ ] **Step 6: Write the failing assets tests:**
+- [x] **Step 6: Write the failing assets tests:**
   - `TestResolveObjectsRecordsTheResolvedIdentity`: resolve under identity X (a UUID), then
     `Put` with `context.Background()` → the fake log holds `(X, …)`.
   - `TestAcceptRecordsTheUpload`: `ProcessAccepted` on a presigned asset whose object exists →
@@ -148,20 +148,20 @@ Python CocoIndex 1.4.0 (`LiveMapView`, `LiveMapSubscriber`), asyncpg (already in
     only.
   Run: `go test -race -count=1 -run 'TestResolveObjectsRecords|TestAcceptRecords' ./internal/assets/`.
   Expected: FAIL.
-- [ ] **Step 7: Implement.** `resolveObjects` gains a `changes objectstore.ChangeLog` parameter
+- [x] **Step 7: Implement.** `resolveObjects` gains a `changes objectstore.ChangeLog` parameter
   and returns `objectstore.RecordChanges(st, identityctx.IdentityID(ctx), changes)` on both the
   shared and the per-identity branch; `Service.Changes` and `ObjectResolverBundle.Changes` carry
   it. `accept` records `EventPut` after `MarkAccepted` succeeds, Warn on error. Wire
   `objectstore.NewPgChangeLog(pool)` beside every `PerIdentityStore` assignment in `cmd/aura`.
   Re-run Step 6's command. Expected: PASS.
-- [ ] **Step 8: Inventory.** Run
+- [x] **Step 8: Inventory.** Run
   `grep -rnE "\.(Put|Copy|Delete)\(" --include=*.go internal cmd | grep -v _test` and check that
   every write to an identity bucket goes through a store from `resolveObjects`. Name, in the
   commit message, each write that does not (share bundles and owner exports write the shared
   bucket; `aura objectstore restore` is a CLI write the full pass covers).
-- [ ] **Step 9: Commit** (pathspec, WSL recipe): "Record every write to an identity bucket in
+- [x] **Step 9: Commit** (pathspec, WSL recipe): "Record every write to an identity bucket in
   aura.object_changes". Read the pre-commit output.
-- [ ] **Step 10: VM E2E.** With the operator's yes to deploy: the lab binary procedure
+- [x] **Step 10: VM E2E.** With the operator's yes to deploy: the lab binary procedure
   (`build_bin.sh`, `deploy_bin.sh`), migration applied. In the cockpit, as the operator: upload
   `[aura-misura] cambi.txt` to Documenti, rename it in the file manager, then delete it; ask Aura
   in chat to save a short note in the library. Read the identity's rows (`psql` as `aura_migrate`,
@@ -196,7 +196,7 @@ Python CocoIndex 1.4.0 (`LiveMapView`, `LiveMapSubscriber`), asyncpg (already in
     implementing `__aiter__` (the walker's items) and `watch(subscriber)`, guarded by
     `SingleWatcherGuard`.
 
-- [ ] **Step 1: Write the failing feed tests** in `test_change_feed.py`, with a fake subscriber
+- [x] **Step 1: Write the failing feed tests** in `test_change_feed.py`, with a fake subscriber
   recording calls, a fake `rows`, a fake `head_file` and an injected clock:
   - `test_feed_takes_the_cursor_before_the_first_pass`: call order is `max_seq`, `update_all`,
     `after_full_pass`, `mark_ready`, then `after(<max_seq>)`.
@@ -211,16 +211,16 @@ Python CocoIndex 1.4.0 (`LiveMapView`, `LiveMapSubscriber`), asyncpg (already in
   - `test_feed_survives_a_read_error`: `after` raises once, then returns rows → logged, the same
     cursor is read again, rows applied.
   Run: `make ingest-test` (or its pytest line, `-k change_feed`). Expected: FAIL, import error.
-- [ ] **Step 2: Implement** `source.included_key`, `source.head_file` and `live_source.ChangeFeed`.
+- [x] **Step 2: Implement** `source.included_key`, `source.head_file` and `live_source.ChangeFeed`.
   Re-run. Expected: PASS.
-- [ ] **Step 3: Write the failing integration test** `test_change_rows_integration.py` against
+- [x] **Step 3: Write the failing integration test** `test_change_rows_integration.py` against
   the live Postgres (`AURA_DB_URL`; under `$CI` a missing one fails, as the other live ingest
   tests): rows written for identity A (through SQL as Task 1's writer does) come back from
   `ChangeRows(A).after(0)` mapped to `put`/`delete` with the bucket prefix stripped; B's rows and a
   row with another bucket's key do not; `wait(5)` returns early after a `pg_notify` for A;
   `prune(7)` deletes a row backdated 8 days and keeps a fresh one. Implement `changes.py`.
   Expected: FAIL, then PASS.
-- [ ] **Step 4: Wire `app.py`.** Remove `reconcile` and `auto_refresh`; `app_main` mounts
+- [x] **Step 4: Wire `app.py`.** Remove `reconcile` and `auto_refresh`; `app_main` mounts
   `coco.mount_each(process_file, ChangeFeed(...), identity_id, table, documents)`.
   `after_full_pass` runs `asyncio.to_thread(audit_cycle)` then `rows.prune()` in live mode and
   nothing in catch-up mode (where `mark_ready` ends `watch` and `__main__` runs `audit_pass`).
@@ -228,11 +228,11 @@ Python CocoIndex 1.4.0 (`LiveMapView`, `LiveMapSubscriber`), asyncpg (already in
   DSN is `AURA_DB_URL`, inherited from the supervisor's environment (`process.go`: `os.Environ()`).
   Replace `AURA_INGEST_INTERVAL_SEC` in the four files listed above, keeping each one's value
   (CI web E2E `10`, the reconcile script `5`). Update the module docstring.
-- [ ] **Step 5: Run the ingest suite** touched by the change: `make ingest-test` with
+- [x] **Step 5: Run the ingest suite** touched by the change: `make ingest-test` with
   `-k 'change or audit'`. Expected: PASS, including `test_audit_cycle.py` unchanged.
-- [ ] **Step 6: Commit**: "Follow recorded changes in the ingest instead of re-listing the bucket
+- [x] **Step 6: Commit**: "Follow recorded changes in the ingest instead of re-listing the bucket
   every minute".
-- [ ] **Step 7: VM E2E** (needs the new ingest image: push with the operator's yes, wait for the
+- [x] **Step 7: VM E2E** (needs the new ingest image: push with the operator's yes, wait for the
   edge image, VM updated). In the cockpit: upload `[aura-misura] cambi live.txt` with a unique
   phrase; time until `document_search` for the phrase finds it (target ≤ 10 s). Delete it; time
   until the search no longer returns it (≤ 10 s). Copy a file into the bucket from outside Aura
@@ -247,21 +247,23 @@ Python CocoIndex 1.4.0 (`LiveMapView`, `LiveMapSubscriber`), asyncpg (already in
 - Modify: `services/ingest/app.py` (`_publish_status`), `services/ingest/tests/` (new test file)
 - Modify: `prd.md` §11, `docs/superpowers/verification/2026-12-16-ingest-live-changes.md`
 
-- [ ] **Step 1: Write the failing test** `test_status_published_only_on_change`: three snapshots
+- [x] **Step 1: Write the failing test** `test_status_published_only_on_change`: three snapshots
   with the same `(status, in_progress, finished, errors)` → one `record_status` call; a fourth
   with a different `finished` → a second call.
   Expected: FAIL (today every snapshot publishes).
-- [ ] **Step 2: Implement** with a module-level last-published tuple in a new small module if
+- [x] **Step 2: Implement** with a module-level last-published tuple in a new small module if
   `app.py` would pass 600 lines. Expected: PASS.
-- [ ] **Step 3: Commit**: "Publish the ingest status only when it changes".
-- [ ] **Step 4: VM acceptance at 160,000 objects** (identity 448ddbe1's library):
+- [x] **Step 3: Commit**: "Publish the ingest status only when it changes".
+- [x] **Step 4: VM acceptance at 160,000 objects** (identity 448ddbe1's library):
+  Done 2026-12-17 at **20,041 objects** (the bucket's real size); the ingest met the idle bar,
+  ArcadeDB did not (20 % mean), see the verification file.
   - With no change for 10 minutes, sample `docker stats` every 10 s for the identity's ingest
     container and ArcadeDB: mean CPU of each under 5 %, no sample at 100 %.
   - Five `document_search` calls from the benchmark's questions, run through the cockpit: none
     times out, none waits more than 10 s. This spends model tokens: ask the operator first.
   - Upload and delete once more, timed, as in Task 2.
-- [ ] **Step 5: Record.** The verification file gets every number with what it does not prove
+- [x] **Step 5: Record.** The verification file gets every number with what it does not prove
   (one VM, one identity at 160k, no concurrent uploads, the full pass's own cost not measured
   under load). `prd.md` §11 gets the dated bold amendment citing it. Commit both: "Record the
   ingest at 160,000 objects".
-- [ ] **Step 6: Stop with the operator.** The benchmark can resume.
+- [x] **Step 6: Stop with the operator.** The benchmark can resume.

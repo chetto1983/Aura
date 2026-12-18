@@ -193,3 +193,23 @@ at `5ec92fc87` (`aura:lab-5ec92fc87`, `aura-ingest:lab-5ec92fc87`).
 
 What this does not prove: the OpenRouter cost of the re-extraction; the retry of a failed change
 at the next poll on the real stack (covered by `test_change_feed.py`, not seen here).
+
+## Final-review minors sweep (2026-12-18)
+
+Commits `07cdb3bc0`, `4e554242c`, `12baef690`, the ingest put on the VM with
+`bash scripts/lab_vm_deploy.sh ingest` at `12baef690` (`aura-ingest:lab-12baef690`). The Go side
+of the sweep is comments and one helper for the shared-bucket rule, covered by its tests; the aura
+container was not redeployed for it.
+
+| Check | Result |
+|---|---|
+| First start | **No `[extract]` line**: the memoized `_extract` and `process_file` were left unchanged, and the full pass found every file already done |
+| Upload `[aura-misura] cambi sweep2b.txt` at 07:53:11.515 UTC | Row 34 `Put` at 11.568, found by the content search **1.1 s** after the upload started |
+| Cestino | Rows 35-36 (`Copy` to `.aura-trash/`, `Delete`), gone from the search **0.3 s** later; on an earlier upload of the same kind, **0.6 s** |
+| Purge of both test files | Rows 33 and 37; `IndexedDocument` has no row for either key; 20,034 rows under `aura-misura-rag/` (positive check) |
+| `[extract]` lines in the whole run | Two, one per test file |
+
+What this does not prove: the bounded retry (three tries, then the next full pass), the cursor
+moved to the pass's starting `max_seq`, the once-per-kind "polling" notice and the status row
+written again after a pass are covered by `test_change_feed.py`, `test_change_rows_listener.py`
+and `test_status_dedup.py`; none was provoked on the VM, and no full pass ran during the check.

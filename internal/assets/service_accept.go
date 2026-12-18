@@ -105,7 +105,7 @@ func (s *Service) accept(ctx context.Context, identityID, assetID string, allowe
 	if err != nil {
 		return asset, err
 	}
-	if bucket != s.Bucket {
+	if recordsChanges(bucket, s.Bucket) {
 		objectstore.RecordChange(ctx, s.Changes, identityID, ref, objectstore.EventPut)
 	}
 	return asset, nil

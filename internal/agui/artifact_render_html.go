@@ -1,6 +1,7 @@
 package agui
 
 import (
+	_ "embed"
 	"slices"
 	"strings"
 
@@ -105,6 +106,12 @@ const artifactRuntimeShim = `
 })();
 `
 
+// artifactPicker is the pin picker the side panel asks for with ?annotate=1. It runs under
+// the same sealed policy as the shim and talks to the cockpit only by postMessage.
+//
+//go:embed artifact_picker.js
+var artifactPicker string
+
 // artifactRenderCSP is the policy an artifact document is served under.
 //
 // Reuse the MCP policy validator. Empty origins retain its offline floor; configured
@@ -136,13 +143,13 @@ func artifactViewPolicy() mcp.ViewPolicy {
 
 // prepareArtifactHTML scrubs the no-script fetch vectors out of an artifact, retargets
 // its external links, and returns the document armed with the sealed-view CSP meta and
-// the opaque-origin shims.
+// the opaque-origin shims, and with annotate the pin picker right after them.
 //
 // Parsing is done with a real HTML parser rather than a regex for the reason every
 // markup filter learns eventually: `<meta http-equiv = "refresh">`, mixed case, and
 // missing quotes are all valid HTML and all defeat a pattern. The parser sees the same
 // tree the browser will.
-func prepareArtifactHTML(raw string) (string, error) {
+func prepareArtifactHTML(raw string, annotate bool) (string, error) {
 	doc, err := html.Parse(strings.NewReader(raw))
 	if err != nil {
 		return "", err
@@ -153,9 +160,14 @@ func prepareArtifactHTML(raw string) (string, error) {
 	// at the head boundary, so anything prepended to the whole document ends up OUTSIDE the
 	// policy it is supposed to run under. In the tree the shim is unambiguously the first
 	// thing in <head>, which puts the meta immediately before it and every artifact script
-	// after it.
+	// after it. The picker goes second, so it too runs before any artifact script and its
+	// capture listeners are the first the page has.
 	if head := findHead(doc); head != nil {
-		head.InsertBefore(newInlineScript(artifactRuntimeShim), head.FirstChild)
+		shim := newInlineScript(artifactRuntimeShim)
+		head.InsertBefore(shim, head.FirstChild)
+		if annotate {
+			head.InsertBefore(newInlineScript(artifactPicker), shim.NextSibling)
+		}
 	}
 
 	var out strings.Builder

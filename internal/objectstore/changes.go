@@ -40,7 +40,8 @@ func RecordChanges(store Store, identityID string, log ChangeLog) Store {
 
 // RecordChange records one write the caller has already made. It never fails the write: a
 // lost row only delays the file to the ingest's next full pass, which lists the bucket. The
-// write is already done, so a cancelled ctx must not lose its row.
+// write is already done, so a cancelled ctx must not lose its row. The record is synchronous:
+// a slow Postgres delays each write's caller by up to recordTimeout.
 func RecordChange(ctx context.Context, log ChangeLog, identityID string, ref ObjectRef, eventName string) {
 	id, ok := recordableIdentity(identityID, log)
 	if !ok {

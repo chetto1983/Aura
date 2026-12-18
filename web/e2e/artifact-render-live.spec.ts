@@ -176,9 +176,9 @@ test.describe('live artifact render lane', () => {
     // 1) The default tab is the rendered one, and it frames the SEALED ROUTE via src=.
     //    srcdoc is the thing being replaced: a srcdoc document inherits the embedder's CSP
     //    and can carry none of its own, so asserting the absence of srcdoc is asserting the
-    //    property, not the implementation.
+    //    property, not the implementation. The panel's newest version asks for the pin picker.
     const frame = dialog.locator('iframe');
-    await expect(frame).toHaveAttribute('src', /\/api\/assets\/[0-9a-f-]+\/render$/, {
+    await expect(frame).toHaveAttribute('src', /\/api\/assets\/[0-9a-f-]+\/render\?annotate=1$/, {
       timeout: 15_000,
     });
     await expect(frame).toHaveAttribute('sandbox', 'allow-scripts');
@@ -211,8 +211,10 @@ test.describe('live artifact render lane', () => {
     expect(sealed.nosniff).toBe('nosniff');
     expect(sealed.cacheControl).toContain('no-store');
     expect(sealed.csp).toContain("default-src 'none'");
-    expect(sealed.csp).toContain('connect-src ');
-    expect(sealed.csp).not.toMatch(/connect-src (?:\*|https:;|http:)/);
+    // connect-src is open by design since 2026-09-09: the sandbox makes the origin opaque, so
+    // a call to Aura carries no cookie (artifact_render_html.go, artifactViewPolicy).
+    expect(sealed.csp).toContain('connect-src *');
+    expect(sealed.csp).toContain('sandbox allow-scripts');
     expect(sealed.csp).toContain("base-uri 'none'");
     expect(sealed.csp).toContain("form-action 'none'");
     expect(sealed.csp).toContain("frame-ancestors 'self'");

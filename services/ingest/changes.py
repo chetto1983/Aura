@@ -54,6 +54,7 @@ class ChangeRows:
         self._conn: asyncpg.Connection | None = None
         self._listener: asyncpg.Connection | None = None
         self._notified = asyncio.Event()
+        self._not_listening: type[Exception] | None = None
 
     async def max_seq(self) -> int:
         async with self._identity_tx() as conn:
@@ -76,10 +77,14 @@ class ChangeRows:
         try:
             await self._listen()
         except Exception as exc:  # see the docstring
-            print(f"[changes] {self.identity_id}: not listening, polling: {type(exc).__name__}",
-                  file=sys.stderr, flush=True)
+            # Once per kind of failure, and again only after the listener has been back.
+            if type(exc) is not self._not_listening:
+                print(f"[changes] {self.identity_id}: not listening, polling: {type(exc).__name__}",
+                      file=sys.stderr, flush=True)
+            self._not_listening = type(exc)
             await asyncio.sleep(timeout_s)
             return
+        self._not_listening = None
         with contextlib.suppress(TimeoutError):
             await asyncio.wait_for(self._notified.wait(), timeout_s)
         # Cleared after the wake, not before the wait: a notification that arrived while the

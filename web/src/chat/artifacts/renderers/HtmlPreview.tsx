@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Code2, Eye } from 'lucide-react';
 import { HighlightedSource } from './HighlightedSource';
@@ -30,10 +30,21 @@ import { PreviewErrorWithDownload, PreviewLoading, type RendererProps } from './
 // the answer, the markup behind it is one click away, and neither is the raw payload dumped
 // into the conversation.
 
+type FrameRef = RefObject<HTMLIFrameElement | null> | undefined;
+
 /** The sealed document lane: the server renders, we only frame it. */
-function RenderedFrame({ src, title }: { readonly src: string; readonly title: string }) {
+function RenderedFrame({
+  src,
+  title,
+  frameRef,
+}: {
+  readonly src: string;
+  readonly title: string;
+  readonly frameRef: FrameRef;
+}) {
   return (
     <iframe
+      ref={frameRef}
       src={src}
       sandbox="allow-scripts"
       title={title}
@@ -71,12 +82,26 @@ function SrcdocFrame({ assetId, title }: { readonly assetId: string; readonly ti
   );
 }
 
-export function ArtifactFrame({ assetId, fileName }: Pick<RendererProps, 'assetId' | 'fileName'>) {
+/** `annotate` asks the render route for the pin picker (the side panel's newest version only);
+ *  `frameRef` lets the panel talk to it. The share pages have no render route and no pins. */
+export function ArtifactFrame({
+  assetId,
+  fileName,
+  annotate = false,
+  frameRef,
+}: Pick<RendererProps, 'assetId' | 'fileName'> & {
+  readonly annotate?: boolean;
+  readonly frameRef?: FrameRef;
+}) {
   const { renderUrl } = useAssetSource();
-  return renderUrl === undefined ? (
-    <SrcdocFrame assetId={assetId} title={fileName} />
-  ) : (
-    <RenderedFrame src={renderUrl(assetId)} title={fileName} />
+  if (renderUrl === undefined) return <SrcdocFrame assetId={assetId} title={fileName} />;
+  const src = renderUrl(assetId);
+  return (
+    <RenderedFrame
+      src={annotate ? `${src}${src.includes('?') ? '&' : '?'}annotate=1` : src}
+      title={fileName}
+      frameRef={frameRef}
+    />
   );
 }
 
