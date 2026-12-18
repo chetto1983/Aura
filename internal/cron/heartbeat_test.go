@@ -30,12 +30,17 @@ func TestHeartbeatTickerUpdatesHeldConn(t *testing.T) {
 
 	before := runHeartbeat(t, ctx, s, c.RunID)
 
-	// Tick fast so the test stays sub-second-per-beat without a real 30s wait.
+	// Tick fast so the test stays sub-second-per-beat without a real 30s wait. Poll for the
+	// beat instead of sleeping a fixed time: on a loaded CI Postgres one UPDATE can outlast a
+	// short sleep, and stop() then cancels it before it lands.
 	stop := startHeartbeat(ctx, c.Conn(), c.RunID, 50*time.Millisecond)
-	time.Sleep(250 * time.Millisecond)
+	after := before
+	for deadline := time.Now().Add(5 * time.Second); !after.After(before) && time.Now().Before(deadline); {
+		time.Sleep(50 * time.Millisecond)
+		after = runHeartbeat(t, ctx, s, c.RunID)
+	}
 	stop() // joins the ticker goroutine — goleak gate stays green
 
-	after := runHeartbeat(t, ctx, s, c.RunID)
 	if !after.After(before) {
 		t.Errorf("heartbeat did not advance last_heartbeat_at: before=%s after=%s", before, after)
 	}
