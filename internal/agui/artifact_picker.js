@@ -148,6 +148,17 @@
     }
   };
 
+  // A selector the agent reads must name one element: the first match is not enough, as the
+  // first of several identical cards would match them all.
+  var onlyMatch = function (selector, el) {
+    try {
+      var found = Document.prototype.querySelectorAll.call(document, selector);
+      return found.length === 1 && found[0] === el;
+    } catch (e) {
+      return false;
+    }
+  };
+
   // The panel clips a selector at this length (PIN_CAPS.selector); one cut short may no longer
   // parse, so the picker fits it itself.
   var MAX_SELECTOR = 180;
@@ -165,8 +176,8 @@
     return { sel: index ? sel + ':nth-of-type(' + index + ')' : sel, anchor: false };
   };
 
-  // Climbs from el one level at a time and stops at the first path that finds el itself; an id
-  // or body ends the climb. Repeated cards look alike for several levels under the one that
+  // Climbs from el one level at a time and stops at the first path that finds el and nothing
+  // else; an id or body ends the climb. Repeated cards look alike for several levels under the one that
   // tells them apart (a section:nth-of-type(k) above div > svg > g > g > rect).
   var climb = function (el, classed) {
     var path = '';
@@ -174,14 +185,14 @@
       var level = step(node, classed);
       path = path ? level.sel + '>' + path : level.sel;
       if (path.length > MAX_SELECTOR) return null;
-      if (query(path) === el) return path;
+      if (onlyMatch(path, el)) return path;
       if (level.anchor || read(node, 'tagName').toLowerCase() === 'body') return null;
     }
     return null;
   };
 
   // A path that does not fit with its classes is tried with tag:nth-of-type alone, which is
-  // shorter and as exact. A pick no fitting path finds goes without a selector.
+  // shorter and as exact. A pick no fitting path names alone goes without a selector.
   var cssPath = function (el) {
     return climb(el, true) || climb(el, false);
   };

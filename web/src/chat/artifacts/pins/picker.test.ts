@@ -224,7 +224,19 @@ describe('the artifact picker', () => {
     selectors.forEach((selector, i) => {
       expect(typeof selector).toBe('string');
       expect(String(selector).length).toBeLessThanOrEqual(PIN_CAPS.selector);
-      expect(doc.querySelector(String(selector))).toBe(marks[i]);
+      expect(Array.from(doc.querySelectorAll(String(selector)))).toEqual([marks[i]]);
+    });
+  });
+
+  it('names the first of several identical cards apart from the others', () => {
+    const card =
+      '<section class="kpi card"><h3>Ordini</h3><span class="value big">57</span></section>';
+    const { doc, fromPanel, posted } = loadPicker(`<main>${card.repeat(4)}</main>`);
+    fromPanel({ type: 'mode', on: true });
+    const values = Array.from(doc.querySelectorAll('span'));
+    for (const value of values) fireEvent.click(value);
+    posted().forEach((pick, i) => {
+      expect(Array.from(doc.querySelectorAll(String(pick.selector)))).toEqual([values[i]]);
     });
   });
 
