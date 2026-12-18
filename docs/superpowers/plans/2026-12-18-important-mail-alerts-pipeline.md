@@ -476,9 +476,63 @@ with plan 1's verdict in "Measured 2026-12-17" and in
   2. Send an `[aura-misura]` mail that alerts. Press "Non utile" on Telegram, and check the ledger
      row.
   3. Press "Utile" and check it again.
-  4. During quiet hours, or with them set to now, check that a deferred alert arrives with its
-     buttons.
-  5. Delete the test mail, update the verification file, and **stop for the operator.**
+  4. Delete the test mail, update the verification file, and **stop for the operator.**
+  The deferred alert with its buttons is checked live in Task 3b, once quiet hours can be set.
+
+### Task 3b: "Non disturbare" per person, in Impostazioni
+
+Added 2026-12-18 by the operator's choice: quiet hours were one env var for the whole appliance
+(`AURA_SCHEDULER_QUIET_HOURS`, off on the lab VM) and could not be set in the cockpit. They become a
+per-person setting in Impostazioni, and the env var is removed.
+
+**Files:**
+- Create:
+  - a migration adding `aura.identity_quiet_hours (identity_id uuid primary key, start_min int,
+    end_min int, updated_at timestamptz)`, with RLS as migration 0153 does
+  - `internal/cron/quiet_hours.go` and `quiet_hours_test.go` (the window, moved out of
+    `scheduler.go`)
+  - `internal/agui/quiet_hours_api.go` and `quiet_hours_api_test.go`
+  - `web/src/settings/notifications/QuietHoursSection.tsx` and its `__tests__` spec
+- Modify:
+  - `internal/cron/dispatch.go`, `dispatch_deps.go` (`QuietHours`/`QuietHoursEnd` take the task's
+    identity as well as its zone), `scheduler.go` (the env read goes)
+  - `cmd/aura/serve_dispatch.go` (the predicate reads the identity's row, hot, on every dispatch)
+  - `compose.yaml`, `.env.example` (the variable goes)
+  - the Impostazioni page that hosts the Telegram push recipients section (mount the new section
+    beside it), and `web/src/i18n` resources (it and en)
+
+**Interfaces:**
+- `GET /api/quiet-hours` → `{"start":"22:00","end":"07:00"}`, or `{}` when off.
+- `PUT /api/quiet-hours` with the same body; `{}` turns them off. A malformed time, or start equal
+  to end, is 400 `quiet_hours_invalid`.
+- `QuietHours func(identityID, tz string) bool` and
+  `QuietHoursEnd func(identityID, tz string) (time.Time, bool)`.
+
+- [ ] **Step 1: Failing tests.**
+  - `TestQuietWindowWrapsMidnight` (22:00-07:00 is quiet at 23:30 and 06:59, not at 07:00), moved
+    from the scheduler's own window tests.
+  - `TestQuietHoursAreThePersonsOwn`: identity A's window defers A's notice and not B's.
+  - `TestQuietHoursReadFailureDelivers`: a read error delivers now and logs, as a malformed window
+    did (a notice is never lost).
+  - `TestDestructiveNoticeIgnoresQuietHours`, kept from the existing dispatch tests.
+  - `TestQuietHoursAPIRoundTrip` and `TestQuietHoursAPIRejects` (25:00, "7", start = end).
+  - The section (vitest on Windows, this spec file only): two time fields and an "off" switch,
+    labelled and keyboard-reachable, at or above the readability tokens. It reads and writes the
+    API.
+- [ ] **Step 2: Run them** by name. They must FAIL.
+- [ ] **Step 3: Implement.** No boot snapshot: the dispatcher reads the row each time. A grep for
+  `AURA_SCHEDULER_QUIET_HOURS` returns nothing at the end.
+- [ ] **Step 4: Run every new test by name**, plus the existing dispatch, deliver and sweep tests of
+  the touched files by name, and lint and typecheck on the touched web files. All PASS.
+- [ ] **Step 5: Commit:** "Let each person set their own quiet hours in Impostazioni".
+- [ ] **Step 6: VM E2E with Claude in Chrome on the operator's cockpit.**
+  1. Deploy. Set "Non disturbare" to a window that started a minute ago and ends in 15 minutes (the
+     deferral stores the window's end when it defers).
+  2. Send an `[aura-misura]` mail that alerts: no Telegram message while the window lasts.
+  3. When the window ends, the alert arrives with its "Utile" / "Non utile" buttons, and a press
+     still records feedback.
+  4. Turn quiet hours off, delete the test mail, update the verification file, and **stop for the
+     operator.**
 
 ### Task 4: Failures: re-authorization, unreachable, one alarm
 

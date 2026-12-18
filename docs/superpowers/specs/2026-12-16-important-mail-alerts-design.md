@@ -125,7 +125,9 @@ features", "LLM email triage important emails CRM context relationship intellige
 
 One scheduler task kind, `mail_alert`, one task per identity (not per account), every 5 minutes
 (the scheduler's floor). The scheduler's quiet hours (`internal/cron/dispatch.go`) defer delivery as
-they do for every task. A tick:
+they do for every task. **Quiet hours are per person (operator, 2026-12-18):** they were one env var
+for the whole appliance, off on the lab VM and invisible in the cockpit; each person now sets
+"Non disturbare" in Impostazioni (plan 2, Task 3b). A tick:
 
 1. **Read new mail.** Call Gofer's tools on the identity's `mail` mount, as
    `internal/agent/mcptools/address_book.go` does: the inbox of every account, newest first, back to
