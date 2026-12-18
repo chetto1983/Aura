@@ -1,0 +1,94 @@
+/* avatar.css — Aura's poses and the motion each one carries.
+   The poses are stacked stills (AuraAvatar.tsx); one is visible at a time and a change
+   of pose is an opacity crossfade, with the new pose settling in from a slight squash.
+   Motion is per pose and small: it says "alive" and the pose says "doing what"; the
+   words beside the avatar say the state. Every transform pivots on the feet (baseline
+   y = 448 of 460), so the figure breathes and sways from the ground, not from its middle.
+   Under reduced motion the figure is still and the poses swap instantly. */
+
+.aura-avatar {
+  inline-size: 100%;
+  aspect-ratio: 440 / 460;
+}
+
+.aura-avatar__figure {
+  display: grid;
+  block-size: 100%;
+  transform-origin: 50% 97.4%;
+}
+
+.aura-avatar__pose {
+  grid-area: 1 / 1;
+  inline-size: 100%;
+  block-size: auto;
+  opacity: 0;
+  transform-origin: 50% 97.4%;
+  user-select: none;
+}
+
+.aura-avatar__pose[data-active] {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .aura-avatar__pose {
+    transition: opacity 220ms ease-out;
+  }
+
+  .aura-avatar__pose[data-active] {
+    animation: aura-avatar-settle 220ms ease-out;
+  }
+
+  .aura-avatar[data-pose='idle'] .aura-avatar__figure {
+    animation: aura-avatar-breathe 3.6s ease-in-out infinite;
+  }
+
+  .aura-avatar[data-pose='listening'] .aura-avatar__figure {
+    animation: aura-avatar-sway 3s ease-in-out infinite;
+  }
+
+  .aura-avatar[data-pose='transcribing'] .aura-avatar__figure,
+  .aura-avatar[data-pose='thinking'] .aura-avatar__figure {
+    animation: aura-avatar-float 2.4s ease-in-out infinite;
+  }
+
+  .aura-avatar[data-pose='speaking'] .aura-avatar__figure {
+    animation: aura-avatar-bob 0.9s ease-in-out infinite;
+  }
+
+  /* error: no motion — the stop is the signal. */
+}
+
+@keyframes aura-avatar-settle {
+  from {
+    transform: scale(0.97);
+  }
+}
+
+@keyframes aura-avatar-breathe {
+  50% {
+    transform: scale(1.006, 1.012);
+  }
+}
+
+@keyframes aura-avatar-sway {
+  25% {
+    rotate: -1.2deg;
+  }
+  75% {
+    rotate: 1.2deg;
+  }
+}
+
+@keyframes aura-avatar-float {
+  50% {
+    translate: 0 -2.5%;
+  }
+}
+
+@keyframes aura-avatar-bob {
+  50% {
+    translate: 0 -1.5%;
+    transform: scale(1.01, 0.99);
+  }
+}

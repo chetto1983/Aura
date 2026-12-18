@@ -1,13 +1,13 @@
 import { useTranslation } from 'react-i18next';
 import { Square, X } from 'lucide-react';
-import { VoiceOrb } from './VoiceOrb';
+import { VoiceStage } from './VoiceStage';
 import { useVoiceMode } from './voiceModeContext';
 import { useVoiceSession } from './useVoiceSession';
 import type { VoiceErrorKey, VoicePhase } from './voiceSessionMachine';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 
-// VoiceOverlay — the hands-free voice surface: orb, one spoken-state line, the words
+// VoiceOverlay — the hands-free voice surface: Aura on her stage, one spoken-state line, the words
 // that actually went to the model, and two controls. Mounted inside the runtime
 // subtree (it drives the composer), rendered only while voice mode is on.
 //
@@ -63,7 +63,7 @@ export function VoiceOverlay() {
         </DialogTitle>
 
         <div className="flex flex-col items-center gap-5">
-          <VoiceOrb phase={session.phase} level={session.level} />
+          <VoiceStage phase={session.phase} level={session.level} />
           <p
             role="status"
             aria-live="polite"

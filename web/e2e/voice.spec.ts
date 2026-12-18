@@ -431,7 +431,7 @@ test.describe('cockpit voice lane — speaker + dictation + hands-free + degrade
     await page.getByRole('button', { name: /Voice mode/ }).click();
     const overlay = page.getByTestId('voice-overlay');
     await expect(overlay).toBeVisible({ timeout: 10000 });
-    await expect(page.getByTestId('voice-orb')).toBeVisible();
+    await expect(page.getByTestId('voice-stage')).toBeVisible();
     await expect(page.getByTestId('voice-status')).toHaveText('Listening…', { timeout: 10000 });
     assertions += 1;
 

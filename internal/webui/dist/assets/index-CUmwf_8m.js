@@ -1,1 +1,0 @@
-import{t as e}from"./web-C5RSHLT0.js";e();
