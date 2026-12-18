@@ -21,24 +21,32 @@ const (
 )
 
 // poolEntry is a ledger row as an example, when its text was read and it carries a mark: the
-// person's answer on its alert, else the avviso tag, else "no" for a mail that was judged quiet. An
-// alerted mail with neither has no mark, nor has a mail the baseline decided past the day's cap,
-// whose row does not say whether it was alerted.
+// person's answer on its alert, else the avviso tag, else "no" for a mail that was not alerted, by
+// the model or by the baseline past the day's cap. An alerted mail with neither has no mark.
 func poolEntry(r Row, tagged bool, feedback string) (Marked, bool) {
 	if r.Text == (Text{}) {
 		return Marked{}, false
 	}
 	it := Marked{Mail: Mail{Account: r.Account, ID: r.MessageID, From: bareAddress(r.Text.From), Received: r.Received}, Text: r.Text}
-	switch {
-	case feedback == FeedbackUseful:
-		it.Yes = true
-	case feedback == FeedbackNotUseful:
-	case tagged:
-		it.Yes = true
-	case r.Verdict != VerdictQuiet:
+	yes, marked := personsMark(tagged, feedback)
+	if !marked && r.Verdict != VerdictQuiet && r.Verdict != VerdictBaselineCap {
 		return Marked{}, false
 	}
+	it.Yes = yes
 	return it, true
+}
+
+// personsMark is what the person said of a mail: their answer on its alert, else the avviso tag.
+// marked is false when they said neither.
+func personsMark(tagged bool, feedback string) (yes, marked bool) {
+	switch feedback {
+	case FeedbackUseful:
+		return true, true
+	case FeedbackNotUseful:
+		return false, true
+	default:
+		return tagged, tagged
+	}
 }
 
 // examplesFor is what the model is shown about m: Examples from the pool, as data.
@@ -99,7 +107,7 @@ func (w *Watch) readTags(ctx context.Context, identityID string, now time.Time) 
 		}
 		rows = append(rows, Row{Key: m.ledgerKey(), Received: m.Received, Verdict: VerdictSeen, Text: text})
 	}
-	if err := w.Ledger.Record(ctx, identityID, rows); err != nil {
+	if _, err := w.Ledger.Record(ctx, identityID, rows); err != nil {
 		return 0, err
 	}
 	return unread, w.Ledger.MarkTagged(ctx, identityID, keys)

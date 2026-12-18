@@ -74,6 +74,14 @@ type Job struct {
 	// Tell sets the notification's and the origin record's text for this run, leaving the
 	// returned summary to the ledger. Nil outside the dispatcher.
 	Tell func(notice, record string)
+	// Offer sets the answer buttons that go out with the told notice. Nil outside the dispatcher.
+	Offer func(buttons []Button)
+}
+
+// Button is one answer a notice offers: the label the person sees and the data its press carries.
+type Button struct {
+	Text string
+	Data string
 }
 
 // Handler is the per-kind unit of work (Slice 0.9: Handler ~ a small Run seam, not

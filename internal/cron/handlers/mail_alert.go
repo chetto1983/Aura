@@ -38,6 +38,7 @@ func (h MailAlertHandler) Run(ctx context.Context, job Job) (string, error) {
 		return "", quietAlertError{errMailAlertUnconfigured}
 	}
 	out, err := h.Watch.Tick(ctx, identityctx.IdentityID(ctx))
+	offerAnswers(job, out)
 	tellAlert(job, out.Notice)
 	if err != nil {
 		return out.Summary, quietAlertError{err}
@@ -57,6 +58,18 @@ func tellAlert(job Job, notice string) {
 		record = agent.FrameUntrustedPromptContent(agent.WatchRecordSource, notice)
 	}
 	job.Tell(notice, record)
+}
+
+// offerAnswers sets the alert's answer buttons, so the person can say whether it was worth telling.
+func offerAnswers(job Job, out mailalert.Outcome) {
+	if job.Offer == nil || out.Notice == "" || len(out.Buttons) == 0 {
+		return
+	}
+	buttons := make([]Button, len(out.Buttons))
+	for i, b := range out.Buttons {
+		buttons[i] = Button(b)
+	}
+	job.Offer(buttons)
 }
 
 // quietAlertError is a failed tick that stays off the push and the record.

@@ -103,7 +103,7 @@ func TestTheLedgerReadsBackWhatATickWrote(t *testing.T) {
 		Text: Text{From: "Zoë <zoe@example.it>", Subject: "<b>*Perché*</b> [a](b)", Lead: lead},
 	}
 	seen := Row{Account: "work", MessageID: "m2", Received: received, Verdict: VerdictSeen}
-	if err := store.Record(ctx, owner, []Row{alerted, seen}); err != nil {
+	if _, err := store.Record(ctx, owner, []Row{alerted, seen}); err != nil {
 		t.Fatalf("record: %v", err)
 	}
 
@@ -140,10 +140,10 @@ func TestTheLedgerNeverRewritesASettledVerdict(t *testing.T) {
 	owner := seedIdentity(t, pool)
 	now := time.Now().UTC()
 	key := Key{Account: "work", MessageID: "m1"}
-	if err := store.Record(ctx, owner, []Row{{Key: key, Received: now, Verdict: VerdictAlerted}}); err != nil {
+	if _, err := store.Record(ctx, owner, []Row{{Key: key, Received: now, Verdict: VerdictAlerted}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Record(ctx, owner, []Row{{Key: key, Received: now, Verdict: VerdictSeen}}); err != nil {
+	if _, err := store.Record(ctx, owner, []Row{{Key: key, Received: now, Verdict: VerdictSeen}}); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := readRow(t, pool, owner, key); got.verdict != "alerted" {
@@ -157,13 +157,13 @@ func TestTheLedgerNeverRewritesASettledVerdict(t *testing.T) {
 	}
 
 	unjudged := Key{Account: "work", MessageID: "m2"}
-	if err := store.Record(ctx, owner, []Row{{Key: unjudged, Received: now, Verdict: VerdictUnjudged}}); err != nil {
+	if _, err := store.Record(ctx, owner, []Row{{Key: unjudged, Received: now, Verdict: VerdictUnjudged}}); err != nil {
 		t.Fatal(err)
 	}
 	if settled, err := store.Seen(ctx, owner, []Key{unjudged}); err != nil || settled[unjudged] {
 		t.Fatalf("an unjudged mail is not settled: %v, %v", settled, err)
 	}
-	if err := store.Record(ctx, owner, []Row{{Key: unjudged, Received: now, Verdict: VerdictQuiet}}); err != nil {
+	if _, err := store.Record(ctx, owner, []Row{{Key: unjudged, Received: now, Verdict: VerdictQuiet}}); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := readRow(t, pool, owner, unjudged); got.verdict != "quiet" {
@@ -182,7 +182,7 @@ func TestTheLedgerWritesATickWholeOrNotAtAll(t *testing.T) {
 	good := Row{Account: "work", MessageID: "m1", Received: now, Verdict: VerdictQuiet}
 	long := Row{Account: "work", MessageID: "m2", Received: now, Verdict: VerdictQuiet,
 		Text: Text{Lead: strings.Repeat("à", leadRunes+1)}}
-	if err := store.Record(ctx, owner, []Row{good, long}); err == nil {
+	if _, err := store.Record(ctx, owner, []Row{good, long}); err == nil {
 		t.Fatal("a lead past 600 characters was written")
 	}
 	if _, ok := readRow(t, pool, owner, good.Key); ok {
@@ -198,7 +198,7 @@ func TestTheLedgerForgetsMailOlderThanItsWindow(t *testing.T) {
 	now := time.Now().UTC()
 	old := Row{Account: "work", MessageID: "old", Received: now.Add(-ledgerKeep - time.Hour), Verdict: VerdictSeen}
 	kept := Row{Account: "work", MessageID: "kept", Received: now.Add(-ledgerKeep + time.Hour), Verdict: VerdictSeen}
-	if err := store.Record(ctx, owner, []Row{old, kept}); err != nil {
+	if _, err := store.Record(ctx, owner, []Row{old, kept}); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.Prune(ctx, owner, now.Add(-ledgerKeep)); err != nil {
@@ -253,7 +253,7 @@ func TestTheLedgerWritesAMailWhoseSubjectHeldANul(t *testing.T) {
 		t.Fatal(err)
 	}
 	row := Row{Account: "a1", MessageID: "1", Received: time.Now().UTC(), Verdict: VerdictQuiet, Text: text}
-	if err := store.Record(ctx, owner, []Row{row}); err != nil {
+	if _, err := store.Record(ctx, owner, []Row{row}); err != nil {
 		t.Fatalf("record: %v", err)
 	}
 	if got, ok := readRow(t, pool, owner, row.Key); !ok || *got.subject != "Offerta" || *got.from != "Bob <bob@x.it>" || *got.lead != "Ciao a tutti" {

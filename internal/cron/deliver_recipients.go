@@ -33,9 +33,10 @@ func telegramRecipients(task Task) []int64 {
 // retry can fix queues a failed row for that account only; a permanent one, an account no
 // longer linked or a bot it blocked, queues nothing. When no channel could push to any of
 // them it returns handled=false, so the route chain handles it as for any Telegram push.
-// The joined errors name each account the push did not reach.
-func (d *Dispatch) deliverToRecipients(ctx context.Context, task Task, recipients []int64, runID, text string) (handled bool, undelivered error) {
-	pushed := d.pushToEachRecipient(ctx, task, recipients, text)
+// The joined errors name each account the push did not reach. buttons go with each push, and with
+// each retry it queues.
+func (d *Dispatch) deliverToRecipients(ctx context.Context, task Task, recipients []int64, runID, text string, buttons []NoticeButton) (handled bool, undelivered error) {
+	pushed := d.pushToEachRecipient(ctx, task, recipients, text, buttons)
 	if len(pushed.unowned) == len(recipients) {
 		return false, nil
 	}
@@ -43,7 +44,7 @@ func (d *Dispatch) deliverToRecipients(ctx context.Context, task Task, recipient
 	for _, miss := range pushed.failed {
 		errs = append(errs, miss.err)
 		if !permanent(miss.err) {
-			d.queueRecipientRetry(ctx, task, miss.account, runID, text, miss.err)
+			d.queueRecipientRetry(ctx, task, miss.account, runID, text, buttons, miss.err)
 		}
 	}
 	// The channel stopped part way through (a token swap): retry the accounts it did not
@@ -51,7 +52,7 @@ func (d *Dispatch) deliverToRecipients(ctx context.Context, task Task, recipient
 	for _, account := range pushed.unowned {
 		err := noChannelFor(account)
 		errs = append(errs, err)
-		d.queueRecipientRetry(ctx, task, account, runID, text, err)
+		d.queueRecipientRetry(ctx, task, account, runID, text, buttons, err)
 	}
 	return true, errors.Join(errs...)
 }
@@ -69,10 +70,10 @@ type failedPush struct {
 	err     error
 }
 
-func (d *Dispatch) pushToEachRecipient(ctx context.Context, task Task, recipients []int64, text string) recipientPushes {
+func (d *Dispatch) pushToEachRecipient(ctx context.Context, task Task, recipients []int64, text string, buttons []NoticeButton) recipientPushes {
 	var pushed recipientPushes
 	for _, account := range recipients {
-		delivered, err := d.deps.ChannelDeliverer.DeliverToTelegramAccount(ctx, task.IdentityID, account, text)
+		delivered, err := d.pushTelegram(ctx, task.IdentityID, account, text, buttons)
 		switch {
 		case delivered:
 			pushed.landed++
@@ -89,8 +90,8 @@ func noChannelFor(account int64) error {
 	return fmt.Errorf("telegram account %d: no channel could push", account)
 }
 
-func (d *Dispatch) queueRecipientRetry(ctx context.Context, task Task, account int64, runID, text string, cause error) {
-	if err := d.insertPendingNotificationFor(ctx, task, account, runID, text, time.Now().UTC(), "failed", cause.Error()); err != nil {
+func (d *Dispatch) queueRecipientRetry(ctx context.Context, task Task, account int64, runID, text string, buttons []NoticeButton, cause error) {
+	if err := d.insertPendingNotificationFor(ctx, task, account, runID, text, buttons, time.Now().UTC(), "failed", cause.Error()); err != nil {
 		slog.Warn("persist failed Telegram recipient notification", "task", task.ID, "run", runID, "account", account, "err", err)
 	}
 }
@@ -104,20 +105,20 @@ func permanent(err error) bool {
 }
 
 // insertPendingNotification queues a push for the sweep: one row per Telegram recipient the
-// task names, so each account is retried alone (spec R4), else one row.
-func (d *Dispatch) insertPendingNotification(ctx context.Context, task Task, runID, body string, notifyAfter time.Time, status, lastErr string) error {
+// task names, so each account is retried alone (spec R4), else one row. Each row keeps buttons.
+func (d *Dispatch) insertPendingNotification(ctx context.Context, task Task, runID, body string, buttons []NoticeButton, notifyAfter time.Time, status, lastErr string) error {
 	recipients := telegramRecipients(task)
 	if len(recipients) == 0 {
-		return d.insertPendingNotificationFor(ctx, task, 0, runID, body, notifyAfter, status, lastErr)
+		return d.insertPendingNotificationFor(ctx, task, 0, runID, body, buttons, notifyAfter, status, lastErr)
 	}
 	var errs []error
 	for _, account := range recipients {
-		errs = append(errs, d.insertPendingNotificationFor(ctx, task, account, runID, body, notifyAfter, status, lastErr))
+		errs = append(errs, d.insertPendingNotificationFor(ctx, task, account, runID, body, buttons, notifyAfter, status, lastErr))
 	}
 	return errors.Join(errs...)
 }
 
-func (d *Dispatch) insertPendingNotificationFor(ctx context.Context, task Task, telegramUserID int64, runID, body string, notifyAfter time.Time, status, lastErr string) error {
+func (d *Dispatch) insertPendingNotificationFor(ctx context.Context, task Task, telegramUserID int64, runID, body string, buttons []NoticeButton, notifyAfter time.Time, status, lastErr string) error {
 	if d.deps.NotificationStore == nil {
 		return nil
 	}
@@ -130,6 +131,7 @@ func (d *Dispatch) insertPendingNotificationFor(ctx context.Context, task Task, 
 		Status:         status,
 		IdentityID:     task.IdentityID,
 		TelegramUserID: telegramUserID,
+		Buttons:        buttons,
 	})
 	return err
 }

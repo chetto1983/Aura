@@ -63,9 +63,11 @@ type Settings struct {
 // defaultSettings is a person who never chose: no criterion, no arm, the starting threshold.
 var defaultSettings = Settings{Threshold: DefaultThreshold}
 
-// SettingsStore reads a person's settings; a person who never chose has the defaults.
+// SettingsStore reads a person's settings, a person who never chose having the defaults, and keeps
+// the threshold their marks tuned.
 type SettingsStore interface {
 	Get(ctx context.Context, identityID string) (Settings, error)
+	SetThreshold(ctx context.Context, identityID string, threshold float64) error
 }
 
 // model is what one tick asks the decision model with: the person's settings and example pool, and
@@ -84,29 +86,31 @@ type model struct {
 	asked             int
 }
 
-// model reads what the tick asks with, and runs the day's tag pass first so its marks are in the
-// pool. A read that fails fails the tick before any mail is judged: a mail asked without the
-// person's criterion or examples would be judged on a guess.
-func (w *Watch) model(ctx context.Context, identityID string, now time.Time) (*model, string, error) {
+// model reads what the tick asks with. It runs the day's tag pass first, so its marks are in the
+// pool and the scored points, then tunes the threshold on those points; both note their outcome in
+// t. A settings or pool read that fails fails the tick before any mail is judged: a mail asked
+// without the person's criterion or examples would be judged on a guess.
+func (w *Watch) model(ctx context.Context, identityID string, now time.Time, t *tally) (*model, error) {
 	if w.Decide == nil {
-		return nil, "", nil
+		return nil, nil
 	}
 	settings := defaultSettings
 	if w.Settings != nil {
 		var err error
 		if settings, err = w.Settings.Get(ctx, identityID); err != nil {
-			return nil, "", err
+			return nil, err
 		}
 	}
-	tags := w.tagPass(ctx, identityID, settings, now)
+	t.tags = w.tagPass(ctx, identityID, settings, now)
 	pool, err := w.Ledger.Pool(ctx, identityID, now.Add(-ledgerKeep))
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
+	settings.Threshold, t.retune = w.retune(ctx, identityID, settings.Threshold, now)
 	return &model{
 		decide: w.Decide, settings: settings, pool: pool, memory: w.Memory, documents: w.Documents,
 		ledger: w.Ledger, identityID: identityID, day: startOfDay(now, w.zone(ctx, identityID)),
-	}, tags, nil
+	}, nil
 }
 
 // startOfDay is the midnight that began now's day in loc.
@@ -175,8 +179,7 @@ func (w *Watch) judgeOne(ctx context.Context, g *Gatherer, mail Mail, m *model) 
 	}
 	p, err := m.ask(ctx, x, mail, row.Text)
 	if errors.Is(err, errCapped) {
-		row.Verdict = VerdictBaselineCap
-		return row, Baseline(x)
+		return cappedRow(row, Baseline(x))
 	}
 	if err != nil {
 		return row, false
@@ -196,6 +199,16 @@ func settled(row Row, alerted bool) (Row, bool) {
 	row.Verdict = VerdictQuiet
 	if alerted {
 		row.Verdict = VerdictAlerted
+	}
+	return row, alerted
+}
+
+// cappedRow is a mail the baseline decided past the day's calls. Its row says whether it alerted, so
+// one it did not alert is an example of "no" (Task 2 m2).
+func cappedRow(row Row, alerted bool) (Row, bool) {
+	row.Verdict = VerdictBaselineCap
+	if alerted {
+		row.Verdict = VerdictBaselineCapAlerted
 	}
 	return row, alerted
 }

@@ -35,7 +35,7 @@ type accountResolver interface {
 //	(true,  nil) = delivered
 //	(false, err) = owns-but-failed (resolve or send error) → caller stops, no siblings
 func (t *Telegram) Deliver(ctx context.Context, identityID, text string) (bool, error) {
-	return t.deliver(ctx, identityID, "", text)
+	return t.deliver(ctx, identityID, "", text, nil)
 }
 
 // DeliverConversation pushes only when conversationID is the deterministic Telegram
@@ -46,10 +46,10 @@ func (t *Telegram) DeliverConversation(ctx context.Context, identityID, conversa
 	if conversationID == "" {
 		return false, nil
 	}
-	return t.deliver(ctx, identityID, conversationID, text)
+	return t.deliver(ctx, identityID, conversationID, text, nil)
 }
 
-func (t *Telegram) deliver(ctx context.Context, identityID, requiredConversationID, text string) (bool, error) {
+func (t *Telegram) deliver(ctx context.Context, identityID, requiredConversationID, text string, markup *tele.ReplyMarkup) (bool, error) {
 	sender, resolver, ok := t.pushSeams()
 	if !ok {
 		return false, nil
@@ -61,7 +61,7 @@ func (t *Telegram) deliver(ctx context.Context, identityID, requiredConversation
 	if !found {
 		return false, nil // not my user → try next channel
 	}
-	if err := t.sendText(ctx, sender, acct.TelegramUserID, text); err != nil {
+	if err := t.sendText(ctx, sender, acct.TelegramUserID, text, markup); err != nil {
 		return false, err
 	}
 	return true, nil
@@ -89,8 +89,9 @@ func (t *Telegram) pushSeams() (botSender, accountResolver, bool) {
 //
 // No parse mode, so nothing in the text is markup, and no link preview: a push can quote a mail's
 // subject, and a preview would make Telegram fetch a URL its sender chose (spec
-// 2026-10-31-mail-calendar-watch-design.md §5.6).
-func (t *Telegram) sendText(ctx context.Context, sender botSender, telegramUserID int64, text string) error {
+// 2026-10-31-mail-calendar-watch-design.md §5.6). A markup, when there is one, goes on the last
+// part, under the whole text.
+func (t *Telegram) sendText(ctx context.Context, sender botSender, telegramUserID int64, text string, markup *tele.ReplyMarkup) error {
 	chunks := splitTelegramText(text, telegramTextCap)
 	if len(chunks) == 0 {
 		chunks = []string{text}
@@ -101,7 +102,11 @@ func (t *Telegram) sendText(ctx context.Context, sender botSender, telegramUserI
 				return fmt.Errorf("telegram deliver: pacing chunk %d/%d to %d: %w", i+1, len(chunks), telegramUserID, err)
 			}
 		}
-		if _, err := sender.Send(tele.ChatID(telegramUserID), chunk, &tele.SendOptions{DisableWebPagePreview: true}); err != nil {
+		opts := &tele.SendOptions{DisableWebPagePreview: true}
+		if i == len(chunks)-1 {
+			opts.ReplyMarkup = markup
+		}
+		if _, err := sender.Send(tele.ChatID(telegramUserID), chunk, opts); err != nil {
 			// Stop at the first failure rather than pushing the remainder: the chat has
 			// already received chunks 1..i, and continuing past a rate-limit rejection
 			// only deepens the hole. The caller's retry re-sends the WHOLE text, so a

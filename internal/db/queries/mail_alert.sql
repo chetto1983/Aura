@@ -5,9 +5,10 @@ SELECT account, message_id
 FROM aura.mail_alert_ledger
 WHERE identity_id = @identity_id AND message_id = ANY(@message_ids::text[]) AND verdict <> 'unjudged';
 
--- name: RecordMailAlertRow :exec
+-- name: RecordMailAlertRow :one
 -- A settled verdict is never rewritten, so marking the inbox seen again leaves an alerted mail
--- alerted. Only an unjudged row takes the new verdict.
+-- alerted. Only an unjudged row takes the new verdict. The row's ref comes back only when this
+-- write landed: no row means another tick settled the mail first.
 INSERT INTO aura.mail_alert_ledger (
     identity_id, account, message_id, received_at, verdict, probability, threshold, reason,
     from_address, subject, lead
@@ -20,7 +21,8 @@ ON CONFLICT (identity_id, account, message_id) DO UPDATE SET
     probability = EXCLUDED.probability, threshold = EXCLUDED.threshold, reason = EXCLUDED.reason,
     from_address = EXCLUDED.from_address, subject = EXCLUDED.subject, lead = EXCLUDED.lead,
     judged_at = now()
-WHERE aura.mail_alert_ledger.verdict = 'unjudged';
+WHERE aura.mail_alert_ledger.verdict = 'unjudged'
+RETURNING ref;
 
 -- name: PruneMailAlertLedger :exec
 DELETE FROM aura.mail_alert_ledger WHERE identity_id = @identity_id AND received_at < @before;
@@ -86,3 +88,24 @@ ON CONFLICT (identity_id) DO UPDATE SET tags_read_at = now();
 -- A mail no tick could judge while it was in the two days is settled as dropped.
 UPDATE aura.mail_alert_ledger SET verdict = 'dropped', judged_at = now()
 WHERE identity_id = @identity_id AND verdict = 'unjudged' AND received_at < @before;
+
+-- name: AnswerMailAlert :execrows
+-- The person's answer on one of their alerts; the last press wins. No row means the ref is not an
+-- alert of theirs: RLS and the identity both keep another person's row out of reach.
+UPDATE aura.mail_alert_ledger SET feedback = @feedback
+WHERE identity_id = @identity_id AND ref = @ref AND verdict IN ('alerted', 'baseline_cap_alerted');
+
+-- name: MailAlertScored :many
+-- The points the threshold is tuned on: mail the model gave a probability, received since @since,
+-- that the person marked by an answer or the avviso tag.
+SELECT probability::double precision AS probability, tagged, feedback
+FROM aura.mail_alert_ledger
+WHERE identity_id = @identity_id AND received_at >= @since AND probability IS NOT NULL
+  AND (feedback IS NOT NULL OR tagged);
+
+-- name: SetMailAlertThreshold :exec
+-- The threshold the person's marks tuned, creating their settings row with its defaults if they
+-- never chose.
+INSERT INTO aura.mail_alert_settings (identity_id, threshold)
+VALUES (@identity_id, @threshold)
+ON CONFLICT (identity_id) DO UPDATE SET threshold = EXCLUDED.threshold, updated_at = now();

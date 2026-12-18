@@ -23,6 +23,9 @@ type DispatchDeps struct {
 	// ChannelDeliverer projects stdout to its exact origin conversation and explicit
 	// telegram to the linked identity. The composition root adapts the channel registry.
 	ChannelDeliverer ChannelDeliverer
+	// ButtonDeliverer shows a told notice's answer buttons on Telegram. Nil, or a channel that does not
+	// own the account, sends the text alone.
+	ButtonDeliverer ButtonDeliverer
 	// ConversationRecorder writes a finished run's outcome back into the conversation
 	// the task was scheduled from. It is the cron-LOCAL consumer-declared interface the
 	// composition root adapts *conversations.Store onto, mirroring ChannelDeliverer —

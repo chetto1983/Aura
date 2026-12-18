@@ -26,6 +26,13 @@ type ChannelDeliverer interface {
 	DeliverToTelegramAccount(ctx context.Context, identityID string, telegramUserID int64, text string) (delivered bool, err error)
 }
 
+// ButtonDeliverer pushes a notice with its answer buttons to one Telegram account, 0 the one the
+// identity was seen on last, with ChannelDeliverer's tri-state contract. The composition root adapts
+// the channel registry onto it.
+type ButtonDeliverer interface {
+	DeliverButtons(ctx context.Context, identityID string, telegramUserID int64, text string, buttons []NoticeButton) (delivered bool, err error)
+}
+
 // originGate decides whether a notification keyed on
 // (identityID, conversationID, notifyRoute)
 // should prefer the origin channel over the per-task Notifier route. It is the
@@ -75,21 +82,22 @@ func originPreferring(route string) bool {
 // keyed on task.IdentityID) and returns handled=true WITHOUT calling Notifier
 // (Pitfall 3 — the owns-but-failed branch must never fall back to a sibling route),
 // together with the channel's error so the conversation can say it was not delivered.
-// A permanent failure queues nothing: no retry can deliver it (spec R5).
-func (d *Dispatch) deliverToOrigin(ctx context.Context, task Task, runID, text string) (handled bool, undelivered error) {
+// A permanent failure queues nothing: no retry can deliver it (spec R5). A queued row keeps the
+// notice's buttons.
+func (d *Dispatch) deliverToOrigin(ctx context.Context, task Task, runID, text string, buttons []NoticeButton) (handled bool, undelivered error) {
 	if !d.originGate(task.IdentityID, task.OriginConversationID, task.NotifyRoute) {
 		return false, nil
 	}
 	if recipients := telegramRecipients(task); len(recipients) > 0 {
-		return d.deliverToRecipients(ctx, task, recipients, runID, text)
+		return d.deliverToRecipients(ctx, task, recipients, runID, text, buttons)
 	}
-	delivered, err := d.pushToOrigin(ctx, task, text)
+	delivered, err := d.pushToOrigin(ctx, task, text, buttons)
 	if err != nil {
 		// owns-but-failed → queue a failed pending row (the Step-2 sweep re-attempts
 		// the SAME channel, keyed on the persisted identity by 20-04) and stop. Do NOT
 		// fall back to Notifier — that would double-deliver if the channel push half-landed.
 		if !permanent(err) {
-			if perr := d.insertPendingNotification(ctx, task, runID, text, time.Now().UTC(), "failed", err.Error()); perr != nil {
+			if perr := d.insertPendingNotification(ctx, task, runID, text, buttons, time.Now().UTC(), "failed", err.Error()); perr != nil {
 				slog.Warn("persist failed origin-channel notification", "task", task.ID, "run", runID, "err", perr)
 			}
 		}
@@ -99,12 +107,29 @@ func (d *Dispatch) deliverToOrigin(ctx context.Context, task Task, runID, text s
 }
 
 // pushToOrigin pushes to the identity's Telegram account seen last, or into the task's
-// conversation on the channel it lives on.
-func (d *Dispatch) pushToOrigin(ctx context.Context, task Task, text string) (bool, error) {
+// conversation on the channel it lives on, which shows no buttons.
+func (d *Dispatch) pushToOrigin(ctx context.Context, task Task, text string, buttons []NoticeButton) (bool, error) {
 	if task.NotifyRoute == string(RouteTelegram) {
-		return d.deps.ChannelDeliverer.DeliverToIdentity(ctx, task.IdentityID, text)
+		return d.pushTelegram(ctx, task.IdentityID, 0, text, buttons)
 	}
 	return d.deps.ChannelDeliverer.DeliverToConversation(ctx, task.IdentityID, task.OriginConversationID, text)
+}
+
+// pushTelegram pushes text to one Telegram account, 0 the one the identity was seen on last, with
+// its buttons when there are any and a channel shows them for that account. A ButtonDeliverer that
+// does not own the account leaves the text to the plain push, so a notice is never lost for its
+// buttons.
+func (d *Dispatch) pushTelegram(ctx context.Context, identityID string, account int64, text string, buttons []NoticeButton) (bool, error) {
+	if len(buttons) > 0 && d.deps.ButtonDeliverer != nil {
+		delivered, err := d.deps.ButtonDeliverer.DeliverButtons(ctx, identityID, account, text, buttons)
+		if delivered || err != nil {
+			return delivered, err
+		}
+	}
+	if account == 0 {
+		return d.deps.ChannelDeliverer.DeliverToIdentity(ctx, identityID, text)
+	}
+	return d.deps.ChannelDeliverer.DeliverToTelegramAccount(ctx, identityID, account, text)
 }
 
 // sweepOutcome is the disposition of a swept row routed through the origin channel.
@@ -128,8 +153,8 @@ const (
 // task at sweep time — the row carries the 0014 identity_id). Unlike the live path it
 // never inserts a new pending row: the row already exists, so owns-but-failed returns
 // sweepKeep and the caller marks the existing row failed for the next sweep. A Telegram
-// row that names an account goes to that account only. The error is the channel's, for
-// the row's last_error.
+// row that names an account goes to that account only, and with the buttons it kept. The error is
+// the channel's, for the row's last_error.
 func (d *Dispatch) deliverSweptRow(ctx context.Context, n PendingNotification) (sweepOutcome, error) {
 	if !d.originGate(n.IdentityID, n.OriginConversationID, n.NotifyRoute) {
 		return sweepFallback, nil
@@ -137,10 +162,8 @@ func (d *Dispatch) deliverSweptRow(ctx context.Context, n PendingNotification) (
 	var delivered bool
 	var err error
 	switch {
-	case n.NotifyRoute == string(RouteTelegram) && n.TelegramUserID != 0:
-		delivered, err = d.deps.ChannelDeliverer.DeliverToTelegramAccount(ctx, n.IdentityID, n.TelegramUserID, n.Body)
 	case n.NotifyRoute == string(RouteTelegram):
-		delivered, err = d.deps.ChannelDeliverer.DeliverToIdentity(ctx, n.IdentityID, n.Body)
+		delivered, err = d.pushTelegram(ctx, n.IdentityID, n.TelegramUserID, n.Body, n.Buttons)
 	default:
 		delivered, err = d.deps.ChannelDeliverer.DeliverToConversation(ctx, n.IdentityID, n.OriginConversationID, n.Body)
 	}

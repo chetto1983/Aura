@@ -34,6 +34,9 @@ type Querier interface {
 	// (migration 0161), and unpriced_turns counts those rows so a reader never shows the
 	// priced sum as the whole day's.
 	AggregateCacheMetricsSince(ctx context.Context, since pgtype.Timestamptz) (AggregateCacheMetricsSinceRow, error)
+	// The person's answer on one of their alerts; the last press wins. No row means the ref is not an
+	// alert of theirs: RLS and the identity both keep another person's row out of reach.
+	AnswerMailAlert(ctx context.Context, arg AnswerMailAlertParams) (int64, error)
 	// What the host updater waits on before it restarts Aura on its own, system-wide half: the
 	// newest tool event and job heartbeat, and the work in flight right now. Neither table
 	// carries row security (the gateway reconciler reads tool_invocations the same way).
@@ -445,7 +448,7 @@ type Querier interface {
 	InsertPausedState(ctx context.Context, arg InsertPausedStateParams) error
 	// Exactly one of run_id / steer_queue_id owns the row (migration 0109). Route and
 	// identity are mandatory snapshots; cron.Store mirrors all three invariants before the
-	// round trip.
+	// round trip. buttons is NULL for a notice that offers none (migration 0179).
 	InsertPendingNotification(ctx context.Context, arg InsertPendingNotificationParams) (AuraPendingNotifications, error)
 	InsertRun(ctx context.Context, arg InsertRunParams) (AuraAgentJobRuns, error)
 	InsertSkillAudit(ctx context.Context, arg InsertSkillAuditParams) (AuraSkillAudit, error)
@@ -708,6 +711,9 @@ type Querier interface {
 	LookupRecoveryByEmail(ctx context.Context, email string) (LookupRecoveryByEmailRow, error)
 	// The rows whose text was read, received since @since, with what marks them: the example pool.
 	MailAlertPool(ctx context.Context, arg MailAlertPoolParams) ([]MailAlertPoolRow, error)
+	// The points the threshold is tuned on: mail the model gave a probability, received since @since,
+	// that the person marked by an answer or the avviso tag.
+	MailAlertScored(ctx context.Context, arg MailAlertScoredParams) ([]MailAlertScoredRow, error)
 	MarkAbandonedMessageDraftDispatchesUncertain(ctx context.Context, arg MarkAbandonedMessageDraftDispatchesUncertainParams) ([]pgtype.UUID, error)
 	MarkAssetDeleted(ctx context.Context, arg MarkAssetDeletedParams) (AuraAssets, error)
 	// The conditional UPDATE is the claim-before-push idempotency key for one complete
@@ -828,8 +834,9 @@ type Querier interface {
 	// a repeat is a zero-row update, as SetConversationTitleIfNull's is.
 	RecordConversationTurnTeacherLabel(ctx context.Context, arg RecordConversationTurnTeacherLabelParams) (int64, error)
 	// A settled verdict is never rewritten, so marking the inbox seen again leaves an alerted mail
-	// alerted. Only an unjudged row takes the new verdict.
-	RecordMailAlertRow(ctx context.Context, arg RecordMailAlertRowParams) error
+	// alerted. Only an unjudged row takes the new verdict. The row's ref comes back only when this
+	// write landed: no row means another tick settled the mail first.
+	RecordMailAlertRow(ctx context.Context, arg RecordMailAlertRowParams) (pgtype.Int8, error)
 	// The decision model's last failure on an account, a class with no text. The time stays the first
 	// failure's until an answer clears it, so the cockpit can say since when the model has not answered.
 	RecordPIMWatchDecideFailure(ctx context.Context, arg RecordPIMWatchDecideFailureParams) error
@@ -928,6 +935,9 @@ type Querier interface {
 	SetGatewayToolPolicy(ctx context.Context, arg SetGatewayToolPolicyParams) error
 	// The person's own criterion, creating their settings row with its defaults if they never chose.
 	SetMailAlertSentence(ctx context.Context, arg SetMailAlertSentenceParams) error
+	// The threshold the person's marks tuned, creating their settings row with its defaults if they
+	// never chose.
+	SetMailAlertThreshold(ctx context.Context, arg SetMailAlertThresholdParams) error
 	// The person's consent for the hosted decision model, kept apart from the cursors so that turning the
 	// watch off and on does not take it back.
 	SetPIMWatchCloudDecide(ctx context.Context, arg SetPIMWatchCloudDecideParams) error

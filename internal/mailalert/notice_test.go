@@ -2,6 +2,7 @@ package mailalert
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -92,5 +93,64 @@ func TestTickTellsTheAgeInTheIdentitysZone(t *testing.T) {
 	out, err := w.Tick(context.Background(), tickOwner)
 	if err != nil || !strings.HasSuffix(out.Notice, "arrivata alle 12:00") {
 		t.Fatalf("notice %q, err %v", out.Notice, err)
+	}
+}
+
+// One alert carries "Utile" and "Non utile"; several are numbered, each with its own pair, and the
+// alerts past the ten shown get none.
+func TestNoticeOffersAnAnswerOnEachAlert(t *testing.T) {
+	now := fixedNow()
+	one := []alert{{kind: "gmail", ref: 41, row: Row{Received: now, Reason: "r", Text: Text{From: "Bob", Subject: "S"}}}}
+	if got := notice(one, now, time.UTC); got != "📬 Gmail · Bob — S\nr" {
+		t.Fatalf("one alert is not numbered: %q", got)
+	}
+	want := []Button{{Text: "Utile", Data: "ma|41|y"}, {Text: "Non utile", Data: "ma|41|n"}}
+	if got := answers(one); !slices.Equal(got, want) {
+		t.Fatalf("buttons %+v, want %+v", got, want)
+	}
+	var many []alert
+	for i := range 12 {
+		many = append(many, alert{kind: "imap", ref: int64(100 + i), row: Row{Received: now, Text: Text{From: "P" + strconv.Itoa(i)}}})
+	}
+	got := notice(many, now, time.UTC)
+	if !strings.HasPrefix(got, "1. 📬 IMAP · P0 — ") || !strings.Contains(got, "\n\n10. 📬 IMAP · P9 — ") || strings.Contains(got, "11.") {
+		t.Fatalf("notice %q", got)
+	}
+	buttons := answers(many)
+	if len(buttons) != 20 || buttons[0] != (Button{Text: "1 utile", Data: "ma|100|y"}) ||
+		buttons[19] != (Button{Text: "10 non utile", Data: "ma|109|n"}) {
+		t.Fatalf("buttons %+v", buttons)
+	}
+}
+
+// The tick offers the answers of the alerts it told, with the refs their rows were written under.
+func TestTickOffersTheAnswersOfItsAlerts(t *testing.T) {
+	now := fixedNow()
+	g := tickWorld(now, row("1", "a1", "bob@x.it", now.Add(-2*time.Minute)), row("2", "a1", "eve@y.it", now.Add(-3*time.Minute)))
+	ledger := newFakeLedger()
+	out := tick(t, tickWatch(g, &fakeCRM{}, ledger, now))
+	ref := ledger.refs[Key{Account: "a1", MessageID: "1"}]
+	want := []Button{{Text: "Utile", Data: AnswerData(ref, true)}, {Text: "Non utile", Data: AnswerData(ref, false)}}
+	if ref == 0 || !slices.Equal(out.Buttons, want) {
+		t.Fatalf("buttons %+v, want %+v (ref %d)", out.Buttons, want, ref)
+	}
+	if quiet := tick(t, tickWatch(g, &fakeCRM{}, ledger, now)); quiet.Notice != "" || len(quiet.Buttons) != 0 {
+		t.Fatalf("a quiet tick offers nothing: %+v", quiet)
+	}
+}
+
+// A mail another tick settled between this tick's read and its write was told by that tick: this
+// one neither tells it again nor offers its answer (the two ticks racing of Task 2's report).
+func TestTickTellsOnlyTheAlertsItWrote(t *testing.T) {
+	now := fixedNow()
+	g := tickWorld(now, row("1", "a1", "bob@x.it", now.Add(-2*time.Minute)), row("3", "a1", "bob@x.it", now.Add(-3*time.Minute)))
+	ledger := newFakeLedger()
+	ledger.settledFirst = []Row{{Account: "a1", MessageID: "1", Received: now.Add(-2 * time.Minute), Verdict: VerdictAlerted}}
+	out := tick(t, tickWatch(g, &fakeCRM{}, ledger, now))
+	if strings.Contains(out.Notice, "Offerta 1") || !strings.HasPrefix(out.Notice, "📬 Gmail · Bob Rossi <bob@x.it> — Offerta 3\n") {
+		t.Fatalf("notice %q", out.Notice)
+	}
+	if ref := ledger.refs[Key{Account: "a1", MessageID: "3"}]; len(out.Buttons) != 2 || out.Buttons[0].Data != AnswerData(ref, true) {
+		t.Fatalf("buttons %+v", out.Buttons)
 	}
 }

@@ -48,9 +48,11 @@ func (d *tickDecider) decide(ctx context.Context, state string, q decide.Questio
 }
 
 type fakeSettings struct {
-	s     Settings
-	err   error
-	reads int
+	s      Settings
+	err    error
+	reads  int
+	set    []float64
+	setErr error
 }
 
 func (f *fakeSettings) Get(_ context.Context, identityID string) (Settings, error) {
@@ -59,6 +61,18 @@ func (f *fakeSettings) Get(_ context.Context, identityID string) (Settings, erro
 		return Settings{}, errors.New("another identity's settings")
 	}
 	return f.s, f.err
+}
+
+func (f *fakeSettings) SetThreshold(_ context.Context, identityID string, threshold float64) error {
+	if identityID != tickOwner {
+		return errors.New("another identity's settings")
+	}
+	if f.setErr != nil {
+		return f.setErr
+	}
+	f.set = append(f.set, threshold)
+	f.s.Threshold = threshold
+	return nil
 }
 
 // chosen is the person's settings with the day's tag pass already run.
@@ -263,7 +277,7 @@ func TestCapHandsOverToBaseline(t *testing.T) {
 		}
 		capped := ledger.rows[Key{Account: "a1", MessageID: "3"}]
 		if ledger.verdicts()["1"] != VerdictQuiet || ledger.verdicts()["2"] != VerdictQuiet ||
-			capped.Verdict != VerdictBaselineCap || capped.Probability != nil || capped.Reason != "le hai già scritto" {
+			capped.Verdict != VerdictBaselineCapAlerted || capped.Probability != nil || capped.Reason != "le hai già scritto" {
 			t.Fatalf("%s: verdicts %v, capped %+v", name, ledger.verdicts(), capped)
 		}
 		if !strings.Contains(out.Notice, "Offerta 3") || strings.Contains(out.Notice, "Offerta 1") {
@@ -287,8 +301,8 @@ func TestARouteThatAlwaysFailsStopsAtTheCap(t *testing.T) {
 		t.Fatalf("calls %d, counted %d, want %d", len(d.states), ledger.calls, dailyModelCalls)
 	}
 	for id, v := range ledger.verdicts() {
-		if v != VerdictBaselineCap {
-			t.Fatalf("mail %s is %s past the cap: %v", id, v, ledger.verdicts())
+		if want := map[bool]Verdict{true: VerdictBaselineCapAlerted, false: VerdictBaselineCap}[id != "2"]; v != want {
+			t.Fatalf("mail %s is %s past the cap, want %s: %v", id, v, want, ledger.verdicts())
 		}
 	}
 }

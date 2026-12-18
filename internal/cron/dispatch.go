@@ -59,6 +59,15 @@ type Job struct {
 	// returned summary to the ledger (dispatch_tell.go). A failed run reports its failure
 	// instead. A handler that never calls it notifies and records its summary.
 	Tell func(notice, record string)
+	// Offer sets the answer buttons that go out with the told notice on a channel that shows them
+	// (deliver.go). Nil outside the dispatcher.
+	Offer func(buttons []NoticeButton)
+}
+
+// NoticeButton is an answer a told notice offers: its label, and the data its press carries back.
+type NoticeButton struct {
+	Text string `json:"text"`
+	Data string `json:"data"`
 }
 
 // Handler is the per-kind unit of work the dispatcher routes to. Run returns the
@@ -199,7 +208,7 @@ func (d *Dispatch) Dispatch(ctx context.Context, task Task, c *Claim) (err error
 	if !ok {
 		err := fmt.Errorf("no handler for kind %q", task.Kind)
 		d.complete(ctx, task, c.RunID, "failed", "", err)
-		_ = d.notify(ctx, task, c.RunID, "", err)
+		_ = d.notify(ctx, task, c.RunID, "", nil, err)
 		return err
 	}
 
@@ -207,14 +216,14 @@ func (d *Dispatch) Dispatch(ctx context.Context, task Task, c *Claim) (err error
 	if maxDuration <= 0 {
 		err := fmt.Errorf("handler for kind %q has invalid max duration %s", task.Kind, maxDuration)
 		d.complete(ctx, task, c.RunID, "failed", "", err)
-		_ = d.notify(ctx, task, c.RunID, "", err)
+		_ = d.notify(ctx, task, c.RunID, "", nil, err)
 		return err
 	}
 	runCtx, cancel := context.WithTimeout(ctx, maxDuration)
 	defer cancel()
 	task = d.homeTask(ctx, task)
 	var told toldText
-	job := Job{TaskID: task.ID, Payload: task.Payload, StepBudget: task.StepBudget, RunID: c.RunID, MissedSince: c.MissedSince, OriginConversationID: task.OriginConversationID, Tell: told.tell}
+	job := Job{TaskID: task.ID, Payload: task.Payload, StepBudget: task.StepBudget, RunID: c.RunID, MissedSince: c.MissedSince, OriginConversationID: task.OriginConversationID, Tell: told.tell, Offer: told.offer}
 	summary, runErr := h.Run(runCtx, job)
 
 	status := "completed"
@@ -227,7 +236,7 @@ func (d *Dispatch) Dispatch(ctx context.Context, task Task, c *Claim) (err error
 	}
 	reported := d.recordOutcome(ctx, task, runErr)
 	notice, record := told.texts(task, summary)
-	undelivered := d.notify(ctx, task, c.RunID, notice, reported)
+	undelivered := d.notify(ctx, task, c.RunID, notice, told.offered(reported), reported)
 	d.recordToOrigin(ctx, task, record, reported, undelivered)
 	return runErr
 }
@@ -354,9 +363,10 @@ func (d *Dispatch) complete(ctx context.Context, task Task, runID, status, summa
 // RISKY/DESTRUCTIVE task rides the same route as an immediate alert (D-27). A
 // non-destructive, non-immediate notification inside quiet hours is deferred —
 // skipped this tick (D-23); a reminder still fires (its delivery IS the task, not an
-// advisory notification). It returns the error of a push that failed now and was queued
-// for the bounded retry, and nil when the push was delivered, deferred or not wanted.
-func (d *Dispatch) notify(ctx context.Context, task Task, runID, summary string, runErr error) error {
+// advisory notification). buttons go with the text where a channel shows them, and a deferred
+// or queued push keeps them (deliver.go). It returns the error of a push that failed now and was
+// queued for the bounded retry, and nil when the push was delivered, deferred or not wanted.
+func (d *Dispatch) notify(ctx context.Context, task Task, runID, summary string, buttons []NoticeButton, runErr error) error {
 	if task.NotifyRoute == string(RouteNone) {
 		return nil
 	}
@@ -382,7 +392,7 @@ func (d *Dispatch) notify(ctx context.Context, task Task, runID, summary string,
 		if end, ok := d.deferredUntil(task); ok {
 			notifyAfter = end
 		}
-		if err := d.insertPendingNotification(ctx, task, runID, text, notifyAfter, "pending", ""); err != nil {
+		if err := d.insertPendingNotification(ctx, task, runID, text, buttons, notifyAfter, "pending", ""); err != nil {
 			slog.Warn("persist deferred scheduler notification", "task", task.ID, "run", runID, "err", err)
 		}
 		slog.Info("notification deferred to quiet-hours window end", "task", task.ID)
@@ -392,13 +402,13 @@ func (d *Dispatch) notify(ctx context.Context, task Task, runID, summary string,
 	// in that DM. deliverToOrigin returns true when delivery is the channel's concern
 	// (delivered, or owns-but-failed-and-queued) — only fall through to the per-task
 	// route when the explicit route is not a channel projection.
-	if handled, undelivered := d.deliverToOrigin(ctx, task, runID, text); handled {
+	if handled, undelivered := d.deliverToOrigin(ctx, task, runID, text, buttons); handled {
 		return undelivered
 	}
 	err := d.deps.Notifier.Notify(ctx, NotifyRoute(task.NotifyRoute), text)
 	if err != nil {
 		slog.Warn("dispatch notify undelivered (bound-retry on a later tick)", "task", task.ID, "err", err)
-		if perr := d.insertPendingNotification(ctx, task, runID, text, time.Now().UTC(), "failed", err.Error()); perr != nil {
+		if perr := d.insertPendingNotification(ctx, task, runID, text, buttons, time.Now().UTC(), "failed", err.Error()); perr != nil {
 			slog.Warn("persist failed scheduler notification", "task", task.ID, "run", runID, "err", perr)
 		}
 	}

@@ -119,11 +119,11 @@ func (d *Dispatch) tellUpgrade(ctx context.Context, task Task) error {
 func (d *Dispatch) pushUpgradeNotice(ctx context.Context, task Task, text string) (retry bool, undelivered error) {
 	if d.originGate(task.IdentityID, task.OriginConversationID, task.NotifyRoute) {
 		if recipients := telegramRecipients(task); len(recipients) > 0 {
-			pushed := d.pushToEachRecipient(ctx, task, recipients, text)
+			pushed := d.pushToEachRecipient(ctx, task, recipients, text, nil)
 			if len(pushed.unowned) < len(recipients) {
 				return pushed.landed == 0 && pushed.retryable(), pushed.misses()
 			}
-		} else if delivered, err := d.pushToOrigin(ctx, task, text); delivered || err != nil {
+		} else if delivered, err := d.pushToOrigin(ctx, task, text, nil); delivered || err != nil {
 			return err != nil && !permanent(err), err
 		}
 	}

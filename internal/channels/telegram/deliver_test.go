@@ -138,7 +138,7 @@ func TestAPushIsPlainTextWithNoLinkPreview(t *testing.T) {
 	bot := &sendRecorder{}
 	tg := NewChannel(Deps{Offline: true})
 	subject := "*urgent* [click](http://evil.example)"
-	if err := tg.sendText(t.Context(), bot, 4242, subject); err != nil {
+	if err := tg.sendText(t.Context(), bot, 4242, subject, nil); err != nil {
 		t.Fatalf("sendText: %v", err)
 	}
 	got := bot.recorded()

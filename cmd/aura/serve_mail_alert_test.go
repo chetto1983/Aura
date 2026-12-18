@@ -116,6 +116,11 @@ func (f *fakeAlertSettings) Get(context.Context, string) (mailalert.Settings, er
 	return f.got, nil
 }
 
+func (f *fakeAlertSettings) SetThreshold(_ context.Context, _ string, threshold float64) error {
+	f.got.Threshold = threshold
+	return nil
+}
+
 func (f *fakeAlertSettings) SetSentence(_ context.Context, identityID, sentence string) error {
 	if identityID != alertOwner {
 		return fmt.Errorf("set the sentence of %s", identityID)

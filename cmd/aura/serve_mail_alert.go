@@ -81,6 +81,14 @@ func newMailAlertWatch(chat *chatEnv) *mailalert.Watch {
 	}
 }
 
+// mailAlertAnswers keeps the answers pressed on an alert on Telegram, nil without a database.
+func mailAlertAnswers(chat *chatEnv) *mailalert.Store {
+	if chat.pool == nil {
+		return nil
+	}
+	return mailalert.NewStore(chat.pool)
+}
+
 // mailAlertHandler is the tick's handler: the watch with the person's settings, the `memory` mount
 // and the document library as its arms, and the decision route read per tick. Without a database
 // it answers each tick with an error.

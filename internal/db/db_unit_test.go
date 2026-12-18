@@ -422,8 +422,9 @@ func TestMigrationHeadMatchesEmbeddedCatalog(t *testing.T) {
 	// 0176 remembers the accounts the mail alerts know, so a new one's backlog is settled, not alerted.
 	// 0177 stamps when the mail alerts last read the person's avviso tags, at most once a day.
 	// 0178 counts the mail alerts' decision calls of the person's day, answered or not.
-	if head != 178 {
-		t.Fatalf("MigrationHead=%d, want embedded head 178", head)
+	// 0179 keeps the person's answer on an alert, a short ref per ledger row, and a notice's buttons.
+	if head != 179 {
+		t.Fatalf("MigrationHead=%d, want embedded head 179", head)
 	}
 }
 

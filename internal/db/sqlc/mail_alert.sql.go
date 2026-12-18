@@ -11,6 +11,27 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const answerMailAlert = `-- name: AnswerMailAlert :execrows
+UPDATE aura.mail_alert_ledger SET feedback = $1
+WHERE identity_id = $2 AND ref = $3 AND verdict IN ('alerted', 'baseline_cap_alerted')
+`
+
+type AnswerMailAlertParams struct {
+	Feedback   pgtype.Text `json:"feedback"`
+	IdentityID pgtype.UUID `json:"identity_id"`
+	Ref        pgtype.Int8 `json:"ref"`
+}
+
+// The person's answer on one of their alerts; the last press wins. No row means the ref is not an
+// alert of theirs: RLS and the identity both keep another person's row out of reach.
+func (q *Queries) AnswerMailAlert(ctx context.Context, arg AnswerMailAlertParams) (int64, error) {
+	result, err := q.db.Exec(ctx, answerMailAlert, arg.Feedback, arg.IdentityID, arg.Ref)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const dropMailAlertUnjudged = `-- name: DropMailAlertUnjudged :execrows
 UPDATE aura.mail_alert_ledger SET verdict = 'dropped', judged_at = now()
 WHERE identity_id = $1 AND verdict = 'unjudged' AND received_at < $2
@@ -140,6 +161,46 @@ func (q *Queries) MailAlertPool(ctx context.Context, arg MailAlertPoolParams) ([
 	return items, nil
 }
 
+const mailAlertScored = `-- name: MailAlertScored :many
+SELECT probability::double precision AS probability, tagged, feedback
+FROM aura.mail_alert_ledger
+WHERE identity_id = $1 AND received_at >= $2 AND probability IS NOT NULL
+  AND (feedback IS NOT NULL OR tagged)
+`
+
+type MailAlertScoredParams struct {
+	IdentityID pgtype.UUID        `json:"identity_id"`
+	Since      pgtype.Timestamptz `json:"since"`
+}
+
+type MailAlertScoredRow struct {
+	Probability float64     `json:"probability"`
+	Tagged      bool        `json:"tagged"`
+	Feedback    pgtype.Text `json:"feedback"`
+}
+
+// The points the threshold is tuned on: mail the model gave a probability, received since @since,
+// that the person marked by an answer or the avviso tag.
+func (q *Queries) MailAlertScored(ctx context.Context, arg MailAlertScoredParams) ([]MailAlertScoredRow, error) {
+	rows, err := q.db.Query(ctx, mailAlertScored, arg.IdentityID, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MailAlertScoredRow{}
+	for rows.Next() {
+		var i MailAlertScoredRow
+		if err := rows.Scan(&i.Probability, &i.Tagged, &i.Feedback); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const pruneMailAlertLedger = `-- name: PruneMailAlertLedger :exec
 DELETE FROM aura.mail_alert_ledger WHERE identity_id = $1 AND received_at < $2
 `
@@ -154,7 +215,7 @@ func (q *Queries) PruneMailAlertLedger(ctx context.Context, arg PruneMailAlertLe
 	return err
 }
 
-const recordMailAlertRow = `-- name: RecordMailAlertRow :exec
+const recordMailAlertRow = `-- name: RecordMailAlertRow :one
 INSERT INTO aura.mail_alert_ledger (
     identity_id, account, message_id, received_at, verdict, probability, threshold, reason,
     from_address, subject, lead
@@ -168,6 +229,7 @@ ON CONFLICT (identity_id, account, message_id) DO UPDATE SET
     from_address = EXCLUDED.from_address, subject = EXCLUDED.subject, lead = EXCLUDED.lead,
     judged_at = now()
 WHERE aura.mail_alert_ledger.verdict = 'unjudged'
+RETURNING ref
 `
 
 type RecordMailAlertRowParams struct {
@@ -185,9 +247,10 @@ type RecordMailAlertRowParams struct {
 }
 
 // A settled verdict is never rewritten, so marking the inbox seen again leaves an alerted mail
-// alerted. Only an unjudged row takes the new verdict.
-func (q *Queries) RecordMailAlertRow(ctx context.Context, arg RecordMailAlertRowParams) error {
-	_, err := q.db.Exec(ctx, recordMailAlertRow,
+// alerted. Only an unjudged row takes the new verdict. The row's ref comes back only when this
+// write landed: no row means another tick settled the mail first.
+func (q *Queries) RecordMailAlertRow(ctx context.Context, arg RecordMailAlertRowParams) (pgtype.Int8, error) {
+	row := q.db.QueryRow(ctx, recordMailAlertRow,
 		arg.IdentityID,
 		arg.Account,
 		arg.MessageID,
@@ -200,7 +263,9 @@ func (q *Queries) RecordMailAlertRow(ctx context.Context, arg RecordMailAlertRow
 		arg.Subject,
 		arg.Lead,
 	)
-	return err
+	var ref pgtype.Int8
+	err := row.Scan(&ref)
+	return ref, err
 }
 
 const seenMailAlertRows = `-- name: SeenMailAlertRows :many
@@ -255,6 +320,24 @@ type SetMailAlertSentenceParams struct {
 // The person's own criterion, creating their settings row with its defaults if they never chose.
 func (q *Queries) SetMailAlertSentence(ctx context.Context, arg SetMailAlertSentenceParams) error {
 	_, err := q.db.Exec(ctx, setMailAlertSentence, arg.IdentityID, arg.Sentence)
+	return err
+}
+
+const setMailAlertThreshold = `-- name: SetMailAlertThreshold :exec
+INSERT INTO aura.mail_alert_settings (identity_id, threshold)
+VALUES ($1, $2)
+ON CONFLICT (identity_id) DO UPDATE SET threshold = EXCLUDED.threshold, updated_at = now()
+`
+
+type SetMailAlertThresholdParams struct {
+	IdentityID pgtype.UUID `json:"identity_id"`
+	Threshold  float64     `json:"threshold"`
+}
+
+// The threshold the person's marks tuned, creating their settings row with its defaults if they
+// never chose.
+func (q *Queries) SetMailAlertThreshold(ctx context.Context, arg SetMailAlertThresholdParams) error {
+	_, err := q.db.Exec(ctx, setMailAlertThreshold, arg.IdentityID, arg.Threshold)
 	return err
 }
 

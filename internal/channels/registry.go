@@ -253,21 +253,33 @@ func (r *Registry) startedSnapshot() ([]string, map[string]Channel) {
 // DeliverToTelegramAccount pushes to one Telegram account through the started channel that can;
 // with none started it returns (false, nil), so the caller falls back to its route.
 func (r *Registry) DeliverToTelegramAccount(ctx context.Context, identityID string, telegramUserID int64, text string) (bool, error) {
-	d, ok := r.telegramAccountDeliverer()
+	d, ok := firstStarted[TelegramAccountDeliverer](r)
 	if !ok {
 		return false, nil
 	}
 	return d.DeliverToTelegramAccount(ctx, identityID, telegramUserID, text)
 }
 
-func (r *Registry) telegramAccountDeliverer() (TelegramAccountDeliverer, bool) {
+// DeliverButtons pushes a notice with answer buttons through the started channel that can show them;
+// with none it is "not mine", and the caller sends the text alone.
+func (r *Registry) DeliverButtons(ctx context.Context, identityID string, telegramUserID int64, text string, buttons []Button) (bool, error) {
+	d, ok := firstStarted[ButtonDeliverer](r)
+	if !ok {
+		return false, nil
+	}
+	return d.DeliverButtons(ctx, identityID, telegramUserID, text, buttons)
+}
+
+// firstStarted is the first started channel, by name, that has the capability C.
+func firstStarted[C any](r *Registry) (C, bool) {
 	names, snap := r.startedSnapshot()
 	for _, n := range names {
-		if d, ok := snap[n].(TelegramAccountDeliverer); ok {
+		if d, ok := snap[n].(C); ok {
 			return d, true
 		}
 	}
-	return nil, false
+	var none C
+	return none, false
 }
 
 // enabled resolves a channel's enablement: the override wins when it returns

@@ -39,3 +39,17 @@ type ConversationDeliverer interface {
 type TelegramAccountDeliverer interface {
 	DeliverToTelegramAccount(ctx context.Context, identityID string, telegramUserID int64, text string) (delivered bool, err error)
 }
+
+// Button is one answer a pushed notice offers: the label the person sees and the data its press
+// carries back to the channel.
+type Button struct {
+	Text string
+	Data string
+}
+
+// ButtonDeliverer is the Telegram channel's capability to push a notice with answer buttons, to
+// one linked account or, with telegramUserID 0, to the identity's last-seen chat. The tri-state
+// contract is TelegramAccountDeliverer's.
+type ButtonDeliverer interface {
+	DeliverButtons(ctx context.Context, identityID string, telegramUserID int64, text string, buttons []Button) (delivered bool, err error)
+}

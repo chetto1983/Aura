@@ -486,6 +486,7 @@ type AuraMailAlertLedger struct {
 	Tagged      bool               `json:"tagged"`
 	Feedback    pgtype.Text        `json:"feedback"`
 	JudgedAt    pgtype.Timestamptz `json:"judged_at"`
+	Ref         pgtype.Int8        `json:"ref"`
 }
 
 type AuraMailAlertSettings struct {
@@ -660,6 +661,7 @@ type AuraPendingNotifications struct {
 	SteerQueueID pgtype.UUID `json:"steer_queue_id"`
 	// Migration 0145: the one Telegram account a pending push is for; a task with recipients queues one row per account. NULL: the account seen most recently.
 	TelegramUserID pgtype.Int8 `json:"telegram_user_id"`
+	Buttons        []byte      `json:"buttons"`
 }
 
 type AuraPimProviderApp struct {

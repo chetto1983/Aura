@@ -14,11 +14,11 @@ import (
 const insertPendingNotification = `-- name: InsertPendingNotification :one
 INSERT INTO aura.pending_notifications (
     id, run_id, notify_route, body, notify_after, attempts, last_error, status,
-    identity_id, steer_queue_id, telegram_user_id
+    identity_id, steer_queue_id, telegram_user_id, buttons
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 RETURNING id, run_id, notify_route, body, notify_after, attempts, last_error,
-    status, created_at, updated_at, identity_id, steer_queue_id, telegram_user_id
+    status, created_at, updated_at, identity_id, steer_queue_id, telegram_user_id, buttons
 `
 
 type InsertPendingNotificationParams struct {
@@ -33,11 +33,12 @@ type InsertPendingNotificationParams struct {
 	IdentityID     string             `json:"identity_id"`
 	SteerQueueID   pgtype.UUID        `json:"steer_queue_id"`
 	TelegramUserID pgtype.Int8        `json:"telegram_user_id"`
+	Buttons        []byte             `json:"buttons"`
 }
 
 // Exactly one of run_id / steer_queue_id owns the row (migration 0109). Route and
 // identity are mandatory snapshots; cron.Store mirrors all three invariants before the
-// round trip.
+// round trip. buttons is NULL for a notice that offers none (migration 0179).
 func (q *Queries) InsertPendingNotification(ctx context.Context, arg InsertPendingNotificationParams) (AuraPendingNotifications, error) {
 	row := q.db.QueryRow(ctx, insertPendingNotification,
 		arg.ID,
@@ -51,6 +52,7 @@ func (q *Queries) InsertPendingNotification(ctx context.Context, arg InsertPendi
 		arg.IdentityID,
 		arg.SteerQueueID,
 		arg.TelegramUserID,
+		arg.Buttons,
 	)
 	var i AuraPendingNotifications
 	err := row.Scan(
@@ -67,6 +69,7 @@ func (q *Queries) InsertPendingNotification(ctx context.Context, arg InsertPendi
 		&i.IdentityID,
 		&i.SteerQueueID,
 		&i.TelegramUserID,
+		&i.Buttons,
 	)
 	return i, err
 }
@@ -134,7 +137,7 @@ func (q *Queries) MarkNotificationUndeliverable(ctx context.Context, arg MarkNot
 const sweepDueNotifications = `-- name: SweepDueNotifications :many
 SELECT n.id, n.run_id, n.notify_route, n.body, n.notify_after, n.attempts, n.last_error,
     n.status, n.created_at, n.updated_at, n.identity_id, n.steer_queue_id, n.telegram_user_id,
-    COALESCE(t.origin_conversation_id::text, s.conversation_id, '') AS origin_conversation_id
+    n.buttons, COALESCE(t.origin_conversation_id::text, s.conversation_id, '') AS origin_conversation_id
 FROM aura.pending_notifications AS n
 LEFT JOIN aura.agent_job_runs AS r ON r.id = n.run_id
 LEFT JOIN aura.scheduler_tasks AS t ON t.id = r.task_id
@@ -165,6 +168,7 @@ type SweepDueNotificationsRow struct {
 	IdentityID           string             `json:"identity_id"`
 	SteerQueueID         pgtype.UUID        `json:"steer_queue_id"`
 	TelegramUserID       pgtype.Int8        `json:"telegram_user_id"`
+	Buttons              []byte             `json:"buttons"`
 	OriginConversationID string             `json:"origin_conversation_id"`
 }
 
@@ -191,6 +195,7 @@ func (q *Queries) SweepDueNotifications(ctx context.Context, arg SweepDueNotific
 			&i.IdentityID,
 			&i.SteerQueueID,
 			&i.TelegramUserID,
+			&i.Buttons,
 			&i.OriginConversationID,
 		); err != nil {
 			return nil, err

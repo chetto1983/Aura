@@ -90,3 +90,43 @@ func TestRegistryTelegramAccountDelivery(t *testing.T) {
 		t.Fatalf("identity-only calls = %d, want 0", identityOnly.delivers())
 	}
 }
+
+type fakeButtonDeliverer struct {
+	fakeTelegramAccountDeliverer
+	offered [][]Button
+}
+
+func (d *fakeButtonDeliverer) DeliverButtons(_ context.Context, identityID string, telegramUserID int64, _ string, buttons []Button) (bool, error) {
+	d.calls = append(d.calls, fmt.Sprintf("buttons %s %d", identityID, telegramUserID))
+	d.offered = append(d.offered, buttons)
+	return d.delivered, nil
+}
+
+// A notice with answer buttons goes through the started channel that can show them, and with none
+// started it is "not mine" so the caller sends the text alone.
+func TestRegistryButtonDelivery(t *testing.T) {
+	ctx := context.Background()
+	buttons := []Button{{Text: "Utile", Data: "ma|1|y"}}
+	textOnly := NewRegistry()
+	textOnly.Register(&fakeTelegramAccountDeliverer{name: "telegram", delivered: true})
+	if err := textOnly.StartAll(ctx); err != nil {
+		t.Fatalf("StartAll: %v", err)
+	}
+	if ok, err := textOnly.DeliverButtons(ctx, "id-1", 42, "hi", buttons); ok || err != nil {
+		t.Fatalf("no button channel: (%v, %v), want (false, nil)", ok, err)
+	}
+
+	telegram := &fakeButtonDeliverer{name: "telegram", delivered: true}
+	reg := NewRegistry()
+	reg.Register(&fakeDeliverer{name: "a-identity", delivered: true})
+	reg.Register(telegram)
+	if err := reg.StartAll(ctx); err != nil {
+		t.Fatalf("StartAll: %v", err)
+	}
+	if ok, err := reg.DeliverButtons(ctx, "id-1", 0, "hi", buttons); !ok || err != nil {
+		t.Fatalf("buttons = (%v, %v), want (true, nil)", ok, err)
+	}
+	if want := []string{"buttons id-1 0"}; !slices.Equal(telegram.calls, want) || !slices.Equal(telegram.offered[0], buttons) {
+		t.Fatalf("telegram calls = %v offered %v", telegram.calls, telegram.offered)
+	}
+}

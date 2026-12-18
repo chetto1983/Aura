@@ -57,19 +57,31 @@ func (s *Store) Seen(ctx context.Context, identityID string, keys []Key) (map[Ke
 	return seen, nil
 }
 
-// Record writes the rows in one transaction: a tick's verdicts land together or not at all.
-func (s *Store) Record(ctx context.Context, identityID string, rows []Row) error {
+// Record writes the rows in one transaction, a tick's verdicts landing together or not at all, and
+// returns the ref of each row it wrote. A row already settled is left as it is and has none: the
+// upsert returns no row for it, which ends no transaction.
+func (s *Store) Record(ctx context.Context, identityID string, rows []Row) (map[Key]int64, error) {
+	refs := map[Key]int64{}
 	if len(rows) == 0 {
-		return nil
+		return refs, nil
 	}
-	return s.tx(ctx, identityID, func(q *sqlc.Queries, id pgtype.UUID) error {
+	err := s.tx(ctx, identityID, func(q *sqlc.Queries, id pgtype.UUID) error {
 		for _, r := range rows {
-			if err := q.RecordMailAlertRow(ctx, recordParams(id, r)); err != nil {
+			ref, err := q.RecordMailAlertRow(ctx, recordParams(id, r))
+			if errors.Is(err, pgx.ErrNoRows) {
+				continue
+			}
+			if err != nil {
 				return err
 			}
+			refs[r.Key] = ref.Int64
 		}
 		return nil
 	})
+	if err != nil {
+		return nil, err
+	}
+	return refs, nil
 }
 
 // Prune forgets the mail received before before.

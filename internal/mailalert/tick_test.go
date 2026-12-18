@@ -31,12 +31,17 @@ type fakeLedger struct {
 	failLearn  error
 	failPool   error
 	failTake   error
+	failScored error
+	// refs are the refs Postgres would have given the rows written, from 1; settledFirst are rows
+	// another tick settles just before this one writes.
+	refs         map[Key]int64
+	settledFirst []Row
 }
 
 func newFakeLedger() *fakeLedger {
 	return &fakeLedger{
 		rows: map[Key]Row{}, known: map[string]bool{"a1": true, "a2": true},
-		tagged: map[Key]bool{}, feedback: map[Key]string{},
+		tagged: map[Key]bool{}, feedback: map[Key]string{}, refs: map[Key]int64{},
 	}
 }
 
@@ -142,24 +147,52 @@ func (f *fakeLedger) Seen(_ context.Context, identityID string, keys []Key) (map
 	return out, nil
 }
 
-func (f *fakeLedger) Record(ctx context.Context, identityID string, rows []Row) error {
+func (f *fakeLedger) Record(ctx context.Context, identityID string, rows []Row) (map[Key]int64, error) {
 	if identityID != tickOwner {
-		return errors.New("another identity's ledger")
+		return nil, errors.New("another identity's ledger")
 	}
 	if f.failRecord != nil {
-		return f.failRecord
+		return nil, f.failRecord
 	}
 	if err := ctx.Err(); err != nil {
-		return err
+		return nil, err
+	}
+	for _, r := range f.settledFirst {
+		f.rows[r.Key] = r
 	}
 	f.records++
+	written := map[Key]int64{}
 	for _, r := range rows {
 		if old, ok := f.rows[r.Key]; ok && old.Verdict != VerdictUnjudged {
 			continue
 		}
 		f.rows[r.Key] = r
+		if _, ok := f.refs[r.Key]; !ok {
+			f.refs[r.Key] = int64(len(f.refs) + 1)
+		}
+		written[r.Key] = f.refs[r.Key]
 	}
-	return nil
+	return written, nil
+}
+
+// Scored marks as Postgres does: a probability, and an answer, else the tag.
+func (f *fakeLedger) Scored(_ context.Context, identityID string, since time.Time) ([]Scored, error) {
+	if identityID != tickOwner {
+		return nil, errors.New("another identity's ledger")
+	}
+	if f.failScored != nil {
+		return nil, f.failScored
+	}
+	var out []Scored
+	for k, r := range f.rows {
+		if r.Probability == nil || r.Received.Before(since) {
+			continue
+		}
+		if s, ok := scoredPoint(*r.Probability, f.tagged[k], f.feedback[k]); ok {
+			out = append(out, s)
+		}
+	}
+	return out, nil
 }
 
 func (f *fakeLedger) Prune(_ context.Context, _ string, before time.Time) error {

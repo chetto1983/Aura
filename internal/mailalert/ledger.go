@@ -8,17 +8,19 @@ import (
 // Verdict is what a tick decided about one mail.
 type Verdict string
 
-// The verdicts a ledger row holds (migration 0175's CHECK). Seen is a mail that was in the inbox
+// The verdicts a ledger row holds (migrations 0175 and 0179). Seen is a mail that was in the inbox
 // when the alerts were switched on; Unjudged one whose context or text could not be read, asked
-// again by the next tick.
+// again by the next tick; BaselineCap and BaselineCapAlerted a mail the baseline decided past the
+// day's decision calls, quiet and alerted.
 const (
-	VerdictSeen        Verdict = "seen"
-	VerdictSkippedList Verdict = "skipped_list"
-	VerdictQuiet       Verdict = "quiet"
-	VerdictAlerted     Verdict = "alerted"
-	VerdictUnjudged    Verdict = "unjudged"
-	VerdictDropped     Verdict = "dropped"
-	VerdictBaselineCap Verdict = "baseline_cap"
+	VerdictSeen               Verdict = "seen"
+	VerdictSkippedList        Verdict = "skipped_list"
+	VerdictQuiet              Verdict = "quiet"
+	VerdictAlerted            Verdict = "alerted"
+	VerdictUnjudged           Verdict = "unjudged"
+	VerdictDropped            Verdict = "dropped"
+	VerdictBaselineCap        Verdict = "baseline_cap"
+	VerdictBaselineCapAlerted Verdict = "baseline_cap_alerted"
 )
 
 // Key is a mail across the identity's accounts: Gofer's account and message ids.
@@ -37,12 +39,13 @@ type Row struct {
 }
 
 // Ledger is every mail an identity's alerts read. Seen answers which keys a tick already settled;
-// Record writes rows, never rewriting a settled one; Prune drops rows of mail received before
-// before. Known is the accounts whose inbox the alerts already settled once, and Learn adds to
+// Record writes rows, never rewriting a settled one, and returns the refs of the rows it wrote;
+// Prune drops rows of mail received before before. Scored is the mail the person marked that the
+// model gave a probability, which the threshold is tuned on. Known is the accounts whose inbox the alerts already settled once, and Learn adds to
 // them: an account they do not know has a backlog, not news.
 type Ledger interface {
 	Seen(ctx context.Context, identityID string, keys []Key) (map[Key]bool, error)
-	Record(ctx context.Context, identityID string, rows []Row) error
+	Record(ctx context.Context, identityID string, rows []Row) (map[Key]int64, error)
 	Prune(ctx context.Context, identityID string, before time.Time) error
 	Known(ctx context.Context, identityID string) (map[string]bool, error)
 	Learn(ctx context.Context, identityID string, accounts []string) error
@@ -50,4 +53,5 @@ type Ledger interface {
 	TakeModelCall(ctx context.Context, identityID string, day time.Time) (bool, error)
 	MarkTagged(ctx context.Context, identityID string, keys []Key) error
 	DropUnjudged(ctx context.Context, identityID string, before time.Time) (int, error)
+	Scored(ctx context.Context, identityID string, since time.Time) ([]Scored, error)
 }

@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -75,5 +76,28 @@ func TestMailAlertMeta(t *testing.T) {
 	want := HandlerMeta{Kind: KindMailAlert, MaxDuration: 4 * time.Minute}
 	if got := (MailAlertHandler{}).Meta(); got != want {
 		t.Fatalf("Meta = %+v, want %+v", got, want)
+	}
+}
+
+// The alert's answer buttons go out with its notice; a quiet tick offers none.
+func TestMailAlertOffersTheAnswersOfItsNotice(t *testing.T) {
+	answers := []mailalert.Button{{Text: "Utile", Data: "ma|7|y"}, {Text: "Non utile", Data: "ma|7|n"}}
+	var offered [][]Button
+	offer := func(b []Button) { offered = append(offered, b) }
+	var said told
+	alerts := &fakeMailAlerts{out: mailalert.Outcome{Notice: "📬 Gmail · Zoë — Perché", Buttons: answers}}
+	if _, err := (MailAlertHandler{Watch: alerts}).Run(alertCtx(), Job{Tell: said.tell, Offer: offer}); err != nil {
+		t.Fatal(err)
+	}
+	want := []Button{{Text: "Utile", Data: "ma|7|y"}, {Text: "Non utile", Data: "ma|7|n"}}
+	if len(offered) != 1 || !slices.Equal(offered[0], want) {
+		t.Fatalf("offered %+v, want %+v", offered, want)
+	}
+	quiet := &fakeMailAlerts{out: mailalert.Outcome{Summary: "inbox=3 new=0"}}
+	if _, err := (MailAlertHandler{Watch: quiet}).Run(alertCtx(), Job{Tell: said.tell, Offer: offer}); err != nil || len(offered) != 1 {
+		t.Fatalf("a quiet tick offered %+v, err %v", offered, err)
+	}
+	if _, err := (MailAlertHandler{Watch: alerts}).Run(alertCtx(), Job{Tell: said.tell}); err != nil {
+		t.Fatalf("no Offer outside the dispatcher: %v", err)
 	}
 }

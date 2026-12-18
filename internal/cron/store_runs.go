@@ -7,8 +7,10 @@ package cron
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math"
 	"strings"
 	"time"
@@ -148,6 +150,8 @@ type PendingNotification struct {
 	IdentityID string
 	// TelegramUserID is the one Telegram account a Telegram row is for; 0 means the account
 	// seen most recently (migration 0145).
+	// Buttons are the answers the notice offers, kept for the push that waits (migration 0179).
+	Buttons        []NoticeButton
 	TelegramUserID int64
 	// SteerQueueID is the migration-0105 sibling of RunID: set instead of RunID
 	// when the row's owner is an aura.steer_queue row being retried (plan 51-10's
@@ -181,6 +185,8 @@ type InsertPendingNotificationParams struct {
 	IdentityID string
 	// TelegramUserID names the one Telegram account the row is for; 0 for none.
 	TelegramUserID int64
+	// Buttons are the answers the notice offers; nil for none.
+	Buttons []NoticeButton
 }
 
 // ScanStaleRuns returns running rows whose last_heartbeat_at is older than
@@ -244,6 +250,10 @@ func insertPendingNotification(ctx context.Context, q *sqlc.Queries, p InsertPen
 	if notifyAfter.IsZero() {
 		notifyAfter = time.Now().UTC()
 	}
+	buttons, err := buttonsJSON(p.Buttons)
+	if err != nil {
+		return PendingNotification{}, fmt.Errorf("insert pending notification: %w", err)
+	}
 	row, err := q.InsertPendingNotification(ctx, sqlc.InsertPendingNotificationParams{
 		ID:             newUUID(),
 		RunID:          runID,
@@ -256,6 +266,7 @@ func insertPendingNotification(ctx context.Context, q *sqlc.Queries, p InsertPen
 		Status:         status,
 		IdentityID:     p.IdentityID,
 		TelegramUserID: pgtype.Int8{Int64: p.TelegramUserID, Valid: p.TelegramUserID != 0},
+		Buttons:        buttons,
 	})
 	if err != nil {
 		return PendingNotification{}, fmt.Errorf("insert pending notification for run %q: %w", p.RunID, err)
@@ -378,6 +389,7 @@ func pendingNotificationFromRow(r sqlc.AuraPendingNotifications) PendingNotifica
 		IdentityID:     r.IdentityID,
 		SteerQueueID:   r.SteerQueueID.String(),
 		TelegramUserID: r.TelegramUserID.Int64,
+		Buttons:        rowButtons(r.ID.String(), r.Buttons),
 	}
 }
 
@@ -397,5 +409,28 @@ func pendingNotificationFromSweepRow(r sqlc.SweepDueNotificationsRow) PendingNot
 		SteerQueueID:         r.SteerQueueID.String(),
 		OriginConversationID: r.OriginConversationID,
 		TelegramUserID:       r.TelegramUserID.Int64,
+		Buttons:              rowButtons(r.ID.String(), r.Buttons),
 	}
+}
+
+// buttonsJSON is a notice's buttons as its row keeps them: NULL for none, never JSON null.
+func buttonsJSON(buttons []NoticeButton) ([]byte, error) {
+	if len(buttons) == 0 {
+		return nil, nil
+	}
+	return json.Marshal(buttons)
+}
+
+// rowButtons reads a row's buttons back. Ones that do not read are dropped, so the notice still goes
+// out as text: a notice is worth more than its buttons.
+func rowButtons(id string, raw []byte) []NoticeButton {
+	if len(raw) == 0 {
+		return nil
+	}
+	var buttons []NoticeButton
+	if err := json.Unmarshal(raw, &buttons); err != nil {
+		slog.Warn("pending notification buttons do not read; the notice goes out as text", "notification", id, "err", err)
+		return nil
+	}
+	return buttons
 }

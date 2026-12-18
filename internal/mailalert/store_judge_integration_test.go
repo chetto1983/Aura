@@ -72,7 +72,7 @@ func TestTheLedgerPoolsWhatThePersonMarked(t *testing.T) {
 		{Account: "w", MessageID: "seen", Received: now.Add(-5 * time.Hour), Verdict: VerdictSeen},
 		{Account: "w", MessageID: "old", Received: now.Add(-10 * 24 * time.Hour), Verdict: VerdictQuiet, Text: text},
 	}
-	if err := store.Record(ctx, owner, rows); err != nil {
+	if _, err := store.Record(ctx, owner, rows); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.WithIdentityTxRaw(ctx, pool, owner, func(tx pgx.Tx) error {
@@ -196,7 +196,7 @@ func TestTheLedgerDropsWhatItCouldNotJudge(t *testing.T) {
 		{Account: "w", MessageID: "old", Received: now.Add(-49 * time.Hour), Verdict: VerdictUnjudged},
 		{Account: "w", MessageID: "young", Received: now.Add(-47 * time.Hour), Verdict: VerdictUnjudged},
 	}
-	if err := store.Record(ctx, owner, rows); err != nil {
+	if _, err := store.Record(ctx, owner, rows); err != nil {
 		t.Fatal(err)
 	}
 	if n, err := store.DropUnjudged(ctx, owner, now.Add(-48*time.Hour)); err != nil || n != 1 {

@@ -137,6 +137,8 @@ func buildDispatch(chat *chatEnv, store *cron.Store, reg *channels.Registry, swe
 		QuietHoursEnd: quietScheduler.QuietHoursEnd,
 		// The registry satisfies both exact-conversation and explicit Telegram delivery.
 		ChannelDeliverer: reg,
+		// An alert's answer buttons go out through the channel that shows them.
+		ButtonDeliverer: buttonDelivererOf(reg),
 		// A one-shot whose time passed unapproved is cancelled and reported, its pause closed
 		// in the conversation it was asked in (spec 2026-11-05 Part 3).
 		LapsedPauseCloser: lapsedPauseCloser{runner: chat.run},
@@ -258,7 +260,41 @@ func (a handlerAdapter) Run(ctx context.Context, job cron.Job) (string, error) {
 		MissedSince:          job.MissedSince,
 		OriginConversationID: job.OriginConversationID,
 		Tell:                 job.Tell,
+		Offer:                offerOf(job.Offer),
 	})
+}
+
+// offerOf carries a handler's buttons across to the dispatcher; nil outside the dispatcher.
+func offerOf(offer func([]cron.NoticeButton)) func([]handlers.Button) {
+	if offer == nil {
+		return nil
+	}
+	return func(buttons []handlers.Button) {
+		out := make([]cron.NoticeButton, len(buttons))
+		for i, b := range buttons {
+			out[i] = cron.NoticeButton(b)
+		}
+		offer(out)
+	}
+}
+
+// buttonDeliverer puts the registry's button push behind cron's seam: cron cannot import channels.
+type buttonDeliverer struct{ reg *channels.Registry }
+
+// buttonDelivererOf is nil without a registry, so the dispatcher sends the notice as text.
+func buttonDelivererOf(reg *channels.Registry) cron.ButtonDeliverer {
+	if reg == nil {
+		return nil
+	}
+	return buttonDeliverer{reg: reg}
+}
+
+func (d buttonDeliverer) DeliverButtons(ctx context.Context, identityID string, telegramUserID int64, text string, buttons []cron.NoticeButton) (bool, error) {
+	out := make([]channels.Button, len(buttons))
+	for i, b := range buttons {
+		out[i] = channels.Button(b)
+	}
+	return d.reg.DeliverButtons(ctx, identityID, telegramUserID, text, out)
 }
 
 // buildSandboxRouter constructs the per-identity box router at composition, sourced entirely from

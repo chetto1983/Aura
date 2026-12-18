@@ -166,6 +166,10 @@ type Deps struct {
 	// continuation turn after a pause resolves is built locally in hitlFor.
 	Resume resumeRunner
 
+	// MailAlerts keeps the answers pressed on an important-mail alert (alert_feedback.go). Nil: a press
+	// answers that the alert is gone, and nothing is written.
+	MailAlerts mailAlertFeedback
+
 	// Steer is the shared process-wide mid-turn steer inbox (amendment #132,
 	// D-01/D-12) — the SAME *steer.PostgresStore instance the composition root
 	// also wires into agui.Server.SetSteerInbox, so a cockpit steer and a

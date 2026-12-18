@@ -57,12 +57,14 @@ const callbackSep = "|"
 
 const callbackDataMaxBytes = 64
 
-// callbackTelebotFrameBytes is telebot's per-button on-wire overhead beyond Data: the leading
-// "\f" (1) + Unique + the "|" (1) joining Unique to Data (processButtons, options.go). Telegram
+// fitsCallback reports whether a button on the unique endpoint carrying data fits Telegram. telebot
+// frames Data on the wire as "\f" + Unique + "|" + Data (processButtons, options.go), and Telegram
 // caps the FRAMED payload at 64 bytes, so the budget must be checked with the framing included —
 // checking Data alone is exactly what shipped BUTTON_DATA_INVALID(400) on the 19-char
 // scheduled-approval endpoint this callback absorbed (fix-plan 1.7 defect B).
-const callbackTelebotFrameBytes = len("\f") + len(callbackUnique) + len(callbackSep)
+func fitsCallback(unique, data string) bool {
+	return len("\f")+len(unique)+len(callbackSep)+len(data) <= callbackDataMaxBytes
+}
 
 // hitl renders ask_user pauses and resolves them through the Runner.
 type hitl struct {
@@ -417,14 +419,14 @@ func decodeOptions(raw []byte) []pauseOption {
 }
 
 // callbackData encodes token|action|value into an inline-button payload, guarding the FULL
-// on-wire size (framing included — see callbackTelebotFrameBytes). The value is kept compact
+// on-wire size (framing included — see fitsCallback). The value is kept compact
 // (an option INDEX or a short marker), so the budget holds for a 36-char UUID token. The panic
 // is a programming-invariant guard asserted by the markup tests: it can never fire in
 // production and exists so lengthening the endpoint name or an action fails loudly in tests
 // instead of silently at send time with a 400.
 func callbackData(token, action, value string) string {
 	data := strings.Join([]string{token, action, value}, callbackSep)
-	if callbackTelebotFrameBytes+len(data) > callbackDataMaxBytes {
+	if !fitsCallback(callbackUnique, data) {
 		panic("telegram callback_data exceeds Telegram's 64-byte on-wire cap")
 	}
 	return data

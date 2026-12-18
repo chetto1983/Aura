@@ -2,6 +2,7 @@ package mailalert
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -18,16 +19,21 @@ const (
 var providerNames = map[string]string{"gmail": "Gmail", "microsoft": "Microsoft", "imap": "IMAP"}
 
 // notice is the Italian alert for a tick's alerted mail, newest first: one line naming the account
-// kind, the sender and the subject, then the reason. It goes out as plain text, so a subject's
-// markup reaches the person as written (Review Focus 3).
+// kind, the sender and the subject, then the reason. Several alerts are numbered, as their answer
+// buttons are. It goes out as plain text, so a subject's markup reaches the person as written
+// (Review Focus 3).
 func notice(alerts []alert, now time.Time, loc *time.Location) string {
 	if len(alerts) == 0 {
 		return ""
 	}
-	shown := alerts[:min(len(alerts), noticeAlerts)]
+	shown := shownAlerts(alerts)
 	lines := make([]string, 0, len(shown)+1)
-	for _, a := range shown {
-		lines = append(lines, alertText(a, now, loc))
+	for i, a := range shown {
+		line := alertText(a, now, loc)
+		if len(shown) > 1 {
+			line = strconv.Itoa(i+1) + ". " + line
+		}
+		lines = append(lines, line)
 	}
 	if rest := len(alerts) - len(shown); rest > 0 {
 		lines = append(lines, fmt.Sprintf("e altre %d", rest))
@@ -87,4 +93,25 @@ func reasonLine(x Context) string {
 		}
 	}
 	return strings.Join(facts, ", ")
+}
+
+// shownAlerts is the alerts a notice lists; the rest are counted.
+func shownAlerts(alerts []alert) []alert {
+	return alerts[:min(len(alerts), noticeAlerts)]
+}
+
+// answers is the buttons of the alerts a notice lists: "Utile" and "Non utile" for one, and a pair
+// numbered as its line for each of several. An alert only counted gets none.
+func answers(alerts []alert) []Button {
+	shown := shownAlerts(alerts)
+	buttons := make([]Button, 0, 2*len(shown))
+	for i, a := range shown {
+		yes, no := "Utile", "Non utile"
+		if len(shown) > 1 {
+			n := strconv.Itoa(i + 1)
+			yes, no = n+" utile", n+" non utile"
+		}
+		buttons = append(buttons, Button{Text: yes, Data: AnswerData(a.ref, true)}, Button{Text: no, Data: AnswerData(a.ref, false)})
+	}
+	return buttons
 }

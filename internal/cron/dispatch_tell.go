@@ -11,14 +11,29 @@ import (
 // conversation record and the ledger summary. A mail's sender and subject are allowed in the
 // first two and never in agent_job_runs.summary.
 
-// toldText is what a handler asked to say through Job.Tell. The last call wins.
+// toldText is what a handler asked to say through Job.Tell, and the buttons it offered through
+// Job.Offer. The last call of each wins.
 type toldText struct {
 	set            bool
 	notice, record string
+	buttons        []NoticeButton
 }
 
 func (t *toldText) tell(notice, record string) {
 	t.set, t.notice, t.record = true, notice, record
+}
+
+func (t *toldText) offer(buttons []NoticeButton) {
+	t.buttons = append([]NoticeButton(nil), buttons...)
+}
+
+// offered is the buttons that go out with the told notice: none when nothing was told, or when the
+// run failed and reports that instead, which no button answers.
+func (t *toldText) offered(runErr error) []NoticeButton {
+	if !t.set || runErr != nil {
+		return nil
+	}
+	return t.buttons
 }
 
 // texts picks the notification's and the record's text. A handler that never told gets the
