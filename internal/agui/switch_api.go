@@ -18,15 +18,19 @@ type switchService[S any] interface {
 	SetEnabled(ctx context.Context, identityID string, on bool) (S, error)
 }
 
-// registerSwitch mounts path's GET and PUT. service is read at each request: it is wired after the
-// routes, and until then they answer 503.
-func registerSwitch[S any](mux *http.ServeMux, path, name string, service func() switchService[S]) {
-	mux.HandleFunc("GET "+path, func(w http.ResponseWriter, r *http.Request) {
+// switchStatus and switchSet serve a switch's GET and PUT. The routes are registered with literal
+// patterns at each call site, where the unsafe-route sweep (mutation_coverage_test.go) reads them.
+// service is read at each request: it is wired after the routes, and until then they answer 503.
+func switchStatus[S any](name string, service func() switchService[S]) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
 		answerSwitch(w, name, service(), func(sv switchService[S]) (S, error) {
 			return sv.Status(r.Context(), scopedIdentityID(r.Context()))
 		})
-	})
-	mux.HandleFunc("PUT "+path, func(w http.ResponseWriter, r *http.Request) {
+	}
+}
+
+func switchSet[S any](name string, service func() switchService[S]) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			Enabled *bool `json:"enabled"`
 		}
@@ -37,7 +41,7 @@ func registerSwitch[S any](mux *http.ServeMux, path, name string, service func()
 		answerSwitch(w, name, service(), func(sv switchService[S]) (S, error) {
 			return sv.SetEnabled(r.Context(), scopedIdentityID(r.Context()), *body.Enabled)
 		})
-	})
+	}
 }
 
 // answerSwitch keeps the wire to fixed words, "<name>_unavailable" and "<name>_failed": a cause can

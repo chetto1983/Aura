@@ -24,5 +24,7 @@ type memoryTidyService = switchService[MemoryTidyStatus]
 func (s *Server) SetMemoryTidy(service memoryTidyService) { s.memoryTidy = service }
 
 func (s *Server) registerMemoryTidyRoutes(mux *http.ServeMux) {
-	registerSwitch(mux, "/api/memory-tidy", "memory_tidy", func() switchService[MemoryTidyStatus] { return s.memoryTidy })
+	service := func() switchService[MemoryTidyStatus] { return s.memoryTidy }
+	mux.HandleFunc("GET /api/memory-tidy", switchStatus("memory_tidy", service))
+	mux.HandleFunc("PUT /api/memory-tidy", switchSet("memory_tidy", service))
 }

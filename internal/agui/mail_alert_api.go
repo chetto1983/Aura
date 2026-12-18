@@ -23,5 +23,7 @@ type mailAlertService = switchService[MailAlertStatus]
 func (s *Server) SetMailAlert(service mailAlertService) { s.mailAlert = service }
 
 func (s *Server) registerMailAlertRoutes(mux *http.ServeMux) {
-	registerSwitch(mux, "/api/mail-alert", "mail_alert", func() switchService[MailAlertStatus] { return s.mailAlert })
+	service := func() switchService[MailAlertStatus] { return s.mailAlert }
+	mux.HandleFunc("GET /api/mail-alert", switchStatus("mail_alert", service))
+	mux.HandleFunc("PUT /api/mail-alert", switchSet("mail_alert", service))
 }
