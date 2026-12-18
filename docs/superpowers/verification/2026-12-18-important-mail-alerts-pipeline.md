@@ -56,3 +56,51 @@ by Claude in the operator's Chrome, between the operator's own addresses.
   tests.
 - **The decision model was not involved.** Task 2 brings it in.
 - **Not cross-provider.** Id stability across a move was measured on one Gmail message.
+
+## Task 2: the decision model, the sentence and the cap (2026-12-18)
+
+**Build.** Commits 6a0056b04, 3addec6e6 and 376c9a0b5. They ran on `aura:lab-aa57671d9`, built from
+local master by a peer session's `lab_vm_deploy.sh aura`, so no deploy of this task's own. Migrations
+0177 (`tags_read_at`) and 0178 (`model_calls`, `model_calls_since`) were applied. The day's tag pass
+ran at 10:26 UTC.
+
+**The sentence.** The operator's cockpit session called `PUT /api/mail-alert` with the sentence
+measured in plan 1 (140 characters): 200, and the GET returns it.
+- **Too long.** A PUT with 301 `è` answered 400 `sentence_too_long`, and the stored sentence
+  stayed as it was.
+
+**Two test mails**, sent from Posta between the operator's own addresses at 11:06 UTC.
+- **A routine notice.** From the work address to Gmail: "[aura-misura] Notifica automatica:
+  backup settimanale completato", "Nessuna azione richiesta". The 11:09 UTC tick read
+  `inbox=27 new=5 alerted=0 quiet=5 asked=5 capped=0 dropped=0 failing=none`.
+  - Its row: `quiet`, probability 0.01, threshold 0.5.
+  - The baseline would have alerted it: the row's context fact is "le hai già scritto". The
+    model overruled it.
+  - The other four new mails that tick were real inbox mail, all `quiet` (e.g. a vendor promotion
+    at 0.00).
+- **A request with a deadline.** From the Outlook address to Gmail: "[aura-misura] Offerta revisione
+  impianto: mi serve la tua conferma entro venerdì", asking for a yes before Friday.
+  - Gmail filed it in Spam; it was skipped. Claude marked it "not spam" in Posta.
+  - The 11:14 UTC tick read `new=1 alerted=1 quiet=0 asked=1`.
+  - Its row: `alerted`, probability 0.83, threshold 0.5, reason "le hai già scritto".
+
+**The cap counter.** `model_calls` read 6 after the two ticks (5 + 1), with `model_calls_since` at
+2026-12-17 23:00 UTC, midnight in the operator's zone. Two earlier calls that morning, at 10:28 and
+10:42 UTC, ran on the edge build before migration 0178 and are not in the counter.
+
+**Clean-up.** The two received copies, the two sent copies and one stray draft of the Outlook mail
+were moved to Trash in Posta.
+
+**Cards and approvals.** No approval card was raised or approved.
+
+**What this does not prove.**
+- **Two mails, one of each.** This is no precision measure; plan 1 measured that (F0.5 0.690-0.854
+  against the baseline's 0.354-0.367).
+- **The cap was not reached live.** The 201st call handing over to the baseline is proven by unit
+  and db_integration tests only (two racing ticks took exactly 200).
+- **No route failure live.** An unjudged mail, a drop after two days, and the 30 s margin before
+  the run's end were not exercised on the VM.
+- **The arms stayed off.** Memory and documents were not switched on; their identity scoping was
+  checked by the review in code, not live.
+- **The Telegram alert of 11:14** was sent by the tick; its delivery is to be confirmed by the
+  operator.
