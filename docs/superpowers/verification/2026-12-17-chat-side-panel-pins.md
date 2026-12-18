@@ -82,3 +82,26 @@ Note: [aura-misura] rendilo più piccolo, circa metà dell'altezza attuale
 - The fingerprint ignores elements with no text of their own, apart from `svg`, `canvas` and `table`. It also ignores backgrounds, borders and the inside of an svg. A change there would not show.
 - Only one width, the measurement tab's, was compared. The agent says round 3 was also checked on mobile, but the 390 px drawer was not driven.
 - Several pins in one message were not sent live. The unit tests cover their packing.
+
+## Task 3: Pins and versions, and the held close (2026-12-18)
+
+**Build under test.** `aura:lab-835682b90`, put on the lab VM with `scripts/lab_vm_deploy.sh aura` and no push. It carries 835682b90.
+
+**Driver.** The operator's Chrome through Claude in Chrome, at 1584 px CSS. Same conversation and dashboard as Tasks 1 and 2, starting from v5 (asset 56d2ee93).
+
+| Scenario | Result |
+|---|---|
+| On v5 (the newest), pin `span "57"` with a note and do not send it. In the chat, ask the agent for an unrelated change (the date in bold). The agent delivers v6 (asset cb5c94cc). The panel stays on v5 ("v5 di 6"), keeps the pin and offers "v6 disponibile" in place of "Commenta" | PASS |
+| The first press on "v6 disponibile" is held: still v5, pin kept, held line "Hai 1 pin non inviati: ripeti per scartarli." The second press moves to v6 ("v6 di 6"): pins cleared, the frame loads `/render?annotate=1`, "Commenta" is back | PASS |
+| On v6 with one pin, the first ✕ is held: the panel stays, the pin stays, the held line shows. The second ✕ closes, back to the artifacts list the panel was opened from | PASS |
+| Reopened from the list with one pin, the first "‹" is held on v6. After the hold, a desktop Escape with focus on a panel button is held once and the second closes | PASS |
+| Reopened with one pin, the first "‹" is held, the second moves to v5: pins cleared, the frame loads `/render` with no `annotate`, no "Commenta" | PASS |
+
+**Found live.**
+- **The markers vanish when a newer version arrives.** Once v6 exists, v5 is no longer the newest, so its panel frame reloads without `annotate=1`. The pin stays in the list and can still be sent, but its marker on the dashboard disappears and comment mode ends. Task 4: keep `annotate` on the shown version while it holds unsent pins.
+- **"1 pin non inviati".** The held line is plural with a count of 1, in both languages. Task 4: plural forms (`_one`/`_other`).
+- **Escape with focus on `body`.** A desktop Escape with focus outside the panel does nothing. This is plan 2's behaviour, where Escape is scoped to the panel's focus. It is not a regression.
+
+**Not shown live.**
+- The 390 px drawer's Escape and backdrop. The unit tests cover both.
+- A conversation change or another tenant discarding pins without asking. There is no unit test for it either, which is minor (g) of the Task 3 review, in Task 4.
