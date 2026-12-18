@@ -5,10 +5,11 @@
 #     container points back at the container itself, so the sidecar reaches Garage by service name;
 #   - no OCR sidecar runs in CI, so the vision route is blank: an image or a scan is indexed as its
 #     card instead of failing on an unreachable endpoint (services/ingest/media.py);
-#   - a 10 s full pass instead of 1800 s keeps the specs' waits short.
+#   - a 60 s full pass, the floor, instead of 1800 s. The specs upload through Aura, whose change
+#     rows reach the sidecar without waiting for a pass; the pass only catches what bypassed them.
 services:
   aura-ingest:
     environment:
       AURA_OBJECTSTORE_ENDPOINT: http://garage:3900
       MULTIMODAL_BASE_URL: ""
-      AURA_INGEST_FULL_PASS_SEC: "10"
+      AURA_INGEST_FULL_PASS_SEC: "60"

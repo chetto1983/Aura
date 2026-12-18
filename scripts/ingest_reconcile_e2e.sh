@@ -416,7 +416,7 @@ container_id="$(docker run -d --network "$net" \
   -e AURA_INGEST_IDENTITY_ID="$identity_id" \
   -e AURA_INGEST_S3_ENDPOINT="http://aura-garage:3900" -e AURA_INGEST_S3_BUCKET="$bucket" \
   -e AURA_INGEST_S3_ACCESS_KEY_ID="$access_key" -e AURA_INGEST_S3_SECRET_ACCESS_KEY="$secret_key" \
-  -e AURA_INGEST_LIVE=1 -e AURA_INGEST_FULL_PASS_SEC=5 \
+  -e AURA_INGEST_LIVE=1 -e AURA_INGEST_FULL_PASS_SEC=60 \
   --env-file "$embed_env" \
   -v "$volume:/state" --entrypoint python "$img" -m ingest.app)"
 sleep 3
@@ -435,23 +435,29 @@ async def main():
 
 asyncio.run(main())
 PY
-sleep 10
-delta_lines="$(docker logs "$container_id" 2>&1 | grep -c '^\[extract\] delta.txt' || true)"
-docker stop "$container_id" >/dev/null; docker rm "$container_id" >/dev/null; container_id=""
-[ "$delta_lines" -ge 1 ] || { echo "FAIL: an object added after the live process started was never picked up -- the live full pass is not re-scanning" >&2; exit 1; }
+# delta.txt goes straight into the bucket, past the change rows Aura records, so only the next
+# full pass finds it: one AURA_INGEST_FULL_PASS_SEC, whose floor is 60 s, then the extraction.
 run_py <<'PY'
-import os
+import os, time
 from ingest.arcade import _post
 from ingest.identity import search_document_id
 
 delta_id = search_document_id(os.environ["IDENTITY_ID"], "s3", "delta.txt")
-rows = _post("http://aura-arcadedb:2480", f"/api/v1/query/{os.environ['ARCADE_DB']}",
-             {"language": "sql", "command": f"SELECT count(*) as n FROM Passage WHERE search_document_id = '{delta_id}'"},
-             ("root", os.environ["ARCADEDB_PASSWORD"]), 30.0)["result"]
-n = rows[0]["n"]
-assert n == 1, f"delta.txt was extracted but no Passage row landed ({n})"
-print("ok: object added after the live process started was reconciled within one AURA_INGEST_FULL_PASS_SEC, no restart")
+deadline = time.monotonic() + 120
+while True:
+    rows = _post("http://aura-arcadedb:2480", f"/api/v1/query/{os.environ['ARCADE_DB']}",
+                 {"language": "sql", "command": f"SELECT count(*) as n FROM Passage WHERE search_document_id = '{delta_id}'"},
+                 ("root", os.environ["ARCADEDB_PASSWORD"]), 30.0)["result"]
+    n = rows[0]["n"]
+    if n or time.monotonic() > deadline:
+        break
+    time.sleep(3)
+assert n == 1, f"delta.txt has {n} Passage rows 120 s after it was added: the live full pass is not re-scanning"
+print("ok: object added after the live process started was reconciled by the next full pass, no restart")
 PY
+delta_lines="$(docker logs "$container_id" 2>&1 | grep -c '^\[extract\] delta.txt' || true)"
+docker stop "$container_id" >/dev/null; docker rm "$container_id" >/dev/null; container_id=""
+[ "$delta_lines" -ge 1 ] || { echo "FAIL: delta.txt was indexed but the live process never logged its extraction" >&2; exit 1; }
 
 echo "== Identity B: separate bucket, state and ArcadeDB database =="
 key_output_b="$(docker exec aura-garage /garage key create "$key_name_b" 2>&1)"
