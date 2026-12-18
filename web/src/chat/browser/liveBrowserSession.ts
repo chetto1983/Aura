@@ -8,6 +8,8 @@ import { summarizeArgs } from '../toolSummary';
 const BROWSER_TOOL_PREFIX = 'browser__agent_browser_';
 const CLOSE_TOOL = `${BROWSER_TOOL_PREFIX}close`;
 const OPEN_TOOL = `${BROWSER_TOOL_PREFIX}open`;
+// It lists agent-browser's MCP profiles and touches no browser: a turn of only these shows none.
+const PROFILES_TOOL = `${BROWSER_TOOL_PREFIX}tools_profiles`;
 // agent-browser's own name for a call that names none (AGENT_BROWSER_SESSION).
 const DEFAULT_SESSION = 'default';
 // The relay and the server accept no other name.
@@ -78,7 +80,8 @@ function lastBrowserCall(
   for (let i = content.length - 1; i >= 0; i -= 1) {
     const part = content[i] as ToolCallPart | null;
     if (part?.type !== 'tool-call' || typeof part.toolName !== 'string') continue;
-    if (part.toolName.startsWith(BROWSER_TOOL_PREFIX) && accept(part)) return part;
+    if (part.toolName === PROFILES_TOOL || !part.toolName.startsWith(BROWSER_TOOL_PREFIX)) continue;
+    if (accept(part)) return part;
   }
   return null;
 }

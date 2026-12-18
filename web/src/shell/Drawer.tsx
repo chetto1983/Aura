@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { focusFirstDescendant, trapTabKey } from '../a11y/focusTrap';
+import { focusFirstDescendant, focusFirstWhenLost, trapTabKey } from '../a11y/focusTrap';
 import { useScrollLock } from './useScrollLock';
 import { Button } from '@/components/ui/button';
 
@@ -22,6 +22,8 @@ export interface DrawerProps {
   readonly wide?: boolean;
   /** For a tenant whose own header already holds the title and a close control. */
   readonly hideHeader?: boolean;
+  /** Names what the drawer shows: a new one while open gets focus, as opening does. */
+  readonly contentKey?: string;
   readonly onClose: (intent?: DrawerCloseIntent) => void;
   readonly children: ReactNode;
 }
@@ -32,6 +34,7 @@ export function Drawer({
   side,
   wide = false,
   hideHeader = false,
+  contentKey,
   onClose,
   children,
 }: DrawerProps) {
@@ -67,6 +70,17 @@ export function Drawer({
       returnFocus?.focus();
     };
   }, [open]);
+
+  // New content in an open drawer unmounts the control that had focus. The [open] effect does
+  // not run again (it would recapture the opener), so focus goes to the first control here.
+  const shownKey = useRef(contentKey);
+  useEffect(() => {
+    const changed = shownKey.current !== contentKey;
+    shownKey.current = contentKey;
+    const panel = panelRef.current;
+    if (!open || !changed || panel === null) return undefined;
+    return focusFirstWhenLost(panel);
+  }, [open, contentKey]);
 
   if (!open) return null;
 

@@ -68,8 +68,14 @@ func TestBrowserRelayDrivesTheBoxBrowser(t *testing.T) {
 		t.Fatalf("the idle sweep stopped the browser box: %d, %v", n, err)
 	}
 
-	// Once the Chrome is closed its slot frees, with the box still running.
+	// The agent closing its browser under a live view reads as closed, not as never reached.
+	watching := openLiveView(t, ctx, router, "live")
 	run(`agent-browser --session live close`)
+	if reason := watching.endReason(); reason != "stream_closed" {
+		t.Fatalf("relay end after the agent closed the browser = %q, want stream_closed", reason)
+	}
+
+	// Once the Chrome is closed its slot frees, with the box still running.
 	admitted := router.AdmitBrowser(other)
 	for deadline := time.Now().Add(10 * time.Second); admitted != nil && time.Now().Before(deadline); {
 		time.Sleep(200 * time.Millisecond)
@@ -131,9 +137,9 @@ func openLiveView(t *testing.T, ctx context.Context, router *usersandbox.Sandbox
 		sc := bufio.NewScanner(outR)
 		sc.Buffer(make([]byte, 1<<20), 8<<20)
 		for sc.Scan() {
-			var msg struct{ Type string }
+			var msg struct{ Type, Reason string }
 			if json.Unmarshal(sc.Bytes(), &msg) == nil {
-				v.frames <- msg.Type
+				v.frames <- strings.TrimSuffix(msg.Type+":"+msg.Reason, ":")
 			}
 		}
 	}()
@@ -147,8 +153,8 @@ func openLiveView(t *testing.T, ctx context.Context, router *usersandbox.Sandbox
 			if got == "frame" {
 				return v
 			}
-			if got == "relay_error" {
-				t.Fatal("relay reported an error")
+			if strings.HasPrefix(got, "relay_error") {
+				t.Fatalf("relay reported an error: %s", got)
 			}
 		case <-deadline:
 			t.Fatal("no frame from the relay within 20s")
@@ -168,6 +174,30 @@ func (v *liveView) click(x, y int) {
 	v.t.Helper()
 	for _, ev := range []string{"mousePressed", "mouseReleased"} {
 		v.send(map[string]any{"type": "input_mouse", "eventType": ev, "x": x, "y": y, "button": "left", "clickCount": 1})
+	}
+}
+
+// endReason waits for the relay to end on its own and returns the reason it gave.
+func (v *liveView) endReason() string {
+	v.t.Helper()
+	deadline := time.After(20 * time.Second)
+	for {
+		select {
+		case got, ok := <-v.frames:
+			if !ok {
+				v.t.Fatal("relay stream ended without a reason")
+			}
+			if reason, found := strings.CutPrefix(got, "relay_error:"); found {
+				_ = v.input.Close()
+				_, _ = v.handle.Wait()
+				_ = v.output.Close()
+				for range v.frames {
+				}
+				return reason
+			}
+		case <-deadline:
+			v.t.Fatal("the relay did not end within 20s")
+		}
 	}
 }
 

@@ -168,6 +168,14 @@ describe('turnBrowser', () => {
     expect(turnBrowser([user('hi'), assistant({ type: 'text', text: 'hello' })])).toBeNull();
   });
 
+  it('does not count a tools_profiles call: it lists profiles and opens no browser', () => {
+    const profiles = call('browser__agent_browser_tools_profiles', {}, 'core, network');
+    expect(turnBrowser([user('go'), assistant(profiles)])).toBeNull();
+    const result = turnBrowser([user('go'), assistant(open({ session: 'bank' }), profiles)]);
+    expect(result?.session).toBe('bank');
+    expect(result?.step.verb).toBe('open');
+  });
+
   it('refuses a name the relay would refuse, and arguments it cannot read', () => {
     expect(turn(open({ session: '../other' }))).toBeNull();
     expect(turn(open({ session: 'x'.repeat(49) }))).toBeNull();

@@ -2,6 +2,7 @@ package agui
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -9,6 +10,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -16,33 +18,54 @@ import (
 )
 
 // echoRelay stands in for the in-box relay: it announces itself, then echoes every input line
-// it receives on stdin back out, the way a browser answers a click with a new frame.
+// it receives on stdin back out, the way a browser answers a click with a new frame. failWith
+// makes it end on its own after its status line with that relay_error reason, and endDelay is
+// how long it takes to exit once its input closes.
 type echoRelay struct {
 	openErr  error
+	failWith string
+	endDelay time.Duration
 	mu       sync.Mutex
 	sessions []string
+	handles  []*echoHandle
 }
 
 type echoHandle struct {
 	stop chan struct{}
 	done chan struct{}
 	once sync.Once
+	// killedRunning records a Kill that reached the relay before it had ended.
+	killedRunning atomic.Bool
 }
 
-func (h *echoHandle) Kill()              { h.once.Do(func() { close(h.stop) }) }
+func (h *echoHandle) Kill() {
+	select {
+	case <-h.done:
+	default:
+		h.killedRunning.Store(true)
+	}
+	h.once.Do(func() { close(h.stop) })
+}
+
 func (h *echoHandle) Wait() (int, error) { <-h.done; return 0, nil }
 
 func (e *echoRelay) Open(ctx context.Context, session string, in io.ReadCloser, out io.Writer) (BrowserRelayHandle, error) {
 	if e.openErr != nil {
 		return nil, e.openErr
 	}
+	h := &echoHandle{stop: make(chan struct{}), done: make(chan struct{})}
 	e.mu.Lock()
 	e.sessions = append(e.sessions, scopedIdentityID(ctx)+"/"+session)
+	e.handles = append(e.handles, h)
 	e.mu.Unlock()
-	h := &echoHandle{stop: make(chan struct{}), done: make(chan struct{})}
 	go func() {
 		defer close(h.done)
 		_, _ = io.WriteString(out, `{"type":"status","connected":true}`+"\n")
+		if e.failWith != "" {
+			_, _ = io.WriteString(out, `{"type":"relay_error","reason":"`+e.failWith+`"}`+"\n")
+			_ = in.Close()
+			return
+		}
 		read := make(chan string)
 		go func() {
 			defer close(read)
@@ -60,6 +83,10 @@ func (e *echoRelay) Open(ctx context.Context, session string, in io.ReadCloser, 
 				return
 			case line, ok := <-read:
 				if !ok {
+					select {
+					case <-h.stop:
+					case <-time.After(e.endDelay):
+					}
 					return
 				}
 				_, _ = io.WriteString(out, `{"type":"echo","got":`+line+"}\n")
@@ -67,6 +94,12 @@ func (e *echoRelay) Open(ctx context.Context, session string, in io.ReadCloser, 
 		}
 	}()
 	return h, nil
+}
+
+func (e *echoRelay) handle(i int) *echoHandle {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.handles[i]
 }
 
 // browserTestServer serves the agui mux with the identity taken from a test header, the way
@@ -216,6 +249,102 @@ func TestBrowserLiveSecondViewerTakesOver(t *testing.T) {
 	if got := second.next(t); !strings.Contains(got, `"echo"`) {
 		t.Fatalf("second viewer got %s, want the echo", got)
 	}
+}
+
+// The old relay exits on its closed input a moment after a takeover: the replaced viewer's
+// stream waits for it, so its Kill finds the relay done instead of killing a running exec.
+func TestBrowserLiveTakeoverLetsTheOldRelayEndBeforeItsKill(t *testing.T) {
+	relay := &echoRelay{endDelay: 100 * time.Millisecond}
+	srv := browserTestServer(t, relay)
+	first := openBrowserStream(t, srv, "alice", "login")
+	first.next(t)
+	second := openBrowserStream(t, srv, "alice", "login")
+	defer second.close()
+	second.next(t)
+	if got := first.next(t); !strings.Contains(got, `"reason":"taken_over"`) {
+		t.Fatalf("the replaced viewer got %s, want taken_over", got)
+	}
+	first.close()
+	waitFor(t, "the replaced viewer's relay to be killed", func() bool {
+		select {
+		case <-relay.handle(0).stop:
+			return true
+		default:
+			return false
+		}
+	})
+	if relay.handle(0).killedRunning.Load() {
+		t.Fatal("the replaced viewer killed its relay before it could exit on its closed input")
+	}
+}
+
+// A relay that ends on its own says why, and that reason reaches the viewer whichever of the
+// queued line and the relay's end the stream sees first.
+func TestBrowserLiveForwardsTheRelaysOwnEnd(t *testing.T) {
+	srv := browserTestServer(t, &echoRelay{failWith: "stream_closed"})
+	stream := openBrowserStream(t, srv, "alice", "login")
+	defer stream.close()
+	stream.next(t)
+	if got := stream.next(t); got != `{"type":"relay_error","reason":"stream_closed"}` {
+		t.Fatalf("last line = %s, want the relay's own reason", got)
+	}
+}
+
+func TestEndBrowserStream(t *testing.T) {
+	closed := func() chan struct{} { c := make(chan struct{}); close(c); return c }
+	queued := func(lines ...string) chan []byte {
+		c := make(chan []byte, len(lines))
+		for _, l := range lines {
+			c <- []byte(l)
+		}
+		return c
+	}
+	frame := `{"type":"frame"}`
+	reason := `{"type":"relay_error","reason":"stream_closed"}`
+
+	t.Run("the relay's own end forwards what it queued", func(t *testing.T) {
+		var buf bytes.Buffer
+		viewer := &browserViewer{replaced: make(chan struct{})}
+		endBrowserStream(sseOut{w: &buf}, viewer, queued(frame, reason), closed(), time.Hour)
+		if want := "data: " + frame + "\n\ndata: " + reason + "\n\n"; buf.String() != want {
+			t.Fatalf("wrote %q, want %q", buf.String(), want)
+		}
+	})
+	t.Run("a replaced viewer is told it was taken over, even when the relay has ended too", func(t *testing.T) {
+		var buf bytes.Buffer
+		viewer := &browserViewer{replaced: closed()}
+		endBrowserStream(sseOut{w: &buf}, viewer, queued(reason), closed(), time.Hour)
+		if buf.String() != string(browserTakenOver) {
+			t.Fatalf("wrote %q, want only taken_over", buf.String())
+		}
+	})
+	t.Run("an old relay that never ends is waited for no longer than the grace", func(t *testing.T) {
+		var buf bytes.Buffer
+		viewer := &browserViewer{replaced: closed()}
+		lines := make(chan []byte)
+		returned := make(chan struct{})
+		start := time.Now()
+		go func() {
+			defer close(returned)
+			endBrowserStream(sseOut{w: &buf}, viewer, lines, make(chan struct{}), 50*time.Millisecond)
+		}()
+		select {
+		case lines <- []byte(reason):
+		case <-time.After(5 * time.Second):
+			t.Fatal("a relay line written during the wait stalled")
+		}
+		select {
+		case <-returned:
+		case <-time.After(5 * time.Second):
+			t.Fatal("the wait for a relay that never ends did not return")
+		}
+		if waited := time.Since(start); waited < 50*time.Millisecond {
+			t.Fatalf("returned after %v, before the grace", waited)
+		}
+		if buf.String() != string(browserTakenOver) {
+			t.Fatalf("wrote %q, want only taken_over", buf.String())
+		}
+	})
 }
 
 func TestBrowserLiveRefusesWhatItCannotServe(t *testing.T) {

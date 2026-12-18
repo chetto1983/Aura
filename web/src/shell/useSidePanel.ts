@@ -54,7 +54,10 @@ export interface SidePanelState {
   readonly panelMounted: boolean;
   readonly panelIds: readonly string[];
   readonly open: (request: SidePanelRequest) => void;
-  /** Takes an empty slot or the list, never a worker or an artifact; a browser also re-keys a browser. Once per `onceKey`. */
+  /**
+   * Takes an empty slot, the list or a browser out of sight, never a worker or an artifact; a
+   * browser also re-keys a browser. Once per `onceKey`.
+   */
   readonly autoOpen: (request: SidePanelRequest, onceKey?: string) => void;
   readonly toggleList: () => void;
   readonly close: (intent?: CloseIntent) => void;
@@ -196,10 +199,10 @@ export function useSidePanel(
   const tenant = shownTenant(slot, conversationId);
   const active = tenant !== null && (isDesktop || overlayOpen);
 
-  const tenantRef = useRef(tenant);
+  const heldRef = useRef({ tenant, active });
   useEffect(() => {
-    tenantRef.current = tenant;
-  }, [tenant]);
+    heldRef.current = { tenant, active };
+  }, [tenant, active]);
   const onceKeys = useRef<Set<string>>(new Set());
 
   useEffect(removeRetiredKeys, []);
@@ -257,13 +260,13 @@ export function useSidePanel(
         if (onceKeys.current.has(onceKey)) return;
         onceKeys.current.add(onceKey);
       }
-      const held = tenantRef.current;
+      const { tenant: held, active: shown } = heldRef.current;
       // What the operator opened stays: a worker or an artifact blocks every auto-open (an artifact
-      // follows its new version itself), and a held browser yields only to another browser.
+      // follows its new version itself), and a browser in sight yields only to another browser.
       const blocked =
         held?.kind === 'worker' ||
         held?.kind === 'artifact' ||
-        (held?.kind === 'browser' && next.kind !== 'browser');
+        (held?.kind === 'browser' && shown && next.kind !== 'browser');
       if (!blocked) open(next);
     },
     [open],

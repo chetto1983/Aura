@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useRef } from 'react';
 import type { TFunction } from 'i18next';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { focusIsLost } from '../a11y/focusTrap';
 import { ArtifactPanelView } from '../chat/artifacts/ArtifactPanelView';
 import { PreviewCloseGuardContext } from '../chat/artifacts/renderers/previewCloseGuardContext';
 import { useHeldClose } from '../chat/artifacts/renderers/useHeldClose';
@@ -144,11 +145,6 @@ function useArtifactFocus(isArtifact: boolean, onEscape: () => void) {
   return panel;
 }
 
-function focusIsLost(): boolean {
-  const active = document.activeElement;
-  return active === null || active === document.body || !active.isConnected;
-}
-
 export function SidePanelResizable({
   tenant,
   conversationId,
@@ -237,6 +233,7 @@ export function SidePanelDrawer({
       side="right"
       wide={ownHeader}
       hideHeader={ownHeader}
+      contentKey={tenant.kind}
       title={panelTitle(tenant, t)}
       onClose={(asked) => {
         ask(asked ?? 'explicit');

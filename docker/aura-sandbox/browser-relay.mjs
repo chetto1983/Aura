@@ -25,11 +25,19 @@ if (!/^\d{1,5}$/.test(port)) fail("no_stream_port");
 
 const ws = new WebSocket(`ws://127.0.0.1:${port}/`);
 // Closing the socket on stdin EOF also fires onerror; only an unrequested failure is an error.
+// A stream that goes away once open (the agent closed its browser) fires error before close,
+// measured on Node 24.16 on 2026-12-18: that error is the browser closing, not one never reached.
 let closing = false;
-ws.onerror = () => closing || fail("stream_unreachable");
+let opened = false;
+ws.onerror = () => closing || fail(opened ? "stream_closed" : "stream_unreachable");
 ws.onclose = () => (closing ? process.exit(0) : fail("stream_closed"));
 ws.onmessage = (ev) => process.stdout.write(ev.data + "\n");
-await new Promise((resolve) => (ws.onopen = resolve));
+await new Promise((resolve) => {
+  ws.onopen = () => {
+    opened = true;
+    resolve();
+  };
+});
 
 for await (const line of readline.createInterface({ input: process.stdin })) {
   let msg;

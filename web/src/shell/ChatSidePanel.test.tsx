@@ -1,8 +1,9 @@
-import type { ReactNode, RefObject } from 'react';
+import type { ReactNode } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../i18n/i18n';
+import { artifactFrom, seededClient } from '../test/htmlArtifactVersions';
 import { SidePanelDrawer, SidePanelResizable } from './ChatSidePanel';
 import type { SidePanelTenant } from './useSidePanel';
 
@@ -20,30 +21,7 @@ vi.mock('@/components/ui/resizable', () => ({
     return <div>{children}</div>;
   },
 }));
-vi.mock('../chat/artifacts/HtmlArtifactViewer', () => ({
-  default: ({
-    assetId,
-    onClose,
-    headerExtra,
-    frameRef,
-    footer,
-  }: {
-    assetId: string;
-    onClose?: () => void;
-    headerExtra?: ReactNode;
-    frameRef?: RefObject<HTMLIFrameElement | null>;
-    footer?: ReactNode;
-  }) => (
-    <>
-      <button type="button" data-testid={`viewer-${assetId}`} onClick={onClose}>
-        close-viewer
-      </button>
-      {headerExtra}
-      <iframe title="artifact frame" ref={frameRef} />
-      {footer}
-    </>
-  ),
-}));
+vi.mock('../chat/artifacts/HtmlArtifactViewer', () => import('../test/htmlArtifactViewerStub'));
 vi.mock('../chat/workers/WorkerPane', () => ({
   WorkerPane: () => <div data-testid="worker-pane" />,
 }));
@@ -159,14 +137,6 @@ describe('SidePanelDrawer browser tenant', () => {
   });
 });
 
-const artifactFrom = (from: 'chat' | 'list') => ({
-  kind: 'artifact' as const,
-  assetId: 'html-1',
-  fileName: 'kpi.html',
-  mimeType: 'text/html',
-  from,
-});
-
 describe('SidePanelDrawer artifact tenant', () => {
   it('renders wide with the view carrying the close, and re-keys per asset', async () => {
     const { rerender } = render(drawer(artifactFrom('chat')));
@@ -247,31 +217,6 @@ describe('SidePanelResizable artifact tenant', () => {
     expect(panels[0]).not.toHaveProperty('groupResizeBehavior');
   });
 });
-
-const html = (id: string, day: number) => ({
-  id,
-  status: 'accepted',
-  modality: 'document',
-  file_name: 'kpi.html',
-  mime_type: 'text/html',
-  declared_size_bytes: 1,
-  size_bytes: 1,
-  source_kind: 'agent',
-  content_hash: id,
-  metadata: { box_path: '/workspace/kpi.html' },
-  created_at: `2026-12-0${String(day)}T00:00:00Z`,
-});
-
-function seededClient(count = 2) {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false, staleTime: Infinity } },
-  });
-  client.setQueryData(
-    ['assets', 'conv-1'],
-    Array.from({ length: count }, (_, i) => html(`html-${String(i)}`, i + 1)),
-  );
-  return client;
-}
 
 describe('the version stepper in both renderings', () => {
   it('shows in the desktop panel', async () => {
@@ -393,14 +338,13 @@ describe('the desktop artifact panel focus and Escape', () => {
     expect(document.activeElement).toBe(opener());
   });
 
-  it('falls back to the panel when the pressed step button is now disabled', async () => {
+  it('falls back to the view root when the pressed step button is now disabled', async () => {
     const at = (n: number) => ({ ...artifactFrom('chat'), assetId: `html-${String(n)}` });
     const { rerender } = render(desktop(at(1), vi.fn(), vi.fn(), steps));
     (await screen.findByRole('button', { name: 'Next version' })).focus();
     rerender(desktop(at(2), vi.fn(), vi.fn(), steps));
     await screen.findByTestId('viewer-html-2');
-    expect(document.activeElement).not.toBe(document.body);
-    expect(panel().contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).toBe(panel().querySelector('[tabindex="-1"]'));
   });
 
   it('a follow while the operator types in the composer leaves focus there', async () => {
@@ -422,77 +366,6 @@ describe('the desktop artifact panel focus and Escape', () => {
     rerender(desktop({ kind: 'list' }));
     await screen.findByTestId('artifacts-panel');
     expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'composer' }));
-  });
-});
-
-describe('the drawer artifact panel keeps focus through a step', () => {
-  const steps = seededClient(3);
-  const at = (n: number) => ({ ...artifactFrom('chat'), assetId: `html-${String(n)}` });
-  function shown(tenant: SidePanelTenant) {
-    return (
-      <QueryClientProvider client={steps}>
-        <input aria-label="composer" />
-        <SidePanelDrawer
-          open
-          tenant={tenant}
-          conversationId="conv-1"
-          onClose={vi.fn()}
-          onShowList={vi.fn()}
-        />
-      </QueryClientProvider>
-    );
-  }
-  const dialog = () => screen.getByRole('dialog', { name: 'kpi.html' });
-
-  it('a step leaves focus on the new next button, and on the dialog content when it is disabled', async () => {
-    const { rerender } = render(shown(at(0)));
-    const next = await screen.findByRole('button', { name: 'Next version' });
-    next.focus();
-    rerender(shown(at(1)));
-    await screen.findByTestId('viewer-html-1');
-    const pressed = screen.getByRole('button', { name: 'Next version' });
-    expect(pressed).not.toBe(next);
-    expect(document.activeElement).toBe(pressed);
-
-    rerender(shown(at(2)));
-    await screen.findByTestId('viewer-html-2');
-    expect(document.activeElement).not.toBe(document.body);
-    expect(dialog().contains(document.activeElement)).toBe(true);
-
-    screen.getByRole('button', { name: 'Previous version' }).focus();
-    rerender(shown(at(1)));
-    await screen.findByTestId('viewer-html-1');
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Previous version' }));
-  });
-
-  it('a follow while focus sits outside the drawer leaves it there', async () => {
-    const { rerender } = render(shown(at(1)));
-    await screen.findByTestId('viewer-html-1');
-    screen.getByRole('textbox', { name: 'composer' }).focus();
-    rerender(shown(at(2)));
-    await screen.findByTestId('viewer-html-2');
-    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'composer' }));
-  });
-
-  it('Escape after a step still closes the drawer', async () => {
-    const onClose = vi.fn();
-    const view = (tenant: SidePanelTenant) => (
-      <QueryClientProvider client={steps}>
-        <SidePanelDrawer
-          open
-          tenant={tenant}
-          conversationId="conv-1"
-          onClose={onClose}
-          onShowList={vi.fn()}
-        />
-      </QueryClientProvider>
-    );
-    const { rerender } = render(view(at(0)));
-    (await screen.findByRole('button', { name: 'Next version' })).focus();
-    rerender(view(at(1)));
-    await screen.findByTestId('viewer-html-1');
-    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
-    expect(onClose).toHaveBeenCalledWith('explicit');
   });
 });
 

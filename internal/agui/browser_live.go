@@ -65,6 +65,11 @@ type browserViewer struct {
 // the reason to its "open in another window" message.
 var browserTakenOver = []byte("data: {\"type\":\"relay_error\",\"reason\":\"taken_over\"}\n\n")
 
+// browserTakeoverGrace bounds how long a replaced viewer's stream waits for its relay, whose
+// input has just closed, to exit on its own: a Kill that finds the exec done spares a docker
+// exec of the job-tree kill per takeover. The relay exits within moments of its stdin EOF.
+const browserTakeoverGrace = time.Second
+
 func (s *Server) registerBrowserLiveRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/browser/sessions/{session}/stream", s.handleBrowserStream)
 	mux.HandleFunc("POST /api/browser/sessions/{session}/input", s.handleBrowserInput)
@@ -115,9 +120,8 @@ func (s *Server) handleBrowserStream(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(http.StatusOK)
 	flusher, _ := w.(http.Flusher)
-	if flusher != nil {
-		flusher.Flush()
-	}
+	out := sseOut{w: w, flusher: flusher}
+	out.flush()
 	var heartbeatC <-chan time.Time
 	if s.heartbeatInterval > 0 {
 		ticker := time.NewTicker(s.heartbeatInterval)
@@ -130,30 +134,87 @@ func (s *Server) handleBrowserStream(w http.ResponseWriter, r *http.Request) {
 		case <-ctx.Done():
 			return
 		case <-ended:
-			// A replaced viewer's relay ends because its input closed: say why, whichever case
-			// the select saw first.
-			select {
-			case <-viewer.replaced:
-				frame = browserTakenOver
-			default:
-				return
-			}
+			endBrowserStream(out, viewer, lines, ended, browserTakeoverGrace)
+			return
 		case <-viewer.replaced:
-			frame = browserTakenOver
+			endBrowserStream(out, viewer, lines, ended, browserTakeoverGrace)
+			return
 		case <-heartbeatC:
 			frame = sseHeartbeatComment
 		case line := <-lines:
-			frame = append(append([]byte("data: "), line...), '\n', '\n')
+			frame = sseDataFrame(line)
 		}
-		if _, err := w.Write(frame); err != nil {
+		if !out.send(frame) {
 			return
 		}
-		if flusher != nil {
-			flusher.Flush()
-		}
-		if bytes.Equal(frame, browserTakenOver) {
+	}
+}
+
+// endBrowserStream writes a stream's last words once its relay ended or a newer viewer took the
+// session: the loop may see either first, so the decision is made here, once. A replaced
+// viewer's relay ends because its input closed, so that viewer is told the session was taken
+// over, and the relay gets a bounded moment to finish on that EOF so the deferred Kill finds it
+// done. Any other end is the relay's own, and what it queued before exiting goes out: its
+// relay_error line is the viewer's only explanation.
+func endBrowserStream(out sseOut, viewer *browserViewer, lines <-chan []byte, ended <-chan struct{}, grace time.Duration) {
+	select {
+	case <-viewer.replaced:
+		out.send(browserTakenOver)
+		awaitRelayEnd(lines, ended, grace)
+		return
+	default:
+	}
+	for {
+		select {
+		case line := <-lines:
+			if !out.send(sseDataFrame(line)) {
+				return
+			}
+		default:
 			return
 		}
+	}
+}
+
+// awaitRelayEnd waits at most grace for the relay to end. It does not watch the request: the
+// cockpit closes its stream as soon as it reads taken_over. What the relay still writes is
+// dropped, so a relay_error waiting for room never stalls the exec's pump.
+func awaitRelayEnd(lines <-chan []byte, ended <-chan struct{}, grace time.Duration) {
+	timer := time.NewTimer(grace)
+	defer timer.Stop()
+	for {
+		select {
+		case <-ended:
+			return
+		case <-timer.C:
+			return
+		case <-lines:
+		}
+	}
+}
+
+func sseDataFrame(line []byte) []byte {
+	return append(append([]byte("data: "), line...), '\n', '\n')
+}
+
+// sseOut writes SSE frames to the response, each flushed as it is written.
+type sseOut struct {
+	w       io.Writer
+	flusher http.Flusher
+}
+
+// send reports false once the client is gone.
+func (o sseOut) send(frame []byte) bool {
+	if _, err := o.w.Write(frame); err != nil {
+		return false
+	}
+	o.flush()
+	return true
+}
+
+func (o sseOut) flush() {
+	if o.flusher != nil {
+		o.flusher.Flush()
 	}
 }
 

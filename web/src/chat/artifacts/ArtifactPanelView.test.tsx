@@ -62,7 +62,7 @@ function setup(assets: Asset[] | undefined, assetId: string, from: 'chat' | 'lis
   if (assets !== undefined) client.setQueryData(['assets', 't-1'], assets);
   const openArtifact = vi.fn();
   const draftToComposer = vi.fn();
-  const slot: SidePanelSlot = {
+  let slot: SidePanelSlot = {
     shownSession: null,
     openBrowser: vi.fn(),
     autoOpenBrowser: vi.fn(),
@@ -85,8 +85,27 @@ function setup(assets: Asset[] | undefined, assetId: string, from: 'chat' | 'lis
     show: (id: string) => {
       utils.rerender(view(id));
     },
+    /** Gives the view a new slot object, as the shell does when what the slot shows changes. */
+    newSlot: (id: string) => {
+      slot = { ...slot, openArtifact: vi.fn() };
+      utils.rerender(view(id));
+      return slot.openArtifact;
+    },
     unmount: utils.unmount,
   };
+}
+
+// react-query tells its observers on a zero-delay timer: a fake clock runs it inside act.
+async function deliver(client: QueryClient, assets: Asset[]) {
+  vi.useFakeTimers({ toFake: ['setTimeout'] });
+  try {
+    await act(async () => {
+      client.setQueryData(['assets', 't-1'], assets);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+  } finally {
+    vi.useRealTimers();
+  }
 }
 
 const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name });
@@ -176,13 +195,6 @@ describe('ArtifactPanelView following', () => {
     await i18n.changeLanguage('en');
   });
 
-  const deliver = async (client: QueryClient, assets: Asset[]) => {
-    await act(async () => {
-      client.setQueryData(['assets', 't-1'], assets);
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    });
-  };
-
   it('moves to a new version when the newest one is shown', async () => {
     const { client, openArtifact } = setup([V1, V2], 'v2', 'list');
     await screen.findByText('v2 of 2');
@@ -219,6 +231,32 @@ describe('ArtifactPanelView following', () => {
     await deliver(client, [V1, V2]);
     await screen.findByText('v2 of 2');
     expect(openArtifact).not.toHaveBeenCalled();
+  });
+
+  it('follows through the slot it holds when the version lands, not an earlier one', async () => {
+    const { client, openArtifact, newSlot } = setup([V1, V2], 'v2');
+    await screen.findByText('v2 of 2');
+    const current = newSlot('v2');
+    await deliver(client, [V1, V2, V3]);
+    expect(current).toHaveBeenCalledExactlyOnceWith(shown('v3'), 'chat');
+    expect(openArtifact).not.toHaveBeenCalled();
+  });
+
+  it('a follow after focus went into the frame focuses the view root, not the stepper', async () => {
+    const { client, show } = setup([V1, V2], 'v2');
+    await screen.findByText('v2 of 2');
+    button('Previous version').focus();
+    // Chromium fires no focusin out of the frame, only the window's blur (measured 2026-12-18).
+    const frame = screen.getByTitle<HTMLIFrameElement>('artifact frame');
+    frame.addEventListener('focusin', (event) => {
+      event.stopPropagation();
+    });
+    frame.focus();
+    fireEvent.blur(window);
+    await deliver(client, [V1, V2, V3]);
+    show('v3');
+    await screen.findByTestId('viewer-v3');
+    expect(document.activeElement).toBe(document.querySelector('[tabindex="-1"]'));
   });
 
   it('does not follow after stepping back and a newer version lands', async () => {
@@ -389,12 +427,6 @@ describe('ArtifactPanelView pins', () => {
     const pinOne = async () => {
       await startCommenting();
       send(pick('Ordini'), panelFrame().contentWindow);
-    };
-    const deliver = async (client: QueryClient, assets: Asset[]) => {
-      await act(async () => {
-        client.setQueryData(['assets', 't-1'], assets);
-        await new Promise((resolve) => setTimeout(resolve, 0));
-      });
     };
 
     it('does not follow a new version while pins are unsent and offers it', async () => {

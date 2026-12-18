@@ -11,6 +11,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { MapPin } from 'lucide-react';
 import type { Asset } from '../attachments/types';
+import { focusIsLost } from '../../a11y/focusTrap';
 import { useSidePanelSlot } from '../../shell/sidePanelContext';
 import { ArtifactVersionStepper } from './ArtifactVersionStepper';
 import { groupArtifactVersions, versionOf } from './artifactVersions';
@@ -31,7 +32,7 @@ interface NewestRun {
 
 // A step or a follow remounts the keyed viewer, and the focused control goes with it: put focus
 // back on the stepper button that was pressed, or on the root, unless it is somewhere else. Both
-// renderings share it (the drawer only focuses when it opens). The first mount is not a step.
+// renderings share it (the drawer focuses only a new tenant). The first mount is not a step.
 function useStepFocus(assetId: string): RefObject<HTMLDivElement | null> {
   const root = useRef<HTMLDivElement>(null);
   const lastStep = useRef<string | null>(null);
@@ -40,22 +41,25 @@ function useStepFocus(assetId: string): RefObject<HTMLDivElement | null> {
     const element = root.current;
     if (element === null) return;
     const onFocusIn = (event: FocusEvent) => {
-      lastStep.current =
-        event.target instanceof HTMLElement ? (event.target.dataset.versionStep ?? null) : null;
+      lastStep.current = versionStepOf(event.target);
+    };
+    // Focus that moves into the artifact's frame fires no focusin out here, only this window's
+    // blur with the frame as the active element (measured in Chromium, 2026-12-18).
+    const onWindowBlur = () => {
+      lastStep.current = versionStepOf(document.activeElement);
     };
     element.addEventListener('focusin', onFocusIn);
+    window.addEventListener('blur', onWindowBlur);
     return () => {
       element.removeEventListener('focusin', onFocusIn);
+      window.removeEventListener('blur', onWindowBlur);
     };
   }, []);
   useEffect(() => {
     const element = root.current;
     if (shownAsset.current === assetId) return;
     shownAsset.current = assetId;
-    const active = document.activeElement;
-    if (element === null || (active !== null && active !== document.body && active.isConnected)) {
-      return;
-    }
+    if (element === null || !focusIsLost()) return;
     const step = lastStep.current;
     const button =
       step === null
@@ -64,6 +68,10 @@ function useStepFocus(assetId: string): RefObject<HTMLDivElement | null> {
     (button ?? element).focus({ preventScroll: true });
   }, [assetId]);
   return root;
+}
+
+function versionStepOf(target: EventTarget | null): string | null {
+  return target instanceof HTMLElement ? (target.dataset.versionStep ?? null) : null;
 }
 
 /** One HTML artifact in the side panel; the viewer's own header carries the close control and,
@@ -83,6 +91,11 @@ export function ArtifactPanelView({
   const { t } = useTranslation();
   const root = useStepFocus(artifact.assetId);
   const slot = useSidePanelSlot();
+  // The follow below reads the slot when it fires: a new slot object is not a new version.
+  const slotRef = useRef(slot);
+  useEffect(() => {
+    slotRef.current = slot;
+  }, [slot]);
   const { data } = useThreadArtifacts(conversationId);
   const groups = useMemo(() => groupArtifactVersions(data ?? []), [data]);
   const found = versionOf(groups, artifact.assetId);
@@ -161,7 +174,7 @@ export function ArtifactPanelView({
     if (previous.assetIds.includes(newest.asset.id)) return;
     if (!previous.assetIds.includes(artifact.assetId)) return;
     if (unsent) return;
-    slot?.openArtifact(
+    slotRef.current?.openArtifact(
       {
         assetId: newest.asset.id,
         fileName: newest.asset.file_name,
@@ -169,7 +182,7 @@ export function ArtifactPanelView({
       },
       from,
     );
-  }, [artifact.assetId, from, groupKey, newest, slot, unsent]);
+  }, [artifact.assetId, from, groupKey, newest, unsent]);
 
   const stepper =
     found !== null && versions !== undefined && versions.length > 1 ? (

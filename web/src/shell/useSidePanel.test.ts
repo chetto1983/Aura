@@ -274,6 +274,43 @@ describe('useSidePanel', () => {
     });
   });
 
+  it('a list auto-open takes the slot from a browser held out of sight on a phone', async () => {
+    desktop = false;
+    const { result } = renderHook(() => useSlot());
+    act(() => {
+      result.current.side.open(BROWSER);
+    });
+    await waitFor(() => {
+      expect(result.current.side.active).toBe(true);
+    });
+    act(() => {
+      result.current.surfaces.closeOverlay('explicit');
+    });
+    expect(result.current.side.tenant?.kind).toBe('browser');
+    act(() => {
+      result.current.side.autoOpen({ kind: 'list' });
+    });
+    await waitFor(() => {
+      expect(result.current.side.tenant).toEqual({ kind: 'list' });
+    });
+    expect(result.current.side.active).toBe(true);
+  });
+
+  it('a list auto-open leaves a browser the operator is watching', async () => {
+    desktop = false;
+    const { result } = renderHook(() => useSlot());
+    act(() => {
+      result.current.side.open(BROWSER);
+    });
+    await waitFor(() => {
+      expect(result.current.side.active).toBe(true);
+    });
+    act(() => {
+      result.current.side.autoOpen({ kind: 'list' });
+    });
+    expect(result.current.side.tenant?.kind).toBe('browser');
+  });
+
   it('keeps its callbacks stable across renders', () => {
     const { result, rerender } = renderHook(() => useSlot());
     const before = result.current.side;
