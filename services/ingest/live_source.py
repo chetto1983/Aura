@@ -1,15 +1,17 @@
 """The bucket as a CocoIndex LiveMapView: a rare full pass, and between passes the changes Aura recorded.
 
-amazon_s3 has no live mode, so the walker alone can only be re-listed, and at 160,000 objects
-a re-list every minute pinned the ingest and ArcadeDB (spec
+amazon_s3 has no live mode, so the walker alone can only be re-listed, and on a bucket of
+20,000 objects a re-list every minute pinned the ingest and ArcadeDB (spec
 2026-12-16-ingest-live-changes-design.md). This view takes the shape of the connector kit's
 oci_object_storage live view: the walker's listing is the scan, and watch() runs one full pass,
 marks the map ready, then applies each recorded change with subscriber.update or .delete, keyed
 exactly as the walker keys the object.
 
-The cursor lives in memory. It is read before the first pass, so a change made during the pass
-is applied again after it, which the memo makes harmless; a restart runs the pass again, which
-covers whatever changed while the ingest was down.
+The cursor lives in memory. It is read before each full pass and moved to that value once the
+pass completes: a change made during the pass is applied again after it, which the memo makes
+harmless; the pass covers everything up to the cursor, so a row that cannot be applied stops
+blocking the rows behind it at the next pass; a restart runs the pass again, which covers
+whatever changed while the ingest was down.
 """
 
 from __future__ import annotations
@@ -30,6 +32,25 @@ _POLL_S = 30.0
 _BATCH = 500
 # Changes dispatched whose processing has not finished, as localfs's _MAX_APPLYING bounds them.
 _MAX_PENDING = 1024
+# Failed tries of one key, the first dispatch included, after which the per-poll retry stops
+# and the key waits for the next full pass.
+_MAX_TRIES = 4
+# Below this a pass would follow the last one at once: the interval is refused, not clamped.
+MIN_FULL_PASS_S = 60.0
+
+
+def full_pass_seconds(raw: str | None) -> float:
+    """AURA_INGEST_FULL_PASS_SEC: seconds between full passes, 1800 when unset or empty."""
+    if raw is None or not raw.strip():
+        return 1800.0
+    try:
+        seconds = float(raw)
+    except ValueError:
+        seconds = float("nan")
+    if not seconds >= MIN_FULL_PASS_S or seconds == float("inf"):
+        raise RuntimeError(
+            f"AURA_INGEST_FULL_PASS_SEC must be a number of seconds, at least {MIN_FULL_PASS_S:g}")
+    return seconds
 
 
 class ChangeFeed:
@@ -57,8 +78,10 @@ class ChangeFeed:
         self._cursor = 0
         self._next_pass = 0.0
         self._pending: set[asyncio.Task[None]] = set()
-        # Keys whose change was dispatched and failed in processing: tried again at the next poll.
+        # Keys whose change was dispatched and failed in processing: tried again at the next poll,
+        # until _MAX_TRIES failures; the full pass clears both.
         self._failed: set[str] = set()
+        self._failures: dict[str, int] = {}
         self._failing: type[Exception] | None = None
 
     def __aiter__(self) -> AsyncIterator[tuple[str, Any]]:
@@ -75,6 +98,7 @@ class ChangeFeed:
                     task.cancel()
                 self._pending.clear()
                 self._failed.clear()
+                self._failures.clear()
                 await self._rows.close()
 
     async def _watch(self, subscriber: Any) -> None:
@@ -82,7 +106,6 @@ class ChangeFeed:
             await subscriber.update_all()
             await subscriber.mark_ready()
             return
-        self._cursor = await self._first_cursor()
         await self._full_pass(subscriber)
         await subscriber.mark_ready()
         while True:
@@ -98,15 +121,20 @@ class ChangeFeed:
                 await self._full_pass(subscriber)
             await self._rows.wait(max(0.0, min(_POLL_S, self._next_pass - self._clock())))
 
-    async def _first_cursor(self) -> int:
+    async def _covered_seq(self) -> int:
         try:
             return await self._rows.max_seq()
-        except Exception as exc:  # every change still recorded is applied after the pass instead
-            self._log("change cursor not read, replaying from the start", exc)
+        except Exception as exc:  # the cursor stays where it is: the rows are applied after the pass
+            self._log("change cursor not read, replaying from the cursor", exc)
             return 0
 
     async def _full_pass(self, subscriber: Any) -> None:
+        covered = await self._covered_seq()
         await subscriber.update_all()
+        # Reached only when the pass completed: one that raised moves nothing.
+        self._cursor = max(self._cursor, covered)
+        self._failed.clear()
+        self._failures.clear()
         self._next_pass = self._clock() + self._full_pass_s
         try:
             await self._after_full_pass()
@@ -116,16 +144,20 @@ class ChangeFeed:
     async def _retry_failed(self, subscriber: Any) -> int:
         """Dispatch again each key whose last change failed in processing, as the object is now.
 
-        One try per poll, so a key that always fails costs one extraction per poll and never
-        spins. It is dispatched as a put: no object means a delete, and an object put back since
-        is indexed instead of deleted again.
+        One try per poll, and _MAX_TRIES failures end it until the next full pass, so a key that
+        always fails never spins and never runs an extraction for ever. It is dispatched as a
+        put: no object means a delete, and an object put back since is indexed instead of
+        deleted again.
         """
         retried = 0
         for key in sorted(self._failed):
             self._failed.discard(key)  # put back by _processed if this try fails too
+            if self._failures.get(key, 0) >= _MAX_TRIES:
+                continue
             try:
                 retried += await self._apply(subscriber, Change(seq=self._cursor, op="put", key=key))
             except Exception:
+                self._failures[key] = self._failures.get(key, 0) + 1
                 self._failed.add(key)
                 raise
         return retried
@@ -161,9 +193,14 @@ class ChangeFeed:
 
     def _processed(self, key: str, task: asyncio.Task[None]) -> None:
         self._pending.discard(task)
-        if not task.cancelled() and task.exception() is not None:
+        if task.cancelled():
+            return
+        if task.exception() is None:
+            self._failures.pop(key, None)
+        else:
             # The memo keeps no result for a failed file; the next poll tries it again.
             self._failed.add(key)
+            self._failures[key] = self._failures.get(key, 0) + 1
             self._log("change not processed", task.exception())
 
     def _log(self, what: str, exc: BaseException) -> None:

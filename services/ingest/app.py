@@ -51,7 +51,7 @@ _S3_CONFIG = source.config_from_env()
 ARCADE_DB = identity.database_for(_S3_CONFIG.identity_id)
 SCHEMA_VERSION = arcade.schema_version(embed.DIMENSIONS)
 _LIVE = os.environ.get("AURA_INGEST_LIVE", "").strip().lower() in {"1", "true", "yes", "on"}
-_FULL_PASS_S = float(os.environ.get("AURA_INGEST_FULL_PASS_SEC", "1800"))
+_FULL_PASS_S = live_source.full_pass_seconds(os.environ.get("AURA_INGEST_FULL_PASS_SEC"))
 # The daemon's aura_app DSN, inherited from the supervisor's environment. Read with .get: a
 # catch-up run reads no change rows and needs none; __main__ refuses live mode without it.
 _DB_URL = os.environ.get("AURA_DB_URL", "")
@@ -352,10 +352,12 @@ async def _after_full_pass(change_rows: changes.ChangeRows) -> None:
     Catch-up runs the audit once from __main__, where its count becomes the exit code; live
     never returns, so without this the only thing that can tell a lost document from an empty
     one never executes at all — which is how two documents went missing on 2026-08-09 under
-    a clean-looking log. update_all() has returned, so the pass's work is done and nothing in
+    a clean-looking log. The status row is written again first, whatever the counts: a row
+    that was recreated or restored comes back within one pass. update_all() has returned, so the pass's work is done and nothing in
     flight can be mistaken for something lost. In a thread: the audit's listing and its reads
     of every indexed key block, and would otherwise hold the event loop CocoIndex runs on.
     """
+    await asyncio.to_thread(_republish_status)
     await asyncio.to_thread(audit_cycle)
     pruned = await change_rows.prune()
     if pruned:
@@ -521,6 +523,14 @@ def _publish_status(snapshot: coco.UpdateSnapshot) -> None:
     try:
         _status_gate.publish((status, in_progress, finished, errors), write)
     except Exception as exc:  # see the docstring
+        print(f"ingest status not published: {exc}", file=sys.stderr, flush=True)
+
+
+def _republish_status() -> None:
+    """Write the last published status once more; a failure is reported and swallowed, as above."""
+    try:
+        _status_gate.again()
+    except Exception as exc:
         print(f"ingest status not published: {exc}", file=sys.stderr, flush=True)
 
 

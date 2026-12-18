@@ -65,19 +65,26 @@ class Subscriber:
 class Rows:
     identity_id = "11111111-1111-1111-1111-111111111111"
 
-    def __init__(self, calls, clock, answers, waits_before_stop):
+    def __init__(self, calls, clock, answers, waits_before_stop, table=None, max_seqs=None):
         self.calls = calls
         self.clock = clock
         self.answers = list(answers)
+        self.table = table  # every row there is: after() then answers like the database does
+        self.max_seqs = list(max_seqs or [])
         self.waits: list[float] = []
         self.waits_before_stop = waits_before_stop
 
     async def max_seq(self):
         self.calls.append(("max_seq",))
-        return START
+        answer = self.max_seqs.pop(0) if self.max_seqs else START
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
 
     async def after(self, seq, limit=500):
         self.calls.append(("after", seq))
+        if self.table is not None:
+            return [change for change in self.table if change.seq > seq][:limit]
         answer = self.answers.pop(0) if self.answers else []
         if isinstance(answer, Exception):
             raise answer
@@ -103,13 +110,13 @@ class Clock:
 
 
 def run_feed(answers, *, files=None, waits=1, full_pass_s=1800.0, head_file=None, live=True,
-             processing=processed_at_once, on_end=None):
+             processing=processed_at_once, on_end=None, table=None, max_seqs=None):
     """Watch until the `waits`-th wait; the calls every fake saw, in order, and the rows.
 
     `on_end` runs once the watch has ended and the tasks it cancelled have had their turn."""
     calls: list[tuple] = []
     clock = Clock()
-    rows = Rows(calls, clock, answers, waits)
+    rows = Rows(calls, clock, answers, waits, table, max_seqs)
     present = files or {}
 
     async def head(key, _relative):
@@ -332,6 +339,99 @@ def test_a_change_that_keeps_failing_waits_for_the_poll_and_does_not_spin(capsys
     assert "a.txt" not in capsys.readouterr().err
 
 
+def unavailable():
+    return ClientError({"Error": {"Code": "503"}, "ResponseMetadata": {"HTTPStatusCode": 503}}, "HeadObject")
+
+
+def test_a_row_that_keeps_failing_stops_blocking_the_rows_behind_it_after_the_next_pass():
+    async def head(key, _relative):
+        if key == "bad.txt":
+            raise unavailable()
+        return FILE
+
+    table = [Change(5, "put", "bad.txt"), Change(6, "put", "good.txt")]
+    calls, _ = run_feed([], waits=5, full_pass_s=90.0, head_file=head, table=table, max_seqs=[START, 6])
+
+    reads = [call for call in calls if call[0] == "after"]
+    assert reads[:2] == [("after", START), ("after", START)], "before the pass the row blocks the feed"
+    assert reads[-1] == ("after", 6), "the second pass covered both rows and the cursor moved past them"
+    assert applied(calls) == []
+
+
+def test_the_cursor_never_moves_backwards_at_a_pass():
+    calls, _ = run_feed([], waits=5, full_pass_s=90.0, max_seqs=[START, 9, 3])
+
+    assert [call for call in calls if call[0] == "after"][-1] == ("after", 9)
+
+
+def test_an_unreadable_cursor_at_a_pass_leaves_the_cursor_where_it_is():
+    calls, _ = run_feed([], waits=5, full_pass_s=90.0, max_seqs=[START, RuntimeError("down")])
+
+    assert [call for call in calls if call[0] == "after"][-1] == ("after", START)
+
+
+def test_a_pass_that_fails_moves_neither_the_cursor_nor_the_failed_keys():
+    class SecondPassFails(Subscriber):
+        passes = 0
+
+        async def update_all(self):
+            self.passes += 1
+            if self.passes == 2:
+                raise RuntimeError("listing failed")
+
+    async def processing(_key):
+        raise RuntimeError("extract failed")
+
+    calls: list[tuple] = []
+    clock = Clock()
+    rows = Rows(calls, clock, [], 5, table=[Change(5, "delete", "a.txt")], max_seqs=[START, 50])
+
+    async def after_full_pass():
+        return None
+
+    feed = live_source.ChangeFeed(
+        walker=None, rows=rows, head_file=None,
+        included_key=functools.partial(source.included_key, fake_s3.config()),
+        full_pass_s=60.0, after_full_pass=after_full_pass, live=True, clock=clock,
+    )
+    seen = {}
+
+    async def watch():
+        task = asyncio.ensure_future(feed.watch(SecondPassFails(calls, processing)))
+        while not task.done():
+            seen.update(cursor=feed._cursor, failed=set(feed._failed))
+            await asyncio.sleep(0)
+        return task.exception()
+
+    assert isinstance(asyncio.run(watch()), RuntimeError)
+    assert seen["cursor"] == 5, "the failed pass did not take 50 as the cursor"
+    assert seen["failed"] == {"a.txt"}, "the failed pass did not clear the failed keys"
+
+
+def test_a_key_that_always_fails_is_retried_a_few_times_then_waits_for_the_pass():
+    async def processing(_key):
+        raise RuntimeError("extract failed")
+
+    calls, _ = run_feed([[Change(5, "delete", "a.txt")]], processing=processing, waits=9,
+                        full_pass_s=100000.0)
+
+    assert len(applied(calls)) == live_source._MAX_TRIES, "the dispatch, then retries until it gave up"
+
+
+def test_a_key_that_failed_once_and_then_succeeds_is_not_counted_against_a_later_failure():
+    attempts = []
+
+    async def processing(key):
+        attempts.append(key)
+        if len(attempts) in (1, 3, 4, 5, 6):
+            raise RuntimeError("extract failed")
+
+    run_feed([[Change(5, "delete", "a.txt")], [Change(6, "delete", "a.txt")]],
+                 processing=processing, waits=12, full_pass_s=100000.0)
+
+    assert len(attempts) == 6, "a success resets the count: the second dispatch gets its own four tries"
+
+
 def test_dispatched_changes_are_cancelled_with_the_feed():
     release = asyncio.Event()
     cancelled: list[str] = []
@@ -440,3 +540,16 @@ def test_feed_iterates_the_walkers_items():
         return [pair async for pair in feed]
 
     assert asyncio.run(listed()) == [("a.txt", FILE)]
+
+
+@pytest.mark.parametrize("raw, expected", [
+    (None, 1800.0), ("", 1800.0), ("  ", 1800.0), ("60", 60.0), ("1800", 1800.0), ("90.5", 90.5),
+])
+def test_full_pass_interval_accepts_unset_and_numbers_from_the_floor(raw, expected):
+    assert live_source.full_pass_seconds(raw) == expected
+
+
+@pytest.mark.parametrize("raw", ["abc", "0", "59", "59.9", "-5", "nan", "inf", "30s"])
+def test_full_pass_interval_refuses_what_is_not_a_number_from_the_floor(raw):
+    with pytest.raises(RuntimeError, match="AURA_INGEST_FULL_PASS_SEC must be a number of seconds, at least 60"):
+        live_source.full_pass_seconds(raw)
