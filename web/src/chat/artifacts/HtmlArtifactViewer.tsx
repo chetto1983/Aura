@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Code2, Download, FileCode2, Maximize2, Play, X } from 'lucide-react';
 import { ArtifactFrame } from './renderers/HtmlPreview';
@@ -17,6 +17,11 @@ interface Props extends RendererProps {
   readonly headerExtra?: ReactNode;
   /** The close control's name; the dialog fallback keeps "Back to conversation". */
   readonly closeLabel?: string;
+  /** Expanded only: the side panel's pin picker and its frame. */
+  readonly annotate?: boolean;
+  readonly frameRef?: RefObject<HTMLIFrameElement | null>;
+  /** Rendered below the frame: the panel's pin list. */
+  readonly footer?: ReactNode;
 }
 
 const narrowQuery = '(max-width: 639px)';
@@ -38,6 +43,9 @@ export default function HtmlArtifactViewer({
   onClose,
   headerExtra,
   closeLabel,
+  annotate = false,
+  frameRef,
+  footer,
 }: Props) {
   const { t } = useTranslation();
   const { assetUrl } = useAssetSource();
@@ -146,7 +154,12 @@ export default function HtmlArtifactViewer({
           )}
           <ResizablePanel id="artifact-preview" minSize="25%">
             <div className="h-full overflow-hidden rounded-t-[22px] border border-border">
-              <ArtifactFrame assetId={assetId} fileName={fileName} />
+              <ArtifactFrame
+                assetId={assetId}
+                fileName={fileName}
+                annotate={annotate}
+                frameRef={frameRef}
+              />
             </div>
           </ResizablePanel>
         </ResizablePanelGroup>
@@ -162,6 +175,7 @@ export default function HtmlArtifactViewer({
           </div>
         </div>
       )}
+      {footer}
     </section>
   );
 }

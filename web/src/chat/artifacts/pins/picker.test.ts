@@ -1,0 +1,206 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fireEvent } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+// The picker the render route embeds (//go:embed), run as the browser runs it: evaluated inside
+// a child frame, so window.parent is the panel's window.
+const PICKER = readFileSync(
+  join(process.cwd(), '..', 'internal', 'agui', 'artifact_picker.js'),
+  'utf8',
+);
+
+type FrameWindow = Window & typeof globalThis & { eval: (source: string) => unknown };
+
+const frames: HTMLIFrameElement[] = [];
+
+function frame(): FrameWindow {
+  const iframe = document.createElement('iframe');
+  document.body.appendChild(iframe);
+  frames.push(iframe);
+  return iframe.contentWindow as FrameWindow;
+}
+
+function loadPicker(body: string, times = 1) {
+  const win = frame();
+  win.document.body.innerHTML = body;
+  const post = vi.spyOn(win.parent, 'postMessage').mockImplementation(() => undefined);
+  // jsdom implements no window focus and logs that it does not.
+  const focus = vi.spyOn(win, 'focus').mockImplementation(() => undefined);
+  for (let i = 0; i < times; i++) win.eval(PICKER);
+  const doc = win.document;
+  return {
+    doc,
+    byId: (id: string) => {
+      const el = doc.getElementById(id);
+      if (el === null) throw new Error(`#${id} missing`);
+      return el;
+    },
+    fromPanel: (data: object, source: Window = win.parent) =>
+      win.dispatchEvent(
+        new win.MessageEvent('message', { data: { source: 'aura-annotate', ...data }, source }),
+      ),
+    posted: () => post.mock.calls.map(([message]) => message as Record<string, unknown>),
+    post,
+    focus,
+  };
+}
+
+afterEach(() => {
+  for (const iframe of frames.splice(0)) iframe.remove();
+  vi.restoreAllMocks();
+});
+
+describe('the artifact picker', () => {
+  it('does nothing until mode on', () => {
+    const { byId, posted } = loadPicker('<h2 id="kpi">Ordini</h2>');
+    const own = vi.fn();
+    byId('kpi').addEventListener('click', own);
+    fireEvent.click(byId('kpi'));
+    expect(own).toHaveBeenCalledOnce();
+    expect(posted()).toEqual([]);
+  });
+
+  it('picks the clicked element', () => {
+    const { byId, fromPanel, posted, post } = loadPicker('<h2 id="kpi">Ordini</h2>');
+    const own = vi.fn();
+    byId('kpi').addEventListener('click', own);
+    fromPanel({ type: 'mode', on: true });
+    fireEvent.click(byId('kpi'));
+    expect(own).not.toHaveBeenCalled();
+    expect(posted()).toEqual([
+      expect.objectContaining({
+        source: 'aura-annotate',
+        type: 'pick',
+        kind: 'element',
+        selector: '#kpi',
+        tag: 'h2',
+        text: 'Ordini',
+        rect: { x: 0, y: 0, width: 0, height: 0 },
+      }),
+    ]);
+    expect(post.mock.calls[0]?.[1]).toBe('*');
+  });
+
+  it('builds a path for an element without an id and collapses its text', () => {
+    const { doc, fromPanel, posted } = loadPicker(
+      '<main><section class="card wide extra"><p>one</p><p>  two\n  lines  </p></section></main>',
+    );
+    fromPanel({ type: 'mode', on: true });
+    const second = doc.querySelectorAll('p')[1];
+    if (second === undefined) throw new Error('fixture');
+    fireEvent.click(second);
+    const [pick] = posted();
+    expect(pick).toMatchObject({ tag: 'p', text: 'two lines' });
+    expect(doc.querySelector(String(pick?.selector))).toBe(second);
+  });
+
+  it('clips a megabyte of text to 80 characters', () => {
+    const { byId, fromPanel, posted } = loadPicker(`<p id="long">${'a'.repeat(1 << 20)}</p>`);
+    fromPanel({ type: 'mode', on: true });
+    fireEvent.click(byId('long'));
+    expect(posted()[0]?.text).toBe(`${'a'.repeat(79)}…`);
+  });
+
+  it('never sends the value of a form control', () => {
+    const { byId, fromPanel, posted } = loadPicker(
+      '<form id="f"><input id="pw" type="password" value="s3cret" placeholder="PIN">' +
+        '<textarea>s3cret note</textarea><select><option>s3cret option</option></select>' +
+        '<div data-secret>s3cret div</div><span>Accedi</span></form>',
+    );
+    (byId('pw') as HTMLInputElement).value = 's3cret typed';
+    fromPanel({ type: 'mode', on: true });
+    fireEvent.click(byId('pw'));
+    fireEvent.click(byId('f'));
+    const [field, form] = posted();
+    expect(field).toMatchObject({ tag: 'input', text: 'PIN' });
+    expect(form).toMatchObject({ tag: 'form', text: 'Accedi' });
+    expect(JSON.stringify(posted())).not.toContain('s3cret');
+  });
+
+  it('a drag past 8px picks an area', () => {
+    const { byId, fromPanel, posted, focus } = loadPicker('<div id="chart">chart</div>');
+    fromPanel({ type: 'mode', on: true });
+    const chart = byId('chart');
+    fireEvent.mouseDown(chart, { button: 0, clientX: 10, clientY: 10 });
+    // preventDefault on mousedown keeps focus where it was: the frame takes it, for Escape.
+    expect(focus).toHaveBeenCalled();
+    fireEvent.mouseMove(chart, { clientX: 40, clientY: 30 });
+    fireEvent.mouseUp(chart, { button: 0, clientX: 40, clientY: 30 });
+    // The click a browser fires after the drag is not a second pick.
+    fireEvent.click(chart);
+    expect(posted()).toEqual([
+      {
+        source: 'aura-annotate',
+        type: 'pick',
+        kind: 'area',
+        rect: { x: 10, y: 10, width: 30, height: 20 },
+      },
+    ]);
+
+    fireEvent.mouseDown(chart, { button: 0, clientX: 10, clientY: 10 });
+    fireEvent.mouseUp(chart, { button: 0, clientX: 18, clientY: 18 });
+    fireEvent.click(chart);
+    expect(posted()[1]).toMatchObject({ kind: 'element', selector: '#chart' });
+  });
+
+  it('Escape ends comment mode and posts end', () => {
+    const { byId, doc, fromPanel, posted } = loadPicker('<h2 id="kpi">Ordini</h2>');
+    const own = vi.fn();
+    byId('kpi').addEventListener('click', own);
+    fromPanel({ type: 'mode', on: true });
+    fireEvent.keyDown(doc.body, { key: 'Escape' });
+    expect(posted()).toEqual([{ source: 'aura-annotate', type: 'end' }]);
+    fireEvent.click(byId('kpi'));
+    expect(own).toHaveBeenCalledOnce();
+    expect(posted()).toHaveLength(1);
+  });
+
+  it('ignores messages not from window.parent', () => {
+    const { byId, fromPanel, posted } = loadPicker('<h2 id="kpi">Ordini</h2>');
+    const own = vi.fn();
+    byId('kpi').addEventListener('click', own);
+    const frameWindow = byId('kpi').ownerDocument.defaultView;
+    if (frameWindow === null) throw new Error('fixture');
+    fromPanel({ type: 'mode', on: true }, frameWindow);
+    fromPanel({ type: 'mode', on: true }, frame());
+    fromPanel(
+      { type: 'pins', pins: [{ n: 1, rect: { x: 0, y: 0, width: 1, height: 1 } }] },
+      frameWindow,
+    );
+    fireEvent.click(byId('kpi'));
+    expect(own).toHaveBeenCalledOnce();
+    expect(posted()).toEqual([]);
+    expect(byId('kpi').ownerDocument.querySelector('aura-annotate')).toBeNull();
+  });
+
+  it('draws one numbered marker per pin it is sent', () => {
+    const { byId, doc, fromPanel } = loadPicker('<h2 id="kpi">Ordini</h2>');
+    const rect = { x: 5, y: 5, width: 50, height: 20 };
+    fromPanel({
+      type: 'pins',
+      pins: [
+        { n: 1, selector: '#kpi', rect },
+        { n: 3, rect },
+        { n: 4, selector: '>>>not a selector', rect },
+        { n: 'x', rect },
+        { n: 5, rect: { ...rect, x: Infinity } },
+        null,
+      ],
+    });
+    const host = doc.querySelector('aura-annotate');
+    const markers = host?.shadowRoot?.querySelectorAll('[data-annotate-marker]') ?? [];
+    expect(Array.from(markers, (marker) => marker.textContent)).toEqual(['1', '3', '4']);
+    expect(byId('kpi').textContent).toBe('Ordini');
+
+    fromPanel({ type: 'pins', pins: [] });
+    expect(doc.querySelector('aura-annotate')).toBeNull();
+  });
+
+  it('posts once per pick when the picker is in the page twice', () => {
+    const { byId, fromPanel, posted } = loadPicker('<h2 id="kpi">Ordini</h2>', 2);
+    fromPanel({ type: 'mode', on: true });
+    fireEvent.click(byId('kpi'));
+    expect(posted()).toHaveLength(1);
+  });
+});

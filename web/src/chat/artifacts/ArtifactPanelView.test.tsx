@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react';
+import { type ReactNode, type RefObject } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,19 +8,29 @@ import type { Asset } from '../attachments/types';
 import { ArtifactPanelView } from './ArtifactPanelView';
 
 vi.mock('../attachments/api', () => ({ listThreadAssets: vi.fn() }));
+// The real viewer frames a sealed /render document; a blank frame stands in for it, so a test can
+// post from its window as the picker would.
 vi.mock('./HtmlArtifactViewer', () => ({
   default: ({
     assetId,
     headerExtra,
     closeLabel,
+    annotate,
+    frameRef,
+    footer,
   }: {
     assetId: string;
     headerExtra?: ReactNode;
     closeLabel?: string;
+    annotate?: boolean;
+    frameRef?: RefObject<HTMLIFrameElement | null>;
+    footer?: ReactNode;
   }) => (
     <div data-testid={`viewer-${assetId}`}>
       <span data-testid="close-label">{closeLabel}</span>
       {headerExtra}
+      <iframe title="artifact frame" data-annotate={String(annotate)} ref={frameRef} />
+      {footer}
     </div>
   ),
 }));
@@ -214,5 +224,119 @@ describe('ArtifactPanelView following', () => {
     show('v1');
     await deliver(client, [V1, V2, V3]);
     expect(openArtifact).not.toHaveBeenCalled();
+  });
+});
+
+describe('ArtifactPanelView pins', () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage('en');
+  });
+
+  const panelFrame = () => screen.getByTitle<HTMLIFrameElement>('artifact frame');
+  const pick = (text: string) => ({
+    source: 'aura-annotate',
+    type: 'pick',
+    kind: 'element',
+    selector: '#kpi',
+    tag: 'h2',
+    text,
+    rect: { x: 0, y: 0, width: 100, height: 20 },
+  });
+  const send = (data: unknown, source: Window | null) => {
+    act(() => {
+      window.dispatchEvent(new MessageEvent('message', { data, source }));
+    });
+  };
+  const startCommenting = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: 'Comment' }));
+  };
+
+  it('offers Commenta only on the newest version', async () => {
+    const { show } = setup([V1, V2], 'v2');
+    expect(await screen.findByRole('button', { name: 'Comment' })).toBeTruthy();
+    show('v1');
+    expect(screen.queryByRole('button', { name: 'Comment' })).toBeNull();
+    expect(screen.getByText('v1 of 2')).toBeTruthy();
+  });
+
+  it('speaks Italian', async () => {
+    await i18n.changeLanguage('it');
+    setup([V1], 'v1');
+    expect(await screen.findByRole('button', { name: 'Commenta' })).toBeTruthy();
+  });
+
+  it('the newest version renders with annotate=1, an older one without', async () => {
+    const { show } = setup([V1, V2], 'v2');
+    await screen.findByText('v2 of 2');
+    expect(panelFrame().dataset.annotate).toBe('true');
+    show('v1');
+    expect(panelFrame().dataset.annotate).toBe('false');
+    show('elsewhere');
+    expect(panelFrame().dataset.annotate).toBe('false');
+  });
+
+  it('drops a pick whose source is not the panel frame', async () => {
+    setup([V1], 'v1');
+    await startCommenting();
+    const other = document.createElement('iframe');
+    document.body.appendChild(other);
+    send(pick('from the chat card'), other.contentWindow);
+    send(pick('from the cockpit'), window);
+    send(pick('from nowhere'), null);
+    expect(screen.queryByRole('textbox', { name: 'Note for pin 1' })).toBeNull();
+    other.remove();
+  });
+
+  it('a pick from the panel frame adds pin 1', async () => {
+    setup([V1], 'v1');
+    send(pick('Ordini'), panelFrame().contentWindow);
+    expect(screen.queryByRole('textbox', { name: 'Note for pin 1' })).toBeNull();
+    await startCommenting();
+    const bad = { ...pick('x'), rect: { x: Number.NaN, y: 0, width: 1, height: 1 } };
+    send(bad, panelFrame().contentWindow);
+    send(pick('Ordini'), panelFrame().contentWindow);
+    expect(screen.getByRole('textbox', { name: 'Note for pin 1' })).toBeTruthy();
+    expect(screen.getByText('h2 "Ordini"')).toBeTruthy();
+    expect(button('Send to the agent (1)').disabled).toBe(true);
+  });
+
+  it('stops at 20 pins', async () => {
+    setup([V1], 'v1');
+    await startCommenting();
+    for (let i = 1; i <= 21; i++) send(pick(`kpi ${String(i)}`), panelFrame().contentWindow);
+    expect(screen.getAllByRole('textbox', { name: /^Note for pin / })).toHaveLength(20);
+    expect(screen.queryByText('h2 "kpi 21"')).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('20 pins reached');
+  });
+
+  it('sends the mode and the pins again when the frame reloads, and ends on Escape', async () => {
+    setup([V1], 'v1');
+    await startCommenting();
+    send(pick('Ordini'), panelFrame().contentWindow);
+    const target = panelFrame().contentWindow;
+    if (target === null) throw new Error('frame has no window');
+    const posted = vi.spyOn(target, 'postMessage').mockImplementation(() => undefined);
+    act(() => {
+      panelFrame().dispatchEvent(new Event('load'));
+    });
+    expect(posted.mock.calls.map(([message]): unknown => message)).toEqual([
+      { source: 'aura-annotate', type: 'mode', on: true },
+      {
+        source: 'aura-annotate',
+        type: 'pins',
+        pins: [{ n: 1, selector: '#kpi', rect: { x: 0, y: 0, width: 100, height: 20 } }],
+      },
+    ]);
+    send({ source: 'aura-annotate', type: 'end' }, target);
+    expect(button('Comment').getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('starts another version with no pins', async () => {
+    const { show } = setup([V1, V2], 'v2');
+    await startCommenting();
+    send(pick('Ordini'), panelFrame().contentWindow);
+    expect(screen.getByRole('textbox', { name: 'Note for pin 1' })).toBeTruthy();
+    show('v1');
+    expect(screen.queryByRole('textbox', { name: 'Note for pin 1' })).toBeNull();
   });
 });

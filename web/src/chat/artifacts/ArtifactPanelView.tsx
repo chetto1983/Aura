@@ -1,10 +1,14 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
+import { MapPin } from 'lucide-react';
 import { useSidePanelSlot } from '../../shell/sidePanelContext';
 import { ArtifactVersionStepper } from './ArtifactVersionStepper';
 import { groupArtifactVersions, versionOf } from './artifactVersions';
+import { PinList } from './pins/PinList';
+import { usePins } from './pins/usePins';
 import { PreviewLoading, type RendererProps } from './renderers/PreviewStatus';
 import { useThreadArtifacts } from './useThreadArtifacts';
+import { Button } from '@/components/ui/button';
 
 const HtmlArtifactViewer = lazy(() => import('./HtmlArtifactViewer'));
 
@@ -51,7 +55,8 @@ function useStepFocus(assetId: string): RefObject<HTMLDivElement | null> {
 }
 
 /** One HTML artifact in the side panel; the viewer's own header carries the close control and,
- *  for an artifact with several versions, the stepper between them. */
+ *  for an artifact with several versions, the stepper between them. The newest version also
+ *  takes pins: it always loads with the picker, which stays inert until "Commenta". */
 export function ArtifactPanelView({
   artifact,
   from,
@@ -72,6 +77,17 @@ export function ArtifactPanelView({
   const versions = found?.group.versions;
   const newest = versions?.at(-1);
   const groupKey = found?.group.key;
+  // An artifact the list does not know yet is not known to be the newest: it loads without the
+  // picker, and reloads once with it if the list then says it is.
+  const isNewest = newest?.assetIds.includes(artifact.assetId) === true;
+
+  const frame = useRef<HTMLIFrameElement>(null);
+  const { pins, commenting, setCommenting, setNote, remove, clear } = usePins(frame);
+  // Pins point into one version's document: another version starts with none.
+  useEffect(() => {
+    clear();
+    setCommenting(false);
+  }, [artifact.assetId, clear, setCommenting]);
 
   // A new newest version pulls the panel along only from the previous newest: stepping back to an
   // older version means the reader is comparing, and a new delivery must not take that away.
@@ -109,6 +125,21 @@ export function ArtifactPanelView({
       />
     ) : undefined;
 
+  const comment = isNewest ? (
+    <Button
+      variant="ghost"
+      size="sm"
+      aria-pressed={commenting}
+      onClick={() => {
+        setCommenting(!commenting);
+      }}
+      className={commenting ? 'bg-surface-2 text-accent-text' : ''}
+    >
+      <MapPin />
+      <span>{t('artifacts.pins.comment')}</span>
+    </Button>
+  ) : undefined;
+
   return (
     <div ref={root} tabIndex={-1} className="h-full min-h-0 outline-none">
       <Suspense fallback={<PreviewLoading />}>
@@ -117,10 +148,20 @@ export function ArtifactPanelView({
           {...artifact}
           expanded
           onClose={onClose}
-          headerExtra={stepper}
+          headerExtra={
+            <>
+              {stepper}
+              {comment}
+            </>
+          }
           closeLabel={t(
             from === 'list' ? 'artifacts.workspace.backToList' : 'artifacts.workspace.closePanel',
           )}
+          annotate={isNewest}
+          frameRef={frame}
+          footer={
+            pins.length > 0 ? <PinList pins={pins} onNote={setNote} onRemove={remove} /> : undefined
+          }
         />
       </Suspense>
     </div>

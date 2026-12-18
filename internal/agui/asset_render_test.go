@@ -9,6 +9,9 @@ import (
 	"strings"
 	"testing"
 
+	"golang.org/x/net/html"
+	"golang.org/x/net/html/atom"
+
 	"github.com/chetto1983/aura/internal/assets"
 )
 
@@ -79,7 +82,7 @@ func TestPrepareArtifactHTML_RemovesNoScriptFetchVectors(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			got, err := prepareArtifactHTML(tc.in)
+			got, err := prepareArtifactHTML(tc.in, false)
 			if err != nil {
 				t.Fatalf("prepareArtifactHTML: %v", err)
 			}
@@ -112,7 +115,7 @@ func TestPrepareArtifactHTML_RetargetsExternalAnchors(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			got, err := prepareArtifactHTML("<html><body>" + tc.in + "</body></html>")
+			got, err := prepareArtifactHTML("<html><body>"+tc.in+"</body></html>", false)
 			if err != nil {
 				t.Fatalf("prepareArtifactHTML: %v", err)
 			}
@@ -136,7 +139,7 @@ func TestPrepareArtifactHTML_RetargetsExternalAnchors(t *testing.T) {
 // list is a set, and a duplicated token is the tell that it was appended blindly.
 func TestPrepareArtifactHTML_AnchorRelIsASet(t *testing.T) {
 	t.Parallel()
-	got, err := prepareArtifactHTML(`<html><body><a href="https://e.test" rel="noopener">x</a></body></html>`)
+	got, err := prepareArtifactHTML(`<html><body><a href="https://e.test" rel="noopener">x</a></body></html>`, false)
 	if err != nil {
 		t.Fatalf("prepareArtifactHTML: %v", err)
 	}
@@ -153,7 +156,7 @@ func TestPrepareArtifactHTML_PreservesModuleScriptVerbatim(t *testing.T) {
 	t.Parallel()
 	const app = `<html><head><script type="module">const a = 1 < 2 && 3 > 2;
 document.getElementById("root").textContent = String(a);</script></head><body><div id="root"></div></body></html>`
-	got, err := prepareArtifactHTML(app)
+	got, err := prepareArtifactHTML(app, false)
 	if err != nil {
 		t.Fatalf("prepareArtifactHTML: %v", err)
 	}
@@ -170,7 +173,7 @@ document.getElementById("root").textContent = String(a);</script></head><body><d
 
 func TestPrepareArtifactHTML_ArmsPolicyAndShim(t *testing.T) {
 	t.Parallel()
-	got, err := prepareArtifactHTML(`<html><head><title>t</title></head><body>x</body></html>`)
+	got, err := prepareArtifactHTML(`<html><head><title>t</title></head><body>x</body></html>`, false)
 	if err != nil {
 		t.Fatalf("prepareArtifactHTML: %v", err)
 	}
@@ -196,7 +199,7 @@ func TestPrepareArtifactHTML_ArmsPolicyAndShim(t *testing.T) {
 // meta when there is no head boundary to insert at.
 func TestPrepareArtifactHTML_FragmentStillArmed(t *testing.T) {
 	t.Parallel()
-	got, err := prepareArtifactHTML(`<p>just a fragment</p>`)
+	got, err := prepareArtifactHTML(`<p>just a fragment</p>`, false)
 	if err != nil {
 		t.Fatalf("prepareArtifactHTML: %v", err)
 	}
@@ -440,5 +443,121 @@ func TestAssetRender_ServiceUnavailable(t *testing.T) {
 
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("status = %d, want 503", rec.Code)
+	}
+}
+
+// headScripts returns the text of every <script> directly in the document's head, in order.
+func headScripts(t *testing.T, doc string) []string {
+	t.Helper()
+	root, err := html.Parse(strings.NewReader(doc))
+	if err != nil {
+		t.Fatalf("parse output: %v", err)
+	}
+	head := findHead(root)
+	if head == nil {
+		t.Fatalf("output has no head:\n%s", doc)
+	}
+	var scripts []string
+	for c := head.FirstChild; c != nil; c = c.NextSibling {
+		if c.Type == html.ElementNode && c.DataAtom == atom.Script && c.FirstChild != nil {
+			scripts = append(scripts, c.FirstChild.Data)
+		}
+	}
+	return scripts
+}
+
+func TestPrepareArtifactHTML_AnnotateInjectsPicker(t *testing.T) {
+	t.Parallel()
+	const app = `<html><head><title>t</title><script>window.app = 1</script></head><body>x</body></html>`
+	got, err := prepareArtifactHTML(app, true)
+	if err != nil {
+		t.Fatalf("prepareArtifactHTML: %v", err)
+	}
+	scripts := headScripts(t, got)
+	if len(scripts) != 3 || scripts[0] != artifactRuntimeShim || scripts[1] != artifactPicker {
+		t.Fatalf("head scripts must be the shim, then the picker, then the artifact's; got %d:\n%s", len(scripts), got)
+	}
+	for _, want := range []string{"Nous Research", "aura-annotate"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("output is missing %q", want)
+		}
+	}
+	if policy, picker := strings.Index(got, "Content-Security-Policy"), strings.Index(got, "aura-annotate"); policy < 0 || policy > picker {
+		t.Fatalf("the picker (%d) must run under the policy meta (%d)", picker, policy)
+	}
+	// The script body is emitted raw: either sequence would end it or change how it parses.
+	for _, breaker := range []string{"</script", "<!--"} {
+		if strings.Contains(strings.ToLower(artifactPicker), breaker) {
+			t.Fatalf("the embedded picker contains %q, which would break out of its <script>", breaker)
+		}
+	}
+}
+
+// Without annotate the document is today's: the annotated output minus the picker's script.
+// The pre-change hashes of these fixtures were compared once by hand when annotate landed.
+func TestPrepareArtifactHTML_WithoutAnnotateIsUnchanged(t *testing.T) {
+	t.Parallel()
+	for _, in := range []string{
+		`<html><head><title>t</title></head><body>x</body></html>`,
+		`<p>just a fragment</p>`,
+		`<html><head><base href="https://evil.test/"><script type="module">1</script></head><body><div id="root"></div><a href="https://e.test">l</a></body></html>`,
+	} {
+		plain, err := prepareArtifactHTML(in, false)
+		if err != nil {
+			t.Fatalf("prepareArtifactHTML(%q, false): %v", in, err)
+		}
+		if strings.Contains(plain, "aura-annotate") {
+			t.Fatalf("the picker leaked into a document that did not ask for it:\n%s", plain)
+		}
+		annotated, err := prepareArtifactHTML(in, true)
+		if err != nil {
+			t.Fatalf("prepareArtifactHTML(%q, true): %v", in, err)
+		}
+		if stripped := strings.Replace(annotated, "<script>"+artifactPicker+"</script>", "", 1); stripped != plain {
+			t.Fatalf("annotate changed more than the picker's script for %q:\nplain:\n%s\nannotated:\n%s", in, plain, annotated)
+		}
+	}
+}
+
+func TestAssetRender_AnnotateQueryInjectsPicker(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		query string
+		want  bool
+	}{
+		{"?annotate=1", true},
+		{"?annotate=true", false},
+		{"?annotate=0", false},
+		{"", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.query, func(t *testing.T) {
+			t.Parallel()
+			const raw = `<html><head></head><body><h2 id="kpi">Ordini</h2></body></html>`
+			fake := &fakeAssetService{
+				openResp: io.NopCloser(strings.NewReader(raw)),
+				openAsset: assets.Asset{
+					ID:         "asset-1",
+					IdentityID: assetAPIIdentityID,
+					FileName:   "kpi.html",
+					MIMEType:   "text/html",
+					SizeBytes:  int64(len(raw)),
+				},
+			}
+			s := newRenderServer(t, fake)
+			req := withPrincipal(httptest.NewRequest(http.MethodGet, "/api/assets/asset-1/render"+tc.query, nil), assetAPIIdentityID)
+			rec := httptest.NewRecorder()
+			s.Mux().ServeHTTP(rec, req)
+
+			if rec.Code != http.StatusOK {
+				t.Fatalf("status = %d, want 200: %s", rec.Code, rec.Body.String())
+			}
+			if got := strings.Contains(rec.Body.String(), "aura-annotate"); got != tc.want {
+				t.Fatalf("picker present = %v, want %v", got, tc.want)
+			}
+			if csp := rec.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "sandbox allow-scripts") {
+				t.Fatalf("the annotated document lost its sealed policy: %q", csp)
+			}
+		})
 	}
 }
