@@ -711,8 +711,8 @@ type Querier interface {
 	LookupRecoveryByEmail(ctx context.Context, email string) (LookupRecoveryByEmailRow, error)
 	// The rows whose text was read, received since @since, with what marks them: the example pool.
 	MailAlertPool(ctx context.Context, arg MailAlertPoolParams) ([]MailAlertPoolRow, error)
-	// The points the threshold is tuned on: mail the model gave a probability, received since @since,
-	// that the person marked by an answer or the avviso tag.
+	// The rows the threshold is tuned on: mail the model gave a probability, received since @since.
+	// Which of them carry a mark is the pool's rule, read in Go (rowMark).
 	MailAlertScored(ctx context.Context, arg MailAlertScoredParams) ([]MailAlertScoredRow, error)
 	MarkAbandonedMessageDraftDispatchesUncertain(ctx context.Context, arg MarkAbandonedMessageDraftDispatchesUncertainParams) ([]pgtype.UUID, error)
 	MarkAssetDeleted(ctx context.Context, arg MarkAssetDeletedParams) (AuraAssets, error)

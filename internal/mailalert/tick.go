@@ -56,15 +56,15 @@ type tally struct {
 	failing                                                              []string
 }
 
+// count tallies a judged row. An alert is counted by Tick from the rows it wrote: one another tick
+// settled first was told there, not here.
 func (t *tally) count(row Row, alerted bool) {
 	switch {
 	case row.Verdict == VerdictSkippedList:
 		t.list++
 	case row.Verdict == VerdictUnjudged:
 		t.unjudged++
-	case alerted:
-		t.alerted++
-	default:
+	case !alerted:
 		t.quiet++
 	}
 	if row.Verdict == VerdictBaselineCap || row.Verdict == VerdictBaselineCapAlerted {
@@ -132,6 +132,7 @@ func (w *Watch) Tick(ctx context.Context, identityID string) (Outcome, error) {
 		return Outcome{}, err
 	}
 	told := written(alerts, refs)
+	t.alerted = len(told)
 	return Outcome{Notice: notice(told, now, w.zone(write, identityID)), Buttons: answers(told), Summary: t.String()}, nil
 }
 

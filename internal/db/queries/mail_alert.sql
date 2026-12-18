@@ -96,12 +96,11 @@ UPDATE aura.mail_alert_ledger SET feedback = @feedback
 WHERE identity_id = @identity_id AND ref = @ref AND verdict IN ('alerted', 'baseline_cap_alerted');
 
 -- name: MailAlertScored :many
--- The points the threshold is tuned on: mail the model gave a probability, received since @since,
--- that the person marked by an answer or the avviso tag.
-SELECT probability::double precision AS probability, tagged, feedback
+-- The rows the threshold is tuned on: mail the model gave a probability, received since @since.
+-- Which of them carry a mark is the pool's rule, read in Go (rowMark).
+SELECT probability::double precision AS probability, verdict, tagged, feedback
 FROM aura.mail_alert_ledger
-WHERE identity_id = @identity_id AND received_at >= @since AND probability IS NOT NULL
-  AND (feedback IS NOT NULL OR tagged);
+WHERE identity_id = @identity_id AND received_at >= @since AND probability IS NOT NULL;
 
 -- name: SetMailAlertThreshold :exec
 -- The threshold the person's marks tuned, creating their settings row with its defaults if they

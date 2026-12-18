@@ -150,9 +150,9 @@ type PendingNotification struct {
 	IdentityID string
 	// TelegramUserID is the one Telegram account a Telegram row is for; 0 means the account
 	// seen most recently (migration 0145).
-	// Buttons are the answers the notice offers, kept for the push that waits (migration 0179).
-	Buttons        []NoticeButton
 	TelegramUserID int64
+	// Buttons are the answers the notice offers, kept for the push that waits (migration 0179).
+	Buttons []NoticeButton
 	// SteerQueueID is the migration-0105 sibling of RunID: set instead of RunID
 	// when the row's owner is an aura.steer_queue row being retried (plan 51-10's
 	// delegation nudge sweep), which has no aura.agent_job_runs row. "" for every

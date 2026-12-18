@@ -153,4 +153,7 @@ func TestTickTellsOnlyTheAlertsItWrote(t *testing.T) {
 	if ref := ledger.refs[Key{Account: "a1", MessageID: "3"}]; len(out.Buttons) != 2 || out.Buttons[0].Data != AnswerData(ref, true) {
 		t.Fatalf("buttons %+v", out.Buttons)
 	}
+	if !strings.Contains(out.Summary, " alerted=1 ") {
+		t.Fatalf("summary %q counts an alert another tick told", out.Summary)
+	}
 }

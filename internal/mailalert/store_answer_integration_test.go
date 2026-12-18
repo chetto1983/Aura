@@ -79,7 +79,8 @@ func TestTheLedgerKeepsThePersonsAnswer(t *testing.T) {
 	}
 }
 
-// The scored points are the mail with a probability and a mark, the answer before the tag; the
+// The scored points are the mail with a probability and the pool's mark: the answer before the tag,
+// and "no" for a quiet mail nobody marked; the
 // threshold they tune is kept; a capped mail the baseline did not alert is an example of "no".
 func TestTheLedgerScoresWhatThePersonMarked(t *testing.T) {
 	pool := migratedPool(t)
@@ -118,8 +119,8 @@ func TestTheLedgerScoresWhatThePersonMarked(t *testing.T) {
 	for _, s := range points {
 		got[s.Probability] = s.Yes
 	}
-	if len(points) != 3 || !got[0.8] || got[0.7] || !got[0.3] {
-		t.Fatalf("points %+v, want 0.8 yes, 0.7 no (the answer beats the tag), 0.3 yes", points)
+	if _, unmarked := got[0.2]; len(points) != 4 || !got[0.8] || got[0.7] || !got[0.3] || !unmarked || got[0.2] {
+		t.Fatalf("points %+v, want 0.8 yes, 0.7 no (the answer beats the tag), 0.3 yes, 0.2 no (quiet)", points)
 	}
 	marked, err := store.Pool(ctx, owner, now.Add(-ledgerKeep))
 	if err != nil {

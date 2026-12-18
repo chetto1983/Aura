@@ -162,10 +162,9 @@ func (q *Queries) MailAlertPool(ctx context.Context, arg MailAlertPoolParams) ([
 }
 
 const mailAlertScored = `-- name: MailAlertScored :many
-SELECT probability::double precision AS probability, tagged, feedback
+SELECT probability::double precision AS probability, verdict, tagged, feedback
 FROM aura.mail_alert_ledger
 WHERE identity_id = $1 AND received_at >= $2 AND probability IS NOT NULL
-  AND (feedback IS NOT NULL OR tagged)
 `
 
 type MailAlertScoredParams struct {
@@ -175,12 +174,13 @@ type MailAlertScoredParams struct {
 
 type MailAlertScoredRow struct {
 	Probability float64     `json:"probability"`
+	Verdict     string      `json:"verdict"`
 	Tagged      bool        `json:"tagged"`
 	Feedback    pgtype.Text `json:"feedback"`
 }
 
-// The points the threshold is tuned on: mail the model gave a probability, received since @since,
-// that the person marked by an answer or the avviso tag.
+// The rows the threshold is tuned on: mail the model gave a probability, received since @since.
+// Which of them carry a mark is the pool's rule, read in Go (rowMark).
 func (q *Queries) MailAlertScored(ctx context.Context, arg MailAlertScoredParams) ([]MailAlertScoredRow, error) {
 	rows, err := q.db.Query(ctx, mailAlertScored, arg.IdentityID, arg.Since)
 	if err != nil {
@@ -190,7 +190,12 @@ func (q *Queries) MailAlertScored(ctx context.Context, arg MailAlertScoredParams
 	items := []MailAlertScoredRow{}
 	for rows.Next() {
 		var i MailAlertScoredRow
-		if err := rows.Scan(&i.Probability, &i.Tagged, &i.Feedback); err != nil {
+		if err := rows.Scan(
+			&i.Probability,
+			&i.Verdict,
+			&i.Tagged,
+			&i.Feedback,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

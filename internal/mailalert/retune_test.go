@@ -147,3 +147,54 @@ func TestRetuneFailureKeepsTheThreshold(t *testing.T) {
 		}
 	}
 }
+
+// marks builds points at the given probabilities, yes or no.
+func marks(yes bool, probabilities ...float64) []Scored {
+	out := make([]Scored, len(probabilities))
+	for i, p := range probabilities {
+		out[i] = Scored{Probability: p, Yes: yes}
+	}
+	return out
+}
+
+// Answers with little signal make alerting every marked mail the best cut, and every grid cut up to
+// the lowest mark scores the same: the threshold must not fall to the grid's floor and start
+// alerting mail the model scored 0.30.
+func TestRetuneDoesNotFallOnLittleSignal(t *testing.T) {
+	points := append(marks(true, 0.55, 0.6, 0.7, 0.8, 0.9), marks(false, 0.6, 0.7, 0.8, 0.9, 0.95)...)
+	threshold, ok := Retune(points)
+	if !ok || threshold < DefaultThreshold {
+		t.Fatalf("threshold %v, %v; want %v or higher", threshold, ok, DefaultThreshold)
+	}
+}
+
+// Of equal cuts the retune takes the highest: every cut from 0.45 to 0.70 separates these marks.
+func TestRetuneTakesTheHighestOfEqualCuts(t *testing.T) {
+	points := append(marks(true, 0.7, 0.7, 0.7, 0.7, 0.7), marks(false, 0.4, 0.4, 0.4, 0.4, 0.4)...)
+	if threshold, ok := Retune(points); !ok || threshold != 0.7 {
+		t.Fatalf("threshold %v, %v; want 0.7", threshold, ok)
+	}
+}
+
+// A scored point carries the pool's one mark: the answer, else the tag, else "no" for a mail not
+// alerted. An alerted mail nobody answered is no point.
+func TestScoredPointsMarkAsThePoolDoes(t *testing.T) {
+	for name, c := range map[string]struct {
+		verdict          Verdict
+		tagged           bool
+		feedback         string
+		yes, wantPointed bool
+	}{
+		"quiet, unmarked":           {verdict: VerdictQuiet, wantPointed: true},
+		"quiet, tagged":             {verdict: VerdictQuiet, tagged: true, yes: true, wantPointed: true},
+		"alerted, unmarked":         {verdict: VerdictAlerted},
+		"alerted, not useful, tag":  {verdict: VerdictAlerted, tagged: true, feedback: FeedbackNotUseful, wantPointed: true},
+		"alerted, useful":           {verdict: VerdictAlerted, feedback: FeedbackUseful, yes: true, wantPointed: true},
+		"capped, alerted, unmarked": {verdict: VerdictBaselineCapAlerted},
+	} {
+		point, ok := scoredPoint(0.4, c.verdict, c.tagged, c.feedback)
+		if ok != c.wantPointed || (ok && (point.Yes != c.yes || point.Probability != 0.4)) {
+			t.Errorf("%s: %+v, %v", name, point, ok)
+		}
+	}
+}

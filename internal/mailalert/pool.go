@@ -20,32 +20,33 @@ const (
 	tagsFailed  = "failed"
 )
 
-// poolEntry is a ledger row as an example, when its text was read and it carries a mark: the
-// person's answer on its alert, else the avviso tag, else "no" for a mail that was not alerted, by
-// the model or by the baseline past the day's cap. An alerted mail with neither has no mark.
+// poolEntry is a ledger row as an example, when its text was read and it carries a mark.
 func poolEntry(r Row, tagged bool, feedback string) (Marked, bool) {
 	if r.Text == (Text{}) {
 		return Marked{}, false
 	}
 	it := Marked{Mail: Mail{Account: r.Account, ID: r.MessageID, From: bareAddress(r.Text.From), Received: r.Received}, Text: r.Text}
-	yes, marked := personsMark(tagged, feedback)
-	if !marked && r.Verdict != VerdictQuiet && r.Verdict != VerdictBaselineCap {
+	yes, marked := rowMark(r.Verdict, tagged, feedback)
+	if !marked {
 		return Marked{}, false
 	}
 	it.Yes = yes
 	return it, true
 }
 
-// personsMark is what the person said of a mail: their answer on its alert, else the avviso tag.
-// marked is false when they said neither.
-func personsMark(tagged bool, feedback string) (yes, marked bool) {
-	switch feedback {
-	case FeedbackUseful:
+// rowMark is the one mark a ledger row carries, for the example pool and the retune alike: the
+// person's answer on its alert, else the avviso tag, else "no" for a mail that was not alerted, by
+// the model or by the baseline past the day's cap. An alerted mail with neither has no mark.
+func rowMark(verdict Verdict, tagged bool, feedback string) (yes, marked bool) {
+	switch {
+	case feedback == FeedbackUseful:
 		return true, true
-	case FeedbackNotUseful:
+	case feedback == FeedbackNotUseful:
 		return false, true
+	case tagged:
+		return true, true
 	default:
-		return tagged, tagged
+		return false, verdict == VerdictQuiet || verdict == VerdictBaselineCap
 	}
 }
 

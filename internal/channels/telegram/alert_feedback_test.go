@@ -155,7 +155,22 @@ func TestAlertCallbackDataFitsTelegram(t *testing.T) {
 	}
 }
 
-func buttonChannel(bot *sendRecorder, res *stubResolver) *Telegram {
+// firstSendFails refuses the first send with err, as Telegram refusing a message, and records the rest.
+type firstSendFails struct {
+	sendRecorder
+	err    error
+	failed bool
+}
+
+func (b *firstSendFails) Send(to tele.Recipient, what any, opts ...any) (*tele.Message, error) {
+	if !b.failed {
+		b.failed = true
+		return nil, b.err
+	}
+	return b.sendRecorder.Send(to, what, opts...)
+}
+
+func buttonChannel(bot botSender, res *stubResolver) *Telegram {
 	tg := NewChannel(Deps{Offline: true})
 	tg.deliverBot, tg.deliverResolver = bot, res
 	tg.deliverSleep = func(time.Duration) {}
@@ -239,6 +254,29 @@ func TestDeliverButtonsShowsTheAnswers(t *testing.T) {
 		ok, err := buttonChannel(bot, &stubResolver{acct: seen}).DeliverButtons(context.Background(), identityID, 0, "notice", huge)
 		if sends := bot.recorded(); err != nil || !ok || len(sends) != 1 || sends[0].markup != nil {
 			t.Fatalf("(%v, %v) sends %+v, want the notice alone", ok, err, sends)
+		}
+	})
+
+	t.Run("a keyboard Telegram refuses leaves the notice plain, a chat or network failure does not", func(t *testing.T) {
+		t.Parallel()
+		for _, c := range []struct {
+			name      string
+			err       error
+			delivered bool
+		}{
+			{"refused keyboard", tele.ErrBadButtonData, true},
+			{"chat gone", tele.ErrChatNotFound, false},
+			{"network", errors.New("connection reset"), false},
+		} {
+			bot := &firstSendFails{err: c.err}
+			ok, err := buttonChannel(bot, &stubResolver{acct: seen}).DeliverButtons(context.Background(), identityID, 0, "notice", one)
+			sends := bot.recorded()
+			if c.delivered && (!ok || err != nil || len(sends) != 1 || sends[0].markup != nil || sends[0].text != "notice") {
+				t.Fatalf("%s: (%v, %v) sends %+v, want the notice alone", c.name, ok, err, sends)
+			}
+			if !c.delivered && (ok || !errors.Is(err, c.err) || len(sends) != 0) {
+				t.Fatalf("%s: (%v, %v) sends %+v, want the error and no resend", c.name, ok, err, sends)
+			}
 		}
 	})
 

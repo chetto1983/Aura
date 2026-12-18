@@ -175,7 +175,7 @@ func (f *fakeLedger) Record(ctx context.Context, identityID string, rows []Row) 
 	return written, nil
 }
 
-// Scored marks as Postgres does: a probability, and an answer, else the tag.
+// Scored marks as the store does: a probability, and the pool's mark.
 func (f *fakeLedger) Scored(_ context.Context, identityID string, since time.Time) ([]Scored, error) {
 	if identityID != tickOwner {
 		return nil, errors.New("another identity's ledger")
@@ -188,7 +188,7 @@ func (f *fakeLedger) Scored(_ context.Context, identityID string, since time.Tim
 		if r.Probability == nil || r.Received.Before(since) {
 			continue
 		}
-		if s, ok := scoredPoint(*r.Probability, f.tagged[k], f.feedback[k]); ok {
+		if s, ok := scoredPoint(*r.Probability, r.Verdict, f.tagged[k], f.feedback[k]); ok {
 			out = append(out, s)
 		}
 	}

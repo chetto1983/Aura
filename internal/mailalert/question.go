@@ -164,6 +164,11 @@ func sameOrganisation(a, b string) bool {
 // goes to the lower one, erring toward an alert (spec, Goals); with no yes to find, every F0.5 is
 // 0 and the lowest wins. A mail with no probability is not scored.
 func Sweep(tune []Marked, p map[string]float64) float64 {
+	return sweep(tune, p, false)
+}
+
+// sweep walks the grid; higherOnTie gives a tie to the higher threshold instead.
+func sweep(tune []Marked, p map[string]float64, higherOnTie bool) float64 {
 	best, bestF := float64(sweepLow)/100, -1.0
 	for h := sweepLow; h <= sweepHigh; h += sweepStep {
 		threshold := float64(h) / 100
@@ -173,7 +178,7 @@ func Sweep(tune []Marked, p map[string]float64) float64 {
 				s.add(pr >= threshold, it.Yes)
 			}
 		}
-		if f := s.F05(); f > bestF {
+		if f := s.F05(); f > bestF || (higherOnTie && f == bestF) {
 			best, bestF = threshold, f
 		}
 	}
