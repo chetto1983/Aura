@@ -39,7 +39,7 @@
 /* Tema effettivo prima del rendering: scelta manuale salvata vince sul sistema.
    Preload hero: una sola variante, quella del tema effettivo (override salvato
    incluso), mai quella del solo prefers-color-scheme. Senza JS resta il
-   default chiaro del markup, preloaded in <noscript> qui sotto. */
+   <picture>, che segue il sistema; <noscript> qui sotto precarica la stessa variante. */
 (function(){var t=null;try{t=window.localStorage.getItem("aura-theme");}catch(e){}
 if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);
 var dark=t==="dark"||(t!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);
@@ -50,7 +50,7 @@ l.setAttribute("imagesrcset","../assets/hero-tight-"+v+"-720.webp 720w, ../asset
 l.setAttribute("imagesizes","(max-width: 1140px) 100vw, 1100px");
 document.head.appendChild(l);})();
 </script>
-<noscript><link rel="preload" as="image" fetchpriority="high" href="../assets/hero-tight-light.webp" imagesrcset="../assets/hero-tight-light-720.webp 720w, ../assets/hero-tight-light.webp 1000w" imagesizes="(max-width: 1140px) 100vw, 1100px"></noscript>
+<noscript><link rel="preload" as="image" fetchpriority="high" media="not all and (prefers-color-scheme: dark)" href="../assets/hero-tight-light.webp" imagesrcset="../assets/hero-tight-light-720.webp 720w, ../assets/hero-tight-light.webp 1000w" imagesizes="(max-width: 1140px) 100vw, 1100px"><link rel="preload" as="image" fetchpriority="high" media="(prefers-color-scheme: dark)" href="../assets/hero-tight-dark.webp" imagesrcset="../assets/hero-tight-dark-720.webp 720w, ../assets/hero-tight-dark.webp 1000w" imagesizes="(max-width: 1140px) 100vw, 1100px"></noscript>
 <link rel="icon" href="../assets/icons/favicon.ico" sizes="32x32">
 <link rel="icon" href="../assets/icons/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png">
@@ -155,6 +155,7 @@ button{font:inherit;cursor:pointer;min-height:44px}
 .hero-note{color:var(--color-text-muted);font-size:.92rem;margin:14px 0 18px;max-width:62ch}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 .shot{margin:0}
+.shot picture{display:block}
 .shot button.zoom{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in;min-height:0}
 .shot img{width:100%;height:auto;border:1px solid var(--color-border-strong);border-radius:var(--radius-lg);background:var(--color-surface)}
 .shot figcaption{color:var(--color-text-faint);font-size:.88rem;margin-top:10px}
@@ -350,7 +351,13 @@ button.zoom{cursor:default}
     <p class="hero-note"><span data-it="Apre un'email precompilata per" data-en="Opens a prefilled email to">Opens a prefilled email to</span> <a href="mailto:dvdmarchetto@gmail.com">dvdmarchetto@gmail.com</a><span data-it=": la inviate voi, quando volete." data-en=": you send it, when you choose.">: you send it, when you choose.</span></p>
     <figure class="shot">
       <button type="button" class="zoom" data-full-light="../assets/chat-light-1200.webp" data-full-dark="../assets/chat-dark-1200.webp" aria-label="Enlarge the screenshot: digest and approval awaiting decision" data-it-aria="Ingrandisci lo screenshot: digest e approvazione in attesa" data-en-aria="Enlarge the screenshot: digest and approval awaiting decision">
+        <picture>
+        <source id="cockpit-shot-dark" media="(prefers-color-scheme: dark)" srcset="../assets/hero-tight-dark-720.webp 720w, ../assets/hero-tight-dark.webp 1000w" sizes="(max-width: 1140px) 100vw, 1100px">
         <img id="cockpit-shot" src="../assets/hero-tight-light.webp" srcset="../assets/hero-tight-light-720.webp 720w, ../assets/hero-tight-light.webp 1000w" sizes="(max-width: 1140px) 100vw, 1100px" width="1000" height="545" fetchpriority="high" decoding="async" style="aspect-ratio:1000/545" alt="Aura's real chat: digest with urgent mail and deadlines, cited source and approval card awaiting decision, with demo data" data-it-alt="Chat reale di Aura: digest con mail urgente e scadenze, fonte citata e approval card in attesa, con dati dimostrativi" data-en-alt="Aura's real chat: digest with urgent mail and deadlines, cited source and approval card awaiting decision, with demo data">
+        </picture>
+        <script>/* Il tema scelto a mano vince sul sistema. Lo script sta fuori da <picture>:
+           dentro, Chromium scarica entrambe le varianti (misurato 2026-12-18). */
+        (function(){var t=document.documentElement.getAttribute("data-theme");if(t==="dark"||t==="light")document.getElementById("cockpit-shot-dark").media=t==="dark"?"all":"not all";})();</script>
       </button>
       <ol class="callouts">
         <li><b><i>1</i><span>Digest</span></b><span data-it="Priorità del giorno." data-en="The day's priorities.">The day's priorities.</span></li>
@@ -679,10 +686,9 @@ button.zoom{cursor:default}
       :(dark?"Dark theme on: switch to light theme":"Light theme on: switch to dark theme"));
     themeBtn.querySelector(".icon-sun").style.display=dark?"":"none";
     themeBtn.querySelector(".icon-moon").style.display=dark?"none":"";
-    var hero=document.getElementById("cockpit-shot");
-    hero.src=dark?"../assets/hero-tight-dark.webp":"../assets/hero-tight-light.webp";
-    hero.srcset=dark?"../assets/hero-tight-dark-720.webp 720w, ../assets/hero-tight-dark.webp 1000w"
-                    :"../assets/hero-tight-light-720.webp 720w, ../assets/hero-tight-light.webp 1000w";
+    /* Hero: <picture> segue il sistema da solo; una scelta manuale forza la variante. */
+    var t=document.documentElement.getAttribute("data-theme");
+    document.getElementById("cockpit-shot-dark").media=t?(t==="dark"?"all":"not all"):"(prefers-color-scheme: dark)";
   }
   var savedTheme=store("aura-theme");
   if(savedTheme==="light"||savedTheme==="dark")document.documentElement.setAttribute("data-theme",savedTheme);
