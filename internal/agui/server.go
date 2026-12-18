@@ -149,6 +149,7 @@ type Server struct {
 	board             boardStore
 	mailWatch         mailWatchService
 	memoryTidy        memoryTidyService
+	mailAlert         mailAlertService
 	pimAttempts       *pimAttemptLimiter
 	documents         documentsStore
 	documentsTrash    documentsTrash

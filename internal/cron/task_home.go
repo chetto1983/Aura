@@ -41,10 +41,14 @@ type TaskOriginSetter interface {
 }
 
 // answersInItsOwnConversation is a kind that needs a conversation even when nobody scheduled it
-// from one: agent_job and the memory tidy for their ledger key, and the mail watch because its
-// record is how the agent knows which mail "aprila" means.
+// from one: agent_job and the memory tidy for their ledger key, and the mail watch and the mail
+// alerts because their record is how the agent knows which mail "aprila" means.
 func answersInItsOwnConversation(kind TaskKind) bool {
-	return kind == KindAgentJob || kind == KindMemoryTidy || kind == KindPIMWatch || kind == KindPIMDigest
+	return kind == KindAgentJob || kind == KindMemoryTidy || isMailWatch(kind)
+}
+
+func isMailWatch(kind TaskKind) bool {
+	return kind == KindPIMWatch || kind == KindPIMDigest || kind == KindMailAlert
 }
 
 // homeTask gives a task a conversation of its own when the one it answers in is gone or was
@@ -102,7 +106,7 @@ func (d *Dispatch) resolveTaskHome(ctx context.Context, task Task) (Task, error)
 }
 
 func keepsItsThread(task Task) bool {
-	return (task.Kind == KindPIMWatch || task.Kind == KindPIMDigest) && task.NotifyRoute == string(RouteTelegram)
+	return isMailWatch(task.Kind) && task.NotifyRoute == string(RouteTelegram)
 }
 
 // The caller binds the new conversation to the task. Expiry binds it in the same

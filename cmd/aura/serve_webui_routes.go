@@ -397,6 +397,10 @@ const mailWatchSubtreeRoute = "/api/mail-watch/"
 // governance.write, as the Scheduler board beside it does.
 const memoryTidyRoute = "/api/memory-tidy"
 
+// The important-mail alerts' switch (internal/agui/mail_alert_api.go) schedules a task and stops
+// the mail watch, so it takes governance.write too.
+const mailAlertSwitchRoute = "/api/mail-alert"
+
 // The Documenti view (internal/agui/documents_api.go) too: the library is the principal's own.
 const documentsRoutePrefix = "/api/documents"
 const documentsSubtreeRoute = "/api/documents/"

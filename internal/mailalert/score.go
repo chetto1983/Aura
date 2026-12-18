@@ -234,7 +234,11 @@ func (r Report) WriteText(w io.Writer) {
 		writeByMark(w, c.name, c.by)
 	}
 	_, _ = fmt.Fprintf(w, "tune: %d\ntest: %d\n", r.Tune, r.Test)
-	writeScore(w, "baseline", r.Baseline)
+	if r.Test == 0 {
+		writeStop(w, "baseline", stoppedEmptyWindow, 0)
+	} else {
+		writeScore(w, "baseline", r.Baseline)
+	}
 	if r.Model != nil {
 		r.Model.writeText(w)
 	}

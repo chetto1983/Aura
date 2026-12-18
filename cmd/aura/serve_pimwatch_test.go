@@ -12,14 +12,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"golang.org/x/oauth2"
 
-	"github.com/chetto1983/aura/internal/channels/telegram"
 	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/cron"
-	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/llm"
 	"github.com/chetto1983/aura/internal/mcp"
 	"github.com/chetto1983/aura/internal/onboarding"
@@ -367,63 +364,6 @@ func TestResumeAndCancelReachTheScheduler(t *testing.T) {
 	}
 }
 
-type stubAccounts struct {
-	account telegram.Account
-	err     error
-}
-
-func (s stubAccounts) GetAccountByIdentity(context.Context, string) (telegram.Account, error) {
-	return s.account, s.err
-}
-
-type stubThreads struct {
-	ensured  string
-	identity string
-	err      error
-}
-
-func (s *stubThreads) EnsureThread(ctx context.Context, conversationID string) error {
-	s.ensured, s.identity = conversationID, identityctx.IdentityID(ctx)
-	return s.err
-}
-
-func TestAnIdentityWithNoTelegramReportsInTheCockpit(t *testing.T) {
-	routes := pimWatchRoutes{accounts: stubAccounts{err: fmt.Errorf("none: %w", pgx.ErrNoRows)}, threads: &stubThreads{}}
-	got, err := routes.DeliveryFor(context.Background(), "id-1")
-	if err != nil || got.Route != "stdout" || got.OriginConversationID != "" {
-		t.Fatalf("delivery = %+v, %v", got, err)
-	}
-}
-
-// The thread's row must exist before the first run, or homeTask reads it as deleted.
-func TestALinkedTelegramReportsInItsThreadAndTheThreadExists(t *testing.T) {
-	threads := &stubThreads{}
-	routes := pimWatchRoutes{accounts: stubAccounts{account: telegram.Account{TelegramUserID: 42}}, threads: threads}
-	got, err := routes.DeliveryFor(context.Background(), "id-1")
-	if err != nil {
-		t.Fatalf("delivery: %v", err)
-	}
-	want := telegram.ThreadConversationID(42)
-	if got.Route != "telegram" || got.OriginConversationID != want || got.TelegramRecipients[0] != 42 {
-		t.Fatalf("delivery = %+v", got)
-	}
-	if threads.ensured != want || threads.identity != "id-1" {
-		t.Fatalf("ensured %q as %q", threads.ensured, threads.identity)
-	}
-}
-
-func TestADeliveryThatCannotBeFoundSaysSo(t *testing.T) {
-	broken := errors.New("broken")
-	routes := pimWatchRoutes{accounts: stubAccounts{err: broken}, threads: &stubThreads{}}
-	if _, err := routes.DeliveryFor(context.Background(), "id-1"); !errors.Is(err, broken) {
-		t.Fatalf("err = %v", err)
-	}
-	routes = pimWatchRoutes{accounts: stubAccounts{account: telegram.Account{TelegramUserID: 42}}, threads: &stubThreads{err: broken}}
-	if _, err := routes.DeliveryFor(context.Background(), "id-1"); !errors.Is(err, broken) {
-		t.Fatalf("err = %v", err)
-	}
-}
-
 func TestWithoutAPoolTheWatchHasNoParts(t *testing.T) {
 	runtime := newPIMWatchRuntime(&chatEnv{cfg: &config.Config{}})
 	if runtime.service != nil || runtime.watcher != nil || runtime.digester != nil || runtime.sweep != nil {
@@ -437,8 +377,8 @@ func TestWithoutASidecarThereIsNoClientToReadThrough(t *testing.T) {
 	}
 }
 
-// The watch's routes and the memory tidy's sit behind the session, then behind governance.write, and
-// the watch's subtree mount gates a route nobody has listed yet.
+// The watch's routes, the memory tidy's and the mail alerts' sit behind the session, then behind
+// governance.write, and the watch's subtree mount gates a route nobody has listed yet.
 func TestServeWebuiWatchAndTidyRoutesAreGated(t *testing.T) {
 	const localID = "00000000-0000-0000-0000-000000000001"
 	routes := []struct{ method, path string }{
@@ -448,6 +388,8 @@ func TestServeWebuiWatchAndTidyRoutesAreGated(t *testing.T) {
 		{http.MethodGet, "/api/mail-watch/not-yet-written"},
 		{http.MethodGet, "/api/memory-tidy"},
 		{http.MethodPut, "/api/memory-tidy"},
+		{http.MethodGet, "/api/mail-alert"},
+		{http.MethodPut, "/api/mail-alert"},
 	}
 	for name, c := range map[string]struct {
 		identities aguiIdentityStore

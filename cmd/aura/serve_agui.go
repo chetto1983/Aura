@@ -152,6 +152,9 @@ func wireAGUIServer(ctx context.Context, chat *chatEnv, store *cron.Store, sched
 	if tidy := newMemoryTidy(chat); tidy != nil {
 		aguiServer.SetMemoryTidy(tidy)
 	}
+	if alerts := newMailAlert(chat); alerts != nil {
+		aguiServer.SetMailAlert(alerts)
+	}
 	// The Documenti view: the library with the fields the operator keeps on each document.
 	if fields := newRuntimeDocumentFields(chat.cfg, "documents API"); fields != nil {
 		aguiServer.SetDocumentFieldsStore(fields)

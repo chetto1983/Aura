@@ -72,6 +72,7 @@ func buildDispatch(chat *chatEnv, store *cron.Store, reg *channels.Registry, swe
 			History: tidyHistory{runs: store},
 			Locale:  watch.locale,
 		},
+		cron.KindMailAlert: mailAlertHandler(chat),
 		// A reviewed message is sent once at its time through the trusted tool it was reviewed
 		// against, under the same gateway and zone as a scheduled job (spec 2026-11-05 Part 2).
 		cron.KindMessage: handlers.MessageHandler{

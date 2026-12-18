@@ -17,11 +17,11 @@ import (
 	"github.com/chetto1983/aura/internal/db/sqlc"
 )
 
-// personKinds is what a person schedules and may stop. With the memory tidy, which only its switch
-// stops, it is also all an identity's deactivation or purge may touch: enrolment hands the
-// deployment's sweeps to the operator's identity (retireLegacyLocalIdentity), so owning a task
-// does not make it that person's. The queries take the list as a parameter, so Go and SQL cannot
-// name two different sets.
+// personKinds is what a person schedules and may stop. With the memory tidy and the mail alerts,
+// which only their switches stop, it is also all an identity's deactivation or purge may touch:
+// enrolment hands the deployment's sweeps to the operator's identity (retireLegacyLocalIdentity),
+// so owning a task does not make it that person's. The queries take the list as a parameter, so Go
+// and SQL cannot name two different sets.
 var personKinds = []TaskKind{KindReminder, KindAgentJob, KindPIMWatch, KindPIMDigest, KindMessage}
 
 // pausableIdentityKinds is identityTaskKinds without the one kind a deactivation cancels instead.
@@ -30,11 +30,11 @@ func pausableIdentityKinds() []string {
 }
 
 func identityTaskKinds() []string {
-	kinds := make([]string, 0, len(personKinds)+1)
+	kinds := make([]string, 0, len(personKinds)+2)
 	for _, kind := range personKinds {
 		kinds = append(kinds, string(kind))
 	}
-	return append(kinds, string(KindMemoryTidy))
+	return append(kinds, string(KindMemoryTidy), string(KindMailAlert))
 }
 
 // IsUserManageableKind reports whether a task kind is operator-managed (reminder,
@@ -43,6 +43,13 @@ func identityTaskKinds() []string {
 // seeded on a fixed cadence and must never be operator-mutated.
 func IsUserManageableKind(k TaskKind) bool {
 	return IsCancellableKind(k) || k == KindBackupPostgres || k == KindBackupObjects
+}
+
+// IsListedKind reports whether the agent's task tool lists a kind: an operator-managed one, and the
+// mail alerts, which the person may see there but only their switch turns on and off. A resume from
+// anywhere else would skip the switch's marking of the inbox and alert the backlog.
+func IsListedKind(k TaskKind) bool {
+	return IsUserManageableKind(k) || k == KindMailAlert
 }
 
 // IsCancellableKind reports whether the operator may cancel a task of this kind: an

@@ -78,6 +78,10 @@ type TaskKind string
 // KindMemoryTidy is a person's weekly memory tidy, one per identity (migration 0172). Only the
 // cockpit's switch creates, pauses and resumes it; it is on no board and no task list. Its literal
 // MUST equal handlers.KindMemoryTidy.
+//
+// KindMailAlert is a person's important-mail alerts, one per identity (migration 0175). Only the
+// cockpit's switch creates, pauses and resumes it: the person sees it in the task tool's list
+// (IsListedKind), and nothing else stops it. Its literal MUST equal handlers.KindMailAlert.
 const (
 	KindReminder           TaskKind = "reminder"
 	KindAgentJob           TaskKind = "agent_job"
@@ -98,6 +102,7 @@ const (
 	KindMemoryEmbedBackfill TaskKind = "memory_embed_backfill"
 	KindMemoryMentionLink   TaskKind = "memory_mention_link"
 	KindMemoryTidy          TaskKind = "memory_tidy"
+	KindMailAlert           TaskKind = "mail_alert"
 )
 
 // Store wraps a pgx pool and the generated Queries — the identity-04-02 canonical

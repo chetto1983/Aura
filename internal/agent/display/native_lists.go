@@ -47,10 +47,10 @@ func normalizeNativeList(in PreviewInput) (Payload, bool) {
 	}}, true
 }
 
-// listableTaskKinds are the kinds the task tool lists (cron.IsUserManageableKind).
+// listableTaskKinds are the kinds the task tool lists (cron.IsListedKind).
 var listableTaskKinds = map[string]bool{
 	"reminder": true, "agent_job": true, "backup_postgres": true, "backup_objects": true,
-	"pim_watch": true, "pim_digest": true,
+	"pim_watch": true, "pim_digest": true, "mail_alert": true,
 }
 
 func parseTaskList(preview string) ([][]string, bool) {

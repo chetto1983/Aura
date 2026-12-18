@@ -22,12 +22,13 @@ type Caller interface {
 
 // Mail is one message as the alert pipeline needs it. From is the lower-cased bare address.
 // ThreadID is the row's thread_id (one conversation per account, across folders); Bulk is a
-// non-empty list_id, the List-Id of mailing-list mail.
+// non-empty list_id, the List-Id of mailing-list mail. Kind is the account's provider, set on inbox
+// mail: an alert names an account by it, never by its address.
 type Mail struct {
-	Account, ID, ThreadID, From string
-	Received                    time.Time
-	Inbox, Bulk                 bool
-	Tags                        []string
+	Account, Kind, ID, ThreadID, From string
+	Received                          time.Time
+	Bulk                              bool
+	Tags                              []string
 }
 
 // key is the mail's id across accounts.
@@ -44,7 +45,6 @@ const (
 	maxPages = 50
 	// dayFilterSlack widens Gofer's date-only filters, which count days in the user's timezone.
 	dayFilterSlack = 24 * time.Hour
-	dateLayout     = "2006-01-02"
 	// leadRunes is how much of a body the decision model reads.
 	leadRunes = 600
 	// cutMark is what Gofer's mcpTruncate appends to a body it cut; it is not the mail's text.
@@ -59,7 +59,6 @@ type wireAddress struct {
 type wireMessage struct {
 	ID        string        `json:"id"`
 	AccountID string        `json:"account_id"`
-	FolderID  string        `json:"folder_id"`
 	Date      string        `json:"date"`
 	From      wireAddress   `json:"from"`
 	To        []wireAddress `json:"to"`
@@ -140,7 +139,7 @@ func bareAddress(s string) string {
 	return strings.ToLower(strings.TrimSpace(s))
 }
 
-func toMail(m wireMessage, inbox bool) (Mail, error) {
+func toMail(m wireMessage) (Mail, error) {
 	// A zero date would make every Sent row count as written before the mail, or after it.
 	received, err := time.Parse(time.RFC3339, m.Date)
 	if err != nil || received.IsZero() {
@@ -148,7 +147,7 @@ func toMail(m wireMessage, inbox bool) (Mail, error) {
 	}
 	return Mail{
 		Account: m.AccountID, ID: m.ID, From: bareAddress(m.From.Email),
-		Received: received, Inbox: inbox, Tags: m.Tags,
+		Received: received, Tags: m.Tags,
 		ThreadID: m.ThreadID, Bulk: m.ListID != "",
 	}, nil
 }
@@ -187,7 +186,7 @@ func inboxOf(ctx context.Context, c Caller, account, after, before string, visit
 		args["before"] = before
 	}
 	return readPages(ctx, c, "list_messages", args, func(m wireMessage) (bool, error) {
-		got, err := toMail(m, true)
+		got, err := toMail(m)
 		if err != nil {
 			return false, err
 		}
@@ -214,6 +213,9 @@ func eachAccount(ctx context.Context, c Caller, read func(wireAccount) ([]Mail, 
 			failed = append(failed, AccountError{Kind: a.Provider})
 			continue
 		}
+		for i := range got {
+			got[i].Kind = a.Provider
+		}
 		mails = append(mails, got...)
 	}
 	newestFirst(mails)
@@ -237,10 +239,10 @@ func Inbox(ctx context.Context, c Caller, since time.Time) ([]Mail, []AccountErr
 // InboxBetween is Inbox up to until, the zero time meaning no upper bound. The bound goes to
 // Gofer too, so an older window does not page through everything newer.
 func InboxBetween(ctx context.Context, c Caller, since, until time.Time) ([]Mail, []AccountError, error) {
-	after := since.Add(-dayFilterSlack).UTC().Format(dateLayout)
+	after := since.Add(-dayFilterSlack).UTC().Format(time.DateOnly)
 	before := ""
 	if !until.IsZero() {
-		before = until.Add(dayFilterSlack).UTC().Format(dateLayout)
+		before = until.Add(dayFilterSlack).UTC().Format(time.DateOnly)
 	}
 	return eachAccount(ctx, c, func(a wireAccount) ([]Mail, error) {
 		var got []Mail
@@ -273,25 +275,17 @@ func newest(ctx context.Context, c Caller, n int) ([]Mail, []AccountError, error
 // Tagged is the mail of every folder but Spam and Trash that carries tag, received in [from, to].
 // Gofer has no tag filter; the rows list their tags, so this reads the dates and filters.
 func Tagged(ctx context.Context, c Caller, tag string, from, to time.Time) ([]Mail, error) {
-	folders, err := foldersWithRole(ctx, c, "inbox")
-	if err != nil {
-		return nil, err
-	}
-	inboxes := map[string]bool{}
-	for _, f := range folders {
-		inboxes[f.ID] = true
-	}
 	args := map[string]any{
 		"folder_id": "all", "by_message": true,
-		"after":  from.Add(-dayFilterSlack).UTC().Format(dateLayout),
-		"before": to.Add(dayFilterSlack).UTC().Format(dateLayout),
+		"after":  from.Add(-dayFilterSlack).UTC().Format(time.DateOnly),
+		"before": to.Add(dayFilterSlack).UTC().Format(time.DateOnly),
 	}
 	var out []Mail
-	err = readPages(ctx, c, "list_messages", args, func(m wireMessage) (bool, error) {
+	err := readPages(ctx, c, "list_messages", args, func(m wireMessage) (bool, error) {
 		if !hasTag(m.Tags, tag) {
 			return true, nil
 		}
-		got, err := toMail(m, inboxes[m.FolderID])
+		got, err := toMail(m)
 		if err != nil {
 			return false, err
 		}
@@ -342,7 +336,7 @@ func FirstWroteTo(ctx context.Context, c Caller, address string) (time.Time, err
 			if bareAddress(to.Email) != bare {
 				continue
 			}
-			got, err := toMail(m, false)
+			got, err := toMail(m)
 			if err != nil {
 				return false, err
 			}

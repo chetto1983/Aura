@@ -21,9 +21,15 @@ type fakeGofer struct {
 	failList             map[string]bool
 	syncs                int
 	failRead, failSearch bool
+	// calls counts every call by tool.
+	calls map[string]int
 }
 
 func (f *fakeGofer) Call(_ context.Context, tool string, args map[string]any) (string, error) {
+	if f.calls == nil {
+		f.calls = map[string]int{}
+	}
+	f.calls[tool]++
 	switch tool {
 	case "list_accounts":
 		return js(map[string]any{"accounts": f.accounts}), nil

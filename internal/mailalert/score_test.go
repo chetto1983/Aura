@@ -129,8 +129,14 @@ func TestMeasureEdges(t *testing.T) {
 		return Measure(context.Background(), g, &fakeCRM{}, lastDay(now))
 	}
 	empty := twoAccounts()
-	if r, err := window(empty); err != nil || r.Scored.Yes+r.Scored.No+r.Gone != 0 || r.Test != 0 {
+	r, err := window(empty)
+	if err != nil || r.Scored.Yes+r.Scored.No+r.Gone != 0 || r.Test != 0 {
 		t.Fatalf("empty window: %+v, %v", r, err)
+	}
+	var out strings.Builder
+	r.WriteText(&out)
+	if !strings.Contains(out.String(), "baseline_stopped: empty_window\n") || strings.Contains(out.String(), "baseline_f05") {
+		t.Fatalf("an empty window prints a score: %s", out.String())
 	}
 	noYes := measureWorld(now)
 	for _, m := range noYes.all {
@@ -145,7 +151,7 @@ func TestMeasureEdges(t *testing.T) {
 		t.Fatalf("every account failing: %v", err)
 	}
 	crmDown := measureWorld(now)
-	r, err := Measure(context.Background(), crmDown, &fakeCRM{err: context.DeadlineExceeded}, lastDay(now))
+	r, err = Measure(context.Background(), crmDown, &fakeCRM{err: context.DeadlineExceeded}, lastDay(now))
 	if err != nil || r.ContextErrors.Yes != 2 || r.ContextErrors.No != 1 || r.Scored.Yes+r.Scored.No != 0 {
 		t.Fatalf("crm down: %+v, %v", r, err)
 	}

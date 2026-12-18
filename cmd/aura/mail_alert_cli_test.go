@@ -187,7 +187,7 @@ func (a measureAnswers) Call(_ context.Context, tool string, args map[string]any
 func measureArgs(extra ...string) []string {
 	now := time.Now().UTC()
 	return append([]string{"measure", "--identity=" + mailAlertIdentity, "--tag=avviso",
-		"--from=" + now.Add(-24*time.Hour).Format("2006-01-02"), "--to=" + now.Format("2006-01-02")}, extra...)
+		"--from=" + now.Add(-24*time.Hour).Format(time.DateOnly), "--to=" + now.Format(time.DateOnly)}, extra...)
 }
 
 // measureOpeners serves rows mails and the decider decide; reads counts read_message calls.

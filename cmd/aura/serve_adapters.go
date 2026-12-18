@@ -212,8 +212,9 @@ func (s *cronTaskStore) ListScheduledTasks(ctx context.Context) ([]tools.Schedul
 			return nil, fmt.Errorf("scan scheduled task: %w", err)
 		}
 		// Enrolment hands the system sweeps to the operator's identity, so this owner-scoped
-		// list held them too (measured 2026-10-05). The agent sees what the board shows.
-		if !cron.IsUserManageableKind(cron.TaskKind(t.Kind)) {
+		// list held them too (measured 2026-10-05). The agent sees what the board shows, and the mail
+		// alerts, which it cannot stop.
+		if !cron.IsListedKind(cron.TaskKind(t.Kind)) {
 			continue
 		}
 		if next != nil {

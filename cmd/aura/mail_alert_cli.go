@@ -35,15 +35,15 @@ const (
 		"       aura mail-alert measure --identity=<uuid> --tag=<tag> --from=<YYYY-MM-DD> --to=<YYYY-MM-DD> [--model [--sentence=<text>] [--arm=memory|documents]]"
 	// mailAlertWindow is the count of newest inbox mails the measurement reads.
 	mailAlertWindow = 200
-	// mailAlertProbeTimeout bounds one verb: many reads, one sync, or a CRM lookup per mail.
-	mailAlertProbeTimeout = 5 * time.Minute
+	// mailAlertRunTimeout bounds probe, and measure without --model: many reads, one sync, or a CRM
+	// lookup per mail.
+	mailAlertRunTimeout = 5 * time.Minute
 	// mailAlertModelTimeout bounds measure --model: a body read per mail, then one decision call per
 	// mail and arm, one after the other, and with --arm one lookup per mail. Not measured: on the
 	// Task 2 window, about 240 scored mails and two arms, it allows 15 s a call on average.
 	mailAlertModelTimeout = 2 * time.Hour
 	// mailAlertDecideTimeout bounds one decision call.
 	mailAlertDecideTimeout = time.Minute
-	mailAlertDateLayout    = "2006-01-02"
 )
 
 // mailCallerOpener opens the identity's session on one mount; the returned func closes it.
@@ -86,7 +86,7 @@ func mailAlertMain(ctx context.Context, args []string, out, errOut io.Writer, op
 		_, _ = fmt.Fprintln(errOut, mailAlertUsage)
 		return exitUsage
 	}
-	timeout := mailAlertProbeTimeout
+	timeout := mailAlertRunTimeout
 	if flags.model {
 		timeout = mailAlertModelTimeout
 	}
@@ -219,8 +219,8 @@ func parseMailAlertFlags(verb string, args []string) (mailAlertFlags, bool) {
 	if verb == "probe" {
 		return f, f.window > 0
 	}
-	start, errFrom := time.Parse(mailAlertDateLayout, from)
-	end, errTo := time.Parse(mailAlertDateLayout, to)
+	start, errFrom := time.Parse(time.DateOnly, from)
+	end, errTo := time.Parse(time.DateOnly, to)
 	if f.tag == "" || errFrom != nil || errTo != nil || end.Before(start) {
 		return mailAlertFlags{}, false
 	}

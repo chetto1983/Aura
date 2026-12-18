@@ -37,7 +37,7 @@ func TestInboxReadsEveryAccountSince(t *testing.T) {
 	if len(mails) != 2 || mails[0].ID != "1" || mails[1].ID != "3" {
 		t.Fatalf("mails = %+v", mails)
 	}
-	if mails[0].From != "ada@x.it" || mails[1].From != "bob@y.it" || !mails[0].Inbox {
+	if mails[0].From != "ada@x.it" || mails[1].From != "bob@y.it" {
 		t.Fatalf("from = %q, %q", mails[0].From, mails[1].From)
 	}
 }
@@ -131,7 +131,7 @@ func TestTaggedListsByTag(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 2 || got[0].ID != "1" || got[1].ID != "3" || !got[0].Inbox {
+	if len(got) != 2 || got[0].ID != "1" || got[1].ID != "3" {
 		t.Fatalf("got %+v", got)
 	}
 	g.all = []map[string]any{{"id": "1", "date": "nope", "tags": []string{"important"}}}

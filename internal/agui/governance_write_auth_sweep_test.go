@@ -86,6 +86,8 @@ func connectGatedRoutes() []writeRoute {
 		{http.MethodDelete, "/api/mail-watch/labels/x", ""},
 		{http.MethodGet, "/api/memory-tidy", ""},
 		{http.MethodPut, "/api/memory-tidy", `{"enabled":true}`},
+		{http.MethodGet, "/api/mail-alert", ""},
+		{http.MethodPut, "/api/mail-alert", `{"enabled":true}`},
 	}
 }
 

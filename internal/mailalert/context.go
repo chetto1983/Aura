@@ -197,7 +197,7 @@ func (g *Gatherer) readSentThreads(ctx context.Context, account string) (map[str
 			if m.ThreadID == "" {
 				return true, nil
 			}
-			got, err := toMail(m, false)
+			got, err := toMail(m)
 			if err != nil {
 				return false, err
 			}

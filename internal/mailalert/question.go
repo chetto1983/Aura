@@ -10,7 +10,7 @@ import (
 
 // Text is what the decision model reads of a mail, each field on one line: the sender, the
 // subject, the body's first leadRunes characters, and the arm's text when one is measured.
-type Text struct{ From, Subject, Lead, Arm string }
+type Text struct{ From, Subject, Lead, Background string }
 
 // Example is one of the user's own marked mails, shown to the model as data.
 type Example struct {
@@ -67,8 +67,8 @@ func Ask(x Context, t Text, ex []Example, sentence string) (decide.Question, str
 
 func writeText(b *strings.Builder, t Text) {
 	_, _ = fmt.Fprintf(b, "From: %s\nSubject: %s\nLead: %s\n", t.From, t.Subject, t.Lead)
-	if t.Arm != "" {
-		b.WriteString(armLabel + t.Arm + "\n")
+	if t.Background != "" {
+		b.WriteString(armLabel + t.Background + "\n")
 	}
 }
 

@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"strings"
 	"time"
-
-	"github.com/chetto1983/aura/internal/decide"
 )
 
 // The optional context arms (spec, step 3): each is measured alone against the model without it.
@@ -50,13 +48,16 @@ var (
 )
 
 // armStopClass names why an arm stopped before its first call; armStopClass of any other error is
-// "".
+// "". A lookup is no decision call, so decide's classes do not fit it: "unreachable" would misname a
+// source that answered with an error or an unreadable result.
 func armStopClass(err error) string {
 	switch {
 	case errors.Is(err, errArmNoQuery):
 		return "empty"
+	case errors.Is(err, errArmDown) && errors.Is(err, context.DeadlineExceeded):
+		return "timeout"
 	case errors.Is(err, errArmDown):
-		return decide.ErrorClass(err)
+		return "lookup_failed"
 	}
 	return ""
 }
@@ -68,7 +69,7 @@ func WithArm(t Text, extra string) Text {
 	if runes := []rune(extra); len(runes) > armRunes {
 		extra = string(runes[:armRunes])
 	}
-	t.Arm = extra
+	t.Background = extra
 	return t
 }
 

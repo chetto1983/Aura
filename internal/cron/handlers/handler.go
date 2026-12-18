@@ -38,6 +38,8 @@ const (
 	KindPIMWatch       TaskKind = "pim_watch"
 	KindPIMDigest      TaskKind = "pim_digest"
 	KindMessage        TaskKind = "message"
+	// KindMailAlert is a person's important-mail alerts. Its literal MUST equal cron.KindMailAlert.
+	KindMailAlert TaskKind = "mail_alert"
 )
 
 // HandlerMeta is the per-kind static contract (Slice 0.9): the kind it serves, its

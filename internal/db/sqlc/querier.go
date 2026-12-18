@@ -330,6 +330,7 @@ type Querier interface {
 	GetIdentityRecoveryByIdentity(ctx context.Context, identityID pgtype.UUID) (AuraIdentityRecovery, error)
 	// The turn path wants one string, not a row: the clock is rendered on every request.
 	GetIdentityTimezone(ctx context.Context, identityID pgtype.UUID) (string, error)
+	GetMailAlertSettings(ctx context.Context, identityID pgtype.UUID) (AuraMailAlertSettings, error)
 	GetMediaJobForIdentity(ctx context.Context, arg GetMediaJobForIdentityParams) (AuraMediaJob, error)
 	GetMessageDraftByCall(ctx context.Context, arg GetMessageDraftByCallParams) (AuraMessageDrafts, error)
 	GetMessageDraftByTask(ctx context.Context, arg GetMessageDraftByTaskParams) (AuraMessageDrafts, error)
@@ -784,6 +785,7 @@ type Querier interface {
 	// task that is not active (pending, already paused, cancelled, absent) maps to a miss.
 	PauseTaskRow(ctx context.Context, id pgtype.UUID) (int64, error)
 	PromoteAssetToLibrary(ctx context.Context, arg PromoteAssetToLibraryParams) (AuraAssets, error)
+	PruneMailAlertLedger(ctx context.Context, arg PruneMailAlertLedgerParams) error
 	// The D-06/D-07/D-08 durable steer/delegation-result queue. Push and Drain satisfy a
 	// LOCKED interface contract (Push(conv, source, text string) error /
 	// Drain(conv string) []Message) that carries neither an identity nor a context.Context,
@@ -817,6 +819,9 @@ type Querier interface {
 	// one memory decided, one already labelled, or one with no decision is never overwritten;
 	// a repeat is a zero-row update, as SetConversationTitleIfNull's is.
 	RecordConversationTurnTeacherLabel(ctx context.Context, arg RecordConversationTurnTeacherLabelParams) (int64, error)
+	// A settled verdict is never rewritten, so marking the inbox seen again leaves an alerted mail
+	// alerted. Only an unjudged row takes the new verdict.
+	RecordMailAlertRow(ctx context.Context, arg RecordMailAlertRowParams) error
 	// The decision model's last failure on an account, a class with no text. The time stays the first
 	// failure's until an answer clears it, so the cockpit can say since when the model has not answered.
 	RecordPIMWatchDecideFailure(ctx context.Context, arg RecordPIMWatchDecideFailureParams) error
@@ -907,6 +912,9 @@ type Querier interface {
 	// that predates the column has NULL and stays searchable. The filters stay here, before the LIMIT.
 	SearchConversationTurns(ctx context.Context, arg SearchConversationTurnsParams) ([]SearchConversationTurnsRow, error)
 	SeedPIMWatchLabel(ctx context.Context, arg SeedPIMWatchLabelParams) error
+	// The settled rows among the given message ids; the caller keeps those of the right account. An
+	// unjudged mail is not settled: the next tick asks again.
+	SeenMailAlertRows(ctx context.Context, arg SeenMailAlertRowsParams) ([]SeenMailAlertRowsRow, error)
 	SetBoardCardPosition(ctx context.Context, arg SetBoardCardPositionParams) error
 	SetConversationTitleIfNull(ctx context.Context, arg SetConversationTitleIfNullParams) error
 	SetGatewayToolPolicy(ctx context.Context, arg SetGatewayToolPolicyParams) error

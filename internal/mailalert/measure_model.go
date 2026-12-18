@@ -39,6 +39,10 @@ type ModelReport struct {
 // over nothing, would print as a measurement.
 const stoppedEmptyHalf = "empty_half"
 
+// stoppedEmptyWindow is the baseline's stop when no mail was scored. The test half takes the larger
+// half of each mark, so it is empty only when the window is, and its zeros would print as a score.
+const stoppedEmptyWindow = "empty_window"
+
 type armPlan struct {
 	name, sentence string
 	withArm        bool

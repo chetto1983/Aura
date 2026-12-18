@@ -13,7 +13,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"golang.org/x/oauth2"
 
 	"github.com/chetto1983/aura/internal/agent"
@@ -23,7 +22,6 @@ import (
 	"github.com/chetto1983/aura/internal/cron/handlers"
 	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/examplebank"
-	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/llm"
 	"github.com/chetto1983/aura/internal/mcp"
 	"github.com/chetto1983/aura/internal/onboarding"
@@ -373,43 +371,10 @@ func (t pimWatchTasks) Cancel(ctx context.Context, taskID string) error {
 	return t.store.CancelTask(ctx, taskID)
 }
 
-// pimTelegramAccounts is the seam over *telegram.Store.
-type pimTelegramAccounts interface {
-	GetAccountByIdentity(ctx context.Context, identityID string) (telegram.Account, error)
-}
-
-// pimThreads brings a channel thread's conversation into being.
-type pimThreads interface {
-	EnsureThread(ctx context.Context, conversationID string) error
-}
-
-// EnsureThread creates the Telegram thread's conversation under its deterministic id. The first
-// message would have, and until it does homeTask would read a missing row as a deleted origin.
-func (c *chatEnv) EnsureThread(ctx context.Context, conversationID string) error {
-	return c.run.EnsureConversation(ctx, conversationID)
-}
-
-// pimWatchRoutes finds where an identity's watch reports: its linked Telegram thread, else a
-// conversation the task opens on its first run, with the cockpit as the delivery.
-type pimWatchRoutes struct {
-	accounts pimTelegramAccounts
-	threads  pimThreads
-}
+// pimWatchRoutes is mailAlertRoute in the watch's terms: the watch reports where the alerts do.
+type pimWatchRoutes mailAlertRoute
 
 func (r pimWatchRoutes) DeliveryFor(ctx context.Context, identityID string) (pimwatch.Delivery, error) {
-	account, err := r.accounts.GetAccountByIdentity(ctx, identityID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return pimwatch.Delivery{Route: string(cron.RouteStdout)}, nil
-	}
-	if err != nil {
-		return pimwatch.Delivery{}, err
-	}
-	thread := telegram.ThreadConversationID(account.TelegramUserID)
-	if err := r.threads.EnsureThread(identityctx.WithIdentityID(ctx, identityID), thread); err != nil {
-		return pimwatch.Delivery{}, err
-	}
-	return pimwatch.Delivery{
-		Route: string(cron.RouteTelegram), OriginConversationID: thread,
-		TelegramRecipients: []int64{account.TelegramUserID},
-	}, nil
+	delivery, err := mailAlertRoute(r).DeliveryFor(ctx, identityID)
+	return pimwatch.Delivery(delivery), err
 }

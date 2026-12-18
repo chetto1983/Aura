@@ -418,8 +418,9 @@ func TestMigrationHeadMatchesEmbeddedCatalog(t *testing.T) {
 	// 0172 adds the weekly memory tidy: its kind, and one live task per identity.
 	// 0173 removes the email delivery route: its rows move to stdout or are cancelled.
 	// 0174 adds aura.object_changes, every write to an identity bucket, for the ingest.
-	if head != 174 {
-		t.Fatalf("MigrationHead=%d, want embedded head 174", head)
+	// 0175 adds the important-mail alerts: their kind, one live task per identity, the ledger and the settings.
+	if head != 175 {
+		t.Fatalf("MigrationHead=%d, want embedded head 175", head)
 	}
 }
 

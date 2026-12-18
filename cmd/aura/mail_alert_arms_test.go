@@ -81,7 +81,7 @@ func TestModelArmStopsWhenEveryLookupFailed(t *testing.T) {
 		t.Fatalf("exit %d, calls %d: the reference only, %s", code, calls, text)
 	}
 	assertNoMailIn(t, text+errOut.String())
-	for _, want := range []string{"baseline_f05:", "model_examples_f05:", "arm_errors_yes: 2", "model_documents_stopped: unreachable\n"} {
+	for _, want := range []string{"baseline_f05:", "model_examples_f05:", "arm_errors_yes: 2", "model_documents_stopped: lookup_failed\n"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("missing %q in %s", want, text)
 		}

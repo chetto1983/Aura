@@ -216,7 +216,7 @@ func (p Probe) WriteText(w io.Writer) {
 		if t.IsZero() {
 			return "none"
 		}
-		return t.UTC().Format("2006-01-02")
+		return t.UTC().Format(time.DateOnly)
 	}
 	failing := "none"
 	if len(p.Failing) > 0 {
