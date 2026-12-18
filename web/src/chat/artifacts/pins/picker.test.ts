@@ -240,6 +240,16 @@ describe('the artifact picker', () => {
     });
   });
 
+  it('names an element under a duplicated id by its structural path', () => {
+    const { doc, fromPanel, posted } = loadPicker(
+      '<div id="card"><span>a</span></div><div id="card"><span>b</span></div>',
+    );
+    fromPanel({ type: 'mode', on: true });
+    const second = doc.querySelectorAll('span')[1];
+    fireEvent.click(second);
+    expect(Array.from(doc.querySelectorAll(String(posted()[0].selector)))).toEqual([second]);
+  });
+
   it('fits a deeply nested selector under the panel cap that still finds the element', () => {
     let html = '<span id="leaf">Leaf</span>';
     for (let level = 0; level < 8; level++) {

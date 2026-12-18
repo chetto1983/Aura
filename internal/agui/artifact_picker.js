@@ -163,8 +163,10 @@
   // parse, so the picker fits it itself.
   var MAX_SELECTOR = 180;
 
+  // The structural pass skips ids: a page can repeat one, and only tag:nth-of-type up to body
+  // then names an element under the second copy.
   var step = function (node, classed) {
-    var id = read(node, 'id');
+    var id = classed ? read(node, 'id') : '';
     var anchor = id ? '#' + cssEscape(id) : '';
     if (anchor && anchor.length <= MAX_SELECTOR) return { sel: anchor, anchor: true };
     var sel = read(node, 'tagName').toLowerCase();
