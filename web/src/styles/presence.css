@@ -4,7 +4,9 @@
 
 .aura-presence {
   display: flex;
-  min-inline-size: 0;
+  /* Never narrower than the disc (avatar.css's --aura-disc), so a crowded row squeezes the
+     state line, never the face. */
+  min-inline-size: 2.75rem;
   align-items: center;
   gap: 0.5rem;
 }

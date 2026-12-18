@@ -44,7 +44,7 @@ function Elapsed({ shown }: { readonly shown: boolean }) {
     <span
       aria-hidden="true"
       data-testid="presence-elapsed"
-      className="text-text-faint tabular-nums"
+      className="shrink-0 whitespace-nowrap text-text-faint tabular-nums"
     >
       {formatElapsed(wholeSeconds, i18n.resolvedLanguage ?? i18n.language, t)}
     </span>

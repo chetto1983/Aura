@@ -296,6 +296,39 @@ test.describe('Phase 26 — typed displays (desktop + mobile)', () => {
     await expect(swarmCard.getByPlaceholder(/message|reply/i)).toHaveCount(0);
   });
 
+  test("a phone toolbar keeps Aura's face and state whole beside a busy team", async ({ page }) => {
+    // Measured 2026-12-18: the team button's label pushed the presence to 18 px at 320 px, its
+    // face under the button and its state line at 0 px.
+    await page.setViewportSize({ width: 320, height: 800 });
+    const running = (child: string, goal: number) => ({
+      goal_index: goal,
+      child_id: child,
+      status: 'running',
+      summary: 'working',
+    });
+    const display = {
+      type: 'swarm_report',
+      tool_call_id: 'call-1',
+      swarm: [running('child-aaa', 0), running('child-bbb', 1)],
+    };
+    await openWith(page, 'Workers busy.', display, 'swarm_spawn');
+
+    const presence = page.getByTestId('agent-presence');
+    const team = page.getByRole('button', { name: 'Open agent activity' });
+    await expect(team).toBeVisible({ timeout: 15000 });
+    await expect(presence).toHaveAttribute('data-state', 'working');
+    const [face, status, teamBox] = await Promise.all([
+      presence.locator('.aura-presence__disc').boundingBox(),
+      presence.getByRole('status').boundingBox(),
+      team.boundingBox(),
+    ]);
+    if (face === null || status === null || teamBox === null)
+      throw new Error('toolbar not laid out');
+    expect(face.x + face.width).toBeLessThanOrEqual(status.x);
+    expect(status.width).toBeGreaterThan(30);
+    expect(status.x + status.width).toBeLessThanOrEqual(teamBox.x);
+  });
+
   test('table card supports sort / filter / copy / CSV and paginates rows', async ({ page }) => {
     const display = {
       type: 'table',

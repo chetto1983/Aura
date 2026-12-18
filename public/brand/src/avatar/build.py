@@ -63,7 +63,8 @@ def pose_steps(spec, frame):
 
 
 def head_square(name, image):
-    """The square around the face, centred on the eyes and a little above them."""
+    """The square around the face: centred on the median of the opaque dark pixels in
+    EYE_ROWS (the eyes, on this sheet) and set a little above them. It detects no eyes."""
     pixels = image.convert("RGBA").load()
     xs, ys = [], []
     for y in EYE_ROWS:

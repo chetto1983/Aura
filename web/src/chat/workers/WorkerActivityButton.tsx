@@ -21,12 +21,14 @@ export function WorkerActivityButton() {
       }}
     >
       <Users className="size-4" aria-hidden="true" />
-      <span>{t('swarm.team')}</span>
+      {/* On a phone the icon and the count are enough: the presence beside it says what the
+          team is doing, and the button keeps its accessible name. */}
+      <span className="max-sm:hidden">{t('swarm.team')}</span>
       <span className="rounded-full bg-surface-2 px-2 py-0.5 text-xs tabular-nums">
         {workers.length}
       </span>
       {active.length > 0 ? (
-        <span className="text-xs text-accent-text">
+        <span className="text-xs text-accent-text max-sm:hidden">
           {t('swarm.activeCount', { count: active.length })}
         </span>
       ) : null}
