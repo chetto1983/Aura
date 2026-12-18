@@ -11,20 +11,88 @@ import (
 
 const tickOwner = "11111111-1111-1111-1111-111111111111"
 
-// fakeLedger keeps rows as the Postgres ledger does: a settled row is never rewritten, and an
-// unjudged one is not settled. It knows tickWorld's two accounts, as a switch-on would have left it.
+// fakeLedger keeps rows as the Postgres ledger does: a settled row is never rewritten, an unjudged
+// one is not settled, and a write on a context that ended fails. It knows tickWorld's two accounts,
+// as a switch-on would have left it. modelCalls is what ModelCallsSince answers, and callsSince
+// what it was asked.
 type fakeLedger struct {
 	rows       map[Key]Row
 	known      map[string]bool
+	tagged     map[Key]bool
+	feedback   map[Key]string
 	records    int
 	pruned     []time.Time
+	marked     [][]Key
+	modelCalls int
+	callsSince []time.Time
 	failRecord error
 	failSeen   error
 	failLearn  error
+	failPool   error
+	failCalls  error
 }
 
 func newFakeLedger() *fakeLedger {
-	return &fakeLedger{rows: map[Key]Row{}, known: map[string]bool{"a1": true, "a2": true}}
+	return &fakeLedger{
+		rows: map[Key]Row{}, known: map[string]bool{"a1": true, "a2": true},
+		tagged: map[Key]bool{}, feedback: map[Key]string{},
+	}
+}
+
+func (f *fakeLedger) Pool(_ context.Context, identityID string, since time.Time) ([]Marked, error) {
+	if identityID != tickOwner {
+		return nil, errors.New("another identity's ledger")
+	}
+	if f.failPool != nil {
+		return nil, f.failPool
+	}
+	var out []Marked
+	for k, r := range f.rows {
+		if r.Received.Before(since) {
+			continue
+		}
+		if it, ok := poolEntry(r, f.tagged[k], f.feedback[k]); ok {
+			out = append(out, it)
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeLedger) ModelCallsSince(_ context.Context, identityID string, since time.Time) (int, error) {
+	if identityID != tickOwner {
+		return 0, errors.New("another identity's ledger")
+	}
+	f.callsSince = append(f.callsSince, since)
+	return f.modelCalls, f.failCalls
+}
+
+func (f *fakeLedger) MarkTagged(_ context.Context, identityID string, keys []Key) error {
+	if identityID != tickOwner {
+		return errors.New("another identity's ledger")
+	}
+	f.marked = append(f.marked, keys)
+	f.tagged = map[Key]bool{}
+	for _, k := range keys {
+		if _, ok := f.rows[k]; ok {
+			f.tagged[k] = true
+		}
+	}
+	return nil
+}
+
+func (f *fakeLedger) DropUnjudged(_ context.Context, identityID string, before time.Time) (int, error) {
+	if identityID != tickOwner {
+		return 0, errors.New("another identity's ledger")
+	}
+	n := 0
+	for k, r := range f.rows {
+		if r.Verdict == VerdictUnjudged && r.Received.Before(before) {
+			r.Verdict = VerdictDropped
+			f.rows[k] = r
+			n++
+		}
+	}
+	return n, nil
 }
 
 func (f *fakeLedger) Known(_ context.Context, identityID string) (map[string]bool, error) {
@@ -63,12 +131,15 @@ func (f *fakeLedger) Seen(_ context.Context, identityID string, keys []Key) (map
 	return out, nil
 }
 
-func (f *fakeLedger) Record(_ context.Context, identityID string, rows []Row) error {
+func (f *fakeLedger) Record(ctx context.Context, identityID string, rows []Row) error {
 	if identityID != tickOwner {
 		return errors.New("another identity's ledger")
 	}
 	if f.failRecord != nil {
 		return f.failRecord
+	}
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	f.records++
 	for _, r := range rows {
@@ -143,7 +214,7 @@ func TestTickAlertsOnTheBaseline(t *testing.T) {
 		t.Fatalf("alerted row = %+v", alerted)
 	}
 	if strings.Contains(out.Summary, "bob") || strings.Contains(out.Summary, "Offerta") ||
-		out.Summary != "inbox=2 new=2 alerted=1 quiet=1 skipped_list=0 unjudged=0 failing=none" {
+		out.Summary != "inbox=2 new=2 alerted=1 quiet=1 skipped_list=0 unjudged=0 asked=0 capped=0 dropped=0 failing=none" {
 		t.Fatalf("summary = %q", out.Summary)
 	}
 }
@@ -264,21 +335,25 @@ func TestLedgerWrittenBeforeTheNotice(t *testing.T) {
 	}
 }
 
-// A lookup that fails leaves the mail for the next tick: it is never written quiet, and never
-// alerted on a guess. A ledger that cannot be read fails the tick before any lookup.
+// A lookup that fails leaves the mail for the next tick: it is written unjudged, never quiet, and
+// never alerted on a guess. A ledger that cannot be read fails the tick before any lookup.
 func TestTickLeavesAMailItCouldNotJudgeForTheNextTick(t *testing.T) {
 	now := fixedNow()
 	g := tickWorld(now, row("1", "a1", "bob@x.it", now.Add(-time.Minute)))
 	ledger := newFakeLedger()
 	out, err := tickWatch(g, &fakeCRM{err: errors.New("crm down")}, ledger, now).Tick(context.Background(), tickOwner)
-	if err != nil || out.Notice != "" || len(ledger.rows) != 0 || !strings.Contains(out.Summary, "unjudged=1") {
+	if err != nil || out.Notice != "" || ledger.verdicts()["1"] != VerdictUnjudged || !strings.Contains(out.Summary, "unjudged=1") {
 		t.Fatalf("notice %q, rows %v, summary %q, err %v", out.Notice, ledger.rows, out.Summary, err)
 	}
 	g.failRead = true
-	if out, err := tickWatch(g, &fakeCRM{}, ledger, now).Tick(context.Background(), tickOwner); err != nil || out.Notice != "" || len(ledger.rows) != 0 {
+	if out, err := tickWatch(g, &fakeCRM{}, ledger, now).Tick(context.Background(), tickOwner); err != nil || out.Notice != "" || ledger.verdicts()["1"] != VerdictUnjudged {
 		t.Fatalf("an unread text: notice %q, rows %v, err %v", out.Notice, ledger.rows, err)
 	}
 	g.failRead = false
+	if out, err := tickWatch(g, &fakeCRM{}, ledger, now).Tick(context.Background(), tickOwner); err != nil || out.Notice == "" || ledger.verdicts()["1"] != VerdictAlerted {
+		t.Fatalf("the next tick did not ask again: notice %q, rows %v, err %v", out.Notice, ledger.rows, err)
+	}
+	delete(ledger.rows, Key{Account: "a1", MessageID: "1"})
 	ledger.failSeen = errors.New("ledger down")
 	if _, err := tickWatch(g, &fakeCRM{}, ledger, now).Tick(context.Background(), tickOwner); !errors.Is(err, ledger.failSeen) {
 		t.Fatalf("err %v", err)
@@ -289,7 +364,7 @@ func TestTickOnAnEmptyInboxIsQuiet(t *testing.T) {
 	now := fixedNow()
 	ledger := newFakeLedger()
 	out, err := tickWatch(tickWorld(now), &fakeCRM{}, ledger, now).Tick(context.Background(), tickOwner)
-	if err != nil || out.Notice != "" || out.Summary != "inbox=0 new=0 alerted=0 quiet=0 skipped_list=0 unjudged=0 failing=none" {
+	if err != nil || out.Notice != "" || out.Summary != "inbox=0 new=0 alerted=0 quiet=0 skipped_list=0 unjudged=0 asked=0 capped=0 dropped=0 failing=none" {
 		t.Fatalf("outcome %+v, err %v", out, err)
 	}
 	if _, err := tickWatch(tickWorld(now), &fakeCRM{}, ledger, now).Tick(context.Background(), ""); err == nil {

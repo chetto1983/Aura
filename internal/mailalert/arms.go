@@ -19,15 +19,8 @@ const (
 
 // ArmLookup reads what the identity's memory or documents hold about query as of the mail's
 // arrival, which a live alert could not see past; "" for nothing. A source with no time bound
-// ignores asOf.
+// ignores asOf. The arm's name picks the query (armQuery).
 type ArmLookup func(ctx context.Context, query string, asOf time.Time) (string, error)
-
-// ArmSource is one context arm. Name picks the query: the sender's bare address for memory, the
-// subject for documents.
-type ArmSource struct {
-	Name   string
-	Lookup ArmLookup
-}
 
 // ArmReads counts the scored mails whose arm came back empty, or whose lookup failed: those are
 // asked without arm text, never dropped, so the arm scores the reference's own test half.
@@ -62,20 +55,26 @@ func armStopClass(err error) string {
 	return ""
 }
 
-// WithArm appends at most armRunes of extra to the mail's data, on one line: collapsed first, so a
-// fact or a passage cannot forge the judged-mail header or an example line.
+// WithArm appends at most armRunes of extra to the mail's data, on one line.
 func WithArm(t Text, extra string) Text {
+	t.Background = armText(extra)
+	return t
+}
+
+// armText is one arm's text as the model reads it: collapsed first, so a fact or a passage cannot
+// forge the judged-mail header or an example line, then cut at armRunes.
+func armText(extra string) string {
 	extra = oneLine(extra)
 	if runes := []rune(extra); len(runes) > armRunes {
 		extra = string(runes[:armRunes])
 	}
-	t.Background = extra
-	return t
+	return extra
 }
 
-// query takes the mail and its text, never its mark, so no label can reach a lookup.
-func (s ArmSource) query(m Mail, t Text) string {
-	if s.Name == ArmMemory {
+// armQuery takes the mail and its text, never its mark, so no label can reach a lookup: the
+// sender's bare address for memory, the subject for documents.
+func armQuery(name string, m Mail, t Text) string {
+	if name == ArmMemory {
 		return bareAddress(m.From)
 	}
 	return strings.TrimSpace(t.Subject)
@@ -84,19 +83,19 @@ func (s ArmSource) query(m Mail, t Text) string {
 // readArm looks each mail up once, for both halves' calls, before the arm's first decision call.
 // A cancelled run stops it; every lookup failing, or no lookup to make, returns the counts with
 // errArmDown or errArmNoQuery.
-func readArm(ctx context.Context, s ArmSource, mails []Marked) (map[string]string, ArmReads, error) {
+func readArm(ctx context.Context, name string, lookup ArmLookup, mails []Marked) (map[string]string, ArmReads, error) {
 	texts := map[string]string{}
 	var reads ArmReads
 	var lookups, failed int
 	var last error
 	for _, it := range mails {
-		query := s.query(it.Mail, it.Text)
+		query := armQuery(name, it.Mail, it.Text)
 		if query == "" {
 			reads.Empty.add(it.Yes)
 			continue
 		}
 		lookups++
-		text, err := s.Lookup(ctx, query, it.Mail.Received)
+		text, err := lookup(ctx, query, it.Mail.Received)
 		switch {
 		case ctx.Err() != nil:
 			return nil, ArmReads{}, ctx.Err()

@@ -184,3 +184,38 @@ func TestTheMailAlertKnownAccountsMigrateBothWays(t *testing.T) {
 		t.Fatalf("after 0176 both ways: sentence %q, known %v", sentence, known)
 	}
 }
+
+// 0177 only adds a nullable column, so it reverts and re-applies over a person's settings, and the
+// next tick reads the tags again.
+func TestTheMailAlertTagPassMigratesBothWays(t *testing.T) {
+	migrateURL := disposableMigrateURL(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	positionDisposableMigration(t, ctx, migrateURL, 177)
+	pool, err := db.Open(ctx, &db.Config{URL: migrateURL})
+	if err != nil {
+		t.Fatalf("open disposable database: %v", err)
+	}
+	defer pool.Close()
+	owner := uuid.NewString()
+	if _, err := pool.Exec(ctx, `INSERT INTO aura.identities (id, name, kind) VALUES ($1, 'tag-pass', 'user')`, owner); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO aura.mail_alert_settings (identity_id, sentence, tags_read_at) VALUES ($1, 'clienti', now())`, owner); err != nil {
+		t.Fatalf("a settings row under 0177: %v", err)
+	}
+	if err := db.MigrateSteps(ctx, migrateURL, -1); err != nil {
+		t.Fatalf("revert 0177: %v", err)
+	}
+	if err := db.MigrateSteps(ctx, migrateURL, 1); err != nil {
+		t.Fatalf("re-apply 0177: %v", err)
+	}
+	var sentence string
+	var readAt *time.Time
+	if err := pool.QueryRow(ctx, `SELECT sentence, tags_read_at FROM aura.mail_alert_settings WHERE identity_id = $1`, owner).Scan(&sentence, &readAt); err != nil {
+		t.Fatal(err)
+	}
+	if sentence != "clienti" || readAt != nil {
+		t.Fatalf("after 0177 both ways: sentence %q, tags read at %v", sentence, readAt)
+	}
+}

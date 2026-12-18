@@ -41,3 +41,39 @@ ON CONFLICT (identity_id) DO UPDATE SET
         SELECT DISTINCT a FROM unnest(aura.mail_alert_settings.known_accounts || EXCLUDED.known_accounts) AS a
         ORDER BY a),
     updated_at = now();
+
+-- name: SetMailAlertSentence :exec
+-- The person's own criterion, creating their settings row with its defaults if they never chose.
+INSERT INTO aura.mail_alert_settings (identity_id, sentence)
+VALUES (@identity_id, @sentence)
+ON CONFLICT (identity_id) DO UPDATE SET sentence = EXCLUDED.sentence, updated_at = now();
+
+-- name: MailAlertPool :many
+-- The rows whose text was read, received since @since, with what marks them: the example pool.
+SELECT account, message_id, received_at, verdict, from_address, subject, lead, tagged, feedback
+FROM aura.mail_alert_ledger
+WHERE identity_id = @identity_id AND received_at >= @since
+  AND (from_address IS NOT NULL OR subject IS NOT NULL OR lead IS NOT NULL);
+
+-- name: CountMailAlertModelCalls :one
+-- The mails the decision model answered since @since: the day's cap counts them.
+SELECT count(*) FROM aura.mail_alert_ledger
+WHERE identity_id = @identity_id AND probability IS NOT NULL AND judged_at >= @since;
+
+-- name: UntagMailAlertRows :exec
+UPDATE aura.mail_alert_ledger SET tagged = false WHERE identity_id = @identity_id AND tagged;
+
+-- name: TagMailAlertRow :exec
+UPDATE aura.mail_alert_ledger SET tagged = true
+WHERE identity_id = @identity_id AND account = @account AND message_id = @message_id;
+
+-- name: StampMailAlertTags :exec
+-- The day's tag pass ran, creating the person's settings row with its defaults if they never chose.
+INSERT INTO aura.mail_alert_settings (identity_id, tags_read_at)
+VALUES (@identity_id, now())
+ON CONFLICT (identity_id) DO UPDATE SET tags_read_at = now();
+
+-- name: DropMailAlertUnjudged :execrows
+-- A mail no tick could judge while it was in the two days is settled as dropped.
+UPDATE aura.mail_alert_ledger SET verdict = 'dropped', judged_at = now()
+WHERE identity_id = @identity_id AND verdict = 'unjudged' AND received_at < @before;

@@ -126,6 +126,8 @@ type Querier interface {
 	CorrectPIMWatchVerdict(ctx context.Context, arg CorrectPIMWatchVerdictParams) (AuraPimWatchVerdicts, error)
 	CountConversationsForIdentityPurge(ctx context.Context, identityID pgtype.UUID) (int64, error)
 	CountIngestionJobsByStatus(ctx context.Context, arg CountIngestionJobsByStatusParams) (int64, error)
+	// The mails the decision model answered since @since: the day's cap counts them.
+	CountMailAlertModelCalls(ctx context.Context, arg CountMailAlertModelCallsParams) (int64, error)
 	// What the account pushed since this local midnight, mail and calendar together.
 	CountPIMWatchAlertsOfDay(ctx context.Context, arg CountPIMWatchAlertsOfDayParams) (int32, error)
 	// The discarded mail of a digest's window, counted on the window the digest lists.
@@ -239,6 +241,8 @@ type Querier interface {
 	// conv is written with that conv's TRUE owner by PushSteerRow, so this can only ever
 	// exclude a row in the event of data that did not come through Push.
 	DrainSteerRows(ctx context.Context, arg DrainSteerRowsParams) ([]DrainSteerRowsRow, error)
+	// A mail no tick could judge while it was in the two days is settled as dropped.
+	DropMailAlertUnjudged(ctx context.Context, arg DropMailAlertUnjudgedParams) (int64, error)
 	// Claim correctness is held by the per-task pg_try_advisory_lock (claim.go), NOT a
 	// row lock here: this SELECT runs on the autocommit pool, so any FOR UPDATE SKIP
 	// LOCKED would release the instant the SELECT returns (inert, L5). The advisory lock
@@ -704,6 +708,8 @@ type Querier interface {
 	// https://www.postgresql.org/docs/18/functions-admin.html#FUNCTIONS-ADVISORY-LOCKS
 	LockSteerConversation(ctx context.Context, conversationID string) error
 	LookupRecoveryByEmail(ctx context.Context, email string) (LookupRecoveryByEmailRow, error)
+	// The rows whose text was read, received since @since, with what marks them: the example pool.
+	MailAlertPool(ctx context.Context, arg MailAlertPoolParams) ([]MailAlertPoolRow, error)
 	MarkAbandonedMessageDraftDispatchesUncertain(ctx context.Context, arg MarkAbandonedMessageDraftDispatchesUncertainParams) ([]pgtype.UUID, error)
 	MarkAssetDeleted(ctx context.Context, arg MarkAssetDeletedParams) (AuraAssets, error)
 	// The conditional UPDATE is the claim-before-push idempotency key for one complete
@@ -922,6 +928,8 @@ type Querier interface {
 	SetBoardCardPosition(ctx context.Context, arg SetBoardCardPositionParams) error
 	SetConversationTitleIfNull(ctx context.Context, arg SetConversationTitleIfNullParams) error
 	SetGatewayToolPolicy(ctx context.Context, arg SetGatewayToolPolicyParams) error
+	// The person's own criterion, creating their settings row with its defaults if they never chose.
+	SetMailAlertSentence(ctx context.Context, arg SetMailAlertSentenceParams) error
 	// The person's consent for the hosted decision model, kept apart from the cursors so that turning the
 	// watch off and on does not take it back.
 	SetPIMWatchCloudDecide(ctx context.Context, arg SetPIMWatchCloudDecideParams) error
@@ -941,6 +949,8 @@ type Querier interface {
 	SoftDeleteAsset(ctx context.Context, arg SoftDeleteAssetParams) (AuraAssets, error)
 	// Preserve control intent committed while the worker held its original snapshot.
 	StageDelegationDelivery(ctx context.Context, arg StageDelegationDeliveryParams) (AuraIngestionJobs, error)
+	// The day's tag pass ran, creating the person's settings row with its defaults if they never chose.
+	StampMailAlertTags(ctx context.Context, identityID pgtype.UUID) error
 	// The switch: a cursor from now, or a resource the provider lacks or the account refuses (its
 	// last_error then says which). Nothing from a past watch of this account survives it.
 	StartPIMWatchCursor(ctx context.Context, arg StartPIMWatchCursorParams) error
@@ -960,6 +970,7 @@ type Querier interface {
 	// the display boundary.
 	SumIdentitySpendSince(ctx context.Context, arg SumIdentitySpendSinceParams) (interface{}, error)
 	SweepDueNotifications(ctx context.Context, arg SweepDueNotificationsParams) ([]SweepDueNotificationsRow, error)
+	TagMailAlertRow(ctx context.Context, arg TagMailAlertRowParams) error
 	// A row still on an earlier day starts over at what this page told.
 	TallyPIMWatchAlerts(ctx context.Context, arg TallyPIMWatchAlertsParams) error
 	TouchTelegramLastSeen(ctx context.Context, telegramUserID int64) error
@@ -978,6 +989,7 @@ type Querier interface {
 	// everything the resume rebuild needs with no second read of aura.paused_states.
 	// attempt_count stays untouched -- an answered question is not a retry.
 	UnparkIngestionJob(ctx context.Context, arg UnparkIngestionJobParams) (int64, error)
+	UntagMailAlertRows(ctx context.Context, identityID pgtype.UUID) error
 	UpdateAssetAccepted(ctx context.Context, arg UpdateAssetAcceptedParams) (AuraAssets, error)
 	UpdateAssetResult(ctx context.Context, arg UpdateAssetResultParams) (AuraAssets, error)
 	UpdateAssetStatus(ctx context.Context, arg UpdateAssetStatusParams) (AuraAssets, error)

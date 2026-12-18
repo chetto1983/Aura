@@ -1,0 +1,105 @@
+package mailalert
+
+import (
+	"context"
+	"time"
+)
+
+const (
+	// alertTag is the Gofer tag a person marks the mail they wanted an alert for (plan 1's ground
+	// truth).
+	alertTag = "avviso"
+	// tagPassEvery is how often a tick reads the tags: a tick never re-reads two months of mail.
+	tagPassEvery = 24 * time.Hour
+)
+
+// The tag pass's line in a tick's summary.
+const (
+	tagsRead    = "read"
+	tagsPartial = "partial"
+	tagsFailed  = "failed"
+)
+
+// poolEntry is a ledger row as an example, when its text was read and it carries a mark: the
+// person's answer on its alert, else the avviso tag, else "no" for a mail that was judged quiet. An
+// alerted mail with neither has no mark, nor has a mail the baseline decided past the day's cap,
+// whose row does not say whether it was alerted.
+func poolEntry(r Row, tagged bool, feedback string) (Marked, bool) {
+	if r.Text == (Text{}) {
+		return Marked{}, false
+	}
+	it := Marked{Mail: Mail{Account: r.Account, ID: r.MessageID, From: bareAddress(r.Text.From), Received: r.Received}, Text: r.Text}
+	switch {
+	case feedback == FeedbackUseful:
+		it.Yes = true
+	case feedback == FeedbackNotUseful:
+	case tagged:
+		it.Yes = true
+	case r.Verdict != VerdictQuiet:
+		return Marked{}, false
+	}
+	return it, true
+}
+
+// examplesFor is what the model is shown about m: Examples from the pool, as data.
+func examplesFor(pool []Marked, m Mail) []Example {
+	picked := Examples(pool, m, exampleCount)
+	ex := make([]Example, len(picked))
+	for i, e := range picked {
+		ex[i] = Example{Text: e.Text, Yes: e.Yes}
+	}
+	return ex
+}
+
+// tagPass reads the avviso tags of the last 60 days at most once a day, and returns its summary
+// line, "" when it was not due. It never fails the tick: a pass that fails is not stamped, so the
+// next tick runs it again, and the alerts go on with the pool they have.
+func (w *Watch) tagPass(ctx context.Context, identityID string, s Settings, now time.Time) string {
+	if now.Sub(s.TagsReadAt) < tagPassEvery {
+		return ""
+	}
+	unread, err := w.readTags(ctx, identityID, now)
+	switch {
+	case err != nil:
+		return tagsFailed
+	case unread > 0:
+		return tagsPartial
+	}
+	return tagsRead
+}
+
+// readTags writes the tagged mail the ledger has not settled as seen with its text, then sets the
+// tags whole, so a mail untagged since loses its mark. A new mail the person tagged before a tick
+// judged it is one they already read, so it is settled, not alerted. A tagged mail whose text
+// cannot be read is left out until the next pass, and counted.
+func (w *Watch) readTags(ctx context.Context, identityID string, now time.Time) (int, error) {
+	tagged, err := Tagged(ctx, w.Mail, alertTag, now.Add(-ledgerKeep), now)
+	if err != nil {
+		return 0, err
+	}
+	keys := make([]Key, 0, len(tagged))
+	for _, m := range tagged {
+		keys = append(keys, m.ledgerKey())
+	}
+	settledKeys, err := w.Ledger.Seen(ctx, identityID, keys)
+	if err != nil {
+		return 0, err
+	}
+	var rows []Row
+	unread := 0
+	for _, m := range tagged {
+		if settledKeys[m.ledgerKey()] {
+			continue
+		}
+		text, err := ReadText(ctx, w.Mail, m)
+		if err != nil {
+			unread++
+			continue
+		}
+		rows = append(rows, Row{Key: m.ledgerKey(), Received: m.Received, Verdict: VerdictSeen, Text: text})
+	}
+	if err := w.Ledger.Record(ctx, identityID, rows); err != nil {
+		return 0, err
+	}
+	return unread, w.Ledger.MarkTagged(ctx, identityID, keys)
+}

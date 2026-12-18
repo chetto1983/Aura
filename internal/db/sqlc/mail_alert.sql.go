@@ -11,6 +11,43 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countMailAlertModelCalls = `-- name: CountMailAlertModelCalls :one
+SELECT count(*) FROM aura.mail_alert_ledger
+WHERE identity_id = $1 AND probability IS NOT NULL AND judged_at >= $2
+`
+
+type CountMailAlertModelCallsParams struct {
+	IdentityID pgtype.UUID        `json:"identity_id"`
+	Since      pgtype.Timestamptz `json:"since"`
+}
+
+// The mails the decision model answered since @since: the day's cap counts them.
+func (q *Queries) CountMailAlertModelCalls(ctx context.Context, arg CountMailAlertModelCallsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countMailAlertModelCalls, arg.IdentityID, arg.Since)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const dropMailAlertUnjudged = `-- name: DropMailAlertUnjudged :execrows
+UPDATE aura.mail_alert_ledger SET verdict = 'dropped', judged_at = now()
+WHERE identity_id = $1 AND verdict = 'unjudged' AND received_at < $2
+`
+
+type DropMailAlertUnjudgedParams struct {
+	IdentityID pgtype.UUID        `json:"identity_id"`
+	Before     pgtype.Timestamptz `json:"before"`
+}
+
+// A mail no tick could judge while it was in the two days is settled as dropped.
+func (q *Queries) DropMailAlertUnjudged(ctx context.Context, arg DropMailAlertUnjudgedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, dropMailAlertUnjudged, arg.IdentityID, arg.Before)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getMailAlertKnownAccounts = `-- name: GetMailAlertKnownAccounts :one
 SELECT known_accounts FROM aura.mail_alert_settings WHERE identity_id = $1
 `
@@ -23,7 +60,7 @@ func (q *Queries) GetMailAlertKnownAccounts(ctx context.Context, identityID pgty
 }
 
 const getMailAlertSettings = `-- name: GetMailAlertSettings :one
-SELECT identity_id, sentence, memory, documents, threshold, updated_at, known_accounts FROM aura.mail_alert_settings WHERE identity_id = $1
+SELECT identity_id, sentence, memory, documents, threshold, updated_at, known_accounts, tags_read_at FROM aura.mail_alert_settings WHERE identity_id = $1
 `
 
 func (q *Queries) GetMailAlertSettings(ctx context.Context, identityID pgtype.UUID) (AuraMailAlertSettings, error) {
@@ -37,6 +74,7 @@ func (q *Queries) GetMailAlertSettings(ctx context.Context, identityID pgtype.UU
 		&i.Threshold,
 		&i.UpdatedAt,
 		&i.KnownAccounts,
+		&i.TagsReadAt,
 	)
 	return i, err
 }
@@ -61,6 +99,61 @@ type LearnMailAlertAccountsParams struct {
 func (q *Queries) LearnMailAlertAccounts(ctx context.Context, arg LearnMailAlertAccountsParams) error {
 	_, err := q.db.Exec(ctx, learnMailAlertAccounts, arg.IdentityID, arg.Accounts)
 	return err
+}
+
+const mailAlertPool = `-- name: MailAlertPool :many
+SELECT account, message_id, received_at, verdict, from_address, subject, lead, tagged, feedback
+FROM aura.mail_alert_ledger
+WHERE identity_id = $1 AND received_at >= $2
+  AND (from_address IS NOT NULL OR subject IS NOT NULL OR lead IS NOT NULL)
+`
+
+type MailAlertPoolParams struct {
+	IdentityID pgtype.UUID        `json:"identity_id"`
+	Since      pgtype.Timestamptz `json:"since"`
+}
+
+type MailAlertPoolRow struct {
+	Account     string             `json:"account"`
+	MessageID   string             `json:"message_id"`
+	ReceivedAt  pgtype.Timestamptz `json:"received_at"`
+	Verdict     string             `json:"verdict"`
+	FromAddress pgtype.Text        `json:"from_address"`
+	Subject     pgtype.Text        `json:"subject"`
+	Lead        pgtype.Text        `json:"lead"`
+	Tagged      bool               `json:"tagged"`
+	Feedback    pgtype.Text        `json:"feedback"`
+}
+
+// The rows whose text was read, received since @since, with what marks them: the example pool.
+func (q *Queries) MailAlertPool(ctx context.Context, arg MailAlertPoolParams) ([]MailAlertPoolRow, error) {
+	rows, err := q.db.Query(ctx, mailAlertPool, arg.IdentityID, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MailAlertPoolRow{}
+	for rows.Next() {
+		var i MailAlertPoolRow
+		if err := rows.Scan(
+			&i.Account,
+			&i.MessageID,
+			&i.ReceivedAt,
+			&i.Verdict,
+			&i.FromAddress,
+			&i.Subject,
+			&i.Lead,
+			&i.Tagged,
+			&i.Feedback,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const pruneMailAlertLedger = `-- name: PruneMailAlertLedger :exec
@@ -162,4 +255,58 @@ func (q *Queries) SeenMailAlertRows(ctx context.Context, arg SeenMailAlertRowsPa
 		return nil, err
 	}
 	return items, nil
+}
+
+const setMailAlertSentence = `-- name: SetMailAlertSentence :exec
+INSERT INTO aura.mail_alert_settings (identity_id, sentence)
+VALUES ($1, $2)
+ON CONFLICT (identity_id) DO UPDATE SET sentence = EXCLUDED.sentence, updated_at = now()
+`
+
+type SetMailAlertSentenceParams struct {
+	IdentityID pgtype.UUID `json:"identity_id"`
+	Sentence   string      `json:"sentence"`
+}
+
+// The person's own criterion, creating their settings row with its defaults if they never chose.
+func (q *Queries) SetMailAlertSentence(ctx context.Context, arg SetMailAlertSentenceParams) error {
+	_, err := q.db.Exec(ctx, setMailAlertSentence, arg.IdentityID, arg.Sentence)
+	return err
+}
+
+const stampMailAlertTags = `-- name: StampMailAlertTags :exec
+INSERT INTO aura.mail_alert_settings (identity_id, tags_read_at)
+VALUES ($1, now())
+ON CONFLICT (identity_id) DO UPDATE SET tags_read_at = now()
+`
+
+// The day's tag pass ran, creating the person's settings row with its defaults if they never chose.
+func (q *Queries) StampMailAlertTags(ctx context.Context, identityID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, stampMailAlertTags, identityID)
+	return err
+}
+
+const tagMailAlertRow = `-- name: TagMailAlertRow :exec
+UPDATE aura.mail_alert_ledger SET tagged = true
+WHERE identity_id = $1 AND account = $2 AND message_id = $3
+`
+
+type TagMailAlertRowParams struct {
+	IdentityID pgtype.UUID `json:"identity_id"`
+	Account    string      `json:"account"`
+	MessageID  string      `json:"message_id"`
+}
+
+func (q *Queries) TagMailAlertRow(ctx context.Context, arg TagMailAlertRowParams) error {
+	_, err := q.db.Exec(ctx, tagMailAlertRow, arg.IdentityID, arg.Account, arg.MessageID)
+	return err
+}
+
+const untagMailAlertRows = `-- name: UntagMailAlertRows :exec
+UPDATE aura.mail_alert_ledger SET tagged = false WHERE identity_id = $1 AND tagged
+`
+
+func (q *Queries) UntagMailAlertRows(ctx context.Context, identityID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, untagMailAlertRows, identityID)
+	return err
 }

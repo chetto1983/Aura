@@ -14,15 +14,21 @@ import (
 const ledgerKeep = 60 * 24 * time.Hour
 
 // Watch is one identity's important-mail alerts: each tick reads the inbox of the last two days
-// through Gofer, leaves out what the ledger already settled, and alerts on what the baseline
-// judges important (spec, Design). Zone is the identity's time zone, which a late mail's age is
-// told in; nil reads UTC.
+// through Gofer, leaves out what the ledger already settled, and alerts on what the decision model
+// judges important (spec, Design). Zone is the identity's time zone, which a late mail's age and
+// the day's call cap are told in; nil reads UTC. Decide is the model's route, nil when it is off:
+// then the baseline decides. Settings is the person's criterion, arms and threshold, the defaults
+// when nil; Memory and Documents are the context arms' lookups, read only when the person switched
+// them on.
 type Watch struct {
-	Mail   Caller
-	CRM    CRM
-	Ledger Ledger
-	Now    func() time.Time
-	Zone   func(ctx context.Context, identityID string) *time.Location
+	Mail              Caller
+	CRM               CRM
+	Ledger            Ledger
+	Now               func() time.Time
+	Zone              func(ctx context.Context, identityID string) *time.Location
+	Decide            Decider
+	Settings          SettingsStore
+	Memory, Documents ArmLookup
 }
 
 // Outcome is what one tick tells: Notice is the alert, empty when there is none, and Summary the
@@ -35,10 +41,32 @@ type alert struct {
 	kind string
 }
 
-// tally counts one tick's mail for its summary.
+// tally counts one tick's mail for its summary: asked is the model's answers, capped the mail the
+// baseline decided past the day's cap, dropped the mail no tick could judge in two days, and tags
+// the day's tag pass when it ran.
 type tally struct {
-	inbox, fresh, alerted, quiet, list, unjudged int
-	failing                                      []string
+	inbox, fresh, alerted, quiet, list, unjudged, asked, capped, dropped int
+	tags                                                                 string
+	failing                                                              []string
+}
+
+func (t *tally) count(row Row, alerted bool) {
+	switch {
+	case row.Verdict == VerdictSkippedList:
+		t.list++
+	case row.Verdict == VerdictUnjudged:
+		t.unjudged++
+	case alerted:
+		t.alerted++
+	default:
+		t.quiet++
+	}
+	if row.Probability != nil {
+		t.asked++
+	}
+	if row.Verdict == VerdictBaselineCap {
+		t.capped++
+	}
 }
 
 func (t tally) String() string {
@@ -46,13 +74,19 @@ func (t tally) String() string {
 	if len(t.failing) > 0 {
 		failing = strings.Join(t.failing, ", ")
 	}
-	return fmt.Sprintf("inbox=%d new=%d alerted=%d quiet=%d skipped_list=%d unjudged=%d failing=%s",
-		t.inbox, t.fresh, t.alerted, t.quiet, t.list, t.unjudged, failing)
+	tags := ""
+	if t.tags != "" {
+		tags = " tags=" + t.tags
+	}
+	return fmt.Sprintf("inbox=%d new=%d alerted=%d quiet=%d skipped_list=%d unjudged=%d asked=%d capped=%d dropped=%d%s failing=%s",
+		t.inbox, t.fresh, t.alerted, t.quiet, t.list, t.unjudged, t.asked, t.capped, t.dropped, tags, failing)
 }
 
 // Tick judges the inbox mail the ledger has not settled. Every row is written before the notice is
 // built, so a crash after the write loses that alert and never sends it twice (Review Focus 1). A
-// mail whose context or text could not be read is not written: the next tick asks again.
+// mail that could not be judged is written unjudged: the next tick asks again, and the first tick
+// past its two days drops it. Once the rows are written the tick does not fail, since a failed run
+// tells no notice.
 func (w *Watch) Tick(ctx context.Context, identityID string) (Outcome, error) {
 	ctx, err := scoped(ctx, identityID)
 	if err != nil {
@@ -60,6 +94,14 @@ func (w *Watch) Tick(ctx context.Context, identityID string) (Outcome, error) {
 	}
 	now := w.now()
 	if err := w.Ledger.Prune(ctx, identityID, now.Add(-ledgerKeep)); err != nil {
+		return Outcome{}, err
+	}
+	dropped, err := w.Ledger.DropUnjudged(ctx, identityID, now.Add(-inboxLookback))
+	if err != nil {
+		return Outcome{}, err
+	}
+	m, tags, err := w.model(ctx, identityID, now)
+	if err != nil {
 		return Outcome{}, err
 	}
 	read, err := inboxSince(ctx, w.Mail, now.Add(-inboxLookback))
@@ -75,15 +117,23 @@ func (w *Watch) Tick(ctx context.Context, identityID string) (Outcome, error) {
 	if err != nil {
 		return Outcome{}, err
 	}
-	t := tally{inbox: len(read.mails), fresh: len(fresh), failing: kinds(read.failed)}
-	rows, alerts, err := w.judge(ctx, fresh, &t)
-	if err != nil {
+	t := tally{inbox: len(read.mails), fresh: len(fresh), dropped: dropped, tags: tags, failing: kinds(read.failed)}
+	rows, alerts := w.judge(ctx, fresh, m, &t)
+	write, cancel := settleContext(ctx)
+	defer cancel()
+	if err := w.settle(write, identityID, append(rows, seenRows(backlog)...), learned); err != nil {
 		return Outcome{}, err
 	}
-	if err := w.settle(ctx, identityID, append(rows, seenRows(backlog)...), learned); err != nil {
-		return Outcome{}, err
+	return Outcome{Notice: notice(alerts, now, w.zone(write, identityID)), Summary: t.String()}, nil
+}
+
+// settleContext is ctx while the run lives; once it has ended, a short one past it, so the
+// verdicts already reached are written rather than asked again (m1).
+func settleContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	if ctx.Err() == nil {
+		return ctx, func() {}
 	}
-	return Outcome{Notice: notice(alerts, now, w.zone(ctx, identityID)), Summary: t.String()}, nil
+	return context.WithTimeout(context.WithoutCancel(ctx), settleGrace)
 }
 
 // settle writes the rows, then learns the accounts. An account whose backlog was written but which
@@ -190,44 +240,4 @@ func (w *Watch) unsettled(ctx context.Context, identityID string, mails []Mail) 
 		}
 	}
 	return out, nil
-}
-
-// judge decides each fresh mail with the baseline. List mail is skipped before any lookup. A mail
-// whose context or text cannot be read is counted unjudged and left out of the rows; a done
-// context ends the tick, since every later call would fail the same way.
-func (w *Watch) judge(ctx context.Context, fresh []Mail, t *tally) ([]Row, []alert, error) {
-	g := NewGatherer(w.Mail, w.CRM)
-	var rows []Row
-	var alerts []alert
-	for _, m := range fresh {
-		row := Row{Key: m.ledgerKey(), Received: m.Received}
-		if m.Bulk {
-			row.Verdict = VerdictSkippedList
-			rows = append(rows, row)
-			t.list++
-			continue
-		}
-		x, err := g.Gather(ctx, m)
-		if err == nil {
-			row.Text, err = ReadText(ctx, w.Mail, m)
-		}
-		if err != nil {
-			if ctx.Err() != nil {
-				return nil, nil, ctx.Err()
-			}
-			t.unjudged++
-			continue
-		}
-		row.Reason = reasonLine(x)
-		row.Verdict = VerdictQuiet
-		if Baseline(x) {
-			row.Verdict = VerdictAlerted
-			alerts = append(alerts, alert{row: row, kind: m.Kind})
-			t.alerted++
-		} else {
-			t.quiet++
-		}
-		rows = append(rows, row)
-	}
-	return rows, alerts, nil
 }

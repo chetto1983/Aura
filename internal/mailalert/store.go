@@ -13,22 +13,19 @@ import (
 	"github.com/chetto1983/aura/internal/db/sqlc"
 )
 
-// Store is the Ledger and the settings in Postgres (migration 0175). Every call runs as the
+// Store is the Ledger and the settings in Postgres (migrations 0175 to 0177). Every call runs as the
 // identity, so RLS keeps one person's mail out of another's reach.
 type Store struct {
 	pool *pgxpool.Pool
 }
 
-var _ Ledger = (*Store)(nil)
+var (
+	_ Ledger        = (*Store)(nil)
+	_ SettingsStore = (*Store)(nil)
+)
 
 // NewStore keeps the ledger in pool.
 func NewStore(pool *pgxpool.Pool) *Store { return &Store{pool: pool} }
-
-// Settings is what the person chose for their alerts.
-type Settings struct {
-	Sentence          string
-	Memory, Documents bool
-}
 
 // Seen is which of keys hold a settled verdict; an unjudged row is asked again.
 func (s *Store) Seen(ctx context.Context, identityID string, keys []Key) (map[Key]bool, error) {
@@ -114,9 +111,9 @@ func (s *Store) Learn(ctx context.Context, identityID string, accounts []string)
 	})
 }
 
-// Settings reads the person's choices; a person who never chose has the defaults.
-func (s *Store) Settings(ctx context.Context, identityID string) (Settings, error) {
-	var got Settings
+// Get reads the person's choices; a person who never chose has the defaults.
+func (s *Store) Get(ctx context.Context, identityID string) (Settings, error) {
+	got := defaultSettings
 	err := s.tx(ctx, identityID, func(q *sqlc.Queries, id pgtype.UUID) error {
 		row, err := q.GetMailAlertSettings(ctx, id)
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -125,10 +122,25 @@ func (s *Store) Settings(ctx context.Context, identityID string) (Settings, erro
 		if err != nil {
 			return err
 		}
-		got = Settings{Sentence: row.Sentence, Memory: row.Memory, Documents: row.Documents}
+		got = Settings{
+			Sentence: row.Sentence, Memory: row.Memory, Documents: row.Documents, Threshold: row.Threshold,
+			TagsReadAt: row.TagsReadAt.Time,
+		}
 		return nil
 	})
 	return got, err
+}
+
+// SetSentence keeps the person's criterion as CleanSentence leaves it; one past SentenceRunes is
+// refused before the database is asked.
+func (s *Store) SetSentence(ctx context.Context, identityID, sentence string) error {
+	clean, err := CleanSentence(sentence)
+	if err != nil {
+		return err
+	}
+	return s.tx(ctx, identityID, func(q *sqlc.Queries, id pgtype.UUID) error {
+		return q.SetMailAlertSentence(ctx, sqlc.SetMailAlertSentenceParams{IdentityID: id, Sentence: clean})
+	})
 }
 
 func (s *Store) tx(ctx context.Context, identityID string, fn func(*sqlc.Queries, pgtype.UUID) error) error {

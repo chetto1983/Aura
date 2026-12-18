@@ -33,7 +33,7 @@ func TestACRMThatFailsIsNotAnAbsentCRM(t *testing.T) {
 	g := tickWorld(now, row("1", "a1", "bob@x.it", now.Add(-2*time.Minute)))
 	ledger := newFakeLedger()
 	out, err := tickWatch(g, &fakeCRM{err: errors.New("crm down")}, ledger, now).Tick(context.Background(), tickOwner)
-	if err != nil || out.Notice != "" || len(ledger.rows) != 0 {
+	if err != nil || out.Notice != "" || len(ledger.rows) != 1 || ledger.verdicts()["1"] != VerdictUnjudged {
 		t.Fatalf("notice %q, rows %v, err %v", out.Notice, ledger.rows, err)
 	}
 }

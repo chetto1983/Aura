@@ -217,7 +217,8 @@ func TestTheAlertSettingsDefaultUntilThePersonChooses(t *testing.T) {
 	store := NewStore(pool)
 	ctx := context.Background()
 	owner := seedIdentity(t, pool)
-	if got, err := store.Settings(ctx, owner); err != nil || got != (Settings{}) {
+	defaults := Settings{Threshold: DefaultThreshold}
+	if got, err := store.Get(ctx, owner); err != nil || got != defaults {
 		t.Fatalf("settings = %+v, %v", got, err)
 	}
 	if err := db.WithIdentityTxRaw(ctx, pool, owner, func(tx pgx.Tx) error {
@@ -227,10 +228,11 @@ func TestTheAlertSettingsDefaultUntilThePersonChooses(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := store.Settings(ctx, owner); err != nil || got.Sentence != "i clienti più importanti" || !got.Memory || got.Documents {
+	if got, err := store.Get(ctx, owner); err != nil || got.Sentence != "i clienti più importanti" || !got.Memory || got.Documents ||
+		got.Threshold != DefaultThreshold || !got.TagsReadAt.IsZero() {
 		t.Fatalf("settings = %+v, %v", got, err)
 	}
-	if got, err := store.Settings(ctx, seedIdentity(t, pool)); err != nil || got != (Settings{}) {
+	if got, err := store.Get(ctx, seedIdentity(t, pool)); err != nil || got != defaults {
 		t.Fatalf("another identity reads %+v, %v", got, err)
 	}
 }
@@ -284,7 +286,8 @@ func TestTheLedgerRemembersTheAccountsItKnows(t *testing.T) {
 	if other, err := store.Known(ctx, seedIdentity(t, pool)); err != nil || len(other) != 0 {
 		t.Fatalf("another identity knows %v, %v", other, err)
 	}
-	if got, err := store.Settings(ctx, owner); err != nil || got != (Settings{}) {
+	defaults := Settings{Threshold: DefaultThreshold}
+	if got, err := store.Get(ctx, owner); err != nil || got != defaults {
 		t.Fatalf("learning an account changed the settings: %+v, %v", got, err)
 	}
 }

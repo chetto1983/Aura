@@ -137,10 +137,16 @@ func foldersWithRole(ctx context.Context, c Caller, role string) ([]wireFolder, 
 
 // bareAddress is the lower-cased address of "Ada <ADA@x.it>" or "ADA@x.it".
 func bareAddress(s string) string {
-	if parsed, err := mail.ParseAddress(strings.TrimSpace(s)); err == nil {
+	s = strings.TrimSpace(s)
+	if parsed, err := mail.ParseAddress(s); err == nil {
 		return strings.ToLower(parsed.Address)
 	}
-	return strings.ToLower(strings.TrimSpace(s))
+	// ReadText writes a sender as "<name> <address>", and a name such as "Rossi, Ada" carries an
+	// unquoted comma that RFC 5322 refuses: its angle brackets still hold the address.
+	if open, end := strings.LastIndex(s, "<"), strings.LastIndex(s, ">"); open >= 0 && end > open {
+		return strings.ToLower(strings.TrimSpace(s[open+1 : end]))
+	}
+	return strings.ToLower(s)
 }
 
 func toMail(m wireMessage) (Mail, error) {

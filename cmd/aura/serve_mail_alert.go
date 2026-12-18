@@ -7,6 +7,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
 	"slices"
 	"time"
 
@@ -18,9 +21,11 @@ import (
 	"github.com/chetto1983/aura/internal/cron"
 	"github.com/chetto1983/aura/internal/cron/handlers"
 	"github.com/chetto1983/aura/internal/db"
+	"github.com/chetto1983/aura/internal/decide"
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/mailalert"
 	mcpmanager "github.com/chetto1983/aura/internal/mcp/manager"
+	"github.com/chetto1983/aura/internal/settings"
 )
 
 // mailAlertTitle names the conversation a person without Telegram reads the alerts in. The notice
@@ -42,8 +47,10 @@ type mailAlertWatch interface {
 	MarkSeen(ctx context.Context, identityID string) error
 }
 
+// mailAlertSettings is the person's choices; *mailalert.Store keeps them.
 type mailAlertSettings interface {
-	Settings(ctx context.Context, identityID string) (mailalert.Settings, error)
+	mailalert.SettingsStore
+	SetSentence(ctx context.Context, identityID, sentence string) error
 }
 
 // mailAlertZones is a person's time zone; pimWatchLocale reads it from the profile.
@@ -59,8 +66,9 @@ type mailAlert struct {
 	routes   mailAlertRoute
 }
 
-// newMailAlertWatch is the tick's watch over the live `mail` and `crm` mounts, nil without a
-// database. The mounts are asked for at each call: they come and go with the operator's installs.
+// newMailAlertWatch is the watch over the live `mail` and `crm` mounts that the switch marks the
+// inbox seen with, nil without a database. The mounts are asked for at each call: they come and go
+// with the operator's installs.
 func newMailAlertWatch(chat *chatEnv) *mailalert.Watch {
 	if chat.pool == nil || chat.cfg == nil {
 		return nil
@@ -73,12 +81,73 @@ func newMailAlertWatch(chat *chatEnv) *mailalert.Watch {
 	}
 }
 
-// mailAlertHandler is the tick's handler; without a database it answers each tick with an error.
+// mailAlertHandler is the tick's handler: the watch with the person's settings, the `memory` mount
+// and the document library as its arms, and the decision route read per tick. Without a database
+// it answers each tick with an error.
 func mailAlertHandler(chat *chatEnv) handlers.MailAlertHandler {
-	if watch := newMailAlertWatch(chat); watch != nil {
-		return handlers.MailAlertHandler{Watch: watch}
+	watch := newMailAlertWatch(chat)
+	if watch == nil {
+		return handlers.MailAlertHandler{}
 	}
-	return handlers.MailAlertHandler{}
+	watch.Settings = mailalert.NewStore(chat.pool)
+	watch.Memory = boundedLookup(memoryArmLookup(mountCaller{host: chat.mountHost(memoryServerName)}))
+	watch.Documents = boundedLookup(documentArmLookup(newDocumentLibrary(chat.pool, chat.cfg)))
+	return handlers.MailAlertHandler{Watch: mailAlertTicker{
+		watch: watch, route: mailAlertDecideRoute(chat),
+		client: decide.Client{HTTP: &http.Client{Timeout: mailAlertDecideTimeout}},
+	}}
+}
+
+// mailAlertDecideRoute reads the decision route the cockpit sets. A settings store that cannot be
+// opened fails every tick: the route is unknown, and the baseline must not settle mail as quiet
+// in its place.
+func mailAlertDecideRoute(chat *chatEnv) func(ctx context.Context) (decide.Route, error) {
+	store, err := settings.NewStore(chat.pool, chat.cfg.AuthulaSecret)
+	if err != nil {
+		slog.Warn("mail alerts: aura.settings cannot be opened, every tick fails", "error", err)
+		return func(context.Context) (decide.Route, error) { return decide.Route{}, err }
+	}
+	return func(ctx context.Context) (decide.Route, error) {
+		return settings.DecideRoute(ctx, store, bootDecideLookup)
+	}
+}
+
+// mailAlertTicker is the watch with the decision route read on every tick, as the cockpit may
+// change it at any time. A route that is off gives a nil Decide, so the baseline decides; one that
+// cannot be read fails the tick before any mail is read.
+type mailAlertTicker struct {
+	watch  *mailalert.Watch
+	route  func(ctx context.Context) (decide.Route, error)
+	client decide.Client
+}
+
+func (t mailAlertTicker) Tick(ctx context.Context, identityID string) (mailalert.Outcome, error) {
+	d, err := t.decider(ctx)
+	if err != nil {
+		return mailalert.Outcome{}, fmt.Errorf("decision route: %w", err)
+	}
+	watch := *t.watch
+	watch.Decide = d
+	return watch.Tick(ctx, identityID)
+}
+
+// decider asks the route as openDecider does. A failure is logged by its class alone: an
+// OpenRouter error's text carries the response body, and the mail stays unjudged for the next tick.
+func (t mailAlertTicker) decider(ctx context.Context) (mailalert.Decider, error) {
+	route, err := t.route(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if route.Off() || route.BaseURL == "" {
+		return nil, nil
+	}
+	return func(ctx context.Context, state string, q decide.Question) (decide.Answer, error) {
+		answer, err := t.client.Choose(ctx, route, state, q)
+		if err != nil && ctx.Err() == nil {
+			slog.Warn("mail alerts: the decision model did not answer", "class", decide.ErrorClass(err))
+		}
+		return answer, err
+	}, nil
 }
 
 // newMailAlert returns nil where there is no database to keep the switch in.
@@ -107,12 +176,20 @@ func (m *mailAlert) task(ctx context.Context, identityID string) (cron.Task, boo
 	return tasks[0], true, nil
 }
 
+// SetSentence keeps the person's "Avvisami per…", which the next tick asks with.
+func (m *mailAlert) SetSentence(ctx context.Context, identityID, sentence string) (agui.MailAlertStatus, error) {
+	if err := m.settings.SetSentence(ctx, identityID, sentence); err != nil {
+		return agui.MailAlertStatus{}, err
+	}
+	return m.Status(ctx, identityID)
+}
+
 func (m *mailAlert) Status(ctx context.Context, identityID string) (agui.MailAlertStatus, error) {
 	task, found, err := m.task(ctx, identityID)
 	if err != nil {
 		return agui.MailAlertStatus{}, err
 	}
-	settings, err := m.settings.Settings(ctx, identityID)
+	settings, err := m.settings.Get(ctx, identityID)
 	if err != nil {
 		return agui.MailAlertStatus{}, err
 	}

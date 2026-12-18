@@ -420,8 +420,9 @@ func TestMigrationHeadMatchesEmbeddedCatalog(t *testing.T) {
 	// 0174 adds aura.object_changes, every write to an identity bucket, for the ingest.
 	// 0175 adds the important-mail alerts: their kind, one live task per identity, the ledger and the settings.
 	// 0176 remembers the accounts the mail alerts know, so a new one's backlog is settled, not alerted.
-	if head != 176 {
-		t.Fatalf("MigrationHead=%d, want embedded head 176", head)
+	// 0177 stamps when the mail alerts last read the person's avviso tags, at most once a day.
+	if head != 177 {
+		t.Fatalf("MigrationHead=%d, want embedded head 177", head)
 	}
 }
 

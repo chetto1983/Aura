@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 	"testing"
@@ -91,11 +92,11 @@ func (a *armWorld) lookup(_ context.Context, query string, asOf time.Time) (stri
 	return "Known: " + query + forged, nil
 }
 
-func measureArm(t *testing.T, d *fakeDecider, sentence string, src ArmSource) Report {
+func measureArm(t *testing.T, d *fakeDecider, sentence, name string, lookup ArmLookup) Report {
 	t.Helper()
 	now := fixedNow()
 	req := lastDay(now)
-	req.Decide, req.Sentence, req.Arm = d.decide, sentence, &src
+	req.Decide, req.Sentence, req.ArmName, req.Arm = d.decide, sentence, name, lookup
 	r, err := Measure(context.Background(), modelWorld(now, 8), &fakeCRM{}, req)
 	if err != nil {
 		t.Fatal(err)
@@ -106,7 +107,7 @@ func measureArm(t *testing.T, d *fakeDecider, sentence string, src ArmSource) Re
 func TestArmRunsAloneAgainstTheReference(t *testing.T) {
 	world := &armWorld{fail: map[string]bool{"p0@x.it": true, "p3@x.it": true}, none: map[string]bool{"p1@x.it": true}}
 	d := &fakeDecider{}
-	r := measureArm(t, d, "Avvisami per i clienti.", ArmSource{Name: ArmMemory, Lookup: world.lookup})
+	r := measureArm(t, d, "Avvisami per i clienti.", ArmMemory, world.lookup)
 	if r.Model.Stopped != "" || len(r.Model.Arms) != 2 || r.Model.Arms[0].Name != "model_sentence" || r.Model.Arms[1].Name != "model_memory" {
 		t.Fatalf("model %+v", r.Model)
 	}
@@ -161,7 +162,7 @@ func TestArmRunsAloneAgainstTheReference(t *testing.T) {
 func TestArmWithoutSentenceUsesTheExamplesArm(t *testing.T) {
 	world := &armWorld{}
 	d := &fakeDecider{}
-	r := measureArm(t, d, "", ArmSource{Name: ArmDocuments, Lookup: world.lookup})
+	r := measureArm(t, d, "", ArmDocuments, world.lookup)
 	if len(r.Model.Arms) != 2 || r.Model.Arms[0].Name != "model_examples" || r.Model.Arms[1].Name != "model_documents" {
 		t.Fatalf("model %+v", r.Model)
 	}
@@ -180,7 +181,7 @@ func TestArmStopsWhenEveryLookupFailed(t *testing.T) {
 		all.fail["p"+strconv.Itoa(i)+"@x.it"] = true
 	}
 	d := &fakeDecider{}
-	r := measureArm(t, d, "", ArmSource{Name: ArmMemory, Lookup: all.lookup})
+	r := measureArm(t, d, "", ArmMemory, all.lookup)
 	if r.Model.Stopped != "" || len(r.Model.Arms) != 1 || r.Model.Arms[0].Name != "model_examples" || d.calls != 8 ||
 		r.Model.ArmStopped == nil || *r.Model.ArmStopped != (ArmStop{Name: "model_memory", Class: "lookup_failed"}) ||
 		r.Model.Reads.Errors != (ByMark{Yes: 4, No: 4}) {
@@ -200,7 +201,7 @@ func TestArmStopsWhenEveryLookupFailed(t *testing.T) {
 	for i := range 7 {
 		allButOne.fail["p"+strconv.Itoa(i)+"@x.it"] = true
 	}
-	if r := measureArm(t, &fakeDecider{}, "", ArmSource{Name: ArmMemory, Lookup: allButOne.lookup}); r.Model.ArmStopped != nil || len(r.Model.Arms) != 2 {
+	if r := measureArm(t, &fakeDecider{}, "", ArmMemory, allButOne.lookup); r.Model.ArmStopped != nil || len(r.Model.Arms) != 2 {
 		t.Fatalf("one lookup that answered keeps the arm: %+v", r.Model)
 	}
 }
@@ -215,7 +216,7 @@ func TestArmStopsWhenNoMailHasAQuery(t *testing.T) {
 	world := &armWorld{}
 	d := &fakeDecider{}
 	req := lastDay(now)
-	req.Decide, req.Arm = d.decide, &ArmSource{Name: ArmDocuments, Lookup: world.lookup}
+	req.Decide, req.ArmName, req.Arm = d.decide, ArmDocuments, world.lookup
 	r, err := Measure(context.Background(), g, &fakeCRM{}, req)
 	if err != nil || len(world.queries) != 0 || d.calls != 8 || len(r.Model.Arms) != 1 || r.Model.Stopped != "" ||
 		r.Model.ArmStopped == nil || *r.Model.ArmStopped != (ArmStop{Name: "model_documents", Class: "empty"}) ||
@@ -229,8 +230,22 @@ func TestArmStopsWhenNoMailHasAQuery(t *testing.T) {
 	}
 }
 
+// m5: every lookup cut by its own deadline, on a run that is still alive, is a timeout, not a
+// failed source.
+func TestArmStopsWhenEveryLookupTimedOut(t *testing.T) {
+	timedOut := func(context.Context, string, time.Time) (string, error) {
+		return "", fmt.Errorf("memory_recall: %w", context.DeadlineExceeded)
+	}
+	d := &fakeDecider{}
+	r := measureArm(t, d, "", ArmMemory, timedOut)
+	if r.Model.Stopped != "" || len(r.Model.Arms) != 1 || d.calls != 8 || r.Model.ArmStopped == nil ||
+		*r.Model.ArmStopped != (ArmStop{Name: "model_memory", Class: "timeout"}) {
+		t.Fatalf("model %+v, calls %d", r.Model, d.calls)
+	}
+}
+
 func TestArmStopsOnAModelFailure(t *testing.T) {
-	cut := measureArm(t, &fakeDecider{failAt: 12, err: context.DeadlineExceeded}, "", ArmSource{Name: ArmMemory, Lookup: (&armWorld{}).lookup})
+	cut := measureArm(t, &fakeDecider{failAt: 12, err: context.DeadlineExceeded}, "", ArmMemory, (&armWorld{}).lookup)
 	if len(cut.Model.Arms) != 1 || cut.Model.Stopped != "timeout" {
 		t.Fatalf("a failed model call stops the arm and keeps the reference: %+v", cut.Model)
 	}
@@ -243,14 +258,14 @@ func TestArmEmptyQueryAsksNothing(t *testing.T) {
 		{Mail: Mail{ID: "1", From: "ada@x.it", Received: now}, Yes: true},
 		{Mail: Mail{ID: "2", From: "ada@x.it", Received: now}, Text: Text{Subject: "  "}},
 	}
-	texts, reads, err := readArm(context.Background(), ArmSource{Name: ArmDocuments, Lookup: world.lookup}, mails)
+	texts, reads, err := readArm(context.Background(), ArmDocuments, world.lookup, mails)
 	if !errors.Is(err, errArmNoQuery) || len(world.queries) != 0 || reads.Empty != (ByMark{Yes: 1, No: 1}) || len(texts) != 0 {
 		t.Fatalf("texts %v, reads %+v, queries %v, err %v", texts, reads, world.queries, err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	failing := ArmSource{Name: ArmMemory, Lookup: func(ctx context.Context, _ string, _ time.Time) (string, error) { return "", ctx.Err() }}
-	if _, _, err := readArm(ctx, failing, mails); !errors.Is(err, context.Canceled) {
+	failing := func(ctx context.Context, _ string, _ time.Time) (string, error) { return "", ctx.Err() }
+	if _, _, err := readArm(ctx, ArmMemory, failing, mails); !errors.Is(err, context.Canceled) {
 		t.Fatalf("a cancelled run stops the reads: %v", err)
 	}
 }

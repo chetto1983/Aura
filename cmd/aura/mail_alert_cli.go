@@ -143,7 +143,7 @@ func measureMail(ctx context.Context, caller mailalert.Caller, flags mailAlertFl
 			return 1
 		}
 		defer closeArm()
-		req.Arm = &mailalert.ArmSource{Name: flags.arm, Lookup: lookup}
+		req.ArmName, req.Arm = flags.arm, lookup
 	}
 	report, err := mailalert.Measure(ctx, caller, mailalert.CRMSearcher{Caller: crmCaller}, req)
 	if err != nil {

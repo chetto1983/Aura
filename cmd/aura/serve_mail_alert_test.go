@@ -107,15 +107,29 @@ func (f *fakeMarker) MarkSeen(_ context.Context, identityID string) error {
 	return f.err
 }
 
-type fakeAlertSettings struct{ got mailalert.Settings }
+type fakeAlertSettings struct {
+	got mailalert.Settings
+	err error
+}
 
-func (f fakeAlertSettings) Settings(context.Context, string) (mailalert.Settings, error) {
+func (f *fakeAlertSettings) Get(context.Context, string) (mailalert.Settings, error) {
 	return f.got, nil
+}
+
+func (f *fakeAlertSettings) SetSentence(_ context.Context, identityID, sentence string) error {
+	if identityID != alertOwner {
+		return fmt.Errorf("set the sentence of %s", identityID)
+	}
+	if f.err != nil {
+		return f.err
+	}
+	f.got.Sentence = sentence
+	return nil
 }
 
 func alertSwitch(tasks *fakeAlertTasks, marker *fakeMarker) *mailAlert {
 	return &mailAlert{
-		tasks: tasks, watch: marker, settings: fakeAlertSettings{},
+		tasks: tasks, watch: marker, settings: &fakeAlertSettings{},
 		zones:  tidyLocale{zone: "Europe/Rome"},
 		routes: mailAlertRoute{accounts: stubAccounts{err: fmt.Errorf("none: %w", pgx.ErrNoRows)}, threads: &stubThreads{}},
 	}
@@ -272,7 +286,7 @@ func TestAMarkThatFailsLeavesTheAlertsOff(t *testing.T) {
 
 func TestTheAlertStatusCarriesTheSettings(t *testing.T) {
 	alerts := alertSwitch(&fakeAlertTasks{}, &fakeMarker{})
-	alerts.settings = fakeAlertSettings{got: mailalert.Settings{Sentence: "clienti è", Memory: true}}
+	alerts.settings = &fakeAlertSettings{got: mailalert.Settings{Sentence: "clienti è", Memory: true}}
 	status, err := alerts.Status(context.Background(), alertOwner)
 	if err != nil || status.Enabled || status.Sentence != "clienti è" || !status.Memory || status.Documents {
 		t.Fatalf("status = %+v, %v", status, err)

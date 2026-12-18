@@ -111,13 +111,15 @@ type Report struct {
 
 // Request is one measurement: the window's inbox mail tagged Tag is the yes. With Decide set, the
 // decision model's arms run on the same halves as the baseline; Sentence is the user's own
-// criterion, empty for none, and Arm a context arm to measure, nil for none.
+// criterion, empty for none, and Arm the lookup of the context arm ArmName (ArmMemory or
+// ArmDocuments) to measure, nil for none.
 type Request struct {
 	Tag      string
 	From, To time.Time
 	Decide   Decider
 	Sentence string
-	Arm      *ArmSource
+	ArmName  string
+	Arm      ArmLookup
 }
 
 const splitSeed = 20261216
@@ -156,7 +158,7 @@ func Measure(ctx context.Context, c Caller, crm CRM, req Request) (Report, error
 		r.Baseline.add(Baseline(it.Ctx), it.Yes)
 	}
 	if req.Decide != nil {
-		r.Model = runModel(ctx, req.Decide, req.Sentence, req.Arm, tune, test)
+		r.Model = runModel(ctx, req, tune, test)
 	}
 	return r, nil
 }

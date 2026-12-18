@@ -51,33 +51,38 @@ type armPlan struct {
 // modelPlan is the model with the user's examples, then with their sentence as well when there is
 // one: without it the second arm would repeat the first. With a context arm, the reference is the
 // sentence arm when there is a sentence, else the examples arm, and the arm runs once on top of it.
-func modelPlan(sentence string, arm *ArmSource) []armPlan {
+// armName is "" for no context arm.
+func modelPlan(sentence, armName string) []armPlan {
 	examples := armPlan{name: "model_examples"}
 	if strings.TrimSpace(sentence) == "" {
-		if arm == nil {
+		if armName == "" {
 			return []armPlan{examples}
 		}
-		return []armPlan{examples, {name: "model_" + arm.Name, withArm: true}}
+		return []armPlan{examples, {name: "model_" + armName, withArm: true}}
 	}
 	withSentence := armPlan{name: "model_sentence", sentence: sentence}
-	if arm == nil {
+	if armName == "" {
 		return []armPlan{examples, withSentence}
 	}
-	return []armPlan{withSentence, {name: "model_" + arm.Name, sentence: sentence, withArm: true}}
+	return []armPlan{withSentence, {name: "model_" + armName, sentence: sentence, withArm: true}}
 }
 
-func runModel(ctx context.Context, d Decider, sentence string, arm *ArmSource, tune, test []Marked) *ModelReport {
+func runModel(ctx context.Context, req Request, tune, test []Marked) *ModelReport {
 	report := &ModelReport{}
 	if len(tune) == 0 || len(test) == 0 {
 		report.Stopped = stoppedEmptyHalf
 		return report
 	}
-	for _, p := range modelPlan(sentence, arm) {
+	armName := ""
+	if req.Arm != nil {
+		armName = req.ArmName
+	}
+	for _, p := range modelPlan(req.Sentence, armName) {
 		var texts map[string]string
 		if p.withArm {
 			var reads ArmReads
 			var err error
-			texts, reads, err = readArm(ctx, *arm, slices.Concat(tune, test))
+			texts, reads, err = readArm(ctx, armName, req.Arm, slices.Concat(tune, test))
 			if class := armStopClass(err); class != "" {
 				report.Reads = &reads
 				report.ArmStopped = &ArmStop{Name: p.name, Class: class, Status: decide.ErrorStatus(err)}
@@ -89,7 +94,7 @@ func runModel(ctx context.Context, d Decider, sentence string, arm *ArmSource, t
 			}
 			report.Reads = &reads
 		}
-		scored, err := runArm(ctx, d, p.sentence, texts, tune, test)
+		scored, err := runArm(ctx, req.Decide, p.sentence, texts, tune, test)
 		if err != nil {
 			report.stop(err)
 			return report
@@ -122,34 +127,39 @@ func runArm(ctx context.Context, d Decider, sentence string, arm map[string]stri
 
 // alertProbabilities asks about each mail, with its examples drawn from the tune half and its
 // arm text, when arm is set, on the judged mail alone: the examples stay as the reference shows
-// them, so the arm is the only difference. An answer with no usable probability for alert is
-// malformed: read as 0, or as NaN, which passes no threshold, it would score a silent no.
+// them, so the arm is the only difference.
 func alertProbabilities(ctx context.Context, d Decider, sentence string, arm map[string]string, tune, mails []Marked) (map[string]float64, int, error) {
 	p := make(map[string]float64, len(mails))
 	tokens := 0
 	for _, it := range mails {
-		picked := Examples(tune, it.Mail, exampleCount)
-		ex := make([]Example, len(picked))
-		for i, e := range picked {
-			ex[i] = Example{Text: e.Text, Yes: e.Yes}
-		}
 		judged := it.Text
 		if arm != nil {
 			judged = WithArm(judged, arm[it.Mail.key()])
 		}
-		q, state := Ask(it.Ctx, judged, ex, sentence)
+		q, state := Ask(it.Ctx, judged, examplesFor(tune, it.Mail), sentence)
 		answer, err := d(ctx, state, q)
 		if err != nil {
 			return nil, 0, err
 		}
-		alert, ok := answer.Probabilities[optionAlert]
-		if !ok || math.IsNaN(alert) || alert < 0 || alert > 1 {
-			return nil, 0, fmt.Errorf("%w: no probability for %s", decide.ErrMalformed, optionAlert)
+		alert, err := alertProbability(answer)
+		if err != nil {
+			return nil, 0, err
 		}
 		p[it.Mail.key()] = alert
 		tokens += answer.InputTokens
 	}
 	return p, tokens, nil
+}
+
+// alertProbability is the answer's probability for alert. One that is missing, NaN or outside
+// [0, 1] is malformed: read as 0, or as NaN, which passes no threshold, it would be a silent no,
+// and the ledger's CHECK would refuse the whole tick's rows.
+func alertProbability(answer decide.Answer) (float64, error) {
+	alert, ok := answer.Probabilities[optionAlert]
+	if !ok || math.IsNaN(alert) || alert < 0 || alert > 1 {
+		return 0, fmt.Errorf("%w: no probability for %s", decide.ErrMalformed, optionAlert)
+	}
+	return alert, nil
 }
 
 func (m ModelReport) writeText(w io.Writer) {
