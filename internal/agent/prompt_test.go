@@ -166,8 +166,9 @@ func TestPrompt_FullToolSurfaceDoctrine(t *testing.T) {
 	// Without them "pick the most specific capability" is advice she cannot act on.
 	// Only DEFERRED families are listed: the file tools and the document pair are
 	// loaded and named, and "documents — index a file you made" described a tool
-	// deleted on 2026-08-07.
-	for _, family := range []string{"web —", "memory —", "skills —", "media —", "scheduling —", "delegation —", "connected accounts —", "team CRM —"} {
+	// deleted on 2026-08-07. Delegation left the families on 2026-12-18, when swarm_spawn
+	// became always loaded.
+	for _, family := range []string{"web —", "memory —", "skills —", "media —", "scheduling —", "connected accounts —", "team CRM —"} {
 		if !strings.Contains(SystemPrompt, family) {
 			t.Errorf("system prompt no longer lists the %q capability family", family)
 		}
@@ -358,8 +359,8 @@ func TestPrompt_HostOwnsApprovals(t *testing.T) {
 // the model obeyed over the tools' descriptions on the lab VM (2026-12-18), is gone.
 func TestPrompt_LongResearchGoesToOneWorker(t *testing.T) {
 	for _, needle := range []string{
-		"or one long research as a single worker",
-		"goes to ONE worker through the delegation capability",
+		"swarm_spawn (run subtasks as workers",
+		"goes to ONE worker through swarm_spawn",
 		"only its report enters this conversation",
 		"One or two lookups: do them yourself.",
 	} {

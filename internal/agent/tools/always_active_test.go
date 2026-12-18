@@ -91,13 +91,17 @@ import (
 // window is moved to the background (background_calls.go), and both its result and the wake that
 // follows tell the model to call tool_poll with the task id. Measured with TestMeasureToolWeight:
 // 177 tokens against a 5,641-token default manifest of 15 tools.
+//
+// 2026-12-18: swarm_spawn joins, now that its description is down to 403 tokens (the condition its
+// Spec set). Deferred, the model saw only the word "delegation" and never loaded it: on the lab VM
+// a library question ran 29 searches in its own context, 317k of a 400k window, $1.18.
 func TestOnlyTheWorkingSetIsAlwaysActive(t *testing.T) {
 	t.Parallel()
 	want := []string{
 		"ask_user", "document_open", "document_search", "patch", "read_file",
 		"read_tool_output", "search_files", "send_file", "shell_exec",
 		"shell_kill", "shell_poll",
-		"skill",
+		"skill", "swarm_spawn",
 		"text_response", "tool_poll", "tool_search", "write_file",
 	}
 

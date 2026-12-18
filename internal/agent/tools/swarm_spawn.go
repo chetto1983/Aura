@@ -44,10 +44,9 @@ type SwarmCaps struct {
 	MaxDepth     int
 }
 
-// swarmSpawnDescription is the load-bearing D-24 anti-over-spawn literal. It is the
-// BM25-discoverable document for this Deferred tool (the manifest shows only the
-// Summary until tool_search loads this). It MUST carry the four anti-over-spawn
-// phrases a test asserts via strings.Contains:
+// swarmSpawnDescription is the load-bearing D-24 anti-over-spawn literal, in the manifest
+// on every turn. It MUST carry the four anti-over-spawn phrases a test asserts via
+// strings.Contains:
 //   - use ONLY for 2 or more independent, self-contained subtasks
 //   - a simple single task = answer directly (do not spawn)
 //   - each goal is a complete brief (objective + output format + boundaries)
@@ -64,7 +63,7 @@ const swarmSpawnDescription = "Run several independent subtasks in parallel as h
 	"Each worker returns a single final report; you read those reports and synthesize the answer. " +
 	"Example: {\"goals\":[\"Summarize the Q1 revenue figures from the attached notes\",\"List the top 3 competitor product launches this quarter\"]}."
 
-// SwarmSpawn is the Deferred:true fan-out tool (D-01). It validates the goals cap
+// SwarmSpawn is the always-loaded fan-out tool (D-01). It validates the goals cap
 // (D-13) and delegates to the injected swarmRunner; it constructs no worker and
 // imports no engine package itself, so the tools package stays cycle-free. Runner
 // is wired at the composition root (cmd/aura) to the internal/swarm adapter; Caps
@@ -93,24 +92,20 @@ func (e *SwarmSpawn) Spec() Spec {
 	}
 	return Spec{
 		Name: "swarm_spawn",
-		// The Summary is ALL the model sees in the default manifest (deferred stub)
-		// — it must carry the WHEN, not just the what, or the model never reaches
-		// for the tool (live E2E 2026-06-04: sequential execution on a clearly
-		// 2-task prompt, workers=0). The anti-over-spawn counterweight (D-24)
-		// stays in the Description and in the trailing "2 or more independent"
-		// qualifier here.
+		// The tool is always loaded, so the model reads the Description; the Summary is what
+		// tool_search ranks. It carries the WHEN, not just the what (live E2E 2026-06-04:
+		// sequential execution on a clearly 2-task prompt, workers=0).
 		Summary: "Run 2 or more independent subtasks in parallel as worker agents and collect their reports. " +
 			"Whenever the user asks for multiple unrelated things in one request, call this instead of doing them one by one. " +
 			"Also for ONE research that would take many searches or long reads, so this conversation keeps only the report. " +
 			`Call shape: {"goals":["<complete brief for subtask 1>","<complete brief for subtask 2>"]}.`,
 		Description: description,
 		Parameters:  params,
-		// The reference coding agent keeps its delegation tool always-active, and fanning work
-		// out IS decided while reading the request — but its description is a few lines, while
-		// swarmSpawnDescription is 4,364 chars (~1,100 tokens) paid on every turn. Promote this
-		// only after the description is cut to that size; the set is not the whole story, the
-		// bytes are.
-		Deferred: true,
+		// Always loaded, as the reference coding agent keeps its delegation tool: fanning work
+		// out, or sending a long research away, is decided while reading the request. Deferred,
+		// the model saw only the word "delegation" and never loaded it (lab VM, 2026-12-18: 29
+		// searches in its own context). Its spec measures 403 tokens (TestMeasureToolWeight).
+		Deferred: false,
 		// Its workers report through their own wake (prd.md §15), not through tool_poll.
 		Foreground: true,
 		// D-02/D-02d: a swarm worker turn wields the full tool set, so swarm_spawn is

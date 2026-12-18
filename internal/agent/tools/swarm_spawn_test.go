@@ -115,15 +115,15 @@ func TestSwarmSpawnDelegatesContext(t *testing.T) {
 	}
 }
 
-// TestSwarmSpawnSchema asserts Deferred:true, a goals array with required:["goals"],
-// and NO tier key (D-03).
+// TestSwarmSpawnSchema asserts the tool is always loaded (the model never loaded it when
+// deferred, lab VM 2026-12-18), a goals array with required:["goals"], and NO tier key (D-03).
 func TestSwarmSpawnSchema(t *testing.T) {
 	s := (&SwarmSpawn{}).Spec()
 	if s.Name != "swarm_spawn" {
 		t.Fatalf("name = %q, want swarm_spawn", s.Name)
 	}
-	if !s.Deferred {
-		t.Fatal("swarm_spawn must be Deferred:true (big Description — manifest protection)")
+	if s.Deferred {
+		t.Fatal("swarm_spawn must be always loaded, so the model sees when to delegate")
 	}
 
 	var schema struct {

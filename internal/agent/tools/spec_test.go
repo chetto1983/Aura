@@ -105,10 +105,6 @@ func TestMultiplexedToolsMutatingFloor(t *testing.T) {
 			}
 		})
 	}
-	// swarm_spawn must stay Deferred:true even after the Mutating/Multiplexed flip (D-01).
-	if !(&SwarmSpawn{}).Spec().Deferred {
-		t.Error("swarm_spawn Spec().Deferred = false, want true (deferred-tool contract preserved)")
-	}
 }
 
 // recipeTool is a tool the MCP bridge classified as a trusted recipe's.
