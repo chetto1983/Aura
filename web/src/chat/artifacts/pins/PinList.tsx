@@ -82,9 +82,7 @@ export function PinList({
       )}
       {onSend !== undefined && (
         <div className="sticky bottom-0 flex justify-end bg-surface py-2">
-          <Button disabled={pins.length === 0} onClick={onSend}>
-            {t('artifacts.pins.send', { count: pins.length })}
-          </Button>
+          <Button onClick={onSend}>{t('artifacts.pins.send', { count: pins.length })}</Button>
         </div>
       )}
     </div>

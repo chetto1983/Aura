@@ -380,6 +380,8 @@ describe('the held close while pins are unsent', () => {
     rect: { x: 0, y: 0, width: 100, height: 20 },
   };
   const held = () => screen.queryByText('You have 1 unsent pin: repeat to discard it.');
+  const comment = () => screen.getByRole('button', { name: 'Comment' });
+  // Leaves comment mode, where Escape is the panel's close (in comment mode it ends the mode).
   async function pin() {
     fireEvent.click(await screen.findByRole('button', { name: 'Comment' }));
     act(() => {
@@ -391,6 +393,7 @@ describe('the held close while pins are unsent', () => {
       );
     });
     await screen.findByRole('textbox', { name: 'Note for pin 1' });
+    fireEvent.click(comment());
   }
   const routes: [string, boolean, () => void][] = [
     ['the ✕', false, () => fireEvent.click(screen.getByTestId('viewer-html-1'))],
@@ -441,6 +444,37 @@ describe('the held close while pins are unsent', () => {
       expect(onClose).toHaveBeenCalledOnce();
     },
   );
+
+  it.each([
+    ['the desktop panel', false],
+    ['the drawer', true],
+  ])('Escape right after Comment in %s ends comment mode, not the panel', async (_n, inDrawer) => {
+    const onClose = vi.fn();
+    render(mount(inDrawer, onClose));
+    fireEvent.click(await screen.findByRole('button', { name: 'Comment' }));
+    fireEvent.keyDown(comment(), { key: 'Escape' });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(comment().getAttribute('aria-pressed')).toBe('false');
+    fireEvent.keyDown(comment(), { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['the desktop panel', false],
+    ['the drawer', true],
+  ])('Escape out of comment mode in %s holds the close of unsent pins', async (_n, inDrawer) => {
+    const onClose = vi.fn();
+    render(mount(inDrawer, onClose));
+    await pin();
+    fireEvent.click(comment());
+    fireEvent.keyDown(comment(), { key: 'Escape' });
+    expect(held()).toBeNull();
+    fireEvent.keyDown(comment(), { key: 'Escape' });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(held()).toBeTruthy();
+    fireEvent.keyDown(comment(), { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledOnce();
+  });
 
   it.each(routes)('closes at once from %s with no pins', async (_name, inDrawer, close) => {
     const onClose = vi.fn();

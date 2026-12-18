@@ -82,8 +82,9 @@ function SrcdocFrame({ assetId, title }: { readonly assetId: string; readonly ti
   );
 }
 
-/** `annotate` asks the render route for the pin picker (the side panel's newest version only);
- *  `frameRef` lets the panel talk to it. The share pages have no render route and no pins. */
+/** `annotate` asks the render route for the pin picker (the side panel's newest version, and a
+ *  version held back by its pins); `frameRef` lets the panel talk to it. The share pages have no
+ *  render route and no pins. */
 export function ArtifactFrame({
   assetId,
   fileName,

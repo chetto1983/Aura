@@ -1,10 +1,10 @@
 import { QueryClient } from '@tanstack/react-query';
+import type { Asset } from '../chat/attachments/types';
 import type { SidePanelTenant } from '../shell/useSidePanel';
 
-// One HTML artifact delivered `count` times into conversation conv-1, as the side panel tests
-// seed it: versions html-0 … html-<count-1>, oldest first, all from /workspace/kpi.html.
-
-const html = (id: string, day: number) => ({
+/** One delivery of kpi.html from /workspace/kpi.html. Deliveries with the same `hash` fold into
+ *  one version. */
+export const htmlVersion = (id: string, day: number, hash = id): Asset => ({
   id,
   status: 'accepted',
   modality: 'document',
@@ -13,19 +13,22 @@ const html = (id: string, day: number) => ({
   declared_size_bytes: 1,
   size_bytes: 1,
   source_kind: 'agent',
-  content_hash: id,
+  content_hash: hash,
   metadata: { box_path: '/workspace/kpi.html' },
-  created_at: `2026-12-0${String(day)}T00:00:00Z`,
+  created_at: `2026-12-${String(day).padStart(2, '0')}T00:00:00Z`,
 });
 
+/** kpi.html delivered `count` times: versions html-0 … html-<count-1>, oldest first. */
+export const htmlVersions = (count: number): Asset[] =>
+  Array.from({ length: count }, (_, i) => htmlVersion(`html-${String(i)}`, i + 1));
+
+/** A client holding htmlVersions(count) as conversation conv-1's assets, as the side panel tests
+ *  seed it. */
 export function seededClient(count = 2): QueryClient {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
   });
-  client.setQueryData(
-    ['assets', 'conv-1'],
-    Array.from({ length: count }, (_, i) => html(`html-${String(i)}`, i + 1)),
-  );
+  client.setQueryData(['assets', 'conv-1'], htmlVersions(count));
   return client;
 }
 

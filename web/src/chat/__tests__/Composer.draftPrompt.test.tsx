@@ -130,6 +130,45 @@ describe('Composer draft prompt ownership', () => {
     expect(h.setText).toHaveBeenLastCalledWith('pack 3\n\ntyped');
   });
 
+  it('keeps a pack sent while locked when a plain draft follows it, the pack first', () => {
+    h.auiState.composer.text = 'typed';
+    function Shell({ locked }: { locked: boolean }) {
+      const { draftPrompt, requestComposerDraft, consumeComposerDraft } = useComposerDraft(
+        () => undefined,
+      );
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              requestComposerDraft('pack', true);
+            }}
+          >
+            pack
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              requestComposerDraft('ask about the PDF');
+            }}
+          >
+            draft
+          </button>
+          <Composer
+            approvalLocked={locked}
+            draftPrompt={draftPrompt}
+            onDraftPromptConsumed={consumeComposerDraft}
+          />
+        </>
+      );
+    }
+    const { rerender } = render(<Shell locked />);
+    fireEvent.click(screen.getByRole('button', { name: 'pack' }));
+    fireEvent.click(screen.getByRole('button', { name: 'draft' }));
+    rerender(<Shell locked={false} />);
+    expect(h.setText).toHaveBeenCalledExactlyOnceWith('pack\n\nask about the PDF\n\ntyped');
+  });
+
   it('puts the packed pins alone into an empty composer', () => {
     render(<Composer draftPrompt={{ text: 'X', nonce: 4, keepTyped: true }} />);
     expect(h.setText).toHaveBeenCalledExactlyOnceWith('X');

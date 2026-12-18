@@ -12,3 +12,26 @@ export function mediaQueryList(query: string, matches: boolean): MediaQueryList 
     dispatchEvent: () => false,
   };
 }
+
+/** A matchMedia whose answer a test flips: every list it handed out reports the new answer and
+ *  tells its `change` listeners, as a resized window does. */
+export function switchableMatchMedia(initial: boolean) {
+  let matches = initial;
+  const listeners = new Set<(event: Event) => void>();
+  const matchMedia = (query: string): MediaQueryList => {
+    const list = mediaQueryList(query, matches);
+    Object.defineProperty(list, 'matches', { get: () => matches });
+    list.addEventListener = (_type: string, listener: (event: Event) => void) => {
+      listeners.add(listener);
+    };
+    list.removeEventListener = (_type: string, listener: (event: Event) => void) => {
+      listeners.delete(listener);
+    };
+    return list;
+  };
+  const set = (next: boolean) => {
+    matches = next;
+    for (const listener of [...listeners]) listener(new Event('change'));
+  };
+  return { matchMedia, set };
+}

@@ -11,38 +11,78 @@ import {
 
 type NumberedPick = PinPick & { readonly n: number };
 
-interface Picks {
+/** One version's pins: what the operator would lose. */
+export interface PinsState {
+  readonly assetId: string;
   readonly picks: readonly NumberedPick[];
   /** The panel numbers the pins: 1, 2, … in order, never reused while the list lives. */
   readonly next: number;
+  readonly notes: Readonly<Record<number, string>>;
 }
 
-type PicksAction =
+/** Holds the shown artifact's pins above the view, so a view that remounts (the desktop panel
+ *  and the drawer swap at the `lg` breakpoint) finds them again. */
+export interface PinKeeper {
+  readonly load: (assetId: string) => PinsState | null;
+  readonly save: (state: PinsState) => void;
+}
+
+type PinsAction =
   | { readonly type: 'add'; readonly pick: PinPick }
+  | { readonly type: 'note'; readonly n: number; readonly note: string }
   | { readonly type: 'remove'; readonly n: number }
-  | { readonly type: 'clear' };
+  | { readonly type: 'reset'; readonly assetId: string };
 
-const NO_PICKS: Picks = { picks: [], next: 1 };
-const NO_NOTES: Readonly<Record<number, string>> = {};
+const noPins = (assetId: string): PinsState => ({ assetId, picks: [], next: 1, notes: {} });
 
-function reducePicks(state: Picks, action: PicksAction): Picks {
+function reducePins(state: PinsState, action: PinsAction): PinsState {
   switch (action.type) {
     case 'add':
       return state.picks.length >= PIN_CAPS.pins
         ? state
-        : { picks: [...state.picks, { ...action.pick, n: state.next }], next: state.next + 1 };
+        : {
+            ...state,
+            picks: [...state.picks, { ...action.pick, n: state.next }],
+            next: state.next + 1,
+          };
+    case 'note':
+      return {
+        ...state,
+        notes: { ...state.notes, [action.n]: action.note.slice(0, PIN_CAPS.note) },
+      };
     case 'remove':
-      return { ...state, picks: state.picks.filter((pick) => pick.n !== action.n) };
-    case 'clear':
-      return NO_PICKS;
+      return {
+        ...state,
+        picks: state.picks.filter((pick) => pick.n !== action.n),
+        notes: Object.fromEntries(
+          Object.entries(state.notes).filter(([n]) => n !== String(action.n)),
+        ),
+      };
+    case 'reset':
+      return noPins(action.assetId);
   }
 }
 
-/** The pins of the artifact in `frame`, kept in sync with the picker inside it. */
-export function usePins(frame: RefObject<HTMLIFrameElement | null>) {
-  const [{ picks }, dispatch] = useReducer(reducePicks, NO_PICKS);
-  const [notes, setNotes] = useState(NO_NOTES);
+/** The pins of the artifact version `assetId` in `frame`, kept in sync with the picker inside it.
+ *  Another version starts with none, out of comment mode. */
+export function usePins(
+  frame: RefObject<HTMLIFrameElement | null>,
+  assetId: string,
+  keeper: PinKeeper | null,
+) {
+  const [state, dispatch] = useReducer(reducePins, assetId, (id) => keeper?.load(id) ?? noPins(id));
   const [commenting, setCommenting] = useState(false);
+  // Pins point into one version's document. Until the reset lands, this render shows none.
+  const shown = state.assetId === assetId ? state : noPins(assetId);
+  if (shown !== state) {
+    dispatch({ type: 'reset', assetId });
+    setCommenting(false);
+  }
+  const { picks, notes } = shown;
+
+  useEffect(() => {
+    keeper?.save(state);
+  }, [keeper, state]);
 
   // The frame's origin is opaque, so '*' is the only target that reaches it.
   const post = useCallback(
@@ -100,20 +140,16 @@ export function usePins(frame: RefObject<HTMLIFrameElement | null>) {
   );
 
   const setNote = useCallback((n: number, note: string) => {
-    setNotes((current) => ({ ...current, [n]: note.slice(0, PIN_CAPS.note) }));
+    dispatch({ type: 'note', n, note });
   }, []);
 
   const remove = useCallback((n: number) => {
     dispatch({ type: 'remove', n });
-    setNotes((current) =>
-      Object.fromEntries(Object.entries(current).filter(([k]) => k !== String(n))),
-    );
   }, []);
 
   const clear = useCallback(() => {
-    dispatch({ type: 'clear' });
-    setNotes(NO_NOTES);
-  }, []);
+    dispatch({ type: 'reset', assetId });
+  }, [assetId]);
 
   return { pins, commenting, setCommenting, setNote, remove, clear };
 }

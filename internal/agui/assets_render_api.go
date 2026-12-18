@@ -73,7 +73,8 @@ func (s *Server) handleAssetRender(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Only the side panel's newest version asks for the picker; any other value is off.
+	// Only the side panel asks for the picker, for its newest version and for a version held back
+	// by its pins; any other value is off.
 	sealed, err := prepareArtifactHTML(string(raw), r.URL.Query().Get("annotate") == "1")
 	if err != nil {
 		http.Error(w, "artifact could not be prepared for rendering", http.StatusUnprocessableEntity)

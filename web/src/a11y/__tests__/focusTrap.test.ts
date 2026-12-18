@@ -56,6 +56,21 @@ describe('trapTabKey', () => {
     expect(tab(dialog, note, true)).toEqual({ moved: false, active: note });
   });
 
+  it('wraps from an element outside the tab order past either edge', () => {
+    const dialog = mount();
+    const after = document.createElement('h2');
+    after.tabIndex = -1;
+    byId('off').after(after);
+    const before = document.createElement('h2');
+    before.tabIndex = -1;
+    byId('first').before(before);
+    expect(tab(dialog, after)).toEqual({ moved: true, active: byId('first') });
+    expect(tab(dialog, before, true)).toEqual({ moved: true, active: byId('last') });
+    // Towards the root's inside, the browser moves on as usual.
+    expect(tab(dialog, after, true)).toEqual({ moved: false, active: after });
+    expect(tab(dialog, before)).toEqual({ moved: false, active: before });
+  });
+
   it('leaves focus outside the dialog, such as in a dialog opened over it', () => {
     const dialog = mount();
     expect(tab(dialog, byId('behind'))).toEqual({ moved: false, active: byId('behind') });

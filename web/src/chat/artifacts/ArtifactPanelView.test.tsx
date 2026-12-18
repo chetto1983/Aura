@@ -1,57 +1,20 @@
-import { type ReactNode, type RefObject } from 'react';
+import type { ReactNode } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../i18n/i18n';
 import { SidePanelContext, type SidePanelSlot } from '../../shell/sidePanelContext';
+import { htmlVersion } from '../../test/htmlArtifactVersions';
 import type { Asset } from '../attachments/types';
 import { ArtifactPanelView } from './ArtifactPanelView';
+import type { PinsState } from './pins/usePins';
 
 vi.mock('../attachments/api', () => ({ listThreadAssets: vi.fn() }));
-// The real viewer frames a sealed /render document; a blank frame stands in for it, so a test can
-// post from its window as the picker would.
-vi.mock('./HtmlArtifactViewer', () => ({
-  default: ({
-    assetId,
-    headerExtra,
-    closeLabel,
-    annotate,
-    frameRef,
-    footer,
-  }: {
-    assetId: string;
-    headerExtra?: ReactNode;
-    closeLabel?: string;
-    annotate?: boolean;
-    frameRef?: RefObject<HTMLIFrameElement | null>;
-    footer?: ReactNode;
-  }) => (
-    <div data-testid={`viewer-${assetId}`}>
-      <span data-testid="close-label">{closeLabel}</span>
-      {headerExtra}
-      <iframe title="artifact frame" data-annotate={String(annotate)} ref={frameRef} />
-      {footer}
-    </div>
-  ),
-}));
+vi.mock('./HtmlArtifactViewer', () => import('../../test/htmlArtifactViewerStub'));
 
-const BOX = { box_path: '/workspace/artifacts/kpi.html' };
-const version = (id: string, day: number, hash: string): Asset => ({
-  id,
-  status: 'accepted',
-  modality: 'document',
-  file_name: 'kpi.html',
-  mime_type: 'text/html',
-  declared_size_bytes: 1,
-  size_bytes: 1,
-  source_kind: 'agent',
-  content_hash: hash,
-  metadata: BOX,
-  created_at: `2026-12-${String(day).padStart(2, '0')}T00:00:00Z`,
-});
-const V1 = version('v1', 1, 'A');
-const V2 = version('v2', 2, 'B');
-const V3 = version('v3', 3, 'C');
+const V1 = htmlVersion('v1', 1, 'A');
+const V2 = htmlVersion('v2', 2, 'B');
+const V3 = htmlVersion('v3', 3, 'C');
 
 const shown = (assetId: string) => ({ assetId, fileName: 'kpi.html', mimeType: 'text/html' });
 
@@ -62,12 +25,20 @@ function setup(assets: Asset[] | undefined, assetId: string, from: 'chat' | 'lis
   if (assets !== undefined) client.setQueryData(['assets', 't-1'], assets);
   const openArtifact = vi.fn();
   const draftToComposer = vi.fn();
+  // Keeps pins as the shell does while it holds the artifact.
+  let kept: PinsState | null = null;
   let slot: SidePanelSlot = {
     shownSession: null,
     openBrowser: vi.fn(),
     autoOpenBrowser: vi.fn(),
     openArtifact,
     draftToComposer,
+    pinKeeper: {
+      load: (id) => (kept?.assetId === id ? kept : null),
+      save: (state) => {
+        kept = state;
+      },
+    },
   };
   const wrapper = ({ children }: { children: ReactNode }) => (
     <SidePanelContext.Provider value={slot}>
@@ -79,6 +50,11 @@ function setup(assets: Asset[] | undefined, assetId: string, from: 'chat' | 'lis
   );
   const utils = render(view(assetId), { wrapper });
   return {
+    /** Mounts the view again, as crossing the `lg` breakpoint does. */
+    remount: (id: string) => {
+      utils.unmount();
+      render(view(id), { wrapper });
+    },
     client,
     openArtifact,
     draftToComposer,
@@ -139,7 +115,7 @@ describe('ArtifactPanelView stepper', () => {
   });
 
   it('finds a delivery collapsed into the run of an older version', async () => {
-    setup([V1, version('v1-again', 2, 'A'), version('v2', 3, 'B')], 'v1-again');
+    setup([V1, htmlVersion('v1-again', 2, 'A'), htmlVersion('v2', 3, 'B')], 'v1-again');
     expect(await screen.findByText('v1 of 2')).toBeTruthy();
   });
 
@@ -185,7 +161,7 @@ describe('ArtifactPanelView close label', () => {
   ] as const)('%s, opened from the %s: %s', async (lang, from, label) => {
     await i18n.changeLanguage(lang);
     setup([V1], 'v1', from);
-    expect((await screen.findByTestId('close-label')).textContent).toBe(label);
+    expect(await screen.findByRole('button', { name: label })).toBeTruthy();
     await i18n.changeLanguage('en');
   });
 });
@@ -211,17 +187,17 @@ describe('ArtifactPanelView following', () => {
   });
 
   it('follows from a duplicate delivery that folded into the newest run', async () => {
-    const dup = version('v2-again', 3, 'B');
+    const dup = htmlVersion('v2-again', 3, 'B');
     const { client, openArtifact } = setup([V1, V2, dup], 'v2-again');
     await screen.findByText('v2 of 2');
-    await deliver(client, [V1, V2, dup, version('v3', 4, 'C')]);
+    await deliver(client, [V1, V2, dup, htmlVersion('v3', 4, 'C')]);
     expect(openArtifact).toHaveBeenCalledExactlyOnceWith(shown('v3'), 'chat');
   });
 
   it('does not move when an equal delivery repeats the newest', async () => {
     const { client, openArtifact } = setup([V1, V2], 'v2');
     await screen.findByText('v2 of 2');
-    await deliver(client, [V1, V2, version('v2-again', 3, 'B')]);
+    await deliver(client, [V1, V2, htmlVersion('v2-again', 3, 'B')]);
     expect(openArtifact).not.toHaveBeenCalled();
     expect(screen.getByText('v2 of 2')).toBeTruthy();
   });
@@ -374,6 +350,16 @@ describe('ArtifactPanelView pins', () => {
     expect(button('Comment').getAttribute('aria-pressed')).toBe('false');
   });
 
+  it('Escape in comment mode ends it, and is handled so no host closes on it', async () => {
+    setup([V1], 'v1');
+    await startCommenting();
+    expect(button('Comment').getAttribute('aria-pressed')).toBe('true');
+    expect(fireEvent.keyDown(button('Comment'), { key: 'Escape' })).toBe(false);
+    expect(button('Comment').getAttribute('aria-pressed')).toBe('false');
+    // Out of comment mode the key is the host's.
+    expect(fireEvent.keyDown(button('Comment'), { key: 'Escape' })).toBe(true);
+  });
+
   it("Invia all'agente puts the packed pins in the composer and clears them", async () => {
     const { draftToComposer } = setup([V1, V2, V3], 'v3');
     await startCommenting();
@@ -387,7 +373,7 @@ describe('ArtifactPanelView pins', () => {
     expect(draftToComposer).toHaveBeenCalledWith(
       [
         'Pinned comments on kpi.html, version 3 of 3.',
-        'Delivered file: /workspace/artifacts/kpi.html. Change its source, rebuild, and send_file the same path.',
+        'Delivered file: /workspace/kpi.html. Change its source, rebuild, and send_file the same path.',
         '',
         'Comment 1',
         'Target: <h2> "Ordini"',
@@ -467,7 +453,7 @@ describe('ArtifactPanelView pins', () => {
       const { client, openArtifact } = setup([V1, V2], 'v2');
       await pinOne();
       await deliver(client, [V1, V2, V3]);
-      await deliver(client, [V1, V2, V3, version('v4', 4, 'D')]);
+      await deliver(client, [V1, V2, V3, htmlVersion('v4', 4, 'D')]);
       fireEvent.click(button('v4 available'));
       fireEvent.click(button('v4 available'));
       expect(openArtifact).toHaveBeenCalledExactlyOnceWith(shown('v4'), 'chat');
@@ -478,7 +464,7 @@ describe('ArtifactPanelView pins', () => {
       await pinOne();
       const before = panelFrame();
       await deliver(client, [V1, V2, V3]);
-      await deliver(client, [V1, V2, V3, version('v4', 4, 'D')]);
+      await deliver(client, [V1, V2, V3, htmlVersion('v4', 4, 'D')]);
       expect(panelFrame()).toBe(before);
       expect(before.dataset.annotate).toBe('true');
       // Only the newest takes pins: comment mode ends, and "Comment" is not offered.
@@ -486,17 +472,19 @@ describe('ArtifactPanelView pins', () => {
       send(pick('late'), before.contentWindow);
       expect(screen.queryByRole('textbox', { name: 'Note for pin 2' })).toBeNull();
 
+      // Sent, the held-back version keeps its picker: a reload would drop the artifact's state.
       fireEvent.click(button('Send to the agent (1)'));
-      expect(before.dataset.annotate).toBe('false');
+      expect(before.dataset.annotate).toBe('true');
       fireEvent.click(button('v4 available'));
       expect(openArtifact).toHaveBeenCalledExactlyOnceWith(shown('v4'), 'chat');
     });
 
-    it('keeps the offer once the last pin is removed while a newer version waits', async () => {
+    it('keeps the offer and the frame once the last pin is removed while a newer version waits', async () => {
       const { client, openArtifact } = setup([V1, V2], 'v2');
       await pinOne();
       await deliver(client, [V1, V2, V3]);
       fireEvent.click(button('Remove pin 1'));
+      expect(panelFrame().dataset.annotate).toBe('true');
       expect(openArtifact).not.toHaveBeenCalled();
       fireEvent.click(button('v3 available'));
       expect(openArtifact).toHaveBeenCalledExactlyOnceWith(shown('v3'), 'chat');
@@ -510,6 +498,21 @@ describe('ArtifactPanelView pins', () => {
       show('v2');
       expect(screen.getByText('v2 of 3')).toBeTruthy();
       expect(screen.queryByRole('button', { name: 'v3 available' })).toBeNull();
+    });
+
+    it('a remounted view finds its pins, and a held-back version its markers and offer', async () => {
+      const { client, remount } = setup([V1, V2], 'v2');
+      await pinOne();
+      fireEvent.change(screen.getByRole('textbox', { name: 'Note for pin 1' }), {
+        target: { value: 'più piccolo' },
+      });
+      await deliver(client, [V1, V2, V3]);
+      remount('v2');
+      expect(
+        screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Note for pin 1' }).value,
+      ).toBe('più piccolo');
+      expect(panelFrame().dataset.annotate).toBe('true');
+      expect(button('v3 available')).toBeTruthy();
     });
 
     it('follows a new version when no pin is unsent', async () => {

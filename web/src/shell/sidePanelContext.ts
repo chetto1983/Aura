@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react';
+import type { PinKeeper } from '../chat/artifacts/pins/usePins';
 import type { RendererProps } from '../chat/artifacts/renderers/PreviewStatus';
 
 /** What the chat needs of the slot beside it: a card opens or announces its tenant in the panel. */
@@ -10,6 +11,8 @@ export interface SidePanelSlot {
   /** Puts text in the composer ahead of what is typed there; on a phone it also closes the drawer
    *  that covers the composer. */
   readonly draftToComposer: (text: string) => void;
+  /** The artifact's unsent pins, kept while the slot holds it. */
+  readonly pinKeeper: PinKeeper;
 }
 
 export const SidePanelContext = createContext<SidePanelSlot | null>(null);

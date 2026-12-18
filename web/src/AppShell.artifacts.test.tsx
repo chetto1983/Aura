@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import './i18n/i18n';
 import { AppShell } from './AppShell';
-import { mediaQueryList } from './test/mediaQuery';
+import { useSidePanelSlot, type SidePanelSlot } from './shell/sidePanelContext';
+import { htmlVersions } from './test/htmlArtifactVersions';
+import { mediaQueryList, switchableMatchMedia } from './test/mediaQuery';
 
 // AppShell 37B plan 07 — the Artefatti panel INTEGRATION into the chat shell:
 //  - a header doc toggle shows/hides the panel; open/closed state persists (D-03);
@@ -21,13 +23,21 @@ import { mediaQueryList } from './test/mediaQuery';
 
 // Capture the props ExternalStoreChat receives so the onArtifact wiring is observable and can be
 // fired directly (as the SSE pump does in production).
+// The slot the chat sees is how a chat card opens an artifact in the side panel.
 let lastChat: { threadId?: string; onArtifact?: (assetId?: string) => void } = {};
+let chatSlot: SidePanelSlot | null = null;
 vi.mock('./chat/ExternalStoreChat', () => ({
   ExternalStoreChat: (props: { threadId: string; onArtifact?: (assetId?: string) => void }) => {
     lastChat = props;
+    chatSlot = useSidePanelSlot();
     return <div data-testid="chat-lane" data-thread={props.threadId} />;
   },
 }));
+vi.mock('./chat/attachments/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./chat/attachments/api')>()),
+  listThreadAssets: vi.fn(() => Promise.resolve(htmlVersions(2))),
+}));
+vi.mock('./chat/artifacts/HtmlArtifactViewer', () => import('./test/htmlArtifactViewerStub'));
 vi.mock('./chat/artifacts/ArtifactsPanel', () => ({
   ArtifactsPanel: ({ threadId, onClose }: { threadId: string; onClose: () => void }) => (
     <div data-testid="artifacts-panel" data-thread={threadId}>
@@ -223,5 +233,94 @@ describe('AppShell — onArtifact handler (invalidate + one-time auto-open, D-11
       lastChat.onArtifact?.();
     });
     expect(await screen.findByTestId('artifacts-panel')).toBeTruthy();
+  });
+});
+
+describe('AppShell — unsent pins across the lg breakpoint', () => {
+  const pick = {
+    source: 'aura-annotate',
+    type: 'pick',
+    kind: 'element',
+    selector: '#kpi',
+    tag: 'h2',
+    text: 'Ordini',
+    rect: { x: 0, y: 0, width: 100, height: 20 },
+  };
+  // Turns comment mode on if it is off (it ends on the breakpoint swap), then picks.
+  async function pinFromFrame(n: number) {
+    const comment = await screen.findByRole('button', { name: 'Comment' });
+    if (comment.getAttribute('aria-pressed') !== 'true') fireEvent.click(comment);
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          data: pick,
+          source: screen.getByTitle<HTMLIFrameElement>('artifact frame').contentWindow,
+        }),
+      );
+    });
+    return screen.findByRole<HTMLTextAreaElement>('textbox', { name: `Note for pin ${String(n)}` });
+  }
+  const openArtifact = () => {
+    act(() => {
+      chatSlot?.openArtifact(
+        { assetId: 'html-1', fileName: 'kpi.html', mimeType: 'text/html' },
+        'chat',
+      );
+    });
+  };
+  const notesIn = (surface: HTMLElement) =>
+    within(surface)
+      .getAllByRole<HTMLTextAreaElement>('textbox', { name: /^Note for pin / })
+      .map((note) => [note.getAttribute('aria-label'), note.value]);
+  const NOTES = [
+    ['Note for pin 1', 'più piccolo'],
+    ['Note for pin 2', 'in verde'],
+  ];
+
+  it('keeps the pins, their notes and numbering through a flip both ways', async () => {
+    const media = switchableMatchMedia(true);
+    window.matchMedia = media.matchMedia;
+    renderShell();
+    await screen.findByTestId('chat-lane');
+    openArtifact();
+    fireEvent.change(await pinFromFrame(1), { target: { value: 'più piccolo' } });
+    fireEvent.change(await pinFromFrame(2), { target: { value: 'in verde' } });
+
+    act(() => {
+      media.set(false);
+    });
+    // The drawer opens on its own: the pins are not left out of sight.
+    const drawer = await screen.findByRole('dialog', { name: 'kpi.html' });
+    expect(notesIn(drawer)).toEqual(NOTES);
+    expect(within(drawer).getAllByText('<h2> "Ordini"')).toHaveLength(2);
+
+    act(() => {
+      media.set(true);
+    });
+    const panel = await screen.findByRole('complementary', { name: 'kpi.html' });
+    expect(notesIn(panel)).toEqual(NOTES);
+    // Numbering goes on where it was.
+    expect(await pinFromFrame(3)).toBeTruthy();
+  });
+
+  it('another tenant still discards them', async () => {
+    const media = switchableMatchMedia(true);
+    window.matchMedia = media.matchMedia;
+    renderShell();
+    await screen.findByTestId('chat-lane');
+    openArtifact();
+    await pinFromFrame(1);
+    act(() => {
+      media.set(false);
+    });
+    await screen.findByRole('dialog', { name: 'kpi.html' });
+    act(() => {
+      media.set(true);
+    });
+    fireEvent.click(screen.getByLabelText(TOGGLE_LABEL));
+    await screen.findByTestId('artifacts-panel');
+    openArtifact();
+    await screen.findByTestId('viewer-html-1');
+    expect(screen.queryByRole('textbox', { name: 'Note for pin 1' })).toBeNull();
   });
 });

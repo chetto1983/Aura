@@ -65,6 +65,8 @@
   var cursor = null;
   var pins = [];
   var recent = new Map();
+  // The latest pick that went without a selector: its element and the rect it was posted with.
+  var loose = null;
   var host = null;
   var layer = null;
   var hover = null;
@@ -146,36 +148,42 @@
     }
   };
 
-  // The panel clips a selector at this length; one cut short may no longer parse, so the picker
-  // fits it itself: outer levels go first, then the classes of the one level left. A path that
-  // lost the level telling the element apart finds another one first: the pick then has none.
+  // The panel clips a selector at this length (PIN_CAPS.selector); one cut short may no longer
+  // parse, so the picker fits it itself.
   var MAX_SELECTOR = 180;
 
-  var cssPath = function (el) {
-    var parts = [];
-    var node = el;
-    while (node && read(node, 'nodeType') === 1 && parts.length < 5) {
-      var tag = read(node, 'tagName').toLowerCase();
-      var id = read(node, 'id');
-      if (id) {
-        parts.unshift('#' + cssEscape(id));
-        break;
-      }
+  var step = function (node, classed) {
+    var id = read(node, 'id');
+    var anchor = id ? '#' + cssEscape(id) : '';
+    if (anchor && anchor.length <= MAX_SELECTOR) return { sel: anchor, anchor: true };
+    var sel = read(node, 'tagName').toLowerCase();
+    if (classed) {
       var classes = (attr(node, 'class') || '').trim().split(/\s+/).filter(Boolean).slice(0, 2);
-      var sel = tag + classes.map(function (name) { return '.' + cssEscape(name); }).join('');
-      var index = sameTagIndex(node);
-      if (index) sel += ':nth-of-type(' + index + ')';
-      parts.unshift(sel);
-      node = read(node, 'parentElement');
-      if (node && (node === root || tag === 'body')) break;
+      sel += classes.map(function (name) { return '.' + cssEscape(name); }).join('');
     }
-    while (parts.length > 1 && parts.join('>').length > MAX_SELECTOR) parts.shift();
-    var path = parts.join('>');
-    if (path.length > MAX_SELECTOR) {
-      var at = sameTagIndex(el);
-      path = read(el, 'tagName').toLowerCase() + (at ? ':nth-of-type(' + at + ')' : '');
+    var index = sameTagIndex(node);
+    return { sel: index ? sel + ':nth-of-type(' + index + ')' : sel, anchor: false };
+  };
+
+  // Climbs from el one level at a time and stops at the first path that finds el itself; an id
+  // or body ends the climb. Repeated cards look alike for several levels under the one that
+  // tells them apart (a section:nth-of-type(k) above div > svg > g > g > rect).
+  var climb = function (el, classed) {
+    var path = '';
+    for (var node = el; node && read(node, 'nodeType') === 1; node = read(node, 'parentElement')) {
+      var level = step(node, classed);
+      path = path ? level.sel + '>' + path : level.sel;
+      if (path.length > MAX_SELECTOR) return null;
+      if (query(path) === el) return path;
+      if (level.anchor || read(node, 'tagName').toLowerCase() === 'body') return null;
     }
-    return path.length <= MAX_SELECTOR && query(path) === el ? path : null;
+    return null;
+  };
+
+  // A path that does not fit with its classes is tried with tag:nth-of-type alone, which is
+  // shorter and as exact. A pick no fitting path finds goes without a selector.
+  var cssPath = function (el) {
+    return climb(el, true) || climb(el, false);
   };
 
   var clip = function (text) {
@@ -329,12 +337,24 @@
     });
   };
 
+  var sameRect = function (a, b) {
+    return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
+  };
+
+  // A new pin with no selector at the rect of the latest selector-less pick is that pick.
+  var takeLoose = function (pin) {
+    if (!loose || !sameRect(pin.rect, loose.rect) || !read(loose.el, 'isConnected')) return null;
+    var el = loose.el;
+    loose = null;
+    return el;
+  };
+
   // The element a pin points at: the one this pin already had, else the one just picked under
-  // the same selector, else what the selector finds now. A pin with no selector, or one that
-  // finds nothing, stays at its rect.
+  // the same selector (or with none, at the same rect), else what the selector finds now. A pin
+  // that finds nothing stays at its rect.
   var resolve = function (pin, previous) {
     if (previous && previous.el && read(previous.el, 'isConnected')) return previous.el;
-    if (!pin.selector) return null;
+    if (!pin.selector) return previous ? null : takeLoose(pin);
     var picked = recent.get(pin.selector);
     if (picked && read(picked, 'isConnected')) return picked;
     return query(pin.selector);
@@ -369,6 +389,7 @@
     // A pick this echo left out was dropped by the panel (past 20, or posted as comment mode
     // ended), or a later echo finds it by its selector, which found the picked element.
     recent.clear();
+    loose = null;
     dropHostWhenIdle();
   };
 
@@ -474,6 +495,8 @@
     if (selector) {
       pick.selector = selector;
       recent.set(selector, target);
+    } else {
+      loose = { el: target, rect: pick.rect };
     }
     post(pick);
   }, true);

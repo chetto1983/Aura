@@ -71,6 +71,23 @@ describe('useSidePanel', () => {
     });
   });
 
+  it('drafts on a phone without bringing back the nav drawer the panel replaced', () => {
+    desktop = false;
+    const { result } = renderHook(() => useSlot());
+    act(() => {
+      result.current.surfaces.openNav();
+    });
+    act(() => {
+      result.current.side.open(ARTIFACT);
+    });
+    expect(result.current.surfaces.navWasOpenBeforeOverlay).toBe(true);
+    act(() => {
+      result.current.side.slot.draftToComposer('pins');
+    });
+    expect(result.current.surfaces.overlayOpen).toBe(false);
+    expect(result.current.surfaces.navOpen).toBe(false);
+  });
+
   it('restores the saved mobile drawer after conversation hydration and honors explicit close', async () => {
     desktop = false;
     localStorage.setItem(

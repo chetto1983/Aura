@@ -9,7 +9,7 @@ import { usePins } from './usePins';
 // The list as the panel uses it: fed by usePins from picks the frame posts.
 function Harness({ onSend = vi.fn() }: { onSend?: () => void }) {
   const frame = useRef<HTMLIFrameElement>(null);
-  const { pins, setCommenting, setNote, remove } = usePins(frame);
+  const { pins, setCommenting, setNote, remove } = usePins(frame, 'kpi', null);
   useEffect(() => {
     setCommenting(true);
   }, [setCommenting]);
@@ -89,18 +89,12 @@ describe('PinList', () => {
     expect(box?.className).toContain('overflow-y-auto');
   });
 
-  it('calls onSend, and offers nothing to send with no pins', () => {
+  it('calls onSend', () => {
     const onSend = vi.fn();
-    const { unmount } = render(<Harness onSend={onSend} />);
+    render(<Harness onSend={onSend} />);
     pickFromFrame({ tag: 'p', text: 'one' });
     fireEvent.click(screen.getByRole('button', { name: 'Send to the agent (1)' }));
     expect(onSend).toHaveBeenCalledOnce();
-    unmount();
-
-    render(<PinList pins={[]} onNote={vi.fn()} onRemove={vi.fn()} onSend={onSend} />);
-    expect(
-      screen.getByRole<HTMLButtonElement>('button', { name: 'Send to the agent (0)' }).disabled,
-    ).toBe(true);
   });
 
   it('removing a pin keeps the other numbers', () => {

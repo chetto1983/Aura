@@ -76,6 +76,33 @@ describe('packPins', () => {
     expect(text.endsWith(`Note: ${note}`)).toBe(true);
   });
 
+  it('packs the page position of an element pin that has no selector', () => {
+    const text = packPins({
+      fileName: 'a.html',
+      version: null,
+      boxPath: null,
+      pins: [
+        {
+          n: 2,
+          kind: 'element',
+          tag: 'rect',
+          rect: { x: 412.6, y: 1180.2, width: 23.5, height: 96.4 },
+          note: 'coloralo in verde',
+        },
+      ],
+    });
+    expect(text).toBe(
+      [
+        'Pinned comments on a.html.',
+        '',
+        'Comment 2',
+        'Target: <rect>',
+        "Position: x=413, y=1180, 24×96 px from the page's top-left",
+        'Note: coloralo in verde',
+      ].join('\n'),
+    );
+  });
+
   it('names a pick that has no tag or text by its selector alone', () => {
     const text = packPins({
       fileName: 'a.html',

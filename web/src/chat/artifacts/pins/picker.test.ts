@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fireEvent } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PIN_CAPS } from './pinProtocol';
 
 // The picker the render route embeds (//go:embed), run as the browser runs it: evaluated inside
 // a child frame, so window.parent is the panel's window.
@@ -95,11 +96,11 @@ describe('the artifact picker', () => {
     expect(doc.querySelector(String(pick?.selector))).toBe(second);
   });
 
-  it('clips a megabyte of text to 80 characters', () => {
+  it('clips a megabyte of text to the panel cap', () => {
     const { byId, fromPanel, posted } = loadPicker(`<p id="long">${'a'.repeat(1 << 20)}</p>`);
     fromPanel({ type: 'mode', on: true });
     fireEvent.click(byId('long'));
-    expect(posted()[0]?.text).toBe(`${'a'.repeat(79)}…`);
+    expect(posted()[0]?.text).toBe(`${'a'.repeat(PIN_CAPS.text - 1)}…`);
   });
 
   it('never sends the value of a form control', () => {
@@ -197,7 +198,37 @@ describe('the artifact picker', () => {
     expect(doc.querySelector('aura-annotate')).toBeNull();
   });
 
-  it('fits a deeply nested selector in 180 characters that still finds the element', () => {
+  it('draws no more markers than the panel keeps pins', () => {
+    const { doc, fromPanel } = loadPicker('<h2 id="kpi">Ordini</h2>');
+    const rect = { x: 5, y: 5, width: 50, height: 20 };
+    fromPanel({
+      type: 'pins',
+      pins: Array.from({ length: PIN_CAPS.pins + 1 }, (_, i) => ({ n: i + 1, rect })),
+    });
+    const markers = doc
+      .querySelector('aura-annotate')
+      ?.shadowRoot?.querySelectorAll('[data-annotate-marker]');
+    expect(markers).toHaveLength(PIN_CAPS.pins);
+  });
+
+  it('gives each mark in repeated chart cards a selector that finds that mark', () => {
+    const card =
+      '<section class="rounded-xl"><h3>Ordini</h3><div class="mt-2 h-40"><svg><g class="bars">' +
+      '<g><rect></rect><rect></rect><polygon></polygon></g></g></svg></div></section>';
+    const { doc, fromPanel, posted } = loadPicker(`<main>${card.repeat(3)}</main>`);
+    fromPanel({ type: 'mode', on: true });
+    const marks = [...doc.querySelectorAll('rect'), ...doc.querySelectorAll('polygon')];
+    for (const mark of marks) fireEvent.click(mark);
+    const selectors = posted().map((pick) => pick.selector);
+    expect(selectors).toHaveLength(marks.length);
+    selectors.forEach((selector, i) => {
+      expect(typeof selector).toBe('string');
+      expect(String(selector).length).toBeLessThanOrEqual(PIN_CAPS.selector);
+      expect(doc.querySelector(String(selector))).toBe(marks[i]);
+    });
+  });
+
+  it('fits a deeply nested selector under the panel cap that still finds the element', () => {
     let html = '<span id="leaf">Leaf</span>';
     for (let level = 0; level < 8; level++) {
       html = `<div class="${`level${String(level)}-`.padEnd(40, 'x')} other${String(level)}">${html}</div>`;
@@ -210,7 +241,7 @@ describe('the artifact picker', () => {
     if (leaf === null) throw new Error('fixture');
     fireEvent.click(leaf);
     const selector = String(posted()[0]?.selector);
-    expect(selector.length).toBeLessThanOrEqual(180);
+    expect(selector.length).toBeLessThanOrEqual(PIN_CAPS.selector);
     expect(doc.querySelector(selector)).toBe(leaf);
   });
 
@@ -221,13 +252,17 @@ describe('the artifact picker', () => {
     if (first === null) throw new Error('fixture');
     fireEvent.click(first);
     const selector = String(posted()[0]?.selector);
-    expect(selector.length).toBeLessThanOrEqual(180);
+    expect(selector.length).toBeLessThanOrEqual(PIN_CAPS.selector);
     expect(doc.querySelector(selector)).toBe(first);
   });
 
   it.each([
-    ['keeps a 180-character selector', 179, `#${'a'.repeat(179)}`],
-    ['fits a 181-character selector', 180, 'p:nth-of-type(2)'],
+    [
+      'keeps a selector at the panel cap',
+      PIN_CAPS.selector - 1,
+      `#${'a'.repeat(PIN_CAPS.selector - 1)}`,
+    ],
+    ['fits a selector one past the panel cap', PIN_CAPS.selector, 'p:nth-of-type(2)'],
   ])('%s', (_, idLength, want) => {
     const { doc, fromPanel, posted } = loadPicker(`<p>a</p><p id="${'a'.repeat(idLength)}">b</p>`);
     fromPanel({ type: 'mode', on: true });
@@ -238,7 +273,7 @@ describe('the artifact picker', () => {
     expect(doc.querySelector(want)).toBe(second);
   });
 
-  it('sends no selector when the fitted one finds another element first', () => {
+  it('drops the classes that do not fit and keeps the level that tells the element apart', () => {
     const { doc, fromPanel, posted } = loadPicker(
       `<div><span class="x">first</span></div><div class="${'b'.repeat(200)}"><span class="x">second</span></div>`,
     );
@@ -246,9 +281,69 @@ describe('the artifact picker', () => {
     const second = doc.querySelectorAll('span')[1];
     if (second === undefined) throw new Error('fixture');
     fireEvent.click(second);
-    const [pick] = posted();
-    expect(pick).toMatchObject({ kind: 'element', tag: 'span', text: 'second' });
-    expect(pick).not.toHaveProperty('selector');
+    expect(posted()[0]).toMatchObject({ selector: 'div:nth-of-type(2)>span', text: 'second' });
+  });
+
+  describe('a mark no path under the panel cap tells apart', () => {
+    // Two identical branches, each level a second div: the only path that tells the second
+    // branch's leaf from the first's climbs every level to the second section.
+    let branch = '<span>leaf</span>';
+    for (let level = 0; level < 12; level++) branch = `<div></div><div>${branch}</div>`;
+    const page = `<section>${branch}</section><section>${branch}</section>`;
+    const box = (x: number, y: number) => ({ x, y, width: 30, height: 40 });
+
+    function pickSecondLeaf() {
+      const picker = loadPicker(page);
+      const win = picker.doc.defaultView as FrameWindow;
+      const leaf = picker.doc.querySelectorAll('span')[1];
+      if (leaf === undefined) throw new Error('fixture');
+      let where = box(10, 20);
+      vi.spyOn(win.Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: Element,
+      ) {
+        const { x, y, width, height } = this === leaf ? where : box(0, 0);
+        return new win.DOMRect(x, y, width, height);
+      });
+      picker.fromPanel({ type: 'mode', on: true });
+      fireEvent.click(leaf);
+      return {
+        ...picker,
+        win,
+        moveLeaf: (x: number, y: number) => {
+          where = box(x, y);
+        },
+      };
+    }
+
+    it('sends no selector, and the rect it was picked at', () => {
+      const { posted } = pickSecondLeaf();
+      const [pick] = posted();
+      expect(pick).toMatchObject({ kind: 'element', tag: 'span', text: 'leaf', rect: box(10, 20) });
+      expect(pick).not.toHaveProperty('selector');
+    });
+
+    it('keeps its marker on the element when the page moves it', () => {
+      const { doc, fromPanel, moveLeaf, win } = pickSecondLeaf();
+      fromPanel({ type: 'pins', pins: [{ n: 1, rect: box(10, 20) }] });
+      moveLeaf(10, 300);
+      fireEvent.scroll(win);
+      const pin = doc
+        .querySelector('aura-annotate')
+        ?.shadowRoot?.querySelector<HTMLElement>('[data-annotate-pin="1"]');
+      expect(pin?.style.top).toBe('300px');
+    });
+
+    it('gives the element to no pin of a later echo', () => {
+      const { doc, fromPanel, moveLeaf, win } = pickSecondLeaf();
+      fromPanel({ type: 'pins', pins: [] });
+      fromPanel({ type: 'pins', pins: [{ n: 1, rect: box(10, 20) }] });
+      moveLeaf(10, 300);
+      fireEvent.scroll(win);
+      const pin = doc
+        .querySelector('aura-annotate')
+        ?.shadowRoot?.querySelector<HTMLElement>('[data-annotate-pin="1"]');
+      expect(pin?.style.top).toBe('20px');
+    });
   });
 
   it("keeps a tap from the artifact's own touch handlers, and lets it scroll", () => {
@@ -290,7 +385,7 @@ describe('the artifact picker', () => {
       fireEvent.click(field);
     }).not.toThrow();
     expect(posted()).toEqual([
-      expect.objectContaining({ kind: 'element', tag: 'form', selector: 'body>form.f' }),
+      expect.objectContaining({ kind: 'element', tag: 'form', selector: 'form.f' }),
       expect.objectContaining({ kind: 'element', tag: 'input' }),
     ]);
     expect(doc.querySelector(String(posted()[1]?.selector))).toBe(field);

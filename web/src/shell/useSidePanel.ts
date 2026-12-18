@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SidePanelSlot } from './sidePanelContext';
+import { usePinKeeper } from './usePinKeeper';
 import type { CloseIntent, SurfaceRestore } from './useSurfaceRestore';
 
 // The slot after the chat holds one tenant at a time: the artifact list, a worker, the agent's
@@ -198,6 +199,7 @@ export function useSidePanel(
   }
   const tenant = shownTenant(slot, conversationId);
   const active = tenant !== null && (isDesktop || overlayOpen);
+  const pinKeeper = usePinKeeper(tenant, isDesktop, overlayOpen, openOverlay);
 
   const heldRef = useRef({ tenant, active });
   useEffect(() => {
@@ -301,11 +303,13 @@ export function useSidePanel(
       },
       draftToComposer: (text) => {
         onDraft(text);
-        // A phone's drawer covers the composer the text is in.
-        if (!isDesktop) close();
+        // A phone's drawer covers the composer the text is in. The operator wants the chat, not
+        // the nav drawer the panel replaced: the swipe's intent.
+        if (!isDesktop) close('swipe');
       },
+      pinKeeper,
     }),
-    [autoOpen, browserSession, close, isDesktop, onDraft, open],
+    [autoOpen, browserSession, close, isDesktop, onDraft, open, pinKeeper],
   );
 
   const panelMounted = isDesktop && tenant !== null;

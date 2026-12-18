@@ -19,12 +19,23 @@ export function elementTarget(pin: Pin): string {
     .join(' ');
 }
 
+const px = (value: number) => String(Math.round(value));
+
 // The labels are English like every prompt Aura gives a model; the operator's note goes in as typed.
 function targetOf(pin: Pin): string {
   if (pin.kind === 'area') {
-    return `area on the page (${String(Math.round(pin.rect.width))}×${String(Math.round(pin.rect.height))}px)`;
+    return `area on the page (${px(pin.rect.width)}×${px(pin.rect.height)}px)`;
   }
   return elementTarget(pin);
+}
+
+// The picker sends no selector for an element no short path tells apart (a mark deep in one of
+// several identical cards): its place on the page is then what names it.
+function locatorOf(pin: Pin): string | null {
+  if (pin.selector !== undefined) return `Selector: ${pin.selector}`;
+  if (pin.kind === 'area') return null;
+  const { x, y, width, height } = pin.rect;
+  return `Position: x=${px(x)}, y=${px(y)}, ${px(width)}×${px(height)} px from the page's top-left`;
 }
 
 function packPin(pin: Pin): string {
@@ -32,7 +43,7 @@ function packPin(pin: Pin): string {
   return [
     `Comment ${String(pin.n)}`,
     target === '' ? null : `Target: ${target}`,
-    pin.selector === undefined ? null : `Selector: ${pin.selector}`,
+    locatorOf(pin),
     pin.note.trim() === '' ? null : `Note: ${pin.note}`,
   ]
     .filter((line) => line !== null)

@@ -70,6 +70,30 @@ function useStepFocus(assetId: string): RefObject<HTMLDivElement | null> {
   return root;
 }
 
+// Escape in comment mode ends it and leaves the panel open. Both hosts close on Escape from a
+// native listener (the desktop aside, the drawer's document) that skips a handled key; React's
+// delegated onKeyDown runs after the aside's, so this one is native, on the root inside both.
+function useEscapeEndsCommenting(
+  root: RefObject<HTMLDivElement | null>,
+  commenting: boolean,
+  setCommenting: (on: boolean) => void,
+) {
+  useEffect(() => {
+    const element = root.current;
+    if (!commenting || element === null) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setCommenting(false);
+    };
+    element.addEventListener('keydown', onKeyDown);
+    return () => {
+      element.removeEventListener('keydown', onKeyDown);
+    };
+  }, [commenting, root, setCommenting]);
+}
+
 /** The version on show since the panel last moved, if it was the newest while shown. */
 interface Showing {
   readonly assetId: string;
@@ -77,6 +101,8 @@ interface Showing {
   readonly heldBack: boolean;
 }
 
+// Only the newest version takes pins: an older one that comes into view with pins took them as
+// the newest, and a view remounted at the `lg` breakpoint finds them again.
 function showingNow(
   showing: Showing | null,
   assetId: string,
@@ -84,7 +110,7 @@ function showingNow(
   unsent: boolean,
 ): Showing | null {
   if (isNewest) return { assetId, heldBack: false };
-  if (showing?.assetId !== assetId) return null;
+  if (showing?.assetId !== assetId) return unsent ? { assetId, heldBack: true } : null;
   return { assetId, heldBack: showing.heldBack || unsent };
 }
 
@@ -94,8 +120,8 @@ function versionStepOf(target: EventTarget | null): string | null {
 
 /** One HTML artifact in the side panel; the viewer's own header carries the close control and,
  *  for an artifact with several versions, the stepper between them. The newest version also
- *  takes pins: it always loads with the picker, which stays inert until "Commenta". A version
- *  held back by its unsent pins keeps the picker for their markers. */
+ *  takes pins: it loads with the picker, which stays inert until "Commenta". A version held back
+ *  by its pins keeps the picker until it is left, so its frame never reloads under them. */
 export function ArtifactPanelView({
   artifact,
   from,
@@ -126,7 +152,12 @@ export function ArtifactPanelView({
   const isNewest = newest?.assetIds.includes(artifact.assetId) === true;
 
   const frame = useRef<HTMLIFrameElement>(null);
-  const { pins, commenting, setCommenting, setNote, remove, clear } = usePins(frame);
+  const { pins, commenting, setCommenting, setNote, remove, clear } = usePins(
+    frame,
+    artifact.assetId,
+    slot?.pinKeeper ?? null,
+  );
+  useEscapeEndsCommenting(root, commenting, setCommenting);
   const unsent = pins.length > 0;
   const guard = useContext(PreviewCloseGuardContext);
   const setUnsaved = guard?.setUnsaved;
@@ -156,8 +187,9 @@ export function ArtifactPanelView({
   // A newer version that lands while the shown one, then the newest, holds unsent pins does not
   // pull the panel along (the follow below): the panel is held back, and offers the newest until
   // it leaves this version, even once the pins are sent or removed. The held-back version keeps
-  // its picker while it holds pins, so its frame does not reload and drop their markers; it takes
-  // no new pin, as only the newest does.
+  // its picker until then, so its frame does not reload: not under the pins' markers, and not
+  // once they are gone, which would drop the state the operator gave the artifact. It takes no
+  // new pin, as only the newest does.
   const [showing, setShowing] = useState<Showing | null>(null);
   const nextShowing = showingNow(showing, artifact.assetId, isNewest, unsent);
   if (nextShowing?.assetId !== showing?.assetId || nextShowing?.heldBack !== showing?.heldBack) {
@@ -165,11 +197,6 @@ export function ArtifactPanelView({
   }
   const heldBack = nextShowing?.heldBack === true;
   if (commenting && !isNewest) setCommenting(false);
-  // Pins point into one version's document: another version starts with none.
-  useEffect(() => {
-    clear();
-    setCommenting(false);
-  }, [artifact.assetId, clear, setCommenting]);
 
   // The pins become composer text the operator reads and sends; the list and comment mode end
   // with it, so a pick the frame posts afterwards is dropped until "Commenta" is pressed again.
@@ -273,7 +300,7 @@ export function ArtifactPanelView({
           closeLabel={t(
             from === 'list' ? 'artifacts.workspace.backToList' : 'artifacts.workspace.closePanel',
           )}
-          annotate={isNewest || (heldBack && unsent)}
+          annotate={isNewest || heldBack}
           frameRef={frame}
           footer={
             unsent ? (
