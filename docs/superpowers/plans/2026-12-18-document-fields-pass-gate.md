@@ -65,7 +65,7 @@
   - `func (s *Store) quiet(identityID string, sig librarySignature) bool`: true when the recorded signature equals `sig` and its age per `s.now()` is in `[0, dueReadEvery)`;
   - `func (s *Store) recordQuiet(identityID string, sig librarySignature)` and `func (s *Store) forgetQuiet(identityID string)`.
 
-- [ ] **Step 1: PRD paragraph, then the failing tests**
+- [x] **Step 1: PRD paragraph, then the failing tests**
 
   **PRD.** Add to `prd.md` §11, right after the 2026-12-13 paragraph, a bold dated paragraph "**2026-12-18: the document fields pass reads the library only when it changed.**". It records the spec's measurements:
   - lab VM: 90 due reads in 90 s at rest, ArcadeDB at 17-28 % of a core;
@@ -91,7 +91,7 @@
   - `TestPassFallsBackToTheDueReadWhenTheSignatureFails`: swap `readLibrarySignature` for one returning `errors.New("signature down")`. Two `RunPass` calls: 2 due reads, and each returned error contains `signature down`.
   - `TestPassCreatesTheIndexedAtIndex`: after `s.Record(ctx, id, "chat/a.pdf")` (which runs `client()`, so the triggers step), `SELECT name FROM schema:indexes WHERE name = 'IndexedDocument[indexed_at]'` returns 1 row.
 
-- [ ] **Step 2: Run the tests and watch them fail**
+- [x] **Step 2: Run the tests and watch them fail**
 
   A throwaway ArcadeDB (never the shared `aura-arcadedb`):
 
@@ -106,7 +106,7 @@
 
   Expected: FAIL. It does not compile until the seams exist; once they do, the skip tests count extra due reads and the index test finds 0 rows.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
   - **The index.** In `EnsureDocumentFieldsTriggers`, once the triggers are in place, run the Global Constraints index statement through `c.Command`. Wrap its error as `arcadedb: index indexed_at: %w`. Keep it out of the trigger stamp's hash.
   - **The seam.** `documentsDue` is called through `readDocumentsDue`.
@@ -118,7 +118,7 @@
     - after it: when `sigErr == nil`, the read returned fewer than `passBatch` documents and `markPassed` succeeded (or there was nothing to mark), `recordQuiet(identityID, sig)`; else `forgetQuiet(identityID)`;
     - join `sigErr`, wrapped as `read the library signature: %w`, into the returned error.
 
-- [ ] **Step 4: Run the tests and see them pass**
+- [x] **Step 4: Run the tests and see them pass**
 
   The step 2 command, plus the existing pass tests:
 
@@ -130,7 +130,7 @@
 
   Expected: PASS, `TestPassReadsEveryDocumentOfAnInstantABatchSplits` and `TestPassReadsADocumentThatBecameVisibleLate` included.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
   ```bash
   git add internal/docfields/pass_gate.go internal/docfields/pass_gate_integration_test.go
@@ -141,7 +141,7 @@
 
   The body says why: 90 type scans in 90 s at rest on the VM; the signature costs 2 ms with the index; the 5-minute safety read.
 
-- [ ] **Step 6: VM E2E, then stop with the operator**
+- [x] **Step 6: VM E2E, then stop with the operator**
 
   Ask the peer sessions for the lab VM, then run `bash scripts/lab_vm_deploy.sh aura`. Expected: `aura health=healthy`, `aura-migrate exit=0`.
   - **Requests at rest.** Capture 90 s of ArcadeDB traffic, as in `D:/tmp/vmq/adb6.sh`: the due query (`SELECT source_key, file_name, card, header_pairs`) drops from 90 to 0 or 1 in 90 s. `count(*)` and `max(indexed_at)` show about 90 each.
