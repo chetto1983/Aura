@@ -90,10 +90,79 @@
   - Write the verification file.
 - [ ] **Stop for the operator.** Collect the three open decisions of the spec for Task 2.
 
-## Task 2: chat presence (outline; detailed after Task 1's stop)
+## Task 2: chat presence
 
-- Read LibreChat and Hermes first (spec, section "LibreChat / Hermes"), and record the commit read.
-- Ship the six remaining poses, and face-centred head crops for the disc.
-- Derive the agent state from run status, pending approvals, pending input and swarm worker status. Then add the presence to the chat toolbar row, and `WorkingLine` per the operator's decision.
-- Add new strings for the state lines in English and Italian (Italian uses "tu").
-- Live run on the lab VM, then stop. Push at plan end.
+**Operator's decisions (2026-12-18).**
+- The presence sits at the left of the toolbar row (`ChatWorkspaceControls`).
+- The disc is drawn on the `--color-accent` plate.
+- `WorkingLine` is removed. Its elapsed seconds move to the presence's state line.
+
+**Shape.**
+- **Poses.** Task 2 ships `working`, `awaiting-approval`, `needs-input` and `success`. They are cut
+  by the same `build.py`.
+- **The disc.**
+  - It crops the shipped poses with CSS, so it adds no image.
+  - `build.py` also writes `heads.json`: per pose, a square around the face, found from the eyes,
+    as `scratchpad/fig/heads.py` measured for the FigCraft board.
+  - `AuraAvatar` takes the poses a surface renders (`poses`) and `crop` (`figure` or `head`).
+  - Under `head`, each pose is placed by its square, and only `working` moves (breathe).
+- **One reader of the agent's state.**
+  - `ExternalStoreChat` publishes its signals through `ChatActivityProvider`, the
+    `VoiceModeProvider` pattern: it wraps the toolbar row and the chat.
+  - The signals are: running, an approval pending, a question pending, and whether the last turn
+    failed.
+  - The presence adds the swarm workers from `useWatchWorker`, which the row already reads.
+- **`derivePresenceState`, a pure function.**
+  - The order, highest first: error beat, awaiting approval, needs input (a question, or a worker
+    asking), success beat, working (the run, or a worker running), idle.
+  - The beats last 1.6 s after a run ends, as Hermes's `flashPet` does.
+  - Unlike Hermes, a pending approval or question outranks the success beat. A run that parks on
+    an approval ends its stream, and "done" would then be false.
+- **The presence.**
+  - It shows the disc (aria-hidden), "Aura" in `font-display`, and the state line with a status
+    dot.
+  - The state line is a `role="status"` live region. The elapsed seconds stay `aria-hidden`, as
+    `WorkingLine` kept them.
+  - The status dot is the accent while working (pulsing under no-preference only), warning while
+    waiting on the operator, success, danger, and faint at idle.
+- **What goes.**
+  - `WorkingLine` and its test.
+  - `chat.running`.
+  - `BrandMark`'s `sweep`, which only `WorkingLine` used, with its CSS and its tests.
+
+**Files.**
+
+| File | What |
+|---|---|
+| `public/brand/src/avatar/build.py`, `README.md` | Also write `heads.json` |
+| `web/src/chat/avatar/poses/{working,awaiting-approval,needs-input,success}.webp`, `heads.json` | Shipped |
+| `web/src/chat/avatar/poses.ts` | All shipped poses with their head square; `VOICE_POSES`, `PRESENCE_POSES` |
+| `web/src/chat/avatar/AuraAvatar.tsx`, `.test.tsx` | `poses`, `crop` |
+| `web/src/styles/avatar.css` | Head crop, presence motion |
+| `web/src/chat/presence/presenceState.ts`, `.test.ts` | `derivePresenceState`, the run beat |
+| `web/src/chat/presence/ChatActivityProvider.tsx`, `.test.tsx` | Context, `usePublishChatActivity` |
+| `web/src/chat/presence/AgentPresence.tsx`, `.test.tsx` | The disc, name and state line |
+| `web/src/i18n/resources.presence.ts`, `resources.ts` | `chat.presence.*` en/it; `chat.running` goes |
+| `web/src/shell/ChatWorkspaceControls.tsx`, `.test.tsx` | The presence at the left |
+| `web/src/AppShell.tsx` | `ChatActivityProvider` around the row and the chat |
+| `web/src/chat/ExternalStoreChat.tsx` | Publish; `WorkingLine` out |
+| `web/src/chat/WorkingLine.tsx`, `.test.tsx`, `BrandMark` sweep | Deleted |
+| `web/src/chat/voice/VoiceStage.tsx` | `poses={VOICE_POSES}` |
+
+**Steps.**
+- [ ] Cut the four poses and `heads.json` with `build.py`. The six Task 1 poses come out
+      byte-identical.
+- [ ] `presenceState` tests first: the order, both beats, a run that parks on an approval, a
+      worker asking or running with the chat idle, the beat expiring.
+- [ ] `AuraAvatar`: a surface's subset and the head crop.
+- [ ] Provider, presence and row; `WorkingLine` and `sweep` out; strings en/it.
+- [ ] Gates: vitest on the touched specs; typecheck, lint, format, knip, build.
+- [ ] The voice e2e spec, and the chat e2e specs that run a turn, on a local stack. Screenshots of
+      every state at desktop and phone width, light and dark.
+- [ ] Live run on the lab VM through the operator's Chrome, then stop.
+
+**Adversarial self-test.**
+- Two runs back to back: the first run's beat must not survive into the second.
+- A thread switch mid-run: the presence must not keep "working".
+- The chat unmounting (another surface): the signals reset.
+- A failed run with an approval pending: the error beat shows, then "waiting".
