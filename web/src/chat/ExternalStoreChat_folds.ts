@@ -164,6 +164,16 @@ export function assistantErrorMessage(text: string): ThreadMessageLike {
   };
 }
 
+/** Whether the thread's last turn is an assistant turn that ended in an error. */
+export function endsInError(messages: readonly ThreadMessageLike[]): boolean {
+  const last = messages.at(-1);
+  return (
+    last?.role === 'assistant' &&
+    last.status?.type === 'incomplete' &&
+    last.status.reason === 'error'
+  );
+}
+
 /** A caller-side abort, which is a cancellation rather than a failure: it must never be
  * folded into the transcript as an assistant error turn. */
 export const isAbortError = (error: unknown) =>

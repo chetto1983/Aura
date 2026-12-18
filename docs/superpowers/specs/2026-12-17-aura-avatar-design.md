@@ -1,7 +1,8 @@
 # Aura's avatar: a face for the agent's state
 
 Date: 2026-12-17. Status: approved by the operator for Plan 1 Task 1 (voice overlay), 2026-12-17.
-The chat presence (Task 2) waits for the operator's three decisions listed under "Open".
+The chat presence (Task 2) waits for the operator's three decisions listed under "Open". LibreChat
+and Hermes were read for it on 2026-12-18.
 
 ## Why
 
@@ -81,16 +82,84 @@ Task 1 needs is about 60 lines of component and CSS.
 
 ## LibreChat / Hermes
 
-**Not read in this session.** This cloud session's GitHub access is scoped to the operator's
-repositories, so the clones in `D:/tmp/LibreChat` and `D:/tmp/hermes-agent` could not be opened.
+Read on 2026-12-18 from shallow clones: LibreChat at `b3701195f` (2026-12-15), Hermes Agent at
+`5b65d74cc` (2026-12-18). Task 1 needed no reading: it swaps the decoration inside an existing
+overlay. Task 2 adds a new surface, an agent-state presence in the chat, so the questions were how
+each one shows who the agent is and what it is doing.
 
-- **Task 1.** It swaps the decoration inside an existing overlay. That overlay's design (phases, the
-  status line, controls) already went through this section when it was built, and Task 1 does not
-  change it.
-- **Task 2.** It introduces a new surface: an agent-state presence in the chat. That needs this
-  section first. The builder reads, at a recorded commit:
-  - how LibreChat shows an agent or assistant's avatar and run state in the conversation header;
-  - how Hermes's CLI shows its working state (its spinner faces).
+### LibreChat
+
+- **Identity is static and lives apart from state.**
+  - The agent's avatar is a 40 px disc centred above its name only on an empty chat
+    (`client/src/components/Chat/Landing.tsx`).
+  - Each answer carries a still 28.8 px icon (`packages/chat/src/components/icons/MessageIcon.tsx`).
+  - The header's left cluster holds the model selector, the agent's name in effect
+    (`client/src/components/Chat/Header.tsx`). No avatar there moves with state.
+- **Run state has one reader.**
+  - The header's Session control derives the running, awaiting and failed counts once
+    (`client/src/components/Chat/Session/Session.tsx`, `BackgroundTasks/useTasks.ts`): "the dot
+    on the control and the rows in the rail cannot disagree".
+  - The dot is warning-coloured on a failure and pulses only while something runs, with
+    `motion-reduce:animate-none`.
+  - The `aria-label` spells the counts out ("2 running; 1 pending").
+- **The in-thread cue is short-lived.**
+  - A 12 px dot breathes on opacity where the answer will appear, then goes at the first token
+    (`packages/client/src/theme/parts.css`, `.result-thinking`; `packages/chat/src/components/EmptyText.tsx`).
+  - It costs no React render per token: a CSS ancestor class drives it.
+  - It stops under `prefers-reduced-motion`.
+
+### Hermes Agent
+
+- **A mascot with derived states, the closest precedent to Aura's.** Hermes has a "pet": a sprite
+  in the TUI (`ui-tui/src/app/usePet.ts`) and a floating one in the desktop app
+  (`apps/desktop/src/components/pet/`).
+- **One rule maps activity to a pose** (`agent/pet/state.py`, `derive_pet_state`).
+  - The TUI and the desktop mirror it "so all surfaces agree".
+  - Priority, highest first: error, celebrate, just completed, awaiting input, tool running,
+    reasoning, busy, idle.
+  - Awaiting input outranks a tool in flight, "because the turn is paused on you".
+- **Turn ends are beats, not states.**
+  - `failed`, `wave` (a clean finish) and `jump` (every todo done) show for 1.6 s, then fall back
+    to the derived state (`ui-tui/src/app/petFlashStore.ts`, `flashPet`).
+- **Text and pose come from one source.** The desktop bubble's words are derived from the same
+  state the sprite plays, "so it never drifts from the animation" (`pet-bubble.tsx`).
+- **No double indicator.**
+  - In the window, the bubble's status lines are off, because "the app itself is the surface".
+  - In the TUI, the thinking face goes into the status widget instead of a second spinner
+    (`agent/turn_iteration_prep.py`).
+- **The pet never covers the transcript.** The TUI reserves a gutter for the floating pet, or
+  bottom rows on a narrow terminal (`$petBox`).
+- **The CLI spinner pairs a face with a verb and the elapsed seconds** (`agent/display.py`,
+  `KawaiiSpinner`).
+  - Faces come from two sets: thinking (a model call) and waiting (a tool).
+  - Off a TTY it logs one line instead of animating.
+
+### What Aura takes
+
+- **One pure derive function, with Hermes's order.**
+  - Error, then awaiting approval and needs input, above working, then idle.
+  - It is fed from the state the cockpit already holds.
+  - The pose and the state line both read it, so they cannot drift.
+- **Success and error as beats.**
+  - At the end of a run, success (and error, when the run itself failed) shows for a moment, then
+    falls back.
+  - This replaces holding a "success" pose until the next message.
+- **One persistent working indicator per surface** (LibreChat's single reader, Hermes's in-window
+  rule). This answers Open 3 for removing `WorkingLine` as a second indicator.
+  - Its elapsed seconds move to the presence's state line, as Hermes's spinner carries them.
+  - Otherwise they are lost.
+- **Counts in the accessible name, motion off under reduced motion, pulse only while working.**
+  These are LibreChat's rules, and they already match Task 1's.
+
+### What Aura leaves
+
+- **Random faces and verbs.** Hermes picks them for "a bit of life". Aura's state line names the
+  state, so it stays testable and translatable (en, it).
+- **A roaming or floating pet.** It would cover the thread. The toolbar slot adds no height.
+- **LibreChat's still identity icon on every answer.** The one presence already says who is
+  answering.
+- **LibreChat's agent avatar only on the empty chat.** It is the Muse-centred option of Open 1, but
+  a presence that vanishes once the chat starts cannot show the state, which is Task 2's point.
 
 ## Threat before defence
 
@@ -123,7 +192,13 @@ images. There is no harm to contain, so no check is designed.
 
 **What ships when.** A task ships only the poses it renders:
 - Task 1 ships idle, listening, transcribing, thinking, speaking and error;
-- Task 2 ships working, awaiting-approval, needs-input, queued, paused and success.
+- Task 2 ships working, awaiting-approval, needs-input, queued and success.
+
+**Task 2 ships five poses, not six (2026-12-18).** The cockpit holds no chat signal for paused: a
+grep of `web/src` finds `paused` only in the scheduler board. `queued` is a swarm worker's status
+(`web/src/chat/displays/swarmRow.ts`), so the presence shows it for a queued worker when nothing
+else is under way. The paused pose stays in the sheet until a surface has a state to show with it.
+This does not prove that the backend has no paused state, only that the cockpit does not hold one.
 
 ### Component
 
@@ -181,9 +256,19 @@ on the lab VM through Claude in Chrome, and a stop with the operator.
 ## Open (for Task 2, the operator decides at Task 1's stop)
 
 1. **Placement.** At the left of the toolbar row (recommended), or centred as in Muse.
+   - LibreChat keeps the agent's identity at the left of its header and centres the avatar only on
+     an empty chat, where no state is shown.
+   - Hermes keeps its pet off the transcript.
+   - Both point to the toolbar's left.
 2. **Plate.** `--color-accent` (recommended), or a neutral one.
+   - Neither reference decides it. LibreChat rings its avatars on a neutral surface, and Hermes
+     draws on none.
+   - The FigCraft contrast measurement stays the reason for the accent.
 3. **`WorkingLine`.** It goes when the presence shows "working" (recommended: one indicator, not
    two), or both stay.
+   - Both references keep one persistent working indicator per surface.
+   - LibreChat adds only a dot that leaves at the first token.
+   - If `WorkingLine` goes, its elapsed seconds move to the presence's state line.
 
 ## What Task 1's measurement will not prove
 

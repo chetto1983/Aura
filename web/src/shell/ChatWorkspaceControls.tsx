@@ -1,3 +1,4 @@
+import { AgentPresence } from '../chat/presence/AgentPresence';
 import { VoiceModeToggle } from '../chat/voice/VoiceModeToggle';
 import { WorkerActivityButton } from '../chat/workers/WorkerActivityButton';
 import { ArtifactsToggle } from './ArtifactsShell';
@@ -19,7 +20,11 @@ export function ChatWorkspaceControls({
       data-chat-workspace-controls
       className="flex min-w-0 shrink-0 items-center justify-end gap-1 border-b border-border px-3 py-1.5"
     >
-      <WorkerActivityButton />
+      {/* Aura and its team on the left; the row's own controls keep the right. */}
+      <div className="mr-auto flex min-w-0 items-center gap-1">
+        <AgentPresence />
+        <WorkerActivityButton />
+      </div>
       <VoiceModeToggle />
       {/* 37F plan 14: hasInternalShare/hasPublicShare are hardcoded false — no share-list data
           hook exists yet. Plan 37F-15 (which mounts the actual ShareModal in AppShell.tsx) wires

@@ -1,0 +1,74 @@
+[
+  {
+    "pose": "idle",
+    "x": 70,
+    "y": 48,
+    "size": 270
+  },
+  {
+    "pose": "listening",
+    "x": 130,
+    "y": 83,
+    "size": 270
+  },
+  {
+    "pose": "transcribing",
+    "x": 84,
+    "y": 60,
+    "size": 270
+  },
+  {
+    "pose": "thinking",
+    "x": 61,
+    "y": 25,
+    "size": 270
+  },
+  {
+    "pose": "working",
+    "x": 117,
+    "y": 71,
+    "size": 270
+  },
+  {
+    "pose": "speaking",
+    "x": 75,
+    "y": 56,
+    "size": 270
+  },
+  {
+    "pose": "awaiting-approval",
+    "x": 62,
+    "y": 49,
+    "size": 270
+  },
+  {
+    "pose": "needs-input",
+    "x": 78,
+    "y": 52,
+    "size": 270
+  },
+  {
+    "pose": "queued",
+    "x": 63,
+    "y": 53,
+    "size": 270
+  },
+  {
+    "pose": "paused",
+    "x": 116,
+    "y": 69,
+    "size": 270
+  },
+  {
+    "pose": "success",
+    "x": 62,
+    "y": 48,
+    "size": 270
+  },
+  {
+    "pose": "error",
+    "x": 76,
+    "y": 57,
+    "size": 270
+  }
+]
