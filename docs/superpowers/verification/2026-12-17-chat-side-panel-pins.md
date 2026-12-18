@@ -105,3 +105,34 @@ Note: [aura-misura] rendilo più piccolo, circa metà dell'altezza attuale
 **Not shown live.**
 - The 390 px drawer's Escape and backdrop. The unit tests cover both.
 - A conversation change or another tenant discarding pins without asking. There is no unit test for it either, which is minor (g) of the Task 3 review, in Task 4.
+
+## Task 4: The sweep of the minors (2026-12-18)
+
+**Build under test.** `aura:lab-e18f05995` and `aura-ingest:lab-e18f05995`, put on the lab VM with `scripts/lab_vm_deploy.sh all` and no push of mine (the commits were already on origin through a peer's push). They carry 4a (88d7a15a8, 1e53fc289) and 4b (ec4fd15e7).
+
+**Driver.** The operator's Chrome through Claude in Chrome: desktop at 1584 px CSS, then the drawer at 804 × 715 px. Same conversation and dashboard as Tasks 1-3, starting from v6 (asset cb5c94cc).
+
+| Scenario | Result |
+|---|---|
+| On v6 (the newest), pin `<span> "57"`; the pin row now reads `<span> "57"`, the same target line as the packed text | PASS |
+| Ask the agent for an unrelated change (the +14% in bold); it delivers v7 (asset 6328c9bf). The panel stays on v6 ("v6 di 7"), its frame stays `cb5c94cc…/render?annotate=1` (not reloaded), the marker on "57" stays visible, "Commenta" is gone and "v7 disponibile" is offered | PASS |
+| The first press on "v7 disponibile" is held with "Hai 1 pin non inviato: ripeti per scartarlo." (singular); the second moves to v7 ("v7 di 7"), pins cleared, frame `6328c9bf…/render?annotate=1`, "Commenta" back | PASS |
+| Drawer at 804 px: opening the dashboard from the list puts focus inside the drawer, on "Torna agli artefatti" | PASS |
+| From the view root (`tabIndex=-1`), Shift+Tab lands on the drawer's last control ("Scarica magazzino-dashboard.html") and Tab on its first ("Torna agli artefatti"). Shift+Tab from the first wraps to the last | PASS |
+| "Torna agli artefatti" swaps back to the list and focus stays inside the drawer, on "Chiudi pannello" | PASS |
+
+**Seen during the run.** The updater's "Aggiornamento disponibile" dialog (offering `ec4fd15e7`) opened over the drawer at 804 px. It was closed with its ✕, nothing installed.
+
+**Item 8 on the edge images.**
+- **Why a second build.** `lab_vm_deploy.sh` does not rebuild the `aura-sandbox` image the browser relay lives in. After the rows above, the operator installed the pending update.
+- **What the VM ran.** `aura:edge` and `aura-sandbox:edge`, whose `org.opencontainers.image.revision` labels both read `ec4fd15e7`. The relay inside the running browser box (`/usr/local/lib/aura/browser-relay.mjs`) has sha256 `2697b112…74df8`, the same as `docker/aura-sandbox/browser-relay.mjs` at ec4fd15e7.
+
+| Scenario | Result |
+|---|---|
+| In a new chat, the agent opens https://example.com with its browser. The panel opens with the live view | PASS |
+| Asked to close it, the agent calls `browser__agent_browser_close`. The panel reads "L'agente ha chiuso questo browser." (`stream_closed`), not "Il browser della sandbox non è in esecuzione." | PASS |
+
+**Not shown live.**
+- **A worker drawer's Tab order** (4a review Minor 1's caveat about a scroller that may be a tab stop): this conversation has no worker.
+- **The mobile list auto-open with a hidden held browser and the `tools_profiles`-only session (4a items 9-10):** unit tests only.
+- **Touch on a real phone (4b item 4):** jsdom only.
