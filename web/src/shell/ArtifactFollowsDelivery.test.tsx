@@ -42,7 +42,7 @@ describe('an open artifact and a delivery', () => {
     let side!: ReturnType<typeof useSidePanel>;
     function Harness() {
       const surfaces = useSurfaceRestore();
-      side = useSidePanel(surfaces, ['chat-navigation', 'chat-workspace'], 't-1');
+      side = useSidePanel(surfaces, ['chat-navigation', 'chat-workspace'], 't-1', vi.fn());
       const { tenant } = side;
       return (
         <SidePanelContext.Provider value={side.slot}>

@@ -61,11 +61,13 @@ function setup(assets: Asset[] | undefined, assetId: string, from: 'chat' | 'lis
   });
   if (assets !== undefined) client.setQueryData(['assets', 't-1'], assets);
   const openArtifact = vi.fn();
+  const draftToComposer = vi.fn();
   const slot: SidePanelSlot = {
     shownSession: null,
     openBrowser: vi.fn(),
     autoOpenBrowser: vi.fn(),
     openArtifact,
+    draftToComposer,
   };
   const wrapper = ({ children }: { children: ReactNode }) => (
     <SidePanelContext.Provider value={slot}>
@@ -79,6 +81,7 @@ function setup(assets: Asset[] | undefined, assetId: string, from: 'chat' | 'lis
   return {
     client,
     openArtifact,
+    draftToComposer,
     show: (id: string) => {
       utils.rerender(view(id));
     },
@@ -297,7 +300,7 @@ describe('ArtifactPanelView pins', () => {
     send(pick('Ordini'), panelFrame().contentWindow);
     expect(screen.getByRole('textbox', { name: 'Note for pin 1' })).toBeTruthy();
     expect(screen.getByText('h2 "Ordini"')).toBeTruthy();
-    expect(button('Send to the agent (1)').disabled).toBe(true);
+    expect(button('Send to the agent (1)').disabled).toBe(false);
   });
 
   it('stops at 20 pins', async () => {
@@ -329,6 +332,47 @@ describe('ArtifactPanelView pins', () => {
     ]);
     send({ source: 'aura-annotate', type: 'end' }, target);
     expect(button('Comment').getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it("Invia all'agente puts the packed pins in the composer and clears them", async () => {
+    const { draftToComposer } = setup([V1, V2, V3], 'v3');
+    await startCommenting();
+    send(pick('Ordini'), panelFrame().contentWindow);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Note for pin 1' }), {
+      target: { value: 'più piccolo' },
+    });
+    fireEvent.click(button('Send to the agent (1)'));
+
+    expect(draftToComposer).toHaveBeenCalledOnce();
+    expect(draftToComposer).toHaveBeenCalledWith(
+      [
+        'Pinned comments on kpi.html, version 3 of 3.',
+        'Delivered file: /workspace/artifacts/kpi.html. Change its source, rebuild, and send_file the same path.',
+        '',
+        'Comment 1',
+        'Target: <h2> "Ordini"',
+        'Selector: #kpi',
+        'Note: più piccolo',
+      ].join('\n'),
+    );
+    expect(screen.queryByRole('textbox', { name: 'Note for pin 1' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Send to the agent (1)' })).toBeNull();
+    expect(button('Comment').getAttribute('aria-pressed')).toBe('false');
+
+    // Comment mode is off: a pick the frame posts now is dropped.
+    send(pick('late'), panelFrame().contentWindow);
+    expect(screen.queryByRole('textbox', { name: 'Note for pin 1' })).toBeNull();
+    expect(draftToComposer).toHaveBeenCalledOnce();
+  });
+
+  it('packs no version line for a single version', async () => {
+    const { draftToComposer } = setup([V1], 'v1');
+    await startCommenting();
+    send(pick('Ordini'), panelFrame().contentWindow);
+    fireEvent.click(button('Send to the agent (1)'));
+    expect(String(draftToComposer.mock.calls[0]?.[0]).split('\n')[0]).toBe(
+      'Pinned comments on kpi.html.',
+    );
   });
 
   it('starts another version with no pins', async () => {

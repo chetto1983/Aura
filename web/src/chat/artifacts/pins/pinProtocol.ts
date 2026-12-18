@@ -61,6 +61,7 @@ export function parsePick(data: unknown): PinPick | null {
   if (kind !== 'element' && kind !== 'area') return null;
   const rect = parseRect(fields.rect);
   if (rect === null) return null;
+  if (kind === 'area') return { kind, rect };
   return {
     kind,
     rect,

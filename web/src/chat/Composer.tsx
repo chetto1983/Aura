@@ -59,6 +59,8 @@ interface ComposerProps {
 export interface ComposerDraftPrompt {
   readonly text: string;
   readonly nonce: number;
+  /** What the operator already typed stays, after this text. */
+  readonly keepTyped?: boolean;
 }
 
 export interface ComposerReturnedDraft {
@@ -194,7 +196,8 @@ export function Composer({
     )
       return;
     appliedDraftNonce.current = draftPrompt.nonce;
-    aui.composer.setText(draftPrompt.text);
+    const typed = draftPrompt.keepTyped === true ? aui.composer.getState().text : '';
+    aui.composer.setText(typed === '' ? draftPrompt.text : `${draftPrompt.text}\n\n${typed}`);
     composerInputRef.current?.focus();
     onDraftPromptConsumed?.(draftPrompt.nonce);
   }, [approvalLocked, aui, composerInputRef, draftPrompt, onDraftPromptConsumed]);

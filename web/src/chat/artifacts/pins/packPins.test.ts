@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest';
+import { packPins } from './packPins';
+import type { Pin } from './pinProtocol';
+
+const rect = { x: 0, y: 0, width: 320, height: 140 };
+const element: Pin = {
+  n: 1,
+  kind: 'element',
+  tag: 'h2',
+  text: 'Ordini in uscita',
+  selector: 'main > section:nth-of-type(2) > h2',
+  rect,
+  note: 'più piccolo',
+};
+const area: Pin = { n: 3, kind: 'area', rect, note: 'manca la legenda' };
+
+describe('packPins', () => {
+  it('packs a file, its version, its delivered path and each pin', () => {
+    expect(
+      packPins({
+        fileName: 'dashboard-magazzino.html',
+        version: { index: 2, count: 3 },
+        boxPath: '/workspace/artifacts/dashboard-magazzino.html',
+        pins: [element, area],
+      }),
+    ).toBe(
+      [
+        'Pinned comments on dashboard-magazzino.html, version 2 of 3.',
+        'Delivered file: /workspace/artifacts/dashboard-magazzino.html. Change its source, rebuild, and send_file the same path.',
+        '',
+        'Comment 1',
+        'Target: <h2> "Ordini in uscita"',
+        'Selector: main > section:nth-of-type(2) > h2',
+        'Note: più piccolo',
+        '',
+        'Comment 3',
+        'Target: area on the page (320×140px)',
+        'Note: manca la legenda',
+      ].join('\n'),
+    );
+  });
+
+  it('omits the version for a single version and the path when there is none', () => {
+    expect(packPins({ fileName: 'a.html', version: null, boxPath: null, pins: [area] })).toBe(
+      [
+        'Pinned comments on a.html.',
+        '',
+        'Comment 3',
+        'Target: area on the page (320×140px)',
+        'Note: manca la legenda',
+      ].join('\n'),
+    );
+  });
+
+  it('omits the Note line for an empty note', () => {
+    const text = packPins({
+      fileName: 'a.html',
+      version: null,
+      boxPath: null,
+      pins: [
+        { ...element, note: '' },
+        { ...area, note: '  \n' },
+      ],
+    });
+    expect(text).not.toContain('Note:');
+  });
+
+  it('keeps a note of 2000 characters as typed', () => {
+    const note = `${'ü'.repeat(1999)}\n`;
+    const text = packPins({
+      fileName: 'a.html',
+      version: null,
+      boxPath: null,
+      pins: [{ ...area, note }],
+    });
+    expect(text.endsWith(`Note: ${note}`)).toBe(true);
+  });
+
+  it('names a pick that has no tag or text by its selector alone', () => {
+    const text = packPins({
+      fileName: 'a.html',
+      version: null,
+      boxPath: null,
+      pins: [{ n: 2, kind: 'element', selector: 'main>svg', rect, note: 'x' }],
+    });
+    expect(text).toBe(
+      ['Pinned comments on a.html.', '', 'Comment 2', 'Selector: main>svg', 'Note: x'].join('\n'),
+    );
+  });
+});

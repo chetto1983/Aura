@@ -5,24 +5,6 @@ import { PIN_CAPS, type Pin } from './pinProtocol';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 
-// Hermes's target line (preview-annotate/identity.ts formatIdentityLine): a tag that names what
-// the element is goes before its text; any other element is its text, or its selector.
-const NAMING_TAGS = new Set([
-  'a',
-  'button',
-  'h1',
-  'h2',
-  'h3',
-  'h4',
-  'h5',
-  'h6',
-  'img',
-  'input',
-  'label',
-  'select',
-  'textarea',
-]);
-
 function targetLine(pin: Pin, t: TFunction): string {
   if (pin.kind === 'area') {
     return t('artifacts.pins.area', {
@@ -31,9 +13,7 @@ function targetLine(pin: Pin, t: TFunction): string {
     });
   }
   if (pin.text === undefined) return pin.selector ?? pin.tag ?? '';
-  return pin.tag !== undefined && NAMING_TAGS.has(pin.tag)
-    ? `${pin.tag} "${pin.text}"`
-    : `"${pin.text}"`;
+  return pin.tag === undefined ? `"${pin.text}"` : `${pin.tag} "${pin.text}"`;
 }
 
 /** The numbered pins under the artifact, each with its target and the operator's note. */
@@ -41,14 +21,16 @@ export function PinList({
   pins,
   onNote,
   onRemove,
+  onSend,
 }: {
   readonly pins: readonly Pin[];
   readonly onNote: (n: number, note: string) => void;
   readonly onRemove: (n: number) => void;
+  readonly onSend: () => void;
 }) {
   const { t } = useTranslation();
   return (
-    <div className="flex max-h-[45%] shrink-0 flex-col gap-2 overflow-y-auto border-t border-border px-3 py-2">
+    <div className="flex max-h-[40%] shrink-0 flex-col gap-2 overflow-y-auto border-t border-border px-3 pt-2">
       <ol className="flex flex-col gap-2">
         {pins.map((pin) => {
           const target = targetLine(pin, t);
@@ -96,9 +78,11 @@ export function PinList({
           {t('artifacts.pins.full')}
         </p>
       )}
-      <Button disabled className="self-end">
-        {t('artifacts.pins.send', { count: pins.length })}
-      </Button>
+      <div className="sticky bottom-0 flex justify-end bg-surface py-2">
+        <Button disabled={pins.length === 0} onClick={onSend}>
+          {t('artifacts.pins.send', { count: pins.length })}
+        </Button>
+      </div>
     </div>
   );
 }

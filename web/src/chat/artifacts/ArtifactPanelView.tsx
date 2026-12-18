@@ -5,6 +5,7 @@ import { useSidePanelSlot } from '../../shell/sidePanelContext';
 import { ArtifactVersionStepper } from './ArtifactVersionStepper';
 import { groupArtifactVersions, versionOf } from './artifactVersions';
 import { PinList } from './pins/PinList';
+import { packPins } from './pins/packPins';
 import { usePins } from './pins/usePins';
 import { PreviewLoading, type RendererProps } from './renderers/PreviewStatus';
 import { useThreadArtifacts } from './useThreadArtifacts';
@@ -89,6 +90,25 @@ export function ArtifactPanelView({
     setCommenting(false);
   }, [artifact.assetId, clear, setCommenting]);
 
+  // The pins become composer text the operator reads and sends; the list and comment mode end
+  // with it, so a pick the frame posts afterwards is dropped until "Commenta" is pressed again.
+  const sendPins = () => {
+    if (slot === null || pins.length === 0) return;
+    const boxPath = newest?.asset.metadata?.box_path;
+    const text = packPins({
+      fileName: artifact.fileName,
+      version:
+        found !== null && versions !== undefined && versions.length > 1
+          ? { index: found.index + 1, count: versions.length }
+          : null,
+      boxPath: typeof boxPath === 'string' && boxPath !== '' ? boxPath : null,
+      pins,
+    });
+    clear();
+    setCommenting(false);
+    slot.draftToComposer(text);
+  };
+
   // A new newest version pulls the panel along only from the previous newest: stepping back to an
   // older version means the reader is comparing, and a new delivery must not take that away.
   const lastNewest = useRef<NewestRun | null>(null);
@@ -160,7 +180,9 @@ export function ArtifactPanelView({
           annotate={isNewest}
           frameRef={frame}
           footer={
-            pins.length > 0 ? <PinList pins={pins} onNote={setNote} onRemove={remove} /> : undefined
+            pins.length > 0 ? (
+              <PinList pins={pins} onNote={setNote} onRemove={remove} onSend={sendPins} />
+            ) : undefined
           }
         />
       </Suspense>

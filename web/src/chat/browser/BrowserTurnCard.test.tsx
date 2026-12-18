@@ -21,6 +21,7 @@ function slotSpies(): SidePanelSlot {
     openBrowser: vi.fn(),
     autoOpenBrowser: vi.fn(),
     openArtifact: vi.fn(),
+    draftToComposer: vi.fn(),
   };
 }
 

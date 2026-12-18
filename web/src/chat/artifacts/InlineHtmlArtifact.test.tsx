@@ -26,6 +26,7 @@ describe('InlineHtmlArtifact', () => {
       openBrowser: vi.fn(),
       autoOpenBrowser: vi.fn(),
       openArtifact: vi.fn(),
+      draftToComposer: vi.fn(),
     };
     render(
       <SidePanelContext.Provider value={slot}>

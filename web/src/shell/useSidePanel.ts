@@ -183,6 +183,7 @@ export function useSidePanel(
   surfaces: SurfaceRestore,
   basePanelIds: readonly string[],
   conversationId: string,
+  onDraft: (text: string) => void,
 ): SidePanelState {
   const isDesktop = useIsDesktop();
   const { closeOverlay, openOverlay, overlayOpen } = surfaces;
@@ -295,8 +296,13 @@ export function useSidePanel(
       openArtifact: ({ assetId, fileName, mimeType }, from) => {
         open({ kind: 'artifact', assetId, fileName, mimeType, from });
       },
+      draftToComposer: (text) => {
+        onDraft(text);
+        // A phone's drawer covers the composer the text is in.
+        if (!isDesktop) close();
+      },
     }),
-    [autoOpen, browserSession, open],
+    [autoOpen, browserSession, close, isDesktop, onDraft, open],
   );
 
   const panelMounted = isDesktop && tenant !== null;

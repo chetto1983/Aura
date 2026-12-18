@@ -197,6 +197,54 @@ describe('the artifact picker', () => {
     expect(doc.querySelector('aura-annotate')).toBeNull();
   });
 
+  it('fits a deeply nested selector in 180 characters that still finds the element', () => {
+    let html = '<span id="leaf">Leaf</span>';
+    for (let level = 0; level < 8; level++) {
+      html = `<div class="${`level${String(level)}-`.padEnd(40, 'x')} other${String(level)}">${html}</div>`;
+    }
+    const { doc, fromPanel, posted } = loadPicker(
+      html.replace('id="leaf"', 'class="leaf-' + 'y'.repeat(60) + '"'),
+    );
+    fromPanel({ type: 'mode', on: true });
+    const leaf = doc.querySelector('span');
+    if (leaf === null) throw new Error('fixture');
+    fireEvent.click(leaf);
+    const selector = String(posted()[0]?.selector);
+    expect(selector.length).toBeLessThanOrEqual(180);
+    expect(doc.querySelector(selector)).toBe(leaf);
+  });
+
+  it('keeps a selector under the cap when one level alone is too long', () => {
+    const { doc, fromPanel, posted } = loadPicker(`<p class="${'z'.repeat(400)}">a</p><p>b</p>`);
+    fromPanel({ type: 'mode', on: true });
+    const first = doc.querySelector('p');
+    if (first === null) throw new Error('fixture');
+    fireEvent.click(first);
+    const selector = String(posted()[0]?.selector);
+    expect(selector.length).toBeLessThanOrEqual(180);
+    expect(doc.querySelector(selector)).toBe(first);
+  });
+
+  it('picks inside a form whose controls are named id, tagName and getAttribute', () => {
+    const { doc, fromPanel, posted } = loadPicker(
+      '<form class="f"><input name="tagName"><input name="id"><input name="getAttribute">' +
+        '<input name="children"><input name="parentElement"></form>',
+    );
+    fromPanel({ type: 'mode', on: true });
+    const form = doc.querySelector('form');
+    const field = doc.querySelector('input[name="id"]');
+    if (form === null || field === null) throw new Error('fixture');
+    expect(() => {
+      fireEvent.click(form);
+      fireEvent.click(field);
+    }).not.toThrow();
+    expect(posted()).toEqual([
+      expect.objectContaining({ kind: 'element', tag: 'form', selector: 'body>form.f' }),
+      expect.objectContaining({ kind: 'element', tag: 'input' }),
+    ]);
+    expect(doc.querySelector(String(posted()[1]?.selector))).toBe(field);
+  });
+
   it('posts once per pick when the picker is in the page twice', () => {
     const { byId, fromPanel, posted } = loadPicker('<h2 id="kpi">Ordini</h2>', 2);
     fromPanel({ type: 'mode', on: true });

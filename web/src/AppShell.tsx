@@ -20,12 +20,12 @@ import { useSurfaceRestore } from './shell/useSurfaceRestore';
 import { useCapabilities } from './admin/useAdmin';
 import { useFirstRunGate } from './onboarding/useFirstRunGate';
 import { useRunUsageOwner } from './chat/useRunUsageOwner';
-import type { ComposerDraftPrompt } from './chat/Composer';
 import { useCreateConversation } from './conversations/useConversations';
 import { SidePanelDrawer, SidePanelResizable } from './shell/ChatSidePanel';
 import { WorkerWatchProvider } from './chat/workers/WorkerWatchProvider';
 import { ChatWorkspaceControls } from './shell/ChatWorkspaceControls';
 import { SidePanelContext } from './shell/sidePanelContext';
+import { useComposerDraft } from './shell/useComposerDraft';
 import { useSidePanel } from './shell/useSidePanel';
 import { useLogoutSession } from './shell/useLogoutSession';
 import { useRunSignals } from './shell/useRunSignals';
@@ -102,10 +102,21 @@ export function AppShell() {
   // are permanent columns, so these only gate the portaled drawers.
   const surfaces = useSurfaceRestore();
   const closeNav = surfaces.closeNav;
-  const [composerDraftPrompt, setComposerDraftPrompt] = useState<ComposerDraftPrompt | undefined>(
-    undefined,
+  const showChat = useCallback(() => {
+    setSurface('chat');
+    closeNav();
+  }, [closeNav, setSurface]);
+  const {
+    draftPrompt: composerDraftPrompt,
+    requestComposerDraft,
+    consumeComposerDraft,
+  } = useComposerDraft(showChat);
+  const packPinsIntoComposer = useCallback(
+    (text: string) => {
+      requestComposerDraft(text, true);
+    },
+    [requestComposerDraft],
   );
-  const composerDraftNonce = useRef(0);
   const { logoutPending, logout } = useLogoutSession();
   // The onboarding+provisioning wizard is a full-screen overlay (D-04), opened by an explicit
   // trigger and covering the shell while active — NOT a surface/mode.
@@ -133,7 +144,7 @@ export function AppShell() {
 
   // useSidePanel owns the slot after the chat: its one tenant (list, worker, browser or artifact),
   // desktop/mobile, the persisted choice, and the dynamic panel IDs.
-  const side = useSidePanel(surfaces, CHAT_SHELL_PANEL_IDS, activeThreadId);
+  const side = useSidePanel(surfaces, CHAT_SHELL_PANEL_IDS, activeThreadId, packPinsIntoComposer);
   const { autoOpen, close: closeSidePanel, open: openSide } = side;
   // Handlers get a click event; `close` would read it as its `intent`.
   const closeSide = useCallback(() => {
@@ -236,19 +247,6 @@ export function AppShell() {
     }
   }, [closeNav, createConversation, navigate, resetUsage, setSurface]);
 
-  const requestComposerDraft = useCallback(
-    (text: string) => {
-      composerDraftNonce.current += 1;
-      setComposerDraftPrompt({
-        text,
-        nonce: composerDraftNonce.current,
-      });
-      setSurface('chat');
-      closeNav();
-    },
-    [closeNav, setSurface],
-  );
-
   // A board card's "discuss": its own conversation, or a new one with the card in the composer.
   function discussCard(conversationId: string, draft: string) {
     if (conversationId !== '') {
@@ -259,10 +257,6 @@ export function AppShell() {
       if (started) requestComposerDraft(draft);
     });
   }
-
-  const consumeComposerDraft = useCallback((nonce: number) => {
-    setComposerDraftPrompt((current) => (current?.nonce === nonce ? undefined : current));
-  }, []);
 
   const edgeSwipe = useEdgeSwipe({
     onLeftEdge: surfaces.openNav,

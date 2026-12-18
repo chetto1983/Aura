@@ -7,6 +7,9 @@ export interface SidePanelSlot {
   readonly openBrowser: (session: string) => void;
   readonly autoOpenBrowser: (session: string, onceKey: string) => void;
   readonly openArtifact: (artifact: RendererProps, from: 'chat' | 'list') => void;
+  /** Puts text in the composer ahead of what is typed there; on a phone it also closes the drawer
+   *  that covers the composer. */
+  readonly draftToComposer: (text: string) => void;
 }
 
 export const SidePanelContext = createContext<SidePanelSlot | null>(null);

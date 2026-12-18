@@ -41,6 +41,13 @@ describe('parsePick', () => {
     }
   });
 
+  it('drops selector, tag and text on an area pick', () => {
+    expect(parsePick(pick({ kind: 'area', selector: '#x', tag: 'h2', text: 'Ordini' }))).toEqual({
+      kind: 'area',
+      rect,
+    });
+  });
+
   it('drops a field that is not a string and keeps the pick', () => {
     expect(parsePick(pick({ selector: { toString: '#x' }, text: 7, tag: '' }))).toEqual({
       kind: 'element',

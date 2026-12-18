@@ -65,6 +65,32 @@ describe('Composer draft prompt ownership', () => {
     expect(onDraftPromptConsumed).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps what the operator typed after the packed pins', () => {
+    h.auiState.composer.text = 'ciao';
+    const { rerender } = render(
+      <Composer draftPrompt={{ text: 'X', nonce: 1, keepTyped: true }} />,
+    );
+    expect(h.setText).toHaveBeenCalledExactlyOnceWith('X\n\nciao');
+
+    // Without keepTyped the typed text is replaced, as before.
+    rerender(<Composer draftPrompt={{ text: 'Y', nonce: 2 }} />);
+    expect(h.setText).toHaveBeenLastCalledWith('Y');
+  });
+
+  it('puts the packed pins alone into an empty composer, and holds them while locked', () => {
+    const draftPrompt = { text: 'X', nonce: 3, keepTyped: true };
+    const { rerender } = render(<Composer approvalLocked draftPrompt={draftPrompt} />);
+    expect(h.setText).not.toHaveBeenCalled();
+    h.auiState.composer.text = 'typed while locked';
+    rerender(<Composer draftPrompt={draftPrompt} />);
+    expect(h.setText).toHaveBeenCalledExactlyOnceWith('X\n\ntyped while locked');
+  });
+
+  it('puts the packed pins alone into an empty composer', () => {
+    render(<Composer draftPrompt={{ text: 'X', nonce: 4, keepTyped: true }} />);
+    expect(h.setText).toHaveBeenCalledExactlyOnceWith('X');
+  });
+
   it('defers a locked draft and applies it exactly once after unlock', () => {
     const draftPrompt = { text: 'Answer from manual.pdf', nonce: 17 };
     const { rerender } = render(<Composer approvalLocked draftPrompt={draftPrompt} />);

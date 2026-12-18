@@ -80,8 +80,30 @@
     return typeof value === 'number' && isFinite(value);
   };
 
+  // A <form> answers to its controls' names: <input name="id"> shadows form.id, and a control
+  // named tagName, getAttribute or children shadows those too. Every read of a page element
+  // goes through the prototypes, which a control's name cannot reach.
+  var nodeProp = function (name) {
+    for (var proto = Element.prototype; proto; proto = Object.getPrototypeOf(proto)) {
+      var found = Object.getOwnPropertyDescriptor(proto, name);
+      if (found && found.get) return found.get;
+    }
+  };
+  var GETTERS = {};
+  ['tagName', 'id', 'children', 'parentElement', 'parentNode', 'firstChild', 'nextSibling',
+    'nodeType', 'nodeValue', 'isConnected'].forEach(function (name) { GETTERS[name] = nodeProp(name); });
+  var read = function (node, name) {
+    return GETTERS[name].call(node);
+  };
+  var attr = function (el, name) {
+    return Element.prototype.getAttribute.call(el, name);
+  };
+  var hasAttr = function (el, name) {
+    return Element.prototype.hasAttribute.call(el, name);
+  };
+
   var viewBox = function (el) {
-    var r = el.getBoundingClientRect();
+    var r = Element.prototype.getBoundingClientRect.call(el);
     return { x: r.left, y: r.top, width: r.width, height: r.height };
   };
 
@@ -106,32 +128,43 @@
   };
 
   var sameTagIndex = function (node) {
-    var parent = node.parentElement;
+    var parent = read(node, 'parentElement');
     if (!parent) return 0;
-    var same = Array.prototype.filter.call(parent.children, function (child) {
-      return child.tagName === node.tagName;
+    var tag = read(node, 'tagName');
+    var same = Array.prototype.filter.call(read(parent, 'children'), function (child) {
+      return read(child, 'tagName') === tag;
     });
     return same.length > 1 ? same.indexOf(node) + 1 : 0;
   };
 
+  // The panel clips a selector at this length; one cut short may no longer parse, so the picker
+  // fits it itself: outer levels go first, then the classes of the one level left.
+  var MAX_SELECTOR = 180;
+
   var cssPath = function (el) {
     var parts = [];
     var node = el;
-    while (node && node.nodeType === 1 && parts.length < 5) {
-      var tag = node.tagName.toLowerCase();
-      if (node.id) {
-        parts.unshift('#' + cssEscape(node.id));
+    while (node && read(node, 'nodeType') === 1 && parts.length < 5) {
+      var tag = read(node, 'tagName').toLowerCase();
+      var id = read(node, 'id');
+      if (id) {
+        parts.unshift('#' + cssEscape(id));
         break;
       }
-      var classes = (node.getAttribute('class') || '').trim().split(/\s+/).filter(Boolean).slice(0, 2);
+      var classes = (attr(node, 'class') || '').trim().split(/\s+/).filter(Boolean).slice(0, 2);
       var sel = tag + classes.map(function (name) { return '.' + cssEscape(name); }).join('');
       var index = sameTagIndex(node);
       if (index) sel += ':nth-of-type(' + index + ')';
       parts.unshift(sel);
-      node = node.parentElement;
+      node = read(node, 'parentElement');
       if (node && (node === root || tag === 'body')) break;
     }
-    return parts.join('>');
+    while (parts.length > 1 && parts.join('>').length > MAX_SELECTOR) parts.shift();
+    var path = parts.join('>');
+    if (path.length <= MAX_SELECTOR) return path;
+    var bare = read(el, 'tagName').toLowerCase();
+    var at = sameTagIndex(el);
+    return at ? bare + ':nth-of-type(' + at + ')' : bare;
   };
 
   var clip = function (text) {
@@ -140,7 +173,7 @@
   };
 
   var tagOf = function (el) {
-    return el.tagName.toLowerCase();
+    return read(el, 'tagName').toLowerCase();
   };
 
   var isControl = function (el) {
@@ -153,23 +186,23 @@
   var unread = function (el) {
     var tag = tagOf(el);
     return isControl(el) || tag === 'script' || tag === 'style' || tag === 'template' ||
-      el.hasAttribute('data-secret') || SECRET_NAME.test((el.getAttribute('autocomplete') || '').toLowerCase());
+      hasAttr(el, 'data-secret') || SECRET_NAME.test((attr(el, 'autocomplete') || '').toLowerCase());
   };
 
   // Bounded like Hermes's textOf: a huge subtree costs a fixed number of nodes.
   var textOf = function (node) {
-    for (var up = node.parentElement; up; up = up.parentElement) {
+    for (var up = read(node, 'parentElement'); up; up = read(up, 'parentElement')) {
       if (unread(up)) return '';
     }
     var text = '';
     var budget = TEXT_NODES;
     var at = node;
     while (at && budget-- > 0 && text.length <= MAX_TEXT * 4) {
-      if (at.nodeType === 3) text += at.nodeValue || '';
-      var next = at.nodeType === 1 && unread(at) ? null : at.firstChild;
+      if (read(at, 'nodeType') === 3) text += read(at, 'nodeValue') || '';
+      var next = read(at, 'nodeType') === 1 && unread(at) ? null : read(at, 'firstChild');
       while (!next && at && at !== node) {
-        next = at.nextSibling;
-        if (!next) at = at.parentNode;
+        next = read(at, 'nextSibling');
+        if (!next) at = read(at, 'parentNode');
       }
       at = next;
     }
@@ -177,11 +210,11 @@
   };
 
   var labelOf = function (el) {
-    var aria = el.getAttribute('aria-label');
+    var aria = attr(el, 'aria-label');
     if (aria && aria.trim()) return clip(aria);
     var labels = el.labels;
     var label = labels && labels.length ? textOf(labels[0]) : '';
-    return label || clip(el.getAttribute('placeholder') || el.getAttribute('title') || '');
+    return label || clip(attr(el, 'placeholder') || attr(el, 'title') || '');
   };
 
   var post = function (message) {
@@ -281,7 +314,7 @@
 
   var draw = function () {
     pins.forEach(function (pin) {
-      place(pin.wrap, pin.el && pin.el.isConnected ? viewBox(pin.el) : shift(pin.rect, -1));
+      place(pin.wrap, pin.el && read(pin.el, 'isConnected') ? viewBox(pin.el) : shift(pin.rect, -1));
     });
   };
 
@@ -289,11 +322,11 @@
   // the same selector, else what the selector finds now. A selector clipped by the panel may
   // no longer parse; the pin then stays at its rect.
   var resolve = function (pin, previous) {
-    if (previous && previous.el && previous.el.isConnected) return previous.el;
+    if (previous && previous.el && read(previous.el, 'isConnected')) return previous.el;
     if (!pin.selector) return null;
     var picked = recent.get(pin.selector);
     recent.delete(pin.selector);
-    if (picked && picked.isConnected) return picked;
+    if (picked && read(picked, 'isConnected')) return picked;
     try {
       return document.querySelector(pin.selector);
     } catch (e) {
@@ -358,7 +391,7 @@
   };
 
   var pickable = function (target) {
-    return target && target.nodeType === 1 && target !== root && target !== document.body;
+    return target && read(target, 'nodeType') === 1 && target !== root && target !== document.body;
   };
 
   // Capture listeners on window, registered before any artifact script exists: they run first,

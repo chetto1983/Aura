@@ -1,13 +1,13 @@
 import { useEffect, useRef } from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../../i18n/i18n';
 import { PinList } from './PinList';
 import { PIN_CAPS } from './pinProtocol';
 import { usePins } from './usePins';
 
 // The list as the panel uses it: fed by usePins from picks the frame posts.
-function Harness() {
+function Harness({ onSend = vi.fn() }: { onSend?: () => void }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const { pins, setCommenting, setNote, remove } = usePins(frame);
   useEffect(() => {
@@ -16,7 +16,7 @@ function Harness() {
   return (
     <>
       <iframe ref={frame} title="artifact frame" />
-      <PinList pins={pins} onNote={setNote} onRemove={remove} />
+      <PinList pins={pins} onNote={setNote} onRemove={remove} onSend={onSend} />
     </>
   );
 }
@@ -51,7 +51,7 @@ describe('PinList', () => {
 
     expect(items().map((item) => item.textContent)).toEqual([
       '1h2 "Ordini"',
-      '2"Fatturato 12k"',
+      '2div "Fatturato 12k"',
       '3main>svg',
       '4Area 120×40',
     ]);
@@ -60,6 +60,34 @@ describe('PinList', () => {
     }
     expect(
       screen.getByRole<HTMLButtonElement>('button', { name: 'Send to the agent (4)' }).disabled,
+    ).toBe(false);
+  });
+
+  it('shows the tag before the text of a table cell, like a heading', () => {
+    render(<Harness />);
+    pickFromFrame({ selector: 'tr>td', tag: 'td', text: '1.240' });
+    expect(items()[0]?.textContent).toBe('1td "1.240"');
+  });
+
+  it('caps its height and scrolls, so the frame keeps the rest', () => {
+    render(<Harness />);
+    for (let i = 0; i < 5; i++) pickFromFrame({ tag: 'p', text: `p${String(i)}` });
+    const box = screen.getByRole('list').parentElement;
+    expect(box?.className).toContain('max-h-[40%]');
+    expect(box?.className).toContain('overflow-y-auto');
+  });
+
+  it('calls onSend, and offers nothing to send with no pins', () => {
+    const onSend = vi.fn();
+    const { unmount } = render(<Harness onSend={onSend} />);
+    pickFromFrame({ tag: 'p', text: 'one' });
+    fireEvent.click(screen.getByRole('button', { name: 'Send to the agent (1)' }));
+    expect(onSend).toHaveBeenCalledOnce();
+    unmount();
+
+    render(<PinList pins={[]} onNote={vi.fn()} onRemove={vi.fn()} onSend={onSend} />);
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Send to the agent (0)' }).disabled,
     ).toBe(true);
   });
 

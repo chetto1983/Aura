@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mediaQueryList } from '../test/mediaQuery';
 import { SIDE_PANEL_IDS, useSidePanel } from './useSidePanel';
 import { useSurfaceRestore } from './useSurfaceRestore';
@@ -31,12 +31,46 @@ function readStored(): unknown {
   return raw === null ? null : JSON.parse(raw);
 }
 
+const onDraft = vi.fn();
+
 function useSlot(conversationId = 'thread-1') {
   const surfaces = useSurfaceRestore();
-  return { surfaces, side: useSidePanel(surfaces, BASE_PANEL_IDS, conversationId) };
+  return { surfaces, side: useSidePanel(surfaces, BASE_PANEL_IDS, conversationId, onDraft) };
 }
 
 describe('useSidePanel', () => {
+  it('drafts to the composer and keeps the panel on a desktop', () => {
+    onDraft.mockClear();
+    const { result } = renderHook(() => useSlot());
+    act(() => {
+      result.current.side.open(ARTIFACT);
+    });
+    act(() => {
+      result.current.side.slot.draftToComposer('pins');
+    });
+    expect(onDraft).toHaveBeenCalledExactlyOnceWith('pins');
+    expect(result.current.side.tenant?.kind).toBe('artifact');
+  });
+
+  it('drafts to the composer and closes the drawer on a phone', async () => {
+    onDraft.mockClear();
+    desktop = false;
+    const { result } = renderHook(() => useSlot());
+    act(() => {
+      result.current.side.open(ARTIFACT);
+    });
+    await waitFor(() => {
+      expect(result.current.side.active).toBe(true);
+    });
+    act(() => {
+      result.current.side.slot.draftToComposer('pins');
+    });
+    expect(onDraft).toHaveBeenCalledExactlyOnceWith('pins');
+    await waitFor(() => {
+      expect(result.current.side.active).toBe(false);
+    });
+  });
+
   it('restores the saved mobile drawer after conversation hydration and honors explicit close', async () => {
     desktop = false;
     localStorage.setItem(
