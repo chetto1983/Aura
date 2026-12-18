@@ -31,6 +31,14 @@ func TestPostgresTextSafe(t *testing.T) {
 	if got := PostgresTextSafe("before\x00after"); got != "before[NUL]after" {
 		t.Fatalf("PostgresTextSafe(NUL) = %q", got)
 	}
+	// The bytes a search_files match in a binary file returned on the lab VM (2026-12-18):
+	// Postgres refused the tool turn and the whole turn ended with no answer.
+	if got := PostgresTextSafe("match: \xf3\x0b\x0b\x0b end"); got != "match: \uFFFD\x0b\x0b\x0b end" {
+		t.Fatalf("PostgresTextSafe(invalid UTF-8) = %q", got)
+	}
+	if got := PostgresTextSafe("città \xff\x00"); got != "città \uFFFD[NUL]" {
+		t.Fatalf("PostgresTextSafe(invalid UTF-8 and NUL) = %q", got)
+	}
 }
 
 func TestOptionalTextMapsEmptyToNull(t *testing.T) {

@@ -9,6 +9,7 @@ import (
 
 	"github.com/chetto1983/aura/internal/conversations"
 	"github.com/chetto1983/aura/internal/llm/openai_compat"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // ctxRecordingConv proves the write outlives the context that killed the round. The shared
@@ -130,6 +131,10 @@ func TestRecordInterruptedRoundNamesTheReasonWithoutTheUpstreamText(t *testing.T
 		StatusCode: 429, Body: `{"error":{"message":"Rate limit reached for requests"}}`})
 	badKey := fmt.Errorf("stream open: %w", &openai_compat.HTTPError{
 		StatusCode: 401, Body: `{"error":{"message":"Incorrect API key provided"}}`})
+	// The lab VM, 2026-12-18: a tool turn Postgres refused read "invalid", and the cockpit
+	// blamed the model provider for an error of Aura's own.
+	refusedTurn := fmt.Errorf("persist tool result turn search_files/toolu_1: %w", &pgconn.PgError{
+		Code: "22021", Message: `invalid byte sequence for encoding "UTF8": 0xf3 0x0b 0x0b 0x0b`})
 	for name, test := range map[string]struct {
 		cause  error
 		reason string
@@ -143,6 +148,7 @@ func TestRecordInterruptedRoundNamesTheReasonWithoutTheUpstreamText(t *testing.T
 		"unclassified":        {cause: errors.New("boom"), reason: "an internal error stopped it", code: conversations.InterruptedInternal},
 		"refused":             {cause: errors.New("401 unauthorized"), reason: "the model provider refused the request", code: conversations.InterruptedPermission},
 		"rejected":            {cause: errors.New("invalid request body"), reason: "the model provider rejected the request", code: conversations.InterruptedInvalid},
+		"database refused":    {cause: refusedTurn, reason: "an internal error stopped it", code: conversations.InterruptedInternal},
 	} {
 		t.Run(name, func(t *testing.T) {
 			runner, conv, tracker := interruptedFixture(t)

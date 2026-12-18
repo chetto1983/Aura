@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/llm"
@@ -216,6 +217,18 @@ func TestAppendTurnWrites_PostgresTextSafeContent(t *testing.T) {
 	}
 	if !strings.Contains(turn.Content.String, "[NUL]") {
 		t.Fatalf("turn content missing replacement marker: %q", turn.Content.String)
+	}
+	binary, _, err := s.appendTurnWrites(AppendTurnParams{
+		ConversationID: "00000000-0000-0000-0000-000000000001",
+		Seq:            2,
+		Role:           llm.RoleTool,
+		Content:        "match: \xf3\x0b\x0b\x0b",
+	})
+	if err != nil {
+		t.Fatalf("appendTurnWrites: %v", err)
+	}
+	if !utf8.ValidString(binary.Content.String) {
+		t.Fatalf("a tool turn read from a binary file is stored as invalid UTF-8: %q", binary.Content.String)
 	}
 }
 

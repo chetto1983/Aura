@@ -25,8 +25,10 @@ func OptionalText(value string) pgtype.Text {
 	return pgtype.Text{String: value, Valid: value != ""}
 }
 
-// PostgresTextSafe replaces NUL, which PostgreSQL text cannot store.
+// PostgresTextSafe replaces what PostgreSQL text cannot store: NUL, and bytes that are not
+// UTF-8 (SQLSTATE 22021), which a tool reading a binary file returns.
 func PostgresTextSafe(value string) string {
+	value = strings.ToValidUTF8(value, "\uFFFD")
 	if !strings.ContainsRune(value, '\x00') {
 		return value
 	}

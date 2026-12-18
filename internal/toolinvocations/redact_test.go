@@ -3,6 +3,7 @@ package toolinvocations
 import (
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/chetto1983/aura/internal/redact"
 )
@@ -124,6 +125,9 @@ func TestRedactForLedger_PostgresTextSafe(t *testing.T) {
 	}
 	if !strings.Contains(got, "[NUL]") {
 		t.Fatalf("ledger value missing replacement marker: %q", got)
+	}
+	if got := RedactForLedger("match: \xf3\x0b\x0b\x0b", ArgsRawCapBytes); !utf8.ValidString(got) {
+		t.Fatalf("ledger value read from a binary file is invalid UTF-8: %q", got)
 	}
 }
 

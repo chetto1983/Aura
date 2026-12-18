@@ -11,6 +11,7 @@ import (
 	"github.com/chetto1983/aura/internal/llm"
 	"github.com/chetto1983/aura/internal/obs"
 	"github.com/chetto1983/aura/internal/redact"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // interruptedRoundFormat is what the model reads where the answer should have been.
@@ -31,8 +32,13 @@ func (r *Runner) BeginShutdown() { r.stopping.Store(true) }
 // ShuttingDown reports whether BeginShutdown ran.
 func (r *Runner) ShuttingDown() bool { return r.stopping.Load() }
 
-// interruptionReason maps the bounded error class to the reason code the turn records.
+// interruptionReason maps the bounded error class to the reason code the turn records. A
+// database error is Aura's own, whatever words it carries: Postgres's "invalid byte
+// sequence" once read as the model provider rejecting the request.
 func interruptionReason(cause error) conversations.InterruptedReason {
+	if _, ok := errors.AsType[*pgconn.PgError](cause); ok {
+		return conversations.InterruptedInternal
+	}
 	switch obs.ErrorClass(cause) {
 	case "canceled":
 		return conversations.InterruptedStopped
