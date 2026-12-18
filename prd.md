@@ -3409,6 +3409,16 @@ opaque-origin iframe; source highlighting never executes artifact markup.
 
   Deliveries made before this change carry no box path and stay artifacts of their own. Nothing groups by content, so an agent that delivers a change under a new name starts a new artifact.
 
+**A pin on the artifact reaches the agent as text it can act on, measured 2026-12-18.**
+- **What was measured.** On the lab VM (`docs/superpowers/verification/2026-12-17-chat-side-panel-pins.md`, Task 2):
+  - In comment mode, the newest version's panel frame takes picks from a script injected only under `?annotate=1`.
+  - "Invia all'agente" writes the pins into the composer as English text: the file, the version, the delivered box path, and for each pin its target, CSS selector and the operator's note.
+  - Three rounds on a real dashboard: a title half the size, a KPI number in green, a legend under the returns chart. Each produced a new version. Each changed the pinned element as asked, and nothing else in a fingerprint of 455 elements (tag, text, font size, color, size). Score 3/3.
+- **What this does not show.**
+  - It does not show that pins beat a plain description on every artifact. Free-text feedback stays, and nothing is gated on pins.
+  - The fingerprint ignores backgrounds, borders, the inside of an svg and elements with no text of their own.
+  - The measurement compared one viewport width only, and did not send several pins in one message live.
+
 The multi-track video editor is one dense full-screen workspace, not a preview,
 inspector and timeline stacked as unrelated blocks. Measured 2026-09-21 against the
 live Clideo editor at 1,920 x 945 and 1,100 x 599: a 54--58 px project bar spans the

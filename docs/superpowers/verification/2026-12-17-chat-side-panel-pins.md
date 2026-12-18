@@ -34,3 +34,51 @@ Plan: `docs/superpowers/plans/2026-12-17-chat-side-panel-pins.md`. Spec: `docs/s
 - Dragging the scrollbar in comment mode.
 - The 390 px drawer.
 - A CSP violation report. Chrome does not list its own CSP messages to the extension; the evidence is that the picker worked.
+
+## Task 2: "Invia all'agente" and the agent fixes what was pinned (2026-12-18)
+
+**Build under test.** `aura:lab-ccec8ecc8`, put on the lab VM with `scripts/lab_vm_deploy.sh aura` and no push. It carries ccec8ecc8.
+
+**Driver.** The operator's Chrome through Claude in Chrome, at 1568 px, in the same conversation and on the same dashboard as Task 1, starting from v2 (asset 7c3fb450).
+
+**How each round was scored.** Each round has three checks:
+- a new version appears in the panel;
+- the pinned element changed as asked;
+- nothing else changed.
+
+The second and third checks come from the render documents of the version before and the version after, each opened in its own tab. A script takes a fingerprint of every element that has its own text, and of every `svg`, `canvas` and `table`: tag, text, font size, color, width and height. It then lists the entries found in only one of the two versions. The pin's selector is also run against the new version.
+
+**Round 1's packed text**, read from the composer before sending:
+
+```
+Pinned comments on magazzino-dashboard.html, version 2 of 2.
+Delivered file: /workspace/artifacts/magazzino-dashboard.html. Change its source, rebuild, and send_file the same path.
+
+Comment 1
+Target: <h1> "Magazzino Nord"
+Selector: div.min-h-screen.bg-\[\#efece4\]>header.border-b-4.border-\[\#1c1b19\]>div.max-w-6xl.mx-auto>div>h1.text-3xl.sm\:text-4xl
+Note: [aura-misura] rendilo più piccolo, circa metà dell'altezza attuale
+```
+
+| Round | Pin and note | Versions | New version | Pinned element changed | Nothing else changed | Score |
+|---|---|---|---|---|---|---|
+| 1 | `<h1> "Magazzino Nord"`: "rendilo più piccolo, circa metà dell'altezza attuale" | v2 (7c3fb450) → v3 (7c6ba05a) | yes | font 36 → 18 px, block 40 → 28 px tall | 453 of 455 entries identical. The other one is the subtitle `p` above it: its width went 361 → 226 because it shares the title's box. Its font and color are unchanged | PASS |
+| 2 | `<span> "12.934"`: "coloralo in verde" | v3 → v4 (abf3c802) | yes | color rgb(28,27,25) → rgb(4,120,87), size unchanged | 454 of 455 entries identical. The selector resolves to the green span in v4 | PASS |
+| 3 | `<svg>` of the returns chart: "aggiungi una legenda sotto questo grafico" | v4 → v5 (56d2ee93) | yes | two legend `li` ("Resi di oggi", "Resi dei giorni precedenti") added inside the returns card, at top 266 px, under the svg's bottom edge at 262 px | All 455 entries of v4 are still in v5. No other card has a legend. The selector still resolves | PASS |
+
+**Score: 3/3.**
+
+**Also checked.**
+- Each "Invia all'agente" left 0 pins in the list and `aria-pressed=false` on "Commenta".
+- Round 3's pin was a click on the chart's empty space. The picker took the `svg` itself, not a bar.
+
+**Found live.**
+- **The bubble formats the message.** The sent message's bubble renders the packed text as markdown: `<h1>` and `<svg>` disappear from the Target line, and the selector loses its backslashes. The agent receives the raw text, as round 1 shows.
+- **A missed "Commenta" click.** On the first try of round 2, a click on "Commenta" made right after switching back from the measurement tab did not register. The second click did.
+- **The text-less pick, minor (b) of the Task 2 review.** For the svg pin, the list row shows the selector while the packed text says `<svg>`.
+
+**What the measurement does not prove.** These are the spec's limits, plus the fingerprint's.
+- Three pins on one dashboard do not show that pins beat a plain description on every artifact. They show that the agent finds and fixes a pinned element from the packed text. Free-text feedback stays available, and nothing is gated on pins.
+- The fingerprint ignores elements with no text of their own, apart from `svg`, `canvas` and `table`. It also ignores backgrounds, borders and the inside of an svg. A change there would not show.
+- Only one width, the measurement tab's, was compared. The agent says round 3 was also checked on mobile, but the 390 px drawer was not driven.
+- Several pins in one message were not sent live. The unit tests cover their packing.
