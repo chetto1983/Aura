@@ -356,14 +356,15 @@ export function ExternalStoreChat({
   });
 
   const threadApprovals = useThreadApprovals(threadId, resumeRun, dispatchApprovalFocus);
+  const messageDrafts = useThreadMessageDrafts(threadId, isRunning, resumeRun);
   usePublishChatActivity({
     threadId,
     running: isRunning,
-    approvalPending: threadApprovals.isPending,
+    // A draft awaiting review locks the composer as an approval does, so it is one.
+    approvalPending: threadApprovals.isPending || messageDrafts.isPending,
     questionPending: elicitations.items.some(isPendingQuestion),
     lastTurnFailed: endsInError(messages),
   });
-  const messageDrafts = useThreadMessageDrafts(threadId, isRunning, resumeRun);
   const requestApprovalFocus = useApprovalFocus(
     threadId,
     threadApprovals.isPending,

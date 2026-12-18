@@ -62,7 +62,10 @@ export function useRunBeat(threadId: string, running: boolean, failed: boolean):
   // Adjusted during render, not in an effect (react.dev, "Adjusting some state when a prop
   // changes"). `failed` is read only at the end of a run: the messages that decide it change
   // after the end too (a history refresh), and must not rewrite the beat already shown.
-  if (running && (!track.running || track.runThread !== threadId)) {
+  // A run belongs to the thread it started in. The one exception is a new chat, whose thread
+  // the server names mid-run (''); any other thread change means the operator left the run.
+  const adopts = track.runThread === '' && threadId !== '';
+  if (running && (!track.running || adopts)) {
     setTrack({ running, runThread: threadId, beat: null });
   } else if (!running && track.running) {
     const endedHere = track.runThread === threadId;

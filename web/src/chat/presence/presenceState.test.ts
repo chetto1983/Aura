@@ -124,4 +124,20 @@ describe('useRunBeat', () => {
     hook.rerender({ threadId: 't2', running: false, failed: false });
     expect(hook.result.current).toBeNull();
   });
+
+  it('has no beat when the chat publishes the left run under the new thread for one commit', () => {
+    // ExternalStoreChat aborts the old run in an effect, so the first commit of the new thread
+    // still says running.
+    const hook = mount('t1', true);
+    hook.rerender({ threadId: 't2', running: true, failed: false });
+    hook.rerender({ threadId: 't2', running: false, failed: false });
+    expect(hook.result.current).toBeNull();
+  });
+
+  it('beats for a new chat once the server names its thread', () => {
+    const hook = mount('', true);
+    hook.rerender({ threadId: 't1', running: true, failed: false });
+    hook.rerender({ threadId: 't1', running: false, failed: false });
+    expect(hook.result.current).toBe('success');
+  });
 });

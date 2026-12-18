@@ -71,6 +71,20 @@ describe('AgentPresence', () => {
     expect(screen.getByRole('status').contains(elapsed)).toBe(false);
   });
 
+  it('keeps counting the run through a question it asks', () => {
+    const { rerender } = render(view({ running: true }));
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+    rerender(view({ running: true, questionPending: true }));
+    expect(screen.queryByTestId('presence-elapsed')).toBeNull();
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    rerender(view({ running: true }));
+    expect(screen.getByTestId('presence-elapsed').textContent).toMatch(/5/);
+  });
+
   it.each<[string, Partial<ChatActivity>, string, string]>([
     ['an approval', { approvalPending: true }, 'awaiting-approval', 'Waiting for your approval'],
     [

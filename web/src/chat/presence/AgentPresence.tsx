@@ -33,10 +33,12 @@ function lineKey(state: PresenceState) {
   }
 }
 
-function Elapsed() {
+/** Mounted for the whole run, so a question or a wait inside it does not restart the count. */
+function Elapsed({ shown }: { readonly shown: boolean }) {
   const { i18n, t } = useTranslation();
   const [startedAt] = useState(() => Date.now());
   const now = useNow(1000);
+  if (!shown) return null;
   const wholeSeconds = Math.floor((now - startedAt) / 1000) * 1000;
   return (
     <span
@@ -55,11 +57,12 @@ export function AgentPresence() {
   const { workers, statuses } = useWatchWorker();
   const beat = useRunBeat(activity.threadId, activity.running, activity.lastTurnFailed);
   const workerStatuses = workers.map((worker) => liveWorkerStatus(worker, statuses));
+  const workerRunning = workerStatuses.includes('running');
   const state = derivePresenceState({
     running: activity.running,
     approvalPending: activity.approvalPending,
     questionPending: activity.questionPending,
-    workerRunning: workerStatuses.includes('running'),
+    workerRunning,
     workerAsking: workerStatuses.includes('needs_user_input'),
     workerQueued: workerStatuses.includes('queued'),
     beat,
@@ -79,7 +82,7 @@ export function AgentPresence() {
           <span role="status" className="truncate">
             {t(lineKey(state))}
           </span>
-          {state === 'working' ? <Elapsed /> : null}
+          {activity.running || workerRunning ? <Elapsed shown={state === 'working'} /> : null}
         </span>
       </span>
     </div>
