@@ -35,6 +35,7 @@ type Store struct {
 
 	mu      sync.Mutex
 	ensured map[string]schemaState
+	quietAt map[string]quietRecord
 }
 
 // schemaState is how far an identity's database has been prepared: schemaComplete once the
@@ -51,7 +52,8 @@ const (
 // New builds a Store over the tenant resolver. It performs no I/O.
 func New(tenants arcadedb.TenantClientResolver) *Store {
 	return &Store{tenants: tenants, now: func() time.Time { return time.Now().UTC() },
-		searches: newSearchMemory(searchMemoryTTL, searchMemoryMaxKeys), ensured: map[string]schemaState{}}
+		searches: newSearchMemory(searchMemoryTTL, searchMemoryMaxKeys), ensured: map[string]schemaState{},
+		quietAt: map[string]quietRecord{}}
 }
 
 // client resolves the identity's database and prepares it: the types once, then the triggers,

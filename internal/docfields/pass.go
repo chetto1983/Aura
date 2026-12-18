@@ -171,20 +171,39 @@ func (s *Store) RunPass(ctx context.Context, identityID string) (PassResult, err
 	return result, errors.Join(err, completeErr)
 }
 
+// suggestDue skips its due read while the library's signature has not moved since a pass left
+// nothing due (pass_gate.go). A signature that cannot be read costs the due read, never a document.
 func (s *Store) suggestDue(ctx context.Context, identityID string, c *arcadedb.Client) (PassResult, error) {
-	docs, err := documentsDue(ctx, c, passBatch)
+	sig, sigErr := readLibrarySignature(ctx, c)
+	if sigErr != nil {
+		sigErr = fmt.Errorf("read the library signature: %w", sigErr)
+	} else if s.quiet(identityID, sig) {
+		return PassResult{}, nil
+	}
+	result, docs, err := s.suggestRead(ctx, identityID, c)
+	if sigErr == nil && err == nil && len(docs) < passBatch {
+		s.recordQuiet(identityID, sig)
+	} else {
+		s.forgetQuiet(identityID)
+	}
+	return result, errors.Join(err, sigErr)
+}
+
+// suggestRead reads the due documents, suggests their values and marks them read.
+func (s *Store) suggestRead(ctx context.Context, identityID string, c *arcadedb.Client) (PassResult, []DocumentText, error) {
+	docs, err := readDocumentsDue(ctx, c, passBatch)
 	if err != nil || len(docs) == 0 {
-		return PassResult{}, err
+		return PassResult{}, docs, err
 	}
 	lists, err := s.passLists(ctx, identityID)
 	if err != nil {
-		return PassResult{}, err
+		return PassResult{}, docs, err
 	}
 	result, err := s.suggestAll(ctx, identityID, docs, lists)
 	if err != nil {
-		return result, err
+		return result, docs, err
 	}
-	return result, markPassed(ctx, c, docs)
+	return result, docs, markPassed(ctx, c, docs)
 }
 
 // RunRule runs one label's rule over every indexed document: what saving a rule does.
