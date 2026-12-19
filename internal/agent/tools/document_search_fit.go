@@ -32,3 +32,17 @@ func marshalFitted(result documentSearchResult, previewCap int) ([]byte, error) 
 	}
 	return out, nil
 }
+
+// documentSearchResultCap is the most a ranked search shows the model. Measured 2026-12-18 on the
+// lab VM: fitted to the 30,000-character preview cap a search kept 26,088 characters at the
+// median, and the fifteen searches of one question filled 226k of a 400k window (prd.md §11).
+const documentSearchResultCap = 12000
+
+// searchFitCap is the size a ranked search fits to: the smaller of the call's preview cap and
+// documentSearchResultCap. A call with no preview cap fits nothing, as before.
+func searchFitCap(previewCap int) int {
+	if previewCap <= 0 {
+		return 0
+	}
+	return min(previewCap, documentSearchResultCap)
+}

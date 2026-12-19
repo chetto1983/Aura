@@ -116,6 +116,39 @@ func TestDocumentSearchFitsTheCap(t *testing.T) {
 		}
 	})
 
+	// Measured 2026-12-18: a search kept 26,088 characters at the median under the 30,000 cap, and
+	// fifteen of them filled 226k of the window. A search now fits 12,000.
+	t.Run("a search fits 12,000 characters under a 30,000 preview", func(t *testing.T) {
+		t.Parallel()
+		result, out := runFitted(t, rankedDocuments(5, 3600), `{"query":"x"}`, 30000)
+		body, _, _ := strings.Cut(result.Preview, "\n\n"+retainedFooterMarker)
+		if result.Truncated || len(body) > documentSearchResultCap {
+			t.Fatalf("truncated %v, body %d characters", result.Truncated, len(body))
+		}
+		kept := ids(out.Documents)
+		if len(kept) == 0 || len(kept) == 5 || kept[0] != "doc_1" {
+			t.Fatalf("kept %v", kept)
+		}
+		var omitted []string
+		for _, doc := range out.Omitted {
+			omitted = append(omitted, doc.DocumentID)
+		}
+		if !slices.Equal(append(kept, omitted...), []string{"doc_1", "doc_2", "doc_3", "doc_4", "doc_5"}) {
+			t.Fatalf("kept %v then omitted %v, want rank order", kept, omitted)
+		}
+	})
+
+	t.Run("a top document over 12,000 is kept whole", func(t *testing.T) {
+		t.Parallel()
+		result, out := runFitted(t, rankedDocuments(3, 15000), `{"query":"x"}`, 30000)
+		if result.Truncated || !slices.Equal(ids(out.Documents), []string{"doc_1"}) {
+			t.Fatalf("truncated %v, kept %v", result.Truncated, ids(out.Documents))
+		}
+		if len(out.Omitted) != 2 || out.Omitted[0].DocumentID != "doc_2" || out.Omitted[1].DocumentID != "doc_3" {
+			t.Fatalf("omitted %+v", out.Omitted)
+		}
+	})
+
 	t.Run("a listing pages with next_offset and is never fitted", func(t *testing.T) {
 		t.Parallel()
 		result, _ := runFitted(t, nil, `{}`, 10000)
@@ -142,6 +175,17 @@ func TestDocumentSearchTakesANameAsAList(t *testing.T) {
 	for _, raw := range []string{`{"query":"x","type":7}`, `{"query":"x","tags":{"a":1}}`, `{"query":"x","tags":[1]}`} {
 		if _, err := tool.Execute(toolTestContext(t), json.RawMessage(raw)); err == nil {
 			t.Errorf("args %s: accepted", raw)
+		}
+	}
+}
+
+func TestSearchFitCap(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ previewCap, want int }{
+		{0, 0}, {-1, 0}, {30000, 12000}, {12000, 12000}, {8000, 8000},
+	} {
+		if got := searchFitCap(tc.previewCap); got != tc.want {
+			t.Errorf("searchFitCap(%d) = %d, want %d", tc.previewCap, got, tc.want)
 		}
 	}
 }

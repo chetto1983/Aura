@@ -100,7 +100,7 @@ func (t *DocumentSearch) Spec() Spec {
 			"document's similarity to the question, and 0 for a document that only an exact term admitted: " +
 			"its exact evidence carries the term's match score, and its place in the list, not its score, " +
 			"says it answers first. " +
-			"When the documents do not all fit in one result, the lowest-ranked ones are named in " +
+			"A ranked search shows whole documents up to about 12,000 characters; the lowest-ranked ones past that are named in " +
 			"omitted_documents, with id, title and score, and their text is not shown: to read them, search " +
 			"again with the same query and document_ids set to those ids. A larger limit only adds names " +
 			"there. " +
@@ -139,7 +139,7 @@ func (t *DocumentSearch) Spec() Spec {
   "type": "object",
   "properties": {
     "query": {"type": "string", "minLength": 1, "description": "Natural-language question, fact, topic, or filename; quote a name that must appear verbatim. Omit it to list the documents the filters admit, or the whole library."},
-    "limit": {"type": "integer", "minimum": 1, "maximum": 50, "description": "Maximum documents to return. Default 5 for a search, 8 for a listing."},
+    "limit": {"type": "integer", "minimum": 1, "maximum": 50, "description": "Maximum documents to return. Default 5 for a search, 8 for a listing. A search shows whole documents up to about 12,000 characters and names the rest in omitted_documents."},
     "document_ids": {"type": "array", "maxItems": 100, "items": {"type": "string", "minLength": 1}, "description": "Optional owner-scoped document ids: narrow a search, or with no query list those documents."},
     "note": {"type": "string", "minLength": 1, "maxLength": 1000, "description": "Words or a phrase to find in the operator's notes on documents, e.g. pagata. With no query it lists the noted documents; with a query it ranks only them."},
     "offset": {"type": "integer", "minimum": 0, "description": "Listing only (no query): skip this many documents; next_offset says where the next page starts."},
@@ -209,7 +209,7 @@ func (t *DocumentSearch) Execute(ctx context.Context, raw json.RawMessage) (Tool
 	if err != nil {
 		return ToolResult{}, fmt.Errorf("document_search: %w", err)
 	}
-	fitTo := PreviewCap(ctx)
+	fitTo := searchFitCap(PreviewCap(ctx))
 	if listing {
 		fitTo = 0 // a listing pages with next_offset
 	}
