@@ -296,6 +296,61 @@ test.describe('Phase 26 — typed displays (desktop + mobile)', () => {
     await expect(swarmCard.getByPlaceholder(/message|reply/i)).toHaveCount(0);
   });
 
+  test('a long agent activity scrolls inside its list, never the whole pane', async ({ page }) => {
+    // Measured 2026-12-19 on the lab VM: a worker's 20 tool rows made the pane 1,176 px tall in a
+    // 737 px panel, so a wheel at the list's end scrolled the header away and left the bottom empty.
+    const sse = (frames: readonly Record<string, unknown>[]) =>
+      `retry: 600000\n${frames.map((f) => `data: ${JSON.stringify(f)}\n\n`).join('')}`;
+    const activity = Array.from({ length: 20 }, (_, i) => {
+      const id = `w-call-${String(i)}`;
+      return [
+        { type: 'TOOL_CALL_START', toolCallId: id, toolCallName: 'document_search' },
+        { type: 'TOOL_CALL_ARGS', toolCallId: id, delta: `{"query":"query ${String(i)}"}` },
+        { type: 'TOOL_CALL_END', toolCallId: id },
+        { type: 'TOOL_CALL_RESULT', toolCallId: id, content: `result ${String(i)}` },
+      ];
+    }).flat();
+    const status = {
+      type: 'CUSTOM',
+      name: 'aura.swarm.worker',
+      value: {
+        child_id: 'child-aaa',
+        status: 'running',
+        last_event_at: '2026-12-19T14:02:00Z',
+        events: activity.length,
+        duration_sec: 40,
+        goal: 'find the registry',
+        can_steer: true,
+        can_cancel: true,
+      },
+    };
+    await page.route('**/swarm/events*', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'text/event-stream',
+        body: route.request().url().includes('child=') ? sse(activity) : sse([status]),
+      }),
+    );
+    const display = {
+      type: 'swarm_report',
+      tool_call_id: 'call-1',
+      swarm: [{ goal_index: 0, child_id: 'child-aaa', status: 'running', summary: 'working' }],
+    };
+    await openWith(page, 'Worker busy.', display, 'swarm_spawn');
+
+    await page.getByRole('button', { name: 'Open activity' }).click();
+    const pane = page.locator('section', {
+      has: page.getByRole('heading', { name: 'Agent activity' }),
+    });
+    await expect(pane.getByText('query 19')).toBeAttached({ timeout: 15000 });
+    const [paneHeight, panelHeight, panelScroll] = await pane.evaluate((section) => {
+      const panel = section.closest('aside')?.parentElement ?? section;
+      return [section.scrollHeight, panel.clientHeight, panel.scrollHeight];
+    });
+    expect(paneHeight).toBeLessThanOrEqual(panelHeight);
+    expect(panelScroll).toBeLessThanOrEqual(panelHeight);
+  });
+
   test("a phone toolbar keeps Aura's face and state whole beside a busy team", async ({ page }) => {
     // Measured 2026-12-18: the team button's label pushed the presence to 18 px at 320 px, its
     // face under the button and its state line at 0 px.

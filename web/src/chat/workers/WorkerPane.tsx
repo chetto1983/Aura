@@ -243,7 +243,9 @@ export function WorkerPane({ conversationId, childId, onClose }: WorkerPaneProps
             messages={readonlyMessages}
           >
             <ThreadPrimitive.Root className="relative flex min-h-0 flex-1 flex-col">
-              <ThreadPrimitive.Viewport className="min-h-0 flex-1 space-y-3 overflow-y-auto py-1">
+              {/* relative: the rows' sr-only labels are absolute, and without it they were placed
+                  against the Root, past the list's clip, and stretched the pane (2026-12-19). */}
+              <ThreadPrimitive.Viewport className="relative min-h-0 flex-1 space-y-3 overflow-y-auto py-1">
                 {current.failed ? (
                   <p role="alert" className="px-1 py-4 text-sm text-danger">
                     {t('swarm.pane.error')}
