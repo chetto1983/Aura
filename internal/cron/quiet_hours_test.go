@@ -128,7 +128,7 @@ func TestQuietWindowFollowsThePersonsZoneAcrossDST(t *testing.T) {
 }
 
 // The window is read on the person's Profile zone, never on the zone of the task that sent the
-// notice (operator, 2026-12-19): a task scheduled on New York's clock still waits for Rome's
+// notice (operator's ruling): a task scheduled on New York's clock still waits for Rome's
 // morning, and saving the window moves held notices on the same zone.
 func TestQuietHoursAreOnThePersonsZoneNotTheTasks(t *testing.T) {
 	t.Parallel()
