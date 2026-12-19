@@ -3346,6 +3346,23 @@ What this does not establish:
   measures how often it searches them;
 - the answers' accuracy: the same rerun grades them against the 2026-12-16 answers.
 
+**2026-12-19, a document search fits 12,000 characters, measured.** On 2026-12-18 three
+attempts on the lab VM to send long library research to a worker did not move the model
+(claude-sonnet-5-5): the tool descriptions, the system prompt and an always-loaded `swarm_spawn`
+each left qst_0489 to run 15-31 searches in its own context, 226k-317k of the 400k window and
+$0.79-1.18 for one question. The 52 `document_search` results of those runs had a median of
+26,088 characters (p90 29,391): the fit kept them just under the 30,000 cap, 4.6 documents shown
+and 2.6 omitted a search. Passage text was 75% of a result, a passage 3,600 characters at the
+median (p90 6,950); per-document metadata 19%, the top-level fields 5%. A ranked search now fits
+the smaller of the preview cap and 12,000 characters, with the same fit: whole documents from the
+top, the rest named in `omitted_documents`. A single document over 12,000 is kept whole, and the
+preview cap still cuts one past 30,000. A listing is unchanged
+(`docs/superpowers/specs/2026-12-19-document-search-lighter-results-design.md`).
+
+What this does not establish:
+- answer quality at the smaller size beyond the three questions the VM run checks;
+- the right size for a library whose documents are not one passage each, as most ERB ones are.
+
 **Live ingest from recorded changes, 2026-12-17.** The ingest no longer lists the bucket every
 minute. Every write Aura makes to an identity's bucket leaves a row in `aura.object_changes`
 (migration 0174, one Postgres transaction per write, NOTIFY `aura_object_changes`), and the
