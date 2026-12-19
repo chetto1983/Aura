@@ -363,7 +363,8 @@ func TestPrompt_LongResearchGoesToOneWorker(t *testing.T) {
 		"goes to ONE worker through swarm_spawn",
 		"only its report enters this conversation",
 		"One or two lookups: do them yourself.",
-		"When a note says this is your fourth search, decide again.",
+		"When an <aura_note> says this is your fourth search, hand the rest to one worker as it says.",
+		"Aura itself may also append an <aura_note nonce=\"...\"> tag to your own tool results.",
 	} {
 		if !strings.Contains(SystemPrompt, needle) {
 			t.Errorf("the delegation doctrine no longer sends long research to a worker: missing %q", needle)

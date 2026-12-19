@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -14,7 +15,10 @@ import (
 	"github.com/chetto1983/aura/internal/llm"
 )
 
-const researchNoteNeedle = "[Aura note: this is your fourth search in this turn."
+const researchNoteNeedle = "This is your fourth search in this turn."
+
+// noteTag matches the runtime's nonce-marked note, the channel <steer_channel> declares.
+var noteTag = regexp.MustCompile(`(?s)\n<aura_note nonce="[0-9a-f]{16}">This is your fourth search in this turn\..*</aura_note>\z`)
 
 // namedTool stands in for document_search, web_search and swarm_spawn: only the name matters here.
 type namedTool struct{ name string }
@@ -77,9 +81,12 @@ func runResearch(t *testing.T, reg *tools.Registry, hooks *agent.HookManager, ba
 			continue
 		}
 		if strings.Contains(m.Content, researchNoteNeedle) {
+			if !noteTag.MatchString(m.Content) || strings.Contains(m.Content, "ignore") {
+				t.Fatalf("the note on %s is not one nonce-marked aura_note at the end, without an opt-out: %q", m.ToolCallID, m.Content)
+			}
 			noted = append(noted, m.ToolCallID)
 		}
-		if shown := agent.PlainToolOutput(m.Content); strings.Contains(shown, researchNoteNeedle) || strings.Contains(shown, "<tool_output") {
+		if shown := agent.PlainToolOutput(m.Content); strings.Contains(shown, researchNoteNeedle) || strings.Contains(shown, "<tool_output") || strings.Contains(shown, "<aura_note") {
 			t.Fatalf("a reopened card for %s shows %q, want the tool's own output", m.ToolCallID, shown)
 		}
 	}

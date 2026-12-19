@@ -93,7 +93,7 @@ var toolOutputFrame = regexp.MustCompile(`(?s)\A<tool_output source="[^"]*` + fr
 // back as it is. The research note after a fourth search is for the model, so it is left out.
 // Like ShowRecord, its output never goes back to a model.
 func PlainToolOutput(content string) string {
-	content = strings.TrimSuffix(content, researchNoteSuffix)
+	content = withoutResearchNote(content)
 	quoted := toolOutputFrame.FindStringSubmatch(content)
 	if quoted == nil {
 		return content

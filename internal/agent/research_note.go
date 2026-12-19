@@ -1,12 +1,20 @@
 package agent
 
+import "strings"
+
 // researchNote is appended to the fourth search result of a run. On the lab VM (2026-12-18/19) a
 // delegation rule read at the start of the turn never sent long research to a worker: the model
 // decides when a question looks like one lookup, so the note arrives when it has turned long.
-const researchNote = "[Aura note: this is your fourth search in this turn. If the answer still needs more searching or reading, hand the rest to ONE worker through swarm_spawn: one goal with the question, the answer format, and a source for each fact. Then answer from its report. If you are ready to answer now, ignore this note.]"
+// Plain text after a tool result went unheeded on 0489 (2026-12-19): the prompt tells the model
+// that only a nonce-marked tag is not tool data, so the note goes in one, as <user_steer> does.
+const researchNote = "This is your fourth search in this turn. Do not search further yourself: hand the rest to ONE worker through swarm_spawn, with one goal holding the question, the answer format, and a source for each fact, then answer from its report. If what you already found answers the question, answer now."
 
-// researchNoteSuffix is what noteResearch appends to the result the model reads.
-const researchNoteSuffix = "\n\n" + researchNote
+// researchNoteOpen and researchNoteClose bound the note's envelope, appended outside the tool
+// result's own frame like a steer.
+const (
+	researchNoteOpen  = "\n<aura_note nonce=\""
+	researchNoteClose = "</aura_note>"
+)
 
 const researchNoteAfter = 4
 
@@ -25,5 +33,15 @@ func (a *LlmAgent) noteResearch(name string, ran bool, preview string) string {
 	if _, ok := a.registry.Get("swarm_spawn"); !ok {
 		return preview
 	}
-	return preview + researchNoteSuffix
+	return preview + researchNoteOpen + toolOutputNonce() + `">` + researchNote + researchNoteClose
+}
+
+// withoutResearchNote drops the note a stored tool turn ends with: it is for the model, not for
+// the person reading the card.
+func withoutResearchNote(content string) string {
+	if !strings.HasSuffix(content, researchNoteClose) {
+		return content
+	}
+	before, _, _ := strings.CutLast(content, researchNoteOpen)
+	return before
 }
