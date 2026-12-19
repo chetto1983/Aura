@@ -94,7 +94,8 @@ func TestGathererCachesAFailedSentSearch(t *testing.T) {
 			t.Fatal("a failing Sent search must be an error")
 		}
 	}
-	if counter.calls["search_messages"] != 1 {
+	// One search, made once more after its failure (call), and never again for the other mails.
+	if counter.calls["search_messages"] != 2 {
 		t.Fatalf("calls %v", counter.calls)
 	}
 }

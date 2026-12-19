@@ -19,6 +19,10 @@ const (
 	// tagRetryAfter is when a tag pass that failed is tried again: not at the next tick, which would
 	// re-read two months of mail every five minutes while Gofer is down.
 	tagRetryAfter = time.Hour
+	// failsToStop is how many decision calls in a row may fail before the tick asks no more. One is
+	// not enough: a route that rejects one mail, or one 502, would hold every mail after it for a
+	// tick. Two in a row is the route, at two calls a tick while it is down (24 an hour).
+	failsToStop = 2
 )
 
 // tagPassBudget is the time the day's tag pass has inside the tick's own: it reads the mail of
@@ -156,7 +160,8 @@ func (w *Watch) accountAlarms(ctx context.Context, identityID string, now time.T
 func (m *model) failing() bool { return m != nil && m.failures > 0 && m.answered == 0 }
 
 // answer asks the route and counts what came back. A call that fails on a run that has ended is not
-// the model's failure; one whose answer is not a probability is, by its class "malformed".
+// the model's failure; one whose answer is not a probability is, by its class "malformed", but it
+// shows the route answering, so it breaks a streak rather than adding to it.
 func (m *model) answer(ctx context.Context, state string, q decide.Question) (float64, error) {
 	got, err := m.decide(ctx, state, q)
 	class := ""
@@ -164,6 +169,7 @@ func (m *model) answer(ctx context.Context, state string, q decide.Question) (fl
 		class = decide.ErrorClass(err)
 	} else if p, perr := alertProbability(got); perr == nil {
 		m.answered++
+		m.streak = 0
 		return p, nil
 	} else {
 		err, class = perr, "malformed"
@@ -171,7 +177,11 @@ func (m *model) answer(ctx context.Context, state string, q decide.Question) (fl
 	if ctx.Err() == nil {
 		m.failures++
 		m.class = class
-		m.stopped = class != "malformed"
+		if class == "malformed" {
+			m.streak = 0
+		} else {
+			m.streak++
+		}
 	}
 	return 0, err
 }

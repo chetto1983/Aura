@@ -57,6 +57,11 @@ const (
 	cutMark = "\n[…]"
 )
 
+// accountReadTimeout bounds one account's read of the tick's two days, a page or two: an account
+// that hangs is cut there, so a few hung accounts still leave the run its judging. A var so a test
+// can shorten it.
+var accountReadTimeout = 30 * time.Second
+
 type wireAddress struct {
 	Name  string `json:"name"`
 	Email string `json:"email"`
@@ -91,8 +96,14 @@ type wireFolder struct {
 	Role      string `json:"role"`
 }
 
+// call makes one read. A read that fails while the run lives is made once more: one dropped
+// connection or one 502 would otherwise cost the tick that account, or the whole inbox. Every tool
+// called through it only reads.
 func call(ctx context.Context, c Caller, tool string, args map[string]any, out any) error {
 	text, err := c.Call(ctx, tool, args)
+	if err != nil && ctx.Err() == nil && !errors.Is(err, ErrNotConfigured) {
+		text, err = c.Call(ctx, tool, args)
+	}
 	if err != nil {
 		if ctx.Err() != nil {
 			return fmt.Errorf("%s: %w", tool, ctx.Err())
@@ -217,9 +228,10 @@ type accountsRead struct {
 	failed []AccountError
 }
 
-// eachAccount runs read on every mail account. An account that cannot be read, or that Gofer
-// says failed its last sync, is one AccountError: its mail is stale, not absent.
-func eachAccount(ctx context.Context, c Caller, read func(wireAccount) ([]Mail, error)) (accountsRead, error) {
+// eachAccount runs read on every mail account, each bounded by timeout when it is not zero. An
+// account that cannot be read in time, or that Gofer says failed its last sync, is one AccountError:
+// its mail is stale, not absent.
+func eachAccount(ctx context.Context, c Caller, timeout time.Duration, read func(context.Context, wireAccount) ([]Mail, error)) (accountsRead, error) {
 	accounts, err := mailAccounts(ctx, c)
 	if err != nil {
 		return accountsRead{}, err
@@ -230,7 +242,7 @@ func eachAccount(ctx context.Context, c Caller, read func(wireAccount) ([]Mail, 
 			got.failed = append(got.failed, AccountError{Kind: a.Provider, Account: a.ID})
 			continue
 		}
-		mails, err := read(a)
+		mails, err := readAccount(ctx, timeout, a, read)
 		if err != nil {
 			got.failed = append(got.failed, AccountError{Kind: a.Provider, Account: a.ID})
 			continue
@@ -243,6 +255,15 @@ func eachAccount(ctx context.Context, c Caller, read func(wireAccount) ([]Mail, 
 	}
 	newestFirst(got.mails)
 	return got, nil
+}
+
+func readAccount(ctx context.Context, timeout time.Duration, a wireAccount, read func(context.Context, wireAccount) ([]Mail, error)) ([]Mail, error) {
+	if timeout == 0 {
+		return read(ctx, a)
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	return read(ctx, a)
 }
 
 func newestFirst(mails []Mail) {
@@ -259,25 +280,27 @@ func Inbox(ctx context.Context, c Caller, since time.Time) ([]Mail, []AccountErr
 	return InboxBetween(ctx, c, since, time.Time{})
 }
 
-// inboxSince is Inbox with the accounts it read.
+// inboxSince is Inbox with the accounts it read, each in at most accountReadTimeout: an account
+// that hangs fails alone and starts its own hour (Ruling 11), and the others are still read and
+// judged in the run.
 func inboxSince(ctx context.Context, c Caller, since time.Time) (accountsRead, error) {
-	return inboxBetween(ctx, c, since, time.Time{})
+	return inboxBetween(ctx, c, since, time.Time{}, accountReadTimeout)
 }
 
 // InboxBetween is Inbox up to until, the zero time meaning no upper bound. The bound goes to
 // Gofer too, so an older window does not page through everything newer.
 func InboxBetween(ctx context.Context, c Caller, since, until time.Time) ([]Mail, []AccountError, error) {
-	got, err := inboxBetween(ctx, c, since, until)
+	got, err := inboxBetween(ctx, c, since, until, 0)
 	return got.mails, got.failed, err
 }
 
-func inboxBetween(ctx context.Context, c Caller, since, until time.Time) (accountsRead, error) {
+func inboxBetween(ctx context.Context, c Caller, since, until time.Time, timeout time.Duration) (accountsRead, error) {
 	after := since.Add(-dayFilterSlack).UTC().Format(time.DateOnly)
 	before := ""
 	if !until.IsZero() {
 		before = until.Add(dayFilterSlack).UTC().Format(time.DateOnly)
 	}
-	return eachAccount(ctx, c, func(a wireAccount) ([]Mail, error) {
+	return eachAccount(ctx, c, timeout, func(ctx context.Context, a wireAccount) ([]Mail, error) {
 		var got []Mail
 		err := inboxOf(ctx, c, a.ID, after, before, func(m Mail) bool {
 			if !m.Received.Before(since) && (until.IsZero() || !m.Received.After(until)) {
@@ -291,7 +314,7 @@ func inboxBetween(ctx context.Context, c Caller, since, until time.Time) (accoun
 
 // newest is the n newest inbox mails across the accounts, newest first.
 func newest(ctx context.Context, c Caller, n int) ([]Mail, []AccountError, error) {
-	read, err := eachAccount(ctx, c, func(a wireAccount) ([]Mail, error) {
+	read, err := eachAccount(ctx, c, 0, func(ctx context.Context, a wireAccount) ([]Mail, error) {
 		var got []Mail
 		err := inboxOf(ctx, c, a.ID, "", "", func(m Mail) bool {
 			got = append(got, m)

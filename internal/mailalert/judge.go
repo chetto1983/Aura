@@ -89,9 +89,10 @@ type model struct {
 	// the last failure's: the tick's summary names it, and an hour of them alarms.
 	failures, answered int
 	class              string
-	// stopped is a failed call that was not the answer's fault: the route is down, and the rest of
-	// the tick's mail waits unjudged for the next one instead of failing one call each.
-	stopped bool
+	// streak is the calls failed in a row that were not the answer's fault. At failsToStop the
+	// route is down, and the rest of the tick's mail waits unjudged for the next one instead of
+	// failing one call each.
+	streak int
 }
 
 // model reads what the tick asks with. It runs the day's tag pass first, so its marks are in the
@@ -230,7 +231,7 @@ func (m *model) ask(ctx context.Context, x Context, mail Mail, text Text) (float
 	if m.capped {
 		return 0, errCapped
 	}
-	if m.stopped {
+	if m.streak >= failsToStop {
 		return 0, errDown
 	}
 	background, err := m.background(ctx, mail, text)
